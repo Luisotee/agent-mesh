@@ -40,6 +40,12 @@ answer comes as its `done`. The app keeps its own model for Deep Research. A sit
 a candidate, so the CLIs take the ask. A courier's slot frees when its `done` or `failed` is sent, not when the retire
 pass gets to it.
 
+**Guards.** A prompt the daemon's secret finder flags (the one the knowledge scan uses) never goes to a web app: the ask
+stays on the CLIs and the reason names the kind and line, never the value. A courier whose answer failed, exited with no
+answer, or says `NEEDS LOCAL ACCESS:` (the question needs this machine) has its question run once more on the CLIs, by
+the periodic pass; the app is not a candidate for that run, and a re-run that fails is not tried again. A research ask
+whose courier cannot start falls back to the CLIs the same way.
+
 Nothing about a site reaches an agent's context while it is off.
 
 ## Limits, holds and fallbacks

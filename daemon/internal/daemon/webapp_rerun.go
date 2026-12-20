@@ -66,8 +66,8 @@ func (d *Daemon) rerunFailedCouriers(ctx context.Context) {
 		if why == "" {
 			continue
 		}
-		if d.courierRerun(r, a) {
-			continue // already re-run
+		if d.courierRerun(r, a) || !d.rerunTry(a.Id) {
+			continue // already re-run, or tried once in this daemon's life
 		}
 		ask := courierAskOf(r, a)
 		if ask == nil {
@@ -79,7 +79,7 @@ func (d *Daemon) rerunFailedCouriers(ctx context.Context) {
 		}
 		actor := &v1.Actor{Class: ClassOf(caller.Role), Id: caller.Id, Name: caller.Name, RunId: caller.RunId}
 		actx := auth.WithActor(withoutWebApp(ctx), actor)
-		m := &v1.AskRequest{Repo: ask.Repo, Slug: "rerun-" + a.Name}
+		m := &v1.AskRequest{Repo: ask.Repo, Slug: rerunSlug(a)}
 		res, err := d.askFresh(actx, m, ask.Body, true)
 		if err != nil {
 			d.log.Warn("re-running a web app question on a CLI", "courier", a.Name, "why", why, "err", err)
@@ -103,10 +103,30 @@ func courierAskOf(r store.Reader, a *v1.Agent) *v1.Ask {
 	return nil
 }
 
+// rerunSlug is the slug of a courier's re-run: short (a slug is 40 characters at most) and fixed for the courier.
+func rerunSlug(a *v1.Agent) string {
+	return "rerun-" + strings.ToLower(a.Id)
+}
+
+// rerunTry records one attempt at a courier's re-run and reports whether this is the first: a re-run that fails is not
+// tried again on the next pass.
+func (d *Daemon) rerunTry(courierID string) bool {
+	d.rerunMu.Lock()
+	defer d.rerunMu.Unlock()
+	if d.rerunTried == nil {
+		d.rerunTried = map[string]bool{}
+	}
+	if d.rerunTried[courierID] {
+		return false
+	}
+	d.rerunTried[courierID] = true
+	return true
+}
+
 // courierRerun is whether a courier's question was already re-run in its run: an agent named for the re-run exists.
 func (d *Daemon) courierRerun(r store.Reader, a *v1.Agent) bool {
 	base := filepath.Base(a.Repo)
-	prefix := base + "-rerun-" + a.Name
+	prefix := base + "-" + rerunSlug(a)
 	all, err := r.AllAgents()
 	if err != nil {
 		return true // cannot tell: do not re-run

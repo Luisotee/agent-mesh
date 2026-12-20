@@ -713,6 +713,10 @@ func (d *Daemon) webappCandidates(r store.Reader, job routing.Kind, repo string,
 		if w.Picker != "models" || !slices.Contains(w.Jobs, string(job)) || d.webappRefusal(r, w, repo, now) != "" {
 			continue
 		}
+		// A research ask is a Deep Research run (`webappRouted`): the recipe must offer that tool, and it must not be held.
+		if _, ok := w.tool(toolDeepResearch); !ok || d.webappToolHeld(r, w.Name, toolDeepResearch, now).After(now) {
+			continue
+		}
 		choices, _, err := d.webappChoices(r, w, webappRank{Job: string(job), Band: ln.band, Pace: ln.pace})
 		if err != nil || len(choices) == 0 || choices[0].Held {
 			continue
@@ -720,7 +724,8 @@ func (d *Daemon) webappCandidates(r store.Reader, job routing.Kind, repo string,
 		c := choices[0]
 		out = append(out, routing.Candidate{CLI: webappPickCLI, Model: w.Name, ID: c.Label, Family: c.Family,
 			Rating: c.Level, Effort: c.Effort, Free: c.CostKnown && c.Amount == 0, Pool: routing.Normal,
-			Cost: c.Amount, CostKnown: c.CostKnown, Discount: 1, CostNote: c.Cost, Breadth: 0})
+			Cost: c.Amount, CostKnown: c.CostKnown, Discount: 1, CostNote: c.Cost,
+			Prefer: c.Prefer, Order: c.Order, Breadth: c.Breadth})
 	}
 	return out
 }

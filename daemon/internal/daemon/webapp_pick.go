@@ -22,6 +22,8 @@ type webappChoice struct {
 	Level                                    routing.Level // the rating the ranking reads
 	Amount                                   float64       // one task's cost in plan money, when CostKnown
 	CostKnown, Held                          bool
+	Prefer                                   bool // the family is in models.prefer for the kind
+	Order, Breadth                           int  // the catalog's order and breadth, as the CLI candidates carry them
 }
 
 // checkWebappEffort refuses an effort that is not one of the known names: it is written into the courier's task, which
@@ -144,7 +146,7 @@ func (d *Daemon) webappChoices(r store.Reader, w *webappRecipe, rk webappRank) (
 			eff = strings.ToLower(strings.TrimSpace(rk.Effort))
 		}
 		ch := webappChoice{Label: c.ID, Model: c.Model, Effort: eff, Rating: c.Rating.String(), Cost: c.CostNote, Note: byKey[c.Model].Note,
-			Family: c.Family, Level: c.Rating, Amount: c.Cost, CostKnown: c.CostKnown}
+			Family: c.Family, Level: c.Rating, Amount: c.Cost, CostKnown: c.CostKnown, Prefer: c.Prefer, Order: c.Order, Breadth: c.Breadth}
 		if until, _, err := r.ModelHoldExact(webappKind, "", webappModelHold(site, c.ID), now); err == nil && until.After(now) {
 			ch.Held = true
 			held = append(held, ch)

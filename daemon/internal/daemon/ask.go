@@ -322,12 +322,17 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 				return nil, err
 			}
 			if kind == webappPickCLI {
-				// The app took it: its courier carries the question; a Deep Research run keeps the app's own model.
+				// The app took it: its courier carries the question; a Deep Research run keeps the app's own model. A courier
+				// that cannot start (no CLI can run one) takes the question on the CLIs instead.
 				w, err := d.webappOn(r, model)
 				if err != nil {
 					return nil, err
 				}
-				return d.courierAsk(ctx, actor, m, body, top, w, true, webappPickReq{}, "")
+				res, cerr := d.courierAsk(ctx, actor, m, body, top, w, true, webappPickReq{}, "")
+				if cerr != nil {
+					return d.askFresh(withoutWebApp(ctx), m, body, research)
+				}
+				return res, nil
 			}
 		}
 		d.warmOpenCodeModels(ctx, orClaude(kind))

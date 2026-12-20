@@ -141,6 +141,10 @@ type Daemon struct {
 	agentmeshv1connect.UnimplementedMeshServiceHandler
 	agentmeshv1connect.UnimplementedPairingServiceHandler
 
+	// rerunMu guards rerunTried: the couriers whose question the periodic pass already re-ran (webapp_rerun.go).
+	rerunMu    sync.Mutex
+	rerunTried map[string]bool
+
 	crossRun        rateLimiter          // an agent's messages to other runs, counted (crossrun.go)
 	webappWhysMu    sync.Mutex           // serialises the web app tool and model hold reasons file (webapps.go)
 	kwrites         rateLimiter          // an agent's writes of the knowledge store, counted (knowledge_agents.go)
