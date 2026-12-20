@@ -676,7 +676,7 @@ func DefaultLeaves() []Leaf {
 		Leaf{Key: "offload.host", Label: "Build host for offloaded commands", Group: GroupAgents, Advanced: true, Type: String, Default: "",
 			Summary: "a host of the knowledge store (`mesh knowledge`) that `mesh offload -- <command>` runs a command on (a repo's checks, a build) instead of this machine, so its memory lands there; empty runs every command here. It falls back to here, with a notice, whenever the host can't be used"},
 		Leaf{Key: "offload.user", Label: "Account on the build host", Group: GroupAgents, Advanced: true, Type: String, Default: "",
-			Summary: "the account `mesh offload` runs commands as on the build host (reached with `sudo -n -u`, so the host's login user needs passwordless sudo); empty is the login user. Use an unprivileged account of its own: agents' commands run there"},
+			Summary: "the account `mesh offload` runs commands as on the build host (reached with `sudo -n -u`, so the host's login user needs passwordless sudo). Required: while it is empty `mesh offload` runs everything here, never as the host's login user; never root. Use an unprivileged account of its own: agents' commands run there"},
 		Leaf{Key: "offload.local_repos", Label: "Repos that always run here", Group: GroupAgents, Advanced: true, Type: Strings, Default: []any{},
 			Summary: "repos (a folder name or an absolute path) whose `mesh offload` commands always run here, such as one that needs this machine's own tools or files"},
 		Leaf{Key: "secrets.run_timeout", Label: "Secret run timeout", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 600.0,

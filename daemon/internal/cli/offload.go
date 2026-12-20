@@ -109,7 +109,10 @@ func Offload(env Env, args []string) int {
 		fmt.Fprintln(env.Stderr, "mesh offload: the account on the build host must not be root")
 		return ExitError
 	}
-	if *user != "" && !regexp.MustCompile(`^[a-z_][a-z0-9_-]*\$?$`).MatchString(*user) {
+	if *user == "" {
+		return runHere("offload.user is not set (commands never run as the host's login user)")
+	}
+	if !regexp.MustCompile(`^[a-z_][a-z0-9_-]*\$?$`).MatchString(*user) {
 		fmt.Fprintf(env.Stderr, "mesh offload: %q is not an account name\n", *user)
 		return ExitError
 	}
@@ -188,12 +191,10 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 	}
 	sshEnv := append(withoutSock(envOf(env)), "SSH_AUTH_SOCK="+sock)
 	remote := func(script string, stdin io.Reader, stdout io.Writer) (int, error) {
-		if user != "" {
-			script = "sudo -n -u " + shQuote(user) + " -H bash -lc " + shQuote(script)
-		} else {
-			script = "bash -lc " + shQuote(script)
-		}
-		argv := append(append([]string(nil), base...), "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=15", script)
+		script = "sudo -n -u " + shQuote(user) + " -H bash -lc " + shQuote(script)
+		// -F /dev/null: none of the user's ssh config (no agent or port forwarding, no SendEnv) reaches the host.
+		argv := append([]string{base[0], "-F", "/dev/null", "-o", "ForwardAgent=no", "-o", "ClearAllForwardings=yes"}, base[1:]...)
+		argv = append(argv, "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=15", script)
 		cmd := exec.Command(argv[0], argv[1:]...)
 		cmd.Env, cmd.Stdin, cmd.Stdout, cmd.Stderr = sshEnv, stdin, stdout, env.Stderr
 		err := cmd.Run()
@@ -223,9 +224,13 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 			return 0, "can't snapshot the working tree (" + oneLine(err.Error()) + ")"
 		}
 	}
-	if old, err := gitOut(top, "for-each-ref", "--format=%(refname)", "refs/mesh-offload/"); err == nil { // a killed run's leftovers
+	// A killed run's leftover ref: only ones a day old (the id starts with its Unix time), never another live run's.
+	if old, err := gitOut(top, "for-each-ref", "--format=%(refname)", "refs/mesh-offload/"); err == nil {
 		for _, r := range strings.Fields(old) {
-			_, _ = gitOut(top, "update-ref", "-d", r)
+			var t int64
+			if _, err := fmt.Sscanf(strings.TrimPrefix(r, "refs/mesh-offload/"), "%d-", &t); err == nil && time.Since(time.Unix(t, 0)) > 24*time.Hour {
+				_, _ = gitOut(top, "update-ref", "-d", r)
+			}
 		}
 	}
 	ref := "refs/mesh-offload/" + id
@@ -314,7 +319,11 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 
 	// 3. the command, there. Its stdin is a pipe held open until this process ends: when it closes (a Ctrl-C here, a lost
 	// connection) the host stops the command's process group.
-	rel, _ := filepath.Rel(top, wd)
+	real, rerr := filepath.EvalSymlinks(wd) // Getwd keeps $PWD's links, the repo's top is resolved
+	if rerr != nil {
+		real = wd
+	}
+	rel, _ := filepath.Rel(top, real)
 	sub := ""
 	if rel != "." && rel != ".." && !strings.HasPrefix(rel, "../") {
 		sub = filepath.ToSlash(rel)
