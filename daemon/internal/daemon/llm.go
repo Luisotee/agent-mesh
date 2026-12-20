@@ -1,0 +1,734 @@
+package daemon
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/santhosh-tekuri/jsonschema/v6"
+
+	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
+	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
+	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
+	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
+	"github.com/Luisotee/agent-mesh/daemon/internal/store"
+	"google.golang.org/protobuf/proto"
+)
+
+// One-shot calls (`mesh llm`, README "One-shot calls"): one prompt, no agent. The model is picked as a worker's is
+// (the catalog ranking for the job and tier, the caller's mode and pace, holds, reserves, peak windows, the
+// acceptance filters and `repos.no_free_models`), reached through a local engine's HTTP API or a CLI's headless
+// one-shot mode (llm_backends.go), and its answer is checked against the caller's JSON Schema, with one repair turn
+// on the same model and then the next model. A limit the call meets holds the model as an agent's would.
+
+const (
+	llmPromptMax       = 1 << 20
+	llmDefaultTimeout  = 10 * time.Minute
+	llmMaxTimeout      = 24 * time.Hour
+	llmDefaultAttempts = 3
+	llmWaitPoll        = 10 * time.Second
+)
+
+// llmRuntime is what one-shot calls share: the calls running on each local engine (counted with its agents against
+// its slots) and a semaphore per CLI (`llm.concurrency`).
+type llmRuntime struct {
+	mu    sync.Mutex
+	local map[string]int           // engine → calls in flight
+	sem   map[string]chan struct{} // CLI kind → its slots
+	freed chan struct{}            // closed (and replaced) when a call gives a local slot back: waiting calls look again
+}
+
+// llmFreed is the channel closed when a call next gives a local slot back.
+func (d *Daemon) llmFreed() <-chan struct{} {
+	l := &d.rt.llm
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.freed == nil {
+		l.freed = make(chan struct{})
+	}
+	return l.freed
+}
+
+// localCalls is how many one-shot calls run on an engine now.
+func (d *Daemon) localCalls(engine string) int {
+	d.rt.llm.mu.Lock()
+	defer d.rt.llm.mu.Unlock()
+	return d.rt.llm.local[engine]
+}
+
+// claimLocalCall takes one of an engine's slots for a call, if its agents and calls leave one; release gives it back.
+func (d *Daemon) claimLocalCall(r store.Reader, engine string) (release func(), ok bool) {
+	var view localView
+	found := false
+	for _, v := range d.localViews() {
+		if v.name == engine {
+			view, found = v, true
+		}
+	}
+	if !found || view.off || view.drain {
+		return nil, false
+	}
+	agents := d.localAgentsBusy(r, view)
+	l := &d.rt.llm
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if agents+l.local[engine] >= engineSlots(view) {
+		return nil, false
+	}
+	if l.local == nil {
+		l.local = map[string]int{}
+	}
+	l.local[engine]++
+	// A hold sets its drain before it counts the calls: re-read it now that this call is counted, so either the hold
+	// sees the call or the call sees the drain.
+	if v, ok := d.engineView(engine); ok && (v.drain || v.held != "") {
+		l.local[engine]--
+		return nil, false
+	}
+	return func() {
+		l.mu.Lock()
+		l.local[engine]--
+		if l.freed != nil {
+			close(l.freed)
+			l.freed = nil
+		}
+		l.mu.Unlock()
+		d.pokeLocal()
+	}, true
+}
+
+// claimCLICall waits for one of a CLI's one-shot slots (`llm.concurrency`) until ctx ends.
+func (d *Daemon) claimCLICall(ctx context.Context, r store.Reader, kind string) (func(), error) {
+	n, err := d.settingInt(r, "llm.concurrency")
+	if err != nil || n < 1 {
+		n = 4
+	}
+	l := &d.rt.llm
+	l.mu.Lock()
+	if l.sem == nil {
+		l.sem = map[string]chan struct{}{}
+	}
+	ch := l.sem[kind]
+	if ch == nil || cap(ch) != n {
+		ch = make(chan struct{}, n) // a changed setting takes a new semaphore; calls on the old one finish there
+		l.sem[kind] = ch
+	}
+	l.mu.Unlock()
+	select {
+	case ch <- struct{}{}:
+		return func() { <-ch }, nil
+	case <-ctx.Done():
+		return nil, fmt.Errorf("every one of %s's %d one-shot slots stayed busy (`llm.concurrency`)", kind, n)
+	}
+}
+
+// llmCandidate is one model a call may try, in rank order.
+type llmCandidate struct {
+	kind, model, effort, label string
+}
+
+// llmCall is a resolved request.
+type llmCall struct {
+	runID, repo, pace, job, tier string
+	effortJob                    string
+	ln                           lean
+	named                        bool
+	kind, model, effort          string
+	q                            oneShotReq
+	schema                       *jsonschema.Schema
+	attempts                     int
+	trusted                      bool // a device or a root: the callers allowed the backends that can read files
+}
+
+// Complete is `mesh llm`.
+func (d *Daemon) Complete(ctx context.Context, req *connect.Request[v1.CompleteRequest]) (*connect.Response[v1.CompleteResponse], error) {
+	m := req.Msg
+	proc := agentmeshv1connect.MeshServiceCompleteProcedure
+	if raw, ok, err := d.replayedMutation(ctx, m.Meta, proc); err != nil {
+		return nil, err
+	} else if ok {
+		out := &v1.CompleteResponse{}
+		if err := proto.Unmarshal(raw, out); err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(out), nil
+	}
+	c, err := d.resolveLLMCall(ctx, m)
+	if err != nil {
+		return nil, err
+	}
+	timeout := llmDefaultTimeout
+	if m.TimeoutSeconds > 0 {
+		timeout = min(time.Duration(m.TimeoutSeconds)*time.Second, llmMaxTimeout)
+	}
+	cctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	start := d.now()
+	out, kind, model, runErr := d.runLLMCall(cctx, c)
+	out.DurationMs = d.now().Sub(start).Milliseconds()
+	actor := auth.ActorFrom(ctx)
+	rec := store.LLMCall{At: d.now(), RunID: c.runID, Repo: c.repo, Label: strings.TrimSpace(m.Label), Kind: kind, Model: model,
+		Backend: out.Backend, InputTokens: out.InputTokens, OutputTokens: out.OutputTokens, CostUSD: out.CostUsd,
+		DurationMS: out.DurationMs, OK: runErr == nil, Attempts: int(out.Attempts)}
+	if actor != nil {
+		rec.Actor = actor.Name
+	}
+	if runErr != nil {
+		// A failed call is recorded too (what it tried shows in `mesh usage`), outside the mutation: a retry may run.
+		if err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error { return tx.PutLLMCall(rec) }); err != nil && ctx.Err() == nil {
+			d.log.Warn("recording a one-shot call", "err", err)
+		}
+		return nil, runErr
+	}
+	if _, err := d.write(ctx, m.Meta, proc, out, func(tx *store.Tx) error { return tx.PutLLMCall(rec) }); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(out), nil
+}
+
+// resolveLLMCall checks a request and resolves whose rules it runs under.
+func (d *Daemon) resolveLLMCall(ctx context.Context, m *v1.CompleteRequest) (*llmCall, error) {
+	c := &llmCall{q: oneShotReq{System: m.System, Prompt: m.Prompt, Schema: strings.TrimSpace(m.Schema), MaxOutput: int(m.MaxOutputTokens)}}
+	if strings.TrimSpace(m.Prompt) == "" {
+		return nil, invalid("give the prompt (--prompt, @file reads a file, @- stdin)")
+	}
+	if len(m.Prompt)+len(m.System)+len(m.Schema) > llmPromptMax {
+		return nil, invalid("the prompt, system prompt and schema come to %d bytes: at most %d", len(m.Prompt)+len(m.System)+len(m.Schema), llmPromptMax)
+	}
+	if c.q.Schema != "" {
+		sch, err := compileCallSchema(c.q.Schema)
+		if err != nil {
+			return nil, invalid("schema: %v", err)
+		}
+		c.schema = sch
+		var compact bytes.Buffer
+		if json.Compact(&compact, []byte(c.q.Schema)) == nil {
+			c.q.Schema = compact.String()
+		}
+	}
+	c.job = strings.TrimSpace(m.Job)
+	if c.job == "" {
+		c.job = string(routing.Lookup)
+	}
+	effortJob, ok := catalogKindJobs[routing.Kind(c.job)]
+	if !ok || c.job == string(routing.Lead) {
+		var kinds []string
+		for k := range catalogKindJobs {
+			if k != routing.Lead {
+				kinds = append(kinds, string(k))
+			}
+		}
+		sort.Strings(kinds)
+		return nil, invalid("job %q: one of %s", c.job, strings.Join(kinds, ", "))
+	}
+	if settings.IsJudgeKind(c.job) {
+		effortJob = c.job
+	} else if effortJob == "ask" {
+		effortJob = roleEffortJob("asker")
+	}
+	c.effortJob = effortJob
+	c.tier = strings.ToLower(strings.TrimSpace(m.Tier))
+	c.model = strings.TrimSpace(m.Model)
+	c.kind = strings.TrimSpace(m.Kind)
+	c.effort = strings.TrimSpace(m.Effort)
+	if c.effort != "" && !validEffort(c.effort) {
+		return nil, invalid("effort %q: one of none, low, medium, high, xhigh, max", c.effort)
+	}
+	switch c.tier {
+	case "", "light", "mid", "strong", "top":
+	default:
+		return nil, invalid("tier %q: light, mid, strong or top", m.Tier)
+	}
+	if c.tier == "" && c.model == "" {
+		return nil, invalid("name the tier (--tier light, mid, strong or top) or a model (--model): a one-shot call has no default, as a spawn has none")
+	}
+	c.attempts = int(m.Attempts)
+	if c.attempts <= 0 {
+		c.attempts = llmDefaultAttempts
+	}
+	r := d.store.Read(ctx)
+	actor := auth.ActorFrom(ctx)
+	agent := actor != nil && IsAgent(actor.Class)
+	c.trusted = actor == nil || !agent || actor.Class == v1.ActorClass_ACTOR_CLASS_ROOT
+	if agent {
+		c.runID = actor.RunId
+		if a, err := r.GetAgent(actor.Id); err == nil {
+			c.repo = a.Repo
+		}
+	}
+	if strings.TrimSpace(m.Repo) != "" {
+		top, err := d.repoTop(ctx, m.Repo)
+		if err != nil {
+			return nil, err
+		}
+		if agent && c.repo != "" && top != c.repo {
+			return nil, invalid("repo %q: an agent's one-shot call takes its own repo's rules (%s), never another repo's", m.Repo, c.repo)
+		}
+		c.repo = top
+	}
+	c.ln = d.leanFor(r, c.runID, c.repo)
+	if p := strings.TrimSpace(m.Pace); p != "" {
+		switch p {
+		case routing.PacePatient, routing.PaceFrugal, routing.PaceNormal, routing.PaceUrgent:
+			c.ln.pace = p
+		default:
+			return nil, invalid("pace %q: patient, frugal, normal or urgent", p)
+		}
+	}
+	c.pace = d.resolvePace(r, c.ln.pace)
+	if c.model != "" {
+		c.named = true
+		if k, mm := splitSlot(c.model); k != "" && c.kind == "" && !isLocalModel(c.model) {
+			c.kind, c.model = k, mm
+		}
+		if isLocalModel(c.model) {
+			if c.kind == "" || c.kind == "local" {
+				c.kind = opencode.Kind
+			}
+		} else if c.kind == "" || c.kind == "local" {
+			return nil, invalid("name the CLI of model %q (--kind, or --model <cli>:<model>), or a local model as local/<id>", c.model)
+		}
+		if ok, why := d.pickAllowed(r, c.kind, c.model); !ok {
+			return nil, invalid("%s %s: %s", c.kind, c.model, why)
+		}
+		// `repos.no_free_models` holds for a named model as for a spawn: a free OpenCode model, or a local one served
+		// from another machine, never gets the repo's text.
+		if freeOff := d.freeOffFor(r, c.kind, c.repo); freeOff != "" && c.kind == opencode.Kind {
+			if err := d.checkNotFree(c.repo, freeOff, c.model); err != nil {
+				return nil, err
+			}
+		}
+		if listed := d.freeModelsOff(r, c.repo); listed != "" && d.lanLocal(c.model) {
+			return nil, invalid("%s is served from another machine, and %s keeps its code on this host (`repos.no_free_models`)", c.model, listed)
+		}
+	}
+	return c, nil
+}
+
+// oneShotQuota says why a model can't take a call now on its CLI's default login ("" when it can): one-shot calls run
+// on each CLI's default login, so its holds and reserves are the ones checked, after modelsWithQuota's own filters.
+func (d *Daemon) oneShotQuota(r store.Reader, c *llmCall, kind, model, effort string) string {
+	if !c.trusted && (kind == codex.Kind || kind == cursor.Kind || kind == agy.Kind) {
+		return "its CLI may read this host's files in a one-shot turn (agy: not verified live), so only a device or a root may call it"
+	}
+	if len(d.modelsWithQuota(r, kind, effort, []string{model}, c.runID, c.pace)) == 0 {
+		return "held or at its limit"
+	}
+	if d.isLocal(kind, model) {
+		return d.localKeptFor(r, c.runID) // `local.order`: a run before this one is using the local engines
+	}
+	if until, _, err := d.modelHoldFor(r, kind, "", model, d.now()); err != nil || !until.IsZero() {
+		return "held on its default login (one-shot calls use each CLI's default login)"
+	}
+	if lim := d.reserveLimits(r, kind); kind == agy.Kind && !lim.off() && d.agyModelAtReserveCached("", model, effort, lim, false) != nil {
+		return "its default login is at its reserve"
+	}
+	if goLim := d.reserveLimits(r, opencode.Kind); goModel(kind, model) && !goLim.off() &&
+		d.goModelAtReserveCached(goHoldAccount(kind, ""), model, goLim, false) != nil {
+		return "OpenCode Go is at its reserve"
+	}
+	if err := d.reserveCheck(r, c.runID, kind, "", model, effort, "a one-shot call", false); err != nil {
+		return lineOf(err.Error())
+	}
+	return ""
+}
+
+// llmCandidates are the models a call may try now, in rank order, and why each other one was passed over; waitable
+// says one of those may come back on its own (a held model, a busy or sleeping engine), so a patient call may wait.
+func (d *Daemon) llmCandidates(ctx context.Context, r store.Reader, c *llmCall) (cands []llmCandidate, why []string, waitable bool) {
+	if c.named {
+		eff := c.effort
+		if eff == "" {
+			eff, _ = d.jobEffortCat(ctx, r, c.kind, c.model, c.effortJob, "", "", "", c.ln.mode)
+		}
+		if why := d.localUnavailableAs(r, c.model, "", c.pace == routing.PacePatient); why != "" {
+			return nil, []string{routePickName(c.kind, c.model) + ": " + why}, true
+		}
+		if why := d.oneShotQuota(r, c, c.kind, c.model, eff); why != "" {
+			return nil, []string{routePickName(c.kind, c.model) + ": " + why}, true
+		}
+		return []llmCandidate{{kind: c.kind, model: c.model, effort: eff, label: routePickName(c.kind, c.model)}}, nil, false
+	}
+	kind := routing.Kind(c.job)
+	level, namedOnly := routing.Mid, false
+	switch c.tier {
+	case "light":
+		level = routing.Light
+	case "strong":
+		level = routing.Strong
+	case "top":
+		level, namedOnly = routing.Strong, true
+	}
+	strength := kind == routing.Plan || (kind == routing.Review && level == routing.Strong)
+	freeFirst := d.kindListed(r, "routing.free_first", kind) || routing.CostFirst(c.pace)
+	band := c.ln.band
+	if band == "" {
+		band = d.modeBand(r, d.repoMode(r, c.repo))
+	}
+	job := routing.Job{Kind: kind, Level: level, Strength: strength, Band: band, NamedOnly: namedOnly, Pace: c.pace,
+		FreeFirst: freeFirst, NarrowFirst: d.kindListed(r, "routing.narrow_first", kind), LevelWorth: d.levelWorth(r)}
+	narrow := c.kind
+	if narrow == "local" {
+		narrow = ""
+	}
+	ranked, notes := d.rankedCandidates(ctx, r, job, narrow, c.repo, c.ln)
+	why = append(why, notes...)
+	var out []llmCandidate
+	seenLocal := map[string]bool{}
+	for _, cand := range ranked {
+		name := routePickName(cand.CLI, cand.Model)
+		if c.kind == "local" && !d.isLocal(cand.CLI, cand.ID) {
+			continue
+		}
+		if d.isLocal(cand.CLI, cand.ID) {
+			if seenLocal[cand.ID] {
+				continue // one engine call, whichever CLI lists it
+			}
+			seenLocal[cand.ID] = true
+		}
+		if off, reason := d.kindFiltered(r, cand.CLI, "ask"); off && narrow == "" {
+			why = append(why, name+": "+reason)
+			continue
+		}
+		if ok, note := d.kindAvailableJob(r, cand.CLI, "", c.repo, d.freeOffFor(r, cand.CLI, c.repo), c.effortJob); !ok {
+			why = append(why, name+": "+note)
+			continue
+		}
+		if d.skipForJob(r, cand.CLI, cand.ID, c.effortJob) {
+			why = append(why, name+": `models.efforts` passes it over for "+c.effortJob)
+			continue
+		}
+		e := c.effort
+		if e == "" {
+			e = cand.Effort
+		}
+		eff, _ := d.jobEffortCat(ctx, r, cand.CLI, cand.ID, c.effortJob, c.effort, e, cand.Effort, c.ln.mode)
+		if reason := d.oneShotQuota(r, c, cand.CLI, cand.ID, eff); reason != "" {
+			why = append(why, name+": "+reason)
+			waitable = true
+			continue
+		}
+		if pk := d.peakOf(r, cand.CLI, cand.ID); pk.ok() {
+			why = append(why, name+": in its peak window")
+			continue
+		}
+		out = append(out, llmCandidate{kind: cand.CLI, model: cand.ID, effort: eff, label: name})
+	}
+	if len(out) == 0 && !waitable {
+		// The ranking drops a local model on a full, held or draining engine without saying so: a patient call waits.
+		for _, v := range d.localViews() {
+			if !v.off && (v.drain || v.held != "" || d.localAgentsBusy(r, v)+d.localCalls(v.name) >= engineSlots(v)) {
+				waitable = true
+			}
+		}
+	}
+	return out, why, waitable
+}
+
+// runLLMCall walks the candidates until one answers (checked against the schema when there is one), the attempts
+// run out or the call's time does; a patient call waits for a local slot or a free reset instead of failing.
+func (d *Daemon) runLLMCall(ctx context.Context, c *llmCall) (*v1.CompleteResponse, string, string, error) {
+	out := &v1.CompleteResponse{}
+	tried := map[string]bool{}
+	var passed []string
+	notePassed := func(s string) {
+		for _, p := range passed {
+			if p == s {
+				return
+			}
+		}
+		passed = append(passed, s)
+	}
+	maxWait := d.secondsLeaf(d.store.Read(ctx), "pace.patient.max_wait")
+	waitUntil := d.now().Add(maxWait)
+	var lastKind, lastModel string
+	for {
+		freed := d.llmFreed() // taken before the look, so a slot freed during it is not missed
+		r := d.store.Read(ctx)
+		cands, why, waitable := d.llmCandidates(ctx, r, c)
+		ran := false
+		goDone, goReason := false, ""
+		goUsable := func() string {
+			if !goDone {
+				goDone, goReason = true, d.goGatewayReason(ctx)
+			}
+			return goReason
+		}
+		for _, cand := range cands {
+			if tried[cand.label] {
+				continue
+			}
+			if int(out.Attempts) >= c.attempts {
+				return out, lastKind, lastModel, d.llmFailed(c, passed)
+			}
+			b, err := d.oneShotBackendFor(ctx, cand.kind, cand.model, cand.effort, goUsable)
+			if err != nil {
+				tried[cand.label] = true
+				notePassed(cand.label + ": " + err.Error())
+				continue
+			}
+			if b.argvPrompt && len(promptWithSchema(c.q, true, true)) > argvPromptMax() {
+				tried[cand.label] = true
+				notePassed(cand.label + ": its CLI takes the prompt as an argument, and this one is too long for that")
+				continue
+			}
+			var release func()
+			if b.engine != "" {
+				rel, ok := d.claimLocalCall(r, b.engine)
+				if !ok {
+					notePassed(cand.label + ": engine " + b.engine + " has no free slot")
+					waitable = true
+					continue // not tried: a patient call may wait for it
+				}
+				release = rel
+				if err := d.wakeLocal(ctx, nil, cand.model); err != nil {
+					release()
+					tried[cand.label] = true
+					notePassed(cand.label + ": " + err.Error())
+					continue
+				}
+			} else {
+				rel, err := d.claimCLICall(ctx, r, b.kind)
+				if err != nil {
+					return out, lastKind, lastModel, connect.NewError(connect.CodeDeadlineExceeded, err)
+				}
+				release = rel
+			}
+			tried[cand.label], ran = true, true
+			out.Attempts++
+			lastKind, lastModel = b.kind, b.model
+			text, structured, res, err := d.tryLLMCandidate(ctx, c, b)
+			release()
+			out.InputTokens += res.In
+			out.OutputTokens += res.Out
+			out.CostUsd += res.Cost
+			if err != nil {
+				notePassed(cand.label + ": " + lineOf(err.Error()))
+				if ctx.Err() != nil {
+					return out, lastKind, lastModel, connect.NewError(connect.CodeDeadlineExceeded, d.llmFailed(c, passed))
+				}
+				continue
+			}
+			out.Text, out.Json = text, structured
+			out.Kind, out.Model, out.Effort, out.Backend = b.kind, b.model, b.effort, b.via
+			out.Passed = passed
+			return out, b.kind, b.model, nil
+		}
+		for _, w := range why {
+			notePassed(w)
+		}
+		if ran {
+			continue // a failed one leaves the rest of a fresh ranking to try
+		}
+		// Nothing could start. A patient call waits for a local slot or a free reset; any other call fails now.
+		if c.pace != routing.PacePatient || !waitable || !d.now().Before(waitUntil) {
+			return out, lastKind, lastModel, d.llmFailed(c, passed)
+		}
+		select {
+		case <-ctx.Done():
+			return out, lastKind, lastModel, connect.NewError(connect.CodeDeadlineExceeded, d.llmFailed(c, passed))
+		case <-freed:
+		case <-time.After(llmWaitPoll):
+		}
+	}
+}
+
+// llmFailed is a call's error once every candidate was passed over or failed.
+func (d *Daemon) llmFailed(c *llmCall, passed []string) error {
+	what := c.job
+	if c.tier != "" {
+		what += " at " + c.tier
+	}
+	if c.named {
+		what = routePickName(c.kind, c.model)
+	}
+	if len(passed) == 0 {
+		passed = []string{"no model on this host fits"}
+	}
+	return connect.NewError(connect.CodeUnavailable, fmt.Errorf("no model could answer the one-shot call (%s): %s", what, strings.Join(passed, "; ")))
+}
+
+// tryLLMCandidate asks one model, with one repair turn when its answer does not match the schema. A limit it meets
+// holds the model as an agent's would.
+func (d *Daemon) tryLLMCandidate(ctx context.Context, c *llmCall, b oneShotBackend) (text, structured string, spent oneShotOut, err error) {
+	q := c.q
+	q.Effort = b.effort
+	for turn := 0; turn < 2; turn++ {
+		if b.argvPrompt && turn == 1 && len(promptWithSchema(q, true, true)) > argvPromptMax() {
+			return "", "", spent, errors.New("the repair prompt is too long for a CLI that takes the prompt as an argument")
+		}
+		res, rerr := b.run(ctx, q)
+		spent.In += res.In
+		spent.Out += res.Out
+		spent.Cost += res.Cost
+		if rerr != nil {
+			d.noteLLMLimit(ctx, b, rerr)
+			return "", "", spent, rerr
+		}
+		if c.schema == nil {
+			if strings.TrimSpace(res.Text) == "" {
+				return "", "", spent, errors.New("an empty answer")
+			}
+			d.clearLLMFreeHold(ctx, b)
+			return res.Text, "", spent, nil
+		}
+		raw := res.Structured
+		if raw == "" {
+			raw = res.Text
+		}
+		val, verr := checkAgainstSchema(c.schema, raw)
+		if verr == nil {
+			d.clearLLMFreeHold(ctx, b)
+			return res.Text, val, spent, nil
+		}
+		if turn == 1 {
+			return "", "", spent, fmt.Errorf("the answer did not match the schema after a repair turn: %v", verr)
+		}
+		q.Prompt = c.q.Prompt + "\n\nYour previous answer was:\n" + lastChars(raw, 4000) +
+			"\n\nIt does not match the required JSON Schema: " + lastChars(verr.Error(), 1000) +
+			"\nAnswer again with only the corrected JSON value."
+	}
+	return "", "", spent, errors.New("no answer")
+}
+
+// llmLimitRE is how a CLI or engine words a usage or rate limit, or a model it won't serve now.
+var llmLimitRE = regexp.MustCompile(`(?i)usage limit|rate.?limit|\b429\b|quota|limit reached|limit exceeded|FreeUsageLimitError|model is unavailable|model unavailable|too many requests|overloaded`)
+
+// noteLLMLimit holds a model a call met a limit on, as an agent's limit would (noteLimit): the model, Go's group or
+// OpenCode's free pool, until its reset or for `limits.hold`. A local engine has no vendor limit: nothing to hold.
+func (d *Daemon) noteLLMLimit(ctx context.Context, b oneShotBackend, err error) {
+	if b.engine != "" || !llmLimitRE.MatchString(err.Error()) {
+		return
+	}
+	kind := b.kind
+	a := &v1.Agent{Kind: kind, Model: b.model}
+	// The text has no reset time: OpenCode's own short hold for an OpenCode model, else noteLimit's fallback for the
+	// CLI (`limits.hold`, or Grok Build's weekly pool reset).
+	rl := &adapterv1.RateLimited{Message: lastChars(err.Error(), 500)}
+	if kind == opencode.Kind && !goModel(kind, b.model) {
+		rl.ResetIn = opencode.DefaultRateHold.String()
+	}
+	if werr := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error { return d.noteLimit(tx, a, rl, tx.Now()) }); werr != nil && ctx.Err() == nil {
+		d.log.Warn("holding a model a one-shot call met a limit on", "kind", kind, "model", b.model, "err", werr)
+	}
+}
+
+// clearLLMFreeHold lifts a free model's hold once a call was served on it, as an agent's served reply does.
+func (d *Daemon) clearLLMFreeHold(ctx context.Context, b oneShotBackend) {
+	if b.engine != "" || !d.planFree(b.kind, b.model) {
+		return
+	}
+	a := &v1.Agent{Kind: b.kind, Model: b.model}
+	if err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error { return d.clearFreeHold(tx, a) }); err != nil && ctx.Err() == nil {
+		d.log.Warn("lifting a free model's hold after a one-shot call", "model", b.model, "err", err)
+	}
+}
+
+// goGatewayReason says why an OpenCode Go model can't run through Claude Code's gateway now ("" when it can): no Go
+// key, Claude Code not usable, or Go's meter at its limit.
+func (d *Daemon) goGatewayReason(ctx context.Context) string {
+	if _, err := d.goKey(); err != nil {
+		return "no OpenCode Go key on this host"
+	}
+	if reason := d.cliSkipReason(claude.Kind); reason != "" {
+		return "Claude Code is " + reason
+	}
+	if m, ok := d.goUsage(ctx, "", false, false); ok && goMeterLocked(m, d.now()) {
+		return "OpenCode Go's usage limit is reached"
+	}
+	return ""
+}
+
+// denyLoader refuses every schema that is not the call's own: a `$ref` never reads a file or the network.
+type denyLoader struct{}
+
+func (denyLoader) Load(url string) (any, error) {
+	return nil, fmt.Errorf("a $ref to %s: only references inside the schema itself are allowed", url)
+}
+
+// compileCallSchema compiles a call's JSON Schema with no loader: a `$ref` outside it is refused.
+func compileCallSchema(text string) (*jsonschema.Schema, error) {
+	doc, err := jsonschema.UnmarshalJSON(strings.NewReader(text))
+	if err != nil {
+		return nil, fmt.Errorf("not JSON: %w", err)
+	}
+	c := jsonschema.NewCompiler()
+	c.UseLoader(denyLoader{})
+	const url = "https://mesh.invalid/call-schema.json"
+	if err := c.AddResource(url, doc); err != nil {
+		return nil, err
+	}
+	return c.Compile(url)
+}
+
+// fencedJSON is a JSON value a model wrapped in a code fence.
+var fencedJSON = regexp.MustCompile("(?s)```(?:json)?\\s*(.*?)\\s*```")
+
+// checkAgainstSchema reads a JSON value from a model's answer (the whole answer, else a fenced block, else the
+// outermost object or array) and checks it against the schema; it returns the value compact.
+func checkAgainstSchema(sch *jsonschema.Schema, answer string) (string, error) {
+	s := strings.TrimSpace(answer)
+	tries := []string{s}
+	if m := fencedJSON.FindStringSubmatch(s); m != nil {
+		tries = append(tries, m[1])
+	}
+	for _, pair := range [][2]string{{"{", "}"}, {"[", "]"}} {
+		if i, j := strings.Index(s, pair[0]), strings.LastIndex(s, pair[1]); i >= 0 && j > i {
+			tries = append(tries, s[i:j+1])
+		}
+	}
+	var lastErr error = errors.New("the answer holds no JSON value")
+	for _, t := range tries {
+		v, err := jsonschema.UnmarshalJSON(strings.NewReader(t))
+		if err != nil {
+			continue
+		}
+		if err := sch.Validate(v); err != nil {
+			lastErr = errors.New(strings.Join(strings.Fields(strings.TrimPrefix(err.Error(), "jsonschema validation failed with 'https://mesh.invalid/call-schema.json#'")), " "))
+			continue
+		}
+		var b bytes.Buffer
+		if err := json.Compact(&b, []byte(t)); err != nil {
+			return t, nil
+		}
+		return b.String(), nil
+	}
+	return "", lastErr
+}
+
+// llmUsage is `mesh usage`'s one-shot lines: calls and tokens by CLI and model over a day and a week.
+func llmUsage(r store.Reader, now time.Time) []*v1.OneShotUsage {
+	week, err := r.LLMCallTotals(now.Add(-7 * 24 * time.Hour))
+	if err != nil || len(week) == 0 {
+		return nil
+	}
+	day, _ := r.LLMCallTotals(now.Add(-24 * time.Hour))
+	byKey := map[string]store.LLMCallTotal{}
+	for _, t := range day {
+		byKey[t.Kind+"\x00"+t.Model] = t
+	}
+	var out []*v1.OneShotUsage
+	for _, t := range week {
+		dt := byKey[t.Kind+"\x00"+t.Model]
+		out = append(out, &v1.OneShotUsage{Kind: t.Kind, Model: t.Model,
+			CallsDay: int32(dt.Calls), InputTokensDay: dt.InputTokens, OutputTokensDay: dt.OutputTokens, //nolint:gosec // G115: call counts are small
+			CallsWeek: int32(t.Calls), InputTokensWeek: t.InputTokens, OutputTokensWeek: t.OutputTokens, //nolint:gosec // G115: call counts are small
+			CostUsdWeek: t.CostUSD, FailedWeek: int32(t.Failed)}) //nolint:gosec // G115: call counts are small
+	}
+	return out
+}

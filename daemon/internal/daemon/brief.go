@@ -174,6 +174,7 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 		out = append(out, d.pickLines(ctx, r, run.Id)...)
 		out = append(out, d.routingFacts(r)...)
 		out = append(out, d.exclusiveHeldLines(r)...)
+		out = append(out, d.localHoldLines(r)...)
 		out = append(out, d.profileLines(r)...)
 		out = append(out, d.weekWorkLines(ctx)...)
 		out = append(out, d.reviewerRecord(r)...)

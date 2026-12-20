@@ -20,6 +20,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/CheckModels
   /agentmesh.v1.MeshService/ClearModelHold
   /agentmesh.v1.MeshService/CloseShell
+  /agentmesh.v1.MeshService/Complete
   /agentmesh.v1.MeshService/CreatePairing
   /agentmesh.v1.MeshService/CreateSchedule
   /agentmesh.v1.MeshService/CreateWorktree
@@ -52,6 +53,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/GuidanceLog
   /agentmesh.v1.MeshService/Hello
   /agentmesh.v1.MeshService/HoldLease
+  /agentmesh.v1.MeshService/HoldLocalEngine
   /agentmesh.v1.MeshService/HoldPullRequest
   /agentmesh.v1.MeshService/HoldWebapp
   /agentmesh.v1.MeshService/ImportPeers
@@ -107,6 +109,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/RecordDecision
   /agentmesh.v1.MeshService/RecordDeploy
   /agentmesh.v1.MeshService/RecordVerdict
+  /agentmesh.v1.MeshService/ReleaseLocalEngine
   /agentmesh.v1.MeshService/RemoveAccount
   /agentmesh.v1.MeshService/RemoveBacklogItem
   /agentmesh.v1.MeshService/RemoveBreakGlass
@@ -174,6 +177,7 @@ ACTOR_CLASS_WORKER
   /agentmesh.v1.MeshService/Ask
   /agentmesh.v1.MeshService/CheckBreakGlass
   /agentmesh.v1.MeshService/CheckConflicts
+  /agentmesh.v1.MeshService/Complete
   /agentmesh.v1.MeshService/DecidePermission
   /agentmesh.v1.MeshService/DeleteKnowledgeHost
   /agentmesh.v1.MeshService/DeleteKnowledgeNote
@@ -186,6 +190,7 @@ ACTOR_CLASS_WORKER
   /agentmesh.v1.MeshService/GetUsage
   /agentmesh.v1.MeshService/GuidanceLog
   /agentmesh.v1.MeshService/Hello
+  /agentmesh.v1.MeshService/HoldLocalEngine
   /agentmesh.v1.MeshService/KnowledgeLog
   /agentmesh.v1.MeshService/KnowledgeStatus
   /agentmesh.v1.MeshService/ListAccounts
@@ -210,6 +215,7 @@ ACTOR_CLASS_WORKER
   /agentmesh.v1.MeshService/ReadInbox
   /agentmesh.v1.MeshService/RecordDeploy
   /agentmesh.v1.MeshService/RecordVerdict
+  /agentmesh.v1.MeshService/ReleaseLocalEngine
   /agentmesh.v1.MeshService/RemoveBreakGlass
   /agentmesh.v1.MeshService/ReportBug
   /agentmesh.v1.MeshService/ReportHook
@@ -241,6 +247,7 @@ ACTOR_CLASS_WORKER
 ACTOR_CLASS_ASKER
   /agentmesh.v1.MeshService/AddTools
   /agentmesh.v1.MeshService/CheckConflicts
+  /agentmesh.v1.MeshService/Complete
   /agentmesh.v1.MeshService/GetAgent
   /agentmesh.v1.MeshService/GetBrief
   /agentmesh.v1.MeshService/GetCost
@@ -274,6 +281,7 @@ ACTOR_CLASS_ASKER
 ACTOR_CLASS_REVIEWER
   /agentmesh.v1.MeshService/AddTools
   /agentmesh.v1.MeshService/CheckConflicts
+  /agentmesh.v1.MeshService/Complete
   /agentmesh.v1.MeshService/GetAgent
   /agentmesh.v1.MeshService/GetBrief
   /agentmesh.v1.MeshService/GetCost
@@ -326,6 +334,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/CheckModels
   /agentmesh.v1.MeshService/ClearModelHold
   /agentmesh.v1.MeshService/CloseShell
+  /agentmesh.v1.MeshService/Complete
   /agentmesh.v1.MeshService/CreatePairing
   /agentmesh.v1.MeshService/CreateSchedule
   /agentmesh.v1.MeshService/CreateWorktree
@@ -359,6 +368,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/GetUsage
   /agentmesh.v1.MeshService/GuidanceLog
   /agentmesh.v1.MeshService/Hello
+  /agentmesh.v1.MeshService/HoldLocalEngine
   /agentmesh.v1.MeshService/HoldPullRequest
   /agentmesh.v1.MeshService/HoldWebapp
   /agentmesh.v1.MeshService/ImportPeers
@@ -417,6 +427,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/RecordDeploy
   /agentmesh.v1.MeshService/RecordVerdict
   /agentmesh.v1.MeshService/RegisterPush
+  /agentmesh.v1.MeshService/ReleaseLocalEngine
   /agentmesh.v1.MeshService/RemoveAccount
   /agentmesh.v1.MeshService/RemoveBacklogItem
   /agentmesh.v1.MeshService/RemoveBreakGlass
@@ -594,6 +605,7 @@ ACTOR_CLASS_LEASE
 ACTOR_CLASS_RESEARCHER
   /agentmesh.v1.MeshService/AddTools
   /agentmesh.v1.MeshService/CheckConflicts
+  /agentmesh.v1.MeshService/Complete
   /agentmesh.v1.MeshService/GetAgent
   /agentmesh.v1.MeshService/GetBrief
   /agentmesh.v1.MeshService/GetCost

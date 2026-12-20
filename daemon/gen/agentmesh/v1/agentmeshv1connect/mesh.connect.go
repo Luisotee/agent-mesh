@@ -489,6 +489,14 @@ const (
 	MeshServiceResolveModelProcedure = "/agentmesh.v1.MeshService/ResolveModel"
 	// MeshServiceRouteModelProcedure is the fully-qualified name of the MeshService's RouteModel RPC.
 	MeshServiceRouteModelProcedure = "/agentmesh.v1.MeshService/RouteModel"
+	// MeshServiceCompleteProcedure is the fully-qualified name of the MeshService's Complete RPC.
+	MeshServiceCompleteProcedure = "/agentmesh.v1.MeshService/Complete"
+	// MeshServiceHoldLocalEngineProcedure is the fully-qualified name of the MeshService's
+	// HoldLocalEngine RPC.
+	MeshServiceHoldLocalEngineProcedure = "/agentmesh.v1.MeshService/HoldLocalEngine"
+	// MeshServiceReleaseLocalEngineProcedure is the fully-qualified name of the MeshService's
+	// ReleaseLocalEngine RPC.
+	MeshServiceReleaseLocalEngineProcedure = "/agentmesh.v1.MeshService/ReleaseLocalEngine"
 	// MeshServiceListModelChoicesProcedure is the fully-qualified name of the MeshService's
 	// ListModelChoices RPC.
 	MeshServiceListModelChoicesProcedure = "/agentmesh.v1.MeshService/ListModelChoices"
@@ -1068,6 +1076,18 @@ type MeshServiceClient interface {
 	// resolution a spawn, an ask or a review makes, without starting anything. The lead uses it to see the default
 	// before choosing by merit (`mesh route`).
 	RouteModel(context.Context, *connect.Request[v1.RouteModelRequest]) (*connect.Response[v1.RouteModelResponse], error)
+	// One LLM call with no agent: the prompt goes to the model the daemon picks for the job and tier (the same
+	// ranking, mode, pace, holds, reserves and acceptance filters as a worker's pick), over a local engine's HTTP API or
+	// a CLI's headless one-shot mode, and the answer comes back as text, or as JSON checked against a schema
+	// (`mesh llm`; daemon README, "One-shot calls").
+	Complete(context.Context, *connect.Request[v1.CompleteRequest]) (*connect.Response[v1.CompleteResponse], error)
+	// Hold a local engine's GPU for a program: once no turn or call is in flight on it, the daemon stops the engine
+	// and keeps it stopped until the hold ends. A hold is bound to a process on this host (the `mesh local-hold -- <cmd>`
+	// command it runs, or `pid`) and ends within one probe of it exiting, when its agent stops, or at its TTL; the
+	// agents and runs that waited for the engine are told when it is free. `check` only reads the engine's state.
+	HoldLocalEngine(context.Context, *connect.Request[v1.HoldLocalEngineRequest]) (*connect.Response[v1.HoldLocalEngineResponse], error)
+	// End a hold on a local engine: its holder, the run's lead, any lead once the holder's process is gone, or the user.
+	ReleaseLocalEngine(context.Context, *connect.Request[v1.ReleaseLocalEngineRequest]) (*connect.Response[v1.ReleaseLocalEngineResponse], error)
 	// What can be chosen for an agent, or a draft, on each CLI: every model the CLI offers on this host (the catalog,
 	// the CLI's own listing and the chains), its pool, the efforts it offers and why one can't be picked; what an unnamed
 	// pick ("default", "auto") resolves to; and which CLI moves the agent may make. Read-only: the one source of every
@@ -2207,6 +2227,24 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("RouteModel")),
 			connect.WithClientOptions(opts...),
 		),
+		complete: connect.NewClient[v1.CompleteRequest, v1.CompleteResponse](
+			httpClient,
+			baseURL+MeshServiceCompleteProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("Complete")),
+			connect.WithClientOptions(opts...),
+		),
+		holdLocalEngine: connect.NewClient[v1.HoldLocalEngineRequest, v1.HoldLocalEngineResponse](
+			httpClient,
+			baseURL+MeshServiceHoldLocalEngineProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("HoldLocalEngine")),
+			connect.WithClientOptions(opts...),
+		),
+		releaseLocalEngine: connect.NewClient[v1.ReleaseLocalEngineRequest, v1.ReleaseLocalEngineResponse](
+			httpClient,
+			baseURL+MeshServiceReleaseLocalEngineProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ReleaseLocalEngine")),
+			connect.WithClientOptions(opts...),
+		),
 		listModelChoices: connect.NewClient[v1.ListModelChoicesRequest, v1.ListModelChoicesResponse](
 			httpClient,
 			baseURL+MeshServiceListModelChoicesProcedure,
@@ -2504,6 +2542,9 @@ type meshServiceClient struct {
 	checkModels            *connect.Client[v1.CheckModelsRequest, v1.CheckModelsResponse]
 	resolveModel           *connect.Client[v1.ResolveModelRequest, v1.ResolveModelResponse]
 	routeModel             *connect.Client[v1.RouteModelRequest, v1.RouteModelResponse]
+	complete               *connect.Client[v1.CompleteRequest, v1.CompleteResponse]
+	holdLocalEngine        *connect.Client[v1.HoldLocalEngineRequest, v1.HoldLocalEngineResponse]
+	releaseLocalEngine     *connect.Client[v1.ReleaseLocalEngineRequest, v1.ReleaseLocalEngineResponse]
 	listModelChoices       *connect.Client[v1.ListModelChoicesRequest, v1.ListModelChoicesResponse]
 	checkConflicts         *connect.Client[v1.CheckConflictsRequest, v1.CheckConflictsResponse]
 	listTools              *connect.Client[v1.ListToolsRequest, v1.ListToolsResponse]
@@ -3415,6 +3456,21 @@ func (c *meshServiceClient) RouteModel(ctx context.Context, req *connect.Request
 	return c.routeModel.CallUnary(ctx, req)
 }
 
+// Complete calls agentmesh.v1.MeshService.Complete.
+func (c *meshServiceClient) Complete(ctx context.Context, req *connect.Request[v1.CompleteRequest]) (*connect.Response[v1.CompleteResponse], error) {
+	return c.complete.CallUnary(ctx, req)
+}
+
+// HoldLocalEngine calls agentmesh.v1.MeshService.HoldLocalEngine.
+func (c *meshServiceClient) HoldLocalEngine(ctx context.Context, req *connect.Request[v1.HoldLocalEngineRequest]) (*connect.Response[v1.HoldLocalEngineResponse], error) {
+	return c.holdLocalEngine.CallUnary(ctx, req)
+}
+
+// ReleaseLocalEngine calls agentmesh.v1.MeshService.ReleaseLocalEngine.
+func (c *meshServiceClient) ReleaseLocalEngine(ctx context.Context, req *connect.Request[v1.ReleaseLocalEngineRequest]) (*connect.Response[v1.ReleaseLocalEngineResponse], error) {
+	return c.releaseLocalEngine.CallUnary(ctx, req)
+}
+
 // ListModelChoices calls agentmesh.v1.MeshService.ListModelChoices.
 func (c *meshServiceClient) ListModelChoices(ctx context.Context, req *connect.Request[v1.ListModelChoicesRequest]) (*connect.Response[v1.ListModelChoicesResponse], error) {
 	return c.listModelChoices.CallUnary(ctx, req)
@@ -4036,6 +4092,18 @@ type MeshServiceHandler interface {
 	// resolution a spawn, an ask or a review makes, without starting anything. The lead uses it to see the default
 	// before choosing by merit (`mesh route`).
 	RouteModel(context.Context, *connect.Request[v1.RouteModelRequest]) (*connect.Response[v1.RouteModelResponse], error)
+	// One LLM call with no agent: the prompt goes to the model the daemon picks for the job and tier (the same
+	// ranking, mode, pace, holds, reserves and acceptance filters as a worker's pick), over a local engine's HTTP API or
+	// a CLI's headless one-shot mode, and the answer comes back as text, or as JSON checked against a schema
+	// (`mesh llm`; daemon README, "One-shot calls").
+	Complete(context.Context, *connect.Request[v1.CompleteRequest]) (*connect.Response[v1.CompleteResponse], error)
+	// Hold a local engine's GPU for a program: once no turn or call is in flight on it, the daemon stops the engine
+	// and keeps it stopped until the hold ends. A hold is bound to a process on this host (the `mesh local-hold -- <cmd>`
+	// command it runs, or `pid`) and ends within one probe of it exiting, when its agent stops, or at its TTL; the
+	// agents and runs that waited for the engine are told when it is free. `check` only reads the engine's state.
+	HoldLocalEngine(context.Context, *connect.Request[v1.HoldLocalEngineRequest]) (*connect.Response[v1.HoldLocalEngineResponse], error)
+	// End a hold on a local engine: its holder, the run's lead, any lead once the holder's process is gone, or the user.
+	ReleaseLocalEngine(context.Context, *connect.Request[v1.ReleaseLocalEngineRequest]) (*connect.Response[v1.ReleaseLocalEngineResponse], error)
 	// What can be chosen for an agent, or a draft, on each CLI: every model the CLI offers on this host (the catalog,
 	// the CLI's own listing and the chains), its pool, the efforts it offers and why one can't be picked; what an unnamed
 	// pick ("default", "auto") resolves to; and which CLI moves the agent may make. Read-only: the one source of every
@@ -5171,6 +5239,24 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("RouteModel")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceCompleteHandler := connect.NewUnaryHandler(
+		MeshServiceCompleteProcedure,
+		svc.Complete,
+		connect.WithSchema(meshServiceMethods.ByName("Complete")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceHoldLocalEngineHandler := connect.NewUnaryHandler(
+		MeshServiceHoldLocalEngineProcedure,
+		svc.HoldLocalEngine,
+		connect.WithSchema(meshServiceMethods.ByName("HoldLocalEngine")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceReleaseLocalEngineHandler := connect.NewUnaryHandler(
+		MeshServiceReleaseLocalEngineProcedure,
+		svc.ReleaseLocalEngine,
+		connect.WithSchema(meshServiceMethods.ByName("ReleaseLocalEngine")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceListModelChoicesHandler := connect.NewUnaryHandler(
 		MeshServiceListModelChoicesProcedure,
 		svc.ListModelChoices,
@@ -5643,6 +5729,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceResolveModelHandler.ServeHTTP(w, r)
 		case MeshServiceRouteModelProcedure:
 			meshServiceRouteModelHandler.ServeHTTP(w, r)
+		case MeshServiceCompleteProcedure:
+			meshServiceCompleteHandler.ServeHTTP(w, r)
+		case MeshServiceHoldLocalEngineProcedure:
+			meshServiceHoldLocalEngineHandler.ServeHTTP(w, r)
+		case MeshServiceReleaseLocalEngineProcedure:
+			meshServiceReleaseLocalEngineHandler.ServeHTTP(w, r)
 		case MeshServiceListModelChoicesProcedure:
 			meshServiceListModelChoicesHandler.ServeHTTP(w, r)
 		case MeshServiceCheckConflictsProcedure:
@@ -6400,6 +6492,18 @@ func (UnimplementedMeshServiceHandler) ResolveModel(context.Context, *connect.Re
 
 func (UnimplementedMeshServiceHandler) RouteModel(context.Context, *connect.Request[v1.RouteModelRequest]) (*connect.Response[v1.RouteModelResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.RouteModel is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) Complete(context.Context, *connect.Request[v1.CompleteRequest]) (*connect.Response[v1.CompleteResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.Complete is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) HoldLocalEngine(context.Context, *connect.Request[v1.HoldLocalEngineRequest]) (*connect.Response[v1.HoldLocalEngineResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.HoldLocalEngine is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) ReleaseLocalEngine(context.Context, *connect.Request[v1.ReleaseLocalEngineRequest]) (*connect.Response[v1.ReleaseLocalEngineResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ReleaseLocalEngine is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) ListModelChoices(context.Context, *connect.Request[v1.ListModelChoicesRequest]) (*connect.Response[v1.ListModelChoicesResponse], error) {

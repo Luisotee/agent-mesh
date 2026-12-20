@@ -1216,6 +1216,7 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 		ReviewsOnlyClaude: int32(math.Round(climits.reviews)),
 		ReviewsOnlyAgy:    int32(math.Round(alimits.reviews)),
 		SplitReserves:     true,
+		OneShot:           llmUsage(r, d.now()),
 	}
 
 	snap := d.claudeUsage(ctx, "", true, refresh)

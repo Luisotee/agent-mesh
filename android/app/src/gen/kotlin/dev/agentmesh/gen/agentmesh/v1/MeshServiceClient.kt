@@ -2842,6 +2842,57 @@ public class MeshServiceClient(
 
 
   /**
+   *  One LLM call with no agent: the prompt goes to the model the daemon picks for the job and tier (the same
+   *  ranking, mode, pace, holds, reserves and acceptance filters as a worker's pick), over a local engine's HTTP API or
+   *  a CLI's headless one-shot mode, and the answer comes back as text, or as JSON checked against a schema
+   *  (`mesh llm`; daemon README, "One-shot calls").
+   */
+  override suspend fun complete(request: CompleteRequest, headers: Headers): ResponseMessage<CompleteResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/Complete",
+      dev.agentmesh.gen.agentmesh.v1.CompleteRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.CompleteResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Hold a local engine's GPU for a program: once no turn or call is in flight on it, the daemon stops the engine
+   *  and keeps it stopped until the hold ends. A hold is bound to a process on this host (the `mesh local-hold -- <cmd>`
+   *  command it runs, or `pid`) and ends within one probe of it exiting, when its agent stops, or at its TTL; the
+   *  agents and runs that waited for the engine are told when it is free. `check` only reads the engine's state.
+   */
+  override suspend fun holdLocalEngine(request: HoldLocalEngineRequest, headers: Headers): ResponseMessage<HoldLocalEngineResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/HoldLocalEngine",
+      dev.agentmesh.gen.agentmesh.v1.HoldLocalEngineRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.HoldLocalEngineResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  End a hold on a local engine: its holder, the run's lead, any lead once the holder's process is gone, or the user.
+   */
+  override suspend fun releaseLocalEngine(request: ReleaseLocalEngineRequest, headers: Headers): ResponseMessage<ReleaseLocalEngineResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/ReleaseLocalEngine",
+      dev.agentmesh.gen.agentmesh.v1.ReleaseLocalEngineRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.ReleaseLocalEngineResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  What can be chosen for an agent, or a draft, on each CLI: every model the CLI offers on this host (the catalog,
    *  the CLI's own listing and the chains), its pool, the efforts it offers and why one can't be picked; what an unnamed
    *  pick ("default", "auto") resolves to; and which CLI moves the agent may make. Read-only: the one source of every
