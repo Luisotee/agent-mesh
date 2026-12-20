@@ -604,4 +604,28 @@ public interface AskRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getJobBytes();
+
+  /**
+   * <pre>
+   * With `webapp`: one of the site's own tools (its recipe's `tools`, `mesh webapps` lists them): `import-code` (the repo
+   * of the run, when allowed), `search`, `canvas`, `image`, `video`, `music`, or `deep-research` (the same as
+   * `deep_research`). Empty: a chat answer. A tool the app does not offer falls back, and the response says why.
+   * </pre>
+   *
+   * <code>string tool = 31 [json_name = "tool"];</code>
+   * @return The tool.
+   */
+  java.lang.String getTool();
+  /**
+   * <pre>
+   * With `webapp`: one of the site's own tools (its recipe's `tools`, `mesh webapps` lists them): `import-code` (the repo
+   * of the run, when allowed), `search`, `canvas`, `image`, `video`, `music`, or `deep-research` (the same as
+   * `deep_research`). Empty: a chat answer. A tool the app does not offer falls back, and the response says why.
+   * </pre>
+   *
+   * <code>string tool = 31 [json_name = "tool"];</code>
+   * @return The bytes for tool.
+   */
+  com.google.protobuf.ByteString
+      getToolBytes();
 }

@@ -113,4 +113,26 @@ public interface HoldWebappRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getModelBytes();
+
+  /**
+   * <pre>
+   * Hold one of the app's own tools (its recipe's `tools` name) instead of the site: a later ask for it falls back
+   * (a text tool to a chat answer, a file tool to a researcher). `clear` with a tool lifts that hold alone.
+   * </pre>
+   *
+   * <code>string tool = 7 [json_name = "tool"];</code>
+   * @return The tool.
+   */
+  java.lang.String getTool();
+  /**
+   * <pre>
+   * Hold one of the app's own tools (its recipe's `tools` name) instead of the site: a later ask for it falls back
+   * (a text tool to a chat answer, a file tool to a researcher). `clear` with a tool lifts that hold alone.
+   * </pre>
+   *
+   * <code>string tool = 7 [json_name = "tool"];</code>
+   * @return The bytes for tool.
+   */
+  com.google.protobuf.ByteString
+      getToolBytes();
 }

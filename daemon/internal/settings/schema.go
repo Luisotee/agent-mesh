@@ -562,6 +562,8 @@ func DefaultLeaves() []Leaf {
 			Summary: "with a site in `webapps.sites` and not held, an outside review round also asks a courier to review the diff in the app (its findings are advisory: the app reads the diff, not the repo, and come as the courier's own message)"},
 		Leaf{Key: "webapps.training_off", Label: "Web chat apps that do not train on what they get", Group: GroupAgents, Type: Strings, Default: []any{},
 			Summary: "the sites in `webapps.sites` you have set so the app does not keep or train on chats (Gemini: Gemini Apps Activity off). A site not listed here counts as one that may train: `models.training` `avoid` then keeps it from every ask, and `repos.no_free_models` keeps a listed repo's code from every web app"},
+		Leaf{Key: "webapps.no_import", Label: "Repositories a web chat app never imports", Group: GroupAgents, Advanced: true, Type: Strings, Default: []any{},
+			Summary: "the private repositories (paths) a web chat app's courier never imports (Import Code): a private repo is imported only where the site does not train on what it gets (`webapps.training_off`), and never when it is listed here; a public repo is always allowed, since nothing private leaves"},
 		Leaf{Key: "webapps.parallel", Label: "Couriers per web chat app at once", Group: GroupAgents, Advanced: true, Type: Int, Default: 2.0,
 			Summary: "the most couriers of one site running at once; past it an ask falls back to the usual agents instead of waiting (the site's own chat limits and a human-like pace are why it stays small)"})
 	ls = append(ls, Leaf{Key: "profiles", Label: "Agent profiles", Group: GroupAgents, Advanced: true, Type: JSON, Default: map[string]any{},

@@ -24,6 +24,7 @@ public  final class Webapp extends
     url_ = "";
     heldWhy_ = "";
     features_ = emptyProtobufList();
+    tools_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int SITE_FIELD_NUMBER = 1;
@@ -568,6 +569,155 @@ public  final class Webapp extends
   private void clearTrains() {
 
     trains_ = false;
+  }
+
+  public static final int TOOLS_FIELD_NUMBER = 11;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.WebappTool> tools_;
+  /**
+   * <pre>
+   * The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth
+   * it, and what it returns (`text` or `file`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappTool tools = 11 [json_name = "tools"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.WebappTool> getToolsList() {
+    return tools_;
+  }
+  /**
+   * <pre>
+   * The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth
+   * it, and what it returns (`text` or `file`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappTool tools = 11 [json_name = "tools"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.WebappToolOrBuilder> 
+      getToolsOrBuilderList() {
+    return tools_;
+  }
+  /**
+   * <pre>
+   * The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth
+   * it, and what it returns (`text` or `file`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappTool tools = 11 [json_name = "tools"];</code>
+   */
+  @java.lang.Override
+  public int getToolsCount() {
+    return tools_.size();
+  }
+  /**
+   * <pre>
+   * The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth
+   * it, and what it returns (`text` or `file`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappTool tools = 11 [json_name = "tools"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.WebappTool getTools(int index) {
+    return tools_.get(index);
+  }
+  /**
+   * <pre>
+   * The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth
+   * it, and what it returns (`text` or `file`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappTool tools = 11 [json_name = "tools"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.WebappToolOrBuilder getToolsOrBuilder(
+      int index) {
+    return tools_.get(index);
+  }
+  private void ensureToolsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.WebappTool> tmp = tools_;
+    if (!tmp.isModifiable()) {
+      tools_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth
+   * it, and what it returns (`text` or `file`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappTool tools = 11 [json_name = "tools"];</code>
+   */
+  private void setTools(
+      int index, dev.agentmesh.gen.agentmesh.v1.WebappTool value) {
+    java.util.Objects.requireNonNull(value);
+    ensureToolsIsMutable();
+    tools_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth
+   * it, and what it returns (`text` or `file`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappTool tools = 11 [json_name = "tools"];</code>
+   */
+  private void addTools(dev.agentmesh.gen.agentmesh.v1.WebappTool value) {
+    java.util.Objects.requireNonNull(value);
+    ensureToolsIsMutable();
+    tools_.add(value);
+  }
+  /**
+   * <pre>
+   * The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth
+   * it, and what it returns (`text` or `file`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappTool tools = 11 [json_name = "tools"];</code>
+   */
+  private void addTools(
+      int index, dev.agentmesh.gen.agentmesh.v1.WebappTool value) {
+    java.util.Objects.requireNonNull(value);
+    ensureToolsIsMutable();
+    tools_.add(index, value);
+  }
+  /**
+   * <pre>
+   * The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth
+   * it, and what it returns (`text` or `file`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappTool tools = 11 [json_name = "tools"];</code>
+   */
+  private void addAllTools(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.WebappTool> values) {
+    ensureToolsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, tools_);
+  }
+  /**
+   * <pre>
+   * The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth
+   * it, and what it returns (`text` or `file`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappTool tools = 11 [json_name = "tools"];</code>
+   */
+  private void clearTools() {
+    tools_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth
+   * it, and what it returns (`text` or `file`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappTool tools = 11 [json_name = "tools"];</code>
+   */
+  private void removeTools(int index) {
+    ensureToolsIsMutable();
+    tools_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Webapp parseFrom(
@@ -1234,6 +1384,168 @@ public  final class Webapp extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth
+     * it, and what it returns (`text` or `file`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappTool tools = 11 [json_name = "tools"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.WebappTool> getToolsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getToolsList());
+    }
+    /**
+     * <pre>
+     * The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth
+     * it, and what it returns (`text` or `file`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappTool tools = 11 [json_name = "tools"];</code>
+     */
+    @java.lang.Override
+    public int getToolsCount() {
+      return instance.getToolsCount();
+    }/**
+     * <pre>
+     * The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth
+     * it, and what it returns (`text` or `file`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappTool tools = 11 [json_name = "tools"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.WebappTool getTools(int index) {
+      return instance.getTools(index);
+    }
+    /**
+     * <pre>
+     * The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth
+     * it, and what it returns (`text` or `file`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappTool tools = 11 [json_name = "tools"];</code>
+     */
+    public Builder setTools(
+        int index, dev.agentmesh.gen.agentmesh.v1.WebappTool value) {
+      copyOnWrite();
+      instance.setTools(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth
+     * it, and what it returns (`text` or `file`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappTool tools = 11 [json_name = "tools"];</code>
+     */
+    public Builder setTools(
+        int index, dev.agentmesh.gen.agentmesh.v1.WebappTool.Builder builderForValue) {
+      copyOnWrite();
+      instance.setTools(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth
+     * it, and what it returns (`text` or `file`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappTool tools = 11 [json_name = "tools"];</code>
+     */
+    public Builder addTools(dev.agentmesh.gen.agentmesh.v1.WebappTool value) {
+      copyOnWrite();
+      instance.addTools(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth
+     * it, and what it returns (`text` or `file`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappTool tools = 11 [json_name = "tools"];</code>
+     */
+    public Builder addTools(
+        int index, dev.agentmesh.gen.agentmesh.v1.WebappTool value) {
+      copyOnWrite();
+      instance.addTools(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth
+     * it, and what it returns (`text` or `file`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappTool tools = 11 [json_name = "tools"];</code>
+     */
+    public Builder addTools(
+        dev.agentmesh.gen.agentmesh.v1.WebappTool.Builder builderForValue) {
+      copyOnWrite();
+      instance.addTools(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth
+     * it, and what it returns (`text` or `file`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappTool tools = 11 [json_name = "tools"];</code>
+     */
+    public Builder addTools(
+        int index, dev.agentmesh.gen.agentmesh.v1.WebappTool.Builder builderForValue) {
+      copyOnWrite();
+      instance.addTools(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth
+     * it, and what it returns (`text` or `file`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappTool tools = 11 [json_name = "tools"];</code>
+     */
+    public Builder addAllTools(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.WebappTool> values) {
+      copyOnWrite();
+      instance.addAllTools(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth
+     * it, and what it returns (`text` or `file`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappTool tools = 11 [json_name = "tools"];</code>
+     */
+    public Builder clearTools() {
+      copyOnWrite();
+      instance.clearTools();
+      return this;
+    }
+    /**
+     * <pre>
+     * The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth
+     * it, and what it returns (`text` or `file`).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappTool tools = 11 [json_name = "tools"];</code>
+     */
+    public Builder removeTools(int index) {
+      copyOnWrite();
+      instance.removeTools(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Webapp)
   }
   @java.lang.Override
@@ -1261,10 +1573,13 @@ public  final class Webapp extends
             "parallel_",
             "features_",
             "trains_",
+            "tools_",
+            dev.agentmesh.gen.agentmesh.v1.WebappTool.class,
           };
           java.lang.String info =
-              "\u0000\n\u0000\u0001\u0001\n\n\u0000\u0001\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
-              "\u0004\u0007\u0005\u1009\u0000\u0006\u0208\u0007\u0004\b\u0004\t\u021a\n\u0007";
+              "\u0000\u000b\u0000\u0001\u0001\u000b\u000b\u0000\u0002\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0208\u0004\u0007\u0005\u1009\u0000\u0006\u0208\u0007\u0004\b\u0004\t\u021a" +
+              "\n\u0007\u000b\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -96,3 +96,20 @@ A recipe is `daemon/share/webapps/<site>.md`: front matter the daemon reads (`na
   the app has no choice: the courier leaves it alone and says so. A recipe without `picker` is left out.
 - Never names a model: the model list is the catalog's, so a rename is a feed edit and not a recipe change.
 - Says how to read the app's limit for one model, when the app limits models apart (`mesh webapp-hold --model`).
+
+## Tools the app has
+
+A recipe lists the app's own tools (front matter `tools`: `name`, `label` (the menu item's visible name), `use` (one line:
+when it is worth it), `returns` (`text` or `file`)). `mesh webapps` shows them, and `mesh ask --webapp <site> --tool <name>`
+sends the courier to use one. A tool the app or plan does not offer falls back: a text tool to a chat answer, a file tool
+to a researcher; the response says why. A tool has its own hold (`mesh webapp-hold --site <site> --tool <name>`), so an
+image quota does not close chat. A review round's courier reads the repository too when Import Code is allowed.
+
+**Import Code and privacy.** A public GitHub repository may always be imported (nothing private leaves). A private one is
+imported only where the site does not train on what it is sent (`webapps.training_off` lists the site), and never when
+`webapps.no_import` lists its path. A repository with no GitHub `origin` is not imported. Visibility is read with
+`gh repo view`; when gh cannot tell, the repository counts as private.
+
+**Files.** A file tool saves its files under the run's `webapps/<slug>/out/` folder, never the repo, and the courier lists
+each path in its `done`. Not yet live-checked on the user's Chrome for image, video, music or Canvas: the recipe's save
+steps are a first version.

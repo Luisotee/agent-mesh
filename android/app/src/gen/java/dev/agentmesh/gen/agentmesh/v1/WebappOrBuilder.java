@@ -161,4 +161,33 @@ public interface WebappOrBuilder extends
    * @return The trains.
    */
   boolean getTrains();
+
+  /**
+   * <pre>
+   * The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth
+   * it, and what it returns (`text` or `file`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappTool tools = 11 [json_name = "tools"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.WebappTool> 
+      getToolsList();
+  /**
+   * <pre>
+   * The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth
+   * it, and what it returns (`text` or `file`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappTool tools = 11 [json_name = "tools"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.WebappTool getTools(int index);
+  /**
+   * <pre>
+   * The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth
+   * it, and what it returns (`text` or `file`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappTool tools = 11 [json_name = "tools"];</code>
+   */
+  int getToolsCount();
 }

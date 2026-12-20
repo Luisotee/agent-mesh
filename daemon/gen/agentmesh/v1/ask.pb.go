@@ -1025,7 +1025,11 @@ type AskRequest struct {
 	// `understand`, `research`). Empty: `plan` for a chat answer, `review` for a review. `model` names a catalog model
 	// (or the app's own label) to use instead of the ranking, `effort` the effort wanted; an entry the app doesn't offer
 	// falls to the next one, never to an error.
-	Job           string `protobuf:"bytes,30,opt,name=job,proto3" json:"job,omitempty"`
+	Job string `protobuf:"bytes,30,opt,name=job,proto3" json:"job,omitempty"`
+	// With `webapp`: one of the site's own tools (its recipe's `tools`, `mesh webapps` lists them): `import-code` (the repo
+	// of the run, when allowed), `search`, `canvas`, `image`, `video`, `music`, or `deep-research` (the same as
+	// `deep_research`). Empty: a chat answer. A tool the app does not offer falls back, and the response says why.
+	Tool          string `protobuf:"bytes,31,opt,name=tool,proto3" json:"tool,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1266,6 +1270,13 @@ func (x *AskRequest) GetDeepResearch() bool {
 func (x *AskRequest) GetJob() string {
 	if x != nil {
 		return x.Job
+	}
+	return ""
+}
+
+func (x *AskRequest) GetTool() string {
+	if x != nil {
+		return x.Tool
 	}
 	return ""
 }
@@ -2670,7 +2681,7 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\x05model\x18\x03 \x01(\tR\x05model\x12\x16\n" +
 	"\x06effort\x18\x04 \x01(\tR\x06effort\x12\x10\n" +
 	"\x03job\x18\x05 \x01(\tR\x03job\x12\x14\n" +
-	"\x05level\x18\x06 \x01(\tR\x05level\"\xed\x05\n" +
+	"\x05level\x18\x06 \x01(\tR\x05level\"\x81\x06\n" +
 	"\n" +
 	"AskRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
@@ -2704,7 +2715,8 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\x06author\x18\x1b \x01(\tR\x06author\x12\x16\n" +
 	"\x06webapp\x18\x1c \x01(\tR\x06webapp\x12#\n" +
 	"\rdeep_research\x18\x1d \x01(\bR\fdeepResearch\x12\x10\n" +
-	"\x03job\x18\x1e \x01(\tR\x03job\"\xba\x03\n" +
+	"\x03job\x18\x1e \x01(\tR\x03job\x12\x12\n" +
+	"\x04tool\x18\x1f \x01(\tR\x04tool\"\xba\x03\n" +
 	"\vAskResponse\x12#\n" +
 	"\x03ask\x18\x01 \x01(\v2\x11.agentmesh.v1.AskR\x03ask\x12+\n" +
 	"\x06agents\x18\x02 \x03(\v2\x13.agentmesh.v1.AgentR\x06agents\x12\x14\n" +
