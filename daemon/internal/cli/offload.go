@@ -1,0 +1,423 @@
+package cli
+
+import (
+	"archive/tar"
+	"bytes"
+	"context"
+	"crypto/sha1" // #nosec G505 -- a short name for a folder, not a security use
+	"encoding/hex"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+
+	"connectrpc.com/connect"
+
+	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+)
+
+// `mesh offload -- <command>` runs a command, a repo's checks or any other heavy job, on a build host instead of this
+// machine, so its memory lands there. The host is the `offload.host` setting (a host of the knowledge store: the same key
+// as `mesh ssh`), the account on it `offload.user`; with no host set it runs the command here, and so it does whenever the
+// host can't be used (never a lock-out). The tree travels as a git bundle of HEAD (the working tree's changes too, as a
+// temporary commit that never touches this repo's index or branches) and origin's default branch, into a bare mirror and
+// a fresh worktree on the host; the command runs in the same sub-folder there. Nothing of this machine's environment or
+// secrets goes along.
+
+const offloadUsage = `usage: mesh offload [--local] [--host <host>] [--user <account>] -- <command> [args]
+Runs the command on the build host of the "offload.host" setting (its account: "offload.user"), in a clean copy of this git
+repo's HEAD plus the working tree's changes, and passes its output and exit code through. It runs the command here instead
+when no host is set, with --local, when the repo is named in "offload.local_repos", or when the host can't be used (it says why).
+The command gets no stdin.`
+
+// offloadGateRE and offloadRecordRE are the only files a run may bring back (the gate markers and per-commit records of
+// scripts/gate-record.sh): a name outside them is dropped.
+var (
+	offloadGateRE   = regexp.MustCompile(`^gate-[a-z]+\.done$`)
+	offloadRecordRE = regexp.MustCompile(`^mesh-gates/[a-z]+/[0-9a-f]+\.json$`)
+)
+
+// Offload is `mesh offload`.
+func Offload(env Env, args []string) int {
+	own, rest := args, []string(nil)
+	for i, a := range args {
+		if a == "--" {
+			own, rest = args[:i], args[i+1:]
+			break
+		}
+	}
+	fs := flag.NewFlagSet("mesh offload", flag.ContinueOnError)
+	fs.SetOutput(env.Stderr)
+	st := fs.String("state", DefaultState(env), "the daemon's state dir")
+	host := fs.String("host", "", "the build host (a host of the knowledge store); default the `offload.host` setting")
+	user := fs.String("user", "", "the account on it; default the `offload.user` setting, else the login user")
+	local := fs.Bool("local", false, "run the command here")
+	fs.Usage = func() { fmt.Fprintln(env.Stderr, offloadUsage); fs.PrintDefaults() }
+	if err := fs.Parse(own); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return ExitOK
+		}
+		return ExitUsage
+	}
+	if len(rest) == 0 {
+		rest = fs.Args() // `mesh offload <command>` without the separator
+	}
+	if len(rest) == 0 {
+		fmt.Fprintln(env.Stderr, offloadUsage)
+		return ExitUsage
+	}
+	wd, err := env.Getwd()
+	if err != nil {
+		fmt.Fprintln(env.Stderr, "mesh offload:", err)
+		return ExitError
+	}
+	runHere := func(why string) int {
+		if why != "" {
+			fmt.Fprintf(env.Stderr, "mesh offload: %s: running here\n", why)
+		}
+		return runChildIn(env, rest, envOf(env), wd)
+	}
+	if *local {
+		return runHere("")
+	}
+	cfgHost, cfgUser, localRepos := "", "", []string(nil)
+	if *st != "" {
+		cfgHost, cfgUser, localRepos = offloadSettings(env, *st)
+	}
+	if *host == "" {
+		*host = cfgHost
+	}
+	if *user == "" {
+		*user = cfgUser
+	}
+	if *host == "" {
+		return runHere("") // not set up: a plain pass-through
+	}
+	if *st == "" {
+		return runHere("no daemon state dir to sign the ssh login with")
+	}
+	top, err := gitOut(wd, "rev-parse", "--show-toplevel")
+	if err != nil {
+		return runHere("not in a git repo")
+	}
+	for _, r := range localRepos {
+		if r == top || r == filepath.Base(top) {
+			return runHere("")
+		}
+	}
+	if !guardLockout(env, "ssh", *st, *host, rest) {
+		return ExitError
+	}
+	rc, why := offloadRun(env, *st, *host, *user, top, wd, rest)
+	if why != "" {
+		return runHere(why)
+	}
+	return rc
+}
+
+// offloadSettings reads the three settings; any failure is "not set".
+func offloadSettings(env Env, state string) (host, user string, local []string) {
+	conn, err := dialAs(env, state)
+	if err != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	resp, err := conn.Mesh.ListSettings(ctx, connect.NewRequest(&v1.ListSettingsRequest{Prefix: "offload."}))
+	if err != nil {
+		return
+	}
+	for _, s := range resp.Msg.Settings {
+		switch s.Key {
+		case "offload.host":
+			host = strings.TrimSpace(s.Value.GetStringValue())
+		case "offload.user":
+			user = strings.TrimSpace(s.Value.GetStringValue())
+		case "offload.local_repos":
+			for _, v := range s.Value.GetListValue().GetValues() {
+				if t := strings.TrimSpace(v.GetStringValue()); t != "" {
+					local = append(local, t)
+				}
+			}
+		}
+	}
+	return
+}
+
+// offloadRun does the remote run. It returns the command's exit code, or a reason (and no code) when the command was
+// not run there, or its connection was lost: the caller then runs it here.
+func offloadRun(env Env, state, host, user, top, wd string, command []string) (int, string) {
+	if _, err := exec.LookPath("ssh"); err != nil {
+		return 0, "no ssh client here"
+	}
+	if _, err := exec.LookPath("git"); err != nil {
+		return 0, "no git here"
+	}
+	a, info, err := hostConn(env, state, host, false)
+	if err != nil {
+		return 0, "can't reach " + host + " (" + oneLine(err.Error()) + ")"
+	}
+	sock, stop, err := serveHostAgent(a)
+	if err != nil {
+		return 0, "can't serve the ssh login (" + oneLine(err.Error()) + ")"
+	}
+	defer stop()
+	base, err := hostSSHArgv(info, sock)
+	if err != nil {
+		return 0, oneLine(err.Error())
+	}
+	sshEnv := append(withoutSock(envOf(env)), "SSH_AUTH_SOCK="+sock)
+	remote := func(script string, stdin io.Reader, stdout io.Writer) (int, error) {
+		if user != "" {
+			script = "sudo -n -u " + shQuote(user) + " -H bash -lc " + shQuote(script)
+		} else {
+			script = "bash -lc " + shQuote(script)
+		}
+		argv := append(append([]string(nil), base...), "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=15", script)
+		cmd := exec.Command(argv[0], argv[1:]...)
+		cmd.Env, cmd.Stdin, cmd.Stdout, cmd.Stderr = sshEnv, stdin, stdout, env.Stderr
+		err := cmd.Run()
+		var ee *exec.ExitError
+		switch {
+		case err == nil:
+			return 0, nil
+		case errors.As(err, &ee) && ee.ExitCode() >= 0:
+			return ee.ExitCode(), nil
+		}
+		return -1, err
+	}
+
+	// The tree: HEAD, or a temporary commit of the working tree's state when it has changes.
+	head, err := gitOut(top, "rev-parse", "HEAD")
+	if err != nil {
+		return 0, "the repo has no commit yet"
+	}
+	id := fmt.Sprintf("%d-%d", time.Now().Unix(), os.Getpid())
+	sha := head
+	if dirty, _ := gitOut(top, "status", "--porcelain"); dirty != "" {
+		if sha, err = snapshotCommit(top, head); err != nil {
+			return 0, "can't snapshot the working tree (" + oneLine(err.Error()) + ")"
+		}
+	}
+	ref := "refs/mesh-offload/" + id
+	if _, err := gitOut(top, "update-ref", ref, sha); err != nil {
+		return 0, "can't name the snapshot (" + oneLine(err.Error()) + ")"
+	}
+	defer func() { _, _ = gitOut(top, "update-ref", "-d", ref) }()
+	baseRef := ""
+	for _, c := range []string{"refs/remotes/origin/HEAD", "refs/remotes/origin/main", "refs/remotes/origin/master"} {
+		if full, err := gitOut(top, "rev-parse", "--verify", "-q", c); err == nil && full != "" {
+			if b, err := gitOut(top, "rev-parse", "--symbolic-full-name", c); err == nil && b != "" {
+				// origin/HEAD is a symbolic ref: the branch it names is what the host gets.
+				if t, err := gitOut(top, "symbolic-ref", "-q", c); err == nil && t != "" {
+					b = t
+				}
+				baseRef = b
+			}
+			break
+		}
+	}
+
+	common, err := gitOut(top, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	if err != nil {
+		return 0, "not a usable git repo"
+	}
+	sum := sha1.Sum([]byte(common)) // #nosec G401
+	key := filepath.Base(top) + "-" + hex.EncodeToString(sum[:])[:8]
+	if !regexp.MustCompile(`^[A-Za-z0-9._-]+$`).MatchString(key) {
+		key = "repo-" + hex.EncodeToString(sum[:])[:8]
+	}
+	dir := "$HOME/.cache/agent-mesh-offload/" + key
+
+	// 1. the host's refs, so the bundle leaves out what it has.
+	var refs bytes.Buffer
+	rc, err := remote("set -e; mkdir -p "+dir+"; cd "+dir+"; [ -d repo.git ] || git init -q --bare repo.git; git -C repo.git for-each-ref --format='%(objectname)'", nil, &refs)
+	if err != nil || rc != 0 {
+		return 0, "can't use " + host + " (" + exitWhy(rc, err) + ")"
+	}
+	bundleArgs := []string{"bundle", "create", "-", ref}
+	if baseRef != "" {
+		bundleArgs = append(bundleArgs, baseRef)
+	}
+	n := 0
+	for _, s := range strings.Fields(refs.String()) {
+		if n < 100 && regexp.MustCompile(`^[0-9a-f]{40,64}$`).MatchString(s) {
+			if _, err := gitOut(top, "cat-file", "-e", s+"^{commit}"); err == nil {
+				bundleArgs = append(bundleArgs, "^"+s)
+				n++
+			}
+		}
+	}
+	// 2. send the bundle, make the run's worktree, drop the host's old ones.
+	bundle := exec.Command("git", bundleArgs...)
+	bundle.Dir = top
+	bundle.Stderr = io.Discard
+	pr, pw := io.Pipe()
+	bundle.Stdout = pw
+	if err := bundle.Start(); err != nil {
+		return 0, "can't bundle the repo (" + oneLine(err.Error()) + ")"
+	}
+	go func() { pw.CloseWithError(bundle.Wait()) }()
+	spec := ref + ":" + ref
+	setBase := ""
+	if baseRef != "" { // the bundle leaves out what the host has, a ref to it too: set the branch ref by hand
+		if bsha, err := gitOut(top, "rev-parse", baseRef); err == nil {
+			setBase = "; git -C repo.git update-ref " + baseRef + " " + bsha
+		}
+	}
+	run := "runs/" + id
+	prep := "set -e; cd " + dir + "; cat > bundle.tmp; git -C repo.git fetch -q \"$PWD/bundle.tmp\" " + spec + setBase + "; rm -f bundle.tmp; " +
+		"git -C repo.git worktree prune; for d in $(find runs -mindepth 1 -maxdepth 1 -mmin +1440 2>/dev/null); do git -C repo.git worktree remove --force \"$PWD/$d\" 2>/dev/null || rm -rf \"$d\"; done; " +
+		"git -C repo.git worktree add -q --detach \"$PWD/" + run + "\" " + sha + "; git -C repo.git update-ref -d " + ref
+	rc, err = remote(prep, pr, io.Discard)
+	if err != nil || rc != 0 {
+		return 0, "can't send the repo to " + host + " (" + exitWhy(rc, err) + ")"
+	}
+	defer remote("cd "+dir+"; git -C repo.git worktree remove --force \"$PWD/"+run+"\" 2>/dev/null || rm -rf "+run, nil, io.Discard) //nolint:errcheck
+
+	// 3. the command, there. Its stdin is a pipe held open until this process ends: when it closes (a Ctrl-C here, a lost
+	// connection) the host stops the command's process group.
+	rel, _ := filepath.Rel(top, wd)
+	sub := ""
+	if rel != "." && !strings.HasPrefix(rel, "..") {
+		sub = "/" + filepath.ToSlash(rel)
+	}
+	parts := make([]string, len(command))
+	for i, w := range command {
+		parts[i] = shQuote(w)
+	}
+	script := "cd " + dir + "/" + run + sub + " || exit 125; exec 3<&0; setsid bash -c " + shQuote(strings.Join(parts, " ")) + " & pid=$!; " +
+		"( cat <&3 >/dev/null; kill -TERM -- -$pid 2>/dev/null ) & w=$!; wait $pid; rc=$?; kill $w 2>/dev/null; exit $rc"
+	hold, release, perr := os.Pipe() // a file, so ssh gets it as its stdin directly and Wait has no copier to wait for
+	if perr != nil {
+		return 0, "can't make a pipe (" + oneLine(perr.Error()) + ")"
+	}
+	code, err := remote(script, hold, env.Stdout)
+	_ = hold.Close()
+	_ = release.Close()
+	switch {
+	case err != nil || code == 255:
+		return 0, "the connection to " + host + " was lost"
+	case code == 125:
+		return 0, "the folder is not on " + host
+	case code == 127:
+		return 0, "a command or tool is missing on " + host + " (exit 127)"
+	}
+
+	// 4. a clean tree's gate markers and records come back, so the next check here sees them.
+	if sha == head {
+		var back bytes.Buffer
+		grab := "cd " + dir + "/" + run + " && gd=$(git rev-parse --absolute-git-dir) && cd=$(git rev-parse --path-format=absolute --git-common-dir) && " +
+			"tar -cf - -C \"$gd\" $(cd \"$gd\" && ls gate-*.done 2>/dev/null) -C \"$cd\" mesh-gates 2>/dev/null || true"
+		if c, err := remote(grab, nil, &back); err == nil && c == 0 {
+			bringBack(env, top, back.Bytes())
+		}
+	}
+	return code, ""
+}
+
+// snapshotCommit makes a commit of the working tree (tracked changes and untracked files that are not ignored) on top of
+// head, with a throwaway index: the repo's own index, branches and stashes are not touched.
+func snapshotCommit(top, head string) (string, error) {
+	tmp, err := os.MkdirTemp("", "mesh-offload-")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(tmp)
+	idx := filepath.Join(tmp, "index")
+	envv := append(os.Environ(), "GIT_INDEX_FILE="+idx, "GIT_AUTHOR_NAME=mesh offload", "GIT_AUTHOR_EMAIL=offload@localhost",
+		"GIT_COMMITTER_NAME=mesh offload", "GIT_COMMITTER_EMAIL=offload@localhost")
+	run := func(args ...string) (string, error) {
+		c := exec.Command("git", args...)
+		c.Dir, c.Env = top, envv
+		out, err := c.Output()
+		return strings.TrimSpace(string(out)), err
+	}
+	if _, err := run("read-tree", head); err != nil {
+		return "", err
+	}
+	if _, err := run("add", "-A"); err != nil {
+		return "", err
+	}
+	tree, err := run("write-tree")
+	if err != nil {
+		return "", err
+	}
+	return run("commit-tree", tree, "-p", head, "-m", "mesh offload: working tree")
+}
+
+// bringBack writes the gate files the host sent into this repo's git dirs, only the names the gate scripts write.
+func bringBack(env Env, top string, data []byte) {
+	gitDir, err1 := gitOut(top, "rev-parse", "--absolute-git-dir")
+	common, err2 := gitOut(top, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	if err1 != nil || err2 != nil {
+		return
+	}
+	tr := tar.NewReader(bytes.NewReader(data))
+	for {
+		h, err := tr.Next()
+		if err != nil {
+			return
+		}
+		name := strings.TrimPrefix(h.Name, "./")
+		var dst string
+		switch {
+		case h.Typeflag == tar.TypeReg && offloadGateRE.MatchString(name):
+			dst = filepath.Join(gitDir, name)
+		case h.Typeflag == tar.TypeReg && offloadRecordRE.MatchString(name):
+			dst = filepath.Join(common, name)
+		default:
+			continue
+		}
+		b, err := io.ReadAll(io.LimitReader(tr, 1<<20))
+		if err != nil {
+			return
+		}
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err == nil {
+			_ = os.WriteFile(dst, b, 0o644) // #nosec G306 -- the same mode the gate scripts use
+		}
+	}
+}
+
+// hostSSHArgv is `ssh` with the host's signing agent, port and (for a break-glass login) its pinned host key: what `mesh ssh`
+// runs before the command, up to the address.
+func hostSSHArgv(info *v1.SSHPublicKeyResponse, sock string) ([]string, error) {
+	argv := []string{"ssh", "-o", "IdentityAgent=" + sock, "-o", "IdentitiesOnly=no"}
+	if info.KnownHost != "" {
+		known := filepath.Join(filepath.Dir(sock), "known_hosts")
+		if err := os.WriteFile(known, []byte(info.KnownHost+"\n"), 0o600); err != nil {
+			return nil, err
+		}
+		argv = append(argv, "-o", "UserKnownHostsFile="+known, "-o", "GlobalKnownHostsFile=/dev/null", "-o", "StrictHostKeyChecking=yes")
+	}
+	if info.Port != 0 {
+		argv = append(argv, "-p", fmt.Sprint(info.Port))
+	}
+	return append(argv, "-l", info.User, info.Address), nil
+}
+
+// gitOut runs git in dir and returns its trimmed standard output.
+func gitOut(dir string, args ...string) (string, error) {
+	c := exec.Command("git", args...)
+	c.Dir = dir
+	out, err := c.Output()
+	return strings.TrimSpace(string(out)), err
+}
+
+// shQuote quotes a word for a POSIX shell.
+func shQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
+
+func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
+
+func exitWhy(rc int, err error) string {
+	if err != nil {
+		return oneLine(err.Error())
+	}
+	return fmt.Sprintf("exit %d", rc)
+}

@@ -33,6 +33,7 @@ func main() {
 		"protocol":      cli.Protocol,
 		"ssh":           cli.SSH,
 		"with-host":     cli.WithHost,
+		"offload":       cli.Offload,
 		"ssh-sudo":      cli.SSHSudo,
 		"local-hold":    cli.LocalHold,
 		"version":       func(cli.Env, []string) int { fmt.Println("mesh", buildinfo.String()); return 0 },

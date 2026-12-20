@@ -12,7 +12,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
@@ -266,8 +265,12 @@ func isThisMachine(addr string) bool {
 }
 
 // runChild runs a program with the agent's socket and returns its exit code.
-func runChild(env Env, argv, environ []string) int {
+func runChild(env Env, argv, environ []string) int { return runChildIn(env, argv, environ, "") }
+
+// runChildIn is runChild in a working directory (empty: this process's).
+func runChildIn(env Env, argv, environ []string, dir string) int {
 	cmd := exec.Command(argv[0], argv[1:]...)
+	cmd.Dir = dir
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = env.Stdin, env.Stdout, env.Stderr
 	cmd.Env = environ
 	err := cmd.Run()
@@ -423,20 +426,11 @@ func SSH(env Env, args []string) int {
 		return ExitError
 	}
 	defer stop()
-	argv := []string{"ssh", "-o", "IdentityAgent=" + sock, "-o", "IdentitiesOnly=no"}
-	if info.KnownHost != "" {
-		// The break-glass key's host key, as the home checked it when the key was made: nothing else is trusted.
-		known := filepath.Join(filepath.Dir(sock), "known_hosts")
-		if err := os.WriteFile(known, []byte(info.KnownHost+"\n"), 0o600); err != nil {
-			fmt.Fprintln(termSafe{env.Stderr}, "mesh ssh:", err)
-			return ExitError
-		}
-		argv = append(argv, "-o", "UserKnownHostsFile="+known, "-o", "GlobalKnownHostsFile=/dev/null", "-o", "StrictHostKeyChecking=yes")
+	argv, err := hostSSHArgv(info, sock)
+	if err != nil {
+		fmt.Fprintln(termSafe{env.Stderr}, "mesh ssh:", err)
+		return ExitError
 	}
-	if info.Port != 0 {
-		argv = append(argv, "-p", strconv.Itoa(int(info.Port)))
-	}
-	argv = append(argv, "-l", info.User, info.Address)
 	argv = append(argv, rest...)
 	return runChild(env, argv, append(withoutSock(envOf(env)), "SSH_AUTH_SOCK="+sock))
 }

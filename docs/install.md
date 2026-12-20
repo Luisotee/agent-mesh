@@ -63,7 +63,7 @@ Claude Code users can also take the skills from the plugin marketplace (`/plugin
 
 ### Lint and scan tools (contributors)
 
-`scripts/install-lint-tools.sh` puts golangci-lint, govulncheck, shellcheck, actionlint and gitleaks, at the versions CI uses, into `~/.local/bin` (Linux x86-64; Go on PATH for govulncheck). `daemon/scripts/check.sh` runs them; without one, that step is skipped with a notice and CI runs it. You need none of this to use agent-mesh.
+`scripts/install-lint-tools.sh` puts golangci-lint, govulncheck, shellcheck, actionlint and gitleaks, at the versions CI uses, into `~/.local/bin` (Linux x86-64 and arm64; Go on PATH for govulncheck). `daemon/scripts/check.sh` runs them; without one, that step is skipped with a notice and CI runs it. You need none of this to use agent-mesh.
 
 ### Check that it works
 
