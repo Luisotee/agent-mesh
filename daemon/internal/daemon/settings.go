@@ -596,6 +596,9 @@ var keptDeviceOnlySettings = map[string]bool{
 var sensitiveLeadSettings = map[string]bool{
 	"app.open_views":               true, // whether an agent's OpenView may switch the user's view by itself (view.go)
 	"secrets.run_timeout":          true, // how long a program with a secret may run
+	"offload.host":                 true, // where `mesh offload` sends agents' commands to run (a server of the user's)
+	"offload.user":                 true, // the account those commands run as there
+	"offload.local_repos":          true, // which repos never go there
 	"secrets.agent_ssh_sock":       true, // whether an agent not told the user's secrets keeps the user's own ssh agent
 	"models.training":              true, // whether free models may be told of the store and use stored secrets (`accept_all`)
 	"knowledge.leases":             true, // whether a worker on a host the user does not own may use the store and secrets (leases.go)
