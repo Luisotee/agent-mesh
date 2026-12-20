@@ -45,10 +45,10 @@ const (
 // goes to them meanwhile), the GPU's last reading and each hold's quiet stretch.
 type localHoldRT struct {
 	mu       sync.Mutex
-	draining map[string]string // engine → the holder line of the hold that waits for it
-	drainRun map[string]string // engine → the claim key of that hold's holder: a run id, or projectClaim+project (`local.order` counts it)
+	draining map[string]string    // engine → the holder line of the hold that waits for it
+	drainRun map[string]string    // engine → the claim key of that hold's holder: a run id, or projectClaim+project (`local.order` counts it)
 	projWait map[string]time.Time // project → when a device hold naming it was last refused for its place in the order
-	gpu      int               // the GPU's use at the last reading, percent; -1 unread
+	gpu      int                  // the GPU's use at the last reading, percent; -1 unread
 	gpuAt    time.Time
 	quiet    map[string]time.Time // hold id → since when the GPU has been quiet under it
 	loud     map[string]int       // hold id → readings in a row at or over the threshold (two end a quiet stretch)
