@@ -315,7 +315,9 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 			}
 			// A root or worker may have a web app take research (its courier reads the user's browser; the fenced
 			// classes never get one).
-			ln := lean{web: research && (actor.Class == v1.ActorClass_ACTOR_CLASS_ROOT || actor.Class == v1.ActorClass_ACTOR_CLASS_WORKER)}
+			// A prompt that looks like it holds a secret never goes to a web app: a CLI takes it.
+			secretNote := webappSecretRefusal(body)
+			ln := lean{web: research && secretNote == "" && !noWebApp(ctx) && (actor.Class == v1.ActorClass_ACTOR_CLASS_ROOT || actor.Class == v1.ActorClass_ACTOR_CLASS_WORKER)}
 			if kind, model, effort, _, account, err = d.askerChoiceInNote(ctx, r, roleForPick, actor.RunId, top, only, m.Effort, roleLabel, nil, ln, family); err != nil {
 				return nil, err
 			}
@@ -352,6 +354,9 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 	out := &v1.AskResponse{Agents: []*v1.Agent{res.Msg.Agent}}
 	out.Mode, out.ModeSource = d.modeFor(d.store.Read(ctx), actor.RunId, top)
 	out.Ask = d.storeQuestion(ctx, actor, m, body, res.Msg.Agent, "fresh", research)
+	if note := webappSecretRefusal(body); note != "" && research {
+		out.Notes = append(out.Notes, "web app not used: "+note)
+	}
 	if m.Kind != "" || m.Model != "" || m.Tier != "" || m.Profile != "" || m.Effort != "" {
 		out.DefaultKind, out.DefaultModel, out.DefaultEffort, out.DefaultReason = d.defaultFor(ctx, d.store.Read(ctx), roleForPick, "", "", "", actor.RunId, top)
 	}

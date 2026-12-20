@@ -573,7 +573,7 @@ func courierTask(w *webappRecipe, promptFile, browser string, deep bool, picks [
 	}
 	return "Research (read-only): you are the courier of the " + w.Label + " (your card is COURIER.md, named in your first doorbell: read it first). " +
 		"Carry the prompt in `" + promptFile + "` to " + w.URL + " and hand the answer back as your `done`. Wanted: " + mode + ". " +
-		use + "; origins: " + strings.Join(w.Origins, ", ") + ". Change no repo file, make no commit, push nothing; send the prompt file's text and nothing else.\n\n" +
+		use + "; origins: " + strings.Join(w.Origins, ", ") + ". Change no repo file, make no commit, push nothing; send the prompt file's text and nothing else. If the question needs this machine (its files, commands or history), send only `NEEDS LOCAL ACCESS: <why>` as the answer.\n\n" +
 		"## The " + w.Label + " recipe\n\nLimit words on the page: " + strings.Join(w.LimitText, "; ") + ". Default hold when the page names no reset: " + w.holdFor().String() + "." + webappPickText(w, picks) + tl + "\n\n" + w.Steps
 }
 
@@ -642,6 +642,9 @@ func (d *Daemon) askWebapp(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	if why := d.webappRefusal(r, w, top, d.nowTime()); why != "" {
 		return d.webappFallback(ctx, m, body, why)
 	}
+	if why := webappSecretRefusal(body); why != "" {
+		return d.webappFallback(ctx, m, body, why)
+	}
 	if _, ok := w.tool(toolDeepResearch); ok && m.DeepResearch {
 		// Deep Research has its own quota: a hold on it sends the question to a researcher instead.
 		if until := d.webappToolHeld(r, w.Name, toolDeepResearch, d.nowTime()); until.After(d.nowTime()) {
@@ -686,6 +689,17 @@ func (d *Daemon) courierAsk(ctx context.Context, actor *v1.Actor, m *v1.AskReque
 		out.Notes = append(out.Notes, toolNote)
 	}
 	return connect.NewResponse(out), nil
+}
+
+// webappSecretRefusal is why a prompt may not go to a web app ("" when it may): the daemon's secret finder (the one the
+// knowledge scan uses) found what looks like a secret in it. It names the kind and the line, never the value; the
+// caller's ask goes to a CLI instead, which the user's own pools serve.
+func webappSecretRefusal(text string) string {
+	found := findSecrets(text)
+	if len(found) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("the prompt holds what looks like a %s (line %d): a web app never gets it", found[0].kind, found[0].line)
 }
 
 // webappCandidates are the web apps that may take a kind of work in this repo's ranking: each site that is on, lists
@@ -871,6 +885,9 @@ func (d *Daemon) courierReview(ctx context.Context, actor *v1.Actor, meta *v1.Re
 	prompt := ask + material
 	if n := strings.TrimSpace(notes); n != "" {
 		prompt = ask + "\n\nThe author's notes: " + n + material
+	}
+	if why := webappSecretRefusal(prompt); why != "" {
+		return w.Label + " not used: " + why, nil
 	}
 	ag, note, err := d.startCourier(ctx, actor, subMeta(meta, "webapp-review"), top, slug, w, prompt, false,
 		researchAbout(fmt.Sprintf("%s courier: review of PR #%d", w.Label, pr.Number)), webappPickReq{Job: "review", Size: size, Tool: use})

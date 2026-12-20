@@ -489,6 +489,7 @@ func (t *waitTracker) woke(a *v1.Agent, wait time.Time) bool {
 func (d *Daemon) accountability(ctx context.Context) {
 	d.settleOverdueAsks(ctx)
 	d.replaceStuckReviewers(ctx)
+	d.rerunFailedCouriers(ctx)
 	d.replaceLimitedSecurity(ctx)
 	d.nudgeSlowReviewers(ctx)
 	// One read of each run's messages for the whole pass: every idle, quiet or limited agent judges from them.
