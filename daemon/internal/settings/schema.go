@@ -1043,7 +1043,7 @@ func DefaultLeaves() []Leaf {
 				"that has quota left when the limit is its model's, and (with continue) reopens it on the same model once the " +
 				"limit is over; off leaves it to the root or the user"},
 		Leaf{Key: "limits.hold", Label: "Hold a limited model for", Group: GroupLimits, Advanced: true, Type: Seconds, Default: 1800.0,
-			Summary: "seconds a model counts as at its limit when the limit named no reset time; a repeat of such a limit right after the hold ends doubles it, up to 8 hours"},
+			Summary: "seconds a model counts as at its limit when the limit named no reset time; a repeat of such a limit within 15 minutes after the hold ends doubles it, up to 8 hours (or this hold, if longer)"},
 		Leaf{Key: "accounts.switch", Label: "Move an agent to its next account at a limit", Group: GroupLimits, Type: Bool, Default: true,
 			Summary: "whether a moving agent may move to the same model on another account of its CLI, or wait for its " +
 				"own account's reset; off keeps every moving agent on its own account; a pinned agent (`--account`) never moves either way"},
