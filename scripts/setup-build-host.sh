@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# One-time (and re-runnable) setup of a Linux build host, as the unprivileged user that builds there: the toolchain of
+# `scripts/release.sh --remote` and of `mesh offload` checks, all under ~/.local, nothing global, no sudo. Run it from a
+# checkout of this repo on that host. arm64 and x86-64 are both handled; the root-only parts (the user itself, box64 for
+# the Android resource compiler on arm64) are in docs/releases.md, "Build host".
+#
+#   scripts/setup-build-host.sh
+set -euo pipefail
+
+repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+opt="$HOME/.local/opt"
+mkdir -p "$opt/dl" "$HOME/.local/bin"
+case "$(uname -m)" in
+  x86_64|amd64) goarch=amd64 nodearch=x64 bufarch=x86_64 codesign=x86_64 ;;
+  aarch64|arm64) goarch=arm64 nodearch=arm64 bufarch=aarch64 codesign=aarch64 ;;
+  *) echo "setup-build-host.sh: unsupported machine $(uname -m)" >&2; exit 1 ;;
+esac
+
+fetch() { # fetch <url> <sha256> <file>: download into dl/ unless there, verify
+  local f="$opt/dl/$3"
+  [[ -f "$f" ]] || curl -fsSL -o "$f" "$1"
+  echo "$2  $f" | sha256sum -c - >/dev/null || { echo "setup-build-host.sh: checksum of $3 does not match" >&2; rm -f "$f"; exit 1; }
+}
+
+# Go, the version daemon/go.mod asks for, checksum from go.dev's own listing.
+gov="$(sed -n 's/^go \(.*\)$/\1/p' "$repo/daemon/go.mod" | head -1)"
+if [[ "$("$HOME/.local/go/bin/go" env GOVERSION 2>/dev/null || true)" != "go$gov" ]]; then
+  sum="$(curl -fsSL 'https://go.dev/dl/?mode=json&include=all' | GOV="go$gov" GOARCH_="$goarch" python3 -I -c '
+import json, os, sys
+for r in json.load(sys.stdin):
+    if r["version"] == os.environ["GOV"]:
+        for f in r["files"]:
+            if f["os"] == "linux" and f["arch"] == os.environ["GOARCH_"] and f["kind"] == "archive":
+                print(f["sha256"])')"
+  [[ -n "$sum" ]] || { echo "setup-build-host.sh: go.dev lists no go$gov for linux/$goarch" >&2; exit 1; }
+  fetch "https://go.dev/dl/go$gov.linux-$goarch.tar.gz" "$sum" "go$gov.linux-$goarch.tar.gz"
+  rm -rf "$HOME/.local/go" && tar -xzf "$opt/dl/go$gov.linux-$goarch.tar.gz" -C "$HOME/.local"
+fi
+
+# Node (the current 22 LTS, checksum from nodejs.org's own list) and pnpm through corepack.
+if [[ ! -x "$opt/node/bin/node" || "$("$opt/node/bin/node" -p process.versions.node | cut -d. -f1)" != 22 ]]; then
+  line="$(curl -fsSL https://nodejs.org/dist/latest-v22.x/SHASUMS256.txt | grep "linux-$nodearch.tar.xz$")"
+  tarball="${line##* }"
+  fetch "https://nodejs.org/dist/latest-v22.x/$tarball" "${line%% *}" "$tarball"
+  rm -rf "$opt/node" && mkdir -p "$opt/node" && tar -xJf "$opt/dl/$tarball" -C "$opt/node" --strip-components=1
+fi
+export PATH="$opt/node/bin:$HOME/.local/go/bin:$PATH"
+corepack enable --install-directory "$opt/node/bin" pnpm
+
+# buf (the proto check) and rcodesign (the macOS zips' ad-hoc signature).
+buf=1.75.0
+if [[ ! -x "$opt/buf/bin/buf" ]]; then
+  case "$bufarch" in
+    aarch64) bufsum=0fe2cf43cff973e27a09219e611d98101cb22b0fee398f10f2be2256dd7f892e ;;
+    *) bufsum="$(curl -fsSL "https://github.com/bufbuild/buf/releases/download/v$buf/sha256.txt" | sed -n "s/^\\([0-9a-f]*\\)  buf-Linux-$bufarch.tar.gz\$/\\1/p")" ;;
+  esac
+  fetch "https://github.com/bufbuild/buf/releases/download/v$buf/buf-Linux-$bufarch.tar.gz" "$bufsum" "buf-$buf-$bufarch.tar.gz"
+  rm -rf "$opt/buf" && mkdir -p "$opt/buf" && tar -xzf "$opt/dl/buf-$buf-$bufarch.tar.gz" -C "$opt/buf" --strip-components=1
+fi
+if [[ ! -x "$opt/rcodesign/rcodesign" && "$codesign" == aarch64 ]]; then
+  cs=apple-codesign-0.29.0-aarch64-unknown-linux-musl
+  fetch "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/$cs.tar.gz" \
+    4af92c87ddf52f5f2d1258a3b4e56c7dcb8f1b2468df744976c5f139e031961f "$cs.tar.gz"
+  rm -rf "$opt/rcodesign" && mkdir -p "$opt/rcodesign" && tar -xzf "$opt/dl/$cs.tar.gz" -C "$opt/rcodesign" --strip-components=1
+fi
+
+# The Android toolchain: its own setup script (a JDK of this machine's arch, the SDK, Gradle).
+"$repo/android/scripts/setup.sh"
+
+# On arm64 AGP's resource compiler (aapt2) is an x86-64 program: run it through box64 (installed by root, docs/releases.md).
+# The jar is the one android/gradle/verification-metadata.xml pins, fetched from Google's Maven; the wrapper is named in the
+# Gradle home's gradle.properties, which the Android scripts use (android/scripts/env.sh), so the check and the release both run it.
+if [[ "$(uname -m)" == aarch64 ]]; then
+  if command -v box64 >/dev/null; then
+    ver="$(sed -n 's/.*<component group="com.android.tools.build" name="aapt2" version="\([^"]*\)".*/\1/p' "$repo/android/gradle/verification-metadata.xml" | head -1)"
+    sum="$(grep -A2 "<artifact name=\"aapt2-$ver-linux.jar\"" "$repo/android/gradle/verification-metadata.xml" | sed -n 's/.*<sha256 value="\([0-9a-f]*\)".*/\1/p')"
+    [[ -n "$ver" && -n "$sum" ]] || { echo "setup-build-host.sh: no pinned aapt2 in android/gradle/verification-metadata.xml" >&2; exit 1; }
+    fetch "https://dl.google.com/dl/android/maven2/com/android/tools/build/aapt2/$ver/aapt2-$ver-linux.jar" "$sum" "aapt2-$ver-linux.jar"
+    rm -rf "$opt/aapt2" && mkdir -p "$opt/aapt2" && unzip -q "$opt/dl/aapt2-$ver-linux.jar" aapt2 -d "$opt/aapt2" && chmod +x "$opt/aapt2/aapt2"
+    printf '#!/usr/bin/env bash\nexec box64 %s/aapt2/aapt2 "$@"\n' "$opt" > "$opt/aapt2-box64"
+    chmod +x "$opt/aapt2-box64"
+    mkdir -p "$opt/gradle-home"
+    grep -v '^android.aapt2FromMavenOverride=' "$opt/gradle-home/gradle.properties" 2>/dev/null > "$opt/gradle-home/gradle.properties.new" || true
+    echo "android.aapt2FromMavenOverride=$opt/aapt2-box64" >> "$opt/gradle-home/gradle.properties.new"
+    mv "$opt/gradle-home/gradle.properties.new" "$opt/gradle-home/gradle.properties"
+    "$opt/aapt2-box64" version
+  else
+    echo "warning: box64 is not installed: the Android build cannot run its x86-64 resource compiler here (docs/releases.md, \"Build host\")" >&2
+  fi
+fi
+
+# PATH for the build user's login shell: what `release.sh --stage` and the check scripts look for.
+mark="# agent-mesh build host"
+if ! grep -qF "$mark" "$HOME/.profile" 2>/dev/null; then
+  {
+    echo "$mark"
+    echo "export PATH=\"\$HOME/.local/opt/node/bin:\$HOME/.local/go/bin:\$HOME/.local/opt/buf/bin:\$HOME/.local/opt/rcodesign:\$HOME/.local/bin:\$PATH\""
+  } >> "$HOME/.profile"
+fi
+echo "setup-build-host.sh: done (go $(go version | cut -d' ' -f3), node $(node -v), pnpm $(pnpm -v))"

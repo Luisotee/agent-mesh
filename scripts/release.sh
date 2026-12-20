@@ -10,6 +10,13 @@
 #       [--apps --android-keystore FILE --android-password-file FILE]
 #   scripts/release.sh --verify DIR [--pubkey release/minisign.pub]
 #
+# --remote HOST (a host of the knowledge store, `mesh ssh --host`) builds on that host instead of here, so a release does not
+# fill this machine's memory: the host clones the pushed commit (never a copy of this tree), builds everything but the Windows
+# desktop (`--stage`: no keys, Android left unsigned, no SHA256SUMS) as --remote-user (default: its login user), and the files
+# come back here; Windows is built here, and the Android signing and the SHA256SUMS signature are made here. --sign-secret NAME
+# and --android-secret NAME sign through `mesh secret run` with stored secrets (scripts/release-sign.sh, docs/releases.md)
+# instead of key files. No key ever reaches the build host.
+#
 # A release is built from a clean, tagged commit: a dirty tree is refused unless --allow-dirty, and a HEAD that
 # is not the version's tag is warned about. --no-sign is for a local test build; a real release is signed, and
 # the installer verifies the signature against a public key pinned in the repo or given by the user.
@@ -20,9 +27,10 @@ module="github.com/Luisotee/agent-mesh/daemon"
 tags="ts_omit_logtail,ts_omit_peerapiserver"
 version="" out="dist" sign_key="" no_sign=0 allow_dirty=0 verify_dir="" pubkey="${AGENT_MESH_MINISIGN_PUB:-}"
 apps=0 android_keystore="${AGENT_MESH_ANDROID_KEYSTORE:-}" android_pw_file=""
+remote="" remote_user="" stage_only=0 sign_secret="" android_secret=""
 
 usage() {
-  sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
   exit "${1:-2}"
 }
 
@@ -38,6 +46,11 @@ while [[ $# -gt 0 ]]; do
     --apps) apps=1; shift ;;
     --android-keystore) android_keystore="$2"; shift 2 ;;
     --android-password-file) android_pw_file="$2"; shift 2 ;;
+    --remote) remote="$2"; shift 2 ;;
+    --remote-user) remote_user="$2"; shift 2 ;;
+    --stage) stage_only=1; shift ;;
+    --sign-secret) sign_secret="$2"; shift 2 ;;
+    --android-secret) android_secret="$2"; shift 2 ;;
     -h|--help) usage 0 ;;
     *) echo "release.sh: unknown argument: $1" >&2; usage 2 ;;
   esac
@@ -116,8 +129,12 @@ elif [[ -z "${tag:-}" ]]; then
   echo "warning: HEAD has no tag: a real release is built from the version's tag" >&2
 fi
 go_bin="$(find_go)" || { echo "release.sh: needs Go (go on PATH, or ~/.local/go/bin/go)" >&2; exit 1; }
-if [[ "$no_sign" == 1 ]]; then
+if [[ "$stage_only" == 1 ]]; then
+  no_sign=1 # a stage build (on a build host) holds no key: the caller signs
+elif [[ "$no_sign" == 1 ]]; then
   echo "warning: --no-sign: this is a test build, not a release" >&2
+elif [[ -n "$sign_secret" ]]; then
+  command -v mesh >/dev/null || { echo "release.sh: --sign-secret needs mesh on PATH" >&2; exit 1; }
 else
   [[ -n "$sign_key" ]] || { echo "release.sh: --sign-key <minisign key> is required for a release (or --no-sign for a test build)" >&2; exit 1; }
   command -v minisign >/dev/null || {
@@ -132,7 +149,9 @@ if [[ "$apps" == 1 ]]; then
   android_v="$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' "$repo/android/app/build.gradle.kts" | head -1)"
   [[ "$desktop_v" == "$plain" ]] || { echo "release.sh: desktop/package.json is version $desktop_v, not $plain" >&2; exit 1; }
   [[ "$android_v" == "$plain" ]] || { echo "release.sh: android/app/build.gradle.kts versionName is $android_v, not $plain" >&2; exit 1; }
-  command -v pnpm >/dev/null || { echo "release.sh: --apps needs pnpm (the desktop build)" >&2; exit 1; }
+  command -v pnpm >/dev/null || [[ -n "$remote" ]] || { echo "release.sh: --apps needs pnpm (the desktop build)" >&2; exit 1; }
+fi
+if [[ "$apps" == 1 && "$stage_only" == 0 && -z "$android_secret" ]]; then
   [[ -n "$android_keystore" && -f "$android_keystore" ]] || {
     echo "release.sh: --apps needs the Android release keystore: --android-keystore FILE (or AGENT_MESH_ANDROID_KEYSTORE)" >&2; exit 1
   }
@@ -145,6 +164,12 @@ if [[ "$apps" == 1 ]]; then
   }
   export AGENT_MESH_ANDROID_KEYSTORE_PASSWORD
   android_keystore="$(cd "$(dirname "$android_keystore")" && pwd)/$(basename "$android_keystore")"
+fi
+if [[ "$apps" == 1 && "$stage_only" == 0 && -n "$android_secret" ]]; then
+  [[ -n "$remote" ]] || { echo "release.sh: --android-secret signs what a --remote build brings back: give --remote too (a local build signs with --android-keystore)" >&2; exit 1; }
+  command -v mesh >/dev/null || { echo "release.sh: --android-secret needs mesh on PATH" >&2; exit 1; }
+fi
+if [[ "$apps" == 1 && "$stage_only" == 0 ]]; then
   command -v powershell.exe >/dev/null || echo "warning: not in WSL (no powershell.exe): the Windows installer and zip are not built" >&2
 fi
 
@@ -154,8 +179,11 @@ commit="$(git -C "$repo" rev-parse --short=12 HEAD 2>/dev/null || true)"
 ctime="$(git -C "$repo" log -1 --format=%cI HEAD 2>/dev/null || true)"
 ldflags="-s -w -X ${module}/internal/version.Version=${version} -X ${module}/internal/version.Commit=${commit} -X ${module}/internal/version.CommitTime=${ctime}"
 # The web client (desktop/dist-web) goes beside bin/ and share/ in every archive: meshd serves it from <lib>/web.
-web="$("$repo/desktop/scripts/build-web.sh")"
-for target in linux_amd64 linux_arm64 darwin_amd64 darwin_arm64; do
+# A --remote build gets the archives, the desktop's Linux and macOS builds and the unsigned Android files from the build host.
+targets=(linux_amd64 linux_arm64 darwin_amd64 darwin_arm64) win_archs=(amd64 arm64)
+[[ -z "$remote" ]] || { targets=() win_archs=(); }
+[[ -n "$remote" ]] || web="$("$repo/desktop/scripts/build-web.sh")"
+for target in ${targets[@]+"${targets[@]}"}; do
   goos="${target%_*}" arch="${target#*_}"
   name="agent-mesh_${version}_${target}"
   stage="$out/$name"
@@ -177,7 +205,7 @@ for target in linux_amd64 linux_arm64 darwin_amd64 darwin_arm64; do
 done
 # Windows: meshd and mesh-term are GUI-subsystem programs (no console window at logon: the logon task starts them),
 # mesh is a console one. The installer (`mesh service install`, the desktop's NSIS) sets it up; no relay here.
-for arch in amd64 arm64; do
+for arch in ${win_archs[@]+"${win_archs[@]}"}; do
   name="agent-mesh_${version}_windows_${arch}"
   stage="$out/$name"
   rm -rf "$stage" "$out/$name.zip"
@@ -202,7 +230,68 @@ take() { # take <file>: copy a built app file into $out (spaces become dashes: t
   cp -f "$f" "$out/$name"
   app_assets+=("$name")
 }
-if [[ "$apps" == 1 ]]; then
+# remote_build: build everything but the Windows desktop on the build host, from a clean clone of the pushed commit, and
+# bring the files back into $out. The host runs this same script with --stage (no keys, Android unsigned, no SHA256SUMS).
+# The run sits in a fixed folder per version and commit, detached from the connection: running the same command again
+# re-attaches to a build still going, or fetches a finished one.
+ruser_cmd() { # the command on the build host, as the build user when --remote-user is given
+  if [[ -n "$remote_user" ]]; then printf 'sudo -n -u %q -H bash -lc %q' "$remote_user" "$1"; else printf 'bash -lc %q' "$1"; fi
+}
+rsh() { mesh ssh --host "$remote" -- "$(ruser_cmd "$1")"; } # rsh <script>: run it on the host
+remote_build() {
+  command -v mesh >/dev/null || { echo "release.sh: --remote needs mesh on PATH" >&2; exit 1; }
+  local full origin run
+  full="$(git -C "$repo" rev-parse HEAD)"
+  git -C "$repo" fetch -q origin 2>/dev/null || true
+  [[ -n "$(git -C "$repo" branch -r --contains "$full" 2>/dev/null)" ]] \
+    || { echo "release.sh: --remote builds the pushed commit: $full is on no remote branch, push it first" >&2; exit 1; }
+  origin="$(git -C "$repo" remote get-url origin)"
+  [[ "$origin" == https://github.com/* ]] || { echo "release.sh: --remote clones origin ($origin): it must be a public https GitHub URL" >&2; exit 1; }
+  run="agent-mesh-release/${version}-${full:0:12}"
+  local flags="--version $version --out ~/$run/out --stage"
+  [[ "$apps" == 0 ]] || flags="$flags --apps"
+  echo "remote build on $remote: $run"
+  rsh "set -euo pipefail; mkdir -p ~/$run; cd ~/agent-mesh-release
+    [ -d repo.git ] || git clone --quiet --mirror '$origin' repo.git
+    git -C repo.git fetch --quiet --prune origin
+    if [ ! -f ~/$run/started ]; then
+      rm -rf ~/$run/src ~/$run/out ~/$run/rc ~/$run/log
+      git -C repo.git worktree prune
+      git -C repo.git worktree add --quiet --detach ~/$run/src $full
+      mkdir -p ~/$run/out
+      date +%s > ~/$run/started
+      setsid nohup bash -lc 'cd ~/$run/src && scripts/release.sh $flags --allow-dirty; echo \$? > ~/$run/rc' > ~/$run/log 2>&1 < /dev/null &
+    fi"
+  local off=0 chunk rc
+  chunk="$(mktemp)"
+  while :; do
+    rsh "if [ -f ~/$run/rc ]; then echo \"DONE \$(cat ~/$run/rc)\"; else echo RUNNING; fi; tail -c +$((off + 1)) ~/$run/log" > "$chunk" || { echo "release.sh: lost the connection to $remote (the build goes on there: run the same command to re-attach)" >&2; rm -f "$chunk"; exit 1; }
+    state="$(head -1 "$chunk")"
+    tail -n +2 "$chunk" | tee /dev/stderr | wc -c > "$chunk.n"
+    # tail -n +2 drops the first line, which holds no log bytes: the log's bytes are what is left
+    off=$((off + $(cat "$chunk.n")))
+    [[ "$state" == RUNNING ]] || break
+    sleep 30
+  done
+  rm -f "$chunk" "$chunk.n"
+  rc="${state#DONE }"
+  [[ "$rc" == 0 ]] || { echo "release.sh: the build on $remote failed ($rc): see ~/$run/log there (remove ~/$run to rebuild)" >&2; exit 1; }
+  echo "fetching the build from $remote..."
+  mesh ssh --host "$remote" -- "$(ruser_cmd "tar -C ~/$run/out -cf - .")" | tar -C "$out" -xf -
+  local f n
+  for f in "$out"/*; do
+    n="$(basename "$f")"
+    case "$n" in
+      agent-mesh_*_linux_*.tar.gz|agent-mesh_*_darwin_*.tar.gz|agent-mesh_*_windows_*.zip|*android-unsigned*|SHA256SUMS*) ;;
+      *) app_assets+=("$n") ;;
+    esac
+  done
+  rsh "rm -rf ~/$run/src ~/$run/out; git -C ~/agent-mesh-release/repo.git worktree prune" || true
+}
+if [[ -n "$remote" ]]; then
+  remote_build
+fi
+if [[ "$apps" == 1 && -z "$remote" ]]; then
   echo "building the desktop (Linux: deb and AppImage)..."
   rm -rf "$repo/desktop/release"
   (cd "$repo/desktop" && pnpm install --frozen-lockfile && CSC_IDENTITY_AUTO_DISCOVERY=false pnpm run pack --publish never)
@@ -213,6 +302,8 @@ if [[ "$apps" == 1 ]]; then
   OUT_DIR="$mac_out" "$repo/desktop/scripts/build-mac.sh"
   for f in "$mac_out"/*.zip; do take "$f"; done
   rm -rf "$mac_out"
+fi
+if [[ "$apps" == 1 && "$stage_only" == 0 ]]; then
   if command -v powershell.exe >/dev/null; then
     echo "building the desktop (Windows: installer and zip, natively through WSL)..."
     win_out="$(mktemp -d)"
@@ -220,6 +311,24 @@ if [[ "$apps" == 1 ]]; then
     for f in "$win_out"/*; do take "$f"; done
     rm -rf "$win_out"
   fi
+fi
+if [[ "$apps" == 1 && -n "$remote" && "$stage_only" == 0 ]]; then
+  # The build host left unsigned Android files: sign them here, with the stored secret or the key files.
+  echo "signing the Android APK and bundle here..."
+  if [[ -n "$android_secret" ]]; then
+    mesh secret run --name "$android_secret" -- "$repo/scripts/release-sign.sh" android "$out" "$version"
+  else
+    AGENT_MESH_ANDROID_KEYSTORE="$android_keystore" "$repo/scripts/release-sign.sh" android "$out" "$version"
+  fi
+  app_assets+=("agent-mesh_${version}_android.apk" "agent-mesh_${version}_android.aab")
+elif [[ "$apps" == 1 && "$stage_only" == 1 ]]; then
+  echo "building the Android APK and bundle, unsigned (the caller signs)..."
+  for task in assembleRelease bundleRelease; do
+    (cd "$repo/android" && source scripts/env.sh >/dev/null && ./gradlew --no-daemon -q "$task")
+  done
+  cp -f "$repo/android/app/build/outputs/apk/release/app-release-unsigned.apk" "$out/agent-mesh_${version}_android-unsigned.apk"
+  cp -f "$repo/android/app/build/outputs/bundle/release/app-release.aab" "$out/agent-mesh_${version}_android-unsigned.aab"
+elif [[ "$apps" == 1 ]]; then
   echo "building the Android APK (signed with the release keystore)..."
   apk="$repo/android/app/build/outputs/apk/release/app-release.apk"
   rm -f "$apk"
@@ -253,9 +362,17 @@ if [[ "$apps" == 1 ]]; then
   cp -f "$aab" "$out/agent-mesh_${version}_android.aab"
   app_assets+=("agent-mesh_${version}_android.aab")
 fi
+if [[ "$stage_only" == 1 ]]; then
+  echo "staged in $out (not checksummed or signed: the caller does that)"
+  exit 0
+fi
 (cd "$out" && sha256 agent-mesh_*_linux_*.tar.gz agent-mesh_*_darwin_*.tar.gz agent-mesh_*_windows_*.zip ${app_assets[@]+"${app_assets[@]}"} > SHA256SUMS && rm -f SHA256SUMS.minisig SHA256SUMS.sig)
 echo "wrote $out/SHA256SUMS"
-if [[ "$no_sign" == 0 ]]; then
+if [[ "$no_sign" == 1 ]]; then
+  :
+elif [[ -n "$sign_secret" ]]; then
+  mesh secret run --name "$sign_secret" -- "$repo/scripts/release-sign.sh" minisign "$out"
+else
   minisign -S -s "$sign_key" -m "$out/SHA256SUMS"
   echo "signed $out/SHA256SUMS.minisig"
 fi
