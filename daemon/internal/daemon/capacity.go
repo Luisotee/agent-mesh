@@ -30,8 +30,7 @@ const (
 	// cpuSamplesNeeded passes with a working agent measured before its CPU use replaces the default.
 	cpuSamplesNeeded = 3
 	// oversubscribe: a working agent waits on its model most of the time, so the cores may be promised twice over.
-	oversubscribe = 2.0
-	// agentsPerWorking: each working worker has about one more agent beside it (a reviewer, an idle one).
+	oversubscribe  = 2.0
 	minAutoWorking = 2
 	minAutoAgents  = 4
 	maxAuto        = 64
@@ -81,13 +80,14 @@ func (in hostInputs) idleMB() int64 {
 	return max(idleMBMin, int64(in.MBIdle+0.5))
 }
 
-// workingMB is what a working agent holds, its builds included: measured once enough passes have seen one (never
-// less than an idle agent), workingMBDefault before.
+// workingMB is what a working agent holds, its builds included: the larger of workingMBDefault and the measured
+// mean once enough passes have seen one. A pass catches a working agent waiting on its model as often as building, so
+// the mean runs under what a build needs: the default is a floor, the measure only raises it.
 func (in hostInputs) workingMB() int64 {
 	if in.WorkSamples < cpuSamplesNeeded || in.MBWorking <= 0 {
 		return max(workingMBDefault, in.idleMB())
 	}
-	return max(in.idleMB(), int64(in.MBWorking+0.5))
+	return max(workingMBDefault, in.idleMB(), int64(in.MBWorking+0.5))
 }
 
 func (in hostInputs) cpuPerWorking() float64 {
@@ -143,6 +143,9 @@ func (c capacity) autoNote(auto bool) string {
 
 // sizes says how auto counted memory: cores, the idle size, and the working size with the slots reserved at it.
 func (c capacity) sizes() string {
+	if c.ReservedWorking == 0 {
+		return fmt.Sprintf("%d cores, idle agent %d MB, working %d MB", c.Cores, c.IdleMB, c.WorkingMB)
+	}
 	return fmt.Sprintf("%d cores, idle agent %d MB, working %d MB x%d reserved", c.Cores, c.IdleMB, c.WorkingMB, c.ReservedWorking)
 }
 
