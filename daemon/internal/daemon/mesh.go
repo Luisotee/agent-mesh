@@ -1179,6 +1179,9 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 		}
 		return nil, err
 	}
+	if !replayed && IsAgent(actor.Class) && (req.Msg.Type == v1.MessageType_MESSAGE_TYPE_DONE || req.Msg.Type == v1.MessageType_MESSAGE_TYPE_FAILED) {
+		d.closeCourierTabsSoon(actor.Id) // a courier's answer is in: its group tab goes (browsetabs.go)
+	}
 	if !replayed && req.Msg.Type != v1.MessageType_MESSAGE_TYPE_WAIT {
 		d.ringMsg(out.Message)
 		if nudged != "" && d.notify != nil {

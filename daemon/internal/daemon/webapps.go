@@ -562,7 +562,7 @@ func (d *Daemon) writeCourierPrompt(runID, slug, text string) (string, error) {
 
 // courierTask is a courier's task text. It opens as a read-only question does (`isReadOnlyTask`), then names the card,
 // the file, the browser and the mode; the recipe's steps follow.
-func courierTask(w *webappRecipe, promptFile, browser string, deep bool, picks []webappChoice, tl string) string {
+func courierTask(w *webappRecipe, promptFile, browser, group string, deep bool, picks []webappChoice, tl string) string {
 	mode := "a chat answer"
 	if deep {
 		mode = "a Deep Research report (a plan to confirm, then 5 to 10 minutes: wait without spending, COURIER.md)"
@@ -573,7 +573,7 @@ func courierTask(w *webappRecipe, promptFile, browser string, deep bool, picks [
 	}
 	return "Research (read-only): you are the courier of the " + w.Label + " (your card is COURIER.md, named in your first doorbell: read it first). " +
 		"Carry the prompt in `" + promptFile + "` to " + w.URL + " and hand the answer back as your `done`. Wanted: " + mode + ". " +
-		use + "; origins: " + strings.Join(w.Origins, ", ") + ". Change no repo file, make no commit, push nothing; send the prompt file's text and nothing else. If the question needs this machine (its files, commands or history), send only `NEEDS LOCAL ACCESS: <why>` as the answer.\n\n" +
+		use + "; tab group: `" + group + "` (your browse tabs go in it: the recipe's `--group`); origins: " + strings.Join(w.Origins, ", ") + ". Change no repo file, make no commit, push nothing; send the prompt file's text and nothing else. If the question needs this machine (its files, commands or history), send only `NEEDS LOCAL ACCESS: <why>` as the answer.\n\n" +
 		"## The " + w.Label + " recipe\n\nLimit words on the page: " + strings.Join(w.LimitText, "; ") + ". Default hold when the page names no reset: " + w.holdFor().String() + "." + webappPickText(w, picks) + tl + "\n\n" + w.Steps
 }
 
@@ -807,10 +807,11 @@ func (d *Daemon) startCourier(ctx context.Context, actor *v1.Actor, meta *v1.Req
 	}
 	res, err := d.SpawnAgent(withDaemonPick(ctx), connect.NewRequest(&v1.SpawnAgentRequest{Meta: spawnMeta, Repo: top, Slug: slug,
 		Role: v1.AgentRole_AGENT_ROLE_RESEARCHER, Kind: kind, Model: model, Effort: effort, AskerRole: courierRole, Job: roleEffortJob(courierRole),
-		Task: courierTask(w, file, d.webappBrowser(r), deep, picks, w.toolLine(pk.Tool, outDir)), Mcp: []string{browserServer}, About: about}))
+		Task: courierTask(w, file, d.webappBrowser(r), browseGroupName(actor.RunId, filepath.Base(top)+"-"+slug), deep, picks, w.toolLine(pk.Tool, outDir)), Mcp: []string{browserServer}, About: about}))
 	if err != nil {
 		return nil, "", err
 	}
+	d.markCourier(ctx, res.Msg.Agent.Id)
 	return res.Msg.Agent, fmt.Sprintf("%s courier %s started on %s (its prompt: %s)", w.Label, res.Msg.Agent.Name, res.Msg.Agent.Kind, file), nil
 }
 

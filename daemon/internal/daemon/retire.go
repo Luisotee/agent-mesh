@@ -192,8 +192,8 @@ func (d *Daemon) stopRetiredProcess(ctx context.Context, agentID string) error {
 		d.removeAdoptMarker(int(a.AdoptedPid), a.AdoptedPidStart)
 	}
 	if d.rt.term == nil {
-		d.closeAgentBrowserTabs(ctx, agentID) // no host, so no process of its can be running either
-		return nil                            // no host: nothing to stop; the terminal id stays, for a boot with one
+		d.closeAgentTabs(ctx, agentID) // no host, so no process of its can be running either
+		return nil                     // no host: nothing to stop; the terminal id stays, for a boot with one
 	}
 	a, err := d.store.Read(ctx).GetAgent(agentID)
 	if err != nil {
@@ -201,7 +201,7 @@ func (d *Daemon) stopRetiredProcess(ctx context.Context, agentID string) error {
 	}
 	if a.State != v1.AgentState_AGENT_STATE_RETIRED || a.TerminalId == "" {
 		if a.State == v1.AgentState_AGENT_STATE_RETIRED {
-			d.closeAgentBrowserTabs(ctx, agentID) // its process is already gone
+			d.closeAgentTabs(ctx, agentID) // its process is already gone
 		}
 		return nil
 	}
@@ -220,7 +220,7 @@ func (d *Daemon) stopRetiredProcess(ctx context.Context, agentID string) error {
 	}
 	// After the stop, not before: a still-running process could open another tab after the snapshot, and its
 	// exit is then suppressed as a retired agent's, so nothing would close that one.
-	d.closeAgentBrowserTabs(ctx, agentID)
+	d.closeAgentTabs(ctx, agentID)
 	return nil
 }
 
