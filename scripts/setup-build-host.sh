@@ -77,13 +77,15 @@ if [[ "$(uname -m)" == aarch64 ]]; then
     [[ -n "$ver" && -n "$sum" ]] || { echo "setup-build-host.sh: no pinned aapt2 in android/gradle/verification-metadata.xml" >&2; exit 1; }
     fetch "https://dl.google.com/dl/android/maven2/com/android/tools/build/aapt2/$ver/aapt2-$ver-linux.jar" "$sum" "aapt2-$ver-linux.jar"
     rm -rf "$opt/aapt2" && mkdir -p "$opt/aapt2" && unzip -q "$opt/dl/aapt2-$ver-linux.jar" aapt2 -d "$opt/aapt2" && chmod +x "$opt/aapt2/aapt2"
-    printf '#!/usr/bin/env bash\nexec box64 %s/aapt2/aapt2 "$@"\n' "$opt" > "$opt/aapt2-box64"
-    chmod +x "$opt/aapt2-box64"
+    # AGP wants a file named aapt2
+    rm -rf "$opt/aapt2-box64" && mkdir -p "$opt/aapt2-box64"
+    printf '#!/usr/bin/env bash\nexec box64 %s/aapt2/aapt2 "$@"\n' "$opt" > "$opt/aapt2-box64/aapt2"
+    chmod +x "$opt/aapt2-box64/aapt2"
     mkdir -p "$opt/gradle-home"
     grep -v '^android.aapt2FromMavenOverride=' "$opt/gradle-home/gradle.properties" 2>/dev/null > "$opt/gradle-home/gradle.properties.new" || true
-    echo "android.aapt2FromMavenOverride=$opt/aapt2-box64" >> "$opt/gradle-home/gradle.properties.new"
+    echo "android.aapt2FromMavenOverride=$opt/aapt2-box64/aapt2" >> "$opt/gradle-home/gradle.properties.new"
     mv "$opt/gradle-home/gradle.properties.new" "$opt/gradle-home/gradle.properties"
-    "$opt/aapt2-box64" version
+    "$opt/aapt2-box64/aapt2" version
   else
     echo "warning: box64 is not installed: the Android build cannot run its x86-64 resource compiler here (docs/releases.md, \"Build host\")" >&2
   fi

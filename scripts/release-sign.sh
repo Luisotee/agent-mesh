@@ -54,7 +54,7 @@ case "$mode" in
     want="$(keytool -list -keystore "$store" -storetype PKCS12 -alias "$alias_" -storepass:env AGENT_MESH_PW \
       | sed -n 's/.*(SHA-256): //p' | tr -d ':' | tr 'A-F' 'a-f')"
     [[ -n "$want" ]] || { echo "release-sign.sh: the keystore has no certificate for alias $alias_" >&2; exit 1; }
-    "$apksigner" sign --ks "$store" --ks-key-alias "$alias_" --ks-pass env:AGENT_MESH_PW --key-pass env:AGENT_MESH_PW \
+    "$apksigner" sign --v4-signing-enabled false --ks "$store" --ks-key-alias "$alias_" --ks-pass env:AGENT_MESH_PW --key-pass env:AGENT_MESH_PW \
       --out "$out/agent-mesh_${version}_android.apk" "$apk_in"
     got="$("$apksigner" verify --print-certs "$out/agent-mesh_${version}_android.apk" 2>/dev/null \
       | sed -n 's/.*certificate SHA-256 digest: //p' | sort -u)"
