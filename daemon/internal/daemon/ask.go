@@ -745,6 +745,10 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		}
 		return nil, err
 	}
+	if !sec && m.Since == "" {
+		// A single reviewer's first look at a PR gets the web app's reviewer too (`webapps.review`), as a round does.
+		d.autoCourierReview(ctx, actor, m, top, pr, out)
+	}
 	return connect.NewResponse(out), nil
 }
 

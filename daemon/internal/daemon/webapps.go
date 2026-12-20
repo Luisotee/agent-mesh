@@ -196,7 +196,9 @@ func courierOf(a *v1.Agent, site string) bool {
 	return isCourier(a) && strings.Contains(a.Name, "-"+site+"-courier")
 }
 
-// webappCouriers counts the couriers of a site running now.
+// webappCouriers counts the couriers of a site still at work: not stopped, and not yet reported. A courier that has
+// sent its `done` or `failed` has nothing left to do (its tab is closed), so its slot is free at once, not when the
+// retire pass gets to it.
 func (d *Daemon) webappCouriers(r store.Reader, site string) int {
 	all, err := r.AllAgents()
 	if err != nil {
@@ -204,9 +206,14 @@ func (d *Daemon) webappCouriers(r store.Reader, site string) int {
 	}
 	n := 0
 	for _, a := range all {
-		if courierOf(a, site) && !stopped(a) {
-			n++
+		if !courierOf(a, site) || stopped(a) {
+			continue
 		}
+		if report, err := lastReport(r, a); err == nil && report != nil &&
+			(report.Type == v1.MessageType_MESSAGE_TYPE_DONE || report.Type == v1.MessageType_MESSAGE_TYPE_FAILED) {
+			continue
+		}
+		n++
 	}
 	return n
 }

@@ -30,8 +30,15 @@ The first-run setup agent offers it on a host with a Google AI Pro or Ultra plan
 Once a site is on, a root or worker is told at its first message (and a root reads it in `mesh brief`): `mesh ask
 --webapp gemini --body @file` for a second opinion on a plan, a design or a diff, and `--deep-research` for a cited
 report in 5 to 10 minutes. It runs while the agent works; the answer is the courier's `done` (page text, advisory).
-`mesh ask --review <PR> --webapp gemini` asks for a courier's review alone, and an outside review round adds one by itself
-(`webapps.review`, on): the first round of a PR gets a Gemini review of its diff (not the repo), as a separate message.
+`mesh ask --review <PR> --webapp gemini` asks for a courier's review alone, and an outside review round, or a single
+reviewer's first look at a PR, adds one by itself (`webapps.review`, on): a Gemini review of its diff (not the repo), as
+a separate message.
+
+**Routing.** A root's or worker's research ask ranks the app beside the CLIs by the same rules as any pool (the job's
+level, the mode, the pace, cost, holds): when the app ranks first, the ask starts a Deep Research courier and the
+answer comes as its `done`. The app keeps its own model for Deep Research. A site at its courier cap, or held, is not
+a candidate, so the CLIs take the ask. A courier's slot frees when its `done` or `failed` is sent, not when the retire
+pass gets to it.
 
 Nothing about a site reaches an agent's context while it is off.
 
