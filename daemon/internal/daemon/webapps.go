@@ -126,8 +126,9 @@ func parseWebappRecipe(text string) (*webappRecipe, error) {
 		return nil, fmt.Errorf("a recipe states its `picker`: `models` (the app has a model picker, described in a step of the recipe) or `none`")
 	}
 	for _, j := range w.Jobs {
-		if !slices.Contains(settings.WorkKinds, j) {
-			return nil, fmt.Errorf("a recipe's `jobs` names %q: a kind of work (%s)", j, strings.Join(settings.WorkKinds, ", "))
+		// `critique` is an ask's kind (`mesh ask --question critique`), not a kind of work, and a recipe may list it.
+		if !slices.Contains(settings.WorkKinds, j) && j != "critique" {
+			return nil, fmt.Errorf("a recipe's `jobs` names %q: a kind of work (%s) or `critique`", j, strings.Join(settings.WorkKinds, ", "))
 		}
 	}
 	if w.Plan != "" && !slices.Contains(settings.AgentKinds, w.Plan) {
