@@ -814,8 +814,9 @@ public  final class SendMessageRequest extends
   /**
    * <pre>
    * Only for a wait to your own parent (`mesh send parent --type wait --on-pr &lt;url&gt;`): the PR the worker waits on, and
-   * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass, once per
-   * head). The daemon wakes the worker with `body` as its next task when it ends; a wait ends at 7 days in any case.
+   * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass: the wait
+   * ends at the first pass, not per head). The daemon wakes the worker with `body` as its next task when it ends; a
+   * wait ends at 7 days in any case.
    * </pre>
    *
    * <code>string on_pr = 13 [json_name = "onPr"];</code>
@@ -828,8 +829,9 @@ public  final class SendMessageRequest extends
   /**
    * <pre>
    * Only for a wait to your own parent (`mesh send parent --type wait --on-pr &lt;url&gt;`): the PR the worker waits on, and
-   * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass, once per
-   * head). The daemon wakes the worker with `body` as its next task when it ends; a wait ends at 7 days in any case.
+   * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass: the wait
+   * ends at the first pass, not per head). The daemon wakes the worker with `body` as its next task when it ends; a
+   * wait ends at 7 days in any case.
    * </pre>
    *
    * <code>string on_pr = 13 [json_name = "onPr"];</code>
@@ -843,8 +845,9 @@ public  final class SendMessageRequest extends
   /**
    * <pre>
    * Only for a wait to your own parent (`mesh send parent --type wait --on-pr &lt;url&gt;`): the PR the worker waits on, and
-   * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass, once per
-   * head). The daemon wakes the worker with `body` as its next task when it ends; a wait ends at 7 days in any case.
+   * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass: the wait
+   * ends at the first pass, not per head). The daemon wakes the worker with `body` as its next task when it ends; a
+   * wait ends at 7 days in any case.
    * </pre>
    *
    * <code>string on_pr = 13 [json_name = "onPr"];</code>
@@ -859,8 +862,9 @@ public  final class SendMessageRequest extends
   /**
    * <pre>
    * Only for a wait to your own parent (`mesh send parent --type wait --on-pr &lt;url&gt;`): the PR the worker waits on, and
-   * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass, once per
-   * head). The daemon wakes the worker with `body` as its next task when it ends; a wait ends at 7 days in any case.
+   * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass: the wait
+   * ends at the first pass, not per head). The daemon wakes the worker with `body` as its next task when it ends; a
+   * wait ends at 7 days in any case.
    * </pre>
    *
    * <code>string on_pr = 13 [json_name = "onPr"];</code>
@@ -872,8 +876,9 @@ public  final class SendMessageRequest extends
   /**
    * <pre>
    * Only for a wait to your own parent (`mesh send parent --type wait --on-pr &lt;url&gt;`): the PR the worker waits on, and
-   * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass, once per
-   * head). The daemon wakes the worker with `body` as its next task when it ends; a wait ends at 7 days in any case.
+   * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass: the wait
+   * ends at the first pass, not per head). The daemon wakes the worker with `body` as its next task when it ends; a
+   * wait ends at 7 days in any case.
    * </pre>
    *
    * <code>string on_pr = 13 [json_name = "onPr"];</code>
@@ -1834,8 +1839,9 @@ public  final class SendMessageRequest extends
     /**
      * <pre>
      * Only for a wait to your own parent (`mesh send parent --type wait --on-pr &lt;url&gt;`): the PR the worker waits on, and
-     * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass, once per
-     * head). The daemon wakes the worker with `body` as its next task when it ends; a wait ends at 7 days in any case.
+     * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass: the wait
+     * ends at the first pass, not per head). The daemon wakes the worker with `body` as its next task when it ends; a
+     * wait ends at 7 days in any case.
      * </pre>
      *
      * <code>string on_pr = 13 [json_name = "onPr"];</code>
@@ -1848,8 +1854,9 @@ public  final class SendMessageRequest extends
     /**
      * <pre>
      * Only for a wait to your own parent (`mesh send parent --type wait --on-pr &lt;url&gt;`): the PR the worker waits on, and
-     * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass, once per
-     * head). The daemon wakes the worker with `body` as its next task when it ends; a wait ends at 7 days in any case.
+     * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass: the wait
+     * ends at the first pass, not per head). The daemon wakes the worker with `body` as its next task when it ends; a
+     * wait ends at 7 days in any case.
      * </pre>
      *
      * <code>string on_pr = 13 [json_name = "onPr"];</code>
@@ -1863,8 +1870,9 @@ public  final class SendMessageRequest extends
     /**
      * <pre>
      * Only for a wait to your own parent (`mesh send parent --type wait --on-pr &lt;url&gt;`): the PR the worker waits on, and
-     * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass, once per
-     * head). The daemon wakes the worker with `body` as its next task when it ends; a wait ends at 7 days in any case.
+     * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass: the wait
+     * ends at the first pass, not per head). The daemon wakes the worker with `body` as its next task when it ends; a
+     * wait ends at 7 days in any case.
      * </pre>
      *
      * <code>string on_pr = 13 [json_name = "onPr"];</code>
@@ -1880,8 +1888,9 @@ public  final class SendMessageRequest extends
     /**
      * <pre>
      * Only for a wait to your own parent (`mesh send parent --type wait --on-pr &lt;url&gt;`): the PR the worker waits on, and
-     * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass, once per
-     * head). The daemon wakes the worker with `body` as its next task when it ends; a wait ends at 7 days in any case.
+     * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass: the wait
+     * ends at the first pass, not per head). The daemon wakes the worker with `body` as its next task when it ends; a
+     * wait ends at 7 days in any case.
      * </pre>
      *
      * <code>string on_pr = 13 [json_name = "onPr"];</code>
@@ -1895,8 +1904,9 @@ public  final class SendMessageRequest extends
     /**
      * <pre>
      * Only for a wait to your own parent (`mesh send parent --type wait --on-pr &lt;url&gt;`): the PR the worker waits on, and
-     * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass, once per
-     * head). The daemon wakes the worker with `body` as its next task when it ends; a wait ends at 7 days in any case.
+     * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass: the wait
+     * ends at the first pass, not per head). The daemon wakes the worker with `body` as its next task when it ends; a
+     * wait ends at 7 days in any case.
      * </pre>
      *
      * <code>string on_pr = 13 [json_name = "onPr"];</code>

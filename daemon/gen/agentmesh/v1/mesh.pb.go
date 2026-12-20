@@ -5282,8 +5282,9 @@ type SendMessageRequest struct {
 	// the body, so it is recorded as the sender's PR and gets its review outcome line.
 	Pr []int32 `protobuf:"varint,12,rep,packed,name=pr,proto3" json:"pr,omitempty"`
 	// Only for a wait to your own parent (`mesh send parent --type wait --on-pr <url>`): the PR the worker waits on, and
-	// what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass, once per
-	// head). The daemon wakes the worker with `body` as its next task when it ends; a wait ends at 7 days in any case.
+	// what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass: the wait
+	// ends at the first pass, not per head). The daemon wakes the worker with `body` as its next task when it ends; a
+	// wait ends at 7 days in any case.
 	OnPr          string `protobuf:"bytes,13,opt,name=on_pr,json=onPr,proto3" json:"on_pr,omitempty"`
 	On            string `protobuf:"bytes,14,opt,name=on,proto3" json:"on,omitempty"`
 	unknownFields protoimpl.UnknownFields

@@ -116,11 +116,12 @@ func (d *Daemon) checksPassed(ctx context.Context, a *v1.Agent, url string, p gh
 	return checksWordWith(p.Rollup, ran) == "pass"
 }
 
-// waitSuperseded reports whether the waiter sent anything to its parent after the wait, other than another wait: it has
-// moved on, so the wait no longer holds the worker. A plain wait after it is the nudge's answer, not a move.
+// waitSuperseded reports whether the waiter declared a newer event wait after this one: that one replaces it. Any
+// other message of the waiter (a report, a question, an info, a plain wait) leaves the wait open, since the worker may
+// report or ask while it waits; the wake then still comes when the PR ends.
 func (d *Daemon) waitSuperseded(w *v1.Message, msgs []*v1.Message) bool {
 	for _, m := range msgs {
-		if m.From.GetId() == w.From.GetId() && m.ToId == w.ToId && m.Type != v1.MessageType_MESSAGE_TYPE_WAIT && before(w, m) {
+		if m.From.GetId() == w.From.GetId() && m.ToId == w.ToId && m.WaitOnPr != "" && before(w, m) {
 			return true
 		}
 	}
