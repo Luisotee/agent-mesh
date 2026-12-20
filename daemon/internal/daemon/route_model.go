@@ -357,7 +357,6 @@ func (d *Daemon) defaultFor(ctx context.Context, r store.Reader, job, question, 
 // which is strong and allows named-only routes), else the kind's own (the lead and planning strong, a lookup light, a
 // review mid and a large one strong, the rest mid), and whether the job is a strength job (no mode band touches it).
 func jobLevelOf(kind routing.Kind, tier, reviewSize string) (level routing.Level, strength, namedOnly bool, err error) {
-	level = routing.Mid
 	switch tier {
 	case "light":
 		level = routing.Light
