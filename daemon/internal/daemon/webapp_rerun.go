@@ -28,15 +28,31 @@ func noWebApp(ctx context.Context) bool {
 // machine: the recipe's instruction asks for it, and the courier's own done carries it back.
 const needsLocalAccess = "NEEDS LOCAL ACCESS:"
 
+// importFailed is the marker a slot's courier sends as its whole answer when its Import Code of the pull request's branch
+// failed: the slot then goes to the next ranked candidate (replaceStuckReviewers).
+const importFailed = "IMPORT FAILED:"
+
 // answerNeedsLocal is whether a courier's done body opens a line with the marker (page text quoting it does not count
 // when it sits mid-line).
-func answerNeedsLocal(body string) bool {
+func answerNeedsLocal(body string) bool { return answerHasMarker(body, needsLocalAccess) }
+
+// answerHasMarker is whether a body opens a line with the marker.
+func answerHasMarker(body, marker string) bool {
 	for _, line := range strings.Split(body, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(line), needsLocalAccess) {
+		if strings.HasPrefix(strings.TrimSpace(line), marker) {
 			return true
 		}
 	}
 	return false
+}
+
+// courierImportFailed is whether a slot's courier reports its Import Code failed (its last report is `IMPORT FAILED:`).
+func courierImportFailed(r store.Reader, a *v1.Agent) bool {
+	report, err := lastReport(r, a)
+	if err != nil || report == nil {
+		return false
+	}
+	return report.Type == v1.MessageType_MESSAGE_TYPE_DONE && answerHasMarker(report.Body, importFailed)
 }
 
 // markRouted records a courier this daemon started for a routed research ask: only those are re-run (an explicit
