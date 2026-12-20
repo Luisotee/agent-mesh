@@ -533,10 +533,13 @@ func pinCarryOf(ctx context.Context) (pinCarry, bool) {
 	return p, ok
 }
 
+// userActorName is the pin_by a device's naming records: the user's own, never an agent's.
+const userActorName = "the user"
+
 // actorName is who a hand pick is recorded as coming from: the agent's name, or the user for a device.
 func actorName(actor *v1.Actor) string {
 	if actor == nil || !IsAgent(actor.Class) {
-		return "the user"
+		return userActorName
 	}
 	return orDefault(actor.Name, actor.Id)
 }
@@ -565,7 +568,7 @@ func namedModel(a *v1.Agent) bool {
 		return false
 	}
 	if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
-		return a.PinBy != "" && a.PinBy != "the user"
+		return a.PinBy != "" && a.PinBy != userActorName
 	}
 	if a.PinBy != "" {
 		return true
