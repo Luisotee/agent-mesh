@@ -140,6 +140,8 @@ func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff, job str
 			chain = kept
 		} else if len(w.yielded) > 0 {
 			return "", true // only a local slot a patient run waits for was left: this slot defers to its next entry
+		} else if w.waiting() && ln.pace == routing.PacePatient {
+			return w.local, false // a patient round waits for this local slot (roundPeak queues it, patientPickWait)
 		}
 	} else if pace == routing.PaceNormal {
 		// A free pool left to a cost-first run on its OpenCode account is passed over here too; a slot with no
@@ -166,6 +168,9 @@ func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff, job str
 		}
 		if _, why := d.usableAccount(r, ln.run, kind, m, eff, true, ""); why == "" {
 			return m, false
+		}
+		if d.patientPickWait(r, ln, kind, m).ok() {
+			return m, false // a patient round waits for this free model's reset (roundPeak queues it)
 		}
 		rejected = true
 		chain = slices.DeleteFunc(slices.Clone(chain), func(x string) bool { return x == m })
@@ -345,7 +350,7 @@ func (d *Daemon) profilePick(r store.Reader, kind, key, top, off, run string) (r
 	if len(rt.Chain) == 0 || rt.Chain[0] == "" {
 		return reviewerPick{}, key + " names no model"
 	}
-	p, why := d.pinnedPick(r, rt.Kind, rt.Chain[0], top, off, run)
+	p, why := d.pinnedPick(r, rt.Kind, rt.Chain[0], top, off, run, false)
 	if why != "" {
 		return reviewerPick{}, why
 	}
@@ -360,7 +365,9 @@ func (d *Daemon) profilePick(r store.Reader, kind, key, top, off, run string) (r
 // can start it now (not held, offered, not at its reserve).
 // The second result is why not, "" when it is fine: a held model is passed over, so the slot's walk tries its next
 // entry (the cheap paid Go model only where the chain itself reaches it).
-func (d *Daemon) pinnedPick(r store.Reader, kind, model, top, freeOff, run string) (reviewerPick, string) {
+// patient applies a patient round's slot rule to a local model: an idle agent of another pace does not hold it
+// (localBusyAs), as the patient ranking and patientPickWait count it.
+func (d *Daemon) pinnedPick(r store.Reader, kind, model, top, freeOff, run string, patient bool) (reviewerPick, string) {
 	if !d.goAllowed(r, model) {
 		return reviewerPick{}, model + " is an OpenCode Go model the host doesn't allow (opencode.go_models)"
 	}
@@ -376,6 +383,13 @@ func (d *Daemon) pinnedPick(r store.Reader, kind, model, top, freeOff, run strin
 		// A named agy model no account here lists at any effort is passed over with the reason (the slot's walk moves
 		// on). The effort it launches at is decided later, so an effort-level miss is caught at launch, not here.
 		return reviewerPick{}, fmt.Sprintf("%s is not listed by agy on any account here", model)
+	}
+	// A local model whose engine can't take a reviewer now (busy, loading, GPU-held, off) is passed over with the
+	// engine's reason; a patient round may wait for it (patientPickWait).
+	if d.isLocal(kind, model) {
+		if why := d.localUnavailableAs(r, model, "", patient); why != "" {
+			return reviewerPick{}, model + " on " + kind + ": " + why
+		}
 	}
 	// Usable on some account, not merely unheld on one: a model held where the launch would put it (or whose agy
 	// listing the other account doesn't offer, or at its reserve) is passed over, so the slot's walk tries its next entry.

@@ -325,6 +325,10 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 			ln := lean{web: (research || critique) && secretNote == "" && !noWebApp(ctx) && (actor.Class == v1.ActorClass_ACTOR_CLASS_ROOT || actor.Class == v1.ActorClass_ACTOR_CLASS_WORKER),
 				critique: critique}
 			if kind, model, effort, _, account, err = d.askerChoiceInNote(ctx, r, roleForPick, actor.RunId, top, only, m.Effort, roleLabel, nil, ln, family); err != nil {
+				var pw *patientWaitErr
+				if errors.As(err, &pw) {
+					d.patientRemind(actor.RunId, pw.rem) // a local slot waited for: kept for the run, its root told when free
+				}
 				return nil, err
 			}
 			if kind == webappPickCLI {
@@ -937,7 +941,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	var waitNote string
 	queue := false
 	// A round with a reviewer whose only model is in a peak window waits, whole, in the queue for the window to end.
-	peak := d.roundPeak(d.store.Read(ctx), m.Reviewers, picks, running, relay != nil)
+	peak := d.roundPeak(d.store.Read(ctx), m.Reviewers, picks, running, relay != nil, lean)
 	stored, err := d.store.Read(ctx).GetAsk(askIDFor(actor, m.Meta))
 	if peak.ok() && queuedRun(ctx) && err == nil && stored.Status == v1.AskStatus_ASK_STATUS_QUEUED {
 		d.peakUntil.Store(stored.Id, peak.releaseAt)

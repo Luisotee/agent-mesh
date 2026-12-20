@@ -153,6 +153,8 @@ type llmCall struct {
 	schema                       *jsonschema.Schema
 	attempts                     int
 	trusted                      bool // a device or a root: the callers allowed the backends that can read files
+	// waitOver: a patient call's wait reached `pace.patient.max_wait`, so the paid routes come back (never locked out).
+	waitOver bool
 }
 
 // Complete is `mesh llm`.
@@ -400,6 +402,12 @@ func (d *Daemon) llmCandidates(ctx context.Context, r store.Reader, c *llmCall) 
 	why = append(why, notes...)
 	var out []llmCandidate
 	seenLocal := map[string]bool{}
+	// Patient pace: a free or local route that comes back by itself, ranked above a paid one, is waited for (within
+	// `pace.patient.max_wait`) instead of the paid one being called (patientRankWait's rule).
+	now := d.now()
+	maxWait := d.secondsLeaf(r, "pace.patient.max_wait")
+	patientCut := c.pace == routing.PacePatient && !c.waitOver && maxWait > 0
+	waitAbove := false
 	for _, cand := range ranked {
 		name := routePickName(cand.CLI, cand.Model)
 		if c.kind == "local" && !d.isLocal(cand.CLI, cand.ID) {
@@ -434,14 +442,27 @@ func (d *Daemon) llmCandidates(ctx context.Context, r store.Reader, c *llmCall) 
 				continue
 			}
 		}
+		if cand.Waiting != "" {
+			why = append(why, name+": "+cand.Waiting)
+			waitable = true
+			waitAbove = waitAbove || patientCut
+			continue
+		}
 		if reason := d.oneShotQuota(r, c, cand.CLI, cand.ID, eff); reason != "" {
 			why = append(why, name+": "+reason)
 			waitable = true
+			if until := d.modelHeldOnAll(r, cand.CLI, cand.ID, now); patientCut && (cand.Free || cand.Local) && !until.IsZero() && until.Sub(now) <= maxWait {
+				waitAbove = true
+			}
 			continue
 		}
 		if pk := d.peakOf(r, cand.CLI, cand.ID); pk.ok() {
 			why = append(why, name+": in its peak window")
 			continue
+		}
+		if waitAbove && !cand.Free && !cand.Local {
+			why = append(why, name+" and the paid routes after it: patient pace waits for a free or local route ranked above them")
+			break
 		}
 		out = append(out, llmCandidate{kind: cand.CLI, model: cand.ID, effort: eff, label: name})
 	}
@@ -476,6 +497,7 @@ func (d *Daemon) runLLMCall(ctx context.Context, c *llmCall) (*v1.CompleteRespon
 	for {
 		freed := d.llmFreed() // taken before the look, so a slot freed during it is not missed
 		r := d.store.Read(ctx)
+		c.waitOver = !d.now().Before(waitUntil)
 		cands, why, waitable := d.llmCandidates(ctx, r, c)
 		ran := false
 		goDone, goReason := false, ""

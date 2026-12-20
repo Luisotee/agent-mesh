@@ -170,7 +170,7 @@ func (d *Daemon) mergedCatalog(r store.Reader) map[string]settings.CatalogModel 
 // expandLocalRoutes turns each model's `routes.local` (the id a local engine serves it by) into a route on every
 // CLI that can reach a local engine, as `local/<id>` (a route the catalog or a pin set on that CLI wins), and drops
 // the `local` key, so every reader of Routes sees only real CLIs. A host with no engine keeps the routes: a pick
-// skips them with the reason (localUnavailable).
+// skips them with the reason (localUnavailableAs).
 func expandLocalRoutes(cat map[string]settings.CatalogModel) map[string]settings.CatalogModel {
 	for key, m := range cat {
 		rt, ok := m.Routes[settings.LocalRoute]
@@ -440,11 +440,17 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 				}
 			}
 			local := d.isLocal(cli, id)
+			waiting := ""
 			if local {
 				// Not in OpenCode's listing (the launch adds its provider); its own limits are its server and slots.
-				if why := d.localUnavailable(r, id, ""); why != "" {
-					note(fmt.Sprintf("%s skipped: %s", name, why))
-					continue
+				// A patient pick waits for an engine that comes back by itself (busy, loading, GPU-held): it stays
+				// ranked, marked waiting, so the pick waits for it rather than take a paid route below it.
+				if why := d.localUnavailableAs(r, id, "", job.Pace == routing.PacePatient); why != "" {
+					if job.Pace != routing.PacePatient || !d.localWaitable(id) {
+						note(fmt.Sprintf("%s skipped: %s", name, why))
+						continue
+					}
+					waiting = why
 				}
 			} else if (cli == opencode.Kind || strings.HasPrefix(cli, "opencode-") || strings.HasPrefix(id, "opencode/") || strings.HasPrefix(id, opencodeGoPrefix)) && ocKnown {
 				if _, in := ocCosts[id]; !in {
@@ -517,7 +523,7 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 			cands = append(cands, routing.Candidate{
 				CLI: cli, Model: id, ID: id, Family: m.Family, Images: catalogImages(m, rt),
 				Rating: rating, Effort: effort, Raise: cell.Raise,
-				Free: free || poolFree, Local: local, Pool: pf.state,
+				Free: free || poolFree, Local: local, Waiting: waiting, Pool: pf.state,
 				Cost: cost, CostKnown: costKnown, Discount: pf.discount, CostNote: costNote,
 				Prefer: prefer[m.Family], Order: order, NamedOnly: rt.NamedOnly,
 				Breadth:    catalogBreadth(m),

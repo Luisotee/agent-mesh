@@ -122,14 +122,18 @@ type Candidate struct {
 	Effort, Raise          string
 	Free                   bool
 	Local                  bool // served by the host itself (`models.pins` `local`): free, private, no vendor pool
-	Pool                   PoolState
-	Prefer                 bool // family in models.prefer[kind]
-	Order                  int  // index in routing.order (most specific list), unlisted after listed
-	NamedOnly              bool // route is named-only (catalog `named_only`)
-	Breadth                int  // sum of the model's catalog rating levels over every kind (narrower first)
-	Fast                   bool // a family of `pace.urgent.families`: where urgent has no measurement, the order it falls back to
-	SpeedKnown             bool // urgent has a measured expected time for this model on this job
-	SpeedBucket            int  // its speed class (lower is faster; classes are 25% wide); read only when SpeedKnown
+	// Waiting is why a local route can't start now though it comes back by itself (a busy, loading or GPU-held
+	// engine): kept in a patient ranking so a pick waits for it instead of taking a paid route ranked below it.
+	// A pick never starts on a waiting route; "" for every route of another pace.
+	Waiting     string
+	Pool        PoolState
+	Prefer      bool // family in models.prefer[kind]
+	Order       int  // index in routing.order (most specific list), unlisted after listed
+	NamedOnly   bool // route is named-only (catalog `named_only`)
+	Breadth     int  // sum of the model's catalog rating levels over every kind (narrower first)
+	Fast        bool // a family of `pace.urgent.families`: where urgent has no measurement, the order it falls back to
+	SpeedKnown  bool // urgent has a measured expected time for this model on this job
+	SpeedBucket int  // its speed class (lower is faster; classes are 25% wide); read only when SpeedKnown
 	// Cost is what one task on this route takes out of the plan it draws from, in dollars (plan money × bite weight ×
 	// expiry discount); CostKnown is false for a paid route with no price, which ranks after every priced one.
 	Cost      float64
