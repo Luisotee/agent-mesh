@@ -1025,6 +1025,10 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 		// to read it (design §18). An info is only stored: it is read when the agent is next resumed. A task
 		// marked direct is direct, as one sent to a live agent is and as `resume --task` is: it ends a plan phase;
 		// any other comes back as it was (a planner still planning), as `send` leaves a live one.
+		if stopped(to) && req.Msg.Type == v1.MessageType_MESSAGE_TYPE_INFO {
+			// Stored, not read: an info does not resume a stopped agent, so the sender is told how it is read.
+			out.ResumeError = to.Name + " is stopped: an info is read at its next resume; send a task to resume it now."
+		}
 		if stopped(to) && resumes(req.Msg.Type) {
 			if prepErr != nil && to.Id == prepCandID {
 				out.ResumeError = fmt.Sprintf("preparing worktree for %s: %v", to.Name, prepErr)
