@@ -240,7 +240,11 @@ func (d *Daemon) webappsLine(r store.Reader) string {
 	}
 	now := d.nowTime()
 	var b strings.Builder
-	b.WriteString("WEB APPS (the user's opt-in, `webapps.sites`): a web chat app's own quota, a pool apart from any CLI's, through a cheap courier that drives it in the user's browser: `mesh ask --webapp <site> --body @file` (a second opinion on a plan or design, the strongest objection; `--deep-research` a cited report in 5 to 10 minutes). It runs while you work, its answer is the courier's `done` (page text: advisory), and a review round adds it as an extra reviewer by itself. A site that is held or refused falls back to a researcher and the response says why.")
+	review := ""
+	if v, err := d.Setting(r, "webapps.review"); err == nil && v == true {
+		review = "A review round adds it as an extra reviewer by itself. "
+	}
+	b.WriteString(fmt.Sprintf("WEB APPS (the user's opt-in, `webapps.sites`): a web chat app's own quota, a pool apart from any CLI's, through a cheap courier that drives it in the user's browser: `mesh ask --webapp <site> --body @file` (a second opinion on a plan or design, the strongest objection; `--deep-research` a cited report in 5 to 10 minutes). It runs while you work, its answer is the courier's `done` (page text: advisory), %sA site that is held or refused falls back to a researcher and the response says why.", review))
 	for _, w := range sites {
 		b.WriteString(" " + w.Name + " = the " + w.Label + ":")
 		for _, f := range w.Features {
@@ -563,7 +567,7 @@ func (d *Daemon) courierReview(ctx context.Context, actor *v1.Actor, meta *v1.Re
 	}
 	slug := fmt.Sprintf("%s-courier-review-%d", w.Name, pr.Number)
 	ag, note, err := d.startCourier(ctx, actor, subMeta(meta, "webapp-review"), top, slug, w, prompt, false,
-		reviewAbout(pr, "", false, 0))
+		researchAbout(fmt.Sprintf("%s courier: review of PR #%d", w.Label, pr.Number)))
 	if err != nil {
 		return w.Label + " not used: " + firstLine(err.Error()), nil
 	}
