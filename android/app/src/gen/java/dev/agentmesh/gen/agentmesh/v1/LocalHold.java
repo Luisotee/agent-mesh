@@ -640,7 +640,7 @@ public  final class LocalHold extends
   private com.google.protobuf.Timestamp endedAt_;
   /**
    * <pre>
-   * Set once it ended: when, and why ("released", "holder exited", "agent stopped", "expired", "released by …").
+   * Set once it ended: when, and why ("released", "holder exited: process N ended", "agent stopped", "its TTL ran out", "released by …").
    * </pre>
    *
    * <code>.google.protobuf.Timestamp ended_at = 14 [json_name = "endedAt"];</code>
@@ -651,7 +651,7 @@ public  final class LocalHold extends
   }
   /**
    * <pre>
-   * Set once it ended: when, and why ("released", "holder exited", "agent stopped", "expired", "released by …").
+   * Set once it ended: when, and why ("released", "holder exited: process N ended", "agent stopped", "its TTL ran out", "released by …").
    * </pre>
    *
    * <code>.google.protobuf.Timestamp ended_at = 14 [json_name = "endedAt"];</code>
@@ -662,7 +662,7 @@ public  final class LocalHold extends
   }
   /**
    * <pre>
-   * Set once it ended: when, and why ("released", "holder exited", "agent stopped", "expired", "released by …").
+   * Set once it ended: when, and why ("released", "holder exited: process N ended", "agent stopped", "its TTL ran out", "released by …").
    * </pre>
    *
    * <code>.google.protobuf.Timestamp ended_at = 14 [json_name = "endedAt"];</code>
@@ -674,7 +674,7 @@ public  final class LocalHold extends
   }
   /**
    * <pre>
-   * Set once it ended: when, and why ("released", "holder exited", "agent stopped", "expired", "released by …").
+   * Set once it ended: when, and why ("released", "holder exited: process N ended", "agent stopped", "its TTL ran out", "released by …").
    * </pre>
    *
    * <code>.google.protobuf.Timestamp ended_at = 14 [json_name = "endedAt"];</code>
@@ -693,7 +693,7 @@ public  final class LocalHold extends
   }
   /**
    * <pre>
-   * Set once it ended: when, and why ("released", "holder exited", "agent stopped", "expired", "released by …").
+   * Set once it ended: when, and why ("released", "holder exited: process N ended", "agent stopped", "its TTL ran out", "released by …").
    * </pre>
    *
    * <code>.google.protobuf.Timestamp ended_at = 14 [json_name = "endedAt"];</code>
@@ -1548,7 +1548,7 @@ public  final class LocalHold extends
 
     /**
      * <pre>
-     * Set once it ended: when, and why ("released", "holder exited", "agent stopped", "expired", "released by …").
+     * Set once it ended: when, and why ("released", "holder exited: process N ended", "agent stopped", "its TTL ran out", "released by …").
      * </pre>
      *
      * <code>.google.protobuf.Timestamp ended_at = 14 [json_name = "endedAt"];</code>
@@ -1559,7 +1559,7 @@ public  final class LocalHold extends
     }
     /**
      * <pre>
-     * Set once it ended: when, and why ("released", "holder exited", "agent stopped", "expired", "released by …").
+     * Set once it ended: when, and why ("released", "holder exited: process N ended", "agent stopped", "its TTL ran out", "released by …").
      * </pre>
      *
      * <code>.google.protobuf.Timestamp ended_at = 14 [json_name = "endedAt"];</code>
@@ -1570,7 +1570,7 @@ public  final class LocalHold extends
     }
     /**
      * <pre>
-     * Set once it ended: when, and why ("released", "holder exited", "agent stopped", "expired", "released by …").
+     * Set once it ended: when, and why ("released", "holder exited: process N ended", "agent stopped", "its TTL ran out", "released by …").
      * </pre>
      *
      * <code>.google.protobuf.Timestamp ended_at = 14 [json_name = "endedAt"];</code>
@@ -1582,7 +1582,7 @@ public  final class LocalHold extends
       }
     /**
      * <pre>
-     * Set once it ended: when, and why ("released", "holder exited", "agent stopped", "expired", "released by …").
+     * Set once it ended: when, and why ("released", "holder exited: process N ended", "agent stopped", "its TTL ran out", "released by …").
      * </pre>
      *
      * <code>.google.protobuf.Timestamp ended_at = 14 [json_name = "endedAt"];</code>
@@ -1595,7 +1595,7 @@ public  final class LocalHold extends
     }
     /**
      * <pre>
-     * Set once it ended: when, and why ("released", "holder exited", "agent stopped", "expired", "released by …").
+     * Set once it ended: when, and why ("released", "holder exited: process N ended", "agent stopped", "its TTL ran out", "released by …").
      * </pre>
      *
      * <code>.google.protobuf.Timestamp ended_at = 14 [json_name = "endedAt"];</code>
@@ -1607,7 +1607,7 @@ public  final class LocalHold extends
     }
     /**
      * <pre>
-     * Set once it ended: when, and why ("released", "holder exited", "agent stopped", "expired", "released by …").
+     * Set once it ended: when, and why ("released", "holder exited: process N ended", "agent stopped", "its TTL ran out", "released by …").
      * </pre>
      *
      * <code>.google.protobuf.Timestamp ended_at = 14 [json_name = "endedAt"];</code>

@@ -173,7 +173,7 @@ public interface LocalHoldOrBuilder extends
 
   /**
    * <pre>
-   * Set once it ended: when, and why ("released", "holder exited", "agent stopped", "expired", "released by …").
+   * Set once it ended: when, and why ("released", "holder exited: process N ended", "agent stopped", "its TTL ran out", "released by …").
    * </pre>
    *
    * <code>.google.protobuf.Timestamp ended_at = 14 [json_name = "endedAt"];</code>
@@ -182,7 +182,7 @@ public interface LocalHoldOrBuilder extends
   boolean hasEndedAt();
   /**
    * <pre>
-   * Set once it ended: when, and why ("released", "holder exited", "agent stopped", "expired", "released by …").
+   * Set once it ended: when, and why ("released", "holder exited: process N ended", "agent stopped", "its TTL ran out", "released by …").
    * </pre>
    *
    * <code>.google.protobuf.Timestamp ended_at = 14 [json_name = "endedAt"];</code>

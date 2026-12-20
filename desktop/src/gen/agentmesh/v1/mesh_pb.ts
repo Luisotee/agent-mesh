@@ -452,7 +452,7 @@ export type LocalHold = Message<"agentmesh.v1.LocalHold"> & {
   quietSince?: Timestamp | undefined;
 
   /**
-   * Set once it ended: when, and why ("released", "holder exited", "agent stopped", "expired", "released by …").
+   * Set once it ended: when, and why ("released", "holder exited: process N ended", "agent stopped", "its TTL ran out", "released by …").
    *
    * @generated from field: google.protobuf.Timestamp ended_at = 14;
    */
