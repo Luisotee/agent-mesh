@@ -894,6 +894,11 @@ func (d *Daemon) courierReview(ctx context.Context, actor *v1.Actor, meta *v1.Re
 	if why := webappSecretRefusal(prompt); why != "" {
 		return w.Label + " not used: " + why, nil
 	}
+	// One argument of `browse fill` holds at most 128 KB on Linux: a larger prompt cannot be pasted, and is said so rather
+	// than cut (the question, the notes and the PR text count too).
+	if len(prompt) > courierPromptMax {
+		return fmt.Sprintf("%s not used: the review prompt is %d bytes, over the %d the app's box takes in one paste", w.Label, len(prompt), courierPromptMax), nil
+	}
 	ag, note, err := d.startCourier(ctx, actor, subMeta(meta, "webapp-review"), top, slug, w, prompt, false,
 		researchAbout(fmt.Sprintf("%s courier: review of PR #%d", w.Label, pr.Number)), webappPickReq{Job: "review", Size: size, Tool: use})
 	if err != nil {
@@ -905,17 +910,21 @@ func (d *Daemon) courierReview(ctx context.Context, actor *v1.Actor, meta *v1.Re
 // courierDiffMax is the diff a web app's review courier gets in its prompt, where a CLI reviewer gets materialDiffMax. The
 // prompt is one argument of `browse fill "$(cat <file>)"` (Linux takes 128 KB per argument), so it stays under that with
 // the question and the notes; the app's chat holds far more (1M tokens), so the whole diff of a normal PR fits.
-const courierDiffMax = 100000
+const courierDiffMax = 90000
 
-// addCourierMember puts the courier in the round's ask as a pending member, so its author can record a verdict on its
-// findings (`mesh verdict --reviewer <courier>`) like any reviewer's. An ask that has closed takes no member.
+// courierPromptMax is the largest review prompt a courier pastes: under the 128 KB single argument, with room for the shell.
+const courierPromptMax = 120000
+
+// addCourierMember puts the courier in the review's ask as a pending member, so its author can record a verdict on its
+// findings (`mesh verdict --reviewer <courier>`) like any reviewer's. It joins a closed single-reviewer ask too (a verdict
+// is taken on a finished ask); a question or a plan takes none.
 func (d *Daemon) addCourierMember(ctx context.Context, out *v1.AskResponse, ag *v1.Agent) {
 	if out.Ask == nil {
 		return
 	}
 	err := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
 		cur, err := tx.GetAsk(out.Ask.Id)
-		if err != nil || cur.Status != v1.AskStatus_ASK_STATUS_OPEN {
+		if err != nil || cur.Kind != v1.AskKind_ASK_KIND_REVIEW {
 			return err
 		}
 		cur.Members = append(cur.Members, &v1.AskMember{AgentId: ag.Id, Name: ag.Name, Kind: ag.Kind, How: "web app courier",

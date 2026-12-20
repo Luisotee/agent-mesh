@@ -426,7 +426,7 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 	cands, notes := d.candidates(ctx, r, rjob, strings.TrimSpace(m.Kind), repo, sizeName)
 	// A research ask ranks the web apps beside the CLIs (asker.go askerWalk): the preview lists them the same way, unless
 	// the caller pins a CLI, asks with images (an app takes none), or web apps are off for it.
-	if kind == routing.Research && !m.Images && strings.TrimSpace(m.Kind) == "" && !noWebApp(ctx) {
+	if kind == routing.Research && !m.Images && strings.TrimSpace(m.Kind) == "" && !noWebApp(ctx) && routeWebOK(ctx) {
 		cands = append(cands, d.webappCandidates(r, kind, repo, ln)...)
 	}
 	if m.Images {
@@ -640,4 +640,11 @@ func (d *Daemon) recordModelWhy(ctx context.Context, actor *v1.Actor, ag *v1.Age
 	if err != nil {
 		d.log.Warn("recording a model choice", "agent", ag.Name, "err", err)
 	}
+}
+
+// routeWebOK is whether the caller of a `mesh route` preview may be given a web app: a root or a worker, as an ask takes
+// one (ask.go askFresh). A caller of another class (a user, a host) gets no app on its preview either.
+func routeWebOK(ctx context.Context) bool {
+	actor := auth.ActorFrom(ctx)
+	return actor != nil && (actor.Class == v1.ActorClass_ACTOR_CLASS_ROOT || actor.Class == v1.ActorClass_ACTOR_CLASS_WORKER)
 }
