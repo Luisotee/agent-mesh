@@ -133,9 +133,9 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 		return nil, invalid("continue is for peers: `mesh ask --peers <names> --continue` goes back to each peer's last conversation (to follow up an asker of this run, `mesh ask <asker> --body …`)")
 	}
 	switch {
-	case m.Question == "" || m.Question == "lookup" || m.Question == "understand" || settings.IsJudgeKind(m.Question):
+	case m.Question == "" || m.Question == "lookup" || m.Question == "understand" || m.Question == "critique" || settings.IsJudgeKind(m.Question):
 	default:
-		return nil, invalid("question %q: lookup (where something is, what it does), understand (how or why code works) or a judge (%s)", m.Question, strings.Join(settings.JudgeKinds, ", "))
+		return nil, invalid("question %q: lookup (where something is, what it does), understand (how or why code works), critique (the strongest objection to given material) or a judge (%s)", m.Question, strings.Join(settings.JudgeKinds, ", "))
 	}
 	if m.Author != "" && !settings.IsJudgeKind(m.Question) {
 		return nil, invalid("author is for a judge: `mesh ask --question judge_<kind> --author <agent or cli:model>`")
@@ -282,6 +282,10 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 		taskPrefix = judgePrefix(m.Question)
 		spawnJob = roleEffortJob(roleForPick)
 	}
+	if m.Question == "critique" {
+		taskPrefix = critiquePrefix
+		roleLabel = "a critic in " + top
+	}
 	if research {
 		roleForPick = "researcher"
 		roleLabel = "a researcher in " + top
@@ -317,7 +321,9 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 			// classes never get one).
 			// A prompt that looks like it holds a secret never goes to a web app: a CLI takes it.
 			secretNote := webappSecretRefusal(body)
-			ln := lean{web: research && secretNote == "" && !noWebApp(ctx) && (actor.Class == v1.ActorClass_ACTOR_CLASS_ROOT || actor.Class == v1.ActorClass_ACTOR_CLASS_WORKER)}
+			critique := m.Question == "critique"
+			ln := lean{web: (research || critique) && secretNote == "" && !noWebApp(ctx) && (actor.Class == v1.ActorClass_ACTOR_CLASS_ROOT || actor.Class == v1.ActorClass_ACTOR_CLASS_WORKER),
+				critique: critique}
 			if kind, model, effort, _, account, err = d.askerChoiceInNote(ctx, r, roleForPick, actor.RunId, top, only, m.Effort, roleLabel, nil, ln, family); err != nil {
 				return nil, err
 			}
@@ -330,13 +336,27 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 				}
 				pk := webappPickReq{Job: "research"}
 				var toolNote string
-				if u, why := d.webappToolFor(ctx, r, w, top, toolSearch); u != nil {
+				cbody := body
+				if critique {
+					// A critique is a plain chat: no tool, the same words a CLI asker is given.
+					pk.Job, cbody = "critique", critiquePrefix+"\n\n"+body
+				} else if u, why := d.webappToolFor(ctx, r, w, top, toolSearch); u != nil {
 					pk.Tool = u
 				} else {
 					toolNote = why + ": the chat answer went without it"
 				}
-				res, cerr := d.courierAsk(ctx, actor, m, body, top, w, false, pk, toolNote)
+				// A courier that cannot start for want of room (the agent cap or the memory floor, ResourceExhausted) or a
+				// site's own full cap waits for a slot when the pace allows (patient, normal); frugal and urgent take a CLI.
+				pace := d.resolvePace(r, d.leanFor(r, actor.RunId, top).pace)
+				limit := d.webappWait(r, pace)
+				if limit > 0 && d.webappCapFull(r, w) && d.webappQueue(actor, m, body, top, w, pk, cbody, research, limit) {
+					return queuedResponse(w, limit), nil
+				}
+				res, cerr := d.courierAsk(ctx, actor, m, cbody, top, w, false, pk, toolNote)
 				if cerr != nil {
+					if limit > 0 && connect.CodeOf(cerr) == connect.CodeResourceExhausted && d.webappQueue(actor, m, body, top, w, pk, cbody, research, limit) {
+						return queuedResponse(w, limit), nil
+					}
 					return d.askFresh(withoutWebApp(ctx), m, body, research)
 				}
 				if len(res.Msg.Agents) > 0 {

@@ -11,6 +11,7 @@ picker: models
 plan: agy
 jobs:
   - research
+  - critique
 limit_text:
   - reached your limit
   - limit for chats

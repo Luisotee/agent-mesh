@@ -227,7 +227,7 @@ func (d *Daemon) webappParallel(r store.Reader) int {
 			return int(f)
 		}
 	}
-	return 2
+	return 0 // no cap of the app's own: the host's agent cap and memory floor bound its couriers too
 }
 
 // webappTrains is whether the site may keep or train on what it is sent: its recipe says it does and the user has
@@ -249,6 +249,23 @@ func (d *Daemon) webappTrains(r store.Reader, w *webappRecipe) bool {
 // against sending its code to a model that trains (`repos.no_free_models`, and `models.training` `avoid` for a site
 // that may train), or all its couriers busy. An ask that is refused falls back; the user is never locked out.
 func (d *Daemon) webappRefusal(r store.Reader, w *webappRecipe, repo string, now time.Time) string {
+	if why := d.webappHoldOrRule(r, w, repo, now); why != "" {
+		return why
+	}
+	if d.webappCapFull(r, w) {
+		return fmt.Sprintf("%d %s couriers already run (`webapps.parallel`)", d.webappCouriers(r, w.Name), w.Label)
+	}
+	return ""
+}
+
+// webappCapFull is whether the site's own cap (`webapps.parallel`, optional) is reached; with no cap it never is.
+func (d *Daemon) webappCapFull(r store.Reader, w *webappRecipe) bool {
+	max := d.webappParallel(r)
+	return max > 0 && d.webappCouriers(r, w.Name) >= max
+}
+
+// webappHoldOrRule is the refusal that is not the courier cap: a hold, the repo's rule, the training rule ("" when none).
+func (d *Daemon) webappHoldOrRule(r store.Reader, w *webappRecipe, repo string, now time.Time) string {
 	if until := d.webappHeld(r, w.Name, now); until.After(now) {
 		return fmt.Sprintf("%s is held until %s", w.Label, until.Local().Format("15:04"))
 	}
@@ -257,9 +274,6 @@ func (d *Daemon) webappRefusal(r store.Reader, w *webappRecipe, repo string, now
 	}
 	if d.webappTrains(r, w) && d.trainingMode(r) == "avoid" {
 		return fmt.Sprintf("%s may keep or train on what it is sent and `models.training` is `avoid` (`webapps.training_off` says it does not)", w.Label)
-	}
-	if n, max := d.webappCouriers(r, w.Name), d.webappParallel(r); n >= max {
-		return fmt.Sprintf("%d %s couriers already run (`webapps.parallel`)", n, w.Label)
 	}
 	return ""
 }
@@ -716,16 +730,24 @@ func webappSecretRefusal(text string) string {
 // the job in its recipe, is not refused (held, its repo kept from a training site, its couriers at the cap), and whose
 // best live model for the job is not held. One candidate per site, under the pseudo-CLI `webapp`, so the ranking
 // treats the app like any pool: its rating, its cost, its order against the CLIs.
-func (d *Daemon) webappCandidates(r store.Reader, job routing.Kind, repo string, ln lean) []routing.Candidate {
+func (d *Daemon) webappCandidates(r store.Reader, job routing.Kind, jobName, repo string, ln lean) []routing.Candidate {
 	var out []routing.Candidate
 	now := d.nowTime()
 	for _, w := range d.webappSites(r) {
-		if w.Picker != "models" || !slices.Contains(w.Jobs, string(job)) || d.webappRefusal(r, w, repo, now) != "" {
+		if w.Picker != "models" || !slices.Contains(w.Jobs, jobName) || d.webappHoldOrRule(r, w, repo, now) != "" {
 			continue
 		}
-		// A routed research ask is a chat with the app's Search tool: the recipe must offer it, and it must not be held.
-		if _, ok := w.tool(toolSearch); !ok || d.webappToolHeld(r, w.Name, toolSearch, now).After(now) {
+		// All the site's couriers out: a patient or normal ask stays a candidate and queues for a slot (askFresh); the others
+		// go to a CLI.
+		if d.webappCapFull(r, w) && d.webappWait(r, d.resolvePace(r, ln.pace)) <= 0 {
 			continue
+		}
+		// A routed research ask is a chat with the app's Search tool: the recipe must offer it, and it must not be held. A
+		// critique is a plain chat and needs none.
+		if jobName == "research" {
+			if _, ok := w.tool(toolSearch); !ok || d.webappToolHeld(r, w.Name, toolSearch, now).After(now) {
+				continue
+			}
 		}
 		choices, _, err := d.webappChoices(r, w, webappRank{Job: string(job), Band: ln.band, Pace: ln.pace})
 		if err != nil || len(choices) == 0 || choices[0].Held {
@@ -799,7 +821,7 @@ func (d *Daemon) startCourier(ctx context.Context, actor *v1.Actor, meta *v1.Req
 	if pk.Job != "" && w.Picker == "models" {
 		mode, _ := d.modeFor(r, actor.RunId, top)
 		pace, _ := d.paceFor(r, actor.RunId, top)
-		picks, _, _ = d.webappChoices(r, w, webappRank{Job: pk.Job, Tier: pk.Tier, Size: pk.Size, Band: d.modeBand(r, mode), Pace: pace, Model: pk.Model, Effort: pk.Effort})
+		picks, _, _ = d.webappChoices(r, w, webappRank{Job: rankJob(pk.Job), Tier: pk.Tier, Size: pk.Size, Band: d.modeBand(r, mode), Pace: pace, Model: pk.Model, Effort: pk.Effort})
 	}
 	file, err := d.writeCourierPrompt(actor.RunId, slug, prompt)
 	if err != nil {
@@ -974,4 +996,13 @@ func (d *Daemon) autoCourierReview(ctx context.Context, actor *v1.Actor, m *v1.A
 			return
 		}
 	}
+}
+
+// rankJob is the catalog kind a courier's pick ranks under: a critique has none of its own, so the app's model is picked
+// as research's (the catalog has no critique kind).
+func rankJob(job string) string {
+	if job == "critique" {
+		return "research"
+	}
+	return job
 }

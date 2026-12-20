@@ -564,8 +564,10 @@ func DefaultLeaves() []Leaf {
 			Summary: "the sites in `webapps.sites` you have set so the app does not keep or train on chats (Gemini: Gemini Apps Activity off). A site not listed here counts as one that may train: `models.training` `avoid` then keeps it from every ask, and `repos.no_free_models` keeps a listed repo's code from every web app"},
 		Leaf{Key: "webapps.no_import", Label: "Repositories a web chat app never imports", Group: GroupAgents, Advanced: true, Type: Strings, Default: []any{},
 			Summary: "the private repositories (paths) a web chat app's courier never imports (Import Code): a private repo is imported only where the site does not train on what it gets (`webapps.training_off`), and never when it is listed here; a public repo is always allowed, since nothing private leaves"},
-		Leaf{Key: "webapps.parallel", Label: "Couriers per web chat app at once", Group: GroupAgents, Advanced: true, Type: Int, Default: 2.0,
-			Summary: "the most couriers of one site running at once; past it an ask falls back to the usual agents instead of waiting (the site's own chat limits and a human-like pace are why it stays small)"})
+		Leaf{Key: "webapps.parallel", Label: "Cap on a web chat app's couriers at once (0: none)", Group: GroupAgents, Advanced: true, Type: Int, Default: 0.0,
+			Summary: "0 (the default): the site has no cap of its own, and the host's agent cap and memory floor bound its couriers with the other agents. A number caps the site's couriers: past it a patient or normal ask waits for a free slot (`webapps.wait`, `pace.patient.max_wait`), a frugal or urgent one goes to the usual agents (the site's own chat limits are why a cap may be set)"},
+		Leaf{Key: "webapps.wait", Label: "Web app wait for a free courier slot", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 600.0,
+			Summary: "how long a normal-pace ask waits for a free courier slot of a web chat app before a CLI takes it (a patient ask waits as long as `pace.patient.max_wait`)"})
 	ls = append(ls, Leaf{Key: "profiles", Label: "Agent profiles", Group: GroupAgents, Advanced: true, Type: JSON, Default: map[string]any{},
 		Summary:  "named picks beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and a when-to-use note, edited through the settings API (a plugin may ship `profiles/<name>.md`)",
 		Validate: checkProfiles})

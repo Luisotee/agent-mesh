@@ -55,8 +55,8 @@ func (d *Daemon) RouteModel(ctx context.Context, req *connect.Request[v1.RouteMo
 	if m.Pace != "" && !validPace(m.Pace) {
 		return nil, invalid("pace %q: one of %s", m.Pace, strings.Join(settings.Paces, ", "))
 	}
-	if q := strings.TrimSpace(m.Question); q != "" && q != "lookup" && q != "understand" {
-		return nil, invalid("question %q: lookup or understand", m.Question)
+	if q := strings.TrimSpace(m.Question); q != "" && q != "lookup" && q != "understand" && q != "critique" {
+		return nil, invalid("question %q: lookup, understand or critique", m.Question)
 	}
 	runID, repo := "", strings.TrimSpace(m.Repo)
 	if actor := auth.ActorFrom(ctx); actor != nil {
@@ -188,6 +188,9 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 			}
 			// The pick's own walk (askerWalk is what `mesh ask` and a researcher spawn call): its pick, the entries
 			// it tried in order with their standing, and why each CLI was passed over.
+			if m.Question == "critique" && !m.Images && strings.TrimSpace(m.Kind) == "" && !noWebApp(ctx) && routeWebOK(ctx) {
+				ln.web, ln.critique = true, true // a critique may go to a web app, as an ask takes it (ask.go askFresh)
+			}
 			w, err := d.askerWalk(ctx, r, role, runID, repo, m.Kind, m.Effort, "a `mesh route` preview", nil, ln, "")
 			if err != nil {
 				return routePick{}, err
@@ -427,7 +430,7 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 	// A research ask ranks the web apps beside the CLIs (asker.go askerWalk): the preview lists them the same way, unless
 	// the caller pins a CLI, asks with images (an app takes none), or web apps are off for it.
 	if kind == routing.Research && !m.Images && strings.TrimSpace(m.Kind) == "" && !noWebApp(ctx) && routeWebOK(ctx) {
-		cands = append(cands, d.webappCandidates(r, kind, repo, ln)...)
+		cands = append(cands, d.webappCandidates(r, kind, "research", repo, ln)...)
 	}
 	if m.Images {
 		// A call with images: only the picks that take image input stay, the rest say why (as `mesh llm --images` does).

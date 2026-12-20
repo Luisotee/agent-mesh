@@ -670,6 +670,9 @@ func (d *Daemon) Serve(ctx context.Context) error {
 	}
 	d.log.Info("meshd serving", "socket", sock, "tcp", d.info.TCP, "web", d.info.Web, "listen", d.info.Listen,
 		"relay", d.cfg.Relay.URL, "daemon", d.daemonID, "instance", d.instanceID)
+	// A web app ask still queued from before this start goes to a CLI now, once the listeners serve (a queue does not outlive
+	// its daemon; its row stays until the CLI has taken it).
+	d.resumeQueuedAsks(ctx)
 	bg, stopBG := context.WithCancel(ctx)
 	defer stopBG()
 	d.runBackground(bg)
