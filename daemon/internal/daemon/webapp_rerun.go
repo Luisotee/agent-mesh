@@ -184,6 +184,7 @@ func (d *Daemon) rerunFailedCouriers(ctx context.Context) {
 			}
 		}
 		d.log.Info("web app question re-run on a CLI", "courier", a.Name, "why", why, "agents", len(res.Msg.Agents))
+		d.markWebappReroute(ctx, a.Id, why)
 	}
 }
 

@@ -23,6 +23,7 @@ The first-run setup agent offers it on a host with a Google AI Pro or Ultra plan
 3. In the Gemini app, set Gemini Apps Activity off if you want chats kept and trained on no more. The mesh reads `models.training`: `avoid` keeps every training site out of every ask; repos listed in `repos.no_free_models` keep their code from every model that trains, web apps included.
 
 `mesh webapps` shows each site, whether it is on, its hold and its couriers.
+Its own meter is read from the page the recipe names (`usage`, Gemini: `gemini.google.com/usage`): the daemon opens it in its own tab, runs the recipe's read-only script and closes the tab, every 5 minutes when a pick or a view needs it (the cache never makes a pick wait). `mesh webapps` shows its windows (used %, reset, when read) or why there is none. A window at or over `quota_stop` (`quota_stop_weekly` for the week, 90 by default) holds the site until it resets, as a CLI's reserve does; no reading holds nothing. Its outcomes for the week: answers (a courier's first `done`), verdicts and blocking findings from reviewers, automatic re-runs on a CLI (after a failed or `NEEDS LOCAL ACCESS` answer), and redone answers (the same caller's CLI ask within an hour: a heuristic).
 
 ## What agents do with it
 
@@ -43,7 +44,7 @@ read-only asker on a CLI, or the app's courier (a plain chat, no tool) when the 
 **Routing.** A root's or worker's research ask ranks the app beside the CLIs by the same rules as any pool (the job's
 level, the mode, the pace, cost, holds): when the app ranks first, the ask starts a courier for a chat with the app's
 Search tool (seconds to a minute), with its model picked for research, and the answer comes as its `done`. Deep Research
-(25 to 40 minutes live, its own small daily quota) runs only when the caller asks for it (`--deep-research`); a routed
+(25 to 40 minutes live, its own small daily quota) runs only when the caller asks for it (`--deep-research`), with the router's research pick at the strong tier set by the courier, as on any run; a routed
 ask is never a Deep Research run. A site whose recipe lacks the Search tool, or holds it, is not a candidate, nor is a
 site held, so the CLIs take the ask (a site has no cap of its own unless `webapps.parallel` sets one; the host's agent cap and
 memory floor bound its couriers with the rest). When a courier cannot start for want of room (the agent cap or the memory floor) or the site's own cap is full, a `patient` ask is queued for the app: it starts the courier when a slot frees (up to

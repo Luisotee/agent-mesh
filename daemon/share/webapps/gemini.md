@@ -7,6 +7,8 @@ origins:
   - accounts.google.com
 trains: true
 default_hold: 5h
+usage: https://gemini.google.com/usage
+usage_script: gemini-usage.js
 picker: models
 plan: agy
 jobs:
@@ -77,8 +79,8 @@ written (December 2026).
    level (the nearest one if the task names an effort the picker lacks: `low`→Low, `medium`→Medium,
    `high`/`xhigh`/`max`→High). A model the menu lacks or shows disabled: the task's next fallback. If the page says
    one model's limit is reached, run `mesh webapp-hold --site gemini --model <label> --until <time the page names> --why
-   "<its words>"` and take the next; hold the site (step 2) only when every entry is out. Deep Research (step 5) keeps
-   the app's own selection. When the answer is extracted, reopen the picker and restore the model and level you
+   "<its words>"` and take the next; hold the site (step 2) only when every entry is out. The same pick applies to a
+   Deep Research run (step 5). When the answer is extracted, reopen the picker and restore the model and level you
    noted, then say in your `done` what ran. Never open the "Settings" or "Task" controls.
 Tools. Only when the task names one (its "Tool" section); the menu is the "Upload and tools" button left of the
 prompt box, its items are the menu's checkboxes (checked = on for this chat) and "More uploads" (Import Code is there).
@@ -130,13 +132,16 @@ reason to guess.
    `OUT=$(mktemp -d /tmp/courier-XXXXXX)`, then `browse execute --code "state.out = '$OUT'; return 'ok'" --tab <tab>`,
    then `browse execute --file "$AGENT_MESH_SHARE/webapps/gemini-extract.js" --tab <tab> --timeoutMs 240000`.
    It writes `$OUT/report.md` (the text, each chart marked where it sits as `[Chart N: <png>]` with the chart's own
-   text, the links and the sources) and one `$OUT/chart-N.png` per chart, and prints those paths. Check the first line of
-   `report.md`: its Mode line says Deep Research report or chat answer. If the script returns an error, or `phase=none`,
+   text, the links and the sources) and one `$OUT/chart-N.png` per chart, and prints those paths. Check the first two lines of
+   `report.md`: the Mode line says Deep Research report or chat answer, the Verdict line says COMPLETE or PARTIAL (the
+   result line's `verdict=` is the same). If it is PARTIAL, wait about 30 seconds and run the extract again (the page may
+   still have been rendering), up to twice in all; keep the last read. If the script returns an error, or `phase=none`,
    or the report is your own prompt or empty, read the answer from `browse snapshot` and write it into the report
    yourself (that costs its tokens once).
    The task names an out folder for files: move the charts there (`mkdir -p <out> && mv "$OUT"/chart-*.png <out>/`) and
    point `report.md` at them (`sed -i "s#$OUT#<out>#g" "$OUT/report.md"`). Then send the report, its header first:
-   `{ printf 'Gemini app, %s\nCOMPLETE\n' "<chat answer or Deep Research>"; cat "$OUT/report.md"; } | mesh send parent --type done --body @-`
-   (`PARTIAL` instead of `COMPLETE` when the phase was `stalled` or `timeout`). Every chart path goes in the `done`, as
+   `{ printf 'Gemini app, %s\n%s\n' "<chat answer or Deep Research>" "<COMPLETE or PARTIAL>"; cat "$OUT/report.md"; } | mesh send parent --type done --body @-`
+   The header takes the extract's verdict: `COMPLETE` only when the verdict is COMPLETE and the phase was `done`;
+   `PARTIAL` when the verdict is PARTIAL or the phase was `stalled` or `timeout`. A PARTIAL `done` says what is missing. Every chart path goes in the `done`, as
    COURIER.md says.
 8. **Close** your tab (`browse tabs close --tab <tab>`) before the `done`.

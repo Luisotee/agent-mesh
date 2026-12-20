@@ -5,6 +5,8 @@
 // Run it again while the phase is planning or researching. Done, limit, stalled and timeout are the end.
 // Its state lives in the tab's `state`, so a re-run (or a relay restart) loses nothing. A tab that shows a different
 // chat from the one its state was made for starts afresh.
+// Done is the page's "completed your research" text, or a panel with text and no Stop control whose text has been
+// unchanged for SETTLE_SEC (not the first look at a panel that is still rendering).
 // The phases are read from the page's own elements and text, which the page can change without notice: a plan that
 // never starts is reported as stalled after PLAN_CAP_MIN, whatever its wording, never a silent hang.
 
@@ -13,6 +15,7 @@ const PLAN_CAP_MIN = 30; // no research started after this long: stalled
 const RESEARCH_CAP_MIN = 60; // research still running this long after Start: timeout
 const TOTAL_CAP_MIN = 90; // everything together: timeout
 const QUIET_MIN = 15; // the report unchanged this long while researching: reload once
+const SETTLE_SEC = 30; // a finished panel's text unchanged this long: done (the page can still be rendering before)
 
 const clock = () => page.evaluate(() => Date.now());
 
@@ -90,9 +93,12 @@ while (true) {
     state.started = t;
     signal = 'clicked Start research';
   }
-  if (p.completed || (p.panelChars > 2000 && !p.stop)) {
+  // Done: the page says the research is completed, or the panel has text and no Stop control, and its text has not
+  // changed for SETTLE_SEC (a panel still rendering keeps changing).
+  const settled = p.panelChars > 2000 && !p.stop && t - state.changed >= SETTLE_SEC * 1000;
+  if (p.completed || settled) {
     phase = 'done';
-    signal = p.completed ? 'completed your research' : 'report panel open';
+    signal = p.completed ? 'completed your research' : 'report panel settled';
     break;
   }
   if (state.started === null && (t - state.planStart) / 60000 >= PLAN_CAP_MIN) {

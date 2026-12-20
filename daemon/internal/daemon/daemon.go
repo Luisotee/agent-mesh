@@ -146,8 +146,11 @@ type Daemon struct {
 	rerunTried  map[string]bool
 	routedCours map[string]bool // couriers this daemon started for a routed research ask (this life only)
 
-	crossRun        rateLimiter          // an agent's messages to other runs, counted (crossrun.go)
-	webappWhysMu    sync.Mutex           // serialises the web app tool and model hold reasons file (webapps.go)
+	crossRun        rateLimiter // an agent's messages to other runs, counted (crossrun.go)
+	webappWhysMu    sync.Mutex  // serialises the web app tool and model hold reasons file (webapps.go)
+	webappUsageMu   sync.Mutex  // guards webappUsage and webappBusy: a site's own meter reading (webapp_usage.go)
+	webappUsage     map[string]webappReading
+	webappBusy      map[string]bool
 	kwrites         rateLimiter          // an agent's writes of the knowledge store, counted (knowledge_agents.go)
 	leaseHolds      leaseHolds           // the knowledge leases this host holds for guest workers, in memory only (leases.go)
 	progress        claude.ProgressCache // the todo bars' session files (progress.go)
