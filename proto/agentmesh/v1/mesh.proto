@@ -3214,8 +3214,9 @@ message SpawnAgentRequest {
   // A short name for the agent's card, two to four words ("Knowledge vault"; `mesh spawn --title`), at most 32
   // characters. A root starting a change worker should give it; without it the apps make one from the agent's name.
   string title = 24;
-  // One line on why this kind and model were picked instead of the default (`mesh spawn --why`), recorded as a
-  // decision. Optional: the daemon never refuses a named pick.
+  // One line on why this kind or model was named instead of letting routing pick (`mesh spawn --why`), stored on
+  // the agent (`Agent.pin_why`) and recorded as a decision. Required when an agent (not a device) names a kind or
+  // a model; never refused for naming one with a reason.
   string why = 25;
   // The asker role this spawn runs as ("asker" for a lookup, "understand", "researcher"), kept on the agent so a later fallback
   // reads `roles.<role>.<kind>`. Empty on a reviewer, worker or named tier; an older asker reads as "asker".
@@ -4087,7 +4088,8 @@ message ApproveAgentRequest {
   bool keep_model = 6;
   // Added to the "approved" answer.
   string body = 7;
-  // Why this tier, recorded on the reopen.
+  // Why this tier, kind or model was named, recorded on the reopen. Required when an agent (not a device) names a
+  // `kind` or a `model` at approve; a tier alone needs none.
   string why = 8;
   // Who runs the review rounds of this worker's PR from now on: "worker", "relay", "root" or "none"; empty leaves it as it is.
   string reviews = 9;
@@ -4132,6 +4134,8 @@ message SwitchAgentRequest {
   string effort = 5;
   // The next model of its phase's tier chain: its model hit a quota.
   bool next = 6;
+  // Why this kind or model was named, recorded on the reopen. Required when an agent (not a device) switches by
+  // a named `kind` or `model`; a tier, effort, profile or next move needs none.
   string why = 7;
   // A profile of the agent's kind to move it to (`mesh profiles`): it sets the phase's tier class and profile. An
   // `effort` may go with it; `tier`, `model` and `next` may not. `tier` clears the phase's profile, `model` too.

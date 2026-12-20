@@ -322,6 +322,11 @@ public  final class SwitchAgentRequest extends
   public static final int WHY_FIELD_NUMBER = 7;
   private java.lang.String why_;
   /**
+   * <pre>
+   * Why this kind or model was named, recorded on the reopen. Required when an agent (not a device) switches by
+   * a named `kind` or `model`; a tier, effort, profile or next move needs none.
+   * </pre>
+   *
    * <code>string why = 7 [json_name = "why"];</code>
    * @return The why.
    */
@@ -330,6 +335,11 @@ public  final class SwitchAgentRequest extends
     return why_;
   }
   /**
+   * <pre>
+   * Why this kind or model was named, recorded on the reopen. Required when an agent (not a device) switches by
+   * a named `kind` or `model`; a tier, effort, profile or next move needs none.
+   * </pre>
+   *
    * <code>string why = 7 [json_name = "why"];</code>
    * @return The bytes for why.
    */
@@ -339,6 +349,11 @@ public  final class SwitchAgentRequest extends
     return com.google.protobuf.ByteString.copyFromUtf8(why_);
   }
   /**
+   * <pre>
+   * Why this kind or model was named, recorded on the reopen. Required when an agent (not a device) switches by
+   * a named `kind` or `model`; a tier, effort, profile or next move needs none.
+   * </pre>
+   *
    * <code>string why = 7 [json_name = "why"];</code>
    * @param value The why to set.
    */
@@ -349,6 +364,11 @@ public  final class SwitchAgentRequest extends
     why_ = value;
   }
   /**
+   * <pre>
+   * Why this kind or model was named, recorded on the reopen. Required when an agent (not a device) switches by
+   * a named `kind` or `model`; a tier, effort, profile or next move needs none.
+   * </pre>
+   *
    * <code>string why = 7 [json_name = "why"];</code>
    */
   private void clearWhy() {
@@ -356,6 +376,11 @@ public  final class SwitchAgentRequest extends
     why_ = getDefaultInstance().getWhy();
   }
   /**
+   * <pre>
+   * Why this kind or model was named, recorded on the reopen. Required when an agent (not a device) switches by
+   * a named `kind` or `model`; a tier, effort, profile or next move needs none.
+   * </pre>
+   *
    * <code>string why = 7 [json_name = "why"];</code>
    * @param value The bytes for why to set.
    */
@@ -1280,6 +1305,11 @@ public  final class SwitchAgentRequest extends
     }
 
     /**
+     * <pre>
+     * Why this kind or model was named, recorded on the reopen. Required when an agent (not a device) switches by
+     * a named `kind` or `model`; a tier, effort, profile or next move needs none.
+     * </pre>
+     *
      * <code>string why = 7 [json_name = "why"];</code>
      * @return The why.
      */
@@ -1288,6 +1318,11 @@ public  final class SwitchAgentRequest extends
       return instance.getWhy();
     }
     /**
+     * <pre>
+     * Why this kind or model was named, recorded on the reopen. Required when an agent (not a device) switches by
+     * a named `kind` or `model`; a tier, effort, profile or next move needs none.
+     * </pre>
+     *
      * <code>string why = 7 [json_name = "why"];</code>
      * @return The bytes for why.
      */
@@ -1297,6 +1332,11 @@ public  final class SwitchAgentRequest extends
       return instance.getWhyBytes();
     }
     /**
+     * <pre>
+     * Why this kind or model was named, recorded on the reopen. Required when an agent (not a device) switches by
+     * a named `kind` or `model`; a tier, effort, profile or next move needs none.
+     * </pre>
+     *
      * <code>string why = 7 [json_name = "why"];</code>
      * @param value The why to set.
      * @return This builder for chaining.
@@ -1308,6 +1348,11 @@ public  final class SwitchAgentRequest extends
       return this;
     }
     /**
+     * <pre>
+     * Why this kind or model was named, recorded on the reopen. Required when an agent (not a device) switches by
+     * a named `kind` or `model`; a tier, effort, profile or next move needs none.
+     * </pre>
+     *
      * <code>string why = 7 [json_name = "why"];</code>
      * @return This builder for chaining.
      */
@@ -1317,6 +1362,11 @@ public  final class SwitchAgentRequest extends
       return this;
     }
     /**
+     * <pre>
+     * Why this kind or model was named, recorded on the reopen. Required when an agent (not a device) switches by
+     * a named `kind` or `model`; a tier, effort, profile or next move needs none.
+     * </pre>
+     *
      * <code>string why = 7 [json_name = "why"];</code>
      * @param value The bytes for why to set.
      * @return This builder for chaining.

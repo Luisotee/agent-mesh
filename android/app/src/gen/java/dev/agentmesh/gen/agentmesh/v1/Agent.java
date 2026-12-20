@@ -57,6 +57,8 @@ public  final class Agent extends
     job_ = "";
     account_ = "";
     leadEntry_ = "";
+    pinWhy_ = "";
+    pinBy_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -4317,6 +4319,160 @@ public  final class Agent extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     leadEntry_ = value.toStringUtf8();
+
+  }
+
+  public static final int PIN_WHY_FIELD_NUMBER = 71;
+  private java.lang.String pinWhy_;
+  /**
+   * <pre>
+   * Why its caller named the CLI or model it runs on instead of letting routing pick (the `--why` of the spawn,
+   * ask, approve or switch that named it): stored so a hand pick stays visible, with `pin_by`, in `mesh brief`
+   * and the run log until a tier, profile or routing pick moves it. Empty when routing picked, or a device named
+   * one without a reason.
+   * </pre>
+   *
+   * <code>string pin_why = 71 [json_name = "pinWhy"];</code>
+   * @return The pinWhy.
+   */
+  @java.lang.Override
+  public java.lang.String getPinWhy() {
+    return pinWhy_;
+  }
+  /**
+   * <pre>
+   * Why its caller named the CLI or model it runs on instead of letting routing pick (the `--why` of the spawn,
+   * ask, approve or switch that named it): stored so a hand pick stays visible, with `pin_by`, in `mesh brief`
+   * and the run log until a tier, profile or routing pick moves it. Empty when routing picked, or a device named
+   * one without a reason.
+   * </pre>
+   *
+   * <code>string pin_why = 71 [json_name = "pinWhy"];</code>
+   * @return The bytes for pinWhy.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getPinWhyBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(pinWhy_);
+  }
+  /**
+   * <pre>
+   * Why its caller named the CLI or model it runs on instead of letting routing pick (the `--why` of the spawn,
+   * ask, approve or switch that named it): stored so a hand pick stays visible, with `pin_by`, in `mesh brief`
+   * and the run log until a tier, profile or routing pick moves it. Empty when routing picked, or a device named
+   * one without a reason.
+   * </pre>
+   *
+   * <code>string pin_why = 71 [json_name = "pinWhy"];</code>
+   * @param value The pinWhy to set.
+   */
+  private void setPinWhy(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    pinWhy_ = value;
+  }
+  /**
+   * <pre>
+   * Why its caller named the CLI or model it runs on instead of letting routing pick (the `--why` of the spawn,
+   * ask, approve or switch that named it): stored so a hand pick stays visible, with `pin_by`, in `mesh brief`
+   * and the run log until a tier, profile or routing pick moves it. Empty when routing picked, or a device named
+   * one without a reason.
+   * </pre>
+   *
+   * <code>string pin_why = 71 [json_name = "pinWhy"];</code>
+   */
+  private void clearPinWhy() {
+
+    pinWhy_ = getDefaultInstance().getPinWhy();
+  }
+  /**
+   * <pre>
+   * Why its caller named the CLI or model it runs on instead of letting routing pick (the `--why` of the spawn,
+   * ask, approve or switch that named it): stored so a hand pick stays visible, with `pin_by`, in `mesh brief`
+   * and the run log until a tier, profile or routing pick moves it. Empty when routing picked, or a device named
+   * one without a reason.
+   * </pre>
+   *
+   * <code>string pin_why = 71 [json_name = "pinWhy"];</code>
+   * @param value The bytes for pinWhy to set.
+   */
+  private void setPinWhyBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    pinWhy_ = value.toStringUtf8();
+
+  }
+
+  public static final int PIN_BY_FIELD_NUMBER = 72;
+  private java.lang.String pinBy_;
+  /**
+   * <pre>
+   * Who named that CLI or model: the naming agent's name, or "the user" for a device. Empty with `pin_why` when
+   * routing picked.
+   * </pre>
+   *
+   * <code>string pin_by = 72 [json_name = "pinBy"];</code>
+   * @return The pinBy.
+   */
+  @java.lang.Override
+  public java.lang.String getPinBy() {
+    return pinBy_;
+  }
+  /**
+   * <pre>
+   * Who named that CLI or model: the naming agent's name, or "the user" for a device. Empty with `pin_why` when
+   * routing picked.
+   * </pre>
+   *
+   * <code>string pin_by = 72 [json_name = "pinBy"];</code>
+   * @return The bytes for pinBy.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getPinByBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(pinBy_);
+  }
+  /**
+   * <pre>
+   * Who named that CLI or model: the naming agent's name, or "the user" for a device. Empty with `pin_why` when
+   * routing picked.
+   * </pre>
+   *
+   * <code>string pin_by = 72 [json_name = "pinBy"];</code>
+   * @param value The pinBy to set.
+   */
+  private void setPinBy(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    pinBy_ = value;
+  }
+  /**
+   * <pre>
+   * Who named that CLI or model: the naming agent's name, or "the user" for a device. Empty with `pin_why` when
+   * routing picked.
+   * </pre>
+   *
+   * <code>string pin_by = 72 [json_name = "pinBy"];</code>
+   */
+  private void clearPinBy() {
+
+    pinBy_ = getDefaultInstance().getPinBy();
+  }
+  /**
+   * <pre>
+   * Who named that CLI or model: the naming agent's name, or "the user" for a device. Empty with `pin_why` when
+   * routing picked.
+   * </pre>
+   *
+   * <code>string pin_by = 72 [json_name = "pinBy"];</code>
+   * @param value The bytes for pinBy to set.
+   */
+  private void setPinByBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    pinBy_ = value.toStringUtf8();
 
   }
 
@@ -8812,6 +8968,164 @@ public  final class Agent extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Why its caller named the CLI or model it runs on instead of letting routing pick (the `--why` of the spawn,
+     * ask, approve or switch that named it): stored so a hand pick stays visible, with `pin_by`, in `mesh brief`
+     * and the run log until a tier, profile or routing pick moves it. Empty when routing picked, or a device named
+     * one without a reason.
+     * </pre>
+     *
+     * <code>string pin_why = 71 [json_name = "pinWhy"];</code>
+     * @return The pinWhy.
+     */
+    @java.lang.Override
+    public java.lang.String getPinWhy() {
+      return instance.getPinWhy();
+    }
+    /**
+     * <pre>
+     * Why its caller named the CLI or model it runs on instead of letting routing pick (the `--why` of the spawn,
+     * ask, approve or switch that named it): stored so a hand pick stays visible, with `pin_by`, in `mesh brief`
+     * and the run log until a tier, profile or routing pick moves it. Empty when routing picked, or a device named
+     * one without a reason.
+     * </pre>
+     *
+     * <code>string pin_why = 71 [json_name = "pinWhy"];</code>
+     * @return The bytes for pinWhy.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getPinWhyBytes() {
+      return instance.getPinWhyBytes();
+    }
+    /**
+     * <pre>
+     * Why its caller named the CLI or model it runs on instead of letting routing pick (the `--why` of the spawn,
+     * ask, approve or switch that named it): stored so a hand pick stays visible, with `pin_by`, in `mesh brief`
+     * and the run log until a tier, profile or routing pick moves it. Empty when routing picked, or a device named
+     * one without a reason.
+     * </pre>
+     *
+     * <code>string pin_why = 71 [json_name = "pinWhy"];</code>
+     * @param value The pinWhy to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPinWhy(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setPinWhy(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Why its caller named the CLI or model it runs on instead of letting routing pick (the `--why` of the spawn,
+     * ask, approve or switch that named it): stored so a hand pick stays visible, with `pin_by`, in `mesh brief`
+     * and the run log until a tier, profile or routing pick moves it. Empty when routing picked, or a device named
+     * one without a reason.
+     * </pre>
+     *
+     * <code>string pin_why = 71 [json_name = "pinWhy"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPinWhy() {
+      copyOnWrite();
+      instance.clearPinWhy();
+      return this;
+    }
+    /**
+     * <pre>
+     * Why its caller named the CLI or model it runs on instead of letting routing pick (the `--why` of the spawn,
+     * ask, approve or switch that named it): stored so a hand pick stays visible, with `pin_by`, in `mesh brief`
+     * and the run log until a tier, profile or routing pick moves it. Empty when routing picked, or a device named
+     * one without a reason.
+     * </pre>
+     *
+     * <code>string pin_why = 71 [json_name = "pinWhy"];</code>
+     * @param value The bytes for pinWhy to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPinWhyBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setPinWhyBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Who named that CLI or model: the naming agent's name, or "the user" for a device. Empty with `pin_why` when
+     * routing picked.
+     * </pre>
+     *
+     * <code>string pin_by = 72 [json_name = "pinBy"];</code>
+     * @return The pinBy.
+     */
+    @java.lang.Override
+    public java.lang.String getPinBy() {
+      return instance.getPinBy();
+    }
+    /**
+     * <pre>
+     * Who named that CLI or model: the naming agent's name, or "the user" for a device. Empty with `pin_why` when
+     * routing picked.
+     * </pre>
+     *
+     * <code>string pin_by = 72 [json_name = "pinBy"];</code>
+     * @return The bytes for pinBy.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getPinByBytes() {
+      return instance.getPinByBytes();
+    }
+    /**
+     * <pre>
+     * Who named that CLI or model: the naming agent's name, or "the user" for a device. Empty with `pin_why` when
+     * routing picked.
+     * </pre>
+     *
+     * <code>string pin_by = 72 [json_name = "pinBy"];</code>
+     * @param value The pinBy to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPinBy(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setPinBy(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Who named that CLI or model: the naming agent's name, or "the user" for a device. Empty with `pin_why` when
+     * routing picked.
+     * </pre>
+     *
+     * <code>string pin_by = 72 [json_name = "pinBy"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPinBy() {
+      copyOnWrite();
+      instance.clearPinBy();
+      return this;
+    }
+    /**
+     * <pre>
+     * Who named that CLI or model: the naming agent's name, or "the user" for a device. Empty with `pin_why` when
+     * routing picked.
+     * </pre>
+     *
+     * <code>string pin_by = 72 [json_name = "pinBy"];</code>
+     * @param value The bytes for pinBy to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPinByBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setPinByBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Agent)
   }
   @java.lang.Override
@@ -8898,9 +9212,11 @@ public  final class Agent extends
             "account_",
             "accountPinned_",
             "leadEntry_",
+            "pinWhy_",
+            "pinBy_",
           };
           java.lang.String info =
-              "\u0000E\u0000\u0001\u0001FE\u0000\u0004\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0000G\u0000\u0001\u0001HG\u0000\u0004\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
               "\u0004\f\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b\u0208" +
               "\f\u0208\r\u0208\u000e\f\u000f\u0004\u0010\u0208\u0011\u1009\u0000\u0012\u1009\u0001" +
               "\u0013\u0004\u0014\f\u0015\u0208\u0016\u0208\u0017\f\u0018\u0007\u0019\u0007\u001a" +
@@ -8908,7 +9224,7 @@ public  final class Agent extends
               "!\u1009\u0004\"\u1009\u0005#\u0007$\u021a%\u0007&\u0007\'\u0208(\u0004)\u0003*\u0007" +
               "+\u0007,\u0007-\u0208.\u0208/\u02080\u02081\u02082\u02083\u00074\u02085\u02086\u021a" +
               "7\u00078\u02089\u0208:\u0208;\u0208<\u021a>\u0208?\u0004@\u0208A\u0208B\u0208C\u0208" +
-              "D\u0208E\u0007F\u0208";
+              "D\u0208E\u0007F\u0208G\u0208H\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

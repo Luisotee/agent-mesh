@@ -1664,8 +1664,9 @@ export type SpawnAgentRequest = Message<"agentmesh.v1.SpawnAgentRequest"> & {
   title: string;
 
   /**
-   * One line on why this kind and model were picked instead of the default (`mesh spawn --why`), recorded as a
-   * decision. Optional: the daemon never refuses a named pick.
+   * One line on why this kind or model was named instead of letting routing pick (`mesh spawn --why`), stored on
+   * the agent (`Agent.pin_why`) and recorded as a decision. Required when an agent (not a device) names a kind or
+   * a model; never refused for naming one with a reason.
    *
    * @generated from field: string why = 25;
    */
@@ -4818,7 +4819,8 @@ export type ApproveAgentRequest = Message<"agentmesh.v1.ApproveAgentRequest"> & 
   body: string;
 
   /**
-   * Why this tier, recorded on the reopen.
+   * Why this tier, kind or model was named, recorded on the reopen. Required when an agent (not a device) names a
+   * `kind` or a `model` at approve; a tier alone needs none.
    *
    * @generated from field: string why = 8;
    */
@@ -4965,6 +4967,9 @@ export type SwitchAgentRequest = Message<"agentmesh.v1.SwitchAgentRequest"> & {
   next: boolean;
 
   /**
+   * Why this kind or model was named, recorded on the reopen. Required when an agent (not a device) switches by
+   * a named `kind` or `model`; a tier, effort, profile or next move needs none.
+   *
    * @generated from field: string why = 7;
    */
   why: string;

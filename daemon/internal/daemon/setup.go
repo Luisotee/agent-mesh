@@ -161,7 +161,7 @@ func (d *Daemon) StartSetup(ctx context.Context, req *connect.Request[v1.StartSe
 			}
 		}
 	}
-	res, err := d.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{Meta: req.Msg.Meta, RunId: run.Id, Repo: repo,
+	res, err := d.SpawnAgent(withDaemonPick(ctx), connect.NewRequest(&v1.SpawnAgentRequest{Meta: req.Msg.Meta, RunId: run.Id, Repo: repo,
 		Slug: slug, Role: v1.AgentRole_AGENT_ROLE_ROOT, Kind: kind, Tier: tier, Task: setupTask}))
 	if err != nil {
 		return nil, err

@@ -674,8 +674,9 @@ export type AskRequest = Message<"agentmesh.v1.AskRequest"> & {
   run: string;
 
   /**
-   * One line on why this tier, kind or model was picked instead of the default (`mesh ask --why`), recorded as a
-   * decision. Optional: the daemon never refuses a named pick.
+   * One line on why this kind or model was named instead of letting routing pick (`mesh ask --why`), stored on the
+   * asked agent (`Agent.pin_why`) and recorded as a decision. Required when an agent (not a device) names a kind
+   * or a model; a tier alone needs none.
    *
    * @generated from field: string why = 24;
    */

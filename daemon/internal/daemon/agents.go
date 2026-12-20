@@ -1332,6 +1332,11 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	if !mayStart(actor.Class, role) {
 		return nil, denied("%s may not start a %s", actor.Class, role)
 	}
+	// An agent naming the CLI or model routing would pick says why (a device, the user's own naming, needs
+	// none), checked here before a paired-host spawn is delegated, so the rule is the same on both hosts.
+	if err := handPickWhy(ctx, actor, "spawn --kind/--model", m.Why, m.Kind != "" || m.Model != ""); err != nil {
+		return nil, err
+	}
 	if err := checkReviewBy(m.Reviews); err != nil {
 		return nil, err
 	}
@@ -1842,7 +1847,15 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	}
 	now := d.now()
 	tier, profileField := spawnTier(ctx, m, profileTier, profileName)
-	agent := &v1.Agent{Id: ids.New("a", 10), RunId: runID, Name: name, Role: role, ParentId: parent, Kind: kind, Account: account, AccountPinned: accountPinned,
+	// A hand pick is recorded on the agent: this spawn's own naming, or the pin an ask/approve/switch entry
+	// point checked and carries in the context. A daemon pick (a role, a chain, a slot) records neither.
+	pinWhy, pinBy := "", ""
+	if carry, ok := pinCarryOf(ctx); ok {
+		pinWhy, pinBy = carry.why, carry.by
+	} else if ctx.Value(daemonPickCtxKey{}) == nil && ctx.Value(leadChosenCtxKey{}) == nil && (m.Kind != "" || m.Model != "") { // a leads.chain successor's entry was routing's pick, not a hand pick
+		pinWhy, pinBy = m.Why, actorName(actor)
+	}
+	agent := &v1.Agent{Id: ids.New("a", 10), RunId: runID, Name: name, Role: role, ParentId: parent, Kind: kind, Account: account, AccountPinned: accountPinned, PinWhy: pinWhy, PinBy: pinBy,
 		Repo: top, Worktree: worktree, Branch: branch, BaseCommit: baseCommit, Model: model, Effort: effort, Tier: tier, Job: spawnJob,
 		Profile: profileField, AskerRole: spawnAskerRole(m, role), AddedTools: addedTools, ToolsAdded: len(addedTools) > 0,
 		State: v1.AgentState_AGENT_STATE_STARTING, LastActivity: timestamppb.New(now), CreatedAt: timestamppb.New(now),

@@ -789,7 +789,7 @@ func (d *Daemon) openRecording(ctx context.Context, at place, o recordingOpen) (
 	for _, c := range models {
 		try := proto.Clone(spawn).(*v1.SpawnAgentRequest)
 		try.Kind, try.Tier, try.Model, try.Slug = c.kind, c.tier, c.model, c.kind
-		if res, err = d.SpawnAgent(ctx, connect.NewRequest(try)); err == nil {
+		if res, err = d.SpawnAgent(withDaemonPick(ctx), connect.NewRequest(try)); err == nil {
 			break
 		}
 		d.log.Warn("recording: the agent did not start on one model, trying the next", "kind", c.kind, "model", c.model, "tier", c.tier, "err", err)

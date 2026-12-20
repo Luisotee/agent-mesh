@@ -1253,4 +1253,52 @@ public interface AgentOrBuilder extends
    */
   com.google.protobuf.ByteString
       getLeadEntryBytes();
+
+  /**
+   * <pre>
+   * Why its caller named the CLI or model it runs on instead of letting routing pick (the `--why` of the spawn,
+   * ask, approve or switch that named it): stored so a hand pick stays visible, with `pin_by`, in `mesh brief`
+   * and the run log until a tier, profile or routing pick moves it. Empty when routing picked, or a device named
+   * one without a reason.
+   * </pre>
+   *
+   * <code>string pin_why = 71 [json_name = "pinWhy"];</code>
+   * @return The pinWhy.
+   */
+  java.lang.String getPinWhy();
+  /**
+   * <pre>
+   * Why its caller named the CLI or model it runs on instead of letting routing pick (the `--why` of the spawn,
+   * ask, approve or switch that named it): stored so a hand pick stays visible, with `pin_by`, in `mesh brief`
+   * and the run log until a tier, profile or routing pick moves it. Empty when routing picked, or a device named
+   * one without a reason.
+   * </pre>
+   *
+   * <code>string pin_why = 71 [json_name = "pinWhy"];</code>
+   * @return The bytes for pinWhy.
+   */
+  com.google.protobuf.ByteString
+      getPinWhyBytes();
+
+  /**
+   * <pre>
+   * Who named that CLI or model: the naming agent's name, or "the user" for a device. Empty with `pin_why` when
+   * routing picked.
+   * </pre>
+   *
+   * <code>string pin_by = 72 [json_name = "pinBy"];</code>
+   * @return The pinBy.
+   */
+  java.lang.String getPinBy();
+  /**
+   * <pre>
+   * Who named that CLI or model: the naming agent's name, or "the user" for a device. Empty with `pin_why` when
+   * routing picked.
+   * </pre>
+   *
+   * <code>string pin_by = 72 [json_name = "pinBy"];</code>
+   * @return The bytes for pinBy.
+   */
+  com.google.protobuf.ByteString
+      getPinByBytes();
 }

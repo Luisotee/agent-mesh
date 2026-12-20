@@ -910,7 +910,7 @@ func (d *Daemon) handOverStopped(ctx context.Context, a *v1.Agent, pick stuckPic
 	if p, perr := r.GetAgent(parentID); perr == nil {
 		actor = &v1.Actor{Class: ClassOf(p.Role), Id: p.Id, Name: p.Name, RunId: p.RunId}
 	}
-	sctx := auth.WithActor(ctx, actor)
+	sctx := withDaemonPick(auth.WithActor(ctx, actor)) // the takeover pick above is routing's, not the parent's hand pick: it records no pin
 	paidOnly := d.holdsPrivate(r, a)
 	if paidOnly {
 		sctx = context.WithValue(sctx, paidOnlyCtxKey{}, true)

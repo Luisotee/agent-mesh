@@ -954,7 +954,7 @@ func (d *Daemon) executeSchedule(ctx context.Context, s *v1.Schedule, fireKey st
 	if t.Mode == v1.ScheduleMode_SCHEDULE_MODE_WORKER {
 		spawn.Role = v1.AgentRole_AGENT_ROLE_WORKER
 	}
-	res, err := d.SpawnAgent(actx, connect.NewRequest(spawn))
+	res, err := d.SpawnAgent(withDaemonPick(actx), connect.NewRequest(spawn)) // a schedule's stored pick, named when it was made
 	if err != nil {
 		if t.Mode == v1.ScheduleMode_SCHEDULE_MODE_RUN {
 			// The run has no agent: stop it rather than leave an empty one in the list.

@@ -35,6 +35,7 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 	actor := auth.ActorFrom(ctx)
 	m := req.Msg
 	m.Kind = settings.CanonicalKind(m.Kind) // "grok" is the cursor kind's CLI name, accepted as its alias
+	caller := actor                         // who asked, before a device's peers ask is rewritten to that run's lead below
 	if !IsAgent(actor.Class) {
 		// A device (the user's CLI or app) asks peers in a run it names: the ask is made as that run's lead, which the
 		// answer goes to.
@@ -58,6 +59,17 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 			}
 			return connect.NewResponse(out), nil
 		}
+	}
+	// An agent naming the CLI or model routing would pick says why; the check is on the request as asked, then
+	// the context is marked so the daemon's own picks below (a role, a slot, a relay step) are not refused as
+	// hand picks, and a caller's pick is carried onto the agent it starts.
+	askPicked := (m.Kind != "" || m.Model != "") && m.Agent == "" && m.Webapp == ""
+	if err := handPickWhy(ctx, caller, "ask --kind/--model", m.Why, askPicked); err != nil {
+		return nil, err
+	}
+	ctx = withDaemonPick(ctx)
+	if askPicked {
+		ctx = withPinCarry(ctx, m.Why, actorName(caller))
 	}
 	body := strings.TrimSpace(m.Body)
 	if m.DeepResearch && m.Webapp == "" {

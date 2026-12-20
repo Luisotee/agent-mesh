@@ -1055,7 +1055,15 @@ type Agent struct {
 	// The `leads.chain` entry (`<kind>|<model>`) this root was picked from at an unnamed-kind chain spawn: only a
 	// root with one is ever moved automatically when its pool runs out. Empty for a named kind/model/tier/profile
 	// pick, a kind-narrowed walk, the no-entry-usable fallback, a plain agent and every non-root.
-	LeadEntry     string `protobuf:"bytes,70,opt,name=lead_entry,json=leadEntry,proto3" json:"lead_entry,omitempty"`
+	LeadEntry string `protobuf:"bytes,70,opt,name=lead_entry,json=leadEntry,proto3" json:"lead_entry,omitempty"`
+	// Why its caller named the CLI or model it runs on instead of letting routing pick (the `--why` of the spawn,
+	// ask, approve or switch that named it): stored so a hand pick stays visible, with `pin_by`, in `mesh brief`
+	// and the run log until a tier, profile or routing pick moves it. Empty when routing picked, or a device named
+	// one without a reason.
+	PinWhy string `protobuf:"bytes,71,opt,name=pin_why,json=pinWhy,proto3" json:"pin_why,omitempty"`
+	// Who named that CLI or model: the naming agent's name, or "the user" for a device. Empty with `pin_why` when
+	// routing picked.
+	PinBy         string `protobuf:"bytes,72,opt,name=pin_by,json=pinBy,proto3" json:"pin_by,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1569,6 +1577,20 @@ func (x *Agent) GetAccountPinned() bool {
 func (x *Agent) GetLeadEntry() string {
 	if x != nil {
 		return x.LeadEntry
+	}
+	return ""
+}
+
+func (x *Agent) GetPinWhy() string {
+	if x != nil {
+		return x.PinWhy
+	}
+	return ""
+}
+
+func (x *Agent) GetPinBy() string {
+	if x != nil {
+		return x.PinBy
 	}
 	return ""
 }
@@ -6350,7 +6372,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"userMerges\x12\x1d\n" +
 	"\n" +
 	"ask_before\x18\x03 \x03(\tR\taskBefore\x12&\n" +
-	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xa1\x12\n" +
+	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xd1\x12\n" +
 	"\x05Agent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x12\n" +
@@ -6437,7 +6459,9 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\aaccount\x18D \x01(\tR\aaccount\x12%\n" +
 	"\x0eaccount_pinned\x18E \x01(\bR\raccountPinned\x12\x1d\n" +
 	"\n" +
-	"lead_entry\x18F \x01(\tR\tleadEntryJ\x04\b=\x10>R\x06trials\"\xa8\x03\n" +
+	"lead_entry\x18F \x01(\tR\tleadEntry\x12\x17\n" +
+	"\apin_why\x18G \x01(\tR\x06pinWhy\x12\x15\n" +
+	"\x06pin_by\x18H \x01(\tR\x05pinByJ\x04\b=\x10>R\x06trials\"\xa8\x03\n" +
 	"\aProfile\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04note\x18\x02 \x01(\tR\x04note\x12\x12\n" +

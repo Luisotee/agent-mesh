@@ -462,8 +462,9 @@ public interface AskRequestOrBuilder extends
 
   /**
    * <pre>
-   * One line on why this tier, kind or model was picked instead of the default (`mesh ask --why`), recorded as a
-   * decision. Optional: the daemon never refuses a named pick.
+   * One line on why this kind or model was named instead of letting routing pick (`mesh ask --why`), stored on the
+   * asked agent (`Agent.pin_why`) and recorded as a decision. Required when an agent (not a device) names a kind
+   * or a model; a tier alone needs none.
    * </pre>
    *
    * <code>string why = 24 [json_name = "why"];</code>
@@ -472,8 +473,9 @@ public interface AskRequestOrBuilder extends
   java.lang.String getWhy();
   /**
    * <pre>
-   * One line on why this tier, kind or model was picked instead of the default (`mesh ask --why`), recorded as a
-   * decision. Optional: the daemon never refuses a named pick.
+   * One line on why this kind or model was named instead of letting routing pick (`mesh ask --why`), stored on the
+   * asked agent (`Agent.pin_why`) and recorded as a decision. Required when an agent (not a device) names a kind
+   * or a model; a tier alone needs none.
    * </pre>
    *
    * <code>string why = 24 [json_name = "why"];</code>
