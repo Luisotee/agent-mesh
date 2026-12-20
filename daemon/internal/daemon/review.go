@@ -349,14 +349,14 @@ func (d *Daemon) installed(kind string) bool {
 // is refused falls through to its next entry with the reason, never to the CLI's default model. For a
 // `models.efforts` job, agy's reserve is checked at the effort
 // each model would run at for the job.
-func (d *Daemon) kindAvailableJob(r store.Reader, kind, tier, top, freeOff, job string) (bool, string) {
+func (d *Daemon) kindAvailableJob(r store.Reader, kind, tier, top, freeOff, job, run string) (bool, string) {
 	switch kind {
 	case opencode.Kind:
 		return d.openCodeAvailable(r, tier, top, freeOff)
 	case copilot.Kind:
 		return d.copilotAvailable(r, tier)
 	case "agy":
-		return d.agyAvailableJob(r, tier, job)
+		return d.agyAvailableJob(r, tier, job, run)
 	}
 	if tier == "" {
 		return true, ""
@@ -396,7 +396,7 @@ func (d *Daemon) warmReviewUsage(ctx context.Context, r store.Reader) {
 // that lists it falls through to the next kind then, instead of naming a reviewer the reserve guard would refuse
 // at its start. A usage reading not taken yet (or a login that is missing) counts as available: the guard still
 // decides at the start.
-func (d *Daemon) agyAvailableJob(r store.Reader, tier, job string) (bool, string) {
+func (d *Daemon) agyAvailableJob(r store.Reader, tier, job, run string) (bool, string) {
 	if !d.installed("agy") {
 		return false, ""
 	}
@@ -421,7 +421,7 @@ func (d *Daemon) agyAvailableJob(r store.Reader, tier, job string) (bool, string
 	var why []string
 	for _, m := range chain {
 		eff := d.effortForModel(context.Background(), r, "agy", m, job, effort)
-		_, w := d.usableAccount(r, "", "agy", m, eff, true, "")
+		_, w := d.usableAccount(r, run, "agy", m, eff, true, "")
 		if w == "" {
 			return true, ""
 		}
@@ -629,7 +629,7 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 	revJob := reviewJobOf(size, tier, false, false)
 	// available is whether a kind has a model to start on now; why says what held it ("" when nothing is worth saying).
 	available := func(k string) (bool, string) {
-		return d.kindAvailableJob(r, k, tier, top, off, revJob)
+		return d.kindAvailableJob(r, k, tier, top, off, revJob, ln.run)
 	}
 	// entry resolves a named entry of a slot or a list: `@profile` through the route it names, `kind:model` as
 	// named, a kind to its pick.

@@ -889,7 +889,7 @@ func (d *Daemon) anyAccountFree(r store.Reader, kind, model string, now time.Tim
 }
 
 // usableAccount is the account a model can start on now: the first of the CLI's accounts in try order (`pin` keeps
-// one) where the model is not held, the account's agy listing offers it at `effort`, and the account is not at the
+// one) where the model is not held, the account's agy listing offers it at `effort` (at any effort when that is ""), and the account is not at the
 // reserve of its window (the readings already taken: no meter is read here; a run on `mesh reserve off`, `run`, has none). why says what stopped every account when
 // none can, "" when one can. It is the one test a pick and the launch share, so a pick never names a model the launch
 // would put on a held or spent account; a work pick (firstFreeJobAs) may still settle for the pair freed first, a
@@ -916,8 +916,12 @@ func (d *Daemon) usableAccount(r store.Reader, run, kind, model, effort string, 
 		case !until.IsZero():
 			reasons = append(reasons, fmt.Sprintf("%s is held until %s%s", model, holdWhen(until, now), on))
 			continue
-		case kind == agy.Kind && !d.agyAccountOffers(acct, model, effort):
-			reasons = append(reasons, fmt.Sprintf("agy does not offer %s at %s%s", model, orDefault(effort, namedEffort), on))
+		case kind == agy.Kind && effort != "" && !d.agyAccountOffers(acct, model, effort):
+			reasons = append(reasons, fmt.Sprintf("agy does not offer %s at %s%s", model, effort, on))
+			continue
+		case kind == agy.Kind && effort == "" && !d.agyListsAnyEffort(acct, model):
+			// The launch effort is not known yet (a named slot entry): the account must list the model at some effort.
+			reasons = append(reasons, fmt.Sprintf("agy does not offer %s%s", model, on))
 			continue
 		}
 		if err := d.reserveCheck(r, run, kind, acct, model, effort, "a reviewer", reviewer); err != nil {

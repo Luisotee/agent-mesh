@@ -87,7 +87,7 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 			why = append(why, k+": "+reason)
 			return "", "", "", false
 		}
-		if ok, note := d.kindAvailableJob(r, k, "", repo, d.freeOffFor(r, k, repo), effortJob); !ok {
+		if ok, note := d.kindAvailableJob(r, k, "", repo, d.freeOffFor(r, k, repo), effortJob, ""); !ok {
 			if note == "" {
 				note = "not available"
 			}
@@ -170,7 +170,7 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 		}
 		d.warmOpenCodeModels(ctx, k)
 		freeOff := d.freeOffFor(r, k, repo)
-		if ok, note := d.kindAvailableJob(r, k, "", repo, freeOff, effortJob); !ok {
+		if ok, note := d.kindAvailableJob(r, k, "", repo, freeOff, effortJob, ""); !ok {
 			if note == "" {
 				note = "not available"
 			}

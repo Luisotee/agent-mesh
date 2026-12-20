@@ -136,10 +136,19 @@ func (d *Daemon) replaceSecurity(ctx context.Context, askID string, old *v1.Agen
 	member.Line = "asked alone: its `done` comes to you directly"
 	var told *v1.Message
 	kept := false
+	// Under the old reviewer's lock, as settleLimit moves it: a reviewer moved to another model meanwhile answers for
+	// itself, and the replacement just started is the one retired.
+	mu := d.agentLock(old.Id)
+	mu.Lock()
 	err = d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
 		cur, err := tx.GetAsk(askID)
 		if err != nil {
 			return err
+		}
+		if oa, gerr := tx.GetAgent(old.Id); gerr == nil {
+			if _, retiredAtLimit := limitRetiredUntil(oa); oa.PendingReopen != nil || (oa.State != v1.AgentState_AGENT_STATE_LIMITED && !retiredAtLimit) {
+				return nil
+			}
 		}
 		for _, m := range cur.Members {
 			if m.AgentId == old.Id && m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING {
@@ -157,6 +166,7 @@ func (d *Daemon) replaceSecurity(ctx context.Context, askID string, old *v1.Agen
 		}
 		return nil // it answered or was settled meanwhile: the replacement is not needed
 	})
+	mu.Unlock()
 	if err != nil {
 		d.log.Warn("replacing a limited security reviewer", "ask", askID, "err", err)
 	}

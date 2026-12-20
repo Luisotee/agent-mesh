@@ -173,15 +173,6 @@ func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff, job str
 	return "", true
 }
 
-// resolvePick is the reviewer of a CLI at the tier whose family is not in `taken` (the round's, so far): the
-// spawn's own pick when its family is new and not the author's, else the first model of the chain that is. When only
-// the author's family is left it is still the pick (a fresh session; another family only swaps for it at equal or
-// greater review strength, and the slot defers this pick when it has another entry), on a model other than the
-// author's own when the chain has one. false: nothing of this CLI adds a family.
-func (d *Daemon) resolvePick(r store.Reader, kind, tier, top, off, job string, taken map[string]bool, author reviewerAuthor) (reviewerPick, bool) {
-	return d.resolvePickBand(r, kind, tier, top, off, job, taken, author, lean{})
-}
-
 // reviewRating is the catalog's review rating of the route a CLI runs a model on (kind and route id), with the
 // route's `fit_delta` for review. rated is false when the catalog has no route for that model on that CLI or no
 // review cell for it: a pick then counts as equal to the band of the job it is taken for (reviewStrength), so a
@@ -271,7 +262,12 @@ func (d *Daemon) reviewStrengthLabel(r store.Reader, kind, model string, level r
 	return c, "review " + c.String()
 }
 
-// resolvePickBand is resolvePick with a lean preset on the tier chain (a zero lean as in resolvePick).
+// resolvePickBand is the reviewer of a CLI at the tier whose family is not in `taken` (the round's, so far): the
+// spawn's own pick when its family is new and not the author's, else the first model of the chain that is. When only
+// the author's family is left it is still the pick (a fresh session; another family only swaps for it at equal or
+// greater review strength, and the slot defers this pick when it has another entry), on a model other than the
+// author's own when the chain has one. false: nothing of this CLI adds a family.
+// A lean presets the band and pace on the tier chain, and its run is the run whose reserve setting applies (a zero lean leaves the host's).
 func (d *Daemon) resolvePickBand(r store.Reader, kind, tier, top, off, job string, taken map[string]bool, author reviewerAuthor, ln lean) (reviewerPick, bool) {
 	af := author.family()
 	m0, unusable := d.reviewerModel(r, kind, tier, top, off, job, nil, ln)
