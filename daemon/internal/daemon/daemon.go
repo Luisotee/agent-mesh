@@ -142,6 +142,7 @@ type Daemon struct {
 	agentmeshv1connect.UnimplementedPairingServiceHandler
 
 	crossRun        rateLimiter          // an agent's messages to other runs, counted (crossrun.go)
+	webappWhysMu    sync.Mutex           // serialises the web app tool and model hold reasons file (webapps.go)
 	kwrites         rateLimiter          // an agent's writes of the knowledge store, counted (knowledge_agents.go)
 	leaseHolds      leaseHolds           // the knowledge leases this host holds for guest workers, in memory only (leases.go)
 	progress        claude.ProgressCache // the todo bars' session files (progress.go)

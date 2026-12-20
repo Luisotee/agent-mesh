@@ -283,11 +283,8 @@ func (d *Daemon) webappsLine(r store.Reader) string {
 			b.WriteString(" (held until " + until.Local().Format("15:04") + ")")
 		}
 		for _, h := range d.webappHolds(r, w, now) {
-			b.WriteString(fmt.Sprintf(" (%s %s held until %s", h.Kind, h.Name, h.Until.AsTime().Local().Format("15:04")))
-			if h.Why != "" {
-				b.WriteString(": " + h.Why)
-			}
-			b.WriteString(")")
+			// The reason is the page's words (untrusted): it goes to `mesh webapps`, never into every agent's context here.
+			b.WriteString(fmt.Sprintf(" (%s %s held until %s)", h.Kind, h.Name, h.Until.AsTime().Local().Format("15:04")))
 		}
 	}
 	return b.String()
@@ -475,8 +472,11 @@ func (d *Daemon) webappHoldWhys(site string) map[string]string {
 	return whys
 }
 
-// setWebappHoldWhy keeps (or, when clear, drops) the reason of a tool or model hold.
+// setWebappHoldWhy keeps (or, when clear, drops) the reason of a tool or model hold. The file is replaced whole, through a
+// temp file and a rename, under the daemon's lock, so a reader never sees a half-written file.
 func (d *Daemon) setWebappHoldWhy(site, key, why string, clear bool) error {
+	d.webappWhysMu.Lock()
+	defer d.webappWhysMu.Unlock()
 	whys := d.webappHoldWhys(site)
 	if why == "" || clear {
 		delete(whys, key)
@@ -494,10 +494,23 @@ func (d *Daemon) setWebappHoldWhy(site, key, why string, clear bool) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	return os.WriteFile(path, b, 0o600)
+	tmp, err := os.CreateTemp(dir, filepath.Base(path)+".*.tmp")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name()) // a no-op once renamed
+	if _, err := tmp.Write(b); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
 }
 
 func (d *Daemon) webappKeyWhyPath(site string) string {
