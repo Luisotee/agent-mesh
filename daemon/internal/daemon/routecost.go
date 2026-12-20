@@ -381,24 +381,37 @@ func (d *Daemon) routeCost(r store.Reader, cr costRules, key string, m settings.
 		if covers <= 0 {
 			covers, assumed = assumedCovers, true
 		}
-		planMoney = list / covers
-		if fee > 0 {
-			days = 30 * planMoney / fee
-		}
-		how = fmt.Sprintf("list $%s ÷ %g", money(list), covers)
-		if assumed {
-			how += " (assumed)"
-		}
-		if fee > 0 {
-			how += fmt.Sprintf(", %.2g days of %s", days, v.Label)
-		}
+		planMoney, days, how = coverShare(list, fee, covers, assumed, v.Label)
 	}
+	cost := biteCost(cr, planMoney, days, pf.discount)
+	return cost, true, fmt.Sprintf("%s: $%s", how, money(cost))
+}
+
+// coverShare is what one task of list price takes of a plan whose quota is worth `covers` times its fee at list price
+// (assumed: a figure nobody published): its money, the days of the plan's month it eats (0 with no fee) and the words.
+func coverShare(list, fee, covers float64, assumed bool, label string) (planMoney, days float64, how string) {
+	planMoney = list / covers
+	if fee > 0 {
+		days = 30 * planMoney / fee
+	}
+	how = fmt.Sprintf("list $%s ÷ %g", money(list), covers)
+	if assumed {
+		how += " (assumed)"
+	}
+	if fee > 0 {
+		how += fmt.Sprintf(", %.2g days of %s", days, label)
+	}
+	return planMoney, days, how
+}
+
+// biteCost is a task's cost in plan money: the money weighted by the days of the plan it eats (routing.bite_days),
+// times the pool's expiry discount.
+func biteCost(cr costRules, planMoney, days, discount float64) float64 {
 	weight := 1.0
 	if cr.biteDays > 0 {
 		weight += days / cr.biteDays
 	}
-	cost := planMoney * weight * pf.discount
-	return cost, true, fmt.Sprintf("%s: $%s", how, money(cost))
+	return planMoney * weight * discount
 }
 
 // money formats a dollar figure with two significant digits below a dollar.

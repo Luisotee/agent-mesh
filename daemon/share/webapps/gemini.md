@@ -8,6 +8,7 @@ origins:
 trains: true
 default_hold: 5h
 picker: models
+plan: agy
 limit_text:
   - reached your limit
   - limit for chats

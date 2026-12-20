@@ -17,19 +17,7 @@ const webappPickCLI = "webapp"
 // webappChoice is one model of a web app the courier may choose in the app's picker: the label the picker shows, the
 // catalog model it is, the effort wanted and how the catalog rates it for the job.
 type webappChoice struct {
-	Label, Model, Effort, Rating, Note string
-}
-
-// webappJobLevel is the rating level a kind of work asks of the app's model: a second opinion on a plan or a review of
-// a diff wants the strongest the app has, a lookup the lightest that fits.
-func webappJobLevel(kind routing.Kind) routing.Level {
-	switch kind {
-	case routing.Lead, routing.Plan, routing.Review:
-		return routing.Strong
-	case routing.Lookup, routing.JudgeClassify:
-		return routing.Light
-	}
-	return routing.Mid
+	Label, Model, Effort, Rating, Cost, Note string
 }
 
 // checkWebappEffort refuses an effort that is not one of the known names: it is written into the courier's task, which
@@ -64,13 +52,27 @@ func webappModelHold(site, label string) string {
 	return site + "/" + strings.ToLower(strings.TrimSpace(label))
 }
 
-// webappChoices ranks the catalog models a web app offers (their `webapps` entry for the site) for a kind of work, the
-// way the catalog ranks CLIs' models, and returns them best first: the courier takes the first and falls to the next
-// when the picker lacks one. A model whose own hold is running goes last; a `named` model (a catalog key or a picker
-// label) goes first when the app offers it; `effort`, when given, replaces the catalog's effort for every entry. An
-// empty list is no pick: the courier then keeps the app's own selection.
-func (d *Daemon) webappChoices(r store.Reader, site, job, named, effort, band, pace string) ([]webappChoice, []string) {
+// webappRank is what a web app pick is ranked for: the kind of work, the tier and review size that set its level, the
+// mode's band and the pace, and what the caller named (a model, an effort).
+type webappRank struct {
+	Job, Tier, Size, Band, Pace, Model, Effort string
+}
+
+// webappChoices ranks the catalog models a web app offers (their `webapps` entry for the site) for a kind of work by the
+// same rules as a CLI pick of those models (`routing.Rank`: the job's level, the mode's band, the pace, free-first,
+// narrow-first, `routing.order` and `models.prefer`), and returns them best first: the courier takes the first and falls
+// to the next when the picker lacks one. The app is a pool of its own: a model costs one task's share of the plan the
+// app's subscription is (the recipe's `plan`: the CLI whose plan it shares, else no fee) at an assumed worth, never the
+// CLI's pool, holds or meter; only the app's own per-model holds apply, and a held model goes last. A named model (a
+// catalog key or a picker label) goes first when the app offers it and it is not held; `Effort`, when given, replaces
+// the catalog's for every entry. An empty list is no pick: the courier then keeps the app's own selection.
+func (d *Daemon) webappChoices(r store.Reader, w *webappRecipe, rk webappRank) ([]webappChoice, []string, error) {
+	site, job := w.Name, rk.Job
 	kind := routing.Kind(job)
+	level, strength, namedOnly, err := jobLevelOf(kind, strings.ToLower(strings.TrimSpace(rk.Tier)), rk.Size)
+	if err != nil {
+		return nil, nil, err
+	}
 	cat := d.catalog(r)
 	keys := make([]string, 0, len(cat))
 	for k, m := range cat {
@@ -79,13 +81,25 @@ func (d *Daemon) webappChoices(r store.Reader, site, job, named, effort, band, p
 		}
 	}
 	sort.Strings(keys)
-	level := webappJobLevel(kind)
+	prefer := d.preferSet(r, kind)
+	orderIndex, orderList := d.orderIndexOf(r, kind, level.String())
+	cr := d.costRulesOf(r)
+	var fee float64
+	var label string
+	if w.Plan != "" {
+		if v, _, ok := d.planVariantFor(r, w.Plan, "", true); ok { // the site is on: a subscription is in use
+			fee, label = v.Fee, v.Label
+		}
+		if hostFee, _ := d.settingNumber(r, "plans."+w.Plan+".fee"); hostFee > 0 {
+			fee = hostFee
+		}
+	}
 	var cands []routing.Candidate
 	byKey := map[string]settings.CatalogWebapp{}
 	for i, key := range keys {
 		m := cat[key]
-		w := m.Webapps[site]
-		if strings.TrimSpace(w.Label) == "" {
+		wa := m.Webapps[site]
+		if strings.TrimSpace(wa.Label) == "" {
 			continue
 		}
 		cell, hasCell := m.Fit[job]
@@ -100,20 +114,29 @@ func (d *Daemon) webappChoices(r store.Reader, site, job, named, effort, band, p
 		if eff == "" {
 			eff = "medium"
 		}
-		byKey[key] = w
-		cands = append(cands, routing.Candidate{CLI: webappPickCLI, Model: key, ID: w.Label, Family: m.Family, Rating: rating, Effort: eff,
-			Pool: routing.Normal, Order: i, Cost: 0, CostKnown: true, Discount: 1, CostNote: "the app's own quota"})
+		cost, known, note := webappCost(cr, m.Price, fee, label)
+		order := len(orderList) + i
+		if o, ok := orderIndex[key]; ok {
+			order = o
+		}
+		byKey[key] = wa
+		cands = append(cands, routing.Candidate{CLI: webappPickCLI, Model: key, ID: wa.Label, Family: m.Family, Rating: rating, Effort: eff,
+			Free: known && cost == 0, Pool: routing.Normal, Cost: cost, CostKnown: known, Discount: 1, CostNote: note,
+			Prefer: prefer[m.Family], Order: order, Breadth: catalogBreadth(m)})
 	}
-	rjob := routing.Job{Kind: kind, Level: level, Strength: level == routing.Strong, Band: band, Pace: pace, LevelWorth: d.levelWorth(r)}
+	pace := d.resolvePace(r, rk.Pace)
+	rjob := routing.Job{Kind: kind, Level: level, Strength: strength, Band: rk.Band, NamedOnly: namedOnly, Pace: pace,
+		FreeFirst: routing.CostFirst(pace) || d.kindListed(r, "routing.free_first", kind), NarrowFirst: d.kindListed(r, "routing.narrow_first", kind),
+		LevelWorth: d.levelWorth(r)}
 	ranked, notes := routing.Rank(rjob, cands)
 	now := d.nowTime()
 	var live, held []webappChoice
 	for _, c := range ranked {
 		eff := c.Effort
-		if effort != "" {
-			eff = strings.ToLower(strings.TrimSpace(effort))
+		if rk.Effort != "" {
+			eff = strings.ToLower(strings.TrimSpace(rk.Effort))
 		}
-		ch := webappChoice{Label: c.ID, Model: c.Model, Effort: eff, Rating: c.Rating.String(), Note: byKey[c.Model].Note}
+		ch := webappChoice{Label: c.ID, Model: c.Model, Effort: eff, Rating: c.Rating.String(), Cost: c.CostNote, Note: byKey[c.Model].Note}
 		if until, _, err := r.ModelHoldExact(webappKind, "", webappModelHold(site, c.ID), now); err == nil && until.After(now) {
 			held = append(held, ch)
 			continue
@@ -121,7 +144,7 @@ func (d *Daemon) webappChoices(r store.Reader, site, job, named, effort, band, p
 		live = append(live, ch)
 	}
 	out := append(live, held...)
-	if n := strings.ToLower(strings.TrimSpace(named)); n != "" {
+	if n := strings.ToLower(strings.TrimSpace(rk.Model)); n != "" {
 		for i, c := range out {
 			if i >= len(live) {
 				break // a held model stays behind the live ones, named or not
@@ -132,7 +155,23 @@ func (d *Daemon) webappChoices(r store.Reader, site, job, named, effort, band, p
 			}
 		}
 	}
-	return out, notes
+	return out, notes, nil
+}
+
+// webappCost is one task's cost on a web app's model, in the plan money the CLI ranking uses: the model's list price
+// as a share of the app's subscription (its quota has no published worth: `assumedCovers`, said so), weighted by the
+// days of the month it eats when the plan's fee is known. A model with no list price has no known cost and ranks
+// after the priced ones, as for a CLI.
+func webappCost(cr costRules, price *settings.CatalogPrice, fee float64, label string) (float64, bool, string) {
+	if price == nil || (price.TaskCost() <= 0 && !price.Free) {
+		return 0, false, "no list price: ranked after the priced models"
+	}
+	if price.Free {
+		return 0, true, "free"
+	}
+	planMoney, days, how := coverShare(price.TaskCost(), fee, assumedCovers, true, label)
+	cost := biteCost(cr, planMoney, days, 1)
+	return cost, true, fmt.Sprintf("the app's own quota: %s: $%s", how, money(cost))
 }
 
 // webappPickText is the courier's instruction for a pick: what to choose in the picker, what to fall back to, and the

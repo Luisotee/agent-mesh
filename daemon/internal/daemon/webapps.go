@@ -49,7 +49,10 @@ type webappRecipe struct {
 	// Picker says whether the app lets the user choose its model: `models` (the recipe's "Model picker" step says how
 	// to use it, and the catalog's `webapps.<site>` entries say which models it offers) or `none` (the app has no
 	// choice: the courier leaves it alone). Every recipe states it.
-	Picker    string   `yaml:"picker"`
+	Picker string `yaml:"picker"`
+	// Plan is the CLI (`agy`) whose subscription plan the app is part of, so the app's cost is costed on that plan's fee
+	// (the quota itself is the app's own pool); empty: a plan of its own that no feed describes (no fee).
+	Plan      string   `yaml:"plan"`
 	LimitText []string `yaml:"limit_text"`
 	Features  []string `yaml:"features"`
 	Steps     string   `yaml:"-"`
@@ -110,6 +113,9 @@ func parseWebappRecipe(text string) (*webappRecipe, error) {
 	}
 	if w.Picker != "models" && w.Picker != "none" {
 		return nil, fmt.Errorf("a recipe states its `picker`: `models` (the app has a model picker, described in a step of the recipe) or `none`")
+	}
+	if w.Plan != "" && !slices.Contains(settings.AgentKinds, w.Plan) {
+		return nil, fmt.Errorf("a recipe's `plan` names a CLI whose plan the app is part of: one of %s", strings.Join(settings.AgentKinds, ", "))
 	}
 	if w.Label == "" {
 		w.Label = w.Name
@@ -517,7 +523,7 @@ func (d *Daemon) webappFallback(ctx context.Context, m *v1.AskRequest, body, why
 
 // webappPickReq is what steers the app's model for a courier: the kind of work (empty: no pick, as for Deep Research,
 // where the mode decides), a model named by the caller, and the effort wanted.
-type webappPickReq struct{ Job, Model, Effort string }
+type webappPickReq struct{ Job, Size, Model, Effort string }
 
 // startCourier spawns a site's courier on the prompt: written to a file the courier moves into the page with the
 // `browse` shell command, so the prompt and the answer never pass through its context. It runs on the catalog's
@@ -557,7 +563,7 @@ func (d *Daemon) startCourier(ctx context.Context, actor *v1.Actor, meta *v1.Req
 	if pk.Job != "" && w.Picker == "models" {
 		mode, _ := d.modeFor(r, actor.RunId, top)
 		pace, _ := d.paceFor(r, actor.RunId, top)
-		picks, _ = d.webappChoices(r, w.Name, pk.Job, pk.Model, pk.Effort, d.modeBand(r, mode), pace)
+		picks, _, _ = d.webappChoices(r, w, webappRank{Job: pk.Job, Size: pk.Size, Band: d.modeBand(r, mode), Pace: pace, Model: pk.Model, Effort: pk.Effort})
 	}
 	file, err := d.writeCourierPrompt(actor.RunId, slug, prompt)
 	if err != nil {
