@@ -491,7 +491,7 @@ func (d *Daemon) accountability(ctx context.Context) {
 	d.replaceStuckReviewers(ctx)
 	d.rerunFailedCouriers(ctx)
 	d.replaceLimitedAskers(ctx)
-	d.replaceLimitedSecurity(ctx)
+	d.replaceLimitedReviewers(ctx)
 	d.nudgeSlowReviewers(ctx)
 	// One read of each run's messages for the whole pass: every idle, quiet or limited agent judges from them.
 	r := d.store.Read(ctx).WithMessageCache()

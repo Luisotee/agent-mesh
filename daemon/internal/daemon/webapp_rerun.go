@@ -133,6 +133,10 @@ func (d *Daemon) rerunFailedCouriers(ctx context.Context) {
 		if err != nil || stopped(caller) || caller.State == v1.AgentState_AGENT_STATE_ERROR {
 			continue // its answer would reach nobody
 		}
+		if why == limitWhy && limitChainFull(r, a) {
+			d.capLimitedChain(ctx, r, a)
+			continue
+		}
 		if why == limitWhy && d.replaceLimitedCourier(ctx, r, a, caller, ask) {
 			if err := d.retireReplaced(ctx, a.Id, "replaced by a courier of the same app: its usage limit"); err != nil {
 				d.log.Warn("retiring a replaced courier", "courier", a.Name, "err", err)

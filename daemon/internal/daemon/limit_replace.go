@@ -1,17 +1,21 @@
 package daemon
 
 // A limited asker, researcher or courier is replaced, not waited for (the one rule for the roles that carry no worktree).
-// Each is replaced once, by a fresh agent on another CLI that takes its question, and the limited one is retired, so no
+// Each is replaced, at most limitChainMax times in a chain, by a fresh agent on another CLI that takes its question, and
+// the limited one is retired, so no
 // late `done` comes after its reset. A courier whose prompt the app already has is replaced by a courier that reopens
 // that chat (its `SUBMITTED:` line, COURIER.md) and collects the answer there, a started Deep Research included; a
 // courier with nothing submitted starts a new chat. A site that is held falls back to a CLI researcher. A worker moves
 // by `moveLimitedCrossCLI`, a root by `switchLead`, and a member of a round by `replaceStuckReviewers` and
-// `replaceLimitedSecurity`: those paths are not here.
+// `replaceLimitedReviewers` (a reviewer asked alone): those paths are not here.
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"time"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
@@ -98,6 +102,10 @@ func (d *Daemon) replaceLimitedAskers(ctx context.Context) {
 			a.RemoteId != "" || !courierAtLimit(a) || a.PendingReopen != nil {
 			continue
 		}
+		if limitChainFull(r, a) {
+			d.capLimitedChain(ctx, r, a)
+			continue
+		}
 		if ask, _, err := collecting(r, a.Id, a.ParentId); err != nil || ask != nil {
 			continue // a round's member: the round replaces it (replaceStuckReviewers) or settles it
 		}
@@ -115,10 +123,19 @@ func (d *Daemon) replaceLimitedAskers(ctx context.Context) {
 		actor := &v1.Actor{Class: ClassOf(caller.Role), Id: caller.Id, Name: caller.Name, RunId: caller.RunId}
 		actx := auth.WithActor(withoutWebApp(ctx), actor)
 		research := a.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER
-		if _, err := d.askFresh(actx, &v1.AskRequest{Repo: ask.Repo, Slug: rerunSlug(a)}, ask.Body, research); err != nil {
+		res, err := d.askFresh(actx, &v1.AskRequest{Repo: ask.Repo, Slug: rerunSlug(a)}, ask.Body, research)
+		if err != nil {
 			d.rerunUntry(a.Id) // no CLI usable now: the next pass tries again
 			d.log.Debug("replacing a limited asker", "agent", a.Name, "err", err)
 			continue
+		}
+		if len(res.Msg.Agents) > 0 {
+			err := d.store.Write(context.WithoutCancel(ctx), meshActor, "", func(tx *store.Tx) error {
+				return recordReplacement(tx, r, a, res.Msg.Agents[0].Id)
+			})
+			if err != nil {
+				d.log.Warn("recording an asker's replacement", "agent", a.Name, "err", err)
+			}
 		}
 		if err := d.retireReplaced(ctx, a.Id, "replaced by a fresh ask on another CLI: its usage limit"); err != nil {
 			d.log.Warn("retiring a replaced asker", "agent", a.Name, "err", err)
@@ -160,13 +177,86 @@ func (d *Daemon) replaceLimitedCourier(ctx context.Context, r store.Reader, a *v
 		return false
 	}
 	err = d.store.Write(context.WithoutCancel(ctx), meshActor, "", func(tx *store.Tx) error {
-		return tx.PutMeta(courierReplacedKey(a.Id), ag.Id)
+		if err := tx.PutMeta(courierReplacedKey(a.Id), ag.Id); err != nil {
+			return err
+		}
+		return recordReplacement(tx, r, a, ag.Id)
 	})
 	if err != nil {
 		d.log.Warn("recording a courier's replacement", "courier", a.Name, "err", err)
 	}
 	return true
 }
+
+// limitChainMax is how many times a limited asker, researcher or courier is replaced in one chain: its original and this
+// many replacements. A chain that is used up waits for its reset, and its caller is told once (limitChainFull).
+const limitChainMax = 2
+
+// limitOriginKey is the meta key of the first agent of a replacement chain, on each agent of the chain.
+func limitOriginKey(agentID string) string { return "limitOrigin:" + agentID }
+
+// limitChainKey is the meta key counting the replacements of a chain, on its first agent.
+func limitChainKey(originID string) string { return "limitChain:" + originID }
+
+// limitChainOrigin is the first agent of a's replacement chain (a itself when it is not a replacement).
+func limitChainOrigin(r store.Reader, a *v1.Agent) string {
+	if o, err := r.Meta(limitOriginKey(a.Id)); err == nil && o != "" {
+		return o
+	}
+	return a.Id
+}
+
+// limitChainFull is whether a's chain has used up its replacements.
+func limitChainFull(r store.Reader, a *v1.Agent) bool {
+	n := 0
+	if v, err := r.Meta(limitChainKey(limitChainOrigin(r, a))); err == nil {
+		n, _ = strconv.Atoi(v)
+	}
+	return n >= limitChainMax
+}
+
+// recordReplacement writes that newID replaces old in old's chain (its count goes up by one), in the store's write
+// transaction tx.
+func recordReplacement(tx *store.Tx, r store.Reader, old *v1.Agent, newID string) error {
+	origin := limitChainOrigin(r, old)
+	n := 0
+	if v, err := r.Meta(limitChainKey(origin)); err == nil {
+		n, _ = strconv.Atoi(v)
+	}
+	if err := tx.PutMeta(limitOriginKey(newID), origin); err != nil {
+		return err
+	}
+	return tx.PutMeta(limitChainKey(origin), strconv.Itoa(n+1))
+}
+
+// capLimitedChain tells a's caller once that its chain of replacements is used up: a waits for its reset (LIMITED or
+// retired at its limit), as it would with no replacement. It writes the mark that says it was told.
+func (d *Daemon) capLimitedChain(ctx context.Context, r store.Reader, a *v1.Agent) {
+	if _, err := r.Meta(limitCappedKey(a.Id)); err == nil {
+		return
+	}
+	until, err := d.limitEnd(r, a, d.now())
+	when := "its reset"
+	if err == nil && !until.IsZero() {
+		when = until.UTC().Format(time.RFC3339)
+	}
+	text := fmt.Sprintf("%s hit its usage limit and its replacements are used up (%d): it waits for its reset (%s), and no other CLI takes its question.", a.Name, limitChainMax, when)
+	var ring *v1.Message
+	err = d.store.Write(context.WithoutCancel(ctx), meshActor, "", func(tx *store.Tx) error {
+		if err := tx.PutMeta(limitCappedKey(a.Id), "1"); err != nil {
+			return err
+		}
+		ring, err = d.alertParentTx(tx, a, "limited", text, d.now(), false)
+		return err
+	})
+	if err != nil {
+		d.log.Warn("telling a caller its replacements are used up", "agent", a.Name, "err", err)
+	}
+	d.ringMsg(ring)
+}
+
+// limitCappedKey is the meta key marking that a capped chain's caller was told.
+func limitCappedKey(agentID string) string { return "limitCapped:" + agentID }
 
 // courierDeepKey is the meta key of a courier started for a Deep Research report.
 func courierDeepKey(agentID string) string { return "courierDeep:" + agentID }

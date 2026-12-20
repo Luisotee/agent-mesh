@@ -3,7 +3,7 @@ package daemon
 // A security reviewer that hits a usage limit. A security review is asked alone and stored finished, so no round
 // collects it and settleLimitedMember has nothing to mark: its asker would wait for a `done` that a limit keeps for
 // hours (the incident of 2026-12-20: three agy passes retired at their limit, each started by hand again on another
-// CLI). replaceLimitedSecurity is the pass beside replaceStuckReviewers: a pending security reviewer whose limit
+// CLI). replaceLimitedReviewers is the pass beside replaceStuckReviewers: a pending reviewer asked alone (security or not) whose limit
 // outlasts `ask.timeout` is replaced by the next usable entry of `review.security.chain` (the pick sees the hold the
 // limit left), in the same ask, and its asker is told. An ask has at most stuckReplacements replacements; with none
 // usable the member is settled as limited and the PR's line says the security review was not run.
@@ -36,7 +36,10 @@ func (d *Daemon) securityLimitEnd(r store.Reader, a *v1.Agent, now time.Time) (t
 	return until, err == nil && !until.IsZero()
 }
 
-func (d *Daemon) replaceLimitedSecurity(ctx context.Context) {
+// replaceLimitedReviewers is the pass for a reviewer asked alone (a security review, or any single review of a PR that no
+// round collects): one at its usage limit is replaced in its ask (replaceSingleReviewer). A round's members are
+// replaceStuckReviewers'; a relay step has its own path.
+func (d *Daemon) replaceLimitedReviewers(ctx context.Context) {
 	r := d.store.Read(ctx)
 	wait, err := d.Setting(r, "ask.timeout")
 	if err != nil {
@@ -49,7 +52,8 @@ func (d *Daemon) replaceLimitedSecurity(ctx context.Context) {
 		return
 	}
 	for _, a := range asks {
-		if !a.Security || len(a.Members) == 0 || ctx.Err() != nil {
+		single := a.Security || a.Kind == v1.AskKind_ASK_KIND_REVIEW && !a.Collected && a.RelayStep == 0
+		if !single || len(a.Members) == 0 || ctx.Err() != nil {
 			continue
 		}
 		last := a.Members[len(a.Members)-1]
@@ -62,20 +66,25 @@ func (d *Daemon) replaceLimitedSecurity(ctx context.Context) {
 		}
 		// A limit that ends within the wait is the agent's own: settleLimit wakes it.
 		if until, limited := d.securityLimitEnd(r, ag, now); limited && until.Sub(now) >= timeout {
-			d.replaceSecurity(ctx, a.Id, ag, until)
+			d.replaceSingleReviewer(ctx, a.Id, ag, until)
 		}
 	}
 }
 
-// replaceSecurity takes the place of a limited security reviewer with the pick of the chain, or settles it as limited
-// when nothing else can review.
-func (d *Daemon) replaceSecurity(ctx context.Context, askID string, old *v1.Agent, until time.Time) {
+// replaceSingleReviewer takes the place of a limited reviewer asked alone: a security reviewer with the pick of
+// `review.security.chain`, any other with the round's own pick for the ask's size and tier. It settles the member as
+// limited when nothing else can review or the ask's replacements are used up (stuckReplacements, as a round's).
+func (d *Daemon) replaceSingleReviewer(ctx context.Context, askID string, old *v1.Agent, until time.Time) {
 	r := d.store.Read(ctx)
 	a, err := r.GetAsk(askID)
 	if err != nil {
 		return
 	}
 	reason := "was at its usage limit until " + until.UTC().Format(time.RFC3339)
+	what := "review"
+	if a.Security {
+		what = "security review"
+	}
 	giveUp := func(why string) {
 		var ring *v1.Message
 		err := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
@@ -87,7 +96,7 @@ func (d *Daemon) replaceSecurity(ctx context.Context, askID string, old *v1.Agen
 				if m.AgentId == old.Id && m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING {
 					m.Status, m.Type, m.Line = v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, "limited", reason+", and "+why
 					if sa, gerr := tx.GetAgent(old.Id); gerr == nil {
-						ring, err = d.noteParentTx(tx, sa, "limited", fmt.Sprintf("%s %s, and %s: its security review is not run.", sa.Name, reason, why), true)
+						ring, err = d.noteParentTx(tx, sa, "limited", fmt.Sprintf("%s %s, and %s: its %s is not run.", sa.Name, reason, why, what), true)
 						if err != nil {
 							return err
 						}
@@ -118,17 +127,31 @@ func (d *Daemon) replaceSecurity(ctx context.Context, askID string, old *v1.Agen
 		return
 	}
 	author := d.reviewAuthor(ctx, r, actor, a.Repo, pr.HeadRef)
-	pick, notes, ok := d.pickSecurityReviewer(ctx, r, a.RunId, a.Repo, "", author, roundFamilies(r, pr.URL))
-	if !ok || d.peakOf(r, pick.Kind, pick.Model).ok() {
+	var pick reviewerPick
+	var notes []string
+	var ok bool
+	tag := ""
+	if a.Security {
+		tag = "security"
+		pick, notes, ok = d.pickSecurityReviewer(ctx, r, a.RunId, a.Repo, "", author, roundFamilies(r, pr.URL))
+	} else {
+		var picks []reviewerPick
+		picks, notes, err = d.pickReviewers(r, "auto", a.Size, a.Tier, author, nil, a.Repo, d.leanFor(r, a.RunId, a.Repo))
+		ok = err == nil && len(picks) > 0
+		if ok {
+			pick = picks[0]
+		}
+	}
+	if !ok || d.peakOf(r, pick.Kind, pick.Model).ok() || sameModel(old.Model, pick.Model) || sameModel(old.ObservedModel, pick.Model) {
 		giveUp("no other reviewer can take it now")
-		d.log.Info("no replacement for a limited security reviewer", "ask", askID, "notes", notes)
+		d.log.Info("no replacement for a limited reviewer", "ask", askID, "notes", notes)
 		return
 	}
 	tier := orDefault(pick.Tier, a.Tier)
 	member, agent, _ := d.startReviewer(auth.WithActor(ctx, actor), actor, reviewJob{kind: pick.Kind, model: pick.Model, family: pick.Family,
-		pin: pick.pinned, fromChain: pick.fromChain, tag: "security", pr: pr, top: a.Repo, tier: tier, fallback: pick.Effort,
-		job: reviewJobOf(a.Size, tier, false, true), profile: pick.Profile, body: a.Body, class: d.classifyPR(ctx, r, a.Repo, pr),
-		security: true, meta: &v1.RequestMeta{MutationId: "security-limited:" + a.Id + ":" + old.Id}})
+		pin: pick.pinned, fromChain: pick.fromChain, tag: tag, pr: pr, top: a.Repo, tier: tier, fallback: pick.Effort,
+		job: reviewJobOf(a.Size, tier, false, a.Security), profile: pick.Profile, body: a.Body, class: d.classifyPR(ctx, r, a.Repo, pr),
+		security: a.Security, meta: &v1.RequestMeta{MutationId: "single-limited:" + a.Id + ":" + old.Id}})
 	if agent == nil {
 		giveUp("the next reviewer could not start: " + firstLine(member.Line))
 		return
