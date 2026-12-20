@@ -67,7 +67,7 @@ mesh secret set --name release-android-signing --kind file --from-file /tmp/andr
 rm /tmp/android-signing.tar
 ```
 
-Each is approved once as released code (a lead may, with `secrets.leads_approve`), from a clean checkout at a commit on `main`:
+Each is approved once as released code (a lead may, once the user turns on `secrets.leads_approve`, which is kept on the knowledge home whichever host's app sets it), from a clean checkout at a commit on `main`:
 
 ```bash
 mesh secret request --released --name release-minisign-key --program <checkout>/scripts/release-sign.sh --inject-as MINISIGN_KEY --why "sign a release"
@@ -82,7 +82,7 @@ They live on the maintainer's machine in `~/.config/agent-mesh-release/` (mode 0
 
 - `minisign.key`: the minisign secret key, **without a password** (`minisign -G -W`), so an agent can sign a release unattended. The trade-off: anyone who can read that file can sign a release users' installers will accept. Its public half is `release/minisign.pub`, pinned in the repo (`scripts/install-release.sh --pubkey release/minisign.pub`) and copied into each archive as `minisign.pub` for reference only.
 - `cloudflare-pages.env`: the Cloudflare token and account id that `scripts/deploy-pages.sh` publishes the hosted page with ("Publish the page"); the token can edit Pages on that one account and nothing else. The same token may instead be stored as an `env` secret (see "Publish the page") and injected by `mesh secret run`, with the account id passed as `--account-id`.
-- `android-release.p12` and `android-keystore.password`: the Android release keystore (PKCS12, alias `agent-mesh`, one password for the store and the key). **Losing it means a new app identity**: Android installs an update only when it is signed with the same key, so every user would have to uninstall and reinstall. Keep a backup off the machine (the knowledge store's secrets: `mesh secret set --kind file --from-file …`, which only the user or a lead may run).
+- `android-release.p12` and `android-keystore.password`: the Android release keystore (PKCS12, alias `agent-mesh`, one password for the store and the key). **Losing it means a new app identity**: Android installs an update only when it is signed with the same key, so every user would have to uninstall and reinstall. Keep a backup off the machine (the knowledge store's secrets: `mesh secret set --kind file --from-file …`, which only the user or the setup agent may run, because meshd reads the file itself; a lead pipes the file in instead: `mesh secret set --kind file … < file`).
 
 ## Verify
 

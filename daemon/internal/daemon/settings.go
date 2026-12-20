@@ -179,6 +179,9 @@ func (d *Daemon) ListSettings(ctx context.Context, req *connect.Request[v1.ListS
 		}
 		return nil
 	})
+	if err == nil {
+		d.overlayHomeSettings(ctx, out.Settings) // outside the snapshot: it may ask the knowledge home
+	}
 	return connect.NewResponse(out), err
 }
 
@@ -255,6 +258,12 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 	}
 	if err := d.checkPlanID(l.Key, v); err != nil {
 		return nil, err
+	}
+	if home, forwarded, err := d.forwardHomeSetting(ctx, req.Msg.Meta, l, v, false); forwarded {
+		if err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(&v1.SetSettingResponse{Setting: home}), nil
 	}
 	out := &v1.SetSettingResponse{}
 	var changed bool
@@ -530,6 +539,12 @@ func (d *Daemon) ResetSetting(ctx context.Context, req *connect.Request[v1.Reset
 	}
 	if err := d.hostOnly(ctx, l.Key); err != nil {
 		return nil, err
+	}
+	if home, forwarded, err := d.forwardHomeSetting(ctx, req.Msg.Meta, l, nil, true); forwarded {
+		if err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(&v1.ResetSettingResponse{Setting: home}), nil
 	}
 	out := &v1.ResetSettingResponse{}
 	var changed bool
