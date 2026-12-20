@@ -888,6 +888,50 @@ func (d *Daemon) anyAccountFree(r store.Reader, kind, model string, now time.Tim
 	return soonest, nil
 }
 
+// usableAccount is the account a model can start on now: the first of the CLI's accounts in try order (`pin` keeps
+// one) where the model is not held, the account's agy listing offers it at `effort`, and the account is not at the
+// reserve of its window (the readings already taken: no meter is read here; a run on `mesh reserve off`, `run`, has none). why says what stopped every account when
+// none can, "" when one can. It is the one test a pick and the launch share, so a pick never names a model the launch
+// would put on a held or spent account; a work pick (firstFreeJobAs) may still settle for the pair freed first, a
+// review has other entries to fall to and never does.
+func (d *Daemon) usableAccount(r store.Reader, run, kind, model, effort string, reviewer bool, pin string) (account, why string) {
+	now := d.now()
+	accounts := d.accountTryOrder(r, kind, model, pin)
+	var reasons []string
+	for _, acct := range accounts {
+		on := ""
+		if len(accounts) > 1 {
+			on = " on account " + accountLabel(r, kind, acct)
+		}
+		var until time.Time
+		var err error
+		if goModel(kind, model) {
+			until, _, err = d.goEntryHold(r, kind, acct, model, now)
+		} else {
+			until, _, err = d.modelHoldFor(r, kind, acct, model, now)
+		}
+		switch {
+		case err != nil:
+			continue
+		case !until.IsZero():
+			reasons = append(reasons, fmt.Sprintf("%s is held until %s%s", model, holdWhen(until, now), on))
+			continue
+		case kind == agy.Kind && !d.agyAccountOffers(acct, model, effort):
+			reasons = append(reasons, fmt.Sprintf("agy does not offer %s at %s%s", model, orDefault(effort, namedEffort), on))
+			continue
+		}
+		if err := d.reserveCheck(r, run, kind, acct, model, effort, "a reviewer", reviewer); err != nil {
+			reasons = append(reasons, lineOf(err.Error())+on)
+			continue
+		}
+		return acct, ""
+	}
+	if len(reasons) == 0 {
+		reasons = []string{model + " has no account to start on"}
+	}
+	return "", strings.Join(reasons, "; ")
+}
+
 // soonestHold returns the earliest active hold expiry among models in `chain` on any of the CLI's accounts (or only
 // `pin`'s), or zero if none are held.
 func (d *Daemon) soonestHold(r store.Reader, kind string, chain []string, pin string) time.Time {

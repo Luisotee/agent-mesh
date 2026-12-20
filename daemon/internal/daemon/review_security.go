@@ -133,6 +133,9 @@ func securityOutcome(repo, pr string, sec []*v1.Ask, required, noUsableReviewer 
 	}
 	var names []string
 	for _, m := range last.Members {
+		if strings.Contains(m.Line, replacedMark) {
+			continue // a reviewer another took the place of (limited): the one that took it is the review
+		}
 		names = append(names, m.Name)
 		judged := false
 		for _, v := range last.Verdicts {
@@ -248,10 +251,11 @@ func (d *Daemon) pickSecurityReviewer(ctx context.Context, r store.Reader, runID
 	level := levelOfTier(tier)
 	af := author.family()
 	off := d.freeModelsOff(r, top)
+	d.warmReviewUsage(ctx, r) // every entry below is tested against meters this fresh (usableAccount)
 	resolveEntry := func(e string) (reviewerPick, string) {
 		k, model := splitSlot(e)
 		if profileEntry(k, model) {
-			p, why := d.profilePick(r, k, orDefault(model, k), top, off)
+			p, why := d.profilePick(r, k, orDefault(model, k), top, off, runID)
 			if why != "" {
 				return reviewerPick{}, why
 			}
@@ -264,7 +268,7 @@ func (d *Daemon) pickSecurityReviewer(ctx context.Context, r store.Reader, runID
 			return reviewerPick{}, k + " is " + reason
 		}
 		if model != "" {
-			return d.pinnedPick(r, k, model, top, off)
+			return d.pinnedPick(r, k, model, top, off, runID)
 		}
 		if ok, why := d.kindAvailableJob(r, k, tier, top, off, "review_risky"); !ok {
 			if why != "" {
@@ -317,10 +321,6 @@ func (d *Daemon) pickSecurityReviewer(ctx context.Context, r store.Reader, runID
 		strength, label := d.reviewStrengthLabel(r, p.Kind, model, level)
 		if base.Kind != "" && strength < baseStrength {
 			notes = append(notes, fmt.Sprintf("kept %s (%s) over weaker %s (%s)%s: a fresh session", baseEntry, baseLabel, e, label, familyNote(p.Family)))
-			continue
-		}
-		if err := d.ReserveGuard(ctx, r, runID, p.Kind, "", model, "", "the security review", true); err != nil {
-			notes = append(notes, fmt.Sprintf("%s (%s) is at its limit or reserve: passed by", e, p.Kind))
 			continue
 		}
 		if offForReview, _ := d.kindFiltered(r, p.Kind, "review"); offForReview {

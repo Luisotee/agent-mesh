@@ -373,9 +373,26 @@ func (d *Daemon) kindAvailableJob(r store.Reader, kind, tier, top, freeOff, job 
 	return true, ""
 }
 
+// warmReviewUsage reads the usage of every signed-in account of every installed CLI (each reading is cached for its
+// TTL), so a review pick's reserve test (usableAccount) judges a meter as fresh as a launch would, not one an earlier
+// launch left behind.
+func (d *Daemon) warmReviewUsage(ctx context.Context, r store.Reader) {
+	for _, k := range d.rt.adapters.Kinds() {
+		if !d.installed(k) {
+			continue
+		}
+		for _, acct := range d.accountIDs(r, k, "") {
+			if !d.accountSignedOut(r, k, acct) {
+				d.warmUsage(ctx, r, k, acct)
+			}
+		}
+	}
+}
+
 // agyAvailableJob is whether a reviewer of the tier could start on agy now: some model of the tier's chain is
-// neither held nor at the reserve (`quota_stop`, `quota_stop_weekly`) of the window its usage shows, checked at
-// the effort the model would run at for `job`. agy's plan is small and its week can run out in days, so a slot
+// startable now on some account (usableAccount: not held there, offered by its listing, not at the reserve
+// `quota_stop`, `quota_stop_weekly` of the window its usage shows), checked at the effort the model would run at for
+// `job`. agy's plan is small and its week can run out in days, so a slot
 // that lists it falls through to the next kind then, instead of naming a reviewer the reserve guard would refuse
 // at its start. A usage reading not taken yet (or a login that is missing) counts as available: the guard still
 // decides at the start.
@@ -401,26 +418,16 @@ func (d *Daemon) agyAvailableJob(r store.Reader, tier, job string) (bool, string
 	if e, err := d.reviewEffort(r, "agy", tier, false); err == nil && e != "" {
 		effort = e
 	}
-	now := d.now()
-	lim := d.reserveLimits(r, "agy")
-	var soonest time.Time
+	var why []string
 	for _, m := range chain {
-		if held, err := d.anyAccountFree(r, "agy", m, now); err == nil && !held.IsZero() {
-			if soonest.IsZero() || held.Before(soonest) {
-				soonest = held
-			}
-			continue
-		}
 		eff := d.effortForModel(context.Background(), r, "agy", m, job, effort)
-		if hit := d.agyModelAtReserveCached("", m, eff, lim, true); hit != nil {
-			continue
+		_, w := d.usableAccount(r, "", "agy", m, eff, true, "")
+		if w == "" {
+			return true, ""
 		}
-		return true, ""
+		why = append(why, w)
 	}
-	if !soonest.IsZero() {
-		return false, fmt.Sprintf("all agy %s models are held until %s", tier, soonest.UTC().Format(time.RFC3339))
-	}
-	return false, "agy is at its quota reserve (`mesh usage`)"
+	return false, "no agy " + tier + " model can start now: " + strings.Join(why, "; ")
 }
 
 // copilotAvailable is whether Copilot is installed, has the asked tier, and is not out of quota (or refused by
@@ -629,11 +636,11 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 	entry := func(e string) (reviewerPick, bool, string) {
 		k, model := splitSlot(e)
 		if profileEntry(k, model) {
-			p, why := d.profilePick(r, k, orDefault(model, k), top, off)
+			p, why := d.profilePick(r, k, orDefault(model, k), top, off, ln.run)
 			return p, why == "", why
 		}
 		if model != "" {
-			p, why := d.pinnedPick(r, k, model, top, off)
+			p, why := d.pinnedPick(r, k, model, top, off, ln.run)
 			return p, why == "", why
 		}
 		p, ok := d.resolvePickBand(r, k, tier, top, off, revJob, taken, author, ln)

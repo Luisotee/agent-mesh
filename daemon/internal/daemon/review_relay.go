@@ -445,14 +445,14 @@ func (d *Daemon) relaySlotPick(r store.Reader, runID string, slot []string, fail
 		var p reviewerPick
 		if profileEntry(k, model) {
 			var w string
-			if p, w = d.profilePick(r, k, orDefault(model, k), top, off); w != "" {
+			if p, w = d.profilePick(r, k, orDefault(model, k), top, off, runID); w != "" {
 				why = append(why, w)
 				continue
 			}
 			k, model = p.Kind, p.Model
 		} else if model != "" {
 			var w string
-			if p, w = d.pinnedPick(r, k, model, top, off); w != "" {
+			if p, w = d.pinnedPick(r, k, model, top, off, runID); w != "" {
 				why = append(why, w)
 				continue
 			}
@@ -475,7 +475,13 @@ func (d *Daemon) relaySlotPick(r store.Reader, runID string, slot []string, fail
 			continue
 		}
 		// An entry whose CLI is at its reserve is passed by like a held one, so the slot's next entry takes the step.
-		if err := d.reserveCheck(r, runID, k, "", model, "", "a relay reviewer in "+top, true); err != nil {
+		// (usableAccount: on any account, not only the default one, and held or not offered there too.)
+		if m := orDefault(p.Model, model); m != "" {
+			if _, w := d.usableAccount(r, runID, k, m, "", true, ""); w != "" {
+				why = append(why, e+": "+w)
+				continue
+			}
+		} else if err := d.reserveCheck(r, runID, k, "", model, "", "a relay reviewer in "+top, true); err != nil {
 			why = append(why, e+": "+firstLine(strings.TrimPrefix(err.Error(), "resource_exhausted: ")))
 			continue
 		}

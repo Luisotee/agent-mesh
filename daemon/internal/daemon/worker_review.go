@@ -534,8 +534,8 @@ func singleSequenceAt(r store.Reader, callerID, pr, head string) (int, error) {
 // (the worker asks again, or the root moves it with `switch`); a reviewer still working, or idle, counts.
 func gaveNoReview(r store.Reader, a *v1.Ask) bool {
 	for _, m := range a.Members {
-		if m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_ANSWERED {
-			continue
+		if m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_ANSWERED || strings.Contains(m.Line, replacedMark) {
+			continue // a member another took the place of did not leave the ask without a review
 		}
 		ag, err := r.GetAgent(m.AgentId)
 		if err != nil {

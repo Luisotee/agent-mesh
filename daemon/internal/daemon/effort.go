@@ -414,6 +414,20 @@ func spawnChainTier(ctx context.Context) string {
 	return s
 }
 
+// spawnUsableKey marks an internal reviewer spawn whose model the daemon picked (a review slot, a security pass): such
+// a spawn is refused rather than started on a model that is held or spent on the account it would run on, unlike a
+// model a caller named, which runs with a note that it may fail again.
+type spawnUsableKey struct{}
+
+func withSpawnUsable(ctx context.Context) context.Context {
+	return context.WithValue(ctx, spawnUsableKey{}, true)
+}
+
+func spawnUsable(ctx context.Context) bool {
+	b, _ := ctx.Value(spawnUsableKey{}).(bool)
+	return b
+}
+
 // peakNow reports whether now (UTC) falls in any of the model's `peak_utc` windows. Unconfirmed
 // telemetry for OpenCode Go's paid DeepSeek; the fact is pinnable in `models.facts`.
 func (d *Daemon) peakNow(r store.Reader, kind, model string, now time.Time) bool {
