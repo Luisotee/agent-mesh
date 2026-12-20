@@ -1012,7 +1012,15 @@ type AskRequest struct {
 	// With a judge question: the agent of this run (by name) or `cli:model` whose work is judged. A judge of another
 	// model family than its comes first among the models that fit the kind as well, since a model favours its own
 	// family's work. Default: the calling agent.
-	Author        string `protobuf:"bytes,27,opt,name=author,proto3" json:"author,omitempty"`
+	Author string `protobuf:"bytes,27,opt,name=author,proto3" json:"author,omitempty"`
+	// A web chat app's own quota, through a cheap courier (`webapps.sites`, off by default): `gemini`. With no `review`,
+	// the body goes to the app as a second opinion or a question, and the answer comes back as the courier's `done`; with
+	// `review`, a courier also reviews the pull request's diff there (advisory: it reads the diff, not the repo), beside
+	// the reviewers. A site that is off, held at its limit or kept from the repo falls back (a question to a researcher,
+	// a review to the usual reviewers) and the response's notes say why.
+	Webapp string `protobuf:"bytes,28,opt,name=webapp,proto3" json:"webapp,omitempty"`
+	// With `webapp`: a Deep Research run (a cited report, several minutes) instead of a chat answer.
+	DeepResearch  bool `protobuf:"varint,29,opt,name=deep_research,json=deepResearch,proto3" json:"deep_research,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1234,6 +1242,20 @@ func (x *AskRequest) GetAuthor() string {
 		return x.Author
 	}
 	return ""
+}
+
+func (x *AskRequest) GetWebapp() string {
+	if x != nil {
+		return x.Webapp
+	}
+	return ""
+}
+
+func (x *AskRequest) GetDeepResearch() bool {
+	if x != nil {
+		return x.DeepResearch
+	}
+	return false
 }
 
 type AskResponse struct {
@@ -2636,7 +2658,7 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\x05model\x18\x03 \x01(\tR\x05model\x12\x16\n" +
 	"\x06effort\x18\x04 \x01(\tR\x06effort\x12\x10\n" +
 	"\x03job\x18\x05 \x01(\tR\x03job\x12\x14\n" +
-	"\x05level\x18\x06 \x01(\tR\x05level\"\x9e\x05\n" +
+	"\x05level\x18\x06 \x01(\tR\x05level\"\xdb\x05\n" +
 	"\n" +
 	"AskRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
@@ -2667,7 +2689,9 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\x03why\x18\x18 \x01(\tR\x03why\x12\x1a\n" +
 	"\bresearch\x18\x19 \x01(\bR\bresearch\x12\x12\n" +
 	"\x04risk\x18\x1a \x01(\tR\x04risk\x12\x16\n" +
-	"\x06author\x18\x1b \x01(\tR\x06author\"\xba\x03\n" +
+	"\x06author\x18\x1b \x01(\tR\x06author\x12\x16\n" +
+	"\x06webapp\x18\x1c \x01(\tR\x06webapp\x12#\n" +
+	"\rdeep_research\x18\x1d \x01(\bR\fdeepResearch\"\xba\x03\n" +
 	"\vAskResponse\x12#\n" +
 	"\x03ask\x18\x01 \x01(\v2\x11.agentmesh.v1.AskR\x03ask\x12+\n" +
 	"\x06agents\x18\x02 \x03(\v2\x13.agentmesh.v1.AgentR\x06agents\x12\x14\n" +

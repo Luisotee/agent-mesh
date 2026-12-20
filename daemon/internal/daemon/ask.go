@@ -60,6 +60,12 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 		}
 	}
 	body := strings.TrimSpace(m.Body)
+	if m.DeepResearch && m.Webapp == "" {
+		return nil, invalid("deep-research is for a web app: `mesh ask --webapp <site> --deep-research --body …` (a plain `--research` is a researcher)")
+	}
+	if m.Webapp != "" {
+		return d.askWebapp(ctx, actor, m, body)
+	}
 	if m.Research {
 		// Research runs on the caller's repo by default (an agent's own; a root names one): resolved before the
 		// empty-repo refusal below, via the caller's own record (a root has no self worker).
@@ -921,7 +927,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	// fallTaken is shared by every slot's cap fall-through: a replacement family is never another
 	// slot's pick or replacement, and the per-slot tag below keeps each replacement's spawn its own.
 	fallTaken := append([]reviewerPick{}, picks...)
-	return d.collectRound(ctx, actor, m.Meta, ask, out, keys, true, running, func(ctx context.Context, i int) (*v1.AskMember, *v1.Agent, string) {
+	resp, err := d.collectRound(ctx, actor, m.Meta, ask, out, keys, true, running, func(ctx context.Context, i int) (*v1.AskMember, *v1.Agent, string) {
 		job := func(p reviewerPick, tag string) reviewJob {
 			effort, tier := m.Effort, m.Tier
 			if p.Profile != "" {
@@ -986,6 +992,11 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 			}
 			return d.workerCeiling(r, actor, m.Meta, pr, top, m.Size, relay != nil, false)
 		})
+	if err == nil && relay == nil && since == "" {
+		// The web app's reviewer (`webapps.review`), beside the round's: its own `done`, advisory, on the app's own quota.
+		d.autoCourierReview(ctx, actor, m, top, pr, resp.Msg)
+	}
+	return resp, err
 }
 
 // collectRound starts the members of a collected ask one after another and returns once they have started

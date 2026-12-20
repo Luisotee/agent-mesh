@@ -289,6 +289,10 @@ const (
 	// MeshServiceSetModelHoldProcedure is the fully-qualified name of the MeshService's SetModelHold
 	// RPC.
 	MeshServiceSetModelHoldProcedure = "/agentmesh.v1.MeshService/SetModelHold"
+	// MeshServiceHoldWebappProcedure is the fully-qualified name of the MeshService's HoldWebapp RPC.
+	MeshServiceHoldWebappProcedure = "/agentmesh.v1.MeshService/HoldWebapp"
+	// MeshServiceListWebappsProcedure is the fully-qualified name of the MeshService's ListWebapps RPC.
+	MeshServiceListWebappsProcedure = "/agentmesh.v1.MeshService/ListWebapps"
 	// MeshServiceSetModeProcedure is the fully-qualified name of the MeshService's SetMode RPC.
 	MeshServiceSetModeProcedure = "/agentmesh.v1.MeshService/SetMode"
 	// MeshServiceAskProcedure is the fully-qualified name of the MeshService's Ask RPC.
@@ -856,6 +860,11 @@ type MeshServiceClient interface {
 	// Set a usage-limit hold by hand, for a CLI whose limit nothing detects (Codex; Grok Build's pool is read,
 	// but a hold can still be set by hand). A device only.
 	SetModelHold(context.Context, *connect.Request[v1.SetModelHoldRequest]) (*connect.Response[v1.SetModelHoldResponse], error)
+	// Hold a web chat app's quota at its limit (a courier saw the page say so, or its browser is not connected), or lift
+	// the hold. A courier holds only the site it drives; a root or a device may also lift one.
+	HoldWebapp(context.Context, *connect.Request[v1.HoldWebappRequest]) (*connect.Response[v1.HoldWebappResponse], error)
+	// The web chat apps this host knows (`webapps.sites`): each one's recipe, whether it is on, its hold and its couriers.
+	ListWebapps(context.Context, *connect.Request[v1.ListWebappsRequest]) (*connect.Response[v1.ListWebappsResponse], error)
 	// Read or set the mode (`economy`, `balanced` or `quality`) and pace (`patient`, `frugal`, `normal` or `urgent`) of a run, or of a repo with `repo`.
 	SetMode(context.Context, *connect.Request[v1.SetModeRequest]) (*connect.Response[v1.SetModeResponse], error)
 	// Ask a question, or have a pull request reviewed. A fresh read-only agent starts, or an existing one is asked
@@ -1744,6 +1753,18 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("SetModelHold")),
 			connect.WithClientOptions(opts...),
 		),
+		holdWebapp: connect.NewClient[v1.HoldWebappRequest, v1.HoldWebappResponse](
+			httpClient,
+			baseURL+MeshServiceHoldWebappProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("HoldWebapp")),
+			connect.WithClientOptions(opts...),
+		),
+		listWebapps: connect.NewClient[v1.ListWebappsRequest, v1.ListWebappsResponse](
+			httpClient,
+			baseURL+MeshServiceListWebappsProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ListWebapps")),
+			connect.WithClientOptions(opts...),
+		),
 		setMode: connect.NewClient[v1.SetModeRequest, v1.SetModeResponse](
 			httpClient,
 			baseURL+MeshServiceSetModeProcedure,
@@ -2442,6 +2463,8 @@ type meshServiceClient struct {
 	setReserve             *connect.Client[v1.SetReserveRequest, v1.SetReserveResponse]
 	clearModelHold         *connect.Client[v1.ClearModelHoldRequest, v1.ClearModelHoldResponse]
 	setModelHold           *connect.Client[v1.SetModelHoldRequest, v1.SetModelHoldResponse]
+	holdWebapp             *connect.Client[v1.HoldWebappRequest, v1.HoldWebappResponse]
+	listWebapps            *connect.Client[v1.ListWebappsRequest, v1.ListWebappsResponse]
 	setMode                *connect.Client[v1.SetModeRequest, v1.SetModeResponse]
 	ask                    *connect.Client[v1.AskRequest, v1.AskResponse]
 	recordVerdict          *connect.Client[v1.RecordVerdictRequest, v1.RecordVerdictResponse]
@@ -3036,6 +3059,16 @@ func (c *meshServiceClient) ClearModelHold(ctx context.Context, req *connect.Req
 // SetModelHold calls agentmesh.v1.MeshService.SetModelHold.
 func (c *meshServiceClient) SetModelHold(ctx context.Context, req *connect.Request[v1.SetModelHoldRequest]) (*connect.Response[v1.SetModelHoldResponse], error) {
 	return c.setModelHold.CallUnary(ctx, req)
+}
+
+// HoldWebapp calls agentmesh.v1.MeshService.HoldWebapp.
+func (c *meshServiceClient) HoldWebapp(ctx context.Context, req *connect.Request[v1.HoldWebappRequest]) (*connect.Response[v1.HoldWebappResponse], error) {
+	return c.holdWebapp.CallUnary(ctx, req)
+}
+
+// ListWebapps calls agentmesh.v1.MeshService.ListWebapps.
+func (c *meshServiceClient) ListWebapps(ctx context.Context, req *connect.Request[v1.ListWebappsRequest]) (*connect.Response[v1.ListWebappsResponse], error) {
+	return c.listWebapps.CallUnary(ctx, req)
 }
 
 // SetMode calls agentmesh.v1.MeshService.SetMode.
@@ -3843,6 +3876,11 @@ type MeshServiceHandler interface {
 	// Set a usage-limit hold by hand, for a CLI whose limit nothing detects (Codex; Grok Build's pool is read,
 	// but a hold can still be set by hand). A device only.
 	SetModelHold(context.Context, *connect.Request[v1.SetModelHoldRequest]) (*connect.Response[v1.SetModelHoldResponse], error)
+	// Hold a web chat app's quota at its limit (a courier saw the page say so, or its browser is not connected), or lift
+	// the hold. A courier holds only the site it drives; a root or a device may also lift one.
+	HoldWebapp(context.Context, *connect.Request[v1.HoldWebappRequest]) (*connect.Response[v1.HoldWebappResponse], error)
+	// The web chat apps this host knows (`webapps.sites`): each one's recipe, whether it is on, its hold and its couriers.
+	ListWebapps(context.Context, *connect.Request[v1.ListWebappsRequest]) (*connect.Response[v1.ListWebappsResponse], error)
 	// Read or set the mode (`economy`, `balanced` or `quality`) and pace (`patient`, `frugal`, `normal` or `urgent`) of a run, or of a repo with `repo`.
 	SetMode(context.Context, *connect.Request[v1.SetModeRequest]) (*connect.Response[v1.SetModeResponse], error)
 	// Ask a question, or have a pull request reviewed. A fresh read-only agent starts, or an existing one is asked
@@ -4727,6 +4765,18 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("SetModelHold")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceHoldWebappHandler := connect.NewUnaryHandler(
+		MeshServiceHoldWebappProcedure,
+		svc.HoldWebapp,
+		connect.WithSchema(meshServiceMethods.ByName("HoldWebapp")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceListWebappsHandler := connect.NewUnaryHandler(
+		MeshServiceListWebappsProcedure,
+		svc.ListWebapps,
+		connect.WithSchema(meshServiceMethods.ByName("ListWebapps")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceSetModeHandler := connect.NewUnaryHandler(
 		MeshServiceSetModeProcedure,
 		svc.SetMode,
@@ -5521,6 +5571,10 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceClearModelHoldHandler.ServeHTTP(w, r)
 		case MeshServiceSetModelHoldProcedure:
 			meshServiceSetModelHoldHandler.ServeHTTP(w, r)
+		case MeshServiceHoldWebappProcedure:
+			meshServiceHoldWebappHandler.ServeHTTP(w, r)
+		case MeshServiceListWebappsProcedure:
+			meshServiceListWebappsHandler.ServeHTTP(w, r)
 		case MeshServiceSetModeProcedure:
 			meshServiceSetModeHandler.ServeHTTP(w, r)
 		case MeshServiceAskProcedure:
@@ -6122,6 +6176,14 @@ func (UnimplementedMeshServiceHandler) ClearModelHold(context.Context, *connect.
 
 func (UnimplementedMeshServiceHandler) SetModelHold(context.Context, *connect.Request[v1.SetModelHoldRequest]) (*connect.Response[v1.SetModelHoldResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SetModelHold is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) HoldWebapp(context.Context, *connect.Request[v1.HoldWebappRequest]) (*connect.Response[v1.HoldWebappResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.HoldWebapp is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) ListWebapps(context.Context, *connect.Request[v1.ListWebappsRequest]) (*connect.Response[v1.ListWebappsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ListWebapps is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) SetMode(context.Context, *connect.Request[v1.SetModeRequest]) (*connect.Response[v1.SetModeResponse], error) {

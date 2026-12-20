@@ -491,6 +491,9 @@ func (d *Daemon) routingFacts(r store.Reader) []string {
 	if line := d.multiAccountLine(r); line != "" {
 		out = append(out, line)
 	}
+	if line := d.webappsLine(r); line != "" {
+		out = append(out, line)
+	}
 	for _, k := range settings.PlanKinds {
 		if v, err := d.Setting(r, "plans."+k); err == nil {
 			if s, _ := v.(string); strings.TrimSpace(s) != "" {

@@ -602,6 +602,9 @@ var sensitiveLeadSettings = map[string]bool{
 	"preferences.file":             true, // the older preferences file, an import source for the guidance's `all` scope now
 	"editor.command":               true, // the program OpenInEditor runs on the host (editor.go)
 	"push.allow_private_endpoints": true, // what a device's push endpoint may reach (push.go)
+	"webapps.sites":                true, // opting in lets agents send text to a chat site from the user's signed-in browser: the user's consent (webapps.go)
+	"webapps.training_off":         true, // says a site does not keep or train on chats, which lifts `models.training` `avoid` and the repo rule for it
+	"webapps.browser":              true, // which of the user's paired browsers a courier drives
 	"local.engines":                true, // an engine on loopback makes its models trusted as private, and its start and stop commands run on the host (localengines.go)
 }
 
@@ -635,10 +638,13 @@ var rootOnlySettings = map[string]bool{
 // may set these even though another lead would need the trusted tier. `models.training` is also settable by any
 // lead (hostOnly), since the lead sets it when the user tells it to.
 var setupExceptionSettings = map[string]bool{
-	"models.training":  true,
-	"knowledge.leases": true,
-	"knowledge.home":   true,
-	"preferences.file": true,
+	"models.training":      true,
+	"knowledge.leases":     true,
+	"knowledge.home":       true,
+	"preferences.file":     true,
+	"webapps.sites":        true, // the setup agent records the user's yes to the opt-in and its Chrome profile (SETUP.md)
+	"webapps.training_off": true,
+	"webapps.browser":      true,
 }
 
 // hostOnlySettings may be changed by a device only from the host itself (never a paired device): each guards the

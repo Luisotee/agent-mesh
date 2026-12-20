@@ -55,6 +55,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/HoldLease
   /agentmesh.v1.MeshService/HoldLocalEngine
   /agentmesh.v1.MeshService/HoldPullRequest
+  /agentmesh.v1.MeshService/HoldWebapp
   /agentmesh.v1.MeshService/ImportPeers
   /agentmesh.v1.MeshService/ImportSettings
   /agentmesh.v1.MeshService/InterruptAgent
@@ -93,6 +94,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/ListShells
   /agentmesh.v1.MeshService/ListTools
   /agentmesh.v1.MeshService/ListWaiting
+  /agentmesh.v1.MeshService/ListWebapps
   /agentmesh.v1.MeshService/LoginAccount
   /agentmesh.v1.MeshService/NameRecordingSpeakers
   /agentmesh.v1.MeshService/OpenInEditor
@@ -208,6 +210,7 @@ ACTOR_CLASS_WORKER
   /agentmesh.v1.MeshService/ListSecrets
   /agentmesh.v1.MeshService/ListSettings
   /agentmesh.v1.MeshService/ListTools
+  /agentmesh.v1.MeshService/ListWebapps
   /agentmesh.v1.MeshService/OpenView
   /agentmesh.v1.MeshService/ReadInbox
   /agentmesh.v1.MeshService/RecordDeploy
@@ -367,6 +370,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/Hello
   /agentmesh.v1.MeshService/HoldLocalEngine
   /agentmesh.v1.MeshService/HoldPullRequest
+  /agentmesh.v1.MeshService/HoldWebapp
   /agentmesh.v1.MeshService/ImportPeers
   /agentmesh.v1.MeshService/ImportSettings
   /agentmesh.v1.MeshService/InstallPlugin
@@ -406,6 +410,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/ListShells
   /agentmesh.v1.MeshService/ListTools
   /agentmesh.v1.MeshService/ListWaiting
+  /agentmesh.v1.MeshService/ListWebapps
   /agentmesh.v1.MeshService/LoginAccount
   /agentmesh.v1.MeshService/NameRecordingSpeakers
   /agentmesh.v1.MeshService/OpenAgent
@@ -540,6 +545,7 @@ ACTOR_CLASS_READ_ONLY_DEVICE
   /agentmesh.v1.MeshService/ListShells
   /agentmesh.v1.MeshService/ListTools
   /agentmesh.v1.MeshService/ListWaiting
+  /agentmesh.v1.MeshService/ListWebapps
   /agentmesh.v1.MeshService/OpenTerminal
   /agentmesh.v1.MeshService/ReadTranscript
   /agentmesh.v1.MeshService/RegisterPush
@@ -607,6 +613,7 @@ ACTOR_CLASS_RESEARCHER
   /agentmesh.v1.MeshService/GetRunOverview
   /agentmesh.v1.MeshService/GetUsage
   /agentmesh.v1.MeshService/Hello
+  /agentmesh.v1.MeshService/HoldWebapp
   /agentmesh.v1.MeshService/ListAccounts
   /agentmesh.v1.MeshService/ListAgents
   /agentmesh.v1.MeshService/ListMCPServers
@@ -618,6 +625,7 @@ ACTOR_CLASS_RESEARCHER
   /agentmesh.v1.MeshService/ListRuns
   /agentmesh.v1.MeshService/ListSettings
   /agentmesh.v1.MeshService/ListTools
+  /agentmesh.v1.MeshService/ListWebapps
   /agentmesh.v1.MeshService/ReadInbox
   /agentmesh.v1.MeshService/ReportBug
   /agentmesh.v1.MeshService/ReportHook

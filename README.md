@@ -46,6 +46,7 @@ Each line links to its doc.
 - **Agents inside your repos.** `/delegate` hands a repo's part of a change, or a question, to an agent running in that repo with its own rules, hooks and skills: [guide](docs/guide.md#ways-to-use-it).
 - **Plan first, then build.** Nothing is edited until the plan is approved, by the lead or, if you choose, by you: [how a task runs](docs/guide.md#how-a-task-runs-in-detail).
 - **Reviews across vendors.** One reviewer per PR, a relay across model families for a risky one (steps by mode): [reviews](docs/guide.md#reviews-from-several-vendors).
+- **Chat apps' own quota.** Opt in, and a cheap courier drives the Gemini app in a Chrome profile of its own: Deep Research, a second opinion, an extra reviewer, on a pool your CLIs never touch: [web chat apps](docs/webapps.md).
 - **A whole backlog at once.** `/delegate work through TODO.md`: themed groups, one PR each, one go: [backlog](docs/guide.md#work-through-a-backlog).
 - **Schedules.** Start a run on a cron spec or when a PR opens, CI fails or you deploy: [schedules](docs/guide.md#schedules).
 - **Your own session as the lead.** `mesh adopt` turns your running Claude Code, Antigravity (`agy`) or OpenCode session into a run's lead: [adopt](docs/guide.md#who-decides-autonomy-modes-and-quota).
