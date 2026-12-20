@@ -102,7 +102,8 @@ reason to guess.
 4. **Prompt.** Put the prompt file's text in the prompt box with the shell CLI so it never enters your context:
    `browse fill <ref of the prompt box> "$(cat <prompt file>)" --tab <tab>`. A prompt file over about 30 KB, or a
    diff: attach the file instead ("+" menu, upload files; `browse upload --tab <tab> <file input> <file>`) and type
-   "Answer the request in the attached file." Never open Gemini's app connections (Google Workspace, Gmail, Drive,
+   "Answer the request in the attached file." Except a pull request review (its task names one): paste the whole
+   prompt, diff included, as the box's text, and attach nothing (the #747 review read most of an attached diff's text only, per the lead's report). Never open Gemini's app connections (Google Workspace, Gmail, Drive,
    Maps and the rest) and never write an `@` mention: the courier sends the prompt file and nothing else.
 5. **Deep Research.** From the "+"/tools menu choose "Deep Research" and submit. Then wait in this turn, never by ending
    it (COURIER.md, "Wait in your own turn"), with the wait script in the share folder (`$AGENT_MESH_SHARE/webapps/`):
