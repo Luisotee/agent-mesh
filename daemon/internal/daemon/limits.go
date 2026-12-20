@@ -185,6 +185,60 @@ func limitUntil(rl *adapterv1.RateLimited, at time.Time, hold time.Duration) tim
 	return at.Add(hold)
 }
 
+// limitBackoffGrace is how long after an assumed hold ends a repeat of the limit still counts as the assumed reset
+// being wrong; limitBackoffCap bounds the lengthened hold (30m, 1h, 2h, 4h, 8h, then 8h).
+const (
+	limitBackoffGrace = 15 * time.Minute
+	limitBackoffCap   = 8 * time.Hour
+)
+
+// limitNamedReset reports whether a limit named a reset that limitUntil uses at `at`: an absolute reset still ahead,
+// or a relative one that parses positive. An assumed default (the OpenCode hold a usage limit gets when it names none)
+// is not named, so it is lengthened like the plain hold. Mirrors limitUntil: a past or unparsable reset is no reset.
+func limitNamedReset(rl *adapterv1.RateLimited, at time.Time) bool {
+	if rl.ResetAt != nil && rl.ResetAt.AsTime().After(at) {
+		return true
+	}
+	if rl.ResetIn == "" {
+		return false
+	}
+	if rl.ResetIn == opencode.DefaultRateHold.String() || rl.ResetIn == opencode.DefaultLimitHold.String() {
+		_, named := opencode.NamedReset(rl.Message)
+		return named
+	}
+	d, err := time.ParseDuration(rl.ResetIn)
+	return err == nil && d > 0
+}
+
+// backoffHoldUntil lengthens an assumed hold that ended too early: an unnamed limit that recurs within the grace after
+// its model's assumed hold ran out means the assumed reset was wrong (grok-4.7, 2026-12-20: held 30 m, hit again 12 s
+// after the reopen). The new hold is twice the stored assumed length, floored at the assumed hold and capped at
+// limitBackoffCap, so each repeat doubles it. A named hold stores no assumed length, so it never doubles.
+func (d *Daemon) backoffHoldUntil(tx *store.Tx, kind, account, model string, rl *adapterv1.RateLimited, at, until time.Time) (time.Time, error) {
+	if limitNamedReset(rl, at) {
+		return until, nil
+	}
+	prev, known, err := tx.Reader.ModelHoldRow(kind, account, model)
+	if err != nil || !known || prev.Assumed <= 0 {
+		return until, err
+	}
+	if prev.Until.After(at) || at.After(prev.Until.Add(limitBackoffGrace)) {
+		return until, nil
+	}
+	base := until.Sub(at)
+	next := 2 * prev.Assumed
+	if next > limitBackoffCap {
+		next = limitBackoffCap
+	}
+	if next < base {
+		next = base
+	}
+	if t := at.Add(next); t.After(until) {
+		return t, nil
+	}
+	return until, nil
+}
+
 // noteLimit records the limit an agent's CLI reported: its model is held until the reset the CLI named, else for
 // `limits.hold`; an account-wide limit holds every model of the kind. A model free on its plan is outside the
 // plan's shared allowance, so even an account-wide report holds only that model.
@@ -226,6 +280,11 @@ func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited,
 	if a.Kind == opencode.Kind && d.planFree(a.Kind, a.Model) && !goModel(a.Kind, a.Model) && !d.isLocal(a.Kind, a.Model) && strings.HasPrefix(a.Model, "opencode/") && opencode.FreeTierSpent(rl.Message) {
 		model = holdFreeAll
 	}
+	backedOff, err := d.backoffHoldUntil(tx, a.Kind, a.Account, model, rl, at, until)
+	if err != nil {
+		return err
+	}
+	until = backedOff
 	pool := model == holdFreeAll
 	poolActive := false
 	if pool {
@@ -235,7 +294,12 @@ func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited,
 			poolActive = true
 		}
 	}
-	if err := tx.PutModelLimit(a.Kind, a.Account, model, until); err != nil {
+	// An unnamed limit's hold is assumed: its length is stored so a repeat right after it ends can lengthen it.
+	var assumed time.Duration
+	if !limitNamedReset(rl, at) {
+		assumed = until.Sub(at)
+	}
+	if err := tx.PutAssumedModelLimit(a.Kind, a.Account, model, until, assumed); err != nil {
 		return err
 	}
 	// Grok Build's limit names no reset: when its weekly pool reads spent, the hold runs to the pool's reset. A fresh
