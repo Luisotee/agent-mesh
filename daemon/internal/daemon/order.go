@@ -254,6 +254,9 @@ func (s *orderSnap) yieldsRank(rk int) string {
 	if s == nil || s.holderRank < 0 || rk <= s.holderRank {
 		return ""
 	}
+	if name, ok := strings.CutPrefix(s.holderRun, projectClaim); ok {
+		return fmt.Sprintf("the local engines are kept for project %s (a device's GPU hold), which comes first in `local.order` and is using them", name)
+	}
 	return fmt.Sprintf("the local engines are kept for run %s (%q), which comes first in `local.order` and is using them", s.holderRun, s.holderName)
 }
 
@@ -264,6 +267,9 @@ func (s *orderSnap) keptFor() string {
 	}
 	for run := range s.usesLocal {
 		if s.yields(run) != "" {
+			if name, ok := strings.CutPrefix(s.holderRun, projectClaim); ok {
+				return "project " + name
+			}
 			if s.holderName == s.holderRun {
 				return "run " + s.holderRun
 			}

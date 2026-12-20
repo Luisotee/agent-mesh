@@ -113,7 +113,7 @@ func LocalHold(env Env, args []string) int {
 			select {
 			case <-ctx.Done():
 				err = ctx.Err()
-			case <-time.After(holdTurnPoll):
+			case <-time.After(min(holdTurnPoll, time.Until(until))):
 				req.Meta = &v1.RequestMeta{MutationId: uuid.NewString()}
 				resp, err = conn.Mesh.HoldLocalEngine(ctx, connect.NewRequest(req))
 			}
