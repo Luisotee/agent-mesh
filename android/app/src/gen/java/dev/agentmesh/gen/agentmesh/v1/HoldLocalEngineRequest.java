@@ -19,6 +19,7 @@ public  final class HoldLocalEngineRequest extends
     why_ = "";
     command_ = "";
     renew_ = "";
+    project_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -520,6 +521,83 @@ public  final class HoldLocalEngineRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     renew_ = value.toStringUtf8();
+
+  }
+
+  public static final int PROJECT_FIELD_NUMBER = 12;
+  private java.lang.String project_;
+  /**
+   * <pre>
+   * The project a hold made with the device token is for (a folder name, a path or a group of `projects.groups`):
+   * `local.order` ranks it like that project's runs. Empty: the user's own hold, which never yields. An agent may not
+   * set it (its run ranks it).
+   * </pre>
+   *
+   * <code>string project = 12 [json_name = "project"];</code>
+   * @return The project.
+   */
+  @java.lang.Override
+  public java.lang.String getProject() {
+    return project_;
+  }
+  /**
+   * <pre>
+   * The project a hold made with the device token is for (a folder name, a path or a group of `projects.groups`):
+   * `local.order` ranks it like that project's runs. Empty: the user's own hold, which never yields. An agent may not
+   * set it (its run ranks it).
+   * </pre>
+   *
+   * <code>string project = 12 [json_name = "project"];</code>
+   * @return The bytes for project.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getProjectBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(project_);
+  }
+  /**
+   * <pre>
+   * The project a hold made with the device token is for (a folder name, a path or a group of `projects.groups`):
+   * `local.order` ranks it like that project's runs. Empty: the user's own hold, which never yields. An agent may not
+   * set it (its run ranks it).
+   * </pre>
+   *
+   * <code>string project = 12 [json_name = "project"];</code>
+   * @param value The project to set.
+   */
+  private void setProject(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    project_ = value;
+  }
+  /**
+   * <pre>
+   * The project a hold made with the device token is for (a folder name, a path or a group of `projects.groups`):
+   * `local.order` ranks it like that project's runs. Empty: the user's own hold, which never yields. An agent may not
+   * set it (its run ranks it).
+   * </pre>
+   *
+   * <code>string project = 12 [json_name = "project"];</code>
+   */
+  private void clearProject() {
+
+    project_ = getDefaultInstance().getProject();
+  }
+  /**
+   * <pre>
+   * The project a hold made with the device token is for (a folder name, a path or a group of `projects.groups`):
+   * `local.order` ranks it like that project's runs. Empty: the user's own hold, which never yields. An agent may not
+   * set it (its run ranks it).
+   * </pre>
+   *
+   * <code>string project = 12 [json_name = "project"];</code>
+   * @param value The bytes for project to set.
+   */
+  private void setProjectBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    project_ = value.toStringUtf8();
 
   }
 
@@ -1142,6 +1220,85 @@ public  final class HoldLocalEngineRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The project a hold made with the device token is for (a folder name, a path or a group of `projects.groups`):
+     * `local.order` ranks it like that project's runs. Empty: the user's own hold, which never yields. An agent may not
+     * set it (its run ranks it).
+     * </pre>
+     *
+     * <code>string project = 12 [json_name = "project"];</code>
+     * @return The project.
+     */
+    @java.lang.Override
+    public java.lang.String getProject() {
+      return instance.getProject();
+    }
+    /**
+     * <pre>
+     * The project a hold made with the device token is for (a folder name, a path or a group of `projects.groups`):
+     * `local.order` ranks it like that project's runs. Empty: the user's own hold, which never yields. An agent may not
+     * set it (its run ranks it).
+     * </pre>
+     *
+     * <code>string project = 12 [json_name = "project"];</code>
+     * @return The bytes for project.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getProjectBytes() {
+      return instance.getProjectBytes();
+    }
+    /**
+     * <pre>
+     * The project a hold made with the device token is for (a folder name, a path or a group of `projects.groups`):
+     * `local.order` ranks it like that project's runs. Empty: the user's own hold, which never yields. An agent may not
+     * set it (its run ranks it).
+     * </pre>
+     *
+     * <code>string project = 12 [json_name = "project"];</code>
+     * @param value The project to set.
+     * @return This builder for chaining.
+     */
+    public Builder setProject(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setProject(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The project a hold made with the device token is for (a folder name, a path or a group of `projects.groups`):
+     * `local.order` ranks it like that project's runs. Empty: the user's own hold, which never yields. An agent may not
+     * set it (its run ranks it).
+     * </pre>
+     *
+     * <code>string project = 12 [json_name = "project"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearProject() {
+      copyOnWrite();
+      instance.clearProject();
+      return this;
+    }
+    /**
+     * <pre>
+     * The project a hold made with the device token is for (a folder name, a path or a group of `projects.groups`):
+     * `local.order` ranks it like that project's runs. Empty: the user's own hold, which never yields. An agent may not
+     * set it (its run ranks it).
+     * </pre>
+     *
+     * <code>string project = 12 [json_name = "project"];</code>
+     * @param value The bytes for project to set.
+     * @return This builder for chaining.
+     */
+    public Builder setProjectBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setProjectBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.HoldLocalEngineRequest)
   }
   @java.lang.Override
@@ -1170,11 +1327,12 @@ public  final class HoldLocalEngineRequest extends
             "check_",
             "tellMe_",
             "renew_",
+            "project_",
           };
           java.lang.String info =
-              "\u0000\u000b\u0000\u0001\u0001\u000b\u000b\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u0208\u0004\u0004\u0005\u0003\u0006\u0208\u0007\u0004\b\u0004\t\u0007" +
-              "\n\u0007\u000b\u0208";
+              "\u0000\f\u0000\u0001\u0001\f\f\u0000\u0000\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
+              "\u0208\u0004\u0004\u0005\u0003\u0006\u0208\u0007\u0004\b\u0004\t\u0007\n\u0007\u000b" +
+              "\u0208\f\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

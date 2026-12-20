@@ -46,7 +46,8 @@ const (
 type localHoldRT struct {
 	mu       sync.Mutex
 	draining map[string]string // engine → the holder line of the hold that waits for it
-	drainRun map[string]string // engine → the run of that hold's holder (`local.order` counts it as a claim)
+	drainRun map[string]string // engine → the claim key of that hold's holder: a run id, or projectClaim+project (`local.order` counts it)
+	projWait map[string]time.Time // project → when a device hold naming it was last refused for its place in the order
 	gpu      int               // the GPU's use at the last reading, percent; -1 unread
 	gpuAt    time.Time
 	quiet    map[string]time.Time // hold id → since when the GPU has been quiet under it
@@ -72,6 +73,32 @@ func (d *Daemon) holdDrainRuns() []string {
 		if run != "" {
 			out = append(out, run)
 		}
+	}
+	return out
+}
+
+// projectYields says why a device hold naming a project must wait for its turn in `local.order` ("" when it need not).
+func (d *Daemon) projectYields(r store.Reader, project string) string {
+	snap := d.readOrder(r)
+	if snap == nil {
+		return ""
+	}
+	return snap.yieldsRank(d.projectRank(r, d.localOrder(r), project))
+}
+
+// holdProjectWaits are the projects whose device hold asked within `patientActiveWindow` and was refused for its place
+// in the order: a claim like a waiting agent's, so the runs after it yield while it waits to retry.
+func (d *Daemon) holdProjectWaits() []string {
+	h := &d.rt.localHold
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	var out []string
+	for p, at := range h.projWait {
+		if d.now().Sub(at) > patientActiveWindow {
+			delete(h.projWait, p)
+			continue
+		}
+		out = append(out, p)
 	}
 	return out
 }
@@ -142,7 +169,7 @@ func (d *Daemon) localEngineActivity(r store.Reader, v localView) (turns, idle i
 
 // holdProto is a hold for the API.
 func (d *Daemon) holdProto(h store.LocalHold) *v1.LocalHold {
-	out := &v1.LocalHold{Id: h.ID, Engine: h.Engine, Why: h.Why, Holder: h.Holder, HolderAgentId: h.AgentID, RunId: h.RunID,
+	out := &v1.LocalHold{Id: h.ID, Engine: h.Engine, Why: h.Why, Holder: h.Holder, HolderAgentId: h.AgentID, RunId: h.RunID, Project: h.Project,
 		Pid: int32(h.PID), Command: h.Command, Since: timestamppb.New(h.Since), Until: timestamppb.New(h.Until), //nolint:gosec // G115: a pid fits an int32
 		EndReason: h.EndReason, About: d.holdAbout(h), GpuPercent: -1}
 	if !h.EndedAt.IsZero() {
@@ -219,11 +246,20 @@ func (d *Daemon) HoldLocalEngine(ctx context.Context, req *connect.Request[v1.Ho
 		sort.Strings(names)
 		return nil, invalid("engine %q: not in `local.engines` (%s)", name, strings.Join(names, ", "))
 	}
+	project := strings.TrimSpace(m.Project)
+	if project != "" && IsAgent(actor.Class) {
+		return nil, invalid("--project is for the user's own programs (the device token): an agent's hold is ranked by its run")
+	}
 	if m.Check {
 		var note string
-		if IsAgent(actor.Class) {
+		switch {
+		case IsAgent(actor.Class):
 			if why := d.readOrder(r).yields(actor.RunId); why != "" {
 				note = "a hold is refused to this run now: " + why
+			}
+		case project != "":
+			if why := d.projectYields(r, project); why != "" {
+				note = "a hold is refused to project " + project + " now: " + why
 			}
 		}
 		if m.TellMe {
@@ -258,10 +294,12 @@ func (d *Daemon) HoldLocalEngine(ctx context.Context, req *connect.Request[v1.Ho
 	holder, agentID, runID := "device", "", ""
 	if IsAgent(actor.Class) {
 		holder, agentID, runID = actor.Name+" (run "+actor.RunId+")", actor.Id, actor.RunId
+	} else if project != "" {
+		holder = "device (project " + project + ")"
 	}
 	now := d.now()
 	h := store.LocalHold{ID: ids.New("lh", 8), Engine: name, Why: holdWhy(m.Why), ActorID: actor.Id, AgentID: agentID,
-		Holder: holder, RunID: runID, PID: int(m.Pid), PIDStart: start, Command: lastChars(strings.TrimSpace(m.Command), 300),
+		Holder: holder, RunID: runID, Project: project, PID: int(m.Pid), PIDStart: start, Command: lastChars(strings.TrimSpace(m.Command), 300),
 		Since: now, Until: now.Add(ttl)}
 	// `local.order`: a run that comes after the one using the engines waits its turn, without draining anything.
 	if runID != "" {
@@ -271,6 +309,19 @@ func (d *Daemon) HoldLocalEngine(ctx context.Context, req *connect.Request[v1.Ho
 			}
 			note := "not held: " + why + "; ask again (you are told when it is your turn, or when the hold ends)"
 			return connect.NewResponse(&v1.HoldLocalEngineResponse{Engine: d.engineInfo(ctx, name), Note: note}), nil
+		}
+	}
+	if project != "" {
+		if why := d.projectYields(r, project); why != "" {
+			lh := &d.rt.localHold // the retry is the device's inbox: until it stops asking, the project's place in the order is claimed
+			lh.mu.Lock()
+			if lh.projWait == nil {
+				lh.projWait = map[string]time.Time{}
+			}
+			lh.projWait[project] = d.now()
+			lh.mu.Unlock()
+			note := "not held: " + why + "; ask again (a device has no inbox: `mesh local-hold --project` retries by itself until --wait)"
+			return connect.NewResponse(&v1.HoldLocalEngineResponse{Engine: d.engineInfo(ctx, name), Note: note, Queued: true}), nil
 		}
 	}
 	// Drain: no new pick or call goes to the engine while the hold waits for the turns and calls in flight.
@@ -288,7 +339,13 @@ func (d *Daemon) HoldLocalEngine(ctx context.Context, req *connect.Request[v1.Ho
 	if lh.drainRun == nil {
 		lh.drainRun = map[string]string{}
 	}
-	lh.drainRun[name] = runID
+	switch {
+	case runID != "":
+		lh.drainRun[name] = runID
+	case project != "":
+		lh.drainRun[name] = projectClaim + project
+		delete(lh.projWait, project) // its turn came: the drain is its claim now
+	}
 	lh.mu.Unlock()
 	defer func() {
 		lh.mu.Lock()

@@ -10,6 +10,7 @@ import (
 type LocalHold struct {
 	ID, Engine, Why                 string
 	ActorID, AgentID, Holder, RunID string
+	Project                         string // a device hold's project for `local.order` ("" for the user's own, and for agents)
 	PID                             int
 	PIDStart                        uint64
 	Command                         string
@@ -20,13 +21,13 @@ type LocalHold struct {
 // Active reports whether the hold has not ended.
 func (h LocalHold) Active() bool { return h.EndedAt.IsZero() }
 
-const localHoldCols = `id, engine, why, actor_id, agent_id, holder, run_id, pid, pid_start, command, since, until, ended_at, end_reason`
+const localHoldCols = `id, engine, why, actor_id, agent_id, holder, run_id, pid, pid_start, command, since, until, ended_at, end_reason, project`
 
 func scanLocalHold(s interface{ Scan(...any) error }) (LocalHold, error) {
 	var h LocalHold
 	var pidStart, since, until, ended int64
 	if err := s.Scan(&h.ID, &h.Engine, &h.Why, &h.ActorID, &h.AgentID, &h.Holder, &h.RunID, &h.PID, &pidStart, &h.Command,
-		&since, &until, &ended, &h.EndReason); err != nil {
+		&since, &until, &ended, &h.EndReason, &h.Project); err != nil {
 		return h, err
 	}
 	h.PIDStart = uint64(pidStart) //nolint:gosec // G115: a start time stored from a uint64, read back as one
@@ -44,8 +45,8 @@ func (t *Tx) PutLocalHold(h LocalHold) error {
 		ended = h.EndedAt.UnixNano()
 	}
 	_, err := t.tx.ExecContext(t.ctx, `INSERT OR REPLACE INTO local_holds (`+localHoldCols+`)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, h.ID, h.Engine, h.Why, h.ActorID, h.AgentID, h.Holder, h.RunID,
-		h.PID, int64(h.PIDStart), h.Command, h.Since.UnixNano(), h.Until.UnixNano(), ended, h.EndReason) //nolint:gosec // G115: a process start time fits an int64
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, h.ID, h.Engine, h.Why, h.ActorID, h.AgentID, h.Holder, h.RunID,
+		h.PID, int64(h.PIDStart), h.Command, h.Since.UnixNano(), h.Until.UnixNano(), ended, h.EndReason, h.Project) //nolint:gosec // G115: a process start time fits an int64
 	return err
 }
 

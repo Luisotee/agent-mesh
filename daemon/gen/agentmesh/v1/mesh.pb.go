@@ -965,7 +965,9 @@ type LocalHold struct {
 	EndedAt   *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
 	EndReason string                 `protobuf:"bytes,15,opt,name=end_reason,json=endReason,proto3" json:"end_reason,omitempty"`
 	// The line every refusal and `mesh brief` shows for it.
-	About         string `protobuf:"bytes,16,opt,name=about,proto3" json:"about,omitempty"`
+	About string `protobuf:"bytes,16,opt,name=about,proto3" json:"about,omitempty"`
+	// The project a device hold names for `local.order` ("" when none).
+	Project       string `protobuf:"bytes,17,opt,name=project,proto3" json:"project,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1101,6 +1103,13 @@ func (x *LocalHold) GetEndReason() string {
 func (x *LocalHold) GetAbout() string {
 	if x != nil {
 		return x.About
+	}
+	return ""
+}
+
+func (x *LocalHold) GetProject() string {
+	if x != nil {
+		return x.Project
 	}
 	return ""
 }
@@ -18489,7 +18498,11 @@ type HoldLocalEngineRequest struct {
 	Check  bool `protobuf:"varint,9,opt,name=check,proto3" json:"check,omitempty"`
 	TellMe bool `protobuf:"varint,10,opt,name=tell_me,json=tellMe,proto3" json:"tell_me,omitempty"`
 	// Renew this hold of the caller's (its TTL starts again) instead of taking a new one.
-	Renew         string `protobuf:"bytes,11,opt,name=renew,proto3" json:"renew,omitempty"`
+	Renew string `protobuf:"bytes,11,opt,name=renew,proto3" json:"renew,omitempty"`
+	// The project a hold made with the device token is for (a folder name, a path or a group of `projects.groups`):
+	// `local.order` ranks it like that project's runs. Empty: the user's own hold, which never yields. An agent may not
+	// set it (its run ranks it).
+	Project       string `protobuf:"bytes,12,opt,name=project,proto3" json:"project,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -18601,6 +18614,13 @@ func (x *HoldLocalEngineRequest) GetRenew() string {
 	return ""
 }
 
+func (x *HoldLocalEngineRequest) GetProject() string {
+	if x != nil {
+		return x.Project
+	}
+	return ""
+}
+
 type HoldLocalEngineResponse struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Engine *LocalEngine           `protobuf:"bytes,1,opt,name=engine,proto3" json:"engine,omitempty"`
@@ -18609,7 +18629,9 @@ type HoldLocalEngineResponse struct {
 	// Granted: the engine is stopped (or has no stop command: see `note`) and stays so until the hold ends.
 	Granted bool `protobuf:"varint,3,opt,name=granted,proto3" json:"granted,omitempty"`
 	// What the caller should know: what is in the way while pending, or "still running: stop it yourself".
-	Note          string `protobuf:"bytes,4,opt,name=note,proto3" json:"note,omitempty"`
+	Note string `protobuf:"bytes,4,opt,name=note,proto3" json:"note,omitempty"`
+	// Not taken, and not for the engine's turns: a run ahead in `local.order` uses the engines. Ask again later.
+	Queued        bool `protobuf:"varint,5,opt,name=queued,proto3" json:"queued,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -18670,6 +18692,13 @@ func (x *HoldLocalEngineResponse) GetNote() string {
 		return x.Note
 	}
 	return ""
+}
+
+func (x *HoldLocalEngineResponse) GetQueued() bool {
+	if x != nil {
+		return x.Queued
+	}
+	return false
 }
 
 type ReleaseLocalEngineRequest struct {
@@ -18832,7 +18861,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"idleAgents\x12&\n" +
 	"\x0fcalls_in_flight\x18\f \x01(\x05R\rcallsInFlight\x12-\n" +
 	"\x05holds\x18\r \x03(\v2\x17.agentmesh.v1.LocalHoldR\x05holds\x12\x19\n" +
-	"\bkept_for\x18\x0e \x01(\tR\akeptFor\"\x85\x04\n" +
+	"\bkept_for\x18\x0e \x01(\tR\akeptFor\"\x9f\x04\n" +
 	"\tLocalHold\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06engine\x18\x02 \x01(\tR\x06engine\x12\x10\n" +
@@ -18852,7 +18881,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\bended_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt\x12\x1d\n" +
 	"\n" +
 	"end_reason\x18\x0f \x01(\tR\tendReason\x12\x14\n" +
-	"\x05about\x18\x10 \x01(\tR\x05aboutJ\x04\b\v\x10\fR\apending\"p\n" +
+	"\x05about\x18\x10 \x01(\tR\x05about\x12\x18\n" +
+	"\aproject\x18\x11 \x01(\tR\aprojectJ\x04\b\v\x10\fR\apending\"p\n" +
 	"\x13UpdateDaemonRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
 	"\x05check\x18\x02 \x01(\bR\x05check\x12\x14\n" +
@@ -20139,7 +20169,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	" \x01(\x03R\foutputTokens\x12\x19\n" +
 	"\bcost_usd\x18\v \x01(\x01R\acostUsd\x12\x1f\n" +
 	"\vduration_ms\x18\f \x01(\x03R\n" +
-	"durationMs\"\xc3\x02\n" +
+	"durationMs\"\xdd\x02\n" +
 	"\x16HoldLocalEngineRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x16\n" +
 	"\x06engine\x18\x02 \x01(\tR\x06engine\x12\x10\n" +
@@ -20153,12 +20183,14 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x05check\x18\t \x01(\bR\x05check\x12\x17\n" +
 	"\atell_me\x18\n" +
 	" \x01(\bR\x06tellMe\x12\x14\n" +
-	"\x05renew\x18\v \x01(\tR\x05renew\"\xa7\x01\n" +
+	"\x05renew\x18\v \x01(\tR\x05renew\x12\x18\n" +
+	"\aproject\x18\f \x01(\tR\aproject\"\xbf\x01\n" +
 	"\x17HoldLocalEngineResponse\x121\n" +
 	"\x06engine\x18\x01 \x01(\v2\x19.agentmesh.v1.LocalEngineR\x06engine\x12+\n" +
 	"\x04hold\x18\x02 \x01(\v2\x17.agentmesh.v1.LocalHoldR\x04hold\x12\x18\n" +
 	"\agranted\x18\x03 \x01(\bR\agranted\x12\x12\n" +
-	"\x04note\x18\x04 \x01(\tR\x04note\"^\n" +
+	"\x04note\x18\x04 \x01(\tR\x04note\x12\x16\n" +
+	"\x06queued\x18\x05 \x01(\bR\x06queued\"^\n" +
 	"\x19ReleaseLocalEngineRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x12\n" +
 	"\x04hold\x18\x02 \x01(\tR\x04hold\"]\n" +

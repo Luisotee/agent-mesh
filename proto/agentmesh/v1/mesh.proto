@@ -2892,6 +2892,8 @@ message LocalHold {
   string end_reason = 15;
   // The line every refusal and `mesh brief` shows for it.
   string about = 16;
+  // The project a device hold names for `local.order` ("" when none).
+  string project = 17;
 }
 
 message UpdateDaemonRequest {
@@ -5443,6 +5445,10 @@ message HoldLocalEngineRequest {
   bool tell_me = 10;
   // Renew this hold of the caller's (its TTL starts again) instead of taking a new one.
   string renew = 11;
+  // The project a hold made with the device token is for (a folder name, a path or a group of `projects.groups`):
+  // `local.order` ranks it like that project's runs. Empty: the user's own hold, which never yields. An agent may not
+  // set it (its run ranks it).
+  string project = 12;
 }
 
 message HoldLocalEngineResponse {
@@ -5453,6 +5459,8 @@ message HoldLocalEngineResponse {
   bool granted = 3;
   // What the caller should know: what is in the way while pending, or "still running: stop it yourself".
   string note = 4;
+  // Not taken, and not for the engine's turns: a run ahead in `local.order` uses the engines. Ask again later.
+  bool queued = 5;
 }
 
 message ReleaseLocalEngineRequest {

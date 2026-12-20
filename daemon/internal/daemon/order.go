@@ -155,6 +155,9 @@ func (d *Daemon) readOrder(r store.Reader) *orderSnap {
 		}
 	}
 	claim := func(run string, active bool) {
+		if name, ok := strings.CutPrefix(run, projectClaim); ok {
+			s.rank[run] = d.projectRank(r, order, name)
+		}
 		rk, ok := s.rank[run]
 		if !ok {
 			return
@@ -176,8 +179,11 @@ func (d *Daemon) readOrder(r store.Reader) *orderSnap {
 	// too: a device's hold has no run and never yields.
 	if holds, err := r.ActiveLocalHolds(""); err == nil {
 		for _, h := range holds {
-			if h.RunID != "" {
+			switch {
+			case h.RunID != "":
 				claim(h.RunID, true)
+			case h.Project != "":
+				claim(projectClaim+h.Project, true)
 			}
 		}
 	}
@@ -193,6 +199,9 @@ func (d *Daemon) readOrder(r store.Reader) *orderSnap {
 				claim(a.RunId, true)
 			}
 		}
+	}
+	for _, project := range d.holdProjectWaits() {
+		claim(projectClaim+project, true)
 	}
 	d.patientWait.Range(func(_, val any) bool {
 		rem := val.(patientReminder)
@@ -213,6 +222,21 @@ func (d *Daemon) readOrder(r store.Reader) *orderSnap {
 	return s
 }
 
+// projectClaim prefixes the claim key of a device hold that names a project (a run's key is its id).
+const projectClaim = "project:"
+
+// projectRank is the rank a project has in the order (its length when no entry names it): the first entry that is the
+// project's name (a project, a folder name or a group) or matches the folder it stands for.
+func (d *Daemon) projectRank(r store.Reader, order []string, project string) int {
+	repo := filepath.Clean(expandHome(project))
+	for i, e := range order {
+		if strings.EqualFold(e, project) || d.orderMatches(r, e, "", orderRepoOf(repo)) {
+			return i
+		}
+	}
+	return len(order)
+}
+
 // yields says why a run gives way on the local engines: empty when it holds them or none comes before it.
 func (s *orderSnap) yields(runID string) string {
 	if s == nil || s.holderRank < 0 {
@@ -222,7 +246,12 @@ func (s *orderSnap) yields(runID string) string {
 	if !ok {
 		rk = s.n
 	}
-	if rk <= s.holderRank {
+	return s.yieldsRank(rk)
+}
+
+// yieldsRank is yields for a caller of that rank (an unnamed one ranks s.n).
+func (s *orderSnap) yieldsRank(rk int) string {
+	if s == nil || s.holderRank < 0 || rk <= s.holderRank {
 		return ""
 	}
 	return fmt.Sprintf("the local engines are kept for run %s (%q), which comes first in `local.order` and is using them", s.holderRun, s.holderName)
