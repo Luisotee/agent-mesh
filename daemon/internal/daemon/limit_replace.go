@@ -11,6 +11,7 @@ package daemon
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"strconv"
@@ -19,6 +20,7 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -110,9 +112,6 @@ func (d *Daemon) replaceLimitedAskers(ctx context.Context) {
 			}
 			continue
 		}
-		if !replacedAsker(a) {
-			continue // a judge, a profile or a launch flag: the question alone would not be the same question
-		}
 		if rep, err := lastReport(r, a); err != nil || rep != nil {
 			continue // it answered already (or cannot be read): a limit on a follow-up is not the question it answered
 		}
@@ -122,6 +121,14 @@ func (d *Daemon) replaceLimitedAskers(ctx context.Context) {
 		}
 		if !d.limitOutlasts(r, a, d.askTimeoutOf(r)) {
 			continue // the limit ends within the wait: its own reopen takes it
+		}
+		if a.Pinned {
+			d.tellOnce(ctx, r, a, limitPinnedKey(a.Id), fmt.Sprintf("%s hit its usage limit on a model its caller named: it is not moved to another model or CLI, so it waits for its reset.", a.Name))
+			continue
+		}
+		if ok, why := carryable(a); !ok {
+			d.tellOnce(ctx, r, a, limitCarryKey(a.Id), fmt.Sprintf("%s hit its usage limit and %s, so it waits for its reset.", a.Name, why))
+			continue
 		}
 		if ask, _, err := collecting(r, a.Id, a.ParentId); err != nil || ask != nil {
 			continue // a round's member: the round replaces it (replaceStuckReviewers) or settles it
@@ -140,7 +147,7 @@ func (d *Daemon) replaceLimitedAskers(ctx context.Context) {
 		actor := &v1.Actor{Class: ClassOf(caller.Role), Id: caller.Id, Name: caller.Name, RunId: caller.RunId}
 		actx := auth.WithActor(withoutWebApp(ctx), actor)
 		research := a.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER
-		res, err := d.askFresh(actx, &v1.AskRequest{Repo: ask.Repo, Slug: rerunSlug(a)}, ask.Body, research)
+		res, err := d.askFresh(actx, &v1.AskRequest{Repo: ask.Repo, Slug: rerunSlug(a), Question: questionOf(a), Profile: a.Profile, Mcp: a.Mcp}, ask.Body, research)
 		if err != nil {
 			d.rerunUntry(a.Id) // no CLI usable now: the next pass tries again
 			d.log.Debug("replacing a limited asker", "agent", a.Name, "err", err)
@@ -192,7 +199,8 @@ func (d *Daemon) replaceLimitedCourier(ctx context.Context, r store.Reader, a *v
 		resume = url + " (" + mode + ")"
 	}
 	actor := &v1.Actor{Class: ClassOf(caller.Role), Id: caller.Id, Name: caller.Name, RunId: caller.RunId}
-	ag, _, err := d.startCourier(auth.WithActor(ctx, actor), actor, nil, a.Repo, "rerun", w, ask.Body, deep, "", webappPickReq{}, resume)
+	pk := d.courierPickOf(ctx, r, w, a.Repo, a)
+	ag, _, err := d.startCourier(auth.WithActor(ctx, actor), actor, nil, a.Repo, "rerun", w, ask.Body, deep, "", pk, resume)
 	if err != nil || ag == nil {
 		d.rerunUntry(a.Id)
 		d.log.Debug("replacing a limited courier", "courier", a.Name, "err", err)
@@ -262,30 +270,52 @@ func recordReplacement(tx *store.Tx, r store.Reader, old *v1.Agent, newID string
 	return tx.PutMeta(limitChainKey(origin), strconv.Itoa(n+1))
 }
 
-// capLimitedChain tells a's caller once that its chain of replacements is used up: a waits for its reset (LIMITED or
-// retired at its limit), as it would with no replacement. It writes the mark that says it was told.
+// capLimitedChain tells a's caller once that its chain of replacements is used up: a waits for its reset.
 func (d *Daemon) capLimitedChain(ctx context.Context, r store.Reader, a *v1.Agent) {
-	if _, err := r.Meta(limitCappedKey(a.Id)); err == nil {
-		return
-	}
 	until, err := d.limitEnd(r, a, d.now())
 	when := "its reset"
 	if err == nil && !until.IsZero() {
 		when = until.UTC().Format(time.RFC3339)
 	}
-	text := fmt.Sprintf("%s hit its usage limit and its replacements are used up (%d): it waits for its reset (%s), and no other CLI takes its question.", a.Name, limitChainMax, when)
+	d.tellOnce(ctx, r, a, limitCappedKey(a.Id), fmt.Sprintf("%s hit its usage limit and its replacements are used up (%d): it waits for its reset (%s), and no other CLI takes its question.", a.Name, limitChainMax, when))
+}
+
+// tellOnce tells a's caller `text` once, the mark `key` says it was told: an agent that waits on purpose (a named model, a
+// question no replacement can carry, a chain used up) says so once, not on every pass.
+func (d *Daemon) tellOnce(ctx context.Context, r store.Reader, a *v1.Agent, key, text string) {
+	if _, err := r.Meta(key); err == nil {
+		return
+	}
 	var ring *v1.Message
-	err = d.store.Write(context.WithoutCancel(ctx), meshActor, "", func(tx *store.Tx) error {
-		if err := tx.PutMeta(limitCappedKey(a.Id), "1"); err != nil {
+	err := d.store.Write(context.WithoutCancel(ctx), meshActor, "", func(tx *store.Tx) error {
+		if err := tx.PutMeta(key, "1"); err != nil {
 			return err
 		}
+		var err error
 		ring, err = d.alertParentTx(tx, a, "limited", text, d.now(), false)
 		return err
 	})
 	if err != nil {
-		d.log.Warn("telling a caller its replacements are used up", "agent", a.Name, "err", err)
+		d.log.Warn("telling a caller that a limited agent waits", "agent", a.Name, "err", err)
 	}
 	d.ringMsg(ring)
+}
+
+// carryable is whether a limited plain question can be replayed as a fresh ask on another CLI, and if not, why: the ask
+// carries the question's role, its profile and its MCP servers, but not a launch flag, which no ask names.
+func carryable(a *v1.Agent) (bool, string) {
+	if len(a.LaunchArgs) > 0 {
+		return false, "its launch flags cannot be carried to another CLI by a question"
+	}
+	return true, ""
+}
+
+// questionOf is the question a replacement asks: the role of a judge or understand question (a plain asker has none).
+func questionOf(a *v1.Agent) string {
+	if a.AskerRole == "understand" || settings.IsJudgeKind(a.AskerRole) {
+		return a.AskerRole
+	}
+	return ""
 }
 
 // askTimeoutOf is `ask.timeout`: a limit that ends within it is the agent's own (settleLimit wakes it), not a replacement's.
@@ -310,17 +340,6 @@ func (d *Daemon) limitOutlasts(r store.Reader, a *v1.Agent, timeout time.Duratio
 	return until.Sub(d.now()) >= timeout
 }
 
-// replacedAsker is whether a plain question (no judge or critique role, no profile, no launch flags, no MCP servers)
-// can be replayed as a fresh ask on another CLI: a replacement carries the question only, so anything else waits.
-func replacedAsker(a *v1.Agent) bool {
-	switch a.AskerRole {
-	case "", "asker", "researcher":
-	default:
-		return false
-	}
-	return a.Profile == "" && len(a.LaunchArgs) == 0
-}
-
 // courierAskOfChain is the ask a courier's chain answers: its origin's, since a replacement is not a member of it.
 func courierAskOfChain(r store.Reader, a *v1.Agent) *v1.Ask {
 	origin := limitChainOrigin(r, a)
@@ -332,6 +351,34 @@ func courierAskOfChain(r store.Reader, a *v1.Agent) *v1.Ask {
 		return nil
 	}
 	return courierAskOf(r, o)
+}
+
+// limitPinnedKey and limitCarryKey are the marks that an agent waiting on purpose was told why.
+func limitPinnedKey(agentID string) string { return "limitPinned:" + agentID }
+func limitCarryKey(agentID string) string  { return "limitCarry:" + agentID }
+
+// courierPickKey is the meta key of the pick a courier started with (its job, tier, size, model, effort and tool), so a
+// replacement starts with the same one.
+func courierPickKey(agentID string) string { return "courierPick:" + agentID }
+
+// courierPick is what a courier started with, stored by startCourier. Its tool is the tool's name, resolved again.
+type courierPick struct {
+	Job, Tier, Size, Model, Effort, Tool string
+}
+
+// courierPickOf is the pick a courier started with, its tool resolved for its site (a tool held now comes back with no
+// use, as a courier's own start would say): an empty pick for a courier that predates the stored pick.
+func (d *Daemon) courierPickOf(ctx context.Context, r store.Reader, w *webappRecipe, top string, a *v1.Agent) webappPickReq {
+	var p courierPick
+	v, err := r.Meta(courierPickKey(a.Id))
+	if err != nil || json.Unmarshal([]byte(v), &p) != nil {
+		return webappPickReq{}
+	}
+	pk := webappPickReq{Job: p.Job, Tier: p.Tier, Size: p.Size, Model: p.Model, Effort: p.Effort}
+	if p.Tool != "" {
+		pk.Tool, _ = d.webappToolFor(ctx, r, w, top, p.Tool, "")
+	}
+	return pk
 }
 
 // limitCappedKey is the meta key marking that a capped chain's caller was told.

@@ -115,6 +115,10 @@ func (d *Daemon) replaceSingleReviewer(ctx context.Context, askID string, old *v
 		giveUp("the ask's replacements are used up")
 		return
 	}
+	if old.Pinned {
+		giveUp("its model was named by the user, so it is not moved to another one")
+		return
+	}
 	caller, err := d.getAgent(r, a.CallerId)
 	if err != nil {
 		giveUp("its asker is gone")

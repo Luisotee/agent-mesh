@@ -855,6 +855,7 @@ func (d *Daemon) startCourier(ctx context.Context, actor *v1.Actor, meta *v1.Req
 		return nil, "", err
 	}
 	d.markCourier(ctx, res.Msg.Agent.Id)
+	d.markCourierPick(ctx, res.Msg.Agent.Id, pk)
 	if deep {
 		d.markCourierDeep(ctx, res.Msg.Agent.Id)
 	}
