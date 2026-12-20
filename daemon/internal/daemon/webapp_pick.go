@@ -90,6 +90,9 @@ func (d *Daemon) webappChoices(r store.Reader, w *webappRecipe, rk webappRank) (
 		if v, _, ok := d.planVariantFor(r, w.Plan, "", true); ok { // the site is on: a subscription is in use
 			fee, label = v.Fee, v.Label
 		}
+		if label == "" {
+			label = "the " + w.Plan + " plan"
+		}
 		if hostFee, _ := d.settingNumber(r, "plans."+w.Plan+".fee"); hostFee > 0 {
 			fee = hostFee
 		}
