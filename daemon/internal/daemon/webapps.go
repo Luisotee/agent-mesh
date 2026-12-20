@@ -739,7 +739,7 @@ func (d *Daemon) webappCandidates(r store.Reader, job routing.Kind, jobName, rep
 		}
 		// All the site's couriers out: a patient or normal ask stays a candidate and queues for a slot (askFresh); the others
 		// go to a CLI.
-		if pace := d.resolvePace(r, ln.pace); d.webappCapFull(r, w) && pace != routing.PacePatient && pace != routing.PaceNormal {
+		if d.webappCapFull(r, w) && d.webappWait(r, d.resolvePace(r, ln.pace)) <= 0 {
 			continue
 		}
 		// A routed research ask is a chat with the app's Search tool: the recipe must offer it, and it must not be held. A
@@ -821,7 +821,7 @@ func (d *Daemon) startCourier(ctx context.Context, actor *v1.Actor, meta *v1.Req
 	if pk.Job != "" && w.Picker == "models" {
 		mode, _ := d.modeFor(r, actor.RunId, top)
 		pace, _ := d.paceFor(r, actor.RunId, top)
-		picks, _, _ = d.webappChoices(r, w, webappRank{Job: pk.Job, Tier: pk.Tier, Size: pk.Size, Band: d.modeBand(r, mode), Pace: pace, Model: pk.Model, Effort: pk.Effort})
+		picks, _, _ = d.webappChoices(r, w, webappRank{Job: rankJob(pk.Job), Tier: pk.Tier, Size: pk.Size, Band: d.modeBand(r, mode), Pace: pace, Model: pk.Model, Effort: pk.Effort})
 	}
 	file, err := d.writeCourierPrompt(actor.RunId, slug, prompt)
 	if err != nil {
@@ -996,4 +996,13 @@ func (d *Daemon) autoCourierReview(ctx context.Context, actor *v1.Actor, m *v1.A
 			return
 		}
 	}
+}
+
+// rankJob is the catalog kind a courier's pick ranks under: a critique has none of its own, so the app's model is picked
+// as research's (the catalog has no critique kind).
+func rankJob(job string) string {
+	if job == "critique" {
+		return "research"
+	}
+	return job
 }

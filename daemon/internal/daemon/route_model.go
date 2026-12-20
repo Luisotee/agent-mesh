@@ -188,6 +188,9 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 			}
 			// The pick's own walk (askerWalk is what `mesh ask` and a researcher spawn call): its pick, the entries
 			// it tried in order with their standing, and why each CLI was passed over.
+			if m.Question == "critique" && !m.Images && strings.TrimSpace(m.Kind) == "" && !noWebApp(ctx) && routeWebOK(ctx) {
+				ln.web, ln.critique = true, true // a critique may go to a web app, as an ask takes it (ask.go askFresh)
+			}
 			w, err := d.askerWalk(ctx, r, role, runID, repo, m.Kind, m.Effort, "a `mesh route` preview", nil, ln, "")
 			if err != nil {
 				return routePick{}, err

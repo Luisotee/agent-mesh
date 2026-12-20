@@ -9,6 +9,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 
@@ -41,7 +42,7 @@ func (d *Daemon) webappQueue(actor *v1.Actor, m *v1.AskRequest, body, top string
 		return false
 	}
 	deadline := d.now().Add(limit)
-	q := store.QueuedAsk{ID: fmt.Sprintf("%s-%d", w.Name, d.now().UnixNano()), Site: w.Name, Label: w.Label, Body: body, CBody: cbody,
+	q := store.QueuedAsk{ID: ids.New("wq", 12), Site: w.Name, Label: w.Label, Body: body, CBody: cbody,
 		Top: top, Job: pk.Job, Research: research, Request: reqBytes, Actor: actBytes, Deadline: deadline}
 	ctx, cancel := d.stopCtx()
 	err := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error { return tx.PutQueuedAsk(q) })
@@ -64,50 +65,73 @@ func (d *Daemon) webappWaitQueued(q store.QueuedAsk, actor *v1.Actor, m *v1.AskR
 	defer cancel()
 	ctx = auth.WithActor(ctx, actor)
 	for d.now().Before(deadline) {
+		wait := webappSlotPoll
+		if rem := deadline.Sub(d.now()); rem < wait {
+			wait = rem
+		}
 		select {
 		case <-ctx.Done():
 			return // the daemon stops: the row stays, and the next start gives it to a CLI
-		case <-time.After(webappSlotPoll):
+		case <-time.After(wait):
 		}
-		if d.webappCapFull(d.store.Read(ctx), w) {
+		r := d.store.Read(ctx)
+		if why := d.webappHoldOrRule(r, w, q.Top, d.now()); why != "" {
+			break // the site was held or refused while the ask waited: a CLI takes it now
+		}
+		if d.webappCapFull(r, w) {
 			continue
 		}
-		_, err := d.webappStartQueued(ctx, actor, m, q.Top, w, pk, q.CBody)
+		res, err := d.webappStartQueued(ctx, actor, m, q, w, pk)
 		if connect.CodeOf(err) == connect.CodeResourceExhausted {
 			continue // no room yet: the agent cap or the memory floor
 		}
-		d.dropWebappQueued(q.ID)
-		if err == nil {
+		if err == nil && res != nil {
+			d.dropWebappQueued(q.ID)
 			return
 		}
-		d.webappCLIFallback(ctx, m, q.Body, q.Label, q.Research)
-		return
+		break
 	}
-	d.dropWebappQueued(q.ID)
-	d.webappCLIFallback(ctx, m, q.Body, q.Label, q.Research)
+	d.webappCLIFallback(ctx, m, q, actor)
 }
 
-// webappStartQueued starts a courier for a queued ask (a routed research ask gets the Search tool, as at queue time).
-func (d *Daemon) webappStartQueued(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, top string, w *webappRecipe, pk webappPickReq, cbody string) (*connect.Response[v1.AskResponse], error) {
-	if pk.Job == "research" {
-		if u, _ := d.webappToolFor(ctx, d.store.Read(ctx), w, top, toolSearch); u != nil {
+// webappStartQueued starts a courier for a queued ask. A routed research ask gets the Search tool as of now: a held tool or
+// a missing one goes without it, and the answer says so.
+func (d *Daemon) webappStartQueued(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, q store.QueuedAsk, w *webappRecipe, pk webappPickReq) (*connect.Response[v1.AskResponse], error) {
+	pk.Tool = nil
+	toolNote := ""
+	if q.Job == "research" {
+		if u, why := d.webappToolFor(ctx, d.store.Read(ctx), w, q.Top, toolSearch); u != nil {
 			pk.Tool = u
+		} else {
+			toolNote = why + ": the chat answer went without it"
 		}
 	}
-	res, err := d.courierAsk(ctx, actor, m, cbody, top, w, false, pk, "")
+	res, err := d.courierAsk(ctx, actor, m, q.CBody, q.Top, w, false, pk, toolNote)
 	if err != nil {
 		d.log.Warn("starting a queued web app courier", "site", w.Name, "err", err)
 	}
 	return res, err
 }
 
-// webappCLIFallback takes a queued question on a CLI when no slot came in time, or the daemon restarted with it queued.
-func (d *Daemon) webappCLIFallback(ctx context.Context, m *v1.AskRequest, body, label string, research bool) {
+// webappCLIFallback takes a queued question on a CLI when no slot came in time, or the daemon restarted with it queued. The
+// row goes once the CLI has taken it; a failure is told to the caller (it was told the ask was queued).
+func (d *Daemon) webappCLIFallback(ctx context.Context, m *v1.AskRequest, q store.QueuedAsk, actor *v1.Actor) {
 	m2 := proto.Clone(m).(*v1.AskRequest)
 	m2.Webapp = ""
-	if _, err := d.askFresh(withoutWebApp(ctx), m2, body, research); err != nil {
-		d.log.Warn("a queued web app ask fell back to a CLI", "site", label, "err", err)
+	if _, err := d.askFresh(withoutWebApp(ctx), m2, q.Body, q.Research); err != nil {
+		d.log.Warn("a queued web app ask fell back to a CLI", "site", q.Site, "err", err)
+		d.tellQueuedFailed(ctx, actor, q, err)
 	}
+	d.dropWebappQueued(q.ID)
+}
+
+// tellQueuedFailed tells the caller of a queued ask that it failed, so it is not left waiting.
+func (d *Daemon) tellQueuedFailed(ctx context.Context, actor *v1.Actor, q store.QueuedAsk, err error) {
+	caller, gerr := d.store.Read(ctx).GetAgent(actor.GetId())
+	if gerr != nil || caller == nil {
+		return // a user's ask: its answer is the response it got, and the log holds the reason
+	}
+	d.tellQueued(ctx, caller, fmt.Sprintf("the question queued for %s did not run: %v. Ask it again.", q.Label, err), nil)
 }
 
 // dropWebappQueued removes a queued ask's row.
@@ -120,7 +144,7 @@ func (d *Daemon) dropWebappQueued(id string) {
 }
 
 // resumeQueuedAsks gives every ask still queued from before this start to a CLI, as an expired wait does: a queue does not
-// outlive the daemon that held it.
+// outlive the daemon that held it. A row stays if its CLI cannot be started.
 func (d *Daemon) resumeQueuedAsks(ctx context.Context) {
 	qs, err := d.store.Read(ctx).WebappQueued()
 	if err != nil {
@@ -134,15 +158,16 @@ func (d *Daemon) resumeQueuedAsks(ctx context.Context) {
 			d.dropWebappQueued(q.ID)
 			continue
 		}
-		d.dropWebappQueued(q.ID)
 		actx := auth.WithActor(ctx, actor)
-		d.goBG(func() { d.webappCLIFallback(actx, m, q.Body, q.Label, q.Research) })
+		if !d.goBG(func() { d.webappCLIFallback(actx, m, q, actor) }) {
+			d.log.Warn("a queued web app ask waits for a later start: the daemon is closing", "site", q.Site)
+		}
 	}
 }
 
 // queuedResponse is what a caller gets for an ask queued for a site's courier slot.
 func queuedResponse(w *webappRecipe, limit time.Duration) *connect.Response[v1.AskResponse] {
 	return connect.NewResponse(&v1.AskResponse{Notes: []string{fmt.Sprintf(
-		"queued for %s: its couriers are all out; the question starts on its next free slot (up to %d minutes), then a CLI takes it if none frees",
-		w.Label, int(limit/time.Minute))}})
+		"queued for %s: no room for its courier now (the agent cap, the memory floor or its own cap); it starts when room frees, up to %s, then a CLI takes it",
+		w.Label, limit.Round(time.Second))}})
 }
