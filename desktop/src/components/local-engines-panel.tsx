@@ -77,6 +77,7 @@ export function LocalEnginesPanel({ host }: { host: HostRuntime }) {
                 </p>
                 <p className="truncate text-muted-foreground">{e.url}</p>
                 {e.reason && e.state !== LocalEngineState.UP && <p className="text-muted-foreground">{e.reason}</p>}
+                {e.keptFor && <p className="text-muted-foreground">Kept for {e.keptFor}: other runs use it after that run (<code>local.order</code>).</p>}
                 <Chips className="mt-1">
                   {e.models.map((m) => (
                     <Chip key={m.id}>

@@ -172,6 +172,25 @@ func (d *Daemon) readOrder(r store.Reader) *orderSnap {
 			(a.LastActivity != nil && now.Sub(a.LastActivity.AsTime()) < release)
 		claim(a.RunId, active)
 	}
+	// A run's GPU hold, its hold request waiting for the engine to drain, and an agent of it waiting for a hold are claims
+	// too: a device's hold has no run and never yields.
+	if holds, err := r.ActiveLocalHolds(""); err == nil {
+		for _, h := range holds {
+			if h.RunID != "" {
+				claim(h.RunID, true)
+			}
+		}
+	}
+	for _, run := range d.holdDrainRuns() {
+		claim(run, true)
+	}
+	if waiters, err := r.LocalHoldWaiters(); err == nil {
+		for id := range waiters {
+			if a, err := r.GetAgent(id); err == nil && !stopped(a) {
+				claim(a.RunId, true)
+			}
+		}
+	}
 	d.patientWait.Range(func(_, val any) bool {
 		rem := val.(patientReminder)
 		if now.Sub(rem.at) < patientActiveWindow && d.localWaitable(rem.local) {
@@ -204,6 +223,19 @@ func (s *orderSnap) yields(runID string) string {
 		return ""
 	}
 	return fmt.Sprintf("the local engines are kept for run %s (%q), which comes first in `local.order` and is using them", s.holderRun, s.holderName)
+}
+
+// keptFor is the holder's run and title for the apps ("" when no run yields to it).
+func (s *orderSnap) keptFor() string {
+	if s == nil || s.holderRun == "" {
+		return ""
+	}
+	for run := range s.usesLocal {
+		if s.yields(run) != "" {
+			return fmt.Sprintf("run %s (%s)", s.holderRun, s.holderName)
+		}
+	}
+	return ""
 }
 
 // below reports whether run a ranks after run b (the order only; equal ranks and no order are not below).
