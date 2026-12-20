@@ -57,10 +57,13 @@ type webappRecipe struct {
 	Plan string `yaml:"plan"`
 	// Tools are the app's own tools a courier may use (`mesh ask --tool <name>`): each with its menu label, when it is
 	// worth it and what it returns. A recipe without them offers none.
-	Tools     []webappTool `yaml:"tools"`
-	LimitText []string     `yaml:"limit_text"`
-	Features  []string     `yaml:"features"`
-	Steps     string       `yaml:"-"`
+	Tools []webappTool `yaml:"tools"`
+	// Jobs are the kinds of work the app can take in the routing ranking (`research`, `critique`, `review`, `plan`): a
+	// job it does not list is never sent to it. A recipe names what the site can read and answer, not a model.
+	Jobs      []string `yaml:"jobs"`
+	LimitText []string `yaml:"limit_text"`
+	Features  []string `yaml:"features"`
+	Steps     string   `yaml:"-"`
 }
 
 // holdFor is the recipe's default hold (5 hours when it names none or a bad one).
@@ -118,6 +121,11 @@ func parseWebappRecipe(text string) (*webappRecipe, error) {
 	}
 	if w.Picker != "models" && w.Picker != "none" {
 		return nil, fmt.Errorf("a recipe states its `picker`: `models` (the app has a model picker, described in a step of the recipe) or `none`")
+	}
+	for _, j := range w.Jobs {
+		if !slices.Contains(settings.WorkKinds, j) {
+			return nil, fmt.Errorf("a recipe's `jobs` names %q: a kind of work (%s)", j, strings.Join(settings.WorkKinds, ", "))
+		}
 	}
 	if w.Plan != "" && !slices.Contains(settings.AgentKinds, w.Plan) {
 		return nil, fmt.Errorf("a recipe's `plan` names a CLI whose plan the app is part of: one of %s", strings.Join(settings.AgentKinds, ", "))
@@ -188,7 +196,9 @@ func courierOf(a *v1.Agent, site string) bool {
 	return isCourier(a) && strings.Contains(a.Name, "-"+site+"-courier")
 }
 
-// webappCouriers counts the couriers of a site running now.
+// webappCouriers counts the couriers of a site still at work: not stopped, and not yet reported. A courier that has
+// sent its `done` or `failed` has nothing left to do (its tab is closed), so its slot is free at once, not when the
+// retire pass gets to it.
 func (d *Daemon) webappCouriers(r store.Reader, site string) int {
 	all, err := r.AllAgents()
 	if err != nil {
@@ -196,9 +206,14 @@ func (d *Daemon) webappCouriers(r store.Reader, site string) int {
 	}
 	n := 0
 	for _, a := range all {
-		if courierOf(a, site) && !stopped(a) {
-			n++
+		if !courierOf(a, site) || stopped(a) {
+			continue
 		}
+		if report, err := lastReport(r, a); err == nil && report != nil &&
+			(report.Type == v1.MessageType_MESSAGE_TYPE_DONE || report.Type == v1.MessageType_MESSAGE_TYPE_FAILED) {
+			continue
+		}
+		n++
 	}
 	return n
 }
@@ -558,7 +573,7 @@ func courierTask(w *webappRecipe, promptFile, browser string, deep bool, picks [
 	}
 	return "Research (read-only): you are the courier of the " + w.Label + " (your card is COURIER.md, named in your first doorbell: read it first). " +
 		"Carry the prompt in `" + promptFile + "` to " + w.URL + " and hand the answer back as your `done`. Wanted: " + mode + ". " +
-		use + "; origins: " + strings.Join(w.Origins, ", ") + ". Change no repo file, make no commit, push nothing; send the prompt file's text and nothing else.\n\n" +
+		use + "; origins: " + strings.Join(w.Origins, ", ") + ". Change no repo file, make no commit, push nothing; send the prompt file's text and nothing else. If the question needs this machine (its files, commands or history), send only `NEEDS LOCAL ACCESS: <why>` as the answer.\n\n" +
 		"## The " + w.Label + " recipe\n\nLimit words on the page: " + strings.Join(w.LimitText, "; ") + ". Default hold when the page names no reset: " + w.holdFor().String() + "." + webappPickText(w, picks) + tl + "\n\n" + w.Steps
 }
 
@@ -627,6 +642,9 @@ func (d *Daemon) askWebapp(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	if why := d.webappRefusal(r, w, top, d.nowTime()); why != "" {
 		return d.webappFallback(ctx, m, body, why)
 	}
+	if why := webappSecretRefusal(body); why != "" {
+		return d.webappFallback(ctx, m, body, why)
+	}
 	if _, ok := w.tool(toolDeepResearch); ok && m.DeepResearch {
 		// Deep Research has its own quota: a hold on it sends the question to a researcher instead.
 		if until := d.webappToolHeld(r, w.Name, toolDeepResearch, d.nowTime()); until.After(d.nowTime()) {
@@ -654,7 +672,12 @@ func (d *Daemon) askWebapp(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	if m.DeepResearch {
 		pickReq.Job = ""
 	}
-	res, note, err := d.startCourier(ctx, actor, m.Meta, top, m.Slug, w, body, m.DeepResearch, "", pickReq)
+	return d.courierAsk(ctx, actor, m, body, top, w, m.DeepResearch, pickReq, toolNote)
+}
+
+// courierAsk starts a site's courier on an ask's prompt and answers the ask with it: its `done` comes to the caller.
+func (d *Daemon) courierAsk(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, body, top string, w *webappRecipe, deep bool, pk webappPickReq, toolNote string) (*connect.Response[v1.AskResponse], error) {
+	res, note, err := d.startCourier(ctx, actor, m.Meta, top, m.Slug, w, body, deep, "", pk)
 	if err != nil {
 		return nil, err
 	}
@@ -668,12 +691,51 @@ func (d *Daemon) askWebapp(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	return connect.NewResponse(out), nil
 }
 
+// webappSecretRefusal is why a prompt may not go to a web app ("" when it may): the daemon's secret finder (the one the
+// knowledge scan uses) found what looks like a secret in it. It names the kind and the line, never the value; the
+// caller's ask goes to a CLI instead, which the user's own pools serve.
+func webappSecretRefusal(text string) string {
+	found := findSecrets(text)
+	if len(found) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("the prompt holds what looks like a %s (line %d): a web app never gets it", found[0].kind, found[0].line)
+}
+
+// webappCandidates are the web apps that may take a kind of work in this repo's ranking: each site that is on, lists
+// the job in its recipe, is not refused (held, its repo kept from a training site, its couriers at the cap), and whose
+// best live model for the job is not held. One candidate per site, under the pseudo-CLI `webapp`, so the ranking
+// treats the app like any pool: its rating, its cost, its order against the CLIs.
+func (d *Daemon) webappCandidates(r store.Reader, job routing.Kind, repo string, ln lean) []routing.Candidate {
+	var out []routing.Candidate
+	now := d.nowTime()
+	for _, w := range d.webappSites(r) {
+		if w.Picker != "models" || !slices.Contains(w.Jobs, string(job)) || d.webappRefusal(r, w, repo, now) != "" {
+			continue
+		}
+		// A routed research ask is a chat with the app's Search tool: the recipe must offer it, and it must not be held.
+		if _, ok := w.tool(toolSearch); !ok || d.webappToolHeld(r, w.Name, toolSearch, now).After(now) {
+			continue
+		}
+		choices, _, err := d.webappChoices(r, w, webappRank{Job: string(job), Band: ln.band, Pace: ln.pace})
+		if err != nil || len(choices) == 0 || choices[0].Held {
+			continue
+		}
+		c := choices[0]
+		out = append(out, routing.Candidate{CLI: webappPickCLI, Model: w.Name, ID: c.Label, Family: c.Family,
+			Rating: c.Level, Effort: c.Effort, Free: c.CostKnown && c.Amount == 0, Pool: routing.Normal,
+			Cost: c.Amount, CostKnown: c.CostKnown, Discount: 1, CostNote: c.Cost,
+			Prefer: c.Prefer, Order: c.Order, Breadth: c.Breadth})
+	}
+	return out
+}
+
 // webappFallback runs the ask on a fresh researcher instead, saying why the site was not used.
 func (d *Daemon) webappFallback(ctx context.Context, m *v1.AskRequest, body, why string) (*connect.Response[v1.AskResponse], error) {
 	m2 := proto.Clone(m).(*v1.AskRequest)
 	m2.Webapp, m2.DeepResearch, m2.Research = "", false, true
-	m2.Model, m2.Effort, m2.Job = "", "", "" // they steered the app's picker, not a researcher's CLI
-	res, err := d.askFresh(ctx, m2, body, true)
+	m2.Model, m2.Effort, m2.Job = "", "", ""                   // they steered the app's picker, not a researcher's CLI
+	res, err := d.askFresh(withoutWebApp(ctx), m2, body, true) // a refused site's question goes to a CLI, never back to an app
 	if err != nil {
 		return nil, err
 	}
@@ -828,6 +890,9 @@ func (d *Daemon) courierReview(ctx context.Context, actor *v1.Actor, meta *v1.Re
 	prompt := ask + material
 	if n := strings.TrimSpace(notes); n != "" {
 		prompt = ask + "\n\nThe author's notes: " + n + material
+	}
+	if why := webappSecretRefusal(prompt); why != "" {
+		return w.Label + " not used: " + why, nil
 	}
 	ag, note, err := d.startCourier(ctx, actor, subMeta(meta, "webapp-review"), top, slug, w, prompt, false,
 		researchAbout(fmt.Sprintf("%s courier: review of PR #%d", w.Label, pr.Number)), webappPickReq{Job: "review", Size: size, Tool: use})

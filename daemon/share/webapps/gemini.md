@@ -9,6 +9,8 @@ trains: true
 default_hold: 5h
 picker: models
 plan: agy
+jobs:
+  - research
 limit_text:
   - reached your limit
   - limit for chats

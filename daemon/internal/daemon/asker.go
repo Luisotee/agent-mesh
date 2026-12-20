@@ -21,12 +21,6 @@ func (d *Daemon) askerChoiceNote(ctx context.Context, r store.Reader, role, runI
 	return d.askerChoiceInNote(ctx, r, role, runID, repo, only, effort, what, skip, lean{}, "")
 }
 
-// askerChoiceFor is askerChoiceNote for a judge: authorFamily (the family of the model whose work is judged, "" for
-// none) puts a model of another family first among those that fit as well.
-func (d *Daemon) askerChoiceFor(ctx context.Context, r store.Reader, role, runID, repo, only, effort, what, authorFamily string) (kind, model, eff, note, account string, err error) {
-	return d.askerChoiceInNote(ctx, r, role, runID, repo, only, effort, what, nil, lean{}, authorFamily)
-}
-
 // askerChoiceInNote is the first catalog-ranked candidate for the role (or, with `roles.<role>.kinds` pinned or a
 // CLI named, the first of those CLIs) that is installed, allowed for the repo and has a model with quota left, at
 // the role's effort (an effort the ask names wins). A CLI that can't take it is skipped and the reason kept, so the
@@ -57,6 +51,7 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 		return out, invalid("effort %q: one of %s", effort, strings.Join(settings.Efforts, ", "))
 	}
 	job := routing.Job{Kind: roleCatalogKind(role), Level: roleDefaultLevel(role), AuthorFamily: authorFamily}
+	web := ln.web // a web app may take this ask (kept past leanOr, which fills a zero lean)
 	askJob := offJob(role)
 	if role == "understand" || role == "researcher" {
 		askJob = "research"
@@ -76,7 +71,11 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 	}
 	// Ranked catalog candidates across the CLIs in play, each already filtered (installed, plan jobs,
 	// acceptance rules, the Go allowlist, the repo's free rule, quota has room right now).
-	ranked, notes := d.rankedCandidates(ctx, r, job, only, repo, ln)
+	var webCands []routing.Candidate
+	if web && only == "" && job.Kind == routing.Research && role == "researcher" {
+		webCands = d.webappCandidates(r, job.Kind, repo, ln)
+	}
+	ranked, notes := d.rankedCandidatesWith(ctx, r, job, only, repo, ln, webCands)
 	var why []string
 	why = append(why, notes...)
 	// out.Why is the walk's own reasons (a CLI or model passed over), not the catalog's skip notes before it.
@@ -127,6 +126,12 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 		out.Ranked = only == ""
 		for _, c := range ranked {
 			walk(c.CLI, c.ID)
+			if c.CLI == webappPickCLI {
+				// A web app that ranks first takes the ask: the caller starts its courier with the site in Kind's place.
+				out.Kind, out.Model, out.Effort, out.Ranked, out.Why = webappPickCLI, c.Model, c.Effort, true, walkWhy(why)
+				out.Note = c.CostNote
+				return out, nil
+			}
 			if off, reason := d.kindFiltered(r, c.CLI, askJob); off && only == "" {
 				// A CLI turned off for this job is skipped for a default pick (never lock out:
 				// if every candidate is off, the walk below still runs it).

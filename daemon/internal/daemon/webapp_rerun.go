@@ -1,0 +1,172 @@
+package daemon
+
+import (
+	"context"
+	"path/filepath"
+	"strings"
+
+	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/store"
+)
+
+// noWebAppKey marks a context whose ask may not take a web app: the re-run of an ask whose courier failed.
+type noWebAppKey struct{}
+
+// withoutWebApp is ctx for an ask that must not go to a web app again.
+func withoutWebApp(ctx context.Context) context.Context {
+	return context.WithValue(ctx, noWebAppKey{}, true)
+}
+
+// noWebApp reports whether ctx forbids a web app for its ask.
+func noWebApp(ctx context.Context) bool {
+	v, _ := ctx.Value(noWebAppKey{}).(bool)
+	return v
+}
+
+// needsLocalAccess is the marker a courier's answer carries, at the start of a line, when the question needs this
+// machine: the recipe's instruction asks for it, and the courier's own done carries it back.
+const needsLocalAccess = "NEEDS LOCAL ACCESS:"
+
+// answerNeedsLocal is whether a courier's done body opens a line with the marker (page text quoting it does not count
+// when it sits mid-line).
+func answerNeedsLocal(body string) bool {
+	for _, line := range strings.Split(body, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), needsLocalAccess) {
+			return true
+		}
+	}
+	return false
+}
+
+// markRouted records a courier this daemon started for a routed research ask: only those are re-run (an explicit
+// second opinion or a file-tool ask is the caller's own, and a courier from before this daemon's start is not re-run).
+func (d *Daemon) markRouted(id string) {
+	d.rerunMu.Lock()
+	defer d.rerunMu.Unlock()
+	if d.routedCours == nil {
+		d.routedCours = map[string]bool{}
+	}
+	d.routedCours[id] = true
+}
+
+// routedCourier is whether a courier is one of this daemon's routed research couriers.
+func (d *Daemon) routedCourier(id string) bool {
+	d.rerunMu.Lock()
+	defer d.rerunMu.Unlock()
+	return d.routedCours[id]
+}
+
+// courierFailure says why a courier's answer is not usable: it failed, it exited with no answer, or its answer says the
+// question needs this machine. "" when its answer stands (or it is still at work, or it is not a courier).
+func courierFailure(r store.Reader, a *v1.Agent) string {
+	if !isCourier(a) {
+		return ""
+	}
+	report, err := lastReport(r, a)
+	if err == nil && report != nil {
+		switch report.Type {
+		case v1.MessageType_MESSAGE_TYPE_FAILED:
+			return "failed: " + firstLine(report.Body)
+		case v1.MessageType_MESSAGE_TYPE_DONE:
+			if answerNeedsLocal(report.Body) {
+				return "the app said the question needs this machine"
+			}
+			return ""
+		}
+	}
+	if a.State == v1.AgentState_AGENT_STATE_EXITED || a.State == v1.AgentState_AGENT_STATE_ERROR {
+		return "exited with no answer"
+	}
+	return ""
+}
+
+// rerunFailedCouriers is the periodic pass beside the review passes: a courier whose answer failed, never came, or said
+// the question needs this machine has its ask run again on the CLIs (the app is not a candidate for the re-run), once.
+// The caller gets the re-run's answer in the ask it already made; nothing is sent twice for the same courier.
+func (d *Daemon) rerunFailedCouriers(ctx context.Context) {
+	r := d.store.Read(ctx)
+	all, err := r.AllAgents()
+	if err != nil {
+		return
+	}
+	for _, a := range all {
+		if !d.routedCourier(a.Id) {
+			continue
+		}
+		why := courierFailure(r, a)
+		if why == "" {
+			continue
+		}
+		if d.courierRerun(r, a) || !d.rerunTry(a.Id) {
+			continue // already re-run, or tried once in this daemon's life
+		}
+		ask := courierAskOf(r, a)
+		if ask == nil {
+			continue
+		}
+		caller, err := d.getAgent(r, ask.CallerId)
+		if err != nil || stopped(caller) || caller.State == v1.AgentState_AGENT_STATE_ERROR {
+			continue // its answer would reach nobody
+		}
+		actor := &v1.Actor{Class: ClassOf(caller.Role), Id: caller.Id, Name: caller.Name, RunId: caller.RunId}
+		actx := auth.WithActor(withoutWebApp(ctx), actor)
+		m := &v1.AskRequest{Repo: ask.Repo, Slug: rerunSlug(a)}
+		res, err := d.askFresh(actx, m, ask.Body, true)
+		if err != nil {
+			d.log.Warn("re-running a web app question on a CLI", "courier", a.Name, "why", why, "err", err)
+			continue
+		}
+		d.log.Info("web app question re-run on a CLI", "courier", a.Name, "why", why, "agents", len(res.Msg.Agents))
+	}
+}
+
+// courierAskOf is the ask a courier answers: the one whose first member it is.
+func courierAskOf(r store.Reader, a *v1.Agent) *v1.Ask {
+	asks, err := r.RunAsks(a.RunId)
+	if err != nil {
+		return nil
+	}
+	for _, k := range asks {
+		if len(k.Members) > 0 && k.Members[0].AgentId == a.Id {
+			return k
+		}
+	}
+	return nil
+}
+
+// rerunSlug is the slug of a courier's re-run: short (a slug is 40 characters at most) and fixed for the courier.
+func rerunSlug(a *v1.Agent) string {
+	return "rerun-" + strings.ToLower(a.Id)
+}
+
+// rerunTry records one attempt at a courier's re-run and reports whether this is the first: a re-run that fails is not
+// tried again on the next pass.
+func (d *Daemon) rerunTry(courierID string) bool {
+	d.rerunMu.Lock()
+	defer d.rerunMu.Unlock()
+	if d.rerunTried == nil {
+		d.rerunTried = map[string]bool{}
+	}
+	if d.rerunTried[courierID] {
+		return false
+	}
+	d.rerunTried[courierID] = true
+	return true
+}
+
+// courierRerun is whether a courier's question was already re-run in its run: an agent named for the re-run exists.
+func (d *Daemon) courierRerun(r store.Reader, a *v1.Agent) bool {
+	base := filepath.Base(a.Repo)
+	prefix := base + "-" + rerunSlug(a)
+	all, err := r.AllAgents()
+	if err != nil {
+		return true // cannot tell: do not re-run
+	}
+	for _, o := range all {
+		if o.RunId == a.RunId && strings.HasPrefix(o.Name, prefix) {
+			return true
+		}
+	}
+	return false
+}

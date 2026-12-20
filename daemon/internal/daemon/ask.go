@@ -313,8 +313,36 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 			if ferr != nil {
 				return nil, ferr
 			}
-			if kind, model, effort, _, account, err = d.askerChoiceFor(ctx, r, roleForPick, actor.RunId, top, only, m.Effort, roleLabel, family); err != nil {
+			// A root or worker may have a web app take research (its courier reads the user's browser; the fenced
+			// classes never get one).
+			// A prompt that looks like it holds a secret never goes to a web app: a CLI takes it.
+			secretNote := webappSecretRefusal(body)
+			ln := lean{web: research && secretNote == "" && !noWebApp(ctx) && (actor.Class == v1.ActorClass_ACTOR_CLASS_ROOT || actor.Class == v1.ActorClass_ACTOR_CLASS_WORKER)}
+			if kind, model, effort, _, account, err = d.askerChoiceInNote(ctx, r, roleForPick, actor.RunId, top, only, m.Effort, roleLabel, nil, ln, family); err != nil {
 				return nil, err
+			}
+			if kind == webappPickCLI {
+				// The app took it: a chat with the app's Search tool, its model picked for research (Deep Research only when the
+				// caller asks for it, `askWebapp`). A courier that cannot start takes the question on the CLIs instead.
+				w, err := d.webappOn(r, model)
+				if err != nil {
+					return nil, err
+				}
+				pk := webappPickReq{Job: "research"}
+				var toolNote string
+				if u, why := d.webappToolFor(ctx, r, w, top, toolSearch); u != nil {
+					pk.Tool = u
+				} else {
+					toolNote = why + ": the chat answer went without it"
+				}
+				res, cerr := d.courierAsk(ctx, actor, m, body, top, w, false, pk, toolNote)
+				if cerr != nil {
+					return d.askFresh(withoutWebApp(ctx), m, body, research)
+				}
+				if len(res.Msg.Agents) > 0 {
+					d.markRouted(res.Msg.Agents[0].Id)
+				}
+				return res, nil
 			}
 		}
 		d.warmOpenCodeModels(ctx, orClaude(kind))
@@ -341,6 +369,10 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 	out := &v1.AskResponse{Agents: []*v1.Agent{res.Msg.Agent}}
 	out.Mode, out.ModeSource = d.modeFor(d.store.Read(ctx), actor.RunId, top)
 	out.Ask = d.storeQuestion(ctx, actor, m, body, res.Msg.Agent, "fresh", research)
+	if note := webappSecretRefusal(body); note != "" && research && m.Kind == "" && len(d.webappSites(d.store.Read(ctx))) > 0 && !noWebApp(ctx) &&
+		(actor.Class == v1.ActorClass_ACTOR_CLASS_ROOT || actor.Class == v1.ActorClass_ACTOR_CLASS_WORKER) {
+		out.Notes = append(out.Notes, "web app not used: "+note) // only when a site could have taken the ask
+	}
 	if m.Kind != "" || m.Model != "" || m.Tier != "" || m.Profile != "" || m.Effort != "" {
 		out.DefaultKind, out.DefaultModel, out.DefaultEffort, out.DefaultReason = d.defaultFor(ctx, d.store.Read(ctx), roleForPick, "", "", "", actor.RunId, top)
 	}
@@ -733,6 +765,10 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 			d.log.Error("stopping a reviewer whose ask was refused", "agent", res.Msg.Agent.Name, "err", serr)
 		}
 		return nil, err
+	}
+	if !sec && m.Since == "" {
+		// A single reviewer's first look at a PR gets the web app's reviewer too (`webapps.review`), as a round does.
+		d.autoCourierReview(ctx, actor, m, top, pr, out)
 	}
 	return connect.NewResponse(out), nil
 }

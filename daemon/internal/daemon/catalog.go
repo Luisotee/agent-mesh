@@ -607,6 +607,12 @@ func (d *Daemon) kindListed(r store.Reader, key string, kind routing.Kind) bool 
 // rankedCandidates builds the catalog candidates for job and ranks them (the engine's order), a model in its peak
 // window behind the others.
 func (d *Daemon) rankedCandidates(ctx context.Context, r store.Reader, job routing.Job, kindNarrow, repo string, ln lean) ([]routing.Candidate, []string) {
+	return d.rankedCandidatesWith(ctx, r, job, kindNarrow, repo, ln, nil)
+}
+
+// rankedCandidatesWith is rankedCandidates with extra candidates (a web app's, `webappCandidates`) ranked beside the
+// catalog's CLI routes by the same rules.
+func (d *Daemon) rankedCandidatesWith(ctx context.Context, r store.Reader, job routing.Job, kindNarrow, repo string, ln lean, extra []routing.Candidate) ([]routing.Candidate, []string) {
 	if job.Pace == "" {
 		job.Pace = ln.pace
 	}
@@ -637,6 +643,7 @@ func (d *Daemon) rankedCandidates(ctx context.Context, r store.Reader, job routi
 		}
 	}
 	cands, notes := d.candidates(ctx, r, job, kindNarrow, repo, job.Level.String())
+	cands = append(cands, extra...)
 	ranked, rnotes := routing.Rank(job, cands)
 	ranked = offPeakFirst(d, r, ranked, func(c routing.Candidate) (string, string) { return c.CLI, c.ID })
 	return ranked, append(notes, rnotes...)

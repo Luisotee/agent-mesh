@@ -16,6 +16,7 @@ import (
 const (
 	toolImportCode   = "import-code"
 	toolDeepResearch = "deep-research"
+	toolSearch       = "search"
 )
 
 // webappTool is one of a site's own tools as its recipe declares it (front matter `tools`): what a caller passes, the
