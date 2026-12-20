@@ -43,7 +43,7 @@ read-only asker on a CLI, or the app's courier (a plain chat, no tool) when the 
 **Routing.** A root's or worker's research ask ranks the app beside the CLIs by the same rules as any pool (the job's
 level, the mode, the pace, cost, holds): when the app ranks first, the ask starts a courier for a chat with the app's
 Search tool (seconds to a minute), with its model picked for research, and the answer comes as its `done`. Deep Research
-(25 to 40 minutes live, its own small daily quota) runs only when the caller asks for it (`--deep-research`); a routed
+(25 to 40 minutes live, its own small daily quota) runs only when the caller asks for it (`--deep-research`), with the router's research pick at the strong tier set by the courier, as on any run; a routed
 ask is never a Deep Research run. A site whose recipe lacks the Search tool, or holds it, is not a candidate, nor is a
 site held, so the CLIs take the ask (a site has no cap of its own unless `webapps.parallel` sets one; the host's agent cap and
 memory floor bound its couriers with the rest). When a courier cannot start for want of room (the agent cap or the memory floor) or the site's own cap is full, a `patient` ask is queued for the app: it starts the courier when a slot frees (up to
