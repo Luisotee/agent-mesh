@@ -63,10 +63,7 @@ func (d *Daemon) localHoldDraining(engine string) string {
 
 // holdAbout is the line every refusal, `mesh brief` and `--check` show for a hold.
 func (d *Daemon) holdAbout(h store.LocalHold) string {
-	s := fmt.Sprintf("%s held by %s", h.Engine, h.Holder)
-	if h.Why != "" {
-		s += " for " + h.Why
-	}
+	s := fmt.Sprintf("%s held by %s (hold %s)", h.Engine, h.Holder, h.ID) // never the holder's `why`: other runs read this line
 	s += " since " + h.Since.Local().Format("15:04")
 	if h.PID > 0 {
 		state := "alive"
@@ -439,11 +436,8 @@ func (d *Daemon) endLocalHold(ctx context.Context, h store.LocalHold, reason str
 	if rest, _ := r.ActiveLocalHolds(h.Engine); len(rest) > 0 {
 		return 0, nil // still held by another: the last one's end tells them
 	}
-	d.pokeLocal() // the probe sees it turned on and delivers the doorbells that waited (deliverLocal)
-	text := fmt.Sprintf("[mesh] local engine %s is free: the GPU hold by %s", h.Engine, h.Holder)
-	if h.Why != "" {
-		text += " for " + h.Why
-	}
+	d.pokeLocal()                                                                                 // the probe sees it turned on and delivers the doorbells that waited (deliverLocal)
+	text := fmt.Sprintf("[mesh] local engine %s is free: the GPU hold by %s", h.Engine, h.Holder) // no `why`: other runs read it
 	text += " ended (" + reason + "). Spawns and picks may use it again; it starts when work needs it."
 	targets := map[string]bool{}
 	var told []*v1.Message

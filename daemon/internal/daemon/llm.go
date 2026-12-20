@@ -323,8 +323,8 @@ func (d *Daemon) resolveLLMCall(ctx context.Context, m *v1.CompleteRequest) (*ll
 // oneShotQuota says why a model can't take a call now on its CLI's default login ("" when it can): one-shot calls run
 // on each CLI's default login, so its holds and reserves are the ones checked, after modelsWithQuota's own filters.
 func (d *Daemon) oneShotQuota(r store.Reader, c *llmCall, kind, model, effort string) string {
-	if !c.trusted && (kind == codex.Kind || kind == cursor.Kind) {
-		return "its CLI can read this host's files in a one-shot turn, so only a device or a root may call it"
+	if !c.trusted && (kind == codex.Kind || kind == cursor.Kind || kind == agy.Kind) {
+		return "its CLI may read this host's files in a one-shot turn (agy: not verified live), so only a device or a root may call it"
 	}
 	if len(d.modelsWithQuota(r, kind, effort, []string{model}, c.runID, c.pace)) == 0 {
 		return "held or at its limit"
