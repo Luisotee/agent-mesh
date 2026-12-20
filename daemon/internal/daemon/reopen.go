@@ -1068,11 +1068,13 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		}
 		deny := adapter.ReadOnly(a.Role) // the planning reason goes; a read-only role keeps its list
 		cm, ce, cd := target(a)
-		// A Claude planner goes on in a relaunch: its plan mode is Claude Code's own, set at its launch or entered by
-		// itself (the deny list may be off), and only a new process leaves it for sure. A relaunch that the same
-		// model and effort would not otherwise need was not requested before, so the approval left the worker in plan mode.
-		claudePlanner := executes && a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING && a.Kind == claude.Kind && a.Role == v1.AgentRole_AGENT_ROLE_WORKER && !a.Plain
-		reopen := wakes || claudePlanner || model != cm || effort != ce || deny != cd
+		// A planner whose CLI's plan mode is set at its launch (Claude's own plan mode, always, since it can be entered by
+		// the worker itself; opencode's plan agent and agy's `--mode plan` when `plan_mode.<kind>` is on) goes on in a
+		// relaunch: only a new process leaves that mode for sure. A CLI whose planning is only the deny list (codex,
+		// cursor) is covered by the deny change above.
+		launchPlanned := executes && a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING && a.Role == v1.AgentRole_AGENT_ROLE_WORKER && !a.Plain &&
+			(a.Kind == claude.Kind || d.planModeFor(tx.Reader, a.Kind))
+		reopen := wakes || launchPlanned || model != cm || effort != ce || deny != cd
 		if reopen && a.SessionId == "" {
 			return failedPrecondition("%s's conversation id is not known yet, so it can't be reopened on its "+
 				"execution model: approve it again once it has started", a.Name)
