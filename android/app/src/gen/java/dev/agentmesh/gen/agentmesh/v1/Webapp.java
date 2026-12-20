@@ -26,6 +26,8 @@ public  final class Webapp extends
     features_ = emptyProtobufList();
     tools_ = emptyProtobufList();
     holds_ = emptyProtobufList();
+    quota_ = emptyProtobufList();
+    quotaWhy_ = "";
   }
   private int bitField0_;
   public static final int SITE_FIELD_NUMBER = 1;
@@ -857,6 +859,278 @@ public  final class Webapp extends
   private void removeHolds(int index) {
     ensureHoldsIsMutable();
     holds_.remove(index);
+  }
+
+  public static final int QUOTA_FIELD_NUMBER = 13;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.WebappWindow> quota_;
+  /**
+   * <pre>
+   * The site's own meter, read from its page (the recipe's `usage`): one window per quota window the page shows, as read.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappWindow quota = 13 [json_name = "quota"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.WebappWindow> getQuotaList() {
+    return quota_;
+  }
+  /**
+   * <pre>
+   * The site's own meter, read from its page (the recipe's `usage`): one window per quota window the page shows, as read.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappWindow quota = 13 [json_name = "quota"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.WebappWindowOrBuilder> 
+      getQuotaOrBuilderList() {
+    return quota_;
+  }
+  /**
+   * <pre>
+   * The site's own meter, read from its page (the recipe's `usage`): one window per quota window the page shows, as read.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappWindow quota = 13 [json_name = "quota"];</code>
+   */
+  @java.lang.Override
+  public int getQuotaCount() {
+    return quota_.size();
+  }
+  /**
+   * <pre>
+   * The site's own meter, read from its page (the recipe's `usage`): one window per quota window the page shows, as read.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappWindow quota = 13 [json_name = "quota"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.WebappWindow getQuota(int index) {
+    return quota_.get(index);
+  }
+  /**
+   * <pre>
+   * The site's own meter, read from its page (the recipe's `usage`): one window per quota window the page shows, as read.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappWindow quota = 13 [json_name = "quota"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.WebappWindowOrBuilder getQuotaOrBuilder(
+      int index) {
+    return quota_.get(index);
+  }
+  private void ensureQuotaIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.WebappWindow> tmp = quota_;
+    if (!tmp.isModifiable()) {
+      quota_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * The site's own meter, read from its page (the recipe's `usage`): one window per quota window the page shows, as read.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappWindow quota = 13 [json_name = "quota"];</code>
+   */
+  private void setQuota(
+      int index, dev.agentmesh.gen.agentmesh.v1.WebappWindow value) {
+    java.util.Objects.requireNonNull(value);
+    ensureQuotaIsMutable();
+    quota_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The site's own meter, read from its page (the recipe's `usage`): one window per quota window the page shows, as read.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappWindow quota = 13 [json_name = "quota"];</code>
+   */
+  private void addQuota(dev.agentmesh.gen.agentmesh.v1.WebappWindow value) {
+    java.util.Objects.requireNonNull(value);
+    ensureQuotaIsMutable();
+    quota_.add(value);
+  }
+  /**
+   * <pre>
+   * The site's own meter, read from its page (the recipe's `usage`): one window per quota window the page shows, as read.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappWindow quota = 13 [json_name = "quota"];</code>
+   */
+  private void addQuota(
+      int index, dev.agentmesh.gen.agentmesh.v1.WebappWindow value) {
+    java.util.Objects.requireNonNull(value);
+    ensureQuotaIsMutable();
+    quota_.add(index, value);
+  }
+  /**
+   * <pre>
+   * The site's own meter, read from its page (the recipe's `usage`): one window per quota window the page shows, as read.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappWindow quota = 13 [json_name = "quota"];</code>
+   */
+  private void addAllQuota(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.WebappWindow> values) {
+    ensureQuotaIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, quota_);
+  }
+  /**
+   * <pre>
+   * The site's own meter, read from its page (the recipe's `usage`): one window per quota window the page shows, as read.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappWindow quota = 13 [json_name = "quota"];</code>
+   */
+  private void clearQuota() {
+    quota_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The site's own meter, read from its page (the recipe's `usage`): one window per quota window the page shows, as read.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappWindow quota = 13 [json_name = "quota"];</code>
+   */
+  private void removeQuota(int index) {
+    ensureQuotaIsMutable();
+    quota_.remove(index);
+  }
+
+  public static final int QUOTA_WHY_FIELD_NUMBER = 15;
+  private java.lang.String quotaWhy_;
+  /**
+   * <pre>
+   * Why there is no reading (the page says none, or the read failed), or empty when there are windows.
+   * </pre>
+   *
+   * <code>string quota_why = 15 [json_name = "quotaWhy"];</code>
+   * @return The quotaWhy.
+   */
+  @java.lang.Override
+  public java.lang.String getQuotaWhy() {
+    return quotaWhy_;
+  }
+  /**
+   * <pre>
+   * Why there is no reading (the page says none, or the read failed), or empty when there are windows.
+   * </pre>
+   *
+   * <code>string quota_why = 15 [json_name = "quotaWhy"];</code>
+   * @return The bytes for quotaWhy.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getQuotaWhyBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(quotaWhy_);
+  }
+  /**
+   * <pre>
+   * Why there is no reading (the page says none, or the read failed), or empty when there are windows.
+   * </pre>
+   *
+   * <code>string quota_why = 15 [json_name = "quotaWhy"];</code>
+   * @param value The quotaWhy to set.
+   */
+  private void setQuotaWhy(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    quotaWhy_ = value;
+  }
+  /**
+   * <pre>
+   * Why there is no reading (the page says none, or the read failed), or empty when there are windows.
+   * </pre>
+   *
+   * <code>string quota_why = 15 [json_name = "quotaWhy"];</code>
+   */
+  private void clearQuotaWhy() {
+
+    quotaWhy_ = getDefaultInstance().getQuotaWhy();
+  }
+  /**
+   * <pre>
+   * Why there is no reading (the page says none, or the read failed), or empty when there are windows.
+   * </pre>
+   *
+   * <code>string quota_why = 15 [json_name = "quotaWhy"];</code>
+   * @param value The bytes for quotaWhy to set.
+   */
+  private void setQuotaWhyBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    quotaWhy_ = value.toStringUtf8();
+
+  }
+
+  public static final int OUTCOMES_FIELD_NUMBER = 14;
+  private dev.agentmesh.gen.agentmesh.v1.WebappOutcomes outcomes_;
+  /**
+   * <pre>
+   * What became of the site's answers in the last week: a courier's first `done` after it started is its answer.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.WebappOutcomes outcomes = 14 [json_name = "outcomes"];</code>
+   */
+  @java.lang.Override
+  public boolean hasOutcomes() {
+    return ((bitField0_ & 0x00000002) != 0);
+  }
+  /**
+   * <pre>
+   * What became of the site's answers in the last week: a courier's first `done` after it started is its answer.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.WebappOutcomes outcomes = 14 [json_name = "outcomes"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.WebappOutcomes getOutcomes() {
+    return outcomes_ == null ? dev.agentmesh.gen.agentmesh.v1.WebappOutcomes.getDefaultInstance() : outcomes_;
+  }
+  /**
+   * <pre>
+   * What became of the site's answers in the last week: a courier's first `done` after it started is its answer.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.WebappOutcomes outcomes = 14 [json_name = "outcomes"];</code>
+   */
+  private void setOutcomes(dev.agentmesh.gen.agentmesh.v1.WebappOutcomes value) {
+    java.util.Objects.requireNonNull(value);
+    outcomes_ = value;
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * What became of the site's answers in the last week: a courier's first `done` after it started is its answer.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.WebappOutcomes outcomes = 14 [json_name = "outcomes"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeOutcomes(dev.agentmesh.gen.agentmesh.v1.WebappOutcomes value) {
+    java.util.Objects.requireNonNull(value);
+    if (outcomes_ != null &&
+        outcomes_ != dev.agentmesh.gen.agentmesh.v1.WebappOutcomes.getDefaultInstance()) {
+      outcomes_ =
+        dev.agentmesh.gen.agentmesh.v1.WebappOutcomes.newBuilder(outcomes_).mergeFrom(value).buildPartial();
+    } else {
+      outcomes_ = value;
+    }
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * What became of the site's answers in the last week: a courier's first `done` after it started is its answer.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.WebappOutcomes outcomes = 14 [json_name = "outcomes"];</code>
+   */
+  private void clearOutcomes() {
+    outcomes_ = null;
+    bitField0_ = (bitField0_ & ~0x00000002);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Webapp parseFrom(
@@ -1835,6 +2109,296 @@ public  final class Webapp extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The site's own meter, read from its page (the recipe's `usage`): one window per quota window the page shows, as read.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappWindow quota = 13 [json_name = "quota"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.WebappWindow> getQuotaList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getQuotaList());
+    }
+    /**
+     * <pre>
+     * The site's own meter, read from its page (the recipe's `usage`): one window per quota window the page shows, as read.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappWindow quota = 13 [json_name = "quota"];</code>
+     */
+    @java.lang.Override
+    public int getQuotaCount() {
+      return instance.getQuotaCount();
+    }/**
+     * <pre>
+     * The site's own meter, read from its page (the recipe's `usage`): one window per quota window the page shows, as read.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappWindow quota = 13 [json_name = "quota"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.WebappWindow getQuota(int index) {
+      return instance.getQuota(index);
+    }
+    /**
+     * <pre>
+     * The site's own meter, read from its page (the recipe's `usage`): one window per quota window the page shows, as read.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappWindow quota = 13 [json_name = "quota"];</code>
+     */
+    public Builder setQuota(
+        int index, dev.agentmesh.gen.agentmesh.v1.WebappWindow value) {
+      copyOnWrite();
+      instance.setQuota(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The site's own meter, read from its page (the recipe's `usage`): one window per quota window the page shows, as read.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappWindow quota = 13 [json_name = "quota"];</code>
+     */
+    public Builder setQuota(
+        int index, dev.agentmesh.gen.agentmesh.v1.WebappWindow.Builder builderForValue) {
+      copyOnWrite();
+      instance.setQuota(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The site's own meter, read from its page (the recipe's `usage`): one window per quota window the page shows, as read.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappWindow quota = 13 [json_name = "quota"];</code>
+     */
+    public Builder addQuota(dev.agentmesh.gen.agentmesh.v1.WebappWindow value) {
+      copyOnWrite();
+      instance.addQuota(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The site's own meter, read from its page (the recipe's `usage`): one window per quota window the page shows, as read.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappWindow quota = 13 [json_name = "quota"];</code>
+     */
+    public Builder addQuota(
+        int index, dev.agentmesh.gen.agentmesh.v1.WebappWindow value) {
+      copyOnWrite();
+      instance.addQuota(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The site's own meter, read from its page (the recipe's `usage`): one window per quota window the page shows, as read.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappWindow quota = 13 [json_name = "quota"];</code>
+     */
+    public Builder addQuota(
+        dev.agentmesh.gen.agentmesh.v1.WebappWindow.Builder builderForValue) {
+      copyOnWrite();
+      instance.addQuota(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The site's own meter, read from its page (the recipe's `usage`): one window per quota window the page shows, as read.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappWindow quota = 13 [json_name = "quota"];</code>
+     */
+    public Builder addQuota(
+        int index, dev.agentmesh.gen.agentmesh.v1.WebappWindow.Builder builderForValue) {
+      copyOnWrite();
+      instance.addQuota(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The site's own meter, read from its page (the recipe's `usage`): one window per quota window the page shows, as read.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappWindow quota = 13 [json_name = "quota"];</code>
+     */
+    public Builder addAllQuota(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.WebappWindow> values) {
+      copyOnWrite();
+      instance.addAllQuota(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The site's own meter, read from its page (the recipe's `usage`): one window per quota window the page shows, as read.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappWindow quota = 13 [json_name = "quota"];</code>
+     */
+    public Builder clearQuota() {
+      copyOnWrite();
+      instance.clearQuota();
+      return this;
+    }
+    /**
+     * <pre>
+     * The site's own meter, read from its page (the recipe's `usage`): one window per quota window the page shows, as read.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappWindow quota = 13 [json_name = "quota"];</code>
+     */
+    public Builder removeQuota(int index) {
+      copyOnWrite();
+      instance.removeQuota(index);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Why there is no reading (the page says none, or the read failed), or empty when there are windows.
+     * </pre>
+     *
+     * <code>string quota_why = 15 [json_name = "quotaWhy"];</code>
+     * @return The quotaWhy.
+     */
+    @java.lang.Override
+    public java.lang.String getQuotaWhy() {
+      return instance.getQuotaWhy();
+    }
+    /**
+     * <pre>
+     * Why there is no reading (the page says none, or the read failed), or empty when there are windows.
+     * </pre>
+     *
+     * <code>string quota_why = 15 [json_name = "quotaWhy"];</code>
+     * @return The bytes for quotaWhy.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getQuotaWhyBytes() {
+      return instance.getQuotaWhyBytes();
+    }
+    /**
+     * <pre>
+     * Why there is no reading (the page says none, or the read failed), or empty when there are windows.
+     * </pre>
+     *
+     * <code>string quota_why = 15 [json_name = "quotaWhy"];</code>
+     * @param value The quotaWhy to set.
+     * @return This builder for chaining.
+     */
+    public Builder setQuotaWhy(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setQuotaWhy(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Why there is no reading (the page says none, or the read failed), or empty when there are windows.
+     * </pre>
+     *
+     * <code>string quota_why = 15 [json_name = "quotaWhy"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearQuotaWhy() {
+      copyOnWrite();
+      instance.clearQuotaWhy();
+      return this;
+    }
+    /**
+     * <pre>
+     * Why there is no reading (the page says none, or the read failed), or empty when there are windows.
+     * </pre>
+     *
+     * <code>string quota_why = 15 [json_name = "quotaWhy"];</code>
+     * @param value The bytes for quotaWhy to set.
+     * @return This builder for chaining.
+     */
+    public Builder setQuotaWhyBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setQuotaWhyBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * What became of the site's answers in the last week: a courier's first `done` after it started is its answer.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.WebappOutcomes outcomes = 14 [json_name = "outcomes"];</code>
+     */
+    @java.lang.Override
+    public boolean hasOutcomes() {
+      return instance.hasOutcomes();
+    }
+    /**
+     * <pre>
+     * What became of the site's answers in the last week: a courier's first `done` after it started is its answer.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.WebappOutcomes outcomes = 14 [json_name = "outcomes"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.WebappOutcomes getOutcomes() {
+      return instance.getOutcomes();
+    }
+    /**
+     * <pre>
+     * What became of the site's answers in the last week: a courier's first `done` after it started is its answer.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.WebappOutcomes outcomes = 14 [json_name = "outcomes"];</code>
+     */
+    public Builder setOutcomes(dev.agentmesh.gen.agentmesh.v1.WebappOutcomes value) {
+      copyOnWrite();
+      instance.setOutcomes(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * What became of the site's answers in the last week: a courier's first `done` after it started is its answer.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.WebappOutcomes outcomes = 14 [json_name = "outcomes"];</code>
+     */
+    public Builder setOutcomes(
+        dev.agentmesh.gen.agentmesh.v1.WebappOutcomes.Builder builderForValue) {
+      copyOnWrite();
+      instance.setOutcomes(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * What became of the site's answers in the last week: a courier's first `done` after it started is its answer.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.WebappOutcomes outcomes = 14 [json_name = "outcomes"];</code>
+     */
+    public Builder mergeOutcomes(dev.agentmesh.gen.agentmesh.v1.WebappOutcomes value) {
+      copyOnWrite();
+      instance.mergeOutcomes(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What became of the site's answers in the last week: a courier's first `done` after it started is its answer.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.WebappOutcomes outcomes = 14 [json_name = "outcomes"];</code>
+     */
+    public Builder clearOutcomes() {  copyOnWrite();
+      instance.clearOutcomes();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Webapp)
   }
   @java.lang.Override
@@ -1866,11 +2430,15 @@ public  final class Webapp extends
             dev.agentmesh.gen.agentmesh.v1.WebappTool.class,
             "holds_",
             dev.agentmesh.gen.agentmesh.v1.WebappHold.class,
+            "quota_",
+            dev.agentmesh.gen.agentmesh.v1.WebappWindow.class,
+            "outcomes_",
+            "quotaWhy_",
           };
           java.lang.String info =
-              "\u0000\f\u0000\u0001\u0001\f\f\u0000\u0003\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
-              "\u0004\u0007\u0005\u1009\u0000\u0006\u0208\u0007\u0004\b\u0004\t\u021a\n\u0007\u000b" +
-              "\u001b\f\u001b";
+              "\u0000\u000f\u0000\u0001\u0001\u000f\u000f\u0000\u0004\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0208\u0004\u0007\u0005\u1009\u0000\u0006\u0208\u0007\u0004\b\u0004\t\u021a" +
+              "\n\u0007\u000b\u001b\f\u001b\r\u001b\u000e\u1009\u0001\u000f\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

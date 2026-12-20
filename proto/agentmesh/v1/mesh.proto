@@ -4931,6 +4931,33 @@ message Webapp {
   repeated WebappTool tools = 11;
   // The tools and the models of the app held now, each with its end and the page's words (empty when none).
   repeated WebappHold holds = 12;
+  // The site's own meter, read from its page (the recipe's `usage`): one window per quota window the page shows, as read.
+  repeated WebappWindow quota = 13;
+  // Why there is no reading (the page says none, or the read failed), or empty when there are windows.
+  string quota_why = 15;
+  // What became of the site's answers in the last week: a courier's first `done` after it started is its answer.
+  WebappOutcomes outcomes = 14;
+}
+
+// WebappWindow is one quota window of a site's own meter as its page shows it, with when it was read.
+message WebappWindow {
+  string name = 1;
+  double used_percent = 2;
+  google.protobuf.Timestamp resets_at = 3;
+  string resets_text = 4;
+  google.protobuf.Timestamp read_at = 5;
+}
+
+// WebappOutcomes is what became of a site's answers in the last week: verdicts their reviewers recorded (and the
+// blocking findings among them), questions re-run on a CLI after the app failed or said it needs this machine, and
+// the same caller's CLI ask within an hour of an answer (`redone`: a heuristic, not a verdict; a re-routed answer is not
+// redone by its own re-run). An answer is a courier's first `done`.
+message WebappOutcomes {
+  int32 answers = 1;
+  int32 verdicts = 2;
+  int32 blocking = 3;
+  int32 rerouted = 4;
+  int32 redone = 5;
 }
 
 message WebappTool {

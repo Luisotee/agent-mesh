@@ -51,6 +51,10 @@ type webappRecipe struct {
 	Origins     []string `yaml:"origins"`
 	Trains      bool     `yaml:"trains"`
 	DefaultHold string   `yaml:"default_hold"`
+	// Usage is the page that shows the app's own meter (its quota windows, read read-only by the daemon), or `none` when the
+	// app shows none. UsageScript is the script in share/webapps that reads it; required with a URL.
+	Usage       string `yaml:"usage"`
+	UsageScript string `yaml:"usage_script"`
 	// Picker says whether the app lets the user choose its model: `models` (the recipe's "Model picker" step says how
 	// to use it, and the catalog's `webapps.<site>` entries say which models it offers) or `none` (the app has no
 	// choice: the courier leaves it alone). Every recipe states it.
@@ -121,6 +125,12 @@ func parseWebappRecipe(text string) (*webappRecipe, error) {
 	}
 	if w.Name == "" || w.URL == "" || len(w.Origins) == 0 {
 		return nil, fmt.Errorf("a recipe names its `name`, `url` and `origins`")
+	}
+	if w.Usage == "" {
+		return nil, fmt.Errorf("a recipe states its `usage`: the meter's page, or `none`")
+	}
+	if w.Usage != "none" && (!strings.HasPrefix(w.Usage, "https://") || w.UsageScript == "") {
+		return nil, fmt.Errorf("a recipe's `usage` is `none` or an https page with its `usage_script`")
 	}
 	if w.Picker != "models" && w.Picker != "none" {
 		return nil, fmt.Errorf("a recipe states its `picker`: `models` (the app has a model picker, described in a step of the recipe) or `none`")
@@ -464,6 +474,10 @@ func (d *Daemon) webappView(r store.Reader, w *webappRecipe) *v1.Webapp {
 		}
 	}
 	out.Holds = d.webappHolds(r, w, now)
+	rd := d.webappUsageRead(w)
+	out.Quota = webappQuotaView(rd, now)
+	out.QuotaWhy = rd.Why
+	out.Outcomes = d.webappOutcomes(r, w.Name, now)
 	return out
 }
 
@@ -743,6 +757,9 @@ func (d *Daemon) webappCandidates(r store.Reader, job routing.Kind, jobName, rep
 		if w.Picker != "models" || !slices.Contains(w.Jobs, jobName) || d.webappHoldOrRule(r, w, repo, now) != "" {
 			continue
 		}
+		if !d.webappUsageHold(r, d.webappUsageRead(w), now).IsZero() {
+			continue // the app's own meter is at its reserve until the window resets
+		}
 		// All the site's couriers out: a patient or normal ask stays a candidate and queues for a slot (askFresh); the others
 		// go to a CLI.
 		if d.webappCapFull(r, w) && d.webappWait(r, d.resolvePace(r, ln.pace)) <= 0 {
@@ -859,6 +876,13 @@ func (d *Daemon) startCourier(ctx context.Context, actor *v1.Actor, meta *v1.Req
 	if deep {
 		d.markCourierDeep(ctx, res.Msg.Agent.Id)
 	}
+	label, kind := w.Label, "chat"
+	if deep {
+		label, kind = webappDeepLabel, "deep"
+	} else if len(picks) > 0 {
+		label = picks[0].Label
+	}
+	d.recordWebappUse(ctx, store.WebappUse{Site: w.Name, Label: label, Kind: kind, RunID: actor.RunId, CallerID: actor.Id, AgentID: res.Msg.Agent.Id})
 	return res.Msg.Agent, fmt.Sprintf("%s courier %s started on %s (its prompt: %s)", w.Label, res.Msg.Agent.Name, res.Msg.Agent.Kind, file), nil
 }
 

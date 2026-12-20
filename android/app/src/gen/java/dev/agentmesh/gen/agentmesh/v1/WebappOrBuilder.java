@@ -216,4 +216,69 @@ public interface WebappOrBuilder extends
    * <code>repeated .agentmesh.v1.WebappHold holds = 12 [json_name = "holds"];</code>
    */
   int getHoldsCount();
+
+  /**
+   * <pre>
+   * The site's own meter, read from its page (the recipe's `usage`): one window per quota window the page shows, as read.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappWindow quota = 13 [json_name = "quota"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.WebappWindow> 
+      getQuotaList();
+  /**
+   * <pre>
+   * The site's own meter, read from its page (the recipe's `usage`): one window per quota window the page shows, as read.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappWindow quota = 13 [json_name = "quota"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.WebappWindow getQuota(int index);
+  /**
+   * <pre>
+   * The site's own meter, read from its page (the recipe's `usage`): one window per quota window the page shows, as read.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappWindow quota = 13 [json_name = "quota"];</code>
+   */
+  int getQuotaCount();
+
+  /**
+   * <pre>
+   * Why there is no reading (the page says none, or the read failed), or empty when there are windows.
+   * </pre>
+   *
+   * <code>string quota_why = 15 [json_name = "quotaWhy"];</code>
+   * @return The quotaWhy.
+   */
+  java.lang.String getQuotaWhy();
+  /**
+   * <pre>
+   * Why there is no reading (the page says none, or the read failed), or empty when there are windows.
+   * </pre>
+   *
+   * <code>string quota_why = 15 [json_name = "quotaWhy"];</code>
+   * @return The bytes for quotaWhy.
+   */
+  com.google.protobuf.ByteString
+      getQuotaWhyBytes();
+
+  /**
+   * <pre>
+   * What became of the site's answers in the last week: a courier's first `done` after it started is its answer.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.WebappOutcomes outcomes = 14 [json_name = "outcomes"];</code>
+   * @return Whether the outcomes field is set.
+   */
+  boolean hasOutcomes();
+  /**
+   * <pre>
+   * What became of the site's answers in the last week: a courier's first `done` after it started is its answer.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.WebappOutcomes outcomes = 14 [json_name = "outcomes"];</code>
+   * @return The outcomes.
+   */
+  dev.agentmesh.gen.agentmesh.v1.WebappOutcomes getOutcomes();
 }

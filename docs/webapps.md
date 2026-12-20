@@ -23,6 +23,7 @@ The first-run setup agent offers it on a host with a Google AI Pro or Ultra plan
 3. In the Gemini app, set Gemini Apps Activity off if you want chats kept and trained on no more. The mesh reads `models.training`: `avoid` keeps every training site out of every ask; repos listed in `repos.no_free_models` keep their code from every model that trains, web apps included.
 
 `mesh webapps` shows each site, whether it is on, its hold and its couriers.
+Its own meter is read from the page the recipe names (`usage`, Gemini: `gemini.google.com/usage`): the daemon opens it in its own tab, runs the recipe's read-only script and closes the tab, every 5 minutes when a pick or a view needs it (the cache never makes a pick wait). `mesh webapps` shows its windows (used %, reset, when read) or why there is none. A window at or over `quota_stop` (`quota_stop_weekly` for the week, 90 by default) holds the site until it resets, as a CLI's reserve does; no reading holds nothing. Its outcomes for the week: answers (a courier's first `done`), verdicts and blocking findings from reviewers, automatic re-runs on a CLI (after a failed or `NEEDS LOCAL ACCESS` answer), and redone answers (the same caller's CLI ask within an hour: a heuristic).
 
 ## What agents do with it
 
