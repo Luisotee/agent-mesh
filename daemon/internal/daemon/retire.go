@@ -639,13 +639,25 @@ func (d *Daemon) autoRetire(ctx context.Context, agentID, reportID string, after
 			return err
 		}
 		retired, err = d.retireWithHelpersTx(tx, a, reason)
-		if err != nil || !retired || !waiting || report.Type != v1.MessageType_MESSAGE_TYPE_QUESTION {
+		if err != nil || !retired || !waiting {
 			return err
 		}
-		// Nobody answered its question: tell its parent, who may have missed it (an answer resumes the worker).
-		text := fmt.Sprintf("%s's question (sent %s ago) is still unanswered, so it was retired while it waits. An answer resumes it in its own conversation: `mesh send %s --type answer --body \"…\"`.",
-			a.Name, ago(tx.Now().Sub(report.CreatedAt.AsTime())), a.Name)
-		ring, err = d.alertParentTx(tx, a, "unanswered", text, report.CreatedAt.AsTime(), false)
+		// Nobody answered its question, or approved its plan: tell its parent, who may have missed it (an answer
+		// resumes the worker; an approval wakes a planner retired for its plan).
+		var kind, text string
+		switch report.Type {
+		case v1.MessageType_MESSAGE_TYPE_QUESTION:
+			kind = "unanswered"
+			text = fmt.Sprintf("%s's question (sent %s ago) is still unanswered, so it was retired while it waits. An answer resumes it in its own conversation: `mesh send %s --type answer --body \"…\"`.",
+				a.Name, ago(tx.Now().Sub(report.CreatedAt.AsTime())), a.Name)
+		case v1.MessageType_MESSAGE_TYPE_PLAN:
+			kind = "unapproved"
+			text = fmt.Sprintf("%s's plan (sent %s ago) is still unapproved, so it was retired while it waits. Approving it wakes it on the execution model: `mesh approve %s`.",
+				a.Name, ago(tx.Now().Sub(report.CreatedAt.AsTime())), a.Name)
+		default:
+			return nil
+		}
+		ring, err = d.alertParentTx(tx, a, kind, text, report.CreatedAt.AsTime(), false)
 		return err
 	})
 	if err != nil || !retired {
