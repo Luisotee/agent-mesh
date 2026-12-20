@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -203,8 +204,7 @@ func (d *Daemon) RequestBacklogStart(ctx context.Context, req *connect.Request[v
 		if cur.Area != "" {
 			where += " / " + cur.Area
 		}
-		if _, err := tellTx(t, root, fmt.Sprintf("[mesh backlog] the user asks to start %s (%s): %s. Start it now, or tell them why not.",
-			cur.Id, where, firstLineOf(cur.Body, 120))); err != nil {
+		if _, err := tellTx(t, root, startAskLine(actor, root, cur.Id, where, firstLineOf(cur.Body, 120))); err != nil {
 			return err
 		}
 		ring = root.Id
@@ -217,6 +217,134 @@ func (d *Daemon) RequestBacklogStart(ctx context.Context, req *connect.Request[v
 		d.deliverSoon(ring)
 	}
 	return connect.NewResponse(out), nil
+}
+
+// startAskLine is the lead's notice of a start-now mark: it names who asked (the user on a device, the lead itself, or
+// the agent that asked), never the user for an agent's request.
+func startAskLine(actor *v1.Actor, root *v1.Agent, id, where, body string) string {
+	switch {
+	case actor == nil || !IsAgent(actor.Class):
+		return fmt.Sprintf("[mesh backlog] the user asks to start %s (%s): %s. Start it now, or tell them why not.", id, where, body)
+	case actor.Id == root.Id:
+		return fmt.Sprintf("[mesh backlog] you marked %s (%s) to start now: %s. Start it, or say why not.", id, where, body)
+	default:
+		return fmt.Sprintf("[mesh backlog] %s asks to start %s (%s): %s. Start it now, or say why not.", actorName(actor), id, where, body)
+	}
+}
+
+// backlogAgePass hints the run's lead once per held group whose oldest row has waited `backlog.age` seconds (0 never),
+// so two rows that never reach the group's worth are started, not lost when the run ends. It hints again only when the
+// group's oldest row changes (a start, a removal, a new oldest). The mark is kept in memory: after a restart the hint may
+// come once more.
+func (d *Daemon) backlogAgePass(ctx context.Context) {
+	r := d.store.Read(ctx)
+	v, err := d.Setting(r, "backlog.age")
+	if err != nil {
+		return
+	}
+	secs, _ := v.(float64)
+	if secs <= 0 {
+		return
+	}
+	age := time.Duration(secs * float64(time.Second))
+	items, err := r.BacklogItems("") // oldest first: the first row of a group is its oldest
+	if err != nil {
+		return
+	}
+	type group struct {
+		oldest *v1.BacklogItem
+		n      int
+	}
+	groups := map[string]*group{}
+	for _, b := range items {
+		key := b.RunId + "\x00" + b.Repo + "\x00" + b.Area
+		if g := groups[key]; g != nil {
+			g.n++
+		} else {
+			groups[key] = &group{oldest: b, n: 1}
+		}
+	}
+	now := d.now()
+	d.heldAgedMu.Lock()
+	for key := range d.heldAged { // a group that is empty again forgets its mark
+		if _, ok := groups[key]; !ok {
+			delete(d.heldAged, key)
+		}
+	}
+	d.heldAgedMu.Unlock()
+	for key, g := range groups {
+		b := g.oldest
+		waited := now.Sub(b.CreatedAt.AsTime())
+		if waited < age || !d.markHeldAged(key, b.Id) {
+			continue
+		}
+		var ring string
+		err := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
+			run, err := tx.GetRun(b.RunId)
+			if err != nil {
+				return err
+			}
+			if run.Status != v1.RunStatus_RUN_STATUS_OPEN {
+				return nil // a closed run has no lead to tell
+			}
+			// Re-read inside the write: a row started or removed since the snapshot changes the oldest and the count.
+			rows, err := tx.Reader.BacklogIn(b.RunId, b.Repo, b.Area)
+			if err != nil {
+				return err
+			}
+			if len(rows) == 0 || rows[0].Id != b.Id {
+				d.unmarkHeldAged(key, b.Id) // the oldest moved: the next pass judges the new one
+				return nil
+			}
+			g.n = len(rows)
+			root, err := d.runRoot(tx.Reader, b.RunId)
+			if err != nil {
+				d.unmarkHeldAged(key, b.Id) // no lead to tell yet: a later pass may
+				return nil
+			}
+			where := filepath.Base(b.Repo)
+			if b.Area != "" {
+				where += " / " + b.Area
+			}
+			if _, err := tellTx(tx, root, fmt.Sprintf("[mesh backlog] %s: %d task(s) held for later, the oldest for %s (%s). "+
+				"Start the group with one worker, or send one as a follow-up (`mesh backlog` lists them).",
+				where, g.n, waited.Round(time.Minute), firstLineOf(b.Body, 100))); err != nil {
+				return err
+			}
+			ring = root.Id
+			return nil
+		})
+		if err != nil {
+			d.unmarkHeldAged(key, b.Id)
+			d.log.Warn("held work age hint", "run", b.RunId, "err", err)
+			continue
+		}
+		if ring != "" {
+			d.deliverSoon(ring)
+		}
+	}
+}
+
+// markHeldAged records that the age pass hinted a group about its oldest row; false when it already did.
+func (d *Daemon) markHeldAged(key, oldestID string) bool {
+	d.heldAgedMu.Lock()
+	defer d.heldAgedMu.Unlock()
+	if d.heldAged == nil {
+		d.heldAged = map[string]string{}
+	}
+	if d.heldAged[key] == oldestID {
+		return false
+	}
+	d.heldAged[key] = oldestID
+	return true
+}
+
+func (d *Daemon) unmarkHeldAged(key, oldestID string) {
+	d.heldAgedMu.Lock()
+	defer d.heldAgedMu.Unlock()
+	if d.heldAged[key] == oldestID {
+		delete(d.heldAged, key)
+	}
 }
 
 // backlogHintSoon tells the run's lead, after a worker of the repo reported done, that work is held there: it can

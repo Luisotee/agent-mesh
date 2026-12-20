@@ -144,7 +144,9 @@ type Daemon struct {
 	// rerunMu guards rerunTried: the couriers whose question the periodic pass already re-ran (webapp_rerun.go).
 	rerunMu     sync.Mutex
 	rerunTried  map[string]bool
-	routedCours map[string]bool // couriers this daemon started for a routed research ask (this life only)
+	routedCours map[string]bool   // couriers this daemon started for a routed research ask (this life only)
+	heldAgedMu  sync.Mutex        // guards heldAged
+	heldAged    map[string]string // held group -> the oldest row it was hinted about by the age pass (backlog.go; this life only)
 
 	crossRun        rateLimiter // an agent's messages to other runs, counted (crossrun.go)
 	webappWhysMu    sync.Mutex  // serialises the web app tool and model hold reasons file (webapps.go)

@@ -87,4 +87,49 @@ public interface StopRunResponseOrBuilder extends
    * <code>repeated .agentmesh.v1.WorktreeOutcome worktrees = 3 [json_name = "worktrees"];</code>
    */
   int getWorktreesCount();
+
+  /**
+   * <pre>
+   * What the run leaves undone: its held work not started (`mesh backlog`, to land on the repo's open-work list) and each
+   * stopped agent's leftovers. A warning: the stop is not refused.
+   * </pre>
+   *
+   * <code>repeated string left_undone = 4 [json_name = "leftUndone"];</code>
+   * @return A list containing the leftUndone.
+   */
+  java.util.List<java.lang.String>
+      getLeftUndoneList();
+  /**
+   * <pre>
+   * What the run leaves undone: its held work not started (`mesh backlog`, to land on the repo's open-work list) and each
+   * stopped agent's leftovers. A warning: the stop is not refused.
+   * </pre>
+   *
+   * <code>repeated string left_undone = 4 [json_name = "leftUndone"];</code>
+   * @return The count of leftUndone.
+   */
+  int getLeftUndoneCount();
+  /**
+   * <pre>
+   * What the run leaves undone: its held work not started (`mesh backlog`, to land on the repo's open-work list) and each
+   * stopped agent's leftovers. A warning: the stop is not refused.
+   * </pre>
+   *
+   * <code>repeated string left_undone = 4 [json_name = "leftUndone"];</code>
+   * @param index The index of the element to return.
+   * @return The leftUndone at the given index.
+   */
+  java.lang.String getLeftUndone(int index);
+  /**
+   * <pre>
+   * What the run leaves undone: its held work not started (`mesh backlog`, to land on the repo's open-work list) and each
+   * stopped agent's leftovers. A warning: the stop is not refused.
+   * </pre>
+   *
+   * <code>repeated string left_undone = 4 [json_name = "leftUndone"];</code>
+   * @param index The index of the element to return.
+   * @return The leftUndone at the given index.
+   */
+  com.google.protobuf.ByteString
+      getLeftUndoneBytes(int index);
 }

@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -305,6 +306,9 @@ func (d *Daemon) RetireAgent(ctx context.Context, req *connect.Request[v1.Retire
 		}
 		if err := mayRetire(tx.Actor, a); err != nil {
 			return err
+		}
+		if !stopped(a) {
+			out.LeftUndone = leftUndone(tx.Reader, msgsOf(tx.Reader, a), a, true)
 		}
 		if _, err := d.retireWithHelpersTx(tx, a, "requested"); err != nil {
 			return err
@@ -639,8 +643,16 @@ func (d *Daemon) autoRetire(ctx context.Context, agentID, reportID string, after
 			return err
 		}
 		retired, err = d.retireWithHelpersTx(tx, a, reason)
-		if err != nil || !retired || !waiting {
+		if err != nil || !retired {
 			return err
+		}
+		if !waiting {
+			// A done or failed agent retired by the pass: its parent is told what it left undone, if anything.
+			if left := leftUndone(tx.Reader, msgsOf(tx.Reader, a), a, true); len(left) > 0 {
+				ring, err = d.alertParentTx(tx, a, "left_undone", leftUndoneText(a, left, "retired after its report"), tx.Now(), false)
+				return err
+			}
+			return nil
 		}
 		// Nobody answered its question, or approved its plan: tell its parent, who may have missed it (an answer
 		// resumes the worker; an approval wakes a planner retired for its plan).
@@ -665,6 +677,66 @@ func (d *Daemon) autoRetire(ctx context.Context, agentID, reportID string, after
 	}
 	d.ringMsg(ring)
 	return d.finishRetire(ctx, agentID)
+}
+
+// leftUndone names what an agent leaves undone when it is retired: a task it was sent and has not reported on, an
+// approved plan it has not reported built, and (held true) the held work of its repo that no worker has started. It is a
+// warning for whoever retires it: nothing is refused. Nothing it names is read from the text of a report.
+func leftUndone(r store.Reader, msgs []*v1.Message, a *v1.Agent, held bool) []string {
+	var out []string
+	if held && a.Repo != "" {
+		items, err := r.BacklogItems(a.RunId)
+		if err == nil {
+			for _, b := range items {
+				if sameDir(b.Repo, a.Repo) {
+					out = append(out, heldLine(b)+" (held for later in "+filepath.Base(a.Repo)+")")
+				}
+			}
+		}
+	}
+	// The last task sent to it, and whether the agent reported (to its parent) after that task. An approval (an
+	// answer to the agent) is not a task: it must not make the task unreported.
+	var task *v1.Message
+	taskAt := -1
+	for i, m := range msgs {
+		if !foreignMsg(m) && m.ToId == a.Id && m.Type == v1.MessageType_MESSAGE_TYPE_TASK {
+			task, taskAt = m, i
+		}
+	}
+	reported := false
+	var report *v1.Message
+	for i, m := range msgs {
+		if !foreignMsg(m) && m.From.GetId() == a.Id && m.ToId == a.ParentId && isReport(m.Type) {
+			report = m
+			if i > taskAt {
+				reported = true
+			}
+		}
+	}
+	if task != nil && !reported {
+		out = append(out, "task not reported on: "+firstLineOf(task.Body, 100))
+	}
+	if a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING && (report == nil || report.Type != v1.MessageType_MESSAGE_TYPE_DONE) {
+		out = append(out, "approved plan not reported built")
+	}
+	return out
+}
+
+// msgsOf is one agent's run messages, read for its leftover check.
+func msgsOf(r store.Reader, a *v1.Agent) []*v1.Message {
+	msgs, _ := r.RunMessages(a.RunId, "", -1)
+	return msgs
+}
+
+// heldLine is one held row as a warning names it.
+func heldLine(b *v1.BacklogItem) string {
+	return b.Id + " " + filepath.Base(b.Repo) + ": " + firstLineOf(b.Body, 100)
+}
+
+// leftUndoneText is the info a parent gets when an agent it owns is retired with work left undone.
+func leftUndoneText(a *v1.Agent, left []string, how string) string {
+	return fmt.Sprintf("%s was %s with work left undone: %s. Send it the task again (`mesh resume %s --task …`) or land it.",
+		a.Name, how, strings.Join(left, "; "), a.Name)
 }
 
 // ── stopping a run ──
@@ -758,6 +830,11 @@ func (d *Daemon) stopRun(ctx context.Context, req *connect.Request[v1.StopRunReq
 				return errUnlocked
 			}
 			agents = all
+			out.LeftUndone = nil                                  // a write retried (errUnlocked) starts its warnings over
+			runMsgs, err := tx.Reader.RunMessages(run.Id, "", -1) // read once for every agent's check
+			if err != nil {
+				return err
+			}
 			if requireEnded {
 				for _, a := range all {
 					if hasProcess(a) {
@@ -766,13 +843,24 @@ func (d *Daemon) stopRun(ctx context.Context, req *connect.Request[v1.StopRunReq
 				}
 			}
 			for _, a := range all {
+				left := leftUndone(tx.Reader, runMsgs, a, false)
 				changed, err := d.retireTx(tx, a, "run stopped")
 				if err != nil {
 					return err
 				}
 				if changed {
 					out.Retired = append(out.Retired, a.Id)
+					for _, l := range left {
+						out.LeftUndone = append(out.LeftUndone, a.Name+": "+l)
+					}
 				}
+			}
+			held, err := tx.Reader.BacklogItems(run.Id)
+			if err != nil {
+				return err
+			}
+			for _, b := range held {
+				out.LeftUndone = append(out.LeftUndone, heldLine(b)+" (not started: the lead lands it on the repo's open-work list)")
 			}
 			if run.Status != v1.RunStatus_RUN_STATUS_CLOSED {
 				run.Status = v1.RunStatus_RUN_STATUS_CLOSED

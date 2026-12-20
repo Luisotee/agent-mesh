@@ -523,7 +523,7 @@ function RowDialogs({ host, dialog, onClose }: { host?: HostRuntime; dialog: Row
   }
   if (dialog.kind === 'stoprun') {
     return (
-      <ConfirmDialog open onOpenChange={(o) => !o && onClose()} title={`Stop ${dialog.title}?`} description="Every agent in the run is retired and the run is closed. A finished worktree goes; one with changes stays." action="Stop the run" run={() => stopRun(host.client, dialog.runId)} />
+      <ConfirmDialog open onOpenChange={(o) => !o && onClose()} title={`Stop ${dialog.title}?`} description="Every agent in the run is retired and the run is closed. A finished worktree goes; one with changes stays." action="Stop the run" run={() => stopRun(host.client, dialog.runId)} notes={(r) => (r as { leftUndone?: string[] }).leftUndone ?? []} />
     )
   }
   const a = dialog.agent
@@ -531,7 +531,7 @@ function RowDialogs({ host, dialog, onClose }: { host?: HostRuntime; dialog: Row
   return dialog.kind === 'stop' ? (
     <ConfirmDialog open onOpenChange={(o) => !o && onClose()} title={`Shut down ${a.name}?`} description="Its process ends; its conversation is kept." action="Shut down" run={() => stopAgent(host.client, a.id)} />
   ) : (
-    <ConfirmDialog open onOpenChange={(o) => !o && onClose()} title={`Retire ${a.name}?`} description="Its process stops and its conversation is kept; a task or an answer brings it back." action="Retire" run={() => retireAgent(host.client, a.id)} />
+    <ConfirmDialog open onOpenChange={(o) => !o && onClose()} title={`Retire ${a.name}?`} description="Its process stops and its conversation is kept; a task or an answer brings it back." action="Retire" run={() => retireAgent(host.client, a.id)} notes={(r) => (r as { leftUndone?: string[] }).leftUndone ?? []} />
   )
 }
 
