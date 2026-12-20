@@ -44,10 +44,10 @@ tools:
     returns: file
   - name: deep-research
     label: Deep Research
-    use: a cited report on a question, 5 to 10 minutes (the same as --deep-research)
+    use: a cited report on a question, about 25 to 40 minutes (the same as --deep-research); its charts come back as image files beside the text
     returns: text
 features:
-  - "Deep Research (`--deep-research`): a cited report on a question, 5 to 10 minutes, on the Gemini app's own quota. Best for surveys of a library, an API, a market or prior art."
+  - "Deep Research (`--deep-research`): a cited report on a question, about 25 to 40 minutes, on the Gemini app's own quota; its charts come back as image files beside the text. Best for surveys of a library, an API, a market or prior art."
   - "A second opinion on a plan, a design or a diff: a different model family with a 1M-token context (a whole spec or a large diff fits)."
   - "Import Code: a GitHub repo or branch URL (or a folder), up to 5,000 files and 100 MB, so a public repo can be read whole; up to 10 files of 100 MB per prompt."
 ---
@@ -104,17 +104,37 @@ reason to guess.
    diff: attach the file instead ("+" menu, upload files; `browse upload --tab <tab> <file input> <file>`) and type
    "Answer the request in the attached file." Never open Gemini's app connections (Google Workspace, Gmail, Drive,
    Maps and the rest) and never write an `@` mention: the courier sends the prompt file and nothing else.
-5. **Deep Research.** From the "+"/tools menu choose "Deep Research", submit, then wait for the research plan and click
-   "Start research" without editing the plan (unless the task asks for it). It runs 5 to 10 minutes: poll in
-   this turn, never by ending it (COURIER.md, "Wait in your own turn"): `browse wait_for --text "Open" --tab <tab>
-   --timeout 240000`, repeated until the report is there or 45 minutes have passed. The finished report opens in a
-   Canvas panel ("Open" on the chat's message).
+5. **Deep Research.** From the "+"/tools menu choose "Deep Research" and submit. Then wait in this turn, never by ending
+   it (COURIER.md, "Wait in your own turn"), with the wait script in the share folder (`$AGENT_MESH_SHARE/webapps/`):
+   `browse execute --file "$AGENT_MESH_SHARE/webapps/gemini-deep-research.js" --tab <tab> --timeoutMs 270000`.
+   It waits up to four minutes and returns one line, `phase=<...> minutes=<n> signal=<...>`. It clicks "Start research"
+   itself, once, on the plan as the app wrote it (edit nothing unless the task asks). Run it again while the phase is
+   `planning` or `researching`, and send your parent one `info` each time the phase changes (plan ready, research
+   started). The phases that end it:
+   - `done`: the report is ready. Go to step 7.
+   - `limit`: the page shows a limit. Hold Deep Research (`mesh webapp-hold --site gemini --tool deep-research --until
+     <the time the page names, RFC 3339> --why "<its words>"`) and send `failed`, as COURIER.md says, unless the task
+     takes a chat answer instead.
+   - `stalled` (no plan after 30 minutes) or `timeout` (research still running 60 minutes after Start, or 90 minutes in
+     all): go to step 7 and send what the page has as `PARTIAL`.
+   A relay error ("not an HTTP response", "paired-offline") is not the app failing: `sleep 30`, then run the script again.
+   Give the shell call at least five minutes; a call your shell stops sooner is run again. A run takes about 25 to 40
+   minutes in all: the plan can take a couple of minutes or twenty and more, the research 20 to 30.
 6. **Chat answer.** Submit with `browse press Enter --tab <tab>` and wait until the stop control is gone and the
    response has its copy and share actions (`browse wait_for --tab <tab> --text "Copy" --timeout 120000`, then a
    snapshot to confirm the answer ended).
-7. **Extract.** Print the answer text from the page and pipe it into your report (COURIER.md). First choice, the last
-   response: `browse eval --tab <tab> --expression "(() => { const r = [...document.querySelectorAll('model-response, message-content')].pop(); if (!r) return null; const links = [...r.querySelectorAll('a[href]')].map(a => a.textContent.trim() + ' <' + a.href + '>'); return r.innerText + (links.length ? '\n\nLinks:\n' + [...new Set(links)].join('\n') : '') })()"`.
-   For Deep Research the report is in the Canvas panel: the same call on that panel's text, else its "Copy Contents"
-   (Share & export menu). Check the text is the answer and not your own prompt or an empty page; if the call gives
-   nothing, read the answer from `browse snapshot` and write it into the report yourself (that costs its tokens once).
+7. **Extract.** One extract for a chat answer and a Deep Research report alike. Make a private folder (`mktemp -d` under
+   /tmp: the browse file roots refuse a shared one), point the script at it, and run it:
+   `OUT=$(mktemp -d /tmp/courier-XXXXXX)`, then `browse execute --code "state.out = '$OUT'; return 'ok'" --tab <tab>`,
+   then `browse execute --file "$AGENT_MESH_SHARE/webapps/gemini-extract.js" --tab <tab> --timeoutMs 240000`.
+   It writes `$OUT/report.md` (the text, each chart marked where it sits as `[Chart N: <png>]` with the chart's own
+   text, the links and the sources) and one `$OUT/chart-N.png` per chart, and prints those paths. Check the first line of
+   `report.md`: its Mode line says Deep Research report or chat answer. If the script returns an error, or `phase=none`,
+   or the report is your own prompt or empty, read the answer from `browse snapshot` and write it into the report
+   yourself (that costs its tokens once).
+   The task names an out folder for files: move the charts there (`mkdir -p <out> && mv "$OUT"/chart-*.png <out>/`) and
+   point `report.md` at them (`sed -i "s#$OUT#<out>#g" "$OUT/report.md"`). Then send the report, its header first:
+   `{ printf 'Gemini app, %s\nCOMPLETE\n' "<chat answer or Deep Research>"; cat "$OUT/report.md"; } | mesh send parent --type done --body @-`
+   (`PARTIAL` instead of `COMPLETE` when the phase was `stalled` or `timeout`). Every chart path goes in the `done`, as
+   COURIER.md says.
 8. **Close** your tab (`browse tabs close --tab <tab>`) before the `done`.

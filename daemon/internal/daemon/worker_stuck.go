@@ -180,6 +180,10 @@ func (d *Daemon) stuckPass(ctx context.Context) {
 		if (after <= 0 || quiet < after) && (pAfter <= 0 || quiet < pAfter) {
 			continue
 		}
+		// A courier waits on its page (a Deep Research run), not on a call it repeats: it is judged only after courierQuietMax.
+		if isCourier(a) && quiet < courierQuietMax {
+			continue
+		}
 		if running, moved := d.openCodeToolRunning(a); running && (moved.IsZero() || now.Sub(moved) < toolRunningMax) {
 			continue
 		}

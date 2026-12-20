@@ -15,10 +15,15 @@ reading-messages`, `sending-messages` and `rules`. You do not plan, review or ju
 - **Wait in your own turn, never by ending it.** A Deep Research run takes minutes, and a courier that ends its turn
   to wait is left idle: the daemon's wake at a declared wait's deadline is not reliable for a browser courier (a finished
   report then sat unread until the owner pushed the lead, who pushed the courier). So you do not send `--type wait` and
-  end the turn. Poll in the same turn: `browse wait_for --text "Open" --tab <tab> --timeout 240000` (repeat until the
-  report is there or 45 minutes have passed in all), and send your parent one `info` line at the start ("Deep Research
-  running in <tab>") so it knows you are working. At 45 minutes, send what the page has, marked `PARTIAL`, then your
-  `done`. A chat answer takes seconds to minutes: one `browse wait_for` with a long `--timeout` is enough.
+  end the turn. Wait in the same turn with the recipe's wait script (its step for Deep Research, `browse execute --file`
+  with a timeout of about four and a half minutes), re-running it until its line says `done`, `limit`, `stalled` or
+  `timeout`. The caps are the recipe's (a Deep Research run is about 25 to 40 minutes; the recipe names the limits), not a
+  flat number here. Send your parent one `info` line when you start, and one at each phase change the script reports.
+  A relay error is not the app failing: wait briefly and re-run. A chat answer takes seconds to minutes: the recipe's
+  wait for it is enough.
+- **The shell is your only long wait.** A browser call run through the MCP tools can be moved to the background by the
+  CLI, and then the turn ends with nothing waiting on it: so long waits run as a shell command in this turn, and a page
+  that looks stale is reloaded by the recipe's script rather than waited on.
 - **The app's model is the task's pick.** Your task's "Model and effort" section names the model and effort to choose in the
   app's picker, with fallbacks; the recipe says where the picker is. Note the user's selection before changing it and put it
   back after you extract the answer (it is the user's own default). A model the picker lacks: the next fallback, never a

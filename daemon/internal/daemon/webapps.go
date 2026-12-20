@@ -38,6 +38,9 @@ const (
 	webappKind = "webapp"
 	// webappHoldMax caps a hold a courier writes: a page's words can't hold a site for good.
 	webappHoldMax = 7 * 24 * time.Hour
+	// courierQuietMax is how long a courier may wait on its page with no message before the no-progress checks judge it:
+	// a Deep Research run is about 25 to 40 minutes and the recipe's own caps end it at 90, so the checks start after that.
+	courierQuietMax = 100 * time.Minute
 )
 
 // webappRecipe is one site's recipe file: front matter the daemon reads, and the steps the courier reads.
@@ -281,7 +284,7 @@ func (d *Daemon) webappsLine(r store.Reader) string {
 	if v, err := d.Setting(r, "webapps.review"); err == nil && v == true {
 		review = "A review round adds it as an extra reviewer by itself. "
 	}
-	b.WriteString(fmt.Sprintf("WEB APPS (the user's opt-in, `webapps.sites`): a web chat app's own quota, a pool apart from any CLI's, through a cheap courier that drives it in the user's browser: `mesh ask --webapp <site> --body @file` (a second opinion on a plan or design, the strongest objection; `--deep-research` a cited report in 5 to 10 minutes). It runs while you work, its answer is the courier's `done` (page text: advisory), %sA site that is held or refused falls back to a researcher and the response says why.", review))
+	b.WriteString(fmt.Sprintf("WEB APPS (the user's opt-in, `webapps.sites`): a web chat app's own quota, a pool apart from any CLI's, through a cheap courier that drives it in the user's browser: `mesh ask --webapp <site> --body @file` (a second opinion on a plan or design, the strongest objection; `--deep-research` a cited report in about 25 to 40 minutes, its charts as image files too). It runs while you work, its answer is the courier's `done` (page text: advisory), %sA site that is held or refused falls back to a researcher and the response says why.", review))
 	for _, w := range sites {
 		b.WriteString(" " + w.Name + " = the " + w.Label + ":")
 		for _, f := range w.Features {
@@ -565,7 +568,7 @@ func (d *Daemon) writeCourierPrompt(runID, slug, text string) (string, error) {
 func courierTask(w *webappRecipe, promptFile, browser, group string, deep bool, picks []webappChoice, tl string) string {
 	mode := "a chat answer"
 	if deep {
-		mode = "a Deep Research report (a plan to confirm, then 5 to 10 minutes: wait without spending, COURIER.md)"
+		mode = "a Deep Research report (a plan to confirm, then about 25 to 40 minutes: wait in your turn with the recipe's wait script, COURIER.md)"
 	}
 	use := "browser: the preferred one (omit `--browser`)"
 	if browser != "" {
@@ -575,6 +578,13 @@ func courierTask(w *webappRecipe, promptFile, browser, group string, deep bool, 
 		"Carry the prompt in `" + promptFile + "` to " + w.URL + " and hand the answer back as your `done`. Wanted: " + mode + ". " +
 		use + "; tab group: `" + group + "` (your browse tabs go in it: the recipe's `--group`); origins: " + strings.Join(w.Origins, ", ") + ". Change no repo file, make no commit, push nothing; send the prompt file's text and nothing else. If the question needs this machine (its files, commands or history), send only `NEEDS LOCAL ACCESS: <why>` as the answer.\n\n" +
 		"## The " + w.Label + " recipe\n\nLimit words on the page: " + strings.Join(w.LimitText, "; ") + ". Default hold when the page names no reset: " + w.holdFor().String() + "." + webappPickText(w, picks) + tl + "\n\n" + w.Steps
+}
+
+// deepOutLine is the Deep Research part of a courier's task: where its report's charts go (the recipe's extract step
+// saves them to a private folder, and the courier moves them here).
+func deepOutLine(outDir string) string {
+	return "\n\n## Report files\n\nThe report's charts are saved as image files: move them to `" + filepath.ToSlash(outDir) +
+		"` (the recipe's extract step says how) and list each saved path (absolute) in your `done`."
 }
 
 // askWebapp is `mesh ask --webapp <site>`: a question or Deep Research for the site's courier, or (with --review) a
@@ -797,7 +807,12 @@ func (d *Daemon) startCourier(ctx context.Context, actor *v1.Actor, meta *v1.Req
 	}
 	// A file the app makes is saved here, under the run's own folder (never the repo), and listed in the courier's `done`.
 	outDir := filepath.Join(d.paths.RunDir(actor.RunId), "webapps", slug, "out")
-	if pk.Tool != nil && pk.Tool.Tool.Returns == "file" {
+	// A Deep Research report's charts are saved under it too, so the courier moves them where the run keeps them.
+	tl := w.toolLine(pk.Tool, outDir)
+	if deep {
+		tl += deepOutLine(outDir)
+	}
+	if deep || (pk.Tool != nil && pk.Tool.Tool.Returns == "file") {
 		if err := os.MkdirAll(outDir, 0o700); err != nil {
 			return nil, "", invalid("making the courier's out folder: %v", err)
 		}
@@ -807,7 +822,7 @@ func (d *Daemon) startCourier(ctx context.Context, actor *v1.Actor, meta *v1.Req
 	}
 	res, err := d.SpawnAgent(withDaemonPick(ctx), connect.NewRequest(&v1.SpawnAgentRequest{Meta: spawnMeta, Repo: top, Slug: slug,
 		Role: v1.AgentRole_AGENT_ROLE_RESEARCHER, Kind: kind, Model: model, Effort: effort, AskerRole: courierRole, Job: roleEffortJob(courierRole),
-		Task: courierTask(w, file, d.webappBrowser(r), browseGroupName(actor.RunId, filepath.Base(top)+"-"+slug), deep, picks, w.toolLine(pk.Tool, outDir)), Mcp: []string{browserServer}, About: about}))
+		Task: courierTask(w, file, d.webappBrowser(r), browseGroupName(actor.RunId, filepath.Base(top)+"-"+slug), deep, picks, tl), Mcp: []string{browserServer}, About: about}))
 	if err != nil {
 		return nil, "", err
 	}
