@@ -603,6 +603,8 @@ type lean struct {
 	// web is whether a web app may take the ask's kind of work (a root or worker asking for research): the courier
 	// reads the user's browser, so only a caller that may drive one gets an app in its ranking.
 	web bool
+	// critique is the ask of `mesh ask --question critique`: a web app may take it too (its recipe lists `critique`).
+	critique bool
 }
 
 // leanFor is the effective mode's name and band and the pace for a run and a repo (either may be empty).

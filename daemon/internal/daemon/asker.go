@@ -51,7 +51,7 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 		return out, invalid("effort %q: one of %s", effort, strings.Join(settings.Efforts, ", "))
 	}
 	job := routing.Job{Kind: roleCatalogKind(role), Level: roleDefaultLevel(role), AuthorFamily: authorFamily}
-	web := ln.web // a web app may take this ask (kept past leanOr, which fills a zero lean)
+	web, critique := ln.web, ln.critique // a web app may take this ask (kept past leanOr, which fills a zero lean)
 	askJob := offJob(role)
 	if role == "understand" || role == "researcher" {
 		askJob = "research"
@@ -72,8 +72,11 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 	// Ranked catalog candidates across the CLIs in play, each already filtered (installed, plan jobs,
 	// acceptance rules, the Go allowlist, the repo's free rule, quota has room right now).
 	var webCands []routing.Candidate
-	if web && only == "" && job.Kind == routing.Research && role == "researcher" {
-		webCands = d.webappCandidates(r, job.Kind, repo, ln)
+	switch {
+	case web && only == "" && job.Kind == routing.Research && role == "researcher":
+		webCands = d.webappCandidates(r, job.Kind, "research", repo, ln)
+	case web && only == "" && critique && role == "asker":
+		webCands = d.webappCandidates(r, job.Kind, "critique", repo, ln)
 	}
 	ranked, notes := d.rankedCandidatesWith(ctx, r, job, only, repo, ln, webCands)
 	var why []string

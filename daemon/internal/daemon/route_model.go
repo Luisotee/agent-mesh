@@ -55,8 +55,8 @@ func (d *Daemon) RouteModel(ctx context.Context, req *connect.Request[v1.RouteMo
 	if m.Pace != "" && !validPace(m.Pace) {
 		return nil, invalid("pace %q: one of %s", m.Pace, strings.Join(settings.Paces, ", "))
 	}
-	if q := strings.TrimSpace(m.Question); q != "" && q != "lookup" && q != "understand" {
-		return nil, invalid("question %q: lookup or understand", m.Question)
+	if q := strings.TrimSpace(m.Question); q != "" && q != "lookup" && q != "understand" && q != "critique" {
+		return nil, invalid("question %q: lookup, understand or critique", m.Question)
 	}
 	runID, repo := "", strings.TrimSpace(m.Repo)
 	if actor := auth.ActorFrom(ctx); actor != nil {

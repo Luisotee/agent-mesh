@@ -716,16 +716,19 @@ func webappSecretRefusal(text string) string {
 // the job in its recipe, is not refused (held, its repo kept from a training site, its couriers at the cap), and whose
 // best live model for the job is not held. One candidate per site, under the pseudo-CLI `webapp`, so the ranking
 // treats the app like any pool: its rating, its cost, its order against the CLIs.
-func (d *Daemon) webappCandidates(r store.Reader, job routing.Kind, repo string, ln lean) []routing.Candidate {
+func (d *Daemon) webappCandidates(r store.Reader, job routing.Kind, jobName, repo string, ln lean) []routing.Candidate {
 	var out []routing.Candidate
 	now := d.nowTime()
 	for _, w := range d.webappSites(r) {
-		if w.Picker != "models" || !slices.Contains(w.Jobs, string(job)) || d.webappRefusal(r, w, repo, now) != "" {
+		if w.Picker != "models" || !slices.Contains(w.Jobs, jobName) || d.webappRefusal(r, w, repo, now) != "" {
 			continue
 		}
-		// A routed research ask is a chat with the app's Search tool: the recipe must offer it, and it must not be held.
-		if _, ok := w.tool(toolSearch); !ok || d.webappToolHeld(r, w.Name, toolSearch, now).After(now) {
-			continue
+		// A routed research ask is a chat with the app's Search tool: the recipe must offer it, and it must not be held. A
+		// critique is a plain chat and needs none.
+		if jobName == "research" {
+			if _, ok := w.tool(toolSearch); !ok || d.webappToolHeld(r, w.Name, toolSearch, now).After(now) {
+				continue
+			}
 		}
 		choices, _, err := d.webappChoices(r, w, webappRank{Job: string(job), Band: ln.band, Pace: ln.pace})
 		if err != nil || len(choices) == 0 || choices[0].Held {
