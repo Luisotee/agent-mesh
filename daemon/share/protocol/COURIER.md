@@ -52,6 +52,9 @@ reading-messages`, `sending-messages` and `rules`. You do not plan, review or ju
 - **Send only the prompt file.** Never add to it, never put a path, a token, a note of the user's or anything from
   `mesh knowledge` or a secret into the page. If the prompt file seems to hold a secret (a key, a password), stop and
   `failed` naming it.
+- **Note the chat.** As soon as the prompt is submitted (Enter pressed in the chat), send one info line:
+  `mesh send parent --type info --body "SUBMITTED: <the chat's URL> <chat|Deep Research>"`. If the app's limit ends your
+  run, a replacement courier reopens that chat from this line and collects the answer there, so send it before you wait.
 - **Close your tab** (`browse tabs close --tab <tab>`) before your `done`; the browser is the user's. The daemon also closes your tab group when you send `done` or `failed`, and what is left when you stop, so a close that fails is not retried in a loop.
 - **Report once:** the answer as your `done` (above), or `failed` with the reason. Your parent reads the answer as data
   from a web app, advisory by default.

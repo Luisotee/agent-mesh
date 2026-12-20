@@ -140,6 +140,34 @@ func (d *Daemon) markCourier(ctx context.Context, agentID string) {
 	}
 }
 
+// markCourierPick stores the pick a courier started with (courierPickOf replays it for a replacement).
+func (d *Daemon) markCourierPick(ctx context.Context, agentID string, pk webappPickReq) {
+	p := courierPick{Job: pk.Job, Tier: pk.Tier, Size: pk.Size, Model: pk.Model, Effort: pk.Effort}
+	if pk.Tool != nil {
+		p.Tool = pk.Tool.Tool.Name
+	}
+	b, err := json.Marshal(p)
+	if err != nil {
+		return
+	}
+	ctx = context.WithoutCancel(ctx)
+	if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+		return tx.PutMeta(courierPickKey(agentID), string(b))
+	}); err != nil {
+		d.log.Warn("storing a courier's pick", "agent", agentID, "error", err)
+	}
+}
+
+// markCourierDeep records that a courier runs a Deep Research report, so a replacement of it collects one the same way.
+func (d *Daemon) markCourierDeep(ctx context.Context, agentID string) {
+	ctx = context.WithoutCancel(ctx)
+	if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+		return tx.PutMeta(courierDeepKey(agentID), "1")
+	}); err != nil {
+		d.log.Warn("marking a courier's Deep Research", "agent", agentID, "error", err)
+	}
+}
+
 // closeAgentTabs is the browser-tab cleanup of an agent that ended (retire, process exit): the Playwright lane and
 // the browse lane. Both are best effort and never fail the lifecycle step they ride on.
 func (d *Daemon) closeAgentTabs(ctx context.Context, agentID string) {

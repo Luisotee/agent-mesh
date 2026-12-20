@@ -571,7 +571,7 @@ func (d *Daemon) writeCourierPrompt(runID, slug, text string) (string, error) {
 
 // courierTask is a courier's task text. It opens as a read-only question does (`isReadOnlyTask`), then names the card,
 // the file, the browser and the mode; the recipe's steps follow.
-func courierTask(w *webappRecipe, promptFile, browser, group string, deep bool, picks []webappChoice, tl string) string {
+func courierTask(w *webappRecipe, promptFile, browser, group string, deep bool, picks []webappChoice, tl, resume string) string {
 	mode := "a chat answer"
 	if deep {
 		mode = "a Deep Research report (a plan to confirm, then about 25 to 40 minutes: wait in your turn with the recipe's wait script, COURIER.md)"
@@ -583,7 +583,21 @@ func courierTask(w *webappRecipe, promptFile, browser, group string, deep bool, 
 	return "Research (read-only): you are the courier of the " + w.Label + " (your card is COURIER.md, named in your first doorbell: read it first). " +
 		"Carry the prompt in `" + promptFile + "` to " + w.URL + " and hand the answer back as your `done`. Wanted: " + mode + ". " +
 		use + "; tab group: `" + group + "` (your browse tabs go in it: the recipe's `--group`); origins: " + strings.Join(w.Origins, ", ") + ". Change no repo file, make no commit, push nothing; send the prompt file's text and nothing else. If the question needs this machine (its files, commands or history), send only `NEEDS LOCAL ACCESS: <why>` as the answer.\n\n" +
-		"## The " + w.Label + " recipe\n\nLimit words on the page: " + strings.Join(w.LimitText, "; ") + ". Default hold when the page names no reset: " + w.holdFor().String() + "." + webappPickText(w, picks) + tl + "\n\n" + w.Steps
+		"## The " + w.Label + " recipe\n\nLimit words on the page: " + strings.Join(w.LimitText, "; ") + ". Default hold when the page names no reset: " + w.holdFor().String() + "." + webappPickText(w, picks) + tl + "\n\n" + w.Steps + resumeText(resume)
+}
+
+// resumeText is the part of a replacement courier's task that reopens the chat its predecessor submitted its prompt in
+// (`resume` is its URL and mode): the prompt is not submitted again, and the answer, or a Deep Research run still
+// working, is collected there. "" for a courier with a new chat.
+func resumeText(resume string) string {
+	if resume == "" {
+		return ""
+	}
+	return "\n\n## Resume: the prompt was already submitted\n\nThe courier before you submitted this prompt in " + resume +
+		" and stopped at its usage limit. Open that chat in your tab (the recipe's steps say how to open a chat), do not submit " +
+		"the prompt again, and collect the answer there as the recipe's steps say for this mode: a Deep Research run still " +
+		"working is waited for in your turn, a finished one is extracted. If the chat cannot be opened, say so in the answer's " +
+		"header and submit the prompt file as usual."
 }
 
 // deepOutLine is the Deep Research part of a courier's task: where its report's charts go (the recipe's extract step
@@ -693,7 +707,7 @@ func (d *Daemon) askWebapp(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 
 // courierAsk starts a site's courier on an ask's prompt and answers the ask with it: its `done` comes to the caller.
 func (d *Daemon) courierAsk(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, body, top string, w *webappRecipe, deep bool, pk webappPickReq, toolNote string) (*connect.Response[v1.AskResponse], error) {
-	res, note, err := d.startCourier(ctx, actor, m.Meta, top, m.Slug, w, body, deep, "", pk)
+	res, note, err := d.startCourier(ctx, actor, m.Meta, top, m.Slug, w, body, deep, "", pk, "")
 	if err != nil {
 		return nil, err
 	}
@@ -778,7 +792,7 @@ type webappPickReq struct {
 // startCourier spawns a site's courier on the prompt: written to a file the courier moves into the page with the
 // `browse` shell command, so the prompt and the answer never pass through its context. It runs on the catalog's
 // light `judge_app` pick (any CLI with a browser; Copilot has none), at low effort, with `browse` as its only browser.
-func (d *Daemon) startCourier(ctx context.Context, actor *v1.Actor, meta *v1.RequestMeta, top, slug string, w *webappRecipe, prompt string, deep bool, about string, pk webappPickReq) (*v1.Agent, string, error) {
+func (d *Daemon) startCourier(ctx context.Context, actor *v1.Actor, meta *v1.RequestMeta, top, slug string, w *webappRecipe, prompt string, deep bool, about string, pk webappPickReq, resume string) (*v1.Agent, string, error) {
 	r := d.store.Read(ctx)
 	// The slug always starts `<site>-courier-` (an agent's site is read from its name: the parallel cap and the courier's
 	// right to hold its site depend on it), is made of the words of what the caller gave, and stays under the 40
@@ -836,11 +850,15 @@ func (d *Daemon) startCourier(ctx context.Context, actor *v1.Actor, meta *v1.Req
 	}
 	res, err := d.SpawnAgent(withDaemonPick(ctx), connect.NewRequest(&v1.SpawnAgentRequest{Meta: spawnMeta, Repo: top, Slug: slug,
 		Role: v1.AgentRole_AGENT_ROLE_RESEARCHER, Kind: kind, Model: model, Effort: effort, AskerRole: courierRole, Job: roleEffortJob(courierRole),
-		Task: courierTask(w, file, d.webappBrowser(r), browseGroupName(actor.RunId, filepath.Base(top)+"-"+slug), deep, picks, tl), Mcp: []string{browserServer}, About: about}))
+		Task: courierTask(w, file, d.webappBrowser(r), browseGroupName(actor.RunId, filepath.Base(top)+"-"+slug), deep, picks, tl, resume), Mcp: []string{browserServer}, About: about}))
 	if err != nil {
 		return nil, "", err
 	}
 	d.markCourier(ctx, res.Msg.Agent.Id)
+	d.markCourierPick(ctx, res.Msg.Agent.Id, pk)
+	if deep {
+		d.markCourierDeep(ctx, res.Msg.Agent.Id)
+	}
 	return res.Msg.Agent, fmt.Sprintf("%s courier %s started on %s (its prompt: %s)", w.Label, res.Msg.Agent.Name, res.Msg.Agent.Kind, file), nil
 }
 
@@ -945,7 +963,7 @@ func (d *Daemon) courierReview(ctx context.Context, actor *v1.Actor, meta *v1.Re
 	}
 	pk.Job, pk.Tool = "review", use
 	ag, note, err := d.startCourier(ctx, actor, subMeta(meta, "webapp-review"), top, slug, w, prompt, false,
-		researchAbout(fmt.Sprintf("%s courier: review of PR #%d", w.Label, pr.Number)), pk)
+		researchAbout(fmt.Sprintf("%s courier: review of PR #%d", w.Label, pr.Number)), pk, "")
 	if err != nil {
 		return w.Label + " not used: " + firstLine(err.Error()), nil
 	}
