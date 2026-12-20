@@ -74,7 +74,7 @@ func (d *Daemon) checkEventWait(ctx context.Context, w *v1.Message, msgs []*v1.M
 		outcome = "merged"
 	case err == nil && strings.EqualFold(p.State, "CLOSED"):
 		outcome = "closed"
-	case err == nil && w.WaitOn == "checks" && checksWord(p.Rollup) == "pass":
+	case err == nil && w.WaitOn == "checks" && d.checksPassed(ctx, a, w.WaitOnPr, p):
 		outcome = "checks passed @" + p.HeadRefOid
 	case w.CreatedAt.AsTime().Add(waitOnPRLimit).Before(now):
 		outcome = "expired"
@@ -94,11 +94,22 @@ func (d *Daemon) checkEventWait(ctx context.Context, w *v1.Message, msgs []*v1.M
 	d.endEventWait(ctx, w, outcome)
 }
 
-// waitSuperseded reports whether the waiter sent anything to its parent after the wait: it has moved on, so the wait
-// no longer holds the worker.
+// checksPassed reads a PR's checks as the PR feedback does: a check that failed without running its steps (checkRunsRan)
+// is not a pass, and a failing one is not.
+func (d *Daemon) checksPassed(ctx context.Context, a *v1.Agent, url string, p ghPRState) bool {
+	m := prRepoRE.FindStringSubmatch(url)
+	if m == nil {
+		return false
+	}
+	ran := d.checkRunsRan(ctx, ghDir(a), m[1], p.HeadRefOid, p.Rollup)
+	return checksWordWith(p.Rollup, ran) == "pass"
+}
+
+// waitSuperseded reports whether the waiter sent anything to its parent after the wait, other than another wait: it has
+// moved on, so the wait no longer holds the worker. A plain wait after it is the nudge's answer, not a move.
 func (d *Daemon) waitSuperseded(w *v1.Message, msgs []*v1.Message) bool {
 	for _, m := range msgs {
-		if m.From.GetId() == w.From.GetId() && m.ToId == w.ToId && before(w, m) {
+		if m.From.GetId() == w.From.GetId() && m.ToId == w.ToId && m.Type != v1.MessageType_MESSAGE_TYPE_WAIT && before(w, m) {
 			return true
 		}
 	}

@@ -50,6 +50,8 @@ Open work, kept short on purpose: whoever picks a task up works out the details.
 - [ ] Busy edits without converging: an agent that edits files without making progress resets the no-progress episode (the same as committing), unlike reading without progress which `accountability.progress_after` catches; consider a convergence signal that doesn't punish real refactors.
 - [ ] Cost of child CLI sessions, live capture: a worker's own `opencode run` or `claude -p` children are placed by OpenCode's parent chain or the folder they ran in (`mesh cost`, `daemon/README.md` "Reporting"), with a run's own folder shown as `unattributed`; a CLI plug-in or hook reporting `session.created` with the directory and the inherited `AGENT_MESH_AGENT` would place them exactly and drop the folder guess.
 
+- [ ] Event waits (`mesh send parent --type wait --on-pr`), follow-ups from PR #750's review: a closed run drops its open event waits (`eventWaitPass` scans open runs only and `runPending` does not count an event wait; the wake is then missed until the run reopens); a wake that keeps failing (an undeliverable worker) is retried every pass and never expires, so bound the attempts and alert the parent.
+
 ## From the Orca / Paseo comparison (2026-11-24)
 
 Ideas from comparing agent-mesh with stablyai/orca and getpaseo/paseo. Paseo was trialled and dropped (design, "Alternatives considered"): agent-mesh gets its own apps instead.

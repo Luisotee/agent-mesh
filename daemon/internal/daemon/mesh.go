@@ -1374,6 +1374,9 @@ func parseWaitOnPR(m *v1.SendMessageRequest) (string, string, error) {
 	if pr == "" && on == "" {
 		return "", "", nil
 	}
+	if pr != "" && strings.TrimSpace(m.Until) != "" {
+		return "", "", invalid("until and on_pr are two ends of one wait: give one (--until for a time, --on-pr for a PR)")
+	}
 	if m.Type != v1.MessageType_MESSAGE_TYPE_WAIT {
 		return "", "", invalid("on_pr and on only apply to a wait (--type wait --on-pr <url>)")
 	}
