@@ -268,4 +268,36 @@ public interface CompleteRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getLabelBytes();
+
+  /**
+   * <pre>
+   * An image to send with the prompt (PNG, JPEG, GIF or WebP; &#64;file reads one); repeat for several. Only models that
+   * take image input are picked; the rest are left out with the reason.
+   * </pre>
+   *
+   * <code>repeated bytes images = 16 [json_name = "images"];</code>
+   * @return A list containing the images.
+   */
+  java.util.List<com.google.protobuf.ByteString> getImagesList();
+  /**
+   * <pre>
+   * An image to send with the prompt (PNG, JPEG, GIF or WebP; &#64;file reads one); repeat for several. Only models that
+   * take image input are picked; the rest are left out with the reason.
+   * </pre>
+   *
+   * <code>repeated bytes images = 16 [json_name = "images"];</code>
+   * @return The count of images.
+   */
+  int getImagesCount();
+  /**
+   * <pre>
+   * An image to send with the prompt (PNG, JPEG, GIF or WebP; &#64;file reads one); repeat for several. Only models that
+   * take image input are picked; the rest are left out with the reason.
+   * </pre>
+   *
+   * <code>repeated bytes images = 16 [json_name = "images"];</code>
+   * @param index The index of the element to return.
+   * @return The images at the given index.
+   */
+  com.google.protobuf.ByteString getImages(int index);
 }

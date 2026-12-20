@@ -362,6 +362,13 @@ type ModelCache struct {
 // ModelCaps is a model's capabilities from `opencode models --verbose`.
 type ModelCaps struct {
 	ToolCall *bool `json:"toolcall"`
+	// Input is what the model takes (`capabilities.input.image` on OpenCode 1's verbose listing); nil when unstated.
+	Input *ModelInputCaps `json:"input"`
+}
+
+// ModelInputCaps says which inputs a model takes beyond text: Image is nil when the listing doesn't state it.
+type ModelInputCaps struct {
+	Image *bool `json:"image"`
 }
 
 // ModelInfo is one entry parsed from `opencode models --verbose`.

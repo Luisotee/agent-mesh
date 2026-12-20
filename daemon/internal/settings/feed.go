@@ -123,6 +123,8 @@ type CatalogRoute struct {
 	Note      string         `json:"note,omitempty"`
 	// Price is this route's own list price when it differs from the model's (a vendor's markup, say).
 	Price *CatalogPrice `json:"price,omitempty"`
+	// Images overrides the model's `images` for this route (a gateway that strips image input). Nil takes the model's.
+	Images *bool `json:"images,omitempty"`
 }
 
 // CatalogWebapp is a model as a web chat app's picker names it: the visible label the courier chooses (never a
@@ -170,6 +172,8 @@ type CatalogModel struct {
 	Webapps map[string]CatalogWebapp `json:"webapps,omitempty"`
 	// Price is the model's list price at its vendor (a route may carry its own).
 	Price *CatalogPrice `json:"price,omitempty"`
+	// Images is whether the model takes image input (a `mesh llm` call with images). Nil is unknown, which counts as no.
+	Images *bool `json:"images,omitempty"`
 	// Local is the old form of a local model (a pin's server, before `local.engines`): read only so the daemon can
 	// move it to `local.engines` and `routes.local`, and refused in a new pin.
 	Local *CatalogLocal `json:"local,omitempty"`

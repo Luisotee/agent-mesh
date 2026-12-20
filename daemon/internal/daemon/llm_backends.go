@@ -35,6 +35,7 @@ type oneShotReq struct {
 	Schema         string // JSON Schema text; "" for a text answer
 	Effort         string
 	MaxOutput      int
+	Images         []callImage // sent with the prompt; a backend that can't take them is never picked for them
 }
 
 // oneShotOut is a backend's answer and what it reported spending.
@@ -168,11 +169,15 @@ func argvSafe(s string) string {
 // localChat is one chat completion on a local engine's OpenAI-compatible API.
 func localChat(ctx context.Context, base, served string, q oneShotReq) (oneShotOut, error) {
 	var out oneShotOut
-	msgs := []map[string]string{}
+	msgs := []map[string]any{}
 	if q.System != "" {
-		msgs = append(msgs, map[string]string{"role": "system", "content": q.System})
+		msgs = append(msgs, map[string]any{"role": "system", "content": q.System})
 	}
-	msgs = append(msgs, map[string]string{"role": "user", "content": q.Prompt})
+	var user any = q.Prompt
+	if len(q.Images) > 0 {
+		user = openAIImageContent(q)
+	}
+	msgs = append(msgs, map[string]any{"role": "user", "content": user})
 	body := map[string]any{"model": served, "messages": msgs, "stream": false}
 	if q.MaxOutput > 0 {
 		body["max_tokens"] = q.MaxOutput
@@ -290,6 +295,15 @@ func (d *Daemon) claudeOneShot(ctx context.Context, model string, onGo bool, q o
 	}
 	args := []string{"-p", "--model", flag, "--tools", "", "--setting-sources", "", "--strict-mcp-config",
 		"--no-session-persistence", "--output-format", "json"}
+	stdin := []byte(q.Prompt)
+	if len(q.Images) > 0 {
+		// Images go in as stream-json user turns on stdin; the answer comes back as stream-json too.
+		args = []string{"-p", "--model", flag, "--tools", "", "--setting-sources", "", "--strict-mcp-config",
+			"--no-session-persistence", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"}
+		if stdin, err = claudeStreamInput(q); err != nil {
+			return out, err
+		}
+	}
 	if q.System != "" {
 		args = append(args, "--system-prompt="+q.System)
 	}
@@ -303,7 +317,7 @@ func (d *Daemon) claudeOneShot(ctx context.Context, model string, onGo bool, q o
 	if dl, ok := ctx.Deadline(); ok {
 		timeout = time.Until(dl)
 	}
-	raw, err := probe.Run(ctx, probe.Spec{Bin: d.claudeBin(), Args: args, Stdin: []byte(q.Prompt), Env: envSlice(env), Cwd: work,
+	raw, err := probe.Run(ctx, probe.Spec{Bin: d.claudeBin(), Args: args, Stdin: stdin, Env: envSlice(env), Cwd: work,
 		Dir: d.paths.Probe(), Timeout: timeout})
 	if errors.Is(err, probe.ErrLoginNeeded) {
 		return out, errors.New("claude needs a login")
@@ -311,7 +325,12 @@ func (d *Daemon) claudeOneShot(ctx context.Context, model string, onGo bool, q o
 	if err != nil {
 		return out, fmt.Errorf("the run failed: %s", lastChars(strings.TrimSpace(string(raw)+" "+err.Error()), 1000))
 	}
-	res, err := parseClaudeHeadless(string(raw))
+	var res claudeHeadlessResult
+	if len(q.Images) > 0 {
+		res, err = parseClaudeStreamResult(string(raw))
+	} else {
+		res, err = parseClaudeHeadless(string(raw))
+	}
 	if err != nil {
 		return out, err
 	}
@@ -399,6 +418,20 @@ func (d *Daemon) grokOneShot(ctx context.Context, model string, q oneShotReq) (o
 	if q.Effort != "" {
 		args = append(args, "--effort", q.Effort)
 	}
+	if len(q.Images) > 0 {
+		dir, err := os.MkdirTemp("", "mesh-llm-grok-")
+		if err != nil {
+			return out, err
+		}
+		defer os.RemoveAll(dir)
+		paths, err := writeCallImages(dir, q.Images)
+		if err != nil {
+			return out, err
+		}
+		for _, p := range paths {
+			args = append(args, "--image", p)
+		}
+	}
 	args = append(args, "-p", promptWithSchema(q, true, true))
 	raw, err := d.probeOneShot(ctx, cursor.Kind, bin, args, nil, d.oneShotEnv(cursor.Kind, model))
 	if err != nil {
@@ -456,6 +489,13 @@ func (d *Daemon) codexOneShot(ctx context.Context, model string, q oneShotReq) (
 	args := []string{"exec", "--ephemeral", "--ignore-user-config", "--sandbox", "read-only", "--skip-git-repo-check", "-o", last}
 	if model != "" && model != "auto" {
 		args = append(args, "-m", model)
+	}
+	paths, err := writeCallImages(dir, q.Images)
+	if err != nil {
+		return out, err
+	}
+	for _, p := range paths {
+		args = append(args, "-i", p)
 	}
 	if q.Effort != "" {
 		eff, _ := json.Marshal(q.Effort)

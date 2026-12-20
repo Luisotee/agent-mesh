@@ -807,6 +807,44 @@ public  final class RouteModelRequest extends
 
   }
 
+  public static final int IMAGES_FIELD_NUMBER = 13;
+  private boolean images_;
+  /**
+   * <pre>
+   * Rank only models that take image input (a call with images); the models left out say why.
+   * </pre>
+   *
+   * <code>bool images = 13 [json_name = "images"];</code>
+   * @return The images.
+   */
+  @java.lang.Override
+  public boolean getImages() {
+    return images_;
+  }
+  /**
+   * <pre>
+   * Rank only models that take image input (a call with images); the models left out say why.
+   * </pre>
+   *
+   * <code>bool images = 13 [json_name = "images"];</code>
+   * @param value The images to set.
+   */
+  private void setImages(boolean value) {
+    
+    images_ = value;
+  }
+  /**
+   * <pre>
+   * Rank only models that take image input (a call with images); the models left out say why.
+   * </pre>
+   *
+   * <code>bool images = 13 [json_name = "images"];</code>
+   */
+  private void clearImages() {
+
+    images_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.RouteModelRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1707,6 +1745,46 @@ public  final class RouteModelRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Rank only models that take image input (a call with images); the models left out say why.
+     * </pre>
+     *
+     * <code>bool images = 13 [json_name = "images"];</code>
+     * @return The images.
+     */
+    @java.lang.Override
+    public boolean getImages() {
+      return instance.getImages();
+    }
+    /**
+     * <pre>
+     * Rank only models that take image input (a call with images); the models left out say why.
+     * </pre>
+     *
+     * <code>bool images = 13 [json_name = "images"];</code>
+     * @param value The images to set.
+     * @return This builder for chaining.
+     */
+    public Builder setImages(boolean value) {
+      copyOnWrite();
+      instance.setImages(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Rank only models that take image input (a call with images); the models left out say why.
+     * </pre>
+     *
+     * <code>bool images = 13 [json_name = "images"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearImages() {
+      copyOnWrite();
+      instance.clearImages();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.RouteModelRequest)
   }
   @java.lang.Override
@@ -1735,11 +1813,12 @@ public  final class RouteModelRequest extends
             "author_",
             "pace_",
             "webapp_",
+            "images_",
           };
           java.lang.String info =
-              "\u0000\f\u0000\u0000\u0001\f\f\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0000\r\u0000\u0000\u0001\r\r\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
               "\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b\u0208" +
-              "\f\u0208";
+              "\f\u0208\r\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

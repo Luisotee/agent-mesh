@@ -45,6 +45,10 @@ func (d *Daemon) RouteModel(ctx context.Context, req *connect.Request[v1.RouteMo
 	if !routeJobs[job] && !catalogJobs[job] {
 		return nil, invalid("job %q: asker, understand, researcher, reviewer, worker, frontend, backend, plan, or a kind of work (%s)", m.Job, strings.Join(settings.CatalogKinds, ", "))
 	}
+	if m.Images && (!catalogJobs[job] || strings.TrimSpace(m.Webapp) != "") {
+		// Images are picked on the catalog's CLI routes only: a web app and a non-catalog job have no image filter.
+		return nil, invalid("--images: a call with images takes a catalog job (lookup, understand, research, plan, build, review, …) on a CLI, not %s", job)
+	}
 	if m.Mode != "" && !validMode(m.Mode) {
 		return nil, invalid("mode %q: one of %s", m.Mode, strings.Join(settings.Modes, ", "))
 	}
@@ -414,7 +418,24 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 	authorFamily := d.catalogFamilyOf(r, ak, am)
 	rjob := routing.Job{Kind: kind, Level: level, Strength: strength, Band: band, AuthorFamily: authorFamily, NamedOnly: namedOnly,
 		Pace: pace, FreeFirst: freeFirst, NarrowFirst: d.kindListed(r, "routing.narrow_first", kind), LevelWorth: d.levelWorth(r)}
+	if m.Images {
+		if _, ok := catalogKindJobs[kind]; !ok {
+			return "", "", "", nil, invalid("--images: a one-shot call with images takes a catalog job (lookup, understand, research, plan, build, review, …), not %s", job)
+		}
+	}
 	cands, notes := d.candidates(ctx, r, rjob, strings.TrimSpace(m.Kind), repo, sizeName)
+	if m.Images {
+		// A call with images: only the picks that take image input stay, the rest say why (as `mesh llm --images` does).
+		var kept []routing.Candidate
+		for _, c := range cands {
+			if why := d.imageSkip(ctx, c.CLI, c.ID, d.routeImages(c.CLI, c.ID, c.Images)); why != "" {
+				notes = append(notes, routePickName(c.CLI, c.Model)+": "+why)
+				continue
+			}
+			kept = append(kept, c)
+		}
+		cands = kept
+	}
 	ranked, rankNotes := routing.Rank(rjob, cands)
 	notes = append(notes, rankNotes...)
 	if len(ranked) == 0 {

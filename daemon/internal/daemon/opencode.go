@@ -78,6 +78,8 @@ type openCodeRuntime struct {
 	// windows is each listed model's context window (`opencode.ModelInfo.Limit.Context`): a Claude agent on a Go
 	// model gets it as its window. nil until a listing was read.
 	windows map[string]int
+	// images is each listed model's image input when the listing states it (`ModelCaps.Input`); nil until a listing was read.
+	images map[string]bool
 	// goCatalog is the Go model watch's (gowatch.go) last good catalog reading, overlaid on prices and windows
 	// after every listing refresh, so pricing follows the catalog even when the OpenCode listing is stale.
 	goCatalog    map[string]goWatched
@@ -239,6 +241,13 @@ func (d *Daemon) warmOpenCodeModels(ctx context.Context, kind string) {
 		}
 		d.rt.openCode.prices = prices
 		d.rt.openCode.windows = windows
+		images := make(map[string]bool, len(listing))
+		for m, info := range listing {
+			if info.Capabilities.Input != nil && info.Capabilities.Input.Image != nil {
+				images[m] = *info.Capabilities.Input.Image
+			}
+		}
+		d.rt.openCode.images = images
 		for m, w := range d.rt.openCode.goCatalog {
 			p := d.rt.openCode.prices[m]
 			p.in, p.out, p.cacheRead, p.hasCache = w.In, w.Out, w.Cache, w.HasCache

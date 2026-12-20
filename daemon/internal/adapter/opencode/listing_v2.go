@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -40,7 +41,8 @@ type v2Model struct {
 	Status       string `json:"status"`
 	Enabled      *bool  `json:"enabled"`
 	Capabilities struct {
-		Tools *bool `json:"tools"`
+		Tools *bool    `json:"tools"`
+		Input []string `json:"input"`
 	} `json:"capabilities"`
 	Variants []struct {
 		ID string `json:"id"`
@@ -82,6 +84,10 @@ func ParseModelsV2(body []byte) (map[string]ModelInfo, error) {
 		if m.Capabilities.Tools != nil {
 			tools := *m.Capabilities.Tools
 			info.Capabilities.ToolCall = &tools
+		}
+		if m.Capabilities.Input != nil {
+			img := slices.Contains(m.Capabilities.Input, "image")
+			info.Capabilities.Input = &ModelInputCaps{Image: &img}
 		}
 		if len(m.Variants) > 0 {
 			info.Variants = make(map[string]any, len(m.Variants))

@@ -117,6 +117,7 @@ type Job struct {
 // (catalog rating plus any route delta), its cell effort and raise, and the tie-break facts.
 type Candidate struct {
 	CLI, Model, ID, Family string
+	Images                 bool // the catalog says the route takes image input (unknown is no)
 	Rating                 Level
 	Effort, Raise          string
 	Free                   bool

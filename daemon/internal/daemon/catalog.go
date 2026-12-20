@@ -103,6 +103,9 @@ func (d *Daemon) mergedCatalog(r store.Reader) map[string]settings.CatalogModel 
 		if pin.Price != nil {
 			m.Price = pin.Price
 		}
+		if pin.Images != nil {
+			m.Images = pin.Images
+		}
 		if m.Fit == nil && len(pin.Fit) > 0 {
 			m.Fit = map[string]settings.CatalogCell{}
 		}
@@ -130,6 +133,9 @@ func (d *Daemon) mergedCatalog(r store.Reader) map[string]settings.CatalogModel 
 			}
 			if rt.PayPerUse {
 				cur.PayPerUse = true
+			}
+			if rt.Images != nil {
+				cur.Images = rt.Images
 			}
 			if rt.Price != nil {
 				cur.Price = rt.Price
@@ -509,7 +515,7 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 				}
 			}
 			cands = append(cands, routing.Candidate{
-				CLI: cli, Model: id, ID: id, Family: m.Family,
+				CLI: cli, Model: id, ID: id, Family: m.Family, Images: catalogImages(m, rt),
 				Rating: rating, Effort: effort, Raise: cell.Raise,
 				Free: free || poolFree, Local: local, Pool: pf.state,
 				Cost: cost, CostKnown: costKnown, Discount: pf.discount, CostNote: costNote,

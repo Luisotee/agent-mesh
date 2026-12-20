@@ -237,4 +237,14 @@ public interface RouteModelRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getWebappBytes();
+
+  /**
+   * <pre>
+   * Rank only models that take image input (a call with images); the models left out say why.
+   * </pre>
+   *
+   * <code>bool images = 13 [json_name = "images"];</code>
+   * @return The images.
+   */
+  boolean getImages();
 }
