@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -99,7 +100,7 @@ func (d *Daemon) readWebappUsage(ctx context.Context, w *webappRecipe) webappRea
 	if _, err := os.Stat(script); err != nil {
 		return webappReading{Why: "the recipe's usage_script is missing"}
 	}
-	nav, err := runBrowse(ctx, bin, "navigate", w.Usage, "--browser", browser, "--group", webappUsageGroup)
+	nav, err := runBrowse(ctx, bin, "navigate", w.Usage, "--browser", browser, "--group", webappUsageGroup, "--readOnly")
 	if err != nil {
 		return webappReading{Why: "reading the meter: " + err.Error()}
 	}
@@ -134,8 +135,13 @@ func tabIDOf(out []byte) string {
 		return ""
 	}
 	for _, k := range []string{"tab", "tabId", "id"} {
-		if v, ok := m[k].(string); ok && v != "" {
-			return v
+		switch v := m[k].(type) {
+		case string:
+			if v != "" {
+				return v
+			}
+		case float64: // the browse prints a tab's id as a number
+			return strconv.FormatInt(int64(v), 10)
 		}
 	}
 	return ""
