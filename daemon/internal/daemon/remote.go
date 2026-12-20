@@ -306,8 +306,8 @@ func (d *Daemon) spawnRemote(ctx context.Context, req *connect.Request[v1.SpawnA
 		}
 	}
 	forwardWhy := m.Why
-	if forwardWhy == "" && (kind != "" || m.Model != "") {
-		forwardWhy = "named on its lead host (forwarded by its lead host)"
+	if kind != "" || m.Model != "" {
+		forwardWhy = forwardWhyText(ctx, forwardWhy, "named on its lead host (forwarded by its lead host)")
 	}
 	res, err := c.Mesh.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{
 		RunId: link.RunID, Repo: m.Repo, Slug: m.Slug, Role: role, Kind: kind, Model: m.Model, Effort: m.Effort,
@@ -366,6 +366,16 @@ func (d *Daemon) spawning(runID string) bool {
 	d.remoteSpawnsMu.Lock()
 	defer d.remoteSpawnsMu.Unlock()
 	return d.remoteSpawns[runID] > 0
+}
+
+// forwardWhyText keeps a forwarded hand pick's reason legible on the far host, where the pin is recorded
+// against the guest run's root rather than whoever named it here: the reason itself names its author.
+func forwardWhyText(ctx context.Context, why, fallback string) string {
+	by := actorName(auth.ActorFrom(ctx))
+	if strings.TrimSpace(why) != "" {
+		return fmt.Sprintf("%s (named by %s on its lead host)", why, by)
+	}
+	return fallback + " (named by " + by + " on its lead host)"
 }
 
 // mirrorOf is the local trace of a remote agent: its ids are remote, its worktree is there, and it never runs here.
@@ -1031,7 +1041,7 @@ func (d *Daemon) approveRemote(ctx context.Context, a *v1.Agent, m *v1.ApproveAg
 		// The agent's own kind when none is named: the host must not hand the plan to an executor this run has no
 		// mirror of.
 		Kind: orDefault(m.Kind, a.Kind), Reviews: m.Reviews, Risk: m.Risk, Security: m.Security, Body: m.Body,
-		Why: orDefault(m.Why, "forwarded approval from its lead host"), Ui: m.Ui, Meta: m.Meta,
+		Why: forwardWhyText(ctx, m.Why, "forwarded approval from its lead host"), Ui: m.Ui, Meta: m.Meta,
 	}))
 	if err != nil {
 		return nil, err
@@ -1054,7 +1064,7 @@ func (d *Daemon) switchRemote(ctx context.Context, a *v1.Agent, m *v1.SwitchAgen
 	defer c.HTTP.CloseIdleConnections()
 	res, err := c.Mesh.SwitchAgent(ctx, connect.NewRequest(&v1.SwitchAgentRequest{
 		Agent: a.RemoteId, Tier: m.Tier, Model: m.Model, Effort: m.Effort, Profile: m.Profile, Next: m.Next,
-		Kind: m.Kind, Launch: m.Launch, Why: orDefault(m.Why, "forwarded switch from its lead host"), Now: m.Now, Meta: m.Meta,
+		Kind: m.Kind, Launch: m.Launch, Why: forwardWhyText(ctx, m.Why, "forwarded switch from its lead host"), Now: m.Now, Meta: m.Meta,
 	}))
 	if err != nil {
 		return nil, err

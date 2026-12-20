@@ -1852,7 +1852,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	pinWhy, pinBy := "", ""
 	if carry, ok := pinCarryOf(ctx); ok {
 		pinWhy, pinBy = carry.why, carry.by
-	} else if ctx.Value(daemonPickCtxKey{}) == nil && (m.Kind != "" || m.Model != "") {
+	} else if ctx.Value(daemonPickCtxKey{}) == nil && ctx.Value(leadChosenCtxKey{}) == nil && (m.Kind != "" || m.Model != "") { // a leads.chain successor's entry was routing's pick, not a hand pick
 		pinWhy, pinBy = m.Why, actorName(actor)
 	}
 	agent := &v1.Agent{Id: ids.New("a", 10), RunId: runID, Name: name, Role: role, ParentId: parent, Kind: kind, Account: account, AccountPinned: accountPinned, PinWhy: pinWhy, PinBy: pinBy,
