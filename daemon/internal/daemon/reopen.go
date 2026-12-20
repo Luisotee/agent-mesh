@@ -1086,6 +1086,12 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		if skipped {
 			body += ": you had not sent a plan, so your plan phase is skipped. Make the change, verify it, open the PR and report `done`."
 		}
+		// A Claude worker that planned in Claude Code's plan mode stays in it after an approval that does not relaunch it:
+		// only its own ExitPlanMode lifts it, which the daemon allows once approved (permission.go). Its last
+		// messages said it waited for a relaunch that never came (the courier, ratings-struggle, 2026-12-20).
+		if executes && !reopen && a.Kind == claude.Kind && a.Role == v1.AgentRole_AGENT_ROLE_WORKER && !a.Plain {
+			body += "\n\nYou are still in Claude Code's plan mode: call ExitPlanMode now to leave it (the mesh allows it once you are approved), then build. Do not wait for a relaunch."
+		}
 		if extra := strings.TrimSpace(m.Body); extra != "" {
 			body += "\n\n" + extra
 		}
