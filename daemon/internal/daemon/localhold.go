@@ -220,12 +220,18 @@ func (d *Daemon) HoldLocalEngine(ctx context.Context, req *connect.Request[v1.Ho
 		return nil, invalid("engine %q: not in `local.engines` (%s)", name, strings.Join(names, ", "))
 	}
 	if m.Check {
+		var note string
+		if IsAgent(actor.Class) {
+			if why := d.readOrder(r).yields(actor.RunId); why != "" {
+				note = "a hold is refused to this run now: " + why
+			}
+		}
 		if m.TellMe {
 			if err := d.addHoldWaiter(ctx, actor, name); err != nil {
 				return nil, err
 			}
 		}
-		return connect.NewResponse(&v1.HoldLocalEngineResponse{Engine: d.engineInfo(ctx, name)}), nil
+		return connect.NewResponse(&v1.HoldLocalEngineResponse{Engine: d.engineInfo(ctx, name), Note: note}), nil
 	}
 	if id := strings.TrimSpace(m.Renew); id != "" {
 		return d.renewLocalHold(ctx, actor, m, id)
@@ -259,11 +265,11 @@ func (d *Daemon) HoldLocalEngine(ctx context.Context, req *connect.Request[v1.Ho
 		Since: now, Until: now.Add(ttl)}
 	// `local.order`: a run that comes after the one using the engines waits its turn, without draining anything.
 	if runID != "" {
-		if why := d.localKeptFor(r, runID); why != "" {
+		if why := d.readOrder(r).yields(runID); why != "" {
 			if err := d.addHoldWaiter(ctx, actor, name); err != nil {
 				return nil, err
 			}
-			note := "not held: " + why + "; ask again (you are told when it is your turn)"
+			note := "not held: " + why + "; ask again (you are told when it is your turn, or when the hold ends)"
 			return connect.NewResponse(&v1.HoldLocalEngineResponse{Engine: d.engineInfo(ctx, name), Note: note}), nil
 		}
 	}
@@ -477,7 +483,7 @@ func (d *Daemon) endLocalHold(ctx context.Context, h store.LocalHold, reason str
 		if err != nil {
 			return err
 		}
-		snap := d.orderSnapshot(tx.Reader)
+		snap := d.readOrder(tx.Reader) // not the cached one: it may still show the hold that just ended
 		// The waiters' own claims went with the take: the best-ranked waiter's run is free to ask, the ones below it wait on.
 		runOf, best := map[string]string{}, ""
 		for _, id := range waiters {

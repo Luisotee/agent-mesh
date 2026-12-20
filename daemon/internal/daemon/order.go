@@ -185,7 +185,10 @@ func (d *Daemon) readOrder(r store.Reader) *orderSnap {
 		claim(run, true)
 	}
 	if waiters, err := r.LocalHoldWaiters(); err == nil {
-		for id := range waiters {
+		for id, since := range waiters {
+			if now.Sub(since) > patientActiveWindow {
+				continue // a waiter that never asked again stops claiming
+			}
 			if a, err := r.GetAgent(id); err == nil && !stopped(a) {
 				claim(a.RunId, true)
 			}
@@ -232,6 +235,9 @@ func (s *orderSnap) keptFor() string {
 	}
 	for run := range s.usesLocal {
 		if s.yields(run) != "" {
+			if s.holderName == s.holderRun {
+				return "run " + s.holderRun
+			}
 			return fmt.Sprintf("run %s (%s)", s.holderRun, s.holderName)
 		}
 	}
@@ -296,6 +302,7 @@ func (d *Daemon) orderPass(ctx context.Context, auto string) {
 	r := d.store.Read(ctx)
 	snap := d.orderSnapshot(r)
 	d.orderNotes(r, snap)
+	d.orderWaiters(ctx, r, snap)
 	if snap == nil || auto != "switch" {
 		return
 	}
@@ -360,6 +367,40 @@ func (d *Daemon) orderNotes(r store.Reader, snap *orderSnap) {
 		}
 		if root, err := d.runRoot(r, run); err == nil && !stopped(root) {
 			d.tellRootQuiet(root, "local order: "+why+". Your agents on a local model finish their turn and move to their next model, and new picks skip local models until it is done; nothing to do.")
+		}
+	}
+}
+
+// orderWaiters tells an agent on a GPU hold's waiting list when its run no longer has to give way (the run before it
+// stopped using the engines) and takes it off the list, and drops the ones that stopped or waited past the claim window.
+func (d *Daemon) orderWaiters(ctx context.Context, r store.Reader, snap *orderSnap) {
+	waiters, err := r.LocalHoldWaiters()
+	if err != nil || len(waiters) == 0 {
+		return
+	}
+	now := d.now()
+	for id, since := range waiters {
+		a, err := r.GetAgent(id)
+		drop := err != nil || stopped(a) || now.Sub(since) > patientActiveWindow
+		free := !drop && snap != nil && snap.yields(a.RunId) == ""
+		if holds, _ := r.ActiveLocalHolds(""); free && len(holds) > 0 {
+			free = false // a hold still lasts: its end tells this agent
+		}
+		if !drop && !free {
+			continue
+		}
+		var msg *v1.Message
+		_ = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
+			if err := tx.DropLocalHoldWaiter(id); err != nil {
+				return err
+			}
+			if free {
+				msg, err = tellTx(tx, a, "[mesh] local engines: it is your run's turn in `local.order`; ask for the GPU hold again (`mesh local-hold`).")
+			}
+			return err
+		})
+		if msg != nil {
+			d.ringMsg(msg)
 		}
 	}
 }
