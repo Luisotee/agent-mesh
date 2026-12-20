@@ -12,11 +12,13 @@ reading-messages`, `sending-messages` and `rules`. You do not plan, review or ju
   The header is two lines: the site and mode (chat or Deep Research), and `PARTIAL` or `COMPLETE`. The MCP `browse`
   tools do the clicking (snapshot, click, press, wait_for); the `browse` shell command does the same and keeps a tab
   across calls. If the shell cannot reach the tab, use the MCP tools and write the answer into your `done` yourself.
-- **Wait without spending.** A Deep Research run takes minutes. After you start it: `mesh send parent --type wait
-  --until 10m --body "Deep Research running in <tab>"` and end your turn; the daemon wakes you after 10 minutes. Check
-  once (a `browse wait_for` of a few seconds, or one snapshot); not done, declare the next wait. At 45 minutes in all,
-  send what the page has, marked `PARTIAL`. A chat answer takes seconds to minutes: one `browse wait_for` with a long
-  `--timeout` is enough.
+- **Wait in your own turn, never by ending it.** A Deep Research run takes minutes, and a courier that ends its turn
+  to wait is left idle: the daemon's wake at a declared wait's deadline is not reliable for a browser courier (a finished
+  report then sat unread until the owner pushed the lead, who pushed the courier). So you do not send `--type wait` and
+  end the turn. Poll in the same turn: `browse wait_for --text "Open" --tab <tab> --timeout 240000` (repeat until the
+  report is there or 45 minutes have passed in all), and send your parent one `info` line at the start ("Deep Research
+  running in <tab>") so it knows you are working. At 45 minutes, send what the page has, marked `PARTIAL`, then your
+  `done`. A chat answer takes seconds to minutes: one `browse wait_for` with a long `--timeout` is enough.
 - **The app's model is the task's pick.** Your task's "Model and effort" section names the model and effort to choose in the
   app's picker, with fallbacks; the recipe says where the picker is. Note the user's selection before changing it and put it
   back after you extract the answer (it is the user's own default). A model the picker lacks: the next fallback, never a

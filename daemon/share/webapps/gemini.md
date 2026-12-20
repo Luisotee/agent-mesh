@@ -93,9 +93,10 @@ reason to guess.
    "Answer the request in the attached file." Never open Gemini's app connections (Google Workspace, Gmail, Drive,
    Maps and the rest) and never write an `@` mention: the courier sends the prompt file and nothing else.
 5. **Deep Research.** From the "+"/tools menu choose "Deep Research", submit, then wait for the research plan and click
-   "Start research" without editing the plan (unless the task asks for it). It runs 5 to 10 minutes: declare the wait
-   (COURIER.md), and each check is one `browse wait_for --text "Open" --tab <tab> --timeout 5000` or a snapshot. The
-   finished report opens in a Canvas panel ("Open" on the chat's message).
+   "Start research" without editing the plan (unless the task asks for it). It runs 5 to 10 minutes: poll in
+   this turn, never by ending it (COURIER.md, "Wait in your own turn"): `browse wait_for --text "Open" --tab <tab>
+   --timeout 240000`, repeated until the report is there or 45 minutes have passed. The finished report opens in a
+   Canvas panel ("Open" on the chat's message).
 6. **Chat answer.** Submit with `browse press Enter --tab <tab>` and wait until the stop control is gone and the
    response has its copy and share actions (`browse wait_for --tab <tab> --text "Copy" --timeout 120000`, then a
    snapshot to confirm the answer ended).
