@@ -76,6 +76,8 @@ func (d *Daemon) noteBrowseHold(ctx context.Context, a *v1.Agent) {
 	if !browseLaunched(a) {
 		return
 	}
+	browseTabsMu.Lock()
+	defer browseTabsMu.Unlock()
 	r := d.store.Read(ctx)
 	if _, ok := d.browseRecord(r, a.Id); ok {
 		return
@@ -84,14 +86,15 @@ func (d *Daemon) noteBrowseHold(ctx context.Context, a *v1.Agent) {
 	if !ok {
 		return
 	}
-	browseTabsMu.Lock()
-	defer browseTabsMu.Unlock()
 	lc, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 	defer cancel()
+	// A list that fails records nothing: with no baseline, nothing is closed beyond the agent's own group (the
+	// Playwright lane does the same, browsertabs.go). Recording an empty baseline would make every tab open
+	// at the launch look agent-opened.
 	tabs, err := listBrowseTabs(lc, bin)
 	if err != nil {
 		d.log.Warn("browse did not list its tabs; none will be closed beyond this agent's own group", "agent", a.Name, "error", err)
-		tabs = nil
+		return
 	}
 	rec := browseRecord{Tabs: []int{}}
 	for _, t := range tabs {
@@ -182,8 +185,7 @@ func (d *Daemon) closeAgentBrowseTabs(ctx context.Context, agentID string, group
 	}
 	bin, found := d.browseBinary(r)
 	if !found {
-		// No browse binary: the launch never had the browser (browserLaunch says so), so no tab of its exists.
-		d.forgetBrowseRecord(ctx, agentID)
+		// Not resolvable right now: keep the record, so the sweep retries once browse is back.
 		return
 	}
 	work, cancel := context.WithTimeout(ctx, 10*time.Second)
