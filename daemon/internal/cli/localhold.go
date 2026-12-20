@@ -140,13 +140,13 @@ func runHeld(env Env, argv []string) int {
 	cmd := exec.Command(argv[0], argv[1:]...) //nolint:gosec // G204: the caller's own command, run as asked
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = env.Stdin, env.Stdout, env.Stderr
 	cmd.Env = envOf(env)
+	sig := make(chan os.Signal, 2)
+	signal.Notify(sig, os.Interrupt, syscall.SIGTERM) // before Start: a stop in the gap is passed on, never lost
+	defer signal.Stop(sig)
 	if err := cmd.Start(); err != nil {
 		fmt.Fprintln(termSafe{env.Stderr}, "mesh local-hold:", err)
 		return ExitError
 	}
-	sig := make(chan os.Signal, 2)
-	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
-	defer signal.Stop(sig)
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
 	for {

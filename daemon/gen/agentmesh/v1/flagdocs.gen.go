@@ -652,7 +652,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.LocalEngineModel.id":                      "The id the engine serves it by; agents run it as `local/<id>`.",
 	"agentmesh.v1.LocalEngineModel.images":                  "Whether it reads images.",
 	"agentmesh.v1.LocalHold.about":                          "The line every refusal and `mesh brief` shows for it.",
-	"agentmesh.v1.LocalHold.ended_at":                       "Set once it ended: when, and why (\"released\", \"holder exited\", \"agent stopped\", \"expired\", \"released by …\").",
+	"agentmesh.v1.LocalHold.ended_at":                       "Set once it ended: when, and why (\"released\", \"holder exited: process N ended\", \"agent stopped\", \"its TTL ran out\", \"released by …\").",
 	"agentmesh.v1.LocalHold.gpu_percent":                    "The GPU's use as last read (whole GPU, percent; -1 when it can't be read) and since when it has been quiet.",
 	"agentmesh.v1.LocalHold.holder":                         "Who holds it: an agent's name and run, or \"device\" (the user or a program of theirs).",
 	"agentmesh.v1.LocalHold.pid":                            "The process the hold is bound to, on the daemon's host, and its command line when known.",

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -241,7 +242,7 @@ func (d *Daemon) HoldLocalEngine(ctx context.Context, req *connect.Request[v1.Ho
 		holder, agentID, runID = actor.Name+" (run "+actor.RunId+")", actor.Id, actor.RunId
 	}
 	now := d.now()
-	h := store.LocalHold{ID: ids.New("lh", 8), Engine: name, Why: strings.TrimSpace(m.Why), ActorID: actor.Id, AgentID: agentID,
+	h := store.LocalHold{ID: ids.New("lh", 8), Engine: name, Why: holdWhy(m.Why), ActorID: actor.Id, AgentID: agentID,
 		Holder: holder, RunID: runID, PID: int(m.Pid), PIDStart: start, Command: lastChars(strings.TrimSpace(m.Command), 300),
 		Since: now, Until: now.Add(ttl)}
 	// Drain: no new pick or call goes to the engine while the hold waits for the turns and calls in flight.
@@ -668,4 +669,20 @@ func (d *Daemon) localHoldLines(r store.Reader) []string {
 		out = append(out, "  "+d.holdAbout(h))
 	}
 	return out
+}
+
+// holdWhy is a holder's reason as data for the messages that quote it: one short line, no control characters, so it
+// cannot pass for a `[mesh]` line or an instruction.
+func holdWhy(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, s)
+	s = strings.Join(strings.Fields(s), " ")
+	if len([]rune(s)) > 120 {
+		s = string([]rune(s)[:120]) + "…"
+	}
+	return strings.ReplaceAll(s, "[mesh", "(mesh")
 }

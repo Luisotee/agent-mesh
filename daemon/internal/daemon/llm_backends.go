@@ -285,6 +285,9 @@ func (d *Daemon) claudeOneShot(ctx context.Context, model string, onGo bool, q o
 	}
 	env[client.NoDeviceEnv] = "1"
 	delete(env, "SSH_AUTH_SOCK")
+	if n := argvPromptMax(); len(q.System) > n || len(q.Schema) > n {
+		return out, errors.New("the system prompt or schema is too long to pass as an argument")
+	}
 	args := []string{"-p", "--model", flag, "--tools", "", "--setting-sources", "", "--strict-mcp-config",
 		"--no-session-persistence", "--output-format", "json"}
 	if q.System != "" {

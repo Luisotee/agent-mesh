@@ -952,7 +952,7 @@ type LocalHold struct {
 	// The GPU's use as last read (whole GPU, percent; -1 when it can't be read) and since when it has been quiet.
 	GpuPercent int32                  `protobuf:"varint,12,opt,name=gpu_percent,json=gpuPercent,proto3" json:"gpu_percent,omitempty"`
 	QuietSince *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=quiet_since,json=quietSince,proto3" json:"quiet_since,omitempty"`
-	// Set once it ended: when, and why ("released", "holder exited", "agent stopped", "expired", "released by …").
+	// Set once it ended: when, and why ("released", "holder exited: process N ended", "agent stopped", "its TTL ran out", "released by …").
 	EndedAt   *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
 	EndReason string                 `protobuf:"bytes,15,opt,name=end_reason,json=endReason,proto3" json:"end_reason,omitempty"`
 	// The line every refusal and `mesh brief` shows for it.

@@ -2858,7 +2858,7 @@ message LocalHold {
   // The GPU's use as last read (whole GPU, percent; -1 when it can't be read) and since when it has been quiet.
   int32 gpu_percent = 12;
   google.protobuf.Timestamp quiet_since = 13;
-  // Set once it ended: when, and why ("released", "holder exited", "agent stopped", "expired", "released by …").
+  // Set once it ended: when, and why ("released", "holder exited: process N ended", "agent stopped", "its TTL ran out", "released by …").
   google.protobuf.Timestamp ended_at = 14;
   string end_reason = 15;
   // The line every refusal and `mesh brief` shows for it.

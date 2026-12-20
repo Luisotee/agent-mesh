@@ -20,6 +20,8 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
@@ -78,7 +80,7 @@ func (d *Daemon) claimLocalCall(r store.Reader, engine string) (release func(), 
 			view, found = v, true
 		}
 	}
-	if !found || view.off {
+	if !found || view.off || view.drain {
 		return nil, false
 	}
 	agents := d.localAgentsBusy(r, view)
@@ -92,6 +94,12 @@ func (d *Daemon) claimLocalCall(r store.Reader, engine string) (release func(), 
 		l.local = map[string]int{}
 	}
 	l.local[engine]++
+	// A hold sets its drain before it counts the calls: re-read it now that this call is counted, so either the hold
+	// sees the call or the call sees the drain.
+	if v, ok := d.engineView(engine); ok && (v.drain || v.held != "") {
+		l.local[engine]--
+		return nil, false
+	}
 	return func() {
 		l.mu.Lock()
 		l.local[engine]--
@@ -144,6 +152,7 @@ type llmCall struct {
 	q                            oneShotReq
 	schema                       *jsonschema.Schema
 	attempts                     int
+	trusted                      bool // a device or a root: the callers allowed the backends that can read files
 }
 
 // Complete is `mesh llm`.
@@ -254,7 +263,9 @@ func (d *Daemon) resolveLLMCall(ctx context.Context, m *v1.CompleteRequest) (*ll
 	}
 	r := d.store.Read(ctx)
 	actor := auth.ActorFrom(ctx)
-	if actor != nil && IsAgent(actor.Class) {
+	agent := actor != nil && IsAgent(actor.Class)
+	c.trusted = actor == nil || !agent || actor.Class == v1.ActorClass_ACTOR_CLASS_ROOT
+	if agent {
 		c.runID = actor.RunId
 		if a, err := r.GetAgent(actor.Id); err == nil {
 			c.repo = a.Repo
@@ -264,6 +275,9 @@ func (d *Daemon) resolveLLMCall(ctx context.Context, m *v1.CompleteRequest) (*ll
 		top, err := d.repoTop(ctx, m.Repo)
 		if err != nil {
 			return nil, err
+		}
+		if agent && c.repo != "" && top != c.repo {
+			return nil, invalid("repo %q: an agent's one-shot call takes its own repo's rules (%s), never another repo's", m.Repo, c.repo)
 		}
 		c.repo = top
 	}
@@ -309,6 +323,9 @@ func (d *Daemon) resolveLLMCall(ctx context.Context, m *v1.CompleteRequest) (*ll
 // oneShotQuota says why a model can't take a call now on its CLI's default login ("" when it can): one-shot calls run
 // on each CLI's default login, so its holds and reserves are the ones checked, after modelsWithQuota's own filters.
 func (d *Daemon) oneShotQuota(r store.Reader, c *llmCall, kind, model, effort string) string {
+	if !c.trusted && (kind == codex.Kind || kind == cursor.Kind) {
+		return "its CLI can read this host's files in a one-shot turn, so only a device or a root may call it"
+	}
 	if len(d.modelsWithQuota(r, kind, effort, []string{model}, c.runID, c.pace)) == 0 {
 		return "held or at its limit"
 	}
@@ -411,6 +428,14 @@ func (d *Daemon) llmCandidates(ctx context.Context, r store.Reader, c *llmCall) 
 			continue
 		}
 		out = append(out, llmCandidate{kind: cand.CLI, model: cand.ID, effort: eff, label: name})
+	}
+	if len(out) == 0 && !waitable {
+		// The ranking drops a local model on a full, held or draining engine without saying so: a patient call waits.
+		for _, v := range d.localViews() {
+			if !v.off && (v.drain || v.held != "" || d.localAgentsBusy(r, v)+d.localCalls(v.name) >= engineSlots(v)) {
+				waitable = true
+			}
+		}
 	}
 	return out, why, waitable
 }
@@ -544,6 +569,9 @@ func (d *Daemon) tryLLMCandidate(ctx context.Context, c *llmCall, b oneShotBacke
 	q := c.q
 	q.Effort = b.effort
 	for turn := 0; turn < 2; turn++ {
+		if b.argvPrompt && turn == 1 && len(promptWithSchema(q, true, true)) > argvPromptMax() {
+			return "", "", spent, errors.New("the repair prompt is too long for a CLI that takes the prompt as an argument")
+		}
 		res, rerr := b.run(ctx, q)
 		spent.In += res.In
 		spent.Out += res.Out
