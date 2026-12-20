@@ -462,6 +462,9 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 		if d.skipForJob(r, c.CLI, c.ID, effortJob) {
 			return "passed over for " + effortJob + " (models.efforts)"
 		}
+		if c.Waiting != "" {
+			return "waits: " + c.Waiting // a patient pick waits for its engine; it never starts on it now
+		}
 		if pace == routing.PaceNormal && d.freeYielded(r, c.CLI, c.ID, d.accountTryOrder(r, c.CLI, c.ID, ""), runID, now) {
 			return "left to a cost-first run on this account"
 		}
@@ -481,6 +484,12 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 			top = c
 			break
 		}
+	}
+	// Patient pace waits for a free or local entry ranked above the first paid one that could start (patientRankWait).
+	waitNote := ""
+	if w := d.patientRankWait(r, pace, ranked, func(c routing.Candidate) bool { return d.skipForJob(r, c.CLI, c.ID, effortJob) }); w.ok() {
+		top = w.cand
+		waitNote = "patient pace: waits for " + w.label() + " rather than a paid model ranked below it"
 	}
 	pick = routePickName(top.CLI, top.Model)
 	basis = "catalog"
@@ -510,6 +519,9 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 		chain = append(chain, cm)
 	}
 	reason = fmt.Sprintf("catalog pick for %s at %s: %s (%s)", kind, sizeName, pick, standing(top))
+	if waitNote != "" {
+		reason += "; " + waitNote
+	}
 	if pace == routing.PaceUrgent && !top.Local && !top.Free {
 		reason += "; urgent: " + d.speedEstimate(top.CLI, top.ID, kind, sizeName).text(kind, top.Fast)
 	}

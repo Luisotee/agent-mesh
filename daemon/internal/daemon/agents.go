@@ -1525,6 +1525,10 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		k, mo, e, note, acct, err := d.askerChoiceNote(ctx, r, "researcher", runID, repoForPick, m.Kind, m.Effort, "a researcher in "+repoForPick, nil)
 		pickNote = note
 		if err != nil {
+			var pw *patientWaitErr
+			if errors.As(err, &pw) {
+				d.patientRemind(runID, pw.rem) // a local slot waited for: kept for the run, its root told when free
+			}
 			return nil, err
 		}
 		pickedAccount = acct

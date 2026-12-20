@@ -687,6 +687,19 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 			var missing, held, offEntries []string
 			var deferredPicks, peakPicks []reviewerPick
 			var deferredEntries []string
+			// patientPick is a patient round's first entry whose free or local model can't start yet but comes back by
+			// itself (patientPickWait): it takes the slot instead of a paid entry ranked below it, and the round waits.
+			var patientPick *reviewerPick
+			patientWaitOn := func(k, model string) {
+				if patientPick != nil || k == "" || model == "" {
+					return
+				}
+				if pw := d.patientPickWait(r, ln, k, model); pw.ok() && !taken[modelFamily(k, model)] {
+					pp := newPick(k, model, true)
+					pp.note = "patient pace: " + routePickName(k, model) + " " + pw.patient + "; the round waits for it rather than take a paid reviewer"
+					patientPick = &pp
+				}
+			}
 			// First non-author entry passed over while an author-family pick stays deferred
 			// because it is stronger for review: named in the fallback note.
 			var weakerEntry, weakerLabel, weakerDeferredLabel string
@@ -719,6 +732,10 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 						if why != "" {
 							held = append(held, why)
 						}
+						if ln.pace == routing.PacePatient {
+							m, _ := d.reviewerModel(r, k, tier, top, off, revJob, nil, ln)
+							patientWaitOn(k, m)
+						}
 						continue
 					}
 				}
@@ -730,7 +747,16 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 					held = append(held, why)
 				}
 				if !ok && model != "" && !prof {
+					patientWaitOn(k, model)
 					d.nextOnSameCLI(r, chain, ci, k, model, levelOfTier(tier))
+				}
+				if ok && !prof && d.patientPickWait(r, ln, p.Kind, p.Model).ok() {
+					patientWaitOn(p.Kind, p.Model) // a bare kind resolved to a model it waits for
+					continue
+				}
+				// Patient pace: a paid pick never takes the slot from a free or local one waited for above it.
+				if ok && patientPick != nil && !d.costFreeRoute(r, p.Kind, p.Model) {
+					break
 				}
 				// A model in its peak window is taken only when nothing else of the slot can review.
 				if ok && d.peakOf(r, p.Kind, p.Model).ok() {
@@ -789,6 +815,10 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 					}
 					break
 				}
+			}
+			if !picked && patientPick != nil && add(*patientPick) {
+				picked = true
+				notes = append(notes, fmt.Sprintf("slot %d: %s", i+1, patientPick.note))
 			}
 			for di, p := range deferredPicks {
 				if picked {

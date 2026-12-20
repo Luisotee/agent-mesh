@@ -34,7 +34,9 @@ var errPeakWait = errors.New("waiting for a peak window to end")
 
 // roundPeak is the latest-ending peak window among the reviewers a round would start on by a default pick: not one
 // already running, and not one the caller named with its model. A relay's reviewers come from its setting.
-func (d *Daemon) roundPeak(r store.Reader, reviewers string, picks []reviewerPick, running []string, relay bool) peakChoice {
+// A patient round (ln) also waits for a pick whose free or local model can't start yet but comes back by itself
+// (patientPickWait); a relay never does (its picks take no pace).
+func (d *Daemon) roundPeak(r store.Reader, reviewers string, picks []reviewerPick, running []string, relay bool, ln lean) peakChoice {
 	named := map[string]bool{}
 	if !relay {
 		for _, e := range strings.Split(reviewers, ",") {
@@ -48,7 +50,11 @@ func (d *Daemon) roundPeak(r store.Reader, reviewers string, picks []reviewerPic
 		if running[i] != "" || named[p.Kind+":"+p.Model] {
 			continue
 		}
-		if pk := d.peakOf(r, p.Kind, p.Model); pk.ok() && pk.releaseAt.After(out.releaseAt) {
+		pk := d.peakOf(r, p.Kind, p.Model)
+		if !pk.ok() && !relay {
+			pk = d.patientPickWait(r, ln, p.Kind, p.Model)
+		}
+		if pk.ok() && pk.releaseAt.After(out.releaseAt) {
 			out = pk
 		}
 	}
@@ -68,7 +74,7 @@ func (d *Daemon) peakWait(askID string) (time.Time, bool) {
 // queuedNoteOf is the note a queued ask's answer carries: what it waits for. A relay step waits for a held model.
 func (d *Daemon) queuedNoteOf(a *v1.Ask) string {
 	if until, ok := d.peakWait(a.Id); ok {
-		return fmt.Sprintf("queued: a reviewer's model is in a peak window until %s; the %s starts then, and its answers come as usual. Do not ask it again",
+		return fmt.Sprintf("queued: a reviewer's model is in a peak window, or a patient round waits for its free or local model, until %s; the %s starts then, and its answers come as usual. Do not ask it again",
 			holdWhen(until, d.nowTime()), queuedWhat(a))
 	}
 	if a.RelayStep > 0 {

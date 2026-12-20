@@ -18,7 +18,7 @@ import (
 
 // askerChoiceNote is askerChoice with the fit note, for a spawn response.
 func (d *Daemon) askerChoiceNote(ctx context.Context, r store.Reader, role, runID, repo, only, effort, what string, skip map[string]string) (kind, model, eff, note, account string, err error) {
-	return d.askerChoiceInNote(ctx, r, role, runID, repo, only, effort, what, skip, lean{run: runID}, "")
+	return d.askerChoiceInNote(ctx, r, role, runID, repo, only, effort, what, skip, lean{}, "")
 }
 
 // askerChoiceInNote is the first catalog-ranked candidate for the role (or, with `roles.<role>.kinds` pinned or a
@@ -38,6 +38,9 @@ type askerPick struct {
 	Walked                             []askerStep
 	Why                                []string
 	Ranked                             bool // the pick came from the catalog ranking (no `roles.<role>.kinds` pin)
+	// Wait is the free or local entry a patient walk waits for instead of a paid one ranked below it (the walk then
+	// returns patientRankRefusal and no pick).
+	Wait rankWait
 }
 
 // askerStep is one entry an asker walk tried.
@@ -127,8 +130,30 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 	}
 	if only != "" || len(pinKinds) == 0 {
 		out.Ranked = only == ""
+		// Patient pace: a free or local entry that comes back by itself, ranked above the first paid one that could
+		// start, is waited for (patientRankWait), never walked past.
+		if w := d.patientRankWait(r, d.resolvePace(r, ln.pace), ranked, func(c routing.Candidate) bool {
+			if c.CLI == webappPickCLI {
+				return false
+			}
+			if skip[c.CLI] != "" {
+				return true
+			}
+			if off, _ := d.kindFiltered(r, c.CLI, askJob); off && only == "" {
+				return true
+			}
+			ok, _ := d.kindAvailableJob(r, c.CLI, "", repo, d.freeOffFor(r, c.CLI, repo), effortJob, "")
+			return !ok
+		}); w.ok() {
+			out.Wait, out.Why = w, walkWhy(why)
+			return out, patientRankRefusal(w)
+		}
 		for _, c := range ranked {
 			walk(c.CLI, c.ID)
+			if c.Waiting != "" {
+				why = append(why, c.ID+" on "+c.CLI+": "+c.Waiting) // never started on: its engine can't take it now
+				continue
+			}
 			if c.CLI == webappPickCLI {
 				// A web app that ranks first takes the ask: the caller starts its courier with the site in Kind's place.
 				out.Kind, out.Model, out.Effort, out.Ranked, out.Why = webappPickCLI, c.Model, c.Effort, true, walkWhy(why)
@@ -448,10 +473,15 @@ func (d *Daemon) defaultKindJobTier(r store.Reader, runID, repo string, ln lean,
 	// The first entry the pick could start now: a model held on every account is passed over, so the CLI chosen is
 	// the one whose best model is free, never a CLI whose top model is held (its walk would then fall to its own
 	// weaker fallback before another CLI's top model).
+	// Patient pace: the CLI of a free or local entry that comes back by itself, ranked above the first paid one that
+	// could start, is the pick: its own pick then waits (patientChain), never a paid CLI below it.
+	if w := d.patientRankWait(r, d.resolvePace(r, ln.pace), ranked, func(c routing.Candidate) bool { return d.kindOffFor(r, c.CLI, off) }); w.ok() {
+		return w.cand.CLI
+	}
 	now := d.now()
 	firstOn := ""
 	for _, c := range ranked {
-		if d.kindOffFor(r, c.CLI, off) {
+		if d.kindOffFor(r, c.CLI, off) || c.Waiting != "" {
 			continue
 		}
 		if !d.modelHeldOnAll(r, c.CLI, c.ID, now).IsZero() {
@@ -503,7 +533,7 @@ func (d *Daemon) defaultKindForJob(r store.Reader, runID, repo, model, job strin
 			break
 		}
 	}
-	kind := d.defaultKindJobTier(r, runID, repo, lean{run: runID}, job, tier)
+	kind := d.defaultKindJobTier(r, runID, repo, lean{}, job, tier)
 	hasTiers := func(k string) bool {
 		for _, t := range tiers {
 			if t == "" {
@@ -564,14 +594,14 @@ func askerRole(question string) string {
 // `askKind`.
 func (d *Daemon) askerFor(ctx context.Context, r store.Reader, role, runID, repo, kind, tier, model, effort, what string, skip map[string]string) (k, m, e, account string, err error) {
 	if tier == "" && model == "" {
-		k, m, e, _, account, err = d.askerChoiceInNote(ctx, r, role, runID, repo, kind, effort, what, skip, lean{run: runID}, "")
+		k, m, e, _, account, err = d.askerChoiceInNote(ctx, r, role, runID, repo, kind, effort, what, skip, lean{}, "")
 		return k, m, e, account, err
 	}
 	if k, err = d.askKindFor(ctx, r, kind, model); err != nil {
 		return "", "", "", "", err
 	}
 	if k == "" {
-		k = d.defaultKindJobTier(r, runID, repo, lean{run: runID}, roleDefaultJob(role), tier)
+		k = d.defaultKindJobTier(r, runID, repo, lean{}, roleDefaultJob(role), tier)
 	}
 	d.warmOpenCodeModels(ctx, k)
 	ln := d.leanFor(r, runID, repo)

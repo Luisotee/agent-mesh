@@ -293,6 +293,121 @@ func (d *Daemon) localWaitable(model string) bool {
 	return false
 }
 
+// rankWait is the entry of a ranking a patient pick waits for: a fitting local route whose engine comes back by itself
+// (Candidate.Waiting), or a free one held on every account until a reset within `pace.patient.max_wait`, ranked
+// above the first paid route that could start now.
+type rankWait struct {
+	cand  routing.Candidate
+	until time.Time // when its hold ends; zero for a local slot (it comes back when the engine does)
+	why   string
+}
+
+func (w rankWait) ok() bool { return w.cand.CLI != "" }
+
+// label names the entry and why it can't start now, for a note or a refusal.
+func (w rankWait) label() string {
+	name := routePickName(w.cand.CLI, w.cand.Model)
+	if w.cand.Local {
+		name = w.cand.ID + " on " + w.cand.CLI
+	}
+	return name + ": " + w.why
+}
+
+// patientRankWait is what a ranked walk (the CLI a spawn or an ask runs on, an approval's executor, a one-shot call)
+// waits for under patient pace instead of taking a paid route: the first waitable free or local entry, when it ranks
+// above the first entry that could start now and that entry is paid. A free or local entry that can start now ranks
+// first and is taken as before (nothing to wait for); with no waitable entry above it a paid route is the pick, as a
+// job no free or local model fits goes paid. A free hold past `pace.patient.max_wait` is not waited for. With every
+// entry unable to start, the waitable one is still the wait. Other paces never wait here. skip drops the entries the
+// walk itself passes over (a CLI turned off for the job, …).
+func (d *Daemon) patientRankWait(r store.Reader, pace string, ranked []routing.Candidate, skip func(routing.Candidate) bool) rankWait {
+	if pace != routing.PacePatient {
+		return rankWait{}
+	}
+	now := d.now()
+	maxWait := d.secondsLeaf(r, "pace.patient.max_wait")
+	var first rankWait
+	for _, c := range ranked {
+		if skip != nil && skip(c) {
+			continue
+		}
+		if c.Waiting != "" {
+			if !first.ok() {
+				first = rankWait{cand: c, why: c.Waiting}
+			}
+			continue
+		}
+		if until := d.modelHeldOnAll(r, c.CLI, c.ID, now); !until.IsZero() {
+			if !first.ok() && (c.Free || c.Local) && maxWait > 0 && until.Sub(now) <= maxWait {
+				first = rankWait{cand: c, until: until, why: "held until " + holdWhen(until, now)}
+			}
+			continue
+		}
+		if c.Free || c.Local {
+			return rankWait{} // a free or local entry starts now: nothing to wait for
+		}
+		return first // the first that could start is paid: wait for a free or local entry above it, if any
+	}
+	return first
+}
+
+// costFreeRoute is whether a route costs nothing, as the ranking's Candidate.Free and Local say: a local model, one
+// free on its plan (planFree), or one free on a fee-less plan whose pool is still metered (planPoolFree).
+func (d *Daemon) costFreeRoute(r store.Reader, kind, model string) bool {
+	if d.planFree(kind, model) {
+		return true
+	}
+	for key, m := range d.catalog(r) {
+		if rt, ok := m.Routes[kind]; ok && rt.ID == model {
+			_, free := d.planPoolFree(r, kind, key, model)
+			return free
+		}
+	}
+	return false
+}
+
+// patientRoundPoll is how soon a patient round waiting for a local slot with no known end looks again.
+const patientRoundPoll = 2 * time.Minute
+
+// patientPickWait is the wait of a patient round's reviewer that reviewerModel left on a model that can't start yet
+// (zero when it can, or the round is not patient): a local model whose engine comes back by itself (looked at again
+// after patientRoundPoll), or a free one held on every account within
+// `pace.patient.max_wait` (until its hold ends).
+func (d *Daemon) patientPickWait(r store.Reader, ln lean, kind, model string) peakChoice {
+	if ln.pace != routing.PacePatient || model == "" {
+		return peakChoice{}
+	}
+	now := d.now()
+	if d.isLocal(kind, model) {
+		why := d.localUnavailableAs(r, model, "", true)
+		if why == "" || !d.localWaitable(model) {
+			return peakChoice{}
+		}
+		// A GPU hold can end early (its job exits), so the round looks again soon rather than at the hold's TTL.
+		return peakChoice{kind: kind, model: model, releaseAt: now.Add(patientRoundPoll), patient: "waits for its engine (" + why + ")"}
+	}
+	if !d.costFreeRoute(r, kind, model) {
+		return peakChoice{}
+	}
+	until := d.modelHeldOnAll(r, kind, model, now)
+	if maxWait := d.secondsLeaf(r, "pace.patient.max_wait"); until.IsZero() || maxWait <= 0 || until.Sub(now) > maxWait {
+		return peakChoice{}
+	}
+	return peakChoice{kind: kind, model: model, releaseAt: until, patient: "is held until " + holdWhen(until, now)}
+}
+
+// patientRankRefusal is a patient pick's refusal for a wait patientRankWait found: a local slot is kept for the run and
+// its root told when it is free (patientRemind, as for patientChain's wait); a held free model names its reset.
+func patientRankRefusal(w rankWait) error {
+	if w.cand.Local {
+		return patientRefusal(paceWait{local: w.cand.ID, why: w.label()})
+	}
+	return connect.NewError(connect.CodeResourceExhausted, &patientWaitErr{
+		text: fmt.Sprintf("patient pace: %s, ranked above the first paid model that could run this; waiting rather than going paid. "+
+			"Try again then, name a model, or set the run's pace to normal (`mesh mode --pace normal`)", w.label()),
+	})
+}
+
 // patientWaitErr is the spawn refusal for a patient pick that finds only a wait: a local slot. The spawn handler
 // reads rem from it to remember the reminder.
 type patientWaitErr struct {
