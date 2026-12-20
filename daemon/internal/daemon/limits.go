@@ -1436,7 +1436,12 @@ func (d *Daemon) settleLimitTx(ctx context.Context, agentID, auto string) (cross
 				if allHeld.After(until) {
 					until = allHeld
 				}
-				cross = limitedMoveOK(tx.Reader, a)
+				if limitedMoveOK(tx.Reader, a) {
+					// A worker that may move across CLIs is not settled here: the move (or its wait) decides, and a
+					// worker is never a collected member the round would wait on.
+					cross = true
+					return nil
+				}
 				settled, err = d.settleLimitedMember(tx, a, until, reason, false)
 				return err
 			}
