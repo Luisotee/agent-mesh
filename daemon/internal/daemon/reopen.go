@@ -375,6 +375,15 @@ func (d *Daemon) pickInJobNoteFor(r store.Reader, repo, freeOff, kind, tier, mod
 		}
 		chain = kept
 	}
+	if !routing.CostFirst(pace) && pace != routing.PaceNormal {
+		// urgent: only `local.order` holds a run back from a local model (the cost-first and normal paces applied it above)
+		if kept := d.orderYieldChain(r, kind, chain, ln.run); len(kept) != len(chain) {
+			if len(kept) == 0 {
+				return "", "", "", "", invalid("every model for %s is a local model kept for a run that comes first in `local.order`; name a model or change the order", what)
+			}
+			chain = kept
+		}
+	}
 	chosen := d.firstFreeJobAs(pace == routing.PacePatient, r, kind, fb, chain, reviewer, job, pickPin)
 	if chosen.Model == "" {
 		return "", "", "", "", invalid("%s", d.openCodeNoFreeError())

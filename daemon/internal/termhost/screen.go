@@ -3,8 +3,10 @@ package termhost
 import (
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"sync/atomic"
+	"unicode/utf8"
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/vt"
@@ -80,6 +82,7 @@ var preambleModes = map[int]bool{
 type vtScreen struct {
 	emu     *vt.Emulator
 	osc     oscFilter
+	rep     repScan
 	modes   map[int]bool // DEC private modes the program set
 	closing atomic.Bool
 	pumped  chan struct{}
@@ -104,6 +107,10 @@ func NewScreen(cols, rows int, reply func([]byte)) Screen {
 			}
 		},
 	})
+	// vt repeats its last one-byte character for CSI n b (REP) and misses a multi-byte one: Claude Code draws its
+	// input-box rules as `─ ESC[118b ─` after a turn, and vt repeated the last ASCII letter instead, so the box read
+	// as gone. The emulator's REP is off: Write consumes the sequence and repeats the last character printed.
+	s.emu.RegisterCsiHandler('b', func(ansi.Params) bool { return true })
 	go s.pump(reply)
 	return s
 }
@@ -125,10 +132,109 @@ func (s *vtScreen) pump(reply func([]byte)) {
 }
 
 func (s *vtScreen) Write(p []byte) {
-	if out := s.osc.filter(p); len(out) > 0 {
-		_, _ = s.emu.Write(out)
+	out := s.osc.filter(p)
+	at := 0
+	for _, r := range s.rep.scan(out) {
+		_, _ = s.emu.Write(out[at:r.end])
+		s.repeat(r.last, r.n)
+		at = r.end
+	}
+	if at < len(out) {
+		_, _ = s.emu.Write(out[at:])
 	}
 }
+
+// repeat prints the last character printed n more times, as REP does, through the emulator's print path: the pen,
+// the wrap at the last column (a pending wrap included) and the character sets all apply. Nothing before any print.
+func (s *vtScreen) repeat(r rune, n int) {
+	if r == 0 {
+		return
+	}
+	if most := s.emu.Width() * s.emu.Height(); n > most {
+		n = most
+	}
+	_, _ = s.emu.Write([]byte(strings.Repeat(string(r), n)))
+}
+
+// repScan finds the CSI n b (REP) sequences in the output, across writes, with the count and the last character
+// printed before each. It follows the parser's rules where they decide whether a sequence is REP: CAN and SUB
+// abort a sequence, DEL and the C0 controls are ignored inside one, and a private marker counts only before the
+// parameters. The emulator's parser keeps its own state across writes, so this one does too.
+type repScan struct {
+	state  int    // 0 ground, 1 after ESC, 2 in a CSI
+	params []byte // the parameter bytes of the CSI being read
+	marked bool   // a private marker or an intermediate byte: not REP
+	utf    []byte // a printed character cut across writes
+	last   rune   // the last character printed (0 before any)
+}
+
+type repAt struct {
+	end, n int
+	last   rune
+}
+
+func (r *repScan) scan(p []byte) []repAt {
+	var out []repAt
+	for i, b := range p {
+		switch r.state {
+		case 0:
+			switch {
+			case b == 0x1b:
+				r.state, r.utf = 1, r.utf[:0]
+			case b < 0x20 || b == 0x7f:
+				r.utf = r.utf[:0]
+			default:
+				r.utf = append(r.utf, b)
+				if utf8.FullRune(r.utf) {
+					if c, _ := utf8.DecodeRune(r.utf); c != utf8.RuneError {
+						r.last = c
+					}
+					r.utf = r.utf[:0]
+				}
+			}
+		case 1:
+			switch {
+			case b == '[':
+				r.state, r.params, r.marked = 2, r.params[:0], false
+			case b != 0x1b:
+				r.state = 0
+			}
+		case 2:
+			switch {
+			case b == 0x18 || b == 0x1a || b >= 0x80:
+				r.state = 0
+			case b == 0x1b:
+				r.state = 1
+			case b < 0x20 || b == 0x7f:
+			case b >= 0x30 && b <= 0x3b:
+				r.params = append(r.params, b)
+			case b >= 0x3c && b <= 0x3f:
+				if len(r.params) == 0 {
+					r.marked = true
+				}
+			case b >= 0x20 && b <= 0x2f:
+				r.marked = true
+			case b >= 0x40 && b <= 0x7e:
+				r.state = 0
+				if b == 'b' && !r.marked {
+					out = append(out, repAt{end: i + 1, n: repCount(r.params), last: r.last})
+				}
+			}
+		}
+	}
+	return out
+}
+
+// repCount is REP's count: its first parameter, 1 when absent or 0.
+func repCount(params []byte) int {
+	first, _, _ := strings.Cut(string(params), ";")
+	n, err := strconv.Atoi(first)
+	if err != nil || n < 1 {
+		return 1
+	}
+	return n
+}
+
 func (s *vtScreen) Resize(cols, rows int) { s.emu.Resize(cols, rows) }
 
 // Close stops the pump, then the emulator. The emulator's Close and Read race on an unguarded flag, so the

@@ -219,6 +219,9 @@ type Daemon struct {
 	peakUntil     sync.Map      // ask id -> time.Time: a queued review round waiting out a peak window (review_queue.go)
 	peakSkip      sync.Map      // agent id -> time.Time: peakPass does not look at it again before this (limits.go)
 	patientWait   sync.Map      // run id -> patientReminder: a patient spawn was refused for a local slot; the root is told once it is free (pace.go)
+	orderMu       sync.Mutex    // guards orderCache
+	orderCache    orderCached   // the last orderSnapshot, kept orderCacheFor (order.go)
+	orderTold     sync.Map      // run id -> holder run id: the run was told it yields the local engines to that run (order.go)
 
 	speed atomic.Pointer[speedSnap] // the urgent pace's measured times (speed.go), rebuilt every ten minutes
 

@@ -1101,6 +1101,7 @@ func (d *Daemon) limitPass(ctx context.Context) {
 	d.leadReservePass(ctx, auto)
 	d.peakPass(ctx, auto)
 	d.slotPass(ctx, auto)
+	d.orderPass(ctx, auto)
 	d.patientReminderPass(ctx)
 }
 
@@ -1632,6 +1633,9 @@ func (d *Daemon) nextAfterUnavailable(r store.Reader, a *v1.Agent, model, effort
 		if len(chain) == 0 {
 			return pickOn{}, nil, nil
 		}
+	}
+	if chain = d.orderYieldChain(r, a.Kind, chain, a.RunId); len(chain) == 0 {
+		return pickOn{}, nil, nil
 	}
 	return d.nextFreeJobAs(slotFirst, r, a.Kind, effort, chain, -1, reviewer, a.Job, a.Account, pin), nil, nil
 }

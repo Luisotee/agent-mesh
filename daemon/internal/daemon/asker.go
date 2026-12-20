@@ -266,8 +266,8 @@ func (d *Daemon) modelsWithQuota(r store.Reader, kind, effort string, chain []st
 		if m == "" || (kind == opencode.Kind && m == opencode.FreeFamily) || !d.goAllowed(r, m) {
 			continue
 		}
-		if pace != routing.PacePatient && d.isLocal(kind, m) && d.localHeldForPatient(r, m, runID) {
-			continue // a local slot a patient run waits for goes to it first
+		if d.isLocal(kind, m) && ((pace != routing.PacePatient && d.localHeldForPatient(r, m, runID)) || d.localKeptFor(r, runID) != "") {
+			continue // a local slot a patient run waits for goes to it first, and a run before this one in `local.order` keeps the engines
 		}
 		accounts := d.accountTryOrder(r, kind, m, "")
 		if pace == routing.PaceNormal && d.freeYielded(r, kind, m, accounts, runID, now) {
