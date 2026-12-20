@@ -25,7 +25,6 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/reviewclass"
-	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -346,9 +345,13 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 				} else {
 					toolNote = why + ": the chat answer went without it"
 				}
-				if d.webappCapFull(r, w) && d.resolvePace(r, d.leanFor(r, actor.RunId, top).pace) == routing.PacePatient {
-					// Patient pace waits for one of the app's couriers rather than going paid: the caller tries again.
-					return nil, connect.NewError(connect.CodeResourceExhausted, fmt.Errorf("patient pace: %s has all its couriers out (`webapps.parallel`): waiting rather than going paid. Try again in a few minutes, name a model, or set the run's pace to normal (`mesh mode --pace normal`)", w.Label))
+				if d.webappCapFull(r, w) {
+					// All the site's couriers are out: patient and normal wait for a slot (the ask is queued); others take a CLI.
+					pace := d.resolvePace(r, d.leanFor(r, actor.RunId, top).pace)
+					if limit := d.webappWait(r, pace); limit > 0 && d.webappQueue(actor, m, body, top, w, pk, cbody, research, limit) {
+						return queuedResponse(w, limit), nil
+					}
+					return d.askFresh(withoutWebApp(ctx), m, body, research)
 				}
 				res, cerr := d.courierAsk(ctx, actor, m, cbody, top, w, false, pk, toolNote)
 				if cerr != nil {

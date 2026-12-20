@@ -44,8 +44,9 @@ level, the mode, the pace, cost, holds): when the app ranks first, the ask start
 Search tool (seconds to a minute), with its model picked for research, and the answer comes as its `done`. Deep Research
 (25 to 40 minutes live, its own small daily quota) runs only when the caller asks for it (`--deep-research`); a routed
 ask is never a Deep Research run. A site whose recipe lacks the Search tool, or holds it, is not a candidate, nor is a
-site at its courier cap or held, so the CLIs take the ask. A `patient` ask waits for the app instead: when all the site's couriers are out
-it is refused with a "try again" (it does not go paid); other paces take a CLI at once. A courier's slot frees when its `done` or `failed` is sent, not when the retire
+site at its courier cap or held, so the CLIs take the ask. When all the site's couriers are out, a `patient` ask is queued for the app: it starts the courier when a slot frees (up to
+`pace.patient.max_wait`), and a `normal` ask waits up to `webapps.wait` (600 s) before a CLI takes it; `frugal` and `urgent` take a
+CLI at once. The queued ask says so in its notes; a queue lives in the daemon's memory, so a restart drops it. A courier's slot frees when its `done` or `failed` is sent, not when the retire
 pass gets to it.
 
 **Guards.** A prompt the daemon's secret finder flags (the one the knowledge scan uses) never goes to a web app: the ask

@@ -736,8 +736,9 @@ func (d *Daemon) webappCandidates(r store.Reader, job routing.Kind, jobName, rep
 		if w.Picker != "models" || !slices.Contains(w.Jobs, jobName) || d.webappHoldOrRule(r, w, repo, now) != "" {
 			continue
 		}
-		// All the site's couriers out: a patient ask stays a candidate and waits for one (askFresh); the others go to a CLI.
-		if d.webappCapFull(r, w) && ln.pace != routing.PacePatient {
+		// All the site's couriers out: a patient or normal ask stays a candidate and queues for a slot (askFresh); the others
+		// go to a CLI.
+		if pace := d.resolvePace(r, ln.pace); d.webappCapFull(r, w) && pace != routing.PacePatient && pace != routing.PaceNormal {
 			continue
 		}
 		// A routed research ask is a chat with the app's Search tool: the recipe must offer it, and it must not be held. A
