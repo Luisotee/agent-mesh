@@ -214,7 +214,11 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 	}
 	id := fmt.Sprintf("%d-%d", time.Now().Unix(), os.Getpid())
 	sha := head
-	if dirty, _ := gitOut(top, "status", "--porcelain"); dirty != "" {
+	dirty, derr := gitOut(top, "status", "--porcelain")
+	if derr != nil {
+		return 0, "can't read the repo's status (" + oneLine(derr.Error()) + ")"
+	}
+	if dirty != "" {
 		if sha, err = snapshotCommit(top, head); err != nil {
 			return 0, "can't snapshot the working tree (" + oneLine(err.Error()) + ")"
 		}
@@ -279,7 +283,7 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 	setBase := ""
 	if baseRef != "" { // the bundle leaves out what the host has, a ref to it too: set the branch ref by hand
 		if bsha, err := gitOut(top, "rev-parse", baseRef); err == nil {
-			setBase = "; git -C repo.git update-ref " + baseRef + " " + bsha
+			setBase = "; git -C repo.git update-ref " + shQuote(baseRef) + " " + shQuote(bsha)
 		}
 	}
 	// 2. send the bundle (when there is one), make the run's worktree, drop the host's old ones.
@@ -312,14 +316,14 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 	// connection) the host stops the command's process group.
 	rel, _ := filepath.Rel(top, wd)
 	sub := ""
-	if rel != "." && !strings.HasPrefix(rel, "..") {
-		sub = "/" + filepath.ToSlash(rel)
+	if rel != "." && rel != ".." && !strings.HasPrefix(rel, "../") {
+		sub = filepath.ToSlash(rel)
 	}
 	parts := make([]string, len(command))
 	for i, w := range command {
 		parts[i] = shQuote(w)
 	}
-	script := "cd " + dir + "/" + run + sub + " || exit 196; command -v " + shQuote(command[0]) + " >/dev/null 2>&1 || exit 197; exec 3<&0; setsid bash -c " + shQuote(strings.Join(parts, " ")) + " & pid=$!; " +
+	script := "cd \"" + dir + "/" + run + "\" && cd -- " + shQuote("./"+sub) + " || exit 196; command -v " + shQuote(command[0]) + " >/dev/null 2>&1 || exit 197; exec 3<&0; setsid bash -c " + shQuote(strings.Join(parts, " ")) + " & pid=$!; " +
 		"( cat <&3 >/dev/null; kill -TERM -- -$pid 2>/dev/null; sleep 5; kill -KILL -- -$pid 2>/dev/null ) & w=$!; wait $pid; rc=$?; kill $w 2>/dev/null; exit $rc"
 	hold, release, perr := os.Pipe() // a file, so ssh gets it as its stdin directly and Wait has no copier to wait for
 	if perr != nil {
@@ -341,7 +345,7 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 	if sha == head {
 		var back bytes.Buffer
 		grab := "cd " + dir + "/" + run + " && gd=$(git rev-parse --absolute-git-dir) && cd=$(git rev-parse --path-format=absolute --git-common-dir) && " +
-			"tar -cf - -C \"$gd\" $(cd \"$gd\" && ls gate-*.done 2>/dev/null) -C \"$cd\" mesh-gates 2>/dev/null || true"
+			"tar -cf - -C \"$gd\" $(cd \"$gd\" && ls gate-*.done 2>/dev/null) -C \"$cd\" mesh-gates 2>/dev/null"
 		if c, err := remote(grab, nil, &back); err == nil && c == 0 {
 			bringBack(env, top, back.Bytes())
 		}
@@ -386,11 +390,19 @@ func bringBack(env Env, top string, data []byte) {
 	if err1 != nil || err2 != nil {
 		return
 	}
+	type file struct {
+		dst  string
+		data []byte
+	}
+	var files []file
 	tr := tar.NewReader(bytes.NewReader(data))
 	for {
 		h, err := tr.Next()
+		if err == io.EOF {
+			break
+		}
 		if err != nil {
-			return
+			return // a tar that does not parse to its end brings back nothing
 		}
 		name := strings.TrimPrefix(h.Name, "./")
 		var dst string
@@ -406,8 +418,14 @@ func bringBack(env Env, top string, data []byte) {
 		if err != nil {
 			return
 		}
-		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err == nil {
-			_ = os.WriteFile(dst, b, 0o644) // #nosec G306 -- the same mode the gate scripts use
+		files = append(files, file{dst, b})
+	}
+	for _, f := range files {
+		if err := os.MkdirAll(filepath.Dir(f.dst), 0o755); err == nil {
+			tmp := f.dst + ".offload.tmp"
+			if os.WriteFile(tmp, f.data, 0o644) == nil { // #nosec G306 -- the same mode the gate scripts use
+				_ = os.Rename(tmp, f.dst)
+			}
 		}
 	}
 }
