@@ -700,7 +700,11 @@ func (d *Daemon) askWebapp(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		pickReq.Job = "plan"
 	}
 	if m.DeepResearch {
-		pickReq.Job = ""
+		// A Deep Research run takes the router's research pick at the strong tier, set on the page like any other run.
+		pickReq.Job = "research"
+		if pickReq.Tier == "" {
+			pickReq.Tier = "strong"
+		}
 	}
 	return d.courierAsk(ctx, actor, m, body, top, w, m.DeepResearch, pickReq, toolNote)
 }
