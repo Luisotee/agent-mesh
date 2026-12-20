@@ -240,14 +240,14 @@ ruser_cmd() { # the command on the build host, as the build user when --remote-u
 rsh() { mesh ssh --host "$remote" -- "$(ruser_cmd "$1")"; } # rsh <script>: run it on the host
 remote_build() {
   command -v mesh >/dev/null || { echo "release.sh: --remote needs mesh on PATH" >&2; exit 1; }
-  local full origin run
+  local full origin
   full="$(git -C "$repo" rev-parse HEAD)"
   git -C "$repo" fetch -q origin 2>/dev/null || true
   [[ -n "$(git -C "$repo" branch -r --contains "$full" 2>/dev/null)" ]] \
     || { echo "release.sh: --remote builds the pushed commit: $full is on no remote branch, push it first" >&2; exit 1; }
   origin="$(git -C "$repo" remote get-url origin)"
-  [[ "$origin" == https://github.com/* ]] || { echo "release.sh: --remote clones origin ($origin): it must be a public https GitHub URL" >&2; exit 1; }
-  run="agent-mesh-release/${version}-${full:0:12}"
+  [[ "$origin" =~ ^https://github\.com/[A-Za-z0-9._/-]+$ ]] || { echo "release.sh: --remote clones origin ($origin): it must be a public https GitHub URL" >&2; exit 1; }
+  run="agent-mesh-release/${version}-${full:0:12}" # global: remote_cleanup needs it
   local flags="--version $version --out ~/$run/out --stage"
   [[ "$apps" == 0 ]] || flags="$flags --apps"
   echo "remote build on $remote: $run"
@@ -260,12 +260,12 @@ remote_build() {
       git -C repo.git worktree add --quiet --detach ~/$run/src $full
       mkdir -p ~/$run/out
       date +%s > ~/$run/started
-      setsid nohup bash -lc 'cd ~/$run/src && scripts/release.sh $flags --allow-dirty; echo \$? > ~/$run/rc' > ~/$run/log 2>&1 < /dev/null &
+      setsid nohup bash -lc 'echo \$\$ > ~/$run/pid; cd ~/$run/src && scripts/release.sh $flags --allow-dirty; echo \$? > ~/$run/rc' > ~/$run/log 2>&1 < /dev/null &
     fi"
   local off=0 chunk rc
   chunk="$(mktemp)"
   while :; do
-    rsh "if [ -f ~/$run/rc ]; then echo \"DONE \$(cat ~/$run/rc)\"; else echo RUNNING; fi; tail -c +$((off + 1)) ~/$run/log" > "$chunk" || { echo "release.sh: lost the connection to $remote (the build goes on there: run the same command to re-attach)" >&2; rm -f "$chunk"; exit 1; }
+    rsh "if [ -f ~/$run/rc ]; then echo \"DONE \$(cat ~/$run/rc)\"; elif [ -f ~/$run/pid ] && ! kill -0 \$(cat ~/$run/pid) 2>/dev/null; then echo DEAD; else echo RUNNING; fi; tail -c +$((off + 1)) ~/$run/log" > "$chunk" || { echo "release.sh: lost the connection to $remote (the build goes on there: run the same command to re-attach)" >&2; rm -f "$chunk"; exit 1; }
     state="$(head -1 "$chunk")"
     tail -n +2 "$chunk" | tee /dev/stderr | wc -c > "$chunk.n"
     # tail -n +2 drops the first line, which holds no log bytes: the log's bytes are what is left
@@ -274,18 +274,33 @@ remote_build() {
     sleep 30
   done
   rm -f "$chunk" "$chunk.n"
+  [[ "$state" != DEAD ]] || { echo "release.sh: the build on $remote ended without a result (the host rebooted or the build was killed): see ~/$run/log there, remove ~/$run to rebuild" >&2; exit 1; }
   rc="${state#DONE }"
   [[ "$rc" == 0 ]] || { echo "release.sh: the build on $remote failed ($rc): see ~/$run/log there (remove ~/$run to rebuild)" >&2; exit 1; }
   echo "fetching the build from $remote..."
-  mesh ssh --host "$remote" -- "$(ruser_cmd "tar -C ~/$run/out -cf - .")" | tar -C "$out" -xf -
-  local f n
-  for f in "$out"/*; do
-    n="$(basename "$f")"
-    case "$n" in
+  local tarball m
+  local -a members
+  tarball="$(mktemp)"
+  mesh ssh --host "$remote" -- "$(ruser_cmd "tar -C ~/$run/out -cf - .")" > "$tarball"
+  # Only plain files named in the tar are taken, never a path out of $out or a link, and only these are checksummed and signed.
+  mapfile -t members < <(tar -tvf "$tarball" | awk '$1 ~ /^-/ {print $NF}' | sed 's|^\./||')
+  [[ "$(tar -tf "$tarball" | sed 's|^\./||' | grep -c .)" == "${#members[@]}" ]] \
+    || { echo "release.sh: the build host's tar holds more than plain files: not taking it" >&2; rm -f "$tarball"; exit 1; }
+  for m in "${members[@]}"; do
+    [[ "$m" =~ ^[A-Za-z0-9._+-]+$ && "$m" != .* ]] || { echo "release.sh: the build host's tar has the odd name '$m': not taking it" >&2; rm -f "$tarball"; exit 1; }
+  done
+  tar -C "$out" -xf "$tarball" "${members[@]/#/./}"
+  rm -f "$tarball"
+  for m in "${members[@]}"; do
+    case "$m" in
       agent-mesh_*_linux_*.tar.gz|agent-mesh_*_darwin_*.tar.gz|agent-mesh_*_windows_*.zip|agent-mesh_*_android*|SHA256SUMS*) ;;
-      *) app_assets+=("$n") ;;
+      *) app_assets+=("$m") ;;
     esac
   done
+}
+# remote_cleanup: the build host's copy goes only once everything that needs it (the local signing) has worked, so a re-run
+# after a failed signing fetches the files again.
+remote_cleanup() {
   rsh "rm -rf ~/$run/src ~/$run/out; git -C ~/agent-mesh-release/repo.git worktree prune" || true
 }
 if [[ -n "$remote" ]]; then
@@ -362,6 +377,7 @@ elif [[ "$apps" == 1 ]]; then
   cp -f "$aab" "$out/agent-mesh_${version}_android.aab"
   app_assets+=("agent-mesh_${version}_android.aab")
 fi
+[[ -z "$remote" ]] || remote_cleanup
 if [[ "$stage_only" == 1 ]]; then
   echo "staged in $out (not checksummed or signed: the caller does that)"
   exit 0

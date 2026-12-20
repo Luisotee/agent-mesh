@@ -57,10 +57,13 @@ if [[ ! -x "$opt/buf/bin/buf" ]]; then
   fetch "https://github.com/bufbuild/buf/releases/download/v$buf/buf-Linux-$bufarch.tar.gz" "$bufsum" "buf-$buf-$bufarch.tar.gz"
   rm -rf "$opt/buf" && mkdir -p "$opt/buf" && tar -xzf "$opt/dl/buf-$buf-$bufarch.tar.gz" -C "$opt/buf" --strip-components=1
 fi
-if [[ ! -x "$opt/rcodesign/rcodesign" && "$codesign" == aarch64 ]]; then
-  cs=apple-codesign-0.29.0-aarch64-unknown-linux-musl
-  fetch "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/$cs.tar.gz" \
-    4af92c87ddf52f5f2d1258a3b4e56c7dcb8f1b2468df744976c5f139e031961f "$cs.tar.gz"
+if [[ ! -x "$opt/rcodesign/rcodesign" ]]; then
+  cs=apple-codesign-0.29.0-$codesign-unknown-linux-musl
+  case "$codesign" in
+    aarch64) cssum=4af92c87ddf52f5f2d1258a3b4e56c7dcb8f1b2468df744976c5f139e031961f ;;
+    *) cssum=dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002 ;;
+  esac
+  fetch "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/$cs.tar.gz" "$cssum" "$cs.tar.gz"
   rm -rf "$opt/rcodesign" && mkdir -p "$opt/rcodesign" && tar -xzf "$opt/dl/$cs.tar.gz" -C "$opt/rcodesign" --strip-components=1
 fi
 
