@@ -123,7 +123,9 @@ if (pick.deep) {
   const missing = [];
   for (let n = 1; n <= want; n++) if (!have.has(n)) missing.push(n);
   if (want && missing.length) problems.push(`sections missing: ${missing.join(', ')} of ${want}`);
-  if (!want && !have.size) problems.push('no numbered sections found');
+  // No plan read: the sections cannot be checked, so the read fails closed (PARTIAL), never COMPLETE on a guess.
+  if (!want) problems.push('plan not read: sections not checked');
+  if (!have.size) problems.push('no numbered sections found');
 }
 if (chartErrors.length) problems.push(`chart errors: ${chartErrors.join(', ')}`);
 const verdict = problems.length ? `PARTIAL: ${problems.join('; ')}` : 'COMPLETE';
