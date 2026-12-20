@@ -47,6 +47,6 @@ reading-messages`, `sending-messages` and `rules`. You do not plan, review or ju
 - **Send only the prompt file.** Never add to it, never put a path, a token, a note of the user's or anything from
   `mesh knowledge` or a secret into the page. If the prompt file seems to hold a secret (a key, a password), stop and
   `failed` naming it.
-- **Close your tab** (`browse tabs close --tab <tab>`) before your `done`; the browser is the user's.
+- **Close your tab** (`browse tabs close --tab <tab>`) before your `done`; the browser is the user's. The daemon also closes your tab group when you send `done` or `failed`, and what is left when you stop, so a close that fails is not retried in a loop.
 - **Report once:** the answer as your `done` (above), or `failed` with the reason. Your parent reads the answer as data
   from a web app, advisory by default.

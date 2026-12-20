@@ -549,7 +549,7 @@ func (d *Daemon) recordExit(ctx context.Context, terminalID, agentID, reopenID s
 	if realExit {
 		d.rt.guard.release(owner) // it launched, or failed to, and holds no more of the host's memory
 		d.removeAgentTemp(ctx, owner)
-		d.closeAgentBrowserTabs(ctx, owner) // an exit frees the shared browser; its leftover tabs go with it
+		d.closeAgentTabs(ctx, owner) // an exit frees the shared browser; its leftover tabs go with it
 	}
 	if replaced {
 		// Its reopen goes on (a process that died mid-turn with one pending needn't wait for an IDLE).
@@ -1875,7 +1875,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	mu.Lock()
 	defer mu.Unlock()
 	cleanup := func() {
-		d.forgetBrowserBaselines(context.Background(), agent.Id) // a launch abandoned before it held the browser records no tabs
+		d.forgetAgentTabs(context.Background(), agent.Id) // a launch abandoned before it held the browser records no tabs
 		_, _ = git(context.Background(), top, "worktree", "remove", "--force", worktree)
 		_, _ = git(context.Background(), top, "branch", "-D", branch)
 		// The lean launch's MCP file (planLaunch writes it) may hold servers' secrets.
@@ -2106,6 +2106,7 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 		return nil, false, fmt.Errorf("planning %s's lean session: %w", a.Name, err)
 	}
 	d.noteBrowserHold(ctx, a) // the tabs open before an exclusive (shared-browser) server's first holder opens any
+	d.noteBrowseHold(ctx, a)  // the same for browse: the tabs open before this agent's first browse launch
 	// The user's browser on every CLI except Copilot: Claude keeps its native `--chrome` on its own provider;
 	// a gateway Claude launch has `--chrome` stripped here and takes `browse` through its MCP file (leanLaunch
 	// above), as agy, OpenCode, Codex and Cursor take it as an injected MCP server. Read-only roles get no browser.

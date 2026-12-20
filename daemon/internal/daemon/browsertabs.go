@@ -351,6 +351,7 @@ const browserTabsEvery = time.Minute
 
 func (d *Daemon) browserTabsLoop(ctx context.Context) {
 	d.sweepBrowserTabs(ctx)
+	d.sweepBrowseTabs(ctx)
 	t := time.NewTicker(browserTabsEvery)
 	defer t.Stop()
 	for {
@@ -359,6 +360,7 @@ func (d *Daemon) browserTabsLoop(ctx context.Context) {
 			return
 		case <-t.C:
 			d.sweepBrowserTabs(ctx)
+			d.sweepBrowseTabs(ctx)
 		}
 	}
 }

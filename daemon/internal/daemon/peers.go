@@ -1395,7 +1395,7 @@ func (d *Daemon) launchPeerAgent(ctx context.Context, actor *v1.Actor, p *v1.Pee
 	defer mu.Unlock()
 	plan, _, err := d.planLaunch(ctx, ad, agent, token, session)
 	if err != nil {
-		d.forgetBrowserBaselines(ctx, agent.Id) // a launch abandoned before it held the browser records no tabs
+		d.forgetAgentTabs(ctx, agent.Id) // a launch abandoned before it held the browser records no tabs
 		os.RemoveAll(d.paths.Agent(agent.Id))
 		return nil, false, err
 	}
@@ -1466,7 +1466,7 @@ func (d *Daemon) launchPeerAgent(ctx context.Context, actor *v1.Actor, p *v1.Pee
 		return nil
 	}); err != nil {
 		d.rt.guard.release(agent.Id)
-		d.forgetBrowserBaselines(ctx, agent.Id)
+		d.forgetAgentTabs(ctx, agent.Id)
 		os.RemoveAll(d.paths.Agent(agent.Id)) // planLaunch wrote its MCP file, which may hold servers' secrets
 		return nil, false, err
 	}

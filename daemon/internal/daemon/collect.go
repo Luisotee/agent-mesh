@@ -124,11 +124,11 @@ func (d *Daemon) alertAsMember(tx *store.Tx, member *v1.Agent, kind, text string
 		return nil, false, err
 	}
 	replaceable := a.Kind == v1.AskKind_ASK_KIND_REVIEW || a.Kind == v1.AskKind_ASK_KIND_PEERS && len(a.PeerRequest) > 0
-	if replaceable && !a.Starting && replacedIn(a) < stuckReplacements {
+	if replaceable && replacedIn(a) < stuckReplacements {
 		// Another reviewer takes the place of one that exited, or that ended a turn without reporting and again after the
 		// nudge (a free model that returns an empty turn at the moment it should write its report): marked here (the member
-		// stays pending, so the round is not finished under it), done by replaceStuckReviewers, which settles it `lost`
-		// (exited) or `silent` when none can.
+		// stays pending, so the round is not finished under it, even while it is still starting), done by
+		// replaceStuckReviewers once the round has started, which settles it `lost` (exited) or `silent` when none can.
 		a.Members[idx].Type, a.Members[idx].Line = kind, lineOf(text)
 		return nil, true, tx.PutAsk(a)
 	}

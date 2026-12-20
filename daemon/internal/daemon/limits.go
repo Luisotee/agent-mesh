@@ -1549,9 +1549,12 @@ func (d *Daemon) settleLimitedMember(tx *store.Tx, a *v1.Agent, until time.Time,
 		line += " until " + until.UTC().Format(time.RFC3339)
 	}
 	line += ", and " + reason
-	if (ask.Kind == v1.AskKind_ASK_KIND_REVIEW || ask.Kind == v1.AskKind_ASK_KIND_PEERS && len(ask.PeerRequest) > 0) && ask.Collected && !ask.Starting && replacedIn(ask) < stuckReplacements {
-		// Another CLI takes the place of a limited reviewer: marked here, done by replaceStuckReviewers (which settles it
-		// as limited when none can).
+	if (ask.Kind == v1.AskKind_ASK_KIND_REVIEW || ask.Kind == v1.AskKind_ASK_KIND_PEERS && len(ask.PeerRequest) > 0) && ask.Collected && replacedIn(ask) < stuckReplacements {
+		// Another CLI takes the place of a limited reviewer: marked here, done by replaceStuckReviewers once the round has
+		// finished starting (it skips a round that is still starting), which settles it as limited when none can. The
+		// member stays pending meanwhile, so the round is not finished under it, even while it is still starting: a
+		// reviewer that hits its limit during the start (PR #747's round, 2026-12-20) was settled at once, so nothing
+		// replaced it and the round finished with no answer.
 		ask.Members[idx].Type, ask.Members[idx].Line = "limited", line
 		return nil, tx.PutAsk(ask)
 	}
