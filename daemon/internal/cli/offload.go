@@ -20,6 +20,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/client"
 )
 
 // `mesh offload -- <command>` runs a command, a repo's checks or any other heavy job, on a build host instead of this
@@ -80,6 +81,7 @@ func Offload(env Env, args []string) int {
 	runHere := func(why string) int {
 		if why != "" {
 			fmt.Fprintf(env.Stderr, "mesh offload: %s: running here\n", why)
+			env.Stdin = nil // like the run on the host, it gets no stdin
 		}
 		return runChildIn(env, rest, envOf(env), wd)
 	}
@@ -90,6 +92,10 @@ func Offload(env Env, args []string) int {
 	if *st != "" {
 		cfgHost, cfgUser, localRepos = offloadSettings(env, *st)
 	}
+	if (*host != "" || *user != "") && env.Getenv(client.TokenEnv) != "" {
+		fmt.Fprintln(env.Stderr, "mesh offload: --host and --user are for a person at a terminal: an agent's host and account are the \"offload.host\" and \"offload.user\" settings, which only the user or a lead sets")
+		return ExitError
+	}
 	if *host == "" {
 		*host = cfgHost
 	}
@@ -98,6 +104,14 @@ func Offload(env Env, args []string) int {
 	}
 	if *host == "" {
 		return runHere("") // not set up: a plain pass-through
+	}
+	if u := strings.ToLower(*user); u == "root" || u == "0" {
+		fmt.Fprintln(env.Stderr, "mesh offload: the account on the build host must not be root")
+		return ExitError
+	}
+	if *user != "" && !regexp.MustCompile(`^[a-z_][a-z0-9_-]*\$?$`).MatchString(*user) {
+		fmt.Fprintf(env.Stderr, "mesh offload: %q is not an account name\n", *user)
+		return ExitError
 	}
 	if *st == "" {
 		return runHere("no daemon state dir to sign the ssh login with")
@@ -205,6 +219,11 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 			return 0, "can't snapshot the working tree (" + oneLine(err.Error()) + ")"
 		}
 	}
+	if old, err := gitOut(top, "for-each-ref", "--format=%(refname)", "refs/mesh-offload/"); err == nil { // a killed run's leftovers
+		for _, r := range strings.Fields(old) {
+			_, _ = gitOut(top, "update-ref", "-d", r)
+		}
+	}
 	ref := "refs/mesh-offload/" + id
 	if _, err := gitOut(top, "update-ref", ref, sha); err != nil {
 		return 0, "can't name the snapshot (" + oneLine(err.Error()) + ")"
@@ -241,29 +260,21 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 	if err != nil || rc != 0 {
 		return 0, "can't use " + host + " (" + exitWhy(rc, err) + ")"
 	}
-	bundleArgs := []string{"bundle", "create", "-", ref}
-	if baseRef != "" {
-		bundleArgs = append(bundleArgs, baseRef)
-	}
-	n := 0
+	have := []string{}
 	for _, s := range strings.Fields(refs.String()) {
-		if n < 100 && regexp.MustCompile(`^[0-9a-f]{40,64}$`).MatchString(s) {
+		if len(have) < 100 && regexp.MustCompile(`^[0-9a-f]{40,64}$`).MatchString(s) {
 			if _, err := gitOut(top, "cat-file", "-e", s+"^{commit}"); err == nil {
-				bundleArgs = append(bundleArgs, "^"+s)
-				n++
+				have = append(have, "^"+s)
 			}
 		}
 	}
-	// 2. send the bundle, make the run's worktree, drop the host's old ones.
-	bundle := exec.Command("git", bundleArgs...)
-	bundle.Dir = top
-	bundle.Stderr = io.Discard
-	pr, pw := io.Pipe()
-	bundle.Stdout = pw
-	if err := bundle.Start(); err != nil {
-		return 0, "can't bundle the repo (" + oneLine(err.Error()) + ")"
+	want := []string{ref}
+	if baseRef != "" {
+		want = append(want, baseRef)
 	}
-	go func() { pw.CloseWithError(bundle.Wait()) }()
+	// Nothing to send when the host already has every commit wanted (a clean tree at origin's branch, the second time).
+	missing, _ := gitOut(top, append(append([]string{"rev-list", "-n1"}, want...), have...)...)
+	needBundle := missing != ""
 	spec := ref + ":" + ref
 	setBase := ""
 	if baseRef != "" { // the bundle leaves out what the host has, a ref to it too: set the branch ref by hand
@@ -271,11 +282,27 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 			setBase = "; git -C repo.git update-ref " + baseRef + " " + bsha
 		}
 	}
+	// 2. send the bundle (when there is one), make the run's worktree, drop the host's old ones.
+	var in io.Reader
+	fetch := "git -C repo.git update-ref " + ref + " " + sha + setBase
+	if needBundle {
+		bundle := exec.Command("git", append(append([]string{"bundle", "create", "-"}, want...), have...)...)
+		bundle.Dir = top
+		bundle.Stderr = io.Discard
+		pr, pw := io.Pipe()
+		bundle.Stdout = pw
+		if err := bundle.Start(); err != nil {
+			return 0, "can't bundle the repo (" + oneLine(err.Error()) + ")"
+		}
+		go func() { pw.CloseWithError(bundle.Wait()) }()
+		in = pr
+		fetch = "cat > bundle." + id + ".tmp; git -C repo.git fetch -q \"$PWD/bundle." + id + ".tmp\" " + spec + setBase + "; rm -f bundle." + id + ".tmp"
+	}
 	run := "runs/" + id
-	prep := "set -e; cd " + dir + "; cat > bundle.tmp; git -C repo.git fetch -q \"$PWD/bundle.tmp\" " + spec + setBase + "; rm -f bundle.tmp; " +
+	prep := "set -e; cd " + dir + "; " + fetch + "; " +
 		"git -C repo.git worktree prune; for d in $(find runs -mindepth 1 -maxdepth 1 -mmin +1440 2>/dev/null); do git -C repo.git worktree remove --force \"$PWD/$d\" 2>/dev/null || rm -rf \"$d\"; done; " +
 		"git -C repo.git worktree add -q --detach \"$PWD/" + run + "\" " + sha + "; git -C repo.git update-ref -d " + ref
-	rc, err = remote(prep, pr, io.Discard)
+	rc, err = remote(prep, in, io.Discard)
 	if err != nil || rc != 0 {
 		return 0, "can't send the repo to " + host + " (" + exitWhy(rc, err) + ")"
 	}
@@ -292,8 +319,8 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 	for i, w := range command {
 		parts[i] = shQuote(w)
 	}
-	script := "cd " + dir + "/" + run + sub + " || exit 125; exec 3<&0; setsid bash -c " + shQuote(strings.Join(parts, " ")) + " & pid=$!; " +
-		"( cat <&3 >/dev/null; kill -TERM -- -$pid 2>/dev/null ) & w=$!; wait $pid; rc=$?; kill $w 2>/dev/null; exit $rc"
+	script := "cd " + dir + "/" + run + sub + " || exit 196; command -v " + shQuote(command[0]) + " >/dev/null 2>&1 || exit 197; exec 3<&0; setsid bash -c " + shQuote(strings.Join(parts, " ")) + " & pid=$!; " +
+		"( cat <&3 >/dev/null; kill -TERM -- -$pid 2>/dev/null; sleep 5; kill -KILL -- -$pid 2>/dev/null ) & w=$!; wait $pid; rc=$?; kill $w 2>/dev/null; exit $rc"
 	hold, release, perr := os.Pipe() // a file, so ssh gets it as its stdin directly and Wait has no copier to wait for
 	if perr != nil {
 		return 0, "can't make a pipe (" + oneLine(perr.Error()) + ")"
@@ -304,10 +331,10 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 	switch {
 	case err != nil || code == 255:
 		return 0, "the connection to " + host + " was lost"
-	case code == 125:
+	case code == 196:
 		return 0, "the folder is not on " + host
-	case code == 127:
-		return 0, "a command or tool is missing on " + host + " (exit 127)"
+	case code == 197:
+		return 0, command[0] + " is not on " + host
 	}
 
 	// 4. a clean tree's gate markers and records come back, so the next check here sees them.
