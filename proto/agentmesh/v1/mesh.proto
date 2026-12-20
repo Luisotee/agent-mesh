@@ -4919,6 +4919,8 @@ message Webapp {
   // The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth
   // it, and what it returns (`text` or `file`).
   repeated WebappTool tools = 11;
+  // The tools and the models of the app held now, each with its end and the page's words (empty when none).
+  repeated WebappHold holds = 12;
 }
 
 message WebappTool {
@@ -4926,6 +4928,14 @@ message WebappTool {
   string label = 2;
   string use = 3;
   string returns = 4;
+}
+
+// A hold on one tool or one model of a web app: kind is "tool" or "model", name the tool's name or the model's label.
+message WebappHold {
+  string kind = 1;
+  string name = 2;
+  google.protobuf.Timestamp until = 3;
+  string why = 4;
 }
 
 message SetModeRequest {

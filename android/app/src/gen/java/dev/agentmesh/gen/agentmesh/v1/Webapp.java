@@ -25,6 +25,7 @@ public  final class Webapp extends
     heldWhy_ = "";
     features_ = emptyProtobufList();
     tools_ = emptyProtobufList();
+    holds_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int SITE_FIELD_NUMBER = 1;
@@ -718,6 +719,144 @@ public  final class Webapp extends
   private void removeTools(int index) {
     ensureToolsIsMutable();
     tools_.remove(index);
+  }
+
+  public static final int HOLDS_FIELD_NUMBER = 12;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.WebappHold> holds_;
+  /**
+   * <pre>
+   * The tools and the models of the app held now, each with its end and the page's words (empty when none).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappHold holds = 12 [json_name = "holds"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.WebappHold> getHoldsList() {
+    return holds_;
+  }
+  /**
+   * <pre>
+   * The tools and the models of the app held now, each with its end and the page's words (empty when none).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappHold holds = 12 [json_name = "holds"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.WebappHoldOrBuilder> 
+      getHoldsOrBuilderList() {
+    return holds_;
+  }
+  /**
+   * <pre>
+   * The tools and the models of the app held now, each with its end and the page's words (empty when none).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappHold holds = 12 [json_name = "holds"];</code>
+   */
+  @java.lang.Override
+  public int getHoldsCount() {
+    return holds_.size();
+  }
+  /**
+   * <pre>
+   * The tools and the models of the app held now, each with its end and the page's words (empty when none).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappHold holds = 12 [json_name = "holds"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.WebappHold getHolds(int index) {
+    return holds_.get(index);
+  }
+  /**
+   * <pre>
+   * The tools and the models of the app held now, each with its end and the page's words (empty when none).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappHold holds = 12 [json_name = "holds"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.WebappHoldOrBuilder getHoldsOrBuilder(
+      int index) {
+    return holds_.get(index);
+  }
+  private void ensureHoldsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.WebappHold> tmp = holds_;
+    if (!tmp.isModifiable()) {
+      holds_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * The tools and the models of the app held now, each with its end and the page's words (empty when none).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappHold holds = 12 [json_name = "holds"];</code>
+   */
+  private void setHolds(
+      int index, dev.agentmesh.gen.agentmesh.v1.WebappHold value) {
+    java.util.Objects.requireNonNull(value);
+    ensureHoldsIsMutable();
+    holds_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The tools and the models of the app held now, each with its end and the page's words (empty when none).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappHold holds = 12 [json_name = "holds"];</code>
+   */
+  private void addHolds(dev.agentmesh.gen.agentmesh.v1.WebappHold value) {
+    java.util.Objects.requireNonNull(value);
+    ensureHoldsIsMutable();
+    holds_.add(value);
+  }
+  /**
+   * <pre>
+   * The tools and the models of the app held now, each with its end and the page's words (empty when none).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappHold holds = 12 [json_name = "holds"];</code>
+   */
+  private void addHolds(
+      int index, dev.agentmesh.gen.agentmesh.v1.WebappHold value) {
+    java.util.Objects.requireNonNull(value);
+    ensureHoldsIsMutable();
+    holds_.add(index, value);
+  }
+  /**
+   * <pre>
+   * The tools and the models of the app held now, each with its end and the page's words (empty when none).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappHold holds = 12 [json_name = "holds"];</code>
+   */
+  private void addAllHolds(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.WebappHold> values) {
+    ensureHoldsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, holds_);
+  }
+  /**
+   * <pre>
+   * The tools and the models of the app held now, each with its end and the page's words (empty when none).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappHold holds = 12 [json_name = "holds"];</code>
+   */
+  private void clearHolds() {
+    holds_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The tools and the models of the app held now, each with its end and the page's words (empty when none).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappHold holds = 12 [json_name = "holds"];</code>
+   */
+  private void removeHolds(int index) {
+    ensureHoldsIsMutable();
+    holds_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Webapp parseFrom(
@@ -1546,6 +1685,156 @@ public  final class Webapp extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The tools and the models of the app held now, each with its end and the page's words (empty when none).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappHold holds = 12 [json_name = "holds"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.WebappHold> getHoldsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getHoldsList());
+    }
+    /**
+     * <pre>
+     * The tools and the models of the app held now, each with its end and the page's words (empty when none).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappHold holds = 12 [json_name = "holds"];</code>
+     */
+    @java.lang.Override
+    public int getHoldsCount() {
+      return instance.getHoldsCount();
+    }/**
+     * <pre>
+     * The tools and the models of the app held now, each with its end and the page's words (empty when none).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappHold holds = 12 [json_name = "holds"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.WebappHold getHolds(int index) {
+      return instance.getHolds(index);
+    }
+    /**
+     * <pre>
+     * The tools and the models of the app held now, each with its end and the page's words (empty when none).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappHold holds = 12 [json_name = "holds"];</code>
+     */
+    public Builder setHolds(
+        int index, dev.agentmesh.gen.agentmesh.v1.WebappHold value) {
+      copyOnWrite();
+      instance.setHolds(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The tools and the models of the app held now, each with its end and the page's words (empty when none).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappHold holds = 12 [json_name = "holds"];</code>
+     */
+    public Builder setHolds(
+        int index, dev.agentmesh.gen.agentmesh.v1.WebappHold.Builder builderForValue) {
+      copyOnWrite();
+      instance.setHolds(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The tools and the models of the app held now, each with its end and the page's words (empty when none).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappHold holds = 12 [json_name = "holds"];</code>
+     */
+    public Builder addHolds(dev.agentmesh.gen.agentmesh.v1.WebappHold value) {
+      copyOnWrite();
+      instance.addHolds(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The tools and the models of the app held now, each with its end and the page's words (empty when none).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappHold holds = 12 [json_name = "holds"];</code>
+     */
+    public Builder addHolds(
+        int index, dev.agentmesh.gen.agentmesh.v1.WebappHold value) {
+      copyOnWrite();
+      instance.addHolds(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The tools and the models of the app held now, each with its end and the page's words (empty when none).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappHold holds = 12 [json_name = "holds"];</code>
+     */
+    public Builder addHolds(
+        dev.agentmesh.gen.agentmesh.v1.WebappHold.Builder builderForValue) {
+      copyOnWrite();
+      instance.addHolds(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The tools and the models of the app held now, each with its end and the page's words (empty when none).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappHold holds = 12 [json_name = "holds"];</code>
+     */
+    public Builder addHolds(
+        int index, dev.agentmesh.gen.agentmesh.v1.WebappHold.Builder builderForValue) {
+      copyOnWrite();
+      instance.addHolds(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The tools and the models of the app held now, each with its end and the page's words (empty when none).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappHold holds = 12 [json_name = "holds"];</code>
+     */
+    public Builder addAllHolds(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.WebappHold> values) {
+      copyOnWrite();
+      instance.addAllHolds(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The tools and the models of the app held now, each with its end and the page's words (empty when none).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappHold holds = 12 [json_name = "holds"];</code>
+     */
+    public Builder clearHolds() {
+      copyOnWrite();
+      instance.clearHolds();
+      return this;
+    }
+    /**
+     * <pre>
+     * The tools and the models of the app held now, each with its end and the page's words (empty when none).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.WebappHold holds = 12 [json_name = "holds"];</code>
+     */
+    public Builder removeHolds(int index) {
+      copyOnWrite();
+      instance.removeHolds(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Webapp)
   }
   @java.lang.Override
@@ -1575,11 +1864,13 @@ public  final class Webapp extends
             "trains_",
             "tools_",
             dev.agentmesh.gen.agentmesh.v1.WebappTool.class,
+            "holds_",
+            dev.agentmesh.gen.agentmesh.v1.WebappHold.class,
           };
           java.lang.String info =
-              "\u0000\u000b\u0000\u0001\u0001\u000b\u000b\u0000\u0002\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u0208\u0004\u0007\u0005\u1009\u0000\u0006\u0208\u0007\u0004\b\u0004\t\u021a" +
-              "\n\u0007\u000b\u001b";
+              "\u0000\f\u0000\u0001\u0001\f\f\u0000\u0003\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0004\u0007\u0005\u1009\u0000\u0006\u0208\u0007\u0004\b\u0004\t\u021a\n\u0007\u000b" +
+              "\u001b\f\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

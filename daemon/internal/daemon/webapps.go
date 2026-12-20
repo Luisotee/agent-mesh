@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"os"
@@ -281,6 +282,13 @@ func (d *Daemon) webappsLine(r store.Reader) string {
 		if until := d.webappHeld(r, w.Name, now); until.After(now) {
 			b.WriteString(" (held until " + until.Local().Format("15:04") + ")")
 		}
+		for _, h := range d.webappHolds(r, w, now) {
+			b.WriteString(fmt.Sprintf(" (%s %s held until %s", h.Kind, h.Name, h.Until.AsTime().Local().Format("15:04")))
+			if h.Why != "" {
+				b.WriteString(": " + h.Why)
+			}
+			b.WriteString(")")
+		}
 	}
 	return b.String()
 }
@@ -350,6 +358,9 @@ func (d *Daemon) HoldWebapp(ctx context.Context, req *connect.Request[v1.HoldWeb
 		}); err != nil {
 			return nil, err
 		}
+		if err := d.setWebappHoldWhy(site, key, why, m.Clear); err != nil {
+			d.log.Warn("keeping a web app hold's reason", "site", site, "err", err)
+		}
 		out.Webapp = d.webappView(d.store.Read(ctx), rec)
 		return connect.NewResponse(out), nil
 	}
@@ -385,6 +396,8 @@ func (d *Daemon) HoldWebapp(ctx context.Context, req *connect.Request[v1.HoldWeb
 		if err := d.webappHoldWhy(site, why); err != nil {
 			d.log.Warn("keeping a web app hold's reason", "site", site, "err", err)
 		}
+	} else if err := d.setWebappHoldWhy(site, key, why, m.Clear); err != nil {
+		d.log.Warn("keeping a web app hold's reason", "site", site, "err", err)
 	}
 	out.Webapp = d.webappView(d.store.Read(ctx), rec)
 	return connect.NewResponse(out), nil
@@ -429,7 +442,66 @@ func (d *Daemon) webappView(r store.Reader, w *webappRecipe) *v1.Webapp {
 			out.HeldWhy = strings.TrimSpace(string(b))
 		}
 	}
+	out.Holds = d.webappHolds(r, w, now)
 	return out
+}
+
+// webappHolds lists the tools and the models of a site held now, each with its end and its reason.
+func (d *Daemon) webappHolds(r store.Reader, w *webappRecipe, now time.Time) []*v1.WebappHold {
+	whys := d.webappHoldWhys(w.Name)
+	var out []*v1.WebappHold
+	for _, t := range w.Tools {
+		key := webappToolHold(w.Name, t.Name)
+		if until, _, err := r.ModelHoldExact(webappKind, "", key, now); err == nil && until.After(now) {
+			out = append(out, &v1.WebappHold{Kind: "tool", Name: t.Name, Until: timestamppb.New(until), Why: whys[key]})
+		}
+	}
+	for _, label := range d.webappLabels(r, w.Name) {
+		key := webappModelHold(w.Name, label)
+		if until, _, err := r.ModelHoldExact(webappKind, "", key, now); err == nil && until.After(now) {
+			out = append(out, &v1.WebappHold{Kind: "model", Name: label, Until: timestamppb.New(until), Why: whys[key]})
+		}
+	}
+	return out
+}
+
+// webappHoldWhys reads the reasons of a site's tool and model holds (keyed by the hold's key), kept beside the site's
+// own hold in one file; a missing or unreadable file holds none.
+func (d *Daemon) webappHoldWhys(site string) map[string]string {
+	whys := map[string]string{}
+	if b, err := os.ReadFile(d.webappKeyWhyPath(site)); err == nil {
+		_ = json.Unmarshal(b, &whys)
+	}
+	return whys
+}
+
+// setWebappHoldWhy keeps (or, when clear, drops) the reason of a tool or model hold.
+func (d *Daemon) setWebappHoldWhy(site, key, why string, clear bool) error {
+	whys := d.webappHoldWhys(site)
+	if why == "" || clear {
+		delete(whys, key)
+	} else {
+		whys[key] = why
+	}
+	path := d.webappKeyWhyPath(site)
+	if len(whys) == 0 {
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		return nil
+	}
+	b, err := json.Marshal(whys)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(path, b, 0o600)
+}
+
+func (d *Daemon) webappKeyWhyPath(site string) string {
+	return filepath.Join(d.paths.Dir, "webapps", site+".holds.json")
 }
 
 // ListWebapps lists the recipes this host has and the state of each.

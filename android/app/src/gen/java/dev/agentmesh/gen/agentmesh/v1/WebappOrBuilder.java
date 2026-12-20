@@ -190,4 +190,30 @@ public interface WebappOrBuilder extends
    * <code>repeated .agentmesh.v1.WebappTool tools = 11 [json_name = "tools"];</code>
    */
   int getToolsCount();
+
+  /**
+   * <pre>
+   * The tools and the models of the app held now, each with its end and the page's words (empty when none).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappHold holds = 12 [json_name = "holds"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.WebappHold> 
+      getHoldsList();
+  /**
+   * <pre>
+   * The tools and the models of the app held now, each with its end and the page's words (empty when none).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappHold holds = 12 [json_name = "holds"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.WebappHold getHolds(int index);
+  /**
+   * <pre>
+   * The tools and the models of the app held now, each with its end and the page's words (empty when none).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappHold holds = 12 [json_name = "holds"];</code>
+   */
+  int getHoldsCount();
 }

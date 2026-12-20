@@ -133,10 +133,8 @@ func (d *Daemon) importCodeFor(ctx context.Context, r store.Reader, w *webappRec
 		return "", fmt.Sprintf("%s may keep or train on what it is sent and %s is private (`webapps.training_off` says it does not)", w.Label, slug)
 	}
 	list, _ := d.settingStrings(r, "webapps.no_import")
-	for _, e := range list {
-		if sameDir(top, expandHome(strings.TrimSpace(e))) {
-			return "", fmt.Sprintf("%s is in `webapps.no_import`", top)
-		}
+	if listed := repoListedIn(list, top); listed != "" {
+		return "", fmt.Sprintf("%s is in `webapps.no_import`", listed)
 	}
 	return url, ""
 }

@@ -1444,6 +1444,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.Webapp.couriers":                          "The couriers of this site running now, and the most `webapps.parallel` allows.",
 	"agentmesh.v1.Webapp.features":                          "What the app is good for, one line each (the recipe's `features`).",
 	"agentmesh.v1.Webapp.held_until":                        "The hold now, with the page's words, or unset.",
+	"agentmesh.v1.Webapp.holds":                             "The tools and the models of the app held now, each with its end and the page's words (empty when none).",
 	"agentmesh.v1.Webapp.on":                                "Whether `webapps.sites` lists it.",
 	"agentmesh.v1.Webapp.site":                              "The site's name in `webapps.sites` (`gemini`), its label and the address its courier opens.",
 	"agentmesh.v1.Webapp.tools":                             "The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth it, and what it returns (`text` or `file`).",
