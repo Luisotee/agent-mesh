@@ -146,6 +146,22 @@ func (d *Daemon) heldEngines(r store.Reader) map[string]string {
 	return out
 }
 
+// heldEnginesUntil is the latest end of the active GPU holds of each engine (localhold.go's holds, the ones heldEngines
+// names): the time a patient pick may wait for before the engine can come back.
+func (d *Daemon) heldEnginesUntil(r store.Reader) map[string]time.Time {
+	holds, err := r.ActiveLocalHolds("")
+	if err != nil {
+		return nil
+	}
+	out := map[string]time.Time{}
+	for _, h := range holds {
+		if h.Until.After(out[h.Engine]) {
+			out[h.Engine] = h.Until
+		}
+	}
+	return out
+}
+
 // localEngineActivity counts the turns in flight and the idle agents on an engine.
 func (d *Daemon) localEngineActivity(r store.Reader, v localView) (turns, idle int, roots map[string]bool) {
 	roots = map[string]bool{}
@@ -410,7 +426,14 @@ func (d *Daemon) HoldLocalEngine(ctx context.Context, req *connect.Request[v1.Ho
 	if d.rt.local.held == nil {
 		d.rt.local.held = map[string]string{}
 	}
+	offBySetting := d.rt.local.off[name] && d.rt.local.held[name] == "" // turned off in `local.off` before this hold
 	d.rt.local.off[name], d.rt.local.held[name] = true, about
+	if d.rt.local.heldUntil == nil {
+		d.rt.local.heldUntil = map[string]time.Time{}
+	}
+	if !offBySetting && h.Until.After(d.rt.local.heldUntil[name]) {
+		d.rt.local.heldUntil[name] = h.Until // waited for at once, before the next sync (localWaitable)
+	}
 	d.rt.local.mu.Unlock()
 	d.stopEngine(name, "held: "+about, 0)
 	d.rt.local.mu.Lock()

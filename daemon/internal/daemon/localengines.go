@@ -110,7 +110,8 @@ type localRuntime struct {
 	mu         sync.Mutex
 	engines    map[string]*localEngineRT
 	off        map[string]bool
-	held       map[string]string // engine → its GPU hold's line (localhold.go); held engines are in off too
+	held       map[string]string    // engine → its GPU hold's line (localhold.go); held engines are in off too
+	heldUntil  map[string]time.Time // engine → when its GPU hold ends (its latest active hold); a patient pick waits for it
 	found      []localFound
 	lastDetect time.Time
 	synced     bool
@@ -142,6 +143,9 @@ type localView struct {
 	// held: the line of a GPU hold that keeps it off, or of one waiting for its turns to end (localhold.go).
 	held  string
 	drain bool // a hold waits for its turns: no new pick, call or wake
+	// heldUntil: when the GPU hold on the engine ends (zero: none). A patient pick waits for it (localWaitable); it is
+	// never woken before then.
+	heldUntil time.Time
 }
 
 // canWake reports whether a pick may count on the engine: up, starting, or startable (a `start`, and no failed start
@@ -170,7 +174,7 @@ func isLocalModel(model string) bool {
 }
 
 // isLocal reports whether `model` of `kind` is a local model: a `local/` id on a CLI that can reach a local engine.
-// It holds on a host with no engine too, so such a route is skipped with the reason (localUnavailable), never run on
+// It holds on a host with no engine too, so such a route is skipped with the reason (localUnavailableAs), never run on
 // the CLI's own provider.
 func (d *Daemon) isLocal(kind, model string) bool {
 	return slices.Contains(localKinds, kind) && isLocalModel(model)
@@ -190,6 +194,10 @@ func (d *Daemon) syncLocal(r store.Reader) (turnedOff, turnedOn, gone []string) 
 			off[n] = true
 		}
 	}
+	heldUntil := d.heldEnginesUntil(r)
+	for n := range off {
+		delete(heldUntil, n) // turned off in `local.off` too: it does not come back when its hold ends
+	}
 	held := d.heldEngines(r) // a GPU hold turns its engine off as `local.off` does, without touching the setting
 	for n := range held {
 		off[n] = true
@@ -198,6 +206,7 @@ func (d *Daemon) syncLocal(r store.Reader) (turnedOff, turnedOn, gone []string) 
 	lr.mu.Lock()
 	defer lr.mu.Unlock()
 	lr.held = held
+	lr.heldUntil = heldUntil
 	if lr.engines == nil {
 		lr.engines = map[string]*localEngineRT{}
 	}
@@ -276,7 +285,7 @@ func (d *Daemon) localViews() []localView {
 		loading := !e.up && e.why == localLoadingWhy && !e.loadingSince.IsZero() && now.Sub(e.loadingSince) < localWakeTimeout
 		out = append(out, localView{name: name, spec: e.spec, models: models, slots: e.slots, up: e.up, probed: e.probed,
 			off: lr.off[name], waking: e.waking != nil, stopping: e.stopDone != nil, why: e.why, failed: e.failed, loading: loading,
-			held: lr.held[name]})
+			held: lr.held[name], heldUntil: lr.heldUntil[name]})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].name < out[j].name })
 	for i := range out {
@@ -412,15 +421,11 @@ func (d *Daemon) localPrivate(kind, model string) bool {
 	return true
 }
 
-// localUnavailable is why a pick skips a local model now: no engine serves it, every one is off or down, or every
+// localUnavailableAs is why a pick skips a local model now: no engine serves it, every one is off or down, or every
 // slot is taken by an agent (one not stopped and not held at a limit). Empty when it may be picked (an asleep engine
-// counts: the launch starts it). `except` is an agent that does not count (the one being moved).
-func (d *Daemon) localUnavailable(r store.Reader, model, except string) string {
-	return d.localUnavailableAs(r, model, except, false)
-}
-
-// localUnavailableAs is localUnavailable for a patient pick when patient is set: a patient run gets the slot before
-// any other pace, so an idle agent of another pace does not hold one against it (localBusyAs).
+// counts: the launch starts it). `except` is an agent that does not count (the one being moved). With patient set (a
+// patient pick) a patient run gets the slot before any other pace, so an idle agent of another pace does not hold
+// one against it (localBusyAs).
 func (d *Daemon) localUnavailableAs(r store.Reader, model, except string, patient bool) string {
 	if !isLocalModel(model) {
 		return ""

@@ -7,6 +7,8 @@ origins:
   - accounts.google.com
 trains: true
 default_hold: 5h
+usage: https://gemini.google.com/usage
+usage_script: gemini-usage.js
 picker: models
 plan: agy
 jobs:

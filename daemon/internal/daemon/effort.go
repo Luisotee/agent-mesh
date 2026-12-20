@@ -461,6 +461,9 @@ func (d *Daemon) peakState(r store.Reader, kind, model string, now time.Time) (a
 type peakChoice struct {
 	kind, model string
 	releaseAt   time.Time
+	// patient is why a patient round waits for this reviewer's free or local model instead (patientPickWait): its
+	// engine's reason or the hold; releaseAt is then when the round looks again. "" for a peak window.
+	patient string
 }
 
 func (p peakChoice) ok() bool { return p.model != "" }
@@ -501,6 +504,10 @@ func offPeakFirst[T any](d *Daemon, r store.Reader, list []T, route func(T) (kin
 
 // peakWhy says a model is in a peak window, when it ends and how to run it anyway.
 func (d *Daemon) peakWhy(p peakChoice) string {
+	if p.patient != "" {
+		return fmt.Sprintf("patient pace: %s %s, so the round waits (looked at again at %s) rather than take a paid reviewer; name a reviewer model or set the run's pace to normal to run it now",
+			routePickName(p.kind, p.model), p.patient, holdWhen(p.releaseAt, d.nowTime()))
+	}
 	return fmt.Sprintf("%s is in a peak window until %s (pass --model %s to run it now)", p.model, holdWhen(p.releaseAt, d.nowTime()), p.model)
 }
 
