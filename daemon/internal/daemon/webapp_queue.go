@@ -57,8 +57,8 @@ func (d *Daemon) webappQueue(actor *v1.Actor, m *v1.AskRequest, body, top string
 	return true
 }
 
-// webappWaitQueued waits for a free slot of the queued ask's site until its deadline, then starts the courier or, when none
-// came, a CLI takes the question.
+// webappWaitQueued tries to start the queued ask's courier each poll, until a slot and room are there or its deadline
+// passes; then a CLI takes the question. A start refused for want of room (ResourceExhausted) just waits on.
 func (d *Daemon) webappWaitQueued(q store.QueuedAsk, actor *v1.Actor, m *v1.AskRequest, w *webappRecipe, pk webappPickReq, deadline time.Time) {
 	ctx, cancel := d.stopCtx()
 	defer cancel()
@@ -69,31 +69,36 @@ func (d *Daemon) webappWaitQueued(q store.QueuedAsk, actor *v1.Actor, m *v1.AskR
 			return // the daemon stops: the row stays, and the next start gives it to a CLI
 		case <-time.After(webappSlotPoll):
 		}
-		if !d.webappCapFull(d.store.Read(ctx), w) {
-			d.dropWebappQueued(q.ID)
-			if d.webappStartQueued(ctx, actor, m, q.Top, w, pk, q.CBody) {
-				return
-			}
-			break
+		if d.webappCapFull(d.store.Read(ctx), w) {
+			continue
 		}
+		_, err := d.webappStartQueued(ctx, actor, m, q.Top, w, pk, q.CBody)
+		if connect.CodeOf(err) == connect.CodeResourceExhausted {
+			continue // no room yet: the agent cap or the memory floor
+		}
+		d.dropWebappQueued(q.ID)
+		if err == nil {
+			return
+		}
+		d.webappCLIFallback(ctx, m, q.Body, q.Label, q.Research)
+		return
 	}
 	d.dropWebappQueued(q.ID)
 	d.webappCLIFallback(ctx, m, q.Body, q.Label, q.Research)
 }
 
-// webappStartQueued starts a queued ask's courier; false when it cannot start, and the caller takes the question on a CLI.
-func (d *Daemon) webappStartQueued(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, top string, w *webappRecipe, pk webappPickReq, cbody string) bool {
-	if pk.Job == "research" { // a routed research ask is a chat with the app's Search tool, as at the time it was queued
+// webappStartQueued starts a courier for a queued ask (a routed research ask gets the Search tool, as at queue time).
+func (d *Daemon) webappStartQueued(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, top string, w *webappRecipe, pk webappPickReq, cbody string) (*connect.Response[v1.AskResponse], error) {
+	if pk.Job == "research" {
 		if u, _ := d.webappToolFor(ctx, d.store.Read(ctx), w, top, toolSearch); u != nil {
 			pk.Tool = u
 		}
 	}
 	res, err := d.courierAsk(ctx, actor, m, cbody, top, w, false, pk, "")
-	if err != nil || res == nil {
+	if err != nil {
 		d.log.Warn("starting a queued web app courier", "site", w.Name, "err", err)
-		return false
 	}
-	return true
+	return res, err
 }
 
 // webappCLIFallback takes a queued question on a CLI when no slot came in time, or the daemon restarted with it queued.

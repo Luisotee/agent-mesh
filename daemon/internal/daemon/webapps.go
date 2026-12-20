@@ -227,7 +227,7 @@ func (d *Daemon) webappParallel(r store.Reader) int {
 			return int(f)
 		}
 	}
-	return 2
+	return 0 // no cap of the app's own: the host's agent cap and memory floor bound its couriers too
 }
 
 // webappTrains is whether the site may keep or train on what it is sent: its recipe says it does and the user has
@@ -258,9 +258,10 @@ func (d *Daemon) webappRefusal(r store.Reader, w *webappRecipe, repo string, now
 	return ""
 }
 
-// webappCapFull is whether all the site's couriers run (`webapps.parallel`): a patient ask waits for one, others go to a CLI.
+// webappCapFull is whether the site's own cap (`webapps.parallel`, optional) is reached; with no cap it never is.
 func (d *Daemon) webappCapFull(r store.Reader, w *webappRecipe) bool {
-	return d.webappCouriers(r, w.Name) >= d.webappParallel(r)
+	max := d.webappParallel(r)
+	return max > 0 && d.webappCouriers(r, w.Name) >= max
 }
 
 // webappHoldOrRule is the refusal that is not the courier cap: a hold, the repo's rule, the training rule ("" when none).

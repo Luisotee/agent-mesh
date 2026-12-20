@@ -345,16 +345,18 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 				} else {
 					toolNote = why + ": the chat answer went without it"
 				}
-				if d.webappCapFull(r, w) {
-					// All the site's couriers are out: patient and normal wait for a slot (the ask is queued); others take a CLI.
-					pace := d.resolvePace(r, d.leanFor(r, actor.RunId, top).pace)
-					if limit := d.webappWait(r, pace); limit > 0 && d.webappQueue(actor, m, body, top, w, pk, cbody, research, limit) {
-						return queuedResponse(w, limit), nil
-					}
-					return d.askFresh(withoutWebApp(ctx), m, body, research)
+				// A courier that cannot start for want of room (the agent cap or the memory floor, ResourceExhausted) or a
+				// site's own full cap waits for a slot when the pace allows (patient, normal); frugal and urgent take a CLI.
+				pace := d.resolvePace(r, d.leanFor(r, actor.RunId, top).pace)
+				limit := d.webappWait(r, pace)
+				if limit > 0 && d.webappCapFull(r, w) && d.webappQueue(actor, m, body, top, w, pk, cbody, research, limit) {
+					return queuedResponse(w, limit), nil
 				}
 				res, cerr := d.courierAsk(ctx, actor, m, cbody, top, w, false, pk, toolNote)
 				if cerr != nil {
+					if limit > 0 && connect.CodeOf(cerr) == connect.CodeResourceExhausted && d.webappQueue(actor, m, body, top, w, pk, cbody, research, limit) {
+						return queuedResponse(w, limit), nil
+					}
 					return d.askFresh(withoutWebApp(ctx), m, body, research)
 				}
 				if len(res.Msg.Agents) > 0 {
