@@ -3,7 +3,9 @@ package daemon
 // How many agents this host runs and how many workers the root keeps working, sized from the host (`caps.agents`
 // and `caps.working` set to "auto", their default): memory and swap give a ceiling on live agents, the cores
 // and what a working agent measured uses give the working workers. The daemon enforces the first (capGuard); the
-// second is advice the root reads in `mesh brief` and `mesh spawn`.
+// second is advice the root reads in `mesh brief` and `mesh spawn`. Memory is counted at two sizes: an idle,
+// waiting or done-but-open agent holds little (a CLI), a WORKING one builds and tests (a link at 1.2 GB), so the
+// heavy figure is reserved only for the workers that may be working at once.
 
 import (
 	"context"
@@ -30,19 +32,26 @@ const (
 	// oversubscribe: a working agent waits on its model most of the time, so the cores may be promised twice over.
 	oversubscribe = 2.0
 	// agentsPerWorking: each working worker has about one more agent beside it (a reviewer, an idle one).
-	agentsPerWorking = 2
-	minAutoWorking   = 2
-	minAutoAgents    = 4
-	maxAuto          = 64
+	minAutoWorking = 2
+	minAutoAgents  = 4
+	maxAuto        = 64
+	// idleMBMin is the least an idle agent is counted at (its CLI measured ~57 MB, plus what it grows to between passes).
+	idleMBMin = 80
+	// workingMBDefault is what a working agent is taken to hold (its builds included) until enough passes have measured one.
+	workingMBDefault = 800
+	// workingMemShare is the most of the memory budget reserved for working agents' builds: the rest holds idle ones.
+	workingMemShare = 0.5
 	// ewma weighs the newest pass in the running averages.
 	ewma = 0.3
 )
 
-// capSampler keeps what the passes measured: the mean resident memory of an agent (with its process tree) and the
-// mean CPU a WORKING agent used. Memory only: a restart measures again.
+// capSampler keeps what the passes measured: the mean resident memory (with its process tree) of an agent that is
+// not working and of one that is working, and the mean CPU a WORKING agent used. Memory only: a restart measures again.
 type capSampler struct {
 	mu            sync.Mutex
-	mbPerAgent    float64 // 0 until a pass measured an agent
+	mbIdle        float64 // agents not WORKING; 0 until a pass measured one
+	mbWorking     float64 // WORKING agents; 0 until a pass measured one
+	workSamples   int     // passes that measured a working agent's memory
 	cpuPerWorking float64 // cores; 0 until a pass measured a working agent
 	cpuSamples    int
 	last          map[string]cpuMark // agent id → its tree's CPU at the last pass
@@ -58,13 +67,27 @@ type hostInputs struct {
 	Cores                   int
 	MemTotalMB, SwapTotalMB int64
 	FloorMB                 int64
-	MBPerAgent              float64 // measured; 0 = not yet
+	MBIdle, MBWorking       float64 // measured, per agent; 0 = not yet
+	WorkSamples             int
 	CPUPerWorking           float64 // measured, in cores; 0 = not yet
 	CPUSamples              int
 }
 
-func (in hostInputs) agentMB() int64 {
-	return max(AgentMB, int64(in.MBPerAgent+0.5))
+// idleMB is what an agent that is not working holds: measured (at least idleMBMin), AgentMB before a pass has.
+func (in hostInputs) idleMB() int64 {
+	if in.MBIdle <= 0 {
+		return AgentMB
+	}
+	return max(idleMBMin, int64(in.MBIdle+0.5))
+}
+
+// workingMB is what a working agent holds, its builds included: measured once enough passes have seen one (never
+// less than an idle agent), workingMBDefault before.
+func (in hostInputs) workingMB() int64 {
+	if in.WorkSamples < cpuSamplesNeeded || in.MBWorking <= 0 {
+		return max(workingMBDefault, in.idleMB())
+	}
+	return max(in.idleMB(), int64(in.MBWorking+0.5))
 }
 
 func (in hostInputs) cpuPerWorking() float64 {
@@ -80,11 +103,23 @@ func autoWorking(in hostInputs) int {
 	return min(max(minAutoWorking, int(float64(max(in.Cores, 1))*oversubscribe/in.cpuPerWorking())), maxAuto)
 }
 
-// autoAgents is the live agents the host holds: what its memory (and a quarter of its swap, above the floor) holds of
-// agents of the measured size, but no more than agentsPerWorking beside each working worker.
+// reservedWorking is how many working agents' builds the memory budget keeps room for: the workers the root may keep
+// working, but no more than workingMemShare of the budget holds at the working size, and at least one.
+func reservedWorking(in hostInputs, working int) int {
+	return max(1, min(working, int(float64(in.budgetMB())*workingMemShare)/int(in.workingMB())))
+}
+
+// budgetMB is the memory the agents share: memory and a quarter of the swap, above the floor.
+func (in hostInputs) budgetMB() int64 {
+	return max(in.MemTotalMB+in.SwapTotalMB/4-in.FloorMB, 0)
+}
+
+// autoAgents is the live agents the host holds: room for the working ones at their measured (heavy) size, and
+// everything else idle at its own, small one.
 func autoAgents(in hostInputs, working int) int {
-	memCap := int((in.MemTotalMB + in.SwapTotalMB/4 - in.FloorMB) / in.agentMB())
-	return min(max(minAutoAgents, min(memCap, agentsPerWorking*working)), maxAuto)
+	h := reservedWorking(in, working)
+	idle := (in.budgetMB() - int64(h)*in.workingMB()) / in.idleMB()
+	return min(max(minAutoAgents, h+int(max(idle, 0))), maxAuto)
 }
 
 // capacity is the host's limits and what is left of them.
@@ -93,7 +128,8 @@ type capacity struct {
 	AgentsAuto, WorkingAuto bool
 	Live, WorkingNow        int
 	MoreFit                 int
-	AgentMB                 int64
+	IdleMB, WorkingMB       int64 // what an idle and a working agent are counted at
+	ReservedWorking         int   // working agents' builds the cap keeps room for (auto only)
 	Cores                   int
 	Measured                bool // the sizes come from measured agents, not the defaults
 }
@@ -102,7 +138,12 @@ func (c capacity) autoNote(auto bool) string {
 	if !auto {
 		return ""
 	}
-	return fmt.Sprintf(", auto: %d cores, %d MB an agent", c.Cores, c.AgentMB)
+	return ", auto: " + c.sizes()
+}
+
+// sizes says how auto counted memory: cores, the idle size, and the working size with the slots reserved at it.
+func (c capacity) sizes() string {
+	return fmt.Sprintf("%d cores, idle agent %d MB, working %d MB x%d reserved", c.Cores, c.IdleMB, c.WorkingMB, c.ReservedWorking)
 }
 
 // hostInputs reads the host: cores, memory and swap, the guard's floor, and what the sampler measured.
@@ -119,7 +160,7 @@ func (d *Daemon) hostInputs(r store.Reader, info map[string]int64) (hostInputs, 
 		cores = goruntime.NumCPU()
 	}
 	return hostInputs{Cores: cores, MemTotalMB: info["MemTotal"] / 1024, SwapTotalMB: info["SwapTotal"] / 1024,
-		FloorMB: memFloorMB(floorV, info), MBPerAgent: s.mbPerAgent, CPUPerWorking: s.cpuPerWorking, CPUSamples: s.cpuSamples}, nil
+		FloorMB: memFloorMB(floorV, info), MBIdle: s.mbIdle, MBWorking: s.mbWorking, WorkSamples: s.workSamples, CPUPerWorking: s.cpuPerWorking, CPUSamples: s.cpuSamples}, nil
 }
 
 // capacity works out `caps.agents` and `caps.working` (a number as set, "auto" from the host), the live count
@@ -138,7 +179,8 @@ func (d *Daemon) capacity(r store.Reader) (capacity, error) {
 	if err != nil {
 		return capacity{}, err
 	}
-	c := capacity{Cores: in.Cores, AgentMB: in.agentMB(), Measured: in.CPUSamples >= cpuSamplesNeeded || in.MBPerAgent > 0}
+	c := capacity{Cores: in.Cores, IdleMB: in.idleMB(), WorkingMB: in.workingMB(),
+		Measured: in.CPUSamples >= cpuSamplesNeeded || in.MBIdle > 0 || in.WorkSamples > 0}
 	if n, ok := workingV.(float64); ok {
 		c.Working = int(n)
 	} else {
@@ -153,9 +195,10 @@ func (d *Daemon) capacity(r store.Reader) (capacity, error) {
 			if w <= 0 {
 				w = autoWorking(in)
 			}
+			c.ReservedWorking = reservedWorking(in, w)
 			c.Agents = autoAgents(in, w)
 		} else {
-			c.Agents = min(max(minAutoAgents, agentsPerWorking*autoWorking(in)), maxAuto)
+			c.Agents = min(max(minAutoAgents, 2*autoWorking(in)), maxAuto)
 		}
 	}
 	agents, err := r.ListAgents("")
@@ -176,7 +219,7 @@ func (d *Daemon) capacity(r store.Reader) (capacity, error) {
 	}
 	if _, ok := info["MemAvailable"]; ok {
 		free := (info["MemAvailable"]+info["SwapFree"])/1024 - in.FloorMB - int64(d.heldReservations())*AgentMB
-		c.MoreFit = min(c.MoreFit, int(max(free, 0)/c.AgentMB))
+		c.MoreFit = min(c.MoreFit, int(max(free, 0)/AgentMB)) // a launch is reserved at AgentMB
 	}
 	return c, nil
 }
@@ -215,7 +258,7 @@ func (c capacity) Line() string {
 	}
 	line := fmt.Sprintf("%s (%s); %s", fit, agents, working)
 	if c.AgentsAuto || c.WorkingAuto {
-		line += fmt.Sprintf(" [auto: %d cores, %d MB an agent]", c.Cores, c.AgentMB)
+		line += " [auto: " + c.sizes() + "]"
 	}
 	return line
 }
@@ -290,8 +333,8 @@ func (d *Daemon) sampleCapacityAt(ctx context.Context, now time.Time) {
 		}
 		got = append(got, reading{a.Id, rssKB, ticks, a.State == v1.AgentState_AGENT_STATE_WORKING})
 	}
-	var mbSum, cpuSum float64
-	var measured, cpuN int
+	var idleSum, workSum, cpuSum float64
+	var idleN, workN, cpuN int
 	seen := map[string]bool{}
 	s := &d.rt.sampler
 	s.mu.Lock()
@@ -301,8 +344,13 @@ func (d *Daemon) sampleCapacityAt(ctx context.Context, now time.Time) {
 	}
 	for _, g := range got {
 		seen[g.id] = true
-		mbSum += float64(g.rssKB) / 1024
-		measured++
+		if mb := float64(g.rssKB) / 1024; g.working {
+			workSum += mb
+			workN++
+		} else {
+			idleSum += mb
+			idleN++
+		}
 		prev, had := s.last[g.id]
 		s.last[g.id] = cpuMark{g.ticks, now}
 		if dt := now.Sub(prev.at).Seconds(); had && dt >= 5 && g.ticks >= prev.ticks && g.working {
@@ -315,13 +363,12 @@ func (d *Daemon) sampleCapacityAt(ctx context.Context, now time.Time) {
 			delete(s.last, id)
 		}
 	}
-	if measured > 0 {
-		mean := mbSum / float64(measured)
-		if s.mbPerAgent == 0 {
-			s.mbPerAgent = mean
-		} else {
-			s.mbPerAgent += ewma * (mean - s.mbPerAgent)
-		}
+	if idleN > 0 {
+		s.mbIdle = smooth(s.mbIdle, idleSum/float64(idleN))
+	}
+	if workN > 0 {
+		s.mbWorking = smooth(s.mbWorking, workSum/float64(workN))
+		s.workSamples++
 	}
 	if cpuN > 0 {
 		mean := cpuSum / float64(cpuN)
@@ -332,4 +379,12 @@ func (d *Daemon) sampleCapacityAt(ctx context.Context, now time.Time) {
 		}
 		s.cpuSamples++
 	}
+}
+
+// smooth moves a running mean toward the newest pass's (the first pass sets it).
+func smooth(old, mean float64) float64 {
+	if old == 0 {
+		return mean
+	}
+	return old + ewma*(mean-old)
 }
