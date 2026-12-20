@@ -1220,8 +1220,6 @@ func defaultLine(kind, model, effort, reason string) string {
 	return line
 }
 
-// renderBacklog prints the work a run holds for later, oldest first: its id, repo and area, the day it was held and
-// the task's first line, then why it waits.
 // renderRetire prints the agent retired, then what it left undone (a warning: nothing was refused).
 func renderRetire(m proto.Message, w io.Writer) {
 	r := m.(*v1.RetireAgentResponse)
@@ -1248,6 +1246,8 @@ func printLeftUndone(w io.Writer, left []string) {
 	}
 }
 
+// renderBacklog prints the work a run holds for later, oldest first: its id, repo and area, the day it was held and
+// the task's first line, then why it waits.
 func renderBacklog(m proto.Message, w io.Writer) {
 	items := m.(*v1.ListBacklogResponse).Items
 	if len(items) == 0 {

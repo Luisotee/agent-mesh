@@ -287,6 +287,16 @@ func (d *Daemon) backlogAgePass(ctx context.Context) {
 			if run.Status != v1.RunStatus_RUN_STATUS_OPEN {
 				return nil // a closed run has no lead to tell
 			}
+			// Re-read inside the write: a row started or removed since the snapshot changes the oldest and the count.
+			now, err := tx.Reader.BacklogIn(b.RunId, b.Repo, b.Area)
+			if err != nil {
+				return err
+			}
+			if len(now) == 0 || now[0].Id != b.Id {
+				d.unmarkHeldAged(key, b.Id) // the oldest moved: the next pass judges the new one
+				return nil
+			}
+			g.n = len(now)
 			root, err := d.runRoot(tx.Reader, b.RunId)
 			if err != nil {
 				return nil

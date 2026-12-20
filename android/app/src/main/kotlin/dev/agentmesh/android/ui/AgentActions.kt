@@ -117,7 +117,7 @@ fun AgentActionDialog(runtime: HostRuntime, action: AgentAction, onDone: (succee
     val rename = action as? AgentAction.RenameRun
     val warning = leftShown
     AlertDialog(
-        onDismissRequest = { if (!busy) onDone(false) },
+        onDismissRequest = { if (!busy) onDone(warning.isNotEmpty()) }, // the retire or stop went through once a warning shows
         title = { Text(head) },
         text = {
             Column {
@@ -139,6 +139,6 @@ fun AgentActionDialog(runtime: HostRuntime, action: AgentAction, onDone: (succee
                 TextButton(onClick = ::confirm, enabled = !busy && connected && (rename == null || (title.isNotBlank() && title.trim() != rename.title)), modifier = Modifier.testTag("action-confirm")) { Text(verb) }
             }
         },
-        dismissButton = { TextButton(onClick = { if (!busy) onDone(false) }, modifier = Modifier.testTag("action-cancel")) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = { if (!busy) onDone(warning.isNotEmpty()) }, modifier = Modifier.testTag("action-cancel")) { Text("Cancel") } },
     )
 }
