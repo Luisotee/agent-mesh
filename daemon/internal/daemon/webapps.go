@@ -863,7 +863,7 @@ func (d *Daemon) courierReview(ctx context.Context, actor *v1.Actor, meta *v1.Re
 	if why := d.webappRefusal(r, w, top, d.nowTime()); why != "" {
 		return w.Label + " not used: " + why, nil
 	}
-	material := d.reviewMaterial(ctx, top, pr, "")
+	material := d.reviewMaterialCap(ctx, top, pr, "", courierDiffMax)
 	if strings.TrimSpace(material) == "" {
 		return w.Label + " not used: no change to review", nil
 	}
@@ -902,6 +902,36 @@ func (d *Daemon) courierReview(ctx context.Context, actor *v1.Actor, meta *v1.Re
 	return note + ": " + viewNote + " and comes as its own `done`", ag
 }
 
+// courierDiffMax is the diff a web app's review courier gets in its prompt, where a CLI reviewer gets materialDiffMax. The
+// prompt is one argument of `browse fill "$(cat <file>)"` (Linux takes 128 KB per argument), so it stays under that with
+// the question and the notes; the app's chat holds far more (1M tokens), so the whole diff of a normal PR fits.
+const courierDiffMax = 100000
+
+// addCourierMember puts the courier in the round's ask as a pending member, so its author can record a verdict on its
+// findings (`mesh verdict --reviewer <courier>`) like any reviewer's. An ask that has closed takes no member.
+func (d *Daemon) addCourierMember(ctx context.Context, out *v1.AskResponse, ag *v1.Agent) {
+	if out.Ask == nil {
+		return
+	}
+	err := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
+		cur, err := tx.GetAsk(out.Ask.Id)
+		if err != nil || cur.Status != v1.AskStatus_ASK_STATUS_OPEN {
+			return err
+		}
+		cur.Members = append(cur.Members, &v1.AskMember{AgentId: ag.Id, Name: ag.Name, Kind: ag.Kind, How: "web app courier",
+			Status: v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING, Line: "the web app's review: advisory, its `done` is the findings",
+			Model: ag.Model, Tier: ag.Tier, Effort: ag.Effort})
+		if err := tx.PutAsk(cur); err != nil {
+			return err
+		}
+		out.Ask = cur
+		return nil
+	})
+	if err != nil {
+		d.log.Warn("adding a web app courier to its review round", "ask", out.Ask.Id, "err", err)
+	}
+}
+
 // autoCourierReview adds the web app's reviewer to an outside round when `webapps.review` is on: the first site that is
 // on and can take the PR. It reports in the round's notes, and a site that cannot start says why there; it never fails
 // the round.
@@ -915,6 +945,7 @@ func (d *Daemon) autoCourierReview(ctx context.Context, actor *v1.Actor, m *v1.A
 		out.Notes = append(out.Notes, note)
 		if ag != nil {
 			out.Agents = append(out.Agents, ag)
+			d.addCourierMember(ctx, out, ag)
 			return
 		}
 	}

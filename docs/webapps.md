@@ -31,8 +31,9 @@ Once a site is on, a root or worker is told at its first message (and a root rea
 --webapp gemini --body @file` for a second opinion on a plan, a design or a diff, and `--deep-research` for a cited
 report in 5 to 10 minutes. It runs while the agent works; the answer is the courier's `done` (page text, advisory).
 `mesh ask --review <PR> --webapp gemini` asks for a courier's review alone, and an outside review round, or a single
-reviewer's first look at a PR, adds one by itself (`webapps.review`, on): a Gemini review of its diff (not the repo), as
-a separate message.
+reviewer's first look at a PR, adds one by itself (`webapps.review`, on): a Gemini review of the whole diff in its prompt (up to 100 KB; the
+app's Import Code, when allowed, is only extra context), as a separate message. The courier is a pending member of that round,
+so its author records a verdict on its findings like any reviewer's (`mesh verdict --reviewer <courier>`).
 
 **Routing.** A root's or worker's research ask ranks the app beside the CLIs by the same rules as any pool (the job's
 level, the mode, the pace, cost, holds): when the app ranks first, the ask starts a courier for a chat with the app's

@@ -424,6 +424,11 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 		}
 	}
 	cands, notes := d.candidates(ctx, r, rjob, strings.TrimSpace(m.Kind), repo, sizeName)
+	// A research ask ranks the web apps beside the CLIs (asker.go askerWalk): the preview lists them the same way, unless
+	// the caller pins a CLI, asks with images (an app takes none), or web apps are off for it.
+	if kind == routing.Research && !m.Images && strings.TrimSpace(m.Kind) == "" && !noWebApp(ctx) {
+		cands = append(cands, d.webappCandidates(r, kind, repo, ln)...)
+	}
 	if m.Images {
 		// A call with images: only the picks that take image input stay, the rest say why (as `mesh llm --images` does).
 		var kept []routing.Candidate
