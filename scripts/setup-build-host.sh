@@ -37,11 +37,15 @@ for r in json.load(sys.stdin):
   rm -rf "$HOME/.local/go" && tar -xzf "$opt/dl/go$gov.linux-$goarch.tar.gz" -C "$HOME/.local"
 fi
 
-# Node (the current 22 LTS, checksum from nodejs.org's own list) and pnpm through corepack.
-if [[ ! -x "$opt/node/bin/node" || "$("$opt/node/bin/node" -p process.versions.node | cut -d. -f1)" != 22 ]]; then
-  line="$(curl -fsSL https://nodejs.org/dist/latest-v22.x/SHASUMS256.txt | grep "linux-$nodearch.tar.xz$")"
-  tarball="${line##* }"
-  fetch "https://nodejs.org/dist/latest-v22.x/$tarball" "${line%% *}" "$tarball"
+# Node 22 LTS (pinned) and pnpm through corepack.
+nodev=22.24.0
+if [[ "$("$opt/node/bin/node" -v 2>/dev/null || true)" != "v$nodev" ]]; then
+  case "$nodearch" in
+    arm64) nodesum=2c80687029b236cb3db838be270e061391b6cee0bf32ac9aa303a3f15c405152 ;;
+    *) nodesum=d97f6cf3dcda8aac8401ffc168b0e6b6debb387a10816752e40e4bc88de33fa2 ;;
+  esac
+  tarball="node-v$nodev-linux-$nodearch.tar.xz"
+  fetch "https://nodejs.org/dist/v$nodev/$tarball" "$nodesum" "$tarball"
   rm -rf "$opt/node" && mkdir -p "$opt/node" && tar -xJf "$opt/dl/$tarball" -C "$opt/node" --strip-components=1
 fi
 export PATH="$opt/node/bin:$HOME/.local/go/bin:$PATH"
@@ -52,7 +56,7 @@ buf=1.75.0
 if [[ ! -x "$opt/buf/bin/buf" ]]; then
   case "$bufarch" in
     aarch64) bufsum=0fe2cf43cff973e27a09219e611d98101cb22b0fee398f10f2be2256dd7f892e ;;
-    *) bufsum="$(curl -fsSL "https://github.com/bufbuild/buf/releases/download/v$buf/sha256.txt" | sed -n "s/^\\([0-9a-f]*\\)  buf-Linux-$bufarch.tar.gz\$/\\1/p")" ;;
+    *) bufsum=7168a06e29bd5eb8d1530848f242264f7a86b9b8af3b2e811570fbea0c929a30 ;;
   esac
   fetch "https://github.com/bufbuild/buf/releases/download/v$buf/buf-Linux-$bufarch.tar.gz" "$bufsum" "buf-$buf-$bufarch.tar.gz"
   rm -rf "$opt/buf" && mkdir -p "$opt/buf" && tar -xzf "$opt/dl/buf-$buf-$bufarch.tar.gz" -C "$opt/buf" --strip-components=1
@@ -96,10 +100,14 @@ fi
 
 # PATH for the build user's login shell: what `release.sh --stage` and the check scripts look for.
 mark="# agent-mesh build host"
-if ! grep -qF "$mark" "$HOME/.profile" 2>/dev/null; then
-  {
-    echo "$mark"
-    echo "export PATH=\"\$HOME/.local/opt/node/bin:\$HOME/.local/go/bin:\$HOME/.local/opt/buf/bin:\$HOME/.local/opt/rcodesign:\$HOME/.local/bin:\$PATH\""
-  } >> "$HOME/.profile"
-fi
+# A login bash reads the first of .bash_profile, .bash_login and .profile that exists, so write to each that does (and .profile).
+for f in "$HOME/.profile" "$HOME/.bash_profile" "$HOME/.bash_login"; do
+  [[ "$f" == "$HOME/.profile" || -f "$f" ]] || continue
+  if ! grep -qF "$mark" "$f" 2>/dev/null; then
+    {
+      echo "$mark"
+      echo "export PATH=\"\$HOME/.local/opt/node/bin:\$HOME/.local/go/bin:\$HOME/.local/opt/buf/bin:\$HOME/.local/opt/rcodesign:\$HOME/.local/bin:\$PATH\""
+    } >> "$f"
+  fi
+done
 echo "setup-build-host.sh: done (go $(go version | cut -d' ' -f3), node $(node -v), pnpm $(pnpm -v))"

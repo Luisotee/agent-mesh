@@ -382,6 +382,7 @@ if [[ "$stage_only" == 1 ]]; then
   echo "staged in $out (not checksummed or signed: the caller does that)"
   exit 0
 fi
+rm -f "$out/SHA256SUMS" # never write through a link
 (cd "$out" && sha256 agent-mesh_*_linux_*.tar.gz agent-mesh_*_darwin_*.tar.gz agent-mesh_*_windows_*.zip ${app_assets[@]+"${app_assets[@]}"} > SHA256SUMS && rm -f SHA256SUMS.minisig SHA256SUMS.sig)
 echo "wrote $out/SHA256SUMS"
 if [[ "$no_sign" == 1 ]]; then
