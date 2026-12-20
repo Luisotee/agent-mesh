@@ -57,10 +57,13 @@ type webappRecipe struct {
 	Plan string `yaml:"plan"`
 	// Tools are the app's own tools a courier may use (`mesh ask --tool <name>`): each with its menu label, when it is
 	// worth it and what it returns. A recipe without them offers none.
-	Tools     []webappTool `yaml:"tools"`
-	LimitText []string     `yaml:"limit_text"`
-	Features  []string     `yaml:"features"`
-	Steps     string       `yaml:"-"`
+	Tools []webappTool `yaml:"tools"`
+	// Jobs are the kinds of work the app can take in the routing ranking (`research`, `critique`, `review`, `plan`): a
+	// job it does not list is never sent to it. A recipe names what the site can read and answer, not a model.
+	Jobs      []string `yaml:"jobs"`
+	LimitText []string `yaml:"limit_text"`
+	Features  []string `yaml:"features"`
+	Steps     string   `yaml:"-"`
 }
 
 // holdFor is the recipe's default hold (5 hours when it names none or a bad one).
@@ -118,6 +121,11 @@ func parseWebappRecipe(text string) (*webappRecipe, error) {
 	}
 	if w.Picker != "models" && w.Picker != "none" {
 		return nil, fmt.Errorf("a recipe states its `picker`: `models` (the app has a model picker, described in a step of the recipe) or `none`")
+	}
+	for _, j := range w.Jobs {
+		if !slices.Contains(settings.WorkKinds, j) {
+			return nil, fmt.Errorf("a recipe's `jobs` names %q: a kind of work (%s)", j, strings.Join(settings.WorkKinds, ", "))
+		}
 	}
 	if w.Plan != "" && !slices.Contains(settings.AgentKinds, w.Plan) {
 		return nil, fmt.Errorf("a recipe's `plan` names a CLI whose plan the app is part of: one of %s", strings.Join(settings.AgentKinds, ", "))
@@ -654,7 +662,12 @@ func (d *Daemon) askWebapp(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	if m.DeepResearch {
 		pickReq.Job = ""
 	}
-	res, note, err := d.startCourier(ctx, actor, m.Meta, top, m.Slug, w, body, m.DeepResearch, "", pickReq)
+	return d.courierAsk(ctx, actor, m, body, top, w, m.DeepResearch, pickReq, toolNote)
+}
+
+// courierAsk starts a site's courier on an ask's prompt and answers the ask with it: its `done` comes to the caller.
+func (d *Daemon) courierAsk(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, body, top string, w *webappRecipe, deep bool, pk webappPickReq, toolNote string) (*connect.Response[v1.AskResponse], error) {
+	res, note, err := d.startCourier(ctx, actor, m.Meta, top, m.Slug, w, body, deep, "", pk)
 	if err != nil {
 		return nil, err
 	}
@@ -666,6 +679,29 @@ func (d *Daemon) askWebapp(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		out.Notes = append(out.Notes, toolNote)
 	}
 	return connect.NewResponse(out), nil
+}
+
+// webappCandidates are the web apps that may take a kind of work in this repo's ranking: each site that is on, lists
+// the job in its recipe, is not refused (held, its repo kept from a training site, its couriers at the cap), and whose
+// best live model for the job is not held. One candidate per site, under the pseudo-CLI `webapp`, so the ranking
+// treats the app like any pool: its rating, its cost, its order against the CLIs.
+func (d *Daemon) webappCandidates(r store.Reader, job routing.Kind, repo string, ln lean) []routing.Candidate {
+	var out []routing.Candidate
+	now := d.nowTime()
+	for _, w := range d.webappSites(r) {
+		if w.Picker != "models" || !slices.Contains(w.Jobs, string(job)) || d.webappRefusal(r, w, repo, now) != "" {
+			continue
+		}
+		choices, _, err := d.webappChoices(r, w, webappRank{Job: string(job), Band: ln.band, Pace: ln.pace})
+		if err != nil || len(choices) == 0 || choices[0].Held {
+			continue
+		}
+		c := choices[0]
+		out = append(out, routing.Candidate{CLI: webappPickCLI, Model: w.Name, ID: c.Label, Family: c.Family,
+			Rating: c.Level, Effort: c.Effort, Free: c.CostKnown && c.Amount == 0, Pool: routing.Normal,
+			Cost: c.Amount, CostKnown: c.CostKnown, Discount: 1, CostNote: c.Cost, Breadth: 0})
+	}
+	return out
 }
 
 // webappFallback runs the ask on a fresh researcher instead, saying why the site was not used.

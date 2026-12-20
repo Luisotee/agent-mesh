@@ -598,7 +598,12 @@ func isAxisSetting(key string) bool {
 }
 
 // lean is what the two axes say about a pick: the mode's name and band and the pace (`leanFor` resolves both).
-type lean struct{ mode, band, pace, run string }
+type lean struct {
+	mode, band, pace, run string
+	// web is whether a web app may take the ask's kind of work (a root or worker asking for research): the courier
+	// reads the user's browser, so only a caller that may drive one gets an app in its ranking.
+	web bool
+}
 
 // leanFor is the effective mode's name and band and the pace for a run and a repo (either may be empty).
 func (d *Daemon) leanFor(r store.Reader, runID, repo string) lean {

@@ -313,8 +313,19 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 			if ferr != nil {
 				return nil, ferr
 			}
-			if kind, model, effort, _, account, err = d.askerChoiceFor(ctx, r, roleForPick, actor.RunId, top, only, m.Effort, roleLabel, family); err != nil {
+			// A root or worker may have a web app take research (its courier reads the user's browser; the fenced
+			// classes never get one).
+			ln := lean{web: research && (actor.Class == v1.ActorClass_ACTOR_CLASS_ROOT || actor.Class == v1.ActorClass_ACTOR_CLASS_WORKER)}
+			if kind, model, effort, _, account, err = d.askerChoiceInNote(ctx, r, roleForPick, actor.RunId, top, only, m.Effort, roleLabel, nil, ln, family); err != nil {
 				return nil, err
+			}
+			if kind == webappPickCLI {
+				// The app took it: its courier carries the question; a Deep Research run keeps the app's own model.
+				w, err := d.webappOn(r, model)
+				if err != nil {
+					return nil, err
+				}
+				return d.courierAsk(ctx, actor, m, body, top, w, true, webappPickReq{}, "")
 			}
 		}
 		d.warmOpenCodeModels(ctx, orClaude(kind))
