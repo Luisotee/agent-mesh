@@ -111,5 +111,5 @@ imported only where the site does not train on what it is sent (`webapps.trainin
 `gh repo view`; when gh cannot tell, the repository counts as private.
 
 **Files.** A file tool saves its files under the run's `webapps/<slug>/out/` folder, never the repo, and the courier lists
-each path in its `done`. Not yet live-checked on the user's Chrome for image, video, music or Canvas: the recipe's save
+each path in its `done`. Not yet live-checked on the user's Chrome for image, video or music: the recipe's save
 steps are a first version.

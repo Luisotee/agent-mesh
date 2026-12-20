@@ -3,7 +3,6 @@ package daemon
 import (
 	"context"
 	"fmt"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -92,31 +91,28 @@ type webappToolUse struct {
 	URL  string
 }
 
+// githubSlugRE is a remote on github.com itself (https, ssh:// or scp form), its owner/name in the first group: a host
+// that merely contains "github.com" does not match.
+var githubSlugRE = regexp.MustCompile(`^(?:[a-z]+://(?:[^@/]+@)?|[^@/]+@)github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?/?$`)
+
 // githubRepoOf reads the GitHub repository a checkout's `origin` names ("owner/name"), or "" when it names none.
 func (d *Daemon) githubRepoOf(ctx context.Context, top string) string {
 	out, err := git(ctx, top, "remote", "get-url", "origin")
 	if err != nil {
 		return ""
 	}
-	u := strings.TrimSuffix(strings.TrimSpace(out), ".git")
-	i := strings.Index(u, "github.com")
-	if i < 0 {
+	m := githubSlugRE.FindStringSubmatch(strings.TrimSpace(out))
+	if m == nil {
 		return ""
 	}
-	path := strings.TrimLeft(u[i+len("github.com"):], "/:")
-	parts := strings.Split(path, "/")
-	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
-		return ""
-	}
-	return parts[0] + "/" + parts[1]
+	return m[1]
 }
 
 // repoPublic says whether a GitHub repository is public. Anything else (private, or gh cannot tell) counts as private.
 func (d *Daemon) repoPublic(ctx context.Context, slug string) bool {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, d.ghBinary(), "repo", "view", slug, "--json", "visibility", "--jq", ".visibility") //nolint:gosec // G204: the slug is the GitHub owner/name read from the run's own git remote, never from a caller's text
-	out, err := cmd.Output()
+	out, err := d.runGH(ctx, "", "repo", "view", slug, "--json", "visibility", "--jq", ".visibility")
 	return err == nil && strings.EqualFold(strings.TrimSpace(string(out)), "PUBLIC")
 }
 

@@ -32,14 +32,6 @@ reading-messages`, `sending-messages` and `rules`. You do not plan, review or ju
 - **A model that is not on the plan.** A picker entry that opens an upgrade dialog (the model is not on this plan) is
   held for a week, so later asks skip it without a dialog: `mesh webapp-hold --site <site> --model <label> --until
   <now plus 7 days, RFC 3339> --why "not on this plan"`, then the next model in your task's order.
-- **A tool the task names.** Your task's "Tool" section says which of the app's own tools to use and why. Turn it on the
-  way the recipe's Tools step says, and check it is on before you send. A file the app makes is saved under the out folder
-  the task names, and every saved path (absolute) goes in your `done`. A tool the menu lacks: say so in your `done`; a
-  text tool gives a chat answer instead, a file tool ends `failed` with the reason. A tool's own quota message:
-  `mesh webapp-hold --site <site> --tool <name> --until <the reset time the page names> --why "<its words>"`.
-- **A model that is not on the plan.** A picker entry that opens an upgrade dialog (the model is not on this plan) is
-  held for a week, so later asks skip it without a dialog: `mesh webapp-hold --site <site> --model <label> --until
-  <now plus 7 days, RFC 3339> --why "not on this plan"`, then the next model in your task's order.
 - **A limit or a closed door is a hold, not a failure to retry.** When the page says the quota is out (the recipe's
   `limit_text`), run `mesh webapp-hold --site <site> --until <the reset time the page names, RFC 3339> --why "<the
   page's words, one line>"` (no `--until`: the recipe's default), then `mesh send parent --type failed --body "<site>

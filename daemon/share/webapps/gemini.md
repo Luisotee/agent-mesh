@@ -82,9 +82,9 @@ prompt box, its items are the menu's checkboxes (checked = on for this chat) and
 Turn a tool on by its visible label, read the snapshot, and check it is checked before you submit. Import Code: in
 "More uploads" choose Import Code, paste the repository address the task gives, and wait for it to import (a large
 repository takes a while; a snapshot shows its progress); if the import fails, say so in your `done`. The file tools
-(image, video, music, Canvas): once the file is ready, save it (a `browse screenshot` of the element, or an `eval`
+(image, video, music): once the file is ready, save it (a `browse screenshot` of the element, or an `eval`
 that reads the media's address), under the out folder the task names; if a save fails, leave the file in the app and
-give its chat address. Not yet live-checked on the user's Chrome: a save method that fails is a recipe fix, not a
+give its chat address. Canvas is text: its document (Share & export, Copy Contents) is the answer. Not yet live-checked on the user's Chrome: a save method that fails is a recipe fix, not a
 reason to guess.
 
 4. **Prompt.** Put the prompt file's text in the prompt box with the shell CLI so it never enters your context:

@@ -66,6 +66,9 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 	if m.Webapp != "" {
 		return d.askWebapp(ctx, actor, m, body)
 	}
+	if m.Tool != "" {
+		return nil, invalid("tool %q: a web app's tool is asked with --webapp <site> (`mesh webapps` lists each site's tools)", m.Tool)
+	}
 	if m.Research {
 		// Research runs on the caller's repo by default (an agent's own; a root names one): resolved before the
 		// empty-repo refusal below, via the caller's own record (a root has no self worker).
