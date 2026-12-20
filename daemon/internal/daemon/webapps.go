@@ -35,9 +35,6 @@ const (
 	webappKind = "webapp"
 	// webappHoldMax caps a hold a courier writes: a page's words can't hold a site for good.
 	webappHoldMax = 7 * 24 * time.Hour
-	// webappBrowserHold is how long a site rests after a courier found no browser connected, so a PC that is off
-	// costs one courier, not one per ask.
-	webappBrowserHold = 10 * time.Minute
 )
 
 // webappRecipe is one site's recipe file: front matter the daemon reads, and the steps the courier reads.
