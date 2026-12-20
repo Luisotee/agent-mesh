@@ -20,7 +20,7 @@ import (
 func (d *Daemon) eventWaitPass(ctx context.Context) {
 	ctx = ghPatient(ctx) // paced by the gh read gate, like the PR watch
 	r := d.store.Read(ctx)
-	runs, err := r.ListRuns(false)
+	runs, err := r.ListRuns(true) // a closed run's waits end with it, below, so closed runs are read too
 	if err != nil {
 		return
 	}
@@ -32,6 +32,11 @@ func (d *Daemon) eventWaitPass(ctx context.Context) {
 		for _, w := range openEventWaits(msgs) {
 			if ctx.Err() != nil {
 				return
+			}
+			if run.Status != v1.RunStatus_RUN_STATUS_OPEN {
+				// Nothing can wake a worker of a closed run (its messages are refused), so its wait ends with it.
+				d.endEventWait(ctx, w, "run closed")
+				continue
 			}
 			d.checkEventWait(ctx, w, msgs)
 		}
@@ -89,7 +94,13 @@ func (d *Daemon) checkEventWait(ctx context.Context, w *v1.Message, msgs []*v1.M
 		if ctx.Err() == nil {
 			d.log.Warn("event wait", "agent", a.Name, "outcome", outcome, "err", err)
 		}
-		return // kept open: tried at the next pass
+		if w.CreatedAt.AsTime().Add(waitOnPRLimit).Before(now) {
+			// The wake can't be delivered and the wait is at its cap: it expires now, and the parent is told once.
+			if d.alertEventWait(ctx, a, w, "eventwait:"+w.Id+":expired", fmt.Sprintf("%s's wait on %s ended at its 7-day cap without its wake (%s) delivered, so it expired.", a.Name, w.WaitOnPr, outcome)) == nil {
+				d.endEventWait(ctx, w, "expired")
+			}
+		}
+		return // otherwise kept open: tried at the next pass
 	}
 	d.endEventWait(ctx, w, outcome)
 }
