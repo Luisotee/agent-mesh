@@ -88,6 +88,16 @@ func (d *Daemon) RouteModel(ctx context.Context, req *connect.Request[v1.RouteMo
 			if !catalogJobs[job] {
 				return invalid("a web app's model is picked for a kind of work (%s), not %q", strings.Join(settings.CatalogKinds, ", "), m.Job)
 			}
+			if err := checkWebappEffort(m.Effort); err != nil {
+				return err
+			}
+			rec := d.webappRecipes()[site]
+			if rec == nil {
+				return invalid("webapp %q: no such recipe here", site)
+			}
+			if rec.Picker == "none" {
+				return invalid("the %s has no model choice (its recipe says `picker: none`)", rec.Label)
+			}
 			choices, notes := d.webappChoices(r, site, job, m.Model, m.Effort, ln.band, ln.pace)
 			if len(choices) == 0 {
 				return invalid("no catalog model is listed for the %s web app (%s)", site, strings.Join(notes, "; "))

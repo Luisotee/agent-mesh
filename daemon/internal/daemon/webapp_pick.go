@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -29,6 +30,33 @@ func webappJobLevel(kind routing.Kind) routing.Level {
 		return routing.Light
 	}
 	return routing.Mid
+}
+
+// checkWebappEffort refuses an effort that is not one of the known names: it is written into the courier's task, which
+// drives the user's signed-in browser, so free text there would be an instruction.
+func checkWebappEffort(effort string) error {
+	e := strings.ToLower(strings.TrimSpace(effort))
+	if e == "" || slices.Contains(settings.Efforts, e) {
+		return nil
+	}
+	return invalid("effort %q: one of %s", effort, strings.Join(settings.Efforts, ", "))
+}
+
+// webappLabels are the picker labels the catalog lists for a site, in catalog-key order.
+func (d *Daemon) webappLabels(r store.Reader, site string) []string {
+	cat := d.catalog(r)
+	keys := make([]string, 0, len(cat))
+	for k, m := range cat {
+		if w, ok := m.Webapps[site]; ok && strings.TrimSpace(w.Label) != "" {
+			keys = append(keys, k)
+		}
+	}
+	sort.Strings(keys)
+	out := make([]string, 0, len(keys))
+	for _, k := range keys {
+		out = append(out, cat[k].Webapps[site].Label)
+	}
+	return out
 }
 
 // webappModelHold is the key of one app model's hold in `model_limits` (kind webapp): the site and the picker label.
@@ -83,7 +111,7 @@ func (d *Daemon) webappChoices(r store.Reader, site, job, named, effort, band, p
 	for _, c := range ranked {
 		eff := c.Effort
 		if effort != "" {
-			eff = effort
+			eff = strings.ToLower(strings.TrimSpace(effort))
 		}
 		ch := webappChoice{Label: c.ID, Model: c.Model, Effort: eff, Rating: c.Rating.String(), Note: byKey[c.Model].Note}
 		if until, _, err := r.ModelHoldExact(webappKind, "", webappModelHold(site, c.ID), now); err == nil && until.After(now) {
@@ -95,6 +123,9 @@ func (d *Daemon) webappChoices(r store.Reader, site, job, named, effort, band, p
 	out := append(live, held...)
 	if n := strings.ToLower(strings.TrimSpace(named)); n != "" {
 		for i, c := range out {
+			if i >= len(live) {
+				break // a held model stays behind the live ones, named or not
+			}
 			if strings.ToLower(c.Model) == n || strings.ToLower(c.Label) == n {
 				out = append([]webappChoice{c}, append(out[:i:i], out[i+1:]...)...)
 				break

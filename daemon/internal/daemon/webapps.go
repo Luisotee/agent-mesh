@@ -313,6 +313,16 @@ func (d *Daemon) HoldWebapp(ctx context.Context, req *connect.Request[v1.HoldWeb
 		}
 	}
 	why := cutLine(m.Why, 300)
+	if model := strings.TrimSpace(m.Model); model != "" {
+		labels := d.webappLabels(r, site)
+		found := false
+		for _, l := range labels {
+			found = found || strings.EqualFold(l, model)
+		}
+		if !found {
+			return nil, invalid("model %q: not a model the catalog lists for %s (%s)", model, site, strings.Join(labels, ", "))
+		}
+	}
 	// One model of the app (its picker label) is held alone: the courier moves to the next model, and the site stays open.
 	key, model := site, cutLine(strings.TrimSpace(m.Model), 40)
 	if model != "" {
@@ -441,6 +451,9 @@ func (d *Daemon) askWebapp(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	if m.Job != "" && !catalogJobs[strings.ToLower(strings.TrimSpace(m.Job))] {
 		return nil, invalid("job %q: a kind of work (%s)", m.Job, strings.Join(settings.CatalogKinds, ", "))
 	}
+	if err := checkWebappEffort(m.Effort); err != nil {
+		return nil, err
+	}
 	r := d.store.Read(ctx)
 	w, err := d.webappOn(r, m.Webapp)
 	if err != nil {
@@ -493,6 +506,7 @@ func (d *Daemon) askWebapp(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 func (d *Daemon) webappFallback(ctx context.Context, m *v1.AskRequest, body, why string) (*connect.Response[v1.AskResponse], error) {
 	m2 := proto.Clone(m).(*v1.AskRequest)
 	m2.Webapp, m2.DeepResearch, m2.Research = "", false, true
+	m2.Model, m2.Effort, m2.Job = "", "", "" // they steered the app's picker, not a researcher's CLI
 	res, err := d.askFresh(ctx, m2, body, true)
 	if err != nil {
 		return nil, err
@@ -540,7 +554,7 @@ func (d *Daemon) startCourier(ctx context.Context, actor *v1.Actor, meta *v1.Req
 		}
 	}
 	var picks []webappChoice
-	if pk.Job != "" {
+	if pk.Job != "" && w.Picker == "models" {
 		mode, _ := d.modeFor(r, actor.RunId, top)
 		pace, _ := d.paceFor(r, actor.RunId, top)
 		picks, _ = d.webappChoices(r, w.Name, pk.Job, pk.Model, pk.Effort, d.modeBand(r, mode), pace)
