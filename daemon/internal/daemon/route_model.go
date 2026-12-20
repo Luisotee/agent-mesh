@@ -401,6 +401,11 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 		if (pace == routing.PaceFrugal || pace == routing.PaceNormal) && d.isLocal(c.CLI, c.ID) && d.localHeldForPatient(r, c.ID, runID) {
 			return "left to a patient run waiting for this engine's slot"
 		}
+		if d.isLocal(c.CLI, c.ID) {
+			if why := d.localKeptFor(r, runID); why != "" {
+				return why
+			}
+		}
 		return d.standing(r, c.CLI, c.ID, c.Effort, d.reserveLimits(r, c.CLI), now)
 	}
 	top := ranked[0]
