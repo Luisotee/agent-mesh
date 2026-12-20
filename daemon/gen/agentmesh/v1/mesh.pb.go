@@ -5280,7 +5280,13 @@ type SendMessageRequest struct {
 	Effort string `protobuf:"bytes,11,opt,name=effort,proto3" json:"effort,omitempty"`
 	// Only for an agent's `done`: the numbers of the PRs it reports (`--pr`, repeatable). Each one's link is added to
 	// the body, so it is recorded as the sender's PR and gets its review outcome line.
-	Pr            []int32 `protobuf:"varint,12,rep,packed,name=pr,proto3" json:"pr,omitempty"`
+	Pr []int32 `protobuf:"varint,12,rep,packed,name=pr,proto3" json:"pr,omitempty"`
+	// Only for a wait to your own parent (`mesh send parent --type wait --on-pr <url>`): the PR the worker waits on, and
+	// what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass: the wait
+	// ends at the first pass, not per head). The daemon wakes the worker with `body` as its next task when it ends; a
+	// wait ends at 7 days in any case.
+	OnPr          string `protobuf:"bytes,13,opt,name=on_pr,json=onPr,proto3" json:"on_pr,omitempty"`
+	On            string `protobuf:"bytes,14,opt,name=on,proto3" json:"on,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5397,6 +5403,20 @@ func (x *SendMessageRequest) GetPr() []int32 {
 		return x.Pr
 	}
 	return nil
+}
+
+func (x *SendMessageRequest) GetOnPr() string {
+	if x != nil {
+		return x.OnPr
+	}
+	return ""
+}
+
+func (x *SendMessageRequest) GetOn() string {
+	if x != nil {
+		return x.On
+	}
+	return ""
 }
 
 type SendMessageResponse struct {
@@ -19384,7 +19404,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x05vouch\x18\x05 \x01(\v2\x13.agentmesh.v1.VouchR\x05vouch\x12\x0e\n" +
 	"\x02id\x18\x06 \x01(\tR\x02id\"G\n" +
 	"\x14SendCrossRunResponse\x12/\n" +
-	"\amessage\x18\x01 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\"\xb8\x02\n" +
+	"\amessage\x18\x01 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\"\xdd\x02\n" +
 	"\x12SendMessageRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x0e\n" +
 	"\x02to\x18\x02 \x01(\tR\x02to\x12-\n" +
@@ -19398,7 +19418,9 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x04tier\x18\n" +
 	" \x01(\tR\x04tier\x12\x16\n" +
 	"\x06effort\x18\v \x01(\tR\x06effort\x12\x0e\n" +
-	"\x02pr\x18\f \x03(\x05R\x02pr\"\xcc\x01\n" +
+	"\x02pr\x18\f \x03(\x05R\x02pr\x12\x13\n" +
+	"\x05on_pr\x18\r \x01(\tR\x04onPr\x12\x0e\n" +
+	"\x02on\x18\x0e \x01(\tR\x02on\"\xcc\x01\n" +
 	"\x13SendMessageResponse\x12/\n" +
 	"\amessage\x18\x01 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\x12.\n" +
 	"\aresumed\x18\x02 \x01(\v2\x14.agentmesh.v1.ReopenR\aresumed\x12!\n" +

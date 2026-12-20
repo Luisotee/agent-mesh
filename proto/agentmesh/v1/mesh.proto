@@ -3545,6 +3545,12 @@ message SendMessageRequest {
   // Only for an agent's `done`: the numbers of the PRs it reports (`--pr`, repeatable). Each one's link is added to
   // the body, so it is recorded as the sender's PR and gets its review outcome line.
   repeated int32 pr = 12;
+  // Only for a wait to your own parent (`mesh send parent --type wait --on-pr <url>`): the PR the worker waits on, and
+  // what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass: the wait
+  // ends at the first pass, not per head). The daemon wakes the worker with `body` as its next task when it ends; a
+  // wait ends at 7 days in any case.
+  string on_pr = 13;
+  string on = 14;
 }
 
 message SendMessageResponse {
