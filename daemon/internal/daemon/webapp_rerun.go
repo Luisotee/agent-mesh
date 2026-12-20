@@ -94,6 +94,11 @@ func courierFailure(r store.Reader, a *v1.Agent) string {
 	if a.State == v1.AgentState_AGENT_STATE_EXITED || a.State == v1.AgentState_AGENT_STATE_ERROR {
 		return "exited with no answer"
 	}
+	// A courier at its CLI's usage limit is replaced, not waited for: its chat is the web app's, so a moved courier
+	// would need the tab handed over, and the caller takes the replacement's answer instead (once, as above).
+	if a.State == v1.AgentState_AGENT_STATE_LIMITED {
+		return "at its usage limit"
+	}
 	return ""
 }
 
