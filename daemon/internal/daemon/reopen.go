@@ -1068,7 +1068,11 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		}
 		deny := adapter.ReadOnly(a.Role) // the planning reason goes; a read-only role keeps its list
 		cm, ce, cd := target(a)
-		reopen := wakes || model != cm || effort != ce || deny != cd
+		// A Claude planner goes on in a relaunch: its plan mode is Claude Code's own, set at its launch or entered by
+		// itself (the deny list may be off), and only a new process leaves it for sure. A relaunch that the same
+		// model and effort would not otherwise need was not requested before, so the approval left the worker in plan mode.
+		claudePlanner := executes && a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING && a.Kind == claude.Kind && a.Role == v1.AgentRole_AGENT_ROLE_WORKER && !a.Plain
+		reopen := wakes || claudePlanner || model != cm || effort != ce || deny != cd
 		if reopen && a.SessionId == "" {
 			return failedPrecondition("%s's conversation id is not known yet, so it can't be reopened on its "+
 				"execution model: approve it again once it has started", a.Name)
@@ -1085,12 +1089,6 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		body := "approved"
 		if skipped {
 			body += ": you had not sent a plan, so your plan phase is skipped. Make the change, verify it, open the PR and report `done`."
-		}
-		// A Claude worker that planned in Claude Code's plan mode stays in it after an approval that does not relaunch it:
-		// only its own ExitPlanMode lifts it, which the daemon allows once approved (permission.go). Its last
-		// messages said it waited for a relaunch that never came (the courier, ratings-struggle, 2026-12-20).
-		if executes && !reopen && a.Kind == claude.Kind && a.Role == v1.AgentRole_AGENT_ROLE_WORKER && !a.Plain {
-			body += "\n\nYou are still in Claude Code's plan mode: call ExitPlanMode now to leave it (the mesh allows it once you are approved), then build. Do not wait for a relaunch."
 		}
 		if extra := strings.TrimSpace(m.Body); extra != "" {
 			body += "\n\n" + extra
