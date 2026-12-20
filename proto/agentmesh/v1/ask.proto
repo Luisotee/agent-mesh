@@ -272,6 +272,11 @@ message AskRequest {
   string webapp = 28;
   // With `webapp`: a Deep Research run (a cited report, several minutes) instead of a chat answer.
   bool deep_research = 29;
+  // With `webapp`: the kind of work the app's model is picked for, a catalog kind (`plan`, `review`, `lookup`,
+  // `understand`, `research`). Empty: `plan` for a chat answer, `review` for a review. `model` names a catalog model
+  // (or the app's own label) to use instead of the ranking, `effort` the effort wanted; an entry the app doesn't offer
+  // falls to the next one, never to an error.
+  string job = 30;
 }
 
 message AskResponse {

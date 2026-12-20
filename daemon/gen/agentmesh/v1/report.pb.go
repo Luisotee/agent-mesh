@@ -2767,8 +2767,11 @@ type RouteModelRequest struct {
 	// For a reviewer job: the review size (trivial, small, large) and the PR author (`<kind>` or
 	// `<kind>:<model>` from `--author`): a pick of the author's model family is deferred while another entry at
 	// least as strong for review (capped at the job's band) is available.
-	Size          string `protobuf:"bytes,9,opt,name=size,proto3" json:"size,omitempty"`
-	Author        string `protobuf:"bytes,10,opt,name=author,proto3" json:"author,omitempty"`
+	Size   string `protobuf:"bytes,9,opt,name=size,proto3" json:"size,omitempty"`
+	Author string `protobuf:"bytes,10,opt,name=author,proto3" json:"author,omitempty"`
+	// A web chat app's site (`gemini`): rank that app's own models (the catalog's `webapps` entries) for `job`, as a
+	// courier for it is told to pick them, instead of ranking CLIs.
+	Webapp        string `protobuf:"bytes,12,opt,name=webapp,proto3" json:"webapp,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2876,6 +2879,13 @@ func (x *RouteModelRequest) GetSize() string {
 func (x *RouteModelRequest) GetAuthor() string {
 	if x != nil {
 		return x.Author
+	}
+	return ""
+}
+
+func (x *RouteModelRequest) GetWebapp() string {
+	if x != nil {
+		return x.Webapp
 	}
 	return ""
 }
@@ -3993,7 +4003,7 @@ const file_agentmesh_v1_report_proto_rawDesc = "" +
 	"\x05model\x18\x03 \x01(\tR\x05model\x12\x16\n" +
 	"\x06effort\x18\x04 \x01(\tR\x06effort\x12.\n" +
 	"\x05chain\x18\x05 \x03(\v2\x18.agentmesh.v1.ChainModelR\x05chain\x12\x18\n" +
-	"\aprofile\x18\x06 \x01(\tR\aprofile\"\xff\x01\n" +
+	"\aprofile\x18\x06 \x01(\tR\aprofile\"\x97\x02\n" +
 	"\x11RouteModelRequest\x12\x10\n" +
 	"\x03job\x18\x01 \x01(\tR\x03job\x12\x12\n" +
 	"\x04tier\x18\x02 \x01(\tR\x04tier\x12\x12\n" +
@@ -4006,7 +4016,8 @@ const file_agentmesh_v1_report_proto_rawDesc = "" +
 	"\x04pace\x18\v \x01(\tR\x04pace\x12\x12\n" +
 	"\x04size\x18\t \x01(\tR\x04size\x12\x16\n" +
 	"\x06author\x18\n" +
-	" \x01(\tR\x06author\"\x86\x01\n" +
+	" \x01(\tR\x06author\x12\x16\n" +
+	"\x06webapp\x18\f \x01(\tR\x06webapp\"\x86\x01\n" +
 	"\x12RouteModelResponse\x12\x12\n" +
 	"\x04pick\x18\x01 \x01(\tR\x04pick\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x12.\n" +

@@ -125,6 +125,13 @@ type CatalogRoute struct {
 	Price *CatalogPrice `json:"price,omitempty"`
 }
 
+// CatalogWebapp is a model as a web chat app's picker names it: the visible label the courier chooses (never a
+// selector), and, when the picker's effort or thinking choice differs from the catalog's names, a note for the recipe.
+type CatalogWebapp struct {
+	Label string `json:"label"`
+	Note  string `json:"note,omitempty"`
+}
+
 // CatalogPrice is a model's list price in US dollars per million tokens (input, output, cache reads), with where it
 // was read and when. Free marks a model that costs nothing anywhere (a free stealth model), so the check of the feed
 // does not take its zero price for a missing one.
@@ -158,6 +165,9 @@ type CatalogModel struct {
 	Fit    map[string]CatalogCell  `json:"fit,omitempty"`
 	Note   string                  `json:"note,omitempty"`
 	Routes map[string]CatalogRoute `json:"routes,omitempty"`
+	// Webapps is where a web chat app (`webapps.sites`) offers this model: a site name to the label its model picker
+	// shows. The ratings in Fit rank it for a courier's job; a model with no entry for a site is never picked there.
+	Webapps map[string]CatalogWebapp `json:"webapps,omitempty"`
 	// Price is the model's list price at its vendor (a route may carry its own).
 	Price *CatalogPrice `json:"price,omitempty"`
 	// Local is the old form of a local model (a pin's server, before `local.engines`): read only so the daemon can
@@ -440,6 +450,11 @@ func validateCatalog(models map[string]CatalogModel, strict bool) error {
 		}
 		if err := checkPrice(fmt.Sprintf("chains: models[%q].price", key), m.Price, strict); err != nil {
 			return err
+		}
+		for site, w := range m.Webapps {
+			if strings.TrimSpace(site) == "" || strings.TrimSpace(w.Label) == "" && strict {
+				return fmt.Errorf("chains: models[%q].webapps[%q] names no site or no picker label", key, site)
+			}
 		}
 		for cli, rt := range m.Routes {
 			if err := checkPrice(fmt.Sprintf("chains: models[%q].routes[%q].price", key, cli), rt.Price, strict); err != nil {

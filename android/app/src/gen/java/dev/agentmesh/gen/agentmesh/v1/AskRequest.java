@@ -36,6 +36,7 @@ public  final class AskRequest extends
     risk_ = "";
     author_ = "";
     webapp_ = "";
+    job_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -1944,6 +1945,88 @@ public  final class AskRequest extends
   private void clearDeepResearch() {
 
     deepResearch_ = false;
+  }
+
+  public static final int JOB_FIELD_NUMBER = 30;
+  private java.lang.String job_;
+  /**
+   * <pre>
+   * With `webapp`: the kind of work the app's model is picked for, a catalog kind (`plan`, `review`, `lookup`,
+   * `understand`, `research`). Empty: `plan` for a chat answer, `review` for a review. `model` names a catalog model
+   * (or the app's own label) to use instead of the ranking, `effort` the effort wanted; an entry the app doesn't offer
+   * falls to the next one, never to an error.
+   * </pre>
+   *
+   * <code>string job = 30 [json_name = "job"];</code>
+   * @return The job.
+   */
+  @java.lang.Override
+  public java.lang.String getJob() {
+    return job_;
+  }
+  /**
+   * <pre>
+   * With `webapp`: the kind of work the app's model is picked for, a catalog kind (`plan`, `review`, `lookup`,
+   * `understand`, `research`). Empty: `plan` for a chat answer, `review` for a review. `model` names a catalog model
+   * (or the app's own label) to use instead of the ranking, `effort` the effort wanted; an entry the app doesn't offer
+   * falls to the next one, never to an error.
+   * </pre>
+   *
+   * <code>string job = 30 [json_name = "job"];</code>
+   * @return The bytes for job.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getJobBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(job_);
+  }
+  /**
+   * <pre>
+   * With `webapp`: the kind of work the app's model is picked for, a catalog kind (`plan`, `review`, `lookup`,
+   * `understand`, `research`). Empty: `plan` for a chat answer, `review` for a review. `model` names a catalog model
+   * (or the app's own label) to use instead of the ranking, `effort` the effort wanted; an entry the app doesn't offer
+   * falls to the next one, never to an error.
+   * </pre>
+   *
+   * <code>string job = 30 [json_name = "job"];</code>
+   * @param value The job to set.
+   */
+  private void setJob(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    job_ = value;
+  }
+  /**
+   * <pre>
+   * With `webapp`: the kind of work the app's model is picked for, a catalog kind (`plan`, `review`, `lookup`,
+   * `understand`, `research`). Empty: `plan` for a chat answer, `review` for a review. `model` names a catalog model
+   * (or the app's own label) to use instead of the ranking, `effort` the effort wanted; an entry the app doesn't offer
+   * falls to the next one, never to an error.
+   * </pre>
+   *
+   * <code>string job = 30 [json_name = "job"];</code>
+   */
+  private void clearJob() {
+
+    job_ = getDefaultInstance().getJob();
+  }
+  /**
+   * <pre>
+   * With `webapp`: the kind of work the app's model is picked for, a catalog kind (`plan`, `review`, `lookup`,
+   * `understand`, `research`). Empty: `plan` for a chat answer, `review` for a review. `model` names a catalog model
+   * (or the app's own label) to use instead of the ranking, `effort` the effort wanted; an entry the app doesn't offer
+   * falls to the next one, never to an error.
+   * </pre>
+   *
+   * <code>string job = 30 [json_name = "job"];</code>
+   * @param value The bytes for job to set.
+   */
+  private void setJobBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    job_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.AskRequest parseFrom(
@@ -4004,6 +4087,90 @@ public  final class AskRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * With `webapp`: the kind of work the app's model is picked for, a catalog kind (`plan`, `review`, `lookup`,
+     * `understand`, `research`). Empty: `plan` for a chat answer, `review` for a review. `model` names a catalog model
+     * (or the app's own label) to use instead of the ranking, `effort` the effort wanted; an entry the app doesn't offer
+     * falls to the next one, never to an error.
+     * </pre>
+     *
+     * <code>string job = 30 [json_name = "job"];</code>
+     * @return The job.
+     */
+    @java.lang.Override
+    public java.lang.String getJob() {
+      return instance.getJob();
+    }
+    /**
+     * <pre>
+     * With `webapp`: the kind of work the app's model is picked for, a catalog kind (`plan`, `review`, `lookup`,
+     * `understand`, `research`). Empty: `plan` for a chat answer, `review` for a review. `model` names a catalog model
+     * (or the app's own label) to use instead of the ranking, `effort` the effort wanted; an entry the app doesn't offer
+     * falls to the next one, never to an error.
+     * </pre>
+     *
+     * <code>string job = 30 [json_name = "job"];</code>
+     * @return The bytes for job.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getJobBytes() {
+      return instance.getJobBytes();
+    }
+    /**
+     * <pre>
+     * With `webapp`: the kind of work the app's model is picked for, a catalog kind (`plan`, `review`, `lookup`,
+     * `understand`, `research`). Empty: `plan` for a chat answer, `review` for a review. `model` names a catalog model
+     * (or the app's own label) to use instead of the ranking, `effort` the effort wanted; an entry the app doesn't offer
+     * falls to the next one, never to an error.
+     * </pre>
+     *
+     * <code>string job = 30 [json_name = "job"];</code>
+     * @param value The job to set.
+     * @return This builder for chaining.
+     */
+    public Builder setJob(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setJob(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * With `webapp`: the kind of work the app's model is picked for, a catalog kind (`plan`, `review`, `lookup`,
+     * `understand`, `research`). Empty: `plan` for a chat answer, `review` for a review. `model` names a catalog model
+     * (or the app's own label) to use instead of the ranking, `effort` the effort wanted; an entry the app doesn't offer
+     * falls to the next one, never to an error.
+     * </pre>
+     *
+     * <code>string job = 30 [json_name = "job"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearJob() {
+      copyOnWrite();
+      instance.clearJob();
+      return this;
+    }
+    /**
+     * <pre>
+     * With `webapp`: the kind of work the app's model is picked for, a catalog kind (`plan`, `review`, `lookup`,
+     * `understand`, `research`). Empty: `plan` for a chat answer, `review` for a review. `model` names a catalog model
+     * (or the app's own label) to use instead of the ranking, `effort` the effort wanted; an entry the app doesn't offer
+     * falls to the next one, never to an error.
+     * </pre>
+     *
+     * <code>string job = 30 [json_name = "job"];</code>
+     * @param value The bytes for job to set.
+     * @return This builder for chaining.
+     */
+    public Builder setJobBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setJobBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.AskRequest)
   }
   @java.lang.Override
@@ -4050,13 +4217,14 @@ public  final class AskRequest extends
             "author_",
             "webapp_",
             "deepResearch_",
+            "job_",
           };
           java.lang.String info =
-              "\u0000\u001d\u0000\u0001\u0001\u001d\u001d\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u001e\u0000\u0001\u0001\u001e\u001e\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
               "\u0208\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208" +
               "\n\u0208\u000b\u0208\f\u0208\r\u0208\u000e\u0208\u000f\u0007\u0010\u0004\u0011\u021a" +
               "\u0012\u0007\u0013\u0007\u0014\u0208\u0015\u0208\u0016\u0007\u0017\u0208\u0018\u0208" +
-              "\u0019\u0007\u001a\u0208\u001b\u0208\u001c\u0208\u001d\u0007";
+              "\u0019\u0007\u001a\u0208\u001b\u0208\u001c\u0208\u001d\u0007\u001e\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

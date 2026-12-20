@@ -55,6 +55,14 @@ researcher, a review round has no extra reviewer, and the response says why. The
   a knowledge-store note or guidance: the courier's task names the file and the recipe, and its card says to stop and
   `failed` if the file seems to hold a secret.
 - **What comes back.** The page's answer text, as data: the caller reads it as advisory.
+- **Which model the app runs.** The courier chooses the app's own model and effort for the job, from the catalog: a
+  model's `webapps.<site>.label` is the name the app's picker shows, and the ratings for the job (`--job plan` for a
+  chat answer, `review` for a review, `lookup`, `research`) rank those models like any CLI's (`mesh route --webapp gemini
+  --job review` shows the order). `mesh ask --webapp` takes `--job`, `--model` (a catalog model or a label to use first)
+  and `--effort`. The courier notes the user's own selection and restores it afterwards. A model the app doesn't offer
+  falls to the next; with none, the app's own selection stays. When the page says one model's limit is reached the
+  courier holds that model (`mesh webapp-hold --site <site> --model <label>`) and moves on; the whole site is held only
+  when every model is out. A renamed or new model in the app is a feed edit (`daemon/internal/settings/defaults/chains.json`).
 - **Who runs it.** The courier is a read-only researcher on a cheap model chosen like a `judge_app` job (any CLI with
   `browse`: Copilot has none), so a model that trains on its prompts is subject to the same rules as any other pick.
 
@@ -71,3 +79,16 @@ Gemini features the courier knows: Deep Research (a plan to confirm, 5 to 10 min
 to Docs or Copy Contents), a 1M-token context, Import Code (a repo or branch URL, up to 5,000 files and 100 MB) and up to
 10 files of 100 MB per prompt. Not verified in a signed-in page: the page's markup (the recipe reads by visible name),
 GitHub private repos, Deep Think's limits.
+
+## Writing a recipe
+
+A recipe is `daemon/share/webapps/<site>.md`: front matter the daemon reads (`name`, `label`, `url`, `origins`,
+`trains`, `default_hold`, `limit_text`, `features`), then the steps the courier follows. Every recipe also:
+
+- **States its `picker`.** `picker: models` when the app lets the user choose its model (and effort): the steps then
+  carry a "Model and effort" step saying where the picker is, how to read the current selection, how to choose a model
+  and an effort, and how to put the user's selection back; the app's models go in the catalog as `webapps.<site>` entries
+  on the models it offers (their `label` is the name the picker shows), so routing picks among them. `picker: none` when
+  the app has no choice: the courier leaves it alone and says so. A recipe without `picker` is left out.
+- Never names a model: the model list is the catalog's, so a rename is a feed edit and not a recipe change.
+- Says how to read the app's limit for one model, when the app limits models apart (`mesh webapp-hold --model`).

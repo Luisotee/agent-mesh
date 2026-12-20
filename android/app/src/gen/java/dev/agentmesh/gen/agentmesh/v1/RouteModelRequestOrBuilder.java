@@ -215,4 +215,26 @@ public interface RouteModelRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getAuthorBytes();
+
+  /**
+   * <pre>
+   * A web chat app's site (`gemini`): rank that app's own models (the catalog's `webapps` entries) for `job`, as a
+   * courier for it is told to pick them, instead of ranking CLIs.
+   * </pre>
+   *
+   * <code>string webapp = 12 [json_name = "webapp"];</code>
+   * @return The webapp.
+   */
+  java.lang.String getWebapp();
+  /**
+   * <pre>
+   * A web chat app's site (`gemini`): rank that app's own models (the catalog's `webapps` entries) for `job`, as a
+   * courier for it is told to pick them, instead of ranking CLIs.
+   * </pre>
+   *
+   * <code>string webapp = 12 [json_name = "webapp"];</code>
+   * @return The bytes for webapp.
+   */
+  com.google.protobuf.ByteString
+      getWebappBytes();
 }

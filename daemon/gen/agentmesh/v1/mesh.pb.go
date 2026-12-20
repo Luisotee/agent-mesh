@@ -14926,7 +14926,10 @@ type HoldWebappRequest struct {
 	// The page's own words about the limit, or why the browser could not be used, in one line.
 	Why string `protobuf:"bytes,4,opt,name=why,proto3" json:"why,omitempty"`
 	// Lift the hold now (a root or a device only; a courier cannot lift its own).
-	Clear         bool `protobuf:"varint,5,opt,name=clear,proto3" json:"clear,omitempty"`
+	Clear bool `protobuf:"varint,5,opt,name=clear,proto3" json:"clear,omitempty"`
+	// Hold one model of the app (the label its picker shows) instead of the whole site: the courier then moves to the
+	// next model. `clear` with a model lifts that model's hold alone.
+	Model         string `protobuf:"bytes,6,opt,name=model,proto3" json:"model,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -14994,6 +14997,13 @@ func (x *HoldWebappRequest) GetClear() bool {
 		return x.Clear
 	}
 	return false
+}
+
+func (x *HoldWebappRequest) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
 }
 
 type HoldWebappResponse struct {
@@ -19895,13 +19905,14 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x03why\x18\x06 \x01(\tR\x03why\"r\n" +
 	"\x14SetModelHoldResponse\x12+\n" +
 	"\x04hold\x18\x01 \x01(\v2\x17.agentmesh.v1.ModelHoldR\x04hold\x12-\n" +
-	"\x05holds\x18\x02 \x03(\v2\x17.agentmesh.v1.ModelHoldR\x05holds\"\xb0\x01\n" +
+	"\x05holds\x18\x02 \x03(\v2\x17.agentmesh.v1.ModelHoldR\x05holds\"\xc6\x01\n" +
 	"\x11HoldWebappRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x12\n" +
 	"\x04site\x18\x02 \x01(\tR\x04site\x120\n" +
 	"\x05until\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x05until\x12\x10\n" +
 	"\x03why\x18\x04 \x01(\tR\x03why\x12\x14\n" +
-	"\x05clear\x18\x05 \x01(\bR\x05clear\"B\n" +
+	"\x05clear\x18\x05 \x01(\bR\x05clear\x12\x14\n" +
+	"\x05model\x18\x06 \x01(\tR\x05model\"B\n" +
 	"\x12HoldWebappResponse\x12,\n" +
 	"\x06webapp\x18\x01 \x01(\v2\x14.agentmesh.v1.WebappR\x06webapp\"\x14\n" +
 	"\x12ListWebappsRequest\"Y\n" +

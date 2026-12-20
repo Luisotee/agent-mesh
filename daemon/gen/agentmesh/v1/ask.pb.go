@@ -1020,7 +1020,12 @@ type AskRequest struct {
 	// a review to the usual reviewers) and the response's notes say why.
 	Webapp string `protobuf:"bytes,28,opt,name=webapp,proto3" json:"webapp,omitempty"`
 	// With `webapp`: a Deep Research run (a cited report, several minutes) instead of a chat answer.
-	DeepResearch  bool `protobuf:"varint,29,opt,name=deep_research,json=deepResearch,proto3" json:"deep_research,omitempty"`
+	DeepResearch bool `protobuf:"varint,29,opt,name=deep_research,json=deepResearch,proto3" json:"deep_research,omitempty"`
+	// With `webapp`: the kind of work the app's model is picked for, a catalog kind (`plan`, `review`, `lookup`,
+	// `understand`, `research`). Empty: `plan` for a chat answer, `review` for a review. `model` names a catalog model
+	// (or the app's own label) to use instead of the ranking, `effort` the effort wanted; an entry the app doesn't offer
+	// falls to the next one, never to an error.
+	Job           string `protobuf:"bytes,30,opt,name=job,proto3" json:"job,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1256,6 +1261,13 @@ func (x *AskRequest) GetDeepResearch() bool {
 		return x.DeepResearch
 	}
 	return false
+}
+
+func (x *AskRequest) GetJob() string {
+	if x != nil {
+		return x.Job
+	}
+	return ""
 }
 
 type AskResponse struct {
@@ -2658,7 +2670,7 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\x05model\x18\x03 \x01(\tR\x05model\x12\x16\n" +
 	"\x06effort\x18\x04 \x01(\tR\x06effort\x12\x10\n" +
 	"\x03job\x18\x05 \x01(\tR\x03job\x12\x14\n" +
-	"\x05level\x18\x06 \x01(\tR\x05level\"\xdb\x05\n" +
+	"\x05level\x18\x06 \x01(\tR\x05level\"\xed\x05\n" +
 	"\n" +
 	"AskRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
@@ -2691,7 +2703,8 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\x04risk\x18\x1a \x01(\tR\x04risk\x12\x16\n" +
 	"\x06author\x18\x1b \x01(\tR\x06author\x12\x16\n" +
 	"\x06webapp\x18\x1c \x01(\tR\x06webapp\x12#\n" +
-	"\rdeep_research\x18\x1d \x01(\bR\fdeepResearch\"\xba\x03\n" +
+	"\rdeep_research\x18\x1d \x01(\bR\fdeepResearch\x12\x10\n" +
+	"\x03job\x18\x1e \x01(\tR\x03job\"\xba\x03\n" +
 	"\vAskResponse\x12#\n" +
 	"\x03ask\x18\x01 \x01(\v2\x11.agentmesh.v1.AskR\x03ask\x12+\n" +
 	"\x06agents\x18\x02 \x03(\v2\x13.agentmesh.v1.AgentR\x06agents\x12\x14\n" +

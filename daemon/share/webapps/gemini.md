@@ -7,6 +7,7 @@ origins:
   - accounts.google.com
 trains: true
 default_hold: 5h
+picker: models
 limit_text:
   - reached your limit
   - limit for chats
@@ -28,27 +29,39 @@ selector, and trust the snapshot over these notes. Words below in quotes are wha
 written (December 2026).
 
 1. **Open.** `browse navigate https://gemini.google.com/app --browser <browser> --group "agent-mesh courier"
-   --keepOpen --allowedOrigins gemini.google.com,accounts.google.com`; keep the `tab` id it prints. A fresh chat has a
+   --keepOpen --allowedOrigins '["gemini.google.com","accounts.google.com"]'`; keep the `tab` id it prints. A fresh chat has a
    prompt box with a "+"/tools menu. Signed out (a "Sign in" button or an accounts.google.com page): sign in is the
    user's alone. Hold the site for an hour (`mesh webapp-hold`), tell the user with `mesh send user --type notify`
    ("the Gemini courier's Chrome profile is signed out"), then `failed`.
 2. **Limit.** If the page shows any of this recipe's `limit_text` (or says the limit is reached), do not retry: hold the
    site until the time the page names (else the default hold) and `failed`.
-3. **Prompt.** Put the prompt file's text in the prompt box with the shell CLI so it never enters your context:
+3. **Model and effort.** Your task's "Model and effort" section says which model and thinking level to use; follow it.
+   The picker is the button named "Open mode picker, currently <model> <level>" (to the right of the prompt box). Read
+   that name first: it is the user's selection, and you put it back afterwards (the app may keep the last choice for
+   new chats, so restoring is not optional). Its menu lists the models as radio items (written December 2026:
+   "Auto", "Helium", "Neon", "Carbon"; the label to match is the model name inside the item's text) and a "Thinking
+   level" item that opens "Low", "Medium" and "High". Click the wanted model, then open "Thinking level" and click the
+   level (the nearest one if the task names an effort the picker lacks: `low`→Low, `medium`→Medium,
+   `high`/`xhigh`/`max`→High). A model the menu lacks or shows disabled: the task's next fallback. If the page says
+   one model's limit is reached, run `mesh webapp-hold --site gemini --model <label> --until <time the page names> --why
+   "<its words>"` and take the next; hold the site (step 2) only when every entry is out. Deep Research (step 5) keeps
+   the app's own selection. When the answer is extracted, reopen the picker and restore the model and level you
+   noted, then say in your `done` what ran. Never open the "Settings" or "Task" controls.
+4. **Prompt.** Put the prompt file's text in the prompt box with the shell CLI so it never enters your context:
    `browse fill <ref of the prompt box> "$(cat <prompt file>)" --tab <tab>`. A prompt file over about 30 KB, or a
    diff: attach the file instead ("+" menu, upload files; `browse upload --tab <tab> <file input> <file>`) and type
    "Answer the request in the attached file." Never open Gemini's app connections (Google Workspace, Gmail, Drive,
    Maps and the rest) and never write an `@` mention: the courier sends the prompt file and nothing else.
-4. **Deep Research.** From the "+"/tools menu choose "Deep Research", submit, then wait for the research plan and click
+5. **Deep Research.** From the "+"/tools menu choose "Deep Research", submit, then wait for the research plan and click
    "Start research" without editing the plan (unless the task asks for it). It runs 5 to 10 minutes: declare the wait
    (COURIER.md), and each check is one `browse wait_for --text "Open" --tab <tab> --timeout 5000` or a snapshot. The
    finished report opens in a Canvas panel ("Open" on the chat's message).
-5. **Chat answer.** Submit with `browse press Enter --tab <tab>` and wait until the stop control is gone and the
+6. **Chat answer.** Submit with `browse press Enter --tab <tab>` and wait until the stop control is gone and the
    response has its copy and share actions (`browse wait_for --tab <tab> --text "Copy" --timeout 120000`, then a
    snapshot to confirm the answer ended).
-6. **Extract.** Print the answer text from the page and pipe it into your report (COURIER.md). First choice, the last
+7. **Extract.** Print the answer text from the page and pipe it into your report (COURIER.md). First choice, the last
    response: `browse eval --tab <tab> --expression "(() => { const r = [...document.querySelectorAll('model-response, message-content')].pop(); if (!r) return null; const links = [...r.querySelectorAll('a[href]')].map(a => a.textContent.trim() + ' <' + a.href + '>'); return r.innerText + (links.length ? '\n\nLinks:\n' + [...new Set(links)].join('\n') : '') })()"`.
    For Deep Research the report is in the Canvas panel: the same call on that panel's text, else its "Copy Contents"
    (Share & export menu). Check the text is the answer and not your own prompt or an empty page; if the call gives
    nothing, read the answer from `browse snapshot` and write it into the report yourself (that costs its tokens once).
-7. **Close** your tab (`browse tabs close --tab <tab>`) before the `done`.
+8. **Close** your tab (`browse tabs close --tab <tab>`) before the `done`.
