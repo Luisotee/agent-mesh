@@ -24,6 +24,7 @@ public  final class LocalEngine extends
     reason_ = "";
     models_ = emptyProtobufList();
     holds_ = emptyProtobufList();
+    keptFor_ = "";
   }
   public static final int NAME_FIELD_NUMBER = 1;
   private java.lang.String name_;
@@ -744,6 +745,73 @@ public  final class LocalEngine extends
   private void removeHolds(int index) {
     ensureHoldsIsMutable();
     holds_.remove(index);
+  }
+
+  public static final int KEPT_FOR_FIELD_NUMBER = 14;
+  private java.lang.String keptFor_;
+  /**
+   * <pre>
+   * While `local.order` keeps the engines for a run that comes first, other runs use them after it: that run's id and title (empty otherwise).
+   * </pre>
+   *
+   * <code>string kept_for = 14 [json_name = "keptFor"];</code>
+   * @return The keptFor.
+   */
+  @java.lang.Override
+  public java.lang.String getKeptFor() {
+    return keptFor_;
+  }
+  /**
+   * <pre>
+   * While `local.order` keeps the engines for a run that comes first, other runs use them after it: that run's id and title (empty otherwise).
+   * </pre>
+   *
+   * <code>string kept_for = 14 [json_name = "keptFor"];</code>
+   * @return The bytes for keptFor.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getKeptForBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(keptFor_);
+  }
+  /**
+   * <pre>
+   * While `local.order` keeps the engines for a run that comes first, other runs use them after it: that run's id and title (empty otherwise).
+   * </pre>
+   *
+   * <code>string kept_for = 14 [json_name = "keptFor"];</code>
+   * @param value The keptFor to set.
+   */
+  private void setKeptFor(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    keptFor_ = value;
+  }
+  /**
+   * <pre>
+   * While `local.order` keeps the engines for a run that comes first, other runs use them after it: that run's id and title (empty otherwise).
+   * </pre>
+   *
+   * <code>string kept_for = 14 [json_name = "keptFor"];</code>
+   */
+  private void clearKeptFor() {
+
+    keptFor_ = getDefaultInstance().getKeptFor();
+  }
+  /**
+   * <pre>
+   * While `local.order` keeps the engines for a run that comes first, other runs use them after it: that run's id and title (empty otherwise).
+   * </pre>
+   *
+   * <code>string kept_for = 14 [json_name = "keptFor"];</code>
+   * @param value The bytes for keptFor to set.
+   */
+  private void setKeptForBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    keptFor_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.LocalEngine parseFrom(
@@ -1612,6 +1680,75 @@ public  final class LocalEngine extends
       return this;
     }
 
+    /**
+     * <pre>
+     * While `local.order` keeps the engines for a run that comes first, other runs use them after it: that run's id and title (empty otherwise).
+     * </pre>
+     *
+     * <code>string kept_for = 14 [json_name = "keptFor"];</code>
+     * @return The keptFor.
+     */
+    @java.lang.Override
+    public java.lang.String getKeptFor() {
+      return instance.getKeptFor();
+    }
+    /**
+     * <pre>
+     * While `local.order` keeps the engines for a run that comes first, other runs use them after it: that run's id and title (empty otherwise).
+     * </pre>
+     *
+     * <code>string kept_for = 14 [json_name = "keptFor"];</code>
+     * @return The bytes for keptFor.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getKeptForBytes() {
+      return instance.getKeptForBytes();
+    }
+    /**
+     * <pre>
+     * While `local.order` keeps the engines for a run that comes first, other runs use them after it: that run's id and title (empty otherwise).
+     * </pre>
+     *
+     * <code>string kept_for = 14 [json_name = "keptFor"];</code>
+     * @param value The keptFor to set.
+     * @return This builder for chaining.
+     */
+    public Builder setKeptFor(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setKeptFor(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * While `local.order` keeps the engines for a run that comes first, other runs use them after it: that run's id and title (empty otherwise).
+     * </pre>
+     *
+     * <code>string kept_for = 14 [json_name = "keptFor"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearKeptFor() {
+      copyOnWrite();
+      instance.clearKeptFor();
+      return this;
+    }
+    /**
+     * <pre>
+     * While `local.order` keeps the engines for a run that comes first, other runs use them after it: that run's id and title (empty otherwise).
+     * </pre>
+     *
+     * <code>string kept_for = 14 [json_name = "keptFor"];</code>
+     * @param value The bytes for keptFor to set.
+     * @return This builder for chaining.
+     */
+    public Builder setKeptForBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setKeptForBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.LocalEngine)
   }
   @java.lang.Override
@@ -1643,11 +1780,12 @@ public  final class LocalEngine extends
             "callsInFlight_",
             "holds_",
             dev.agentmesh.gen.agentmesh.v1.LocalHold.class,
+            "keptFor_",
           };
           java.lang.String info =
-              "\u0000\r\u0000\u0000\u0001\r\r\u0000\u0002\u0000\u0001\u0208\u0002\u0208\u0003\f" +
-              "\u0004\u0208\u0005\u001b\u0006\u0004\u0007\u0004\b\u0007\t\u0007\n\u0004\u000b\u0004" +
-              "\f\u0004\r\u001b";
+              "\u0000\u000e\u0000\u0000\u0001\u000e\u000e\u0000\u0002\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\f\u0004\u0208\u0005\u001b\u0006\u0004\u0007\u0004\b\u0007\t\u0007\n\u0004" +
+              "\u000b\u0004\f\u0004\r\u001b\u000e\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
