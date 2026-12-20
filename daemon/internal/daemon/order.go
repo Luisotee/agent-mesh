@@ -229,8 +229,11 @@ const projectClaim = "project:"
 // project's name (a project, a folder name or a group) or matches the folder it stands for.
 func (d *Daemon) projectRank(r store.Reader, order []string, project string) int {
 	repo := filepath.Clean(expandHome(project))
+	if filepath.IsAbs(repo) {
+		repo = orderRepoOf(repo) // a linked worktree stands for its main checkout, as a root's repo does
+	}
 	for i, e := range order {
-		if strings.EqualFold(e, project) || d.orderMatches(r, e, "", orderRepoOf(repo)) {
+		if strings.EqualFold(e, project) || d.orderMatches(r, e, "", repo) {
 			return i
 		}
 	}
