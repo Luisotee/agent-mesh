@@ -421,7 +421,7 @@ func courierTask(w *webappRecipe, promptFile, browser string, deep bool, picks [
 	return "Research (read-only): you are the courier of the " + w.Label + " (your card is COURIER.md, named in your first doorbell: read it first). " +
 		"Carry the prompt in `" + promptFile + "` to " + w.URL + " and hand the answer back as your `done`. Wanted: " + mode + ". " +
 		use + "; origins: " + strings.Join(w.Origins, ", ") + ". Change no repo file, make no commit, push nothing; send the prompt file's text and nothing else.\n\n" +
-		"## The " + w.Label + " recipe\n\nLimit words on the page: " + strings.Join(w.LimitText, "; ") + ". Default hold when the page names no reset: " + w.holdFor().String() + ".\n\n" + w.Steps
+		"## The " + w.Label + " recipe\n\nLimit words on the page: " + strings.Join(w.LimitText, "; ") + ". Default hold when the page names no reset: " + w.holdFor().String() + "." + webappPickText(w, picks) + "\n\n" + w.Steps
 }
 
 // askWebapp is `mesh ask --webapp <site>`: a question or Deep Research for the site's courier, or (with --review) a
