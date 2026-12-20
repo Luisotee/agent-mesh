@@ -436,7 +436,7 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 	ak, am := splitSlot(strings.TrimSpace(m.Author))
 	authorFamily := d.catalogFamilyOf(r, ak, am)
 	rjob := routing.Job{Kind: kind, Level: level, Strength: strength, Band: band, AuthorFamily: authorFamily, NamedOnly: namedOnly,
-		Pace: pace, FreeFirst: freeFirst, NarrowFirst: d.kindListed(r, "routing.narrow_first", kind), LevelWorth: d.levelWorth(r)}
+		Pace: pace, FreeFirst: freeFirst, NarrowFirst: d.kindListed(r, "routing.narrow_first", kind), OrderFirst: d.kindListed(r, "routing.order_first", kind), LevelWorth: d.levelWorth(r)}
 	if m.Images {
 		if _, ok := catalogKindJobs[kind]; !ok {
 			return "", "", "", nil, invalid("--images: a one-shot call with images takes a catalog job (lookup, understand, research, plan, build, review, …), not %s", job)
@@ -446,7 +446,7 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 	// A research ask ranks the web apps beside the CLIs (asker.go askerWalk): the preview lists them the same way, unless
 	// the caller pins a CLI, asks with images (an app takes none), or web apps are off for it.
 	if kind == routing.Research && !m.Images && strings.TrimSpace(m.Kind) == "" && !noWebApp(ctx) && routeWebOK(ctx) {
-		cands = append(cands, d.webappCandidates(r, kind, "research", repo, ln)...)
+		cands = append(cands, d.webappCandidates(r, kind, "research", repo, ln, level)...)
 	}
 	if m.Images {
 		// A call with images: only the picks that take image input stay, the rest say why (as `mesh llm --images` does).

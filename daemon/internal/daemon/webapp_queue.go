@@ -42,8 +42,12 @@ func (d *Daemon) webappQueue(actor *v1.Actor, m *v1.AskRequest, body, top string
 		return false
 	}
 	deadline := d.now().Add(limit)
+	job := pk.Job
+	if pk.Tool != nil && pk.Tool.Tool.Name == toolDeepResearch {
+		job = toolDeepResearch // a queued Deep Research ask is told apart from a chat
+	}
 	q := store.QueuedAsk{ID: ids.New("wq", 12), Site: w.Name, Label: w.Label, Body: body, CBody: cbody,
-		Top: top, Job: pk.Job, Research: research, Request: reqBytes, Actor: actBytes, Deadline: deadline}
+		Top: top, Job: job, Research: research, Request: reqBytes, Actor: actBytes, Deadline: deadline}
 	ctx, cancel := d.stopCtx()
 	err := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error { return tx.PutQueuedAsk(q) })
 	cancel()
@@ -99,14 +103,24 @@ func (d *Daemon) webappWaitQueued(q store.QueuedAsk, actor *v1.Actor, m *v1.AskR
 func (d *Daemon) webappStartQueued(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, q store.QueuedAsk, w *webappRecipe, pk webappPickReq) (*connect.Response[v1.AskResponse], error) {
 	pk.Tool = nil
 	toolNote := ""
-	if q.Job == "research" {
+	deep := q.Job == toolDeepResearch
+	switch {
+	case deep:
+		// Deep Research at the strong level, as the walk ranked it: a tool held since the ask queued is a refusal, and the
+		// ask goes to a CLI (webappCLIFallback).
+		u, why := d.webappToolFor(ctx, d.store.Read(ctx), w, q.Top, toolDeepResearch, "")
+		if u == nil {
+			return nil, fmt.Errorf("deep research not started: %s", why)
+		}
+		pk.Tool, pk.Job, pk.Tier = u, "research", routing.Strong.String()
+	case q.Job == "research":
 		if u, why := d.webappToolFor(ctx, d.store.Read(ctx), w, q.Top, toolSearch, ""); u != nil {
 			pk.Tool = u
 		} else {
 			toolNote = why + ": the chat answer went without it"
 		}
 	}
-	res, err := d.courierAsk(ctx, actor, m, q.CBody, q.Top, w, false, pk, toolNote)
+	res, err := d.courierAsk(ctx, actor, m, q.CBody, q.Top, w, deep, pk, toolNote)
 	if err != nil {
 		d.log.Warn("starting a queued web app courier", "site", w.Name, "err", err)
 	}

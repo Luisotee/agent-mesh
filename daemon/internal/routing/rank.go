@@ -108,6 +108,7 @@ type Job struct {
 	NamedOnly    bool // --tier top: named-only routes allowed
 	FreeFirst    bool // routing.free_first lists this kind: a free model ranks ahead of a paid one (forced on under patient or frugal)
 	NarrowFirst  bool // routing.narrow_first lists this kind: the narrowest fitting model comes first among equal costs
+	OrderFirst   bool // routing.order_first lists this kind: routing.order decides before pool and cost, and every fitting model is in the first group
 	// LevelWorth is how much more a model one rating level above a balanced job may cost and still tie (1.5: its
 	// cost is divided by 1.5 per level above). 1 or less: no allowance.
 	LevelWorth float64
@@ -117,11 +118,13 @@ type Job struct {
 // (catalog rating plus any route delta), its cell effort and raise, and the tie-break facts.
 type Candidate struct {
 	CLI, Model, ID, Family string
-	Images                 bool // the catalog says the route takes image input (unknown is no)
-	Rating                 Level
-	Effort, Raise          string
-	Free                   bool
-	Local                  bool // served by the host itself (`models.pins` `local`): free, private, no vendor pool
+	// Tool is the web app tool this candidate runs (`deep-research`), empty for a chat answer (a web app candidate only).
+	Tool          string
+	Images        bool // the catalog says the route takes image input (unknown is no)
+	Rating        Level
+	Effort, Raise string
+	Free          bool
+	Local         bool // served by the host itself (`models.pins` `local`): free, private, no vendor pool
 	// Waiting is why a local route can't start now though it comes back by itself (a busy, loading or GPU-held
 	// engine): kept in a patient ranking so a pick waits for it instead of taking a paid route ranked below it.
 	// A pick never starts on a waiting route; "" for every route of another pace.
@@ -206,7 +209,10 @@ func Rank(job Job, cands []Candidate) (ranked []Candidate, notes []string) {
 	// primary is the group the pick comes from; the rest (rated, but below the level or outside the
 	// band) follow as fallbacks for walks that exhaust the primary group, never ahead of it.
 	var primary []Candidate
-	if job.Strength {
+	if job.OrderFirst && !job.Strength {
+		// An order-first kind: every fitting model is in the first group, and the order decides within it.
+		primary = append(primary, fit...)
+	} else if job.Strength {
 		top := Unsuitable
 		for _, c := range fit {
 			if c.Rating > top {
@@ -276,6 +282,9 @@ func Rank(job Job, cands []Candidate) (ranked []Candidate, notes []string) {
 		}
 		if ao, bo := otherFamily(job, a), otherFamily(job, b); ao != bo {
 			return ao
+		}
+		if job.OrderFirst && a.Order != b.Order {
+			return a.Order < b.Order
 		}
 		if pa, pb := poolRank(job, a), poolRank(job, b); pa != pb {
 			return pa < pb

@@ -132,6 +132,9 @@ type CatalogRoute struct {
 type CatalogWebapp struct {
 	Label string `json:"label"`
 	Note  string `json:"note,omitempty"`
+	// FitDelta raises or lowers this app's fit for a kind, as a route's does (−3..3, clamped to the ratings), without
+	// touching the shared catalog cell the CLI copy of the model rates by.
+	FitDelta map[string]int `json:"fit_delta,omitempty"`
 }
 
 // CatalogPrice is a model's list price in US dollars per million tokens (input, output, cache reads), with where it
@@ -458,6 +461,14 @@ func validateCatalog(models map[string]CatalogModel, strict bool) error {
 		for site, w := range m.Webapps {
 			if strings.TrimSpace(site) == "" || strings.TrimSpace(w.Label) == "" && strict {
 				return fmt.Errorf("chains: models[%q].webapps[%q] names no site or no picker label", key, site)
+			}
+			for kind, delta := range w.FitDelta {
+				if !slices.Contains(CatalogKinds, kind) {
+					return fmt.Errorf("chains: models[%q].webapps[%q].fit_delta names kind %q: one of %s", key, site, kind, strings.Join(CatalogKinds, ", "))
+				}
+				if delta < -3 || delta > 3 {
+					return fmt.Errorf("chains: models[%q].webapps[%q].fit_delta[%q] = %d: between -3 and 3", key, site, kind, delta)
+				}
 			}
 		}
 		for cli, rt := range m.Routes {

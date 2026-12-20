@@ -158,6 +158,17 @@ func (d *Daemon) mergedCatalog(r store.Reader) map[string]settings.CatalogModel 
 				if w.Note != "" {
 					cur.Note = w.Note
 				}
+				if len(w.FitDelta) > 0 {
+					// A fresh map: the base's is shared with the process-global embedded catalog.
+					delta := make(map[string]int, len(cur.FitDelta)+len(w.FitDelta))
+					for k, dv := range cur.FitDelta {
+						delta[k] = dv
+					}
+					for k, dv := range w.FitDelta {
+						delta[k] = dv
+					}
+					cur.FitDelta = delta
+				}
 				merged[site] = cur
 			}
 			m.Webapps = merged
@@ -634,6 +645,7 @@ func (d *Daemon) rankedCandidatesWith(ctx context.Context, r store.Reader, job r
 	}
 	if !job.NarrowFirst {
 		job.NarrowFirst = d.kindListed(r, "routing.narrow_first", job.Kind)
+		job.OrderFirst = d.kindListed(r, "routing.order_first", job.Kind)
 	}
 	if job.LevelWorth == 0 {
 		job.LevelWorth = d.levelWorth(r)

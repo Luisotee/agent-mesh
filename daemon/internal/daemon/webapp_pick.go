@@ -116,6 +116,10 @@ func (d *Daemon) webappChoices(r store.Reader, w *webappRecipe, rk webappRank) (
 		if !hasCell {
 			rating = routing.Light
 		}
+		// The app's own rating: the shared cell plus its feed fit_delta for this kind, clamped as a route's is.
+		if dv, ok := wa.FitDelta[string(kind)]; ok {
+			rating = clampLevel(rating + routing.Level(dv))
+		}
 		eff := ""
 		if hasCell {
 			eff = cell.Effort.EffortFor(level.String())
@@ -128,7 +132,11 @@ func (d *Daemon) webappChoices(r store.Reader, w *webappRecipe, rk webappRank) (
 		}
 		cost, known, note := webappCost(cr, m.Price, fee, label)
 		order := len(orderList) + i
-		if o, ok := orderIndex[key]; ok {
+		// The app's own entry in routing.order (`<site>/<key>`) ranks it apart from the CLI copy of the same model, which
+		// shares the catalog key; a key listed plain ranks it as the CLI copy is ranked.
+		if o, ok := orderIndex[site+"/"+key]; ok {
+			order = o
+		} else if o, ok := orderIndex[key]; ok {
 			order = o
 		}
 		byKey[key] = wa
@@ -143,6 +151,7 @@ func (d *Daemon) webappChoices(r store.Reader, w *webappRecipe, rk webappRank) (
 	}
 	rjob := routing.Job{Kind: kind, Level: level, Strength: strength, Band: band, NamedOnly: namedOnly, Pace: pace,
 		FreeFirst: routing.CostFirst(pace) || d.kindListed(r, "routing.free_first", kind), NarrowFirst: d.kindListed(r, "routing.narrow_first", kind),
+		OrderFirst: d.kindListed(r, "routing.order_first", kind),
 		LevelWorth: d.levelWorth(r)}
 	ranked, notes := routing.Rank(rjob, cands)
 	now := d.nowTime()
@@ -219,4 +228,15 @@ func webappPickText(w *webappRecipe, picks []webappChoice) string {
 			"Say in your `done` what the picker showed when you submitted (and what you fell back from).")
 	}
 	return b.String()
+}
+
+// clampLevel keeps a fit rating within the scale, as a route's fit_delta is clamped (catalog.go).
+func clampLevel(l routing.Level) routing.Level {
+	if l < routing.Unsuitable {
+		return routing.Unsuitable
+	}
+	if l > routing.Strong {
+		return routing.Strong
+	}
+	return l
 }
