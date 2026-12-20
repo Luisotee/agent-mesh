@@ -732,6 +732,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 					d.goBG(func() {
 						defer watchingPRs.Store(false)
 						d.prFeedbackPass(ctx)
+						d.eventWaitPass(ctx)
 					})
 				}
 			}

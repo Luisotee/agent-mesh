@@ -2034,7 +2034,13 @@ type Message struct {
 	Quiet bool `protobuf:"varint,18,opt,name=quiet,proto3" json:"quiet,omitempty"`
 	// From another worker of the same run (peer data, not the parent's instruction). Treated like a cross-run message
 	// by the rules that read a run's own instructions.
-	Lateral       bool `protobuf:"varint,19,opt,name=lateral,proto3" json:"lateral,omitempty"`
+	Lateral bool `protobuf:"varint,19,opt,name=lateral,proto3" json:"lateral,omitempty"`
+	// A wait on a pull request (SendMessageRequest.on_pr): the PR's URL and what ends it ("merge" or "checks"). Empty
+	// for any other wait.
+	WaitOnPr string `protobuf:"bytes,20,opt,name=wait_on_pr,json=waitOnPr,proto3" json:"wait_on_pr,omitempty"`
+	WaitOn   string `protobuf:"bytes,21,opt,name=wait_on,json=waitOn,proto3" json:"wait_on,omitempty"`
+	// Set once the wait has ended: "merged", "closed", "checks passed @<head>", or "expired". Empty while it waits.
+	WaitEnded     string `protobuf:"bytes,22,opt,name=wait_ended,json=waitEnded,proto3" json:"wait_ended,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2200,6 +2206,27 @@ func (x *Message) GetLateral() bool {
 		return x.Lateral
 	}
 	return false
+}
+
+func (x *Message) GetWaitOnPr() string {
+	if x != nil {
+		return x.WaitOnPr
+	}
+	return ""
+}
+
+func (x *Message) GetWaitOn() string {
+	if x != nil {
+		return x.WaitOn
+	}
+	return ""
+}
+
+func (x *Message) GetWaitEnded() string {
+	if x != nil {
+		return x.WaitEnded
+	}
+	return ""
 }
 
 // Cursor is a position in the host's event log. A cursor from another generation (the log was recreated) can't
@@ -6504,7 +6531,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\frequested_by\x18\b \x01(\v2\x13.agentmesh.v1.ActorR\vrequestedBy\x12\x14\n" +
 	"\x05fresh\x18\t \x01(\bR\x05fresh\x12\x18\n" +
 	"\aaccount\x18\n" +
-	" \x01(\tR\aaccount\"\x96\x05\n" +
+	" \x01(\tR\aaccount\"\xec\x05\n" +
 	"\aMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12'\n" +
@@ -6528,7 +6555,12 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"fromHostId\x12$\n" +
 	"\x0efrom_host_name\x18\x11 \x01(\tR\ffromHostName\x12\x14\n" +
 	"\x05quiet\x18\x12 \x01(\bR\x05quiet\x12\x18\n" +
-	"\alateral\x18\x13 \x01(\bR\alateral\":\n" +
+	"\alateral\x18\x13 \x01(\bR\alateral\x12\x1c\n" +
+	"\n" +
+	"wait_on_pr\x18\x14 \x01(\tR\bwaitOnPr\x12\x17\n" +
+	"\await_on\x18\x15 \x01(\tR\x06waitOn\x12\x1d\n" +
+	"\n" +
+	"wait_ended\x18\x16 \x01(\tR\twaitEnded\":\n" +
 	"\x06Cursor\x12\x1e\n" +
 	"\n" +
 	"generation\x18\x01 \x01(\tR\n" +

@@ -24,6 +24,8 @@ public  final class SendMessageRequest extends
     tier_ = "";
     effort_ = "";
     pr_ = emptyIntList();
+    onPr_ = "";
+    on_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -805,6 +807,135 @@ public  final class SendMessageRequest extends
    */
   private void clearPr() {
     pr_ = emptyIntList();
+  }
+
+  public static final int ON_PR_FIELD_NUMBER = 13;
+  private java.lang.String onPr_;
+  /**
+   * <pre>
+   * Only for a wait to your own parent (`mesh send parent --type wait --on-pr &lt;url&gt;`): the PR the worker waits on, and
+   * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass: the wait
+   * ends at the first pass, not per head). The daemon wakes the worker with `body` as its next task when it ends; a
+   * wait ends at 7 days in any case.
+   * </pre>
+   *
+   * <code>string on_pr = 13 [json_name = "onPr"];</code>
+   * @return The onPr.
+   */
+  @java.lang.Override
+  public java.lang.String getOnPr() {
+    return onPr_;
+  }
+  /**
+   * <pre>
+   * Only for a wait to your own parent (`mesh send parent --type wait --on-pr &lt;url&gt;`): the PR the worker waits on, and
+   * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass: the wait
+   * ends at the first pass, not per head). The daemon wakes the worker with `body` as its next task when it ends; a
+   * wait ends at 7 days in any case.
+   * </pre>
+   *
+   * <code>string on_pr = 13 [json_name = "onPr"];</code>
+   * @return The bytes for onPr.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getOnPrBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(onPr_);
+  }
+  /**
+   * <pre>
+   * Only for a wait to your own parent (`mesh send parent --type wait --on-pr &lt;url&gt;`): the PR the worker waits on, and
+   * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass: the wait
+   * ends at the first pass, not per head). The daemon wakes the worker with `body` as its next task when it ends; a
+   * wait ends at 7 days in any case.
+   * </pre>
+   *
+   * <code>string on_pr = 13 [json_name = "onPr"];</code>
+   * @param value The onPr to set.
+   */
+  private void setOnPr(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    onPr_ = value;
+  }
+  /**
+   * <pre>
+   * Only for a wait to your own parent (`mesh send parent --type wait --on-pr &lt;url&gt;`): the PR the worker waits on, and
+   * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass: the wait
+   * ends at the first pass, not per head). The daemon wakes the worker with `body` as its next task when it ends; a
+   * wait ends at 7 days in any case.
+   * </pre>
+   *
+   * <code>string on_pr = 13 [json_name = "onPr"];</code>
+   */
+  private void clearOnPr() {
+
+    onPr_ = getDefaultInstance().getOnPr();
+  }
+  /**
+   * <pre>
+   * Only for a wait to your own parent (`mesh send parent --type wait --on-pr &lt;url&gt;`): the PR the worker waits on, and
+   * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass: the wait
+   * ends at the first pass, not per head). The daemon wakes the worker with `body` as its next task when it ends; a
+   * wait ends at 7 days in any case.
+   * </pre>
+   *
+   * <code>string on_pr = 13 [json_name = "onPr"];</code>
+   * @param value The bytes for onPr to set.
+   */
+  private void setOnPrBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    onPr_ = value.toStringUtf8();
+
+  }
+
+  public static final int ON_FIELD_NUMBER = 14;
+  private java.lang.String on_;
+  /**
+   * <code>string on = 14 [json_name = "on"];</code>
+   * @return The on.
+   */
+  @java.lang.Override
+  public java.lang.String getOn() {
+    return on_;
+  }
+  /**
+   * <code>string on = 14 [json_name = "on"];</code>
+   * @return The bytes for on.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getOnBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(on_);
+  }
+  /**
+   * <code>string on = 14 [json_name = "on"];</code>
+   * @param value The on to set.
+   */
+  private void setOn(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    on_ = value;
+  }
+  /**
+   * <code>string on = 14 [json_name = "on"];</code>
+   */
+  private void clearOn() {
+
+    on_ = getDefaultInstance().getOn();
+  }
+  /**
+   * <code>string on = 14 [json_name = "on"];</code>
+   * @param value The bytes for on to set.
+   */
+  private void setOnBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    on_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.SendMessageRequest parseFrom(
@@ -1705,6 +1836,139 @@ public  final class SendMessageRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Only for a wait to your own parent (`mesh send parent --type wait --on-pr &lt;url&gt;`): the PR the worker waits on, and
+     * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass: the wait
+     * ends at the first pass, not per head). The daemon wakes the worker with `body` as its next task when it ends; a
+     * wait ends at 7 days in any case.
+     * </pre>
+     *
+     * <code>string on_pr = 13 [json_name = "onPr"];</code>
+     * @return The onPr.
+     */
+    @java.lang.Override
+    public java.lang.String getOnPr() {
+      return instance.getOnPr();
+    }
+    /**
+     * <pre>
+     * Only for a wait to your own parent (`mesh send parent --type wait --on-pr &lt;url&gt;`): the PR the worker waits on, and
+     * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass: the wait
+     * ends at the first pass, not per head). The daemon wakes the worker with `body` as its next task when it ends; a
+     * wait ends at 7 days in any case.
+     * </pre>
+     *
+     * <code>string on_pr = 13 [json_name = "onPr"];</code>
+     * @return The bytes for onPr.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getOnPrBytes() {
+      return instance.getOnPrBytes();
+    }
+    /**
+     * <pre>
+     * Only for a wait to your own parent (`mesh send parent --type wait --on-pr &lt;url&gt;`): the PR the worker waits on, and
+     * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass: the wait
+     * ends at the first pass, not per head). The daemon wakes the worker with `body` as its next task when it ends; a
+     * wait ends at 7 days in any case.
+     * </pre>
+     *
+     * <code>string on_pr = 13 [json_name = "onPr"];</code>
+     * @param value The onPr to set.
+     * @return This builder for chaining.
+     */
+    public Builder setOnPr(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setOnPr(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Only for a wait to your own parent (`mesh send parent --type wait --on-pr &lt;url&gt;`): the PR the worker waits on, and
+     * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass: the wait
+     * ends at the first pass, not per head). The daemon wakes the worker with `body` as its next task when it ends; a
+     * wait ends at 7 days in any case.
+     * </pre>
+     *
+     * <code>string on_pr = 13 [json_name = "onPr"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearOnPr() {
+      copyOnWrite();
+      instance.clearOnPr();
+      return this;
+    }
+    /**
+     * <pre>
+     * Only for a wait to your own parent (`mesh send parent --type wait --on-pr &lt;url&gt;`): the PR the worker waits on, and
+     * what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass: the wait
+     * ends at the first pass, not per head). The daemon wakes the worker with `body` as its next task when it ends; a
+     * wait ends at 7 days in any case.
+     * </pre>
+     *
+     * <code>string on_pr = 13 [json_name = "onPr"];</code>
+     * @param value The bytes for onPr to set.
+     * @return This builder for chaining.
+     */
+    public Builder setOnPrBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setOnPrBytes(value);
+      return this;
+    }
+
+    /**
+     * <code>string on = 14 [json_name = "on"];</code>
+     * @return The on.
+     */
+    @java.lang.Override
+    public java.lang.String getOn() {
+      return instance.getOn();
+    }
+    /**
+     * <code>string on = 14 [json_name = "on"];</code>
+     * @return The bytes for on.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getOnBytes() {
+      return instance.getOnBytes();
+    }
+    /**
+     * <code>string on = 14 [json_name = "on"];</code>
+     * @param value The on to set.
+     * @return This builder for chaining.
+     */
+    public Builder setOn(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setOn(value);
+      return this;
+    }
+    /**
+     * <code>string on = 14 [json_name = "on"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearOn() {
+      copyOnWrite();
+      instance.clearOn();
+      return this;
+    }
+    /**
+     * <code>string on = 14 [json_name = "on"];</code>
+     * @param value The bytes for on to set.
+     * @return This builder for chaining.
+     */
+    public Builder setOnBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setOnBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SendMessageRequest)
   }
   @java.lang.Override
@@ -1734,11 +1998,13 @@ public  final class SendMessageRequest extends
             "tier_",
             "effort_",
             "pr_",
+            "onPr_",
+            "on_",
           };
           java.lang.String info =
-              "\u0000\f\u0000\u0001\u0001\f\f\u0000\u0001\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
-              "\f\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0007\n\u0208\u000b" +
-              "\u0208\f\'";
+              "\u0000\u000e\u0000\u0001\u0001\u000e\u000e\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\f\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0007\n" +
+              "\u0208\u000b\u0208\f\'\r\u0208\u000e\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

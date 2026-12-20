@@ -320,6 +320,7 @@ You start in your own worktree on `mesh/<run>/<slug>` (main-checkout code; revie
 
 One home each; this section only points.
 
+- **Waits on another PR:** a worker whose next step follows another PR's merge sends the event wait (`mesh send parent --type wait --on-pr <url> --body "<step>"`, PROTOCOL.md "Waiting on a PR") instead of a bare `done`, so the daemon wakes it when the PR merges; the overlap note's merge order names which PR it waits on.
 - **Push/merge:** workers push only their own branch and open PRs; nobody merges/deploys except the root when the user asks (in `mesh conflicts` order, one rebase at the end). HELD and `repos.user_merges` PRs: the user merges; no agent merges either, even asked. Holds/brakes detail: PROTOCOL rule 11 + Root step 8/"Tiers"; `mesh hold-pr --url <url>` holds, only the user releases.
 - **User-only, via mesh:** what the user must decide/see goes `mesh send user` (`notify` one-way; `question`/`plan` only what they must decide — root only; a worker's direct `notify` excepted), never chat-only; answers return as `answer`. A typed word in chat closes your open questions/plans to them. Worker plans/questions: root decides unless brief says user approves (`repos.user_approves_plans`: leave waiting, don't relay). Worker tool prompts: root's (`mesh permission`) till `permission.wait` lapses.
 - **No sub-delegation of changes:** workers never start change agents/headless CLIs (PROTOCOL, `WORKER.md`); read-only askers/reviewers/researchers only.
