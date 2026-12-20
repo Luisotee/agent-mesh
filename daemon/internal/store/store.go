@@ -1376,16 +1376,30 @@ type ModelLimit struct {
 	Model     string
 	Until     time.Time
 	UpdatedAt time.Time
+	// Assumed is the hold's length when its limit named no reset (0 for a named hold): see PutAssumedModelLimit.
+	Assumed time.Duration
 }
 
-// PutModelLimit records or extends a usage-limit hold for (kind, account, model) until `until`.
+// PutModelLimit records or extends a usage-limit hold for (kind, account, model) until `until`. The hold is named (not
+// assumed): a named reset, or a pool's own reset, never lengthens by repetition.
 func (t *Tx) PutModelLimit(kind, account, model string, until time.Time) error {
-	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO model_limits (kind, account, model, until, updated_at)
-		VALUES (?, ?, ?, ?, ?)
+	return t.putModelLimit(kind, account, model, until, 0)
+}
+
+// PutAssumedModelLimit records a hold for a limit that named no reset: `assumed` is the length it was given, which a
+// repeat right after it ends doubles (backoffHoldUntil).
+func (t *Tx) PutAssumedModelLimit(kind, account, model string, until time.Time, assumed time.Duration) error {
+	return t.putModelLimit(kind, account, model, until, assumed)
+}
+
+func (t *Tx) putModelLimit(kind, account, model string, until time.Time, assumed time.Duration) error {
+	_, err := t.tx.ExecContext(t.ctx, `INSERT INTO model_limits (kind, account, model, until, updated_at, assumed_ns)
+		VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT (kind, account, model) DO UPDATE SET
 			until = CASE WHEN excluded.until > model_limits.until THEN excluded.until ELSE model_limits.until END,
-			updated_at = excluded.updated_at`,
-		kind, account, model, nanos(until), nanos(t.now))
+			updated_at = excluded.updated_at,
+			assumed_ns = excluded.assumed_ns`,
+		kind, account, model, nanos(until), nanos(t.now), int64(assumed))
 	return err
 }
 
@@ -1508,9 +1522,9 @@ func (r Reader) ModelHold(kind, account, model string, now time.Time) (until tim
 // last written. The second result is false when there is none.
 func (r Reader) ModelHoldRow(kind, account, model string) (ModelLimit, bool, error) {
 	var l ModelLimit
-	var u, upd int64
-	err := r.q.QueryRowContext(r.ctx, `SELECT until, updated_at FROM model_limits WHERE kind = ? AND account = ? AND model = ?`,
-		kind, account, model).Scan(&u, &upd)
+	var u, upd, assumed int64
+	err := r.q.QueryRowContext(r.ctx, `SELECT until, updated_at, assumed_ns FROM model_limits WHERE kind = ? AND account = ? AND model = ?`,
+		kind, account, model).Scan(&u, &upd, &assumed)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ModelLimit{}, false, nil
 	}
@@ -1519,6 +1533,7 @@ func (r Reader) ModelHoldRow(kind, account, model string) (ModelLimit, bool, err
 	}
 	l.Kind, l.Account, l.Model = kind, account, model
 	l.Until, l.UpdatedAt = time.Unix(0, u), time.Unix(0, upd)
+	l.Assumed = time.Duration(assumed)
 	return l, true, nil
 }
 

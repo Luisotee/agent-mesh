@@ -211,22 +211,22 @@ func limitNamedReset(rl *adapterv1.RateLimited, at time.Time) bool {
 }
 
 // backoffHoldUntil lengthens an assumed hold that ended too early: an unnamed limit that recurs within the grace after
-// its model's hold ran out means the assumed reset was wrong (grok-4.7, 2026-12-20: held 30 m, hit again 12 s after the
-// reopen). The new hold is twice the previous one, floored at the assumed hold and capped at limitBackoffCap, so each
-// repeat doubles it. The previous duration is read from the row (until − updated_at), so no new state is kept.
+// its model's assumed hold ran out means the assumed reset was wrong (grok-4.7, 2026-12-20: held 30 m, hit again 12 s
+// after the reopen). The new hold is twice the stored assumed length, floored at the assumed hold and capped at
+// limitBackoffCap, so each repeat doubles it. A named hold stores no assumed length, so it never doubles.
 func (d *Daemon) backoffHoldUntil(tx *store.Tx, kind, account, model string, rl *adapterv1.RateLimited, at, until time.Time) (time.Time, error) {
 	if limitNamedReset(rl, at) {
 		return until, nil
 	}
 	prev, known, err := tx.Reader.ModelHoldRow(kind, account, model)
-	if err != nil || !known {
+	if err != nil || !known || prev.Assumed <= 0 {
 		return until, err
 	}
-	if prev.Until.After(at) || at.After(prev.Until.Add(limitBackoffGrace)) || !prev.UpdatedAt.Before(prev.Until) {
+	if prev.Until.After(at) || at.After(prev.Until.Add(limitBackoffGrace)) {
 		return until, nil
 	}
 	base := until.Sub(at)
-	next := 2 * prev.Until.Sub(prev.UpdatedAt)
+	next := 2 * prev.Assumed
 	if next > limitBackoffCap {
 		next = limitBackoffCap
 	}
@@ -294,7 +294,12 @@ func (d *Daemon) noteLimit(tx *store.Tx, a *v1.Agent, rl *adapterv1.RateLimited,
 			poolActive = true
 		}
 	}
-	if err := tx.PutModelLimit(a.Kind, a.Account, model, until); err != nil {
+	// An unnamed limit's hold is assumed: its length is stored so a repeat right after it ends can lengthen it.
+	var assumed time.Duration
+	if !limitNamedReset(rl, at) {
+		assumed = until.Sub(at)
+	}
+	if err := tx.PutAssumedModelLimit(a.Kind, a.Account, model, until, assumed); err != nil {
 		return err
 	}
 	// Grok Build's limit names no reset: when its weekly pool reads spent, the hold runs to the pool's reset. A fresh
