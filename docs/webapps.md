@@ -79,3 +79,16 @@ Gemini features the courier knows: Deep Research (a plan to confirm, 5 to 10 min
 to Docs or Copy Contents), a 1M-token context, Import Code (a repo or branch URL, up to 5,000 files and 100 MB) and up to
 10 files of 100 MB per prompt. Not verified in a signed-in page: the page's markup (the recipe reads by visible name),
 GitHub private repos, Deep Think's limits.
+
+## Writing a recipe
+
+A recipe is `daemon/share/webapps/<site>.md`: front matter the daemon reads (`name`, `label`, `url`, `origins`,
+`trains`, `default_hold`, `limit_text`, `features`), then the steps the courier follows. Every recipe also:
+
+- **States its `picker`.** `picker: models` when the app lets the user choose its model (and effort): the steps then
+  carry a "Model and effort" step saying where the picker is, how to read the current selection, how to choose a model
+  and an effort, and how to put the user's selection back; the app's models go in the catalog as `webapps.<site>` entries
+  on the models it offers (their `label` is the name the picker shows), so routing picks among them. `picker: none` when
+  the app has no choice: the courier leaves it alone and says so. A recipe without `picker` is left out.
+- Never names a model: the model list is the catalog's, so a rename is a feed edit and not a recipe change.
+- Says how to read the app's limit for one model, when the app limits models apart (`mesh webapp-hold --model`).

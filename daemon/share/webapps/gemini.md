@@ -7,6 +7,7 @@ origins:
   - accounts.google.com
 trains: true
 default_hold: 5h
+picker: models
 limit_text:
   - reached your limit
   - limit for chats

@@ -46,9 +46,13 @@ type webappRecipe struct {
 	Origins     []string `yaml:"origins"`
 	Trains      bool     `yaml:"trains"`
 	DefaultHold string   `yaml:"default_hold"`
-	LimitText   []string `yaml:"limit_text"`
-	Features    []string `yaml:"features"`
-	Steps       string   `yaml:"-"`
+	// Picker says whether the app lets the user choose its model: `models` (the recipe's "Model picker" step says how
+	// to use it, and the catalog's `webapps.<site>` entries say which models it offers) or `none` (the app has no
+	// choice: the courier leaves it alone). Every recipe states it.
+	Picker    string   `yaml:"picker"`
+	LimitText []string `yaml:"limit_text"`
+	Features  []string `yaml:"features"`
+	Steps     string   `yaml:"-"`
 }
 
 // holdFor is the recipe's default hold (5 hours when it names none or a bad one).
@@ -103,6 +107,9 @@ func parseWebappRecipe(text string) (*webappRecipe, error) {
 	}
 	if w.Name == "" || w.URL == "" || len(w.Origins) == 0 {
 		return nil, fmt.Errorf("a recipe names its `name`, `url` and `origins`")
+	}
+	if w.Picker != "models" && w.Picker != "none" {
+		return nil, fmt.Errorf("a recipe states its `picker`: `models` (the app has a model picker, described in a step of the recipe) or `none`")
 	}
 	if w.Label == "" {
 		w.Label = w.Name
