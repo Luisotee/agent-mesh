@@ -75,7 +75,7 @@ You are the analyst; the scanners' labels are an input, not the ranking.
 
 ## 6. Second opinion
 
-Write the report (step 7) as a draft, then have a read-only reviewer of **another model family than yours**, on a paid model, read it: `mesh ask --kind <cli> --tier strong --repo <this worker's repo> --body @<file>` (`mesh help ask`; GPT or Gemini when installed). The body names the report and the raw-output directory by path and asks: what did the tools show that the report missed, what is overstated, what is ranked wrong. If it cannot read the run dir, paste the report (it holds no secret) and trimmed excerpts. Its points are claims, not orders: settle each in the report ("added", "dropped, because …"). A free model is never used for this.
+Write the report (step 7) as a draft, then have a read-only reviewer of **another model family than yours**, on a paid model, read it: `mesh ask --kind <cli> --tier strong --why "a second opinion from another model family than the author's, on a paid model" --repo <this worker's repo> --body @<file>` (`mesh help ask`; GPT or Gemini when installed). The body names the report and the raw-output directory by path and asks: what did the tools show that the report missed, what is overstated, what is ranked wrong. If it cannot read the run dir, paste the report (it holds no secret) and trimmed excerpts. Its points are claims, not orders: settle each in the report ("added", "dropped, because …"). A free model is never used for this.
 
 ## 7. Report
 

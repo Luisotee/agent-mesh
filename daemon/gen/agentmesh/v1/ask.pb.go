@@ -999,8 +999,9 @@ type AskRequest struct {
 	// The run a device (the user's own CLI or app) asks peers in: the ask is made as that run's lead, which the answer goes
 	// to. Only a device sends it, and only with `peers`; an agent asks in its own run and leaves it out.
 	Run string `protobuf:"bytes,23,opt,name=run,proto3" json:"run,omitempty"`
-	// One line on why this tier, kind or model was picked instead of the default (`mesh ask --why`), recorded as a
-	// decision. Optional: the daemon never refuses a named pick.
+	// One line on why this kind or model was named instead of letting routing pick (`mesh ask --why`), stored on the
+	// asked agent (`Agent.pin_why`) and recorded as a decision. Required when an agent (not a device) names a kind
+	// or a model; a tier alone needs none.
 	Why string `protobuf:"bytes,24,opt,name=why,proto3" json:"why,omitempty"`
 	// Research on the run's own repo (never a PR head or peer): a fresh researcher on `roles.researcher.*`
 	// (or the tier, kind, model and effort named), closed once it has answered. Needs `body`.

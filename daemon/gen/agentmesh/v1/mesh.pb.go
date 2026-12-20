@@ -3078,8 +3078,9 @@ type SpawnAgentRequest struct {
 	// A short name for the agent's card, two to four words ("Knowledge vault"; `mesh spawn --title`), at most 32
 	// characters. A root starting a change worker should give it; without it the apps make one from the agent's name.
 	Title string `protobuf:"bytes,24,opt,name=title,proto3" json:"title,omitempty"`
-	// One line on why this kind and model were picked instead of the default (`mesh spawn --why`), recorded as a
-	// decision. Optional: the daemon never refuses a named pick.
+	// One line on why this kind or model was named instead of letting routing pick (`mesh spawn --why`), stored on
+	// the agent (`Agent.pin_why`) and recorded as a decision. Required when an agent (not a device) names a kind or
+	// a model; never refused for naming one with a reason.
 	Why string `protobuf:"bytes,25,opt,name=why,proto3" json:"why,omitempty"`
 	// The asker role this spawn runs as ("asker" for a lookup, "understand", "researcher"), kept on the agent so a later fallback
 	// reads `roles.<role>.<kind>`. Empty on a reviewer, worker or named tier; an older asker reads as "asker".
@@ -9565,7 +9566,8 @@ type ApproveAgentRequest struct {
 	KeepModel bool `protobuf:"varint,6,opt,name=keep_model,json=keepModel,proto3" json:"keep_model,omitempty"`
 	// Added to the "approved" answer.
 	Body string `protobuf:"bytes,7,opt,name=body,proto3" json:"body,omitempty"`
-	// Why this tier, recorded on the reopen.
+	// Why this tier, kind or model was named, recorded on the reopen. Required when an agent (not a device) names a
+	// `kind` or a `model` at approve; a tier alone needs none.
 	Why string `protobuf:"bytes,8,opt,name=why,proto3" json:"why,omitempty"`
 	// Who runs the review rounds of this worker's PR from now on: "worker", "relay", "root" or "none"; empty leaves it as it is.
 	Reviews string `protobuf:"bytes,9,opt,name=reviews,proto3" json:"reviews,omitempty"`
@@ -9808,8 +9810,10 @@ type SwitchAgentRequest struct {
 	Model  string `protobuf:"bytes,4,opt,name=model,proto3" json:"model,omitempty"`
 	Effort string `protobuf:"bytes,5,opt,name=effort,proto3" json:"effort,omitempty"`
 	// The next model of its phase's tier chain: its model hit a quota.
-	Next bool   `protobuf:"varint,6,opt,name=next,proto3" json:"next,omitempty"`
-	Why  string `protobuf:"bytes,7,opt,name=why,proto3" json:"why,omitempty"`
+	Next bool `protobuf:"varint,6,opt,name=next,proto3" json:"next,omitempty"`
+	// Why this kind or model was named, recorded on the reopen. Required when an agent (not a device) switches by
+	// a named `kind` or `model`; a tier, effort, profile or next move needs none.
+	Why string `protobuf:"bytes,7,opt,name=why,proto3" json:"why,omitempty"`
 	// A profile of the agent's kind to move it to (`mesh profiles`): it sets the phase's tier class and profile. An
 	// `effort` may go with it; `tier`, `model` and `next` may not. `tier` clears the phase's profile, `model` too.
 	Profile string `protobuf:"bytes,8,opt,name=profile,proto3" json:"profile,omitempty"`

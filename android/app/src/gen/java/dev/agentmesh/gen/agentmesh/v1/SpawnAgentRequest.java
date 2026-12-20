@@ -1706,8 +1706,9 @@ public  final class SpawnAgentRequest extends
   private java.lang.String why_;
   /**
    * <pre>
-   * One line on why this kind and model were picked instead of the default (`mesh spawn --why`), recorded as a
-   * decision. Optional: the daemon never refuses a named pick.
+   * One line on why this kind or model was named instead of letting routing pick (`mesh spawn --why`), stored on
+   * the agent (`Agent.pin_why`) and recorded as a decision. Required when an agent (not a device) names a kind or
+   * a model; never refused for naming one with a reason.
    * </pre>
    *
    * <code>string why = 25 [json_name = "why"];</code>
@@ -1719,8 +1720,9 @@ public  final class SpawnAgentRequest extends
   }
   /**
    * <pre>
-   * One line on why this kind and model were picked instead of the default (`mesh spawn --why`), recorded as a
-   * decision. Optional: the daemon never refuses a named pick.
+   * One line on why this kind or model was named instead of letting routing pick (`mesh spawn --why`), stored on
+   * the agent (`Agent.pin_why`) and recorded as a decision. Required when an agent (not a device) names a kind or
+   * a model; never refused for naming one with a reason.
    * </pre>
    *
    * <code>string why = 25 [json_name = "why"];</code>
@@ -1733,8 +1735,9 @@ public  final class SpawnAgentRequest extends
   }
   /**
    * <pre>
-   * One line on why this kind and model were picked instead of the default (`mesh spawn --why`), recorded as a
-   * decision. Optional: the daemon never refuses a named pick.
+   * One line on why this kind or model was named instead of letting routing pick (`mesh spawn --why`), stored on
+   * the agent (`Agent.pin_why`) and recorded as a decision. Required when an agent (not a device) names a kind or
+   * a model; never refused for naming one with a reason.
    * </pre>
    *
    * <code>string why = 25 [json_name = "why"];</code>
@@ -1748,8 +1751,9 @@ public  final class SpawnAgentRequest extends
   }
   /**
    * <pre>
-   * One line on why this kind and model were picked instead of the default (`mesh spawn --why`), recorded as a
-   * decision. Optional: the daemon never refuses a named pick.
+   * One line on why this kind or model was named instead of letting routing pick (`mesh spawn --why`), stored on
+   * the agent (`Agent.pin_why`) and recorded as a decision. Required when an agent (not a device) names a kind or
+   * a model; never refused for naming one with a reason.
    * </pre>
    *
    * <code>string why = 25 [json_name = "why"];</code>
@@ -1760,8 +1764,9 @@ public  final class SpawnAgentRequest extends
   }
   /**
    * <pre>
-   * One line on why this kind and model were picked instead of the default (`mesh spawn --why`), recorded as a
-   * decision. Optional: the daemon never refuses a named pick.
+   * One line on why this kind or model was named instead of letting routing pick (`mesh spawn --why`), stored on
+   * the agent (`Agent.pin_why`) and recorded as a decision. Required when an agent (not a device) names a kind or
+   * a model; never refused for naming one with a reason.
    * </pre>
    *
    * <code>string why = 25 [json_name = "why"];</code>
@@ -3962,8 +3967,9 @@ public  final class SpawnAgentRequest extends
 
     /**
      * <pre>
-     * One line on why this kind and model were picked instead of the default (`mesh spawn --why`), recorded as a
-     * decision. Optional: the daemon never refuses a named pick.
+     * One line on why this kind or model was named instead of letting routing pick (`mesh spawn --why`), stored on
+     * the agent (`Agent.pin_why`) and recorded as a decision. Required when an agent (not a device) names a kind or
+     * a model; never refused for naming one with a reason.
      * </pre>
      *
      * <code>string why = 25 [json_name = "why"];</code>
@@ -3975,8 +3981,9 @@ public  final class SpawnAgentRequest extends
     }
     /**
      * <pre>
-     * One line on why this kind and model were picked instead of the default (`mesh spawn --why`), recorded as a
-     * decision. Optional: the daemon never refuses a named pick.
+     * One line on why this kind or model was named instead of letting routing pick (`mesh spawn --why`), stored on
+     * the agent (`Agent.pin_why`) and recorded as a decision. Required when an agent (not a device) names a kind or
+     * a model; never refused for naming one with a reason.
      * </pre>
      *
      * <code>string why = 25 [json_name = "why"];</code>
@@ -3989,8 +3996,9 @@ public  final class SpawnAgentRequest extends
     }
     /**
      * <pre>
-     * One line on why this kind and model were picked instead of the default (`mesh spawn --why`), recorded as a
-     * decision. Optional: the daemon never refuses a named pick.
+     * One line on why this kind or model was named instead of letting routing pick (`mesh spawn --why`), stored on
+     * the agent (`Agent.pin_why`) and recorded as a decision. Required when an agent (not a device) names a kind or
+     * a model; never refused for naming one with a reason.
      * </pre>
      *
      * <code>string why = 25 [json_name = "why"];</code>
@@ -4005,8 +4013,9 @@ public  final class SpawnAgentRequest extends
     }
     /**
      * <pre>
-     * One line on why this kind and model were picked instead of the default (`mesh spawn --why`), recorded as a
-     * decision. Optional: the daemon never refuses a named pick.
+     * One line on why this kind or model was named instead of letting routing pick (`mesh spawn --why`), stored on
+     * the agent (`Agent.pin_why`) and recorded as a decision. Required when an agent (not a device) names a kind or
+     * a model; never refused for naming one with a reason.
      * </pre>
      *
      * <code>string why = 25 [json_name = "why"];</code>
@@ -4019,8 +4028,9 @@ public  final class SpawnAgentRequest extends
     }
     /**
      * <pre>
-     * One line on why this kind and model were picked instead of the default (`mesh spawn --why`), recorded as a
-     * decision. Optional: the daemon never refuses a named pick.
+     * One line on why this kind or model was named instead of letting routing pick (`mesh spawn --why`), stored on
+     * the agent (`Agent.pin_why`) and recorded as a decision. Required when an agent (not a device) names a kind or
+     * a model; never refused for naming one with a reason.
      * </pre>
      *
      * <code>string why = 25 [json_name = "why"];</code>

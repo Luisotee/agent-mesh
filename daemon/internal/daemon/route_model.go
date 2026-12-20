@@ -471,6 +471,89 @@ func (d *Daemon) catalogFamilyOf(r store.Reader, kind, model string) string {
 	return ""
 }
 
+// daemonPickCtxKey marks a context whose spawn/ask/approve/switch pick the daemon itself made (a role pick, a
+// chain walk, a review slot), already checked at the entry point that took the caller's request: the hand-pick
+// check must not refuse the daemon's own picks when they reach SpawnAgent.
+type daemonPickCtxKey struct{}
+
+// pinCarry is a hand pick an entry point already checked (spawn, ask, approve, switch): the agent it lands on
+// records it (`Agent.pin_why`/`pin_by`), so the pick stays visible until a routing pick moves it.
+type pinCarry struct{ why, by string }
+
+type pinCarryCtxKey struct{}
+
+func withDaemonPick(ctx context.Context) context.Context {
+	return context.WithValue(ctx, daemonPickCtxKey{}, true)
+}
+
+func withPinCarry(ctx context.Context, why, by string) context.Context {
+	return context.WithValue(ctx, pinCarryCtxKey{}, pinCarry{why: why, by: by})
+}
+
+func pinCarryOf(ctx context.Context) (pinCarry, bool) {
+	p, ok := ctx.Value(pinCarryCtxKey{}).(pinCarry)
+	return p, ok
+}
+
+// actorName is who a hand pick is recorded as coming from: the agent's name, or the user for a device.
+func actorName(actor *v1.Actor) string {
+	if actor == nil || !IsAgent(actor.Class) {
+		return "the user"
+	}
+	return orDefault(actor.Name, actor.Id)
+}
+
+// handPickWhy refuses an agent (never a device: the user's own naming needs no reason) that names a CLI or a
+// model routing would otherwise pick, unless it says why. `what` names the flags ("spawn --kind/--model").
+// There is no refusal for naming one with a reason, and a tier needs none.
+func handPickWhy(ctx context.Context, actor *v1.Actor, what, why string, picked bool) error {
+	if !picked || strings.TrimSpace(why) != "" || ctx.Value(daemonPickCtxKey{}) != nil {
+		return nil
+	}
+	if actor == nil || !IsAgent(actor.Class) {
+		return nil
+	}
+	return invalid("%s names a CLI or model routing would pick: say why (--why \"the user named it\", or \"routing's pick failed: …\" after a `mesh route --job …` look), or drop --kind/--model and name a --tier instead", what)
+}
+
+// namedModel reports whether an agent runs on a model or CLI its caller named rather than routing picked: a
+// recorded hand pick (`pin_by`), or (an older agent) a named model with no tier or profile behind it. A
+// role-picked asker or researcher (`asker_role` set, its model picked by its role) is routing's pick, never a
+// hand pick, and a tier switch leaves a tier behind it, so neither counts.
+func namedModel(a *v1.Agent) bool {
+	if a == nil {
+		return false
+	}
+	if a.PinBy != "" {
+		return true
+	}
+	if a.AskerRole != "" {
+		return false
+	}
+	return a.Model != "" && a.Tier == "" && a.Profile == "" && a.ExecTier == "" && a.ExecProfile == ""
+}
+
+// pinLabel is the brief's and an approval's plain words for a named-model agent: who named it, and why.
+func pinLabel(r store.Reader, a *v1.Agent) string {
+	by := a.PinBy
+	if by == "" && a.ParentId != "" {
+		if p, err := r.GetAgent(a.ParentId); err == nil && p != nil {
+			by = p.Name
+		}
+	}
+	label := a.Kind + "/" + orDash(a.Model)
+	switch {
+	case by != "" && a.PinWhy != "":
+		return label + ", named by " + by + " — " + a.PinWhy
+	case by != "":
+		return label + ", named by " + by
+	case a.PinWhy != "":
+		return label + ", named — " + a.PinWhy
+	default:
+		return label + ", named"
+	}
+}
+
 // recordModelWhy keeps the one-line reason a caller gave for a model pick as a decision the user may revisit.
 // Best effort: a spawn that went through is not failed because its note could not be kept.
 func (d *Daemon) recordModelWhy(ctx context.Context, actor *v1.Actor, ag *v1.Agent, why string) {

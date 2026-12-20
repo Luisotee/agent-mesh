@@ -305,10 +305,14 @@ func (d *Daemon) spawnRemote(ctx context.Context, req *connect.Request[v1.SpawnA
 			}
 		}
 	}
+	forwardWhy := m.Why
+	if forwardWhy == "" && (kind != "" || m.Model != "") {
+		forwardWhy = "named on its lead host (forwarded by its lead host)"
+	}
 	res, err := c.Mesh.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{
 		RunId: link.RunID, Repo: m.Repo, Slug: m.Slug, Role: role, Kind: kind, Model: m.Model, Effort: m.Effort,
 		Base: m.Base, Tier: m.Tier, ExecTier: m.ExecTier, Plan: m.Plan, About: about, Mcp: m.Mcp, Reviews: m.Reviews, Risk: m.Risk, Security: m.Security, Title: capTitle(m.Title),
-		Profile: m.Profile, ExecProfile: m.ExecProfile, Why: m.Why, Items: m.Items, Task: m.Task, Meta: m.Meta,
+		Profile: m.Profile, ExecProfile: m.ExecProfile, Why: forwardWhy, Items: m.Items, Task: m.Task, Meta: m.Meta,
 	}))
 	if err != nil {
 		d.dropLeaseFor(ctx, c, link.RunID, m.Slug, leaseHomeID, lease)
@@ -368,7 +372,7 @@ func (d *Daemon) spawning(runID string) bool {
 func mirrorOf(runID string, h *v1.Host, actor *v1.Actor, a *v1.Agent, now time.Time) *v1.Agent {
 	m := &v1.Agent{Id: ids.New("a", 10), RunId: runID, Name: a.Name, Role: a.Role, Kind: a.Kind,
 		Repo: a.Repo, Branch: a.Branch, Model: a.Model, Effort: a.Effort, Tier: a.Tier, ExecTier: a.ExecTier,
-		Phase: a.Phase, State: a.State, DenyEdits: a.DenyEdits, Pinned: a.Pinned, Plain: a.Plain, Job: a.Job,
+		Phase: a.Phase, State: a.State, DenyEdits: a.DenyEdits, Pinned: a.Pinned, PinWhy: a.PinWhy, PinBy: a.PinBy, Plain: a.Plain, Job: a.Job,
 		Mcp: a.Mcp, McpAll: a.McpAll, McpConnectors: slices.Clone(a.McpConnectors),
 		About: a.About, AboutSource: a.AboutSource, Title: a.Title, HostId: h.Id, HostName: h.Name,
 		RemoteId: a.Id, Security: a.Security, Items: a.Items, ReviewBy: a.ReviewBy, ReviewRisk: a.ReviewRisk,
@@ -1027,7 +1031,7 @@ func (d *Daemon) approveRemote(ctx context.Context, a *v1.Agent, m *v1.ApproveAg
 		// The agent's own kind when none is named: the host must not hand the plan to an executor this run has no
 		// mirror of.
 		Kind: orDefault(m.Kind, a.Kind), Reviews: m.Reviews, Risk: m.Risk, Security: m.Security, Body: m.Body,
-		Why: m.Why, Ui: m.Ui, Meta: m.Meta,
+		Why: orDefault(m.Why, "forwarded approval from its lead host"), Ui: m.Ui, Meta: m.Meta,
 	}))
 	if err != nil {
 		return nil, err
@@ -1050,7 +1054,7 @@ func (d *Daemon) switchRemote(ctx context.Context, a *v1.Agent, m *v1.SwitchAgen
 	defer c.HTTP.CloseIdleConnections()
 	res, err := c.Mesh.SwitchAgent(ctx, connect.NewRequest(&v1.SwitchAgentRequest{
 		Agent: a.RemoteId, Tier: m.Tier, Model: m.Model, Effort: m.Effort, Profile: m.Profile, Next: m.Next,
-		Kind: m.Kind, Launch: m.Launch, Why: m.Why, Now: m.Now, Meta: m.Meta,
+		Kind: m.Kind, Launch: m.Launch, Why: orDefault(m.Why, "forwarded switch from its lead host"), Now: m.Now, Meta: m.Meta,
 	}))
 	if err != nil {
 		return nil, err
@@ -1070,6 +1074,7 @@ func (d *Daemon) switchRemote(ctx context.Context, a *v1.Agent, m *v1.SwitchAgen
 func mirrorView(mirror, ra *v1.Agent) *v1.Agent {
 	m := proto.Clone(mirror).(*v1.Agent)
 	m.Model, m.Effort, m.Tier, m.ExecTier = ra.Model, ra.Effort, ra.Tier, ra.ExecTier
+	m.PinWhy, m.PinBy = ra.PinWhy, ra.PinBy
 	m.Phase, m.State, m.StateDetail, m.NeedsInput = ra.Phase, ra.State, ra.StateDetail, ra.NeedsInput
 	m.ReviewBy, m.ReviewRisk = ra.ReviewBy, ra.ReviewRisk
 	m.LastActivity = ra.LastActivity

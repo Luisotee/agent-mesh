@@ -517,7 +517,7 @@ func (d *Daemon) startCourier(ctx context.Context, actor *v1.Actor, meta *v1.Req
 	if about == "" {
 		about = researchAbout(w.Label + " courier: " + prompt)
 	}
-	res, err := d.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{Meta: spawnMeta, Repo: top, Slug: slug,
+	res, err := d.SpawnAgent(withDaemonPick(ctx), connect.NewRequest(&v1.SpawnAgentRequest{Meta: spawnMeta, Repo: top, Slug: slug,
 		Role: v1.AgentRole_AGENT_ROLE_RESEARCHER, Kind: kind, Model: model, Effort: effort, AskerRole: courierRole, Job: roleEffortJob(courierRole),
 		Task: courierTask(w, file, d.webappBrowser(r), deep), Mcp: []string{browserServer}, About: about}))
 	if err != nil {

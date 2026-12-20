@@ -230,6 +230,9 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 			continue
 		}
 		line := fmt.Sprintf("%s (%s %s): %s", a.Name, a.Kind, orDash(a.Model), strings.ToLower(strings.TrimPrefix(a.State.String(), "AGENT_STATE_")))
+		if namedModel(a) {
+			line += "; hand-picked on a named model (" + pinLabel(r, a) + ")"
+		}
 		if a.StateDetail != "" && a.State != v1.AgentState_AGENT_STATE_IDLE {
 			line += " (" + a.StateDetail + ")"
 		}
@@ -326,6 +329,24 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 	}
 	if len(needs) > 0 {
 		out = append(out, "waiting on you: "+strings.Join(needs, ", "))
+	}
+	// The run's hand picks, counted where the lead reads its own brief at each checkpoint: a pin nobody
+	// re-justifies is drift, and this line is the occasion to switch it back to a tier.
+	var handPicked []string
+	for _, a := range agents {
+		if a.State == v1.AgentState_AGENT_STATE_RETIRED || a.State == v1.AgentState_AGENT_STATE_EXITED {
+			continue // a finished agent's pin is history, not drift to justify
+		}
+		if namedModel(a) {
+			handPicked = append(handPicked, a.Name+" on "+pinLabel(r, a))
+		}
+	}
+	if len(handPicked) > 0 {
+		shown := handPicked
+		if len(shown) > 4 {
+			shown = append(shown[:4], fmt.Sprintf("… and %d more", len(handPicked)-4))
+		}
+		out = append(out, fmt.Sprintf("hand-picked models: %d (%s)", len(handPicked), strings.Join(shown, "; ")))
 	}
 	if isRoot { // its own tasks that wait for another task's done (`mesh send --after`)
 		held, err := r.HeldTasks(run.Id)

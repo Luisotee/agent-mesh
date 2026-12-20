@@ -871,6 +871,17 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 	}
 	out := &v1.ApproveAgentResponse{}
 	actor := auth.ActorFrom(ctx)
+	// An agent approving onto a CLI or model it names by hand (a hand-over, or a named execution model) says
+	// why; --keep-model and a --tier need none. The context is then marked, so the executor this approval
+	// hands over to is not refused as a fresh hand pick, and the pick is recorded on it.
+	approvePicked := m.Kind != "" || m.Model != ""
+	if err := handPickWhy(ctx, actor, "approve --kind/--model", m.Why, approvePicked); err != nil {
+		return nil, err
+	}
+	ctx = withDaemonPick(ctx)
+	if approvePicked {
+		ctx = withPinCarry(ctx, m.Why, actorName(actor))
+	}
 	// `--security` at approve is a root's or the user's extra force on top of the diff class,
 	// stored on the worker when securityForcedBy(actor); a worker's own marking is ignored below
 	// (recorded as a decision on the run); neither is refused.
@@ -1081,7 +1092,28 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		if out.Message, err = storeMessage(tx, a, v1.MessageType_MESSAGE_TYPE_ANSWER, body); err != nil {
 			return err
 		}
+		pinNote := ""
 		if executes {
+			// A planner spawned on a named model (no tier behind it) carries that pick into approval: say so in
+			// the answer, so approving it --keep-model does not silently keep the spawn-time model, and record
+			// the execution pick the same way: a named model pins it, a tier or the ranking clears the pin.
+			if a.Tier == "" && a.Profile == "" && a.Model != "" {
+				outcome := "execution was picked at approval"
+				switch {
+				case m.KeepModel:
+					outcome = "kept on that model for execution (--keep-model)"
+				case m.Model != "":
+					outcome = "execution is on the model named at approval"
+				}
+				pinNote = fmt.Sprintf("%s planned on a model named at spawn (%s), not a tier pick: %s", a.Name, pinLabel(tx.Reader, a), outcome)
+			}
+			switch {
+			case m.KeepModel:
+			case m.Model != "":
+				a.PinWhy, a.PinBy = m.Why, actorName(tx.Actor)
+			default:
+				a.PinWhy, a.PinBy = "", ""
+			}
 			a.ExecTier, a.ExecProfile = execTier, execProfile
 			if execJob != "" {
 				a.Job = execJob // approval rewrites the job: planning is over
@@ -1118,6 +1150,12 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		out.Agent = a
 		if picked != "" && executes {
 			out.Note = executesNote(a.Kind, model, effort, picked)
+		}
+		if pinNote != "" {
+			if out.Note != "" {
+				out.Note += "; "
+			}
+			out.Note += pinNote
 		}
 		return tx.PutAgent(a)
 	})
@@ -1169,6 +1207,17 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 	}
 	out := &v1.SwitchAgentResponse{}
 	actor := auth.ActorFrom(ctx)
+	// An agent moving a worker onto a CLI or model it names by hand says why; a tier, effort, profile or
+	// next move (routing's picks) needs none. The context is then marked, so a successor this switch starts
+	// on another CLI is not refused as a fresh hand pick, and the pick is recorded on it.
+	switchPicked := m.Model != "" || m.Kind != ""
+	if err := handPickWhy(ctx, actor, "switch --kind/--model", m.Why, switchPicked); err != nil {
+		return nil, err
+	}
+	ctx = withDaemonPick(ctx)
+	if switchPicked {
+		ctx = withPinCarry(ctx, m.Why, actorName(actor))
+	}
 	if m.Chain {
 		r := d.store.Read(ctx)
 		var a *v1.Agent
@@ -1517,6 +1566,14 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 		// The cache verdict, by the model-change rule: a new model re-reads the prefix cold even though the
 		// conversation survives; the same model (an effort-only or launch-only switch) keeps it.
 		out.CacheLost = model != was
+		// The hand pick this switch made, recorded until a routing pick moves it: a named model pins it, a
+		// tier, profile or next move (routing's picks) clears it, an effort-only move keeps it.
+		switch {
+		case m.Model != "":
+			a.PinWhy, a.PinBy = m.Why, actorName(tx.Actor)
+		case m.Tier != "" || m.Profile != "" || m.Next:
+			a.PinWhy, a.PinBy = "", ""
+		}
 		a.Account = account
 		// No info is stored: the switch is silent. The reopen moves the agent in its own conversation and the
 		// run's events plus this call's response say where it went; a doorbell would force a turn of its own
@@ -1728,6 +1785,11 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 	}
 	a0, err := find(r0, actor, m.Agent)
 	if err != nil {
+		return nil, err
+	}
+	// An agent resuming onto a different named model says why, as at a switch; resuming on the model it had
+	// (the unstick reopen) needs none.
+	if err := handPickWhy(ctx, actor, "resume --model", m.Why, m.Model != "" && m.Model != a0.Model); err != nil {
 		return nil, err
 	}
 	targetRunID := m.RunId
@@ -2186,6 +2248,7 @@ func (d *Daemon) revive(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reopen,
 // reviveAs is revive past its guards.
 func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reopen, error) {
 	model, effort, deny := target(a)
+	wasModel := model
 	var err error
 	// A resume that names no tier or model keeps the model the agent had (a task, or an effort, on it): checked first,
 	// before the phase changes below write anything, so a refusal leaves the agent exactly as it was. A tier or a
@@ -2269,6 +2332,14 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 		}
 	case spec.effort != "":
 		effort, _ = d.fitEffort(context.Background(), tx.Reader, a.Kind, model, spec.effort)
+	}
+	// A resume onto a model it did not already run on is a hand pick, recorded as at a switch; a tier is
+	// routing's and clears it. Resuming on the model it had (the unstick reopen) keeps its pin.
+	switch {
+	case spec.model != "" && spec.model != wasModel:
+		a.PinWhy, a.PinBy = spec.why, actorName(tx.Actor)
+	case spec.tier != "":
+		a.PinWhy, a.PinBy = "", ""
 	}
 	// No level the model would silently drop is sent, whichever path above set the effort
 	// (the fitted paths are no-ops), as in SwitchAgent.

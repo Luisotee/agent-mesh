@@ -109,7 +109,8 @@ public interface ApproveAgentRequestOrBuilder extends
 
   /**
    * <pre>
-   * Why this tier, recorded on the reopen.
+   * Why this tier, kind or model was named, recorded on the reopen. Required when an agent (not a device) names a
+   * `kind` or a `model` at approve; a tier alone needs none.
    * </pre>
    *
    * <code>string why = 8 [json_name = "why"];</code>
@@ -118,7 +119,8 @@ public interface ApproveAgentRequestOrBuilder extends
   java.lang.String getWhy();
   /**
    * <pre>
-   * Why this tier, recorded on the reopen.
+   * Why this tier, kind or model was named, recorded on the reopen. Required when an agent (not a device) names a
+   * `kind` or a `model` at approve; a tier alone needs none.
    * </pre>
    *
    * <code>string why = 8 [json_name = "why"];</code>

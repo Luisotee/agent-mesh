@@ -88,11 +88,21 @@ public interface SwitchAgentRequestOrBuilder extends
   boolean getNext();
 
   /**
+   * <pre>
+   * Why this kind or model was named, recorded on the reopen. Required when an agent (not a device) switches by
+   * a named `kind` or `model`; a tier, effort, profile or next move needs none.
+   * </pre>
+   *
    * <code>string why = 7 [json_name = "why"];</code>
    * @return The why.
    */
   java.lang.String getWhy();
   /**
+   * <pre>
+   * Why this kind or model was named, recorded on the reopen. Required when an agent (not a device) switches by
+   * a named `kind` or `model`; a tier, effort, profile or next move needs none.
+   * </pre>
+   *
    * <code>string why = 7 [json_name = "why"];</code>
    * @return The bytes for why.
    */

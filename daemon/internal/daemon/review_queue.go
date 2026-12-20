@@ -268,7 +268,7 @@ func (d *Daemon) startQueued(ctx context.Context, a *v1.Ask, caller *v1.Agent) {
 		return
 	}
 	actor := &v1.Actor{Class: ClassOf(caller.Role), Id: caller.Id, Name: caller.Name, RunId: caller.RunId}
-	actx := context.WithValue(auth.WithActor(ctx, actor), queuedRunKey{}, true)
+	actx := withDaemonPick(context.WithValue(auth.WithActor(ctx, actor), queuedRunKey{}, true)) // checked as asked; the slots below are the daemon's picks
 	var res *connect.Response[v1.AskResponse]
 	var err error
 	if req.Relay {
