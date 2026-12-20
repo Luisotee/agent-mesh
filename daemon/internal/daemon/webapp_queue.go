@@ -6,11 +6,13 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"google.golang.org/protobuf/proto"
+
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
-	"google.golang.org/protobuf/proto"
+
+	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 )
 
 // webappSlotPoll is how often a queued web app ask looks for a free courier slot.
@@ -28,48 +30,108 @@ func (d *Daemon) webappWait(r store.Reader, pace string) time.Duration {
 	return 0
 }
 
-// webappQueue holds a routed ask for a full site: the caller is told it is queued, and a background wait starts the
-// courier when a slot frees (or a CLI takes the question when the wait ends first). It reports false when the daemon is
-// closing, so the caller falls to a CLI now.
+// webappQueue holds a routed ask for a full site. The queue is stored (migration 0057), so a daemon restart does not drop
+// it: the caller is told it is queued, a background wait starts the courier when a slot frees, and a CLI takes the question
+// when the wait ends first or the daemon starts again with it still queued (resumeQueuedAsks). It reports false when the
+// ask could not be queued, so the caller falls to a CLI now.
 func (d *Daemon) webappQueue(actor *v1.Actor, m *v1.AskRequest, body, top string, w *webappRecipe, pk webappPickReq, cbody string, research bool, limit time.Duration) bool {
+	reqBytes, err1 := proto.Marshal(m)
+	actBytes, err2 := proto.Marshal(actor)
+	if err1 != nil || err2 != nil {
+		return false
+	}
 	deadline := d.now().Add(limit)
-	return d.goBG(func() {
-		ctx, cancel := d.stopCtx()
-		defer cancel()
-		ctx = auth.WithActor(ctx, actor)
-		for d.now().Before(deadline) {
-			if ctx.Err() != nil {
-				return
-			}
-			select {
-			case <-ctx.Done():
-				return
-			case <-time.After(webappSlotPoll):
-			}
-			if !d.webappCapFull(d.store.Read(ctx), w) {
-				d.webappStartQueued(ctx, actor, m, top, w, pk, cbody)
-				return
-			}
-		}
-		d.webappCLIFallback(ctx, m, body, w, research)
-	})
+	q := store.QueuedAsk{ID: fmt.Sprintf("%s-%d", w.Name, d.now().UnixNano()), Site: w.Name, Label: w.Label, Body: body, CBody: cbody,
+		Top: top, Job: pk.Job, Research: research, Request: reqBytes, Actor: actBytes, Deadline: deadline}
+	ctx, cancel := d.stopCtx()
+	err := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error { return tx.PutQueuedAsk(q) })
+	cancel()
+	if err != nil {
+		d.log.Warn("queuing a web app ask", "site", w.Name, "err", err)
+		return false
+	}
+	if !d.goBG(func() { d.webappWaitQueued(q, actor, m, w, pk, deadline) }) {
+		d.dropWebappQueued(q.ID)
+		return false
+	}
+	return true
 }
 
-// webappStartQueued starts a queued ask's courier; a courier that cannot start takes the question on a CLI.
-func (d *Daemon) webappStartQueued(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, top string, w *webappRecipe, pk webappPickReq, cbody string) {
+// webappWaitQueued waits for a free slot of the queued ask's site until its deadline, then starts the courier or, when none
+// came, a CLI takes the question.
+func (d *Daemon) webappWaitQueued(q store.QueuedAsk, actor *v1.Actor, m *v1.AskRequest, w *webappRecipe, pk webappPickReq, deadline time.Time) {
+	ctx, cancel := d.stopCtx()
+	defer cancel()
+	ctx = auth.WithActor(ctx, actor)
+	for d.now().Before(deadline) {
+		select {
+		case <-ctx.Done():
+			return // the daemon stops: the row stays, and the next start gives it to a CLI
+		case <-time.After(webappSlotPoll):
+		}
+		if !d.webappCapFull(d.store.Read(ctx), w) {
+			d.dropWebappQueued(q.ID)
+			if d.webappStartQueued(ctx, actor, m, q.Top, w, pk, q.CBody) {
+				return
+			}
+			break
+		}
+	}
+	d.dropWebappQueued(q.ID)
+	d.webappCLIFallback(ctx, m, q.Body, q.Label, q.Research)
+}
+
+// webappStartQueued starts a queued ask's courier; false when it cannot start, and the caller takes the question on a CLI.
+func (d *Daemon) webappStartQueued(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, top string, w *webappRecipe, pk webappPickReq, cbody string) bool {
+	if pk.Job == "research" { // a routed research ask is a chat with the app's Search tool, as at the time it was queued
+		if u, _ := d.webappToolFor(ctx, d.store.Read(ctx), w, top, toolSearch); u != nil {
+			pk.Tool = u
+		}
+	}
 	res, err := d.courierAsk(ctx, actor, m, cbody, top, w, false, pk, "")
 	if err != nil || res == nil {
 		d.log.Warn("starting a queued web app courier", "site", w.Name, "err", err)
-		d.webappCLIFallback(ctx, m, cbody, w, true)
+		return false
 	}
+	return true
 }
 
-// webappCLIFallback takes a queued question on a CLI when no slot came in time, saying why in the ask's notes.
-func (d *Daemon) webappCLIFallback(ctx context.Context, m *v1.AskRequest, body string, w *webappRecipe, research bool) {
+// webappCLIFallback takes a queued question on a CLI when no slot came in time, or the daemon restarted with it queued.
+func (d *Daemon) webappCLIFallback(ctx context.Context, m *v1.AskRequest, body, label string, research bool) {
 	m2 := proto.Clone(m).(*v1.AskRequest)
 	m2.Webapp = ""
 	if _, err := d.askFresh(withoutWebApp(ctx), m2, body, research); err != nil {
-		d.log.Warn("a queued web app ask fell back to a CLI", "site", w.Name, "err", err)
+		d.log.Warn("a queued web app ask fell back to a CLI", "site", label, "err", err)
+	}
+}
+
+// dropWebappQueued removes a queued ask's row.
+func (d *Daemon) dropWebappQueued(id string) {
+	ctx, cancel := d.stopCtx()
+	defer cancel()
+	if err := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error { return tx.DeleteQueuedAsk(id) }); err != nil {
+		d.log.Warn("dropping a queued web app ask", "id", id, "err", err)
+	}
+}
+
+// resumeQueuedAsks gives every ask still queued from before this start to a CLI, as an expired wait does: a queue does not
+// outlive the daemon that held it.
+func (d *Daemon) resumeQueuedAsks(ctx context.Context) {
+	qs, err := d.store.Read(ctx).WebappQueued()
+	if err != nil {
+		d.log.Warn("reading the queued web app asks", "err", err)
+		return
+	}
+	for _, q := range qs {
+		m := &v1.AskRequest{}
+		actor := &v1.Actor{}
+		if proto.Unmarshal(q.Request, m) != nil || proto.Unmarshal(q.Actor, actor) != nil {
+			d.dropWebappQueued(q.ID)
+			continue
+		}
+		d.dropWebappQueued(q.ID)
+		actx := auth.WithActor(ctx, actor)
+		d.goBG(func() { d.webappCLIFallback(actx, m, q.Body, q.Label, q.Research) })
 	}
 }
 
