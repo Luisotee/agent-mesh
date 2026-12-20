@@ -38,6 +38,9 @@ func (d *Daemon) RouteModel(ctx context.Context, req *connect.Request[v1.RouteMo
 	job := strings.ToLower(strings.TrimSpace(m.Job))
 	if job == "" {
 		job = "worker"
+		if m.Webapp != "" {
+			job = "plan"
+		}
 	}
 	if !routeJobs[job] && !catalogJobs[job] {
 		return nil, invalid("job %q: asker, understand, researcher, reviewer, worker, frontend, backend, plan, or a kind of work (%s)", m.Job, strings.Join(settings.CatalogKinds, ", "))
@@ -81,6 +84,22 @@ func (d *Daemon) RouteModel(ctx context.Context, req *connect.Request[v1.RouteMo
 			pace = d.resolvePace(r, pace)
 		}
 		ln := lean{mode: mode, band: d.modeBand(r, mode), pace: pace, run: runID}
+		if site := strings.ToLower(strings.TrimSpace(m.Webapp)); site != "" {
+			if !catalogJobs[job] {
+				return invalid("a web app's model is picked for a kind of work (%s), not %q", strings.Join(settings.CatalogKinds, ", "), m.Job)
+			}
+			choices, notes := d.webappChoices(r, site, job, m.Model, m.Effort, ln.band, ln.pace)
+			if len(choices) == 0 {
+				return invalid("no catalog model is listed for the %s web app (%s)", site, strings.Join(notes, "; "))
+			}
+			out.Basis = "catalog"
+			out.Pick = site + "/" + choices[0].Label
+			out.Reason = fmt.Sprintf("catalog pick in the %s app for %s: %s (%s, %s)", site, job, choices[0].Label, choices[0].Rating, choices[0].Effort)
+			for _, c := range choices {
+				out.Chain = append(out.Chain, &v1.ChainModel{Model: site + "/" + c.Label, Standing: c.Rating + ", " + c.Effort})
+			}
+			return nil
+		}
 		if catalogJobs[job] {
 			var cerr error
 			out.Pick, out.Basis, out.Reason, out.Chain, cerr = d.catalogRoute(ctx, r, m, job, runID, repo, ln)

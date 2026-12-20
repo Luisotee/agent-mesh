@@ -91,4 +91,26 @@ public interface HoldWebappRequestOrBuilder extends
    * @return The clear.
    */
   boolean getClear();
+
+  /**
+   * <pre>
+   * Hold one model of the app (the label its picker shows) instead of the whole site: the courier then moves to the
+   * next model. `clear` with a model lifts that model's hold alone.
+   * </pre>
+   *
+   * <code>string model = 6 [json_name = "model"];</code>
+   * @return The model.
+   */
+  java.lang.String getModel();
+  /**
+   * <pre>
+   * Hold one model of the app (the label its picker shows) instead of the whole site: the courier then moves to the
+   * next model. `clear` with a model lifts that model's hold alone.
+   * </pre>
+   *
+   * <code>string model = 6 [json_name = "model"];</code>
+   * @return The bytes for model.
+   */
+  com.google.protobuf.ByteString
+      getModelBytes();
 }

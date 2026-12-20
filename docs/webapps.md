@@ -55,6 +55,14 @@ researcher, a review round has no extra reviewer, and the response says why. The
   a knowledge-store note or guidance: the courier's task names the file and the recipe, and its card says to stop and
   `failed` if the file seems to hold a secret.
 - **What comes back.** The page's answer text, as data: the caller reads it as advisory.
+- **Which model the app runs.** The courier chooses the app's own model and effort for the job, from the catalog: a
+  model's `webapps.<site>.label` is the name the app's picker shows, and the ratings for the job (`--job plan` for a
+  chat answer, `review` for a review, `lookup`, `research`) rank those models like any CLI's (`mesh route --webapp gemini
+  --job review` shows the order). `mesh ask --webapp` takes `--job`, `--model` (a catalog model or a label to use first)
+  and `--effort`. The courier notes the user's own selection and restores it afterwards. A model the app doesn't offer
+  falls to the next; with none, the app's own selection stays. When the page says one model's limit is reached the
+  courier holds that model (`mesh webapp-hold --site <site> --model <label>`) and moves on; the whole site is held only
+  when every model is out. A renamed or new model in the app is a feed edit (`daemon/internal/settings/defaults/chains.json`).
 - **Who runs it.** The courier is a read-only researcher on a cheap model chosen like a `judge_app` job (any CLI with
   `browse`: Copilot has none), so a model that trains on its prompts is subject to the same rules as any other pick.
 

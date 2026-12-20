@@ -4878,6 +4878,9 @@ message HoldWebappRequest {
   string why = 4;
   // Lift the hold now (a root or a device only; a courier cannot lift its own).
   bool clear = 5;
+  // Hold one model of the app (the label its picker shows) instead of the whole site: the courier then moves to the
+  // next model. `clear` with a model lifts that model's hold alone.
+  string model = 6;
 }
 
 message HoldWebappResponse {

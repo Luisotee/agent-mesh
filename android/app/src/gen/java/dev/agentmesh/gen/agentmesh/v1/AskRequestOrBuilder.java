@@ -578,4 +578,30 @@ public interface AskRequestOrBuilder extends
    * @return The deepResearch.
    */
   boolean getDeepResearch();
+
+  /**
+   * <pre>
+   * With `webapp`: the kind of work the app's model is picked for, a catalog kind (`plan`, `review`, `lookup`,
+   * `understand`, `research`). Empty: `plan` for a chat answer, `review` for a review. `model` names a catalog model
+   * (or the app's own label) to use instead of the ranking, `effort` the effort wanted; an entry the app doesn't offer
+   * falls to the next one, never to an error.
+   * </pre>
+   *
+   * <code>string job = 30 [json_name = "job"];</code>
+   * @return The job.
+   */
+  java.lang.String getJob();
+  /**
+   * <pre>
+   * With `webapp`: the kind of work the app's model is picked for, a catalog kind (`plan`, `review`, `lookup`,
+   * `understand`, `research`). Empty: `plan` for a chat answer, `review` for a review. `model` names a catalog model
+   * (or the app's own label) to use instead of the ranking, `effort` the effort wanted; an entry the app doesn't offer
+   * falls to the next one, never to an error.
+   * </pre>
+   *
+   * <code>string job = 30 [json_name = "job"];</code>
+   * @return The bytes for job.
+   */
+  com.google.protobuf.ByteString
+      getJobBytes();
 }

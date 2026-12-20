@@ -31,6 +31,7 @@ public  final class RouteModelRequest extends
     pace_ = "";
     size_ = "";
     author_ = "";
+    webapp_ = "";
   }
   public static final int JOB_FIELD_NUMBER = 1;
   private java.lang.String job_;
@@ -731,6 +732,78 @@ public  final class RouteModelRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     author_ = value.toStringUtf8();
+
+  }
+
+  public static final int WEBAPP_FIELD_NUMBER = 12;
+  private java.lang.String webapp_;
+  /**
+   * <pre>
+   * A web chat app's site (`gemini`): rank that app's own models (the catalog's `webapps` entries) for `job`, as a
+   * courier for it is told to pick them, instead of ranking CLIs.
+   * </pre>
+   *
+   * <code>string webapp = 12 [json_name = "webapp"];</code>
+   * @return The webapp.
+   */
+  @java.lang.Override
+  public java.lang.String getWebapp() {
+    return webapp_;
+  }
+  /**
+   * <pre>
+   * A web chat app's site (`gemini`): rank that app's own models (the catalog's `webapps` entries) for `job`, as a
+   * courier for it is told to pick them, instead of ranking CLIs.
+   * </pre>
+   *
+   * <code>string webapp = 12 [json_name = "webapp"];</code>
+   * @return The bytes for webapp.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getWebappBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(webapp_);
+  }
+  /**
+   * <pre>
+   * A web chat app's site (`gemini`): rank that app's own models (the catalog's `webapps` entries) for `job`, as a
+   * courier for it is told to pick them, instead of ranking CLIs.
+   * </pre>
+   *
+   * <code>string webapp = 12 [json_name = "webapp"];</code>
+   * @param value The webapp to set.
+   */
+  private void setWebapp(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    webapp_ = value;
+  }
+  /**
+   * <pre>
+   * A web chat app's site (`gemini`): rank that app's own models (the catalog's `webapps` entries) for `job`, as a
+   * courier for it is told to pick them, instead of ranking CLIs.
+   * </pre>
+   *
+   * <code>string webapp = 12 [json_name = "webapp"];</code>
+   */
+  private void clearWebapp() {
+
+    webapp_ = getDefaultInstance().getWebapp();
+  }
+  /**
+   * <pre>
+   * A web chat app's site (`gemini`): rank that app's own models (the catalog's `webapps` entries) for `job`, as a
+   * courier for it is told to pick them, instead of ranking CLIs.
+   * </pre>
+   *
+   * <code>string webapp = 12 [json_name = "webapp"];</code>
+   * @param value The bytes for webapp to set.
+   */
+  private void setWebappBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    webapp_ = value.toStringUtf8();
 
   }
 
@@ -1560,6 +1633,80 @@ public  final class RouteModelRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * A web chat app's site (`gemini`): rank that app's own models (the catalog's `webapps` entries) for `job`, as a
+     * courier for it is told to pick them, instead of ranking CLIs.
+     * </pre>
+     *
+     * <code>string webapp = 12 [json_name = "webapp"];</code>
+     * @return The webapp.
+     */
+    @java.lang.Override
+    public java.lang.String getWebapp() {
+      return instance.getWebapp();
+    }
+    /**
+     * <pre>
+     * A web chat app's site (`gemini`): rank that app's own models (the catalog's `webapps` entries) for `job`, as a
+     * courier for it is told to pick them, instead of ranking CLIs.
+     * </pre>
+     *
+     * <code>string webapp = 12 [json_name = "webapp"];</code>
+     * @return The bytes for webapp.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getWebappBytes() {
+      return instance.getWebappBytes();
+    }
+    /**
+     * <pre>
+     * A web chat app's site (`gemini`): rank that app's own models (the catalog's `webapps` entries) for `job`, as a
+     * courier for it is told to pick them, instead of ranking CLIs.
+     * </pre>
+     *
+     * <code>string webapp = 12 [json_name = "webapp"];</code>
+     * @param value The webapp to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWebapp(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setWebapp(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A web chat app's site (`gemini`): rank that app's own models (the catalog's `webapps` entries) for `job`, as a
+     * courier for it is told to pick them, instead of ranking CLIs.
+     * </pre>
+     *
+     * <code>string webapp = 12 [json_name = "webapp"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearWebapp() {
+      copyOnWrite();
+      instance.clearWebapp();
+      return this;
+    }
+    /**
+     * <pre>
+     * A web chat app's site (`gemini`): rank that app's own models (the catalog's `webapps` entries) for `job`, as a
+     * courier for it is told to pick them, instead of ranking CLIs.
+     * </pre>
+     *
+     * <code>string webapp = 12 [json_name = "webapp"];</code>
+     * @param value The bytes for webapp to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWebappBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setWebappBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.RouteModelRequest)
   }
   @java.lang.Override
@@ -1587,11 +1734,12 @@ public  final class RouteModelRequest extends
             "size_",
             "author_",
             "pace_",
+            "webapp_",
           };
           java.lang.String info =
-              "\u0000\u000b\u0000\u0000\u0001\u000b\u000b\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208" +
-              "\u000b\u0208";
+              "\u0000\f\u0000\u0000\u0001\f\f\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b\u0208" +
+              "\f\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

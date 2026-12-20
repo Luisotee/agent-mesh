@@ -18,6 +18,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -305,21 +306,28 @@ func (d *Daemon) HoldWebapp(ctx context.Context, req *connect.Request[v1.HoldWeb
 		}
 	}
 	why := cutLine(m.Why, 300)
+	// One model of the app (its picker label) is held alone: the courier moves to the next model, and the site stays open.
+	key, model := site, strings.TrimSpace(m.Model)
+	if model != "" {
+		key = webappModelHold(site, model)
+	}
 	out := &v1.HoldWebappResponse{}
 	_, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceHoldWebappProcedure, out, func(tx *store.Tx) error {
 		if m.Clear {
-			return tx.DeleteModelLimit(webappKind, "", site)
+			return tx.DeleteModelLimit(webappKind, "", key)
 		}
-		return tx.PutModelLimit(webappKind, "", site, until)
+		return tx.PutModelLimit(webappKind, "", key, until)
 	})
 	if err != nil {
 		return nil, err
 	}
-	if m.Clear {
-		why = ""
-	}
-	if err := d.webappHoldWhy(site, why); err != nil {
-		d.log.Warn("keeping a web app hold's reason", "site", site, "err", err)
+	if model == "" {
+		if m.Clear {
+			why = ""
+		}
+		if err := d.webappHoldWhy(site, why); err != nil {
+			d.log.Warn("keeping a web app hold's reason", "site", site, "err", err)
+		}
 	}
 	out.Webapp = d.webappView(d.store.Read(ctx), rec)
 	return connect.NewResponse(out), nil
@@ -394,7 +402,7 @@ func (d *Daemon) writeCourierPrompt(runID, slug, text string) (string, error) {
 
 // courierTask is a courier's task text. It opens as a read-only question does (`isReadOnlyTask`), then names the card,
 // the file, the browser and the mode; the recipe's steps follow.
-func courierTask(w *webappRecipe, promptFile, browser string, deep bool) string {
+func courierTask(w *webappRecipe, promptFile, browser string, deep bool, picks []webappChoice) string {
 	mode := "a chat answer"
 	if deep {
 		mode = "a Deep Research report (a plan to confirm, then 5 to 10 minutes: wait without spending, COURIER.md)"
@@ -420,8 +428,11 @@ func (d *Daemon) askWebapp(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		return nil, denied("only a lead or a worker asks a web app: an asker, reviewer or researcher is kept from the user's browser")
 	}
 	if m.Agent != "" || m.Peers != "" || m.Relay || m.Security || m.Reviewers != "" || m.Since != "" || m.Size != "" || m.Continue ||
-		m.Question != "" || m.Research || m.Tier != "" || m.Model != "" || m.Kind != "" || m.Profile != "" || m.Effort != "" || len(m.Mcp) > 0 {
-		return nil, invalid("webapp is a fresh courier for one site: no agent, peers, relay, security, reviewers, since, size, continue, question, research, tier, model, kind, profile, effort or mcp (a courier's CLI and model are the catalog's pick for it)")
+		m.Question != "" || m.Research || m.Tier != "" || m.Kind != "" || m.Profile != "" || len(m.Mcp) > 0 {
+		return nil, invalid("webapp is a fresh courier for one site: no agent, peers, relay, security, reviewers, since, size, continue, question, research, tier, kind, profile or mcp (a courier's CLI and model are the catalog's pick for it; `--job`, `--model` and `--effort` steer the app's own model)")
+	}
+	if m.Job != "" && !catalogJobs[strings.ToLower(strings.TrimSpace(m.Job))] {
+		return nil, invalid("job %q: a kind of work (%s)", m.Job, strings.Join(settings.CatalogKinds, ", "))
 	}
 	r := d.store.Read(ctx)
 	w, err := d.webappOn(r, m.Webapp)
@@ -453,7 +464,14 @@ func (d *Daemon) askWebapp(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	if why := d.webappRefusal(r, w, top, d.nowTime()); why != "" {
 		return d.webappFallback(ctx, m, body, why)
 	}
-	res, note, err := d.startCourier(ctx, actor, m.Meta, top, m.Slug, w, body, m.DeepResearch, "")
+	pickReq := webappPickReq{Job: strings.ToLower(strings.TrimSpace(m.Job)), Model: m.Model, Effort: m.Effort}
+	if pickReq.Job == "" {
+		pickReq.Job = "plan"
+	}
+	if m.DeepResearch {
+		pickReq.Job = ""
+	}
+	res, note, err := d.startCourier(ctx, actor, m.Meta, top, m.Slug, w, body, m.DeepResearch, "", pickReq)
 	if err != nil {
 		return nil, err
 	}
@@ -476,10 +494,14 @@ func (d *Daemon) webappFallback(ctx context.Context, m *v1.AskRequest, body, why
 	return res, nil
 }
 
+// webappPickReq is what steers the app's model for a courier: the kind of work (empty: no pick, as for Deep Research,
+// where the mode decides), a model named by the caller, and the effort wanted.
+type webappPickReq struct{ Job, Model, Effort string }
+
 // startCourier spawns a site's courier on the prompt: written to a file the courier moves into the page with the
 // `browse` shell command, so the prompt and the answer never pass through its context. It runs on the catalog's
 // light `judge_app` pick (any CLI with a browser; Copilot has none), at low effort, with `browse` as its only browser.
-func (d *Daemon) startCourier(ctx context.Context, actor *v1.Actor, meta *v1.RequestMeta, top, slug string, w *webappRecipe, prompt string, deep bool, about string) (*v1.Agent, string, error) {
+func (d *Daemon) startCourier(ctx context.Context, actor *v1.Actor, meta *v1.RequestMeta, top, slug string, w *webappRecipe, prompt string, deep bool, about string, pk webappPickReq) (*v1.Agent, string, error) {
 	r := d.store.Read(ctx)
 	// The slug always starts `<site>-courier-` (an agent's site is read from its name: the parallel cap and the courier's
 	// right to hold its site depend on it), is made of the words of what the caller gave, and stays under the 40
@@ -510,6 +532,12 @@ func (d *Daemon) startCourier(ctx context.Context, actor *v1.Actor, meta *v1.Req
 			return nil, "", err
 		}
 	}
+	var picks []webappChoice
+	if pk.Job != "" {
+		mode, _ := d.modeFor(r, actor.RunId, top)
+		pace, _ := d.paceFor(r, actor.RunId, top)
+		picks, _ = d.webappChoices(r, w.Name, pk.Job, pk.Model, pk.Effort, d.modeBand(r, mode), pace)
+	}
 	file, err := d.writeCourierPrompt(actor.RunId, slug, prompt)
 	if err != nil {
 		return nil, "", invalid("writing the prompt file: %v", err)
@@ -519,7 +547,7 @@ func (d *Daemon) startCourier(ctx context.Context, actor *v1.Actor, meta *v1.Req
 	}
 	res, err := d.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{Meta: spawnMeta, Repo: top, Slug: slug,
 		Role: v1.AgentRole_AGENT_ROLE_RESEARCHER, Kind: kind, Model: model, Effort: effort, AskerRole: courierRole, Job: roleEffortJob(courierRole),
-		Task: courierTask(w, file, d.webappBrowser(r), deep), Mcp: []string{browserServer}, About: about}))
+		Task: courierTask(w, file, d.webappBrowser(r), deep, picks), Mcp: []string{browserServer}, About: about}))
 	if err != nil {
 		return nil, "", err
 	}
@@ -579,7 +607,7 @@ func (d *Daemon) courierReview(ctx context.Context, actor *v1.Actor, meta *v1.Re
 		return w.Label + " not used: its review of this PR already ran in this run (" + prior[0].Name + ")", nil
 	}
 	ag, note, err := d.startCourier(ctx, actor, subMeta(meta, "webapp-review"), top, slug, w, prompt, false,
-		researchAbout(fmt.Sprintf("%s courier: review of PR #%d", w.Label, pr.Number)))
+		researchAbout(fmt.Sprintf("%s courier: review of PR #%d", w.Label, pr.Number)), webappPickReq{Job: "review"})
 	if err != nil {
 		return w.Label + " not used: " + firstLine(err.Error()), nil
 	}

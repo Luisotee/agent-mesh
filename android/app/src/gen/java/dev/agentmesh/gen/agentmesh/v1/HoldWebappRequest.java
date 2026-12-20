@@ -17,6 +17,7 @@ public  final class HoldWebappRequest extends
   private HoldWebappRequest() {
     site_ = "";
     why_ = "";
+    model_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -308,6 +309,78 @@ public  final class HoldWebappRequest extends
   private void clearClear() {
 
     clear_ = false;
+  }
+
+  public static final int MODEL_FIELD_NUMBER = 6;
+  private java.lang.String model_;
+  /**
+   * <pre>
+   * Hold one model of the app (the label its picker shows) instead of the whole site: the courier then moves to the
+   * next model. `clear` with a model lifts that model's hold alone.
+   * </pre>
+   *
+   * <code>string model = 6 [json_name = "model"];</code>
+   * @return The model.
+   */
+  @java.lang.Override
+  public java.lang.String getModel() {
+    return model_;
+  }
+  /**
+   * <pre>
+   * Hold one model of the app (the label its picker shows) instead of the whole site: the courier then moves to the
+   * next model. `clear` with a model lifts that model's hold alone.
+   * </pre>
+   *
+   * <code>string model = 6 [json_name = "model"];</code>
+   * @return The bytes for model.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getModelBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(model_);
+  }
+  /**
+   * <pre>
+   * Hold one model of the app (the label its picker shows) instead of the whole site: the courier then moves to the
+   * next model. `clear` with a model lifts that model's hold alone.
+   * </pre>
+   *
+   * <code>string model = 6 [json_name = "model"];</code>
+   * @param value The model to set.
+   */
+  private void setModel(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    model_ = value;
+  }
+  /**
+   * <pre>
+   * Hold one model of the app (the label its picker shows) instead of the whole site: the courier then moves to the
+   * next model. `clear` with a model lifts that model's hold alone.
+   * </pre>
+   *
+   * <code>string model = 6 [json_name = "model"];</code>
+   */
+  private void clearModel() {
+
+    model_ = getDefaultInstance().getModel();
+  }
+  /**
+   * <pre>
+   * Hold one model of the app (the label its picker shows) instead of the whole site: the courier then moves to the
+   * next model. `clear` with a model lifts that model's hold alone.
+   * </pre>
+   *
+   * <code>string model = 6 [json_name = "model"];</code>
+   * @param value The bytes for model to set.
+   */
+  private void setModelBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    model_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.HoldWebappRequest parseFrom(
@@ -709,6 +782,80 @@ public  final class HoldWebappRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Hold one model of the app (the label its picker shows) instead of the whole site: the courier then moves to the
+     * next model. `clear` with a model lifts that model's hold alone.
+     * </pre>
+     *
+     * <code>string model = 6 [json_name = "model"];</code>
+     * @return The model.
+     */
+    @java.lang.Override
+    public java.lang.String getModel() {
+      return instance.getModel();
+    }
+    /**
+     * <pre>
+     * Hold one model of the app (the label its picker shows) instead of the whole site: the courier then moves to the
+     * next model. `clear` with a model lifts that model's hold alone.
+     * </pre>
+     *
+     * <code>string model = 6 [json_name = "model"];</code>
+     * @return The bytes for model.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getModelBytes() {
+      return instance.getModelBytes();
+    }
+    /**
+     * <pre>
+     * Hold one model of the app (the label its picker shows) instead of the whole site: the courier then moves to the
+     * next model. `clear` with a model lifts that model's hold alone.
+     * </pre>
+     *
+     * <code>string model = 6 [json_name = "model"];</code>
+     * @param value The model to set.
+     * @return This builder for chaining.
+     */
+    public Builder setModel(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setModel(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Hold one model of the app (the label its picker shows) instead of the whole site: the courier then moves to the
+     * next model. `clear` with a model lifts that model's hold alone.
+     * </pre>
+     *
+     * <code>string model = 6 [json_name = "model"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearModel() {
+      copyOnWrite();
+      instance.clearModel();
+      return this;
+    }
+    /**
+     * <pre>
+     * Hold one model of the app (the label its picker shows) instead of the whole site: the courier then moves to the
+     * next model. `clear` with a model lifts that model's hold alone.
+     * </pre>
+     *
+     * <code>string model = 6 [json_name = "model"];</code>
+     * @param value The bytes for model to set.
+     * @return This builder for chaining.
+     */
+    public Builder setModelBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setModelBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.HoldWebappRequest)
   }
   @java.lang.Override
@@ -731,10 +878,11 @@ public  final class HoldWebappRequest extends
             "until_",
             "why_",
             "clear_",
+            "model_",
           };
           java.lang.String info =
-              "\u0000\u0005\u0000\u0001\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u1009\u0001\u0004\u0208\u0005\u0007";
+              "\u0000\u0006\u0000\u0001\u0001\u0006\u0006\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u1009\u0001\u0004\u0208\u0005\u0007\u0006\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

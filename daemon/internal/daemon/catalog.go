@@ -139,6 +139,23 @@ func (d *Daemon) mergedCatalog(r store.Reader) map[string]settings.CatalogModel 
 			}
 			m.Routes[cli] = cur
 		}
+		if len(pin.Webapps) > 0 {
+			merged := make(map[string]settings.CatalogWebapp, len(m.Webapps)+len(pin.Webapps))
+			for site, w := range m.Webapps {
+				merged[site] = w
+			}
+			for site, w := range pin.Webapps {
+				cur := merged[site]
+				if w.Label != "" {
+					cur.Label = w.Label
+				}
+				if w.Note != "" {
+					cur.Note = w.Note
+				}
+				merged[site] = cur
+			}
+			m.Webapps = merged
+		}
 		out[key] = m
 	}
 	return expandLocalRoutes(out)
