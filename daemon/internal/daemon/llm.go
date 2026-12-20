@@ -313,7 +313,7 @@ func (d *Daemon) oneShotQuota(r store.Reader, c *llmCall, kind, model, effort st
 		return "held or at its limit"
 	}
 	if d.isLocal(kind, model) {
-		return ""
+		return d.localKeptFor(r, c.runID) // `local.order`: a run before this one is using the local engines
 	}
 	if until, _, err := d.modelHoldFor(r, kind, "", model, d.now()); err != nil || !until.IsZero() {
 		return "held on its default login (one-shot calls use each CLI's default login)"
