@@ -414,13 +414,20 @@ func bringBack(env Env, top string, data []byte) {
 			return // a tar that does not parse to its end brings back nothing
 		}
 		name := strings.TrimPrefix(h.Name, "./")
-		var dst string
+		if h.Typeflag != tar.TypeReg || !filepath.IsLocal(name) { // no "..", no absolute path
+			continue
+		}
+		var root string
 		switch {
-		case h.Typeflag == tar.TypeReg && offloadGateRE.MatchString(name):
-			dst = filepath.Join(gitDir, name)
-		case h.Typeflag == tar.TypeReg && offloadRecordRE.MatchString(name):
-			dst = filepath.Join(common, name)
+		case offloadGateRE.MatchString(name):
+			root = gitDir
+		case offloadRecordRE.MatchString(name):
+			root = common
 		default:
+			continue
+		}
+		dst := filepath.Join(root, name)
+		if rel, err := filepath.Rel(root, dst); err != nil || !filepath.IsLocal(rel) { // stays inside root
 			continue
 		}
 		b, err := io.ReadAll(io.LimitReader(tr, 1<<20))
