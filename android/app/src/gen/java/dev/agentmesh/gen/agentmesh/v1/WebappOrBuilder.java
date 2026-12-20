@@ -161,4 +161,59 @@ public interface WebappOrBuilder extends
    * @return The trains.
    */
   boolean getTrains();
+
+  /**
+   * <pre>
+   * The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth
+   * it, and what it returns (`text` or `file`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappTool tools = 11 [json_name = "tools"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.WebappTool> 
+      getToolsList();
+  /**
+   * <pre>
+   * The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth
+   * it, and what it returns (`text` or `file`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappTool tools = 11 [json_name = "tools"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.WebappTool getTools(int index);
+  /**
+   * <pre>
+   * The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth
+   * it, and what it returns (`text` or `file`).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappTool tools = 11 [json_name = "tools"];</code>
+   */
+  int getToolsCount();
+
+  /**
+   * <pre>
+   * The tools and the models of the app held now, each with its end and the page's words (empty when none).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappHold holds = 12 [json_name = "holds"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.WebappHold> 
+      getHoldsList();
+  /**
+   * <pre>
+   * The tools and the models of the app held now, each with its end and the page's words (empty when none).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappHold holds = 12 [json_name = "holds"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.WebappHold getHolds(int index);
+  /**
+   * <pre>
+   * The tools and the models of the app held now, each with its end and the page's words (empty when none).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.WebappHold holds = 12 [json_name = "holds"];</code>
+   */
+  int getHoldsCount();
 }

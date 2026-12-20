@@ -18,6 +18,7 @@ public  final class HoldWebappRequest extends
     site_ = "";
     why_ = "";
     model_ = "";
+    tool_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -380,6 +381,78 @@ public  final class HoldWebappRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     model_ = value.toStringUtf8();
+
+  }
+
+  public static final int TOOL_FIELD_NUMBER = 7;
+  private java.lang.String tool_;
+  /**
+   * <pre>
+   * Hold one of the app's own tools (its recipe's `tools` name) instead of the site: a later ask for it falls back
+   * (a text tool to a chat answer, a file tool to a researcher). `clear` with a tool lifts that hold alone.
+   * </pre>
+   *
+   * <code>string tool = 7 [json_name = "tool"];</code>
+   * @return The tool.
+   */
+  @java.lang.Override
+  public java.lang.String getTool() {
+    return tool_;
+  }
+  /**
+   * <pre>
+   * Hold one of the app's own tools (its recipe's `tools` name) instead of the site: a later ask for it falls back
+   * (a text tool to a chat answer, a file tool to a researcher). `clear` with a tool lifts that hold alone.
+   * </pre>
+   *
+   * <code>string tool = 7 [json_name = "tool"];</code>
+   * @return The bytes for tool.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getToolBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(tool_);
+  }
+  /**
+   * <pre>
+   * Hold one of the app's own tools (its recipe's `tools` name) instead of the site: a later ask for it falls back
+   * (a text tool to a chat answer, a file tool to a researcher). `clear` with a tool lifts that hold alone.
+   * </pre>
+   *
+   * <code>string tool = 7 [json_name = "tool"];</code>
+   * @param value The tool to set.
+   */
+  private void setTool(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    tool_ = value;
+  }
+  /**
+   * <pre>
+   * Hold one of the app's own tools (its recipe's `tools` name) instead of the site: a later ask for it falls back
+   * (a text tool to a chat answer, a file tool to a researcher). `clear` with a tool lifts that hold alone.
+   * </pre>
+   *
+   * <code>string tool = 7 [json_name = "tool"];</code>
+   */
+  private void clearTool() {
+
+    tool_ = getDefaultInstance().getTool();
+  }
+  /**
+   * <pre>
+   * Hold one of the app's own tools (its recipe's `tools` name) instead of the site: a later ask for it falls back
+   * (a text tool to a chat answer, a file tool to a researcher). `clear` with a tool lifts that hold alone.
+   * </pre>
+   *
+   * <code>string tool = 7 [json_name = "tool"];</code>
+   * @param value The bytes for tool to set.
+   */
+  private void setToolBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    tool_ = value.toStringUtf8();
 
   }
 
@@ -856,6 +929,80 @@ public  final class HoldWebappRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Hold one of the app's own tools (its recipe's `tools` name) instead of the site: a later ask for it falls back
+     * (a text tool to a chat answer, a file tool to a researcher). `clear` with a tool lifts that hold alone.
+     * </pre>
+     *
+     * <code>string tool = 7 [json_name = "tool"];</code>
+     * @return The tool.
+     */
+    @java.lang.Override
+    public java.lang.String getTool() {
+      return instance.getTool();
+    }
+    /**
+     * <pre>
+     * Hold one of the app's own tools (its recipe's `tools` name) instead of the site: a later ask for it falls back
+     * (a text tool to a chat answer, a file tool to a researcher). `clear` with a tool lifts that hold alone.
+     * </pre>
+     *
+     * <code>string tool = 7 [json_name = "tool"];</code>
+     * @return The bytes for tool.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getToolBytes() {
+      return instance.getToolBytes();
+    }
+    /**
+     * <pre>
+     * Hold one of the app's own tools (its recipe's `tools` name) instead of the site: a later ask for it falls back
+     * (a text tool to a chat answer, a file tool to a researcher). `clear` with a tool lifts that hold alone.
+     * </pre>
+     *
+     * <code>string tool = 7 [json_name = "tool"];</code>
+     * @param value The tool to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTool(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setTool(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Hold one of the app's own tools (its recipe's `tools` name) instead of the site: a later ask for it falls back
+     * (a text tool to a chat answer, a file tool to a researcher). `clear` with a tool lifts that hold alone.
+     * </pre>
+     *
+     * <code>string tool = 7 [json_name = "tool"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearTool() {
+      copyOnWrite();
+      instance.clearTool();
+      return this;
+    }
+    /**
+     * <pre>
+     * Hold one of the app's own tools (its recipe's `tools` name) instead of the site: a later ask for it falls back
+     * (a text tool to a chat answer, a file tool to a researcher). `clear` with a tool lifts that hold alone.
+     * </pre>
+     *
+     * <code>string tool = 7 [json_name = "tool"];</code>
+     * @param value The bytes for tool to set.
+     * @return This builder for chaining.
+     */
+    public Builder setToolBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setToolBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.HoldWebappRequest)
   }
   @java.lang.Override
@@ -879,10 +1026,11 @@ public  final class HoldWebappRequest extends
             "why_",
             "clear_",
             "model_",
+            "tool_",
           };
           java.lang.String info =
-              "\u0000\u0006\u0000\u0001\u0001\u0006\u0006\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u1009\u0001\u0004\u0208\u0005\u0007\u0006\u0208";
+              "\u0000\u0007\u0000\u0001\u0001\u0007\u0007\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u1009\u0001\u0004\u0208\u0005\u0007\u0006\u0208\u0007\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

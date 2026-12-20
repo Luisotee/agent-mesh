@@ -4885,6 +4885,9 @@ message HoldWebappRequest {
   // Hold one model of the app (the label its picker shows) instead of the whole site: the courier then moves to the
   // next model. `clear` with a model lifts that model's hold alone.
   string model = 6;
+  // Hold one of the app's own tools (its recipe's `tools` name) instead of the site: a later ask for it falls back
+  // (a text tool to a chat answer, a file tool to a researcher). `clear` with a tool lifts that hold alone.
+  string tool = 7;
 }
 
 message HoldWebappResponse {
@@ -4917,6 +4920,26 @@ message Webapp {
   repeated string features = 9;
   // Whether the app may train on what it is sent (its recipe says so) and the user has not said it does not.
   bool trains = 10;
+  // The app's own tools (the recipe's `tools`), one each: what a caller passes, the menu item's name, when it is worth
+  // it, and what it returns (`text` or `file`).
+  repeated WebappTool tools = 11;
+  // The tools and the models of the app held now, each with its end and the page's words (empty when none).
+  repeated WebappHold holds = 12;
+}
+
+message WebappTool {
+  string name = 1;
+  string label = 2;
+  string use = 3;
+  string returns = 4;
+}
+
+// A hold on one tool or one model of a web app: kind is "tool" or "model", name the tool's name or the model's label.
+message WebappHold {
+  string kind = 1;
+  string name = 2;
+  google.protobuf.Timestamp until = 3;
+  string why = 4;
 }
 
 message SetModeRequest {

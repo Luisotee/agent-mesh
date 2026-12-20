@@ -38,22 +38,33 @@ func (d *Daemon) freeModelsOff(r store.Reader, top string) string {
 		return ""
 	}
 	list, _ := v.([]any)
+	var names []string
+	for _, e := range list {
+		if s, _ := e.(string); s != "" {
+			names = append(names, s)
+		}
+	}
+	return repoListedIn(names, top)
+}
+
+// repoListedIn returns the entry of a repo list (a setting's folders, as the setting names them) that names repo top,
+// or "". A linked worktree (a mesh worker's own) is the repo of its main checkout, which is what the lists name, so
+// it matches through its main checkout too. Every repo list is matched here, never by comparing top alone.
+func repoListedIn(list []string, top string) string {
+	if top == "" || len(list) == 0 {
+		return ""
+	}
 	find := func(dir string) string {
-		for _, e := range list {
-			s, _ := e.(string)
-			if s != "" && sameDir(dir, expandHome(s)) {
+		for _, s := range list {
+			if s = strings.TrimSpace(s); s != "" && sameDir(dir, expandHome(s)) {
 				return s
 			}
 		}
 		return ""
 	}
-	if len(list) == 0 {
-		return ""
-	}
 	if s := find(top); s != "" {
 		return s
 	}
-	// A linked worktree (a mesh worker's own) is the repo of its main checkout, which is what the setting lists.
 	if main := mainCheckout(top); main != "" && main != top {
 		return find(main)
 	}

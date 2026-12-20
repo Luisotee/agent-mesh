@@ -15,6 +15,35 @@ limit_text:
   - come back later
   - try again tomorrow
   - usage limit
+tools:
+  - name: import-code
+    label: Import Code
+    use: a question about a whole codebase (a review, a second opinion on a design that the repo already shows, an explanation); the diff alone is not enough
+    returns: text
+  - name: search
+    label: Search Google
+    use: a question whose answer needs current web facts, with sources; the app grounds it on its own
+    returns: text
+  - name: canvas
+    label: Canvas
+    use: a document or a small runnable web or code preview the caller will reuse; its text comes back, not the file
+    returns: text
+  - name: image
+    label: Create image
+    use: an image for the user's material (promo, a diagram of a concept); a file, from the app's own image quota
+    returns: file
+  - name: video
+    label: Create video
+    use: a short video from a prompt; a file, from the app's own video quota (daily limits)
+    returns: file
+  - name: music
+    label: Create music
+    use: a short track with lyrics; a file, from the app's own music quota
+    returns: file
+  - name: deep-research
+    label: Deep Research
+    use: a cited report on a question, 5 to 10 minutes (the same as --deep-research)
+    returns: text
 features:
   - "Deep Research (`--deep-research`): a cited report on a question, 5 to 10 minutes, on the Gemini app's own quota. Best for surveys of a library, an API, a market or prior art."
   - "A second opinion on a plan, a design or a diff: a different model family with a 1M-token context (a whole spec or a large diff fits)."
@@ -48,15 +77,26 @@ written (December 2026).
    "<its words>"` and take the next; hold the site (step 2) only when every entry is out. Deep Research (step 5) keeps
    the app's own selection. When the answer is extracted, reopen the picker and restore the model and level you
    noted, then say in your `done` what ran. Never open the "Settings" or "Task" controls.
+Tools. Only when the task names one (its "Tool" section); the menu is the "Upload and tools" button left of the
+prompt box, its items are the menu's checkboxes (checked = on for this chat) and "More uploads" (Import Code is there).
+Turn a tool on by its visible label, read the snapshot, and check it is checked before you submit. Import Code: in
+"More uploads" choose Import Code, paste the repository address the task gives, and wait for it to import (a large
+repository takes a while; a snapshot shows its progress); if the import fails, say so in your `done`. The file tools
+(image, video, music): once the file is ready, save it (a `browse screenshot` of the element, or an `eval`
+that reads the media's address), under the out folder the task names; if a save fails, leave the file in the app and
+give its chat address. Canvas is text: its document (Share & export, Copy Contents) is the answer. Not yet live-checked on the user's Chrome: a save method that fails is a recipe fix, not a
+reason to guess.
+
 4. **Prompt.** Put the prompt file's text in the prompt box with the shell CLI so it never enters your context:
    `browse fill <ref of the prompt box> "$(cat <prompt file>)" --tab <tab>`. A prompt file over about 30 KB, or a
    diff: attach the file instead ("+" menu, upload files; `browse upload --tab <tab> <file input> <file>`) and type
    "Answer the request in the attached file." Never open Gemini's app connections (Google Workspace, Gmail, Drive,
    Maps and the rest) and never write an `@` mention: the courier sends the prompt file and nothing else.
 5. **Deep Research.** From the "+"/tools menu choose "Deep Research", submit, then wait for the research plan and click
-   "Start research" without editing the plan (unless the task asks for it). It runs 5 to 10 minutes: declare the wait
-   (COURIER.md), and each check is one `browse wait_for --text "Open" --tab <tab> --timeout 5000` or a snapshot. The
-   finished report opens in a Canvas panel ("Open" on the chat's message).
+   "Start research" without editing the plan (unless the task asks for it). It runs 5 to 10 minutes: poll in
+   this turn, never by ending it (COURIER.md, "Wait in your own turn"): `browse wait_for --text "Open" --tab <tab>
+   --timeout 240000`, repeated until the report is there or 45 minutes have passed. The finished report opens in a
+   Canvas panel ("Open" on the chat's message).
 6. **Chat answer.** Submit with `browse press Enter --tab <tab>` and wait until the stop control is gone and the
    response has its copy and share actions (`browse wait_for --tab <tab> --text "Copy" --timeout 120000`, then a
    snapshot to confirm the answer ended).

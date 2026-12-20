@@ -37,6 +37,7 @@ public  final class AskRequest extends
     author_ = "";
     webapp_ = "";
     job_ = "";
+    tool_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -2031,6 +2032,83 @@ public  final class AskRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     job_ = value.toStringUtf8();
+
+  }
+
+  public static final int TOOL_FIELD_NUMBER = 31;
+  private java.lang.String tool_;
+  /**
+   * <pre>
+   * With `webapp`: one of the site's own tools (its recipe's `tools`, `mesh webapps` lists them): `import-code` (the repo
+   * of the run, when allowed), `search`, `canvas`, `image`, `video`, `music`, or `deep-research` (the same as
+   * `deep_research`). Empty: a chat answer. A tool the app does not offer falls back, and the response says why.
+   * </pre>
+   *
+   * <code>string tool = 31 [json_name = "tool"];</code>
+   * @return The tool.
+   */
+  @java.lang.Override
+  public java.lang.String getTool() {
+    return tool_;
+  }
+  /**
+   * <pre>
+   * With `webapp`: one of the site's own tools (its recipe's `tools`, `mesh webapps` lists them): `import-code` (the repo
+   * of the run, when allowed), `search`, `canvas`, `image`, `video`, `music`, or `deep-research` (the same as
+   * `deep_research`). Empty: a chat answer. A tool the app does not offer falls back, and the response says why.
+   * </pre>
+   *
+   * <code>string tool = 31 [json_name = "tool"];</code>
+   * @return The bytes for tool.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getToolBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(tool_);
+  }
+  /**
+   * <pre>
+   * With `webapp`: one of the site's own tools (its recipe's `tools`, `mesh webapps` lists them): `import-code` (the repo
+   * of the run, when allowed), `search`, `canvas`, `image`, `video`, `music`, or `deep-research` (the same as
+   * `deep_research`). Empty: a chat answer. A tool the app does not offer falls back, and the response says why.
+   * </pre>
+   *
+   * <code>string tool = 31 [json_name = "tool"];</code>
+   * @param value The tool to set.
+   */
+  private void setTool(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    tool_ = value;
+  }
+  /**
+   * <pre>
+   * With `webapp`: one of the site's own tools (its recipe's `tools`, `mesh webapps` lists them): `import-code` (the repo
+   * of the run, when allowed), `search`, `canvas`, `image`, `video`, `music`, or `deep-research` (the same as
+   * `deep_research`). Empty: a chat answer. A tool the app does not offer falls back, and the response says why.
+   * </pre>
+   *
+   * <code>string tool = 31 [json_name = "tool"];</code>
+   */
+  private void clearTool() {
+
+    tool_ = getDefaultInstance().getTool();
+  }
+  /**
+   * <pre>
+   * With `webapp`: one of the site's own tools (its recipe's `tools`, `mesh webapps` lists them): `import-code` (the repo
+   * of the run, when allowed), `search`, `canvas`, `image`, `video`, `music`, or `deep-research` (the same as
+   * `deep_research`). Empty: a chat answer. A tool the app does not offer falls back, and the response says why.
+   * </pre>
+   *
+   * <code>string tool = 31 [json_name = "tool"];</code>
+   * @param value The bytes for tool to set.
+   */
+  private void setToolBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    tool_ = value.toStringUtf8();
 
   }
 
@@ -4181,6 +4259,85 @@ public  final class AskRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * With `webapp`: one of the site's own tools (its recipe's `tools`, `mesh webapps` lists them): `import-code` (the repo
+     * of the run, when allowed), `search`, `canvas`, `image`, `video`, `music`, or `deep-research` (the same as
+     * `deep_research`). Empty: a chat answer. A tool the app does not offer falls back, and the response says why.
+     * </pre>
+     *
+     * <code>string tool = 31 [json_name = "tool"];</code>
+     * @return The tool.
+     */
+    @java.lang.Override
+    public java.lang.String getTool() {
+      return instance.getTool();
+    }
+    /**
+     * <pre>
+     * With `webapp`: one of the site's own tools (its recipe's `tools`, `mesh webapps` lists them): `import-code` (the repo
+     * of the run, when allowed), `search`, `canvas`, `image`, `video`, `music`, or `deep-research` (the same as
+     * `deep_research`). Empty: a chat answer. A tool the app does not offer falls back, and the response says why.
+     * </pre>
+     *
+     * <code>string tool = 31 [json_name = "tool"];</code>
+     * @return The bytes for tool.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getToolBytes() {
+      return instance.getToolBytes();
+    }
+    /**
+     * <pre>
+     * With `webapp`: one of the site's own tools (its recipe's `tools`, `mesh webapps` lists them): `import-code` (the repo
+     * of the run, when allowed), `search`, `canvas`, `image`, `video`, `music`, or `deep-research` (the same as
+     * `deep_research`). Empty: a chat answer. A tool the app does not offer falls back, and the response says why.
+     * </pre>
+     *
+     * <code>string tool = 31 [json_name = "tool"];</code>
+     * @param value The tool to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTool(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setTool(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * With `webapp`: one of the site's own tools (its recipe's `tools`, `mesh webapps` lists them): `import-code` (the repo
+     * of the run, when allowed), `search`, `canvas`, `image`, `video`, `music`, or `deep-research` (the same as
+     * `deep_research`). Empty: a chat answer. A tool the app does not offer falls back, and the response says why.
+     * </pre>
+     *
+     * <code>string tool = 31 [json_name = "tool"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearTool() {
+      copyOnWrite();
+      instance.clearTool();
+      return this;
+    }
+    /**
+     * <pre>
+     * With `webapp`: one of the site's own tools (its recipe's `tools`, `mesh webapps` lists them): `import-code` (the repo
+     * of the run, when allowed), `search`, `canvas`, `image`, `video`, `music`, or `deep-research` (the same as
+     * `deep_research`). Empty: a chat answer. A tool the app does not offer falls back, and the response says why.
+     * </pre>
+     *
+     * <code>string tool = 31 [json_name = "tool"];</code>
+     * @param value The bytes for tool to set.
+     * @return This builder for chaining.
+     */
+    public Builder setToolBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setToolBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.AskRequest)
   }
   @java.lang.Override
@@ -4228,13 +4385,15 @@ public  final class AskRequest extends
             "webapp_",
             "deepResearch_",
             "job_",
+            "tool_",
           };
           java.lang.String info =
-              "\u0000\u001e\u0000\u0001\u0001\u001e\u001e\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u001f\u0000\u0001\u0001\u001f\u001f\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
               "\u0208\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208" +
               "\n\u0208\u000b\u0208\f\u0208\r\u0208\u000e\u0208\u000f\u0007\u0010\u0004\u0011\u021a" +
               "\u0012\u0007\u0013\u0007\u0014\u0208\u0015\u0208\u0016\u0007\u0017\u0208\u0018\u0208" +
-              "\u0019\u0007\u001a\u0208\u001b\u0208\u001c\u0208\u001d\u0007\u001e\u0208";
+              "\u0019\u0007\u001a\u0208\u001b\u0208\u001c\u0208\u001d\u0007\u001e\u0208\u001f\u0208" +
+              "";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
