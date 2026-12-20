@@ -140,7 +140,7 @@ func (d *Daemon) mergedCatalog(r store.Reader) map[string]settings.CatalogModel 
 			m.Routes[cli] = cur
 		}
 		if len(pin.Webapps) > 0 {
-			merged := make(map[string]settings.CatalogWebapp, len(m.Webapps)+len(pin.Webapps))
+			merged := make(map[string]settings.CatalogWebapp, len(m.Webapps))
 			for site, w := range m.Webapps {
 				merged[site] = w
 			}
