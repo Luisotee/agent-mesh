@@ -25,10 +25,11 @@ reading-messages`, `sending-messages` and `rules`. You do not plan, review or ju
   CLI, and then the turn ends with nothing waiting on it: so long waits run as a shell command in this turn, and a page
   that looks stale is reloaded by the recipe's script rather than waited on.
 - **The app's model is the task's pick.** Your task's "Model and effort" section names the model and effort to choose in the
-  app's picker, with fallbacks; the recipe says where the picker is. Note the user's selection before changing it and put it
-  back after you extract the answer (it is the user's own default). A model the picker lacks: the next fallback, never a
+  app's picker, with fallbacks; the recipe says where the picker is. Set it before you submit the prompt, and read the
+  picker again at submit time: it must show that model and level, and one that does not is a fallback (the next in the
+  order) or a failure, said in your `done`. A model the picker lacks: the next fallback, never a
   failure. One model's limit reached: `mesh webapp-hold --site <site> --model <label> --until <time>`, then the next model.
-  Say in your `done` which model and effort ran.
+  Say in your `done` what the picker showed when you submitted (and what you fell back from).
 - **A tool the task names.** Your task's "Tool" section says which of the app's own tools to use and why. Turn it on the
   way the recipe's Tools step says, and check it is on before you send. A file the app makes is saved under the out folder
   the task names, and every saved path (absolute) goes in your `done`. A tool the menu lacks, or a text tool that fails

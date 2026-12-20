@@ -71,17 +71,17 @@ written (December 2026).
 2. **Limit.** If the page shows any of this recipe's `limit_text` (or says the limit is reached), do not retry: hold the
    site until the time the page names (else the default hold) and `failed`.
 3. **Model and effort.** Your task's "Model and effort" section says which model and thinking level to use; follow it.
-   The picker is the button named "Open mode picker, currently <model> <level>" (to the right of the prompt box). Read
-   that name first: it is the user's selection, and you put it back afterwards (the app may keep the last choice for
-   new chats, so restoring is not optional). Its menu lists the models as radio items (written December 2026:
+   The picker is the button named "Open mode picker, currently <model> <level>" (to the right of the prompt box). Its
+   menu lists the models as radio items (written December 2026:
    "Auto", "Helium", "Neon", "Carbon"; the label to match is the model name inside the item's text) and a "Thinking
    level" item that opens "Low", "Medium" and "High". Click the wanted model, then open "Thinking level" and click the
    level (the nearest one if the task names an effort the picker lacks: `low`→Low, `medium`→Medium,
    `high`/`xhigh`/`max`→High). A model the menu lacks or shows disabled: the task's next fallback. If the page says
    one model's limit is reached, run `mesh webapp-hold --site gemini --model <label> --until <time the page names> --why
    "<its words>"` and take the next; hold the site (step 2) only when every entry is out. The same pick applies to a
-   Deep Research run (step 5). When the answer is extracted, reopen the picker and restore the model and level you
-   noted, then say in your `done` what ran. Never open the "Settings" or "Task" controls.
+   Deep Research run (step 5). Before you submit, read the picker's name again: it must show the model and level you
+   chose; one that does not is a fallback (the next in the task's order) or a failure, said in your `done`, which says
+   what the picker showed when you submitted. Never open the "Settings" or "Task" controls.
 Tools. Only when the task names one (its "Tool" section); the menu is the "Upload and tools" button left of the
 prompt box, its items are the menu's checkboxes (checked = on for this chat) and "More uploads" (Import Code is there).
 Turn a tool on by its visible label, read the snapshot, and check it is checked before you submit. Import Code, live

@@ -186,12 +186,12 @@ func webappCost(cr costRules, price *settings.CatalogPrice, fee float64, label s
 }
 
 // webappPickText is the courier's instruction for a pick: what to choose in the picker, what to fall back to, and the
-// rule that the user's own selection is put back afterwards.
+// rule that the pick is checked again at submit time.
 func webappPickText(w *webappRecipe, picks []webappChoice) string {
 	var b strings.Builder
 	b.WriteString("\n\n## Model and effort\n\n")
 	if len(picks) == 0 {
-		b.WriteString("agent-mesh names no model for this job: leave the app's own selection as it is. ")
+		b.WriteString("agent-mesh names no model for this job: leave the app's own selection as it is, and say in your `done` what the picker showed when you submitted. ")
 	} else {
 		first := picks[0]
 		fmt.Fprintf(&b, "Choose **%s** in the app's model picker with effort/thinking **%s** (the closest level the picker offers; none offered: leave it). ", first.Label, first.Effort)
@@ -208,8 +208,8 @@ func webappPickText(w *webappRecipe, picks []webappChoice) string {
 		} else {
 			b.WriteString("When the picker does not offer it, keep the app's own selection. ")
 		}
+		b.WriteString("Set it before you submit the prompt, and read the picker again at submit time: it must show that model and level, and one that does not is a fallback (the next in the order) or a failure, said in your `done`. " +
+			"Say in your `done` what the picker showed when you submitted (and what you fell back from).")
 	}
-	b.WriteString("Before changing anything note the current selection; after the answer is extracted put it back if the app does not keep the choice per chat. " +
-		"Say in your `done` which model and effort ran (and what you fell back from).")
 	return b.String()
 }
