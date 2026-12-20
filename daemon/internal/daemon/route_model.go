@@ -533,10 +533,13 @@ func pinCarryOf(ctx context.Context) (pinCarry, bool) {
 	return p, ok
 }
 
+// userActorName is the pin_by a device's naming records: the user's own, never an agent's.
+const userActorName = "the user"
+
 // actorName is who a hand pick is recorded as coming from: the agent's name, or the user for a device.
 func actorName(actor *v1.Actor) string {
 	if actor == nil || !IsAgent(actor.Class) {
-		return "the user"
+		return userActorName
 	}
 	return orDefault(actor.Name, actor.Id)
 }
@@ -557,10 +560,15 @@ func handPickWhy(ctx context.Context, actor *v1.Actor, what, why string, picked 
 // namedModel reports whether an agent runs on a model or CLI its caller named rather than routing picked: a
 // recorded hand pick (`pin_by`), or (an older agent) a named model with no tier or profile behind it. A
 // role-picked asker or researcher (`asker_role` set, its model picked by its role) is routing's pick, never a
-// hand pick, and a tier switch leaves a tier behind it, so neither counts.
+// hand pick, and a tier switch leaves a tier behind it, so neither counts. A root is its own launch — the
+// user's pick, a chain entry, or the CLI's default — and counts only when an agent named it (`pin_by` is an
+// agent's name, never "the user" and never the older-agent fallback).
 func namedModel(a *v1.Agent) bool {
 	if a == nil {
 		return false
+	}
+	if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
+		return a.PinBy != "" && a.PinBy != userActorName
 	}
 	if a.PinBy != "" {
 		return true
