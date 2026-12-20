@@ -100,7 +100,7 @@ func (d *Daemon) webappStartQueued(ctx context.Context, actor *v1.Actor, m *v1.A
 	pk.Tool = nil
 	toolNote := ""
 	if q.Job == "research" {
-		if u, why := d.webappToolFor(ctx, d.store.Read(ctx), w, q.Top, toolSearch); u != nil {
+		if u, why := d.webappToolFor(ctx, d.store.Read(ctx), w, q.Top, toolSearch, ""); u != nil {
 			pk.Tool = u
 		} else {
 			toolNote = why + ": the chat answer went without it"

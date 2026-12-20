@@ -340,7 +340,7 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 				if critique {
 					// A critique is a plain chat: no tool, the same words a CLI asker is given.
 					pk.Job, cbody = "critique", critiquePrefix+"\n\n"+body
-				} else if u, why := d.webappToolFor(ctx, r, w, top, toolSearch); u != nil {
+				} else if u, why := d.webappToolFor(ctx, r, w, top, toolSearch, ""); u != nil {
 					pk.Tool = u
 				} else {
 					toolNote = why + ": the chat answer went without it"
@@ -873,7 +873,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	var earlier []reviewerPick
 	if relay == nil && last != nil && last.Head != pr.Head {
 		for _, mem := range last.Members {
-			if mem.Status != v1.AskMemberStatus_ASK_MEMBER_STATUS_NOT_ASKED {
+			if mem.Status != v1.AskMemberStatus_ASK_MEMBER_STATUS_NOT_ASKED && mem.How != webCourierHow {
 				earlier = append(earlier, newPick(mem.Kind, mem.Model, false))
 			}
 		}
@@ -889,6 +889,15 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 		notes = relay.notes
 	} else if picks, notes, err = d.pickReviewers(r, m.Reviewers, m.Size, m.Tier, author, earlier, top, lean); err != nil {
 		return nil, err
+	}
+	// A web app's courier takes the slot it ranks first for (placeWebSlot), on a default pick only: a named reviewer list
+	// is the caller's own. The round's other slots, and an extra courier when none is placed, are as before.
+	webSlot := -1
+	if relay == nil && since == "" && (m.Reviewers == "" || m.Reviewers == "auto") {
+		if i, p, ok := d.placeWebSlot(ctx, r, actor, top, pr, m.Tier, author, picks); ok {
+			notes = append(notes, fmt.Sprintf("%s takes reviewer %d (%s): its courier reviews the diff in the app", p.Kind, i+1, p.Model))
+			webSlot, picks[i] = i, p
+		}
 	}
 	tags := pickTags(picks)
 	keys := make([]string, len(picks))
@@ -1000,7 +1009,14 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 			return reviewJob{kind: p.Kind, model: p.Model, family: p.Family, pin: p.pinned, fromChain: p.fromChain, tag: tag, pr: pr, top: top, level: level, effort: effort, fallback: p.Effort, job: reviewJobOf(m.Size, tier, relay != nil, false), relay: relay != nil, step: relayStepOf(relay), class: class,
 				tier: tier, profile: p.Profile, body: body, since: since, narrow: narrow, last: reuseFrom, meta: m.Meta}
 		}
-		member, agent, note := d.startReviewer(ctx, actor, job(picks[i], tags[i]))
+		var member *v1.AskMember
+		var agent *v1.Agent
+		var note string
+		if i == webSlot {
+			member, agent, note = d.startSlotCourier(ctx, actor, m.Meta, top, pr, picks[i], m.Size, m.Tier)
+		} else {
+			member, agent, note = d.startReviewer(ctx, actor, job(picks[i], tags[i]))
+		}
 		if agent != nil {
 			return member, agent, note
 		}
@@ -1056,7 +1072,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 			}
 			return d.workerCeiling(r, actor, m.Meta, pr, top, m.Size, relay != nil, false)
 		})
-	if err == nil && relay == nil && since == "" {
+	if err == nil && relay == nil && since == "" && webSlot < 0 {
 		// The web app's reviewer (`webapps.review`), beside the round's: its own `done`, advisory, on the app's own quota.
 		d.autoCourierReview(ctx, actor, m, top, pr, resp.Msg)
 	}

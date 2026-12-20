@@ -303,6 +303,11 @@ func (d *Daemon) collectingRef(r store.Reader, self, to *v1.Agent) (*collectRef,
 // settleReport settles a member by the report it sent: a `done` answers, a `failed`, `plan` or `question`
 // settles it without an answer (a plan or question rings as usual, and its answer too).
 func (d *Daemon) settleReport(tx *store.Tx, c *collectRef, typ v1.MessageType, body string) error {
+	if typ == v1.MessageType_MESSAGE_TYPE_DONE && c.ask.Members[c.idx].How == webCourierHow && answerHasMarker(body, importFailed) {
+		// A slot's courier that could not import the PR's branch is not an answer: it stays pending, and the round's stuck
+		// pass (courierImportFailed) replaces it with the next ranked candidate.
+		return nil
+	}
 	status, line := v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, ""
 	name := strings.ToLower(strings.TrimPrefix(typ.String(), "MESSAGE_TYPE_"))
 	switch typ {

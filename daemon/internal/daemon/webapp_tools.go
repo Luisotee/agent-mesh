@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"fmt"
+	neturl "net/url"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -88,8 +89,9 @@ func (d *Daemon) webappToolHeld(r store.Reader, site, tool string, now time.Time
 
 // webappToolUse is a tool a courier is sent to use: the tool, and for Import Code the repository's clone address.
 type webappToolUse struct {
-	Tool webappTool
-	URL  string
+	Tool   webappTool
+	URL    string
+	Branch bool // the URL is a pull request's branch (a slot's courier), not the default branch
 }
 
 // githubSlugRE is a remote on github.com itself (https, ssh:// or scp form), its owner/name in the first group: a host
@@ -118,31 +120,36 @@ func (d *Daemon) repoPublic(ctx context.Context, slug string) bool {
 }
 
 // importCodeFor decides whether a courier imports top's repository (the app's Import Code tool). A public repository is
-// always allowed: nothing private leaves. A private one is allowed only when the site does not train on what it is sent
-// (`webapps.training_off` says so) and `webapps.no_import` does not list the repository. It returns the clone address to
-// give the courier, or why not (the courier then does without the tool, and the response says why).
-func (d *Daemon) importCodeFor(ctx context.Context, r store.Reader, w *webappRecipe, top string) (url, why string) {
+// always allowed: nothing private leaves. A private one goes to a site that may train on it only when the user accepted
+// that (`models.training` accept or accept_all; `unanswered` and `avoid` keep it home). `repos.no_free_models` lists the
+// repositories kept from every model that trains, public or not. It returns the clone address to give the courier, or why
+// not (the courier then does without the tool, and the response says why). A branch names the pull request's branch to
+// import (a `tree/<branch>` URL) instead of the repository's default branch.
+func (d *Daemon) importCodeFor(ctx context.Context, r store.Reader, w *webappRecipe, top, branch string) (url, why string) {
 	slug := d.githubRepoOf(ctx, top)
 	if slug == "" {
 		return "", "the run's repository has no GitHub `origin` to import"
 	}
+	if off := d.freeModelsOff(r, top); off != "" {
+		return "", fmt.Sprintf("%s keeps its code from models that train (`repos.no_free_models` lists %s)", w.Label, off)
+	}
+	if !d.repoPublic(ctx, slug) && d.webappTrains(r, w) && !d.trainingAccept(r) {
+		return "", fmt.Sprintf("%s may keep or train on what it is sent and %s is private (`models.training` is not accept)", w.Label, slug)
+	}
 	url = "https://github.com/" + slug
-	if d.repoPublic(ctx, slug) {
-		return url, ""
-	}
-	if d.webappTrains(r, w) {
-		return "", fmt.Sprintf("%s may keep or train on what it is sent and %s is private (`webapps.training_off` says it does not)", w.Label, slug)
-	}
-	list, _ := d.settingStrings(r, "webapps.no_import")
-	if listed := repoListedIn(list, top); listed != "" {
-		return "", fmt.Sprintf("%s is in `webapps.no_import`", listed)
+	if branch != "" {
+		parts := strings.Split(branch, "/")
+		for i, p := range parts {
+			parts[i] = neturl.PathEscape(p)
+		}
+		url += "/tree/" + strings.Join(parts, "/")
 	}
 	return url, ""
 }
 
 // webappToolFor resolves a caller's tool for a site: the recipe's tool, held or not offered (why says so), and for
 // Import Code the repository's gate. A tool the courier cannot use comes back with why set and no use.
-func (d *Daemon) webappToolFor(ctx context.Context, r store.Reader, w *webappRecipe, top, name string) (*webappToolUse, string) {
+func (d *Daemon) webappToolFor(ctx context.Context, r store.Reader, w *webappRecipe, top, name, branch string) (*webappToolUse, string) {
 	t, ok := w.tool(name)
 	if !ok {
 		return nil, fmt.Sprintf("%s offers no tool %q (its tools: %s)", w.Label, name, w.toolNames())
@@ -152,11 +159,12 @@ func (d *Daemon) webappToolFor(ctx context.Context, r store.Reader, w *webappRec
 	}
 	use := &webappToolUse{Tool: t}
 	if name == toolImportCode {
-		url, why := d.importCodeFor(ctx, r, w, top)
+		url, why := d.importCodeFor(ctx, r, w, top, branch)
 		if why != "" {
 			return nil, "import-code not used: " + why
 		}
 		use.URL = url
+		use.Branch = branch != ""
 	}
 	return use, ""
 }
@@ -169,7 +177,9 @@ func (w *webappRecipe) toolLine(use *webappToolUse, outDir string) string {
 	}
 	t := use.Tool
 	s := "\n\n## Tool: " + t.Label + "\n\nUse the " + w.Label + " tool `" + t.Label + "` for this task: " + t.Use + ". Turn it on the way the recipe's Tools step says. "
-	if use.URL != "" {
+	if use.URL != "" && use.Branch {
+		s += "Import Code takes the pull request's branch: `" + use.URL + "`. If that import fails, send only `" + importFailed + " <why>` as your answer, and say nothing else. "
+	} else if use.URL != "" {
 		s += "Import Code takes this repository (its default branch): `" + use.URL + "`. "
 	}
 	if t.Returns == "file" {

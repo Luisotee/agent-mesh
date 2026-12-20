@@ -20,8 +20,7 @@ The first-run setup agent offers it on a host with a Google AI Pro or Ultra plan
    account: your own tabs stay untouched. Install the browse extension in that profile (`browse pair` prints a code to
    enter in its Options) and run `browse pair --list` for the browser's id.
 2. `mesh set --key webapps.browser --value <that id>`, then `mesh set --key webapps.sites --value '["gemini"]'`.
-3. In the Gemini app, set Gemini Apps Activity off if you want chats kept and trained on no more, and tell the mesh:
-   `mesh set --key webapps.training_off --value '["gemini"]'`.
+3. In the Gemini app, set Gemini Apps Activity off if you want chats kept and trained on no more. The mesh reads `models.training`: `avoid` keeps every training site out of every ask; repos listed in `repos.no_free_models` keep their code from every model that trains, web apps included.
 
 `mesh webapps` shows each site, whether it is on, its hold and its couriers.
 
@@ -30,8 +29,10 @@ The first-run setup agent offers it on a host with a Google AI Pro or Ultra plan
 Once a site is on, a root or worker is told at its first message (and a root reads it in `mesh brief`): `mesh ask
 --webapp gemini --body @file` for a second opinion on a plan, a design or a diff, and `--deep-research` for a cited
 report in about 25 to 40 minutes, its charts as image files beside the text. It runs while the agent works; the answer is the courier's `done` (page text, advisory).
-`mesh ask --review <PR> --webapp gemini` asks for a courier's review alone, and an outside review round, or a single
-reviewer's first look at a PR, adds one by itself (`webapps.review`, on): a Gemini review of the whole diff in its prompt (up to 100 KB; the
+`mesh ask --review <PR> --webapp gemini` asks for a courier's review alone. A review round gives the app a slot when it ranks
+first for one (its review rating, ties to the app, which has its own quota): the courier takes the weakest CLI reviewer's
+place (`webapps.review`, on). A single reviewer's first look at a PR, or a round where no app wins a slot, adds the courier
+as an extra reviewer (`webapps.review`): a Gemini review of the whole diff in its prompt (up to 100 KB; the
 app's Import Code, when allowed, is only extra context), as a separate message. In a round, or on a single reviewer's
 first look, the courier is a pending member of that review, so its author records a verdict on its findings like any
 reviewer's (`mesh verdict --reviewer <courier>`); a solely asked courier (`--review --webapp`) keeps no record to judge.
@@ -63,9 +64,8 @@ Nothing about a site reaches an agent's context while it is off.
 The app's limit is a pool like any other. A courier that reads the page's limit message records a hold on the site
 (`mesh webapp-hold`; the page's words are shown by `mesh webapps`, a hold is at most a week, 5 hours when the page names no
 reset), and a courier that finds no browser connected (the PC is off, Chrome closed) holds it for ten minutes. A held
-site, a repo kept from sites that train (`repos.no_free_models`; `models.training` `avoid` for a site not in
-`webapps.training_off`) or a site's own cap (`webapps.parallel`, when set) full make the ask **fall back** for `frugal` and `urgent`: a question goes to a
-researcher, a review round has no extra reviewer, and the response says why. The user is never locked out.
+site, a repo kept from models that train (`repos.no_free_models`) or a training site under `models.training` `avoid`, or a site's own cap (`webapps.parallel`, when set) full make the ask **fall back** for `frugal` and `urgent`: a question goes to a
+researcher, a round gives the app no slot, and a single reviewer's first look gets no extra courier; the response says why. The user is never locked out.
 
 ## What a courier can reach, and what it never sends
 
@@ -128,10 +128,7 @@ sends the courier to use one. A tool the app or plan does not offer falls back: 
 to a researcher; the response says why. A tool has its own hold (`mesh webapp-hold --site <site> --tool <name>`), so an
 image quota does not close chat. A review round's courier reads the repository too when Import Code is allowed.
 
-**Import Code and privacy.** A public GitHub repository may always be imported (nothing private leaves). A private one is
-imported only where the site does not train on what it is sent (`webapps.training_off` lists the site), and never when
-`webapps.no_import` lists its path. A repository with no GitHub `origin` is not imported. Visibility is read with
-`gh repo view`; when gh cannot tell, the repository counts as private.
+**Import Code and privacy.** A public GitHub repository may always be imported (nothing private leaves). A private one goes to a site that trains only when `models.training` is `accept` or `accept_all` (`unanswered` and `avoid` keep it home). `repos.no_free_models` keeps a listed repository from every model that trains, public or not. A repository with no GitHub `origin` is not imported.
 
 **Files.** A file tool saves its files under the run's `webapps/<slug>/out/` folder, never the repo, and the courier lists
 each path in its `done`. Not yet live-checked on the user's Chrome for image, video or music: the recipe's save

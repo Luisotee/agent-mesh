@@ -46,13 +46,13 @@ func stuckMember(a *v1.Agent, m *v1.AskMember, ask *v1.Ask, after time.Duration,
 		return false
 	}
 	sent := ask.CreatedAt.AsTime()
-	if m.How == "fresh" && a.CreatedAt != nil && a.CreatedAt.AsTime().After(sent) {
+	if (m.How == "fresh" || m.How == webCourierHow) && a.CreatedAt != nil && a.CreatedAt.AsTime().After(sent) {
 		sent = a.CreatedAt.AsTime() // a replacement, spawned later than its ask
 	}
 	if now.Sub(sent) < after {
 		return false
 	}
-	if m.How == "fresh" {
+	if m.How == "fresh" || m.How == webCourierHow {
 		return !a.HadTurn
 	}
 	return a.LastActivity == nil || !a.LastActivity.AsTime().After(ask.CreatedAt.AsTime())
@@ -170,6 +170,8 @@ func (d *Daemon) replaceStuckReviewers(ctx context.Context) {
 			}
 			why, reason := "", ""
 			switch {
+			case m.How == webCourierHow && courierImportFailed(r, ag): // its Import Code of the PR's branch failed: the slot goes on
+				why, reason = "import_failed", "could not import the pull request's branch in the app"
 			case m.Type == "limited": // marked by settleLimitedMember: the limit outlasts the round
 				why, reason = "limited", "was at its usage limit"
 			case m.Type == "exited": // marked by alertAsMember: its process ended with no answer
@@ -316,6 +318,18 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason s
 			pick = picks[i]
 		}
 	}
+	// The web app is a candidate too, rated beside the CLI pick (a tie goes to the app): not on a re-review (its courier
+	// reviews the whole diff) nor a relay's step.
+	web := false
+	if a.RelayStep == 0 && a.Since == "" {
+		taken := map[string]bool{}
+		for _, p := range inRound {
+			taken[p.Family] = true
+		}
+		if best, bl, ok := d.webAppBest(actx, r, actor, a.Repo, pr, a.Tier, author, taken); ok && (pick.Kind == "" || bl >= d.reviewStrength(r, pick.Kind, pick.Model, levelOfTier(a.Tier))) {
+			pick, web = best, true
+		}
+	}
 	if pick.Kind == "" {
 		giveUp() // nothing else to ask: a stuck member waits for the timeout as before
 		return
@@ -325,10 +339,16 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason s
 	if pick.Profile != "" {
 		tier, effort = pick.Tier, pick.Effort // a slot's `@profile` names both
 	}
-	member, agent, _ := d.startReviewer(withCapShared(actx, shared), actor, reviewJob{kind: pick.Kind, model: pick.Model, family: pick.Family, pin: pick.pinned, fromChain: pick.fromChain,
-		tag: pick.Kind + "-2", pr: pr, top: a.Repo, level: level, tier: tier, fallback: effort, job: reviewJobOf(a.Size, tier, a.RelayStep > 0, false), profile: pick.Profile, body: a.Body, relay: a.RelayStep > 0,
-		since: a.Since, narrow: a.Since != "" && narrowSince(ctx, a.Repo, a.Since, pr.Head), // a round on the fix commits stays one
-		meta: &v1.RequestMeta{MutationId: why + ":" + a.Id + ":" + stuckID}})
+	var member *v1.AskMember
+	var agent *v1.Agent
+	if web {
+		member, agent, _ = d.startSlotCourier(withCapShared(actx, shared), actor, &v1.RequestMeta{MutationId: why + ":" + a.Id + ":" + stuckID}, a.Repo, pr, pick, a.Size, a.Tier)
+	} else {
+		member, agent, _ = d.startReviewer(withCapShared(actx, shared), actor, reviewJob{kind: pick.Kind, model: pick.Model, family: pick.Family, pin: pick.pinned, fromChain: pick.fromChain,
+			tag: pick.Kind + "-2", pr: pr, top: a.Repo, level: level, tier: tier, fallback: effort, job: reviewJobOf(a.Size, tier, a.RelayStep > 0, false), profile: pick.Profile, body: a.Body, relay: a.RelayStep > 0,
+			since: a.Since, narrow: a.Since != "" && narrowSince(ctx, a.Repo, a.Since, pr.Head), // a round on the fix commits stays one
+			meta: &v1.RequestMeta{MutationId: why + ":" + a.Id + ":" + stuckID}})
+	}
 	if agent == nil {
 		giveUp()
 		return
