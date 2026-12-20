@@ -267,7 +267,7 @@ func (d *Daemon) reportOwed(r store.Reader, a *v1.Agent, now time.Time, nudgeAft
 	}
 	// Everything since the agent's last task or answer decides: a report, a declared wait, the nudge.
 	var task time.Time
-	var reported, nudged bool
+	var reported, nudged, nudgeDelivered bool
 	var wait, waitUntil, nudgedAt time.Time
 	for _, m := range msgs {
 		if foreignMsg(m) {
@@ -278,19 +278,19 @@ func (d *Daemon) reportOwed(r store.Reader, a *v1.Agent, now time.Time, nudgeAft
 		// `done` no longer covers it: it is nudged, then its parent told, when it never reports on it.
 		case m.ToId == a.Id && (m.Type == v1.MessageType_MESSAGE_TYPE_TASK || m.Type == v1.MessageType_MESSAGE_TYPE_ANSWER ||
 			m.From.GetId() == meshActor.Id && strings.HasPrefix(m.Body, prFeedbackTag)):
-			task, reported, nudged, wait, waitUntil, nudgedAt = m.CreatedAt.AsTime(), false, false, time.Time{}, time.Time{}, time.Time{}
+			task, reported, nudged, nudgeDelivered, wait, waitUntil, nudgedAt = m.CreatedAt.AsTime(), false, false, false, time.Time{}, time.Time{}, time.Time{}
 		case m.From.GetId() == a.Id && m.ToId == a.ParentId && isReport(m.Type):
 			reported = true
 		case m.From.GetId() == a.Id && m.ToId == a.ParentId && m.Type == v1.MessageType_MESSAGE_TYPE_WAIT:
 			// A wait answers an earlier nudge: its next silent wake is a first one again, nudged, not alerted (an
 			// agent that waits on background jobs ends a turn at each job's notification, each time still waiting).
-			wait, nudged, nudgedAt = m.CreatedAt.AsTime(), false, time.Time{}
+			wait, nudged, nudgeDelivered, nudgedAt = m.CreatedAt.AsTime(), false, false, time.Time{}
 			waitUntil = time.Time{}
 			if m.WaitUntil != nil {
 				waitUntil = m.WaitUntil.AsTime()
 			}
 		case m.ToId == a.Id && m.From.GetId() == meshActor.Id && strings.HasPrefix(m.Body, nudgeTag):
-			nudged, nudgedAt = true, m.CreatedAt.AsTime()
+			nudged, nudgedAt, nudgeDelivered = true, m.CreatedAt.AsTime(), m.DeliveredAt != nil
 		}
 	}
 	if task.IsZero() || reported {
@@ -347,8 +347,11 @@ func (d *Daemon) reportOwed(r store.Reader, a *v1.Agent, now time.Time, nudgeAft
 	}
 	if nudged {
 		// Told only when the nudge had its turn and that turn ended the same way: an agent whose doorbell is held
-		// back (a user typing, a state that takes none) has not been given the chance to report yet.
-		if a.LastActivity == nil || !a.LastActivity.AsTime().After(nudgedAt) {
+		// back (a user typing, a state that takes none) has not been given the chance to report yet. One that took
+		// the doorbell and went idle again without a report (it ignored the nudge, so nothing changed after it) is
+		// alerted: a wait that ends in silence must reach the parent.
+		heldBack := !nudgeDelivered && (a.LastActivity == nil || !a.LastActivity.AsTime().After(nudgedAt))
+		if heldBack {
 			return owesNothing, task, nil
 		}
 		return owesAlert, task, nil
