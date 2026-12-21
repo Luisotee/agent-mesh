@@ -1703,13 +1703,13 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	// Last guard: no level a model would silently drop is ever sent (a named effort, a role pick, compaction).
 	// The pick paths fit already and carry their note in pickNote; the guard covers the rest.
 	effortNote := pickNote
-	if implied {
-		effortNote = withNote(effortNote, "planned: the task does not start `Direct task` and the worker plans it first, so it is picked as a planner (as `--plan`); the execution tier is picked at `mesh approve`")
-	}
 	if model != "" && effort != "" {
 		if fitted, note := d.fitEffort(ctx, r, kind, model, effort); note != "" {
 			effort, effortNote = fitted, note
 		}
+	}
+	if implied {
+		effortNote = withNote(effortNote, "planned: the task does not start `Direct task` and the worker plans it first, so it is picked as a planner (as `--plan`); the execution tier is picked at `mesh approve`")
 	}
 	// An OpenCode Go account's key is put on the `opencode-go/…` models and on a Zen free model (`planFree`): anything
 	// else (a paid Zen model, a chain's fallback, the CLI's default) runs on the user's own OpenCode login, and the
