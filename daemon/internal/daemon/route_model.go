@@ -515,6 +515,13 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 	basis = "catalog"
 	standing := func(c routing.Candidate) string {
 		s := fmt.Sprintf("%s, %s", c.Rating, c.Effort)
+		if c.CLI == webappPickCLI { // a web app's two candidates (Deep Research and the chat) share one site name: say which
+			label := "chat"
+			if c.Tool == toolDeepResearch {
+				label = "Deep Research"
+			}
+			s = label + ", " + s
+		}
 		if e := runEffort(c); e != "" && e != c.Effort {
 			s = fmt.Sprintf("%s, %s (catalog %s)", c.Rating, e, c.Effort)
 		}
