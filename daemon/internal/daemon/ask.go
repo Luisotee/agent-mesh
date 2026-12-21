@@ -25,7 +25,6 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/reviewclass"
-	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -1716,23 +1715,21 @@ func (d *Daemon) webappPickAsk(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	case critique:
 		// A critique is a plain chat: no tool, the same words a CLI asker is given.
 		pk.Job, pk.Tier, cbody = "critique", "", critiquePrefix+"\n\n"+body
-	case pick.Tool == toolDeepResearch:
-		u, _ := d.webappToolFor(ctx, r, w, top, toolDeepResearch, "")
-		if u == nil {
-			return d.askFresh(withoutWebApp(ctx), m, body, research) // the walk ranked it, the tool went since: a CLI takes it
-		}
-		pk.Tool, deep = u, true
 	default:
-		if u, why := d.webappToolFor(ctx, r, w, top, toolSearch, ""); u != nil {
-			pk.Tool = u
-		} else {
-			toolNote = why + ": the chat answer went without it"
+		// Deep Research when the walk ranked it and its tool is free; a held or missing one falls to the app's chat
+		// candidate next (the same app, its Search tool), saying why, never to a CLI.
+		if pick.Tool == toolDeepResearch {
+			if u, why := d.webappToolFor(ctx, r, w, top, toolDeepResearch, ""); u != nil {
+				pk.Tool, deep = u, true
+			} else {
+				toolNote = why + ": the chat answer went instead"
+			}
 		}
-		if pick.Level == routing.Strong {
-			if _, ok := w.tool(toolDeepResearch); ok {
-				if u, why := d.webappToolFor(ctx, r, w, top, toolDeepResearch, ""); u == nil {
-					toolNote = why + ": the chat answer went instead"
-				}
+		if !deep {
+			if u, why := d.webappToolFor(ctx, r, w, top, toolSearch, ""); u != nil {
+				pk.Tool = u
+			} else if toolNote == "" {
+				toolNote = why + ": the chat answer went without it"
 			}
 		}
 	}

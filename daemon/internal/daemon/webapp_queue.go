@@ -98,25 +98,26 @@ func (d *Daemon) webappWaitQueued(q store.QueuedAsk, actor *v1.Actor, m *v1.AskR
 	d.webappCLIFallback(ctx, m, q, actor)
 }
 
-// webappStartQueued starts a courier for a queued ask. A routed research ask gets the Search tool as of now: a held tool or
-// a missing one goes without it, and the answer says so.
+// webappStartQueued starts a courier for a queued ask. A queued Deep Research ask whose tool is held or gone as of now falls
+// to the app's chat (its Search tool, or none), saying why; a routed research chat gets Search the same way.
 func (d *Daemon) webappStartQueued(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, q store.QueuedAsk, w *webappRecipe, pk webappPickReq) (*connect.Response[v1.AskResponse], error) {
 	pk.Tool = nil
 	toolNote := ""
 	deep := q.Job == toolDeepResearch
-	switch {
-	case deep:
-		// Deep Research at the strong level, as the walk ranked it: a tool held since the ask queued is a refusal, and the
-		// ask goes to a CLI (webappCLIFallback).
-		u, why := d.webappToolFor(ctx, d.store.Read(ctx), w, q.Top, toolDeepResearch, "")
-		if u == nil {
-			return nil, fmt.Errorf("deep research not started: %s", why)
+	chat := q.Job == "research"
+	if deep {
+		if u, why := d.webappToolFor(ctx, d.store.Read(ctx), w, q.Top, toolDeepResearch, ""); u != nil {
+			pk.Tool, pk.Job, pk.Tier = u, "research", routing.Strong.String()
+			deep = true
+		} else {
+			deep, chat = false, true
+			toolNote = why + ": the chat answer went instead"
 		}
-		pk.Tool, pk.Job, pk.Tier = u, "research", routing.Strong.String()
-	case q.Job == "research":
+	}
+	if chat {
 		if u, why := d.webappToolFor(ctx, d.store.Read(ctx), w, q.Top, toolSearch, ""); u != nil {
 			pk.Tool = u
-		} else {
+		} else if toolNote == "" {
 			toolNote = why + ": the chat answer went without it"
 		}
 	}

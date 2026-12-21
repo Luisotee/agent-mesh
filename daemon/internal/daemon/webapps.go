@@ -720,7 +720,19 @@ func (d *Daemon) askWebapp(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 			pickReq.Tier = "strong"
 		}
 	}
-	return d.courierAsk(ctx, actor, m, body, top, w, m.DeepResearch, pickReq, toolNote)
+	deep := m.DeepResearch
+	if !deep && name == "" && pickReq.Job == "research" && strings.EqualFold(pickReq.Tier, "strong") {
+		// A routed strong research is Deep Research by itself: an explicit `--job research --tier strong` takes the same
+		// path. A held tool falls to the app's chat, and the answer says so.
+		if _, ok := w.tool(toolDeepResearch); ok {
+			if u, why := d.webappToolFor(ctx, r, w, top, toolDeepResearch, ""); u != nil {
+				deep, pickReq.Tool = true, u
+			} else {
+				toolNote = why + ": the chat answer went instead"
+			}
+		}
+	}
+	return d.courierAsk(ctx, actor, m, body, top, w, deep, pickReq, toolNote)
 }
 
 // courierAsk starts a site's courier on an ask's prompt and answers the ask with it: its `done` comes to the caller.
