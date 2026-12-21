@@ -61,7 +61,7 @@ func webappModelHold(site, label string) string {
 // webappRank is what a web app pick is ranked for: the kind of work, the tier and review size that set its level, the
 // mode's band and the pace, and what the caller named (a model, an effort).
 type webappRank struct {
-	Job, Tier, Size, Band, Pace, Model, Effort string
+	Job, Tier, Size, Band, Pace, Mode, Model, Effort string // Mode: the run's mode, for its effort step
 }
 
 // webappChoices ranks the catalog models a web app offers (their `webapps` entry for the site) for a kind of work by the
@@ -123,6 +123,9 @@ func (d *Daemon) webappChoices(r store.Reader, w *webappRecipe, rk webappRank) (
 		if eff == "" {
 			eff = "medium"
 		}
+		if goodEnoughJob(catalogEffortJob(kind, level)) && level != routing.Strong {
+			eff = shiftEffort(eff, d.modeEffortStep(r, rk.Mode)) // the mode's step, as a CLI pick of the same work takes
+		}
 		cost, known, note := webappCost(cr, m.Price, fee, label)
 		order := len(orderList) + i
 		if o, ok := orderIndex[key]; ok {
@@ -134,7 +137,11 @@ func (d *Daemon) webappChoices(r store.Reader, w *webappRecipe, rk webappRank) (
 			Prefer: prefer[m.Family], Order: order, Breadth: catalogBreadth(m)})
 	}
 	pace := d.resolvePace(r, rk.Pace)
-	rjob := routing.Job{Kind: kind, Level: level, Strength: strength, Band: rk.Band, NamedOnly: namedOnly, Pace: pace,
+	band := rk.Band
+	if level == routing.Strong {
+		band = "" // a strong pick asks for the strongest fit: no mode band, as a CLI pick (rankedCandidatesWith)
+	}
+	rjob := routing.Job{Kind: kind, Level: level, Strength: strength, Band: band, NamedOnly: namedOnly, Pace: pace,
 		FreeFirst: routing.CostFirst(pace) || d.kindListed(r, "routing.free_first", kind), NarrowFirst: d.kindListed(r, "routing.narrow_first", kind),
 		LevelWorth: d.levelWorth(r)}
 	ranked, notes := routing.Rank(rjob, cands)

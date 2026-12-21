@@ -286,10 +286,10 @@ func (d *Daemon) pickInJobNoteFor(r store.Reader, repo, freeOff, kind, tier, mod
 			if chosen.Model == "" {
 				return "", "", "", "", invalid("%s", d.openCodeNoFreeError())
 			}
-			eff, note := d.jobEffort(context.Background(), r, kind, chosen.Model, job, named, fb, ln.mode)
+			eff, note := d.jobEffortAt(context.Background(), r, kind, chosen.Model, job, d.levelOfRoute(r, kind, tier), named, fb, "", ln.mode)
 			return chosen.Model, eff, chosen.Account, withNote(note, d.skippedHoldNote(r, kind, expanded, chosen.Model, job)), nil
 		}
-		eff, note := d.jobEffort(context.Background(), r, kind, model, job, effNamed, fb, ln.mode)
+		eff, note := d.jobEffortAt(context.Background(), r, kind, model, job, d.levelOfRoute(r, kind, tier), effNamed, fb, "", ln.mode)
 		// agy: a named model no account here lists at the effort it launches at is refused now, not at launch (`no agy
 		// model matches`); an account whose listing is not cached yet is not counted against it. A pinned account that
 		// does not list it is refused there too, since the pin cannot move.
@@ -367,7 +367,7 @@ func (d *Daemon) pickInJobNoteFor(r store.Reader, repo, freeOff, kind, tier, mod
 	if pace == routing.PacePatient && d.isLocal(kind, chosen.Model) {
 		d.patientWait.Delete(ln.run) // the run took the slot it waited for
 	}
-	eff, note := d.jobEffortCat(context.Background(), r, kind, chosen.Model, job, named, fb, chainEfforts[chosen.Model], ln.mode)
+	eff, note := d.jobEffortAt(context.Background(), r, kind, chosen.Model, job, d.levelOfRoute(r, kind, tier), named, fb, chainEfforts[chosen.Model], ln.mode)
 	if ln.pace == routing.PaceUrgent {
 		if est := d.speedEstimate(kind, chosen.Model, catKind, levelOfTier(tier).String()); est.haveB {
 			note = withNote(note, "urgent pace: "+chosen.Model+" "+est.text(catKind, false))
@@ -1368,6 +1368,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 					return err
 				}
 			}
+			a.Job = switchJob(a, m.Tier)
 			if model, effort, account, err = d.pickForJobOn(tx.Reader, a, m.Tier, "", m.Effort, revFb, a.Name, a.Job, pickPin); err != nil {
 				return err
 			}
@@ -1391,6 +1392,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 					return err
 				}
 			}
+			a.Job = switchJob(a, row.Tier)
 			if model, effort, account, err = d.pickForJobOn(tx.Reader, a, key, "", m.Effort, revFb, a.Name, a.Job, pickPin); err != nil {
 				return err
 			}
@@ -1437,7 +1439,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 				if m.Effort != "" {
 					effort, _ = d.jobEffort(ctx, tx.Reader, a.Kind, model, a.Job, m.Effort, "", swMode)
 				} else {
-					effort = d.effortForModelMode(ctx, tx.Reader, a.Kind, model, a.Job, effort, swMode)
+					effort = d.effortForAgent(ctx, tx.Reader, a, a.Kind, model, effort, swMode)
 				}
 			} else if m.Effort != "" {
 				effort = m.Effort
@@ -1445,7 +1447,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 				effort = own // an exact id names its effort: the old one would move it to another model
 			} else {
 				// The old model's effort would move onto this one: derive this model's for the agent's job.
-				effort = d.effortForModelMode(ctx, tx.Reader, a.Kind, model, a.Job, effort, swMode)
+				effort = d.effortForAgent(ctx, tx.Reader, a, a.Kind, model, effort, swMode)
 			}
 			// A named model has no chain: `next` from it would go back to the tier's first model.
 			if executing {
@@ -1538,7 +1540,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 		effort, _ = d.fitEffort(ctx, tx.Reader, a.Kind, model, effort)
 		// `next` carries no effort of its own: the new model's effort for this job, never the old model's.
 		if m.Next && m.Effort == "" {
-			effort = d.effortForModelMode(ctx, tx.Reader, a.Kind, model, a.Job, effort, swMode)
+			effort = d.effortForAgent(ctx, tx.Reader, a, a.Kind, model, effort, swMode)
 		}
 		nowProfile := a.Profile
 		if executing {
@@ -2879,6 +2881,24 @@ func agentCatKind(a *v1.Agent) routing.Kind {
 		return roleCatalogKind(askerRole(a.AskerRole))
 	}
 	return catKindOfJob(a.Job, isReviewer(a))
+}
+
+// agentJobKind is the catalog kind an agent's pick for job ranks on: an asker's or researcher's role kind
+// (agentCatKind), else the job's own, so a switch or limit move ranks the work the agent does as its spawn did.
+func agentJobKind(a *v1.Agent, job string) routing.Kind {
+	if a.Role == v1.AgentRole_AGENT_ROLE_ASKER || a.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
+		return agentCatKind(a)
+	}
+	return catKindOfJob(job, isReviewer(a))
+}
+
+// switchJob is the `models.efforts` job a worker runs after a switch to tier: a build moves to trivial on the
+// light tier and back on any other; a plan, UI work, a review or an asker's research keeps its job.
+func switchJob(a *v1.Agent, tier string) string {
+	if a.Role != v1.AgentRole_AGENT_ROLE_WORKER || (a.Job != "build" && a.Job != "trivial") {
+		return a.Job
+	}
+	return effortJobOf("worker", false, tier, false, "")
 }
 
 // agentTierChain is the chain an agent walks on a tier: ranked for its own job (agentCatKind) and its run's mode

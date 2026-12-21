@@ -639,9 +639,12 @@ func (d *Daemon) rankedCandidatesWith(ctx context.Context, r store.Reader, job r
 		job.LevelWorth = d.levelWorth(r)
 	}
 	// The mode's band shapes good-enough picks (never a strength job: no mode touches the lead, planning
-	// or the security pass). A caller that knows the run passes its lean (`leanFor`); here the repo's mode,
-	// else the host's, is what a repo-less rank can see.
-	if job.Band == "" && !job.Strength {
+	// or the security pass), and never a strong one: a strong tier asks for the strongest fit. A caller that
+	// knows the run passes its lean (`leanFor`); here the repo's mode, else the host's, is what a repo-less
+	// rank can see.
+	if job.Level == routing.Strong {
+		job.Band = ""
+	} else if job.Band == "" && !job.Strength {
 		if ln.band != "" {
 			job.Band = ln.band
 		} else {
@@ -655,10 +658,47 @@ func (d *Daemon) rankedCandidatesWith(ctx context.Context, r store.Reader, job r
 	return ranked, append(notes, rnotes...)
 }
 
+// catalogEffortJob is the `models.efforts` job a pick for a catalog kind of work at a level runs as, the same
+// job a spawn or review of that work gets: build UI work is `build_ui`, light build is `trivial`, a strong review
+// is the risky one (no mode step), a lookup researches as an asker does, and a judge is its own kind.
+func catalogEffortJob(kind routing.Kind, level routing.Level) string {
+	switch kind {
+	case routing.Lead, routing.Plan:
+		return "plan"
+	case routing.BuildUI:
+		return "build_ui"
+	case routing.Build:
+		if level == routing.Light {
+			return "trivial"
+		}
+		return "build"
+	case routing.Review:
+		switch level {
+		case routing.Strong:
+			return "review_risky"
+		case routing.Light:
+			return "review_small"
+		}
+		return "review"
+	case routing.Lookup:
+		return roleEffortJob("asker")
+	case routing.Understand, routing.Research:
+		return "research"
+	}
+	if settings.IsJudgeKind(string(kind)) {
+		return string(kind)
+	}
+	return "build"
+}
+
 // catalogEffortForModel is the catalog cell's effort for model on kind for an effort job
-// (`models.efforts` job names), by the job's preferred size first. "" when the catalog names none.
-func (d *Daemon) catalogEffortForModel(r store.Reader, kind, model, effortJob string) string {
+// (`models.efforts` job names), at the pick's own level first when it has one (`light`, `mid`, `strong`),
+// else by the job's preferred size first. "" when the catalog names none.
+func (d *Daemon) catalogEffortForModel(r store.Reader, kind, model, effortJob, level string) string {
 	catKind, sizes := effortJobCatalog(effortJob)
+	if level != "" {
+		sizes = append([]string{level}, sizes...)
+	}
 	cat := d.catalog(r)
 	for _, m := range cat {
 		rt, ok := m.Routes[kind]

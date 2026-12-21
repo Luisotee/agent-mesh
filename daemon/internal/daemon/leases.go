@@ -893,7 +893,12 @@ func (d *Daemon) leaseSpawnKind(r store.Reader, runID string, m *v1.SpawnAgentRe
 		kind = row.Kind
 	}
 	if kind == "" {
-		k2, derr := d.defaultKindForJob(r, runID, m.Repo, m.Model, spawnJobOf(roleEnvName(m.Role), m.Plan), m.Tier, m.ExecTier)
+		role := m.Role
+		if role == v1.AgentRole_AGENT_ROLE_UNSPECIFIED {
+			role = v1.AgentRole_AGENT_ROLE_WORKER
+		}
+		plan := m.Plan || impliedPlan(context.Background(), role, m) // the CLI its spawn will pick (SpawnAgent: a lead's spawn, as any forwarded here)
+		k2, derr := d.defaultKindForJob(r, runID, m.Repo, m.Model, spawnCLIJob(role, plan, m.Ui), m.Tier, m.ExecTier)
 		if derr != nil {
 			return "", derr.Error()
 		}

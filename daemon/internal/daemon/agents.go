@@ -1322,6 +1322,33 @@ func plainSlug(r store.Reader, repo, slug string) (string, error) {
 	}
 }
 
+// impliedPlan reports whether a worker spawn whose caller did not ask for a plan phase gets one anyway: its task
+// is a change task (not `Direct task`, not read-only), which the worker card has it plan first, so it is picked
+// and runs as a planner (job `plan`, the deny list) rather than planning on a model picked to build. A named
+// model or effort covers the whole task (no plan phase); a successor's or the daemon's own spawn says its phase.
+// Only an agent's spawn (a lead's) is implied planned: the caller checks that, since the user's own spawn from an
+// app or the CLI runs the task as typed.
+func impliedPlan(ctx context.Context, role v1.AgentRole, m *v1.SpawnAgentRequest) bool {
+	task := strings.TrimSpace(m.Task)
+	if role != v1.AgentRole_AGENT_ROLE_WORKER || m.Plan || task == "" || m.Model != "" || m.Effort != "" {
+		return false
+	}
+	if ctx.Value(successorCtxKey{}) != nil || ctx.Value(daemonPickCtxKey{}) != nil {
+		return false
+	}
+	return !isDirectTask(task) && !isReadOnlyTask(task)
+}
+
+// spawnCLIJob is the job a spawn's CLI is chosen for when it names none: its plan phase's when it has one, UI work's
+// for a `--ui` build (the CLI whose build_ui pick is best, as its model is then ranked), else its role's.
+func spawnCLIJob(role v1.AgentRole, plan, ui bool) string {
+	job := spawnJobOf(roleEnvName(role), plan)
+	if job == "build" && ui {
+		job = "build_ui"
+	}
+	return job
+}
+
 // SpawnAgent starts an agent in a new worktree of a repo, in a terminal of the host.
 func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAgentRequest]) (*connect.Response[v1.SpawnAgentResponse], error) {
 	actor := auth.ActorFrom(ctx)
@@ -1333,6 +1360,10 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	}
 	if !mayStart(actor.Class, role) {
 		return nil, denied("%s may not start a %s", actor.Class, role)
+	}
+	implied := IsAgent(actor.Class) && impliedPlan(ctx, role, m)
+	if implied {
+		m.Plan = true
 	}
 	// An agent naming the CLI or model routing would pick says why (a device, the user's own naming, needs
 	// none), checked here before a paired-host spawn is delegated, so the rule is the same on both hosts.
@@ -1453,7 +1484,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		if IsAgent(actor.Class) && runID == "" {
 			runID = actor.RunId
 		}
-		defJob := spawnJobOf(roleEnvName(role), m.Plan)
+		defJob := spawnCLIJob(role, m.Plan, m.Ui)
 		if role == v1.AgentRole_AGENT_ROLE_ASKER {
 			defJob = roleDefaultJob(askerRole(m.AskerRole))
 		} else if role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
@@ -1678,6 +1709,9 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		if fitted, note := d.fitEffort(ctx, r, kind, model, effort); note != "" {
 			effort, effortNote = fitted, note
 		}
+	}
+	if implied {
+		effortNote = withNote(effortNote, "planned: the task does not start `Direct task` and the worker plans it first, so it is picked as a planner (as `--plan`); the execution tier is picked at `mesh approve`")
 	}
 	// An OpenCode Go account's key is put on the `opencode-go/…` models and on a Zen free model (`planFree`): anything
 	// else (a paid Zen model, a chain's fallback, the CLI's default) runs on the user's own OpenCode login, and the

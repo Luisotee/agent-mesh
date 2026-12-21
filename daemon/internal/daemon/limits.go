@@ -1311,7 +1311,7 @@ func (d *Daemon) moveIdle(ctx context.Context, agentID, reason, why string, due 
 			return err
 		}
 		mode, _ := d.modeFor(tx.Reader, a.RunId, a.Repo)
-		effort = d.effortForModelMode(ctx, tx.Reader, a.Kind, next.Model, a.Job, effort, mode)
+		effort = d.effortForAgent(ctx, tx.Reader, a, a.Kind, next.Model, effort, mode)
 		a.Account = next.Account
 		if _, err := requestReopen(tx, a, next.Model, effort, deny, why, "automatic: "+reason); err != nil {
 			return err
@@ -1533,7 +1533,7 @@ func (d *Daemon) settleLimitTx(ctx context.Context, agentID, auto string) (cross
 			account = next.Account
 			model = next.Model
 			mode, _ := d.modeFor(tx.Reader, a.RunId, a.Repo)
-			effort = d.effortForModelMode(ctx, tx.Reader, a.Kind, next.Model, a.Job, effort, mode)
+			effort = d.effortForAgent(ctx, tx.Reader, a, a.Kind, next.Model, effort, mode)
 		case held.IsZero():
 			// Back on the model it had: not when that is a free one and its repo has since been set against them
 			// (freemodels.go). It stays at its limit, and its parent is told once why, and what to do.
@@ -1771,7 +1771,7 @@ func (d *Daemon) nextAfterUnavailable(r store.Reader, a *v1.Agent, model, effort
 	reviewer := isReviewer(a)
 	slotFirst := d.agentPatient(r, a)
 	chain, tierEffort, _, err := d.pickChainEfforts(r, a.Repo, d.freeModelsOff(r, a.Repo), a.Kind, "strong", reviewer,
-		a.Job, d.leanFor(r, a.RunId, a.Repo), catKindOfJob(a.Job, reviewer))
+		a.Job, d.leanFor(r, a.RunId, a.Repo), agentJobKind(a, a.Job))
 	if err != nil {
 		return pickOn{}, nil, nil
 	}

@@ -23,7 +23,7 @@ fun sinceText(s: OverviewSince, at: Long?): String {
 }
 
 enum class Mode(val id: String, val label: String, val hint: String) {
-    Economy("economy", "Economy", "The low end of the fitting band, one effort step lower on good-enough work"),
+    Economy("economy", "Economy", "The low end of the fitting band, fewer relay steps on a risky PR"),
     Balanced("balanced", "Balanced", "The fitting band as it comes; the lead judges each task on merit"),
     Quality("quality", "Quality", "The high end of the fitting band"),
 }

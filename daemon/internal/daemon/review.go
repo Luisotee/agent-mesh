@@ -419,8 +419,9 @@ func (d *Daemon) agyAvailableJob(r store.Reader, tier, job, run string) (bool, s
 		effort = e
 	}
 	var why []string
+	mode := d.leanFor(r, run, "").mode // the run's mode and the tier's level, as the slot's pick (reviewerModel) reads them
 	for _, m := range chain {
-		eff := d.effortForModel(context.Background(), r, "agy", m, job, effort)
+		eff, _ := d.jobEffortAt(context.Background(), r, "agy", m, job, d.levelOfRoute(r, "agy", tier), "", effort, "", mode)
 		_, w := d.usableAccount(r, run, "agy", m, eff, true, "")
 		if w == "" {
 			return true, ""

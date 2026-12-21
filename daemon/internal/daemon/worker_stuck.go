@@ -516,7 +516,7 @@ func (d *Daemon) nextEntry(ctx context.Context, r store.Reader, a *v1.Agent, tri
 	if job == "" {
 		job = effortJobOf("worker", a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING, tier, false, "")
 	}
-	rjob := routing.Job{Kind: catKindOfJob(job, false), Level: levelOfTier(tier), Strength: job == "plan", NamedOnly: tier == "top"}
+	rjob := routing.Job{Kind: agentJobKind(a, job), Level: levelOfTier(tier), Strength: job == "plan", NamedOnly: tier == "top"}
 	if tier == "" && !rjob.Strength {
 		rjob.Level = routing.Mid
 	}
@@ -603,7 +603,7 @@ func (d *Daemon) nextEntry(ctx context.Context, r store.Reader, a *v1.Agent, tri
 			skip("held by " + cause)
 			continue
 		}
-		effort, _ := d.fitEffort(ctx, r, c.CLI, chosen.Model, d.effortForModelMode(ctx, r, c.CLI, chosen.Model, job, c.Effort, mode))
+		effort, _ := d.jobEffortAt(ctx, r, c.CLI, chosen.Model, job, rjob.Level.String(), "", "", c.Effort, mode)
 		if !d.planFree(c.CLI, chosen.Model) {
 			if err := d.reserveCheck(r, a.RunId, c.CLI, chosen.Account, chosen.Model, effort, "moving "+a.Name, false); err != nil {
 				skip(err.Error())

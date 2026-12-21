@@ -312,7 +312,7 @@ func (d *Daemon) spawnRemote(ctx context.Context, req *connect.Request[v1.SpawnA
 	res, err := c.Mesh.SpawnAgent(ctx, connect.NewRequest(&v1.SpawnAgentRequest{
 		RunId: link.RunID, Repo: m.Repo, Slug: m.Slug, Role: role, Kind: kind, Model: m.Model, Effort: m.Effort,
 		Base: m.Base, Tier: m.Tier, ExecTier: m.ExecTier, Plan: m.Plan, About: about, Mcp: m.Mcp, Reviews: m.Reviews, Risk: m.Risk, Security: m.Security, Title: capTitle(m.Title),
-		Profile: m.Profile, ExecProfile: m.ExecProfile, Why: forwardWhy, Items: m.Items, Task: m.Task, Meta: m.Meta,
+		Profile: m.Profile, ExecProfile: m.ExecProfile, Why: forwardWhy, Items: m.Items, Task: m.Task, Meta: m.Meta, Ui: m.Ui,
 	}))
 	if err != nil {
 		d.dropLeaseFor(ctx, c, link.RunID, m.Slug, leaseHomeID, lease)
