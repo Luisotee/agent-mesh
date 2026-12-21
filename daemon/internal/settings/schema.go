@@ -80,6 +80,9 @@ type Leaf struct {
 	// Restart marks a leaf the daemon reads only at start.
 	Restart bool
 	Feed    bool
+	// Home marks a leaf only the knowledge home reads (it decides secret approvals and leases): another host's
+	// SetSetting and ResetSetting forward a device's change to the home, and its ListSettings shows the home's value.
+	Home bool
 	// Validate, when set, is an extra check after the type's, for a leaf whose value carries a structure the type
 	// can't express (the profiles in a json leaf). Its error names what is wrong as the type's does.
 	Validate func(any) error
@@ -663,8 +666,8 @@ func DefaultLeaves() []Leaf {
 			Summary: "the older place of the user's own notes on how they work, one Markdown file per user and machine (a leading ~ is the daemon's home). It no longer tells any agent anything: the user's preferences are the `all` scope of their guidance, which the daemon puts into every session's context. The setup agent offers to import the file there, then it can be emptied"},
 		Leaf{Key: "knowledge.home", Label: "Knowledge home", Group: GroupAgents, Type: String, Default: "",
 			Summary: "where the user's knowledge store (their servers and notes: `mesh knowledge`) lives: empty means this host; otherwise the name or id of a paired host (`mesh host list`) that is always on and belongs to the user, which keeps the store for all of their hosts. This host reads and edits it over the host link, and its agents are told of it only when that host's owner marks this host as owned (`mesh host own`). Set by the user or the setup agent, never by another agent on its own (a root's `mesh host add --knowledge-home` waits for the user's yes)"},
-		Leaf{Key: "knowledge.leases", Label: "Knowledge leases", Group: GroupAgents, Type: Bool, Default: true,
-			Summary: "on the home host: whether a worker the user places on a paired host they do not own (not marked owned) may use the knowledge store and secrets through a lease, a token the home mints for that worker alone, which lasts 10 minutes, is renewed while the worker lives and ends at its retire or after 12 hours (`mesh lease-list`, `mesh lease-log`, `mesh lease-revoke`). Off refuses new leases and every call through a live one at once (the record and the relay catch up within 3 minutes)"},
+		Leaf{Key: "knowledge.leases", Label: "Knowledge leases", Group: GroupAgents, Type: Bool, Default: true, Home: true,
+			Summary: "kept on the knowledge home (set from any of your hosts' apps, it is stored there and shown from there): whether a worker the user places on a paired host they do not own (not marked owned) may use the knowledge store and secrets through a lease, a token the home mints for that worker alone, which lasts 10 minutes, is renewed while the worker lives and ends at its retire or after 12 hours (`mesh lease-list`, `mesh lease-log`, `mesh lease-revoke`). Off refuses new leases and every call through a live one at once (the record and the relay catch up within 3 minutes)"},
 		Leaf{Key: "hosts.unreachable_after", Label: "Remote worker unreachable after", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 300.0,
 			Summary: "seconds a paired host may stay unreachable before the workers it runs for a run led here show as unknown and the run's root is told once (and again when the host answers); 0 turns it off"},
 		Leaf{Key: "hosts.outbox_max", Label: "Queued messages per host", Group: GroupAgents, Advanced: true, Type: Int, Default: 1000.0,
@@ -681,8 +684,8 @@ func DefaultLeaves() []Leaf {
 			Summary: "repos (a folder name or an absolute path) whose `mesh offload` commands always run here, such as one that needs this machine's own tools or files"},
 		Leaf{Key: "secrets.run_timeout", Label: "Secret run timeout", Group: GroupAgents, Advanced: true, Type: Seconds, Default: 600.0,
 			Summary: "how long a program run with a secret (`mesh secret run`, on the home host) may take before it is stopped, in seconds"},
-		Leaf{Key: "secrets.leads_approve", Label: "Leads may approve released code for every secret", Group: GroupAgents, Advanced: true, Type: Bool, Default: false,
-			Summary: "whether a run's lead (in the trusted tier) may approve, as you do, a released-code use of any env or file secret: a repo's script run from a clean checkout at a commit on the repo's default branch (`mesh secret request --released`). Off: a lead approves only the secrets you mark \"Leads may approve released code\" (and those it stored itself). Every lead approval is announced and revocable in the Knowledge panel; ssh keys, sudo passwords and uses by an exact path stay yours to approve"},
+		Leaf{Key: "secrets.leads_approve", Label: "Leads may approve released code for every secret", Group: GroupAgents, Advanced: true, Type: Bool, Default: false, Home: true,
+			Summary: "kept on the knowledge home, where secret approvals are decided (set from any of your hosts' apps, it is stored there and shown from there): whether a run's lead (in the trusted tier) may approve, as you do, a released-code use of any env or file secret: a repo's script run from a clean checkout at a commit on the repo's default branch (`mesh secret request --released`). Off: a lead approves only the secrets you mark \"Leads may approve released code\" (and those it stored itself). Every lead approval is announced and revocable in the Knowledge panel; ssh keys, sudo passwords and uses by an exact path stay yours to approve"},
 		Leaf{Key: "secrets.agent_ssh_sock", Label: "Agents keep the ssh agent socket", Group: GroupAgents, Advanced: true, Type: Bool, Default: false,
 			Summary: "whether agents that may not be told the user's secrets (askers, reviewers, free models) keep the user's own ssh agent (`SSH_AUTH_SOCK`) in their environment. Off by default: such an agent could otherwise sign in to every server the user's key reaches. Turn it on only when a free-model worker has to push over ssh; an agent that may use secrets always keeps it"},
 		Leaf{Key: "agents.kinds_off", Label: "CLIs turned off", Group: GroupAgents, Type: Kinds, Default: []any{},
@@ -966,8 +969,10 @@ func DefaultLeaves() []Leaf {
 			Summary: "daemon alerts that need nothing from the lead are stored unread without ringing its doorbell, folded per agent, and come with the next message that rings; five about one agent in ten minutes ring as one actionable alert; false makes every alert ring as before"},
 		Leaf{Key: "delivery.overlap_notes", Label: "Warn live workers who change the same files", Group: GroupDelivery, Advanced: true, Type: Bool, Default: true,
 			Summary: "every 2 minutes, when two live workers of one run change the same files, send each one a `[mesh overlap]` info telling it to settle order with the other (once per pair per task), and give the lead a quiet alert (once per worker per task); false turns it off"},
+		Leaf{Key: "backlog.age", Label: "Hint the lead about held work after", Group: GroupProjects, Advanced: true, Type: Seconds, Default: 14400.0,
+			Summary: "seconds the oldest task held for later (`mesh hold`) in an area waits before the daemon hints the run's lead to start the area or send one of them as a follow-up, so that a batch of two that never reaches `backlog.group_at` is not lost when the run ends; once per area and oldest task; 0 never hints by age"},
 		Leaf{Key: "backlog.group_at", Label: "Hold work until an area has", Group: GroupProjects, Advanced: true, Type: Int, Default: 3.0,
-			Summary: "how many tasks held for later (`mesh hold`) an area (a repo and its group) needs before the daemon hints the run's lead that it is a worker's worth (a worker of that repo reporting done hints too); 0 never hints"},
+			Summary: "how many tasks held for later (`mesh hold`) an area (a repo and its group) needs before the daemon hints the run's lead that it is a worker's worth (a worker of that repo reporting done hints too, and `backlog.age` hints by age); 0 never hints by count"},
 		Leaf{Key: "worktree.include_max_mb", Label: "Most copied into a new worktree", Group: GroupProjects, Advanced: true, Type: Int, Default: 50.0,
 			Summary: "the most, in megabytes, a new worktree gets copied in from the repo's .worktreeinclude list (git-ignored files such as a .env); 0 copies nothing"},
 		Leaf{Key: "editor.command", Label: "Editor command", Group: GroupProjects, Type: String, Default: "code",

@@ -677,6 +677,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 				accounted = now
 				d.accountability(ctx)
 				d.adoptedPass(ctx)
+				d.backlogAgePass(ctx)
 			}
 			if now := d.now(); now.Sub(limited) >= retireEvery && limiting.CompareAndSwap(false, true) {
 				limited = now

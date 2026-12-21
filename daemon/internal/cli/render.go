@@ -56,6 +56,8 @@ var renderers = map[string]struct {
 	"asks":             {func() proto.Message { return &v1.ListAsksResponse{} }, renderAsks},
 	"overview":         {func() proto.Message { return &v1.GetRunOverviewResponse{} }, renderOverview},
 	"backlog":          {func() proto.Message { return &v1.ListBacklogResponse{} }, renderBacklog},
+	"retire":           {func() proto.Message { return &v1.RetireAgentResponse{} }, renderRetire},
+	"stop-run":         {func() proto.Message { return &v1.StopRunResponse{} }, renderStopRun},
 	"schedule-add":     {func() proto.Message { return &v1.CreateScheduleResponse{} }, renderScheduleOne},
 	"schedule-update":  {func() proto.Message { return &v1.UpdateScheduleResponse{} }, renderScheduleOne},
 	"schedule-enable":  {func() proto.Message { return &v1.EnableScheduleResponse{} }, renderScheduleOne},
@@ -1216,6 +1218,32 @@ func defaultLine(kind, model, effort, reason string) string {
 		line += " — " + reason
 	}
 	return line
+}
+
+// renderRetire prints the agent retired, then what it left undone (a warning: nothing was refused).
+func renderRetire(m proto.Message, w io.Writer) {
+	r := m.(*v1.RetireAgentResponse)
+	fmt.Fprintf(w, "retired %s (%s)\n", r.GetAgent().GetName(), enumLower(r.GetAgent().GetState(), "AGENT_STATE_"))
+	printLeftUndone(w, r.GetLeftUndone())
+}
+
+// renderStopRun prints the run stopped, then what the run left undone: held work not started (for the lead to land on
+// the repo's open-work list) and each agent's leftovers.
+func renderStopRun(m proto.Message, w io.Writer) {
+	r := m.(*v1.StopRunResponse)
+	fmt.Fprintf(w, "stopped run %s: %d agent(s) retired\n", r.GetRun().GetId(), len(r.GetRetired()))
+	printLeftUndone(w, r.GetLeftUndone())
+}
+
+// printLeftUndone lists what was left undone, one line each; nothing when there is none.
+func printLeftUndone(w io.Writer, left []string) {
+	if len(left) == 0 {
+		return
+	}
+	fmt.Fprintln(w, "left undone:")
+	for _, l := range left {
+		fmt.Fprintln(w, "  - "+l)
+	}
 }
 
 // renderBacklog prints the work a run holds for later, oldest first: its id, repo and area, the day it was held and

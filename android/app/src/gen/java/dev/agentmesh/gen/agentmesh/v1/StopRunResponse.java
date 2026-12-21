@@ -17,6 +17,7 @@ public  final class StopRunResponse extends
   private StopRunResponse() {
     retired_ = emptyProtobufList();
     worktrees_ = emptyProtobufList();
+    leftUndone_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int RUN_FIELD_NUMBER = 1;
@@ -331,6 +332,144 @@ public  final class StopRunResponse extends
   private void removeWorktrees(int index) {
     ensureWorktreesIsMutable();
     worktrees_.remove(index);
+  }
+
+  public static final int LEFT_UNDONE_FIELD_NUMBER = 4;
+  private com.google.protobuf.Internal.ProtobufList<java.lang.String> leftUndone_;
+  /**
+   * <pre>
+   * What the run leaves undone: its held work not started (`mesh backlog`, to land on the repo's open-work list) and each
+   * stopped agent's leftovers. A warning: the stop is not refused.
+   * </pre>
+   *
+   * <code>repeated string left_undone = 4 [json_name = "leftUndone"];</code>
+   * @return A list containing the leftUndone.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.String> getLeftUndoneList() {
+    return leftUndone_;
+  }
+  /**
+   * <pre>
+   * What the run leaves undone: its held work not started (`mesh backlog`, to land on the repo's open-work list) and each
+   * stopped agent's leftovers. A warning: the stop is not refused.
+   * </pre>
+   *
+   * <code>repeated string left_undone = 4 [json_name = "leftUndone"];</code>
+   * @return The count of leftUndone.
+   */
+  @java.lang.Override
+  public int getLeftUndoneCount() {
+    return leftUndone_.size();
+  }
+  /**
+   * <pre>
+   * What the run leaves undone: its held work not started (`mesh backlog`, to land on the repo's open-work list) and each
+   * stopped agent's leftovers. A warning: the stop is not refused.
+   * </pre>
+   *
+   * <code>repeated string left_undone = 4 [json_name = "leftUndone"];</code>
+   * @param index The index of the element to return.
+   * @return The leftUndone at the given index.
+   */
+  @java.lang.Override
+  public java.lang.String getLeftUndone(int index) {
+    return leftUndone_.get(index);
+  }
+  /**
+   * <pre>
+   * What the run leaves undone: its held work not started (`mesh backlog`, to land on the repo's open-work list) and each
+   * stopped agent's leftovers. A warning: the stop is not refused.
+   * </pre>
+   *
+   * <code>repeated string left_undone = 4 [json_name = "leftUndone"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the leftUndone at the given index.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getLeftUndoneBytes(int index) {
+    return com.google.protobuf.ByteString.copyFromUtf8(
+        leftUndone_.get(index));
+  }
+  private void ensureLeftUndoneIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<java.lang.String> tmp =
+        leftUndone_;  if (!tmp.isModifiable()) {
+      leftUndone_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <pre>
+   * What the run leaves undone: its held work not started (`mesh backlog`, to land on the repo's open-work list) and each
+   * stopped agent's leftovers. A warning: the stop is not refused.
+   * </pre>
+   *
+   * <code>repeated string left_undone = 4 [json_name = "leftUndone"];</code>
+   * @param index The index to set the value at.
+   * @param value The leftUndone to set.
+   */
+  private void setLeftUndone(
+      int index, java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureLeftUndoneIsMutable();
+    leftUndone_.set(index, value);
+  }
+  /**
+   * <pre>
+   * What the run leaves undone: its held work not started (`mesh backlog`, to land on the repo's open-work list) and each
+   * stopped agent's leftovers. A warning: the stop is not refused.
+   * </pre>
+   *
+   * <code>repeated string left_undone = 4 [json_name = "leftUndone"];</code>
+   * @param value The leftUndone to add.
+   */
+  private void addLeftUndone(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureLeftUndoneIsMutable();
+    leftUndone_.add(value);
+  }
+  /**
+   * <pre>
+   * What the run leaves undone: its held work not started (`mesh backlog`, to land on the repo's open-work list) and each
+   * stopped agent's leftovers. A warning: the stop is not refused.
+   * </pre>
+   *
+   * <code>repeated string left_undone = 4 [json_name = "leftUndone"];</code>
+   * @param values The leftUndone to add.
+   */
+  private void addAllLeftUndone(
+      java.lang.Iterable<java.lang.String> values) {
+    ensureLeftUndoneIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, leftUndone_);
+  }
+  /**
+   * <pre>
+   * What the run leaves undone: its held work not started (`mesh backlog`, to land on the repo's open-work list) and each
+   * stopped agent's leftovers. A warning: the stop is not refused.
+   * </pre>
+   *
+   * <code>repeated string left_undone = 4 [json_name = "leftUndone"];</code>
+   */
+  private void clearLeftUndone() {
+    leftUndone_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * What the run leaves undone: its held work not started (`mesh backlog`, to land on the repo's open-work list) and each
+   * stopped agent's leftovers. A warning: the stop is not refused.
+   * </pre>
+   *
+   * <code>repeated string left_undone = 4 [json_name = "leftUndone"];</code>
+   * @param value The bytes of the leftUndone to add.
+   */
+  private void addLeftUndoneBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    ensureLeftUndoneIsMutable();
+    leftUndone_.add(value.toStringUtf8());
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.StopRunResponse parseFrom(
@@ -755,6 +894,143 @@ public  final class StopRunResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * What the run leaves undone: its held work not started (`mesh backlog`, to land on the repo's open-work list) and each
+     * stopped agent's leftovers. A warning: the stop is not refused.
+     * </pre>
+     *
+     * <code>repeated string left_undone = 4 [json_name = "leftUndone"];</code>
+     * @return A list containing the leftUndone.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.String>
+        getLeftUndoneList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getLeftUndoneList());
+    }
+    /**
+     * <pre>
+     * What the run leaves undone: its held work not started (`mesh backlog`, to land on the repo's open-work list) and each
+     * stopped agent's leftovers. A warning: the stop is not refused.
+     * </pre>
+     *
+     * <code>repeated string left_undone = 4 [json_name = "leftUndone"];</code>
+     * @return The count of leftUndone.
+     */
+    @java.lang.Override
+    public int getLeftUndoneCount() {
+      return instance.getLeftUndoneCount();
+    }
+    /**
+     * <pre>
+     * What the run leaves undone: its held work not started (`mesh backlog`, to land on the repo's open-work list) and each
+     * stopped agent's leftovers. A warning: the stop is not refused.
+     * </pre>
+     *
+     * <code>repeated string left_undone = 4 [json_name = "leftUndone"];</code>
+     * @param index The index of the element to return.
+     * @return The leftUndone at the given index.
+     */
+    @java.lang.Override
+    public java.lang.String getLeftUndone(int index) {
+      return instance.getLeftUndone(index);
+    }
+    /**
+     * <pre>
+     * What the run leaves undone: its held work not started (`mesh backlog`, to land on the repo's open-work list) and each
+     * stopped agent's leftovers. A warning: the stop is not refused.
+     * </pre>
+     *
+     * <code>repeated string left_undone = 4 [json_name = "leftUndone"];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the leftUndone at the given index.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getLeftUndoneBytes(int index) {
+      return instance.getLeftUndoneBytes(index);
+    }
+    /**
+     * <pre>
+     * What the run leaves undone: its held work not started (`mesh backlog`, to land on the repo's open-work list) and each
+     * stopped agent's leftovers. A warning: the stop is not refused.
+     * </pre>
+     *
+     * <code>repeated string left_undone = 4 [json_name = "leftUndone"];</code>
+     * @param index The index to set the value at.
+     * @param value The leftUndone to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLeftUndone(
+        int index, java.lang.String value) {
+      copyOnWrite();
+      instance.setLeftUndone(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What the run leaves undone: its held work not started (`mesh backlog`, to land on the repo's open-work list) and each
+     * stopped agent's leftovers. A warning: the stop is not refused.
+     * </pre>
+     *
+     * <code>repeated string left_undone = 4 [json_name = "leftUndone"];</code>
+     * @param value The leftUndone to add.
+     * @return This builder for chaining.
+     */
+    public Builder addLeftUndone(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.addLeftUndone(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What the run leaves undone: its held work not started (`mesh backlog`, to land on the repo's open-work list) and each
+     * stopped agent's leftovers. A warning: the stop is not refused.
+     * </pre>
+     *
+     * <code>repeated string left_undone = 4 [json_name = "leftUndone"];</code>
+     * @param values The leftUndone to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllLeftUndone(
+        java.lang.Iterable<java.lang.String> values) {
+      copyOnWrite();
+      instance.addAllLeftUndone(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * What the run leaves undone: its held work not started (`mesh backlog`, to land on the repo's open-work list) and each
+     * stopped agent's leftovers. A warning: the stop is not refused.
+     * </pre>
+     *
+     * <code>repeated string left_undone = 4 [json_name = "leftUndone"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearLeftUndone() {
+      copyOnWrite();
+      instance.clearLeftUndone();
+      return this;
+    }
+    /**
+     * <pre>
+     * What the run leaves undone: its held work not started (`mesh backlog`, to land on the repo's open-work list) and each
+     * stopped agent's leftovers. A warning: the stop is not refused.
+     * </pre>
+     *
+     * <code>repeated string left_undone = 4 [json_name = "leftUndone"];</code>
+     * @param value The bytes of the leftUndone to add.
+     * @return This builder for chaining.
+     */
+    public Builder addLeftUndoneBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.addLeftUndoneBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.StopRunResponse)
   }
   @java.lang.Override
@@ -776,10 +1052,11 @@ public  final class StopRunResponse extends
             "retired_",
             "worktrees_",
             dev.agentmesh.gen.agentmesh.v1.WorktreeOutcome.class,
+            "leftUndone_",
           };
           java.lang.String info =
-              "\u0000\u0003\u0000\u0001\u0001\u0003\u0003\u0000\u0002\u0000\u0001\u1009\u0000\u0002" +
-              "\u021a\u0003\u001b";
+              "\u0000\u0004\u0000\u0001\u0001\u0004\u0004\u0000\u0003\u0000\u0001\u1009\u0000\u0002" +
+              "\u021a\u0003\u001b\u0004\u021a";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

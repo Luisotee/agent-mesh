@@ -1068,7 +1068,13 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		}
 		deny := adapter.ReadOnly(a.Role) // the planning reason goes; a read-only role keeps its list
 		cm, ce, cd := target(a)
-		reopen := wakes || model != cm || effort != ce || deny != cd
+		// A planner whose CLI's plan mode is set at its launch (Claude's own plan mode, always, since it can be entered by
+		// the worker itself; opencode's plan agent and agy's `--mode plan` when `plan_mode.<kind>` is on) goes on in a
+		// relaunch: only a new process leaves that mode for sure. A CLI whose planning is only the deny list (codex,
+		// cursor) is covered by the deny change above.
+		launchPlanned := executes && a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING && a.Role == v1.AgentRole_AGENT_ROLE_WORKER && !a.Plain &&
+			(a.Kind == claude.Kind || d.planModeFor(tx.Reader, a.Kind))
+		reopen := wakes || launchPlanned || model != cm || effort != ce || deny != cd
 		if reopen && a.SessionId == "" {
 			return failedPrecondition("%s's conversation id is not known yet, so it can't be reopened on its "+
 				"execution model: approve it again once it has started", a.Name)

@@ -20,4 +20,49 @@ public interface RetireAgentResponseOrBuilder extends
    * @return The agent.
    */
   dev.agentmesh.gen.agentmesh.v1.Agent getAgent();
+
+  /**
+   * <pre>
+   * What the agent leaves undone (held work of its repo, a task it did not report on, an approved plan not reported built):
+   * a warning for whoever retired it, nothing is refused.
+   * </pre>
+   *
+   * <code>repeated string left_undone = 2 [json_name = "leftUndone"];</code>
+   * @return A list containing the leftUndone.
+   */
+  java.util.List<java.lang.String>
+      getLeftUndoneList();
+  /**
+   * <pre>
+   * What the agent leaves undone (held work of its repo, a task it did not report on, an approved plan not reported built):
+   * a warning for whoever retired it, nothing is refused.
+   * </pre>
+   *
+   * <code>repeated string left_undone = 2 [json_name = "leftUndone"];</code>
+   * @return The count of leftUndone.
+   */
+  int getLeftUndoneCount();
+  /**
+   * <pre>
+   * What the agent leaves undone (held work of its repo, a task it did not report on, an approved plan not reported built):
+   * a warning for whoever retired it, nothing is refused.
+   * </pre>
+   *
+   * <code>repeated string left_undone = 2 [json_name = "leftUndone"];</code>
+   * @param index The index of the element to return.
+   * @return The leftUndone at the given index.
+   */
+  java.lang.String getLeftUndone(int index);
+  /**
+   * <pre>
+   * What the agent leaves undone (held work of its repo, a task it did not report on, an approved plan not reported built):
+   * a warning for whoever retired it, nothing is refused.
+   * </pre>
+   *
+   * <code>repeated string left_undone = 2 [json_name = "leftUndone"];</code>
+   * @param index The index of the element to return.
+   * @return The leftUndone at the given index.
+   */
+  com.google.protobuf.ByteString
+      getLeftUndoneBytes(int index);
 }
