@@ -1583,9 +1583,15 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 			a.PinWhy, a.PinBy = "", ""
 		}
 		a.Account = account
-		// No info is stored: the switch is silent. The reopen moves the agent in its own conversation and the
-		// run's events plus this call's response say where it went; a doorbell would force a turn of its own
-		// for what needs no reply.
+		// No info is stored for a switch in general: the switch is silent. The reopen moves the agent in its own
+		// conversation and the run's events plus this call's response say where it went; a doorbell would force a
+		// turn of its own for what needs no reply. A courier excepted: its new model needs its resume state
+		// (prompt file, tab group, submitted chat) before it touches the page again.
+		if isCourier(a) {
+			if _, err := storeMessage(tx, a, v1.MessageType_MESSAGE_TYPE_INFO, d.courierResumeNote(tx.Reader, a)); err != nil {
+				return err
+			}
+		}
 		if out.Reopen, err = requestReopen(tx, a, model, effort, deny, why, m.Why); err != nil {
 			return err
 		}

@@ -1281,7 +1281,8 @@ func (d *Daemon) peakPass(ctx context.Context, auto string) {
 }
 
 // movePeak reopens one idle agent on the next off-peak entry of its chain, when it has one. No message is stored
-// for the agent: it would start a turn an idle agent does not need. stuck is a chain with nothing to move to.
+// for the agent (a courier excepted, in moveIdle): it would start a turn an idle agent does not need. stuck is a
+// chain with nothing to move to.
 func (d *Daemon) movePeak(ctx context.Context, agentID, reason string) (stuck bool, err error) {
 	_, stuck, err = d.moveIdle(ctx, agentID, reason, "peak window", func(r store.Reader, a *v1.Agent, model string) bool {
 		return d.peakOf(r, a.Kind, model).ok()
@@ -1317,6 +1318,13 @@ func (d *Daemon) moveIdle(ctx context.Context, agentID, reason, why string, due 
 			return err
 		}
 		note := fmt.Sprintf("%s is moved to %s, in the same conversation: %s.", a.Name, next.Model, reason)
+		if isCourier(a) {
+			// A courier's move is not silent for the courier itself: its new model needs its resume state before it
+			// touches the page again (other agents keep the silent move above).
+			if _, err := storeMessage(tx, a, v1.MessageType_MESSAGE_TYPE_INFO, d.courierResumeNote(tx.Reader, a)); err != nil {
+				return err
+			}
+		}
 		if told, err = d.noteParentTx(tx, a, "moved", note, true); err != nil {
 			return err
 		}
@@ -1570,6 +1578,9 @@ func (d *Daemon) settleLimitTx(ctx context.Context, agentID, auto string) (cross
 			}
 			settled, err = d.settleLimitedMember(tx, a, until, reason, false)
 			return err
+		}
+		if isCourier(a) {
+			body += "\n" + d.courierResumeNote(tx.Reader, a) // a swapped courier must not guess at the page (or click a chip)
 		}
 		if _, err := storeMessage(tx, a, v1.MessageType_MESSAGE_TYPE_INFO, body); err != nil {
 			return err

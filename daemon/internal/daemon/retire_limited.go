@@ -250,6 +250,9 @@ func (d *Daemon) limitWake(r store.Reader, a *v1.Agent, now time.Time, auto stri
 			}
 		}
 	}
+	if w.ok && isCourier(a) {
+		w.body += "\n" + d.courierResumeNote(r, a) // a woken courier must not guess at the page (or click a chip)
+	}
 	return w
 }
 

@@ -67,6 +67,34 @@ func submittedChatOf(msgs []*v1.Message, a *v1.Agent) (url, mode string) {
 	return url, mode
 }
 
+// courierResumeNote is the courier state a swapped or restarted courier needs in its new turn: its prompt file (only
+// that text may be sent), its tab group, and whether its prompt was already submitted (its `SUBMITTED:` line) — so a
+// resumed courier reopens that chat or submits its file by the recipe's verified step, and never clicks a suggestion
+// chip or guesses from a page it has not checked. With nothing stored it still names the group and the fail-closed rule.
+func (d *Daemon) courierResumeNote(r store.Reader, a *v1.Agent) string {
+	file, _ := r.Meta(courierPromptKey(a.Id))
+	url, mode := "", ""
+	if msgs, err := r.RunMessages(a.RunId, "", -1); err == nil {
+		url, mode = submittedChatOf(msgs, a)
+	}
+	var b strings.Builder
+	b.WriteString("Courier resume (a model swap or restart in the same conversation): ")
+	if file != "" {
+		fmt.Fprintf(&b, "your prompt file is %s (send only that file, nothing else); ", file)
+	}
+	fmt.Fprintf(&b, "your tab group is %q. ", browseGroupOf(a))
+	if url != "" {
+		if mode == "" {
+			mode = "chat"
+		}
+		fmt.Fprintf(&b, "Your prompt was already submitted in %s (%s): reopen that chat in your group and collect its answer there; do not submit again and never click a suggestion chip or starter prompt. ", url, mode)
+	} else {
+		b.WriteString("Nothing was submitted yet: submit only your prompt file by the recipe's verified submit step, and never click a suggestion chip or starter prompt. ")
+	}
+	b.WriteString("Check the page state first; if it is uncertain, failed rather than guess or submit something else.")
+	return b.String()
+}
+
 // retireReplaced retires a limited agent its replacement has taken over (it stops for good, a limit-retired one loses
 // the mark that would resume it), under its lock.
 func (d *Daemon) retireReplaced(ctx context.Context, agentID, reason string) error {
@@ -383,6 +411,10 @@ func (d *Daemon) courierPickOf(ctx context.Context, r store.Reader, w *webappRec
 
 // limitCappedKey is the meta key marking that a capped chain's caller was told.
 func limitCappedKey(agentID string) string { return "limitCapped:" + agentID }
+
+// courierPromptKey is the meta key of the prompt file a courier started with, so a swap or restart in its own
+// conversation can tell its new model which file (and only that file) it may send.
+func courierPromptKey(agentID string) string { return "courierPrompt:" + agentID }
 
 // courierDeepKey is the meta key of a courier started for a Deep Research report.
 func courierDeepKey(agentID string) string { return "courierDeep:" + agentID }

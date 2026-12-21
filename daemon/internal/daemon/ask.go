@@ -1010,6 +1010,9 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 			// spawn refused) gives this slot to the next ranked candidate of another family, in the
 			// same round — never a "No answer" member for a reviewer that was never asked.
 			reasons := []string{fmt.Sprintf("%s: %s", member.Name, member.Line)}
+			// tried are this slot's own candidates that could not start (its first pick, then each
+			// alternative): another slot's pick says nothing about whether this one should wait.
+			tried := []reviewerPick{picks[i]}
 			for attempt := 0; attempt < 4; attempt++ {
 				alts, _, aerr := d.pickReviewers(d.store.Read(ctx), "auto", m.Size, m.Tier, author, nil, top, lean, fallTaken...)
 				if aerr != nil || len(alts) == 0 {
@@ -1020,11 +1023,37 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 				if d.peakOf(d.store.Read(ctx), alt.Kind, alt.Model).ok() {
 					continue
 				}
+				// Patient pace: never fall through to a paid candidate while a fitting free or local one is waitable
+				// (the candidate itself, or one this slot already tried): the slot is left out rather than silently
+				// go paid. The candidate's own wait is the pickReviewers patient pick, which a start attempt here
+				// would only refuse again on its way to the next, paid, alternative.
+				if lean.pace == routing.PacePatient {
+					if d.patientPickWait(d.store.Read(ctx), lean, alt.Kind, alt.Model).ok() {
+						// This candidate itself waits: pass it over for a free one that can start now (the loop's
+						// next candidate), never on to a paid one below it.
+						reasons = append(reasons, fmt.Sprintf("patient pace: %s waits rather than take a paid reviewer", routePickName(alt.Kind, alt.Model)))
+						continue
+					}
+					if !d.costFreeRoute(d.store.Read(ctx), alt.Kind, alt.Model) {
+						waitable := false
+						for _, cand := range tried {
+							if d.costFreeRoute(d.store.Read(ctx), cand.Kind, cand.Model) && d.patientPickWait(d.store.Read(ctx), lean, cand.Kind, cand.Model).ok() {
+								waitable = true
+								break
+							}
+						}
+						if waitable {
+							reasons = append(reasons, fmt.Sprintf("patient pace: %s waits rather than take a paid reviewer", routePickName(alt.Kind, alt.Model)))
+							break
+						}
+					}
+				}
 				am, aa, anote := d.startReviewer(ctx, actor, job(alt, fmt.Sprintf("%s-alt%d-%d", alt.Kind, i, attempt+1)))
 				if aa != nil {
 					return am, aa, strings.TrimSpace(anote + " (" + strings.Join(reasons, "; ") + " could not start; the next ranked candidate took the slot)")
 				}
 				reasons = append(reasons, fmt.Sprintf("%s: %s", am.Name, am.Line))
+				tried = append(tried, alt)
 			}
 			member.Line += "; the next ranked candidates could not start either: " + strings.Join(reasons[1:], "; ")
 			return member, nil, note

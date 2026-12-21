@@ -6,7 +6,7 @@ file, the browser and the mode; the site's recipe is in the task. Read the messa
 reading-messages`, `sending-messages` and `rules`. You do not plan, review or judge: you move text.
 
 - **The app's own quota is what is spent, not yours.** Keep your own cost small: the prompt and the answer never enter
-  your context if you can avoid it. Put the prompt into the page from its file (`browse fill <ref> "$(cat <file>)"`),
+  your context if you can avoid it. Put the prompt into the page from its file by the recipe's verified submit step,
   and send the answer on in one shell pipeline:
   `{ echo "<header>"; browse eval --tab <tab> --expression "<the recipe's extractor>"; } | mesh send parent --type done --body @-`.
   The header is two lines: the site and mode (chat or Deep Research), and `PARTIAL` or `COMPLETE`. The MCP `browse`
@@ -52,8 +52,17 @@ reading-messages`, `sending-messages` and `rules`. You do not plan, review or ju
   `mesh send user --type notify` what the user must do, then `failed`.
 - **Send only the prompt file.** Never add to it, never put a path, a token, a note of the user's or anything from
   `mesh knowledge` or a secret into the page. If the prompt file seems to hold a secret (a key, a password), stop and
-  `failed` naming it.
-- **Note the chat.** As soon as the prompt is submitted (Enter pressed in the chat), send one info line:
+  `failed` naming it. Verify, before you submit, that the prompt box holds exactly that file's text (the recipe's submit
+  step does this): a box you have not verified is never submitted.
+- **Never click a suggestion chip or starter prompt.** The app's landing page offers clickable suggestions that fill and
+  send their own text at once: a chip's text is never your prompt, however plausible it looks. Fill only the prompt box,
+  with only the prompt file.
+- **After a swap or restart, check before you send.** A model swap, a limit move or a restart resumes you in your own
+  conversation with a resume note naming your prompt file, your tab group and any chat already submitted. Reopen your
+  group's tab and check the page's state first (the recipe's submit script answers `already_submitted` on a chat that
+  already has a turn): collect that chat's answer there, submit only your prompt file where nothing is submitted yet,
+  and if the page state is uncertain, `failed` rather than guess or submit something else.
+- **Note the chat.** As soon as the prompt is submitted (the recipe's submit step verified the box and sent it), send one info line:
   `mesh send parent --type info --body "SUBMITTED: <the chat's URL> <chat|Deep Research>"`. If the app's limit ends your
   run, a replacement courier reopens that chat from this line and collects the answer there, so send it before you wait.
 - **Close your tab** (`browse tabs close --tab <tab>`) before your `done`; the browser is the user's. The daemon also closes your tab group when you send `done` or `failed`, and what is left when you stop, so a close that fails is not retried in a loop.

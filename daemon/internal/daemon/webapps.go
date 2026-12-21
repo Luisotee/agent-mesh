@@ -689,11 +689,15 @@ func (d *Daemon) askWebapp(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	if why := webappSecretRefusal(body); why != "" {
 		return d.webappFallback(ctx, m, body, why)
 	}
+	var deepUse *webappToolUse
 	if _, ok := w.tool(toolDeepResearch); ok && m.DeepResearch {
 		// Deep Research has its own quota: a hold on it sends the question to a researcher instead.
 		if until := d.webappToolHeld(r, w.Name, toolDeepResearch, d.nowTime()); until.After(d.nowTime()) {
 			return d.webappFallback(ctx, m, body, fmt.Sprintf("the %s tool %s is held until %s", w.Label, toolDeepResearch, until.Local().Format("15:04")))
 		}
+		// An explicit --deep-research names no tool, so the task would not tell the courier to turn Deep Research
+		// on: resolve it here, and its Tool section has the recipe turn it on before the (irreversible) submit.
+		deepUse, _ = d.webappToolFor(ctx, r, w, top, toolDeepResearch, "")
 	}
 	var toolNote string
 	var use *webappToolUse
@@ -713,14 +717,19 @@ func (d *Daemon) askWebapp(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	if pickReq.Job == "" {
 		pickReq.Job = "plan"
 	}
+	deep := m.DeepResearch
 	if m.DeepResearch {
 		// A Deep Research run takes the router's research pick at the strong tier, set on the page like any other run.
 		pickReq.Job = "research"
 		if pickReq.Tier == "" {
 			pickReq.Tier = "strong"
 		}
+		if deepUse != nil {
+			pickReq.Tool = deepUse // the task names Deep Research, so the recipe turns it on before the submit
+		} else {
+			deep, toolNote = false, "the "+w.Label+" Deep Research tool is not offered: the chat answer went instead"
+		}
 	}
-	deep := m.DeepResearch
 	if !deep && name == "" && pickReq.Job == "research" && strings.EqualFold(pickReq.Tier, "strong") {
 		// A routed strong research is Deep Research by itself: an explicit `--job research --tier strong` takes the same
 		// path. A held tool falls to the app's chat, and the answer says so.
@@ -905,6 +914,7 @@ func (d *Daemon) startCourier(ctx context.Context, actor *v1.Actor, meta *v1.Req
 		return nil, "", err
 	}
 	d.markCourier(ctx, res.Msg.Agent.Id)
+	d.markCourierPrompt(ctx, res.Msg.Agent.Id, file)
 	d.markCourierPick(ctx, res.Msg.Agent.Id, pk)
 	if deep {
 		d.markCourierDeep(ctx, res.Msg.Agent.Id)

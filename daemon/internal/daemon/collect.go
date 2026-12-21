@@ -228,6 +228,8 @@ func (d *Daemon) settleOverdueAsks(ctx context.Context) {
 					return err
 				}
 				switch {
+				case !due && (m.Type == "retired" || m.Type == "failed"):
+					continue // marked for replacement by the router (RetireAgent, settleReport): replaceStuckReviewers settles it
 				case member != nil && d.bootHeld(member.Id):
 					continue // lost in a machine restart and about to be resumed (or told lost: restart.go): not stopped on purpose
 				case member == nil || stopped(member) && member.PendingReopen == nil && !(m.Type == "exited" && !due): // an exited member marked for replacement is left to replaceStuckReviewers
@@ -307,6 +309,13 @@ func (d *Daemon) settleReport(tx *store.Tx, c *collectRef, typ v1.MessageType, b
 		// A slot's courier that could not import the PR's branch is not an answer: it stays pending, and the round's stuck
 		// pass (courierImportFailed) replaces it with the next ranked candidate.
 		return nil
+	}
+	if typ == v1.MessageType_MESSAGE_TYPE_FAILED && c.ask.Kind == v1.AskKind_ASK_KIND_REVIEW && replacedIn(c.ask) < stuckReplacements {
+		// A failed reviewer (a courier included) is replaced by the router under the run's pace: mark it `failed`,
+		// leave it pending for replaceStuckReviewers, and do not settle the slot away. Once the ask's replacements
+		// are used up a failed settles here as before.
+		c.ask.Members[c.idx].Type, c.ask.Members[c.idx].Line = "failed", "failed: "+lineOf(body)
+		return tx.PutAsk(c.ask)
 	}
 	status, line := v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, ""
 	name := strings.ToLower(strings.TrimPrefix(typ.String(), "MESSAGE_TYPE_"))

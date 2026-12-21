@@ -84,7 +84,8 @@ written (December 2026).
    what the picker showed when you submitted. Never open the "Settings" or "Task" controls.
 Tools. Only when the task names one (its "Tool" section); the menu is the "Upload and tools" button left of the
 prompt box, its items are the menu's checkboxes (checked = on for this chat) and "More uploads" (Import Code is there).
-Turn a tool on by its visible label, read the snapshot, and check it is checked before you submit. Import Code, live
+Turn a tool on by its visible label, read the snapshot, and check it is checked before you submit. Every named tool is
+turned on here, in step 3 — a Deep Research run's tool included, before the submit in step 4 (step 5 only waits). Import Code, live
 checked December 2026: open "Upload and tools", click "More uploads" (its submenu opens on the click; click again if
 "Import code" is not listed), choose "Import code" (lowercase in the menu). The dialog has a textbox "GitHub repository or
 branch URL": `browse fill` it with the address the task gives, and check the snapshot shows "Repository: <owner/name>".
@@ -102,13 +103,24 @@ that reads the media's address), under the out folder the task names; if a save 
 give its chat address. Canvas is text: its document (Share & export, Copy Contents) is the answer. Not yet live-checked on the user's Chrome: a save method that fails is a recipe fix, not a
 reason to guess.
 
-4. **Prompt.** Put the prompt file's text in the prompt box with the shell CLI so it never enters your context:
-   `browse fill <ref of the prompt box> "$(cat <prompt file>)" --tab <tab>`. A prompt file over about 30 KB, or a
-   diff: attach the file instead ("+" menu, upload files; `browse upload --tab <tab> <file input> <file>`) and type
-   "Answer the request in the attached file." Except a pull request review (its task names one): paste the whole
-   prompt, diff included, as the box's text, and attach nothing (the #747 review read most of an attached diff's text only, per the lead's report). Never open Gemini's app connections (Google Workspace, Gmail, Drive,
-   Maps and the rest) and never write an `@` mention: the courier sends the prompt file and nothing else.
-5. **Deep Research.** From the "+"/tools menu choose "Deep Research" and submit. Then wait in this turn, never by ending
+4. **Prompt.** Submit only the prompt file, deterministically, so nothing but its text can be sent — also after a swap
+   or restart mid-run, when a fresh model must not guess at the page. Copy the prompt file into a private folder
+   (`OUT=$(mktemp -d /tmp/courier-XXXXXX)`, then `cp <prompt file> "$OUT/prompt.md"`; the browse file roots refuse a
+   shared one), point the submit script at it, and run it:
+   `browse execute --code "state.promptFile = '$OUT/prompt.md'; return 'ok'" --tab <tab>`, then
+   `browse execute --file "$AGENT_MESH_SHARE/webapps/gemini-submit.js" --tab <tab> --timeoutMs 120000`.
+   It fills only the one editable prompt box from that file, verifies the box text against the file, and only then
+   submits. On `status=submitted`, send the `SUBMITTED: <url> <chat|Deep Research>` info line at once, then step 5 or 6.
+   On `status=already_submitted` the page already has a turn (a resumed courier, a reopened chat): submit nothing more
+   and collect that chat's answer (step 5's wait for a Deep Research run, else step 6). On `status=mismatch`,
+   `no_prompt_box`, `not_submitted` or `no_prompt_file`: send nothing more and `failed` naming the status — never guess,
+   never retry blind. Never click a suggestion chip or starter prompt ("Design a poster based on my taste..." and the
+   like): a chip fills and sends its own text at once, and the courier sends the prompt file and nothing else. A prompt
+   file over about 30 KB: attach the file instead ("+" menu, upload files; `browse upload --tab <tab> <file input> <file>`)
+   and type "Answer the request in the attached file." Except a pull request review (its task names one): paste the whole
+   prompt, diff included, as the box's text (through the submit script above), and attach nothing (the #747 review read most of an attached diff's text only, per the lead's report). Never open Gemini's app connections (Google Workspace, Gmail, Drive,
+   Maps and the rest) and never write an `@` mention.
+5. **Deep Research.** The prompt was submitted in step 4 with Deep Research already on (step 3). Then wait in this turn, never by ending
    it (COURIER.md, "Wait in your own turn"), with the wait script in the share folder (`$AGENT_MESH_SHARE/webapps/`):
    `browse execute --file "$AGENT_MESH_SHARE/webapps/gemini-deep-research.js" --tab <tab> --timeoutMs 270000`.
    It waits up to four minutes and returns one line, `phase=<...> minutes=<n> signal=<...>`. It clicks "Start research"
@@ -124,7 +136,7 @@ reason to guess.
    A relay error ("not an HTTP response", "paired-offline") is not the app failing: `sleep 30`, then run the script again.
    Give the shell call at least five minutes; a call your shell stops sooner is run again. A run takes about 25 to 40
    minutes in all: the plan can take a couple of minutes or twenty and more, the research 20 to 30.
-6. **Chat answer.** Submit with `browse press Enter --tab <tab>` and wait until the stop control is gone and the
+6. **Chat answer.** The prompt was submitted in step 4. Wait until the stop control is gone and the
    response has its copy and share actions (`browse wait_for --tab <tab> --text "Copy" --timeout 120000`, then a
    snapshot to confirm the answer ended).
 7. **Extract.** One extract for a chat answer and a Deep Research report alike. Make a private folder (`mktemp -d` under
