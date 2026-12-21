@@ -255,4 +255,72 @@ public interface RatingCellOrBuilder extends
    * <code>repeated .agentmesh.v1.RatingIncident incidents = 24 [json_name = "incidents"];</code>
    */
   int getIncidentsCount();
+
+  /**
+   * <pre>
+   * Guidance, as an author: tasks the cell's worker was given, lead or user messages that guided it (answers, info,
+   * typed prompts), tasks sent back after it reported, guidance and sent-backs per task, shrunk toward the peers' median
+   * like value (has_guided_peer false with no peer data), and the lead's notes on its workers. Advice only: nothing here
+   * changes the call or the rating.
+   * </pre>
+   *
+   * <code>int64 tasks = 25 [json_name = "tasks"];</code>
+   * @return The tasks.
+   */
+  long getTasks();
+
+  /**
+   * <code>int64 guidance = 26 [json_name = "guidance"];</code>
+   * @return The guidance.
+   */
+  long getGuidance();
+
+  /**
+   * <code>int64 sent_back = 27 [json_name = "sentBack"];</code>
+   * @return The sentBack.
+   */
+  long getSentBack();
+
+  /**
+   * <code>double guided = 28 [json_name = "guided"];</code>
+   * @return The guided.
+   */
+  double getGuided();
+
+  /**
+   * <code>double guided_peer = 29 [json_name = "guidedPeer"];</code>
+   * @return The guidedPeer.
+   */
+  double getGuidedPeer();
+
+  /**
+   * <code>bool has_guided_peer = 30 [json_name = "hasGuidedPeer"];</code>
+   * @return The hasGuidedPeer.
+   */
+  boolean getHasGuidedPeer();
+
+  /**
+   * <code>repeated string notes = 31 [json_name = "notes"];</code>
+   * @return A list containing the notes.
+   */
+  java.util.List<java.lang.String>
+      getNotesList();
+  /**
+   * <code>repeated string notes = 31 [json_name = "notes"];</code>
+   * @return The count of notes.
+   */
+  int getNotesCount();
+  /**
+   * <code>repeated string notes = 31 [json_name = "notes"];</code>
+   * @param index The index of the element to return.
+   * @return The notes at the given index.
+   */
+  java.lang.String getNotes(int index);
+  /**
+   * <code>repeated string notes = 31 [json_name = "notes"];</code>
+   * @param index The index of the element to return.
+   * @return The notes at the given index.
+   */
+  com.google.protobuf.ByteString
+      getNotesBytes(int index);
 }

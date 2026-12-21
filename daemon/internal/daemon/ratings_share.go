@@ -96,6 +96,9 @@ func (d *Daemon) sharedCells(cells []*v1.RatingCell) []sharedCell {
 		if !ok || c.Cli == "local" || !levels[c.Level] {
 			continue
 		}
+		if c.Prs+c.Reviews+c.UpSwitches+c.Failed+c.ClosedUnmerged+c.Overruled == 0 {
+			continue // a worker cell with only guidance or notes, which stay local
+		}
 		if rt, rok := m.Routes[c.Cli]; !rok || rt.ID != c.Model {
 			continue
 		}

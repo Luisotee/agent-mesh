@@ -74,6 +74,12 @@ public interface MeshServiceClientInterface {
   public suspend fun setAgentAbout(request: SetAgentAboutRequest, headers: Headers = emptyMap()): ResponseMessage<SetAgentAboutResponse>
 
   /**
+   *  Note how much help a worker needed on its task, one line of at most 400 characters (a parent or a device). It is
+   *  kept beside the worker's ratings (`mesh ratings`) and never changes a rating.
+   */
+  public suspend fun noteWorker(request: NoteWorkerRequest, headers: Headers = emptyMap()): ResponseMessage<NoteWorkerResponse>
+
+  /**
    *  Write the run's headline: where it is and what comes next, one to three lines for the user who comes back to it.
    */
   public suspend fun setRunHeadline(request: SetRunHeadlineRequest, headers: Headers = emptyMap()): ResponseMessage<SetRunHeadlineResponse>

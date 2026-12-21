@@ -447,6 +447,8 @@ message Message {
   string wait_on = 21;
   // Set once the wait has ended: "merged", "closed", "checks passed @<head>", or "expired". Empty while it waits.
   string wait_ended = 22;
+  // A task that sends the worker's work back (SendMessageRequest.redo): counted as a send-back in `mesh ratings`.
+  bool redo = 23;
 }
 
 // Cursor is a position in the host's event log. A cursor from another generation (the log was recreated) can't
@@ -514,6 +516,7 @@ message Event {
     AgentsDeleted agents_deleted = 52;
     LanguageChanged language_changed = 53;
     AgentAtisChanged agent_atis_changed = 54;
+    WorkerNoted worker_noted = 55;
   }
 }
 
@@ -576,6 +579,12 @@ message AgentAboutChanged {
   string about = 1;
   string source = 2;
   string previous = 3;
+}
+
+// The lead's note on how much help a worker needed on its task (`NoteWorker`, the event's `agent_id` set). It is
+// kept beside the worker's rating cell and never changes a rating.
+message WorkerNoted {
+  string text = 1;
 }
 
 // The language the user dictates in changed for a run (the event's `run_id`) or for one of its agents (`agent_id` set).

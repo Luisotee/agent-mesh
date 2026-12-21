@@ -275,4 +275,16 @@ public interface SendMessageRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getOnBytes();
+
+  /**
+   * <pre>
+   * Only for a task from a worker's parent or a device, to a worker (`mesh send --type task --redo`): the work it
+   * reported, or is doing, is not done or not right, so this task sends it back. `mesh ratings` counts it as a
+   * send-back against the model that did the work; a task without it is a follow-up. Not with `after`.
+   * </pre>
+   *
+   * <code>bool redo = 15 [json_name = "redo"];</code>
+   * @return The redo.
+   */
+  boolean getRedo();
 }

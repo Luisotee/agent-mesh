@@ -209,6 +209,22 @@ public class MeshServiceClient(
 
 
   /**
+   *  Note how much help a worker needed on its task, one line of at most 400 characters (a parent or a device). It is
+   *  kept beside the worker's ratings (`mesh ratings`) and never changes a rating.
+   */
+  override suspend fun noteWorker(request: NoteWorkerRequest, headers: Headers): ResponseMessage<NoteWorkerResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/NoteWorker",
+      dev.agentmesh.gen.agentmesh.v1.NoteWorkerRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.NoteWorkerResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Write the run's headline: where it is and what comes next, one to three lines for the user who comes back to it.
    */
   override suspend fun setRunHeadline(request: SetRunHeadlineRequest, headers: Headers): ResponseMessage<SetRunHeadlineResponse> = client.unary(

@@ -3265,8 +3265,19 @@ type RatingCell struct {
 	Peer    float64 `protobuf:"fixed64,21,opt,name=peer,proto3" json:"peer,omitempty"`
 	HasPeer bool    `protobuf:"varint,22,opt,name=has_peer,json=hasPeer,proto3" json:"has_peer,omitempty"`
 	// keep, too few, look (incidents to read), worse than peers or better than peers. Advice for the lead, never applied.
-	Call          string            `protobuf:"bytes,23,opt,name=call,proto3" json:"call,omitempty"`
-	Incidents     []*RatingIncident `protobuf:"bytes,24,rep,name=incidents,proto3" json:"incidents,omitempty"`
+	Call      string            `protobuf:"bytes,23,opt,name=call,proto3" json:"call,omitempty"`
+	Incidents []*RatingIncident `protobuf:"bytes,24,rep,name=incidents,proto3" json:"incidents,omitempty"`
+	// Guidance, as an author: tasks the cell's worker was given, lead or user messages that guided it (answers, info,
+	// typed prompts), tasks sent back after it reported, guidance and sent-backs per task, shrunk toward the peers' median
+	// like value (has_guided_peer false with no peer data), and the lead's notes on its workers. Advice only: nothing here
+	// changes the call or the rating.
+	Tasks         int64    `protobuf:"varint,25,opt,name=tasks,proto3" json:"tasks,omitempty"`
+	Guidance      int64    `protobuf:"varint,26,opt,name=guidance,proto3" json:"guidance,omitempty"`
+	SentBack      int64    `protobuf:"varint,27,opt,name=sent_back,json=sentBack,proto3" json:"sent_back,omitempty"`
+	Guided        float64  `protobuf:"fixed64,28,opt,name=guided,proto3" json:"guided,omitempty"`
+	GuidedPeer    float64  `protobuf:"fixed64,29,opt,name=guided_peer,json=guidedPeer,proto3" json:"guided_peer,omitempty"`
+	HasGuidedPeer bool     `protobuf:"varint,30,opt,name=has_guided_peer,json=hasGuidedPeer,proto3" json:"has_guided_peer,omitempty"`
+	Notes         []string `protobuf:"bytes,31,rep,name=notes,proto3" json:"notes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3465,6 +3476,55 @@ func (x *RatingCell) GetCall() string {
 func (x *RatingCell) GetIncidents() []*RatingIncident {
 	if x != nil {
 		return x.Incidents
+	}
+	return nil
+}
+
+func (x *RatingCell) GetTasks() int64 {
+	if x != nil {
+		return x.Tasks
+	}
+	return 0
+}
+
+func (x *RatingCell) GetGuidance() int64 {
+	if x != nil {
+		return x.Guidance
+	}
+	return 0
+}
+
+func (x *RatingCell) GetSentBack() int64 {
+	if x != nil {
+		return x.SentBack
+	}
+	return 0
+}
+
+func (x *RatingCell) GetGuided() float64 {
+	if x != nil {
+		return x.Guided
+	}
+	return 0
+}
+
+func (x *RatingCell) GetGuidedPeer() float64 {
+	if x != nil {
+		return x.GuidedPeer
+	}
+	return 0
+}
+
+func (x *RatingCell) GetHasGuidedPeer() bool {
+	if x != nil {
+		return x.HasGuidedPeer
+	}
+	return false
+}
+
+func (x *RatingCell) GetNotes() []string {
+	if x != nil {
+		return x.Notes
 	}
 	return nil
 }
@@ -4049,7 +4109,7 @@ const file_agentmesh_v1_report_proto_rawDesc = "" +
 	"\x11GetRatingsRequest\x12\x14\n" +
 	"\x05since\x18\x01 \x01(\tR\x05since\x12\x14\n" +
 	"\x05until\x18\x02 \x01(\tR\x05until\x12\x10\n" +
-	"\x03all\x18\x03 \x01(\bR\x03all\"\xaf\x05\n" +
+	"\x03all\x18\x03 \x01(\bR\x03all\"\xf5\x06\n" +
 	"\n" +
 	"RatingCell\x12\x10\n" +
 	"\x03cli\x18\x01 \x01(\tR\x03cli\x12\x14\n" +
@@ -4078,7 +4138,15 @@ const file_agentmesh_v1_report_proto_rawDesc = "" +
 	"\x04peer\x18\x15 \x01(\x01R\x04peer\x12\x19\n" +
 	"\bhas_peer\x18\x16 \x01(\bR\ahasPeer\x12\x12\n" +
 	"\x04call\x18\x17 \x01(\tR\x04call\x12:\n" +
-	"\tincidents\x18\x18 \x03(\v2\x1c.agentmesh.v1.RatingIncidentR\tincidents\"\xa5\x01\n" +
+	"\tincidents\x18\x18 \x03(\v2\x1c.agentmesh.v1.RatingIncidentR\tincidents\x12\x14\n" +
+	"\x05tasks\x18\x19 \x01(\x03R\x05tasks\x12\x1a\n" +
+	"\bguidance\x18\x1a \x01(\x03R\bguidance\x12\x1b\n" +
+	"\tsent_back\x18\x1b \x01(\x03R\bsentBack\x12\x16\n" +
+	"\x06guided\x18\x1c \x01(\x01R\x06guided\x12\x1f\n" +
+	"\vguided_peer\x18\x1d \x01(\x01R\n" +
+	"guidedPeer\x12&\n" +
+	"\x0fhas_guided_peer\x18\x1e \x01(\bR\rhasGuidedPeer\x12\x14\n" +
+	"\x05notes\x18\x1f \x03(\tR\x05notes\"\xa5\x01\n" +
 	"\x0eRatingIncident\x12*\n" +
 	"\x02at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x12\n" +
 	"\x04what\x18\x02 \x01(\tR\x04what\x12\x15\n" +
