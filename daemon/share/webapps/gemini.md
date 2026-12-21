@@ -85,7 +85,9 @@ written (December 2026).
 Tools. Only when the task names one (its "Tool" section); the menu is the "Upload and tools" button left of the
 prompt box, its items are the menu's checkboxes (checked = on for this chat) and "More uploads" (Import Code is there).
 Turn a tool on by its visible label, read the snapshot, and check it is checked before you submit. Every named tool is
-turned on here, in step 3 — a Deep Research run's tool included, before the submit in step 4 (step 5 only waits). Import Code, live
+turned on here, in step 3 — a Deep Research run's tool included, before the submit in step 4 (step 5 only waits). A
+review's task names no Import Code: do not turn it on for a review, its prompt already carries the diff and the changed
+files. Import Code, live
 checked December 2026: open "Upload and tools", click "More uploads" (its submenu opens on the click; click again if
 "Import code" is not listed), choose "Import code" (lowercase in the menu). The dialog has a textbox "GitHub repository or
 branch URL": `browse fill` it with the address the task gives, and check the snapshot shows "Repository: <owner/name>".
@@ -109,6 +111,8 @@ reason to guess.
    shared one), point the submit script at it, and run it:
    `browse execute --code "state.promptFile = '$OUT/prompt.md'; return 'ok'" --tab <tab>`, then
    `browse execute --file "$AGENT_MESH_SHARE/webapps/gemini-submit.js" --tab <tab> --timeoutMs 120000`.
+   When the shell `browse` command is denied in this session, run the same script through the MCP browse `execute` tool if
+   the session lists one; with no `execute` tool, send nothing and `failed` with the reason (never fill the box by hand).
    It fills only the one editable prompt box from that file, verifies the box text against the file, and only then
    submits. On `status=submitted`, send the `SUBMITTED: <url> <chat|Deep Research>` info line at once, then step 5 or 6.
    On `status=already_submitted` the page already has a turn (a resumed courier, a reopened chat): submit nothing more

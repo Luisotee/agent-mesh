@@ -149,13 +149,16 @@ func (d *Daemon) startSlotCourier(ctx context.Context, actor *v1.Actor, meta *v1
 		member.Line = "no such web app: " + p.Kind
 		return member, nil, fmt.Sprintf("%s: %s", p.Kind, member.Line)
 	}
-	note, ag := d.courierReview(ctx, actor, meta, top, pr, "", w, webappPickReq{Size: size, Tier: tier, Model: p.Model}, pr.HeadRef)
+	note, ag, cut := d.courierReview(ctx, actor, meta, top, pr, "", w, webappPickReq{Size: size, Tier: tier, Model: p.Model})
 	if ag == nil {
 		member.Line = note
 		return member, nil, note
 	}
 	member.Name, member.AgentId, member.Status = ag.Name, ag.Id, v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING
 	member.Line = "the web app's review: advisory, its `done` is the findings"
+	if len(cut) > 0 {
+		member.Line = materialCut + " " + strings.Join(cut, ", ") + "; " + member.Line
+	}
 	member.Tier, member.Effort = ag.Tier, ag.Effort
 	return member, ag, note
 }

@@ -33,8 +33,7 @@ report in about 25 to 40 minutes, its charts as image files beside the text. It 
 `mesh ask --review <PR> --webapp gemini` asks for a courier's review alone. A review round gives the app a slot when it ranks
 first for one (its review rating, ties to the app, which has its own quota): the courier takes the weakest CLI reviewer's
 place (`webapps.review`, on). A single reviewer's first look at a PR, or a round where no app wins a slot, adds the courier
-as an extra reviewer (`webapps.review`): a Gemini review of the whole diff in its prompt (up to 100 KB; the
-app's Import Code, when allowed, is only extra context), as a separate message. In a round, or on a single reviewer's
+as an extra reviewer (`webapps.review`): a Gemini review of the diff, the changed files and the definitions they touch in its prompt (up to about 400 KB; the app's Import Code is not used, as a live probe showed it gives the model only a truncated listing and no file contents), as a separate message. A prompt that had to leave code out marks the review not full, and the router replaces the courier under the run's pace. In a round, or on a single reviewer's
 first look, the courier is a pending member of that review, so its author records a verdict on its findings like any
 reviewer's (`mesh verdict --reviewer <courier>`); a solely asked courier (`--review --webapp`) keeps no record to judge.
 

@@ -125,16 +125,27 @@ func (d *Daemon) repoPublic(ctx context.Context, slug string) bool {
 // repositories kept from every model that trains, public or not. It returns the clone address to give the courier, or why
 // not (the courier then does without the tool, and the response says why). A branch names the pull request's branch to
 // import (a `tree/<branch>` URL) instead of the repository's default branch.
-func (d *Daemon) importCodeFor(ctx context.Context, r store.Reader, w *webappRecipe, top, branch string) (url, why string) {
-	slug := d.githubRepoOf(ctx, top)
+// webappCodeGate is why w may not get the repository's code at all ("" when it may): no GitHub origin, a repository
+// kept from models that train, or a private one to a site that may train. The same gate for Import Code and for the
+// changed files packed into a review courier's prompt (the diff alone is not gated here, as it already goes).
+func (d *Daemon) webappCodeGate(ctx context.Context, r store.Reader, w *webappRecipe, top string) (slug, why string) {
+	slug = d.githubRepoOf(ctx, top)
 	if slug == "" {
-		return "", "the run's repository has no GitHub `origin` to import"
+		return "", "the run's repository has no GitHub `origin`"
 	}
 	if off := d.freeModelsOff(r, top); off != "" {
-		return "", fmt.Sprintf("%s keeps its code from models that train (`repos.no_free_models` lists %s)", w.Label, off)
+		return slug, fmt.Sprintf("%s keeps its code from models that train (`repos.no_free_models` lists %s)", w.Label, off)
 	}
 	if !d.repoPublic(ctx, slug) && d.webappTrains(r, w) && !d.trainingAccept(r) {
-		return "", fmt.Sprintf("%s may keep or train on what it is sent and %s is private (`models.training` is not accept)", w.Label, slug)
+		return slug, fmt.Sprintf("%s may keep or train on what it is sent and %s is private (`models.training` is not accept)", w.Label, slug)
+	}
+	return slug, ""
+}
+
+func (d *Daemon) importCodeFor(ctx context.Context, r store.Reader, w *webappRecipe, top, branch string) (url, why string) {
+	slug, why := d.webappCodeGate(ctx, r, w, top)
+	if why != "" {
+		return "", why
 	}
 	url = "https://github.com/" + slug
 	if branch != "" {

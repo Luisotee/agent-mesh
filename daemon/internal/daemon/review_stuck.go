@@ -181,6 +181,8 @@ func (d *Daemon) replaceStuckReviewers(ctx context.Context) {
 				why, reason = "retired", "was retired before it answered"
 			case m.Type == "failed": // marked by settleReport: it sent `failed` instead of an answer
 				why, reason = "failed", orDash(m.Line)
+			case m.Type == "cut": // marked by settleReport: its prompt was missing code and the app read no repository
+				why, reason = "cut", "could not see all the code it reviewed"
 			case m.Type == "limited": // marked by settleLimitedMember: the limit outlasts the round
 				why, reason = "limited", "was at its usage limit"
 			case m.Type == "exited": // marked by alertAsMember: its process ended with no answer
@@ -252,7 +254,7 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason s
 	// A limited or exited member nothing can replace is settled as it was before (`limited`, `lost`): the round does not
 	// wait out its timeout.
 	giveUp := func() {
-		if why != "limited" && why != "exited" && why != "silent" && why != "retired" && why != "failed" {
+		if why != "limited" && why != "exited" && why != "silent" && why != "retired" && why != "failed" && why != "cut" {
 			return
 		}
 		var ring *v1.Message
@@ -272,8 +274,8 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason s
 						ring, err = d.settleMember(tx, cur, i, v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, "silent", orDash(line), "")
 						return err
 					}
-					if why == "retired" || why == "failed" { // its replacements are used up (or nothing can take its place): settled as marked
-						ring, err = d.settleMember(tx, cur, i, v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, why, orDash(line), "")
+					if why == "retired" || why == "failed" || why == "cut" { // its replacements are used up (or nothing can take its place): settled as marked
+						ring, err = d.settleMember(tx, cur, i, v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, why, orDash(line), m.Text)
 						return err
 					}
 					if line == "" {

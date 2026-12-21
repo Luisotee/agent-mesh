@@ -228,7 +228,7 @@ func (d *Daemon) settleOverdueAsks(ctx context.Context) {
 					return err
 				}
 				switch {
-				case !due && (m.Type == "retired" || m.Type == "failed"):
+				case !due && (m.Type == "retired" || m.Type == "failed" || m.Type == "cut"):
 					continue // marked for replacement by the router (RetireAgent, settleReport): replaceStuckReviewers settles it
 				case member != nil && d.bootHeld(member.Id):
 					continue // lost in a machine restart and about to be resumed (or told lost: restart.go): not stopped on purpose
@@ -315,6 +315,13 @@ func (d *Daemon) settleReport(tx *store.Tx, c *collectRef, typ v1.MessageType, b
 		// leave it pending for replaceStuckReviewers, and do not settle the slot away. Once the ask's replacements
 		// are used up a failed settles here as before.
 		c.ask.Members[c.idx].Type, c.ask.Members[c.idx].Line = "failed", "failed: "+lineOf(body)
+		return tx.PutAsk(c.ask)
+	}
+	if typ == v1.MessageType_MESSAGE_TYPE_DONE && c.ask.Kind == v1.AskKind_ASK_KIND_REVIEW && strings.HasPrefix(c.ask.Members[c.idx].Line, materialCut) && replacedIn(c.ask) < stuckReplacements {
+		// The prompt was missing code (files cut, or the repository kept from the app) and the app can read no
+		// repository: not a full review. It stays pending for the router, its findings kept for the answers file.
+		m := c.ask.Members[c.idx]
+		m.Type, m.Line, m.Text = "cut", materialCut+" could not see all the code it reviewed", body
 		return tx.PutAsk(c.ask)
 	}
 	status, line := v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, ""
