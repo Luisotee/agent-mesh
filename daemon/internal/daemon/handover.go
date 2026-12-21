@@ -393,10 +393,14 @@ func executorParent(r store.Reader, pred *v1.Agent) string {
 // spawnSuccessor starts the successor worker every hand-over path spawns: a new worker in the predecessor's run
 // and repo, as req says (its base and first task). Which tier, model or effort it runs on is the spawn's own pick
 // when none is named.
+// successorCtxKey marks a successor's spawn (an executor, a takeover): its task carries its own phase (`plan`, or
+// none), so an unmarked task is never taken as planned (impliedPlan).
+type successorCtxKey struct{}
+
 func (d *Daemon) spawnSuccessor(ctx context.Context, pred *v1.Agent, req *v1.SpawnAgentRequest) (*v1.Agent, error) {
 	req.RunId, req.Repo, req.Role, req.About = pred.RunId, pred.Repo, v1.AgentRole_AGENT_ROLE_WORKER, orDefault(pred.About, req.About)
 	req.Title = successorTitle(pred, req.Title)
-	res, err := d.SpawnAgent(ctx, connect.NewRequest(req))
+	res, err := d.SpawnAgent(context.WithValue(ctx, successorCtxKey{}, true), connect.NewRequest(req))
 	if err != nil {
 		return nil, err
 	}

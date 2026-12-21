@@ -1321,6 +1321,21 @@ func plainSlug(r store.Reader, repo, slug string) (string, error) {
 	}
 }
 
+// impliedPlan reports whether a worker spawn whose caller did not ask for a plan phase gets one anyway: its task
+// is a change task (not `Direct task`, not read-only), which the worker card has it plan first, so it is picked
+// and runs as a planner (job `plan`, the deny list) rather than planning on a model picked to build. A named
+// model or effort covers the whole task (no plan phase); a successor's or the daemon's own spawn says its phase.
+func impliedPlan(ctx context.Context, role v1.AgentRole, m *v1.SpawnAgentRequest) bool {
+	task := strings.TrimSpace(m.Task)
+	if role != v1.AgentRole_AGENT_ROLE_WORKER || m.Plan || task == "" || m.Model != "" || m.Effort != "" {
+		return false
+	}
+	if ctx.Value(successorCtxKey{}) != nil || ctx.Value(daemonPickCtxKey{}) != nil {
+		return false
+	}
+	return !isDirectTask(task) && !isReadOnlyTask(task)
+}
+
 // SpawnAgent starts an agent in a new worktree of a repo, in a terminal of the host.
 func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAgentRequest]) (*connect.Response[v1.SpawnAgentResponse], error) {
 	actor := auth.ActorFrom(ctx)
@@ -1332,6 +1347,10 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	}
 	if !mayStart(actor.Class, role) {
 		return nil, denied("%s may not start a %s", actor.Class, role)
+	}
+	implied := impliedPlan(ctx, role, m)
+	if implied {
+		m.Plan = true
 	}
 	// An agent naming the CLI or model routing would pick says why (a device, the user's own naming, needs
 	// none), checked here before a paired-host spawn is delegated, so the rule is the same on both hosts.
@@ -1673,6 +1692,9 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	// Last guard: no level a model would silently drop is ever sent (a named effort, a role pick, compaction).
 	// The pick paths fit already and carry their note in pickNote; the guard covers the rest.
 	effortNote := pickNote
+	if implied {
+		effortNote = withNote(effortNote, "planned: the task does not start `Direct task` and the worker plans it first, so it is picked as a planner (as `--plan`); the execution tier is picked at `mesh approve`")
+	}
 	if model != "" && effort != "" {
 		if fitted, note := d.fitEffort(ctx, r, kind, model, effort); note != "" {
 			effort, effortNote = fitted, note

@@ -8,7 +8,7 @@ import { tokens } from './usage'
 
 export type Mode = 'economy' | 'balanced' | 'quality'
 export const MODES: Array<{ id: Mode; label: string; hint: string }> = [
-  { id: 'economy', label: 'Economy', hint: 'The low end of the fitting band, one effort step lower on good-enough work' },
+  { id: 'economy', label: 'Economy', hint: 'The low end of the fitting band, fewer relay steps on a risky PR' },
   { id: 'balanced', label: 'Balanced', hint: 'The fitting band as it comes; the lead judges each task on merit' },
   { id: 'quality', label: 'Quality', hint: 'The high end of the fitting band' },
 ]

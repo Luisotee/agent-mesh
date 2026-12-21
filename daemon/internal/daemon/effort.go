@@ -7,8 +7,10 @@ import (
 	"strings"
 	"time"
 
+	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
+	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -272,8 +274,15 @@ func (d *Daemon) jobEffort(ctx context.Context, r store.Reader, kind, model, job
 // chain's per-model effort at the pick's level): it sits between the pin and the fallback. The mode's
 // `effort_step` shifts that catalog (or fallback) effort last, on good-enough jobs only: never a named
 // effort, never a `models.efforts` pin, and never lead, plan or the security pass (the strength jobs).
-// An empty mode reads as the host's.
+// An empty mode reads as the host's. The pick's level is not known here: jobEffortAt takes it.
 func (d *Daemon) jobEffortCat(ctx context.Context, r store.Reader, kind, model, job, named, fallback, catalogEffort, mode string) (effort, note string) {
+	return d.jobEffortAt(ctx, r, kind, model, job, "", named, fallback, catalogEffort, mode)
+}
+
+// jobEffortAt is jobEffortCat at a known catalog level (`light`, `mid` or `strong`; "" when the pick has
+// none, as a named model's): the catalog cell is read at that level first, and a strong pick takes no mode
+// effort step (a mode shapes good-enough picks only, as its band does).
+func (d *Daemon) jobEffortAt(ctx context.Context, r store.Reader, kind, model, job, level, named, fallback, catalogEffort, mode string) (effort, note string) {
 	effort = named
 	if effort == "" {
 		if mapped, ok := d.mappedEffort(r, kind, model, job); ok && mapped != "skip" {
@@ -281,17 +290,40 @@ func (d *Daemon) jobEffortCat(ctx context.Context, r store.Reader, kind, model, 
 		} else {
 			if catalogEffort != "" {
 				effort = catalogEffort
-			} else if ce := d.catalogEffortForModel(r, kind, model, job); ce != "" {
+			} else if ce := d.catalogEffortForModel(r, kind, model, job, level); ce != "" {
 				effort = ce
 			} else {
 				effort = fallback
 			}
-			if goodEnoughJob(job) {
+			if goodEnoughJob(job) && level != routing.Strong.String() {
 				effort = shiftEffort(effort, d.modeEffortStep(r, mode))
 			}
 		}
 	}
 	return d.fitEffort(ctx, r, kind, model, effort)
+}
+
+// levelOfRoute is the catalog level a route key (a tier, or `@<profile>`) picks at: "" for no route (a named
+// model), the profile's base tier for a profile.
+func (d *Daemon) levelOfRoute(r store.Reader, kind, key string) string {
+	if key == "" {
+		return ""
+	}
+	if strings.HasPrefix(key, "@") {
+		rt, err := d.resolveRoute(r, kind, key)
+		if err != nil || rt.Tier == "" {
+			return ""
+		}
+		key = rt.Tier
+	}
+	return levelOfTier(key).String()
+}
+
+// effortForAgent is the effort an agent runs a model at after a move (a switch, a limit move, `--next`): its own
+// job at the level of the route it is on now, in its run's mode.
+func (d *Daemon) effortForAgent(ctx context.Context, r store.Reader, a *v1.Agent, kind, model, fallback, mode string) string {
+	e, _ := d.jobEffortAt(ctx, r, kind, model, a.Job, d.levelOfRoute(r, kind, phaseRoute(a)), "", fallback, "", mode)
+	return e
 }
 
 // goodEnoughJob reports whether job takes a mode's effort step: the good-enough jobs (builds, lookups
@@ -339,7 +371,7 @@ func (d *Daemon) effortForModelMode(ctx context.Context, r store.Reader, kind, m
 // effortJobOf is the job (`models.efforts`) of an agent being spawned: a root or a planning spawn
 // plans, an asker, understand or researcher researches, a reviewer reviews (the size and tier decide
 // which review job; a direct spawn names no size, so a strong tier is risky and any other is large),
-// execution builds (or builds UI work), and the light tier is trivial. `override` (an internal
+// execution builds UI work at any tier, else the light tier is trivial and the rest builds. `override` (an internal
 // reviewer's own) wins.
 func effortJobOf(role string, plan bool, tier string, ui bool, override string) string {
 	if override != "" {
@@ -359,11 +391,11 @@ func effortJobOf(role string, plan bool, tier string, ui bool, override string) 
 	if plan {
 		return "plan"
 	}
+	if ui {
+		return "build_ui" // UI work at any tier: the catalog rates build_ui per level, light included
+	}
 	if tier == "light" {
 		return "trivial"
-	}
-	if ui {
-		return "build_ui"
 	}
 	return "build"
 }
