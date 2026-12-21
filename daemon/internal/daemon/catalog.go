@@ -645,8 +645,8 @@ func (d *Daemon) rankedCandidatesWith(ctx context.Context, r store.Reader, job r
 	}
 	if !job.NarrowFirst {
 		job.NarrowFirst = d.kindListed(r, "routing.narrow_first", job.Kind)
-		job.OrderFirst = d.kindListed(r, "routing.order_first", job.Kind)
 	}
+	job.OrderFirst = d.kindListed(r, "routing.order_first", job.Kind)
 	if job.LevelWorth == 0 {
 		job.LevelWorth = d.levelWorth(r)
 	}

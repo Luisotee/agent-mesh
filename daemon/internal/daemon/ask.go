@@ -25,6 +25,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/reviewclass"
+	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -309,14 +310,14 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 	if fresh {
 		r := d.store.Read(ctx)
 		if research && m.Tier != "" && m.Model == "" && m.Profile == "" && m.Kind == "" {
-			// A research ask with a named tier may take a web app too, ranked at that tier; the CLI path below serves every other outcome.
-			secret := webappSecretRefusal(body)
-			web := secret == "" && !noWebApp(ctx) && (actor.Class == v1.ActorClass_ACTOR_CLASS_ROOT || actor.Class == v1.ActorClass_ACTOR_CLASS_WORKER)
-			pick, err := d.askerWalk(ctx, r, "researcher", actor.RunId, top, "", m.Effort, roleLabel, nil, lean{web: web, tier: m.Tier}, "")
-			if err != nil {
+			// A research ask with a named tier may take a web app too, ranked at that tier; the CLI path below serves every other
+			// outcome (a walk that fails included), and an MCP server named keeps the ask off the web apps (as the unnamed path does).
+			if _, _, _, err := jobLevelOf(routing.Kind("plan"), strings.ToLower(strings.TrimSpace(m.Tier)), ""); err != nil {
 				return nil, err
 			}
-			if pick.Kind == webappPickCLI {
+			secret := webappSecretRefusal(body)
+			web := secret == "" && len(mcpNames) == 0 && !noWebApp(ctx) && (actor.Class == v1.ActorClass_ACTOR_CLASS_ROOT || actor.Class == v1.ActorClass_ACTOR_CLASS_WORKER)
+			if pick, err := d.askerWalk(ctx, r, "researcher", actor.RunId, top, "", m.Effort, roleLabel, nil, lean{web: web, tier: m.Tier}, ""); err == nil && pick.Kind == webappPickCLI {
 				return d.webappPickAsk(ctx, actor, m, body, top, pick, true, false)
 			}
 		}
