@@ -1336,6 +1336,16 @@ func impliedPlan(ctx context.Context, role v1.AgentRole, m *v1.SpawnAgentRequest
 	return !isDirectTask(task) && !isReadOnlyTask(task)
 }
 
+// spawnCLIJob is the job a spawn's CLI is chosen for when it names none: its plan phase's when it has one, UI work's
+// for a `--ui` build (the CLI whose build_ui pick is best, as its model is then ranked), else its role's.
+func spawnCLIJob(role v1.AgentRole, plan, ui bool) string {
+	job := spawnJobOf(roleEnvName(role), plan)
+	if job == "build" && ui {
+		job = "build_ui"
+	}
+	return job
+}
+
 // SpawnAgent starts an agent in a new worktree of a repo, in a terminal of the host.
 func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAgentRequest]) (*connect.Response[v1.SpawnAgentResponse], error) {
 	actor := auth.ActorFrom(ctx)
@@ -1471,7 +1481,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		if IsAgent(actor.Class) && runID == "" {
 			runID = actor.RunId
 		}
-		defJob := spawnJobOf(roleEnvName(role), m.Plan)
+		defJob := spawnCLIJob(role, m.Plan, m.Ui)
 		if role == v1.AgentRole_AGENT_ROLE_ASKER {
 			defJob = roleDefaultJob(askerRole(m.AskerRole))
 		} else if role == v1.AgentRole_AGENT_ROLE_RESEARCHER {

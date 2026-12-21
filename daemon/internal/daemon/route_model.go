@@ -49,6 +49,11 @@ func (d *Daemon) RouteModel(ctx context.Context, req *connect.Request[v1.RouteMo
 		// Images are picked on the catalog's CLI routes only: a web app and a non-catalog job have no image filter.
 		return nil, invalid("--images: a call with images takes a catalog job (lookup, understand, research, plan, build, review, …) on a CLI, not %s", job)
 	}
+	if strings.TrimSpace(m.Size) != "" && job != "reviewer" && job != "review" {
+		// A PR's size (trivial, small, large) picks a review's depth only: on any other job it would be ignored,
+		// and a caller reading `--size mid` as a level would see another level's pick.
+		return nil, invalid("--size is a review's PR size (with --job reviewer or review); for the level of %s work give --tier light, mid or strong", job)
+	}
 	if m.Mode != "" && !validMode(m.Mode) {
 		return nil, invalid("mode %q: one of %s", m.Mode, strings.Join(settings.Modes, ", "))
 	}
@@ -317,10 +322,15 @@ func (d *Daemon) routePick(ctx context.Context, r store.Reader, m *v1.RouteModel
 // routeNamedJob resolves a caller-named kind or model at a tier, for one job's default kind when none is named.
 func (d *Daemon) routeNamedJob(r store.Reader, m *v1.RouteModelRequest, tier, runID string, ln lean, job, effJob string) (routePick, error) {
 	kind := m.Kind
-	if kind == "" {
+	var err error
+	if kind == "" && m.Model == "" && (job == "plan" || job == "build" || job == "build_ui") {
+		// A spawn's own CLI choice (SpawnAgent → defaultKindForJob): its job's ranking, moved to a CLI that has the tier.
+		if kind, err = d.defaultKindForJobLean(r, runID, m.Repo, "", job, ln, tier); err != nil {
+			return routePick{}, err
+		}
+	} else if kind == "" {
 		kind = d.defaultKindJobTier(r, runID, m.Repo, ln, job, tier)
 	}
-	var err error
 	if kind, err = d.askKindFor(context.Background(), r, kind, m.Model); err != nil {
 		return routePick{}, err
 	}
@@ -409,6 +419,9 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 	}
 	sizeName := level.String()
 	pace := d.resolvePace(r, ln.pace)
+	if kind == routing.Lead {
+		pace = routing.PaceNormal // the lead chain ranks at normal pace in every run (leadChain): the preview does too
+	}
 	freeFirst := d.kindListed(r, "routing.free_first", kind)
 	if routing.CostFirst(pace) {
 		freeFirst = true
@@ -452,11 +465,15 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 	// A held model, one at its reserve, or one `models.efforts` skips for the job is passed over by every real pick (modelsWithQuota, firstFreeJob, skipForJob): the
 	// preview's pick is the first entry with none of that, as theirs is, and the chain says why the others wait.
 	now := d.now()
-	effortJob := catalogKindJobs[kind]
-	if settings.IsJudgeKind(job) {
-		effortJob = job // a judge's `models.efforts` job is its own kind, as `mesh ask` reads it
-	} else if effortJob == "ask" {
-		effortJob = roleEffortJob("asker")
+	effortJob := catalogEffortJob(kind, level) // the job a spawn, ask or review of this work runs as
+	// The effort a pick of c runs at: the `models.efforts` pin, else the level's cell, with the mode's step on
+	// good-enough work below strong (jobEffortAt, as every real pick); the lead runs at its entry's own.
+	runEffort := func(c routing.Candidate) string {
+		if kind == routing.Lead {
+			return c.Effort
+		}
+		e, _ := d.jobEffortAt(ctx, r, c.CLI, c.ID, effortJob, sizeName, m.Effort, "", c.Effort, ln.mode)
+		return e
 	}
 	held := func(c routing.Candidate) string {
 		if d.skipForJob(r, c.CLI, c.ID, effortJob) {
@@ -495,6 +512,9 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 	basis = "catalog"
 	standing := func(c routing.Candidate) string {
 		s := fmt.Sprintf("%s, %s", c.Rating, c.Effort)
+		if e := runEffort(c); e != "" && e != c.Effort {
+			s = fmt.Sprintf("%s, %s (catalog %s)", c.Rating, e, c.Effort)
+		}
 		if rjob.NarrowFirst {
 			s += fmt.Sprintf(", breadth %d", c.Breadth)
 		}
@@ -525,10 +545,49 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 	if pace == routing.PaceUrgent && !top.Local && !top.Free {
 		reason += "; urgent: " + d.speedEstimate(top.CLI, top.ID, kind, sizeName).text(kind, top.Fast)
 	}
+	// Agent work (plan, build, build_ui) is spawned, not called: the pick a spawn at this tier makes comes from the
+	// spawn's own calls (its CLI, then that CLI's chain walk), so the preview names exactly what `mesh spawn` gets.
+	if kind == routing.Plan || kind == routing.Build || kind == routing.BuildUI {
+		if sp, eff, err := d.spawnPreview(r, m, kind, level, namedOnly, runID, repo, ln); err != nil {
+			reason = "a spawn would be refused: " + err.Error() + "; " + reason
+		} else {
+			pick = sp
+			reason = "spawn pick: " + sp + " at " + eff + "; " + reason
+		}
+	}
 	if len(notes) > 0 {
 		reason += "; skipped: " + strings.Join(notes, "; ")
 	}
 	return pick, basis, reason, chain, nil
+}
+
+// spawnPreview is the model and effort a worker spawn for kind at level would start on (no model named): the CLI
+// `defaultKindForJob` gives it (or the one named), then `pickInJobNoteFor` on that CLI's chain for the job the
+// agent runs as, as SpawnAgent calls them: the pick as `<kind>/<model>`, and its effort.
+func (d *Daemon) spawnPreview(r store.Reader, m *v1.RouteModelRequest, kind routing.Kind, level routing.Level, namedOnly bool, runID, repo string, ln lean) (pick, effort string, err error) {
+	tier := level.String()
+	if namedOnly {
+		tier = "top"
+	}
+	cliJob := "build"
+	switch kind {
+	case routing.Plan:
+		cliJob = "plan"
+	case routing.BuildUI:
+		cliJob = "build_ui"
+	}
+	cli := strings.TrimSpace(m.Kind)
+	if cli == "" {
+		if cli, err = d.defaultKindForJobLean(r, runID, repo, "", cliJob, ln, tier); err != nil {
+			return "", "", err
+		}
+	}
+	model, effort, _, _, err := d.pickInJobNoteFor(r, repo, d.freeOffFor(r, cli, repo), cli, tier, "", m.Effort, "",
+		"a `mesh route` preview", false, catalogEffortJob(kind, level), "", ln, kind)
+	if err != nil {
+		return "", "", err
+	}
+	return routePickName(cli, model), effort, nil
 }
 
 // catalogFamilyOf resolves an author slot (`agy/neon`, a bare id or a catalog key) to its model family.

@@ -453,6 +453,8 @@ func offJob(job string) string {
 		return "research"
 	case "asker":
 		return "ask"
+	case "build_ui", "frontend", "backend", "worker", "trivial":
+		return "build" // `agents.kind_jobs` names build work once, UI or not
 	case courierRole:
 		return catalogKindJobs[routing.JudgeApp]
 	}
@@ -516,6 +518,12 @@ func (d *Daemon) defaultKindJobTier(r store.Reader, runID, repo string, ln lean,
 // a tier the catalog default CLI cannot serve moves to a CLI that can. A bare id no installed CLI names,
 // or two name, is refused with kindForModel's error (as askKindFor refuses it), never silently rerouted.
 func (d *Daemon) defaultKindForJob(r store.Reader, runID, repo, model, job string, tiers ...string) (string, error) {
+	return d.defaultKindForJobLean(r, runID, repo, model, job, lean{}, tiers...)
+}
+
+// defaultKindForJobLean is defaultKindForJob at a lean preset (a `mesh route` preview's named mode or pace); a zero
+// lean is the run's.
+func (d *Daemon) defaultKindForJobLean(r store.Reader, runID, repo, model, job string, ln lean, tiers ...string) (string, error) {
 	if model != "" {
 		if strings.HasPrefix(model, "opencode/") || strings.HasPrefix(model, opencodeGoPrefix) {
 			return opencode.Kind, nil
@@ -533,7 +541,7 @@ func (d *Daemon) defaultKindForJob(r store.Reader, runID, repo, model, job strin
 			break
 		}
 	}
-	kind := d.defaultKindJobTier(r, runID, repo, lean{}, job, tier)
+	kind := d.defaultKindJobTier(r, runID, repo, ln, job, tier)
 	hasTiers := func(k string) bool {
 		for _, t := range tiers {
 			if t == "" {

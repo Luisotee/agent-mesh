@@ -366,7 +366,11 @@ func (d *Daemon) llmCandidates(ctx context.Context, r store.Reader, c *llmCall) 
 	if c.named {
 		eff := c.effort
 		if eff == "" {
-			eff, _ = d.jobEffortCat(ctx, r, c.kind, c.model, c.effortJob, "", "", "", c.ln.mode)
+			lvl := ""
+			if c.tier != "" {
+				lvl = levelOfTier(c.tier).String()
+			}
+			eff, _ = d.jobEffortAt(ctx, r, c.kind, c.model, c.effortJob, lvl, "", "", "", c.ln.mode)
 		}
 		if why := d.localUnavailableAs(r, c.model, "", c.pace == routing.PacePatient); why != "" {
 			return nil, []string{routePickName(c.kind, c.model) + ": " + why}, true
@@ -398,6 +402,7 @@ func (d *Daemon) llmCandidates(ctx context.Context, r store.Reader, c *llmCall) 
 	if narrow == "local" {
 		narrow = ""
 	}
+	effJob := catalogEffortJob(kind, level) // the job a spawn of this work runs as (build_ui, review_risky, …)
 	ranked, notes := d.rankedCandidates(ctx, r, job, narrow, c.repo, c.ln)
 	why = append(why, notes...)
 	var out []llmCandidate
@@ -427,15 +432,15 @@ func (d *Daemon) llmCandidates(ctx context.Context, r store.Reader, c *llmCall) 
 			why = append(why, name+": "+note)
 			continue
 		}
-		if d.skipForJob(r, cand.CLI, cand.ID, c.effortJob) {
-			why = append(why, name+": `models.efforts` passes it over for "+c.effortJob)
+		if d.skipForJob(r, cand.CLI, cand.ID, effJob) {
+			why = append(why, name+": `models.efforts` passes it over for "+effJob)
 			continue
 		}
 		e := c.effort
 		if e == "" {
 			e = cand.Effort
 		}
-		eff, _ := d.jobEffortCat(ctx, r, cand.CLI, cand.ID, c.effortJob, c.effort, e, cand.Effort, c.ln.mode)
+		eff, _ := d.jobEffortAt(ctx, r, cand.CLI, cand.ID, effJob, level.String(), c.effort, e, cand.Effort, c.ln.mode)
 		if len(c.q.Images) > 0 {
 			if reason := d.imageSkip(ctx, cand.CLI, cand.ID, d.routeImages(cand.CLI, cand.ID, cand.Images)); reason != "" {
 				why = append(why, name+": "+reason)
