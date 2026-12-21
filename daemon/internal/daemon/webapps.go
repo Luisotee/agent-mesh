@@ -720,7 +720,19 @@ func (d *Daemon) askWebapp(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 			pickReq.Tier = "strong"
 		}
 	}
-	return d.courierAsk(ctx, actor, m, body, top, w, m.DeepResearch, pickReq, toolNote)
+	deep := m.DeepResearch
+	if !deep && name == "" && pickReq.Job == "research" && strings.EqualFold(pickReq.Tier, "strong") {
+		// A routed strong research is Deep Research by itself: an explicit `--job research --tier strong` takes the same
+		// path. A held tool falls to the app's chat, and the answer says so.
+		if _, ok := w.tool(toolDeepResearch); ok {
+			if u, why := d.webappToolFor(ctx, r, w, top, toolDeepResearch, ""); u != nil {
+				deep, pickReq.Tool = true, u
+			} else {
+				toolNote = why + ": the chat answer went instead"
+			}
+		}
+	}
+	return d.courierAsk(ctx, actor, m, body, top, w, deep, pickReq, toolNote)
 }
 
 // courierAsk starts a site's courier on an ask's prompt and answers the ask with it: its `done` comes to the caller.
@@ -754,7 +766,7 @@ func webappSecretRefusal(text string) string {
 // the job in its recipe, is not refused (held, its repo kept from a training site, its couriers at the cap), and whose
 // best live model for the job is not held. One candidate per site, under the pseudo-CLI `webapp`, so the ranking
 // treats the app like any pool: its rating, its cost, its order against the CLIs.
-func (d *Daemon) webappCandidates(r store.Reader, job routing.Kind, jobName, repo string, ln lean) []routing.Candidate {
+func (d *Daemon) webappCandidates(r store.Reader, job routing.Kind, jobName, repo string, ln lean, level routing.Level) []routing.Candidate {
 	var out []routing.Candidate
 	now := d.nowTime()
 	for _, w := range d.webappSites(r) {
@@ -777,16 +789,31 @@ func (d *Daemon) webappCandidates(r store.Reader, job routing.Kind, jobName, rep
 			}
 		}
 		// Ranked for the job the courier then picks the app's model for (rankJob: a critique is research), so the model
-		// the ranking judged is the one the app is told to use.
-		choices, _, err := d.webappChoices(r, w, webappRank{Job: rankJob(jobName), Band: ln.band, Pace: ln.pace, Mode: ln.mode})
+		// the ranking judged is the one the app is told to use. A research candidate's picker is ranked at the job's level
+		// (`research.<level>` in routing.order).
+		tier := ""
+		if jobName == "research" {
+			tier = level.String()
+		}
+		choices, _, err := d.webappChoices(r, w, webappRank{Job: rankJob(jobName), Tier: tier, Band: ln.band, Pace: ln.pace, Mode: ln.mode})
 		if err != nil || len(choices) == 0 || choices[0].Held {
 			continue
 		}
 		c := choices[0]
-		out = append(out, routing.Candidate{CLI: webappPickCLI, Model: w.Name, ID: c.Label, Family: c.Family,
-			Rating: c.Level, Effort: c.Effort, Free: c.CostKnown && c.Amount == 0, Pool: routing.Normal,
-			Cost: c.Amount, CostKnown: c.CostKnown, Discount: 1, CostNote: c.Cost,
-			Prefer: c.Prefer, Order: c.Order, Breadth: c.Breadth})
+		cand := func(tool string) routing.Candidate {
+			return routing.Candidate{CLI: webappPickCLI, Model: w.Name, ID: c.Label, Family: c.Family, Tool: tool,
+				Rating: c.Level, Effort: c.Effort, Free: c.CostKnown && c.Amount == 0, Pool: routing.Normal,
+				Cost: c.Amount, CostKnown: c.CostKnown, Discount: 1, CostNote: c.Cost,
+				Prefer: c.Prefer, Order: c.Order, Breadth: c.Breadth}
+		}
+		// Strong research is Deep Research by itself: that candidate comes first (the same app and model, its order), then the
+		// chat with Search, which takes over when Deep Research is not offered or held.
+		if jobName == "research" && level == routing.Strong {
+			if _, ok := w.tool(toolDeepResearch); ok && !d.webappToolHeld(r, w.Name, toolDeepResearch, now).After(now) {
+				out = append(out, cand(toolDeepResearch))
+			}
+		}
+		out = append(out, cand(""))
 	}
 	return out
 }

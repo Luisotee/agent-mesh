@@ -605,6 +605,8 @@ type lean struct {
 	web bool
 	// critique is the ask of `mesh ask --question critique`: a web app may take it too (its recipe lists `critique`).
 	critique bool
+	// tier is a research ask's named tier (--tier): the web app candidates are ranked at that level.
+	tier string
 }
 
 // leanFor is the effective mode's name and band and the pace for a run and a repo (either may be empty).

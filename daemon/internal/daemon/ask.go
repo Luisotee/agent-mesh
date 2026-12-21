@@ -25,6 +25,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/reviewclass"
+	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -308,6 +309,18 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 	fresh := !d.spawnReplays(ctx, actor, meta)
 	if fresh {
 		r := d.store.Read(ctx)
+		if research && m.Tier != "" && m.Model == "" && m.Profile == "" && m.Kind == "" {
+			// A research ask with a named tier may take a web app too, ranked at that tier; the CLI path below serves every other
+			// outcome (a walk that fails included), and an MCP server named keeps the ask off the web apps (as the unnamed path does).
+			if _, _, _, err := jobLevelOf(routing.Kind("plan"), strings.ToLower(strings.TrimSpace(m.Tier)), ""); err != nil {
+				return nil, err
+			}
+			secret := webappSecretRefusal(body)
+			web := secret == "" && len(mcpNames) == 0 && !noWebApp(ctx) && (actor.Class == v1.ActorClass_ACTOR_CLASS_ROOT || actor.Class == v1.ActorClass_ACTOR_CLASS_WORKER)
+			if pick, err := d.askerWalk(ctx, r, "researcher", actor.RunId, top, "", m.Effort, roleLabel, nil, lean{web: web, tier: m.Tier}, ""); err == nil && pick.Kind == webappPickCLI {
+				return d.webappPickAsk(ctx, actor, m, body, top, pick, true, false)
+			}
+		}
 		if m.Tier == "" && m.Model == "" && m.Profile == "" {
 			only := m.Kind
 			if only == "" && len(mcpNames) > 0 {
@@ -324,49 +337,17 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 			critique := m.Question == "critique"
 			ln := lean{web: (research || critique) && secretNote == "" && !noWebApp(ctx) && (actor.Class == v1.ActorClass_ACTOR_CLASS_ROOT || actor.Class == v1.ActorClass_ACTOR_CLASS_WORKER),
 				critique: critique}
-			if kind, model, effort, _, account, err = d.askerChoiceInNote(ctx, r, roleForPick, actor.RunId, top, only, m.Effort, roleLabel, nil, ln, family); err != nil {
+			pick, err := d.askerWalk(ctx, r, roleForPick, actor.RunId, top, only, m.Effort, roleLabel, nil, ln, family)
+			if err != nil {
 				var pw *patientWaitErr
 				if errors.As(err, &pw) {
 					d.patientRemind(actor.RunId, pw.rem) // a local slot waited for: kept for the run, its root told when free
 				}
 				return nil, err
 			}
+			kind, model, effort, account = pick.Kind, pick.Model, pick.Effort, pick.Account
 			if kind == webappPickCLI {
-				// The app took it: a chat with the app's Search tool, its model picked for research (Deep Research only when the
-				// caller asks for it, `askWebapp`). A courier that cannot start takes the question on the CLIs instead.
-				w, err := d.webappOn(r, model)
-				if err != nil {
-					return nil, err
-				}
-				pk := webappPickReq{Job: "research"}
-				var toolNote string
-				cbody := body
-				if critique {
-					// A critique is a plain chat: no tool, the same words a CLI asker is given.
-					pk.Job, cbody = "critique", critiquePrefix+"\n\n"+body
-				} else if u, why := d.webappToolFor(ctx, r, w, top, toolSearch, ""); u != nil {
-					pk.Tool = u
-				} else {
-					toolNote = why + ": the chat answer went without it"
-				}
-				// A courier that cannot start for want of room (the agent cap or the memory floor, ResourceExhausted) or a
-				// site's own full cap waits for a slot when the pace allows (patient, normal); frugal and urgent take a CLI.
-				pace := d.resolvePace(r, d.leanFor(r, actor.RunId, top).pace)
-				limit := d.webappWait(r, pace)
-				if limit > 0 && d.webappCapFull(r, w) && d.webappQueue(actor, m, body, top, w, pk, cbody, research, limit) {
-					return queuedResponse(w, limit), nil
-				}
-				res, cerr := d.courierAsk(ctx, actor, m, cbody, top, w, false, pk, toolNote)
-				if cerr != nil {
-					if limit > 0 && connect.CodeOf(cerr) == connect.CodeResourceExhausted && d.webappQueue(actor, m, body, top, w, pk, cbody, research, limit) {
-						return queuedResponse(w, limit), nil
-					}
-					return d.askFresh(withoutWebApp(ctx), m, body, research)
-				}
-				if len(res.Msg.Agents) > 0 {
-					d.markRouted(res.Msg.Agents[0].Id)
-				}
-				return res, nil
+				return d.webappPickAsk(ctx, actor, m, body, top, pick, research, critique)
 			}
 		}
 		d.warmOpenCodeModels(ctx, orClaude(kind))
@@ -1715,4 +1696,60 @@ func relayStepOf(relay *relayJob) int {
 		return 0
 	}
 	return relay.step
+}
+
+// webappPickAsk starts the courier of the web app the ask's walk picked (pick.Kind is webappPickCLI, pick.Model the site):
+// a chat with the app's Search tool, or Deep Research when the walk ranked that candidate first. Its model is picked by the
+// app's ratings at the walk's level. A courier that cannot start takes the question on the CLIs instead.
+func (d *Daemon) webappPickAsk(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, body, top string, pick askerPick, research, critique bool) (*connect.Response[v1.AskResponse], error) {
+	r := d.store.Read(ctx)
+	w, err := d.webappOn(r, pick.Model)
+	if err != nil {
+		return nil, err
+	}
+	// The courier picks its model at the level the walk ranked the app at, as the candidate was rated.
+	pk := webappPickReq{Job: "research", Tier: pick.Level.String()}
+	var toolNote string
+	cbody := body
+	deep := false
+	switch {
+	case critique:
+		// A critique is a plain chat: no tool, the same words a CLI asker is given.
+		pk.Job, pk.Tier, cbody = "critique", "", critiquePrefix+"\n\n"+body
+	default:
+		// Deep Research when the walk ranked it and its tool is free; a held or missing one falls to the app's chat
+		// candidate next (the same app, its Search tool), saying why, never to a CLI.
+		if pick.Tool == toolDeepResearch {
+			if u, why := d.webappToolFor(ctx, r, w, top, toolDeepResearch, ""); u != nil {
+				pk.Tool, deep = u, true
+			} else {
+				toolNote = why + ": the chat answer went instead"
+			}
+		}
+		if !deep {
+			if u, why := d.webappToolFor(ctx, r, w, top, toolSearch, ""); u != nil {
+				pk.Tool = u
+			} else if toolNote == "" {
+				toolNote = why + ": the chat answer went without it"
+			}
+		}
+	}
+	// A courier that cannot start for want of room (the agent cap or the memory floor, ResourceExhausted) or a
+	// site's own full cap waits for a slot when the pace allows (patient, normal); frugal and urgent take a CLI.
+	pace := d.resolvePace(r, d.leanFor(r, actor.RunId, top).pace)
+	limit := d.webappWait(r, pace)
+	if limit > 0 && d.webappCapFull(r, w) && d.webappQueue(actor, m, body, top, w, pk, cbody, research, limit) {
+		return queuedResponse(w, limit), nil
+	}
+	res, cerr := d.courierAsk(ctx, actor, m, cbody, top, w, deep, pk, toolNote)
+	if cerr != nil {
+		if limit > 0 && connect.CodeOf(cerr) == connect.CodeResourceExhausted && d.webappQueue(actor, m, body, top, w, pk, cbody, research, limit) {
+			return queuedResponse(w, limit), nil
+		}
+		return d.askFresh(withoutWebApp(ctx), m, body, research)
+	}
+	if len(res.Msg.Agents) > 0 {
+		d.markRouted(res.Msg.Agents[0].Id)
+	}
+	return res, nil
 }
