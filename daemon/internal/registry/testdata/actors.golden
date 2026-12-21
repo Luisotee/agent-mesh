@@ -97,6 +97,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/ListWebapps
   /agentmesh.v1.MeshService/LoginAccount
   /agentmesh.v1.MeshService/NameRecordingSpeakers
+  /agentmesh.v1.MeshService/NoteWorker
   /agentmesh.v1.MeshService/OpenInEditor
   /agentmesh.v1.MeshService/OpenShell
   /agentmesh.v1.MeshService/OpenTerminal
@@ -413,6 +414,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/ListWebapps
   /agentmesh.v1.MeshService/LoginAccount
   /agentmesh.v1.MeshService/NameRecordingSpeakers
+  /agentmesh.v1.MeshService/NoteWorker
   /agentmesh.v1.MeshService/OpenAgent
   /agentmesh.v1.MeshService/OpenInEditor
   /agentmesh.v1.MeshService/OpenShell

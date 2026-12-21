@@ -26,7 +26,9 @@ import (
 //     credited to the model the worker ran when the round started (`Ask.author`);
 //   - as a reviewer, the verdicts on its findings (the share agreed or useful);
 //   - incidents: a lead or the user moved the agent to a model rated higher for its job, the agent reported `failed`,
-//     its PR was closed unmerged, or a lead or the user overruled the author's decline of a blocking finding.
+//     its PR was closed unmerged, or a lead or the user overruled the author's decline of a blocking finding;
+//   - guidance, as a worker (ratings_guidance.go): the help it needed per task, and the lead's notes on it. Shown
+//     beside the call, never part of it.
 //
 // A cell is compared with the same job and level's other models on this host (their median, the cell's own value
 // shrunk toward it by its size, as speed.go does for busy time), because jobs differ in difficulty and the level
@@ -292,9 +294,11 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 		}
 	}
 
-	// Incidents from the event log, in order, following each agent's model through its switches.
+	// Incidents and guidance from the event log, in order, following each agent's model through its switches.
 	cur := map[string]string{}
+	g := newGuidanceWalk()
 	for _, ev := range events {
+		g.read(w, ev, byID, cur, in)
 		switch p := ev.Payload.(type) {
 		case *v1.Event_AgentSpawned:
 			if a := p.AgentSpawned.GetAgent(); a != nil {
@@ -340,6 +344,8 @@ func (d *Daemon) ratingCells(r store.Reader, since, until time.Time) ([]*v1.Rati
 				Agent: a.Name, Detail: truncRunes(firstLine(strings.TrimSpace(m.Body)), 200)}, 1)
 		}
 	}
+
+	g.settle(w)
 
 	closedSeen := map[string]bool{}
 	for _, a := range agents {
@@ -396,8 +402,9 @@ func ratingMeasure(c *v1.RatingCell) (value float64, n int64, higherBetter, ok b
 	return float64(c.Blocking) / float64(c.Prs), c.Prs, false, true
 }
 
-// rateCells sets each cell's value, peer median and call.
+// rateCells sets each cell's value, peer median and call, and its guidance (rateGuided).
 func rateCells(cells []*v1.RatingCell) {
+	rateGuided(cells)
 	type group struct{ job, level string }
 	peers := map[group][]*v1.RatingCell{}
 	for _, c := range cells {
@@ -527,7 +534,8 @@ func (d *Daemon) GetRatings(ctx context.Context, req *connect.Request[v1.GetRati
 	resp := &v1.GetRatingsResponse{Scope: fmt.Sprintf("this host, %s to %s", since.Local().Format("2006-01-02 15:04"), until.Local().Format("2006-01-02 15:04"))}
 	hidden := 0
 	for _, c := range cells {
-		if req.Msg.All || (c.Call != ratingKeep && c.Call != ratingFew) || (c.Call == ratingFew && len(c.Incidents) > 0) {
+		if req.Msg.All || (c.Call != ratingKeep && c.Call != ratingFew) || (c.Call == ratingFew && len(c.Incidents) > 0) ||
+			len(c.Notes) > 0 || guidedStandsOut(c) {
 			resp.Cells = append(resp.Cells, c)
 		} else {
 			hidden++
@@ -540,6 +548,7 @@ func (d *Daemon) GetRatings(ctx context.Context, req *connect.Request[v1.GetRati
 		fmt.Sprintf("compared with the same job and level's other models (median of those with %d or more); a call needs %d PRs or reviews; values are shrunk toward the median by %d", ratingsMinPeer, ratingsMinN, ratingsShrink),
 		"author cells: agreed blocking findings per PR (lower is better); review cells: share of findings agreed (higher is better); most verdicts are the PR author's own, so agreement leans generous",
 		"a model rated too low gets no work and never shows here: settle that with a paired calibration (ORCHESTRATE.md, \"Ratings\")",
-		"reviewer recall (bugs a review missed) is not measured")
+		"reviewer recall (bugs a review missed) is not measured",
+		"guided: the lead's or user's answers, infos and queued prompts plus tasks sent back, per task (advice beside the call, never part of it; a hard task needs more help whatever the model); notes are the lead's (`mesh ratings-note`)")
 	return connect.NewResponse(resp), nil
 }

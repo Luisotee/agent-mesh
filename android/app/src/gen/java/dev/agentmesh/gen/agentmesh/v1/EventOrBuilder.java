@@ -597,5 +597,16 @@ public interface EventOrBuilder extends
    */
   dev.agentmesh.gen.agentmesh.v1.AgentAtisChanged getAgentAtisChanged();
 
+  /**
+   * <code>.agentmesh.v1.WorkerNoted worker_noted = 55 [json_name = "workerNoted"];</code>
+   * @return Whether the workerNoted field is set.
+   */
+  boolean hasWorkerNoted();
+  /**
+   * <code>.agentmesh.v1.WorkerNoted worker_noted = 55 [json_name = "workerNoted"];</code>
+   * @return The workerNoted.
+   */
+  dev.agentmesh.gen.agentmesh.v1.WorkerNoted getWorkerNoted();
+
   public dev.agentmesh.gen.agentmesh.v1.Event.PayloadCase getPayloadCase();
 }

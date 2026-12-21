@@ -522,6 +522,17 @@ message RatingCell {
   // keep, too few, look (incidents to read), worse than peers or better than peers. Advice for the lead, never applied.
   string call = 23;
   repeated RatingIncident incidents = 24;
+  // Guidance, as an author: tasks the cell's worker was given, lead or user messages that guided it (answers, info,
+  // typed prompts), tasks sent back after it reported, guidance and sent-backs per task, shrunk toward the peers' median
+  // like value (has_guided_peer false with no peer data), and the lead's notes on its workers. Advice only: nothing here
+  // changes the call or the rating.
+  int64 tasks = 25;
+  int64 guidance = 26;
+  int64 sent_back = 27;
+  double guided = 28;
+  double guided_peer = 29;
+  bool has_guided_peer = 30;
+  repeated string notes = 31;
 }
 
 // RatingIncident is one case behind a cell's incident counts, for the lead to read.
