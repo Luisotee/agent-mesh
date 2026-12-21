@@ -930,7 +930,10 @@ func relFrom(cwd, d string) (string, bool) {
 }
 
 // readOnlyBash is what a read-only or planning agent may run in bash, as OpenCode patterns (last match wins, so
-// `*` denies first, the allows follow and the denies of the dangerous forms of those come last). OpenCode 1.19.6
+// `*` denies first, the allows follow and the denies of the dangerous forms of those come last). browser adds the
+// browser tools: it is set only when the launch carries the `browse` MCP server (a courier, a researcher on
+// `--chrome`), so an asker, reviewer or planner reading untrusted code has no way to drive the user's browser.
+// OpenCode 1.19.6
 // splits a command line into its simple commands (`&&`, `;`, `|`, `$( )`, backticks, subshells, `<( )`) and asks
 // for each one alone, with the command's own text (the whole text, redirect included, when it is redirected): a
 // command that matches no allow is denied, so `ls; rm x` is refused at `rm x`. A trailing ` *` also matches the
@@ -939,12 +942,13 @@ func relFrom(cwd, d string) (string, bool) {
 // a bash command with a `>` before it runs.
 //
 // Not listed on purpose: `sed` (`w` and `e` write and run inside the script), `xargs`, `env`, `sh`, `rm`, `mv`,
-// `cp`, `tee`, `git -C`, `git branch` that is not a `--list`, `git fetch`, and a command with a leading
+// `cp` (except into /tmp for a browser-driving agent), `tee`, `git -C`, `git branch` that is not a `--list`,
+// `git fetch`, and a command with a leading
 // `VAR=value` (its text starts with the variable, which no allow matches).
 //
 // Allowed on purpose, and not a fence: the test runners (`go test`, `pnpm test`, `uvx pytest`) run the worktree's own
 // code, a PR head's included, as the user (SECURITY.md, "What the guards promise"). awk's program files are not.
-var readOnlyBash = func() []orderedKV {
+func readOnlyBash(browser bool) []orderedKV {
 	var p []orderedKV
 	add := func(act string, pats ...string) {
 		for _, x := range pats {
@@ -966,20 +970,21 @@ var readOnlyBash = func() []orderedKV {
 	add("allow", "go test *", "go vet *", "go build -o /tmp/*", "go env *", "gofmt -l *", "gofmt -d *", "buf lint *",
 		"buf breaking *", "pnpm typecheck *", "pnpm test *", "pnpm run typecheck *", "pnpm run test *", "uvx pytest *",
 		"mesh *")
-	// The browser tools: a courier's whole job is driving the app in the user's browser, and its browse MCP server
-	// already gives it these same tools (so this is no wider than the server it was started with). Not `browse
-	// settings` (it changes the user's own browser setup) nor the setup commands (install, update, pair, …), which
-	// stay denied by the leading `*`.
-	add("allow", "browse status *", "browse tabs *", "browse handoff *", "browse demonstrate *", "browse navigate *",
-		"browse snapshot *", "browse click *", "browse fill *", "browse type *", "browse press *", "browse select *",
-		"browse hover *", "browse drag *", "browse scroll *", "browse eval *", "browse wait_for *", "browse dialog *",
-		"browse upload *", "browse emulate *", "browse webmcp *", "browse screenshot *", "browse screenshot_diff *",
-		"browse network *", "browse console *", "browse recording *", "browse execute *")
-	// The courier's prompt file is copied into a private folder under /tmp for the browse file sandbox (the
-	// recipe's submit step): /tmp is a scratch dir these agents may edit, so making one and copying into it is
-	// allowed there and nowhere else (a leading `VAR=value` assignment still matches nothing: the recipe uses
-	// mktemp's printed path).
-	add("allow", "mktemp *", "cp * /tmp/*", "cp * /var/tmp/*")
+	if browser {
+		// The browser tools: the agent already has these same tools in its browse MCP server, so this is no wider
+		// than the server it was started with. Not `browse settings` (it changes the user's own browser setup) nor
+		// the setup commands (install, update, pair, …), which stay denied by the leading `*`.
+		add("allow", "browse status *", "browse tabs *", "browse handoff *", "browse demonstrate *", "browse navigate *",
+			"browse snapshot *", "browse click *", "browse fill *", "browse type *", "browse press *", "browse select *",
+			"browse hover *", "browse drag *", "browse scroll *", "browse eval *", "browse wait_for *", "browse dialog *",
+			"browse upload *", "browse emulate *", "browse webmcp *", "browse screenshot *", "browse screenshot_diff *",
+			"browse network *", "browse console *", "browse recording *", "browse execute *")
+		// The prompt file is copied into a private folder under /tmp for the browse file sandbox (the recipe's
+		// submit step): /tmp is a scratch dir these agents may edit, so making one and copying into it is allowed
+		// there and nowhere else (a leading `VAR=value` assignment still matches nothing: the recipe uses mktemp's
+		// printed path).
+		add("allow", "mktemp *", "cp * /tmp/*", "cp * /var/tmp/*")
+	}
 	// The dangerous forms of what is allowed. A `>` is a redirect (or an awk print to a file): `2>&1` goes too.
 	add("deny", "*>*", "*-exec*", "*toolexec*", "*--output*",
 		"find *-delete*", "find *-ok*", "find *-fprint*", "find *-fls*",
@@ -999,15 +1004,28 @@ var readOnlyBash = func() []orderedKV {
 		"go test*-outputdir*", "go test*-fuzz*", "go vet*-vettool*", "go env*-w*", "go env*-u*", "go build*/../*",
 		"gofmt*-w*")
 	return p
-}()
+}
+
+// hasBrowserServer is whether the launch's added MCP servers include the `browse` browser server (the daemon injects
+// it for the agents that drive the user's browser: a courier, or a researcher on `--chrome`). Only then may the shell
+// run the browser tools: no wider than the server the agent already has.
+func hasBrowserServer(raw []byte) bool {
+	var entries map[string]json.RawMessage
+	if len(raw) == 0 || json.Unmarshal(raw, &entries) != nil {
+		return false
+	}
+	_, ok := entries["browse"]
+	return ok
+}
 
 // PermissionJSON builds `OPENCODE_PERMISSION` for a read-only or planning agent. Edits: denied everywhere (`*`)
 // but the run folder's `reports/` (and `plans/` for a planner); and the main checkout, denied after. Each folder
 // is allowed and denied twice: as a path relative to the worktree, which OpenCode 1.x matches, and by its
 // absolute path (the cleaned one and the symlink-resolved one), which OpenCode 2.x matches for a file outside
 // the project, so the relative rule alone left the leading `*` deny winning there. Bash: only the read-only
-// commands of readOnlyBash, then the publish commands denied.
-func PermissionJSON(cwd, repo, runDir string, planner bool) (string, error) {
+// commands of readOnlyBash (with the browser tools when the launch carries the browse server), then the publish
+// commands denied.
+func PermissionJSON(cwd, repo, runDir string, planner, browser bool) (string, error) {
 	editPairs := []orderedKV{{key: "*", val: "deny"}}
 	// absForms is a folder's absolute patterns: the cleaned path and, when it differs, the symlink-resolved one
 	// (a state dir under a symlinked home reaches OpenCode by either spelling).
@@ -1044,7 +1062,7 @@ func PermissionJSON(cwd, repo, runDir string, planner bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	bashPairs := append([]orderedKV(nil), readOnlyBash...)
+	bashPairs := append([]orderedKV(nil), readOnlyBash(browser)...)
 	for _, cmd := range publishCommands {
 		bashPairs = append(bashPairs, orderedKV{key: cmd + "*", val: "deny"})
 	}
@@ -1589,7 +1607,7 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		env["OPENCODE_DISABLE_EXTERNAL_SKILLS"] = "1"
 	}
 	if adapter.ReadOnly(m.Role) || m.DenyEdits {
-		perm, err := PermissionJSON(m.Cwd, m.Repo, env["AGENT_MESH_RUN_DIR"], !adapter.ReadOnly(m.Role))
+		perm, err := PermissionJSON(m.Cwd, m.Repo, env["AGENT_MESH_RUN_DIR"], !adapter.ReadOnly(m.Role), hasBrowserServer(m.AddedMcpServers))
 		if err != nil {
 			return nil, err
 		}

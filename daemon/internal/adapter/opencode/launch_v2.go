@@ -283,7 +283,7 @@ func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchReque
 		return nil, err
 	}
 	if adapter.ReadOnly(m.Role) || m.DenyEdits {
-		raw, err := PermissionJSON(m.Cwd, m.Repo, env["AGENT_MESH_RUN_DIR"], !adapter.ReadOnly(m.Role))
+		raw, err := PermissionJSON(m.Cwd, m.Repo, env["AGENT_MESH_RUN_DIR"], !adapter.ReadOnly(m.Role), hasBrowserServer(m.AddedMcpServers))
 		if err != nil {
 			return nil, err
 		}
