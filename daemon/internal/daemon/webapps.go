@@ -776,7 +776,9 @@ func (d *Daemon) webappCandidates(r store.Reader, job routing.Kind, jobName, rep
 				continue
 			}
 		}
-		choices, _, err := d.webappChoices(r, w, webappRank{Job: string(job), Band: ln.band, Pace: ln.pace})
+		// Ranked for the job the courier then picks the app's model for (rankJob: a critique is research), so the model
+		// the ranking judged is the one the app is told to use.
+		choices, _, err := d.webappChoices(r, w, webappRank{Job: rankJob(jobName), Band: ln.band, Pace: ln.pace, Mode: ln.mode})
 		if err != nil || len(choices) == 0 || choices[0].Held {
 			continue
 		}
@@ -848,7 +850,7 @@ func (d *Daemon) startCourier(ctx context.Context, actor *v1.Actor, meta *v1.Req
 	if pk.Job != "" && w.Picker == "models" {
 		mode, _ := d.modeFor(r, actor.RunId, top)
 		pace, _ := d.paceFor(r, actor.RunId, top)
-		picks, _, _ = d.webappChoices(r, w, webappRank{Job: rankJob(pk.Job), Tier: pk.Tier, Size: pk.Size, Band: d.modeBand(r, mode), Pace: pace, Model: pk.Model, Effort: pk.Effort})
+		picks, _, _ = d.webappChoices(r, w, webappRank{Job: rankJob(pk.Job), Tier: pk.Tier, Size: pk.Size, Band: d.modeBand(r, mode), Pace: pace, Mode: mode, Model: pk.Model, Effort: pk.Effort})
 	}
 	file, err := d.writeCourierPrompt(actor.RunId, slug, prompt)
 	if err != nil {

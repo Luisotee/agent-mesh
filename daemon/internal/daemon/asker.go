@@ -113,8 +113,8 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 			return "", "", "", false
 		}
 		pace := d.resolvePace(r, ln.pace)
-		for _, on := range d.modelsWithQuota(r, k, e, []string{m}, runID, pace) {
-			eff2, note2 := d.jobEffortCat(ctx, r, k, on.Model, effortJob, effort, e, cellEffort, mode)
+		eff2, note2 := d.jobEffortCat(ctx, r, k, m, effortJob, effort, e, cellEffort, mode)
+		for _, on := range d.modelsWithQuota(r, k, eff2, []string{m}, runID, pace) { // at the effort it launches at
 			if rerr := d.reserveCheck(r, runID, k, on.Account, on.Model, eff2, what, false); rerr == nil {
 				if pk := d.peakOf(r, k, on.Model); pk.ok() {
 					peak = peak.sooner(pk)

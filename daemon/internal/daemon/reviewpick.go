@@ -164,7 +164,7 @@ func (d *Daemon) reviewerModel(r store.Reader, kind, tier, top, freeOff, job str
 		}
 		eff := effort
 		if kind == agy.Kind && job != "" {
-			eff = d.effortForModel(context.Background(), r, kind, m, job, effort)
+			eff, _ = d.jobEffortAt(context.Background(), r, kind, m, job, d.levelOfRoute(r, kind, tier), "", effort, "", ln.mode) // the run's mode, at the slot's level
 		}
 		if _, why := d.usableAccount(r, ln.run, kind, m, eff, true, ""); why == "" {
 			return m, false

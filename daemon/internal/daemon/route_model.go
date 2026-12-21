@@ -107,7 +107,7 @@ func (d *Daemon) RouteModel(ctx context.Context, req *connect.Request[v1.RouteMo
 			if rec.Picker == "none" {
 				return invalid("the %s has no model choice (its recipe says `picker: none`)", rec.Label)
 			}
-			choices, notes, cerr := d.webappChoices(r, rec, webappRank{Job: job, Tier: m.Tier, Size: m.Size, Band: ln.band, Pace: ln.pace, Model: m.Model, Effort: m.Effort})
+			choices, notes, cerr := d.webappChoices(r, rec, webappRank{Job: job, Tier: m.Tier, Size: m.Size, Band: ln.band, Pace: ln.pace, Mode: ln.mode, Model: m.Model, Effort: m.Effort})
 			if cerr != nil {
 				return cerr
 			}

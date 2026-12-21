@@ -61,7 +61,7 @@ func webappModelHold(site, label string) string {
 // webappRank is what a web app pick is ranked for: the kind of work, the tier and review size that set its level, the
 // mode's band and the pace, and what the caller named (a model, an effort).
 type webappRank struct {
-	Job, Tier, Size, Band, Pace, Model, Effort string
+	Job, Tier, Size, Band, Pace, Mode, Model, Effort string // Mode: the run's mode, for its effort step
 }
 
 // webappChoices ranks the catalog models a web app offers (their `webapps` entry for the site) for a kind of work by the
@@ -122,6 +122,9 @@ func (d *Daemon) webappChoices(r store.Reader, w *webappRecipe, rk webappRank) (
 		}
 		if eff == "" {
 			eff = "medium"
+		}
+		if goodEnoughJob(catalogEffortJob(kind, level)) && level != routing.Strong {
+			eff = shiftEffort(eff, d.modeEffortStep(r, rk.Mode)) // the mode's step, as a CLI pick of the same work takes
 		}
 		cost, known, note := webappCost(cr, m.Price, fee, label)
 		order := len(orderList) + i
