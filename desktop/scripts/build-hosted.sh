@@ -40,7 +40,12 @@ mkdir -p "$out"
 (cd "$repo/daemon" && GOOS=js GOARCH=wasm "$go_bin" build -trimpath -ldflags="-s -w" -o "$out/mesh-web.wasm" ./cmd/mesh-web) >&2
 cp "$("$go_bin" env GOROOT)/lib/wasm/wasm_exec.js" "$out/wasm_exec.js"
 cd "$desktop"
-pnpm install --frozen-lockfile --ignore-scripts >&2
+# A release deploy runs this under `mesh secret run`, which drops the caller's environment: pnpm then has a scratch HOME
+# (a different store) and no TTY. If the desktop check installed node_modules with the real HOME, pnpm wants to recreate
+# the directory and aborts with ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY. Let it recreate the directory without a
+# prompt; a direct run is unaffected, and this only changes this install, not the hosted build below. `CI=true` is not
+# enough here: confirmModulesPurge is unset by default, so pnpm 11 still prompts (pnpm 12 ignores the flag harmlessly).
+pnpm install --frozen-lockfile --ignore-scripts --config.confirmModulesPurge=false >&2
 pnpm build:hosted >&2
 [[ -f dist-hosted/index.html ]] || { echo "build-hosted.sh: the build left no dist-hosted/index.html" >&2; exit 1; }
 echo "$desktop/dist-hosted"
