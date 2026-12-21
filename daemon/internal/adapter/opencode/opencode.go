@@ -942,8 +942,7 @@ func relFrom(cwd, d string) (string, bool) {
 // a bash command with a `>` before it runs.
 //
 // Not listed on purpose: `sed` (`w` and `e` write and run inside the script), `xargs`, `env`, `sh`, `rm`, `mv`,
-// `cp` (except into /tmp for a browser-driving agent), `tee`, `git -C`, `git branch` that is not a `--list`,
-// `git fetch`, and a command with a leading
+// `cp`, `tee`, `git -C`, `git branch` that is not a `--list`, `git fetch`, and a command with a leading
 // `VAR=value` (its text starts with the variable, which no allow matches).
 //
 // Allowed on purpose, and not a fence: the test runners (`go test`, `pnpm test`, `uvx pytest`) run the worktree's own
@@ -972,18 +971,14 @@ func readOnlyBash(browser bool) []orderedKV {
 		"mesh *")
 	if browser {
 		// The browser tools: the agent already has these same tools in its browse MCP server, so this is no wider
-		// than the server it was started with. Not `browse settings` (it changes the user's own browser setup) nor
-		// the setup commands (install, update, pair, …), which stay denied by the leading `*`.
+		// than the server it was started with (the daemon gives a browser-driving read-only agent that server with
+		// the `execute` tool too, `browse mcp --tools all`). Not `browse settings` (it changes the user's own browser
+		// setup) nor the setup commands (install, update, pair, …), which stay denied by the leading `*`.
 		add("allow", "browse status *", "browse tabs *", "browse handoff *", "browse demonstrate *", "browse navigate *",
 			"browse snapshot *", "browse click *", "browse fill *", "browse type *", "browse press *", "browse select *",
 			"browse hover *", "browse drag *", "browse scroll *", "browse eval *", "browse wait_for *", "browse dialog *",
 			"browse upload *", "browse emulate *", "browse webmcp *", "browse screenshot *", "browse screenshot_diff *",
 			"browse network *", "browse console *", "browse recording *", "browse execute *")
-		// The prompt file is copied into a private folder under /tmp for the browse file sandbox (the recipe's
-		// submit step): /tmp is a scratch dir these agents may edit, so making one and copying into it is allowed
-		// there and nowhere else (a leading `VAR=value` assignment still matches nothing: the recipe uses mktemp's
-		// printed path).
-		add("allow", "mktemp *", "cp * /tmp/*", "cp * /var/tmp/*")
 	}
 	// The dangerous forms of what is allowed. A `>` is a redirect (or an awk print to a file): `2>&1` goes too.
 	add("deny", "*>*", "*-exec*", "*toolexec*", "*--output*",

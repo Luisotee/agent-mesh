@@ -44,11 +44,12 @@ const (
 	// courierFilesMax and courierRelatedMax are the changed files' text and the definitions around what they touch,
 	// packed into a web courier's review prompt (its app reads no repository, so the prompt is its only code): the
 	// app's 1M-token context is the real limit, and courierPromptMax holds all of it.
-	courierFilesMax   = 250000
+	courierFilesMax   = 300000
 	courierRelatedMax = 60000
-	// courierFileMax is one changed file's cap: a file over it is left out (its diff still shows the change)
-	// rather than spending the whole budget on one file.
-	courierFileMax = 80000
+	// courierFileMax is one changed file's cap: a file over it is left out and noted (its diff still shows the
+	// change), rather than spending the whole budget on one file. It is not a "cut" for the round: this repo's
+	// README alone is 600 KB, and counting every such skip would replace almost every review.
+	courierFileMax = 160000
 	// relatedBlockLines is how much of a defining file one related definition shows.
 	relatedBlockLines = 40
 )
@@ -266,7 +267,7 @@ func (d *Daemon) reviewFiles(ctx context.Context, repo, base, head string, max i
 	if base == "" || head == "" || base == head {
 		return "", nil, nil
 	}
-	atHead, err := git(ctx, repo, "ls-tree", "-r", "--name-only", head)
+	atHead, err := git(ctx, repo, "-c", "core.quotepath=false", "ls-tree", "-r", "--name-only", head)
 	if err != nil {
 		return "", nil, nil
 	}
@@ -274,7 +275,7 @@ func (d *Daemon) reviewFiles(ctx context.Context, repo, base, head string, max i
 	for _, n := range lines(atHead) {
 		exists[n] = true
 	}
-	listed, err := git(ctx, repo, reviewDiffArgs(base+".."+head, "--name-only")...)
+	listed, err := git(ctx, repo, append([]string{"-c", "core.quotepath=false"}, reviewDiffArgs(base+".."+head, "--name-only")...)...)
 	if err != nil {
 		return "", nil, nil
 	}
@@ -316,10 +317,10 @@ func (d *Daemon) reviewFiles(ctx context.Context, repo, base, head string, max i
 	if len(left) > 0 {
 		fmt.Fprintf(&b, "\nLeft out of this prompt (you have not seen them): %s\n", strings.Join(left, ", "))
 	}
-	if kept == 0 {
+	if kept == 0 && len(left) == 0 {
 		return "", cut, shown
 	}
-	return b.String(), cut, shown
+	return b.String(), cut, shown // with the left-out note even when nothing fit
 }
 
 // codeWordRE matches an identifier; codeStopWords drops the language keywords and names every hunk has.

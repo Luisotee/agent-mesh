@@ -583,9 +583,29 @@ func (d *Daemon) writeCourierPrompt(runID, slug, text string) (string, error) {
 	return path, nil
 }
 
+// courierSubmitCopy is a private copy of a courier's prompt file for the app's browse file sandbox (the run folder is
+// not one it can read): a 0700 folder under the system temp dir with a 0600 prompt.md. The courier is given its path for
+// the submit step, and it is removed when the courier ends.
+func (d *Daemon) courierSubmitCopy(promptFile string) (string, error) {
+	text, err := os.ReadFile(promptFile)
+	if err != nil {
+		return "", err
+	}
+	dir, err := os.MkdirTemp("", "courier-")
+	if err != nil {
+		return "", err
+	}
+	path := filepath.Join(dir, "prompt.md")
+	if err := os.WriteFile(path, text, 0o600); err != nil {
+		os.RemoveAll(dir)
+		return "", err
+	}
+	return path, nil
+}
+
 // courierTask is a courier's task text. It opens as a read-only question does (`isReadOnlyTask`), then names the card,
 // the file, the browser and the mode; the recipe's steps follow.
-func courierTask(w *webappRecipe, promptFile, browser, group string, deep bool, picks []webappChoice, tl, resume string) string {
+func courierTask(w *webappRecipe, promptFile, submitFile, browser, group string, deep bool, picks []webappChoice, tl, resume string) string {
 	mode := "a chat answer"
 	if deep {
 		mode = "a Deep Research report (a plan to confirm, then about 25 to 40 minutes: wait in your turn with the recipe's wait script, COURIER.md)"
@@ -596,6 +616,7 @@ func courierTask(w *webappRecipe, promptFile, browser, group string, deep bool, 
 	}
 	return "Research (read-only): you are the courier of the " + w.Label + " (your card is COURIER.md, named in your first doorbell: read it first). " +
 		"Carry the prompt in `" + promptFile + "` to " + w.URL + " and hand the answer back as your `done`. Wanted: " + mode + ". " +
+		"For the submit step, point the script at the private copy `" + submitFile + "` (the app's file sandbox can read that folder, not the run folder; the daemon made it and removes it when you end). " +
 		use + "; tab group: `" + group + "` (your browse tabs go in it: the recipe's `--group`); origins: " + strings.Join(w.Origins, ", ") + ". Change no repo file, make no commit, push nothing; send the prompt file's text and nothing else. If the question needs this machine (its files, commands or history), send only `NEEDS LOCAL ACCESS: <why>` as the answer.\n\n" +
 		"## The " + w.Label + " recipe\n\nLimit words on the page: " + strings.Join(w.LimitText, "; ") + ". Default hold when the page names no reset: " + w.holdFor().String() + "." + webappPickText(w, picks) + tl + "\n\n" + w.Steps + resumeText(resume)
 }
@@ -907,14 +928,20 @@ func (d *Daemon) startCourier(ctx context.Context, actor *v1.Actor, meta *v1.Req
 	if about == "" {
 		about = researchAbout(w.Label + " courier: " + prompt)
 	}
+	submit, err := d.courierSubmitCopy(file)
+	if err != nil {
+		return nil, "", invalid("making the prompt copy the app's file sandbox reads: %v", err)
+	}
 	res, err := d.SpawnAgent(withDaemonPick(ctx), connect.NewRequest(&v1.SpawnAgentRequest{Meta: spawnMeta, Repo: top, Slug: slug,
 		Role: v1.AgentRole_AGENT_ROLE_RESEARCHER, Kind: kind, Model: model, Effort: effort, AskerRole: courierRole, Job: roleEffortJob(courierRole),
-		Task: courierTask(w, file, d.webappBrowser(r), browseGroupName(actor.RunId, filepath.Base(top)+"-"+slug), deep, picks, tl, resume), Mcp: []string{browserServer}, About: about}))
+		Task: courierTask(w, file, submit, d.webappBrowser(r), browseGroupName(actor.RunId, filepath.Base(top)+"-"+slug), deep, picks, tl, resume), Mcp: []string{browserServer}, About: about}))
 	if err != nil {
+		os.RemoveAll(filepath.Dir(submit))
 		return nil, "", err
 	}
 	d.markCourier(ctx, res.Msg.Agent.Id)
 	d.markCourierPrompt(ctx, res.Msg.Agent.Id, file)
+	d.markCourierSubmit(ctx, res.Msg.Agent.Id, filepath.Dir(submit))
 	d.markCourierPick(ctx, res.Msg.Agent.Id, pk)
 	if deep {
 		d.markCourierDeep(ctx, res.Msg.Agent.Id)
@@ -953,9 +980,12 @@ func (d *Daemon) webappReview(ctx context.Context, actor *v1.Actor, m *v1.AskReq
 		return nil, err
 	}
 	out := &v1.AskResponse{}
-	note, ag, _ := d.courierReview(ctx, actor, m.Meta, top, pr, body, w, webappPickReq{})
+	note, ag, cut := d.courierReview(ctx, actor, m.Meta, top, pr, body, w, webappPickReq{})
 	if ag == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("no %s review: %s", w.Label, note))
+	}
+	if len(cut) > 0 {
+		note += " (some changed files were left out of its prompt: " + strings.Join(cut, ", ") + ")"
 	}
 	out.Agents = append(out.Agents, ag)
 	out.Notes = append(out.Notes, note)
@@ -983,19 +1013,16 @@ func (d *Daemon) courierReview(ctx context.Context, actor *v1.Actor, meta *v1.Re
 		return w.Label + " not used: its review of this PR already ran in this run (" + prior[0].Name + ")", nil, nil
 	}
 	viewNote := "its review carries the diff and the changed files; its findings are advisory (the app is not the repository)"
-	var cut []string
 	if _, why := d.webappCodeGate(ctx, r, w, top); why != "" {
-		// The changed files are more of the repo's code than the diff, so they take Import Code's gate.
-		cut = append(cut, "the repository's code (kept from the app: "+why+")")
-		viewNote = "its review carries the diff only (the repository's code is kept from the app: " + why + "); its findings are advisory"
-	} else {
-		var files string
-		var shown []string
-		files, cut, shown = d.reviewFiles(ctx, top, pr.Base, pr.Head, courierFilesMax)
-		material += files
-		diff, _ := git(ctx, top, reviewDiffArgs(pr.Base+".."+pr.Head, "-U2")...)
-		material += d.reviewDefinitions(ctx, top, pr.Head, diff, shown, courierRelatedMax)
+		// The changed files are more of the repo's code than the diff, so they take Import Code's gate. A review
+		// that cannot see the code is not the app's to give: the round's slot goes to a CLI reviewer instead.
+		return w.Label + " not used: the repository's code is kept from it (" + why + ")", nil, nil
 	}
+	var cut []string
+	files, cut, shown := d.reviewFiles(ctx, top, pr.Base, pr.Head, courierFilesMax)
+	material += files
+	diff, _ := git(ctx, top, reviewDiffArgs(pr.Base+".."+pr.Head, "-U2")...)
+	material += d.reviewDefinitions(ctx, top, pr.Head, diff, shown, courierRelatedMax)
 	prompt := courierReviewAsk + material
 	if n := strings.TrimSpace(notes); n != "" {
 		prompt = courierReviewAsk + "\n\nThe author's notes: " + n + material
@@ -1022,7 +1049,7 @@ const courierDiffMax = 90000
 // courierPromptMax is the largest review prompt a courier sends: the app's 1M-token context is the real limit, and the
 // submit script reads the prompt file itself (no shell argument), so it holds the diff, the changed files and the
 // related definitions together.
-const courierPromptMax = 420000
+const courierPromptMax = 480000
 
 // addCourierMember puts the courier in the review's ask as a pending member, so its author can record a verdict on its
 // findings (`mesh verdict --reviewer <courier>`) like any reviewer's. It joins a closed single-reviewer ask too (a verdict
