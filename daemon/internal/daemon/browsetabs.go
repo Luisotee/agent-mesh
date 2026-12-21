@@ -158,6 +158,17 @@ func (d *Daemon) markCourierPick(ctx context.Context, agentID string, pk webappP
 	}
 }
 
+// markCourierPrompt stores the prompt file a courier started with, so a swap or restart of the courier in its own
+// conversation (`courierResumeNote`) can name the one file it may send.
+func (d *Daemon) markCourierPrompt(ctx context.Context, agentID, file string) {
+	ctx = context.WithoutCancel(ctx)
+	if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+		return tx.PutMeta(courierPromptKey(agentID), file)
+	}); err != nil {
+		d.log.Warn("storing a courier's prompt file", "agent", agentID, "error", err)
+	}
+}
+
 // markCourierDeep records that a courier runs a Deep Research report, so a replacement of it collects one the same way.
 func (d *Daemon) markCourierDeep(ctx context.Context, agentID string) {
 	ctx = context.WithoutCancel(ctx)

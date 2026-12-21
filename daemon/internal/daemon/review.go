@@ -759,6 +759,23 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 				if ok && patientPick != nil && !d.costFreeRoute(r, p.Kind, p.Model) {
 					break
 				}
+				// Patient pace is cost-first: a deferred free (or local) pick of the author's own family beats a paid
+				// pick of another family, however strong — the slot takes the deferred free pick below rather than go
+				// paid. A free pick of another family still takes the slot by the strength rule below, and every
+				// other pace keeps the family-diversity preference unchanged.
+				if ok && ln.pace == routing.PacePatient && !d.costFreeRoute(r, p.Kind, p.Model) {
+					freeDeferred := false
+					for _, dp := range deferredPicks {
+						// As the deferred loop below uses it: a skipped kind is no pick to wait for.
+						if !taken[dp.Family] && !has(left, dp.Kind) && d.costFreeRoute(r, dp.Kind, dp.Model) {
+							freeDeferred = true
+							break
+						}
+					}
+					if freeDeferred {
+						break
+					}
+				}
 				// A model in its peak window is taken only when nothing else of the slot can review.
 				if ok && d.peakOf(r, p.Kind, p.Model).ok() {
 					peakPicks = append(peakPicks, p)

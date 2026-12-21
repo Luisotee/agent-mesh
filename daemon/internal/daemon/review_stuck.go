@@ -8,7 +8,9 @@ package daemon
 // replaced once and an ask has at most stuckReplacements replacements, so a host where every CLI is stuck ends in the
 // round's timeout and not in a loop. A pending member that settleLimitedMember marked `limited` (its usage limit
 // outlasts the round) or `exited` (its process ended with no answer) is replaced the same way at once, setting or not: another CLI answers where the limit holds this
-// one (a round with nothing left to ask settles the member as `limited`, as before). So is a member `silent`: it ended
+// one (a round with nothing left to ask settles the member as `limited`, as before). So is a member `retired` (retired
+// before it answered) or `failed` (it sent `failed`): the router replaces it under the run's pace, so no caller
+// improvises a provider or re-asks a round by hand. So is a member `silent`: it ended
 // a turn without reporting and again after the daemon's nudge (a free model that returns an empty turn when it should
 // write its report does it again in the same conversation, seen on seaglass-alpha-free); another family takes its place,
 // and a round with nothing left to ask settles it as no answer, as before.
@@ -172,6 +174,13 @@ func (d *Daemon) replaceStuckReviewers(ctx context.Context) {
 			switch {
 			case m.How == webCourierHow && courierImportFailed(r, ag): // its Import Code of the PR's branch failed: the slot goes on
 				why, reason = "import_failed", "could not import the pull request's branch in the app"
+			case m.Type == "retired": // marked by RetireAgent: retired before it answered
+				if !stopped(ag) {
+					continue // resumed since (`mesh resume`): it answers for itself
+				}
+				why, reason = "retired", "was retired before it answered"
+			case m.Type == "failed": // marked by settleReport: it sent `failed` instead of an answer
+				why, reason = "failed", orDash(m.Line)
 			case m.Type == "limited": // marked by settleLimitedMember: the limit outlasts the round
 				why, reason = "limited", "was at its usage limit"
 			case m.Type == "exited": // marked by alertAsMember: its process ended with no answer
@@ -243,7 +252,7 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason s
 	// A limited or exited member nothing can replace is settled as it was before (`limited`, `lost`): the round does not
 	// wait out its timeout.
 	giveUp := func() {
-		if why != "limited" && why != "exited" && why != "silent" {
+		if why != "limited" && why != "exited" && why != "silent" && why != "retired" && why != "failed" {
 			return
 		}
 		var ring *v1.Message
@@ -261,6 +270,10 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason s
 					}
 					if why == "silent" { // as it was settled before a replacement was tried: no answer
 						ring, err = d.settleMember(tx, cur, i, v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, "silent", orDash(line), "")
+						return err
+					}
+					if why == "retired" || why == "failed" { // its replacements are used up (or nothing can take its place): settled as marked
+						ring, err = d.settleMember(tx, cur, i, v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, why, orDash(line), "")
 						return err
 					}
 					if line == "" {
@@ -333,6 +346,30 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason s
 	if pick.Kind == "" {
 		giveUp() // nothing else to ask: a stuck member waits for the timeout as before
 		return
+	}
+	if !web {
+		if pw := d.patientPickWait(r, d.leanFor(r, a.RunId, a.Repo), pick.Kind, pick.Model); pw.ok() {
+			// Patient pace: the replacement is a fitting free or local reviewer that cannot start yet but comes back
+			// by itself. Wait for it — keep the member pending and push the round's deadline past its release (only
+			// when the deadline no longer covers it, so a pass a minute later does not extend it again) — rather
+			// than giving up or taking a paid reviewer in its place.
+			if werr := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
+				cur, err := tx.GetAsk(askID)
+				if err != nil || cur.Status != v1.AskStatus_ASK_STATUS_OPEN || cur.Deadline == nil {
+					return err
+				}
+				for _, m := range cur.Members {
+					if m.AgentId == stuckID && m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING && !cur.Deadline.AsTime().After(pw.releaseAt) {
+						cur.Deadline = timestamppb.New(pw.releaseAt.Add(cur.Deadline.AsTime().Sub(cur.CreatedAt.AsTime())))
+						return tx.PutAsk(cur)
+					}
+				}
+				return nil
+			}); werr != nil {
+				d.log.Warn("extending a round past a patient reviewer's release", "ask", askID, "err", werr)
+			}
+			return
+		}
 	}
 	level, _ := d.settingString(r, "review.level."+sizeKey(a.Size))
 	tier, effort := a.Tier, ""
