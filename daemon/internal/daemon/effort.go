@@ -359,12 +359,7 @@ func shiftEffort(effort string, step int) string {
 // effortForModel is jobEffort for the reserve checks: the effort a model would run at for a job given a
 // fallback, with no named effort.
 func (d *Daemon) effortForModel(ctx context.Context, r store.Reader, kind, model, job, fallback string) string {
-	return d.effortForModelMode(ctx, r, kind, model, job, fallback, "")
-}
-
-// effortForModelMode is effortForModel at a known mode ("" reads as the host's).
-func (d *Daemon) effortForModelMode(ctx context.Context, r store.Reader, kind, model, job, fallback, mode string) string {
-	e, _ := d.jobEffort(ctx, r, kind, model, job, "", fallback, mode)
+	e, _ := d.jobEffort(ctx, r, kind, model, job, "", fallback, "") // "" mode: the host's
 	return e
 }
 
