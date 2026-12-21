@@ -50,7 +50,7 @@ tools:
     use: a cited report on a question, about 25 to 40 minutes (the same as --deep-research); its charts come back as image files beside the text
     returns: text
 features:
-  - "Deep Research (`--deep-research`): a cited report on a question, about 25 to 40 minutes, on the Gemini app's own quota; its charts come back as image files beside the text. Best for surveys of a library, an API, a market or prior art."
+  - "Deep Research (`--deep-research`, and by itself for a strong research ask): a cited report on a question, about 25 to 40 minutes, on the Gemini app's own quota; its charts come back as image files beside the text. Best for surveys of a library, an API, a market or prior art."
   - "A second opinion on a plan, a design or a diff: a different model family with a 1M-token context (a whole spec or a large diff fits)."
   - "Import Code: a GitHub repo or branch URL (or a folder), up to 5,000 files and 100 MB, so a public repo can be read whole; up to 10 files of 100 MB per prompt."
 ---

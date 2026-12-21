@@ -37,7 +37,9 @@ type askerPick struct {
 	Kind, Model, Effort, Note, Account string
 	Walked                             []askerStep
 	Why                                []string
-	Ranked                             bool // the pick came from the catalog ranking (no `roles.<role>.kinds` pin)
+	Ranked                             bool          // the pick came from the catalog ranking (no `roles.<role>.kinds` pin)
+	Tool                               string        // a web app's pick: its tool (`deep-research`), empty for the chat
+	Level                              routing.Level // the level the walk ranked at (a web app's courier picks its model at it)
 	// Wait is the free or local entry a patient walk waits for instead of a paid one ranked below it (the walk then
 	// returns patientRankRefusal and no pick).
 	Wait rankWait
@@ -54,6 +56,9 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 		return out, invalid("effort %q: one of %s", effort, strings.Join(settings.Efforts, ", "))
 	}
 	job := routing.Job{Kind: roleCatalogKind(role), Level: roleDefaultLevel(role), AuthorFamily: authorFamily}
+	if ln.tier != "" {
+		job.Level = levelOfTier(ln.tier) // a research ask's named tier
+	}
 	web, critique := ln.web, ln.critique // a web app may take this ask (kept past leanOr, which fills a zero lean)
 	askJob := offJob(role)
 	if role == "understand" || role == "researcher" {
@@ -77,9 +82,9 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 	var webCands []routing.Candidate
 	switch {
 	case web && only == "" && job.Kind == routing.Research && role == "researcher":
-		webCands = d.webappCandidates(r, job.Kind, "research", repo, ln)
+		webCands = d.webappCandidates(r, job.Kind, "research", repo, ln, job.Level)
 	case web && only == "" && critique && role == "asker":
-		webCands = d.webappCandidates(r, job.Kind, "critique", repo, ln)
+		webCands = d.webappCandidates(r, job.Kind, "critique", repo, ln, job.Level)
 	}
 	ranked, notes := d.rankedCandidatesWith(ctx, r, job, only, repo, ln, webCands)
 	var why []string
@@ -158,6 +163,7 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 				// A web app that ranks first takes the ask: the caller starts its courier with the site in Kind's place.
 				out.Kind, out.Model, out.Effort, out.Ranked, out.Why = webappPickCLI, c.Model, c.Effort, true, walkWhy(why)
 				out.Note = c.CostNote
+				out.Tool, out.Level = c.Tool, job.Level
 				return out, nil
 			}
 			if off, reason := d.kindFiltered(r, c.CLI, askJob); off && only == "" {
