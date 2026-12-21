@@ -316,8 +316,10 @@ func (d *Daemon) RetireAgent(ctx context.Context, req *connect.Request[v1.Retire
 		// A pending member of an open collected review round that is retired before it answered is replaced by the
 		// router under the run's pace (`replaceStuckReviewers`), never by a caller's improvised re-ask: mark it
 		// `retired` and leave it pending for that pass (a run-wide stop retires through retireTx, not here, so it
-		// never spawns a replacement). A member that already reported is settled by its report, not this mark.
-		if ask, idx, cerr := collecting(tx.Reader, a.Id, a.ParentId); cerr == nil && ask != nil && ask.Kind == v1.AskKind_ASK_KIND_REVIEW && replacedIn(ask) < stuckReplacements {
+		// never spawns a replacement). A member that already reported is settled by its report, not this mark, and
+		// one another pass already marked (`silent` keeps its partial-answer rescue, `limited`, `exited`, `failed`)
+		// keeps that mark and its own handling.
+		if ask, idx, cerr := collecting(tx.Reader, a.Id, a.ParentId); cerr == nil && ask != nil && ask.Kind == v1.AskKind_ASK_KIND_REVIEW && replacedIn(ask) < stuckReplacements && ask.Members[idx].Type == "" {
 			if rep, rerr := lastReport(tx.Reader, a); rerr == nil && rep == nil {
 				ask.Members[idx].Type, ask.Members[idx].Line = "retired", "was retired before it answered"
 				if err := tx.PutAsk(ask); err != nil {

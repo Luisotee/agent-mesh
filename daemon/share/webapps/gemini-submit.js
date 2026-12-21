@@ -25,6 +25,11 @@ const norm = (s) =>
     .join('\n')
     .trim();
 
+// sameText compares what the box holds with the file, insensitive to whitespace runs: a rich-textarea's innerText can
+// put a blank line between paragraphs (or wrap one), which is not a different prompt.
+const sameText = (a, b) =>
+  String(a == null ? '' : a).replace(/\s+/g, ' ').trim() === String(b == null ? '' : b).replace(/\s+/g, ' ').trim();
+
 const file = state.promptFile;
 if (!file) return 'status=no_prompt_file state.promptFile is not set (the prompt file to send)';
 
@@ -61,7 +66,6 @@ const boxInfo = await page.evaluate(() => {
     boxes: boxes.map((e) => ({
       tag: e.tagName.toLowerCase(),
       inRich: !!e.closest('rich-textarea'),
-      named: /ask gemini|message|prompt/i.test(e.getAttribute('aria-label') || e.getAttribute('data-placeholder') || e.placeholder || ''),
     })),
   };
 });
@@ -91,31 +95,27 @@ const clearBox = () =>
   }, selector);
 
 await loc.click({ timeout: 10000 });
+// The fallback for a contenteditable that refuses fill: select all and insert the file's text in the one box this
+// script verified, so the page's own input handling still sees it (the verify below still decides whether anything
+// is sent).
+const insertVerified = () =>
+  page.evaluate(({ sel, t }) => {
+    const e = document.querySelector(sel);
+    if (!e) return;
+    e.focus();
+    document.execCommand('selectAll', false, null);
+    document.execCommand('delete', false, null);
+    document.execCommand('insertText', false, t);
+  }, { sel: selector, t: promptText });
 try {
   await loc.fill(promptText);
 } catch (e) {
-  // A contenteditable that refuses fill: select-all and insert the file's text directly, so the page's own input
-  // handling still sees the text (and the verify below still decides whether anything is sent).
-  await page.evaluate((t) => {
-    const e = document.querySelector('rich-textarea [contenteditable="true"], div[role="textbox"][contenteditable="true"], textarea');
-    if (!e) return;
-    e.focus();
-    document.execCommand('selectAll', false, null);
-    document.execCommand('delete', false, null);
-    document.execCommand('insertText', false, t);
-  }, promptText);
+  await insertVerified();
 }
-if (norm(await readBox()) !== norm(promptText)) {
-  await page.evaluate((t) => {
-    const e = document.querySelector('rich-textarea [contenteditable="true"], div[role="textbox"][contenteditable="true"], textarea');
-    if (!e) return;
-    e.focus();
-    document.execCommand('selectAll', false, null);
-    document.execCommand('delete', false, null);
-    document.execCommand('insertText', false, t);
-  }, promptText);
+if (!sameText(await readBox(), promptText)) {
+  await insertVerified();
 }
-if (norm(await readBox()) !== norm(promptText)) {
+if (!sameText(await readBox(), promptText)) {
   await clearBox();
   return 'status=mismatch';
 }

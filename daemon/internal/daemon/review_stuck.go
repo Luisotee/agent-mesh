@@ -352,7 +352,11 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason s
 			// Patient pace: the replacement is a fitting free or local reviewer that cannot start yet but comes back
 			// by itself. Wait for it — keep the member pending and push the round's deadline past its release (only
 			// when the deadline no longer covers it, so a pass a minute later does not extend it again) — rather
-			// than giving up or taking a paid reviewer in its place.
+			// than giving up or taking a paid reviewer in its place. A local engine has no known release (it is
+			// polled every patientRoundPoll): the round's own deadline bounds that wait, so it is not extended.
+			if d.isLocal(pick.Kind, pick.Model) {
+				return
+			}
 			if werr := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
 				cur, err := tx.GetAsk(askID)
 				if err != nil || cur.Status != v1.AskStatus_ASK_STATUS_OPEN || cur.Deadline == nil {
