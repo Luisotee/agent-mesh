@@ -57,18 +57,18 @@ The ranked order below is `routing.order` from the feed. Effort comes from the c
 | lead | opus → neon → sonnet | opus medium, neon high, sonnet high |
 | plan (mid) | neon → opus → sonnet | neon medium; opus medium (serial 21); sonnet high |
 | plan (strong) | opus → neon → fable | opus high (serial 21); neon high; fable high |
-| build (light) | deepseek-v4.1-flash-free → muse-ember-1.1-free → big-pickle → hy4-flash-free → iceman | free-first; catalog cell effort per model |
-| build (mid) | deepseek-v4.1-flash-free → muse-ember-1.1-free → deepseek-v4.1-flash → helium → hydrogen → iceman | free-first, then paid DeepSeek Flash, then Helium and Hydrogen |
+| build (light) | muse-ember-1.1-free → muse-ember-1.1-go → deepseek-v4.1-flash-free → hy4-flash-free → hy4-flash-go → iceman → big-pickle | free-first; catalog cell effort per model |
+| build (mid) | muse-ember-1.1-free → muse-ember-1.1-go → deepseek-v4.1-flash-free → deepseek-v4.1-flash → helium → hydrogen → iceman | free-first, then paid Muse Ember and DeepSeek Flash, then Helium and Hydrogen |
 | build (strong) | opus → neon → fable | opus high (serial 21) |
 | build_ui (mid) | deepseek-v4.1-flash-free → helium → hydrogen → sonnet → iceman | free-first; `models.prefer` breaks exact ties toward anthropic |
 | build_ui (strong) | opus → sonnet → neon | opus high (serial 21); sonnet high (serial 22) |
-| review (light) | deepseek-v4.1-flash-free → muse-ember-1.1-free → hy4-flash-free → helium → hydrogen → iceman | free-first |
+| review (light) | muse-ember-1.1-free → muse-ember-1.1-go → deepseek-v4.1-flash-free → hy4-flash-free → hy4-flash-go → helium → hydrogen → iceman | free-first |
 | review (mid) | deepseek-v4.1-flash-free → neon → sonnet → iceman | free-first |
 | review (strong) | neon → opus → carbon | neon/opus high |
 | research (mid) | helium → hydrogen → deepseek-v4.1-flash → sonnet | helium/hydrogen/deepseek per catalog |
 | research (strong) | neon → opus → carbon | opus high (serial 21) |
-| lookup | iceman → mimo-v2.6-flash-free → hy4-flash-free → deepseek-v4.1-flash-free → helium → hydrogen | free-first; routing.order from serial 23; narrow-first (serial 24) ranks fitting narrow models first |
-| understand (mid) | iceman → hy4-flash-free → deepseek-v4.1-flash-free → helium → hydrogen | free-first; routing.order from serial 23; narrow-first (serial 24) ranks fitting narrow models first |
+| lookup | iceman → mimo-v2.6-flash-free → hy4-flash-free → hy4-flash-go → deepseek-v4.1-flash-free → helium → hydrogen | free-first; routing.order from serial 23; narrow-first (serial 24) ranks fitting narrow models first |
+| understand (mid) | iceman → hy4-flash-free → hy4-flash-go → deepseek-v4.1-flash-free → helium → hydrogen | free-first; routing.order from serial 23; narrow-first (serial 24) ranks fitting narrow models first |
 
 This table is `routing.order`, not the complete ranked result: since serial 31 cost ranks before it ("Cost"), and from serial 24 to 30 breadth (`routing.narrow_first`) did, so a narrower fitting model not in a row can come ahead of its listed models (for example GPT-6.2 Sol before the breadth-24 models on plan, strong build and strong research, and on strong review Sol as another family then Sonnet before them). For the exact, current numbers, read `chains.json` and run `mesh route --job <kind>`.
 
@@ -122,7 +122,7 @@ Unchanged: tiers, roles, `review.level.*`, `review.self_level.*`, `review.effort
 - **Claude Max (weekly pool).** Output and thinking tokens count about 4-7x an input token against the plan quota; cache reads count about 0; Opus counts about 0.6x the quota of the same tokens on Sonnet [Measured]. The weekly window is the binding limit on a heavy week, not the 5-hour window [Inference].
 - **Effort growth.** Efforts above `high` grow tokens and time much faster than scores on every vendor [Measured]. That is the basis of the Opus-high decision and of keeping Claude `max` out of defaults.
 - **OpenCode Go (pay-per-use, added credit).** The Go window follows the request token count [Vendor-stated]. DeepSeek V4.1 Flash is about $0.10/$0.40 per 1M input/output at the Go routes (`/chat/completions` or `/responses`); cache reads are cheaper than Claude's [Vendor-stated]. It is the execution workhorse, not the plan default.
-- **Google AI Pro / Antigravity (shared weekly pool).** The prompt counts, not the thinking or tool-call loop [Measured]. Carbon costs 3x Pro quota per request (Dec 1, 2026) and is only the last fallback in `research.strong` (not in other default chains); Argon left personal Antigravity on 2026-11-30 [Measured].
+- **Google AI Pro / Antigravity (shared weekly pool).** The prompt counts, not the thinking or tool-call loop [Measured]. Carbon costs 3x Pro quota per request (Dec 1, 2026) and is only the last fallback in `research.strong` and `review.strong` (not in other default chains); Argon left personal Antigravity on 2026-11-30 [Measured].
 - **Free OpenCode models.** Every free OpenCode model has a daily request cap (serial 11 note). DeepSeek V4.1 Flash free spills past 150K input; haiku-5.5 is kept under 100K only (Neon's 2026-12-15 note). Free entries catalogued in the feed include deepseek-v4.1-flash-free, hy4-flash-free, mimo-v2.6-flash-free, muse-ember-1.1-free, big-pickle, subq-savant-1.4-free, iceman and others marked in the catalog; Nemotron 3.5 is unsuitable in every kind.
 - **DeepSeek peak hours (Neon, 2026-12-15, official per the note).** 01:00-04:00 and 06:00-10:00 UTC Mon-Fri (22:00-01:00 BRT Sun-Thu and 03:00-07:00 BRT Mon-Fri). Peak doubles Go allowance burn; the free DeepSeek is $0 at all hours. During peak: keep the free chain; Go spill goes to agy Hydrogen or holds batch work until 07:00 BRT.
 
