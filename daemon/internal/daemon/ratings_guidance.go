@@ -19,58 +19,39 @@ import (
 // Guidance in the ratings: how much help a worker needed to get its job done, read from the event log beside the
 // review results (ratings.go), and the lead's own notes on its workers (`mesh ratings-note`). Per worker cell:
 //
-//   - tasks: the tasks its workers got from their own lead or the user in the window (a follow-up after a merge is a
+//   - tasks: the tasks its workers got from their own lead or the user in the window (a follow-up after a `done` is a
 //     new task, a send-back is not), plus one each time a worker was moved onto the model mid-task, so the help a
 //     model needed after taking a task over has a task to count against;
 //   - guidance: their answers (not a plan's approval), infos and tasks sent mid-task (before the worker's `done`) to
 //     its workers, and the prompts the user queued for them in the apps, during a task that began in the window;
-//   - sent back, credited to the model that wrote the work: a plan replaced by another before it was approved (the
-//     answer that sent it back is then not counted as guidance too), and a `task` after the worker's `done` while none
-//     of its PRs had merged since its previous task began;
+//   - sent back, credited to the model that did the work: a plan replaced by another before it was approved (the
+//     answer that sent it back is then not counted as guidance too), and a task the lead or the user marked as
+//     sending the work back (`mesh send --type task --redo`). The mark is the sender's: a task after a `done`
+//     without it is a follow-up, so the lead's follow-ups on an open PR never count against the model;
 //   - notes: the lead's lines on the worker, under each model it ran in the window.
 //
 // guided is guidance plus sent-backs per task, shrunk toward the same job and level's other models like the review
 // measure, because a hard task needs more help whatever the model. Advice for the user's weekly read: it sets no call
 // and changes no rating. Idle time is left out: it measures the lead's own latency and queueing as much as the model.
-const (
-	// A merge seen up to this long after a task still makes that task a follow-up: the daemon reads a PR's state
-	// every `prs.watch_every` (5 minutes by default), so the merge may be seen after the lead's next task. A send-back
-	// fixed and merged within it reads as a follow-up.
-	ratingsSendBackGrace = 10 * time.Minute
-	maxWorkerNote        = 400 // characters of a lead's note on a worker
-	// The answer `mesh approve` sends a worker that never sent a plan (reopen.go).
-	approvalNoPlan = "approved: you had not sent a plan"
-)
+
+// maxWorkerNote is the most characters of a lead's note on a worker.
+const maxWorkerNote = 400
+
+// approvalNoPlan is the answer `mesh approve` sends a worker that never sent a plan (reopen.go).
+const approvalNoPlan = "approved: you had not sent a plan"
 
 // guidanceWalk follows each worker through the event log for ratingCells.
 type guidanceWalk struct {
 	stint      map[string]ratingKey   // the cell a worker's task in the window counts under (none: began before it)
-	taskAt     map[string]time.Time   // when the worker's current task began
 	plan       map[string]ratingKey   // a worker's plan that waits for its approval, by the model that wrote it
 	planAnswer map[string]ratingKey   // where an answer to that plan was counted as guidance
-	done       map[string]doneMark    // a worker's last `done`, while no task has followed it
-	mergedAt   map[string][]time.Time // when each of a worker's PRs was seen merged
-	reTasks    []reTask               // tasks after a `done`, judged once every merge is known
+	done       map[string]ratingKey   // a worker's last `done`, by the model that reported, while no task followed it
 	ran        map[string][]ratingKey // the cells of the models a worker ran in the window: a note goes under each
 }
 
-type doneMark struct {
-	at  time.Time
-	key ratingKey
-}
-
-type reTask struct {
-	agent           string
-	doneKey, newKey ratingKey // the model that reported, and the one that got the task
-	since, taskedAt time.Time // the previous task's start, and this task's
-	counted         bool      // already counted as a task (the worker's first one in the window)
-	moved           bool      // the worker runs another model than its stint's: newKey takes this task over
-}
-
 func newGuidanceWalk() *guidanceWalk {
-	return &guidanceWalk{stint: map[string]ratingKey{}, taskAt: map[string]time.Time{}, plan: map[string]ratingKey{},
-		planAnswer: map[string]ratingKey{}, done: map[string]doneMark{}, mergedAt: map[string][]time.Time{},
-		ran: map[string][]ratingKey{}}
+	return &guidanceWalk{stint: map[string]ratingKey{}, plan: map[string]ratingKey{}, planAnswer: map[string]ratingKey{},
+		done: map[string]ratingKey{}, ran: map[string][]ratingKey{}}
 }
 
 // curModel is the model an agent ran at the event being read (its own, when the log holds no switch for it).
@@ -137,11 +118,11 @@ func (g *guidanceWalk) read(w *ratingWalk, ev *v1.Event, byID map[string]*v1.Age
 	case *v1.Event_MessageSent:
 		m := p.MessageSent.GetMessage()
 		if a := byID[m.GetFrom().GetId()]; a != nil && isWorker(a) {
-			g.fromWorker(w, a, m.GetType(), agentRatingKey(a, curModel(cur, a)), at, counts)
+			g.fromWorker(w, a, m.GetType(), agentRatingKey(a, curModel(cur, a)), counts)
 			return
 		}
 		if a := byID[m.GetToId()]; a != nil && isWorker(a) && fromLead(m.GetFrom(), a.RunId) {
-			g.toWorker(w, a, m, agentRatingKey(a, curModel(cur, a)), at, counts)
+			g.toWorker(w, a, m, agentRatingKey(a, curModel(cur, a)), counts)
 		}
 	case *v1.Event_PromptQueued:
 		q := p.PromptQueued.GetPrompt()
@@ -153,11 +134,6 @@ func (g *guidanceWalk) read(w *ratingWalk, ev *v1.Event, byID map[string]*v1.Age
 	case *v1.Event_AgentReopenRequested:
 		if a := byID[ev.AgentId]; a != nil && isWorker(a) && counts {
 			g.saw(a.Id, agentRatingKey(a, curModel(cur, a))) // the model it leaves ran in the window too
-		}
-	case *v1.Event_PullRequestChanged:
-		pr := p.PullRequestChanged.GetPullRequest()
-		if pr.GetState() == "merged" && p.PullRequestChanged.GetFromState() != "merged" {
-			g.mergedAt[pr.GetAgentId()] = append(g.mergedAt[pr.GetAgentId()], at)
 		}
 	case *v1.Event_WorkerNoted:
 		if a := byID[ev.AgentId]; a != nil && isWorker(a) && counts {
@@ -175,7 +151,7 @@ func (g *guidanceWalk) read(w *ratingWalk, ev *v1.Event, byID map[string]*v1.Age
 
 // fromWorker reads a worker's own message: a plan that replaces one still waiting is the earlier one sent back, and
 // a `done` may be followed by a task.
-func (g *guidanceWalk) fromWorker(w *ratingWalk, a *v1.Agent, typ v1.MessageType, k ratingKey, at time.Time, counts bool) {
+func (g *guidanceWalk) fromWorker(w *ratingWalk, a *v1.Agent, typ v1.MessageType, k ratingKey, counts bool) {
 	if counts {
 		g.saw(a.Id, k)
 	}
@@ -190,37 +166,39 @@ func (g *guidanceWalk) fromWorker(w *ratingWalk, a *v1.Agent, typ v1.MessageType
 		g.plan[a.Id] = k
 		delete(g.planAnswer, a.Id)
 	case v1.MessageType_MESSAGE_TYPE_DONE:
-		g.done[a.Id] = doneMark{at: at, key: k}
+		g.done[a.Id] = k
 	}
 }
 
 // toWorker reads a message from the worker's lead or the user.
-func (g *guidanceWalk) toWorker(w *ratingWalk, a *v1.Agent, m *v1.Message, k ratingKey, at time.Time, counts bool) {
+func (g *guidanceWalk) toWorker(w *ratingWalk, a *v1.Agent, m *v1.Message, k ratingKey, counts bool) {
 	switch m.GetType() {
 	case v1.MessageType_MESSAGE_TYPE_TASK:
 		delete(g.plan, a.Id)
 		delete(g.planAnswer, a.Id)
-		since := g.taskAt[a.Id]
-		g.taskAt[a.Id] = at
+		doneKey, reported := g.done[a.Id]
+		delete(g.done, a.Id)
 		if !counts {
 			return
 		}
 		_, inStint := g.stint[a.Id]
-		if !inStint {
-			w.acc(k).cell.Tasks++
-			g.stint[a.Id] = k
-			g.saw(a.Id, k)
-		}
-		if d, ok := g.done[a.Id]; ok {
-			delete(g.done, a.Id)
-			rt := reTask{agent: a.Id, doneKey: d.key, newKey: k, since: since, taskedAt: at, counted: !inStint}
-			if s := g.stint[a.Id]; inStint && s != k {
-				rt.moved = true // settle counts the task on k once, follow-up or not; help must not count it again
-				g.stint[a.Id] = k
-				g.saw(a.Id, k)
+		switch {
+		case m.GetRedo():
+			// The work is sent back: charged to the model that did it (that reported it, else the one running now),
+			// and the same task goes on, on whatever model runs it now.
+			by := k
+			if reported {
+				by = doneKey
 			}
-			g.reTasks = append(g.reTasks, rt)
-		} else if inStint {
+			w.acc(by).cell.SentBack++
+			if !inStint {
+				g.startTask(w, a, k)
+			} else {
+				g.help(w, a, k)
+			}
+		case reported || !inStint:
+			g.startTask(w, a, k) // a follow-up after a `done`, or the worker's first task in the window
+		default:
 			g.help(w, a, k).Guidance++ // more work or a new direction mid-task: steering, not a task of its own
 		}
 	case v1.MessageType_MESSAGE_TYPE_ANSWER:
@@ -242,33 +220,19 @@ func (g *guidanceWalk) toWorker(w *ratingWalk, a *v1.Agent, m *v1.Message, k rat
 	}
 }
 
+// startTask counts a new task on k and starts the worker's stint there.
+func (g *guidanceWalk) startTask(w *ratingWalk, a *v1.Agent, k ratingKey) {
+	w.acc(k).cell.Tasks++
+	g.stint[a.Id] = k
+	g.saw(a.Id, k)
+}
+
 // helpIf is help in the window, nil outside it.
 func (g *guidanceWalk) helpIf(w *ratingWalk, a *v1.Agent, k ratingKey, counts bool) *v1.RatingCell {
 	if !counts {
 		return nil
 	}
 	return g.help(w, a, k)
-}
-
-// settle judges each task after a `done`: a follow-up (a new task) when one of the worker's PRs merged since its
-// previous task began, else the reported work sent back, credited to the model that reported it.
-func (g *guidanceWalk) settle(w *ratingWalk) {
-	for _, t := range g.reTasks {
-		followUp := false
-		for _, m := range g.mergedAt[t.agent] {
-			if m.After(t.since) && !m.After(t.taskedAt.Add(ratingsSendBackGrace)) {
-				followUp = true
-				break
-			}
-		}
-		if !followUp {
-			w.acc(t.doneKey).cell.SentBack++
-		}
-		// A follow-up is a new task; a send-back taken over by another model is one for that model.
-		if !t.counted && (followUp || t.moved) {
-			w.acc(t.newKey).cell.Tasks++
-		}
-	}
 }
 
 // guidedMeasure is a worker cell's guidance and sent-backs per task.

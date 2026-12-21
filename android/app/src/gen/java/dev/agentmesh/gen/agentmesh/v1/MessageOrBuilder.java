@@ -351,4 +351,14 @@ public interface MessageOrBuilder extends
    */
   com.google.protobuf.ByteString
       getWaitEndedBytes();
+
+  /**
+   * <pre>
+   * A task that sends the worker's work back (SendMessageRequest.redo): counted as a send-back in `mesh ratings`.
+   * </pre>
+   *
+   * <code>bool redo = 23 [json_name = "redo"];</code>
+   * @return The redo.
+   */
+  boolean getRedo();
 }

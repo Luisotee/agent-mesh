@@ -447,6 +447,8 @@ message Message {
   string wait_on = 21;
   // Set once the wait has ended: "merged", "closed", "checks passed @<head>", or "expired". Empty while it waits.
   string wait_ended = 22;
+  // A task that sends the worker's work back (SendMessageRequest.redo): counted as a send-back in `mesh ratings`.
+  bool redo = 23;
 }
 
 // Cursor is a position in the host's event log. A cursor from another generation (the log was recreated) can't

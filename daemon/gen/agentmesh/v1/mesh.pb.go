@@ -5391,8 +5391,12 @@ type SendMessageRequest struct {
 	// what ends the wait: "merge" (default; the PR merged, or closed unmerged) or "checks" (its checks pass: the wait
 	// ends at the first pass, not per head). The daemon wakes the worker with `body` as its next task when it ends; a
 	// wait ends at 7 days in any case.
-	OnPr          string `protobuf:"bytes,13,opt,name=on_pr,json=onPr,proto3" json:"on_pr,omitempty"`
-	On            string `protobuf:"bytes,14,opt,name=on,proto3" json:"on,omitempty"`
+	OnPr string `protobuf:"bytes,13,opt,name=on_pr,json=onPr,proto3" json:"on_pr,omitempty"`
+	On   string `protobuf:"bytes,14,opt,name=on,proto3" json:"on,omitempty"`
+	// Only for a task from a worker's parent or a device, to a worker (`mesh send --type task --redo`): the work it
+	// reported, or is doing, is not done or not right, so this task sends it back. `mesh ratings` counts it as a
+	// send-back against the model that did the work; a task without it is a follow-up. Not with `after`.
+	Redo          bool `protobuf:"varint,15,opt,name=redo,proto3" json:"redo,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5523,6 +5527,13 @@ func (x *SendMessageRequest) GetOn() string {
 		return x.On
 	}
 	return ""
+}
+
+func (x *SendMessageRequest) GetRedo() bool {
+	if x != nil {
+		return x.Redo
+	}
+	return false
 }
 
 type SendMessageResponse struct {
@@ -19923,7 +19934,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x05vouch\x18\x05 \x01(\v2\x13.agentmesh.v1.VouchR\x05vouch\x12\x0e\n" +
 	"\x02id\x18\x06 \x01(\tR\x02id\"G\n" +
 	"\x14SendCrossRunResponse\x12/\n" +
-	"\amessage\x18\x01 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\"\xdd\x02\n" +
+	"\amessage\x18\x01 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\"\xf1\x02\n" +
 	"\x12SendMessageRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x0e\n" +
 	"\x02to\x18\x02 \x01(\tR\x02to\x12-\n" +
@@ -19939,7 +19950,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x06effort\x18\v \x01(\tR\x06effort\x12\x0e\n" +
 	"\x02pr\x18\f \x03(\x05R\x02pr\x12\x13\n" +
 	"\x05on_pr\x18\r \x01(\tR\x04onPr\x12\x0e\n" +
-	"\x02on\x18\x0e \x01(\tR\x02on\"\xcc\x01\n" +
+	"\x02on\x18\x0e \x01(\tR\x02on\x12\x12\n" +
+	"\x04redo\x18\x0f \x01(\bR\x04redo\"\xcc\x01\n" +
 	"\x13SendMessageResponse\x12/\n" +
 	"\amessage\x18\x01 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\x12.\n" +
 	"\aresumed\x18\x02 \x01(\v2\x14.agentmesh.v1.ReopenR\aresumed\x12!\n" +

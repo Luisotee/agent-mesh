@@ -2040,7 +2040,9 @@ type Message struct {
 	WaitOnPr string `protobuf:"bytes,20,opt,name=wait_on_pr,json=waitOnPr,proto3" json:"wait_on_pr,omitempty"`
 	WaitOn   string `protobuf:"bytes,21,opt,name=wait_on,json=waitOn,proto3" json:"wait_on,omitempty"`
 	// Set once the wait has ended: "merged", "closed", "checks passed @<head>", or "expired". Empty while it waits.
-	WaitEnded     string `protobuf:"bytes,22,opt,name=wait_ended,json=waitEnded,proto3" json:"wait_ended,omitempty"`
+	WaitEnded string `protobuf:"bytes,22,opt,name=wait_ended,json=waitEnded,proto3" json:"wait_ended,omitempty"`
+	// A task that sends the worker's work back (SendMessageRequest.redo): counted as a send-back in `mesh ratings`.
+	Redo          bool `protobuf:"varint,23,opt,name=redo,proto3" json:"redo,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2227,6 +2229,13 @@ func (x *Message) GetWaitEnded() string {
 		return x.WaitEnded
 	}
 	return ""
+}
+
+func (x *Message) GetRedo() bool {
+	if x != nil {
+		return x.Redo
+	}
+	return false
 }
 
 // Cursor is a position in the host's event log. A cursor from another generation (the log was recreated) can't
@@ -6593,7 +6602,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\frequested_by\x18\b \x01(\v2\x13.agentmesh.v1.ActorR\vrequestedBy\x12\x14\n" +
 	"\x05fresh\x18\t \x01(\bR\x05fresh\x12\x18\n" +
 	"\aaccount\x18\n" +
-	" \x01(\tR\aaccount\"\xec\x05\n" +
+	" \x01(\tR\aaccount\"\x80\x06\n" +
 	"\aMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12'\n" +
@@ -6622,7 +6631,8 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"wait_on_pr\x18\x14 \x01(\tR\bwaitOnPr\x12\x17\n" +
 	"\await_on\x18\x15 \x01(\tR\x06waitOn\x12\x1d\n" +
 	"\n" +
-	"wait_ended\x18\x16 \x01(\tR\twaitEnded\":\n" +
+	"wait_ended\x18\x16 \x01(\tR\twaitEnded\x12\x12\n" +
+	"\x04redo\x18\x17 \x01(\bR\x04redo\":\n" +
 	"\x06Cursor\x12\x1e\n" +
 	"\n" +
 	"generation\x18\x01 \x01(\tR\n" +
