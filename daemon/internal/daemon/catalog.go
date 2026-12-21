@@ -160,7 +160,7 @@ func (d *Daemon) mergedCatalog(r store.Reader) map[string]settings.CatalogModel 
 				}
 				if len(w.FitDelta) > 0 {
 					// A fresh map: the base's is shared with the process-global embedded catalog.
-					delta := make(map[string]int, len(cur.FitDelta)+len(w.FitDelta))
+					delta := make(map[string]int)
 					for k, dv := range cur.FitDelta {
 						delta[k] = dv
 					}
