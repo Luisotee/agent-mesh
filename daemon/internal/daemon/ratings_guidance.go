@@ -64,6 +64,7 @@ type reTask struct {
 	doneKey, newKey ratingKey // the model that reported, and the one that got the task
 	since, taskedAt time.Time // the previous task's start, and this task's
 	counted         bool      // already counted as a task (the worker's first one in the window)
+	moved           bool      // the worker runs another model than its stint's: newKey takes this task over
 }
 
 func newGuidanceWalk() *guidanceWalk {
@@ -212,7 +213,13 @@ func (g *guidanceWalk) toWorker(w *ratingWalk, a *v1.Agent, m *v1.Message, k rat
 		}
 		if d, ok := g.done[a.Id]; ok {
 			delete(g.done, a.Id)
-			g.reTasks = append(g.reTasks, reTask{agent: a.Id, doneKey: d.key, newKey: k, since: since, taskedAt: at, counted: !inStint})
+			rt := reTask{agent: a.Id, doneKey: d.key, newKey: k, since: since, taskedAt: at, counted: !inStint}
+			if s := g.stint[a.Id]; inStint && s != k {
+				rt.moved = true // settle counts the task on k once, follow-up or not; help must not count it again
+				g.stint[a.Id] = k
+				g.saw(a.Id, k)
+			}
+			g.reTasks = append(g.reTasks, rt)
 		} else if inStint {
 			g.help(w, a, k).Guidance++ // more work or a new direction mid-task: steering, not a task of its own
 		}
@@ -254,10 +261,11 @@ func (g *guidanceWalk) settle(w *ratingWalk) {
 				break
 			}
 		}
-		switch {
-		case !followUp:
+		if !followUp {
 			w.acc(t.doneKey).cell.SentBack++
-		case !t.counted:
+		}
+		// A follow-up is a new task; a send-back taken over by another model is one for that model.
+		if !t.counted && (followUp || t.moved) {
 			w.acc(t.newKey).cell.Tasks++
 		}
 	}

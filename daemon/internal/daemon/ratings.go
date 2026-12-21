@@ -549,6 +549,6 @@ func (d *Daemon) GetRatings(ctx context.Context, req *connect.Request[v1.GetRati
 		"author cells: agreed blocking findings per PR (lower is better); review cells: share of findings agreed (higher is better); most verdicts are the PR author's own, so agreement leans generous",
 		"a model rated too low gets no work and never shows here: settle that with a paired calibration (ORCHESTRATE.md, \"Ratings\")",
 		"reviewer recall (bugs a review missed) is not measured",
-		"guided: the lead's or user's answers, infos and queued prompts plus tasks sent back, per task (advice beside the call, never part of it; a hard task needs more help whatever the model); notes are the lead's (`mesh ratings-note`)")
+		"guided: the lead's or user's answers, infos and queued prompts plus tasks sent back (a plan replaced before approval, or a task after a done before a merge: a send-back, or more work on the open PR), per task (advice beside the call, never part of it; a hard task needs more help whatever the model); notes are the lead's (`mesh ratings-note`)")
 	return connect.NewResponse(resp), nil
 }
