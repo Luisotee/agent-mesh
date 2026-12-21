@@ -209,6 +209,9 @@ func (d *Daemon) knowledgeStatusInfo(r store.Reader) *v1.KnowledgeStatusInfo {
 func (d *Daemon) refreshKnowledgeState(ctx context.Context) {
 	r := d.store.Read(ctx)
 	local, h, err := d.knowledgeHome(r)
+	if err != nil || !local {
+		d.dropLocalHomeOverrides(ctx) // at start and at every change of knowledge.home (settings_home.go)
+	}
 	changed := false
 	set := func(f func(s *knowledgeState)) {
 		d.kstate.mu.Lock()

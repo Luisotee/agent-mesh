@@ -567,6 +567,7 @@ ACTOR_CLASS_HOST
   /agentmesh.v1.MeshService/Hello
   /agentmesh.v1.MeshService/KnowledgeLog
   /agentmesh.v1.MeshService/KnowledgeStatus
+  /agentmesh.v1.MeshService/ListHomeSettings
   /agentmesh.v1.MeshService/ListKnowledge
   /agentmesh.v1.MeshService/ListSecrets
   /agentmesh.v1.MeshService/MintLease
@@ -583,6 +584,7 @@ ACTOR_CLASS_HOST
   /agentmesh.v1.MeshService/SendCrossRun
   /agentmesh.v1.MeshService/SetBreakGlassKey
   /agentmesh.v1.MeshService/SetGuidance
+  /agentmesh.v1.MeshService/SetHomeSetting
   /agentmesh.v1.MeshService/SetKnowledgeHost
   /agentmesh.v1.MeshService/SetKnowledgeHostOwner
   /agentmesh.v1.MeshService/SetKnowledgeNote

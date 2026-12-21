@@ -667,6 +667,38 @@ public class MeshServiceClient(
 
 
   /**
+   *  On the knowledge home: set or reset a home-held setting (`secrets.leads_approve`, `knowledge.leases`) for a
+   *  device behind an owned paired host. Only that host's meshd calls it, from its own SetSetting or ResetSetting,
+   *  after checking the caller is a full device; the home trusts an owned link for this and nothing else.
+   */
+  override suspend fun setHomeSetting(request: SetHomeSettingRequest, headers: Headers): ResponseMessage<SetHomeSettingResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/SetHomeSetting",
+      dev.agentmesh.gen.agentmesh.v1.SetHomeSettingRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.SetHomeSettingResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  On the knowledge home: the home-held settings, so an owned paired host's apps show the value the home decides by.
+   */
+  override suspend fun listHomeSettings(request: ListHomeSettingsRequest, headers: Headers): ResponseMessage<ListHomeSettingsResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/ListHomeSettings",
+      dev.agentmesh.gen.agentmesh.v1.ListHomeSettingsRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.ListHomeSettingsResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  List the host's agent profiles: the tiers as built-ins, then the user's, then plugins' (`mesh profiles`).
    */
   override suspend fun listProfiles(request: ListProfilesRequest, headers: Headers): ResponseMessage<ListProfilesResponse> = client.unary(

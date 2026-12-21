@@ -135,6 +135,12 @@ const (
 	// MeshServiceResetSettingProcedure is the fully-qualified name of the MeshService's ResetSetting
 	// RPC.
 	MeshServiceResetSettingProcedure = "/agentmesh.v1.MeshService/ResetSetting"
+	// MeshServiceSetHomeSettingProcedure is the fully-qualified name of the MeshService's
+	// SetHomeSetting RPC.
+	MeshServiceSetHomeSettingProcedure = "/agentmesh.v1.MeshService/SetHomeSetting"
+	// MeshServiceListHomeSettingsProcedure is the fully-qualified name of the MeshService's
+	// ListHomeSettings RPC.
+	MeshServiceListHomeSettingsProcedure = "/agentmesh.v1.MeshService/ListHomeSettings"
 	// MeshServiceListProfilesProcedure is the fully-qualified name of the MeshService's ListProfiles
 	// RPC.
 	MeshServiceListProfilesProcedure = "/agentmesh.v1.MeshService/ListProfiles"
@@ -676,6 +682,12 @@ type MeshServiceClient interface {
 	ProposeDefaults(context.Context, *connect.Request[v1.ProposeDefaultsRequest]) (*connect.Response[v1.ProposeDefaultsResponse], error)
 	// Put a setting back to its default.
 	ResetSetting(context.Context, *connect.Request[v1.ResetSettingRequest]) (*connect.Response[v1.ResetSettingResponse], error)
+	// On the knowledge home: set or reset a home-held setting (`secrets.leads_approve`, `knowledge.leases`) for a
+	// device behind an owned paired host. Only that host's meshd calls it, from its own SetSetting or ResetSetting,
+	// after checking the caller is a full device; the home trusts an owned link for this and nothing else.
+	SetHomeSetting(context.Context, *connect.Request[v1.SetHomeSettingRequest]) (*connect.Response[v1.SetHomeSettingResponse], error)
+	// On the knowledge home: the home-held settings, so an owned paired host's apps show the value the home decides by.
+	ListHomeSettings(context.Context, *connect.Request[v1.ListHomeSettingsRequest]) (*connect.Response[v1.ListHomeSettingsResponse], error)
 	// List the host's agent profiles: the tiers as built-ins, then the user's, then plugins' (`mesh profiles`).
 	ListProfiles(context.Context, *connect.Request[v1.ListProfilesRequest]) (*connect.Response[v1.ListProfilesResponse], error)
 	// Store a user profile (`mesh profile-set`): its JSON object, the same fields the `profiles` setting holds.
@@ -1403,6 +1415,18 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+MeshServiceResetSettingProcedure,
 			connect.WithSchema(meshServiceMethods.ByName("ResetSetting")),
+			connect.WithClientOptions(opts...),
+		),
+		setHomeSetting: connect.NewClient[v1.SetHomeSettingRequest, v1.SetHomeSettingResponse](
+			httpClient,
+			baseURL+MeshServiceSetHomeSettingProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("SetHomeSetting")),
+			connect.WithClientOptions(opts...),
+		),
+		listHomeSettings: connect.NewClient[v1.ListHomeSettingsRequest, v1.ListHomeSettingsResponse](
+			httpClient,
+			baseURL+MeshServiceListHomeSettingsProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ListHomeSettings")),
 			connect.WithClientOptions(opts...),
 		),
 		listProfiles: connect.NewClient[v1.ListProfilesRequest, v1.ListProfilesResponse](
@@ -2405,6 +2429,8 @@ type meshServiceClient struct {
 	checkDefaultsFeed      *connect.Client[v1.CheckDefaultsFeedRequest, v1.CheckDefaultsFeedResponse]
 	proposeDefaults        *connect.Client[v1.ProposeDefaultsRequest, v1.ProposeDefaultsResponse]
 	resetSetting           *connect.Client[v1.ResetSettingRequest, v1.ResetSettingResponse]
+	setHomeSetting         *connect.Client[v1.SetHomeSettingRequest, v1.SetHomeSettingResponse]
+	listHomeSettings       *connect.Client[v1.ListHomeSettingsRequest, v1.ListHomeSettingsResponse]
 	listProfiles           *connect.Client[v1.ListProfilesRequest, v1.ListProfilesResponse]
 	setProfile             *connect.Client[v1.SetProfileRequest, v1.SetProfileResponse]
 	deleteProfile          *connect.Client[v1.DeleteProfileRequest, v1.DeleteProfileResponse]
@@ -2769,6 +2795,16 @@ func (c *meshServiceClient) ProposeDefaults(ctx context.Context, req *connect.Re
 // ResetSetting calls agentmesh.v1.MeshService.ResetSetting.
 func (c *meshServiceClient) ResetSetting(ctx context.Context, req *connect.Request[v1.ResetSettingRequest]) (*connect.Response[v1.ResetSettingResponse], error) {
 	return c.resetSetting.CallUnary(ctx, req)
+}
+
+// SetHomeSetting calls agentmesh.v1.MeshService.SetHomeSetting.
+func (c *meshServiceClient) SetHomeSetting(ctx context.Context, req *connect.Request[v1.SetHomeSettingRequest]) (*connect.Response[v1.SetHomeSettingResponse], error) {
+	return c.setHomeSetting.CallUnary(ctx, req)
+}
+
+// ListHomeSettings calls agentmesh.v1.MeshService.ListHomeSettings.
+func (c *meshServiceClient) ListHomeSettings(ctx context.Context, req *connect.Request[v1.ListHomeSettingsRequest]) (*connect.Response[v1.ListHomeSettingsResponse], error) {
+	return c.listHomeSettings.CallUnary(ctx, req)
 }
 
 // ListProfiles calls agentmesh.v1.MeshService.ListProfiles.
@@ -3692,6 +3728,12 @@ type MeshServiceHandler interface {
 	ProposeDefaults(context.Context, *connect.Request[v1.ProposeDefaultsRequest]) (*connect.Response[v1.ProposeDefaultsResponse], error)
 	// Put a setting back to its default.
 	ResetSetting(context.Context, *connect.Request[v1.ResetSettingRequest]) (*connect.Response[v1.ResetSettingResponse], error)
+	// On the knowledge home: set or reset a home-held setting (`secrets.leads_approve`, `knowledge.leases`) for a
+	// device behind an owned paired host. Only that host's meshd calls it, from its own SetSetting or ResetSetting,
+	// after checking the caller is a full device; the home trusts an owned link for this and nothing else.
+	SetHomeSetting(context.Context, *connect.Request[v1.SetHomeSettingRequest]) (*connect.Response[v1.SetHomeSettingResponse], error)
+	// On the knowledge home: the home-held settings, so an owned paired host's apps show the value the home decides by.
+	ListHomeSettings(context.Context, *connect.Request[v1.ListHomeSettingsRequest]) (*connect.Response[v1.ListHomeSettingsResponse], error)
 	// List the host's agent profiles: the tiers as built-ins, then the user's, then plugins' (`mesh profiles`).
 	ListProfiles(context.Context, *connect.Request[v1.ListProfilesRequest]) (*connect.Response[v1.ListProfilesResponse], error)
 	// Store a user profile (`mesh profile-set`): its JSON object, the same fields the `profiles` setting holds.
@@ -4415,6 +4457,18 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		MeshServiceResetSettingProcedure,
 		svc.ResetSetting,
 		connect.WithSchema(meshServiceMethods.ByName("ResetSetting")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceSetHomeSettingHandler := connect.NewUnaryHandler(
+		MeshServiceSetHomeSettingProcedure,
+		svc.SetHomeSetting,
+		connect.WithSchema(meshServiceMethods.ByName("SetHomeSetting")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceListHomeSettingsHandler := connect.NewUnaryHandler(
+		MeshServiceListHomeSettingsProcedure,
+		svc.ListHomeSettings,
+		connect.WithSchema(meshServiceMethods.ByName("ListHomeSettings")),
 		connect.WithHandlerOptions(opts...),
 	)
 	meshServiceListProfilesHandler := connect.NewUnaryHandler(
@@ -5455,6 +5509,10 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceProposeDefaultsHandler.ServeHTTP(w, r)
 		case MeshServiceResetSettingProcedure:
 			meshServiceResetSettingHandler.ServeHTTP(w, r)
+		case MeshServiceSetHomeSettingProcedure:
+			meshServiceSetHomeSettingHandler.ServeHTTP(w, r)
+		case MeshServiceListHomeSettingsProcedure:
+			meshServiceListHomeSettingsHandler.ServeHTTP(w, r)
 		case MeshServiceListProfilesProcedure:
 			meshServiceListProfilesHandler.ServeHTTP(w, r)
 		case MeshServiceSetProfileProcedure:
@@ -5944,6 +6002,14 @@ func (UnimplementedMeshServiceHandler) ProposeDefaults(context.Context, *connect
 
 func (UnimplementedMeshServiceHandler) ResetSetting(context.Context, *connect.Request[v1.ResetSettingRequest]) (*connect.Response[v1.ResetSettingResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ResetSetting is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) SetHomeSetting(context.Context, *connect.Request[v1.SetHomeSettingRequest]) (*connect.Response[v1.SetHomeSettingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SetHomeSetting is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) ListHomeSettings(context.Context, *connect.Request[v1.ListHomeSettingsRequest]) (*connect.Response[v1.ListHomeSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ListHomeSettings is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) ListProfiles(context.Context, *connect.Request[v1.ListProfilesRequest]) (*connect.Response[v1.ListProfilesResponse], error) {

@@ -624,6 +624,25 @@ service MeshService {
     };
   }
 
+  // On the knowledge home: set or reset a home-held setting (`secrets.leads_approve`, `knowledge.leases`) for a
+  // device behind an owned paired host. Only that host's meshd calls it, from its own SetSetting or ResetSetting,
+  // after checking the caller is a full device; the home trusts an owned link for this and nothing else.
+  rpc SetHomeSetting(SetHomeSettingRequest) returns (SetHomeSettingResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_HOST]
+      write: true
+      summary: "Set a home-held setting on the knowledge home for a device of an owned host"
+    };
+  }
+
+  // On the knowledge home: the home-held settings, so an owned paired host's apps show the value the home decides by.
+  rpc ListHomeSettings(ListHomeSettingsRequest) returns (ListHomeSettingsResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_HOST]
+      summary: "List the knowledge home's home-held settings for an owned host"
+    };
+  }
+
   // List the host's agent profiles: the tiers as built-ins, then the user's, then plugins' (`mesh profiles`).
   rpc ListProfiles(ListProfilesRequest) returns (ListProfilesResponse) {
     option (action) = {
@@ -3970,6 +3989,27 @@ message ResetSettingRequest {
 
 message ResetSettingResponse {
   Setting setting = 1;
+}
+
+message SetHomeSettingRequest {
+  RequestMeta meta = 1;
+  string key = 2;
+  // The value; ignored when to_default is set.
+  google.protobuf.Value value = 3;
+  // Put the setting back to its default instead.
+  bool to_default = 4;
+  // The full device behind the forwarding host that made the change: its name. Set only by that host's meshd.
+  string forwarded_device = 5;
+}
+
+message SetHomeSettingResponse {
+  Setting setting = 1;
+}
+
+message ListHomeSettingsRequest {}
+
+message ListHomeSettingsResponse {
+  repeated Setting settings = 1;
 }
 
 message GetDefaultsFeedRequest {}

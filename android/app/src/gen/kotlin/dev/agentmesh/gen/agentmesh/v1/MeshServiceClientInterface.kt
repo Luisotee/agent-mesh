@@ -253,6 +253,18 @@ public interface MeshServiceClientInterface {
   public suspend fun resetSetting(request: ResetSettingRequest, headers: Headers = emptyMap()): ResponseMessage<ResetSettingResponse>
 
   /**
+   *  On the knowledge home: set or reset a home-held setting (`secrets.leads_approve`, `knowledge.leases`) for a
+   *  device behind an owned paired host. Only that host's meshd calls it, from its own SetSetting or ResetSetting,
+   *  after checking the caller is a full device; the home trusts an owned link for this and nothing else.
+   */
+  public suspend fun setHomeSetting(request: SetHomeSettingRequest, headers: Headers = emptyMap()): ResponseMessage<SetHomeSettingResponse>
+
+  /**
+   *  On the knowledge home: the home-held settings, so an owned paired host's apps show the value the home decides by.
+   */
+  public suspend fun listHomeSettings(request: ListHomeSettingsRequest, headers: Headers = emptyMap()): ResponseMessage<ListHomeSettingsResponse>
+
+  /**
    *  List the host's agent profiles: the tiers as built-ins, then the user's, then plugins' (`mesh profiles`).
    */
   public suspend fun listProfiles(request: ListProfilesRequest, headers: Headers = emptyMap()): ResponseMessage<ListProfilesResponse>
