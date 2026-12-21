@@ -2,7 +2,9 @@ package daemon
 
 import (
 	"context"
+	"errors"
 	"strings"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect"
@@ -25,6 +27,36 @@ import (
 // homeListWait caps how long ListSettings waits for the home's values: an app's settings screen must not hang on an
 // unreachable home.
 const homeListWait = 5 * time.Second
+
+// homeListMissKeep is how long a failed ask is remembered, so a home that is down costs one wait, not one per list.
+const homeListMissKeep = 30 * time.Second
+
+// homeListMiss is the home's last failed answer to ListHomeSettings and when it was had.
+type homeListMiss struct {
+	mu  sync.Mutex
+	at  time.Time
+	why string
+}
+
+// dropLocalHomeOverrides deletes this host's own stored values of home-held leaves while it is not the home: nothing
+// here reads them, and one left from before (a switch the user turned on here, believing it worked) would silently
+// take effect if this host became the home. No event: the apps show the home's value, which this does not change.
+func (d *Daemon) dropLocalHomeOverrides(ctx context.Context) {
+	for _, key := range d.schema.Keys("") {
+		l, _ := d.schema.Lookup(key)
+		if !l.Home {
+			continue
+		}
+		if _, err := d.store.Read(ctx).Setting(key); err != nil {
+			continue // not set here (or unreadable: the next pass tries again)
+		}
+		if err := d.store.Write(ctx, nil, "", func(t *store.Tx) error { return t.DeleteSetting(key) }); err != nil {
+			d.log.Warn("dropping a home-held setting's local value", "key", key, "err", err)
+			continue
+		}
+		d.log.Info("dropped a home-held setting's local value: the knowledge home keeps it", "key", key)
+	}
+}
 
 // forwardHomeSetting sends a home-held leaf's set or reset to the knowledge home when this host is not it, and reports
 // forwarded=false when the change is this host's own to make. Only a full device's change is forwarded: an agent
@@ -62,6 +94,7 @@ func (d *Daemon) forwardHomeSetting(ctx context.Context, meta *v1.RequestMeta, l
 	}); err != nil {
 		return nil, true, err
 	}
+	d.forgetHomeListMiss() // the home answered
 	// Nothing is stored here; the event alone tells this host's apps the value they show now.
 	if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
 		_, err := tx.AppendEvent(&v1.Event{Payload: &v1.Event_SettingChanged{SettingChanged: &v1.SettingChanged{
@@ -90,31 +123,61 @@ func (d *Daemon) overlayHomeSettings(ctx context.Context, list []*v1.Setting) {
 	if local, _, err := d.knowledgeHome(r); err == nil && local {
 		return
 	}
-	cctx, cancel := context.WithTimeout(ctx, homeListWait)
-	defer cancel()
 	home := map[string]*v1.Setting{}
-	_, err := d.withHome(cctx, r, func(ctx context.Context, c *remote.Client) error {
-		resp, err := c.Mesh.ListHomeSettings(ctx, connect.NewRequest(&v1.ListHomeSettingsRequest{}))
+	why := d.recentHomeListMiss()
+	if why == "" {
+		cctx, cancel := context.WithTimeout(ctx, homeListWait)
+		_, err := d.withHome(cctx, r, func(ctx context.Context, c *remote.Client) error {
+			resp, err := c.Mesh.ListHomeSettings(ctx, connect.NewRequest(&v1.ListHomeSettingsRequest{}))
+			if err != nil {
+				return err
+			}
+			for _, s := range resp.Msg.Settings {
+				home[s.Key] = s
+			}
+			return nil
+		})
+		cancel()
 		if err != nil {
-			return err
+			why = err.Error()
+			if connect.CodeOf(err) == connect.CodeUnimplemented {
+				why = "the home runs an older agent-mesh, without home-held settings: update it"
+			}
+			d.homeListMiss.mu.Lock()
+			d.homeListMiss.at, d.homeListMiss.why = d.now(), why
+			d.homeListMiss.mu.Unlock()
 		}
-		for _, s := range resp.Msg.Settings {
-			home[s.Key] = s
-		}
-		return nil
-	})
+	}
 	for _, s := range held {
-		if h, ok := home[s.Key]; ok && err == nil {
+		h, ok := home[s.Key]
+		if ok {
 			s.Value, s.Default, s.DefaultSource, s.IsSet, s.UpdatedAt, s.UpdatedBy = h.Value, h.Default, h.DefaultSource, h.IsSet, h.UpdatedAt, h.UpdatedBy
 			continue
 		}
-		why := "it did not answer"
-		if err != nil {
-			why = err.Error()
+		miss := why
+		if miss == "" {
+			miss = "the home does not have this setting: it runs an older agent-mesh"
 		}
 		s.IsSet, s.Value = false, s.Default
-		s.Schema.Summary = "The knowledge home could not be asked for this setting (" + why + "): the value shown is not the home's. " + s.Schema.Summary
+		s.Schema.Summary = "The knowledge home could not be asked for this setting (" + miss + "): the value shown is not the home's. " + s.Schema.Summary
 	}
+}
+
+// recentHomeListMiss is the reason of the home's last failed answer while it is fresh, else "".
+func (d *Daemon) recentHomeListMiss() string {
+	d.homeListMiss.mu.Lock()
+	defer d.homeListMiss.mu.Unlock()
+	if d.homeListMiss.why == "" || d.now().Sub(d.homeListMiss.at) > homeListMissKeep {
+		return ""
+	}
+	return d.homeListMiss.why
+}
+
+// forgetHomeListMiss drops a remembered failure, once the home has answered a set or knowledge.home has changed.
+func (d *Daemon) forgetHomeListMiss() {
+	d.homeListMiss.mu.Lock()
+	d.homeListMiss.why = ""
+	d.homeListMiss.mu.Unlock()
 }
 
 // homeLinkCaller admits only an owned paired host to the home-held settings, on the knowledge home itself.
@@ -124,7 +187,10 @@ func (d *Daemon) homeLinkCaller(ctx context.Context, r store.Reader) (*v1.Actor,
 		return nil, denied("only a paired host's meshd asks the knowledge home for its settings")
 	}
 	owned, _, _, err := r.HostPeer(a.Id)
-	if err != nil || !owned {
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return nil, err
+	}
+	if !owned {
 		return nil, denied("host %s is not marked as owned, so the home's settings are not its to read or change", a.Name)
 	}
 	local, _, err := d.knowledgeHome(r)
@@ -146,6 +212,9 @@ func (d *Daemon) SetHomeSetting(ctx context.Context, req *connect.Request[v1.Set
 		return nil, err
 	}
 	dev := strings.TrimSpace(m.ForwardedDevice)
+	if r := []rune(dev); len(r) > 64 {
+		dev = string(r[:64]) // a device's name, for a notice: never a forwarder's essay
+	}
 	if dev == "" {
 		return nil, denied("a home-held setting is changed for a device: the forwarding host names it")
 	}
