@@ -430,6 +430,9 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 	if band == "" {
 		band = d.modeBand(r, d.repoMode(r, repo))
 	}
+	if level == routing.Strong {
+		band = "" // a strong pick asks for the strongest fit: no mode band (rankedCandidatesWith's rule)
+	}
 	ak, am := splitSlot(strings.TrimSpace(m.Author))
 	authorFamily := d.catalogFamilyOf(r, ak, am)
 	rjob := routing.Job{Kind: kind, Level: level, Strength: strength, Band: band, AuthorFamily: authorFamily, NamedOnly: namedOnly,
@@ -547,7 +550,7 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 	}
 	// Agent work (plan, build, build_ui) is spawned, not called: the pick a spawn at this tier makes comes from the
 	// spawn's own calls (its CLI, then that CLI's chain walk), so the preview names exactly what `mesh spawn` gets.
-	if kind == routing.Plan || kind == routing.Build || kind == routing.BuildUI {
+	if (kind == routing.Plan || kind == routing.Build || kind == routing.BuildUI) && strings.TrimSpace(m.Model) == "" {
 		if sp, eff, err := d.spawnPreview(r, m, kind, level, namedOnly, runID, repo, ln); err != nil {
 			reason = "a spawn would be refused: " + err.Error() + "; " + reason
 		} else {

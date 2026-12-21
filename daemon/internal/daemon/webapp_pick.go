@@ -137,7 +137,11 @@ func (d *Daemon) webappChoices(r store.Reader, w *webappRecipe, rk webappRank) (
 			Prefer: prefer[m.Family], Order: order, Breadth: catalogBreadth(m)})
 	}
 	pace := d.resolvePace(r, rk.Pace)
-	rjob := routing.Job{Kind: kind, Level: level, Strength: strength, Band: rk.Band, NamedOnly: namedOnly, Pace: pace,
+	band := rk.Band
+	if level == routing.Strong {
+		band = "" // a strong pick asks for the strongest fit: no mode band, as a CLI pick (rankedCandidatesWith)
+	}
+	rjob := routing.Job{Kind: kind, Level: level, Strength: strength, Band: band, NamedOnly: namedOnly, Pace: pace,
 		FreeFirst: routing.CostFirst(pace) || d.kindListed(r, "routing.free_first", kind), NarrowFirst: d.kindListed(r, "routing.narrow_first", kind),
 		LevelWorth: d.levelWorth(r)}
 	ranked, notes := routing.Rank(rjob, cands)

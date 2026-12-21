@@ -1326,6 +1326,8 @@ func plainSlug(r store.Reader, repo, slug string) (string, error) {
 // is a change task (not `Direct task`, not read-only), which the worker card has it plan first, so it is picked
 // and runs as a planner (job `plan`, the deny list) rather than planning on a model picked to build. A named
 // model or effort covers the whole task (no plan phase); a successor's or the daemon's own spawn says its phase.
+// Only an agent's spawn (a lead's) is implied planned: the caller checks that, since the user's own spawn from an
+// app or the CLI runs the task as typed.
 func impliedPlan(ctx context.Context, role v1.AgentRole, m *v1.SpawnAgentRequest) bool {
 	task := strings.TrimSpace(m.Task)
 	if role != v1.AgentRole_AGENT_ROLE_WORKER || m.Plan || task == "" || m.Model != "" || m.Effort != "" {
@@ -1359,7 +1361,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	if !mayStart(actor.Class, role) {
 		return nil, denied("%s may not start a %s", actor.Class, role)
 	}
-	implied := impliedPlan(ctx, role, m)
+	implied := IsAgent(actor.Class) && impliedPlan(ctx, role, m)
 	if implied {
 		m.Plan = true
 	}

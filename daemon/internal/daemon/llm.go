@@ -366,11 +366,13 @@ func (d *Daemon) llmCandidates(ctx context.Context, r store.Reader, c *llmCall) 
 	if c.named {
 		eff := c.effort
 		if eff == "" {
-			lvl := ""
+			lvl, level := "", routing.Mid // a call with no tier is mid, as the ranked path below
 			if c.tier != "" {
-				lvl = levelOfTier(c.tier).String()
+				level = levelOfTier(c.tier)
+				lvl = level.String()
 			}
-			eff, _ = d.jobEffortAt(ctx, r, c.kind, c.model, c.effortJob, lvl, "", "", "", c.ln.mode)
+			// The job a spawn of this work runs as (build_ui, review_risky, …), as the ranked path below takes it.
+			eff, _ = d.jobEffortAt(ctx, r, c.kind, c.model, catalogEffortJob(routing.Kind(c.job), level), lvl, "", "", "", c.ln.mode)
 		}
 		if why := d.localUnavailableAs(r, c.model, "", c.pace == routing.PacePatient); why != "" {
 			return nil, []string{routePickName(c.kind, c.model) + ": " + why}, true
