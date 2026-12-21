@@ -1061,11 +1061,43 @@ func roundsOf(r store.Reader, pr string) ([]*v1.Ask, error) {
 	}
 	var out []*v1.Ask
 	for _, a := range all {
-		if a.Kind == v1.AskKind_ASK_KIND_REVIEW && a.RelayStep == 0 && a.Collected && a.Status == v1.AskStatus_ASK_STATUS_FINISHED && answered(a) > 0 {
+		if a.Kind == v1.AskKind_ASK_KIND_REVIEW && a.RelayStep == 0 && a.Collected && a.Status == v1.AskStatus_ASK_STATUS_FINISHED && roundReviewed(r, a) {
 			out = append(out, a)
 		}
 	}
 	return out, nil
+}
+
+// roundReviewed is whether some member of a round actually brought a review back (memberReviewed).
+func roundReviewed(r store.Reader, a *v1.Ask) bool {
+	for _, m := range a.Members {
+		if memberReviewed(r, m) {
+			return true
+		}
+	}
+	return false
+}
+
+// memberReviewed is whether an answered member actually reviewed: a web courier counts only when it submitted
+// something (its `SUBMITTED:` line), since a courier that never submitted read nothing (round 1 of #769: its answer
+// was NOT A REVIEW, so it uses up no round).
+func memberReviewed(r store.Reader, m *v1.AskMember) bool {
+	if m.Status != v1.AskMemberStatus_ASK_MEMBER_STATUS_ANSWERED {
+		return false
+	}
+	if m.How != webCourierHow || m.AgentId == "" {
+		return true
+	}
+	ag, err := r.GetAgent(m.AgentId)
+	if err != nil {
+		return true
+	}
+	msgs, err := r.RunMessages(ag.RunId, "", -1)
+	if err != nil {
+		return true
+	}
+	url, _ := submittedChatOf(msgs, ag)
+	return url != ""
 }
 
 // escalateRE finds a reviewer's escalation line (`escalate: security` / `escalate: risky`): the

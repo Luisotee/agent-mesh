@@ -207,6 +207,16 @@ func (d *Daemon) browserLaunch(r store.Reader, kind string, role v1.AgentRole, a
 		d.log.Warn("no browser MCP server found: agent starts without browser tools", "want", want)
 		return filtered, nil, true
 	}
+	if kind == "opencode" && adapter.ReadOnly(role) {
+		// The shell fence of a read-only browser agent allows the browser tools, `execute` included, so its MCP
+		// server offers the same (OpenCode's default is the plain tools only): the shell is never wider than the
+		// server the agent was started with.
+		if argv := d.browserArgv(r); defaultBrowse(argv[0]) {
+			if args, isArgs := entry["args"].([]string); isArgs && !slices.Contains(args, "--tools") {
+				entry["args"] = append(append([]string{}, args...), "--tools", "all")
+			}
+		}
+	}
 	// No added server here when the browse server arrives another way: Claude takes it through its MCP
 	// config file (leanLaunch; its adapter has no added-servers path, on its own provider and on a gateway
 	// alike, with --chrome already stripped above), and a kind that does not take the injected server

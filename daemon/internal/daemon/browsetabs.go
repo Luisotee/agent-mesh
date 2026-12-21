@@ -169,6 +169,31 @@ func (d *Daemon) markCourierPrompt(ctx context.Context, agentID, file string) {
 	}
 }
 
+// courierSubmitKey is the meta key of the private folder holding the prompt copy the app's file sandbox reads.
+func courierSubmitKey(agentID string) string { return "courierSubmit:" + agentID }
+
+// markCourierSubmit stores that folder, so the cleanup removes it when the courier ends.
+func (d *Daemon) markCourierSubmit(ctx context.Context, agentID, dir string) {
+	ctx = context.WithoutCancel(ctx)
+	if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+		return tx.PutMeta(courierSubmitKey(agentID), dir)
+	}); err != nil {
+		d.log.Warn("storing a courier's submit folder", "agent", agentID, "error", err)
+	}
+}
+
+// removeCourierSubmit deletes the private prompt copy of a courier that has ended (the browse sweep covers one retired
+// without a report).
+func (d *Daemon) removeCourierSubmit(ctx context.Context, agentID string) {
+	dir, err := d.store.Read(ctx).Meta(courierSubmitKey(agentID))
+	if err != nil || dir == "" {
+		return
+	}
+	if err := os.RemoveAll(dir); err != nil {
+		d.log.Warn("removing a courier's prompt copy", "agent", agentID, "err", err)
+	}
+}
+
 // markCourierDeep records that a courier runs a Deep Research report, so a replacement of it collects one the same way.
 func (d *Daemon) markCourierDeep(ctx context.Context, agentID string) {
 	ctx = context.WithoutCancel(ctx)
@@ -198,6 +223,7 @@ func (d *Daemon) closeCourierTabsSoon(agentID string) {
 	d.goBG(func() {
 		ctx, cancel := d.stopCtx()
 		defer cancel()
+		d.removeCourierSubmit(ctx, agentID)
 		r := d.store.Read(ctx)
 		if raw, err := r.Meta(browseCourierKey(agentID)); err != nil || raw == "" {
 			return
@@ -341,6 +367,7 @@ func (d *Daemon) sweepBrowseTabs(ctx context.Context) {
 		if hasProcess(a) {
 			continue
 		}
+		d.removeCourierSubmit(ctx, a.Id)
 		if _, ok := d.browseRecord(r, a.Id); ok {
 			d.closeAgentBrowseTabs(ctx, a.Id, false)
 		}

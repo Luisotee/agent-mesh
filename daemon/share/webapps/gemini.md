@@ -85,7 +85,9 @@ written (December 2026).
 Tools. Only when the task names one (its "Tool" section); the menu is the "Upload and tools" button left of the
 prompt box, its items are the menu's checkboxes (checked = on for this chat) and "More uploads" (Import Code is there).
 Turn a tool on by its visible label, read the snapshot, and check it is checked before you submit. Every named tool is
-turned on here, in step 3 — a Deep Research run's tool included, before the submit in step 4 (step 5 only waits). Import Code, live
+turned on here, in step 3 — a Deep Research run's tool included, before the submit in step 4 (step 5 only waits). A
+review's task names no Import Code: do not turn it on for a review, its prompt already carries the diff and the changed
+files. Import Code, live
 checked December 2026: open "Upload and tools", click "More uploads" (its submenu opens on the click; click again if
 "Import code" is not listed), choose "Import code" (lowercase in the menu). The dialog has a textbox "GitHub repository or
 branch URL": `browse fill` it with the address the task gives, and check the snapshot shows "Repository: <owner/name>".
@@ -104,11 +106,13 @@ give its chat address. Canvas is text: its document (Share & export, Copy Conten
 reason to guess.
 
 4. **Prompt.** Submit only the prompt file, deterministically, so nothing but its text can be sent — also after a swap
-   or restart mid-run, when a fresh model must not guess at the page. Copy the prompt file into a private folder
-   (`OUT=$(mktemp -d /tmp/courier-XXXXXX)`, then `cp <prompt file> "$OUT/prompt.md"`; the browse file roots refuse a
-   shared one), point the submit script at it, and run it:
-   `browse execute --code "state.promptFile = '$OUT/prompt.md'; return 'ok'" --tab <tab>`, then
+   or restart mid-run, when a fresh model must not guess at the page. The task's opening names the private copy of the
+   prompt file that the app's file sandbox reads (the daemon made the folder, 0700 under /tmp, and removes it when you
+   end; the run folder itself is not a root it can read). Point the submit script at it and run it:
+   `browse execute --code "state.promptFile = '<that copy>'" --tab <tab>`, then
    `browse execute --file "$AGENT_MESH_SHARE/webapps/gemini-submit.js" --tab <tab> --timeoutMs 120000`.
+   When the shell `browse` command is denied in this session, run the same script through the MCP browse `execute` tool if
+   the session lists one; with no `execute` tool, send nothing and `failed` with the reason (never fill the box by hand).
    It fills only the one editable prompt box from that file, verifies the box text against the file, and only then
    submits. On `status=submitted`, send the `SUBMITTED: <url> <chat|Deep Research>` info line at once, then step 5 or 6.
    On `status=already_submitted` the page already has a turn (a resumed courier, a reopened chat): submit nothing more
@@ -139,20 +143,20 @@ reason to guess.
 6. **Chat answer.** The prompt was submitted in step 4. Wait until the stop control is gone and the
    response has its copy and share actions (`browse wait_for --tab <tab> --text "Copy" --timeout 120000`, then a
    snapshot to confirm the answer ended).
-7. **Extract.** One extract for a chat answer and a Deep Research report alike. Make a private folder (`mktemp -d` under
-   /tmp: the browse file roots refuse a shared one), point the script at it, and run it:
-   `OUT=$(mktemp -d /tmp/courier-XXXXXX)`, then `browse execute --code "state.out = '$OUT'; return 'ok'" --tab <tab>`,
+7. **Extract.** One extract for a chat answer and a Deep Research report alike. Use the same private folder as the submit copy (it is a file root the sandbox may write), point the script at it, and run it:
+   `browse execute --code "state.out = '<that folder>'" --tab <tab>`,
    then `browse execute --file "$AGENT_MESH_SHARE/webapps/gemini-extract.js" --tab <tab> --timeoutMs 240000`.
-   It writes `$OUT/report.md` (the text, each chart marked where it sits as `[Chart N: <png>]` with the chart's own
-   text, the links and the sources) and one `$OUT/chart-N.png` per chart, and prints those paths. Check the first two lines of
+   It writes `<that folder>/report.md` (the text, each chart marked where it sits as `[Chart N: <png>]` with the chart's own
+   text, the links and the sources) and one `<that folder>/chart-N.png` per chart, and prints those paths. Check the first two lines of
    `report.md`: the Mode line says Deep Research report or chat answer, the Verdict line says COMPLETE or PARTIAL (the
    result line's `verdict=` is the same). If it is PARTIAL, wait about 30 seconds and run the extract again (the page may
    still have been rendering), up to twice in all; keep the last read. If the script returns an error, or `phase=none`,
    or the report is your own prompt or empty, read the answer from `browse snapshot` and write it into the report
    yourself (that costs its tokens once).
-   The task names an out folder for files: move the charts there (`mkdir -p <out> && mv "$OUT"/chart-*.png <out>/`) and
-   point `report.md` at them (`sed -i "s#$OUT#<out>#g" "$OUT/report.md"`). Then send the report, its header first:
-   `{ printf 'Gemini app, %s\n%s\n' "<chat answer or Deep Research>" "<COMPLETE or PARTIAL>"; cat "$OUT/report.md"; } | mesh send parent --type done --body @-`
+   The task names an out folder for files, in a session that may edit: move the charts there
+   (`mkdir -p <out> && mv <that folder>/chart-*.png <out>/`) and point `report.md` at them
+   (`sed -i "s#<that folder>#<out>#g" <that folder>/report.md`). Then send the report, its header first:
+   `{ printf 'Gemini app, %s\n%s\n' "<chat answer or Deep Research>" "<COMPLETE or PARTIAL>"; cat <that folder>/report.md; } | mesh send parent --type done --body @-`
    The header takes the extract's verdict: `COMPLETE` only when the verdict is COMPLETE and the phase was `done`;
    `PARTIAL` when the verdict is PARTIAL or the phase was `stalled` or `timeout`. A PARTIAL `done` says what is missing. Every chart path goes in the `done`, as
    COURIER.md says.

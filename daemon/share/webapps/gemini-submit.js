@@ -1,7 +1,7 @@
 // Gemini submit (the Gemini recipe's step 4), deterministic: the prompt file goes into the prompt box and is verified
 // there before anything is sent. Set the prompt file once, from a private copy in a folder the courier made with
 // mktemp -d under /tmp (the browse file roots refuse a shared one):
-//   browse execute --code "state.promptFile = '<folder>/prompt.md'; return 'ok'" --tab <tab>
+//   browse execute --code "state.promptFile = '<folder>/prompt.md'" --tab <tab>
 // then run this file:
 //   browse execute --file <this file> --tab <tab> --timeoutMs 120000
 // It returns one line:

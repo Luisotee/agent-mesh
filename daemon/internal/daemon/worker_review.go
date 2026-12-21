@@ -499,7 +499,7 @@ func workerRoundsUsed(r store.Reader, callerID, pr, except string) (int, error) 
 		}
 		switch {
 		case a.Collected:
-			if a.Status == v1.AskStatus_ASK_STATUS_FINISHED && answered(a) > 0 {
+			if a.Status == v1.AskStatus_ASK_STATUS_FINISHED && roundReviewed(r, a) {
 				n++
 			}
 		case a.CallerId == callerID && !gaveNoReview(r, a):
@@ -1126,6 +1126,23 @@ func (d *Daemon) reviewOutcome(r store.Reader, self *v1.Agent, repo, number, url
 			return head + "SETTLED: " + settled + " (" + checks + ")", "settled", false
 		}
 		others, err := prAsksByKey(r, url)
+		// A round none of whose members actually reviewed (a web courier that never submitted, or one whose
+		// prompt had to leave the code out) is not a full review and uses up no round: say so, and do not
+		// bounce the worker with a command to ask a round it already asked.
+		if err == nil {
+			for _, a := range others {
+				if a.Kind != v1.AskKind_ASK_KIND_REVIEW || a.Security || a.Status != v1.AskStatus_ASK_STATUS_FINISHED || roundReviewed(r, a) {
+					continue
+				}
+				why := "its round brought no review back"
+				for _, m := range a.Members {
+					if m.Type == "cut" {
+						why = "its courier could not see all the code it reviewed (the prompt was cut, or the repository was kept from the app)"
+					}
+				}
+				return head + "NEEDS YOU: " + why + ", so it does not count as a review: ask again, or take what it wrote (" + checks + ")", "needs you", false
+			}
+		}
 		var by []string
 		if err == nil {
 			for _, a := range others {

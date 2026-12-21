@@ -32,6 +32,10 @@ const needsLocalAccess = "NEEDS LOCAL ACCESS:"
 // failed: the slot then goes to the next ranked candidate (replaceStuckReviewers).
 const importFailed = "IMPORT FAILED:"
 
+// materialCut marks a web review member whose prompt had to leave code out (files over the cap, or the repository kept
+// from the app): its answer is not a full review, and the router replaces it (replaceStuckReviewers).
+const materialCut = "material cut:"
+
 // answerNeedsLocal is whether a courier's done body opens a line with the marker (page text quoting it does not count
 // when it sits mid-line).
 func answerNeedsLocal(body string) bool { return answerHasMarker(body, needsLocalAccess) }
