@@ -938,6 +938,50 @@ public  final class SendMessageRequest extends
 
   }
 
+  public static final int REDO_FIELD_NUMBER = 15;
+  private boolean redo_;
+  /**
+   * <pre>
+   * Only for a task from a worker's parent or a device, to a worker (`mesh send --type task --redo`): the work it
+   * reported, or is doing, is not done or not right, so this task sends it back. `mesh ratings` counts it as a
+   * send-back against the model that did the work; a task without it is a follow-up. Not with `after`.
+   * </pre>
+   *
+   * <code>bool redo = 15 [json_name = "redo"];</code>
+   * @return The redo.
+   */
+  @java.lang.Override
+  public boolean getRedo() {
+    return redo_;
+  }
+  /**
+   * <pre>
+   * Only for a task from a worker's parent or a device, to a worker (`mesh send --type task --redo`): the work it
+   * reported, or is doing, is not done or not right, so this task sends it back. `mesh ratings` counts it as a
+   * send-back against the model that did the work; a task without it is a follow-up. Not with `after`.
+   * </pre>
+   *
+   * <code>bool redo = 15 [json_name = "redo"];</code>
+   * @param value The redo to set.
+   */
+  private void setRedo(boolean value) {
+    
+    redo_ = value;
+  }
+  /**
+   * <pre>
+   * Only for a task from a worker's parent or a device, to a worker (`mesh send --type task --redo`): the work it
+   * reported, or is doing, is not done or not right, so this task sends it back. `mesh ratings` counts it as a
+   * send-back against the model that did the work; a task without it is a follow-up. Not with `after`.
+   * </pre>
+   *
+   * <code>bool redo = 15 [json_name = "redo"];</code>
+   */
+  private void clearRedo() {
+
+    redo_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.SendMessageRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1969,6 +2013,52 @@ public  final class SendMessageRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Only for a task from a worker's parent or a device, to a worker (`mesh send --type task --redo`): the work it
+     * reported, or is doing, is not done or not right, so this task sends it back. `mesh ratings` counts it as a
+     * send-back against the model that did the work; a task without it is a follow-up. Not with `after`.
+     * </pre>
+     *
+     * <code>bool redo = 15 [json_name = "redo"];</code>
+     * @return The redo.
+     */
+    @java.lang.Override
+    public boolean getRedo() {
+      return instance.getRedo();
+    }
+    /**
+     * <pre>
+     * Only for a task from a worker's parent or a device, to a worker (`mesh send --type task --redo`): the work it
+     * reported, or is doing, is not done or not right, so this task sends it back. `mesh ratings` counts it as a
+     * send-back against the model that did the work; a task without it is a follow-up. Not with `after`.
+     * </pre>
+     *
+     * <code>bool redo = 15 [json_name = "redo"];</code>
+     * @param value The redo to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRedo(boolean value) {
+      copyOnWrite();
+      instance.setRedo(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Only for a task from a worker's parent or a device, to a worker (`mesh send --type task --redo`): the work it
+     * reported, or is doing, is not done or not right, so this task sends it back. `mesh ratings` counts it as a
+     * send-back against the model that did the work; a task without it is a follow-up. Not with `after`.
+     * </pre>
+     *
+     * <code>bool redo = 15 [json_name = "redo"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRedo() {
+      copyOnWrite();
+      instance.clearRedo();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SendMessageRequest)
   }
   @java.lang.Override
@@ -2000,11 +2090,12 @@ public  final class SendMessageRequest extends
             "pr_",
             "onPr_",
             "on_",
+            "redo_",
           };
           java.lang.String info =
-              "\u0000\u000e\u0000\u0001\u0001\u000e\u000e\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u000f\u0000\u0001\u0001\u000f\u000f\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
               "\u0208\u0003\f\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0007\n" +
-              "\u0208\u000b\u0208\f\'\r\u0208\u000e\u0208";
+              "\u0208\u000b\u0208\f\'\r\u0208\u000e\u0208\u000f\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

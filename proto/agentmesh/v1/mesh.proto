@@ -221,6 +221,20 @@ service MeshService {
     };
   }
 
+  // Note how much help a worker needed on its task, one line of at most 400 characters (a parent or a device). It is
+  // kept beside the worker's ratings (`mesh ratings`) and never changes a rating.
+  rpc NoteWorker(NoteWorkerRequest) returns (NoteWorkerResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "ratings-note"
+      summary: "Note how much help a worker needed (kept beside its ratings)"
+    };
+  }
+
   // Write the run's headline: where it is and what comes next, one to three lines for the user who comes back to it.
   rpc SetRunHeadline(SetRunHeadlineRequest) returns (SetRunHeadlineResponse) {
     option (action) = {
@@ -2964,6 +2978,17 @@ message RenameRunResponse {
   Run run = 1;
 }
 
+message NoteWorkerRequest {
+  RequestMeta meta = 1;
+  // Agent id or name (a worker of the caller's run).
+  string agent = 2;
+  // What the worker needed and how it did, at most 400 characters (longer is cut).
+  string text = 3;
+}
+message NoteWorkerResponse {
+  Agent agent = 1;
+}
+
 message SetAgentAboutRequest {
   RequestMeta meta = 1;
   // Agent id or name.
@@ -3570,6 +3595,10 @@ message SendMessageRequest {
   // wait ends at 7 days in any case.
   string on_pr = 13;
   string on = 14;
+  // Only for a task from a worker's parent or a device, to a worker (`mesh send --type task --redo`): the work it
+  // reported, or is doing, is not done or not right, so this task sends it back. `mesh ratings` counts it as a
+  // send-back against the model that did the work; a task without it is a follow-up. Not with `after`.
+  bool redo = 15;
 }
 
 message SendMessageResponse {

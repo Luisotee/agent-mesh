@@ -1770,8 +1770,8 @@ func renderHousekeeping(m proto.Message, w io.Writer) {
 	renderItems(h.Items, w)
 }
 
-// renderRatings prints each cell's line (author or reviewer measure beside its peers, and its call), its incidents
-// under it, then the notes.
+// renderRatings prints each cell's line (author or reviewer measure beside its peers, and its call), its guidance and
+// the lead's notes on its workers, its incidents under it, then the notes.
 func renderRatings(m proto.Message, w io.Writer) {
 	r := m.(*v1.GetRatingsResponse)
 	fmt.Fprintln(w, "Ratings: "+r.Scope)
@@ -1810,6 +1810,19 @@ func renderRatings(m proto.Message, w io.Writer) {
 			level = "named" // a model named for the task, or an agent from before levels were kept
 		}
 		fmt.Fprintf(w, "%s %s  %s  rated %s  %s  [%s]\n", c.Job, level, name, rating, measure, c.Call)
+		if c.Tasks > 0 || c.Guidance > 0 || c.SentBack > 0 {
+			guided := fmt.Sprintf("    guided: %d tasks, %d guidance, %d sent back", c.Tasks, c.Guidance, c.SentBack)
+			if c.Tasks > 0 {
+				guided += fmt.Sprintf(", %.2f per task", c.Guided)
+				if c.HasGuidedPeer {
+					guided += fmt.Sprintf(" (shrunk) vs peers %.2f", c.GuidedPeer)
+				}
+			}
+			fmt.Fprintln(w, guided)
+		}
+		for _, n := range c.Notes {
+			fmt.Fprintln(w, "    lead's note "+n)
+		}
 		for _, inc := range c.Incidents {
 			line := "    " + inc.At.AsTime().Local().Format("2006-01-02 15:04") + "  " + inc.What + "  " + inc.Agent
 			if inc.Pr != "" {

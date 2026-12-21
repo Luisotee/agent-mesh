@@ -28,6 +28,7 @@ public  final class RatingCell extends
     rating_ = "";
     call_ = "";
     incidents_ = emptyProtobufList();
+    notes_ = emptyProtobufList();
   }
   public static final int CLI_FIELD_NUMBER = 1;
   private java.lang.String cli_;
@@ -1006,6 +1007,276 @@ public  final class RatingCell extends
   private void removeIncidents(int index) {
     ensureIncidentsIsMutable();
     incidents_.remove(index);
+  }
+
+  public static final int TASKS_FIELD_NUMBER = 25;
+  private long tasks_;
+  /**
+   * <pre>
+   * Guidance, as an author: tasks the cell's worker was given, lead or user messages that guided it (answers, info,
+   * typed prompts), tasks sent back after it reported, guidance and sent-backs per task, shrunk toward the peers' median
+   * like value (has_guided_peer false with no peer data), and the lead's notes on its workers. Advice only: nothing here
+   * changes the call or the rating.
+   * </pre>
+   *
+   * <code>int64 tasks = 25 [json_name = "tasks"];</code>
+   * @return The tasks.
+   */
+  @java.lang.Override
+  public long getTasks() {
+    return tasks_;
+  }
+  /**
+   * <pre>
+   * Guidance, as an author: tasks the cell's worker was given, lead or user messages that guided it (answers, info,
+   * typed prompts), tasks sent back after it reported, guidance and sent-backs per task, shrunk toward the peers' median
+   * like value (has_guided_peer false with no peer data), and the lead's notes on its workers. Advice only: nothing here
+   * changes the call or the rating.
+   * </pre>
+   *
+   * <code>int64 tasks = 25 [json_name = "tasks"];</code>
+   * @param value The tasks to set.
+   */
+  private void setTasks(long value) {
+    
+    tasks_ = value;
+  }
+  /**
+   * <pre>
+   * Guidance, as an author: tasks the cell's worker was given, lead or user messages that guided it (answers, info,
+   * typed prompts), tasks sent back after it reported, guidance and sent-backs per task, shrunk toward the peers' median
+   * like value (has_guided_peer false with no peer data), and the lead's notes on its workers. Advice only: nothing here
+   * changes the call or the rating.
+   * </pre>
+   *
+   * <code>int64 tasks = 25 [json_name = "tasks"];</code>
+   */
+  private void clearTasks() {
+
+    tasks_ = 0L;
+  }
+
+  public static final int GUIDANCE_FIELD_NUMBER = 26;
+  private long guidance_;
+  /**
+   * <code>int64 guidance = 26 [json_name = "guidance"];</code>
+   * @return The guidance.
+   */
+  @java.lang.Override
+  public long getGuidance() {
+    return guidance_;
+  }
+  /**
+   * <code>int64 guidance = 26 [json_name = "guidance"];</code>
+   * @param value The guidance to set.
+   */
+  private void setGuidance(long value) {
+    
+    guidance_ = value;
+  }
+  /**
+   * <code>int64 guidance = 26 [json_name = "guidance"];</code>
+   */
+  private void clearGuidance() {
+
+    guidance_ = 0L;
+  }
+
+  public static final int SENT_BACK_FIELD_NUMBER = 27;
+  private long sentBack_;
+  /**
+   * <code>int64 sent_back = 27 [json_name = "sentBack"];</code>
+   * @return The sentBack.
+   */
+  @java.lang.Override
+  public long getSentBack() {
+    return sentBack_;
+  }
+  /**
+   * <code>int64 sent_back = 27 [json_name = "sentBack"];</code>
+   * @param value The sentBack to set.
+   */
+  private void setSentBack(long value) {
+    
+    sentBack_ = value;
+  }
+  /**
+   * <code>int64 sent_back = 27 [json_name = "sentBack"];</code>
+   */
+  private void clearSentBack() {
+
+    sentBack_ = 0L;
+  }
+
+  public static final int GUIDED_FIELD_NUMBER = 28;
+  private double guided_;
+  /**
+   * <code>double guided = 28 [json_name = "guided"];</code>
+   * @return The guided.
+   */
+  @java.lang.Override
+  public double getGuided() {
+    return guided_;
+  }
+  /**
+   * <code>double guided = 28 [json_name = "guided"];</code>
+   * @param value The guided to set.
+   */
+  private void setGuided(double value) {
+    
+    guided_ = value;
+  }
+  /**
+   * <code>double guided = 28 [json_name = "guided"];</code>
+   */
+  private void clearGuided() {
+
+    guided_ = 0D;
+  }
+
+  public static final int GUIDED_PEER_FIELD_NUMBER = 29;
+  private double guidedPeer_;
+  /**
+   * <code>double guided_peer = 29 [json_name = "guidedPeer"];</code>
+   * @return The guidedPeer.
+   */
+  @java.lang.Override
+  public double getGuidedPeer() {
+    return guidedPeer_;
+  }
+  /**
+   * <code>double guided_peer = 29 [json_name = "guidedPeer"];</code>
+   * @param value The guidedPeer to set.
+   */
+  private void setGuidedPeer(double value) {
+    
+    guidedPeer_ = value;
+  }
+  /**
+   * <code>double guided_peer = 29 [json_name = "guidedPeer"];</code>
+   */
+  private void clearGuidedPeer() {
+
+    guidedPeer_ = 0D;
+  }
+
+  public static final int HAS_GUIDED_PEER_FIELD_NUMBER = 30;
+  private boolean hasGuidedPeer_;
+  /**
+   * <code>bool has_guided_peer = 30 [json_name = "hasGuidedPeer"];</code>
+   * @return The hasGuidedPeer.
+   */
+  @java.lang.Override
+  public boolean getHasGuidedPeer() {
+    return hasGuidedPeer_;
+  }
+  /**
+   * <code>bool has_guided_peer = 30 [json_name = "hasGuidedPeer"];</code>
+   * @param value The hasGuidedPeer to set.
+   */
+  private void setHasGuidedPeer(boolean value) {
+    
+    hasGuidedPeer_ = value;
+  }
+  /**
+   * <code>bool has_guided_peer = 30 [json_name = "hasGuidedPeer"];</code>
+   */
+  private void clearHasGuidedPeer() {
+
+    hasGuidedPeer_ = false;
+  }
+
+  public static final int NOTES_FIELD_NUMBER = 31;
+  private com.google.protobuf.Internal.ProtobufList<java.lang.String> notes_;
+  /**
+   * <code>repeated string notes = 31 [json_name = "notes"];</code>
+   * @return A list containing the notes.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.String> getNotesList() {
+    return notes_;
+  }
+  /**
+   * <code>repeated string notes = 31 [json_name = "notes"];</code>
+   * @return The count of notes.
+   */
+  @java.lang.Override
+  public int getNotesCount() {
+    return notes_.size();
+  }
+  /**
+   * <code>repeated string notes = 31 [json_name = "notes"];</code>
+   * @param index The index of the element to return.
+   * @return The notes at the given index.
+   */
+  @java.lang.Override
+  public java.lang.String getNotes(int index) {
+    return notes_.get(index);
+  }
+  /**
+   * <code>repeated string notes = 31 [json_name = "notes"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the notes at the given index.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getNotesBytes(int index) {
+    return com.google.protobuf.ByteString.copyFromUtf8(
+        notes_.get(index));
+  }
+  private void ensureNotesIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<java.lang.String> tmp =
+        notes_;  if (!tmp.isModifiable()) {
+      notes_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <code>repeated string notes = 31 [json_name = "notes"];</code>
+   * @param index The index to set the value at.
+   * @param value The notes to set.
+   */
+  private void setNotes(
+      int index, java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureNotesIsMutable();
+    notes_.set(index, value);
+  }
+  /**
+   * <code>repeated string notes = 31 [json_name = "notes"];</code>
+   * @param value The notes to add.
+   */
+  private void addNotes(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureNotesIsMutable();
+    notes_.add(value);
+  }
+  /**
+   * <code>repeated string notes = 31 [json_name = "notes"];</code>
+   * @param values The notes to add.
+   */
+  private void addAllNotes(
+      java.lang.Iterable<java.lang.String> values) {
+    ensureNotesIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, notes_);
+  }
+  /**
+   * <code>repeated string notes = 31 [json_name = "notes"];</code>
+   */
+  private void clearNotes() {
+    notes_ = emptyProtobufList();
+  }
+  /**
+   * <code>repeated string notes = 31 [json_name = "notes"];</code>
+   * @param value The bytes of the notes to add.
+   */
+  private void addNotesBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    ensureNotesIsMutable();
+    notes_.add(value.toStringUtf8());
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.RatingCell parseFrom(
@@ -2143,6 +2414,287 @@ public  final class RatingCell extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Guidance, as an author: tasks the cell's worker was given, lead or user messages that guided it (answers, info,
+     * typed prompts), tasks sent back after it reported, guidance and sent-backs per task, shrunk toward the peers' median
+     * like value (has_guided_peer false with no peer data), and the lead's notes on its workers. Advice only: nothing here
+     * changes the call or the rating.
+     * </pre>
+     *
+     * <code>int64 tasks = 25 [json_name = "tasks"];</code>
+     * @return The tasks.
+     */
+    @java.lang.Override
+    public long getTasks() {
+      return instance.getTasks();
+    }
+    /**
+     * <pre>
+     * Guidance, as an author: tasks the cell's worker was given, lead or user messages that guided it (answers, info,
+     * typed prompts), tasks sent back after it reported, guidance and sent-backs per task, shrunk toward the peers' median
+     * like value (has_guided_peer false with no peer data), and the lead's notes on its workers. Advice only: nothing here
+     * changes the call or the rating.
+     * </pre>
+     *
+     * <code>int64 tasks = 25 [json_name = "tasks"];</code>
+     * @param value The tasks to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTasks(long value) {
+      copyOnWrite();
+      instance.setTasks(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Guidance, as an author: tasks the cell's worker was given, lead or user messages that guided it (answers, info,
+     * typed prompts), tasks sent back after it reported, guidance and sent-backs per task, shrunk toward the peers' median
+     * like value (has_guided_peer false with no peer data), and the lead's notes on its workers. Advice only: nothing here
+     * changes the call or the rating.
+     * </pre>
+     *
+     * <code>int64 tasks = 25 [json_name = "tasks"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearTasks() {
+      copyOnWrite();
+      instance.clearTasks();
+      return this;
+    }
+
+    /**
+     * <code>int64 guidance = 26 [json_name = "guidance"];</code>
+     * @return The guidance.
+     */
+    @java.lang.Override
+    public long getGuidance() {
+      return instance.getGuidance();
+    }
+    /**
+     * <code>int64 guidance = 26 [json_name = "guidance"];</code>
+     * @param value The guidance to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGuidance(long value) {
+      copyOnWrite();
+      instance.setGuidance(value);
+      return this;
+    }
+    /**
+     * <code>int64 guidance = 26 [json_name = "guidance"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearGuidance() {
+      copyOnWrite();
+      instance.clearGuidance();
+      return this;
+    }
+
+    /**
+     * <code>int64 sent_back = 27 [json_name = "sentBack"];</code>
+     * @return The sentBack.
+     */
+    @java.lang.Override
+    public long getSentBack() {
+      return instance.getSentBack();
+    }
+    /**
+     * <code>int64 sent_back = 27 [json_name = "sentBack"];</code>
+     * @param value The sentBack to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSentBack(long value) {
+      copyOnWrite();
+      instance.setSentBack(value);
+      return this;
+    }
+    /**
+     * <code>int64 sent_back = 27 [json_name = "sentBack"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSentBack() {
+      copyOnWrite();
+      instance.clearSentBack();
+      return this;
+    }
+
+    /**
+     * <code>double guided = 28 [json_name = "guided"];</code>
+     * @return The guided.
+     */
+    @java.lang.Override
+    public double getGuided() {
+      return instance.getGuided();
+    }
+    /**
+     * <code>double guided = 28 [json_name = "guided"];</code>
+     * @param value The guided to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGuided(double value) {
+      copyOnWrite();
+      instance.setGuided(value);
+      return this;
+    }
+    /**
+     * <code>double guided = 28 [json_name = "guided"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearGuided() {
+      copyOnWrite();
+      instance.clearGuided();
+      return this;
+    }
+
+    /**
+     * <code>double guided_peer = 29 [json_name = "guidedPeer"];</code>
+     * @return The guidedPeer.
+     */
+    @java.lang.Override
+    public double getGuidedPeer() {
+      return instance.getGuidedPeer();
+    }
+    /**
+     * <code>double guided_peer = 29 [json_name = "guidedPeer"];</code>
+     * @param value The guidedPeer to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGuidedPeer(double value) {
+      copyOnWrite();
+      instance.setGuidedPeer(value);
+      return this;
+    }
+    /**
+     * <code>double guided_peer = 29 [json_name = "guidedPeer"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearGuidedPeer() {
+      copyOnWrite();
+      instance.clearGuidedPeer();
+      return this;
+    }
+
+    /**
+     * <code>bool has_guided_peer = 30 [json_name = "hasGuidedPeer"];</code>
+     * @return The hasGuidedPeer.
+     */
+    @java.lang.Override
+    public boolean getHasGuidedPeer() {
+      return instance.getHasGuidedPeer();
+    }
+    /**
+     * <code>bool has_guided_peer = 30 [json_name = "hasGuidedPeer"];</code>
+     * @param value The hasGuidedPeer to set.
+     * @return This builder for chaining.
+     */
+    public Builder setHasGuidedPeer(boolean value) {
+      copyOnWrite();
+      instance.setHasGuidedPeer(value);
+      return this;
+    }
+    /**
+     * <code>bool has_guided_peer = 30 [json_name = "hasGuidedPeer"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearHasGuidedPeer() {
+      copyOnWrite();
+      instance.clearHasGuidedPeer();
+      return this;
+    }
+
+    /**
+     * <code>repeated string notes = 31 [json_name = "notes"];</code>
+     * @return A list containing the notes.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.String>
+        getNotesList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getNotesList());
+    }
+    /**
+     * <code>repeated string notes = 31 [json_name = "notes"];</code>
+     * @return The count of notes.
+     */
+    @java.lang.Override
+    public int getNotesCount() {
+      return instance.getNotesCount();
+    }
+    /**
+     * <code>repeated string notes = 31 [json_name = "notes"];</code>
+     * @param index The index of the element to return.
+     * @return The notes at the given index.
+     */
+    @java.lang.Override
+    public java.lang.String getNotes(int index) {
+      return instance.getNotes(index);
+    }
+    /**
+     * <code>repeated string notes = 31 [json_name = "notes"];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the notes at the given index.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getNotesBytes(int index) {
+      return instance.getNotesBytes(index);
+    }
+    /**
+     * <code>repeated string notes = 31 [json_name = "notes"];</code>
+     * @param index The index to set the value at.
+     * @param value The notes to set.
+     * @return This builder for chaining.
+     */
+    public Builder setNotes(
+        int index, java.lang.String value) {
+      copyOnWrite();
+      instance.setNotes(index, value);
+      return this;
+    }
+    /**
+     * <code>repeated string notes = 31 [json_name = "notes"];</code>
+     * @param value The notes to add.
+     * @return This builder for chaining.
+     */
+    public Builder addNotes(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.addNotes(value);
+      return this;
+    }
+    /**
+     * <code>repeated string notes = 31 [json_name = "notes"];</code>
+     * @param values The notes to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllNotes(
+        java.lang.Iterable<java.lang.String> values) {
+      copyOnWrite();
+      instance.addAllNotes(values);
+      return this;
+    }
+    /**
+     * <code>repeated string notes = 31 [json_name = "notes"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearNotes() {
+      copyOnWrite();
+      instance.clearNotes();
+      return this;
+    }
+    /**
+     * <code>repeated string notes = 31 [json_name = "notes"];</code>
+     * @param value The bytes of the notes to add.
+     * @return This builder for chaining.
+     */
+    public Builder addNotesBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.addNotesBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.RatingCell)
   }
   @java.lang.Override
@@ -2184,12 +2736,20 @@ public  final class RatingCell extends
             "call_",
             "incidents_",
             dev.agentmesh.gen.agentmesh.v1.RatingIncident.class,
+            "tasks_",
+            "guidance_",
+            "sentBack_",
+            "guided_",
+            "guidedPeer_",
+            "hasGuidedPeer_",
+            "notes_",
           };
           java.lang.String info =
-              "\u0000\u0018\u0000\u0000\u0001\u0018\u0018\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u001f\u0000\u0000\u0001\u001f\u001f\u0000\u0002\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0002\b\u0002\t\u0002\n\u0002" +
               "\u000b\u0002\f\u0002\r\u0002\u000e\u0002\u000f\u0002\u0010\u0002\u0011\u0002\u0012" +
-              "\u0002\u0013\u0002\u0014\u0000\u0015\u0000\u0016\u0007\u0017\u0208\u0018\u001b";
+              "\u0002\u0013\u0002\u0014\u0000\u0015\u0000\u0016\u0007\u0017\u0208\u0018\u001b\u0019" +
+              "\u0002\u001a\u0002\u001b\u0002\u001c\u0000\u001d\u0000\u001e\u0007\u001f\u021a";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

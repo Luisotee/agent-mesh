@@ -1259,6 +1259,44 @@ public  final class Message extends
 
   }
 
+  public static final int REDO_FIELD_NUMBER = 23;
+  private boolean redo_;
+  /**
+   * <pre>
+   * A task that sends the worker's work back (SendMessageRequest.redo): counted as a send-back in `mesh ratings`.
+   * </pre>
+   *
+   * <code>bool redo = 23 [json_name = "redo"];</code>
+   * @return The redo.
+   */
+  @java.lang.Override
+  public boolean getRedo() {
+    return redo_;
+  }
+  /**
+   * <pre>
+   * A task that sends the worker's work back (SendMessageRequest.redo): counted as a send-back in `mesh ratings`.
+   * </pre>
+   *
+   * <code>bool redo = 23 [json_name = "redo"];</code>
+   * @param value The redo to set.
+   */
+  private void setRedo(boolean value) {
+    
+    redo_ = value;
+  }
+  /**
+   * <pre>
+   * A task that sends the worker's work back (SendMessageRequest.redo): counted as a send-back in `mesh ratings`.
+   * </pre>
+   *
+   * <code>bool redo = 23 [json_name = "redo"];</code>
+   */
+  private void clearRedo() {
+
+    redo_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.Message parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -2633,6 +2671,46 @@ public  final class Message extends
       return this;
     }
 
+    /**
+     * <pre>
+     * A task that sends the worker's work back (SendMessageRequest.redo): counted as a send-back in `mesh ratings`.
+     * </pre>
+     *
+     * <code>bool redo = 23 [json_name = "redo"];</code>
+     * @return The redo.
+     */
+    @java.lang.Override
+    public boolean getRedo() {
+      return instance.getRedo();
+    }
+    /**
+     * <pre>
+     * A task that sends the worker's work back (SendMessageRequest.redo): counted as a send-back in `mesh ratings`.
+     * </pre>
+     *
+     * <code>bool redo = 23 [json_name = "redo"];</code>
+     * @param value The redo to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRedo(boolean value) {
+      copyOnWrite();
+      instance.setRedo(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A task that sends the worker's work back (SendMessageRequest.redo): counted as a send-back in `mesh ratings`.
+     * </pre>
+     *
+     * <code>bool redo = 23 [json_name = "redo"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRedo() {
+      copyOnWrite();
+      instance.clearRedo();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Message)
   }
   @java.lang.Override
@@ -2672,12 +2750,14 @@ public  final class Message extends
             "waitOnPr_",
             "waitOn_",
             "waitEnded_",
+            "redo_",
           };
           java.lang.String info =
-              "\u0000\u0016\u0000\u0001\u0001\u0016\u0016\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0017\u0000\u0001\u0001\u0017\u0017\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u1009\u0000\u0004\u0208\u0005\u0208\u0006\f\u0007\u0208\b\u1009\u0001\t\u1009" +
               "\u0002\n\u1009\u0003\u000b\u1009\u0004\f\u0208\r\u0208\u000e\u0007\u000f\u0208\u0010" +
-              "\u0208\u0011\u0208\u0012\u0007\u0013\u0007\u0014\u0208\u0015\u0208\u0016\u0208";
+              "\u0208\u0011\u0208\u0012\u0007\u0013\u0007\u0014\u0208\u0015\u0208\u0016\u0208\u0017" +
+              "\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

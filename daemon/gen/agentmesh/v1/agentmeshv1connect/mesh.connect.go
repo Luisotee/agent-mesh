@@ -61,6 +61,8 @@ const (
 	// MeshServiceSetAgentAboutProcedure is the fully-qualified name of the MeshService's SetAgentAbout
 	// RPC.
 	MeshServiceSetAgentAboutProcedure = "/agentmesh.v1.MeshService/SetAgentAbout"
+	// MeshServiceNoteWorkerProcedure is the fully-qualified name of the MeshService's NoteWorker RPC.
+	MeshServiceNoteWorkerProcedure = "/agentmesh.v1.MeshService/NoteWorker"
 	// MeshServiceSetRunHeadlineProcedure is the fully-qualified name of the MeshService's
 	// SetRunHeadline RPC.
 	MeshServiceSetRunHeadlineProcedure = "/agentmesh.v1.MeshService/SetRunHeadline"
@@ -587,6 +589,9 @@ type MeshServiceClient interface {
 	// Say what an agent is for, one line of at most 80 characters (a parent or a device). It is shown beside the agent's
 	// name; a derived line (from its plan or task) never replaces it.
 	SetAgentAbout(context.Context, *connect.Request[v1.SetAgentAboutRequest]) (*connect.Response[v1.SetAgentAboutResponse], error)
+	// Note how much help a worker needed on its task, one line of at most 400 characters (a parent or a device). It is
+	// kept beside the worker's ratings (`mesh ratings`) and never changes a rating.
+	NoteWorker(context.Context, *connect.Request[v1.NoteWorkerRequest]) (*connect.Response[v1.NoteWorkerResponse], error)
 	// Write the run's headline: where it is and what comes next, one to three lines for the user who comes back to it.
 	SetRunHeadline(context.Context, *connect.Request[v1.SetRunHeadlineRequest]) (*connect.Response[v1.SetRunHeadlineResponse], error)
 	// Record a decision the user may want to revisit (a declined finding, a design pick, a scope cut). `mesh brief` and
@@ -1247,6 +1252,12 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+MeshServiceSetAgentAboutProcedure,
 			connect.WithSchema(meshServiceMethods.ByName("SetAgentAbout")),
+			connect.WithClientOptions(opts...),
+		),
+		noteWorker: connect.NewClient[v1.NoteWorkerRequest, v1.NoteWorkerResponse](
+			httpClient,
+			baseURL+MeshServiceNoteWorkerProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("NoteWorker")),
 			connect.WithClientOptions(opts...),
 		),
 		setRunHeadline: connect.NewClient[v1.SetRunHeadlineRequest, v1.SetRunHeadlineResponse](
@@ -2401,6 +2412,7 @@ type meshServiceClient struct {
 	retireAgent            *connect.Client[v1.RetireAgentRequest, v1.RetireAgentResponse]
 	renameRun              *connect.Client[v1.RenameRunRequest, v1.RenameRunResponse]
 	setAgentAbout          *connect.Client[v1.SetAgentAboutRequest, v1.SetAgentAboutResponse]
+	noteWorker             *connect.Client[v1.NoteWorkerRequest, v1.NoteWorkerResponse]
 	setRunHeadline         *connect.Client[v1.SetRunHeadlineRequest, v1.SetRunHeadlineResponse]
 	recordDecision         *connect.Client[v1.RecordDecisionRequest, v1.RecordDecisionResponse]
 	getRunOverview         *connect.Client[v1.GetRunOverviewRequest, v1.GetRunOverviewResponse]
@@ -2655,6 +2667,11 @@ func (c *meshServiceClient) RenameRun(ctx context.Context, req *connect.Request[
 // SetAgentAbout calls agentmesh.v1.MeshService.SetAgentAbout.
 func (c *meshServiceClient) SetAgentAbout(ctx context.Context, req *connect.Request[v1.SetAgentAboutRequest]) (*connect.Response[v1.SetAgentAboutResponse], error) {
 	return c.setAgentAbout.CallUnary(ctx, req)
+}
+
+// NoteWorker calls agentmesh.v1.MeshService.NoteWorker.
+func (c *meshServiceClient) NoteWorker(ctx context.Context, req *connect.Request[v1.NoteWorkerRequest]) (*connect.Response[v1.NoteWorkerResponse], error) {
+	return c.noteWorker.CallUnary(ctx, req)
 }
 
 // SetRunHeadline calls agentmesh.v1.MeshService.SetRunHeadline.
@@ -3633,6 +3650,9 @@ type MeshServiceHandler interface {
 	// Say what an agent is for, one line of at most 80 characters (a parent or a device). It is shown beside the agent's
 	// name; a derived line (from its plan or task) never replaces it.
 	SetAgentAbout(context.Context, *connect.Request[v1.SetAgentAboutRequest]) (*connect.Response[v1.SetAgentAboutResponse], error)
+	// Note how much help a worker needed on its task, one line of at most 400 characters (a parent or a device). It is
+	// kept beside the worker's ratings (`mesh ratings`) and never changes a rating.
+	NoteWorker(context.Context, *connect.Request[v1.NoteWorkerRequest]) (*connect.Response[v1.NoteWorkerResponse], error)
 	// Write the run's headline: where it is and what comes next, one to three lines for the user who comes back to it.
 	SetRunHeadline(context.Context, *connect.Request[v1.SetRunHeadlineRequest]) (*connect.Response[v1.SetRunHeadlineResponse], error)
 	// Record a decision the user may want to revisit (a declined finding, a design pick, a scope cut). `mesh brief` and
@@ -4289,6 +4309,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		MeshServiceSetAgentAboutProcedure,
 		svc.SetAgentAbout,
 		connect.WithSchema(meshServiceMethods.ByName("SetAgentAbout")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceNoteWorkerHandler := connect.NewUnaryHandler(
+		MeshServiceNoteWorkerProcedure,
+		svc.NoteWorker,
+		connect.WithSchema(meshServiceMethods.ByName("NoteWorker")),
 		connect.WithHandlerOptions(opts...),
 	)
 	meshServiceSetRunHeadlineHandler := connect.NewUnaryHandler(
@@ -5453,6 +5479,8 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceRenameRunHandler.ServeHTTP(w, r)
 		case MeshServiceSetAgentAboutProcedure:
 			meshServiceSetAgentAboutHandler.ServeHTTP(w, r)
+		case MeshServiceNoteWorkerProcedure:
+			meshServiceNoteWorkerHandler.ServeHTTP(w, r)
 		case MeshServiceSetRunHeadlineProcedure:
 			meshServiceSetRunHeadlineHandler.ServeHTTP(w, r)
 		case MeshServiceRecordDecisionProcedure:
@@ -5890,6 +5918,10 @@ func (UnimplementedMeshServiceHandler) RenameRun(context.Context, *connect.Reque
 
 func (UnimplementedMeshServiceHandler) SetAgentAbout(context.Context, *connect.Request[v1.SetAgentAboutRequest]) (*connect.Response[v1.SetAgentAboutResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SetAgentAbout is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) NoteWorker(context.Context, *connect.Request[v1.NoteWorkerRequest]) (*connect.Response[v1.NoteWorkerResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.NoteWorker is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) SetRunHeadline(context.Context, *connect.Request[v1.SetRunHeadlineRequest]) (*connect.Response[v1.SetRunHeadlineResponse], error) {

@@ -647,8 +647,8 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 		req.Msg = m
 	}
 	if req.Msg.To == userRecipient {
-		if req.Msg.Plan || req.Msg.Tier != "" || req.Msg.Effort != "" {
-			return nil, invalid("--plan, --tier and --effort send a worker back to planning: they are not for the user")
+		if req.Msg.Plan || req.Msg.Tier != "" || req.Msg.Effort != "" || req.Msg.Redo {
+			return nil, invalid("--plan, --tier, --effort and --redo send a worker back: they are not for the user")
 		}
 		return d.sendToUser(ctx, req)
 	}
@@ -682,6 +682,9 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 			return nil, err
 		}
 		return connect.NewResponse(out), nil
+	}
+	if req.Msg.Redo && (req.Msg.Type != v1.MessageType_MESSAGE_TYPE_TASK || req.Msg.After != "") {
+		return nil, invalid("--redo goes with a task, sent now (not held with --after): it sends a worker's work back")
 	}
 	if req.Msg.After != "" {
 		// A task for after another's done is held (held.go); one whose task is already done goes the plain way.
@@ -968,6 +971,14 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 		// as it was and nothing is requested twice.
 		fromParent := !IsAgent(actor.Class) || to.ParentId == actor.Id
 		direct := req.Msg.Type == v1.MessageType_MESSAGE_TYPE_TASK && isDirectTask(req.Msg.Body) && fromParent
+		if req.Msg.Redo {
+			switch {
+			case !fromParent:
+				return denied("only a worker's parent, or a device, sends its work back")
+			case to.Role != v1.AgentRole_AGENT_ROLE_WORKER:
+				return invalid("%s is not a worker: --redo sends a worker's work back", to.Name)
+			}
+		}
 		replan := req.Msg.Plan
 		if replan {
 			switch {
@@ -1125,7 +1136,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 			}
 		}
 		msg := &v1.Message{Id: ids.New("m", 10), RunId: to.RunId, From: actor, ToId: to.Id, ToName: to.Name,
-			Type: req.Msg.Type, Body: msgBody, CreatedAt: tsOf(t.Now()), Re: reTask, Lateral: lateral}
+			Type: req.Msg.Type, Body: msgBody, CreatedAt: tsOf(t.Now()), Re: reTask, Lateral: lateral, Redo: req.Msg.Redo}
 		if asked != nil && (req.Msg.Type == v1.MessageType_MESSAGE_TYPE_DONE || req.Msg.Type == v1.MessageType_MESSAGE_TYPE_FAILED) {
 			// A round's answer is held for its file: stored, but never rung (and read, so the caller's inbox keeps
 			// to what it has to act on); the caller gets one message when the round is in (collect.go).
