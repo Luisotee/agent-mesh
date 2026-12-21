@@ -966,6 +966,20 @@ var readOnlyBash = func() []orderedKV {
 	add("allow", "go test *", "go vet *", "go build -o /tmp/*", "go env *", "gofmt -l *", "gofmt -d *", "buf lint *",
 		"buf breaking *", "pnpm typecheck *", "pnpm test *", "pnpm run typecheck *", "pnpm run test *", "uvx pytest *",
 		"mesh *")
+	// The browser tools: a courier's whole job is driving the app in the user's browser, and its browse MCP server
+	// already gives it these same tools (so this is no wider than the server it was started with). Not `browse
+	// settings` (it changes the user's own browser setup) nor the setup commands (install, update, pair, …), which
+	// stay denied by the leading `*`.
+	add("allow", "browse status *", "browse tabs *", "browse handoff *", "browse demonstrate *", "browse navigate *",
+		"browse snapshot *", "browse click *", "browse fill *", "browse type *", "browse press *", "browse select *",
+		"browse hover *", "browse drag *", "browse scroll *", "browse eval *", "browse wait_for *", "browse dialog *",
+		"browse upload *", "browse emulate *", "browse webmcp *", "browse screenshot *", "browse screenshot_diff *",
+		"browse network *", "browse console *", "browse recording *", "browse execute *")
+	// The courier's prompt file is copied into a private folder under /tmp for the browse file sandbox (the
+	// recipe's submit step): /tmp is a scratch dir these agents may edit, so making one and copying into it is
+	// allowed there and nowhere else (a leading `VAR=value` assignment still matches nothing: the recipe uses
+	// mktemp's printed path).
+	add("allow", "mktemp *", "cp * /tmp/*", "cp * /var/tmp/*")
 	// The dangerous forms of what is allowed. A `>` is a redirect (or an awk print to a file): `2>&1` goes too.
 	add("deny", "*>*", "*-exec*", "*toolexec*", "*--output*",
 		"find *-delete*", "find *-ok*", "find *-fprint*", "find *-fls*",
