@@ -21051,7 +21051,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x0fMODEL_MOVE_SAME\x10\x01\x12\x17\n" +
 	"\x13MODEL_MOVE_HANDOVER\x10\x02\x12\x13\n" +
 	"\x0fMODEL_MOVE_LEAD\x10\x03\x12\x16\n" +
-	"\x12MODEL_MOVE_REFUSED\x10\x042ӟ\x02\n" +
+	"\x12MODEL_MOVE_REFUSED\x10\x042\xfc\x9f\x02\n" +
 	"\vMeshService\x12\x98\x01\n" +
 	"\x05Hello\x12\x1a.agentmesh.v1.HelloRequest\x1a\x1b.agentmesh.v1.HelloResponse\"V\x8a\xb5\x18R\n" +
 	"\t\x01\x02\x03\x04\t\x05\x06\a\b\"EShow the daemon's id, version and capabilities, and who you are to it\x12a\n" +
@@ -21412,9 +21412,9 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x13DisconnectConnector\x12(.agentmesh.v1.DisconnectConnectorRequest\x1a).agentmesh.v1.DisconnectConnectorResponse\"J\x8a\xb5\x18F\n" +
 	"\x02\x05\a\x10\x01\x1a\x14connector-disconnect\"(Sign an account of google or todoist out\x12\xde\x01\n" +
 	"\x16RenameConnectorAccount\x12+.agentmesh.v1.RenameConnectorAccountRequest\x1a,.agentmesh.v1.RenameConnectorAccountResponse\"i\x8a\xb5\x18e\n" +
-	"\x02\x05\a\x10\x01\x1a\x10connector-rename\"KGive a connected account a short name (`work`) that agents and the user use\x12\xf4\x01\n" +
-	"\x12SetConnectorAccess\x12'.agentmesh.v1.SetConnectorAccessRequest\x1a(.agentmesh.v1.SetConnectorAccessResponse\"\x8a\x01\x8a\xb5\x18\x85\x01\n" +
-	"\x02\x05\a\x10\x01\x1a\x10connector-access\"kSay which projects' agents may use a connected account, and whether they may send mail as it without asking\x12\xc0\x01\n" +
+	"\x02\x05\a\x10\x01\x1a\x10connector-rename\"KGive a connected account a short name (`work`) that agents and the user use\x12\x9d\x02\n" +
+	"\x12SetConnectorAccess\x12'.agentmesh.v1.SetConnectorAccessRequest\x1a(.agentmesh.v1.SetConnectorAccessResponse\"\xb3\x01\x8a\xb5\x18\xae\x01\n" +
+	"\x02\x05\a\x10\x01\x1a\x10connector-access\"\x93\x01Say which projects' agents may use a connected account, and whether they may send mail as it without asking. Said again, it replaces the whole rule\x12\xc0\x01\n" +
 	"\x12ListConnectorTools\x12'.agentmesh.v1.ListConnectorToolsRequest\x1a(.agentmesh.v1.ListConnectorToolsResponse\"W\x8a\xb5\x18S\n" +
 	"\x05\x01\x02\t\x05\a\x1a\x0fconnector-tools\"9List a connected service's tools, or one tool's arguments\x12\xc3\x01\n" +
 	"\rCallConnector\x12\".agentmesh.v1.CallConnectorRequest\x1a#.agentmesh.v1.CallConnectorResponse\"i\x8a\xb5\x18e\n" +

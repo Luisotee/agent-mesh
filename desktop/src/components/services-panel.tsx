@@ -158,7 +158,7 @@ export function ServicesPanel({ host, readOnly }: { host: HostRuntime; readOnly:
           account={shown}
           access={access.filter((x) => x.accountId === shown.id)}
           services={list ?? []}
-          onChange={reload}
+          onChange={(n) => { if (n) setNote(n); reload() }}
           onConnect={() => setConnecting({ provider: shown.provider, name: shown.name, signedOut: !shown.connected })}
           onClose={() => setOpen(undefined)}
         />

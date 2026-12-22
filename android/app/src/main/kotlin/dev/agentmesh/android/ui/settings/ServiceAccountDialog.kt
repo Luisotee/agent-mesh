@@ -69,7 +69,7 @@ internal fun ServiceAccountDialog(
     val dim = MaterialTheme.colorScheme.onSurfaceVariant
     val mine = services.filter { it.service in account.servicesList }
     if (adding || rule != null) {
-        AccessDialog(runtime, account, mine, rule, access.map { it.projectId }, onClose = { adding = false; rule = null }) { adding = false; rule = null; note = it; onChange("") }
+        AccessDialog(runtime, account, mine, rule, access, onClose = { adding = false; rule = null }) { adding = false; rule = null; note = it; onChange("") }
         return
     }
     if (leaving) {
@@ -134,7 +134,7 @@ internal fun ServiceAccountDialog(
 /** What one project's agents may do as an account. */
 @Composable
 private fun AccessDialog(
-    runtime: HostRuntime, account: ConnectorAccount, services: List<Connector>, rule: ConnectorAccess?, taken: List<String>,
+    runtime: HostRuntime, account: ConnectorAccount, services: List<Connector>, rule: ConnectorAccess?, access: List<ConnectorAccess>,
     onClose: () -> Unit, onDone: (String) -> Unit,
 ) {
     var project by remember { mutableStateOf(rule?.projectId.orEmpty()) }
@@ -151,8 +151,8 @@ private fun AccessDialog(
         if (rule != null) return@LaunchedEffect
         try {
             val api = runtime.awaitApi()
-            val groups = groupsOf(api.listSettings("projects.groups").firstOrNull()?.value?.toJson()).keys.map { it to "$it (super project)" }
-            projects = groups + api.listProjects().map { it.path to it.name.ifEmpty { repoName(it.path) } }.distinctBy { it.first }
+            val groups = groupsOf(api.listSettings("projects.groups").firstOrNull()?.value?.toJson()).keys.filter { g -> access.none { it.here && it.path.replace('\\', '/').endsWith("/groups/$g") } }.map { it to "$it (super project)" }
+            projects = groups + api.listProjects().map { it.path to it.name.ifEmpty { repoName(it.path) } }.distinctBy { it.first }.filter { p -> access.none { it.here && it.path == p.first } }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -178,7 +178,7 @@ private fun AccessDialog(
                 if (rule == null) {
                     Text("A super project covers the agent that leads it. Add its repos too for their workers.", style = small)
                     Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
-                        if (OTHERS !in taken) Pick("Every other project", project == OTHERS) { project = OTHERS }
+                        if (access.none { it.projectId == OTHERS }) Pick("Every other project", project == OTHERS) { project = OTHERS }
                         projects.orEmpty().forEach { (value, label) -> Pick(label, project == value) { project = value } }
                     }
                 }

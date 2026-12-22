@@ -2245,7 +2245,7 @@ service MeshService {
       ]
       write: true
       cli: "connector-access"
-      summary: "Say which projects' agents may use a connected account, and whether they may send mail as it without asking"
+      summary: "Say which projects' agents may use a connected account, and whether they may send mail as it without asking. Said again, it replaces the whole rule"
     };
   }
 

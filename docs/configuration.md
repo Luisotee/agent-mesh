@@ -54,6 +54,8 @@ mesh connector
 ```
 
 - **Which project uses which:** a project you name for any account uses only the accounts it is named for. Every other project uses the accounts given with `--other-projects`. The first account of a service starts there; a further one is nobody's until you say so.
+- **Changing a rule:** the same `access` command again replaces the whole rule for that account and project, so give every flag you want to keep. `--remove` takes it away.
+- **Across projects:** a run's lead may start a worker in another project, which then uses that project's accounts and reports back to it. Other agents can't give a helper an account their own project lacks.
 - **What a project is:** a repo's folder or name, all its worktrees included, on the host where you type the command. A super project's name covers the agent that leads it, not the workers in its repos: name those repos too. A repo you move needs its rule again.
 - **What an agent sees:** which accounts it has, and with each answer the one it acted as. When several could do a call it must name one (`--account work`); agent-mesh never picks for it. An account that is signed out or no longer works gives an error, never another account in its place.
 - **Mail without asking:** `--send-mail` lets the named projects' agents send new mail and replies as that account without your yes. Forwarding, deleting, sharing and inviting still wait. It counts only when every agent above the sender, up to the one you started, is in a project with the same right. You find each one in the app's Activity list. **Those agents also read mail that strangers write, and a mail could trick one into sending something.** Turn it off in the app, or give the same `access` command without `--send-mail`.

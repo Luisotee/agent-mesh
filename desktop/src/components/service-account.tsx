@@ -33,7 +33,7 @@ export function AccountDialog({ host, account, access, services, onChange, onCon
   account: ConnectorAccount
   access: ConnectorAccess[]
   services: Connector[]
-  onChange: () => void
+  onChange: (note?: string) => void
   onConnect: () => void
   onClose: () => void
 }) {
@@ -95,7 +95,7 @@ export function AccountDialog({ host, account, access, services, onChange, onCon
           account={account}
           services={mine}
           rule={editing === 'new' ? undefined : editing}
-          taken={access.map((x) => x.projectId)}
+          access={access}
           onClose={() => setEditing(undefined)}
           onDone={(n) => { setEditing(undefined); setNote(n); onChange() }}
         />
@@ -110,9 +110,8 @@ export function AccountDialog({ host, account, access, services, onChange, onCon
         action={account.connected ? 'Sign out' : 'Forget'}
         run={async () => {
           const r = await disconnectConnector(host.client, ref(account), !account.connected)
-          onChange()
+          onChange(r.note)
           onClose()
-          return r
         }}
       />
     </>
@@ -120,12 +119,13 @@ export function AccountDialog({ host, account, access, services, onChange, onCon
 }
 
 /** What one project's agents may do as an account. */
-function AccessDialog({ host, account, services, rule, taken, onClose, onDone }: {
+function AccessDialog({ host, account, services, rule, access, onClose, onDone }: {
   host: HostRuntime
   account: ConnectorAccount
   services: Connector[]
   rule?: ConnectorAccess
-  taken: string[]
+  /** The account's rules: a project that has one is changed, not added again. */
+  access: ConnectorAccess[]
   onClose: () => void
   onDone: (note: string) => void
 }) {
@@ -136,7 +136,8 @@ function AccessDialog({ host, account, services, rule, taken, onClose, onDone }:
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const list = usePolled(async () => (await listProjects(host.client)).projects, `projects/${host.info.id}`, 60_000)
-  const groups = Object.keys(groupsOf(jsonOf(host.store.getState().settings['projects.groups'])))
+  const taken = (path: string) => access.some((x) => x.here && x.path === path)
+  const groups = Object.keys(groupsOf(jsonOf(host.store.getState().settings['projects.groups']))).filter((g) => !access.some((x) => x.here && x.path.replaceAll('\\', '/').endsWith(`/groups/${g}`)))
   const maySend = project !== '' && project !== OTHERS && !readOnly && only.includes('gmail')
   async function save(remove: boolean) {
     setBusy(true)
@@ -166,9 +167,9 @@ function AccessDialog({ host, account, services, rule, taken, onClose, onDone }:
             <Field label="Project" hint="A super project covers the agent that leads it. Add its repos too for their workers.">
               <Select value={project} onChange={(e) => setProject(e.target.value)}>
                 <option value="">{list.loading && !list.value ? 'Loading…' : 'Choose one'}</option>
-                {!taken.includes(OTHERS) && <option value={OTHERS}>Every other project</option>}
+                {!access.some((x) => x.projectId === OTHERS) && <option value={OTHERS}>Every other project</option>}
                 {groups.length > 0 && <optgroup label="Super projects">{groups.map((g) => <option key={g} value={g}>{g}</option>)}</optgroup>}
-                <optgroup label="Repos">{(list.value ?? []).map((p) => <option key={p.path} value={p.path}>{p.name}</option>)}</optgroup>
+                <optgroup label="Repos">{(list.value ?? []).filter((p) => !taken(p.path)).map((p) => <option key={p.path} value={p.path}>{p.name}</option>)}</optgroup>
               </Select>
             </Field>
           )}

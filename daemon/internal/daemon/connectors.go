@@ -698,7 +698,7 @@ func (d *Daemon) keepSignIn(ctx context.Context, s *signIn, g *connectors.Grant)
 		}
 	}
 	for _, o := range same {
-		others = others || o.ID != row.ID && len(o.Sealed) > 0
+		others = others || o.ID != row.ID // a signed-out one too: it was kept for the projects it is limited to
 	}
 	ask := s.access
 	if renew < 0 && len(ask.rules) == 0 {
@@ -1048,7 +1048,8 @@ func connectorErr(err error) error {
 // ListConnectorTools lists a service's tools in a line each, or one in full.
 func (d *Daemon) ListConnectorTools(ctx context.Context, req *connect.Request[v1.ListConnectorToolsRequest]) (*connect.Response[v1.ListConnectorToolsResponse], error) {
 	r := d.store.Read(ctx)
-	if _, err := d.connectorCaller(ctx, r); err != nil {
+	who, err := d.connectorCaller(ctx, r)
+	if err != nil {
 		return nil, err
 	}
 	local, _, err := d.knowledgeHome(r)
@@ -1072,7 +1073,16 @@ func (d *Daemon) ListConnectorTools(ctx context.Context, req *connect.Request[v1
 	if err != nil {
 		return nil, err
 	}
-	a := anyWorking(serving(snap.accounts, s.Name)) // the list is the same for each
+	may := snap.accounts
+	if who.agent != nil {
+		may = snap.reach(projectOf(who.agent))
+	}
+	have := serving(may, s.Name)
+	if len(have) == 0 {
+		_, err := pickAccount(may, s, "", false)
+		return nil, err
+	}
+	a := anyWorking(have) // the list is the same for each
 	if err := accountWorks(s, a); err != nil {
 		return nil, err
 	}
@@ -1457,7 +1467,7 @@ func (d *Daemon) takeServices(ctx context.Context, r store.Reader, role v1.Agent
 	}
 	err = nil
 	if len(services) > 0 {
-		err = d.mayGiveServices(r, auth.ActorFrom(ctx))
+		err = d.mayGiveServices(r, auth.ActorFrom(ctx), snap, project, services)
 	}
 	return services, rest, err
 }
@@ -1489,13 +1499,36 @@ func asConnected(names []string) []*v1.Connector {
 }
 
 // mayGiveServices refuses an agent that may not use the services itself: what it gives to another agent comes back to
-// it in that agent's report.
-func (d *Daemon) mayGiveServices(r store.Reader, a *v1.Actor) error {
+// it in that agent's report. So it is refused too when the other's project has an account that its own has not, or that
+// an agent above it has not. A run's root is not: it leads work in projects other than its own.
+func (d *Daemon) mayGiveServices(r store.Reader, a *v1.Actor, snap *connSnap, project string, services []string) error {
 	if a == nil || !IsAgent(a.Class) {
 		return nil
 	}
-	if me, err := r.GetAgent(a.Id); err != nil || !d.connectorHolder(r, me) {
+	me, err := r.GetAgent(a.Id)
+	if err != nil || !d.connectorHolder(r, me) {
 		return denied("this agent may not use the user's connected services, so it can't give them to another either")
+	}
+	if snap == nil || snap.old() {
+		return nil
+	}
+	theirs := snap.reach(project)
+	for seen := map[string]bool{}; me != nil && me.Role != v1.AgentRole_AGENT_ROLE_ROOT && !seen[me.Id]; {
+		seen[me.Id] = true
+		own := snap.reach(projectOf(me))
+		for _, s := range services {
+			for _, t := range serving(theirs, s) {
+				if !slices.ContainsFunc(serving(own, s), func(o *v1.ConnectorAccount) bool { return o.Id == t.Id }) {
+					return denied("%s's project may not use %s as %s, so it can't have an agent of another project use it: ask your parent", me.Name, serviceTitle(s), connectedAs(t.Name, t.Address))
+				}
+			}
+		}
+		if me.ParentId == "" {
+			return nil
+		}
+		if me, err = r.GetAgent(me.ParentId); err != nil {
+			return err
+		}
 	}
 	return nil
 }
