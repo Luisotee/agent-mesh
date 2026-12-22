@@ -5,9 +5,14 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
+	"golang.org/x/text/language"
+	"golang.org/x/text/message"
 )
 
 // What an agent may do alone. The rule is closed: a tool runs at once only when the service marks it read-only or it is
@@ -55,8 +60,8 @@ var rules = map[string]map[string]rule{
 	Calendar: {"create_event": {Check, eventCreated}, "update_event": {Check, eventChanged}},
 	Drive: {
 		"create_file": {Check, fileCreated}, "copy_file": {Check, fileCopied}, "update_file": {Check, fileUpdated},
-		"upload_file_revision": {Check, files("fileId")}, "add_comment_reply": {Check, files("fileId")},
-		"resolve_comment_thread": {Check, files("fileId")},
+		"upload_file_revision": {Check, files("fileId")}, "add_comment_reply": {Check, comments},
+		"resolve_comment_thread": {Check, comments},
 	},
 	Docs: {"update_doc": {Check, files("documentId")}},
 	Sheets: {
@@ -91,38 +96,75 @@ func Judge(ctx context.Context, service string, t Tool, account string, args map
 	return hold("%s is seen by others or can't be undone", t.Name)
 }
 
-// CheckArgs refuses an argument the tool does not declare, or of another type than it declares: a service may take a
-// second spelling of a name (`attendee_emails`), which the rules here would not see.
+// CheckArgs refuses arguments the tool's own schema does not allow, at any depth: a service may take a second spelling
+// of a name (`attendee_emails`) or another type than it says, which the rules here would not see.
 func CheckArgs(t Tool, args map[string]any) error {
-	var schema struct {
-		Properties map[string]struct {
-			Type any `json:"type"`
-		} `json:"properties"`
+	unsaid := fmt.Errorf("%s does not say what arguments it takes", t.Name)
+	doc, err := jsonschema.UnmarshalJSON(strings.NewReader(t.Schema))
+	root, _ := doc.(map[string]any)
+	if err != nil || root["properties"] == nil && len(args) > 0 {
+		return unsaid
 	}
-	if err := json.Unmarshal([]byte(t.Schema), &schema); err != nil {
-		return fmt.Errorf("%s does not say what arguments it takes", t.Name)
+	closeSchema(root)
+	c := jsonschema.NewCompiler()
+	if err := c.AddResource("tool.json", root); err != nil {
+		return unsaid
 	}
-	for k, v := range args {
-		p, ok := schema.Properties[k]
-		if !ok {
-			return fmt.Errorf("%s takes no argument %q", t.Name, Clean(k))
+	sch, err := c.Compile("tool.json")
+	if err != nil {
+		return unsaid
+	}
+	var bad *jsonschema.ValidationError
+	if err := sch.Validate(args); errors.As(err, &bad) {
+		for len(bad.Causes) > 0 {
+			bad = bad.Causes[0]
 		}
-		okType := true
-		switch p.Type {
-		case "string":
-			_, okType = v.(string)
-		case "array":
-			_, okType = v.([]any)
-		case "boolean":
-			_, okType = v.(bool)
-		case "object":
-			_, okType = v.(map[string]any)
-		}
-		if !okType {
-			return fmt.Errorf("%s: %s must be a JSON %v", t.Name, k, p.Type)
-		}
+		where := strings.Join(bad.InstanceLocation, ".")
+		return fmt.Errorf("%s does not take these arguments: %s: %s (`mesh connector tools` shows them)", t.Name, Clean(orWord(where, "the object")),
+			Clean(bad.ErrorKind.LocalizedString(message.NewPrinter(language.English))))
+	} else if err != nil {
+		return fmt.Errorf("%s: the arguments could not be checked", t.Name)
 	}
 	return nil
+}
+
+func orWord(s, or string) string {
+	if s == "" {
+		return or
+	}
+	return s
+}
+
+// closeSchema makes every object of a schema take only the fields it declares. A pattern is dropped: the service checks
+// its own, and Go can't read each one.
+func closeSchema(n any) {
+	m, _ := n.(map[string]any)
+	if m == nil {
+		return
+	}
+	delete(m, "pattern")
+	if props, ok := m["properties"].(map[string]any); ok {
+		if _, said := m["additionalProperties"]; !said {
+			m["additionalProperties"] = false
+		}
+		for _, p := range props {
+			closeSchema(p)
+		}
+	}
+	for _, k := range []string{"items", "additionalProperties"} {
+		closeSchema(m[k])
+	}
+	for _, k := range []string{"anyOf", "oneOf", "prefixItems"} {
+		for _, x := range list(m[k]) {
+			closeSchema(x)
+		}
+	}
+	for _, k := range []string{"$defs", "definitions"} {
+		defs, _ := m[k].(map[string]any)
+		for _, x := range defs {
+			closeSchema(x)
+		}
+	}
 }
 
 func str(args map[string]any, key string) string { s, _ := args[key].(string); return s }
@@ -160,7 +202,7 @@ func eventCreated(_ context.Context, j *judge, args map[string]any) Hold {
 }
 
 func eventChanged(ctx context.Context, j *judge, args map[string]any) Hold {
-	for _, k := range []string{"addedAttendees", "addedAttendeeEmails", "removedAttendeeEmails"} {
+	for _, k := range []string{"addedAttendees", "addedAttendeeEmails", "removedAttendeeEmails", "attendees", "attendeeEmails"} {
 		if len(list(args[k])) > 0 {
 			return hold("it changes the event's guests, who are told")
 		}
@@ -190,6 +232,13 @@ func eventChanged(ctx context.Context, j *judge, args map[string]any) Hold {
 // files holds a change to a file others can open.
 func files(key string) func(context.Context, *judge, map[string]any) Hold {
 	return func(ctx context.Context, j *judge, args map[string]any) Hold { return j.file(ctx, str(args, key)) }
+}
+
+// comments holds a comment on a file others can open. Leave to edit the file is no leave to write to its people.
+func comments(ctx context.Context, j *judge, args map[string]any) Hold {
+	h := j.file(ctx, str(args, "fileId"))
+	h.Resource = ""
+	return h
 }
 
 // file looks up who can open a file: anyone but the user, or a link that opens for anyone, makes it shared.
@@ -228,6 +277,7 @@ func (j *judge) folder(ctx context.Context, id string) Hold {
 		return Hold{}
 	}
 	h := j.file(ctx, id)
+	h.Resource = "" // leave for one file is never leave for a folder
 	if h.Why != "" {
 		h.Why = "the folder it goes to is not only the user's: " + h.Why
 	}
@@ -263,9 +313,7 @@ func fileUpdated(ctx context.Context, j *judge, args map[string]any) Hold {
 		}
 		return h
 	}
-	h := j.folder(ctx, str(args, "parentId"))
-	h.Resource = ""
-	return h
+	return j.folder(ctx, str(args, "parentId"))
 }
 
 // ── what the user reads ──
@@ -273,45 +321,39 @@ func fileUpdated(ctx context.Context, j *judge, args map[string]any) Hold {
 // previewFirst are the arguments shown first, in this order; the rest follow by name.
 var previewFirst = []string{"to", "cc", "bcc", "replyAll", "sender", "toRecipients", "ccRecipients", "bccRecipients", "emailAddress", "role", "attendees", "attendeeEmails", "subject", "summary", "title", "content", "startTime", "endTime", "body", "plaintextBody", "htmlBody"}
 
-// Preview is everything a call would do, for the user to read, and a fingerprint of what it refers to but does not
-// carry: a saved draft, which could change between the user's yes and the send.
+// noise are the fields of a looked-up thing that say nothing to the user. Any other field is shown, so a new one is
+// never hidden.
+var noise = map[string][]string{
+	"get_draft": {"id", "threadId", "messageId", "labelIds", "snippet", "date"},
+	"get_event": {"id", "created", "updated", "htmlLink", "status", "eventType", "colorId", "label", "useDefaultReminders", "overrideReminders", "guestPermissions"},
+}
+
+// inPlace are the tools that change a file and publish nothing of what it already holds.
+var inPlace = []string{"update_doc", "update_spreadsheet", "update_values", "update_formulas", "insert_dimension", "append_values",
+	"batch_clear_values", "update_presentation", "upload_file_revision", "add_comment_reply", "resolve_comment_thread", "trash_file"}
+
+const folderType = "application/vnd.google-apps.folder"
+
+// Preview is everything a call would do, for the user to read, and a fingerprint of what it names but does not carry: a
+// draft, an event, a file or a task could change between the user's yes and the call. What such a thing is must be
+// readable, or the user can't be asked.
 func Preview(ctx context.Context, service, tool string, args map[string]any, lookup Lookup) (text, fingerprint string, err error) {
-	var b strings.Builder
-	write(&b, args, "")
-	about := func(title, svc, t string, q map[string]any, keys ...string) map[string]any {
-		got, lerr := lookup(ctx, svc, t, q)
-		if lerr != nil || got == nil {
-			fmt.Fprintf(&b, "\n%s could not be read.\n", title)
-			return nil
-		}
-		show := map[string]any{}
-		for k, v := range got {
-			// Without a list everything is shown but what says nothing to the user, so a new field is never hidden.
-			if len(keys) > 0 && slices.Contains(keys, k) || len(keys) == 0 && !slices.Contains([]string{"id", "threadId", "messageId", "labelIds", "snippet", "date"}, k) {
-				show[k] = v
-			}
-		}
-		fmt.Fprintf(&b, "\n%s:\n", title)
-		write(&b, show, "  ")
-		return got
-	}
+	p := &preview{ctx: ctx, lookup: lookup}
+	write(&p.b, args, "")
 	switch service {
 	case Gmail:
 		if id := str(args, "draftId"); id != "" {
-			d := about("The saved draft it sends", Gmail, "get_draft", map[string]any{"draftId": id, "messageFormat": "FULL_CONTENT"})
-			if d == nil {
-				return "", "", fmt.Errorf("the draft %s could not be read, so the user can't be shown what it says", Clean(id))
-			}
-			fingerprint = fingerprintOf(d)
+			err = p.whole("The saved draft it sends", Gmail, "get_draft", map[string]any{"draftId": id, "messageFormat": "FULL_CONTENT"})
 		}
+		// A message that was sent or received does not change, so these are only shown.
 		for _, k := range []string{"messageId", "replyToMessageId"} {
 			if id := str(args, k); id != "" {
-				about("The message it is about", Gmail, "get_message", map[string]any{"messageId": id, "messageFormat": "FULL_CONTENT"},
+				p.show("The message it is about", Gmail, "get_message", map[string]any{"messageId": id, "messageFormat": "FULL_CONTENT"},
 					"sender", "toRecipients", "ccRecipients", "date", "subject", "plaintextBody", "attachments")
 			}
 		}
 		if id := str(args, "threadId"); id != "" {
-			about("The conversation it is about", Gmail, "get_thread", map[string]any{"threadId": id, "messageFormat": "MINIMAL"})
+			p.show("The conversation it is about", Gmail, "get_thread", map[string]any{"threadId": id, "messageFormat": "MINIMAL"})
 		}
 	case Calendar:
 		if id := str(args, "eventId"); id != "" {
@@ -319,55 +361,109 @@ func Preview(ctx context.Context, service, tool string, args map[string]any, loo
 			if args["calendarId"] != nil {
 				q["calendarId"] = args["calendarId"]
 			}
-			about("The event it is about", Calendar, "get_event", q, "summary", "start", "end", "attendees", "organizer", "location", "description")
+			err = p.whole("The event it is about, as it is now", Calendar, "get_event", q)
 		}
 	case Todoist:
-		// The things a change names only by id, as they are now.
-		ids := list(args["ids"])
-		for _, key := range []string{"tasks", "sections", "comments", "reminders", "projects"} {
-			for _, x := range list(args[key]) {
-				if m, _ := x.(map[string]any); m != nil && m["id"] != nil {
-					ids = append(ids, m["id"])
-				}
-			}
-		}
-		kind := "task"
-		if strings.Contains(tool, "project") {
-			kind = "project"
-		} else if strings.Contains(tool, "section") {
-			kind = "section"
-		} else if t := str(args, "type"); t != "" {
-			kind = t
-		}
-		if id := str(args, "id"); id != "" {
-			ids = append(ids, id)
-		} else if id := str(args, "projectId"); id != "" {
-			ids, kind = append(ids, id), "project"
-		}
-		for i, id := range ids {
-			if i == 10 {
-				fmt.Fprintf(&b, "\n(%d more not looked up)\n", len(ids)-i)
-				break
-			}
-			got, lerr := lookup(ctx, Todoist, "fetch-object", map[string]any{"type": kind, "id": id})
-			o, _ := got["object"].(map[string]any)
-			if lerr != nil || o == nil {
-				continue // its id is shown above
-			}
-			name := str(o, "content")
-			if name == "" {
-				name = str(o, "name")
-			}
-			fmt.Fprintf(&b, "\n%s %v is: %s\n", kind, id, Clean(name))
-		}
+		err = p.todoist(tool, args)
 	case Drive, Docs, Sheets, Slides:
 		for _, k := range []string{"fileId", "documentId", "spreadsheetId", "destinationSpreadsheetId", "presentationId", "parentId"} {
-			if id := str(args, k); id != "" && id != "root" {
-				about("The file in "+k, Drive, "get_file_metadata", map[string]any{"fileId": id, "excludeContentSnippets": true}, "title", "mimeType", "owner", "viewUrl")
+			id := str(args, k)
+			if id == "" || id == "root" {
+				continue
+			}
+			moves := !slices.Contains(inPlace, tool) && k != "parentId" && k != "destinationSpreadsheetId" && (tool != "update_file" || args["parentId"] != nil)
+			if err = p.file(k, id, moves); err != nil {
+				break
 			}
 		}
 	}
-	return b.String(), fingerprint, nil
+	if err != nil {
+		return "", "", err
+	}
+	if len(p.seen) > 0 {
+		fingerprint = fingerprintOf(p.seen)
+	}
+	return p.b.String(), fingerprint, nil
+}
+
+type preview struct {
+	ctx    context.Context
+	lookup Lookup
+	b      strings.Builder
+	seen   []any // what must be the same when the call is made
+}
+
+// show adds a thing for the user to read: the fields named, or all of them.
+func (p *preview) show(title, service, tool string, q map[string]any, keys ...string) {
+	got, err := p.lookup(p.ctx, service, tool, q)
+	if err != nil || got == nil {
+		fmt.Fprintf(&p.b, "\n%s could not be read.\n", title)
+		return
+	}
+	if len(keys) > 0 {
+		got = pick(got, keys...)
+	}
+	fmt.Fprintf(&p.b, "\n%s:\n", title)
+	write(&p.b, got, "  ")
+}
+
+// whole shows a thing the agent could have written, and holds the call to it.
+func (p *preview) whole(title, service, tool string, q map[string]any) error {
+	got, err := p.lookup(p.ctx, service, tool, q)
+	if err != nil || got == nil {
+		return fmt.Errorf("%s could not be read, so the user can't be shown it", strings.ToLower(title[:1])+title[1:])
+	}
+	shown := map[string]any{}
+	for k, v := range got {
+		if !slices.Contains(noise[tool], k) {
+			shown[k] = v
+		}
+	}
+	if guests := list(shown["attendees"]); len(guests) > 0 { // who is invited, not what they answered
+		names := make([]any, 0, len(guests))
+		for _, g := range guests {
+			m, _ := g.(map[string]any)
+			names = append(names, orWord(str(m, "email"), "(a guest with no address)"))
+		}
+		shown["attendees"] = names
+	}
+	fmt.Fprintf(&p.b, "\n%s:\n", title)
+	write(&p.b, shown, "  ")
+	p.seen = append(p.seen, shown)
+	return nil
+}
+
+// file shows which file a call is about. moves says the call gives others what the file holds, so it must not change.
+func (p *preview) file(key, id string, moves bool) error {
+	got, err := p.lookup(p.ctx, Drive, "get_file_metadata", map[string]any{"fileId": id, "excludeContentSnippets": true})
+	if err != nil || got == nil {
+		return fmt.Errorf("the file in %s could not be read, so the user can't be shown it", key)
+	}
+	shown := pick(got, "title", "mimeType", "owner", "viewUrl", "description")
+	fmt.Fprintf(&p.b, "\nThe file in %s:\n", key)
+	write(&p.b, shown, "  ")
+	p.seen = append(p.seen, id, shown["title"], shown["mimeType"], shown["owner"])
+	if !moves {
+		return nil
+	}
+	if str(got, "mimeType") == folderType {
+		return errors.New("it is a folder: what is in it could change after the user said yes, so agents share, copy and move files only (the user does a folder in Drive)")
+	}
+	if str(got, "etag") == "" && str(got, "modifiedTime") == "" {
+		return errors.New("Drive does not say which version of the file it is, so it could change after the user said yes")
+	}
+	p.seen = append(p.seen, got["etag"], got["modifiedTime"], got["fileSize"])
+	return nil
+}
+
+func pick(m map[string]any, keys ...string) map[string]any {
+	out := map[string]any{}
+	for _, k := range keys {
+		if m[k] != nil {
+			out[k] = m[k]
+		}
+	}
+	return out
 }
 
 // fingerprintOf is a fingerprint of a value: Go writes a map's keys in order, so the same draft gives the same one.

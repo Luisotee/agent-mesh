@@ -1789,6 +1789,9 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		if err != nil {
 			return nil, err
 		}
+		if _, _, err := d.takeServices(ctx, r, role, row.MCP); err != nil { // given when the plan is approved
+			return nil, err
+		}
 		execTier, execProfile = row.Tier, profileRef(row)
 	} else if m.ExecTier != "" {
 		if !m.Plan {

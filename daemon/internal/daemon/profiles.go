@@ -720,6 +720,14 @@ func (d *Daemon) DeleteProfile(ctx context.Context, req *connect.Request[v1.Dele
 // runs: nothing is written when one is refused.
 func (d *Daemon) addProfileTools(ctx context.Context, tx *store.Tx, a *v1.Agent, row profileRow) error {
 	services, names := splitServices(d.connectedServices(tx.Reader), row.MCP)
+	if a.Role == v1.AgentRole_AGENT_ROLE_ASKER || a.Role == v1.AgentRole_AGENT_ROLE_REVIEWER {
+		services, names = nil, row.MCP
+	}
+	if len(services) > 0 {
+		if err := d.mayGiveServices(tx.Reader, tx.Actor); err != nil {
+			return err
+		}
+	}
 	a.Connectors = dedupe(append(a.Connectors, services...))
 	if len(names) > 0 {
 		merged := dedupe(append(append(append([]string{}, a.Mcp...), a.McpConnectors...), names...))

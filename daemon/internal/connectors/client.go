@@ -10,9 +10,12 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/Luisotee/agent-mesh/daemon/internal/version"
@@ -28,7 +31,18 @@ type Tokens func(ctx context.Context, stale string) (string, error)
 type bearer struct {
 	host   string
 	tokens Tokens
+	sent   *sent
 }
+
+// sent is how far the requests of a call got.
+type sent struct {
+	mu     sync.Mutex
+	any    bool // one left this host
+	taken  bool // the service took one (2xx)
+	status int  // its last answer, 0 when none came
+}
+
+func (s *sent) set(f func(*sent)) { s.mu.Lock(); defer s.mu.Unlock(); f(s) }
 
 func (b bearer) RoundTrip(req *http.Request) (*http.Response, error) {
 	if req.URL.Scheme != "https" || req.URL.Host != b.host {
@@ -55,10 +69,12 @@ func (b bearer) RoundTrip(req *http.Request) (*http.Response, error) {
 			out.Body, out.GetBody = io.NopCloser(bytes.NewReader(body)), nil
 			out.ContentLength = int64(len(body))
 		}
+		b.sent.set(func(s *sent) { s.any, s.status = true, 0 })
 		res, err := http.DefaultTransport.RoundTrip(out)
 		if err != nil {
 			return nil, err
 		}
+		b.sent.set(func(s *sent) { s.status, s.taken = res.StatusCode, s.taken || res.StatusCode < 300 })
 		if res.StatusCode == http.StatusUnauthorized && stale == "" {
 			res.Body.Close()
 			stale = tok
@@ -77,6 +93,7 @@ type Session struct {
 	mcp   *mcp.ClientSession
 	allow bool   // the user approved this call: say yes when the service asks
 	asked string // what the service asked and was not told yes to
+	sent  *sent
 }
 
 // Open connects to a service.
@@ -85,15 +102,15 @@ func Open(ctx context.Context, s Service, tokens Tokens) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := &Session{}
+	out := &Session{sent: &sent{}}
 	c := mcp.NewClient(&mcp.Implementation{Name: "agent-mesh", Version: version.Version}, &mcp.ClientOptions{
 		Capabilities:       &mcp.ClientCapabilities{},
 		ElicitationHandler: out.elicit,
 	})
 	out.mcp, err = c.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: s.Endpoint, DisableStandaloneSSE: true, MaxRetries: -1,
-		HTTPClient: &http.Client{Transport: bearer{host: u.Host, tokens: tokens}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil)
+		HTTPClient: &http.Client{Transport: bearer{host: u.Host, tokens: tokens, sent: out.sent}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil)
 	if err != nil {
-		return nil, notRun(callErr(s, err))
+		return nil, NotRun(out.callErr(s, err))
 	}
 	return out, nil
 }
@@ -150,7 +167,7 @@ func (s *Session) Tools(ctx context.Context, of Service) ([]Tool, error) {
 	var out []Tool
 	for t, err := range s.mcp.Tools(ctx, nil) {
 		if err != nil {
-			return nil, notRun(callErr(of, err))
+			return nil, NotRun(s.callErr(of, err))
 		}
 		schema, _ := json.Marshal(t.InputSchema)
 		out = append(out, Tool{Name: t.Name, About: strings.TrimSpace(t.Description), Schema: string(schema), ReadOnly: t.Annotations != nil && t.Annotations.ReadOnlyHint})
@@ -173,7 +190,8 @@ var ErrUnknown = errors.New("the service did not answer, so it is not known whet
 // ErrDown is a service that did not answer before anything was asked of it.
 var ErrDown = errors.New("the service does not answer now, and nothing was run: try again later")
 
-func notRun(err error) error {
+// NotRun words the failure of a call that changes nothing: whether it ran does not matter.
+func NotRun(err error) error {
 	if errors.Is(err, ErrUnknown) {
 		return ErrDown
 	}
@@ -183,12 +201,13 @@ func notRun(err error) error {
 // Call runs a tool. allow is the user's approval of exactly this call.
 func (s *Session) Call(ctx context.Context, of Service, tool string, args map[string]any, allow bool) (Result, error) {
 	s.allow, s.asked = allow, ""
+	s.sent.set(func(x *sent) { x.any, x.taken, x.status = false, false, 0 })
 	res, err := s.mcp.CallTool(ctx, &mcp.CallToolParams{Name: tool, Arguments: args})
 	if s.asked != "" {
 		return Result{Asked: s.asked}, nil
 	}
 	if err != nil {
-		return Result{}, callErr(of, err)
+		return Result{}, s.callErr(of, err)
 	}
 	out := Result{IsError: res.IsError}
 	for _, c := range res.Content {
@@ -229,18 +248,31 @@ func limitText(of Service, text string) string {
 	return text
 }
 
-// callErr words a failed call. The service's text is outside content and is cut short.
-func callErr(of Service, err error) error {
+// callErr words a failed call. Unless it is certain that nothing ran, it says that nobody knows: a second send is worse
+// than a look. The service's text is outside content and is cut short.
+func (s *Session) callErr(of Service, err error) error {
 	if errors.Is(err, ErrSignedOut) {
 		return ErrSignedOut
 	}
-	var ue *url.Error
-	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) || errors.As(err, &ue) || errors.Is(err, io.ErrUnexpectedEOF) {
-		return fmt.Errorf("%s: %w", of.Title, ErrUnknown)
+	runes := []rune(Clean(err.Error()))
+	text := string(runes[:min(len(runes), 600)])
+	s.sent.mu.Lock()
+	went, taken, status := s.sent.any, s.sent.taken, s.sent.status
+	s.sent.mu.Unlock()
+	var said *jsonrpc.Error
+	switch {
+	case !went:
+		return fmt.Errorf("%s: %w", of.Title, ErrDown)
+	case !taken && status >= 400 && status < 500 && status != http.StatusRequestTimeout,
+		taken && errors.As(err, &said) && slices.Contains(refusals, said.Code):
+		return fmt.Errorf("%s refused the call: %s", of.Title, limitText(of, text))
 	}
-	text := []rune(Clean(err.Error()))
-	return fmt.Errorf("%s refused the call: %s", of.Title, limitText(of, string(text[:min(len(text), 600)])))
+	return fmt.Errorf("%s: %w (%s)", of.Title, ErrUnknown, text)
 }
+
+// refusals are the JSON-RPC errors a service gives before it runs a tool: unreadable, invalid, no such method, wrong
+// arguments.
+var refusals = []int64{-32700, -32600, -32601, -32602}
 
 // Clean makes a service's or an agent's text safe to show: no terminal codes, and the characters that hide or reorder
 // text are shown as what they are.

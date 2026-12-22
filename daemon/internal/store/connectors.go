@@ -89,9 +89,10 @@ func (t *Tx) ReleaseHeldCall(id string) error {
 	return err
 }
 
-// DeleteHeldCall forgets a call and its text, reporting whether it was there.
-func (t *Tx) DeleteHeldCall(id string) (bool, error) {
-	res, err := t.tx.ExecContext(t.ctx, `DELETE FROM connector_requests WHERE id = ?`, id)
+// DeleteHeldCall forgets a call and its text, reporting whether it was there. running says which one: the call being
+// made, or the one that still waits.
+func (t *Tx) DeleteHeldCall(id string, running bool) (bool, error) {
+	res, err := t.tx.ExecContext(t.ctx, `DELETE FROM connector_requests WHERE id = ? AND running = ?`, id, running)
 	if err != nil {
 		return false, err
 	}

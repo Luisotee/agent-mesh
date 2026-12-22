@@ -44,6 +44,10 @@ const (
 type connectorState struct {
 	tokenMu sync.Mutex // one refresh at a time: a refresh token may work only once
 
+	// change is held alone by an approved call from its last look at what it is about until its answer, so no agent's
+	// change slips in between; the calls that change something without an approval share it.
+	change sync.RWMutex
+
 	mu      sync.Mutex
 	signIns map[string]*signIn
 	tools   map[string]toolList
@@ -842,11 +846,21 @@ func (d *Daemon) callAtHome(ctx context.Context, m *v1.CallConnectorRequest, who
 	if err := connectors.CheckArgs(t, args); err != nil {
 		return nil, invalid("%v", err)
 	}
-	if m.ReadOnly && connectors.Access(s.Name, t) != connectors.Read {
+	reads := connectors.Access(s.Name, t) == connectors.Read
+	if m.ReadOnly && !reads {
 		return nil, denied("this caller only reads: %s changes something", t.Name)
 	}
 	out := &v1.CallConnectorResponse{}
 	approved, fingerprint := m.ApprovedBy, m.Fingerprint
+	switch {
+	case reads:
+	case fingerprint != "":
+		d.conns.change.Lock()
+		defer d.conns.change.Unlock()
+	default:
+		d.conns.change.RLock()
+		defer d.conns.change.RUnlock()
+	}
 	if approved == "" {
 		hold := connectors.Judge(ctx, s.Name, t, conn.Account, args, h.lookup)
 		switch {
@@ -861,11 +875,11 @@ func (d *Daemon) callAtHome(ctx context.Context, m *v1.CallConnectorRequest, who
 	} else if fingerprint != "" {
 		_, now, err := connectors.Preview(ctx, s.Name, t.Name, args, h.lookup)
 		if err != nil {
-			return nil, connectorErr(connectors.ErrDown)
+			return nil, connect.NewError(connect.CodeAborted, fmt.Errorf("nothing ran and it still waits, because what it is about could not be checked again: %w", err))
 		}
 		if now != fingerprint {
-			d.logConnectorCall(ctx, who, s.Name, t.Name, "refused: the draft changed", approved)
-			return nil, failedPrecondition("the draft changed after the user was shown it, so it was not sent: ask again")
+			d.logConnectorCall(ctx, who, s.Name, t.Name, "refused: what it is about changed", approved)
+			return nil, failedPrecondition("what it is about (the draft, event, file or task) changed after the user was shown it: ask again")
 		}
 	}
 	sess, err := h.session(ctx, s)
@@ -874,6 +888,9 @@ func (d *Daemon) callAtHome(ctx context.Context, m *v1.CallConnectorRequest, who
 	}
 	res, err := sess.Call(ctx, s, t.Name, args, approved != "")
 	if err != nil {
+		if reads {
+			err = connectors.NotRun(err)
+		}
 		err = connectorErr(err)
 		d.logConnectorCall(ctx, who, s.Name, t.Name, "failed: "+connect.CodeOf(err).String(), approved)
 		return nil, err
@@ -1016,13 +1033,22 @@ func (d *Daemon) takeServices(ctx context.Context, r store.Reader, role v1.Agent
 		return nil, nil, err
 	}
 	services, rest = splitServices(list, names)
-	if a := auth.ActorFrom(ctx); len(services) > 0 && a != nil && IsAgent(a.Class) {
-		// What it gives to another agent comes back to it in that agent's report.
-		if me, err := r.GetAgent(a.Id); err != nil || !d.connectorHolder(r, me) {
-			return nil, nil, denied("this agent may not use the user's connected services, so it can't give them to another either")
-		}
+	if len(services) > 0 {
+		err = d.mayGiveServices(r, auth.ActorFrom(ctx))
 	}
-	return services, rest, nil
+	return services, rest, err
+}
+
+// mayGiveServices refuses an agent that may not use the services itself: what it gives to another agent comes back to
+// it in that agent's report.
+func (d *Daemon) mayGiveServices(r store.Reader, a *v1.Actor) error {
+	if a == nil || !IsAgent(a.Class) {
+		return nil
+	}
+	if me, err := r.GetAgent(a.Id); err != nil || !d.connectorHolder(r, me) {
+		return denied("this agent may not use the user's connected services, so it can't give them to another either")
+	}
+	return nil
 }
 
 // splitServices is takeServices on a list already read.

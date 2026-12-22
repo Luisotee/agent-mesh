@@ -2,6 +2,9 @@ package connectors
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -39,6 +42,11 @@ func entries(key string, one func(context.Context, *todoist, map[string]any) Hol
 			m, ok := x.(map[string]any)
 			if !ok {
 				return hold("an entry of %s is no object", key)
+			}
+			for k, v := range m {
+				if _, isText := v.(string); v != nil && !isText && (k == "id" || strings.HasSuffix(k, "Id")) {
+					return hold("%s of an entry of %s is no text", Clean(k), key)
+				}
 			}
 			if h := one(ctx, t, m); h.Why != "" {
 				return h
@@ -129,6 +137,9 @@ func taskChanged(ctx context.Context, t *todoist, m map[string]any) Hold {
 }
 
 func commented(ctx context.Context, t *todoist, m map[string]any) Hold {
+	if _, isList := m["notifyUsers"].([]any); m["notifyUsers"] != nil && !isList {
+		return hold("the comment notifies someone")
+	}
 	for _, u := range list(m["notifyUsers"]) {
 		if s, _ := u.(string); s != "me" && s != "none" {
 			return hold("the comment notifies someone")
@@ -148,8 +159,96 @@ func reminded(ctx context.Context, t *todoist, m map[string]any) Hold {
 }
 
 func projectAdded(ctx context.Context, t *todoist, m map[string]any) Hold {
-	if m["workspace"] != nil || m["folderId"] != nil {
+	if m["workspace"] != nil || m["workspaceId"] != nil || m["folderId"] != nil {
 		return hold("the project goes to a workspace, where others see it")
 	}
 	return t.project(ctx, str(m, "parentId"))
+}
+
+// ── what the user reads ──
+
+// named are the fields of a list's entries that name something by its id, and what each one names.
+var named = map[string]map[string]string{
+	"tasks":     {"id": "task", "parentId": "task", "sectionId": "section", "projectId": "project"},
+	"sections":  {"id": "section", "projectId": "project"},
+	"comments":  {"id": "comment", "taskId": "task", "projectId": "project"},
+	"reminders": {"id": "reminder", "taskId": "task"},
+	"projects":  {"id": "project", "parentId": "project"},
+}
+
+// todoist shows the things a change names only by id as they are now, and holds the call to them.
+func (p *preview) todoist(tool string, args map[string]any) error {
+	if tool == "project-move" {
+		return errors.New("it moves a whole project: what is in it could change after the user said yes, so the user moves it in Todoist")
+	}
+	type ref struct{ kind, id string }
+	var refs []ref
+	add := func(kind string, v any) {
+		if id, _ := v.(string); id != "" && !strings.EqualFold(id, "inbox") && !slices.Contains(refs, ref{kind, id}) {
+			refs = append(refs, ref{kind, id})
+		}
+	}
+	of := "task"
+	for _, k := range []string{"project", "section", "comment", "reminder", "label", "filter"} {
+		if strings.Contains(tool, k) {
+			of = k
+		}
+	}
+	of = orWord(str(args, "type"), of)
+	for _, id := range list(args["ids"]) {
+		add(of, id)
+	}
+	add(of, args["id"])
+	add("project", args["projectId"])
+	add("task", args["taskId"])
+	for _, key := range []string{"tasks", "sections", "comments", "reminders", "projects"} {
+		for _, x := range list(args[key]) {
+			m, _ := x.(map[string]any)
+			for _, field := range []string{"id", "taskId", "parentId", "sectionId", "projectId"} {
+				if kind := named[key][field]; kind != "" {
+					add(kind, m[field])
+				}
+			}
+			if id := str(m, "id"); key == "tasks" && id != "" && (m["projectId"] != nil || m["sectionId"] != nil || m["parentId"] != nil) {
+				if err := p.movesAlone(id); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	if len(refs) > todoistMax {
+		return fmt.Errorf("it names %d things, more than the user can be shown at once (%d): split it", len(refs), todoistMax)
+	}
+	for _, r := range refs {
+		got, err := p.lookup(p.ctx, Todoist, "fetch-object", map[string]any{"type": r.kind, "id": r.id})
+		o, _ := got["object"].(map[string]any)
+		if err != nil || o == nil {
+			if r.kind == "task" {
+				return fmt.Errorf("the task %s could not be read, so the user can't be shown it", Clean(r.id))
+			}
+			fmt.Fprintf(&p.b, "\nThe %s %s could not be read.\n", Clean(r.kind), Clean(r.id))
+			p.seen = append(p.seen, r.id, "not read")
+			continue
+		}
+		shown := pick(o, "content", "name", "description")
+		fmt.Fprintf(&p.b, "\nThe %s %s:\n", Clean(r.kind), Clean(r.id))
+		write(&p.b, shown, "  ")
+		p.seen = append(p.seen, r.id, shown, pick(o, "projectId", "sectionId", "parentId"))
+	}
+	return nil
+}
+
+// movesAlone refuses to move a task that takes subtasks or comments along, which the user would not see.
+func (p *preview) movesAlone(id string) error {
+	for _, q := range []struct{ tool, key, of string }{{"find-tasks", "tasks", "parentId"}, {"find-comments", "comments", "taskId"}} {
+		got, err := p.lookup(p.ctx, Todoist, q.tool, map[string]any{q.of: id})
+		found, said := got[q.key].([]any)
+		if err != nil || !said {
+			return fmt.Errorf("agent-mesh could not see what the task %s takes along", Clean(id))
+		}
+		if len(found) > 0 {
+			return fmt.Errorf("the task %s has %s, which would go with it and could change after the user said yes: the user moves it in Todoist, or you add a new task there", Clean(id), q.key)
+		}
+	}
+	return nil
 }
