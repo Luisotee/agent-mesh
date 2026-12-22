@@ -504,13 +504,18 @@ var (
 	// Bare names only: Claude Code applies skillOverrides to the user's and project's skills, not to a plugin's, so
 	// `agent-mesh:<name>` keys hide nothing (live check 2026-12-03, Claude Code 2.1.335). The mesh's own copies
 	// of the root four are in the root-only plugin, which a worker's launch doesn't load; these hide the user's
-	// installed links. interpret-recording and frontend-ui-engineering ship in the core plugin, so on Claude
-	// this hides only their linked copies (the plugin copies still list for a worker, and naming one still
-	// loads it); OpenCode has no plugin copy, so there hiding is whole — interpret-recording is hidden there
-	// (a recording's interpreter is a root-role plain agent, unaffected), but frontend-ui-engineering is not
-	// in the OpenCode hidden default, so an OpenCode UI worker can load the skill its step names.
-	workerLeanSkills = []string{"delegate", "delegate-review", "find-peers", "harvest-peers", "interpret-recording", "frontend-ui-engineering"}
-	leanPlugins      = []string{"pr-review-toolkit", "feature-dev", "claude-code-setup"}
+	// installed links. interpret-recording, frontend-ui-engineering, frontend-design and animate ship in the
+	// core plugin, so on Claude this hides only their linked copies (the plugin copies still list for a worker,
+	// and naming one still loads it; the UI skills are named at the worker's UI step, so listing their
+	// descriptions is the whole cost for a worker with no UI work, as frontend-ui-engineering's already was);
+	// OpenCode has no plugin copy, so there hiding is whole — interpret-recording is hidden there (a recording's
+	// interpreter is a root-role plain agent, unaffected), but the three UI skills are not in the OpenCode hidden
+	// default, so an OpenCode UI worker can load the skill its step names.
+	workerLeanSkills = []string{"delegate", "delegate-review", "find-peers", "harvest-peers", "interpret-recording", "frontend-ui-engineering", "frontend-design", "animate"}
+	// frontend-design: the official Claude Code plugin of that name ships the same-named skill and loads beside
+	// the core plugin, giving a worker two competing copies; a lean launch turns it off (the user's own sessions
+	// keep it) so the bundled agent-mesh:frontend-design is the one its step names.
+	leanPlugins = []string{"pr-review-toolkit", "feature-dev", "claude-code-setup", "frontend-design"}
 )
 
 var sizes = []string{"trivial", "small", "large"}
