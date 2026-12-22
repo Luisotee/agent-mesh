@@ -31,6 +31,9 @@ const (
 	signedOut  = "the user signed it out"
 	// connectorIDPref marks an account given by its id: an approved call's, or an app's.
 	connectorIDPref = "id:"
+	// connectorOldPref starts the fingerprint of a call held for a host too old to keep the account's id: it sends the
+	// fingerprint back with the approval, and the account with it.
+	connectorOldPref = "account:"
 )
 
 // connSnap is what the home has connected, with the rules: read from its store there, its last answer on another host.
@@ -201,8 +204,11 @@ func pickAccount(have []*v1.ConnectorAccount, s connectors.Service, want string,
 			}
 			return a, nil
 		}
+		if strings.HasPrefix(want, connectorIDPref) {
+			return nil, denied("nothing ran: the %s account this was for is not connected any more, or this project may no longer use it. No other account was tried", s.Title)
+		}
 		return nil, denied("this project may not use an account %q for %s. It may use: %s. The user changes that (`mesh connector access`, or the app's Knowledge panel)",
-			connectors.Clean(strings.TrimPrefix(want, connectorIDPref)), s.Title, orDefault(labels(may), "none"))
+			connectors.Clean(want), s.Title, orDefault(labels(may), "none"))
 	}
 	fit := slices.DeleteFunc(slices.Clone(may), func(a *v1.ConnectorAccount) bool { return writes && a.ReadOnly })
 	switch {
@@ -419,38 +425,55 @@ func (d *Daemon) ruleProjects(ctx context.Context, r store.Reader, names []strin
 }
 
 // callerChain is who stands behind an agent's call: its project, and the projects of the agents above it up to the one
-// the user started. known is false when that can't be said, or when nobody watches what the run reads: the right to send
-// mail unasked then does not apply.
+// the user started, and of the agents its conversation was resumed from, with those above them. known is false when that
+// can't be said, or when nobody watches what one of the runs reads: the right to send mail unasked then does not apply.
 func (d *Daemon) callerChain(r store.Reader, a *v1.Agent) (project string, above []string, known bool) {
-	project, known = projectOf(a), !d.recordingRun(r, a.RunId)
-	seen := map[string]bool{a.Id: true}
-	for p := a; known; {
+	project = projectOf(a)
+	seen, started := map[string]bool{a.Id: true}, false
+	for todo := []*v1.Agent{a}; len(todo) > 0; {
+		p := todo[0]
+		todo = todo[1:]
+		if d.recordingRun(r, p.RunId) {
+			return project, above, false
+		}
 		if v, err := r.Meta(adoptedByAgentKey(p.RunId)); !errors.Is(err, store.ErrNotFound) && (err != nil || v != "") {
 			return project, above, false // an agent put a session of its choice in its own place
 		}
-		up := p.ParentId
-		if up == "" {
+		var next []string
+		if p.ParentId != "" {
+			next = append(next, p.ParentId)
+		} else {
 			run, err := r.GetRun(p.RunId)
 			switch by := run.GetCreatedBy(); {
 			case err != nil || by == nil:
 				return project, above, false
 			case by.Class == v1.ActorClass_ACTOR_CLASS_DEVICE:
-				return project, above, true
+				started = true
 			case !IsAgent(by.Class):
 				return project, above, false
 			default:
-				up = by.Id // a run an agent's schedule started
+				next = append(next, by.Id) // a run an agent's schedule started
 			}
 		}
-		q, err := r.GetAgent(up)
-		if err != nil || q == nil || q.Bridge || q.HostId != "" || seen[q.Id] {
+		if p.ResumedFromAgentId != "" { // the same conversation, with what it read there
+			next = append(next, p.ResumedFromAgentId)
+		} else if p.ResumedFromRunId != "" {
 			return project, above, false
 		}
-		seen[q.Id] = true
-		above = append(above, projectOf(q))
-		p = q
+		for _, id := range next {
+			if seen[id] {
+				continue
+			}
+			seen[id] = true
+			q, err := r.GetAgent(id)
+			if err != nil || q == nil || q.Bridge || q.HostId != "" {
+				return project, above, false
+			}
+			above = append(above, projectOf(q))
+			todo = append(todo, q)
+		}
 	}
-	return project, above, false
+	return project, above, started
 }
 
 // adoptedByAgentKey is the meta key of a run whose root's session an agent, not the user, put in its place (AdoptSession).

@@ -226,7 +226,7 @@ func (d *Daemon) DecideConnectorRequest(ctx context.Context, req *connect.Reques
 		call.Project = projectOf(ag)
 	}
 	// The account it was shown with. One held before there were several was of the service's only account, whose id is
-	// the provider's name.
+	// the provider's name and no later account's.
 	acc := q.AccountId
 	if s, ok := connectors.Find(q.Service); ok && acc == "" {
 		acc = s.Provider

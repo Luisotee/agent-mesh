@@ -687,10 +687,8 @@ func (d *Daemon) keepSignIn(ctx context.Context, s *signIn, g *connectors.Grant)
 		if g.Account == "" && len(same) > 0 {
 			return nil, failedPrecondition("the service did not say whose account this is, so it can't be told from the one connected already. Nothing was changed")
 		}
-		row.ID, row.Name = g.Provider, s.name
-		if slices.ContainsFunc(rows, func(o store.ConnectorRow) bool { return o.ID == row.ID }) {
-			row.ID = ids.New("ca", 8)
-		}
+		// Never an id that was in use before: a call may still wait for the account that had it.
+		row.ID, row.Name = ids.New("ca", 8), s.name
 		if row.Name == "" {
 			row.Name = newAccountName(rows, g.Provider, g.Account)
 		} else if slices.ContainsFunc(rows, func(o store.ConnectorRow) bool { return o.Name == row.Name }) {
@@ -1151,7 +1149,12 @@ func (d *Daemon) callAtHome(ctx context.Context, m *v1.CallConnectorRequest, who
 	}
 	// Which accounts the caller has. A host older than several accounts says neither whose device nor which project it is.
 	older := !m.ByDevice && m.Project == ""
-	device := m.ByDevice || older && m.ApprovedBy != "" && m.Fingerprint == ""
+	device := m.ByDevice || older && !m.Lead && m.ApprovedBy != "" && m.Fingerprint == ""
+	want, approved, fingerprint := m.Account, m.ApprovedBy, m.Fingerprint
+	if rest, ok := strings.CutPrefix(fingerprint, connectorOldPref); ok {
+		id, fp, _ := strings.Cut(rest, "|")
+		want, fingerprint = connectorIDPref+id, fp
+	}
 	may := snap.accounts
 	if !device {
 		if older && slices.ContainsFunc(snap.access, func(a *v1.ConnectorAccess) bool { return a.ProjectId != anyProject }) {
@@ -1161,7 +1164,7 @@ func (d *Daemon) callAtHome(ctx context.Context, m *v1.CallConnectorRequest, who
 	}
 	probe := serving(may, s.Name)
 	if len(probe) == 0 {
-		_, err := pickAccount(may, s, m.Account, false)
+		_, err := pickAccount(may, s, want, false)
 		return nil, err
 	}
 	leads := d.settingBool(r, "connectors.leads_approve")
@@ -1181,8 +1184,8 @@ func (d *Daemon) callAtHome(ctx context.Context, m *v1.CallConnectorRequest, who
 	defer cancel()
 	// A tool's own words say whether it only reads, which decides the account: the list, the same for each, is read as any.
 	one := anyWorking(probe)
-	if m.Account != "" {
-		if one, err = pickAccount(may, s, m.Account, false); err != nil {
+	if want != "" {
+		if one, err = pickAccount(may, s, want, false); err != nil {
 			return nil, err
 		}
 	}
@@ -1207,7 +1210,7 @@ func (d *Daemon) callAtHome(ctx context.Context, m *v1.CallConnectorRequest, who
 	if m.ReadOnly && !reads {
 		return nil, denied("this caller only reads: %s changes something", t.Name)
 	}
-	acc, err := pickAccount(may, s, m.Account, !reads)
+	acc, err := pickAccount(may, s, want, !reads)
 	if err != nil {
 		return nil, err
 	}
@@ -1230,10 +1233,10 @@ func (d *Daemon) callAtHome(ctx context.Context, m *v1.CallConnectorRequest, who
 		res.Account, res.Hold.AccountId = out.Account, acc.Id
 		if older { // it shows the user this text alone
 			res.Hold.Preview = "Account: " + out.Account + "\n" + res.Hold.Preview
+			res.Hold.Fingerprint = connectorOldPref + acc.Id + "|" + res.Hold.Fingerprint
 		}
 		return res, nil
 	}
-	approved, fingerprint := m.ApprovedBy, m.Fingerprint
 	switch {
 	case reads:
 	case fingerprint != "":
