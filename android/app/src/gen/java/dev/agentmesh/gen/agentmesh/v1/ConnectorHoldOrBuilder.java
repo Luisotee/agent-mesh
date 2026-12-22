@@ -73,4 +73,24 @@ public interface ConnectorHoldOrBuilder extends
    */
   com.google.protobuf.ByteString
       getResourceBytes();
+
+  /**
+   * <pre>
+   * The account it would act as, frozen for the approval.
+   * </pre>
+   *
+   * <code>string account_id = 5 [json_name = "accountId"];</code>
+   * @return The accountId.
+   */
+  java.lang.String getAccountId();
+  /**
+   * <pre>
+   * The account it would act as, frozen for the approval.
+   * </pre>
+   *
+   * <code>string account_id = 5 [json_name = "accountId"];</code>
+   * @return The bytes for accountId.
+   */
+  com.google.protobuf.ByteString
+      getAccountIdBytes();
 }

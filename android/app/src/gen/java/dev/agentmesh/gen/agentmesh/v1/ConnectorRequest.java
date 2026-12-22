@@ -28,6 +28,8 @@ public  final class ConnectorRequest extends
     why_ = "";
     reason_ = "";
     preview_ = "";
+    account_ = "";
+    accountId_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -603,6 +605,120 @@ public  final class ConnectorRequest extends
   private void clearExpiresAt() {
     expiresAt_ = null;
     bitField0_ = (bitField0_ & ~0x00000002);
+  }
+
+  public static final int ACCOUNT_FIELD_NUMBER = 13;
+  private java.lang.String account_;
+  /**
+   * <pre>
+   * The account it acts as: `work (me&#64;example.com)`.
+   * </pre>
+   *
+   * <code>string account = 13 [json_name = "account"];</code>
+   * @return The account.
+   */
+  @java.lang.Override
+  public java.lang.String getAccount() {
+    return account_;
+  }
+  /**
+   * <pre>
+   * The account it acts as: `work (me&#64;example.com)`.
+   * </pre>
+   *
+   * <code>string account = 13 [json_name = "account"];</code>
+   * @return The bytes for account.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getAccountBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(account_);
+  }
+  /**
+   * <pre>
+   * The account it acts as: `work (me&#64;example.com)`.
+   * </pre>
+   *
+   * <code>string account = 13 [json_name = "account"];</code>
+   * @param value The account to set.
+   */
+  private void setAccount(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    account_ = value;
+  }
+  /**
+   * <pre>
+   * The account it acts as: `work (me&#64;example.com)`.
+   * </pre>
+   *
+   * <code>string account = 13 [json_name = "account"];</code>
+   */
+  private void clearAccount() {
+
+    account_ = getDefaultInstance().getAccount();
+  }
+  /**
+   * <pre>
+   * The account it acts as: `work (me&#64;example.com)`.
+   * </pre>
+   *
+   * <code>string account = 13 [json_name = "account"];</code>
+   * @param value The bytes for account to set.
+   */
+  private void setAccountBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    account_ = value.toStringUtf8();
+
+  }
+
+  public static final int ACCOUNT_ID_FIELD_NUMBER = 14;
+  private java.lang.String accountId_;
+  /**
+   * <code>string account_id = 14 [json_name = "accountId"];</code>
+   * @return The accountId.
+   */
+  @java.lang.Override
+  public java.lang.String getAccountId() {
+    return accountId_;
+  }
+  /**
+   * <code>string account_id = 14 [json_name = "accountId"];</code>
+   * @return The bytes for accountId.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getAccountIdBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(accountId_);
+  }
+  /**
+   * <code>string account_id = 14 [json_name = "accountId"];</code>
+   * @param value The accountId to set.
+   */
+  private void setAccountId(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    accountId_ = value;
+  }
+  /**
+   * <code>string account_id = 14 [json_name = "accountId"];</code>
+   */
+  private void clearAccountId() {
+
+    accountId_ = getDefaultInstance().getAccountId();
+  }
+  /**
+   * <code>string account_id = 14 [json_name = "accountId"];</code>
+   * @param value The bytes for accountId to set.
+   */
+  private void setAccountIdBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    accountId_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.ConnectorRequest parseFrom(
@@ -1301,6 +1417,124 @@ public  final class ConnectorRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The account it acts as: `work (me&#64;example.com)`.
+     * </pre>
+     *
+     * <code>string account = 13 [json_name = "account"];</code>
+     * @return The account.
+     */
+    @java.lang.Override
+    public java.lang.String getAccount() {
+      return instance.getAccount();
+    }
+    /**
+     * <pre>
+     * The account it acts as: `work (me&#64;example.com)`.
+     * </pre>
+     *
+     * <code>string account = 13 [json_name = "account"];</code>
+     * @return The bytes for account.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getAccountBytes() {
+      return instance.getAccountBytes();
+    }
+    /**
+     * <pre>
+     * The account it acts as: `work (me&#64;example.com)`.
+     * </pre>
+     *
+     * <code>string account = 13 [json_name = "account"];</code>
+     * @param value The account to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAccount(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setAccount(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The account it acts as: `work (me&#64;example.com)`.
+     * </pre>
+     *
+     * <code>string account = 13 [json_name = "account"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAccount() {
+      copyOnWrite();
+      instance.clearAccount();
+      return this;
+    }
+    /**
+     * <pre>
+     * The account it acts as: `work (me&#64;example.com)`.
+     * </pre>
+     *
+     * <code>string account = 13 [json_name = "account"];</code>
+     * @param value The bytes for account to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAccountBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setAccountBytes(value);
+      return this;
+    }
+
+    /**
+     * <code>string account_id = 14 [json_name = "accountId"];</code>
+     * @return The accountId.
+     */
+    @java.lang.Override
+    public java.lang.String getAccountId() {
+      return instance.getAccountId();
+    }
+    /**
+     * <code>string account_id = 14 [json_name = "accountId"];</code>
+     * @return The bytes for accountId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getAccountIdBytes() {
+      return instance.getAccountIdBytes();
+    }
+    /**
+     * <code>string account_id = 14 [json_name = "accountId"];</code>
+     * @param value The accountId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAccountId(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setAccountId(value);
+      return this;
+    }
+    /**
+     * <code>string account_id = 14 [json_name = "accountId"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAccountId() {
+      copyOnWrite();
+      instance.clearAccountId();
+      return this;
+    }
+    /**
+     * <code>string account_id = 14 [json_name = "accountId"];</code>
+     * @param value The bytes for accountId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAccountIdBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setAccountIdBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ConnectorRequest)
   }
   @java.lang.Override
@@ -1330,11 +1564,13 @@ public  final class ConnectorRequest extends
             "oneFile_",
             "createdAt_",
             "expiresAt_",
+            "account_",
+            "accountId_",
           };
           java.lang.String info =
-              "\u0000\f\u0000\u0001\u0001\f\f\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
-              "\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0007\u000b\u1009" +
-              "\u0000\f\u1009\u0001";
+              "\u0000\u000e\u0000\u0001\u0001\u000e\u000e\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0007" +
+              "\u000b\u1009\u0000\f\u1009\u0001\r\u0208\u000e\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -118,7 +118,8 @@ public  final class FinishConnectorRequest extends
   private java.lang.String url_;
   /**
    * <pre>
-   * The whole address the sign-in ended on (`http://127.0.0.1:…/connector?code=…`).
+   * The whole address the sign-in ended on (`http://127.0.0.1:…/connector?code=…`). Empty asks how the sign-in stands: an
+   * error once it failed.
    * </pre>
    *
    * <code>string url = 3 [json_name = "url"];</code>
@@ -130,7 +131,8 @@ public  final class FinishConnectorRequest extends
   }
   /**
    * <pre>
-   * The whole address the sign-in ended on (`http://127.0.0.1:…/connector?code=…`).
+   * The whole address the sign-in ended on (`http://127.0.0.1:…/connector?code=…`). Empty asks how the sign-in stands: an
+   * error once it failed.
    * </pre>
    *
    * <code>string url = 3 [json_name = "url"];</code>
@@ -143,7 +145,8 @@ public  final class FinishConnectorRequest extends
   }
   /**
    * <pre>
-   * The whole address the sign-in ended on (`http://127.0.0.1:…/connector?code=…`).
+   * The whole address the sign-in ended on (`http://127.0.0.1:…/connector?code=…`). Empty asks how the sign-in stands: an
+   * error once it failed.
    * </pre>
    *
    * <code>string url = 3 [json_name = "url"];</code>
@@ -157,7 +160,8 @@ public  final class FinishConnectorRequest extends
   }
   /**
    * <pre>
-   * The whole address the sign-in ended on (`http://127.0.0.1:…/connector?code=…`).
+   * The whole address the sign-in ended on (`http://127.0.0.1:…/connector?code=…`). Empty asks how the sign-in stands: an
+   * error once it failed.
    * </pre>
    *
    * <code>string url = 3 [json_name = "url"];</code>
@@ -168,7 +172,8 @@ public  final class FinishConnectorRequest extends
   }
   /**
    * <pre>
-   * The whole address the sign-in ended on (`http://127.0.0.1:…/connector?code=…`).
+   * The whole address the sign-in ended on (`http://127.0.0.1:…/connector?code=…`). Empty asks how the sign-in stands: an
+   * error once it failed.
    * </pre>
    *
    * <code>string url = 3 [json_name = "url"];</code>
@@ -443,7 +448,8 @@ public  final class FinishConnectorRequest extends
 
     /**
      * <pre>
-     * The whole address the sign-in ended on (`http://127.0.0.1:…/connector?code=…`).
+     * The whole address the sign-in ended on (`http://127.0.0.1:…/connector?code=…`). Empty asks how the sign-in stands: an
+     * error once it failed.
      * </pre>
      *
      * <code>string url = 3 [json_name = "url"];</code>
@@ -455,7 +461,8 @@ public  final class FinishConnectorRequest extends
     }
     /**
      * <pre>
-     * The whole address the sign-in ended on (`http://127.0.0.1:…/connector?code=…`).
+     * The whole address the sign-in ended on (`http://127.0.0.1:…/connector?code=…`). Empty asks how the sign-in stands: an
+     * error once it failed.
      * </pre>
      *
      * <code>string url = 3 [json_name = "url"];</code>
@@ -468,7 +475,8 @@ public  final class FinishConnectorRequest extends
     }
     /**
      * <pre>
-     * The whole address the sign-in ended on (`http://127.0.0.1:…/connector?code=…`).
+     * The whole address the sign-in ended on (`http://127.0.0.1:…/connector?code=…`). Empty asks how the sign-in stands: an
+     * error once it failed.
      * </pre>
      *
      * <code>string url = 3 [json_name = "url"];</code>
@@ -483,7 +491,8 @@ public  final class FinishConnectorRequest extends
     }
     /**
      * <pre>
-     * The whole address the sign-in ended on (`http://127.0.0.1:…/connector?code=…`).
+     * The whole address the sign-in ended on (`http://127.0.0.1:…/connector?code=…`). Empty asks how the sign-in stands: an
+     * error once it failed.
      * </pre>
      *
      * <code>string url = 3 [json_name = "url"];</code>
@@ -496,7 +505,8 @@ public  final class FinishConnectorRequest extends
     }
     /**
      * <pre>
-     * The whole address the sign-in ended on (`http://127.0.0.1:…/connector?code=…`).
+     * The whole address the sign-in ended on (`http://127.0.0.1:…/connector?code=…`). Empty asks how the sign-in stands: an
+     * error once it failed.
      * </pre>
      *
      * <code>string url = 3 [json_name = "url"];</code>
