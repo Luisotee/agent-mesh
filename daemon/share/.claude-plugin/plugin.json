@@ -1,6 +1,6 @@
 {
   "name": "agent-mesh",
-  "description": "agent-mesh's skills: delegate work, questions and PR reviews to agents running inside other repos, find peer projects and run a research round by them, a worker's self-review and plan check, and the bundled community skills code-simplification, diagnosing-bugs, verification-before-completion, codebase-design, frontend-ui-engineering, frontend-design and animate and source-driven-development (each folder's UPSTREAM.md names its source and commit). They need the `mesh` CLI, the protocol and the daemon from install.sh; meshd also loads them per launch for its Claude agents (--plugin-dir).",
+  "description": "agent-mesh's skills: delegate work, questions and PR reviews to agents running inside other repos, find peer projects and run a research round by them, a worker's self-review and plan check, and the bundled community skills code-simplification, code-review-and-quality, diagnosing-bugs, verification-before-completion, codebase-design, frontend-ui-engineering, frontend-design and animate and source-driven-development (each folder's UPSTREAM.md names its source and commit). They need the `mesh` CLI, the protocol and the daemon from install.sh; meshd also loads them per launch for its Claude agents (--plugin-dir).",
   "author": {
     "name": "Luisotee"
   },
