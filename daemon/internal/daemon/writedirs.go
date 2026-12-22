@@ -129,13 +129,11 @@ func (d *Daemon) projectWriteDirs(r store.Reader, repo string) []string {
 		}
 		return nil, false
 	}
-	raw, ok := find(repo)
-	if !ok {
-		if main := mainCheckout(repo); main != "" && main != repo {
-			raw, _ = find(main)
-		}
-	}
 	main := mainCheckout(repo)
+	raw, ok := find(repo)
+	if !ok && main != "" && main != repo {
+		raw, _ = find(main)
+	}
 	var out []string
 	seen := map[string]bool{}
 	for _, e := range raw {
@@ -167,6 +165,10 @@ func (d *Daemon) writeDirsEnv(ctx context.Context, a *v1.Agent, env map[string]s
 	dirs := d.projectWriteDirs(d.store.Read(ctx), a.Repo)
 	if len(dirs) == 0 {
 		return
+	}
+	// A list the host gave (`--agent-env`) stays in front.
+	if v := env["AGENT_MESH_WRITE_DIRS"]; v != "" {
+		dirs = append([]string{v}, dirs...)
 	}
 	env["AGENT_MESH_WRITE_DIRS"] = strings.Join(dirs, string(os.PathListSeparator))
 }
