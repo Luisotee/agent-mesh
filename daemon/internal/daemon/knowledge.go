@@ -414,6 +414,39 @@ const toolsPointerMax = 12
 // an agent told to read the user's email has to know a Gmail connector exists. Empty for another CLI, a launch that
 // isn't lean, or when none is cut (names only: never a config value).
 func (d *Daemon) toolsPointer(r store.Reader, a *v1.Agent) string {
+	return d.servicesPointer(r, a) + d.cutPointer(r, a)
+}
+
+// servicesPointer tells an agent of any CLI of the user's connected services: one line, and nothing at all on a host
+// that has none connected or for an agent that may not use them.
+func (d *Daemon) servicesPointer(r store.Reader, a *v1.Agent) string {
+	if !d.connectorHolder(r, a) {
+		return ""
+	}
+	var on, off []string
+	for _, c := range d.connectedServices(r) {
+		if connectorGranted(a, c.Service) {
+			on = append(on, c.Service)
+		} else {
+			off = append(off, c.Service)
+		}
+	}
+	const how = " (`mesh connector tools <service>` lists what each can do, `mesh connector call <service> <tool> --args '{…}'` does it; what others would see waits for the user)"
+	switch {
+	case a.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER && len(on) == 0, len(on)+len(off) == 0:
+		return ""
+	case a.Role == v1.AgentRole_AGENT_ROLE_ROOT:
+		return " SERVICES: you can use the user's " + strings.Join(on, ", ") + how + ". A worker of any CLI gets one with `mesh spawn --mcp <service>`, or turns it on itself."
+	case len(off) == 0 || a.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER:
+		return " SERVICES: you can use the user's " + strings.Join(on, ", ") + how + "."
+	case len(on) == 0:
+		return " SERVICES: if your task needs the user's " + strings.Join(off, ", ") + ", turn one on at once with `mesh tools add <service>`" + how + "."
+	}
+	return " SERVICES: you can use the user's " + strings.Join(on, ", ") + how + "; `mesh tools add <service>` turns on " + strings.Join(off, ", ") + "."
+}
+
+// cutPointer is toolsPointer for what a lean Claude agent's session was cut of.
+func (d *Daemon) cutPointer(r store.Reader, a *v1.Agent) string {
 	if a.Kind != claude.Kind {
 		return ""
 	}
@@ -489,6 +522,9 @@ func (d *Daemon) knowledgeBriefLines(ctx context.Context, r store.Reader, root *
 	out := []string{"user's guidance: their preferences (the `all` scope) and this project's notes are in your context from the session's start (`mesh guidance` shows them again); record guidance only for a lasting preference the user stated themselves about how agents should work, never in your CLI's own memory (only it reads that; Claude Code's memory prompt does not apply here) — PROTOCOL rule 13 is the test, when unsure do not record"}
 	if line := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(d.workersCutLine(r, root)), "TOOLS:")); line != "" {
 		out = append(out, "tools: "+line)
+	}
+	if line := strings.TrimSpace(strings.TrimPrefix(d.servicesPointer(r, root), " SERVICES:")); line != "" {
+		out = append(out, "connected services: "+line)
 	}
 	if d.knowledgeHolder(r, root) && d.hasKnowledgeStore(r) {
 		d.markTold(r, root)

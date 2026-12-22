@@ -292,6 +292,8 @@ message Agent {
   // Who named that CLI or model: the naming agent's name, or "the user" for a device. Empty with `pin_why` when
   // routing picked.
   string pin_by = 72;
+  // The connected services it was given (`mesh connector`), by service name. A root needs none.
+  repeated string connectors = 73;
 }
 
 // Profile is a named pick beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and

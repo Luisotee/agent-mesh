@@ -12,6 +12,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/ApproveAgent
   /agentmesh.v1.MeshService/ArchiveAgent
   /agentmesh.v1.MeshService/Ask
+  /agentmesh.v1.MeshService/CallConnector
   /agentmesh.v1.MeshService/CancelHeldTask
   /agentmesh.v1.MeshService/CheckAgent
   /agentmesh.v1.MeshService/CheckBreakGlass
@@ -24,6 +25,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/CreatePairing
   /agentmesh.v1.MeshService/CreateSchedule
   /agentmesh.v1.MeshService/CreateWorktree
+  /agentmesh.v1.MeshService/DecideConnectorRequest
   /agentmesh.v1.MeshService/DecidePermission
   /agentmesh.v1.MeshService/DecideSecretUse
   /agentmesh.v1.MeshService/DeleteKnowledgeHost
@@ -70,6 +72,9 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/ListAsks
   /agentmesh.v1.MeshService/ListBacklog
   /agentmesh.v1.MeshService/ListBreakGlass
+  /agentmesh.v1.MeshService/ListConnectorRequests
+  /agentmesh.v1.MeshService/ListConnectorTools
+  /agentmesh.v1.MeshService/ListConnectors
   /agentmesh.v1.MeshService/ListDevices
   /agentmesh.v1.MeshService/ListHeldTasks
   /agentmesh.v1.MeshService/ListHosts
@@ -176,6 +181,7 @@ ACTOR_CLASS_WORKER
   /agentmesh.v1.MeshService/AddTools
   /agentmesh.v1.MeshService/ApproveAgent
   /agentmesh.v1.MeshService/Ask
+  /agentmesh.v1.MeshService/CallConnector
   /agentmesh.v1.MeshService/CheckBreakGlass
   /agentmesh.v1.MeshService/CheckConflicts
   /agentmesh.v1.MeshService/Complete
@@ -198,6 +204,8 @@ ACTOR_CLASS_WORKER
   /agentmesh.v1.MeshService/ListAgents
   /agentmesh.v1.MeshService/ListAsks
   /agentmesh.v1.MeshService/ListBreakGlass
+  /agentmesh.v1.MeshService/ListConnectorTools
+  /agentmesh.v1.MeshService/ListConnectors
   /agentmesh.v1.MeshService/ListKnowledge
   /agentmesh.v1.MeshService/ListMCPServers
   /agentmesh.v1.MeshService/ListModelChoices
@@ -327,6 +335,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/ApproveAgent
   /agentmesh.v1.MeshService/ArchiveAgent
   /agentmesh.v1.MeshService/Ask
+  /agentmesh.v1.MeshService/CallConnector
   /agentmesh.v1.MeshService/CancelHeldTask
   /agentmesh.v1.MeshService/CheckAgent
   /agentmesh.v1.MeshService/CheckBreakGlass
@@ -336,9 +345,11 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/ClearModelHold
   /agentmesh.v1.MeshService/CloseShell
   /agentmesh.v1.MeshService/Complete
+  /agentmesh.v1.MeshService/ConnectConnector
   /agentmesh.v1.MeshService/CreatePairing
   /agentmesh.v1.MeshService/CreateSchedule
   /agentmesh.v1.MeshService/CreateWorktree
+  /agentmesh.v1.MeshService/DecideConnectorRequest
   /agentmesh.v1.MeshService/DecidePermission
   /agentmesh.v1.MeshService/DecideSecretUse
   /agentmesh.v1.MeshService/DeleteAgent
@@ -350,9 +361,11 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/DeleteSecret
   /agentmesh.v1.MeshService/DisableSchedule
   /agentmesh.v1.MeshService/DiscardRecording
+  /agentmesh.v1.MeshService/DisconnectConnector
   /agentmesh.v1.MeshService/Disk
   /agentmesh.v1.MeshService/EditPeer
   /agentmesh.v1.MeshService/EnableSchedule
+  /agentmesh.v1.MeshService/FinishConnector
   /agentmesh.v1.MeshService/FinishRecording
   /agentmesh.v1.MeshService/GetAgent
   /agentmesh.v1.MeshService/GetAgentChanges
@@ -386,6 +399,9 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/ListAsks
   /agentmesh.v1.MeshService/ListBacklog
   /agentmesh.v1.MeshService/ListBreakGlass
+  /agentmesh.v1.MeshService/ListConnectorRequests
+  /agentmesh.v1.MeshService/ListConnectorTools
+  /agentmesh.v1.MeshService/ListConnectors
   /agentmesh.v1.MeshService/ListDevices
   /agentmesh.v1.MeshService/ListHeldTasks
   /agentmesh.v1.MeshService/ListHosts
@@ -528,6 +544,7 @@ ACTOR_CLASS_READ_ONLY_DEVICE
   /agentmesh.v1.MeshService/ListAgents
   /agentmesh.v1.MeshService/ListAsks
   /agentmesh.v1.MeshService/ListBacklog
+  /agentmesh.v1.MeshService/ListConnectors
   /agentmesh.v1.MeshService/ListHeldTasks
   /agentmesh.v1.MeshService/ListKnowledge
   /agentmesh.v1.MeshService/ListMCPServers
@@ -559,16 +576,22 @@ ACTOR_CLASS_READ_ONLY_DEVICE
   /agentmesh.v1.MeshService/TestPush
   /agentmesh.v1.MeshService/UnregisterPush
 ACTOR_CLASS_HOST
+  /agentmesh.v1.MeshService/CallConnector
   /agentmesh.v1.MeshService/CloseGuestRun
+  /agentmesh.v1.MeshService/ConnectConnector
   /agentmesh.v1.MeshService/CreateGuestRun
   /agentmesh.v1.MeshService/DecideSecretUse
   /agentmesh.v1.MeshService/DeleteKnowledgeHost
   /agentmesh.v1.MeshService/DeleteKnowledgeNote
+  /agentmesh.v1.MeshService/DisconnectConnector
+  /agentmesh.v1.MeshService/FinishConnector
   /agentmesh.v1.MeshService/GetGuidance
   /agentmesh.v1.MeshService/GuidanceLog
   /agentmesh.v1.MeshService/Hello
   /agentmesh.v1.MeshService/KnowledgeLog
   /agentmesh.v1.MeshService/KnowledgeStatus
+  /agentmesh.v1.MeshService/ListConnectorTools
+  /agentmesh.v1.MeshService/ListConnectors
   /agentmesh.v1.MeshService/ListHomeSettings
   /agentmesh.v1.MeshService/ListKnowledge
   /agentmesh.v1.MeshService/ListSecrets
@@ -608,6 +631,7 @@ ACTOR_CLASS_LEASE
   /agentmesh.v1.MeshService/SetKnowledgeNote
 ACTOR_CLASS_RESEARCHER
   /agentmesh.v1.MeshService/AddTools
+  /agentmesh.v1.MeshService/CallConnector
   /agentmesh.v1.MeshService/CheckConflicts
   /agentmesh.v1.MeshService/Complete
   /agentmesh.v1.MeshService/GetAgent
@@ -620,6 +644,8 @@ ACTOR_CLASS_RESEARCHER
   /agentmesh.v1.MeshService/HoldWebapp
   /agentmesh.v1.MeshService/ListAccounts
   /agentmesh.v1.MeshService/ListAgents
+  /agentmesh.v1.MeshService/ListConnectorTools
+  /agentmesh.v1.MeshService/ListConnectors
   /agentmesh.v1.MeshService/ListMCPServers
   /agentmesh.v1.MeshService/ListModelChoices
   /agentmesh.v1.MeshService/ListPeers

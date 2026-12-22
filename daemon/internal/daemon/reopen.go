@@ -1767,7 +1767,6 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 	if err != nil {
 		return nil, err
 	}
-	hasMCPFlag := len(reqMCP) > 0 || clearMCP // an empty or comma-only value is no flag
 	if m.Compact != "" && m.Compact != "auto" && m.Compact != "yes" && m.Compact != "no" {
 		return nil, invalid("compact %q: auto, yes or no", m.Compact)
 	}
@@ -1826,6 +1825,12 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 			return nil, err
 		}
 	}
+	// Connected services are added beside what it has: only `none` takes them away (connectors.go).
+	services, reqMCP, err := d.takeServices(ctx, r0, a0.Role, reqMCP)
+	if err != nil {
+		return nil, err
+	}
+	hasMCPFlag := len(reqMCP) > 0 || clearMCP // an empty or comma-only value is no flag
 	if hasMCPFlag {
 		if !clearMCP {
 			if err := d.checkMCP(ctx, r0, a0.Kind, a0.Role, a0.Repo, reqMCP); err != nil {
@@ -1839,7 +1844,7 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 			if err := d.checkMCPLease(r0, leaseServers, a0.Id, auth.ActorFrom(ctx)); err != nil {
 				return nil, err
 			}
-		} else if a0.Kind != claude.Kind {
+		} else if a0.Kind != claude.Kind && len(a0.Connectors) == 0 {
 			return nil, invalid("mcp is for Claude agents: %s has no lean session to clear servers on", a0.Kind)
 		}
 	}
@@ -1981,9 +1986,10 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 				if m.Launch != nil {
 					a.LaunchArgs = d.keepGroupDirs(a, m.Launch.Args) // an empty list clears them, but a super project's folders stay
 				}
+				a.Connectors = dedupe(append(a.Connectors, services...))
 				if hasMCPFlag {
 					if clearMCP {
-						a.Mcp, a.McpAll, a.McpConnectors = nil, false, nil
+						a.Mcp, a.McpAll, a.McpConnectors, a.Connectors = nil, false, nil, nil
 					} else {
 						servers, connectors, all := d.splitMCP(tx.Reader, a.Repo, reqMCP)
 						leaseServers, err := d.leaseNames(tx.Reader, servers, everyServer(all, connectors))
@@ -2061,6 +2067,7 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 				Title:              a.Title,
 				Mcp:                slices.Clone(a.Mcp), // the servers its spawn named: the new launch loads them too
 				McpConnectors:      slices.Clone(a.McpConnectors),
+				Connectors:         dedupe(append(slices.Clone(a.Connectors), services...)),
 				LaunchArgs:         slices.Clone(a.LaunchArgs),
 				AddedTools:         slices.Clone(a.AddedTools),
 				ToolsAdded:         a.ToolsAdded,
@@ -2092,7 +2099,7 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 			}
 			if hasMCPFlag {
 				if clearMCP {
-					created.Mcp, created.McpAll, created.McpConnectors = nil, false, nil
+					created.Mcp, created.McpAll, created.McpConnectors, created.Connectors = nil, false, nil, nil
 				} else {
 					servers, connectors, all := d.splitMCP(tx.Reader, created.Repo, reqMCP)
 					leaseServers, err := d.leaseNames(tx.Reader, servers, everyServer(all, connectors))

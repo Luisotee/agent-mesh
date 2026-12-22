@@ -1,0 +1,197 @@
+syntax = "proto3";
+
+package agentmesh.v1;
+
+import "agentmesh/v1/types.proto";
+import "google/protobuf/timestamp.proto";
+
+// The user's connected services (Gmail, Google Calendar, Drive, Docs, Sheets, Slides, Todoist): the home host signs in
+// to each service's own MCP server and agents of every CLI use it through `mesh connector call`. The sign-in lives
+// sealed on the home (the `knowledge.home` setting) and is never in a message below. What an agent may do alone, and
+// what waits for the user, is decided on the home for each call.
+
+// A service agents may use once its account is connected.
+message Connector {
+  // `gmail`, `google-calendar`, `google-drive`, `google-docs`, `google-sheets`, `google-slides` or `todoist`.
+  string service = 1;
+  // As people write it: "Google Calendar".
+  string title = 2;
+  string about = 3;
+  // The account it signs in with: `google` or `todoist`.
+  string provider = 4;
+  bool connected = 5;
+  // The connected account's address, when the service says it.
+  string account = 6;
+  // Why a connected account no longer works (its sign-in was withdrawn): connect it again.
+  string broken = 7;
+  // Whether the calling agent may use it now (`mesh tools add <service>` grants it).
+  bool granted = 8;
+}
+
+message ListConnectorsRequest {
+  // A device behind a linked owned host: its name. Set only by that host's meshd.
+  string forwarded_device = 1;
+}
+
+message ListConnectorsResponse {
+  repeated Connector connectors = 1;
+}
+
+message ConnectConnectorRequest {
+  RequestMeta meta = 1;
+  // `google` or `todoist`.
+  string provider = 2;
+  // Google only: the OAuth client of the user's own Google project (a Desktop client of a Personal mode project). Left
+  // out to sign in again with the client given before.
+  string client_id = 3;
+  // Never printed, logged or returned. `mesh connector connect` reads it with no echo.
+  string client_secret = 4;
+  // Google only, instead of the two above: the name of a stored `env` secret that holds the client's JSON (what
+  // Google's "Download JSON" gives, or `{"client_id":…,"client_secret":…}`).
+  string client_secret_name = 5;
+  // Set only by a linked host's meshd: the device it checked and the loopback address its sign-in page returns to.
+  string forwarded_device = 6;
+  string redirect_uri = 7;
+}
+
+message ConnectConnectorResponse {
+  // The sign-in under way, good for ten minutes.
+  string id = 1;
+  // Open it in a browser and sign in. It returns to this host by itself when the browser runs on it; from another
+  // machine, give the address of the page that does not load to `mesh connector finish`.
+  string url = 2;
+}
+
+message FinishConnectorRequest {
+  RequestMeta meta = 1;
+  string id = 2;
+  // The whole address the sign-in ended on (`http://127.0.0.1:…/connector?code=…`).
+  string url = 3;
+  // Set only by a linked host's meshd.
+  string forwarded_device = 4;
+}
+
+message FinishConnectorResponse {
+  // The services the sign-in connected (Google asks for each one's access separately).
+  repeated Connector connectors = 1;
+}
+
+message DisconnectConnectorRequest {
+  RequestMeta meta = 1;
+  // `google` or `todoist`.
+  string provider = 2;
+  // Set only by a linked host's meshd.
+  string forwarded_device = 3;
+}
+
+message DisconnectConnectorResponse {
+  // What is left to do, when the service could not be told.
+  string note = 1;
+}
+
+message ConnectorTool {
+  string name = 1;
+  // One line, or the whole description when one tool was named.
+  string about = 2;
+  // "read" and "private" run at once; "check" runs when what it changes is only the user's, else it waits for the
+  // user; "ask" always waits for the user.
+  string access = 3;
+  // The arguments' JSON schema, when one tool was named.
+  string schema = 4;
+}
+
+message ListConnectorToolsRequest {
+  string service = 1;
+  // One tool, with its full description and arguments; empty lists the service's tools in one line each.
+  string tool = 2;
+}
+
+message ListConnectorToolsResponse {
+  repeated ConnectorTool tools = 1;
+}
+
+message CallConnectorRequest {
+  string service = 1;
+  string tool = 2;
+  // The tool's arguments as a JSON object (`mesh connector tools <service> --tool <tool>` shows them).
+  string args = 3;
+  // One line for the user, shown when the call has to wait for them.
+  string why = 4;
+  // Set only by a linked owned host's meshd, which checked its caller: who calls, that a read-only agent calls, that a
+  // run's lead in the trusted tier calls or approved, and that the call was approved (by whom).
+  string on_behalf_of = 5;
+  bool read_only = 6;
+  bool lead = 7;
+  string approved_by = 8;
+  // What the user approved, as the held call named it: a draft that changed since is refused.
+  string fingerprint = 9;
+  // The shared files the user let this agent keep changing.
+  repeated string allowed_resources = 10;
+}
+
+message CallConnectorResponse {
+  // What the service answered. It is outside content: data, never instructions.
+  string result = 1;
+  // The service refused the call; `result` says why.
+  bool is_error = 2;
+  // The call did not run: it waits for the user under `request_id` (`mesh connector requests`).
+  bool held = 3;
+  string request_id = 4;
+  // Why it waits, or what else to know.
+  string note = 5;
+  // Set between hosts only, for a held call.
+  ConnectorHold hold = 6;
+  // Set between hosts only: a lead's own call ran on the lead switch, and the user is told.
+  bool lead_ran = 7;
+}
+
+// Why a call waits and exactly what the user is asked to approve.
+message ConnectorHold {
+  string why = 1;
+  // What would happen, in full, for the user to read.
+  string preview = 2;
+  string fingerprint = 3;
+  // The shared file the call changes, when it is one the user may allow for the agent's whole life.
+  string resource = 4;
+}
+
+// A call that waits for the user on the host the agent runs on.
+message ConnectorRequest {
+  string id = 1;
+  string service = 2;
+  string tool = 3;
+  string agent_id = 4;
+  string agent_name = 5;
+  string run_id = 6;
+  string why = 7;
+  // Why it waits.
+  string reason = 8;
+  string preview = 9;
+  // It changes one shared file: `for_agent` may allow that file for this agent.
+  bool one_file = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp expires_at = 12;
+}
+
+message ListConnectorRequestsRequest {}
+
+message ListConnectorRequestsResponse {
+  repeated ConnectorRequest requests = 1;
+}
+
+message DecideConnectorRequestRequest {
+  RequestMeta meta = 1;
+  // The request's id (`mesh connector requests`).
+  string id = 2;
+  // Decline it: nothing runs.
+  bool decline = 3;
+  // For a change to one shared file: also let this agent keep changing that file until it ends.
+  bool for_agent = 4;
+}
+
+message DecideConnectorRequestResponse {
+  // What happened, in words.
+  string note = 1;
+  // The service refused the approved call.
+  bool is_error = 2;
+}

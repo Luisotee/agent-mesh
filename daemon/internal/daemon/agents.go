@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -596,6 +597,8 @@ func (d *Daemon) runBackground(ctx context.Context) {
 		d.goBG(func() { d.seedOpenCodeTemplate(ctx) }) // the install every OpenCode launch is seeded with (opencodedeps.go)
 	}
 	d.sweepSecretsRun()                        // the scratch dirs of programs a stopped daemon left (broker.go)
+	d.dropInterruptedCalls(ctx)                // approved connector calls a stopped daemon was making: never sent twice (connector_requests.go)
+	d.goBG(func() { d.connectorLoop(ctx) })    // what the home has connected, and held calls nobody answered (connector_requests.go)
 	d.goBG(func() { d.watchKnowledge(ctx) })   // whether the home host lets this host use its knowledge store (knowledge_store.go)
 	d.goBG(func() { d.leaseLoop(ctx) })        // renewing the knowledge leases of workers placed here, ending dead ones (leases.go)
 	d.goBG(func() { d.goWatchLoop(ctx) })      // OpenCode Go's model catalog and the free models, daily and at start (gowatch.go)
@@ -1445,6 +1448,10 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		}
 		return connect.NewResponse(&v1.SpawnAgentResponse{Agent: res.Msg.Agent}), nil
 	}
+	mcpNames, noMCP, err := parseMCPArg(m.Mcp)
+	if err != nil {
+		return nil, err
+	}
 	// A profile sets the kind and the tier class; `model` and `effort` still override it, as with a tier.
 	kind := m.Kind
 	profileTier, profileName := "", ""
@@ -1460,6 +1467,30 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		}
 		profRow = row
 		kind, profileTier, profileName = row.Kind, row.Tier, profileRef(row)
+		if !noMCP {
+			mcpNames = dedupe(append(append([]string{}, row.MCP...), mcpNames...))
+		}
+	}
+	// The connected services among the names need no CLI of their own (connectors.go). One that only Claude's own
+	// connector serves here decides the CLI when the spawn names none.
+	services, mcpNames, err := d.takeServices(ctx, d.store.Read(ctx), role, mcpNames)
+	if err != nil {
+		return nil, err
+	}
+	if len(services) > 0 && !d.trainingAcceptAll(d.store.Read(ctx)) {
+		ctx = context.WithValue(ctx, paidOnlyCtxKey{}, true) // what it reads is the user's alone, as the knowledge store is
+	}
+	askedKind, claudeNote := m.Kind, ""
+	if kind == "" && !adapter.Fenced(role) {
+		r := d.store.Read(ctx)
+		repo := m.Repo
+		if t, err := d.repoTop(ctx, m.Repo); err == nil {
+			repo = t
+		}
+		if n := d.claudeOnly(r, repo, mcpNames); n != "" && d.cliUnavailableReason(claude.Kind) == "" && !slices.Contains(d.kindsOff(r), claude.Kind) {
+			kind, askedKind = claude.Kind, claude.Kind
+			claudeNote = "it runs on Claude, on its quota, because only Claude's own claude.ai connector has " + n + " here" + connectHint(role, n)
+		}
 	}
 	// An unnamed non-plain root is picked from the lead chain (`leads.chain`): first usable entry wins,
 	// and only an unnamed-kind walk stamps the agent's provenance (`lead_entry`), which is what a later
@@ -1473,7 +1504,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		if IsAgent(actor.Class) && runID == "" {
 			runID = actor.RunId
 		}
-		chainPick = d.leadChoice(ctx, d.store.Read(ctx), runID, m.Repo, m.Kind, m.Effort, nil, m.Account, "", "")
+		chainPick = d.leadChoice(ctx, d.store.Read(ctx), runID, m.Repo, askedKind, m.Effort, nil, m.Account, "", "")
 		if chainPick.OK {
 			chainPicked = true
 			kind = chainPick.Kind
@@ -1562,7 +1593,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 				repoForPick = root.Repo
 			}
 		}
-		k, mo, e, note, acct, err := d.askerChoiceNote(ctx, r, "researcher", runID, repoForPick, m.Kind, m.Effort, "a researcher in "+repoForPick, nil)
+		k, mo, e, note, acct, err := d.askerChoiceNote(ctx, r, "researcher", runID, repoForPick, askedKind, m.Effort, "a researcher in "+repoForPick, nil)
 		pickNote = note
 		if err != nil {
 			var pw *patientWaitErr
@@ -1814,13 +1845,6 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 			}
 		}
 	}
-	mcpNames, noMCP, err := parseMCPArg(m.Mcp)
-	if err != nil {
-		return nil, err
-	}
-	if hasProfile && !noMCP && len(profRow.MCP) > 0 {
-		mcpNames = dedupe(append(append([]string{}, profRow.MCP...), mcpNames...))
-	}
 	if err := d.checkMCP(ctx, r, kind, role, top, mcpNames); err != nil {
 		return nil, err
 	}
@@ -1908,7 +1932,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		Profile: profileField, AskerRole: spawnAskerRole(m, role), AddedTools: addedTools, ToolsAdded: len(addedTools) > 0,
 		State: v1.AgentState_AGENT_STATE_STARTING, LastActivity: timestamppb.New(now), CreatedAt: timestamppb.New(now),
 		// A planner plans under the deny list until approved; a read-only role keeps it.
-		DenyEdits: m.Plan || adapter.ReadOnly(role), Mcp: mcpServers, McpAll: mcpAll, McpConnectors: mcpConnectors, LaunchArgs: launchArgs, ReviewBy: m.Reviews, ReviewRisk: strings.TrimSpace(m.Risk), Security: m.Security && securityForcedBy(actor),
+		DenyEdits: m.Plan || adapter.ReadOnly(role), Mcp: mcpServers, McpAll: mcpAll, McpConnectors: mcpConnectors, Connectors: services, LaunchArgs: launchArgs, ReviewBy: m.Reviews, ReviewRisk: strings.TrimSpace(m.Risk), Security: m.Security && securityForcedBy(actor),
 		// A named model or effort covers the whole task: no plan phase, now or later.
 		Pinned: role != v1.AgentRole_AGENT_ROLE_ROOT && !m.Plan && (m.Model != "" || m.Effort != ""), Plain: m.Plain, LeadEntry: leadStamp}
 	if m.Plan {
@@ -1993,7 +2017,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 			return err
 		}
 		out.Agent = agent
-		out.Note = effortNote
+		out.Note = withNote(effortNote, claudeNote)
 		if m.Security && !securityForcedBy(actor) {
 			note := "--security is ignored from a worker: the daemon classes each PR head from its diff, and only a root or the user can force a security review at spawn"
 			if out.Note != "" {

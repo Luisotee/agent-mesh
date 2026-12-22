@@ -26,6 +26,10 @@ message ListToolsResponse {
   repeated string added = 10;
   // The claude.ai connectors the account has (those this machine connected at least once), when they are cut.
   repeated ConnectorInfo connectors = 11;
+  // The user's connected services this agent uses through `mesh connector call`, whatever its CLI, and the ones
+  // `mesh tools add` still gives it at once.
+  repeated string services = 12;
+  repeated string services_addable = 13;
 }
 
 message ConnectorInfo {
@@ -39,7 +43,7 @@ message AddToolsRequest {
   RequestMeta meta = 1;
   // An agent id or name; empty defaults to the calling agent (a worker or read-only agent may only add to itself).
   string agent = 2;
-  // Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, `claude.ai` or one connector's name (which loads all of them).
+  // Cut items to add back: tools, skills, plugin names, MCP servers, connected services (`mesh connector`, no reopen), `anthropic-skills`, `claude.ai` or one connector's name (which loads all of them).
   repeated string names = 3;
   // Optional instruction appended to the post-reopen message telling the agent what to continue with.
   string next = 4;
@@ -55,7 +59,10 @@ message AddToolsResponse {
 
 message ListMCPServersRequest {
   // Optional git repository whose local and project MCP config is included: a path, or a bare name of a folder of the repos.dir setting.
-  string repo = 1 [(path) = true, (repo_name) = true];
+  string repo = 1 [
+    (path) = true,
+    (repo_name) = true
+  ];
 }
 
 message MCPServerInfo {

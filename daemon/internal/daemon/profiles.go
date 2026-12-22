@@ -719,8 +719,10 @@ func (d *Daemon) DeleteProfile(ctx context.Context, req *connect.Request[v1.Dele
 // addProfileTools adds a profile's MCP servers and tools to an agent before its reopen, with the checks a spawn
 // runs: nothing is written when one is refused.
 func (d *Daemon) addProfileTools(ctx context.Context, tx *store.Tx, a *v1.Agent, row profileRow) error {
-	if len(row.MCP) > 0 {
-		merged := dedupe(append(append(append([]string{}, a.Mcp...), a.McpConnectors...), row.MCP...))
+	services, names := splitServices(d.connectedServices(tx.Reader), row.MCP)
+	a.Connectors = dedupe(append(a.Connectors, services...))
+	if len(names) > 0 {
+		merged := dedupe(append(append(append([]string{}, a.Mcp...), a.McpConnectors...), names...))
 		if err := d.checkMCP(ctx, tx.Reader, a.Kind, a.Role, a.Repo, merged); err != nil {
 			return err
 		}
