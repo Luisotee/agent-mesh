@@ -666,11 +666,11 @@ func (d *Daemon) setupMaySeePrivate(ctx context.Context, a *v1.Actor) bool {
 	return !(d.freeAgent(me) && !d.trainingAcceptAll(r))
 }
 
-// browsePointer names an agent's browse group: its tabs are opened with it (`--group`) and closed before `done`.
-// The daemon closes what is left when the agent stops; Claude's native `--chrome` is not in this lane.
+// browsePointer names an agent's browse group: its tabs are opened with it (`--group`) and closed as it finishes
+// with them. The daemon closes what is left when the agent stops; Claude's native `--chrome` is not in this lane.
 func browsePointer(a *v1.Agent) string {
 	if !browseLaunched(a) {
 		return ""
 	}
-	return " Your browser tabs: open them with `--group \"" + browseGroupOf(a) + "\"` and close them before `done`."
+	return " Your browser tabs: open them with `--group \"" + browseGroupOf(a) + "\"` and close each when you are done with it."
 }
