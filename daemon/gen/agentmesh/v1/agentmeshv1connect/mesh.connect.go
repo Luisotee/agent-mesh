@@ -444,6 +444,30 @@ const (
 	// MeshServiceRevokeSecretGrantProcedure is the fully-qualified name of the MeshService's
 	// RevokeSecretGrant RPC.
 	MeshServiceRevokeSecretGrantProcedure = "/agentmesh.v1.MeshService/RevokeSecretGrant"
+	// MeshServiceListConnectorsProcedure is the fully-qualified name of the MeshService's
+	// ListConnectors RPC.
+	MeshServiceListConnectorsProcedure = "/agentmesh.v1.MeshService/ListConnectors"
+	// MeshServiceConnectConnectorProcedure is the fully-qualified name of the MeshService's
+	// ConnectConnector RPC.
+	MeshServiceConnectConnectorProcedure = "/agentmesh.v1.MeshService/ConnectConnector"
+	// MeshServiceFinishConnectorProcedure is the fully-qualified name of the MeshService's
+	// FinishConnector RPC.
+	MeshServiceFinishConnectorProcedure = "/agentmesh.v1.MeshService/FinishConnector"
+	// MeshServiceDisconnectConnectorProcedure is the fully-qualified name of the MeshService's
+	// DisconnectConnector RPC.
+	MeshServiceDisconnectConnectorProcedure = "/agentmesh.v1.MeshService/DisconnectConnector"
+	// MeshServiceListConnectorToolsProcedure is the fully-qualified name of the MeshService's
+	// ListConnectorTools RPC.
+	MeshServiceListConnectorToolsProcedure = "/agentmesh.v1.MeshService/ListConnectorTools"
+	// MeshServiceCallConnectorProcedure is the fully-qualified name of the MeshService's CallConnector
+	// RPC.
+	MeshServiceCallConnectorProcedure = "/agentmesh.v1.MeshService/CallConnector"
+	// MeshServiceListConnectorRequestsProcedure is the fully-qualified name of the MeshService's
+	// ListConnectorRequests RPC.
+	MeshServiceListConnectorRequestsProcedure = "/agentmesh.v1.MeshService/ListConnectorRequests"
+	// MeshServiceDecideConnectorRequestProcedure is the fully-qualified name of the MeshService's
+	// DecideConnectorRequest RPC.
+	MeshServiceDecideConnectorRequestProcedure = "/agentmesh.v1.MeshService/DecideConnectorRequest"
 	// MeshServiceAddBreakGlassProcedure is the fully-qualified name of the MeshService's AddBreakGlass
 	// RPC.
 	MeshServiceAddBreakGlassProcedure = "/agentmesh.v1.MeshService/AddBreakGlass"
@@ -1033,6 +1057,25 @@ type MeshServiceClient interface {
 	// drop pairs whose program left allow or whose host left run_on; this is the explicit path, and the only way to
 	// drop a pair whose program was never in allow.
 	RevokeSecretGrant(context.Context, *connect.Request[v1.RevokeSecretGrantRequest]) (*connect.Response[v1.RevokeSecretGrantResponse], error)
+	// The user's connected services (Gmail, Google Calendar, Drive, Docs, Sheets, Slides, Todoist) that agents of every
+	// CLI may use through the daemon, connected or not.
+	ListConnectors(context.Context, *connect.Request[v1.ListConnectorsRequest]) (*connect.Response[v1.ListConnectorsResponse], error)
+	// Start signing in to an account whose services agents may then use. Only the user's device.
+	ConnectConnector(context.Context, *connect.Request[v1.ConnectConnectorRequest]) (*connect.Response[v1.ConnectConnectorResponse], error)
+	// Finish a sign-in whose browser runs on another machine, with the address it ended on.
+	FinishConnector(context.Context, *connect.Request[v1.FinishConnectorRequest]) (*connect.Response[v1.FinishConnectorResponse], error)
+	// Forget an account's sign-in and withdraw it at the service.
+	DisconnectConnector(context.Context, *connect.Request[v1.DisconnectConnectorRequest]) (*connect.Response[v1.DisconnectConnectorResponse], error)
+	// A connected service's tools: one line each, or one in full.
+	ListConnectorTools(context.Context, *connect.Request[v1.ListConnectorToolsRequest]) (*connect.Response[v1.ListConnectorToolsResponse], error)
+	// Call a tool of a connected service. Reading, and changing what only the user sees, runs at once; sending, sharing,
+	// inviting, deleting and changing what others see waits for the user.
+	CallConnector(context.Context, *connect.Request[v1.CallConnectorRequest]) (*connect.Response[v1.CallConnectorResponse], error)
+	// The calls of this host's agents that wait for the user.
+	ListConnectorRequests(context.Context, *connect.Request[v1.ListConnectorRequestsRequest]) (*connect.Response[v1.ListConnectorRequestsResponse], error)
+	// Approve or decline a waiting call. The user's device, or the lead of the agent's run when the user turned
+	// `connectors.leads_approve` on.
+	DecideConnectorRequest(context.Context, *connect.Request[v1.DecideConnectorRequestRequest]) (*connect.Response[v1.DecideConnectorRequestResponse], error)
 	// Make a break-glass key for a knowledge host: a key of this host's own, installed on the host by the home, so
 	// `mesh ssh` still gets in when the home or its relay is down.
 	AddBreakGlass(context.Context, *connect.Request[v1.AddBreakGlassRequest]) (*connect.Response[v1.AddBreakGlassResponse], error)
@@ -2130,6 +2173,54 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("RevokeSecretGrant")),
 			connect.WithClientOptions(opts...),
 		),
+		listConnectors: connect.NewClient[v1.ListConnectorsRequest, v1.ListConnectorsResponse](
+			httpClient,
+			baseURL+MeshServiceListConnectorsProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ListConnectors")),
+			connect.WithClientOptions(opts...),
+		),
+		connectConnector: connect.NewClient[v1.ConnectConnectorRequest, v1.ConnectConnectorResponse](
+			httpClient,
+			baseURL+MeshServiceConnectConnectorProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ConnectConnector")),
+			connect.WithClientOptions(opts...),
+		),
+		finishConnector: connect.NewClient[v1.FinishConnectorRequest, v1.FinishConnectorResponse](
+			httpClient,
+			baseURL+MeshServiceFinishConnectorProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("FinishConnector")),
+			connect.WithClientOptions(opts...),
+		),
+		disconnectConnector: connect.NewClient[v1.DisconnectConnectorRequest, v1.DisconnectConnectorResponse](
+			httpClient,
+			baseURL+MeshServiceDisconnectConnectorProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("DisconnectConnector")),
+			connect.WithClientOptions(opts...),
+		),
+		listConnectorTools: connect.NewClient[v1.ListConnectorToolsRequest, v1.ListConnectorToolsResponse](
+			httpClient,
+			baseURL+MeshServiceListConnectorToolsProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ListConnectorTools")),
+			connect.WithClientOptions(opts...),
+		),
+		callConnector: connect.NewClient[v1.CallConnectorRequest, v1.CallConnectorResponse](
+			httpClient,
+			baseURL+MeshServiceCallConnectorProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("CallConnector")),
+			connect.WithClientOptions(opts...),
+		),
+		listConnectorRequests: connect.NewClient[v1.ListConnectorRequestsRequest, v1.ListConnectorRequestsResponse](
+			httpClient,
+			baseURL+MeshServiceListConnectorRequestsProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ListConnectorRequests")),
+			connect.WithClientOptions(opts...),
+		),
+		decideConnectorRequest: connect.NewClient[v1.DecideConnectorRequestRequest, v1.DecideConnectorRequestResponse](
+			httpClient,
+			baseURL+MeshServiceDecideConnectorRequestProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("DecideConnectorRequest")),
+			connect.WithClientOptions(opts...),
+		),
 		addBreakGlass: connect.NewClient[v1.AddBreakGlassRequest, v1.AddBreakGlassResponse](
 			httpClient,
 			baseURL+MeshServiceAddBreakGlassProcedure,
@@ -2558,6 +2649,14 @@ type meshServiceClient struct {
 	requestSecretUse       *connect.Client[v1.RequestSecretUseRequest, v1.RequestSecretUseResponse]
 	decideSecretUse        *connect.Client[v1.DecideSecretUseRequest, v1.DecideSecretUseResponse]
 	revokeSecretGrant      *connect.Client[v1.RevokeSecretGrantRequest, v1.RevokeSecretGrantResponse]
+	listConnectors         *connect.Client[v1.ListConnectorsRequest, v1.ListConnectorsResponse]
+	connectConnector       *connect.Client[v1.ConnectConnectorRequest, v1.ConnectConnectorResponse]
+	finishConnector        *connect.Client[v1.FinishConnectorRequest, v1.FinishConnectorResponse]
+	disconnectConnector    *connect.Client[v1.DisconnectConnectorRequest, v1.DisconnectConnectorResponse]
+	listConnectorTools     *connect.Client[v1.ListConnectorToolsRequest, v1.ListConnectorToolsResponse]
+	callConnector          *connect.Client[v1.CallConnectorRequest, v1.CallConnectorResponse]
+	listConnectorRequests  *connect.Client[v1.ListConnectorRequestsRequest, v1.ListConnectorRequestsResponse]
+	decideConnectorRequest *connect.Client[v1.DecideConnectorRequestRequest, v1.DecideConnectorRequestResponse]
 	addBreakGlass          *connect.Client[v1.AddBreakGlassRequest, v1.AddBreakGlassResponse]
 	listBreakGlass         *connect.Client[v1.ListBreakGlassRequest, v1.ListBreakGlassResponse]
 	checkBreakGlass        *connect.Client[v1.CheckBreakGlassRequest, v1.CheckBreakGlassResponse]
@@ -3399,6 +3498,46 @@ func (c *meshServiceClient) RevokeSecretGrant(ctx context.Context, req *connect.
 	return c.revokeSecretGrant.CallUnary(ctx, req)
 }
 
+// ListConnectors calls agentmesh.v1.MeshService.ListConnectors.
+func (c *meshServiceClient) ListConnectors(ctx context.Context, req *connect.Request[v1.ListConnectorsRequest]) (*connect.Response[v1.ListConnectorsResponse], error) {
+	return c.listConnectors.CallUnary(ctx, req)
+}
+
+// ConnectConnector calls agentmesh.v1.MeshService.ConnectConnector.
+func (c *meshServiceClient) ConnectConnector(ctx context.Context, req *connect.Request[v1.ConnectConnectorRequest]) (*connect.Response[v1.ConnectConnectorResponse], error) {
+	return c.connectConnector.CallUnary(ctx, req)
+}
+
+// FinishConnector calls agentmesh.v1.MeshService.FinishConnector.
+func (c *meshServiceClient) FinishConnector(ctx context.Context, req *connect.Request[v1.FinishConnectorRequest]) (*connect.Response[v1.FinishConnectorResponse], error) {
+	return c.finishConnector.CallUnary(ctx, req)
+}
+
+// DisconnectConnector calls agentmesh.v1.MeshService.DisconnectConnector.
+func (c *meshServiceClient) DisconnectConnector(ctx context.Context, req *connect.Request[v1.DisconnectConnectorRequest]) (*connect.Response[v1.DisconnectConnectorResponse], error) {
+	return c.disconnectConnector.CallUnary(ctx, req)
+}
+
+// ListConnectorTools calls agentmesh.v1.MeshService.ListConnectorTools.
+func (c *meshServiceClient) ListConnectorTools(ctx context.Context, req *connect.Request[v1.ListConnectorToolsRequest]) (*connect.Response[v1.ListConnectorToolsResponse], error) {
+	return c.listConnectorTools.CallUnary(ctx, req)
+}
+
+// CallConnector calls agentmesh.v1.MeshService.CallConnector.
+func (c *meshServiceClient) CallConnector(ctx context.Context, req *connect.Request[v1.CallConnectorRequest]) (*connect.Response[v1.CallConnectorResponse], error) {
+	return c.callConnector.CallUnary(ctx, req)
+}
+
+// ListConnectorRequests calls agentmesh.v1.MeshService.ListConnectorRequests.
+func (c *meshServiceClient) ListConnectorRequests(ctx context.Context, req *connect.Request[v1.ListConnectorRequestsRequest]) (*connect.Response[v1.ListConnectorRequestsResponse], error) {
+	return c.listConnectorRequests.CallUnary(ctx, req)
+}
+
+// DecideConnectorRequest calls agentmesh.v1.MeshService.DecideConnectorRequest.
+func (c *meshServiceClient) DecideConnectorRequest(ctx context.Context, req *connect.Request[v1.DecideConnectorRequestRequest]) (*connect.Response[v1.DecideConnectorRequestResponse], error) {
+	return c.decideConnectorRequest.CallUnary(ctx, req)
+}
+
 // AddBreakGlass calls agentmesh.v1.MeshService.AddBreakGlass.
 func (c *meshServiceClient) AddBreakGlass(ctx context.Context, req *connect.Request[v1.AddBreakGlassRequest]) (*connect.Response[v1.AddBreakGlassResponse], error) {
 	return c.addBreakGlass.CallUnary(ctx, req)
@@ -4094,6 +4233,25 @@ type MeshServiceHandler interface {
 	// drop pairs whose program left allow or whose host left run_on; this is the explicit path, and the only way to
 	// drop a pair whose program was never in allow.
 	RevokeSecretGrant(context.Context, *connect.Request[v1.RevokeSecretGrantRequest]) (*connect.Response[v1.RevokeSecretGrantResponse], error)
+	// The user's connected services (Gmail, Google Calendar, Drive, Docs, Sheets, Slides, Todoist) that agents of every
+	// CLI may use through the daemon, connected or not.
+	ListConnectors(context.Context, *connect.Request[v1.ListConnectorsRequest]) (*connect.Response[v1.ListConnectorsResponse], error)
+	// Start signing in to an account whose services agents may then use. Only the user's device.
+	ConnectConnector(context.Context, *connect.Request[v1.ConnectConnectorRequest]) (*connect.Response[v1.ConnectConnectorResponse], error)
+	// Finish a sign-in whose browser runs on another machine, with the address it ended on.
+	FinishConnector(context.Context, *connect.Request[v1.FinishConnectorRequest]) (*connect.Response[v1.FinishConnectorResponse], error)
+	// Forget an account's sign-in and withdraw it at the service.
+	DisconnectConnector(context.Context, *connect.Request[v1.DisconnectConnectorRequest]) (*connect.Response[v1.DisconnectConnectorResponse], error)
+	// A connected service's tools: one line each, or one in full.
+	ListConnectorTools(context.Context, *connect.Request[v1.ListConnectorToolsRequest]) (*connect.Response[v1.ListConnectorToolsResponse], error)
+	// Call a tool of a connected service. Reading, and changing what only the user sees, runs at once; sending, sharing,
+	// inviting, deleting and changing what others see waits for the user.
+	CallConnector(context.Context, *connect.Request[v1.CallConnectorRequest]) (*connect.Response[v1.CallConnectorResponse], error)
+	// The calls of this host's agents that wait for the user.
+	ListConnectorRequests(context.Context, *connect.Request[v1.ListConnectorRequestsRequest]) (*connect.Response[v1.ListConnectorRequestsResponse], error)
+	// Approve or decline a waiting call. The user's device, or the lead of the agent's run when the user turned
+	// `connectors.leads_approve` on.
+	DecideConnectorRequest(context.Context, *connect.Request[v1.DecideConnectorRequestRequest]) (*connect.Response[v1.DecideConnectorRequestResponse], error)
 	// Make a break-glass key for a knowledge host: a key of this host's own, installed on the host by the home, so
 	// `mesh ssh` still gets in when the home or its relay is down.
 	AddBreakGlass(context.Context, *connect.Request[v1.AddBreakGlassRequest]) (*connect.Response[v1.AddBreakGlassResponse], error)
@@ -5187,6 +5345,54 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("RevokeSecretGrant")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceListConnectorsHandler := connect.NewUnaryHandler(
+		MeshServiceListConnectorsProcedure,
+		svc.ListConnectors,
+		connect.WithSchema(meshServiceMethods.ByName("ListConnectors")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceConnectConnectorHandler := connect.NewUnaryHandler(
+		MeshServiceConnectConnectorProcedure,
+		svc.ConnectConnector,
+		connect.WithSchema(meshServiceMethods.ByName("ConnectConnector")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceFinishConnectorHandler := connect.NewUnaryHandler(
+		MeshServiceFinishConnectorProcedure,
+		svc.FinishConnector,
+		connect.WithSchema(meshServiceMethods.ByName("FinishConnector")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceDisconnectConnectorHandler := connect.NewUnaryHandler(
+		MeshServiceDisconnectConnectorProcedure,
+		svc.DisconnectConnector,
+		connect.WithSchema(meshServiceMethods.ByName("DisconnectConnector")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceListConnectorToolsHandler := connect.NewUnaryHandler(
+		MeshServiceListConnectorToolsProcedure,
+		svc.ListConnectorTools,
+		connect.WithSchema(meshServiceMethods.ByName("ListConnectorTools")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceCallConnectorHandler := connect.NewUnaryHandler(
+		MeshServiceCallConnectorProcedure,
+		svc.CallConnector,
+		connect.WithSchema(meshServiceMethods.ByName("CallConnector")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceListConnectorRequestsHandler := connect.NewUnaryHandler(
+		MeshServiceListConnectorRequestsProcedure,
+		svc.ListConnectorRequests,
+		connect.WithSchema(meshServiceMethods.ByName("ListConnectorRequests")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceDecideConnectorRequestHandler := connect.NewUnaryHandler(
+		MeshServiceDecideConnectorRequestProcedure,
+		svc.DecideConnectorRequest,
+		connect.WithSchema(meshServiceMethods.ByName("DecideConnectorRequest")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceAddBreakGlassHandler := connect.NewUnaryHandler(
 		MeshServiceAddBreakGlassProcedure,
 		svc.AddBreakGlass,
@@ -5771,6 +5977,22 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceDecideSecretUseHandler.ServeHTTP(w, r)
 		case MeshServiceRevokeSecretGrantProcedure:
 			meshServiceRevokeSecretGrantHandler.ServeHTTP(w, r)
+		case MeshServiceListConnectorsProcedure:
+			meshServiceListConnectorsHandler.ServeHTTP(w, r)
+		case MeshServiceConnectConnectorProcedure:
+			meshServiceConnectConnectorHandler.ServeHTTP(w, r)
+		case MeshServiceFinishConnectorProcedure:
+			meshServiceFinishConnectorHandler.ServeHTTP(w, r)
+		case MeshServiceDisconnectConnectorProcedure:
+			meshServiceDisconnectConnectorHandler.ServeHTTP(w, r)
+		case MeshServiceListConnectorToolsProcedure:
+			meshServiceListConnectorToolsHandler.ServeHTTP(w, r)
+		case MeshServiceCallConnectorProcedure:
+			meshServiceCallConnectorHandler.ServeHTTP(w, r)
+		case MeshServiceListConnectorRequestsProcedure:
+			meshServiceListConnectorRequestsHandler.ServeHTTP(w, r)
+		case MeshServiceDecideConnectorRequestProcedure:
+			meshServiceDecideConnectorRequestHandler.ServeHTTP(w, r)
 		case MeshServiceAddBreakGlassProcedure:
 			meshServiceAddBreakGlassHandler.ServeHTTP(w, r)
 		case MeshServiceListBreakGlassProcedure:
@@ -6502,6 +6724,38 @@ func (UnimplementedMeshServiceHandler) DecideSecretUse(context.Context, *connect
 
 func (UnimplementedMeshServiceHandler) RevokeSecretGrant(context.Context, *connect.Request[v1.RevokeSecretGrantRequest]) (*connect.Response[v1.RevokeSecretGrantResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.RevokeSecretGrant is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) ListConnectors(context.Context, *connect.Request[v1.ListConnectorsRequest]) (*connect.Response[v1.ListConnectorsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ListConnectors is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) ConnectConnector(context.Context, *connect.Request[v1.ConnectConnectorRequest]) (*connect.Response[v1.ConnectConnectorResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ConnectConnector is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) FinishConnector(context.Context, *connect.Request[v1.FinishConnectorRequest]) (*connect.Response[v1.FinishConnectorResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.FinishConnector is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) DisconnectConnector(context.Context, *connect.Request[v1.DisconnectConnectorRequest]) (*connect.Response[v1.DisconnectConnectorResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.DisconnectConnector is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) ListConnectorTools(context.Context, *connect.Request[v1.ListConnectorToolsRequest]) (*connect.Response[v1.ListConnectorToolsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ListConnectorTools is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) CallConnector(context.Context, *connect.Request[v1.CallConnectorRequest]) (*connect.Response[v1.CallConnectorResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.CallConnector is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) ListConnectorRequests(context.Context, *connect.Request[v1.ListConnectorRequestsRequest]) (*connect.Response[v1.ListConnectorRequestsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ListConnectorRequests is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) DecideConnectorRequest(context.Context, *connect.Request[v1.DecideConnectorRequestRequest]) (*connect.Response[v1.DecideConnectorRequestResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.DecideConnectorRequest is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) AddBreakGlass(context.Context, *connect.Request[v1.AddBreakGlassRequest]) (*connect.Response[v1.AddBreakGlassResponse], error) {

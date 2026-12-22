@@ -952,6 +952,49 @@ public interface MeshServiceClientInterface {
   public suspend fun revokeSecretGrant(request: RevokeSecretGrantRequest, headers: Headers = emptyMap()): ResponseMessage<RevokeSecretGrantResponse>
 
   /**
+   *  The user's connected services (Gmail, Google Calendar, Drive, Docs, Sheets, Slides, Todoist) that agents of every
+   *  CLI may use through the daemon, connected or not.
+   */
+  public suspend fun listConnectors(request: ListConnectorsRequest, headers: Headers = emptyMap()): ResponseMessage<ListConnectorsResponse>
+
+  /**
+   *  Start signing in to an account whose services agents may then use. Only the user's device.
+   */
+  public suspend fun connectConnector(request: ConnectConnectorRequest, headers: Headers = emptyMap()): ResponseMessage<ConnectConnectorResponse>
+
+  /**
+   *  Finish a sign-in whose browser runs on another machine, with the address it ended on.
+   */
+  public suspend fun finishConnector(request: FinishConnectorRequest, headers: Headers = emptyMap()): ResponseMessage<FinishConnectorResponse>
+
+  /**
+   *  Forget an account's sign-in and withdraw it at the service.
+   */
+  public suspend fun disconnectConnector(request: DisconnectConnectorRequest, headers: Headers = emptyMap()): ResponseMessage<DisconnectConnectorResponse>
+
+  /**
+   *  A connected service's tools: one line each, or one in full.
+   */
+  public suspend fun listConnectorTools(request: ListConnectorToolsRequest, headers: Headers = emptyMap()): ResponseMessage<ListConnectorToolsResponse>
+
+  /**
+   *  Call a tool of a connected service. Reading, and changing what only the user sees, runs at once; sending, sharing,
+   *  inviting, deleting and changing what others see waits for the user.
+   */
+  public suspend fun callConnector(request: CallConnectorRequest, headers: Headers = emptyMap()): ResponseMessage<CallConnectorResponse>
+
+  /**
+   *  The calls of this host's agents that wait for the user.
+   */
+  public suspend fun listConnectorRequests(request: ListConnectorRequestsRequest, headers: Headers = emptyMap()): ResponseMessage<ListConnectorRequestsResponse>
+
+  /**
+   *  Approve or decline a waiting call. The user's device, or the lead of the agent's run when the user turned
+   *  `connectors.leads_approve` on.
+   */
+  public suspend fun decideConnectorRequest(request: DecideConnectorRequestRequest, headers: Headers = emptyMap()): ResponseMessage<DecideConnectorRequestResponse>
+
+  /**
    *  Make a break-glass key for a knowledge host: a key of this host's own, installed on the host by the home, so
    *  `mesh ssh` still gets in when the home or its relay is down.
    */

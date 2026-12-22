@@ -7,6 +7,7 @@ import "agentmesh/v1/ask.proto";
 import "agentmesh/v1/bugs.proto";
 import "agentmesh/v1/chat.proto";
 import "agentmesh/v1/commands.proto";
+import "agentmesh/v1/connectors.proto";
 import "agentmesh/v1/context.proto";
 import "agentmesh/v1/guidance.proto";
 import "agentmesh/v1/knowledge.proto";
@@ -2166,6 +2167,119 @@ service MeshService {
     };
   }
 
+  // The user's connected services (Gmail, Google Calendar, Drive, Docs, Sheets, Slides, Todoist) that agents of every
+  // CLI may use through the daemon, connected or not.
+  rpc ListConnectors(ListConnectorsRequest) returns (ListConnectorsResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_RESEARCHER,
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_READ_ONLY_DEVICE,
+        ACTOR_CLASS_HOST
+      ]
+      cli: "connector"
+      summary: "List the user's connected services (Gmail, Calendar, Drive, Todoist...) agents of any CLI may use"
+    };
+  }
+
+  // Start signing in to an account whose services agents may then use. Only the user's device.
+  rpc ConnectConnector(ConnectConnectorRequest) returns (ConnectConnectorResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_HOST
+      ]
+      write: true
+      cli: "connector-connect"
+      summary: "Sign in to google or todoist so agents may use its services (the user's own terminal or app)"
+    };
+  }
+
+  // Finish a sign-in whose browser runs on another machine, with the address it ended on.
+  rpc FinishConnector(FinishConnectorRequest) returns (FinishConnectorResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_HOST
+      ]
+      write: true
+      cli: "connector-finish"
+      summary: "Finish a sign-in with the address the browser ended on"
+    };
+  }
+
+  // Forget an account's sign-in and withdraw it at the service.
+  rpc DisconnectConnector(DisconnectConnectorRequest) returns (DisconnectConnectorResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_HOST
+      ]
+      write: true
+      cli: "connector-disconnect"
+      summary: "Forget google's or todoist's sign-in"
+    };
+  }
+
+  // A connected service's tools: one line each, or one in full.
+  rpc ListConnectorTools(ListConnectorToolsRequest) returns (ListConnectorToolsResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_RESEARCHER,
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_HOST
+      ]
+      cli: "connector-tools"
+      summary: "List a connected service's tools, or one tool's arguments"
+    };
+  }
+
+  // Call a tool of a connected service. Reading, and changing what only the user sees, runs at once; sending, sharing,
+  // inviting, deleting and changing what others see waits for the user.
+  rpc CallConnector(CallConnectorRequest) returns (CallConnectorResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
+        ACTOR_CLASS_RESEARCHER,
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_HOST
+      ]
+      cli: "connector-call"
+      summary: "Call a tool of a connected service; what others would see waits for the user"
+    };
+  }
+
+  // The calls of this host's agents that wait for the user.
+  rpc ListConnectorRequests(ListConnectorRequestsRequest) returns (ListConnectorRequestsResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_DEVICE
+      ]
+      cli: "connector-requests"
+      summary: "List the sends, shares and other calls that wait for approval"
+    };
+  }
+
+  // Approve or decline a waiting call. The user's device, or the lead of the agent's run when the user turned
+  // `connectors.leads_approve` on.
+  rpc DecideConnectorRequest(DecideConnectorRequestRequest) returns (DecideConnectorRequestResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "connector-approve"
+      summary: "Approve (or --decline) a waiting call: it runs exactly as shown, once"
+    };
+  }
+
   // Make a break-glass key for a knowledge host: a key of this host's own, installed on the host by the home, so
   // `mesh ssh` still gets in when the home or its relay is down.
   rpc AddBreakGlass(AddBreakGlassRequest) returns (AddBreakGlassResponse) {
@@ -3222,6 +3336,7 @@ message SpawnAgentRequest {
   // claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
   // A Claude agent may also name `claude.ai` or one claude.ai connector (`mesh tools` lists them): Claude Code loads
   // the account's connectors together, so any of them loads all of them and the user's other MCP servers.
+  // An agent of any CLI may name a connected service (`mesh connector`): it uses it through `mesh connector call`.
   repeated string mcp = 14;
   // Who runs the review rounds of this worker's PR: "worker", "relay" (the worker runs them as a relay, for a risky PR),
   // "root" (its parent) or "none" (no round: its `done` is not bounced for a PR of its own); empty means the `review.by`

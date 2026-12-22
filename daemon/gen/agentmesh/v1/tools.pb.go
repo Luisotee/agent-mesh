@@ -82,9 +82,13 @@ type ListToolsResponse struct {
 	ClaudeaiConnectors string   `protobuf:"bytes,9,opt,name=claudeai_connectors,json=claudeaiConnectors,proto3" json:"claudeai_connectors,omitempty"`
 	Added              []string `protobuf:"bytes,10,rep,name=added,proto3" json:"added,omitempty"`
 	// The claude.ai connectors the account has (those this machine connected at least once), when they are cut.
-	Connectors    []*ConnectorInfo `protobuf:"bytes,11,rep,name=connectors,proto3" json:"connectors,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Connectors []*ConnectorInfo `protobuf:"bytes,11,rep,name=connectors,proto3" json:"connectors,omitempty"`
+	// The user's connected services this agent uses through `mesh connector call`, whatever its CLI, and the ones
+	// `mesh tools add` still gives it at once.
+	Services        []string `protobuf:"bytes,12,rep,name=services,proto3" json:"services,omitempty"`
+	ServicesAddable []string `protobuf:"bytes,13,rep,name=services_addable,json=servicesAddable,proto3" json:"services_addable,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ListToolsResponse) Reset() {
@@ -194,6 +198,20 @@ func (x *ListToolsResponse) GetConnectors() []*ConnectorInfo {
 	return nil
 }
 
+func (x *ListToolsResponse) GetServices() []string {
+	if x != nil {
+		return x.Services
+	}
+	return nil
+}
+
+func (x *ListToolsResponse) GetServicesAddable() []string {
+	if x != nil {
+		return x.ServicesAddable
+	}
+	return nil
+}
+
 type ConnectorInfo struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// As Claude names it, e.g. "claude.ai Gmail".
@@ -253,7 +271,7 @@ type AddToolsRequest struct {
 	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
 	// An agent id or name; empty defaults to the calling agent (a worker or read-only agent may only add to itself).
 	Agent string `protobuf:"bytes,2,opt,name=agent,proto3" json:"agent,omitempty"`
-	// Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, `claude.ai` or one connector's name (which loads all of them).
+	// Cut items to add back: tools, skills, plugin names, MCP servers, connected services (`mesh connector`, no reopen), `anthropic-skills`, `claude.ai` or one connector's name (which loads all of them).
 	Names []string `protobuf:"bytes,3,rep,name=names,proto3" json:"names,omitempty"`
 	// Optional instruction appended to the post-reopen message telling the agent what to continue with.
 	Next          string `protobuf:"bytes,4,opt,name=next,proto3" json:"next,omitempty"`
@@ -567,7 +585,7 @@ const file_agentmesh_v1_tools_proto_rawDesc = "" +
 	"\n" +
 	"\x18agentmesh/v1/tools.proto\x12\fagentmesh.v1\x1a\x1aagentmesh/v1/options.proto\x1a\x18agentmesh/v1/types.proto\"(\n" +
 	"\x10ListToolsRequest\x12\x14\n" +
-	"\x05agent\x18\x01 \x01(\tR\x05agent\"\xef\x02\n" +
+	"\x05agent\x18\x01 \x01(\tR\x05agent\"\xb6\x03\n" +
 	"\x11ListToolsResponse\x12\x12\n" +
 	"\x04lean\x18\x01 \x01(\bR\x04lean\x12\x14\n" +
 	"\x05tools\x18\x02 \x03(\tR\x05tools\x12\x16\n" +
@@ -583,7 +601,9 @@ const file_agentmesh_v1_tools_proto_rawDesc = "" +
 	" \x03(\tR\x05added\x12;\n" +
 	"\n" +
 	"connectors\x18\v \x03(\v2\x1b.agentmesh.v1.ConnectorInfoR\n" +
-	"connectors\"9\n" +
+	"connectors\x12\x1a\n" +
+	"\bservices\x18\f \x03(\tR\bservices\x12)\n" +
+	"\x10services_addable\x18\r \x03(\tR\x0fservicesAddable\"9\n" +
 	"\rConnectorInfo\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05about\x18\x02 \x01(\tR\x05about\"\x80\x01\n" +

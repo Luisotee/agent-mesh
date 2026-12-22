@@ -271,7 +271,7 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 		return nil, err
 	}
 	// A question that names no tier, model or profile runs on the asker role (`roles.asker.*`), on the CLI named
-	// if any (the user's MCP servers are Claude's); research runs on `roles.researcher.*`.
+	// if any (the user's MCP servers are Claude's, a connected service is any CLI's); research runs on `roles.researcher.*`.
 	kind, model, effort := m.Kind, m.Model, m.Effort
 	account := ""
 	roleForPick := askerRole(m.Question)
@@ -323,7 +323,17 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 		}
 		if m.Tier == "" && m.Model == "" && m.Profile == "" {
 			only := m.Kind
-			if only == "" && len(mcpNames) > 0 {
+			ofClaude := mcpNames // the user's MCP servers and claude.ai connectors; a connected service works on any CLI
+			if research {
+				var services []string
+				if services, ofClaude, err = d.takeServices(ctx, r, v1.AgentRole_AGENT_ROLE_RESEARCHER, mcpNames); err != nil {
+					return nil, err
+				}
+				if len(services) > 0 && !d.trainingAcceptAll(r) {
+					ctx = context.WithValue(ctx, paidOnlyCtxKey{}, true)
+				}
+			}
+			if only == "" && len(ofClaude) > 0 {
 				only = "claude"
 			}
 			family, ferr := d.judgedFamily(r, actor, m)

@@ -59,6 +59,7 @@ public  final class Agent extends
     leadEntry_ = "";
     pinWhy_ = "";
     pinBy_ = "";
+    connectors_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -4474,6 +4475,135 @@ public  final class Agent extends
     checkByteStringIsUtf8(value);
     pinBy_ = value.toStringUtf8();
 
+  }
+
+  public static final int CONNECTORS_FIELD_NUMBER = 73;
+  private com.google.protobuf.Internal.ProtobufList<java.lang.String> connectors_;
+  /**
+   * <pre>
+   * The connected services it was given (`mesh connector`), by service name. A root needs none.
+   * </pre>
+   *
+   * <code>repeated string connectors = 73 [json_name = "connectors"];</code>
+   * @return A list containing the connectors.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.String> getConnectorsList() {
+    return connectors_;
+  }
+  /**
+   * <pre>
+   * The connected services it was given (`mesh connector`), by service name. A root needs none.
+   * </pre>
+   *
+   * <code>repeated string connectors = 73 [json_name = "connectors"];</code>
+   * @return The count of connectors.
+   */
+  @java.lang.Override
+  public int getConnectorsCount() {
+    return connectors_.size();
+  }
+  /**
+   * <pre>
+   * The connected services it was given (`mesh connector`), by service name. A root needs none.
+   * </pre>
+   *
+   * <code>repeated string connectors = 73 [json_name = "connectors"];</code>
+   * @param index The index of the element to return.
+   * @return The connectors at the given index.
+   */
+  @java.lang.Override
+  public java.lang.String getConnectors(int index) {
+    return connectors_.get(index);
+  }
+  /**
+   * <pre>
+   * The connected services it was given (`mesh connector`), by service name. A root needs none.
+   * </pre>
+   *
+   * <code>repeated string connectors = 73 [json_name = "connectors"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the connectors at the given index.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getConnectorsBytes(int index) {
+    return com.google.protobuf.ByteString.copyFromUtf8(
+        connectors_.get(index));
+  }
+  private void ensureConnectorsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<java.lang.String> tmp =
+        connectors_;  if (!tmp.isModifiable()) {
+      connectors_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <pre>
+   * The connected services it was given (`mesh connector`), by service name. A root needs none.
+   * </pre>
+   *
+   * <code>repeated string connectors = 73 [json_name = "connectors"];</code>
+   * @param index The index to set the value at.
+   * @param value The connectors to set.
+   */
+  private void setConnectors(
+      int index, java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureConnectorsIsMutable();
+    connectors_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The connected services it was given (`mesh connector`), by service name. A root needs none.
+   * </pre>
+   *
+   * <code>repeated string connectors = 73 [json_name = "connectors"];</code>
+   * @param value The connectors to add.
+   */
+  private void addConnectors(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureConnectorsIsMutable();
+    connectors_.add(value);
+  }
+  /**
+   * <pre>
+   * The connected services it was given (`mesh connector`), by service name. A root needs none.
+   * </pre>
+   *
+   * <code>repeated string connectors = 73 [json_name = "connectors"];</code>
+   * @param values The connectors to add.
+   */
+  private void addAllConnectors(
+      java.lang.Iterable<java.lang.String> values) {
+    ensureConnectorsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, connectors_);
+  }
+  /**
+   * <pre>
+   * The connected services it was given (`mesh connector`), by service name. A root needs none.
+   * </pre>
+   *
+   * <code>repeated string connectors = 73 [json_name = "connectors"];</code>
+   */
+  private void clearConnectors() {
+    connectors_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The connected services it was given (`mesh connector`), by service name. A root needs none.
+   * </pre>
+   *
+   * <code>repeated string connectors = 73 [json_name = "connectors"];</code>
+   * @param value The bytes of the connectors to add.
+   */
+  private void addConnectorsBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    ensureConnectorsIsMutable();
+    connectors_.add(value.toStringUtf8());
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Agent parseFrom(
@@ -9126,6 +9256,134 @@ public  final class Agent extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The connected services it was given (`mesh connector`), by service name. A root needs none.
+     * </pre>
+     *
+     * <code>repeated string connectors = 73 [json_name = "connectors"];</code>
+     * @return A list containing the connectors.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.String>
+        getConnectorsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getConnectorsList());
+    }
+    /**
+     * <pre>
+     * The connected services it was given (`mesh connector`), by service name. A root needs none.
+     * </pre>
+     *
+     * <code>repeated string connectors = 73 [json_name = "connectors"];</code>
+     * @return The count of connectors.
+     */
+    @java.lang.Override
+    public int getConnectorsCount() {
+      return instance.getConnectorsCount();
+    }
+    /**
+     * <pre>
+     * The connected services it was given (`mesh connector`), by service name. A root needs none.
+     * </pre>
+     *
+     * <code>repeated string connectors = 73 [json_name = "connectors"];</code>
+     * @param index The index of the element to return.
+     * @return The connectors at the given index.
+     */
+    @java.lang.Override
+    public java.lang.String getConnectors(int index) {
+      return instance.getConnectors(index);
+    }
+    /**
+     * <pre>
+     * The connected services it was given (`mesh connector`), by service name. A root needs none.
+     * </pre>
+     *
+     * <code>repeated string connectors = 73 [json_name = "connectors"];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the connectors at the given index.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getConnectorsBytes(int index) {
+      return instance.getConnectorsBytes(index);
+    }
+    /**
+     * <pre>
+     * The connected services it was given (`mesh connector`), by service name. A root needs none.
+     * </pre>
+     *
+     * <code>repeated string connectors = 73 [json_name = "connectors"];</code>
+     * @param index The index to set the value at.
+     * @param value The connectors to set.
+     * @return This builder for chaining.
+     */
+    public Builder setConnectors(
+        int index, java.lang.String value) {
+      copyOnWrite();
+      instance.setConnectors(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The connected services it was given (`mesh connector`), by service name. A root needs none.
+     * </pre>
+     *
+     * <code>repeated string connectors = 73 [json_name = "connectors"];</code>
+     * @param value The connectors to add.
+     * @return This builder for chaining.
+     */
+    public Builder addConnectors(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.addConnectors(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The connected services it was given (`mesh connector`), by service name. A root needs none.
+     * </pre>
+     *
+     * <code>repeated string connectors = 73 [json_name = "connectors"];</code>
+     * @param values The connectors to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllConnectors(
+        java.lang.Iterable<java.lang.String> values) {
+      copyOnWrite();
+      instance.addAllConnectors(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The connected services it was given (`mesh connector`), by service name. A root needs none.
+     * </pre>
+     *
+     * <code>repeated string connectors = 73 [json_name = "connectors"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearConnectors() {
+      copyOnWrite();
+      instance.clearConnectors();
+      return this;
+    }
+    /**
+     * <pre>
+     * The connected services it was given (`mesh connector`), by service name. A root needs none.
+     * </pre>
+     *
+     * <code>repeated string connectors = 73 [json_name = "connectors"];</code>
+     * @param value The bytes of the connectors to add.
+     * @return This builder for chaining.
+     */
+    public Builder addConnectorsBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.addConnectorsBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Agent)
   }
   @java.lang.Override
@@ -9214,9 +9472,10 @@ public  final class Agent extends
             "leadEntry_",
             "pinWhy_",
             "pinBy_",
+            "connectors_",
           };
           java.lang.String info =
-              "\u0000G\u0000\u0001\u0001HG\u0000\u0004\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0000H\u0000\u0001\u0001IH\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
               "\u0004\f\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b\u0208" +
               "\f\u0208\r\u0208\u000e\f\u000f\u0004\u0010\u0208\u0011\u1009\u0000\u0012\u1009\u0001" +
               "\u0013\u0004\u0014\f\u0015\u0208\u0016\u0208\u0017\f\u0018\u0007\u0019\u0007\u001a" +
@@ -9224,7 +9483,7 @@ public  final class Agent extends
               "!\u1009\u0004\"\u1009\u0005#\u0007$\u021a%\u0007&\u0007\'\u0208(\u0004)\u0003*\u0007" +
               "+\u0007,\u0007-\u0208.\u0208/\u02080\u02081\u02082\u02083\u00074\u02085\u02086\u021a" +
               "7\u00078\u02089\u0208:\u0208;\u0208<\u021a>\u0208?\u0004@\u0208A\u0208B\u0208C\u0208" +
-              "D\u0208E\u0007F\u0208G\u0208H\u0208";
+              "D\u0208E\u0007F\u0208G\u0208H\u0208I\u021a";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

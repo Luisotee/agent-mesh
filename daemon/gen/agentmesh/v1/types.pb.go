@@ -1063,7 +1063,9 @@ type Agent struct {
 	PinWhy string `protobuf:"bytes,71,opt,name=pin_why,json=pinWhy,proto3" json:"pin_why,omitempty"`
 	// Who named that CLI or model: the naming agent's name, or "the user" for a device. Empty with `pin_why` when
 	// routing picked.
-	PinBy         string `protobuf:"bytes,72,opt,name=pin_by,json=pinBy,proto3" json:"pin_by,omitempty"`
+	PinBy string `protobuf:"bytes,72,opt,name=pin_by,json=pinBy,proto3" json:"pin_by,omitempty"`
+	// The connected services it was given (`mesh connector`), by service name. A root needs none.
+	Connectors    []string `protobuf:"bytes,73,rep,name=connectors,proto3" json:"connectors,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1593,6 +1595,13 @@ func (x *Agent) GetPinBy() string {
 		return x.PinBy
 	}
 	return ""
+}
+
+func (x *Agent) GetConnectors() []string {
+	if x != nil {
+		return x.Connectors
+	}
+	return nil
 }
 
 // Profile is a named pick beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and
@@ -6470,7 +6479,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"userMerges\x12\x1d\n" +
 	"\n" +
 	"ask_before\x18\x03 \x03(\tR\taskBefore\x12&\n" +
-	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xd1\x12\n" +
+	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xf1\x12\n" +
 	"\x05Agent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x12\n" +
@@ -6559,7 +6568,10 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\n" +
 	"lead_entry\x18F \x01(\tR\tleadEntry\x12\x17\n" +
 	"\apin_why\x18G \x01(\tR\x06pinWhy\x12\x15\n" +
-	"\x06pin_by\x18H \x01(\tR\x05pinByJ\x04\b=\x10>R\x06trials\"\xa8\x03\n" +
+	"\x06pin_by\x18H \x01(\tR\x05pinBy\x12\x1e\n" +
+	"\n" +
+	"connectors\x18I \x03(\tR\n" +
+	"connectorsJ\x04\b=\x10>R\x06trials\"\xa8\x03\n" +
 	"\aProfile\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04note\x18\x02 \x01(\tR\x04note\x12\x12\n" +

@@ -2545,6 +2545,129 @@ public class MeshServiceClient(
 
 
   /**
+   *  The user's connected services (Gmail, Google Calendar, Drive, Docs, Sheets, Slides, Todoist) that agents of every
+   *  CLI may use through the daemon, connected or not.
+   */
+  override suspend fun listConnectors(request: ListConnectorsRequest, headers: Headers): ResponseMessage<ListConnectorsResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/ListConnectors",
+      dev.agentmesh.gen.agentmesh.v1.ListConnectorsRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.ListConnectorsResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Start signing in to an account whose services agents may then use. Only the user's device.
+   */
+  override suspend fun connectConnector(request: ConnectConnectorRequest, headers: Headers): ResponseMessage<ConnectConnectorResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/ConnectConnector",
+      dev.agentmesh.gen.agentmesh.v1.ConnectConnectorRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.ConnectConnectorResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Finish a sign-in whose browser runs on another machine, with the address it ended on.
+   */
+  override suspend fun finishConnector(request: FinishConnectorRequest, headers: Headers): ResponseMessage<FinishConnectorResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/FinishConnector",
+      dev.agentmesh.gen.agentmesh.v1.FinishConnectorRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.FinishConnectorResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Forget an account's sign-in and withdraw it at the service.
+   */
+  override suspend fun disconnectConnector(request: DisconnectConnectorRequest, headers: Headers): ResponseMessage<DisconnectConnectorResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/DisconnectConnector",
+      dev.agentmesh.gen.agentmesh.v1.DisconnectConnectorRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.DisconnectConnectorResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  A connected service's tools: one line each, or one in full.
+   */
+  override suspend fun listConnectorTools(request: ListConnectorToolsRequest, headers: Headers): ResponseMessage<ListConnectorToolsResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/ListConnectorTools",
+      dev.agentmesh.gen.agentmesh.v1.ListConnectorToolsRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.ListConnectorToolsResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Call a tool of a connected service. Reading, and changing what only the user sees, runs at once; sending, sharing,
+   *  inviting, deleting and changing what others see waits for the user.
+   */
+  override suspend fun callConnector(request: CallConnectorRequest, headers: Headers): ResponseMessage<CallConnectorResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/CallConnector",
+      dev.agentmesh.gen.agentmesh.v1.CallConnectorRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.CallConnectorResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  The calls of this host's agents that wait for the user.
+   */
+  override suspend fun listConnectorRequests(request: ListConnectorRequestsRequest, headers: Headers): ResponseMessage<ListConnectorRequestsResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/ListConnectorRequests",
+      dev.agentmesh.gen.agentmesh.v1.ListConnectorRequestsRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.ListConnectorRequestsResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Approve or decline a waiting call. The user's device, or the lead of the agent's run when the user turned
+   *  `connectors.leads_approve` on.
+   */
+  override suspend fun decideConnectorRequest(request: DecideConnectorRequestRequest, headers: Headers): ResponseMessage<DecideConnectorRequestResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/DecideConnectorRequest",
+      dev.agentmesh.gen.agentmesh.v1.DecideConnectorRequestRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.DecideConnectorRequestResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Make a break-glass key for a knowledge host: a key of this host's own, installed on the host by the home, so
    *  `mesh ssh` still gets in when the home or its relay is down.
    */

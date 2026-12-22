@@ -190,7 +190,7 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
                 val st = status
                 val where = if (st != null && !st.isHome && st.home.isNotEmpty()) " Stored on ${st.home}; edits go there." else ""
                 Text(
-                    "What your agents are told of your servers, and the secrets they may use but never read.$where",
+                    "What your agents are told of your servers, the services they may use for you, and the secrets they may use but never read.$where",
                     Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -200,6 +200,7 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
             if (error.isNotEmpty()) item(key = "error") {
                 Text(error, Modifier.padding(16.dp).testTag("knowledge-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
+            item(key = "services") { ServicesSection(runtime, canAct) }
             if (!loaded) {
                 if (error.isEmpty()) item(key = "loading") { SkeletonLines("Reading the knowledge", Modifier.padding(16.dp), lines = 4) }
             } else if (error.isEmpty()) {

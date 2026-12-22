@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentmesh/v1/tools.proto.
  */
 export const file_agentmesh_v1_tools: GenFile = /*@__PURE__*/
-  fileDesc("ChhhZ2VudG1lc2gvdjEvdG9vbHMucHJvdG8SDGFnZW50bWVzaC52MSIhChBMaXN0VG9vbHNSZXF1ZXN0Eg0KBWFnZW50GAEgASgJIv4BChFMaXN0VG9vbHNSZXNwb25zZRIMCgRsZWFuGAEgASgIEg0KBXRvb2xzGAIgAygJEg4KBnNraWxscxgDIAMoCRIPCgdwbHVnaW5zGAQgAygJEhcKD2NsYXVkZWFpX3NraWxscxgFIAEoCRIQCghtY3BfbW9kZRgGIAEoCRISCgptY3BfbG9hZGVkGAcgAygJEg8KB21jcF9jdXQYCCADKAkSGwoTY2xhdWRlYWlfY29ubmVjdG9ycxgJIAEoCRINCgVhZGRlZBgKIAMoCRIvCgpjb25uZWN0b3JzGAsgAygLMhsuYWdlbnRtZXNoLnYxLkNvbm5lY3RvckluZm8iLAoNQ29ubmVjdG9ySW5mbxIMCgRuYW1lGAEgASgJEg0KBWFib3V0GAIgASgJImYKD0FkZFRvb2xzUmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEg0KBWFnZW50GAIgASgJEg0KBW5hbWVzGAMgAygJEgwKBG5leHQYBCABKAkiegoQQWRkVG9vbHNSZXNwb25zZRIiCgVhZ2VudBgBIAEoCzITLmFnZW50bWVzaC52MS5BZ2VudBIkCgZyZW9wZW4YAiABKAsyFC5hZ2VudG1lc2gudjEuUmVvcGVuEg0KBWFkZGVkGAMgAygJEg0KBW5vdGVzGAQgAygJIi8KFUxpc3RNQ1BTZXJ2ZXJzUmVxdWVzdBIWCgRyZXBvGAEgASgJQgiYtRgBoLUYASJvCg1NQ1BTZXJ2ZXJJbmZvEgwKBG5hbWUYASABKAkSDQoFc2NvcGUYAiABKAkSDQoFYWJvdXQYAyABKAkSDgoGYWx3YXlzGAQgASgIEhEKCWV4Y2x1c2l2ZRgFIAEoCBIPCgdoZWxkX2J5GAYgASgJIkYKFkxpc3RNQ1BTZXJ2ZXJzUmVzcG9uc2USLAoHc2VydmVycxgBIAMoCzIbLmFnZW50bWVzaC52MS5NQ1BTZXJ2ZXJJbmZvYgZwcm90bzM", [file_agentmesh_v1_options, file_agentmesh_v1_types]);
+  fileDesc("ChhhZ2VudG1lc2gvdjEvdG9vbHMucHJvdG8SDGFnZW50bWVzaC52MSIhChBMaXN0VG9vbHNSZXF1ZXN0Eg0KBWFnZW50GAEgASgJIqoCChFMaXN0VG9vbHNSZXNwb25zZRIMCgRsZWFuGAEgASgIEg0KBXRvb2xzGAIgAygJEg4KBnNraWxscxgDIAMoCRIPCgdwbHVnaW5zGAQgAygJEhcKD2NsYXVkZWFpX3NraWxscxgFIAEoCRIQCghtY3BfbW9kZRgGIAEoCRISCgptY3BfbG9hZGVkGAcgAygJEg8KB21jcF9jdXQYCCADKAkSGwoTY2xhdWRlYWlfY29ubmVjdG9ycxgJIAEoCRINCgVhZGRlZBgKIAMoCRIvCgpjb25uZWN0b3JzGAsgAygLMhsuYWdlbnRtZXNoLnYxLkNvbm5lY3RvckluZm8SEAoIc2VydmljZXMYDCADKAkSGAoQc2VydmljZXNfYWRkYWJsZRgNIAMoCSIsCg1Db25uZWN0b3JJbmZvEgwKBG5hbWUYASABKAkSDQoFYWJvdXQYAiABKAkiZgoPQWRkVG9vbHNSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDQoFYWdlbnQYAiABKAkSDQoFbmFtZXMYAyADKAkSDAoEbmV4dBgEIAEoCSJ6ChBBZGRUb29sc1Jlc3BvbnNlEiIKBWFnZW50GAEgASgLMhMuYWdlbnRtZXNoLnYxLkFnZW50EiQKBnJlb3BlbhgCIAEoCzIULmFnZW50bWVzaC52MS5SZW9wZW4SDQoFYWRkZWQYAyADKAkSDQoFbm90ZXMYBCADKAkiLwoVTGlzdE1DUFNlcnZlcnNSZXF1ZXN0EhYKBHJlcG8YASABKAlCCJi1GAGgtRgBIm8KDU1DUFNlcnZlckluZm8SDAoEbmFtZRgBIAEoCRINCgVzY29wZRgCIAEoCRINCgVhYm91dBgDIAEoCRIOCgZhbHdheXMYBCABKAgSEQoJZXhjbHVzaXZlGAUgASgIEg8KB2hlbGRfYnkYBiABKAkiRgoWTGlzdE1DUFNlcnZlcnNSZXNwb25zZRIsCgdzZXJ2ZXJzGAEgAygLMhsuYWdlbnRtZXNoLnYxLk1DUFNlcnZlckluZm9iBnByb3RvMw", [file_agentmesh_v1_options, file_agentmesh_v1_types]);
 
 /**
  * @generated from message agentmesh.v1.ListToolsRequest
@@ -100,6 +100,19 @@ export type ListToolsResponse = Message<"agentmesh.v1.ListToolsResponse"> & {
    * @generated from field: repeated agentmesh.v1.ConnectorInfo connectors = 11;
    */
   connectors: ConnectorInfo[];
+
+  /**
+   * The user's connected services this agent uses through `mesh connector call`, whatever its CLI, and the ones
+   * `mesh tools add` still gives it at once.
+   *
+   * @generated from field: repeated string services = 12;
+   */
+  services: string[];
+
+  /**
+   * @generated from field: repeated string services_addable = 13;
+   */
+  servicesAddable: string[];
 };
 
 /**
@@ -152,7 +165,7 @@ export type AddToolsRequest = Message<"agentmesh.v1.AddToolsRequest"> & {
   agent: string;
 
   /**
-   * Cut items to add back: tools, skills, plugin names, MCP servers, `anthropic-skills`, `claude.ai` or one connector's name (which loads all of them).
+   * Cut items to add back: tools, skills, plugin names, MCP servers, connected services (`mesh connector`, no reopen), `anthropic-skills`, `claude.ai` or one connector's name (which loads all of them).
    *
    * @generated from field: repeated string names = 3;
    */

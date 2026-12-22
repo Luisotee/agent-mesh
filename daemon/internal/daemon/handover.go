@@ -405,6 +405,7 @@ func (d *Daemon) spawnSuccessor(ctx context.Context, pred *v1.Agent, req *v1.Spa
 	if d.carryToSuccessor(ctx, d.store.Read(ctx), pred, req) && inheritTabs {
 		req.Task += d.inheritedTabsNote(d.store.Read(ctx), pred)
 	}
+	req.Mcp = append(req.Mcp, d.stillConnected(d.store.Read(ctx), pred.Connectors)...) // the user's services it was given
 	res, err := d.SpawnAgent(context.WithValue(ctx, successorCtxKey{}, true), connect.NewRequest(req))
 	if err != nil {
 		return nil, err

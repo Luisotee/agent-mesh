@@ -344,6 +344,9 @@ func (d *Daemon) wasTold(r store.Reader, a *v1.Agent) bool {
 // told of the user's knowledge keeps off free models.
 const privateHolderListed = "knowledge"
 
+// servicesListed is the same for an agent started with the user's connected services (connectors.go).
+const servicesListed = "connected services"
+
 // freeOffAgent is freeOffFor for an agent that exists: its repo's listing, or, when a paid OpenCode agent read
 // the knowledge store, the knowledge reason. Only OpenCode has free models.
 func (d *Daemon) freeOffAgent(r store.Reader, a *v1.Agent) string {
@@ -376,6 +379,9 @@ func freeCause(repo, listed string) string {
 	if repo == "" {
 		repo = "this agent"
 	}
+	if listed == servicesListed {
+		return "the agent gets the user's connected services (their mail, calendar or files), which a free model may keep or train on: it may have them when `models.training` is `accept_all`"
+	}
 	if listed == privateHolderListed {
 		return repo + " read the user's knowledge (a note about their servers, a host's details, a stored secret or key), and what a paid model read must not reach a free model, which may keep or train on prompts"
 	}
@@ -384,6 +390,9 @@ func freeCause(repo, listed string) string {
 
 // freeLift says how to lift the refusal freeCause words.
 func freeLift(listed string) string {
+	if listed == servicesListed {
+		return "set `models.training` to `accept_all` if you accept that"
+	}
 	if listed == privateHolderListed {
 		return "start a new agent on that model (this one keeps its conversation, so it stays on a paid model)"
 	}
@@ -414,6 +423,39 @@ const toolsPointerMax = 12
 // an agent told to read the user's email has to know a Gmail connector exists. Empty for another CLI, a launch that
 // isn't lean, or when none is cut (names only: never a config value).
 func (d *Daemon) toolsPointer(r store.Reader, a *v1.Agent) string {
+	return d.servicesPointer(r, a) + d.cutPointer(r, a)
+}
+
+// servicesPointer tells an agent of any CLI of the user's connected services: one line, and nothing at all on a host
+// that has none connected or for an agent that may not use them.
+func (d *Daemon) servicesPointer(r store.Reader, a *v1.Agent) string {
+	if !d.connectorHolder(r, a) {
+		return ""
+	}
+	var on, off []string
+	for _, c := range d.connectedServices(r) {
+		if connectorGranted(a, c.Service) {
+			on = append(on, c.Service)
+		} else {
+			off = append(off, c.Service)
+		}
+	}
+	const how = " (`mesh connector tools <service>` lists what each can do, `mesh connector call <service> <tool> --args '{…}'` does it; what others would see waits for the user)"
+	switch {
+	case a.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER && len(on) == 0, len(on)+len(off) == 0:
+		return ""
+	case a.Role == v1.AgentRole_AGENT_ROLE_ROOT:
+		return " SERVICES: you can use the user's " + strings.Join(on, ", ") + how + ". A worker of any CLI gets one with `mesh spawn --mcp <service>`, or turns it on itself."
+	case len(off) == 0 || a.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER:
+		return " SERVICES: you can use the user's " + strings.Join(on, ", ") + how + "."
+	case len(on) == 0:
+		return " SERVICES: if your task needs the user's " + strings.Join(off, ", ") + ", turn one on at once with `mesh tools add <service>`" + how + "."
+	}
+	return " SERVICES: you can use the user's " + strings.Join(on, ", ") + how + "; `mesh tools add <service>` turns on " + strings.Join(off, ", ") + "."
+}
+
+// cutPointer is toolsPointer for what a lean Claude agent's session was cut of.
+func (d *Daemon) cutPointer(r store.Reader, a *v1.Agent) string {
 	if a.Kind != claude.Kind {
 		return ""
 	}
@@ -489,6 +531,9 @@ func (d *Daemon) knowledgeBriefLines(ctx context.Context, r store.Reader, root *
 	out := []string{"user's guidance: their preferences (the `all` scope) and this project's notes are in your context from the session's start (`mesh guidance` shows them again); record guidance only for a lasting preference the user stated themselves about how agents should work, never in your CLI's own memory (only it reads that; Claude Code's memory prompt does not apply here) — PROTOCOL rule 13 is the test, when unsure do not record"}
 	if line := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(d.workersCutLine(r, root)), "TOOLS:")); line != "" {
 		out = append(out, "tools: "+line)
+	}
+	if line := strings.TrimSpace(strings.TrimPrefix(d.servicesPointer(r, root), " SERVICES:")); line != "" {
+		out = append(out, "connected services: "+line)
 	}
 	if d.knowledgeHolder(r, root) && d.hasKnowledgeStore(r) {
 		d.markTold(r, root)

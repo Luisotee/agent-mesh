@@ -92,9 +92,15 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 	// out.Why is the walk's own reasons (a CLI or model passed over), not the catalog's skip notes before it.
 	walkWhy := func(l []string) []string { return l[len(notes):] }
 	var peak peakChoice
+	// An ask that is given the user's connected services takes no free model, unless the user accepts training on all.
+	tooFree := func(k, m string) bool { return ctx.Value(paidOnlyCtxKey{}) != nil && d.freeModel(k, m) }
 	try := func(k, m, cellEffort string) (string, string, string, bool) {
 		if reason := skip[k]; reason != "" {
 			why = append(why, k+": "+reason)
+			return "", "", "", false
+		}
+		if tooFree(k, m) {
+			why = append(why, k+": "+m+" is free: "+freeCause(repo, servicesListed))
 			return "", "", "", false
 		}
 		if ok, note := d.kindAvailableJob(r, k, "", repo, d.freeOffFor(r, k, repo), effortJob, ""); !ok {
@@ -141,7 +147,7 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 			if c.CLI == webappPickCLI {
 				return false
 			}
-			if skip[c.CLI] != "" {
+			if skip[c.CLI] != "" || tooFree(c.CLI, c.Model) {
 				return true
 			}
 			if off, _ := d.kindFiltered(r, c.CLI, askJob); off && only == "" {

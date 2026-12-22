@@ -363,18 +363,31 @@ func (d *Daemon) ListTools(ctx context.Context, req *connect.Request[v1.ListTool
 	if err := canAccessTools(actor, a, false); err != nil {
 		return nil, err
 	}
+	// The user's connected services, which every CLI uses the same way (connectors.go).
+	var services, addable []string
+	if d.connectorHolder(r, a) {
+		for _, c := range d.connectedServices(r) {
+			if connectorGranted(a, c.Service) {
+				services = append(services, c.Service)
+			} else if a.Role != v1.AgentRole_AGENT_ROLE_RESEARCHER || actor.Id != a.Id {
+				addable = append(addable, c.Service)
+			}
+		}
+	}
 	if a.Kind != claude.Kind {
+		out := &v1.ListToolsResponse{McpMode: claude.MCPNone} // a CLI that takes no MCP servers from the mesh
 		if mcpTrimKind(a.Kind) {
-			out, err := d.mcpToolsResponse(r, a)
-			if err != nil {
+			if out, err = d.mcpToolsResponse(r, a); err != nil {
 				return nil, err
 			}
 			if d.barredSelfTools(r, actor, a) {
 				out.McpCut = nil // a fenced/guest session does not enumerate the user's cut servers
 			}
-			return connect.NewResponse(out), nil
+		} else if len(services)+len(addable) == 0 {
+			return nil, notLeanKind(a)
 		}
-		return nil, notLeanKind(a)
+		out.Services, out.ServicesAddable = services, addable
+		return connect.NewResponse(out), nil
 	}
 	out, err := d.leanCut(ctx, r, a, d.agentEnvR(r, a, ""))
 	if err != nil {
@@ -383,6 +396,7 @@ func (d *Daemon) ListTools(ctx context.Context, req *connect.Request[v1.ListTool
 	if d.barredSelfTools(r, actor, a) {
 		out.McpCut = nil
 	}
+	out.Services, out.ServicesAddable = services, addable
 	return connect.NewResponse(out), nil
 }
 
@@ -435,6 +449,18 @@ func (d *Daemon) AddTools(ctx context.Context, req *connect.Request[v1.AddToolsR
 	if d.barredSelfTools(r0, actor, a0) {
 		return nil, barredSelfToolsMsg(a0)
 	}
+	services, names, err := d.takeServices(ctx, r0, a0.Role, names)
+	if err != nil {
+		return nil, err
+	}
+	if len(services) > 0 {
+		if !d.connectorHolder(r0, a0) {
+			return nil, denied("%s may not use the user's connected services (a free model may when `models.training` is `accept_all`)", a0.Name)
+		}
+		if len(names) == 0 {
+			return d.grantServices(ctx, m, a0, services)
+		}
+	}
 	if a0.Kind == claude.Kind && !d.leanForRole(r0, a0.Role) { // another CLI is refused below, as before
 		if a0.Role == v1.AgentRole_AGENT_ROLE_ROOT && d.leanSetting(r0) {
 			return nil, failedPrecondition("a root starts with everything (claude.lean_roots is off): there is nothing to add")
@@ -456,6 +482,10 @@ func (d *Daemon) AddTools(ctx context.Context, req *connect.Request[v1.AddToolsR
 		}
 		if d.barredSelfTools(tx.Reader, tx.Actor, a) {
 			return barredSelfToolsMsg(a)
+		}
+		a.Connectors = dedupe(append(a.Connectors, services...))
+		if len(services) > 0 {
+			out.Notes = append(out.Notes, servicesNote(services))
 		}
 		if a.Kind != claude.Kind {
 			// A non-Claude session has no lean tool list, but an MCP server its launch cut can be added back
@@ -630,6 +660,53 @@ func (d *Daemon) AddTools(ctx context.Context, req *connect.Request[v1.AddToolsR
 		return nil, err
 	}
 	d.deliverSoon(out.Agent.Id)
+	out.Agent = d.view(out.Agent)
+	return connect.NewResponse(out), nil
+}
+
+// servicesNote says how an agent uses the services it was given.
+func servicesNote(services []string) string {
+	return strings.Join(services, ", ") + ": on now, with no reopen. `mesh connector tools " + services[0] + "` lists what it can do; `mesh connector call` does it"
+}
+
+// grantServices gives an agent connected services alone: nothing of its launch changes, so it goes on at once.
+func (d *Daemon) grantServices(ctx context.Context, m *v1.AddToolsRequest, a0 *v1.Agent, services []string) (*connect.Response[v1.AddToolsResponse], error) {
+	mu := d.agentLock(a0.Id)
+	mu.Lock()
+	defer mu.Unlock()
+	out := &v1.AddToolsResponse{}
+	told := false
+	_, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceAddToolsProcedure, out, func(tx *store.Tx) error {
+		a, err := tx.GetAgent(a0.Id)
+		if err != nil {
+			return err
+		}
+		if err := canAccessTools(tx.Actor, a, true); err != nil {
+			return err
+		}
+		a.Connectors = dedupe(append(a.Connectors, services...))
+		if err := tx.PutAgent(a); err != nil {
+			return err
+		}
+		if tx.Actor.GetId() != a.Id && !stopped(a) {
+			told = true
+			body := "You were given " + servicesNote(services) + "."
+			if next := strings.TrimSpace(m.Next); next != "" {
+				body += " " + next
+			}
+			if _, err := tellTx(tx, a, body); err != nil {
+				return err
+			}
+		}
+		out.Agent, out.Added, out.Notes = a, services, []string{servicesNote(services)}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if told {
+		d.deliverSoon(a0.Id)
+	}
 	out.Agent = d.view(out.Agent)
 	return connect.NewResponse(out), nil
 }

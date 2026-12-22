@@ -68,6 +68,7 @@ Each line links to its doc.
 - **Preferences said once** reach every agent on every CLI, free models included: [guidance](docs/guide.md#say-it-once-your-preferences-reach-every-agent).
 
 **Servers and machines**
+- **Your mail, calendar, files and tasks.** Connect Google and Todoist once and agents on every CLI can use them; sending, sharing and deleting wait for your yes: [connected services](docs/configuration.md#connected-services).
 - **Servers managed for you.** Hosts, notes and sealed secrets in one knowledge store; `mesh ssh` signs without agents seeing a key; `/server-audit` fixes you approve by number: [servers](docs/guide.md#the-ones-that-work-on-their-own).
 - **More than one machine.** Pair hosts and phones over a relay or Tailscale; a run starts workers on another host and lends them the knowledge store by lease: [machines](docs/guide.md#more-than-one-machine).
 - **Works the moment you install.** A hosted relay carries phones, desktop and web with no server of yours: encrypted, nothing stored ([privacy](docs/relay-privacy.md); or [self-host](docs/self-hosting.md) it).

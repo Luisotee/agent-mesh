@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Chip, Chips } from '@/components/ui/chip'
 import { ConfirmDialog } from '@/components/ui/confirm'
 import { GuidanceEditor } from '@/components/guidance-editor'
+import { ServicesPanel } from '@/components/services-panel'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Input, Textarea } from '@/components/ui/input'
 import { Field } from '@/components/ui/label'
@@ -115,12 +116,13 @@ export function KnowledgePanel({ host }: { host: HostRuntime }) {
       <div className="rounded-lg border bg-card px-4 py-3 text-xs text-muted-foreground">
         <p className="text-[13px] font-semibold text-foreground">Knowledge and secrets</p>
         <p className="mt-1">
-          What your agents are told of your servers, and the secrets they may use but never read.{' '}
+          What your agents are told of your servers, the services they may use for you, and the secrets they may use but never read.{' '}
           {status && !status.isHome && status.home && <>Stored on <strong>{status.home}</strong>; edits go there.</>}
         </p>
         {status?.reason && <p className="mt-1 text-state-needs">{status.reason}</p>}
         {error && <p role="alert" className="mt-1 text-destructive">{error}</p>}
       </div>
+      <ServicesPanel host={host} readOnly={readOnly} />
       {!loaded && !error && <SkeletonLines label="Reading the knowledge" lines={4} />}
       {loaded && !error && (
         <>

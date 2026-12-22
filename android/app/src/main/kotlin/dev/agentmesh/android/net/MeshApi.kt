@@ -50,6 +50,14 @@ import dev.agentmesh.gen.agentmesh.v1.KnowledgeOwner
 import dev.agentmesh.gen.agentmesh.v1.ListKnowledgeRequest
 import dev.agentmesh.gen.agentmesh.v1.ListKnowledgeResponse
 import dev.agentmesh.gen.agentmesh.v1.ListSecretsRequest
+import dev.agentmesh.gen.agentmesh.v1.ConnectConnectorRequest
+import dev.agentmesh.gen.agentmesh.v1.Connector
+import dev.agentmesh.gen.agentmesh.v1.ConnectorRequest
+import dev.agentmesh.gen.agentmesh.v1.DecideConnectorRequestRequest
+import dev.agentmesh.gen.agentmesh.v1.DisconnectConnectorRequest
+import dev.agentmesh.gen.agentmesh.v1.FinishConnectorRequest
+import dev.agentmesh.gen.agentmesh.v1.ListConnectorRequestsRequest
+import dev.agentmesh.gen.agentmesh.v1.ListConnectorsRequest
 import dev.agentmesh.gen.agentmesh.v1.SecretInfo
 import dev.agentmesh.gen.agentmesh.v1.SecretUseRequest
 import dev.agentmesh.gen.agentmesh.v1.DecideSecretUseRequest
@@ -191,7 +199,7 @@ val UI_ACTIONS = listOf(
     "listPrompts", "withdrawPrompt", "sendPromptAnyway", "interruptAgent", "openShell", "listShells", "closeShell",
     "listAccounts", "addAccount", "updateAccount", "removeAccount", "loginAccount", "setAccountKey",
     "setMode", "listBacklog", "removeBacklogItem", "requestBacklogStart", "listPlugins", "installPlugin", "removePlugin", "resumeAgent",
-    "listKnowledge", "setKnowledgeHost", "setKnowledgeHostOwner", "deleteKnowledgeHost", "setKnowledgeNote", "deleteKnowledgeNote", "listSecrets", "setSecret", "deleteSecret", "setSecretPolicy", "decideSecretUse", "revokeSecretGrant", "getGuidance", "guidanceLog", "setGuidance", "revertGuidance",
+    "listKnowledge", "setKnowledgeHost", "setKnowledgeHostOwner", "deleteKnowledgeHost", "setKnowledgeNote", "deleteKnowledgeNote", "listSecrets", "setSecret", "deleteSecret", "setSecretPolicy", "decideSecretUse", "revokeSecretGrant", "listConnectors", "connectConnector", "finishConnector", "disconnectConnector", "listConnectorRequests", "decideConnectorRequest", "getGuidance", "guidanceLog", "setGuidance", "revertGuidance",
 )
 
 /** What a terminal stream delivers: frames, then how it ended. */
@@ -507,6 +515,24 @@ interface MeshApi {
 
     /** Revokes one approved (program, host, dir) pair of a secret, on the home host. */
     suspend fun revokeSecretGrant(name: String, grant: SecretGrant) {}
+
+    /** The user's connected services: which accounts are signed in, never a sign-in. */
+    suspend fun listConnectors(): List<Connector> = emptyList()
+
+    /** Starts a sign-in: its id, and the page to open. */
+    suspend fun connectConnector(provider: String, clientId: String, clientSecret: String): Pair<String, String> = "" to ""
+
+    /** Finishes a sign-in with the address its browser ended on. */
+    suspend fun finishConnector(id: String, url: String) {}
+
+    /** Forgets an account; returns what the user should know. */
+    suspend fun disconnectConnector(provider: String): String = ""
+
+    /** The calls of this host's agents that wait for the user. */
+    suspend fun listConnectorRequests(): List<ConnectorRequest> = emptyList()
+
+    /** Makes a waiting call, once, or drops it; [forAgent] also lets its agent keep changing that one shared file. */
+    suspend fun decideConnectorRequest(id: String, decline: Boolean = false, forAgent: Boolean = false): String = ""
 
     /** Every scope of the user's guidance (the user only): `all`, `group:<name>`, `repo:<key>`. */
     suspend fun listGuidance(): List<GuidanceNote> = emptyList()
@@ -937,6 +963,25 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
         else b.setProgram(grant.program).setDir(grant.dir)
         service.revokeSecretGrant(b.build()).ok()
     }
+
+    override suspend fun listConnectors(): List<Connector> = service.listConnectors(ListConnectorsRequest.getDefaultInstance()).ok().connectorsList
+
+    override suspend fun connectConnector(provider: String, clientId: String, clientSecret: String): Pair<String, String> {
+        val r = service.connectConnector(ConnectConnectorRequest.newBuilder().setMeta(newMeta()).setProvider(provider).setClientId(clientId).setClientSecret(clientSecret).build()).ok()
+        return r.id to r.url
+    }
+
+    override suspend fun finishConnector(id: String, url: String) {
+        service.finishConnector(FinishConnectorRequest.newBuilder().setMeta(newMeta()).setId(id).setUrl(url).build()).ok()
+    }
+
+    override suspend fun disconnectConnector(provider: String): String =
+        service.disconnectConnector(DisconnectConnectorRequest.newBuilder().setMeta(newMeta()).setProvider(provider).build()).ok().note
+
+    override suspend fun listConnectorRequests(): List<ConnectorRequest> = service.listConnectorRequests(ListConnectorRequestsRequest.getDefaultInstance()).ok().requestsList
+
+    override suspend fun decideConnectorRequest(id: String, decline: Boolean, forAgent: Boolean): String =
+        service.decideConnectorRequest(DecideConnectorRequestRequest.newBuilder().setMeta(newMeta()).setId(id).setDecline(decline).setForAgent(forAgent).build()).ok().note
 
     override suspend fun listGuidance(): List<GuidanceNote> = service.getGuidance(GetGuidanceRequest.newBuilder().setList(true).build()).ok().notesList
 

@@ -110,7 +110,7 @@ const (
 
 // commandGroups are the commands whose first argument may name a subcommand, `mesh tools add` for the action
 // `tools-add`. Any other command keeps its words as arguments, so `mesh stop run` is not `stop-run`.
-var commandGroups = map[string]bool{"tools": true, "schedule": true, "plugin": true, "host": true, "knowledge": true, "bug": true, "feature": true, "secret": true, "guidance": true, "break-glass": true, "defaults": true, "account": true}
+var commandGroups = map[string]bool{"tools": true, "schedule": true, "plugin": true, "host": true, "knowledge": true, "bug": true, "feature": true, "secret": true, "guidance": true, "break-glass": true, "defaults": true, "account": true, "connector": true}
 
 // spoken is how a user types an action's name: `tools add` for `tools-add`.
 func spoken(cli string) string {
@@ -179,6 +179,11 @@ func Main(args []string, env Env, hand map[string]func(Env, []string) int) int {
 	}
 	if code, ok := secretHand(env, *state, rest); ok {
 		return code
+	}
+	rest, err := connectorArgs(env, rest)
+	if err != nil {
+		fmt.Fprintln(env.Stderr, "mesh connector connect:", err)
+		return ExitUsage
 	}
 	reg, err := registry.Mesh()
 	if err != nil {
@@ -278,6 +283,9 @@ func Main(args []string, env Env, hand map[string]func(Env, []string) int) int {
 	if err := call(context.Background(), conn, env, a, req, cmd.format == "text"); err != nil {
 		fmt.Fprintf(termSafe{env.Stderr}, "mesh %s: %v\n", spoken(a.CLI), err)
 		return ExitError
+	}
+	if a.CLI == "connector-call" {
+		connectorNotice(env)
 	}
 	return ExitOK
 }
