@@ -865,6 +865,7 @@ public  final class SpawnAgentRequest extends
    * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
    * A Claude agent may also name `claude.ai` or one claude.ai connector (`mesh tools` lists them): Claude Code loads
    * the account's connectors together, so any of them loads all of them and the user's other MCP servers.
+   * An agent of any CLI may name a connected service (`mesh connector`): it uses it through `mesh connector call`.
    * </pre>
    *
    * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -881,6 +882,7 @@ public  final class SpawnAgentRequest extends
    * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
    * A Claude agent may also name `claude.ai` or one claude.ai connector (`mesh tools` lists them): Claude Code loads
    * the account's connectors together, so any of them loads all of them and the user's other MCP servers.
+   * An agent of any CLI may name a connected service (`mesh connector`): it uses it through `mesh connector call`.
    * </pre>
    *
    * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -897,6 +899,7 @@ public  final class SpawnAgentRequest extends
    * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
    * A Claude agent may also name `claude.ai` or one claude.ai connector (`mesh tools` lists them): Claude Code loads
    * the account's connectors together, so any of them loads all of them and the user's other MCP servers.
+   * An agent of any CLI may name a connected service (`mesh connector`): it uses it through `mesh connector call`.
    * </pre>
    *
    * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -914,6 +917,7 @@ public  final class SpawnAgentRequest extends
    * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
    * A Claude agent may also name `claude.ai` or one claude.ai connector (`mesh tools` lists them): Claude Code loads
    * the account's connectors together, so any of them loads all of them and the user's other MCP servers.
+   * An agent of any CLI may name a connected service (`mesh connector`): it uses it through `mesh connector call`.
    * </pre>
    *
    * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -940,6 +944,7 @@ public  final class SpawnAgentRequest extends
    * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
    * A Claude agent may also name `claude.ai` or one claude.ai connector (`mesh tools` lists them): Claude Code loads
    * the account's connectors together, so any of them loads all of them and the user's other MCP servers.
+   * An agent of any CLI may name a connected service (`mesh connector`): it uses it through `mesh connector call`.
    * </pre>
    *
    * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -959,6 +964,7 @@ public  final class SpawnAgentRequest extends
    * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
    * A Claude agent may also name `claude.ai` or one claude.ai connector (`mesh tools` lists them): Claude Code loads
    * the account's connectors together, so any of them loads all of them and the user's other MCP servers.
+   * An agent of any CLI may name a connected service (`mesh connector`): it uses it through `mesh connector call`.
    * </pre>
    *
    * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -977,6 +983,7 @@ public  final class SpawnAgentRequest extends
    * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
    * A Claude agent may also name `claude.ai` or one claude.ai connector (`mesh tools` lists them): Claude Code loads
    * the account's connectors together, so any of them loads all of them and the user's other MCP servers.
+   * An agent of any CLI may name a connected service (`mesh connector`): it uses it through `mesh connector call`.
    * </pre>
    *
    * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -995,6 +1002,7 @@ public  final class SpawnAgentRequest extends
    * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
    * A Claude agent may also name `claude.ai` or one claude.ai connector (`mesh tools` lists them): Claude Code loads
    * the account's connectors together, so any of them loads all of them and the user's other MCP servers.
+   * An agent of any CLI may name a connected service (`mesh connector`): it uses it through `mesh connector call`.
    * </pre>
    *
    * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -1009,6 +1017,7 @@ public  final class SpawnAgentRequest extends
    * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
    * A Claude agent may also name `claude.ai` or one claude.ai connector (`mesh tools` lists them): Claude Code loads
    * the account's connectors together, so any of them loads all of them and the user's other MCP servers.
+   * An agent of any CLI may name a connected service (`mesh connector`): it uses it through `mesh connector call`.
    * </pre>
    *
    * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -3102,6 +3111,7 @@ public  final class SpawnAgentRequest extends
      * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
      * A Claude agent may also name `claude.ai` or one claude.ai connector (`mesh tools` lists them): Claude Code loads
      * the account's connectors together, so any of them loads all of them and the user's other MCP servers.
+     * An agent of any CLI may name a connected service (`mesh connector`): it uses it through `mesh connector call`.
      * </pre>
      *
      * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -3120,6 +3130,7 @@ public  final class SpawnAgentRequest extends
      * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
      * A Claude agent may also name `claude.ai` or one claude.ai connector (`mesh tools` lists them): Claude Code loads
      * the account's connectors together, so any of them loads all of them and the user's other MCP servers.
+     * An agent of any CLI may name a connected service (`mesh connector`): it uses it through `mesh connector call`.
      * </pre>
      *
      * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -3136,6 +3147,7 @@ public  final class SpawnAgentRequest extends
      * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
      * A Claude agent may also name `claude.ai` or one claude.ai connector (`mesh tools` lists them): Claude Code loads
      * the account's connectors together, so any of them loads all of them and the user's other MCP servers.
+     * An agent of any CLI may name a connected service (`mesh connector`): it uses it through `mesh connector call`.
      * </pre>
      *
      * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -3153,6 +3165,7 @@ public  final class SpawnAgentRequest extends
      * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
      * A Claude agent may also name `claude.ai` or one claude.ai connector (`mesh tools` lists them): Claude Code loads
      * the account's connectors together, so any of them loads all of them and the user's other MCP servers.
+     * An agent of any CLI may name a connected service (`mesh connector`): it uses it through `mesh connector call`.
      * </pre>
      *
      * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -3171,6 +3184,7 @@ public  final class SpawnAgentRequest extends
      * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
      * A Claude agent may also name `claude.ai` or one claude.ai connector (`mesh tools` lists them): Claude Code loads
      * the account's connectors together, so any of them loads all of them and the user's other MCP servers.
+     * An agent of any CLI may name a connected service (`mesh connector`): it uses it through `mesh connector call`.
      * </pre>
      *
      * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -3191,6 +3205,7 @@ public  final class SpawnAgentRequest extends
      * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
      * A Claude agent may also name `claude.ai` or one claude.ai connector (`mesh tools` lists them): Claude Code loads
      * the account's connectors together, so any of them loads all of them and the user's other MCP servers.
+     * An agent of any CLI may name a connected service (`mesh connector`): it uses it through `mesh connector call`.
      * </pre>
      *
      * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -3210,6 +3225,7 @@ public  final class SpawnAgentRequest extends
      * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
      * A Claude agent may also name `claude.ai` or one claude.ai connector (`mesh tools` lists them): Claude Code loads
      * the account's connectors together, so any of them loads all of them and the user's other MCP servers.
+     * An agent of any CLI may name a connected service (`mesh connector`): it uses it through `mesh connector call`.
      * </pre>
      *
      * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -3229,6 +3245,7 @@ public  final class SpawnAgentRequest extends
      * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
      * A Claude agent may also name `claude.ai` or one claude.ai connector (`mesh tools` lists them): Claude Code loads
      * the account's connectors together, so any of them loads all of them and the user's other MCP servers.
+     * An agent of any CLI may name a connected service (`mesh connector`): it uses it through `mesh connector call`.
      * </pre>
      *
      * <code>repeated string mcp = 14 [json_name = "mcp"];</code>
@@ -3246,6 +3263,7 @@ public  final class SpawnAgentRequest extends
      * claude.lean setting is on (else every server loads already), an OpenCode one always (its per-launch config).
      * A Claude agent may also name `claude.ai` or one claude.ai connector (`mesh tools` lists them): Claude Code loads
      * the account's connectors together, so any of them loads all of them and the user's other MCP servers.
+     * An agent of any CLI may name a connected service (`mesh connector`): it uses it through `mesh connector call`.
      * </pre>
      *
      * <code>repeated string mcp = 14 [json_name = "mcp"];</code>

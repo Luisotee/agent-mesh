@@ -25,6 +25,8 @@ public  final class ListToolsResponse extends
     claudeaiConnectors_ = "";
     added_ = emptyProtobufList();
     connectors_ = emptyProtobufList();
+    services_ = emptyProtobufList();
+    servicesAddable_ = emptyProtobufList();
   }
   public static final int LEAN_FIELD_NUMBER = 1;
   private boolean lean_;
@@ -947,6 +949,237 @@ public  final class ListToolsResponse extends
   private void removeConnectors(int index) {
     ensureConnectorsIsMutable();
     connectors_.remove(index);
+  }
+
+  public static final int SERVICES_FIELD_NUMBER = 12;
+  private com.google.protobuf.Internal.ProtobufList<java.lang.String> services_;
+  /**
+   * <pre>
+   * The user's connected services this agent uses through `mesh connector call`, whatever its CLI, and the ones
+   * `mesh tools add` still gives it at once.
+   * </pre>
+   *
+   * <code>repeated string services = 12 [json_name = "services"];</code>
+   * @return A list containing the services.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.String> getServicesList() {
+    return services_;
+  }
+  /**
+   * <pre>
+   * The user's connected services this agent uses through `mesh connector call`, whatever its CLI, and the ones
+   * `mesh tools add` still gives it at once.
+   * </pre>
+   *
+   * <code>repeated string services = 12 [json_name = "services"];</code>
+   * @return The count of services.
+   */
+  @java.lang.Override
+  public int getServicesCount() {
+    return services_.size();
+  }
+  /**
+   * <pre>
+   * The user's connected services this agent uses through `mesh connector call`, whatever its CLI, and the ones
+   * `mesh tools add` still gives it at once.
+   * </pre>
+   *
+   * <code>repeated string services = 12 [json_name = "services"];</code>
+   * @param index The index of the element to return.
+   * @return The services at the given index.
+   */
+  @java.lang.Override
+  public java.lang.String getServices(int index) {
+    return services_.get(index);
+  }
+  /**
+   * <pre>
+   * The user's connected services this agent uses through `mesh connector call`, whatever its CLI, and the ones
+   * `mesh tools add` still gives it at once.
+   * </pre>
+   *
+   * <code>repeated string services = 12 [json_name = "services"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the services at the given index.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getServicesBytes(int index) {
+    return com.google.protobuf.ByteString.copyFromUtf8(
+        services_.get(index));
+  }
+  private void ensureServicesIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<java.lang.String> tmp =
+        services_;  if (!tmp.isModifiable()) {
+      services_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <pre>
+   * The user's connected services this agent uses through `mesh connector call`, whatever its CLI, and the ones
+   * `mesh tools add` still gives it at once.
+   * </pre>
+   *
+   * <code>repeated string services = 12 [json_name = "services"];</code>
+   * @param index The index to set the value at.
+   * @param value The services to set.
+   */
+  private void setServices(
+      int index, java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureServicesIsMutable();
+    services_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The user's connected services this agent uses through `mesh connector call`, whatever its CLI, and the ones
+   * `mesh tools add` still gives it at once.
+   * </pre>
+   *
+   * <code>repeated string services = 12 [json_name = "services"];</code>
+   * @param value The services to add.
+   */
+  private void addServices(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureServicesIsMutable();
+    services_.add(value);
+  }
+  /**
+   * <pre>
+   * The user's connected services this agent uses through `mesh connector call`, whatever its CLI, and the ones
+   * `mesh tools add` still gives it at once.
+   * </pre>
+   *
+   * <code>repeated string services = 12 [json_name = "services"];</code>
+   * @param values The services to add.
+   */
+  private void addAllServices(
+      java.lang.Iterable<java.lang.String> values) {
+    ensureServicesIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, services_);
+  }
+  /**
+   * <pre>
+   * The user's connected services this agent uses through `mesh connector call`, whatever its CLI, and the ones
+   * `mesh tools add` still gives it at once.
+   * </pre>
+   *
+   * <code>repeated string services = 12 [json_name = "services"];</code>
+   */
+  private void clearServices() {
+    services_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The user's connected services this agent uses through `mesh connector call`, whatever its CLI, and the ones
+   * `mesh tools add` still gives it at once.
+   * </pre>
+   *
+   * <code>repeated string services = 12 [json_name = "services"];</code>
+   * @param value The bytes of the services to add.
+   */
+  private void addServicesBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    ensureServicesIsMutable();
+    services_.add(value.toStringUtf8());
+  }
+
+  public static final int SERVICES_ADDABLE_FIELD_NUMBER = 13;
+  private com.google.protobuf.Internal.ProtobufList<java.lang.String> servicesAddable_;
+  /**
+   * <code>repeated string services_addable = 13 [json_name = "servicesAddable"];</code>
+   * @return A list containing the servicesAddable.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.String> getServicesAddableList() {
+    return servicesAddable_;
+  }
+  /**
+   * <code>repeated string services_addable = 13 [json_name = "servicesAddable"];</code>
+   * @return The count of servicesAddable.
+   */
+  @java.lang.Override
+  public int getServicesAddableCount() {
+    return servicesAddable_.size();
+  }
+  /**
+   * <code>repeated string services_addable = 13 [json_name = "servicesAddable"];</code>
+   * @param index The index of the element to return.
+   * @return The servicesAddable at the given index.
+   */
+  @java.lang.Override
+  public java.lang.String getServicesAddable(int index) {
+    return servicesAddable_.get(index);
+  }
+  /**
+   * <code>repeated string services_addable = 13 [json_name = "servicesAddable"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the servicesAddable at the given index.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getServicesAddableBytes(int index) {
+    return com.google.protobuf.ByteString.copyFromUtf8(
+        servicesAddable_.get(index));
+  }
+  private void ensureServicesAddableIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<java.lang.String> tmp =
+        servicesAddable_;  if (!tmp.isModifiable()) {
+      servicesAddable_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <code>repeated string services_addable = 13 [json_name = "servicesAddable"];</code>
+   * @param index The index to set the value at.
+   * @param value The servicesAddable to set.
+   */
+  private void setServicesAddable(
+      int index, java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureServicesAddableIsMutable();
+    servicesAddable_.set(index, value);
+  }
+  /**
+   * <code>repeated string services_addable = 13 [json_name = "servicesAddable"];</code>
+   * @param value The servicesAddable to add.
+   */
+  private void addServicesAddable(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureServicesAddableIsMutable();
+    servicesAddable_.add(value);
+  }
+  /**
+   * <code>repeated string services_addable = 13 [json_name = "servicesAddable"];</code>
+   * @param values The servicesAddable to add.
+   */
+  private void addAllServicesAddable(
+      java.lang.Iterable<java.lang.String> values) {
+    ensureServicesAddableIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, servicesAddable_);
+  }
+  /**
+   * <code>repeated string services_addable = 13 [json_name = "servicesAddable"];</code>
+   */
+  private void clearServicesAddable() {
+    servicesAddable_ = emptyProtobufList();
+  }
+  /**
+   * <code>repeated string services_addable = 13 [json_name = "servicesAddable"];</code>
+   * @param value The bytes of the servicesAddable to add.
+   */
+  private void addServicesAddableBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    ensureServicesAddableIsMutable();
+    servicesAddable_.add(value.toStringUtf8());
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.ListToolsResponse parseFrom(
@@ -1983,6 +2216,235 @@ public  final class ListToolsResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The user's connected services this agent uses through `mesh connector call`, whatever its CLI, and the ones
+     * `mesh tools add` still gives it at once.
+     * </pre>
+     *
+     * <code>repeated string services = 12 [json_name = "services"];</code>
+     * @return A list containing the services.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.String>
+        getServicesList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getServicesList());
+    }
+    /**
+     * <pre>
+     * The user's connected services this agent uses through `mesh connector call`, whatever its CLI, and the ones
+     * `mesh tools add` still gives it at once.
+     * </pre>
+     *
+     * <code>repeated string services = 12 [json_name = "services"];</code>
+     * @return The count of services.
+     */
+    @java.lang.Override
+    public int getServicesCount() {
+      return instance.getServicesCount();
+    }
+    /**
+     * <pre>
+     * The user's connected services this agent uses through `mesh connector call`, whatever its CLI, and the ones
+     * `mesh tools add` still gives it at once.
+     * </pre>
+     *
+     * <code>repeated string services = 12 [json_name = "services"];</code>
+     * @param index The index of the element to return.
+     * @return The services at the given index.
+     */
+    @java.lang.Override
+    public java.lang.String getServices(int index) {
+      return instance.getServices(index);
+    }
+    /**
+     * <pre>
+     * The user's connected services this agent uses through `mesh connector call`, whatever its CLI, and the ones
+     * `mesh tools add` still gives it at once.
+     * </pre>
+     *
+     * <code>repeated string services = 12 [json_name = "services"];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the services at the given index.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getServicesBytes(int index) {
+      return instance.getServicesBytes(index);
+    }
+    /**
+     * <pre>
+     * The user's connected services this agent uses through `mesh connector call`, whatever its CLI, and the ones
+     * `mesh tools add` still gives it at once.
+     * </pre>
+     *
+     * <code>repeated string services = 12 [json_name = "services"];</code>
+     * @param index The index to set the value at.
+     * @param value The services to set.
+     * @return This builder for chaining.
+     */
+    public Builder setServices(
+        int index, java.lang.String value) {
+      copyOnWrite();
+      instance.setServices(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The user's connected services this agent uses through `mesh connector call`, whatever its CLI, and the ones
+     * `mesh tools add` still gives it at once.
+     * </pre>
+     *
+     * <code>repeated string services = 12 [json_name = "services"];</code>
+     * @param value The services to add.
+     * @return This builder for chaining.
+     */
+    public Builder addServices(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.addServices(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The user's connected services this agent uses through `mesh connector call`, whatever its CLI, and the ones
+     * `mesh tools add` still gives it at once.
+     * </pre>
+     *
+     * <code>repeated string services = 12 [json_name = "services"];</code>
+     * @param values The services to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllServices(
+        java.lang.Iterable<java.lang.String> values) {
+      copyOnWrite();
+      instance.addAllServices(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The user's connected services this agent uses through `mesh connector call`, whatever its CLI, and the ones
+     * `mesh tools add` still gives it at once.
+     * </pre>
+     *
+     * <code>repeated string services = 12 [json_name = "services"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearServices() {
+      copyOnWrite();
+      instance.clearServices();
+      return this;
+    }
+    /**
+     * <pre>
+     * The user's connected services this agent uses through `mesh connector call`, whatever its CLI, and the ones
+     * `mesh tools add` still gives it at once.
+     * </pre>
+     *
+     * <code>repeated string services = 12 [json_name = "services"];</code>
+     * @param value The bytes of the services to add.
+     * @return This builder for chaining.
+     */
+    public Builder addServicesBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.addServicesBytes(value);
+      return this;
+    }
+
+    /**
+     * <code>repeated string services_addable = 13 [json_name = "servicesAddable"];</code>
+     * @return A list containing the servicesAddable.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.String>
+        getServicesAddableList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getServicesAddableList());
+    }
+    /**
+     * <code>repeated string services_addable = 13 [json_name = "servicesAddable"];</code>
+     * @return The count of servicesAddable.
+     */
+    @java.lang.Override
+    public int getServicesAddableCount() {
+      return instance.getServicesAddableCount();
+    }
+    /**
+     * <code>repeated string services_addable = 13 [json_name = "servicesAddable"];</code>
+     * @param index The index of the element to return.
+     * @return The servicesAddable at the given index.
+     */
+    @java.lang.Override
+    public java.lang.String getServicesAddable(int index) {
+      return instance.getServicesAddable(index);
+    }
+    /**
+     * <code>repeated string services_addable = 13 [json_name = "servicesAddable"];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the servicesAddable at the given index.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getServicesAddableBytes(int index) {
+      return instance.getServicesAddableBytes(index);
+    }
+    /**
+     * <code>repeated string services_addable = 13 [json_name = "servicesAddable"];</code>
+     * @param index The index to set the value at.
+     * @param value The servicesAddable to set.
+     * @return This builder for chaining.
+     */
+    public Builder setServicesAddable(
+        int index, java.lang.String value) {
+      copyOnWrite();
+      instance.setServicesAddable(index, value);
+      return this;
+    }
+    /**
+     * <code>repeated string services_addable = 13 [json_name = "servicesAddable"];</code>
+     * @param value The servicesAddable to add.
+     * @return This builder for chaining.
+     */
+    public Builder addServicesAddable(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.addServicesAddable(value);
+      return this;
+    }
+    /**
+     * <code>repeated string services_addable = 13 [json_name = "servicesAddable"];</code>
+     * @param values The servicesAddable to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllServicesAddable(
+        java.lang.Iterable<java.lang.String> values) {
+      copyOnWrite();
+      instance.addAllServicesAddable(values);
+      return this;
+    }
+    /**
+     * <code>repeated string services_addable = 13 [json_name = "servicesAddable"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearServicesAddable() {
+      copyOnWrite();
+      instance.clearServicesAddable();
+      return this;
+    }
+    /**
+     * <code>repeated string services_addable = 13 [json_name = "servicesAddable"];</code>
+     * @param value The bytes of the servicesAddable to add.
+     * @return This builder for chaining.
+     */
+    public Builder addServicesAddableBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.addServicesAddableBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ListToolsResponse)
   }
   @java.lang.Override
@@ -2011,11 +2473,13 @@ public  final class ListToolsResponse extends
             "added_",
             "connectors_",
             dev.agentmesh.gen.agentmesh.v1.ConnectorInfo.class,
+            "services_",
+            "servicesAddable_",
           };
           java.lang.String info =
-              "\u0000\u000b\u0000\u0000\u0001\u000b\u000b\u0000\u0007\u0000\u0001\u0007\u0002\u021a" +
-              "\u0003\u021a\u0004\u021a\u0005\u0208\u0006\u0208\u0007\u021a\b\u021a\t\u0208\n\u021a" +
-              "\u000b\u001b";
+              "\u0000\r\u0000\u0000\u0001\r\r\u0000\t\u0000\u0001\u0007\u0002\u021a\u0003\u021a" +
+              "\u0004\u021a\u0005\u0208\u0006\u0208\u0007\u021a\b\u021a\t\u0208\n\u021a\u000b\u001b" +
+              "\f\u021a\r\u021a";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

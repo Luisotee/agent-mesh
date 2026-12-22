@@ -271,7 +271,7 @@ func fileUpdated(ctx context.Context, j *judge, args map[string]any) Hold {
 // ── what the user reads ──
 
 // previewFirst are the arguments shown first, in this order; the rest follow by name.
-var previewFirst = []string{"to", "cc", "bcc", "replyAll", "emailAddress", "role", "attendees", "attendeeEmails", "subject", "summary", "title", "content", "startTime", "endTime", "body", "htmlBody"}
+var previewFirst = []string{"to", "cc", "bcc", "replyAll", "sender", "toRecipients", "ccRecipients", "bccRecipients", "emailAddress", "role", "attendees", "attendeeEmails", "subject", "summary", "title", "content", "startTime", "endTime", "body", "plaintextBody", "htmlBody"}
 
 // Preview is everything a call would do, for the user to read, and a fingerprint of what it refers to but does not
 // carry: a saved draft, which could change between the user's yes and the send.
@@ -300,7 +300,8 @@ func Preview(ctx context.Context, service, tool string, args map[string]any, loo
 	switch service {
 	case Gmail:
 		if id := str(args, "draftId"); id != "" {
-			d := about("The saved draft it sends", Gmail, "get_draft", map[string]any{"draftId": id, "messageFormat": "FULL_CONTENT"})
+			d := about("The saved draft it sends", Gmail, "get_draft", map[string]any{"draftId": id, "messageFormat": "FULL_CONTENT"},
+				"toRecipients", "ccRecipients", "bccRecipients", "subject", "plaintextBody", "htmlBody", "attachments", "attachmentIds")
 			if d == nil {
 				return "", "", fmt.Errorf("the draft %s could not be read, so the user can't be shown what it says", Clean(id))
 			}
@@ -308,7 +309,8 @@ func Preview(ctx context.Context, service, tool string, args map[string]any, loo
 		}
 		for _, k := range []string{"messageId", "replyToMessageId"} {
 			if id := str(args, k); id != "" {
-				about("The message it is about", Gmail, "get_message", map[string]any{"messageId": id, "messageFormat": "FULL_CONTENT"})
+				about("The message it is about", Gmail, "get_message", map[string]any{"messageId": id, "messageFormat": "FULL_CONTENT"},
+					"sender", "toRecipients", "ccRecipients", "date", "subject", "plaintextBody", "attachments")
 			}
 		}
 		if id := str(args, "threadId"); id != "" {

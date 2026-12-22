@@ -1301,4 +1301,45 @@ public interface AgentOrBuilder extends
    */
   com.google.protobuf.ByteString
       getPinByBytes();
+
+  /**
+   * <pre>
+   * The connected services it was given (`mesh connector`), by service name. A root needs none.
+   * </pre>
+   *
+   * <code>repeated string connectors = 73 [json_name = "connectors"];</code>
+   * @return A list containing the connectors.
+   */
+  java.util.List<java.lang.String>
+      getConnectorsList();
+  /**
+   * <pre>
+   * The connected services it was given (`mesh connector`), by service name. A root needs none.
+   * </pre>
+   *
+   * <code>repeated string connectors = 73 [json_name = "connectors"];</code>
+   * @return The count of connectors.
+   */
+  int getConnectorsCount();
+  /**
+   * <pre>
+   * The connected services it was given (`mesh connector`), by service name. A root needs none.
+   * </pre>
+   *
+   * <code>repeated string connectors = 73 [json_name = "connectors"];</code>
+   * @param index The index of the element to return.
+   * @return The connectors at the given index.
+   */
+  java.lang.String getConnectors(int index);
+  /**
+   * <pre>
+   * The connected services it was given (`mesh connector`), by service name. A root needs none.
+   * </pre>
+   *
+   * <code>repeated string connectors = 73 [json_name = "connectors"];</code>
+   * @param index The index of the element to return.
+   * @return The connectors at the given index.
+   */
+  com.google.protobuf.ByteString
+      getConnectorsBytes(int index);
 }

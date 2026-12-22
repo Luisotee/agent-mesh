@@ -1635,6 +1635,9 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	}
 	if kind == opencode.Kind && freeOff == "" && ctx.Value(paidOnlyCtxKey{}) != nil {
 		freeOff = privateHolderListed
+		if len(services) > 0 {
+			freeOff = servicesListed
+		}
 	}
 	modeRepo := freeRepo
 	if modeRepo == "" && strings.TrimSpace(m.Repo) != "" {

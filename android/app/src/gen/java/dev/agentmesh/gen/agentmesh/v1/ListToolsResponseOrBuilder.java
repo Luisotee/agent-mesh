@@ -251,4 +251,74 @@ public interface ListToolsResponseOrBuilder extends
    * <code>repeated .agentmesh.v1.ConnectorInfo connectors = 11 [json_name = "connectors"];</code>
    */
   int getConnectorsCount();
+
+  /**
+   * <pre>
+   * The user's connected services this agent uses through `mesh connector call`, whatever its CLI, and the ones
+   * `mesh tools add` still gives it at once.
+   * </pre>
+   *
+   * <code>repeated string services = 12 [json_name = "services"];</code>
+   * @return A list containing the services.
+   */
+  java.util.List<java.lang.String>
+      getServicesList();
+  /**
+   * <pre>
+   * The user's connected services this agent uses through `mesh connector call`, whatever its CLI, and the ones
+   * `mesh tools add` still gives it at once.
+   * </pre>
+   *
+   * <code>repeated string services = 12 [json_name = "services"];</code>
+   * @return The count of services.
+   */
+  int getServicesCount();
+  /**
+   * <pre>
+   * The user's connected services this agent uses through `mesh connector call`, whatever its CLI, and the ones
+   * `mesh tools add` still gives it at once.
+   * </pre>
+   *
+   * <code>repeated string services = 12 [json_name = "services"];</code>
+   * @param index The index of the element to return.
+   * @return The services at the given index.
+   */
+  java.lang.String getServices(int index);
+  /**
+   * <pre>
+   * The user's connected services this agent uses through `mesh connector call`, whatever its CLI, and the ones
+   * `mesh tools add` still gives it at once.
+   * </pre>
+   *
+   * <code>repeated string services = 12 [json_name = "services"];</code>
+   * @param index The index of the element to return.
+   * @return The services at the given index.
+   */
+  com.google.protobuf.ByteString
+      getServicesBytes(int index);
+
+  /**
+   * <code>repeated string services_addable = 13 [json_name = "servicesAddable"];</code>
+   * @return A list containing the servicesAddable.
+   */
+  java.util.List<java.lang.String>
+      getServicesAddableList();
+  /**
+   * <code>repeated string services_addable = 13 [json_name = "servicesAddable"];</code>
+   * @return The count of servicesAddable.
+   */
+  int getServicesAddableCount();
+  /**
+   * <code>repeated string services_addable = 13 [json_name = "servicesAddable"];</code>
+   * @param index The index of the element to return.
+   * @return The servicesAddable at the given index.
+   */
+  java.lang.String getServicesAddable(int index);
+  /**
+   * <code>repeated string services_addable = 13 [json_name = "servicesAddable"];</code>
+   * @param index The index of the element to return.
+   * @return The servicesAddable at the given index.
+   */
+  com.google.protobuf.ByteString
+      getServicesAddableBytes(int index);
 }

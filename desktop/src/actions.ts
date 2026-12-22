@@ -19,7 +19,7 @@ export function createMeshClient(transport: Transport): MeshClient {
  * Every call the UI makes to a host, by registry method name. A test checks each is an action a device may call:
  * the UI can do nothing an agent can't do through the same registry.
  */
-export const UI_ACTIONS = ['hello', 'transcribeAudio', 'setLanguage', 'addRecordingFile', 'nameRecordingSpeakers', 'startRecording', 'addRecordingSegment', 'finishRecording', 'discardRecording', 'listRecordings', 'startRun', 'listRuns', 'spawnAgent', 'listAgents', 'getAgent', 'stopAgent', 'retireAgent', 'stopRun', 'deleteRun', 'ringAgent', 'approveAgent', 'switchAgent', 'sendMessage', 'subscribeEvents', 'openTerminal', 'listMessages', 'readTranscript', 'listAgentCommands', 'getPromptSuggestion', 'promptAgent', 'listPrompts', 'withdrawPrompt', 'sendPromptAnyway', 'interruptAgent', 'rewindAgent', 'addAttachment', 'listWaiting', 'listAgentWaits', 'listSettings', 'listProfiles', 'listHosts', 'setSetting', 'resetSetting', 'createPairing', 'listDevices', 'revokeDevice', 'listPullRequests', 'getUsage', 'getCost', 'listProjects', 'holdPullRequest', 'clearModelHold', 'listModelChoices', 'tailnetStatus', 'startSetup', 'renameRun', 'openView', 'listPermissions', 'decidePermission', 'getAgentChanges', 'getAgentProgress', 'getAttachment', 'pairBrowser', 'archiveAgent', 'resumeAgent', 'openInEditor', 'setTailnet', 'openShell', 'listShells', 'closeShell', 'getRunOverview', 'setMode', 'listBacklog', 'removeBacklogItem', 'requestBacklogStart', 'listPlugins', 'installPlugin', 'removePlugin', 'listKnowledge', 'registerPush', 'unregisterPush', 'testPush', 'setKnowledgeHost', 'setKnowledgeHostOwner', 'deleteKnowledgeHost', 'setKnowledgeNote', 'deleteKnowledgeNote', 'setHostOwned', 'listSecrets', 'setSecret', 'deleteSecret', 'setSecretPolicy', 'decideSecretUse', 'revokeSecretGrant', 'getGuidance', 'guidanceLog', 'setGuidance', 'revertGuidance', 'updateDaemon', 'listAccounts', 'addAccount', 'updateAccount', 'removeAccount', 'setAccountKey', 'loginAccount'] as const
+export const UI_ACTIONS = ['hello', 'transcribeAudio', 'setLanguage', 'addRecordingFile', 'nameRecordingSpeakers', 'startRecording', 'addRecordingSegment', 'finishRecording', 'discardRecording', 'listRecordings', 'startRun', 'listRuns', 'spawnAgent', 'listAgents', 'getAgent', 'stopAgent', 'retireAgent', 'stopRun', 'deleteRun', 'ringAgent', 'approveAgent', 'switchAgent', 'sendMessage', 'subscribeEvents', 'openTerminal', 'listMessages', 'readTranscript', 'listAgentCommands', 'getPromptSuggestion', 'promptAgent', 'listPrompts', 'withdrawPrompt', 'sendPromptAnyway', 'interruptAgent', 'rewindAgent', 'addAttachment', 'listWaiting', 'listAgentWaits', 'listSettings', 'listProfiles', 'listHosts', 'setSetting', 'resetSetting', 'createPairing', 'listDevices', 'revokeDevice', 'listPullRequests', 'getUsage', 'getCost', 'listProjects', 'holdPullRequest', 'clearModelHold', 'listModelChoices', 'tailnetStatus', 'startSetup', 'renameRun', 'openView', 'listPermissions', 'decidePermission', 'getAgentChanges', 'getAgentProgress', 'getAttachment', 'pairBrowser', 'archiveAgent', 'resumeAgent', 'openInEditor', 'setTailnet', 'openShell', 'listShells', 'closeShell', 'getRunOverview', 'setMode', 'listBacklog', 'removeBacklogItem', 'requestBacklogStart', 'listPlugins', 'installPlugin', 'removePlugin', 'listKnowledge', 'registerPush', 'unregisterPush', 'testPush', 'setKnowledgeHost', 'setKnowledgeHostOwner', 'deleteKnowledgeHost', 'setKnowledgeNote', 'deleteKnowledgeNote', 'setHostOwned', 'listSecrets', 'setSecret', 'deleteSecret', 'setSecretPolicy', 'decideSecretUse', 'revokeSecretGrant', 'listConnectors', 'connectConnector', 'finishConnector', 'disconnectConnector', 'listConnectorRequests', 'decideConnectorRequest', 'getGuidance', 'guidanceLog', 'setGuidance', 'revertGuidance', 'updateDaemon', 'listAccounts', 'addAccount', 'updateAccount', 'removeAccount', 'setAccountKey', 'loginAccount'] as const
 
 /** A write's idempotency and expiry: a retried or delayed call neither runs twice nor runs late. */
 export function meta(now = Date.now()) {
@@ -388,6 +388,23 @@ export const setSecretPolicy = (c: MeshClient, p: Omit<MessageInitShape<typeof S
 
 /** Approves or declines a pending secret use request (a device of the home host only). */
 export const decideSecretUse = (c: MeshClient, p: Omit<MessageInitShape<typeof DecideSecretUseRequestSchema>, 'meta' | '$typeName'>) => c.decideSecretUse({ meta: meta(), ...p })
+
+/** The user's connected services: which accounts are signed in, never a sign-in. */
+export const listConnectors = (c: MeshClient) => c.listConnectors({})
+
+/** Starts a sign-in; the answer is the page to open. Google's client secret is typed in a password field. */
+export const connectConnector = (c: MeshClient, p: { provider: string; clientId?: string; clientSecret?: string }) => c.connectConnector({ meta: meta(), ...p })
+
+/** Finishes a sign-in with the address its browser ended on, when that browser is not on the host. */
+export const finishConnector = (c: MeshClient, id: string, url: string) => c.finishConnector({ meta: meta(), id, url })
+
+export const disconnectConnector = (c: MeshClient, provider: string) => c.disconnectConnector({ meta: meta(), provider })
+
+/** The calls of this host's agents that wait for the user. */
+export const listConnectorRequests = (c: MeshClient) => c.listConnectorRequests({})
+
+/** Makes a waiting call, once, or drops it; `forAgent` also lets its agent keep changing that one shared file. */
+export const decideConnectorRequest = (c: MeshClient, p: { id: string; decline?: boolean; forAgent?: boolean }) => c.decideConnectorRequest({ meta: meta(), ...p })
 
 /** Revokes one approved (program, host, dir) pair of a secret (a device of the home host only). */
 export const revokeSecretGrant = (c: MeshClient, p: Omit<MessageInitShape<typeof RevokeSecretGrantRequestSchema>, 'meta' | '$typeName'>) => c.revokeSecretGrant({ meta: meta(), ...p })
