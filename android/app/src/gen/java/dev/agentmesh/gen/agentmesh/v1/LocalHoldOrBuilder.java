@@ -241,4 +241,15 @@ public interface LocalHoldOrBuilder extends
    */
   com.google.protobuf.ByteString
       getProjectBytes();
+
+  /**
+   * <pre>
+   * A reservation (`mesh local-hold --keep-running`): the engine keeps running for its owner while everyone else
+   * is kept off it. Ends at `until` like any hold, renewed by its owner.
+   * </pre>
+   *
+   * <code>bool keep_running = 18 [json_name = "keepRunning"];</code>
+   * @return The keepRunning.
+   */
+  boolean getKeepRunning();
 }

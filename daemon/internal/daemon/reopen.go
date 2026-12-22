@@ -1559,6 +1559,16 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 			if m.Launch != nil {
 				return failedPrecondition("%s already starts with these launch arguments", a.Name)
 			}
+			// The same move may already be queued behind a running turn: `--now` is the one reopen that cuts
+			// one short, so it re-requests the queued move with that why instead of being refused ("already
+			// runs on X" is about the stored model, which the first switch already changed).
+			if m.Now && a.PendingReopen != nil && a.PendingReopen.Model == model && a.PendingReopen.Effort == effort {
+				if out.Reopen, err = requestReopen(tx, a, model, effort, deny, stuckWhy, m.Why); err != nil {
+					return err
+				}
+				out.Agent = a
+				return tx.PutAgent(a)
+			}
 			return failedPrecondition("%s already runs on %s at %s effort", a.Name, model, effort)
 		}
 		why := "moved"

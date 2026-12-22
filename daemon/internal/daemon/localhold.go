@@ -108,7 +108,11 @@ func (d *Daemon) holdProjectWaits() []string {
 
 // holdAbout is the line every refusal, `mesh brief` and `--check` show for a hold.
 func (d *Daemon) holdAbout(h store.LocalHold) string {
-	s := fmt.Sprintf("%s held by %s (hold %s)", h.Engine, h.Holder, h.ID) // never the holder's `why`: other runs read this line
+	verb := "held by"
+	if h.KeepRunning {
+		verb = "reserved by"
+	}
+	s := fmt.Sprintf("%s %s %s (hold %s)", h.Engine, verb, h.Holder, h.ID) // never the holder's `why`: other runs read this line
 	s += " since " + h.Since.Local().Format("15:04")
 	if h.PID > 0 {
 		state := "alive"
@@ -131,7 +135,8 @@ func (d *Daemon) holdAbout(h store.LocalHold) string {
 	return s
 }
 
-// heldEngines is each engine with an active hold and its first hold's line, for syncLocal.
+// heldEngines is each engine with an active hold and its first hold's line, for syncLocal. A reservation
+// (KeepRunning) is no GPU hold: it keeps the engine running (reservedEngines).
 func (d *Daemon) heldEngines(r store.Reader) map[string]string {
 	holds, err := r.ActiveLocalHolds("")
 	if err != nil {
@@ -139,11 +144,116 @@ func (d *Daemon) heldEngines(r store.Reader) map[string]string {
 	}
 	out := map[string]string{}
 	for _, h := range holds {
+		if h.KeepRunning {
+			continue
+		}
 		if _, ok := out[h.Engine]; !ok {
 			out[h.Engine] = d.holdAbout(h)
 		}
 	}
 	return out
+}
+
+// reservedEngines is each engine with an active reservation (a keep-running hold) and its line: the owner may use
+// it, everyone else is kept off it.
+func (d *Daemon) reservedEngines(r store.Reader) map[string]string {
+	holds, err := r.ActiveLocalHolds("")
+	if err != nil {
+		return nil
+	}
+	now := d.now()
+	out := map[string]string{}
+	for _, h := range holds {
+		if !h.KeepRunning || !now.Before(h.Until) {
+			continue
+		}
+		if _, ok := out[h.Engine]; !ok {
+			out[h.Engine] = d.holdAbout(h)
+		}
+	}
+	return out
+}
+
+// localReservedFor is why a run's picks skip the local engines now: one is reserved (a keep-running hold) for
+// another run or project. Empty when none, or when it is the caller's own.
+func (d *Daemon) localReservedFor(r store.Reader, runID, repo string) string {
+	holds, err := r.ActiveLocalHolds("")
+	if err != nil {
+		return ""
+	}
+	now := d.now()
+	for _, h := range holds {
+		if !h.KeepRunning || !now.Before(h.Until) {
+			continue
+		}
+		if h.RunID == "" && h.Project == "" {
+			continue // the user's own hold: never yields, as in `local.order`
+		}
+		if runID != "" && h.RunID == runID {
+			continue
+		}
+		if h.Project != "" {
+			// The caller's repo when it has one, else its run's (a pick that knows only its run), matched
+			// as `local.order` matches a project entry: a path, a folder name or a super project.
+			dir := repo
+			if dir == "" {
+				dir = d.runRepo(r, runID)
+			}
+			if dir != "" && d.orderMatches(r, h.Project, "", orderRepoOf(dir)) {
+				continue
+			}
+		}
+		return fmt.Sprintf("engine %s is reserved: %s until %s", h.Engine, h.Holder, h.Until.Local().Format("15:04"))
+	}
+	return ""
+}
+
+// runRepo is a run's root repo, its main checkout ("" when unknown or no run): for matching a project entry
+// to a pick that knows only its run.
+func (d *Daemon) runRepo(r store.Reader, runID string) string {
+	if runID == "" {
+		return ""
+	}
+	agents, err := r.ListAgents(runID)
+	if err != nil {
+		return ""
+	}
+	for _, a := range agents {
+		if a.Role == v1.AgentRole_AGENT_ROLE_ROOT && a.RemoteId == "" {
+			return orderRepoOf(a.Repo)
+		}
+	}
+	return ""
+}
+
+// localKeptOff is why a run's picks skip the local models now, from any reason: the project's own choice
+// (`local.skip`), another run's reservation, or a run before it in `local.order` using the engines.
+func (d *Daemon) localKeptOff(r store.Reader, runID, repo string) string {
+	if why := d.localSkipped(r, runID, repo); why != "" {
+		return why
+	}
+	if why := d.localReservedFor(r, runID, repo); why != "" {
+		return why
+	}
+	return d.localKeptFor(r, runID)
+}
+
+// localSkipped is why a run's picks take no local model: its run, project or group is in `local.skip` (the user's
+// or a lead's choice to stay off the local engines).
+func (d *Daemon) localSkipped(r store.Reader, runID, repo string) string {
+	if repo == "" {
+		repo = d.runRepo(r, runID)
+	}
+	entries, err := d.settingStrings(r, "local.skip")
+	if err != nil || len(entries) == 0 {
+		return ""
+	}
+	for _, e := range entries {
+		if d.orderMatches(r, e, runID, repo) {
+			return fmt.Sprintf("local engines are turned off for %s (`local.skip`)", e)
+		}
+	}
+	return ""
 }
 
 // heldEnginesUntil is the latest end of the active GPU holds of each engine (localhold.go's holds, the ones heldEngines
@@ -155,6 +265,9 @@ func (d *Daemon) heldEnginesUntil(r store.Reader) map[string]time.Time {
 	}
 	out := map[string]time.Time{}
 	for _, h := range holds {
+		if h.KeepRunning {
+			continue // a reservation keeps the engine running; it is no wait for a slot to end
+		}
 		if h.Until.After(out[h.Engine]) {
 			out[h.Engine] = h.Until
 		}
@@ -190,7 +303,8 @@ func (d *Daemon) localEngineActivity(r store.Reader, v localView) (turns, idle i
 func (d *Daemon) holdProto(h store.LocalHold) *v1.LocalHold {
 	out := &v1.LocalHold{Id: h.ID, Engine: h.Engine, Why: h.Why, Holder: h.Holder, HolderAgentId: h.AgentID, RunId: h.RunID, Project: h.Project,
 		Pid: int32(h.PID), Command: h.Command, Since: timestamppb.New(h.Since), Until: timestamppb.New(h.Until), //nolint:gosec // G115: a pid fits an int32
-		EndReason: h.EndReason, About: d.holdAbout(h), GpuPercent: -1}
+		KeepRunning: h.KeepRunning,
+		EndReason:   h.EndReason, About: d.holdAbout(h), GpuPercent: -1}
 	if !h.EndedAt.IsZero() {
 		out.EndedAt = timestamppb.New(h.EndedAt)
 		out.About = fmt.Sprintf("%s held by %s ended %s (%s)", h.Engine, h.Holder, h.EndedAt.Local().Format("15:04"), h.EndReason)
@@ -291,20 +405,22 @@ func (d *Daemon) HoldLocalEngine(ctx context.Context, req *connect.Request[v1.Ho
 	if id := strings.TrimSpace(m.Renew); id != "" {
 		return d.renewLocalHold(ctx, actor, m, id)
 	}
-	if m.Pid <= 0 {
+	if m.Pid <= 0 && !m.KeepRunning {
 		return nil, invalid("bind the hold to a process: run the job through it (`mesh local-hold --engine %s --why … -- <command>`) "+
 			"or give a long-lived program's own pid (`--pid <pid>`); the hold ends when that process exits", name)
 	}
 	start := m.PidStart
-	if start == 0 {
-		t, err := proc.StartTicks(int(m.Pid))
-		if err != nil {
-			return nil, invalid("process %d is not running on this host (a hold must name a process of the daemon's own host)", m.Pid)
+	if !m.KeepRunning { // a reservation has no process: its owner's use of the engine is no holder
+		if start == 0 {
+			t, err := proc.StartTicks(int(m.Pid))
+			if err != nil {
+				return nil, invalid("process %d is not running on this host (a hold must name a process of the daemon's own host)", m.Pid)
+			}
+			start = t
 		}
-		start = t
-	}
-	if !proc.Same(int(m.Pid), start) {
-		return nil, invalid("process %d is not running on this host (or is another process now)", m.Pid)
+		if !proc.Same(int(m.Pid), start) {
+			return nil, invalid("process %d is not running on this host (or is another process now)", m.Pid)
+		}
 	}
 	ttl := localHoldDefaultTTL
 	if m.TtlSeconds > 0 {
@@ -319,7 +435,10 @@ func (d *Daemon) HoldLocalEngine(ctx context.Context, req *connect.Request[v1.Ho
 	now := d.now()
 	h := store.LocalHold{ID: ids.New("lh", 8), Engine: name, Why: holdWhy(m.Why), ActorID: actor.Id, AgentID: agentID,
 		Holder: holder, RunID: runID, Project: project, PID: int(m.Pid), PIDStart: start, Command: lastChars(strings.TrimSpace(m.Command), 300),
-		Since: now, Until: now.Add(ttl)}
+		Since: now, Until: now.Add(ttl), KeepRunning: m.KeepRunning}
+	if m.KeepRunning {
+		h.PID, h.PIDStart, h.Command = 0, 0, "" // no process: the owner's use is no holder, and the TTL ends it
+	}
 	// `local.order`: a run that comes after the one using the engines waits its turn, without draining anything.
 	if runID != "" {
 		if why := d.readOrder(r).yields(runID); why != "" {
@@ -342,6 +461,9 @@ func (d *Daemon) HoldLocalEngine(ctx context.Context, req *connect.Request[v1.Ho
 			note := "not held: " + why + "; ask again (a device has no inbox: `mesh local-hold --project` retries by itself until --wait)"
 			return connect.NewResponse(&v1.HoldLocalEngineResponse{Engine: d.engineInfo(ctx, name), Note: note, Queued: true}), nil
 		}
+	}
+	if m.KeepRunning {
+		return d.reserveLocalEngine(ctx, r, actor, m, name, h)
 	}
 	// Drain: no new pick or call goes to the engine while the hold waits for the turns and calls in flight.
 	about := d.holdAbout(h)
@@ -457,6 +579,50 @@ func (d *Daemon) HoldLocalEngine(ctx context.Context, req *connect.Request[v1.Ho
 	return connect.NewResponse(out), nil
 }
 
+// reserveLocalEngine takes a keep-running hold: a reservation (the engine keeps serving its owner, everyone else
+// is kept off it as under a hold). One owner at a time: another's active reservation is refused, the same
+// owner's is extended. It ends at its TTL, by its owner's release, or by the user's.
+func (d *Daemon) reserveLocalEngine(ctx context.Context, r store.Reader, actor *v1.Actor, m *v1.HoldLocalEngineRequest, name string, h store.LocalHold) (*connect.Response[v1.HoldLocalEngineResponse], error) {
+	now := d.now()
+	if holds, err := r.ActiveLocalHolds(name); err == nil {
+		for _, o := range holds {
+			if !o.KeepRunning || !now.Before(o.Until) {
+				continue
+			}
+			sameRun := h.RunID != "" && o.RunID == h.RunID
+			sameProject := h.RunID == "" && o.RunID == "" && h.Project != "" && h.Project == o.Project
+			if o.ActorID != actor.Id && !sameRun && !sameProject {
+				return nil, connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("%s is reserved already: %s", name, d.holdAbout(o)))
+			}
+			h.ID, h.Since = o.ID, o.Since // the same owner asks again: extend it
+		}
+	}
+	out := &v1.HoldLocalEngineResponse{Granted: true}
+	replayed, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceHoldLocalEngineProcedure, out, func(tx *store.Tx) error {
+		if err := tx.PutLocalHold(h); err != nil {
+			return err
+		}
+		out.Hold = d.holdProto(h)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if !replayed {
+		line := d.holdAbout(h)
+		d.rt.local.mu.Lock()
+		if d.rt.local.reserved == nil {
+			d.rt.local.reserved = map[string]string{}
+		}
+		d.rt.local.reserved[name] = line
+		d.rt.local.mu.Unlock()
+		d.pokeLocal()
+	}
+	out.Note = fmt.Sprintf("the engine keeps running for %s until %s; everyone else is kept off it", h.Holder, h.Until.Local().Format("15:04"))
+	out.Engine = d.engineInfo(ctx, name)
+	return connect.NewResponse(out), nil
+}
+
 // renewLocalHold starts a hold's TTL again (its holder's call).
 func (d *Daemon) renewLocalHold(ctx context.Context, actor *v1.Actor, m *v1.HoldLocalEngineRequest, id string) (*connect.Response[v1.HoldLocalEngineResponse], error) {
 	ttl := localHoldDefaultTTL
@@ -514,7 +680,8 @@ func (d *Daemon) ReleaseLocalEngine(ctx context.Context, req *connect.Request[v1
 	}
 	reason := "released"
 	if actor.Id != h.ActorID {
-		holderGone := !proc.Same(h.PID, h.PIDStart)
+		// A reservation has no process: it is not gone, so only its owner, its run's lead or the user ends it.
+		holderGone := !h.KeepRunning && h.PID > 0 && !proc.Same(h.PID, h.PIDStart)
 		switch {
 		case actor.Class == v1.ActorClass_ACTOR_CLASS_DEVICE:
 			reason = "released by the user"

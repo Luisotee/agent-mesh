@@ -169,4 +169,16 @@ public interface HoldLocalEngineRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getProjectBytes();
+
+  /**
+   * <pre>
+   * Keep the engine running and serving this hold's owner (a reservation) instead of stopping it: everyone else
+   * is kept off it as under a hold, the owner's agents, calls and outside programs may use it, and no process is
+   * needed (`pid` is not required). One owner at a time per engine: another owner's active reservation is refused.
+   * </pre>
+   *
+   * <code>bool keep_running = 13 [json_name = "keepRunning"];</code>
+   * @return The keepRunning.
+   */
+  boolean getKeepRunning();
 }

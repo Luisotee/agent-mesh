@@ -48,6 +48,17 @@ func (d *Daemon) localOrder(r store.Reader) []string {
 	return out
 }
 
+// orderRelease is `local.order_release` (orderDefaultRelease when it can't be read): how long a run that comes
+// first keeps the engines after its last use, and how long an engine's outside use lingers (localengines.go).
+func (d *Daemon) orderRelease(r store.Reader) time.Duration {
+	if v, err := d.Setting(r, "local.order_release"); err == nil {
+		if f, ok := v.(float64); ok && f >= 0 {
+			return time.Duration(f * float64(time.Minute))
+		}
+	}
+	return orderDefaultRelease
+}
+
 // orderMatches reports whether an entry of `local.order` names a run: its id, its root's repo (the folder name or
 // the absolute path), or a super project the root sits in (the project's own scratch folder, or one of its repos).
 func (d *Daemon) orderMatches(r store.Reader, entry, runID, repo string) bool {
@@ -130,12 +141,7 @@ func (d *Daemon) readOrder(r store.Reader) *orderSnap {
 		return nil
 	}
 	now := d.now()
-	release := orderDefaultRelease
-	if v, err := d.Setting(r, "local.order_release"); err == nil {
-		if f, ok := v.(float64); ok && f >= 0 {
-			release = time.Duration(f * float64(time.Minute))
-		}
-	}
+	release := d.orderRelease(r)
 	s := &orderSnap{n: len(order), rank: map[string]int{}, usesLocal: map[string]bool{}, holderRank: -1}
 	repos := map[string]string{}
 	for _, a := range agents {
@@ -329,7 +335,7 @@ func (d *Daemon) localKeptFor(r store.Reader, runID string) string {
 // orderYieldChain drops the local models from a chain for a run that yields them; the chain comes back whole
 // otherwise. Dropped entries are not resurrected: a run whose chain empties is refused by the caller.
 func (d *Daemon) orderYieldChain(r store.Reader, kind string, chain []string, runID string) []string {
-	why := d.localKeptFor(r, runID)
+	why := d.localKeptOff(r, runID, "")
 	if why == "" {
 		return chain
 	}
@@ -363,7 +369,7 @@ func (d *Daemon) orderPass(ctx context.Context, auto string) {
 	snap := d.orderSnapshot(r)
 	d.orderNotes(r, snap)
 	d.orderWaiters(ctx, r, snap)
-	if snap == nil || auto != "switch" {
+	if auto != "switch" {
 		return
 	}
 	agents, err := r.ListAgents("")
@@ -378,7 +384,15 @@ func (d *Daemon) orderPass(ctx context.Context, auto string) {
 			a.State != v1.AgentState_AGENT_STATE_IDLE || a.PendingReopen != nil || a.SessionId == "" {
 			continue
 		}
-		why := snap.yields(a.RunId)
+		// The order, or a reservation: an agent already on an engine another run reserved gives way too,
+		// with no `local.order` set.
+		why := ""
+		if snap != nil {
+			why = snap.yields(a.RunId)
+		}
+		if why == "" {
+			why = d.localReservedFor(r, a.RunId, a.Repo)
+		}
 		if why == "" {
 			continue
 		}
@@ -390,7 +404,7 @@ func (d *Daemon) orderPass(ctx context.Context, auto string) {
 			continue
 		}
 		_, stuck, err := d.moveIdle(ctx, a.Id, why, "local order", func(r store.Reader, a *v1.Agent, model string) bool {
-			return d.isLocal(a.Kind, model) && d.localKeptFor(r, a.RunId) != ""
+			return d.isLocal(a.Kind, model) && d.localKeptOff(r, a.RunId, a.Repo) != ""
 		})
 		if stuck || err != nil {
 			d.peakSkip.Store(a.Id, d.nowTime().Add(time.Minute))

@@ -601,6 +601,50 @@ public  final class HoldLocalEngineRequest extends
 
   }
 
+  public static final int KEEP_RUNNING_FIELD_NUMBER = 13;
+  private boolean keepRunning_;
+  /**
+   * <pre>
+   * Keep the engine running and serving this hold's owner (a reservation) instead of stopping it: everyone else
+   * is kept off it as under a hold, the owner's agents, calls and outside programs may use it, and no process is
+   * needed (`pid` is not required). One owner at a time per engine: another owner's active reservation is refused.
+   * </pre>
+   *
+   * <code>bool keep_running = 13 [json_name = "keepRunning"];</code>
+   * @return The keepRunning.
+   */
+  @java.lang.Override
+  public boolean getKeepRunning() {
+    return keepRunning_;
+  }
+  /**
+   * <pre>
+   * Keep the engine running and serving this hold's owner (a reservation) instead of stopping it: everyone else
+   * is kept off it as under a hold, the owner's agents, calls and outside programs may use it, and no process is
+   * needed (`pid` is not required). One owner at a time per engine: another owner's active reservation is refused.
+   * </pre>
+   *
+   * <code>bool keep_running = 13 [json_name = "keepRunning"];</code>
+   * @param value The keepRunning to set.
+   */
+  private void setKeepRunning(boolean value) {
+    
+    keepRunning_ = value;
+  }
+  /**
+   * <pre>
+   * Keep the engine running and serving this hold's owner (a reservation) instead of stopping it: everyone else
+   * is kept off it as under a hold, the owner's agents, calls and outside programs may use it, and no process is
+   * needed (`pid` is not required). One owner at a time per engine: another owner's active reservation is refused.
+   * </pre>
+   *
+   * <code>bool keep_running = 13 [json_name = "keepRunning"];</code>
+   */
+  private void clearKeepRunning() {
+
+    keepRunning_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.HoldLocalEngineRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1299,6 +1343,52 @@ public  final class HoldLocalEngineRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Keep the engine running and serving this hold's owner (a reservation) instead of stopping it: everyone else
+     * is kept off it as under a hold, the owner's agents, calls and outside programs may use it, and no process is
+     * needed (`pid` is not required). One owner at a time per engine: another owner's active reservation is refused.
+     * </pre>
+     *
+     * <code>bool keep_running = 13 [json_name = "keepRunning"];</code>
+     * @return The keepRunning.
+     */
+    @java.lang.Override
+    public boolean getKeepRunning() {
+      return instance.getKeepRunning();
+    }
+    /**
+     * <pre>
+     * Keep the engine running and serving this hold's owner (a reservation) instead of stopping it: everyone else
+     * is kept off it as under a hold, the owner's agents, calls and outside programs may use it, and no process is
+     * needed (`pid` is not required). One owner at a time per engine: another owner's active reservation is refused.
+     * </pre>
+     *
+     * <code>bool keep_running = 13 [json_name = "keepRunning"];</code>
+     * @param value The keepRunning to set.
+     * @return This builder for chaining.
+     */
+    public Builder setKeepRunning(boolean value) {
+      copyOnWrite();
+      instance.setKeepRunning(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Keep the engine running and serving this hold's owner (a reservation) instead of stopping it: everyone else
+     * is kept off it as under a hold, the owner's agents, calls and outside programs may use it, and no process is
+     * needed (`pid` is not required). One owner at a time per engine: another owner's active reservation is refused.
+     * </pre>
+     *
+     * <code>bool keep_running = 13 [json_name = "keepRunning"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearKeepRunning() {
+      copyOnWrite();
+      instance.clearKeepRunning();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.HoldLocalEngineRequest)
   }
   @java.lang.Override
@@ -1328,11 +1418,12 @@ public  final class HoldLocalEngineRequest extends
             "tellMe_",
             "renew_",
             "project_",
+            "keepRunning_",
           };
           java.lang.String info =
-              "\u0000\f\u0000\u0001\u0001\f\f\u0000\u0000\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
+              "\u0000\r\u0000\u0001\u0001\r\r\u0000\u0000\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
               "\u0208\u0004\u0004\u0005\u0003\u0006\u0208\u0007\u0004\b\u0004\t\u0007\n\u0007\u000b" +
-              "\u0208\f\u0208";
+              "\u0208\f\u0208\r\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -885,6 +885,47 @@ public  final class LocalHold extends
 
   }
 
+  public static final int KEEP_RUNNING_FIELD_NUMBER = 18;
+  private boolean keepRunning_;
+  /**
+   * <pre>
+   * A reservation (`mesh local-hold --keep-running`): the engine keeps running for its owner while everyone else
+   * is kept off it. Ends at `until` like any hold, renewed by its owner.
+   * </pre>
+   *
+   * <code>bool keep_running = 18 [json_name = "keepRunning"];</code>
+   * @return The keepRunning.
+   */
+  @java.lang.Override
+  public boolean getKeepRunning() {
+    return keepRunning_;
+  }
+  /**
+   * <pre>
+   * A reservation (`mesh local-hold --keep-running`): the engine keeps running for its owner while everyone else
+   * is kept off it. Ends at `until` like any hold, renewed by its owner.
+   * </pre>
+   *
+   * <code>bool keep_running = 18 [json_name = "keepRunning"];</code>
+   * @param value The keepRunning to set.
+   */
+  private void setKeepRunning(boolean value) {
+    
+    keepRunning_ = value;
+  }
+  /**
+   * <pre>
+   * A reservation (`mesh local-hold --keep-running`): the engine keeps running for its owner while everyone else
+   * is kept off it. Ends at `until` like any hold, renewed by its owner.
+   * </pre>
+   *
+   * <code>bool keep_running = 18 [json_name = "keepRunning"];</code>
+   */
+  private void clearKeepRunning() {
+
+    keepRunning_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.LocalHold parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1872,6 +1913,49 @@ public  final class LocalHold extends
       return this;
     }
 
+    /**
+     * <pre>
+     * A reservation (`mesh local-hold --keep-running`): the engine keeps running for its owner while everyone else
+     * is kept off it. Ends at `until` like any hold, renewed by its owner.
+     * </pre>
+     *
+     * <code>bool keep_running = 18 [json_name = "keepRunning"];</code>
+     * @return The keepRunning.
+     */
+    @java.lang.Override
+    public boolean getKeepRunning() {
+      return instance.getKeepRunning();
+    }
+    /**
+     * <pre>
+     * A reservation (`mesh local-hold --keep-running`): the engine keeps running for its owner while everyone else
+     * is kept off it. Ends at `until` like any hold, renewed by its owner.
+     * </pre>
+     *
+     * <code>bool keep_running = 18 [json_name = "keepRunning"];</code>
+     * @param value The keepRunning to set.
+     * @return This builder for chaining.
+     */
+    public Builder setKeepRunning(boolean value) {
+      copyOnWrite();
+      instance.setKeepRunning(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A reservation (`mesh local-hold --keep-running`): the engine keeps running for its owner while everyone else
+     * is kept off it. Ends at `until` like any hold, renewed by its owner.
+     * </pre>
+     *
+     * <code>bool keep_running = 18 [json_name = "keepRunning"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearKeepRunning() {
+      copyOnWrite();
+      instance.clearKeepRunning();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.LocalHold)
   }
   @java.lang.Override
@@ -1905,12 +1989,13 @@ public  final class LocalHold extends
             "endReason_",
             "about_",
             "project_",
+            "keepRunning_",
           };
           java.lang.String info =
-              "\u0000\u0010\u0000\u0001\u0001\u0011\u0010\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0011\u0000\u0001\u0001\u0012\u0011\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0004\b\u0208\t\u1009\u0000" +
               "\n\u1009\u0001\f\u0004\r\u1009\u0002\u000e\u1009\u0003\u000f\u0208\u0010\u0208\u0011" +
-              "\u0208";
+              "\u0208\u0012\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

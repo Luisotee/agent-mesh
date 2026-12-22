@@ -141,7 +141,7 @@ func (d *Daemon) normalYieldChain(r store.Reader, kind string, chain []string, p
 	kept := make([]string, 0, len(chain))
 	for _, m := range chain {
 		if d.freeYielded(r, kind, m, d.accountTryOrder(r, kind, m, pin), runID, now) ||
-			(d.isLocal(kind, m) && (d.localHeldForPatient(r, m, runID) || d.localKeptFor(r, runID) != "")) {
+			(d.isLocal(kind, m) && (d.localHeldForPatient(r, m, runID) || d.localKeptOff(r, runID, "") != "")) {
 			continue
 		}
 		kept = append(kept, m)
@@ -189,7 +189,10 @@ func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin s
 		}
 		fit := fits(cat, kind, m, pj)
 		if d.isLocal(kind, m) {
-			if kept := d.localKeptFor(r, runID); kept != "" {
+			if d.localSkipped(r, runID, "") != "" {
+				continue // kept off by choice: no wait for an engine it will never use
+			}
+			if kept := d.localKeptOff(r, runID, ""); kept != "" {
 				// a run before this one in `local.order` is using the engines: patient waits for them, the rest go on
 				// Never part of a launchable chain, even when a slot is physically free: the holder keeps the engine.
 				if wait && fit && d.localWaitable(m) && w.local == "" {
@@ -524,7 +527,7 @@ func (d *Daemon) patientReminderPass(ctx context.Context) {
 			d.patientWait.Delete(key) // expired, its engine is off or gone, the agent moved, or the pace changed
 			return true
 		}
-		if rem.notified || strings.HasPrefix(key.(string), "agent:") || d.localUnavailableAs(r, rem.local, "", true) != "" || d.localKeptFor(r, rem.run) != "" {
+		if rem.notified || strings.HasPrefix(key.(string), "agent:") || d.localUnavailableAs(r, rem.local, "", true) != "" || d.localKeptOff(r, rem.run, "") != "" {
 			return true
 		}
 		rem.notified, rem.at = true, now // the window runs from the notice, so a root told late still has it
