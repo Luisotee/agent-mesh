@@ -121,10 +121,23 @@ if (!sameText(await readBox(), promptText)) {
   return 'status=mismatch';
 }
 
-await loc.press('Enter');
-for (let i = 0; i < 10; i++) {
-  await page.waitForTimeout(500);
-  const turns = await page.evaluate(() => document.querySelectorAll('user-query').length);
-  if (turns > 0) return `status=submitted url=${page.url()} chars=${promptText.length}`;
+// Enter is sent as the page's own key event first: Chrome gives a real key press only to a tab that is on
+// screen, and a courier's tab is often behind another tab or window. A real key press is the second try. It is made only while there is no turn
+// and the box still holds the whole prompt: a sent prompt leaves the box, so this never sends it twice.
+const pageEnter = () =>
+  page.evaluate((sel) => {
+    const e = document.querySelector(sel);
+    if (!e) return;
+    e.focus();
+    e.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }));
+  }, selector);
+for (const enter of [pageEnter, () => loc.press('Enter')]) {
+  if (!sameText(await readBox(), promptText)) break;
+  await enter();
+  for (let i = 0; i < 10; i++) {
+    await page.waitForTimeout(500);
+    const turns = await page.evaluate(() => document.querySelectorAll('user-query').length);
+    if (turns > 0) return `status=submitted url=${page.url()} chars=${promptText.length}`;
+  }
 }
 return `status=not_submitted url=${page.url()}`;

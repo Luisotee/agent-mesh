@@ -140,17 +140,21 @@ reason to guess.
    A relay error ("not an HTTP response", "paired-offline") is not the app failing: `sleep 30`, then run the script again.
    Give the shell call at least five minutes; a call your shell stops sooner is run again. A run takes about 25 to 40
    minutes in all: the plan can take a couple of minutes or twenty and more, the research 20 to 30.
-6. **Chat answer.** The prompt was submitted in step 4. Wait until the stop control is gone and the
-   response has its copy and share actions (`browse wait_for --tab <tab> --text "Copy" --timeout 120000`, then a
-   snapshot to confirm the answer ended).
+6. **Chat answer.** The prompt was submitted in step 4. Wait until the response has its own actions under it
+   (`browse wait_for --tab <tab> --selector "model-response message-actions" --timeout 120000`). Never wait for the text
+   "Copy": a code block's "Copy code" matches it mid-answer. When that wait times out, the page has often stopped updating
+   (Chrome slows a tab that is not on screen), with or without the stop control still showing, while the answer goes on
+   on the server: once the address is the chat's own (`/app/<id>`), reload (`browse execute --code "await page.reload()"
+   --tab <tab>`) and wait again, up to three times.
 7. **Extract.** One extract for a chat answer and a Deep Research report alike. Use the same private folder as the submit copy (it is a file root the sandbox may write), point the script at it, and run it:
    `browse execute --code "state.out = '<that folder>'" --tab <tab>`,
    then `browse execute --file "$AGENT_MESH_SHARE/webapps/gemini-extract.js" --tab <tab> --timeoutMs 240000`.
    It writes `<that folder>/report.md` (the text, each chart marked where it sits as `[Chart N: <png>]` with the chart's own
    text, the links and the sources) and one `<that folder>/chart-N.png` per chart, and prints those paths. Check the first two lines of
    `report.md`: the Mode line says Deep Research report or chat answer, the Verdict line says COMPLETE or PARTIAL (the
-   result line's `verdict=` is the same). If it is PARTIAL, wait about 30 seconds and run the extract again (the page may
-   still have been rendering), up to twice in all; keep the last read. If the script returns an error, or `phase=none`,
+   result line's `verdict=` is the same). If it is PARTIAL, wait about 30 seconds (a chat answer: also reload the page as in
+   step 6) and run the extract again (the page may still have been rendering), up to twice in
+   all; keep the last read. If the script returns an error, or `phase=none`,
    or the report is your own prompt or empty, read the answer from `browse snapshot` and write it into the report
    yourself (that costs its tokens once).
    The task names an out folder for files, in a session that may edit: move the charts there
