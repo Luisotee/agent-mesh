@@ -46,7 +46,7 @@ If that browser is not on the host (a phone, a remote host), the sign-in ends on
 | Action | What happens |
 |---|---|
 | Read and search | Runs |
-| Change only what you see: a draft, a label, an event without guests on your main calendar, a task in a project you don't share, a file only you can open | Runs |
+| Change only what you see: a draft, a label, an ordinary event without guests on your main calendar (not a public or out-of-office one), a task in a project you don't share, a file only you can open | Runs |
 | Change what others see: a shared file or project, any other calendar | Waits for you |
 | Send, reply, share, invite, delete, trash, and any tool agent-mesh does not know | Waits for you |
 

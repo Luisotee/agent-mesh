@@ -146,7 +146,9 @@ func commented(ctx context.Context, t *todoist, m map[string]any) Hold {
 		}
 	}
 	if id := str(m, "taskId"); id != "" {
-		return t.inProjectOf(ctx, "task", id)
+		if h := t.inProjectOf(ctx, "task", id); h.Why != "" {
+			return h
+		}
 	}
 	return t.project(ctx, str(m, "projectId"))
 }
@@ -227,7 +229,7 @@ func (p *preview) todoist(tool string, args map[string]any) error {
 		o, _ := got["object"].(map[string]any)
 		if err != nil || o == nil {
 			if r.kind == "task" {
-				return fmt.Errorf("the task %s could not be read, so the user can't be shown it", Clean(r.id))
+				return unread("the task "+Clean(r.id), err)
 			}
 			fmt.Fprintf(&p.b, "\nThe %s %s could not be read.\n", Clean(r.kind), Clean(r.id))
 			p.seen = append(p.seen, r.id, "not read")
@@ -247,7 +249,7 @@ func (p *preview) movesAlone(id string) error {
 		got, err := p.lookup(p.ctx, Todoist, q.tool, map[string]any{q.of: id})
 		found, said := got[q.key].([]any)
 		if err != nil || !said {
-			return fmt.Errorf("agent-mesh could not see what the task %s takes along", Clean(id))
+			return unread("what the task "+Clean(id)+" takes along", err)
 		}
 		if len(found) > 0 {
 			return fmt.Errorf("the task %s has %s, which would go with it and could change after the user said yes: the user moves it in Todoist, or you add a new task there", Clean(id), q.key)

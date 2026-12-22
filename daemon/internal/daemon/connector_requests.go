@@ -75,6 +75,8 @@ func (d *Daemon) keepHeldCall(ctx context.Context, a *v1.Agent, m *v1.CallConnec
 		if err != nil {
 			return err
 		}
+		// One being made, or past its day and not yet cleared, waits for nobody.
+		held = slices.DeleteFunc(held, func(h store.HeldCall) bool { return h.Running || t.Now().After(h.Request.ExpiresAt.AsTime()) })
 		mine := 0
 		for _, h := range held {
 			if h.Request.AgentId != a.Id {
@@ -270,11 +272,10 @@ func (d *Daemon) dropHeld(ctx context.Context, h store.HeldCall, allow bool) (go
 
 // tellHeld clears the user's notice of a call and tells its agent, or its run's lead when the agent has ended. The
 // service's answer goes only to one that may use the services, and counts as reading them, as a call of its own does.
-func (d *Daemon) tellHeld(ctx context.Context, q *v1.ConnectorRequest, title, body, answer string) {
+func (d *Daemon) tellHeld(ctx context.Context, q *v1.ConnectorRequest, title, body, answer string) (to string) {
 	if _, err := d.record(ctx, q.RunId, notice.Resolved(heldTagPref+q.Id, "Connector call "+title, q.AgentName)); err != nil {
 		d.log.Warn("clearing a held connector call's notice", "id", q.Id, "err", err)
 	}
-	to := ""
 	if err := d.store.Write(ctx, nil, "", func(t *store.Tx) error {
 		a, err := t.GetAgent(q.AgentId)
 		if err != nil {
@@ -300,9 +301,10 @@ func (d *Daemon) tellHeld(ctx context.Context, q *v1.ConnectorRequest, title, bo
 		return err
 	}); err != nil {
 		d.log.Warn("telling an agent of its held connector call", "id", q.Id, "err", err)
-		return
+		return ""
 	}
 	d.deliverSoon(to)
+	return to
 }
 
 // dropInterruptedCalls ends the approved calls a stopped daemon was making: whether they ran is not known, so they are
@@ -368,9 +370,9 @@ func (d *Daemon) expireHeldCalls(ctx context.Context) {
 			continue
 		}
 		what := serviceTitle(q.Service) + " " + q.Tool
-		d.tellHeld(ctx, q, "expired: "+what, "Your call "+what+" ("+q.Id+") EXPIRED: nobody answered within a day. It did not run. Ask again only if it is still needed.", "")
+		told := d.tellHeld(ctx, q, "expired: "+what, "Your call "+what+" ("+q.Id+") EXPIRED: nobody answered within a day. It did not run. Ask again only if it is still needed.", "")
 		d.tellUserHeld(ctx, q, "Not done: "+what, q.AgentName+" asked for it a day ago and nobody answered, so nothing was sent.")
-		if root, err := d.runRoot(d.store.Read(ctx), q.RunId); err == nil && root != nil && root.Id != q.AgentId && !stopped(root) {
+		if root, err := d.runRoot(d.store.Read(ctx), q.RunId); err == nil && root != nil && root.Id != told && !stopped(root) {
 			if err := d.store.Write(ctx, nil, "", func(t *store.Tx) error {
 				_, err := tellTx(t, root, q.AgentName+"'s call "+what+" ("+q.Id+") expired: nobody answered within a day, and it did not run.")
 				return err

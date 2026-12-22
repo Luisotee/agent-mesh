@@ -190,6 +190,22 @@ var ErrUnknown = errors.New("the service did not answer, so it is not known whet
 // ErrDown is a service that did not answer before anything was asked of it.
 var ErrDown = errors.New("the service does not answer now, and nothing was run: try again later")
 
+// ErrLimit is a service that refuses for now, at a limit.
+var ErrLimit = errors.New("the service is at a limit: try again later")
+
+// Passing reports a failure that may be gone in a while, unlike a service that says no.
+func Passing(err error) bool {
+	for _, e := range []error{ErrDown, ErrUnknown, ErrSignedOut, ErrLimit, context.DeadlineExceeded, context.Canceled} {
+		if errors.Is(err, e) {
+			return true
+		}
+	}
+	return false
+}
+
+// Limited reports whether a service's words say it is at a limit.
+func Limited(text string) bool { return quotaRE.MatchString(text) }
+
 // NotRun words the failure of a call that changes nothing: whether it ran does not matter.
 func NotRun(err error) error {
 	if errors.Is(err, ErrUnknown) {
@@ -265,7 +281,10 @@ func (s *Session) callErr(of Service, err error) error {
 		return fmt.Errorf("%s: %w", of.Title, ErrDown)
 	case !taken && status >= 400 && status < 500 && status != http.StatusRequestTimeout,
 		taken && errors.As(err, &said) && slices.Contains(refusals, said.Code):
-		return fmt.Errorf("%s refused the call: %s", of.Title, limitText(of, text))
+		if Limited(text) {
+			return fmt.Errorf("%s refused the call: %s: %w", of.Title, limitText(of, text), ErrLimit)
+		}
+		return fmt.Errorf("%s refused the call: %s", of.Title, text)
 	}
 	return fmt.Errorf("%s: %w (%s)", of.Title, ErrUnknown, text)
 }

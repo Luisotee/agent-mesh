@@ -1830,6 +1830,9 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 	if err != nil {
 		return nil, err
 	}
+	if len(services) > 0 && m.Tier == "" && m.Model == "" && !d.connectorHolder(r0, a0) { // on another model the call itself is checked
+		return nil, denied("%s may not use the user's connected services (a free model may when `models.training` is `accept_all`)", a0.Name)
+	}
 	hasMCPFlag := len(reqMCP) > 0 || clearMCP // an empty or comma-only value is no flag
 	if hasMCPFlag {
 		if !clearMCP {

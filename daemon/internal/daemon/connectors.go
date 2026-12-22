@@ -53,6 +53,7 @@ type connectorState struct {
 	tools   map[string]toolList
 	list    []*v1.Connector // the home's last answer, on a host that is not the home
 	listAt  time.Time
+	listOf  string // the home that gave it
 }
 
 type signIn struct {
@@ -152,16 +153,14 @@ func (d *Daemon) homeConnectors(r store.Reader) ([]*v1.Connector, error) {
 // connectorsNow lists the services from the home. On another host the last answer is used for a minute, and for longer
 // when the home does not answer.
 func (d *Daemon) connectorsNow(ctx context.Context, r store.Reader) ([]*v1.Connector, error) {
-	local, _, err := d.knowledgeHome(r)
+	local, home, err := d.knowledgeHome(r)
 	if err != nil {
 		return nil, err
 	}
 	if local {
 		return d.homeConnectors(r)
 	}
-	d.conns.mu.Lock()
-	list, at := d.conns.list, d.conns.listAt
-	d.conns.mu.Unlock()
+	list, at := d.lastConnectors(home)
 	if d.now().Sub(at) < connectorKeep {
 		return list, nil
 	}
@@ -173,21 +172,36 @@ func (d *Daemon) connectorsNow(ctx context.Context, r store.Reader) ([]*v1.Conne
 		}
 		return err
 	})
-	if err != nil {
-		if at.IsZero() {
-			return nil, err
-		}
+	if err != nil && isHomeUnreachable(err) && !at.IsZero() {
 		return list, nil
 	}
+	c := connect.CodeOf(err)
+	if err != nil && c != connect.CodePermissionDenied && c != connect.CodeUnauthenticated {
+		return nil, err
+	}
+	at = d.now()
+	if err != nil { // a home that refuses this host has nothing for it any more
+		list, at = nil, time.Time{}
+	}
 	d.conns.mu.Lock()
-	d.conns.list, d.conns.listAt = list, d.now()
+	d.conns.list, d.conns.listAt, d.conns.listOf = list, at, home.GetId()
 	d.conns.mu.Unlock()
-	return list, nil
+	return list, err
+}
+
+// lastConnectors is what this home last answered: nothing, when the answer kept is another home's.
+func (d *Daemon) lastConnectors(home *v1.Host) ([]*v1.Connector, time.Time) {
+	d.conns.mu.Lock()
+	defer d.conns.mu.Unlock()
+	if d.conns.listOf != home.GetId() {
+		return nil, time.Time{}
+	}
+	return d.conns.list, d.conns.listAt
 }
 
 // connectedServices are the connected services as last known, asking nobody: for the text agents read.
 func (d *Daemon) connectedServices(r store.Reader) []*v1.Connector {
-	local, _, err := d.knowledgeHome(r)
+	local, home, err := d.knowledgeHome(r)
 	if err != nil {
 		return nil
 	}
@@ -195,9 +209,7 @@ func (d *Daemon) connectedServices(r store.Reader) []*v1.Connector {
 	if local {
 		list, _ = d.homeConnectors(r)
 	} else {
-		d.conns.mu.Lock()
-		list = d.conns.list
-		d.conns.mu.Unlock()
+		list, _ = d.lastConnectors(home)
 	}
 	return slices.DeleteFunc(slices.Clone(list), func(c *v1.Connector) bool { return !c.Connected })
 }
@@ -670,8 +682,11 @@ func (h *homeCall) lookup(ctx context.Context, service, tool string, args map[st
 	if err != nil {
 		return nil, err
 	}
+	if res.IsError && connectors.Limited(res.Text) {
+		return nil, connectors.ErrLimit
+	}
 	if res.IsError || res.Asked != "" || res.Data == nil {
-		return nil, errors.New("the lookup gave nothing")
+		return nil, errors.New("the service does not show it, so it may be gone")
 	}
 	return res.Data, nil
 }
@@ -874,6 +889,10 @@ func (d *Daemon) callAtHome(ctx context.Context, m *v1.CallConnectorRequest, who
 		}
 	} else if fingerprint != "" {
 		_, now, err := connectors.Preview(ctx, s.Name, t.Name, args, h.lookup)
+		if err != nil && !connectors.Passing(err) {
+			d.logConnectorCall(ctx, who, s.Name, t.Name, "refused: what it is about can't be read", approved)
+			return nil, failedPrecondition("%v", err)
+		}
 		if err != nil {
 			return nil, connect.NewError(connect.CodeAborted, fmt.Errorf("nothing ran and it still waits, because what it is about could not be checked again: %w", err))
 		}

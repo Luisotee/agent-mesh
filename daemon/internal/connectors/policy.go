@@ -193,19 +193,43 @@ func (j *judge) ownCalendar(args map[string]any) Hold {
 }
 
 func eventCreated(_ context.Context, j *judge, args map[string]any) Hold {
-	for _, k := range []string{"attendees", "attendeeEmails"} {
-		if len(list(args[k])) > 0 {
-			return hold("the event has guests, who are invited")
-		}
+	if h := ownEvent(args); h.Why != "" {
+		return h
 	}
 	return j.ownCalendar(args)
 }
 
-func eventChanged(ctx context.Context, j *judge, args map[string]any) Hold {
-	for _, k := range []string{"addedAttendees", "addedAttendeeEmails", "removedAttendeeEmails", "attendees", "attendeeEmails"} {
-		if len(list(args[k])) > 0 {
-			return hold("it changes the event's guests, who are told")
+// ownEvent holds what reaches past the user's own calendar: guests, a public event, an event type that declines others'
+// invitations, and any field Google adds later.
+func ownEvent(args map[string]any) Hold {
+	for k, v := range args {
+		if l, isList := v.([]any); v == nil || isList && len(l) == 0 {
+			continue
 		}
+		switch k {
+		case "attendees", "attendeeEmails", "addedAttendees", "addedAttendeeEmails", "removedAttendeeEmails":
+			return hold("it changes the event's guests, who are told")
+		case "visibility":
+			if s, _ := v.(string); !strings.EqualFold(s, "default") && !strings.EqualFold(s, "private") {
+				return hold("it makes the event visible to others")
+			}
+		case "eventType":
+			if s, _ := v.(string); !strings.EqualFold(s, "default") {
+				return hold("an event of this type can decline others' invitations or show others where the user is")
+			}
+		case "calendarId", "eventId", "summary", "description", "location", "startTime", "endTime", "allDay", "timeZone", "recurrenceData", "availability",
+			"colorId", "overrideReminders", "useDefaultReminders", "notificationLevel", "addGoogleMeetUrl", "googleMeetUrl", "attachments",
+			"addedAttachments", "removedAttachmentFileUrls":
+		default:
+			return hold("others may be told of the event's %s", k)
+		}
+	}
+	return Hold{}
+}
+
+func eventChanged(ctx context.Context, j *judge, args map[string]any) Hold {
+	if h := ownEvent(args); h.Why != "" {
+		return h
 	}
 	if h := j.ownCalendar(args); h.Why != "" {
 		return h
@@ -249,7 +273,7 @@ func (j *judge) file(ctx context.Context, id string) Hold {
 	h := Hold{Resource: "drive:" + id}
 	res, err := j.lookup(ctx, Drive, "get_file_permissions", map[string]any{"fileId": id})
 	perms := list(res["permissions"])
-	if err != nil || len(perms) == 0 || j.account == "" {
+	if err != nil || len(perms) == 0 || j.account == "" || str(res, "nextPageToken") != "" {
 		h.Why = "agent-mesh could not see who else has the file, so it counts as shared"
 		return h
 	}
@@ -386,6 +410,13 @@ func Preview(ctx context.Context, service, tool string, args map[string]any, loo
 	return p.b.String(), fingerprint, nil
 }
 
+func unread(what string, err error) error {
+	if err == nil {
+		err = errors.New("the service said nothing")
+	}
+	return fmt.Errorf("%s could not be read, so the user can't be shown it: %w", what, err)
+}
+
 type preview struct {
 	ctx    context.Context
 	lookup Lookup
@@ -411,7 +442,7 @@ func (p *preview) show(title, service, tool string, q map[string]any, keys ...st
 func (p *preview) whole(title, service, tool string, q map[string]any) error {
 	got, err := p.lookup(p.ctx, service, tool, q)
 	if err != nil || got == nil {
-		return fmt.Errorf("%s could not be read, so the user can't be shown it", strings.ToLower(title[:1])+title[1:])
+		return unread(strings.ToLower(title[:1])+title[1:], err)
 	}
 	shown := map[string]any{}
 	for k, v := range got {
@@ -437,7 +468,7 @@ func (p *preview) whole(title, service, tool string, q map[string]any) error {
 func (p *preview) file(key, id string, moves bool) error {
 	got, err := p.lookup(p.ctx, Drive, "get_file_metadata", map[string]any{"fileId": id, "excludeContentSnippets": true})
 	if err != nil || got == nil {
-		return fmt.Errorf("the file in %s could not be read, so the user can't be shown it", key)
+		return unread("the file in "+key, err)
 	}
 	shown := pick(got, "title", "mimeType", "owner", "viewUrl", "description")
 	fmt.Fprintf(&p.b, "\nThe file in %s:\n", key)
