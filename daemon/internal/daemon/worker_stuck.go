@@ -621,7 +621,7 @@ func (d *Daemon) nextEntry(ctx context.Context, r store.Reader, a *v1.Agent, tri
 // stuckSameKindOnly is whether an agent may only move within its CLI: its profile, launch flags or role keep it
 // there, its executor asks it about the plan (only the same conversation holds it), it has no commit a successor could start from, or its parent can't have an agent spawned for it here.
 func stuckSameKindOnly(r store.Reader, a *v1.Agent) bool {
-	if switchKindRefusal(a) != nil || a.Profile != "" || a.ExecProfile != "" || len(a.LaunchArgs) > 0 ||
+	if switchKindRefusal(a) != nil || a.Profile != "" || a.ExecProfile != "" || launchPins(a.LaunchArgs) ||
 		a.ExecutorId != "" || (a.Worktree == "" && a.BaseCommit == "") {
 		return true
 	}
@@ -850,6 +850,11 @@ func (d *Daemon) handOverStopped(ctx context.Context, a *v1.Agent, pick stuckPic
 				return err
 			}
 		}
+		// Its browser tabs pass to its successor (browsetabs.go): marked now, while it is retired, so a pass in
+		// between does not close them; linked to the successor below.
+		if err := tx.PutMeta(browseHeirKey(cur.Id), browseMovingHeir(d.now())); err != nil {
+			return err
+		}
 		retired = true
 		return nil
 	})
@@ -868,6 +873,7 @@ func (d *Daemon) handOverStopped(ctx context.Context, a *v1.Agent, pick stuckPic
 	}
 	// Past here the agent is gone: whatever fails, its lead hears where its work is.
 	stoppedWith := func(err error) error {
+		d.putBrowseMeta(ctx, a.Id, browseHeirKey(a.Id), "") // no successor: its tabs close like any ended agent's
 		text := fmt.Sprintf("%s was %s on %s/%s and is stopped, with no successor (%v). Its work is on %s "+
 			"(%s) and in %s: `mesh resume %s`.%s", a.Name, mv.what, a.Kind, orDefaultModel(a.Model), err, a.Branch, orDash(head),
 			a.Worktree, a.Name, untrackedNote(a.Worktree, untracked))
@@ -907,6 +913,7 @@ func (d *Daemon) handOverStopped(ctx context.Context, a *v1.Agent, pick stuckPic
 	if note := untrackedNote(a.Worktree, untracked); note != "" {
 		intro += "\n\n" + strings.TrimSpace(note) + " Copy over what the work needs, never a secret."
 	}
+	intro += d.inheritedTabsNote(r, a)
 	for _, e := range mv.tried { // carried on, so the next move leaves these out too
 		intro += "\n" + stuckLeft + e
 	}
@@ -959,6 +966,10 @@ func (d *Daemon) handOverStopped(ctx context.Context, a *v1.Agent, pick stuckPic
 				return err
 			}
 		} else if err := d.linkSuccessorTx(tx, p, e, parentID); err != nil {
+			return err
+		}
+		// Its browser tabs are its successor's now (browsetabs.go).
+		if err := putBrowseHeirTx(tx, p.Id, e.Id); err != nil {
 			return err
 		}
 		// The successor holds what its predecessor was told: its later moves keep off free models too.

@@ -99,6 +99,17 @@ func withoutChrome(args []string) []string {
 	return slices.DeleteFunc(slices.Clone(args), func(a string) bool { return a == "--chrome" })
 }
 
+// launchPins is whether an agent's launch arguments keep it on its CLI: any flag beside --chrome, which a move now
+// carries over as the successor's own browser ask (carryToSuccessor, handover.go).
+func launchPins(args []string) bool {
+	for _, a := range args {
+		if a != "--chrome" {
+			return true
+		}
+	}
+	return false
+}
+
 // stripChrome drops the mesh `--chrome` flag before argv. The injected kinds have no such flag, so it is always
 // dropped for them; for any other CLI it is dropped when the role is fenced (a Claude asker or reviewer must not
 // drive the user's browser either) or when a Claude launch goes through a gateway (native `--chrome` cannot be

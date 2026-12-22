@@ -62,6 +62,17 @@ func isAgentBinary(argv []string) bool {
 	return agentBinaryName(argv) != ""
 }
 
+// isBrowseRelay is whether a process is browse's shared relay (`browse serve`). The first agent to use browse
+// starts it in that agent's worktree, so the sweep would take it for a leftover and stop it, cutting every other
+// agent off the user's browser (browsetabs.go).
+func isBrowseRelay(argv []string) bool {
+	if len(argv) < 2 {
+		return false
+	}
+	base := strings.TrimSuffix(filepath.Base(argv[0]), ".exe")
+	return base == "browse" && argv[1] == "serve"
+}
+
 func resolvePath(p string) string {
 	if p == "" {
 		return ""
@@ -225,6 +236,9 @@ func leftoverProcesses(top string, table []proc.Info) []proc.Info {
 			isInit = initNames[filepath.Base(cur.Argv[0])]
 		}
 		if isInit && !owned(chainTop) {
+			if isBrowseRelay(p.Argv) {
+				continue // the shared browser relay is not a leftover: other agents still drive it
+			}
 			found = append(found, p)
 		}
 	}
