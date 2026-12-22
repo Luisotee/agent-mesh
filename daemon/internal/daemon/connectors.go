@@ -1446,14 +1446,9 @@ func (d *Daemon) callHome(ctx context.Context, m *v1.CallConnectorRequest) (out 
 // the home can't be asked, but for those the agent was given before (held, or a predecessor's in ctx): it keeps them.
 // project is whose rules say which services there are for it.
 func (d *Daemon) takeServices(ctx context.Context, r store.Reader, role v1.AgentRole, project string, held, names []string) (services, rest []string, err error) {
-	if err := d.refuseClaudeOwn(ctx, r, names); err != nil {
-		return nil, nil, err
-	}
-	if role == v1.AgentRole_AGENT_ROLE_ASKER || role == v1.AgentRole_AGENT_ROLE_REVIEWER {
-		return nil, names, nil
-	}
-	if !slices.ContainsFunc(names, func(n string) bool { _, ok := connectors.Find(n); return ok }) {
-		return nil, names, nil
+	named := slices.ContainsFunc(names, func(n string) bool { _, ok := connectors.Find(n); return ok })
+	if !named || role == v1.AgentRole_AGENT_ROLE_ASKER || role == v1.AgentRole_AGENT_ROLE_REVIEWER {
+		return nil, names, d.refuseClaudeOwn(ctx, r, names)
 	}
 	snap, err := d.connectorsSoon(ctx, r)
 	list := snap.forProject(project)
@@ -1467,6 +1462,10 @@ func (d *Daemon) takeServices(ctx context.Context, r store.Reader, role v1.Agent
 		if err := notForProject(snap, rest); err != nil {
 			return nil, nil, err
 		}
+	}
+	// Only what is left can mean Claude's own: `gmail` is the service here first, and Claude's connector of the same name after.
+	if err := d.refuseClaudeOwn(ctx, r, rest); err != nil {
+		return nil, nil, err
 	}
 	err = nil
 	if len(services) > 0 {

@@ -827,8 +827,10 @@ func (d *Daemon) replacedConnectors(r store.Reader) []string {
 	return out
 }
 
+// sameConnector is whether b, however it is spelled (`Gmail`, `claude_ai_Google_Calendar`), means Claude's connector a.
 func sameConnector(a, b string) bool {
-	return strings.EqualFold(claude.ConnectorShort(a), claude.ConnectorShort(b))
+	_, ok := claude.MatchConnector([]string{"claude.ai " + claude.ConnectorShort(a)}, claude.ConnectorShort(b))
+	return ok
 }
 
 // refuseClaudeOwn refuses an agent that names one of Claude's own connectors the user replaced.
