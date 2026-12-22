@@ -251,6 +251,12 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 	if err != nil {
 		return nil, invalid("%v", err)
 	}
+	if l.Key == "projects.write_dirs" {
+		// The leaf checks the shape; which folders may be an agent's needs the home and the state dir.
+		if err := d.checkWriteDirsSetting(v); err != nil {
+			return nil, err
+		}
+	}
 	if l.Key == "models.pins" {
 		if err := d.oldLocalPinsGate(ctx, v); err != nil {
 			return nil, err
@@ -622,6 +628,7 @@ var sensitiveLeadSettings = map[string]bool{
 	"preferences.file":             true, // the older preferences file, an import source for the guidance's `all` scope now
 	"editor.command":               true, // the program OpenInEditor runs on the host (editor.go)
 	"push.allow_private_endpoints": true, // what a device's push endpoint may reach (push.go)
+	"projects.write_dirs":          true, // which folders outside its worktree a project's workers may write in (writedirs.go)
 	"webapps.sites":                true, // opting in lets agents send text to a chat site from the user's signed-in browser: the user's consent (webapps.go)
 	"webapps.browser":              true, // which of the user's paired browsers a courier drives
 	"local.engines":                true, // an engine on loopback makes its models trusted as private, and its start and stop commands run on the host (localengines.go)

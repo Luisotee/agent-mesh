@@ -330,9 +330,11 @@ func (d *Daemon) tellOnce(ctx context.Context, r store.Reader, a *v1.Agent, key,
 }
 
 // carryable is whether a limited plain question can be replayed as a fresh ask on another CLI, and if not, why: the ask
-// carries the question's role, its profile and its MCP servers, but not a launch flag, which no ask names.
+// carries the question's role, its profile and its MCP servers, but not a launch flag, which no ask names. `--chrome`
+// alone is no loss: a researcher's launch gets it back from its role (withResearchBrowser), so its browser tools
+// return (its tabs do not: they go with a successor, not a fresh ask).
 func carryable(a *v1.Agent) (bool, string) {
-	if len(a.LaunchArgs) > 0 {
+	if launchPins(a.LaunchArgs) {
 		return false, "its launch flags cannot be carried to another CLI by a question"
 	}
 	return true, ""
