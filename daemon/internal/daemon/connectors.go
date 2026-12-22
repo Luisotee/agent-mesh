@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -292,7 +293,7 @@ func (d *Daemon) ConnectConnector(ctx context.Context, req *connect.Request[v1.C
 
 // beginSignIn starts the flow on the home.
 func (d *Daemon) beginSignIn(ctx context.Context, r store.Reader, m *v1.ConnectConnectorRequest, by, redirect string) (*connect.Response[v1.ConnectConnectorResponse], error) {
-	if !strings.HasPrefix(redirect, "http://127.0.0.1:") {
+	if u, err := url.Parse(redirect); err != nil || u.Scheme != "http" || u.Hostname() != "127.0.0.1" || u.User != nil {
 		return nil, invalid("a sign-in returns to 127.0.0.1")
 	}
 	prov := strings.ToLower(strings.TrimSpace(m.Provider))

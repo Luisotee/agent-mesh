@@ -26,6 +26,41 @@ A host reaches its apps and the web client through agent-mesh's hosted relay by 
 
 Voice messages and recordings are transcribed by the service the `transcribe.*` settings name (`transcribe.provider`: Groq, OpenAI, Cloudflare Workers AI, Deepgram Nova-3, or any OpenAI-compatible server at `transcribe.url`, with its key in `transcribe.key_secret`); the audio is sent there and dropped, never stored here. `transcribe.fallbacks` is an ordered list of further targets tried when a service is at a rate or quota limit, fails or is unavailable: a bare model name stays on the main service, an object can name another provider with its own `key_secret` (`url` for a custom server; a custom entry naming another URL gets no key unless it names `key_secret` itself), and an empty list defaults to Groq `whisper-large-v3-turbo` when the main target is Groq `whisper-large-v3` (its own model bucket). A target that answers 429 (or a quota/rate-limit answer) stays out of rotation until the retry-after it named passes, the call moves at once to the next target, and if no target answered it waits a bounded delay (five minutes for a recording, one minute for a voice message, or the caller's own budget when forwarded) before trying the limited ones again. A failure names every service tried and why each refused, with a last line naming the next step. With no `transcribe.model`, Groq is asked for `whisper-large-v3`, the more accurate model (your own choice in `transcribe.model` still wins). Every transcription request carries a short vocabulary as its `prompt`, so names are spelled the way you say them: your own words from `transcribe.vocabulary` (comma-separated) in priority over agent-mesh's terms, the spoken names of the models your settings know, your projects' names and your live agents' titles, trimmed to fit so your words are kept. On a host that forwards dictation to your knowledge home, set `transcribe.vocabulary` there: the home transcribes with its own settings. Forwarding is decided by the main `transcribe.key_secret` alone: a keyless local main server keeps its audio local, and a fallback's own `key_secret` is opened only on the knowledge home (on another host that fallback is a setting error if it is tried). The prompt goes to the transcription service too, so keep `transcribe.vocabulary` to words you are happy to send there; a service that refuses the `prompt` gets the same audio again without it. `cloudflare` needs `transcribe.cloudflare_account` (your Cloudflare account id) and a Workers AI token in `transcribe.key_secret` (its `transcribe.model` must be a Workers AI model name, `@cf/<provider>/<model>`); `deepgram` needs a Deepgram key there, and its pre-recorded requests carry `mip_opt_out=true` (no model-improvement training). Deepgram limits a request's processing time to ten minutes: a longer job answers `504: Gateway Timeout`, which is treated as a transient failure and moved to the next fallback target if one is set.
 
+## Connected services
+
+Agents on every CLI can use your Gmail, Google Calendar, Drive, Docs, Sheets, Slides and Todoist, with no Claude login. You sign in once; agents then use the service through `mesh connector` and never see the sign-in.
+
+**Connect Todoist.** Settings › Knowledge › Connected services › Connect, or `mesh connector connect todoist` in your own terminal. Your browser opens and you approve.
+
+**Connect Google.** Google wants a client of a project of your own. It is free, needs no billing account and no app review:
+
+1. Open [Google's Personal mode page](https://console.cloud.google.com/auth/overview/personal?apis=ws,wsmcp&clientType=desktop&isAgent=true), signed in to the Google account agents should use.
+2. Choose **Create a new project**, keep the application type **Desktop app**, give the client a name, leave "Use this client for an AI-powered agent" ticked, and accept Google's terms.
+3. Copy the client ID and the client secret (Google shows the secret once) into the app's Connect dialog. In a terminal: `mesh connector connect google --client-id <id>`, which asks for the secret without showing it.
+4. Approve the sign-in in the browser that opens. A service whose first permission you untick stays off.
+
+If that browser is not on the host (a phone, a remote host), the sign-in ends on a page that does not load. Paste that page's whole address into the dialog, or give it to `mesh connector finish`.
+
+**What agents may do**
+
+| Action | What happens |
+|---|---|
+| Read and search | Runs |
+| Change only what you see: a draft, a label, an event without guests on your main calendar, a task in a project you don't share, a file only you can open | Runs |
+| Change what others see: a shared file or project, any other calendar | Waits for you |
+| Send, reply, share, invite, delete, trash, and any tool agent-mesh does not know | Waits for you |
+
+- **Who:** leads and workers that were given the service (`mesh spawn --mcp gmail`, or `mesh tools add gmail`), and a researcher whose lead gave it one. Askers, reviewers and runs led from a host you don't own get none.
+- **Approving:** the app shows the whole call (recipients, subject, text) under Settings › Knowledge, and `mesh connector requests`, `mesh connector approve <id>` and `mesh connector decline <id>` do the same in a terminal. What you approve runs exactly as shown, once. A draft that changed after you were asked is not sent. For a shared file you can let that one agent keep editing it until it ends. A call nobody answers within 24 hours is dropped.
+- **Letting leads approve:** `mesh set --key connectors.leads_approve --value true`, off by default. A run's lead may then approve its workers' calls and make its own; you are told of each one.
+- **Models:** `models.training` decides, as for the knowledge store. Free models use these services only under `accept_all`.
+- **Not connected:** `--mcp gmail` goes to Claude if your Claude account has that connector, as before.
+- **Disconnect:** in the app, or `mesh connector disconnect google`. Every agent loses it at once.
+
+**Google's policy on training.** Google [forbids](https://developers.google.com/workspace/workspace-api-user-data-developer-policy) "Transferring, selling, or using user data to create, train, or improve a machine learning or artificial intelligence model beyond that specific user's personalized model for the appropriate use case or user-facing feature." Under `accept_all`, a model that trains on prompts may read your mail and files. Google could then cut off your project's access. If you don't want that, leave `models.training` on `avoid` or `accept`.
+
+**Limits.** Google allows each project a number of requests a day at no cost and refuses more until the next day. One account per service. The approval step covers these calls only: an agent with your logged-in browser (`--mcp browse`) or with Claude's own connectors acts outside it, and an agent that may read your mail could still repeat what it read ([`SECURITY.md`](../SECURITY.md)).
+
 ## What it costs
 
 Every worker and reviewer is a full Claude Code or agy session drawing on your own subscription, so a task with its reviewer is two or more sessions. agent-mesh keeps that down:

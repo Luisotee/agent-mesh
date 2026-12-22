@@ -284,13 +284,11 @@ func Preview(ctx context.Context, service, tool string, args map[string]any, loo
 			fmt.Fprintf(&b, "\n%s could not be read.\n", title)
 			return nil
 		}
-		show := got
-		if len(keys) > 0 {
-			show = map[string]any{}
-			for _, k := range keys {
-				if got[k] != nil {
-					show[k] = got[k]
-				}
+		show := map[string]any{}
+		for k, v := range got {
+			// Without a list everything is shown but what says nothing to the user, so a new field is never hidden.
+			if len(keys) > 0 && slices.Contains(keys, k) || len(keys) == 0 && !slices.Contains([]string{"id", "threadId", "messageId", "labelIds", "snippet", "date"}, k) {
+				show[k] = v
 			}
 		}
 		fmt.Fprintf(&b, "\n%s:\n", title)
@@ -300,8 +298,7 @@ func Preview(ctx context.Context, service, tool string, args map[string]any, loo
 	switch service {
 	case Gmail:
 		if id := str(args, "draftId"); id != "" {
-			d := about("The saved draft it sends", Gmail, "get_draft", map[string]any{"draftId": id, "messageFormat": "FULL_CONTENT"},
-				"toRecipients", "ccRecipients", "bccRecipients", "subject", "plaintextBody", "htmlBody", "attachments", "attachmentIds")
+			d := about("The saved draft it sends", Gmail, "get_draft", map[string]any{"draftId": id, "messageFormat": "FULL_CONTENT"})
 			if d == nil {
 				return "", "", fmt.Errorf("the draft %s could not be read, so the user can't be shown what it says", Clean(id))
 			}

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { connectConnector, decideConnectorRequest, disconnectConnector, finishConnector, listConnectorRequests, listConnectors } from '@/actions'
 import { Button } from '@/components/ui/button'
-import { Chip, Chips } from '@/components/ui/chip'
 import { ConfirmDialog } from '@/components/ui/confirm'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -85,12 +84,7 @@ export function ServicesPanel({ host, readOnly }: { host: HostRuntime; readOnly:
                 <div className="min-w-0 flex-1 text-xs">
                   <p className="text-[13px] font-medium">{ACCOUNTS[p] ?? p}{account && <span className="font-normal text-muted-foreground"> {account}</span>}</p>
                   {broken && <p className="text-destructive">Not working: {broken}</p>}
-                  {on.length === 0 && <p className="text-muted-foreground">{mine.map((c) => c.title).join(', ')}</p>}
-                  {on.length > 0 && (
-                    <Chips className="mt-1">
-                      {mine.map((c) => <Chip key={c.service}>{c.connected ? c.title : `${c.title}: not allowed`}</Chip>)}
-                    </Chips>
-                  )}
+                  <p className="text-muted-foreground">{mine.map((c) => (on.length === 0 || c.connected ? c.title : `${c.title} (not allowed)`)).join(', ')}</p>
                 </div>
                 {!readOnly && (
                   <div className="flex gap-1">
