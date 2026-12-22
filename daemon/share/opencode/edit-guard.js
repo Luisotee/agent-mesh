@@ -115,6 +115,9 @@ const scratch = () => {
   if (tmp.startsWith("/") && norm(tmp) !== "/" && (!home || norm(tmp) !== norm(home))) dirs.push(tmp)
   return dirs.concat(["/tmp", "/var/tmp"])
 }
+// writeDirs are the extra folders this project's workers may write in (AGENT_MESH_WRITE_DIRS, the
+// daemon's `projects.write_dirs`): a path list, each resolved where its links lead.
+const writeDirs = () => (process.env.AGENT_MESH_WRITE_DIRS || "").split(WIN ? ";" : ":").filter(Boolean)
 // real is a path with its links resolved: the part that exists resolved link by link, the rest kept as text,
 // so a link in the worktree (one a PR head committed) is judged where it leads. It takes the path as written.
 const real = (p, depth = 0) => {
@@ -373,28 +376,26 @@ const targetDir = (args) => {
   return undefined
 }
 
-// repoWrite finds a path in the repo's main checkout (`repo`) that a command in the segments writes, "" when none.
-// `allow` (the worktree, the run's folder, the scratch dirs) wins over the repo, as a worktree may sit inside it.
-// `dir` follows the `cd`s in order (a subshell's end undoes its own); a path or a directory the guard can't resolve (a
-// variable, `cd -`) is not judged.
-const repoWrite = (command, cwd, repo, allow) => {
-  const resolve = resolveRaw // inRepo follows the links (real)
-  const inRepo = (path) => {
-    if (!path) return false
-    const r = real(path)
-    return under(r, repo) && !allow.some((d) => under(r, d))
-  }
-  // inRepoEntry judges the entry a path names, not where it leads: `rm`, `unlink` and a `mv` source act on a link
-  // itself, so only its folder is resolved (removing the worktree's link to a file of the checkout is no write there).
-  const inRepoEntry = (path) => {
-    if (!path) return false
-    if (path.endsWith("/")) return inRepo(path) // `rm -r link/` goes through the link
-    const t = path
-    const i = t.lastIndexOf("/")
-    const leaf = t.slice(i + 1)
-    if (i < 0 || leaf === "" || leaf === "." || leaf === "..") return inRepo(path)
-    const r = norm(real(t.slice(0, i) || "/") + "/" + leaf)
-    return under(r, repo) && !allow.some((d) => under(r, d))
+// writeScan finds a path in the segments that a command writes where it may not: into the repo's main checkout
+// (`repo`, which has its own message) or outside the folders it may write in (`allow`: the worktree, the run's
+// folder, the scratch dirs and the project's extra write folders). A device file (/dev/null, /dev/stdout) is no
+// file it writes. `dir` follows the `cd`s in order (a subshell's end undoes its own); a path or a directory the guard
+// can't resolve (a variable, `cd -`) is not judged. The hit is {cmd, path, why}, why "repo" or "outside".
+const writeScan = (command, cwd, repo, allow) => {
+  const resolve = resolveRaw // verdict follows the links (real)
+  const verdict = (path, entry) => {
+    if (!path) return ""
+    let r
+    if (entry && !path.endsWith("/")) {
+      // The entry a path names, not where it leads: `rm`, `unlink` and a `mv` source act on a link itself, so only
+      // its folder is resolved (removing the worktree's link to a file of the checkout is no write there).
+      const i = path.lastIndexOf("/")
+      const leaf = path.slice(i + 1)
+      r = i < 0 || leaf === "" || leaf === "." || leaf === ".." ? real(path) : norm(real(path.slice(0, i) || "/") + "/" + leaf)
+    } else r = real(path) // `rm -r link/` goes through the link
+    if (devices.some((d) => under(norm(r), d))) return ""
+    if (allow.some((d) => under(r, d))) return ""
+    return repo && under(r, repo) ? "repo" : "outside"
   }
   const ENTRY_OPS = new Set(["rm", "unlink", "mv"])
   return walk(command, cwd, (_seg, w, dir, known) => {
@@ -412,7 +413,18 @@ const repoWrite = (command, cwd, repo, allow) => {
       else if (cmd === "truncate" && (a.text === "-s" || a.text === "--size" || a.text === "-r" || a.text === "--reference")) k++
     }
     const flag = (re) => args.some((a) => re.test(a.text))
-    let hit = ""
+    let hit = null
+    const take = (paths, entry) => {
+      if (hit) return
+      for (const p of paths) {
+        const abs = resolve(p, dir, known)
+        const why = verdict(abs, entry)
+        if (why) {
+          hit = { cmd, path: abs, why }
+          return
+        }
+      }
+    }
     if (cmd === "git") {
       let base = dir
       let baseKnown = known
@@ -439,23 +451,29 @@ const repoWrite = (command, cwd, repo, allow) => {
         }
       }
       const after = args[j + 1]?.text
-      if (GIT_WRITES.has(sub) && !(sub === "stash" && (after === "list" || after === "show")) && baseKnown && inRepo(base)) hit = base
+      // Git writes are judged as before: only the repo's main checkout, never the extra write folders' rule.
+      if (GIT_WRITES.has(sub) && !(sub === "stash" && (after === "list" || after === "show")) && baseKnown && verdict(base, false) === "repo") {
+        hit = { cmd: "git", path: base, why: "repo" }
+      }
     } else if (cmd === "sed" && args.some((a) => /^-[A-Za-z]*i[^ ]*$/.test(a.text) || a.text === "--in-place" || a.text.startsWith("--in-place="))) {
-      hit = plain.map((a) => resolve(a, dir, known)).find(inRepo) || ""
+      take(plain, false)
     } else if (cmd === "dd") {
       const of = args.find((a) => a.text.startsWith("of="))
-      hit = of ? [resolve({ text: of.text.slice(3), dyn: of.dyn }, dir, known)].find(inRepo) || "" : ""
+      if (of) take([{ text: of.text.slice(3), dyn: of.dyn }], false)
     } else if (cmd === "install" && (flag(/^-[A-Za-z]*d[A-Za-z]*$/) || args.some((a) => a.text === "--directory"))) {
       // `install -d` makes every path argument.
-      hit = plain.map((a) => resolve(a, dir, known)).find(inRepo) || ""
+      take(plain, false)
     } else if (LAST_ARG_WRITTEN.has(cmd)) {
       const t = cmd === "rsync" ? undefined : targetDir(args)
       if (cmd === "ln" && !t && plain.length === 1) {
         // `ln -s target` makes the link in the current directory.
-        hit = known && inRepo(dir) ? dir : ""
+        if (known) {
+          const why = verdict(dir, false)
+          if (why) hit = { cmd, path: dir, why }
+        }
       } else {
         const dest = t || plain[plain.length - 1]
-        hit = dest ? [resolve(dest, dir, known)].find(inRepo) || "" : ""
+        if (dest) take([dest], false)
       }
     } else if (ALL_ARGS_WRITTEN.has(cmd)) {
       // `chmod MODE path…` and `chown OWNER path…` name their first word no path (unless a `--reference` stands for it).
@@ -463,23 +481,23 @@ const repoWrite = (command, cwd, repo, allow) => {
       if (ENTRY_OPS.has(cmd)) {
         // A source is the entry itself; `mv`'s last word (when no `-t`) is where it goes, judged where it leads.
         const dest = cmd === "mv" && !targetDir(args) && paths.length > 1 ? paths[paths.length - 1] : undefined
-        const srcs = dest ? paths.slice(0, -1) : paths
-        hit = srcs.map((a) => resolve(a, dir, known)).find(inRepoEntry) || ""
-        if (!hit && dest) hit = [resolve(dest, dir, known)].find(inRepo) || ""
-      } else hit = paths.map((a) => resolve(a, dir, known)).find(inRepo) || ""
+        take(dest ? paths.slice(0, -1) : paths, true)
+        if (dest) take([dest], false)
+      } else take(paths, false)
       // `mv -t DIR a b` moves into DIR, which the words after the flags never name.
       const t = cmd === "mv" ? targetDir(args) : undefined
-      if (!hit && t) hit = [resolve(t, dir, known)].find(inRepo) || ""
+      if (t) take([t], false)
     }
-    return hit ? cmd + " " + hit : ""
+    return hit || ""
   })
 }
 const refuse = (target) =>
   new Error(
-    "agent-mesh: refused, this command redirects into " +
+    "agent-mesh: refused, this command writes " +
       target +
-      ", which is outside your worktree. Write inside your worktree, or under $AGENT_MESH_RUN_DIR for plans and " +
-      "reports; the repo's main checkout, the share and the toolchain are read-only for an agent.",
+      ", which is outside your worktree. Write inside your worktree, under $AGENT_MESH_RUN_DIR for plans and " +
+      "reports, in a folder your project allows ($AGENT_MESH_WRITE_DIRS) or in $TMPDIR; the repo's main checkout, the " +
+      "share and the toolchain are read-only for an agent.",
   )
 
 export const EditGuard = async (ctx) => ({
@@ -487,24 +505,25 @@ export const EditGuard = async (ctx) => ({
     if (input.tool !== "bash") return
     const command = drives(String(output.args?.command ?? ""))
     const cwd = posix(ctx?.directory || process.cwd())
-    const allow = [cwd, posix(process.env.AGENT_MESH_RUN_DIR), ...scratch()].filter(Boolean).map((d) => real(norm(d)))
+    const allow = [cwd, posix(process.env.AGENT_MESH_RUN_DIR), ...scratch(), ...writeDirs()].filter(Boolean).map((d) => real(norm(d)))
     // The bash tool's `workdir` is where the command runs (a relative one against the worktree): every path and `cd` is
     // read from there, as the shell does.
     const wd = output.args?.workdir ? posix(String(output.args.workdir)) : ""
     const start = wd ? real(wd.startsWith("/") ? wd : cwd + "/" + wd) : cwd // where it leads, a link then `..` included
     const repo = posix(process.env.AGENT_MESH_REPO)
-    if (repo?.startsWith("/") && norm(repo) !== "/") {
-      const hit = repoWrite(command, start, real(norm(repo)), allow)
-      if (hit) {
-        throw new Error(
-          "agent-mesh: refused, this command writes the repo's main checkout (" +
-            hit +
-            "). Work in your worktree (" +
-            cwd +
-            "); reading the repo is fine (`git -C <repo> diff|log|status`, `cat`, `cp <repo>/file .`).",
-        )
-      }
+    const hit = writeScan(command, start, repo?.startsWith("/") && norm(repo) !== "/" ? real(norm(repo)) : "", allow)
+    if (hit?.why === "repo") {
+      throw new Error(
+        "agent-mesh: refused, this command writes the repo's main checkout (" +
+          hit.cmd +
+          " " +
+          hit.path +
+          "). Work in your worktree (" +
+          cwd +
+          "); reading the repo is fine (`git -C <repo> diff|log|status`, `cat`, `cp <repo>/file .`).",
+      )
     }
+    if (hit) throw refuse(hit.path)
     // Each redirect is resolved against the directory in effect where it stands: the `cd`s before it in the line.
     walk(command, start, (seg, _w, dir, ok) => {
       for (const target of redirects(seg)) {

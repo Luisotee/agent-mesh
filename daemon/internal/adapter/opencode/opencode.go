@@ -805,6 +805,13 @@ func (a *Adapter) externalPermission(env map[string]string, cwd, repo string, al
 	if t := env["TMPDIR"]; filepath.IsAbs(t) && filepath.Clean(t) != "/" && filepath.Clean(t) != filepath.Clean(home) {
 		add(t)
 	}
+	// The project's extra write folders (`AGENT_MESH_WRITE_DIRS`, from `projects.write_dirs`): the data folders
+	// beside a worker's worktree, editable like TMPDIR (the daemon sets it only for an agent that may edit).
+	for _, d := range strings.Split(env["AGENT_MESH_WRITE_DIRS"], string(os.PathListSeparator)) {
+		if d != "" {
+			add(d)
+		}
+	}
 	for _, d := range toolchainDirs {
 		if !filepath.IsAbs(d) {
 			if home == "" {

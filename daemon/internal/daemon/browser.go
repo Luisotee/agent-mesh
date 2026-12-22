@@ -71,6 +71,12 @@ func (d *Daemon) browseEntry(r store.Reader, env map[string]string) (entry map[s
 	if len(argv) > 1 {
 		entry["args"] = argv[1:]
 	}
+	// The relay may read and write uploaded files only under its file roots (os.tmpdir(), /tmp and
+	// OPENCODE_BROWSER_FILE_ROOTS): the agents' temp root, which agentEnv puts in every agent's environment,
+	// lets one agent upload a file another wrote there.
+	if roots := env["OPENCODE_BROWSER_FILE_ROOTS"]; roots != "" {
+		entry["env"] = map[string]string{"OPENCODE_BROWSER_FILE_ROOTS": roots}
+	}
 	return entry, true
 }
 

@@ -1249,6 +1249,14 @@ func (d *Daemon) agentEnvR(r store.Reader, a *v1.Agent, token string) map[string
 	for k, v := range d.rt.cfg.Env {
 		env[k] = v
 	}
+	// browse's file roots: the shared relay keeps those of whichever agent started it (the MCP server, or a
+	// `browse` in a shell), so every agent gets them all: its own temp folder, every other agent's, and the
+	// temp folders of the files to upload. A value the host set stays in front.
+	roots := d.paths.AgentTemps()
+	if v := env["OPENCODE_BROWSER_FILE_ROOTS"]; v != "" {
+		roots = v + string(os.PathListSeparator) + roots
+	}
+	env["OPENCODE_BROWSER_FILE_ROOTS"] = roots
 	// An OpenCode 2 agent on the mesh's own database: every reader of its sessions (chat, delivery, transcript, the
 	// control channel) follows it, not only the launch. The `--agent-env` above, which may set it, wins.
 	if _, ok := env[opencode.DBEnv]; !ok && d.openCodeDBIsMesh(a) {
@@ -2145,8 +2153,9 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 	if err != nil {
 		return nil, false, fmt.Errorf("planning %s's lean session: %w", a.Name, err)
 	}
-	d.noteBrowserHold(ctx, a) // the tabs open before an exclusive (shared-browser) server's first holder opens any
-	d.markBrowseOwed(ctx, a)  // a browse pass is owed at its end; a browser that is down now is retried by the sweep
+	d.noteBrowserHold(ctx, a)   // the tabs open before an exclusive (shared-browser) server's first holder opens any
+	d.markBrowseOwed(ctx, a)    // a browse pass is owed at its end; a browser that is down now is retried by the sweep
+	d.writeDirsEnv(ctx, a, env) // a project's extra write folders, for an agent that may edit
 	// The user's browser on every CLI except Copilot: Claude keeps its native `--chrome` on its own provider;
 	// a gateway Claude launch has `--chrome` stripped here and takes `browse` through its MCP file (leanLaunch
 	// above), as agy, OpenCode, Codex and Cursor take it as an injected MCP server. Read-only roles get no browser.

@@ -251,6 +251,12 @@ func (d *Daemon) SetSetting(ctx context.Context, req *connect.Request[v1.SetSett
 	if err != nil {
 		return nil, invalid("%v", err)
 	}
+	if l.Key == "projects.write_dirs" {
+		// The leaf checks the shape; which folders may be an agent's needs the home and the state dir.
+		if err := d.checkWriteDirsSetting(v); err != nil {
+			return nil, err
+		}
+	}
 	if l.Key == "models.pins" {
 		if err := d.oldLocalPinsGate(ctx, v); err != nil {
 			return nil, err
