@@ -176,8 +176,9 @@ func (d *Daemon) replaceLimitedAskers(ctx context.Context) {
 		actor := &v1.Actor{Class: ClassOf(caller.Role), Id: caller.Id, Name: caller.Name, RunId: caller.RunId}
 		actx := auth.WithActor(withoutWebApp(ctx), actor)
 		research := a.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER
+		actx, services := d.stillConnected(actx, r, a.Connectors)
 		res, err := d.askFresh(actx, &v1.AskRequest{Repo: ask.Repo, Slug: rerunSlug(a), Question: questionOf(a), Profile: a.Profile,
-			Mcp: slices.Concat(a.Mcp, d.stillConnected(r, a.Connectors))}, ask.Body, research) // with the user's services it was given
+			Mcp: slices.Concat(a.Mcp, services)}, ask.Body, research) // with the user's services it was given
 		if err != nil {
 			d.rerunUntry(a.Id) // no CLI usable now: the next pass tries again
 			d.log.Debug("replacing a limited asker", "agent", a.Name, "err", err)

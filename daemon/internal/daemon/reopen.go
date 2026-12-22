@@ -1826,7 +1826,7 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 		}
 	}
 	// Connected services are added beside what it has: only `none` takes them away (connectors.go).
-	services, reqMCP, err := d.takeServices(ctx, r0, a0.Role, reqMCP)
+	services, reqMCP, err := d.takeServices(ctx, r0, a0.Role, a0.Connectors, reqMCP)
 	if err != nil {
 		return nil, err
 	}

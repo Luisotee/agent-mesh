@@ -433,7 +433,7 @@ func (d *Daemon) servicesPointer(r store.Reader, a *v1.Agent) string {
 		return ""
 	}
 	var on, off []string
-	for _, c := range d.connectedServices(r) {
+	for _, c := range d.servicesFor(r, a) {
 		if connectorGranted(a, c.Service) {
 			on = append(on, c.Service)
 		} else {

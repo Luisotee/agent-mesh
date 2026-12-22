@@ -514,7 +514,7 @@ func (d *Daemon) checkMCP(ctx context.Context, r store.Reader, kind string, role
 		return nil
 	}
 	if !mcpAgentKind(kind) {
-		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("mcp is for Claude, OpenCode, agy, Codex and Cursor agents: %s has no per-launch MCP config to pass servers into%s", kind, connectHint(role, names[0])))
+		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("mcp is for Claude, OpenCode, agy, Codex and Cursor agents: %s has no per-launch MCP config to pass servers into%s", kind, d.connectHint(r, role, names[0])))
 	}
 	var rest []string
 	for _, n := range names {
@@ -552,7 +552,7 @@ func (d *Daemon) checkMCP(ctx context.Context, r store.Reader, kind string, role
 		}
 		if isConnectorName(known, connectors, n) {
 			if kind != claude.Kind {
-				return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("%s is a claude.ai connector: Claude's own connectors are for Claude agents, not %s%s", n, kind, connectHint(role, n)))
+				return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("%s is a claude.ai connector: Claude's own connectors are for Claude agents, not %s%s", n, kind, d.connectHint(r, role, n)))
 			}
 			continue
 		}
@@ -576,7 +576,7 @@ func (d *Daemon) checkMCP(ctx context.Context, r store.Reader, kind string, role
 			}
 			msg += " (name one, or `claude.ai` for all)"
 		}
-		msg += connectHint(role, missing[0])
+		msg += d.connectHint(r, role, missing[0])
 		return connect.NewError(connect.CodeInvalidArgument, errors.New(msg))
 	}
 	return nil

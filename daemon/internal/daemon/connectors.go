@@ -33,7 +33,9 @@ import (
 
 const (
 	signInKeep       = 10 * time.Minute
-	connectorKeep    = time.Minute // how long another host's answer about what is connected is used before it is asked again
+	connectorWait    = 10 * time.Second // how long starting an agent waits for the home's answer about what is connected
+	connectorRetry   = 30 * time.Second // how long a home that gave none is not waited for again
+	connectorKeep    = time.Minute      // how long another host's answer about what is connected is used before it is asked again
 	connectorTools   = time.Hour
 	connectorArgsMax = 40 << 20 // a file's bytes travel in the arguments
 	connectorLogKeep = 90 * 24 * time.Hour
@@ -54,6 +56,9 @@ type connectorState struct {
 	list    []*v1.Connector // the home's last answer, on a host that is not the home
 	listAt  time.Time
 	listOf  string // the home that gave it
+	away    error  // why the last try to ask a home failed: nil when it answered
+	awayAt  time.Time
+	awayOf  string
 }
 
 type signIn struct {
@@ -172,21 +177,70 @@ func (d *Daemon) connectorsNow(ctx context.Context, r store.Reader) ([]*v1.Conne
 		}
 		return err
 	})
+	c := connect.CodeOf(err)
+	if err != nil && c == connect.CodeUnimplemented {
+		err = failedPrecondition("home host %s runs an agent-mesh too old for connected services: update it (%v)", home.GetName(), err)
+	}
+	if !errors.Is(ctx.Err(), context.Canceled) { // a caller that left says nothing about the home
+		d.conns.mu.Lock()
+		d.conns.away, d.conns.awayAt, d.conns.awayOf = err, d.now(), home.GetId()
+		d.conns.mu.Unlock()
+	}
 	if err != nil && isHomeUnreachable(err) && !at.IsZero() {
 		return list, nil
 	}
-	c := connect.CodeOf(err)
-	if err != nil && c != connect.CodePermissionDenied && c != connect.CodeUnauthenticated {
+	if err != nil && c != connect.CodePermissionDenied && c != connect.CodeUnauthenticated && c != connect.CodeUnimplemented {
 		return nil, err
 	}
 	at = d.now()
-	if err != nil { // a home that refuses this host has nothing for it any more
+	if err != nil { // a home that refuses this host, or knows no services, has nothing for it any more
 		list, at = nil, time.Time{}
 	}
 	d.conns.mu.Lock()
 	d.conns.list, d.conns.listAt, d.conns.listOf = list, at, home.GetId()
 	d.conns.mu.Unlock()
 	return list, err
+}
+
+// connectorsSoon is connectorsNow for starting an agent, which a home that is away must not hold up: it waits
+// connectorWait at most, and not again within connectorRetry.
+func (d *Daemon) connectorsSoon(ctx context.Context, r store.Reader) ([]*v1.Connector, error) {
+	if away, since := d.homeAway(r); away != nil && since < connectorRetry {
+		if _, home, err := d.knowledgeHome(r); err == nil {
+			if list, at := d.lastConnectors(home); !at.IsZero() {
+				return list, nil
+			}
+		}
+		return nil, away
+	}
+	ctx, cancel := context.WithTimeout(ctx, connectorWait)
+	defer cancel()
+	return d.connectorsNow(ctx, r)
+}
+
+// homeAway is why this host's home did not say what is connected when last asked, and how long ago that was. Nil when
+// it answered, was not asked yet, or is this host.
+func (d *Daemon) homeAway(r store.Reader) (why error, since time.Duration) {
+	local, home, err := d.knowledgeHome(r)
+	if err != nil || local {
+		return err, 0
+	}
+	d.conns.mu.Lock()
+	defer d.conns.mu.Unlock()
+	if d.conns.awayOf != home.GetId() {
+		return nil, 0
+	}
+	return d.conns.away, d.now().Sub(d.conns.awayAt)
+}
+
+// servicesUnknown reports whether this host has no answer from its home about what is connected, not even an old one.
+func (d *Daemon) servicesUnknown(r store.Reader) bool {
+	local, home, err := d.knowledgeHome(r)
+	if err != nil || local {
+		return err != nil
+	}
+	_, at := d.lastConnectors(home)
+	return at.IsZero()
 }
 
 // lastConnectors is what this home last answered: nothing, when the answer kept is another home's.
@@ -212,6 +266,16 @@ func (d *Daemon) connectedServices(r store.Reader) []*v1.Connector {
 		list, _ = d.lastConnectors(home)
 	}
 	return slices.DeleteFunc(slices.Clone(list), func(c *v1.Connector) bool { return !c.Connected })
+}
+
+// servicesFor is connectedServices for the text about one agent: what it was given stays in it while the home has not
+// said what is connected.
+func (d *Daemon) servicesFor(r store.Reader, a *v1.Agent) []*v1.Connector {
+	list := d.connectedServices(r)
+	if len(list) == 0 && d.servicesUnknown(r) {
+		list = append(list, asConnected(a.Connectors)...)
+	}
+	return list
 }
 
 // atHome runs fn against the home, under this host's own link rather than a caller's lease (a lease gives none of the
@@ -1039,23 +1103,39 @@ func (d *Daemon) callHome(ctx context.Context, m *v1.CallConnectorRequest) (out 
 
 // takeServices splits the `mcp` names of a spawn, a reopen or `mesh tools add` into connected services, which any CLI
 // uses through `mesh connector`, and the rest, which are the user's MCP servers and Claude's own connectors. A service
-// that is not connected stays in the rest: Claude's own connector of that name may serve it.
-func (d *Daemon) takeServices(ctx context.Context, r store.Reader, role v1.AgentRole, names []string) (services, rest []string, err error) {
+// that is not connected stays in the rest: Claude's own connector of that name may serve it. So does every service when
+// the home can't be asked, but for those the agent was given before (held, or a predecessor's in ctx): it keeps them.
+func (d *Daemon) takeServices(ctx context.Context, r store.Reader, role v1.AgentRole, held, names []string) (services, rest []string, err error) {
 	if role == v1.AgentRole_AGENT_ROLE_ASKER || role == v1.AgentRole_AGENT_ROLE_REVIEWER {
 		return nil, names, nil
 	}
 	if !slices.ContainsFunc(names, func(n string) bool { _, ok := connectors.Find(n); return ok }) {
 		return nil, names, nil
 	}
-	list, err := d.connectorsNow(ctx, r)
+	list, err := d.connectorsSoon(ctx, r)
 	if err != nil {
-		return nil, nil, err
+		d.log.Warn("the home did not say which services are connected: Claude's own connectors are used", "err", err)
+		before, _ := ctx.Value(heldServicesCtxKey{}).([]string)
+		list = asConnected(slices.Concat(held, before))
 	}
 	services, rest = splitServices(list, names)
+	err = nil
 	if len(services) > 0 {
 		err = d.mayGiveServices(r, auth.ActorFrom(ctx))
 	}
 	return services, rest, err
+}
+
+// heldServicesCtxKey carries the services of a predecessor ([]string) to its successor's spawn.
+type heldServicesCtxKey struct{}
+
+// asConnected lists services by name as connected ones.
+func asConnected(names []string) []*v1.Connector {
+	out := make([]*v1.Connector, 0, len(names))
+	for _, n := range names {
+		out = append(out, &v1.Connector{Service: n, Connected: true})
+	}
+	return out
 }
 
 // mayGiveServices refuses an agent that may not use the services itself: what it gives to another agent comes back to
@@ -1100,7 +1180,8 @@ func (d *Daemon) claudeOnly(r store.Reader, repo string, names []string) string 
 }
 
 // connectHint says how a service named for another CLI than Claude is turned on. Empty when the name is no service's.
-func connectHint(role v1.AgentRole, name string) string {
+// When the home could not be asked, it says that instead: the service may well be connected.
+func (d *Daemon) connectHint(r store.Reader, role v1.AgentRole, name string) string {
 	s, ok := connectors.Find(strings.TrimSpace(claudeAIConnectorRE.ReplaceAllString(name, "")))
 	if !ok {
 		return ""
@@ -1108,13 +1189,27 @@ func connectHint(role v1.AgentRole, name string) string {
 	if role == v1.AgentRole_AGENT_ROLE_ASKER || role == v1.AgentRole_AGENT_ROLE_REVIEWER {
 		return ": askers and reviewers get none of the user's connected services (`mesh connector`); a researcher or worker does"
 	}
+	if d.servicesUnknown(r) {
+		why := "it was not asked yet: try again in a minute"
+		if err, _ := d.homeAway(r); err != nil {
+			why = err.Error()
+			if ce := new(connect.Error); errors.As(err, &ce) {
+				why = ce.Message()
+			}
+		}
+		return fmt.Sprintf(": this host could not ask its home whether the user connected %s for agents of every CLI (%s)", s.Title, why)
+	}
 	return fmt.Sprintf(": the user can connect %s for agents of every CLI with `mesh connector connect %s` (or in the app's Knowledge panel)", s.Title, s.Provider)
 }
 
-// stillConnected are the services of a predecessor its successor keeps.
-func (d *Daemon) stillConnected(r store.Reader, services []string) []string {
-	have := d.connectedServices(r)
-	return slices.DeleteFunc(slices.Clone(services), func(s string) bool {
-		return !slices.ContainsFunc(have, func(c *v1.Connector) bool { return c.Service == s })
-	})
+// stillConnected are the services of a predecessor its successor keeps: all of them when the home can't say. The context
+// is for the successor's spawn, which then keeps them too.
+func (d *Daemon) stillConnected(ctx context.Context, r store.Reader, services []string) (context.Context, []string) {
+	if len(services) == 0 {
+		return ctx, nil
+	}
+	if have, err := d.connectorsSoon(ctx, r); err == nil {
+		services, _ = splitServices(have, services)
+	}
+	return context.WithValue(ctx, heldServicesCtxKey{}, services), services
 }

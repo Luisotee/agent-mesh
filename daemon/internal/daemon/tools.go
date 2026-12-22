@@ -366,7 +366,7 @@ func (d *Daemon) ListTools(ctx context.Context, req *connect.Request[v1.ListTool
 	// The user's connected services, which every CLI uses the same way (connectors.go).
 	var services, addable []string
 	if d.connectorHolder(r, a) {
-		for _, c := range d.connectedServices(r) {
+		for _, c := range d.servicesFor(r, a) {
 			if connectorGranted(a, c.Service) {
 				services = append(services, c.Service)
 			} else if a.Role != v1.AgentRole_AGENT_ROLE_RESEARCHER || actor.Id != a.Id {
@@ -449,7 +449,7 @@ func (d *Daemon) AddTools(ctx context.Context, req *connect.Request[v1.AddToolsR
 	if d.barredSelfTools(r0, actor, a0) {
 		return nil, barredSelfToolsMsg(a0)
 	}
-	services, names, err := d.takeServices(ctx, r0, a0.Role, names)
+	services, names, err := d.takeServices(ctx, r0, a0.Role, a0.Connectors, names)
 	if err != nil {
 		return nil, err
 	}

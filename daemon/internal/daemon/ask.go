@@ -326,7 +326,7 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 			ofClaude := mcpNames // the user's MCP servers and claude.ai connectors; a connected service works on any CLI
 			if research {
 				var services []string
-				if services, ofClaude, err = d.takeServices(ctx, r, v1.AgentRole_AGENT_ROLE_RESEARCHER, mcpNames); err != nil {
+				if services, ofClaude, err = d.takeServices(ctx, r, v1.AgentRole_AGENT_ROLE_RESEARCHER, nil, mcpNames); err != nil {
 					return nil, err
 				}
 				if len(services) > 0 && !d.trainingAcceptAll(r) {

@@ -1473,7 +1473,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	}
 	// The connected services among the names need no CLI of their own (connectors.go). One that only Claude's own
 	// connector serves here decides the CLI when the spawn names none.
-	services, mcpNames, err := d.takeServices(ctx, d.store.Read(ctx), role, mcpNames)
+	services, mcpNames, err := d.takeServices(ctx, d.store.Read(ctx), role, nil, mcpNames)
 	if err != nil {
 		return nil, err
 	}
@@ -1489,11 +1489,11 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		}
 		if n := d.claudeOnly(r, repo, mcpNames); n != "" && d.cliUnavailableReason(claude.Kind) == "" && !slices.Contains(d.kindsOff(r), claude.Kind) {
 			kind, askedKind = claude.Kind, claude.Kind
-			claudeNote = "it runs on Claude, on its quota, because only Claude's own claude.ai connector has " + n + " here" + connectHint(role, n)
+			claudeNote = "it runs on Claude, on its quota, because only Claude's own claude.ai connector has " + n + " here" + d.connectHint(r, role, n)
 			defer func() {
 				var ce *connect.Error
 				if errors.As(spawnErr, &ce) { // a refusal about Claude makes no sense to a caller that named no CLI
-					told := connect.NewError(ce.Code(), fmt.Errorf("%w (Claude was picked because only its own claude.ai connector has %s here%s)", ce.Unwrap(), n, connectHint(role, n)))
+					told := connect.NewError(ce.Code(), fmt.Errorf("%w (Claude was picked because only its own claude.ai connector has %s here%s)", ce.Unwrap(), n, d.connectHint(r, role, n)))
 					for _, det := range ce.Details() {
 						told.AddDetail(det)
 					}
@@ -1789,7 +1789,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		if err != nil {
 			return nil, err
 		}
-		if _, _, err := d.takeServices(ctx, r, role, row.MCP); err != nil { // given when the plan is approved
+		if _, _, err := d.takeServices(ctx, r, role, nil, row.MCP); err != nil { // given when the plan is approved
 			return nil, err
 		}
 		execTier, execProfile = row.Tier, profileRef(row)
