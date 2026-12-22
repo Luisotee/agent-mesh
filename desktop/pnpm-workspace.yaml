@@ -7,6 +7,8 @@ allowBuilds:
 # electron-builder's templates sit under node_modules/.pnpm/<package and peers>/: a shorter store dir name keeps the
 # installer buildable in a deep checkout such as an agent's worktree.
 virtualStoreDirMaxLength: 60
+# pnpm asks before it recreates node_modules, and aborts where there is no terminal (a release or an install run by an agent).
+confirmModulesPurge: false
 # Security overrides (Dependabot: transitive tar/glob/minimatch under electron-builder 26.18, semver 7.7.4 under electron-updater):
 # force the patched versions. Drop when electron-builder and electron-updater update past them.
 overrides:
