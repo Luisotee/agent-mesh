@@ -35,7 +35,7 @@ if (!file) return 'status=no_prompt_file state.promptFile is not set (the prompt
 
 let raw;
 try {
-  raw = await files.read(file);
+  raw = await files.read(file, 'utf8');
 } catch (e) {
   return `status=no_prompt_file ${String((e && e.message) || e).slice(0, 160)}`;
 }
@@ -53,13 +53,14 @@ const already = await page.evaluate(() => ({
 if (already.turns > 0 || already.responses > 0) return `status=already_submitted url=${already.url}`;
 
 // The one editable prompt box: a rich-textarea's contenteditable, a named textbox, or a textarea — never a button,
-// a chip or any other clickable. Visible only; ambiguous editables fail closed rather than guess.
+// a chip or any other clickable. Visible only; ambiguous editables fail closed rather than guess. The editor (Quill)
+// keeps a second, off-screen contenteditable beside it for pastes (`ql-clipboard`): never the prompt box.
 const boxInfo = await page.evaluate(() => {
   const visible = (e) => {
     const r = e.getBoundingClientRect();
     return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden';
   };
-  const boxes = [...document.querySelectorAll('rich-textarea [contenteditable="true"], div[role="textbox"][contenteditable="true"], textarea')].filter(visible);
+  const boxes = [...document.querySelectorAll('rich-textarea [contenteditable="true"]:not(.ql-clipboard), div[role="textbox"][contenteditable="true"], textarea')].filter(visible);
   return {
     count: boxes.length,
     url: location.href,
@@ -72,7 +73,7 @@ const boxInfo = await page.evaluate(() => {
 if (boxInfo.count !== 1) return 'status=no_prompt_box';
 const box = boxInfo.boxes[0];
 const selector = box.inRich
-  ? 'rich-textarea [contenteditable="true"]'
+  ? 'rich-textarea [contenteditable="true"]:not(.ql-clipboard)'
   : box.tag === 'textarea'
     ? 'textarea'
     : 'div[role="textbox"][contenteditable="true"]';
