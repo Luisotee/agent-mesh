@@ -335,7 +335,7 @@ func (d *Daemon) localKeptFor(r store.Reader, runID string) string {
 // orderYieldChain drops the local models from a chain for a run that yields them; the chain comes back whole
 // otherwise. Dropped entries are not resurrected: a run whose chain empties is refused by the caller.
 func (d *Daemon) orderYieldChain(r store.Reader, kind string, chain []string, runID string) []string {
-	why := d.localKeptFor(r, runID)
+	why := d.localKeptOff(r, runID, "")
 	if why == "" {
 		return chain
 	}

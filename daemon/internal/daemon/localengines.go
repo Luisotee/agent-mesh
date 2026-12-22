@@ -101,10 +101,9 @@ type localEngineRT struct {
 	// many requests it serves, mine the agents in a turn and calls in flight the daemon had then): a growth of the
 	// counter, or busy requests, with nothing of ours at both readings is someone outside the mesh using it, and
 	// outsideUntil keeps that true for `local.order_release` after the last sight (a script sends requests in gaps).
-	busyRequests  int
-	mineAtRead    int
-	engHasCounter bool
-	outsideUntil  time.Time
+	busyRequests int
+	mineAtRead   int
+	outsideUntil time.Time
 }
 
 type localFound struct {
@@ -680,7 +679,7 @@ func (d *Daemon) localProbePass(ctx context.Context) {
 		d.rt.local.mu.Lock()
 		e := d.rt.local.engines[v.name]
 		if e != nil {
-			grew := hasCounter && e.engHasCounter && counter > e.counter
+			grew := hasCounter && e.hasCounter && counter > e.counter
 			// Nothing of ours at this reading or the last, and the engine says it served something: someone
 			// outside the mesh. A wrong busy is bounded by the linger and by the engine going idle, and only
 			// ever skips a new pick or call, never holds or moves an agent.

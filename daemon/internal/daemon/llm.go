@@ -476,7 +476,7 @@ func (d *Daemon) llmCandidates(ctx context.Context, r store.Reader, c *llmCall) 
 	if len(out) == 0 && !waitable {
 		// The ranking drops a local model on a full, held or draining engine without saying so: a patient call waits.
 		for _, v := range d.localViews() {
-			if !v.off && (v.drain || v.held != "" || d.localAgentsBusy(r, v)+d.localCalls(v.name) >= engineSlots(v)) {
+			if !v.off && (v.drain || v.held != "" || d.localAgentsBusy(r, v)+d.localCalls(v.name)+outsideBusy(v) >= engineSlots(v)) {
 				waitable = true
 			}
 		}

@@ -108,7 +108,11 @@ func (d *Daemon) holdProjectWaits() []string {
 
 // holdAbout is the line every refusal, `mesh brief` and `--check` show for a hold.
 func (d *Daemon) holdAbout(h store.LocalHold) string {
-	s := fmt.Sprintf("%s held by %s (hold %s)", h.Engine, h.Holder, h.ID) // never the holder's `why`: other runs read this line
+	verb := "held by"
+	if h.KeepRunning {
+		verb = "reserved by"
+	}
+	s := fmt.Sprintf("%s %s %s (hold %s)", h.Engine, verb, h.Holder, h.ID) // never the holder's `why`: other runs read this line
 	s += " since " + h.Since.Local().Format("15:04")
 	if h.PID > 0 {
 		state := "alive"
@@ -182,27 +186,42 @@ func (d *Daemon) localReservedFor(r store.Reader, runID, repo string) string {
 		if !h.KeepRunning || !now.Before(h.Until) {
 			continue
 		}
+		if h.RunID == "" && h.Project == "" {
+			continue // the user's own hold: never yields, as in `local.order`
+		}
 		if runID != "" && h.RunID == runID {
 			continue
 		}
 		if h.Project != "" {
-			// The caller's repo when it has one, else its run's (a pick that knows only its run).
+			// The caller's repo when it has one, else its run's (a pick that knows only its run), matched
+			// as `local.order` matches a project entry: a path, a folder name or a super project.
 			dir := repo
-			if dir == "" && runID != "" {
-				if agents, err := r.ListAgents(runID); err == nil {
-					for _, a := range agents {
-						if a.Role == v1.AgentRole_AGENT_ROLE_ROOT && a.RemoteId == "" {
-							dir = a.Repo
-							break
-						}
-					}
-				}
+			if dir == "" {
+				dir = d.runRepo(r, runID)
 			}
-			if dir != "" && inRepoList([]string{h.Project}, dir) {
+			if dir != "" && d.orderMatches(r, h.Project, "", orderRepoOf(dir)) {
 				continue
 			}
 		}
 		return fmt.Sprintf("engine %s is reserved: %s until %s", h.Engine, h.Holder, h.Until.Local().Format("15:04"))
+	}
+	return ""
+}
+
+// runRepo is a run's root repo, its main checkout ("" when unknown or no run): for matching a project entry
+// to a pick that knows only its run.
+func (d *Daemon) runRepo(r store.Reader, runID string) string {
+	if runID == "" {
+		return ""
+	}
+	agents, err := r.ListAgents(runID)
+	if err != nil {
+		return ""
+	}
+	for _, a := range agents {
+		if a.Role == v1.AgentRole_AGENT_ROLE_ROOT && a.RemoteId == "" {
+			return orderRepoOf(a.Repo)
+		}
 	}
 	return ""
 }
@@ -222,6 +241,9 @@ func (d *Daemon) localKeptOff(r store.Reader, runID, repo string) string {
 // localSkipped is why a run's picks take no local model: its run, project or group is in `local.skip` (the user's
 // or a lead's choice to stay off the local engines).
 func (d *Daemon) localSkipped(r store.Reader, runID, repo string) string {
+	if repo == "" {
+		repo = d.runRepo(r, runID)
+	}
 	entries, err := d.settingStrings(r, "local.skip")
 	if err != nil || len(entries) == 0 {
 		return ""
@@ -243,6 +265,9 @@ func (d *Daemon) heldEnginesUntil(r store.Reader) map[string]time.Time {
 	}
 	out := map[string]time.Time{}
 	for _, h := range holds {
+		if h.KeepRunning {
+			continue // a reservation keeps the engine running; it is no wait for a slot to end
+		}
 		if h.Until.After(out[h.Engine]) {
 			out[h.Engine] = h.Until
 		}
@@ -565,7 +590,8 @@ func (d *Daemon) reserveLocalEngine(ctx context.Context, r store.Reader, actor *
 				continue
 			}
 			sameRun := h.RunID != "" && o.RunID == h.RunID
-			if o.ActorID != actor.Id && !sameRun {
+			sameProject := h.RunID == "" && o.RunID == "" && h.Project != "" && h.Project == o.Project
+			if o.ActorID != actor.Id && !sameRun && !sameProject {
 				return nil, connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("%s is reserved already: %s", name, d.holdAbout(o)))
 			}
 			h.ID, h.Since = o.ID, o.Since // the same owner asks again: extend it
@@ -654,7 +680,8 @@ func (d *Daemon) ReleaseLocalEngine(ctx context.Context, req *connect.Request[v1
 	}
 	reason := "released"
 	if actor.Id != h.ActorID {
-		holderGone := !proc.Same(h.PID, h.PIDStart)
+		// A reservation has no process: it is not gone, so only its owner, its run's lead or the user ends it.
+		holderGone := !h.KeepRunning && h.PID > 0 && !proc.Same(h.PID, h.PIDStart)
 		switch {
 		case actor.Class == v1.ActorClass_ACTOR_CLASS_DEVICE:
 			reason = "released by the user"

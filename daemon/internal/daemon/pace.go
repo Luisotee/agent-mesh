@@ -189,6 +189,9 @@ func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin s
 		}
 		fit := fits(cat, kind, m, pj)
 		if d.isLocal(kind, m) {
+			if d.localSkipped(r, runID, "") != "" {
+				continue // kept off by choice: no wait for an engine it will never use
+			}
 			if kept := d.localKeptOff(r, runID, ""); kept != "" {
 				// a run before this one in `local.order` is using the engines: patient waits for them, the rest go on
 				// Never part of a launchable chain, even when a slot is physically free: the holder keeps the engine.
