@@ -30,9 +30,16 @@ func (d *Daemon) writeDirsPath(entry string) (string, error) {
 	if !filepath.IsAbs(entry) && entry != "~" && !strings.HasPrefix(entry, "~/") {
 		return "", fmt.Errorf("%q is not an absolute path (or ~/ for the daemon's home)", entry)
 	}
+	// The agent's list is joined with the path-list separator: a folder holding one would split into others.
+	if strings.ContainsRune(entry, os.PathListSeparator) {
+		return "", fmt.Errorf("%q holds %q, which separates a list of folders", entry, os.PathListSeparator)
+	}
 	p := resolvePath(expandHome(entry))
 	if p == "" {
 		return "", fmt.Errorf("%q resolves to nothing", entry)
+	}
+	if strings.ContainsRune(p, os.PathListSeparator) {
+		return "", fmt.Errorf("%q resolves to %q, which holds %q, the list separator", entry, p, os.PathListSeparator)
 	}
 	if filepath.Clean(p) == string(filepath.Separator) {
 		return "", fmt.Errorf("%q is the root folder", entry)
@@ -60,7 +67,12 @@ func (d *Daemon) writeDirsPath(entry string) (string, error) {
 		return "", fmt.Errorf("%q holds the mesh's state folder", entry)
 	}
 	if home != "" {
-		if rel, err := filepath.Rel(home, p); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		// The spelling as written too, not only where its links lead: ~/.ssh may itself be a link into a dotfiles repo.
+		for _, x := range []string{p, filepath.Clean(expandHome(entry))} {
+			rel, err := filepath.Rel(home, x)
+			if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+				continue
+			}
 			for _, part := range strings.Split(rel, string(filepath.Separator)) {
 				if strings.HasPrefix(part, ".") {
 					return "", fmt.Errorf("%q is a hidden folder of the home (%s): logins and keys live there", entry, part)
@@ -130,6 +142,9 @@ func (d *Daemon) projectWriteDirs(r store.Reader, repo string) []string {
 		return nil, false
 	}
 	main := mainCheckout(repo)
+	if main == "" {
+		main = repo // no git answer (a submodule, a separate git dir, a failed git): the repo itself is the read-only one
+	}
 	raw, ok := find(repo)
 	if !ok && main != "" && main != repo {
 		raw, _ = find(main)

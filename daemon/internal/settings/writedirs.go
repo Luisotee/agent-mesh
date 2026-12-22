@@ -2,6 +2,7 @@ package settings
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 )
@@ -34,6 +35,10 @@ func checkWriteDirs(v any) error {
 			}
 			if strings.ContainsRune(s, 0) {
 				return fmt.Errorf("projects.write_dirs[%q]: %q holds a NUL", k, s)
+			}
+			// The list is joined with the path-list separator: an entry holding one would split into others.
+			if strings.ContainsRune(s, os.PathListSeparator) {
+				return fmt.Errorf("projects.write_dirs[%q]: %q holds %q, which separates a list of folders", k, s, os.PathListSeparator)
 			}
 			if !filepath.IsAbs(s) && s != "~" && !strings.HasPrefix(s, "~/") {
 				return fmt.Errorf("projects.write_dirs[%q]: %q is not an absolute path (or ~/ for the daemon's home)", k, s)

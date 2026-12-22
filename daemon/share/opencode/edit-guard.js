@@ -117,7 +117,7 @@ const scratch = () => {
 }
 // writeDirs are the extra folders this project's workers may write in (AGENT_MESH_WRITE_DIRS, the
 // daemon's `projects.write_dirs`): a path list, each resolved where its links lead.
-const writeDirs = () => (process.env.AGENT_MESH_WRITE_DIRS || "").split(WIN ? ";" : ":").filter(Boolean)
+const writeDirs = () => (process.env.AGENT_MESH_WRITE_DIRS || "").split(WIN ? ";" : ":").filter(Boolean).map(posix)
 // real is a path with its links resolved: the part that exists resolved link by link, the rest kept as text,
 // so a link in the worktree (one a PR head committed) is judged where it leads. It takes the path as written.
 const real = (p, depth = 0) => {
@@ -248,6 +248,31 @@ const words = (s) => {
     out.push(w)
   }
   return out
+}
+// withoutHeredocs blanks the body of each heredoc (`<<EOF`, `<<-'EOF'`, `<< "EOF"`): it is text a command is fed, not
+// commands of its own, which the scans would read as ones (a Dockerfile's `RUN rm -rf …` is no rm of ours). The
+// delimiter is read outside quotes, as bash reads it, and a `<<-` body ends on a line whose leading tabs are stripped.
+const withoutHeredocs = (command) => {
+  const lines = command.split("\n")
+  const out = []
+  let end = null
+  let stripTabs = false
+  for (const line of lines) {
+    if (end !== null) {
+      const t = stripTabs ? line.replace(/^\t+/, "") : line
+      if (t.trim() === end) end = null
+      out.push("")
+      continue
+    }
+    out.push(line)
+    for (const m of maskQuotes(line).matchAll(/(?<!<)<<(?!<)/g)) {
+      const rest = line.slice(m.index).match(/^<<(-?)\s*(['"]?)([A-Za-z0-9_]+)\2/)
+      if (!rest) continue
+      end = rest[3] // the last heredoc of a line wins: one body at a time is enough for a guard
+      stripTabs = rest[1] === "-"
+    }
+  }
+  return out.join("\n")
 }
 // tokens cuts a command into its simple commands at `;`, `&&`, `||`, `|`, `&` and a newline (a quoted operator is text),
 // keeping the order, with a `push` before a subshell's `(` and a `pop` at its `)`: a `cd` inside a subshell ends with it.
@@ -411,6 +436,7 @@ const writeScan = (command, cwd, repo, allow) => {
       else if (rest || !a.text.startsWith("-")) plain.push(a)
       else if (cmd === "install" && INSTALL_VALUE_OPTIONS.has(a.text)) k++
       else if (cmd === "truncate" && (a.text === "-s" || a.text === "--size" || a.text === "-r" || a.text === "--reference")) k++
+      else if (cmd === "touch" && (a.text === "-r" || a.text === "-d" || a.text === "--reference" || a.text === "--date")) k++ // a reference file or date, read not written
     }
     const flag = (re) => args.some((a) => re.test(a.text))
     let hit = null
@@ -456,7 +482,13 @@ const writeScan = (command, cwd, repo, allow) => {
         hit = { cmd: "git", path: base, why: "repo" }
       }
     } else if (cmd === "sed" && args.some((a) => /^-[A-Za-z]*i[^ ]*$/.test(a.text) || a.text === "--in-place" || a.text.startsWith("--in-place="))) {
-      take(plain, false)
+      // The script operand is no path (`sed -i '/^foo/d' f`): the first plain word, or each -e/-f value.
+      const scripts = new Set()
+      for (let k = 0; k < args.length; k++) {
+        if (args[k].text === "-e" || args[k].text === "-f" || args[k].text === "--expression" || args[k].text === "--file") scripts.add(args[k + 1])
+      }
+      if (!scripts.size && plain.length) scripts.add(plain[0])
+      take(plain.filter((a) => !scripts.has(a)), false)
     } else if (cmd === "dd") {
       const of = args.find((a) => a.text.startsWith("of="))
       if (of) take([{ text: of.text.slice(3), dyn: of.dyn }], false)
@@ -503,7 +535,7 @@ const refuse = (target) =>
 export const EditGuard = async (ctx) => ({
   "tool.execute.before": async (input, output) => {
     if (input.tool !== "bash") return
-    const command = drives(String(output.args?.command ?? ""))
+    const command = withoutHeredocs(drives(String(output.args?.command ?? "")))
     const cwd = posix(ctx?.directory || process.cwd())
     const allow = [cwd, posix(process.env.AGENT_MESH_RUN_DIR), ...scratch(), ...writeDirs()].filter(Boolean).map((d) => real(norm(d)))
     // The bash tool's `workdir` is where the command runs (a relative one against the worktree): every path and `cd` is
