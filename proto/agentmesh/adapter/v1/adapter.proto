@@ -107,7 +107,9 @@ message LeanLaunch {
   // Hide the skills synced from claude.ai.
   bool hide_claudeai_skills = 4;
   // A file of the MCP servers to load (Claude's `--mcp-config` format); only these load (`--strict-mcp-config`),
-  // and claude.ai's connectors are off. Empty: the CLI loads every server the user's config has.
+  // and claude.ai's connectors are off, unless the launch loads connectors (`connectors_all`,
+  // `denied_connectors`): the file is then added to the user's own config. Empty: the CLI loads every server the
+  // user's config has.
   string mcp_config_path = 5;
   // Pass `--system-prompt-snapshot off` on resume so tools added after the initial lean turn appear in requests.
   bool disable_prompt_snapshot = 6;
@@ -119,8 +121,9 @@ message LeanLaunch {
   // every other known connector, when the launch named one.
   repeated string denied_connectors = 8;
   // The launch loads every claude.ai connector the account has (it named `claude.ai`, `mcp_all`, or a full
-  // non-lean/inherit load): with `mcp_config_path` set the adapter then leaves claude.ai connectors on beside
-  // the strict file instead of turning them off. False while a subset is named (`denied_connectors` governs).
+  // non-lean/inherit load): with `mcp_config_path` set the adapter then leaves claude.ai connectors on and
+  // passes the file without `--strict-mcp-config`, which would drop them. False while a named subset leaves a
+  // known connector out (`denied_connectors` governs).
   bool connectors_all = 9;
 }
 

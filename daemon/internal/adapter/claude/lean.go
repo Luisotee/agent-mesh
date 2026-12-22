@@ -122,7 +122,7 @@ func leanSettings(env map[string]string, l *adapterv1.LeanLaunch) map[string]any
 		}
 		out["enabledPlugins"] = off
 	}
-	if l.McpConfigPath != "" && !l.ConnectorsAll && len(l.DeniedConnectors) == 0 {
+	if l.McpConfigPath != "" && !connectorsOn(l) {
 		out["env"] = map[string]string{"ENABLE_CLAUDEAI_MCP_SERVERS": "false"}
 	}
 	if len(l.DeniedConnectors) > 0 {
@@ -137,15 +137,25 @@ func leanSettings(env map[string]string, l *adapterv1.LeanLaunch) map[string]any
 	return out
 }
 
-// LeanArgs are the flags of a lean launch: the strict MCP config and, once a built-in tool has been added back
+// connectorsOn is whether a launch loads claude.ai connectors: all of them, or all but the denied ones.
+func connectorsOn(l *adapterv1.LeanLaunch) bool {
+	return l.ConnectorsAll || len(l.DeniedConnectors) > 0
+}
+
+// LeanArgs are the flags of a lean launch: the MCP config and, once a built-in tool has been added back
 // via `mesh tools add`, `--system-prompt-snapshot off` so subsequent resumes include the newly added tool.
+// The config is strict unless the launch loads connectors: `--strict-mcp-config` drops every claude.ai connector,
+// whatever the settings say (checked live on 2.1.354), so the file is then added to the user's own config.
 func LeanArgs(l *adapterv1.LeanLaunch) []string {
 	if l == nil {
 		return nil
 	}
 	var args []string
 	if l.McpConfigPath != "" {
-		args = append(args, "--strict-mcp-config", "--mcp-config", l.McpConfigPath)
+		if !connectorsOn(l) {
+			args = append(args, "--strict-mcp-config")
+		}
+		args = append(args, "--mcp-config", l.McpConfigPath)
 	}
 	if l.DisablePromptSnapshot {
 		args = append(args, "--system-prompt-snapshot", "off")
