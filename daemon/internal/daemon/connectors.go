@@ -382,12 +382,13 @@ func (d *Daemon) awaitSignIn(ln net.Listener, id, by string) {
 			return
 		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("Cache-Control", "no-store")
 		done, err := d.finishSignIn(q.Context(), id, "http://"+host+q.URL.RequestURI(), by)
 		if err != nil {
 			w.WriteHeader(http.StatusBadRequest)
-			fmt.Fprintf(w, "agent-mesh: not connected. %s\n", connectWords(err))
+			fmt.Fprintf(w, "agent-mesh: not connected. %s\n", connectWords(err)) //nolint:gosec // G705: plain text, never sniffed as HTML
 			return
 		}
 		fmt.Fprintf(w, "agent-mesh: connected %s. You can close this tab.\n", strings.Join(serviceTitles(done), ", "))
@@ -568,7 +569,7 @@ func (d *Daemon) putGrant(ctx context.Context, g *connectors.Grant) error {
 	if err != nil {
 		return err
 	}
-	raw, err := json.Marshal(g)
+	raw, err := json.Marshal(g) //nolint:gosec // G117: sealed two lines below, and wiped
 	if err != nil {
 		return err
 	}
