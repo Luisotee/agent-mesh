@@ -70,7 +70,7 @@ public  final class DisconnectConnectorRequest extends
   private java.lang.String provider_;
   /**
    * <pre>
-   * `google` or `todoist`.
+   * `google` or `todoist`, while it has one account; else the account's name or address.
    * </pre>
    *
    * <code>string provider = 2 [json_name = "provider"];</code>
@@ -82,7 +82,7 @@ public  final class DisconnectConnectorRequest extends
   }
   /**
    * <pre>
-   * `google` or `todoist`.
+   * `google` or `todoist`, while it has one account; else the account's name or address.
    * </pre>
    *
    * <code>string provider = 2 [json_name = "provider"];</code>
@@ -95,7 +95,7 @@ public  final class DisconnectConnectorRequest extends
   }
   /**
    * <pre>
-   * `google` or `todoist`.
+   * `google` or `todoist`, while it has one account; else the account's name or address.
    * </pre>
    *
    * <code>string provider = 2 [json_name = "provider"];</code>
@@ -109,7 +109,7 @@ public  final class DisconnectConnectorRequest extends
   }
   /**
    * <pre>
-   * `google` or `todoist`.
+   * `google` or `todoist`, while it has one account; else the account's name or address.
    * </pre>
    *
    * <code>string provider = 2 [json_name = "provider"];</code>
@@ -120,7 +120,7 @@ public  final class DisconnectConnectorRequest extends
   }
   /**
    * <pre>
-   * `google` or `todoist`.
+   * `google` or `todoist`, while it has one account; else the account's name or address.
    * </pre>
    *
    * <code>string provider = 2 [json_name = "provider"];</code>
@@ -198,6 +198,47 @@ public  final class DisconnectConnectorRequest extends
     checkByteStringIsUtf8(value);
     forwardedDevice_ = value.toStringUtf8();
 
+  }
+
+  public static final int FORGET_FIELD_NUMBER = 4;
+  private boolean forget_;
+  /**
+   * <pre>
+   * Also forget the account and which projects may use it. Without it a signed-out account of several stays listed, and
+   * its projects get an error instead of another account.
+   * </pre>
+   *
+   * <code>bool forget = 4 [json_name = "forget"];</code>
+   * @return The forget.
+   */
+  @java.lang.Override
+  public boolean getForget() {
+    return forget_;
+  }
+  /**
+   * <pre>
+   * Also forget the account and which projects may use it. Without it a signed-out account of several stays listed, and
+   * its projects get an error instead of another account.
+   * </pre>
+   *
+   * <code>bool forget = 4 [json_name = "forget"];</code>
+   * @param value The forget to set.
+   */
+  private void setForget(boolean value) {
+    
+    forget_ = value;
+  }
+  /**
+   * <pre>
+   * Also forget the account and which projects may use it. Without it a signed-out account of several stays listed, and
+   * its projects get an error instead of another account.
+   * </pre>
+   *
+   * <code>bool forget = 4 [json_name = "forget"];</code>
+   */
+  private void clearForget() {
+
+    forget_ = false;
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.DisconnectConnectorRequest parseFrom(
@@ -346,7 +387,7 @@ public  final class DisconnectConnectorRequest extends
 
     /**
      * <pre>
-     * `google` or `todoist`.
+     * `google` or `todoist`, while it has one account; else the account's name or address.
      * </pre>
      *
      * <code>string provider = 2 [json_name = "provider"];</code>
@@ -358,7 +399,7 @@ public  final class DisconnectConnectorRequest extends
     }
     /**
      * <pre>
-     * `google` or `todoist`.
+     * `google` or `todoist`, while it has one account; else the account's name or address.
      * </pre>
      *
      * <code>string provider = 2 [json_name = "provider"];</code>
@@ -371,7 +412,7 @@ public  final class DisconnectConnectorRequest extends
     }
     /**
      * <pre>
-     * `google` or `todoist`.
+     * `google` or `todoist`, while it has one account; else the account's name or address.
      * </pre>
      *
      * <code>string provider = 2 [json_name = "provider"];</code>
@@ -386,7 +427,7 @@ public  final class DisconnectConnectorRequest extends
     }
     /**
      * <pre>
-     * `google` or `todoist`.
+     * `google` or `todoist`, while it has one account; else the account's name or address.
      * </pre>
      *
      * <code>string provider = 2 [json_name = "provider"];</code>
@@ -399,7 +440,7 @@ public  final class DisconnectConnectorRequest extends
     }
     /**
      * <pre>
-     * `google` or `todoist`.
+     * `google` or `todoist`, while it has one account; else the account's name or address.
      * </pre>
      *
      * <code>string provider = 2 [json_name = "provider"];</code>
@@ -482,6 +523,49 @@ public  final class DisconnectConnectorRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Also forget the account and which projects may use it. Without it a signed-out account of several stays listed, and
+     * its projects get an error instead of another account.
+     * </pre>
+     *
+     * <code>bool forget = 4 [json_name = "forget"];</code>
+     * @return The forget.
+     */
+    @java.lang.Override
+    public boolean getForget() {
+      return instance.getForget();
+    }
+    /**
+     * <pre>
+     * Also forget the account and which projects may use it. Without it a signed-out account of several stays listed, and
+     * its projects get an error instead of another account.
+     * </pre>
+     *
+     * <code>bool forget = 4 [json_name = "forget"];</code>
+     * @param value The forget to set.
+     * @return This builder for chaining.
+     */
+    public Builder setForget(boolean value) {
+      copyOnWrite();
+      instance.setForget(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Also forget the account and which projects may use it. Without it a signed-out account of several stays listed, and
+     * its projects get an error instead of another account.
+     * </pre>
+     *
+     * <code>bool forget = 4 [json_name = "forget"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearForget() {
+      copyOnWrite();
+      instance.clearForget();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.DisconnectConnectorRequest)
   }
   @java.lang.Override
@@ -502,10 +586,11 @@ public  final class DisconnectConnectorRequest extends
             "meta_",
             "provider_",
             "forwardedDevice_",
+            "forget_",
           };
           java.lang.String info =
-              "\u0000\u0003\u0000\u0001\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u0208";
+              "\u0000\u0004\u0000\u0001\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0208\u0004\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -16,7 +16,9 @@ public  final class FinishConnectorResponse extends
     FinishConnectorResponseOrBuilder {
   private FinishConnectorResponse() {
     connectors_ = emptyProtobufList();
+    note_ = "";
   }
+  private int bitField0_;
   public static final int CONNECTORS_FIELD_NUMBER = 1;
   private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.Connector> connectors_;
   /**
@@ -153,6 +155,178 @@ public  final class FinishConnectorResponse extends
   private void removeConnectors(int index) {
     ensureConnectorsIsMutable();
     connectors_.remove(index);
+  }
+
+  public static final int PENDING_FIELD_NUMBER = 2;
+  private boolean pending_;
+  /**
+   * <pre>
+   * It is still under way (asked with no address).
+   * </pre>
+   *
+   * <code>bool pending = 2 [json_name = "pending"];</code>
+   * @return The pending.
+   */
+  @java.lang.Override
+  public boolean getPending() {
+    return pending_;
+  }
+  /**
+   * <pre>
+   * It is still under way (asked with no address).
+   * </pre>
+   *
+   * <code>bool pending = 2 [json_name = "pending"];</code>
+   * @param value The pending to set.
+   */
+  private void setPending(boolean value) {
+    
+    pending_ = value;
+  }
+  /**
+   * <pre>
+   * It is still under way (asked with no address).
+   * </pre>
+   *
+   * <code>bool pending = 2 [json_name = "pending"];</code>
+   */
+  private void clearPending() {
+
+    pending_ = false;
+  }
+
+  public static final int ACCOUNT_FIELD_NUMBER = 3;
+  private dev.agentmesh.gen.agentmesh.v1.ConnectorAccount account_;
+  /**
+   * <pre>
+   * The account it signed in to.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ConnectorAccount account = 3 [json_name = "account"];</code>
+   */
+  @java.lang.Override
+  public boolean hasAccount() {
+    return ((bitField0_ & 0x00000001) != 0);
+  }
+  /**
+   * <pre>
+   * The account it signed in to.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ConnectorAccount account = 3 [json_name = "account"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.ConnectorAccount getAccount() {
+    return account_ == null ? dev.agentmesh.gen.agentmesh.v1.ConnectorAccount.getDefaultInstance() : account_;
+  }
+  /**
+   * <pre>
+   * The account it signed in to.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ConnectorAccount account = 3 [json_name = "account"];</code>
+   */
+  private void setAccount(dev.agentmesh.gen.agentmesh.v1.ConnectorAccount value) {
+    java.util.Objects.requireNonNull(value);
+    account_ = value;
+    bitField0_ |= 0x00000001;
+  }
+  /**
+   * <pre>
+   * The account it signed in to.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ConnectorAccount account = 3 [json_name = "account"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeAccount(dev.agentmesh.gen.agentmesh.v1.ConnectorAccount value) {
+    java.util.Objects.requireNonNull(value);
+    if (account_ != null &&
+        account_ != dev.agentmesh.gen.agentmesh.v1.ConnectorAccount.getDefaultInstance()) {
+      account_ =
+        dev.agentmesh.gen.agentmesh.v1.ConnectorAccount.newBuilder(account_).mergeFrom(value).buildPartial();
+    } else {
+      account_ = value;
+    }
+    bitField0_ |= 0x00000001;
+  }
+  /**
+   * <pre>
+   * The account it signed in to.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ConnectorAccount account = 3 [json_name = "account"];</code>
+   */
+  private void clearAccount() {
+    account_ = null;
+    bitField0_ = (bitField0_ & ~0x00000001);
+  }
+
+  public static final int NOTE_FIELD_NUMBER = 4;
+  private java.lang.String note_;
+  /**
+   * <pre>
+   * What else to know, such as that no project may use the account yet.
+   * </pre>
+   *
+   * <code>string note = 4 [json_name = "note"];</code>
+   * @return The note.
+   */
+  @java.lang.Override
+  public java.lang.String getNote() {
+    return note_;
+  }
+  /**
+   * <pre>
+   * What else to know, such as that no project may use the account yet.
+   * </pre>
+   *
+   * <code>string note = 4 [json_name = "note"];</code>
+   * @return The bytes for note.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getNoteBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(note_);
+  }
+  /**
+   * <pre>
+   * What else to know, such as that no project may use the account yet.
+   * </pre>
+   *
+   * <code>string note = 4 [json_name = "note"];</code>
+   * @param value The note to set.
+   */
+  private void setNote(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    note_ = value;
+  }
+  /**
+   * <pre>
+   * What else to know, such as that no project may use the account yet.
+   * </pre>
+   *
+   * <code>string note = 4 [json_name = "note"];</code>
+   */
+  private void clearNote() {
+
+    note_ = getDefaultInstance().getNote();
+  }
+  /**
+   * <pre>
+   * What else to know, such as that no project may use the account yet.
+   * </pre>
+   *
+   * <code>string note = 4 [json_name = "note"];</code>
+   * @param value The bytes for note to set.
+   */
+  private void setNoteBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    note_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.FinishConnectorResponse parseFrom(
@@ -402,6 +576,186 @@ public  final class FinishConnectorResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * It is still under way (asked with no address).
+     * </pre>
+     *
+     * <code>bool pending = 2 [json_name = "pending"];</code>
+     * @return The pending.
+     */
+    @java.lang.Override
+    public boolean getPending() {
+      return instance.getPending();
+    }
+    /**
+     * <pre>
+     * It is still under way (asked with no address).
+     * </pre>
+     *
+     * <code>bool pending = 2 [json_name = "pending"];</code>
+     * @param value The pending to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPending(boolean value) {
+      copyOnWrite();
+      instance.setPending(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * It is still under way (asked with no address).
+     * </pre>
+     *
+     * <code>bool pending = 2 [json_name = "pending"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPending() {
+      copyOnWrite();
+      instance.clearPending();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The account it signed in to.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ConnectorAccount account = 3 [json_name = "account"];</code>
+     */
+    @java.lang.Override
+    public boolean hasAccount() {
+      return instance.hasAccount();
+    }
+    /**
+     * <pre>
+     * The account it signed in to.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ConnectorAccount account = 3 [json_name = "account"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.ConnectorAccount getAccount() {
+      return instance.getAccount();
+    }
+    /**
+     * <pre>
+     * The account it signed in to.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ConnectorAccount account = 3 [json_name = "account"];</code>
+     */
+    public Builder setAccount(dev.agentmesh.gen.agentmesh.v1.ConnectorAccount value) {
+      copyOnWrite();
+      instance.setAccount(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * The account it signed in to.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ConnectorAccount account = 3 [json_name = "account"];</code>
+     */
+    public Builder setAccount(
+        dev.agentmesh.gen.agentmesh.v1.ConnectorAccount.Builder builderForValue) {
+      copyOnWrite();
+      instance.setAccount(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The account it signed in to.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ConnectorAccount account = 3 [json_name = "account"];</code>
+     */
+    public Builder mergeAccount(dev.agentmesh.gen.agentmesh.v1.ConnectorAccount value) {
+      copyOnWrite();
+      instance.mergeAccount(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The account it signed in to.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ConnectorAccount account = 3 [json_name = "account"];</code>
+     */
+    public Builder clearAccount() {  copyOnWrite();
+      instance.clearAccount();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * What else to know, such as that no project may use the account yet.
+     * </pre>
+     *
+     * <code>string note = 4 [json_name = "note"];</code>
+     * @return The note.
+     */
+    @java.lang.Override
+    public java.lang.String getNote() {
+      return instance.getNote();
+    }
+    /**
+     * <pre>
+     * What else to know, such as that no project may use the account yet.
+     * </pre>
+     *
+     * <code>string note = 4 [json_name = "note"];</code>
+     * @return The bytes for note.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getNoteBytes() {
+      return instance.getNoteBytes();
+    }
+    /**
+     * <pre>
+     * What else to know, such as that no project may use the account yet.
+     * </pre>
+     *
+     * <code>string note = 4 [json_name = "note"];</code>
+     * @param value The note to set.
+     * @return This builder for chaining.
+     */
+    public Builder setNote(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setNote(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What else to know, such as that no project may use the account yet.
+     * </pre>
+     *
+     * <code>string note = 4 [json_name = "note"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearNote() {
+      copyOnWrite();
+      instance.clearNote();
+      return this;
+    }
+    /**
+     * <pre>
+     * What else to know, such as that no project may use the account yet.
+     * </pre>
+     *
+     * <code>string note = 4 [json_name = "note"];</code>
+     * @param value The bytes for note to set.
+     * @return This builder for chaining.
+     */
+    public Builder setNoteBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setNoteBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.FinishConnectorResponse)
   }
   @java.lang.Override
@@ -418,11 +772,16 @@ public  final class FinishConnectorResponse extends
       }
       case BUILD_MESSAGE_INFO: {
           java.lang.Object[] objects = new java.lang.Object[] {
+            "bitField0_",
             "connectors_",
             dev.agentmesh.gen.agentmesh.v1.Connector.class,
+            "pending_",
+            "account_",
+            "note_",
           };
           java.lang.String info =
-              "\u0000\u0001\u0000\u0000\u0001\u0001\u0001\u0000\u0001\u0000\u0001\u001b";
+              "\u0000\u0004\u0000\u0001\u0001\u0004\u0004\u0000\u0001\u0000\u0001\u001b\u0002\u0007" +
+              "\u0003\u1009\u0000\u0004\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

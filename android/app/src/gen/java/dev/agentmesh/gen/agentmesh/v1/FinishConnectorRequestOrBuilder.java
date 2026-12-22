@@ -35,7 +35,8 @@ public interface FinishConnectorRequestOrBuilder extends
 
   /**
    * <pre>
-   * The whole address the sign-in ended on (`http://127.0.0.1:…/connector?code=…`).
+   * The whole address the sign-in ended on (`http://127.0.0.1:…/connector?code=…`). Empty asks how the sign-in stands: an
+   * error once it failed.
    * </pre>
    *
    * <code>string url = 3 [json_name = "url"];</code>
@@ -44,7 +45,8 @@ public interface FinishConnectorRequestOrBuilder extends
   java.lang.String getUrl();
   /**
    * <pre>
-   * The whole address the sign-in ended on (`http://127.0.0.1:…/connector?code=…`).
+   * The whole address the sign-in ended on (`http://127.0.0.1:…/connector?code=…`). Empty asks how the sign-in stands: an
+   * error once it failed.
    * </pre>
    *
    * <code>string url = 3 [json_name = "url"];</code>

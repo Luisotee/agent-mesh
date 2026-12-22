@@ -304,7 +304,8 @@ public  final class Connector extends
   private java.lang.String account_;
   /**
    * <pre>
-   * The connected account's address, when the service says it.
+   * The connected account's address, when the service says it and only one account serves the caller. With several it is
+   * empty: ListConnectorsResponse.accounts has them all.
    * </pre>
    *
    * <code>string account = 6 [json_name = "account"];</code>
@@ -316,7 +317,8 @@ public  final class Connector extends
   }
   /**
    * <pre>
-   * The connected account's address, when the service says it.
+   * The connected account's address, when the service says it and only one account serves the caller. With several it is
+   * empty: ListConnectorsResponse.accounts has them all.
    * </pre>
    *
    * <code>string account = 6 [json_name = "account"];</code>
@@ -329,7 +331,8 @@ public  final class Connector extends
   }
   /**
    * <pre>
-   * The connected account's address, when the service says it.
+   * The connected account's address, when the service says it and only one account serves the caller. With several it is
+   * empty: ListConnectorsResponse.accounts has them all.
    * </pre>
    *
    * <code>string account = 6 [json_name = "account"];</code>
@@ -343,7 +346,8 @@ public  final class Connector extends
   }
   /**
    * <pre>
-   * The connected account's address, when the service says it.
+   * The connected account's address, when the service says it and only one account serves the caller. With several it is
+   * empty: ListConnectorsResponse.accounts has them all.
    * </pre>
    *
    * <code>string account = 6 [json_name = "account"];</code>
@@ -354,7 +358,8 @@ public  final class Connector extends
   }
   /**
    * <pre>
-   * The connected account's address, when the service says it.
+   * The connected account's address, when the service says it and only one account serves the caller. With several it is
+   * empty: ListConnectorsResponse.accounts has them all.
    * </pre>
    *
    * <code>string account = 6 [json_name = "account"];</code>
@@ -371,7 +376,8 @@ public  final class Connector extends
   private java.lang.String broken_;
   /**
    * <pre>
-   * Why a connected account no longer works (its sign-in was withdrawn): connect it again.
+   * Why a connected account no longer works (its sign-in was withdrawn): connect it again. Empty while another account
+   * still serves the caller.
    * </pre>
    *
    * <code>string broken = 7 [json_name = "broken"];</code>
@@ -383,7 +389,8 @@ public  final class Connector extends
   }
   /**
    * <pre>
-   * Why a connected account no longer works (its sign-in was withdrawn): connect it again.
+   * Why a connected account no longer works (its sign-in was withdrawn): connect it again. Empty while another account
+   * still serves the caller.
    * </pre>
    *
    * <code>string broken = 7 [json_name = "broken"];</code>
@@ -396,7 +403,8 @@ public  final class Connector extends
   }
   /**
    * <pre>
-   * Why a connected account no longer works (its sign-in was withdrawn): connect it again.
+   * Why a connected account no longer works (its sign-in was withdrawn): connect it again. Empty while another account
+   * still serves the caller.
    * </pre>
    *
    * <code>string broken = 7 [json_name = "broken"];</code>
@@ -410,7 +418,8 @@ public  final class Connector extends
   }
   /**
    * <pre>
-   * Why a connected account no longer works (its sign-in was withdrawn): connect it again.
+   * Why a connected account no longer works (its sign-in was withdrawn): connect it again. Empty while another account
+   * still serves the caller.
    * </pre>
    *
    * <code>string broken = 7 [json_name = "broken"];</code>
@@ -421,7 +430,8 @@ public  final class Connector extends
   }
   /**
    * <pre>
-   * Why a connected account no longer works (its sign-in was withdrawn): connect it again.
+   * Why a connected account no longer works (its sign-in was withdrawn): connect it again. Empty while another account
+   * still serves the caller.
    * </pre>
    *
    * <code>string broken = 7 [json_name = "broken"];</code>
@@ -859,7 +869,8 @@ public  final class Connector extends
 
     /**
      * <pre>
-     * The connected account's address, when the service says it.
+     * The connected account's address, when the service says it and only one account serves the caller. With several it is
+     * empty: ListConnectorsResponse.accounts has them all.
      * </pre>
      *
      * <code>string account = 6 [json_name = "account"];</code>
@@ -871,7 +882,8 @@ public  final class Connector extends
     }
     /**
      * <pre>
-     * The connected account's address, when the service says it.
+     * The connected account's address, when the service says it and only one account serves the caller. With several it is
+     * empty: ListConnectorsResponse.accounts has them all.
      * </pre>
      *
      * <code>string account = 6 [json_name = "account"];</code>
@@ -884,7 +896,8 @@ public  final class Connector extends
     }
     /**
      * <pre>
-     * The connected account's address, when the service says it.
+     * The connected account's address, when the service says it and only one account serves the caller. With several it is
+     * empty: ListConnectorsResponse.accounts has them all.
      * </pre>
      *
      * <code>string account = 6 [json_name = "account"];</code>
@@ -899,7 +912,8 @@ public  final class Connector extends
     }
     /**
      * <pre>
-     * The connected account's address, when the service says it.
+     * The connected account's address, when the service says it and only one account serves the caller. With several it is
+     * empty: ListConnectorsResponse.accounts has them all.
      * </pre>
      *
      * <code>string account = 6 [json_name = "account"];</code>
@@ -912,7 +926,8 @@ public  final class Connector extends
     }
     /**
      * <pre>
-     * The connected account's address, when the service says it.
+     * The connected account's address, when the service says it and only one account serves the caller. With several it is
+     * empty: ListConnectorsResponse.accounts has them all.
      * </pre>
      *
      * <code>string account = 6 [json_name = "account"];</code>
@@ -928,7 +943,8 @@ public  final class Connector extends
 
     /**
      * <pre>
-     * Why a connected account no longer works (its sign-in was withdrawn): connect it again.
+     * Why a connected account no longer works (its sign-in was withdrawn): connect it again. Empty while another account
+     * still serves the caller.
      * </pre>
      *
      * <code>string broken = 7 [json_name = "broken"];</code>
@@ -940,7 +956,8 @@ public  final class Connector extends
     }
     /**
      * <pre>
-     * Why a connected account no longer works (its sign-in was withdrawn): connect it again.
+     * Why a connected account no longer works (its sign-in was withdrawn): connect it again. Empty while another account
+     * still serves the caller.
      * </pre>
      *
      * <code>string broken = 7 [json_name = "broken"];</code>
@@ -953,7 +970,8 @@ public  final class Connector extends
     }
     /**
      * <pre>
-     * Why a connected account no longer works (its sign-in was withdrawn): connect it again.
+     * Why a connected account no longer works (its sign-in was withdrawn): connect it again. Empty while another account
+     * still serves the caller.
      * </pre>
      *
      * <code>string broken = 7 [json_name = "broken"];</code>
@@ -968,7 +986,8 @@ public  final class Connector extends
     }
     /**
      * <pre>
-     * Why a connected account no longer works (its sign-in was withdrawn): connect it again.
+     * Why a connected account no longer works (its sign-in was withdrawn): connect it again. Empty while another account
+     * still serves the caller.
      * </pre>
      *
      * <code>string broken = 7 [json_name = "broken"];</code>
@@ -981,7 +1000,8 @@ public  final class Connector extends
     }
     /**
      * <pre>
-     * Why a connected account no longer works (its sign-in was withdrawn): connect it again.
+     * Why a connected account no longer works (its sign-in was withdrawn): connect it again. Empty while another account
+     * still serves the caller.
      * </pre>
      *
      * <code>string broken = 7 [json_name = "broken"];</code>

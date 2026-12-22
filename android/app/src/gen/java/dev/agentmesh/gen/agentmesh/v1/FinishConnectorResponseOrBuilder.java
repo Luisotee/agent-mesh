@@ -35,4 +35,53 @@ public interface FinishConnectorResponseOrBuilder extends
    * <code>repeated .agentmesh.v1.Connector connectors = 1 [json_name = "connectors"];</code>
    */
   int getConnectorsCount();
+
+  /**
+   * <pre>
+   * It is still under way (asked with no address).
+   * </pre>
+   *
+   * <code>bool pending = 2 [json_name = "pending"];</code>
+   * @return The pending.
+   */
+  boolean getPending();
+
+  /**
+   * <pre>
+   * The account it signed in to.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ConnectorAccount account = 3 [json_name = "account"];</code>
+   * @return Whether the account field is set.
+   */
+  boolean hasAccount();
+  /**
+   * <pre>
+   * The account it signed in to.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ConnectorAccount account = 3 [json_name = "account"];</code>
+   * @return The account.
+   */
+  dev.agentmesh.gen.agentmesh.v1.ConnectorAccount getAccount();
+
+  /**
+   * <pre>
+   * What else to know, such as that no project may use the account yet.
+   * </pre>
+   *
+   * <code>string note = 4 [json_name = "note"];</code>
+   * @return The note.
+   */
+  java.lang.String getNote();
+  /**
+   * <pre>
+   * What else to know, such as that no project may use the account yet.
+   * </pre>
+   *
+   * <code>string note = 4 [json_name = "note"];</code>
+   * @return The bytes for note.
+   */
+  com.google.protobuf.ByteString
+      getNoteBytes();
 }

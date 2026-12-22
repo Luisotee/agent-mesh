@@ -23,7 +23,7 @@ public interface DisconnectConnectorRequestOrBuilder extends
 
   /**
    * <pre>
-   * `google` or `todoist`.
+   * `google` or `todoist`, while it has one account; else the account's name or address.
    * </pre>
    *
    * <code>string provider = 2 [json_name = "provider"];</code>
@@ -32,7 +32,7 @@ public interface DisconnectConnectorRequestOrBuilder extends
   java.lang.String getProvider();
   /**
    * <pre>
-   * `google` or `todoist`.
+   * `google` or `todoist`, while it has one account; else the account's name or address.
    * </pre>
    *
    * <code>string provider = 2 [json_name = "provider"];</code>
@@ -60,4 +60,15 @@ public interface DisconnectConnectorRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getForwardedDeviceBytes();
+
+  /**
+   * <pre>
+   * Also forget the account and which projects may use it. Without it a signed-out account of several stays listed, and
+   * its projects get an error instead of another account.
+   * </pre>
+   *
+   * <code>bool forget = 4 [json_name = "forget"];</code>
+   * @return The forget.
+   */
+  boolean getForget();
 }

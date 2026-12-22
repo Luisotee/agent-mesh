@@ -23,6 +23,9 @@ public  final class CallConnectorRequest extends
     approvedBy_ = "";
     fingerprint_ = "";
     allowedResources_ = emptyProtobufList();
+    account_ = "";
+    project_ = "";
+    above_ = emptyProtobufList();
   }
   public static final int SERVICE_FIELD_NUMBER = 1;
   private java.lang.String service_;
@@ -617,6 +620,357 @@ public  final class CallConnectorRequest extends
     checkByteStringIsUtf8(value);
     ensureAllowedResourcesIsMutable();
     allowedResources_.add(value.toStringUtf8());
+  }
+
+  public static final int ACCOUNT_FIELD_NUMBER = 11;
+  private java.lang.String account_;
+  /**
+   * <pre>
+   * Which account to act as: its name (`work`) or address. Needed only when several can do the call.
+   * </pre>
+   *
+   * <code>string account = 11 [json_name = "account"];</code>
+   * @return The account.
+   */
+  @java.lang.Override
+  public java.lang.String getAccount() {
+    return account_;
+  }
+  /**
+   * <pre>
+   * Which account to act as: its name (`work`) or address. Needed only when several can do the call.
+   * </pre>
+   *
+   * <code>string account = 11 [json_name = "account"];</code>
+   * @return The bytes for account.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getAccountBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(account_);
+  }
+  /**
+   * <pre>
+   * Which account to act as: its name (`work`) or address. Needed only when several can do the call.
+   * </pre>
+   *
+   * <code>string account = 11 [json_name = "account"];</code>
+   * @param value The account to set.
+   */
+  private void setAccount(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    account_ = value;
+  }
+  /**
+   * <pre>
+   * Which account to act as: its name (`work`) or address. Needed only when several can do the call.
+   * </pre>
+   *
+   * <code>string account = 11 [json_name = "account"];</code>
+   */
+  private void clearAccount() {
+
+    account_ = getDefaultInstance().getAccount();
+  }
+  /**
+   * <pre>
+   * Which account to act as: its name (`work`) or address. Needed only when several can do the call.
+   * </pre>
+   *
+   * <code>string account = 11 [json_name = "account"];</code>
+   * @param value The bytes for account to set.
+   */
+  private void setAccountBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    account_ = value.toStringUtf8();
+
+  }
+
+  public static final int PROJECT_FIELD_NUMBER = 12;
+  private java.lang.String project_;
+  /**
+   * <pre>
+   * Set only by a linked owned host's meshd: the calling agent's project, as a folder of that host.
+   * </pre>
+   *
+   * <code>string project = 12 [json_name = "project"];</code>
+   * @return The project.
+   */
+  @java.lang.Override
+  public java.lang.String getProject() {
+    return project_;
+  }
+  /**
+   * <pre>
+   * Set only by a linked owned host's meshd: the calling agent's project, as a folder of that host.
+   * </pre>
+   *
+   * <code>string project = 12 [json_name = "project"];</code>
+   * @return The bytes for project.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getProjectBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(project_);
+  }
+  /**
+   * <pre>
+   * Set only by a linked owned host's meshd: the calling agent's project, as a folder of that host.
+   * </pre>
+   *
+   * <code>string project = 12 [json_name = "project"];</code>
+   * @param value The project to set.
+   */
+  private void setProject(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    project_ = value;
+  }
+  /**
+   * <pre>
+   * Set only by a linked owned host's meshd: the calling agent's project, as a folder of that host.
+   * </pre>
+   *
+   * <code>string project = 12 [json_name = "project"];</code>
+   */
+  private void clearProject() {
+
+    project_ = getDefaultInstance().getProject();
+  }
+  /**
+   * <pre>
+   * Set only by a linked owned host's meshd: the calling agent's project, as a folder of that host.
+   * </pre>
+   *
+   * <code>string project = 12 [json_name = "project"];</code>
+   * @param value The bytes for project to set.
+   */
+  private void setProjectBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    project_ = value.toStringUtf8();
+
+  }
+
+  public static final int ABOVE_FIELD_NUMBER = 13;
+  private com.google.protobuf.Internal.ProtobufList<java.lang.String> above_;
+  /**
+   * <pre>
+   * Set only by a linked owned host's meshd: the projects of the agents above the caller, up to the one the user
+   * started. Sending mail without the user's yes needs each of them to have that right.
+   * </pre>
+   *
+   * <code>repeated string above = 13 [json_name = "above"];</code>
+   * @return A list containing the above.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.String> getAboveList() {
+    return above_;
+  }
+  /**
+   * <pre>
+   * Set only by a linked owned host's meshd: the projects of the agents above the caller, up to the one the user
+   * started. Sending mail without the user's yes needs each of them to have that right.
+   * </pre>
+   *
+   * <code>repeated string above = 13 [json_name = "above"];</code>
+   * @return The count of above.
+   */
+  @java.lang.Override
+  public int getAboveCount() {
+    return above_.size();
+  }
+  /**
+   * <pre>
+   * Set only by a linked owned host's meshd: the projects of the agents above the caller, up to the one the user
+   * started. Sending mail without the user's yes needs each of them to have that right.
+   * </pre>
+   *
+   * <code>repeated string above = 13 [json_name = "above"];</code>
+   * @param index The index of the element to return.
+   * @return The above at the given index.
+   */
+  @java.lang.Override
+  public java.lang.String getAbove(int index) {
+    return above_.get(index);
+  }
+  /**
+   * <pre>
+   * Set only by a linked owned host's meshd: the projects of the agents above the caller, up to the one the user
+   * started. Sending mail without the user's yes needs each of them to have that right.
+   * </pre>
+   *
+   * <code>repeated string above = 13 [json_name = "above"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the above at the given index.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getAboveBytes(int index) {
+    return com.google.protobuf.ByteString.copyFromUtf8(
+        above_.get(index));
+  }
+  private void ensureAboveIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<java.lang.String> tmp =
+        above_;  if (!tmp.isModifiable()) {
+      above_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <pre>
+   * Set only by a linked owned host's meshd: the projects of the agents above the caller, up to the one the user
+   * started. Sending mail without the user's yes needs each of them to have that right.
+   * </pre>
+   *
+   * <code>repeated string above = 13 [json_name = "above"];</code>
+   * @param index The index to set the value at.
+   * @param value The above to set.
+   */
+  private void setAbove(
+      int index, java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureAboveIsMutable();
+    above_.set(index, value);
+  }
+  /**
+   * <pre>
+   * Set only by a linked owned host's meshd: the projects of the agents above the caller, up to the one the user
+   * started. Sending mail without the user's yes needs each of them to have that right.
+   * </pre>
+   *
+   * <code>repeated string above = 13 [json_name = "above"];</code>
+   * @param value The above to add.
+   */
+  private void addAbove(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureAboveIsMutable();
+    above_.add(value);
+  }
+  /**
+   * <pre>
+   * Set only by a linked owned host's meshd: the projects of the agents above the caller, up to the one the user
+   * started. Sending mail without the user's yes needs each of them to have that right.
+   * </pre>
+   *
+   * <code>repeated string above = 13 [json_name = "above"];</code>
+   * @param values The above to add.
+   */
+  private void addAllAbove(
+      java.lang.Iterable<java.lang.String> values) {
+    ensureAboveIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, above_);
+  }
+  /**
+   * <pre>
+   * Set only by a linked owned host's meshd: the projects of the agents above the caller, up to the one the user
+   * started. Sending mail without the user's yes needs each of them to have that right.
+   * </pre>
+   *
+   * <code>repeated string above = 13 [json_name = "above"];</code>
+   */
+  private void clearAbove() {
+    above_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * Set only by a linked owned host's meshd: the projects of the agents above the caller, up to the one the user
+   * started. Sending mail without the user's yes needs each of them to have that right.
+   * </pre>
+   *
+   * <code>repeated string above = 13 [json_name = "above"];</code>
+   * @param value The bytes of the above to add.
+   */
+  private void addAboveBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    ensureAboveIsMutable();
+    above_.add(value.toStringUtf8());
+  }
+
+  public static final int NEVER_UNASKED_FIELD_NUMBER = 14;
+  private boolean neverUnasked_;
+  /**
+   * <pre>
+   * Set only by a linked owned host's meshd: that right does not apply (a run opened on a recording, a caller whose
+   * agents above are not all known).
+   * </pre>
+   *
+   * <code>bool never_unasked = 14 [json_name = "neverUnasked"];</code>
+   * @return The neverUnasked.
+   */
+  @java.lang.Override
+  public boolean getNeverUnasked() {
+    return neverUnasked_;
+  }
+  /**
+   * <pre>
+   * Set only by a linked owned host's meshd: that right does not apply (a run opened on a recording, a caller whose
+   * agents above are not all known).
+   * </pre>
+   *
+   * <code>bool never_unasked = 14 [json_name = "neverUnasked"];</code>
+   * @param value The neverUnasked to set.
+   */
+  private void setNeverUnasked(boolean value) {
+    
+    neverUnasked_ = value;
+  }
+  /**
+   * <pre>
+   * Set only by a linked owned host's meshd: that right does not apply (a run opened on a recording, a caller whose
+   * agents above are not all known).
+   * </pre>
+   *
+   * <code>bool never_unasked = 14 [json_name = "neverUnasked"];</code>
+   */
+  private void clearNeverUnasked() {
+
+    neverUnasked_ = false;
+  }
+
+  public static final int BY_DEVICE_FIELD_NUMBER = 15;
+  private boolean byDevice_;
+  /**
+   * <pre>
+   * Set only by a linked owned host's meshd: the user's own device calls, not an agent.
+   * </pre>
+   *
+   * <code>bool by_device = 15 [json_name = "byDevice"];</code>
+   * @return The byDevice.
+   */
+  @java.lang.Override
+  public boolean getByDevice() {
+    return byDevice_;
+  }
+  /**
+   * <pre>
+   * Set only by a linked owned host's meshd: the user's own device calls, not an agent.
+   * </pre>
+   *
+   * <code>bool by_device = 15 [json_name = "byDevice"];</code>
+   * @param value The byDevice to set.
+   */
+  private void setByDevice(boolean value) {
+    
+    byDevice_ = value;
+  }
+  /**
+   * <pre>
+   * Set only by a linked owned host's meshd: the user's own device calls, not an agent.
+   * </pre>
+   *
+   * <code>bool by_device = 15 [json_name = "byDevice"];</code>
+   */
+  private void clearByDevice() {
+
+    byDevice_ = false;
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.CallConnectorRequest parseFrom(
@@ -1328,6 +1682,364 @@ public  final class CallConnectorRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Which account to act as: its name (`work`) or address. Needed only when several can do the call.
+     * </pre>
+     *
+     * <code>string account = 11 [json_name = "account"];</code>
+     * @return The account.
+     */
+    @java.lang.Override
+    public java.lang.String getAccount() {
+      return instance.getAccount();
+    }
+    /**
+     * <pre>
+     * Which account to act as: its name (`work`) or address. Needed only when several can do the call.
+     * </pre>
+     *
+     * <code>string account = 11 [json_name = "account"];</code>
+     * @return The bytes for account.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getAccountBytes() {
+      return instance.getAccountBytes();
+    }
+    /**
+     * <pre>
+     * Which account to act as: its name (`work`) or address. Needed only when several can do the call.
+     * </pre>
+     *
+     * <code>string account = 11 [json_name = "account"];</code>
+     * @param value The account to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAccount(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setAccount(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Which account to act as: its name (`work`) or address. Needed only when several can do the call.
+     * </pre>
+     *
+     * <code>string account = 11 [json_name = "account"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAccount() {
+      copyOnWrite();
+      instance.clearAccount();
+      return this;
+    }
+    /**
+     * <pre>
+     * Which account to act as: its name (`work`) or address. Needed only when several can do the call.
+     * </pre>
+     *
+     * <code>string account = 11 [json_name = "account"];</code>
+     * @param value The bytes for account to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAccountBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setAccountBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Set only by a linked owned host's meshd: the calling agent's project, as a folder of that host.
+     * </pre>
+     *
+     * <code>string project = 12 [json_name = "project"];</code>
+     * @return The project.
+     */
+    @java.lang.Override
+    public java.lang.String getProject() {
+      return instance.getProject();
+    }
+    /**
+     * <pre>
+     * Set only by a linked owned host's meshd: the calling agent's project, as a folder of that host.
+     * </pre>
+     *
+     * <code>string project = 12 [json_name = "project"];</code>
+     * @return The bytes for project.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getProjectBytes() {
+      return instance.getProjectBytes();
+    }
+    /**
+     * <pre>
+     * Set only by a linked owned host's meshd: the calling agent's project, as a folder of that host.
+     * </pre>
+     *
+     * <code>string project = 12 [json_name = "project"];</code>
+     * @param value The project to set.
+     * @return This builder for chaining.
+     */
+    public Builder setProject(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setProject(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Set only by a linked owned host's meshd: the calling agent's project, as a folder of that host.
+     * </pre>
+     *
+     * <code>string project = 12 [json_name = "project"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearProject() {
+      copyOnWrite();
+      instance.clearProject();
+      return this;
+    }
+    /**
+     * <pre>
+     * Set only by a linked owned host's meshd: the calling agent's project, as a folder of that host.
+     * </pre>
+     *
+     * <code>string project = 12 [json_name = "project"];</code>
+     * @param value The bytes for project to set.
+     * @return This builder for chaining.
+     */
+    public Builder setProjectBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setProjectBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Set only by a linked owned host's meshd: the projects of the agents above the caller, up to the one the user
+     * started. Sending mail without the user's yes needs each of them to have that right.
+     * </pre>
+     *
+     * <code>repeated string above = 13 [json_name = "above"];</code>
+     * @return A list containing the above.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.String>
+        getAboveList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getAboveList());
+    }
+    /**
+     * <pre>
+     * Set only by a linked owned host's meshd: the projects of the agents above the caller, up to the one the user
+     * started. Sending mail without the user's yes needs each of them to have that right.
+     * </pre>
+     *
+     * <code>repeated string above = 13 [json_name = "above"];</code>
+     * @return The count of above.
+     */
+    @java.lang.Override
+    public int getAboveCount() {
+      return instance.getAboveCount();
+    }
+    /**
+     * <pre>
+     * Set only by a linked owned host's meshd: the projects of the agents above the caller, up to the one the user
+     * started. Sending mail without the user's yes needs each of them to have that right.
+     * </pre>
+     *
+     * <code>repeated string above = 13 [json_name = "above"];</code>
+     * @param index The index of the element to return.
+     * @return The above at the given index.
+     */
+    @java.lang.Override
+    public java.lang.String getAbove(int index) {
+      return instance.getAbove(index);
+    }
+    /**
+     * <pre>
+     * Set only by a linked owned host's meshd: the projects of the agents above the caller, up to the one the user
+     * started. Sending mail without the user's yes needs each of them to have that right.
+     * </pre>
+     *
+     * <code>repeated string above = 13 [json_name = "above"];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the above at the given index.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getAboveBytes(int index) {
+      return instance.getAboveBytes(index);
+    }
+    /**
+     * <pre>
+     * Set only by a linked owned host's meshd: the projects of the agents above the caller, up to the one the user
+     * started. Sending mail without the user's yes needs each of them to have that right.
+     * </pre>
+     *
+     * <code>repeated string above = 13 [json_name = "above"];</code>
+     * @param index The index to set the value at.
+     * @param value The above to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAbove(
+        int index, java.lang.String value) {
+      copyOnWrite();
+      instance.setAbove(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Set only by a linked owned host's meshd: the projects of the agents above the caller, up to the one the user
+     * started. Sending mail without the user's yes needs each of them to have that right.
+     * </pre>
+     *
+     * <code>repeated string above = 13 [json_name = "above"];</code>
+     * @param value The above to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAbove(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.addAbove(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Set only by a linked owned host's meshd: the projects of the agents above the caller, up to the one the user
+     * started. Sending mail without the user's yes needs each of them to have that right.
+     * </pre>
+     *
+     * <code>repeated string above = 13 [json_name = "above"];</code>
+     * @param values The above to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllAbove(
+        java.lang.Iterable<java.lang.String> values) {
+      copyOnWrite();
+      instance.addAllAbove(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * Set only by a linked owned host's meshd: the projects of the agents above the caller, up to the one the user
+     * started. Sending mail without the user's yes needs each of them to have that right.
+     * </pre>
+     *
+     * <code>repeated string above = 13 [json_name = "above"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAbove() {
+      copyOnWrite();
+      instance.clearAbove();
+      return this;
+    }
+    /**
+     * <pre>
+     * Set only by a linked owned host's meshd: the projects of the agents above the caller, up to the one the user
+     * started. Sending mail without the user's yes needs each of them to have that right.
+     * </pre>
+     *
+     * <code>repeated string above = 13 [json_name = "above"];</code>
+     * @param value The bytes of the above to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAboveBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.addAboveBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Set only by a linked owned host's meshd: that right does not apply (a run opened on a recording, a caller whose
+     * agents above are not all known).
+     * </pre>
+     *
+     * <code>bool never_unasked = 14 [json_name = "neverUnasked"];</code>
+     * @return The neverUnasked.
+     */
+    @java.lang.Override
+    public boolean getNeverUnasked() {
+      return instance.getNeverUnasked();
+    }
+    /**
+     * <pre>
+     * Set only by a linked owned host's meshd: that right does not apply (a run opened on a recording, a caller whose
+     * agents above are not all known).
+     * </pre>
+     *
+     * <code>bool never_unasked = 14 [json_name = "neverUnasked"];</code>
+     * @param value The neverUnasked to set.
+     * @return This builder for chaining.
+     */
+    public Builder setNeverUnasked(boolean value) {
+      copyOnWrite();
+      instance.setNeverUnasked(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Set only by a linked owned host's meshd: that right does not apply (a run opened on a recording, a caller whose
+     * agents above are not all known).
+     * </pre>
+     *
+     * <code>bool never_unasked = 14 [json_name = "neverUnasked"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearNeverUnasked() {
+      copyOnWrite();
+      instance.clearNeverUnasked();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Set only by a linked owned host's meshd: the user's own device calls, not an agent.
+     * </pre>
+     *
+     * <code>bool by_device = 15 [json_name = "byDevice"];</code>
+     * @return The byDevice.
+     */
+    @java.lang.Override
+    public boolean getByDevice() {
+      return instance.getByDevice();
+    }
+    /**
+     * <pre>
+     * Set only by a linked owned host's meshd: the user's own device calls, not an agent.
+     * </pre>
+     *
+     * <code>bool by_device = 15 [json_name = "byDevice"];</code>
+     * @param value The byDevice to set.
+     * @return This builder for chaining.
+     */
+    public Builder setByDevice(boolean value) {
+      copyOnWrite();
+      instance.setByDevice(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Set only by a linked owned host's meshd: the user's own device calls, not an agent.
+     * </pre>
+     *
+     * <code>bool by_device = 15 [json_name = "byDevice"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearByDevice() {
+      copyOnWrite();
+      instance.clearByDevice();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.CallConnectorRequest)
   }
   @java.lang.Override
@@ -1354,10 +2066,16 @@ public  final class CallConnectorRequest extends
             "approvedBy_",
             "fingerprint_",
             "allowedResources_",
+            "account_",
+            "project_",
+            "above_",
+            "neverUnasked_",
+            "byDevice_",
           };
           java.lang.String info =
-              "\u0000\n\u0000\u0000\u0001\n\n\u0000\u0001\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
-              "\u0004\u0208\u0005\u0208\u0006\u0007\u0007\u0007\b\u0208\t\u0208\n\u021a";
+              "\u0000\u000f\u0000\u0000\u0001\u000f\u000f\u0000\u0002\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0007\u0007\u0007\b\u0208\t\u0208\n\u021a" +
+              "\u000b\u0208\f\u0208\r\u021a\u000e\u0007\u000f\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

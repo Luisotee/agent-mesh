@@ -6,6 +6,7 @@ import type { KnowledgeOwner, SetKnowledgeHostRequestSchema, SetKnowledgeNoteReq
 import { MeshService, type SpawnAgentRequest } from './gen/agentmesh/v1/mesh_pb'
 import { AccountPlan } from './gen/agentmesh/v1/types_pb'
 import type { DecideSecretUseRequestSchema, RevokeSecretGrantRequestSchema, SetSecretPolicyRequestSchema } from './gen/agentmesh/v1/secrets_pb'
+import type { SetConnectorAccessRequestSchema } from './gen/agentmesh/v1/connectors_pb'
 import type { RecordingTrack } from './gen/agentmesh/v1/voice_pb'
 import { RequestMetaSchema, MessageType as MT, type AgentRole, type MessageType, type RunAutonomy } from './gen/agentmesh/v1/types_pb'
 
@@ -19,7 +20,7 @@ export function createMeshClient(transport: Transport): MeshClient {
  * Every call the UI makes to a host, by registry method name. A test checks each is an action a device may call:
  * the UI can do nothing an agent can't do through the same registry.
  */
-export const UI_ACTIONS = ['hello', 'transcribeAudio', 'setLanguage', 'addRecordingFile', 'nameRecordingSpeakers', 'startRecording', 'addRecordingSegment', 'finishRecording', 'discardRecording', 'listRecordings', 'startRun', 'listRuns', 'spawnAgent', 'listAgents', 'getAgent', 'stopAgent', 'retireAgent', 'stopRun', 'deleteRun', 'ringAgent', 'approveAgent', 'switchAgent', 'sendMessage', 'subscribeEvents', 'openTerminal', 'listMessages', 'readTranscript', 'listAgentCommands', 'getPromptSuggestion', 'promptAgent', 'listPrompts', 'withdrawPrompt', 'sendPromptAnyway', 'interruptAgent', 'rewindAgent', 'addAttachment', 'listWaiting', 'listAgentWaits', 'listSettings', 'listProfiles', 'listHosts', 'setSetting', 'resetSetting', 'createPairing', 'listDevices', 'revokeDevice', 'listPullRequests', 'getUsage', 'getCost', 'listProjects', 'holdPullRequest', 'clearModelHold', 'listModelChoices', 'tailnetStatus', 'startSetup', 'renameRun', 'openView', 'listPermissions', 'decidePermission', 'getAgentChanges', 'getAgentProgress', 'getAttachment', 'pairBrowser', 'archiveAgent', 'resumeAgent', 'openInEditor', 'setTailnet', 'openShell', 'listShells', 'closeShell', 'getRunOverview', 'setMode', 'listBacklog', 'removeBacklogItem', 'requestBacklogStart', 'listPlugins', 'installPlugin', 'removePlugin', 'listKnowledge', 'registerPush', 'unregisterPush', 'testPush', 'setKnowledgeHost', 'setKnowledgeHostOwner', 'deleteKnowledgeHost', 'setKnowledgeNote', 'deleteKnowledgeNote', 'setHostOwned', 'listSecrets', 'setSecret', 'deleteSecret', 'setSecretPolicy', 'decideSecretUse', 'revokeSecretGrant', 'listConnectors', 'connectConnector', 'finishConnector', 'disconnectConnector', 'listConnectorRequests', 'decideConnectorRequest', 'getGuidance', 'guidanceLog', 'setGuidance', 'revertGuidance', 'updateDaemon', 'listAccounts', 'addAccount', 'updateAccount', 'removeAccount', 'setAccountKey', 'loginAccount'] as const
+export const UI_ACTIONS = ['hello', 'transcribeAudio', 'setLanguage', 'addRecordingFile', 'nameRecordingSpeakers', 'startRecording', 'addRecordingSegment', 'finishRecording', 'discardRecording', 'listRecordings', 'startRun', 'listRuns', 'spawnAgent', 'listAgents', 'getAgent', 'stopAgent', 'retireAgent', 'stopRun', 'deleteRun', 'ringAgent', 'approveAgent', 'switchAgent', 'sendMessage', 'subscribeEvents', 'openTerminal', 'listMessages', 'readTranscript', 'listAgentCommands', 'getPromptSuggestion', 'promptAgent', 'listPrompts', 'withdrawPrompt', 'sendPromptAnyway', 'interruptAgent', 'rewindAgent', 'addAttachment', 'listWaiting', 'listAgentWaits', 'listSettings', 'listProfiles', 'listHosts', 'setSetting', 'resetSetting', 'createPairing', 'listDevices', 'revokeDevice', 'listPullRequests', 'getUsage', 'getCost', 'listProjects', 'holdPullRequest', 'clearModelHold', 'listModelChoices', 'tailnetStatus', 'startSetup', 'renameRun', 'openView', 'listPermissions', 'decidePermission', 'getAgentChanges', 'getAgentProgress', 'getAttachment', 'pairBrowser', 'archiveAgent', 'resumeAgent', 'openInEditor', 'setTailnet', 'openShell', 'listShells', 'closeShell', 'getRunOverview', 'setMode', 'listBacklog', 'removeBacklogItem', 'requestBacklogStart', 'listPlugins', 'installPlugin', 'removePlugin', 'listKnowledge', 'registerPush', 'unregisterPush', 'testPush', 'setKnowledgeHost', 'setKnowledgeHostOwner', 'deleteKnowledgeHost', 'setKnowledgeNote', 'deleteKnowledgeNote', 'setHostOwned', 'listSecrets', 'setSecret', 'deleteSecret', 'setSecretPolicy', 'decideSecretUse', 'revokeSecretGrant', 'listConnectors', 'connectConnector', 'finishConnector', 'disconnectConnector', 'renameConnectorAccount', 'setConnectorAccess', 'listConnectorRequests', 'decideConnectorRequest', 'getGuidance', 'guidanceLog', 'setGuidance', 'revertGuidance', 'updateDaemon', 'listAccounts', 'addAccount', 'updateAccount', 'removeAccount', 'setAccountKey', 'loginAccount'] as const
 
 /** A write's idempotency and expiry: a retried or delayed call neither runs twice nor runs late. */
 export function meta(now = Date.now()) {
@@ -393,12 +394,18 @@ export const decideSecretUse = (c: MeshClient, p: Omit<MessageInitShape<typeof D
 export const listConnectors = (c: MeshClient) => c.listConnectors({})
 
 /** Starts a sign-in; the answer is the page to open. Google's client secret is typed in a password field. */
-export const connectConnector = (c: MeshClient, p: { provider: string; clientId?: string; clientSecret?: string }) => c.connectConnector({ meta: meta(), ...p })
+export const connectConnector = (c: MeshClient, p: { provider: string; clientId?: string; clientSecret?: string; name?: string }) => c.connectConnector({ meta: meta(), ...p })
 
-/** Finishes a sign-in with the address its browser ended on, when that browser is not on the host. */
+/** Finishes a sign-in with the address its browser ended on, when that browser is not on the host; with none, says how it stands. */
 export const finishConnector = (c: MeshClient, id: string, url: string) => c.finishConnector({ meta: meta(), id, url })
 
-export const disconnectConnector = (c: MeshClient, provider: string) => c.disconnectConnector({ meta: meta(), provider })
+/** Signs an account out; `forget` also drops it and which projects may use it. */
+export const disconnectConnector = (c: MeshClient, provider: string, forget = false) => c.disconnectConnector({ meta: meta(), provider, forget })
+
+export const renameConnectorAccount = (c: MeshClient, account: string, name: string) => c.renameConnectorAccount({ meta: meta(), account, name })
+
+/** Says what one project's agents may do as an account, or takes it away from them. */
+export const setConnectorAccess = (c: MeshClient, p: Omit<MessageInitShape<typeof SetConnectorAccessRequestSchema>, 'meta' | '$typeName'>) => c.setConnectorAccess({ meta: meta(), ...p })
 
 /** The calls of this host's agents that wait for the user. */
 export const listConnectorRequests = (c: MeshClient) => c.listConnectorRequests({})

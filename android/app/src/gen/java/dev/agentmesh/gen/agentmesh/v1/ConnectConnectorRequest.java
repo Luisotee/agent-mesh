@@ -21,6 +21,10 @@ public  final class ConnectConnectorRequest extends
     clientSecretName_ = "";
     forwardedDevice_ = "";
     redirectUri_ = "";
+    name_ = "";
+    project_ = emptyProtobufList();
+    service_ = emptyProtobufList();
+    projectPaths_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -460,6 +464,600 @@ public  final class ConnectConnectorRequest extends
     checkByteStringIsUtf8(value);
     redirectUri_ = value.toStringUtf8();
 
+  }
+
+  public static final int NAME_FIELD_NUMBER = 8;
+  private java.lang.String name_;
+  /**
+   * <pre>
+   * The user's short name for the account (`work`). An account that has the name is signed in again, with the client it
+   * had; the address must then be the same. Left out, the address decides, and a new account is named after it.
+   * </pre>
+   *
+   * <code>string name = 8 [json_name = "name"];</code>
+   * @return The name.
+   */
+  @java.lang.Override
+  public java.lang.String getName() {
+    return name_;
+  }
+  /**
+   * <pre>
+   * The user's short name for the account (`work`). An account that has the name is signed in again, with the client it
+   * had; the address must then be the same. Left out, the address decides, and a new account is named after it.
+   * </pre>
+   *
+   * <code>string name = 8 [json_name = "name"];</code>
+   * @return The bytes for name.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getNameBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(name_);
+  }
+  /**
+   * <pre>
+   * The user's short name for the account (`work`). An account that has the name is signed in again, with the client it
+   * had; the address must then be the same. Left out, the address decides, and a new account is named after it.
+   * </pre>
+   *
+   * <code>string name = 8 [json_name = "name"];</code>
+   * @param value The name to set.
+   */
+  private void setName(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    name_ = value;
+  }
+  /**
+   * <pre>
+   * The user's short name for the account (`work`). An account that has the name is signed in again, with the client it
+   * had; the address must then be the same. Left out, the address decides, and a new account is named after it.
+   * </pre>
+   *
+   * <code>string name = 8 [json_name = "name"];</code>
+   */
+  private void clearName() {
+
+    name_ = getDefaultInstance().getName();
+  }
+  /**
+   * <pre>
+   * The user's short name for the account (`work`). An account that has the name is signed in again, with the client it
+   * had; the address must then be the same. Left out, the address decides, and a new account is named after it.
+   * </pre>
+   *
+   * <code>string name = 8 [json_name = "name"];</code>
+   * @param value The bytes for name to set.
+   */
+  private void setNameBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    name_ = value.toStringUtf8();
+
+  }
+
+  public static final int PROJECT_FIELD_NUMBER = 9;
+  private com.google.protobuf.Internal.ProtobufList<java.lang.String> project_;
+  /**
+   * <pre>
+   * The projects whose agents may use the account: a repo (its folder, or a name under `repos.dir`) or a super project's
+   * name, which covers the agents of its own folder and not its members. The first account of a service is every
+   * project's when none is given; a further one is nobody's until the user says so.
+   * </pre>
+   *
+   * <code>repeated string project = 9 [json_name = "project", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
+   * @return A list containing the project.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.String> getProjectList() {
+    return project_;
+  }
+  /**
+   * <pre>
+   * The projects whose agents may use the account: a repo (its folder, or a name under `repos.dir`) or a super project's
+   * name, which covers the agents of its own folder and not its members. The first account of a service is every
+   * project's when none is given; a further one is nobody's until the user says so.
+   * </pre>
+   *
+   * <code>repeated string project = 9 [json_name = "project", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
+   * @return The count of project.
+   */
+  @java.lang.Override
+  public int getProjectCount() {
+    return project_.size();
+  }
+  /**
+   * <pre>
+   * The projects whose agents may use the account: a repo (its folder, or a name under `repos.dir`) or a super project's
+   * name, which covers the agents of its own folder and not its members. The first account of a service is every
+   * project's when none is given; a further one is nobody's until the user says so.
+   * </pre>
+   *
+   * <code>repeated string project = 9 [json_name = "project", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
+   * @param index The index of the element to return.
+   * @return The project at the given index.
+   */
+  @java.lang.Override
+  public java.lang.String getProject(int index) {
+    return project_.get(index);
+  }
+  /**
+   * <pre>
+   * The projects whose agents may use the account: a repo (its folder, or a name under `repos.dir`) or a super project's
+   * name, which covers the agents of its own folder and not its members. The first account of a service is every
+   * project's when none is given; a further one is nobody's until the user says so.
+   * </pre>
+   *
+   * <code>repeated string project = 9 [json_name = "project", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the project at the given index.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getProjectBytes(int index) {
+    return com.google.protobuf.ByteString.copyFromUtf8(
+        project_.get(index));
+  }
+  private void ensureProjectIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<java.lang.String> tmp =
+        project_;  if (!tmp.isModifiable()) {
+      project_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <pre>
+   * The projects whose agents may use the account: a repo (its folder, or a name under `repos.dir`) or a super project's
+   * name, which covers the agents of its own folder and not its members. The first account of a service is every
+   * project's when none is given; a further one is nobody's until the user says so.
+   * </pre>
+   *
+   * <code>repeated string project = 9 [json_name = "project", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
+   * @param index The index to set the value at.
+   * @param value The project to set.
+   */
+  private void setProject(
+      int index, java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureProjectIsMutable();
+    project_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The projects whose agents may use the account: a repo (its folder, or a name under `repos.dir`) or a super project's
+   * name, which covers the agents of its own folder and not its members. The first account of a service is every
+   * project's when none is given; a further one is nobody's until the user says so.
+   * </pre>
+   *
+   * <code>repeated string project = 9 [json_name = "project", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
+   * @param value The project to add.
+   */
+  private void addProject(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureProjectIsMutable();
+    project_.add(value);
+  }
+  /**
+   * <pre>
+   * The projects whose agents may use the account: a repo (its folder, or a name under `repos.dir`) or a super project's
+   * name, which covers the agents of its own folder and not its members. The first account of a service is every
+   * project's when none is given; a further one is nobody's until the user says so.
+   * </pre>
+   *
+   * <code>repeated string project = 9 [json_name = "project", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
+   * @param values The project to add.
+   */
+  private void addAllProject(
+      java.lang.Iterable<java.lang.String> values) {
+    ensureProjectIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, project_);
+  }
+  /**
+   * <pre>
+   * The projects whose agents may use the account: a repo (its folder, or a name under `repos.dir`) or a super project's
+   * name, which covers the agents of its own folder and not its members. The first account of a service is every
+   * project's when none is given; a further one is nobody's until the user says so.
+   * </pre>
+   *
+   * <code>repeated string project = 9 [json_name = "project", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
+   */
+  private void clearProject() {
+    project_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The projects whose agents may use the account: a repo (its folder, or a name under `repos.dir`) or a super project's
+   * name, which covers the agents of its own folder and not its members. The first account of a service is every
+   * project's when none is given; a further one is nobody's until the user says so.
+   * </pre>
+   *
+   * <code>repeated string project = 9 [json_name = "project", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
+   * @param value The bytes of the project to add.
+   */
+  private void addProjectBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    ensureProjectIsMutable();
+    project_.add(value.toStringUtf8());
+  }
+
+  public static final int OTHER_PROJECTS_FIELD_NUMBER = 10;
+  private boolean otherProjects_;
+  /**
+   * <pre>
+   * Every project with no rule of its own may use it.
+   * </pre>
+   *
+   * <code>bool other_projects = 10 [json_name = "otherProjects"];</code>
+   * @return The otherProjects.
+   */
+  @java.lang.Override
+  public boolean getOtherProjects() {
+    return otherProjects_;
+  }
+  /**
+   * <pre>
+   * Every project with no rule of its own may use it.
+   * </pre>
+   *
+   * <code>bool other_projects = 10 [json_name = "otherProjects"];</code>
+   * @param value The otherProjects to set.
+   */
+  private void setOtherProjects(boolean value) {
+    
+    otherProjects_ = value;
+  }
+  /**
+   * <pre>
+   * Every project with no rule of its own may use it.
+   * </pre>
+   *
+   * <code>bool other_projects = 10 [json_name = "otherProjects"];</code>
+   */
+  private void clearOtherProjects() {
+
+    otherProjects_ = false;
+  }
+
+  public static final int SERVICE_FIELD_NUMBER = 11;
+  private com.google.protobuf.Internal.ProtobufList<java.lang.String> service_;
+  /**
+   * <pre>
+   * The services they may use as it; empty is all of them.
+   * </pre>
+   *
+   * <code>repeated string service = 11 [json_name = "service"];</code>
+   * @return A list containing the service.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.String> getServiceList() {
+    return service_;
+  }
+  /**
+   * <pre>
+   * The services they may use as it; empty is all of them.
+   * </pre>
+   *
+   * <code>repeated string service = 11 [json_name = "service"];</code>
+   * @return The count of service.
+   */
+  @java.lang.Override
+  public int getServiceCount() {
+    return service_.size();
+  }
+  /**
+   * <pre>
+   * The services they may use as it; empty is all of them.
+   * </pre>
+   *
+   * <code>repeated string service = 11 [json_name = "service"];</code>
+   * @param index The index of the element to return.
+   * @return The service at the given index.
+   */
+  @java.lang.Override
+  public java.lang.String getService(int index) {
+    return service_.get(index);
+  }
+  /**
+   * <pre>
+   * The services they may use as it; empty is all of them.
+   * </pre>
+   *
+   * <code>repeated string service = 11 [json_name = "service"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the service at the given index.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getServiceBytes(int index) {
+    return com.google.protobuf.ByteString.copyFromUtf8(
+        service_.get(index));
+  }
+  private void ensureServiceIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<java.lang.String> tmp =
+        service_;  if (!tmp.isModifiable()) {
+      service_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <pre>
+   * The services they may use as it; empty is all of them.
+   * </pre>
+   *
+   * <code>repeated string service = 11 [json_name = "service"];</code>
+   * @param index The index to set the value at.
+   * @param value The service to set.
+   */
+  private void setService(
+      int index, java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureServiceIsMutable();
+    service_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The services they may use as it; empty is all of them.
+   * </pre>
+   *
+   * <code>repeated string service = 11 [json_name = "service"];</code>
+   * @param value The service to add.
+   */
+  private void addService(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureServiceIsMutable();
+    service_.add(value);
+  }
+  /**
+   * <pre>
+   * The services they may use as it; empty is all of them.
+   * </pre>
+   *
+   * <code>repeated string service = 11 [json_name = "service"];</code>
+   * @param values The service to add.
+   */
+  private void addAllService(
+      java.lang.Iterable<java.lang.String> values) {
+    ensureServiceIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, service_);
+  }
+  /**
+   * <pre>
+   * The services they may use as it; empty is all of them.
+   * </pre>
+   *
+   * <code>repeated string service = 11 [json_name = "service"];</code>
+   */
+  private void clearService() {
+    service_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The services they may use as it; empty is all of them.
+   * </pre>
+   *
+   * <code>repeated string service = 11 [json_name = "service"];</code>
+   * @param value The bytes of the service to add.
+   */
+  private void addServiceBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    ensureServiceIsMutable();
+    service_.add(value.toStringUtf8());
+  }
+
+  public static final int READ_ONLY_FIELD_NUMBER = 12;
+  private boolean readOnly_;
+  /**
+   * <pre>
+   * They only read as it.
+   * </pre>
+   *
+   * <code>bool read_only = 12 [json_name = "readOnly"];</code>
+   * @return The readOnly.
+   */
+  @java.lang.Override
+  public boolean getReadOnly() {
+    return readOnly_;
+  }
+  /**
+   * <pre>
+   * They only read as it.
+   * </pre>
+   *
+   * <code>bool read_only = 12 [json_name = "readOnly"];</code>
+   * @param value The readOnly to set.
+   */
+  private void setReadOnly(boolean value) {
+    
+    readOnly_ = value;
+  }
+  /**
+   * <pre>
+   * They only read as it.
+   * </pre>
+   *
+   * <code>bool read_only = 12 [json_name = "readOnly"];</code>
+   */
+  private void clearReadOnly() {
+
+    readOnly_ = false;
+  }
+
+  public static final int SEND_MAIL_FIELD_NUMBER = 13;
+  private boolean sendMail_;
+  /**
+   * <pre>
+   * The named projects' agents send new mail and replies as it without waiting for the user. They also read mail that
+   * strangers write, which can tell an agent to send something.
+   * </pre>
+   *
+   * <code>bool send_mail = 13 [json_name = "sendMail"];</code>
+   * @return The sendMail.
+   */
+  @java.lang.Override
+  public boolean getSendMail() {
+    return sendMail_;
+  }
+  /**
+   * <pre>
+   * The named projects' agents send new mail and replies as it without waiting for the user. They also read mail that
+   * strangers write, which can tell an agent to send something.
+   * </pre>
+   *
+   * <code>bool send_mail = 13 [json_name = "sendMail"];</code>
+   * @param value The sendMail to set.
+   */
+  private void setSendMail(boolean value) {
+    
+    sendMail_ = value;
+  }
+  /**
+   * <pre>
+   * The named projects' agents send new mail and replies as it without waiting for the user. They also read mail that
+   * strangers write, which can tell an agent to send something.
+   * </pre>
+   *
+   * <code>bool send_mail = 13 [json_name = "sendMail"];</code>
+   */
+  private void clearSendMail() {
+
+    sendMail_ = false;
+  }
+
+  public static final int PROJECT_PATHS_FIELD_NUMBER = 14;
+  private com.google.protobuf.Internal.ProtobufList<java.lang.String> projectPaths_;
+  /**
+   * <pre>
+   * Set only by a linked host's meshd: the projects as folders of that host.
+   * </pre>
+   *
+   * <code>repeated string project_paths = 14 [json_name = "projectPaths"];</code>
+   * @return A list containing the projectPaths.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.String> getProjectPathsList() {
+    return projectPaths_;
+  }
+  /**
+   * <pre>
+   * Set only by a linked host's meshd: the projects as folders of that host.
+   * </pre>
+   *
+   * <code>repeated string project_paths = 14 [json_name = "projectPaths"];</code>
+   * @return The count of projectPaths.
+   */
+  @java.lang.Override
+  public int getProjectPathsCount() {
+    return projectPaths_.size();
+  }
+  /**
+   * <pre>
+   * Set only by a linked host's meshd: the projects as folders of that host.
+   * </pre>
+   *
+   * <code>repeated string project_paths = 14 [json_name = "projectPaths"];</code>
+   * @param index The index of the element to return.
+   * @return The projectPaths at the given index.
+   */
+  @java.lang.Override
+  public java.lang.String getProjectPaths(int index) {
+    return projectPaths_.get(index);
+  }
+  /**
+   * <pre>
+   * Set only by a linked host's meshd: the projects as folders of that host.
+   * </pre>
+   *
+   * <code>repeated string project_paths = 14 [json_name = "projectPaths"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the projectPaths at the given index.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getProjectPathsBytes(int index) {
+    return com.google.protobuf.ByteString.copyFromUtf8(
+        projectPaths_.get(index));
+  }
+  private void ensureProjectPathsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<java.lang.String> tmp =
+        projectPaths_;  if (!tmp.isModifiable()) {
+      projectPaths_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <pre>
+   * Set only by a linked host's meshd: the projects as folders of that host.
+   * </pre>
+   *
+   * <code>repeated string project_paths = 14 [json_name = "projectPaths"];</code>
+   * @param index The index to set the value at.
+   * @param value The projectPaths to set.
+   */
+  private void setProjectPaths(
+      int index, java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureProjectPathsIsMutable();
+    projectPaths_.set(index, value);
+  }
+  /**
+   * <pre>
+   * Set only by a linked host's meshd: the projects as folders of that host.
+   * </pre>
+   *
+   * <code>repeated string project_paths = 14 [json_name = "projectPaths"];</code>
+   * @param value The projectPaths to add.
+   */
+  private void addProjectPaths(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureProjectPathsIsMutable();
+    projectPaths_.add(value);
+  }
+  /**
+   * <pre>
+   * Set only by a linked host's meshd: the projects as folders of that host.
+   * </pre>
+   *
+   * <code>repeated string project_paths = 14 [json_name = "projectPaths"];</code>
+   * @param values The projectPaths to add.
+   */
+  private void addAllProjectPaths(
+      java.lang.Iterable<java.lang.String> values) {
+    ensureProjectPathsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, projectPaths_);
+  }
+  /**
+   * <pre>
+   * Set only by a linked host's meshd: the projects as folders of that host.
+   * </pre>
+   *
+   * <code>repeated string project_paths = 14 [json_name = "projectPaths"];</code>
+   */
+  private void clearProjectPaths() {
+    projectPaths_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * Set only by a linked host's meshd: the projects as folders of that host.
+   * </pre>
+   *
+   * <code>repeated string project_paths = 14 [json_name = "projectPaths"];</code>
+   * @param value The bytes of the projectPaths to add.
+   */
+  private void addProjectPathsBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    ensureProjectPathsIsMutable();
+    projectPaths_.add(value.toStringUtf8());
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.ConnectConnectorRequest parseFrom(
@@ -1010,6 +1608,605 @@ public  final class ConnectConnectorRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The user's short name for the account (`work`). An account that has the name is signed in again, with the client it
+     * had; the address must then be the same. Left out, the address decides, and a new account is named after it.
+     * </pre>
+     *
+     * <code>string name = 8 [json_name = "name"];</code>
+     * @return The name.
+     */
+    @java.lang.Override
+    public java.lang.String getName() {
+      return instance.getName();
+    }
+    /**
+     * <pre>
+     * The user's short name for the account (`work`). An account that has the name is signed in again, with the client it
+     * had; the address must then be the same. Left out, the address decides, and a new account is named after it.
+     * </pre>
+     *
+     * <code>string name = 8 [json_name = "name"];</code>
+     * @return The bytes for name.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getNameBytes() {
+      return instance.getNameBytes();
+    }
+    /**
+     * <pre>
+     * The user's short name for the account (`work`). An account that has the name is signed in again, with the client it
+     * had; the address must then be the same. Left out, the address decides, and a new account is named after it.
+     * </pre>
+     *
+     * <code>string name = 8 [json_name = "name"];</code>
+     * @param value The name to set.
+     * @return This builder for chaining.
+     */
+    public Builder setName(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setName(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The user's short name for the account (`work`). An account that has the name is signed in again, with the client it
+     * had; the address must then be the same. Left out, the address decides, and a new account is named after it.
+     * </pre>
+     *
+     * <code>string name = 8 [json_name = "name"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearName() {
+      copyOnWrite();
+      instance.clearName();
+      return this;
+    }
+    /**
+     * <pre>
+     * The user's short name for the account (`work`). An account that has the name is signed in again, with the client it
+     * had; the address must then be the same. Left out, the address decides, and a new account is named after it.
+     * </pre>
+     *
+     * <code>string name = 8 [json_name = "name"];</code>
+     * @param value The bytes for name to set.
+     * @return This builder for chaining.
+     */
+    public Builder setNameBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setNameBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The projects whose agents may use the account: a repo (its folder, or a name under `repos.dir`) or a super project's
+     * name, which covers the agents of its own folder and not its members. The first account of a service is every
+     * project's when none is given; a further one is nobody's until the user says so.
+     * </pre>
+     *
+     * <code>repeated string project = 9 [json_name = "project", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
+     * @return A list containing the project.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.String>
+        getProjectList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getProjectList());
+    }
+    /**
+     * <pre>
+     * The projects whose agents may use the account: a repo (its folder, or a name under `repos.dir`) or a super project's
+     * name, which covers the agents of its own folder and not its members. The first account of a service is every
+     * project's when none is given; a further one is nobody's until the user says so.
+     * </pre>
+     *
+     * <code>repeated string project = 9 [json_name = "project", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
+     * @return The count of project.
+     */
+    @java.lang.Override
+    public int getProjectCount() {
+      return instance.getProjectCount();
+    }
+    /**
+     * <pre>
+     * The projects whose agents may use the account: a repo (its folder, or a name under `repos.dir`) or a super project's
+     * name, which covers the agents of its own folder and not its members. The first account of a service is every
+     * project's when none is given; a further one is nobody's until the user says so.
+     * </pre>
+     *
+     * <code>repeated string project = 9 [json_name = "project", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
+     * @param index The index of the element to return.
+     * @return The project at the given index.
+     */
+    @java.lang.Override
+    public java.lang.String getProject(int index) {
+      return instance.getProject(index);
+    }
+    /**
+     * <pre>
+     * The projects whose agents may use the account: a repo (its folder, or a name under `repos.dir`) or a super project's
+     * name, which covers the agents of its own folder and not its members. The first account of a service is every
+     * project's when none is given; a further one is nobody's until the user says so.
+     * </pre>
+     *
+     * <code>repeated string project = 9 [json_name = "project", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the project at the given index.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getProjectBytes(int index) {
+      return instance.getProjectBytes(index);
+    }
+    /**
+     * <pre>
+     * The projects whose agents may use the account: a repo (its folder, or a name under `repos.dir`) or a super project's
+     * name, which covers the agents of its own folder and not its members. The first account of a service is every
+     * project's when none is given; a further one is nobody's until the user says so.
+     * </pre>
+     *
+     * <code>repeated string project = 9 [json_name = "project", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
+     * @param index The index to set the value at.
+     * @param value The project to set.
+     * @return This builder for chaining.
+     */
+    public Builder setProject(
+        int index, java.lang.String value) {
+      copyOnWrite();
+      instance.setProject(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The projects whose agents may use the account: a repo (its folder, or a name under `repos.dir`) or a super project's
+     * name, which covers the agents of its own folder and not its members. The first account of a service is every
+     * project's when none is given; a further one is nobody's until the user says so.
+     * </pre>
+     *
+     * <code>repeated string project = 9 [json_name = "project", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
+     * @param value The project to add.
+     * @return This builder for chaining.
+     */
+    public Builder addProject(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.addProject(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The projects whose agents may use the account: a repo (its folder, or a name under `repos.dir`) or a super project's
+     * name, which covers the agents of its own folder and not its members. The first account of a service is every
+     * project's when none is given; a further one is nobody's until the user says so.
+     * </pre>
+     *
+     * <code>repeated string project = 9 [json_name = "project", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
+     * @param values The project to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllProject(
+        java.lang.Iterable<java.lang.String> values) {
+      copyOnWrite();
+      instance.addAllProject(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The projects whose agents may use the account: a repo (its folder, or a name under `repos.dir`) or a super project's
+     * name, which covers the agents of its own folder and not its members. The first account of a service is every
+     * project's when none is given; a further one is nobody's until the user says so.
+     * </pre>
+     *
+     * <code>repeated string project = 9 [json_name = "project", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearProject() {
+      copyOnWrite();
+      instance.clearProject();
+      return this;
+    }
+    /**
+     * <pre>
+     * The projects whose agents may use the account: a repo (its folder, or a name under `repos.dir`) or a super project's
+     * name, which covers the agents of its own folder and not its members. The first account of a service is every
+     * project's when none is given; a further one is nobody's until the user says so.
+     * </pre>
+     *
+     * <code>repeated string project = 9 [json_name = "project", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
+     * @param value The bytes of the project to add.
+     * @return This builder for chaining.
+     */
+    public Builder addProjectBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.addProjectBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Every project with no rule of its own may use it.
+     * </pre>
+     *
+     * <code>bool other_projects = 10 [json_name = "otherProjects"];</code>
+     * @return The otherProjects.
+     */
+    @java.lang.Override
+    public boolean getOtherProjects() {
+      return instance.getOtherProjects();
+    }
+    /**
+     * <pre>
+     * Every project with no rule of its own may use it.
+     * </pre>
+     *
+     * <code>bool other_projects = 10 [json_name = "otherProjects"];</code>
+     * @param value The otherProjects to set.
+     * @return This builder for chaining.
+     */
+    public Builder setOtherProjects(boolean value) {
+      copyOnWrite();
+      instance.setOtherProjects(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Every project with no rule of its own may use it.
+     * </pre>
+     *
+     * <code>bool other_projects = 10 [json_name = "otherProjects"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearOtherProjects() {
+      copyOnWrite();
+      instance.clearOtherProjects();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The services they may use as it; empty is all of them.
+     * </pre>
+     *
+     * <code>repeated string service = 11 [json_name = "service"];</code>
+     * @return A list containing the service.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.String>
+        getServiceList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getServiceList());
+    }
+    /**
+     * <pre>
+     * The services they may use as it; empty is all of them.
+     * </pre>
+     *
+     * <code>repeated string service = 11 [json_name = "service"];</code>
+     * @return The count of service.
+     */
+    @java.lang.Override
+    public int getServiceCount() {
+      return instance.getServiceCount();
+    }
+    /**
+     * <pre>
+     * The services they may use as it; empty is all of them.
+     * </pre>
+     *
+     * <code>repeated string service = 11 [json_name = "service"];</code>
+     * @param index The index of the element to return.
+     * @return The service at the given index.
+     */
+    @java.lang.Override
+    public java.lang.String getService(int index) {
+      return instance.getService(index);
+    }
+    /**
+     * <pre>
+     * The services they may use as it; empty is all of them.
+     * </pre>
+     *
+     * <code>repeated string service = 11 [json_name = "service"];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the service at the given index.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getServiceBytes(int index) {
+      return instance.getServiceBytes(index);
+    }
+    /**
+     * <pre>
+     * The services they may use as it; empty is all of them.
+     * </pre>
+     *
+     * <code>repeated string service = 11 [json_name = "service"];</code>
+     * @param index The index to set the value at.
+     * @param value The service to set.
+     * @return This builder for chaining.
+     */
+    public Builder setService(
+        int index, java.lang.String value) {
+      copyOnWrite();
+      instance.setService(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The services they may use as it; empty is all of them.
+     * </pre>
+     *
+     * <code>repeated string service = 11 [json_name = "service"];</code>
+     * @param value The service to add.
+     * @return This builder for chaining.
+     */
+    public Builder addService(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.addService(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The services they may use as it; empty is all of them.
+     * </pre>
+     *
+     * <code>repeated string service = 11 [json_name = "service"];</code>
+     * @param values The service to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllService(
+        java.lang.Iterable<java.lang.String> values) {
+      copyOnWrite();
+      instance.addAllService(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The services they may use as it; empty is all of them.
+     * </pre>
+     *
+     * <code>repeated string service = 11 [json_name = "service"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearService() {
+      copyOnWrite();
+      instance.clearService();
+      return this;
+    }
+    /**
+     * <pre>
+     * The services they may use as it; empty is all of them.
+     * </pre>
+     *
+     * <code>repeated string service = 11 [json_name = "service"];</code>
+     * @param value The bytes of the service to add.
+     * @return This builder for chaining.
+     */
+    public Builder addServiceBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.addServiceBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * They only read as it.
+     * </pre>
+     *
+     * <code>bool read_only = 12 [json_name = "readOnly"];</code>
+     * @return The readOnly.
+     */
+    @java.lang.Override
+    public boolean getReadOnly() {
+      return instance.getReadOnly();
+    }
+    /**
+     * <pre>
+     * They only read as it.
+     * </pre>
+     *
+     * <code>bool read_only = 12 [json_name = "readOnly"];</code>
+     * @param value The readOnly to set.
+     * @return This builder for chaining.
+     */
+    public Builder setReadOnly(boolean value) {
+      copyOnWrite();
+      instance.setReadOnly(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * They only read as it.
+     * </pre>
+     *
+     * <code>bool read_only = 12 [json_name = "readOnly"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearReadOnly() {
+      copyOnWrite();
+      instance.clearReadOnly();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The named projects' agents send new mail and replies as it without waiting for the user. They also read mail that
+     * strangers write, which can tell an agent to send something.
+     * </pre>
+     *
+     * <code>bool send_mail = 13 [json_name = "sendMail"];</code>
+     * @return The sendMail.
+     */
+    @java.lang.Override
+    public boolean getSendMail() {
+      return instance.getSendMail();
+    }
+    /**
+     * <pre>
+     * The named projects' agents send new mail and replies as it without waiting for the user. They also read mail that
+     * strangers write, which can tell an agent to send something.
+     * </pre>
+     *
+     * <code>bool send_mail = 13 [json_name = "sendMail"];</code>
+     * @param value The sendMail to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSendMail(boolean value) {
+      copyOnWrite();
+      instance.setSendMail(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The named projects' agents send new mail and replies as it without waiting for the user. They also read mail that
+     * strangers write, which can tell an agent to send something.
+     * </pre>
+     *
+     * <code>bool send_mail = 13 [json_name = "sendMail"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSendMail() {
+      copyOnWrite();
+      instance.clearSendMail();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Set only by a linked host's meshd: the projects as folders of that host.
+     * </pre>
+     *
+     * <code>repeated string project_paths = 14 [json_name = "projectPaths"];</code>
+     * @return A list containing the projectPaths.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.String>
+        getProjectPathsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getProjectPathsList());
+    }
+    /**
+     * <pre>
+     * Set only by a linked host's meshd: the projects as folders of that host.
+     * </pre>
+     *
+     * <code>repeated string project_paths = 14 [json_name = "projectPaths"];</code>
+     * @return The count of projectPaths.
+     */
+    @java.lang.Override
+    public int getProjectPathsCount() {
+      return instance.getProjectPathsCount();
+    }
+    /**
+     * <pre>
+     * Set only by a linked host's meshd: the projects as folders of that host.
+     * </pre>
+     *
+     * <code>repeated string project_paths = 14 [json_name = "projectPaths"];</code>
+     * @param index The index of the element to return.
+     * @return The projectPaths at the given index.
+     */
+    @java.lang.Override
+    public java.lang.String getProjectPaths(int index) {
+      return instance.getProjectPaths(index);
+    }
+    /**
+     * <pre>
+     * Set only by a linked host's meshd: the projects as folders of that host.
+     * </pre>
+     *
+     * <code>repeated string project_paths = 14 [json_name = "projectPaths"];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the projectPaths at the given index.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getProjectPathsBytes(int index) {
+      return instance.getProjectPathsBytes(index);
+    }
+    /**
+     * <pre>
+     * Set only by a linked host's meshd: the projects as folders of that host.
+     * </pre>
+     *
+     * <code>repeated string project_paths = 14 [json_name = "projectPaths"];</code>
+     * @param index The index to set the value at.
+     * @param value The projectPaths to set.
+     * @return This builder for chaining.
+     */
+    public Builder setProjectPaths(
+        int index, java.lang.String value) {
+      copyOnWrite();
+      instance.setProjectPaths(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Set only by a linked host's meshd: the projects as folders of that host.
+     * </pre>
+     *
+     * <code>repeated string project_paths = 14 [json_name = "projectPaths"];</code>
+     * @param value The projectPaths to add.
+     * @return This builder for chaining.
+     */
+    public Builder addProjectPaths(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.addProjectPaths(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Set only by a linked host's meshd: the projects as folders of that host.
+     * </pre>
+     *
+     * <code>repeated string project_paths = 14 [json_name = "projectPaths"];</code>
+     * @param values The projectPaths to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllProjectPaths(
+        java.lang.Iterable<java.lang.String> values) {
+      copyOnWrite();
+      instance.addAllProjectPaths(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * Set only by a linked host's meshd: the projects as folders of that host.
+     * </pre>
+     *
+     * <code>repeated string project_paths = 14 [json_name = "projectPaths"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearProjectPaths() {
+      copyOnWrite();
+      instance.clearProjectPaths();
+      return this;
+    }
+    /**
+     * <pre>
+     * Set only by a linked host's meshd: the projects as folders of that host.
+     * </pre>
+     *
+     * <code>repeated string project_paths = 14 [json_name = "projectPaths"];</code>
+     * @param value The bytes of the projectPaths to add.
+     * @return This builder for chaining.
+     */
+    public Builder addProjectPathsBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.addProjectPathsBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ConnectConnectorRequest)
   }
   @java.lang.Override
@@ -1034,10 +2231,18 @@ public  final class ConnectConnectorRequest extends
             "clientSecretName_",
             "forwardedDevice_",
             "redirectUri_",
+            "name_",
+            "project_",
+            "otherProjects_",
+            "service_",
+            "readOnly_",
+            "sendMail_",
+            "projectPaths_",
           };
           java.lang.String info =
-              "\u0000\u0007\u0000\u0001\u0001\u0007\u0007\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208";
+              "\u0000\u000e\u0000\u0001\u0001\u000e\u000e\u0000\u0003\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u021a" +
+              "\n\u0007\u000b\u021a\f\u0007\r\u0007\u000e\u021a";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

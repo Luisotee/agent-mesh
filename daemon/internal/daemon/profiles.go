@@ -724,7 +724,7 @@ func (d *Daemon) addProfileTools(ctx context.Context, tx *store.Tx, a *v1.Agent,
 		services, names = nil, row.MCP
 	}
 	if len(services) > 0 {
-		if err := d.mayGiveServices(tx.Reader, tx.Actor); err != nil {
+		if err := d.mayGiveServices(tx.Reader, tx.Actor, d.lastSnap(tx.Reader), projectOf(a), services); err != nil {
 			return err
 		}
 	}

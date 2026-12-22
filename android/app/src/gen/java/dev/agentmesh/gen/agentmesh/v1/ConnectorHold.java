@@ -23,6 +23,7 @@ public  final class ConnectorHold extends
     preview_ = "";
     fingerprint_ = "";
     resource_ = "";
+    accountId_ = "";
   }
   public static final int WHY_FIELD_NUMBER = 1;
   private java.lang.String why_;
@@ -249,6 +250,73 @@ public  final class ConnectorHold extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     resource_ = value.toStringUtf8();
+
+  }
+
+  public static final int ACCOUNT_ID_FIELD_NUMBER = 5;
+  private java.lang.String accountId_;
+  /**
+   * <pre>
+   * The account it would act as, frozen for the approval.
+   * </pre>
+   *
+   * <code>string account_id = 5 [json_name = "accountId"];</code>
+   * @return The accountId.
+   */
+  @java.lang.Override
+  public java.lang.String getAccountId() {
+    return accountId_;
+  }
+  /**
+   * <pre>
+   * The account it would act as, frozen for the approval.
+   * </pre>
+   *
+   * <code>string account_id = 5 [json_name = "accountId"];</code>
+   * @return The bytes for accountId.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getAccountIdBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(accountId_);
+  }
+  /**
+   * <pre>
+   * The account it would act as, frozen for the approval.
+   * </pre>
+   *
+   * <code>string account_id = 5 [json_name = "accountId"];</code>
+   * @param value The accountId to set.
+   */
+  private void setAccountId(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    accountId_ = value;
+  }
+  /**
+   * <pre>
+   * The account it would act as, frozen for the approval.
+   * </pre>
+   *
+   * <code>string account_id = 5 [json_name = "accountId"];</code>
+   */
+  private void clearAccountId() {
+
+    accountId_ = getDefaultInstance().getAccountId();
+  }
+  /**
+   * <pre>
+   * The account it would act as, frozen for the approval.
+   * </pre>
+   *
+   * <code>string account_id = 5 [json_name = "accountId"];</code>
+   * @param value The bytes for accountId to set.
+   */
+  private void setAccountIdBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    accountId_ = value.toStringUtf8();
 
   }
 
@@ -589,6 +657,75 @@ public  final class ConnectorHold extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The account it would act as, frozen for the approval.
+     * </pre>
+     *
+     * <code>string account_id = 5 [json_name = "accountId"];</code>
+     * @return The accountId.
+     */
+    @java.lang.Override
+    public java.lang.String getAccountId() {
+      return instance.getAccountId();
+    }
+    /**
+     * <pre>
+     * The account it would act as, frozen for the approval.
+     * </pre>
+     *
+     * <code>string account_id = 5 [json_name = "accountId"];</code>
+     * @return The bytes for accountId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getAccountIdBytes() {
+      return instance.getAccountIdBytes();
+    }
+    /**
+     * <pre>
+     * The account it would act as, frozen for the approval.
+     * </pre>
+     *
+     * <code>string account_id = 5 [json_name = "accountId"];</code>
+     * @param value The accountId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAccountId(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setAccountId(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The account it would act as, frozen for the approval.
+     * </pre>
+     *
+     * <code>string account_id = 5 [json_name = "accountId"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAccountId() {
+      copyOnWrite();
+      instance.clearAccountId();
+      return this;
+    }
+    /**
+     * <pre>
+     * The account it would act as, frozen for the approval.
+     * </pre>
+     *
+     * <code>string account_id = 5 [json_name = "accountId"];</code>
+     * @param value The bytes for accountId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAccountIdBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setAccountIdBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ConnectorHold)
   }
   @java.lang.Override
@@ -609,10 +746,11 @@ public  final class ConnectorHold extends
             "preview_",
             "fingerprint_",
             "resource_",
+            "accountId_",
           };
           java.lang.String info =
-              "\u0000\u0004\u0000\u0000\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u0208\u0004\u0208";
+              "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0208\u0004\u0208\u0005\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

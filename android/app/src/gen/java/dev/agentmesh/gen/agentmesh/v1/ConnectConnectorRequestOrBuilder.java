@@ -136,4 +136,188 @@ public interface ConnectConnectorRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getRedirectUriBytes();
+
+  /**
+   * <pre>
+   * The user's short name for the account (`work`). An account that has the name is signed in again, with the client it
+   * had; the address must then be the same. Left out, the address decides, and a new account is named after it.
+   * </pre>
+   *
+   * <code>string name = 8 [json_name = "name"];</code>
+   * @return The name.
+   */
+  java.lang.String getName();
+  /**
+   * <pre>
+   * The user's short name for the account (`work`). An account that has the name is signed in again, with the client it
+   * had; the address must then be the same. Left out, the address decides, and a new account is named after it.
+   * </pre>
+   *
+   * <code>string name = 8 [json_name = "name"];</code>
+   * @return The bytes for name.
+   */
+  com.google.protobuf.ByteString
+      getNameBytes();
+
+  /**
+   * <pre>
+   * The projects whose agents may use the account: a repo (its folder, or a name under `repos.dir`) or a super project's
+   * name, which covers the agents of its own folder and not its members. The first account of a service is every
+   * project's when none is given; a further one is nobody's until the user says so.
+   * </pre>
+   *
+   * <code>repeated string project = 9 [json_name = "project", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
+   * @return A list containing the project.
+   */
+  java.util.List<java.lang.String>
+      getProjectList();
+  /**
+   * <pre>
+   * The projects whose agents may use the account: a repo (its folder, or a name under `repos.dir`) or a super project's
+   * name, which covers the agents of its own folder and not its members. The first account of a service is every
+   * project's when none is given; a further one is nobody's until the user says so.
+   * </pre>
+   *
+   * <code>repeated string project = 9 [json_name = "project", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
+   * @return The count of project.
+   */
+  int getProjectCount();
+  /**
+   * <pre>
+   * The projects whose agents may use the account: a repo (its folder, or a name under `repos.dir`) or a super project's
+   * name, which covers the agents of its own folder and not its members. The first account of a service is every
+   * project's when none is given; a further one is nobody's until the user says so.
+   * </pre>
+   *
+   * <code>repeated string project = 9 [json_name = "project", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
+   * @param index The index of the element to return.
+   * @return The project at the given index.
+   */
+  java.lang.String getProject(int index);
+  /**
+   * <pre>
+   * The projects whose agents may use the account: a repo (its folder, or a name under `repos.dir`) or a super project's
+   * name, which covers the agents of its own folder and not its members. The first account of a service is every
+   * project's when none is given; a further one is nobody's until the user says so.
+   * </pre>
+   *
+   * <code>repeated string project = 9 [json_name = "project", (.agentmesh.v1.path) = true, (.agentmesh.v1.repo_name) = true];</code>
+   * @param index The index of the element to return.
+   * @return The project at the given index.
+   */
+  com.google.protobuf.ByteString
+      getProjectBytes(int index);
+
+  /**
+   * <pre>
+   * Every project with no rule of its own may use it.
+   * </pre>
+   *
+   * <code>bool other_projects = 10 [json_name = "otherProjects"];</code>
+   * @return The otherProjects.
+   */
+  boolean getOtherProjects();
+
+  /**
+   * <pre>
+   * The services they may use as it; empty is all of them.
+   * </pre>
+   *
+   * <code>repeated string service = 11 [json_name = "service"];</code>
+   * @return A list containing the service.
+   */
+  java.util.List<java.lang.String>
+      getServiceList();
+  /**
+   * <pre>
+   * The services they may use as it; empty is all of them.
+   * </pre>
+   *
+   * <code>repeated string service = 11 [json_name = "service"];</code>
+   * @return The count of service.
+   */
+  int getServiceCount();
+  /**
+   * <pre>
+   * The services they may use as it; empty is all of them.
+   * </pre>
+   *
+   * <code>repeated string service = 11 [json_name = "service"];</code>
+   * @param index The index of the element to return.
+   * @return The service at the given index.
+   */
+  java.lang.String getService(int index);
+  /**
+   * <pre>
+   * The services they may use as it; empty is all of them.
+   * </pre>
+   *
+   * <code>repeated string service = 11 [json_name = "service"];</code>
+   * @param index The index of the element to return.
+   * @return The service at the given index.
+   */
+  com.google.protobuf.ByteString
+      getServiceBytes(int index);
+
+  /**
+   * <pre>
+   * They only read as it.
+   * </pre>
+   *
+   * <code>bool read_only = 12 [json_name = "readOnly"];</code>
+   * @return The readOnly.
+   */
+  boolean getReadOnly();
+
+  /**
+   * <pre>
+   * The named projects' agents send new mail and replies as it without waiting for the user. They also read mail that
+   * strangers write, which can tell an agent to send something.
+   * </pre>
+   *
+   * <code>bool send_mail = 13 [json_name = "sendMail"];</code>
+   * @return The sendMail.
+   */
+  boolean getSendMail();
+
+  /**
+   * <pre>
+   * Set only by a linked host's meshd: the projects as folders of that host.
+   * </pre>
+   *
+   * <code>repeated string project_paths = 14 [json_name = "projectPaths"];</code>
+   * @return A list containing the projectPaths.
+   */
+  java.util.List<java.lang.String>
+      getProjectPathsList();
+  /**
+   * <pre>
+   * Set only by a linked host's meshd: the projects as folders of that host.
+   * </pre>
+   *
+   * <code>repeated string project_paths = 14 [json_name = "projectPaths"];</code>
+   * @return The count of projectPaths.
+   */
+  int getProjectPathsCount();
+  /**
+   * <pre>
+   * Set only by a linked host's meshd: the projects as folders of that host.
+   * </pre>
+   *
+   * <code>repeated string project_paths = 14 [json_name = "projectPaths"];</code>
+   * @param index The index of the element to return.
+   * @return The projectPaths at the given index.
+   */
+  java.lang.String getProjectPaths(int index);
+  /**
+   * <pre>
+   * Set only by a linked host's meshd: the projects as folders of that host.
+   * </pre>
+   *
+   * <code>repeated string project_paths = 14 [json_name = "projectPaths"];</code>
+   * @param index The index of the element to return.
+   * @return The projectPaths at the given index.
+   */
+  com.google.protobuf.ByteString
+      getProjectPathsBytes(int index);
 }

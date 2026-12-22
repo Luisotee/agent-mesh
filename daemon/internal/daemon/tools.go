@@ -128,9 +128,13 @@ func (d *Daemon) leanCut(ctx context.Context, r store.Reader, a *v1.Agent, env m
 			return nil, err
 		}
 		custom, _ := aboutV.(map[string]any)
+		replaced := d.replacedConnectors(r)
 		for _, n := range claude.ConnectorNames(env) {
 			if on[strings.ToLower(claude.ConnectorShort(n))] {
 				continue // it is already on
+			}
+			if byUser := auth.ActorFrom(ctx); (byUser == nil || IsAgent(byUser.Class)) && slices.ContainsFunc(replaced, func(o string) bool { return sameConnector(o, n) }) {
+				continue // the user's connected service takes its place, and only they give it back
 			}
 			connectorInfo = append(connectorInfo, &v1.ConnectorInfo{Name: n, About: claude.ConnectorAbout(n, custom)})
 		}
@@ -449,7 +453,7 @@ func (d *Daemon) AddTools(ctx context.Context, req *connect.Request[v1.AddToolsR
 	if d.barredSelfTools(r0, actor, a0) {
 		return nil, barredSelfToolsMsg(a0)
 	}
-	services, names, err := d.takeServices(ctx, r0, a0.Role, a0.Connectors, names)
+	services, names, err := d.takeServices(ctx, r0, a0.Role, projectOf(a0), a0.Connectors, names)
 	if err != nil {
 		return nil, err
 	}
@@ -462,6 +466,9 @@ func (d *Daemon) AddTools(ctx context.Context, req *connect.Request[v1.AddToolsR
 		}
 	}
 	if a0.Kind == claude.Kind && !d.leanForRole(r0, a0.Role) { // another CLI is refused below, as before
+		if own, err := d.giveClaudeOwn(ctx, a0, names); own != nil || err != nil {
+			return own, err
+		}
 		if a0.Role == v1.AgentRole_AGENT_ROLE_ROOT && d.leanSetting(r0) {
 			return nil, failedPrecondition("a root starts with everything (claude.lean_roots is off): there is nothing to add")
 		}
@@ -609,6 +616,9 @@ func (d *Daemon) AddTools(ctx context.Context, req *connect.Request[v1.AddToolsR
 			a.McpConnectors = nil
 		} else {
 			a.McpConnectors = dedupe(append(a.McpConnectors, addedConnectors...))
+			if err := keepClaudeOwn(ctx, tx, a.Id, addedConnectors); err != nil {
+				return err
+			}
 		}
 		cm, ce, cd := target(a)
 		rv, err := requestReopen(tx, a, cm, ce, cd, toolsAddedWhy, strings.Join(every, ", "))

@@ -18,6 +18,7 @@ public  final class CallConnectorResponse extends
     result_ = "";
     requestId_ = "";
     note_ = "";
+    account_ = "";
   }
   private int bitField0_;
   public static final int RESULT_FIELD_NUMBER = 1;
@@ -380,6 +381,111 @@ public  final class CallConnectorResponse extends
   private void clearLeadRan() {
 
     leadRan_ = false;
+  }
+
+  public static final int ACCOUNT_FIELD_NUMBER = 8;
+  private java.lang.String account_;
+  /**
+   * <pre>
+   * The account it acted as, or would act as: `work (me&#64;example.com)`.
+   * </pre>
+   *
+   * <code>string account = 8 [json_name = "account"];</code>
+   * @return The account.
+   */
+  @java.lang.Override
+  public java.lang.String getAccount() {
+    return account_;
+  }
+  /**
+   * <pre>
+   * The account it acted as, or would act as: `work (me&#64;example.com)`.
+   * </pre>
+   *
+   * <code>string account = 8 [json_name = "account"];</code>
+   * @return The bytes for account.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getAccountBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(account_);
+  }
+  /**
+   * <pre>
+   * The account it acted as, or would act as: `work (me&#64;example.com)`.
+   * </pre>
+   *
+   * <code>string account = 8 [json_name = "account"];</code>
+   * @param value The account to set.
+   */
+  private void setAccount(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    account_ = value;
+  }
+  /**
+   * <pre>
+   * The account it acted as, or would act as: `work (me&#64;example.com)`.
+   * </pre>
+   *
+   * <code>string account = 8 [json_name = "account"];</code>
+   */
+  private void clearAccount() {
+
+    account_ = getDefaultInstance().getAccount();
+  }
+  /**
+   * <pre>
+   * The account it acted as, or would act as: `work (me&#64;example.com)`.
+   * </pre>
+   *
+   * <code>string account = 8 [json_name = "account"];</code>
+   * @param value The bytes for account to set.
+   */
+  private void setAccountBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    account_ = value.toStringUtf8();
+
+  }
+
+  public static final int RULE_RAN_FIELD_NUMBER = 9;
+  private boolean ruleRan_;
+  /**
+   * <pre>
+   * Set between hosts only: mail went out on the user's rule for the project, and the user is told.
+   * </pre>
+   *
+   * <code>bool rule_ran = 9 [json_name = "ruleRan"];</code>
+   * @return The ruleRan.
+   */
+  @java.lang.Override
+  public boolean getRuleRan() {
+    return ruleRan_;
+  }
+  /**
+   * <pre>
+   * Set between hosts only: mail went out on the user's rule for the project, and the user is told.
+   * </pre>
+   *
+   * <code>bool rule_ran = 9 [json_name = "ruleRan"];</code>
+   * @param value The ruleRan to set.
+   */
+  private void setRuleRan(boolean value) {
+    
+    ruleRan_ = value;
+  }
+  /**
+   * <pre>
+   * Set between hosts only: mail went out on the user's rule for the project, and the user is told.
+   * </pre>
+   *
+   * <code>bool rule_ran = 9 [json_name = "ruleRan"];</code>
+   */
+  private void clearRuleRan() {
+
+    ruleRan_ = false;
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.CallConnectorResponse parseFrom(
@@ -857,6 +963,115 @@ public  final class CallConnectorResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The account it acted as, or would act as: `work (me&#64;example.com)`.
+     * </pre>
+     *
+     * <code>string account = 8 [json_name = "account"];</code>
+     * @return The account.
+     */
+    @java.lang.Override
+    public java.lang.String getAccount() {
+      return instance.getAccount();
+    }
+    /**
+     * <pre>
+     * The account it acted as, or would act as: `work (me&#64;example.com)`.
+     * </pre>
+     *
+     * <code>string account = 8 [json_name = "account"];</code>
+     * @return The bytes for account.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getAccountBytes() {
+      return instance.getAccountBytes();
+    }
+    /**
+     * <pre>
+     * The account it acted as, or would act as: `work (me&#64;example.com)`.
+     * </pre>
+     *
+     * <code>string account = 8 [json_name = "account"];</code>
+     * @param value The account to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAccount(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setAccount(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The account it acted as, or would act as: `work (me&#64;example.com)`.
+     * </pre>
+     *
+     * <code>string account = 8 [json_name = "account"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearAccount() {
+      copyOnWrite();
+      instance.clearAccount();
+      return this;
+    }
+    /**
+     * <pre>
+     * The account it acted as, or would act as: `work (me&#64;example.com)`.
+     * </pre>
+     *
+     * <code>string account = 8 [json_name = "account"];</code>
+     * @param value The bytes for account to set.
+     * @return This builder for chaining.
+     */
+    public Builder setAccountBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setAccountBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Set between hosts only: mail went out on the user's rule for the project, and the user is told.
+     * </pre>
+     *
+     * <code>bool rule_ran = 9 [json_name = "ruleRan"];</code>
+     * @return The ruleRan.
+     */
+    @java.lang.Override
+    public boolean getRuleRan() {
+      return instance.getRuleRan();
+    }
+    /**
+     * <pre>
+     * Set between hosts only: mail went out on the user's rule for the project, and the user is told.
+     * </pre>
+     *
+     * <code>bool rule_ran = 9 [json_name = "ruleRan"];</code>
+     * @param value The ruleRan to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRuleRan(boolean value) {
+      copyOnWrite();
+      instance.setRuleRan(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Set between hosts only: mail went out on the user's rule for the project, and the user is told.
+     * </pre>
+     *
+     * <code>bool rule_ran = 9 [json_name = "ruleRan"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRuleRan() {
+      copyOnWrite();
+      instance.clearRuleRan();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.CallConnectorResponse)
   }
   @java.lang.Override
@@ -881,10 +1096,12 @@ public  final class CallConnectorResponse extends
             "note_",
             "hold_",
             "leadRan_",
+            "account_",
+            "ruleRan_",
           };
           java.lang.String info =
-              "\u0000\u0007\u0000\u0001\u0001\u0007\u0007\u0000\u0000\u0000\u0001\u0208\u0002\u0007" +
-              "\u0003\u0007\u0004\u0208\u0005\u0208\u0006\u1009\u0000\u0007\u0007";
+              "\u0000\t\u0000\u0001\u0001\t\t\u0000\u0000\u0000\u0001\u0208\u0002\u0007\u0003\u0007" +
+              "\u0004\u0208\u0005\u0208\u0006\u1009\u0000\u0007\u0007\b\u0208\t\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

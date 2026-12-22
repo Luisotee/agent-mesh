@@ -51,4 +51,34 @@ public interface ConnectConnectorResponseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getUrlBytes();
+
+  /**
+   * <pre>
+   * FinishConnector with no address says how this sign-in stands.
+   * </pre>
+   *
+   * <code>bool waits = 3 [json_name = "waits"];</code>
+   * @return The waits.
+   */
+  boolean getWaits();
+
+  /**
+   * <pre>
+   * What to know before signing in.
+   * </pre>
+   *
+   * <code>string note = 4 [json_name = "note"];</code>
+   * @return The note.
+   */
+  java.lang.String getNote();
+  /**
+   * <pre>
+   * What to know before signing in.
+   * </pre>
+   *
+   * <code>string note = 4 [json_name = "note"];</code>
+   * @return The bytes for note.
+   */
+  com.google.protobuf.ByteString
+      getNoteBytes();
 }

@@ -16,6 +16,8 @@ public  final class ListConnectorsResponse extends
     ListConnectorsResponseOrBuilder {
   private ListConnectorsResponse() {
     connectors_ = emptyProtobufList();
+    accounts_ = emptyProtobufList();
+    access_ = emptyProtobufList();
   }
   public static final int CONNECTORS_FIELD_NUMBER = 1;
   private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.Connector> connectors_;
@@ -109,6 +111,334 @@ public  final class ListConnectorsResponse extends
   private void removeConnectors(int index) {
     ensureConnectorsIsMutable();
     connectors_.remove(index);
+  }
+
+  public static final int ACCOUNTS_FIELD_NUMBER = 2;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.ConnectorAccount> accounts_;
+  /**
+   * <pre>
+   * The accounts: all of them for the user, those its project may use for an agent. Empty with a connected service above
+   * means a home too old for several accounts.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorAccount accounts = 2 [json_name = "accounts"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.ConnectorAccount> getAccountsList() {
+    return accounts_;
+  }
+  /**
+   * <pre>
+   * The accounts: all of them for the user, those its project may use for an agent. Empty with a connected service above
+   * means a home too old for several accounts.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorAccount accounts = 2 [json_name = "accounts"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.ConnectorAccountOrBuilder> 
+      getAccountsOrBuilderList() {
+    return accounts_;
+  }
+  /**
+   * <pre>
+   * The accounts: all of them for the user, those its project may use for an agent. Empty with a connected service above
+   * means a home too old for several accounts.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorAccount accounts = 2 [json_name = "accounts"];</code>
+   */
+  @java.lang.Override
+  public int getAccountsCount() {
+    return accounts_.size();
+  }
+  /**
+   * <pre>
+   * The accounts: all of them for the user, those its project may use for an agent. Empty with a connected service above
+   * means a home too old for several accounts.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorAccount accounts = 2 [json_name = "accounts"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.ConnectorAccount getAccounts(int index) {
+    return accounts_.get(index);
+  }
+  /**
+   * <pre>
+   * The accounts: all of them for the user, those its project may use for an agent. Empty with a connected service above
+   * means a home too old for several accounts.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorAccount accounts = 2 [json_name = "accounts"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.ConnectorAccountOrBuilder getAccountsOrBuilder(
+      int index) {
+    return accounts_.get(index);
+  }
+  private void ensureAccountsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.ConnectorAccount> tmp = accounts_;
+    if (!tmp.isModifiable()) {
+      accounts_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * The accounts: all of them for the user, those its project may use for an agent. Empty with a connected service above
+   * means a home too old for several accounts.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorAccount accounts = 2 [json_name = "accounts"];</code>
+   */
+  private void setAccounts(
+      int index, dev.agentmesh.gen.agentmesh.v1.ConnectorAccount value) {
+    java.util.Objects.requireNonNull(value);
+    ensureAccountsIsMutable();
+    accounts_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The accounts: all of them for the user, those its project may use for an agent. Empty with a connected service above
+   * means a home too old for several accounts.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorAccount accounts = 2 [json_name = "accounts"];</code>
+   */
+  private void addAccounts(dev.agentmesh.gen.agentmesh.v1.ConnectorAccount value) {
+    java.util.Objects.requireNonNull(value);
+    ensureAccountsIsMutable();
+    accounts_.add(value);
+  }
+  /**
+   * <pre>
+   * The accounts: all of them for the user, those its project may use for an agent. Empty with a connected service above
+   * means a home too old for several accounts.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorAccount accounts = 2 [json_name = "accounts"];</code>
+   */
+  private void addAccounts(
+      int index, dev.agentmesh.gen.agentmesh.v1.ConnectorAccount value) {
+    java.util.Objects.requireNonNull(value);
+    ensureAccountsIsMutable();
+    accounts_.add(index, value);
+  }
+  /**
+   * <pre>
+   * The accounts: all of them for the user, those its project may use for an agent. Empty with a connected service above
+   * means a home too old for several accounts.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorAccount accounts = 2 [json_name = "accounts"];</code>
+   */
+  private void addAllAccounts(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.ConnectorAccount> values) {
+    ensureAccountsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, accounts_);
+  }
+  /**
+   * <pre>
+   * The accounts: all of them for the user, those its project may use for an agent. Empty with a connected service above
+   * means a home too old for several accounts.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorAccount accounts = 2 [json_name = "accounts"];</code>
+   */
+  private void clearAccounts() {
+    accounts_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The accounts: all of them for the user, those its project may use for an agent. Empty with a connected service above
+   * means a home too old for several accounts.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorAccount accounts = 2 [json_name = "accounts"];</code>
+   */
+  private void removeAccounts(int index) {
+    ensureAccountsIsMutable();
+    accounts_.remove(index);
+  }
+
+  public static final int ACCESS_FIELD_NUMBER = 3;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.ConnectorAccess> access_;
+  /**
+   * <pre>
+   * Which project may use which account. For the user only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorAccess access = 3 [json_name = "access"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.ConnectorAccess> getAccessList() {
+    return access_;
+  }
+  /**
+   * <pre>
+   * Which project may use which account. For the user only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorAccess access = 3 [json_name = "access"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.ConnectorAccessOrBuilder> 
+      getAccessOrBuilderList() {
+    return access_;
+  }
+  /**
+   * <pre>
+   * Which project may use which account. For the user only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorAccess access = 3 [json_name = "access"];</code>
+   */
+  @java.lang.Override
+  public int getAccessCount() {
+    return access_.size();
+  }
+  /**
+   * <pre>
+   * Which project may use which account. For the user only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorAccess access = 3 [json_name = "access"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.ConnectorAccess getAccess(int index) {
+    return access_.get(index);
+  }
+  /**
+   * <pre>
+   * Which project may use which account. For the user only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorAccess access = 3 [json_name = "access"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.ConnectorAccessOrBuilder getAccessOrBuilder(
+      int index) {
+    return access_.get(index);
+  }
+  private void ensureAccessIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.ConnectorAccess> tmp = access_;
+    if (!tmp.isModifiable()) {
+      access_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * Which project may use which account. For the user only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorAccess access = 3 [json_name = "access"];</code>
+   */
+  private void setAccess(
+      int index, dev.agentmesh.gen.agentmesh.v1.ConnectorAccess value) {
+    java.util.Objects.requireNonNull(value);
+    ensureAccessIsMutable();
+    access_.set(index, value);
+  }
+  /**
+   * <pre>
+   * Which project may use which account. For the user only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorAccess access = 3 [json_name = "access"];</code>
+   */
+  private void addAccess(dev.agentmesh.gen.agentmesh.v1.ConnectorAccess value) {
+    java.util.Objects.requireNonNull(value);
+    ensureAccessIsMutable();
+    access_.add(value);
+  }
+  /**
+   * <pre>
+   * Which project may use which account. For the user only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorAccess access = 3 [json_name = "access"];</code>
+   */
+  private void addAccess(
+      int index, dev.agentmesh.gen.agentmesh.v1.ConnectorAccess value) {
+    java.util.Objects.requireNonNull(value);
+    ensureAccessIsMutable();
+    access_.add(index, value);
+  }
+  /**
+   * <pre>
+   * Which project may use which account. For the user only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorAccess access = 3 [json_name = "access"];</code>
+   */
+  private void addAllAccess(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.ConnectorAccess> values) {
+    ensureAccessIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, access_);
+  }
+  /**
+   * <pre>
+   * Which project may use which account. For the user only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorAccess access = 3 [json_name = "access"];</code>
+   */
+  private void clearAccess() {
+    access_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * Which project may use which account. For the user only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorAccess access = 3 [json_name = "access"];</code>
+   */
+  private void removeAccess(int index) {
+    ensureAccessIsMutable();
+    access_.remove(index);
+  }
+
+  public static final int REPLACE_CLAUDE_FIELD_NUMBER = 4;
+  private boolean replaceClaude_;
+  /**
+   * <pre>
+   * The home's `connectors.replace_claude`: Claude agents start without Claude's own connector for a service connected
+   * here.
+   * </pre>
+   *
+   * <code>bool replace_claude = 4 [json_name = "replaceClaude"];</code>
+   * @return The replaceClaude.
+   */
+  @java.lang.Override
+  public boolean getReplaceClaude() {
+    return replaceClaude_;
+  }
+  /**
+   * <pre>
+   * The home's `connectors.replace_claude`: Claude agents start without Claude's own connector for a service connected
+   * here.
+   * </pre>
+   *
+   * <code>bool replace_claude = 4 [json_name = "replaceClaude"];</code>
+   * @param value The replaceClaude to set.
+   */
+  private void setReplaceClaude(boolean value) {
+    
+    replaceClaude_ = value;
+  }
+  /**
+   * <pre>
+   * The home's `connectors.replace_claude`: Claude agents start without Claude's own connector for a service connected
+   * here.
+   * </pre>
+   *
+   * <code>bool replace_claude = 4 [json_name = "replaceClaude"];</code>
+   */
+  private void clearReplaceClaude() {
+
+    replaceClaude_ = false;
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.ListConnectorsResponse parseFrom(
@@ -310,6 +640,361 @@ public  final class ListConnectorsResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The accounts: all of them for the user, those its project may use for an agent. Empty with a connected service above
+     * means a home too old for several accounts.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorAccount accounts = 2 [json_name = "accounts"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.ConnectorAccount> getAccountsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getAccountsList());
+    }
+    /**
+     * <pre>
+     * The accounts: all of them for the user, those its project may use for an agent. Empty with a connected service above
+     * means a home too old for several accounts.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorAccount accounts = 2 [json_name = "accounts"];</code>
+     */
+    @java.lang.Override
+    public int getAccountsCount() {
+      return instance.getAccountsCount();
+    }/**
+     * <pre>
+     * The accounts: all of them for the user, those its project may use for an agent. Empty with a connected service above
+     * means a home too old for several accounts.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorAccount accounts = 2 [json_name = "accounts"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.ConnectorAccount getAccounts(int index) {
+      return instance.getAccounts(index);
+    }
+    /**
+     * <pre>
+     * The accounts: all of them for the user, those its project may use for an agent. Empty with a connected service above
+     * means a home too old for several accounts.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorAccount accounts = 2 [json_name = "accounts"];</code>
+     */
+    public Builder setAccounts(
+        int index, dev.agentmesh.gen.agentmesh.v1.ConnectorAccount value) {
+      copyOnWrite();
+      instance.setAccounts(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The accounts: all of them for the user, those its project may use for an agent. Empty with a connected service above
+     * means a home too old for several accounts.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorAccount accounts = 2 [json_name = "accounts"];</code>
+     */
+    public Builder setAccounts(
+        int index, dev.agentmesh.gen.agentmesh.v1.ConnectorAccount.Builder builderForValue) {
+      copyOnWrite();
+      instance.setAccounts(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The accounts: all of them for the user, those its project may use for an agent. Empty with a connected service above
+     * means a home too old for several accounts.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorAccount accounts = 2 [json_name = "accounts"];</code>
+     */
+    public Builder addAccounts(dev.agentmesh.gen.agentmesh.v1.ConnectorAccount value) {
+      copyOnWrite();
+      instance.addAccounts(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The accounts: all of them for the user, those its project may use for an agent. Empty with a connected service above
+     * means a home too old for several accounts.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorAccount accounts = 2 [json_name = "accounts"];</code>
+     */
+    public Builder addAccounts(
+        int index, dev.agentmesh.gen.agentmesh.v1.ConnectorAccount value) {
+      copyOnWrite();
+      instance.addAccounts(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The accounts: all of them for the user, those its project may use for an agent. Empty with a connected service above
+     * means a home too old for several accounts.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorAccount accounts = 2 [json_name = "accounts"];</code>
+     */
+    public Builder addAccounts(
+        dev.agentmesh.gen.agentmesh.v1.ConnectorAccount.Builder builderForValue) {
+      copyOnWrite();
+      instance.addAccounts(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The accounts: all of them for the user, those its project may use for an agent. Empty with a connected service above
+     * means a home too old for several accounts.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorAccount accounts = 2 [json_name = "accounts"];</code>
+     */
+    public Builder addAccounts(
+        int index, dev.agentmesh.gen.agentmesh.v1.ConnectorAccount.Builder builderForValue) {
+      copyOnWrite();
+      instance.addAccounts(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The accounts: all of them for the user, those its project may use for an agent. Empty with a connected service above
+     * means a home too old for several accounts.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorAccount accounts = 2 [json_name = "accounts"];</code>
+     */
+    public Builder addAllAccounts(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.ConnectorAccount> values) {
+      copyOnWrite();
+      instance.addAllAccounts(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The accounts: all of them for the user, those its project may use for an agent. Empty with a connected service above
+     * means a home too old for several accounts.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorAccount accounts = 2 [json_name = "accounts"];</code>
+     */
+    public Builder clearAccounts() {
+      copyOnWrite();
+      instance.clearAccounts();
+      return this;
+    }
+    /**
+     * <pre>
+     * The accounts: all of them for the user, those its project may use for an agent. Empty with a connected service above
+     * means a home too old for several accounts.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorAccount accounts = 2 [json_name = "accounts"];</code>
+     */
+    public Builder removeAccounts(int index) {
+      copyOnWrite();
+      instance.removeAccounts(index);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Which project may use which account. For the user only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorAccess access = 3 [json_name = "access"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.ConnectorAccess> getAccessList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getAccessList());
+    }
+    /**
+     * <pre>
+     * Which project may use which account. For the user only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorAccess access = 3 [json_name = "access"];</code>
+     */
+    @java.lang.Override
+    public int getAccessCount() {
+      return instance.getAccessCount();
+    }/**
+     * <pre>
+     * Which project may use which account. For the user only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorAccess access = 3 [json_name = "access"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.ConnectorAccess getAccess(int index) {
+      return instance.getAccess(index);
+    }
+    /**
+     * <pre>
+     * Which project may use which account. For the user only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorAccess access = 3 [json_name = "access"];</code>
+     */
+    public Builder setAccess(
+        int index, dev.agentmesh.gen.agentmesh.v1.ConnectorAccess value) {
+      copyOnWrite();
+      instance.setAccess(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Which project may use which account. For the user only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorAccess access = 3 [json_name = "access"];</code>
+     */
+    public Builder setAccess(
+        int index, dev.agentmesh.gen.agentmesh.v1.ConnectorAccess.Builder builderForValue) {
+      copyOnWrite();
+      instance.setAccess(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Which project may use which account. For the user only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorAccess access = 3 [json_name = "access"];</code>
+     */
+    public Builder addAccess(dev.agentmesh.gen.agentmesh.v1.ConnectorAccess value) {
+      copyOnWrite();
+      instance.addAccess(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Which project may use which account. For the user only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorAccess access = 3 [json_name = "access"];</code>
+     */
+    public Builder addAccess(
+        int index, dev.agentmesh.gen.agentmesh.v1.ConnectorAccess value) {
+      copyOnWrite();
+      instance.addAccess(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Which project may use which account. For the user only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorAccess access = 3 [json_name = "access"];</code>
+     */
+    public Builder addAccess(
+        dev.agentmesh.gen.agentmesh.v1.ConnectorAccess.Builder builderForValue) {
+      copyOnWrite();
+      instance.addAccess(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Which project may use which account. For the user only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorAccess access = 3 [json_name = "access"];</code>
+     */
+    public Builder addAccess(
+        int index, dev.agentmesh.gen.agentmesh.v1.ConnectorAccess.Builder builderForValue) {
+      copyOnWrite();
+      instance.addAccess(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Which project may use which account. For the user only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorAccess access = 3 [json_name = "access"];</code>
+     */
+    public Builder addAllAccess(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.ConnectorAccess> values) {
+      copyOnWrite();
+      instance.addAllAccess(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * Which project may use which account. For the user only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorAccess access = 3 [json_name = "access"];</code>
+     */
+    public Builder clearAccess() {
+      copyOnWrite();
+      instance.clearAccess();
+      return this;
+    }
+    /**
+     * <pre>
+     * Which project may use which account. For the user only.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.ConnectorAccess access = 3 [json_name = "access"];</code>
+     */
+    public Builder removeAccess(int index) {
+      copyOnWrite();
+      instance.removeAccess(index);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The home's `connectors.replace_claude`: Claude agents start without Claude's own connector for a service connected
+     * here.
+     * </pre>
+     *
+     * <code>bool replace_claude = 4 [json_name = "replaceClaude"];</code>
+     * @return The replaceClaude.
+     */
+    @java.lang.Override
+    public boolean getReplaceClaude() {
+      return instance.getReplaceClaude();
+    }
+    /**
+     * <pre>
+     * The home's `connectors.replace_claude`: Claude agents start without Claude's own connector for a service connected
+     * here.
+     * </pre>
+     *
+     * <code>bool replace_claude = 4 [json_name = "replaceClaude"];</code>
+     * @param value The replaceClaude to set.
+     * @return This builder for chaining.
+     */
+    public Builder setReplaceClaude(boolean value) {
+      copyOnWrite();
+      instance.setReplaceClaude(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The home's `connectors.replace_claude`: Claude agents start without Claude's own connector for a service connected
+     * here.
+     * </pre>
+     *
+     * <code>bool replace_claude = 4 [json_name = "replaceClaude"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearReplaceClaude() {
+      copyOnWrite();
+      instance.clearReplaceClaude();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ListConnectorsResponse)
   }
   @java.lang.Override
@@ -328,9 +1013,15 @@ public  final class ListConnectorsResponse extends
           java.lang.Object[] objects = new java.lang.Object[] {
             "connectors_",
             dev.agentmesh.gen.agentmesh.v1.Connector.class,
+            "accounts_",
+            dev.agentmesh.gen.agentmesh.v1.ConnectorAccount.class,
+            "access_",
+            dev.agentmesh.gen.agentmesh.v1.ConnectorAccess.class,
+            "replaceClaude_",
           };
           java.lang.String info =
-              "\u0000\u0001\u0000\u0000\u0001\u0001\u0001\u0000\u0001\u0000\u0001\u001b";
+              "\u0000\u0004\u0000\u0000\u0001\u0004\u0004\u0000\u0003\u0000\u0001\u001b\u0002\u001b" +
+              "\u0003\u001b\u0004\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

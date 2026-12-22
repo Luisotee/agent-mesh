@@ -23,4 +23,70 @@ public interface ListConnectorsResponseOrBuilder extends
    * <code>repeated .agentmesh.v1.Connector connectors = 1 [json_name = "connectors"];</code>
    */
   int getConnectorsCount();
+
+  /**
+   * <pre>
+   * The accounts: all of them for the user, those its project may use for an agent. Empty with a connected service above
+   * means a home too old for several accounts.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorAccount accounts = 2 [json_name = "accounts"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.ConnectorAccount> 
+      getAccountsList();
+  /**
+   * <pre>
+   * The accounts: all of them for the user, those its project may use for an agent. Empty with a connected service above
+   * means a home too old for several accounts.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorAccount accounts = 2 [json_name = "accounts"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.ConnectorAccount getAccounts(int index);
+  /**
+   * <pre>
+   * The accounts: all of them for the user, those its project may use for an agent. Empty with a connected service above
+   * means a home too old for several accounts.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorAccount accounts = 2 [json_name = "accounts"];</code>
+   */
+  int getAccountsCount();
+
+  /**
+   * <pre>
+   * Which project may use which account. For the user only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorAccess access = 3 [json_name = "access"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.ConnectorAccess> 
+      getAccessList();
+  /**
+   * <pre>
+   * Which project may use which account. For the user only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorAccess access = 3 [json_name = "access"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.ConnectorAccess getAccess(int index);
+  /**
+   * <pre>
+   * Which project may use which account. For the user only.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.ConnectorAccess access = 3 [json_name = "access"];</code>
+   */
+  int getAccessCount();
+
+  /**
+   * <pre>
+   * The home's `connectors.replace_claude`: Claude agents start without Claude's own connector for a service connected
+   * here.
+   * </pre>
+   *
+   * <code>bool replace_claude = 4 [json_name = "replaceClaude"];</code>
+   * @return The replaceClaude.
+   */
+  boolean getReplaceClaude();
 }

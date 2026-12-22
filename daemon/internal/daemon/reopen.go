@@ -1836,7 +1836,7 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 		}
 	}
 	// Connected services are added beside what it has: only `none` takes them away (connectors.go).
-	services, reqMCP, err := d.takeServices(ctx, r0, a0.Role, a0.Connectors, reqMCP)
+	services, reqMCP, err := d.takeServices(ctx, r0, a0.Role, projectOf(a0), a0.Connectors, reqMCP)
 	if err != nil {
 		return nil, err
 	}
@@ -2014,6 +2014,9 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 						}
 						a.Mcp, a.McpAll = servers, all
 						a.McpConnectors = connectors
+						if err := keepClaudeOwn(ctx, tx, a.Id, connectors); err != nil {
+							return err
+						}
 						if all {
 							out.Notes = append(out.Notes, connectorsNote)
 						} else if len(connectors) > 0 {
@@ -2124,6 +2127,9 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 					}
 					created.Mcp, created.McpAll = servers, all
 					created.McpConnectors = connectors
+					if err := keepClaudeOwn(ctx, tx, created.Id, connectors); err != nil {
+						return err
+					}
 					if all {
 						out.Notes = append(out.Notes, connectorsNote)
 					} else if len(connectors) > 0 {

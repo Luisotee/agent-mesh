@@ -452,6 +452,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/RemoveHost
   /agentmesh.v1.MeshService/RemovePeer
   /agentmesh.v1.MeshService/RemovePlugin
+  /agentmesh.v1.MeshService/RenameConnectorAccount
   /agentmesh.v1.MeshService/RenameRun
   /agentmesh.v1.MeshService/ReopenRecording
   /agentmesh.v1.MeshService/ReportBug
@@ -484,6 +485,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/SendPromptAnyway
   /agentmesh.v1.MeshService/SetAccountKey
   /agentmesh.v1.MeshService/SetAgentAbout
+  /agentmesh.v1.MeshService/SetConnectorAccess
   /agentmesh.v1.MeshService/SetGuidance
   /agentmesh.v1.MeshService/SetHostOwned
   /agentmesh.v1.MeshService/SetKnowledgeHost
@@ -597,6 +599,7 @@ ACTOR_CLASS_HOST
   /agentmesh.v1.MeshService/ListSecrets
   /agentmesh.v1.MeshService/MintLease
   /agentmesh.v1.MeshService/ReleaseSecret
+  /agentmesh.v1.MeshService/RenameConnectorAccount
   /agentmesh.v1.MeshService/RenewLease
   /agentmesh.v1.MeshService/RequestSecretUse
   /agentmesh.v1.MeshService/RevertGuidance
@@ -608,6 +611,7 @@ ACTOR_CLASS_HOST
   /agentmesh.v1.MeshService/SSHSudo
   /agentmesh.v1.MeshService/SendCrossRun
   /agentmesh.v1.MeshService/SetBreakGlassKey
+  /agentmesh.v1.MeshService/SetConnectorAccess
   /agentmesh.v1.MeshService/SetGuidance
   /agentmesh.v1.MeshService/SetHomeSetting
   /agentmesh.v1.MeshService/SetKnowledgeHost

@@ -39,7 +39,28 @@ Agents on every CLI can use your Gmail, Google Calendar, Drive, Docs, Sheets, Sl
 3. Copy the client ID and the client secret (Google shows the secret once) into the app's Connect dialog. In a terminal: `mesh connector connect google --client-id <id>`, which asks for the secret without showing it.
 4. Approve the sign-in in the browser that opens. A service whose first permission you untick stays off.
 
+In a terminal, `--client-file <the JSON Google offers to download>` replaces the copying in step 3, and `--wait` stays until the sign-in ended.
+
 If that browser is not on the host (a phone, a remote host), the sign-in ends on a page that does not load. Paste that page's whole address into the dialog, or give it to `mesh connector finish`.
+
+**Several accounts.** Sign in to as many as you like, each with a short name such as `work`. In the app: Add another account, then Manage. A Google client in Personal mode works only for the account that made it, so each Google account needs a project of its own (the steps above, signed in to that account).
+
+```bash
+mesh connector rename google personal
+mesh connector connect google --name work --client-file ~/Downloads/client.json --project shop --wait
+mesh connector access personal --project shop --service google-calendar --read-only
+mesh connector access work --project shop --remove
+mesh connector
+```
+
+- **Which project uses which:** a project you name for any account uses only the accounts it is named for. Every other project uses the accounts given with `--other-projects`. The first account of a service starts there; a further one is nobody's until you say so.
+- **Changing a rule:** the same `access` command again replaces the whole rule for that account and project, so give every flag you want to keep. `--remove` takes it away.
+- **Across projects:** a run's lead may start a worker in another project, which then uses that project's accounts and reports back to it. Other agents can't give a helper an account their own project lacks.
+- **What a project is:** a repo's folder or name, all its worktrees included, on the host where you type the command. A super project's name covers the agent that leads it, not the workers in its repos: name those repos too. A repo you move needs its rule again.
+- **What an agent sees:** which accounts it has, and with each answer the one it acted as. When several could do a call it must name one (`--account work`); agent-mesh never picks for it. An account that is signed out or no longer works gives an error, never another account in its place.
+- **Mail without asking:** `--send-mail` lets the named projects' agents send new mail and replies as that account without your yes. Forwarding, deleting, sharing and inviting still wait. It counts only when every agent above the sender, up to the one you started, is in a project with the same right. You find each one in the app's Activity list. **Those agents also read mail that strangers write, and a mail could trick one into sending something.** Turn it off in the app, or give the same `access` command without `--send-mail`.
+- **Claude's own connectors** use the account you gave claude.ai, in every project, and don't wait for your yes. Once your accounts are set, `mesh set --key connectors.replace_claude --value true` (or the switch under the accounts) starts Claude agents without Claude's own for the services you connected here. Running agents change at their next start, and a Claude session you started yourself is not touched. To give one agent Claude's own back: `mesh tools add "claude.ai Gmail" --agent <name>`.
+- **Several hosts:** all of this is kept on the home. Update every host: one older than this can't say which project its agents work for, so their calls are refused once a project has a rule.
 
 **What agents may do**
 
@@ -48,18 +69,18 @@ If that browser is not on the host (a phone, a remote host), the sign-in ends on
 | Read and search | Runs |
 | Change only what you see: a draft, a label, an ordinary event without guests on your main calendar (not a public or out-of-office one), a task in a project you don't share, a file only you can open | Runs |
 | Change what others see: a shared file or project, any other calendar | Waits for you |
-| Send, reply, share, invite, delete, trash, and any tool agent-mesh does not know | Waits for you |
+| Send, reply, share, invite, delete, trash, and any tool agent-mesh does not know | Waits for you (mail does not, where you gave a project `--send-mail`) |
 
 - **Who:** leads and workers that were given the service (`mesh spawn --mcp gmail`, or `mesh tools add gmail`), and a researcher whose lead gave it one. Askers, reviewers and runs led from a host you don't own get none.
-- **Approving:** the app shows the whole call (recipients, subject, text) under Settings › Knowledge, and `mesh connector requests`, `mesh connector approve <id>` and `mesh connector decline <id>` do the same in a terminal. What you approve runs exactly as shown, once. If the draft, event, file or task changed after you were asked, it does not run. Agents can't share or move a whole folder or Todoist project, or a task with subtasks or comments, because what is inside could change after you said yes: do those yourself. For a shared file you can let that one agent keep editing it until it ends. A call nobody answers within 24 hours is dropped.
+- **Approving:** the app shows the account and the whole call (recipients, subject, text) under Settings › Knowledge, and `mesh connector requests`, `mesh connector approve <id>` and `mesh connector decline <id>` do the same in a terminal. What you approve runs exactly as shown, once. If the draft, event, file or task changed after you were asked, it does not run. Agents can't share or move a whole folder or Todoist project, or a task with subtasks or comments, because what is inside could change after you said yes: do those yourself. For a shared file you can let that one agent keep editing it until it ends. A call nobody answers within 24 hours is dropped.
 - **Letting leads approve:** `mesh set --key connectors.leads_approve --value true`, off by default. A run's lead may then approve its workers' calls and make its own; you are told of each one.
 - **Models:** `models.training` decides, as for the knowledge store. Free models use these services only under `accept_all`.
 - **Not connected:** `--mcp gmail` goes to Claude if your Claude account has that connector, as before.
-- **Disconnect:** in the app, or `mesh connector disconnect google`. Every agent loses it at once.
+- **Disconnect:** in the app, or `mesh connector disconnect work`. Every agent loses it at once. When you have another account of the service, or named a project for this one, it stays listed as signed out so nothing falls back to the other account; `--forget` drops it and its rules.
 
 **Google's policy on training.** Google [forbids](https://developers.google.com/workspace/workspace-api-user-data-developer-policy) "Transferring, selling, or using user data to create, train, or improve a machine learning or artificial intelligence model beyond that specific user's personalized model for the appropriate use case or user-facing feature." Under `accept_all`, a model that trains on prompts may read your mail and files. Google could then cut off your project's access. If you don't want that, leave `models.training` on `avoid` or `accept`.
 
-**Limits.** Google allows each project a number of requests a day at no cost and refuses more until the next day. One account per service. The approval step covers these calls only: an agent with your logged-in browser (`--mcp browse`) or with Claude's own connectors acts outside it, and an agent that may read your mail could still repeat what it read ([`SECURITY.md`](../SECURITY.md)).
+**Limits.** Google allows each project a number of requests a day at no cost and refuses more until the next day. The approval step covers these calls only: an agent with your logged-in browser (`--mcp browse`) or with Claude's own connectors acts outside it, and an agent that may read your mail could still repeat what it read ([`SECURITY.md`](../SECURITY.md)).
 
 ## What it costs
 

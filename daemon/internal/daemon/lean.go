@@ -198,6 +198,31 @@ func (d *Daemon) leanClaudeLists(r store.Reader, a *v1.Agent) (deny, skills, wor
 // Claude or `claude.lean` is off. An OpenCode agent gets the MCP file alone (its adapter inlines it into
 // OPENCODE_CONFIG_CONTENT); the other fields are Claude's. env is the agent's.
 func (d *Daemon) leanLaunch(ctx context.Context, a *v1.Agent, env map[string]string) (*adapterv1.LeanLaunch, error) {
+	lean, err := d.leanPolicy(ctx, a, env)
+	if err != nil || a.Kind != claude.Kind {
+		return lean, err
+	}
+	// Claude's own connectors the user replaced with the services connected here, for a launch that loads connectors.
+	if lean != nil && !lean.ConnectorsAll && len(lean.DeniedConnectors) == 0 && lean.McpConfigPath != "" {
+		return lean, nil
+	}
+	r := d.store.Read(ctx)
+	back := claudeOwn(r, a.Id)
+	for _, n := range d.replacedConnectors(r) {
+		if slices.ContainsFunc(back, func(o string) bool { return sameConnector(o, n) }) {
+			continue // the user gave it back to this one
+		}
+		if lean == nil {
+			lean = &adapterv1.LeanLaunch{}
+		}
+		if !slices.ContainsFunc(lean.DeniedConnectors, func(o string) bool { return sameConnector(o, n) }) {
+			lean.DeniedConnectors = append(lean.DeniedConnectors, n)
+		}
+	}
+	return lean, nil
+}
+
+func (d *Daemon) leanPolicy(ctx context.Context, a *v1.Agent, env map[string]string) (*adapterv1.LeanLaunch, error) {
 	if a.Kind == opencode.Kind {
 		// An OpenCode agent's MCP servers, the same policy as a lean Claude one (the adapter inlines them into
 		// OPENCODE_CONFIG_CONTENT); `inherit` leaves them to the user's own config, so there is no file. The lean

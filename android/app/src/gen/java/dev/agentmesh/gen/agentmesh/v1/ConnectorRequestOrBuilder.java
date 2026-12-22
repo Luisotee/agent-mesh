@@ -157,4 +157,36 @@ public interface ConnectorRequestOrBuilder extends
    * @return The expiresAt.
    */
   com.google.protobuf.Timestamp getExpiresAt();
+
+  /**
+   * <pre>
+   * The account it acts as: `work (me&#64;example.com)`.
+   * </pre>
+   *
+   * <code>string account = 13 [json_name = "account"];</code>
+   * @return The account.
+   */
+  java.lang.String getAccount();
+  /**
+   * <pre>
+   * The account it acts as: `work (me&#64;example.com)`.
+   * </pre>
+   *
+   * <code>string account = 13 [json_name = "account"];</code>
+   * @return The bytes for account.
+   */
+  com.google.protobuf.ByteString
+      getAccountBytes();
+
+  /**
+   * <code>string account_id = 14 [json_name = "accountId"];</code>
+   * @return The accountId.
+   */
+  java.lang.String getAccountId();
+  /**
+   * <code>string account_id = 14 [json_name = "accountId"];</code>
+   * @return The bytes for accountId.
+   */
+  com.google.protobuf.ByteString
+      getAccountIdBytes();
 }
