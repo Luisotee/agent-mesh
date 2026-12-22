@@ -34,6 +34,15 @@ func (g *Grant) String() string { return "[sign-in of " + g.Provider + "]" }
 // ErrSignedOut is a sign-in the service no longer accepts: the user withdrew it or it lapsed.
 var ErrSignedOut = errors.New("the sign-in was withdrawn or has lapsed")
 
+// SignedOut is ErrSignedOut with whose sign-in it was.
+type SignedOut struct{ Account string }
+
+func (e *SignedOut) Error() string {
+	return e.Account + ": its sign-in was withdrawn or has lapsed: the user connects it again. No other account was tried"
+}
+
+func (e *SignedOut) Unwrap() error { return ErrSignedOut }
+
 type provider struct {
 	authURL, tokenURL, registerURL, revokeURL string
 	scopes                                    []string
@@ -87,9 +96,12 @@ type SignIn struct {
 	client   Grant // the client's id and secret
 }
 
+// ErrOtherSignIn is an address that belongs to another sign-in, so it says nothing about this one.
+var ErrOtherSignIn = errors.New("that address is of another sign-in: start again")
+
 // Start begins a sign-in that returns to redirect (a loopback address). Google needs the user's own client; Todoist
-// registers one by itself.
-func Start(ctx context.Context, name, clientID, clientSecret, redirect string) (*SignIn, error) {
+// registers one by itself. hint is the address to sign in with, when it is known: Google then offers it first.
+func Start(ctx context.Context, name, clientID, clientSecret, redirect, hint string) (*SignIn, error) {
 	p, err := providerOf(name)
 	if err != nil {
 		return nil, err
@@ -101,7 +113,11 @@ func Start(ctx context.Context, name, clientID, clientSecret, redirect string) (
 	}
 	s := &SignIn{state: oauth2.GenerateVerifier(), verifier: oauth2.GenerateVerifier(), redirect: redirect,
 		client: Grant{Provider: name, ClientID: clientID, ClientSecret: clientSecret}}
-	s.URL = p.config(clientID, clientSecret, redirect).AuthCodeURL(s.state, append(p.params, oauth2.S256ChallengeOption(s.verifier))...)
+	opts := append(p.params, oauth2.S256ChallengeOption(s.verifier))
+	if hint != "" && name == Google {
+		opts = append(opts, oauth2.SetAuthURLParam("login_hint", hint))
+	}
+	s.URL = p.config(clientID, clientSecret, redirect).AuthCodeURL(s.state, opts...)
 	return s, nil
 }
 
@@ -139,7 +155,7 @@ func (s *SignIn) Finish(ctx context.Context, back string) (*Grant, error) {
 	}
 	q := u.Query()
 	if q.Get("state") != s.state {
-		return nil, errors.New("that address is of another sign-in: start again")
+		return nil, ErrOtherSignIn
 	}
 	if e := q.Get("error"); e != "" {
 		return nil, fmt.Errorf("the sign-in was not completed (%s)", word(e))

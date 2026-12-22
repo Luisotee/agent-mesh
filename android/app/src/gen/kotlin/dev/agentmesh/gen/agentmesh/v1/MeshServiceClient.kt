@@ -2606,6 +2606,36 @@ public class MeshServiceClient(
 
 
   /**
+   *  Name an account of a connected service, so the user and agents can tell two apart.
+   */
+  override suspend fun renameConnectorAccount(request: RenameConnectorAccountRequest, headers: Headers): ResponseMessage<RenameConnectorAccountResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/RenameConnectorAccount",
+      dev.agentmesh.gen.agentmesh.v1.RenameConnectorAccountRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.RenameConnectorAccountResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Say which projects' agents may use an account, and what they may do as it. Only the user's device.
+   */
+  override suspend fun setConnectorAccess(request: SetConnectorAccessRequest, headers: Headers): ResponseMessage<SetConnectorAccessResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/SetConnectorAccess",
+      dev.agentmesh.gen.agentmesh.v1.SetConnectorAccessRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.SetConnectorAccessResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  A connected service's tools: one line each, or one in full.
    */
   override suspend fun listConnectorTools(request: ListConnectorToolsRequest, headers: Headers): ResponseMessage<ListConnectorToolsResponse> = client.unary(

@@ -267,6 +267,9 @@ func limitText(of Service, text string) string {
 // callErr words a failed call. Unless it is certain that nothing ran, it says that nobody knows: a second send is worse
 // than a look. The service's text is outside content and is cut short.
 func (s *Session) callErr(of Service, err error) error {
+	if so := (*SignedOut)(nil); errors.As(err, &so) {
+		return so
+	}
 	if errors.Is(err, ErrSignedOut) {
 		return ErrSignedOut
 	}

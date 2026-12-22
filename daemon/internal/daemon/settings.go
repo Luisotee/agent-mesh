@@ -607,6 +607,7 @@ var keptDeviceOnlySettings = map[string]bool{
 	"knowledge.home":                true, // which host keeps the knowledge store: pointing it at another host gives that host every secret
 	"secrets.leads_approve":         true, // whether a lead may approve released-code uses of every env and file secret
 	"connectors.leads_approve":      true, // whether a lead may send, share and delete as the user in their connected services
+	"connectors.replace_claude":     true, // whether Claude's own connectors go round the user's rules for each account
 	"relay.hosted":                  true, // where this host's apps connect from, and over which relay (below)
 	"relay.url":                     true,
 	"relay.tcp":                     true,

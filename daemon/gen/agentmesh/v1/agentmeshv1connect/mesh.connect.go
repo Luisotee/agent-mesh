@@ -456,6 +456,12 @@ const (
 	// MeshServiceDisconnectConnectorProcedure is the fully-qualified name of the MeshService's
 	// DisconnectConnector RPC.
 	MeshServiceDisconnectConnectorProcedure = "/agentmesh.v1.MeshService/DisconnectConnector"
+	// MeshServiceRenameConnectorAccountProcedure is the fully-qualified name of the MeshService's
+	// RenameConnectorAccount RPC.
+	MeshServiceRenameConnectorAccountProcedure = "/agentmesh.v1.MeshService/RenameConnectorAccount"
+	// MeshServiceSetConnectorAccessProcedure is the fully-qualified name of the MeshService's
+	// SetConnectorAccess RPC.
+	MeshServiceSetConnectorAccessProcedure = "/agentmesh.v1.MeshService/SetConnectorAccess"
 	// MeshServiceListConnectorToolsProcedure is the fully-qualified name of the MeshService's
 	// ListConnectorTools RPC.
 	MeshServiceListConnectorToolsProcedure = "/agentmesh.v1.MeshService/ListConnectorTools"
@@ -1066,6 +1072,10 @@ type MeshServiceClient interface {
 	FinishConnector(context.Context, *connect.Request[v1.FinishConnectorRequest]) (*connect.Response[v1.FinishConnectorResponse], error)
 	// Forget an account's sign-in and withdraw it at the service.
 	DisconnectConnector(context.Context, *connect.Request[v1.DisconnectConnectorRequest]) (*connect.Response[v1.DisconnectConnectorResponse], error)
+	// Name an account of a connected service, so the user and agents can tell two apart.
+	RenameConnectorAccount(context.Context, *connect.Request[v1.RenameConnectorAccountRequest]) (*connect.Response[v1.RenameConnectorAccountResponse], error)
+	// Say which projects' agents may use an account, and what they may do as it. Only the user's device.
+	SetConnectorAccess(context.Context, *connect.Request[v1.SetConnectorAccessRequest]) (*connect.Response[v1.SetConnectorAccessResponse], error)
 	// A connected service's tools: one line each, or one in full.
 	ListConnectorTools(context.Context, *connect.Request[v1.ListConnectorToolsRequest]) (*connect.Response[v1.ListConnectorToolsResponse], error)
 	// Call a tool of a connected service. Reading, and changing what only the user sees, runs at once; sending, sharing,
@@ -2197,6 +2207,18 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("DisconnectConnector")),
 			connect.WithClientOptions(opts...),
 		),
+		renameConnectorAccount: connect.NewClient[v1.RenameConnectorAccountRequest, v1.RenameConnectorAccountResponse](
+			httpClient,
+			baseURL+MeshServiceRenameConnectorAccountProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("RenameConnectorAccount")),
+			connect.WithClientOptions(opts...),
+		),
+		setConnectorAccess: connect.NewClient[v1.SetConnectorAccessRequest, v1.SetConnectorAccessResponse](
+			httpClient,
+			baseURL+MeshServiceSetConnectorAccessProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("SetConnectorAccess")),
+			connect.WithClientOptions(opts...),
+		),
 		listConnectorTools: connect.NewClient[v1.ListConnectorToolsRequest, v1.ListConnectorToolsResponse](
 			httpClient,
 			baseURL+MeshServiceListConnectorToolsProcedure,
@@ -2653,6 +2675,8 @@ type meshServiceClient struct {
 	connectConnector       *connect.Client[v1.ConnectConnectorRequest, v1.ConnectConnectorResponse]
 	finishConnector        *connect.Client[v1.FinishConnectorRequest, v1.FinishConnectorResponse]
 	disconnectConnector    *connect.Client[v1.DisconnectConnectorRequest, v1.DisconnectConnectorResponse]
+	renameConnectorAccount *connect.Client[v1.RenameConnectorAccountRequest, v1.RenameConnectorAccountResponse]
+	setConnectorAccess     *connect.Client[v1.SetConnectorAccessRequest, v1.SetConnectorAccessResponse]
 	listConnectorTools     *connect.Client[v1.ListConnectorToolsRequest, v1.ListConnectorToolsResponse]
 	callConnector          *connect.Client[v1.CallConnectorRequest, v1.CallConnectorResponse]
 	listConnectorRequests  *connect.Client[v1.ListConnectorRequestsRequest, v1.ListConnectorRequestsResponse]
@@ -3518,6 +3542,16 @@ func (c *meshServiceClient) DisconnectConnector(ctx context.Context, req *connec
 	return c.disconnectConnector.CallUnary(ctx, req)
 }
 
+// RenameConnectorAccount calls agentmesh.v1.MeshService.RenameConnectorAccount.
+func (c *meshServiceClient) RenameConnectorAccount(ctx context.Context, req *connect.Request[v1.RenameConnectorAccountRequest]) (*connect.Response[v1.RenameConnectorAccountResponse], error) {
+	return c.renameConnectorAccount.CallUnary(ctx, req)
+}
+
+// SetConnectorAccess calls agentmesh.v1.MeshService.SetConnectorAccess.
+func (c *meshServiceClient) SetConnectorAccess(ctx context.Context, req *connect.Request[v1.SetConnectorAccessRequest]) (*connect.Response[v1.SetConnectorAccessResponse], error) {
+	return c.setConnectorAccess.CallUnary(ctx, req)
+}
+
 // ListConnectorTools calls agentmesh.v1.MeshService.ListConnectorTools.
 func (c *meshServiceClient) ListConnectorTools(ctx context.Context, req *connect.Request[v1.ListConnectorToolsRequest]) (*connect.Response[v1.ListConnectorToolsResponse], error) {
 	return c.listConnectorTools.CallUnary(ctx, req)
@@ -4242,6 +4276,10 @@ type MeshServiceHandler interface {
 	FinishConnector(context.Context, *connect.Request[v1.FinishConnectorRequest]) (*connect.Response[v1.FinishConnectorResponse], error)
 	// Forget an account's sign-in and withdraw it at the service.
 	DisconnectConnector(context.Context, *connect.Request[v1.DisconnectConnectorRequest]) (*connect.Response[v1.DisconnectConnectorResponse], error)
+	// Name an account of a connected service, so the user and agents can tell two apart.
+	RenameConnectorAccount(context.Context, *connect.Request[v1.RenameConnectorAccountRequest]) (*connect.Response[v1.RenameConnectorAccountResponse], error)
+	// Say which projects' agents may use an account, and what they may do as it. Only the user's device.
+	SetConnectorAccess(context.Context, *connect.Request[v1.SetConnectorAccessRequest]) (*connect.Response[v1.SetConnectorAccessResponse], error)
 	// A connected service's tools: one line each, or one in full.
 	ListConnectorTools(context.Context, *connect.Request[v1.ListConnectorToolsRequest]) (*connect.Response[v1.ListConnectorToolsResponse], error)
 	// Call a tool of a connected service. Reading, and changing what only the user sees, runs at once; sending, sharing,
@@ -5369,6 +5407,18 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("DisconnectConnector")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceRenameConnectorAccountHandler := connect.NewUnaryHandler(
+		MeshServiceRenameConnectorAccountProcedure,
+		svc.RenameConnectorAccount,
+		connect.WithSchema(meshServiceMethods.ByName("RenameConnectorAccount")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceSetConnectorAccessHandler := connect.NewUnaryHandler(
+		MeshServiceSetConnectorAccessProcedure,
+		svc.SetConnectorAccess,
+		connect.WithSchema(meshServiceMethods.ByName("SetConnectorAccess")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceListConnectorToolsHandler := connect.NewUnaryHandler(
 		MeshServiceListConnectorToolsProcedure,
 		svc.ListConnectorTools,
@@ -5985,6 +6035,10 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceFinishConnectorHandler.ServeHTTP(w, r)
 		case MeshServiceDisconnectConnectorProcedure:
 			meshServiceDisconnectConnectorHandler.ServeHTTP(w, r)
+		case MeshServiceRenameConnectorAccountProcedure:
+			meshServiceRenameConnectorAccountHandler.ServeHTTP(w, r)
+		case MeshServiceSetConnectorAccessProcedure:
+			meshServiceSetConnectorAccessHandler.ServeHTTP(w, r)
 		case MeshServiceListConnectorToolsProcedure:
 			meshServiceListConnectorToolsHandler.ServeHTTP(w, r)
 		case MeshServiceCallConnectorProcedure:
@@ -6740,6 +6794,14 @@ func (UnimplementedMeshServiceHandler) FinishConnector(context.Context, *connect
 
 func (UnimplementedMeshServiceHandler) DisconnectConnector(context.Context, *connect.Request[v1.DisconnectConnectorRequest]) (*connect.Response[v1.DisconnectConnectorResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.DisconnectConnector is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) RenameConnectorAccount(context.Context, *connect.Request[v1.RenameConnectorAccountRequest]) (*connect.Response[v1.RenameConnectorAccountResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.RenameConnectorAccount is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) SetConnectorAccess(context.Context, *connect.Request[v1.SetConnectorAccessRequest]) (*connect.Response[v1.SetConnectorAccessResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SetConnectorAccess is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) ListConnectorTools(context.Context, *connect.Request[v1.ListConnectorToolsRequest]) (*connect.Response[v1.ListConnectorToolsResponse], error) {

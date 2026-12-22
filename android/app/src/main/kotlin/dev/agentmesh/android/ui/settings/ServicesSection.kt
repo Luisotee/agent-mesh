@@ -13,6 +13,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -35,12 +36,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.google.protobuf.Value
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.chat.say
 import dev.agentmesh.android.ui.SectionHeader
 import dev.agentmesh.android.ui.SkeletonLines
-import dev.agentmesh.gen.agentmesh.v1.Connector
 import dev.agentmesh.gen.agentmesh.v1.ConnectorRequest
+import dev.agentmesh.gen.agentmesh.v1.ListConnectorsResponse
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -55,7 +57,7 @@ private fun accountName(provider: String) = when (provider) {
 }
 
 /** Runs [block], handing its failure to [failed]; [busy] is true meanwhile. */
-private fun CoroutineScope.act(busy: (Boolean) -> Unit, failed: (String) -> Unit, block: suspend () -> Unit) = launch {
+internal fun CoroutineScope.act(busy: (Boolean) -> Unit, failed: (String) -> Unit, block: suspend () -> Unit) = launch {
     busy(true)
     failed("")
     try {
@@ -71,16 +73,21 @@ private fun CoroutineScope.act(busy: (Boolean) -> Unit, failed: (String) -> Unit
 
 /**
  * The user's connected services (the desktop's `services-panel.tsx`, `mesh connector`): the accounts agents of every CLI may
- * use, and the calls that wait for the user, each shown whole. The sign-in stays on the knowledge home, never in this app.
+ * use, each with the projects that use it, and the calls that wait for the user, each shown whole. The sign-in stays on the knowledge home, never in this app.
  */
 @Composable
 internal fun ServicesSection(runtime: HostRuntime, canAct: Boolean) {
-    var list by remember(runtime.hostId) { mutableStateOf<List<Connector>?>(null) }
+    var list by remember(runtime.hostId) { mutableStateOf<ListConnectorsResponse?>(null) }
     var requests by remember(runtime.hostId) { mutableStateOf<List<ConnectorRequest>>(emptyList()) }
     var error by remember(runtime.hostId) { mutableStateOf("") }
     var note by remember(runtime.hostId) { mutableStateOf("") }
     var again by remember { mutableIntStateOf(0) }
-    var connecting by remember { mutableStateOf<String?>(null) }
+    var connecting by remember { mutableStateOf<Connecting?>(null) }
+    var open by remember(runtime.hostId) { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val services = list?.connectorsList.orEmpty()
+    val accounts = list?.accountsList.orEmpty()
+    val access = list?.accessList.orEmpty()
     var leaving by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(runtime.hostId, canAct, again) {
         while (true) {
@@ -109,7 +116,7 @@ internal fun ServicesSection(runtime: HostRuntime, canAct: Boolean) {
     Column(Modifier.fillMaxWidth().testTag("services")) {
         if (requests.isNotEmpty()) {
             SectionHeader("Waiting for your approval (${requests.size})")
-            requests.forEach { q -> WaitingCall(runtime, q, list?.firstOrNull { it.service == q.service }?.title ?: q.service) { note = it; again++ } }
+            requests.forEach { q -> WaitingCall(runtime, q, (services.firstOrNull { it.service == q.service }?.title ?: q.service) + if (q.account.isEmpty()) "" else " as ${q.account}") { note = it; again++ } }
         }
         SectionHeader("Connected services")
         Text(
@@ -119,7 +126,30 @@ internal fun ServicesSection(runtime: HostRuntime, canAct: Boolean) {
         if (note.isNotEmpty()) Text(note, Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("services-note"), style = MaterialTheme.typography.bodySmall)
         if (error.isNotEmpty()) Text(error, Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("services-error"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         if (list == null && error.isEmpty()) SkeletonLines("Reading the services", Modifier.padding(16.dp), lines = 2)
-        list.orEmpty().groupBy { it.provider }.forEach { (provider, mine) ->
+        services.groupBy { it.provider }.forEach { (provider, mine) ->
+            val signed = accounts.filter { it.provider == provider }
+            if (signed.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp).testTag("service-account-$provider"), verticalAlignment = Alignment.CenterVertically) {
+                    Text(accountName(provider), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                    if (canAct) TextButton(onClick = { note = ""; connecting = Connecting(provider, another = true) }, Modifier.heightIn(min = 44.dp).testTag("service-add-$provider")) { Text("Add another account") }
+                }
+                signed.forEach { a ->
+                    val rules = access.filter { it.accountId == a.id }
+                    val off = mine.filter { it.service !in a.servicesList }
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp).testTag("service-signed-${a.id}"), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
+                            Text(a.name, style = MaterialTheme.typography.bodyMedium)
+                            if (a.address.isNotEmpty()) Text(a.address, style = MaterialTheme.typography.bodySmall, color = dim)
+                            if (a.broken.isNotEmpty()) Text("Not working: ${a.broken}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                            if (off.isNotEmpty()) Text("Not allowed at the sign-in: ${off.joinToString(", ") { it.title }}", style = MaterialTheme.typography.bodySmall, color = dim)
+                            rules.forEach { Text("${projectLabel(it)}: ${accessWords(it, services)}", style = MaterialTheme.typography.bodySmall, color = dim) }
+                            if (rules.isEmpty() && canAct) Text("No project may use it yet.", style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (canAct) TextButton(onClick = { note = ""; open = a.id }, Modifier.heightIn(min = 44.dp).testTag("service-manage-${a.id}")) { Text("Manage") }
+                    }
+                }
+                return@forEach
+            }
             val on = mine.filter { it.connected }
             val broken = on.firstOrNull { it.broken.isNotEmpty() }?.broken.orEmpty()
             val account = on.firstOrNull { it.account.isNotEmpty() }?.account.orEmpty()
@@ -134,15 +164,46 @@ internal fun ServicesSection(runtime: HostRuntime, canAct: Boolean) {
                     )
                 }
                 if (canAct && (on.size < mine.size || broken.isNotEmpty())) {
-                    TextButton(onClick = { note = ""; connecting = provider }, Modifier.heightIn(min = 44.dp).testTag("service-connect-$provider")) { Text(if (on.isEmpty()) "Connect" else "Connect again") }
+                    TextButton(onClick = { note = ""; connecting = Connecting(provider) }, Modifier.heightIn(min = 44.dp).testTag("service-connect-$provider")) { Text(if (on.isEmpty()) "Connect" else "Connect again") }
                 }
                 if (canAct && on.isNotEmpty()) TextButton(onClick = { leaving = provider }, Modifier.heightIn(min = 44.dp).testTag("service-disconnect-$provider")) { Text("Disconnect") }
             }
         }
+        if (canAct && accounts.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(
+                    list?.replaceClaude == true,
+                    { on -> scope.act({}, { error = it }) { runtime.awaitApi().setSetting("connectors.replace_claude", Value.newBuilder().setBoolValue(on).build()); again++ } },
+                    Modifier.testTag("service-replace-claude"),
+                )
+                Column(Modifier.weight(1f)) {
+                    Text("Use these instead of Claude's own connectors", style = MaterialTheme.typography.bodyMedium)
+                    Text("Claude's own use the account you gave claude.ai, in every project, and don't wait for your yes. Running agents change when they next start.", style = MaterialTheme.typography.bodySmall, color = dim)
+                }
+            }
+        }
     }
-    connecting?.let { p -> ConnectServiceDialog(runtime, p) { connecting = null; again++ } }
+    connecting?.let { c ->
+        ConnectServiceDialog(runtime, c) { id, said ->
+            connecting = null
+            if (said.isNotEmpty()) note = said
+            if (id.isNotEmpty() && c.another) open = id
+            again++
+        }
+    }
+    accounts.firstOrNull { it.id == open }?.takeIf { connecting == null }?.let { a ->
+        ServiceAccountDialog(
+            runtime, a, access.filter { it.accountId == a.id }, services,
+            onChange = { note = it; again++ },
+            onConnect = { connecting = Connecting(a.provider, name = a.name, signedOut = !a.connected) },
+            onClose = { open = null },
+        )
+    }
     leaving?.let { p -> DisconnectServiceDialog(runtime, p, onClose = { leaving = null }) { leaving = null; note = it; again++ } }
 }
+
+/** A sign-in to start: of a service's first account, of the account called [name] again ([signedOut]: its Google client is gone too), or of [another] one. */
+private data class Connecting(val provider: String, val name: String = "", val another: Boolean = false, val signedOut: Boolean = false)
 
 /** One call that waits: all of what it would do, as the host froze it. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -197,7 +258,10 @@ private fun DisconnectServiceDialog(runtime: HostRuntime, provider: String, onCl
  * on the host, so it ends on a page that does not load: its address, pasted here, finishes the sign-in.
  */
 @Composable
-private fun ConnectServiceDialog(runtime: HostRuntime, provider: String, onClose: () -> Unit) {
+private fun ConnectServiceDialog(runtime: HostRuntime, what: Connecting, onDone: (account: String, note: String) -> Unit) {
+    val provider = what.provider
+    val onClose = { onDone("", "") }
+    var called by remember { mutableStateOf("") }
     // Held in memory only (never in saved state): the secret is the user's.
     var clientId by remember { mutableStateOf("") }
     var secret by remember { mutableStateOf("") }
@@ -211,13 +275,18 @@ private fun ConnectServiceDialog(runtime: HostRuntime, provider: String, onClose
     val started = login
     AlertDialog(
         onDismissRequest = { if (!busy && login == null) onClose() },
-        title = { Text("Connect ${accountName(provider)}") },
+        title = { Text(if (what.name.isNotEmpty()) "Sign ${what.name} in again" else if (what.another) "Connect another ${accountName(provider)} account" else "Connect ${accountName(provider)}") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (started == null) {
                     Text("You sign in once. The sign-in is kept encrypted on your host, and no agent sees it.", style = small)
+                    if (what.another) Input("Name, such as work", called, "service-name") { called = it }
                     if (provider == "google") {
-                        Text("Google needs a client of a project of your own, free and without billing. Leave both empty to use the one you gave before.", style = small)
+                        Text(
+                            "Google needs a client of a project of your own, free and without billing. " +
+                                if (what.another) "It works only for the account that made it, so this account needs its own." else if (what.signedOut) "Signing out dropped the one you gave before." else "Leave both empty to use the one you gave before.",
+                            style = small,
+                        )
                         TextButton(onClick = { uri.openUri(HOW_TO) }, Modifier.heightIn(min = 44.dp)) { Text("How to make one") }
                         Input("Client ID", clientId, "service-client-id") { clientId = it }
                         Input("Client secret", secret, "service-client-secret", password = true) { secret = it }
@@ -235,17 +304,17 @@ private fun ConnectServiceDialog(runtime: HostRuntime, provider: String, onClose
                 OutlinedButton(
                     onClick = {
                         scope.act({ busy = it }, { error = it }) {
-                            val r = runtime.awaitApi().connectConnector(provider, clientId.trim(), secret.trim())
+                            val r = runtime.awaitApi().connectConnector(provider, clientId.trim(), secret.trim(), what.name.ifEmpty { called.trim() })
                             secret = ""
                             login = r
                             uri.openUri(r.second)
                         }
                     },
-                    Modifier.heightIn(min = 44.dp).testTag("service-sign-in"), enabled = !busy && clientId.isBlank() == secret.isBlank(),
+                    Modifier.heightIn(min = 44.dp).testTag("service-sign-in"), enabled = !busy && clientId.isBlank() == secret.isBlank() && (!what.another || called.isNotBlank()) && (!(what.another || what.signedOut) || provider != "google" || clientId.isNotBlank()),
                 ) { Text("Sign in") }
             } else {
                 OutlinedButton(
-                    onClick = { scope.act({ busy = it }, { error = it }) { runtime.awaitApi().finishConnector(started.first, back.trim()); onClose() } },
+                    onClick = { scope.act({ busy = it }, { error = it }) { val r = runtime.awaitApi().finishConnector(started.first, back.trim()); onDone(r.account.id, r.note) } },
                     Modifier.heightIn(min = 44.dp).testTag("service-finish"), enabled = !busy && back.isNotBlank(),
                 ) { Text("Finish") }
             }
@@ -255,7 +324,7 @@ private fun ConnectServiceDialog(runtime: HostRuntime, provider: String, onClose
 }
 
 @Composable
-private fun Input(label: String, value: String, tag: String, password: Boolean = false, onChange: (String) -> Unit) {
+internal fun Input(label: String, value: String, tag: String, password: Boolean = false, onChange: (String) -> Unit) {
     OutlinedTextField(
         value, onChange, Modifier.fillMaxWidth().testTag(tag), label = { Text(label) }, singleLine = true,
         visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,

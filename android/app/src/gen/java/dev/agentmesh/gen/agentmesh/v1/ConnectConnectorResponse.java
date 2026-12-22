@@ -17,6 +17,7 @@ public  final class ConnectConnectorResponse extends
   private ConnectConnectorResponse() {
     id_ = "";
     url_ = "";
+    note_ = "";
   }
   public static final int ID_FIELD_NUMBER = 1;
   private java.lang.String id_;
@@ -154,6 +155,111 @@ public  final class ConnectConnectorResponse extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     url_ = value.toStringUtf8();
+
+  }
+
+  public static final int WAITS_FIELD_NUMBER = 3;
+  private boolean waits_;
+  /**
+   * <pre>
+   * FinishConnector with no address says how this sign-in stands.
+   * </pre>
+   *
+   * <code>bool waits = 3 [json_name = "waits"];</code>
+   * @return The waits.
+   */
+  @java.lang.Override
+  public boolean getWaits() {
+    return waits_;
+  }
+  /**
+   * <pre>
+   * FinishConnector with no address says how this sign-in stands.
+   * </pre>
+   *
+   * <code>bool waits = 3 [json_name = "waits"];</code>
+   * @param value The waits to set.
+   */
+  private void setWaits(boolean value) {
+    
+    waits_ = value;
+  }
+  /**
+   * <pre>
+   * FinishConnector with no address says how this sign-in stands.
+   * </pre>
+   *
+   * <code>bool waits = 3 [json_name = "waits"];</code>
+   */
+  private void clearWaits() {
+
+    waits_ = false;
+  }
+
+  public static final int NOTE_FIELD_NUMBER = 4;
+  private java.lang.String note_;
+  /**
+   * <pre>
+   * What to know before signing in.
+   * </pre>
+   *
+   * <code>string note = 4 [json_name = "note"];</code>
+   * @return The note.
+   */
+  @java.lang.Override
+  public java.lang.String getNote() {
+    return note_;
+  }
+  /**
+   * <pre>
+   * What to know before signing in.
+   * </pre>
+   *
+   * <code>string note = 4 [json_name = "note"];</code>
+   * @return The bytes for note.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getNoteBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(note_);
+  }
+  /**
+   * <pre>
+   * What to know before signing in.
+   * </pre>
+   *
+   * <code>string note = 4 [json_name = "note"];</code>
+   * @param value The note to set.
+   */
+  private void setNote(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    note_ = value;
+  }
+  /**
+   * <pre>
+   * What to know before signing in.
+   * </pre>
+   *
+   * <code>string note = 4 [json_name = "note"];</code>
+   */
+  private void clearNote() {
+
+    note_ = getDefaultInstance().getNote();
+  }
+  /**
+   * <pre>
+   * What to know before signing in.
+   * </pre>
+   *
+   * <code>string note = 4 [json_name = "note"];</code>
+   * @param value The bytes for note to set.
+   */
+  private void setNoteBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    note_ = value.toStringUtf8();
 
   }
 
@@ -397,6 +503,115 @@ public  final class ConnectConnectorResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * FinishConnector with no address says how this sign-in stands.
+     * </pre>
+     *
+     * <code>bool waits = 3 [json_name = "waits"];</code>
+     * @return The waits.
+     */
+    @java.lang.Override
+    public boolean getWaits() {
+      return instance.getWaits();
+    }
+    /**
+     * <pre>
+     * FinishConnector with no address says how this sign-in stands.
+     * </pre>
+     *
+     * <code>bool waits = 3 [json_name = "waits"];</code>
+     * @param value The waits to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWaits(boolean value) {
+      copyOnWrite();
+      instance.setWaits(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * FinishConnector with no address says how this sign-in stands.
+     * </pre>
+     *
+     * <code>bool waits = 3 [json_name = "waits"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearWaits() {
+      copyOnWrite();
+      instance.clearWaits();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * What to know before signing in.
+     * </pre>
+     *
+     * <code>string note = 4 [json_name = "note"];</code>
+     * @return The note.
+     */
+    @java.lang.Override
+    public java.lang.String getNote() {
+      return instance.getNote();
+    }
+    /**
+     * <pre>
+     * What to know before signing in.
+     * </pre>
+     *
+     * <code>string note = 4 [json_name = "note"];</code>
+     * @return The bytes for note.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getNoteBytes() {
+      return instance.getNoteBytes();
+    }
+    /**
+     * <pre>
+     * What to know before signing in.
+     * </pre>
+     *
+     * <code>string note = 4 [json_name = "note"];</code>
+     * @param value The note to set.
+     * @return This builder for chaining.
+     */
+    public Builder setNote(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setNote(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What to know before signing in.
+     * </pre>
+     *
+     * <code>string note = 4 [json_name = "note"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearNote() {
+      copyOnWrite();
+      instance.clearNote();
+      return this;
+    }
+    /**
+     * <pre>
+     * What to know before signing in.
+     * </pre>
+     *
+     * <code>string note = 4 [json_name = "note"];</code>
+     * @param value The bytes for note to set.
+     * @return This builder for chaining.
+     */
+    public Builder setNoteBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setNoteBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ConnectConnectorResponse)
   }
   @java.lang.Override
@@ -415,10 +630,12 @@ public  final class ConnectConnectorResponse extends
           java.lang.Object[] objects = new java.lang.Object[] {
             "id_",
             "url_",
+            "waits_",
+            "note_",
           };
           java.lang.String info =
-              "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "";
+              "\u0000\u0004\u0000\u0000\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0007\u0004\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

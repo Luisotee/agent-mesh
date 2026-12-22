@@ -973,6 +973,16 @@ public interface MeshServiceClientInterface {
   public suspend fun disconnectConnector(request: DisconnectConnectorRequest, headers: Headers = emptyMap()): ResponseMessage<DisconnectConnectorResponse>
 
   /**
+   *  Name an account of a connected service, so the user and agents can tell two apart.
+   */
+  public suspend fun renameConnectorAccount(request: RenameConnectorAccountRequest, headers: Headers = emptyMap()): ResponseMessage<RenameConnectorAccountResponse>
+
+  /**
+   *  Say which projects' agents may use an account, and what they may do as it. Only the user's device.
+   */
+  public suspend fun setConnectorAccess(request: SetConnectorAccessRequest, headers: Headers = emptyMap()): ResponseMessage<SetConnectorAccessResponse>
+
+  /**
    *  A connected service's tools: one line each, or one in full.
    */
   public suspend fun listConnectorTools(request: ListConnectorToolsRequest, headers: Headers = emptyMap()): ResponseMessage<ListConnectorToolsResponse>

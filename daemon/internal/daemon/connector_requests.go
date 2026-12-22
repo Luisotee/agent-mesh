@@ -55,8 +55,16 @@ func serviceTitle(name string) string {
 	return plain(name)
 }
 
+// serviceAs names a service with the account it is used as.
+func serviceAs(name, account string) string {
+	if account == "" {
+		return serviceTitle(name)
+	}
+	return serviceTitle(name) + " as " + plain(account)
+}
+
 // keepHeldCall stores a call that waits and tells the user.
-func (d *Daemon) keepHeldCall(ctx context.Context, a *v1.Agent, m *v1.CallConnectorRequest, hold *v1.ConnectorHold) (*v1.CallConnectorResponse, error) {
+func (d *Daemon) keepHeldCall(ctx context.Context, a *v1.Agent, m *v1.CallConnectorRequest, hold *v1.ConnectorHold, account string) (*v1.CallConnectorResponse, error) {
 	s, ok := connectors.Find(m.Service)
 	if !ok || hold == nil {
 		return nil, failedPrecondition("the home held the call and gave no reason: it was dropped")
@@ -83,7 +91,7 @@ func (d *Daemon) keepHeldCall(ctx context.Context, a *v1.Agent, m *v1.CallConnec
 				continue
 			}
 			mine++
-			if h.Request.Service == s.Name && h.Request.Tool == m.Tool && h.Args == m.Args && h.Fingerprint == hold.Fingerprint {
+			if h.Request.Service == s.Name && h.Request.Tool == m.Tool && h.Args == m.Args && h.Fingerprint == hold.Fingerprint && h.Request.AccountId == hold.AccountId {
 				id = h.Request.Id
 				return nil
 			}
@@ -94,20 +102,20 @@ func (d *Daemon) keepHeldCall(ctx context.Context, a *v1.Agent, m *v1.CallConnec
 		id, fresh = ids.New("cr", 8), true
 		return t.PutHeldCall(store.HeldCall{Args: m.Args, Fingerprint: hold.Fingerprint, Resource: hold.Resource, Request: &v1.ConnectorRequest{
 			Id: id, Service: s.Name, Tool: m.Tool, AgentId: a.Id, AgentName: a.Name, RunId: a.RunId, Why: why, Reason: hold.Why, Preview: hold.Preview,
-			OneFile: hold.Resource != "", CreatedAt: tsOf(t.Now()), ExpiresAt: tsOf(t.Now().Add(heldKeep))}})
+			Account: account, AccountId: hold.AccountId, OneFile: hold.Resource != "", CreatedAt: tsOf(t.Now()), ExpiresAt: tsOf(t.Now().Add(heldKeep))}})
 	})
 	if err != nil {
 		return nil, err
 	}
 	if fresh {
-		if _, err := d.record(ctx, a.RunId, &notice.Notice{Kind: notice.Notify, Title: "Approve? " + s.Title + ": " + strings.ReplaceAll(m.Tool, "_", " "),
+		if _, err := d.record(ctx, a.RunId, &notice.Notice{Kind: notice.Notify, Title: "Approve? " + serviceAs(s.Name, account) + ": " + strings.ReplaceAll(m.Tool, "_", " "),
 			Body: fmt.Sprintf("%s wants to use %s in %s, because: %s. It waits since %s. Read it and answer in the Knowledge panel, or with `mesh connector requests`.",
-				a.Name, m.Tool, s.Title, plain(why), hold.Why),
+				a.Name, m.Tool, serviceAs(s.Name, account), plain(why), hold.Why),
 			AgentID: a.Id, Tab: notice.TabOverview, ForUser: true, Tag: heldTagPref + id, Notify: true}); err != nil {
 			d.log.Warn("recording a held connector call's notice", "id", id, "err", err)
 		}
 	}
-	return &v1.CallConnectorResponse{Held: true, RequestId: id,
+	return &v1.CallConnectorResponse{Held: true, RequestId: id, Account: account,
 		Note: "NOT done: " + hold.Why + ", so it waits for the user, who was told (request " + id + "). Go on with your other work: you get a message with the outcome, within 24 hours. A run's lead may approve it when the user lets leads (`mesh connector approve --id " + id + "`). Do not get it done another way"}, nil
 }
 
@@ -176,7 +184,7 @@ func (d *Daemon) DecideConnectorRequest(ctx context.Context, req *connect.Reques
 	if lead {
 		by = "lead " + a.Name
 	}
-	what := serviceTitle(q.Service) + " " + q.Tool
+	what := serviceAs(q.Service, q.Account) + " " + q.Tool
 	if h.Running {
 		return nil, failedPrecondition("the call %s was approved and is being made now", id)
 	}
@@ -202,15 +210,38 @@ func (d *Daemon) DecideConnectorRequest(ctx context.Context, req *connect.Reques
 	}
 	// From here the call is made and its outcome recorded, whether or not the one who approved still waits.
 	ctx = context.WithoutCancel(ctx)
-	res, sent, err := d.callHome(ctx, &v1.CallConnectorRequest{Service: q.Service, Tool: q.Tool, Args: h.Args, OnBehalfOf: q.AgentName,
-		Lead: lead, ApprovedBy: by, Fingerprint: h.Fingerprint})
-	code := connect.CodeOf(err)
-	if err != nil && (!sent || code == connect.CodeAborted || code == connect.CodePermissionDenied) {
-		// Nothing ran: it goes on waiting.
+	release := func(err error) (*connect.Response[v1.DecideConnectorRequestResponse], error) { // nothing ran: it goes on waiting
 		if rerr := d.store.Write(ctx, nil, "", func(t *store.Tx) error { return t.ReleaseHeldCall(id) }); rerr != nil {
 			d.log.Warn("putting a held connector call back", "id", id, "err", rerr)
 		}
 		return nil, err
+	}
+	call := &v1.CallConnectorRequest{Service: q.Service, Tool: q.Tool, Args: h.Args, OnBehalfOf: q.AgentName,
+		Lead: lead, ApprovedBy: by, Fingerprint: h.Fingerprint, ByDevice: !lead}
+	if lead { // it answers for what the agent's project may do; the user for anything of theirs
+		ag, err := r.GetAgent(q.AgentId)
+		if err != nil {
+			return release(err)
+		}
+		call.Project = projectOf(ag)
+	}
+	// The account it was shown with. One held before there were several was of the service's only account, whose id is
+	// the provider's name and no later account's.
+	acc := q.AccountId
+	if s, ok := connectors.Find(q.Service); ok && acc == "" {
+		acc = s.Provider
+	}
+	snap, err := d.connectorsNow(ctx, r)
+	if err != nil {
+		return release(err)
+	}
+	if call.Account, err = accountAtOldHome(snap, q.Service, connectorIDPref+acc); err != nil {
+		return release(err)
+	}
+	res, sent, err := d.callHome(ctx, call)
+	code := connect.CodeOf(err)
+	if err != nil && (!sent || code == connect.CodeAborted || code == connect.CodePermissionDenied) {
+		return release(err)
 	}
 	out := &v1.DecideConnectorRequestResponse{}
 	told, answer := "", ""
@@ -323,7 +354,7 @@ func (d *Daemon) dropInterruptedCalls(ctx context.Context) {
 			d.log.Warn("dropping an interrupted connector call", "id", h.Request.Id, "err", err)
 			continue
 		}
-		what := serviceTitle(h.Request.Service) + " " + h.Request.Tool
+		what := serviceAs(h.Request.Service, h.Request.Account) + " " + h.Request.Tool
 		body := "meshd stopped while it made the approved call " + what + " (" + h.Request.Id + "): it may have run. Look before you ask for it again; it is not retried."
 		d.tellHeld(ctx, h.Request, "interrupted: "+what, body, "")
 		d.tellUserHeld(ctx, h.Request, "Check "+serviceTitle(h.Request.Service), "meshd stopped while it made the call you approved ("+h.Request.Tool+", for "+h.Request.AgentName+"): it may have run, and is not tried again.")
@@ -369,7 +400,7 @@ func (d *Daemon) expireHeldCalls(ctx context.Context) {
 		if err != nil || !gone {
 			continue
 		}
-		what := serviceTitle(q.Service) + " " + q.Tool
+		what := serviceAs(q.Service, q.Account) + " " + q.Tool
 		told := d.tellHeld(ctx, q, "expired: "+what, "Your call "+what+" ("+q.Id+") EXPIRED: nobody answered within a day. It did not run. Ask again only if it is still needed.", "")
 		d.tellUserHeld(ctx, q, "Not done: "+what, q.AgentName+" asked for it a day ago and nobody answered, so nothing was sent.")
 		if root, err := d.runRoot(d.store.Read(ctx), q.RunId); err == nil && root != nil && root.Id != told && !stopped(root) {

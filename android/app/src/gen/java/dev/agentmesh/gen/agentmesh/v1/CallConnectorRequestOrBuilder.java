@@ -180,4 +180,110 @@ public interface CallConnectorRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getAllowedResourcesBytes(int index);
+
+  /**
+   * <pre>
+   * Which account to act as: its name (`work`) or address. Needed only when several can do the call.
+   * </pre>
+   *
+   * <code>string account = 11 [json_name = "account"];</code>
+   * @return The account.
+   */
+  java.lang.String getAccount();
+  /**
+   * <pre>
+   * Which account to act as: its name (`work`) or address. Needed only when several can do the call.
+   * </pre>
+   *
+   * <code>string account = 11 [json_name = "account"];</code>
+   * @return The bytes for account.
+   */
+  com.google.protobuf.ByteString
+      getAccountBytes();
+
+  /**
+   * <pre>
+   * Set only by a linked owned host's meshd: the calling agent's project, as a folder of that host.
+   * </pre>
+   *
+   * <code>string project = 12 [json_name = "project"];</code>
+   * @return The project.
+   */
+  java.lang.String getProject();
+  /**
+   * <pre>
+   * Set only by a linked owned host's meshd: the calling agent's project, as a folder of that host.
+   * </pre>
+   *
+   * <code>string project = 12 [json_name = "project"];</code>
+   * @return The bytes for project.
+   */
+  com.google.protobuf.ByteString
+      getProjectBytes();
+
+  /**
+   * <pre>
+   * Set only by a linked owned host's meshd: the projects of the agents above the caller, up to the one the user
+   * started. Sending mail without the user's yes needs each of them to have that right.
+   * </pre>
+   *
+   * <code>repeated string above = 13 [json_name = "above"];</code>
+   * @return A list containing the above.
+   */
+  java.util.List<java.lang.String>
+      getAboveList();
+  /**
+   * <pre>
+   * Set only by a linked owned host's meshd: the projects of the agents above the caller, up to the one the user
+   * started. Sending mail without the user's yes needs each of them to have that right.
+   * </pre>
+   *
+   * <code>repeated string above = 13 [json_name = "above"];</code>
+   * @return The count of above.
+   */
+  int getAboveCount();
+  /**
+   * <pre>
+   * Set only by a linked owned host's meshd: the projects of the agents above the caller, up to the one the user
+   * started. Sending mail without the user's yes needs each of them to have that right.
+   * </pre>
+   *
+   * <code>repeated string above = 13 [json_name = "above"];</code>
+   * @param index The index of the element to return.
+   * @return The above at the given index.
+   */
+  java.lang.String getAbove(int index);
+  /**
+   * <pre>
+   * Set only by a linked owned host's meshd: the projects of the agents above the caller, up to the one the user
+   * started. Sending mail without the user's yes needs each of them to have that right.
+   * </pre>
+   *
+   * <code>repeated string above = 13 [json_name = "above"];</code>
+   * @param index The index of the element to return.
+   * @return The above at the given index.
+   */
+  com.google.protobuf.ByteString
+      getAboveBytes(int index);
+
+  /**
+   * <pre>
+   * Set only by a linked owned host's meshd: that right does not apply (a run opened on a recording, a caller whose
+   * agents above are not all known).
+   * </pre>
+   *
+   * <code>bool never_unasked = 14 [json_name = "neverUnasked"];</code>
+   * @return The neverUnasked.
+   */
+  boolean getNeverUnasked();
+
+  /**
+   * <pre>
+   * Set only by a linked owned host's meshd: the user's own device calls, not an agent.
+   * </pre>
+   *
+   * <code>bool by_device = 15 [json_name = "byDevice"];</code>
+   * @return The byDevice.
+   */
+  boolean getByDevice();
 }

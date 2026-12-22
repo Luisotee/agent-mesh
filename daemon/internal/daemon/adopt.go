@@ -289,6 +289,14 @@ func (d *Daemon) AdoptSession(ctx context.Context, req *connect.Request[v1.Adopt
 		if cur, err := tx.GetRun(run.Id); err != nil || cur.Status != v1.RunStatus_RUN_STATUS_OPEN {
 			return failedPrecondition("run %s is closed", run.Id)
 		}
+		// Who chose the session the run is led by from here on (callerChain).
+		byAgent := ""
+		if tx.Actor != nil && IsAgent(tx.Actor.Class) {
+			byAgent = tx.Actor.Id
+		}
+		if err := tx.PutMeta(adoptedByAgentKey(run.Id), byAgent); err != nil {
+			return err
+		}
 		now := tx.Now()
 		if root != nil {
 			cur, err := tx.GetAgent(root.Id)

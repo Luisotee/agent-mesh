@@ -110,4 +110,34 @@ public interface CallConnectorResponseOrBuilder extends
    * @return The leadRan.
    */
   boolean getLeadRan();
+
+  /**
+   * <pre>
+   * The account it acted as, or would act as: `work (me&#64;example.com)`.
+   * </pre>
+   *
+   * <code>string account = 8 [json_name = "account"];</code>
+   * @return The account.
+   */
+  java.lang.String getAccount();
+  /**
+   * <pre>
+   * The account it acted as, or would act as: `work (me&#64;example.com)`.
+   * </pre>
+   *
+   * <code>string account = 8 [json_name = "account"];</code>
+   * @return The bytes for account.
+   */
+  com.google.protobuf.ByteString
+      getAccountBytes();
+
+  /**
+   * <pre>
+   * Set between hosts only: mail went out on the user's rule for the project, and the user is told.
+   * </pre>
+   *
+   * <code>bool rule_ran = 9 [json_name = "ruleRan"];</code>
+   * @return The ruleRan.
+   */
+  boolean getRuleRan();
 }

@@ -4,6 +4,7 @@
 package connectors
 
 import (
+	"context"
 	"regexp"
 	"slices"
 	"strings"
@@ -81,4 +82,29 @@ func (g *Grant) Connected() []Service {
 		}
 	}
 	return out
+}
+
+// SendsMail reports whether a tool only sends mail: a new message (or a draft) or a reply. It is what the user may let a
+// project's agents do unasked. Forwarding is not: it hands on what others wrote.
+func SendsMail(service, tool string) bool {
+	return service == Gmail && (tool == "send_message" || tool == "reply")
+}
+
+// Address asks a service whose account a sign-in is, for the one that does not say it at the sign-in (Todoist).
+func Address(ctx context.Context, provider string, tokens Tokens) (string, error) {
+	s, ok := Find(provider)
+	if !ok || provider != Todoist {
+		return "", nil
+	}
+	c, err := Open(ctx, s, tokens)
+	if err != nil {
+		return "", err
+	}
+	defer c.Close()
+	res, err := c.Call(ctx, s, "user-info", map[string]any{}, false)
+	if err != nil {
+		return "", err
+	}
+	email, _ := res.Data["email"].(string)
+	return Clean(strings.TrimSpace(email)), nil
 }

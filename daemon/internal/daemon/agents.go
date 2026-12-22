@@ -1473,7 +1473,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	}
 	// The connected services among the names need no CLI of their own (connectors.go). One that only Claude's own
 	// connector serves here decides the CLI when the spawn names none.
-	services, mcpNames, err := d.takeServices(ctx, d.store.Read(ctx), role, nil, mcpNames)
+	services, mcpNames, err := d.takeServices(ctx, d.store.Read(ctx), role, d.projectArg(ctx, m.Group, m.Repo), nil, mcpNames)
 	if err != nil {
 		return nil, err
 	}
@@ -1789,7 +1789,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		if err != nil {
 			return nil, err
 		}
-		if _, _, err := d.takeServices(ctx, r, role, nil, row.MCP); err != nil { // given when the plan is approved
+		if _, _, err := d.takeServices(ctx, r, role, d.projectArg(ctx, m.Group, m.Repo), nil, row.MCP); err != nil { // given when the plan is approved
 			return nil, err
 		}
 		execTier, execProfile = row.Tier, profileRef(row)
@@ -1989,6 +1989,9 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 			return failedPrecondition("run %s is closed", runID)
 		}
 		if err := d.mayLaunch(tx.Reader, "agent "+name, agent.Id, capShared(ctx)...); err != nil {
+			return err
+		}
+		if err := keepClaudeOwn(ctx, tx, agent.Id, agent.McpConnectors); err != nil {
 			return err
 		}
 		leaseServers, err := d.leaseNames(tx.Reader, agent.Mcp, everyServer(agent.McpAll, agent.McpConnectors))

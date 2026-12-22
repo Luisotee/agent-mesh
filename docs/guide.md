@@ -150,7 +150,7 @@ By default `mesh secret run` runs the program on the home host that holds your s
 
 ## Mail, calendar, files and tasks
 
-Connect Google or Todoist once in Settings › Knowledge, and agents on any CLI can read your mail, calendar, files and tasks, write drafts and keep your own lists. `mesh spawn --mcp gmail` gives a worker the service from the start; an agent that finds it needs one adds it itself. Sending, sharing, inviting and deleting wait for you, with the whole message shown. [Connected services](configuration.md#connected-services) has the setup and the exact rules.
+Connect Google or Todoist once in Settings › Knowledge, and agents on any CLI can read your mail, calendar, files and tasks, write drafts and keep your own lists. `mesh spawn --mcp gmail` gives a worker the service from the start; an agent that finds it needs one adds it itself. Sending, sharing, inviting and deleting wait for you, with the whole message shown. With a private and a work account you say which project uses which. [Connected services](configuration.md#connected-services) has the setup and the exact rules.
 
 ## Notifications
 
