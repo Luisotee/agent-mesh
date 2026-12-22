@@ -411,7 +411,8 @@ type LeanLaunch struct {
 	// Hide the skills synced from claude.ai.
 	HideClaudeaiSkills bool `protobuf:"varint,4,opt,name=hide_claudeai_skills,json=hideClaudeaiSkills,proto3" json:"hide_claudeai_skills,omitempty"`
 	// A file of the MCP servers to load (Claude's `--mcp-config` format); only these load (`--strict-mcp-config`),
-	// and claude.ai's connectors are off. Empty: the CLI loads every server the user's config has.
+	// and claude.ai's connectors are off, unless the launch loads connectors (`connectors_all`,
+	// `denied_connectors`): the file is then added to the user's own config. Empty: the CLI loads every server the user's config has.
 	McpConfigPath string `protobuf:"bytes,5,opt,name=mcp_config_path,json=mcpConfigPath,proto3" json:"mcp_config_path,omitempty"`
 	// Pass `--system-prompt-snapshot off` on resume so tools added after the initial lean turn appear in requests.
 	DisablePromptSnapshot bool `protobuf:"varint,6,opt,name=disable_prompt_snapshot,json=disablePromptSnapshot,proto3" json:"disable_prompt_snapshot,omitempty"`
@@ -423,8 +424,8 @@ type LeanLaunch struct {
 	// every other known connector, when the launch named one.
 	DeniedConnectors []string `protobuf:"bytes,8,rep,name=denied_connectors,json=deniedConnectors,proto3" json:"denied_connectors,omitempty"`
 	// The launch loads every claude.ai connector the account has (it named `claude.ai`, `mcp_all`, or a full
-	// non-lean/inherit load): with `mcp_config_path` set the adapter then leaves claude.ai connectors on beside
-	// the strict file instead of turning them off. False while a subset is named (`denied_connectors` governs).
+	// non-lean/inherit load): with `mcp_config_path` set the adapter then leaves claude.ai connectors on and
+	// passes the file without `--strict-mcp-config`, which would drop them. False while a subset is named (`denied_connectors` governs).
 	ConnectorsAll bool `protobuf:"varint,9,opt,name=connectors_all,json=connectorsAll,proto3" json:"connectors_all,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

@@ -271,8 +271,8 @@ func (d *Daemon) leanLaunch(ctx context.Context, a *v1.Agent, env map[string]str
 				// A non-lean launch loads every connector unless it named a subset (then the rest are denied).
 				ll := &adapterv1.LeanLaunch{McpConfigPath: path, ConnectorsAll: true}
 				if len(a.McpConnectors) > 0 && !a.McpAll {
-					ll.ConnectorsAll = false
 					ll.DeniedConnectors = claude.ConnectorDenials(a.McpConnectors, claude.ConnectorNames(env))
+					ll.ConnectorsAll = len(ll.DeniedConnectors) == 0
 				}
 				return ll, nil
 			}
@@ -309,10 +309,11 @@ func (d *Daemon) leanLaunch(ctx context.Context, a *v1.Agent, env map[string]str
 	// it did not name are denied, and one the account added since is unknown here and loads too.
 	if len(a.McpConnectors) > 0 && !a.McpAll {
 		lean.DeniedConnectors = claude.ConnectorDenials(a.McpConnectors, claude.ConnectorNames(env))
+		lean.ConnectorsAll = len(lean.DeniedConnectors) == 0 // it named every known one: nothing to deny
 	}
-	// A strict file turns claude.ai connectors off unless the adapter is told they load beside it: every
-	// connector when `mcp_all` or an `inherit` load named none, none as a blanket (a named subset above
-	// governs through its denials).
+	// An MCP file is strict, and turns claude.ai connectors off, unless the adapter is told they load beside it:
+	// every connector when `mcp_all` or an `inherit` load named none (a named subset above governs through its
+	// denials).
 	if a.McpAll {
 		lean.ConnectorsAll = true
 	} else if len(a.McpConnectors) == 0 {
