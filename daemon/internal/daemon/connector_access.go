@@ -314,17 +314,22 @@ func newAccountName(rows []store.ConnectorRow, provider, address string) string 
 // projectID is what a rule is kept under: the host's daemon id and the project's folder there.
 func projectID(hostID, path string) string { return hostID + ":" + path }
 
-// projectPath is the folder that stands for an agent's project: a repo's main checkout, whichever worktree the agent was
-// started in. It is read from git's own files, and a worktree counts only when the main checkout lists it too, so an
-// agent that rewrites its own repo's `.git` does not become another project.
+// projectPath is the folder that stands for the project of a repo the user or a spawn names.
 func projectPath(repo string) string {
+	if p, err := filepath.EvalSymlinks(repo); err == nil {
+		repo = p
+	}
+	return repoMain(repo)
+}
+
+// repoMain is a repo's main checkout, whichever worktree repo is. It is read from git's own files, and a worktree
+// counts only when the main checkout lists it too, so an agent that rewrites its own repo's `.git` does not become
+// another project.
+func repoMain(repo string) string {
 	if repo == "" {
 		return ""
 	}
 	repo = filepath.Clean(repo)
-	if p, err := filepath.EvalSymlinks(repo); err == nil {
-		repo = p
-	}
 	dot := filepath.Join(repo, ".git")
 	line := func(p string) string {
 		b, err := os.ReadFile(p) //nolint:gosec // G304: git's own files of the agent's repo
@@ -361,8 +366,9 @@ func projectPath(repo string) string {
 	return filepath.Dir(common)
 }
 
-// projectOf is the project an agent works for.
-func projectOf(a *v1.Agent) string { return projectPath(a.GetRepo()) }
+// projectOf is the project an agent works for. Its repo was recorded with every link followed; a link there now is one
+// somebody put in its place, and is not followed to another project.
+func projectOf(a *v1.Agent) string { return repoMain(a.GetRepo()) }
 
 // projectArg is the project a spawn or ask names, before its repo is resolved. Empty when there is none to be found:
 // what follows refuses it.
