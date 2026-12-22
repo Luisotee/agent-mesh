@@ -101,9 +101,9 @@ type localEngineRT struct {
 	stopDone   chan struct{} // a stop command runs; closed when it ends (a wake waits for it)
 
 	// What the engine itself said at the last probe, and how much of it was the mesh's own (busyRequests is how
-	// many requests it serves, mine the agents in a turn and calls in flight the daemon had then): a growth of the
-	// counter, or busy requests, with nothing of ours at both readings is someone outside the mesh using it, and
-	// outsideUntil keeps that true for `local.order_release` after the last sight (a script sends requests in gaps).
+	// many requests it serves, meshAt the mesh's own last use): a growth of the counter, or busy requests, with no
+	// use of ours for two probes is someone outside the mesh using it, and outsideUntil keeps that true for
+	// localOutsideLinger after the last sight (a script sends requests in gaps).
 	busyRequests int
 	meshAt       time.Time // when the mesh itself last used it (a call, an agent's activity)
 	outsideUntil time.Time
@@ -703,6 +703,9 @@ func (d *Daemon) localProbePass(ctx context.Context) {
 						e.meshAt = a.LastActivity.AsTime()
 					}
 				}
+			}
+			if mine > 0 {
+				e.meshAt = now // still in flight: a call or turn may run far longer than two probes
 			}
 			grew := hasCounter && e.hasCounter && counter > e.counter
 			// No use of ours since the last reading, and the engine served something: someone outside the
