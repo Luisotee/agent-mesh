@@ -7,7 +7,7 @@
 // It writes report.md (the text, a line per chart where the chart sits, the links and the sources) and chart-<n>.png
 // for each chart into that folder, and returns lines: report=, verdict=, charts=, sources=, one chart=<png> per chart.
 // verdict=COMPLETE, or verdict=PARTIAL: <reason> when the read is not the whole report (a Deep Research report the page
-// is still rendering, a section missing, sources repeated, a chart failed). The courier sends `done` with COMPLETE or
+// is still rendering, a section missing, sources repeated, a chart failed; a chat answer the page has not finished). The courier sends `done` with COMPLETE or
 // PARTIAL from this verdict; a PARTIAL read is re-run (see the Gemini recipe, step 7).
 // The courier sends report.md as its `done` (`--body @<file>`) and moves the charts to the out folder the task names: the
 // report never passes through the courier's context.
@@ -62,12 +62,15 @@ const pick = await page.evaluate((deep) => {
   const sourceNodes = [...document.querySelectorAll('deep-research-source-lists')];
   // The plan the app wrote before the report: its numbered items, read from the last answer before this one.
   const responses = [...document.querySelectorAll('model-response')];
+  // The app puts an answer's actions (rate, redo, copy) under it only once the answer ended.
+  const answer = root.closest('model-response');
   const planText = responses.length > 1 ? responses[responses.length - 2].innerText : '';
   const numbers = (s) => [...s.matchAll(/^\s*(\d{1,2})[.)]\s+\S/gm)].map((m) => Number(m[1]));
   return {
     text,
     chartIdx,
     deep,
+    ended: !!(answer && answer.querySelector('message-actions')),
     planned: [...new Set(numbers(planText))],
     headings: [...new Set(numbers(text))],
     sourceNodes: sourceNodes.length,
@@ -126,6 +129,10 @@ if (pick.deep) {
   // No plan read: the sections cannot be checked, so the read fails closed (PARTIAL), never COMPLETE on a guess.
   if (!want) problems.push('plan not read: sections not checked');
   if (!have.size) problems.push('no numbered sections found');
+} else if (!pick.ended) {
+  // Still being written, or the page stopped updating midway (seen December 2026: half the answer, no stop control,
+  // and the whole answer after a reload).
+  problems.push('the answer has no actions under it yet: still being written, or the page stopped updating (reload it)');
 }
 if (chartErrors.length) problems.push(`chart errors: ${chartErrors.join(', ')}`);
 const verdict = problems.length ? `PARTIAL: ${problems.join('; ')}` : 'COMPLETE';

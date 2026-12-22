@@ -35,7 +35,7 @@ if (!file) return 'status=no_prompt_file state.promptFile is not set (the prompt
 
 let raw;
 try {
-  raw = await files.read(file);
+  raw = await files.read(file, 'utf8');
 } catch (e) {
   return `status=no_prompt_file ${String((e && e.message) || e).slice(0, 160)}`;
 }
@@ -53,13 +53,14 @@ const already = await page.evaluate(() => ({
 if (already.turns > 0 || already.responses > 0) return `status=already_submitted url=${already.url}`;
 
 // The one editable prompt box: a rich-textarea's contenteditable, a named textbox, or a textarea — never a button,
-// a chip or any other clickable. Visible only; ambiguous editables fail closed rather than guess.
+// a chip or any other clickable. Visible only; ambiguous editables fail closed rather than guess. The editor (Quill)
+// keeps a second, off-screen contenteditable beside it for pastes (`ql-clipboard`): never the prompt box.
 const boxInfo = await page.evaluate(() => {
   const visible = (e) => {
     const r = e.getBoundingClientRect();
     return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden';
   };
-  const boxes = [...document.querySelectorAll('rich-textarea [contenteditable="true"], div[role="textbox"][contenteditable="true"], textarea')].filter(visible);
+  const boxes = [...document.querySelectorAll('rich-textarea [contenteditable="true"]:not(.ql-clipboard), div[role="textbox"][contenteditable="true"], textarea')].filter(visible);
   return {
     count: boxes.length,
     url: location.href,
@@ -72,7 +73,7 @@ const boxInfo = await page.evaluate(() => {
 if (boxInfo.count !== 1) return 'status=no_prompt_box';
 const box = boxInfo.boxes[0];
 const selector = box.inRich
-  ? 'rich-textarea [contenteditable="true"]'
+  ? 'rich-textarea [contenteditable="true"]:not(.ql-clipboard)'
   : box.tag === 'textarea'
     ? 'textarea'
     : 'div[role="textbox"][contenteditable="true"]';
@@ -120,10 +121,23 @@ if (!sameText(await readBox(), promptText)) {
   return 'status=mismatch';
 }
 
-await loc.press('Enter');
-for (let i = 0; i < 10; i++) {
-  await page.waitForTimeout(500);
-  const turns = await page.evaluate(() => document.querySelectorAll('user-query').length);
-  if (turns > 0) return `status=submitted url=${page.url()} chars=${promptText.length}`;
+// Enter is sent as the page's own key event first: Chrome gives a real key press only to a tab that is on
+// screen, and a courier's tab is often behind another tab or window. A real key press is the second try. It is made only while there is no turn
+// and the box still holds the whole prompt: a sent prompt leaves the box, so this never sends it twice.
+const pageEnter = () =>
+  page.evaluate((sel) => {
+    const e = document.querySelector(sel);
+    if (!e) return;
+    e.focus();
+    e.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }));
+  }, selector);
+for (const enter of [pageEnter, () => loc.press('Enter')]) {
+  if (!sameText(await readBox(), promptText)) break;
+  await enter();
+  for (let i = 0; i < 10; i++) {
+    await page.waitForTimeout(500);
+    const turns = await page.evaluate(() => document.querySelectorAll('user-query').length);
+    if (turns > 0) return `status=submitted url=${page.url()} chars=${promptText.length}`;
+  }
 }
 return `status=not_submitted url=${page.url()}`;
