@@ -3,6 +3,8 @@ package store
 import (
 	"database/sql"
 	"errors"
+	"fmt"
+	"math"
 	"time"
 )
 
@@ -52,9 +54,13 @@ func (t *Tx) PutLocalHold(h LocalHold) error {
 	if h.KeepRunning {
 		keep = 1
 	}
+	if h.PIDStart > math.MaxInt64 {
+		return fmt.Errorf("process start time %d does not fit", h.PIDStart)
+	}
+	start := int64(h.PIDStart)
 	_, err := t.tx.ExecContext(t.ctx, `INSERT OR REPLACE INTO local_holds (`+localHoldCols+`)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, h.ID, h.Engine, h.Why, h.ActorID, h.AgentID, h.Holder, h.RunID,
-		h.PID, int64(h.PIDStart), h.Command, h.Since.UnixNano(), h.Until.UnixNano(), ended, h.EndReason, h.Project, keep) //nolint:gosec // G115: a process start time fits an int64
+		h.PID, start, h.Command, h.Since.UnixNano(), h.Until.UnixNano(), ended, h.EndReason, h.Project, keep)
 	return err
 }
 
