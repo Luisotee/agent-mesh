@@ -55,7 +55,10 @@ New-Item -ItemType Directory "$root\src" | Out-Null
 tar -xf "$root\src.tar" -C "$root\src"
 Set-Location "$root\src\desktop"
 $env:CSC_IDENTITY_AUTO_DISCOVERY = 'false'
-pnpm install --frozen-lockfile
+# With no terminal (a release run by an agent) pnpm can't ask before it recreates node_modules, and aborts. CI is for
+# the install `pnpm run` may start by itself. The quotes keep PowerShell from splitting the flag at its dot.
+$env:CI = 'true'
+pnpm install --frozen-lockfile '--config.confirmModulesPurge=false'
 if ($LASTEXITCODE -ne 0) { exit 1 }
 pnpm run pack --publish never
 exit $LASTEXITCODE
