@@ -267,7 +267,8 @@ remote_build() {
   while :; do
     rsh "if [ -f ~/$run/rc ]; then echo \"DONE \$(cat ~/$run/rc)\"; elif [ -f ~/$run/pid ] && ! kill -0 \$(cat ~/$run/pid) 2>/dev/null; then echo DEAD; else echo RUNNING; fi; tail -c +$((off + 1)) ~/$run/log" > "$chunk" || { echo "release.sh: lost the connection to $remote (the build goes on there: run the same command to re-attach)" >&2; rm -f "$chunk"; exit 1; }
     state="$(head -1 "$chunk")"
-    tail -n +2 "$chunk" | tee /dev/stderr | wc -c > "$chunk.n"
+    tail -n +2 "$chunk" >&2 # not `tee /dev/stderr`: that reopens a log file from its start and overwrites it
+    tail -n +2 "$chunk" | wc -c > "$chunk.n"
     # tail -n +2 drops the first line, which holds no log bytes: the log's bytes are what is left
     off=$((off + $(cat "$chunk.n")))
     [[ "$state" == RUNNING ]] || break
