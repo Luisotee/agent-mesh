@@ -136,7 +136,7 @@ internal fun ServicesSection(runtime: HostRuntime, canAct: Boolean) {
                 signed.forEach { a ->
                     val rules = access.filter { it.accountId == a.id }
                     val off = mine.filter { it.service !in a.servicesList }
-                    Row(Modifier.fillMaxWidth().padding(start = 16.dp).testTag("service-account-${a.id}"), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp).testTag("service-signed-${a.id}"), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
                             Text(a.name, style = MaterialTheme.typography.bodyMedium)
                             if (a.address.isNotEmpty()) Text(a.address, style = MaterialTheme.typography.bodySmall, color = dim)
@@ -195,15 +195,15 @@ internal fun ServicesSection(runtime: HostRuntime, canAct: Boolean) {
         ServiceAccountDialog(
             runtime, a, access.filter { it.accountId == a.id }, services,
             onChange = { note = it; again++ },
-            onConnect = { connecting = Connecting(a.provider, name = a.name) },
+            onConnect = { connecting = Connecting(a.provider, name = a.name, signedOut = !a.connected) },
             onClose = { open = null },
         )
     }
     leaving?.let { p -> DisconnectServiceDialog(runtime, p, onClose = { leaving = null }) { leaving = null; note = it; again++ } }
 }
 
-/** A sign-in to start: of a service's first account, of the account called [name] again, or of [another] one. */
-private data class Connecting(val provider: String, val name: String = "", val another: Boolean = false)
+/** A sign-in to start: of a service's first account, of the account called [name] again ([signedOut]: its Google client is gone too), or of [another] one. */
+private data class Connecting(val provider: String, val name: String = "", val another: Boolean = false, val signedOut: Boolean = false)
 
 /** One call that waits: all of what it would do, as the host froze it. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -284,7 +284,7 @@ private fun ConnectServiceDialog(runtime: HostRuntime, what: Connecting, onDone:
                     if (provider == "google") {
                         Text(
                             "Google needs a client of a project of your own, free and without billing. " +
-                                if (what.another) "It works only for the account that made it, so this account needs its own." else "Leave both empty to use the one you gave before.",
+                                if (what.another) "It works only for the account that made it, so this account needs its own." else if (what.signedOut) "Signing out dropped the one you gave before." else "Leave both empty to use the one you gave before.",
                             style = small,
                         )
                         TextButton(onClick = { uri.openUri(HOW_TO) }, Modifier.heightIn(min = 44.dp)) { Text("How to make one") }
@@ -310,7 +310,7 @@ private fun ConnectServiceDialog(runtime: HostRuntime, what: Connecting, onDone:
                             uri.openUri(r.second)
                         }
                     },
-                    Modifier.heightIn(min = 44.dp).testTag("service-sign-in"), enabled = !busy && clientId.isBlank() == secret.isBlank() && (!what.another || called.isNotBlank() && (provider != "google" || clientId.isNotBlank())),
+                    Modifier.heightIn(min = 44.dp).testTag("service-sign-in"), enabled = !busy && clientId.isBlank() == secret.isBlank() && (!what.another || called.isNotBlank()) && (!(what.another || what.signedOut) || provider != "google" || clientId.isNotBlank()),
                 ) { Text("Sign in") }
             } else {
                 OutlinedButton(

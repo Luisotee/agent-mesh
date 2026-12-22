@@ -26,7 +26,7 @@ export function ServicesPanel({ host, readOnly }: { host: HostRuntime; readOnly:
   const [error, setError] = useState('')
   const [note, setNote] = useState('')
   const [again, setAgain] = useState(0)
-  const [connecting, setConnecting] = useState<{ provider: string; name?: string; another?: boolean }>()
+  const [connecting, setConnecting] = useState<{ provider: string; name?: string; another?: boolean; signedOut?: boolean }>()
   const [open, setOpen] = useState<string>()
   const [leaving, setLeaving] = useState<string>()
   const reload = () => setAgain((n) => n + 1)
@@ -96,7 +96,7 @@ export function ServicesPanel({ host, readOnly }: { host: HostRuntime; readOnly:
                       const rules = access.filter((x) => x.accountId === a.id)
                       const off = mine.filter((c) => !a.services.includes(c.service))
                       return (
-                        <li key={a.id} className="flex items-start gap-3 py-1.5" data-testid={`service-account-${a.id}`}>
+                        <li key={a.id} className="flex items-start gap-3 py-1.5" data-testid={`service-signed-${a.id}`}>
                           <div className="min-w-0 flex-1">
                             <p><span className="font-medium">{a.name}</span>{a.address && <span className="text-muted-foreground"> {a.address}</span>}</p>
                             {a.broken && <p className="text-destructive">Not working: {a.broken}</p>}
@@ -159,7 +159,7 @@ export function ServicesPanel({ host, readOnly }: { host: HostRuntime; readOnly:
           access={access.filter((x) => x.accountId === shown.id)}
           services={list ?? []}
           onChange={reload}
-          onConnect={() => setConnecting({ provider: shown.provider, name: shown.name })}
+          onConnect={() => setConnecting({ provider: shown.provider, name: shown.name, signedOut: !shown.connected })}
           onClose={() => setOpen(undefined)}
         />
       )}
@@ -212,13 +212,15 @@ function Waiting({ host, q, title, onDone }: { host: HostRuntime; q: ConnectorRe
 }
 
 /** The sign-in: Google first asks for the client of the user's own project; then the browser opens. */
-function ConnectDialog({ host, provider, name: again, another, onClose }: {
+function ConnectDialog({ host, provider, name: again, another, signedOut, onClose }: {
   host: HostRuntime
   provider: string
   /** The account to sign in again. */
   name?: string
   /** One more account beside those there are. */
   another?: boolean
+  /** That account is signed out, which dropped its Google client too. */
+  signedOut?: boolean
   onClose: (account?: string, note?: string) => void
 }) {
   const [called, setCalled] = useState('')
@@ -298,7 +300,7 @@ function ConnectDialog({ host, provider, name: again, another, onClose }: {
               <p className="text-muted-foreground">
                 Google needs a client of a project of your own, free and without billing.{' '}
                 <button type="button" className="underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring" onClick={() => window.desktop?.openExternal(HOWTO)}>How to make one</button>.{' '}
-                {another ? 'It works only for the account that made it, so this account needs its own.' : 'Leave both empty to use the one you gave before.'}
+                {another ? 'It works only for the account that made it, so this account needs its own.' : signedOut ? 'Signing out dropped the one you gave before.' : 'Leave both empty to use the one you gave before.'}
               </p>
               <Field label="Client ID"><Input value={clientId} onChange={(e) => setClientId(e.target.value)} placeholder="….apps.googleusercontent.com" /></Field>
               <Field label="Client secret"><Input type="password" autoComplete="off" value={secret} onChange={(e) => setSecret(e.target.value)} /></Field>
@@ -318,7 +320,7 @@ function ConnectDialog({ host, provider, name: again, another, onClose }: {
           {error && <p role="alert" className="text-destructive">{error}</p>}
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => onClose()}>{login ? 'Close' : 'Cancel'}</Button>
-            {login ? <Button type="submit" disabled={busy || !back.trim()}>Finish</Button> : <Button type="submit" disabled={busy || (clientId.trim() === '') !== (secret.trim() === '') || (another && (!called.trim() || (provider === 'google' && !clientId.trim())))}>Sign in</Button>}
+            {login ? <Button type="submit" disabled={busy || !back.trim()}>Finish</Button> : <Button type="submit" disabled={busy || (clientId.trim() === '') !== (secret.trim() === '') || (another && !called.trim()) || ((another || signedOut) && provider === 'google' && !clientId.trim())}>Sign in</Button>}
           </div>
         </form>
       </DialogContent>

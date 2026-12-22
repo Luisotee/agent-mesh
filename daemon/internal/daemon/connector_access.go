@@ -221,8 +221,12 @@ func accountWorks(s connectors.Service, a *v1.ConnectorAccount) error {
 	if a.Broken == "" && a.Connected {
 		return nil
 	}
-	return failedPrecondition("%s as %s: %s: the user connects it again (`mesh connector connect %s --name %s`). No other account was tried",
-		s.Title, connectedAs(a.Name, a.Address), strings.TrimSuffix(orDefault(a.Broken, signedOut), ": connect it again"), a.Provider, a.Name)
+	how := a.Provider + " --name " + a.Name
+	if !a.Connected && a.Provider == connectors.Google { // signing out dropped the client too
+		how += " --client-file <Google's JSON>"
+	}
+	return failedPrecondition("%s as %s: %s: the user connects it again (`mesh connector connect %s`). No other account was tried",
+		s.Title, connectedAs(a.Name, a.Address), strings.TrimSuffix(orDefault(a.Broken, signedOut), ": connect it again"), how)
 }
 
 // findAccount is the account a user's command means: its id, name or address, or its provider while that has one.

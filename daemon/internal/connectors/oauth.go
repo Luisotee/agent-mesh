@@ -34,6 +34,15 @@ func (g *Grant) String() string { return "[sign-in of " + g.Provider + "]" }
 // ErrSignedOut is a sign-in the service no longer accepts: the user withdrew it or it lapsed.
 var ErrSignedOut = errors.New("the sign-in was withdrawn or has lapsed")
 
+// SignedOut is ErrSignedOut with whose sign-in it was.
+type SignedOut struct{ Account string }
+
+func (e *SignedOut) Error() string {
+	return e.Account + ": its sign-in was withdrawn or has lapsed: the user connects it again. No other account was tried"
+}
+
+func (e *SignedOut) Unwrap() error { return ErrSignedOut }
+
 type provider struct {
 	authURL, tokenURL, registerURL, revokeURL string
 	scopes                                    []string

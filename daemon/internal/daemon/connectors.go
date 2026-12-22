@@ -902,7 +902,7 @@ func (d *Daemon) connectorTokens(id string) connectors.Tokens {
 			return "", err
 		}
 		if row.Broken != "" {
-			return "", connectors.ErrSignedOut
+			return "", &connectors.SignedOut{Account: connectedAs(row.Name, row.Account)}
 		}
 		if g.AccessToken != stale && g.Fresh(d.now()) {
 			return g.AccessToken, nil
@@ -912,6 +912,7 @@ func (d *Daemon) connectorTokens(id string) connectors.Tokens {
 		if err := g.Refresh(ctx); err != nil {
 			if errors.Is(err, connectors.ErrSignedOut) {
 				d.connectorBroke(ctx, row)
+				return "", &connectors.SignedOut{Account: connectedAs(row.Name, row.Account)}
 			}
 			return "", err
 		}

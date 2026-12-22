@@ -207,7 +207,11 @@ func renderConnectors(m proto.Message, w io.Writer) {
 	for _, a := range r.Accounts {
 		fmt.Fprintf(w, "  %s  %s, %s%s\n", a.Name, orDash(a.Address), a.Provider, rights(a.Services, a.ReadOnly, a.SendMail, false))
 		if a.Broken != "" {
-			fmt.Fprintf(w, "    NOT WORKING: %s (`mesh connector connect %s --name %s`, the user)\n", a.Broken, a.Provider, a.Name)
+			how := a.Provider + " --name " + a.Name
+			if !a.Connected && a.Provider == "google" { // signing out dropped the client too
+				how += " --client-file <Google's JSON>"
+			}
+			fmt.Fprintf(w, "    NOT WORKING: %s (`mesh connector connect %s`, the user)\n", a.Broken, how)
 		}
 		var mine []*v1.ConnectorAccess
 		for _, x := range r.Access {
