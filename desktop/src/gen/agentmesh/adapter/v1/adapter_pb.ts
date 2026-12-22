@@ -248,7 +248,8 @@ export type LeanLaunch = Message<"agentmesh.adapter.v1.LeanLaunch"> & {
   /**
    * A file of the MCP servers to load (Claude's `--mcp-config` format); only these load (`--strict-mcp-config`),
    * and claude.ai's connectors are off, unless the launch loads connectors (`connectors_all`,
-   * `denied_connectors`): the file is then added to the user's own config. Empty: the CLI loads every server the user's config has.
+   * `denied_connectors`): the file is then added to the user's own config. Empty: the CLI loads every server the
+   * user's config has.
    *
    * @generated from field: string mcp_config_path = 5;
    */
@@ -281,7 +282,8 @@ export type LeanLaunch = Message<"agentmesh.adapter.v1.LeanLaunch"> & {
   /**
    * The launch loads every claude.ai connector the account has (it named `claude.ai`, `mcp_all`, or a full
    * non-lean/inherit load): with `mcp_config_path` set the adapter then leaves claude.ai connectors on and
-   * passes the file without `--strict-mcp-config`, which would drop them. False while a subset is named (`denied_connectors` governs).
+   * passes the file without `--strict-mcp-config`, which would drop them. False while a named subset leaves a
+   * known connector out (`denied_connectors` governs).
    *
    * @generated from field: bool connectors_all = 9;
    */

@@ -312,8 +312,8 @@ func (d *Daemon) leanLaunch(ctx context.Context, a *v1.Agent, env map[string]str
 		lean.ConnectorsAll = len(lean.DeniedConnectors) == 0 // it named every known one: nothing to deny
 	}
 	// An MCP file is strict, and turns claude.ai connectors off, unless the adapter is told they load beside it:
-	// every connector when `mcp_all` or an `inherit` load named none (a named subset above governs through its
-	// denials).
+	// every connector when `mcp_all` or an `inherit` load named none (named ones are settled above, by what they
+	// leave to deny).
 	if a.McpAll {
 		lean.ConnectorsAll = true
 	} else if len(a.McpConnectors) == 0 {
