@@ -3041,6 +3041,9 @@ message LocalHold {
   string about = 16;
   // The project a device hold names for `local.order` ("" when none).
   string project = 17;
+  // A reservation (`mesh local-hold --keep-running`): the engine keeps running for its owner while everyone else
+  // is kept off it. Ends at `until` like any hold, renewed by its owner.
+  bool keep_running = 18;
 }
 
 message UpdateDaemonRequest {
@@ -5705,6 +5708,10 @@ message HoldLocalEngineRequest {
   // `local.order` ranks it like that project's runs. Empty: the user's own hold, which never yields. An agent may not
   // set it (its run ranks it).
   string project = 12;
+  // Keep the engine running and serving this hold's owner (a reservation) instead of stopping it: everyone else
+  // is kept off it as under a hold, the owner's agents, calls and outside programs may use it, and no process is
+  // needed (`pid` is not required). One owner at a time per engine: another owner's active reservation is refused.
+  bool keep_running = 13;
 }
 
 message HoldLocalEngineResponse {

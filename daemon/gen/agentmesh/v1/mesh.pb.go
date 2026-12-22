@@ -967,7 +967,10 @@ type LocalHold struct {
 	// The line every refusal and `mesh brief` shows for it.
 	About string `protobuf:"bytes,16,opt,name=about,proto3" json:"about,omitempty"`
 	// The project a device hold names for `local.order` ("" when none).
-	Project       string `protobuf:"bytes,17,opt,name=project,proto3" json:"project,omitempty"`
+	Project string `protobuf:"bytes,17,opt,name=project,proto3" json:"project,omitempty"`
+	// A reservation (`mesh local-hold --keep-running`): the engine keeps running for its owner while everyone else
+	// is kept off it. Ends at `until` like any hold, renewed by its owner.
+	KeepRunning   bool `protobuf:"varint,18,opt,name=keep_running,json=keepRunning,proto3" json:"keep_running,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1112,6 +1115,13 @@ func (x *LocalHold) GetProject() string {
 		return x.Project
 	}
 	return ""
+}
+
+func (x *LocalHold) GetKeepRunning() bool {
+	if x != nil {
+		return x.KeepRunning
+	}
+	return false
 }
 
 type UpdateDaemonRequest struct {
@@ -19237,7 +19247,11 @@ type HoldLocalEngineRequest struct {
 	// The project a hold made with the device token is for (a folder name, a path or a group of `projects.groups`):
 	// `local.order` ranks it like that project's runs. Empty: the user's own hold, which never yields. An agent may not
 	// set it (its run ranks it).
-	Project       string `protobuf:"bytes,12,opt,name=project,proto3" json:"project,omitempty"`
+	Project string `protobuf:"bytes,12,opt,name=project,proto3" json:"project,omitempty"`
+	// Keep the engine running and serving this hold's owner (a reservation) instead of stopping it: everyone else
+	// is kept off it as under a hold, the owner's agents, calls and outside programs may use it, and no process is
+	// needed (`pid` is not required). One owner at a time per engine: another owner's active reservation is refused.
+	KeepRunning   bool `protobuf:"varint,13,opt,name=keep_running,json=keepRunning,proto3" json:"keep_running,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -19354,6 +19368,13 @@ func (x *HoldLocalEngineRequest) GetProject() string {
 		return x.Project
 	}
 	return ""
+}
+
+func (x *HoldLocalEngineRequest) GetKeepRunning() bool {
+	if x != nil {
+		return x.KeepRunning
+	}
+	return false
 }
 
 type HoldLocalEngineResponse struct {
@@ -19596,7 +19617,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"idleAgents\x12&\n" +
 	"\x0fcalls_in_flight\x18\f \x01(\x05R\rcallsInFlight\x12-\n" +
 	"\x05holds\x18\r \x03(\v2\x17.agentmesh.v1.LocalHoldR\x05holds\x12\x19\n" +
-	"\bkept_for\x18\x0e \x01(\tR\akeptFor\"\x9f\x04\n" +
+	"\bkept_for\x18\x0e \x01(\tR\akeptFor\"\xc2\x04\n" +
 	"\tLocalHold\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06engine\x18\x02 \x01(\tR\x06engine\x12\x10\n" +
@@ -19617,7 +19638,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\n" +
 	"end_reason\x18\x0f \x01(\tR\tendReason\x12\x14\n" +
 	"\x05about\x18\x10 \x01(\tR\x05about\x12\x18\n" +
-	"\aproject\x18\x11 \x01(\tR\aprojectJ\x04\b\v\x10\fR\apending\"p\n" +
+	"\aproject\x18\x11 \x01(\tR\aproject\x12!\n" +
+	"\fkeep_running\x18\x12 \x01(\bR\vkeepRunningJ\x04\b\v\x10\fR\apending\"p\n" +
 	"\x13UpdateDaemonRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
 	"\x05check\x18\x02 \x01(\bR\x05check\x12\x14\n" +
@@ -20962,7 +20984,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	" \x01(\x03R\foutputTokens\x12\x19\n" +
 	"\bcost_usd\x18\v \x01(\x01R\acostUsd\x12\x1f\n" +
 	"\vduration_ms\x18\f \x01(\x03R\n" +
-	"durationMs\"\xdd\x02\n" +
+	"durationMs\"\x80\x03\n" +
 	"\x16HoldLocalEngineRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x16\n" +
 	"\x06engine\x18\x02 \x01(\tR\x06engine\x12\x10\n" +
@@ -20977,7 +20999,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\atell_me\x18\n" +
 	" \x01(\bR\x06tellMe\x12\x14\n" +
 	"\x05renew\x18\v \x01(\tR\x05renew\x12\x18\n" +
-	"\aproject\x18\f \x01(\tR\aproject\"\xbf\x01\n" +
+	"\aproject\x18\f \x01(\tR\aproject\x12!\n" +
+	"\fkeep_running\x18\r \x01(\bR\vkeepRunning\"\xbf\x01\n" +
 	"\x17HoldLocalEngineResponse\x121\n" +
 	"\x06engine\x18\x01 \x01(\v2\x19.agentmesh.v1.LocalEngineR\x06engine\x12+\n" +
 	"\x04hold\x18\x02 \x01(\v2\x17.agentmesh.v1.LocalHoldR\x04hold\x12\x18\n" +

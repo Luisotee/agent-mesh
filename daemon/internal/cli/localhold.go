@@ -46,6 +46,7 @@ func LocalHold(env Env, args []string) int {
 	tellMe := fs.Bool("tell-me", false, "with --check, an agent is told when the engine is free of holds")
 	project := fs.String("project", "", "the project this hold is for (a folder name, a path or a project group): `local.order` ranks it like that project's runs, and it waits its turn behind a higher-ranked run using the engines, retrying until --wait; for the user's own programs (the device token), not agents")
 	renew := fs.String("renew", "", "start this hold's TTL again (its holder only)")
+	keep := fs.Bool("keep-running", false, "reserve the engine for this hold's run (or --project) instead of stopping it: it keeps running for them, everyone else is kept off it until the hold ends; no command or --pid needed")
 	format := fs.String("format", "text", "text or json")
 	fs.Usage = func() {
 		fmt.Fprintln(fs.Output(), "usage: mesh local-hold --engine <name> --why <what for> -- <command> [args]\n"+
@@ -53,6 +54,7 @@ func LocalHold(env Env, args []string) int {
 			"       mesh local-hold --engine <name> --project <project> --why <what for> -- <command>   (ranked by `local.order` as that project)\n"+
 			"       mesh local-hold --engine <name> --check [--tell-me] [--project <project>]\n"+
 			"       mesh local-hold --engine <name> --renew <hold> [--ttl 12h]\n"+
+			"       mesh local-hold --engine <name> --keep-running --why <what for> [--ttl 2h]   (a reservation: the engine keeps running for you)\n"+
 			"Holds a local engine for a job that needs its GPU: once its turns and calls in flight end, the engine is stopped and\n"+
 			"kept stopped until the hold ends, which it does when the command (or the --pid process) exits, its agent stops,\n"+
 			"or the TTL runs out. Agents waiting for the engine are told when it is free.")
@@ -66,7 +68,7 @@ func LocalHold(env Env, args []string) int {
 		return ExitUsage
 	}
 	forms := 0
-	for _, on := range []bool{len(rest) > 0, *pid > 0, *check, *renew != ""} {
+	for _, on := range []bool{len(rest) > 0, *pid > 0, *check, *renew != "", *keep} {
 		if on {
 			forms++
 		}
@@ -85,7 +87,7 @@ func LocalHold(env Env, args []string) int {
 		return ExitError
 	}
 	req := &v1.HoldLocalEngineRequest{Meta: &v1.RequestMeta{MutationId: uuid.NewString()}, Engine: *engine, Why: *why,
-		TtlSeconds: int32(ttl.Seconds()), Check: *check, TellMe: *tellMe, Renew: *renew, Project: projectArg(*project)}
+		TtlSeconds: int32(ttl.Seconds()), Check: *check, TellMe: *tellMe, Renew: *renew, Project: projectArg(*project), KeepRunning: *keep}
 	switch {
 	case *wait < 0:
 		req.WaitSeconds = -1

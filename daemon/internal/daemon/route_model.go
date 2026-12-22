@@ -492,7 +492,7 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 			return "left to a patient run waiting for this engine's slot"
 		}
 		if d.isLocal(c.CLI, c.ID) {
-			if why := d.localKeptFor(r, runID); why != "" {
+			if why := d.localKeptOff(r, runID, ""); why != "" {
 				return why
 			}
 		}

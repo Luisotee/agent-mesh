@@ -96,6 +96,15 @@ type localEngineRT struct {
 	counter    int64
 	hasCounter bool
 	stopDone   chan struct{} // a stop command runs; closed when it ends (a wake waits for it)
+
+	// What the engine itself said at the last probe, and how much of it was the mesh's own (busyRequests is how
+	// many requests it serves, mine the agents in a turn and calls in flight the daemon had then): a growth of the
+	// counter, or busy requests, with nothing of ours at both readings is someone outside the mesh using it, and
+	// outsideUntil keeps that true for `local.order_release` after the last sight (a script sends requests in gaps).
+	busyRequests  int
+	mineAtRead    int
+	engHasCounter bool
+	outsideUntil  time.Time
 }
 
 type localFound struct {
@@ -112,6 +121,7 @@ type localRuntime struct {
 	off        map[string]bool
 	held       map[string]string    // engine → its GPU hold's line (localhold.go); held engines are in off too
 	heldUntil  map[string]time.Time // engine → when its GPU hold ends (its latest active hold); a patient pick waits for it
+	reserved   map[string]string    // engine → the line of its keep-running hold (a reservation); its owner may use it
 	found      []localFound
 	lastDetect time.Time
 	synced     bool
@@ -143,6 +153,10 @@ type localView struct {
 	// held: the line of a GPU hold that keeps it off, or of one waiting for its turns to end (localhold.go).
 	held  string
 	drain bool // a hold waits for its turns: no new pick, call or wake
+	// outside: something outside the mesh used it lately (its own reading, not the daemon's agents or calls).
+	outside bool
+	// reserved: a keep-running hold (a reservation) is active: its owner may use the engine and others are kept off.
+	reserved bool
 	// heldUntil: when the GPU hold on the engine ends (zero: none). A patient pick waits for it (localWaitable); it is
 	// never woken before then.
 	heldUntil time.Time
@@ -207,6 +221,7 @@ func (d *Daemon) syncLocal(r store.Reader) (turnedOff, turnedOn, gone []string) 
 	defer lr.mu.Unlock()
 	lr.held = held
 	lr.heldUntil = heldUntil
+	lr.reserved = d.reservedEngines(r) // keep-running holds: no engine off, but its owner alone may use it
 	if lr.engines == nil {
 		lr.engines = map[string]*localEngineRT{}
 	}
@@ -285,7 +300,7 @@ func (d *Daemon) localViews() []localView {
 		loading := !e.up && e.why == localLoadingWhy && !e.loadingSince.IsZero() && now.Sub(e.loadingSince) < localWakeTimeout
 		out = append(out, localView{name: name, spec: e.spec, models: models, slots: e.slots, up: e.up, probed: e.probed,
 			off: lr.off[name], waking: e.waking != nil, stopping: e.stopDone != nil, why: e.why, failed: e.failed, loading: loading,
-			held: lr.held[name], heldUntil: lr.heldUntil[name]})
+			held: lr.held[name], heldUntil: lr.heldUntil[name], outside: now.Before(e.outsideUntil), reserved: lr.reserved[name] != ""})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].name < out[j].name })
 	for i := range out {
@@ -352,6 +367,13 @@ func localSpecOf(v localView, model string) settings.CatalogLocal {
 // conversation stays on this machine (localKeepsHost) the first loopback engine that serves it and is not off,
 // asleep or not (the caller wakes it). An error says why there is none.
 func (d *Daemon) localEngineFor(r store.Reader, a *v1.Agent, model string) (settings.CatalogLocal, localView, error) {
+	if a != nil {
+		// The last word for a named local model: another run's reservation keeps it off (a default pick
+		// skipped it already, localKeptOff).
+		if why := d.localReservedFor(r, a.RunId, a.Repo); why != "" {
+			return settings.CatalogLocal{}, localView{}, errors.New(why)
+		}
+	}
 	if a == nil || !d.localKeepsHost(r, a) {
 		spec, v, ok := d.localSpec(model)
 		if !ok {
@@ -455,7 +477,17 @@ func (d *Daemon) localBusy(r store.Reader, v localView, except string) int {
 // localBusyAs is localBusy; for a patient asker an idle agent of a run that is not on the patient pace does not count
 // (its slot is free for the patient run, and `slotPass` moves that agent off when the engine is over its slots).
 func (d *Daemon) localBusyAs(r store.Reader, v localView, except string, patient bool) int {
-	return d.localAgentsBusyAs(r, v, except, patient) + d.localCalls(v.name)
+	return d.localAgentsBusyAs(r, v, except, patient) + d.localCalls(v.name) + outsideBusy(v)
+}
+
+// outsideBusy is one request's worth of busy when something outside the mesh used the engine lately and no
+// reservation gives it to a project (then the outside use is presumed the owner's own program). An engine that
+// reports nothing, or whose reading is old, is free.
+func outsideBusy(v localView) int {
+	if v.outside && !v.reserved {
+		return 1
+	}
+	return 0
 }
 
 // localAgentsBusy counts the agents alone on an engine (localBusy without its one-shot calls).
@@ -634,19 +666,36 @@ func (d *Daemon) localProbePass(ctx context.Context) {
 			}
 			continue
 		}
-		if v.off || len(v.spec.Stop) == 0 || len(v.spec.Start) == 0 || idle <= 0 {
-			continue
-		}
+		// The engine's own reading, kept for the picks: how many requests it serves, and how many of the mesh's
+		// own were in flight beside it (an agent's turn, a pending compaction, a one-shot call).
 		busy, counter, hasCounter := readEngineActivity(ctx, v.spec)
+		mine := d.localCalls(v.name)
+		for _, a := range agents {
+			if d.isLocal(a.Kind, a.Model) && (localTurnInFlight(a) || a.PendingCompaction != nil) {
+				if _, ok := v.models[localServedID(a.Model)]; ok {
+					mine++
+				}
+			}
+		}
 		d.rt.local.mu.Lock()
 		e := d.rt.local.engines[v.name]
 		if e != nil {
-			if busy || inTurn || (hasCounter && (!e.hasCounter || counter != e.counter)) {
+			grew := hasCounter && e.engHasCounter && counter > e.counter
+			// Nothing of ours at this reading or the last, and the engine says it served something: someone
+			// outside the mesh. A wrong busy is bounded by the linger and by the engine going idle, and only
+			// ever skips a new pick or call, never holds or moves an agent.
+			if mine == 0 && e.mineAtRead == 0 && (busy > 0 || grew) {
+				e.outsideUntil = now.Add(d.orderRelease(r))
+			}
+			if busy > 0 || inTurn || grew {
 				e.lastActive = now
 			}
-			e.counter, e.hasCounter = counter, hasCounter
+			e.counter, e.hasCounter, e.busyRequests, e.mineAtRead = counter, hasCounter, busy, mine
 		}
 		d.rt.local.mu.Unlock()
+		if v.off || len(v.spec.Stop) == 0 || len(v.spec.Start) == 0 || idle <= 0 {
+			continue
+		}
 		d.stopEngine(v.name, fmt.Sprintf("no request for %d min (`local.idle_stop`)", idle), time.Duration(idle)*time.Minute)
 	}
 	d.detectLocal(ctx, r)
@@ -898,7 +947,7 @@ func discoverEngine(ctx context.Context, spec settings.LocalEngine) (map[string]
 // readEngineActivity reads whether an engine is serving now and a counter that moves with each request: Basalt's
 // `/metrics` (`live.state`, `totals.requests`), else llama-server's `/slots` (`is_processing`, the highest task id).
 // An engine with neither reads as idle with no counter: only the daemon's own agents then keep it awake.
-func readEngineActivity(ctx context.Context, spec settings.LocalEngine) (busy bool, counter int64, ok bool) {
+func readEngineActivity(ctx context.Context, spec settings.LocalEngine) (busy int, counter int64, ok bool) {
 	if code, body, err := localGet(ctx, spec.Root()+"/metrics", localProbeTimeout); err == nil && code == http.StatusOK {
 		var m struct {
 			Live *struct {
@@ -909,7 +958,10 @@ func readEngineActivity(ctx context.Context, spec settings.LocalEngine) (busy bo
 			} `json:"totals"`
 		}
 		if json.Unmarshal(body, &m) == nil && m.Live != nil && m.Totals != nil {
-			return m.Live.State != "" && m.Live.State != "idle", m.Totals.Requests, true
+			if m.Live.State != "" && m.Live.State != "idle" {
+				busy = 1 // a word, not a count: at least one request is being served
+			}
+			return busy, m.Totals.Requests, true
 		}
 	}
 	if code, body, err := localGet(ctx, spec.Root()+"/slots", localProbeTimeout); err == nil && code == http.StatusOK {
@@ -919,13 +971,15 @@ func readEngineActivity(ctx context.Context, spec settings.LocalEngine) (busy bo
 		}
 		if json.Unmarshal(body, &slots) == nil && len(slots) > 0 {
 			for _, s := range slots {
-				busy = busy || s.IsProcessing
+				if s.IsProcessing {
+					busy++
+				}
 				counter = max(counter, s.IDTask)
 			}
 			return busy, counter, true
 		}
 	}
-	return false, 0, false
+	return 0, 0, false
 }
 
 // startWake starts an engine (its `start` command, then a wait for its model to load) unless one start is already

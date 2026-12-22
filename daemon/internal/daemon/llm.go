@@ -83,7 +83,7 @@ func (d *Daemon) claimLocalCall(r store.Reader, engine string) (release func(), 
 	if !found || view.off || view.drain {
 		return nil, false
 	}
-	agents := d.localAgentsBusy(r, view)
+	agents := d.localAgentsBusy(r, view) + outsideBusy(view)
 	l := &d.rt.llm
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -342,7 +342,7 @@ func (d *Daemon) oneShotQuota(r store.Reader, c *llmCall, kind, model, effort st
 		return "held or at its limit"
 	}
 	if d.isLocal(kind, model) {
-		return d.localKeptFor(r, c.runID) // `local.order`: a run before this one is using the local engines
+		return d.localKeptOff(r, c.runID, c.repo) // `local.order`, a reservation, or `local.skip`
 	}
 	if until, _, err := d.modelHoldFor(r, kind, "", model, d.now()); err != nil || !until.IsZero() {
 		return "held on its default login (one-shot calls use each CLI's default login)"

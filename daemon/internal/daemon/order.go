@@ -48,6 +48,17 @@ func (d *Daemon) localOrder(r store.Reader) []string {
 	return out
 }
 
+// orderRelease is `local.order_release` (orderDefaultRelease when it can't be read): how long a run that comes
+// first keeps the engines after its last use, and how long an engine's outside use lingers (localengines.go).
+func (d *Daemon) orderRelease(r store.Reader) time.Duration {
+	if v, err := d.Setting(r, "local.order_release"); err == nil {
+		if f, ok := v.(float64); ok && f >= 0 {
+			return time.Duration(f * float64(time.Minute))
+		}
+	}
+	return orderDefaultRelease
+}
+
 // orderMatches reports whether an entry of `local.order` names a run: its id, its root's repo (the folder name or
 // the absolute path), or a super project the root sits in (the project's own scratch folder, or one of its repos).
 func (d *Daemon) orderMatches(r store.Reader, entry, runID, repo string) bool {
@@ -130,12 +141,7 @@ func (d *Daemon) readOrder(r store.Reader) *orderSnap {
 		return nil
 	}
 	now := d.now()
-	release := orderDefaultRelease
-	if v, err := d.Setting(r, "local.order_release"); err == nil {
-		if f, ok := v.(float64); ok && f >= 0 {
-			release = time.Duration(f * float64(time.Minute))
-		}
-	}
+	release := d.orderRelease(r)
 	s := &orderSnap{n: len(order), rank: map[string]int{}, usesLocal: map[string]bool{}, holderRank: -1}
 	repos := map[string]string{}
 	for _, a := range agents {

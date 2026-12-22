@@ -16,20 +16,24 @@ type LocalHold struct {
 	Command                         string
 	Since, Until, EndedAt           time.Time
 	EndReason                       string
+	// KeepRunning: a reservation, which keeps the engine running for its owner instead of stopping it.
+	KeepRunning bool
 }
 
 // Active reports whether the hold has not ended.
 func (h LocalHold) Active() bool { return h.EndedAt.IsZero() }
 
-const localHoldCols = `id, engine, why, actor_id, agent_id, holder, run_id, pid, pid_start, command, since, until, ended_at, end_reason, project`
+const localHoldCols = `id, engine, why, actor_id, agent_id, holder, run_id, pid, pid_start, command, since, until, ended_at, end_reason, project, keep_running`
 
 func scanLocalHold(s interface{ Scan(...any) error }) (LocalHold, error) {
 	var h LocalHold
 	var pidStart, since, until, ended int64
+	var keep int
 	if err := s.Scan(&h.ID, &h.Engine, &h.Why, &h.ActorID, &h.AgentID, &h.Holder, &h.RunID, &h.PID, &pidStart, &h.Command,
-		&since, &until, &ended, &h.EndReason, &h.Project); err != nil {
+		&since, &until, &ended, &h.EndReason, &h.Project, &keep); err != nil {
 		return h, err
 	}
+	h.KeepRunning = keep != 0
 	h.PIDStart = uint64(pidStart) //nolint:gosec // G115: a start time stored from a uint64, read back as one
 	h.Since, h.Until = time.Unix(0, since), time.Unix(0, until)
 	if ended != 0 {
@@ -44,9 +48,13 @@ func (t *Tx) PutLocalHold(h LocalHold) error {
 	if !h.EndedAt.IsZero() {
 		ended = h.EndedAt.UnixNano()
 	}
+	keep := 0
+	if h.KeepRunning {
+		keep = 1
+	}
 	_, err := t.tx.ExecContext(t.ctx, `INSERT OR REPLACE INTO local_holds (`+localHoldCols+`)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, h.ID, h.Engine, h.Why, h.ActorID, h.AgentID, h.Holder, h.RunID,
-		h.PID, int64(h.PIDStart), h.Command, h.Since.UnixNano(), h.Until.UnixNano(), ended, h.EndReason, h.Project) //nolint:gosec // G115: a process start time fits an int64
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, h.ID, h.Engine, h.Why, h.ActorID, h.AgentID, h.Holder, h.RunID,
+		h.PID, int64(h.PIDStart), h.Command, h.Since.UnixNano(), h.Until.UnixNano(), ended, h.EndReason, h.Project, keep) //nolint:gosec // G115: a process start time fits an int64
 	return err
 }
 
