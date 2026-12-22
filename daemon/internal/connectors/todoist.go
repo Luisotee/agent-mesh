@@ -216,6 +216,9 @@ func (p *preview) todoist(tool string, args map[string]any) error {
 			}
 		}
 	}
+	if tool == "delete-object" && slices.Contains([]string{"task", "section", "project", "folder"}, of) {
+		p.b.WriteString("\nWhat is inside it (subtasks, tasks, sections, comments) is deleted too, and may not be shown here.\n")
+	}
 	if len(refs) > todoistMax {
 		return fmt.Errorf("it names %d things, more than the user can be shown at once (%d): split it", len(refs), todoistMax)
 	}
