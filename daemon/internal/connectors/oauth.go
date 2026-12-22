@@ -38,6 +38,8 @@ type provider struct {
 	authURL, tokenURL, registerURL, revokeURL string
 	scopes                                    []string
 	params                                    []oauth2.AuthCodeOption
+	// basic is a service that takes the client's id and secret in the Authorization header, its own registration's way.
+	basic bool
 }
 
 func providerOf(name string) (provider, error) {
@@ -59,14 +61,18 @@ func providerOf(name string) (provider, error) {
 		// `resource` (RFC 8707) names the MCP server the token is for.
 		return provider{authURL: "https://todoist.com/oauth/authorize", tokenURL: "https://todoist.com/oauth/access_token",
 			registerURL: "https://todoist.com/oauth/register", revokeURL: "https://todoist.com/api/v1/revoke", scopes: []string{"data:read_write"},
-			params: []oauth2.AuthCodeOption{oauth2.SetAuthURLParam("resource", "https://ai.todoist.net/mcp")}}, nil
+			params: []oauth2.AuthCodeOption{oauth2.SetAuthURLParam("resource", "https://ai.todoist.net/mcp")}, basic: true}, nil
 	}
 	return provider{}, fmt.Errorf("no account %q: google or todoist", name)
 }
 
 func (p provider) config(clientID, clientSecret, redirect string) *oauth2.Config {
+	style := oauth2.AuthStyleInParams
+	if p.basic {
+		style = oauth2.AuthStyleInHeader
+	}
 	return &oauth2.Config{ClientID: clientID, ClientSecret: clientSecret, RedirectURL: redirect, Scopes: p.scopes,
-		Endpoint: oauth2.Endpoint{AuthURL: p.authURL, TokenURL: p.tokenURL, AuthStyle: oauth2.AuthStyleInParams}}
+		Endpoint: oauth2.Endpoint{AuthURL: p.authURL, TokenURL: p.tokenURL, AuthStyle: style}}
 }
 
 // authClient makes the sign-in calls: no redirect is followed, so a token never goes to another address.
@@ -89,10 +95,9 @@ func Start(ctx context.Context, name, clientID, clientSecret, redirect string) (
 		return nil, err
 	}
 	if p.registerURL != "" {
-		if clientID, err = register(ctx, p, redirect); err != nil {
+		if clientID, clientSecret, err = register(ctx, p, redirect); err != nil {
 			return nil, err
 		}
-		clientSecret = ""
 	}
 	s := &SignIn{state: oauth2.GenerateVerifier(), verifier: oauth2.GenerateVerifier(), redirect: redirect,
 		client: Grant{Provider: name, ClientID: clientID, ClientSecret: clientSecret}}
@@ -100,28 +105,30 @@ func Start(ctx context.Context, name, clientID, clientSecret, redirect string) (
 	return s, nil
 }
 
-// register makes a public client at a service that offers it (RFC 7591).
-func register(ctx context.Context, p provider, redirect string) (string, error) {
+// register makes a client at a service that offers it (RFC 7591). It has a secret, since Todoist withdraws a sign-in
+// only for a client that has one.
+func register(ctx context.Context, p provider, redirect string) (id, secret string, err error) {
 	body, _ := json.Marshal(map[string]any{"client_name": "agent-mesh", "client_uri": "https://github.com/Luisotee/agent-mesh",
 		"redirect_uris": []string{redirect}, "grant_types": []string{"authorization_code", "refresh_token"},
-		"response_types": []string{"code"}, "token_endpoint_auth_method": "none", "scope": strings.Join(p.scopes, " ")})
+		"response_types": []string{"code"}, "token_endpoint_auth_method": "client_secret_basic", "scope": strings.Join(p.scopes, " ")})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.registerURL, bytes.NewReader(body))
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	res, err := authClient.Do(req)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	defer res.Body.Close()
 	var out struct {
-		ClientID string `json:"client_id"`
+		ClientID     string `json:"client_id"`
+		ClientSecret string `json:"client_secret"`
 	}
-	if err := json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&out); err != nil || out.ClientID == "" {
-		return "", fmt.Errorf("the service did not register agent-mesh as a client (HTTP %d)", res.StatusCode)
+	if err := json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&out); err != nil || out.ClientID == "" || out.ClientSecret == "" {
+		return "", "", fmt.Errorf("the service did not register agent-mesh as a client (HTTP %d)", res.StatusCode)
 	}
-	return out.ClientID, nil
+	return out.ClientID, out.ClientSecret, nil
 }
 
 // Finish exchanges what the browser came back with for the sign-in. back is the whole address it ended on.
@@ -212,13 +219,20 @@ func (g *Grant) Revoke(ctx context.Context) error {
 		return err
 	}
 	token := g.RefreshToken
-	if token == "" {
+	if token == "" || p.basic { // Todoist withdraws an access token only, and one that still works
+		if p.basic && !g.Fresh(time.Now()) {
+			if err := g.Refresh(ctx); err != nil {
+				return err
+			}
+		}
 		token = g.AccessToken
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.revokeURL,
-		strings.NewReader(url.Values{"token": {token}, "client_id": {g.ClientID}}.Encode()))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, p.revokeURL, strings.NewReader(url.Values{"token": {token}}.Encode()))
 	if err != nil {
 		return err
+	}
+	if p.basic {
+		req.SetBasicAuth(url.QueryEscape(g.ClientID), url.QueryEscape(g.ClientSecret))
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	res, err := authClient.Do(req)
