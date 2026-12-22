@@ -103,7 +103,7 @@ func (d *Daemon) handOver(ctx context.Context, actor *v1.Actor, planner *v1.Agen
 	}
 	exec, err := d.spawnSuccessor(ctx, planner, &v1.SpawnAgentRequest{Meta: m.Meta, Slug: slug, Kind: m.Kind, Tier: m.Tier,
 		Model: m.Model, Effort: m.Effort, Base: planner.BaseCommit, Task: task, Why: m.Why, Reviews: m.Reviews, Risk: risk,
-		Security: m.Security || planner.Security, Ui: m.Ui})
+		Security: m.Security || planner.Security, Ui: m.Ui}, false)
 	if err != nil {
 		return nil, err
 	}
@@ -399,10 +399,12 @@ type successorCtxKey struct{}
 // spawnSuccessor starts the successor worker every hand-over path spawns: a new worker in the predecessor's run
 // and repo, as req says (its base and first task). Which tier, model or effort it runs on is the spawn's own pick
 // when none is named.
-func (d *Daemon) spawnSuccessor(ctx context.Context, pred *v1.Agent, req *v1.SpawnAgentRequest) (*v1.Agent, error) {
+func (d *Daemon) spawnSuccessor(ctx context.Context, pred *v1.Agent, req *v1.SpawnAgentRequest, inheritTabs bool) (*v1.Agent, error) {
 	req.RunId, req.Repo, req.Role, req.About = pred.RunId, pred.Repo, v1.AgentRole_AGENT_ROLE_WORKER, orDefault(pred.About, req.About)
 	req.Title = successorTitle(pred, req.Title)
-	d.carryToSuccessor(ctx, d.store.Read(ctx), pred, req)
+	if d.carryToSuccessor(ctx, d.store.Read(ctx), pred, req) && inheritTabs {
+		req.Task += d.inheritedTabsNote(d.store.Read(ctx), pred)
+	}
 	res, err := d.SpawnAgent(context.WithValue(ctx, successorCtxKey{}, true), connect.NewRequest(req))
 	if err != nil {
 		return nil, err
@@ -414,10 +416,11 @@ func (d *Daemon) spawnSuccessor(ctx context.Context, pred *v1.Agent, req *v1.Spa
 // pass checkMCP, its claude.ai connectors (a Claude successor only), and the user's browser (the browse server, or
 // --chrome kept on a Claude to Claude move). An exclusive server is carried only while nobody holds it, and the
 // connectors go with it when one is left out (they load every server). It never refuses a move: what is left out
-// is named in the successor's first task, with why and how to get it back (bringBackNote).
-func (d *Daemon) carryToSuccessor(ctx context.Context, r store.Reader, pred *v1.Agent, req *v1.SpawnAgentRequest) {
+// is named in the successor's first task, with why and how to get it back (bringBackNote). It reports whether the
+// successor got the browser.
+func (d *Daemon) carryToSuccessor(ctx context.Context, r store.Reader, pred *v1.Agent, req *v1.SpawnAgentRequest) bool {
 	if pred == nil || req.Kind == "" {
-		return
+		return slices.Contains(req.Mcp, browserServer)
 	}
 	succ := &v1.Agent{Kind: req.Kind, Name: filepath.Base(pred.Repo) + "-" + req.Slug}
 	var carried, left []string
@@ -443,37 +446,46 @@ func (d *Daemon) carryToSuccessor(ctx context.Context, r store.Reader, pred *v1.
 			left = append(left, "the browser ("+carryReason(err)+")")
 		}
 	}
-	// An exclusive server keeps one holder at a time: carried only when nobody has it, the predecessor included.
-	exclusiveLeft := false
-	if len(carried) > 0 {
-		if excl, err := d.exclusiveSet(r); err == nil {
-			if holders, herr := d.exclusiveHolders(r, ""); herr == nil {
-				var keep []string
-				for _, n := range carried {
-					h, held := holders[n]
-					if !held || !excl[n] {
-						keep = append(keep, n)
-						continue
-					}
-					left = append(left, fmt.Sprintf("%s (held by %s: %s)", n, holderLabelOrElse(h, pred.RunId), bringBackNote(succ, n)))
-					exclusiveLeft = true
-				}
-				carried = keep
-			}
-		}
-	}
 	var conns []string
 	if pred.McpAll {
 		conns = []string{"claude.ai"}
 	} else {
 		conns = append(conns, pred.McpConnectors...)
 	}
+	// An exclusive server keeps one holder at a time: carried only when nobody has it, the predecessor included.
+	// A connector loads every server, so it is left out while any is held, or the spawn itself would be refused.
+	excl, _ := d.exclusiveSet(r)
+	var holders map[string]*v1.Agent
+	heldUnknown := false
+	if len(carried) > 0 || len(conns) > 0 {
+		var err error
+		if holders, err = d.exclusiveHolders(r, ""); err != nil {
+			heldUnknown = true
+		}
+	}
+	var keep []string
+	for _, n := range carried {
+		h, held := holders[n]
+		if !held || !excl[n] {
+			keep = append(keep, n)
+			continue
+		}
+		left = append(left, fmt.Sprintf("%s (held by %s: %s)", n, holderLabelOrElse(h, pred.RunId), bringBackNote(succ, n)))
+	}
+	carried = keep
 	if len(conns) > 0 {
 		switch {
 		case req.Kind != claude.Kind:
 			left = append(left, "claude.ai connectors (only a Claude agent loads them)")
-		case exclusiveLeft:
-			left = append(left, "claude.ai connectors (they load every server, a left-out one included)")
+		case heldUnknown:
+			left = append(left, "claude.ai connectors (could not check which servers are held)")
+		case len(holders) > 0:
+			names := make([]string, 0, len(holders))
+			for n := range holders {
+				names = append(names, n)
+			}
+			slices.Sort(names)
+			left = append(left, fmt.Sprintf("claude.ai connectors (they load every server, and %s holds %s)", holderLabelOrElse(holders[names[0]], pred.RunId), names[0]))
 		default:
 			for _, c := range conns {
 				if !slices.Contains(req.Mcp, c) {
@@ -492,6 +504,7 @@ func (d *Daemon) carryToSuccessor(ctx context.Context, r store.Reader, pred *v1.
 	if len(left) > 0 {
 		req.Task = strings.TrimSpace(req.Task) + "\n\nLeft out of your setup, from your predecessor: " + strings.Join(left, "; ") + "."
 	}
+	return slices.Contains(req.Mcp, browserServer)
 }
 
 // carryReason shortens a checkMCP refusal to one clause for a successor's task.
@@ -687,10 +700,9 @@ func (d *Daemon) switchExecuting(ctx context.Context, actor *v1.Actor, pred *v1.
 	task := d.takeoverTask(r, pred, fmt.Sprintf("Direct task (no plan): you take over from %s (%s/%s), which has been switched "+
 		"mid-conversation to another CLI (%s) and retired. Start from its committed work at %s; its transcript and messages "+
 		"stay readable in this run. Report to your parent as usual.", pred.Name, pred.Kind, orDefaultModel(pred.Model), target, head))
-	task += d.inheritedTabsNote(r, pred)
 	exec, err := d.spawnSuccessor(ctx, pred, &v1.SpawnAgentRequest{Meta: m.Meta, Slug: slug, Kind: target, Tier: m.Tier,
 		Model: m.Model, Effort: m.Effort, Base: head, Task: task, Why: m.Why, Reviews: pred.ReviewBy, Risk: pred.ReviewRisk,
-		Security: pred.Security})
+		Security: pred.Security}, true)
 	if err != nil {
 		return nil, err
 	}
@@ -872,7 +884,6 @@ func (d *Daemon) switchRootFor(ctx context.Context, actor *v1.Actor, spawnCtxIn 
 	if reason != "" {
 		task += " meshd moved you here automatically because " + reason + "."
 	}
-	task += d.inheritedTabsNote(r, pred)
 	spawnCtx := spawnCtxIn
 	if spawnCtx == nil {
 		spawnCtx = ctx
@@ -887,6 +898,9 @@ func (d *Daemon) switchRootFor(ctx context.Context, actor *v1.Actor, spawnCtxIn 
 		Kind: target, Tier: tier, Model: m.Model, Effort: m.Effort, Account: spawnAccount, Task: task, Why: m.Why, About: pred.About,
 	}
 	d.carryToSuccessor(ctx, r, pred, req)
+	if slices.Contains(req.Mcp, browserServer) {
+		req.Task += d.inheritedTabsNote(r, pred)
+	}
 	res, err := d.SpawnAgent(spawnCtx, connect.NewRequest(req))
 	if err != nil {
 		return nil, err

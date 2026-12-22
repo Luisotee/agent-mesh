@@ -282,7 +282,8 @@ func putBrowseHeirTx(tx *store.Tx, agentID, heir string) error {
 // browseTabOwned reports whether a tab still belongs to someone: a matched agent with a process, or a chain of
 // heirs that ends in one. seen guards a cycle of heir marks.
 func (d *Daemon) browseTabOwned(r store.Reader, a *v1.Agent, seen map[string]bool) bool {
-	if hasProcess(a) {
+	if hasProcess(a) || a.Bridge {
+		// A bridge root is the user's own session, not a process this daemon holds: its tabs are the user's.
 		return true
 	}
 	if seen[a.Id] {
@@ -323,7 +324,7 @@ func (d *Daemon) browseCleanup(ctx context.Context, force string) {
 	}
 	owed := force != ""
 	for _, a := range all {
-		if !hasProcess(a) && d.browseMarker(r, a.Id) {
+		if !hasProcess(a) && !a.Bridge && d.browseMarker(r, a.Id) {
 			owed = true
 		}
 	}
@@ -388,7 +389,21 @@ func (d *Daemon) browseCleanup(ctx context.Context, force string) {
 		if !d.browseMarker(r, a.Id) || kept[browseGroupOf(a)] {
 			continue
 		}
-		d.putBrowseMeta(ctx, a.Id, browseMetaKey(a.Id), "")
+		d.clearBrowseMarker(ctx, a.Id, a.Id == force)
+	}
+}
+
+// clearBrowseMarker drops an agent's marker, unless it was resumed meanwhile (a pass matched against an older
+// agent list). forced is the courier whose answer is in: its tab closes though its process still runs.
+func (d *Daemon) clearBrowseMarker(ctx context.Context, agentID string, forced bool) {
+	ctx = context.WithoutCancel(ctx)
+	if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+		if a, err := tx.GetAgent(agentID); err != nil || (!forced && hasProcess(a)) {
+			return nil
+		}
+		return tx.PutMeta(browseMetaKey(agentID), "")
+	}); err != nil {
+		d.log.Warn("clearing a browse marker", "agent", agentID, "error", err)
 	}
 }
 
@@ -397,8 +412,9 @@ func browseTabHeld(t browseTab) bool {
 	return t.Busy || (len(t.Handoff) > 0 && !bytes.Equal(t.Handoff, []byte("null")))
 }
 
-// inheritedTabsNote names the browser tabs a successor inherits from a moving agent, by id and site only (a
-// title can hold private mail text). Best effort: a browser that does not answer adds nothing.
+// inheritedTabsNote names the browser tabs a successor inherits from a moving agent's chain, by id and site only
+// (a title can hold private mail text). A group shared with an agent outside the chain is skipped: its tab cannot
+// be told apart. Best effort: a browser that does not answer adds nothing.
 func (d *Daemon) inheritedTabsNote(r store.Reader, pred *v1.Agent) string {
 	if !d.browseMarker(r, pred.Id) {
 		return ""
@@ -413,11 +429,30 @@ func (d *Daemon) inheritedTabsNote(r store.Reader, pred *v1.Agent) string {
 	if err != nil || !st.browserLive() {
 		return ""
 	}
-	group := browseGroupOf(pred)
+	all, err := r.AllAgents()
+	if err != nil {
+		return ""
+	}
+	chain := d.browseHeirChain(r, pred, all)
+	byGroup := map[string][]*v1.Agent{}
+	for _, a := range all {
+		byGroup[browseGroupOf(a)] = append(byGroup[browseGroupOf(a)], a)
+	}
 	var rows []string
 	for _, t := range st.Tabs {
-		if t.Group != group || t.Lent || browseTabHeld(t) {
+		if t.Lent || browseTabHeld(t) {
 			continue // a waiting tab stays with the user, not the successor
+		}
+		mine, shared := false, false
+		for _, a := range byGroup[t.Group] {
+			if chain[a.Id] {
+				mine = true
+			} else {
+				shared = true
+			}
+		}
+		if !mine || shared {
+			continue
 		}
 		site := "unknown site"
 		if u, err := url.Parse(t.URL); err == nil && u.Host != "" {
@@ -431,9 +466,46 @@ func (d *Daemon) inheritedTabsNote(r store.Reader, pred *v1.Agent) string {
 	return " Its browser tabs are yours now: " + strings.Join(rows, ", ") + ". Use what you need and close the rest now (`browse tabs close --tab <id>`)."
 }
 
+// browseHeirChain is the agents whose tabs a successor inherits: the predecessor and every earlier agent whose
+// chain of heirs ends at it (a move may follow a move).
+func (d *Daemon) browseHeirChain(r store.Reader, pred *v1.Agent, all []*v1.Agent) map[string]bool {
+	chain := map[string]bool{pred.Id: true}
+	for _, a := range all {
+		if chain[a.Id] {
+			continue
+		}
+		cur, seen := a, map[string]bool{}
+		for i := 0; i < 32 && !seen[cur.Id]; i++ {
+			seen[cur.Id] = true
+			next, moving := d.browseHeirOf(r, cur.Id)
+			if moving || next == "" {
+				break
+			}
+			if next == pred.Id {
+				chain[a.Id] = true
+				break
+			}
+			h, err := r.GetAgent(next)
+			if err != nil {
+				break
+			}
+			cur = h
+		}
+	}
+	return chain
+}
+
 // sweepBrowseTabs is the one-minute retry of the browse cleanup: every pass reads the browser once, so a marker
-// left by a retire while the browser was down is cleared when it comes back.
+// left by a retire while the browser was down is cleared when it comes back. It also removes a courier's private
+// prompt copy (a courier retired without a report has no other pass).
 func (d *Daemon) sweepBrowseTabs(ctx context.Context) {
+	if all, err := d.store.Read(ctx).ListAgents(""); err == nil {
+		for _, a := range all {
+			if !hasProcess(a) {
+				d.removeCourierSubmit(ctx, a.Id)
+			}
+		}
+	}
 	d.browseCleanup(ctx, "")
 }
 

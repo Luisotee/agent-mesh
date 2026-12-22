@@ -913,7 +913,6 @@ func (d *Daemon) handOverStopped(ctx context.Context, a *v1.Agent, pick stuckPic
 	if note := untrackedNote(a.Worktree, untracked); note != "" {
 		intro += "\n\n" + strings.TrimSpace(note) + " Copy over what the work needs, never a secret."
 	}
-	intro += d.inheritedTabsNote(r, a)
 	for _, e := range mv.tried { // carried on, so the next move leaves these out too
 		intro += "\n" + stuckLeft + e
 	}
@@ -944,7 +943,7 @@ func (d *Daemon) handOverStopped(ctx context.Context, a *v1.Agent, pick stuckPic
 	if paidOnly {
 		sctx = context.WithValue(sctx, paidOnlyCtxKey{}, true)
 	}
-	succ, err := d.spawnSuccessor(sctx, a, req)
+	succ, err := d.spawnSuccessor(sctx, a, req, true)
 	if err != nil {
 		return nil, stoppedWith(err)
 	}
