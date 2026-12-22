@@ -84,6 +84,7 @@ func (d *Daemon) claimLocalCall(r store.Reader, engine string) (release func(), 
 		return nil, false
 	}
 	agents := d.localAgentsBusy(r, view) + outsideBusy(view)
+	d.markLocalUse(engine) // a call about to run: a counter growth at the next probe is the mesh's
 	l := &d.rt.llm
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -108,6 +109,7 @@ func (d *Daemon) claimLocalCall(r store.Reader, engine string) (release func(), 
 			l.freed = nil
 		}
 		l.mu.Unlock()
+		d.markLocalUse(engine) // its answer's requests count as new growth at the next probe
 		d.pokeLocal()
 	}, true
 }

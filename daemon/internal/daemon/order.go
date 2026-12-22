@@ -369,7 +369,7 @@ func (d *Daemon) orderPass(ctx context.Context, auto string) {
 	snap := d.orderSnapshot(r)
 	d.orderNotes(r, snap)
 	d.orderWaiters(ctx, r, snap)
-	if snap == nil || auto != "switch" {
+	if auto != "switch" {
 		return
 	}
 	agents, err := r.ListAgents("")
@@ -384,7 +384,15 @@ func (d *Daemon) orderPass(ctx context.Context, auto string) {
 			a.State != v1.AgentState_AGENT_STATE_IDLE || a.PendingReopen != nil || a.SessionId == "" {
 			continue
 		}
-		why := snap.yields(a.RunId)
+		// The order, or a reservation: an agent already on an engine another run reserved gives way too,
+		// with no `local.order` set.
+		why := ""
+		if snap != nil {
+			why = snap.yields(a.RunId)
+		}
+		if why == "" {
+			why = d.localReservedFor(r, a.RunId, a.Repo)
+		}
 		if why == "" {
 			continue
 		}
@@ -396,7 +404,7 @@ func (d *Daemon) orderPass(ctx context.Context, auto string) {
 			continue
 		}
 		_, stuck, err := d.moveIdle(ctx, a.Id, why, "local order", func(r store.Reader, a *v1.Agent, model string) bool {
-			return d.isLocal(a.Kind, model) && d.localKeptFor(r, a.RunId) != ""
+			return d.isLocal(a.Kind, model) && d.localKeptOff(r, a.RunId, a.Repo) != ""
 		})
 		if stuck || err != nil {
 			d.peakSkip.Store(a.Id, d.nowTime().Add(time.Minute))

@@ -65,6 +65,9 @@ const (
 	localStartTries  = 3
 	localStartRetry  = 5 * time.Second
 	localDetectEvery = 5 * time.Minute
+	// localOutsideLinger is how long an engine stays "in outside use" after the last sight of it: short, since a
+	// wrong busy must not shut users out (and `local.order_release` may be longer for the order's own reasons).
+	localOutsideLinger = 2 * time.Minute
 )
 
 const localLoadingWhy = "the model is not loaded yet"
@@ -102,7 +105,7 @@ type localEngineRT struct {
 	// counter, or busy requests, with nothing of ours at both readings is someone outside the mesh using it, and
 	// outsideUntil keeps that true for `local.order_release` after the last sight (a script sends requests in gaps).
 	busyRequests int
-	mineAtRead   int
+	meshAt       time.Time // when the mesh itself last used it (a call, an agent's activity)
 	outsideUntil time.Time
 }
 
@@ -215,12 +218,13 @@ func (d *Daemon) syncLocal(r store.Reader) (turnedOff, turnedOn, gone []string) 
 	for n := range held {
 		off[n] = true
 	}
+	reserved := d.reservedEngines(r) // before the lock, as held and heldUntil: it reads the store and takes localHold.mu
 	lr := &d.rt.local
 	lr.mu.Lock()
 	defer lr.mu.Unlock()
 	lr.held = held
 	lr.heldUntil = heldUntil
-	lr.reserved = d.reservedEngines(r) // keep-running holds: no engine off, but its owner alone may use it
+	lr.reserved = reserved // keep-running holds: no engine off, but its owner alone may use it
 	if lr.engines == nil {
 		lr.engines = map[string]*localEngineRT{}
 	}
@@ -479,6 +483,17 @@ func (d *Daemon) localBusyAs(r store.Reader, v localView, except string, patient
 	return d.localAgentsBusyAs(r, v, except, patient) + d.localCalls(v.name) + outsideBusy(v)
 }
 
+// markLocalUse notes that the mesh itself used an engine now: a counter growth since the last probe is then
+// the mesh's, not an outside program's (localProbePass). Called outside any other lock of the local runtime.
+func (d *Daemon) markLocalUse(engine string) {
+	lr := &d.rt.local
+	lr.mu.Lock()
+	if e := lr.engines[engine]; e != nil {
+		e.meshAt = d.now()
+	}
+	lr.mu.Unlock()
+}
+
 // outsideBusy is one request's worth of busy when something outside the mesh used the engine lately and no
 // reservation gives it to a project (then the outside use is presumed the owner's own program). An engine that
 // reports nothing, or whose reading is old, is free.
@@ -676,20 +691,30 @@ func (d *Daemon) localProbePass(ctx context.Context) {
 				}
 			}
 		}
+		linger := min(d.orderRelease(r), localOutsideLinger) // read before the lock: it reads the store
 		d.rt.local.mu.Lock()
 		e := d.rt.local.engines[v.name]
 		if e != nil {
+			// The mesh's own use since the last reading: a call claimed or released (marked there), or an
+			// agent on it active since. A counter growth in such an interval is the mesh's, not outside.
+			for _, a := range agents {
+				if d.isLocal(a.Kind, a.Model) && a.LastActivity != nil && now.Sub(a.LastActivity.AsTime()) < 2*localProbeEvery {
+					if _, ok := v.models[localServedID(a.Model)]; ok && a.LastActivity.AsTime().After(e.meshAt) {
+						e.meshAt = a.LastActivity.AsTime()
+					}
+				}
+			}
 			grew := hasCounter && e.hasCounter && counter > e.counter
-			// Nothing of ours at this reading or the last, and the engine says it served something: someone
-			// outside the mesh. A wrong busy is bounded by the linger and by the engine going idle, and only
-			// ever skips a new pick or call, never holds or moves an agent.
-			if mine == 0 && e.mineAtRead == 0 && (busy > 0 || grew) {
-				e.outsideUntil = now.Add(d.orderRelease(r))
+			// No use of ours since the last reading, and the engine served something: someone outside the
+			// mesh. A wrong busy only skips a new pick or call, bounded by the linger, never holds or moves
+			// an agent, and the engine going idle ends it.
+			if now.Sub(e.meshAt) >= 2*localProbeEvery && (busy > 0 || grew) {
+				e.outsideUntil = now.Add(linger)
 			}
 			if busy > 0 || inTurn || grew {
 				e.lastActive = now
 			}
-			e.counter, e.hasCounter, e.busyRequests, e.mineAtRead = counter, hasCounter, busy, mine
+			e.counter, e.hasCounter, e.busyRequests = counter, hasCounter, busy
 		}
 		d.rt.local.mu.Unlock()
 		if v.off || len(v.spec.Stop) == 0 || len(v.spec.Start) == 0 || idle <= 0 {
