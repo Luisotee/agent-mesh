@@ -180,7 +180,7 @@ func Main(args []string, env Env, hand map[string]func(Env, []string) int) int {
 	if code, ok := secretHand(env, *state, rest); ok {
 		return code
 	}
-	rest, err := connectorArgs(env, rest)
+	rest, wait, err := connectorArgs(env, rest)
 	if err != nil {
 		fmt.Fprintln(env.Stderr, "mesh connector connect:", err)
 		return ExitUsage
@@ -280,7 +280,12 @@ func Main(args []string, env Env, hand map[string]func(Env, []string) int) int {
 		fmt.Fprintln(env.Stderr, "mesh:", err)
 		return ExitError
 	}
-	if err := call(context.Background(), conn, env, a, req, cmd.format == "text"); err != nil {
+	if wait {
+		err = connectAndWait(context.Background(), conn, env, req)
+	} else {
+		err = call(context.Background(), conn, env, a, req, cmd.format == "text")
+	}
+	if err != nil {
 		fmt.Fprintf(termSafe{env.Stderr}, "mesh %s: %v\n", spoken(a.CLI), err)
 		return ExitError
 	}
@@ -695,15 +700,25 @@ func (c *command) parse(args []string) (*dynamicpb.Message, error) {
 		if hostSet && f.Name() == "repo" {
 			continue // the host running the work resolves the repo: a path or repos.dir name there, not here
 		}
-		if isPathField(f) && c.req.Has(f) {
-			val := c.req.Get(f).String()
+		if !isPathField(f) || !c.req.Has(f) {
+			continue
+		}
+		resolved := func(val string) string {
 			if isRepoNameField(f) && repoarg.IsBareName(val) && !localRepo(val, c.env) {
-				continue // a name for the daemon to look up in its `repos.dir` setting
+				return val // a name for the daemon to look up in its `repos.dir` setting
 			}
 			if isRepoNameField(f) && repoarg.IsOwnerName(val) && !localRepo(val, c.env) {
-				continue // an owner/repo shape for the daemon to match against its repos.dir remotes
+				return val // an owner/repo shape for the daemon to match against its repos.dir remotes
 			}
-			c.req.Set(f, protoreflect.ValueOfString(resolveCLIPath(val, c.env)))
+			return resolveCLIPath(val, c.env)
+		}
+		if !f.IsList() {
+			c.req.Set(f, protoreflect.ValueOfString(resolved(c.req.Get(f).String())))
+			continue
+		}
+		list := c.req.Mutable(f).List()
+		for i := range list.Len() {
+			list.Set(i, protoreflect.ValueOfString(resolved(list.Get(i).String())))
 		}
 	}
 	if c.action.Write {
@@ -727,7 +742,7 @@ func (c *command) parse(args []string) (*dynamicpb.Message, error) {
 var cliURLRE = regexp.MustCompile(`^(?:[A-Za-z][A-Za-z0-9+.-]*://|[A-Za-z0-9._-]+@[A-Za-z0-9.-]+:)`)
 
 func isPathField(f protoreflect.FieldDescriptor) bool {
-	if f.Kind() != protoreflect.StringKind || f.IsList() {
+	if f.Kind() != protoreflect.StringKind {
 		return false
 	}
 	fopts, _ := f.Options().(*descriptorpb.FieldOptions)
@@ -866,6 +881,11 @@ func call(ctx context.Context, conn *client.Conn, env Env, a *registry.Action, r
 	// response on stdout stays what a script reads.
 	if hint := res.Header().Get(HintHeader); hint != "" {
 		fmt.Fprintf(errOut, "mesh: %s (see ORCHESTRATE.md, \"Notes and your own context\")\n", hint)
+	}
+	if a.CLI == "connector-call" && text {
+		if as := res.Msg.Get(res.Msg.Descriptor().Fields().ByName("account")).String(); as != "" {
+			fmt.Fprintf(errOut, "(as %s)\n", as) // off stdout, which stays the service's answer alone
+		}
 	}
 	if text {
 		if a.CLI == "open" {

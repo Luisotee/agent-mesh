@@ -2,13 +2,15 @@ syntax = "proto3";
 
 package agentmesh.v1;
 
+import "agentmesh/v1/options.proto";
 import "agentmesh/v1/types.proto";
 import "google/protobuf/timestamp.proto";
 
 // The user's connected services (Gmail, Google Calendar, Drive, Docs, Sheets, Slides, Todoist): the home host signs in
 // to each service's own MCP server and agents of every CLI use it through `mesh connector call`. The sign-in lives
 // sealed on the home (the `knowledge.home` setting) and is never in a message below. What an agent may do alone, and
-// what waits for the user, is decided on the home for each call.
+// what waits for the user, is decided on the home for each call. The user may sign in to several accounts of a service
+// and say which project's agents use which.
 
 // A service agents may use once its account is connected.
 message Connector {
@@ -20,12 +22,55 @@ message Connector {
   // The account it signs in with: `google` or `todoist`.
   string provider = 4;
   bool connected = 5;
-  // The connected account's address, when the service says it.
+  // The connected account's address, when the service says it and only one account serves the caller. With several it is
+  // empty: ListConnectorsResponse.accounts has them all.
   string account = 6;
-  // Why a connected account no longer works (its sign-in was withdrawn): connect it again.
+  // Why a connected account no longer works (its sign-in was withdrawn): connect it again. Empty while another account
+  // still serves the caller.
   string broken = 7;
   // Whether the calling agent may use it now (`mesh tools add <service>` grants it).
   bool granted = 8;
+}
+
+// An account the user signed in to.
+message ConnectorAccount {
+  // Never changes, whatever the name and address become.
+  string id = 1;
+  // `google` or `todoist`.
+  string provider = 2;
+  // The user's short name for it (`work`), unique among all accounts.
+  string name = 3;
+  // Its address at the service, when known.
+  string address = 4;
+  // False once the user signed it out: its rules stay, so its projects get an error rather than another account.
+  bool connected = 5;
+  // Why it does not work now: its sign-in was withdrawn, or the user signed it out.
+  string broken = 6;
+  // The services its sign-in covers. For an agent, those its project may use as this account.
+  repeated string services = 7;
+  // For an agent: its project only reads as this account.
+  bool read_only = 8;
+  // For an agent: its project may send mail (new messages and replies) as this account without waiting for the user.
+  bool send_mail = 9;
+}
+
+// What one project's agents may do as one account. A project with rules of its own uses only those; any other uses the
+// rules of `*`.
+message ConnectorAccess {
+  // The rule's project, as SetConnectorAccessRequest.project_ids takes it: `*` for every project with no rule of its own.
+  string project_id = 1;
+  // The host and folder of the project: a repo's main checkout, or a super project's own folder. Empty for `*`.
+  string host = 2;
+  string path = 3;
+  // The account's id.
+  string account_id = 4;
+  // The services it covers; empty covers all of the account's.
+  repeated string services = 5;
+  bool read_only = 6;
+  // New mail and replies go out without waiting for the user.
+  bool send_mail = 7;
+  // The project is on the host that asked.
+  bool here = 8;
 }
 
 message ListConnectorsRequest {
@@ -35,6 +80,14 @@ message ListConnectorsRequest {
 
 message ListConnectorsResponse {
   repeated Connector connectors = 1;
+  // The accounts: all of them for the user, those its project may use for an agent. Empty with a connected service above
+  // means a home too old for several accounts.
+  repeated ConnectorAccount accounts = 2;
+  // Which project may use which account. For the user only.
+  repeated ConnectorAccess access = 3;
+  // The home's `connectors.replace_claude`: Claude agents start without Claude's own connector for a service connected
+  // here.
+  bool replace_claude = 4;
 }
 
 message ConnectConnectorRequest {
@@ -52,6 +105,24 @@ message ConnectConnectorRequest {
   // Set only by a linked host's meshd: the device it checked and the loopback address its sign-in page returns to.
   string forwarded_device = 6;
   string redirect_uri = 7;
+  // The user's short name for the account (`work`). An account that has the name is signed in again, with the client it
+  // had; the address must then be the same. Left out, the address decides, and a new account is named after it.
+  string name = 8;
+  // The projects whose agents may use the account: a repo (its folder, or a name under `repos.dir`) or a super project's
+  // name, which covers the agents of its own folder and not its members. The first account of a service is every
+  // project's when none is given; a further one is nobody's until the user says so.
+  repeated string project = 9 [(path) = true, (repo_name) = true];
+  // Every project with no rule of its own may use it.
+  bool other_projects = 10;
+  // The services they may use as it; empty is all of them.
+  repeated string service = 11;
+  // They only read as it.
+  bool read_only = 12;
+  // The named projects' agents send new mail and replies as it without waiting for the user. They also read mail that
+  // strangers write, which can tell an agent to send something.
+  bool send_mail = 13;
+  // Set only by a linked host's meshd: the projects as folders of that host.
+  repeated string project_paths = 14;
 }
 
 message ConnectConnectorResponse {
@@ -60,12 +131,17 @@ message ConnectConnectorResponse {
   // Open it in a browser and sign in. It returns to this host by itself when the browser runs on it; from another
   // machine, give the address of the page that does not load to `mesh connector finish`.
   string url = 2;
+  // FinishConnector with no address says how this sign-in stands.
+  bool waits = 3;
+  // What to know before signing in.
+  string note = 4;
 }
 
 message FinishConnectorRequest {
   RequestMeta meta = 1;
   string id = 2;
-  // The whole address the sign-in ended on (`http://127.0.0.1:…/connector?code=…`).
+  // The whole address the sign-in ended on (`http://127.0.0.1:…/connector?code=…`). Empty asks how the sign-in stands: an
+  // error once it failed.
   string url = 3;
   // Set only by a linked host's meshd.
   string forwarded_device = 4;
@@ -74,14 +150,67 @@ message FinishConnectorRequest {
 message FinishConnectorResponse {
   // The services the sign-in connected (Google asks for each one's access separately).
   repeated Connector connectors = 1;
+  // It is still under way (asked with no address).
+  bool pending = 2;
+  // The account it signed in to.
+  ConnectorAccount account = 3;
+  // What else to know, such as that no project may use the account yet.
+  string note = 4;
 }
 
 message DisconnectConnectorRequest {
   RequestMeta meta = 1;
-  // `google` or `todoist`.
+  // `google` or `todoist`, while it has one account; else the account's name or address.
   string provider = 2;
   // Set only by a linked host's meshd.
   string forwarded_device = 3;
+  // Also forget the account and which projects may use it. Without it a signed-out account of several stays listed, and
+  // its projects get an error instead of another account.
+  bool forget = 4;
+}
+
+message RenameConnectorAccountRequest {
+  RequestMeta meta = 1;
+  // The account: its name, its address, or `google`/`todoist` while that has one account.
+  string account = 2;
+  string name = 3;
+  // Set only by a linked host's meshd.
+  string forwarded_device = 4;
+}
+
+message RenameConnectorAccountResponse {
+  ConnectorAccount account = 1;
+}
+
+message SetConnectorAccessRequest {
+  RequestMeta meta = 1;
+  // The account: its name, its address, or `google`/`todoist` while that has one account.
+  string account = 2;
+  // The projects, as ConnectConnectorRequest.project.
+  repeated string project = 3 [(path) = true, (repo_name) = true];
+  // Every project with no rule of its own.
+  bool other_projects = 4;
+  // The services they may use as it; empty is all of them.
+  repeated string service = 5;
+  // They only read as it.
+  bool read_only = 6;
+  // The named projects' agents send new mail and replies as it without waiting for the user. They also read mail that
+  // strangers write, which can tell an agent to send something.
+  bool send_mail = 7;
+  // Take the account away from them instead.
+  bool remove = 8;
+  // Projects as ConnectorAccess.project_id names them, for a rule of any host.
+  repeated string project_ids = 9;
+  // Set only by a linked host's meshd: its device, and the projects as folders of that host.
+  string forwarded_device = 10;
+  repeated string project_paths = 11;
+}
+
+message SetConnectorAccessResponse {
+  // Every rule there is now.
+  repeated ConnectorAccess access = 1;
+  // What else to know.
+  string note = 2;
 }
 
 message DisconnectConnectorResponse {
@@ -127,6 +256,18 @@ message CallConnectorRequest {
   string fingerprint = 9;
   // The shared files the user let this agent keep changing.
   repeated string allowed_resources = 10;
+  // Which account to act as: its name (`work`) or address. Needed only when several can do the call.
+  string account = 11;
+  // Set only by a linked owned host's meshd: the calling agent's project, as a folder of that host.
+  string project = 12;
+  // Set only by a linked owned host's meshd: the projects of the agents above the caller, up to the one the user
+  // started. Sending mail without the user's yes needs each of them to have that right.
+  repeated string above = 13;
+  // Set only by a linked owned host's meshd: that right does not apply (a run opened on a recording, a caller whose
+  // agents above are not all known).
+  bool never_unasked = 14;
+  // Set only by a linked owned host's meshd: the user's own device calls, not an agent.
+  bool by_device = 15;
 }
 
 message CallConnectorResponse {
@@ -143,6 +284,10 @@ message CallConnectorResponse {
   ConnectorHold hold = 6;
   // Set between hosts only: a lead's own call ran on the lead switch, and the user is told.
   bool lead_ran = 7;
+  // The account it acted as, or would act as: `work (me@example.com)`.
+  string account = 8;
+  // Set between hosts only: mail went out on the user's rule for the project, and the user is told.
+  bool rule_ran = 9;
 }
 
 // Why a call waits and exactly what the user is asked to approve.
@@ -153,6 +298,8 @@ message ConnectorHold {
   string fingerprint = 3;
   // The shared file the call changes, when it is one the user may allow for the agent's whole life.
   string resource = 4;
+  // The account it would act as, frozen for the approval.
+  string account_id = 5;
 }
 
 // A call that waits for the user on the host the agent runs on.
@@ -171,6 +318,9 @@ message ConnectorRequest {
   bool one_file = 10;
   google.protobuf.Timestamp created_at = 11;
   google.protobuf.Timestamp expires_at = 12;
+  // The account it acts as: `work (me@example.com)`.
+  string account = 13;
+  string account_id = 14;
 }
 
 message ListConnectorRequestsRequest {}

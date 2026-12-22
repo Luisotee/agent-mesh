@@ -432,15 +432,24 @@ func (d *Daemon) servicesPointer(r store.Reader, a *v1.Agent) string {
 	if !d.connectorHolder(r, a) {
 		return ""
 	}
+	accounts := d.lastSnap(r).reach(projectOf(a))
 	var on, off []string
 	for _, c := range d.servicesFor(r, a) {
+		name := c.Service
+		if have := serving(accounts, name); len(have) > 0 && len(accounts) > 1 {
+			var as []string
+			for _, x := range have {
+				as = append(as, x.Name)
+			}
+			name += " [" + strings.Join(as, ", ") + "]"
+		}
 		if connectorGranted(a, c.Service) {
-			on = append(on, c.Service)
+			on = append(on, name)
 		} else {
 			off = append(off, c.Service)
 		}
 	}
-	const how = " (`mesh connector tools <service>` lists what each can do, `mesh connector call <service> <tool> --args '{…}'` does it; what others would see waits for the user)"
+	how := " (`mesh connector tools <service>` lists what each can do, `mesh connector call <service> <tool> --args '{…}'` does it; what others would see waits for the user)" + accountsText(accounts)
 	switch {
 	case a.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER && len(on) == 0, len(on)+len(off) == 0:
 		return ""
@@ -452,6 +461,33 @@ func (d *Daemon) servicesPointer(r store.Reader, a *v1.Agent) string {
 		return " SERVICES: if your task needs the user's " + strings.Join(off, ", ") + ", turn one on at once with `mesh tools add <service>`" + how + "."
 	}
 	return " SERVICES: you can use the user's " + strings.Join(on, ", ") + how + "; `mesh tools add <service>` turns on " + strings.Join(off, ", ") + "."
+}
+
+// accountsText tells an agent whose accounts it acts as, once that is a question: with one that every project uses, and
+// nothing special about it, there is nothing to say.
+func accountsText(accounts []*v1.ConnectorAccount) string {
+	var each []string
+	plain := len(accounts) == 1
+	for _, x := range accounts {
+		what := connectedAs(x.Name, x.Address)
+		switch {
+		case x.Broken != "":
+			what, plain = what+": NOT WORKING, ask for it, never use another instead", false
+		case x.ReadOnly:
+			what, plain = what+": you only read", false
+		case x.SendMail:
+			what, plain = what+": your new mail and replies go out at once, with no yes", false
+		}
+		each = append(each, what)
+	}
+	if plain || len(each) == 0 {
+		return ""
+	}
+	out := " as " + strings.Join(each, "; ")
+	if len(accounts) > 1 {
+		out += " (where several can do it, name one with `--account <name>`)"
+	}
+	return out
 }
 
 // cutPointer is toolsPointer for what a lean Claude agent's session was cut of.

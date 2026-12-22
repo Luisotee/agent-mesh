@@ -29,7 +29,8 @@ import (
 // signs in to each service's own MCP server (internal/connectors) and makes every call; an agent of any CLI asks for
 // one through `mesh connector call`. The sign-in is sealed as a secret is, in a table of its own so that no secret
 // command reaches it, and no RPC returns it. The home decides for each call whether it runs now or waits for the user;
-// a waiting call is kept on the host of the agent that made it (connector_requests.go).
+// a waiting call is kept on the host of the agent that made it (connector_requests.go). The user may sign in to several
+// accounts of a service and says which project's agents use which (connector_access.go).
 
 const (
 	signInKeep       = 10 * time.Minute
@@ -53,7 +54,7 @@ type connectorState struct {
 	mu      sync.Mutex
 	signIns map[string]*signIn
 	tools   map[string]toolList
-	list    []*v1.Connector // the home's last answer, on a host that is not the home
+	list    *connSnap // the home's last answer, on a host that is not the home
 	listAt  time.Time
 	listOf  string // the home that gave it
 	away    error  // why the last try to ask a home failed: nil when it answered
@@ -66,6 +67,11 @@ type signIn struct {
 	provider string
 	by       string
 	at       time.Time
+	renew    string // the id of the account it signs in again: another address is then refused
+	name     string // the name the user gave a new one
+	access   *accessAsk
+	done     *v1.FinishConnectorResponse // what it gave, for who waits for it
+	failed   string                      // why it last failed
 }
 
 type toolList struct {
@@ -135,35 +141,15 @@ func connectorGranted(a *v1.Agent, service string) bool {
 
 // ── what is connected ──
 
-// homeConnectors lists every service with its state, on the home.
-func (d *Daemon) homeConnectors(r store.Reader) ([]*v1.Connector, error) {
-	rows, err := r.Connectors()
-	if err != nil {
-		return nil, err
-	}
-	out := make([]*v1.Connector, 0, len(connectors.Services()))
-	for _, s := range connectors.Services() {
-		c := &v1.Connector{Service: s.Name, Title: s.Title, About: s.About, Provider: s.Provider}
-		for _, row := range rows {
-			g := connectors.Grant{Provider: row.Provider, Scopes: strings.Fields(row.Scopes)}
-			if row.Provider == s.Provider && slices.ContainsFunc(g.Connected(), func(x connectors.Service) bool { return x.Name == s.Name }) {
-				c.Connected, c.Account, c.Broken = true, row.Account, row.Broken
-			}
-		}
-		out = append(out, c)
-	}
-	return out, nil
-}
-
 // connectorsNow lists the services from the home. On another host the last answer is used for a minute, and for longer
 // when the home does not answer.
-func (d *Daemon) connectorsNow(ctx context.Context, r store.Reader) ([]*v1.Connector, error) {
+func (d *Daemon) connectorsNow(ctx context.Context, r store.Reader) (*connSnap, error) {
 	local, home, err := d.knowledgeHome(r)
 	if err != nil {
 		return nil, err
 	}
 	if local {
-		return d.homeConnectors(r)
+		return d.homeSnap(r, d.daemonID)
 	}
 	list, at := d.lastConnectors(home)
 	if d.now().Sub(at) < connectorKeep {
@@ -173,7 +159,7 @@ func (d *Daemon) connectorsNow(ctx context.Context, r store.Reader) ([]*v1.Conne
 	_, err = d.atHome(ctx, func(ctx context.Context, c *remote.Client) error {
 		resp, err := c.Mesh.ListConnectors(ctx, connect.NewRequest(fwd))
 		if err == nil {
-			list = resp.Msg.Connectors
+			list = &connSnap{connectors: resp.Msg.Connectors, accounts: resp.Msg.Accounts, access: resp.Msg.Access, replace: resp.Msg.ReplaceClaude}
 		}
 		return err
 	})
@@ -194,7 +180,7 @@ func (d *Daemon) connectorsNow(ctx context.Context, r store.Reader) ([]*v1.Conne
 	}
 	at = d.now()
 	if err != nil { // a home that refuses this host, or knows no services, has nothing for it any more
-		list, at = nil, time.Time{}
+		list, at = &connSnap{}, time.Time{}
 	}
 	d.conns.mu.Lock()
 	d.conns.list, d.conns.listAt, d.conns.listOf = list, at, home.GetId()
@@ -204,7 +190,7 @@ func (d *Daemon) connectorsNow(ctx context.Context, r store.Reader) ([]*v1.Conne
 
 // connectorsSoon is connectorsNow for starting an agent, which a home that is away must not hold up: it waits
 // connectorWait at most, and not again within connectorRetry.
-func (d *Daemon) connectorsSoon(ctx context.Context, r store.Reader) ([]*v1.Connector, error) {
+func (d *Daemon) connectorsSoon(ctx context.Context, r store.Reader) (*connSnap, error) {
 	if away, since := d.homeAway(r); away != nil && since < connectorRetry {
 		if _, home, err := d.knowledgeHome(r); err == nil {
 			if list, at := d.lastConnectors(home); !at.IsZero() {
@@ -244,34 +230,33 @@ func (d *Daemon) servicesUnknown(r store.Reader) bool {
 }
 
 // lastConnectors is what this home last answered: nothing, when the answer kept is another home's.
-func (d *Daemon) lastConnectors(home *v1.Host) ([]*v1.Connector, time.Time) {
+func (d *Daemon) lastConnectors(home *v1.Host) (*connSnap, time.Time) {
 	d.conns.mu.Lock()
 	defer d.conns.mu.Unlock()
-	if d.conns.listOf != home.GetId() {
-		return nil, time.Time{}
+	if d.conns.listOf != home.GetId() || d.conns.list == nil {
+		return &connSnap{}, time.Time{}
 	}
 	return d.conns.list, d.conns.listAt
 }
 
-// connectedServices are the connected services as last known, asking nobody: for the text agents read.
-func (d *Daemon) connectedServices(r store.Reader) []*v1.Connector {
+// lastSnap is what is connected as last known, asking nobody: for the text agents read, and for starting them.
+func (d *Daemon) lastSnap(r store.Reader) *connSnap {
 	local, home, err := d.knowledgeHome(r)
 	if err != nil {
 		return nil
 	}
-	var list []*v1.Connector
 	if local {
-		list, _ = d.homeConnectors(r)
-	} else {
-		list, _ = d.lastConnectors(home)
+		snap, _ := d.homeSnap(r, d.daemonID)
+		return snap
 	}
-	return slices.DeleteFunc(slices.Clone(list), func(c *v1.Connector) bool { return !c.Connected })
+	snap, _ := d.lastConnectors(home)
+	return snap
 }
 
-// servicesFor is connectedServices for the text about one agent: what it was given stays in it while the home has not
-// said what is connected.
+// servicesFor are the connected services one agent's project may use, for the text about it: what it was given stays in
+// it while the home has not said what is connected.
 func (d *Daemon) servicesFor(r store.Reader, a *v1.Agent) []*v1.Connector {
-	list := d.connectedServices(r)
+	list := slices.DeleteFunc(slices.Clone(d.lastSnap(r).forProject(projectOf(a))), func(c *v1.Connector) bool { return !c.Connected })
 	if len(list) == 0 && d.servicesUnknown(r) {
 		list = append(list, asConnected(a.Connectors)...)
 	}
@@ -288,18 +273,30 @@ func (d *Daemon) atHome(ctx context.Context, fn func(ctx context.Context, c *rem
 	return sent, err
 }
 
-// ListConnectors lists the services and which are connected.
+// ListConnectors lists the services and which are connected, with the accounts: all of them and the rules for the user,
+// what its project may use for an agent.
 func (d *Daemon) ListConnectors(ctx context.Context, _ *connect.Request[v1.ListConnectorsRequest]) (*connect.Response[v1.ListConnectorsResponse], error) {
 	r := d.store.Read(ctx)
 	who, err := d.connectorCaller(ctx, r)
 	if err != nil {
 		return nil, err
 	}
-	list, err := d.connectorsNow(ctx, r)
+	var snap *connSnap
+	if who.host {
+		id, _ := d.callerHost(ctx, r)
+		snap, err = d.homeSnap(r, id)
+	} else {
+		snap, err = d.connectorsNow(ctx, r)
+	}
 	if err != nil {
 		return nil, err
 	}
-	out := &v1.ListConnectorsResponse{}
+	out := &v1.ListConnectorsResponse{Accounts: snap.accounts, Access: snap.access, ReplaceClaude: snap.replace}
+	list := snap.connectors
+	if who.agent != nil {
+		project := projectOf(who.agent)
+		list, out.Accounts, out.Access = snap.forProject(project), snap.reach(project), nil
+	}
 	for _, c := range list {
 		view := &v1.Connector{Service: c.Service, Title: c.Title, About: c.About, Provider: c.Provider, Connected: c.Connected,
 			Account: c.Account, Broken: c.Broken, Granted: c.Connected && (who.agent == nil || connectorGranted(who.agent, c.Service))}
@@ -333,15 +330,25 @@ func (d *Daemon) connectorUser(ctx context.Context, r store.Reader, forwarded st
 func (d *Daemon) ConnectConnector(ctx context.Context, req *connect.Request[v1.ConnectConnectorRequest]) (*connect.Response[v1.ConnectConnectorResponse], error) {
 	m := req.Msg
 	r := d.store.Read(ctx)
-	by, local, err := d.connectorUser(ctx, r, m.ForwardedDevice)
+	by, local, hostID, host, err := d.accessCaller(ctx, r, m.ForwardedDevice)
 	if err != nil {
 		return nil, err
 	}
 	if m.ForwardedDevice != "" {
-		return d.beginSignIn(ctx, r, m, by, m.RedirectUri)
+		return d.beginSignIn(ctx, r, m, by, hostID, host, m.RedirectUri)
 	}
-	if m.RedirectUri != "" {
-		return nil, invalid("the return address is set by meshd")
+	if m.RedirectUri != "" || len(m.ProjectPaths) > 0 {
+		return nil, invalid("the return address and the projects' folders are set by meshd")
+	}
+	paths, err := d.ruleProjects(ctx, r, m.Project)
+	if err != nil {
+		return nil, err
+	}
+	m.ProjectPaths = paths
+	if !local && (m.Name != "" || len(paths) > 0 || m.OtherProjects) {
+		if err := d.oldHome(ctx, r); err != nil { // it would put this account in the place of the one it has
+			return nil, err
+		}
 	}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -350,12 +357,13 @@ func (d *Daemon) ConnectConnector(ctx context.Context, req *connect.Request[v1.C
 	redirect := "http://" + ln.Addr().String() + "/connector"
 	var out *connect.Response[v1.ConnectConnectorResponse]
 	if local {
-		out, err = d.beginSignIn(ctx, r, m, by, redirect)
+		out, err = d.beginSignIn(ctx, r, m, by, hostID, host, redirect)
 	} else {
 		_, err = d.atHome(ctx, func(ctx context.Context, c *remote.Client) error {
 			var err error
 			out, err = c.Mesh.ConnectConnector(ctx, connect.NewRequest(&v1.ConnectConnectorRequest{Meta: m.Meta, Provider: m.Provider,
-				ClientId: m.ClientId, ClientSecret: m.ClientSecret, ClientSecretName: m.ClientSecretName, ForwardedDevice: by, RedirectUri: redirect}))
+				ClientId: m.ClientId, ClientSecret: m.ClientSecret, ClientSecretName: m.ClientSecretName, ForwardedDevice: by, RedirectUri: redirect,
+				Name: m.Name, ProjectPaths: paths, OtherProjects: m.OtherProjects, Service: m.Service, ReadOnly: m.ReadOnly, SendMail: m.SendMail}))
 			return err
 		})
 	}
@@ -372,7 +380,7 @@ func (d *Daemon) ConnectConnector(ctx context.Context, req *connect.Request[v1.C
 }
 
 // beginSignIn starts the flow on the home.
-func (d *Daemon) beginSignIn(ctx context.Context, r store.Reader, m *v1.ConnectConnectorRequest, by, redirect string) (*connect.Response[v1.ConnectConnectorResponse], error) {
+func (d *Daemon) beginSignIn(ctx context.Context, r store.Reader, m *v1.ConnectConnectorRequest, by, hostID, host, redirect string) (*connect.Response[v1.ConnectConnectorResponse], error) {
 	if u, err := url.Parse(redirect); err != nil || u.Scheme != "http" || u.Hostname() != "127.0.0.1" || u.User != nil {
 		return nil, invalid("a sign-in returns to 127.0.0.1")
 	}
@@ -380,15 +388,52 @@ func (d *Daemon) beginSignIn(ctx context.Context, r store.Reader, m *v1.ConnectC
 	if s, ok := connectors.Find(prov); ok {
 		prov = s.Provider // `mesh connector connect gmail` means the account behind it
 	}
+	rows, err := r.Connectors()
+	if err != nil {
+		return nil, err
+	}
+	// The account it signs in again: the one the name says, or for its client alone the only one there is.
+	name := strings.ToLower(strings.TrimSpace(m.Name))
+	var again, client store.ConnectorRow
+	same := slices.DeleteFunc(slices.Clone(rows), func(row store.ConnectorRow) bool { return row.Provider != prov })
+	for _, row := range rows {
+		if name == "" || row.Name != name && !strings.EqualFold(row.Account, name) {
+			continue
+		}
+		if row.Provider == prov {
+			again, client, name = row, row, ""
+			break
+		}
+		if row.Name == name {
+			return nil, invalid("%s already has the name %s: choose another", connectedAs(row.Name, row.Account)+" at "+row.Provider, name)
+		}
+	}
+	if name != "" {
+		if err := checkAccountName(name, prov); err != nil {
+			return nil, err
+		}
+	}
+	if again.ID == "" && len(same) == 1 {
+		client = same[0]
+	}
+	ask, err := d.accessAskOf(r, prov, hostID, host, m.ProjectPaths, nil, m.OtherProjects, m.Service, m.ReadOnly, m.SendMail)
+	if err != nil {
+		return nil, err
+	}
+	if len(ask.rules) == 0 && (len(m.Service) > 0 || m.ReadOnly) {
+		return nil, invalid("--service and --read-only are for the projects named with them: --project <repo or super project>, or --other-projects")
+	}
 	id, secret := strings.TrimSpace(m.ClientId), strings.TrimSpace(m.ClientSecret)
 	if prov == connectors.Google {
-		var err error
 		if name := strings.TrimSpace(m.ClientSecretName); name != "" {
 			if id, secret, err = d.storedClient(r, name); err != nil {
 				return nil, err
 			}
 		} else if id == "" {
-			g, _, err := d.connectorGrant(r, prov)
+			if client.ID == "" && len(same) > 1 {
+				return nil, invalid("there are several %s accounts: say which one to sign in again with --name, or give the client of a new one", prov)
+			}
+			g, _, err := d.connectorGrant(r, client.ID)
 			if err != nil {
 				return nil, invalid("give the OAuth client of your own Google project: --client-id, and its secret when asked (docs/configuration.md, \"Connected services\", says how to make one)")
 			}
@@ -398,12 +443,12 @@ func (d *Daemon) beginSignIn(ctx context.Context, r store.Reader, m *v1.ConnectC
 			return nil, invalid("a Google client has an id that ends in .apps.googleusercontent.com, and a secret")
 		}
 	}
-	flow, err := connectors.Start(ctx, prov, id, secret, redirect)
+	flow, err := connectors.Start(ctx, prov, id, secret, redirect, again.Account)
 	if err != nil {
 		return nil, failedPrecondition("%v", err)
 	}
 	now := d.now()
-	s := &signIn{flow: flow, provider: prov, by: by, at: now}
+	s := &signIn{flow: flow, provider: prov, by: by, at: now, renew: again.ID, name: name, access: ask}
 	sid := ids.New("cn", 10)
 	d.conns.mu.Lock()
 	defer d.conns.mu.Unlock()
@@ -412,14 +457,24 @@ func (d *Daemon) beginSignIn(ctx context.Context, r store.Reader, m *v1.ConnectC
 			delete(d.conns.signIns, k)
 		}
 	}
-	if len(d.conns.signIns) >= 10 {
+	open := 0
+	for _, v := range d.conns.signIns {
+		if v.done == nil {
+			open++
+		}
+	}
+	if open >= 10 {
 		return nil, failedPrecondition("ten sign-ins are already under way: finish one, or wait ten minutes")
 	}
 	if d.conns.signIns == nil {
 		d.conns.signIns = map[string]*signIn{}
 	}
 	d.conns.signIns[sid] = s
-	return connect.NewResponse(&v1.ConnectConnectorResponse{Id: sid, Url: flow.URL}), nil
+	out := &v1.ConnectConnectorResponse{Id: sid, Url: flow.URL, Waits: true}
+	if ask.send {
+		out.Note = sendWarning(orDefault(name, orDefault(again.Name, "this account")))
+	}
+	return connect.NewResponse(out), nil
 }
 
 // storedClient reads a Google client from a stored `env` secret: the file Google downloads, or its two fields alone.
@@ -471,7 +526,11 @@ func (d *Daemon) awaitSignIn(ln net.Listener, id, by string) {
 			fmt.Fprintf(w, "agent-mesh: not connected. %s\n", connectWords(err)) //nolint:gosec // G705: plain text, never sniffed as HTML
 			return
 		}
-		fmt.Fprintf(w, "agent-mesh: connected %s. You can close this tab.\n", strings.Join(serviceTitles(done), ", "))
+		as := ""
+		if a := done.Account; a != nil {
+			as = " as " + connectedAs(a.Name, a.Address)
+		}
+		fmt.Fprintf(w, "agent-mesh: connected %s%s. You can close this tab.\n", strings.Join(serviceTitles(done.Connectors), ", "), as)
 		stop()
 	})}
 	go func() { _ = srv.Serve(ln) }()
@@ -506,60 +565,190 @@ func (d *Daemon) FinishConnector(ctx context.Context, req *connect.Request[v1.Fi
 	if err != nil {
 		return nil, err
 	}
-	list, err := d.finishSignIn(ctx, strings.TrimSpace(m.Id), m.Url, by)
+	out, err := d.finishSignIn(ctx, strings.TrimSpace(m.Id), strings.TrimSpace(m.Url), by)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1.FinishConnectorResponse{Connectors: list}), nil
+	return connect.NewResponse(out), nil
 }
 
-// finishSignIn exchanges the code for the sign-in and seals it, on the home. It returns the account's services.
-func (d *Daemon) finishSignIn(ctx context.Context, id, back, by string) ([]*v1.Connector, error) {
+// finishSignIn exchanges the code for the sign-in and seals it, on the home. With no address it says how the sign-in
+// stands.
+func (d *Daemon) finishSignIn(ctx context.Context, id, back, by string) (*v1.FinishConnectorResponse, error) {
 	r := d.store.Read(ctx)
 	local, _, err := d.knowledgeHome(r)
 	if err != nil {
 		return nil, err
 	}
 	if !local {
-		var out []*v1.Connector
+		var out *v1.FinishConnectorResponse
 		_, err := d.atHome(ctx, func(ctx context.Context, c *remote.Client) error {
 			resp, err := c.Mesh.FinishConnector(ctx, connect.NewRequest(&v1.FinishConnectorRequest{Id: id, Url: back, ForwardedDevice: by}))
 			if err == nil {
-				out = resp.Msg.Connectors
+				out = resp.Msg
 			}
 			return err
 		})
-		d.conns.mu.Lock()
-		d.conns.listAt = time.Time{}
-		d.conns.mu.Unlock()
+		if back != "" {
+			d.servicesChanged()
+		}
 		return out, err
 	}
 	d.conns.mu.Lock()
 	s := d.conns.signIns[id]
+	var done *v1.FinishConnectorResponse
+	failed := ""
+	if s != nil {
+		done, failed = s.done, s.failed
+	}
 	d.conns.mu.Unlock()
-	if s == nil || d.now().Sub(s.at) > signInKeep {
+	switch {
+	case s == nil || done == nil && d.now().Sub(s.at) > signInKeep:
 		return nil, notFound("no sign-in %q is under way (one lasts ten minutes): start again with `mesh connector connect`", id)
+	case done != nil:
+		return done, nil
+	case back == "" && failed != "":
+		return nil, failedPrecondition("%s", failed)
+	case back == "":
+		return &v1.FinishConnectorResponse{Pending: true}, nil
 	}
 	// The code works once: what the exchange gives is kept even if the browser goes away.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 60*time.Second)
 	defer cancel()
 	g, err := s.flow.Finish(ctx, back)
-	if err != nil {
+	if errors.Is(err, connectors.ErrOtherSignIn) { // it says nothing about this one
 		return nil, failedPrecondition("%v", err)
 	}
+	if err != nil {
+		err = failedPrecondition("%v", err)
+	} else {
+		done, err = d.keepSignIn(ctx, s, g)
+	}
+	d.conns.mu.Lock()
+	defer d.conns.mu.Unlock()
+	if err != nil {
+		s.failed = connectWords(err)
+		return nil, err
+	}
+	s.done, s.failed = done, ""
+	d.conns.tools = nil
+	d.log.Info("connected an account", "provider", g.Provider, "name", done.Account.GetName(), "by", by)
+	return done, nil
+}
+
+// keepSignIn stores what a sign-in gave: in the account of its address, or as a new account.
+func (d *Daemon) keepSignIn(ctx context.Context, s *signIn, g *connectors.Grant) (*v1.FinishConnectorResponse, error) {
+	if g.Account == "" {
+		address, err := connectors.Address(ctx, g.Provider, func(context.Context, string) (string, error) { return g.AccessToken, nil })
+		if err != nil {
+			d.log.Warn("the service did not say whose account a sign-in is", "provider", g.Provider, "err", err)
+		}
+		g.Account = address
+	}
+	d.fillAddresses(ctx, g.Provider)
 	d.conns.tokenMu.Lock()
-	err = d.putGrant(ctx, g)
-	d.conns.tokenMu.Unlock()
+	defer d.conns.tokenMu.Unlock()
+	rows, err := d.store.Read(ctx).Connectors()
 	if err != nil {
 		return nil, err
 	}
-	d.conns.mu.Lock()
-	delete(d.conns.signIns, id)
-	d.conns.tools = nil
-	d.conns.mu.Unlock()
-	d.log.Info("connected an account", "provider", g.Provider, "by", by)
-	list, err := d.homeConnectors(d.store.Read(ctx))
-	return slices.DeleteFunc(list, func(c *v1.Connector) bool { return c.Provider != g.Provider }), err
+	var same []store.ConnectorRow
+	renew, others := -1, false // others: another account of the service works
+	for _, row := range rows {
+		if row.Provider != g.Provider {
+			continue
+		}
+		same = append(same, row)
+		if row.ID == s.renew || s.renew == "" && g.Account != "" && strings.EqualFold(row.Account, g.Account) {
+			renew = len(same) - 1
+		}
+	}
+	if s.renew == "" && renew < 0 && s.name == "" && len(same) == 1 && (same[0].Account == "" || g.Account == "") {
+		renew = 0 // one side has no address to compare: the one account there is, signed in again
+	}
+	row := store.ConnectorRow{Provider: g.Provider}
+	var note []string
+	switch {
+	case s.renew != "" && renew < 0:
+		return nil, failedPrecondition("the account this signs in again was forgotten meanwhile: start again")
+	case renew >= 0:
+		row = same[renew]
+		me := connectedAs(row.Name, row.Account)
+		if s.name != "" {
+			return nil, failedPrecondition("you signed in as %s, which is connected already as %s. Nothing was changed: start again and choose the other account in the browser", g.Account, row.Name)
+		}
+		if row.Account != "" && !strings.EqualFold(row.Account, g.Account) && (s.renew != "" || g.Account != "") {
+			return nil, failedPrecondition("you signed in as %s, and this was for %s. Nothing was changed: start again and choose that account in the browser", orDefault(g.Account, "an account the service does not name"), me)
+		}
+		if row.Account == "" && g.Account != "" && slices.ContainsFunc(same, func(o store.ConnectorRow) bool { return o.ID != row.ID && strings.EqualFold(o.Account, g.Account) }) {
+			return nil, failedPrecondition("you signed in as %s, which is connected already under another name. Nothing was changed: start again and choose the other account in the browser", g.Account)
+		}
+	default:
+		if g.Account == "" && len(same) > 0 {
+			return nil, failedPrecondition("the service did not say whose account this is, so it can't be told from the one connected already. Nothing was changed")
+		}
+		row.ID, row.Name = g.Provider, s.name
+		if slices.ContainsFunc(rows, func(o store.ConnectorRow) bool { return o.ID == row.ID }) {
+			row.ID = ids.New("ca", 8)
+		}
+		if row.Name == "" {
+			row.Name = newAccountName(rows, g.Provider, g.Account)
+		} else if slices.ContainsFunc(rows, func(o store.ConnectorRow) bool { return o.Name == row.Name }) {
+			return nil, failedPrecondition("another account took the name %s meanwhile: start again", row.Name)
+		}
+	}
+	for _, o := range same {
+		others = others || o.ID != row.ID && len(o.Sealed) > 0
+	}
+	ask := s.access
+	if renew < 0 && len(ask.rules) == 0 {
+		if others {
+			note = append(note, "No agent may use "+row.Name+" yet: say which projects may, with `mesh connector access "+row.Name+" --project <repo or super project>` (or --other-projects), or in the app's Knowledge panel.")
+		} else {
+			ask = &accessAsk{rules: []store.ConnectorRule{{Project: anyProject}}}
+		}
+	}
+	if g.Account == "" {
+		g.Account = row.Account
+	}
+	if err := d.putGrant(ctx, &row, g, ask); err != nil {
+		return nil, err
+	}
+	a := accountOf(row)
+	out := &v1.FinishConnectorResponse{Account: a, Note: strings.Join(note, "\n")}
+	for _, c := range servicesOf([]*v1.ConnectorAccount{a}) {
+		if c.Provider == g.Provider {
+			out.Connectors = append(out.Connectors, c)
+		}
+	}
+	return out, nil
+}
+
+// fillAddresses asks a service for the address of an account that was connected before agent-mesh kept it.
+func (d *Daemon) fillAddresses(ctx context.Context, provider string) {
+	rows, err := d.store.Read(ctx).Connectors()
+	if err != nil {
+		return
+	}
+	for _, row := range rows {
+		if row.Provider != provider || row.Account != "" || row.Broken != "" {
+			continue
+		}
+		address, err := connectors.Address(ctx, provider, d.connectorTokens(row.ID))
+		if err != nil || address == "" {
+			continue
+		}
+		d.conns.tokenMu.Lock()
+		g, now, err := d.connectorGrant(d.store.Read(ctx), row.ID)
+		if err == nil {
+			g.Account = address
+			err = d.putGrant(ctx, &now, g, nil)
+		}
+		d.conns.tokenMu.Unlock()
+		if err != nil {
+			d.log.Warn("keeping an account's address", "provider", provider, "err", err)
+		}
+	}
 }
 
 // DisconnectConnector withdraws an account's sign-in at the service and forgets it.
@@ -571,80 +760,117 @@ func (d *Daemon) DisconnectConnector(ctx context.Context, req *connect.Request[v
 		return nil, err
 	}
 	if !local {
+		provider := m.Provider
+		snap, err := d.connectorsNow(ctx, r)
+		if err != nil {
+			return nil, err
+		}
+		if snap.old() { // it knows an account by its service only
+			i := slices.IndexFunc(snap.connectors, func(c *v1.Connector) bool {
+				return c.Connected && (strings.EqualFold(c.Provider, provider) || c.Account != "" && strings.EqualFold(c.Account, provider))
+			})
+			if i < 0 {
+				return nil, notFound("no connected account %q (`mesh connector` lists them)", connectors.Clean(provider))
+			}
+			provider = snap.connectors[i].Provider
+		}
 		var out *connect.Response[v1.DisconnectConnectorResponse]
-		_, err := d.atHome(ctx, func(ctx context.Context, c *remote.Client) error {
+		_, err = d.atHome(ctx, func(ctx context.Context, c *remote.Client) error {
 			var err error
-			out, err = c.Mesh.DisconnectConnector(ctx, connect.NewRequest(&v1.DisconnectConnectorRequest{Meta: m.Meta, Provider: m.Provider, ForwardedDevice: by}))
+			out, err = c.Mesh.DisconnectConnector(ctx, connect.NewRequest(&v1.DisconnectConnectorRequest{Meta: m.Meta, Provider: provider, Forget: m.Forget, ForwardedDevice: by}))
 			return err
 		})
-		d.conns.mu.Lock()
-		d.conns.listAt = time.Time{}
-		d.conns.mu.Unlock()
+		d.servicesChanged()
 		return out, err
 	}
-	prov := strings.ToLower(strings.TrimSpace(m.Provider))
 	d.conns.tokenMu.Lock()
 	defer d.conns.tokenMu.Unlock()
 	rows, err := r.Connectors()
 	if err != nil {
 		return nil, err
 	}
-	if !slices.ContainsFunc(rows, func(c store.ConnectorRow) bool { return c.Provider == prov }) {
-		return nil, notFound("no connected account %q (`mesh connector` lists them)", prov)
-	}
-	out := &v1.DisconnectConnectorResponse{}
-	g, _, err := d.connectorGrant(r, prov)
-	if err == nil {
-		err = g.Revoke(ctx)
-	}
+	row, err := findAccount(rows, m.Provider)
 	if err != nil {
-		out.Note = "agent-mesh forgot the sign-in, but could not withdraw it at the service: remove agent-mesh's access in your account's settings there too"
-	}
-	if err := d.store.Write(ctx, auth.ActorFrom(ctx), "", func(t *store.Tx) error { return t.DeleteConnector(prov) }); err != nil {
 		return nil, err
 	}
-	d.log.Info("disconnected an account", "provider", prov, "by", by)
+	rules, err := r.ConnectorRules()
+	if err != nil {
+		return nil, err
+	}
+	// Where another account could take its place, or a project was given this one, the account stays listed as signed
+	// out: what used it gets an error, never the other one.
+	keep := !m.Forget && (slices.ContainsFunc(rows, func(o store.ConnectorRow) bool { return o.ID != row.ID && o.Provider == row.Provider }) ||
+		slices.ContainsFunc(rules, func(c store.ConnectorRule) bool { return c.AccountID == row.ID && c.Project != anyProject }))
+	out := &v1.DisconnectConnectorResponse{}
+	if len(row.Sealed) > 0 {
+		g, _, err := d.connectorGrant(r, row.ID)
+		if err == nil {
+			err = g.Revoke(ctx)
+		}
+		if err != nil {
+			out.Note = "agent-mesh forgot the sign-in, but could not withdraw it at the service: remove agent-mesh's access in your account's settings there too"
+		}
+	} else if keep {
+		return nil, failedPrecondition("%s is signed out already: --forget also drops it and which projects may use it", row.Name)
+	}
+	if err := d.store.Write(ctx, auth.ActorFrom(ctx), "", func(t *store.Tx) error {
+		if !keep {
+			return t.DeleteConnector(row.ID)
+		}
+		row.Sealed, row.KeyID, row.Broken = nil, "", signedOut+": connect it again"
+		return t.PutConnector(row)
+	}); err != nil {
+		return nil, err
+	}
+	if keep {
+		out.Note = strings.TrimSpace(out.Note + "\n" + row.Name + " stays listed as signed out, so the projects that use it get an error and not another account. `mesh connector disconnect " + row.Name + " --forget` drops it and its rules.")
+	}
+	d.log.Info("disconnected an account", "provider", row.Provider, "name", row.Name, "forgotten", !keep, "by", by)
 	return connect.NewResponse(out), nil
 }
 
 // ── the sign-in, on the home ──
 
-func (d *Daemon) connectorGrant(r store.Reader, provider string) (*connectors.Grant, store.ConnectorRow, error) {
+// connectorGrant opens an account's sign-in.
+func (d *Daemon) connectorGrant(r store.Reader, id string) (*connectors.Grant, store.ConnectorRow, error) {
 	rows, err := r.Connectors()
 	if err != nil {
 		return nil, store.ConnectorRow{}, err
 	}
 	for _, row := range rows {
-		if row.Provider != provider {
+		if row.ID != id {
 			continue
+		}
+		if len(row.Sealed) == 0 {
+			return nil, row, failedPrecondition("%s is signed out: the user connects it again", connectedAs(row.Name, row.Account))
 		}
 		box, err := d.loadSecretBox(r, false)
 		if err != nil {
 			return nil, row, err
 		}
 		if box.id != row.KeyID {
-			return nil, row, failedPrecondition("the %s sign-in was sealed under another key than this host's secrets.key: the user connects it again (`mesh connector connect %s`)", provider, provider)
+			return nil, row, failedPrecondition("the sign-in of %s was sealed under another key than this host's secrets.key: the user connects it again (`mesh connector connect %s --name %s`)", row.Name, row.Provider, row.Name)
 		}
-		v, err := box.open(provider, connectorSealed, row.Sealed)
+		v, err := box.open(row.ID, connectorSealed, row.Sealed)
 		if err != nil {
 			return nil, row, err
 		}
 		defer v.wipe()
 		g := &connectors.Grant{}
 		if json.Unmarshal(v.expose(), g) != nil {
-			return nil, row, failedPrecondition("the stored %s sign-in can't be read: the user connects it again", provider)
+			return nil, row, failedPrecondition("the stored sign-in of %s can't be read: the user connects it again", row.Name)
 		}
 		return g, row, nil
 	}
-	return nil, store.ConnectorRow{}, notConnected(provider)
+	return nil, store.ConnectorRow{}, failedPrecondition("that account is not connected any more")
 }
 
 func notConnected(provider string) error {
 	return failedPrecondition("no %s account is connected: the user connects it in the app's Knowledge panel, or with `mesh connector connect %s` in their own terminal", provider, provider)
 }
 
-// putGrant seals a sign-in. The caller holds tokenMu.
-func (d *Daemon) putGrant(ctx context.Context, g *connectors.Grant) error {
+// putGrant seals a sign-in into its account's row, with the rules that come with it. The caller holds tokenMu.
+func (d *Daemon) putGrant(ctx context.Context, row *store.ConnectorRow, g *connectors.Grant, ask *accessAsk) error {
 	box, err := d.loadSecretBox(d.store.Read(ctx), true)
 	if err != nil {
 		return err
@@ -654,21 +880,24 @@ func (d *Daemon) putGrant(ctx context.Context, g *connectors.Grant) error {
 		return err
 	}
 	defer wipeBytes(raw)
-	sealed, err := box.seal(g.Provider, connectorSealed, raw)
-	if err != nil {
+	if row.Sealed, err = box.seal(row.ID, connectorSealed, raw); err != nil {
 		return err
 	}
+	row.KeyID, row.Account, row.Scopes, row.Broken = box.id, g.Account, strings.Join(g.Scopes, " "), ""
 	return d.store.Write(ctx, nil, "", func(t *store.Tx) error {
-		return t.PutConnector(store.ConnectorRow{Provider: g.Provider, KeyID: box.id, Sealed: sealed, Account: g.Account, Scopes: strings.Join(g.Scopes, " ")})
+		if err := t.PutConnector(*row); err != nil || ask == nil {
+			return err
+		}
+		return ask.save(t, row.ID)
 	})
 }
 
 // connectorTokens gives the access tokens of an account's calls, refreshing the sign-in when it is due.
-func (d *Daemon) connectorTokens(provider string) connectors.Tokens {
+func (d *Daemon) connectorTokens(id string) connectors.Tokens {
 	return func(ctx context.Context, stale string) (string, error) {
 		d.conns.tokenMu.Lock()
 		defer d.conns.tokenMu.Unlock()
-		g, row, err := d.connectorGrant(d.store.Read(ctx), provider)
+		g, row, err := d.connectorGrant(d.store.Read(ctx), id)
 		if err != nil {
 			return "", err
 		}
@@ -682,11 +911,11 @@ func (d *Daemon) connectorTokens(provider string) connectors.Tokens {
 		ctx = context.WithoutCancel(ctx)
 		if err := g.Refresh(ctx); err != nil {
 			if errors.Is(err, connectors.ErrSignedOut) {
-				d.connectorBroke(ctx, provider)
+				d.connectorBroke(ctx, row)
 			}
 			return "", err
 		}
-		if err := d.putGrant(ctx, g); err != nil {
+		if err := d.putGrant(ctx, &row, g, nil); err != nil {
 			return "", err
 		}
 		return g.AccessToken, nil
@@ -694,32 +923,34 @@ func (d *Daemon) connectorTokens(provider string) connectors.Tokens {
 }
 
 // connectorBroke records that an account's sign-in no longer works and tells the user once.
-func (d *Daemon) connectorBroke(ctx context.Context, provider string) {
+func (d *Daemon) connectorBroke(ctx context.Context, row store.ConnectorRow) {
 	why := "its sign-in was withdrawn or has lapsed: connect it again"
-	if err := d.store.Write(ctx, nil, "", func(t *store.Tx) error { return t.BreakConnector(provider, why) }); err != nil {
-		d.log.Warn("recording a broken connector", "provider", provider, "err", err)
+	if err := d.store.Write(ctx, nil, "", func(t *store.Tx) error { return t.BreakConnector(row.ID, why) }); err != nil {
+		d.log.Warn("recording a broken connector", "account", row.Name, "err", err)
 		return
 	}
-	if _, err := d.record(ctx, "", &notice.Notice{Kind: notice.Notify, Title: "Connect " + provider + " again",
-		Body: "Agents can't use your " + provider + " services: " + why + " in the Knowledge panel, or with `mesh connector connect " + provider + "`.",
-		Tab:  notice.TabOverview, ForUser: true, Tag: "connector:" + provider, Notify: true}); err != nil {
-		d.log.Warn("recording a broken connector's notice", "provider", provider, "err", err)
+	me := connectedAs(row.Name, row.Account)
+	if _, err := d.record(ctx, "", &notice.Notice{Kind: notice.Notify, Title: "Connect " + me + " again",
+		Body: "Agents can't use your " + row.Provider + " services as " + me + ": " + why + " in the Knowledge panel, or with `mesh connector connect " + row.Provider + " --name " + row.Name + "`.",
+		Tab:  notice.TabOverview, ForUser: true, Tag: "connector:" + row.ID, Notify: true}); err != nil {
+		d.log.Warn("recording a broken connector's notice", "account", row.Name, "err", err)
 	}
 }
 
 // ── tools and calls, on the home ──
 
-// homeCall is the connections of one call: to its service, and to the others its lookups read.
+// homeCall is the connections of one call as one account: to its service, and to the others its lookups read.
 type homeCall struct {
-	d    *Daemon
-	open map[string]*connectors.Session
+	d       *Daemon
+	account string // its id
+	open    map[string]*connectors.Session
 }
 
 func (h *homeCall) session(ctx context.Context, s connectors.Service) (*connectors.Session, error) {
 	if c := h.open[s.Name]; c != nil {
 		return c, nil
 	}
-	c, err := connectors.Open(ctx, s, h.d.connectorTokens(s.Provider))
+	c, err := connectors.Open(ctx, s, h.d.connectorTokens(h.account))
 	if err != nil {
 		return nil, err
 	}
@@ -781,24 +1012,21 @@ func (h *homeCall) tools(ctx context.Context, s connectors.Service) ([]connector
 }
 
 // connectedService finds a service by the name a caller gave and refuses one that is not connected.
-func connectedService(list []*v1.Connector, name string) (connectors.Service, *v1.Connector, error) {
+func connectedService(list []*v1.Connector, name string) (connectors.Service, error) {
 	s, ok := connectors.Find(name)
 	if !ok {
 		var have []string
 		for _, x := range connectors.Services() {
 			have = append(have, x.Name)
 		}
-		return s, nil, notFound("no service %q: one of %s", connectors.Clean(name), strings.Join(have, ", "))
+		return s, notFound("no service %q: one of %s", connectors.Clean(name), strings.Join(have, ", "))
 	}
 	for _, c := range list {
 		if c.Service == s.Name && c.Connected {
-			if c.Broken != "" {
-				return s, c, failedPrecondition("%s: %s (`mesh connector connect %s`, the user)", s.Title, c.Broken, s.Provider)
-			}
-			return s, c, nil
+			return s, nil
 		}
 	}
-	return s, nil, notConnected(s.Provider)
+	return s, notConnected(s.Provider)
 }
 
 // connectorErr gives a service's failure the code its caller acts on: nothing ran (Aborted), nobody knows
@@ -835,17 +1063,21 @@ func (d *Daemon) ListConnectorTools(ctx context.Context, req *connect.Request[v1
 		})
 		return out, err
 	}
-	list, err := d.homeConnectors(r)
+	snap, err := d.homeSnap(r, d.daemonID)
 	if err != nil {
 		return nil, err
 	}
-	s, _, err := connectedService(list, req.Msg.Service)
+	s, err := connectedService(snap.connectors, req.Msg.Service)
 	if err != nil {
+		return nil, err
+	}
+	a := anyWorking(serving(snap.accounts, s.Name)) // the list is the same for each
+	if err := accountWorks(s, a); err != nil {
 		return nil, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, connectors.CallTimeout)
 	defer cancel()
-	h := &homeCall{d: d, open: map[string]*connectors.Session{}}
+	h := &homeCall{d: d, account: a.Id, open: map[string]*connectors.Session{}}
 	defer h.close()
 	tools, err := h.tools(ctx, s)
 	if err != nil {
@@ -869,6 +1101,16 @@ func (d *Daemon) ListConnectorTools(ctx context.Context, req *connect.Request[v1
 	return connect.NewResponse(out), nil
 }
 
+// anyWorking is the first account that works, else the first.
+func anyWorking(list []*v1.ConnectorAccount) *v1.ConnectorAccount {
+	for _, a := range list {
+		if a.Broken == "" && a.Connected {
+			return a
+		}
+	}
+	return list[0]
+}
+
 // firstSentence is a tool's description in one short line.
 func firstSentence(s string) string {
 	s = connectors.Clean(s)
@@ -886,14 +1128,29 @@ func firstSentence(s string) string {
 
 // callAtHome judges a call and makes it, or says why it waits. who is for the record; the request's host-only fields
 // are the caller's own when it is this host.
-func (d *Daemon) callAtHome(ctx context.Context, m *v1.CallConnectorRequest, who string) (*v1.CallConnectorResponse, error) {
+func (d *Daemon) callAtHome(ctx context.Context, m *v1.CallConnectorRequest, who, hostID string) (*v1.CallConnectorResponse, error) {
 	r := d.store.Read(ctx)
-	list, err := d.homeConnectors(r)
+	snap, err := d.homeSnap(r, hostID)
 	if err != nil {
 		return nil, err
 	}
-	s, conn, err := connectedService(list, m.Service)
+	s, err := connectedService(snap.connectors, m.Service)
 	if err != nil {
+		return nil, err
+	}
+	// Which accounts the caller has. A host older than several accounts says neither whose device nor which project it is.
+	older := !m.ByDevice && m.Project == ""
+	device := m.ByDevice || older && m.ApprovedBy != "" && m.Fingerprint == ""
+	may := snap.accounts
+	if !device {
+		if older && slices.ContainsFunc(snap.access, func(a *v1.ConnectorAccess) bool { return a.ProjectId != anyProject }) {
+			return nil, failedPrecondition("nothing ran: the user says which project uses which account, and this host runs an agent-mesh too old to say which project its agent works for: update it")
+		}
+		may = snap.reach(m.Project)
+	}
+	probe := serving(may, s.Name)
+	if len(probe) == 0 {
+		_, err := pickAccount(may, s, m.Account, false)
 		return nil, err
 	}
 	leads := d.settingBool(r, "connectors.leads_approve")
@@ -911,9 +1168,19 @@ func (d *Daemon) callAtHome(ctx context.Context, m *v1.CallConnectorRequest, who
 	}
 	ctx, cancel := context.WithTimeout(ctx, connectors.CallTimeout)
 	defer cancel()
-	h := &homeCall{d: d, open: map[string]*connectors.Session{}}
-	defer h.close()
-	tools, err := h.tools(ctx, s)
+	// A tool's own words say whether it only reads, which decides the account: the list, the same for each, is read as any.
+	one := anyWorking(probe)
+	if m.Account != "" {
+		if one, err = pickAccount(may, s, m.Account, false); err != nil {
+			return nil, err
+		}
+	}
+	if err := accountWorks(s, one); err != nil {
+		return nil, err
+	}
+	lister := &homeCall{d: d, account: one.Id, open: map[string]*connectors.Session{}}
+	defer lister.close()
+	tools, err := lister.tools(ctx, s)
 	if err != nil {
 		return nil, connectorErr(err)
 	}
@@ -929,7 +1196,32 @@ func (d *Daemon) callAtHome(ctx context.Context, m *v1.CallConnectorRequest, who
 	if m.ReadOnly && !reads {
 		return nil, denied("this caller only reads: %s changes something", t.Name)
 	}
-	out := &v1.CallConnectorResponse{}
+	acc, err := pickAccount(may, s, m.Account, !reads)
+	if err != nil {
+		return nil, err
+	}
+	if err := accountWorks(s, acc); err != nil {
+		return nil, err
+	}
+	h := lister
+	if acc.Id != one.Id {
+		h = &homeCall{d: d, account: acc.Id, open: map[string]*connectors.Session{}}
+		defer h.close()
+	}
+	out := &v1.CallConnectorResponse{Account: connectedAs(acc.Name, acc.Address)}
+	log := func(outcome, by string) { d.logConnectorCall(ctx, who, out.Account, s.Name, t.Name, outcome, by) }
+	held := func(hold connectors.Hold, asked string) (*v1.CallConnectorResponse, error) {
+		res, err := d.holdCall(ctx, h, s, t, args, hold, asked)
+		if err != nil {
+			return nil, err
+		}
+		log("held", "")
+		res.Account, res.Hold.AccountId = out.Account, acc.Id
+		if older { // it shows the user this text alone
+			res.Hold.Preview = "Account: " + out.Account + "\n" + res.Hold.Preview
+		}
+		return res, nil
+	}
 	approved, fingerprint := m.ApprovedBy, m.Fingerprint
 	switch {
 	case reads:
@@ -941,27 +1233,32 @@ func (d *Daemon) callAtHome(ctx context.Context, m *v1.CallConnectorRequest, who
 		defer d.conns.change.RUnlock()
 	}
 	if approved == "" {
-		hold := connectors.Judge(ctx, s.Name, t, conn.Account, args, h.lookup)
+		hold := connectors.Judge(ctx, s.Name, t, acc.Address, args, h.lookup)
+		if hold.Resource != "" && acc.Id != acc.Provider { // leave to change a file is leave as this account
+			hold.Resource = acc.Id + "|" + hold.Resource
+		}
 		switch {
 		case hold.Why == "":
 		case hold.Resource != "" && slices.Contains(m.AllowedResources, hold.Resource):
 			approved = "the user, for this file"
 		case m.Lead && leads:
 			approved, out.LeadRan = "lead "+who, true
+		case connectors.SendsMail(s.Name, t.Name) && maySendUnasked(snap, m, acc):
+			approved, out.RuleRan = "the user's rule for "+m.Project, true
 		default:
-			return d.holdCall(ctx, h, s, t, args, who, hold, "")
+			return held(hold, "")
 		}
 	} else if fingerprint != "" {
 		_, now, err := connectors.Preview(ctx, s.Name, t.Name, args, h.lookup)
 		if err != nil && !connectors.Passing(err) {
-			d.logConnectorCall(ctx, who, s.Name, t.Name, "refused: what it is about can't be read", approved)
+			log("refused: what it is about can't be read", approved)
 			return nil, failedPrecondition("%v", err)
 		}
 		if err != nil {
 			return nil, connect.NewError(connect.CodeAborted, fmt.Errorf("nothing ran and it still waits, because what it is about could not be checked again: %w", err))
 		}
 		if now != fingerprint {
-			d.logConnectorCall(ctx, who, s.Name, t.Name, "refused: what it is about changed", approved)
+			log("refused: what it is about changed", approved)
 			return nil, failedPrecondition("what it is about (the draft, event, file or task) changed after the user was shown it: ask again")
 		}
 	}
@@ -975,27 +1272,27 @@ func (d *Daemon) callAtHome(ctx context.Context, m *v1.CallConnectorRequest, who
 			err = connectors.NotRun(err)
 		}
 		err = connectorErr(err)
-		d.logConnectorCall(ctx, who, s.Name, t.Name, "failed: "+connect.CodeOf(err).String(), approved)
+		log("failed: "+connect.CodeOf(err).String(), approved)
 		return nil, err
 	}
 	if res.Asked != "" {
 		if approved != "" {
-			d.logConnectorCall(ctx, who, s.Name, t.Name, "refused: the service asked something else", approved)
+			log("refused: the service asked something else", approved)
 			return nil, failedPrecondition("%s", res.Asked)
 		}
-		return d.holdCall(ctx, h, s, t, args, who, connectors.Hold{Why: s.Title + " itself asks for the user's yes"}, res.Asked)
+		return held(connectors.Hold{Why: s.Title + " itself asks for the user's yes"}, res.Asked)
 	}
 	outcome := "ran"
 	if res.IsError {
 		outcome = "the service refused it"
 	}
-	d.logConnectorCall(ctx, who, s.Name, t.Name, outcome, approved)
+	log(outcome, approved)
 	out.Result, out.IsError = res.Text, res.IsError
 	return out, nil
 }
 
 // holdCall answers a call that waits, with all the user is asked to approve.
-func (d *Daemon) holdCall(ctx context.Context, h *homeCall, s connectors.Service, t connectors.Tool, args map[string]any, who string, hold connectors.Hold, asked string) (*v1.CallConnectorResponse, error) {
+func (d *Daemon) holdCall(ctx context.Context, h *homeCall, s connectors.Service, t connectors.Tool, args map[string]any, hold connectors.Hold, asked string) (*v1.CallConnectorResponse, error) {
 	text, fp, err := connectors.Preview(ctx, s.Name, t.Name, args, h.lookup)
 	if err != nil {
 		return nil, failedPrecondition("%v", err)
@@ -1003,13 +1300,12 @@ func (d *Daemon) holdCall(ctx context.Context, h *homeCall, s connectors.Service
 	if asked != "" {
 		text += "\n" + s.Title + " asks:\n" + asked + "\n"
 	}
-	d.logConnectorCall(ctx, who, s.Name, t.Name, "held", "")
 	return &v1.CallConnectorResponse{Held: true, Hold: &v1.ConnectorHold{Why: hold.Why, Preview: text, Fingerprint: fp, Resource: hold.Resource}}, nil
 }
 
-func (d *Daemon) logConnectorCall(ctx context.Context, who, service, tool, outcome, by string) {
+func (d *Daemon) logConnectorCall(ctx context.Context, who, account, service, tool, outcome, by string) {
 	if err := d.store.Write(context.WithoutCancel(ctx), nil, "", func(t *store.Tx) error {
-		return t.LogConnectorCall(who, service, tool, outcome, by, connectorLogKeep)
+		return t.LogConnectorCall(who, account, service, tool, outcome, by, connectorLogKeep)
 	}); err != nil {
 		d.log.Warn("recording a connector call", "service", service, "tool", tool, "err", err)
 	}
@@ -1026,25 +1322,34 @@ func (d *Daemon) CallConnector(ctx context.Context, req *connect.Request[v1.Call
 		return nil, err
 	}
 	if who.host {
-		out, err := d.callAtHome(ctx, m, who.name+"/"+plain(m.OnBehalfOf))
+		id, _ := d.callerHost(ctx, r)
+		out, err := d.callAtHome(ctx, m, who.name+"/"+plain(m.OnBehalfOf), id)
 		if err != nil {
 			return nil, err
 		}
 		return connect.NewResponse(out), nil
 	}
-	if m.OnBehalfOf != "" || m.ReadOnly || m.Lead || m.ApprovedBy != "" || m.Fingerprint != "" || len(m.AllowedResources) > 0 {
+	if m.OnBehalfOf != "" || m.ReadOnly || m.Lead || m.ApprovedBy != "" || m.Fingerprint != "" || len(m.AllowedResources) > 0 ||
+		m.Project != "" || len(m.Above) > 0 || m.NeverUnasked || m.ByDevice {
 		return nil, denied("only a linked host's meshd says who a call is for")
 	}
-	fwd := &v1.CallConnectorRequest{Service: m.Service, Tool: m.Tool, Args: m.Args, OnBehalfOf: who.name, ReadOnly: who.readOnly, Lead: who.lead}
+	fwd := &v1.CallConnectorRequest{Service: m.Service, Tool: m.Tool, Args: m.Args, OnBehalfOf: who.name, ReadOnly: who.readOnly, Lead: who.lead,
+		Account: m.Account, ByDevice: who.agent == nil}
+	snap, err := d.connectorsNow(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	if fwd.Account, err = accountAtOldHome(snap, m.Service, m.Account); err != nil {
+		return nil, err
+	}
 	if a := who.agent; a != nil {
-		list, err := d.connectorsNow(ctx, r)
+		s, err := connectedService(snap.connectors, m.Service)
 		if err != nil {
 			return nil, err
 		}
-		s, _, err := connectedService(list, m.Service)
-		if err != nil {
-			return nil, err
-		}
+		known := false
+		fwd.Project, fwd.Above, known = d.callerChain(r, a)
+		fwd.NeverUnasked = !known
 		if !connectorGranted(a, s.Name) {
 			if a.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
 				return nil, denied("a researcher uses only the services its parent gave it (`mesh tools add %s --agent %s`, the parent)", s.Name, a.Name)
@@ -1067,16 +1372,36 @@ func (d *Daemon) CallConnector(ctx context.Context, req *connect.Request[v1.Call
 	if out.LeadRan {
 		d.tellLeadSend(ctx, who.agent, m.Service, m.Tool, "made", who.name, m.Why)
 	}
+	if out.RuleRan && who.agent != nil {
+		d.tellRuleSend(ctx, who.agent, m.Tool, out.Account)
+	}
 	if out.Held {
 		if who.agent == nil {
 			return nil, denied("%s waits for the user, and this device only reads", m.Tool)
 		}
-		if out, err = d.keepHeldCall(ctx, who.agent, m, out.Hold); err != nil {
+		if out, err = d.keepHeldCall(ctx, who.agent, m, out.Hold, out.Account); err != nil {
 			return nil, err
 		}
 	}
 	out.Hold = nil
 	return connect.NewResponse(out), nil
+}
+
+// accountAtOldHome settles the account of a call to a home that knows one per service and would not read the name: it is
+// that one, or nothing is sent. For any other home it stays as it was named.
+func accountAtOldHome(snap *connSnap, service, want string) (string, error) {
+	want = strings.TrimSpace(want)
+	if want == "" || !snap.old() {
+		return want, nil
+	}
+	if s, ok := connectors.Find(service); ok {
+		for _, c := range snap.connectors {
+			if c.Service == s.Name && c.Connected && (want == connectorIDPref+s.Provider || c.Account != "" && strings.EqualFold(c.Account, want)) {
+				return "", nil
+			}
+		}
+	}
+	return "", failedPrecondition("nothing ran: the home host runs an agent-mesh that knows one account per service, and %q is not that one: update the home first", connectors.Clean(strings.TrimPrefix(want, connectorIDPref)))
 }
 
 // callHome makes a call on the home, wherever that is. sent is false when it never got there.
@@ -1086,7 +1411,7 @@ func (d *Daemon) callHome(ctx context.Context, m *v1.CallConnectorRequest) (out 
 		return nil, false, err
 	}
 	if local {
-		out, err = d.callAtHome(ctx, m, m.OnBehalfOf)
+		out, err = d.callAtHome(ctx, m, m.OnBehalfOf, d.daemonID)
 		return out, true, err
 	}
 	sent, err = d.atHome(ctx, func(ctx context.Context, c *remote.Client) error {
@@ -1105,25 +1430,49 @@ func (d *Daemon) callHome(ctx context.Context, m *v1.CallConnectorRequest) (out 
 // uses through `mesh connector`, and the rest, which are the user's MCP servers and Claude's own connectors. A service
 // that is not connected stays in the rest: Claude's own connector of that name may serve it. So does every service when
 // the home can't be asked, but for those the agent was given before (held, or a predecessor's in ctx): it keeps them.
-func (d *Daemon) takeServices(ctx context.Context, r store.Reader, role v1.AgentRole, held, names []string) (services, rest []string, err error) {
+// project is whose rules say which services there are for it.
+func (d *Daemon) takeServices(ctx context.Context, r store.Reader, role v1.AgentRole, project string, held, names []string) (services, rest []string, err error) {
+	if err := d.refuseClaudeOwn(ctx, r, names); err != nil {
+		return nil, nil, err
+	}
 	if role == v1.AgentRole_AGENT_ROLE_ASKER || role == v1.AgentRole_AGENT_ROLE_REVIEWER {
 		return nil, names, nil
 	}
 	if !slices.ContainsFunc(names, func(n string) bool { _, ok := connectors.Find(n); return ok }) {
 		return nil, names, nil
 	}
-	list, err := d.connectorsSoon(ctx, r)
+	snap, err := d.connectorsSoon(ctx, r)
+	list := snap.forProject(project)
 	if err != nil {
 		d.log.Warn("the home did not say which services are connected: Claude's own connectors are used", "err", err)
 		before, _ := ctx.Value(heldServicesCtxKey{}).([]string)
 		list = asConnected(slices.Concat(held, before))
 	}
 	services, rest = splitServices(list, names)
+	if err == nil {
+		if err := notForProject(snap, rest); err != nil {
+			return nil, nil, err
+		}
+	}
 	err = nil
 	if len(services) > 0 {
 		err = d.mayGiveServices(r, auth.ActorFrom(ctx))
 	}
 	return services, rest, err
+}
+
+// notForProject refuses a service the user connected but gave this project no account of. Without
+// `connectors.replace_claude` Claude's own connector of that name may still serve it, as if nothing were connected.
+func notForProject(snap *connSnap, names []string) error {
+	if !snap.replace {
+		return nil
+	}
+	for _, n := range names {
+		if s, ok := connectors.Find(n); ok && snap.has(s.Name) {
+			return denied("this project may use no account for %s: the user gives it one with `mesh connector access`, or in the app's Knowledge panel", s.Title)
+		}
+	}
+	return nil
 }
 
 // heldServicesCtxKey carries the services of a predecessor ([]string) to its successor's spawn.
@@ -1199,17 +1548,24 @@ func (d *Daemon) connectHint(r store.Reader, role v1.AgentRole, name string) str
 		}
 		return fmt.Sprintf(": this host could not ask its home whether the user connected %s for agents of every CLI (%s)", s.Title, why)
 	}
+	if d.lastSnap(r).has(s.Name) {
+		return fmt.Sprintf(": the user connected %s for agents of every CLI: name it `%s`. Where that does not find it, this project may use none of the accounts (`mesh connector access`, the user)", s.Title, s.Name)
+	}
 	return fmt.Sprintf(": the user can connect %s for agents of every CLI with `mesh connector connect %s` (or in the app's Knowledge panel)", s.Title, s.Provider)
 }
 
 // stillConnected are the services of a predecessor its successor keeps: all of them when the home can't say. The context
 // is for the successor's spawn, which then keeps them too.
-func (d *Daemon) stillConnected(ctx context.Context, r store.Reader, services []string) (context.Context, []string) {
+func (d *Daemon) stillConnected(ctx context.Context, r store.Reader, a *v1.Agent) (context.Context, []string) {
+	if own := claudeOwn(r, a.Id); len(own) > 0 {
+		ctx = context.WithValue(ctx, claudeOwnCtxKey{}, own)
+	}
+	services := a.Connectors
 	if len(services) == 0 {
 		return ctx, nil
 	}
 	if have, err := d.connectorsSoon(ctx, r); err == nil {
-		services, _ = splitServices(have, services)
+		services, _ = splitServices(have.forProject(projectOf(a)), services)
 	}
 	return context.WithValue(ctx, heldServicesCtxKey{}, services), services
 }

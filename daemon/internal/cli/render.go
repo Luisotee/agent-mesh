@@ -46,6 +46,8 @@ var renderers = map[string]struct {
 	"connector-connect":    {func() proto.Message { return &v1.ConnectConnectorResponse{} }, renderConnect},
 	"connector-finish":     {func() proto.Message { return &v1.FinishConnectorResponse{} }, renderFinish},
 	"connector-disconnect": {func() proto.Message { return &v1.DisconnectConnectorResponse{} }, renderDisconnect},
+	"connector-rename":     {func() proto.Message { return &v1.RenameConnectorAccountResponse{} }, renderConnectorRename},
+	"connector-access":     {func() proto.Message { return &v1.SetConnectorAccessResponse{} }, renderConnectorAccess},
 	"connector-tools":      {func() proto.Message { return &v1.ListConnectorToolsResponse{} }, renderConnectorTools},
 	"connector-call":       {func() proto.Message { return &v1.CallConnectorResponse{} }, renderConnectorCall},
 	"connector-requests":   {func() proto.Message { return &v1.ListConnectorRequestsResponse{} }, renderConnectorRequests},

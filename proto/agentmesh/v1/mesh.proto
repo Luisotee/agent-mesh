@@ -2219,7 +2219,33 @@ service MeshService {
       ]
       write: true
       cli: "connector-disconnect"
-      summary: "Forget google's or todoist's sign-in"
+      summary: "Sign an account of google or todoist out"
+    };
+  }
+
+  // Name an account of a connected service, so the user and agents can tell two apart.
+  rpc RenameConnectorAccount(RenameConnectorAccountRequest) returns (RenameConnectorAccountResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_HOST
+      ]
+      write: true
+      cli: "connector-rename"
+      summary: "Give a connected account a short name (`work`) that agents and the user use"
+    };
+  }
+
+  // Say which projects' agents may use an account, and what they may do as it. Only the user's device.
+  rpc SetConnectorAccess(SetConnectorAccessRequest) returns (SetConnectorAccessResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_HOST
+      ]
+      write: true
+      cli: "connector-access"
+      summary: "Say which projects' agents may use a connected account, and whether they may send mail as it without asking"
     };
   }
 

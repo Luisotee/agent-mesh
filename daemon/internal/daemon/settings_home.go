@@ -95,6 +95,14 @@ func (d *Daemon) forwardHomeSetting(ctx context.Context, meta *v1.RequestMeta, l
 		return nil, true, err
 	}
 	d.forgetHomeListMiss() // the home answered
+	if strings.HasPrefix(l.Key, "connectors.") {
+		d.servicesChanged()
+		d.goBG(func() { // the next Claude launch here goes by it
+			ctx, cancel := d.stopCtx()
+			defer cancel()
+			_, _ = d.connectorsNow(ctx, d.store.Read(ctx))
+		})
+	}
 	// Nothing is stored here; the event alone tells this host's apps the value they show now.
 	if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
 		_, err := tx.AppendEvent(&v1.Event{Payload: &v1.Event_SettingChanged{SettingChanged: &v1.SettingChanged{
