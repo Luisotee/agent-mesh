@@ -385,15 +385,17 @@ func (d *Daemon) HoldLocalEngine(ctx context.Context, req *connect.Request[v1.Ho
 			"or give a long-lived program's own pid (`--pid <pid>`); the hold ends when that process exits", name)
 	}
 	start := m.PidStart
-	if start == 0 {
-		t, err := proc.StartTicks(int(m.Pid))
-		if err != nil {
-			return nil, invalid("process %d is not running on this host (a hold must name a process of the daemon's own host)", m.Pid)
+	if !m.KeepRunning { // a reservation has no process: its owner's use of the engine is no holder
+		if start == 0 {
+			t, err := proc.StartTicks(int(m.Pid))
+			if err != nil {
+				return nil, invalid("process %d is not running on this host (a hold must name a process of the daemon's own host)", m.Pid)
+			}
+			start = t
 		}
-		start = t
-	}
-	if !proc.Same(int(m.Pid), start) {
-		return nil, invalid("process %d is not running on this host (or is another process now)", m.Pid)
+		if !proc.Same(int(m.Pid), start) {
+			return nil, invalid("process %d is not running on this host (or is another process now)", m.Pid)
+		}
 	}
 	ttl := localHoldDefaultTTL
 	if m.TtlSeconds > 0 {
