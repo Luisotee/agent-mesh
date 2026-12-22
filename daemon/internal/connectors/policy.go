@@ -144,7 +144,7 @@ func closeSchema(n any) {
 	}
 	delete(m, "pattern")
 	if props, ok := m["properties"].(map[string]any); ok {
-		if _, said := m["additionalProperties"]; !said {
+		if _, typed := m["additionalProperties"].(map[string]any); !typed {
 			m["additionalProperties"] = false
 		}
 		for _, p := range props {
@@ -154,7 +154,8 @@ func closeSchema(n any) {
 	for _, k := range []string{"items", "additionalProperties"} {
 		closeSchema(m[k])
 	}
-	for _, k := range []string{"anyOf", "oneOf", "prefixItems"} {
+	// Each part of an allOf is closed too, so parts that name different fields refuse every call: no service has one now.
+	for _, k := range []string{"anyOf", "oneOf", "allOf", "prefixItems"} {
 		for _, x := range list(m[k]) {
 			closeSchema(x)
 		}
