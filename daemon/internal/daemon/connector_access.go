@@ -829,7 +829,7 @@ func (d *Daemon) replacedConnectors(r store.Reader) []string {
 
 // sameConnector is whether b, however it is spelled (`Gmail`, `claude_ai_Google_Calendar`), means Claude's connector a.
 func sameConnector(a, b string) bool {
-	_, ok := claude.MatchConnector([]string{"claude.ai " + claude.ConnectorShort(a)}, b)
+	_, ok := claude.MatchConnector([]string{"claude.ai " + claude.ConnectorShort(a)}, claude.ConnectorShort(b))
 	return ok
 }
 
