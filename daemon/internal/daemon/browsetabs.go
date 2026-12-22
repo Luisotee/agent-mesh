@@ -50,8 +50,21 @@ type browseTab struct {
 // browseState is what one `browse status --json` says: whether a browser is connected, and its tabs. status only
 // probes for the relay (it never starts one), so a pass may read it at any time.
 type browseState struct {
-	Connected bool        `json:"connected"`
-	Tabs      []browseTab `json:"tabs"`
+	Connected bool `json:"connected"`
+	Extension *struct {
+		BrowserConnected bool `json:"browserConnected"`
+	} `json:"extension"`
+	Tabs []browseTab `json:"tabs"`
+}
+
+// browserLive is whether a browser was really connected: the top-level state says so, and the extension (when the
+// status names it) has its browser. A relay that is up with no browser must not count, or a pass would see no tabs
+// and clear the markers it should keep for the retry.
+func (s browseState) browserLive() bool {
+	if !s.Connected {
+		return false
+	}
+	return s.Extension == nil || s.Extension.BrowserConnected
 }
 
 // browseTabsMu serializes browse tab cleanups, as browserTabsMu does for the Playwright lane.
@@ -324,8 +337,8 @@ func (d *Daemon) browseCleanup(ctx context.Context, force string) {
 		d.log.Info("browse did not report its tabs; its tabs stay until the next pass", "error", err)
 		return
 	}
-	if !st.Connected {
-		return // the browser is down: the markers stay for the sweep
+	if !st.browserLive() {
+		return // no browser: the markers stay for the sweep
 	}
 	byGroup := map[string][]*v1.Agent{}
 	for _, a := range all {
@@ -397,14 +410,14 @@ func (d *Daemon) inheritedTabsNote(r store.Reader, pred *v1.Agent) string {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	st, err := readBrowseState(ctx, bin)
-	if err != nil || !st.Connected {
+	if err != nil || !st.browserLive() {
 		return ""
 	}
 	group := browseGroupOf(pred)
 	var rows []string
 	for _, t := range st.Tabs {
-		if t.Group != group || t.Lent {
-			continue
+		if t.Group != group || t.Lent || browseTabHeld(t) {
+			continue // a waiting tab stays with the user, not the successor
 		}
 		site := "unknown site"
 		if u, err := url.Parse(t.URL); err == nil && u.Host != "" {
