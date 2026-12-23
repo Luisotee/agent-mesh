@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	goruntime "runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -43,6 +44,7 @@ type oneShotOut struct {
 	Text       string
 	Structured string // the JSON a native schema produced, when the backend has one
 	In, Out    int64
+	Reasoning  int64 // of Out, when the backend says
 	Cost       float64
 }
 
@@ -166,6 +168,27 @@ func argvSafe(s string) string {
 	return s
 }
 
+// reasoningBudget is the most reasoning tokens a local engine may spend on an answer at an effort (0: no limit), at
+// most three quarters of the caller's output cap. The effort alone does not bound a small model: at `low` one reasoned
+// for 20,000 tokens before a 1,000-token answer.
+func reasoningBudget(effort string, maxOutput int) int {
+	n := 16384 // high, or no effort picked
+	switch effort {
+	case "max":
+		return 0
+	case "low":
+		n = 4096
+	case "medium":
+		n = 8192
+	case "xhigh":
+		n = 32768
+	}
+	if maxOutput > 0 {
+		n = min(n, max(1, maxOutput*3/4))
+	}
+	return n
+}
+
 // localChat is one chat completion on a local engine's OpenAI-compatible API.
 func localChat(ctx context.Context, base, served string, q oneShotReq) (oneShotOut, error) {
 	var out oneShotOut
@@ -189,26 +212,23 @@ func localChat(ctx context.Context, base, served string, q oneShotReq) (oneShotO
 		body["response_format"] = map[string]any{"type": "json_schema",
 			"json_schema": map[string]any{"name": "answer", "strict": true, "schema": json.RawMessage(q.Schema)}}
 	}
-	raw, err := json.Marshal(body)
+	budget := reasoningBudget(q.Effort, q.MaxOutput)
+	if budget > 0 {
+		body["reasoning_budget_tokens"] = budget // Basalt, llama.cpp
+		body["thinking_token_budget"] = budget   // vLLM
+	}
+	status, b, err := postChat(ctx, base, body)
+	if err == nil && status == http.StatusBadRequest && budget > 0 {
+		// A server may refuse the budget (vLLM does without a reasoning parser): once more without it.
+		delete(body, "reasoning_budget_tokens")
+		delete(body, "thinking_token_budget")
+		status, b, err = postChat(ctx, base, body)
+	}
 	if err != nil {
 		return out, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(base, "/")+"/chat/completions", bytes.NewReader(raw))
-	if err != nil {
-		return out, err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := http.DefaultClient.Do(req) //nolint:gosec // G107: the URL is the user's own `local.engines` entry, a loopback or private address
-	if err != nil {
-		return out, fmt.Errorf("the engine did not answer: %w", err)
-	}
-	defer resp.Body.Close()
-	b, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
-	if err != nil {
-		return out, err
-	}
-	if resp.StatusCode != http.StatusOK {
-		return out, fmt.Errorf("the engine answered %d: %s", resp.StatusCode, lastChars(strings.TrimSpace(string(b)), 500))
+	if status != http.StatusOK {
+		return out, fmt.Errorf("the engine answered %d: %s", status, lastChars(strings.TrimSpace(string(b)), 500))
 	}
 	var res struct {
 		Choices []struct {
@@ -220,6 +240,9 @@ func localChat(ctx context.Context, base, served string, q oneShotReq) (oneShotO
 		Usage struct {
 			PromptTokens     int64 `json:"prompt_tokens"`
 			CompletionTokens int64 `json:"completion_tokens"`
+			Details          struct {
+				ReasoningTokens int64 `json:"reasoning_tokens"`
+			} `json:"completion_tokens_details"`
 		} `json:"usage"`
 	}
 	if err := json.Unmarshal(b, &res); err != nil {
@@ -229,11 +252,31 @@ func localChat(ctx context.Context, base, served string, q oneShotReq) (oneShotO
 		return out, errors.New("the engine answered no choice")
 	}
 	out.Text = res.Choices[0].Message.Content
-	out.In, out.Out = res.Usage.PromptTokens, res.Usage.CompletionTokens
+	out.In, out.Out, out.Reasoning = res.Usage.PromptTokens, res.Usage.CompletionTokens, res.Usage.Details.ReasoningTokens
 	if q.Schema != "" {
 		out.Structured = strings.TrimSpace(out.Text)
 	}
 	return out, nil
+}
+
+// postChat posts one chat completion and returns the status and body.
+func postChat(ctx context.Context, base string, body map[string]any) (int, []byte, error) {
+	raw, err := json.Marshal(body)
+	if err != nil {
+		return 0, nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(base, "/")+"/chat/completions", bytes.NewReader(raw))
+	if err != nil {
+		return 0, nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req) //nolint:gosec // G107: the URL is the user's own `local.engines` entry, a loopback or private address
+	if err != nil {
+		return 0, nil, fmt.Errorf("the engine did not answer: %w", err)
+	}
+	defer resp.Body.Close()
+	b, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+	return resp.StatusCode, b, err
 }
 
 // oneShotEnv is a headless CLI turn's environment: no mesh identity, never the device token, no ssh agent, and no
@@ -310,7 +353,8 @@ func (d *Daemon) claudeOneShot(ctx context.Context, model string, onGo bool, q o
 	if q.Schema != "" {
 		args = append(args, "--json-schema="+q.Schema)
 	}
-	if q.Effort != "" && !onGo {
+	// A Go model's effort goes through the gateway too: without the flag Claude Code asks for `high`.
+	if q.Effort != "" {
 		args = append(args, "--effort", q.Effort)
 	}
 	timeout := time.Hour
@@ -339,7 +383,7 @@ func (d *Daemon) claudeOneShot(ctx context.Context, model string, onGo bool, q o
 		out.Structured = string(res.StructuredOutput)
 	}
 	out.In = res.Usage.InputTokens + res.Usage.CacheReadInputTokens + res.Usage.CacheCreationInputTokens
-	out.Out, out.Cost = res.Usage.OutputTokens, res.TotalCostUSD
+	out.Out, out.Reasoning, out.Cost = res.Usage.OutputTokens, res.Usage.OutputTokensDetails.ThinkingTokens, res.TotalCostUSD
 	return out, nil
 }
 
@@ -377,7 +421,12 @@ func (d *Daemon) openCodeOneShot(ctx context.Context, model string, q oneShotReq
 	env["OPENCODE_PERMISSION"] = headlessDenyAll
 	delete(env, "SSH_AUTH_SOCK")
 	withholdProviderEnv(env, opencode.Kind, model, nil)
-	raw, err := d.probeOneShot(ctx, opencode.Kind, bin, []string{"run", "--pure", "-m", model, promptWithSchema(q, true, true)}, nil, envSlice(env))
+	args := []string{"run", "--pure", "-m", model}
+	if slices.Contains(d.levelsFor(ctx, d.store.Read(ctx), opencode.Kind, model), q.Effort) {
+		args = append(args, "--variant", q.Effort)
+	}
+	args = append(args, promptWithSchema(q, true, true))
+	raw, err := d.probeOneShot(ctx, opencode.Kind, bin, args, nil, envSlice(env))
 	if err != nil {
 		return out, err
 	}
