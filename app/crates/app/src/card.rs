@@ -20,7 +20,7 @@ impl Shell {
     pub(crate) fn render_card(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         match self.nav.page {
             Page::Operator | Page::Chat => self.render_agent(window, cx),
-            Page::NewLead => self.render_new_lead(window, cx),
+            Page::NewLead | Page::AddAgent => self.render_new_lead(window, cx),
             Page::Screen(_) => self.screen.clone().map_or_else(|| div().into_any_element(), IntoElement::into_any_element),
         }
     }
@@ -41,6 +41,7 @@ impl Shell {
             .size_full()
             .min_h_0()
             .child(self.render_header(&agent, cx))
+            .children(self.render_find(cx).filter(|_| !self.nav.terminal || self.nav.split))
             .map(|el| match self.terminal.clone() {
                 Some(terminal) if !self.nav.split => el.child(terminal),
                 Some(terminal) => {

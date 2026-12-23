@@ -35,6 +35,8 @@ pub struct Draft {
 pub enum Target {
     Agent(String),
     New,
+    /// One more worker of this run.
+    Worker(String),
 }
 
 #[derive(Default)]
@@ -91,6 +93,10 @@ impl Shell {
         let request = match &target {
             Target::Agent(id) => ListModelChoicesRequest { agent: id.clone(), ..Default::default() },
             Target::New => ListModelChoicesRequest { role: "lead".to_owned(), ..Default::default() },
+            Target::Worker(run) => {
+                let repo = self.state().agents.values().find(|a| a.run_id == *run && a.parent_id.is_empty()).map(|a| a.repo.clone()).unwrap_or_default();
+                ListModelChoicesRequest { role: "worker".to_owned(), repo, ..Default::default() }
+            }
         };
         let call = slot.host.api().list_model_choices(request);
         cx.spawn(async move |this, cx| {
@@ -112,7 +118,7 @@ impl Shell {
     pub(crate) fn on(&self, target: &Target) -> (String, String, String) {
         match target {
             Target::Agent(id) => self.state().agents.get(id).map_or_else(Default::default, |a: &Arc<Agent>| (a.kind.clone(), shown_model(a).to_owned(), shown_effort(a).to_owned())),
-            Target::New => (self.picker.draft.kind.clone(), self.picker.draft.model.clone(), self.picker.draft.effort.clone()),
+            Target::New | Target::Worker(_) => (self.picker.draft.kind.clone(), self.picker.draft.model.clone(), self.picker.draft.effort.clone()),
         }
     }
 
@@ -131,7 +137,7 @@ impl Shell {
                 });
                 self.run_call(call, window, cx);
             }
-            Target::New => {
+            Target::New | Target::Worker(_) => {
                 let d = &mut self.picker.draft;
                 d.kind = kind.unwrap_or_else(|| d.kind.clone());
                 d.model = model.unwrap_or_else(|| d.model.clone());
@@ -207,7 +213,7 @@ impl Shell {
 
     pub(crate) fn pick_model(&mut self, target: &Target, kind: &str, model: &str, account: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.picker.open = false;
-        if *target == Target::New {
+        if !matches!(target, Target::Agent(_)) {
             self.picker.draft.account = account.to_owned();
         }
         self.switch(target, Some(kind.to_owned()), Some(model.to_owned()), None, account, window, cx);

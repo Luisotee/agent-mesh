@@ -631,6 +631,12 @@ impl Field {
         Self::new("", label, Kind::Link(url))
     }
 
+    /// The value it starts on.
+    pub fn at(mut self, value: impl Into<String>) -> Self {
+        self.text = value.into();
+        self
+    }
+
     pub fn hint(mut self, hint: impl Into<SharedString>) -> Self {
         self.hint = hint.into();
         self

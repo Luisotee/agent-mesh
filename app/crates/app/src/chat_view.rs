@@ -43,10 +43,16 @@ impl Shell {
         }
         let wanted = match self.nav.page {
             Page::Operator | Page::Chat => self.chat_agent(),
-            Page::NewLead | Page::Screen(_) => None,
+            Page::NewLead | Page::AddAgent | Page::Screen(_) => None,
         };
-        if self.nav.page == Page::NewLead {
-            self.want_choices(Target::New, cx);
+        match self.nav.page {
+            Page::NewLead => self.want_choices(Target::New, cx),
+            Page::AddAgent => {
+                if let Some(run) = self.nav.run.clone() {
+                    self.want_choices(Target::Worker(run), cx);
+                }
+            }
+            _ => {}
         }
         let Some(agent) = wanted else {
             self.open_chat = None;
@@ -118,6 +124,19 @@ impl Shell {
         cx.notify();
     }
 
+    /// Scrolls to the row that holds an item, and opens what is folded of it.
+    pub(crate) fn show_item(&mut self, item: usize, cx: &mut Context<Self>) {
+        let Some(open) = &self.open_chat else { return };
+        let Some(row) = open.rows.iter().position(|row| row.contains(&item)) else { return };
+        if let Some(item) = open.state.items.get(item)
+            && matches!(item.kind, ItemKind::Tools(_) | ItemKind::Message(_))
+            && self.expanded.insert(item.id.clone())
+        {
+            open.scroller.update(cx, |list, cx| list.remeasure_items(row..row + 1, cx));
+        }
+        open.scroller.update(cx, |list, cx| list.scroll_to_item(row, cx));
+    }
+
     /// Lays the last row out again: what it holds comes from the host's state, not the record.
     pub(crate) fn remeasure_tail(&self, cx: &mut Context<Self>) {
         if let Some(open) = &self.open_chat {
@@ -162,7 +181,9 @@ impl Shell {
             Some(items) => items.first().map_or_else(|| div().into_any_element(), |item| self.render_item(item, cx)),
             None => self.render_tail(window, cx),
         };
-        h_flex().w_full().justify_center().px(px(28.)).child(v_flex().w_full().max_w(px(COLUMN)).child(body)).into_any_element()
+        let found = self.found_item().is_some_and(|item| self.open_chat.as_ref().and_then(|o| o.rows.get(ix)).is_some_and(|row| row.contains(&item)));
+        let column = v_flex().w_full().max_w(px(COLUMN)).when(found, |el| el.rounded(px(12.)).bg(Rail::of(cx).sel)).child(body);
+        h_flex().w_full().justify_center().px(px(28.)).child(column).into_any_element()
     }
 
     /// A row of its own: what was said or asked, or a command's output.

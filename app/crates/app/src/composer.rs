@@ -54,7 +54,7 @@ impl Shell {
                 cx.notify();
             }
             if let InputEvent::PressEnter { shift: false, secondary } = event {
-                if this.nav.page == Page::NewLead {
+                if matches!(this.nav.page, Page::NewLead | Page::AddAgent) {
                     this.start_lead(input, window, cx);
                 } else if this.nav.page == Page::Operator && this.open_chat.is_none() {
                     this.send_to_new_operator(input, window, cx);

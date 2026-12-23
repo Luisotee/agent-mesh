@@ -8,7 +8,9 @@ use tokio::io::AsyncReadExt as _;
 
 use crate::error::{Error, Result};
 use crate::host::Host;
-use crate::proto::{AddAttachmentRequest, Agent, AgentRole, LaunchArgs, ListModelChoicesRequest, PromptAgentRequest, SetLanguageRequest, SpawnAgentRequest, StartRunRequest, StopRunRequest};
+use crate::proto::{
+    AddAttachmentRequest, Agent, AgentRole, LaunchArgs, ListModelChoicesRequest, PromptAgentRequest, RunAutonomy, SetLanguageRequest, SpawnAgentRequest, StartRunRequest, StopRunRequest,
+};
 use crate::rpc::Call;
 use crate::words::repo_name;
 
@@ -47,6 +49,8 @@ pub struct NewAgent {
     pub language: String,
     /// The paired host a worker runs on (`api().list_hosts`).
     pub host: String,
+    /// What a new lead may do by itself, for its run alone; `None` leaves it to the host's settings.
+    pub autonomy: Option<RunAutonomy>,
 }
 
 /// An agent that was started, and what of it did not go as asked.
@@ -73,7 +77,12 @@ impl Host {
         let run = match &new.role {
             NewRole::Worker { .. } => None,
             // The host gives it a better title once it has read the message.
-            _ => Some(api.start_run(StartRunRequest { title: title_of(text), auto_title: true, ..Default::default() }).await?.run.ok_or_else(|| Error::internal("the host started no run"))?),
+            _ => Some(
+                api.start_run(StartRunRequest { title: title_of(text), auto_title: true, autonomy: new.autonomy.clone(), ..Default::default() })
+                    .await?
+                    .run
+                    .ok_or_else(|| Error::internal("the host started no run"))?,
+            ),
         };
         let agent = match self.spawn(&new, text, run.as_ref().map(|r| r.id.clone())).await {
             Ok(agent) => agent,
@@ -138,9 +147,13 @@ impl Host {
                     request.repo = repo_name(&new.repo).to_owned();
                 }
                 if new.model.is_empty() {
-                    // A worker has no default model: it starts on the tier the host's automatic pick has there.
+                    // A worker has no default model: it starts on the tier the host's automatic pick has there, and with no
+                    // CLI named, on the first that has one.
                     let choices = self.api().list_model_choices(ListModelChoicesRequest { role: "worker".into(), repo: new.repo.clone(), ..Default::default() }).await?;
-                    request.tier = choices.clis.into_iter().find(|c| c.kind == new.kind).and_then(|c| c.default).map(|d| d.tier).unwrap_or_default();
+                    let pick = choices.clis.into_iter().filter(|c| new.kind.is_empty() || c.kind == new.kind).find_map(|c| c.default.map(|d| (c.kind, d.tier)));
+                    if let Some((kind, tier)) = pick {
+                        (request.kind, request.tier) = (kind, tier);
+                    }
                 }
             }
         }

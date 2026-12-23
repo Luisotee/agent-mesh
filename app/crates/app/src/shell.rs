@@ -10,6 +10,7 @@ use agent_mesh_client::prompts::{Answers, Form};
 use agent_mesh_client::proto::CliModels;
 use agent_mesh_client::{Client, Host, HostState};
 use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 
@@ -17,11 +18,14 @@ use crate::cards::Other;
 use crate::chat_view::OpenChat;
 use crate::composer::Composer;
 use crate::events::Target;
+use crate::find::Find;
 use crate::first::Local;
 use crate::look::{self, Entry};
+use crate::more::More;
 use crate::pages::{Ctx, Screen};
 use crate::parts;
 use crate::picker::Picker;
+use crate::projects::Prefs;
 use crate::rewind::Suggestion;
 use crate::slash::Slash;
 use crate::terminal_view::TerminalPane;
@@ -35,6 +39,8 @@ pub enum Page {
     Operator,
     Chat,
     NewLead,
+    /// One more worker for the open run.
+    AddAgent,
     /// One of the other screens; its view is [`Shell::screen`].
     Screen(Screen),
 }
@@ -109,10 +115,23 @@ pub struct Shell {
     pub(crate) held_lists: Arc<Vec<CliModels>>,
     /// Counts down to the rings standing still while the window is behind another.
     stilling: Option<Task<()>>,
+    pub(crate) prefs: Prefs,
+    /// What the next new agent starts with beyond its first message.
+    pub(crate) more: More,
+    pub(crate) find: Option<Find>,
+    /// Narrows the list of all projects.
+    pub(crate) filter: Entity<InputState>,
+    _filtered: Subscription,
 }
 
 impl Shell {
     pub fn new(client: Client, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter projects"));
+        let filtered = cx.subscribe(&filter, |_, _, event, cx| {
+            if let InputEvent::Change = event {
+                cx.notify();
+            }
+        });
         let mut shell = Self {
             client: client.clone(),
             colours: client.store().get(COLOURS).unwrap_or_default(),
@@ -147,6 +166,11 @@ impl Shell {
             recording: cx.new(|cx| crate::pages::RecordingPill::new(&client, cx)),
             stilling: None,
             held_lists: Arc::default(),
+            prefs: Prefs::load(client.store()),
+            more: More::default(),
+            find: None,
+            filter,
+            _filtered: filtered,
         };
         cx.observe_window_activation(window, |this, window, cx| {
             if window.is_window_active() {
@@ -312,7 +336,8 @@ impl Shell {
     /// Opens one of the screens, on the open host, project and run.
     pub(crate) fn open_screen(&mut self, screen: Screen, window: &mut Window, cx: &mut Context<Self>) {
         let host = self.slot().map(|s| s.host.clone());
-        let ctx = Ctx { client: self.client.clone(), host, project: self.nav.project.clone(), run: self.nav.run.clone(), section: self.section.take(), shell: cx.weak_entity() };
+        let agent = self.chat_agent().map(|a| a.id.clone());
+        let ctx = Ctx { client: self.client.clone(), host, project: self.nav.project.clone(), run: self.nav.run.clone(), agent, section: self.section.take(), shell: cx.weak_entity() };
         self.screen = Some(screen.build(ctx, window, cx));
         self.nav.page = Page::Screen(screen);
         self.nav.all_projects = false;

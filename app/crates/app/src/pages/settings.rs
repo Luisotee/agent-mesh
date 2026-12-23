@@ -97,7 +97,12 @@ impl View {
                 cx.notify();
             }
         });
-        let group = ctx.section.clone().unwrap_or_default();
+        // A section, or a setting's key that something asked to show: the search finds its row.
+        let section = ctx.section.clone().unwrap_or_default();
+        let group = if section.contains('.') || section.contains('_') { String::new() } else { section.clone() };
+        if group.is_empty() && !section.is_empty() {
+            search.update(cx, |s, cx| s.set_value(section, window, cx));
+        }
         Self { ctx, search, group, open: HashSet::new(), recording: None, focus: cx.focus_handle(), _typed: typed }
     }
 

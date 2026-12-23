@@ -1,12 +1,13 @@
 //! The pull requests of the open project's runs: open ones first, each with its checks, a way to it on GitHub and a
 //! hold that keeps its lead from merging it.
 
-use agent_mesh_client::is_web_link;
-use agent_mesh_client::proto::{HoldPullRequestRequest, PullRequest};
+use agent_mesh_client::proto::{HoldPullRequestRequest, MessageType, PullRequest, SendMessageRequest};
+use agent_mesh_client::{Host, is_web_link};
 use gpui_kit::assets::IconName;
+use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
 
-use super::kit::{self, Row};
+use super::kit::{self, Field, FormSpec, Row};
 use super::{Ctx, Screen, empty, loading, page, unavailable};
 use crate::parts;
 use crate::theme::Rail;
@@ -29,59 +30,6 @@ impl View {
         let entry = entries.iter().find(|e| e.key == key)?;
         Some(entry.leads.iter().map(|l| l.run.id.clone()).collect())
     }
-
-    fn row(&self, p: &PullRequest, agent: &str, cx: &mut Context<Self>) -> AnyElement {
-        let rail = Rail::of(cx);
-        let (icon, color) = match p.state.as_str() {
-            "merged" => (IconName::GitMerge, rail.done),
-            "closed" => (IconName::GitPullRequestClosed, rail.del),
-            _ => (IconName::GitPullRequest, rail.fg),
-        };
-        let repo = p.url.split('/').rev().nth(2).unwrap_or_default();
-        let mark = parts::icon(icon, 19.).text_color(color).into_any_element();
-        let mut row = Row::with(mark, format!("#{} {}", p.number, if p.head_ref.is_empty() { repo } else { &p.head_ref })).line(format!("{repo} · {agent}"));
-        if p.draft {
-            row = row.chip(kit::chip("draft", cx));
-        }
-        let checks = p.checks.to_lowercase();
-        if !checks.is_empty() && checks != "none" {
-            let color = if checks.contains("fail") {
-                rail.del
-            } else if checks.contains("pass") || checks.contains("success") {
-                rail.done
-            } else {
-                rail.muted
-            };
-            row = row.chip(kit::tinted(format!("checks {checks}"), color, cx));
-        }
-        if !p.review_class.is_empty() && p.review_class != "normal" {
-            row = row.chip(kit::chip(p.review_class.clone(), cx));
-        }
-        if p.held {
-            row = row.chip(kit::tinted("held", rail.needtx, cx));
-        }
-        let open = p.state.as_str() != "merged" && p.state.as_str() != "closed";
-        if open {
-            let (url, held) = (p.url.clone(), p.held);
-            let hold = kit::button(SharedString::from(format!("hold-{url}")), if held { "Release" } else { "Hold" }, Some(if held { IconName::Play } else { IconName::Pause }), cx)
-                .accessibility_label(SharedString::from(format!("{} pull request {}", if held { "Release" } else { "Hold" }, p.number)))
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    let Some(host) = &this.ctx.host else { return };
-                    let call = host.api().hold_pull_request(HoldPullRequestRequest { url: url.clone(), release: held, ..Default::default() });
-                    kit::act(call, window, cx, |_, _, _, _| {});
-                }));
-            row = row.action(hold);
-        }
-        if is_web_link(&p.url) {
-            let url = p.url.clone();
-            row = row.action(
-                kit::button(SharedString::from(format!("open-{url}")), "GitHub", Some(IconName::ExternalLink), cx)
-                    .accessibility_label(SharedString::from(format!("Open pull request {} on GitHub", p.number)))
-                    .on_click(move |_, _, cx| cx.open_url(&url)),
-            );
-        }
-        row.build(cx)
-    }
 }
 
 impl Render for View {
@@ -94,13 +42,13 @@ impl Render for View {
             return page(Screen::PullRequests, [], loading(), cx);
         }
         let runs = self.runs(cx);
-        let mut all: Vec<(&PullRequest, &str)> = state
+        let mut all: Vec<(&PullRequest, &str, &str)> = state
             .pull_requests
             .values()
             .filter(|a| runs.as_ref().is_none_or(|runs| state.agents.get(&a.agent_id).is_some_and(|agent| runs.contains(&agent.run_id))))
-            .flat_map(|a| a.pull_requests.iter().map(move |p| (p, a.agent_name.as_str())))
+            .flat_map(|a| a.pull_requests.iter().map(move |p| (p, a.agent_id.as_str(), a.agent_name.as_str())))
             .collect();
-        all.sort_by_key(|(p, _)| std::cmp::Reverse(p.number));
+        all.sort_by_key(|(p, ..)| std::cmp::Reverse(p.number));
         let problem = match state.github_problem.as_str() {
             "" => None,
             "no_gh" => Some("The host has no GitHub CLI (gh), so pull requests can't be read"),
@@ -114,13 +62,89 @@ impl Render for View {
         if let Some(words) = problem {
             sections.push(kit::group(vec![kit::nothing(words, cx)], cx));
         }
-        let (open, done): (Vec<_>, Vec<_>) = all.into_iter().partition(|(p, _)| p.state != "merged" && p.state != "closed");
+        let (open, done): (Vec<_>, Vec<_>) = all.into_iter().partition(|(p, ..)| p.state != "merged" && p.state != "closed");
         for (name, list) in [("Open", open), ("Merged and closed", done)] {
             if !list.is_empty() {
-                let rows: Vec<AnyElement> = list.iter().map(|(p, agent)| self.row(p, agent, cx)).collect();
+                let rows: Vec<AnyElement> = list.iter().map(|(p, id, agent)| row(self.ctx.host.as_ref(), p, id, agent, cx)).collect();
                 sections.push(kit::section(name, Some(rows.len()), None, rows, cx));
             }
         }
         page(Screen::PullRequests, [], kit::column(sections), cx)
     }
+}
+
+/// One pull request: its checks, a comment to the agent that made it, a hold that keeps its lead from merging it, and
+/// the way to GitHub.
+pub(super) fn row<V: 'static>(host: Option<&Host>, p: &PullRequest, agent_id: &str, agent: &str, cx: &mut Context<V>) -> AnyElement {
+    let rail = Rail::of(cx);
+    let (icon, color) = match p.state.as_str() {
+        "merged" => (IconName::GitMerge, rail.done),
+        "closed" => (IconName::GitPullRequestClosed, rail.del),
+        _ => (IconName::GitPullRequest, rail.fg),
+    };
+    let repo = p.url.split('/').rev().nth(2).unwrap_or_default();
+    let mark = parts::icon(icon, 19.).text_color(color).into_any_element();
+    let mut row = Row::with(mark, format!("#{} {}", p.number, if p.head_ref.is_empty() { repo } else { &p.head_ref })).line(format!("{repo} · {agent}"));
+    if p.draft {
+        row = row.chip(kit::chip("draft", cx));
+    }
+    let checks = p.checks.to_lowercase();
+    if !checks.is_empty() && checks != "none" {
+        let color = if checks.contains("fail") {
+            rail.del
+        } else if checks.contains("pass") || checks.contains("success") {
+            rail.done
+        } else {
+            rail.muted
+        };
+        row = row.chip(kit::tinted(format!("checks {checks}"), color, cx));
+    }
+    if !p.review_class.is_empty() && p.review_class != "normal" {
+        row = row.chip(kit::chip(p.review_class.clone(), cx));
+    }
+    if p.held {
+        row = row.chip(kit::tinted("held", rail.needtx, cx));
+    }
+    let open = p.state.as_str() != "merged" && p.state.as_str() != "closed";
+    if let Some(host) = host.cloned().filter(|_| open) {
+        let (url, held) = (p.url.clone(), p.held);
+        let hold_host = host.clone();
+        let hold = kit::button(SharedString::from(format!("hold-{url}")), if held { "Release" } else { "Hold" }, Some(if held { IconName::Play } else { IconName::Pause }), cx)
+            .accessibility_label(SharedString::from(format!("{} pull request {}", if held { "Release" } else { "Hold" }, p.number)))
+            .on_click(cx.listener(move |_, _, window, cx| {
+                let call = hold_host.api().hold_pull_request(HoldPullRequestRequest { url: url.clone(), release: held, ..Default::default() });
+                kit::act(call, window, cx, |_, _, _, _| {});
+            }));
+        let (to, who, url, number) = (agent_id.to_owned(), agent.to_owned(), p.url.clone(), p.number);
+        let comment = kit::button(SharedString::from(format!("comment-{url}")), "Comment", Some(IconName::MessageSquare), cx)
+            .accessibility_label(SharedString::from(format!("Comment on pull request {number}")))
+            .on_click(move |_, window, cx| {
+                let about = if url.is_empty() { format!("PR #{number}") } else { url.clone() };
+                comment_form(host.clone(), to.clone(), &who, about, window, cx);
+            });
+        row = row.action(comment).action(hold);
+    }
+    if is_web_link(&p.url) {
+        let url = p.url.clone();
+        row = row.action(
+            kit::button(SharedString::from(format!("open-{url}")), "GitHub", Some(IconName::ExternalLink), cx)
+                .accessibility_label(SharedString::from(format!("Open pull request {} on GitHub", p.number)))
+                .on_click(move |_, _, cx| cx.open_url(&url)),
+        );
+    }
+    row.build(cx)
+}
+
+/// A comment on a PR goes to the agent that wrote it, as a task: it works in the same conversation, on the same branch.
+fn comment_form(host: Host, to: String, who: &str, about: String, window: &mut Window, cx: &mut App) {
+    let form = FormSpec { title: format!("Comment for {who}"), about: "", verb: "Send", fields: vec![Field::text("body", "What to change", 6, "")] };
+    let save = move |v: &kit::Values| {
+        let body = v.text("body");
+        if body.is_empty() {
+            return Err("Write a comment.".into());
+        }
+        let request = SendMessageRequest { to: to.clone(), r#type: MessageType::Task.into(), body: format!("Comment on {about}:\n\n{body}"), ..Default::default() };
+        kit::sent(host.api().send_message(request))
+    };
+    kit::open_form(form, window, cx, save, |_, window, cx| window.push_notification("Comment sent", cx));
 }

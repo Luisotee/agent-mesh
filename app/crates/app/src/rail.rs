@@ -3,6 +3,7 @@
 
 use agent_mesh_client::lists::Bucket;
 use gpui_kit::assets::IconName;
+use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -26,7 +27,9 @@ impl Shell {
         let state = self.state();
         let setup = state.lists.setup.as_ref().and_then(|l| l.agent.as_ref());
         let status = setup.map(|a| look::status(a, state.lists.agents.get(&a.id).map(AsRef::as_ref), true));
-        let quiet = entries.iter().filter(|e| e.is_quiet()).count();
+        let shown = self.on_rail(&entries);
+        let others = entries.len() - shown.len();
+        let me = cx.weak_entity();
         let open = self.nav.project.as_deref();
 
         let operator = parts::plain("rail-operator", 18., operator_open.then_some(rail.soft), cx)
@@ -54,7 +57,7 @@ impl Shell {
             .overflow_y_scroll()
             .child(operator)
             .child(div().h(px(1.)).flex_none().mx(px(22.)).mt(px(5.)).mb(px(6.)).bg(rail.line))
-            .children(entries.iter().filter(|e| !e.is_quiet()).map(|e| {
+            .children(shown.iter().map(|e| {
                 let tone = self.tone_of(e);
                 let on = !operator_open && !app_screen && !self.nav.all_projects && open == Some(e.key.as_str());
                 let is = |a: &str, bucket| e.lists.agents.get(a).is_some_and(|v| v.bucket == bucket);
@@ -70,7 +73,8 @@ impl Shell {
                 };
                 let key = e.key.clone();
                 let name = SharedString::from(e.name.to_owned());
-                parts::plain(SharedString::from(format!("rail-{}", e.key)), 18., on.then_some(tone.tint), cx)
+                let (menu, me) = (self.project_menu(&e.key), me.clone());
+                let tile = parts::plain(SharedString::from(format!("rail-{}", e.key)), 18., on.then_some(tone.tint), cx)
                     .accessibility_label(name.clone())
                     .tooltip(name.clone())
                     .on_click(cx.listener(move |this, _, window, cx| this.open_project(&key, window, cx)))
@@ -93,15 +97,18 @@ impl Shell {
                                 )),
                             )
                             .child(caption(name, if on { tone.color } else { rail.muted }, if on { 700. } else { 600. })),
-                    )
+                    );
+                div().id(SharedString::from(format!("rail-menu-{}", e.key))).flex_none().child(tile).context_menu(move |m, _, _| menu(m, &me))
             }))
-            .when(quiet > 0, |el| {
-                let label = SharedString::from(format!("{quiet} more"));
+            .when(!entries.is_empty(), |el| {
+                // The way to every project: those not on the rail, and the filter over all of them.
+                let label = SharedString::from(if others > 0 { format!("{others} more") } else { "All".to_owned() });
                 el.child(
                     parts::plain("rail-more", 18., self.nav.all_projects.then_some(rail.soft), cx)
                         .accessibility_label(label.clone())
-                        .on_click(cx.listener(|this, _, _, cx| {
+                        .on_click(cx.listener(|this, _, window, cx| {
                             this.nav.all_projects = !this.nav.all_projects;
+                            this.filter.update(cx, |f, cx| f.set_value("", window, cx));
                             cx.notify();
                         }))
                         .child(

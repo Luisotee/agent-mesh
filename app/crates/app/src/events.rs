@@ -1,13 +1,27 @@
 //! What the client tells the window beyond a host's state: notifications, pairing links, views to show.
 
 use agent_mesh_client::proto::ViewRequest;
-use agent_mesh_client::{Event, Events, Notice, PairingLink};
+use agent_mesh_client::{Event, Events, Notice, PairingLink, TerminalOf};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::notification::Notification;
 use gpui_kit::component::{WindowExt as _, v_flex};
 use gpui_kit::*;
 
+use crate::pages::Screen;
 use crate::shell::{Nav, Page, Shell};
+use crate::terminal_view::TerminalPane;
+
+/// What an agent asked the window to show.
+#[derive(Clone)]
+enum Show {
+    Chat(Target),
+    /// The details of an agent, where its pull requests are.
+    Details(Target),
+    /// A host's settings, at a key.
+    Settings(String, String),
+    /// A sign-in's terminal.
+    Login(String, String),
+}
 
 /// Where a click on a notification goes.
 #[derive(Clone)]
@@ -89,28 +103,73 @@ impl Shell {
 
     /// An agent asks to show something. It switches by itself only when the user allows it and is not typing.
     fn offer_view(&mut self, host: String, request: ViewRequest, open_now: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let agent = match request.view.as_str() {
-            "agent" | "terminal" | "messages" | "plan" => request.target.clone(),
-            "pr" => request.agent_id.clone(),
-            "run" => self.lead_of(&host, &request.target).unwrap_or_default(),
+        let Some(slot) = self.hosts.iter().find(|s| s.host.id() == host) else { return };
+        let is_agent = |id: &str| slot.state.agents.contains_key(id);
+        let to = |agent: String, terminal: bool| Target { host: host.clone(), agent, terminal };
+        let target = &request.target;
+        let show = match request.view.as_str() {
+            "agent" | "messages" | "plan" if is_agent(target) => Show::Chat(to(target.clone(), false)),
+            "terminal" if is_agent(target) => Show::Chat(to(target.clone(), true)),
+            // A terminal that is no agent's is a sign-in the host started and checked.
+            "terminal" => Show::Login(host.clone(), target.clone()),
+            "pr" if is_agent(&request.agent_id) => Show::Details(to(request.agent_id.clone(), false)),
+            "run" => match self.lead_of(&host, target) {
+                Some(lead) => Show::Chat(to(lead, false)),
+                None => return,
+            },
+            "settings" => Show::Settings(host.clone(), if request.key.is_empty() { target.clone() } else { request.key.clone() }),
             _ => return,
         };
-        let target = Target { host, agent, terminal: request.view == "terminal" };
-        let Some(who) = self.agent_name(&target) else { return };
         let typing = window.focused(cx).is_some_and(|f| f != self.focus);
         if open_now && !typing {
-            self.go_to(&target, cx);
+            self.show(show, window, cx);
             return;
         }
+        let who = if request.from.is_empty() { "An agent" } else { &request.from };
         let me = cx.weak_entity();
-        let note = Notification::new().title(format!("{who} wants to show you something")).action(move |_, _, cx| {
-            let (me, target) = (me.clone(), target.clone());
+        let note = Notification::new().title(format!("{who} wants to show you {}", self.describe(&show))).action(move |_, _, cx| {
+            let (me, show) = (me.clone(), show.clone());
             Button::new("show-view").label("Show").on_click(cx.listener(move |note, _, window, cx| {
-                let _ = me.update(cx, |this, cx| this.go_to(&target, cx));
+                let _ = me.update(cx, |this, cx| this.show(show.clone(), window, cx));
                 note.dismiss(window, cx);
             }))
         });
         window.push_notification(note, cx);
+    }
+
+    fn describe(&self, show: &Show) -> String {
+        match show {
+            Show::Chat(t) if t.terminal => format!("{}'s terminal", self.agent_name(t).unwrap_or_default()),
+            Show::Chat(t) => format!("{}'s chat", self.agent_name(t).unwrap_or_default()),
+            Show::Details(t) => format!("a pull request of {}", self.agent_name(t).unwrap_or_default()),
+            Show::Settings(_, key) if key.is_empty() => "the settings".to_owned(),
+            Show::Settings(_, key) => format!("the settings ({key})"),
+            Show::Login(..) => "a sign-in".to_owned(),
+        }
+    }
+
+    fn show(&mut self, show: Show, window: &mut Window, cx: &mut Context<Self>) {
+        match show {
+            Show::Chat(target) => self.go_to(&target, cx),
+            Show::Details(target) => {
+                self.go_to(&target, cx);
+                self.open_screen(Screen::Agent, window, cx);
+            }
+            Show::Settings(host, key) => {
+                self.nav.host = Some(host);
+                self.section = (!key.is_empty()).then_some(key);
+                self.open_screen(Screen::Settings, window, cx);
+            }
+            Show::Login(host, terminal) => {
+                let Some(slot) = self.hosts.iter().find(|s| s.host.id() == host) else { return };
+                match TerminalPane::open(&slot.host, TerminalOf::Login(terminal), window, cx) {
+                    Ok(pane) => {
+                        window.open_dialog(cx, move |dialog, _, _| dialog.title("Sign in").w(px(760.)).child(div().w_full().h(px(360.)).child(pane.clone())));
+                    }
+                    Err(e) => window.push_notification(format!("The terminal couldn't start: {e}"), cx),
+                }
+            }
+        }
     }
 
     fn lead_of(&self, host: &str, run: &str) -> Option<String> {

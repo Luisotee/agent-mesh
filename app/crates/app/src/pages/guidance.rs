@@ -227,11 +227,24 @@ fn icon(scope: &str) -> IconName {
     }
 }
 
+const NO_SCOPE: &str = "That folder has no guidance of its own.";
+
+/// The project's own scope among a folder's: general ones come first.
+fn project_scope(scopes: Vec<String>) -> Option<String> {
+    scopes.into_iter().rfind(|s| s.starts_with("repo:"))
+}
+
 impl View {
     pub fn new(ctx: Ctx, window: &mut Window, cx: &mut Context<Self>) -> Self {
         kit::keep(&ctx, window, cx, |s| s.store_epoch, Self::load);
+        let section = ctx.section.clone();
         let mut this = Self { ctx, notes: Load::default(), added: BTreeMap::new(), open: String::new(), editors: BTreeMap::new() };
         this.show(ALL, window, cx);
+        match section {
+            Some(group) if group.starts_with("group:") => this.add(group, window, cx),
+            Some(dir) => this.open_dir(dir, window, cx),
+            None => {}
+        }
         this
     }
 
@@ -252,6 +265,16 @@ impl View {
             self.editors.insert(scope.to_owned(), editor);
         }
         cx.notify();
+    }
+
+    /// Opens a project folder's own guidance: the host names its scope.
+    fn open_dir(&mut self, dir: String, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(host) = &self.ctx.host else { return };
+        let call = host.api().get_guidance(GetGuidanceRequest { dir, part: "project".into(), ..Default::default() });
+        kit::act(call, window, cx, |this, answer, window, cx| match project_scope(answer.scopes) {
+            Some(scope) => this.add(scope, window, cx),
+            None => window.push_notification(NO_SCOPE, cx),
+        });
     }
 
     fn add(&mut self, scope: String, window: &mut Window, cx: &mut Context<Self>) {
@@ -290,10 +313,10 @@ impl View {
                 }
                 // The host names the project's scope; general scopes come first.
                 let call = host.api().get_guidance(GetGuidanceRequest { dir, part: "project".into(), ..Default::default() });
-                kit::sent(async move { Ok(call.await?.scopes.into_iter().rfind(|s| s.starts_with("repo:"))) })
+                kit::sent(async move { Ok(project_scope(call.await?.scopes)) })
             };
             kit::open_form(form, window, cx, save, move |scope: Option<String>, window, cx| {
-                let Some(scope) = scope else { return window.push_notification("That folder has no guidance of its own.", cx) };
+                let Some(scope) = scope else { return window.push_notification(NO_SCOPE, cx) };
                 let _ = me.update(cx, |this, cx| this.add(scope, window, cx));
             });
         });

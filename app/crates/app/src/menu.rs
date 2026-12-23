@@ -43,6 +43,11 @@ impl Shell {
                 let (languages_me, languages_id, current) = (me.clone(), id.clone(), language.clone());
                 let title = title.clone();
                 let menu = menu
+                    .item(PopupMenuItem::new("Agent details").icon(IconName::Bot).on_click(on(|this, _, _, window, cx| this.open_screen(Screen::Agent, window, cx))))
+                    .item(PopupMenuItem::new("Find in chat").icon(IconName::Search).on_click(on(|this, _, _, window, cx| {
+                        this.open_find(window, cx);
+                    })))
+                    .item(PopupMenuItem::new("Project shell").icon(IconName::SquareTerminal).on_click(on(|this, _, _, window, cx| this.open_screen(Screen::Shell, window, cx))))
                     .item(PopupMenuItem::new("Pull requests").icon(IconName::GitPullRequest).on_click(on(|this, _, _, window, cx| this.open_screen(Screen::PullRequests, window, cx))))
                     .item(PopupMenuItem::new("Open in editor").icon(IconName::SquarePen).disabled(!here).on_click(on(|this, id, _, window, cx| {
                         let Some(slot) = this.slot() else { return };
@@ -77,6 +82,7 @@ impl Shell {
                 })));
                 if lead {
                     let (me, run) = (me.clone(), run.clone());
+                    let menu = menu.item(PopupMenuItem::new("Add an agent").icon(IconName::Plus).on_click(on(|this, _, run, _, cx| this.add_agent(run, cx))));
                     let menu = menu.item(PopupMenuItem::new("Hand over").icon(IconName::ArrowLeftRight).on_click(on(|this, _, run, window, cx| {
                         if let Some(slot) = this.slot() {
                             let (host, state) = (slot.host.clone(), slot.state.clone());
