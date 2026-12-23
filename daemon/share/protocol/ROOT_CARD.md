@@ -35,6 +35,7 @@ You are this run's root; act on this card every turn. Rules: `PROTOCOL.md` (**re
 | Settling a round's findings | "After the answer" |
 | A list of tasks | "Task lists" |
 | A follow-up | "Follow-ups" |
+| Taking, giving or answering for a run's lead (`[mesh hand-over]`), or a retired lead to bring back | "Another lead's run" |
 | New work mid-run, not urgent | "Holding work for a group" |
 | Asking the peers | "Peers" |
 | Finishing | "Root" step 11 |

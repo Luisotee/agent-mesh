@@ -91,6 +91,12 @@ What holds it together:
 - **You can step in at any time:** type into an agent's terminal or chat (what you type overrides), switch its model (`mesh switch`, the composer's model picker), send it back to planning in the same conversation (`mesh send --type task --plan`), interrupt a turn, or rewind a conversation to before one of its prompts (Claude Code and OpenCode).
 - **Use your own Claude Code, Antigravity (`agy`) or OpenCode session as the root** with `mesh adopt`, instead of a root the daemon starts. Claude Code needs `"crossSessionInbound": "accept"` in your own `~/.claude/settings.json`; OpenCode takes the doorbell through the adopt plugin `./install.sh` installs (`agent-mesh-adopt`), so restart OpenCode after installing it; Antigravity (`agy`) delivers doorbells via `agy agentapi send-message` with in-memory-only credentials bound to your running session process. A lead (adopted or not) can write to an agent of another run or project on the same machine, `mesh send <run>/<name> --type question --body …`; that agent's workers can only reply.
 
+## Change who leads a run
+
+A lead that was retired by mistake comes back with **Resume** in its row's menu or its chat; its run stays in the project, marked "No lead". To move the work instead, open the run's menu and choose **Hand over to…**: the lead you pick takes the run's agents and open work, and they keep running. The run then says "Led by …", and **Give back** in the same menu reverses it. In a terminal it is `mesh hand-over --run-id <run> --to <lead>`.
+
+You can also ask a lead for it ("take over the payments run", "bring that lead back"). It does that without asking you again; a lead that is still working gets up to 10 minutes at its prompt, and 30 in all, to write its notes first. When a run's lead crashed, another lead of the same project may pick the run up by itself, and you are told. You are asked, with a card to allow or deny, when a lead wants a run whose lead you stopped yourself, or one of another project. The run's agents work on while a card waits.
+
 ## What you see while it works
 
 Every agent shows where it is, in the apps and in `mesh overview` (a text view of the run: each agent, its stage and what it is doing): a stage word (planning, building, in review, checks, merged), the model and effort it is **actually** running (read back from the CLI, not what was asked for) and, for a CLI whose todo list the host can read, a progress bar with the step it is on and the list itself. What waits on you (a plan, a question, a permission) is marked "Needs you".

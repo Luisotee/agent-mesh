@@ -982,6 +982,8 @@ func (d *Daemon) leadRequestDue(ctx context.Context, run *v1.Run, req *v1.LeadRe
 	switch {
 	case err != nil:
 		over = "the lead that asked is gone"
+	case to.PendingReopen != nil || d.bootHeld(to.Id):
+		return // a restart is bringing it back
 	case d.now().Sub(req.At.AsTime()) > leadAskExpiry:
 		over = "nobody answered it in a day"
 	default:
