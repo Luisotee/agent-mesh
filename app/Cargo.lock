@@ -194,6 +194,7 @@ name = "agent-mesh-app"
 version = "0.1.0"
 dependencies = [
  "agent-mesh-client",
+ "embed-resource",
  "gpui-kit",
  "libghostty-vt",
  "qrcodegen",

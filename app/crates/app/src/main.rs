@@ -1,3 +1,6 @@
+// A window's program on Windows: no console opens beside it.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 mod assets;
 mod card;
 mod cards;
@@ -30,10 +33,20 @@ use agent_mesh_client::{Client, Config, PairingLink};
 use gpui_kit::component::TitleBar;
 use gpui_kit::*;
 
+/// app/scripts/package.sh stamps the release's version, which the updates compare with.
+const VERSION: &str = match option_env!("AGENT_MESH_APP_VERSION") {
+    Some(version) => version,
+    None => env!("CARGO_PKG_VERSION"),
+};
+
+/// Its own while it is installed beside today's desktop app (app/packaging).
+const APP_ID: &str = "dev.agentmesh.app";
+const NAME: &str = "agent-mesh Next";
+
 fn main() {
     let text = std::env::args().skip(1).rev().find(|a| PairingLink::parse(a).is_ok());
     let link = text.as_deref().and_then(|t| PairingLink::parse(t).ok());
-    let started = Config::from_env(env!("CARGO_PKG_VERSION")).and_then(|config| {
+    let started = Config::from_env(VERSION).and_then(|config| {
         // One app at a time: a second start hands over its link and ends.
         if config.already_runs(text.as_deref()) {
             return Ok(None);
@@ -53,6 +66,8 @@ fn main() {
             eprintln!("agent-mesh: the built-in fonts did not load: {e}");
         }
         gpui_kit::init(cx);
+        // Windows drops the notifications of a program without a name.
+        cx.set_app_identity(APP_ID, NAME);
         theme::apply(theme::RAIL, cx);
         let quit = client.clone();
         cx.on_app_quit(move |_| {
@@ -63,10 +78,10 @@ fn main() {
         palette::bind_keys(cx);
         slash::bind_keys(cx);
         let options = WindowOptions {
-            titlebar: Some(TitlebarOptions { title: Some("agent-mesh".into()), ..TitleBar::title_bar_options() }),
+            titlebar: Some(TitlebarOptions { title: Some(NAME.into()), ..TitleBar::title_bar_options() }),
             window_bounds: Some(WindowBounds::centered(None, size(px(1440.), px(900.)), cx)),
             window_min_size: Some(size(px(1120.), px(720.))),
-            app_id: Some("dev.agentmesh.app".into()),
+            app_id: Some(APP_ID.into()),
             window_decorations: Some(WindowDecorations::Client),
             ..TitleBar::window_options()
         };
