@@ -234,7 +234,7 @@ func usageClaudeBlock(w io.Writer, label string, c *v1.ClaudeUsage) {
 	for _, win := range c.Windows {
 		res := "?"
 		if win.ResetsAt != nil {
-			res = win.ResetsAt.AsTime().Local().Format("15:04")
+			res = clockOf(win.ResetsAt.AsTime(), time.Now())
 		}
 		parts = append(parts, fmt.Sprintf("%s %.0f%% (resets %s)", win.Label, win.Used, res))
 	}
@@ -264,7 +264,7 @@ func usageGoBlock(w io.Writer, label string, windows []*v1.GoUsageWindow, source
 	for _, gw := range windows {
 		res := "?"
 		if gw.ResetsAt != nil {
-			res = gw.ResetsAt.AsTime().Local().Format("15:04")
+			res = clockOf(gw.ResetsAt.AsTime(), time.Now())
 		}
 		parts = append(parts, fmt.Sprintf("%s %.0f%% (resets %s)", gw.Label, gw.Used, res))
 	}

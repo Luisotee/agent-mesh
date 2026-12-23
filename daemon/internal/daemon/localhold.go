@@ -203,7 +203,7 @@ func (d *Daemon) localReservedFor(r store.Reader, runID, repo string) string {
 				continue
 			}
 		}
-		return fmt.Sprintf("engine %s is reserved: %s until %s", h.Engine, h.Holder, h.Until.Local().Format("15:04"))
+		return fmt.Sprintf("engine %s is reserved: %s until %s", h.Engine, h.Holder, holdWhen(h.Until, d.now()))
 	}
 	return ""
 }
@@ -624,7 +624,7 @@ func (d *Daemon) reserveLocalEngine(ctx context.Context, r store.Reader, actor *
 		}
 		d.pokeLocal()
 	}
-	out.Note = fmt.Sprintf("reserved for %s until %s: everyone else is kept off it", h.Holder, h.Until.Local().Format("15:04"))
+	out.Note = fmt.Sprintf("reserved for %s until %s: everyone else is kept off it", h.Holder, holdWhen(h.Until, now))
 	if v, ok := d.engineView(name); ok {
 		switch st, text := v.state(d.now()); st {
 		case v1.LocalEngineState_LOCAL_ENGINE_STATE_UP:

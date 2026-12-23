@@ -269,7 +269,7 @@ func (d *Daemon) webappCapFull(r store.Reader, w *webappRecipe) bool {
 // webappHoldOrRule is the refusal that is not the courier cap: a hold, the repo's rule, the training rule ("" when none).
 func (d *Daemon) webappHoldOrRule(r store.Reader, w *webappRecipe, repo string, now time.Time) string {
 	if until := d.webappHeld(r, w.Name, now); until.After(now) {
-		return fmt.Sprintf("%s is held until %s", w.Label, until.Local().Format("15:04"))
+		return fmt.Sprintf("%s is held until %s", w.Label, holdWhen(until, now))
 	}
 	if off := d.freeModelsOff(r, repo); off != "" {
 		return fmt.Sprintf("%s keeps its code from models that may train (`repos.no_free_models` lists %s)", repo, off)
@@ -314,11 +314,11 @@ func (d *Daemon) webappsLine(r store.Reader) string {
 			b.WriteString(" tools (`--tool`): " + strings.Join(names, ", ") + ".")
 		}
 		if until := d.webappHeld(r, w.Name, now); until.After(now) {
-			b.WriteString(" (held until " + until.Local().Format("15:04") + ")")
+			b.WriteString(" (held until " + holdWhen(until, now) + ")")
 		}
 		for _, h := range d.webappHolds(r, w, now) {
 			// The reason is the page's words (untrusted): it goes to `mesh webapps`, never into every agent's context here.
-			b.WriteString(fmt.Sprintf(" (%s %s held until %s)", h.Kind, h.Name, h.Until.AsTime().Local().Format("15:04")))
+			b.WriteString(fmt.Sprintf(" (%s %s held until %s)", h.Kind, h.Name, holdWhen(h.Until.AsTime(), now)))
 		}
 	}
 	return b.String()
@@ -736,7 +736,7 @@ func (d *Daemon) askWebapp(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 	if _, ok := w.tool(toolDeepResearch); ok && m.DeepResearch {
 		// Deep Research has its own quota: a hold on it sends the question to a researcher instead.
 		if until := d.webappToolHeld(r, w.Name, toolDeepResearch, d.nowTime()); until.After(d.nowTime()) {
-			return d.webappFallback(ctx, m, body, fmt.Sprintf("the %s tool %s is held until %s", w.Label, toolDeepResearch, until.Local().Format("15:04")))
+			return d.webappFallback(ctx, m, body, fmt.Sprintf("the %s tool %s is held until %s", w.Label, toolDeepResearch, holdWhen(until, d.nowTime())))
 		}
 		// An explicit --deep-research names no tool, so the task would not tell the courier to turn Deep Research
 		// on: resolve it here, and its Tool section has the recipe turn it on before the (irreversible) submit.

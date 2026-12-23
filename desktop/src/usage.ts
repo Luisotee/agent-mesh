@@ -446,14 +446,15 @@ export function quotaBars(lines: QuotaLine[]): (FooterBar | undefined)[] {
   return [...cells, ...extra.map((l) => bar(l.label, l))]
 }
 
-/** When a window resets, as a span from `now` ("resets in 2 h 10 min") within a day, else the day and time. */
+/** When a window resets, as a span from `now` ("resets in 2 h 10 min") within a day, the weekday within a week, else the date. */
 export function resetText(at: Date | undefined, now = new Date()): string {
   if (!at) return 'reset time unknown'
   const min = Math.round((at.getTime() - now.getTime()) / 60_000)
   if (min <= 0) return 'resetting'
   if (min < 60) return `resets in ${min} min`
   if (min < 24 * 60) return `resets in ${Math.floor(min / 60)} h ${min % 60} min`
-  return `resets ${at.toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`
+  const day: Intl.DateTimeFormatOptions = min < 6 * 24 * 60 ? { weekday: 'short' } : { month: 'short', day: 'numeric' }
+  return `resets ${at.toLocaleString([], { ...day, hour: '2-digit', minute: '2-digit' })}`
 }
 
 /** When a held model is free again ("free in 2 h 10 min"), or the host's own line when it sent no time. */
