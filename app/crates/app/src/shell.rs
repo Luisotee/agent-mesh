@@ -5,11 +5,13 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use agent_mesh_client::lists::Lead;
+use agent_mesh_client::prompts::Answers;
 use agent_mesh_client::{Client, Host, HostState};
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 
+use crate::cards::Other;
 use crate::chat_view::OpenChat;
 use crate::composer::Composer;
 use crate::events::Target;
@@ -65,8 +67,9 @@ pub struct Shell {
     pub(crate) open_chat: Option<OpenChat>,
     /// The tool groups and messages opened out.
     pub(crate) expanded: HashSet<String>,
-    /// The options picked for a question, by prompt and question.
-    pub(crate) picked: HashMap<(String, String), Vec<String>>,
+    /// The answers being given to each prompt's questions, and the box for one in the user's own words.
+    pub(crate) answers: HashMap<String, Answers>,
+    pub(crate) others: HashMap<(String, String), Other>,
     pub(crate) picker: Picker,
     pub(crate) terminal: Option<Entity<TerminalPane>>,
     /// The first message to the operator is on its way.
@@ -90,7 +93,8 @@ impl Shell {
             focus: cx.focus_handle(),
             open_chat: None,
             expanded: HashSet::new(),
-            picked: HashMap::new(),
+            answers: HashMap::new(),
+            others: HashMap::new(),
             picker: Picker::default(),
             terminal: None,
             operator_starting: false,
@@ -148,14 +152,19 @@ impl Shell {
 
     /// Takes a host's newest state and keeps the selection on things that still exist.
     fn set_state(&mut self, host: &str, state: Arc<HostState>, cx: &mut Context<Self>) {
+        // Only a run that was here and went: one just started may not be in the picture yet.
+        let shown = self.open_lead().is_some();
         let Some(slot) = self.hosts.iter_mut().find(|s| s.host.id() == host) else {
             return;
         };
         slot.state = state;
-        if self.nav.page == Page::Chat && self.open_lead().is_none() {
+        if shown && self.nav.page == Page::Chat && self.open_lead().is_none() {
             self.nav.run = None;
             self.nav.agent = None;
             self.nav.page = Page::NewLead;
+        }
+        if self.nav.page == Page::Operator && self.nav.run.is_none() && !self.operator_starting {
+            self.nav.run = self.state().lists.setup.as_ref().map(|l| l.run.id.clone());
         }
         self.remeasure_tail(cx);
         cx.notify();

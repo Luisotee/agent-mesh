@@ -10,7 +10,7 @@ use gpui_kit::*;
 use crate::chat_view::COLUMN;
 use crate::composer::frame;
 use crate::parts::{self, Avatar};
-use crate::shell::Shell;
+use crate::shell::{Page, Shell};
 use crate::theme::Rail;
 
 const ACTIONS: [(&str, &str, &str); 3] =
@@ -25,6 +25,7 @@ impl Shell {
         }
         self.operator_starting = true;
         let start = api.start_setup(StartSetupRequest::default());
+        let typed = text.clone();
         cx.spawn_in(window, async move |this, cx| {
             let answer = async {
                 let started = start.await?;
@@ -36,8 +37,14 @@ impl Shell {
             let _ = this.update_in(cx, |this, window, cx| {
                 this.operator_starting = false;
                 match answer {
-                    Ok(run) => this.nav.run = run,
-                    Err(e) => window.push_notification(e.message, cx),
+                    Ok(run) if this.nav.page == Page::Operator => this.nav.run = run,
+                    Ok(_) => {}
+                    Err(e) => {
+                        if let Some(input) = this.composers.get("operator").map(|c| c.input.clone()) {
+                            input.update(cx, |input, cx| input.set_value(typed, window, cx));
+                        }
+                        window.push_notification(e.message, cx);
+                    }
                 }
                 cx.notify();
             });

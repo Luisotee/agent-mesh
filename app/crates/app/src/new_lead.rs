@@ -20,7 +20,8 @@ impl Shell {
             return;
         }
         let entries = self.entries();
-        let Some(entry) = self.entry(&entries) else { return };
+        let Some(entry) = self.entry(&entries).or_else(|| entries.first()) else { return };
+        let key = entry.key.clone();
         let group = entry.key.split_once(":group:").map(|(_, g)| g.to_owned());
         let draft = self.picker.draft.clone();
         let new = NewAgent {
@@ -34,7 +35,7 @@ impl Shell {
             ..Default::default()
         };
         let host = entry.host.to_owned();
-        let Some(slot) = self.slot() else { return };
+        let Some(slot) = self.hosts.iter().find(|s| s.host.id() == host) else { return };
         let call = slot.host.start(new);
         input.update(cx, |input, cx| input.set_value("", window, cx));
         let input = input.clone();
@@ -54,6 +55,7 @@ impl Shell {
                         this.run_call(call, window, cx);
                     }
                     this.nav.host = Some(host);
+                    this.nav.project = Some(key);
                     this.nav.run = Some(run);
                     this.nav.agent = None;
                     this.nav.page = Page::Chat;
@@ -72,10 +74,15 @@ impl Shell {
         let rail = Rail::of(cx);
         let entries = self.entries();
         let current = self.entry(&entries).or_else(|| entries.first());
-        let Some((key, name)) = current.map(|e| (e.key.clone(), e.name.to_owned())) else {
+        let Some((key, name, host)) = current.map(|e| (e.key.clone(), e.name.to_owned(), e.host.to_owned())) else {
             return v_flex().size_full().items_center().justify_center().text_color(rail.muted).child("Import a project with the operator first").into_any_element();
         };
-        let chips: Vec<(String, String, Hsla)> = entries.iter().filter(|e| !e.is_quiet() || e.key == key).map(|e: &Entry<'_>| (e.key.clone(), e.name.to_owned(), self.tone_of(e).color)).collect();
+        // The project shown is the one a start goes to.
+        self.nav.host = Some(host);
+        self.nav.project = Some(key.clone());
+        let entries = self.entries();
+        let chips: Vec<(String, String, String, Hsla)> =
+            entries.iter().filter(|e| !e.is_quiet() || e.key == key).map(|e: &Entry<'_>| (e.key.clone(), e.name.to_owned(), e.host.to_owned(), self.tone_of(e).color)).collect();
         drop(entries);
         let input = self.composer(&new_lead_key(&key), "Describe the task", window, cx);
         let target = Target::New;
@@ -104,7 +111,7 @@ impl Shell {
                     .max_w(px(860.))
                     .gap(px(18.))
                     .child(div().text_size(px(32.)).line_height(px(38.)).font_weight(FontWeight(740.)).child(format!("New lead in {name}")))
-                    .child(h_flex().flex_wrap().gap(px(8.)).children(chips.into_iter().map(|(chip_key, chip_name, color)| {
+                    .child(h_flex().flex_wrap().gap(px(8.)).children(chips.into_iter().map(|(chip_key, chip_name, chip_host, color)| {
                         let on = chip_key == key;
                         parts::plain(SharedString::from(format!("new-{chip_key}")), 100., Some(if on { rail.sel } else { rail.soft }), cx)
                             .border(px(1.5))
@@ -112,6 +119,7 @@ impl Shell {
                             .accessibility_label(SharedString::from(chip_name.clone()))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.nav.project = Some(chip_key.clone());
+                                this.nav.host = Some(chip_host.clone());
                                 cx.notify();
                             }))
                             .child(h_flex().gap(px(8.)).items_center().px(px(12.)).py(px(6.)).child(parts::tile(20., look::project_icon(&chip_name), color, 0, false, cx)).child(chip_name))

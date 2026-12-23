@@ -10,6 +10,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use libghostty_vt::key::{Action, Encoder, Event, Key, Mods};
 use libghostty_vt::render::{CellIterator, CursorViewport, RenderState, RowIterator};
+use libghostty_vt::screen::CellWide;
 use libghostty_vt::style::{RgbColor, Underline};
 use libghostty_vt::terminal::{Mode, Options, ScrollViewport};
 
@@ -369,7 +370,12 @@ impl TerminalPane {
                     frame.fills.push((at, size(cell, px(LINE)), accent.opacity(0.75)));
                     fg = hsla(colors.background);
                 }
-                texts.push(if grapheme.is_empty() { " ".to_owned() } else { grapheme.clone() });
+                let tail = c.raw_cell()?.wide()? == CellWide::SpacerTail;
+                texts.push(match grapheme.as_str() {
+                    "" if tail => String::new(),
+                    "" => " ".to_owned(),
+                    text => text.to_owned(),
+                });
                 let shown = if style.invisible || grapheme.is_empty() { " " } else { grapheme.as_str() };
                 let mut of = base.clone();
                 if style.bold {

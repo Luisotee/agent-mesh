@@ -86,8 +86,10 @@ impl Shell {
         let badge = status.as_ref().map_or(Badge::None, |s| s.badge);
         let selected = self.nav.page == Page::Chat && self.nav.run.as_deref() == Some(&run) && self.nav.agent.is_none();
         let title = if lead.run.title.is_empty() { view.map_or_else(|| "New run".to_owned(), |v| v.short_name.clone()) } else { lead.run.title.clone() };
-        let now = if lead.run.headline.is_empty() { view.map_or_else(String::new, |v| v.status.clone()) } else { view.map_or_else(String::new, |v| v.note.clone()) };
-        let now = if now.is_empty() { view.map_or_else(String::new, |v| v.status.clone()) } else { now };
+        let status_words = view.map_or("", |v| v.status.as_str());
+        let note = view.map_or("", |v| v.note.as_str());
+        let words: &[&str] = if matches!(badge, Badge::Need | Badge::Idle) { &[status_words] } else { &[note, &lead.run.headline, status_words] };
+        let now = words.iter().find(|w| !w.is_empty()).map_or_else(String::new, |w| (*w).to_owned());
         let (now_color, now_weight) = match badge {
             Badge::Need => (rail.needtx, 620.),
             Badge::Idle => (rail.fg, 620.),

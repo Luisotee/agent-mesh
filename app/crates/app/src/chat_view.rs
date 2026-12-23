@@ -6,7 +6,6 @@ use agent_mesh_client::chat::{Chat, ChatState, Item, ItemKind, ToolCall, tools_s
 use agent_mesh_client::proto::{ActorClass, Message, MessageType};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::message_scroller::{MessageScroller, MessageScrollerState};
-use gpui_kit::component::text::TextView;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -171,10 +170,7 @@ impl Shell {
         let lead = self.nav.page != Page::Operator && self.nav.agent.is_none();
         let agent = self.chat_agent();
         let (who, icon, fill, ink) = match &agent {
-            Some(a) if self.nav.page == Page::Operator => {
-                let _ = a;
-                ("Operator".to_owned(), IconName::Waypoints, rail.fg, rail.bg)
-            }
+            _ if self.nav.page == Page::Operator => ("Operator".to_owned(), IconName::Waypoints, rail.fg, rail.bg),
             Some(a) if lead => ("Lead".to_owned(), look::lead_icon(&a.run_id), self.tone().color, rail.ink),
             Some(a) => (look::role_name(a).to_string(), look::role_icon(a), rail.agent, self.tone().color),
             None => (String::new(), IconName::Bot, rail.agent, rail.fg),
@@ -191,7 +187,7 @@ impl Shell {
                     .min_w_0()
                     .gap(px(3.))
                     .child(div().text_size(px(13.)).font_weight(FontWeight::BOLD).text_color(rail.muted).child(who))
-                    .child(div().w_full().text_size(px(15.)).line_height(px(23.)).child(TextView::markdown(SharedString::from(format!("md-{id}")), text.to_owned()).selectable(true))),
+                    .child(div().w_full().text_size(px(15.)).line_height(px(23.)).child(parts::markdown(SharedString::from(format!("md-{id}")), text.to_owned()))),
             )
             .into_any_element()
     }
@@ -312,11 +308,7 @@ impl Shell {
                             .child(div().text_color(rail.muted).child(verb)),
                     ),
             )
-            .when(open, |el| {
-                el.child(
-                    div().w_full().p(px(12.)).rounded(px(12.)).bg(rail.soft).text_size(px(14.)).child(TextView::markdown(SharedString::from(format!("msg-md-{id}")), m.body.clone()).selectable(true)),
-                )
-            })
+            .when(open, |el| el.child(div().w_full().p(px(12.)).rounded(px(12.)).bg(rail.soft).text_size(px(14.)).child(parts::markdown(SharedString::from(format!("msg-md-{id}")), m.body.clone()))))
             .into_any_element()
     }
 }
@@ -333,7 +325,7 @@ pub fn user_bubble(id: &str, text: &str, rail: &Rail) -> Div {
             .bg(rail.mine)
             .text_size(px(15.))
             .line_height(px(23.))
-            .child(TextView::markdown(SharedString::from(format!("me-{id}")), text.to_owned()).selectable(true)),
+            .child(parts::markdown(SharedString::from(format!("me-{id}")), text.to_owned())),
     )
 }
 
