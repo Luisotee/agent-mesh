@@ -34,7 +34,10 @@ var stoodDownMay = map[string]bool{
 	"ReleaseLocalEngine": true, "ReportBug": true, "RequestFeature": true, "Complete": true,
 }
 
-type actingCtxKey struct{}
+type (
+	actingCtxKey struct{} // the led run a call is made for
+	ownRunCtxKey struct{} // the caller's own run, for a write that a lead which handed it over may not make
+)
 
 // actingFor is the run a call is made for by a lead of another run, "" for every other call.
 func actingFor(ctx context.Context) string {
@@ -44,15 +47,20 @@ func actingFor(ctx context.Context) string {
 
 // stillLeads refuses a call made for a run that changed lead since it began.
 func stillLeads(ctx context.Context, r store.Reader) error {
-	id := actingFor(ctx)
+	id, own := actingFor(ctx), false
 	if id == "" {
-		return nil
+		if id, own = ctx.Value(ownRunCtxKey{}).(string); !own {
+			return nil
+		}
 	}
 	run, err := r.GetRun(id)
+	if own && errors.Is(err, store.ErrNotFound) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
-	if run.LeadId != auth.ActorFrom(ctx).GetId() {
+	if run.LeadId != auth.ActorFrom(ctx).GetId() && (!own || run.LeadId != "") {
 		return failedPrecondition("%s changed lead meanwhile: nothing was done", runLabel(run))
 	}
 	return nil
@@ -117,6 +125,7 @@ func (d *Daemon) actAs(ctx context.Context, procedure string, msg proto.Message)
 			}
 			return ctx, denied("%s leads your run now: it acts on it, not you (`mesh hand-over --run-id %s --why \"…\"` asks for it back)", lead, run.Id)
 		}
+		return context.WithValue(ctx, ownRunCtxKey{}, actor.RunId), nil
 	}
 	return ctx, nil
 }

@@ -996,6 +996,9 @@ func (d *Daemon) leadRequestDue(ctx context.Context, run *v1.Run, req *v1.LeadRe
 		if err != nil {
 			return
 		}
+		if req.WaitsFor == v1.LeadWait_LEAD_WAIT_USER && cur.Id == req.LeadId && stopped(cur) {
+			return // the user's to answer, and why it stopped is a read of all the run's events
+		}
 		if w, _ := d.leadWait(r, run, cur, to, req); w == req.WaitsFor && cur.Id == req.LeadId {
 			return // as it was
 		}
