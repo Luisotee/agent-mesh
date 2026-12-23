@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -1022,7 +1023,15 @@ func probeEngine(ctx context.Context, spec settings.LocalEngine) engineProbe {
 	if err != nil {
 		var ue *url.Error
 		if errors.As(err, &ue) {
-			err = ue.Err // without the address: an agent reads this
+			err = ue.Err
+		}
+		// Without the address: an agent reads this.
+		var op *net.OpError
+		var dns *net.DNSError
+		if errors.As(err, &dns) {
+			err = errors.New("its address does not resolve")
+		} else if errors.As(err, &op) {
+			err = op.Err
 		}
 		return engineProbe{why: firstLineOf(err.Error(), 200)}
 	}
@@ -1232,6 +1241,9 @@ func (d *Daemon) startWake(name string) chan struct{} {
 		}
 		err := d.runWake(ctx, name, spec)
 		lr.mu.Lock()
+		if lr.off[name] {
+			err = errEngineOff // however its start ended: the stop of the turn-off may have run before the engine was up
+		}
 		if e := lr.engines[name]; e != nil {
 			e.waking, stopping = nil, e.stopDone
 			switch {
@@ -1452,7 +1464,7 @@ func (d *Daemon) wakeLocal(ctx context.Context, a *v1.Agent, model string) error
 	case <-ctx.Done():
 		return fmt.Errorf("%w: ask again, or allow more time (%w)", stateErr(), ctx.Err())
 	}
-	if now, ok := d.engineView(v.name); !ok || !now.up {
+	if now, ok := d.engineView(v.name); !ok || !now.up || now.off {
 		return stateErr()
 	}
 	return nil
