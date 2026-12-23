@@ -50,7 +50,7 @@ impl Shell {
         }
         slot.host.load_messages(&agent.run_id, false);
         slot.host.load_prompts(&agent.id);
-        let chat = slot.host.chat(&self.client.store(), &agent.id);
+        let chat = slot.host.chat(self.client.store(), &agent.id);
         chat.set_visible(true);
         let state = chat.state();
         // The last row holds what is not part of the record: what waits, and what the agent does now.

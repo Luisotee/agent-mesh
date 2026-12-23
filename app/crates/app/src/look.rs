@@ -17,13 +17,12 @@ pub struct Entry<'a> {
     pub repos: Vec<&'a str>,
     pub leads: Vec<&'a Lead>,
     /// The closed and finished runs.
-    pub earlier: Vec<&'a Lead>,
     pub needs: usize,
 }
 
 impl<'a> Entry<'a> {
     fn project(host: &'a str, lists: &'a Lists, p: &'a Project) -> Self {
-        Self { key: format!("{host}:{}", p.repo), host, lists, name: &p.name, repos: vec![&p.name], leads: p.leads.iter().collect(), earlier: p.earlier.iter().collect(), needs: p.needs }
+        Self { key: format!("{host}:{}", p.repo), host, lists, name: &p.name, repos: vec![&p.name], leads: p.leads.iter().collect(), needs: p.needs }
     }
 
     fn group(host: &'a str, lists: &'a Lists, g: &'a Group) -> Self {
@@ -35,7 +34,6 @@ impl<'a> Entry<'a> {
             name: &g.name,
             repos: g.projects.iter().map(|p| p.name.as_str()).collect(),
             leads: all().flat_map(|p| &p.leads).collect(),
-            earlier: all().flat_map(|p| &p.earlier).collect(),
             needs: g.needs,
         }
     }

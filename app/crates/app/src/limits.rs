@@ -58,7 +58,7 @@ fn summary(q: &Quota, rail: &Rail) -> Div {
 
 impl Shell {
     pub(crate) fn render_limits(&self, cx: &mut Context<Self>) -> AnyElement {
-        let rail = Rail::of(cx).clone();
+        let rail = Rail::of(cx);
         let Some(usage) = self.state().usage.clone().filter(|u| !u.quotas.is_empty()) else {
             return div().into_any_element();
         };
@@ -87,7 +87,7 @@ fn cell() -> Div {
 }
 
 fn limits_table(me: &Entity<Shell>, cx: &mut App) -> AnyElement {
-    let rail = Rail::of(cx).clone();
+    let rail = Rail::of(cx);
     let Some(usage) = me.read(cx).state().usage.clone() else {
         return div().into_any_element();
     };

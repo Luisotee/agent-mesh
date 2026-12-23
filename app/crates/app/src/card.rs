@@ -32,7 +32,6 @@ impl Shell {
     }
 
     fn render_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let rail = Rail::of(cx);
         let Some(agent) = self.chat_agent() else {
             return self.render_operator_start(window, cx);
         };

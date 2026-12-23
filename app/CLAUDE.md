@@ -33,3 +33,14 @@ Rust and cargo are off PATH (`~/.cargo/bin`); the target dir is `~/.cache/agent-
 - Never edit `crates/client/src/gen` by hand: `app/scripts/gen.sh`.
 - Licences: this repo is Apache-2.0. Zed's own app crates (its terminal, markdown and ui crates) are GPL: don't copy from or depend on them.
 - A change to these commands, the layout or the conventions updates this file in the same PR.
+
+## The window (`crates/app`)
+
+- One view, `Shell` (`shell.rs`); each region is a `render_*` of it in its own module. A screen still to build (settings, accounts, hosts, knowledge, services, plugins, pull requests, activity, recording, project settings) gets a `Page`, a button in `top_bar.rs` (they are there, disabled) or a palette entry in `palette.rs`, and its module.
+- Look: the "Rail" design. Colours are `Rail::of(cx)` and `theme::tone(key)` (`theme.rs`), shared drawings are in `parts.rs` (tiles, avatars, rings, spinners, `plain`: the kit's `Button` with the app's own surface), vendor marks in `marks.rs`.
+- Use the kit's component where one exists; read `.claude/skills/gpui-kit` and `gpui-kit-design-guides` first. Anything clickable is a `Button` with an `accessibility_label`.
+- GPUI: the kit paints a custom button colour at a fifth of its strength at rest (`plain` sets `.bg` too); an element takes one `on_hover`, and `.tooltip` uses it; `KeyBinding` has no `secondary-` modifier; create entities and subscriptions outside `render` (`Shell::sync_chat`, `sync_terminal` run on every notify); fonts are added before `gpui_kit::init` and must be static instances (variable weights don't apply); debug builds read the kit's icons from the cargo registry.
+- The terminal (`terminal_view.rs`) is libghostty-vt, built by **Zig 0.15.2** (on `PATH`, or linked as `~/.cargo/bin/zig` for the docker image; `setup-ci.sh` installs it in CI). The first build fetches Ghostty's source. Text reaches the program through the input handler (IME, dead keys), other keys through Ghostty's encoder.
+- A bare Linux with none of GPUI's fallback fonts panics at start: keep the host's fonts in any container.
+
+**Seeing a change:** `app/scripts/ui.sh start`, `seed`, `do 'click label:…'`, `shot out.png`, `stop` (Xvfb in docker, a throwaway daemon with fake agents). The driver's own `screenshot` fails on Linux; `shot` uses the X server.
