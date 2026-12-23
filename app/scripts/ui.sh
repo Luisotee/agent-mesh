@@ -10,6 +10,7 @@
 #                                  scroll 700 400 0 -300 · resize 1120 720 · wait 500
 #   ui.sh shot FILE.png          screenshot of the whole screen
 #   ui.sh mesh ARGS...           the `mesh` CLI against the throwaway daemon (to make agents)
+#   ui.sh seed                   two sample projects with a few leads
 #   ui.sh log                    the app's and the daemon's output
 #   ui.sh stop
 #
@@ -113,6 +114,24 @@ shot() {
 
 cmd="${1:-}"
 [ $# -gt 0 ] && shift
+seed() {
+  d="$(dir)"
+  n=0
+  for repo in web-shop weather-api; do
+    git init -q -b main "$d/home/$repo"
+    git -C "$d/home/$repo" -c user.name=dev -c user.email=dev@example.com commit -q --allow-empty -m init
+  done
+  for spec in "web-shop:Faster checkout page" "web-shop:Fix the search filters" "weather-api:Add hourly forecasts"; do
+    repo="${spec%%:*}"
+    title="${spec#*:}"
+    n=$((n + 1))
+    run="$("$d/bin/mesh" --state "$d/state" start-run --title "$title" |
+      python3 -I -c 'import json,sys; d=json.load(sys.stdin); print(d.get("run", d)["id"])')"
+    "$d/bin/mesh" --state "$d/state" spawn --run-id "$run" --repo "$d/home/$repo" --role root --slug "lead-$n" \
+      --kind claude --task "$title" >/dev/null
+  done
+}
+
 case "$cmd" in
 start) start "$@" ;;
 do) drive "$@" ;;
@@ -125,6 +144,7 @@ log)
   d="$(dir)"
   tail -n 40 "$d/app.log" "$d/meshd.log"
   ;;
+seed) seed ;;
 stop) stop ;;
 *) die "start|do|shot|mesh|log|stop" ;;
 esac

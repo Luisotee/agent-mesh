@@ -214,12 +214,11 @@ pub struct Avatar {
     badge: Badge,
     working: bool,
     lead: bool,
-    waiting: bool,
 }
 
 impl Avatar {
     pub fn new(id: impl Into<ElementId>, size: f32, glyph: IconName, fill: Hsla, ink: Hsla) -> Self {
-        Self { id: id.into(), size, glyph, fill, ink, badge: Badge::None, working: false, lead: false, waiting: false }
+        Self { id: id.into(), size, glyph, fill, ink, badge: Badge::None, working: false, lead: false }
     }
 
     pub fn badge(mut self, badge: Badge) -> Self {
@@ -234,12 +233,6 @@ impl Avatar {
 
     pub fn lead(mut self, lead: bool) -> Self {
         self.lead = lead;
-        self
-    }
-
-    /// Faded: it waits on someone else.
-    pub fn waiting(mut self, waiting: bool) -> Self {
-        self.waiting = waiting;
         self
     }
 }
@@ -263,7 +256,6 @@ impl RenderOnce for Avatar {
                     .size(px(disc))
                     .rounded_full()
                     .bg(self.fill)
-                    .when(self.waiting, |el| el.opacity(0.5))
                     .flex()
                     .items_center()
                     .justify_center()

@@ -56,7 +56,7 @@ impl Shell {
     }
 
     pub(crate) fn render_operator_start(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let rail = Rail::of(cx).clone();
+        let rail = Rail::of(cx);
         let input = self.composer("operator", "Message the operator", window, cx);
         let send = input.clone();
         v_flex()

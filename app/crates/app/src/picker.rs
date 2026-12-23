@@ -210,7 +210,7 @@ impl Shell {
             .into_iter()
             .map(|(id, name, options, value, fallback)| {
                 let shown = options.iter().find(|o| o.0 == value).or_else(|| options.iter().find(|o| o.1 == fallback));
-                let (label, icon) = shown.map_or((fallback, IconName::Gauge), |o| (o.1, o.2.clone()));
+                let (label, icon) = shown.map_or((fallback, IconName::Gauge), |o| (o.1, o.2));
                 let me = cx.entity();
                 let run = run.clone();
                 let options = options.to_vec();
@@ -232,13 +232,16 @@ impl Shell {
     }
 }
 
+/// A heading of the list: its name, why its CLI can't be picked, and its models, each with its CLI.
+type Group = (String, Option<String>, Vec<(String, ModelRow)>);
+
 /// Every model of every CLI in one searchable list, under its CLI's heading.
 fn model_list(me: &Entity<Shell>, target: &Target, search: &Entity<CommandState>, cx: &mut App) -> AnyElement {
     let this = me.read(cx);
-    let rail = Rail::of(cx).clone();
+    let rail = Rail::of(cx);
     let (kind, model, _) = this.on(target);
     // One heading a pool, with why its CLI can't be picked said once; those CLIs come last.
-    let mut groups: Vec<(String, Option<String>, Vec<(String, ModelRow)>)> = Vec::new();
+    let mut groups: Vec<Group> = Vec::new();
     let mut clis = choices(&this.clis(target), &kind, &model);
     clis.sort_by_key(|cli| cli.refused.is_some());
     for cli in clis {
@@ -265,7 +268,6 @@ fn model_list(me: &Entity<Shell>, target: &Target, search: &Entity<CommandState>
             let dim = refused.is_some() || row.refused.is_some();
             let hint = row.refused.clone().unwrap_or_else(|| row.hint.clone());
             let current = row.current;
-            let rail = rail.clone();
             group = group.item(CommandItem::new().label(label.clone()).keywords([id.clone(), kind.clone()]).checked(current).child(move |_, _| {
                 h_flex()
                     .w_full()

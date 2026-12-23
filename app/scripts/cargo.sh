@@ -14,6 +14,6 @@ if command -v cc >/dev/null && [ -z "${AGENT_MESH_APP_DOCKER:-}" ]; then
   exec flock "$lock" "$cargo" "$@"
 fi
 exec flock "$lock" docker run --rm --user "$(id -u):$(id -g)" --network host \
-  -e HOME="$HOME" -e CARGO_TARGET_DIR -e CARGO_BUILD_JOBS -e PATH="$HOME/.cargo/bin:/usr/local/bin:/usr/bin:/bin" \
+  -e HOME="$HOME" -e CARGO_TARGET_DIR -e CARGO_BUILD_JOBS -e ZIG_GLOBAL_CACHE_DIR="$CARGO_TARGET_DIR/zig-global" -e PATH="$HOME/.cargo/bin:/usr/local/bin:/usr/bin:/bin" \
   -v "$HOME/.cargo:$HOME/.cargo" -v "$HOME/.rustup:$HOME/.rustup" -v "$CARGO_TARGET_DIR:$CARGO_TARGET_DIR" -v "$root:$root" \
   -w "$app" "${AGENT_MESH_APP_IMAGE:-agent-mesh-gpui}" cargo "$@"

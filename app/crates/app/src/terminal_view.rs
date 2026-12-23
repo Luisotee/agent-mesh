@@ -289,7 +289,7 @@ impl TerminalPane {
         (col.min(self.grid.0.saturating_sub(1)), row.min(self.grid.1.saturating_sub(1)))
     }
 
-    fn scroll(&mut self, event: &ScrollWheelEvent, _: &mut Window, cx: &mut Context<Self>) {
+    fn scroll(&mut self, event: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
         let travel = event.delta.pixel_delta(px(LINE)).y;
         self.scrolled += travel / px(LINE);
         let lines = self.scrolled.trunc();
@@ -483,7 +483,7 @@ impl Render for TerminalPane {
             .bg(bg)
             .cursor_text()
             .on_key_down(cx.listener(Self::key_down))
-            .on_scroll_wheel(cx.listener(Self::scroll))
+            .on_scroll(cx.listener(Self::scroll))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, e: &MouseDownEvent, window, cx| {

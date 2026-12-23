@@ -3,6 +3,7 @@ mod card;
 mod cards;
 mod chat_view;
 mod composer;
+mod events;
 mod limits;
 mod look;
 mod marks;
@@ -18,14 +19,23 @@ mod terminal_view;
 mod theme;
 mod top_bar;
 
-use agent_mesh_client::{Client, Config};
+use agent_mesh_client::{Client, Config, PairingLink};
 use gpui_kit::component::TitleBar;
 use gpui_kit::*;
 
 fn main() {
-    let started = Config::from_env(env!("CARGO_PKG_VERSION")).and_then(Client::start);
-    let (client, _events) = match started {
-        Ok(started) => started,
+    let text = std::env::args().skip(1).rev().find(|a| PairingLink::parse(a).is_ok());
+    let link = text.as_deref().and_then(|t| PairingLink::parse(t).ok());
+    let started = Config::from_env(env!("CARGO_PKG_VERSION")).and_then(|config| {
+        // One app at a time: a second start hands over its link and ends.
+        if config.already_runs(text.as_deref()) {
+            return Ok(None);
+        }
+        Client::start(config).map(Some)
+    });
+    let (client, events) = match started {
+        Ok(Some(started)) => started,
+        Ok(None) => return,
         Err(e) => {
             eprintln!("agent-mesh: {e}");
             std::process::exit(1);
@@ -37,6 +47,12 @@ fn main() {
         }
         gpui_kit::init(cx);
         theme::apply(cx);
+        let quit = client.clone();
+        cx.on_app_quit(move |_| {
+            quit.quit();
+            async {}
+        })
+        .detach();
         palette::bind_keys(cx);
         let options = WindowOptions {
             titlebar: Some(TitlebarOptions { title: Some("agent-mesh".into()), ..TitleBar::title_bar_options() }),
@@ -47,6 +63,12 @@ fn main() {
         };
         gpui_kit::open_window(options, cx, |window, cx| {
             let shell = cx.new(|cx| shell::Shell::new(client, window, cx));
+            shell.update(cx, |shell, cx| {
+                shell.listen(events, window, cx);
+                if let Some(link) = link {
+                    shell.offer_link(link, window, cx);
+                }
+            });
             shell.read(cx).focus.clone().focus(window, cx);
             shell
         })

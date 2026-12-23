@@ -151,6 +151,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             ~/.cache/agent-mesh-app-target
+            ~/.cache/zig
           key: app-${{ hashFiles('app/Cargo.lock') }}
           restore-keys: app-
       - run: app/scripts/setup-ci.sh
