@@ -61,6 +61,8 @@ pub struct Shell {
     /// The options picked for a question, by prompt and question.
     pub(crate) picked: HashMap<(String, String), Vec<String>>,
     pub(crate) picker: Picker,
+    /// The first message to the operator is on its way.
+    pub(crate) operator_starting: bool,
     pub(crate) composers: HashMap<String, Composer>,
 }
 
@@ -76,6 +78,7 @@ impl Shell {
             expanded: HashSet::new(),
             picked: HashMap::new(),
             picker: Picker::default(),
+            operator_starting: false,
             composers: HashMap::new(),
         };
         let mut hosts = client.watch_hosts();

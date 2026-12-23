@@ -6,6 +6,7 @@ mod composer;
 mod look;
 mod marks;
 mod new_lead;
+mod operator;
 mod parts;
 mod picker;
 mod rail;

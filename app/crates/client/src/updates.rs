@@ -1,0 +1,167 @@
+//! Updates of the app itself. A newer release is looked for at the start and every six hours. An install that can replace
+//! itself (the Windows installer's, an AppImage) downloads it, checks it against the release's signature, and applies it as
+//! the app quits; any other says where to get it. A development build looks for nothing.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
+
+use aws_lc_rs::digest;
+use tokio::sync::{mpsc, watch};
+
+use crate::error::{Error, Result};
+use crate::release::{Release, is_newer, newest};
+use crate::web::hex;
+
+const EVERY: Duration = Duration::from_secs(6 * 60 * 60);
+/// The uninstaller that the Windows installer leaves beside the app: an unpacked zip has none.
+const UNINSTALLER: &str = "uninstall.exe";
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct UpdateState {
+    /// Whether this build looks for updates at all.
+    pub enabled: bool,
+    pub checking: bool,
+    /// A release newer than this app. Without `ready`, offer its page.
+    pub newer: Option<Release>,
+    /// It is downloaded and checked, and is installed when the app quits.
+    pub ready: bool,
+    /// Why the last check failed.
+    pub error: Option<String>,
+}
+
+/// How this copy of the app replaces itself.
+#[derive(Clone)]
+enum SelfUpdate {
+    Installer,
+    AppImage(PathBuf),
+}
+
+impl SelfUpdate {
+    fn of_this_app() -> Option<Self> {
+        if cfg!(windows) {
+            let exe = std::env::current_exe().ok()?;
+            return exe.with_file_name(UNINSTALLER).is_file().then_some(Self::Installer);
+        }
+        let image = PathBuf::from(std::env::var_os("APPIMAGE")?);
+        (cfg!(target_os = "linux") && image.is_file()).then_some(Self::AppImage(image))
+    }
+
+    /// The release's file for this machine, as `SHA256SUMS` lists it.
+    fn file(&self, version: &str) -> String {
+        let arch = std::env::consts::ARCH;
+        match self {
+            Self::Installer => format!("agent-mesh-app-Setup-{version}-{arch}.exe"),
+            Self::AppImage(_) => format!("agent-mesh-app-{version}-{arch}.AppImage"),
+        }
+    }
+}
+
+/// A checked download, with the sum it must still have when it is used.
+struct Ready {
+    how: SelfUpdate,
+    file: PathBuf,
+    sum: String,
+}
+
+pub(crate) struct Updates {
+    state: watch::Sender<Arc<UpdateState>>,
+    ready: std::sync::Mutex<Option<Ready>>,
+    now: mpsc::Sender<()>,
+}
+
+impl Updates {
+    /// `dir`: where a download is kept until it is installed.
+    pub fn start(enabled: bool, version: String, dir: PathBuf, runtime: &tokio::runtime::Handle) -> Arc<Self> {
+        let (now, mut asked) = mpsc::channel(1);
+        let updates = Arc::new(Self { state: watch::Sender::new(Arc::new(UpdateState { enabled, ..Default::default() })), ready: std::sync::Mutex::default(), now });
+        if enabled {
+            let weak = Arc::downgrade(&updates);
+            runtime.spawn(async move {
+                while let Some(updates) = weak.upgrade() {
+                    updates.check(&version, &dir).await;
+                    drop(updates);
+                    let next = tokio::time::timeout(EVERY, asked.recv()).await;
+                    if matches!(next, Ok(None)) {
+                        return;
+                    }
+                }
+            });
+        }
+        updates
+    }
+
+    pub fn watch(&self) -> watch::Receiver<Arc<UpdateState>> {
+        self.state.subscribe()
+    }
+
+    /// Looks now; one that is under way is enough.
+    pub fn look(&self) {
+        if !self.state.borrow().checking {
+            let _ = self.now.try_send(());
+        }
+    }
+
+    fn set(&self, change: impl FnOnce(&mut UpdateState)) {
+        self.state.send_modify(|s| change(Arc::make_mut(s)));
+    }
+
+    async fn check(&self, version: &str, dir: &Path) {
+        self.set(|s| s.checking = true);
+        let result = self.find(version, dir).await;
+        self.set(|s| {
+            s.checking = false;
+            s.error = result.err().map(|e| e.message);
+        });
+    }
+
+    async fn find(&self, version: &str, dir: &Path) -> Result<()> {
+        let Some(release) = newest().await?.filter(|r| is_newer(&r.version, version)) else { return Ok(()) };
+        let known = self.state.borrow().newer.as_ref() == Some(&release);
+        if known && self.state.borrow().ready {
+            return Ok(());
+        }
+        self.set(|s| {
+            s.newer = Some(release.clone());
+            s.ready = false;
+        });
+        self.ready().take();
+        let Some(how) = SelfUpdate::of_this_app() else { return Ok(()) };
+        let name = how.file(&release.version);
+        // A release without a file for this machine is one to get by hand.
+        let Some(sum) = release.sum_of(&name).await? else { return Ok(()) };
+        // What an earlier version left there is of no use any more.
+        let _ = tokio::fs::remove_dir_all(dir).await;
+        tokio::fs::create_dir_all(dir).await.map_err(|e| Error::internal(format!("couldn't make a folder for the update: {e}")))?;
+        let file = dir.join(&name);
+        release.download(&name, &sum, &file).await?;
+        *self.ready() = Some(Ready { how, file, sum });
+        self.set(|s| s.ready = true);
+        Ok(())
+    }
+
+    fn ready(&self) -> std::sync::MutexGuard<'_, Option<Ready>> {
+        self.ready.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Installs what is ready, as the app's last act. The file is checked once more: it lay on the disk meanwhile.
+    pub fn install(&self) -> std::io::Result<()> {
+        let Some(ready) = self.ready().take() else { return Ok(()) };
+        let bytes = std::fs::read(&ready.file)?;
+        if hex(digest::digest(&digest::SHA256, &bytes).as_ref()) != ready.sum {
+            return Err(std::io::Error::other("the downloaded update changed on the disk"));
+        }
+        match ready.how {
+            SelfUpdate::Installer => std::process::Command::new(&ready.file).arg("/S").spawn().map(drop),
+            SelfUpdate::AppImage(image) => {
+                // Beside the image, so the last step is a rename that is whole or not at all.
+                let mut next = image.clone().into_os_string();
+                next.push(".new");
+                std::fs::write(&next, bytes)?;
+                std::fs::set_permissions(&next, std::fs::metadata(&image)?.permissions())?;
+                std::fs::rename(&next, &image)?;
+                std::fs::remove_file(&ready.file)
+            }
+        }
+    }
+}

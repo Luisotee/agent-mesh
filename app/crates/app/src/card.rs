@@ -32,14 +32,7 @@ impl Shell {
     fn render_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let Some(agent) = self.chat_agent() else {
-            return v_flex()
-                .size_full()
-                .items_center()
-                .justify_center()
-                .gap(px(22.))
-                .child(Avatar::new("operator-hero", 84., IconName::Waypoints, rail.fg, rail.bg))
-                .child(div().text_size(px(30.)).font_weight(FontWeight::BOLD).child("Operator"))
-                .into_any_element();
+            return self.render_operator_start(window, cx);
         };
         v_flex().size_full().min_h_0().child(self.render_header(&agent, cx)).child(self.render_chat(cx)).child(self.render_composer(window, cx)).into_any_element()
     }

@@ -11,6 +11,7 @@ use tokio::io::AsyncWriteExt as _;
 use crate::error::{Error, Result};
 use crate::http::{Endpoint, Link};
 use crate::link::{PairingLink, target_of};
+use crate::local::is_here;
 use crate::proto::{RedeemPairingRequest, RedeemPairingResponse};
 use crate::route::{Dialer, Route};
 use crate::rpc::{decode, random, uuid};
@@ -59,7 +60,7 @@ pub struct HostInfo {
     pub kind: HostKind,
     /// The state dir, a host:port, or where a paired host is reached.
     pub target: String,
-    /// It is the daemon found on this machine, not just one at a loopback address.
+    /// It is this computer's own daemon: offer to look at it (`Client::find_local`) when it can't be reached.
     pub here: bool,
 }
 
@@ -70,7 +71,7 @@ impl StoredHost {
             At::Tcp { address, .. } => (HostKind::Tcp, address.clone()),
             At::Paired { route, .. } => (HostKind::Paired, target_of(route)),
         };
-        HostInfo { id: self.id.clone(), name: self.name.clone(), kind, target, here: kind == HostKind::StateDir }
+        HostInfo { id: self.id.clone(), name: self.name.clone(), kind, target, here: is_here(&self.at) }
     }
 
     pub fn endpoint(&self) -> Result<Endpoint> {

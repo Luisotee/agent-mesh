@@ -25,6 +25,9 @@ pub enum Event {
     View { host: String, request: ViewRequest, open_now: bool },
     /// An agent started just now that the user did not start themselves.
     Spawned { host: String, agent: String },
-    /// A pairing link arrived from outside the app: show it for the user to confirm, then [`crate::Client::pair`].
+    /// The app was started again: bring its window to the front.
+    Activate,
+    /// A pairing link arrived from outside the app: show it in front of the window, for the user to confirm, then
+    /// [`crate::Client::pair`].
     Link(PairingLink),
 }

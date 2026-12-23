@@ -78,19 +78,11 @@ impl Connector {
         let _ = self.news.send(news).await;
     }
 
-    async fn hello(&self) -> Result<Box<HelloResponse>> {
-        let request = HelloRequest { client: "agent-mesh-app".into(), protocol_version: PROTOCOL_VERSION };
-        match timeout(HELLO_TIMEOUT, self.mesh.hello(request)).await {
-            Ok(answer) => answer.map(Box::new),
-            Err(_) => Err(Error::new(Code::DeadlineExceeded, "the host did not answer")),
-        }
-    }
-
     /// Connects and stays connected; returns why it no longer is.
     async fn connect(&mut self, attempt: &mut u32) -> Result<std::convert::Infallible> {
-        let hello = self.hello().await?;
-        self.tell(News::Log(format!("connected to {} (instance {}, {})", hello.daemon_id, hello.instance_id, hello.version))).await;
-        self.tell(News::Hello(hello)).await;
+        let answer = hello(&self.mesh).await?;
+        self.tell(News::Log(format!("connected to {} (instance {}, {})", answer.daemon_id, answer.instance_id, answer.version))).await;
+        self.tell(News::Hello(answer)).await;
         self.tell(News::State(Connection::Ready)).await;
         let mut events = self.mesh.subscribe_events(SubscribeEventsRequest { cursor: self.cursor.clone(), activity: true, ..Default::default() });
         let heart = async {
@@ -98,7 +90,7 @@ impl Connector {
             beat.set_missed_tick_behavior(MissedTickBehavior::Delay);
             loop {
                 beat.tick().await;
-                match self.hello().await {
+                match hello(&self.mesh).await {
                     Ok(hello) => {
                         *attempt = 0;
                         self.tell(News::Hello(hello)).await;
@@ -134,6 +126,15 @@ impl Connector {
         };
         self.cursor = cursor;
         Err(ended)
+    }
+}
+
+/// Asks a host who it is.
+pub(crate) async fn hello(mesh: &Mesh) -> Result<Box<HelloResponse>> {
+    let request = HelloRequest { client: "agent-mesh-app".into(), protocol_version: PROTOCOL_VERSION };
+    match timeout(HELLO_TIMEOUT, mesh.hello(request)).await {
+        Ok(answer) => answer.map(Box::new),
+        Err(_) => Err(Error::new(Code::DeadlineExceeded, "the host did not answer")),
     }
 }
 

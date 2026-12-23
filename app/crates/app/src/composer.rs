@@ -50,6 +50,8 @@ impl Shell {
             if let InputEvent::PressEnter { shift: false, secondary } = event {
                 if this.nav.page == Page::NewLead {
                     this.start_lead(input, window, cx);
+                } else if this.nav.page == Page::Operator && this.open_chat.is_none() {
+                    this.send_to_new_operator(input, window, cx);
                 } else {
                     this.send_draft(input, *secondary, window, cx);
                 }

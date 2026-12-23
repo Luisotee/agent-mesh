@@ -12,9 +12,11 @@ use crate::events::Event;
 use crate::host::{Host, RelayMoved};
 use crate::hosts::{At, HostInfo, Hosts, StoredHost, redeem};
 use crate::http::Link;
+use crate::instance::{hand_over, listen};
 use crate::link::{PairingLink, host_port};
 use crate::rpc::{Call, Mesh, uuid};
 use crate::store::Store;
+use crate::updates::{UpdateState, Updates};
 
 /// Where the app keeps its own files, and what the environment fixes.
 #[derive(Clone, Debug)]
@@ -27,6 +29,8 @@ pub struct Config {
     pub only_state_dir: Option<PathBuf>,
     /// The app's own version.
     pub version: String,
+    /// This is the shipped app on the user's own folders: it may update itself and install a daemon.
+    pub installed: bool,
 }
 
 impl Config {
@@ -37,7 +41,7 @@ impl Config {
         let only_state_dir = dir("AGENT_MESH_APP_STATE");
         let version = version.to_owned();
         if let Some(data_dir) = dir("AGENT_MESH_APP_DATA") {
-            return Ok(Self { data_dir, old_data_dir: None, only_state_dir, version });
+            return Ok(Self { data_dir, old_data_dir: None, only_state_dir, version, installed: false });
         }
         let base = if cfg!(windows) {
             dir("APPDATA")
@@ -47,7 +51,13 @@ impl Config {
             dir("XDG_CONFIG_HOME").or_else(|| dir("HOME").map(|h| h.join(".config")))
         };
         let base = base.ok_or_else(|| Error::internal("this account has no folder for the app's settings"))?;
-        Ok(Self { data_dir: base.join("agent-mesh-app"), old_data_dir: Some(base.join("agent-mesh-desktop")), only_state_dir, version })
+        Ok(Self { data_dir: base.join("agent-mesh-app"), old_data_dir: Some(base.join("agent-mesh-desktop")), installed: !cfg!(debug_assertions) && only_state_dir.is_none(), only_state_dir, version })
+    }
+
+    /// For the start of `main`: whether the app already runs. It was shown `link` then (the pairing link this start was given,
+    /// if any), and this start should just end.
+    pub fn already_runs(&self, link: Option<&str>) -> bool {
+        hand_over(&self.data_dir, link)
     }
 
     fn hosts_file(&self) -> PathBuf {
@@ -65,6 +75,7 @@ pub struct Client(Arc<Inner>);
 struct Inner {
     config: Config,
     store: Store,
+    updates: Arc<Updates>,
     hosts: watch::Sender<Arc<Vec<Host>>>,
     /// Held while the list changes and is written, so overlapping changes can't undo one another.
     stored: tokio::sync::Mutex<Hosts>,
@@ -97,8 +108,11 @@ impl Client {
         let (events, heard) = mpsc::unbounded_channel();
         let (relays, moved) = mpsc::unbounded_channel();
         let store = Store::load(config.data_dir.join("window.json"), runtime.handle().clone());
+        let updates = Updates::start(config.installed, config.version.clone(), config.data_dir.join("update"), runtime.handle());
+        runtime.spawn(listen(config.data_dir.clone(), events.clone()));
         let client = Self(Arc::new(Inner {
             store,
+            updates,
             config,
             hosts: watch::Sender::default(),
             stored: tokio::sync::Mutex::new(Hosts::default()),
@@ -202,7 +216,7 @@ impl Client {
         })
     }
 
-    fn refuse_fixed(&self) -> Result<()> {
+    pub(crate) fn refuse_fixed(&self) -> Result<()> {
         if self.is_fixed() { Err(Error::refused("the host list is fixed by the environment")) } else { Ok(()) }
     }
 
@@ -219,6 +233,24 @@ impl Client {
         }
         self.0.hosts.send_modify(|l| *l = Arc::new(l.iter().chain([&connected]).cloned().collect()));
         Ok(connected)
+    }
+
+    /// What is known of a newer version of the app.
+    pub fn updates(&self) -> watch::Receiver<Arc<UpdateState>> {
+        self.0.updates.watch()
+    }
+
+    /// Looks for a newer version now.
+    pub fn check_for_updates(&self) {
+        self.0.updates.look();
+    }
+
+    /// The app's last act, on a normal quit: keeps what this device remembers and installs an update that is ready.
+    pub fn quit(&self) {
+        self.0.store.flush();
+        if let Err(e) = self.0.updates.install() {
+            eprintln!("agent-mesh: the update was not installed: {e}");
+        }
     }
 
     /// The saved hosts, as they are now.
