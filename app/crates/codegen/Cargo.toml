@@ -1,0 +1,17 @@
+[package]
+name = "agent-mesh-codegen"
+description = "Writes crates/client/src/gen from ../proto (scripts/gen.sh). Not part of the app."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+prost = "0.14"
+prost-build = { version = "0.14", default-features = false }
+prost-reflect = "0.16"
+prost-types = "0.14"
+protox = "0.10"

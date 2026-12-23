@@ -1,0 +1,796 @@
+//! One host the app knows: its state, kept by one task that alone writes it, and the calls that act on it.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, Weak};
+use std::time::{Duration, SystemTime};
+
+use tokio::runtime::Handle;
+use tokio::sync::{Notify, mpsc, watch};
+use tokio::task::AbortHandle;
+use tokio::time::{Instant, sleep_until};
+
+use crate::connection::{Connector, News, backoff};
+use crate::error::{Code, Error, Result};
+use crate::events::{Event, Notice};
+use crate::hosts::HostInfo;
+use crate::lists::Lists;
+use crate::proto::event::Payload;
+use crate::proto::subscribe_events_response::Frame;
+use crate::proto::{
+    ActorClass, AgentPullRequests, ClearModelHoldRequest, GetUsageRequest, HelloResponse, ListAccountsRequest, ListAgentWaitsRequest, ListAgentsRequest, ListDevicesRequest, ListMessagesRequest,
+    ListPermissionsRequest, ListProfilesRequest, ListPromptsRequest, ListPullRequestsRequest, ListSettingsRequest, ListShellsRequest, ListWaitingRequest, MessageType, QueuedPrompt, RunStatus,
+    SendPromptAnywayRequest, WithdrawPromptRequest,
+};
+use crate::rpc::{Call, Mesh};
+use crate::state::{Connection, HostState, Load, MessageKey, millis};
+use crate::usage::Hold;
+
+/// The shortest time between two pictures of the state: a burst of events is one redraw.
+const FRAME: Duration = Duration::from_millis(33);
+/// The pause that folds a burst of events into one reading.
+const PAUSE: Duration = Duration::from_millis(200);
+const SETTINGS_PAUSE: Duration = Duration::from_millis(250);
+/// An agent that went quiet is known only by listing the agents again.
+const AGENTS_EVERY: Duration = Duration::from_secs(30);
+/// The host reads GitHub at most every two minutes; an event tells what changes between.
+const PULL_REQUESTS_EVERY: Duration = Duration::from_secs(60);
+/// A background job ends and a deadline passes with no event.
+const WAITS_EVERY: Duration = Duration::from_secs(15);
+const USAGE_EVERY: Duration = Duration::from_secs(60);
+const MESSAGE_RETRIES: u32 = 5;
+const MESSAGE_PAGE: i32 = 500;
+/// An event older than this wasn't "just now": history replayed after a reconnect doesn't notify.
+const LIVE_WITHIN_MS: i64 = 60_000;
+
+/// A host. Cheap to clone.
+#[derive(Clone)]
+pub struct Host(Arc<Inner>);
+
+struct Inner {
+    info: HostInfo,
+    api: Mesh,
+    state: watch::Receiver<Arc<HostState>>,
+    tasks: mpsc::UnboundedSender<Task>,
+    retry: Arc<Notify>,
+    stop: [AbortHandle; 2],
+}
+
+/// A host that a background task of its own doesn't keep connected.
+pub(crate) struct WeakHost(Weak<Inner>);
+
+impl WeakHost {
+    pub fn upgrade(&self) -> Option<Host> {
+        self.0.upgrade().map(Host)
+    }
+}
+
+impl Drop for Inner {
+    fn drop(&mut self) {
+        for task in &self.stop {
+            task.abort();
+        }
+    }
+}
+
+/// Where a host says its relay is, with this device's own token for it, for the host list.
+pub(crate) struct RelayMoved {
+    pub host: String,
+    pub address: String,
+    /// Empty from a host older than per-move tokens: the stored one stays.
+    pub token: String,
+}
+
+type Task = Box<dyn FnOnce(&mut Keeper) + Send>;
+
+impl Host {
+    pub(crate) fn connect(info: HostInfo, api: Mesh, events: mpsc::UnboundedSender<Event>, relays: mpsc::UnboundedSender<RelayMoved>) -> Self {
+        let (tasks, todo) = mpsc::unbounded_channel();
+        let (publish, state) = watch::channel(Arc::new(HostState::default()));
+        let (news, heard) = mpsc::channel(256);
+        let retry = Arc::new(Notify::new());
+        let connector = Connector { mesh: api.clone(), news, retry: retry.clone(), cursor: None };
+        let keeper = Keeper {
+            host: info.id.clone(),
+            api: api.clone(),
+            state: HostState::default(),
+            published: Arc::default(),
+            publish,
+            events,
+            relays,
+            tasks: tasks.downgrade(),
+            timers: Timers::default(),
+            reading: BTreeSet::new(),
+            again: BTreeSet::new(),
+            complained: BTreeSet::new(),
+            agent_touches: 0,
+            pull_request_touches: 0,
+            waiting_failed: false,
+            settings_reading: None,
+            settings_readings: 0,
+            late_settings: Vec::new(),
+            messages: BTreeMap::new(),
+            relay: None,
+        };
+        let runtime = &api.runtime;
+        let stop = [runtime.spawn(connector.run()).abort_handle(), runtime.spawn(keeper.run(heard, todo)).abort_handle()];
+        Self(Arc::new(Inner { info, api, state, tasks, retry, stop }))
+    }
+
+    pub(crate) fn downgrade(&self) -> WeakHost {
+        WeakHost(Arc::downgrade(&self.0))
+    }
+
+    pub fn id(&self) -> &str {
+        &self.0.info.id
+    }
+
+    pub fn info(&self) -> &HostInfo {
+        &self.0.info
+    }
+
+    /// The host's calls: every action of its API a device may call, typed.
+    pub fn api(&self) -> &Mesh {
+        &self.0.api
+    }
+
+    pub(crate) fn runtime(&self) -> &Handle {
+        &self.0.api.runtime
+    }
+
+    /// The state now.
+    pub fn state(&self) -> Arc<HostState> {
+        self.0.state.borrow().clone()
+    }
+
+    /// The state as it changes, at most some thirty times a second: `changed().await` in any executor, then
+    /// `borrow_and_update()`.
+    pub fn watch(&self) -> watch::Receiver<Arc<HostState>> {
+        self.0.state.clone()
+    }
+
+    /// Tries to connect again now: after a stop, or to skip the wait.
+    pub fn retry(&self) {
+        self.0.retry.notify_one();
+    }
+
+    fn run(&self, task: impl FnOnce(&mut Keeper) + Send + 'static) {
+        let _ = self.0.tasks.send(Box::new(task));
+    }
+
+    /// Changes the state, for an answer that arrives ahead of its event.
+    pub(crate) fn update(&self, change: impl FnOnce(&mut HostState) + Send + 'static) {
+        self.run(|k| change(&mut k.state));
+    }
+
+    /// Reads a run's stored messages, once: they are read when a view first needs them, and kept up by events after that.
+    /// `again`: after a failure, starting the retries over.
+    pub fn load_messages(&self, run: &str, again: bool) {
+        let run = run.to_owned();
+        self.run(move |k| {
+            let known = k.messages.contains_key(&run);
+            let entry = k.messages.entry(run.clone()).or_default();
+            if again {
+                entry.tries = 0;
+            }
+            if again || !known {
+                k.read_messages(&run);
+            }
+        });
+    }
+
+    /// Lists the prompts that wait in an agent's queue; events keep them after that. Read it when its chat is shown.
+    pub fn load_prompts(&self, agent: &str) {
+        let agent = agent.to_owned();
+        self.run(move |k| {
+            let touched = k.state.prompt_touches(&agent);
+            let call = k.api.list_prompts(ListPromptsRequest { agent: agent.clone() });
+            k.then(call, move |k, r| {
+                if let Ok(r) = r {
+                    k.state.set_prompts(&agent, r.prompts, touched);
+                }
+            });
+        });
+    }
+
+    /// Takes a prompt back out of an agent's queue; its text comes back to edit.
+    pub fn withdraw_prompt(&self, agent: &str, prompt: &str) -> Call<Option<QueuedPrompt>> {
+        let (host, agent, prompt_id) = (self.clone(), agent.to_owned(), prompt.to_owned());
+        Call::spawn(self.runtime(), async move {
+            let request = WithdrawPromptRequest { agent: agent.clone(), prompt_id: prompt_id.clone(), ..Default::default() };
+            let prompt = host.api().withdraw_prompt(request).await?.prompt;
+            host.update(move |s| s.drop_prompt(&agent, &prompt_id));
+            Ok(prompt)
+        })
+    }
+
+    /// Types a queued prompt now, over the draft in the agent's box, which the user saw (`QueuedPrompt.held_text`) and
+    /// agreed to lose. Returns the draft that was discarded.
+    pub fn send_prompt_anyway(&self, agent: &str, prompt: &str, draft: &str) -> Call<String> {
+        let (host, agent, prompt_id, draft) = (self.clone(), agent.to_owned(), prompt.to_owned(), draft.to_owned());
+        Call::spawn(self.runtime(), async move {
+            let request = SendPromptAnywayRequest { agent: agent.clone(), prompt_id: prompt_id.clone(), draft, ..Default::default() };
+            let discarded = host.api().send_prompt_anyway(request).await?.discarded;
+            host.update(move |s| s.drop_prompt(&agent, &prompt_id));
+            Ok(discarded)
+        })
+    }
+
+    /// Reads the plans' usage now, not at the next minute; `refresh` makes the host ask the plans' own meters again.
+    pub fn load_usage(&self, refresh: bool) -> Call<()> {
+        let host = self.clone();
+        Call::spawn(self.runtime(), async move {
+            let usage = host.api().get_usage(GetUsageRequest { refresh }).await?;
+            host.update(|s| s.set_usage(usage));
+            Ok(())
+        })
+    }
+
+    /// Lets the host start a held model again before its time.
+    pub fn lift_hold(&self, hold: &Hold) -> Call<()> {
+        let (host, hold) = (self.clone(), hold.clone());
+        Call::spawn(self.runtime(), async move {
+            host.api().clear_model_hold(ClearModelHoldRequest { kind: hold.kind, model: hold.model, account: hold.account, ..Default::default() }).await?;
+            host.load_usage(false).await
+        })
+    }
+
+    /// Reads the accounts again: they have no event, so read them when their screen opens and after each write.
+    pub fn load_accounts(&self) {
+        self.run(Keeper::read_accounts);
+    }
+
+    /// Lists the paired devices (the host's own device may); events keep them after that.
+    pub fn load_devices(&self) -> Call<()> {
+        let host = self.clone();
+        Call::spawn(self.runtime(), async move {
+            let devices = host.api().list_devices(ListDevicesRequest { include_revoked: false }).await?.devices;
+            host.update(|s| s.devices = Some(Arc::new(devices)));
+            Ok(())
+        })
+    }
+
+    /// Lists the project shells again; frames keep them after a connect.
+    pub fn load_shells(&self) {
+        self.run(Keeper::read_shells);
+    }
+
+    /// Takes an ended shell off the list, once no view shows it.
+    pub fn forget_shell(&self, id: &str) {
+        let id = id.to_owned();
+        self.update(move |s| s.forget_shell(&id));
+    }
+}
+
+/// What is read again when events or time say so. A kind of reading is under way at most once.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+enum Reading {
+    Waiting,
+    Waits,
+    Agents,
+    PullRequests,
+    Permissions,
+    Shells,
+    Usage,
+}
+
+/// When something is due.
+#[derive(Default)]
+struct Timers {
+    due: BTreeMap<Due, Instant>,
+}
+
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+enum Due {
+    Publish,
+    Read(Reading),
+    Settings,
+    Messages(String),
+    AgentsTick,
+    PullRequestsTick,
+    WaitsTick,
+    UsageTick,
+}
+
+impl Timers {
+    /// Due after `wait`, unless it already is sooner: a steady stream of events can't put it off.
+    fn within(&mut self, what: Due, wait: Duration) {
+        self.due.entry(what).or_insert_with(|| Instant::now() + wait);
+    }
+
+    fn next(&self) -> Option<Instant> {
+        self.due.values().min().copied()
+    }
+
+    fn take_due(&mut self) -> Vec<Due> {
+        let now = Instant::now();
+        let due: Vec<Due> = self.due.iter().filter(|(_, at)| **at <= now).map(|(d, _)| d.clone()).collect();
+        self.due.retain(|_, at| *at > now);
+        due
+    }
+}
+
+/// How reading a run's messages stands.
+#[derive(Default)]
+struct RunReading {
+    reading: bool,
+    complete: bool,
+    tries: u32,
+}
+
+/// The one task that writes a host's state.
+struct Keeper {
+    host: String,
+    api: Mesh,
+    state: HostState,
+    published: Arc<HostState>,
+    publish: watch::Sender<Arc<HostState>>,
+    events: mpsc::UnboundedSender<Event>,
+    relays: mpsc::UnboundedSender<RelayMoved>,
+    tasks: mpsc::WeakUnboundedSender<Task>,
+    timers: Timers,
+    reading: BTreeSet<Reading>,
+    /// Asked for again while it was under way.
+    again: BTreeSet<Reading>,
+    /// What a failure was already logged for: an older host would say so every time.
+    complained: BTreeSet<Reading>,
+    agent_touches: u64,
+    pull_request_touches: u64,
+    waiting_failed: bool,
+    /// The reading of the settings under way, by its number: a newer one makes an older one's answer void.
+    settings_reading: Option<u64>,
+    settings_readings: u64,
+    /// The setting changes that came while the list was on its way: applied on top of it, not lost to it.
+    late_settings: Vec<Frame>,
+    messages: BTreeMap<String, RunReading>,
+    /// The relay address the host last named.
+    relay: Option<(String, String)>,
+}
+
+impl Keeper {
+    async fn run(mut self, mut news: mpsc::Receiver<News>, mut tasks: mpsc::UnboundedReceiver<Task>) {
+        self.timers.within(Due::AgentsTick, AGENTS_EVERY);
+        self.timers.within(Due::PullRequestsTick, PULL_REQUESTS_EVERY);
+        self.timers.within(Due::WaitsTick, WAITS_EVERY);
+        self.timers.within(Due::UsageTick, USAGE_EVERY);
+        loop {
+            let next = self.timers.next();
+            let timer = async {
+                match next {
+                    Some(at) => sleep_until(at).await,
+                    None => std::future::pending().await,
+                }
+            };
+            tokio::select! {
+                Some(n) = news.recv() => {
+                    self.hear(n);
+                    while let Ok(n) = news.try_recv() {
+                        self.hear(n);
+                    }
+                    self.timers.within(Due::Publish, FRAME);
+                }
+                Some(task) = tasks.recv() => {
+                    task(&mut self);
+                    self.timers.within(Due::Publish, FRAME);
+                }
+                () = timer => {
+                    for due in self.timers.take_due() {
+                        self.due(due);
+                    }
+                }
+                else => return,
+            }
+        }
+    }
+
+    fn due(&mut self, due: Due) {
+        match due {
+            Due::Publish => self.publish(),
+            Due::Read(r) => self.read(r),
+            Due::Settings => self.read_settings(),
+            Due::Messages(run) => self.read_messages(&run),
+            Due::AgentsTick => {
+                self.timers.within(Due::AgentsTick, AGENTS_EVERY);
+                if self.waiting_failed {
+                    self.read(Reading::Waiting);
+                }
+                self.read(Reading::Agents);
+            }
+            Due::PullRequestsTick => {
+                self.timers.within(Due::PullRequestsTick, PULL_REQUESTS_EVERY);
+                self.read(Reading::PullRequests);
+            }
+            Due::WaitsTick => {
+                self.timers.within(Due::WaitsTick, WAITS_EVERY);
+                self.read(Reading::Waits);
+            }
+            Due::UsageTick => {
+                self.timers.within(Due::UsageTick, USAGE_EVERY);
+                self.read(Reading::Usage);
+            }
+        }
+    }
+
+    fn publish(&mut self) {
+        self.state.lists = Lists::build(&self.state, &self.published);
+        let next = Arc::new(self.state.clone());
+        self.published = next.clone();
+        self.publish.send_replace(next);
+    }
+
+    fn hear(&mut self, news: News) {
+        match news {
+            News::State(c) => {
+                self.state.synced &= c == Connection::Ready;
+                self.state.connection = c;
+            }
+            News::Log(line) => self.state.note(line),
+            News::Hello(hello) => self.hello(*hello),
+            News::Frame(frame) => self.frame(&frame),
+        }
+    }
+
+    fn hello(&mut self, mut hello: HelloResponse) {
+        // The relay token goes to the host list and nowhere else.
+        let relay = (hello.relay_tcp.clone(), std::mem::take(&mut hello.relay_client_token));
+        if !relay.0.is_empty() && self.relay.as_ref() != Some(&relay) {
+            let _ = self.relays.send(RelayMoved { host: self.host.clone(), address: relay.0.clone(), token: relay.1.clone() });
+            self.relay = Some(relay);
+        }
+        if let Some(at) = hello.server_time.take() {
+            let skew = millis(Some(at)) - millis(Some(SystemTime::now().into()));
+            // The answer's own time on the way moves it a little each time: only a real change counts.
+            if (skew - self.state.clock_skew_ms).abs() > 1000 {
+                self.state.clock_skew_ms = skew;
+            }
+        }
+        if self.state.daemon.as_deref() != Some(&hello) {
+            self.state.daemon = Some(Arc::new(hello));
+        }
+    }
+
+    fn frame(&mut self, frame: &Frame) {
+        if let Frame::Event(e) = frame {
+            self.before_event(e);
+        }
+        self.state.apply(frame);
+        match frame {
+            Frame::Snapshot(_) => {
+                self.synced();
+                self.read(Reading::Shells);
+                self.read_accounts();
+                self.read_profiles();
+                self.read_settings();
+                self.resync_messages();
+            }
+            Frame::Resumed(_) => self.synced(),
+            Frame::View(v) => {
+                let open_now = self.state.setting("app.open_views") == Some(true.into());
+                let _ = self.events.send(Event::View { host: self.host.clone(), request: v.clone(), open_now });
+            }
+            // A listing on its way may be older than this change.
+            Frame::Shell(_) => {
+                if self.reading.contains(&Reading::Shells) {
+                    self.again.insert(Reading::Shells);
+                }
+            }
+            Frame::Event(e) => self.after_event(e),
+            _ => {}
+        }
+    }
+
+    /// What the app is told of an event, decided by the state before it.
+    fn before_event(&self, e: &crate::proto::Event) {
+        let now = millis(Some(SystemTime::now().into())) + self.state.clock_skew_ms;
+        if now - millis(e.time) > LIVE_WITHIN_MS {
+            return;
+        }
+        match &e.payload {
+            // The host decides what notifies, by its own settings, and marks it.
+            Some(Payload::UserNotice(n)) if n.notify => {
+                let notice = Notice {
+                    host: self.host.clone(),
+                    tag: format!("{}:{}", self.host, if n.tag.is_empty() { &n.agent_id } else { &n.tag }),
+                    title: n.title.clone(),
+                    body: n.body.clone(),
+                    sound: self.state.setting("app.notify.sound") != Some(false.into()),
+                    agent: n.agent_id.clone(),
+                    terminal: n.tab == "terminal",
+                };
+                let _ = self.events.send(Event::Notice(notice));
+            }
+            Some(Payload::AgentSpawned(p)) => {
+                let by_user = e.actor.as_ref().is_some_and(|a| a.class() == ActorClass::Device);
+                if let Some(a) = &p.agent
+                    && !by_user
+                    && !self.state.agents.contains_key(&a.id)
+                {
+                    let _ = self.events.send(Event::Spawned { host: self.host.clone(), agent: a.id.clone() });
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Reads again what the event may have changed and does not carry.
+    fn after_event(&mut self, e: &crate::proto::Event) {
+        let soon = |k: &mut Self, r| k.timers.within(Due::Read(r), PAUSE);
+        match &e.payload {
+            Some(Payload::MessageSent(p)) => match p.message.as_ref().map(|m| m.r#type()) {
+                Some(MessageType::Plan | MessageType::Question | MessageType::Answer) => {
+                    soon(self, Reading::Waiting);
+                    soon(self, Reading::Waits);
+                }
+                // These change what an idle agent waits on, not what waits on the user.
+                Some(MessageType::Wait | MessageType::Task | MessageType::Done | MessageType::Failed) => soon(self, Reading::Waits),
+                _ => {}
+            },
+            Some(Payload::AgentSpawned(_) | Payload::AgentStateChanged(_) | Payload::AgentExited(_)) => {
+                self.agent_touches += 1;
+                soon(self, Reading::Waiting);
+                soon(self, Reading::Waits);
+            }
+            // The run's agents may have a new parent, which no event carries.
+            Some(Payload::AgentRetired(_) | Payload::RunLeadChanged(_)) => {
+                self.agent_touches += 1;
+                soon(self, Reading::Waiting);
+                soon(self, Reading::Waits);
+                soon(self, Reading::Agents);
+            }
+            Some(
+                Payload::AgentArchived(_)
+                | Payload::AgentReopenRequested(_)
+                | Payload::AgentReopenDropped(_)
+                | Payload::AgentReopened(_)
+                | Payload::AgentPhaseChanged(_)
+                | Payload::AgentAtisChanged(_)
+                | Payload::AgentRoleChanged(_)
+                | Payload::AgentAdopted(_)
+                | Payload::AgentAboutChanged(_)
+                | Payload::LanguageChanged(_),
+            ) => self.agent_touches += 1,
+            Some(Payload::PullRequestChanged(_)) => self.pull_request_touches += 1,
+            Some(Payload::PermissionChanged(_)) => self.read(Reading::Permissions),
+            Some(Payload::RunStopped(_)) => soon(self, Reading::Waiting),
+            Some(Payload::RunDeleted(_)) => {
+                self.messages.remove(&e.run_id);
+                soon(self, Reading::Waiting);
+            }
+            Some(Payload::SettingChanged(p)) => {
+                if self.settings_reading.is_some() {
+                    self.late_settings.push(Frame::Event(e.clone()));
+                }
+                if p.key == "profiles" {
+                    self.read_profiles();
+                }
+                // Following a feed changes many defaults at once, and the event carries only the value.
+                if p.key == "defaults.follow" || p.to_default {
+                    self.timers.within(Due::Settings, SETTINGS_PAUSE);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn synced(&mut self) {
+        for r in [Reading::Waiting, Reading::Waits, Reading::PullRequests, Reading::Permissions, Reading::Usage] {
+            self.timers.due.remove(&Due::Read(r));
+            self.read(r);
+        }
+    }
+
+    /// Awaits a call and hands its answer back to this task.
+    fn then<T: Send + 'static>(&self, call: impl Future<Output = Result<T>> + Send + 'static, done: impl FnOnce(&mut Self, Result<T>) + Send + 'static) {
+        let tasks = self.tasks.clone();
+        self.api.runtime.spawn(async move {
+            let answer = call.await;
+            if let Some(tasks) = tasks.upgrade() {
+                let _ = tasks.send(Box::new(move |k| done(k, answer)));
+            }
+        });
+    }
+
+    fn read(&mut self, what: Reading) {
+        if !self.state.synced {
+            return;
+        }
+        if !self.reading.insert(what) {
+            self.again.insert(what);
+            return;
+        }
+        // A burst's pause reads it once: this is that reading.
+        self.timers.due.remove(&Due::Read(what));
+        let done = move |k: &mut Self, failed: Option<Error>| k.was_read(what, failed);
+        macro_rules! read {
+            ($call:expr, $apply:expr) => {{
+                let call = $call;
+                self.then(call, move |k, r| match r {
+                    Ok(r) => {
+                        #[allow(clippy::redundant_closure_call)]
+                        ($apply)(k, r);
+                        done(k, None);
+                    }
+                    Err(e) => done(k, Some(e)),
+                });
+            }};
+        }
+        match what {
+            Reading::Waiting => read!(self.api.list_waiting(ListWaitingRequest::default()), |k: &mut Self, r: crate::proto::ListWaitingResponse| k.state.set_waiting(r.waiting)),
+            Reading::Waits => read!(self.api.list_agent_waits(ListAgentWaitsRequest::default()), |k: &mut Self, r: crate::proto::ListAgentWaitsResponse| k.state.set_agent_waits(r.waits)),
+            Reading::Permissions => {
+                read!(self.api.list_permissions(ListPermissionsRequest::default()), |k: &mut Self, r: crate::proto::ListPermissionsResponse| k.state.set_permissions(r.permissions));
+            }
+            Reading::Usage => read!(self.api.get_usage(GetUsageRequest::default()), |k: &mut Self, r: crate::proto::GetUsageResponse| k.state.set_usage(r)),
+            Reading::Shells => read!(self.api.list_shells(ListShellsRequest::default()), |k: &mut Self, r: crate::proto::ListShellsResponse| k.state.set_shells(r.shells)),
+            Reading::Agents => {
+                let touches = self.agent_touches;
+                read!(self.api.list_agents(ListAgentsRequest::default()), move |k: &mut Self, r: crate::proto::ListAgentsResponse| {
+                    // An event that came meanwhile is newer than this list.
+                    if k.agent_touches == touches && k.state.merge_agents(r.agents) {
+                        k.timers.within(Due::Read(Reading::Waiting), PAUSE);
+                    }
+                });
+            }
+            Reading::PullRequests => {
+                let touches = self.pull_request_touches;
+                read!(self.pull_requests(), move |k: &mut Self, r: PullRequests| {
+                    if k.pull_request_touches != touches {
+                        k.again.insert(Reading::PullRequests);
+                        return;
+                    }
+                    k.state.set_pull_requests(r.listed, &r.failed);
+                    k.state.github_problem = r.problem;
+                });
+            }
+        }
+    }
+
+    fn was_read(&mut self, what: Reading, failed: Option<Error>) {
+        self.reading.remove(&what);
+        if what == Reading::Waiting {
+            self.waiting_failed = failed.is_some();
+        }
+        match failed {
+            Some(e) if self.complained.insert(what) => self.state.note(format!("couldn't read {what:?}: {e}")),
+            Some(_) => {}
+            None => {
+                self.complained.remove(&what);
+            }
+        }
+        if self.again.remove(&what) {
+            self.timers.within(Due::Read(what), PAUSE);
+        }
+    }
+
+    /// The pull requests of the open runs: a device names the run, so it is one call for each.
+    fn pull_requests(&self) -> impl Future<Output = Result<PullRequests>> + Send + 'static {
+        let runs = self.state.runs.values().filter(|r| r.status() != RunStatus::Closed);
+        let calls: Vec<_> = runs.map(|r| (r.id.clone(), self.api.list_pull_requests(ListPullRequestsRequest { run_id: r.id.clone(), ..Default::default() }))).collect();
+        async move {
+            let mut out = PullRequests::default();
+            let mut error = None;
+            for (run, call) in calls {
+                match call.await {
+                    Ok(r) => {
+                        out.listed.extend(r.agents);
+                        if out.problem.is_empty() {
+                            out.problem = r.github_problem;
+                        }
+                    }
+                    Err(e) => {
+                        out.failed.insert(run);
+                        error = Some(e);
+                    }
+                }
+            }
+            match error {
+                Some(e) if out.listed.is_empty() => Err(e),
+                _ => Ok(out),
+            }
+        }
+    }
+
+    fn read_accounts(&mut self) {
+        self.then(self.api.list_accounts(ListAccountsRequest::default()), |k, r| match r {
+            Ok(r) => k.state.set_accounts(r.accounts),
+            Err(e) => k.state.note(format!("couldn't read the accounts: {e}")),
+        });
+    }
+
+    fn read_profiles(&mut self) {
+        self.then(self.api.list_profiles(ListProfilesRequest::default()), |k, r| match r {
+            Ok(r) => k.state.set_profiles(r.profiles),
+            Err(e) => k.state.note(format!("couldn't read the profiles: {e}")),
+        });
+    }
+
+    fn read_shells(&mut self) {
+        self.read(Reading::Shells);
+    }
+
+    fn read_settings(&mut self) {
+        self.settings_readings += 1;
+        let mine = Some(self.settings_readings);
+        self.settings_reading = mine;
+        self.then(self.api.list_settings(ListSettingsRequest::default()), move |k, r| {
+            if k.settings_reading != mine {
+                return;
+            }
+            k.settings_reading = None;
+            match r {
+                Ok(r) => {
+                    k.state.set_settings(r.settings);
+                    for late in std::mem::take(&mut k.late_settings) {
+                        k.state.apply(&late);
+                    }
+                }
+                Err(e) => {
+                    k.late_settings.clear();
+                    k.state.note(format!("couldn't read the settings: {e}"));
+                }
+            }
+        });
+    }
+
+    /// Tops up the runs somebody asked for after a snapshot, and forgets those the host no longer lists.
+    fn resync_messages(&mut self) {
+        let runs = self.state.runs.clone();
+        self.messages.retain(|run, _| runs.contains_key(run));
+        for run in self.messages.keys().cloned().collect::<Vec<_>>() {
+            self.read_messages(&run);
+        }
+    }
+
+    fn read_messages(&mut self, run: &str) {
+        let Some(entry) = self.messages.get_mut(run) else { return };
+        if std::mem::replace(&mut entry.reading, true) {
+            return;
+        }
+        self.timers.due.remove(&Due::Messages(run.to_owned()));
+        // A run read before is topped up after its newest message, and stays shown meanwhile.
+        let after = if entry.complete { self.state.messages.get(run).and_then(|r| r.list.keys().next_back().cloned()) } else { None };
+        if !entry.complete {
+            self.state.set_message_load(run, Load::Loading);
+        }
+        self.read_message_page(run.to_owned(), after);
+    }
+
+    fn read_message_page(&mut self, run: String, after: Option<MessageKey>) {
+        let after_id = after.map(|k| k.2).unwrap_or_default();
+        let call = self.api.list_messages(ListMessagesRequest { run_id: run.clone(), after_id, limit: MESSAGE_PAGE });
+        self.then(call, move |k, r| {
+            // The host dropped the run while this was on its way.
+            let Some(entry) = k.messages.get_mut(&run) else { return };
+            match r {
+                Ok(r) => {
+                    let last = r.messages.last().map(MessageKey::of);
+                    k.state.add_messages(&run, r.messages, false);
+                    if r.more && last.is_some() {
+                        k.read_message_page(run, last);
+                        return;
+                    }
+                    *entry = RunReading { complete: true, ..Default::default() };
+                    k.state.set_message_load(&run, Load::Loaded);
+                }
+                Err(e) => {
+                    entry.reading = false;
+                    let (tries, complete) = (entry.tries, entry.complete);
+                    entry.tries += 1;
+                    if !complete {
+                        k.state.set_message_load(&run, Load::Failed);
+                    }
+                    k.state.note(format!("couldn't read a run's messages: {e}"));
+                    if tries < MESSAGE_RETRIES && e.code != Code::NotFound {
+                        k.timers.within(Due::Messages(run), backoff(Duration::from_secs(1), Duration::from_secs(60), tries));
+                    }
+                }
+            }
+        });
+    }
+}
+
+#[derive(Default)]
+struct PullRequests {
+    listed: Vec<AgentPullRequests>,
+    failed: BTreeSet<String>,
+    problem: String,
+}
