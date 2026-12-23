@@ -23,6 +23,7 @@ pub mod launch;
 mod link;
 pub mod lists;
 mod local;
+mod menu;
 pub mod models;
 pub mod prompts;
 mod recorder;

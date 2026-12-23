@@ -70,7 +70,7 @@ Same opt-in, redaction, limits and no-retry. Mesh lacks a command, or does one b
 
 **Killing:** kill only a process you started, by its PID (`$!`, a pidfile, its process group; children by `pgrep -P <pid>`). Never `pkill`, `killall`, `kill $(pgrep …)` or `pgrep … | xargs kill`: patterns match other agents' processes on this shared host, and the mesh refuses them.
 
-**Permission prompt (Claude Code):** your parent is told and answers (`allow`, or `deny` with a reason: do what it says, or `question` it). Wait; don't retry the call; nobody answering in time leaves it on your terminal for the person there. Never answer it yourself.
+**Permission prompt:** with prompts off (the default), a call your CLI still wants a person for is refused at once, not held: the refusal says how to send it safely, once; stopped again, go on without it and say so in your report. With prompts on, your parent is told and answers (`allow`, or `deny` with a reason: do what it says, or `question` it). Wait; don't retry the call; nobody answering in time leaves it on your terminal for the person there. Never answer it yourself.
 
 1. **Asking:** plan ambiguous/wrong, or stuck after two honest attempts: send a `question` (what you tried, what you see, the options) and **end your turn**. Don't sleep, poll or guess.
 2. **Finishing:** exactly **one** `done` or `failed` per task, to your parent.

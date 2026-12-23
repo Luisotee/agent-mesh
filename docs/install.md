@@ -27,7 +27,7 @@ Codex support below is from its published docs, unverified live (`VerifiedVersio
 | Verified live versions | yes | yes | yes (1.x and 2.x) | none yet | grok 2.0.21 |
 
 > [!WARNING]
-> Workers run with `--dangerously-skip-permissions`, so they can run any command on your machine without asking. What holds them: each works only in its own git worktree on a `mesh/<run>/<slug>` branch, read-only agents (askers, reviewers, and planners before approval) run under a deny list (no edits, no publishing), and workers are told to push only their own branch and open a PR, never to merge or deploy. Use it on repos and machines where that is acceptable, or turn the `skip_permissions` setting off (`mesh set --key skip_permissions --value false`) and answer the prompts in the agent's terminal yourself.
+> Workers run with `--dangerously-skip-permissions`, so they can run any command on your machine without asking. What holds them: each works only in its own git worktree on a `mesh/<run>/<slug>` branch, read-only agents (askers, reviewers, and planners before approval) run under a deny list (no edits, no publishing), and workers are told to push only their own branch and open a PR, never to merge or deploy. A call a CLI still asks a person for with its prompts off (Claude Code: an `rm` it can't prove safe, a tool an `ask` rule names) is refused at once and the agent told how to go on; the mesh never approves it, and `mesh log` shows it. Use it on repos and machines where that is acceptable, or turn the `skip_permissions` setting off (`mesh set --key skip_permissions --value false`) and answer the prompts in the agent's terminal yourself.
 
 ## Install
 

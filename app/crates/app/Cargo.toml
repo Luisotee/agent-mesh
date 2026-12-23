@@ -22,3 +22,6 @@ agent-mesh-client = { path = "../client" }
 libghostty-vt = "=0.2.2"
 qrcodegen = "1.8"
 gpui-kit = { version = "=1.1.0", features = ["syntect"] }
+
+[build-dependencies]
+embed-resource = "3.0.12"

@@ -16459,7 +16459,11 @@ type RequestPermissionRequest struct {
 	// The tool's whole input as JSON, sent only for the tools whose prompt is a form for the user, `AskUserQuestion`
 	// (the questions), `ExitPlanMode` (the plan) and `Elicitation` (an MCP server's request: its server, message, mode,
 	// url and requested schema): never for a tool that writes or runs something.
-	Input         string `protobuf:"bytes,4,opt,name=input,proto3" json:"input,omitempty"`
+	Input string `protobuf:"bytes,4,opt,name=input,proto3" json:"input,omitempty"`
+	// The CLI runs with its permission prompts off and asks all the same: its own last guard (Claude Code's check on an
+	// `rm` that could reach `/` or the home folder), or a rule that always asks. With `skip_permissions` on the daemon
+	// refuses such a tool prompt at once instead of holding it.
+	CliGuard      bool `protobuf:"varint,5,opt,name=cli_guard,json=cliGuard,proto3" json:"cli_guard,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -16520,6 +16524,13 @@ func (x *RequestPermissionRequest) GetInput() string {
 		return x.Input
 	}
 	return ""
+}
+
+func (x *RequestPermissionRequest) GetCliGuard() bool {
+	if x != nil {
+		return x.CliGuard
+	}
+	return false
 }
 
 type RequestPermissionResponse struct {
@@ -21049,12 +21060,13 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x04pace\x18\x06 \x01(\tR\x04pace\x12\x1f\n" +
 	"\vpace_source\x18\a \x01(\tR\n" +
 	"paceSource\x12!\n" +
-	"\fproject_pace\x18\b \x01(\tR\vprojectPace\"~\n" +
+	"\fproject_pace\x18\b \x01(\tR\vprojectPace\"\x9b\x01\n" +
 	"\x18RequestPermissionRequest\x12\x12\n" +
 	"\x04tool\x18\x01 \x01(\tR\x04tool\x12\x18\n" +
 	"\asummary\x18\x02 \x01(\tR\asummary\x12\x1e\n" +
 	"\vtool_use_id\x18\x03 \x01(\tR\ttoolUseId\x12\x14\n" +
-	"\x05input\x18\x04 \x01(\tR\x05input\"\x89\x02\n" +
+	"\x05input\x18\x04 \x01(\tR\x05input\x12\x1b\n" +
+	"\tcli_guard\x18\x05 \x01(\bR\bcliGuard\"\x89\x02\n" +
 	"\x19RequestPermissionResponse\x12\x1a\n" +
 	"\bdecision\x18\x01 \x01(\tR\bdecision\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x12N\n" +

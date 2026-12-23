@@ -8,13 +8,14 @@ The new desktop app in Rust (GPUI with GPUI Kit), a client of the daemon like `d
 app/scripts/cargo.sh clippy -p agent-mesh-client   # any cargo command: one build at a time per machine, in the `agent-mesh-gpui` docker image when there is no C compiler
 app/scripts/gen.sh                                 # crates/client/src/gen from ../proto after a .proto change (pure Rust, no buf)
 app/scripts/cargo.sh fmt --all
+app/scripts/package.sh [linux-x86_64 …]            # release builds and packages for Linux and Windows (docs/releases.md, "The new desktop app"); signs and publishes nothing
 ```
 
 Rust and cargo are off PATH (`~/.cargo/bin`); the target dir is `~/.cache/agent-mesh-app-target`, outside the worktree. No test is written and no check runs one (root `CLAUDE.md`, "The bar"). `unsafe` is denied (`app/Cargo.toml`), and lines may be 200 long (`rustfmt.toml`).
 
 **Trying it by hand:** a throwaway meshd (`desktop/README.md`, "Trying it by hand"; keep the state dir's path short, a socket path holds about 107 bytes) and `AGENT_MESH_APP_DATA=<dir>` for the app's own files, with `AGENT_MESH_APP_STATE=<state dir>` to make that daemon the only host. Never the user's real state dir, never `DISPLAY=:0`.
 
-**Checking Windows from Linux:** `cargo clippy -p agent-mesh-client --target x86_64-pc-windows-gnu` works in the docker image with `zig cc -target x86_64-windows-gnu` as the C compiler (`CC_`, `CXX_` and `AR_x86_64_pc_windows_gnu`, a wrapper that drops cargo's own `--target=`): `cfg(windows)` code is not compiled otherwise.
+**Checking Windows from Linux:** `cfg(windows)` code is not compiled by the checks: `app/packaging/build.sh windows x86_64` builds the real program on Linux (release profile, its own target dir).
 
 ## The client crate
 
@@ -22,7 +23,11 @@ Rust and cargo are off PATH (`~/.cargo/bin`); the target dir is `~/.cache/agent-
 - **State** (`host.rs`, `state.rs`): each `Host` has one task that connects, reads the snapshot, applies the events and publishes an `Arc<HostState>` on a `watch`, at most 30 times a second and only when something changed. Collections are `Arc`s, so a view compares pointers. What the host derives is asked of the host (waiting items, agents' waits, usage, model choices), at the paces named in `host.rs`: nothing polls faster than the Electron app.
 - **Views' data:** `lists.rs` (projects, leads, workers, what waits), `words.rs` (an agent's state in words), `usage.rs`, `models.rs`, `autonomy.rs`, `launch.rs` (starting agents, attachments), `chat.rs`, `run.rs`, `terminal.rs`, `settings.rs` (the settings form from the host's schema), `compose.rs` (a message box: `/` commands, Markdown keys), `prompts.rs`, `work.rs`.
 - **Any other call** is `host.api().<action>(request)`: every action of `MeshService` that a device may call, typed and generated, with the `RequestMeta` filled in.
-- **The machine:** `local.rs` (finding, starting and installing this computer's daemon, WSL's too), `instance.rs` (one running app; a second start hands over its pairing link), `updates.rs` and `release.rs` (signed releases), `web.rs`, `audio.rs` and `recorder.rs`, `store.rs` (what this device remembers).
+- **The machine:** `local.rs` (finding, starting and installing this computer's daemon, WSL's too), `instance.rs` (one running app; a second start hands over its pairing link), `updates.rs` and `release.rs` (signed releases), `menu.rs` (an AppImage's menu entry), `web.rs`, `audio.rs` and `recorder.rs`, `store.rs` (what this device remembers).
+
+## Packaging
+
+`packaging/tools.sh` fetches the pinned tools, `packaging/build.sh` builds one system's program, `scripts/package.sh` packs it (`packaging/linux`, `packaging/windows`). The app is installed beside today's desktop app: never share its files, ids, link handler or daemon (`packaging/linux/postinst` and `packaging/windows/installer.nsi` hold those rules). A new file name in a release is changed in `updates.rs` too.
 
 ## Conventions
 

@@ -410,6 +410,7 @@ func (a *Adapter) planLaunchV2(ctx context.Context, m *adapterv1.PlanLaunchReque
 		argv = append(argv, "-s", m.ResumeSessionId)
 	}
 	if m.SkipPermissions {
+		env[adapter.EnvSkipPermissions] = "1" // the mesh plugin then lets the TUI answer first
 		argv = append(argv, "--auto")
 	}
 	argv = append(argv, m.ExtraArgs...)

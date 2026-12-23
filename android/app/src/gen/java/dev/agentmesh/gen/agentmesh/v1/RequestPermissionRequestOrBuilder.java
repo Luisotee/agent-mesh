@@ -85,4 +85,16 @@ public interface RequestPermissionRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getInputBytes();
+
+  /**
+   * <pre>
+   * The CLI runs with its permission prompts off and asks all the same: its own last guard (Claude Code's check on an
+   * `rm` that could reach `/` or the home folder), or a rule that always asks. With `skip_permissions` on the daemon
+   * refuses such a tool prompt at once instead of holding it.
+   * </pre>
+   *
+   * <code>bool cli_guard = 5 [json_name = "cliGuard"];</code>
+   * @return The cliGuard.
+   */
+  boolean getCliGuard();
 }
