@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::pin::Pin;
 use std::rc::Rc;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use agent_mesh_client::proto::ActorClass;
 use agent_mesh_client::state::{Connection, millis};
@@ -83,6 +83,19 @@ pub fn keep<V: 'static>(ctx: &Ctx, window: &mut Window, cx: &mut Context<V>, epo
         look(view, window, cx);
         cx.observe_in(&shell, window, move |view, _, window, cx| look(view, window, cx)).detach();
     });
+}
+
+/// Runs `again` for as long as the view is open, after each `pause`.
+pub fn every<V: 'static>(window: &mut Window, cx: &mut Context<V>, pause: fn(&V) -> Duration, again: fn(&mut V, &mut Window, &mut Context<V>)) {
+    cx.spawn_in(window, async move |this, cx| {
+        while let Ok(pause) = this.read_with(cx, |view, _| pause(view)) {
+            cx.background_executor().timer(pause).await;
+            if this.update_in(cx, again).is_err() {
+                return;
+            }
+        }
+    })
+    .detach();
 }
 
 /// Runs a change; a refusal shows as a notification.
@@ -171,7 +184,7 @@ pub fn heading(text: impl Into<SharedString>, count: Option<usize>, cx: &App) ->
 
 /// A group of rows under its name, with what adds to it at the right.
 pub fn section(name: impl Into<SharedString>, count: Option<usize>, action: Option<AnyElement>, rows: Vec<AnyElement>, cx: &App) -> AnyElement {
-    v_flex().w_full().gap(px(10.)).child(h_flex().w_full().min_h(px(34.)).items_center().child(heading(name, count, cx)).children(action)).child(group(rows, cx)).into_any_element()
+    v_flex().w_full().flex_none().gap(px(10.)).child(h_flex().w_full().min_h(px(34.)).items_center().child(heading(name, count, cx)).children(action)).child(group(rows, cx)).into_any_element()
 }
 
 /// Rows on one surface, a hairline between them.
@@ -179,6 +192,7 @@ pub fn group(rows: Vec<AnyElement>, cx: &App) -> AnyElement {
     let rail = Rail::of(cx);
     v_flex()
         .w_full()
+        .flex_none()
         .rounded(px(14.))
         .bg(rail.field)
         .overflow_hidden()
@@ -351,19 +365,30 @@ impl Row {
             .py(px(11.))
             .child(div().flex_none().w(px(22.)).flex().justify_center().child(self.icon))
             .child(
-                v_flex()
+                // In a narrow pane what is done to the row goes under it, at the right.
+                h_flex()
                     .flex_1()
                     .min_w_0()
-                    .gap(px(3.))
-                    .child(h_flex().w_full().flex_wrap().items_center().gap(px(7.)).child(div().min_w_0().truncate().font_weight(FontWeight(620.)).child(self.name)).children(self.chips))
-                    .children(
-                        self.lines
-                            .into_iter()
-                            .filter(|(text, _)| !text.is_empty())
-                            .map(|(text, wrong)| div().text_size(px(14.)).line_height(px(19.)).text_color(if wrong { rail.needtx } else { rail.muted }).child(text)),
-                    ),
+                    .flex_wrap()
+                    .items_center()
+                    .gap_x(px(14.))
+                    .gap_y(px(8.))
+                    .child(
+                        v_flex()
+                            .flex_grow(1.)
+                            .flex_basis(px(if self.actions.is_empty() { 0. } else { 220. }))
+                            .min_w_0()
+                            .gap(px(3.))
+                            .child(h_flex().w_full().flex_wrap().items_center().gap(px(7.)).child(div().min_w_0().truncate().font_weight(FontWeight(620.)).child(self.name)).children(self.chips))
+                            .children(
+                                self.lines
+                                    .into_iter()
+                                    .filter(|(text, _)| !text.is_empty())
+                                    .map(|(text, wrong)| div().text_size(px(14.)).line_height(px(19.)).text_color(if wrong { rail.needtx } else { rail.muted }).child(text)),
+                            ),
+                    )
+                    .child(h_flex().flex_none().ml_auto().items_center().gap(px(6.)).children(self.actions)),
             )
-            .child(h_flex().flex_none().items_center().gap(px(6.)).children(self.actions))
             .into_any_element()
     }
 }
@@ -468,6 +493,7 @@ enum Kind {
     Switch,
     Many(Vec<(SharedString, SharedString)>),
     Note,
+    Link(&'static str),
 }
 
 /// The values of a form, by its fields' keys.
@@ -527,7 +553,7 @@ impl Field {
         Self { key, label: label.into(), hint: SharedString::default(), placeholder: SharedString::default(), kind, text: String::new(), on: false, many: Vec::new(), locked: false, when: None }
     }
 
-    pub fn line(key: &'static str, label: &'static str, value: impl Into<String>) -> Self {
+    pub fn line(key: &'static str, label: impl Into<SharedString>, value: impl Into<String>) -> Self {
         Self { text: value.into(), ..Self::new(key, label, Kind::Line { secret: false }) }
     }
 
@@ -562,6 +588,11 @@ impl Field {
     /// Words between the fields.
     pub fn note(text: impl Into<SharedString>) -> Self {
         Self::new("", text, Kind::Note)
+    }
+
+    /// A page that says more.
+    pub fn link(label: &'static str, url: &'static str) -> Self {
+        Self::new("", label, Kind::Link(url))
     }
 
     pub fn hint(mut self, hint: impl Into<SharedString>) -> Self {
@@ -693,7 +724,7 @@ impl Form {
                         picks.push(cx.subscribe(&state, |_, _, _: &SelectEvent<Vec<Choice>>, cx| cx.notify()));
                         Control::Pick(state)
                     }
-                    Kind::Segments(_) | Kind::Switch | Kind::Many(_) | Kind::Note => Control::Own,
+                    Kind::Segments(_) | Kind::Switch | Kind::Many(_) | Kind::Note | Kind::Link(_) => Control::Own,
                 };
                 (field, control)
             })
@@ -786,6 +817,10 @@ impl Form {
                     })))
                     .children(hint)
                     .into_any_element();
+            }
+            (Kind::Link(url), _) => {
+                let url = *url;
+                return h_flex().child(button("form-link", field.label.clone(), Some(IconName::ExternalLink), cx).on_click(move |_, _, cx| cx.open_url(url))).into_any_element();
             }
             _ => return div().text_size(px(14.)).line_height(px(20.)).text_color(rail.muted).child(field.label.clone()).into_any_element(),
         };

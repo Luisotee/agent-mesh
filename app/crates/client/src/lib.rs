@@ -66,4 +66,6 @@ pub use rpc::{Call, Mesh, Stream};
 pub use state::HostState;
 pub use store::Store;
 pub use terminal::{Terminal, TerminalEvent, TerminalOf, TerminalState};
+/// What a value that changes is followed with.
+pub use tokio::sync::watch::Receiver as Watch;
 pub use updates::UpdateState;

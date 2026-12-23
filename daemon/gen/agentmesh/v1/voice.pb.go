@@ -477,7 +477,9 @@ type Recording struct {
 	OpenedWhy string `protobuf:"bytes,13,opt,name=opened_why,json=openedWhy,proto3" json:"opened_why,omitempty"`
 	// The last time anything changed (a segment arrived or was transcribed): a recording being captured by another device
 	// changes every few minutes, so an app lists one that has been still for much longer as unfinished.
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// Markdown; only where one finished recording is asked for (`ListRecordingsRequest.run_id`).
+	Transcript    string `protobuf:"bytes,15,opt,name=transcript,proto3" json:"transcript,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -608,6 +610,13 @@ func (x *Recording) GetUpdatedAt() *timestamppb.Timestamp {
 		return x.UpdatedAt
 	}
 	return nil
+}
+
+func (x *Recording) GetTranscript() string {
+	if x != nil {
+		return x.Transcript
+	}
+	return ""
 }
 
 type StartRecordingRequest struct {
@@ -1041,7 +1050,12 @@ func (*DiscardRecordingResponse) Descriptor() ([]byte, []int) {
 }
 
 type ListRecordingsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The finished ones instead (state DONE), each with its run, agent and where it was opened, for as long as the run's
+	// files are kept. For a device only: an agent gets none.
+	Opened bool `protobuf:"varint,1,opt,name=opened,proto3" json:"opened,omitempty"`
+	// With `opened`: this run's recording alone, with its transcript.
+	RunId         string `protobuf:"bytes,2,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1076,9 +1090,23 @@ func (*ListRecordingsRequest) Descriptor() ([]byte, []int) {
 	return file_agentmesh_v1_voice_proto_rawDescGZIP(), []int{13}
 }
 
+func (x *ListRecordingsRequest) GetOpened() bool {
+	if x != nil {
+		return x.Opened
+	}
+	return false
+}
+
+func (x *ListRecordingsRequest) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
 type ListRecordingsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The recordings still being captured, transcribed or failed, newest first.
+	// The recordings still being captured, transcribed or failed (or the finished ones, when `opened`), newest first.
 	Recordings    []*Recording `protobuf:"bytes,1,rep,name=recordings,proto3" json:"recordings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1538,7 +1566,7 @@ const file_agentmesh_v1_voice_proto_rawDesc = "" +
 	"\x03end\x18\x02 \x01(\x01R\x03end\x12\x12\n" +
 	"\x04text\x18\x03 \x01(\tR\x04text\x12$\n" +
 	"\x0eno_speech_prob\x18\x04 \x01(\x01R\fnoSpeechProb\x12\x18\n" +
-	"\aspeaker\x18\x05 \x01(\tR\aspeaker\"\xeb\x03\n" +
+	"\aspeaker\x18\x05 \x01(\tR\aspeaker\"\x8b\x04\n" +
 	"\tRecording\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x122\n" +
@@ -1557,7 +1585,10 @@ const file_agentmesh_v1_voice_proto_rawDesc = "" +
 	"\n" +
 	"opened_why\x18\r \x01(\tR\topenedWhy\x129\n" +
 	"\n" +
-	"updated_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\x92\x01\n" +
+	"updated_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1e\n" +
+	"\n" +
+	"transcript\x18\x0f \x01(\tR\n" +
+	"transcript\"\x92\x01\n" +
 	"\x15StartRecordingRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x124\n" +
@@ -1582,8 +1613,10 @@ const file_agentmesh_v1_voice_proto_rawDesc = "" +
 	"\x17DiscardRecordingRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\"\x1a\n" +
-	"\x18DiscardRecordingResponse\"\x17\n" +
-	"\x15ListRecordingsRequest\"Q\n" +
+	"\x18DiscardRecordingResponse\"F\n" +
+	"\x15ListRecordingsRequest\x12\x16\n" +
+	"\x06opened\x18\x01 \x01(\bR\x06opened\x12\x15\n" +
+	"\x06run_id\x18\x02 \x01(\tR\x05runId\"Q\n" +
 	"\x16ListRecordingsResponse\x127\n" +
 	"\n" +
 	"recordings\x18\x01 \x03(\v2\x17.agentmesh.v1.RecordingR\n" +

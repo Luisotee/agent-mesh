@@ -154,7 +154,7 @@ impl View {
                 row = row.action(kit::off(button, !can));
             }
         }
-        let by_login = BY_LOGIN.contains(&a.cli.as_str()) || own;
+        let by_login = a.method != "key";
         let account = a.clone();
         let sign = kit::button(SharedString::from(format!("sign-{key}")), if by_login { "Log in" } else { "Set key" }, Some(if by_login { IconName::LogIn } else { IconName::KeyRound }), cx)
             .accessibility_label(SharedString::from(format!("{} {name}", if by_login { "Log in" } else { "Set the key of" })))

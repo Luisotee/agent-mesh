@@ -7,9 +7,7 @@ mod activity;
 mod guidance;
 mod history;
 mod hosts;
-// The shared kit is written ahead of the screens that use all of it.
-#[allow(dead_code)]
-mod kit;
+pub mod kit;
 mod knowledge;
 mod lead;
 mod plugins;
@@ -19,6 +17,9 @@ mod recording;
 mod secrets;
 mod services;
 mod settings;
+
+pub use about::follow_updates;
+pub use recording::Pill as RecordingPill;
 
 use std::sync::Arc;
 
@@ -241,10 +242,4 @@ fn offline(host: Host, why: String, cx: &App) -> AnyElement {
     empty(IconName::Unplug, format!("Can't reach {}: {why}", host.info().name), cx)
         .child(parts::plain("retry", 10., Some(rail.soft), cx).accessibility_label("Retry").on_click(move |_, _, _| host.retry()).child(div().px(px(16.)).py(px(8.)).child("Retry")))
         .into_any_element()
-}
-
-/// The body of a screen still to be written.
-fn placeholder(screen: Screen, ctx: &Ctx, cx: &App) -> AnyElement {
-    let body = unavailable(ctx, cx).unwrap_or_else(|| empty(screen.icon(), "Not built yet", cx).into_any_element());
-    page(screen, [], body, cx)
 }

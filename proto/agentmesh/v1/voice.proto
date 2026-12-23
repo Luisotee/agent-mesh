@@ -108,6 +108,8 @@ message Recording {
   // The last time anything changed (a segment arrived or was transcribed): a recording being captured by another device
   // changes every few minutes, so an app lists one that has been still for much longer as unfinished.
   google.protobuf.Timestamp updated_at = 14;
+  // Markdown; only where one finished recording is asked for (`ListRecordingsRequest.run_id`).
+  string transcript = 15;
 }
 
 message StartRecordingRequest {
@@ -156,10 +158,16 @@ message DiscardRecordingRequest {
 
 message DiscardRecordingResponse {}
 
-message ListRecordingsRequest {}
+message ListRecordingsRequest {
+  // The finished ones instead (state DONE), each with its run, agent and where it was opened, for as long as the run's
+  // files are kept. For a device only: an agent gets none.
+  bool opened = 1;
+  // With `opened`: this run's recording alone, with its transcript.
+  string run_id = 2;
+}
 
 message ListRecordingsResponse {
-  // The recordings still being captured, transcribed or failed, newest first.
+  // The recordings still being captured, transcribed or failed (or the finished ones, when `opened`), newest first.
   repeated Recording recordings = 1;
 }
 
