@@ -34,12 +34,12 @@ var credentialREs = func() []*regexp.Regexp {
 	const value = `(?:"[^"]*"|'[^']*'|[^\s"';&|]+)`
 	out := []*regexp.Regexp{}
 	for _, re := range []string{
-		`(?i)(://)(?:[^\s/@"']+|[^\s/:@"']*:[^\s@"']+)@`,
+		`(://)(?:[^\s/"']+|[^\s/:@"']*:[^\s/@"']*[^\s/@"'\d][^\s/@"']*/[^\s@"']*)@`, // the second: a password with a slash, not a port
 		`(?i)(\bauthorization:\s*(?:(?:bearer|basic|token)\s+)?|\b(?:bearer|basic)\s+)` + value,
 		`(?i)([\w-]*(?:password|passwd|passphrase|secret|token|api[_-]?key|access[_-]?key)[\w-]*(?:\s*[=:]\s*|\s+))` + value,
 		`(?i)(\s(?:-[a-z]*u|--(?:proxy-)?user)(?:=|\s*))(?:"[^":]*:[^"]*"|'[^':]*:[^']*'|[^\s"':]*:` + value + `)`,
-		`(\b(?:mysql|mariadb)[\w-]*\s(?:[^;&|\n]*\s)?-p)` + value,
-		`(\bsshpass\s(?:[^;&|\n]*\s)?-p\s*)` + value,
+		`(\b(?:mysql|mariadb)[\w-]*\s(?:[^;&|\n]*?\s)??-p)` + value,
+		`(\bsshpass\s(?:[^;&|\n]*?\s)??-p\s*)` + value,
 	} {
 		out = append(out, regexp.MustCompile(re))
 	}

@@ -472,7 +472,7 @@ func (d *Daemon) retireIdle(ctx context.Context) {
 		if viewed[a.TerminalId] {
 			continue
 		}
-		if waiting && d.holdsWaiting(ctx, r, a, agents) || !waiting && holdsAsk(r, a) {
+		if waiting && d.holdsWaiting(ctx, r, a, agents) || !waiting && holdsAsk(r, a, d.now()) {
 			continue
 		}
 		if err := d.autoRetire(ctx, a.Id, report.Id, after, waiting, reason); err != nil && ctx.Err() == nil {
@@ -502,16 +502,16 @@ func waitedSince(r store.Reader, a *v1.Agent, report *v1.Message) bool {
 // open ask it called (the round's closing message is an `info`, which never resumes a stopped agent), a planner a live
 // executor may question, or a background command of its own (it dies with the process). `all` is the agents of the host.
 func (d *Daemon) holdsWaiting(ctx context.Context, r store.Reader, a *v1.Agent, all []*v1.Agent) bool {
-	return holdsWaitingInStore(r, a, all) || d.backgroundWork(ctx, a)
+	return holdsWaitingInStore(r, a, all, d.now()) || d.backgroundWork(ctx, a)
 }
 
 // holdsWaitingInStore is holdsWaiting without the background command, which reads the terminals and the process table
 // and so is asked outside a write; a store error counts as holding.
-func holdsWaitingInStore(r store.Reader, a *v1.Agent, all []*v1.Agent) bool {
+func holdsWaitingInStore(r store.Reader, a *v1.Agent, all []*v1.Agent, now time.Time) bool {
 	if q, err := r.QueuedPrompts(a.Id); err != nil || len(q) > 0 {
 		return true
 	}
-	if holdsAsk(r, a) {
+	if holdsAsk(r, a, now) {
 		return true
 	}
 	for _, o := range all {
@@ -523,8 +523,9 @@ func holdsWaitingInStore(r store.Reader, a *v1.Agent, all []*v1.Agent) bool {
 }
 
 // holdsAsk reports whether an ask the agent called (a review round, a question to peers) is queued or still open: its
-// reviewers would be retired with it and their work lost, whatever its own report says. A store error counts as holding.
-func holdsAsk(r store.Reader, a *v1.Agent) bool {
+// reviewers would be retired with it and their work lost, whatever its own report says. An open one past its deadline holds nothing: a member
+// that can neither answer nor be replaced can leave it open for good. A store error counts as holding.
+func holdsAsk(r store.Reader, a *v1.Agent, now time.Time) bool {
 	queued, err := r.QueuedAsks()
 	if err != nil {
 		return true
@@ -533,8 +534,13 @@ func holdsAsk(r store.Reader, a *v1.Agent) bool {
 	if err != nil {
 		return true
 	}
-	for _, k := range append(queued, open...) {
+	for _, k := range queued {
 		if k.CallerId == a.Id {
+			return true
+		}
+	}
+	for _, k := range open {
+		if k.CallerId == a.Id && (k.Deadline == nil || now.Before(k.Deadline.AsTime())) {
 			return true
 		}
 	}
@@ -655,10 +661,10 @@ func (d *Daemon) autoRetire(ctx context.Context, agentID, reportID string, after
 			if err != nil {
 				return err
 			}
-			if holdsWaitingInStore(tx.Reader, a, all) {
+			if holdsWaitingInStore(tx.Reader, a, all, tx.Now()) {
 				return nil
 			}
-		} else if holdsAsk(tx.Reader, a) {
+		} else if holdsAsk(tx.Reader, a, tx.Now()) {
 			return nil
 		}
 		report, err := lastReport(tx.Reader, a)
