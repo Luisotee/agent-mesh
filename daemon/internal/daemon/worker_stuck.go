@@ -264,7 +264,10 @@ func heardSince(r store.Reader, a *v1.Agent) (time.Time, []*v1.Event) {
 			since = at
 		}
 	}
-	events, _ := r.ListEvents(a.RunId)
+	events, err := r.ListEvents(a.RunId)
+	if err != nil {
+		return time.Now(), nil // unreadable events: fail closed (no worked time this pass), never wall time
+	}
 	{
 		for _, e := range events {
 			if e.AgentId != a.Id {

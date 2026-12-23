@@ -32,9 +32,21 @@ let turn = null;
 let promptText = '';
 try {
   turn = JSON.parse(await readText(`${OUT}/turn.json`));
-  promptText = await readText(`${OUT}/prompt.md`);
 } catch (e) {
   turn = null;
+}
+try {
+  promptText = await readText(`${OUT}/prompt.md`);
+} catch (e) {
+  promptText = '';
+}
+// A parsed turn record with a recorded turn count but no readable prompt text: fail closed (PARTIAL,
+// nothing read), never the legacy panel/last-message read — for a follow-up that could be the old answer.
+if (turn && Number.isInteger(turn.turns) && !promptText.trim()) {
+  const verdict = 'PARTIAL: prompt text missing for the recorded turn (prompt.md unreadable): nothing was read as ours';
+  const lines = ['Mode: chat answer', `Verdict: ${verdict}`, `Chat: ${page.url()}`, '', ''];
+  await files.write(`${OUT}/report.md`, lines.join('\n') + '\n');
+  return [`report=${OUT}/report.md`, `verdict=${verdict}`, 'charts=0 chart_text=0 chart_errors=0', 'sources=0 links=0 mode=chat answer'].join('\n');
 }
 const before = turn && Number.isInteger(turn.turns) ? turn.turns : null;
 const oursRequired = before !== null && promptText.trim().length > 0 && before > 0;

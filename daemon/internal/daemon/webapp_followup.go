@@ -83,6 +83,36 @@ func (d *Daemon) courierFollowupWhy(r store.Reader, a *v1.Agent) (string, string
 	return site, ""
 }
 
+// storeCourierFollowupKeys stores a follow-up's keys (its prompt file, private copy folder and chat, as a
+// chat answer not a Deep Research run) in one write.
+func (d *Daemon) storeCourierFollowupKeys(ctx context.Context, agentID, file, submitDir, chat string) error {
+	return d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+		if err := tx.PutMeta(courierPromptKey(agentID), file); err != nil {
+			return err
+		}
+		if err := tx.PutMeta(courierSubmitKey(agentID), submitDir); err != nil {
+			return err
+		}
+		if err := tx.PutMeta(courierChatKey(agentID), chat); err != nil {
+			return err
+		}
+		return tx.PutMeta(courierDeepKey(agentID), "")
+	})
+}
+
+// betweenText is the text between the first `left` and the next `right` after it, "" when either is absent.
+func betweenText(s, left, right string) string {
+	_, rest, ok := strings.Cut(s, left)
+	if !ok {
+		return ""
+	}
+	out, _, ok := strings.Cut(rest, right)
+	if !ok {
+		return ""
+	}
+	return out
+}
+
 // courierFollowupTask is the task a follow-up carries: the full current recipe (an older courier has the old
 // one in context), the chat, the stored model pick, and Deep Research switched off — a follow-up is a chat
 // answer in the existing chat, whose box may still have Deep Research on.
@@ -126,6 +156,16 @@ func (d *Daemon) askCourierFollowup(ctx context.Context, actor *v1.Actor, m *v1.
 	r := d.store.Read(ctx)
 	if ref != "" {
 		if t := lastTask(r, a); t != nil && strings.Contains(t.Body, followupMark+" "+ref) {
+			// Repair the keys if the write after the first send failed (the retried ask creates nothing
+			// new): the task itself names the prompt file, its private copy and the chat.
+			file := betweenText(t.Body, "carry the prompt in `", "` into that chat")
+			submit := betweenText(t.Body, "private copy `", "` (the app's file sandbox")
+			chat := betweenText(t.Body, "existing chat `", "`:")
+			if file != "" && submit != "" && chat != "" {
+				if werr := d.storeCourierFollowupKeys(ctx, a.Id, file, filepath.Dir(submit), chat); werr != nil {
+					d.log.Warn("repairing a courier follow-up's keys on a retried ask", "agent", a.Name, "error", werr)
+				}
+			}
 			out := &v1.AskResponse{Message: t}
 			if cur, gerr := d.getAgent(d.store.Read(ctx), a.Id); gerr == nil {
 				out.Agents = []*v1.Agent{d.view(cur)}
@@ -188,18 +228,7 @@ func (d *Daemon) askCourierFollowup(ctx context.Context, actor *v1.Actor, m *v1.
 	}
 	// The new keys in one write: the prompt file, its private copy and the chat are the follow-up's now, and
 	// it is a chat answer, not the Deep Research run the courier may have started with.
-	if werr := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
-		if err := tx.PutMeta(courierPromptKey(a.Id), file); err != nil {
-			return err
-		}
-		if err := tx.PutMeta(courierSubmitKey(a.Id), filepath.Dir(submit)); err != nil {
-			return err
-		}
-		if err := tx.PutMeta(courierChatKey(a.Id), chat); err != nil {
-			return err
-		}
-		return tx.PutMeta(courierDeepKey(a.Id), "")
-	}); werr != nil {
+	if werr := d.storeCourierFollowupKeys(ctx, a.Id, file, filepath.Dir(submit), chat); werr != nil {
 		d.log.Warn("storing a courier follow-up's keys", "agent", a.Name, "error", werr)
 	}
 	out := &v1.AskResponse{Message: res.Msg.Message}
