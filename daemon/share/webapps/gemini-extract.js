@@ -29,9 +29,9 @@ if (!OUT) return 'error: state.out is not set (the folder for report.md and the 
 // a chat that already had turns (a follow-up, or a first chat answer recorded with its before-count), the
 // answer read must be the one after OUR turn — the last user turn holding this prompt's text at or after the
 // recorded count. A higher turn count alone never counts as ours (a hidden earlier turn can reappear by
-// itself), and the same text asked twice takes the last matching turn. With no readable record (a courier
+// itself), and the same text asked twice takes the last matching turn. With no record in the folder (a courier
 // collecting a predecessor's prompt), the old read stands: the Deep Research panel when open, else the last
-// message. A follow-up ignores the report panel entirely, so the old report is never its answer.
+// message; a record that is there but can't be read fails closed. A follow-up ignores the report panel entirely, so the old report is never its answer.
 const readText = async (p) => {
   const r = await files.read(p, 'utf8');
   if (typeof r === 'string') return r;
@@ -40,20 +40,25 @@ const readText = async (p) => {
 };
 let turn = null;
 let promptText = '';
+let noTurn = ''; // why the record that is there can't be used
 try {
   turn = JSON.parse(await readText(`${OUT}/turn.json`));
+  if (!turn || typeof turn !== 'object') noTurn = 'it holds no record';
 } catch (e) {
-  turn = null;
+  const why = String((e && e.message) || e);
+  if (!/ENOENT|no such file|not found|os error 2\b/i.test(why)) noTurn = why.replace(/\s+/g, ' ').slice(0, 120);
 }
 try {
   promptText = await readText(`${OUT}/prompt.md`);
 } catch (e) {
   promptText = '';
 }
-// A parsed turn record with a recorded turn count but no readable prompt text: fail closed (PARTIAL,
+// A turn record that can't be read, or one with a recorded turn count but no readable prompt text: fail closed (PARTIAL,
 // nothing read), never the legacy panel/last-message read — for a follow-up that could be the old answer.
-if (turn && Number.isInteger(turn.turns) && !promptText.trim()) {
-  const verdict = 'PARTIAL: prompt text missing for the recorded turn (prompt.md unreadable): nothing was read as ours';
+if (noTurn || (turn && Number.isInteger(turn.turns) && !promptText.trim())) {
+  const verdict = noTurn
+    ? `PARTIAL: the turn record (turn.json) can't be read (${noTurn}): nothing was read as ours`
+    : 'PARTIAL: prompt text missing for the recorded turn (prompt.md unreadable): nothing was read as ours';
   const lines = ['Mode: chat answer', `Verdict: ${verdict}`, `Chat: ${page.url()}`, '', ''];
   await files.write(`${OUT}/report.md`, lines.join('\n') + '\n');
   return [`report=${OUT}/report.md`, `verdict=${verdict}`, 'charts=0 chart_text=0 chart_errors=0', 'sources=0 links=0 mode=chat answer'].join('\n');

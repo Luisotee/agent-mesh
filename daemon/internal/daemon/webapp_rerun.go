@@ -32,6 +32,9 @@ const needsLocalAccess = "NEEDS LOCAL ACCESS:"
 // failed: the slot then goes to the next ranked candidate (replaceStuckReviewers).
 const importFailed = "IMPORT FAILED:"
 
+// importFailedLine is the line of a round's member whose courier reported it.
+const importFailedLine = "could not import the pull request's branch in the app"
+
 // materialCut marks a web review member whose prompt had to leave code out (files over the cap, or the repository kept
 // from the app): its answer is not a full review, and the router replaces it (replaceStuckReviewers).
 const materialCut = "material cut:"
