@@ -122,6 +122,8 @@ pub struct Shell {
     pub(crate) terminal: Option<Entity<TerminalPane>>,
     /// The first message to the operator is on its way.
     pub(crate) operator_starting: bool,
+    /// The runs whose finished agents are all shown.
+    pub(crate) all_finished: HashSet<String>,
     pub(crate) composers: HashMap<String, Composer>,
     /// The part the next screen opens on.
     pub(crate) section: Option<String>,
@@ -186,6 +188,7 @@ impl Shell {
             picker: Picker::default(),
             terminal: None,
             operator_starting: false,
+            all_finished: HashSet::new(),
             composers: HashMap::new(),
             section: None,
             _keys: {

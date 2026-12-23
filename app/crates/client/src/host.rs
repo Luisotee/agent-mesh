@@ -601,17 +601,23 @@ impl Keeper {
         self.state.set_usage(answer);
     }
 
-    /// Reads the notices the log held before this snapshot: what happened while the app was closed.
+    /// Reads what the log held before this snapshot: the notices of the last night, and every change of a setting.
     fn read_history(&mut self, snapshot: &Cursor) {
-        let (last, from) = (snapshot.seq, Cursor { generation: snapshot.generation.clone(), seq: (snapshot.seq - HISTORY).max(0) });
-        let mut events = self.api.subscribe_events(SubscribeEventsRequest { cursor: Some(from), ..Default::default() });
+        self.read_log(snapshot, "", (snapshot.seq - HISTORY).max(0), HostState::add_history);
+        // No run has this id, so only what concerns no run comes, settings among it: the whole log is cheap to ask for.
+        self.read_log(snapshot, "-", 0, HostState::add_changes);
+    }
+
+    fn read_log(&mut self, snapshot: &Cursor, run: &str, after: i64, keep: fn(&mut HostState, &[crate::proto::Event], i64)) {
+        let (last, from) = (snapshot.seq, Cursor { generation: snapshot.generation.clone(), seq: after });
+        let mut events = self.api.subscribe_events(SubscribeEventsRequest { cursor: Some(from), run_id: run.to_owned(), ..Default::default() });
         let read = async move {
             let mut found = Vec::new();
-            // A device that may not see the log's newest events never reaches `last`: it stops when no more come.
+            // A filtered log may hold nothing as new as `last`: it is read to its end when no more comes.
             while let Ok(Some(Ok(answer))) = timeout(HISTORY_IDLE, events.next()).await {
                 let Some(Frame::Event(e)) = answer.frame else { continue };
                 let seq = e.seq;
-                if seq <= last && matches!(e.payload, Some(Payload::UserNotice(_) | Payload::PermissionChanged(_))) {
+                if seq <= last && matches!(e.payload, Some(Payload::UserNotice(_) | Payload::PermissionChanged(_) | Payload::SettingChanged(_))) {
                     found.push(e);
                 }
                 if seq >= last {
@@ -622,7 +628,7 @@ impl Keeper {
         };
         self.then(read, move |k, found| {
             if let Ok(found) = found {
-                k.state.add_history(&found, last);
+                keep(&mut k.state, &found, last);
             }
         });
     }

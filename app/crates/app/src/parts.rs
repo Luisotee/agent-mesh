@@ -180,12 +180,20 @@ const TIP: f32 = 290.;
 pub trait Tip: InteractiveElement + Sized {
     fn tip(mut self, text: impl Into<SharedString>) -> Self {
         let text = text.into();
-        self.interactivity().tooltip(move |window, cx| Tooltip::new(text.clone()).max_w(px(TIP)).build(window, cx));
+        self.interactivity().tooltip(move |window, cx| tooltip(text.clone(), window, cx));
         self
     }
 }
 
 impl<E: InteractiveElement> Tip for E {}
+
+/// The tooltip's view; nothing while a menu is open, which the tooltip of its own button would cover.
+fn tooltip(text: SharedString, window: &mut Window, cx: &mut App) -> AnyView {
+    if window.context_stack().iter().any(|c| c.contains("PopupMenu")) {
+        return cx.new(|_| Empty).into();
+    }
+    Tooltip::new(text).max_w(px(TIP)).build(window, cx)
+}
 
 /// A text and the room it is drawn in.
 pub struct Room {
@@ -208,7 +216,7 @@ impl Room {
 /// A tooltip that says in full what `rooms` show: none while each of them fits, as it would only repeat what is there.
 pub fn tip_if_cut<E: InteractiveElement>(mut element: E, rooms: Vec<Room>) -> E {
     let text = SharedString::from(rooms.iter().map(|r| r.text.as_ref()).filter(|t| !t.is_empty()).collect::<Vec<_>>().join("\n"));
-    element.interactivity().tooltip(move |window, cx| if rooms.iter().any(|r| r.cuts(window, cx)) { Tooltip::new(text.clone()).max_w(px(TIP)).build(window, cx) } else { cx.new(|_| Empty).into() });
+    element.interactivity().tooltip(move |window, cx| if rooms.iter().any(|r| r.cuts(window, cx)) { tooltip(text.clone(), window, cx) } else { cx.new(|_| Empty).into() });
     element
 }
 

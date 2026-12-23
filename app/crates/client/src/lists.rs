@@ -130,6 +130,8 @@ pub struct Lead {
     pub workers: Vec<Worker>,
     /// Agents that exited and that nothing waits on, kept out of the tree.
     pub ended: Vec<Arc<Agent>>,
+    /// Those of the run whose work is over, retired and archived ones too, the latest first.
+    pub finished: Vec<Arc<Agent>>,
     /// Agents of the run that wait on the user.
     pub needs: usize,
     /// The run's latest activity and when it was made (ms). The order is by `created`: a row does not move as its agents work.
@@ -393,6 +395,14 @@ fn flatten(rows: Vec<Worker>, out: &mut Vec<Arc<Agent>>) {
     }
 }
 
+fn tree_ids<'a>(rows: &'a [Worker], out: &mut HashSet<&'a str>) {
+    for w in rows {
+        out.insert(&w.agent.id);
+        out.extend(w.helpers.iter().map(|a| a.id.as_str()));
+        tree_ids(&w.workers, out);
+    }
+}
+
 /// The runs as lead rows, newest first. A run whose every agent is archived is left out.
 fn leads(s: &HostState, waiting: &HashSet<&str>) -> Vec<Lead> {
     let mut by_run: HashMap<&str, Vec<&Arc<Agent>>> = HashMap::new();
@@ -435,11 +445,17 @@ fn leads(s: &HostState, waiting: &HashSet<&str>) -> Vec<Lead> {
             helpers,
             workers,
             ended: tree.ended,
+            finished: Vec::new(),
             needs: 0,
             last: 0,
             created: millis(run.created_at),
             earlier: false,
         };
+        let mut in_tree: HashSet<&str> = HashSet::new();
+        in_tree.extend(row.agent.iter().map(|a| a.id.as_str()).chain(row.helpers.iter().map(|a| a.id.as_str())));
+        tree_ids(&row.workers, &mut in_tree);
+        row.finished = members.iter().filter(|a| a.role() != AgentRole::Root && !is_alive(a) && !in_tree.contains(a.id.as_str())).map(|a| (*a).clone()).collect();
+        row.finished.sort_by_key(|a| std::cmp::Reverse(millis(a.last_activity).max(millis(a.created_at))));
         row.needs = row.agents().filter(|a| waiting.contains(a.id.as_str())).count();
         row.last = row.agents().map(|a| millis(a.last_activity).max(millis(a.created_at))).max().unwrap_or_default().max(row.created);
         // An open run of nothing but retired agents is over too: its lead is brought back, or the run handed on, from its row.

@@ -12,8 +12,8 @@ use crate::lists::Lists;
 use crate::proto::event::Payload;
 use crate::proto::subscribe_events_response::Frame;
 use crate::proto::{
-    Account, Agent, AgentPullRequests, AgentState, AgentWait, AgentWaitRow, Device, Event, GetUsageResponse, HelloResponse, Message, PendingPermission, Profile, QueuedPrompt, Run, RunDecision,
-    RunStatus, Setting, Shell, ShellChange, UserNotice, Waiting,
+    Account, ActorClass, Agent, AgentPullRequests, AgentState, AgentWait, AgentWaitRow, Device, Event, GetUsageResponse, HelloResponse, Message, PendingPermission, Profile, QueuedPrompt, Run,
+    RunDecision, RunStatus, Setting, SettingChanged, Shell, ShellChange, UserNotice, Waiting,
 };
 use crate::usage::Usage;
 
@@ -21,8 +21,17 @@ use crate::usage::Usage;
 pub type Map<T> = Arc<BTreeMap<String, Arc<T>>>;
 
 const MAX_ACTIVITY: usize = 200;
+const MAX_CHANGES: usize = 100;
 const MAX_LOG: usize = 200;
 const MAX_DECISIONS: usize = 20;
+
+/// A setting the user or the Operator changed, as the host's log has it.
+#[derive(Clone, Debug)]
+pub struct Change {
+    pub seq: i64,
+    pub at: Option<Timestamp>,
+    pub set: SettingChanged,
+}
 
 /// The connection to a host.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -143,6 +152,8 @@ pub struct HostState {
     pub usage_old: Option<SystemTime>,
     /// Counts the snapshots: after a resync, a view that read something itself reads it again.
     pub snapshots: u64,
+    /// The settings the user or the Operator changed, oldest first.
+    pub changes: Arc<VecDeque<Change>>,
     /// What the host told the user, oldest first: what its log held when the app connected, then what came since.
     pub activity: Arc<VecDeque<Activity>>,
     /// The connection's log, oldest first.
@@ -331,17 +342,20 @@ impl HostState {
                 }
             }),
             Payload::UserNotice(_) | Payload::PermissionChanged(_) => self.add_activity(e),
-            Payload::SettingChanged(p) => edit(&mut self.settings, &p.key, |s| {
-                // The event carries the effective value now; a reset means the default applies again.
-                if p.value.is_some() {
-                    s.value.clone_from(&p.value);
-                } else if p.to_default {
-                    s.value.clone_from(&s.default);
-                }
-                s.is_set = !p.to_default;
-                s.updated_by = e.actor.clone().or(s.updated_by.take());
-                s.updated_at = e.time.or(s.updated_at);
-            }),
+            Payload::SettingChanged(p) => {
+                self.add_change(e);
+                edit(&mut self.settings, &p.key, |s| {
+                    // The event carries the effective value now; a reset means the default applies again.
+                    if p.value.is_some() {
+                        s.value.clone_from(&p.value);
+                    } else if p.to_default {
+                        s.value.clone_from(&s.default);
+                    }
+                    s.is_set = !p.to_default;
+                    s.updated_by = e.actor.clone().or(s.updated_by.take());
+                    s.updated_at = e.time.or(s.updated_at);
+                });
+            }
             Payload::PullRequestChanged(p) => {
                 if let Some(pr) = &p.pull_request {
                     let mut own = self.pull_requests.get(&pr.agent_id).map(|a| (**a).clone()).unwrap_or_else(|| AgentPullRequests { agent_id: pr.agent_id.clone(), ..Default::default() });
@@ -414,6 +428,35 @@ impl HostState {
         list.push_back(a);
         if list.len() > MAX_ACTIVITY {
             list.pop_front();
+        }
+    }
+
+    /// Keeps a change of the user's own or of the Operator's: what other agents and the daemon set is their business.
+    fn add_change(&mut self, e: &Event) {
+        let Some(Payload::SettingChanged(set)) = &e.payload else { return };
+        let operator = |run: &str| self.runs.get(run).is_some_and(|r| r.setup);
+        let theirs = e.actor.as_ref().is_some_and(|a| a.class() == ActorClass::Device || (a.class() == ActorClass::Root && operator(&a.run_id)));
+        if theirs {
+            self.push_change(Change { seq: e.seq, at: e.time, set: set.clone() });
+        }
+    }
+
+    fn push_change(&mut self, c: Change) {
+        let list = Arc::make_mut(&mut self.changes);
+        list.push_back(c);
+        if list.len() > MAX_CHANGES {
+            list.pop_front();
+        }
+    }
+
+    /// Puts the changes the host's log held up to `last` under those heard since.
+    pub(crate) fn add_changes(&mut self, events: &[Event], last: i64) {
+        let had = std::mem::take(&mut self.changes);
+        for e in events {
+            self.add_change(e);
+        }
+        for c in had.iter().filter(|c| c.seq > last) {
+            self.push_change(c.clone());
         }
     }
 

@@ -2,6 +2,7 @@
 
 use crate::parts::Tip as _;
 use agent_mesh_client::proto::{AgentWaitKind, PermissionKind};
+use agent_mesh_client::words::last_word;
 use agent_mesh_client::words::{short_time, wait_until};
 use std::sync::Arc;
 use std::time::UNIX_EPOCH;
@@ -44,6 +45,8 @@ fn line(text: impl Into<SharedString>, size: f32, weight: f32, color: Hsla) -> D
 /// The room of the two texts of a lead's row, and of a worker's before it is indented further.
 const LEAD_TEXT: f32 = 197.;
 const WORKER_TEXT: f32 = 191.;
+/// How many finished agents a lead shows before the row that opens the rest.
+const FINISHED: usize = 4;
 
 /// A row's title, two lines, and what it does now, one.
 fn rooms(title: String, size: f32, now: &str, weight: f32, width: f32) -> Vec<Room> {
@@ -57,7 +60,7 @@ impl Shell {
         } else if matches!(self.nav.page, Page::Screen(s) if !s.of_project()) {
             self.render_screens(cx)
         } else if self.nav.page == Page::Operator {
-            v_flex().size_full().child(heading("Operator", Rail::of(cx).fg)).into_any_element()
+            self.render_changes(cx)
         } else {
             self.render_project(cx)
         };
@@ -212,8 +215,58 @@ impl Shell {
                 rooms(title.clone(), 15., &now, now_weight, LEAD_TEXT),
             ))
             .children(team.into_iter().map(|(a, depth)| v_flex().ml(px(26. + 14. * depth as f32)).child(self.render_worker(&run, &a, depth, tone, cx))))
+            .children(self.render_finished(lead, tone, cx))
             .children((self.nav.run.as_deref() == Some(&run) && matches!(self.nav.page, Page::Chat | Page::AddAgent) && agent.is_some()).then(|| self.render_add_agent(&run, cx)))
             .into_any_element()
+    }
+
+    /// A lead's finished agents: the latest ones, and a row that opens the rest.
+    fn render_finished(&self, lead: &Lead, tone: Tone, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if lead.finished.is_empty() {
+            return None;
+        }
+        let rail = Rail::of(cx);
+        let run = lead.run.id.clone();
+        let all = self.all_finished.contains(&run);
+        let more = lead.finished.len().saturating_sub(FINISHED);
+        let shown = if all { usize::MAX } else { FINISHED };
+        let rows = lead.finished.iter().take(shown).map(|a| {
+            let view = self.state().lists.agents.get(&a.id);
+            let name = view.map_or_else(|| a.name.clone(), |v| v.short_name.clone());
+            let word = last_word(a, self.state().pull_requests.get(&a.id).map(|p| &**p));
+            let selected = self.nav.page == Page::Chat && self.nav.agent.as_deref() == Some(&a.id);
+            let (run, id) = (run.clone(), a.id.clone());
+            let row = parts::plain(SharedString::from(format!("agent-{id}")), 12., selected.then_some(rail.sel), cx)
+                .accessibility_label(SharedString::from(format!("{} {name}, {word}", look::role_name(a))))
+                .w_full()
+                .on_click(cx.listener(move |this, _, _, cx| this.open_agent(&run, Some(&id), cx)))
+                .child(
+                    h_flex()
+                        .w_full()
+                        .items_center()
+                        .gap(px(11.))
+                        .py(px(5.))
+                        .px(px(8.))
+                        .child(Avatar::new(36., look::role_icon(a), rail.agent, tone.color).badge(Badge::Done))
+                        .child(v_flex().flex_1().min_w_0().items_start().child(title_line(name.clone(), 14.5, rail.fg)).child(line(word, 13.5, 450., rail.muted))),
+                );
+            parts::tip_if_cut(row, rooms(name, 14.5, word, 450., WORKER_TEXT)).into_any_element()
+        });
+        let toggle = (more > 0).then(|| {
+            let label = SharedString::from(if all { "Show fewer".to_owned() } else { format!("{more} more") });
+            let run = run.clone();
+            parts::plain(SharedString::from(format!("finished-{run}")), 12., None, cx)
+                .accessibility_label(label.clone())
+                .w_full()
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if !this.all_finished.remove(&run) {
+                        this.all_finished.insert(run.clone());
+                    }
+                    cx.notify();
+                }))
+                .child(div().w_full().pl(px(55.)).py(px(5.)).text_size(px(13.5)).text_color(rail.muted).child(label))
+        });
+        Some(v_flex().ml(px(26.)).children(rows).children(toggle).into_any_element())
     }
 
     /// The last row of the open lead's agents.

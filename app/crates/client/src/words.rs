@@ -3,7 +3,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::lists::{Exit, exit_of};
-use crate::proto::{Agent, AgentState, AgentWait, AgentWaitKind};
+use crate::proto::{Agent, AgentPullRequests, AgentRole, AgentState, AgentWait, AgentWaitKind};
 
 /// A repo's folder name.
 pub fn repo_name(repo: &str) -> &str {
@@ -91,6 +91,25 @@ pub fn short_time(ms: i64) -> String {
     let (Ok(at), now) = (jiff::Timestamp::from_millisecond(ms), jiff::Timestamp::now()) else { return String::new() };
     let near = (at.as_millisecond() - now.as_millisecond()).abs() < 20 * 3_600_000;
     at.to_zoned_datetime(jiff::tz::TimeZone::system()).strftime(if near { "%H:%M" } else { "%-d %b" }).to_string()
+}
+
+/// A word on how a finished agent's work ended.
+pub fn last_word(a: &Agent, prs: Option<&AgentPullRequests>) -> &'static str {
+    let has = |state: &str| prs.is_some_and(|p| p.pull_requests.iter().any(|pr| pr.state == state));
+    if has("merged") {
+        "Merged"
+    } else if has("open") {
+        "Pull request open"
+    } else if a.state() == AgentState::Exited && exit_of(a) == Exit::Stopped {
+        "Stopped"
+    } else {
+        match a.role() {
+            AgentRole::Asker => "Answered",
+            AgentRole::Reviewer => "Reviewed",
+            AgentRole::Researcher => "Researched",
+            _ => "Finished",
+        }
+    }
 }
 
 /// When a declared wait ends, if that is still ahead.

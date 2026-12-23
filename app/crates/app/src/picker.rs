@@ -12,10 +12,11 @@ use gpui_kit::component::h_flex;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::popover::Popover;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::look;
-use crate::model_list::model_list;
+use crate::model_list::{model_count, model_list};
 use crate::parts;
 use crate::shell::Shell;
 use crate::theme::Rail;
@@ -58,6 +59,8 @@ pub struct Picker {
     pub(crate) scroll: ScrollHandle,
     /// The source jumped to from the index, until the list is scrolled.
     pub(crate) jumped: Option<String>,
+    /// How many models the search box says there are.
+    counted: usize,
 }
 
 const MODES: [(&str, &str, IconName); 3] = [("economy", "Economy", IconName::Leaf), ("balanced", "Balanced", IconName::Scale), ("quality", "Quality", IconName::Gem)];
@@ -68,7 +71,7 @@ const PACES: [(&str, &str, IconName); 4] =
 fn chip(id: &'static str, icon: AnyElement, label: impl Into<SharedString>, name: &'static str, cx: &App) -> gpui_kit::component::button::Button {
     let rail = Rail::of(cx);
     let label = label.into();
-    parts::plain(id, 9., None, cx).accessibility_label(SharedString::from(format!("{name}: {label}"))).tip(name).child(
+    parts::plain(id, 9., None, cx).accessibility_label(SharedString::from(format!("{name}: {label}"))).child(
         h_flex()
             .gap(px(7.))
             .items_center()
@@ -200,9 +203,21 @@ impl Shell {
         let exact = look::exact_model(self.state(), &kind, &model);
         let label = if exact.is_empty() { "Automatic".to_owned() } else { model_label(exact) };
         let mark = parts::vendor_mark(look::vendor(&kind, &model), 14.);
-        let trigger = chip("model-chip", mark, label, "Model", cx);
+        // No tooltip over the open list.
+        let trigger = chip("model-chip", mark, label, "Model", cx).when(!self.picker.open, |c| c.tip("Model"));
         let me = cx.entity();
         let (of, open_for) = (target.clone(), target.clone());
+        if self.picker.open {
+            let total: usize = model_count(self.state(), &self.clis(target), &kind, &model);
+            // None yet while the choices are read.
+            if total > 0
+                && total != self.picker.counted
+                && let Some((search, _)) = &self.picker.search
+            {
+                self.picker.counted = total;
+                search.update(cx, |s, cx| s.set_placeholder(format!("Search {total} models"), window, cx));
+            }
+        }
         Popover::new("model-picker")
             .anchor(Anchor::BottomLeft)
             .p_0()
@@ -248,6 +263,7 @@ impl Shell {
         let of = target.clone();
         Some(
             chip("effort-chip", icon, label, "Effort", cx)
+                .tip("Effort")
                 .dropdown_menu(move |mut menu, _, cx| {
                     let efforts = efforts_of(&me.read(cx).clis(&of), &kind, &model);
                     for e in efforts {
@@ -278,6 +294,7 @@ impl Shell {
                 let options = options.to_vec();
                 let is_mode = name == "Mode";
                 chip(id, parts::icon(icon, 15.).into_any_element(), label, name, cx)
+                    .tip(name)
                     .dropdown_menu(move |mut menu, _, _| {
                         for (key, label, icon) in options.clone() {
                             let (me, run) = (me.clone(), run.clone());
