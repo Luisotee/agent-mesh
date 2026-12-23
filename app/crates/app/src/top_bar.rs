@@ -14,6 +14,12 @@ use crate::theme::Rail;
 /// The screens the bar leads to; the side pane lists the others once one is open.
 const TOOLS: [Screen; 4] = [Screen::Recording, Screen::Activity, Screen::Hosts, Screen::Settings];
 
+/// What is clickable in the title bar sits in one. The kit makes all of the bar the window's drag area, and Windows takes a
+/// press there for a move of the window and swallows the release, unless something above it blocks the mouse.
+fn in_bar(control: impl IntoElement) -> Div {
+    div().flex_none().occlude().child(control)
+}
+
 impl Shell {
     pub(crate) fn render_top_bar(&self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let rail = Rail::of(cx);
@@ -25,26 +31,27 @@ impl Shell {
                 .gap(px(6.))
                 .child(parts::icon(IconName::Waypoints, 20.).text_color(rail.fg))
                 .child(div().ml(px(8.)).font_weight(FontWeight::BOLD).child("agent-mesh"))
-                .child(div().flex_1().min_w_0().flex().justify_center().overflow_hidden().child(self.render_limits(cx)))
-                .child(self.recording.clone())
-                .children(self.render_update(cx))
-                .child(
+                .child(div().flex_1().min_w_0().flex().justify_center().overflow_hidden().child(in_bar(self.render_limits(cx))))
+                .child(in_bar(self.recording.clone()))
+                .children(self.render_update(cx).map(in_bar))
+                .child(in_bar(
                     parts::plain("search", 10., None, cx)
                         .on_click(cx.listener(|this, _, window, cx| this.open_palette(window, cx)))
                         .accessibility_label("Command palette")
                         .tip("Command palette (Ctrl+K)")
                         .size(px(34.))
                         .child(parts::icon(IconName::Search, 18.).text_color(rail.muted)),
-                )
+                ))
                 .children(TOOLS.map(|screen| {
                     let on = self.nav.page == Page::Screen(screen);
-                    parts::plain(screen.id(), 10., on.then_some(rail.soft), cx)
+                    let button = parts::plain(screen.id(), 10., on.then_some(rail.soft), cx)
                         .accessibility_label(screen.name())
                         .tip(screen.name())
                         .size(px(34.))
                         .on_click(cx.listener(move |this, _, window, cx| this.open_screen(screen, window, cx)))
                         .child(parts::icon(screen.icon(), 18.).text_color(if on { rail.fg } else { rail.muted }))
-                        .when(screen == Screen::Activity && waiting > 0, |b| b.child(div().absolute().top(px(3.)).right(px(3.)).size(px(8.)).rounded_full().bg(rail.need)))
+                        .when(screen == Screen::Activity && waiting > 0, |b| b.child(div().absolute().top(px(3.)).right(px(3.)).size(px(8.)).rounded_full().bg(rail.need)));
+                    in_bar(button)
                 })),
         )
     }
