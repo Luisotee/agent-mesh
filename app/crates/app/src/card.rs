@@ -14,9 +14,9 @@ use crate::shell::{Page, Shell};
 use crate::theme::Rail;
 
 impl Shell {
-    pub(crate) fn render_card(&self, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn render_card(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         match self.nav.page {
-            Page::Operator | Page::Chat => self.render_agent(cx),
+            Page::Operator | Page::Chat => self.render_agent(window, cx),
             Page::NewLead => self.render_new_lead(cx),
         }
     }
@@ -36,7 +36,7 @@ impl Shell {
         v_flex().size_full().items_center().justify_center().child(div().text_size(px(32.)).font_weight(FontWeight::BOLD).text_color(rail.fg).child(format!("New lead in {name}"))).into_any_element()
     }
 
-    fn render_agent(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn render_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let Some(agent) = self.chat_agent() else {
             return v_flex()
@@ -48,7 +48,7 @@ impl Shell {
                 .child(div().text_size(px(30.)).font_weight(FontWeight::BOLD).child("Operator"))
                 .into_any_element();
         };
-        v_flex().size_full().min_h_0().child(self.render_header(&agent, cx)).child(v_flex().flex_1().min_h_0()).into_any_element()
+        v_flex().size_full().min_h_0().child(self.render_header(&agent, cx)).child(self.render_chat(cx)).child(self.render_composer(window, cx)).into_any_element()
     }
 
     fn render_header(&self, agent: &Arc<Agent>, cx: &mut Context<Self>) -> AnyElement {

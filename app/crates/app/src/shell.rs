@@ -1,6 +1,7 @@
 //! The window: what is open and how its regions fit together. Each region is a `render_*` of
 //! [`Shell`] in its own module.
 
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use agent_mesh_client::lists::Lead;
@@ -10,6 +11,8 @@ use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use crate::chat_view::OpenChat;
+use crate::composer::Composer;
 use crate::look::{self, Entry};
 use crate::theme::{self, Rail, Tone};
 
@@ -51,11 +54,27 @@ pub struct Shell {
     none: Arc<HostState>,
     pub(crate) nav: Nav,
     pub(crate) focus: FocusHandle,
+    pub(crate) open_chat: Option<OpenChat>,
+    /// The tool groups and messages opened out.
+    pub(crate) expanded: HashSet<String>,
+    /// The options picked for a question, by prompt and question.
+    pub(crate) picked: HashMap<(String, String), Vec<String>>,
+    pub(crate) composers: HashMap<String, Composer>,
 }
 
 impl Shell {
     pub fn new(client: Client, cx: &mut Context<Self>) -> Self {
-        let mut shell = Self { client: client.clone(), hosts: Vec::new(), none: Arc::new(HostState::default()), nav: Nav::default(), focus: cx.focus_handle() };
+        let mut shell = Self {
+            client: client.clone(),
+            hosts: Vec::new(),
+            none: Arc::new(HostState::default()),
+            nav: Nav::default(),
+            focus: cx.focus_handle(),
+            open_chat: None,
+            expanded: HashSet::new(),
+            picked: HashMap::new(),
+            composers: HashMap::new(),
+        };
         let mut hosts = client.watch_hosts();
         cx.spawn(async move |this, cx| {
             loop {
@@ -67,6 +86,7 @@ impl Shell {
         })
         .detach();
         shell.set_hosts(&client.hosts(), cx);
+        cx.observe_self(Self::sync_chat).detach();
         shell
     }
 
@@ -102,6 +122,7 @@ impl Shell {
             self.nav.agent = None;
             self.nav.page = Page::NewLead;
         }
+        self.remeasure_tail(cx);
         cx.notify();
     }
 

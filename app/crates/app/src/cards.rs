@@ -1,0 +1,331 @@
+//! The conversation's last row: prompts on their way, what waits on the user, and what the agent
+//! is doing.
+
+use std::sync::Arc;
+
+use agent_mesh_client::Call;
+use agent_mesh_client::lists::{Ask, WaitingItem};
+use agent_mesh_client::proto::{Agent, DecidePermissionRequest, PendingPermission, PermissionKind, PromptAnswer, RetireAgentRequest};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
+use gpui_kit::component::text::TextView;
+use gpui_kit::component::{Selectable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+
+use crate::chat_view::user_bubble;
+use crate::look;
+use crate::parts::{self, Badge};
+use crate::shell::Shell;
+use crate::theme::Rail;
+
+/// A filled button of a card.
+fn action(id: impl Into<ElementId>, label: impl Into<SharedString>, fill: Hsla, ink: Hsla, cx: &App) -> Button {
+    Button::new(id)
+        .custom(ButtonCustomVariant::new(cx).color(fill).foreground(ink).hover(fill).active(fill))
+        .bg(fill)
+        .h(px(36.))
+        .px(px(16.))
+        .rounded(px(10.))
+        .font_weight(FontWeight::BOLD)
+        .label(label.into())
+}
+
+/// The frame of a card that waits on the user.
+fn need_card(title: impl Into<SharedString>, rail: &Rail) -> Div {
+    v_flex()
+        .ml(px(45.))
+        .my(px(8.))
+        .p(px(16.))
+        .gap(px(10.))
+        .rounded(px(16.))
+        .bg(rail.needbg)
+        .border(px(1.5))
+        .border_color(rail.need)
+        .child(div().text_size(px(17.)).font_weight(FontWeight::BOLD).text_color(rail.needtx).child(title.into()))
+}
+
+impl Shell {
+    /// Says why a call failed; a success shows through the host's events.
+    pub(crate) fn run_call<T: Send + 'static>(&self, call: Call<T>, window: &mut Window, cx: &mut Context<Self>) {
+        cx.spawn_in(window, async move |_, cx| {
+            if let Err(e) = call.await {
+                let _ = cx.update(|window, cx| window.push_notification(e.message, cx));
+            }
+        })
+        .detach();
+    }
+
+    pub(crate) fn render_tail(&self, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let rail = Rail::of(cx);
+        let Some(open) = &self.open_chat else {
+            return div().into_any_element();
+        };
+        let chat = open.state.clone();
+        let state = self.state().clone();
+        let Some(agent) = state.agents.get(&open.agent).cloned() else {
+            return div().into_any_element();
+        };
+        let mut rows: Vec<AnyElement> = Vec::new();
+        if chat.unsupported {
+            rows.push(self.terminal_note(&rail, cx));
+        }
+        if let Some(error) = &chat.error {
+            rows.push(
+                h_flex()
+                    .gap(px(10.))
+                    .items_center()
+                    .py(px(8.))
+                    .text_color(rail.del)
+                    .child(error.clone())
+                    .child(action("reload", "Try again", rail.soft, rail.fg, cx).on_click(cx.listener(|this, _, _, _| {
+                        if let Some(c) = &this.open_chat {
+                            c.chat.reload();
+                        }
+                    })))
+                    .into_any_element(),
+            );
+        }
+        for s in &chat.sending {
+            rows.push(user_bubble(&format!("sending-{}", s.id), &s.text, &rail).opacity(0.6).into_any_element());
+        }
+        for held in &chat.held {
+            let (retry, drop) = (held.id.clone(), held.id.clone());
+            rows.push(
+                v_flex()
+                    .items_end()
+                    .child(user_bubble(&held.id, &held.text, &rail).opacity(0.6))
+                    .child(
+                        h_flex()
+                            .gap(px(8.))
+                            .items_center()
+                            .text_size(px(13.))
+                            .text_color(rail.muted)
+                            .child(held.error.clone().unwrap_or_else(|| "Sent when the host is back".to_owned()))
+                            .child(action(SharedString::from(format!("retry-{retry}")), "Retry", rail.soft, rail.fg, cx).on_click(cx.listener(move |this, _, _, _| {
+                                if let Some(c) = &this.open_chat {
+                                    c.chat.retry_held(&retry);
+                                }
+                            })))
+                            .child(action(SharedString::from(format!("drop-{drop}")), "Discard", rail.soft, rail.fg, cx).on_click(cx.listener(move |this, _, _, _| {
+                                if let Some(c) = &this.open_chat {
+                                    c.chat.drop_held(&drop);
+                                }
+                            }))),
+                    )
+                    .into_any_element(),
+            );
+        }
+        for q in state.prompts.get(&agent.id).into_iter().flat_map(|l| l.iter()) {
+            let (withdraw, send) = (q.id.clone(), q.id.clone());
+            let (of, to) = (agent.id.clone(), agent.id.clone());
+            rows.push(
+                v_flex()
+                    .items_end()
+                    .child(user_bubble(&q.id, &q.text, &rail).opacity(0.6))
+                    .child(
+                        h_flex()
+                            .gap(px(8.))
+                            .items_center()
+                            .text_size(px(13.))
+                            .text_color(rail.muted)
+                            .child(if q.held.is_empty() { "Queued".to_owned() } else { format!("Held: {}", q.held) })
+                            .child(action(SharedString::from(format!("now-{send}")), "Send now", rail.soft, rail.fg, cx).on_click(cx.listener(move |this, _, window, cx| {
+                                let Some(slot) = this.slot() else { return };
+                                let call = slot.host.send_prompt_anyway(&to, &send, "");
+                                this.run_call(call, window, cx);
+                            })))
+                            .child(action(SharedString::from(format!("withdraw-{withdraw}")), "Take back", rail.soft, rail.fg, cx).on_click(cx.listener(move |this, _, window, cx| {
+                                let Some(slot) = this.slot() else { return };
+                                let call = slot.host.withdraw_prompt(&of, &withdraw);
+                                this.run_call(call, window, cx);
+                            }))),
+                    )
+                    .into_any_element(),
+            );
+        }
+        for p in state.permissions.iter().filter(|p| p.agent_id == agent.id) {
+            rows.push(self.permission_card(p, cx));
+        }
+        for item in state.lists.waiting.iter().filter(|w| w.agent.id == agent.id) {
+            if let Some(card) = self.waiting_card(item, cx) {
+                rows.push(card);
+            }
+        }
+        rows.extend(self.activity_card(&agent, cx));
+        v_flex().w_full().pb(px(12.)).children(rows).into_any_element()
+    }
+
+    fn terminal_note(&self, rail: &Rail, cx: &mut Context<Self>) -> AnyElement {
+        h_flex()
+            .gap(px(10.))
+            .items_center()
+            .py(px(8.))
+            .text_color(rail.muted)
+            .child("Only the terminal shows this agent")
+            .child(action("to-terminal", "Open terminal", rail.soft, rail.fg, cx).on_click(cx.listener(|this, _, _, cx| {
+                this.nav.terminal = true;
+                cx.notify();
+            })))
+            .into_any_element()
+    }
+
+    fn decide(&mut self, id: &str, allow: bool, answers: Vec<PromptAnswer>, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(slot) = self.slot() else { return };
+        let call = slot.host.api().decide_permission(DecidePermissionRequest { id: id.to_owned(), decision: if allow { "allow" } else { "deny" }.to_owned(), answers, ..Default::default() });
+        self.run_call(call, window, cx);
+    }
+
+    fn permission_card(&self, p: &PendingPermission, cx: &mut Context<Self>) -> AnyElement {
+        let rail = Rail::of(cx);
+        let id = p.id.clone();
+        let kind = p.kind();
+        let (title, yes, no) = match kind {
+            PermissionKind::Question => ("Question for you".to_owned(), "Send answer", "Dismiss"),
+            PermissionKind::Plan => ("Plan to approve".to_owned(), "Approve", "Keep planning"),
+            _ => (format!("Allow {}?", p.tool), "Allow", "Deny"),
+        };
+        let body = match kind {
+            PermissionKind::Plan => div().child(TextView::markdown(SharedString::from(format!("plan-{id}")), p.plan.clone()).selectable(true)).into_any_element(),
+            PermissionKind::Question => self.question_list(p, cx),
+            _ => div().font_family(crate::theme::MONO).text_size(px(13.)).child(p.summary.clone()).into_any_element(),
+        };
+        let (allow, deny) = (id.clone(), id.clone());
+        let questions = p.questions.clone();
+        need_card(title, &rail)
+            .child(body)
+            .child(
+                h_flex()
+                    .gap(px(8.))
+                    .child(action(SharedString::from(format!("allow-{id}")), yes, rail.need, rail.onneed, cx).on_click(cx.listener(move |this, _, window, cx| {
+                        let answers = questions
+                            .iter()
+                            .filter_map(|q| {
+                                let labels = this.picked.get(&(allow.clone(), q.question.clone()))?;
+                                Some(PromptAnswer { question: q.question.clone(), labels: labels.clone(), other: String::new() })
+                            })
+                            .collect();
+                        this.decide(&allow, true, answers, window, cx);
+                    })))
+                    .child(action(SharedString::from(format!("deny-{id}")), no, rail.soft, rail.fg, cx).on_click(cx.listener(move |this, _, window, cx| {
+                        this.decide(&deny, false, Vec::new(), window, cx);
+                    }))),
+            )
+            .into_any_element()
+    }
+
+    fn question_list(&self, p: &PendingPermission, cx: &mut Context<Self>) -> AnyElement {
+        let rail = Rail::of(cx);
+        v_flex()
+            .gap(px(10.))
+            .children(p.questions.iter().enumerate().map(|(n, q)| {
+                let key = (p.id.clone(), q.question.clone());
+                let picked = self.picked.get(&key);
+                v_flex().gap(px(6.)).child(div().text_size(px(15.)).child(q.question.clone())).child(h_flex().flex_wrap().gap(px(6.)).children(q.options.iter().enumerate().map(|(i, o)| {
+                    let on = picked.is_some_and(|l| l.contains(&o.label));
+                    let (key, label, multi) = (key.clone(), o.label.clone(), q.multi_select);
+                    action(SharedString::from(format!("opt-{}-{n}-{i}", p.id)), o.label.clone(), if on { rail.need } else { rail.soft }, if on { rail.onneed } else { rail.fg }, cx)
+                        .selected(on)
+                        .when(!o.description.is_empty(), |b| b.tooltip(o.description.clone()))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            let list = this.picked.entry(key.clone()).or_default();
+                            if let Some(at) = list.iter().position(|l| *l == label) {
+                                list.remove(at);
+                            } else {
+                                if !multi {
+                                    list.clear();
+                                }
+                                list.push(label.clone());
+                            }
+                            this.remeasure_tail(cx);
+                            cx.notify();
+                        }))
+                })))
+            }))
+            .into_any_element()
+    }
+
+    fn waiting_card(&self, item: &WaitingItem, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let rail = Rail::of(cx);
+        let id = &item.agent.id;
+        let card = match &item.what {
+            Ask::Plan(Some(m)) | Ask::Question(Some(m)) => {
+                let plan = matches!(item.what, Ask::Plan(_));
+                need_card(if plan { "Plan to approve" } else { "Question for you" }, &rail)
+                    .child(div().text_size(px(15.)).child(TextView::markdown(SharedString::from(format!("wait-{}", m.id)), m.body.clone()).selectable(true)))
+                    .when(plan, |el| {
+                        el.child(h_flex().child(action(SharedString::from(format!("approve-{}", m.id)), "Approve", rail.need, rail.onneed, cx).on_click(cx.listener(|this, _, window, cx| {
+                            if let Some(c) = &this.open_chat {
+                                let call = c.chat.send("Approved.", false);
+                                this.run_call(call, window, cx);
+                            }
+                        }))))
+                    })
+            }
+            Ask::Input(words) => need_card("Waiting in the terminal", &rail).child(div().text_size(px(15.)).child(words.clone())).child(h_flex().child(
+                action(SharedString::from(format!("input-{id}")), "Open terminal", rail.need, rail.onneed, cx).on_click(cx.listener(|this, _, _, cx| {
+                    this.nav.terminal = true;
+                    cx.notify();
+                })),
+            )),
+            Ask::PullRequest { url, label } => {
+                let url = url.clone();
+                need_card(format!("Pull request {label} is ready"), &rail)
+                    .child(h_flex().child(action(SharedString::from(format!("pr-{id}-{label}")), "Open on GitHub", rail.need, rail.onneed, cx).on_click(move |_, _, cx| cx.open_url(&url))))
+            }
+            // A permission has its own card above; a hand-over is answered in the run's menu.
+            _ => return None,
+        };
+        Some(card.into_any_element())
+    }
+
+    /// What the agent does now, or that it has gone quiet.
+    fn activity_card(&self, agent: &Arc<Agent>, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let rail = Rail::of(cx);
+        let view = self.state().lists.agents.get(&agent.id)?;
+        let lead = self.nav.agent.is_none();
+        let status = look::status(agent, Some(view), lead);
+        if status.working {
+            let now = if view.note.is_empty() { view.status.clone() } else { view.note.clone() };
+            return Some(
+                h_flex()
+                    .ml(px(45.))
+                    .my(px(8.))
+                    .px(px(14.))
+                    .py(px(11.))
+                    .gap(px(10.))
+                    .items_center()
+                    .rounded(px(14.))
+                    .bg(rail.soft)
+                    .child(parts::icon(IconName::SquareTerminal, 16.).text_color(rail.muted))
+                    .child(div().flex_1().min_w_0().text_size(px(14.)).child(now))
+                    .into_any_element(),
+            );
+        }
+        if status.badge != Badge::Idle || lead {
+            return None;
+        }
+        let id = agent.id.clone();
+        Some(
+            h_flex()
+                .ml(px(45.))
+                .my(px(8.))
+                .px(px(14.))
+                .py(px(10.))
+                .gap(px(10.))
+                .items_center()
+                .rounded(px(14.))
+                .border_1()
+                .border_dashed()
+                .border_color(rail.line)
+                .child(parts::icon(IconName::Moon, 16.).text_color(rail.pause))
+                .child(div().flex_1().text_color(rail.muted).child("Idle"))
+                .child(action("retire", "Retire", rail.soft, rail.fg, cx).on_click(cx.listener(move |this, _, window, cx| {
+                    let Some(slot) = this.slot() else { return };
+                    let call = slot.host.api().retire_agent(RetireAgentRequest { agent: id.clone(), ..Default::default() });
+                    this.run_call(call, window, cx);
+                })))
+                .into_any_element(),
+        )
+    }
+}
