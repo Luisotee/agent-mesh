@@ -134,7 +134,7 @@ pub struct Lead {
     /// The builders of the run whose work is over, retired and archived ones too, the latest first.
     pub finished: Vec<Arc<Agent>>,
     /// The reviewers, askers, researchers and planners that are over, under the id of the shown agent each worked for.
-    pub folded: HashMap<String, Vec<Arc<Agent>>>,
+    pub folded: BTreeMap<String, Vec<Arc<Agent>>>,
     /// Agents of the run that wait on the user.
     pub needs: usize,
     /// The run's latest activity and when it was made (ms). The order is by `created`: a row does not move as its agents work.
@@ -465,7 +465,7 @@ fn leads(s: &HostState, waiting: &HashSet<&str>) -> Vec<Lead> {
             workers,
             ended: tree.ended,
             finished: Vec::new(),
-            folded: HashMap::new(),
+            folded: BTreeMap::new(),
             needs: 0,
             last: 0,
             created: millis(run.created_at),

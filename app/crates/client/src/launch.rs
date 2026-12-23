@@ -76,6 +76,10 @@ impl Host {
         if typed.is_empty() && new.files.is_empty() {
             return Err(Error::invalid("write the first message"));
         }
+        // A paired host would be given paths of this one.
+        if !new.files.is_empty() && !new.host.is_empty() {
+            return Err(Error::invalid("files can't be sent to a worker on another host: start it without them"));
+        }
         let titled = if typed.is_empty() { new.files.iter().map(Upload::name).collect::<Vec<_>>().join(", ") } else { typed.to_owned() };
         let run = match &new.role {
             NewRole::Worker { .. } => None,
@@ -161,7 +165,10 @@ impl Host {
                 request.plain = true;
             }
             NewRole::Worker { run } => {
-                request.slug = slug_of(text);
+                // Named from what was typed; with files alone from the first one's stored name, which no other has.
+                let (paths, typed) = split_attachments(text);
+                let named = paths.first().filter(|_| typed.is_empty()).map(|p| p.rsplit(['/', '\\']).next().unwrap_or(p));
+                request.slug = slug_of(named.unwrap_or(&typed));
                 request.role = AgentRole::Worker.into();
                 request.run_id.clone_from(run);
                 request.host.clone_from(&new.host);

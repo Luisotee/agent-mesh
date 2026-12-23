@@ -1,5 +1,6 @@
 //! The command palette (go to a project or lead, or run an action) and the window's shortcuts.
 
+use agent_mesh_client::proto::AgentRole;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::command::{Command, CommandGroup, CommandItem, CommandState};
@@ -150,7 +151,7 @@ impl Shell {
         let at = waiting.iter().position(|w| Some(&w.agent.run_id) == self.nav.run.as_ref());
         let next = at.map_or(0, |i| (i + 1) % waiting.len().max(1));
         if let Some(item) = waiting.get(next) {
-            let (run, agent) = (item.agent.run_id.clone(), (!item.agent.parent_id.is_empty()).then(|| item.agent.id.clone()));
+            let (run, agent) = (item.agent.run_id.clone(), (item.agent.role() != AgentRole::Root).then(|| item.agent.id.clone()));
             self.open_agent(&run, agent.as_deref(), cx);
         }
     }

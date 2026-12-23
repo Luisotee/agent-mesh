@@ -4,6 +4,7 @@
 use std::collections::{HashMap, HashSet};
 
 use agent_mesh_client::lists::Stage;
+use agent_mesh_client::proto::AgentRole;
 use agent_mesh_client::proto::{Agent, ReadTranscriptRequest, TranscriptKind};
 use agent_mesh_client::state::Activity;
 use agent_mesh_client::{HostState, words};
@@ -61,7 +62,7 @@ impl View {
     fn open(&self, id: SharedString, agent: &str, cx: &mut Context<Self>) -> Option<AnyElement> {
         let state = self.ctx.state();
         let found = state.agents.get(agent)?;
-        let (run, agent) = (found.run_id.clone(), (!found.parent_id.is_empty()).then(|| found.id.clone()));
+        let (run, agent) = (found.run_id.clone(), (found.role() != AgentRole::Root).then(|| found.id.clone()));
         let button =
             kit::button(id, "Open", Some(IconName::ArrowRight), cx).accessibility_label(SharedString::from(format!("Open {}", found.name))).on_click(cx.listener(move |this, _, window, cx| {
                 let (shell, run, agent) = (this.ctx.shell.clone(), run.clone(), agent.clone());
@@ -103,7 +104,7 @@ impl View {
 
 /// What an agent is called on a screen: its title, its run's when it leads one, else its short name.
 fn titled(state: &HostState, agent: &Agent) -> String {
-    let run = state.runs.get(&agent.run_id).filter(|r| agent.title.is_empty() && agent.parent_id.is_empty() && !r.title.is_empty());
+    let run = state.runs.get(&agent.run_id).filter(|r| agent.title.is_empty() && agent.role() == AgentRole::Root && !r.title.is_empty());
     run.map_or_else(|| words::short_name(agent), |r| r.title.clone())
 }
 

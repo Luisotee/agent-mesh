@@ -76,7 +76,7 @@ func cleanLine(ln string) string {
 // taskAbout is a task's own description of itself: its first line that says something, with the protocol's
 // `Direct task` marker and Markdown noise taken off (a marker alone on a heading line leaves the next line).
 func taskAbout(body string) string {
-	for _, ln := range strings.Split(body, "\n") {
+	for _, ln := range strings.Split(attachmentLines.ReplaceAllString(body, ""), "\n") {
 		if t := squeeze(directMarker.ReplaceAllString(cleanLine(ln), "")); strings.ContainsFunc(t, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) {
 			return capAbout(t)
 		}

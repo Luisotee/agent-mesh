@@ -131,9 +131,12 @@ impl Shell {
         let start = api.start_setup(StartSetupRequest::default());
         let typed = text.clone();
         cx.spawn_in(window, async move |this, cx| {
+            // Once it is there, the page shows its box, and what was not sent belongs in that one.
+            let mut there = None;
             let answer = async {
                 let started = start.await?;
                 let agent = started.agent.map(|a| a.id).unwrap_or_default();
+                there = Some(agent.clone());
                 let mut paths = Vec::new();
                 for file in uploads {
                     paths.push(host.upload(&agent, file).await?);
@@ -147,10 +150,18 @@ impl Shell {
                 match answer {
                     Ok(run) => this.adopt_setup(run),
                     Err(e) => {
-                        if let Some(input) = this.composers.get("operator").map(|c| c.input.clone()) {
-                            input.update(cx, |input, cx| input.set_value(typed, window, cx));
+                        let key = there.clone().unwrap_or_else(|| "operator".to_owned());
+                        match this.composers.get(&key).map(|c| c.input.clone()) {
+                            Some(input) => input.update(cx, |input, cx| input.set_value(typed, window, cx)),
+                            None if !typed.is_empty() => _ = this.drafts.insert(key.clone(), typed),
+                            None => {}
                         }
-                        this.give_back("operator", tiles);
+                        let ids: Vec<u64> = tiles.iter().map(|t| t.id).collect();
+                        this.give_back(&key, tiles);
+                        if there.is_some() {
+                            let into = FileBox { key: key.clone(), agent: Some(key), kind: String::new() };
+                            ids.into_iter().for_each(|id| this.send_up(&into, id, cx));
+                        }
                         window.push_notification(kit::failed(&e.message), cx);
                     }
                 }
@@ -166,7 +177,7 @@ impl Shell {
         if (text.is_empty() && !self.has_files("operator")) || self.operator_starting {
             return;
         }
-        let Some(tiles) = self.files_to_send("operator", true) else {
+        let Some(tiles) = self.files_to_send("operator", "", true) else {
             cx.notify();
             return;
         };

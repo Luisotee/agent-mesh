@@ -21,6 +21,8 @@ use crate::shell::Shell;
 use crate::theme::Rail;
 use crate::toast::Toast;
 
+const NOT_READY: &str = "A file isn't ready: wait for it, try it again or take it off.";
+
 /// How many sent pictures are held before they are read again.
 const PICTURES: usize = 100;
 
@@ -250,7 +252,7 @@ impl Shell {
     }
 
     /// Stores a box's file on its agent's host; without an agent it waits for the first message.
-    fn send_up(&mut self, into: &FileBox, id: u64, cx: &mut Context<Self>) {
+    pub(crate) fn send_up(&mut self, into: &FileBox, id: u64, cx: &mut Context<Self>) {
         let Some(agent) = &into.agent else { return };
         let Some(host) = self.slot().map(|s| s.host.clone()) else { return };
         let Some(tile) = self.tile(&into.key, id) else { return };
@@ -272,6 +274,10 @@ impl Shell {
                     }
                     Err(e) => Kept::Failed(kit::reason(&e.message).into()),
                 };
+                // What the box said of a file not ready is over once they all are.
+                if this.files.get(&key).is_some_and(|f| f.iter().all(|t| matches!(t.kept, Kept::Stored(_)))) && this.failed.get(&key).is_some_and(|why| why == NOT_READY) {
+                    this.failed.remove(&key);
+                }
                 cx.notify();
             });
         })
@@ -284,14 +290,22 @@ impl Shell {
 
     /// The files that go with a send, taken from the box. `None` while one of them isn't ready: it stays, and the box says
     /// so. A first message's (`first`) are ready while they wait; an agent's once they are on its host.
-    pub(crate) fn files_to_send(&mut self, key: &str, first: bool) -> Option<Vec<Tile>> {
+    pub(crate) fn files_to_send(&mut self, key: &str, kind: &str, first: bool) -> Option<Vec<Tile>> {
+        // Its CLI may have been changed since the files were added.
+        if self.has_files(key)
+            && !kind.is_empty()
+            && let Some(why) = attachments_refused(kind)
+        {
+            self.failed.insert(key.to_owned(), why);
+            return None;
+        }
         let ready = |t: &Tile| match t.kept {
             Kept::Stored(_) => true,
             Kept::Waiting => first,
             Kept::Going | Kept::Failed(_) => false,
         };
         if self.files.get(key).is_some_and(|f| !f.iter().all(ready)) {
-            self.failed.insert(key.to_owned(), "A file isn't ready: wait for it, try it again or take it off.".into());
+            self.failed.insert(key.to_owned(), NOT_READY.into());
             return None;
         }
         Some(self.files.remove(key).unwrap_or_default())

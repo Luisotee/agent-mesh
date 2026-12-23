@@ -224,7 +224,9 @@ impl Shell {
 
     /// Moves off what is about to go, if it is what is open.
     fn move_off(&mut self, target: &Target, cx: &mut Context<Self>) {
-        let shown = self.nav.run.as_deref() == Some(&target.run) && (target.lead || self.nav.agent.as_deref() == Some(&target.agent));
+        // What an agent started goes with it.
+        let under_it = self.nav.agent.as_ref().and_then(|a| self.state().agents.get(a)).is_some_and(|a| under(self.state(), a, &target.agent));
+        let shown = self.nav.run.as_deref() == Some(&target.run) && (target.lead || under_it);
         if !shown {
             cx.notify();
         } else if !target.lead {

@@ -239,14 +239,14 @@ impl Shell {
         match &item.kind {
             ItemKind::User(e) => {
                 let bubble = self.sent_bubble(&item.id, &e.text, item.at, cx);
-                self.with_message_menu(&item.id, &e.text, Some(&e.id), bubble, cx)
+                self.with_message_menu(&item.id, &split_attachments(&e.text).1, Some(&e.id), bubble, cx)
             }
             ItemKind::Assistant(e) => self.with_message_menu(&item.id, &e.text, None, self.render_reply(&item.id, &e.text, item.at, cx), cx),
             ItemKind::Output(e) => div().my(px(4.)).p(px(12.)).rounded(px(10.)).bg(rail.soft).font_family(MONO).text_size(px(12.5)).child(e.text.clone()).into_any_element(),
             ItemKind::Asked(call) => render_asked(call, &rail),
             ItemKind::Message(m) => {
                 let bubble = self.sent_bubble(&item.id, &m.body, item.at, cx);
-                self.with_message_menu(&item.id, &m.body, None, bubble, cx)
+                self.with_message_menu(&item.id, &split_attachments(&m.body).1, None, bubble, cx)
             }
             // The quiet ones share rows ([`Shell::render_quiet`]).
             ItemKind::Mesh { .. } | ItemKind::Event(_) | ItemKind::Tools(_) => div().into_any_element(),
@@ -259,7 +259,7 @@ impl Shell {
         let adopted = self.chat_agent().is_none_or(|a| a.adopted_pid != 0);
         let rewind = prompt.filter(|_| !adopted).map(str::to_owned);
         let agent = self.open_chat.as_ref().map_or_else(String::new, |c| c.agent.clone());
-        let (me, text) = (cx.weak_entity(), split_attachments(text).1);
+        let (me, text) = (cx.weak_entity(), text.to_owned());
         div()
             .id(SharedString::from(format!("message-{id}")))
             .w_full()

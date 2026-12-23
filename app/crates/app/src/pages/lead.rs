@@ -3,6 +3,7 @@
 
 use crate::toast::Toast;
 use agent_mesh_client::lists::lead_choices;
+use agent_mesh_client::proto::AgentRole;
 use agent_mesh_client::proto::{
     CancelHeldTaskRequest, GetCostRequest, GetCostResponse, GetRunOverviewRequest, GetRunOverviewResponse, HandOverRunRequest, HeldTask, LeadWait, RenameRunRequest, RunOverview, SendHeldTaskRequest,
 };
@@ -150,7 +151,7 @@ impl View {
         let rail = Rail::of(cx);
         let state = self.ctx.state();
         let run = state.runs.get(&o.run_id).cloned();
-        let own = state.agents.values().find(|a| a.run_id == o.run_id && a.parent_id.is_empty()).cloned();
+        let own = state.agents.values().find(|a| a.run_id == o.run_id && a.role() == AgentRole::Root).cloned();
         let mut sections = Vec::new();
 
         let title = o.title.clone();

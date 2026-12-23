@@ -325,6 +325,7 @@ impl Shell {
     fn set_state(&mut self, host: &str, state: Arc<HostState>, cx: &mut Context<Self>) {
         // Only a run that was here and went: one just started may not be in the picture yet.
         let shown = self.open_lead().is_some();
+        let agent_shown = self.nav.agent.clone().filter(|a| self.state().agents.contains_key(a));
         let Some(slot) = self.hosts.iter_mut().find(|s| s.host.id() == host) else {
             return;
         };
@@ -333,6 +334,10 @@ impl Shell {
             self.nav.run = None;
             self.nav.agent = None;
             self.nav.page = Page::NewLead;
+        }
+        // An agent deleted while its chat is open: back to its lead.
+        if agent_shown.is_some_and(|a| self.nav.agent.as_ref() == Some(&a) && !self.state().agents.contains_key(&a)) {
+            self.nav.agent = None;
         }
         if self.nav.page == Page::Operator && self.nav.run.is_none() && !self.operator_starting {
             self.nav.run = self.state().lists.setup.as_ref().map(|l| l.run.id.clone());

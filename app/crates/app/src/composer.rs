@@ -128,7 +128,14 @@ impl Shell {
             return;
         }
         self.failed.remove(&agent);
-        let Some(tiles) = self.files_to_send(&agent, false) else {
+        // A command is the whole message: the lines of files ahead of it would make it text.
+        if text.starts_with('/') && self.has_files(&agent) {
+            self.failed.insert(agent, "A command takes no files: take them off first.".into());
+            cx.notify();
+            return;
+        }
+        let kind = self.state().agents.get(&agent).map(|a| a.kind.clone()).unwrap_or_default();
+        let Some(tiles) = self.files_to_send(&agent, &kind, false) else {
             cx.notify();
             return;
         };

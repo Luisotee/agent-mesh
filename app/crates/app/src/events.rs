@@ -1,6 +1,7 @@
 //! What the background hands the window beyond a host's state: pairing links, views to show, where a click leads.
 
 use crate::toast::Toast;
+use agent_mesh_client::proto::AgentRole;
 use agent_mesh_client::proto::ViewRequest;
 use agent_mesh_client::{Notice, PairingLink, TerminalOf};
 use gpui_kit::component::{WindowExt as _, v_flex};
@@ -163,7 +164,7 @@ impl Shell {
 
     fn lead_of(&self, host: &str, run: &str) -> Option<String> {
         let slot = self.hosts.iter().find(|s| s.host.id() == host)?;
-        slot.state.agents.values().find(|a| a.run_id == run && a.parent_id.is_empty()).map(|a| a.id.clone())
+        slot.state.agents.values().find(|a| a.run_id == run && a.role() == AgentRole::Root).map(|a| a.id.clone())
     }
 
     fn agent_name(&self, target: &Target) -> Option<String> {
@@ -176,7 +177,7 @@ impl Shell {
         let Some(slot) = self.hosts.iter().find(|s| s.host.id() == target.host) else { return };
         let Some(agent) = slot.state.agents.get(&target.agent) else { return };
         let (run, id) = (agent.run_id.clone(), agent.id.clone());
-        let lead = agent.parent_id.is_empty();
+        let lead = agent.role() == AgentRole::Root;
         let setup = slot.state.lists.setup.as_ref().is_some_and(|l| l.run.id == run);
         let project = self.entries().iter().find(|e| e.host == target.host && e.leads.iter().any(|l| l.run.id == run)).map(|e| e.key.clone());
         self.nav = Nav {

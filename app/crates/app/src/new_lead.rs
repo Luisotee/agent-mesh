@@ -69,7 +69,7 @@ impl Shell {
             return;
         }
         self.failed.remove(&draft_key);
-        let Some(tiles) = self.files_to_send(&draft_key, true) else {
+        let Some(tiles) = self.files_to_send(&draft_key, &kind, true) else {
             cx.notify();
             return;
         };
