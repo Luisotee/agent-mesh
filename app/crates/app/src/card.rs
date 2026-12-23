@@ -1,5 +1,6 @@
 //! The main card: the open agent's header and conversation.
 
+use agent_mesh_client::TerminalOf;
 use std::sync::Arc;
 
 use crate::terminal_view::TerminalPane;
@@ -164,11 +165,11 @@ impl Shell {
             self.terminal = None;
             return;
         };
-        if self.terminal.as_ref().is_some_and(|t| t.read(cx).agent == agent.id) {
+        if self.terminal.as_ref().is_some_and(|t| t.read(cx).of == TerminalOf::Agent(agent.id.clone())) {
             return;
         }
         let Some(host) = self.slot().map(|s| s.host.clone()) else { return };
-        match TerminalPane::open(&host, &agent.id, window, cx) {
+        match TerminalPane::open(&host, TerminalOf::Agent(agent.id.clone()), window, cx) {
             Ok(pane) => self.terminal = Some(pane),
             Err(e) => {
                 self.terminal = None;
