@@ -588,6 +588,14 @@ func (d *Daemon) fanoutModeChange(tx *store.Tx, before map[string]runAxes) error
 				return err
 			}
 		}
+		if run.LeadId == "" || run.LeadId == actorID {
+			continue
+		}
+		if lead, err := tx.GetAgent(run.LeadId); err == nil && hasProcess(lead) { // another run's lead leads it
+			if err := tellSilentTx(tx, inRun(lead, run.Id), runLabel(run)+", which you lead: "+body); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }
