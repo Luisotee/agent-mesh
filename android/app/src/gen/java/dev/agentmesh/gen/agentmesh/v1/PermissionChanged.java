@@ -8,7 +8,7 @@ package dev.agentmesh.gen.agentmesh.v1;
 /**
  * <pre>
  * A permission prompt of an agent's CLI was held for its parent, or ended. The list of pending prompts is in the
- * daemon's memory only (`ListPermissions`); this event tells an app to list it again, and carries no prompt text.
+ * daemon's memory only (`ListPermissions`); this event tells an app to list it again, and carries no prompt text (but for a refused one, which is in no list).
  * </pre>
  *
  * Protobuf type {@code agentmesh.v1.PermissionChanged}
@@ -23,6 +23,8 @@ public  final class PermissionChanged extends
     id_ = "";
     agentName_ = "";
     state_ = "";
+    tool_ = "";
+    summary_ = "";
   }
   public static final int ID_FIELD_NUMBER = 1;
   private java.lang.String id_;
@@ -143,7 +145,8 @@ public  final class PermissionChanged extends
   /**
    * <pre>
    * "asked" (held for the parent), "allowed" or "denied" (the parent or a device answered), "ended" (answered at the
-   * agent's terminal, ran out, or the agent went on).
+   * agent's terminal, ran out, or the agent went on), "refused" (never held: the daemon refused it at once, the agent
+   * running with `skip_permissions` on; `ListPermissions` never lists it).
    * </pre>
    *
    * <code>string state = 3 [json_name = "state"];</code>
@@ -156,7 +159,8 @@ public  final class PermissionChanged extends
   /**
    * <pre>
    * "asked" (held for the parent), "allowed" or "denied" (the parent or a device answered), "ended" (answered at the
-   * agent's terminal, ran out, or the agent went on).
+   * agent's terminal, ran out, or the agent went on), "refused" (never held: the daemon refused it at once, the agent
+   * running with `skip_permissions` on; `ListPermissions` never lists it).
    * </pre>
    *
    * <code>string state = 3 [json_name = "state"];</code>
@@ -170,7 +174,8 @@ public  final class PermissionChanged extends
   /**
    * <pre>
    * "asked" (held for the parent), "allowed" or "denied" (the parent or a device answered), "ended" (answered at the
-   * agent's terminal, ran out, or the agent went on).
+   * agent's terminal, ran out, or the agent went on), "refused" (never held: the daemon refused it at once, the agent
+   * running with `skip_permissions` on; `ListPermissions` never lists it).
    * </pre>
    *
    * <code>string state = 3 [json_name = "state"];</code>
@@ -185,7 +190,8 @@ public  final class PermissionChanged extends
   /**
    * <pre>
    * "asked" (held for the parent), "allowed" or "denied" (the parent or a device answered), "ended" (answered at the
-   * agent's terminal, ran out, or the agent went on).
+   * agent's terminal, ran out, or the agent went on), "refused" (never held: the daemon refused it at once, the agent
+   * running with `skip_permissions` on; `ListPermissions` never lists it).
    * </pre>
    *
    * <code>string state = 3 [json_name = "state"];</code>
@@ -197,7 +203,8 @@ public  final class PermissionChanged extends
   /**
    * <pre>
    * "asked" (held for the parent), "allowed" or "denied" (the parent or a device answered), "ended" (answered at the
-   * agent's terminal, ran out, or the agent went on).
+   * agent's terminal, ran out, or the agent went on), "refused" (never held: the daemon refused it at once, the agent
+   * running with `skip_permissions` on; `ListPermissions` never lists it).
    * </pre>
    *
    * <code>string state = 3 [json_name = "state"];</code>
@@ -207,6 +214,125 @@ public  final class PermissionChanged extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     state_ = value.toStringUtf8();
+
+  }
+
+  public static final int TOOL_FIELD_NUMBER = 4;
+  private java.lang.String tool_;
+  /**
+   * <pre>
+   * What was refused, only for "refused": the tool, and its command (the removals in it first, when it has any) or path, cut short, with
+   * the usual places of a credential masked.
+   * </pre>
+   *
+   * <code>string tool = 4 [json_name = "tool"];</code>
+   * @return The tool.
+   */
+  @java.lang.Override
+  public java.lang.String getTool() {
+    return tool_;
+  }
+  /**
+   * <pre>
+   * What was refused, only for "refused": the tool, and its command (the removals in it first, when it has any) or path, cut short, with
+   * the usual places of a credential masked.
+   * </pre>
+   *
+   * <code>string tool = 4 [json_name = "tool"];</code>
+   * @return The bytes for tool.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getToolBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(tool_);
+  }
+  /**
+   * <pre>
+   * What was refused, only for "refused": the tool, and its command (the removals in it first, when it has any) or path, cut short, with
+   * the usual places of a credential masked.
+   * </pre>
+   *
+   * <code>string tool = 4 [json_name = "tool"];</code>
+   * @param value The tool to set.
+   */
+  private void setTool(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    tool_ = value;
+  }
+  /**
+   * <pre>
+   * What was refused, only for "refused": the tool, and its command (the removals in it first, when it has any) or path, cut short, with
+   * the usual places of a credential masked.
+   * </pre>
+   *
+   * <code>string tool = 4 [json_name = "tool"];</code>
+   */
+  private void clearTool() {
+
+    tool_ = getDefaultInstance().getTool();
+  }
+  /**
+   * <pre>
+   * What was refused, only for "refused": the tool, and its command (the removals in it first, when it has any) or path, cut short, with
+   * the usual places of a credential masked.
+   * </pre>
+   *
+   * <code>string tool = 4 [json_name = "tool"];</code>
+   * @param value The bytes for tool to set.
+   */
+  private void setToolBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    tool_ = value.toStringUtf8();
+
+  }
+
+  public static final int SUMMARY_FIELD_NUMBER = 5;
+  private java.lang.String summary_;
+  /**
+   * <code>string summary = 5 [json_name = "summary"];</code>
+   * @return The summary.
+   */
+  @java.lang.Override
+  public java.lang.String getSummary() {
+    return summary_;
+  }
+  /**
+   * <code>string summary = 5 [json_name = "summary"];</code>
+   * @return The bytes for summary.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getSummaryBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(summary_);
+  }
+  /**
+   * <code>string summary = 5 [json_name = "summary"];</code>
+   * @param value The summary to set.
+   */
+  private void setSummary(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    summary_ = value;
+  }
+  /**
+   * <code>string summary = 5 [json_name = "summary"];</code>
+   */
+  private void clearSummary() {
+
+    summary_ = getDefaultInstance().getSummary();
+  }
+  /**
+   * <code>string summary = 5 [json_name = "summary"];</code>
+   * @param value The bytes for summary to set.
+   */
+  private void setSummaryBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    summary_ = value.toStringUtf8();
 
   }
 
@@ -296,7 +422,7 @@ public  final class PermissionChanged extends
   /**
    * <pre>
    * A permission prompt of an agent's CLI was held for its parent, or ended. The list of pending prompts is in the
-   * daemon's memory only (`ListPermissions`); this event tells an app to list it again, and carries no prompt text.
+   * daemon's memory only (`ListPermissions`); this event tells an app to list it again, and carries no prompt text (but for a refused one, which is in no list).
    * </pre>
    *
    * Protobuf type {@code agentmesh.v1.PermissionChanged}
@@ -433,7 +559,8 @@ public  final class PermissionChanged extends
     /**
      * <pre>
      * "asked" (held for the parent), "allowed" or "denied" (the parent or a device answered), "ended" (answered at the
-     * agent's terminal, ran out, or the agent went on).
+     * agent's terminal, ran out, or the agent went on), "refused" (never held: the daemon refused it at once, the agent
+     * running with `skip_permissions` on; `ListPermissions` never lists it).
      * </pre>
      *
      * <code>string state = 3 [json_name = "state"];</code>
@@ -446,7 +573,8 @@ public  final class PermissionChanged extends
     /**
      * <pre>
      * "asked" (held for the parent), "allowed" or "denied" (the parent or a device answered), "ended" (answered at the
-     * agent's terminal, ran out, or the agent went on).
+     * agent's terminal, ran out, or the agent went on), "refused" (never held: the daemon refused it at once, the agent
+     * running with `skip_permissions` on; `ListPermissions` never lists it).
      * </pre>
      *
      * <code>string state = 3 [json_name = "state"];</code>
@@ -460,7 +588,8 @@ public  final class PermissionChanged extends
     /**
      * <pre>
      * "asked" (held for the parent), "allowed" or "denied" (the parent or a device answered), "ended" (answered at the
-     * agent's terminal, ran out, or the agent went on).
+     * agent's terminal, ran out, or the agent went on), "refused" (never held: the daemon refused it at once, the agent
+     * running with `skip_permissions` on; `ListPermissions` never lists it).
      * </pre>
      *
      * <code>string state = 3 [json_name = "state"];</code>
@@ -476,7 +605,8 @@ public  final class PermissionChanged extends
     /**
      * <pre>
      * "asked" (held for the parent), "allowed" or "denied" (the parent or a device answered), "ended" (answered at the
-     * agent's terminal, ran out, or the agent went on).
+     * agent's terminal, ran out, or the agent went on), "refused" (never held: the daemon refused it at once, the agent
+     * running with `skip_permissions` on; `ListPermissions` never lists it).
      * </pre>
      *
      * <code>string state = 3 [json_name = "state"];</code>
@@ -490,7 +620,8 @@ public  final class PermissionChanged extends
     /**
      * <pre>
      * "asked" (held for the parent), "allowed" or "denied" (the parent or a device answered), "ended" (answered at the
-     * agent's terminal, ran out, or the agent went on).
+     * agent's terminal, ran out, or the agent went on), "refused" (never held: the daemon refused it at once, the agent
+     * running with `skip_permissions` on; `ListPermissions` never lists it).
      * </pre>
      *
      * <code>string state = 3 [json_name = "state"];</code>
@@ -501,6 +632,129 @@ public  final class PermissionChanged extends
         com.google.protobuf.ByteString value) {
       copyOnWrite();
       instance.setStateBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * What was refused, only for "refused": the tool, and its command (the removals in it first, when it has any) or path, cut short, with
+     * the usual places of a credential masked.
+     * </pre>
+     *
+     * <code>string tool = 4 [json_name = "tool"];</code>
+     * @return The tool.
+     */
+    @java.lang.Override
+    public java.lang.String getTool() {
+      return instance.getTool();
+    }
+    /**
+     * <pre>
+     * What was refused, only for "refused": the tool, and its command (the removals in it first, when it has any) or path, cut short, with
+     * the usual places of a credential masked.
+     * </pre>
+     *
+     * <code>string tool = 4 [json_name = "tool"];</code>
+     * @return The bytes for tool.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getToolBytes() {
+      return instance.getToolBytes();
+    }
+    /**
+     * <pre>
+     * What was refused, only for "refused": the tool, and its command (the removals in it first, when it has any) or path, cut short, with
+     * the usual places of a credential masked.
+     * </pre>
+     *
+     * <code>string tool = 4 [json_name = "tool"];</code>
+     * @param value The tool to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTool(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setTool(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What was refused, only for "refused": the tool, and its command (the removals in it first, when it has any) or path, cut short, with
+     * the usual places of a credential masked.
+     * </pre>
+     *
+     * <code>string tool = 4 [json_name = "tool"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearTool() {
+      copyOnWrite();
+      instance.clearTool();
+      return this;
+    }
+    /**
+     * <pre>
+     * What was refused, only for "refused": the tool, and its command (the removals in it first, when it has any) or path, cut short, with
+     * the usual places of a credential masked.
+     * </pre>
+     *
+     * <code>string tool = 4 [json_name = "tool"];</code>
+     * @param value The bytes for tool to set.
+     * @return This builder for chaining.
+     */
+    public Builder setToolBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setToolBytes(value);
+      return this;
+    }
+
+    /**
+     * <code>string summary = 5 [json_name = "summary"];</code>
+     * @return The summary.
+     */
+    @java.lang.Override
+    public java.lang.String getSummary() {
+      return instance.getSummary();
+    }
+    /**
+     * <code>string summary = 5 [json_name = "summary"];</code>
+     * @return The bytes for summary.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getSummaryBytes() {
+      return instance.getSummaryBytes();
+    }
+    /**
+     * <code>string summary = 5 [json_name = "summary"];</code>
+     * @param value The summary to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSummary(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setSummary(value);
+      return this;
+    }
+    /**
+     * <code>string summary = 5 [json_name = "summary"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSummary() {
+      copyOnWrite();
+      instance.clearSummary();
+      return this;
+    }
+    /**
+     * <code>string summary = 5 [json_name = "summary"];</code>
+     * @param value The bytes for summary to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSummaryBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setSummaryBytes(value);
       return this;
     }
 
@@ -523,10 +777,12 @@ public  final class PermissionChanged extends
             "id_",
             "agentName_",
             "state_",
+            "tool_",
+            "summary_",
           };
           java.lang.String info =
-              "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u0208";
+              "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0208\u0004\u0208\u0005\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

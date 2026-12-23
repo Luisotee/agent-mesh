@@ -45,7 +45,8 @@ public interface PermissionChangedOrBuilder extends
   /**
    * <pre>
    * "asked" (held for the parent), "allowed" or "denied" (the parent or a device answered), "ended" (answered at the
-   * agent's terminal, ran out, or the agent went on).
+   * agent's terminal, ran out, or the agent went on), "refused" (never held: the daemon refused it at once, the agent
+   * running with `skip_permissions` on; `ListPermissions` never lists it).
    * </pre>
    *
    * <code>string state = 3 [json_name = "state"];</code>
@@ -55,7 +56,8 @@ public interface PermissionChangedOrBuilder extends
   /**
    * <pre>
    * "asked" (held for the parent), "allowed" or "denied" (the parent or a device answered), "ended" (answered at the
-   * agent's terminal, ran out, or the agent went on).
+   * agent's terminal, ran out, or the agent went on), "refused" (never held: the daemon refused it at once, the agent
+   * running with `skip_permissions` on; `ListPermissions` never lists it).
    * </pre>
    *
    * <code>string state = 3 [json_name = "state"];</code>
@@ -63,4 +65,38 @@ public interface PermissionChangedOrBuilder extends
    */
   com.google.protobuf.ByteString
       getStateBytes();
+
+  /**
+   * <pre>
+   * What was refused, only for "refused": the tool, and its command (the removals in it first, when it has any) or path, cut short, with
+   * the usual places of a credential masked.
+   * </pre>
+   *
+   * <code>string tool = 4 [json_name = "tool"];</code>
+   * @return The tool.
+   */
+  java.lang.String getTool();
+  /**
+   * <pre>
+   * What was refused, only for "refused": the tool, and its command (the removals in it first, when it has any) or path, cut short, with
+   * the usual places of a credential masked.
+   * </pre>
+   *
+   * <code>string tool = 4 [json_name = "tool"];</code>
+   * @return The bytes for tool.
+   */
+  com.google.protobuf.ByteString
+      getToolBytes();
+
+  /**
+   * <code>string summary = 5 [json_name = "summary"];</code>
+   * @return The summary.
+   */
+  java.lang.String getSummary();
+  /**
+   * <code>string summary = 5 [json_name = "summary"];</code>
+   * @return The bytes for summary.
+   */
+  com.google.protobuf.ByteString
+      getSummaryBytes();
 }
