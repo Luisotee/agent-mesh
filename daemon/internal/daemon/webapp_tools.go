@@ -166,7 +166,7 @@ func (d *Daemon) webappToolFor(ctx context.Context, r store.Reader, w *webappRec
 		return nil, fmt.Sprintf("%s offers no tool %q (its tools: %s)", w.Label, name, w.toolNames())
 	}
 	if until := d.webappToolHeld(r, w.Name, name, d.nowTime()); until.After(d.nowTime()) {
-		return nil, fmt.Sprintf("the %s tool %s is held until %s", w.Label, name, until.Local().Format("15:04"))
+		return nil, fmt.Sprintf("the %s tool %s is held until %s", w.Label, name, holdWhen(until, d.nowTime()))
 	}
 	use := &webappToolUse{Tool: t}
 	if name == toolImportCode {

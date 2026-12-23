@@ -788,7 +788,7 @@ private fun EndedItem(hostId: String, agent: Agent, repo: String, current: Pair<
     }
 }
 
-private val quotaDayAndTime = SimpleDateFormat("EEE HH:mm", Locale.getDefault())
+private val quotaDayAndTime = SimpleDateFormat("EEE d MMM HH:mm", Locale.getDefault())
 
 /**
  * One row per provider of each host, read every minute while the host is up: the provider's mark and name, then a small ring

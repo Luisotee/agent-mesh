@@ -379,7 +379,7 @@ private fun HeldModels(holds: List<HoldRow>, accounts: List<Account>, lifting: S
     }
 }
 
-private val holdDayAndTime = SimpleDateFormat("EEE HH:mm", Locale.getDefault())
+private val holdDayAndTime = SimpleDateFormat("EEE d MMM HH:mm", Locale.getDefault())
 
 @Composable
 private fun roleColor(role: String): Color = when (role) {
