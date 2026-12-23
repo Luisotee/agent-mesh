@@ -73,6 +73,10 @@ fn set(host: &Host, key: &str, value: &Value) -> agent_mesh_client::Call<agent_m
     host.api().set_setting(SetSettingRequest { key: key.to_owned(), value: Some(to_value(value)), ..Default::default() })
 }
 
+fn has_projects(state: &HostState) -> bool {
+    !state.lists.projects.is_empty() || !state.lists.groups.is_empty()
+}
+
 fn shown(state: &HostState) -> Vec<String> {
     state.setting(SHOWN).and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default()
 }
@@ -98,12 +102,7 @@ impl Shell {
         let Some(slot) = self.slot() else { return false };
         let state = &slot.state;
         let welcomed: Vec<String> = self.client.store().get(DONE).unwrap_or_default();
-        matches!(state.connection, Connection::Ready)
-            && is_supported(state)
-            && state.lists.projects.is_empty()
-            && state.lists.groups.is_empty()
-            && state.lists.setup.is_none()
-            && !welcomed.iter().any(|h| h == slot.host.id())
+        matches!(state.connection, Connection::Ready) && state.synced && is_supported(state) && !has_projects(state) && state.lists.setup.is_none() && !welcomed.iter().any(|h| h == slot.host.id())
     }
 
     /// Asks which repos to show. `first`: with the questions of a first start after it.
@@ -310,6 +309,9 @@ impl Shell {
         if self.welcome.as_ref().is_some_and(|w| Some(&w.host) != here.as_ref()) {
             self.welcome = None;
         }
+        // Work started some other way since: there is nothing to welcome to, unless the user is at it.
+        let begun = has_projects(self.state());
+        self.welcome.take_if(|w| begun && w.first && w.step == Step::Repos && w.picked.is_empty() && !w.busy);
         if self.welcome.is_none() && self.first_start() {
             self.start_welcome(true, window, cx);
         }
