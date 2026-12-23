@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use agent_mesh_client::is_web_link;
 use gpui_kit::assets::IconName;
+use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::Icon;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
 use gpui_kit::component::text::TextView;
@@ -179,12 +180,45 @@ const TIP: f32 = 290.;
 pub trait Tip: InteractiveElement + Sized {
     fn tip(mut self, text: impl Into<SharedString>) -> Self {
         let text = text.into();
-        self.interactivity().tooltip(move |window, cx| Tooltip::new(text.clone()).max_w(px(TIP)).build(window, cx));
+        self.interactivity().tooltip(move |window, cx| tooltip(text.clone(), window, cx));
         self
     }
 }
 
 impl<E: InteractiveElement> Tip for E {}
+
+/// The tooltip's view; nothing while a menu is open, which the tooltip of its own button would cover.
+fn tooltip(text: SharedString, window: &mut Window, cx: &mut App) -> AnyView {
+    if window.context_stack().iter().any(|c| c.contains("PopupMenu")) {
+        return cx.new(|_| Empty).into();
+    }
+    Tooltip::new(text).max_w(px(TIP)).build(window, cx)
+}
+
+/// A text and the room it is drawn in.
+pub struct Room {
+    pub text: SharedString,
+    pub size: f32,
+    pub weight: f32,
+    pub width: f32,
+    pub lines: usize,
+}
+
+impl Room {
+    fn cuts(&self, window: &Window, cx: &App) -> bool {
+        let face = Font { weight: FontWeight(self.weight), ..font(cx.theme().font_family.clone()) };
+        let run = TextRun { len: self.text.len(), font: face, color: black(), background_color: None, underline: None, strikethrough: None };
+        let shaped = window.text_system().shape_text(self.text.clone(), px(self.size), &[run], Some(px(self.width)), None);
+        shaped.is_ok_and(|lines| lines.iter().map(|l| l.wrap_boundaries().len() + 1).sum::<usize>() > self.lines)
+    }
+}
+
+/// A tooltip that says in full what `rooms` show: none while each of them fits, as it would only repeat what is there.
+pub fn tip_if_cut<E: InteractiveElement>(mut element: E, rooms: Vec<Room>) -> E {
+    let text = SharedString::from(rooms.iter().map(|r| r.text.as_ref()).filter(|t| !t.is_empty()).collect::<Vec<_>>().join("\n"));
+    element.interactivity().tooltip(move |window, cx| if rooms.iter().any(|r| r.cuts(window, cx)) { tooltip(text.clone(), window, cx) } else { cx.new(|_| Empty).into() });
+    element
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Badge {
@@ -197,6 +231,20 @@ pub enum Badge {
     Idle,
 }
 
+impl Badge {
+    /// What its tooltip says.
+    pub fn word(self) -> &'static str {
+        match self {
+            Badge::None => "",
+            Badge::Need => "Needs you",
+            Badge::Done => "Finished",
+            Badge::Pause => "Stopped",
+            Badge::Later => "Waiting",
+            Badge::Idle => "Idle",
+        }
+    }
+}
+
 /// A lead (crowned, on its project's colour) or an agent of its team (a quiet disc).
 #[derive(IntoElement)]
 pub struct Avatar {
@@ -205,17 +253,24 @@ pub struct Avatar {
     fill: Hsla,
     ink: Hsla,
     badge: Badge,
+    said: Option<SharedString>,
     working: bool,
     lead: bool,
 }
 
 impl Avatar {
     pub fn new(size: f32, glyph: IconName, fill: Hsla, ink: Hsla) -> Self {
-        Self { size, glyph, fill, ink, badge: Badge::None, working: false, lead: false }
+        Self { size, glyph, fill, ink, badge: Badge::None, said: None, working: false, lead: false }
     }
 
     pub fn badge(mut self, badge: Badge) -> Self {
         self.badge = badge;
+        self
+    }
+
+    /// What the badge's tooltip says, where the badge's own word says too little.
+    pub fn says(mut self, words: impl Into<SharedString>) -> Self {
+        self.said = Some(words.into());
         self
     }
 
@@ -236,7 +291,10 @@ impl RenderOnce for Avatar {
         let size = self.size;
         let disc = size - 8.;
         let badge = (size * 0.36).round().max(16.);
-        let badge_dot = |fill: Hsla, child: AnyElement| div().absolute().right(px(-2.)).bottom(px(-2.)).size(px(badge)).rounded_full().bg(fill).flex().items_center().justify_center().child(child);
+        let words = self.said.unwrap_or_else(|| self.badge.word().into());
+        let badge_dot = |fill: Hsla, child: AnyElement| {
+            div().id("badge").absolute().right(px(-2.)).bottom(px(-2.)).size(px(badge)).rounded_full().bg(fill).flex().items_center().justify_center().child(child).tip(words.clone())
+        };
         div()
             .relative()
             .size(px(size))
@@ -281,7 +339,7 @@ pub fn tile(size: f32, glyph: IconName, color: Hsla, need: usize, state: Badge, 
     let rail = Rail::of(cx);
     let badge = (size * 0.4).round().max(17.);
     let out = px(-(badge * 0.38).round());
-    let corner = || div().absolute().right(out).top(out).min_w(px(badge)).h(px(badge)).rounded_full().flex().items_center().justify_center();
+    let corner = || div().id("corner").absolute().right(out).top(out).min_w(px(badge)).h(px(badge)).rounded_full().flex().items_center().justify_center();
     div()
         .relative()
         .size(px(size))
@@ -293,10 +351,11 @@ pub fn tile(size: f32, glyph: IconName, color: Hsla, need: usize, state: Badge, 
         .justify_center()
         .child(icon(glyph, (size * 0.54).round()).text_color(rail.ink))
         .when(need > 0, |el| {
-            el.child(corner().bg(rail.need).text_color(rail.onneed).text_size(px((badge * 0.66).round())).font_weight(FontWeight::EXTRA_BOLD).line_height(px(badge)).child(need.to_string()))
+            let words = if need == 1 { Badge::Need.word().to_owned() } else { format!("{need} need you") };
+            el.child(corner().bg(rail.need).text_color(rail.onneed).text_size(px((badge * 0.66).round())).font_weight(FontWeight::EXTRA_BOLD).line_height(px(badge)).child(need.to_string()).tip(words))
         })
-        .when(need == 0 && state == Badge::Idle, |el| el.child(corner().bg(rail.fg).child(icon(IconName::Moon, (badge * 0.66).round()).text_color(rail.bg))))
-        .when(need == 0 && state == Badge::Later, |el| el.child(corner().bg(rail.muted).child(icon(IconName::Clock, (badge * 0.66).round()).text_color(rail.bg))))
+        .when(need == 0 && state == Badge::Idle, |el| el.child(corner().bg(rail.fg).child(icon(IconName::Moon, (badge * 0.66).round()).text_color(rail.bg)).tip(state.word())))
+        .when(need == 0 && state == Badge::Later, |el| el.child(corner().bg(rail.muted).child(icon(IconName::Clock, (badge * 0.66).round()).text_color(rail.bg)).tip(state.word())))
 }
 
 /// Markdown an agent or the user wrote. Its links open only as web links: never a file or an app's own scheme.

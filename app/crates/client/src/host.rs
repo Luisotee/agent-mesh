@@ -2,12 +2,15 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Weak};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use prost::Message as _;
 use tokio::runtime::Handle;
 use tokio::sync::{Notify, mpsc, watch};
 use tokio::task::AbortHandle;
-use tokio::time::{Instant, sleep_until};
+use tokio::time::{Instant, sleep, sleep_until, timeout};
 
 use crate::connection::{Connector, News, backoff};
 use crate::error::{Code, Error, Result};
@@ -17,12 +20,13 @@ use crate::lists::Lists;
 use crate::proto::event::Payload;
 use crate::proto::subscribe_events_response::Frame;
 use crate::proto::{
-    ActorClass, AgentPullRequests, ClearModelHoldRequest, GetUsageRequest, HelloResponse, ListAccountsRequest, ListAgentWaitsRequest, ListAgentsRequest, ListDevicesRequest, ListMessagesRequest,
-    ListPermissionsRequest, ListProfilesRequest, ListPromptsRequest, ListPullRequestsRequest, ListSettingsRequest, ListShellsRequest, ListWaitingRequest, MessageType, QueuedPrompt, RunStatus,
-    SendPromptAnywayRequest, WithdrawPromptRequest,
+    ActorClass, AgentPullRequests, ClearModelHoldRequest, Cursor, GetUsageRequest, GetUsageResponse, HelloResponse, ListAccountsRequest, ListAgentWaitsRequest, ListAgentsRequest, ListDevicesRequest,
+    ListMessagesRequest, ListPermissionsRequest, ListProfilesRequest, ListPromptsRequest, ListPullRequestsRequest, ListRunsRequest, ListSettingsRequest, ListShellsRequest, ListWaitingRequest,
+    MessageType, QueuedPrompt, RunStatus, SendPromptAnywayRequest, SubscribeEventsRequest, WithdrawPromptRequest,
 };
 use crate::rpc::{Call, Mesh};
 use crate::state::{Connection, HostState, Load, MessageKey, millis};
+use crate::store::Store;
 use crate::usage::Hold;
 
 /// The shortest time between two pictures of the state: a burst of events is one redraw.
@@ -39,6 +43,10 @@ const WAITS_EVERY: Duration = Duration::from_secs(15);
 const USAGE_EVERY: Duration = Duration::from_secs(60);
 const MESSAGE_RETRIES: u32 = 5;
 const MESSAGE_PAGE: i32 = 500;
+/// How many of the log's last events are read for what happened before the app was opened: a night of a busy host.
+const HISTORY: i64 = 20_000;
+/// The log has no more of them when nothing comes for this long.
+const HISTORY_IDLE: Duration = Duration::from_secs(3);
 /// An event older than this wasn't "just now": history replayed after a reconnect doesn't notify.
 const LIVE_WITHIN_MS: i64 = 60_000;
 
@@ -83,17 +91,26 @@ pub(crate) struct RelayMoved {
 type Task = Box<dyn FnOnce(&mut Keeper) + Send>;
 
 impl Host {
-    pub(crate) fn connect(info: HostInfo, api: Mesh, events: mpsc::UnboundedSender<Event>, relays: mpsc::UnboundedSender<RelayMoved>) -> Self {
+    pub(crate) fn connect(info: HostInfo, api: Mesh, events: mpsc::UnboundedSender<Event>, relays: mpsc::UnboundedSender<RelayMoved>, store: Store) -> Self {
         let (tasks, todo) = mpsc::unbounded_channel();
-        let (publish, state) = watch::channel(Arc::new(HostState::default()));
+        // The host takes a while to read every plan's meter: the last reading shows until it answers.
+        let mut first = HostState::default();
+        let kept = format!("usage/{}", info.id);
+        if let Some((at, answer)) = store.get::<(u64, String)>(&kept).and_then(|(at, bytes)| Some((at, GetUsageResponse::decode(STANDARD.decode(bytes).ok()?.as_slice()).ok()?))) {
+            first.set_usage(answer);
+            first.usage_old = Some(UNIX_EPOCH + Duration::from_millis(at));
+        }
+        let shown = Arc::new(first.clone());
+        let (publish, state) = watch::channel(shown.clone());
         let (news, heard) = mpsc::channel(256);
         let retry = Arc::new(Notify::new());
         let connector = Connector { mesh: api.clone(), news, retry: retry.clone(), cursor: None };
         let keeper = Keeper {
             host: info.id.clone(),
             api: api.clone(),
-            state: HostState::default(),
-            published: Arc::default(),
+            state: first,
+            published: shown,
+            store,
             publish,
             events,
             relays,
@@ -321,6 +338,7 @@ struct RunReading {
 
 /// The one task that writes a host's state.
 struct Keeper {
+    store: Store,
     host: String,
     api: Mesh,
     state: HostState,
@@ -456,7 +474,10 @@ impl Keeper {
         }
         self.state.apply(frame);
         match frame {
-            Frame::Snapshot(_) => {
+            Frame::Snapshot(s) => {
+                if let Some(cursor) = &s.cursor {
+                    self.read_history(cursor);
+                }
                 self.synced();
                 self.read(Reading::Shells);
                 self.read_accounts();
@@ -573,6 +594,69 @@ impl Keeper {
         }
     }
 
+    /// Keeps the reading for the next start.
+    fn took_usage(&mut self, answer: GetUsageResponse) {
+        let at = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(0));
+        self.store.set(&format!("usage/{}", self.host), &(at, STANDARD.encode(answer.encode_to_vec())));
+        self.state.set_usage(answer);
+    }
+
+    /// Reads what the log held before this snapshot: the notices of the last night, and every change of a setting.
+    fn read_history(&mut self, snapshot: &Cursor) {
+        self.read_log(snapshot, "", (snapshot.seq - HISTORY).max(0), HostState::add_history);
+        // Which runs were the Operator's tells its changes from another lead's.
+        let (runs, snapshot) = (self.api.list_runs(ListRunsRequest { all: true }), snapshot.clone());
+        self.then(runs, move |k, r| {
+            if let Ok(r) = r {
+                k.state.setup_runs = r.runs.into_iter().filter(|r| r.setup).map(|r| r.id).collect();
+            }
+            // No run has this id, so only what concerns no run comes, settings among it: the whole log is cheap to ask for.
+            k.read_log(&snapshot, "-", 0, HostState::add_changes);
+        });
+    }
+
+    fn read_log(&mut self, snapshot: &Cursor, run: &str, after: i64, keep: fn(&mut HostState, &[crate::proto::Event])) {
+        let (api, run) = (self.api.clone(), run.to_owned());
+        let (last, generation) = (snapshot.seq, snapshot.generation.clone());
+        let read = async move {
+            let (mut found, mut at) = (Vec::new(), after);
+            // A stream that drops or stalls is taken up again where it stopped, a few times.
+            for pause in [1, 2, 4, 8, 16] {
+                let cursor = Some(Cursor { generation: generation.clone(), seq: at });
+                let mut events = api.subscribe_events(SubscribeEventsRequest { cursor, run_id: run.clone(), ..Default::default() });
+                let (mut answered, from) = (false, at);
+                loop {
+                    match timeout(HISTORY_IDLE, events.next()).await {
+                        Ok(Some(Ok(answer))) => match answer.frame {
+                            Some(Frame::Resumed(_)) => answered = true,
+                            Some(Frame::Event(e)) => {
+                                at = e.seq;
+                                if at <= last && matches!(e.payload, Some(Payload::UserNotice(_) | Payload::PermissionChanged(_) | Payload::SettingChanged(_))) {
+                                    found.push(e);
+                                }
+                                if at >= last {
+                                    return Ok(found);
+                                }
+                            }
+                            _ => {}
+                        },
+                        // Silence after an answer: the end of a filtered log, or of what this device may see, once a new
+                        // try brings nothing more.
+                        Err(_) if answered && (!run.is_empty() || at == from) => return Ok(found),
+                        _ => break,
+                    }
+                }
+                sleep(Duration::from_secs(pause)).await;
+            }
+            Ok(found)
+        };
+        self.then(read, move |k, found| {
+            if let Ok(found) = found {
+                keep(&mut k.state, &found);
+            }
+        });
+    }
+
     fn synced(&mut self) {
         for r in [Reading::Waiting, Reading::Waits, Reading::PullRequests, Reading::Permissions, Reading::Usage] {
             self.timers.due.remove(&Due::Read(r));
@@ -621,7 +705,7 @@ impl Keeper {
             Reading::Permissions => {
                 read!(self.api.list_permissions(ListPermissionsRequest::default()), |k: &mut Self, r: crate::proto::ListPermissionsResponse| k.state.set_permissions(r.permissions));
             }
-            Reading::Usage => read!(self.api.get_usage(GetUsageRequest::default()), |k: &mut Self, r: crate::proto::GetUsageResponse| k.state.set_usage(r)),
+            Reading::Usage => read!(self.api.get_usage(GetUsageRequest::default()), |k: &mut Self, r: crate::proto::GetUsageResponse| k.took_usage(r)),
             Reading::Shells => read!(self.api.list_shells(ListShellsRequest::default()), |k: &mut Self, r: crate::proto::ListShellsResponse| k.state.set_shells(r.shells)),
             Reading::Agents => {
                 let touches = self.agent_touches;

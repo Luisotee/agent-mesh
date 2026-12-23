@@ -3,7 +3,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::lists::{Exit, exit_of};
-use crate::proto::{Agent, AgentState, AgentWait, AgentWaitKind};
+use crate::proto::{Agent, AgentPullRequests, AgentRole, AgentState, AgentWait, AgentWaitKind};
 
 /// A repo's folder name.
 pub fn repo_name(repo: &str) -> &str {
@@ -93,12 +93,38 @@ pub fn short_time(ms: i64) -> String {
     at.to_zoned_datetime(jiff::tz::TimeZone::system()).strftime(if near { "%H:%M" } else { "%-d %b" }).to_string()
 }
 
+/// A word on how a finished agent's work ended, and whether it ended well.
+pub fn last_word(a: &Agent, prs: Option<&AgentPullRequests>, reported_failed: bool) -> (&'static str, bool) {
+    let has = |state: &str| prs.is_some_and(|p| p.pull_requests.iter().any(|pr| pr.state == state));
+    // A retire clears how the process ended: only an agent that exited still says it.
+    let exit = (a.state() == AgentState::Exited).then(|| exit_of(a));
+    if has("merged") {
+        ("Merged", true)
+    } else if reported_failed || exit == Some(Exit::Failed) {
+        ("Failed", false)
+    } else if a.state_detail.starts_with("retired at its usage limit") {
+        ("At a limit", false)
+    } else if exit == Some(Exit::Stopped) {
+        ("Stopped", false)
+    } else if has("open") {
+        ("Pull request open", true)
+    } else {
+        let word = match a.role() {
+            AgentRole::Asker => "Answered",
+            AgentRole::Reviewer => "Reviewed",
+            AgentRole::Researcher => "Researched",
+            _ => "Finished",
+        };
+        (word, true)
+    }
+}
+
 /// When a declared wait ends, if that is still ahead.
 pub fn wait_until(w: &AgentWait) -> Option<SystemTime> {
     let until = UNIX_EPOCH + std::time::Duration::from_secs(u64::try_from(w.until?.seconds).ok()?);
     (w.kind() == AgentWaitKind::Declared && until > SystemTime::now()).then_some(until)
 }
 
-fn cut(text: &str, most: usize) -> String {
+pub(crate) fn cut(text: &str, most: usize) -> String {
     if text.chars().count() <= most { text.to_owned() } else { text.chars().take(most - 1).chain(['…']).collect() }
 }

@@ -5,17 +5,18 @@ use crate::parts::Tip as _;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use agent_mesh_client::models::{efforts_of, model_label, shown_effort, shown_model};
-use agent_mesh_client::proto::{Agent, CliModels, ListModelChoicesRequest, SetModeRequest, SwitchAgentRequest};
+use agent_mesh_client::models::{cli_name, effort_label, efforts_of, lead_cli, model_label, route_pick, shown_effort, shown_model};
+use agent_mesh_client::proto::{Agent, CliModels, ListModelChoicesRequest, RouteModelRequest, SetModeRequest, SwitchAgentRequest};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::h_flex;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::popover::Popover;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::look;
-use crate::model_list::model_list;
+use crate::model_list::{model_count, model_list};
 use crate::parts;
 use crate::shell::Shell;
 use crate::theme::Rail;
@@ -45,8 +46,8 @@ pub struct Picker {
     pub draft: Draft,
     /// Of one more worker: its own, so that choosing it leaves the new lead's alone.
     pub worker: Draft,
-    /// The host's models, and what they were read for.
-    choices: Option<(Target, Arc<Vec<CliModels>>)>,
+    /// The host's models, what they were read for, and its pick for one more worker.
+    choices: Option<(Target, Arc<Vec<CliModels>>, Option<String>)>,
     asked: Option<Target>,
     pub(crate) open: bool,
     pub(crate) search: Option<(Entity<InputState>, Subscription)>,
@@ -58,6 +59,8 @@ pub struct Picker {
     pub(crate) scroll: ScrollHandle,
     /// The source jumped to from the index, until the list is scrolled.
     pub(crate) jumped: Option<String>,
+    /// How many models the search box says there are.
+    counted: usize,
 }
 
 const MODES: [(&str, &str, IconName); 3] = [("economy", "Economy", IconName::Leaf), ("balanced", "Balanced", IconName::Scale), ("quality", "Quality", IconName::Gem)];
@@ -68,7 +71,7 @@ const PACES: [(&str, &str, IconName); 4] =
 fn chip(id: &'static str, icon: AnyElement, label: impl Into<SharedString>, name: &'static str, cx: &App) -> gpui_kit::component::button::Button {
     let rail = Rail::of(cx);
     let label = label.into();
-    parts::plain(id, 9., None, cx).accessibility_label(SharedString::from(format!("{name}: {label}"))).tip(name).child(
+    parts::plain(id, 9., None, cx).accessibility_label(SharedString::from(format!("{name}: {label}"))).child(
         h_flex()
             .gap(px(7.))
             .items_center()
@@ -104,19 +107,26 @@ impl Shell {
     fn load_choices(&mut self, target: Target, cx: &mut Context<Self>) {
         self.picker.asked = Some(target.clone());
         let Some(slot) = self.slot() else { return };
+        let mut route = None;
         let request = match &target {
             Target::Agent(id) => ListModelChoicesRequest { agent: id.clone(), ..Default::default() },
             Target::New => ListModelChoicesRequest { role: "lead".to_owned(), ..Default::default() },
             Target::Worker(run) => {
                 let repo = self.state().agents.values().find(|a| a.run_id == *run && a.parent_id.is_empty()).map(|a| a.repo.clone()).unwrap_or_default();
+                let (mode, pace) = self.state().runs.get(run).map_or_else(Default::default, |r| (r.mode.clone(), r.pace.clone()));
+                route = Some(slot.host.api().route_model(RouteModelRequest { job: "worker".to_owned(), repo: repo.clone(), mode, pace, ..Default::default() }));
                 ListModelChoicesRequest { role: "worker".to_owned(), repo, ..Default::default() }
             }
         };
         let call = slot.host.api().list_model_choices(request);
         cx.spawn(async move |this, cx| {
             if let Ok(r) = call.await {
+                let pick = match route {
+                    Some(route) => route.await.ok().map(|r| r.pick).filter(|p| !p.is_empty()),
+                    None => None,
+                };
                 let _ = this.update(cx, |this, cx| {
-                    this.picker.choices = Some((target, Arc::new(r.clis)));
+                    this.picker.choices = Some((target, Arc::new(r.clis), pick));
                     cx.notify();
                 });
             }
@@ -125,7 +135,7 @@ impl Shell {
     }
 
     pub(crate) fn clis(&self, target: &Target) -> Arc<Vec<CliModels>> {
-        self.picker.choices.as_ref().filter(|(t, _)| t == target).map(|(_, c)| c.clone()).unwrap_or_default()
+        self.picker.choices.as_ref().filter(|c| c.0 == *target).map(|c| c.1.clone()).unwrap_or_default()
     }
 
     /// The CLI and model the target is on; empty for a draft that leaves them to the host.
@@ -137,6 +147,31 @@ impl Shell {
                 (d.kind.clone(), d.model.clone(), d.effort.clone())
             }
         }
+    }
+
+    /// [`Shell::on`], with what the host would take in the blanks of a draft that leaves them to it.
+    pub(crate) fn runs_on(&self, target: &Target) -> (String, String, String) {
+        let (mut kind, mut model, mut effort) = self.on(target);
+        let read = self.picker.choices.as_ref().filter(|c| c.0 == *target && !matches!(target, Target::Agent(_)));
+        let Some((_, clis, pick)) = read else { return (kind, model, effort) };
+        if kind.is_empty() {
+            if let Some((k, m)) = pick.as_deref().map(route_pick) {
+                (kind, model) = (k.to_owned(), m.to_owned());
+            } else if *target == Target::New
+                && let Some(c) = lead_cli(clis, self.state().setting("leads.chain").as_ref())
+            {
+                kind.clone_from(&c.kind);
+            }
+        }
+        if let Some(default) = clis.iter().find(|c| c.kind == kind).and_then(|c| c.default.as_ref()) {
+            if model.is_empty() {
+                model.clone_from(&default.model);
+            }
+            if effort.is_empty() {
+                effort.clone_from(&default.effort);
+            }
+        }
+        (kind, model, effort)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -197,12 +232,30 @@ impl Shell {
             });
             self.picker.search = Some((search, typed));
         }
-        let exact = look::exact_model(self.state(), &kind, &model);
-        let label = if exact.is_empty() { "Automatic".to_owned() } else { model_label(exact) };
-        let mark = parts::vendor_mark(look::vendor(&kind, &model), 14.);
-        let trigger = chip("model-chip", mark, label, "Model", cx);
+        let (cli, runs, _) = self.runs_on(target);
+        let exact = model_label(look::exact_model(self.state(), &cli, &runs));
+        let label = match (model.is_empty(), runs.is_empty(), cli.is_empty()) {
+            (false, ..) => exact,
+            (true, false, _) => format!("Automatic: {exact}"),
+            (true, true, false) => format!("Automatic: {}", cli_name(&cli)),
+            (true, true, true) => "Automatic".to_owned(),
+        };
+        let mark = parts::vendor_mark(look::vendor(&cli, &runs), 14.);
+        // No tooltip over the open list.
+        let trigger = chip("model-chip", mark, label, "Model", cx).when(!self.picker.open, |c| c.tip("Model"));
         let me = cx.entity();
         let (of, open_for) = (target.clone(), target.clone());
+        if self.picker.open {
+            let total: usize = model_count(self.state(), &self.clis(target), &kind, &model);
+            // None yet while the choices are read.
+            if total > 0
+                && total != self.picker.counted
+                && let Some((search, _)) = &self.picker.search
+            {
+                self.picker.counted = total;
+                search.update(cx, |s, cx| s.set_placeholder(format!("Search {total} models"), window, cx));
+            }
+        }
         Popover::new("model-picker")
             .anchor(Anchor::BottomLeft)
             .p_0()
@@ -237,9 +290,9 @@ impl Shell {
     }
 
     pub(crate) fn render_effort_chip(&self, target: &Target, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let (kind, model, effort) = self.on(target);
+        let (kind, model, effort) = self.runs_on(target);
         let efforts = efforts_of(&self.clis(target), &kind, &model);
-        let label = if effort.is_empty() { "Effort".to_owned() } else { agent_mesh_client::models::effort_label(&effort) };
+        let label = if effort.is_empty() { "Automatic".to_owned() } else { effort_label(&effort) };
         if effort.is_empty() && efforts.is_empty() {
             return None;
         }
@@ -248,11 +301,12 @@ impl Shell {
         let of = target.clone();
         Some(
             chip("effort-chip", icon, label, "Effort", cx)
+                .tip("Effort")
                 .dropdown_menu(move |mut menu, _, cx| {
                     let efforts = efforts_of(&me.read(cx).clis(&of), &kind, &model);
                     for e in efforts {
                         let (me, of, value) = (me.clone(), of.clone(), e.clone());
-                        menu = menu.item(PopupMenuItem::new(agent_mesh_client::models::effort_label(&e)).checked(e == effort).on_click(move |_, window, cx| {
+                        menu = menu.item(PopupMenuItem::new(effort_label(&e)).checked(e == effort).on_click(move |_, window, cx| {
                             me.update(cx, |this, cx| this.switch(&of, None, None, Some(value.clone()), "", window, cx));
                         }));
                     }
@@ -278,6 +332,7 @@ impl Shell {
                 let options = options.to_vec();
                 let is_mode = name == "Mode";
                 chip(id, parts::icon(icon, 15.).into_any_element(), label, name, cx)
+                    .tip(name)
                     .dropdown_menu(move |mut menu, _, _| {
                         for (key, label, icon) in options.clone() {
                             let (me, run) = (me.clone(), run.clone());

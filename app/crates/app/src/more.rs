@@ -71,13 +71,9 @@ impl Shell {
         }
     }
 
-    /// The CLI a draft is on, or the one the host would pick.
+    /// The CLI a draft is on, or the one the host would pick; empty when that isn't known.
     pub(crate) fn draft_kind(&self, target: &Target) -> String {
-        let kind = self.on(target).0;
-        if !kind.is_empty() {
-            return kind;
-        }
-        self.clis(target).iter().find(|c| c.default.is_some() && c.unavailable.is_empty()).map_or_else(String::new, |c| c.kind.clone())
+        self.runs_on(target).0
     }
 
     /// Writes arguments as a project's own on the host an agent was started on.
@@ -136,7 +132,10 @@ impl Shell {
         }
         fields.extend(flags.iter().map(|&(flag, what)| Field::switch(flag, format!("{what} ({flag})"), args.iter().any(|a| a == flag))));
         let typed: Vec<String> = args.iter().filter(|a| !flags.iter().any(|f| f.0 == *a)).cloned().collect();
-        fields.push(Field::line("args", "Other launch arguments", join_args(&typed)).placeholder("--add-dir /path").hint("Quote an argument that has a space."));
+        // Arguments are one CLI's own: none to offer while the pick is not known.
+        if !kind.is_empty() {
+            fields.push(Field::line("args", "Other launch arguments", join_args(&typed)).placeholder("--add-dir /path").hint("Quote an argument that has a space."));
+        }
         if !repo.is_empty() && !kind.is_empty() {
             fields.push(Field::switch("remember", format!("Use these for every {} agent in {}", cli_name(&kind), repo_name(repo)), more.remember));
         }
@@ -150,7 +149,8 @@ impl Shell {
             fields.push(Field::pick("host", "Runs on", names).at(more.host.clone()));
         }
 
-        let form = FormSpec { title: "More options".into(), about: "", verb: "Done", fields };
+        let title = if kind.is_empty() { "More options".to_owned() } else { format!("More options for {}", cli_name(&kind)) };
+        let form = FormSpec { title, about: "", verb: "Done", fields };
         let save = move |v: &kit::Values| {
             let Some(mut args) = split_args(&v.text("args")) else { return Err("A quote is not closed.".into()) };
             args.splice(0..0, flags.iter().filter(|f| v.on(f.0)).map(|f| f.0.to_owned()));

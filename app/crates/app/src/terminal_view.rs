@@ -396,9 +396,18 @@ impl TerminalPane {
                     "" => " ".to_owned(),
                     text => text.to_owned(),
                 });
-                let shown = if style.invisible || grapheme.is_empty() { " " } else { grapheme.as_str() };
+                // The bundled font's "❯", the usual prompt sign, is so thin and tall that it reads as a ")": drawn as a
+                // bold ">". What is copied stays the program's own character.
+                let prompt = grapheme == "❯";
+                let shown = if style.invisible || grapheme.is_empty() {
+                    " "
+                } else if prompt {
+                    ">"
+                } else {
+                    grapheme.as_str()
+                };
                 let mut of = base.clone();
-                if style.bold {
+                if style.bold || prompt {
                     of.weight = FontWeight::BOLD;
                 }
                 if style.italic {

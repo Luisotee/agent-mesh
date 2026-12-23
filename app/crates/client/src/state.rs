@@ -12,8 +12,8 @@ use crate::lists::Lists;
 use crate::proto::event::Payload;
 use crate::proto::subscribe_events_response::Frame;
 use crate::proto::{
-    Account, Agent, AgentPullRequests, AgentState, AgentWait, AgentWaitRow, Device, Event, GetUsageResponse, HelloResponse, Message, PendingPermission, Profile, QueuedPrompt, Run, RunDecision,
-    RunStatus, Setting, Shell, ShellChange, UserNotice, Waiting,
+    Account, ActorClass, Agent, AgentPullRequests, AgentState, AgentWait, AgentWaitRow, Device, Event, GetUsageResponse, HelloResponse, Message, PendingPermission, Profile, QueuedPrompt, Run,
+    RunDecision, RunStatus, Setting, SettingChanged, Shell, ShellChange, UserNotice, Waiting,
 };
 use crate::usage::Usage;
 
@@ -21,8 +21,17 @@ use crate::usage::Usage;
 pub type Map<T> = Arc<BTreeMap<String, Arc<T>>>;
 
 const MAX_ACTIVITY: usize = 200;
+const MAX_CHANGES: usize = 100;
 const MAX_LOG: usize = 200;
 const MAX_DECISIONS: usize = 20;
+
+/// A setting the user or the Operator changed, as the host's log has it.
+#[derive(Clone, Debug)]
+pub struct Change {
+    pub seq: i64,
+    pub at: Option<Timestamp>,
+    pub set: SettingChanged,
+}
 
 /// The connection to a host.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -139,9 +148,15 @@ pub struct HostState {
     pub shells: Option<Arc<Vec<Shell>>>,
     /// What each plan has left, and the models held at a limit; `None` until the first reading, which can take a while.
     pub usage: Option<Arc<Usage>>,
+    /// When `usage` was read, while it is still the one this device kept from an earlier start.
+    pub usage_old: Option<SystemTime>,
     /// Counts the snapshots: after a resync, a view that read something itself reads it again.
     pub snapshots: u64,
-    /// What the host told the user while the app was connected, oldest first.
+    /// The setup runs, closed ones too: a snapshot lists only the open runs.
+    pub(crate) setup_runs: BTreeSet<String>,
+    /// The settings the user or the Operator changed, oldest first.
+    pub changes: Arc<VecDeque<Change>>,
+    /// What the host told the user, oldest first: what its log held when the app connected, then what came since.
     pub activity: Arc<VecDeque<Activity>>,
     /// The connection's log, oldest first.
     pub log: Arc<VecDeque<LogLine>>,
@@ -328,30 +343,21 @@ impl HostState {
                     m.delivered_at = e.time.or(m.delivered_at);
                 }
             }),
-            // A later notice with the same tag replaces the earlier one.
-            Payload::UserNotice(p) => {
-                if !p.tag.is_empty() {
-                    Arc::make_mut(&mut self.activity).retain(|a| a.notice.tag != p.tag);
-                }
-                self.add_activity(e.seq, e.time, p.clone());
+            Payload::UserNotice(_) | Payload::PermissionChanged(_) => self.add_activity(e),
+            Payload::SettingChanged(p) => {
+                self.add_change(e);
+                edit(&mut self.settings, &p.key, |s| {
+                    // The event carries the effective value now; a reset means the default applies again.
+                    if p.value.is_some() {
+                        s.value.clone_from(&p.value);
+                    } else if p.to_default {
+                        s.value.clone_from(&s.default);
+                    }
+                    s.is_set = !p.to_default;
+                    s.updated_by = e.actor.clone().or(s.updated_by.take());
+                    s.updated_at = e.time.or(s.updated_at);
+                });
             }
-            // Nothing waits on a refusal, so it is only a line of what happened.
-            Payload::PermissionChanged(p) if p.state == "refused" => {
-                let notice =
-                    UserNotice { kind: p.state.clone(), title: format!("{} was refused {}", p.agent_name, p.tool), body: p.summary.clone(), agent_id: e.agent_id.clone(), ..Default::default() };
-                self.add_activity(e.seq, e.time, notice);
-            }
-            Payload::SettingChanged(p) => edit(&mut self.settings, &p.key, |s| {
-                // The event carries the effective value now; a reset means the default applies again.
-                if p.value.is_some() {
-                    s.value.clone_from(&p.value);
-                } else if p.to_default {
-                    s.value.clone_from(&s.default);
-                }
-                s.is_set = !p.to_default;
-                s.updated_by = e.actor.clone().or(s.updated_by.take());
-                s.updated_at = e.time.or(s.updated_at);
-            }),
             Payload::PullRequestChanged(p) => {
                 if let Some(pr) = &p.pull_request {
                     let mut own = self.pull_requests.get(&pr.agent_id).map(|a| (**a).clone()).unwrap_or_else(|| AgentPullRequests { agent_id: pr.agent_id.clone(), ..Default::default() });
@@ -402,11 +408,74 @@ impl HostState {
         }
     }
 
-    fn add_activity(&mut self, seq: i64, at: Option<Timestamp>, notice: UserNotice) {
+    /// Keeps an event that is news to the user.
+    fn add_activity(&mut self, e: &Event) {
+        let notice = match &e.payload {
+            Some(Payload::UserNotice(p)) => p.clone(),
+            // Nothing waits on a refusal, so it is only a line of what happened.
+            Some(Payload::PermissionChanged(p)) if p.state == "refused" => {
+                UserNotice { kind: p.state.clone(), title: format!("{} was refused {}", p.agent_name, p.tool), body: p.summary.clone(), agent_id: e.agent_id.clone(), ..Default::default() }
+            }
+            _ => return,
+        };
+        self.push_activity(Activity { seq: e.seq, at: e.time, notice });
+    }
+
+    /// A later notice with the same tag replaces the earlier one.
+    fn push_activity(&mut self, a: Activity) {
         let list = Arc::make_mut(&mut self.activity);
-        list.push_back(Activity { seq, at, notice });
+        if !a.notice.tag.is_empty() {
+            list.retain(|had| had.notice.tag != a.notice.tag);
+        }
+        list.push_back(a);
         if list.len() > MAX_ACTIVITY {
             list.pop_front();
+        }
+    }
+
+    /// Keeps a change of the user's own or of the Operator's: what other agents and the daemon set is their business.
+    fn add_change(&mut self, e: &Event) {
+        let Some(Payload::SettingChanged(set)) = &e.payload else { return };
+        let operator = |run: &str| self.setup_runs.contains(run) || self.runs.get(run).is_some_and(|r| r.setup);
+        let theirs = e.actor.as_ref().is_some_and(|a| a.class() == ActorClass::Device || (a.class() == ActorClass::Root && operator(&a.run_id)));
+        if theirs {
+            self.push_change(Change { seq: e.seq, at: e.time, set: set.clone() });
+        }
+    }
+
+    fn push_change(&mut self, c: Change) {
+        let list = Arc::make_mut(&mut self.changes);
+        list.push_back(c);
+        if list.len() > MAX_CHANGES {
+            list.pop_front();
+        }
+    }
+
+    /// Puts the changes the host's log held among those heard since: a short read takes nothing away.
+    pub(crate) fn add_changes(&mut self, events: &[Event]) {
+        let had = std::mem::take(&mut self.changes);
+        for e in events {
+            self.add_change(e);
+        }
+        let mut all: Vec<Change> = std::mem::take(&mut self.changes).iter().chain(had.iter()).cloned().collect();
+        all.sort_by_key(|c| c.seq);
+        all.dedup_by_key(|c| c.seq);
+        for c in all {
+            self.push_change(c);
+        }
+    }
+
+    /// The same for what it told the user.
+    pub(crate) fn add_history(&mut self, events: &[Event]) {
+        let had = std::mem::take(&mut self.activity);
+        for e in events {
+            self.add_activity(e);
+        }
+        let mut all: Vec<Activity> = std::mem::take(&mut self.activity).iter().chain(had.iter()).cloned().collect();
+        all.sort_by_key(|a| a.seq);
+        all.dedup_by_key(|a| a.seq);
+        for a in all {
+            self.push_activity(a);
         }
     }
 
@@ -482,6 +551,7 @@ impl HostState {
     }
 
     pub(crate) fn set_usage(&mut self, answer: GetUsageResponse) {
+        self.usage_old = None;
         if self.usage.as_ref().is_none_or(|u| u.response != answer) {
             self.usage = Some(Arc::new(Usage::of(answer)));
         }

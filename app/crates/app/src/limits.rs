@@ -13,6 +13,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::look;
+use crate::pages::kit;
 use crate::parts;
 use crate::shell::Shell;
 use crate::theme::Rail;
@@ -57,7 +58,13 @@ fn short(span: Span) -> &'static str {
 fn summary(q: &Quota, rail: &Rail) -> Div {
     let rings = q.bars().into_iter().map(|w| ((w.used / 100.) as f32, color(w, q.vendor, rail))).collect();
     let worst = q.worst().map(|w| (format!("{} {:.0}%", short(w.span), w.used), warning(w, rail).unwrap_or(rail.muted)));
-    h_flex().gap(px(7.)).items_center().px(px(8.)).child(parts::usage_rings(28., rings, rail.track)).child(
+    let rings = div()
+        .relative()
+        .size(px(30.))
+        .flex_none()
+        .child(parts::usage_rings(30., rings, rail.track))
+        .child(div().absolute().inset_0().flex().items_center().justify_center().child(parts::vendor_mark(mark(q.vendor), 9.)));
+    h_flex().gap(px(7.)).items_center().px(px(8.)).child(rings).child(
         v_flex()
             .items_start()
             .line_height(px(14.))
@@ -123,7 +130,8 @@ fn cell() -> Div {
 
 fn limits_table(me: &Entity<Shell>, cx: &mut App) -> AnyElement {
     let rail = Rail::of(cx);
-    let Some(usage) = me.read(cx).state().usage.clone() else {
+    let state = me.read(cx).state();
+    let (Some(usage), old) = (state.usage.clone(), state.usage_old) else {
         return div().into_any_element();
     };
     let head = h_flex().text_size(px(12.)).text_color(rail.muted).child(div().flex_1()).children(SPANS.map(|(_, name)| cell().child(name)));
@@ -161,6 +169,10 @@ fn limits_table(me: &Entity<Shell>, cx: &mut App) -> AnyElement {
                 }))
         }))
         .when(!usage.holds.is_empty(), |el| el.child(held(me, &usage, &rail, cx)))
+        .children(old.map(|at| {
+            let minutes = at.elapsed().map_or(0, |d| i64::try_from(d.as_secs() / 60).unwrap_or(0));
+            div().text_size(px(11.5)).text_color(rail.muted).child(format!("Read {}", kit::minutes_ago(minutes)))
+        }))
         .into_any_element()
 }
 

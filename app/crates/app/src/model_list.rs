@@ -208,6 +208,11 @@ enum Row {
     Off(usize),
 }
 
+/// How many models the list has to offer.
+pub(crate) fn model_count(state: &HostState, clis: &[agent_mesh_client::proto::CliModels], kind: &str, model: &str) -> usize {
+    sources(state, clis, kind, model).iter().map(|s| s.models.len()).sum()
+}
+
 pub(crate) fn model_list(me: &Entity<Shell>, target: &Target, cx: &mut App) -> AnyElement {
     let this = me.read(cx);
     let rail = Rail::of(cx);

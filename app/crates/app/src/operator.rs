@@ -1,23 +1,115 @@
 //! The Operator: the agent without a project, which sets things up. Until one runs, its page
 //! offers what it does and starts it with the first message.
 
-use agent_mesh_client::proto::{PromptAgentRequest, StartSetupRequest};
+use agent_mesh_client::HostState;
+use agent_mesh_client::changes::said;
+use agent_mesh_client::proto::{PromptAgentRequest, ResetSettingRequest, SetSettingRequest, SettingChanged, StartSetupRequest};
+use agent_mesh_client::words::short_time;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Textarea, TextareaState};
 use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::chat_view::COLUMN;
 use crate::composer::frame;
 use crate::pages::Screen;
 use crate::pages::kit;
-use crate::parts::{self, Avatar};
+use crate::parts::{self, Avatar, Tip as _};
 use crate::shell::Shell;
 use crate::theme::Rail;
 use crate::welcome;
 
 const ACTIONS: [(&str, &str, IconName); 3] =
     [("import", "Import a project", IconName::FolderPlus), ("setting", "Change a setting", IconName::SlidersHorizontal), ("account", "Add an account", IconName::UserPlus)];
+
+/// How many changes the panel lists.
+const CHANGES: usize = 40;
+
+/// A line of the Operator's "Changes": what, when (ms), and the setting to put back to undo it.
+struct Entry {
+    text: String,
+    /// What it was and what it is, in full.
+    full: Option<String>,
+    at: i64,
+    undo: Option<SettingChanged>,
+}
+
+/// The changes, the latest first: settings from the host's log, and the accounts added. Only the latest change can be
+/// undone, and only while the setting still is what it made it.
+fn entries(state: &HostState) -> Vec<Entry> {
+    let at = |t: Option<agent_mesh_client::Timestamp>| t.map_or(0, |t| t.seconds * 1000 + i64::from(t.nanos) / 1_000_000);
+    let settings = state.changes.iter().filter_map(|c| {
+        let (text, full) = said(state, &c.set)?;
+        Some(Entry { text, full: Some(full), at: at(c.at), undo: Some(c.set.clone()) })
+    });
+    let accounts =
+        state.accounts.iter().filter(|a| a.id != "default").filter_map(|a| Some(Entry { text: format!("Added the account {}", a.name), full: None, at: at(Some(a.created_at?)), undo: None }));
+    let mut out: Vec<Entry> = settings.chain(accounts).collect();
+    out.sort_by_key(|e| std::cmp::Reverse(e.at));
+    out.truncate(CHANGES);
+    for (i, e) in out.iter_mut().enumerate() {
+        e.undo = e.undo.take().filter(|u| i == 0 && u.previous.is_some() && state.settings.get(&u.key).is_some_and(|s| s.value == u.value));
+    }
+    out
+}
+
+impl Shell {
+    /// The Operator's side panel: what it and the user changed on this host.
+    pub(crate) fn render_changes(&self, cx: &mut Context<Self>) -> AnyElement {
+        let rail = Rail::of(cx);
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0)) + self.state().clock_skew_ms;
+        let list = entries(self.state());
+        let none = list.is_empty().then(|| div().px(px(10.)).text_size(px(13.5)).text_color(rail.muted).child("What you or the Operator change shows here"));
+        v_flex()
+            .size_full()
+            .min_h_0()
+            .gap(px(10.))
+            .child(div().px(px(10.)).text_size(px(26.)).line_height(px(29.)).font_weight(FontWeight(750.)).child("Operator"))
+            .child(div().px(px(10.)).text_size(px(13.5)).font_weight(FontWeight::BOLD).text_color(rail.muted).child("Changes"))
+            .children(none)
+            .child(v_flex().id("changes").flex_1().min_h_0().gap(px(12.)).overflow_y_scroll().children(list.into_iter().enumerate().map(|(i, e)| {
+                let when = if now - e.at < 120_000 { "Now".to_owned() } else { short_time(e.at) };
+                let undo = e.undo.map(|u| {
+                    parts::plain("undo-change", 10., Some(rail.soft), cx)
+                        .accessibility_label("Undo")
+                        .on_click(cx.listener(move |this, _, window, cx| this.undo_change(&u, window, cx)))
+                        .child(h_flex().gap(px(6.)).items_center().px(px(10.)).h(px(30.)).text_size(px(13.5)).child(parts::icon(IconName::Undo2, 14.)).child("Undo"))
+                });
+                h_flex()
+                    .flex_none()
+                    .items_start()
+                    .gap(px(8.))
+                    .px(px(10.))
+                    .child(
+                        v_flex()
+                            .id(("change", i))
+                            .flex_1()
+                            .min_w_0()
+                            .when_some(e.full, |el, full| el.tip(full))
+                            .child(div().text_size(px(14.)).font_weight(FontWeight::BOLD).child(e.text))
+                            .child(div().text_size(px(12.5)).text_color(rail.muted).child(when)),
+                    )
+                    .children(undo)
+            })))
+            .into_any_element()
+    }
+
+    fn undo_change(&mut self, change: &SettingChanged, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(slot) = self.slot() else { return };
+        let (api, key) = (slot.host.api(), change.key.clone());
+        let was = change.previous.clone();
+        let default = slot.state.settings.get(&key).and_then(|s| s.default.clone());
+        // Back to the default is a reset, so that the setting follows a later default again.
+        if was == default {
+            let call = api.reset_setting(ResetSettingRequest { key, ..Default::default() });
+            self.run_call(call, window, cx);
+        } else {
+            let call = api.set_setting(SetSettingRequest { key, value: was, ..Default::default() });
+            self.run_call(call, window, cx);
+        }
+    }
+}
 
 impl Shell {
     /// Starts the operator, or finds it running, and gives it `text`.
