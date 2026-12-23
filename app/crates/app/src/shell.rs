@@ -10,7 +10,8 @@ use agent_mesh_client::prompts::{Answers, Form};
 use agent_mesh_client::proto::CliModels;
 use agent_mesh_client::{Client, Host, HostState};
 use gpui_kit::component::ActiveTheme as _;
-use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::command::CommandState;
+use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 
@@ -120,6 +121,13 @@ pub struct Shell {
     /// What the next new agent starts with beyond its first message.
     pub(crate) more: More,
     pub(crate) find: Option<Find>,
+    /// The message box drawn now, and the one last given the focus.
+    pub(crate) box_now: Option<Entity<TextareaState>>,
+    pub(crate) box_focused: Option<EntityId>,
+    /// Why the last send from a box failed, by its draft's key.
+    pub(crate) failed: HashMap<String, String>,
+    /// The command palette while it was last open.
+    pub(crate) palette: Option<Entity<CommandState>>,
     /// Narrows the list of all projects.
     pub(crate) filter: Entity<InputState>,
     _filtered: Subscription,
@@ -170,6 +178,10 @@ impl Shell {
             hidden: client.store().get(projects::HIDDEN).unwrap_or_default(),
             more: More::default(),
             find: None,
+            box_now: None,
+            box_focused: None,
+            failed: HashMap::new(),
+            palette: None,
             filter,
             _filtered: filtered,
         };
@@ -390,6 +402,7 @@ impl Render for Shell {
         let tone = self.tone();
         let banner = self.render_unreachable(cx);
         let card = if !matches!(self.nav.page, Page::Screen(_)) && (self.hosts.is_empty() || self.local.open) { self.render_first(window, cx) } else { self.render_card(window, cx) };
+        self.focus_new_box(window, cx);
         self.with_shortcuts(v_flex().id("shell"), cx)
             .size_full()
             .bg(rail.bg)

@@ -2,7 +2,7 @@
 //! draft.
 
 use agent_mesh_client::launch::{attachment_line, attachments_refused};
-use agent_mesh_client::proto::InterruptAgentRequest;
+use agent_mesh_client::proto::{AgentState, InterruptAgentRequest};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{InputEvent, Textarea, TextareaState};
@@ -12,6 +12,7 @@ use gpui_kit::*;
 
 use crate::chat_view::COLUMN;
 use crate::look;
+use crate::pages::kit;
 use crate::parts;
 use crate::picker::Target;
 use crate::shell::{Page, Shell};
@@ -67,8 +68,54 @@ impl Shell {
         input
     }
 
-    /// Sends the draft; a refusal puts it back. `now` goes ahead of the running turn.
-    fn send_draft(&mut self, input: &Entity<TextareaState>, now: bool, window: &mut Window, cx: &mut Context<Self>) {
+    /// Gives a message box the focus when it comes to be shown: typing is the first thing done there.
+    pub(crate) fn focus_new_box(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let input = self.box_now.take();
+        let id = input.as_ref().map(Entity::entity_id);
+        // A dialog keeps the focus it has; the box gets it once the dialog is gone.
+        if id == self.box_focused || window.has_active_dialog(cx) {
+            return;
+        }
+        self.box_focused = id;
+        if let Some(input) = input {
+            window.defer(cx, move |window, cx| input.update(cx, |input, cx| input.focus(window, cx)));
+        }
+    }
+
+    /// Why the last send from `key`'s box failed, under the box until it is closed or sent again.
+    pub(crate) fn render_failed(&self, key: &str, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let why = self.failed.get(key)?.clone();
+        let key = key.to_owned();
+        Some(
+            h_flex()
+                .w_full()
+                .items_start()
+                .gap(px(8.))
+                .px(px(6.))
+                .pt(px(6.))
+                .text_color(Rail::of(cx).needtx)
+                .child(parts::icon(IconName::TriangleAlert, 16.).mt(px(6.)))
+                .child(div().flex_1().min_w_0().pt(px(4.)).child(why))
+                .child(tool("close-failed", IconName::X, "Close the error", cx).on_click(cx.listener(move |this, _, _, cx| {
+                    this.failed.remove(&key);
+                    cx.notify();
+                })))
+                .into_any_element(),
+        )
+    }
+
+    /// Whether this Enter sends ahead of the running turn: `app.send_now` names the CLIs for which plain Enter does, and
+    /// `other` (Ctrl+Enter) is the opposite.
+    fn sends_now(&self, agent: &str, other: bool) -> bool {
+        let state = self.state();
+        let Some(agent) = state.agents.get(agent) else { return false };
+        let can = matches!(agent.state(), AgentState::Working | AgentState::Unknown) && agent.kind != "copilot" && agent.adopted_pid <= 0;
+        let listed = state.setting("app.send_now").and_then(|v| v.as_array().map(|kinds| kinds.iter().any(|k| k.as_str() == Some(&agent.kind))));
+        can && listed.unwrap_or_default() != other
+    }
+
+    /// Sends the draft; a refusal puts it back. `other` is Ctrl+Enter.
+    fn send_draft(&mut self, input: &Entity<TextareaState>, other: bool, window: &mut Window, cx: &mut Context<Self>) {
         let text = input.read(cx).value().trim().to_owned();
         let Some(open) = &self.open_chat else { return };
         if text.is_empty() {
@@ -77,14 +124,17 @@ impl Shell {
         if self.opens_dialog(&open.agent, &text) {
             self.nav.terminal = true;
         }
-        let call = open.chat.send(&text, now);
+        let agent = open.agent.clone();
+        let call = open.chat.send(&text, self.sends_now(&agent, other));
+        self.failed.remove(&agent);
         input.update(cx, |input, cx| input.set_value("", window, cx));
         let input = input.clone();
-        cx.spawn_in(window, async move |_, cx| {
+        cx.spawn_in(window, async move |this, cx| {
             if let Err(e) = call.await {
-                let _ = cx.update(|window, cx| {
+                let _ = this.update_in(cx, |this, window, cx| {
                     input.update(cx, |input, cx| input.set_value(text, window, cx));
-                    window.push_notification(e.message, cx);
+                    this.failed.insert(agent, format!("Not sent: {}", kit::reason(&e.message)));
+                    cx.notify();
                 });
             }
         })
@@ -95,7 +145,15 @@ impl Shell {
     fn attach(&mut self, agent: String, input: Entity<TextareaState>, window: &mut Window, cx: &mut Context<Self>) {
         let paths = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: true, prompt: Some("Attach".into()) });
         cx.spawn_in(window, async move |this, cx| {
-            let Ok(Ok(Some(paths))) = paths.await else { return };
+            let paths = match paths.await {
+                Ok(Ok(Some(paths))) => paths,
+                // Closed without a choice.
+                Ok(Ok(None)) | Err(_) => return,
+                Ok(Err(e)) => {
+                    let _ = cx.update(|window, cx| window.push_notification(kit::failed(&format!("No file dialog can open here: {e}")), cx));
+                    return;
+                }
+            };
             for path in paths {
                 let Ok(Some(call)) = this.update(cx, |this, _| this.slot().map(|s| s.host.attach_file(&agent, path))) else { return };
                 let answer = call.await;
@@ -105,7 +163,7 @@ impl Shell {
                         let gap = if text.is_empty() || text.ends_with('\n') { "" } else { "\n" };
                         input.set_value(format!("{text}{gap}{}\n", attachment_line(&at)), window, cx);
                     }),
-                    Err(e) => window.push_notification(e.message, cx),
+                    Err(e) => window.push_notification(kit::failed(&e.message), cx),
                 });
             }
         })
@@ -161,14 +219,8 @@ impl Shell {
             );
         let row = h_flex().w_full().flex_wrap().items_center().gap(px(2.)).child(model).children(effort).children(run).child(tools);
         let text = Textarea::new(&input).appearance(false).text_size(px(15.)).into_any_element();
-        h_flex()
-            .flex_none()
-            .w_full()
-            .justify_center()
-            .px(px(28.))
-            .pb(px(16.))
-            .pt(px(6.))
-            .child(self.with_composer_keys(Some(&agent.id), &input, frame(cx), [text, row.into_any_element()], window, cx).max_w(px(COLUMN)))
-            .into_any_element()
+        let boxed = self.with_composer_keys(Some(&agent.id), &input, frame(cx), [text, row.into_any_element()], window, cx);
+        let failed = self.render_failed(&agent.id, cx);
+        h_flex().flex_none().w_full().justify_center().px(px(28.)).pb(px(16.)).pt(px(6.)).child(v_flex().w_full().max_w(px(COLUMN)).child(boxed).children(failed)).into_any_element()
     }
 }

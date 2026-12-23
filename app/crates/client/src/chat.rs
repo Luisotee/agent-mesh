@@ -28,6 +28,8 @@ const HELD_MAX: usize = 600;
 const HELD_KEEP: usize = 400;
 /// A prompt the record never shows (it went nowhere) stops showing as on its way.
 const SENDING_FOR: Duration = Duration::from_secs(30);
+/// What the host types to the setup agent it starts (`daemon/internal/daemon/setup.go`, `setupTask`).
+const SETUP_SEED: &str = "Start the first-run setup with the user: follow SETUP.md.";
 
 /// What a chat shows now.
 #[derive(Clone, Debug, Default)]
@@ -744,6 +746,8 @@ fn blocks<'a>(entries: impl Iterator<Item = &'a TranscriptEntry>) -> Vec<Item> {
                 }
                 continue;
             }
+            // The host's own first line to the setup agent: the user did not say it.
+            TranscriptKind::User if e.text.trim() == SETUP_SEED => continue,
             TranscriptKind::User => ItemKind::User(e.clone()),
             TranscriptKind::Assistant => ItemKind::Assistant(e.clone()),
             TranscriptKind::Mesh => {

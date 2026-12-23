@@ -1,8 +1,12 @@
 //! What waits on the user now, then what happened since the app connected: the notices the host makes, each leading to
 //! its agent.
 
+use std::collections::{HashMap, HashSet};
+
 use agent_mesh_client::lists::Stage;
+use agent_mesh_client::proto::{Agent, ReadTranscriptRequest, TranscriptKind};
 use agent_mesh_client::state::Activity;
+use agent_mesh_client::{HostState, words};
 use gpui_kit::assets::IconName;
 use gpui_kit::*;
 
@@ -16,12 +20,41 @@ const SHOWN: usize = 100;
 
 pub struct View {
     ctx: Ctx,
+    /// The first line of each agent's last answer, by agent: the notice of an ended turn has no text of its own.
+    answers: HashMap<String, (i64, String)>,
 }
 
 impl View {
     pub fn new(ctx: Ctx, _: &mut Window, cx: &mut Context<Self>) -> Self {
         ctx.follow(cx);
-        Self { ctx }
+        Self { ctx, answers: HashMap::new() }
+    }
+
+    /// Reads the last answer of each agent whose newest "answered" notice has no text, once per notice. An older
+    /// notice of the same agent stays bare: what it answered with is no longer the last thing said.
+    fn read_answers(&mut self, cx: &mut Context<Self>) {
+        let Some(host) = self.ctx.host.clone() else { return };
+        let state = self.ctx.state();
+        let mut seen = HashSet::new();
+        for a in state.activity.iter().rev().take(SHOWN) {
+            let n = &a.notice;
+            if n.kind != "answered" || !n.body.is_empty() || !seen.insert(n.agent_id.clone()) || self.answers.get(&n.agent_id).is_some_and(|(seq, _)| *seq >= a.seq) {
+                continue;
+            }
+            let (agent, seq) = (n.agent_id.clone(), a.seq);
+            self.answers.insert(agent.clone(), (seq, String::new()));
+            let call = host.api().read_transcript(ReadTranscriptRequest { agent: agent.clone(), backward: true, max_bytes: 65_536, ..Default::default() });
+            cx.spawn(async move |this, cx| {
+                let Ok(answer) = call.await else { return };
+                let Some(last) = answer.entries.iter().rev().find(|e| e.kind() == TranscriptKind::Assistant) else { return };
+                let line = words::first_line(&last.text);
+                let _ = this.update(cx, |this, cx| {
+                    this.answers.insert(agent, (seq, line));
+                    cx.notify();
+                });
+            })
+            .detach();
+        }
     }
 
     /// A button that opens the conversation of an agent, when the host still has it.
@@ -50,13 +83,28 @@ impl View {
             "question" | "plan" | "permission" | "needs" => IconName::MessageSquare,
             _ => IconName::Bell,
         };
-        let mut row = Row::new(icon, n.title.clone(), cx).line(n.body.chars().take(160).collect::<String>());
-        if n.for_user {
-            row = row.chip(kit::tinted("for you", rail.needtx, cx));
+        let state = self.ctx.state();
+        let agent = state.agents.get(&n.agent_id);
+        // The host names an agent by its id: here it goes by its title, with its project.
+        let title = agent.map_or_else(|| n.title.clone(), |a| n.title.replacen(&a.name, &titled(&state, a), 1));
+        let body = match self.answers.get(&n.agent_id) {
+            Some((seq, line)) if *seq == a.seq && n.body.is_empty() => line.clone(),
+            _ => n.body.chars().take(160).collect(),
+        };
+        let line = [agent.map(|a| words::repo_name(&a.repo).to_owned()).unwrap_or_default(), body].into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" · ");
+        let mut row = Row::new(icon, title, cx).line(line);
+        if state.lists.waiting.iter().any(|w| w.agent.id == n.agent_id) && matches!(n.kind.as_str(), "question" | "plan" | "permission" | "needs") {
+            row = row.chip(kit::tinted("waiting for you", rail.needtx, cx));
         }
         row = row.chip(kit::chip(kit::ago(a.at, &self.ctx), cx));
         row.actions(self.open(SharedString::from(format!("notice-{}", a.seq)), &n.agent_id, cx)).build(cx)
     }
+}
+
+/// What an agent is called on a screen: its title, its run's when it leads one, else its short name.
+fn titled(state: &HostState, agent: &Agent) -> String {
+    let run = state.runs.get(&agent.run_id).filter(|r| agent.title.is_empty() && agent.parent_id.is_empty() && !r.title.is_empty());
+    run.map_or_else(|| words::short_name(agent), |r| r.title.clone())
 }
 
 impl Render for View {
@@ -64,6 +112,7 @@ impl Render for View {
         if let Some(body) = unavailable(&self.ctx, cx) {
             return page(Screen::Activity, [], body, cx);
         }
+        self.read_answers(cx);
         let state = self.ctx.state();
         if !state.synced {
             return page(Screen::Activity, [], loading(), cx);
@@ -82,10 +131,8 @@ impl Render for View {
             .filter_map(|id| state.agents.get(id))
             .map(|agent| {
                 let mark = parts::icon(IconName::Hand, 18.).text_color(Rail::of(cx).need).into_any_element();
-                let who = agent_mesh_client::words::short_name(agent);
-                let title = state.runs.get(&agent.run_id).map(|r| r.title.clone()).filter(|t| !t.is_empty()).unwrap_or_else(|| who.clone());
                 let note = state.lists.agents.get(&agent.id).map(|v| v.note.clone()).unwrap_or_default();
-                let row = Row::with(mark, title).line(format!("{who} · {note}"));
+                let row = Row::with(mark, titled(&state, agent)).line(format!("{} · {note}", words::repo_name(&agent.repo)));
                 row.actions(self.open(SharedString::from(format!("waiting-{}", agent.id)), &agent.id, cx)).build(cx)
             })
             .collect();

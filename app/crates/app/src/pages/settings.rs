@@ -27,6 +27,8 @@ use crate::theme::{self, Rail};
 const NOT_HERE: [&str; 2] = ["app.dock.new_agents", "app.tray.close_to_tray"];
 /// The entry beside the schema's groups.
 const LOCAL: &str = "Local models";
+/// The palette's second shortcut: the same thing as `app.keys.palette`, so it has no row of its own.
+const PALETTE_TOO: &str = "app.keys.search";
 
 /// The settings that are one CLI's copy of another end in its id.
 const CLI_IDS: [&str; 8] = ["claude", "agy", "opencode", "opencode-go", "copilot", "codex", "cursor", "grok"];
@@ -172,11 +174,11 @@ impl View {
                     let next: Vec<String> = if has { on.iter().filter(|c| *c != choice).cloned().collect() } else { on.iter().cloned().chain([choice.clone()]).collect() };
                     let key = key.clone();
                     parts::plain(SharedString::from(format!("many-{key}-{choice}")), 8., Some(if has { rail.accent } else { rail.soft }), cx)
-                        .accessibility_label(SharedString::from(format!("{name}: {choice}")))
+                        .accessibility_label(SharedString::from(format!("{name}: {}", word(choice))))
                         .on_click(cx.listener(move |this, _, window, cx| this.set(&key, &json!(next), window, cx)))
-                        .child(div().px(px(10.)).py(px(4.)).text_size(px(13.5)).text_color(if has { rail.bg } else { rail.fg }).child(choice.clone()))
+                        .child(div().px(px(10.)).py(px(4.)).text_size(px(13.5)).text_color(if has { rail.bg } else { rail.fg }).child(word(choice)))
                 });
-                h_flex().max_w(px(340.)).flex_wrap().justify_end().gap(px(4.)).children(buttons).into_any_element()
+                h_flex().flex_wrap().gap(px(4.)).children(buttons).into_any_element()
             }
             Control::Shortcut { .. } => {
                 let recording = self.recording.as_deref() == Some(key.as_str());
@@ -258,8 +260,18 @@ impl View {
                 })))
             })
             .children(more)
-            .child(div().flex_none().ml_auto().child(control))
+            .children((s.key == "app.keys.palette").then(|| self.second_key(cx)).flatten())
+            // Choices that don't fit beside the name start at the left under it.
+            .child(div().flex_none().max_w_full().when(!matches!(Control::of(s), Control::Many(_)), |el| el.ml_auto()).child(control))
             .into_any_element()
+    }
+
+    /// The palette's second shortcut, shown in its row: two settings for one thing.
+    fn second_key(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let s = self.ctx.state().settings.get(PALETTE_TOO)?.clone();
+        let reset =
+            s.is_set.then(|| kit::icon_button("reset-palette-too", IconName::Undo2, "Reset the second shortcut", cx).on_click(cx.listener(|this, _, window, cx| this.reset(PALETTE_TOO, window, cx))));
+        Some(h_flex().ml_auto().gap(px(6.)).children(reset).child(self.control(&s, cx)).into_any_element())
     }
 
     /// The rows of one item: the setting, then its copy for each CLI when opened.
@@ -290,7 +302,7 @@ impl View {
     /// A section's everyday rows, cut into its small groups.
     fn topics(&self, name: &str, shown: &[Arc<Setting>], extra: Option<AnyElement>, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let topic = |key: &str| TOPICS.iter().position(|(_, starts)| starts.iter().any(|p| key.starts_with(p) || p.strip_suffix('.') == Some(key)));
-        let listed = shown.iter().filter(|s| s.key != "app.theme" && !PER_PROJECT.contains(&s.key.as_str()));
+        let listed = shown.iter().filter(|s| s.key != "app.theme" && s.key != PALETTE_TOO && !PER_PROJECT.contains(&s.key.as_str()));
         let mut groups: Vec<(Option<usize>, Vec<Item>)> = Vec::new();
         for item in items(listed) {
             let at = topic(&item.key);
@@ -570,10 +582,16 @@ impl Render for View {
         if body.is_empty() {
             body.push(empty(IconName::Search, "No setting matches", cx).h(px(240.)).into_any_element());
         }
-        let detail = div().size_full().pt(px(2.)).child(kit::column(body));
+        // An id of its own for each group, so one opened after another starts at its top.
+        let detail = div().id(SharedString::from(format!("detail-{at}"))).size_full().pt(px(2.)).child(kit::column(body));
         let content = div().size_full().track_focus(&self.focus).capture_key_down(cx.listener(Self::key_down)).bg(transparent_black()).text_color(rail.fg).child(kit::beside(list, detail, cx));
         page(Screen::Settings, [], content, cx)
     }
+}
+
+/// A choice as a word for a person: a CLI by its name, anything else with a capital and spaces.
+fn word(choice: &str) -> String {
+    if CLI_IDS.contains(&choice) { cli_name(choice).to_owned() } else { kit::said(&choice.replace(['_', '-'], " ")) }
 }
 
 fn icon_of(group: &str) -> IconName {

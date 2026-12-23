@@ -30,8 +30,8 @@ impl Shell {
                 .child(
                     parts::plain("search", 10., None, cx)
                         .on_click(cx.listener(|this, _, window, cx| this.open_palette(window, cx)))
-                        .accessibility_label("Find")
-                        .tooltip("Find (Ctrl+K)")
+                        .accessibility_label("Command palette")
+                        .tooltip("Command palette (Ctrl+K)")
                         .size(px(34.))
                         .child(parts::icon(IconName::Search, 18.).text_color(rail.muted)),
                 )

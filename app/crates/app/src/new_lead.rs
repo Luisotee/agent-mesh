@@ -8,6 +8,7 @@ use gpui_kit::*;
 
 use crate::composer::{frame, new_lead_key};
 use crate::look::{self, Entry};
+use crate::pages::kit;
 use crate::parts;
 use crate::picker::{Draft, Target};
 use crate::projects::folder;
@@ -75,6 +76,8 @@ impl Shell {
         let Some(slot) = self.hosts.iter().find(|s| s.host.id() == host) else { return };
         let call = slot.host.start(new);
         let target = worker.clone().map_or(Target::New, Target::Worker);
+        let draft_key = worker.as_deref().map_or_else(|| new_lead_key(&key), add_agent_key);
+        self.failed.remove(&draft_key);
         input.update(cx, |input, cx| input.set_value("", window, cx));
         let input = input.clone();
         cx.spawn_in(window, async move |this, cx| {
@@ -104,7 +107,9 @@ impl Shell {
                 }
                 Err(e) => {
                     input.update(cx, |input, cx| input.set_value(text, window, cx));
-                    window.push_notification(e.message, cx);
+                    let what = if worker.is_some() { "The agent" } else { "The lead" };
+                    this.failed.insert(draft_key, format!("{what} didn't start. {}", kit::reason(&e.message)));
+                    cx.notify();
                 }
             });
         })
@@ -202,7 +207,8 @@ impl Shell {
                                 }))
                         }))
                     }))
-                    .child(self.with_composer_keys(None, &input, frame(cx), [text, row.into_any_element()], window, cx)),
+                    .child(self.with_composer_keys(None, &input, frame(cx), [text, row.into_any_element()], window, cx))
+                    .children(self.render_failed(&draft_key, cx)),
             )
             .into_any_element()
     }

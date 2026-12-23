@@ -94,12 +94,17 @@ pub fn chord_of(stroke: &Keystroke) -> String {
 impl Shell {
     /// Runs what a keystroke is set to; `false` leaves it to whatever has the focus.
     pub(crate) fn shortcut(&mut self, stroke: &Keystroke, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        // One Esc closes the palette, typed in or not (the kit's first one only clears the text).
+        let chord = chord_of(stroke);
+        if chord == "Escape" && window.has_active_dialog(cx) && self.palette.as_ref().is_some_and(|p| p.read(cx).focus_handle(cx).contains_focused(window, cx)) {
+            window.close_dialog(cx);
+            return true;
+        }
         // A shortcut being recorded, and a dialog, keep their keys.
         let recording = cx.try_global::<Recorder>().and_then(|r| r.0.as_ref()).is_some_and(|f| f.is_focused(window));
         if recording || window.has_active_dialog(cx) {
             return false;
         }
-        let chord = chord_of(stroke);
         if chord == "Escape" && self.finding(window, cx) {
             self.close_find(window, cx);
             return true;
@@ -260,6 +265,7 @@ impl Shell {
             }))
         });
         search.update(cx, |s, cx| s.focus(window, cx));
+        self.palette = Some(search);
     }
 
     /// The window's shortcuts, on its root element.

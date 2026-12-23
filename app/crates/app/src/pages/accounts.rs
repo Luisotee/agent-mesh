@@ -6,6 +6,7 @@ use agent_mesh_client::models::{Vendor, cli_name};
 use agent_mesh_client::proto::{Account, AccountAuth, AccountPlan, AddAccountRequest, LoginAccountRequest, RemoveAccountRequest, SetAccountKeyRequest, UpdateAccountRequest};
 use agent_mesh_client::{Host, is_web_link};
 use gpui_kit::assets::IconName;
+use gpui_kit::component::clipboard::Clipboard;
 use gpui_kit::component::menu::PopupMenuItem;
 use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
@@ -31,6 +32,31 @@ pub struct View {
 
 fn name_of(a: &Account) -> String {
     if a.id.is_empty() { "Your own login".to_owned() } else { a.name.clone() }
+}
+
+/// The command that signs the user's own login in, to run where the host runs.
+fn login_command(cli: &str) -> &'static str {
+    match cli {
+        "claude" => "claude auth login",
+        "agy" => "agy login",
+        "opencode" => "opencode auth login",
+        "copilot" => "copilot login",
+        "codex" => "codex login",
+        _ => "grok login",
+    }
+}
+
+/// The host opens no login for the user's own account: shows the command to copy.
+fn how_to_log_in(cli: &str, window: &mut Window, cx: &mut App) {
+    let (title, command) = (format!("Log in to {}", cli_name(cli)), login_command(cli));
+    window.open_dialog(cx, move |dialog, _, cx| {
+        dialog.title(title.clone()).w(px(540.)).child(
+            v_flex()
+                .gap(px(12.))
+                .child(div().child("Run this in a terminal on the computer agent-mesh runs on:"))
+                .child(h_flex().items_center().gap(px(8.)).child(kit::exactly(command, cx).flex_1()).child(Clipboard::new("copy-login").value(command))),
+        )
+    });
 }
 
 /// A write, then the accounts read again: they have no event of their own.
@@ -165,15 +191,22 @@ impl View {
         }
         let by_login = a.method != "key";
         let account = a.clone();
-        let sign = kit::button(SharedString::from(format!("sign-{key}")), if by_login { "Log in" } else { "Set key" }, Some(if by_login { IconName::LogIn } else { IconName::KeyRound }), cx)
-            .accessibility_label(SharedString::from(format!("{} {name}", if by_login { "Log in" } else { "Set the key of" })))
-            .on_click(cx.listener(move |this, _, window, cx| {
-                if by_login {
+        let (verb, icon) = match (own, by_login) {
+            (true, _) => ("How to log in", IconName::Terminal),
+            (_, true) => ("Log in", IconName::LogIn),
+            _ => ("Set key", IconName::KeyRound),
+        };
+        let sign = kit::button(SharedString::from(format!("sign-{key}")), verb, Some(icon), cx).accessibility_label(SharedString::from(format!("{verb}: {} {name}", cli_name(&a.cli)))).on_click(
+            cx.listener(move |this, _, window, cx| {
+                if own {
+                    how_to_log_in(&account.cli, window, cx);
+                } else if by_login {
                     this.sign_in(&account, window, cx);
                 } else if let Some(host) = &this.ctx.host {
                     Self::set_key(host, &account, window, cx);
                 }
-            }));
+            }),
+        );
         row = row.action(sign);
         if !own && let Some(host) = self.ctx.host.clone() {
             let account = a.clone();

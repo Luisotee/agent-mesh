@@ -14,6 +14,7 @@ use gpui_kit::component::button::{Button, ButtonVariant};
 use gpui_kit::component::clipboard::Clipboard;
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu};
+use gpui_kit::component::notification::Notification;
 use gpui_kit::component::searchable_list::SearchableListItem;
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::skeleton::Skeleton;
@@ -112,6 +113,16 @@ pub fn every<V: 'static>(window: &mut Window, cx: &mut Context<V>, pause: fn(&V)
 pub fn said(message: &str) -> String {
     let mut rest = message.chars();
     rest.next().map(|first| first.to_uppercase().chain(rest).collect()).unwrap_or_default()
+}
+
+/// A host's reason in the app's words: without the command-line flag some open with.
+pub fn reason(message: &str) -> String {
+    said(message.strip_prefix("--").and_then(|m| m.split_once(' ')).map_or(message, |(_, rest)| rest))
+}
+
+/// A refusal, which stays until it is closed.
+pub fn failed(message: &str) -> Notification {
+    Notification::error(reason(message)).autohide(false)
 }
 
 /// What the user approves, all of it as it is: a character that hides or reorders text shows as its code.
