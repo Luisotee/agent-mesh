@@ -107,6 +107,7 @@ func (d *Daemon) typeQueuedPrompt(ctx context.Context, a *v1.Agent) (typed bool,
 			return false, fmt.Errorf("typing a queued prompt into %s's terminal: %w", a.Name, err)
 		}
 		d.notePromptTyped(a.Id, at)
+		d.noteUserWrote(ctx, p.From, a.Id)
 		return true, nil
 	}
 	return false, nil
@@ -722,6 +723,7 @@ func (d *Daemon) SendPromptAnyway(ctx context.Context, req *connect.Request[v1.S
 		return nil, typingError(a, err)
 	}
 	d.notePromptTyped(a.Id, at)
+	d.noteUserWrote(ctx, prompt.From, a.Id)
 	meta := proto.CloneOf(req.Msg.Meta)
 	if meta != nil {
 		meta.ExpiresAt = nil

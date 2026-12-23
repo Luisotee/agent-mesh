@@ -19,7 +19,8 @@ import { AgentRole } from './gen/agentmesh/v1/types_pb'
 import { activate, cycleTab, closeTab, projectTabs, emptyWorkspace, focusPane, forgetHost, noteSpawned, pinSplit, pruneDismissed, setPaneTab, splitAtEdge, tabKey, unsplit, type Edge, type SplitDir, type TabRef, type WorkspaceState } from './workspace'
 import { LAYOUT_KEY, layoutOf, parseLayout, pruneHost, restoreOf } from './layout'
 import { agentProject } from './sidebar'
-import { repoName, leadOf, type JumpTarget } from './derive'
+import { leaderOf } from './leads'
+import { repoName, type JumpTarget } from './derive'
 import { applyShellChange, isShellTab, shellIdOf, shellProject, shellTabId } from './shells'
 import { closeShell as callCloseShell, listModelChoices, listShells, openShell, promptAgent, setLanguage, setSetting, spawnAgent, startRun, stopRun } from './actions'
 import { draftProject, draftTabId, isDraftTab, slugOf, titleOf, type Draft, type DraftRole, type DraftSend } from './drafts'
@@ -201,6 +202,8 @@ export interface AppState extends WorkspaceState {
   panelOpen: boolean
   /** The Send a message dialog, to this agent. */
   messageTo?: { hostId: string; agentId: string }
+  /** The dialog that picks another lead for this run. */
+  handOver?: { hostId: string; runId: string }
   /** The Rewind dialog, for this agent (its chat shows it: the prompts are the chat's). */
   rewindFor?: { hostId: string; agentId: string }
   /** The chats not started yet (`drafts.ts`), by their tab's agent id: device-local, nothing is on a host until the first message. */
@@ -322,6 +325,7 @@ export interface AppModel {
   setPanel(open: boolean): void
   /** Opens (or, undefined, closes) the Send a message dialog to an agent. */
   openMessage(to: { hostId: string; agentId: string } | undefined): void
+  openHandOver(run: { hostId: string; runId: string } | undefined): void
   /** Opens (or, undefined, closes) the Rewind dialog of an agent. */
   openRewind(of: { hostId: string; agentId: string } | undefined): void
   openPairing(open: boolean): void
@@ -415,12 +419,13 @@ export function showView(app: AppModel, hostId: string, v: ViewRequest): void {
       app.setPanel(true)
       return
     case 'run': {
-      const lead = leadOf(Object.values(s.agents).filter((a) => a.runId === v.target))
+      const run = s.runs[v.target]
+      const lead = run && leaderOf(run, s.agents)
       // The run's summary is the side panel of its lead's chat (a run with no agent yet has none: the project shows).
       if (lead) {
         app.selectAgent(hostId, lead.id)
         app.setPanel(true)
-      } else if (s.runs[v.target]) app.selectHost(hostId)
+      } else if (run) app.selectHost(hostId)
       return
     }
     case 'settings':
@@ -650,6 +655,7 @@ export function createAppModel(api: DesktopApi): AppModel {
     },
     setPanel: (open) => set(store.getState().layout === 'desktop' ? { panelOpen: open } : { sheetOpen: open }),
     openMessage: (messageTo) => set({ messageTo }),
+    openHandOver: (handOver) => set({ handOver }),
     openRewind: (rewindFor) => set({ rewindFor }),
     openSuperProject: (hostId, repo) => set({ superFor: { hostId, repo } }),
     closeSuperProject: () => set({ superFor: undefined }),

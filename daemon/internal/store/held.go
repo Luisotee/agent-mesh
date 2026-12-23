@@ -19,6 +19,16 @@ func (t *Tx) PutHeldTask(h *v1.HeldTask) error {
 	return err
 }
 
+// ReassignHeldTask stores a held task whose sender, or whether it is paused, changed.
+func (t *Tx) ReassignHeldTask(h *v1.HeldTask) error {
+	b, err := proto.Marshal(h)
+	if err != nil {
+		return err
+	}
+	_, err = t.tx.ExecContext(t.ctx, `UPDATE held_tasks SET data = ? WHERE id = ?`, b, h.Id)
+	return err
+}
+
 // HeldTasks returns the held tasks of a run, or of every run when runID is empty, oldest first.
 func (r Reader) HeldTasks(runID string) ([]*v1.HeldTask, error) {
 	if runID == "" {

@@ -222,7 +222,7 @@ func (d *Daemon) GetRunOverview(ctx context.Context, req *connect.Request[v1.Get
 	out.NeedsYou = w.Msg.Waiting
 	userWaits := map[string]*v1.Waiting{}
 	for _, nw := range w.Msg.Waiting {
-		if nw.ForUser && nw.Kind != v1.WaitingKind_WAITING_KIND_PR && userWaits[nw.AgentId] == nil {
+		if nw.ForUser && nw.Kind != v1.WaitingKind_WAITING_KIND_PR && nw.Kind != v1.WaitingKind_WAITING_KIND_HAND_OVER && userWaits[nw.AgentId] == nil {
 			userWaits[nw.AgentId] = nw
 		}
 	}
@@ -260,6 +260,8 @@ func (d *Daemon) GetRunOverview(ctx context.Context, req *connect.Request[v1.Get
 		parent := "user"
 		if p := byID[a.ParentId]; p != nil {
 			parent = p.Name
+		} else if p, err := r.GetAgent(a.ParentId); err == nil {
+			parent = p.Name // the run's lead, of another run
 		}
 		wait := waitFrom(a, parent, msgs, now, waitMax, unseen, func(at time.Time) bool { return d.waits.peek(a, at) }, waitingFor(a.ParentId))
 		row := d.overviewAgent(a, wait, prs, reports[a.Id], stageFacts{user: userWaits[a.Id], reviewers: reviewers[a.Id]})

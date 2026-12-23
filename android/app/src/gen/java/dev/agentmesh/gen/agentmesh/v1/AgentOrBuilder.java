@@ -1342,4 +1342,25 @@ public interface AgentOrBuilder extends
    */
   com.google.protobuf.ByteString
       getConnectorsBytes(int index);
+
+  /**
+   * <pre>
+   * When the user last wrote to this agent (a prompt from an app, keys in its terminal, a message it read), while the turn
+   * that followed runs. Cleared when the turn ends: what the agent does in between, the user may have asked for.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp user_turn_at = 74 [json_name = "userTurnAt"];</code>
+   * @return Whether the userTurnAt field is set.
+   */
+  boolean hasUserTurnAt();
+  /**
+   * <pre>
+   * When the user last wrote to this agent (a prompt from an app, keys in its terminal, a message it read), while the turn
+   * that followed runs. Cleared when the turn ends: what the agent does in between, the user may have asked for.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp user_turn_at = 74 [json_name = "userTurnAt"];</code>
+   * @return The userTurnAt.
+   */
+  com.google.protobuf.Timestamp getUserTurnAt();
 }

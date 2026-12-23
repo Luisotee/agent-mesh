@@ -121,7 +121,7 @@ func (d *Daemon) StartSetup(ctx context.Context, req *connect.Request[v1.StartSe
 	respawn := false
 	// The run's live lead, not the first root a list gives: a setup agent the user switched to another CLI left its
 	// predecessor retired behind it, and that one is not the agent to resume or compare kinds with.
-	root, rootErr := d.runRoot(r, run.Id)
+	root, rootErr := ownRoot(r, run.Id)
 	if rootErr != nil && len(agents) > 0 {
 		return nil, rootErr
 	}

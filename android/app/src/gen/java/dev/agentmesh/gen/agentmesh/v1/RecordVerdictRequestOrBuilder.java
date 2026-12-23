@@ -121,4 +121,24 @@ public interface RecordVerdictRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getAskBytes();
+
+  /**
+   * <pre>
+   * Another run you lead (`mesh hand-over`), when the pull request is that run's. Empty: found from the pull request's worker.
+   * </pre>
+   *
+   * <code>string run_id = 10 [json_name = "runId"];</code>
+   * @return The runId.
+   */
+  java.lang.String getRunId();
+  /**
+   * <pre>
+   * Another run you lead (`mesh hand-over`), when the pull request is that run's. Empty: found from the pull request's worker.
+   * </pre>
+   *
+   * <code>string run_id = 10 [json_name = "runId"];</code>
+   * @return The bytes for runId.
+   */
+  com.google.protobuf.ByteString
+      getRunIdBytes();
 }

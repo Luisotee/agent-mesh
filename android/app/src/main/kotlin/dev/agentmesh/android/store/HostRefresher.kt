@@ -318,9 +318,9 @@ class HostRefresher(
                 waitingTouches.incrementAndGet()
                 schedule()
             }
-            // A retire can re-parent the run's agents (daemon/internal/daemon/handover.go, a lead switched CLI), and no
-            // event carries a parent: the list is read again, not only what waits.
-            Event.PayloadCase.AGENT_RETIRED -> {
+            // A retire can re-parent the run's agents (daemon/internal/daemon/handover.go, a lead switched CLI), as another
+            // lead taking the run does (runlead.go), and no event carries a parent: the list is read again, not only what waits.
+            Event.PayloadCase.AGENT_RETIRED, Event.PayloadCase.RUN_LEAD_CHANGED -> {
                 agentTouches.incrementAndGet()
                 waitingTouches.incrementAndGet()
                 schedule()

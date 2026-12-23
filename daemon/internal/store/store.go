@@ -667,6 +667,20 @@ func (t *Tx) ReaddressMessage(m *v1.Message) error {
 	return err
 }
 
+// ReassignAsked gives a question put to the user the asker its JSON now names, as a run's change of lead does: the user's
+// answer closes what its recipient had asked, and goes to that recipient. Its delivery and read times stay.
+func (t *Tx) ReassignAsked(m *v1.Message) error {
+	b, err := proto.Marshal(m)
+	if err != nil {
+		return err
+	}
+	if _, err := t.tx.ExecContext(t.ctx, `UPDATE messages SET data = ? WHERE id = ?`, b, m.Id); err != nil {
+		return err
+	}
+	_, err = t.tx.ExecContext(t.ctx, `UPDATE waiting SET from_id = ? WHERE message_id = ?`, m.From.GetId(), m.Id)
+	return err
+}
+
 // DeleteMessage removes a stored message (its duplicate was imported under another id).
 func (t *Tx) DeleteMessage(id string) error {
 	_, err := t.tx.ExecContext(t.ctx, `DELETE FROM messages WHERE id = ?`, id)

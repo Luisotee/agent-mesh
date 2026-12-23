@@ -456,6 +456,11 @@ func (d *Daemon) choiceModels(ctx context.Context, r store.Reader, a *v1.Agent, 
 			}
 		}
 		c.WhyNot = d.choiceWhyNot(r, kind, id, repo, freeOff)
+		if c.WhyNot == "" && a != nil && a.Kind == kind {
+			if err := d.ledRefusal(r, a, id); err != nil {
+				c.WhyNot = errMessage(err)
+			}
+		}
 		out = append(out, c)
 	}
 	return out

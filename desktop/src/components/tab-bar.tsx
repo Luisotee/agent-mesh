@@ -19,6 +19,7 @@ import { Tip } from '@/components/ui/tooltip'
 import { ActionMenu, RowContextMenu, type MenuEntry } from '@/components/ui/menu'
 import { ConfirmDialog } from '@/components/ui/confirm'
 import { stopAgent } from '@/actions'
+import { resume, stopped } from './hand-over'
 import { cliChoices, cliName, cliUnavailable } from '@/cli'
 import { rewindUnsupported } from '@/attachments'
 import { ActorClass } from '@/gen/agentmesh/v1/actor_pb'
@@ -32,7 +33,6 @@ function leadRepo(host: HostRuntime | undefined, a: Agent): string {
   return leadOf(Object.values(agents).filter((x) => x.runId === a.runId))?.repo || a.repo
 }
 
-const live = (a: Agent) => a.state !== AgentState.EXITED && a.state !== AgentState.RETIRED
 const reason = (e: unknown) => (e instanceof Error ? e.message.replace(/^\[[a-z_]+\]\s*/, '') : String(e))
 
 /**
@@ -137,7 +137,14 @@ export function TabBar() {
             },
           ] as MenuEntry[])
         : []),
-      ...(agent ? (['separator', { label: 'Shut down…', onSelect: () => setStopping({ hostId: t.hostId, agent }), disabled: !live(agent) || agent.adoptedPid > 0, destructive: true }] as MenuEntry[]) : []),
+      ...(agent
+        ? ([
+            'separator',
+            stopped(agent)
+              ? { label: 'Resume', onSelect: () => void resume(app, t.hostId, agent), disabled: readOnly }
+              : { label: 'Shut down…', onSelect: () => setStopping({ hostId: t.hostId, agent }), disabled: agent.adoptedPid > 0, destructive: true },
+          ] as MenuEntry[])
+        : []),
     ]
   }
 

@@ -297,6 +297,22 @@ service MeshService {
     };
   }
 
+  // Change who leads a run: take another run's lead (`run_id`), give your own run to another lead (`to`), give a run back
+  // to its own lead (`back`), or answer a take-over that waits (`decision`). The run's agents stay in it and keep running:
+  // they get a new parent, and the old lead's unread mail, open plans and questions, asks and queued prompts go to the new
+  // one. What needs whose agreement is in daemon/README.md, "Handing a run to another lead". A run's lead or a device.
+  rpc HandOverRun(HandOverRunRequest) returns (HandOverRunResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "hand-over"
+      summary: "Take over another run, give yours to another lead, or give one back"
+    };
+  }
+
   // Stop a run: retire every agent in it and close it. A clean worktree is removed, and its branch with it unless
   // it moved past the commit it started at, or was pushed; a worktree with uncommitted changes stays.
   rpc StopRun(StopRunRequest) returns (StopRunResponse) {
@@ -392,6 +408,20 @@ service MeshService {
       write: true
       cli: "cancel-held"
       summary: "Drop a task held for another task"
+    };
+  }
+
+  // Let a held task go that an earlier lead of the run left behind (`HeldTask.paused`): it is the caller's from now on, and is
+  // sent once what it waits for is done, at once when it is.
+  rpc SendHeldTask(SendHeldTaskRequest) returns (SendHeldTaskResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "send-held"
+      summary: "Let a held task of the run's earlier lead be sent when it is due"
     };
   }
 
@@ -3178,7 +3208,7 @@ message RecordDecisionResponse {
 }
 
 message GetRunOverviewRequest {
-  // The run (a device names it; an agent's is its own).
+  // The run (a device names it; an agent's is its own, or one it leads).
   string run_id = 1;
   // An event number the caller last saw (`Event.seq`): with it the overview counts what happened since.
   int64 since_seq = 2;
@@ -3743,6 +3773,9 @@ message SendMessageRequest {
   // reported, or is doing, is not done or not right, so this task sends it back. `mesh ratings` counts it as a
   // send-back against the model that did the work; a task without it is a follow-up. Not with `after`.
   bool redo = 15;
+  // Only for a lead that leads another's run too: the run a message is about, where a question to `user` is then kept
+  // (its answer goes to whoever leads that run). Empty: the recipient's run, or the lead's own for `user`.
+  string run_id = 16;
 }
 
 message SendMessageResponse {
@@ -3779,6 +3812,8 @@ message HeldTask {
   // The plan tier and effort a re-plan was sent with, applied when it is sent.
   string tier = 10;
   string effort = 11;
+  // It was held by a lead the run has no more: it is not sent until the run's lead says so (`mesh send-held`).
+  bool paused = 12;
 }
 
 message ListHeldTasksRequest {
@@ -3796,6 +3831,13 @@ message CancelHeldTaskRequest {
 }
 
 message CancelHeldTaskResponse {}
+
+message SendHeldTaskRequest {
+  RequestMeta meta = 1;
+  string id = 2;
+}
+
+message SendHeldTaskResponse {}
 
 // A piece of work the run's lead holds for later, by repo and area, instead of starting a fresh worker now. It is a
 // task's text plus where and why it waits, and outlives the lead's context.
@@ -3938,6 +3980,8 @@ enum WaitingKind {
   WAITING_KIND_INPUT = 3;
   // A pull request ready to merge that the user merges (held by them, or in a repo where they merge): `pr_url` is its link.
   WAITING_KIND_PR = 4;
+  // Another lead asks to take over a run (`Run.lead_request`): the user allows or declines it (`HandOverRun.decision`).
+  WAITING_KIND_HAND_OVER = 5;
 }
 
 // One thing that waits on the user.
@@ -4066,7 +4110,7 @@ message ResetRootResponse {
 }
 
 message GetBriefRequest {
-  // The run (a device names it; an agent's is its own).
+  // The run (a device names it; an agent's is its own, or one it leads).
   string run_id = 1;
   // An agent whose brief this is (a device names it); default the caller, else the run's root.
   string agent = 2;
@@ -4630,6 +4674,31 @@ message RetireAgentResponse {
   // What the agent leaves undone (held work of its repo, a task it did not report on, an approved plan not reported built):
   // a warning for whoever retired it, nothing is refused.
   repeated string left_undone = 2;
+}
+
+message HandOverRunRequest {
+  RequestMeta meta = 1;
+  // The run that changes lead. Empty: the caller's own run (with `to`).
+  string run_id = 2;
+  // The lead that gets it, by agent id, name or its run's id. Empty: the caller takes the run (a device names one).
+  string to = 3;
+  // Give the run back to its own lead, which is resumed if it stopped.
+  bool back = 4;
+  // Answer the take-over the run waits on: "accept" or "decline". Accepting is for the run's lead or the user, as
+  // `Run.lead_request.waits_for` says; the lead that asked may decline (drop) its own.
+  string decision = 5;
+  // Why, in one line: told to both leads and the user. Required from an agent, except with `decision`.
+  string why = 6;
+}
+
+message HandOverRunResponse {
+  Run run = 1;
+  // The run's lead now.
+  Agent lead = 2;
+  // The run changed lead in this call. False: it waits (`run.lead_request`), or the take-over was declined.
+  bool moved = 3;
+  // What to do next, and what the run's agents can no longer do under the new lead.
+  repeated string notes = 4;
 }
 
 message StopRunRequest {
@@ -5415,6 +5484,8 @@ message SetPullRequestClassRequest {
   string risk = 5;
   // The one-line reason, judged on what the change does (ORCHESTRATE.md, "Classes").
   string why = 6;
+  // Another run you lead (`mesh hand-over`), when the pull request is that run's. Empty: found from the pull request's worker.
+  string run_id = 7;
 }
 
 message SetPullRequestClassResponse {

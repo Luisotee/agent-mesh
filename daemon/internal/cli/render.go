@@ -60,6 +60,7 @@ var renderers = map[string]struct {
 	"permission":           {func() proto.Message { return &v1.DecidePermissionResponse{} }, renderPermission},
 	"check":                {func() proto.Message { return &v1.CheckAgentResponse{} }, renderCheck},
 	"switch":               {func() proto.Message { return &v1.SwitchAgentResponse{} }, renderSwitch},
+	"hand-over":            {func() proto.Message { return &v1.HandOverRunResponse{} }, renderHandOver},
 	"pair":                 {func() proto.Message { return &v1.CreatePairingResponse{} }, renderPair},
 	"pair-browser":         {func() proto.Message { return &v1.PairBrowserResponse{} }, renderPairBrowser},
 	"ask":                  {func() proto.Message { return &v1.AskResponse{} }, renderAsk},
@@ -1148,6 +1149,20 @@ func renderSwitch(m proto.Message, w io.Writer) {
 		where += " at " + effort + " effort"
 	}
 	fmt.Fprintf(w, "%s switched to %s: %s%s\n", name, where, cache, asked)
+}
+
+// renderHandOver prints who leads the run now, or what the change waits for.
+func renderHandOver(m proto.Message, w io.Writer) {
+	r := m.(*v1.HandOverRunResponse)
+	lead := r.Lead.GetName() + " (" + r.Lead.GetId() + ")"
+	if r.Moved {
+		fmt.Fprintf(w, "%s leads run %s now; its agents go on where they are\n", lead, r.Run.GetId())
+	} else {
+		fmt.Fprintf(w, "%s still leads run %s\n", lead, r.Run.GetId())
+	}
+	for _, n := range r.Notes {
+		fmt.Fprintln(w, n)
+	}
 }
 
 // askHead is an ask's one line: id, kind, status and what it is about (the PR and round, or the size).

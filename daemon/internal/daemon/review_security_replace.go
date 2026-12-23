@@ -124,7 +124,7 @@ func (d *Daemon) replaceSingleReviewer(ctx context.Context, askID string, old *v
 		giveUp("its asker is gone")
 		return
 	}
-	actor := &v1.Actor{Class: ClassOf(caller.Role), Id: caller.Id, Name: caller.Name, RunId: caller.RunId}
+	actor := askerActor(caller, a)
 	pr, err := d.resolvePR(ctx, a.Repo, a.Pr)
 	if err != nil || pr.Head != a.Head {
 		giveUp("the PR moved on")

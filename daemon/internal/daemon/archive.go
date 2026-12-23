@@ -86,6 +86,9 @@ func (d *Daemon) archiveAgent(ctx context.Context, req *connect.Request[v1.Archi
 		return nil, err
 	}
 	if err := d.store.Write(ctx, actor, "", func(tx *store.Tx) error {
+		if err := stillLeads(ctx, tx.Reader); err != nil {
+			return err
+		}
 		a, err := tx.GetAgent(cur.Id)
 		if err != nil {
 			return err

@@ -213,7 +213,7 @@ fun isReadOnlyDevice(s: HostState): Boolean = s.daemon?.actor?.class_ == ActorCl
 fun promptRefusal(agent: Agent, readOnly: Boolean): String = when {
     readOnly -> "This device is read-only: it can read the conversation, not type into the agent."
     agent.state == AgentState.AGENT_STATE_EXITED || agent.state == AgentState.AGENT_STATE_RETIRED || (agent.terminalId.isEmpty() && agent.adoptedPid == 0) ->
-        "The agent has stopped, so there is no terminal to type into. Send it a message from its details (⋯) to bring it back."
+        "The agent has stopped. Bring it back from its details (⋯) to go on where it was."
     else -> ""
 }
 

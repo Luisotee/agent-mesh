@@ -572,7 +572,7 @@ func (d *Daemon) markMirrorHostDown(ctx context.Context, l remoteRunLink, since 
 		if len(names) > 0 {
 			text += " Workers there: " + strings.Join(names, ", ") + "."
 		}
-		d.tellRootQuiet(root, text)
+		d.tellRootQuiet(inRun(root, local.LocalRunId), text)
 	}
 	return true
 }
@@ -596,7 +596,7 @@ func (d *Daemon) markMirrorHostUp(l remoteRunLink, told bool) {
 	}
 	if told {
 		if root, err := d.runRoot(r, local.LocalRunId); err == nil {
-			d.tellRootQuiet(root, fmt.Sprintf("[mesh alert host] %s answers again: its workers' states are current.", h.Name))
+			d.tellRootQuiet(inRun(root, local.LocalRunId), fmt.Sprintf("[mesh alert host] %s answers again: its workers' states are current.", h.Name))
 		}
 	}
 }

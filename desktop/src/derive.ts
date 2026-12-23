@@ -21,22 +21,15 @@ const ts = (a: Agent) => Number(a.createdAt?.seconds ?? 0n) * 1000 + Math.floor(
 
 /**
  * Roots first (the run's lead), then the rest in start order. A root that is not retired comes before a retired one: after
- * a lead switch the predecessor stays in the run, retired, and the successor leads.
+ * a lead switch the predecessor stays in the run, retired, and the successor leads; of retired ones the last to lead comes first.
  */
 const rank = (a: Agent) => (a.role !== AgentRole.ROOT ? 2 : a.state === AgentState.RETIRED ? 1 : 0)
 function order(a: Agent, b: Agent): number {
-  return rank(a) - rank(b) || ts(a) - ts(b) || a.name.localeCompare(b.name)
+  return rank(a) - rank(b) || (rank(a) === 1 ? ts(b) - ts(a) : ts(a) - ts(b)) || a.name.localeCompare(b.name)
 }
 
-/** A run's lead among the agents of one run: a root that is not retired when there is one, else the oldest root. */
-export function leadOf(agents: Iterable<Agent>): Agent | undefined {
-  let lead: Agent | undefined
-  for (const a of agents) {
-    if (a.role !== AgentRole.ROOT) continue
-    if (!lead || (lead.state === AgentState.RETIRED && a.state !== AgentState.RETIRED)) lead = a
-  }
-  return lead
-}
+/** A run's own lead among the agents of the run: a root that is not retired when there is one, else the newest root (the last to lead it). Who leads the run now is `leaderOf` (leads.ts). */
+export const leadOf = (agents: Iterable<Agent>): Agent | undefined => [...agents].filter((a) => a.role === AgentRole.ROOT).sort(order)[0]
 
 /**
  * Each run as a tree: the lead (an agent with no parent in the run) on top, its workers under it, their read-only
@@ -93,7 +86,8 @@ export function workersBusy(lead: Pick<Agent, 'id' | 'runId' | 'role' | 'plain' 
   if (!isLead(lead) || lead.state !== AgentState.IDLE) return 0
   let n = 0
   for (const a of Object.values(agents)) {
-    if (a.id === lead.id || a.runId !== lead.runId) continue
+    // The agents of another run it leads have it as their parent.
+    if (a.id === lead.id || (a.runId !== lead.runId && a.parentId !== lead.id)) continue
     if (a.state === AgentState.WORKING || a.state === AgentState.STARTING || (a.state === AgentState.IDLE && holdsOnItsOwn(waits[a.id]))) n++
   }
   return n
@@ -278,8 +272,8 @@ export function sameRepo(a: string, b: string): boolean {
 }
 
 export interface Waiting {
-  kind: 'plan' | 'question' | 'input' | 'pr'
-  /** The agent that wrote the plan or asked, is stopped at a prompt, or owns the pull request. */
+  kind: 'plan' | 'question' | 'input' | 'pr' | 'lead'
+  /** The agent that wrote the plan or asked, is stopped at a prompt, owns the pull request, or leads the run another lead asks for (`run.leadRequest`). */
   agent: Agent
   run?: Run
   /** The plan or question; unset for an agent that needs input in its terminal and for a pull request. */
@@ -305,6 +299,7 @@ const KIND: Partial<Record<WaitingKind, Waiting['kind']>> = {
   [WaitingKind.QUESTION]: 'question',
   [WaitingKind.INPUT]: 'input',
   [WaitingKind.PR]: 'pr',
+  [WaitingKind.HAND_OVER]: 'lead',
 }
 
 /**

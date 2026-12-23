@@ -300,7 +300,7 @@ func New(cfg Config) (*Daemon, error) {
 	d := &Daemon{cfg: cfg, paths: Paths{Dir: dir}, log: cfg.Logger, now: cfg.Now, stopping: make(chan struct{}),
 		outboxWake: make(chan struct{}, 1),
 		instanceID: ids.New("i", 10), mux: http.NewServeMux(),
-		capabilities: []string{"events.resume", "mutations", "pairing", "push", "clis", "cli_info", "delete_run", "schedules", "local_engines"},
+		capabilities: []string{"events.resume", "mutations", "pairing", "push", "clis", "cli_info", "delete_run", "hand_over", "schedules", "local_engines"},
 		streams:      map[string]map[uint64]context.CancelFunc{}}
 	if d.lock, err = fsutil.TryLock(d.paths.Lock()); err != nil {
 		if errors.Is(err, fsutil.ErrLocked) {
@@ -571,7 +571,7 @@ func (d *Daemon) Handler() http.Handler {
 		// A message is read (and gunzipped) whole before the interceptor checks its token: the read stops at
 		// apiReadMax, so a call with no token can't make meshd hold an unbounded body.
 		path, h := agentmeshv1connect.NewMeshServiceHandler(d, connect.WithReadMaxBytes(apiReadMax),
-			connect.WithInterceptors(auth.NewInterceptor(d.reg, d), d.agyCredInterceptor(), d.hintInterceptor()))
+			connect.WithInterceptors(auth.NewInterceptor(d.reg, d), leadInterceptor{d}, d.agyCredInterceptor(), d.hintInterceptor()))
 		d.mux.Handle(path, markUnixSocket(h))
 		ppath, ph := agentmeshv1connect.NewPairingServiceHandler(d, connect.WithReadMaxBytes(apiReadMax))
 		d.mux.Handle(ppath, ph)

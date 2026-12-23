@@ -26,6 +26,7 @@ public  final class SendMessageRequest extends
     pr_ = emptyIntList();
     onPr_ = "";
     on_ = "";
+    runId_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -980,6 +981,78 @@ public  final class SendMessageRequest extends
   private void clearRedo() {
 
     redo_ = false;
+  }
+
+  public static final int RUN_ID_FIELD_NUMBER = 16;
+  private java.lang.String runId_;
+  /**
+   * <pre>
+   * Only for a lead that leads another's run too: the run a message is about, where a question to `user` is then kept
+   * (its answer goes to whoever leads that run). Empty: the recipient's run, or the lead's own for `user`.
+   * </pre>
+   *
+   * <code>string run_id = 16 [json_name = "runId"];</code>
+   * @return The runId.
+   */
+  @java.lang.Override
+  public java.lang.String getRunId() {
+    return runId_;
+  }
+  /**
+   * <pre>
+   * Only for a lead that leads another's run too: the run a message is about, where a question to `user` is then kept
+   * (its answer goes to whoever leads that run). Empty: the recipient's run, or the lead's own for `user`.
+   * </pre>
+   *
+   * <code>string run_id = 16 [json_name = "runId"];</code>
+   * @return The bytes for runId.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getRunIdBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(runId_);
+  }
+  /**
+   * <pre>
+   * Only for a lead that leads another's run too: the run a message is about, where a question to `user` is then kept
+   * (its answer goes to whoever leads that run). Empty: the recipient's run, or the lead's own for `user`.
+   * </pre>
+   *
+   * <code>string run_id = 16 [json_name = "runId"];</code>
+   * @param value The runId to set.
+   */
+  private void setRunId(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    runId_ = value;
+  }
+  /**
+   * <pre>
+   * Only for a lead that leads another's run too: the run a message is about, where a question to `user` is then kept
+   * (its answer goes to whoever leads that run). Empty: the recipient's run, or the lead's own for `user`.
+   * </pre>
+   *
+   * <code>string run_id = 16 [json_name = "runId"];</code>
+   */
+  private void clearRunId() {
+
+    runId_ = getDefaultInstance().getRunId();
+  }
+  /**
+   * <pre>
+   * Only for a lead that leads another's run too: the run a message is about, where a question to `user` is then kept
+   * (its answer goes to whoever leads that run). Empty: the recipient's run, or the lead's own for `user`.
+   * </pre>
+   *
+   * <code>string run_id = 16 [json_name = "runId"];</code>
+   * @param value The bytes for runId to set.
+   */
+  private void setRunIdBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    runId_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.SendMessageRequest parseFrom(
@@ -2059,6 +2132,80 @@ public  final class SendMessageRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Only for a lead that leads another's run too: the run a message is about, where a question to `user` is then kept
+     * (its answer goes to whoever leads that run). Empty: the recipient's run, or the lead's own for `user`.
+     * </pre>
+     *
+     * <code>string run_id = 16 [json_name = "runId"];</code>
+     * @return The runId.
+     */
+    @java.lang.Override
+    public java.lang.String getRunId() {
+      return instance.getRunId();
+    }
+    /**
+     * <pre>
+     * Only for a lead that leads another's run too: the run a message is about, where a question to `user` is then kept
+     * (its answer goes to whoever leads that run). Empty: the recipient's run, or the lead's own for `user`.
+     * </pre>
+     *
+     * <code>string run_id = 16 [json_name = "runId"];</code>
+     * @return The bytes for runId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getRunIdBytes() {
+      return instance.getRunIdBytes();
+    }
+    /**
+     * <pre>
+     * Only for a lead that leads another's run too: the run a message is about, where a question to `user` is then kept
+     * (its answer goes to whoever leads that run). Empty: the recipient's run, or the lead's own for `user`.
+     * </pre>
+     *
+     * <code>string run_id = 16 [json_name = "runId"];</code>
+     * @param value The runId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRunId(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setRunId(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Only for a lead that leads another's run too: the run a message is about, where a question to `user` is then kept
+     * (its answer goes to whoever leads that run). Empty: the recipient's run, or the lead's own for `user`.
+     * </pre>
+     *
+     * <code>string run_id = 16 [json_name = "runId"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRunId() {
+      copyOnWrite();
+      instance.clearRunId();
+      return this;
+    }
+    /**
+     * <pre>
+     * Only for a lead that leads another's run too: the run a message is about, where a question to `user` is then kept
+     * (its answer goes to whoever leads that run). Empty: the recipient's run, or the lead's own for `user`.
+     * </pre>
+     *
+     * <code>string run_id = 16 [json_name = "runId"];</code>
+     * @param value The bytes for runId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRunIdBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setRunIdBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SendMessageRequest)
   }
   @java.lang.Override
@@ -2091,11 +2238,12 @@ public  final class SendMessageRequest extends
             "onPr_",
             "on_",
             "redo_",
+            "runId_",
           };
           java.lang.String info =
-              "\u0000\u000f\u0000\u0001\u0001\u000f\u000f\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u0010\u0000\u0001\u0001\u0010\u0010\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
               "\u0208\u0003\f\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0007\n" +
-              "\u0208\u000b\u0208\f\'\r\u0208\u000e\u0208\u000f\u0007";
+              "\u0208\u000b\u0208\f\'\r\u0208\u000e\u0208\u000f\u0007\u0010\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

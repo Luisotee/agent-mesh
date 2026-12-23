@@ -713,7 +713,7 @@ func (d *Daemon) scheduleEventKind(r store.Reader, ev *v1.Event) (v1.ScheduleEve
 		if err != nil || lead == nil {
 			return v1.ScheduleEventKind_SCHEDULE_EVENT_KIND_UNSPECIFIED, "", "", ""
 		}
-		if _, ok := runQuiescent(r, lead); !ok {
+		if _, ok := runQuiescent(r, lead.RunId, lead); !ok {
 			return v1.ScheduleEventKind_SCHEDULE_EVENT_KIND_UNSPECIFIED, "", "", ""
 		}
 		return v1.ScheduleEventKind_SCHEDULE_EVENT_KIND_RUN_FINISHED, "run_finished " + lead.RunId, lead.RunId, lead.Repo
@@ -736,9 +736,9 @@ func runLead(r store.Reader, runID string) (*v1.Agent, error) {
 }
 
 // claimScheduleRun writes the DISPATCHING row and advances a cron schedule's next fire in one transaction. It returns
-// the claimed row, or nil when the fire is already claimed or refused and recorded. Every path prunes the history,
-// and one that keeps the last 24 h (the rolling-day cap reads it).
-func (d *Daemon) claimScheduleRun(ctx context.Context, s *v1.Schedule, fireKey, trigger string, next time.Time) (*v1.ScheduleRun, error) {
+// the claimed row and the schedule as it was claimed, or nil when the fire is already claimed or refused and recorded.
+// Every path prunes the history, and one that keeps the last 24 h (the rolling-day cap reads it).
+func (d *Daemon) claimScheduleRun(ctx context.Context, s *v1.Schedule, fireKey, trigger string, next time.Time) (*v1.ScheduleRun, *v1.Schedule, error) {
 	actor := s.CreatedBy
 	if actor == nil {
 		actor = &v1.Actor{Class: v1.ActorClass_ACTOR_CLASS_DEVICE, Id: "schedule-" + s.Id, Name: "schedule"}
@@ -746,8 +746,10 @@ func (d *Daemon) claimScheduleRun(ctx context.Context, s *v1.Schedule, fireKey, 
 	run := &v1.ScheduleRun{Id: ids.New("sr", 10), ScheduleId: s.Id, FireKey: fireKey, Trigger: trigger,
 		At: timestamppb.New(d.nowTime()), Status: v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_DISPATCHING}
 	var claimed bool
+	var fresh *v1.Schedule
 	err := d.store.Write(ctx, actor, "", func(t *store.Tx) error {
-		fresh, err := t.GetSchedule(s.Id)
+		var err error
+		fresh, err = t.GetSchedule(s.Id)
 		if err != nil {
 			if errors.Is(err, store.ErrNotFound) {
 				return nil // deleted meanwhile
@@ -773,6 +775,13 @@ func (d *Daemon) claimScheduleRun(ctx context.Context, s *v1.Schedule, fireKey, 
 			if ok, err := t.HasActiveToken(fresh.CreatedBy.Id); err == nil && !ok {
 				fresh.Enabled = false
 				return skip(v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_SKIPPED, "its creator device was revoked: the schedule is off")
+			}
+		}
+		// A lead's schedule goes with the run it starts workers in (moveDutiesTx): one that no longer leads it starts none there.
+		if by := fresh.CreatedBy; IsAgent(by.GetClass()) && fresh.GetTarget().GetMode() == v1.ScheduleMode_SCHEDULE_MODE_WORKER {
+			if lead, err := d.runRoot(t.Reader, orDefault(fresh.Target.RunId, by.RunId)); err != nil || lead.Id != by.Id {
+				fresh.Enabled = false
+				return skip(v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_SKIPPED, by.Name+" does not lead the run any more: the schedule is off")
 			}
 		}
 		// The rolling-day cap.
@@ -810,9 +819,9 @@ func (d *Daemon) claimScheduleRun(ctx context.Context, s *v1.Schedule, fireKey, 
 		return d.advanceSchedule(t, fresh, next)
 	})
 	if err != nil || !claimed {
-		return nil, err
+		return nil, nil, err
 	}
-	return run, nil
+	return run, fresh, nil
 }
 
 // advanceSchedule stores a cron schedule's next fire (the zero time, or a disabled schedule, leaves it unset).
@@ -890,13 +899,14 @@ func (d *Daemon) fireSchedule(ctx context.Context, s *v1.Schedule, fireKey, trig
 			}
 		}
 	}
-	run, err := d.claimScheduleRun(ctx, s, fireKey, trigger, next)
+	run, fresh, err := d.claimScheduleRun(ctx, s, fireKey, trigger, next)
 	if err != nil || run == nil {
 		if err != nil {
 			d.log.Error("claiming a schedule fire", "schedule", s.Id, "err", err)
 		}
 		return
 	}
+	s = fresh // as the claim checked it: its creator may have changed since it was listed
 	if event != nil {
 		run.Detail = trigger
 	}
@@ -918,6 +928,9 @@ func (d *Daemon) executeSchedule(ctx context.Context, s *v1.Schedule, fireKey st
 	}
 	actx := auth.WithActor(ctx, actor)
 	t := s.GetTarget()
+	if IsAgent(actor.Class) && t.GetMode() == v1.ScheduleMode_SCHEDULE_MODE_WORKER {
+		actx = context.WithValue(actx, asLeadCtxKey{}, asLead{run: orDefault(t.RunId, actor.RunId), lead: actor.Id}) // asked again in the spawn's write
+	}
 	slug := t.Slug
 	if slug == "" {
 		slug = scheduleSlug(s.Name)

@@ -533,7 +533,7 @@ func (d *Daemon) patientReminderPass(ctx context.Context) {
 		rem.notified, rem.at = true, now // the window runs from the notice, so a root told late still has it
 		d.patientWait.Store(key, rem)
 		if root, err := d.runRoot(r, rem.run); err == nil && root != nil {
-			d.tellRootQuiet(root, "patient pace: the local slot is free and kept for this run; try again.")
+			d.tellRootQuiet(inRun(root, rem.run), "patient pace: the local slot is free and kept for this run; try again.")
 		}
 		return true
 	})

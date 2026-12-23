@@ -18,6 +18,7 @@ public  final class RecordVerdictRequest extends
     pr_ = "";
     reviewer_ = "";
     ask_ = "";
+    runId_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -425,6 +426,73 @@ public  final class RecordVerdictRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     ask_ = value.toStringUtf8();
+
+  }
+
+  public static final int RUN_ID_FIELD_NUMBER = 10;
+  private java.lang.String runId_;
+  /**
+   * <pre>
+   * Another run you lead (`mesh hand-over`), when the pull request is that run's. Empty: found from the pull request's worker.
+   * </pre>
+   *
+   * <code>string run_id = 10 [json_name = "runId"];</code>
+   * @return The runId.
+   */
+  @java.lang.Override
+  public java.lang.String getRunId() {
+    return runId_;
+  }
+  /**
+   * <pre>
+   * Another run you lead (`mesh hand-over`), when the pull request is that run's. Empty: found from the pull request's worker.
+   * </pre>
+   *
+   * <code>string run_id = 10 [json_name = "runId"];</code>
+   * @return The bytes for runId.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getRunIdBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(runId_);
+  }
+  /**
+   * <pre>
+   * Another run you lead (`mesh hand-over`), when the pull request is that run's. Empty: found from the pull request's worker.
+   * </pre>
+   *
+   * <code>string run_id = 10 [json_name = "runId"];</code>
+   * @param value The runId to set.
+   */
+  private void setRunId(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    runId_ = value;
+  }
+  /**
+   * <pre>
+   * Another run you lead (`mesh hand-over`), when the pull request is that run's. Empty: found from the pull request's worker.
+   * </pre>
+   *
+   * <code>string run_id = 10 [json_name = "runId"];</code>
+   */
+  private void clearRunId() {
+
+    runId_ = getDefaultInstance().getRunId();
+  }
+  /**
+   * <pre>
+   * Another run you lead (`mesh hand-over`), when the pull request is that run's. Empty: found from the pull request's worker.
+   * </pre>
+   *
+   * <code>string run_id = 10 [json_name = "runId"];</code>
+   * @param value The bytes for runId to set.
+   */
+  private void setRunIdBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    runId_ = value.toStringUtf8();
 
   }
 
@@ -949,6 +1017,75 @@ public  final class RecordVerdictRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Another run you lead (`mesh hand-over`), when the pull request is that run's. Empty: found from the pull request's worker.
+     * </pre>
+     *
+     * <code>string run_id = 10 [json_name = "runId"];</code>
+     * @return The runId.
+     */
+    @java.lang.Override
+    public java.lang.String getRunId() {
+      return instance.getRunId();
+    }
+    /**
+     * <pre>
+     * Another run you lead (`mesh hand-over`), when the pull request is that run's. Empty: found from the pull request's worker.
+     * </pre>
+     *
+     * <code>string run_id = 10 [json_name = "runId"];</code>
+     * @return The bytes for runId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getRunIdBytes() {
+      return instance.getRunIdBytes();
+    }
+    /**
+     * <pre>
+     * Another run you lead (`mesh hand-over`), when the pull request is that run's. Empty: found from the pull request's worker.
+     * </pre>
+     *
+     * <code>string run_id = 10 [json_name = "runId"];</code>
+     * @param value The runId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRunId(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setRunId(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Another run you lead (`mesh hand-over`), when the pull request is that run's. Empty: found from the pull request's worker.
+     * </pre>
+     *
+     * <code>string run_id = 10 [json_name = "runId"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRunId() {
+      copyOnWrite();
+      instance.clearRunId();
+      return this;
+    }
+    /**
+     * <pre>
+     * Another run you lead (`mesh hand-over`), when the pull request is that run's. Empty: found from the pull request's worker.
+     * </pre>
+     *
+     * <code>string run_id = 10 [json_name = "runId"];</code>
+     * @param value The bytes for runId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRunIdBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setRunIdBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.RecordVerdictRequest)
   }
   @java.lang.Override
@@ -975,10 +1112,11 @@ public  final class RecordVerdictRequest extends
             "blocking_",
             "declinedBlocking_",
             "ask_",
+            "runId_",
           };
           java.lang.String info =
-              "\u0000\t\u0000\u0001\u0001\t\t\u0000\u0000\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
-              "\u0208\u0004\u0004\u0005\u0004\u0006\u0004\u0007\u0004\b\u0004\t\u0208";
+              "\u0000\n\u0000\u0001\u0001\n\n\u0000\u0000\u0000\u0001\u1009\u0000\u0002\u0208\u0003" +
+              "\u0208\u0004\u0004\u0005\u0004\u0006\u0004\u0007\u0004\b\u0004\t\u0208\n\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

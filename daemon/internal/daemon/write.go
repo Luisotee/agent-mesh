@@ -51,6 +51,9 @@ func (d *Daemon) writeRedacted(ctx context.Context, meta *v1.RequestMeta, proced
 		if err := expired(meta, t.Now()); err != nil {
 			return err
 		}
+		if err := stillLeads(ctx, t.Reader); err != nil {
+			return err
+		}
 		if err := fn(t); err != nil {
 			return err
 		}

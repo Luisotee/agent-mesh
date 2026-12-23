@@ -997,7 +997,8 @@ type AskRequest struct {
 	// that names no tier, model or profile; refused on a review.
 	Question string `protobuf:"bytes,21,opt,name=question,proto3" json:"question,omitempty"`
 	// The run a device (the user's own CLI or app) asks peers in: the ask is made as that run's lead, which the answer goes
-	// to. Only a device sends it, and only with `peers`; an agent asks in its own run and leaves it out.
+	// to. A device sends it, and only with `peers`; an agent asks in its own run and leaves it out, or names another run it
+	// leads (`mesh hand-over`), for any kind of ask.
 	Run string `protobuf:"bytes,23,opt,name=run,proto3" json:"run,omitempty"`
 	// One line on why this kind or model was named instead of letting routing pick (`mesh ask --why`), stored on the
 	// asked agent (`Agent.pin_why`) and recorded as a decision. Required when an agent (not a device) names a kind
@@ -1455,7 +1456,9 @@ type RecordVerdictRequest struct {
 	// or `--repo`) you judge, the newest question you asked it. The counts are of the claims in its answer: agree,
 	// other and disagree; `blocking` and `declined_blocking` are a review's and must be 0. The verdicts show in
 	// `mesh cost` under the askers' own table.
-	Ask           string `protobuf:"bytes,9,opt,name=ask,proto3" json:"ask,omitempty"`
+	Ask string `protobuf:"bytes,9,opt,name=ask,proto3" json:"ask,omitempty"`
+	// Another run you lead (`mesh hand-over`), when the pull request is that run's. Empty: found from the pull request's worker.
+	RunId         string `protobuf:"bytes,10,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1549,6 +1552,13 @@ func (x *RecordVerdictRequest) GetDeclinedBlocking() int32 {
 func (x *RecordVerdictRequest) GetAsk() string {
 	if x != nil {
 		return x.Ask
+	}
+	return ""
+}
+
+func (x *RecordVerdictRequest) GetRunId() string {
+	if x != nil {
+		return x.RunId
 	}
 	return ""
 }
@@ -2734,7 +2744,7 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"modeSource\x12\x12\n" +
 	"\x04pace\x18\f \x01(\tR\x04pace\x12\x1f\n" +
 	"\vpace_source\x18\r \x01(\tR\n" +
-	"paceSource\"\x94\x02\n" +
+	"paceSource\"\xab\x02\n" +
 	"\x14RecordVerdictRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x0e\n" +
 	"\x02pr\x18\x02 \x01(\tR\x02pr\x12\x1a\n" +
@@ -2744,7 +2754,9 @@ const file_agentmesh_v1_ask_proto_rawDesc = "" +
 	"\bdisagree\x18\x06 \x01(\x05R\bdisagree\x12\x1a\n" +
 	"\bblocking\x18\a \x01(\x05R\bblocking\x12+\n" +
 	"\x11declined_blocking\x18\b \x01(\x05R\x10declinedBlocking\x12\x10\n" +
-	"\x03ask\x18\t \x01(\tR\x03ask\"m\n" +
+	"\x03ask\x18\t \x01(\tR\x03ask\x12\x15\n" +
+	"\x06run_id\x18\n" +
+	" \x01(\tR\x05runId\"m\n" +
 	"\x15RecordVerdictResponse\x12#\n" +
 	"\x03ask\x18\x01 \x01(\v2\x11.agentmesh.v1.AskR\x03ask\x12/\n" +
 	"\averdict\x18\x02 \x01(\v2\x15.agentmesh.v1.VerdictR\averdict\"U\n" +

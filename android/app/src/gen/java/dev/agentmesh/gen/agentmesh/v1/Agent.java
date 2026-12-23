@@ -4606,6 +4606,78 @@ public  final class Agent extends
     connectors_.add(value.toStringUtf8());
   }
 
+  public static final int USER_TURN_AT_FIELD_NUMBER = 74;
+  private com.google.protobuf.Timestamp userTurnAt_;
+  /**
+   * <pre>
+   * When the user last wrote to this agent (a prompt from an app, keys in its terminal, a message it read), while the turn
+   * that followed runs. Cleared when the turn ends: what the agent does in between, the user may have asked for.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp user_turn_at = 74 [json_name = "userTurnAt"];</code>
+   */
+  @java.lang.Override
+  public boolean hasUserTurnAt() {
+    return ((bitField0_ & 0x00000040) != 0);
+  }
+  /**
+   * <pre>
+   * When the user last wrote to this agent (a prompt from an app, keys in its terminal, a message it read), while the turn
+   * that followed runs. Cleared when the turn ends: what the agent does in between, the user may have asked for.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp user_turn_at = 74 [json_name = "userTurnAt"];</code>
+   */
+  @java.lang.Override
+  public com.google.protobuf.Timestamp getUserTurnAt() {
+    return userTurnAt_ == null ? com.google.protobuf.Timestamp.getDefaultInstance() : userTurnAt_;
+  }
+  /**
+   * <pre>
+   * When the user last wrote to this agent (a prompt from an app, keys in its terminal, a message it read), while the turn
+   * that followed runs. Cleared when the turn ends: what the agent does in between, the user may have asked for.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp user_turn_at = 74 [json_name = "userTurnAt"];</code>
+   */
+  private void setUserTurnAt(com.google.protobuf.Timestamp value) {
+    java.util.Objects.requireNonNull(value);
+    userTurnAt_ = value;
+    bitField0_ |= 0x00000040;
+  }
+  /**
+   * <pre>
+   * When the user last wrote to this agent (a prompt from an app, keys in its terminal, a message it read), while the turn
+   * that followed runs. Cleared when the turn ends: what the agent does in between, the user may have asked for.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp user_turn_at = 74 [json_name = "userTurnAt"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeUserTurnAt(com.google.protobuf.Timestamp value) {
+    java.util.Objects.requireNonNull(value);
+    if (userTurnAt_ != null &&
+        userTurnAt_ != com.google.protobuf.Timestamp.getDefaultInstance()) {
+      userTurnAt_ =
+        com.google.protobuf.Timestamp.newBuilder(userTurnAt_).mergeFrom(value).buildPartial();
+    } else {
+      userTurnAt_ = value;
+    }
+    bitField0_ |= 0x00000040;
+  }
+  /**
+   * <pre>
+   * When the user last wrote to this agent (a prompt from an app, keys in its terminal, a message it read), while the turn
+   * that followed runs. Cleared when the turn ends: what the agent does in between, the user may have asked for.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp user_turn_at = 74 [json_name = "userTurnAt"];</code>
+   */
+  private void clearUserTurnAt() {
+    userTurnAt_ = null;
+    bitField0_ = (bitField0_ & ~0x00000040);
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.Agent parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -9384,6 +9456,83 @@ public  final class Agent extends
       return this;
     }
 
+    /**
+     * <pre>
+     * When the user last wrote to this agent (a prompt from an app, keys in its terminal, a message it read), while the turn
+     * that followed runs. Cleared when the turn ends: what the agent does in between, the user may have asked for.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp user_turn_at = 74 [json_name = "userTurnAt"];</code>
+     */
+    @java.lang.Override
+    public boolean hasUserTurnAt() {
+      return instance.hasUserTurnAt();
+    }
+    /**
+     * <pre>
+     * When the user last wrote to this agent (a prompt from an app, keys in its terminal, a message it read), while the turn
+     * that followed runs. Cleared when the turn ends: what the agent does in between, the user may have asked for.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp user_turn_at = 74 [json_name = "userTurnAt"];</code>
+     */
+    @java.lang.Override
+    public com.google.protobuf.Timestamp getUserTurnAt() {
+      return instance.getUserTurnAt();
+    }
+    /**
+     * <pre>
+     * When the user last wrote to this agent (a prompt from an app, keys in its terminal, a message it read), while the turn
+     * that followed runs. Cleared when the turn ends: what the agent does in between, the user may have asked for.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp user_turn_at = 74 [json_name = "userTurnAt"];</code>
+     */
+    public Builder setUserTurnAt(com.google.protobuf.Timestamp value) {
+      copyOnWrite();
+      instance.setUserTurnAt(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * When the user last wrote to this agent (a prompt from an app, keys in its terminal, a message it read), while the turn
+     * that followed runs. Cleared when the turn ends: what the agent does in between, the user may have asked for.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp user_turn_at = 74 [json_name = "userTurnAt"];</code>
+     */
+    public Builder setUserTurnAt(
+        com.google.protobuf.Timestamp.Builder builderForValue) {
+      copyOnWrite();
+      instance.setUserTurnAt(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * When the user last wrote to this agent (a prompt from an app, keys in its terminal, a message it read), while the turn
+     * that followed runs. Cleared when the turn ends: what the agent does in between, the user may have asked for.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp user_turn_at = 74 [json_name = "userTurnAt"];</code>
+     */
+    public Builder mergeUserTurnAt(com.google.protobuf.Timestamp value) {
+      copyOnWrite();
+      instance.mergeUserTurnAt(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * When the user last wrote to this agent (a prompt from an app, keys in its terminal, a message it read), while the turn
+     * that followed runs. Cleared when the turn ends: what the agent does in between, the user may have asked for.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp user_turn_at = 74 [json_name = "userTurnAt"];</code>
+     */
+    public Builder clearUserTurnAt() {  copyOnWrite();
+      instance.clearUserTurnAt();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Agent)
   }
   @java.lang.Override
@@ -9473,9 +9622,10 @@ public  final class Agent extends
             "pinWhy_",
             "pinBy_",
             "connectors_",
+            "userTurnAt_",
           };
           java.lang.String info =
-              "\u0000H\u0000\u0001\u0001IH\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0000I\u0000\u0001\u0001JI\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
               "\u0004\f\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b\u0208" +
               "\f\u0208\r\u0208\u000e\f\u000f\u0004\u0010\u0208\u0011\u1009\u0000\u0012\u1009\u0001" +
               "\u0013\u0004\u0014\f\u0015\u0208\u0016\u0208\u0017\f\u0018\u0007\u0019\u0007\u001a" +
@@ -9483,7 +9633,7 @@ public  final class Agent extends
               "!\u1009\u0004\"\u1009\u0005#\u0007$\u021a%\u0007&\u0007\'\u0208(\u0004)\u0003*\u0007" +
               "+\u0007,\u0007-\u0208.\u0208/\u02080\u02081\u02082\u02083\u00074\u02085\u02086\u021a" +
               "7\u00078\u02089\u0208:\u0208;\u0208<\u021a>\u0208?\u0004@\u0208A\u0208B\u0208C\u0208" +
-              "D\u0208E\u0007F\u0208G\u0208H\u0208I\u021a";
+              "D\u0208E\u0007F\u0208G\u0208H\u0208I\u021aJ\u1009\u0006";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -597,9 +597,9 @@ func (d *Daemon) tellRootWith(a *v1.Agent, text string, quiet bool) {
 			return err
 		}
 		if quiet {
-			told, err = d.tellQuietTx(tx, cur, nil, text)
+			told, err = d.tellQuietTx(tx, inRun(cur, a.RunId), nil, text)
 		} else {
-			told, err = tellTx(tx, cur, text)
+			told, err = tellTx(tx, inRun(cur, a.RunId), text)
 		}
 		return err
 	})

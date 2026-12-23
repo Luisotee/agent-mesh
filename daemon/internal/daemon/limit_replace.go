@@ -173,7 +173,7 @@ func (d *Daemon) replaceLimitedAskers(ctx context.Context) {
 		if err != nil || stopped(caller) || caller.State == v1.AgentState_AGENT_STATE_ERROR {
 			continue // its answer would reach nobody
 		}
-		actor := &v1.Actor{Class: ClassOf(caller.Role), Id: caller.Id, Name: caller.Name, RunId: caller.RunId}
+		actor := askerActor(caller, ask)
 		actx := auth.WithActor(withoutWebApp(ctx), actor)
 		research := a.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER
 		actx, services := d.stillConnected(actx, r, a)
@@ -229,7 +229,7 @@ func (d *Daemon) replaceLimitedCourier(ctx context.Context, r store.Reader, a *v
 	if url != "" {
 		resume = url + " (" + mode + ")"
 	}
-	actor := &v1.Actor{Class: ClassOf(caller.Role), Id: caller.Id, Name: caller.Name, RunId: caller.RunId}
+	actor := askerActor(caller, ask)
 	pk := d.courierPickOf(ctx, r, w, a.Repo, a)
 	ag, _, err := d.startCourier(auth.WithActor(ctx, actor), actor, nil, a.Repo, "rerun", w, ask.Body, deep, "", pk, resume)
 	if err != nil || ag == nil {

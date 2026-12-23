@@ -292,7 +292,7 @@ export const AgentPullRequestsSchema: GenMessage<AgentPullRequests> = /*@__PURE_
  */
 export type ListPullRequestsRequest = Message<"agentmesh.v1.ListPullRequestsRequest"> & {
   /**
-   * The run (a device names it; an agent's is its own).
+   * The run (a device names it; an agent's is its own, or one it leads).
    *
    * @generated from field: string run_id = 1;
    */

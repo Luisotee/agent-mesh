@@ -269,7 +269,7 @@ func (d *Daemon) axisFor(r store.Reader, a axis, runID, repo string) (value, sou
 			}
 		}
 		if repo == "" {
-			if root, err := d.runRoot(r, runID); err == nil && root != nil {
+			if root, err := ownRoot(r, runID); err == nil && root != nil {
 				repo = root.Repo
 			}
 		}
@@ -585,6 +585,14 @@ func (d *Daemon) fanoutModeChange(tx *store.Tx, before map[string]runAxes) error
 				continue
 			}
 			if err := tellSilentTx(tx, a, body); err != nil {
+				return err
+			}
+		}
+		if run.LeadId == "" || run.LeadId == actorID {
+			continue
+		}
+		if lead, err := tx.GetAgent(run.LeadId); err == nil && hasProcess(lead) { // another run's lead leads it
+			if err := tellSilentTx(tx, inRun(lead, run.Id), runLabel(run)+", which you lead: "+body); err != nil {
 				return err
 			}
 		}

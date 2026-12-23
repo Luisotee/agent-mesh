@@ -247,4 +247,90 @@ public interface RunOrBuilder extends
    */
   com.google.protobuf.ByteString
       getLanguageBytes();
+
+  /**
+   * <pre>
+   * The agent that leads this run when it is another run's lead (`HandOverRun`): the parent of the run's top agents, and
+   * the one its mail and alerts go to. Empty: the run's own root leads it.
+   * </pre>
+   *
+   * <code>string lead_id = 16 [json_name = "leadId"];</code>
+   * @return The leadId.
+   */
+  java.lang.String getLeadId();
+  /**
+   * <pre>
+   * The agent that leads this run when it is another run's lead (`HandOverRun`): the parent of the run's top agents, and
+   * the one its mail and alerts go to. Empty: the run's own root leads it.
+   * </pre>
+   *
+   * <code>string lead_id = 16 [json_name = "leadId"];</code>
+   * @return The bytes for leadId.
+   */
+  com.google.protobuf.ByteString
+      getLeadIdBytes();
+
+  /**
+   * <pre>
+   * A take-over of the run that has not happened yet, and what it waits for. One at a time; any change of lead clears it.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.LeadRequest lead_request = 17 [json_name = "leadRequest"];</code>
+   * @return Whether the leadRequest field is set.
+   */
+  boolean hasLeadRequest();
+  /**
+   * <pre>
+   * A take-over of the run that has not happened yet, and what it waits for. One at a time; any change of lead clears it.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.LeadRequest lead_request = 17 [json_name = "leadRequest"];</code>
+   * @return The leadRequest.
+   */
+  dev.agentmesh.gen.agentmesh.v1.LeadRequest getLeadRequest();
+
+  /**
+   * <pre>
+   * The projects of the other leads this run has had (their repos' folders), "?" for one whose origin can't be said. The
+   * run's agents send mail without asking only where all of these may too, whoever leads it now.
+   * </pre>
+   *
+   * <code>repeated string lead_projects = 18 [json_name = "leadProjects"];</code>
+   * @return A list containing the leadProjects.
+   */
+  java.util.List<java.lang.String>
+      getLeadProjectsList();
+  /**
+   * <pre>
+   * The projects of the other leads this run has had (their repos' folders), "?" for one whose origin can't be said. The
+   * run's agents send mail without asking only where all of these may too, whoever leads it now.
+   * </pre>
+   *
+   * <code>repeated string lead_projects = 18 [json_name = "leadProjects"];</code>
+   * @return The count of leadProjects.
+   */
+  int getLeadProjectsCount();
+  /**
+   * <pre>
+   * The projects of the other leads this run has had (their repos' folders), "?" for one whose origin can't be said. The
+   * run's agents send mail without asking only where all of these may too, whoever leads it now.
+   * </pre>
+   *
+   * <code>repeated string lead_projects = 18 [json_name = "leadProjects"];</code>
+   * @param index The index of the element to return.
+   * @return The leadProjects at the given index.
+   */
+  java.lang.String getLeadProjects(int index);
+  /**
+   * <pre>
+   * The projects of the other leads this run has had (their repos' folders), "?" for one whose origin can't be said. The
+   * run's agents send mail without asking only where all of these may too, whoever leads it now.
+   * </pre>
+   *
+   * <code>repeated string lead_projects = 18 [json_name = "leadProjects"];</code>
+   * @param index The index of the element to return.
+   * @return The leadProjects at the given index.
+   */
+  com.google.protobuf.ByteString
+      getLeadProjectsBytes(int index);
 }

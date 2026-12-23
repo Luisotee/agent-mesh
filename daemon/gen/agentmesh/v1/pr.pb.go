@@ -453,7 +453,7 @@ func (x *AgentPullRequests) GetReviews() string {
 
 type ListPullRequestsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The run (a device names it; an agent's is its own).
+	// The run (a device names it; an agent's is its own, or one it leads).
 	RunId string `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	// Only this agent's.
 	Agent string `protobuf:"bytes,2,opt,name=agent,proto3" json:"agent,omitempty"`

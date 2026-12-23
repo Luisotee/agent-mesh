@@ -16,6 +16,7 @@ import { Tip } from '@/components/ui/tooltip'
 import { useApp, useAppState, useHostState } from '@/context'
 import { canArchive } from '@/agent-work'
 import { githubNote } from '@/buckets'
+import { withoutLead } from '@/leads'
 import { isLead, repoName, roleLabel, statusSentence } from '@/derive'
 import { AgentState, RunStatus, type Agent, type Run } from '@/gen/agentmesh/v1/types_pb'
 import { useAccountName, useAgentWait, useKeys, useSidebarHosts, useWorkersBusy } from '@/hooks'
@@ -28,6 +29,7 @@ import { ArchiveDialog } from './agent-work'
 import { AddProjectDialog } from './add-project'
 import { RecordControl } from './record-control'
 import { SidebarFooter } from './sidebar-footer'
+import { leadEntries, resume, stopped } from './hand-over'
 import { cliChoices, cliName, cliUnavailable } from '@/cli'
 import { AgentStateIcon } from './state-icon'
 import { ModelBadge } from './model-badge'
@@ -535,8 +537,6 @@ function RowDialogs({ host, dialog, onClose }: { host?: HostRuntime; dialog: Row
   )
 }
 
-const live = (a: Agent) => a.state !== AgentState.EXITED && a.state !== AgentState.RETIRED
-
 /** What every agent's menu offers (a lead's adds the run's entries). */
 function agentEntries(app: ReturnType<typeof useApp>, hostId: string, a: Agent, open: (d: RowDialog) => void): MenuEntry[] {
   const h = hostOf(app, hostId)
@@ -548,8 +548,12 @@ function agentEntries(app: ReturnType<typeof useApp>, hostId: string, a: Agent, 
     'separator',
     { label: 'Copy worktree path', onSelect: () => app.copyText(a.worktree, 'the worktree path'), disabled: !a.worktree },
     'separator',
-    { label: 'Shut down', onSelect: () => open({ kind: 'stop', agent: a }), disabled: !live(a) || a.adoptedPid > 0, destructive: true },
-    { label: 'Retire', onSelect: () => open({ kind: 'retire', agent: a }), disabled: !live(a), destructive: true },
+    ...(stopped(a)
+      ? [{ label: isLead(a) ? 'Resume lead' : 'Resume', onSelect: () => void resume(app, hostId, a) }]
+      : [
+          { label: 'Shut down', onSelect: () => open({ kind: 'stop', agent: a }), disabled: a.adoptedPid > 0, destructive: true },
+          { label: 'Retire', onSelect: () => open({ kind: 'retire', agent: a }), destructive: true },
+        ]),
   ]
 }
 
@@ -561,16 +565,18 @@ const LeadItem = memo(LeadItemView, (a, b) => a.elsewhere === b.elsewhere && sam
 
 function LeadItemView({ row, elsewhere }: { row: LeadRow; elsewhere?: boolean }) {
   const app = useApp()
+  // Another run's lead may lead this one: the row is then its way in, and what is done to that lead is on its own row.
+  const lead = row.ledBy ?? row.lead
   const host = useAppState((s) => s.hosts.find((h) => h.info.id === row.hostId))
-  const selectedHere = useAppState((s) => s.hostId === row.hostId && !!s.agentId && s.agentId !== row.lead?.id && [...row.helpers, ...flatAgents(row.workers), ...row.ended].some((a) => a.id === s.agentId))
+  const selectedHere = useAppState((s) => s.hostId === row.hostId && !!s.agentId && s.agentId !== lead?.id && [...row.helpers, ...flatAgents(row.workers), ...row.ended].some((a) => a.id === s.agentId))
   // The title is edited under the lead's own project only, so one editor is ever open.
   const renaming = useAppState((s) => !elsewhere && s.renaming?.hostId === row.hostId && s.renaming.runId === row.run.id)
   // Unset, the open agent's lead is open, so the open agent's row is in sight; the chevron then decides.
   const [open, setOpen] = useState<boolean>()
   const [dialog, setDialog] = useState<RowDialog>()
   const expanded = open ?? selectedHere
-  const lead = row.lead
-  const title = row.run.title || lead?.name || 'Untitled run'
+  const title = row.run.title || row.lead?.name || 'Untitled run'
+  const orphan = withoutLead(row.run, lead)
   const entries: MenuEntry[] = [
     ...(lead
       ? ([
@@ -579,11 +585,12 @@ function LeadItemView({ row, elsewhere }: { row: LeadRow; elsewhere?: boolean })
         ] as MenuEntry[])
       : []),
     { label: 'Rename', onSelect: () => app.renameRun({ hostId: row.hostId, runId: row.run.id }), hint: 'F2' },
-    { label: 'Add an agent', onSelect: () => app.openDraft(row.hostId, { role: 'worker', runId: row.run.id, repo: lead?.repo }) },
+    { label: 'Add an agent', onSelect: () => app.openDraft(row.hostId, { role: 'worker', runId: row.run.id, repo: row.lead?.repo }) },
+    ...leadEntries(app, row.hostId, row.run),
     { label: 'Copy run id', onSelect: () => app.copyText(row.run.id, 'the run id') },
     { label: 'Stop run…', onSelect: () => setDialog({ kind: 'stoprun', runId: row.run.id, title }), disabled: row.run.status !== RunStatus.OPEN, destructive: true },
     ...(canDelete(app, row.hostId) ? [{ label: 'Delete…', onSelect: () => setDialog({ kind: 'delete', runIds: [row.run.id], title }), disabled: !rowEnded(row), destructive: true }] : []),
-    ...(lead
+    ...(lead && (!row.ledBy || orphan)
       ? (['separator', ...agentEntries(app, row.hostId, lead, setDialog).slice(1), ...archiveEntry(lead, setDialog)] as MenuEntry[])
       : []),
   ]
@@ -603,7 +610,7 @@ function LeadItemView({ row, elsewhere }: { row: LeadRow; elsewhere?: boolean })
           {renaming ? (
             <RunTitleEditor host={host} run={row.run} onDone={() => app.renameRun(undefined)} />
           ) : lead ? (
-            <AgentButton hostId={row.hostId} agent={lead} title={title} headline={row.run.headline} helpers={row.helpers} onKeyDown={menuKey} />
+            <AgentButton hostId={row.hostId} agent={lead} title={title} headline={row.run.headline} helpers={row.helpers} ledBy={row.ledBy?.name} noLead={orphan} onKeyDown={menuKey} />
           ) : (
             <span className="min-w-0 flex-1 truncate px-2 py-1.5 text-[13px] text-muted-foreground">{title}: no agents yet</span>
           )}
@@ -686,17 +693,18 @@ function WorkerItemView({ hostId, row }: { hostId: string; row: WorkerRow }) {
  * An agent's row: its state, what it is for (its about; the name is in the tooltip and the header), what it is doing
  * (a lead's headline, else its status), and chips for its helpers, repo and model.
  */
-const AgentButton = memo(AgentButtonView, (a, b) => a.hostId === b.hostId && a.agent === b.agent && a.title === b.title && a.headline === b.headline && a.tag === b.tag && a.onKeyDown === b.onKeyDown && sameAgents(a.helpers, b.helpers))
+const AgentButton = memo(AgentButtonView, (a, b) => a.hostId === b.hostId && a.agent === b.agent && a.title === b.title && a.headline === b.headline && a.tag === b.tag && a.ledBy === b.ledBy && a.noLead === b.noLead && a.onKeyDown === b.onKeyDown && sameAgents(a.helpers, b.helpers))
 
-function AgentButtonView({ hostId, agent: a, title, headline, helpers, tag, onKeyDown }: { hostId: string; agent: Agent; title?: string; headline?: string; helpers: Agent[]; tag?: string; onKeyDown?: (e: KeyboardEvent<HTMLButtonElement>) => void }) {
+function AgentButtonView({ hostId, agent: a, title, headline, helpers, tag, ledBy, noLead, onKeyDown }: { hostId: string; agent: Agent; title?: string; headline?: string; helpers: Agent[]; tag?: string; /** The run's row, when another run's lead leads it: that lead's name. */ ledBy?: string; /** The run's row, when nobody leads it. */ noLead?: boolean; onKeyDown?: (e: KeyboardEvent<HTMLButtonElement>) => void }) {
   const help = helpersLabel(helpers)
   const account = useAccountName(hostId, a.kind, a.account)
   const app = useApp()
-  const selected = useAppState((s) => s.hostId === hostId && s.agentId === a.id)
+  // A lead's own row is the selected one, not those of the other runs it leads.
+  const selected = useAppState((s) => !ledBy && s.hostId === hostId && s.agentId === a.id)
   const wait = useAgentWait(useAppState((s) => s.hosts), hostId, a.id)
   const workers = useWorkersBusy(hostId, a)
   // What it is for is the row's text; with none, its name (a lead's is its run's title) so the row is never blank.
-  const about = a.about.trim()
+  const about = ledBy ? '' : a.about.trim()
   return (
     <button
       type="button"
@@ -720,6 +728,8 @@ function AgentButtonView({ hostId, agent: a, title, headline, helpers, tag, onKe
         <span className="block truncate text-xs text-muted-foreground">{(workers === 0 && headline) || statusSentence(a, wait, workers)}</span>
         <Chips className="mt-0.5 flex-wrap">
           {help && <Chip className={cn(anyWorking(helpers) && 'border-state-working/60')}>{help}</Chip>}
+          {ledBy && <Chip title={`${ledBy} leads this run; its menu gives it back`}>Led by {ledBy}</Chip>}
+          {noLead && <Chip className="border-state-needs/60 text-state-needs" title="Nobody leads this run: resume its lead or hand it over from its menu">No lead</Chip>}
           {tag && <Chip className="border-identity/50 text-identity">{tag}</Chip>}
           <ModelBadge kind={a.kind} model={shownModel(a)} effort={shownEffort(a)} account={account} effortInTip iconClassName="size-3" />
           {a.hostName && <Chip title={`Runs on the paired host ${a.hostName}`}>on {a.hostName}</Chip>}

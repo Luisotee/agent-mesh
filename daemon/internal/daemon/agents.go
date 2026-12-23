@@ -620,7 +620,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 		if reserveEvery == 0 {
 			reserveEvery = reserveAlertEvery
 		}
-		var retiring, archivingReaders, limiting, stalling, alertRunning, pollingOpenCode, pollingCopilot, settlingDirs, dismissing, sampling, watchingPRs, retitling atomic.Bool
+		var retiring, archivingReaders, limiting, stalling, alertRunning, pollingOpenCode, pollingCopilot, settlingDirs, dismissing, sampling, watchingPRs, retitling, leading atomic.Bool
 		sampled = d.now() // the first capacity pass is one interval after start, not at once
 		prWatched = sampled
 		retireEvery := d.rt.cfg.RetireEvery
@@ -681,6 +681,13 @@ func (d *Daemon) runBackground(ctx context.Context) {
 				d.accountability(ctx)
 				d.adoptedPass(ctx)
 				d.backlogAgePass(ctx)
+				if leading.CompareAndSwap(false, true) {
+					// Off this loop: it may retire an old lead, and stopping a process waits for it.
+					d.goBG(func() {
+						defer leading.Store(false)
+						d.leadPass(ctx)
+					})
+				}
 			}
 			if now := d.now(); now.Sub(limited) >= retireEvery && limiting.CompareAndSwap(false, true) {
 				limited = now
@@ -1011,6 +1018,9 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 	// An agent that went on has no prompt waiting: ended first, so the hook that shows it (an OpenCode `permission-ended`,
 	// an agy tool call that ran) is not held back as activity of an agent still waiting on one.
 	d.permissionEnded(a.Id, a.Kind, req.EventName, req.Payload)
+	typed := slices.ContainsFunc(dec.Msg.Events, func(ev *adapterv1.AgentEvent) bool {
+		return ev.GetTurnStarted() != nil && !ev.GetTurnStarted().ByMesh
+	}) && d.typedTurn(ctx, a)
 	_, err = d.write(ctx, req.Meta, agentmeshv1connect.MeshServiceReportHookProcedure, out, func(tx *store.Tx) error {
 		a, err := tx.GetAgent(actor.Id)
 		if err != nil {
@@ -1049,6 +1059,9 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 				kept = append(kept, ev)
 			}
 			events = kept
+		}
+		if typed {
+			a.UserTurnAt = timestamppb.New(tx.Now()) // the user typed it in the terminal (userSpoke)
 		}
 		if err := d.applyEvents(tx, a, events); err != nil {
 			return err
@@ -1599,7 +1612,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	if role == v1.AgentRole_AGENT_ROLE_RESEARCHER && !hasProfile && m.Tier == "" && m.Model == "" {
 		repoForPick := strings.TrimSpace(m.Repo)
 		if repoForPick == "" {
-			if root, err := d.runRoot(r, runID); err == nil && root != nil {
+			if root, err := ownRoot(r, runID); err == nil && root != nil {
 				repoForPick = root.Repo
 			}
 		}
@@ -1987,6 +2000,11 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 			return err
 		} else if run.Status != v1.RunStatus_RUN_STATUS_OPEN {
 			return failedPrecondition("run %s is closed", runID)
+		}
+		if role != v1.AgentRole_AGENT_ROLE_ROOT {
+			if err := d.joinsLed(tx.Reader, runID, agent); err != nil {
+				return err
+			}
 		}
 		if err := d.mayLaunch(tx.Reader, "agent "+name, agent.Id, capShared(ctx)...); err != nil {
 			return err

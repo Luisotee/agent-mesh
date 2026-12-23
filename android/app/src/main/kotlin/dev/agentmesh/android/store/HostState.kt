@@ -274,6 +274,8 @@ private fun applyEvent(s: HostState, e: Event): HostState {
         Event.PayloadCase.RUN_RENAMED -> s.runs[e.runId]?.let { r ->
             next.copy(runs = s.runs + (r.id to r.toBuilder().setTitle(e.runRenamed.title).build()))
         } ?: next
+        // Another lead took the run, gave it back, or asks to (`mesh hand-over`); its agents' new parent comes with the next list (HostRefresher).
+        Event.PayloadCase.RUN_LEAD_CHANGED -> if (e.runLeadChanged.hasRun()) next.copy(runs = s.runs + (e.runLeadChanged.run.id to e.runLeadChanged.run)) else next
         // The lead's headline for the user (`mesh headline`): the home card and the overview show it.
         Event.PayloadCase.RUN_HEADLINE_CHANGED -> s.runs[e.runId]?.let { r ->
             val b = r.toBuilder().setHeadline(e.runHeadlineChanged.headline).setHeadlineSeq(e.seq)

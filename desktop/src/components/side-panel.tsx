@@ -65,7 +65,7 @@ function ForAgent({ host, agentId }: { host: HostRuntime; agentId: string }) {
   const agents = useHostState(host, (s) => s.agents)
   const pullRequests = useHostState(host, (s) => s.pullRequests)
   const lead = isLead(agent)
-  const prs = useMemo(() => prRows(pullRequests, agents, lead ? (a) => a.runId === agent.runId : (a) => a.id === agent.id), [pullRequests, agents, lead, agent.runId, agent.id])
+  const prs = useMemo(() => prRows(pullRequests, agents, lead ? (a) => a.runId === agent.runId || a.parentId === agent.id : (a) => a.id === agent.id), [pullRequests, agents, lead, agent.runId, agent.id])
   return (
     <>
       <RunPanel key={`${host.info.id}/${agent.runId}`} host={host} runId={agent.runId} repo={repoOf(agents, agent)} openId={agent.id} />

@@ -74,6 +74,8 @@ const (
 	MeshServiceGetRunOverviewProcedure = "/agentmesh.v1.MeshService/GetRunOverview"
 	// MeshServiceOpenViewProcedure is the fully-qualified name of the MeshService's OpenView RPC.
 	MeshServiceOpenViewProcedure = "/agentmesh.v1.MeshService/OpenView"
+	// MeshServiceHandOverRunProcedure is the fully-qualified name of the MeshService's HandOverRun RPC.
+	MeshServiceHandOverRunProcedure = "/agentmesh.v1.MeshService/HandOverRun"
 	// MeshServiceStopRunProcedure is the fully-qualified name of the MeshService's StopRun RPC.
 	MeshServiceStopRunProcedure = "/agentmesh.v1.MeshService/StopRun"
 	// MeshServiceDeleteRunProcedure is the fully-qualified name of the MeshService's DeleteRun RPC.
@@ -91,6 +93,9 @@ const (
 	// MeshServiceCancelHeldTaskProcedure is the fully-qualified name of the MeshService's
 	// CancelHeldTask RPC.
 	MeshServiceCancelHeldTaskProcedure = "/agentmesh.v1.MeshService/CancelHeldTask"
+	// MeshServiceSendHeldTaskProcedure is the fully-qualified name of the MeshService's SendHeldTask
+	// RPC.
+	MeshServiceSendHeldTaskProcedure = "/agentmesh.v1.MeshService/SendHeldTask"
 	// MeshServiceAddBacklogItemProcedure is the fully-qualified name of the MeshService's
 	// AddBacklogItem RPC.
 	MeshServiceAddBacklogItemProcedure = "/agentmesh.v1.MeshService/AddBacklogItem"
@@ -634,6 +639,11 @@ type MeshServiceClient interface {
 	// which show it as a toast the user opens or dismisses (and switch by themselves only when the user turned `app.open_views` on).
 	// An agent may ask once in 10 seconds.
 	OpenView(context.Context, *connect.Request[v1.OpenViewRequest]) (*connect.Response[v1.OpenViewResponse], error)
+	// Change who leads a run: take another run's lead (`run_id`), give your own run to another lead (`to`), give a run back
+	// to its own lead (`back`), or answer a take-over that waits (`decision`). The run's agents stay in it and keep running:
+	// they get a new parent, and the old lead's unread mail, open plans and questions, asks and queued prompts go to the new
+	// one. What needs whose agreement is in daemon/README.md, "Handing a run to another lead". A run's lead or a device.
+	HandOverRun(context.Context, *connect.Request[v1.HandOverRunRequest]) (*connect.Response[v1.HandOverRunResponse], error)
 	// Stop a run: retire every agent in it and close it. A clean worktree is removed, and its branch with it unless
 	// it moved past the commit it started at, or was pushed; a worktree with uncommitted changes stays.
 	StopRun(context.Context, *connect.Request[v1.StopRunRequest]) (*connect.Response[v1.StopRunResponse], error)
@@ -664,6 +674,9 @@ type MeshServiceClient interface {
 	ListHeldTasks(context.Context, *connect.Request[v1.ListHeldTasksRequest]) (*connect.Response[v1.ListHeldTasksResponse], error)
 	// Drop a held task: it is never sent.
 	CancelHeldTask(context.Context, *connect.Request[v1.CancelHeldTaskRequest]) (*connect.Response[v1.CancelHeldTaskResponse], error)
+	// Let a held task go that an earlier lead of the run left behind (`HeldTask.paused`): it is the caller's from now on, and is
+	// sent once what it waits for is done, at once when it is.
+	SendHeldTask(context.Context, *connect.Request[v1.SendHeldTaskRequest]) (*connect.Response[v1.SendHeldTaskResponse], error)
 	// Hold a piece of work for later, by repo and area, instead of starting a worker for it now (ORCHESTRATE,
 	// "Holding work for a group"). The run's lead adds its own run's rows; a device names the run.
 	AddBacklogItem(context.Context, *connect.Request[v1.AddBacklogItemRequest]) (*connect.Response[v1.AddBacklogItemResponse], error)
@@ -1337,6 +1350,12 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("OpenView")),
 			connect.WithClientOptions(opts...),
 		),
+		handOverRun: connect.NewClient[v1.HandOverRunRequest, v1.HandOverRunResponse](
+			httpClient,
+			baseURL+MeshServiceHandOverRunProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("HandOverRun")),
+			connect.WithClientOptions(opts...),
+		),
 		stopRun: connect.NewClient[v1.StopRunRequest, v1.StopRunResponse](
 			httpClient,
 			baseURL+MeshServiceStopRunProcedure,
@@ -1377,6 +1396,12 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+MeshServiceCancelHeldTaskProcedure,
 			connect.WithSchema(meshServiceMethods.ByName("CancelHeldTask")),
+			connect.WithClientOptions(opts...),
+		),
+		sendHeldTask: connect.NewClient[v1.SendHeldTaskRequest, v1.SendHeldTaskResponse](
+			httpClient,
+			baseURL+MeshServiceSendHeldTaskProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("SendHeldTask")),
 			connect.WithClientOptions(opts...),
 		),
 		addBacklogItem: connect.NewClient[v1.AddBacklogItemRequest, v1.AddBacklogItemResponse](
@@ -2530,6 +2555,7 @@ type meshServiceClient struct {
 	recordDecision         *connect.Client[v1.RecordDecisionRequest, v1.RecordDecisionResponse]
 	getRunOverview         *connect.Client[v1.GetRunOverviewRequest, v1.GetRunOverviewResponse]
 	openView               *connect.Client[v1.OpenViewRequest, v1.OpenViewResponse]
+	handOverRun            *connect.Client[v1.HandOverRunRequest, v1.HandOverRunResponse]
 	stopRun                *connect.Client[v1.StopRunRequest, v1.StopRunResponse]
 	deleteRun              *connect.Client[v1.DeleteRunRequest, v1.DeleteRunResponse]
 	deleteAgent            *connect.Client[v1.DeleteAgentRequest, v1.DeleteAgentResponse]
@@ -2537,6 +2563,7 @@ type meshServiceClient struct {
 	sendCrossRun           *connect.Client[v1.SendCrossRunRequest, v1.SendCrossRunResponse]
 	listHeldTasks          *connect.Client[v1.ListHeldTasksRequest, v1.ListHeldTasksResponse]
 	cancelHeldTask         *connect.Client[v1.CancelHeldTaskRequest, v1.CancelHeldTaskResponse]
+	sendHeldTask           *connect.Client[v1.SendHeldTaskRequest, v1.SendHeldTaskResponse]
 	addBacklogItem         *connect.Client[v1.AddBacklogItemRequest, v1.AddBacklogItemResponse]
 	listBacklog            *connect.Client[v1.ListBacklogRequest, v1.ListBacklogResponse]
 	removeBacklogItem      *connect.Client[v1.RemoveBacklogItemRequest, v1.RemoveBacklogItemResponse]
@@ -2817,6 +2844,11 @@ func (c *meshServiceClient) OpenView(ctx context.Context, req *connect.Request[v
 	return c.openView.CallUnary(ctx, req)
 }
 
+// HandOverRun calls agentmesh.v1.MeshService.HandOverRun.
+func (c *meshServiceClient) HandOverRun(ctx context.Context, req *connect.Request[v1.HandOverRunRequest]) (*connect.Response[v1.HandOverRunResponse], error) {
+	return c.handOverRun.CallUnary(ctx, req)
+}
+
 // StopRun calls agentmesh.v1.MeshService.StopRun.
 func (c *meshServiceClient) StopRun(ctx context.Context, req *connect.Request[v1.StopRunRequest]) (*connect.Response[v1.StopRunResponse], error) {
 	return c.stopRun.CallUnary(ctx, req)
@@ -2850,6 +2882,11 @@ func (c *meshServiceClient) ListHeldTasks(ctx context.Context, req *connect.Requ
 // CancelHeldTask calls agentmesh.v1.MeshService.CancelHeldTask.
 func (c *meshServiceClient) CancelHeldTask(ctx context.Context, req *connect.Request[v1.CancelHeldTaskRequest]) (*connect.Response[v1.CancelHeldTaskResponse], error) {
 	return c.cancelHeldTask.CallUnary(ctx, req)
+}
+
+// SendHeldTask calls agentmesh.v1.MeshService.SendHeldTask.
+func (c *meshServiceClient) SendHeldTask(ctx context.Context, req *connect.Request[v1.SendHeldTaskRequest]) (*connect.Response[v1.SendHeldTaskResponse], error) {
+	return c.sendHeldTask.CallUnary(ctx, req)
 }
 
 // AddBacklogItem calls agentmesh.v1.MeshService.AddBacklogItem.
@@ -3838,6 +3875,11 @@ type MeshServiceHandler interface {
 	// which show it as a toast the user opens or dismisses (and switch by themselves only when the user turned `app.open_views` on).
 	// An agent may ask once in 10 seconds.
 	OpenView(context.Context, *connect.Request[v1.OpenViewRequest]) (*connect.Response[v1.OpenViewResponse], error)
+	// Change who leads a run: take another run's lead (`run_id`), give your own run to another lead (`to`), give a run back
+	// to its own lead (`back`), or answer a take-over that waits (`decision`). The run's agents stay in it and keep running:
+	// they get a new parent, and the old lead's unread mail, open plans and questions, asks and queued prompts go to the new
+	// one. What needs whose agreement is in daemon/README.md, "Handing a run to another lead". A run's lead or a device.
+	HandOverRun(context.Context, *connect.Request[v1.HandOverRunRequest]) (*connect.Response[v1.HandOverRunResponse], error)
 	// Stop a run: retire every agent in it and close it. A clean worktree is removed, and its branch with it unless
 	// it moved past the commit it started at, or was pushed; a worktree with uncommitted changes stays.
 	StopRun(context.Context, *connect.Request[v1.StopRunRequest]) (*connect.Response[v1.StopRunResponse], error)
@@ -3868,6 +3910,9 @@ type MeshServiceHandler interface {
 	ListHeldTasks(context.Context, *connect.Request[v1.ListHeldTasksRequest]) (*connect.Response[v1.ListHeldTasksResponse], error)
 	// Drop a held task: it is never sent.
 	CancelHeldTask(context.Context, *connect.Request[v1.CancelHeldTaskRequest]) (*connect.Response[v1.CancelHeldTaskResponse], error)
+	// Let a held task go that an earlier lead of the run left behind (`HeldTask.paused`): it is the caller's from now on, and is
+	// sent once what it waits for is done, at once when it is.
+	SendHeldTask(context.Context, *connect.Request[v1.SendHeldTaskRequest]) (*connect.Response[v1.SendHeldTaskResponse], error)
 	// Hold a piece of work for later, by repo and area, instead of starting a worker for it now (ORCHESTRATE,
 	// "Holding work for a group"). The run's lead adds its own run's rows; a device names the run.
 	AddBacklogItem(context.Context, *connect.Request[v1.AddBacklogItemRequest]) (*connect.Response[v1.AddBacklogItemResponse], error)
@@ -4537,6 +4582,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("OpenView")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceHandOverRunHandler := connect.NewUnaryHandler(
+		MeshServiceHandOverRunProcedure,
+		svc.HandOverRun,
+		connect.WithSchema(meshServiceMethods.ByName("HandOverRun")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceStopRunHandler := connect.NewUnaryHandler(
 		MeshServiceStopRunProcedure,
 		svc.StopRun,
@@ -4577,6 +4628,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		MeshServiceCancelHeldTaskProcedure,
 		svc.CancelHeldTask,
 		connect.WithSchema(meshServiceMethods.ByName("CancelHeldTask")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceSendHeldTaskHandler := connect.NewUnaryHandler(
+		MeshServiceSendHeldTaskProcedure,
+		svc.SendHeldTask,
+		connect.WithSchema(meshServiceMethods.ByName("SendHeldTask")),
 		connect.WithHandlerOptions(opts...),
 	)
 	meshServiceAddBacklogItemHandler := connect.NewUnaryHandler(
@@ -5745,6 +5802,8 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceGetRunOverviewHandler.ServeHTTP(w, r)
 		case MeshServiceOpenViewProcedure:
 			meshServiceOpenViewHandler.ServeHTTP(w, r)
+		case MeshServiceHandOverRunProcedure:
+			meshServiceHandOverRunHandler.ServeHTTP(w, r)
 		case MeshServiceStopRunProcedure:
 			meshServiceStopRunHandler.ServeHTTP(w, r)
 		case MeshServiceDeleteRunProcedure:
@@ -5759,6 +5818,8 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceListHeldTasksHandler.ServeHTTP(w, r)
 		case MeshServiceCancelHeldTaskProcedure:
 			meshServiceCancelHeldTaskHandler.ServeHTTP(w, r)
+		case MeshServiceSendHeldTaskProcedure:
+			meshServiceSendHeldTaskHandler.ServeHTTP(w, r)
 		case MeshServiceAddBacklogItemProcedure:
 			meshServiceAddBacklogItemHandler.ServeHTTP(w, r)
 		case MeshServiceListBacklogProcedure:
@@ -6216,6 +6277,10 @@ func (UnimplementedMeshServiceHandler) OpenView(context.Context, *connect.Reques
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.OpenView is not implemented"))
 }
 
+func (UnimplementedMeshServiceHandler) HandOverRun(context.Context, *connect.Request[v1.HandOverRunRequest]) (*connect.Response[v1.HandOverRunResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.HandOverRun is not implemented"))
+}
+
 func (UnimplementedMeshServiceHandler) StopRun(context.Context, *connect.Request[v1.StopRunRequest]) (*connect.Response[v1.StopRunResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.StopRun is not implemented"))
 }
@@ -6242,6 +6307,10 @@ func (UnimplementedMeshServiceHandler) ListHeldTasks(context.Context, *connect.R
 
 func (UnimplementedMeshServiceHandler) CancelHeldTask(context.Context, *connect.Request[v1.CancelHeldTaskRequest]) (*connect.Response[v1.CancelHeldTaskResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.CancelHeldTask is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) SendHeldTask(context.Context, *connect.Request[v1.SendHeldTaskRequest]) (*connect.Response[v1.SendHeldTaskResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SendHeldTask is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) AddBacklogItem(context.Context, *connect.Request[v1.AddBacklogItemRequest]) (*connect.Response[v1.AddBacklogItemResponse], error) {

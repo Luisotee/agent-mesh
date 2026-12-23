@@ -153,6 +153,9 @@ func (d *Daemon) queueRound(ctx context.Context, actor *v1.Actor, m *v1.AskReque
 	}
 	ask.Status, ask.QueuedRequest, ask.Starting = v1.AskStatus_ASK_STATUS_QUEUED, raw, false
 	if err := d.store.Write(ctx, actor, "", func(tx *store.Tx) error {
+		if err := stillLeads(ctx, tx.Reader); err != nil {
+			return err
+		}
 		if other, err := queuedRoundOf(tx.Reader, ask.Pr, ask.Id); err != nil {
 			return err
 		} else if other != nil {
@@ -273,7 +276,7 @@ func (d *Daemon) startQueued(ctx context.Context, a *v1.Ask, caller *v1.Agent) {
 		d.dropQueued(ctx, a, caller, "its request could not be read")
 		return
 	}
-	actor := &v1.Actor{Class: ClassOf(caller.Role), Id: caller.Id, Name: caller.Name, RunId: caller.RunId}
+	actor := askerActor(caller, a)
 	actx := withDaemonPick(context.WithValue(auth.WithActor(ctx, actor), queuedRunKey{}, true)) // checked as asked; the slots below are the daemon's picks
 	var res *connect.Response[v1.AskResponse]
 	var err error

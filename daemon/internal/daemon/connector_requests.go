@@ -328,7 +328,7 @@ func (d *Daemon) tellHeld(ctx context.Context, q *v1.ConnectorRequest, title, bo
 				return err
 			}
 		}
-		_, err = tellTx(t, a, body)
+		_, err = tellTx(t, inRun(a, q.RunId), body)
 		return err
 	}); err != nil {
 		d.log.Warn("telling an agent of its held connector call", "id", q.Id, "err", err)
@@ -405,7 +405,7 @@ func (d *Daemon) expireHeldCalls(ctx context.Context) {
 		d.tellUserHeld(ctx, q, "Not done: "+what, q.AgentName+" asked for it a day ago and nobody answered, so nothing was sent.")
 		if root, err := d.runRoot(d.store.Read(ctx), q.RunId); err == nil && root != nil && root.Id != told && !stopped(root) {
 			if err := d.store.Write(ctx, nil, "", func(t *store.Tx) error {
-				_, err := tellTx(t, root, q.AgentName+"'s call "+what+" ("+q.Id+") expired: nobody answered within a day, and it did not run.")
+				_, err := tellTx(t, inRun(root, q.RunId), q.AgentName+"'s call "+what+" ("+q.Id+") expired: nobody answered within a day, and it did not run.")
 				return err
 			}); err == nil {
 				d.deliverSoon(root.Id)

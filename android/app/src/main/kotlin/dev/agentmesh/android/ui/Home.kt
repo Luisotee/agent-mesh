@@ -110,7 +110,8 @@ fun HomeScreen(
                 val canAdd = r.run.status == dev.agentmesh.gen.agentmesh.v1.RunStatus.RUN_STATUS_OPEN && model.hosts.none { h -> h.hostId == r.hostId && h.readOnly }
                 LeadCard(r, model.many, model.hosts.firstOrNull { it.hostId == r.hostId }?.name.orEmpty(), canAdd, model.agentWaits[r.hostId].orEmpty()) {
                     // The card is the run: a tap opens its lead's chat (its Details has the run's agents). A run with no agent yet offers to start one.
-                    if (r.lead != null) onAgent(r.hostId, r.lead.id, Tab.Chat)
+                    val leader = r.leader
+                    if (leader != null) onAgent(r.hostId, leader.id, Tab.Chat)
                     else if (canAdd) onAddAgent(r.hostId, r.run.id)
                 }
             }
@@ -125,8 +126,9 @@ fun HomeScreen(
 /** A live run as its lead: the project in its colour, what the lead is doing, and its workers and reviewers folded in. */
 @Composable
 private fun LeadCard(r: LeadRow, withHost: Boolean, hostName: String, canAdd: Boolean, waits: Map<String, AgentWait>, onClick: () -> Unit) {
-    val lead = r.lead
-    val hue = LocalMeshTheme.current.hues[hueOf(lead?.repo.orEmpty()) - 1]
+    val lead = r.leader
+    val repo = r.lead?.repo.orEmpty()
+    val hue = LocalMeshTheme.current.hues[hueOf(repo) - 1]
     val attention = r.needs > 0
     Card(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clickable(enabled = lead != null || canAdd, onClick = onClick).testTag("run-card"),
@@ -142,7 +144,7 @@ private fun LeadCard(r: LeadRow, withHost: Boolean, hostName: String, canAdd: Bo
                     if (attention) NeedsYouPill()
                 }
                 Text(
-                    listOfNotNull(repoName(lead?.repo.orEmpty()).ifEmpty { null }, hostName.takeIf { withHost && it.isNotEmpty() }).joinToString(" · "),
+                    listOfNotNull(repoName(repo).ifEmpty { null }, hostName.takeIf { withHost && it.isNotEmpty() }).joinToString(" · "),
                     style = MaterialTheme.typography.labelMedium, color = hue, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 Text(
@@ -153,6 +155,8 @@ private fun LeadCard(r: LeadRow, withHost: Boolean, hostName: String, canAdd: Bo
                 if (counts.isNotEmpty()) Text(counts, Modifier.testTag("run-counts"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 val workers = allWorkers(r.workers).size
                 val extras = listOfNotNull(
+                    r.ledBy?.let { "led by ${it.name}" },
+                    if (r.withoutLead) "no lead" else null,
                     lead?.let { modelLine(it) },
                     if (workers > 0) "$workers ${if (workers == 1) "worker" else "workers"}" else null,
                     helpersLabel(r.helpers + allWorkers(r.workers).flatMap { it.helpers }).ifEmpty { null },

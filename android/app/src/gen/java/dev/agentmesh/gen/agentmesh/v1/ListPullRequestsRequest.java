@@ -22,7 +22,7 @@ public  final class ListPullRequestsRequest extends
   private java.lang.String runId_;
   /**
    * <pre>
-   * The run (a device names it; an agent's is its own).
+   * The run (a device names it; an agent's is its own, or one it leads).
    * </pre>
    *
    * <code>string run_id = 1 [json_name = "runId"];</code>
@@ -34,7 +34,7 @@ public  final class ListPullRequestsRequest extends
   }
   /**
    * <pre>
-   * The run (a device names it; an agent's is its own).
+   * The run (a device names it; an agent's is its own, or one it leads).
    * </pre>
    *
    * <code>string run_id = 1 [json_name = "runId"];</code>
@@ -47,7 +47,7 @@ public  final class ListPullRequestsRequest extends
   }
   /**
    * <pre>
-   * The run (a device names it; an agent's is its own).
+   * The run (a device names it; an agent's is its own, or one it leads).
    * </pre>
    *
    * <code>string run_id = 1 [json_name = "runId"];</code>
@@ -61,7 +61,7 @@ public  final class ListPullRequestsRequest extends
   }
   /**
    * <pre>
-   * The run (a device names it; an agent's is its own).
+   * The run (a device names it; an agent's is its own, or one it leads).
    * </pre>
    *
    * <code>string run_id = 1 [json_name = "runId"];</code>
@@ -72,7 +72,7 @@ public  final class ListPullRequestsRequest extends
   }
   /**
    * <pre>
-   * The run (a device names it; an agent's is its own).
+   * The run (a device names it; an agent's is its own, or one it leads).
    * </pre>
    *
    * <code>string run_id = 1 [json_name = "runId"];</code>
@@ -289,7 +289,7 @@ public  final class ListPullRequestsRequest extends
 
     /**
      * <pre>
-     * The run (a device names it; an agent's is its own).
+     * The run (a device names it; an agent's is its own, or one it leads).
      * </pre>
      *
      * <code>string run_id = 1 [json_name = "runId"];</code>
@@ -301,7 +301,7 @@ public  final class ListPullRequestsRequest extends
     }
     /**
      * <pre>
-     * The run (a device names it; an agent's is its own).
+     * The run (a device names it; an agent's is its own, or one it leads).
      * </pre>
      *
      * <code>string run_id = 1 [json_name = "runId"];</code>
@@ -314,7 +314,7 @@ public  final class ListPullRequestsRequest extends
     }
     /**
      * <pre>
-     * The run (a device names it; an agent's is its own).
+     * The run (a device names it; an agent's is its own, or one it leads).
      * </pre>
      *
      * <code>string run_id = 1 [json_name = "runId"];</code>
@@ -329,7 +329,7 @@ public  final class ListPullRequestsRequest extends
     }
     /**
      * <pre>
-     * The run (a device names it; an agent's is its own).
+     * The run (a device names it; an agent's is its own, or one it leads).
      * </pre>
      *
      * <code>string run_id = 1 [json_name = "runId"];</code>
@@ -342,7 +342,7 @@ public  final class ListPullRequestsRequest extends
     }
     /**
      * <pre>
-     * The run (a device names it; an agent's is its own).
+     * The run (a device names it; an agent's is its own, or one it leads).
      * </pre>
      *
      * <code>string run_id = 1 [json_name = "runId"];</code>

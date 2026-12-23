@@ -1242,7 +1242,7 @@ func (d *Daemon) replaceStuckPeer(ctx context.Context, askID, stuckID, why, reas
 		giveUp()
 		return
 	}
-	actor := &v1.Actor{Class: ClassOf(caller.Role), Id: caller.Id, Name: caller.Name, RunId: caller.RunId}
+	actor := askerActor(caller, a)
 	actx := auth.WithActor(ctx, actor)
 	// Its place is kept open for the replacement before it starts, so the ask does not finish (and ring its caller)
 	// between the two: the placeholder is filled in once the new asker is up.
@@ -1417,6 +1417,9 @@ func (d *Daemon) launchPeerAgent(ctx context.Context, actor *v1.Actor, p *v1.Pee
 			"your worktree and what you can read there, and say in your answer that your earlier research is not in your context.\n\n" + task
 	}
 	if err := d.store.Write(ctx, actor, "", func(tx *store.Tx) error {
+		if err := stillLeads(ctx, tx.Reader); err != nil {
+			return err
+		}
 		if run, err := tx.GetRun(actor.RunId); err != nil {
 			return err
 		} else if run.Status != v1.RunStatus_RUN_STATUS_OPEN {

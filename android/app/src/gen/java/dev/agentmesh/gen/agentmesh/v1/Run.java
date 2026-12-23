@@ -22,6 +22,8 @@ public  final class Run extends
     pace_ = "";
     titleSource_ = "";
     language_ = "";
+    leadId_ = "";
+    leadProjects_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -867,6 +869,283 @@ public  final class Run extends
     checkByteStringIsUtf8(value);
     language_ = value.toStringUtf8();
 
+  }
+
+  public static final int LEAD_ID_FIELD_NUMBER = 16;
+  private java.lang.String leadId_;
+  /**
+   * <pre>
+   * The agent that leads this run when it is another run's lead (`HandOverRun`): the parent of the run's top agents, and
+   * the one its mail and alerts go to. Empty: the run's own root leads it.
+   * </pre>
+   *
+   * <code>string lead_id = 16 [json_name = "leadId"];</code>
+   * @return The leadId.
+   */
+  @java.lang.Override
+  public java.lang.String getLeadId() {
+    return leadId_;
+  }
+  /**
+   * <pre>
+   * The agent that leads this run when it is another run's lead (`HandOverRun`): the parent of the run's top agents, and
+   * the one its mail and alerts go to. Empty: the run's own root leads it.
+   * </pre>
+   *
+   * <code>string lead_id = 16 [json_name = "leadId"];</code>
+   * @return The bytes for leadId.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getLeadIdBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(leadId_);
+  }
+  /**
+   * <pre>
+   * The agent that leads this run when it is another run's lead (`HandOverRun`): the parent of the run's top agents, and
+   * the one its mail and alerts go to. Empty: the run's own root leads it.
+   * </pre>
+   *
+   * <code>string lead_id = 16 [json_name = "leadId"];</code>
+   * @param value The leadId to set.
+   */
+  private void setLeadId(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    leadId_ = value;
+  }
+  /**
+   * <pre>
+   * The agent that leads this run when it is another run's lead (`HandOverRun`): the parent of the run's top agents, and
+   * the one its mail and alerts go to. Empty: the run's own root leads it.
+   * </pre>
+   *
+   * <code>string lead_id = 16 [json_name = "leadId"];</code>
+   */
+  private void clearLeadId() {
+
+    leadId_ = getDefaultInstance().getLeadId();
+  }
+  /**
+   * <pre>
+   * The agent that leads this run when it is another run's lead (`HandOverRun`): the parent of the run's top agents, and
+   * the one its mail and alerts go to. Empty: the run's own root leads it.
+   * </pre>
+   *
+   * <code>string lead_id = 16 [json_name = "leadId"];</code>
+   * @param value The bytes for leadId to set.
+   */
+  private void setLeadIdBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    leadId_ = value.toStringUtf8();
+
+  }
+
+  public static final int LEAD_REQUEST_FIELD_NUMBER = 17;
+  private dev.agentmesh.gen.agentmesh.v1.LeadRequest leadRequest_;
+  /**
+   * <pre>
+   * A take-over of the run that has not happened yet, and what it waits for. One at a time; any change of lead clears it.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.LeadRequest lead_request = 17 [json_name = "leadRequest"];</code>
+   */
+  @java.lang.Override
+  public boolean hasLeadRequest() {
+    return ((bitField0_ & 0x00000010) != 0);
+  }
+  /**
+   * <pre>
+   * A take-over of the run that has not happened yet, and what it waits for. One at a time; any change of lead clears it.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.LeadRequest lead_request = 17 [json_name = "leadRequest"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.LeadRequest getLeadRequest() {
+    return leadRequest_ == null ? dev.agentmesh.gen.agentmesh.v1.LeadRequest.getDefaultInstance() : leadRequest_;
+  }
+  /**
+   * <pre>
+   * A take-over of the run that has not happened yet, and what it waits for. One at a time; any change of lead clears it.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.LeadRequest lead_request = 17 [json_name = "leadRequest"];</code>
+   */
+  private void setLeadRequest(dev.agentmesh.gen.agentmesh.v1.LeadRequest value) {
+    java.util.Objects.requireNonNull(value);
+    leadRequest_ = value;
+    bitField0_ |= 0x00000010;
+  }
+  /**
+   * <pre>
+   * A take-over of the run that has not happened yet, and what it waits for. One at a time; any change of lead clears it.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.LeadRequest lead_request = 17 [json_name = "leadRequest"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeLeadRequest(dev.agentmesh.gen.agentmesh.v1.LeadRequest value) {
+    java.util.Objects.requireNonNull(value);
+    if (leadRequest_ != null &&
+        leadRequest_ != dev.agentmesh.gen.agentmesh.v1.LeadRequest.getDefaultInstance()) {
+      leadRequest_ =
+        dev.agentmesh.gen.agentmesh.v1.LeadRequest.newBuilder(leadRequest_).mergeFrom(value).buildPartial();
+    } else {
+      leadRequest_ = value;
+    }
+    bitField0_ |= 0x00000010;
+  }
+  /**
+   * <pre>
+   * A take-over of the run that has not happened yet, and what it waits for. One at a time; any change of lead clears it.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.LeadRequest lead_request = 17 [json_name = "leadRequest"];</code>
+   */
+  private void clearLeadRequest() {
+    leadRequest_ = null;
+    bitField0_ = (bitField0_ & ~0x00000010);
+  }
+
+  public static final int LEAD_PROJECTS_FIELD_NUMBER = 18;
+  private com.google.protobuf.Internal.ProtobufList<java.lang.String> leadProjects_;
+  /**
+   * <pre>
+   * The projects of the other leads this run has had (their repos' folders), "?" for one whose origin can't be said. The
+   * run's agents send mail without asking only where all of these may too, whoever leads it now.
+   * </pre>
+   *
+   * <code>repeated string lead_projects = 18 [json_name = "leadProjects"];</code>
+   * @return A list containing the leadProjects.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.String> getLeadProjectsList() {
+    return leadProjects_;
+  }
+  /**
+   * <pre>
+   * The projects of the other leads this run has had (their repos' folders), "?" for one whose origin can't be said. The
+   * run's agents send mail without asking only where all of these may too, whoever leads it now.
+   * </pre>
+   *
+   * <code>repeated string lead_projects = 18 [json_name = "leadProjects"];</code>
+   * @return The count of leadProjects.
+   */
+  @java.lang.Override
+  public int getLeadProjectsCount() {
+    return leadProjects_.size();
+  }
+  /**
+   * <pre>
+   * The projects of the other leads this run has had (their repos' folders), "?" for one whose origin can't be said. The
+   * run's agents send mail without asking only where all of these may too, whoever leads it now.
+   * </pre>
+   *
+   * <code>repeated string lead_projects = 18 [json_name = "leadProjects"];</code>
+   * @param index The index of the element to return.
+   * @return The leadProjects at the given index.
+   */
+  @java.lang.Override
+  public java.lang.String getLeadProjects(int index) {
+    return leadProjects_.get(index);
+  }
+  /**
+   * <pre>
+   * The projects of the other leads this run has had (their repos' folders), "?" for one whose origin can't be said. The
+   * run's agents send mail without asking only where all of these may too, whoever leads it now.
+   * </pre>
+   *
+   * <code>repeated string lead_projects = 18 [json_name = "leadProjects"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the leadProjects at the given index.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getLeadProjectsBytes(int index) {
+    return com.google.protobuf.ByteString.copyFromUtf8(
+        leadProjects_.get(index));
+  }
+  private void ensureLeadProjectsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<java.lang.String> tmp =
+        leadProjects_;  if (!tmp.isModifiable()) {
+      leadProjects_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <pre>
+   * The projects of the other leads this run has had (their repos' folders), "?" for one whose origin can't be said. The
+   * run's agents send mail without asking only where all of these may too, whoever leads it now.
+   * </pre>
+   *
+   * <code>repeated string lead_projects = 18 [json_name = "leadProjects"];</code>
+   * @param index The index to set the value at.
+   * @param value The leadProjects to set.
+   */
+  private void setLeadProjects(
+      int index, java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureLeadProjectsIsMutable();
+    leadProjects_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The projects of the other leads this run has had (their repos' folders), "?" for one whose origin can't be said. The
+   * run's agents send mail without asking only where all of these may too, whoever leads it now.
+   * </pre>
+   *
+   * <code>repeated string lead_projects = 18 [json_name = "leadProjects"];</code>
+   * @param value The leadProjects to add.
+   */
+  private void addLeadProjects(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureLeadProjectsIsMutable();
+    leadProjects_.add(value);
+  }
+  /**
+   * <pre>
+   * The projects of the other leads this run has had (their repos' folders), "?" for one whose origin can't be said. The
+   * run's agents send mail without asking only where all of these may too, whoever leads it now.
+   * </pre>
+   *
+   * <code>repeated string lead_projects = 18 [json_name = "leadProjects"];</code>
+   * @param values The leadProjects to add.
+   */
+  private void addAllLeadProjects(
+      java.lang.Iterable<java.lang.String> values) {
+    ensureLeadProjectsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, leadProjects_);
+  }
+  /**
+   * <pre>
+   * The projects of the other leads this run has had (their repos' folders), "?" for one whose origin can't be said. The
+   * run's agents send mail without asking only where all of these may too, whoever leads it now.
+   * </pre>
+   *
+   * <code>repeated string lead_projects = 18 [json_name = "leadProjects"];</code>
+   */
+  private void clearLeadProjects() {
+    leadProjects_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The projects of the other leads this run has had (their repos' folders), "?" for one whose origin can't be said. The
+   * run's agents send mail without asking only where all of these may too, whoever leads it now.
+   * </pre>
+   *
+   * <code>repeated string lead_projects = 18 [json_name = "leadProjects"];</code>
+   * @param value The bytes of the leadProjects to add.
+   */
+  private void addLeadProjectsBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    ensureLeadProjectsIsMutable();
+    leadProjects_.add(value.toStringUtf8());
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Run parseFrom(
@@ -1845,6 +2124,288 @@ public  final class Run extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The agent that leads this run when it is another run's lead (`HandOverRun`): the parent of the run's top agents, and
+     * the one its mail and alerts go to. Empty: the run's own root leads it.
+     * </pre>
+     *
+     * <code>string lead_id = 16 [json_name = "leadId"];</code>
+     * @return The leadId.
+     */
+    @java.lang.Override
+    public java.lang.String getLeadId() {
+      return instance.getLeadId();
+    }
+    /**
+     * <pre>
+     * The agent that leads this run when it is another run's lead (`HandOverRun`): the parent of the run's top agents, and
+     * the one its mail and alerts go to. Empty: the run's own root leads it.
+     * </pre>
+     *
+     * <code>string lead_id = 16 [json_name = "leadId"];</code>
+     * @return The bytes for leadId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getLeadIdBytes() {
+      return instance.getLeadIdBytes();
+    }
+    /**
+     * <pre>
+     * The agent that leads this run when it is another run's lead (`HandOverRun`): the parent of the run's top agents, and
+     * the one its mail and alerts go to. Empty: the run's own root leads it.
+     * </pre>
+     *
+     * <code>string lead_id = 16 [json_name = "leadId"];</code>
+     * @param value The leadId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLeadId(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setLeadId(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The agent that leads this run when it is another run's lead (`HandOverRun`): the parent of the run's top agents, and
+     * the one its mail and alerts go to. Empty: the run's own root leads it.
+     * </pre>
+     *
+     * <code>string lead_id = 16 [json_name = "leadId"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearLeadId() {
+      copyOnWrite();
+      instance.clearLeadId();
+      return this;
+    }
+    /**
+     * <pre>
+     * The agent that leads this run when it is another run's lead (`HandOverRun`): the parent of the run's top agents, and
+     * the one its mail and alerts go to. Empty: the run's own root leads it.
+     * </pre>
+     *
+     * <code>string lead_id = 16 [json_name = "leadId"];</code>
+     * @param value The bytes for leadId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLeadIdBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setLeadIdBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * A take-over of the run that has not happened yet, and what it waits for. One at a time; any change of lead clears it.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.LeadRequest lead_request = 17 [json_name = "leadRequest"];</code>
+     */
+    @java.lang.Override
+    public boolean hasLeadRequest() {
+      return instance.hasLeadRequest();
+    }
+    /**
+     * <pre>
+     * A take-over of the run that has not happened yet, and what it waits for. One at a time; any change of lead clears it.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.LeadRequest lead_request = 17 [json_name = "leadRequest"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.LeadRequest getLeadRequest() {
+      return instance.getLeadRequest();
+    }
+    /**
+     * <pre>
+     * A take-over of the run that has not happened yet, and what it waits for. One at a time; any change of lead clears it.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.LeadRequest lead_request = 17 [json_name = "leadRequest"];</code>
+     */
+    public Builder setLeadRequest(dev.agentmesh.gen.agentmesh.v1.LeadRequest value) {
+      copyOnWrite();
+      instance.setLeadRequest(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * A take-over of the run that has not happened yet, and what it waits for. One at a time; any change of lead clears it.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.LeadRequest lead_request = 17 [json_name = "leadRequest"];</code>
+     */
+    public Builder setLeadRequest(
+        dev.agentmesh.gen.agentmesh.v1.LeadRequest.Builder builderForValue) {
+      copyOnWrite();
+      instance.setLeadRequest(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * A take-over of the run that has not happened yet, and what it waits for. One at a time; any change of lead clears it.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.LeadRequest lead_request = 17 [json_name = "leadRequest"];</code>
+     */
+    public Builder mergeLeadRequest(dev.agentmesh.gen.agentmesh.v1.LeadRequest value) {
+      copyOnWrite();
+      instance.mergeLeadRequest(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * A take-over of the run that has not happened yet, and what it waits for. One at a time; any change of lead clears it.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.LeadRequest lead_request = 17 [json_name = "leadRequest"];</code>
+     */
+    public Builder clearLeadRequest() {  copyOnWrite();
+      instance.clearLeadRequest();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The projects of the other leads this run has had (their repos' folders), "?" for one whose origin can't be said. The
+     * run's agents send mail without asking only where all of these may too, whoever leads it now.
+     * </pre>
+     *
+     * <code>repeated string lead_projects = 18 [json_name = "leadProjects"];</code>
+     * @return A list containing the leadProjects.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.String>
+        getLeadProjectsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getLeadProjectsList());
+    }
+    /**
+     * <pre>
+     * The projects of the other leads this run has had (their repos' folders), "?" for one whose origin can't be said. The
+     * run's agents send mail without asking only where all of these may too, whoever leads it now.
+     * </pre>
+     *
+     * <code>repeated string lead_projects = 18 [json_name = "leadProjects"];</code>
+     * @return The count of leadProjects.
+     */
+    @java.lang.Override
+    public int getLeadProjectsCount() {
+      return instance.getLeadProjectsCount();
+    }
+    /**
+     * <pre>
+     * The projects of the other leads this run has had (their repos' folders), "?" for one whose origin can't be said. The
+     * run's agents send mail without asking only where all of these may too, whoever leads it now.
+     * </pre>
+     *
+     * <code>repeated string lead_projects = 18 [json_name = "leadProjects"];</code>
+     * @param index The index of the element to return.
+     * @return The leadProjects at the given index.
+     */
+    @java.lang.Override
+    public java.lang.String getLeadProjects(int index) {
+      return instance.getLeadProjects(index);
+    }
+    /**
+     * <pre>
+     * The projects of the other leads this run has had (their repos' folders), "?" for one whose origin can't be said. The
+     * run's agents send mail without asking only where all of these may too, whoever leads it now.
+     * </pre>
+     *
+     * <code>repeated string lead_projects = 18 [json_name = "leadProjects"];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the leadProjects at the given index.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getLeadProjectsBytes(int index) {
+      return instance.getLeadProjectsBytes(index);
+    }
+    /**
+     * <pre>
+     * The projects of the other leads this run has had (their repos' folders), "?" for one whose origin can't be said. The
+     * run's agents send mail without asking only where all of these may too, whoever leads it now.
+     * </pre>
+     *
+     * <code>repeated string lead_projects = 18 [json_name = "leadProjects"];</code>
+     * @param index The index to set the value at.
+     * @param value The leadProjects to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLeadProjects(
+        int index, java.lang.String value) {
+      copyOnWrite();
+      instance.setLeadProjects(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The projects of the other leads this run has had (their repos' folders), "?" for one whose origin can't be said. The
+     * run's agents send mail without asking only where all of these may too, whoever leads it now.
+     * </pre>
+     *
+     * <code>repeated string lead_projects = 18 [json_name = "leadProjects"];</code>
+     * @param value The leadProjects to add.
+     * @return This builder for chaining.
+     */
+    public Builder addLeadProjects(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.addLeadProjects(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The projects of the other leads this run has had (their repos' folders), "?" for one whose origin can't be said. The
+     * run's agents send mail without asking only where all of these may too, whoever leads it now.
+     * </pre>
+     *
+     * <code>repeated string lead_projects = 18 [json_name = "leadProjects"];</code>
+     * @param values The leadProjects to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllLeadProjects(
+        java.lang.Iterable<java.lang.String> values) {
+      copyOnWrite();
+      instance.addAllLeadProjects(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The projects of the other leads this run has had (their repos' folders), "?" for one whose origin can't be said. The
+     * run's agents send mail without asking only where all of these may too, whoever leads it now.
+     * </pre>
+     *
+     * <code>repeated string lead_projects = 18 [json_name = "leadProjects"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearLeadProjects() {
+      copyOnWrite();
+      instance.clearLeadProjects();
+      return this;
+    }
+    /**
+     * <pre>
+     * The projects of the other leads this run has had (their repos' folders), "?" for one whose origin can't be said. The
+     * run's agents send mail without asking only where all of these may too, whoever leads it now.
+     * </pre>
+     *
+     * <code>repeated string lead_projects = 18 [json_name = "leadProjects"];</code>
+     * @param value The bytes of the leadProjects to add.
+     * @return This builder for chaining.
+     */
+    public Builder addLeadProjectsBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.addLeadProjectsBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Run)
   }
   @java.lang.Override
@@ -1877,11 +2438,15 @@ public  final class Run extends
             "titleSource_",
             "language_",
             "pace_",
+            "leadId_",
+            "leadRequest_",
+            "leadProjects_",
           };
           java.lang.String info =
-              "\u0000\u000f\u0000\u0001\u0001\u000f\u000f\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0012\u0000\u0001\u0001\u0012\u0012\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\f\u0004\u1009\u0000\u0005\u1009\u0001\u0006\u0007\u0007\u0007\b\u1009\u0002" +
-              "\t\u0208\n\u1009\u0003\u000b\u0002\f\u0208\r\u0208\u000e\u0208\u000f\u0208";
+              "\t\u0208\n\u1009\u0003\u000b\u0002\f\u0208\r\u0208\u000e\u0208\u000f\u0208\u0010" +
+              "\u0208\u0011\u1009\u0004\u0012\u021a";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

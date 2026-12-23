@@ -4,6 +4,8 @@ import { canSignInBrowser } from './components/browser-code'
 import { canPair } from './components/pair-panel'
 import { tiersOf } from './components/spawn-dialogs'
 import { stepSidebar } from './components/project-sidebar'
+import { leadEntries } from './components/hand-over'
+import { leaderOf } from './leads'
 import { TERMINAL_SEARCH } from './keys'
 import { joinWaiting, leadOf, roleLabel, statusSentence, workersBusy, type Waiting } from './derive'
 import { AgentPhase, AgentState, RunStatus, type Agent } from './gen/agentmesh/v1/types_pb'
@@ -44,7 +46,7 @@ export function waitingTargets(app: AppModel): Array<{ hostId: string; agentId: 
       agentId: w.agent.id,
       kind: w.kind,
       tab: (w.kind === 'input' ? 'terminal' : 'chat') as AgentTab,
-      text: w.kind === 'plan' ? `${w.agent.name} sent a plan` : w.kind === 'question' ? `${w.agent.name} asked a question` : `${w.agent.name} is waiting in its terminal`,
+      text: w.kind === 'plan' ? `${w.agent.name} sent a plan` : w.kind === 'question' ? `${w.agent.name} asked a question` : w.kind === 'lead' ? `${w.run?.leadRequest?.agentName || 'A lead'} asks to lead ${w.run?.title || 'a run'}` : `${w.agent.name} is waiting in its terminal`,
     }))
   })
 }
@@ -275,7 +277,7 @@ export function buildCommands(app: AppModel): Command[] {
     const hs = h.store.getState()
     if (many) out.push({ id: `host:${h.info.id}`, title: `Go to host ${h.info.name}`, group: 'Hosts', run: () => app.selectHost(h.info.id) })
     for (const run of Object.values(hs.runs).sort((a, b) => Number(a.status === RunStatus.CLOSED) - Number(b.status === RunStatus.CLOSED) || a.title.localeCompare(b.title))) {
-      const lead = leadOf(Object.values(hs.agents).filter((a) => a.runId === run.id))
+      const lead = leaderOf(run, hs.agents)
       if (run.status !== RunStatus.CLOSED) {
         out.push({
           id: `add-agent:${h.info.id}/${run.id}`,
@@ -283,9 +285,13 @@ export function buildCommands(app: AppModel): Command[] {
           group: 'Actions',
           detail: [run.id, many ? h.info.name : '', 'spawn worker workspace'].join(' '),
           run: () => {
-            app.openDraft(h.info.id, { role: 'worker', runId: run.id, repo: lead?.repo })
+            app.openDraft(h.info.id, { role: 'worker', runId: run.id, repo: leadOf(Object.values(hs.agents).filter((a) => a.runId === run.id))?.repo })
           },
         })
+        for (const e of leadEntries(app, h.info.id, run)) {
+          if (e.disabled) continue
+          out.push({ id: `${e.label}:${h.info.id}/${run.id}`, title: `${e.label.replace(/…$/, '')}: ${run.title || run.id}`, group: 'Actions', detail: [run.id, many ? h.info.name : '', 'take over lead'].join(' '), run: e.onSelect })
+        }
       }
       out.push({
         id: `rename-run:${h.info.id}/${run.id}`,

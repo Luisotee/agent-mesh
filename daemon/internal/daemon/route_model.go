@@ -73,7 +73,7 @@ func (d *Daemon) RouteModel(ctx context.Context, req *connect.Request[v1.RouteMo
 		}
 	}
 	if repo == "" && runID != "" {
-		if root, err := d.runRoot(d.store.Read(ctx), runID); err == nil && root != nil {
+		if root, err := ownRoot(d.store.Read(ctx), runID); err == nil && root != nil {
 			repo = root.Repo
 		}
 	}

@@ -76,6 +76,7 @@ public  final class Event extends
     LANGUAGE_CHANGED(53),
     AGENT_ATIS_CHANGED(54),
     WORKER_NOTED(55),
+    RUN_LEAD_CHANGED(56),
     PAYLOAD_NOT_SET(0);
     private final int value;
     private PayloadCase(int value) {
@@ -137,6 +138,7 @@ public  final class Event extends
         case 53: return LANGUAGE_CHANGED;
         case 54: return AGENT_ATIS_CHANGED;
         case 55: return WORKER_NOTED;
+        case 56: return RUN_LEAD_CHANGED;
         case 0: return PAYLOAD_NOT_SET;
         default: return null;
       }
@@ -2801,6 +2803,56 @@ public  final class Event extends
    */
   private void clearWorkerNoted() {
     if (payloadCase_ == 55) {
+      payloadCase_ = 0;
+      payload_ = null;
+    }
+  }
+
+  public static final int RUN_LEAD_CHANGED_FIELD_NUMBER = 56;
+  /**
+   * <code>.agentmesh.v1.RunLeadChanged run_lead_changed = 56 [json_name = "runLeadChanged"];</code>
+   */
+  @java.lang.Override
+  public boolean hasRunLeadChanged() {
+    return payloadCase_ == 56;
+  }
+  /**
+   * <code>.agentmesh.v1.RunLeadChanged run_lead_changed = 56 [json_name = "runLeadChanged"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.RunLeadChanged getRunLeadChanged() {
+    if (payloadCase_ == 56) {
+       return (dev.agentmesh.gen.agentmesh.v1.RunLeadChanged) payload_;
+    }
+    return dev.agentmesh.gen.agentmesh.v1.RunLeadChanged.getDefaultInstance();
+  }
+  /**
+   * <code>.agentmesh.v1.RunLeadChanged run_lead_changed = 56 [json_name = "runLeadChanged"];</code>
+   */
+  private void setRunLeadChanged(dev.agentmesh.gen.agentmesh.v1.RunLeadChanged value) {
+    java.util.Objects.requireNonNull(value);
+    payload_ = value;
+    payloadCase_ = 56;
+  }
+  /**
+   * <code>.agentmesh.v1.RunLeadChanged run_lead_changed = 56 [json_name = "runLeadChanged"];</code>
+   */
+  private void mergeRunLeadChanged(dev.agentmesh.gen.agentmesh.v1.RunLeadChanged value) {
+    java.util.Objects.requireNonNull(value);
+    if (payloadCase_ == 56 &&
+        payload_ != dev.agentmesh.gen.agentmesh.v1.RunLeadChanged.getDefaultInstance()) {
+      payload_ = dev.agentmesh.gen.agentmesh.v1.RunLeadChanged.newBuilder((dev.agentmesh.gen.agentmesh.v1.RunLeadChanged) payload_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      payload_ = value;
+    }
+    payloadCase_ = 56;
+  }
+  /**
+   * <code>.agentmesh.v1.RunLeadChanged run_lead_changed = 56 [json_name = "runLeadChanged"];</code>
+   */
+  private void clearRunLeadChanged() {
+    if (payloadCase_ == 56) {
       payloadCase_ = 0;
       payload_ = null;
     }
@@ -5490,6 +5542,54 @@ public  final class Event extends
       return this;
     }
 
+    /**
+     * <code>.agentmesh.v1.RunLeadChanged run_lead_changed = 56 [json_name = "runLeadChanged"];</code>
+     */
+    @java.lang.Override
+    public boolean hasRunLeadChanged() {
+      return instance.hasRunLeadChanged();
+    }
+    /**
+     * <code>.agentmesh.v1.RunLeadChanged run_lead_changed = 56 [json_name = "runLeadChanged"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.RunLeadChanged getRunLeadChanged() {
+      return instance.getRunLeadChanged();
+    }
+    /**
+     * <code>.agentmesh.v1.RunLeadChanged run_lead_changed = 56 [json_name = "runLeadChanged"];</code>
+     */
+    public Builder setRunLeadChanged(dev.agentmesh.gen.agentmesh.v1.RunLeadChanged value) {
+      copyOnWrite();
+      instance.setRunLeadChanged(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.RunLeadChanged run_lead_changed = 56 [json_name = "runLeadChanged"];</code>
+     */
+    public Builder setRunLeadChanged(
+        dev.agentmesh.gen.agentmesh.v1.RunLeadChanged.Builder builderForValue) {
+      copyOnWrite();
+      instance.setRunLeadChanged(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.RunLeadChanged run_lead_changed = 56 [json_name = "runLeadChanged"];</code>
+     */
+    public Builder mergeRunLeadChanged(dev.agentmesh.gen.agentmesh.v1.RunLeadChanged value) {
+      copyOnWrite();
+      instance.mergeRunLeadChanged(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.RunLeadChanged run_lead_changed = 56 [json_name = "runLeadChanged"];</code>
+     */
+    public Builder clearRunLeadChanged() {
+      copyOnWrite();
+      instance.clearRunLeadChanged();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Event)
   }
   @java.lang.Override
@@ -5562,16 +5662,17 @@ public  final class Event extends
             dev.agentmesh.gen.agentmesh.v1.LanguageChanged.class,
             dev.agentmesh.gen.agentmesh.v1.AgentAtisChanged.class,
             dev.agentmesh.gen.agentmesh.v1.WorkerNoted.class,
+            dev.agentmesh.gen.agentmesh.v1.RunLeadChanged.class,
           };
           java.lang.String info =
-              "\u00005\u0001\u0001\u000175\u0000\u0000\u0000\u0001\u0002\u0002\u0208\u0003\u1009" +
+              "\u00006\u0001\u0001\u000186\u0000\u0000\u0000\u0001\u0002\u0002\u0208\u0003\u1009" +
               "\u0000\u0004\u0208\u0005\u0208\u0006\u1009\u0001\u0007\u0208\n<\u0000\u000b<\u0000" +
               "\f<\u0000\r<\u0000\u000e<\u0000\u000f<\u0000\u0010<\u0000\u0011<\u0000\u0012<\u0000" +
               "\u0013<\u0000\u0014<\u0000\u0015<\u0000\u0016<\u0000\u0017<\u0000\u0018<\u0000\u0019" +
               "<\u0000\u001a<\u0000\u001b<\u0000\u001c<\u0000\u001d<\u0000\u001e<\u0000\u001f<\u0000" +
               " <\u0000!<\u0000\"<\u0000#<\u0000$<\u0000%<\u0000&<\u0000\'<\u0000(<\u0000)<\u0000" +
               "*<\u0000+<\u0000,<\u0000-<\u0000.<\u0000/<\u00000<\u00001<\u00002<\u00003<\u0000" +
-              "4<\u00005<\u00006<\u00007<\u0000";
+              "4<\u00005<\u00006<\u00007<\u00008<\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

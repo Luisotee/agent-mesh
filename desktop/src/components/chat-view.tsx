@@ -1,6 +1,8 @@
 import { ArrowDown, Check, ChevronRight, Clock, Copy, FileText, Paperclip, Pencil, Quote, Send, Square, X, Zap } from 'lucide-react'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { m } from 'motion/react'
+import { ledRuns } from '@/leads'
+import { giveBack, resume, stopped } from './hand-over'
 import { addAttachment, interruptAgent, listPrompts, promptAgent, readTranscript, sendPromptAnyway, switchAgent, withdrawPrompt } from '@/actions'
 import { ConfirmDialog } from '@/components/ui/confirm'
 import { attachName, attachProblem, attachRef, fetchThumb, imagesUnsupported, isImagePath, keepThumb, pastedFiles, rewindUnsupported, splitImages, thumbnail, thumbs } from '@/attachments'
@@ -12,7 +14,7 @@ import { useComposerAssist } from './composer-assist'
 import { loadDraft, saveDraft } from '@/layout'
 import { loadHeld, saveHeld, type Held } from '@/outbox'
 import { useApp, useAppState, useHostState } from '@/context'
-import { messageTime, messagesOf, statusSentence } from '@/derive'
+import { isLead, messageTime, messagesOf, statusSentence } from '@/derive'
 import { ActorClass } from '@/gen/agentmesh/v1/actor_pb'
 import type { TranscriptEntry } from '@/gen/agentmesh/v1/chat_pb'
 import { AgentWaitKind } from '@/gen/agentmesh/v1/mesh_pb'
@@ -208,9 +210,13 @@ export function ChatView({ host, agentId, active, onTerminal }: { host: HostRunt
   // A plan an agent asked to show (`OpenView`) is shown like one waiting on the user, whatever the window held.
   const focusId = useAppState((s) => (s.focusMessage?.hostId === host.info.id ? s.focusMessage.id : undefined))
   const shown = useMemo(() => (focusId ? new Set([...open, focusId]) : open), [open, focusId])
+  // What a lead and the agents of another run it leads said to each other is kept in that run.
+  const led = useHostState(host, (s) => ledRuns(agentId, s.runs).map((r) => r.id).join(' '))
   useEffect(() => {
-    if (active && runId) host.loadMessages(runId)
-  }, [active, runId, host])
+    if (!active || !runId) return
+    host.loadMessages(runId)
+    for (const id of led.split(' ').filter(Boolean)) host.loadMessages(id)
+  }, [active, runId, led, host])
   const working = agent?.state === AgentState.WORKING
   const lastTools = useMemo(() => [...blocks].reverse().find((b) => b.kind !== 'mesh'), [blocks])
   const items = useMemo(
@@ -767,6 +773,9 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
   }, [fill, agentId, app, setText])
   const hasQueue = useHostState(host, (s) => (s.prompts[agentId]?.length ?? 0) > 0)
   // A card in the conversation answers a prompt here; only one the host doesn't hold (a CLI dialog) is answered in the terminal.
+  // Its run was handed to another run's lead: it comes back by giving the run back.
+  const run = useHostState(host, (s) => (agent && isLead(agent) ? s.runs[agent.runId] : undefined))
+  const replacedBy = useHostState(host, (s) => (run?.leadId ? s.agents[run.leadId] : undefined))
   const cardShown = useHostState(host, (s) => promptsFor(s.permissions, agentId).length > 0)
   const fieldRef = useRef<HTMLTextAreaElement>(null)
   // A command that ends the CLI's process asks first: the text waits here for the answer.
@@ -796,7 +805,7 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
   const why = readOnly
     ? 'This device is read-only: it can read the conversation, not type into the agent.'
     : gone
-      ? 'The agent has stopped, so there is no terminal to type into. Send it a task from its menu (⋯) to bring it back.'
+      ? replacedBy ? `${replacedBy.name} leads its run now.` : 'The agent has stopped: resume it to go on where it was.'
       : ''
   /** Stores each file on the host (so an agent on another machine can read it), with a thumbnail of an image kept here. */
   async function attach(files: File[]) {
@@ -1063,7 +1072,15 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
           await send(confirming, confirmingNow)
         }}
       />
-      {why && <p className="text-xs text-muted-foreground">{why}</p>}
+      {why && (
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs text-muted-foreground">{why}</p>
+          {!readOnly && replacedBy && run && <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => { setBusy(true); void giveBack(app, host, run).finally(() => setBusy(false)) }}>Give it back</Button>}
+          {!readOnly && !replacedBy && stopped(agent) && !agent.archived && (
+            <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => { setBusy(true); void resume(app, host.info.id, agent).finally(() => setBusy(false)) }}>Resume</Button>
+          )}
+        </div>
+      )}
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
     </form>
   )

@@ -936,7 +936,7 @@ func (d *Daemon) handOverStopped(ctx context.Context, a *v1.Agent, pick stuckPic
 	// With no parent to act as (a device's spawn in a run with no lead), meshd spawns as the lead chain does.
 	actor := &v1.Actor{Id: meshdActor.Id, Name: meshdActor.Name, Class: v1.ActorClass_ACTOR_CLASS_DEVICE, RunId: a.RunId}
 	if p, perr := r.GetAgent(parentID); perr == nil {
-		actor = &v1.Actor{Class: ClassOf(p.Role), Id: p.Id, Name: p.Name, RunId: p.RunId}
+		actor = &v1.Actor{Class: ClassOf(p.Role), Id: p.Id, Name: p.Name, RunId: a.RunId} // its parent may lead this run from another
 	}
 	sctx := withDaemonPick(auth.WithActor(ctx, actor)) // the takeover pick above is routing's, not the parent's hand pick: it records no pin
 	paidOnly := d.holdsPrivate(r, a)

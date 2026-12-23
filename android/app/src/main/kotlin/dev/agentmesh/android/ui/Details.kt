@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.derive.LeadRow
+import dev.agentmesh.android.derive.isLead
 import dev.agentmesh.android.derive.modelLine
 import dev.agentmesh.android.derive.repoName
 import dev.agentmesh.android.derive.roleLabel
@@ -45,6 +46,7 @@ import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentState
 import dev.agentmesh.gen.agentmesh.v1.Run
+import dev.agentmesh.gen.agentmesh.v1.RunStatus
 import java.text.DateFormat
 import java.util.Date
 
@@ -65,6 +67,9 @@ fun DetailsSheet(
     var action by remember { mutableStateOf<AgentAction?>(null) }
     var options by remember { mutableStateOf(false) }
     val live = agent.state != AgentState.AGENT_STATE_EXITED && agent.state != AgentState.AGENT_STATE_RETIRED
+    // Its run was handed to another run's lead: it comes back by giving the run back.
+    val ledElsewhere = isLead(agent) && !run?.leadId.isNullOrEmpty()
+    val runTitle = run?.title.orEmpty().ifEmpty { agent.name }
     val body: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp).testTag("details")) {
             Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -94,10 +99,13 @@ fun DetailsSheet(
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { if (!panel) onDismiss(); onSend() }, Modifier.fillMaxWidth().testTag("details-send")) { Text("Send a message…") }
                     OutlinedButton(onClick = { options = true }, enabled = live && agent.adoptedPid == 0, modifier = Modifier.fillMaxWidth().testTag("details-launch")) { Text("Launch options…") }
+                    if (isLead(agent) && run != null && !run.setup && !ledElsewhere && run.status == RunStatus.RUN_STATUS_OPEN)
+                        OutlinedButton(onClick = { action = AgentAction.HandOver(agent.runId, runTitle) }, Modifier.fillMaxWidth().testTag("details-hand-over")) { Text("Hand over to…") }
                     if (live) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (agent.adoptedPid == 0) OutlinedButton(onClick = { action = AgentAction.StopAgent(agent.id, agent.name) }, modifier = Modifier.weight(1f).testTag("details-stop")) { Text("Shut down…") }
                         OutlinedButton(onClick = { action = AgentAction.RetireAgent(agent.id, agent.name) }, modifier = Modifier.weight(1f).testTag("details-retire")) { Text("Retire") }
-                    } else OutlinedButton(onClick = { action = AgentAction.ResumeAgent(agent.id, agent.name) }, Modifier.fillMaxWidth().testTag("details-resume")) { Text("Resume…") }
+                    } else if (ledElsewhere) OutlinedButton(onClick = { action = AgentAction.GiveBack(agent.runId, runTitle, agent.name) }, Modifier.fillMaxWidth().testTag("details-give-back")) { Text("Give its run back…") }
+                    else OutlinedButton(onClick = { action = AgentAction.ResumeAgent(agent.id, agent.name) }, Modifier.fillMaxWidth().testTag("details-resume")) { Text("Resume…") }
                 }
             }
         }

@@ -47,10 +47,10 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 		if err != nil {
 			return nil, err
 		}
-		actor = &v1.Actor{Class: v1.ActorClass_ACTOR_CLASS_ROOT, Id: lead.Id, Name: lead.Name, RunId: lead.RunId}
+		actor = &v1.Actor{Class: v1.ActorClass_ACTOR_CLASS_ROOT, Id: lead.Id, Name: lead.Name, RunId: m.Run}
 		ctx = auth.WithActor(ctx, actor)
-	} else if m.Run != "" {
-		return nil, invalid("run is for a device: an agent asks in its own run")
+	} else if m.Run != "" && m.Run != actor.RunId {
+		return nil, invalid("an agent asks in its own run, or in one it leads: you do not lead run %s", m.Run)
 	}
 	if mid := m.Meta.GetMutationId(); mid != "" {
 		if proc, resp, err := d.store.Read(ctx).Mutation(actor.Id, mid); err == nil && proc == agentmeshv1connect.MeshServiceAskProcedure {
@@ -1138,6 +1138,9 @@ func (d *Daemon) collectRound(ctx context.Context, actor *v1.Actor, meta *v1.Req
 		// admit is checked in the write that stores the ask: the check made before it can have been passed by a
 		// round another request stored in between, and nothing has been started yet.
 		if err := d.store.Write(ctx, actor, "", func(tx *store.Tx) error {
+			if err := stillLeads(ctx, tx.Reader); err != nil {
+				return err
+			}
 			if admit != nil {
 				if err := admit(tx.Reader); err != nil {
 					return err

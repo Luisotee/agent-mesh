@@ -35,6 +35,10 @@ sealed interface AgentAction {
     data class RemoveBacklogItem(val id: String, val body: String) : AgentAction
     /** An exited, retired or archived agent starts again on its branch. */
     data class ResumeAgent(val agentId: String, val name: String) : AgentAction
+    /** The run goes to another lead, picked in a sheet ([LeadPicker]). */
+    data class HandOver(val runId: String, val title: String) : AgentAction
+    /** A run another run's lead leads goes back to its own ([name]). */
+    data class GiveBack(val runId: String, val title: String, val name: String) : AgentAction
     data class RemovePlugin(val name: String) : AgentAction
     /** An entry of the knowledge store: a [kind] of `host`, `note` or `secret`. A secret's value is destroyed with it. */
     data class DeleteKnowledge(val kind: String, val name: String) : AgentAction
@@ -48,6 +52,7 @@ sealed interface AgentAction {
  */
 @Composable
 fun AgentActionDialog(runtime: HostRuntime, action: AgentAction, onDone: (succeeded: Boolean) -> Unit) {
+    if (action is AgentAction.HandOver) return LeadPicker(runtime, action.runId, action.title, onDone)
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     // What a retire or a stop left undone: shown in the dialog until the user closes it (a warning, nothing was refused).
@@ -64,6 +69,8 @@ fun AgentActionDialog(runtime: HostRuntime, action: AgentAction, onDone: (succee
         is AgentAction.RenameRun -> Triple("Rename the run", "", "Rename")
         is AgentAction.RemoveBacklogItem -> Triple("Remove held work?", "The lead won't start it, and it can't be brought back from here: ${action.body.take(120)}", "Remove")
         is AgentAction.ResumeAgent -> Triple("Resume ${action.name}?", "It starts again on its branch, as it was. A worktree removed when it was archived is made again.", "Resume")
+        is AgentAction.HandOver -> Triple("", "", "")
+        is AgentAction.GiveBack -> Triple("Give back ${action.title}?", "${action.name} leads it again and is resumed; the run's agents keep running.", "Give back")
         is AgentAction.RemovePlugin -> Triple("Remove ${action.name}?", "Agents launched from now on won't have its skills and profiles.", "Remove")
         is AgentAction.DeleteKnowledge -> Triple(
             "Delete ${action.name}?",
@@ -90,6 +97,8 @@ fun AgentActionDialog(runtime: HostRuntime, action: AgentAction, onDone: (succee
                     is AgentAction.RenameRun -> api.renameRun(action.runId, title.trim())
                     is AgentAction.RemoveBacklogItem -> api.removeBacklogItem(action.id)
                     is AgentAction.ResumeAgent -> api.resumeAgent(action.agentId)
+                    is AgentAction.HandOver -> {}
+                    is AgentAction.GiveBack -> api.handOverRun(action.runId, back = true).let { if (it.isNotEmpty()) Toast.makeText(context, it.joinToString(" "), Toast.LENGTH_LONG).show() }
                     is AgentAction.RemovePlugin -> api.removePlugin(action.name)
                     is AgentAction.DeleteKnowledge -> when (action.kind) {
                         "host" -> api.deleteKnowledgeHost(action.name)

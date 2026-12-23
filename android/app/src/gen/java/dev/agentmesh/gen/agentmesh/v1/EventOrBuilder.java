@@ -608,5 +608,16 @@ public interface EventOrBuilder extends
    */
   dev.agentmesh.gen.agentmesh.v1.WorkerNoted getWorkerNoted();
 
+  /**
+   * <code>.agentmesh.v1.RunLeadChanged run_lead_changed = 56 [json_name = "runLeadChanged"];</code>
+   * @return Whether the runLeadChanged field is set.
+   */
+  boolean hasRunLeadChanged();
+  /**
+   * <code>.agentmesh.v1.RunLeadChanged run_lead_changed = 56 [json_name = "runLeadChanged"];</code>
+   * @return The runLeadChanged.
+   */
+  dev.agentmesh.gen.agentmesh.v1.RunLeadChanged getRunLeadChanged();
+
   public dev.agentmesh.gen.agentmesh.v1.Event.PayloadCase getPayloadCase();
 }

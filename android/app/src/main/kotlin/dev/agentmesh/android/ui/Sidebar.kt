@@ -655,9 +655,10 @@ fun shellScreenId(shellId: String) = "shell:$shellId"
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LeadItem(r: LeadRow, repo: String, current: Pair<String, String>?, a: SidebarActions, canAct: Boolean, waits: Map<String, AgentWait>) {
-    val lead = r.lead
-    // The lead's row is marked when its chat is open.
-    val here = (lead != null && current == (r.hostId to lead.id))
+    // Another run's lead may lead this one: the row is then its way in, and what is done to that lead is on its own row.
+    val lead = r.leader
+    // The lead's own row is marked when its chat is open.
+    val here = (lead != null && r.ledBy == null && current == (r.hostId to lead.id))
     var menu by remember { mutableStateOf(false) }
     val canAdd = canAct && r.run.status == RunStatus.RUN_STATUS_OPEN
     // The host counts a reopen that is on its way as a process: it refuses to delete the run.
@@ -676,7 +677,7 @@ private fun LeadItem(r: LeadRow, repo: String, current: Pair<String, String>?, a
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(r.title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     // Only a run's lead is one: a plain agent is the user's own conversation.
-                    if (lead != null && isLead(lead)) Chip("lead")
+                    r.ledBy?.let { Chip("led by ${it.name}") } ?: if (r.withoutLead) Chip("no lead") else if (lead != null && isLead(lead)) Chip("lead") else Unit
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -694,11 +695,15 @@ private fun LeadItem(r: LeadRow, repo: String, current: Pair<String, String>?, a
         DropdownMenu(menu, { menu = false }) {
             if (canAct) {
                 DropdownMenuItem(text = { Text("Add an agent") }, enabled = canAdd, onClick = { menu = false; a.addAgent(r.hostId, r.run.id) }, modifier = Modifier.testTag("menu-add-agent"))
+                if (canAdd && !r.run.setup && lead != null) {
+                    if (r.ledBy != null) DropdownMenuItem(text = { Text("Give back to ${r.lead?.name ?: "its own lead"}…") }, onClick = { menu = false; act(r.hostId, AgentAction.GiveBack(r.run.id, r.title, r.lead?.name ?: "Its own lead")) }, modifier = Modifier.testTag("menu-give-back"))
+                    DropdownMenuItem(text = { Text("Hand over to…") }, onClick = { menu = false; act(r.hostId, AgentAction.HandOver(r.run.id, r.title)) }, modifier = Modifier.testTag("menu-hand-over"))
+                }
                 DropdownMenuItem(text = { Text("Rename the run…") }, onClick = { menu = false; act(r.hostId, AgentAction.RenameRun(r.run.id, r.run.title.ifEmpty { r.title })) }, modifier = Modifier.testTag("menu-rename-run"))
                 DropdownMenuItem(text = { Text("Delete the run…") }, enabled = r.earlier && !reopening, onClick = { menu = false; act(r.hostId, AgentAction.DeleteRun(r.run.id, r.title)) }, modifier = Modifier.testTag("menu-delete-run"))
                 DropdownMenuItem(text = { Text("Stop the run…") }, enabled = r.run.status == RunStatus.RUN_STATUS_OPEN, onClick = { menu = false; act(r.hostId, AgentAction.StopRun(r.run.id, r.title)) }, modifier = Modifier.testTag("menu-stop-run"))
             }
-            if (lead != null) AgentMenuItems(r.hostId, lead, canAct, a) { menu = false }
+            if (lead != null && (r.ledBy == null || r.withoutLead)) AgentMenuItems(r.hostId, lead, canAct, a) { menu = false }
         }
     }
 }

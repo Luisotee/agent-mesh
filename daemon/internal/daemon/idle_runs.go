@@ -87,7 +87,17 @@ func (d *Daemon) runPending(r store.Reader, run *v1.Run) (busy, waiting bool) {
 	if err != nil {
 		return true, false
 	}
+	if run.LeadId != "" {
+		lead, err := r.GetAgent(run.LeadId)
+		if err != nil {
+			return true, false
+		}
+		agents = append(agents, lead) // the lead of a run it was handed: its process, prompts and mail keep the run open
+	}
 	for _, a := range agents {
+		if led, err := ledRuns(r, a.Id); err != nil || len(led) > 0 && a.Id != run.LeadId {
+			return true, false // it leads another open run
+		}
 		if hasProcess(a) {
 			return true, false
 		}

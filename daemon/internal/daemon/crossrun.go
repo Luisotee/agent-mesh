@@ -225,6 +225,12 @@ func repliedBy(r store.Reader, selfID string, to *v1.Agent) error {
 // agent row, `to` the target. The returned flags: cross is a message to another run, lateral a peer message to a worker
 // of the same run (both count against the talk cap and are never a run's instruction).
 func (d *Daemon) checkSendScope(r store.Reader, self, to *v1.Agent, m *v1.SendMessageRequest) (cross, lateral bool, err error) {
+	if to.ParentId == self.Id && to.RunId != self.RunId {
+		// An agent of another run this lead leads: only while it does, and the run is open.
+		if run, err := r.GetRun(to.RunId); err != nil || run.LeadId != self.Id || run.Status != v1.RunStatus_RUN_STATUS_OPEN {
+			return false, false, failedPrecondition("run %s of %s is closed or has another lead", to.RunId, to.Name)
+		}
+	}
 	if to.Id == self.ParentId || to.ParentId == self.Id || to.Id == self.PlannerId || to.Id == self.ExecutorId {
 		return false, false, nil
 	}

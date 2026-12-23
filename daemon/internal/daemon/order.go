@@ -423,7 +423,7 @@ func (d *Daemon) orderNotes(r store.Reader, snap *orderSnap) {
 		if snap == nil || snap.yields(run) == "" {
 			d.orderTold.Delete(k)
 			if root, err := d.runRoot(r, run); err == nil && !stopped(root) {
-				d.tellRootQuiet(root, "local order: the local engines are free for this run again.")
+				d.tellRootQuiet(inRun(root, run), "local order: the local engines are free for this run again.")
 			}
 		}
 		return true
@@ -440,7 +440,7 @@ func (d *Daemon) orderNotes(r store.Reader, snap *orderSnap) {
 			continue
 		}
 		if root, err := d.runRoot(r, run); err == nil && !stopped(root) {
-			d.tellRootQuiet(root, "local order: "+why+". Your agents on a local model finish their turn and move to their next model, and new picks skip local models until it is done; nothing to do.")
+			d.tellRootQuiet(inRun(root, run), "local order: "+why+". Your agents on a local model finish their turn and move to their next model, and new picks skip local models until it is done; nothing to do.")
 		}
 	}
 }

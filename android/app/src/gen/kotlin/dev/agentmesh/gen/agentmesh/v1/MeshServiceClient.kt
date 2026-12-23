@@ -289,6 +289,24 @@ public class MeshServiceClient(
 
 
   /**
+   *  Change who leads a run: take another run's lead (`run_id`), give your own run to another lead (`to`), give a run back
+   *  to its own lead (`back`), or answer a take-over that waits (`decision`). The run's agents stay in it and keep running:
+   *  they get a new parent, and the old lead's unread mail, open plans and questions, asks and queued prompts go to the new
+   *  one. What needs whose agreement is in daemon/README.md, "Handing a run to another lead". A run's lead or a device.
+   */
+  override suspend fun handOverRun(request: HandOverRunRequest, headers: Headers): ResponseMessage<HandOverRunResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/HandOverRun",
+      dev.agentmesh.gen.agentmesh.v1.HandOverRunRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.HandOverRunResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Stop a run: retire every agent in it and close it. A clean worktree is removed, and its branch with it unless
    *  it moved past the commit it started at, or was pushed; a worktree with uncommitted changes stays.
    */
@@ -404,6 +422,22 @@ public class MeshServiceClient(
     "agentmesh.v1.MeshService/CancelHeldTask",
       dev.agentmesh.gen.agentmesh.v1.CancelHeldTaskRequest::class,
       dev.agentmesh.gen.agentmesh.v1.CancelHeldTaskResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
+   *  Let a held task go that an earlier lead of the run left behind (`HeldTask.paused`): it is the caller's from now on, and is
+   *  sent once what it waits for is done, at once when it is.
+   */
+  override suspend fun sendHeldTask(request: SendHeldTaskRequest, headers: Headers): ResponseMessage<SendHeldTaskResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/SendHeldTask",
+      dev.agentmesh.gen.agentmesh.v1.SendHeldTaskRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.SendHeldTaskResponse::class,
       StreamType.UNARY,
     ),
   )
