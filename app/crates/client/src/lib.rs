@@ -6,6 +6,7 @@
 //! (`host.api().rename_run(..)`). All work runs on the client's own threads; a [`Call`], a [`Stream`] and a `watch`
 //! receiver can be awaited from any executor.
 
+mod audio;
 pub mod autonomy;
 pub mod chat;
 mod client;
@@ -22,6 +23,7 @@ mod link;
 pub mod lists;
 mod local;
 pub mod models;
+mod recorder;
 mod release;
 mod route;
 mod rpc;
@@ -53,6 +55,7 @@ pub use host::Host;
 pub use hosts::{HostInfo, HostKind};
 pub use link::{PairingLink, SCHEME};
 pub use local::{LocalDaemon, LocalFix, LocalState};
+pub use recorder::{Finished, LONGEST_VOICE, Phase, RecorderState, Voice, VoiceMessage};
 pub use release::Release;
 pub use rpc::{Call, Mesh, Stream};
 pub use state::HostState;
