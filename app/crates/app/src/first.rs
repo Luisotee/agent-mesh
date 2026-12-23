@@ -1,6 +1,8 @@
 //! The first start: find this computer's daemon, or pair with another; and what to do when a host
 //! can't be reached.
 
+use std::time::Duration;
+
 use agent_mesh_client::proto::StartSetupRequest;
 use agent_mesh_client::state::Connection;
 use agent_mesh_client::{Host, LocalDaemon, LocalFix, LocalState, PairingLink};
@@ -18,6 +20,10 @@ use crate::pages::kit::{self, Row};
 use crate::parts;
 use crate::shell::{Nav, Page, Shell};
 use crate::theme::{MONO, Rail};
+use crate::welcome;
+
+/// How long a new host's settings are waited for.
+const SETTLE: Duration = Duration::from_secs(10);
 
 #[derive(Default)]
 pub struct Local {
@@ -79,12 +85,18 @@ impl Shell {
         cx.notify();
     }
 
-    /// Connects to this computer's daemon and opens the setup chat there.
+    /// Connects to this computer's daemon and opens the Operator there.
     fn connect_local(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         let call = self.client.connect_local(id);
         self.local.looking = true;
         cx.spawn_in(window, async move |this, cx| {
             let answer = call.await;
+            if let Ok(host) = &answer {
+                // Its settings say whether the app can set it up, or its setup agent does.
+                let mut state = host.watch();
+                let known = async { while state.borrow_and_update().settings.is_empty() && state.changed().await.is_ok() {} };
+                let _ = known.with_timeout(SETTLE, cx.background_executor()).await;
+            }
             let _ = this.update_in(cx, |this, window, cx| {
                 this.local.looking = false;
                 match answer {
@@ -101,6 +113,9 @@ impl Shell {
     fn open_setup(&mut self, host: &Host, window: &mut Window, cx: &mut Context<Self>) {
         self.local.open = false;
         self.nav = Nav { page: Page::Operator, host: Some(host.id().to_owned()), ..Nav::default() };
+        if welcome::is_supported(&host.state()) {
+            return;
+        }
         self.operator_starting = true;
         let call = host.api().start_setup(StartSetupRequest::default());
         cx.spawn_in(window, async move |this, cx| {

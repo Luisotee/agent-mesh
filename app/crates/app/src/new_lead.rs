@@ -2,12 +2,13 @@
 
 use agent_mesh_client::launch::{NewAgent, NewRole};
 use agent_mesh_client::proto::SetModeRequest;
+use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Textarea, TextareaState};
 use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 
 use crate::composer::{frame, new_lead_key};
-use crate::look::{self, Entry};
+use crate::look::Entry;
 use crate::parts;
 use crate::picker::Target;
 use crate::shell::{Page, Shell};
@@ -82,8 +83,8 @@ impl Shell {
         self.nav.host = Some(host);
         self.nav.project = Some(key.clone());
         let entries = self.entries();
-        let chips: Vec<(String, String, String, Hsla)> =
-            entries.iter().filter(|e| !e.is_quiet() || e.key == key).map(|e: &Entry<'_>| (e.key.clone(), e.name.to_owned(), e.host.to_owned(), self.tone_of(e).color)).collect();
+        let chips: Vec<(String, String, String, IconName, Hsla)> =
+            entries.iter().filter(|e| !e.is_quiet() || e.key == key).map(|e: &Entry<'_>| (e.key.clone(), e.name.to_owned(), e.host.to_owned(), e.icon(), self.tone_of(e).color)).collect();
         drop(entries);
         let input = self.composer(&new_lead_key(&key), "Describe the task", window, cx);
         let target = Target::New;
@@ -112,7 +113,7 @@ impl Shell {
                     .max_w(px(860.))
                     .gap(px(18.))
                     .child(div().text_size(px(32.)).line_height(px(38.)).font_weight(FontWeight(740.)).child(format!("New lead in {name}")))
-                    .child(h_flex().flex_wrap().gap(px(8.)).children(chips.into_iter().map(|(chip_key, chip_name, chip_host, color)| {
+                    .child(h_flex().flex_wrap().gap(px(8.)).children(chips.into_iter().map(|(chip_key, chip_name, chip_host, chip_icon, color)| {
                         let on = chip_key == key;
                         parts::plain(SharedString::from(format!("new-{chip_key}")), 100., Some(if on { rail.sel } else { rail.soft }), cx)
                             .border(px(1.5))
@@ -123,9 +124,7 @@ impl Shell {
                                 this.nav.host = Some(chip_host.clone());
                                 cx.notify();
                             }))
-                            .child(
-                                h_flex().gap(px(8.)).items_center().px(px(12.)).py(px(6.)).child(parts::tile(20., chip_icon, color, 0, parts::Badge::None, cx)).child(chip_name),
-                            )
+                            .child(h_flex().gap(px(8.)).items_center().px(px(12.)).py(px(6.)).child(parts::tile(20., chip_icon, color, 0, parts::Badge::None, cx)).child(chip_name))
                     })))
                     .child(self.with_composer_keys(None, &input, frame(cx), [text, row.into_any_element()], window, cx)),
             )

@@ -9,12 +9,14 @@ use gpui_kit::*;
 
 use crate::chat_view::COLUMN;
 use crate::composer::frame;
+use crate::pages::Screen;
 use crate::parts::{self, Avatar};
 use crate::shell::Shell;
 use crate::theme::Rail;
+use crate::welcome;
 
-const ACTIONS: [(&str, &str, &str); 3] =
-    [("import", "Import a project", "Import a project."), ("setting", "Change a setting", "I want to change a setting."), ("account", "Add an account", "Add an account.")];
+const ACTIONS: [(&str, &str, IconName); 3] =
+    [("import", "Import a project", IconName::FolderPlus), ("setting", "Change a setting", IconName::SlidersHorizontal), ("account", "Add an account", IconName::UserPlus)];
 
 impl Shell {
     /// Starts the operator, or finds it running, and gives it `text`.
@@ -75,25 +77,33 @@ impl Shell {
                 .child(parts::icon(IconName::ArrowUp, 18.).text_color(rail.bg)),
         );
         let composer = self.with_composer_keys(None, &input, frame(cx), [text, row.into_any_element()], window, cx).max_w(px(COLUMN));
-        v_flex()
-            .size_full()
-            .child(
-                v_flex()
-                    .flex_1()
-                    .min_h_0()
-                    .items_center()
-                    .justify_center()
-                    .gap(px(22.))
-                    .child(Avatar::new(84., IconName::Waypoints, rail.fg, rail.bg).working(self.operator_starting))
-                    .child(div().text_size(px(30.)).font_weight(FontWeight::BOLD).child(if self.operator_starting { "Starting" } else { "Operator" }))
-                    .child(h_flex().flex_wrap().justify_center().gap(px(10.)).children(ACTIONS.map(|(id, label, prompt)| {
-                        parts::plain(id, 100., Some(rail.soft), cx)
-                            .accessibility_label(label)
-                            .on_click(cx.listener(move |this, _, window, cx| this.ask_operator(prompt.to_owned(), window, cx)))
-                            .child(div().px(px(16.)).py(px(9.)).font_weight(FontWeight::MEDIUM).child(label))
-                    }))),
-            )
-            .child(h_flex().flex_none().w_full().justify_center().px(px(28.)).pb(px(16.)).child(composer))
-            .into_any_element()
+        let body = match self.render_welcome(window, cx).filter(|_| !self.operator_starting) {
+            Some(welcome) => welcome,
+            None => v_flex()
+                .flex_1()
+                .min_h_0()
+                .items_center()
+                .justify_center()
+                .gap(px(22.))
+                .child(Avatar::new(84., IconName::Waypoints, rail.fg, rail.bg).working(self.operator_starting))
+                .child(div().text_size(px(30.)).font_weight(FontWeight::BOLD).child(if self.operator_starting { "Starting" } else { "Operator" }))
+                .child(h_flex().flex_wrap().justify_center().gap(px(10.)).children(ACTIONS.map(|(id, label, icon)| {
+                    let input = input.clone();
+                    parts::plain(id, 100., Some(rail.soft), cx)
+                        .accessibility_label(label)
+                        .on_click(cx.listener(move |this, _, window, cx| match id {
+                            "account" => this.open_screen(Screen::Accounts, window, cx),
+                            "import" if welcome::is_supported(this.state()) => this.start_welcome(false, window, cx),
+                            "import" => this.ask_operator("Import a project.".to_owned(), window, cx),
+                            _ => input.update(cx, |input, cx| {
+                                input.set_value("Change this setting: ", window, cx);
+                                input.focus(window, cx);
+                            }),
+                        }))
+                        .child(h_flex().px(px(16.)).py(px(9.)).gap(px(9.)).items_center().font_weight(FontWeight::MEDIUM).child(parts::icon(icon, 16.).text_color(rail.muted)).child(label))
+                })))
+                .into_any_element(),
+        };
+        v_flex().size_full().child(body).child(h_flex().flex_none().w_full().justify_center().px(px(28.)).pb(px(16.)).child(composer)).into_any_element()
     }
 }

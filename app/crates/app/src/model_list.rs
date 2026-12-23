@@ -50,7 +50,7 @@ struct Source {
     models: Vec<Model>,
 }
 
-fn cli_title(kind: &str) -> &str {
+pub fn cli_title(kind: &str) -> &str {
     match kind {
         "claude" => "Claude",
         "agy" => "Antigravity",
@@ -79,7 +79,7 @@ fn capitalized(word: &str) -> String {
     chars.next().map_or_else(String::new, |c| c.to_uppercase().chain(chars).collect())
 }
 
-fn mark_of(source: &str) -> &'static str {
+pub fn mark_of(source: &str) -> &'static str {
     match source {
         "Claude" => "claude",
         "Antigravity" => "gemini",

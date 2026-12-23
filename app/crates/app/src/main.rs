@@ -30,6 +30,7 @@ mod theme;
 mod top_bar;
 mod tray;
 mod voice;
+mod welcome;
 
 use agent_mesh_client::{Client, Config, PairingLink};
 

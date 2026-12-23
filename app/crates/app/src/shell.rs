@@ -27,6 +27,7 @@ use crate::slash::Slash;
 use crate::terminal_view::TerminalPane;
 use crate::theme::{self, Rail, Tone};
 use crate::voice::Dictation;
+use crate::welcome::Welcome;
 
 /// What the main card shows.
 #[derive(Clone, PartialEq, Eq, Default)]
@@ -100,6 +101,8 @@ pub struct Shell {
     pub(crate) slash: Slash,
     pub(crate) dictation: Dictation,
     pub(crate) local: Local,
+    /// The first start, or an import, while it asks.
+    pub(crate) welcome: Option<Welcome>,
     pub(crate) suggestion: Suggestion,
     /// The view of the screen now open, kept while it is.
     pub(crate) screen: Option<AnyView>,
@@ -143,6 +146,7 @@ impl Shell {
             slash: Slash::default(),
             dictation: Dictation::default(),
             local: Local::default(),
+            welcome: None,
             suggestion: Suggestion::default(),
             screen: None,
             recording: cx.new(|cx| crate::pages::RecordingPill::new(&client, cx)),
@@ -330,6 +334,7 @@ impl Shell {
     }
 
     pub(crate) fn open_operator(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        self.welcome.take_if(|w| w.is_over());
         self.nav = Nav { page: Page::Operator, host: self.nav.host.take(), run: self.state().lists.setup.as_ref().map(|l| l.run.id.clone()), ..Nav::default() };
         cx.notify();
     }

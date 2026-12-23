@@ -3,21 +3,25 @@
 
 use agent_mesh_client::autonomy::{Level, level_by_name, level_of, with_level};
 use agent_mesh_client::json::to_value;
+use agent_mesh_client::lists::{LOOKS, SHOWN};
 use agent_mesh_client::proto::{ListProjectsRequest, SetModeRequest, SetModeResponse, SetSettingRequest};
 use agent_mesh_client::settings::value;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Disableable as _;
+use gpui_kit::component::h_flex;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::*;
 use serde_json::{Map, Value, json};
 
 use super::kit::{self, Field, FormSpec, Load, Row};
 use super::{Ctx, Screen, empty, page, unavailable};
-use crate::theme::Rail;
+use crate::parts;
+use crate::theme::{self, Rail};
 
 const FREE: &str = "repos.no_free_models";
 const WRITE: &str = "projects.write_dirs";
 const GROUPS: &str = "projects.groups";
+const NAMES: [&str; theme::COLOURS] = ["Violet", "Pink", "Sky", "Teal", "Lime", "Indigo"];
 
 /// The open entry of the rail: one repo, or a super project's name.
 enum Open {
@@ -296,6 +300,90 @@ impl View {
     }
 }
 
+/// The open entry's key in `projects.looks`.
+fn look_key(open: &Open) -> String {
+    match open {
+        Open::Repo(repo) => repo.clone(),
+        Open::Group(name) => format!("group:{name}"),
+    }
+}
+
+/// `looks` with one field of a project changed; an empty value takes it out, and the project's default is back.
+fn with_look(looks: &Value, key: &str, field: &str, value: &str) -> Value {
+    let mut looks = looks.as_object().cloned().unwrap_or_default();
+    let mut look = looks.get(key).and_then(Value::as_object).cloned().unwrap_or_default();
+    if value.is_empty() {
+        look.remove(field);
+    } else {
+        look.insert(field.to_owned(), json!(value));
+    }
+    if look.is_empty() {
+        looks.remove(key);
+    } else {
+        looks.insert(key.to_owned(), Value::Object(look));
+    }
+    Value::Object(looks)
+}
+
+impl View {
+    fn rename(&self, repo: String, name: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let (Some(host), looks) = (self.ctx.host.clone(), self.setting(LOOKS)) else { return };
+        let form = FormSpec { title: "Rename".into(), about: "", verb: "Save", fields: vec![Field::line("name", "Name", name).placeholder(base(&repo).to_owned())] };
+        let save = move |v: &kit::Values| {
+            // The folder's own name is the default.
+            let name = Some(v.text("name")).filter(|n| n != base(&repo)).unwrap_or_default();
+            kit::sent(host.api().set_setting(SetSettingRequest { key: LOOKS.to_owned(), value: Some(to_value(&with_look(&looks, &repo, "name", &name))), ..Default::default() }))
+        };
+        kit::open_form(form, window, cx, save, |_, _, _| {});
+    }
+
+    /// How every device shows the project.
+    fn look(&mut self, open: &Open, cx: &mut Context<Self>) -> AnyElement {
+        let key = look_key(open);
+        let looks = self.setting(LOOKS);
+        let own = |field: &str| looks[&key][field].as_str().unwrap_or_default().to_owned();
+        let mut rows = Vec::new();
+        if let Open::Repo(repo) = open {
+            let name = own("name");
+            let (repo, now) = (repo.clone(), name.clone());
+            let edit = kit::button("rename", "Rename", Some(IconName::Pencil), cx).on_click(cx.listener(move |this, _, window, cx| this.rename(repo.clone(), &now, window, cx)));
+            let shown = if name.is_empty() { base(&key).to_owned() } else { name };
+            rows.push(Row::new(IconName::Tag, "Name", cx).line(shown).action(edit).build(cx));
+        }
+        let at = theme::colour_at(&own("colour"));
+        let rail = Rail::of(cx);
+        let swatches = h_flex().gap(px(6.)).children((0..theme::COLOURS).map(|i| {
+            let (key, on) = (key.clone(), at == Some(i));
+            // The one it has is taken off again: each device then picks.
+            let next = if on { "" } else { theme::COLOUR_NAMES[i] };
+            parts::plain(("colour", i), 9., Some(theme::tone(i).color), cx)
+                .size(px(28.))
+                .accessibility_label(NAMES[i])
+                .tooltip(NAMES[i])
+                .toggled(on)
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    let looks = with_look(&this.setting(LOOKS), &key, "colour", next);
+                    this.set(LOOKS, &looks, window, cx);
+                }))
+                .children(on.then(|| parts::icon(IconName::Check, 16.).text_color(rail.ink)))
+        }));
+        rows.push(Row::new(IconName::Palette, "Colour", cx).action(swatches).build(cx));
+        if let Open::Repo(repo) = open {
+            let list = strings(&self.setting(SHOWN));
+            let (repo, on) = (repo.clone(), list.contains(repo));
+            let keep = Switch::new("keep-shown").accessibility_label("Keep in the rail").checked(on).on_click(cx.listener(move |this, on: &bool, window, cx| {
+                let mut next: Vec<String> = list.iter().filter(|r| **r != repo).cloned().collect();
+                if *on {
+                    next.push(repo.clone());
+                }
+                this.set(SHOWN, &json!(next), window, cx);
+            }));
+            rows.push(Row::new(IconName::Pin, "Keep in the rail", cx).line("Also with nothing running").action(keep).build(cx));
+        }
+        kit::section("Look", None, None, rows, cx)
+    }
+}
+
 impl Render for View {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if let Some(body) = unavailable(&self.ctx, cx) {
@@ -318,6 +406,10 @@ impl Render for View {
             if let Open::Repo(repo) = &open {
                 sections.push(self.autonomy(repo, cx));
                 sections.push(self.reach(repo, cx));
+            }
+            // A host without the setting would refuse it.
+            if self.ctx.state().settings.contains_key(LOOKS) {
+                sections.push(self.look(&open, cx));
             }
             sections.push(self.super_project(&open, cx));
         }
