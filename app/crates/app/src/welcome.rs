@@ -241,7 +241,7 @@ impl Shell {
                 w.busy = false;
                 match done {
                     Ok(_) => this.say_next(mine, answer, next, cx),
-                    Err(e) => window.push_notification(Toast::said(kit::said(&e.message)), cx),
+                    Err(e) => window.push_notification(Toast::failed(kit::said(&e.message)), cx),
                 }
                 cx.notify();
             });

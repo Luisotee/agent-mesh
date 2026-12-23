@@ -55,7 +55,7 @@ fn stop(client: &Client, window: &mut Window, cx: &mut App) {
             0 => "Recording sent. An agent opens on its transcript shortly.".to_owned(),
             n => format!("Recording sent, but {n} of its parts could not be: the transcript has a gap there. {}", ended.error),
         };
-        window.push_notification(Toast::said(words), cx);
+        window.push_notification(if ended.failed == 0 { Toast::said(words) } else { Toast::failed(words) }, cx);
     });
 }
 
