@@ -5411,7 +5411,10 @@ type SendMessageRequest struct {
 	// Only for a task from a worker's parent or a device, to a worker (`mesh send --type task --redo`): the work it
 	// reported, or is doing, is not done or not right, so this task sends it back. `mesh ratings` counts it as a
 	// send-back against the model that did the work; a task without it is a follow-up. Not with `after`.
-	Redo          bool `protobuf:"varint,15,opt,name=redo,proto3" json:"redo,omitempty"`
+	Redo bool `protobuf:"varint,15,opt,name=redo,proto3" json:"redo,omitempty"`
+	// Only for a lead that leads another's run too: the run a message is about, where a question to `user` is then kept
+	// (its answer goes to whoever leads that run). Empty: the recipient's run, or the lead's own for `user`.
+	RunId         string `protobuf:"bytes,16,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5549,6 +5552,13 @@ func (x *SendMessageRequest) GetRedo() bool {
 		return x.Redo
 	}
 	return false
+}
+
+func (x *SendMessageRequest) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
 }
 
 type SendMessageResponse struct {
@@ -20131,7 +20141,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x05vouch\x18\x05 \x01(\v2\x13.agentmesh.v1.VouchR\x05vouch\x12\x0e\n" +
 	"\x02id\x18\x06 \x01(\tR\x02id\"G\n" +
 	"\x14SendCrossRunResponse\x12/\n" +
-	"\amessage\x18\x01 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\"\xf1\x02\n" +
+	"\amessage\x18\x01 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\"\x88\x03\n" +
 	"\x12SendMessageRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x0e\n" +
 	"\x02to\x18\x02 \x01(\tR\x02to\x12-\n" +
@@ -20148,7 +20158,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x02pr\x18\f \x03(\x05R\x02pr\x12\x13\n" +
 	"\x05on_pr\x18\r \x01(\tR\x04onPr\x12\x0e\n" +
 	"\x02on\x18\x0e \x01(\tR\x02on\x12\x12\n" +
-	"\x04redo\x18\x0f \x01(\bR\x04redo\"\xcc\x01\n" +
+	"\x04redo\x18\x0f \x01(\bR\x04redo\x12\x15\n" +
+	"\x06run_id\x18\x10 \x01(\tR\x05runId\"\xcc\x01\n" +
 	"\x13SendMessageResponse\x12/\n" +
 	"\amessage\x18\x01 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\x12.\n" +
 	"\aresumed\x18\x02 \x01(\v2\x14.agentmesh.v1.ReopenR\aresumed\x12!\n" +

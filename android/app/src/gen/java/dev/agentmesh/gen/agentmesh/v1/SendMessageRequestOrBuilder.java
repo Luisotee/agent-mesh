@@ -287,4 +287,26 @@ public interface SendMessageRequestOrBuilder extends
    * @return The redo.
    */
   boolean getRedo();
+
+  /**
+   * <pre>
+   * Only for a lead that leads another's run too: the run a message is about, where a question to `user` is then kept
+   * (its answer goes to whoever leads that run). Empty: the recipient's run, or the lead's own for `user`.
+   * </pre>
+   *
+   * <code>string run_id = 16 [json_name = "runId"];</code>
+   * @return The runId.
+   */
+  java.lang.String getRunId();
+  /**
+   * <pre>
+   * Only for a lead that leads another's run too: the run a message is about, where a question to `user` is then kept
+   * (its answer goes to whoever leads that run). Empty: the recipient's run, or the lead's own for `user`.
+   * </pre>
+   *
+   * <code>string run_id = 16 [json_name = "runId"];</code>
+   * @return The bytes for runId.
+   */
+  com.google.protobuf.ByteString
+      getRunIdBytes();
 }

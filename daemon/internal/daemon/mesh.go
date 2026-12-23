@@ -646,6 +646,9 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 		}
 		req.Msg = m
 	}
+	if run := req.Msg.RunId; run != "" && run != auth.ActorFrom(ctx).GetRunId() {
+		return nil, invalid("run-id names a run you lead beside your own: you do not lead run %s", run)
+	}
 	if req.Msg.To == userRecipient {
 		if req.Msg.Plan || req.Msg.Tier != "" || req.Msg.Effort != "" || req.Msg.Redo {
 			return nil, invalid("--plan, --tier, --effort and --redo send a worker back: they are not for the user")

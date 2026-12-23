@@ -898,7 +898,7 @@ func (d *Daemon) stopRun(ctx context.Context, req *connect.Request[v1.StopRunReq
 					return err
 				}
 				if lead, err := tx.GetAgent(run.LeadId); run.LeadId != "" && err == nil && !stopped(lead) {
-					if _, err := tellMsgTx(tx, lead, handOverTag+" "+runLabel(run)+", which you led, was stopped: its agents are gone.", true); err != nil {
+					if _, err := tellMsgTx(tx, inRun(lead, run.Id), handOverTag+" "+runLabel(run)+", which you led, was stopped: its agents are gone.", true); err != nil {
 						return err
 					}
 				}

@@ -300,12 +300,13 @@ func (d *Daemon) leadWait(r store.Reader, run *v1.Run, cur, to *v1.Agent, req *v
 // ── the move ──
 
 // moveDutiesTx gives what a lead has in a run to another agent: its children there, the mail it had not read, the plans and
-// questions that wait on it, and the asks it made. handOver is a move between two leads that both go on: what it was told of
-// the take-over itself stays with it. No event carries a parent: the apps list the agents again.
-func moveDutiesTx(tx *store.Tx, runID string, from, to *v1.Agent, handOver bool) error {
+// questions that wait on it, the permission prompts held for it, the asks it made, and what it asked the user, which it
+// returns. handOver is a move between two leads that both go on: what it was told of the take-over itself stays with it. No
+// event carries a parent: the apps list the agents again.
+func (d *Daemon) moveDutiesTx(tx *store.Tx, runID string, from, to *v1.Agent, handOver bool) ([]*v1.Message, error) {
 	agents, err := tx.ListAgents(runID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	for _, c := range agents { // the retired ones too, so a resume or a revive works
 		if c.ParentId != from.Id || c.Id == to.Id {
@@ -313,18 +314,18 @@ func moveDutiesTx(tx *store.Tx, runID string, from, to *v1.Agent, handOver bool)
 		}
 		c.ParentId = to.Id
 		if err := tx.PutAgent(c); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	// `Waiting` covers the read ones too: a plan the old lead opened and left unanswered. No event: the log is not a second
 	// source of message routing, and a client's cached copy says the old ToId until it refetches (daemon/README.md).
 	mail, err := tx.Inbox(from.Id, false)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	waiting, err := tx.Waiting(from.Id)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	seen := map[string]bool{}
 	for _, m := range append(mail, waiting...) {
@@ -334,18 +335,18 @@ func moveDutiesTx(tx *store.Tx, runID string, from, to *v1.Agent, handOver bool)
 		seen[m.Id] = true
 		m.ToId, m.ToName = to.Id, to.Name
 		if err := tx.ReaddressMessage(m); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	// A round the old lead opened collects its members' answers by caller: without this its summary would go to an agent
 	// that leads nothing.
 	asks, err := tx.OpenAsks()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	queued, err := tx.QueuedAsks()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	for _, ask := range append(asks, queued...) {
 		if ask.CallerId != from.Id || ask.RunId != runID {
@@ -353,10 +354,27 @@ func moveDutiesTx(tx *store.Tx, runID string, from, to *v1.Agent, handOver bool)
 		}
 		ask.CallerId, ask.CallerName = to.Id, to.Name
 		if err := tx.ReaddressAsk(ask); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return nil
+	asked, err := tx.Waiting(userRecipient)
+	if err != nil {
+		return nil, err
+	}
+	var open []*v1.Message
+	for _, m := range asked {
+		if m.RunId != runID || m.From.GetId() != from.Id {
+			continue
+		}
+		// The user's answer goes to whoever leads now, so the question is theirs.
+		m.From = &v1.Actor{Class: v1.ActorClass_ACTOR_CLASS_ROOT, Id: to.Id, Name: to.Name, RunId: runID}
+		if err := tx.ReassignAsked(m); err != nil {
+			return nil, err
+		}
+		open = append(open, m)
+	}
+	tx.AfterCommit(func() { d.perms.moveParent(runID, from.Id, to.Id) })
+	return open, nil
 }
 
 // movePromptsTx moves the prompts the user queued in one lead's chat to another's. The queue's own events say it left one
@@ -404,23 +422,8 @@ func (d *Daemon) moveLeadTx(tx *store.Tx, run *v1.Run, from, to *v1.Agent, by, w
 	if err != nil {
 		return err
 	}
-	asked, err := tx.Waiting(userRecipient)
+	open, err := d.moveDutiesTx(tx, run.Id, from, to, true)
 	if err != nil {
-		return err
-	}
-	var open []*v1.Message
-	for _, m := range asked {
-		if m.RunId != run.Id || m.From.GetId() != from.Id {
-			continue
-		}
-		// The user's answer goes to whoever leads now, so the question is theirs.
-		m.From = &v1.Actor{Class: v1.ActorClass_ACTOR_CLASS_ROOT, Id: to.Id, Name: to.Name, RunId: run.Id}
-		if err := tx.ReassignAsked(m); err != nil {
-			return err
-		}
-		open = append(open, m)
-	}
-	if err := moveDutiesTx(tx, run.Id, from, to, true); err != nil {
 		return err
 	}
 	if from.Id == own.Id {
@@ -509,7 +512,7 @@ func (d *Daemon) tellMoveTx(tx *store.Tx, run *v1.Run, from, to *v1.Agent, by, w
 	for _, l := range lost {
 		b.WriteString("- " + l + "\n")
 	}
-	if err := ring(tellTx(tx, to, strings.TrimSpace(b.String()))); err != nil {
+	if err := ring(tellTx(tx, inRun(to, run.Id), strings.TrimSpace(b.String()))); err != nil {
 		return err
 	}
 	if stopped(from) {
@@ -519,7 +522,7 @@ func (d *Daemon) tellMoveTx(tx *store.Tx, run *v1.Run, from, to *v1.Agent, by, w
 	if from.RunId == run.Id {
 		end = "You lead nothing now: say so to the user if they are with you, and end your turn; you are retired when idle."
 	}
-	return ring(tellMsgTx(tx, from, fmt.Sprintf("%s %s leads %s now, %s. Its agents and your unread mail about it went there. %s",
+	return ring(tellMsgTx(tx, inRun(from, run.Id), fmt.Sprintf("%s %s leads %s now, %s. Its agents and your unread mail about it went there. %s",
 		handOverTag, to.Name, runLabel(run), strings.TrimSuffix(askedBy(by, why), "."), end), true))
 }
 
@@ -761,8 +764,6 @@ func (d *Daemon) changeLead(ctx context.Context, c leadChange) (*connect.Respons
 				return err
 			}
 		}
-		moved := cur.Id
-		tx.AfterCommit(func() { d.perms.moveParent(moved, from.Id, to.Id) })
 		out.Run, out.Lead, out.Moved, out.Notes = cur, d.view(to), true, lost
 		return nil
 	}
@@ -834,7 +835,7 @@ func (d *Daemon) leadConsent(tx *store.Tx, run *v1.Run, from, to *v1.Agent, c le
 			} else {
 				text += fmt.Sprintf("It is yours to decide: `mesh hand-over --run-id %s --decision accept` (write your notes.md first), or `--decision decline --why \"…\"`.", run.Id)
 			}
-			told, err := tellTx(tx, from, text)
+			told, err := tellTx(tx, inRun(from, run.Id), text)
 			if err != nil {
 				return err
 			}
@@ -1110,15 +1111,13 @@ func (d *Daemon) carryLedTx(tx *store.Tx, from, to *v1.Agent) error {
 			}
 			continue
 		}
-		if err := moveDutiesTx(tx, run.Id, from, to, false); err != nil {
+		if _, err := d.moveDutiesTx(tx, run.Id, from, to, false); err != nil {
 			return err
 		}
 		run.LeadId = to.Id
 		if err := leadEventTx(tx, run, from, to, "switched to another CLI"); err != nil {
 			return err
 		}
-		id := run.Id
-		tx.AfterCommit(func() { d.perms.moveParent(id, from.Id, to.Id) })
 	}
 	return nil
 }
@@ -1141,7 +1140,7 @@ func (d *Daemon) releaseLedTx(tx *store.Tx, runID string) error {
 		if err != nil {
 			return err
 		}
-		if err := moveDutiesTx(tx, run.Id, lead, own, true); err != nil {
+		if _, err := d.moveDutiesTx(tx, run.Id, lead, own, true); err != nil {
 			return err
 		}
 		// What is left is about the take-over itself: nobody is there to be rung for it.

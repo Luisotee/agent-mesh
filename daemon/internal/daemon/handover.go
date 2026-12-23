@@ -978,7 +978,7 @@ func (d *Daemon) switchRootFor(ctx context.Context, actor *v1.Actor, spawnCtxIn 
 		// Every child of the old lead reports to whoever leads the run, not to a retired agent: re-parented before the retire
 		// sweeps nothing that answers to a live lead. Its mail, waits, asks and queued prompts go the same way, and the runs of
 		// others it leads (runlead.go).
-		if err := moveDutiesTx(tx, p.RunId, p, e, false); err != nil {
+		if _, err := d.moveDutiesTx(tx, p.RunId, p, e, false); err != nil {
 			return err
 		}
 		if err := movePromptsTx(tx, p, e); err != nil {

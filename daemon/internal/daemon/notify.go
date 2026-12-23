@@ -588,12 +588,12 @@ func (d *Daemon) sendToUser(ctx context.Context, req *connect.Request[v1.SendMes
 		if self.Role != v1.AgentRole_AGENT_ROLE_ROOT && req.Msg.Type != v1.MessageType_MESSAGE_TYPE_NOTIFY {
 			return connect.NewError(connect.CodePermissionDenied, errors.New("only a run's lead sends a question, plan or info to the user; a worker may send a notify: send to your parent, and it decides what the user sees"))
 		}
-		msg := &v1.Message{Id: ids.New("m", 10), RunId: self.RunId, From: t.Actor, ToId: userRecipient, ToName: userRecipient,
+		msg := &v1.Message{Id: ids.New("m", 10), RunId: t.Actor.RunId, From: t.Actor, ToId: userRecipient, ToName: userRecipient,
 			Type: req.Msg.Type, Body: req.Msg.Body, CreatedAt: tsOf(t.Now()), DeliveredAt: tsOf(t.Now())}
 		if err := t.PutMessage(msg); err != nil {
 			return err
 		}
-		if _, err := t.AppendEvent(&v1.Event{RunId: self.RunId, AgentId: self.Id,
+		if _, err := t.AppendEvent(&v1.Event{RunId: msg.RunId, AgentId: self.Id,
 			Payload: &v1.Event_MessageSent{MessageSent: &v1.MessageSent{Message: msg}}}); err != nil {
 			return err
 		}
