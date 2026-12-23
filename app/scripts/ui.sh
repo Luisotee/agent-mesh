@@ -65,7 +65,7 @@ start() {
   cat >"$d/screen.sh" <<EOF
 #!/bin/sh
 export DISPLAY=:$display XDG_RUNTIME_DIR=$d/run
-Xvfb :$display -screen 0 ${size}x24 -nolisten tcp >$d/xvfb.log 2>&1 &
+Xvfb :$display -screen 0 ${size}x24 -nolisten tcp -nolisten local >$d/xvfb.log 2>&1 &
 i=0; while [ ! -e /tmp/.X11-unix/X$display ] && [ \$i -lt 50 ]; do sleep 0.1; i=\$((i+1)); done
 openbox >$d/openbox.log 2>&1 &
 # A window mapped before the window manager is ready can stay unmapped.

@@ -184,7 +184,7 @@ pub fn heading(text: impl Into<SharedString>, count: Option<usize>, cx: &App) ->
 
 /// A group of rows under its name, with what adds to it at the right.
 pub fn section(name: impl Into<SharedString>, count: Option<usize>, action: Option<AnyElement>, rows: Vec<AnyElement>, cx: &App) -> AnyElement {
-    v_flex().w_full().gap(px(10.)).child(h_flex().w_full().min_h(px(34.)).items_center().child(heading(name, count, cx)).children(action)).child(group(rows, cx)).into_any_element()
+    v_flex().w_full().flex_none().gap(px(10.)).child(h_flex().w_full().min_h(px(34.)).items_center().child(heading(name, count, cx)).children(action)).child(group(rows, cx)).into_any_element()
 }
 
 /// Rows on one surface, a hairline between them.
@@ -192,6 +192,7 @@ pub fn group(rows: Vec<AnyElement>, cx: &App) -> AnyElement {
     let rail = Rail::of(cx);
     v_flex()
         .w_full()
+        .flex_none()
         .rounded(px(14.))
         .bg(rail.field)
         .overflow_hidden()
@@ -364,19 +365,30 @@ impl Row {
             .py(px(11.))
             .child(div().flex_none().w(px(22.)).flex().justify_center().child(self.icon))
             .child(
-                v_flex()
+                // In a narrow pane what is done to the row goes under it, at the right.
+                h_flex()
                     .flex_1()
                     .min_w_0()
-                    .gap(px(3.))
-                    .child(h_flex().w_full().flex_wrap().items_center().gap(px(7.)).child(div().min_w_0().truncate().font_weight(FontWeight(620.)).child(self.name)).children(self.chips))
-                    .children(
-                        self.lines
-                            .into_iter()
-                            .filter(|(text, _)| !text.is_empty())
-                            .map(|(text, wrong)| div().text_size(px(14.)).line_height(px(19.)).text_color(if wrong { rail.needtx } else { rail.muted }).child(text)),
-                    ),
+                    .flex_wrap()
+                    .items_center()
+                    .gap_x(px(14.))
+                    .gap_y(px(8.))
+                    .child(
+                        v_flex()
+                            .flex_grow(1.)
+                            .flex_basis(px(if self.actions.is_empty() { 0. } else { 220. }))
+                            .min_w_0()
+                            .gap(px(3.))
+                            .child(h_flex().w_full().flex_wrap().items_center().gap(px(7.)).child(div().min_w_0().truncate().font_weight(FontWeight(620.)).child(self.name)).children(self.chips))
+                            .children(
+                                self.lines
+                                    .into_iter()
+                                    .filter(|(text, _)| !text.is_empty())
+                                    .map(|(text, wrong)| div().text_size(px(14.)).line_height(px(19.)).text_color(if wrong { rail.needtx } else { rail.muted }).child(text)),
+                            ),
+                    )
+                    .child(h_flex().flex_none().ml_auto().items_center().gap(px(6.)).children(self.actions)),
             )
-            .child(h_flex().flex_none().items_center().gap(px(6.)).children(self.actions))
             .into_any_element()
     }
 }

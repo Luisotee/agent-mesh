@@ -174,23 +174,25 @@ impl View {
 
     // ── adding and removing ─────────────────────────────────────────────────────────────────────────────────────
 
-    fn added(me: WeakEntity<Self>) -> impl Fn(Host, &mut Window, &mut App) + 'static {
-        move |host, _, cx| {
-            let _ = me.update(cx, |this, cx| this.pick(host.id(), cx));
-        }
-    }
-
     fn add_link(&self, window: &mut Window, cx: &mut Context<Self>) {
-        let client = self.ctx.client.clone();
+        let shell = self.ctx.shell.clone();
         let form = FormSpec {
             title: "Add a host".into(),
             about: "Make its link on the host: Hosts, Pair device, or mesh pair in a terminal.",
-            verb: "Pair",
+            verb: "Continue",
             fields: vec![Field::line("link", "Pairing link", "").placeholder("agentmesh://pair?…"), Field::line("name", "Name", "").placeholder("The host's own name")],
         };
-        let save = move |v: &kit::Values| kit::sent(client.pair(PairingLink::parse(&v.text("link")).map_err(|e| e.message)?, &v.text("name"), ""));
-        let done = Self::added(cx.weak_entity());
-        kit::open_form(form, window, cx, save, done);
+        let save = move |v: &kit::Values| {
+            let mut link = PairingLink::parse(&v.text("link")).map_err(|e| e.message)?;
+            if !v.text("name").is_empty() {
+                link.host_name = v.text("name");
+            }
+            kit::sent(async { Ok(link) })
+        };
+        // Pairs once the user has seen which addresses and certificate the link trusts.
+        kit::open_form(form, window, cx, save, move |link, window, cx| {
+            let _ = shell.update(cx, |shell, cx| shell.offer_link(link, window, cx));
+        });
     }
 
     fn add_folder(&self, window: &mut Window, cx: &mut Context<Self>) {
@@ -202,8 +204,10 @@ impl View {
             fields: vec![Field::line("path", "State folder", "").placeholder("The --state folder of meshd"), Field::line("name", "Name", "").placeholder("Second daemon")],
         };
         let save = move |v: &kit::Values| kit::sent(client.add_state_dir(&v.text("name"), PathBuf::from(v.text("path"))));
-        let done = Self::added(cx.weak_entity());
-        kit::open_form(form, window, cx, save, done);
+        let me = cx.weak_entity();
+        kit::open_form(form, window, cx, save, move |host: Host, _, cx| {
+            let _ = me.update(cx, |this, cx| this.pick(host.id(), cx));
+        });
     }
 
     fn add_button(&self, main: bool, cx: &mut Context<Self>) -> AnyElement {

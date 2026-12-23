@@ -2,9 +2,9 @@
 
 use agent_mesh_client::proto::ViewRequest;
 use agent_mesh_client::{Event, Events, Notice, PairingLink};
-use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::notification::Notification;
+use gpui_kit::component::{WindowExt as _, v_flex};
 use gpui_kit::*;
 
 use crate::shell::{Nav, Page, Shell};
@@ -65,10 +65,13 @@ impl Shell {
         window.activate_window();
         let client = self.client.clone();
         let name = if link.host_name.is_empty() { "a host".to_owned() } else { link.host_name.clone() };
-        let target = link.target();
+        let trusts = link.trusts();
         window.open_alert_dialog(cx, move |dialog, _, _| {
             let (client, link) = (client.clone(), link.clone());
-            dialog.title(format!("Pair with {name}?")).description(target.clone()).confirm().ok_text("Pair").on_ok(move |_, window, cx| {
+            let shown = v_flex().gap(px(8.)).child("This link came from outside the app. Pair only if you made it or trust who did.").children(
+                trusts.iter().map(|(what, value)| v_flex().child(div().text_size(px(12.)).child(*what)).child(div().font_family(crate::theme::MONO).text_size(px(12.)).child(value.clone()))),
+            );
+            dialog.title(format!("Pair with {name}?")).description(shown).confirm().ok_text("Pair").on_ok(move |_, window, cx| {
                 let call = client.pair(link.clone(), "", "");
                 window
                     .spawn(cx, async move |cx| {

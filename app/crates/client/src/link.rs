@@ -87,6 +87,13 @@ impl PairingLink {
         Ok(Self { route: Route { host_id, fingerprint: format!("sha256:{}", hex(&pin)), direct, relay }, token, host_name: get("hn"), device_name: get("n") })
     }
 
+    /// Everything the link would trust, for the user to read before pairing: each way to the host and its certificate.
+    pub fn trusts(&self) -> Vec<(&'static str, String)> {
+        let direct = self.route.direct.iter().map(|d| ("Address", format!("{}:{}", d.host, d.port)));
+        let relay = self.route.relay.iter().map(|r| ("Relay", format!("{}:{}", r.host, r.port)));
+        direct.chain(relay).chain([("Certificate", self.route.fingerprint.clone())]).collect()
+    }
+
     /// The last readable pairing link among a process's arguments (Windows and Linux pass the URL as one).
     pub fn in_args<S: AsRef<str>>(args: impl DoubleEndedIterator<Item = S>) -> Option<Self> {
         args.rev().find_map(|a| Self::parse(a.as_ref()).ok())
