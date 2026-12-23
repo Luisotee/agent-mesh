@@ -1,5 +1,7 @@
 //! This app and each host: their versions, and bringing them up to date.
 
+use std::time::{Duration, Instant};
+
 use agent_mesh_client::proto::UpdateDaemonRequest;
 use agent_mesh_client::state::Connection;
 use agent_mesh_client::{Client, Host};
@@ -24,8 +26,8 @@ const LINKS: [(&str, &str, IconName); 4] = [
 
 pub struct View {
     ctx: Ctx,
-    /// The hosts that were told to update, until they answer with the new version.
-    updating: Vec<(String, String)>,
+    /// The hosts that were told to update, to what and when, until they answer with that version.
+    updating: Vec<(String, String, Instant)>,
 }
 
 /// The version a host can be brought to, when there is a newer one.
@@ -68,6 +70,9 @@ impl Shell {
         )
     }
 }
+
+/// An update that is not there after this long failed on the host: it is offered again.
+const PATIENCE: Duration = Duration::from_secs(5 * 60);
 
 /// The version whose word in the title bar was put off.
 const LATER: &str = "update-later";
@@ -117,7 +122,13 @@ impl View {
                 kit::go(call, window, cx, move |answer, window, cx| {
                     if answer.installing {
                         let _ = me.update(cx, |this, cx| {
-                            this.updating.push((id, version));
+                            this.updating.push((id, version, Instant::now()));
+                            // Drawn again when the wait is over, also when nothing else changes.
+                            cx.spawn(async move |this, cx| {
+                                cx.background_executor().timer(PATIENCE).await;
+                                let _ = this.update(cx, |_, cx| cx.notify());
+                            })
+                            .detach();
                             cx.notify();
                         });
                         return;
@@ -134,7 +145,7 @@ impl View {
         let state = host.state();
         let running = state.daemon.as_ref().map(|d| d.version.clone()).unwrap_or_default();
         let mut row = Row::new(IconName::Server, host.info().name.clone(), cx).chips((!running.is_empty()).then(|| kit::chip(running.clone(), cx)));
-        if let Some((_, to)) = self.updating.iter().find(|(id, to)| id == host.id() && *to != running) {
+        if let Some((_, to, _)) = self.updating.iter().find(|(id, to, since)| id == host.id() && *to != running && since.elapsed() < PATIENCE) {
             return row.line(format!("Updating to {to}")).action(Spinner::new().small()).build(cx);
         }
         row = match (&state.connection, newer(host)) {

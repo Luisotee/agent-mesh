@@ -24,13 +24,14 @@ pub struct View {
     store: Load<Store>,
 }
 
+/// The host's own rule (`slugRE`).
 fn is_name(name: &str) -> bool {
-    !name.is_empty() && name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+    (1..=40).contains(&name.len()) && !name.starts_with('-') && name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
 /// A name of the knowledge store, or why it is none.
 pub fn store_name(name: &str) -> Result<String, String> {
-    if is_name(name) { Ok(name.to_owned()) } else { Err("Name: lowercase letters, digits and dashes.".into()) }
+    if is_name(name) { Ok(name.to_owned()) } else { Err("Name: up to 40 lowercase letters, digits and dashes, not starting with a dash.".into()) }
 }
 
 fn grant_name(g: &SecretGrant) -> String {
@@ -56,7 +57,7 @@ fn revoke(name: &str, g: &SecretGrant) -> RevokeSecretGrantRequest {
 impl View {
     pub fn new(ctx: Ctx, window: &mut Window, cx: &mut Context<Self>) -> Self {
         // A use that waits is among the host's waiting items.
-        kit::keep(&ctx, window, cx, |s| s.store_epoch + s.waiting.len() as u64, |this, _, cx| this.load(cx));
+        kit::keep(&ctx, window, cx, |s| (s.store_epoch, s.waiting.clone()), |this, _, cx| this.load(cx));
         Self { ctx, store: Load::default() }
     }
 
@@ -190,6 +191,9 @@ impl View {
         let used = kit::ago(s.last_used_at, &self.ctx);
         let used = if used.is_empty() { String::new() } else { format!("Used {used}{}", if s.last_used_by.is_empty() { String::new() } else { format!(" by {}", s.last_used_by) }) };
         let mut row = Row::new(IconName::KeyRound, s.name.clone(), cx).line(s.about.clone()).line(s.allow.join(", ")).line(used).chip(kit::chip(kind, cx));
+        if s.ssh_host.is_empty() && s.allow.is_empty() {
+            row = row.chip(kit::tinted("No access yet", rail.needtx, cx));
+        }
         if !s.ssh_host.is_empty() {
             row = row.chip(kit::chip(s.ssh_host.clone(), cx));
             if !s.ssh_confirmed {

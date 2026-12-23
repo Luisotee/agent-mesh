@@ -177,17 +177,13 @@ pub struct View {
 impl View {
     pub fn new(ctx: Ctx, window: &mut Window, cx: &mut Context<Self>) -> Self {
         // A finished recording is a new run.
-        kit::keep(&ctx, window, cx, |s| s.runs.len() as u64, |this, _, cx| this.load(cx));
+        kit::keep(&ctx, window, cx, |s| (s.runs.len(), s.runs.values().map(|r| millis(r.created_at)).max()), |this, _, cx| this.load(cx));
         kit::every(
             window,
             cx,
-            |_| Duration::from_secs(15),
-            |this, _, cx| {
-                // Only a recording the host works on changes by itself.
-                if this.unfinished.value.as_ref().is_some_and(|l| !l.is_empty()) {
-                    this.load(cx);
-                }
-            },
+            // One the host works on changes by itself; otherwise only another device can add one.
+            |this: &Self| Duration::from_secs(if this.unfinished.value.as_ref().is_some_and(|l| !l.is_empty()) { 15 } else { 60 }),
+            |this, _, cx| this.load(cx),
         );
         watch(ctx.client.recorder(), cx, |this: &mut Self, state, cx| {
             this.meters.update(cx, |m, _| m.machine = state.machine);
@@ -267,7 +263,7 @@ impl View {
                         this.title.update(cx, |t, cx| t.set_value("", window, cx));
                         window.push_notification("File sent. An agent opens on its transcript shortly.", cx);
                     }
-                    Err(e) => window.push_notification(e.message, cx),
+                    Err(e) => window.push_notification(kit::said(&e.message), cx),
                 }
                 this.load(cx);
                 cx.notify();
@@ -355,7 +351,12 @@ impl View {
             return row.line(format!("{} of {} parts", r.transcribed, r.segments)).chip(kit::chip("Transcribing", cx)).action(Spinner::new().small()).build(cx);
         }
         row = if failed {
-            row.wrong(if r.error.is_empty() { "Failed".to_owned() } else { r.error.clone() })
+            // What to do about it before why.
+            match r.error.split_once("\nnext: ") {
+                Some((why, next)) => row.wrong(next.to_owned()).wrong(why.to_owned()),
+                None if r.error.is_empty() => row.wrong("Failed"),
+                None => row.wrong(r.error.clone()),
+            }
         } else {
             row.line(format!("Stopped after {} part{}", r.segments, if r.segments == 1 { "" } else { "s" }))
         };
@@ -431,9 +432,9 @@ impl View {
             if labels.is_empty() {
                 return window.push_notification("The transcript names no speaker.", cx);
             }
-            let fields = labels.iter().zip(SPEAKERS).map(|(label, key)| Field::line(key, label.clone(), "").placeholder("Name")).collect();
+            let fields = labels.iter().map(|label| Field::line(label.clone(), label.clone(), "").placeholder("Name")).collect();
             let save = move |v: &kit::Values| {
-                let names: std::collections::HashMap<String, String> = labels.iter().zip(SPEAKERS).map(|(label, key)| (label.clone(), v.text(key))).filter(|(_, name)| !name.is_empty()).collect();
+                let names: std::collections::HashMap<String, String> = labels.iter().map(|label| (label.clone(), v.text(label))).filter(|(_, name)| !name.is_empty()).collect();
                 if names.is_empty() {
                     return Err("Enter a name.".into());
                 }
@@ -449,7 +450,9 @@ impl View {
             place => place.to_owned(),
         };
         let (h, rec) = (host.clone(), r.clone());
-        let transcript = kit::button(("transcript", i), "Transcript", None, cx).on_click(move |_, window, cx| Self::transcript(&h, &rec, window, cx));
+        let transcript = kit::button(("transcript", i), "Transcript", None, cx)
+            .accessibility_label(SharedString::from(format!("Transcript of {}", r.title)))
+            .on_click(move |_, window, cx| Self::transcript(&h, &rec, window, cx));
         let (shell, h, agent) = (self.ctx.shell.clone(), host.clone(), r.agent_id.clone());
         let open = kit::button(("open", i), "Open", None, cx).accessibility_label(SharedString::from(format!("Open {}", r.title))).on_click(move |_, _, cx| Self::open_agent(&shell, &h, &agent, cx));
         let (me, on, rec) = (cx.weak_entity(), host.clone(), r.clone());
@@ -470,9 +473,6 @@ impl View {
             .build(cx)
     }
 }
-
-/// The keys of the speakers' fields: a transcript with more of them names the first ones here.
-const SPEAKERS: [&str; 8] = ["s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7"];
 
 /// A transcript's own words, without the lines about it at its top.
 fn head_and_text(transcript: &str) -> (&str, &str) {

@@ -34,6 +34,8 @@ pub struct View {
     ctx: Ctx,
     /// The host whose details are shown.
     open: Option<String>,
+    /// The picked host and its snapshot that were last read.
+    seen: Option<(String, u64)>,
     /// The devices were asked for, or why they could not be read.
     devices: Load<()>,
     tailnet: Load<TailnetStatusResponse>,
@@ -53,7 +55,7 @@ fn can(state: &HostState, what: &str) -> bool {
 fn is_here(host: &Host) -> bool {
     let info = host.info();
     let name = info.target.rsplit_once(':').map_or(info.target.as_str(), |(name, _)| name).trim_matches(['[', ']']);
-    info.here || info.kind == HostKind::StateDir || name == "localhost" || name == "::1" || name.starts_with("127.")
+    info.here || info.kind == HostKind::StateDir || name.eq_ignore_ascii_case("localhost") || name.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback())
 }
 
 fn runs(t: &TailnetStatusResponse) -> bool {
@@ -73,11 +75,18 @@ fn tailnet_state(t: &TailnetStatusResponse) -> &str {
 impl Shell {
     /// Shows a host's screens from now on, the open one at once.
     fn use_host(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
-        self.nav.host = Some(id.to_owned());
-        (self.nav.project, self.nav.run, self.nav.agent) = (None, None, None);
+        self.pick_host(id, cx);
         if let Page::Screen(screen) = self.nav.page {
             self.open_screen(screen, window, cx);
         }
+    }
+
+    fn pick_host(&mut self, id: &str, cx: &mut Context<Self>) {
+        if self.slot().is_some_and(|s| s.host.id() == id) {
+            return;
+        }
+        self.nav.host = Some(id.to_owned());
+        (self.nav.project, self.nav.run, self.nav.agent) = (None, None, None);
         cx.notify();
     }
 
@@ -120,16 +129,32 @@ impl Shell {
 
 impl View {
     pub fn new(ctx: Ctx, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        kit::keep(&ctx, window, cx, |_| 0, |this, _, cx| this.load(cx));
+        if let Some(shell) = ctx.shell.upgrade() {
+            cx.observe(&shell, |this, _, cx| this.look(cx)).detach();
+        }
+        cx.defer_in(window, |this, _, cx| this.look(cx));
         // Fast while the node comes up or waits for a login.
         kit::every(window, cx, |this: &Self| Duration::from_secs(if this.tailnet.value.as_ref().is_some_and(|t| t.enabled && !runs(t)) { 5 } else { 30 }), |this, _, cx| this.load_tailnet(cx));
         let open = ctx.host.as_ref().map(|h| h.id().to_owned());
-        Self { ctx, open, devices: Load::default(), tailnet: Load::default(), no_tailnet: false }
+        Self { ctx, open, seen: None, devices: Load::default(), tailnet: Load::default(), no_tailnet: false }
     }
 
     fn host(&self) -> Option<Host> {
         let hosts = self.ctx.client.hosts();
         hosts.iter().find(|h| Some(h.id()) == self.open.as_deref()).or_else(|| hosts.first()).cloned()
+    }
+
+    /// Reads the picked host now, and whenever it is reached again.
+    fn look(&mut self, cx: &mut Context<Self>) {
+        let now = self.host().and_then(|h| {
+            let state = h.state();
+            (state.connection == Connection::Ready).then(|| (h.id().to_owned(), state.snapshots))
+        });
+        if now.is_some() && now != self.seen {
+            self.seen = now;
+            self.load(cx);
+        }
+        cx.notify();
     }
 
     fn load(&mut self, cx: &mut Context<Self>) {
@@ -167,9 +192,13 @@ impl View {
 
     fn pick(&mut self, id: &str, cx: &mut Context<Self>) {
         self.open = Some(id.to_owned());
-        (self.devices, self.tailnet, self.no_tailnet) = (Load::default(), Load::default(), false);
-        self.load(cx);
-        cx.notify();
+        self.seen = None;
+        self.devices.clear();
+        self.tailnet.clear();
+        self.no_tailnet = false;
+        // The other screens are of this host too from now on.
+        let _ = self.ctx.shell.update(cx, |shell, cx| shell.pick_host(id, cx));
+        self.look(cx);
     }
 
     // ── adding and removing ─────────────────────────────────────────────────────────────────────────────────────
@@ -487,7 +516,7 @@ impl View {
             }
             Connection::Stopped { message, .. } => {
                 let h = host.clone();
-                parts.push(kit::problem("retry", message, move |_, _, _| h.retry(), cx));
+                parts.push(kit::problem("retry", &kit::said(message), move |_, _, _| h.retry(), cx));
             }
         }
         let mut facts = vec![kit::fact(if info.kind == HostKind::StateDir { "State folder" } else { "Address" }, info.target.clone(), cx)];
@@ -551,6 +580,7 @@ impl Render for View {
                 .w_full()
                 .child(
                     kit::entry(SharedString::from(format!("host-{id}")), IconName::Server, &h.info().name, h.id() == host.id(), cx)
+                        .pr(px(22.))
                         .accessibility_label(SharedString::from(format!("{}, {words}", h.info().name)))
                         .on_click(cx.listener(move |this, _, _, cx| this.pick(&id, cx))),
                 )

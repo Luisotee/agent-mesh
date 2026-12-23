@@ -1,5 +1,6 @@
 //! What the screens share: groups of rows, small buttons and chips, reading from the host, and a form in a dialog.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::pin::Pin;
 use std::rc::Rc;
@@ -17,6 +18,7 @@ use gpui_kit::component::searchable_list::SearchableListItem;
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::skeleton::Skeleton;
 use gpui_kit::component::switch::Switch;
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{Disableable as _, IndexPath, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -35,6 +37,14 @@ pub struct Load<T> {
     pub value: Option<T>,
     pub error: String,
     turn: u64,
+}
+
+impl<T> Load<T> {
+    /// Forgets the answer, and the one still under way: the question is of something else now.
+    pub fn clear(&mut self) {
+        (self.value, self.error) = (None, String::new());
+        self.turn += 1;
+    }
 }
 
 impl<T> Default for Load<T> {
@@ -57,7 +67,7 @@ pub fn read<V: 'static, T: 'static>(view: &mut V, field: fn(&mut V) -> &mut Load
             }
             match answer {
                 Ok(value) => (load.value, load.error) = (Some(value), String::new()),
-                Err(e) => load.error = e.message,
+                Err(e) => load.error = said(&e.message),
             }
             cx.notify();
         });
@@ -66,14 +76,14 @@ pub fn read<V: 'static, T: 'static>(view: &mut V, field: fn(&mut V) -> &mut Load
 }
 
 /// Draws the view with the shell, and runs `again` now, when the host is reached again, and whenever `epoch` moves.
-pub fn keep<V: 'static>(ctx: &Ctx, window: &mut Window, cx: &mut Context<V>, epoch: impl Fn(&HostState) -> u64 + 'static, again: fn(&mut V, &mut Window, &mut Context<V>)) {
+pub fn keep<V: 'static, E: PartialEq + 'static>(ctx: &Ctx, window: &mut Window, cx: &mut Context<V>, epoch: impl Fn(&HostState) -> E + 'static, again: fn(&mut V, &mut Window, &mut Context<V>)) {
     let Some(shell) = ctx.shell.upgrade() else { return };
     let (mut seen, ctx) = (None, ctx.clone());
     let mut look = move |view: &mut V, window: &mut Window, cx: &mut Context<V>| {
         let state = ctx.state();
-        let now = (state.snapshots, epoch(&state));
-        if state.connection == Connection::Ready && seen != Some(now) {
-            seen = Some(now);
+        let now = Some((state.snapshots, epoch(&state)));
+        if state.connection == Connection::Ready && seen != now {
+            seen = now;
             again(view, window, cx);
         }
         cx.notify();
@@ -98,13 +108,19 @@ pub fn every<V: 'static>(window: &mut Window, cx: &mut Context<V>, pause: fn(&V)
     .detach();
 }
 
+/// An error as a sentence of its own: the client and the hosts write them to go after a colon.
+pub fn said(message: &str) -> String {
+    let mut rest = message.chars();
+    rest.next().map(|first| first.to_uppercase().chain(rest).collect()).unwrap_or_default()
+}
+
 /// Runs a change; a refusal shows as a notification.
 pub fn act<V: 'static, T: 'static>(call: impl Future<Output = Answer<T>> + 'static, window: &mut Window, cx: &mut Context<V>, then: impl FnOnce(&mut V, T, &mut Window, &mut Context<V>) + 'static) {
     cx.spawn_in(window, async move |this, cx| {
         let answer = call.await;
         let _ = this.update_in(cx, |view, window, cx| match answer {
             Ok(value) => then(view, value, window, cx),
-            Err(e) => window.push_notification(e.message, cx),
+            Err(e) => window.push_notification(said(&e.message), cx),
         });
     })
     .detach();
@@ -117,7 +133,7 @@ pub fn go<T: 'static>(call: impl Future<Output = Answer<T>> + 'static, window: &
             let answer = call.await;
             let _ = cx.update(|window, cx| match answer {
                 Ok(value) => then(value, window, cx),
-                Err(e) => window.push_notification(e.message, cx),
+                Err(e) => window.push_notification(said(&e.message), cx),
             });
         })
         .detach();
@@ -376,16 +392,19 @@ impl Row {
                     .child(
                         v_flex()
                             .flex_grow(1.)
-                            .flex_basis(px(if self.actions.is_empty() { 0. } else { 220. }))
+                            .flex_basis(px(if self.actions.is_empty() { 0. } else { 160. }))
                             .min_w_0()
                             .gap(px(3.))
                             .child(h_flex().w_full().flex_wrap().items_center().gap(px(7.)).child(div().min_w_0().truncate().font_weight(FontWeight(620.)).child(self.name)).children(self.chips))
-                            .children(
-                                self.lines
-                                    .into_iter()
-                                    .filter(|(text, _)| !text.is_empty())
-                                    .map(|(text, wrong)| div().text_size(px(14.)).line_height(px(19.)).text_color(if wrong { rail.needtx } else { rail.muted }).child(text)),
-                            ),
+                            .children(self.lines.into_iter().filter(|(text, _)| !text.is_empty()).enumerate().map(|(i, (text, wrong))| {
+                                let line = div().id(("line", i)).text_size(px(14.)).line_height(px(19.));
+                                if !wrong {
+                                    return line.text_color(rail.muted).child(text);
+                                }
+                                // A service's whole answer can be long: the rest is under the pointer.
+                                let whole = text.clone();
+                                line.text_color(rail.needtx).line_clamp(3).tooltip(move |window, cx| Tooltip::new(whole.clone()).build(window, cx)).child(text)
+                            })),
                     )
                     .child(h_flex().flex_none().ml_auto().items_center().gap(px(6.)).children(self.actions)),
             )
@@ -427,6 +446,9 @@ pub fn detail_head(name: &str, actions: impl IntoIterator<Item = AnyElement>) ->
         .into_any_element()
 }
 
+/// The value of a fact nobody has said yet.
+pub const UNSET: &str = "Not set";
+
 /// One fact on a line: its name, and the value with a way to copy it.
 pub fn fact(name: &'static str, value: impl Into<SharedString>, cx: &App) -> AnyElement {
     let (rail, value) = (Rail::of(cx), value.into());
@@ -440,12 +462,12 @@ pub fn fact(name: &'static str, value: impl Into<SharedString>, cx: &App) -> Any
         .py(px(6.))
         .child(div().w(px(130.)).flex_none().text_color(rail.muted).child(name))
         .child(div().flex_1().min_w_0().child(value.clone()))
-        .child(Clipboard::new(SharedString::from(format!("copy-{name}"))).value(value))
+        .when(value.as_ref() != UNSET, |el| el.child(Clipboard::new(SharedString::from(format!("copy-{name}"))).value(value)))
         .into_any_element()
 }
 
 /// A choice between a few things, all of them in view.
-pub fn segments(id: &'static str, options: &[(SharedString, SharedString)], at: &str, cx: &App, pick: impl Fn(&str, &mut Window, &mut App) + 'static) -> AnyElement {
+pub fn segments(id: &str, options: &[(SharedString, SharedString)], at: &str, cx: &App, pick: impl Fn(&str, &mut Window, &mut App) + 'static) -> AnyElement {
     let rail = Rail::of(cx);
     let pick = Rc::new(pick);
     h_flex()
@@ -496,12 +518,15 @@ enum Kind {
     Link(&'static str),
 }
 
+/// What a form's field is called in its values.
+type Key = Cow<'static, str>;
+
 /// The values of a form, by its fields' keys.
 #[derive(Clone, Default)]
 pub struct Values {
-    texts: BTreeMap<&'static str, String>,
-    on: BTreeMap<&'static str, bool>,
-    many: BTreeMap<&'static str, Vec<String>>,
+    texts: BTreeMap<Key, String>,
+    on: BTreeMap<Key, bool>,
+    many: BTreeMap<Key, Vec<String>>,
 }
 
 impl Values {
@@ -536,7 +561,7 @@ impl Values {
 type When = Rc<dyn Fn(&Values) -> bool>;
 
 pub struct Field {
-    key: &'static str,
+    key: Key,
     label: SharedString,
     hint: SharedString,
     placeholder: SharedString,
@@ -549,11 +574,22 @@ pub struct Field {
 }
 
 impl Field {
-    fn new(key: &'static str, label: impl Into<SharedString>, kind: Kind) -> Self {
-        Self { key, label: label.into(), hint: SharedString::default(), placeholder: SharedString::default(), kind, text: String::new(), on: false, many: Vec::new(), locked: false, when: None }
+    fn new(key: impl Into<Key>, label: impl Into<SharedString>, kind: Kind) -> Self {
+        Self {
+            key: key.into(),
+            label: label.into(),
+            hint: SharedString::default(),
+            placeholder: SharedString::default(),
+            kind,
+            text: String::new(),
+            on: false,
+            many: Vec::new(),
+            locked: false,
+            when: None,
+        }
     }
 
-    pub fn line(key: &'static str, label: impl Into<SharedString>, value: impl Into<String>) -> Self {
+    pub fn line(key: impl Into<Key>, label: impl Into<SharedString>, value: impl Into<String>) -> Self {
         Self { text: value.into(), ..Self::new(key, label, Kind::Line { secret: false }) }
     }
 
@@ -671,7 +707,7 @@ pub fn open_form<T: 'static>(form: FormSpec, window: &mut Window, cx: &mut App, 
                         // The form is still being changed here, and `done` may open the next one.
                         window.defer(cx, move |window, cx| done(answer, window, cx));
                     }
-                    Err(e) => form.error = e.message,
+                    Err(e) => form.error = said(&e.message),
                 }
                 cx.notify();
             });
@@ -750,9 +786,9 @@ impl Form {
                 Control::Pick(pick) => pick.read(cx).selected_value().cloned().unwrap_or_default(),
                 Control::Own => field.text.clone(),
             };
-            values.texts.insert(field.key, text);
-            values.on.insert(field.key, field.on);
-            values.many.insert(field.key, field.many.clone());
+            values.texts.insert(field.key.clone(), text);
+            values.on.insert(field.key.clone(), field.on);
+            values.many.insert(field.key.clone(), field.many.clone());
         }
         values
     }
@@ -783,7 +819,7 @@ impl Form {
             (Kind::Segments(options), _) => {
                 let me = cx.weak_entity();
                 h_flex()
-                    .child(segments(field.key, options, &field.text, cx, move |value, _, cx| {
+                    .child(segments(&field.key, options, &field.text, cx, move |value, _, cx| {
                         let value = value.to_owned();
                         let _ = me.update(cx, |this, cx| {
                             this.fields[i].0.text = value;
@@ -811,10 +847,12 @@ impl Form {
             (Kind::Switch, _) => {
                 return v_flex()
                     .gap(px(4.))
-                    .child(Switch::new(field.key).label(field.label.clone()).checked(field.on).disabled(locked).on_change(cx.listener(move |this, on: &bool, _, cx| {
-                        this.fields[i].0.on = *on;
-                        cx.notify();
-                    })))
+                    .child(Switch::new(SharedString::from(field.key.to_string())).label(field.label.clone()).checked(field.on).disabled(locked).on_change(cx.listener(
+                        move |this, on: &bool, _, cx| {
+                            this.fields[i].0.on = *on;
+                            cx.notify();
+                        },
+                    )))
                     .children(hint)
                     .into_any_element();
             }

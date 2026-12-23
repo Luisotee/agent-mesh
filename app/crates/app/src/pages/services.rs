@@ -68,7 +68,7 @@ fn account_ref(a: &ConnectorAccount) -> String {
 
 impl View {
     pub fn new(ctx: Ctx, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        kit::keep(&ctx, window, cx, |s| s.waiting.len() as u64, |this, _, cx| this.load(cx));
+        kit::keep(&ctx, window, cx, |s| s.waiting.clone(), |this, _, cx| this.load(cx));
         kit::every(window, cx, |_| Duration::from_secs(15), |this, _, cx| this.load(cx));
         Self { ctx, list: Load::default(), waiting: Load::default(), deciding: String::new() }
     }
@@ -117,7 +117,7 @@ impl View {
                         match answer {
                             Ok(r) if !r.note.is_empty() => window.push_notification(r.note, cx),
                             Ok(_) => {}
-                            Err(e) => window.push_notification(e.message, cx),
+                            Err(e) => window.push_notification(kit::said(&e.message), cx),
                         }
                         this.load(cx);
                     });
@@ -224,7 +224,9 @@ impl View {
         let (Some(host), Some(list)) = (self.ctx.host.clone(), &self.list.value) else { return };
         let services: Vec<(String, String)> = list.connectors.iter().filter(|c| account.services.contains(&c.service)).map(|c| (c.service.clone(), c.title.clone())).collect();
         let taken: Vec<ConnectorAccess> = list.access.iter().filter(|x| x.account_id == account.id).cloned().collect();
-        let groups: Vec<String> = self.ctx.state().lists.groups.iter().map(|g| g.name.clone()).collect();
+        // By its own folder where that is known: a repo can have the same name.
+        let groups: Vec<(String, String)> =
+            self.ctx.state().lists.groups.iter().map(|g| (g.own.as_ref().map(|p| p.repo.clone()).filter(|r| !r.is_empty()).unwrap_or_else(|| g.name.clone()), g.name.clone())).collect();
         let (account, rule, me) = (account.clone(), rule.cloned(), cx.weak_entity());
         let projects = rule.is_none().then(|| host.api().list_projects(ListProjectsRequest::default()));
         let projects = async move {
@@ -243,7 +245,7 @@ impl View {
                 let others = (!taken.iter().any(|x| x.project_id == OTHERS)).then(|| (OTHERS.to_owned(), "Every other project".to_owned()));
                 let has = |path: &str| taken.iter().any(|x| x.here && x.path == path);
                 let has_group = |name: &str| taken.iter().any(|x| x.here && x.path.replace('\\', "/").ends_with(&format!("/groups/{name}")));
-                let groups = groups.iter().filter(|g| !has_group(g)).map(|g| (g.clone(), format!("{g} (super project)")));
+                let groups = groups.iter().filter(|(_, name)| !has_group(name)).map(|(at, name)| (at.clone(), format!("{name} (super project)")));
                 let repos = projects.iter().filter(|p| !has(&p.path)).map(|p| (p.path.clone(), p.name.clone()));
                 fields.push(Field::pick("project", "Project", others.into_iter().chain(groups).chain(repos)).placeholder("Choose a project"));
             }
@@ -511,6 +513,8 @@ struct SignIn {
     before: Option<usize>,
     back: Entity<InputState>,
     busy: bool,
+    /// The address the user gave is being tried: what the question before it still answers is no failure.
+    typed: bool,
     /// The host gave this sign-in up.
     failed: bool,
     error: String,
@@ -530,7 +534,7 @@ impl SignIn {
         let view = cx.new(|cx| {
             let back = cx.new(|cx| InputState::new(window, cx).placeholder("http://127.0.0.1:…"));
             kit::every(window, cx, |this: &Self| Duration::from_secs(if this.waits { 2 } else { 3 }), Self::look);
-            Self { host, id: login.id, url: login.url, waits: login.waits, before: None, back, busy: false, failed: false, error: String::new(), done: std::rc::Rc::new(done) }
+            Self { host, id: login.id, url: login.url, waits: login.waits, before: None, back, busy: false, typed: false, failed: false, error: String::new(), done: std::rc::Rc::new(done) }
         });
         window.open_dialog(cx, move |dialog, _, _| dialog.title("Finish in the browser").w(px(480.)).child(view.clone()));
     }
@@ -566,17 +570,26 @@ impl SignIn {
 
     fn finish(&mut self, call: agent_mesh_client::Call<agent_mesh_client::proto::FinishConnectorResponse>, typed: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.busy = true;
+        self.typed |= typed;
         cx.spawn_in(window, async move |this, cx| {
             let answer = call.await;
             let _ = this.update_in(cx, |this, window, cx| {
-                this.busy = false;
+                if this.typed && !typed {
+                    if let Ok(r) = answer
+                        && !r.pending
+                    {
+                        this.end(r.note, window, cx);
+                    }
+                    return;
+                }
+                (this.busy, this.typed) = (false, false);
                 match answer {
                     Ok(r) if r.pending => {}
                     Ok(r) => this.end(r.note, window, cx),
                     Err(e) => {
                         // A sign-in that failed is not asked for again; a host out of reach is.
                         this.failed = !typed && !matches!(e.code, Code::Unavailable | Code::DeadlineExceeded);
-                        this.error = e.message;
+                        this.error = kit::said(&e.message);
                     }
                 }
                 cx.notify();
@@ -607,7 +620,7 @@ impl Render for SignIn {
                     .gap(px(6.))
                     .child(div().text_size(px(14.)).font_weight(FontWeight(620.)).child("Ended on a page that does not load?"))
                     .child(h_flex().gap(px(8.)).child(div().flex_1().child(Input::new(&self.back).aria_label("Address of the page"))).child(
-                        kit::off(kit::button("finish", "Finish", None, cx), self.busy && self.back.read(cx).value().is_empty()).on_click(cx.listener(|this, _, window, cx| {
+                        kit::off(kit::button("finish", "Finish", None, cx), self.typed || self.back.read(cx).value().trim().is_empty()).on_click(cx.listener(|this, _, window, cx| {
                             let url = this.back.read(cx).value().trim().to_owned();
                             if !url.is_empty() {
                                 this.error.clear();

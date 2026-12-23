@@ -181,7 +181,6 @@ impl Ctx {
     }
 
     /// The host's newest picture, empty without a host.
-    #[allow(dead_code)]
     pub fn state(&self) -> Arc<HostState> {
         self.host.as_ref().map(Host::state).unwrap_or_default()
     }
@@ -233,14 +232,19 @@ pub fn unavailable(ctx: &Ctx, cx: &App) -> Option<AnyElement> {
     match &state.connection {
         Connection::Ready => None,
         Connection::Connecting => Some(loading()),
-        Connection::Reconnecting { error, .. } => Some(offline(host.clone(), error.to_string(), cx)),
-        Connection::Stopped { message, .. } => Some(offline(host.clone(), message.to_string(), cx)),
+        Connection::Reconnecting { error, .. } => Some(offline(ctx, host.clone(), error.to_string(), cx)),
+        Connection::Stopped { message, .. } => Some(offline(ctx, host.clone(), message.to_string(), cx)),
     }
 }
 
-fn offline(host: Host, why: String, cx: &App) -> AnyElement {
-    let rail = Rail::of(cx);
+fn offline(ctx: &Ctx, host: Host, why: String, cx: &App) -> AnyElement {
+    let shell = ctx.shell.clone();
+    let check = host.info().here.then(|| {
+        kit::button("check-here", "Check this computer", None, cx).on_click(move |_, window, cx| {
+            let _ = shell.update(cx, |shell, cx| shell.check_computer(window, cx));
+        })
+    });
     empty(IconName::Unplug, format!("Can't reach {}: {why}", host.info().name), cx)
-        .child(parts::plain("retry", 10., Some(rail.soft), cx).accessibility_label("Retry").on_click(move |_, _, _| host.retry()).child(div().px(px(16.)).py(px(8.)).child("Retry")))
+        .child(h_flex().gap(px(8.)).child(kit::button("retry", "Retry", None, cx).on_click(move |_, _, _| host.retry())).children(check))
         .into_any_element()
 }

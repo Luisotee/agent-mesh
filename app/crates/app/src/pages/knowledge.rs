@@ -67,7 +67,7 @@ fn owner_name(h: &KnowledgeHost) -> String {
         KnowledgeOwner::Personal => "Personal".into(),
         KnowledgeOwner::Work if h.org.is_empty() => "Work".into(),
         KnowledgeOwner::Work => format!("Work: {}", h.org),
-        KnowledgeOwner::Unspecified => "Not set".into(),
+        KnowledgeOwner::Unspecified => kit::UNSET.into(),
     }
 }
 
