@@ -16,7 +16,7 @@ use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use crate::parts::{self, Tip as _};
+use crate::parts;
 use crate::shell::{Page, Shell};
 use crate::theme::{Rail, Tone};
 
@@ -225,7 +225,6 @@ impl Shell {
                     .h(px(64.))
                     .on_click(cx.listener(move |this, _, _, cx| this.toggle_panel(p, cx)))
                     .child(v_flex().items_center().gap(px(6.)).text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).text_color(ink).child(parts::icon(p.icon(), 21.).text_color(ink)).child(p.word()))
-                    .tip(if on { "Close the panel" } else { p.word() })
             }))
             .into_any_element()
     }

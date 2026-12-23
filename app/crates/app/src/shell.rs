@@ -22,6 +22,7 @@ use crate::background::Left;
 use crate::cards::Other;
 use crate::chat_view::OpenChat;
 use crate::composer::Composer;
+use crate::defaults;
 use crate::files::{FileBox, Picture, Tile};
 use crate::find::Find;
 use crate::first::Local;
@@ -132,6 +133,8 @@ pub struct Shell {
     pub(crate) panel: Option<Panel>,
     pub(crate) side: Option<Side>,
     pub(crate) side_terminal: Option<Entity<TerminalPane>>,
+    /// The card behind the sidebar's sliders button, while it shows.
+    pub(crate) defaults: Option<Entity<defaults::Card>>,
     /// The first message to the operator is on its way.
     pub(crate) operator_starting: bool,
     /// The leads whose finished agents are open, and how many of them show. Closed again at the next start.
@@ -213,6 +216,7 @@ impl Shell {
             panel: client.store().get::<Option<String>>(Panel::KEPT).flatten().and_then(|p| Panel::of(&p)),
             side: None,
             side_terminal: None,
+            defaults: None,
             operator_starting: false,
             unfolded: HashMap::new(),
             deleting: HashSet::new(),

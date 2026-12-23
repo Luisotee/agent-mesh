@@ -1,5 +1,6 @@
 //! The pane beside the rail: the open project's leads with their agents under them.
 
+use crate::defaults;
 use crate::parts::Tip as _;
 use agent_mesh_client::lists::{Bucket, Exit, Stage, exit_of};
 use agent_mesh_client::proto::{AgentState, PermissionKind, RunStatus};
@@ -14,13 +15,14 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _};
+use gpui_kit::component::popover::Popover;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::entries::{Act, Target, item};
 use crate::look::{self, Entry};
-use crate::pages::Screen;
+use crate::pages::{Ctx, Screen};
 use crate::parts::{self, Avatar, Badge, Room};
 use crate::shell::{Page, Shell};
 use crate::theme::{Rail, Tone};
@@ -148,10 +150,7 @@ impl Shell {
                             .child(
                                 header_button("project-shell", IconName::SquareTerminal, "Project shell", cx).on_click(cx.listener(|this, _, window, cx| this.open_screen(Screen::Shell, window, cx))),
                             )
-                            .child(
-                                header_button("project-settings", IconName::SlidersHorizontal, "Project settings", cx)
-                                    .on_click(cx.listener(|this, _, window, cx| this.open_screen(Screen::ProjectSettings, window, cx))),
-                            )
+                            .child(self.render_defaults(entry.name.to_owned(), cx))
                             .child(header_button("project-more", IconName::Ellipsis, "More for this project", cx).dropdown_menu(move |m, _, cx| menu(m, &me, &Rail::of(cx)))),
                     )
                     .when(entry.repos.len() > 1, |el| el.child(line(entry.repos.join(", "), 13., 400., rail.muted).px(px(10.)))),
@@ -188,6 +187,33 @@ impl Shell {
                     .overflow_y_scroll()
                     .children(leads.into_iter().filter(|l| !self.deleting.contains(&l.run.id)).map(|lead| self.render_lead(lead, tone, cx))),
             )
+            .into_any_element()
+    }
+
+    /// The sliders button, with what a new lead of the project starts with behind it.
+    fn render_defaults(&self, project: String, cx: &mut Context<Self>) -> AnyElement {
+        let me = cx.entity();
+        let card = self.defaults.clone();
+        Popover::new("project-defaults")
+            .anchor(Anchor::TopLeft)
+            .open(card.is_some())
+            .on_open_change(move |open, window, cx| {
+                me.update(cx, |this, cx| {
+                    let ctx = Ctx {
+                        client: this.client.clone(),
+                        host: this.slot().map(|s| s.host.clone()),
+                        project: this.nav.project.clone(),
+                        run: None,
+                        agent: None,
+                        section: None,
+                        shell: cx.weak_entity(),
+                    };
+                    this.defaults = open.then(|| cx.new(|cx| defaults::Card::new(ctx, project.clone(), window, cx)));
+                    cx.notify();
+                });
+            })
+            .trigger(header_button("project-defaults-button", IconName::SlidersHorizontal, "Defaults for new leads", cx))
+            .content(move |_, _, _| div().children(card.clone()))
             .into_any_element()
     }
 

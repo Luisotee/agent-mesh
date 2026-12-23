@@ -7,6 +7,7 @@ mod card;
 mod cards;
 mod chat_view;
 mod composer;
+mod defaults;
 mod entries;
 mod events;
 mod files;
