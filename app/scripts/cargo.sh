@@ -5,7 +5,10 @@ set -euo pipefail
 app="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 root="$(cd "$app/.." && pwd)"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/.cache/agent-mesh-app-target}"
-export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-6}"
+jobs=6
+# Six compilers beside a few agents fill a small machine's memory.
+if [ "$(awk '/^MemTotal/{print $2}' /proc/meminfo 2>/dev/null || echo 99999999)" -lt 12000000 ]; then jobs=4; fi
+export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-$jobs}"
 mkdir -p "$CARGO_TARGET_DIR"
 lock="$HOME/.cache/agent-mesh-app-build.lock"
 cargo="${CARGO:-$(command -v cargo || echo "$HOME/.cargo/bin/cargo")}"
