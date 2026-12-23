@@ -45,6 +45,7 @@ impl View {
         let icon = match n.kind.as_str() {
             "ready" => IconName::GitPullRequest,
             "done" => IconName::CircleCheck,
+            "refused" => IconName::Ban,
             "failed" | "trouble" => IconName::TriangleAlert,
             "question" | "plan" | "permission" | "needs" => IconName::MessageSquare,
             _ => IconName::Bell,
