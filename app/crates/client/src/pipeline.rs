@@ -1,0 +1,195 @@
+//! A run's workers as a pipeline, read from the host's `RunOverview` with the rules of the Electron app
+//! (`desktop/src/pipeline.ts`): for each worker that changes code, where it is on the road to a merged pull request, in
+//! five steps, and what it does there. A smooth percentage would be invented; the steps are not.
+
+use crate::proto::{AgentRole, AgentStage, AgentState, OverviewAgent, PullRequest, RunOverview};
+use crate::words::short_name_of;
+
+pub const STEPS: [&str; 5] = ["Plan", "Build", "Review", "Checks", "Merged"];
+
+const PLAN: usize = 0;
+const BUILD: usize = 1;
+const REVIEW: usize = 2;
+const CHECKS: usize = 3;
+const MERGE: usize = 4;
+
+/// One worker's task.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Task {
+    pub agent_id: String,
+    pub title: String,
+    pub about: String,
+    /// The step it is on; none for a worker with no pull request to come (research, a question).
+    pub at: Option<usize>,
+    /// "Building", "Fixing", "Ready to merge", "Waiting for you"…
+    pub word: String,
+    /// What it does there, one line; for one that waits for the user, its question.
+    pub doing: String,
+    /// Waits for the user.
+    pub needs: bool,
+    pub failed: bool,
+    /// Nothing is left of it.
+    pub over: bool,
+    /// The pull request it is about: the open one, else the merged one.
+    pub pr: i32,
+    /// The order of the list: the most urgent first.
+    rank: u8,
+}
+
+fn first_line(text: &str) -> &str {
+    text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default()
+}
+
+/// The first of these that says something.
+fn line(parts: &[&str]) -> String {
+    parts.iter().map(|p| first_line(p)).find(|p| !p.is_empty()).unwrap_or_default().to_owned()
+}
+
+/// An open pull request, else (only when it works on nothing new) the merged one; a closed one is not on the road.
+fn pr_of(a: &OverviewAgent) -> Option<&PullRequest> {
+    let at_rest = matches!(a.stage(), AgentStage::Unspecified | AgentStage::Done);
+    a.pull_requests.iter().find(|p| p.state == "open" || p.state == "unknown").or_else(|| a.pull_requests.iter().find(|p| p.state == "merged").filter(|_| at_rest))
+}
+
+fn task(a: &OverviewAgent, repo: &str) -> Task {
+    let stage = a.stage();
+    let pr = pr_of(a);
+    let number = pr.map_or(0, |p| p.number);
+    let mut out = Task {
+        agent_id: a.agent_id.clone(),
+        title: short_name_of(&a.title, &a.name, repo),
+        about: a.about.clone(),
+        at: None,
+        word: String::new(),
+        doing: String::new(),
+        needs: stage == AgentStage::NeedsYou,
+        failed: stage == AgentStage::Failed,
+        over: false,
+        pr: number,
+        rank: match stage {
+            AgentStage::NeedsYou | AgentStage::Failed => 0,
+            AgentStage::Review | AgentStage::Checks => 1,
+            AgentStage::Building | AgentStage::Planning => 2,
+            AgentStage::Done => 4,
+            AgentStage::Unspecified => 3,
+        },
+    };
+    if let Some(p) = pr.filter(|p| p.state == "merged") {
+        (out.at, out.word, out.doing, out.over, out.rank) = (Some(STEPS.len()), "Merged".into(), format!("#{} merged", p.number), true, 5);
+        return out;
+    }
+    // No pull request: a worker that reported has done its job; an idle one waits for a task.
+    if pr.is_none() && matches!(stage, AgentStage::Done | AgentStage::Unspecified) {
+        if stage == AgentStage::Done || !a.report.is_empty() {
+            (out.word, out.doing, out.over, out.rank) = ("Done".into(), line(&[&a.report, &a.stage_detail, &a.about]), true, 4);
+        } else {
+            out.word = if a.state() == AgentState::Starting { "Starting".into() } else { "Idle".into() };
+            // The word already says it: a line that only repeats it is left out.
+            out.doing = Some(line(&[&a.now, &a.about])).filter(|d| !d.eq_ignore_ascii_case(&out.word)).unwrap_or_default();
+            out.rank = 3;
+        }
+        return out;
+    }
+    let word = match stage {
+        AgentStage::Planning => "Planning",
+        AgentStage::Building => "Building",
+        AgentStage::Review => "Review",
+        AgentStage::Checks => "Checks",
+        AgentStage::NeedsYou => "Waiting for you",
+        AgentStage::Failed => "Failed",
+        AgentStage::Done | AgentStage::Unspecified => "",
+    };
+    out.word = word.into();
+    out.doing = line(&[&a.stage_detail, &a.now, &a.about]);
+    let checks = pr.map(|p| p.checks.as_str()).unwrap_or_default();
+    let mut at = match stage {
+        AgentStage::Planning => PLAN,
+        AgentStage::Building => {
+            // Review feedback or a failed check sent it back to the branch: the pointer stays where the work is.
+            if pr.is_some() {
+                out.word = "Fixing".into();
+            }
+            out.doing = line(&[&a.now, &a.stage_detail, &a.about]);
+            BUILD
+        }
+        AgentStage::Review => REVIEW,
+        AgentStage::Checks => CHECKS,
+        // Where it stopped: a plan before any code; with a pull request, at its checks or its review.
+        AgentStage::NeedsYou if pr.is_none() => {
+            if a.stage_detail.get(..4).is_some_and(|s| s.eq_ignore_ascii_case("plan")) { PLAN } else { BUILD }
+        }
+        AgentStage::NeedsYou => {
+            if matches!(checks, "pending" | "failing") { CHECKS } else { REVIEW }
+        }
+        AgentStage::Failed => {
+            if pr.is_some() { CHECKS } else { BUILD }
+        }
+        // Done with its pull request open: ready for the lead to merge, unless its checks say otherwise.
+        AgentStage::Done | AgentStage::Unspecified => {
+            out.doing = if checks.is_empty() { format!("#{number}") } else { format!("#{number} · checks {checks}") };
+            let (at, word) = match checks {
+                "failing" => (CHECKS, "Checks failing"),
+                "pending" => (CHECKS, "Checks"),
+                _ => (MERGE, if pr.is_some_and(|p| p.held) { "Held by you" } else { "Ready to merge" }),
+            };
+            out.word = word.into();
+            at
+        }
+    };
+    // Review is ticked only once a review round ran: an open pull request nobody reviewed stays at that step.
+    if pr.is_some() && !a.reviewed && at > REVIEW {
+        at = REVIEW;
+        if out.word == "Ready to merge" || out.word == "Checks" {
+            out.word = "Not reviewed".into();
+        }
+    }
+    out.at = Some(at);
+    if matches!(stage, AgentStage::Done | AgentStage::Unspecified) {
+        out.failed = checks == "failing";
+        out.rank = if out.failed { 0 } else { 1 };
+    }
+    out
+}
+
+/// The tasks of a run: those still open, the most urgent first, then those that are over.
+pub fn tasks(o: &RunOverview, repo: &str) -> Vec<Task> {
+    let mut out: Vec<Task> = Vec::new();
+    for a in o.trouble.iter().chain(&o.working).chain(&o.idle) {
+        if a.role() != AgentRole::Worker || out.iter().any(|t| t.agent_id == a.agent_id) {
+            continue;
+        }
+        let mut t = task(a, repo);
+        if t.needs
+            && let Some(ask) = o.needs_you.iter().find(|w| w.for_user && w.agent_id == a.agent_id)
+        {
+            let m = ask.message.as_ref();
+            let text = line(&[m.map_or("", |m| &m.body), &ask.detail]);
+            if !text.is_empty() {
+                t.doing = text;
+            }
+        }
+        out.push(t);
+    }
+    // A merged pull request of a worker the overview no longer lists is a task that is over, too.
+    for p in &o.done_prs {
+        let Some(pr) = p.pull_request.as_ref().filter(|pr| pr.state == "merged") else { continue };
+        if out.iter().any(|t| t.agent_id == pr.agent_id) {
+            continue;
+        }
+        out.push(Task {
+            agent_id: pr.agent_id.clone(),
+            title: short_name_of("", &p.agent_name, repo),
+            about: String::new(),
+            at: Some(STEPS.len()),
+            word: "Merged".into(),
+            doing: format!("#{} merged", pr.number),
+            needs: false,
+            failed: false,
+            over: true,
+            pr: pr.number,
+            rank: 5,
+        });
+    }
+    out.sort_by(|x, y| x.over.cmp(&y.over).then(x.rank.cmp(&y.rank)).then_with(|| if x.over { std::cmp::Ordering::Equal } else { x.title.cmp(&y.title) }));
+    out
+}

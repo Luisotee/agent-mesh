@@ -1,0 +1,359 @@
+//! Overview: the run's tasks on their road, its pull requests, and what it used of each subscription. It stays the
+//! run's whichever agent the chat shows.
+
+use agent_mesh_client::is_web_link;
+use agent_mesh_client::pipeline::{self, STEPS, Task as Job};
+use agent_mesh_client::proto::{OverviewPr, RunOverview};
+use agent_mesh_client::usage::{PlanUse, tokens};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::menu::ContextMenuExt as _;
+use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+
+use crate::entries::link_items;
+use crate::parts::{self, Tip as _};
+use crate::shell::Shell;
+use crate::theme::Rail;
+
+/// How many of a folded list show at first, and how many more each step brings.
+const FIRST: usize = 4;
+const STEP: usize = 10;
+/// The host lists no more merged and closed pull requests than this.
+const HOST_LISTS: usize = 30;
+
+fn section(title: &'static str, note: String, cx: &App) -> Div {
+    h_flex()
+        .justify_between()
+        .items_center()
+        .child(div().text_size(px(14.)).font_weight(FontWeight::BOLD).child(title))
+        .child(div().text_size(px(13.)).text_color(Rail::of(cx).muted).child(note))
+}
+
+impl Shell {
+    /// Follows the run for as long as the panel is open.
+    pub(super) fn read_overview(&mut self, run: &str, cx: &mut Context<Self>) -> Task<()> {
+        let Some(slot) = self.slot() else { return Task::ready(()) };
+        let mut page = slot.host.follow_run(self.client.store(), run);
+        cx.spawn(async move |this, cx| {
+            loop {
+                let next = page.borrow_and_update().clone();
+                let kept = this.update(cx, |this, cx| {
+                    if let Some(side) = &mut this.side {
+                        side.page = next;
+                        cx.notify();
+                    }
+                });
+                if kept.is_err() || page.changed().await.is_err() {
+                    break;
+                }
+            }
+        })
+    }
+
+    pub(super) fn render_overview(&self, cx: &mut Context<Self>) -> AnyElement {
+        let rail = Rail::of(cx);
+        let Some(side) = &self.side else { return div().into_any_element() };
+        let page = side.page.clone();
+        let Some(o) = &page.overview else {
+            return super::nothing(page.overview_error.clone().unwrap_or_else(|| "Reading the run…".into()), cx).into_any_element();
+        };
+        let line = || div().flex_none().h(px(1.)).bg(rail.fg.opacity(0.13));
+        v_flex()
+            .id("overview")
+            .size_full()
+            .min_h_0()
+            .overflow_y_scroll()
+            .gap(px(20.))
+            .children(page.overview_error.clone().map(|e| div().text_size(px(13.)).text_color(rail.needtx).child(e)))
+            .child(self.render_tasks(o, cx))
+            .child(line())
+            .child(self.render_pulls(o, cx))
+            .child(line())
+            .child(self.render_used(page.plans.as_deref().map(Vec::as_slice), page.plans_error.as_deref(), cx))
+            .into_any_element()
+    }
+
+    /// A button that counts a folded list and opens it.
+    fn fold(&self, key: &'static str, words: String, cx: &mut Context<Self>) -> AnyElement {
+        let rail = Rail::of(cx);
+        let open = self.side.as_ref().is_some_and(|s| s.open.contains(key));
+        parts::plain(key, 8., None, cx)
+            .accessibility_label(SharedString::from(format!("{words}, {}", if open { "open" } else { "closed" })))
+            .flex_none()
+            .h(px(26.))
+            .justify_start()
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if let Some(side) = &mut this.side {
+                    if !side.open.remove(key) {
+                        side.open.insert(key.to_owned());
+                    }
+                    side.shown.remove(key);
+                    cx.notify();
+                }
+            }))
+            .child(
+                h_flex()
+                    .gap(px(7.))
+                    .items_center()
+                    .text_size(px(13.5))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(rail.muted)
+                    .child(parts::icon(if open { IconName::ChevronDown } else { IconName::ChevronRight }, 15.).text_color(rail.muted))
+                    .child(words),
+            )
+            .into_any_element()
+    }
+
+    /// The rows of a folded list that show, with the button that brings more.
+    fn folded<T>(&self, key: &'static str, list: &[T], row: impl Fn(&T, &mut Context<Self>) -> AnyElement, cx: &mut Context<Self>) -> Option<Div> {
+        let side = self.side.as_ref()?;
+        if !side.open.contains(key) {
+            return None;
+        }
+        let shown = side.shown.get(key).copied().unwrap_or(FIRST);
+        let rows: Vec<AnyElement> = list.iter().take(shown).map(|item| row(item, cx)).collect();
+        let more = list.len().saturating_sub(shown);
+        Some(v_flex().pl(px(22.)).gap(px(2.)).children(rows).when(more > 0, |el| {
+            el.child(
+                parts::plain(SharedString::from(format!("{key}-more")), 8., None, cx)
+                    .accessibility_label(SharedString::from(format!("{more} more")))
+                    .h(px(26.))
+                    .justify_start()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if let Some(side) = &mut this.side {
+                            side.shown.insert(key, shown + STEP);
+                            cx.notify();
+                        }
+                    }))
+                    .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).text_color(Rail::of(cx).muted).child(format!("{more} more"))),
+            )
+        }))
+    }
+
+    fn render_tasks(&self, o: &RunOverview, cx: &mut Context<Self>) -> AnyElement {
+        let repo = self.open_lead().and_then(|l| l.agent.as_ref()).map(|a| a.repo.clone()).unwrap_or_default();
+        let (over, open): (Vec<Job>, Vec<Job>) = pipeline::tasks(o, &repo).into_iter().partition(|t| t.over);
+        let note = match (open.len(), over.len()) {
+            (0, 0) => String::new(),
+            (open, over) => format!("{open} of {} open", open + over),
+        };
+        let done = (!over.is_empty()).then(|| {
+            let words = format!("{} done", over.len());
+            let fold = self.fold("tasks-done", words, cx);
+            let rows = self.folded("tasks-done", &over, |t, cx| old_row(format!("task-{}", t.agent_id), &t.title, if t.pr > 0 { format!("#{}", t.pr) } else { String::new() }, cx), cx);
+            v_flex().gap(px(2.)).child(fold).children(rows)
+        });
+        v_flex()
+            .flex_none()
+            .gap(px(14.))
+            .child(section("Tasks", note, cx))
+            .when(open.is_empty(), |el| el.child(super::nothing(if over.is_empty() { "No task yet" } else { "Nothing open" }, cx)))
+            .children(open.iter().map(|t| self.render_task(t, cx)))
+            .children(done)
+            .into_any_element()
+    }
+
+    fn render_task(&self, t: &Job, cx: &mut Context<Self>) -> AnyElement {
+        let rail = Rail::of(cx);
+        let hot = if t.failed { Some(rail.del) } else { t.needs.then_some(rail.needtx) };
+        let road = t.at.map(|at| {
+            h_flex().gap(px(4.)).children((0..STEPS.len()).map(|i| {
+                let fill = if i < at { rail.done } else if i == at { hot.unwrap_or(rail.fg) } else { rail.track };
+                div().flex_1().h(px(5.)).rounded_full().bg(fill)
+            }))
+        });
+        let step = t.at.map_or_else(String::new, |at| format!(", {}, step {} of {}", STEPS[at.min(STEPS.len() - 1)], at.min(STEPS.len() - 1) + 1, STEPS.len()));
+        let (run, id) = (self.nav.run.clone().unwrap_or_default(), t.agent_id.clone());
+        parts::plain(SharedString::from(format!("task-{}", t.agent_id)), 10., None, cx)
+            .accessibility_label(SharedString::from(format!("{}: {}{step}. {}", t.title, t.word, t.doing)))
+            .flex_none()
+            .w_full()
+            .on_click(cx.listener(move |this, _, _, cx| this.open_agent(&run, Some(&id), cx)))
+            .child(
+                v_flex()
+                    .w_full()
+                    .gap(px(7.))
+                    .py(px(2.))
+                    .child(
+                        h_flex()
+                            .gap(px(9.))
+                            .child(div().flex_1().min_w_0().truncate().text_size(px(14.5)).font_weight(FontWeight(650.)).child(t.title.clone()))
+                            .child(div().flex_none().text_size(px(13.)).font_weight(FontWeight(650.)).text_color(hot.unwrap_or(rail.fg)).child(t.word.clone())),
+                    )
+                    .children(road)
+                    .when(!t.doing.is_empty(), |el| {
+                        // A question is read whole; what an agent does is one line.
+                        el.child(div().w_full().text_size(px(12.5)).text_color(rail.muted).when(t.needs, |el| el.line_clamp(3)).when(!t.needs, |el| el.truncate()).child(t.doing.clone()))
+                    }),
+            )
+            .into_any_element()
+    }
+
+    fn render_pulls(&self, o: &RunOverview, cx: &mut Context<Self>) -> AnyElement {
+        let open: Vec<&OverviewPr> = o.open_prs.iter().filter(|p| p.pull_request.is_some()).collect();
+        let over: Vec<&OverviewPr> = o.done_prs.iter().filter(|p| p.pull_request.is_some()).collect();
+        let note = if open.is_empty() { String::new() } else { format!("{} open", open.len()) };
+        let done = (!over.is_empty()).then(|| {
+            let merged = over.iter().filter(|p| p.pull_request.as_ref().is_some_and(|pr| pr.state == "merged")).count();
+            let closed = over.len() - merged;
+            let at_least = if o.done_prs.len() >= HOST_LISTS { "+" } else { "" };
+            let words = match (merged, closed) {
+                (m, 0) => format!("{m}{at_least} merged"),
+                (0, c) => format!("{c}{at_least} closed"),
+                (m, c) => format!("{m}{at_least} merged, {c} closed"),
+            };
+            let fold = self.fold("prs-done", words, cx);
+            let rows = self.folded(
+                "prs-done",
+                &over,
+                |p, cx| {
+                    let pr = p.pull_request.clone().unwrap_or_default();
+                    let title = if p.about.is_empty() { p.agent_name.clone() } else { p.about.clone() };
+                    with_link(format!("done-pr-{}", pr.url), &pr.url, old_row(format!("pr-{}", pr.url), &title, format!("#{}", pr.number), cx))
+                },
+                cx,
+            );
+            v_flex().gap(px(2.)).child(fold).children(rows)
+        });
+        v_flex()
+            .flex_none()
+            .gap(px(12.))
+            .child(section("Pull requests", note, cx))
+            .when(open.is_empty(), |el| el.child(super::nothing(if over.is_empty() { "None yet" } else { "None open" }, cx)))
+            .children(open.iter().map(|p| pr_row(p, cx)))
+            .children(done)
+            .into_any_element()
+    }
+
+    fn render_used(&self, plans: Option<&[PlanUse]>, error: Option<&str>, cx: &mut Context<Self>) -> AnyElement {
+        let rail = Rail::of(cx);
+        let plans = plans.unwrap_or_default();
+        let all: i64 = plans.iter().map(|p| p.count).sum();
+        let most = plans.iter().map(|p| p.count).max().unwrap_or(1).max(1);
+        let about = if plans.iter().any(|p| p.tokens.starts_with('≈')) { "≈ " } else { "" };
+        let rows: Vec<AnyElement> = plans
+            .iter()
+            .map(|p| {
+                let key = format!("plan-{}", p.plan);
+                let open = self.side.as_ref().is_some_and(|s| s.open.contains(&key));
+                let toggled = key.clone();
+                let kinds: Vec<String> = p
+                    .roles
+                    .iter()
+                    .map(|(name, share)| {
+                        #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+                        let count = (share * p.count as f64) as i64;
+                        format!("{name} {}", tokens(count))
+                    })
+                    .collect();
+                let estimate = p.tokens.starts_with('≈');
+                let count = format!("{}{}", if estimate { "≈ " } else { "" }, tokens(p.count));
+                #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+                let part = (p.count as f64 / most as f64) as f32;
+                let row = parts::plain(SharedString::from(key), 8., None, cx)
+                    .accessibility_label(SharedString::from(format!("{}, {}{}", p.label, p.tokens, if estimate { ", an estimate" } else { "" })))
+                    .flex_none()
+                    .w_full()
+                    .h(px(30.))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if let Some(side) = &mut this.side {
+                            if !side.open.remove(&toggled) {
+                                side.open.insert(toggled.clone());
+                            }
+                            cx.notify();
+                        }
+                    }))
+                    .child(
+                        h_flex()
+                            .w_full()
+                            .items_center()
+                            .gap(px(10.))
+                            .child(parts::vendor_mark(p.vendor.name(), 15.))
+                            .child(div().w(px(104.)).flex_none().truncate().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).child(p.label.clone()))
+                            .child(div().flex_1().h(px(5.)).rounded_full().bg(rail.track).child(div().h(px(5.)).w(relative(part)).rounded_full().bg(parts::vendor_color(p.vendor.name()))))
+                            .child(div().w(px(64.)).flex_none().text_right().text_size(px(13.5)).font_weight(FontWeight(650.)).child(count)),
+                    );
+                let note = estimate.then(|| if p.tokens_note.is_empty() { "An estimate".to_owned() } else { format!("An estimate: {}", p.tokens_note) });
+                let tip = if p.percent == "n/a" { p.percent_note.clone() } else { format!("{} of its week. {}", p.percent, p.percent_note) };
+                v_flex()
+                    .flex_none()
+                    .child(row.tip(tip))
+                    .when(open, |el| {
+                        el.child(v_flex().pl(px(25.)).pb(px(6.)).text_size(px(13.)).text_color(rail.muted).child(kinds.join(", ")).children(note.map(|n| div().child(n))))
+                    })
+                    .into_any_element()
+            })
+            .collect();
+        let note = if all > 0 { format!("{about}{}", tokens(all)) } else { String::new() };
+        v_flex()
+            .flex_none()
+            .gap(px(5.))
+            .child(section("Tokens used", note, cx))
+            .when(rows.is_empty(), |el| el.child(super::nothing(error.map_or_else(|| "Nothing counted yet".to_owned(), str::to_owned), cx)))
+            .children(rows)
+            .into_any_element()
+    }
+}
+
+/// A line of a folded list.
+fn old_row(id: String, title: &str, at: String, cx: &App) -> AnyElement {
+    let rail = Rail::of(cx);
+    h_flex()
+        .id(SharedString::from(id))
+        .flex_none()
+        .h(px(26.))
+        .gap(px(8.))
+        .items_center()
+        .child(div().flex_1().min_w_0().truncate().text_size(px(13.)).child(title.to_owned()))
+        .child(div().flex_none().text_size(px(12.5)).text_color(rail.muted).child(at))
+        .into_any_element()
+}
+
+/// A row that stands for a pull request: a click opens it, a right click has its link.
+fn with_link(id: String, url: &str, row: AnyElement) -> AnyElement {
+    if !is_web_link(url) {
+        return row;
+    }
+    let (open, url) = (url.to_owned(), SharedString::from(url.to_owned()));
+    div()
+        .id(SharedString::from(id))
+        .w_full()
+        .cursor_pointer()
+        .on_click(move |_, _, cx| cx.open_url(&open))
+        .child(row)
+        .context_menu(move |menu, _, cx| link_items(menu, url.clone(), cx))
+        .into_any_element()
+}
+
+fn pr_row(p: &OverviewPr, cx: &App) -> AnyElement {
+    let rail = Rail::of(cx);
+    let pr = p.pull_request.clone().unwrap_or_default();
+    let (word, color) = match (pr.draft, pr.checks.as_str()) {
+        (true, _) => ("draft", rail.muted),
+        (_, "failing") => ("checks failing", rail.del),
+        (_, "pending") => ("checks running", rail.needtx),
+        (_, "pass") => ("checks passed", rail.done),
+        _ => ("open", rail.muted),
+    };
+    let held = if pr.held { ", held by you" } else { "" };
+    let title = if p.about.is_empty() { p.agent_name.clone() } else { p.about.clone() };
+    let line = format!("#{}, {word}{held}", pr.number);
+    let row = h_flex()
+        .w_full()
+        .gap(px(11.))
+        .items_center()
+        .child(parts::icon(if pr.draft { IconName::GitPullRequestDraft } else { IconName::GitPullRequest }, 17.).text_color(color))
+        .child(v_flex().flex_1().min_w_0().child(div().truncate().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).child(title.clone())).child(div().text_size(px(12.5)).text_color(rail.muted).child(line.clone())));
+    if !is_web_link(&pr.url) {
+        return row.into_any_element();
+    }
+    let (open, url) = (pr.url.clone(), SharedString::from(pr.url.clone()));
+    let button = parts::plain(SharedString::from(format!("open-pr-{url}")), 10., None, cx)
+        .accessibility_label(SharedString::from(format!("Open pull request {title}, {line}")))
+        .flex_none()
+        .w_full()
+        .on_click(move |_, _, cx| cx.open_url(&open))
+        .child(row);
+    div().id(SharedString::from(format!("pr-{url}"))).w_full().child(button).context_menu(move |menu, _, cx| link_items(menu, url.clone(), cx)).into_any_element()
+}
