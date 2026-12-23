@@ -40,7 +40,7 @@ func RefuseGuard(cli, tool, command string) string {
 			"a glob or a slash after a variable that may be empty, a variable inside a `sh -c` script, a target made by `$(…)`.\n" +
 			"- A harmless cleanup: send the command again now in the safe form, which is the right way past this: every variable of the target guarded, " +
 			"`rm -f \"${VAR:?}\"/*.log` (inside a `sh -c` script too), or a literal absolute path. The same check reads it again.\n" +
-			"- A removal of one of those folders or of a whole repo: " + leave
+			"- Stopped again, or a removal of one of those folders or of a whole repo: " + leave
 	default:
 		return head + "It could not check the command, or a rule names it.\n" +
 			"- Send it again once in a plain form: separate commands, literal paths.\n" +

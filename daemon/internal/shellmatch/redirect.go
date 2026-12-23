@@ -5,7 +5,7 @@ import "strings"
 // OpaqueRedirect says whether a shell command redirects to or from a file it does not name literally: a variable, a
 // command substitution or a wildcard in the target of a `>` or `<`. Grok Build holds such a command for a person while a
 // rule restricts file access, whatever its permission mode. Quoted text, a heredoc and its body, a copy of a file
-// descriptor (`2>&1`) and a process substitution are no files. A redirect inside a quoted `sh -c` script is not seen.
+// descriptor (`2>&1`), a process substitution, arithmetic and a `[[ … ]]` test are no files. A redirect inside a quoted `sh -c` script is not seen.
 func OpaqueRedirect(cmdline string) bool {
 	s := cmdline
 	var quote byte
@@ -25,6 +25,14 @@ func OpaqueRedirect(cmdline string) bool {
 			}
 		case c == '\'' || c == '"':
 			quote = c
+		case strings.HasPrefix(s[i:], "((") || strings.HasPrefix(s[i:], "[[ "): // arithmetic and tests: `<` and `>` compare
+			end := "))"
+			if c == '[' {
+				end = "]]"
+			}
+			if n := strings.Index(s[i:], end); n > 0 {
+				i += n + 1
+			}
 		case c == '\n' && len(heredocs) > 0:
 			i = afterHeredocs(s, i+1, heredocs) - 1
 			heredocs = nil
