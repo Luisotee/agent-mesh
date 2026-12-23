@@ -20,6 +20,10 @@ pub struct Entry<'a> {
     pub leads: Vec<&'a Lead>,
     /// How many of its leads wait for the user.
     pub needs: usize,
+    /// The colour the user gave it, by name; empty when none.
+    pub colour: &'a str,
+    /// The user keeps it in the rail with nothing running.
+    pub shown: bool,
 }
 
 impl<'a> Entry<'a> {
@@ -32,6 +36,8 @@ impl<'a> Entry<'a> {
             repos: vec![&p.name],
             leads: p.leads.iter().collect(),
             needs: p.needs + dialogs(lists, p.leads.iter()),
+            colour: &p.colour,
+            shown: p.shown,
         }
     }
 
@@ -45,12 +51,14 @@ impl<'a> Entry<'a> {
             repos: g.projects.iter().map(|p| p.name.as_str()).collect(),
             leads: all().flat_map(|p| &p.leads).collect(),
             needs: g.needs + dialogs(lists, all().flat_map(|p| &p.leads)),
+            colour: &g.colour,
+            shown: g.projects.iter().any(|p| p.shown),
         }
     }
 
-    /// Nothing runs in it and nothing waits.
+    /// Nothing runs in it, nothing waits and the user did not ask to keep it in sight.
     pub fn is_quiet(&self) -> bool {
-        self.leads.is_empty() && self.needs == 0
+        self.leads.is_empty() && self.needs == 0 && !self.shown
     }
 }
 
