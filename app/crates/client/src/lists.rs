@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
+use crate::chat::Deed;
 use crate::proto::{Agent, AgentPhase, AgentRole, AgentState, AgentWait, AgentWaitKind, Message, MessageType, PendingPermission, Run, RunStatus, Waiting, WaitingKind};
 use crate::state::{HostState, millis};
 use crate::words;
@@ -693,7 +694,9 @@ fn note(stage: Option<Stage>, a: &Agent, f: &Facts<'_>) -> String {
         Some(Stage::Building) => match f.wait {
             Some(w) if w.kind() == AgentWaitKind::Background => "running checks".into(),
             Some(w) if holds_on_its_own(f.wait) => or(first(&w.detail), "running checks"),
-            _ => a.state_detail.clone(),
+            // The host's detail is the tool it is in.
+            _ if a.state_detail.is_empty() => String::new(),
+            _ => Deed::of(&a.state_detail).now().to_owned(),
         },
         None => String::new(),
     }

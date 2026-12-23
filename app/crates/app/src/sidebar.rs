@@ -31,6 +31,11 @@ fn heading(text: impl Into<SharedString>, color: Hsla) -> Div {
     div().px(px(10.)).text_size(px(26.)).line_height(px(29.)).font_weight(FontWeight(750.)).text_color(color).overflow_hidden().text_ellipsis().whitespace_nowrap().child(text.into())
 }
 
+/// The selected row's fill: the project's tint under it, darker, whatever the project and the theme.
+fn picked(rail: &Rail) -> Hsla {
+    gpui_kit::black().alpha(if rail.bg.l < 0.5 { 0.28 } else { 0.09 })
+}
+
 /// A title: two lines before it is cut.
 fn title_line(text: impl Into<SharedString>, size: f32, color: Hsla) -> Div {
     div().w_full().whitespace_normal().line_clamp(2).text_ellipsis().line_height(relative(1.25)).text_size(px(size)).font_weight(FontWeight(650.)).text_color(color).child(text.into())
@@ -202,14 +207,13 @@ impl Shell {
         };
         let (now_color, now_weight) = match badge {
             Badge::Need => (rail.needtx, 620.),
-            Badge::Idle => (rail.fg, 620.),
             _ => (rail.muted, 450.),
         };
         let open_run = run.clone();
         let model = agent.map(|a| self.model_line(a, cx));
         let target = Target { run: run.clone(), agent: agent.map_or_else(String::new, |a| a.id.clone()), lead: true };
         let row = parts::tip_if_cut(
-            parts::plain(SharedString::from(format!("lead-{run}")), 12., selected.then_some(rail.sel), cx)
+            parts::plain(SharedString::from(format!("lead-{run}")), 12., selected.then(|| picked(&rail)), cx)
                 .accessibility_label(SharedString::from(format!("Lead {title}, {now}")))
                 .w_full()
                 .on_click(cx.listener(move |this, _, _, cx| this.open_agent(&open_run, None, cx)))
@@ -239,9 +243,8 @@ impl Shell {
         kids.extend(lead.helpers.iter().filter(|a| !self.deleting.contains(&a.id)).map(|a| self.helper_node(&run, a, tone, cx)));
         kids.extend(agent.and_then(|a| lead.folded.get(&a.id).map(|over| (a, over))).into_iter().flat_map(|(a, over)| self.fold_nodes(&run, &a.id, over, tone, cx)));
         kids.extend(self.finished_nodes(lead, tone, cx));
-        let adding = self.nav.run.as_deref() == Some(&run) && matches!(self.nav.page, Page::Chat | Page::AddAgent) && agent.is_some();
         let node = Node { row, centre: PAD + LEAD_ICON / 2., at: LEAD_TOP + LEAD_ICON / 2., below: LEAD_TOP + LEAD_ICON, bright: false, kids };
-        v_flex().mb(px(8.)).flex_none().child(grown(node, tone.color)).children(adding.then(|| self.render_add_agent(&run, cx))).into_any_element()
+        div().mb(px(8.)).flex_none().child(grown(node, tone.color)).into_any_element()
     }
 
     /// The model and effort under a row's words.
@@ -250,7 +253,7 @@ impl Shell {
         h_flex().w_full().items_center().gap(px(5.)).child(parts::vendor_mark(mark, 11.)).child(line(words, 12., 450., Rail::of(cx).muted).flex_1().min_w_0())
     }
 
-    /// An agent's row under its lead: who, what it does in a word, and what it runs on. A helper's is smaller.
+    /// An agent's row under its lead: who, then what it does in a word beside what it runs on. A helper's is smaller.
     #[allow(clippy::too_many_arguments)]
     fn agent_node(&self, run: &str, agent: &Arc<Agent>, word: String, avatar: Avatar, size: f32, bright: bool, depth: usize, kids: Vec<Node>, cx: &mut Context<Self>) -> Node {
         let rail = Rail::of(cx);
@@ -262,19 +265,20 @@ impl Shell {
         let (run, id) = (run.to_owned(), agent.id.clone());
         let big = size >= WORKER_ICON;
         let title = if big { 14.5 } else { 13.5 };
-        let row = parts::plain(SharedString::from(format!("agent-{id}")), 12., selected.then_some(rail.sel), cx)
+        let row = parts::plain(SharedString::from(format!("agent-{id}")), 12., selected.then(|| picked(&rail)), cx)
             .accessibility_label(SharedString::from(format!("{} {name}, {word}", look::role_name(agent))))
             .w_full()
             .on_click(cx.listener(move |this, _, _, cx| this.open_agent(&run, Some(&id), cx)))
             .child(
                 h_flex().w_full().items_start().gap(px(9.)).py(px(ROW_TOP)).px(px(PAD)).child(avatar).child(
-                    v_flex()
-                        .flex_1()
-                        .min_w_0()
-                        .items_start()
-                        .child(title_line(name.clone(), title, rail.fg))
-                        .child(line(word.clone(), if big { 13. } else { 12.5 }, 450., rail.muted))
-                        .child(self.model_line(agent, cx)),
+                    v_flex().flex_1().min_w_0().items_start().child(title_line(name.clone(), title, rail.fg)).child(
+                        h_flex()
+                            .w_full()
+                            .items_center()
+                            .gap(px(8.))
+                            .child(line(word.clone(), if big { 13. } else { 12.5 }, 450., rail.muted).w_auto().flex_none().max_w(relative(0.7)))
+                            .child(self.model_line(agent, cx).flex_1().min_w_0()),
+                    ),
                 ),
             );
         let width = WORKER_TEXT - STEP * depth.saturating_sub(1) as f32;
@@ -384,32 +388,6 @@ impl Shell {
         let lists = &self.state().lists;
         let projects = lists.projects.iter().chain(lists.groups.iter().flat_map(|g| g.own.iter().chain(&g.projects)));
         projects.flat_map(|p| p.leads.iter()).find(|l| l.run.id == run)
-    }
-
-    /// The last row of the open lead's agents.
-    fn render_add_agent(&self, run: &str, cx: &mut Context<Self>) -> AnyElement {
-        let rail = Rail::of(cx);
-        let run = run.to_owned();
-        let on = self.nav.page == Page::AddAgent;
-        v_flex()
-            .ml(px(26.))
-            .child(
-                parts::plain(SharedString::from(format!("add-agent-{run}")), 12., on.then_some(rail.sel), cx)
-                    .accessibility_label("Add an agent")
-                    .w_full()
-                    .on_click(cx.listener(move |this, _, _, cx| this.add_agent(&run, cx)))
-                    .child(
-                        h_flex()
-                            .w_full()
-                            .items_center()
-                            .gap(px(11.))
-                            .py(px(5.))
-                            .px(px(8.))
-                            .child(div().size(px(36.)).flex().items_center().justify_center().child(parts::icon(IconName::Plus, 18.).text_color(rail.muted)))
-                            .child(div().text_size(px(14.)).text_color(rail.muted).child("Add an agent")),
-                    ),
-            )
-            .into_any_element()
     }
 
     /// The projects that are not on the rail, or all that the filter finds.

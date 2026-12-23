@@ -3,6 +3,7 @@
 
 use crate::parts::Tip as _;
 use agent_mesh_client::launch::{attachment_line, attachments_refused};
+use agent_mesh_client::proto::AgentRole;
 use agent_mesh_client::proto::AgentState;
 use agent_mesh_client::usage::Tone;
 use gpui_kit::assets::IconName;
@@ -183,7 +184,12 @@ impl Shell {
         let placeholder = match (operator, lead) {
             (true, _) => "Message the operator",
             (_, true) => "Message the lead",
-            _ => "Message this builder",
+            _ => match agent.role() {
+                AgentRole::Reviewer => "Message this reviewer",
+                AgentRole::Asker => "Message this asker",
+                AgentRole::Researcher => "Message this researcher",
+                _ => "Message this builder",
+            },
         };
         let input = self.composer(&agent.id, placeholder, window, cx);
         let target = Target::Agent(agent.id.clone());
