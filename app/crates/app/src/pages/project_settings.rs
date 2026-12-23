@@ -397,6 +397,12 @@ impl Render for View {
         let mut sections = Vec::new();
         if let Open::Repo(repo) = &open {
             sections.push(div().text_size(px(13.5)).text_color(rail.muted).child(repo.clone()).into_any_element());
+        }
+        // A host without the setting would refuse it.
+        if self.ctx.state().settings.contains_key(LOOKS) {
+            sections.push(self.look(&open, cx));
+        }
+        if let Open::Repo(repo) = &open {
             sections.push(self.runs(repo, cx));
         }
         // A list written before it was read would drop what other projects have in it.
@@ -406,10 +412,6 @@ impl Render for View {
             if let Open::Repo(repo) = &open {
                 sections.push(self.autonomy(repo, cx));
                 sections.push(self.reach(repo, cx));
-            }
-            // A host without the setting would refuse it.
-            if self.ctx.state().settings.contains_key(LOOKS) {
-                sections.push(self.look(&open, cx));
             }
             sections.push(self.super_project(&open, cx));
         }

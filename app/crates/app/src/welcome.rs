@@ -52,7 +52,10 @@ pub struct Welcome {
     said: Vec<(bool, String)>,
     /// The repos found; none while the host looks.
     repos: Option<Vec<Found>>,
+    /// Why the search failed.
     error: String,
+    /// Why the typed path was refused.
+    wrong: SharedString,
     /// The repos ticked, each with its colour.
     picked: BTreeMap<String, usize>,
     /// Finds one of the list, or adds a path.
@@ -109,11 +112,27 @@ impl Shell {
         let find = cx.new(|cx| InputState::new(window, cx).placeholder("Find, or type a path"));
         let keys = cx.subscribe_in(&find, window, |this, _, event, window, cx| match event {
             InputEvent::PressEnter { .. } => this.add_path(window, cx),
-            InputEvent::Change => cx.notify(),
+            InputEvent::Change => {
+                if let Some(w) = &mut this.welcome {
+                    w.wrong = SharedString::default();
+                }
+                cx.notify();
+            }
             _ => {}
         });
-        self.welcome =
-            Some(Welcome { host: host.id().to_owned(), first, step: Step::Repos, said: Vec::new(), repos: None, error: String::new(), picked: BTreeMap::new(), find, busy: false, _keys: keys });
+        self.welcome = Some(Welcome {
+            host: host.id().to_owned(),
+            first,
+            step: Step::Repos,
+            said: Vec::new(),
+            repos: None,
+            error: String::new(),
+            wrong: SharedString::default(),
+            picked: BTreeMap::new(),
+            find,
+            busy: false,
+            _keys: keys,
+        });
         self.look_for_repos(cx);
     }
 
@@ -191,7 +210,8 @@ impl Shell {
                         }
                         find.update(cx, |input, cx| input.set_value("", window, cx));
                     }
-                    Err(e) => window.push_notification(kit::said(&e.message), cx),
+                    // Without what git said.
+                    Err(e) => w.wrong = kit::said(e.message.split(": git ").next().unwrap_or_default()).into(),
                 }
                 cx.notify();
             });
@@ -261,7 +281,7 @@ impl Shell {
         }
         let names: Vec<&str> = w.picked.keys().map(|p| repo_name(p)).collect();
         let what = if names.len() > 2 { format!("{} projects", names.len()) } else { names.join(" and ") };
-        let (next, answer) = if w.first { (Step::Mode, "They are in. How should agents spend your plans?") } else { (Step::End, "Added.") };
+        let (next, answer) = if w.first { (Step::Mode, "Done. How should agents spend your plans?") } else { (Step::End, "Added.") };
         let call = async move {
             // The colours first: the projects come up in them.
             set(&host, LOOKS, &looks).await?;
@@ -426,7 +446,12 @@ impl Shell {
                 cx.notify();
             }
         }));
-        card(&rail).child(Input::new(&w.find).aria_label("Find a repo, or type a path")).child(list).child(h_flex().gap(px(8.)).child(add).child(skip)).into_any_element()
+        card(&rail)
+            .child(Input::new(&w.find).aria_label("Find a repo, or type a path"))
+            .when(!w.wrong.is_empty(), |el| el.child(div().text_size(px(14.)).text_color(rail.del).child(w.wrong.clone())))
+            .child(list)
+            .child(h_flex().gap(px(8.)).child(add).child(skip))
+            .into_any_element()
     }
 }
 
