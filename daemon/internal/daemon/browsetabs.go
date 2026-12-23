@@ -511,6 +511,11 @@ func (d *Daemon) browseHeirChain(r store.Reader, pred *v1.Agent, all []*v1.Agent
 func (d *Daemon) sweepBrowseTabs(ctx context.Context) {
 	if all, err := d.store.Read(ctx).ListAgents(""); err == nil {
 		for _, a := range all {
+			// A courier at its usage limit on a follow-up waits and resumes in its own conversation: its
+			// private prompt copy (with the turn record) stays until it does.
+			if isCourier(a) && courierAtLimit(a) && courierIsFollowup(d.store.Read(ctx), a) {
+				continue
+			}
 			if !hasProcess(a) {
 				d.removeCourierSubmit(ctx, a.Id)
 			}
