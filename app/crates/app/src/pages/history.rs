@@ -22,8 +22,8 @@ pub struct Version {
     pub diff: String,
 }
 
-type Reading = Pin<Box<dyn Future<Output = Answer<Vec<Version>>>>>;
-type Restore = Rc<dyn Fn(i64) -> Pin<Box<dyn Future<Output = Answer<()>>>>>;
+pub type Reading = Pin<Box<dyn Future<Output = Answer<Vec<Version>>>>>;
+pub type Restore = Rc<dyn Fn(i64) -> Pin<Box<dyn Future<Output = Answer<()>>>>>;
 
 struct History {
     versions: Load<Vec<Version>>,

@@ -10,6 +10,7 @@ use agent_mesh_client::state::{Connection, millis};
 use agent_mesh_client::{HostState, Result as Answer, Timestamp};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariant};
+use gpui_kit::component::clipboard::Clipboard;
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu};
 use gpui_kit::component::searchable_list::SearchableListItem;
@@ -25,7 +26,7 @@ use crate::parts;
 use crate::theme::Rail;
 
 /// The widest a screen's column gets.
-const COLUMN: f32 = 860.;
+const COLUMN: f32 = 980.;
 
 // ── reading and changing ────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -65,26 +66,23 @@ pub fn read<V: 'static, T: 'static>(view: &mut V, field: fn(&mut V) -> &mut Load
 }
 
 /// Draws the view with the shell, and runs `again` now, when the host is reached again, and whenever `epoch` moves.
-pub fn keep<V: 'static>(ctx: &Ctx, cx: &mut Context<V>, epoch: fn(&HostState) -> u64, again: fn(&mut V, &mut Context<V>)) {
+pub fn keep<V: 'static>(ctx: &Ctx, window: &mut Window, cx: &mut Context<V>, epoch: fn(&HostState) -> u64, again: fn(&mut V, &mut Window, &mut Context<V>)) {
     let Some(shell) = ctx.shell.upgrade() else { return };
     let (mut seen, ctx) = (None, ctx.clone());
-    let mut look = move |view: &mut V, cx: &mut Context<V>| {
+    let mut look = move |view: &mut V, window: &mut Window, cx: &mut Context<V>| {
         let state = ctx.state();
         let now = (state.snapshots, epoch(&state));
         if state.connection == Connection::Ready && seen != Some(now) {
             seen = Some(now);
-            again(view, cx);
+            again(view, window, cx);
         }
         cx.notify();
     };
     // The view is still being made.
-    cx.spawn(async move |this, cx| {
-        let _ = this.update(cx, |view, cx| {
-            look(view, cx);
-            cx.observe(&shell, move |view, _, cx| look(view, cx)).detach();
-        });
-    })
-    .detach();
+    cx.defer_in(window, move |view, window, cx| {
+        look(view, window, cx);
+        cx.observe_in(&shell, window, move |view, _, window, cx| look(view, window, cx)).detach();
+    });
 }
 
 /// Runs a change; a refusal shows as a notification.
@@ -269,6 +267,11 @@ pub fn main_button(id: impl Into<ElementId>, text: impl Into<SharedString>, icon
     parts::plain(id, 10., Some(rail.accent), cx).flex_none().accessibility_label(text.clone()).child(label(icon, text, rail.bg))
 }
 
+/// A button that can't be used now, and looks it.
+pub fn off(button: Button, off: bool) -> Button {
+    button.disabled(off).when(off, |b| b.opacity(0.45))
+}
+
 pub fn icon_button(id: impl Into<ElementId>, icon: IconName, name: impl Into<SharedString>, cx: &App) -> Button {
     let (rail, name) = (Rail::of(cx), name.into());
     parts::plain(id, 10., None, cx).flex_none().accessibility_label(name.clone()).tooltip(name).size(px(34.)).child(parts::icon(icon, 17.).text_color(rail.muted))
@@ -363,6 +366,62 @@ impl Row {
             .child(h_flex().flex_none().items_center().gap(px(6.)).children(self.actions))
             .into_any_element()
     }
+}
+
+/// One entry of a list whose detail is beside it.
+pub fn entry(id: impl Into<ElementId>, icon: IconName, name: &str, on: bool, cx: &App) -> Button {
+    let rail = Rail::of(cx);
+    parts::plain(id, 10., on.then_some(rail.sel), cx).w_full().accessibility_label(SharedString::from(name.to_owned())).child(
+        h_flex()
+            .w_full()
+            .gap(px(10.))
+            .px(px(10.))
+            .py(px(7.))
+            .items_center()
+            .child(parts::icon(icon, 17.).text_color(if on { rail.fg } else { rail.muted }))
+            .child(div().flex_1().min_w_0().truncate().text_size(px(15.)).font_weight(if on { FontWeight(620.) } else { FontWeight::NORMAL }).child(name.to_owned())),
+    )
+}
+
+/// The entries of one kind in such a list, under its name.
+pub fn entries(name: &'static str, entries: Vec<AnyElement>, cx: &App) -> AnyElement {
+    let rail = Rail::of(cx);
+    v_flex()
+        .w_full()
+        .gap(px(2.))
+        .child(div().px(px(10.)).pb(px(4.)).text_size(px(13.)).font_weight(FontWeight(620.)).text_color(rail.muted).child(name))
+        .children(entries)
+        .into_any_element()
+}
+
+/// The head of a detail: its name and what is done to it.
+pub fn detail_head(name: &str, actions: impl IntoIterator<Item = AnyElement>) -> AnyElement {
+    h_flex()
+        .flex_none()
+        .w_full()
+        .min_h(px(34.))
+        .items_center()
+        .gap(px(6.))
+        .child(div().flex_1().min_w_0().truncate().text_size(px(19.)).font_weight(FontWeight(700.)).child(name.to_owned()))
+        .children(actions)
+        .into_any_element()
+}
+
+/// One fact on a line: its name, and the value with a way to copy it.
+pub fn fact(name: &'static str, value: impl Into<SharedString>, cx: &App) -> AnyElement {
+    let (rail, value) = (Rail::of(cx), value.into());
+    h_flex()
+        .w_full()
+        .min_h(px(44.))
+        .items_center()
+        .gap(px(12.))
+        .pl(px(16.))
+        .pr(px(12.))
+        .py(px(6.))
+        .child(div().w(px(130.)).flex_none().text_color(rail.muted).child(name))
+        .child(div().flex_1().min_w_0().child(value.clone()))
+        .child(Clipboard::new(SharedString::from(format!("copy-{name}"))).value(value))
+        .into_any_element()
 }
 
 /// A choice between a few things, all of them in view.
@@ -540,7 +599,8 @@ enum Control {
     Own,
 }
 
-type Send = Rc<dyn Fn(Values, &mut Window, &mut Context<Form>)>;
+/// Makes the call, or says why the values are not right yet.
+type Send = Rc<dyn Fn(&Values, &mut Window, &mut Context<Form>) -> std::result::Result<(), String>>;
 
 /// A form's fields, whether it is being sent, and why it was refused. Open one with [`open_form`].
 pub struct Form {
@@ -573,14 +633,7 @@ pub fn open_form<T: 'static>(form: FormSpec, window: &mut Window, cx: &mut App, 
     let FormSpec { title, about, verb, fields } = form;
     let done = Rc::new(done);
     let send: Send = Rc::new(move |values, window, cx| {
-        let call = match save(&values) {
-            Ok(call) => call,
-            Err(why) => {
-                cx.entity().update(cx, |form, _| form.error = why);
-                return;
-            }
-        };
-        let done = done.clone();
+        let (call, done) = (save(values)?, done.clone());
         cx.spawn_in(window, async move |this, cx| {
             let answer = call.await;
             let _ = this.update_in(cx, |form, window, cx| {
@@ -598,6 +651,7 @@ pub fn open_form<T: 'static>(form: FormSpec, window: &mut Window, cx: &mut App, 
             });
         })
         .detach();
+        Ok(())
     });
     let form = cx.new(|cx| Form::new(fields, verb, send, window, cx));
     let first = form.read(cx).first(cx);
@@ -681,17 +735,9 @@ impl Form {
         if self.busy {
             return;
         }
-        self.error.clear();
-        self.busy = true;
         let (send, values) = (self.send.clone(), self.values(cx));
-        // The send refuses at once what is not right, through this form: it must not be borrowed then.
-        cx.defer_in(window, move |this, window, cx| {
-            send(values, window, cx);
-            if !this.error.is_empty() {
-                this.busy = false;
-            }
-            cx.notify();
-        });
+        self.error = send(&values, window, cx).err().unwrap_or_default();
+        self.busy = self.error.is_empty();
         cx.notify();
     }
 

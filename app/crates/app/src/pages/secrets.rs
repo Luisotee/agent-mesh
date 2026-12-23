@@ -54,9 +54,9 @@ fn revoke(name: &str, g: &SecretGrant) -> RevokeSecretGrantRequest {
 }
 
 impl View {
-    pub fn new(ctx: Ctx, _: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(ctx: Ctx, window: &mut Window, cx: &mut Context<Self>) -> Self {
         // A use that waits is among the host's waiting items.
-        kit::keep(&ctx, cx, |s| s.store_epoch + s.waiting.len() as u64, Self::load);
+        kit::keep(&ctx, window, cx, |s| s.store_epoch + s.waiting.len() as u64, |this, _, cx| this.load(cx));
         Self { ctx, store: Load::default() }
     }
 
