@@ -1,5 +1,6 @@
 //! The main card: the open agent's header and conversation.
 
+use agent_mesh_client::TerminalOf;
 use std::sync::Arc;
 
 use crate::terminal_view::TerminalPane;
@@ -20,6 +21,7 @@ impl Shell {
         match self.nav.page {
             Page::Operator | Page::Chat => self.render_agent(window, cx),
             Page::NewLead => self.render_new_lead(window, cx),
+            Page::Screen(_) => self.screen.clone().map_or_else(|| div().into_any_element(), IntoElement::into_any_element),
         }
     }
 
@@ -73,11 +75,11 @@ impl Shell {
         let effort = if agent.observed_effort.is_empty() { &agent.effort } else { &agent.observed_effort };
         let who = look::role_name(agent);
         let avatar = if operator {
-            Avatar::new("head", 60., IconName::Waypoints, rail.fg, rail.bg)
+            Avatar::new(60., IconName::Waypoints, rail.fg, rail.bg)
         } else if is_lead {
-            Avatar::new("head", 60., look::lead_icon(&agent.run_id), tone.color, rail.ink).lead(true)
+            Avatar::new(60., look::lead_icon(&agent.run_id), tone.color, rail.ink).lead(true)
         } else {
-            Avatar::new("head", 60., look::role_icon(agent), rail.agent, tone.color)
+            Avatar::new(60., look::role_icon(agent), rail.agent, tone.color)
         }
         .badge(if operator && status.badge != Badge::Need { Badge::None } else { status.badge })
         .working(status.working);
@@ -110,7 +112,7 @@ impl Shell {
                                             .text_size(px(14.))
                                             .font_weight(FontWeight::BOLD)
                                             .text_color(tone.color)
-                                            .child(parts::tile(20., look::project_icon(e.name), tone.color, 0, false, cx))
+                                            .child(parts::tile(20., look::project_icon(e.name), tone.color, 0, parts::Badge::None, cx))
                                             .child(e.name.to_owned()),
                                     ),
                             ),
@@ -131,7 +133,7 @@ impl Shell {
                                     .gap(px(6.))
                                     .items_center()
                                     .child(parts::vendor_mark(look::vendor(&agent.kind, model), 14.))
-                                    .child(format!("{} {effort}", look::model_name(look::exact_model(self.state(), &agent.kind, model)))),
+                                    .child(format!("{} {effort}", look::model_name(self.state(), &agent.kind, model))),
                             )
                             .when(!agent.branch.is_empty() && !is_lead && !operator, |el| {
                                 el.child(h_flex().gap(px(5.)).items_center().child(parts::icon(IconName::GitBranch, 14.)).child(agent.branch.clone()))
@@ -158,16 +160,16 @@ impl Shell {
 impl Shell {
     /// Attaches to the shown agent's terminal while it is open, and detaches from any other.
     pub(crate) fn sync_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let wanted = self.chat_agent().filter(|_| (self.nav.terminal || self.nav.split) && self.nav.page != Page::NewLead);
+        let wanted = self.chat_agent().filter(|_| (self.nav.terminal || self.nav.split) && matches!(self.nav.page, Page::Operator | Page::Chat));
         let Some(agent) = wanted else {
             self.terminal = None;
             return;
         };
-        if self.terminal.as_ref().is_some_and(|t| t.read(cx).agent == agent.id) {
+        if self.terminal.as_ref().is_some_and(|t| t.read(cx).of == TerminalOf::Agent(agent.id.clone())) {
             return;
         }
         let Some(host) = self.slot().map(|s| s.host.clone()) else { return };
-        match TerminalPane::open(&host, &agent.id, window, cx) {
+        match TerminalPane::open(&host, TerminalOf::Agent(agent.id.clone()), window, cx) {
             Ok(pane) => self.terminal = Some(pane),
             Err(e) => {
                 self.terminal = None;

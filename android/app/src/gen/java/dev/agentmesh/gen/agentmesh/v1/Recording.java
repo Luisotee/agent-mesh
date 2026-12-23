@@ -23,6 +23,7 @@ public  final class Recording extends
     agentId_ = "";
     openedIn_ = "";
     openedWhy_ = "";
+    transcript_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -817,6 +818,73 @@ public  final class Recording extends
   private void clearUpdatedAt() {
     updatedAt_ = null;
     bitField0_ = (bitField0_ & ~0x00000002);
+  }
+
+  public static final int TRANSCRIPT_FIELD_NUMBER = 15;
+  private java.lang.String transcript_;
+  /**
+   * <pre>
+   * Markdown; only where one finished recording is asked for (`ListRecordingsRequest.run_id`).
+   * </pre>
+   *
+   * <code>string transcript = 15 [json_name = "transcript"];</code>
+   * @return The transcript.
+   */
+  @java.lang.Override
+  public java.lang.String getTranscript() {
+    return transcript_;
+  }
+  /**
+   * <pre>
+   * Markdown; only where one finished recording is asked for (`ListRecordingsRequest.run_id`).
+   * </pre>
+   *
+   * <code>string transcript = 15 [json_name = "transcript"];</code>
+   * @return The bytes for transcript.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getTranscriptBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(transcript_);
+  }
+  /**
+   * <pre>
+   * Markdown; only where one finished recording is asked for (`ListRecordingsRequest.run_id`).
+   * </pre>
+   *
+   * <code>string transcript = 15 [json_name = "transcript"];</code>
+   * @param value The transcript to set.
+   */
+  private void setTranscript(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    transcript_ = value;
+  }
+  /**
+   * <pre>
+   * Markdown; only where one finished recording is asked for (`ListRecordingsRequest.run_id`).
+   * </pre>
+   *
+   * <code>string transcript = 15 [json_name = "transcript"];</code>
+   */
+  private void clearTranscript() {
+
+    transcript_ = getDefaultInstance().getTranscript();
+  }
+  /**
+   * <pre>
+   * Markdown; only where one finished recording is asked for (`ListRecordingsRequest.run_id`).
+   * </pre>
+   *
+   * <code>string transcript = 15 [json_name = "transcript"];</code>
+   * @param value The bytes for transcript to set.
+   */
+  private void setTranscriptBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    transcript_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Recording parseFrom(
@@ -1727,6 +1795,75 @@ public  final class Recording extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Markdown; only where one finished recording is asked for (`ListRecordingsRequest.run_id`).
+     * </pre>
+     *
+     * <code>string transcript = 15 [json_name = "transcript"];</code>
+     * @return The transcript.
+     */
+    @java.lang.Override
+    public java.lang.String getTranscript() {
+      return instance.getTranscript();
+    }
+    /**
+     * <pre>
+     * Markdown; only where one finished recording is asked for (`ListRecordingsRequest.run_id`).
+     * </pre>
+     *
+     * <code>string transcript = 15 [json_name = "transcript"];</code>
+     * @return The bytes for transcript.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getTranscriptBytes() {
+      return instance.getTranscriptBytes();
+    }
+    /**
+     * <pre>
+     * Markdown; only where one finished recording is asked for (`ListRecordingsRequest.run_id`).
+     * </pre>
+     *
+     * <code>string transcript = 15 [json_name = "transcript"];</code>
+     * @param value The transcript to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTranscript(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setTranscript(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Markdown; only where one finished recording is asked for (`ListRecordingsRequest.run_id`).
+     * </pre>
+     *
+     * <code>string transcript = 15 [json_name = "transcript"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearTranscript() {
+      copyOnWrite();
+      instance.clearTranscript();
+      return this;
+    }
+    /**
+     * <pre>
+     * Markdown; only where one finished recording is asked for (`ListRecordingsRequest.run_id`).
+     * </pre>
+     *
+     * <code>string transcript = 15 [json_name = "transcript"];</code>
+     * @param value The bytes for transcript to set.
+     * @return This builder for chaining.
+     */
+    public Builder setTranscriptBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setTranscriptBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Recording)
   }
   @java.lang.Override
@@ -1758,11 +1895,12 @@ public  final class Recording extends
             "openedIn_",
             "openedWhy_",
             "updatedAt_",
+            "transcript_",
           };
           java.lang.String info =
-              "\u0000\u000e\u0000\u0001\u0001\u000e\u000e\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u000f\u0000\u0001\u0001\u000f\u000f\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\f\u0004,\u0005\u1009\u0000\u0006\u0004\u0007\u0004\b\u0004\t\u0208\n\u0208" +
-              "\u000b\u0208\f\u0208\r\u0208\u000e\u1009\u0001";
+              "\u000b\u0208\f\u0208\r\u0208\u000e\u1009\u0001\u000f\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

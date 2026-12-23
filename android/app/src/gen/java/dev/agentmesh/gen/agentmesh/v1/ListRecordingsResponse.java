@@ -21,7 +21,7 @@ public  final class ListRecordingsResponse extends
   private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.Recording> recordings_;
   /**
    * <pre>
-   * The recordings still being captured, transcribed or failed, newest first.
+   * The recordings still being captured, transcribed or failed (or the finished ones, when `opened`), newest first.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.Recording recordings = 1 [json_name = "recordings"];</code>
@@ -32,7 +32,7 @@ public  final class ListRecordingsResponse extends
   }
   /**
    * <pre>
-   * The recordings still being captured, transcribed or failed, newest first.
+   * The recordings still being captured, transcribed or failed (or the finished ones, when `opened`), newest first.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.Recording recordings = 1 [json_name = "recordings"];</code>
@@ -43,7 +43,7 @@ public  final class ListRecordingsResponse extends
   }
   /**
    * <pre>
-   * The recordings still being captured, transcribed or failed, newest first.
+   * The recordings still being captured, transcribed or failed (or the finished ones, when `opened`), newest first.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.Recording recordings = 1 [json_name = "recordings"];</code>
@@ -54,7 +54,7 @@ public  final class ListRecordingsResponse extends
   }
   /**
    * <pre>
-   * The recordings still being captured, transcribed or failed, newest first.
+   * The recordings still being captured, transcribed or failed (or the finished ones, when `opened`), newest first.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.Recording recordings = 1 [json_name = "recordings"];</code>
@@ -65,7 +65,7 @@ public  final class ListRecordingsResponse extends
   }
   /**
    * <pre>
-   * The recordings still being captured, transcribed or failed, newest first.
+   * The recordings still being captured, transcribed or failed (or the finished ones, when `opened`), newest first.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.Recording recordings = 1 [json_name = "recordings"];</code>
@@ -84,7 +84,7 @@ public  final class ListRecordingsResponse extends
 
   /**
    * <pre>
-   * The recordings still being captured, transcribed or failed, newest first.
+   * The recordings still being captured, transcribed or failed (or the finished ones, when `opened`), newest first.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.Recording recordings = 1 [json_name = "recordings"];</code>
@@ -97,7 +97,7 @@ public  final class ListRecordingsResponse extends
   }
   /**
    * <pre>
-   * The recordings still being captured, transcribed or failed, newest first.
+   * The recordings still being captured, transcribed or failed (or the finished ones, when `opened`), newest first.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.Recording recordings = 1 [json_name = "recordings"];</code>
@@ -109,7 +109,7 @@ public  final class ListRecordingsResponse extends
   }
   /**
    * <pre>
-   * The recordings still being captured, transcribed or failed, newest first.
+   * The recordings still being captured, transcribed or failed (or the finished ones, when `opened`), newest first.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.Recording recordings = 1 [json_name = "recordings"];</code>
@@ -122,7 +122,7 @@ public  final class ListRecordingsResponse extends
   }
   /**
    * <pre>
-   * The recordings still being captured, transcribed or failed, newest first.
+   * The recordings still being captured, transcribed or failed (or the finished ones, when `opened`), newest first.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.Recording recordings = 1 [json_name = "recordings"];</code>
@@ -135,7 +135,7 @@ public  final class ListRecordingsResponse extends
   }
   /**
    * <pre>
-   * The recordings still being captured, transcribed or failed, newest first.
+   * The recordings still being captured, transcribed or failed (or the finished ones, when `opened`), newest first.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.Recording recordings = 1 [json_name = "recordings"];</code>
@@ -145,7 +145,7 @@ public  final class ListRecordingsResponse extends
   }
   /**
    * <pre>
-   * The recordings still being captured, transcribed or failed, newest first.
+   * The recordings still being captured, transcribed or failed (or the finished ones, when `opened`), newest first.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.Recording recordings = 1 [json_name = "recordings"];</code>
@@ -254,7 +254,7 @@ public  final class ListRecordingsResponse extends
 
     /**
      * <pre>
-     * The recordings still being captured, transcribed or failed, newest first.
+     * The recordings still being captured, transcribed or failed (or the finished ones, when `opened`), newest first.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.Recording recordings = 1 [json_name = "recordings"];</code>
@@ -266,7 +266,7 @@ public  final class ListRecordingsResponse extends
     }
     /**
      * <pre>
-     * The recordings still being captured, transcribed or failed, newest first.
+     * The recordings still being captured, transcribed or failed (or the finished ones, when `opened`), newest first.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.Recording recordings = 1 [json_name = "recordings"];</code>
@@ -276,7 +276,7 @@ public  final class ListRecordingsResponse extends
       return instance.getRecordingsCount();
     }/**
      * <pre>
-     * The recordings still being captured, transcribed or failed, newest first.
+     * The recordings still being captured, transcribed or failed (or the finished ones, when `opened`), newest first.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.Recording recordings = 1 [json_name = "recordings"];</code>
@@ -287,7 +287,7 @@ public  final class ListRecordingsResponse extends
     }
     /**
      * <pre>
-     * The recordings still being captured, transcribed or failed, newest first.
+     * The recordings still being captured, transcribed or failed (or the finished ones, when `opened`), newest first.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.Recording recordings = 1 [json_name = "recordings"];</code>
@@ -300,7 +300,7 @@ public  final class ListRecordingsResponse extends
     }
     /**
      * <pre>
-     * The recordings still being captured, transcribed or failed, newest first.
+     * The recordings still being captured, transcribed or failed (or the finished ones, when `opened`), newest first.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.Recording recordings = 1 [json_name = "recordings"];</code>
@@ -314,7 +314,7 @@ public  final class ListRecordingsResponse extends
     }
     /**
      * <pre>
-     * The recordings still being captured, transcribed or failed, newest first.
+     * The recordings still being captured, transcribed or failed (or the finished ones, when `opened`), newest first.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.Recording recordings = 1 [json_name = "recordings"];</code>
@@ -326,7 +326,7 @@ public  final class ListRecordingsResponse extends
     }
     /**
      * <pre>
-     * The recordings still being captured, transcribed or failed, newest first.
+     * The recordings still being captured, transcribed or failed (or the finished ones, when `opened`), newest first.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.Recording recordings = 1 [json_name = "recordings"];</code>
@@ -339,7 +339,7 @@ public  final class ListRecordingsResponse extends
     }
     /**
      * <pre>
-     * The recordings still being captured, transcribed or failed, newest first.
+     * The recordings still being captured, transcribed or failed (or the finished ones, when `opened`), newest first.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.Recording recordings = 1 [json_name = "recordings"];</code>
@@ -352,7 +352,7 @@ public  final class ListRecordingsResponse extends
     }
     /**
      * <pre>
-     * The recordings still being captured, transcribed or failed, newest first.
+     * The recordings still being captured, transcribed or failed (or the finished ones, when `opened`), newest first.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.Recording recordings = 1 [json_name = "recordings"];</code>
@@ -366,7 +366,7 @@ public  final class ListRecordingsResponse extends
     }
     /**
      * <pre>
-     * The recordings still being captured, transcribed or failed, newest first.
+     * The recordings still being captured, transcribed or failed (or the finished ones, when `opened`), newest first.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.Recording recordings = 1 [json_name = "recordings"];</code>
@@ -379,7 +379,7 @@ public  final class ListRecordingsResponse extends
     }
     /**
      * <pre>
-     * The recordings still being captured, transcribed or failed, newest first.
+     * The recordings still being captured, transcribed or failed (or the finished ones, when `opened`), newest first.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.Recording recordings = 1 [json_name = "recordings"];</code>
@@ -391,7 +391,7 @@ public  final class ListRecordingsResponse extends
     }
     /**
      * <pre>
-     * The recordings still being captured, transcribed or failed, newest first.
+     * The recordings still being captured, transcribed or failed (or the finished ones, when `opened`), newest first.
      * </pre>
      *
      * <code>repeated .agentmesh.v1.Recording recordings = 1 [json_name = "recordings"];</code>

@@ -1,0 +1,634 @@
+//! The user's accounts elsewhere (mail, calendar, files, tasks) that agents may use: which project uses which account, and
+//! the calls that wait for the user.
+
+use std::time::Duration;
+
+use agent_mesh_client::proto::{
+    ConnectConnectorRequest, Connector, ConnectorAccess, ConnectorAccount, ConnectorRequest, DecideConnectorRequestRequest, DisconnectConnectorRequest, FinishConnectorRequest,
+    ListConnectorRequestsRequest, ListConnectorsRequest, ListConnectorsResponse, ListProjectsRequest, RenameConnectorAccountRequest, SetConnectorAccessRequest, SetSettingRequest,
+};
+use agent_mesh_client::state::millis;
+use agent_mesh_client::words::repo_name;
+use agent_mesh_client::{Code, Host, is_web_link, json};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::component::menu::PopupMenuItem;
+use gpui_kit::component::spinner::Spinner;
+use gpui_kit::component::switch::Switch;
+use gpui_kit::component::{Sizable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+
+use super::kit::{self, Field, FormSpec, Load, Row};
+use super::{Ctx, Screen, page, unavailable};
+use crate::parts;
+use crate::theme::Rail;
+
+const HOW_TO: &str = "https://github.com/Luisotee/agent-mesh/blob/main/docs/configuration.md#connected-services";
+/// The rule of every project that has none of its own.
+const OTHERS: &str = "*";
+const MAIL: &str = "gmail";
+
+pub struct View {
+    ctx: Ctx,
+    list: Load<ListConnectorsResponse>,
+    waiting: Load<Vec<ConnectorRequest>>,
+    /// The request being answered.
+    deciding: String,
+}
+
+fn provider_name(provider: &str) -> String {
+    let mut letters = provider.chars();
+    letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
+}
+
+fn provider_icon(provider: &str) -> IconName {
+    match provider {
+        "google" => IconName::Mail,
+        "todoist" => IconName::ListTodo,
+        _ => IconName::Plug,
+    }
+}
+
+fn titles<'a>(services: impl Iterator<Item = &'a Connector>) -> String {
+    services.map(|c| c.title.as_str()).collect::<Vec<_>>().join(", ")
+}
+
+fn project_name(x: &ConnectorAccess) -> String {
+    if x.project_id == OTHERS {
+        return "Every other project".into();
+    }
+    let name = repo_name(&x.path);
+    if x.here { name.to_owned() } else { format!("{name} on {}", x.host) }
+}
+
+fn account_ref(a: &ConnectorAccount) -> String {
+    // An id stays the same through a rename.
+    format!("id:{}", a.id)
+}
+
+impl View {
+    pub fn new(ctx: Ctx, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        kit::keep(&ctx, window, cx, |s| s.waiting.clone(), |this, _, cx| this.load(cx));
+        kit::every(window, cx, |_| Duration::from_secs(15), |this, _, cx| this.load(cx));
+        Self { ctx, list: Load::default(), waiting: Load::default(), deciding: String::new() }
+    }
+
+    fn load(&mut self, cx: &mut Context<Self>) {
+        let Some(host) = self.ctx.host.clone() else { return };
+        // What waits is on this host, and shows even when the store's home does not answer.
+        if !kit::read_only(&self.ctx) {
+            let call = host.api().list_connector_requests(ListConnectorRequestsRequest::default());
+            kit::read(
+                self,
+                |v| &mut v.waiting,
+                async move {
+                    let mut waiting = call.await?.requests;
+                    // A new one goes at the end, so that none moves under the pointer.
+                    waiting.sort_by_key(|r| (millis(r.created_at), r.id.clone()));
+                    Ok(waiting)
+                },
+                cx,
+            );
+        }
+        kit::read(self, |v| &mut v.list, host.api().list_connectors(ListConnectorsRequest::default()), cx);
+    }
+
+    /// Reads again after a change, and tells what the host had to say about it.
+    fn after(me: WeakEntity<Self>) -> impl Fn(String, &mut Window, &mut App) + Clone + 'static {
+        move |note, window, cx| {
+            if !note.is_empty() {
+                window.push_notification(note, cx);
+            }
+            let _ = me.update(cx, |this, cx| {
+                this.deciding.clear();
+                this.load(cx);
+            });
+        }
+    }
+
+    // ── what waits ──────────────────────────────────────────────────────────────────────────────────────────────
+
+    fn request(&self, q: &ConnectorRequest, host: &Host, cx: &mut Context<Self>) -> AnyElement {
+        let rail = Rail::of(cx);
+        let service = self.list.value.iter().flat_map(|l| &l.connectors).find(|c| c.service == q.service).map_or(&q.service, |c| &c.title);
+        let who = if q.account.is_empty() { String::new() } else { format!(" as {}", q.account) };
+        let what = format!("{service}{who}: {}", q.tool.replace(['_', '-'], " "));
+        let busy = self.deciding == q.id;
+        let decide = |id: &'static str, verb: &'static str, main: bool, decline: bool, for_agent: bool, cx: &mut Context<Self>| {
+            let key = SharedString::from(format!("{id}-{}", q.id));
+            let button = if main { kit::main_button(key, verb, None, cx) } else { kit::button(key, verb, None, cx) };
+            let (host, id) = (host.clone(), q.id.clone());
+            kit::off(button, busy).on_click(cx.listener(move |this, _, window, cx| {
+                this.deciding.clone_from(&id);
+                let call = host.api().decide_connector_request(DecideConnectorRequestRequest { id: id.clone(), decline, for_agent, ..Default::default() });
+                cx.spawn_in(window, async move |this, cx| {
+                    let answer = call.await;
+                    let _ = this.update_in(cx, |this, window, cx| {
+                        this.deciding.clear();
+                        match answer {
+                            Ok(r) if !r.note.is_empty() => window.push_notification(r.note, cx),
+                            Ok(_) => {}
+                            Err(e) => window.push_notification(kit::said(&e.message), cx),
+                        }
+                        this.load(cx);
+                    });
+                })
+                .detach();
+                cx.notify();
+            }))
+        };
+        v_flex()
+            .w_full()
+            .gap(px(10.))
+            .px(px(16.))
+            .py(px(14.))
+            .child(
+                h_flex().w_full().gap(px(14.)).items_start().child(parts::icon(IconName::Plug, 20.).text_color(rail.need).mt(px(2.))).child(
+                    v_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .gap(px(3.))
+                        .child(div().font_weight(FontWeight(620.)).child(what))
+                        .child(div().text_color(rail.muted).child(format!("{}: {}", q.agent_name, q.why)))
+                        .when(!q.reason.is_empty(), |el| el.child(div().text_size(px(14.)).text_color(rail.muted).child(format!("Waits: {}", q.reason)))),
+                ),
+            )
+            // All of what it would do, as the host froze it.
+            .child(div().id(SharedString::from(format!("preview-{}", q.id))).w_full().max_h(px(260.)).overflow_y_scroll().child(kit::exactly(&q.preview, cx)))
+            .child(
+                h_flex()
+                    .w_full()
+                    .justify_end()
+                    .gap(px(6.))
+                    .child(decide("decline", "Decline", false, true, false, cx))
+                    .when(q.one_file, |el| el.child(decide("always", "Allow edits to this file", false, false, true, cx)))
+                    .child(decide("approve", "Approve once", true, false, false, cx)),
+            )
+            .into_any_element()
+    }
+
+    // ── accounts ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    /// Asks for what the sign-in needs, then opens it in the browser.
+    fn connect(host: &Host, provider: &str, again: Option<&ConnectorAccount>, another: bool, window: &mut Window, cx: &mut App, done: impl Fn(String, &mut Window, &mut App) + Clone + 'static) {
+        let google = provider == "google";
+        // A Google client works for the account that made it, and signing out drops it.
+        let needs_client = google && (another || again.is_some_and(|a| !a.connected));
+        let title = match again {
+            Some(a) => format!("Sign in to “{}” again", a.name),
+            None => format!("Connect {}", provider_name(provider)),
+        };
+        let mut fields = Vec::new();
+        if another {
+            fields.push(Field::line("name", "Name", "").placeholder("work").hint("What you and your agents call it."));
+        }
+        if google {
+            fields.extend([
+                Field::note(if needs_client { "Google asks for a client of your own; it is free." } else { "Google asks for a client of your own; it is free. Leave both empty to use the last one." }),
+                Field::link("How to make one", HOW_TO),
+                Field::line("client", "Client ID", "").placeholder("….apps.googleusercontent.com"),
+                Field::secret("secret", "Client secret"),
+            ]);
+        }
+        let (host, provider, name) = (host.clone(), provider.to_owned(), again.map(|a| a.name.clone()));
+        let opened = {
+            let host = host.clone();
+            move |login: agent_mesh_client::proto::ConnectConnectorResponse, window: &mut Window, cx: &mut App| SignIn::open(&host, login, window, cx, done.clone())
+        };
+        let start = move |v: &kit::Values| {
+            let (client_id, client_secret) = (v.text("client"), v.text("secret"));
+            if another && v.text("name").is_empty() {
+                return Err("Give the account a name.".into());
+            }
+            if client_id.is_empty() != client_secret.is_empty() || (needs_client && client_id.is_empty()) {
+                return Err("Enter the client ID and its secret.".into());
+            }
+            let name = name.clone().unwrap_or_else(|| v.text("name"));
+            kit::sent(host.api().connect_connector(ConnectConnectorRequest { provider: provider.clone(), client_id, client_secret, name, ..Default::default() }))
+        };
+        if fields.is_empty() {
+            // Nothing to ask: the browser opens at once.
+            if let Ok(call) = start(&kit::Values::default()) {
+                kit::go(call, window, cx, opened);
+            }
+            return;
+        }
+        kit::open_form(FormSpec { title, about: "", verb: "Continue", fields }, window, cx, start, opened);
+    }
+
+    /// What one project's agents may do as an account: a new rule, or a change of one.
+    fn access(&self, account: &ConnectorAccount, rule: Option<&ConnectorAccess>, window: &mut Window, cx: &mut Context<Self>) {
+        let (Some(host), Some(list)) = (self.ctx.host.clone(), &self.list.value) else { return };
+        let services: Vec<(String, String)> = list.connectors.iter().filter(|c| account.services.contains(&c.service)).map(|c| (c.service.clone(), c.title.clone())).collect();
+        let taken: Vec<ConnectorAccess> = list.access.iter().filter(|x| x.account_id == account.id).cloned().collect();
+        // By its own folder where that is known: a repo can have the same name.
+        let groups: Vec<(String, String)> =
+            self.ctx.state().lists.groups.iter().map(|g| (g.own.as_ref().map(|p| p.repo.clone()).filter(|r| !r.is_empty()).unwrap_or_else(|| g.name.clone()), g.name.clone())).collect();
+        let (account, rule, me) = (account.clone(), rule.cloned(), cx.weak_entity());
+        let projects = rule.is_none().then(|| host.api().list_projects(ListProjectsRequest::default()));
+        let projects = async move {
+            match projects {
+                Some(call) => call.await.map(|r| r.projects),
+                None => Ok(Vec::new()),
+            }
+        };
+        kit::act(projects, window, cx, move |_, projects, window, cx| {
+            let all: Vec<String> = services.iter().map(|(service, _)| service.clone()).collect();
+            let on = rule.as_ref().map(|r| r.services.clone()).filter(|s| !s.is_empty()).unwrap_or_else(|| all.clone());
+            let of_rule = rule.as_ref().map(|r| r.project_id.clone());
+            let project = move |v: &kit::Values| of_rule.clone().unwrap_or_else(|| v.text("project"));
+            let mut fields = Vec::new();
+            if rule.is_none() {
+                let others = (!taken.iter().any(|x| x.project_id == OTHERS)).then(|| (OTHERS.to_owned(), "Every other project".to_owned()));
+                let has = |path: &str| taken.iter().any(|x| x.here && x.path == path);
+                let has_group = |name: &str| taken.iter().any(|x| x.here && x.path.replace('\\', "/").ends_with(&format!("/groups/{name}")));
+                let groups = groups.iter().filter(|(_, name)| !has_group(name)).map(|(at, name)| (at.clone(), format!("{name} (super project)")));
+                let repos = projects.iter().filter(|p| !has(&p.path)).map(|p| (p.path.clone(), p.name.clone()));
+                fields.push(Field::pick("project", "Project", others.into_iter().chain(groups).chain(repos)).placeholder("Choose a project"));
+            }
+            if services.len() > 1 {
+                fields.push(Field::many("services", "Services", services.clone(), on));
+            }
+            let (one, may_project) = (all.clone(), project.clone());
+            let may_send = move |v: &kit::Values| {
+                let mail = if one.len() > 1 { v.many("services").iter().any(|s| s == MAIL) } else { one.iter().any(|s| s == MAIL) };
+                mail && !v.on("read_only") && !matches!(may_project(v).as_str(), "" | OTHERS)
+            };
+            fields.push(Field::switch("read_only", "Only read", rule.as_ref().is_some_and(|r| r.read_only)));
+            fields.push(
+                Field::switch("send", "Send mail without asking you", rule.as_ref().is_some_and(|r| r.send_mail))
+                    .hint("These agents read mail from strangers: one could trick them into sending something.")
+                    .when(may_send.clone()),
+            );
+            let title = rule.as_ref().map_or_else(|| format!("Let a project use “{}”", account.name), |r| format!("{} on “{}”", project_name(r), account.name));
+            let (new, account) = (rule.is_none(), account_ref(&account));
+            let save = move |v: &kit::Values| {
+                let project = project(v);
+                if project.is_empty() {
+                    return Err("Choose a project.".into());
+                }
+                let service = if all.len() > 1 { v.many("services").to_vec() } else { all.clone() };
+                if service.is_empty() {
+                    return Err("Choose a service.".into());
+                }
+                let call = host.api().set_connector_access(SetConnectorAccessRequest {
+                    account: account.clone(),
+                    project_ids: if new { Vec::new() } else { vec![project.clone()] },
+                    project: if new && project != OTHERS { vec![project.clone()] } else { Vec::new() },
+                    other_projects: new && project == OTHERS,
+                    // None named: all of them, a later one too.
+                    service: if service.len() == all.len() { Vec::new() } else { service },
+                    read_only: v.on("read_only"),
+                    send_mail: v.on("send") && may_send(v),
+                    ..Default::default()
+                });
+                kit::sent(async move { Ok(call.await?.note) })
+            };
+            kit::open_form(FormSpec { title, about: "", verb: "Save", fields }, window, cx, save, Self::after(me));
+        });
+    }
+
+    fn rule(&self, i: usize, account: &ConnectorAccount, x: &ConnectorAccess, host: &Host, locked: bool, cx: &mut Context<Self>) -> AnyElement {
+        let connectors = self.list.value.iter().flat_map(|l| &l.connectors);
+        let what = if x.services.is_empty() { "All services".to_owned() } else { titles(connectors.filter(|c| x.services.contains(&c.service))) };
+        let icon = if x.project_id == OTHERS { IconName::Folders } else { IconName::Folder };
+        let mut row = Row::new(icon, project_name(x), cx)
+            .line(what)
+            .chips(x.read_only.then(|| kit::chip("Only reads", cx)))
+            .chips(x.send_mail.then(|| kit::tinted("Sends mail without asking", Rail::of(cx).needtx, cx)));
+        if !locked {
+            let (me, host, account, x) = (cx.weak_entity(), host.clone(), account.clone(), x.clone());
+            row = row.action(kit::more(SharedString::from(format!("rule-{}-{i}", account.id)), &project_name(&x), cx, move |menu, _, _| {
+                let (to, a, r) = (me.clone(), account.clone(), x.clone());
+                let (done, h, a2, r2) = (Self::after(me.clone()), host.clone(), account_ref(&account), x.project_id.clone());
+                menu.item(PopupMenuItem::new("Edit access…").on_click(move |_, window, cx| {
+                    let _ = to.update(cx, |this, cx| this.access(&a, Some(&r), window, cx));
+                }))
+                .item(PopupMenuItem::new("Remove").on_click(move |_, window, cx| {
+                    let call = h.api().set_connector_access(SetConnectorAccessRequest { account: a2.clone(), project_ids: vec![r2.clone()], remove: true, ..Default::default() });
+                    let done = done.clone();
+                    kit::go(async move { Ok(call.await?.note) }, window, cx, done);
+                }))
+            }));
+        }
+        row.build(cx)
+    }
+
+    fn account(&self, account: &ConnectorAccount, list: &ListConnectorsResponse, host: &Host, locked: bool, cx: &mut Context<Self>) -> AnyElement {
+        let rail = Rail::of(cx);
+        let broken = !account.broken.is_empty() || !account.connected;
+        let missing = titles(list.connectors.iter().filter(|c| c.provider == account.provider && !account.services.contains(&c.service)));
+        let sign_in = |id: String, cx: &mut Context<Self>| {
+            let (host, account, done) = (host.clone(), account.clone(), Self::after(cx.weak_entity()));
+            kit::button(SharedString::from(id), "Sign in again…", None, cx).on_click(move |_, window, cx| Self::connect(&host, &account.provider, Some(&account), false, window, cx, done.clone()))
+        };
+        let mut head = Row::with(
+            parts::icon(provider_icon(&account.provider), 20.).text_color(if broken { rail.need } else { rail.muted }).into_any_element(),
+            format!("{}: {}", provider_name(&account.provider), account.name),
+        )
+        .line(account.address.clone());
+        if !account.broken.is_empty() {
+            head = head.wrong(format!("Not working: {}", account.broken));
+        } else if !account.connected {
+            head = head.wrong("Signed out");
+        }
+        if !missing.is_empty() && account.connected {
+            head = head.line(format!("Not allowed at the sign-in: {missing}"));
+        }
+        if !locked {
+            if broken {
+                head = head.action(sign_in(format!("signin-{}", account.id), cx));
+            }
+            let of = account.clone();
+            head = head.action(
+                kit::button(SharedString::from(format!("add-{}", account.id)), "Add project…", Some(IconName::Plus), cx)
+                    .on_click(cx.listener(move |this, _, window, cx| this.access(&of, None, window, cx))),
+            );
+            let (host, account, done) = (host.clone(), account.clone(), Self::after(cx.weak_entity()));
+            head = head.action(kit::more(SharedString::from(format!("account-{}", account.id)), &account.name.clone(), cx, move |menu, _, _| {
+                let (h, a, d) = (host.clone(), account.clone(), done.clone());
+                let menu = menu.item(PopupMenuItem::new("Rename…").on_click(move |_, window, cx| Self::rename(&h, &a, window, cx, d.clone())));
+                let (h, a, d) = (host.clone(), account.clone(), done.clone());
+                let menu = menu.item(PopupMenuItem::new("Sign in again…").on_click(move |_, window, cx| Self::connect(&h, &a.provider, Some(&a), false, window, cx, d.clone())));
+                let (h, a, d) = (host.clone(), account.clone(), done.clone());
+                menu.separator().item(PopupMenuItem::new(if account.connected { "Sign out…" } else { "Forget…" }).on_click(move |_, window, cx| Self::leave(&h, &a, window, cx, d.clone())))
+            }));
+        }
+        let rules: Vec<_> = list.access.iter().filter(|x| x.account_id == account.id).collect();
+        let mut rows = vec![head.build(cx)];
+        if rules.is_empty() {
+            rows.push(kit::nothing("No project uses it yet", cx));
+        }
+        rows.extend(rules.into_iter().enumerate().map(|(i, x)| self.rule(i, account, x, host, locked, cx)));
+        kit::group(rows, cx)
+    }
+
+    fn rename(host: &Host, account: &ConnectorAccount, window: &mut Window, cx: &mut App, done: impl Fn(String, &mut Window, &mut App) + 'static) {
+        let (host, of) = (host.clone(), account_ref(account));
+        let form = FormSpec { title: format!("Rename “{}”", account.name), about: "", verb: "Rename", fields: vec![Field::line("name", "Name", account.name.clone())] };
+        let save = move |v: &kit::Values| {
+            if v.text("name").is_empty() {
+                return Err("Enter a name.".into());
+            }
+            let call = host.api().rename_connector_account(RenameConnectorAccountRequest { account: of.clone(), name: v.text("name"), ..Default::default() });
+            kit::sent(async move { call.await.map(|_| String::new()) })
+        };
+        kit::open_form(form, window, cx, save, done);
+    }
+
+    fn leave(host: &Host, account: &ConnectorAccount, window: &mut Window, cx: &mut App, done: impl Fn(String, &mut Window, &mut App) + Clone + 'static) {
+        let (host, of, forget) = (host.clone(), account_ref(account), !account.connected);
+        let (title, what, verb) = if forget {
+            (format!("Forget “{}”?", account.name), "Which projects may use it is forgotten too. One named on no other account then uses those of every other project.", "Forget")
+        } else {
+            (format!("Sign out of “{}”?", account.name), "Agents can no longer use it, on any of your hosts. Projects that use it get an error, never another account.", "Sign out")
+        };
+        kit::confirm(title, what, verb, window, cx, move |window, cx| {
+            let call = host.api().disconnect_connector(DisconnectConnectorRequest { provider: of.clone(), forget, ..Default::default() });
+            kit::go(async move { Ok(call.await?.note) }, window, cx, done.clone());
+        });
+    }
+
+    /// A provider: its accounts, or an offer to connect it.
+    fn provider(&self, provider: &str, list: &ListConnectorsResponse, host: &Host, locked: bool, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let accounts: Vec<_> = list.accounts.iter().filter(|a| a.provider == provider).collect();
+        if !accounts.is_empty() {
+            return accounts.into_iter().map(|a| self.account(a, list, host, locked, cx)).collect();
+        }
+        let mine: Vec<_> = list.connectors.iter().filter(|c| c.provider == provider).collect();
+        // A host older than accounts has one sign-in per provider.
+        let on = mine.iter().any(|c| c.connected);
+        let broken = mine.iter().find(|c| !c.broken.is_empty());
+        let mut row = Row::new(provider_icon(provider), provider_name(provider), cx).line(titles(mine.iter().copied()));
+        if let Some(c) = broken {
+            row = row.wrong(format!("Not working: {}", c.broken));
+        }
+        if !locked {
+            let (h, p, done) = (host.clone(), provider.to_owned(), Self::after(cx.weak_entity()));
+            if !on || broken.is_some() {
+                let done = done.clone();
+                row = row.action(
+                    kit::button(SharedString::from(format!("connect-{provider}")), "Connect…", None, cx).on_click(move |_, window, cx| Self::connect(&h, &p, None, false, window, cx, done.clone())),
+                );
+            }
+            if on {
+                let (h, p) = (host.clone(), provider.to_owned());
+                row = row.action(kit::button(SharedString::from(format!("disconnect-{provider}")), "Disconnect…", None, cx).on_click(move |_, window, cx| {
+                    let (h, provider, done) = (h.clone(), p.clone(), done.clone());
+                    kit::confirm(format!("Disconnect {}?", provider_name(&p)), "Agents can no longer use its services, on any of your hosts.", "Disconnect", window, cx, move |window, cx| {
+                        let call = h.api().disconnect_connector(DisconnectConnectorRequest { provider: provider.clone(), ..Default::default() });
+                        kit::go(async move { Ok(call.await?.note) }, window, cx, done.clone());
+                    });
+                }));
+            }
+        }
+        vec![kit::group(vec![row.build(cx)], cx)]
+    }
+
+    fn add_button(&self, providers: &[String], host: &Host, cx: &mut Context<Self>) -> AnyElement {
+        use gpui_kit::component::menu::DropdownMenu as _;
+        let (host, providers, done) = (host.clone(), providers.to_vec(), Self::after(cx.weak_entity()));
+        kit::button("add-account", "Add account", Some(IconName::Plus), cx)
+            .dropdown_menu(move |menu, _, _| {
+                providers.iter().fold(menu, |menu, provider| {
+                    let (h, p, done) = (host.clone(), provider.clone(), done.clone());
+                    menu.item(PopupMenuItem::new(format!("{}…", provider_name(provider))).on_click(move |_, window, cx| Self::connect(&h, &p, None, true, window, cx, done.clone())))
+                })
+            })
+            .into_any_element()
+    }
+}
+
+impl Render for View {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(body) = unavailable(&self.ctx, cx) {
+            return page(Screen::Services, [], body, cx);
+        }
+        let Some(host) = self.ctx.host.clone() else { return div().into_any_element() };
+        let locked = kit::read_only(&self.ctx);
+        let mut parts: Vec<AnyElement> = Vec::new();
+        if let Some(waiting) = self.waiting.value.as_ref().filter(|w| !w.is_empty()) {
+            let rows = waiting.iter().map(|q| self.request(q, &host, cx)).collect();
+            parts.push(kit::section("Waiting for you", Some(waiting.len()), None, rows, cx));
+        }
+        if !self.list.error.is_empty() {
+            parts.push(kit::problem("again", &self.list.error, cx.listener(|this, _, _, cx| this.load(cx)), cx));
+        }
+        let mut action = None;
+        match &self.list.value {
+            None if self.list.error.is_empty() => parts.push(kit::skeleton(2, cx)),
+            None => {}
+            Some(list) => {
+                let mut providers: Vec<String> = Vec::new();
+                for c in &list.connectors {
+                    if !providers.contains(&c.provider) {
+                        providers.push(c.provider.clone());
+                    }
+                }
+                let signed: Vec<String> = providers.iter().filter(|p| list.accounts.iter().any(|a| a.provider == **p)).cloned().collect();
+                if !locked && !signed.is_empty() {
+                    action = Some(self.add_button(&signed, &host, cx));
+                }
+                let accounts = providers.iter().flat_map(|p| self.provider(p, list, &host, locked, cx)).collect::<Vec<_>>();
+                parts.push(v_flex().w_full().gap(px(12.)).children(accounts).into_any_element());
+                if !list.accounts.is_empty() {
+                    let set = cx.listener(move |_, on: &bool, window, cx| {
+                        let request = SetSettingRequest { key: "connectors.replace_claude".into(), value: Some(json::to_value(&(*on).into())), ..Default::default() };
+                        kit::act(host.api().set_setting(request), window, cx, |this, _, _, cx| this.load(cx));
+                    });
+                    parts.push(
+                        v_flex()
+                            .gap(px(4.))
+                            .child(
+                                Switch::new("replace")
+                                    .label("Use these instead of Claude's own connectors")
+                                    .checked(list.replace_claude)
+                                    .when(locked, |s| gpui_kit::component::Disableable::disabled(s, true))
+                                    .on_change(set),
+                            )
+                            .child(div().text_size(px(13.5)).text_color(Rail::of(cx).muted).child("Claude's own don't wait for your approval. Agents change at their next start."))
+                            .into_any_element(),
+                    );
+                }
+            }
+        }
+        page(Screen::Services, action, kit::column(parts), cx)
+    }
+}
+
+// ── the sign-in ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+type Done = std::rc::Rc<dyn Fn(String, &mut Window, &mut App)>;
+
+/// The sign-in under way in the browser: the host finishes it by itself, or gets the address the browser ended on.
+struct SignIn {
+    host: Host,
+    id: String,
+    url: String,
+    /// The host tells when it is done; an older one is only asked for its accounts.
+    waits: bool,
+    before: Option<usize>,
+    back: Entity<InputState>,
+    busy: bool,
+    /// The address the user gave is being tried: what the question before it still answers is no failure.
+    typed: bool,
+    /// The host gave this sign-in up.
+    failed: bool,
+    error: String,
+    done: Done,
+}
+
+fn working(list: &ListConnectorsResponse) -> usize {
+    list.connectors.iter().filter(|c| c.connected && c.broken.is_empty()).count()
+}
+
+impl SignIn {
+    fn open(host: &Host, login: agent_mesh_client::proto::ConnectConnectorResponse, window: &mut Window, cx: &mut App, done: impl Fn(String, &mut Window, &mut App) + 'static) {
+        if is_web_link(&login.url) {
+            cx.open_url(&login.url);
+        }
+        let host = host.clone();
+        let view = cx.new(|cx| {
+            let back = cx.new(|cx| InputState::new(window, cx).placeholder("http://127.0.0.1:…"));
+            kit::every(window, cx, |this: &Self| Duration::from_secs(if this.waits { 2 } else { 3 }), Self::look);
+            Self { host, id: login.id, url: login.url, waits: login.waits, before: None, back, busy: false, typed: false, failed: false, error: String::new(), done: std::rc::Rc::new(done) }
+        });
+        window.open_dialog(cx, move |dialog, _, _| dialog.title("Finish in the browser").w(px(480.)).child(view.clone()));
+    }
+
+    fn end(&self, note: String, window: &mut Window, cx: &mut Context<Self>) {
+        window.close_dialog(cx);
+        let done = self.done.clone();
+        window.defer(cx, move |window, cx| done(note, window, cx));
+    }
+
+    fn look(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.busy || self.failed {
+            return;
+        }
+        let api = self.host.api().clone();
+        if self.waits {
+            let call = api.finish_connector(FinishConnectorRequest { id: self.id.clone(), ..Default::default() });
+            self.finish(call, false, window, cx);
+            return;
+        }
+        let call = api.list_connectors(ListConnectorsRequest::default());
+        cx.spawn_in(window, async move |this, cx| {
+            let Ok(list) = call.await else { return };
+            let _ = this.update_in(cx, |this, window, cx| {
+                let now = working(&list);
+                if now > *this.before.get_or_insert(now) {
+                    this.end(String::new(), window, cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn finish(&mut self, call: agent_mesh_client::Call<agent_mesh_client::proto::FinishConnectorResponse>, typed: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.busy = true;
+        self.typed |= typed;
+        cx.spawn_in(window, async move |this, cx| {
+            let answer = call.await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                if this.typed && !typed {
+                    if let Ok(r) = answer
+                        && !r.pending
+                    {
+                        this.end(r.note, window, cx);
+                    }
+                    return;
+                }
+                (this.busy, this.typed) = (false, false);
+                match answer {
+                    Ok(r) if r.pending => {}
+                    Ok(r) => this.end(r.note, window, cx),
+                    Err(e) => {
+                        // A sign-in that failed is not asked for again; a host out of reach is.
+                        this.failed = !typed && !matches!(e.code, Code::Unavailable | Code::DeadlineExceeded);
+                        this.error = kit::said(&e.message);
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+}
+
+impl Render for SignIn {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let rail = Rail::of(cx);
+        let url = self.url.clone();
+        v_flex()
+            .w_full()
+            .gap(px(16.))
+            .child(
+                h_flex()
+                    .gap(px(10.))
+                    .items_center()
+                    .when(!self.failed, |el| el.child(Spinner::new().small()))
+                    .child(div().flex_1().child(if self.failed { "The sign-in failed" } else { "Waiting for the sign-in" }))
+                    .when(is_web_link(&url), |el| el.child(kit::button("open-again", "Open again", Some(IconName::ExternalLink), cx).on_click(move |_, _, cx| cx.open_url(&url)))),
+            )
+            .child(
+                v_flex()
+                    .gap(px(6.))
+                    .child(div().text_size(px(14.)).font_weight(FontWeight(620.)).child("Ended on a page that does not load?"))
+                    .child(h_flex().gap(px(8.)).child(div().flex_1().child(Input::new(&self.back).aria_label("Address of the page"))).child(
+                        kit::off(kit::button("finish", "Finish", None, cx), self.typed || self.back.read(cx).value().trim().is_empty()).on_click(cx.listener(|this, _, window, cx| {
+                            let url = this.back.read(cx).value().trim().to_owned();
+                            if !url.is_empty() {
+                                this.error.clear();
+                                let call = this.host.api().finish_connector(FinishConnectorRequest { id: this.id.clone(), url, ..Default::default() });
+                                this.finish(call, true, window, cx);
+                            }
+                        })),
+                    ))
+                    .child(div().text_size(px(13.)).text_color(rail.muted).child("Paste its whole address.")),
+            )
+            .when(!self.error.is_empty(), |el| el.child(div().text_color(rail.needtx).child(self.error.clone())))
+    }
+}

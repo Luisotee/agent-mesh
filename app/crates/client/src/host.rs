@@ -229,7 +229,9 @@ impl Host {
     pub fn lift_hold(&self, hold: &Hold) -> Call<()> {
         let (host, hold) = (self.clone(), hold.clone());
         Call::spawn(self.runtime(), async move {
-            host.api().clear_model_hold(ClearModelHoldRequest { kind: hold.kind, model: hold.model, account: hold.account, ..Default::default() }).await?;
+            // The default account's holds name none, and none named would lift every account's.
+            let account = if hold.account.is_empty() { "default".to_owned() } else { hold.account };
+            host.api().clear_model_hold(ClearModelHoldRequest { kind: hold.kind, model: hold.model, account, ..Default::default() }).await?;
             host.load_usage(false).await
         })
     }

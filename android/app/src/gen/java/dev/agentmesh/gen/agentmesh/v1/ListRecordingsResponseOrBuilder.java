@@ -12,7 +12,7 @@ public interface ListRecordingsResponseOrBuilder extends
 
   /**
    * <pre>
-   * The recordings still being captured, transcribed or failed, newest first.
+   * The recordings still being captured, transcribed or failed (or the finished ones, when `opened`), newest first.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.Recording recordings = 1 [json_name = "recordings"];</code>
@@ -21,7 +21,7 @@ public interface ListRecordingsResponseOrBuilder extends
       getRecordingsList();
   /**
    * <pre>
-   * The recordings still being captured, transcribed or failed, newest first.
+   * The recordings still being captured, transcribed or failed (or the finished ones, when `opened`), newest first.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.Recording recordings = 1 [json_name = "recordings"];</code>
@@ -29,7 +29,7 @@ public interface ListRecordingsResponseOrBuilder extends
   dev.agentmesh.gen.agentmesh.v1.Recording getRecordings(int index);
   /**
    * <pre>
-   * The recordings still being captured, transcribed or failed, newest first.
+   * The recordings still being captured, transcribed or failed (or the finished ones, when `opened`), newest first.
    * </pre>
    *
    * <code>repeated .agentmesh.v1.Recording recordings = 1 [json_name = "recordings"];</code>

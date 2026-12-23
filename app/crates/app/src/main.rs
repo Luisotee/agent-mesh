@@ -15,6 +15,7 @@ mod menu;
 mod model_list;
 mod new_lead;
 mod operator;
+mod pages;
 mod palette;
 mod parts;
 mod picker;
@@ -67,7 +68,7 @@ fn main() {
         gpui_kit::init(cx);
         // Windows drops the notifications of a program without a name.
         cx.set_app_identity(APP_ID, NAME);
-        theme::apply(cx);
+        theme::apply(theme::RAIL, cx);
         let quit = client.clone();
         cx.on_app_quit(move |_| {
             quit.quit();

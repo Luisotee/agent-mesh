@@ -14,16 +14,21 @@
 #   ui.sh log                    the app's and the daemon's output
 #   ui.sh stop
 #
+# AGENT_MESH_UI_PROFILE=release runs a release build (to measure CPU and memory).
 # AGENT_MESH_UI_NAME separates two sessions on one machine. The user's own state is never touched.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 app="$(dirname "$here")"
 root="$(dirname "$app")"
 name="${AGENT_MESH_UI_NAME:-default}"
+profile="${AGENT_MESH_UI_PROFILE:-debug}"
 session="${XDG_CACHE_HOME:-$HOME/.cache}/agent-mesh-app-ui/$name"
 target="${CARGO_TARGET_DIR:-$HOME/.cache/agent-mesh-app-target}"
 container="agent-mesh-ui-$name"
 image="${AGENT_MESH_APP_IMAGE:-agent-mesh-gpui}"
+# The containers share the machine's network, and with it the X servers' sockets: a display of its own for each session.
+display=99
+[ "$name" = default ] || display=$((100 + $(cksum <<<"$name" | cut -d' ' -f1) % 900))
 
 die() { echo "ui.sh: $*" >&2; exit 1; }
 dir() { [ -f "$session" ] || die "not started (ui.sh start)"; cat "$session"; }
@@ -41,7 +46,13 @@ start() {
   size="${1:-1440x900}"
   stop
   # AGENT_MESH_UI_NOBUILD=1 runs the binary that is already built.
-  [ -n "${AGENT_MESH_UI_NOBUILD:-}" ] || "$here/cargo.sh" build --features driver -p agent-mesh-app
+  features=driver
+  flags=()
+  if [ "$profile" = release ]; then
+    features=driver,gpui-kit/driver-in-release
+    flags=(--release)
+  fi
+  [ -n "${AGENT_MESH_UI_NOBUILD:-}" ] || "$here/cargo.sh" build "${flags[@]}" --features "$features" -p agent-mesh-app
   mkdir -p "$(dirname "$session")"
   # A unix socket path holds about 107 bytes, so the state dir is short.
   d="$(mktemp -d /tmp/amui.XXXXXX)"
@@ -52,7 +63,7 @@ start() {
     go build -o "$d/bin/claude" ./internal/testutil/fakeclaude)
   env -i PATH="$d/bin:/usr/bin:/bin" HOME="$d/home" TMPDIR="$d/run" \
     "$d/bin/meshd" --state "$d/state" --cli "claude=$d/bin/claude" \
-    --share "$root/daemon/share" \
+    --share "$root/daemon/share" --agent-env FAKECLAUDE_BOX=1 \
     --relay-url http://127.0.0.1:1 --relay-tcp 127.0.0.1:1 >"$d/meshd.log" 2>&1 &
   echo $! >"$d/meshd.pid"
 
@@ -61,15 +72,15 @@ start() {
   [ -z "${AGENT_MESH_UI_FIRST:-}" ] || fixed=
   cat >"$d/screen.sh" <<EOF
 #!/bin/sh
-export DISPLAY=:99 XDG_RUNTIME_DIR=$d/run
-Xvfb :99 -screen 0 ${size}x24 -nolisten tcp -nolisten local >$d/xvfb.log 2>&1 &
-i=0; while [ ! -e /tmp/.X11-unix/X99 ] && [ \$i -lt 50 ]; do sleep 0.1; i=\$((i+1)); done
+export DISPLAY=:$display XDG_RUNTIME_DIR=$d/run
+Xvfb :$display -screen 0 ${size}x24 -nolisten tcp -nolisten local >$d/xvfb.log 2>&1 &
+i=0; while [ ! -e /tmp/.X11-unix/X$display ] && [ \$i -lt 50 ]; do sleep 0.1; i=\$((i+1)); done
 openbox >$d/openbox.log 2>&1 &
 # A window mapped before the window manager is ready can stay unmapped.
 i=0; while ! xdotool getactivewindow >/dev/null 2>&1 && [ \$i -lt 20 ]; do sleep 0.1; i=\$((i+1)); done
 exec dbus-run-session -- env GPUI_KIT_DRIVER=socket:$d/driver.sock GPUI_KIT_DRIVER_SIZE=$size \
   GPUI_KIT_DRIVER_FOREGROUND=1 $fixed AGENT_MESH_APP_DATA=$d/home/app \
-  $target/debug/agent-mesh-app >$d/app.log 2>&1
+  $target/$profile/agent-mesh-app >$d/app.log 2>&1
 EOF
   chmod +x "$d/screen.sh"
   # A debug build reads GPUI Kit's icons from the cargo registry, so the container needs it.
@@ -111,7 +122,7 @@ sys.exit(1 if failed else 0)
 shot() {
   d="$(dir)"
   [ -n "${1:-}" ] || die "shot FILE.png"
-  docker exec -e DISPLAY=:99 "$container" import -window root "$d/shot.png"
+  docker exec -e "DISPLAY=:$display" "$container" import -window root "$d/shot.png"
   cp "$d/shot.png" "$1"
 }
 

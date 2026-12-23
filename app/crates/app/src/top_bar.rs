@@ -1,20 +1,22 @@
 //! The title bar: the app, every account's usage, and the screens that are not a project.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{Disableable as _, TitleBar, h_flex};
+use gpui_kit::component::{TitleBar, h_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use crate::pages::Screen;
 use crate::parts;
-use crate::shell::Shell;
+use crate::shell::{Page, Shell};
 use crate::theme::Rail;
 
-/// The screens the bar leads to. Their places are here; they are built after the main window.
-const TOOLS: [(&str, IconName, &str); 4] =
-    [("record", IconName::AudioLines, "Record"), ("notifications", IconName::Bell, "Notifications"), ("hosts", IconName::Server, "Hosts"), ("settings", IconName::Settings, "Settings")];
+/// The screens the bar leads to; the side pane lists the others once one is open.
+const TOOLS: [Screen; 4] = [Screen::Recording, Screen::Activity, Screen::Hosts, Screen::Settings];
 
 impl Shell {
     pub(crate) fn render_top_bar(&self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let rail = Rail::of(cx);
+        let waiting = self.entries().iter().map(|e| e.needs).sum::<usize>();
         TitleBar::new().h(px(50.)).pl(px(16.)).border_b_0().child(
             h_flex()
                 .size_full()
@@ -23,6 +25,8 @@ impl Shell {
                 .child(parts::icon(IconName::Waypoints, 20.).text_color(rail.fg))
                 .child(div().ml(px(8.)).font_weight(FontWeight::BOLD).child("agent-mesh"))
                 .child(div().flex_1().min_w_0().flex().justify_center().overflow_hidden().child(self.render_limits(cx)))
+                .child(self.recording.clone())
+                .children(self.render_update(cx))
                 .child(
                     parts::plain("search", 10., None, cx)
                         .on_click(cx.listener(|this, _, window, cx| this.open_palette(window, cx)))
@@ -31,11 +35,16 @@ impl Shell {
                         .size(px(34.))
                         .child(parts::icon(IconName::Search, 18.).text_color(rail.muted)),
                 )
-                .children(
-                    TOOLS.map(|(id, icon, name)| {
-                        parts::plain(id, 10., None, cx).accessibility_label(name).tooltip(name).disabled(true).size(px(34.)).child(parts::icon(icon, 18.).text_color(rail.muted))
-                    }),
-                ),
+                .children(TOOLS.map(|screen| {
+                    let on = self.nav.page == Page::Screen(screen);
+                    parts::plain(screen.id(), 10., on.then_some(rail.soft), cx)
+                        .accessibility_label(screen.name())
+                        .tooltip(screen.name())
+                        .size(px(34.))
+                        .on_click(cx.listener(move |this, _, window, cx| this.open_screen(screen, window, cx)))
+                        .child(parts::icon(screen.icon(), 18.).text_color(if on { rail.fg } else { rail.muted }))
+                        .when(screen == Screen::Activity && waiting > 0, |b| b.child(div().absolute().top(px(3.)).right(px(3.)).size(px(8.)).rounded_full().bg(rail.need)))
+                })),
         )
     }
 }

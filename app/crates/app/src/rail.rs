@@ -1,6 +1,7 @@
 //! The rail: the Operator pinned on top, then every project that has something running, then the
 //! way to the quiet ones.
 
+use agent_mesh_client::lists::Bucket;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -21,6 +22,7 @@ impl Shell {
         let rail = Rail::of(cx);
         let entries = self.entries();
         let operator_open = self.nav.page == Page::Operator;
+        let app_screen = matches!(self.nav.page, Page::Screen(s) if !s.of_project());
         let state = self.state();
         let setup = state.lists.setup.as_ref().and_then(|l| l.agent.as_ref());
         let status = setup.map(|a| look::status(a, state.lists.agents.get(&a.id).map(AsRef::as_ref), true));
@@ -36,11 +38,7 @@ impl Shell {
                     .items_center()
                     .gap(px(4.))
                     .py(px(8.))
-                    .child(
-                        Avatar::new("operator", 56., IconName::Waypoints, rail.fg, rail.bg)
-                            .badge(status.as_ref().map_or(parts::Badge::None, |s| s.badge))
-                            .working(status.as_ref().is_some_and(|s| s.working)),
-                    )
+                    .child(Avatar::new(56., IconName::Waypoints, rail.fg, rail.bg).badge(status.as_ref().map_or(parts::Badge::None, |s| s.badge)).working(status.as_ref().is_some_and(|s| s.working)))
                     .child(caption("Operator", if operator_open { rail.fg } else { rail.muted }, 650.)),
             );
 
@@ -58,9 +56,18 @@ impl Shell {
             .child(div().h(px(1.)).flex_none().mx(px(22.)).mt(px(5.)).mb(px(6.)).bg(rail.line))
             .children(entries.iter().filter(|e| !e.is_quiet()).map(|e| {
                 let tone = self.tone_of(e);
-                let on = !operator_open && !self.nav.all_projects && open == Some(e.key.as_str());
-                let working = e.leads.iter().any(|l| l.agents().any(|a| e.lists.agents.get(&a.id).is_some_and(|v| v.bucket == agent_mesh_client::lists::Bucket::Working)));
-                let resting = e.leads.iter().any(|l| l.agent.as_ref().is_some_and(|a| e.lists.agents.get(&a.id).is_some_and(|v| v.bucket == agent_mesh_client::lists::Bucket::Idle)));
+                let on = !operator_open && !app_screen && !self.nav.all_projects && open == Some(e.key.as_str());
+                let is = |a: &str, bucket| e.lists.agents.get(a).is_some_and(|v| v.bucket == bucket);
+                let working = e.leads.iter().any(|l| l.agents().any(|a| is(&a.id, Bucket::Working)));
+                let lead_is = |bucket| e.leads.iter().any(|l| l.agent.as_ref().is_some_and(|a| is(&a.id, bucket)));
+                // Idle when a lead wants a prompt or a retiring; a clock when the project only waits for a time.
+                let state = if lead_is(Bucket::Idle) {
+                    parts::Badge::Idle
+                } else if !working && lead_is(Bucket::Later) {
+                    parts::Badge::Later
+                } else {
+                    parts::Badge::None
+                };
                 let key = e.key.clone();
                 let name = SharedString::from(e.name.to_owned());
                 parts::plain(SharedString::from(format!("rail-{}", e.key)), 18., on.then_some(tone.tint), cx)
@@ -75,9 +82,15 @@ impl Shell {
                             .pt(px(11.))
                             .pb(px(8.))
                             .child(
-                                div().relative().child(parts::tile(52., look::project_icon(e.name), tone.color, e.needs, resting, cx)).when(working, |el| {
-                                    el.child(div().absolute().top(px(-4.)).left(px(-4.)).child(parts::square_spinner(SharedString::from(format!("spin-{}", e.key)), 60., rail.fg)))
-                                }),
+                                // The ring is a circle round the square tile, wide enough to clear its corners, and under its badges.
+                                div().relative().when(working, |el| el.child(div().absolute().top(px(-7.)).left(px(-7.)).child(parts::spinner(66., rail.fg)))).child(parts::tile(
+                                    52.,
+                                    look::project_icon(e.name),
+                                    tone.color,
+                                    e.needs,
+                                    state,
+                                    cx,
+                                )),
                             )
                             .child(caption(name, if on { tone.color } else { rail.muted }, if on { 700. } else { 600. })),
                     )

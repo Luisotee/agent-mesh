@@ -1,0 +1,590 @@
+//! The host's settings, made from its schema: groups beside their rows, a search over all of them, the themes, the
+//! shortcuts this app has, and the local models (who comes first on them, who uses them now).
+
+use std::collections::HashSet;
+use std::sync::Arc;
+
+use agent_mesh_client::json::to_value;
+use agent_mesh_client::models::cli_name;
+use agent_mesh_client::proto::{LocalEngine, LocalEngineState, ResetSettingRequest, SetSettingRequest, Setting};
+use agent_mesh_client::settings::{Control, PER_PROJECT, from_text, label, sections, to_text, value};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_kit::component::switch::Switch;
+use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use serde_json::{Value, json};
+
+use super::kit::{self, Field, FormSpec, Row};
+use super::{Ctx, Screen, empty, loading, page, unavailable};
+use crate::palette::{Recorder, shortcut_supported};
+use crate::parts;
+use crate::theme::{self, Rail};
+
+/// Of parts this app doesn't have (a live dock, a tray).
+const NOT_HERE: [&str; 2] = ["app.dock.new_agents", "app.tray.close_to_tray"];
+/// The entry beside the schema's groups.
+const LOCAL: &str = "Local models";
+
+/// The settings that are one CLI's copy of another end in its id.
+const CLI_IDS: [&str; 8] = ["claude", "agy", "opencode", "opencode-go", "copilot", "codex", "cursor", "grok"];
+/// The small groups a long section is cut into, by the start of the key; what none of them takes comes first.
+const TOPICS: [(&str, &[&str]); 9] = [
+    ("Leads and runs", &["leads.", "mode.", "pace.", "titles.", "idle_retire", "restart."]),
+    ("CLIs", &["agents.", "launch.", "canary."]),
+    ("CLIs by role", &["roles."]),
+    ("Local engines", &["local."]),
+    ("Knowledge", &["knowledge."]),
+    ("Web chat apps", &["webapps."]),
+    ("Quota", &["quota_", "usage."]),
+    ("At a limit", &["limits.", "accounts."]),
+    ("This computer", &["min_free_mb", "caps.", "housekeeping.", "memory_", "worker_"]),
+];
+
+/// One line of a group: a setting, or one and its copies for each CLI.
+struct Item {
+    key: String,
+    head: Option<Arc<Setting>>,
+    clis: Vec<(&'static str, Arc<Setting>)>,
+}
+
+fn items<'a>(rows: impl Iterator<Item = &'a Arc<Setting>>) -> Vec<Item> {
+    let mut items: Vec<Item> = Vec::new();
+    for s in rows {
+        let member = s.key.rsplit_once('.').and_then(|(of, last)| CLI_IDS.iter().find(|c| **c == last).map(|c| (of, *c)));
+        let key = member.map_or(s.key.as_str(), |(of, _)| of);
+        let at = items.iter().position(|i| i.key == key).unwrap_or_else(|| {
+            items.push(Item { key: key.to_owned(), head: None, clis: Vec::new() });
+            items.len() - 1
+        });
+        match member {
+            Some((_, cli)) => items[at].clis.push((cli, Arc::clone(s))),
+            None => items[at].head = Some(Arc::clone(s)),
+        }
+    }
+    items
+}
+
+/// A copy's name without the CLI in it: “Stop starting Claude agents at 5h quota”, “Launch arguments, claude”.
+fn without_cli(name: &str, cli: &str) -> String {
+    let shown = cli_name(cli);
+    [format!(", {cli}"), format!("on {shown} "), format!("on {cli} "), format!("{shown} "), format!("{cli} ")]
+        .iter()
+        .find(|part| name.contains(part.as_str()))
+        .map_or_else(|| name.to_owned(), |part| name.replacen(part.as_str(), "", 1))
+}
+
+pub struct View {
+    ctx: Ctx,
+    search: Entity<InputState>,
+    group: String,
+    /// The folds that are open.
+    open: HashSet<String>,
+    /// The shortcut waiting for its keys.
+    recording: Option<String>,
+    focus: FocusHandle,
+    _typed: Subscription,
+}
+
+impl View {
+    pub fn new(ctx: Ctx, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        ctx.follow(cx);
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search settings"));
+        let typed = cx.subscribe(&search, |_, _, event, cx| {
+            if let InputEvent::Change = event {
+                cx.notify();
+            }
+        });
+        let group = ctx.section.clone().unwrap_or_default();
+        Self { ctx, search, group, open: HashSet::new(), recording: None, focus: cx.focus_handle(), _typed: typed }
+    }
+
+    fn set(&self, key: &str, v: &Value, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(host) = &self.ctx.host else { return };
+        let call = host.api().set_setting(SetSettingRequest { key: key.to_owned(), value: Some(to_value(v)), ..Default::default() });
+        kit::act(call, window, cx, |_, _, _, _| {});
+    }
+
+    fn reset(&self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(host) = &self.ctx.host else { return };
+        let call = host.api().reset_setting(ResetSettingRequest { key: key.to_owned(), ..Default::default() });
+        kit::act(call, window, cx, |_, _, _, _| {});
+    }
+
+    /// A field's value in a dialog, for what a row can't edit in place.
+    fn edit(&self, s: Arc<Setting>, control: Control, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(host) = self.ctx.host.clone() else { return };
+        let text = to_text(&control, &value(&s));
+        let field = match control {
+            Control::Lines => Field::text("value", "One on each line, the first one first", 6, text),
+            Control::Json => Field::text("value", "JSON", 8, text),
+            _ => Field::line("value", "Value", text),
+        };
+        let about = Field::note(s.schema.as_ref().map(|x| x.summary.clone()).unwrap_or_default());
+        let form = FormSpec { title: label(&s).to_owned(), about: "", verb: "Save", fields: vec![field, about] };
+        let save = move |v: &kit::Values| {
+            let value = from_text(&s, &control, v.raw("value"))?;
+            kit::sent(host.api().set_setting(SetSettingRequest { key: s.key.clone(), value: Some(to_value(&value)), ..Default::default() }))
+        };
+        kit::open_form(form, window, cx, save, |_, _, _| {});
+    }
+
+    fn control(&self, s: &Arc<Setting>, cx: &mut Context<Self>) -> AnyElement {
+        let rail = Rail::of(cx);
+        let control = Control::of(s);
+        let now = value(s);
+        let key = s.key.clone();
+        let name = label(s).to_owned();
+        match &control {
+            Control::Switch => Switch::new(SharedString::from(format!("switch-{key}")))
+                .accessibility_label(name)
+                .checked(now.as_bool().unwrap_or_default())
+                .on_click(cx.listener(move |this, on: &bool, window, cx| this.set(&key, &json!(on), window, cx)))
+                .into_any_element(),
+            Control::Select(choices) => {
+                let (choices, at, me) = (choices.clone(), to_text(&control, &now), cx.entity());
+                let shown = if at.is_empty() { "Default".to_owned() } else { at.clone() };
+                kit::button(SharedString::from(format!("select-{key}")), shown, None, cx)
+                    .accessibility_label(SharedString::from(name))
+                    .dropdown_menu(move |mut menu, _, _| {
+                        for choice in &choices {
+                            let (me, key, choice) = (me.clone(), key.clone(), choice.clone());
+                            let text = if choice.is_empty() { "Default".to_owned() } else { choice.clone() };
+                            menu = menu.item(PopupMenuItem::new(text).checked(choice == at).on_click(move |_, window, cx| {
+                                me.update(cx, |this, cx| this.set(&key, &json!(choice), window, cx));
+                            }));
+                        }
+                        menu
+                    })
+                    .into_any_element()
+            }
+            Control::Many(choices) => {
+                let on: Vec<String> = now.as_array().into_iter().flatten().filter_map(|v| v.as_str().map(str::to_owned)).collect();
+                let buttons = choices.iter().map(|choice| {
+                    let has = on.contains(choice);
+                    let next: Vec<String> = if has { on.iter().filter(|c| *c != choice).cloned().collect() } else { on.iter().cloned().chain([choice.clone()]).collect() };
+                    let key = key.clone();
+                    parts::plain(SharedString::from(format!("many-{key}-{choice}")), 8., Some(if has { rail.accent } else { rail.soft }), cx)
+                        .accessibility_label(SharedString::from(format!("{name}: {choice}")))
+                        .on_click(cx.listener(move |this, _, window, cx| this.set(&key, &json!(next), window, cx)))
+                        .child(div().px(px(10.)).py(px(4.)).text_size(px(13.5)).text_color(if has { rail.bg } else { rail.fg }).child(choice.clone()))
+                });
+                h_flex().max_w(px(340.)).flex_wrap().justify_end().gap(px(4.)).children(buttons).into_any_element()
+            }
+            Control::Shortcut { .. } => {
+                let recording = self.recording.as_deref() == Some(key.as_str());
+                let chord = to_text(&control, &now);
+                let shown = match (recording, chord.is_empty()) {
+                    (true, _) => "Press keys…".to_owned(),
+                    (false, true) => "None".to_owned(),
+                    (false, false) => chord,
+                };
+                kit::button(SharedString::from(format!("keys-{key}")), shown, None, cx)
+                    .accessibility_label(SharedString::from(format!("{name}: change shortcut")))
+                    .when(recording, |b| b.bg(rail.sel))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.recording = Some(key.clone());
+                        this.focus.focus(window, cx);
+                        cx.set_global(Recorder(Some(this.focus.clone())));
+                        cx.notify();
+                    }))
+                    .into_any_element()
+            }
+            _ => {
+                let shown = match (&control, &now) {
+                    (Control::Lines, Value::Array(list)) if list.is_empty() => "None".to_owned(),
+                    (Control::Lines, Value::Array(list)) => format!("{} set", list.len()),
+                    (Control::Json, _) => "Edit".to_owned(),
+                    _ => Some(to_text(&control, &now)).filter(|t| !t.is_empty()).map_or_else(|| "Not set".to_owned(), |t| t.chars().take(28).collect()),
+                };
+                let s = s.clone();
+                kit::button(SharedString::from(format!("edit-{key}")), shown, Some(IconName::Pencil), cx)
+                    .accessibility_label(SharedString::from(format!("Edit {name}")))
+                    .on_click(cx.listener(move |this, _, window, cx| this.edit(s.clone(), control.clone(), window, cx)))
+                    .into_any_element()
+            }
+        }
+    }
+
+    fn row(&self, s: &Arc<Setting>, cx: &mut Context<Self>) -> AnyElement {
+        self.line(s, label(s).to_owned(), None, cx)
+    }
+
+    /// A setting's row under `name`; `more` sits before its control.
+    fn line(&self, s: &Arc<Setting>, name: String, more: Option<AnyElement>, cx: &mut Context<Self>) -> AnyElement {
+        let rail = Rail::of(cx);
+        let key = s.key.clone();
+        let summary = s.schema.as_ref().map(|x| x.summary.clone()).unwrap_or_default();
+        let control = self.control(s, cx);
+        // A list or JSON the user wrote is gone for good once reset.
+        let written = matches!(Control::of(s), Control::Lines | Control::Json);
+        let asked = name.clone();
+        h_flex()
+            .w_full()
+            .min_h(px(52.))
+            // A control too wide for the name beside it goes under it.
+            .flex_wrap()
+            .items_center()
+            .gap(px(10.))
+            .pl(px(16.))
+            .pr(px(12.))
+            .py(px(8.))
+            .child(h_flex().flex_1().min_w(px(220.)).items_center().gap(px(6.)).child(div().min_w_0().child(name.clone())).when(!summary.is_empty(), |el| {
+                el.child(
+                    parts::plain(SharedString::from(format!("about-{key}")), 8., None, cx)
+                        .flex_none()
+                        .accessibility_label(SharedString::from(format!("About {name}")))
+                        .tooltip(SharedString::from(summary))
+                        .size(px(24.))
+                        .child(parts::icon(IconName::Info, 14.).text_color(rail.muted)),
+                )
+            }))
+            .when(s.is_set, |el| {
+                el.child(kit::icon_button(SharedString::from(format!("reset-{key}")), IconName::Undo2, format!("Reset {name}"), cx).on_click(cx.listener(move |this, _, window, cx| {
+                    if !written {
+                        return this.reset(&key, window, cx);
+                    }
+                    let (me, key) = (cx.entity(), key.clone());
+                    kit::confirm(format!("Reset {asked}?"), "What you set is discarded.", "Reset", window, cx, move |window, cx| {
+                        me.update(cx, |this, cx| this.reset(&key, window, cx));
+                    });
+                })))
+            })
+            .children(more)
+            .child(div().flex_none().ml_auto().child(control))
+            .into_any_element()
+    }
+
+    /// The rows of one item: the setting, then its copy for each CLI when opened.
+    fn item(&self, item: Item, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        if item.clis.is_empty() || (item.head.is_none() && item.clis.len() == 1) {
+            return item.head.iter().chain(item.clis.iter().map(|(_, s)| s)).map(|s| self.row(s, cx)).collect();
+        }
+        let open = self.open.contains(&item.key);
+        let name = item.head.as_ref().map_or_else(|| item.clis.first().map(|(cli, s)| without_cli(label(s), cli)).unwrap_or_default(), |s| label(s).to_owned());
+        let key = item.key.clone();
+        let toggle = kit::button(SharedString::from(format!("per-{key}")), "Per CLI", Some(if open { IconName::ChevronDown } else { IconName::ChevronRight }), cx)
+            .accessibility_label(SharedString::from(format!("{name}, per CLI")))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if !this.open.remove(&key) {
+                    this.open.insert(key.clone());
+                }
+                cx.notify();
+            }))
+            .into_any_element();
+        let head = match &item.head {
+            Some(s) => self.line(s, name, Some(toggle), cx),
+            None => h_flex().w_full().min_h(px(52.)).items_center().pl(px(16.)).pr(px(12.)).child(div().flex_1().min_w_0().truncate().child(name)).child(toggle).into_any_element(),
+        };
+        let copies = if open { item.clis } else { Vec::new() };
+        std::iter::once(head).chain(copies.iter().map(|(cli, s)| div().pl(px(22.)).child(self.line(s, cli_name(cli).to_owned(), None, cx)).into_any_element())).collect()
+    }
+
+    /// A section's everyday rows, cut into its small groups.
+    fn topics(&self, name: &str, shown: &[Arc<Setting>], extra: Option<AnyElement>, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let topic = |key: &str| TOPICS.iter().position(|(_, starts)| starts.iter().any(|p| key.starts_with(p) || p.strip_suffix('.') == Some(key)));
+        let listed = shown.iter().filter(|s| s.key != "app.theme" && !PER_PROJECT.contains(&s.key.as_str()));
+        let mut groups: Vec<(Option<usize>, Vec<Item>)> = Vec::new();
+        for item in items(listed) {
+            let at = topic(&item.key);
+            match groups.iter_mut().find(|g| g.0 == at) {
+                Some(group) => group.1.push(item),
+                None => groups.push((at, vec![item])),
+            }
+        }
+        groups.sort_by_key(|g| g.0);
+        if extra.is_some() && !groups.iter().any(|g| g.0.is_none()) {
+            groups.insert(0, (None, Vec::new()));
+        }
+        let mut extra = extra;
+        groups
+            .into_iter()
+            .map(|(at, items)| {
+                let mut rows: Vec<AnyElement> = items.into_iter().flat_map(|i| self.item(i, cx)).collect();
+                if at.is_none() {
+                    rows.extend(extra.take());
+                }
+                kit::section(at.map_or(name, |at| TOPICS[at].0), None, None, rows, cx)
+            })
+            .collect()
+    }
+
+    /// Rows that open on request: a CLI's, or the tuning most people never touch.
+    fn fold(&mut self, id: String, name: &str, rows: &[Arc<Setting>], cx: &mut Context<Self>) -> AnyElement {
+        let rail = Rail::of(cx);
+        let open = self.open.contains(&id);
+        let head = parts::plain(SharedString::from(format!("fold-{id}")), 9., None, cx)
+            .accessibility_label(SharedString::from(format!("{name}, {} settings", rows.len())))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if !this.open.remove(&id) {
+                    this.open.insert(id.clone());
+                }
+                cx.notify();
+            }))
+            .child(
+                h_flex()
+                    .gap(px(8.))
+                    .px(px(6.))
+                    .py(px(5.))
+                    .items_center()
+                    .child(parts::icon(if open { IconName::ChevronDown } else { IconName::ChevronRight }, 16.).text_color(rail.muted))
+                    .child(div().font_weight(FontWeight(650.)).child(name.to_owned()))
+                    .child(div().text_color(rail.muted).child(rows.len().to_string())),
+            );
+        let list: Vec<AnyElement> = if open { rows.iter().map(|s| self.row(s, cx)).collect() } else { Vec::new() };
+        v_flex().w_full().gap(px(8.)).items_start().child(head).when(open, |el| el.child(kit::group(list, cx))).into_any_element()
+    }
+
+    fn themes(&self, s: &Arc<Setting>, cx: &mut Context<Self>) -> AnyElement {
+        let rail = Rail::of(cx);
+        let at = if s.is_set { value(s).as_str().unwrap_or_default().to_owned() } else { theme::RAIL.to_owned() };
+        let shared = theme::shared();
+        let dots = |colors: [Hsla; 3]| h_flex().gap(px(3.)).children(colors.map(|c| div().size(px(12.)).rounded_full().bg(c)));
+        let card = |name: String, back: Hsla, fore: Hsla, colors: [Hsla; 3], cx: &mut Context<Self>| {
+            let on = name == at;
+            let pick = name.clone();
+            parts::plain(SharedString::from(format!("theme-{name}")), 12., Some(back), cx)
+                .accessibility_label(SharedString::from(format!("Theme {name}{}", if on { ", selected" } else { "" })))
+                .border_2()
+                .border_color(if on { rail.fg } else { rail.line })
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    if pick == theme::RAIL {
+                        this.reset("app.theme", window, cx);
+                    } else {
+                        this.set("app.theme", &json!(pick), window, cx);
+                    }
+                }))
+                .child(v_flex().w(px(132.)).gap(px(8.)).p(px(10.)).items_start().child(dots(colors)).child(div().text_size(px(13.5)).text_color(fore).child(name)))
+        };
+        let mut cards = vec![card(theme::RAIL.to_owned(), rgb(0x19181d).into(), rgb(0xfbf9ff).into(), [rgb(0xb99bff).into(), rgb(0x54dcc4).into(), rgb(0xffc93d).into()], cx)];
+        for t in &shared {
+            cards.push(card(t.name.clone(), t.color("background"), t.color("foreground"), [t.color("primary"), t.color("hue-4"), t.color("state-needs")], cx));
+        }
+        v_flex().w_full().gap(px(10.)).child(kit::heading("Theme", None, cx)).child(h_flex().flex_wrap().gap(px(10.)).children(cards)).into_any_element()
+    }
+
+    /// Where the lists kept per project are set.
+    fn per_project(&self, cx: &mut Context<Self>) -> AnyElement {
+        let has = self.ctx.project.is_some();
+        let open = kit::button("per-project", "Project settings", Some(IconName::SlidersHorizontal), cx).on_click(cx.listener(|this, _, window, cx| {
+            let shell = this.ctx.shell.clone();
+            window.defer(cx, move |window, cx| {
+                let _ = shell.update(cx, |shell, cx| shell.open_screen(Screen::ProjectSettings, window, cx));
+            });
+        }));
+        Row::new(IconName::FolderCog, "Merges, plan approval and free models", cx).line(if has { "Set for each project" } else { "Open a project to set them" }).action(kit::off(open, !has)).build(cx)
+    }
+
+    fn engine(&self, e: &LocalEngine, off: &[String], cx: &mut Context<Self>) -> AnyElement {
+        let rail = Rail::of(cx);
+        let found = e.state() == LocalEngineState::Found;
+        let state = e.state().as_str_name().trim_start_matches("LOCAL_ENGINE_STATE_").to_lowercase();
+        let mut row = Row::new(IconName::House, e.name.clone(), cx).chip(kit::tinted(state, if e.state() == LocalEngineState::Down { rail.needtx } else { rail.muted }, cx));
+        if e.slots > 0 {
+            row = row.chip(kit::chip(format!("{} of {} agents", e.busy, e.slots), cx));
+        }
+        row = row.line(e.models.iter().map(|m| m.id.as_str()).collect::<Vec<_>>().join(", "));
+        for hold in &e.holds {
+            row = row.line(format!("In use: {}{}", hold.holder, if hold.why.is_empty() { String::new() } else { format!(", {}", hold.why) }));
+        }
+        if !e.kept_for.is_empty() {
+            row = row.line(format!("Others wait for {}", e.kept_for));
+        }
+        if e.state() == LocalEngineState::Down {
+            row = row.wrong(e.reason.clone());
+        } else if e.state() != LocalEngineState::Up {
+            row = row.line(e.reason.clone());
+        }
+        if found {
+            let (name, url) = (e.name.clone(), e.url.clone());
+            let add = kit::button(SharedString::from(format!("add-{name}")), "Add", Some(IconName::Plus), cx).on_click(cx.listener(move |this, _, window, cx| {
+                let mut engines = this.ctx.state().settings.get("local.engines").map(|s| value(s)).and_then(|v| v.as_object().cloned()).unwrap_or_default();
+                engines.insert(name.clone(), json!({ "url": url }));
+                this.set("local.engines", &Value::Object(engines), window, cx);
+            }));
+            return row.action(add).build(cx);
+        }
+        let (name, off) = (e.name.clone(), off.to_vec());
+        let on = !off.contains(&name);
+        let switch = Switch::new(SharedString::from(format!("engine-{name}"))).accessibility_label(SharedString::from(format!("{name} on"))).checked(on).on_click(cx.listener(
+            move |this, on: &bool, window, cx| {
+                let mut next: Vec<String> = off.iter().filter(|n| **n != name).cloned().collect();
+                if !on {
+                    next.push(name.clone());
+                }
+                this.set("local.off", &json!(next), window, cx);
+            },
+        ));
+        row.action(switch).build(cx)
+    }
+
+    /// Who comes first on the engines: moved with the arrows, by mouse or keyboard.
+    fn order(&self, cx: &mut Context<Self>) -> AnyElement {
+        let state = self.ctx.state();
+        let strings = |key: &str| -> Vec<String> {
+            state.settings.get(key).map(|s| value(s)).and_then(|v| v.as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect())).unwrap_or_default()
+        };
+        let order = strings("local.order");
+        let rows: Vec<AnyElement> = order
+            .iter()
+            .enumerate()
+            .map(|(i, name)| {
+                let moved = |to: usize| {
+                    let mut next = order.clone();
+                    next.swap(i, to);
+                    next
+                };
+                let mut row = Row::new(IconName::Folder, name.clone(), cx).chip(kit::chip(format!("{}", i + 1), cx));
+                for (at, icon, word, can) in [(i.saturating_sub(1), IconName::ArrowUp, "up", i > 0), (i + 1, IconName::ArrowDown, "down", i + 1 < order.len())] {
+                    let next = if can { moved(at) } else { order.clone() };
+                    let button = kit::icon_button(SharedString::from(format!("{word}-{name}")), icon, format!("Move {name} {word}"), cx)
+                        .on_click(cx.listener(move |this, _, window, cx| this.set("local.order", &json!(next), window, cx)));
+                    row = row.action(kit::off(button, !can));
+                }
+                let rest: Vec<String> = order.iter().filter(|n| *n != name).cloned().collect();
+                row.action(
+                    kit::icon_button(SharedString::from(format!("drop-{name}")), IconName::X, format!("Take {name} out of the order"), cx)
+                        .on_click(cx.listener(move |this, _, window, cx| this.set("local.order", &json!(rest), window, cx))),
+                )
+                .build(cx)
+            })
+            .collect();
+        let mut names: Vec<String> = state.lists.groups.iter().map(|g| g.name.clone()).chain(state.lists.projects.iter().map(|p| p.name.clone())).collect();
+        names.retain(|n| !order.contains(n));
+        let me = cx.entity();
+        let add = kit::off(kit::button("order-add", "Add", Some(IconName::Plus), cx), names.is_empty())
+            .dropdown_menu(move |mut menu, _, _| {
+                for name in &names {
+                    let (me, name, order) = (me.clone(), name.clone(), order.clone());
+                    menu = menu.item(PopupMenuItem::new(name.clone()).on_click(move |_, window, cx| {
+                        let next: Vec<String> = order.iter().cloned().chain([name.clone()]).collect();
+                        me.update(cx, |this, cx| this.set("local.order", &json!(next), window, cx));
+                    }));
+                }
+                menu
+            })
+            .into_any_element();
+        let rows = if rows.is_empty() { vec![kit::nothing("No order: whoever asks first", cx)] } else { rows };
+        kit::section("First on local models", None, Some(add), rows, cx)
+    }
+
+    fn local(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let state = self.ctx.state();
+        let off: Vec<String> =
+            state.settings.get("local.off").map(|s| value(s)).and_then(|v| v.as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect())).unwrap_or_default();
+        let engines: Vec<AnyElement> = state.daemon.iter().flat_map(|d| &d.local_engines).map(|e| self.engine(e, &off, cx)).collect();
+        let engines = if engines.is_empty() { vec![kit::nothing("No engine found on this host", cx)] } else { engines };
+        vec![kit::section("Engines", None, None, engines, cx), self.order(cx)]
+    }
+
+    fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(key) = self.recording.clone() else { return };
+        // The focus moved on (to the search, say): that typing is not the shortcut.
+        if !self.focus.is_focused(window) {
+            self.recording = None;
+            cx.set_global(Recorder(None));
+            cx.notify();
+            return;
+        }
+        cx.stop_propagation();
+        let stroke = &event.keystroke;
+        let bare = self.ctx.state().settings.get(&key).is_some_and(|s| Control::of(s) == Control::Shortcut { bare: true });
+        let held = stroke.modifiers.control || stroke.modifiers.alt || stroke.modifiers.platform;
+        match stroke.key.as_str() {
+            "escape" if !held && !bare => {}
+            "backspace" | "delete" if !held => self.set(&key, &json!(""), window, cx),
+            "shift" | "control" | "alt" | "platform" | "function" => return,
+            _ => self.set(&key, &json!(crate::palette::chord_of(stroke)), window, cx),
+        }
+        self.recording = None;
+        cx.set_global(Recorder(None));
+        cx.notify();
+    }
+}
+
+impl Render for View {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(body) = unavailable(&self.ctx, cx) {
+            return page(Screen::Settings, [], body, cx);
+        }
+        let state = self.ctx.state();
+        if state.settings.is_empty() {
+            let body = if state.synced { empty(IconName::Settings, "This host has no settings", cx).into_any_element() } else { loading() };
+            return page(Screen::Settings, [], body, cx);
+        }
+        let rail = Rail::of(cx);
+        let search = self.search.read(cx).value().trim().to_owned();
+        let listed = state.settings.values().filter(|s| {
+            !NOT_HERE.contains(&s.key.as_str())
+                && s.key != "local.order"
+                && s.key != "local.off"
+                && (!s.key.starts_with("app.keys.") && !s.key.starts_with("app.chat_keys.") || shortcut_supported(&s.key))
+        });
+        let found = sections(listed, &search, false);
+        let searching = !search.is_empty();
+        let at = if self.group == LOCAL || found.iter().any(|s| s.name == self.group) { self.group.clone() } else { found.first().map(|s| s.name.to_owned()).unwrap_or_default() };
+        let names = found.iter().map(|s| (s.name.to_owned(), s.count)).chain((!searching).then(|| (LOCAL.to_owned(), 0)));
+        let entries: Vec<AnyElement> = names
+            .map(|(name, count)| {
+                let on = !searching && name == at;
+                let icon = icon_of(&name);
+                let pick = name.clone();
+                kit::entry(SharedString::from(format!("group-{name}")), icon, &name, on, cx)
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.group = pick.clone();
+                        this.search.clone().update(cx, |s, cx| s.set_value("", window, cx));
+                        cx.notify();
+                    }))
+                    .when(searching && count > 0, |b| b.opacity(0.9))
+                    .into_any_element()
+            })
+            .collect();
+        let list = v_flex().gap(px(10.)).child(Input::new(&self.search).aria_label("Search settings")).child(v_flex().gap(px(2.)).children(entries));
+
+        let mut body: Vec<AnyElement> = Vec::new();
+        if at == LOCAL && !searching {
+            body = self.local(cx);
+        } else {
+            for section in found.iter().filter(|s| searching || s.name == at) {
+                let theme = section.shown.iter().chain(&section.advanced).find(|s| s.key == "app.theme").cloned();
+                if let Some(theme) = &theme {
+                    body.push(self.themes(theme, cx));
+                }
+                let per_project = section.shown.iter().any(|s| PER_PROJECT.contains(&s.key.as_str())).then(|| self.per_project(cx));
+                body.extend(self.topics(section.name, &section.shown, per_project, cx));
+                for (cli, rows) in &section.clis {
+                    body.push(self.fold(format!("{}-{cli}", section.name), cli, rows, cx));
+                }
+                if !section.advanced.is_empty() {
+                    body.push(self.fold(format!("{}-advanced", section.name), "Advanced", &section.advanced, cx));
+                }
+            }
+        }
+        if body.is_empty() {
+            body.push(empty(IconName::Search, "No setting matches", cx).h(px(240.)).into_any_element());
+        }
+        let detail = div().size_full().pt(px(2.)).child(kit::column(body));
+        let content = div().size_full().track_focus(&self.focus).capture_key_down(cx.listener(Self::key_down)).bg(transparent_black()).text_color(rail.fg).child(kit::beside(list, detail, cx));
+        page(Screen::Settings, [], content, cx)
+    }
+}
+
+fn icon_of(group: &str) -> IconName {
+    match group {
+        "Appearance" => IconName::Palette,
+        "Notifications" => IconName::Bell,
+        "Shortcuts" => IconName::Keyboard,
+        "Agents and models" => IconName::Bot,
+        "Reviews" => IconName::GitPullRequest,
+        "Projects and autonomy" => IconName::Folder,
+        "Voice and recordings" => IconName::Mic,
+        "Limits and quota" => IconName::Gauge,
+        "Delivery" => IconName::Send,
+        "Remote access" => IconName::Globe,
+        "Updates" => IconName::RefreshCw,
+        LOCAL => IconName::House,
+        _ => IconName::Settings,
+    }
+}

@@ -127,6 +127,8 @@ pub struct HostState {
     pub run_epoch: Arc<BTreeMap<String, u64>>,
     /// Moves when a project's own mode changed.
     pub mode_epoch: u64,
+    /// Moves when the knowledge store changed: a server, a note, guidance, a secret, or what a paired host may read of it.
+    pub store_epoch: u64,
     /// The devices paired with the host, once asked for ([`crate::Host::load_devices`]).
     pub devices: Option<Arc<Vec<Device>>>,
     /// The pairing each device came through, by device id, where its event was seen.
@@ -328,14 +330,16 @@ impl HostState {
             }),
             // A later notice with the same tag replaces the earlier one.
             Payload::UserNotice(p) => {
-                let list = Arc::make_mut(&mut self.activity);
                 if !p.tag.is_empty() {
-                    list.retain(|a| a.notice.tag != p.tag);
+                    Arc::make_mut(&mut self.activity).retain(|a| a.notice.tag != p.tag);
                 }
-                list.push_back(Activity { seq: e.seq, at: e.time, notice: p.clone() });
-                if list.len() > MAX_ACTIVITY {
-                    list.pop_front();
-                }
+                self.add_activity(e.seq, e.time, p.clone());
+            }
+            // Nothing waits on a refusal, so it is only a line of what happened.
+            Payload::PermissionChanged(p) if p.state == "refused" => {
+                let notice =
+                    UserNotice { kind: p.state.clone(), title: format!("{} was refused {}", p.agent_name, p.tool), body: p.summary.clone(), agent_id: e.agent_id.clone(), ..Default::default() };
+                self.add_activity(e.seq, e.time, notice);
             }
             Payload::SettingChanged(p) => edit(&mut self.settings, &p.key, |s| {
                 // The event carries the effective value now; a reset means the default applies again.
@@ -381,7 +385,9 @@ impl HostState {
                     }
                 }
             }
+            Payload::KnowledgeChanged(_) | Payload::SecretChanged(_) => self.store_epoch += 1,
             Payload::HostOwnedChanged(p) => {
+                self.store_epoch += 1;
                 if let Some(d) = self.devices.as_mut().and_then(|l| Arc::make_mut(l).iter_mut().find(|d| d.id == p.device_id)) {
                     d.owned = p.owned;
                 }
@@ -393,6 +399,14 @@ impl HostState {
                 }
             }
             _ => {}
+        }
+    }
+
+    fn add_activity(&mut self, seq: i64, at: Option<Timestamp>, notice: UserNotice) {
+        let list = Arc::make_mut(&mut self.activity);
+        list.push_back(Activity { seq, at, notice });
+        if list.len() > MAX_ACTIVITY {
+            list.pop_front();
         }
     }
 

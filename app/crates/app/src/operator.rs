@@ -84,7 +84,7 @@ impl Shell {
                     .items_center()
                     .justify_center()
                     .gap(px(22.))
-                    .child(Avatar::new("operator-hero", 84., IconName::Waypoints, rail.fg, rail.bg).working(self.operator_starting))
+                    .child(Avatar::new(84., IconName::Waypoints, rail.fg, rail.bg).working(self.operator_starting))
                     .child(div().text_size(px(30.)).font_weight(FontWeight::BOLD).child(if self.operator_starting { "Starting" } else { "Operator" }))
                     .child(h_flex().flex_wrap().justify_center().gap(px(10.)).children(ACTIONS.map(|(id, label, prompt)| {
                         parts::plain(id, 100., Some(rail.soft), cx)

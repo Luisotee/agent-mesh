@@ -1,7 +1,9 @@
 //! The pane beside the rail: the open project's leads with their agents under them.
 
 use agent_mesh_client::proto::{AgentWaitKind, PermissionKind};
+use agent_mesh_client::words::{short_time, wait_until};
 use std::sync::Arc;
+use std::time::UNIX_EPOCH;
 
 use agent_mesh_client::lists::{Lead, Worker};
 use agent_mesh_client::proto::Agent;
@@ -11,6 +13,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::look::{self, Entry};
+use crate::pages::Screen;
 use crate::parts::{self, Avatar, Badge};
 use crate::shell::{Page, Shell};
 use crate::theme::{Rail, Tone};
@@ -21,6 +24,11 @@ fn heading(text: impl Into<SharedString>, color: Hsla) -> Div {
     div().px(px(10.)).text_size(px(26.)).line_height(px(29.)).font_weight(FontWeight(750.)).text_color(color).overflow_hidden().text_ellipsis().whitespace_nowrap().child(text.into())
 }
 
+/// A title: two lines before it is cut.
+fn title_line(text: impl Into<SharedString>, size: f32, color: Hsla) -> Div {
+    div().w_full().whitespace_normal().line_clamp(2).text_ellipsis().line_height(relative(1.25)).text_size(px(size)).font_weight(FontWeight(650.)).text_color(color).child(text.into())
+}
+
 fn line(text: impl Into<SharedString>, size: f32, weight: f32, color: Hsla) -> Div {
     div().w_full().overflow_hidden().text_ellipsis().whitespace_nowrap().text_size(px(size)).font_weight(FontWeight(weight)).text_color(color).child(text.into())
 }
@@ -29,12 +37,46 @@ impl Shell {
     pub(crate) fn render_sidebar(&self, cx: &mut Context<Self>) -> AnyElement {
         let body = if self.nav.all_projects {
             self.render_all_projects(cx)
+        } else if matches!(self.nav.page, Page::Screen(s) if !s.of_project()) {
+            self.render_screens(cx)
         } else if self.nav.page == Page::Operator {
             v_flex().size_full().child(heading("Operator", Rail::of(cx).fg)).into_any_element()
         } else {
             self.render_project(cx)
         };
         v_flex().w(px(WIDTH)).flex_none().min_h_0().pt(px(20.)).pl(px(14.)).pr(px(10.)).pb(px(12.)).child(body).into_any_element()
+    }
+
+    /// The app's screens, while one of them is open.
+    fn render_screens(&self, cx: &mut Context<Self>) -> AnyElement {
+        let rail = Rail::of(cx);
+        v_flex()
+            .size_full()
+            .min_h_0()
+            .gap(px(14.))
+            .child(heading("agent-mesh", rail.fg))
+            .children(self.render_host_picker(cx))
+            .child(v_flex().id("screens").flex_1().min_h_0().gap(px(2.)).overflow_y_scroll().children(Screen::APP.map(|screen| {
+                let on = self.nav.page == Page::Screen(screen);
+                parts::plain(screen.id(), 11., on.then_some(rail.sel), cx)
+                    .accessibility_label(screen.name())
+                    .w_full()
+                    .flex_none()
+                    .on_click(cx.listener(move |this, _, window, cx| this.open_screen(screen, window, cx)))
+                    .child(
+                        h_flex()
+                            .w_full()
+                            .items_center()
+                            .gap(px(11.))
+                            .px(px(12.))
+                            .py(px(9.))
+                            .text_size(px(14.5))
+                            .font_weight(FontWeight(if on { 700. } else { 550. }))
+                            .child(parts::icon(screen.icon(), 18.).text_color(if on { rail.fg } else { rail.muted }))
+                            .child(screen.name()),
+                    )
+            })))
+            .into_any_element()
     }
 
     fn render_project(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -50,7 +92,22 @@ impl Shell {
             .size_full()
             .min_h_0()
             .gap(px(14.))
-            .child(v_flex().gap(px(3.)).child(heading(entry.name.to_owned(), tone.color)).when(entry.repos.len() > 1, |el| el.child(line(entry.repos.join(", "), 13., 400., rail.muted).px(px(10.)))))
+            .child(
+                v_flex()
+                    .gap(px(3.))
+                    .child(
+                        h_flex().items_center().child(heading(entry.name.to_owned(), tone.color).flex_1().min_w_0()).child(
+                            parts::plain("project-settings", 9., None, cx)
+                                .accessibility_label("Project settings")
+                                .tooltip("Project settings")
+                                .size(px(30.))
+                                .flex_none()
+                                .on_click(cx.listener(|this, _, window, cx| this.open_screen(Screen::ProjectSettings, window, cx)))
+                                .child(parts::icon(IconName::SlidersHorizontal, 16.).text_color(rail.muted)),
+                        ),
+                    )
+                    .when(entry.repos.len() > 1, |el| el.child(line(entry.repos.join(", "), 13., 400., rail.muted).px(px(10.)))),
+            )
             .child(
                 parts::plain("new-lead", 13., Some(tone.color), cx)
                     .accessibility_label("New lead")
@@ -92,6 +149,7 @@ impl Shell {
         let words: &[&str] = if matches!(badge, Badge::Need | Badge::Idle) { &[status_words] } else { &[note, &lead.run.headline, status_words] };
         // A prompt the host holds says what is asked, better than the agent's state does.
         let asked = agent.and_then(|a| self.state().permissions.iter().find(|p| p.agent_id == a.id && p.for_user));
+        let until = agent.and_then(|a| self.state().agent_waits.get(&a.id)).and_then(|w| wait_until(w)).filter(|_| badge == Badge::Later);
         let now = match asked {
             Some(p) => match p.kind() {
                 PermissionKind::Question => p.questions.first().map_or_else(|| "Asks you".to_owned(), |q| format!("Asks: {}", q.question)),
@@ -100,6 +158,7 @@ impl Shell {
                 _ => format!("Wants to use {}", p.tool),
             },
             None if agent.is_some_and(|a| self.state().agent_waits.get(&a.id).is_some_and(|w| w.kind() == AgentWaitKind::Dialog)) => "Answer in its terminal".to_owned(),
+            None if until.is_some() => format!("Continues {}", until.map_or_else(String::new, |at| short_time(at.duration_since(UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0))))),
             None => words.iter().find(|w| !w.is_empty()).map_or_else(String::new, |w| (*w).to_owned()),
         };
         let (now_color, now_weight) = match badge {
@@ -117,6 +176,7 @@ impl Shell {
             .child(
                 parts::plain(SharedString::from(format!("lead-{run}")), 12., selected.then_some(rail.sel), cx)
                     .accessibility_label(SharedString::from(format!("Lead {title}, {now}")))
+                    .tooltip(SharedString::from(format!("{title}\n{now}")))
                     .w_full()
                     .on_click(cx.listener(move |this, _, _, cx| this.open_agent(&open_run, None, cx)))
                     .child(
@@ -127,13 +187,8 @@ impl Shell {
                             .py(px(11.))
                             .pl(px(13.))
                             .pr(px(8.))
-                            .child(
-                                Avatar::new(SharedString::from(format!("av-{run}")), 50., look::lead_icon(&run), tone.color, rail.ink)
-                                    .lead(true)
-                                    .badge(badge)
-                                    .working(status.as_ref().is_some_and(|s| s.working)),
-                            )
-                            .child(v_flex().flex_1().min_w_0().items_start().gap(px(2.)).child(line(title.clone(), 15., 650., rail.fg)).child(line(now, 13.5, now_weight, now_color))),
+                            .child(Avatar::new(50., look::lead_icon(&run), tone.color, rail.ink).lead(true).badge(badge).working(status.as_ref().is_some_and(|s| s.working)))
+                            .child(v_flex().flex_1().min_w_0().items_start().gap(px(2.)).child(title_line(title.clone(), 15., rail.fg)).child(line(now, 13.5, now_weight, now_color))),
                     ),
             )
             .children(team.into_iter().map(|(a, depth)| v_flex().ml(px(26. + 14. * depth as f32)).child(self.render_worker(&run, &a, tone, cx))))
@@ -150,6 +205,7 @@ impl Shell {
         let (run, id) = (run.to_owned(), agent.id.clone());
         parts::plain(SharedString::from(format!("agent-{id}")), 12., selected.then_some(rail.sel), cx)
             .accessibility_label(SharedString::from(format!("{} {name}, {now}", look::role_name(agent))))
+            .tooltip(SharedString::from(format!("{name}\n{now}")))
             .w_full()
             .on_click(cx.listener(move |this, _, _, cx| this.open_agent(&run, Some(&id), cx)))
             .child(
@@ -159,8 +215,8 @@ impl Shell {
                     .gap(px(11.))
                     .py(px(5.))
                     .px(px(8.))
-                    .child(Avatar::new(SharedString::from(format!("av-{}", agent.id)), 36., look::role_icon(agent), rail.agent, tone.color).badge(status.badge).working(status.working))
-                    .child(v_flex().flex_1().min_w_0().items_start().child(line(name.clone(), 14.5, 650., rail.fg)).child(line(now, 13.5, 450., rail.muted))),
+                    .child(Avatar::new(36., look::role_icon(agent), rail.agent, tone.color).badge(status.badge).working(status.working))
+                    .child(v_flex().flex_1().min_w_0().items_start().child(title_line(name.clone(), 14.5, rail.fg)).child(line(now, 13.5, 450., rail.muted))),
             )
             .into_any_element()
     }
@@ -180,7 +236,7 @@ impl Shell {
                 parts::plain(SharedString::from(format!("quiet-{key}")), 10., None, cx)
                     .accessibility_label(name.clone())
                     .w_full()
-                    .h(px(36.))
+                    .h(px(40.))
                     .flex_none()
                     .on_click(cx.listener(move |this, _, window, cx| this.open_project(&key, window, cx)))
                     .child(
@@ -189,8 +245,8 @@ impl Shell {
                             .items_center()
                             .gap(px(11.))
                             .px(px(10.))
-                            .child(parts::tile(24., look::project_icon(e.name), crate::theme::quiet_tone().color, 0, false, cx))
-                            .child(line(name, 14., 450., rail.muted)),
+                            .child(parts::tile(28., look::project_icon(e.name), crate::theme::quiet_tone().color, 0, parts::Badge::None, cx))
+                            .child(line(name, 14.5, 600., rail.fg)),
                     )
             })))
             .into_any_element()

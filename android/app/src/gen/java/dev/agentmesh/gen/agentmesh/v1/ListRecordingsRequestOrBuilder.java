@@ -9,4 +9,35 @@ package dev.agentmesh.gen.agentmesh.v1;
 public interface ListRecordingsRequestOrBuilder extends
     // @@protoc_insertion_point(interface_extends:agentmesh.v1.ListRecordingsRequest)
     com.google.protobuf.MessageLiteOrBuilder {
+
+  /**
+   * <pre>
+   * The finished ones instead (state DONE), each with its run, agent and where it was opened, for as long as the run's
+   * files are kept. For a device only: an agent gets none.
+   * </pre>
+   *
+   * <code>bool opened = 1 [json_name = "opened"];</code>
+   * @return The opened.
+   */
+  boolean getOpened();
+
+  /**
+   * <pre>
+   * With `opened`: this run's recording alone, with its transcript.
+   * </pre>
+   *
+   * <code>string run_id = 2 [json_name = "runId"];</code>
+   * @return The runId.
+   */
+  java.lang.String getRunId();
+  /**
+   * <pre>
+   * With `opened`: this run's recording alone, with its transcript.
+   * </pre>
+   *
+   * <code>string run_id = 2 [json_name = "runId"];</code>
+   * @return The bytes for runId.
+   */
+  com.google.protobuf.ByteString
+      getRunIdBytes();
 }

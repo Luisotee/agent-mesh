@@ -379,9 +379,12 @@ func (d *Daemon) DiscardRecording(ctx context.Context, req *connect.Request[v1.D
 }
 
 // ListRecordings lists the recordings that are not yet an agent's run, newest first.
-func (d *Daemon) ListRecordings(ctx context.Context, _ *connect.Request[v1.ListRecordingsRequest]) (*connect.Response[v1.ListRecordingsResponse], error) {
+func (d *Daemon) ListRecordings(ctx context.Context, req *connect.Request[v1.ListRecordingsRequest]) (*connect.Response[v1.ListRecordingsResponse], error) {
 	if err := d.requireTrustedRoot(ctx); err != nil {
 		return nil, err
+	}
+	if req.Msg.Opened {
+		return d.openedRecordings(ctx, req.Msg.RunId)
 	}
 	d.recordingsSweep()
 	d.recMu.Lock()
@@ -407,6 +410,50 @@ func (d *Daemon) ListRecordings(ctx context.Context, _ *connect.Request[v1.ListR
 		}
 		out.Recordings = append(out.Recordings, recView(m))
 	}
+	return connect.NewResponse(out), nil
+}
+
+// openedRecordings lists the finished recordings: their own folder is gone, and what is left of each is its run and the
+// transcript in the run's folder. With runID, that run's alone, with the transcript.
+func (d *Daemon) openedRecordings(ctx context.Context, runID string) (*connect.Response[v1.ListRecordingsResponse], error) {
+	out := &v1.ListRecordingsResponse{}
+	if a := auth.ActorFrom(ctx); a != nil && IsAgent(a.Class) {
+		return connect.NewResponse(out), nil
+	}
+	r := d.store.Read(ctx)
+	runs, err := r.ListRuns(true)
+	if err != nil {
+		return nil, err
+	}
+	for _, run := range runs {
+		if runID != "" && run.Id != runID {
+			continue
+		}
+		found, _ := filepath.Glob(filepath.Join(d.paths.RunDir(run.Id), "recordings", "*", "transcript.md"))
+		if len(found) == 0 {
+			continue
+		}
+		rec := &v1.Recording{Id: filepath.Base(filepath.Dir(found[0])), Title: run.Title, State: v1.RecordingState_RECORDING_STATE_DONE, StartedAt: run.CreatedAt, RunId: run.Id,
+			OpenedIn: d.recordingOpenedIn(r, run.Id)}
+		if agents, err := r.ListAgents(run.Id); err == nil && len(agents) > 0 {
+			rec.AgentId = agents[0].Id
+		}
+		if runID != "" {
+			// The host writes it as a plain file: a link would name one outside the run.
+			if at, err := os.Lstat(found[0]); err != nil || !at.Mode().IsRegular() {
+				return nil, failedPrecondition("the transcript of this recording is not a plain file")
+			}
+			text, err := os.ReadFile(found[0])
+			if err != nil {
+				return nil, err
+			}
+			rec.Transcript = string(text)
+		}
+		out.Recordings = append(out.Recordings, rec)
+	}
+	sort.Slice(out.Recordings, func(i, j int) bool {
+		return out.Recordings[i].StartedAt.AsTime().After(out.Recordings[j].StartedAt.AsTime())
+	})
 	return connect.NewResponse(out), nil
 }
 

@@ -7242,6 +7242,9 @@ pub struct Recording {
     /// changes every few minutes, so an app lists one that has been still for much longer as unfinished.
     #[prost(message, optional, tag = "14")]
     pub updated_at: ::core::option::Option<::prost_types::Timestamp>,
+    /// Markdown; only where one finished recording is asked for (`ListRecordingsRequest.run_id`).
+    #[prost(string, tag = "15")]
+    pub transcript: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct StartRecordingRequest {
@@ -7307,12 +7310,19 @@ pub struct DiscardRecordingRequest {
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct DiscardRecordingResponse {
 }
-#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ListRecordingsRequest {
+    /// The finished ones instead (state DONE), each with its run, agent and where it was opened, for as long as the run's
+    /// files are kept. For a device only: an agent gets none.
+    #[prost(bool, tag = "1")]
+    pub opened: bool,
+    /// With `opened`: this run's recording alone, with its transcript.
+    #[prost(string, tag = "2")]
+    pub run_id: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct ListRecordingsResponse {
-    /// The recordings still being captured, transcribed or failed, newest first.
+    /// The recordings still being captured, transcribed or failed (or the finished ones, when `opened`), newest first.
     #[prost(message, repeated, tag = "1")]
     pub recordings: ::prost::alloc::vec::Vec<Recording>,
 }
