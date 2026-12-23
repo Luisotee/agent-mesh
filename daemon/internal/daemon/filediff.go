@@ -43,7 +43,7 @@ func (d *Daemon) GetAgentFileDiff(ctx context.Context, req *connect.Request[v1.G
 	caller := ctx
 	ctx, cancel := context.WithTimeout(ctx, fileDiffTime)
 	defer cancel()
-	ch := readChanges(ctx, a)
+	ch := readChanges(ctx, a, true)
 	if ctx.Err() != nil { // what git had not said by then would read as "not changed"
 		if caller.Err() != nil {
 			return nil, caller.Err()
@@ -114,7 +114,7 @@ func (ch *changes) trackedDiff(ctx context.Context, path string) ([]byte, error)
 	args := append(ch.workTree(), "--literal-pathspecs", "-c", fmt.Sprintf("core.bigFileThreshold=%d", maxCompared), "-c", "core.quotePath=false",
 		"-c", "diff.suppressBlankEmpty=false",
 		"diff", "--patch", "--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/",
-		"--unified=3", "--inter-hunk-context=0", "--submodule=short", "-O/dev/null", "-M")
+		"--unified=3", "--inter-hunk-context=0", "--submodule=short", ignoreSubmoduleWork, "-O/dev/null", "-M")
 	paths := []string{path}
 	// A path names what is under it too, when a file took a folder's place or the other way round: the two sides differ by this.
 	switch ch.files[path].Status {
@@ -124,13 +124,14 @@ func (ch *changes) trackedDiff(ctx context.Context, path string) ([]byte, error)
 		args = append(args, "--diff-filter=D")
 	case "renamed":
 		if old := ch.from[path]; old != "" {
-			args = append(args, "--diff-filter=R")
+			// Two files that changed places are two renames under these paths: git starts at this one, and the next is cut off.
+			args = append(args, "--diff-filter=R", "--skip-to="+path)
 			paths = append(paths, old)
 		}
 	}
 	args = append(append(append(args, ch.target...), "--"), paths...)
 	cmd := gitROCmd(ctx, ch.dir, args...)
-	var stderr bytes.Buffer
+	var stderr firstBytes
 	cmd.Stderr = &stderr
 	pipe, err := cmd.StdoutPipe()
 	if err != nil {
@@ -140,13 +141,18 @@ func (ch *changes) trackedDiff(ctx context.Context, path string) ([]byte, error)
 		return nil, err
 	}
 	diff, rerr := io.ReadAll(io.LimitReader(pipe, maxFileDiff+1))
-	if len(diff) > maxFileDiff {
+	full := len(diff) > maxFileDiff
+	if len(paths) > 1 {
+		if next := bytes.Index(diff, []byte("\ndiff --git ")); next >= 0 {
+			diff = diff[:next+1]
+		}
+	}
+	if full {
 		cancel() // the rest is not wanted
-		_ = cmd.Wait()
-		return diff, nil
 	}
 	werr := cmd.Wait()
 	switch {
+	case full:
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
 		return nil, errSlow
 	case rerr != nil || werr != nil:

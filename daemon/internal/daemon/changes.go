@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"os"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -36,7 +37,7 @@ func (d *Daemon) GetAgentChanges(ctx context.Context, req *connect.Request[v1.Ge
 
 // agentChanges is what an agent changed, its files sorted and at most maxChangedFiles of them.
 func agentChanges(ctx context.Context, a *v1.Agent) *v1.GetAgentChangesResponse {
-	ch := readChanges(ctx, a)
+	ch := readChanges(ctx, a, false)
 	out := ch.answer
 	for path, f := range ch.files {
 		f.Path = wirePath(path)
@@ -76,11 +77,16 @@ func (ch *changes) workTree() []string {
 	return []string{"--work-tree=" + ch.dir}
 }
 
+// ignoreSubmoduleWork is git's option to compare a submodule by its commit alone.
+const ignoreSubmoduleWork = "--ignore-submodules=dirty"
+
 // wirePath is a path as an answer carries it: a proto string must be UTF-8.
 func wirePath(path string) string { return strings.ToValidUTF8(path, "\uFFFD") }
 
-// readChanges reads an agent's worktree, or, when that is gone (archived), its branch in the repo.
-func readChanges(ctx context.Context, a *v1.Agent) *changes {
+// readChanges reads an agent's worktree, or, when that is gone (archived), its branch in the repo. git looks for uncommitted work
+// inside a submodule by running itself there, with that repo's config and filters: `shallow` leaves that work out, for a caller
+// that shows none of it. Archiving needs it.
+func readChanges(ctx context.Context, a *v1.Agent, shallow bool) *changes {
 	a = onItsBranch(ctx, a)
 	out := &v1.GetAgentChangesResponse{}
 	ch := &changes{answer: out}
@@ -119,13 +125,17 @@ func readChanges(ctx context.Context, a *v1.Agent) *changes {
 		diffTarget = []string{base, tip}
 	}
 	ch.target = diffTarget
+	var inside []string
+	if shallow {
+		inside = []string{ignoreSubmoduleWork}
+	}
 	diffTarget = append(diffTarget[:len(diffTarget):len(diffTarget)], "--")
-	if raw, _, _, err := gitRORaw(ctx, dir, append(append(ch.workTree(), "diff", "--numstat", "-z", "-M"), diffTarget...)...); err == nil {
+	if raw, _, _, err := gitRORaw(ctx, dir, slices.Concat(ch.workTree(), []string{"diff", "--numstat", "-z", "-M"}, inside, diffTarget)...); err == nil {
 		for _, f := range parseNumstat(string(raw)) {
 			files[f.Path] = f
 		}
 	}
-	if raw, _, _, err := gitRORaw(ctx, dir, append(append(ch.workTree(), "diff", "--name-status", "-z", "-M"), diffTarget...)...); err == nil {
+	if raw, _, _, err := gitRORaw(ctx, dir, slices.Concat(ch.workTree(), []string{"diff", "--name-status", "-z", "-M"}, inside, diffTarget)...); err == nil {
 		var statuses map[string]string
 		statuses, ch.from = parseNameStatus(string(raw))
 		for path, status := range statuses {
@@ -135,7 +145,7 @@ func readChanges(ctx context.Context, a *v1.Agent) *changes {
 		}
 	}
 	if onDisk {
-		raw, _, _, err := gitRORaw(ctx, dir, append(ch.workTree(), "status", "--porcelain=v1", "-z", "--untracked-files=all")...)
+		raw, _, _, err := gitRORaw(ctx, dir, slices.Concat(ch.workTree(), []string{"status", "--porcelain=v1", "-z", "--untracked-files=all"}, inside)...)
 		if err != nil {
 			return unreadable("git could not read its worktree's status")
 		}
