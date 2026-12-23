@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# Drives the app on a hidden screen against a throwaway daemon with fake agents, to look at a change.
+# Not part of any check. Needs Go and Docker (the `agent-mesh-gpui` image: Xvfb, openbox, Vulkan in
+# software).
+#
+#   ui.sh start [WIDTHxHEIGHT]   build and start (default 1440x900)
+#   ui.sh do 'COMMAND' ...       GPUI Kit driver commands, one reply each:
+#                                  find role:button     list elements by accessible name
+#                                  click label:New lead · click 40 80 · key ctrl-k · type hello
+#                                  scroll 700 400 0 -300 · resize 1120 720 · wait 500
+#   ui.sh shot FILE.png          screenshot of the whole screen
+#   ui.sh mesh ARGS...           the `mesh` CLI against the throwaway daemon (to make agents)
+#   ui.sh log                    the app's and the daemon's output
+#   ui.sh stop
+#
+# AGENT_MESH_UI_NAME separates two sessions on one machine. The user's own state is never touched.
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+app="$(dirname "$here")"
+root="$(dirname "$app")"
+name="${AGENT_MESH_UI_NAME:-default}"
+session="${XDG_CACHE_HOME:-$HOME/.cache}/agent-mesh-app-ui/$name"
+target="${CARGO_TARGET_DIR:-$HOME/.cache/agent-mesh-app-target}"
+container="agent-mesh-ui-$name"
+image="${AGENT_MESH_APP_IMAGE:-agent-mesh-gpui}"
+
+die() { echo "ui.sh: $*" >&2; exit 1; }
+dir() { [ -f "$session" ] || die "not started (ui.sh start)"; cat "$session"; }
+
+stop() {
+  docker rm -f "$container" >/dev/null 2>&1 || true
+  if [ -f "$session" ]; then
+    d="$(cat "$session")"
+    [ -f "$d/meshd.pid" ] && kill "$(cat "$d/meshd.pid")" 2>/dev/null || true
+    rm -rf "$d" "$session"
+  fi
+}
+
+start() {
+  size="${1:-1440x900}"
+  stop
+  # AGENT_MESH_UI_NOBUILD=1 runs the binary that is already built.
+  [ -n "${AGENT_MESH_UI_NOBUILD:-}" ] || "$here/cargo.sh" build --features driver -p agent-mesh-app
+  mkdir -p "$(dirname "$session")"
+  # A unix socket path holds about 107 bytes, so the state dir is short.
+  d="$(mktemp -d /tmp/amui.XXXXXX)"
+  echo "$d" >"$session"
+  mkdir -p "$d/bin" "$d/state" "$d/home" "$d/run"
+  chmod 700 "$d" "$d/run"
+  (cd "$root/daemon" && go build -o "$d/bin/" ./cmd/meshd ./cmd/mesh ./cmd/mesh-term &&
+    go build -o "$d/bin/claude" ./internal/testutil/fakeclaude)
+  env -i PATH="$d/bin:/usr/bin:/bin" HOME="$d/home" TMPDIR="$d/run" \
+    "$d/bin/meshd" --state "$d/state" --cli "claude=$d/bin/claude" >"$d/meshd.log" 2>&1 &
+  echo $! >"$d/meshd.pid"
+
+  cat >"$d/screen.sh" <<EOF
+#!/bin/sh
+export DISPLAY=:99 XDG_RUNTIME_DIR=$d/run
+Xvfb :99 -screen 0 ${size}x24 -nolisten tcp >$d/xvfb.log 2>&1 &
+i=0; while [ ! -e /tmp/.X11-unix/X99 ] && [ \$i -lt 50 ]; do sleep 0.1; i=\$((i+1)); done
+openbox >$d/openbox.log 2>&1 &
+exec dbus-run-session -- env GPUI_KIT_DRIVER=socket:$d/driver.sock GPUI_KIT_DRIVER_SIZE=$size \
+  GPUI_KIT_DRIVER_FOREGROUND=1 AGENT_MESH_APP_STATE=$d/state AGENT_MESH_APP_DATA=$d/home/app \
+  $target/debug/agent-mesh-app >$d/app.log 2>&1
+EOF
+  chmod +x "$d/screen.sh"
+  # A debug build reads GPUI Kit's icons from the cargo registry, so the container needs it.
+  docker run -d --name "$container" --init --user "$(id -u):$(id -g)" --network host \
+    -e HOME="$d/home" -v /usr/share/fonts:/usr/local/share/fonts:ro \
+    -v "$d:$d" -v "$target:$target:ro" \
+    -v "${CARGO_HOME:-$HOME/.cargo}/registry:${CARGO_HOME:-$HOME/.cargo}/registry:ro" "$image" "$d/screen.sh" >/dev/null
+  i=0
+  while [ ! -S "$d/driver.sock" ]; do
+    sleep 0.2
+    i=$((i + 1))
+    if [ $i -gt 150 ] || [ -z "$(docker ps -q -f "name=$container")" ]; then
+      cat "$d/app.log" >&2
+      die "the app did not start"
+    fi
+  done
+  echo "started: $d"
+}
+
+drive() {
+  d="$(dir)"
+  printf '%s\n' "$@" | docker exec -i "$container" python3 -I -c '
+import socket, sys
+s = socket.socket(socket.AF_UNIX)
+s.settimeout(60)
+s.connect(sys.argv[1])
+f = s.makefile("rw")
+failed = False
+for line in sys.stdin:
+    f.write(line)
+    f.flush()
+    reply = f.readline()
+    failed = failed or reply.startswith("{\"ok\":false")
+    sys.stdout.write(reply)
+sys.exit(1 if failed else 0)
+' "$d/driver.sock"
+}
+
+shot() {
+  d="$(dir)"
+  [ -n "${1:-}" ] || die "shot FILE.png"
+  docker exec -e DISPLAY=:99 "$container" import -window root "$d/shot.png"
+  cp "$d/shot.png" "$1"
+}
+
+cmd="${1:-}"
+[ $# -gt 0 ] && shift
+case "$cmd" in
+start) start "$@" ;;
+do) drive "$@" ;;
+shot) shot "$@" ;;
+mesh)
+  d="$(dir)"
+  env -i PATH="$d/bin:/usr/bin:/bin" HOME="$d/home" "$d/bin/mesh" --state "$d/state" "$@"
+  ;;
+log)
+  d="$(dir)"
+  tail -n 40 "$d/app.log" "$d/meshd.log"
+  ;;
+stop) stop ;;
+*) die "start|do|shot|mesh|log|stop" ;;
+esac

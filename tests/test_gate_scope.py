@@ -32,7 +32,7 @@ def repo(tmp_path):
         (r / "scripts" / f.name).chmod(0o755)
     write(r, "daemon/internal/a/a.go", "package a\n")
     write(r, "daemon/share/protocol/PROTOCOL.md", "p\n")
-    for d in ("desktop", "android", "proto", "shared", "tests", "docs"):
+    for d in ("desktop", "android", "app", "proto", "shared", "tests", "docs"):
         write(r, f"{d}/f.txt", "1\n")
     write(r, "README.md", "r\n")
     git(r, "init", "-q", "-b", "main")
@@ -71,10 +71,11 @@ def change(repo, path):
         ("daemon/share/protocol/PROTOCOL.md", ["daemon"]),
         ("install.sh", ["daemon"]),
         ("desktop/src/x.ts", ["desktop"]),
+        ("app/crates/app/src/main.rs", ["app"]),
         ("android/app/x.kt", ["android"]),
-        ("proto/mesh.proto", ["daemon", "desktop", "android"]),
-        ("shared/themes/x.json", ["desktop", "android"]),
-        ("scripts/check.sh", ["daemon", "desktop", "android"]),
+        ("proto/mesh.proto", ["daemon", "desktop", "android", "app"]),
+        ("shared/themes/x.json", ["desktop", "android", "app"]),
+        ("scripts/check.sh", ["daemon", "desktop", "android", "app"]),
     ],
 )
 def test_the_parts_a_path_needs(repo, path, parts):
@@ -84,12 +85,12 @@ def test_the_parts_a_path_needs(repo, path, parts):
 
 def test_gates_scope_full_widens_to_everything(repo):
     change(repo, "README.md")
-    assert scope(repo, "parts", full=True) == ["daemon", "desktop", "android"]
-    assert scope(repo, "parts", "--full") == ["daemon", "desktop", "android"]
+    assert scope(repo, "parts", full=True) == ["daemon", "desktop", "android", "app"]
+    assert scope(repo, "parts", "--full") == ["daemon", "desktop", "android", "app"]
 
 
 def test_a_branch_with_nothing_against_main_is_not_narrowed(repo):
-    assert scope(repo, "parts") == ["daemon", "desktop", "android"]
+    assert scope(repo, "parts") == ["daemon", "desktop", "android", "app"]
 
 
 def test_uncommitted_and_untracked_files_count(repo):
@@ -108,7 +109,7 @@ def test_main_moving_is_not_this_changes_work(repo):
 
 
 def test_every_check_script_asks_the_scope_first_and_a_skip_stores_no_pass(repo):
-    for part in ("daemon", "desktop", "android"):
+    for part in ("daemon", "desktop", "android", "app"):
         text = (REPO / part / "scripts" / "check.sh").read_text()
         assert f"gate_skip_unless_needed {part}" in text
         # before anything slow: before the done marker, the install and the toolchain
