@@ -18,9 +18,10 @@
 // The courier sends report.md as its `done` (`--body @<file>`) and moves the charts to the out folder the task names: the
 // report never passes through the courier's context.
 
-// The report is written inside the call's 240 s: the scroll ends by the first time, and no chart is begun after the second.
+// The report is written inside the call's 240 s: the scroll ends by the first time, no chart is begun after the second.
 const SCROLL_BY = Date.now() + 90000;
 const CHARTS_BY = SCROLL_BY + 70000;
+const CHART_ENDS_BY = CHARTS_BY + 30000; // a chart begun just before that gives up here
 const OUT = state.out;
 if (!OUT) return 'error: state.out is not set (the folder for report.md and the charts)';
 
@@ -102,10 +103,10 @@ const step = (top) =>
   page.evaluate((top) => {
     const panel = document.querySelector('deep-research-immersive-panel');
     if (!panel) return { bottom: false, chars: 0 };
-    const scroller =
-      [panel, ...panel.querySelectorAll('*')].find(
-        (e) => e.scrollHeight > e.clientHeight + 50 && /(auto|scroll)/.test(getComputedStyle(e).overflowY),
-      ) || panel;
+    // The report's own scroller is the longest one (a table or a menu can scroll too).
+    const scroller = [panel, ...panel.querySelectorAll('*')]
+      .filter((e) => e.scrollHeight > e.clientHeight + 50 && /(auto|scroll)/.test(getComputedStyle(e).overflowY))
+      .reduce((a, b) => (b.scrollHeight > a.scrollHeight ? b : a), panel);
     scroller.scrollTo({ top: top ? 0 : scroller.scrollTop + scroller.clientHeight, behavior: 'instant' });
     const body = [...panel.querySelectorAll('message-content')].pop();
     return {
@@ -118,6 +119,8 @@ if (deep) {
   let steady = 0;
   while (steady < 4 && Date.now() < SCROLL_BY) {
     await page.waitForTimeout(250);
+    // At the bottom, paint before each look: a background tab mounts what is left only when it paints.
+    if (last.bottom) await page.screenshot();
     const now = await step(false);
     steady = now.bottom && now.chars === last.chars ? steady + 1 : 0;
     last = now;
@@ -218,6 +221,7 @@ const readPage = (arg) => {
     unread,
     chars: root.textContent.length,
     planned: numbers(document.querySelectorAll('.research-step-description')),
+    headingCount: root.querySelectorAll('h1, h2, h3, h4, h5, h6').length,
     headings: numbers(root.querySelectorAll('h1, h2, h3, h4, h5, h6')),
     cited: [...root.querySelectorAll('[data-turn-source-index]')].map((n) => Number(n.dataset.turnSourceIndex)),
     sourceNodes: sourceNodes.length,
@@ -295,7 +299,7 @@ const place = (g) =>
 const settle = async (g, body, png) => {
   let before = null;
   let why = '';
-  for (let i = 0; i < 25; i++) {
+  for (let i = 0; i < 25 && Date.now() < CHART_ENDS_BY; i++) {
     const at = await place(g);
     if (!at) return 'gone from the page';
     const size = await windowSize();
@@ -328,7 +332,7 @@ const settle = async (g, body, png) => {
 const capture = async (g, png) => {
   let before = 0;
   let blank = true;
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 8 && Date.now() < CHART_ENDS_BY; i++) {
     await page.waitForTimeout(700);
     const shot = await browse.screenshot({ selector: `web-preview >> nth=${g}`, path: png });
     const size = shot.bytes || Math.round((await files.read(png, 'base64')).length * 0.75);
@@ -399,7 +403,8 @@ if (pick.deep) {
   if (grown.chars !== pick.chars) problems.push('the report changed while it was read');
   if (!pick.ended) problems.push('the page does not show the research as finished');
   if (pick.busy) problems.push('the report is still being written');
-  if (pick.unread) problems.push(`${pick.unread} blocks of the report came out empty`);
+  // Its numbers are the app's style, not a rule, but a report always has headings and some length.
+  if (!pick.headingCount || pick.chars < 1000) problems.push('the report has no headings or almost no text');
   if (!pick.sources.length) problems.push('no source list yet');
   if (pick.sourceNodes > 1) problems.push(`${pick.sourceNodes} source lists`);
   const orphans = pick.cited.filter((n) => !(n >= 1 && n <= pick.sources.length)).length;
@@ -414,6 +419,7 @@ if (pick.deep) {
   // and the whole answer after a reload).
   problems.push('the answer has no actions under it yet: still being written, or the page stopped updating (reload it)');
 }
+if (pick.unread) problems.push(`${pick.unread} blocks of the text came out empty`);
 if (chartErrors.length) problems.push(`chart errors: ${chartErrors.join(', ')}`);
 const verdict = problems.length ? `PARTIAL: ${problems.join('; ')}` : 'COMPLETE';
 

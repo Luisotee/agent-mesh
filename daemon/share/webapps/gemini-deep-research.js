@@ -19,6 +19,8 @@ const PLAN_CAP_MIN = 30; // no research started after this long: stalled
 const RESEARCH_CAP_MIN = 60; // research still running this long after Start: timeout
 const TOTAL_CAP_MIN = 90; // everything together: timeout
 const QUIET_MIN = 15; // the panel unchanged this long while researching: reload once
+const CLICKS = 3; // presses of Start research at most, each only while the page still offers it
+const CLICK_WAIT_MS = 60000; // the page's time to show a press before the next one
 const SETTLE_SEC = 30; // a finished panel's text unchanged this long: done (the page can still be rendering before)
 
 const clock = () => page.evaluate(() => Date.now());
@@ -38,9 +40,10 @@ const probe = () =>
       copy.querySelectorAll('message-actions').forEach((n) => n.remove());
       lastText = copy.textContent.trim();
     }
-    // Pressing the button sends "Start research" as a turn and leaves the plan's button disabled above the new answer.
+    // Pressing the button sends "Start research" as a turn: the newest one, so an older research's never counts.
     const turn = [...document.querySelectorAll('user-query')].pop();
-    const turnText = turn ? [...turn.querySelectorAll('.query-text-line')].map((l) => l.textContent).join(' ').trim() : '';
+    const own = turn ? [...turn.querySelectorAll('.query-text-line')] : [];
+    const turnText = own.map((l) => l.textContent).join(' ').trim();
     const panel = document.querySelector('deep-research-immersive-panel');
     const panelText = panel ? panel.textContent : '';
     const report = panel ? [...panel.querySelectorAll('message-content')].pop() : null;
@@ -49,7 +52,7 @@ const probe = () =>
       url: location.href,
       stop: !!named(/^Stop response$/),
       startReady: !!start && !start.disabled,
-      startedOnPage: turnText === 'Start research' || !!(start && start.disabled && last && !last.contains(start)),
+      startedOnPage: turnText === 'Start research',
       completed: /completed your research/i.test(lastText),
       reportChars: report && !report.querySelector('[aria-busy="true"]') ? report.textContent.length : 0,
       limit: lastText.length < 600 && LIMIT.test(lastText),
@@ -57,7 +60,7 @@ const probe = () =>
     };
   });
 
-const clickStart = () => page.getByRole('button', { name: 'Start research' }).click({ timeout: 10000 });
+const clickStart = () => page.getByRole('button', { name: 'Start research' }).last().click({ timeout: 10000 });
 
 const minutes = (ms) => Math.round((ms / 60000) * 10) / 10;
 
@@ -72,6 +75,8 @@ if (state.t0 === undefined) {
   state.t0 = t;
   state.planStart = t;
   state.started = null;
+  state.clicks = 0;
+  state.clickAt = 0;
   state.sig = '';
   state.changed = t;
   state.reloaded = false;
@@ -105,18 +110,17 @@ while (true) {
     signal = 'the page shows a limit';
     break;
   }
-  if (state.started === null && p.startedOnPage) {
+  // The page says whether the research started, never the click: one can throw and have landed, or return and not have.
+  if (state.started === null && (p.startedOnPage || (state.clicks > 0 && !p.startReady))) {
     state.started = t;
     signal = 'the page shows the research started';
-  } else if (state.started === null && p.startReady) {
-    try {
-      await clickStart();
-      state.started = t;
-      signal = 'clicked Start research';
-    } catch (e) {
-      // It may have landed: the next look at the page says so, or tries again.
-      signal = 'the click on Start research was not confirmed';
-    }
+  } else if (state.started === null && p.startReady && state.clicks < CLICKS && t - state.clickAt > CLICK_WAIT_MS) {
+    state.clicks++;
+    state.clickAt = t;
+    signal = 'clicked Start research';
+    await clickStart().catch(() => {
+      signal = 'clicked Start research, not confirmed';
+    });
   }
   // Done: the page says the research is completed, or the report has text and no Stop control, and the panel has
   // not changed for SETTLE_SEC (one still rendering keeps changing; the thinking log alone is no report).
