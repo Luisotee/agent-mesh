@@ -38,6 +38,7 @@ mod proof {
     use aws_lc_rs::hmac;
 
     pub const LEN: usize = 32;
+    const PIPE_BUSY: i32 = 231;
 
     pub fn key(text: &str) -> hmac::Key {
         hmac::Key::new(hmac::HMAC_SHA256, text.as_bytes())
@@ -56,7 +57,15 @@ mod proof {
         let text = std::fs::read_to_string(file)?;
         let (name, secret) = text.split_once('\n').ok_or_else(|| Error::other("not a pipe's file"))?;
         // SECURITY_IDENTIFICATION: whoever listens may not act as this user.
-        let mut pipe = std::fs::OpenOptions::new().read(true).write(true).security_qos_flags(0x0001_0000).open(format!(r"\\.\pipe\{name}"))?;
+        let mut options = std::fs::OpenOptions::new();
+        options.read(true).write(true).security_qos_flags(0x0001_0000);
+        let mut pipe = loop {
+            match options.open(format!(r"\\.\pipe\{name}")) {
+                // Another start is being heard: the app is there.
+                Err(e) if e.raw_os_error() == Some(PIPE_BUSY) => std::thread::sleep(Duration::from_millis(20)),
+                opened => break opened?,
+            }
+        };
         let mut question = [0; LEN];
         aws_lc_rs::rand::fill(&mut question).map_err(|_| Error::other("no random numbers"))?;
         pipe.write_all(&question)?;
