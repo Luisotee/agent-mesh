@@ -3,7 +3,7 @@
 
 use crate::parts::Tip as _;
 use agent_mesh_client::launch::{attachment_line, attachments_refused};
-use agent_mesh_client::proto::{AgentState, InterruptAgentRequest};
+use agent_mesh_client::proto::AgentState;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{InputEvent, Textarea, TextareaState};
@@ -12,7 +12,6 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::chat_view::COLUMN;
-use crate::look;
 use crate::pages::kit;
 use crate::parts;
 use crate::picker::Target;
@@ -186,13 +185,12 @@ impl Shell {
             _ => "Message this builder",
         };
         let input = self.composer(&agent.id, placeholder, window, cx);
-        let working = self.state().lists.agents.get(&agent.id).is_some_and(|v| look::status(&agent, Some(v), lead).working);
         let target = Target::Agent(agent.id.clone());
         let model = self.render_model_chip(&target, window, cx);
         let effort = self.render_effort_chip(&target, cx);
         let run = if lead { self.render_run_chips(Some(agent.run_id.clone()), cx) } else { Vec::new() };
         let attachable = attachments_refused(&agent.kind).is_none();
-        let (send, attach_to, stop) = (input.clone(), input.clone(), agent.id.clone());
+        let (send, attach_to) = (input.clone(), input.clone());
         let attach_agent = agent.id.clone();
         let mic = self.render_mic(&agent.id, &agent.id, &input, cx);
         // The chips wrap in a narrow box (the split view); the tools stay at the right.
@@ -203,13 +201,6 @@ impl Shell {
             .when(attachable, |el| {
                 el.child(tool("attach", IconName::Paperclip, "Attach a file", cx).on_click(cx.listener(move |this, _, window, cx| {
                     this.attach(attach_agent.clone(), attach_to.clone(), window, cx);
-                })))
-            })
-            .when(working, |el| {
-                el.child(tool("interrupt", IconName::Square, "Stop", cx).on_click(cx.listener(move |this, _, window, cx| {
-                    let Some(slot) = this.slot() else { return };
-                    let call = slot.host.api().interrupt_agent(InterruptAgentRequest { agent: stop.clone(), ..Default::default() });
-                    this.run_call(call, window, cx);
                 })))
             })
             .child(

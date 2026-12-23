@@ -1,6 +1,5 @@
 //! The command palette (go to a project or lead, or run an action) and the window's shortcuts.
 
-use agent_mesh_client::proto::InterruptAgentRequest;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::command::{Command, CommandGroup, CommandItem, CommandState};
@@ -35,13 +34,12 @@ enum Do {
     Step(isize),
     Waiting,
     Composer,
-    Interrupt,
     Recall,
     Find,
 }
 
 /// The shortcuts this app has: the host's setting, its default until a host says, and what it does.
-const SHORTCUTS: [(&str, &str, Do); 20] = [
+const SHORTCUTS: [(&str, &str, Do); 19] = [
     ("app.keys.find", "Mod+F", Do::Find),
     ("app.keys.palette", "Mod+Shift+P", Do::Palette),
     ("app.keys.search", "Mod+K", Do::Palette),
@@ -60,7 +58,6 @@ const SHORTCUTS: [(&str, &str, Do); 20] = [
     ("app.keys.sidebar_prev", "Alt+ArrowUp", Do::Step(-1)),
     ("app.keys.waiting_next", "Mod+Shift+A", Do::Waiting),
     ("app.keys.composer", "Mod+L", Do::Composer),
-    ("app.chat_keys.interrupt", "Escape", Do::Interrupt),
     ("app.chat_keys.recall", "ArrowUp", Do::Recall),
 ];
 
@@ -125,7 +122,6 @@ impl Shell {
                 Do::Step(by) => self.step_lead(by, cx),
                 Do::Waiting => self.next_waiting(cx),
                 Do::Composer => return self.focus_composer(window, cx),
-                Do::Interrupt => return self.interrupt_key(window, cx),
                 Do::Recall => return self.recall_key(window, cx),
                 Do::Find => return matches!(self.nav.page, Page::Chat | Page::Operator) && self.open_find(window, cx),
             }
@@ -159,19 +155,6 @@ impl Shell {
         self.nav.terminal = false;
         input.update(cx, |input, cx| input.focus(window, cx));
         cx.notify();
-        true
-    }
-
-    fn interrupt_key(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if self.empty_focused_composer(window, cx).is_none() {
-            return false;
-        }
-        let state = self.state().clone();
-        let Some(agent) = self.open_chat.as_ref().and_then(|o| state.agents.get(&o.agent)) else { return false };
-        let working = crate::look::status(agent, state.lists.agents.get(&agent.id).map(AsRef::as_ref), self.nav.agent.is_none()).working;
-        let (Some(slot), true) = (self.slot(), working) else { return false };
-        let call = slot.host.api().interrupt_agent(InterruptAgentRequest { agent: agent.id.clone(), ..Default::default() });
-        self.run_call(call, window, cx);
         true
     }
 
