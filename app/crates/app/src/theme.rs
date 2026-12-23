@@ -1,6 +1,9 @@
 //! The "Rail" palette. Components read `cx.theme()`; what gpui-component has no token for (the
 //! project colours, "needs you", "done") is in [`Rail`].
 
+use std::time::Duration;
+
+use gpui_kit::component::input::CursorBlink;
 use gpui_kit::component::{Theme, ThemeMode};
 use gpui_kit::{App, Global, Hsla, SharedString, hsla, px, rgb, rgba};
 
@@ -116,6 +119,8 @@ pub fn apply(cx: &mut App) {
         theme.mono_font_size = px(13.5);
         theme.radius = px(10.);
         theme.radius_lg = px(14.);
+        // A caret that blinks for ever redraws an idle window twice a second.
+        theme.cursor_blink = CursorBlink::default().with_idle_timeout(Duration::from_secs(5));
         let none = rgba(0).into();
         let c = &mut theme.colors;
         c.background = rail.bg;
