@@ -515,6 +515,7 @@ type llmAttempt struct {
 	text, json string
 	spent      oneShotOut
 	err        error
+	cut        bool // the call's end stopped it: err is not its own failure
 }
 
 // startLLMAttempt asks one model in the background and sends how it ended to done, which has room for it. release
@@ -522,6 +523,7 @@ type llmAttempt struct {
 func (d *Daemon) startLLMAttempt(ctx context.Context, c *llmCall, a llmAttempt, release func(), done chan<- llmAttempt) {
 	go func() {
 		defer func() { done <- a }()
+		defer func() { a.cut = a.err != nil && ctx.Err() != nil }()
 		if release == nil {
 			if release, a.err = d.claimCLICall(ctx, d.store.Read(ctx), a.b.kind); a.err != nil {
 				a.unstarted = true
@@ -569,15 +571,23 @@ func (d *Daemon) runLLMCall(ctx context.Context, c *llmCall) (*v1.CompleteRespon
 	actx, stop := context.WithCancel(ctx)
 	running := map[string]llmAttempt{}
 	done := make(chan llmAttempt)
+	// count takes an attempt that ended off the running ones and adds what it spent.
+	count := func(a llmAttempt) {
+		delete(running, a.cand.label)
+		out.InputTokens += a.spent.In
+		out.OutputTokens += a.spent.Out
+		out.CostUsd += a.spent.Cost
+		c.reasoning += a.spent.Reasoning
+	}
 	defer func() { // the attempts another one beat: stopped, and waited for
 		stop()
-		for range running {
-			<-done
+		for len(running) > 0 {
+			count(<-done)
 		}
 	}()
 	noteFailed := func(a llmAttempt) {
 		why := lineOf(a.err.Error())
-		if ctx.Err() != nil {
+		if a.cut {
 			// Ended by the call, not by itself: the CLI's own words ("signal: killed") would hide that.
 			why = "no answer in " + roundSecs(d.now().Sub(a.since)) + ", when the call's time ran out (" + roundSecs(d.now().Sub(begun)) + " in all)"
 			if a.unstarted {
@@ -663,27 +673,24 @@ func (d *Daemon) runLLMCall(ctx context.Context, c *llmCall) (*v1.CompleteRespon
 		select {
 		case <-share: // the next one is asked beside those still running
 		case a := <-done:
-			delete(running, a.cand.label)
-			out.InputTokens += a.spent.In
-			out.OutputTokens += a.spent.Out
-			out.CostUsd += a.spent.Cost
-			c.reasoning += a.spent.Reasoning
-			if a.err == nil {
-				for _, o := range running {
-					notePassed(o.cand.label, "still no answer after "+roundSecs(d.now().Sub(o.since))+", when a model asked beside it answered")
+			for {
+				count(a)
+				if a.err == nil {
+					for _, o := range running {
+						notePassed(o.cand.label, "still no answer after "+roundSecs(d.now().Sub(o.since))+", when a model asked beside it answered")
+					}
+					out.Text, out.Json = a.text, a.json
+					out.Kind, out.Model, out.Effort, out.Backend = a.b.kind, a.b.model, a.b.effort, a.b.via
+					out.Passed = passed
+					return out, a.b.kind, a.b.model, nil
 				}
-				out.Text, out.Json = a.text, a.json
-				out.Kind, out.Model, out.Effort, out.Backend = a.b.kind, a.b.model, a.b.effort, a.b.via
-				out.Passed = passed
-				return out, a.b.kind, a.b.model, nil
+				noteFailed(a)
+				if ctx.Err() == nil || len(running) == 0 {
+					break
+				}
+				a = <-done // the call's time is over: the others end now too, and one may still have answered
 			}
-			noteFailed(a)
 			if ctx.Err() != nil {
-				for len(running) > 0 {
-					o := <-done
-					delete(running, o.cand.label)
-					noteFailed(o)
-				}
 				return out, lastKind, lastModel, timedOut()
 			}
 			if a.unstarted {
