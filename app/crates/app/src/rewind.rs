@@ -39,7 +39,12 @@ impl Shell {
             (!look::status(agent, Some(view), lead).working).then(|| agent.id.clone())
         });
         let Some(agent) = idle else {
-            self.suggestion = Suggestion::default();
+            let spent = std::mem::take(&mut self.suggestion);
+            if !spent.text.is_empty()
+                && let Some((input, placeholder)) = self.composers.get(&spent.agent).map(|c| (c.input.clone(), c.placeholder))
+            {
+                input.update(cx, |input, cx| input.set_placeholder(placeholder, window, cx));
+            }
             return;
         };
         if self.suggestion.agent == agent {
