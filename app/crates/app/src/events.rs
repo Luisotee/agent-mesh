@@ -8,6 +8,7 @@ use gpui_kit::component::{WindowExt as _, v_flex};
 use gpui_kit::*;
 
 use crate::pages::Screen;
+use crate::pages::kit;
 use crate::shell::{Nav, Page, Shell};
 use crate::terminal_view::TerminalPane;
 
@@ -50,7 +51,7 @@ impl Shell {
                         let answer = call.await;
                         let _ = cx.update(|window, cx| match answer {
                             Ok(_) => window.push_notification("Paired", cx),
-                            Err(e) => window.push_notification(e.message, cx),
+                            Err(e) => window.push_notification(kit::failed(&e.message), cx),
                         });
                     })
                     .detach();
@@ -124,7 +125,7 @@ impl Shell {
                     Ok(pane) => {
                         window.open_dialog(cx, move |dialog, _, _| dialog.title("Sign in").w(px(760.)).child(div().w_full().h(px(360.)).child(pane.clone())));
                     }
-                    Err(e) => window.push_notification(format!("The terminal couldn't start: {e}"), cx),
+                    Err(e) => window.push_notification(kit::failed(&format!("The terminal couldn't start: {e}")), cx),
                 }
             }
         }

@@ -124,7 +124,7 @@ impl Shell {
                 this.operator_starting = false;
                 match answer {
                     Ok(started) => this.adopt_setup(started.run.map(|r| r.id)),
-                    Err(e) => window.push_notification(kit::said(&e.message), cx),
+                    Err(e) => window.push_notification(kit::failed(&e.message), cx),
                 }
                 cx.notify();
             });

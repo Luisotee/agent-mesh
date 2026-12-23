@@ -115,7 +115,7 @@ impl Editor {
                         this.turn += 1;
                         (this.saved.value, this.newer) = (Some(body), false);
                     }
-                    Err(e) => window.push_notification(kit::said(&e.message), cx),
+                    Err(e) => window.push_notification(kit::failed(&e.message), cx),
                 }
                 cx.notify();
             });

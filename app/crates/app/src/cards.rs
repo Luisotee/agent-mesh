@@ -16,6 +16,7 @@ use gpui_kit::*;
 
 use crate::chat_view::user_bubble;
 use crate::look;
+use crate::pages::kit;
 use crate::parts::{self, Badge};
 use crate::shell::Shell;
 use crate::theme::Rail;
@@ -57,7 +58,7 @@ impl Shell {
     pub(crate) fn run_call<T: Send + 'static>(&self, call: Call<T>, window: &mut Window, cx: &mut Context<Self>) {
         cx.spawn_in(window, async move |_, cx| {
             if let Err(e) = call.await {
-                let _ = cx.update(|window, cx| window.push_notification(e.message, cx));
+                let _ = cx.update(|window, cx| window.push_notification(kit::failed(&e.message), cx));
             }
         })
         .detach();

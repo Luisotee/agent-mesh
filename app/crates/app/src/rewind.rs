@@ -8,6 +8,7 @@ use gpui_kit::component::{WindowExt as _, v_flex};
 use gpui_kit::*;
 
 use crate::look;
+use crate::pages::kit;
 use crate::parts;
 use crate::shell::{Page, Shell};
 use crate::theme::Rail;
@@ -140,7 +141,7 @@ impl Shell {
                         open.chat.reload();
                     }
                 }
-                Err(e) => window.push_notification(e.message, cx),
+                Err(e) => window.push_notification(kit::failed(&e.message), cx),
             });
         })
         .detach();

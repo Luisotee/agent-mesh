@@ -10,6 +10,7 @@ use gpui_kit::*;
 use crate::chat_view::COLUMN;
 use crate::composer::frame;
 use crate::pages::Screen;
+use crate::pages::kit;
 use crate::parts::{self, Avatar};
 use crate::shell::Shell;
 use crate::theme::Rail;
@@ -44,7 +45,7 @@ impl Shell {
                         if let Some(input) = this.composers.get("operator").map(|c| c.input.clone()) {
                             input.update(cx, |input, cx| input.set_value(typed, window, cx));
                         }
-                        window.push_notification(e.message, cx);
+                        window.push_notification(kit::failed(&e.message), cx);
                     }
                 }
                 cx.notify();

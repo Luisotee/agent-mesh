@@ -70,7 +70,7 @@ impl View {
         let Some(host) = &self.ctx.host else { return };
         match TerminalPane::open(host, TerminalOf::Shell(id.clone()), window, cx) {
             Ok(pane) => (self.open, self.listed) = (Some((id, pane)), false),
-            Err(e) => window.push_notification(format!("The terminal couldn't start: {e}"), cx),
+            Err(e) => window.push_notification(kit::failed(&format!("The terminal couldn't start: {e}")), cx),
         }
         cx.notify();
     }
@@ -90,7 +90,7 @@ impl View {
                         }
                         host.load_shells();
                     }
-                    Err(e) => window.push_notification(kit::said(&e.message), cx),
+                    Err(e) => window.push_notification(kit::failed(&e.message), cx),
                 }
                 cx.notify();
             });

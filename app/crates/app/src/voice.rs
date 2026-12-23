@@ -7,6 +7,7 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::input::TextareaState;
 use gpui_kit::*;
 
+use crate::pages::kit;
 use crate::parts;
 use crate::shell::Shell;
 use crate::theme::Rail;
@@ -82,7 +83,7 @@ impl Shell {
                     }
                     Err(e) => {
                         this.dictation = Dictation::Off;
-                        window.push_notification(e.message, cx);
+                        window.push_notification(kit::failed(&e.message), cx);
                     }
                 }
                 cx.notify();
@@ -108,7 +109,7 @@ impl Shell {
                 this.dictation = Dictation::Off;
                 match text {
                     Ok(text) => input.update(cx, |input, cx| input.insert(text, window, cx)),
-                    Err(e) => window.push_notification(e.message, cx),
+                    Err(e) => window.push_notification(kit::failed(&e.message), cx),
                 }
                 cx.notify();
             });

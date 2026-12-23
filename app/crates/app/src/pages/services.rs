@@ -129,7 +129,7 @@ impl View {
                         match answer {
                             Ok(r) if !r.note.is_empty() => window.push_notification(r.note, cx),
                             Ok(_) => {}
-                            Err(e) => window.push_notification(kit::said(&e.message), cx),
+                            Err(e) => window.push_notification(kit::failed(&e.message), cx),
                         }
                         this.load(cx);
                     });

@@ -9,6 +9,7 @@ use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::*;
 
 use crate::pages::Screen;
+use crate::pages::kit;
 use crate::parts;
 use crate::shell::Shell;
 use crate::theme::Rail;
@@ -142,7 +143,7 @@ impl Shell {
                 this.operator_starting = false;
                 match answer {
                     Ok(started) => this.adopt_setup(started.run.map(|r| r.id)),
-                    Err(e) => window.push_notification(e.message, cx),
+                    Err(e) => window.push_notification(kit::failed(&e.message), cx),
                 }
                 cx.notify();
             });
@@ -211,7 +212,7 @@ impl Shell {
             let _ = this.update_in(cx, |this, window, cx| match answer {
                 Ok(answer) if !force && answer.unpushed > 0 => this.ask_archive(agent, true, window, cx),
                 Ok(_) => {}
-                Err(e) => window.push_notification(e.message, cx),
+                Err(e) => window.push_notification(kit::failed(&e.message), cx),
             });
         })
         .detach();

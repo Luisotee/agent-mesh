@@ -263,7 +263,7 @@ impl View {
                         this.title.update(cx, |t, cx| t.set_value("", window, cx));
                         window.push_notification("File sent. An agent opens on its transcript shortly.", cx);
                     }
-                    Err(e) => window.push_notification(kit::said(&e.message), cx),
+                    Err(e) => window.push_notification(kit::failed(&e.message), cx),
                 }
                 this.load(cx);
                 cx.notify();

@@ -3,6 +3,7 @@
 use agent_mesh_client::TerminalOf;
 use std::sync::Arc;
 
+use crate::pages::kit;
 use crate::terminal_view::TerminalPane;
 use agent_mesh_client::proto::Agent;
 use gpui_kit::assets::IconName;
@@ -175,7 +176,7 @@ impl Shell {
             Err(e) => {
                 self.terminal = None;
                 self.nav.terminal = false;
-                window.push_notification(format!("The terminal couldn't start: {e}"), cx);
+                window.push_notification(kit::failed(&format!("The terminal couldn't start: {e}")), cx);
             }
         }
     }

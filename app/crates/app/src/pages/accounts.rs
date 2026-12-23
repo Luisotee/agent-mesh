@@ -150,7 +150,7 @@ impl View {
                 this.login = Some(Login { name, url: answer.url, terminal });
                 cx.notify();
             }
-            Err(e) => window.push_notification(format!("No terminal: {e}"), cx),
+            Err(e) => window.push_notification(kit::failed(&format!("No terminal: {e}")), cx),
         });
     }
 
