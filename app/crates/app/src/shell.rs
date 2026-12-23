@@ -15,6 +15,7 @@ use crate::chat_view::OpenChat;
 use crate::composer::Composer;
 use crate::look::{self, Entry};
 use crate::picker::Picker;
+use crate::terminal_view::TerminalPane;
 use crate::theme::{self, Rail, Tone};
 
 /// What the main card shows.
@@ -61,13 +62,14 @@ pub struct Shell {
     /// The options picked for a question, by prompt and question.
     pub(crate) picked: HashMap<(String, String), Vec<String>>,
     pub(crate) picker: Picker,
+    pub(crate) terminal: Option<Entity<TerminalPane>>,
     /// The first message to the operator is on its way.
     pub(crate) operator_starting: bool,
     pub(crate) composers: HashMap<String, Composer>,
 }
 
 impl Shell {
-    pub fn new(client: Client, cx: &mut Context<Self>) -> Self {
+    pub fn new(client: Client, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut shell = Self {
             client: client.clone(),
             hosts: Vec::new(),
@@ -78,6 +80,7 @@ impl Shell {
             expanded: HashSet::new(),
             picked: HashMap::new(),
             picker: Picker::default(),
+            terminal: None,
             operator_starting: false,
             composers: HashMap::new(),
         };
@@ -93,6 +96,8 @@ impl Shell {
         .detach();
         shell.set_hosts(&client.hosts(), cx);
         cx.observe_self(Self::sync_chat).detach();
+        let me = cx.entity();
+        cx.observe_in(&me, window, |this, _, window, cx| this.sync_terminal(window, cx)).detach();
         shell
     }
 

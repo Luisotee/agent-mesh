@@ -12,10 +12,13 @@ pub fn bind_keys(cx: &mut App) {
     // Cmd on macOS, Ctrl elsewhere.
     macro_rules! keys {
         ($($key:literal => $action:ident),*) => {
-            cx.bind_keys([$(KeyBinding::new(if cfg!(target_os = "macos") { concat!("cmd-", $key) } else { concat!("ctrl-", $key) }, $action, None)),*])
+            cx.bind_keys([$(KeyBinding::new(if cfg!(target_os = "macos") { concat!("cmd-", $key) } else { concat!("ctrl-", $key) }, $action, Some("!Terminal"))),*])
         };
     }
-    keys!("k" => OpenPalette, "shift-j" => ToggleTerminal, "n" => NewLead, "0" => OpenOperator, "1" => Project1, "2" => Project2, "3" => Project3, "4" => Project4, "5" => Project5, "6" => Project6, "7" => Project7, "8" => Project8, "9" => Project9);
+    // Tab is the program's in a terminal, not the window's.
+    cx.bind_keys([KeyBinding::new("tab", NoAction {}, Some("Terminal")), KeyBinding::new("shift-tab", NoAction {}, Some("Terminal"))]);
+    cx.bind_keys([KeyBinding::new(if cfg!(target_os = "macos") { "cmd-shift-j" } else { "ctrl-shift-j" }, ToggleTerminal, None)]);
+    keys!("k" => OpenPalette, "n" => NewLead, "0" => OpenOperator, "1" => Project1, "2" => Project2, "3" => Project3, "4" => Project4, "5" => Project5, "6" => Project6, "7" => Project7, "8" => Project8, "9" => Project9);
 }
 
 #[derive(Clone)]

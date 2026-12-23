@@ -14,6 +14,7 @@ mod picker;
 mod rail;
 mod shell;
 mod sidebar;
+mod terminal_view;
 mod theme;
 mod top_bar;
 
@@ -45,7 +46,7 @@ fn main() {
             ..TitleBar::window_options()
         };
         gpui_kit::open_window(options, cx, |window, cx| {
-            let shell = cx.new(|cx| shell::Shell::new(client, cx));
+            let shell = cx.new(|cx| shell::Shell::new(client, window, cx));
             shell.read(cx).focus.clone().focus(window, cx);
             shell
         })

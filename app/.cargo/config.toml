@@ -1,0 +1,3 @@
+[env]
+# Zig builds libghostty-vt. The build container has no writable home, so its cache goes under target/.
+ZIG_GLOBAL_CACHE_DIR = { value = "target/zig-global", relative = true }

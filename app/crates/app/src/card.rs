@@ -2,8 +2,10 @@
 
 use std::sync::Arc;
 
+use crate::terminal_view::TerminalPane;
 use agent_mesh_client::proto::Agent;
 use gpui_kit::assets::IconName;
+use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::{Selectable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -34,7 +36,15 @@ impl Shell {
         let Some(agent) = self.chat_agent() else {
             return self.render_operator_start(window, cx);
         };
-        v_flex().size_full().min_h_0().child(self.render_header(&agent, cx)).child(self.render_chat(cx)).child(self.render_composer(window, cx)).into_any_element()
+        v_flex()
+            .size_full()
+            .min_h_0()
+            .child(self.render_header(&agent, cx))
+            .map(|el| match &self.terminal {
+                Some(terminal) => el.child(terminal.clone()),
+                None => el.child(self.render_chat(cx)).child(self.render_composer(window, cx)),
+            })
+            .into_any_element()
     }
 
     fn render_header(&self, agent: &Arc<Agent>, cx: &mut Context<Self>) -> AnyElement {
@@ -131,5 +141,28 @@ impl Shell {
                     .child(parts::icon(IconName::SquareTerminal, 18.).text_color(if self.nav.terminal { rail.bg } else { rail.fg })),
             )
             .into_any_element()
+    }
+}
+
+impl Shell {
+    /// Attaches to the shown agent's terminal while it is open, and detaches from any other.
+    pub(crate) fn sync_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let wanted = self.chat_agent().filter(|_| self.nav.terminal && self.nav.page != Page::NewLead);
+        let Some(agent) = wanted else {
+            self.terminal = None;
+            return;
+        };
+        if self.terminal.as_ref().is_some_and(|t| t.read(cx).agent == agent.id) {
+            return;
+        }
+        let Some(host) = self.slot().map(|s| s.host.clone()) else { return };
+        match TerminalPane::open(&host, &agent.id, window, cx) {
+            Ok(pane) => self.terminal = Some(pane),
+            Err(e) => {
+                self.terminal = None;
+                self.nav.terminal = false;
+                window.push_notification(format!("The terminal couldn't start: {e}"), cx);
+            }
+        }
     }
 }
