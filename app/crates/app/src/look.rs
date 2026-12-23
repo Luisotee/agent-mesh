@@ -5,6 +5,7 @@ use agent_mesh_client::HostState;
 use agent_mesh_client::lists::{AgentView, Bucket, Group, Lead, Lists, Project, Stage};
 use agent_mesh_client::models::choice_label;
 use agent_mesh_client::proto::{Agent, AgentRole, AgentState};
+use agent_mesh_client::words::repo_name;
 use gpui_kit::assets::IconName;
 
 use crate::parts::Badge;
@@ -16,10 +17,16 @@ pub struct Entry<'a> {
     pub host: &'a str,
     pub lists: &'a Lists,
     pub name: &'a str,
+    /// Its folder on the host; empty for a super project.
+    pub repo: &'a str,
     pub repos: Vec<&'a str>,
     pub leads: Vec<&'a Lead>,
     /// How many of its leads wait for the user.
     pub needs: usize,
+    /// The colour the user gave it, by name; empty when none.
+    pub colour: &'a str,
+    /// The user keeps it in the rail with nothing running.
+    pub shown: bool,
 }
 
 impl<'a> Entry<'a> {
@@ -29,9 +36,12 @@ impl<'a> Entry<'a> {
             host,
             lists,
             name: if p.name.is_empty() { "No repository" } else { &p.name },
+            repo: &p.repo,
             repos: vec![&p.name],
             leads: p.leads.iter().collect(),
             needs: p.needs + dialogs(lists, p.leads.iter()),
+            colour: &p.colour,
+            shown: p.shown,
         }
     }
 
@@ -42,15 +52,23 @@ impl<'a> Entry<'a> {
             host,
             lists,
             name: &g.name,
+            repo: "",
             repos: g.projects.iter().map(|p| p.name.as_str()).collect(),
             leads: all().flat_map(|p| &p.leads).collect(),
             needs: g.needs + dialogs(lists, all().flat_map(|p| &p.leads)),
+            colour: &g.colour,
+            shown: g.projects.iter().any(|p| p.shown),
         }
     }
 
-    /// Nothing runs in it and nothing waits.
+    /// From what does not change when the user names it.
+    pub fn icon(&self) -> IconName {
+        project_icon(if self.repo.is_empty() { self.name } else { repo_name(self.repo) })
+    }
+
+    /// Nothing runs in it, nothing waits and the user did not ask to keep it in sight.
     pub fn is_quiet(&self) -> bool {
-        self.leads.is_empty() && self.needs == 0
+        self.leads.is_empty() && self.needs == 0 && !self.shown
     }
 }
 
@@ -59,6 +77,12 @@ fn dialogs<'a>(lists: &Lists, leads: impl Iterator<Item = &'a Lead>) -> usize {
     let waiting = lists.waiting_agents();
     let at_dialog = |a: &&std::sync::Arc<Agent>| !waiting.contains(a.id.as_str()) && lists.agents.get(&a.id).is_some_and(|v| v.stage == Some(Stage::NeedsYou));
     leads.map(|l| l.agents().filter(at_dialog).count()).sum()
+}
+
+/// How many of a host's agents wait for the user, at a dialog too.
+pub fn waiting(lists: &Lists) -> usize {
+    let asking = lists.waiting_agents();
+    lists.waiting.len() + lists.agents.iter().filter(|(id, v)| v.stage == Some(Stage::NeedsYou) && !asking.contains(id.as_str())).count()
 }
 
 /// Every project of a host, super projects first as the lists order them.

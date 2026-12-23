@@ -1,0 +1,315 @@
+//! The app without its window: it hears the hosts, shows notifications and the tray's icon, and opens the window. Closing
+//! the window ends the app, unless the user keeps it in the tray (`app.tray.close_to_tray`).
+
+use std::collections::HashMap;
+use std::mem::take;
+use std::time::Duration;
+
+use agent_mesh_client::{Client, Event, Events, Notice, PairingLink};
+use gpui_kit::component::TitleBar;
+use gpui_kit::*;
+use tokio::sync::mpsc;
+
+use crate::events::Target;
+use crate::look;
+use crate::pages::Screen;
+use crate::shell::{Nav, Shell};
+use crate::tray::{Ask, Tray};
+use crate::{APP_ID, NAME};
+
+/// The least time between two counts of what waits.
+const RECOUNT: Duration = Duration::from_secs(1);
+/// The tag of the notification of an update.
+const UPDATE: &str = "app-update";
+
+type Act = Box<dyn FnOnce(&mut Shell, &mut Window, &mut Context<Shell>)>;
+
+/// What a closed window leaves for the next one.
+#[derive(Default)]
+pub struct Left {
+    pub nav: Nav,
+    /// The text of each box, by its key.
+    pub drafts: HashMap<String, String>,
+    /// Where the window was and how large; none before the first.
+    pub bounds: Option<WindowBounds>,
+}
+
+pub struct Background {
+    client: Client,
+    window: Option<(AnyWindowHandle, WeakEntity<Shell>)>,
+    opening: bool,
+    /// What the window does once it is open.
+    then: Vec<Act>,
+    left: Left,
+    tray: Option<Tray>,
+    waiting: usize,
+    hosts: Vec<(String, Task<()>)>,
+    /// Where a click on each notification goes, by tag.
+    targets: HashMap<String, Target>,
+    /// The version of the update that was told.
+    told: String,
+}
+
+/// Keeps it for as long as the app runs.
+struct Running(#[allow(dead_code)] Entity<Background>);
+
+impl Global for Running {}
+
+/// Starts it, with the window open.
+pub fn start(client: Client, events: Events, link: Option<PairingLink>, cx: &mut App) {
+    cx.set_quit_mode(QuitMode::Explicit);
+    let this = cx.new(|cx| Background::new(client, events, cx));
+    this.update(cx, |this, cx| {
+        if let Some(link) = link {
+            this.then.push(Box::new(move |shell, window, cx| shell.offer_link(link, window, cx)));
+        }
+        this.open(cx);
+    });
+    cx.set_global(Running(this));
+}
+
+impl Background {
+    fn new(client: Client, mut events: Events, cx: &mut Context<Self>) -> Self {
+        cx.spawn(async move |this, cx| {
+            while let Some(event) = events.recv().await {
+                if this.update(cx, |this, cx| this.on_event(event, cx)).is_err() {
+                    return;
+                }
+            }
+        })
+        .detach();
+        let mut hosts = client.watch_hosts();
+        cx.spawn(async move |this, cx| {
+            loop {
+                hosts.mark_unchanged();
+                if this.update(cx, Self::follow_hosts).is_err() || hosts.changed().await.is_err() {
+                    return;
+                }
+            }
+        })
+        .detach();
+        let mut updates = client.updates();
+        cx.spawn(async move |this, cx| {
+            while updates.changed().await.is_ok() {
+                updates.mark_unchanged();
+                if this.update(cx, Self::tell_update).is_err() {
+                    return;
+                }
+            }
+        })
+        .detach();
+        let me = cx.weak_entity();
+        cx.on_window_closed(move |cx, _| {
+            let _ = me.update(cx, Self::window_closed);
+        })
+        .detach();
+        let me = cx.weak_entity();
+        cx.on_system_notification_response(move |response, cx| {
+            let _ = me.update(cx, |this, cx| this.answered(&response.tag, cx));
+        });
+        Self::start_tray(cx);
+        Self { client, window: None, opening: false, then: Vec::new(), left: Left::default(), tray: None, waiting: 0, hosts: Vec::new(), targets: HashMap::new(), told: String::new() }
+    }
+
+    // ── the window ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+    /// Brings the window to the front, a new one if it was closed, and does `act` in it.
+    fn with_window(&mut self, act: impl FnOnce(&mut Shell, &mut Window, &mut Context<Shell>) + 'static, cx: &mut Context<Self>) {
+        if let Some((handle, shell)) = self.window.clone()
+            && let Some(shell) = shell.upgrade()
+        {
+            let _ = handle.update(cx, |_, window, cx| {
+                window.activate_window();
+                shell.update(cx, |shell, cx| act(shell, window, cx));
+            });
+            return;
+        }
+        self.then.push(Box::new(act));
+        self.open(cx);
+    }
+
+    fn open(&mut self, cx: &mut Context<Self>) {
+        if self.opening {
+            return;
+        }
+        self.opening = true;
+        let options = WindowOptions {
+            titlebar: Some(TitlebarOptions { title: Some(NAME.into()), ..TitleBar::title_bar_options() }),
+            window_bounds: Some(self.left.bounds.unwrap_or_else(|| WindowBounds::centered(None, size(px(1440.), px(900.)), cx))),
+            window_min_size: Some(size(px(1120.), px(720.))),
+            app_id: Some(APP_ID.into()),
+            window_decorations: Some(WindowDecorations::Client),
+            ..TitleBar::window_options()
+        };
+        let (client, left) = (self.client.clone(), take(&mut self.left));
+        let opened = gpui_kit::open_window(options, cx, move |window, cx| {
+            let shell = cx.new(|cx| Shell::new(client, left, window, cx));
+            shell.read(cx).focus.clone().focus(window, cx);
+            shell
+        });
+        cx.spawn(async move |this, cx| {
+            let opened = opened.await;
+            let _ = this.update(cx, |this, cx| {
+                this.opening = false;
+                match opened {
+                    Ok((handle, shell)) => this.opened(handle, &shell, cx),
+                    Err(e) => {
+                        eprintln!("agent-mesh: the window did not open: {e}");
+                        if !this.stays(cx) {
+                            cx.quit();
+                        }
+                    }
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn opened(&mut self, handle: AnyWindowHandle, shell: &Entity<Shell>, cx: &mut Context<Self>) {
+        self.window = Some((handle, shell.downgrade()));
+        cx.observe_release(shell, |this, shell, cx| this.left = shell.leave(cx)).detach();
+        for act in take(&mut self.then) {
+            let _ = handle.update(cx, |_, window, cx| shell.update(cx, |shell, cx| act(shell, window, cx)));
+        }
+    }
+
+    fn window_closed(&mut self, cx: &mut Context<Self>) {
+        if self.opening || !cx.windows().is_empty() {
+            return;
+        }
+        self.window = None;
+        if !self.stays(cx) {
+            cx.quit();
+        }
+    }
+
+    /// Whether the app goes on without a window: the user asked for it (the first host's setting: the tray is the app's,
+    /// not one host's), and sees the icon to come back by.
+    fn stays(&self, _: &App) -> bool {
+        let asked = self.client.hosts().first().and_then(|h| h.state().setting("app.tray.close_to_tray")).and_then(|v| v.as_bool()).unwrap_or_default();
+        asked && self.tray.as_ref().is_some_and(Tray::is_shown)
+    }
+
+    // ── what the hosts and the system say ───────────────────────────────────────────────────────────────────────────
+
+    fn on_event(&mut self, event: Event, cx: &mut Context<Self>) {
+        match event {
+            Event::Activate => self.with_window(|_, _, _| {}, cx),
+            Event::Link(link) => self.with_window(|shell, window, cx| shell.offer_link(link, window, cx), cx),
+            Event::Notice(notice) => self.notify(notice, cx),
+            // An agent does not open the window; it may show something in one that is open.
+            Event::View { host, request, open_now } => {
+                if let Some((handle, shell)) = &self.window {
+                    let _ = handle.update(cx, |_, window, cx| shell.update(cx, |shell, cx| shell.offer_view(host, request, open_now, window, cx)));
+                }
+            }
+            // There are no tabs to open for it: the rail and the sidebar show it.
+            Event::Spawned { .. } => {}
+        }
+    }
+
+    fn notify(&mut self, notice: Notice, cx: &mut Context<Self>) {
+        let tag = format!("{}:{}", notice.host, notice.tag);
+        if let Some((handle, _)) = self.window.as_ref().filter(|_| notice.sound) {
+            let _ = handle.update(cx, |_, window, _| window.play_system_bell());
+        }
+        self.targets.insert(tag.clone(), Target { host: notice.host, agent: notice.agent, terminal: notice.terminal });
+        cx.show_system_notification(SystemNotification { tag: tag.into(), title: notice.title.into(), body: notice.body.into(), actions: Vec::new() });
+    }
+
+    /// The user clicked a notification.
+    fn answered(&mut self, tag: &str, cx: &mut Context<Self>) {
+        let target = self.targets.get(tag).cloned();
+        let update = tag == UPDATE;
+        let act = move |shell: &mut Shell, window: &mut Window, cx: &mut Context<Shell>| {
+            if update {
+                shell.open_screen(Screen::About, window, cx);
+            } else if let Some(target) = &target {
+                shell.go_to(target, cx);
+            }
+        };
+        self.with_window(act, cx);
+    }
+
+    /// Says once that an update is downloaded.
+    fn tell_update(&mut self, cx: &mut Context<Self>) {
+        let updates = self.client.updates();
+        // Borrowed once: a second borrow under the first can lock up with the writer.
+        let version = {
+            let now = updates.borrow();
+            now.newer.as_ref().filter(|_| now.ready).map(|r| r.version.clone())
+        };
+        let Some(version) = version else { return };
+        if self.told == version {
+            return;
+        }
+        let body = format!("Version {version} is downloaded and installs when you quit.");
+        self.told = version;
+        cx.show_system_notification(SystemNotification { tag: UPDATE.into(), title: "agent-mesh update ready".into(), body: body.into(), actions: Vec::new() });
+    }
+
+    // ── the tray ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+    fn start_tray(cx: &mut Context<Self>) {
+        let (asks, mut asked) = mpsc::unbounded_channel();
+        cx.spawn(async move |this, cx| {
+            // The session's D-Bus may be slow to answer; elsewhere the icon belongs to the window's thread.
+            #[cfg(target_os = "linux")]
+            let tray = cx.background_executor().spawn(async move { Tray::start(asks) }).await;
+            #[cfg(not(target_os = "linux"))]
+            let tray = Tray::start(asks);
+            let set = this.update(cx, |this, _| {
+                if let Some(tray) = &tray {
+                    tray.set_waiting(this.waiting);
+                }
+                this.tray = tray;
+            });
+            if set.is_err() {
+                return;
+            }
+            while let Some(ask) = asked.recv().await {
+                let done = this.update(cx, |this, cx| match ask {
+                    Ask::Show => this.with_window(|_, _, _| {}, cx),
+                    Ask::Quit => cx.quit(),
+                });
+                if done.is_err() {
+                    return;
+                }
+            }
+        })
+        .detach();
+    }
+
+    fn follow_hosts(&mut self, cx: &mut Context<Self>) {
+        let hosts = self.client.hosts();
+        self.hosts.retain(|(id, _)| hosts.iter().any(|h| h.id() == id));
+        for host in hosts.iter() {
+            if self.hosts.iter().any(|(id, _)| id == host.id()) {
+                continue;
+            }
+            let mut state = host.watch();
+            let task = cx.spawn(async move |this, cx| {
+                while state.changed().await.is_ok() {
+                    state.mark_unchanged();
+                    if this.update(cx, |this, _| this.count()).is_err() {
+                        return;
+                    }
+                    cx.background_executor().timer(RECOUNT).await;
+                }
+            });
+            self.hosts.push((host.id().to_owned(), task));
+        }
+        self.count();
+    }
+
+    fn count(&mut self) {
+        let waiting = self.client.hosts().iter().map(|h| look::waiting(&h.state().lists)).sum();
+        if waiting == self.waiting {
+            return;
+        }
+        self.waiting = waiting;
+        if let Some(tray) = &self.tray {
+            tray.set_waiting(waiting);
+        }
+    }
+}

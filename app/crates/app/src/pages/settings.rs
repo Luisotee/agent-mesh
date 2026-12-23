@@ -5,9 +5,11 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use agent_mesh_client::json::to_value;
+use agent_mesh_client::lists::Project;
 use agent_mesh_client::models::cli_name;
 use agent_mesh_client::proto::{LocalEngine, LocalEngineState, ResetSettingRequest, SetSettingRequest, Setting};
 use agent_mesh_client::settings::{Control, PER_PROJECT, from_text, label, sections, to_text, value};
+use agent_mesh_client::words::repo_name;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
@@ -427,39 +429,44 @@ impl View {
             state.settings.get(key).map(|s| value(s)).and_then(|v| v.as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect())).unwrap_or_default()
         };
         let order = strings("local.order");
+        // The host knows a project by its folder; the name shown may be the user's own.
+        let is = |p: &Project, at: &str| p.repo == at || repo_name(&p.repo) == at;
+        let shown = |at: &str| state.lists.projects.iter().find(|p| is(p, at)).map_or_else(|| at.to_owned(), |p| p.name.clone());
         let rows: Vec<AnyElement> = order
             .iter()
             .enumerate()
-            .map(|(i, name)| {
+            .map(|(i, at)| {
+                let name = shown(at);
                 let moved = |to: usize| {
                     let mut next = order.clone();
                     next.swap(i, to);
                     next
                 };
                 let mut row = Row::new(IconName::Folder, name.clone(), cx).chip(kit::chip(format!("{}", i + 1), cx));
-                for (at, icon, word, can) in [(i.saturating_sub(1), IconName::ArrowUp, "up", i > 0), (i + 1, IconName::ArrowDown, "down", i + 1 < order.len())] {
-                    let next = if can { moved(at) } else { order.clone() };
-                    let button = kit::icon_button(SharedString::from(format!("{word}-{name}")), icon, format!("Move {name} {word}"), cx)
+                for (to, icon, word, can) in [(i.saturating_sub(1), IconName::ArrowUp, "up", i > 0), (i + 1, IconName::ArrowDown, "down", i + 1 < order.len())] {
+                    let next = if can { moved(to) } else { order.clone() };
+                    let button = kit::icon_button(SharedString::from(format!("{word}-{at}")), icon, format!("Move {name} {word}"), cx)
                         .on_click(cx.listener(move |this, _, window, cx| this.set("local.order", &json!(next), window, cx)));
                     row = row.action(kit::off(button, !can));
                 }
-                let rest: Vec<String> = order.iter().filter(|n| *n != name).cloned().collect();
+                let rest: Vec<String> = order.iter().filter(|n| *n != at).cloned().collect();
                 row.action(
-                    kit::icon_button(SharedString::from(format!("drop-{name}")), IconName::X, format!("Take {name} out of the order"), cx)
+                    kit::icon_button(SharedString::from(format!("drop-{at}")), IconName::X, format!("Take {name} out of the order"), cx)
                         .on_click(cx.listener(move |this, _, window, cx| this.set("local.order", &json!(rest), window, cx))),
                 )
                 .build(cx)
             })
             .collect();
-        let mut names: Vec<String> = state.lists.groups.iter().map(|g| g.name.clone()).chain(state.lists.projects.iter().map(|p| p.name.clone())).collect();
-        names.retain(|n| !order.contains(n));
+        let groups = state.lists.groups.iter().filter(|g| !order.contains(&g.name)).map(|g| (g.name.clone(), g.name.clone()));
+        let projects = state.lists.projects.iter().filter(|p| !p.repo.is_empty() && !order.iter().any(|at| is(p, at))).map(|p| (p.repo.clone(), p.name.clone()));
+        let free: Vec<(String, String)> = groups.chain(projects).collect();
         let me = cx.entity();
-        let add = kit::off(kit::button("order-add", "Add", Some(IconName::Plus), cx), names.is_empty())
+        let add = kit::off(kit::button("order-add", "Add", Some(IconName::Plus), cx), free.is_empty())
             .dropdown_menu(move |mut menu, _, _| {
-                for name in &names {
-                    let (me, name, order) = (me.clone(), name.clone(), order.clone());
+                for (at, name) in &free {
+                    let (me, at, order) = (me.clone(), at.clone(), order.clone());
                     menu = menu.item(PopupMenuItem::new(name.clone()).on_click(move |_, window, cx| {
-                        let next: Vec<String> = order.iter().cloned().chain([name.clone()]).collect();
+                        let next: Vec<String> = order.iter().cloned().chain([at.clone()]).collect();
                         me.update(cx, |this, cx| this.set("local.order", &json!(next), window, cx));
                     }));
                 }

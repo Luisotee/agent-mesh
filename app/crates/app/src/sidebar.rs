@@ -245,7 +245,7 @@ impl Shell {
                             .items_center()
                             .gap(px(11.))
                             .px(px(10.))
-                            .child(parts::tile(28., look::project_icon(e.name), crate::theme::quiet_tone().color, 0, parts::Badge::None, cx))
+                            .child(parts::tile(28., e.icon(), crate::theme::quiet_tone().color, 0, parts::Badge::None, cx))
                             .child(line(name, 14.5, 600., rail.fg)),
                     )
             })))

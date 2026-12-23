@@ -28,8 +28,8 @@ const (
 	projectGit      = 8 // repos asked of git at once
 )
 
-// ListProjects lists the repos work can start in (not the scratch repos of the setup agent and of the super projects): the git folders directly under the `repos.dir` folders, and every repo
-// an agent has worked in, each with its default branch and branches (from git, no network). With `repo` set it is that
+// ListProjects lists the repos work can start in (not the scratch repos of the setup agent and of the super projects):
+// the git folders directly under the `repos.dir` folders, those of `projects.shown`, and every repo an agent has worked in, each with its default branch and branches (from git, no network). With `repo` set it is that
 // one of those, fetched from its origin first, with its open pull requests read from GitHub (the workspace dialog
 // starts from one): a read-only device gets the refs last fetched and no pull requests, and only for a listed repo.
 func (d *Daemon) ListProjects(ctx context.Context, req *connect.Request[v1.ListProjectsRequest]) (*connect.Response[v1.ListProjectsResponse], error) {
@@ -45,13 +45,21 @@ func (d *Daemon) ListProjects(ctx context.Context, req *connect.Request[v1.ListP
 	if req.Msg.Repo == "" {
 		paths = slices.DeleteFunc(paths, func(p string) bool { return d.isSetupFolder(p) || d.isGroupFolder(p) })
 	}
+	// A look round the home is the user's own: a read-only device reads only what the host lists already.
+	var found map[string]time.Time
+	if req.Msg.Find && req.Msg.Repo == "" && actor.GetClass() != v1.ActorClass_ACTOR_CLASS_READ_ONLY_DEVICE {
+		found = findRepos(ctx)
+		for p := range found {
+			paths = append(paths, p)
+		}
+	}
 	// With `repo`, that one project, by the path the list gives it when it is listed (git's resolved top may differ
 	// through a symlink). A read-only device reads only listed projects, and updates nothing: it gets the refs last
 	// fetched and no pull requests (they come from GitHub). A device (the user) may name any repo on the host, and a
 	// root too: they get fresh refs, so a branch or a PR's head they pick is there to start from (a failed fetch is not
 	// an error: the refs last fetched are listed). With `quick` neither: it only says whether the repo is one.
 	fetch := false
-	if repo := req.Msg.Repo; repo != "" {
+	if repo := expandHome(req.Msg.Repo); repo != "" {
 		top, err := d.repoTop(ctx, repo)
 		if err != nil {
 			return nil, err
@@ -79,6 +87,9 @@ func (d *Daemon) ListProjects(ctx context.Context, req *connect.Request[v1.ListP
 	}
 	sort.Slice(uniq, func(i, j int) bool {
 		a, b := used[uniq[i]], used[uniq[j]]
+		if a.Equal(b) {
+			a, b = found[uniq[i]], found[uniq[j]]
+		}
 		return a.After(b) || (a.Equal(b) && strings.ToLower(filepath.Base(uniq[i])) < strings.ToLower(filepath.Base(uniq[j])))
 	})
 	if len(uniq) > projectLimit {
@@ -111,7 +122,7 @@ func (d *Daemon) ListProjects(ctx context.Context, req *connect.Request[v1.ListP
 }
 
 // projectPaths are the repos work can start in (the list `ListProjects` shows, before it is sorted and cut): the git
-// folders under the `repos.dir` folders (`inDir`) and every repo an agent worked in, with when each was last used.
+// folders under the `repos.dir` folders (`inDir`), the repos of `projects.shown` and every repo an agent worked in, with when each was last used.
 func (d *Daemon) projectPaths(ctx context.Context) (paths []string, used map[string]time.Time, inDir map[string]bool, err error) {
 	r := d.store.Read(ctx)
 	used = map[string]time.Time{}
@@ -136,6 +147,13 @@ func (d *Daemon) projectPaths(ctx context.Context) (paths []string, used map[str
 			inDir[p] = true
 			paths = append(paths, p)
 		}
+	}
+	shown, err := d.Setting(r, "projects.shown")
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	for _, e := range shown.([]any) {
+		paths = append(paths, filepath.Clean(e.(string)))
 	}
 	for p := range used {
 		paths = append(paths, p)

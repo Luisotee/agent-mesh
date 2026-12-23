@@ -165,7 +165,12 @@ impl Lead {
 pub struct Project {
     /// Its folder on the host; empty for runs in no project.
     pub repo: String,
+    /// Its folder's name, or the one the user gave it (`projects.looks`).
     pub name: String,
+    /// The colour the user gave it, by name; empty when none.
+    pub colour: String,
+    /// The user keeps it in the list with nothing running (`projects.shown`).
+    pub shown: bool,
     /// The runs led from it, newest first, and its closed and finished ones.
     pub leads: Vec<Lead>,
     pub earlier: Vec<Lead>,
@@ -181,6 +186,7 @@ pub struct Project {
 #[derive(Clone, Debug)]
 pub struct Group {
     pub name: String,
+    pub colour: String,
     /// Its own agents' runs, which work in the group's scratch folder.
     pub own: Option<Project>,
     /// Its repos, in the order the group lists them; one with no run yet is there too.
@@ -273,10 +279,10 @@ impl Lists {
         let same_agents = Arc::ptr_eq(&s.agents, &before.agents);
         let same_runs = Arc::ptr_eq(&s.runs, &before.runs);
         let same_waiting = same_agents && same_runs && Arc::ptr_eq(&s.waiting, &before.waiting) && Arc::ptr_eq(&s.permissions, &before.permissions);
-        let same_groups = match (s.settings.get(GROUPS), before.settings.get(GROUPS)) {
+        let same_groups = [GROUPS, SHOWN, LOOKS].iter().all(|key| match (s.settings.get(*key), before.settings.get(*key)) {
             (Some(a), Some(b)) => Arc::ptr_eq(a, b),
             (a, b) => a.is_none() && b.is_none(),
-        };
+        });
         let same_views = same_waiting && Arc::ptr_eq(&s.agent_waits, &before.agent_waits) && Arc::ptr_eq(&s.pull_requests, &before.pull_requests) && Arc::ptr_eq(&s.messages, &before.messages);
         if same_views && same_groups {
             return s.lists.clone();
@@ -310,6 +316,10 @@ impl Lists {
 
 /// The setting that names the super projects and the repos each holds.
 const GROUPS: &str = "projects.groups";
+/// The repos kept in the list with no run in them.
+pub const SHOWN: &str = "projects.shown";
+/// The names and colours the user gave projects, by repo or `group:<name>`.
+pub const LOOKS: &str = "projects.looks";
 
 fn waiting(s: &HostState) -> Vec<WaitingItem> {
     let held: HashSet<&str> = s.permissions.iter().map(|p| p.agent_id.as_str()).collect();
@@ -451,8 +461,14 @@ fn projects(s: &HostState, leads: Vec<Lead>) -> (Vec<Group>, Vec<Project>) {
             elsewhere(&w.workers, out);
         }
     }
-    let empty = |repo: &str| Project { repo: repo.to_owned(), name: words::repo_name(repo).to_owned(), leads: vec![], earlier: vec![], also: vec![], needs: 0, last: 0, newest: 0 };
-    let mut by: BTreeMap<String, Project> = BTreeMap::new();
+    let looks = s.setting(LOOKS).unwrap_or_default();
+    let look = |key: &str, what: &str| looks[key][what].as_str().unwrap_or_default().to_owned();
+    let shown: Vec<String> = s.setting(SHOWN).unwrap_or_default().as_array().into_iter().flatten().filter_map(|r| r.as_str()).map(|r| r.trim_end_matches('/').to_owned()).collect();
+    let empty = |repo: &str| {
+        let name = Some(look(repo, "name")).filter(|n| !n.is_empty()).unwrap_or_else(|| words::repo_name(repo).to_owned());
+        Project { repo: repo.to_owned(), name, colour: look(repo, "colour"), shown: shown.iter().any(|r| r == repo), leads: vec![], earlier: vec![], also: vec![], needs: 0, last: 0, newest: 0 }
+    };
+    let mut by: BTreeMap<String, Project> = shown.iter().map(|r| (r.clone(), empty(r))).collect();
     for lead in leads {
         let home = lead.agent.as_ref().map(|a| a.repo.clone()).unwrap_or_default();
         let seen = |p: &mut Project| {
@@ -493,7 +509,8 @@ fn projects(s: &HostState, leads: Vec<Lead>) -> (Vec<Group>, Vec<Project>) {
             let newest = own.iter().chain(&projects).map(|p| p.newest).max().unwrap_or_default();
             held.extend(repos);
             held.extend(own.iter().map(|p| p.repo.clone()));
-            groups.push(Group { name, own, projects, needs, newest });
+            let colour = look(&format!("group:{name}"), "colour");
+            groups.push(Group { name, colour, own, projects, needs, newest });
         }
     }
     groups.sort_by(|a, b| b.newest.cmp(&a.newest).then_with(|| a.name.cmp(&b.name)));

@@ -17826,7 +17826,11 @@ type ListProjectsRequest struct {
 	// With `repo`: only say whether it is a git repository (and its branches), as quick as git answers: no fetch from
 	// its origin and no pull requests. For a check before the repo is used; without it the call may take up to 15 s.
 	// Ignored without `repo` (the full list asks git only).
-	Quick         bool `protobuf:"varint,2,opt,name=quick,proto3" json:"quick,omitempty"`
+	Quick bool `protobuf:"varint,2,opt,name=quick,proto3" json:"quick,omitempty"`
+	// Without `repo`: also the git repos found in the daemon user's home (a few folders deep, no link followed, for a few
+	// seconds at most), the last written first after those agents used. For a first start, where the host knows none yet. A
+	// read-only device gets the plain list.
+	Find          bool `protobuf:"varint,3,opt,name=find,proto3" json:"find,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -17871,6 +17875,13 @@ func (x *ListProjectsRequest) GetRepo() string {
 func (x *ListProjectsRequest) GetQuick() bool {
 	if x != nil {
 		return x.Quick
+	}
+	return false
+}
+
+func (x *ListProjectsRequest) GetFind() bool {
+	if x != nil {
+		return x.Find
 	}
 	return false
 }
@@ -21169,10 +21180,11 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x03all\x18\x03 \x01(\bR\x03all\"p\n" +
 	"\x1eListPullRequestClassesResponse\x128\n" +
 	"\arecords\x18\x01 \x03(\v2\x1e.agentmesh.v1.PullRequestClassR\arecords\x12\x14\n" +
-	"\x05lines\x18\x02 \x03(\tR\x05lines\"I\n" +
+	"\x05lines\x18\x02 \x03(\tR\x05lines\"]\n" +
 	"\x13ListProjectsRequest\x12\x1c\n" +
 	"\x04repo\x18\x01 \x01(\tB\b\x98\xb5\x18\x01\xa0\xb5\x18\x01R\x04repo\x12\x14\n" +
-	"\x05quick\x18\x02 \x01(\bR\x05quick\"\xb0\x01\n" +
+	"\x05quick\x18\x02 \x01(\bR\x05quick\x12\x12\n" +
+	"\x04find\x18\x03 \x01(\bR\x04find\"\xb0\x01\n" +
 	"\x12ProjectPullRequest\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x05R\x06number\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x19\n" +
