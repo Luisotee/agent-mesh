@@ -74,6 +74,10 @@ fn set(host: &Host, key: &str, value: &Value) -> agent_mesh_client::Call<agent_m
     host.api().set_setting(SetSettingRequest { key: key.to_owned(), value: Some(to_value(value)), ..Default::default() })
 }
 
+fn has_projects(state: &HostState) -> bool {
+    !state.lists.projects.is_empty() || !state.lists.groups.is_empty()
+}
+
 fn shown(state: &HostState) -> Vec<String> {
     state.setting(SHOWN).and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default()
 }
@@ -99,12 +103,7 @@ impl Shell {
         let Some(slot) = self.slot() else { return false };
         let state = &slot.state;
         let welcomed: Vec<String> = self.client.store().get(DONE).unwrap_or_default();
-        matches!(state.connection, Connection::Ready)
-            && is_supported(state)
-            && state.lists.projects.is_empty()
-            && state.lists.groups.is_empty()
-            && state.lists.setup.is_none()
-            && !welcomed.iter().any(|h| h == slot.host.id())
+        matches!(state.connection, Connection::Ready) && state.synced && is_supported(state) && !has_projects(state) && state.lists.setup.is_none() && !welcomed.iter().any(|h| h == slot.host.id())
     }
 
     /// Asks which repos to show. `first`: with the questions of a first start after it.
@@ -197,7 +196,7 @@ impl Shell {
         cx.spawn_in(window, async move |this, cx| {
             let answer = call.await;
             let _ = this.update_in(cx, |this, window, cx| {
-                let Some(w) = this.welcome.as_mut() else { return };
+                let Some(w) = this.welcome.as_mut().filter(|w| w.host == host.id()) else { return };
                 w.busy = false;
                 match answer {
                     Ok(answer) => {
@@ -233,10 +232,11 @@ impl Shell {
     ) {
         let Some(w) = self.welcome.as_mut().filter(|w| !w.busy) else { return };
         w.busy = true;
+        let host = w.host.clone();
         cx.spawn_in(window, async move |this, cx| {
             let done = call.await;
             let _ = this.update_in(cx, |this, window, cx| {
-                let Some(w) = &mut this.welcome else { return };
+                let Some(w) = this.welcome.as_mut().filter(|w| w.host == host) else { return };
                 w.busy = false;
                 match done {
                     Ok(_) => this.say_next(mine, answer, next, cx),
@@ -310,6 +310,9 @@ impl Shell {
         if self.welcome.as_ref().is_some_and(|w| Some(&w.host) != here.as_ref()) {
             self.welcome = None;
         }
+        // Work started some other way since: there is nothing to welcome to, unless the user is at it.
+        let begun = has_projects(self.state());
+        self.welcome.take_if(|w| begun && w.first && w.step == Step::Repos && w.picked.is_empty() && !w.busy);
         if self.welcome.is_none() && self.first_start() {
             self.start_welcome(true, window, cx);
         }
@@ -347,13 +350,9 @@ impl Shell {
         let rail = Rail::of(cx);
         let clis: Vec<(String, CliLogin)> = state.daemon.as_ref().map(|d| d.cli_info.iter().filter(|c| c.installed).map(|c| (c.kind.clone(), c.login())).collect()).unwrap_or_default();
         if clis.is_empty() {
-            let again = kit::button("look-for-clis", "Look again", Some(IconName::RefreshCw), cx).on_click(cx.listener(|this, _, _, _| {
-                if let Some(slot) = this.slot() {
-                    slot.host.retry();
-                }
-            }));
-            let none = "Welcome. No coding CLI is installed here yet: install Claude Code, Antigravity, OpenCode, Codex or another one first.";
-            return vec![says(none, &rail).into_any_element(), h_flex().ml(px(44.)).child(again).into_any_element()];
+            // The host is asked again every few seconds (the client's heartbeat).
+            let none = "Welcome. No coding CLI is installed here yet: install Claude Code, Antigravity, OpenCode, Codex or another one, and it shows up here.";
+            return vec![says(none, &rail).into_any_element()];
         }
         let ready = clis.iter().all(|(_, login)| *login == CliLogin::In);
         let chips = clis.into_iter().map(|(kind, login)| {

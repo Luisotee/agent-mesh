@@ -761,7 +761,7 @@ func DefaultLeaves() []Leaf {
 			Summary:  "super projects: a JSON object from a group's name to the repos it holds (absolute paths, at least two), shown as one tree in the apps; an agent started in a group runs in a folder of its own that names each repo and loads their rules, skills and subagents where its CLI can (`--add-dir`)",
 			Validate: checkProjectGroups},
 		Leaf{Key: "projects.shown", Label: "Projects always shown", Group: GroupProjects, Type: Strings, Default: []any{},
-			Summary:  "repos the apps keep in their project list with no run in them (absolute paths, or ~/ for the daemon's home); a repo with a run is there without it",
+			Summary:  "repos the apps keep in their project list with no run in them (absolute paths); a repo with a run is there without it",
 			Validate: checkProjectsShown},
 		Leaf{Key: "projects.looks", Label: "Project names and colours", Group: GroupProjects, Type: JSON, Default: map[string]any{},
 			Summary:  "the name and colour the apps show for a project: a JSON object from a repo's absolute path, or `group:<name>` for a super project, to an object with `name`, `colour` (`violet`, `pink`, `sky`, `teal`, `lime` or `indigo`) or both, for example `{\"/home/me/web\": {\"name\": \"Shop\", \"colour\": \"teal\"}}`; without one the name is the folder's and each app picks a colour",

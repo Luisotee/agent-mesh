@@ -14,15 +14,15 @@ var ProjectColours = []string{"violet", "pink", "sky", "teal", "lime", "indigo"}
 
 const projectNameMost = 60
 
-// checkProjectsShown is the `projects.shown` leaf's check: absolute paths, or in the daemon's home.
+// checkProjectsShown is the `projects.shown` leaf's check: absolute paths, as the apps match them with the runs'.
 func checkProjectsShown(v any) error {
 	repos, err := LaunchArgsOf(v)
 	if err != nil {
 		return fmt.Errorf("projects.shown: %w", err)
 	}
 	for _, r := range repos {
-		if !filepath.IsAbs(r) && !strings.HasPrefix(r, "~/") {
-			return fmt.Errorf("projects.shown: %q is not an absolute path (or ~/ for the daemon's home)", r)
+		if !filepath.IsAbs(r) {
+			return fmt.Errorf("projects.shown: %q is not an absolute path", r)
 		}
 	}
 	return nil

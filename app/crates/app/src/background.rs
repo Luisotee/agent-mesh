@@ -11,6 +11,7 @@ use gpui_kit::*;
 use tokio::sync::mpsc;
 
 use crate::events::Target;
+use crate::look;
 use crate::pages::Screen;
 use crate::shell::{Nav, Shell};
 use crate::tray::{Ask, Tray};
@@ -233,7 +234,12 @@ impl Background {
     /// Says once that an update is downloaded.
     fn tell_update(&mut self, cx: &mut Context<Self>) {
         let updates = self.client.updates();
-        let Some(version) = updates.borrow().newer.as_ref().filter(|_| updates.borrow().ready).map(|r| r.version.clone()) else { return };
+        // Borrowed once: a second borrow under the first can lock up with the writer.
+        let version = {
+            let now = updates.borrow();
+            now.newer.as_ref().filter(|_| now.ready).map(|r| r.version.clone())
+        };
+        let Some(version) = version else { return };
         if self.told == version {
             return;
         }
@@ -297,7 +303,7 @@ impl Background {
     }
 
     fn count(&mut self) {
-        let waiting = self.client.hosts().iter().map(|h| h.state().lists.waiting.len()).sum();
+        let waiting = self.client.hosts().iter().map(|h| look::waiting(&h.state().lists)).sum();
         if waiting == self.waiting {
             return;
         }
