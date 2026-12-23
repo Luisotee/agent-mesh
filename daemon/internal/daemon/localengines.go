@@ -608,10 +608,10 @@ func (d *Daemon) localBusy(r store.Reader, v localView, except string) int {
 // localBusyAs is localBusy; for a patient asker an idle agent of a run that is not on the patient pace does not count
 // (its slot is free for the patient run, and `slotPass` moves that agent off when the engine is over its slots).
 func (d *Daemon) localBusyAs(r store.Reader, v localView, except string, patient bool) int {
-	return d.localAgentsBusyAs(r, v, except, patient) + d.localCalls(v.name) + outsideBusy(v)
+	return len(d.localUsers(r, v, except, patient))
 }
 
-// localUsers names what localBusyAs counts, one entry each.
+// localUsers names what takes a slot of the engine now, one entry each: agents, one-shot calls, an outside program.
 func (d *Daemon) localUsers(r store.Reader, v localView, except string, patient bool) []string {
 	var out []string
 	for _, a := range d.localAgentsOn(r, v, except, patient) {
