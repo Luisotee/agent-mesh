@@ -126,10 +126,8 @@ pub struct Shell {
     pub(crate) terminal: Option<Entity<TerminalPane>>,
     /// The first message to the operator is on its way.
     pub(crate) operator_starting: bool,
-    /// The runs whose finished agents are all shown.
-    pub(crate) all_finished: HashSet<String>,
-    /// The agents whose finished helpers are listed under them.
-    pub(crate) unfolded: HashSet<String>,
+    /// The leads whose finished agents are open, and how many of them show. Closed again at the next start.
+    pub(crate) unfolded: HashMap<String, usize>,
     /// The runs and agents being deleted: their rows are gone already.
     pub(crate) deleting: HashSet<String>,
     pub(crate) composers: HashMap<String, Composer>,
@@ -205,8 +203,7 @@ impl Shell {
             picker: Picker::default(),
             terminal: None,
             operator_starting: false,
-            all_finished: HashSet::new(),
-            unfolded: HashSet::new(),
+                        unfolded: HashMap::new(),
             deleting: HashSet::new(),
             composers: HashMap::new(),
             section: None,

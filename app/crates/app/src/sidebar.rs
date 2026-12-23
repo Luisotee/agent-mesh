@@ -1,8 +1,8 @@
 //! The pane beside the rail: the open project's leads with their agents under them.
 
 use crate::parts::Tip as _;
-use agent_mesh_client::lists::Stage;
-use agent_mesh_client::proto::{AgentRole, PermissionKind};
+use agent_mesh_client::lists::{Bucket, Exit, Stage, exit_of};
+use agent_mesh_client::proto::{AgentState, PermissionKind, RunStatus};
 use agent_mesh_client::words::{doing, last_word};
 use agent_mesh_client::words::{short_time, wait_until};
 use std::sync::Arc;
@@ -62,8 +62,8 @@ const FOLD: f32 = 26.;
 /// The room of the two texts of a lead's row, and of a worker's before it is indented further.
 const LEAD_TEXT: f32 = 212.;
 const WORKER_TEXT: f32 = 190.;
-/// How many finished agents a lead shows before the row that opens the rest.
-const FINISHED: usize = 4;
+/// How many finished agents a lead's "done" row opens at a time.
+const DONE_STEP: usize = 10;
 
 /// A row's title, two lines, and what it does now, one.
 fn rooms(title: String, size: f32, now: &str, weight: f32, width: f32) -> Vec<Room> {
@@ -124,6 +124,14 @@ impl Shell {
         };
         let tone = self.tone_of(entry);
         let leads = self.ranked(entry, &entry.leads);
+        // Whether a stopped agent had reported is in its run's messages.
+        for lead in leads.iter().filter(|l| !self.state().messages.contains_key(&l.run.id)) {
+            if lead.finished.iter().any(|a| a.state() == AgentState::Exited && exit_of(a) == Exit::Stopped)
+                && let Some(slot) = self.slot()
+            {
+                slot.host.load_messages(&lead.run.id, false);
+            }
+        }
         let key = entry.key.clone();
         let (menu, me) = (self.project_menu(entry), cx.weak_entity());
         v_flex()
@@ -239,10 +247,17 @@ impl Shell {
         );
         let row = with_menu(target, true, row, cx);
 
-        let mut kids: Vec<Node> = lead.workers.iter().filter(|w| !self.deleting.contains(&w.agent.id)).map(|w| self.worker_node(&run, w, 1, tone, cx)).collect();
-        kids.extend(lead.helpers.iter().filter(|a| !self.deleting.contains(&a.id)).map(|a| self.helper_node(&run, a, tone, cx)));
-        kids.extend(agent.and_then(|a| lead.folded.get(&a.id).map(|over| (a, over))).into_iter().flat_map(|(a, over)| self.fold_nodes(&run, &a.id, over, tone, cx)));
-        kids.extend(self.finished_nodes(lead, tone, cx));
+        let mut done: Vec<Arc<Agent>> = Vec::new();
+        let mut kids = self.tree_nodes(&run, &lead.workers, &lead.helpers, 1, tone, &mut done, cx);
+        // The ones the lists keep out of the tree: finished, or stopped before they reported.
+        for a in lead.finished.iter().chain(lead.folded.values().flatten()).filter(|a| !self.deleting.contains(&a.id)) {
+            if self.nav.agent.as_deref() == Some(&a.id) || self.stopped_unreported(lead, a) {
+                kids.push(self.over_node(&run, a, WORKER_ICON, tone, cx));
+            } else {
+                done.push(a.clone());
+            }
+        }
+        kids.extend(self.done_nodes(&run, done, tone, cx));
         let node = Node { row, centre: PAD + LEAD_ICON / 2., at: LEAD_TOP + LEAD_ICON / 2., below: LEAD_TOP + LEAD_ICON, bright: false, kids };
         div().mb(px(8.)).flex_none().child(grown(node, tone.color)).into_any_element()
     }
@@ -286,15 +301,54 @@ impl Shell {
         Node { row, centre: PAD + size / 2., at: ROW_TOP + size / 2., below: ROW_TOP + size, bright, kids }
     }
 
-    fn worker_node(&self, run: &str, w: &Worker, depth: usize, tone: Tone, cx: &mut Context<Self>) -> Node {
-        let agent = &w.agent;
+    /// The rows of the workers and helpers that run, wait or need the user; a finished one goes to `done`.
+    #[allow(clippy::too_many_arguments)]
+    fn tree_nodes(&self, run: &str, workers: &[Worker], helpers: &[Arc<Agent>], depth: usize, tone: Tone, done: &mut Vec<Arc<Agent>>, cx: &mut Context<Self>) -> Vec<Node> {
+        let mut nodes = Vec::new();
+        for w in workers.iter().filter(|w| !self.deleting.contains(&w.agent.id)) {
+            let kids = self.tree_nodes(run, &w.workers, &w.helpers, depth + 1, tone, done, cx);
+            // One with agents still at work under it keeps its row.
+            if kids.is_empty() && self.is_done(&w.agent) {
+                done.push(w.agent.clone());
+            } else {
+                nodes.push(self.worker_node(run, &w.agent, depth, tone, kids, cx));
+            }
+        }
+        for a in helpers.iter().filter(|a| !self.deleting.contains(&a.id)) {
+            if self.is_done(a) {
+                done.push(a.clone());
+            } else {
+                nodes.push(self.helper_node(run, a, tone, cx));
+            }
+        }
+        nodes
+    }
+
+    /// Alive, and nothing left of its work: it reported done, or its pull request is over. The one open in the chat keeps
+    /// its row.
+    fn is_done(&self, a: &Agent) -> bool {
+        self.nav.agent.as_deref() != Some(&a.id)
+            && self.state().lists.agents.get(&a.id).is_some_and(|v| match v.bucket {
+                Bucket::Done => true,
+                Bucket::Idle => v.stage == Some(Stage::Done),
+                _ => false,
+            })
+    }
+
+    /// Stopped with no `done` of it: not finished, so it keeps a row until it is retired or deleted.
+    fn stopped_unreported(&self, lead: &Lead, a: &Agent) -> bool {
+        lead.run.status() != RunStatus::Closed
+            && !a.archived
+            && a.state() == AgentState::Exited
+            && exit_of(a) == Exit::Stopped
+            && self.state().messages.contains_key(&lead.run.id)
+            && self.state().lists.agents.get(&a.id).is_some_and(|v| v.stage != Some(Stage::Done))
+    }
+
+    fn worker_node(&self, run: &str, agent: &Arc<Agent>, depth: usize, tone: Tone, kids: Vec<Node>, cx: &mut Context<Self>) -> Node {
         let status = look::status(agent, self.state().lists.agents.get(&agent.id).map(AsRef::as_ref), false);
         let working = status.working;
         let avatar = Avatar::new(WORKER_ICON, look::role_icon(agent), Rail::of(cx).agent, tone.color).badge(status.badge).says(status.words).working(working);
-        let mut kids: Vec<Node> = w.workers.iter().filter(|w| !self.deleting.contains(&w.agent.id)).map(|w| self.worker_node(run, w, depth + 1, tone, cx)).collect();
-        kids.extend(w.helpers.iter().filter(|a| !self.deleting.contains(&a.id)).map(|a| self.helper_node(run, a, tone, cx)));
-        let over = self.lead_row(run).and_then(|l| l.folded.get(&agent.id).cloned()).unwrap_or_default();
-        kids.extend(self.fold_nodes(run, &agent.id, &over, tone, cx));
         self.agent_node(run, agent, doing(self.state(), agent), avatar, WORKER_ICON, working, depth, kids, cx)
     }
 
@@ -313,29 +367,37 @@ impl Shell {
         self.agent_node(run, a, word.to_owned(), avatar, size, false, 2, Vec::new(), cx)
     }
 
-    /// The finished helpers of the agent `of`: one slim row that counts them, and their rows while it is open.
-    fn fold_nodes(&self, run: &str, of: &str, over: &[Arc<Agent>], tone: Tone, cx: &mut Context<Self>) -> Vec<Node> {
-        let over: Vec<&Arc<Agent>> = over.iter().filter(|a| !self.deleting.contains(&a.id)).collect();
-        if over.is_empty() {
+    /// A lead's finished agents: one slim row that counts them, and while it is open their rows, the newest first.
+    fn done_nodes(&self, run: &str, mut done: Vec<Arc<Agent>>, tone: Tone, cx: &mut Context<Self>) -> Vec<Node> {
+        if done.is_empty() {
             return Vec::new();
         }
+        let count = done.len();
+        let shown = self.unfolded.get(run).copied();
+        let chevron = if shown.is_some() { IconName::ChevronDown } else { IconName::ChevronRight };
+        let mut nodes = vec![self.slim_node(run, format!("done-{run}"), Some(chevron), format!("{count} done"), if shown.is_some() { 0 } else { DONE_STEP }, cx)];
+        if let Some(shown) = shown {
+            done.sort_by_key(|a| std::cmp::Reverse(a.last_activity.as_ref().or(a.created_at.as_ref()).map(|t| (t.seconds, t.nanos))));
+            nodes.extend(done.iter().take(shown).map(|a| self.over_node(run, a, HELPER_ICON, tone, cx)));
+            if count > shown {
+                nodes.push(self.slim_node(run, format!("more-{run}"), None, format!("{} more", count - shown), shown + DONE_STEP, cx));
+            }
+        }
+        nodes
+    }
+
+    /// A row of the tree that shows `then` of a lead's finished agents; none closes them.
+    fn slim_node(&self, run: &str, id: String, icon: Option<IconName>, label: String, then: usize, cx: &mut Context<Self>) -> Node {
         let rail = Rail::of(cx);
-        let count = |role: AgentRole| over.iter().filter(|a| a.role() == role).count();
-        let kinds = [(AgentRole::Worker, "planner"), (AgentRole::Reviewer, "reviewer"), (AgentRole::Researcher, "researcher"), (AgentRole::Asker, "asker")];
-        let label = kinds
-            .iter()
-            .filter_map(|(role, word)| Some((count(*role), word)).filter(|(n, _)| *n > 0))
-            .map(|(n, word)| format!("{n} {word}{}", if n == 1 { "" } else { "s" }))
-            .collect::<Vec<_>>()
-            .join(", ");
-        let open = self.unfolded.contains(of);
-        let key = of.to_owned();
-        let row = parts::plain(SharedString::from(format!("fold-{of}")), 10., None, cx)
-            .accessibility_label(SharedString::from(format!("Finished: {label}")))
+        let run = run.to_owned();
+        let row = parts::plain(SharedString::from(id), 10., None, cx)
+            .accessibility_label(SharedString::from(label.clone()))
             .w_full()
             .on_click(cx.listener(move |this, _, _, cx| {
-                if !this.unfolded.remove(&key) {
-                    this.unfolded.insert(key.clone());
+                if then == 0 {
+                    this.unfolded.remove(&run);
+                } else {
+                    this.unfolded.insert(run.clone(), then);
                 }
                 cx.notify();
             }))
@@ -348,49 +410,12 @@ impl Shell {
                     .px(px(PAD))
                     .text_size(px(12.5))
                     .text_color(rail.muted)
-                    .child(parts::icon(if open { IconName::ChevronDown } else { IconName::ChevronRight }, 14.))
+                    .children(icon.map(|i| parts::icon(i, 14.)))
                     .child(label),
             );
-        let mut nodes = vec![Node { row: row.into_any_element(), centre: PAD, at: FOLD / 2., below: FOLD, bright: false, kids: Vec::new() }];
-        if open {
-            nodes.extend(over.iter().map(|a| self.over_node(run, a, HELPER_ICON, tone, cx)));
-        }
-        nodes
+        Node { row: row.into_any_element(), centre: PAD, at: FOLD / 2., below: FOLD, bright: false, kids: Vec::new() }
     }
 
-    /// A lead's finished builders: the latest ones, and a row that opens the rest.
-    fn finished_nodes(&self, lead: &Lead, tone: Tone, cx: &mut Context<Self>) -> Vec<Node> {
-        let rail = Rail::of(cx);
-        let run = lead.run.id.clone();
-        let all = self.all_finished.contains(&run);
-        let finished: Vec<&Arc<Agent>> = lead.finished.iter().filter(|a| !self.deleting.contains(&a.id)).collect();
-        let more = finished.len().saturating_sub(FINISHED);
-        let shown = if all { usize::MAX } else { FINISHED };
-        let mut nodes: Vec<Node> = finished.into_iter().take(shown).map(|a| self.over_node(&run, a, WORKER_ICON, tone, cx)).collect();
-        if more > 0 {
-            let label = SharedString::from(if all { "Show fewer".to_owned() } else { format!("{more} more") });
-            let row = parts::plain(SharedString::from(format!("finished-{run}")), 12., None, cx)
-                .accessibility_label(label.clone())
-                .w_full()
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    if !this.all_finished.remove(&run) {
-                        this.all_finished.insert(run.clone());
-                    }
-                    cx.notify();
-                }))
-                .child(h_flex().w_full().h(px(FOLD)).items_center().px(px(PAD)).text_size(px(13.)).text_color(rail.muted).child(label));
-            nodes.push(Node { row: row.into_any_element(), centre: PAD, at: FOLD / 2., below: FOLD, bright: false, kids: Vec::new() });
-        }
-        nodes
-    }
-
-    fn lead_row(&self, run: &str) -> Option<&Lead> {
-        let lists = &self.state().lists;
-        let projects = lists.projects.iter().chain(lists.groups.iter().flat_map(|g| g.own.iter().chain(&g.projects)));
-        projects.flat_map(|p| p.leads.iter()).find(|l| l.run.id == run)
-    }
-
-    /// The projects that are not on the rail, or all that the filter finds.
     fn render_all_projects(&self, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let entries = self.entries();
