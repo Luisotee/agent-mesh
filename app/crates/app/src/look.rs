@@ -1,7 +1,8 @@
 //! How the client's records look in the design: the rail's entries (a project, or a super project),
 //! the icon and colour each thing keeps, and what an agent's state shows as.
 
-use agent_mesh_client::lists::{AgentView, Bucket, Group, Lead, Lists, Project};
+use agent_mesh_client::HostState;
+use agent_mesh_client::lists::{AgentView, Bucket, Group, Lead, Lists, Project, Stage};
 use agent_mesh_client::proto::{Agent, AgentRole, AgentState};
 use gpui_kit::assets::IconName;
 
@@ -119,6 +120,8 @@ pub struct Status {
 pub fn status(agent: &Agent, view: Option<&AgentView>, lead: bool) -> Status {
     let bucket = view.map(|v| v.bucket);
     let badge = match (bucket, agent.state()) {
+        // A dialog only its terminal answers: the lists stage it, and leave it out of what waits.
+        _ if view.is_some_and(|v| v.stage == Some(Stage::NeedsYou)) => Badge::Need,
         (Some(Bucket::NeedsYou), _) => Badge::Need,
         (Some(Bucket::Failed), _) | (_, AgentState::Limited) => Badge::Pause,
         (Some(Bucket::Done), _) => Badge::Done,
@@ -134,12 +137,25 @@ pub fn lead_rank(agent: Option<&Agent>, view: Option<&AgentView>, needs: usize) 
     if needs > 0 {
         return 0;
     }
+    if agent.is_some() && view.is_some_and(|v| v.stage == Some(Stage::NeedsYou)) {
+        return 0;
+    }
     match agent.and_then(|_| view.map(|v| v.bucket)) {
         Some(Bucket::NeedsYou) => 0,
         Some(Bucket::Idle) => 1,
         Some(Bucket::Working | Bucket::ReadyToReview) => 2,
         _ => 3,
     }
+}
+
+/// The model as a CLI last reported it: an alias (`opus`) as the newest full id seen for it, so its version shows.
+pub fn exact_model<'a>(state: &'a HostState, kind: &str, model: &'a str) -> &'a str {
+    let versioned = |m: &str| m.bytes().any(|b| b.is_ascii_digit());
+    if model.is_empty() || versioned(model) {
+        return model;
+    }
+    let seen = state.agents.values().filter(|a| a.kind == kind && a.observed_model.contains(model) && versioned(&a.observed_model));
+    seen.max_by_key(|a| a.created_at.map(|t| (t.seconds, t.nanos))).map_or(model, |a| a.observed_model.as_str())
 }
 
 /// "Opus 5.6" from the id a CLI reports: `claude-opus-5-6` or `opencode-go/x`.

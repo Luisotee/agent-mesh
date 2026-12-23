@@ -161,6 +161,9 @@ impl Shell {
             ItemKind::Output(e) => div().my(px(6.)).p(px(12.)).rounded(px(10.)).bg(rail.soft).font_family(MONO).text_size(px(12.5)).child(e.text.clone()).into_any_element(),
             ItemKind::Tools(calls) => self.render_tools(&item.id, calls, cx),
             ItemKind::Asked(call) => render_asked(call, &rail),
+            ItemKind::Message(m) if m.from.as_ref().is_some_and(|f| f.class() == ActorClass::Device && self.open_chat.as_ref().is_some_and(|c| c.agent != f.id)) => {
+                user_bubble(&item.id, &m.body, &rail).into_any_element()
+            }
             ItemKind::Message(m) => self.render_message(&item.id, m, cx),
         }
     }
@@ -262,13 +265,7 @@ impl Shell {
         let agent = self.open_chat.as_ref().map(|c| c.agent.as_str());
         let from = m.from.as_ref();
         let sent = from.is_some_and(|f| Some(f.id.as_str()) == agent);
-        let name = if sent {
-            format!("To {}", m.to_name)
-        } else if from.is_some_and(|f| f.class() == ActorClass::Device) {
-            "From you".to_owned()
-        } else {
-            from.map_or_else(|| "mesh".to_owned(), |f| f.name.clone())
-        };
+        let name = if sent { format!("To {}", m.to_name) } else { from.map_or_else(|| "mesh".to_owned(), |f| f.name.clone()) };
         let (icon, verb) = match m.r#type() {
             MessageType::Task => (IconName::ListTodo, "task"),
             MessageType::Plan => (IconName::Map, "plan"),

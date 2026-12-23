@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use agent_mesh_client::Call;
 use agent_mesh_client::lists::{Ask, WaitingItem};
-use agent_mesh_client::proto::{Agent, DecidePermissionRequest, PendingPermission, PermissionKind, PromptAnswer, PromptQuestion, RetireAgentRequest};
+use agent_mesh_client::proto::{Agent, AgentWaitKind, DecidePermissionRequest, PendingPermission, PermissionKind, PromptAnswer, PromptQuestion, RetireAgentRequest};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -149,6 +149,13 @@ impl Shell {
                     )
                     .into_any_element(),
             );
+        }
+        if state.agent_waits.get(&agent.id).is_some_and(|w| w.kind() == AgentWaitKind::Dialog) {
+            let open = action("open-dialog", "Open its terminal", rail.need, rail.onneed, cx).on_click(cx.listener(|this, _, _, cx| {
+                this.nav.terminal = true;
+                cx.notify();
+            }));
+            rows.push(need_card("Stopped at a dialog in its terminal", &rail).child(h_flex().child(open)).into_any_element());
         }
         for p in state.permissions.iter().filter(|p| p.agent_id == agent.id) {
             rows.push(self.permission_card(p, window, cx));

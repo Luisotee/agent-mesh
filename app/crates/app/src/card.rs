@@ -126,7 +126,13 @@ impl Shell {
                             .when(!operator, |el| {
                                 el.child(h_flex().gap(px(6.)).items_center().font_weight(FontWeight::BOLD).text_color(rail.fg).when(is_lead, |el| el.child(parts::crown(15.))).child(who))
                             })
-                            .child(h_flex().gap(px(6.)).items_center().child(parts::vendor_mark(look::vendor(&agent.kind, model), 14.)).child(format!("{} {effort}", look::model_name(model))))
+                            .child(
+                                h_flex()
+                                    .gap(px(6.))
+                                    .items_center()
+                                    .child(parts::vendor_mark(look::vendor(&agent.kind, model), 14.))
+                                    .child(format!("{} {effort}", look::model_name(look::exact_model(self.state(), &agent.kind, model)))),
+                            )
                             .when(!agent.branch.is_empty() && !is_lead && !operator, |el| {
                                 el.child(h_flex().gap(px(5.)).items_center().child(parts::icon(IconName::GitBranch, 14.)).child(agent.branch.clone()))
                             }),
