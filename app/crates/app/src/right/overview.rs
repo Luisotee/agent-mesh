@@ -79,7 +79,6 @@ impl Shell {
             .accessibility_label(SharedString::from(format!("{words}, {}", if open { "open" } else { "closed" })))
             .flex_none()
             .h(px(26.))
-            .justify_start()
             .on_click(cx.listener(move |this, _, _, cx| {
                 if let Some(side) = &mut this.side {
                     if !side.open.remove(key) {
@@ -91,6 +90,7 @@ impl Shell {
             }))
             .child(
                 h_flex()
+                    .w_full()
                     .gap(px(7.))
                     .items_center()
                     .text_size(px(13.5))
@@ -116,14 +116,13 @@ impl Shell {
                 parts::plain(SharedString::from(format!("{key}-more")), 8., None, cx)
                     .accessibility_label(SharedString::from(format!("{more} more")))
                     .h(px(26.))
-                    .justify_start()
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(side) = &mut this.side {
                             side.shown.insert(key, shown + STEP);
                             cx.notify();
                         }
                     }))
-                    .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).text_color(Rail::of(cx).muted).child(format!("{more} more"))),
+                    .child(div().w_full().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).text_color(Rail::of(cx).muted).child(format!("{more} more"))),
             )
         }))
     }
