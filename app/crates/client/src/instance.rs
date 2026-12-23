@@ -81,7 +81,7 @@ mod proof {
 pub(crate) async fn listen(dir: std::path::PathBuf, events: mpsc::UnboundedSender<Event>) {
     use std::os::unix::fs::PermissionsExt as _;
     let path = address(&dir);
-    let _ = tokio::fs::create_dir_all(&dir).await;
+    let _ = crate::hosts::private_dir(&dir).await;
     // Nobody answered there: it is what an app that was killed left behind.
     let _ = tokio::fs::remove_file(&path).await;
     let Ok(listener) = tokio::net::UnixListener::bind(&path) else { return };

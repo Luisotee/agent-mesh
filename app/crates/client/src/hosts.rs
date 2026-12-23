@@ -105,7 +105,7 @@ impl StoredHost {
 }
 
 /// The list as it is on disk. Entries this build doesn't understand (a newer kind, say) are kept and written back.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct Hosts {
     pub list: Vec<StoredHost>,
     foreign: Vec<Value>,
@@ -145,7 +145,7 @@ impl Hosts {
 /// Writes a file only this user may read, whole or not at all.
 pub(crate) async fn write_private(file: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if let Some(dir) = file.parent() {
-        tokio::fs::create_dir_all(dir).await?;
+        private_dir(dir).await?;
     }
     let mut tmp = file.as_os_str().to_owned();
     tmp.push(".tmp");
@@ -155,6 +155,14 @@ pub(crate) async fn write_private(file: &Path, bytes: &[u8]) -> std::io::Result<
     out.sync_all().await?;
     drop(out);
     tokio::fs::rename(&tmp, file).await
+}
+
+/// Creates a folder of the app's own, for this user alone.
+pub(crate) async fn private_dir(dir: &Path) -> std::io::Result<()> {
+    let mut builder = tokio::fs::DirBuilder::new();
+    #[cfg(unix)]
+    builder.mode(0o700);
+    builder.recursive(true).create(dir).await
 }
 
 /// Creates a new file, never following one that is there, for this user alone.
@@ -201,7 +209,7 @@ async fn redeem_key(file: &Path) -> std::io::Result<[u8; 32]> {
         found => return read(found?),
     }
     if let Some(dir) = file.parent() {
-        tokio::fs::create_dir_all(dir).await?;
+        private_dir(dir).await?;
     }
     let key: [u8; 32] = random();
     match private_options().open(file).await {

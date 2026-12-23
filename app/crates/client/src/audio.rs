@@ -205,9 +205,11 @@ mod source {
     }
 
     /// Sends what the recorder prints, until it ends or nobody listens any more (`false`).
-    async fn pump(out: &mut ChildStdout, samples: &Sender<Vec<f32>>) -> bool {
+    /// `first` is what was read of it before.
+    async fn pump(out: &mut ChildStdout, first: &[u8], samples: &Sender<Vec<f32>>) -> bool {
         let mut bytes = vec![0; 16 << 10];
-        let mut have = 0;
+        let mut have = first.len();
+        bytes[..have].copy_from_slice(first);
         while let Ok(n) = out.read(&mut bytes[have..]).await
             && n > 0
         {
@@ -229,16 +231,20 @@ mod source {
             _ => Error::internal(format!("the recorder can't be run: {e}")),
         };
         let (mut child, mut out) = run(from).map_err(failed)?;
-        // One that can't open its device ends at once; the first sample is only waited for.
-        if matches!(timeout(Duration::from_millis(700), out.read_i16_le()).await, Ok(Err(_))) {
+        // One that can't open its device ends at once; the first sound is only waited for, and none of it is dropped: a lost
+        // byte would shift every sample after it.
+        let mut first = [0; 64];
+        let read = timeout(Duration::from_millis(700), out.read(&mut first)).await;
+        if matches!(read, Ok(Ok(0) | Err(_))) {
             return Err(Error::refused(match from {
                 Source::Microphone => "No microphone was found, or it can't be opened.",
                 Source::Machine => "This computer's output can't be recorded.",
             }));
         }
+        let mut read = read.map_or(0, |r| r.unwrap_or(0));
         Ok(Open(tokio::spawn(async move {
             // The sound server restarted, or the device went away: go on as soon as there is one again.
-            while pump(&mut out, &samples).await {
+            while pump(&mut out, &first[..std::mem::take(&mut read)], &samples).await {
                 drop(child);
                 (child, out) = loop {
                     sleep(Duration::from_secs(2)).await;
@@ -379,7 +385,7 @@ mod source {
             let mut out = Vec::new();
             for frame in data.as_slice::<T>().unwrap_or_default().chunks_exact(self.channels) {
                 let sample = frame.iter().map(|&s| f32::from_sample(s)).sum::<f32>() / self.channels as f32;
-                while self.at <= 1.0 {
+                while self.at < 1.0 {
                     out.push(self.last + (sample - self.last) * self.at);
                     self.at += self.step;
                 }
