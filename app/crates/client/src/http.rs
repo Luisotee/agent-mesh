@@ -83,6 +83,8 @@ async fn open_local(dir: &Path) -> Result<BoxIo> {
     let socket = dir.join("meshd.sock");
     match tokio::net::UnixStream::connect(&socket).await {
         Ok(s) => Ok(Box::new(s)),
+        // No socket, or one its daemon left behind.
+        Err(e) if matches!(e.kind(), std::io::ErrorKind::NotFound | std::io::ErrorKind::ConnectionRefused) => Err(Error::unreachable("its daemon isn't running")),
         Err(e) => Err(Error::unreachable(format!("{}: {e}", socket.display()))),
     }
 }

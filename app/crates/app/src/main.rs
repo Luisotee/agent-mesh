@@ -12,6 +12,7 @@ mod menu;
 mod model_list;
 mod new_lead;
 mod operator;
+mod pages;
 mod palette;
 mod parts;
 mod picker;

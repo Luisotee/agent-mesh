@@ -82,6 +82,13 @@ pub struct Finished {
     pub error: String,
 }
 
+/// How loud each source is right now, from 0 to 1.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Levels {
+    pub microphone: f32,
+    pub machine: f32,
+}
+
 struct Live {
     api: Mesh,
     id: String,
@@ -94,6 +101,7 @@ struct Live {
 #[derive(Clone, Default)]
 pub(crate) struct Recorder {
     state: Arc<watch::Sender<RecorderState>>,
+    levels: Arc<watch::Sender<Levels>>,
     live: Arc<Mutex<Option<Live>>>,
 }
 
@@ -117,6 +125,7 @@ impl Drop for Idle {
     fn drop(&mut self) {
         if !self.recording {
             self.recorder.set(|s| *s = RecorderState::default());
+            self.recorder.levels.send_replace(Levels::default());
         }
     }
 }
@@ -127,7 +136,7 @@ impl Client {
         self.spawn(async move {
             let (send, pieces) = mpsc::unbounded_channel();
             let started = Instant::now();
-            Ok(Voice { capture: Capture::start(Source::Microphone, started, send).await?, pieces, started })
+            Ok(Voice { capture: Capture::start(Source::Microphone, started, send, |_| {}).await?, pieces, started })
         })
     }
 
@@ -138,6 +147,11 @@ impl Client {
 
     pub fn recorder(&self) -> watch::Receiver<RecorderState> {
         self.recorder_handle().state.subscribe()
+    }
+
+    /// How loud the running recording is, about ten times a second.
+    pub fn recording_levels(&self) -> watch::Receiver<Levels> {
+        self.recorder_handle().levels.subscribe()
     }
 
     /// Starts a recording that goes to `host`: the microphone, and with `machine` what the machine plays. The answer is a
@@ -159,12 +173,14 @@ impl Client {
             let since = Instant::now();
             let started = SystemTime::now();
             let (send, mic) = mpsc::unbounded_channel();
-            let mut captures = vec![Capture::start(Source::Microphone, since, send).await?];
+            let levels = recorder.levels.clone();
+            let mut captures = vec![Capture::start(Source::Microphone, since, send, move |level| levels.send_modify(|l| l.microphone = level)).await?];
             let mut tracks = vec![(RecordingTrack::Mic, mic)];
             let mut warning = None;
             if machine {
                 let (send, pieces) = mpsc::unbounded_channel();
-                match Capture::start(Source::Machine, since, send).await {
+                let levels = recorder.levels.clone();
+                match Capture::start(Source::Machine, since, send, move |level| levels.send_modify(|l| l.machine = level)).await {
                     Ok(capture) => {
                         captures.push(capture);
                         tracks.push((RecordingTrack::System, pieces));

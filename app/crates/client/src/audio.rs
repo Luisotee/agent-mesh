@@ -45,10 +45,11 @@ pub(crate) struct Capture {
 
 impl Capture {
     /// Opens the source and sends its pieces, timed from `since`. An error says, for the user, why it can't be recorded.
-    pub async fn start(from: Source, since: Instant, pieces: UnboundedSender<Piece>) -> Result<Self> {
+    /// `level` hears how loud it is, about ten times a second.
+    pub async fn start(from: Source, since: Instant, pieces: UnboundedSender<Piece>, level: impl Fn(f32) + Send + 'static) -> Result<Self> {
         let (samples, heard) = mpsc::channel();
         let source = source::open(from, samples).await?;
-        std::thread::Builder::new().name("audio".into()).spawn(move || write(&heard, since, &pieces)).map_err(|e| Error::internal(format!("couldn't start the recorder: {e}")))?;
+        std::thread::Builder::new().name("audio".into()).spawn(move || write(&heard, since, &pieces, &level)).map_err(|e| Error::internal(format!("couldn't start the recorder: {e}")))?;
         Ok(Self { _source: source })
     }
 }
@@ -59,7 +60,8 @@ pub(crate) async fn machine_problem() -> Option<String> {
 }
 
 /// Turns samples into pieces until the source ends.
-fn write(heard: &mpsc::Receiver<Vec<f32>>, since: Instant, pieces: &UnboundedSender<Piece>) {
+fn write(heard: &mpsc::Receiver<Vec<f32>>, since: Instant, pieces: &UnboundedSender<Piece>, level: &impl Fn(f32)) {
+    let (mut peak, mut counted) = (0_f32, 0);
     let mut open: Option<(Duration, OpusFile)> = None;
     let close = |open: &mut Option<(Duration, OpusFile)>| {
         if let Some((start, data)) = open.take().and_then(|(start, file)| Some((start, file.finish()?))) {
@@ -67,6 +69,12 @@ fn write(heard: &mpsc::Receiver<Vec<f32>>, since: Instant, pieces: &UnboundedSen
         }
     };
     while let Ok(samples) = heard.recv() {
+        peak = samples.iter().fold(peak, |peak, s| peak.max(s.abs()));
+        counted += samples.len();
+        if counted >= RATE / 10 {
+            level(peak);
+            (peak, counted) = (0.0, 0);
+        }
         // The samples end now, so they began this long before.
         let began = since.elapsed().saturating_sub(length(samples.len()));
         if let Some((start, file)) = &mut open {

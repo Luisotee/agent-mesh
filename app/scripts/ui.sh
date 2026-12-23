@@ -24,6 +24,9 @@ session="${XDG_CACHE_HOME:-$HOME/.cache}/agent-mesh-app-ui/$name"
 target="${CARGO_TARGET_DIR:-$HOME/.cache/agent-mesh-app-target}"
 container="agent-mesh-ui-$name"
 image="${AGENT_MESH_APP_IMAGE:-agent-mesh-gpui}"
+# The containers share the machine's network, and with it the X servers' sockets: a display of its own for each session.
+display=99
+[ "$name" = default ] || display=$((100 + $(cksum <<<"$name" | cut -d' ' -f1) % 900))
 
 die() { echo "ui.sh: $*" >&2; exit 1; }
 dir() { [ -f "$session" ] || die "not started (ui.sh start)"; cat "$session"; }
@@ -61,9 +64,9 @@ start() {
   [ -z "${AGENT_MESH_UI_FIRST:-}" ] || fixed=
   cat >"$d/screen.sh" <<EOF
 #!/bin/sh
-export DISPLAY=:99 XDG_RUNTIME_DIR=$d/run
-Xvfb :99 -screen 0 ${size}x24 -nolisten tcp -nolisten local >$d/xvfb.log 2>&1 &
-i=0; while [ ! -e /tmp/.X11-unix/X99 ] && [ \$i -lt 50 ]; do sleep 0.1; i=\$((i+1)); done
+export DISPLAY=:$display XDG_RUNTIME_DIR=$d/run
+Xvfb :$display -screen 0 ${size}x24 -nolisten tcp -nolisten local >$d/xvfb.log 2>&1 &
+i=0; while [ ! -e /tmp/.X11-unix/X$display ] && [ \$i -lt 50 ]; do sleep 0.1; i=\$((i+1)); done
 openbox >$d/openbox.log 2>&1 &
 # A window mapped before the window manager is ready can stay unmapped.
 i=0; while ! xdotool getactivewindow >/dev/null 2>&1 && [ \$i -lt 20 ]; do sleep 0.1; i=\$((i+1)); done
@@ -111,7 +114,7 @@ sys.exit(1 if failed else 0)
 shot() {
   d="$(dir)"
   [ -n "${1:-}" ] || die "shot FILE.png"
-  docker exec -e DISPLAY=:99 "$container" import -window root "$d/shot.png"
+  docker exec -e "DISPLAY=:$display" "$container" import -window root "$d/shot.png"
   cp "$d/shot.png" "$1"
 }
 

@@ -127,6 +127,8 @@ pub struct HostState {
     pub run_epoch: Arc<BTreeMap<String, u64>>,
     /// Moves when a project's own mode changed.
     pub mode_epoch: u64,
+    /// Moves when the knowledge store changed: a server, a note, guidance, a secret, or what a paired host may read of it.
+    pub store_epoch: u64,
     /// The devices paired with the host, once asked for ([`crate::Host::load_devices`]).
     pub devices: Option<Arc<Vec<Device>>>,
     /// The pairing each device came through, by device id, where its event was seen.
@@ -381,7 +383,9 @@ impl HostState {
                     }
                 }
             }
+            Payload::KnowledgeChanged(_) | Payload::SecretChanged(_) => self.store_epoch += 1,
             Payload::HostOwnedChanged(p) => {
+                self.store_epoch += 1;
                 if let Some(d) = self.devices.as_mut().and_then(|l| Arc::make_mut(l).iter_mut().find(|d| d.id == p.device_id)) {
                     d.owned = p.owned;
                 }

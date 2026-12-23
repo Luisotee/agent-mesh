@@ -20,6 +20,7 @@ impl Shell {
         match self.nav.page {
             Page::Operator | Page::Chat => self.render_agent(window, cx),
             Page::NewLead => self.render_new_lead(window, cx),
+            Page::Screen(_) => self.screen.clone().map_or_else(|| div().into_any_element(), IntoElement::into_any_element),
         }
     }
 
@@ -158,7 +159,7 @@ impl Shell {
 impl Shell {
     /// Attaches to the shown agent's terminal while it is open, and detaches from any other.
     pub(crate) fn sync_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let wanted = self.chat_agent().filter(|_| (self.nav.terminal || self.nav.split) && self.nav.page != Page::NewLead);
+        let wanted = self.chat_agent().filter(|_| (self.nav.terminal || self.nav.split) && matches!(self.nav.page, Page::Operator | Page::Chat));
         let Some(agent) = wanted else {
             self.terminal = None;
             return;

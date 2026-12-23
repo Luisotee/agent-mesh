@@ -11,6 +11,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::look::{self, Entry};
+use crate::pages::Screen;
 use crate::parts::{self, Avatar, Badge};
 use crate::shell::{Page, Shell};
 use crate::theme::{Rail, Tone};
@@ -29,12 +30,46 @@ impl Shell {
     pub(crate) fn render_sidebar(&self, cx: &mut Context<Self>) -> AnyElement {
         let body = if self.nav.all_projects {
             self.render_all_projects(cx)
+        } else if matches!(self.nav.page, Page::Screen(s) if !s.of_project()) {
+            self.render_screens(cx)
         } else if self.nav.page == Page::Operator {
             v_flex().size_full().child(heading("Operator", Rail::of(cx).fg)).into_any_element()
         } else {
             self.render_project(cx)
         };
         v_flex().w(px(WIDTH)).flex_none().min_h_0().pt(px(20.)).pl(px(14.)).pr(px(10.)).pb(px(12.)).child(body).into_any_element()
+    }
+
+    /// The app's screens, while one of them is open.
+    fn render_screens(&self, cx: &mut Context<Self>) -> AnyElement {
+        let rail = Rail::of(cx);
+        v_flex()
+            .size_full()
+            .min_h_0()
+            .gap(px(14.))
+            .child(heading("agent-mesh", rail.fg))
+            .children(self.render_host_picker(cx))
+            .child(v_flex().id("screens").flex_1().min_h_0().gap(px(2.)).overflow_y_scroll().children(Screen::APP.map(|screen| {
+                let on = self.nav.page == Page::Screen(screen);
+                parts::plain(screen.id(), 11., on.then_some(rail.sel), cx)
+                    .accessibility_label(screen.name())
+                    .w_full()
+                    .flex_none()
+                    .on_click(cx.listener(move |this, _, window, cx| this.open_screen(screen, window, cx)))
+                    .child(
+                        h_flex()
+                            .w_full()
+                            .items_center()
+                            .gap(px(11.))
+                            .px(px(12.))
+                            .py(px(9.))
+                            .text_size(px(14.5))
+                            .font_weight(FontWeight(if on { 700. } else { 550. }))
+                            .child(parts::icon(screen.icon(), 18.).text_color(if on { rail.fg } else { rail.muted }))
+                            .child(screen.name()),
+                    )
+            })))
+            .into_any_element()
     }
 
     fn render_project(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -50,7 +85,22 @@ impl Shell {
             .size_full()
             .min_h_0()
             .gap(px(14.))
-            .child(v_flex().gap(px(3.)).child(heading(entry.name.to_owned(), tone.color)).when(entry.repos.len() > 1, |el| el.child(line(entry.repos.join(", "), 13., 400., rail.muted).px(px(10.)))))
+            .child(
+                v_flex()
+                    .gap(px(3.))
+                    .child(
+                        h_flex().items_center().child(heading(entry.name.to_owned(), tone.color).flex_1().min_w_0()).child(
+                            parts::plain("project-settings", 9., None, cx)
+                                .accessibility_label("Project settings")
+                                .tooltip("Project settings")
+                                .size(px(30.))
+                                .flex_none()
+                                .on_click(cx.listener(|this, _, window, cx| this.open_screen(Screen::ProjectSettings, window, cx)))
+                                .child(parts::icon(IconName::SlidersHorizontal, 16.).text_color(rail.muted)),
+                        ),
+                    )
+                    .when(entry.repos.len() > 1, |el| el.child(line(entry.repos.join(", "), 13., 400., rail.muted).px(px(10.)))),
+            )
             .child(
                 parts::plain("new-lead", 13., Some(tone.color), cx)
                     .accessibility_label("New lead")

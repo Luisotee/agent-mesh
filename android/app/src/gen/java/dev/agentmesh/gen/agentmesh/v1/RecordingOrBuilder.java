@@ -219,4 +219,24 @@ public interface RecordingOrBuilder extends
    * @return The updatedAt.
    */
   com.google.protobuf.Timestamp getUpdatedAt();
+
+  /**
+   * <pre>
+   * Markdown; only where one finished recording is asked for (`ListRecordingsRequest.run_id`).
+   * </pre>
+   *
+   * <code>string transcript = 15 [json_name = "transcript"];</code>
+   * @return The transcript.
+   */
+  java.lang.String getTranscript();
+  /**
+   * <pre>
+   * Markdown; only where one finished recording is asked for (`ListRecordingsRequest.run_id`).
+   * </pre>
+   *
+   * <code>string transcript = 15 [json_name = "transcript"];</code>
+   * @return The bytes for transcript.
+   */
+  com.google.protobuf.ByteString
+      getTranscriptBytes();
 }

@@ -59,10 +59,13 @@ pub use host::Host;
 pub use hosts::{HostInfo, HostKind};
 pub use link::{PairingLink, SCHEME, is_web_link};
 pub use local::{LocalDaemon, LocalFix, LocalState};
-pub use recorder::{Finished, LONGEST_VOICE, Phase, RecorderState, Voice, VoiceMessage};
+pub use prost_types::Timestamp;
+pub use recorder::{Finished, LONGEST_VOICE, Levels, Phase, RecorderState, Voice, VoiceMessage};
 pub use release::Release;
 pub use rpc::{Call, Mesh, Stream};
 pub use state::HostState;
 pub use store::Store;
 pub use terminal::{Terminal, TerminalEvent, TerminalOf, TerminalState};
+/// What a value that changes is followed with.
+pub use tokio::sync::watch::Receiver as Watch;
 pub use updates::UpdateState;

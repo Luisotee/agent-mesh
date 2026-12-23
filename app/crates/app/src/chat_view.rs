@@ -32,9 +32,12 @@ pub struct OpenChat {
 impl Shell {
     /// Opens the conversation of the agent now shown, and drops the one before. Runs after every change.
     pub(crate) fn sync_chat(&mut self, cx: &mut Context<Self>) {
+        if !matches!(self.nav.page, Page::Screen(_)) {
+            self.screen = None;
+        }
         let wanted = match self.nav.page {
             Page::Operator | Page::Chat => self.chat_agent(),
-            Page::NewLead => None,
+            Page::NewLead | Page::Screen(_) => None,
         };
         if self.nav.page == Page::NewLead {
             self.want_choices(Target::New, cx);
