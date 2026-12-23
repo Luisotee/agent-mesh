@@ -1,12 +1,16 @@
 //! The command palette (go to a project or lead, or run an action) and the window's shortcuts.
 
 use agent_mesh_client::proto::InterruptAgentRequest;
+use gpui_kit::assets::IconName;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::command::{Command, CommandGroup, CommandItem, CommandState};
+use gpui_kit::component::h_flex;
 use gpui_kit::component::input::TextareaState;
 use gpui_kit::*;
 
+use crate::look;
 use crate::pages::Screen;
+use crate::parts;
 use crate::shell::{Page, Shell};
 
 actions!(agent_mesh, [OpenOperator]);
@@ -231,8 +235,9 @@ impl Shell {
         let search = cx.new(|cx| CommandState::new(window, cx));
         let me = cx.entity();
         let state = search.clone();
-        window.open_dialog(cx, move |dialog, _, cx| {
-            let (list, goes) = palette(&me, &state, cx);
+        window.open_dialog(cx, move |dialog, window, cx| {
+            // All the window but the dialog's own room above and below.
+            let (list, goes) = palette(&me, &state, (window.viewport_size().height - px(220.)).max(px(300.)), cx);
             let me = me.clone();
             dialog.w(px(620.)).close_button(false).child(list.on_confirm(move |ix, window, cx| {
                 let Some(go) = goes.get(ix.section).and_then(|s: &Vec<Go>| s.get(ix.row)).cloned() else { return };
@@ -249,21 +254,29 @@ impl Shell {
     }
 }
 
+/// A project's or a lead's row: its mark in the project's colour, then its name.
+fn row(mark: impl IntoElement, name: String) -> Div {
+    h_flex().gap(px(8.)).items_center().child(mark).child(name)
+}
+
 /// The palette's list and what each of its rows does, by section and row.
-fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, cx: &App) -> (Command, Vec<Vec<Go>>) {
+fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, height: Pixels, cx: &App) -> (Command, Vec<Vec<Go>>) {
     let this = me.read(cx);
     let (mut projects, mut leads) = (CommandGroup::new().label("Projects"), CommandGroup::new().label("Leads"));
     let (mut project_goes, mut lead_goes) = (Vec::new(), Vec::new());
     for entry in this.entries() {
-        projects = projects.item(CommandItem::new().label(entry.name.to_owned()));
+        let (name, glyph, color) = (entry.name.to_owned(), look::project_icon(entry.name), this.tone_of(&entry).color);
+        projects = projects.item(CommandItem::new().label(name.clone()).child(move |_, cx| row(parts::tile(20., glyph, color, 0, false, cx), name.clone())));
         project_goes.push(Go::Project(entry.key.clone()));
         for lead in this.ranked(&entry, &entry.leads) {
             let title = if lead.run.title.is_empty() { "New run" } else { &lead.run.title };
-            leads = leads.item(CommandItem::new().label(format!("{title} · {}", entry.name)));
+            let (text, glyph, color) = (format!("{title} · {}", entry.name), look::lead_icon(&lead.run.id), this.tone_of(&entry).color);
+            leads = leads.item(CommandItem::new().label(text.clone()).child(move |_, _| row(div().flex().justify_center().w(px(20.)).child(parts::icon(glyph, 16.).text_color(color)), text.clone())));
             lead_goes.push(Go::Lead(entry.key.clone(), lead.run.id.clone()));
         }
     }
-    let actions = CommandGroup::new().label("Actions").item(CommandItem::new().label("New lead")).item(CommandItem::new().label("Operator")).item(CommandItem::new().label("Terminal"));
+    let action = |name: &'static str, icon: IconName| CommandItem::new().label(name).icon(icon);
+    let actions = CommandGroup::new().label("Actions").item(action("New lead", IconName::Plus)).item(action("Operator", IconName::Waypoints)).item(action("Terminal", IconName::SquareTerminal));
     // A project's screens need an open project, a run's an open run.
     let open = |s: &Screen| match s {
         Screen::Lead => this.nav.run.is_some() && this.nav.page == Page::Chat,
@@ -271,7 +284,7 @@ fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, cx: &App) -> (Comm
         _ => true,
     };
     let screens: Vec<Screen> = Screen::ALL.into_iter().filter(open).collect();
-    let group = screens.iter().fold(CommandGroup::new().label("Screens"), |group, s| group.item(CommandItem::new().label(s.name())));
-    let list = Command::new(search).placeholder("Go to or run").aria_label("Command palette").max_h(px(420.)).group(projects).group(leads).group(actions).group(group);
+    let group = screens.iter().fold(CommandGroup::new().label("Screens"), |group, s| group.item(CommandItem::new().label(s.name()).icon(s.icon())));
+    let list = Command::new(search).placeholder("Go to or run").aria_label("Command palette").max_h(height).group(projects).group(leads).group(actions).group(group);
     (list, vec![project_goes, lead_goes, vec![Go::NewLead, Go::Operator, Go::Terminal], screens.into_iter().map(Go::Screen).collect()])
 }

@@ -7,8 +7,9 @@ use agent_mesh_client::proto::{
 };
 use std::time::Duration;
 
+use agent_mesh_client::{Host, HostState};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 
 use super::kit::{self, Field, FormSpec, Load, Row};
@@ -34,6 +35,48 @@ fn tokens(n: i64) -> String {
         _ if n >= 1e3 => format!("{:.0}k", n / 1e3),
         _ => format!("{n:.0}"),
     }
+}
+
+/// Hands `run` to another run's lead, or to one that takes it over.
+pub(crate) fn hand_over(host: Host, state: &HostState, run: String, window: &mut Window, cx: &mut App) {
+    let leads: Vec<(String, String)> = state
+        .runs
+        .values()
+        .filter(|r| r.id != run && !r.setup)
+        .filter_map(|r| {
+            let own = state.agents.values().find(|a| a.run_id == r.id && a.parent_id.is_empty() && !a.archived)?;
+            Some((own.id.clone(), format!("{} · {}", if r.title.is_empty() { "New run" } else { &r.title }, own.name)))
+        })
+        .collect();
+    if leads.is_empty() {
+        window.push_notification("No other lead to hand it to", cx);
+        return;
+    }
+    let form = FormSpec {
+        title: "Hand over".into(),
+        about: "The new lead takes the run with its workers and what it holds.",
+        verb: "Hand over",
+        fields: vec![Field::pick("to", "To", leads), Field::line("why", "Why", "")],
+    };
+    let save = move |v: &kit::Values| {
+        let to = v.text("to");
+        if to.is_empty() {
+            return Err("Pick a lead.".into());
+        }
+        kit::sent(host.api().hand_over_run(HandOverRunRequest { run_id: run.clone(), to, why: v.text("why"), ..Default::default() }))
+    };
+    kit::open_form(form, window, cx, save, |answer, window, cx| {
+        if !answer.notes.is_empty() {
+            window.push_notification(answer.notes.join(" "), cx);
+        }
+    });
+}
+
+/// Asks, then stops an agent's CLI.
+pub(crate) fn retire(host: Host, agent: String, window: &mut Window, cx: &mut App) {
+    kit::confirm("Retire this agent?".into(), "Its CLI is stopped. The conversation is kept.", "Retire", window, cx, move |window, cx| {
+        kit::go(host.api().retire_agent(RetireAgentRequest { agent: agent.clone(), ..Default::default() }), window, cx, |_, _, _| {});
+    });
 }
 
 impl View {
@@ -88,43 +131,10 @@ impl View {
         let call = host.api().hand_over_run(request);
         kit::act(call, window, cx, |this, answer, window, cx| {
             if !answer.notes.is_empty() {
-                gpui_kit::component::WindowExt::push_notification(window, answer.notes.join(" "), cx);
+                window.push_notification(answer.notes.join(" "), cx);
             }
             this.load(cx);
         });
-    }
-
-    /// Hands the run to another run's lead, or takes it from whoever leads it now.
-    fn pick_lead(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let (Some(host), Some(run)) = (self.ctx.host.clone(), self.ctx.run.clone()) else { return };
-        let state = self.ctx.state();
-        let leads: Vec<(String, String)> = state
-            .runs
-            .values()
-            .filter(|r| r.id != run && !r.setup)
-            .filter_map(|r| {
-                let own = state.agents.values().find(|a| a.run_id == r.id && a.parent_id.is_empty() && !a.archived)?;
-                Some((own.id.clone(), format!("{} · {}", if r.title.is_empty() { "New run" } else { &r.title }, own.name)))
-            })
-            .collect();
-        if leads.is_empty() {
-            gpui_kit::component::WindowExt::push_notification(window, "No other lead to hand it to", cx);
-            return;
-        }
-        let form = FormSpec {
-            title: "Hand over".into(),
-            about: "The new lead takes the run with its workers and what it holds.",
-            verb: "Hand over",
-            fields: vec![Field::pick("to", "To", leads), Field::line("why", "Why", "")],
-        };
-        let save = move |v: &kit::Values| {
-            let to = v.text("to");
-            if to.is_empty() {
-                return Err("Pick a lead.".into());
-            }
-            kit::sent(host.api().hand_over_run(HandOverRunRequest { run_id: run.clone(), to, why: v.text("why"), ..Default::default() }))
-        };
-        kit::open_form(form, window, cx, save, |_, _, _| {});
     }
 
     fn lead(&mut self, o: &RunOverview, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -162,18 +172,20 @@ impl View {
                 this.hand_over(HandOverRunRequest { run_id: id.clone(), back: true, ..Default::default() }, window, cx);
             })));
         }
-        row = row.action(kit::button("hand-over", "Hand over", Some(IconName::ArrowLeftRight), cx).on_click(cx.listener(|this, _, window, cx| this.pick_lead(window, cx))));
+        row = row.action(kit::button("hand-over", "Hand over", Some(IconName::ArrowLeftRight), cx).on_click(cx.listener(|this, _, window, cx| {
+            if let (Some(host), Some(run)) = (this.ctx.host.clone(), this.ctx.run.clone()) {
+                hand_over(host, &this.ctx.state(), run, window, cx);
+            }
+        })));
         rows.push(row.build(cx));
 
         if let Some(agent) = own {
             let retired = agent.id.clone();
             let mut row = Row::new(IconName::Power, "Lead", cx).line(agent.name.clone()).action(
                 kit::button("retire-lead", "Retire", Some(IconName::CircleStop), cx).accessibility_label("Retire the lead").on_click(cx.listener(move |this, _, window, cx| {
-                    let Some(host) = this.ctx.host.clone() else { return };
-                    let id = retired.clone();
-                    kit::confirm("Retire the lead?".into(), "Its CLI is stopped. The conversation is kept.", "Retire", window, cx, move |window, cx| {
-                        kit::go(host.api().retire_agent(RetireAgentRequest { agent: id.clone(), ..Default::default() }), window, cx, |_, _, _| {});
-                    });
+                    if let Some(host) = this.ctx.host.clone() {
+                        retire(host, retired.clone(), window, cx);
+                    }
                 })),
             );
             // Only a worktree the daemon made is archived; a lead in the user's own checkout has none.

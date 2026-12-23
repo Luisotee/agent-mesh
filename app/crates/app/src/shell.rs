@@ -60,8 +60,12 @@ pub struct HostSlot {
     _watch: Task<()>,
 }
 
+/// Where this device keeps each project's colour.
+const COLOURS: &str = "app.colours";
+
 pub struct Shell {
     pub(crate) client: Client,
+    colours: std::collections::BTreeMap<String, usize>,
     pub(crate) hosts: Vec<HostSlot>,
     /// What [`Shell::state`] gives before any host is there.
     none: Arc<HostState>,
@@ -99,6 +103,7 @@ impl Shell {
     pub fn new(client: Client, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut shell = Self {
             client: client.clone(),
+            colours: client.store().get(COLOURS).unwrap_or_default(),
             hosts: Vec::new(),
             none: Arc::new(HostState::default()),
             nav: Nav::default(),
@@ -143,6 +148,7 @@ impl Shell {
         if shell.hosts.is_empty() {
             shell.look_local(true, window, cx);
         }
+        cx.observe_self(Self::assign_colours).detach();
         cx.observe_self(Self::sync_chat).detach();
         crate::pages::follow_updates(&client, cx);
         let me = cx.entity();
@@ -233,7 +239,31 @@ impl Shell {
     }
 
     pub(crate) fn tone_of(&self, entry: &Entry<'_>) -> Tone {
-        if entry.is_quiet() { theme::quiet_tone() } else { theme::tone(&entry.key) }
+        if entry.is_quiet() {
+            return theme::quiet_tone();
+        }
+        theme::tone(self.colours.get(&entry.key).copied().unwrap_or_else(|| theme::preferred(&entry.key)))
+    }
+
+    /// Gives each project that shows a colour one of its own, kept on this device; they repeat only when all are taken.
+    fn assign_colours(&mut self, _: &mut Context<Self>) {
+        let keys: Vec<String> = self.entries().iter().filter(|e| !e.is_quiet()).map(|e| e.key.clone()).collect();
+        if keys.iter().all(|k| self.colours.contains_key(k)) {
+            return;
+        }
+        let mut used = [0_usize; theme::COLOURS];
+        for at in keys.iter().filter_map(|k| self.colours.get(k)) {
+            used[at % theme::COLOURS] += 1;
+        }
+        for key in keys {
+            if let std::collections::btree_map::Entry::Vacant(free) = self.colours.entry(key) {
+                let from = theme::preferred(free.key());
+                let at = (0..theme::COLOURS).map(|i| (from + i) % theme::COLOURS).min_by_key(|&i| used[i]).unwrap_or(from);
+                used[at] += 1;
+                free.insert(at);
+            }
+        }
+        self.client.store().set(COLOURS, &self.colours);
     }
 
     /// The colour the window takes: the open project's.

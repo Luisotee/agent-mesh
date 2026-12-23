@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use agent_mesh_client::json::to_value;
+use agent_mesh_client::models::cli_name;
 use agent_mesh_client::proto::{LocalEngine, LocalEngineState, ResetSettingRequest, SetSettingRequest, Setting};
 use agent_mesh_client::settings::{Control, PER_PROJECT, from_text, label, sections, to_text, value};
 use gpui_kit::assets::IconName;
@@ -26,6 +27,54 @@ use crate::theme::{self, Rail};
 const NOT_HERE: [&str; 2] = ["app.dock.new_agents", "app.tray.close_to_tray"];
 /// The entry beside the schema's groups.
 const LOCAL: &str = "Local models";
+
+/// The settings that are one CLI's copy of another end in its id.
+const CLI_IDS: [&str; 8] = ["claude", "agy", "opencode", "opencode-go", "copilot", "codex", "cursor", "grok"];
+/// The small groups a long section is cut into, by the start of the key; what none of them takes comes first.
+const TOPICS: [(&str, &[&str]); 9] = [
+    ("Leads and runs", &["leads.", "mode", "pace", "titles.", "idle_retire", "restart."]),
+    ("CLIs", &["agents.", "launch.", "canary."]),
+    ("CLIs by role", &["roles."]),
+    ("Local engines", &["local."]),
+    ("Knowledge", &["knowledge."]),
+    ("Web chat apps", &["webapps."]),
+    ("Quota", &["quota_", "usage."]),
+    ("At a limit", &["limits.", "accounts."]),
+    ("This computer", &["min_free_mb", "caps.", "housekeeping.", "memory_", "worker_"]),
+];
+
+/// One line of a group: a setting, or one and its copies for each CLI.
+struct Item {
+    key: String,
+    head: Option<Arc<Setting>>,
+    clis: Vec<(&'static str, Arc<Setting>)>,
+}
+
+fn items<'a>(rows: impl Iterator<Item = &'a Arc<Setting>>) -> Vec<Item> {
+    let mut items: Vec<Item> = Vec::new();
+    for s in rows {
+        let member = s.key.rsplit_once('.').and_then(|(of, last)| CLI_IDS.iter().find(|c| **c == last).map(|c| (of, *c)));
+        let key = member.map_or(s.key.as_str(), |(of, _)| of);
+        let at = items.iter().position(|i| i.key == key).unwrap_or_else(|| {
+            items.push(Item { key: key.to_owned(), head: None, clis: Vec::new() });
+            items.len() - 1
+        });
+        match member {
+            Some((_, cli)) => items[at].clis.push((cli, Arc::clone(s))),
+            None => items[at].head = Some(Arc::clone(s)),
+        }
+    }
+    items
+}
+
+/// A copy's name without the CLI in it: “Stop starting Claude agents at 5h quota”, “Launch arguments, claude”.
+fn without_cli(name: &str, cli: &str) -> String {
+    let shown = cli_name(cli);
+    [format!(", {cli}"), format!("on {shown} "), format!("on {cli} "), format!("{shown} "), format!("{cli} ")]
+        .iter()
+        .find(|part| name.contains(part.as_str()))
+        .map_or_else(|| name.to_owned(), |part| name.replacen(part.as_str(), "", 1))
+}
 
 pub struct View {
     ctx: Ctx,
@@ -160,6 +209,11 @@ impl View {
     }
 
     fn row(&self, s: &Arc<Setting>, cx: &mut Context<Self>) -> AnyElement {
+        self.line(s, label(s).to_owned(), None, cx)
+    }
+
+    /// A setting's row under `name`; `more` sits before its control.
+    fn line(&self, s: &Arc<Setting>, name: String, more: Option<AnyElement>, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let key = s.key.clone();
         let summary = s.schema.as_ref().map(|x| x.summary.clone()).unwrap_or_default();
@@ -167,16 +221,18 @@ impl View {
         h_flex()
             .w_full()
             .min_h(px(52.))
+            // A control too wide for the name beside it goes under it.
+            .flex_wrap()
             .items_center()
             .gap(px(10.))
             .pl(px(16.))
             .pr(px(12.))
             .py(px(8.))
-            .child(h_flex().flex_1().min_w_0().items_center().gap(px(6.)).child(div().min_w_0().truncate().child(label(s).to_owned())).when(!summary.is_empty(), |el| {
+            .child(h_flex().flex_1().min_w(px(220.)).items_center().gap(px(6.)).child(div().min_w_0().child(name.clone())).when(!summary.is_empty(), |el| {
                 el.child(
                     parts::plain(SharedString::from(format!("about-{key}")), 8., None, cx)
                         .flex_none()
-                        .accessibility_label(SharedString::from(format!("About {}", label(s))))
+                        .accessibility_label(SharedString::from(format!("About {name}")))
                         .tooltip(SharedString::from(summary))
                         .size(px(24.))
                         .child(parts::icon(IconName::Info, 14.).text_color(rail.muted)),
@@ -184,12 +240,67 @@ impl View {
             }))
             .when(s.is_set, |el| {
                 el.child(
-                    kit::icon_button(SharedString::from(format!("reset-{key}")), IconName::Undo2, format!("Reset {}", label(s)), cx)
+                    kit::icon_button(SharedString::from(format!("reset-{key}")), IconName::Undo2, format!("Reset {name}"), cx)
                         .on_click(cx.listener(move |this, _, window, cx| this.reset(&key, window, cx))),
                 )
             })
-            .child(div().flex_none().child(control))
+            .children(more)
+            .child(div().flex_none().ml_auto().child(control))
             .into_any_element()
+    }
+
+    /// The rows of one item: the setting, then its copy for each CLI when opened.
+    fn item(&self, item: Item, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        if item.clis.is_empty() || (item.head.is_none() && item.clis.len() == 1) {
+            return item.head.iter().chain(item.clis.iter().map(|(_, s)| s)).map(|s| self.row(s, cx)).collect();
+        }
+        let open = self.open.contains(&item.key);
+        let name = item.head.as_ref().map_or_else(|| item.clis.first().map(|(cli, s)| without_cli(label(s), cli)).unwrap_or_default(), |s| label(s).to_owned());
+        let key = item.key.clone();
+        let toggle = kit::button(SharedString::from(format!("per-{key}")), "Per CLI", Some(if open { IconName::ChevronDown } else { IconName::ChevronRight }), cx)
+            .accessibility_label(SharedString::from(format!("{name}, per CLI")))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if !this.open.remove(&key) {
+                    this.open.insert(key.clone());
+                }
+                cx.notify();
+            }))
+            .into_any_element();
+        let head = match &item.head {
+            Some(s) => self.line(s, name, Some(toggle), cx),
+            None => h_flex().w_full().min_h(px(52.)).items_center().pl(px(16.)).pr(px(12.)).child(div().flex_1().min_w_0().truncate().child(name)).child(toggle).into_any_element(),
+        };
+        let copies = if open { item.clis } else { Vec::new() };
+        std::iter::once(head).chain(copies.iter().map(|(cli, s)| div().pl(px(22.)).child(self.line(s, cli_name(cli).to_owned(), None, cx)).into_any_element())).collect()
+    }
+
+    /// A section's everyday rows, cut into its small groups.
+    fn topics(&self, name: &str, shown: &[Arc<Setting>], extra: Option<AnyElement>, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let topic = |key: &str| TOPICS.iter().position(|(_, starts)| starts.iter().any(|p| key.starts_with(p)));
+        let listed = shown.iter().filter(|s| s.key != "app.theme" && !PER_PROJECT.contains(&s.key.as_str()));
+        let mut groups: Vec<(Option<usize>, Vec<Item>)> = Vec::new();
+        for item in items(listed) {
+            let at = topic(&item.key);
+            match groups.iter_mut().find(|g| g.0 == at) {
+                Some(group) => group.1.push(item),
+                None => groups.push((at, vec![item])),
+            }
+        }
+        groups.sort_by_key(|g| g.0);
+        if extra.is_some() && !groups.iter().any(|g| g.0.is_none()) {
+            groups.insert(0, (None, Vec::new()));
+        }
+        let mut extra = extra;
+        groups
+            .into_iter()
+            .map(|(at, items)| {
+                let mut rows: Vec<AnyElement> = items.into_iter().flat_map(|i| self.item(i, cx)).collect();
+                if at.is_none() {
+                    rows.extend(extra.take());
+                }
+                kit::section(at.map_or(name, |at| TOPICS[at].0), None, None, rows, cx)
+            })
+            .collect()
     }
 
     /// Rows that open on request: a CLI's, or the tuning most people never touch.
@@ -433,13 +544,8 @@ impl Render for View {
                 if let Some(theme) = &theme {
                     body.push(self.themes(theme, cx));
                 }
-                let mut rows: Vec<AnyElement> = section.shown.iter().filter(|s| s.key != "app.theme" && !PER_PROJECT.contains(&s.key.as_str())).map(|s| self.row(s, cx)).collect();
-                if section.shown.iter().any(|s| PER_PROJECT.contains(&s.key.as_str())) {
-                    rows.push(self.per_project(cx));
-                }
-                if !rows.is_empty() {
-                    body.push(kit::section(section.name, None, None, rows, cx));
-                }
+                let per_project = section.shown.iter().any(|s| PER_PROJECT.contains(&s.key.as_str())).then(|| self.per_project(cx));
+                body.extend(self.topics(section.name, &section.shown, per_project, cx));
                 for (cli, rows) in &section.clis {
                     body.push(self.fold(format!("{}-{cli}", section.name), cli, rows, cx));
                 }

@@ -70,8 +70,19 @@ impl Shell {
                 let menu = menu.item(PopupMenuItem::new("Rewind").icon(IconName::Undo2).disabled(adopted).on_click(move |_, window, cx| {
                     let _ = rewind.update(cx, |this, cx| this.ask_rewind(window, cx));
                 }));
+                let menu = menu.item(PopupMenuItem::new("Retire").icon(IconName::CircleStop).on_click(on(|this, id, _, window, cx| {
+                    if let Some(slot) = this.slot() {
+                        crate::pages::retire(slot.host.clone(), id.to_owned(), window, cx);
+                    }
+                })));
                 if lead {
                     let (me, run) = (me.clone(), run.clone());
+                    let menu = menu.item(PopupMenuItem::new("Hand over").icon(IconName::ArrowLeftRight).on_click(on(|this, _, run, window, cx| {
+                        if let Some(slot) = this.slot() {
+                            let (host, state) = (slot.host.clone(), slot.state.clone());
+                            crate::pages::hand_over(host, &state, run.to_owned(), window, cx);
+                        }
+                    })));
                     let (stop_me, stop_run, stop_title) = (me.clone(), run.clone(), title.clone());
                     let details = me.clone();
                     menu.item(PopupMenuItem::new("Run details").icon(IconName::Crown).on_click(move |_, window, cx| {

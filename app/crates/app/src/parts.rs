@@ -13,19 +13,19 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::assets::{CROWN_PATH, mark_path};
-use crate::theme::Rail;
+use crate::theme::{self, Rail};
 
 pub fn icon(name: IconName, size: f32) -> Icon {
     Icon::new(name).size(px(size)).flex_none()
 }
 
 pub fn crown(size: f32) -> Svg {
-    svg().path(CROWN_PATH).size(px(size)).flex_none().text_color(white())
+    svg().path(CROWN_PATH).size(px(size)).flex_none().text_color(theme::drawn())
 }
 
 /// The colour of a vendor's mark and rings.
 pub fn vendor_color(vendor: &str) -> Hsla {
-    match vendor {
+    let color: Hsla = match vendor {
         "claude" => rgb(0xd97757).into(),
         "gemini" => rgb(0xa58be0).into(),
         "deepseek" => rgb(0x6b84ff).into(),
@@ -35,8 +35,9 @@ pub fn vendor_color(vendor: &str) -> Hsla {
         "nvidia" => rgb(0x75b800).into(),
         "stepfun" => rgb(0x8988ed).into(),
         "local" => rgb(0x8be9fd).into(),
-        _ => rgb(0xfbf9ff).into(),
-    }
+        _ => return theme::drawn(),
+    };
+    theme::readable(color)
 }
 
 /// The mark of a model's vendor, or a ring for one without (OpenAI has none in the set).
@@ -263,7 +264,7 @@ impl RenderOnce for Avatar {
                     .justify_center()
                     .child(icon(self.glyph, (size * 0.4).round()).text_color(self.ink)),
             )
-            .when(self.working, |el| el.child(spinner(self.id.clone(), size, white())))
+            .when(self.working, |el| el.child(spinner(self.id.clone(), size, theme::drawn())))
             .when(self.badge == Badge::Need, |el| {
                 el.child(div().absolute().top_0().left_0().size(px(size)).rounded_full().border_2().border_color(rail.need.opacity(0.35))).child(badge_dot(
                     rail.need,

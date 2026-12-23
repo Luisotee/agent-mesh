@@ -41,6 +41,14 @@ fn provider_name(provider: &str) -> String {
     letters.next().map(|first| first.to_uppercase().chain(letters).collect()).unwrap_or_default()
 }
 
+fn provider_icon(provider: &str) -> IconName {
+    match provider {
+        "google" => IconName::Mail,
+        "todoist" => IconName::ListTodo,
+        _ => IconName::Plug,
+    }
+}
+
 fn titles<'a>(services: impl Iterator<Item = &'a Connector>) -> String {
     services.map(|c| c.title.as_str()).collect::<Vec<_>>().join(", ")
 }
@@ -316,7 +324,7 @@ impl View {
             kit::button(SharedString::from(id), "Sign in again…", None, cx).on_click(move |_, window, cx| Self::connect(&host, &account.provider, Some(&account), false, window, cx, done.clone()))
         };
         let mut head = Row::with(
-            parts::icon(IconName::CircleUser, 20.).text_color(if broken { rail.need } else { rail.muted }).into_any_element(),
+            parts::icon(provider_icon(&account.provider), 20.).text_color(if broken { rail.need } else { rail.muted }).into_any_element(),
             format!("{}: {}", provider_name(&account.provider), account.name),
         )
         .line(account.address.clone());
@@ -392,7 +400,7 @@ impl View {
         // A host older than accounts has one sign-in per provider.
         let on = mine.iter().any(|c| c.connected);
         let broken = mine.iter().find(|c| !c.broken.is_empty());
-        let mut row = Row::new(IconName::Plug, provider_name(provider), cx).line(titles(mine.iter().copied()));
+        let mut row = Row::new(provider_icon(provider), provider_name(provider), cx).line(titles(mine.iter().copied()));
         if let Some(c) = broken {
             row = row.wrong(format!("Not working: {}", c.broken));
         }

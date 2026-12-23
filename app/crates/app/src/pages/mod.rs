@@ -10,6 +10,7 @@ mod hosts;
 pub mod kit;
 mod knowledge;
 mod lead;
+pub(crate) use lead::{hand_over, retire};
 mod plugins;
 mod project_settings;
 mod pull_requests;

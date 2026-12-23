@@ -63,9 +63,16 @@ fn white(alpha: f32) -> Hsla {
 /// picked from its key, never from its place in a list.
 const TONES: [(u32, u32); 6] = [(0xb99bff, 0x2e2650), (0xff86c3, 0x44203a), (0x6fd3ff, 0x15394d), (0x54dcc4, 0x113d3a), (0xb9d96a, 0x323d1a), (0x8fa8ff, 0x252e61)];
 
-pub fn tone(key: &str) -> Tone {
+pub const COLOURS: usize = TONES.len();
+
+/// The colour a project takes when no other holds it.
+pub fn preferred(key: &str) -> usize {
     let hash = key.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
-    let at = (hash % TONES.len() as u64) as usize;
+    (hash % TONES.len() as u64) as usize
+}
+
+pub fn tone(at: usize) -> Tone {
+    let at = at % TONES.len();
     match THEMED.get() {
         Some(theme) => tinted(theme.hues[at]),
         None => Tone { color: hex(TONES[at].0), tint: hex(TONES[at].1) },
@@ -119,6 +126,8 @@ fn read(json: &str) -> Option<Shared> {
 /// What of a theme is not on [`Rail`].
 #[derive(Clone, Copy)]
 struct Themed {
+    dark: bool,
+    fg: u32,
     hues: [u32; 6],
     quiet: u32,
     terminal: (u32, u32),
@@ -175,11 +184,26 @@ impl Shared {
 
     fn themed(&self) -> Themed {
         Themed {
+            dark: self.dark,
+            fg: number(&self.tokens, "foreground"),
             hues: [1, 2, 3, 4, 5, 6].map(|n| number(&self.tokens, &format!("hue-{n}"))),
             quiet: number(&self.tokens, "muted-foreground"),
             terminal: (number(&self.terminal, "background"), number(&self.terminal, "foreground")),
         }
     }
+}
+
+/// The colour of what is drawn straight on the background (the crown, a spinner).
+pub fn drawn() -> Hsla {
+    hex(THEMED.get().map_or(0xfbf9ff, |t| t.fg))
+}
+
+/// A fixed colour (a vendor's), darkened enough to show on a light theme.
+pub fn readable(mut color: Hsla) -> Hsla {
+    if THEMED.get().is_some_and(|t| !t.dark) {
+        color.l = color.l.min(0.45);
+    }
+    color
 }
 
 /// The terminal's background and text.
