@@ -2,6 +2,14 @@
 //! Windows and macOS) or none at all. On Linux the sound server's own player is run, as `audio.rs` runs its recorder.
 
 use std::f32::consts::TAU;
+use std::path::Path;
+#[cfg(target_os = "linux")]
+use std::process::Stdio;
+
+use tokio::runtime::Handle;
+
+#[cfg(target_os = "linux")]
+use crate::hosts::write_private;
 
 /// The notes, one after the other: how high, and from when.
 const NOTES: [(f32, f32); 2] = [(880., 0.), (1318.5, 0.11)];
@@ -24,22 +32,19 @@ fn samples(rate: u32) -> Vec<f32> {
         .collect()
 }
 
-/// Plays it, on a thread of its own. A machine that can't is silent.
-pub(crate) fn play(_dir: &std::path::Path) {
+/// Plays it, without being waited for. A machine that can't is silent.
+pub(crate) fn play(dir: &Path, runtime: &Handle) {
     #[cfg(target_os = "linux")]
-    let file = _dir.join("chime.wav");
-    let _ = std::thread::Builder::new().name("chime".into()).spawn(move || {
-        #[cfg(target_os = "linux")]
-        linux(&file);
-        #[cfg(any(windows, target_os = "macos"))]
-        device();
-    });
+    runtime.spawn(player(dir.join("chime.wav")));
+    #[cfg(any(windows, target_os = "macos"))]
+    {
+        let _ = (dir, runtime);
+        let _ = std::thread::Builder::new().name("chime".into()).spawn(device);
+    }
 }
 
 #[cfg(target_os = "linux")]
-fn linux(file: &std::path::Path) {
-    use std::process::{Command, Stdio};
-
+async fn player(file: std::path::PathBuf) {
     const RATE: u32 = 48_000;
     let data: Vec<u8> = samples(RATE).iter().flat_map(|s| ((s * f32::from(i16::MAX)) as i16).to_le_bytes()).collect();
     // A WAV file's header: one channel of 16-bit samples.
@@ -53,12 +58,12 @@ fn linux(file: &std::path::Path) {
     wav.extend_from_slice(b"data");
     wav.extend_from_slice(&(data.len() as u32).to_le_bytes());
     wav.extend_from_slice(&data);
-    if std::fs::read(file).ok().as_ref() != Some(&wav) && std::fs::write(file, &wav).is_err() {
+    if write_private(&file, &wav).await.is_err() {
         return;
     }
     // PulseAudio's (PipeWire answers it too), PipeWire's, ALSA's: the first that plays it.
     for player in ["paplay", "pw-play", "aplay"] {
-        let played = Command::new(player).arg(file).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+        let played = tokio::process::Command::new(player).arg(&file).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).kill_on_drop(true).status().await;
         if played.is_ok_and(|s| s.success()) {
             return;
         }
@@ -82,7 +87,6 @@ fn device() {
 
 #[cfg(any(windows, target_os = "macos"))]
 fn write<T: cpal::SizedSample + cpal::FromSample<f32>>(device: &cpal::Device, config: &cpal::SupportedStreamConfig) {
-    use cpal::Sample as _;
     use cpal::traits::{DeviceTrait as _, StreamTrait as _};
 
     let sound = samples(config.sample_rate());

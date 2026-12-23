@@ -122,7 +122,13 @@ impl From<Toast> for Notification {
                         .py(px(12.))
                         .children(error.then(|| parts::icon(IconName::CircleX, 16.).flex_none().mt(px(2.)).text_color(rail.del)))
                         .child(
-                            v_flex().flex_1().min_w_0().text_size(px(13.5)).children(title.clone().map(|title| div().font_weight(FontWeight::BOLD).child(title))).child(body.clone()).children(button),
+                            v_flex()
+                                .flex_1()
+                                .min_w_0()
+                                .text_size(px(13.5))
+                                .children(title.clone().map(|title| div().font_weight(FontWeight::BOLD).child(title)))
+                                .children((!body.is_empty()).then(|| body.clone()))
+                                .children(button),
                         ),
                 )
                 .child(div().mx(px(12.)).mb(px(6.)).h(px(3.)).rounded_full().bg(rail.track).child(div().h_full().rounded_full().w(relative(share)).bg(tint)))

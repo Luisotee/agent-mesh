@@ -148,7 +148,7 @@ impl Client {
 
     /// The sound of a notification.
     pub fn chime(&self) {
-        chime::play(&self.0.config.data_dir);
+        chime::play(&self.0.config.data_dir, &self.0.runtime);
     }
 
     pub fn config(&self) -> &Config {
