@@ -51,8 +51,9 @@ impl GetAgentProgressResponse {
             _ => Tone::Fine,
         };
         let text = format!("{} of {} tokens ({:.0}%)", tokens(self.context_tokens), tokens(self.context_window), share * 100.0);
-        let points = self.marks.iter().filter(|m| m.tokens > 0 && m.tokens < self.context_window).map(|m| format!("\n{} at {}", m.label, tokens(m.tokens)));
-        let tip = format!("Context: {text}{}\nThe CLI also compacts on its own when it nears full.", points.collect::<String>());
+        let points: String = self.marks.iter().filter(|m| m.tokens > 0 && m.tokens < self.context_window).map(|m| format!("\n{} at {}", m.label, tokens(m.tokens))).collect();
+        let also = if points.is_empty() { "" } else { "also " };
+        let tip = format!("Context: {text}{points}\nThe CLI {also}compacts it on its own when it nears full.");
         Some(Context { share, text, tone, marks, tip })
     }
 }

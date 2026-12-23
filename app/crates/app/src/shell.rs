@@ -126,6 +126,8 @@ pub struct Shell {
     pub(crate) operator_starting: bool,
     /// The runs whose finished agents are all shown.
     pub(crate) all_finished: HashSet<String>,
+    /// The agents whose finished helpers are listed under them.
+    pub(crate) unfolded: HashSet<String>,
     pub(crate) composers: HashMap<String, Composer>,
     /// The part the next screen opens on.
     pub(crate) section: Option<String>,
@@ -194,6 +196,7 @@ impl Shell {
             terminal: None,
             operator_starting: false,
             all_finished: HashSet::new(),
+            unfolded: HashSet::new(),
             composers: HashMap::new(),
             section: None,
             _keys: {

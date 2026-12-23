@@ -130,8 +130,10 @@ pub struct Lead {
     pub workers: Vec<Worker>,
     /// Agents that exited and that nothing waits on, kept out of the tree.
     pub ended: Vec<Arc<Agent>>,
-    /// Those of the run whose work is over, retired and archived ones too, the latest first.
+    /// The builders of the run whose work is over, retired and archived ones too, the latest first.
     pub finished: Vec<Arc<Agent>>,
+    /// The reviewers, askers, researchers and planners that are over, under the id of the shown agent each worked for.
+    pub folded: HashMap<String, Vec<Arc<Agent>>>,
     /// Agents of the run that wait on the user.
     pub needs: usize,
     /// The run's latest activity and when it was made (ms). The order is by `created`: a row does not move as its agents work.
@@ -462,6 +464,7 @@ fn leads(s: &HostState, waiting: &HashSet<&str>) -> Vec<Lead> {
             workers,
             ended: tree.ended,
             finished: Vec::new(),
+            folded: HashMap::new(),
             needs: 0,
             last: 0,
             created: millis(run.created_at),
@@ -472,6 +475,15 @@ fn leads(s: &HostState, waiting: &HashSet<&str>) -> Vec<Lead> {
         tree_ids(&row.workers, &mut in_tree);
         row.finished = members.iter().filter(|a| a.role() != AgentRole::Root && !is_alive(a) && !in_tree.contains(a.id.as_str())).map(|a| (*a).clone()).collect();
         row.finished.sort_by_key(|a| std::cmp::Reverse(millis(a.last_activity).max(millis(a.created_at))));
+        // What helped folds under the agent it helped, not among the builders' finished work; under the lead's when that
+        // one is not shown.
+        let (helped, built): (Vec<_>, Vec<_>) = std::mem::take(&mut row.finished).into_iter().partition(|a| is_helper(a) || (a.phase() == AgentPhase::Planning && !a.executor_id.is_empty()));
+        row.finished = built;
+        let lead_id = row.agent.as_ref().map(|a| a.id.clone()).unwrap_or_default();
+        for a in helped {
+            let under = [&a.executor_id, &a.parent_id].into_iter().find(|id| in_tree.contains(id.as_str())).unwrap_or(&lead_id);
+            row.folded.entry(under.clone()).or_default().push(a);
+        }
         row.needs = row.agents().filter(|a| waiting.contains(a.id.as_str())).count();
         row.last = row.agents().map(|a| millis(a.last_activity).max(millis(a.created_at))).max().unwrap_or_default().max(row.created);
         // An open run of nothing but retired agents is over too: its lead is brought back, or the run handed on, from its row.
@@ -674,7 +686,7 @@ fn note(stage: Option<Stage>, a: &Agent, f: &Facts<'_>) -> String {
         Some(Stage::Done) => "reported done".into(),
         Some(Stage::Review) => match f.helpers.as_slice() {
             [one] => or(one.about.clone(), "reviewer working"),
-            more => format!("{} reviewers working", more.len()),
+            more => format!("{} helpers working", more.len()),
         },
         Some(Stage::Checks) => or(first(f.wait.map_or("", |w| &w.detail)), "checks pending"),
         Some(Stage::Planning) => "writing its plan".into(),

@@ -74,8 +74,7 @@ impl Shell {
                 _ => view.map_or_else(|| agent.name.clone(), |v| v.short_name.clone()),
             }
         };
-        let model = if agent.observed_model.is_empty() { &agent.model } else { &agent.observed_model };
-        let effort = if agent.observed_effort.is_empty() { &agent.effort } else { &agent.observed_effort };
+        let (mark, runs_on) = look::runs_on(self.state(), agent);
         let who = look::role_name(agent);
         let avatar = if operator {
             Avatar::new(60., IconName::Waypoints, rail.fg, rail.bg)
@@ -132,13 +131,7 @@ impl Shell {
                             .when(!operator, |el| {
                                 el.child(h_flex().gap(px(6.)).items_center().font_weight(FontWeight::BOLD).text_color(rail.fg).when(is_lead, |el| el.child(parts::crown(15.))).child(who))
                             })
-                            .child(
-                                h_flex()
-                                    .gap(px(6.))
-                                    .items_center()
-                                    .child(parts::vendor_mark(look::vendor(&agent.kind, model), 14.))
-                                    .child(format!("{} {effort}", look::model_name(self.state(), &agent.kind, model))),
-                            )
+                            .child(h_flex().gap(px(6.)).items_center().child(parts::vendor_mark(mark, 14.)).child(runs_on))
                             .when(!agent.branch.is_empty() && !is_lead && !operator, |el| {
                                 el.child(h_flex().gap(px(5.)).items_center().child(parts::icon(IconName::GitBranch, 14.)).child(agent.branch.clone()))
                             }),

@@ -3,7 +3,7 @@
 
 use agent_mesh_client::HostState;
 use agent_mesh_client::lists::{AgentView, Bucket, Group, Lead, Lists, Project, Stage};
-use agent_mesh_client::models::choice_label;
+use agent_mesh_client::models::{choice_label, cli_name};
 use agent_mesh_client::proto::{Agent, AgentRole, AgentState};
 use agent_mesh_client::words::repo_name;
 use gpui_kit::assets::IconName;
@@ -231,6 +231,14 @@ pub fn exact_model<'a>(state: &'a HostState, kind: &str, model: &'a str) -> &'a 
         said.max_by_key(|(at, _)| *at).map(|(_, m)| m)
     };
     tiers.or_else(seen).unwrap_or(model)
+}
+
+/// What an agent runs on, as its header and its row write it ("Sonnet 5.6 high"), with the vendor's mark.
+pub fn runs_on(state: &HostState, a: &Agent) -> (&'static str, String) {
+    let model = if a.observed_model.is_empty() { &a.model } else { &a.observed_model };
+    let effort = if a.observed_effort.is_empty() { &a.effort } else { &a.observed_effort };
+    let name = if model.is_empty() { cli_name(&a.kind).to_owned() } else { model_name(state, &a.kind, model) };
+    (vendor(&a.kind, model), format!("{name} {effort}").trim_end().to_owned())
 }
 
 /// A model as the current app writes it ("Gemini 4 Carbon"): a family the host has named in full is called by that name.

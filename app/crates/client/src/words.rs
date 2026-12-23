@@ -2,8 +2,9 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::lists::{Exit, exit_of};
+use crate::lists::{Exit, Stage, exit_of, is_lead};
 use crate::proto::{Agent, AgentPullRequests, AgentRole, AgentState, AgentWait, AgentWaitKind};
+use crate::state::HostState;
 
 /// A repo's folder name.
 pub fn repo_name(repo: &str) -> &str {
@@ -66,6 +67,56 @@ pub fn status(a: &Agent, wait: Option<&AgentWait>, workers: usize) -> String {
         (AgentState::Error, _) => with("Ended in an error", &a.state_detail),
         (AgentState::Unspecified, _) => "Unknown".into(),
     }
+}
+
+/// What an agent does, in a word or a few: never the tool it is in.
+pub fn doing(s: &HostState, a: &Agent) -> String {
+    let stage = s.lists.agents.get(&a.id).and_then(|v| v.stage);
+    let wait = s.agent_waits.get(&a.id);
+    // Whom it waits on, as the sidebar knows them.
+    let on = |who: &str| match s.agents.values().find(|o| o.id == who || o.name == who) {
+        _ if who == "user" => "Waiting on you".to_owned(),
+        Some(o) if is_lead(o) => "Waiting on the lead".to_owned(),
+        Some(o) => format!("Waiting on {}", short_name(o)),
+        None if who.is_empty() => "Waiting".to_owned(),
+        None => format!("Waiting on {who}"),
+    };
+    let word = match (stage, a.state()) {
+        (Some(Stage::NeedsYou), _) => "Needs you",
+        (Some(Stage::Failed), _) => "Failed",
+        (_, AgentState::Limited) => "At a limit",
+        (_, AgentState::Starting) => "Starting",
+        (_, AgentState::Exited) if exit_of(a) == Exit::Failed => "Failed",
+        (_, AgentState::Exited) if exit_of(a) == Exit::Stopped => "Stopped",
+        (Some(Stage::Done), _) | (_, AgentState::Exited | AgentState::Retired) => "Finished",
+        (_, AgentState::Idle) => {
+            let status = s.lists.agents.get(&a.id).map_or("", |v| &v.status);
+            return match wait.map(|w| (w.kind(), w)) {
+                // A lead's own word for the agents it waits on.
+                _ if status.starts_with("Waiting on ") => status.to_owned(),
+                Some((AgentWaitKind::Dialog, _)) => "Needs you".to_owned(),
+                Some((AgentWaitKind::Background, _)) if stage == Some(Stage::Checks) => "Checks".to_owned(),
+                Some((AgentWaitKind::Background, _)) => "Waiting on a job".to_owned(),
+                Some((AgentWaitKind::Declared, _)) => "Waiting".to_owned(),
+                Some((AgentWaitKind::Answer, w)) => on(&w.from),
+                Some((AgentWaitKind::Reported, _)) => "Finished".to_owned(),
+                _ => "Idle".to_owned(),
+            };
+        }
+        _ => match (a.role(), stage) {
+            (AgentRole::Asker, _) => "Answering",
+            (AgentRole::Researcher, _) => "Researching",
+            (AgentRole::Reviewer, _) => "Reviewing",
+            (_, Some(Stage::Planning)) => "Planning",
+            (AgentRole::Root, _) => "Working",
+            (_, Some(Stage::Review)) => "Reviewing",
+            (_, Some(Stage::Checks)) => "Checks",
+            // Back at the branch after its pull request was opened.
+            _ if s.pull_requests.get(&a.id).is_some_and(|p| p.pull_requests.iter().any(|p| p.state == "open")) => "Fixing",
+            _ => "Building",
+        },
+    };
+    word.to_owned()
 }
 
 /// What an idle agent waits on. A deadline is left to [`wait_until`]: a sentence made once can't say a time in the
