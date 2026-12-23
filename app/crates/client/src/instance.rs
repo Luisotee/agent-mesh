@@ -11,8 +11,8 @@ use crate::link::PairingLink;
 
 const MAX: u64 = 4096;
 
-/// Where the first one listens: a socket on Unix; on Windows a file with the name of its pipe, which is another each time,
-/// so nobody else on the machine can be there first and be handed a link.
+/// Where the first one listens: a socket on Unix; on Windows a file with the name of its pipe and the key it proves itself
+/// with, both new each time.
 fn address(dir: &Path) -> std::path::PathBuf {
     dir.join(if cfg!(windows) { "app.pipe" } else { "app.sock" })
 }
@@ -23,12 +23,48 @@ pub(crate) fn hand_over(dir: &Path, link: Option<&str>) -> bool {
     #[cfg(unix)]
     let other = std::os::unix::net::UnixStream::connect(address(dir));
     #[cfg(windows)]
-    let other = std::fs::read_to_string(address(dir)).and_then(|name| {
-        use std::os::windows::fs::OpenOptionsExt as _;
-        // SECURITY_IDENTIFICATION: whoever listens may not act as this user.
-        std::fs::OpenOptions::new().write(true).security_qos_flags(0x0001_0000).open(format!(r"\\.\pipe\{}", name.trim()))
-    });
+    let other = proof::connect(address(dir));
     other.and_then(|mut o| o.write_all(link.unwrap_or_default().as_bytes())).is_ok()
+}
+
+/// Every user of a Windows machine sees the names of its pipes, and may take one that an app no longer holds. So the app
+/// shows that it has the key of the file, which only this user reads, before a later start tells it a link.
+#[cfg(windows)]
+mod proof {
+    use std::io::{Error, ErrorKind, Read as _, Result, Write as _};
+    use std::path::{Path, PathBuf};
+    use std::time::Duration;
+
+    use aws_lc_rs::hmac;
+
+    pub const LEN: usize = 32;
+
+    pub fn key(text: &str) -> hmac::Key {
+        hmac::Key::new(hmac::HMAC_SHA256, text.as_bytes())
+    }
+
+    /// The pipe that the file names, once the other side answered a new question with the key. One that doesn't answer in
+    /// time is no running app: reading a pipe has no timeout, so the thread that waits is left behind.
+    pub fn connect(file: PathBuf) -> Result<std::fs::File> {
+        let (tell, told) = std::sync::mpsc::channel();
+        std::thread::spawn(move || tell.send(ask(&file)));
+        told.recv_timeout(Duration::from_secs(4)).map_err(|_| Error::from(ErrorKind::TimedOut))?
+    }
+
+    fn ask(file: &Path) -> Result<std::fs::File> {
+        use std::os::windows::fs::OpenOptionsExt as _;
+        let text = std::fs::read_to_string(file)?;
+        let (name, secret) = text.split_once('\n').ok_or_else(|| Error::other("not a pipe's file"))?;
+        // SECURITY_IDENTIFICATION: whoever listens may not act as this user.
+        let mut pipe = std::fs::OpenOptions::new().read(true).write(true).security_qos_flags(0x0001_0000).open(format!(r"\\.\pipe\{name}"))?;
+        let mut question = [0; LEN];
+        aws_lc_rs::rand::fill(&mut question).map_err(|_| Error::other("no random numbers"))?;
+        pipe.write_all(&question)?;
+        let mut answer = [0; LEN];
+        pipe.read_exact(&mut answer)?;
+        hmac::verify(&key(secret), &question, &answer).map_err(|_| Error::other("another program has the pipe"))?;
+        Ok(pipe)
+    }
 }
 
 /// Hears the later starts.
@@ -48,17 +84,31 @@ pub(crate) async fn listen(dir: std::path::PathBuf, events: mpsc::UnboundedSende
 
 #[cfg(windows)]
 pub(crate) async fn listen(dir: std::path::PathBuf, events: mpsc::UnboundedSender<Event>) {
+    use tokio::io::AsyncWriteExt as _;
     use tokio::net::windows::named_pipe::ServerOptions;
     let id = format!("agent-mesh-app-{}", crate::rpc::uuid());
     let name = format!(r"\\.\pipe\{id}");
-    let mut first = true;
+    let secret = format!("{}{}", crate::rpc::uuid(), crate::rpc::uuid());
+    let key = proof::key(&secret);
+    let Ok(mut pipe) = ServerOptions::new().first_pipe_instance(true).create(&name) else { return };
+    if crate::hosts::write_private(&address(&dir), format!("{id}\n{secret}").as_bytes()).await.is_err() {
+        return;
+    }
     loop {
-        let Ok(pipe) = ServerOptions::new().first_pipe_instance(first).access_outbound(false).create(&name) else { return };
-        if std::mem::take(&mut first) && crate::hosts::write_private(&address(&dir), id.as_bytes()).await.is_err() {
-            return;
+        let connected = pipe.connect().await;
+        // The next one exists before this one ends: the name is never free while the app runs.
+        let Ok(next) = ServerOptions::new().create(&name) else { return };
+        let mut caller = std::mem::replace(&mut pipe, next);
+        if connected.is_err() {
+            continue;
         }
-        if pipe.connect().await.is_ok() {
-            hear(pipe, &events).await;
+        let prove = async {
+            let mut question = [0; proof::LEN];
+            caller.read_exact(&mut question).await?;
+            caller.write_all(aws_lc_rs::hmac::sign(&key, &question).as_ref()).await
+        };
+        if matches!(tokio::time::timeout(std::time::Duration::from_secs(2), prove).await, Ok(Ok(()))) {
+            hear(caller, &events).await;
         }
     }
 }
