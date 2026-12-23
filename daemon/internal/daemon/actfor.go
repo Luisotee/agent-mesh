@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"path"
+	"slices"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -32,6 +33,12 @@ var actsAsItself = map[string]bool{
 var stoodDownMay = map[string]bool{
 	"HandOverRun": true, "ReportHook": true, "ReadInbox": true, "SendMessage": true, "AddTools": true,
 	"ReleaseLocalEngine": true, "ReportBug": true, "RequestFeature": true, "Complete": true,
+}
+
+// lendsAccess are the actions that write nothing here but act outside, with what the user lends an agent: a stored secret, a
+// server, a connected service. A lead whose run another leads has them only while it leads a run itself.
+var lendsAccess = map[string]bool{
+	"RunWithSecret": true, "RequestSecretUse": true, "SSHSign": true, "SSHSudo": true, "CallConnector": true,
 }
 
 type (
@@ -86,9 +93,15 @@ func (l leadInterceptor) WrapStreamingClient(next connect.StreamingClientFunc) c
 	return next
 }
 
-// A stream only reads, and a root may read other runs already.
+// A stream names no run to act for: a root may read other runs already. Only what a stood-down lead may not do is refused.
 func (l leadInterceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
-	return next
+	return func(ctx context.Context, conn connect.StreamingHandlerConn) error {
+		ctx, err := l.d.actAs(ctx, conn.Spec().Procedure, nil)
+		if err != nil {
+			return err
+		}
+		return next(ctx, conn)
+	}
 }
 
 // actAs is the context a root's call runs under: as itself, or as the lead of the run the call is about.
@@ -99,24 +112,22 @@ func (d *Daemon) actAs(ctx context.Context, procedure string, msg proto.Message)
 		return ctx, nil
 	}
 	r := d.store.Read(ctx)
-	if !actsAsItself[name] && msg != nil {
-		led, err := ledRuns(r, actor.Id)
+	led, err := ledRuns(r, actor.Id)
+	if err != nil {
+		return ctx, err
+	}
+	if len(led) > 0 && !actsAsItself[name] && msg != nil {
+		id, err := d.runNamed(r, actor, led, name, msg)
 		if err != nil {
 			return ctx, err
 		}
-		if len(led) > 0 {
-			id, err := d.runNamed(r, actor, led, name, msg)
-			if err != nil {
-				return ctx, err
-			}
-			if id != "" {
-				as := proto.Clone(actor).(*v1.Actor)
-				as.RunId = id
-				return context.WithValue(auth.WithActor(ctx, as), actingCtxKey{}, id), nil
-			}
+		if id != "" {
+			as := proto.Clone(actor).(*v1.Actor)
+			as.RunId = id
+			return context.WithValue(auth.WithActor(ctx, as), actingCtxKey{}, id), nil
 		}
 	}
-	if act := d.reg.Get(procedure); act != nil && act.Write && !stoodDownMay[name] {
+	if act := d.reg.Get(procedure); act != nil && act.Write && !stoodDownMay[name] || lendsAccess[name] && len(led) == 0 {
 		run, err := r.GetRun(actor.RunId)
 		if err == nil && run.LeadId != "" && run.LeadId != actor.Id {
 			lead := run.LeadId
@@ -131,7 +142,9 @@ func (d *Daemon) actAs(ctx context.Context, procedure string, msg proto.Message)
 }
 
 // runNamed is the led run a request is about, "" when it is about none: the run it names, else the run of the agent, the
-// held task, the backlog item or the pull request it names.
+// held task, the backlog item or the pull request it names. One about the run's own lead is never made as the run's: what a lead
+// may do to its run's agents (type into them, stop them, watch them) is not its to do to another lead, whose session may be
+// the user's own or lead runs this one does not.
 func (d *Daemon) runNamed(r store.Reader, actor *v1.Actor, led []*v1.Run, name string, msg proto.Message) (string, error) {
 	leads := func(id string) string {
 		for _, run := range led {
@@ -153,14 +166,29 @@ func (d *Daemon) runNamed(r store.Reader, actor *v1.Actor, led []*v1.Run, name s
 		run = field("run")
 	}
 	if run != "" {
-		return leads(run), nil
+		if leads(run) == "" {
+			return "", nil
+		}
+		led = slices.DeleteFunc(slices.Clone(led), func(l *v1.Run) bool { return l.Id != run })
 	}
 	for _, n := range []string{"agent", "to"} {
 		ref := field(n)
 		if ref == "" || ref == "parent" || ref == userRecipient {
 			continue
 		}
-		return agentNamed(r, actor, led, ref)
+		a, err := agentNamed(r, actor, led, ref, run != "")
+		switch {
+		case err != nil:
+			return "", err
+		case a != nil && a.Role == v1.AgentRole_AGENT_ROLE_ROOT:
+			return "", nil
+		case a != nil:
+			return a.RunId, nil
+		}
+		return run, nil
+	}
+	if run != "" {
+		return run, nil
 	}
 	switch name {
 	case "CancelHeldTask":
@@ -192,20 +220,18 @@ func (d *Daemon) runNamed(r store.Reader, actor *v1.Actor, led []*v1.Run, name s
 	return "", nil
 }
 
-// agentNamed is the led run of the agent a reference names: an id, `<run>/<name>`, or a name. A name that is in the caller's
-// own run and in one it leads is refused, not guessed.
-func agentNamed(r store.Reader, actor *v1.Actor, led []*v1.Run, ref string) (string, error) {
+// agentNamed is the agent of a led run that a reference names, nil for none: an id, `<run>/<name>`, or a name. A name that is in
+// the caller's own run and in one it leads is refused, not guessed, unless the call names the run.
+func agentNamed(r store.Reader, actor *v1.Actor, led []*v1.Run, ref string, inRun bool) (*v1.Agent, error) {
 	a, err := r.GetAgent(ref)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
-		return "", err
+		return nil, err
 	}
 	if err == nil {
-		for _, run := range led {
-			if run.Id == a.RunId {
-				return run.Id, nil
-			}
+		if slices.ContainsFunc(led, func(run *v1.Run) bool { return run.Id == a.RunId }) {
+			return a, nil
 		}
-		return "", nil
+		return nil, nil
 	}
 	in, short, qualified := strings.Cut(ref, "/")
 	if !qualified {
@@ -218,17 +244,17 @@ func agentNamed(r store.Reader, actor *v1.Actor, led []*v1.Run, ref string) (str
 		}
 		as, err := r.AgentsNamed(run.Id, short)
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 		found = append(found, as...)
 	}
 	if len(found) == 0 {
-		return "", nil
+		return nil, nil
 	}
-	if !qualified {
+	if !qualified && !inRun {
 		own, err := r.AgentsNamed(actor.RunId, short)
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 		found = append(found, own...)
 	}
@@ -237,7 +263,7 @@ func agentNamed(r store.Reader, actor *v1.Actor, led []*v1.Run, ref string) (str
 		for i, a := range found {
 			ids[i] = a.Id + " (run " + a.RunId + ")"
 		}
-		return "", invalid("%q is in several runs you lead: name it by id: %s", ref, strings.Join(ids, ", "))
+		return nil, invalid("%q is in several runs you lead: name it by id: %s", ref, strings.Join(ids, ", "))
 	}
-	return found[0].RunId, nil
+	return found[0], nil
 }

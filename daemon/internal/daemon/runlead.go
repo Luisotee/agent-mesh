@@ -22,6 +22,7 @@ import (
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -207,31 +208,79 @@ func (d *Daemon) mayLead(r store.Reader, a *v1.Agent, run *v1.Run) error {
 		return failedPrecondition("%s runs on another host: a run is led from its own", a.Name)
 	case stopped(a):
 		return failedPrecondition("%s is stopped: resume it first", a.Name)
-	case a.RunId == run.Id:
+	}
+	if a.RunId == run.Id {
+		if own, err := ownRoot(r, run.Id); err != nil || own.Id != a.Id {
+			return failedPrecondition("%s is not the lead of %s any more", a.Name, runLabel(run))
+		}
 		return nil // its own run, handed back
+	}
+	switch {
 	case d.crossHostBarred(r, a) || d.recordingRun(r, a.RunId) || d.isSetupRun(r, a.RunId):
 		return denied("only an ordinary run's lead of this host may lead another run")
-	case d.freeAgent(a) && !d.trainingAcceptAll(r):
-		return denied("%s runs on a free model, which may lead another run only when `models.training` is `accept_all`", a.Name)
 	}
 	if _, down := stoodDown(r, a); down {
 		return failedPrecondition("%s handed its own run over: it leads no other", a.Name)
 	}
-	if !d.connectorHolder(r, a) {
-		agents, err := r.ListAgents(run.Id)
-		if err != nil {
-			return err
+	if err := d.mayRead(r, a, run); err != nil {
+		return err
+	}
+	if home, err := r.GetRun(a.RunId); err != nil || home.Status != v1.RunStatus_RUN_STATUS_OPEN {
+		return failedPrecondition("the run of %s is closed", a.Name)
+	}
+	return nil
+}
+
+// mayRead refuses a lead whose model may not get another run's work: a free one, unless the user accepts that those train on
+// what they are told, and never for a repo kept off free models.
+func (d *Daemon) mayRead(r store.Reader, a *v1.Agent, run *v1.Run) error {
+	if !d.freeAgent(a) && d.connectorHolder(r, a) {
+		return nil
+	}
+	agents, err := r.ListAgents(run.Id)
+	if err != nil {
+		return err
+	}
+	if d.freeAgent(a) {
+		if !d.trainingAcceptAll(r) {
+			return denied("%s runs on a free model, which may lead another run only when `models.training` is `accept_all`", a.Name)
 		}
+		for _, c := range agents {
+			if d.freeModelsOff(r, c.Repo) != "" {
+				return denied("%s runs on a free model, and %s works in a repo kept from those (`repos.no_free_models`)", a.Name, c.Name)
+			}
+		}
+	}
+	if !d.connectorHolder(r, a) {
 		for _, c := range agents {
 			if len(c.Connectors) > 0 && !stopped(c) {
 				return denied("%s uses the user's connected services, which %s may not", c.Name, a.Name)
 			}
 		}
 	}
-	if home, err := r.GetRun(a.RunId); err != nil || home.Status != v1.RunStatus_RUN_STATUS_OPEN {
-		return failedPrecondition("the run of %s is closed", a.Name)
-	}
 	return nil
+}
+
+// freeOffLed is why a lead keeps off free models for the runs of others it leads ("": it may): the reason stands in place of
+// a `repos.no_free_models` entry, as freeOffAgent's do.
+func (d *Daemon) freeOffLed(r store.Reader, a *v1.Agent) string {
+	if a.Kind != opencode.Kind || a.Role != v1.AgentRole_AGENT_ROLE_ROOT {
+		return ""
+	}
+	led, err := ledRuns(r, a.Id)
+	if err != nil {
+		return ledRunListed
+	}
+	for _, run := range led {
+		if !d.trainingAcceptAll(r) {
+			return ledRunListed
+		}
+		agents, err := r.ListAgents(run.Id)
+		if err != nil || slices.ContainsFunc(agents, func(c *v1.Agent) bool { return d.freeModelsOff(r, c.Repo) != "" }) {
+			return ledRunListed
+		}
+	}
+	return ""
 }
 
 // sameProject reports whether a lead works in the project of another, or in a super project that holds it.
@@ -300,8 +349,8 @@ func (d *Daemon) leadWait(r store.Reader, run *v1.Run, cur, to *v1.Agent, req *v
 // ── the move ──
 
 // moveDutiesTx gives what a lead has in a run to another agent: its children there, the mail it had not read, the plans and
-// questions that wait on it, the permission prompts held for it, the asks it made, and what it asked the user, which it
-// returns. handOver is a move between two leads that both go on: what it was told of the take-over itself stays with it. No
+// questions that wait on it, the permission prompts held for it, the asks it made, the tasks and schedules
+// that act in its name, and what it asked the user, which it returns. handOver is a move between two leads that both go on: what it was told of the take-over itself stays with it. No
 // event carries a parent: the apps list the agents again.
 func (d *Daemon) moveDutiesTx(tx *store.Tx, runID string, from, to *v1.Agent, handOver bool) ([]*v1.Message, error) {
 	agents, err := tx.ListAgents(runID)
@@ -357,6 +406,34 @@ func (d *Daemon) moveDutiesTx(tx *store.Tx, runID string, from, to *v1.Agent, ha
 			return nil, err
 		}
 	}
+	// What is still to be done in its name is the new lead's: a held task and a schedule act as who made them.
+	actor := &v1.Actor{Class: v1.ActorClass_ACTOR_CLASS_ROOT, Id: to.Id, Name: to.Name, RunId: runID}
+	held, err := tx.HeldTasks(runID)
+	if err != nil {
+		return nil, err
+	}
+	for _, h := range held {
+		if h.From.GetId() != from.Id {
+			continue
+		}
+		h.From = actor
+		if err := tx.ReassignHeldTask(h); err != nil {
+			return nil, err
+		}
+	}
+	schedules, err := tx.ListSchedules()
+	if err != nil {
+		return nil, err
+	}
+	for _, s := range schedules {
+		if s.CreatedBy.GetId() != from.Id || orDefault(s.GetTarget().GetRunId(), s.CreatedBy.GetRunId()) != runID {
+			continue
+		}
+		s.CreatedBy = actor
+		if err := tx.PutSchedule(s); err != nil {
+			return nil, err
+		}
+	}
 	asked, err := tx.Waiting(userRecipient)
 	if err != nil {
 		return nil, err
@@ -367,7 +444,7 @@ func (d *Daemon) moveDutiesTx(tx *store.Tx, runID string, from, to *v1.Agent, ha
 			continue
 		}
 		// The user's answer goes to whoever leads now, so the question is theirs.
-		m.From = &v1.Actor{Class: v1.ActorClass_ACTOR_CLASS_ROOT, Id: to.Id, Name: to.Name, RunId: runID}
+		m.From = actor
 		if err := tx.ReassignAsked(m); err != nil {
 			return nil, err
 		}
@@ -650,6 +727,9 @@ func (d *Daemon) HandOverRun(ctx context.Context, req *connect.Request[v1.HandOv
 // findLead finds a lead by its agent id, its run's id, or a name among the open runs' leads.
 func (d *Daemon) findLead(r store.Reader, ref string) (*v1.Agent, error) {
 	if a, err := r.GetAgent(ref); err == nil {
+		if a.Role != v1.AgentRole_AGENT_ROLE_ROOT {
+			return nil, failedPrecondition("%s is not a run's lead", a.Name)
+		}
 		return a, nil
 	}
 	runs, err := r.ListRuns(false)
@@ -713,7 +793,12 @@ func (d *Daemon) changeLead(ctx context.Context, c leadChange) (*connect.Respons
 	}
 	// Its own lead, given the run back, is resumed in the same write.
 	woken := func(bool) {}
-	if target.RunId == run.Id && stopped(target) {
+	own, err := ownRoot(r, run.Id)
+	if err != nil {
+		return nil, err
+	}
+	wake := target.Id == own.Id && stopped(target)
+	if wake {
 		if woken, err = d.prepareWake(ctx, target); err != nil {
 			return nil, err
 		}
@@ -740,7 +825,11 @@ func (d *Daemon) changeLead(ctx context.Context, c leadChange) (*connect.Respons
 		if from.Id == to.Id {
 			return failedPrecondition("%s already leads %s", to.Name, runLabel(cur))
 		}
-		back := to.RunId == cur.Id
+		own, err := ownRoot(tx.Reader, cur.Id)
+		if err != nil {
+			return err
+		}
+		back := to.Id == own.Id
 		if !back || !stopped(to) {
 			if err := d.mayLead(tx.Reader, to, cur); err != nil {
 				return err
@@ -779,7 +868,7 @@ func (d *Daemon) changeLead(ctx context.Context, c leadChange) (*connect.Respons
 	}
 	woken(err != nil)
 	if err != nil {
-		if target.RunId == run.Id && stopped(target) {
+		if wake {
 			d.rt.guard.release(target.Id) // the write failed, maybe after the guard passed: nothing was requested
 		}
 		return nil, err
@@ -969,6 +1058,9 @@ func (d *Daemon) leadPass(ctx context.Context) {
 			d.leadRequestDue(ctx, run, req)
 		}
 		if run.LeadId != "" {
+			if err := d.releaseUnfit(ctx, run); err != nil {
+				d.log.Warn("giving a run back whose lead may not have it", "run", run.Id, "err", err)
+			}
 			if err := d.retireStoodDown(ctx, run); err != nil {
 				d.log.Warn("retiring a lead that handed its run over", "run", run.Id, "err", err)
 			}
@@ -1111,6 +1203,12 @@ func (d *Daemon) carryLedTx(tx *store.Tx, from, to *v1.Agent) error {
 			}
 			continue
 		}
+		if err := d.mayRead(tx.Reader, to, run); err != nil {
+			if err := d.releaseTx(tx, run, from, errMessage(err)); err != nil {
+				return err
+			}
+			continue
+		}
 		if _, err := d.moveDutiesTx(tx, run.Id, from, to, false); err != nil {
 			return err
 		}
@@ -1120,6 +1218,66 @@ func (d *Daemon) carryLedTx(tx *store.Tx, from, to *v1.Agent) error {
 		}
 	}
 	return nil
+}
+
+// releaseTx gives a run back to its own lead, stopped if it is, because the one that led it may not any more. The user is told:
+// a run whose lead is stopped waits for them.
+func (d *Daemon) releaseTx(tx *store.Tx, run *v1.Run, from *v1.Agent, why string) error {
+	own, err := ownRoot(tx.Reader, run.Id)
+	if err != nil {
+		return err
+	}
+	if err := d.moveLeadTx(tx, run, from, own, "the daemon", why, nil); err != nil {
+		return err
+	}
+	tx.AfterCommit(func() {
+		if d.push == nil {
+			return
+		}
+		title := own.Name + " leads " + orDefault(run.Title, "run "+run.Id) + " again"
+		if stopped(own) {
+			title = orDefault(run.Title, "run "+run.Id) + " has no lead"
+		}
+		n := &notice.Notice{Kind: notice.Notify, Title: title,
+			Body: notice.Brief(why + ". Resume its own lead, or hand it over, in the run's menu."), AgentID: own.Id, Tab: notice.TabChat,
+			ForUser: true, Tag: "lead-change:" + run.Id}
+		// Not here: a notice is recorded in the store, whose write lock this still holds.
+		d.goBG(func() {
+			ctx, cancel := d.stopCtx()
+			defer cancel()
+			d.push.announce(ctx, &v1.Event{RunId: run.Id, AgentId: own.Id}, n)
+		})
+	})
+	return nil
+}
+
+// releaseUnfit gives back a run whose lead may not have it any more: its model or the user's rules changed. A model whose price
+// was not read yet (a daemon that just started) is not judged.
+func (d *Daemon) releaseUnfit(ctx context.Context, run *v1.Run) error {
+	if _, known := d.openCodeCosts(); !known {
+		return nil
+	}
+	unfit := func(r store.Reader, run *v1.Run) (*v1.Agent, error) {
+		lead, err := r.GetAgent(run.LeadId)
+		if run.LeadId == "" || err != nil {
+			return nil, nil
+		}
+		return lead, d.mayRead(r, lead, run)
+	}
+	if _, err := unfit(d.store.Read(ctx), run); err == nil {
+		return nil
+	}
+	return d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
+		cur, err := tx.GetRun(run.Id)
+		if err != nil || cur.LeadId == "" {
+			return err
+		}
+		lead, why := unfit(tx.Reader, cur)
+		if why == nil {
+			return nil
+		}
+		return d.releaseTx(tx, cur, lead, errMessage(why))
+	})
 }
 
 // releaseLedTx gives the runs led by agents about to be deleted back to their own leads, stopped as they are.

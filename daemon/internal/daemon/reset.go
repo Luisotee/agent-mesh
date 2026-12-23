@@ -180,6 +180,9 @@ func (d *Daemon) ResetRoot(ctx context.Context, req *connect.Request[v1.ResetRoo
 		if m.Model != "" && root.Kind == opencode.Kind && root.Repo != "" {
 			freeOff = d.freeModelsOff(r, root.Repo)
 		}
+		if freeOff == "" && m.Model != "" {
+			freeOff = d.freeOffLed(r, root)
+		}
 		return d.measureContext(ctx, root)
 	}()
 	_, err = d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceResetRootProcedure, out, func(tx *store.Tx) error {

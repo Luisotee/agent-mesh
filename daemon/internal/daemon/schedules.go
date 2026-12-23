@@ -775,6 +775,13 @@ func (d *Daemon) claimScheduleRun(ctx context.Context, s *v1.Schedule, fireKey, 
 				return skip(v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_SKIPPED, "its creator device was revoked: the schedule is off")
 			}
 		}
+		// A lead's schedule goes with the run it starts workers in (moveDutiesTx): one that no longer leads it starts none there.
+		if by := fresh.CreatedBy; IsAgent(by.GetClass()) && fresh.GetTarget().GetMode() == v1.ScheduleMode_SCHEDULE_MODE_WORKER {
+			if lead, err := d.runRoot(t.Reader, orDefault(fresh.Target.RunId, by.RunId)); err != nil || lead.Id != by.Id {
+				fresh.Enabled = false
+				return skip(v1.ScheduleRunStatus_SCHEDULE_RUN_STATUS_SKIPPED, by.Name+" does not lead the run any more: the schedule is off")
+			}
+		}
 		// The rolling-day cap.
 		if fresh.DailyLimit >= 0 {
 			n, err := t.CountScheduleStartsSince(fresh.Id, t.Now().Add(-24*time.Hour).UnixNano())

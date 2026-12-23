@@ -347,6 +347,9 @@ const privateHolderListed = "knowledge"
 // servicesListed is the same for an agent started with the user's connected services (connectors.go).
 const servicesListed = "connected services"
 
+// ledRunListed is the same for a lead that leads another's run too, whose agents and code a free model may not get (runlead.go).
+const ledRunListed = "another run"
+
 // freeOffAgent is freeOffFor for an agent that exists: its repo's listing, or, when a paid OpenCode agent read
 // the knowledge store, the knowledge reason. Only OpenCode has free models.
 func (d *Daemon) freeOffAgent(r store.Reader, a *v1.Agent) string {
@@ -361,7 +364,7 @@ func (d *Daemon) freeOffAgent(r store.Reader, a *v1.Agent) string {
 	if a.Kind == opencode.Kind && d.holdsPrivate(r, a) {
 		return privateHolderListed
 	}
-	return ""
+	return d.freeOffLed(r, a)
 }
 
 // holdsPrivate reports whether what an agent's conversation holds keeps it, and a plan it wrote, off free models.
@@ -382,6 +385,9 @@ func freeCause(repo, listed string) string {
 	if listed == servicesListed {
 		return "the agent gets the user's connected services (their mail, calendar or files), which a free model may keep or train on: it may have them when `models.training` is `accept_all`"
 	}
+	if listed == ledRunListed {
+		return "it leads another run too, and a free model, which may keep or train on prompts, may not get that run's work"
+	}
 	if listed == privateHolderListed {
 		return repo + " read the user's knowledge (a note about their servers, a host's details, a stored secret or key), and what a paid model read must not reach a free model, which may keep or train on prompts"
 	}
@@ -392,6 +398,9 @@ func freeCause(repo, listed string) string {
 func freeLift(listed string) string {
 	if listed == servicesListed {
 		return "set `models.training` to `accept_all` if you accept that"
+	}
+	if listed == ledRunListed {
+		return "give that run back first (`mesh hand-over --run-id <run> --back`)"
 	}
 	if listed == privateHolderListed {
 		return "start a new agent on that model (this one keeps its conversation, so it stays on a paid model)"
