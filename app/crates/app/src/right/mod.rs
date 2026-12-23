@@ -88,8 +88,8 @@ pub struct Side {
     /// The file whose diff shows.
     file: Option<String>,
     diff: Option<changes::FileDiff>,
-    /// The worktrees were read once.
-    read: bool,
+    /// Set once the worktrees were read: why one couldn't be, or nothing.
+    read: Option<String>,
     reading: Task<()>,
 }
 
@@ -173,7 +173,7 @@ impl Shell {
                     changes: HashMap::new(),
                     file: None,
                     diff: None,
-                    read: false,
+                    read: None,
                     reading: read,
                 });
                 cx.notify();

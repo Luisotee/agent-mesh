@@ -77,8 +77,9 @@ impl Shell {
             loop {
                 let Ok(ids) = this.update(cx, |this, _| this.worktrees().iter().map(|a| a.id.clone()).collect::<Vec<_>>()) else { break };
                 let asked: Vec<_> = ids.into_iter().map(|id| (id.clone(), api.get_agent_changes(GetAgentChangesRequest { agent: id, with_ignored: false }))).collect();
+                let mut failed = String::new();
                 for (id, call) in asked {
-                    let answer = call.await;
+                    let answer = call.await.map_err(|e| failed = kit::reason(&e.message));
                     let kept = this.update(cx, |this, cx| {
                         if let (Some(side), Ok(answer)) = (&mut this.side, answer) {
                             side.changes.insert(id, answer);
@@ -91,7 +92,7 @@ impl Shell {
                 }
                 let Ok(picked) = this.update(cx, |this, cx| {
                     if let Some(side) = &mut this.side {
-                        side.read = true;
+                        side.read = Some(failed);
                         cx.notify();
                     }
                     this.changes_picked().map(|p| (p.agent.id.clone(), p.file.path.clone()))
@@ -167,8 +168,11 @@ impl Shell {
         let rail = Rail::of(cx);
         let tone = self.tone();
         let Some(Picked { agents, agent, file }) = self.changes_picked() else {
-            let read = self.side.as_ref().is_some_and(|s| s.read);
-            let words = if read { "No worker has changes" } else { "Reading the worktrees…" };
+            let words = match self.side.as_ref().and_then(|s| s.read.as_deref()) {
+                None => "Reading the worktrees…".to_owned(),
+                Some("") => "No worker has changes".to_owned(),
+                Some(failed) => failed.to_owned(),
+            };
             return v_flex().gap(px(16.)).child(super::head("Changes", "")).child(super::nothing(words, cx)).into_any_element();
         };
         let Some(side) = &self.side else { return div().into_any_element() };
