@@ -13,19 +13,22 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::assets::{CROWN_PATH, mark_path};
-use crate::theme::Rail;
+use crate::theme::{self, Rail};
+
+/// How often a second the turning rings move.
+const RING_FPS: f32 = 15.;
 
 pub fn icon(name: IconName, size: f32) -> Icon {
     Icon::new(name).size(px(size)).flex_none()
 }
 
 pub fn crown(size: f32) -> Svg {
-    svg().path(CROWN_PATH).size(px(size)).flex_none().text_color(white())
+    svg().path(CROWN_PATH).size(px(size)).flex_none().text_color(theme::drawn())
 }
 
 /// The colour of a vendor's mark and rings.
 pub fn vendor_color(vendor: &str) -> Hsla {
-    match vendor {
+    let color: Hsla = match vendor {
         "claude" => rgb(0xd97757).into(),
         "gemini" => rgb(0xa58be0).into(),
         "deepseek" => rgb(0x6b84ff).into(),
@@ -35,8 +38,9 @@ pub fn vendor_color(vendor: &str) -> Hsla {
         "nvidia" => rgb(0x75b800).into(),
         "stepfun" => rgb(0x8988ed).into(),
         "local" => rgb(0x8be9fd).into(),
-        _ => rgb(0xfbf9ff).into(),
-    }
+        _ => return theme::drawn(),
+    };
+    theme::readable(color)
 }
 
 /// The mark of a model's vendor, or a ring for one without (OpenAI has none in the set).
@@ -104,19 +108,51 @@ pub fn ring(size: f32, used: f32, color: Hsla, track: Hsla) -> impl IntoElement 
     .flex_none()
 }
 
-/// The ring that turns round a working agent. Animates only while it is drawn.
-pub fn spinner(id: impl Into<ElementId>, size: f32, color: Hsla) -> impl IntoElement {
-    div().absolute().top_0().left_0().size(px(size)).with_animation(id, Animation::new(Duration::from_millis(1600)).repeat(), move |el, turn| {
-        el.child(
-            canvas(
-                |_, _, _| (),
-                move |bounds, _, window, _| {
-                    arc(window, bounds.center(), px(size / 2. - 1.4), px(2.4), turn, 0.3, color);
-                },
-            )
-            .size_full(),
-        )
-    })
+/// Set while the window has not been the active one for a while: the rings then stand still.
+struct Still(bool);
+
+impl Global for Still {}
+
+fn still(cx: &App) -> bool {
+    cx.try_global::<Still>().is_some_and(|s| s.0)
+}
+
+pub fn set_still(on: bool, cx: &mut App) {
+    if still(cx) != on {
+        cx.set_global(Still(on));
+        cx.refresh_windows();
+    }
+}
+
+/// The ring that turns round a working agent or project. The GPU turns the drawn arc, so a turn renders no view again; all
+/// rings share the window's one clock, at a rate low enough to cost little, and one scrolled out of sight asks for no frame.
+#[derive(IntoElement)]
+pub struct Spinner {
+    size: f32,
+    color: Hsla,
+}
+
+pub fn spinner(size: f32, color: Hsla) -> Spinner {
+    Spinner { size, color }
+}
+
+impl RenderOnce for Spinner {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let (size, centre) = (self.size, self.size / 2.);
+        let radius = centre - 1.4;
+        let top = centre - radius;
+        // Three tenths of a turn from twelve o'clock.
+        let (sin, cos) = (0.3 * TAU).sin_cos();
+        let (x, y) = (centre + radius * sin, centre - radius * cos);
+        let arc = format!(
+            r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}"><path fill="none" stroke="black" stroke-width="2.4" d="M {centre} {top} A {radius} {radius} 0 0 1 {x} {y}"/></svg>"#
+        );
+        let ring = svg().data(arc.as_bytes()).size(px(size)).flex_none().text_color(self.color);
+        if still(cx) {
+            return ring;
+        }
+        ring.with_timed_transformation(TimedTransformation::rotation(Duration::from_millis(1800), Transformation::default()).with_max_fps(RING_FPS))
+    }
 }
 
 /// A button that draws only what it is given: a row, a tile or a chip of the design, reached by
@@ -135,80 +171,20 @@ pub fn plain(id: impl Into<ElementId>, radius: f32, fill: Option<Hsla>, cx: &App
         .rounded(px(radius))
 }
 
-/// The same turn round a square tile.
-pub fn square_spinner(id: impl Into<ElementId>, size: f32, color: Hsla) -> impl IntoElement {
-    div().size(px(size)).with_animation(id, Animation::new(Duration::from_millis(1600)).repeat(), move |el, turn| {
-        el.child(
-            canvas(
-                |_, _, _| (),
-                move |bounds, _, window, _| {
-                    rounded_arc(window, bounds, px(18.), px(2.4), turn, 0.22, color);
-                },
-            )
-            .size_full(),
-        )
-    })
-}
-
-/// Strokes a part of a rounded square's outline, `from` and `sweep` in turns round it.
-fn rounded_arc(window: &mut Window, bounds: Bounds<Pixels>, radius: Pixels, width: Pixels, from: f32, sweep: f32, color: Hsla) {
-    let inset = width / 2. + px(0.5);
-    let (left, top) = (bounds.left() + inset, bounds.top() + inset);
-    let (w, h) = (bounds.size.width - inset * 2., bounds.size.height - inset * 2.);
-    let r = radius.min(w / 2.).min(h / 2.);
-    // The outline as points, clockwise from the middle of the top edge.
-    let mut outline = Vec::new();
-    let corners = [(left + w - r, top + r, -0.25_f32), (left + w - r, top + h - r, 0.), (left + r, top + h - r, 0.25), (left + r, top + r, 0.5)];
-    outline.push(point(left + w / 2., top));
-    for (cx, cy, start) in corners {
-        for step in 0..=6 {
-            let angle = (start + 0.25 * step as f32 / 6.) * TAU;
-            outline.push(point(cx + r * angle.cos(), cy + r * angle.sin()));
-        }
-    }
-    outline.push(point(left + w / 2., top));
-    let lengths: Vec<f32> = outline
-        .windows(2)
-        .map(|p| {
-            let d = p[1] - p[0];
-            f32::from(d.x).hypot(f32::from(d.y))
-        })
-        .collect();
-    let total: f32 = lengths.iter().sum();
-    let at = |mut distance: f32| {
-        distance %= total;
-        for (i, len) in lengths.iter().enumerate() {
-            if distance <= *len && *len > 0. {
-                let t = distance / len;
-                return outline[i] + (outline[i + 1] - outline[i]) * t;
-            }
-            distance -= len;
-        }
-        outline[0]
-    };
-    let mut path = PathBuilder::stroke(width);
-    path.move_to(at(from * total));
-    for step in 1..=24 {
-        path.line_to(at((from + sweep * step as f32 / 24.) * total));
-    }
-    if let Ok(path) = path.build() {
-        window.paint_path(path, color);
-    }
-}
-
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Badge {
     None,
     Need,
     Done,
     Pause,
+    /// Goes on by itself later.
+    Later,
     Idle,
 }
 
 /// A lead (crowned, on its project's colour) or an agent of its team (a quiet disc).
 #[derive(IntoElement)]
 pub struct Avatar {
-    id: ElementId,
     size: f32,
     glyph: IconName,
     fill: Hsla,
@@ -219,8 +195,8 @@ pub struct Avatar {
 }
 
 impl Avatar {
-    pub fn new(id: impl Into<ElementId>, size: f32, glyph: IconName, fill: Hsla, ink: Hsla) -> Self {
-        Self { id: id.into(), size, glyph, fill, ink, badge: Badge::None, working: false, lead: false }
+    pub fn new(size: f32, glyph: IconName, fill: Hsla, ink: Hsla) -> Self {
+        Self { size, glyph, fill, ink, badge: Badge::None, working: false, lead: false }
     }
 
     pub fn badge(mut self, badge: Badge) -> Self {
@@ -263,7 +239,7 @@ impl RenderOnce for Avatar {
                     .justify_center()
                     .child(icon(self.glyph, (size * 0.4).round()).text_color(self.ink)),
             )
-            .when(self.working, |el| el.child(spinner(self.id.clone(), size, white())))
+            .when(self.working, |el| el.child(div().absolute().top_0().left_0().child(spinner(size, theme::drawn()))))
             .when(self.badge == Badge::Need, |el| {
                 el.child(div().absolute().top_0().left_0().size(px(size)).rounded_full().border_2().border_color(rail.need.opacity(0.35))).child(badge_dot(
                     rail.need,
@@ -272,6 +248,7 @@ impl RenderOnce for Avatar {
             })
             .when(self.badge == Badge::Done, |el| el.child(badge_dot(rail.done, icon(IconName::Check, (badge * 0.68).round()).text_color(rail.ondone).into_any_element())))
             .when(self.badge == Badge::Pause, |el| el.child(badge_dot(rail.pause, icon(IconName::Pause, (badge * 0.6).round()).text_color(rail.bg).into_any_element())))
+            .when(self.badge == Badge::Later, |el| el.child(badge_dot(rail.muted, icon(IconName::Clock, (badge * 0.68).round()).text_color(rail.bg).into_any_element())))
             .when(self.badge == Badge::Idle, |el| {
                 el.child(div().absolute().top_0().left_0().size(px(size)).rounded_full().border_2().border_dashed().border_color(rail.fg.opacity(0.55)))
                     .child(badge_dot(rail.fg, icon(IconName::Moon, (badge * 0.68).round()).text_color(rail.bg).into_any_element()))
@@ -284,7 +261,8 @@ impl RenderOnce for Avatar {
 }
 
 /// A project: a rounded square in its colour, with how many of its leads wait for the user.
-pub fn tile(size: f32, glyph: IconName, color: Hsla, need: usize, resting: bool, cx: &App) -> Div {
+/// `state` is what its corner says when nothing needs the user: idle ([`Badge::Idle`]) or waiting for a time ([`Badge::Later`]).
+pub fn tile(size: f32, glyph: IconName, color: Hsla, need: usize, state: Badge, cx: &App) -> Div {
     let rail = Rail::of(cx);
     let badge = (size * 0.4).round().max(17.);
     let out = px(-(badge * 0.38).round());
@@ -302,7 +280,8 @@ pub fn tile(size: f32, glyph: IconName, color: Hsla, need: usize, resting: bool,
         .when(need > 0, |el| {
             el.child(corner().bg(rail.need).text_color(rail.onneed).text_size(px((badge * 0.66).round())).font_weight(FontWeight::EXTRA_BOLD).line_height(px(badge)).child(need.to_string()))
         })
-        .when(need == 0 && resting, |el| el.child(corner().bg(rail.fg).child(icon(IconName::Moon, (badge * 0.66).round()).text_color(rail.bg))))
+        .when(need == 0 && state == Badge::Idle, |el| el.child(corner().bg(rail.fg).child(icon(IconName::Moon, (badge * 0.66).round()).text_color(rail.bg))))
+        .when(need == 0 && state == Badge::Later, |el| el.child(corner().bg(rail.muted).child(icon(IconName::Clock, (badge * 0.66).round()).text_color(rail.bg))))
 }
 
 /// Markdown an agent or the user wrote. Its links open only as web links: never a file or an app's own scheme.

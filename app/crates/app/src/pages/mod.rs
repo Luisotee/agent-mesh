@@ -10,6 +10,7 @@ mod hosts;
 pub mod kit;
 mod knowledge;
 mod lead;
+pub(crate) use lead::{hand_over, retire};
 mod plugins;
 mod project_settings;
 mod pull_requests;
@@ -166,6 +167,8 @@ pub struct Ctx {
     /// The open project's [`crate::look::Entry::key`], and the open run.
     pub project: Option<String>,
     pub run: Option<String>,
+    /// The part of the screen to open on.
+    pub section: Option<String>,
     pub shell: WeakEntity<Shell>,
 }
 
@@ -244,10 +247,4 @@ fn offline(ctx: &Ctx, host: Host, why: String, cx: &App) -> AnyElement {
     empty(IconName::Unplug, format!("Can't reach {}: {why}", host.info().name), cx)
         .child(h_flex().gap(px(8.)).child(kit::button("retry", "Retry", None, cx).on_click(move |_, _, _| host.retry())).children(check))
         .into_any_element()
-}
-
-/// The body of a screen still to be written.
-fn placeholder(screen: Screen, ctx: &Ctx, cx: &App) -> AnyElement {
-    let body = unavailable(ctx, cx).unwrap_or_else(|| empty(screen.icon(), "Not built yet", cx).into_any_element());
-    page(screen, [], body, cx)
 }

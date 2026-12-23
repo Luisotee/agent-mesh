@@ -2,6 +2,7 @@
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{TitleBar, h_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::pages::Screen;
@@ -15,6 +16,7 @@ const TOOLS: [Screen; 4] = [Screen::Recording, Screen::Activity, Screen::Hosts, 
 impl Shell {
     pub(crate) fn render_top_bar(&self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let rail = Rail::of(cx);
+        let waiting = self.entries().iter().map(|e| e.needs).sum::<usize>();
         TitleBar::new().h(px(50.)).pl(px(16.)).border_b_0().child(
             h_flex()
                 .size_full()
@@ -41,6 +43,7 @@ impl Shell {
                         .size(px(34.))
                         .on_click(cx.listener(move |this, _, window, cx| this.open_screen(screen, window, cx)))
                         .child(parts::icon(screen.icon(), 18.).text_color(if on { rail.fg } else { rail.muted }))
+                        .when(screen == Screen::Activity && waiting > 0, |b| b.child(div().absolute().top(px(3.)).right(px(3.)).size(px(8.)).rounded_full().bg(rail.need)))
                 })),
         )
     }

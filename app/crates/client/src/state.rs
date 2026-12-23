@@ -330,14 +330,16 @@ impl HostState {
             }),
             // A later notice with the same tag replaces the earlier one.
             Payload::UserNotice(p) => {
-                let list = Arc::make_mut(&mut self.activity);
                 if !p.tag.is_empty() {
-                    list.retain(|a| a.notice.tag != p.tag);
+                    Arc::make_mut(&mut self.activity).retain(|a| a.notice.tag != p.tag);
                 }
-                list.push_back(Activity { seq: e.seq, at: e.time, notice: p.clone() });
-                if list.len() > MAX_ACTIVITY {
-                    list.pop_front();
-                }
+                self.add_activity(e.seq, e.time, p.clone());
+            }
+            // Nothing waits on a refusal, so it is only a line of what happened.
+            Payload::PermissionChanged(p) if p.state == "refused" => {
+                let notice =
+                    UserNotice { kind: p.state.clone(), title: format!("{} was refused {}", p.agent_name, p.tool), body: p.summary.clone(), agent_id: e.agent_id.clone(), ..Default::default() };
+                self.add_activity(e.seq, e.time, notice);
             }
             Payload::SettingChanged(p) => edit(&mut self.settings, &p.key, |s| {
                 // The event carries the effective value now; a reset means the default applies again.
@@ -397,6 +399,14 @@ impl HostState {
                 }
             }
             _ => {}
+        }
+    }
+
+    fn add_activity(&mut self, seq: i64, at: Option<Timestamp>, notice: UserNotice) {
+        let list = Arc::make_mut(&mut self.activity);
+        list.push_back(Activity { seq, at, notice });
+        if list.len() > MAX_ACTIVITY {
+            list.pop_front();
         }
     }
 

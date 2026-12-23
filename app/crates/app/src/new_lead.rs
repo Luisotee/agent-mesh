@@ -123,7 +123,9 @@ impl Shell {
                                 this.nav.host = Some(chip_host.clone());
                                 cx.notify();
                             }))
-                            .child(h_flex().gap(px(8.)).items_center().px(px(12.)).py(px(6.)).child(parts::tile(20., look::project_icon(&chip_name), color, 0, false, cx)).child(chip_name))
+                            .child(
+                                h_flex().gap(px(8.)).items_center().px(px(12.)).py(px(6.)).child(parts::tile(20., look::project_icon(&chip_name), color, 0, parts::Badge::None, cx)).child(chip_name),
+                            )
                     })))
                     .child(self.with_composer_keys(None, &input, frame(cx), [text, row.into_any_element()], window, cx)),
             )

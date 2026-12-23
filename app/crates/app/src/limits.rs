@@ -1,12 +1,17 @@
 //! The limits of every account: rings in the title bar, and the table behind them.
 
-use agent_mesh_client::models::Vendor;
-use agent_mesh_client::usage::{Hold, Quota, Span, Tone as Level, Window as Limit};
+use std::sync::Arc;
+
+use agent_mesh_client::models::{Vendor, account_name, cli_name};
+use agent_mesh_client::proto::ListModelChoicesRequest;
+use agent_mesh_client::usage::{Hold, Quota, Span, Usage, Window as Limit, held_lines};
+use agent_mesh_client::words::short_time;
 use gpui_kit::component::popover::Popover;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use crate::look;
 use crate::parts;
 use crate::shell::Shell;
 use crate::theme::Rail;
@@ -26,12 +31,16 @@ fn mark(vendor: Vendor) -> &'static str {
     }
 }
 
+/// Red when used up, the warning colour from 90 % or a line of the host's, else the vendor's own.
 fn color(limit: &Limit, vendor: Vendor, rail: &Rail) -> Hsla {
-    match limit.tone() {
-        Level::Fine => parts::vendor_color(mark(vendor)),
-        Level::Ahead => rail.need,
-        Level::Stop => rail.del,
+    match warning(limit, rail) {
+        Some(colour) => colour,
+        None => parts::vendor_color(mark(vendor)),
     }
+}
+
+fn warning(limit: &Limit, rail: &Rail) -> Option<Hsla> {
+    if limit.used >= 100. { Some(rail.del) } else { (limit.used >= 90. || limit.at_reserve || limit.reviews_only).then_some(rail.need) }
 }
 
 /// The span's short name beside a figure.
@@ -46,13 +55,13 @@ fn short(span: Span) -> &'static str {
 
 fn summary(q: &Quota, rail: &Rail) -> Div {
     let rings = q.bars().into_iter().map(|w| ((w.used / 100.) as f32, color(w, q.vendor, rail))).collect();
-    let worst = q.worst().map(|w| format!("{} {:.0}%", short(w.span), w.used));
+    let worst = q.worst().map(|w| (format!("{} {:.0}%", short(w.span), w.used), warning(w, rail).unwrap_or(rail.muted)));
     h_flex().gap(px(7.)).items_center().px(px(8.)).child(parts::usage_rings(28., rings, rail.track)).child(
         v_flex()
             .items_start()
             .line_height(px(14.))
             .child(div().text_size(px(12.5)).font_weight(FontWeight::BOLD).child(q.name.clone()))
-            .children(worst.map(|w| div().text_size(px(11.5)).text_color(rail.muted).child(w))),
+            .children(worst.map(|(text, colour)| div().text_size(px(11.5)).text_color(colour).child(text))),
     )
 }
 
@@ -64,8 +73,14 @@ impl Shell {
         };
         let spoken: Vec<String> = usage.quotas.iter().filter_map(|q| q.worst().map(|w| format!("{} {:.0}%", q.name, w.used))).collect();
         let me = cx.entity();
+        let opened = me.clone();
         Popover::new("limits")
             .anchor(Anchor::TopCenter)
+            .on_open_change(move |open, _, cx| {
+                if *open {
+                    opened.update(cx, Shell::read_limits);
+                }
+            })
             .trigger(
                 parts::plain("limits-button", 12., None, cx)
                     .accessibility_label(SharedString::from(format!("Limits: {}", spoken.join(", "))))
@@ -73,6 +88,25 @@ impl Shell {
             )
             .content(move |_, _, cx| limits_table(&me, cx))
             .into_any_element()
+    }
+
+    /// What the opened table shows, read now rather than at the next minute: the usage with its holds, and which models each
+    /// CLI lists, to tell an account held as a whole from one with some models held.
+    fn read_limits(&mut self, cx: &mut Context<Self>) {
+        let Some(slot) = self.slot() else { return };
+        let usage = slot.host.load_usage(false);
+        let lists = slot.host.api().list_model_choices(ListModelChoicesRequest { role: "lead".to_owned(), ..Default::default() });
+        cx.spawn(async move |this, cx| {
+            // A failed read leaves the last one on screen.
+            let _ = usage.await;
+            if let Ok(r) = lists.await {
+                let _ = this.update(cx, |this, cx| {
+                    this.held_lists = Arc::new(r.clis);
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
     }
 
     fn lift(&mut self, hold: &Hold, window: &mut Window, cx: &mut Context<Self>) {
@@ -115,30 +149,44 @@ fn limits_table(me: &Entity<Shell>, cx: &mut App) -> AnyElement {
                 )
                 .children(SPANS.map(|(span, _)| {
                     cell().children(bars.iter().find(|w| w.span == span).map(|w| {
+                        // The CLI's own words ("1h") where it gives no time.
+                        let resets = w.resets_at.map_or_else(|| w.resets.clone(), short_time);
                         h_flex().gap(px(6.)).items_center().child(parts::ring(20., (w.used / 100.) as f32, color(w, q.vendor, &rail), rail.track)).child(
                             v_flex()
-                                .child(div().text_size(px(13.)).child(format!("{:.0}%", w.used)))
-                                .when(!w.resets.is_empty(), |el| el.child(div().text_size(px(11.)).text_color(rail.muted).child(w.resets.clone()))),
+                                .child(div().text_size(px(13.)).text_color(warning(w, &rail).unwrap_or(rail.fg)).child(format!("{:.0}%", w.used)))
+                                .when(!resets.is_empty(), |el| el.child(div().text_size(px(11.)).text_color(rail.muted).whitespace_nowrap().child(resets))),
                         )
                     }))
                 }))
         }))
-        .when(!usage.holds.is_empty(), |el| {
-            el.child(div().pt(px(6.)).border_t_1().border_color(rail.line).text_size(px(12.5)).font_weight(FontWeight::BOLD).child(format!("{} held at a limit", usage.holds.len()))).children(
-                usage.holds.iter().enumerate().map(|(i, hold)| {
-                    let (me, held) = (me.clone(), hold.clone());
-                    h_flex()
-                        .gap(px(8.))
-                        .items_center()
-                        .child(v_flex().flex_1().min_w_0().child(div().text_size(px(13.)).child(hold.label.clone())).child(div().text_size(px(11.5)).text_color(rail.muted).child(hold.about.clone())))
-                        .child(
-                            parts::plain(SharedString::from(format!("lift-{i}")), 8., Some(rail.soft), cx)
-                                .accessibility_label(SharedString::from(format!("Lift {}", hold.label)))
-                                .on_click(move |_, window, cx| me.update(cx, |this, cx| this.lift(&held, window, cx)))
-                                .child(div().px(px(12.)).py(px(5.)).text_size(px(13.)).child("Lift")),
-                        )
-                }),
-            )
-        })
+        .when(!usage.holds.is_empty(), |el| el.child(held(me, &usage, &rail, cx)))
         .into_any_element()
+}
+
+/// The models held at a limit: a line each, or one for an account held as a whole.
+fn held(me: &Entity<Shell>, usage: &Usage, rail: &Rail, cx: &App) -> Div {
+    let state = me.read(cx).state();
+    let listed = me.read(cx).held_lists.clone();
+    let lines = held_lines(&usage.holds, &listed, |kind, model| look::model_name(state, kind, model));
+    let rows = lines.into_iter().enumerate().map(|(i, line)| {
+        let account = if line.account.is_empty() || line.account == "default" { String::new() } else { account_name(&state.accounts, &line.kind, &line.account) };
+        let who = if account.is_empty() { cli_name(&line.kind).to_owned() } else { format!("{} ({account})", cli_name(&line.kind)) };
+        let what = match (line.model.is_empty(), account.is_empty()) {
+            (true, _) => format!("{who}: every model"),
+            (false, true) => line.model.clone(),
+            (false, false) => format!("{} ({account})", line.model),
+        };
+        let text = line.until.map_or_else(|| what.clone(), |until| format!("{what}, until {}", short_time(until)));
+        let about = SharedString::from(line.lifts.iter().map(|h| h.about.as_str()).filter(|a| !a.is_empty()).collect::<Vec<_>>().join("\n"));
+        let me = me.clone();
+        let lifts = line.lifts;
+        h_flex().gap(px(8.)).items_center().child(parts::vendor_mark(mark(line.vendor), 13.)).child(div().flex_1().min_w_0().text_size(px(13.)).child(text)).child(
+            parts::plain(SharedString::from(format!("lift-{i}")), 8., Some(rail.soft), cx)
+                .accessibility_label(SharedString::from(format!("Lift {what}")))
+                .when(!about.is_empty(), |el| el.tooltip(about.clone()))
+                .on_click(move |_, window, cx| me.update(cx, |this, cx| lifts.iter().for_each(|hold| this.lift(hold, window, cx))))
+                .child(div().px(px(12.)).py(px(5.)).text_size(px(13.)).child("Lift")),
+        )
+    });
+    v_flex().gap(px(8.)).pt(px(8.)).border_t_1().border_color(rail.line).child(div().text_size(px(12.5)).font_weight(FontWeight::BOLD).child("Held at a limit")).children(rows)
 }

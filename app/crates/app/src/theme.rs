@@ -1,11 +1,13 @@
 //! The "Rail" palette. Components read `cx.theme()`; what gpui-component has no token for (the
 //! project colours, "needs you", "done") is in [`Rail`].
 
+use std::cell::Cell;
 use std::time::Duration;
 
 use gpui_kit::component::input::CursorBlink;
 use gpui_kit::component::{Theme, ThemeMode};
 use gpui_kit::{App, Global, Hsla, SharedString, hsla, px, rgb, rgba};
+use serde_json::{Map, Value};
 
 pub const FONT: &str = "Onest";
 pub const MONO: &str = "JetBrains Mono";
@@ -61,15 +63,152 @@ fn white(alpha: f32) -> Hsla {
 /// picked from its key, never from its place in a list.
 const TONES: [(u32, u32); 6] = [(0xb99bff, 0x2e2650), (0xff86c3, 0x44203a), (0x6fd3ff, 0x15394d), (0x54dcc4, 0x113d3a), (0xb9d96a, 0x323d1a), (0x8fa8ff, 0x252e61)];
 
-pub fn tone(key: &str) -> Tone {
+pub const COLOURS: usize = TONES.len();
+
+/// The colour a project takes when no other holds it.
+pub fn preferred(key: &str) -> usize {
     let hash = key.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
-    let (color, tint) = TONES[(hash % TONES.len() as u64) as usize];
-    Tone { color: hex(color), tint: hex(tint) }
+    (hash % TONES.len() as u64) as usize
+}
+
+pub fn tone(at: usize) -> Tone {
+    let at = at % TONES.len();
+    match THEMED.get() {
+        Some(theme) => tinted(theme.hues[at]),
+        None => Tone { color: hex(TONES[at].0), tint: hex(TONES[at].1) },
+    }
 }
 
 /// The colour of a project with nothing running.
 pub fn quiet_tone() -> Tone {
-    Tone { color: hex(0xaaa5b8), tint: hex(0x26242c) }
+    match THEMED.get() {
+        Some(theme) => tinted(theme.quiet),
+        None => Tone { color: hex(0xaaa5b8), tint: hex(0x26242c) },
+    }
+}
+
+fn tinted(color: u32) -> Tone {
+    Tone { color: hex(color), tint: hex(color).opacity(0.14) }
+}
+
+// ── the shared themes ───────────────────────────────────────────────────────────────────────────────────────────────
+
+/// The design's own look: what the app wears until the host's `app.theme` is set.
+pub const RAIL: &str = "Rail";
+
+/// The themes the desktop and Android apps read too.
+const SHARED: [&str; 6] = [
+    include_str!("../../../../shared/themes/alucard.json"),
+    include_str!("../../../../shared/themes/catppuccin-latte.json"),
+    include_str!("../../../../shared/themes/catppuccin-mocha.json"),
+    include_str!("../../../../shared/themes/dracula.json"),
+    include_str!("../../../../shared/themes/nord.json"),
+    include_str!("../../../../shared/themes/tokyo-night.json"),
+];
+
+pub struct Shared {
+    pub name: String,
+    dark: bool,
+    tokens: Map<String, Value>,
+    terminal: Map<String, Value>,
+}
+
+fn read(json: &str) -> Option<Shared> {
+    let theme: Value = serde_json::from_str(json).ok()?;
+    Some(Shared {
+        name: theme.get("name")?.as_str()?.to_owned(),
+        dark: theme.get("dark")?.as_bool()?,
+        tokens: theme.get("tokens")?.as_object()?.clone(),
+        terminal: theme.get("terminal")?.as_object()?.clone(),
+    })
+}
+
+/// What of a theme is not on [`Rail`].
+#[derive(Clone, Copy)]
+struct Themed {
+    dark: bool,
+    fg: u32,
+    hues: [u32; 6],
+    quiet: u32,
+    terminal: (u32, u32),
+}
+
+thread_local! {
+    // The window's thread alone draws, so these need no lock.
+    static THEMED: Cell<Option<Themed>> = const { Cell::new(None) };
+}
+
+pub fn shared() -> Vec<Shared> {
+    SHARED.iter().filter_map(|json| read(json)).collect()
+}
+
+fn number(colors: &Map<String, Value>, key: &str) -> u32 {
+    colors.get(key).and_then(Value::as_str).and_then(|c| u32::from_str_radix(c.trim_start_matches('#').get(..6)?, 16).ok()).unwrap_or(0x80_8080)
+}
+
+impl Shared {
+    pub fn color(&self, key: &str) -> Hsla {
+        hex(number(&self.tokens, key))
+    }
+
+    fn rail(&self) -> Rail {
+        let c = |key| self.color(key);
+        let fg = c("foreground");
+        Rail {
+            ink: c("primary-foreground"),
+            bg: c("background"),
+            line: c("border"),
+            fg,
+            muted: c("muted-foreground"),
+            soft: fg.opacity(0.09),
+            hover: fg.opacity(0.15),
+            sel: c("secondary"),
+            track: fg.opacity(0.17),
+            field: c("card"),
+            fieldline: c("input"),
+            pop: c("popover"),
+            accent: c("primary"),
+            mine: c("accent"),
+            need: c("state-needs"),
+            onneed: c("background"),
+            needtx: c("state-needs"),
+            needbg: c("card"),
+            done: c("state-done"),
+            ondone: c("background"),
+            pause: c("state-idle"),
+            del: c("destructive"),
+            term: hex(number(&self.terminal, "background")),
+            agent: fg.opacity(0.15),
+        }
+    }
+
+    fn themed(&self) -> Themed {
+        Themed {
+            dark: self.dark,
+            fg: number(&self.tokens, "foreground"),
+            hues: [1, 2, 3, 4, 5, 6].map(|n| number(&self.tokens, &format!("hue-{n}"))),
+            quiet: number(&self.tokens, "muted-foreground"),
+            terminal: (number(&self.terminal, "background"), number(&self.terminal, "foreground")),
+        }
+    }
+}
+
+/// The colour of what is drawn straight on the background (the crown, a spinner).
+pub fn drawn() -> Hsla {
+    hex(THEMED.get().map_or(0xfbf9ff, |t| t.fg))
+}
+
+/// A fixed colour (a vendor's), darkened enough to show on a light theme.
+pub fn readable(mut color: Hsla) -> Hsla {
+    if THEMED.get().is_some_and(|t| !t.dark) {
+        color.l = color.l.min(0.45);
+    }
+    color
+}
+
+/// The terminal's background and text.
+pub fn terminal_colors() -> (u32, u32) {
+    THEMED.get().map_or((0x131217, 0xe6e2ee), |t| t.terminal)
 }
 
 impl Rail {
@@ -107,11 +246,24 @@ impl Rail {
     }
 }
 
-/// Puts the palette on the component theme. Call after `gpui_kit::init`.
-pub fn apply(cx: &mut App) {
-    let rail = Rail::dark();
+/// What the window wears now.
+struct Worn(String);
+
+impl Global for Worn {}
+
+/// Puts the theme named (a shared one; else the design's own) on the window. Call after `gpui_kit::init`; cheap when
+/// nothing changes.
+pub fn apply(name: &str, cx: &mut App) {
+    if cx.try_global::<Worn>().is_some_and(|w| w.0 == name) {
+        return;
+    }
+    cx.set_global(Worn(name.to_owned()));
+    let theme = shared().into_iter().find(|t| t.name == name);
+    THEMED.set(theme.as_ref().map(Shared::themed));
+    let dark = theme.as_ref().is_none_or(|t| t.dark);
+    let rail = theme.as_ref().map_or_else(Rail::dark, Shared::rail);
     cx.set_global(rail);
-    Theme::change(ThemeMode::Dark, None, cx);
+    Theme::change(if dark { ThemeMode::Dark } else { ThemeMode::Light }, None, cx);
     Theme::update(cx, |theme| {
         theme.font_family = SharedString::from(FONT);
         theme.mono_font_family = SharedString::from(MONO);
@@ -164,4 +316,5 @@ pub fn apply(cx: &mut App) {
         c.overlay = hsla(0., 0., 0., 0.5);
         c.link = rail.fg;
     });
+    cx.refresh_windows();
 }

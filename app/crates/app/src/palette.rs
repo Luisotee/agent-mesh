@@ -1,25 +1,192 @@
 //! The command palette (go to a project or lead, or run an action) and the window's shortcuts.
 
+use agent_mesh_client::proto::InterruptAgentRequest;
+use gpui_kit::assets::IconName;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::command::{Command, CommandGroup, CommandItem, CommandState};
+use gpui_kit::component::h_flex;
+use gpui_kit::component::input::TextareaState;
 use gpui_kit::*;
 
+use crate::look;
 use crate::pages::Screen;
+use crate::parts;
 use crate::shell::{Page, Shell};
 
-actions!(agent_mesh, [OpenPalette, ToggleTerminal, NewLead, OpenOperator, OpenSettings, Project1, Project2, Project3, Project4, Project5, Project6, Project7, Project8, Project9]);
+actions!(agent_mesh, [OpenOperator]);
+
+/// The focus of a screen recording a shortcut: the keys are its own while it has it.
+pub struct Recorder(pub Option<FocusHandle>);
+
+impl Global for Recorder {}
 
 pub fn bind_keys(cx: &mut App) {
-    // Cmd on macOS, Ctrl elsewhere.
-    macro_rules! keys {
-        ($($key:literal => $action:ident),*) => {
-            cx.bind_keys([$(KeyBinding::new(if cfg!(target_os = "macos") { concat!("cmd-", $key) } else { concat!("ctrl-", $key) }, $action, Some("!Terminal"))),*])
-        };
-    }
     // Tab is the program's in a terminal, not the window's.
     cx.bind_keys([KeyBinding::new("tab", NoAction {}, Some("Terminal")), KeyBinding::new("shift-tab", NoAction {}, Some("Terminal"))]);
-    cx.bind_keys([KeyBinding::new(if cfg!(target_os = "macos") { "cmd-shift-j" } else { "ctrl-shift-j" }, ToggleTerminal, None)]);
-    keys!("k" => OpenPalette, "," => OpenSettings, "n" => NewLead, "0" => OpenOperator, "1" => Project1, "2" => Project2, "3" => Project3, "4" => Project4, "5" => Project5, "6" => Project6, "7" => Project7, "8" => Project8, "9" => Project9);
+    cx.bind_keys([KeyBinding::new(if cfg!(target_os = "macos") { "cmd-0" } else { "ctrl-0" }, OpenOperator, Some("!Terminal"))]);
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Do {
+    Palette,
+    Settings,
+    Terminal,
+    NewLead,
+    Project(usize),
+    Step(isize),
+    Waiting,
+    Composer,
+    Interrupt,
+    Recall,
+}
+
+/// The shortcuts this app has: the host's setting, its default until a host says, and what it does.
+const SHORTCUTS: [(&str, &str, Do); 19] = [
+    ("app.keys.palette", "Mod+Shift+P", Do::Palette),
+    ("app.keys.search", "Mod+K", Do::Palette),
+    ("app.keys.settings", "Mod+,", Do::Settings),
+    ("app.keys.chat_toggle", "Mod+Shift+J", Do::Terminal),
+    ("app.keys.tab_new", "Mod+T", Do::NewLead),
+    ("app.keys.tab_1", "Mod+1", Do::Project(0)),
+    ("app.keys.tab_2", "Mod+2", Do::Project(1)),
+    ("app.keys.tab_3", "Mod+3", Do::Project(2)),
+    ("app.keys.tab_4", "Mod+4", Do::Project(3)),
+    ("app.keys.tab_5", "Mod+5", Do::Project(4)),
+    ("app.keys.tab_6", "Mod+6", Do::Project(5)),
+    ("app.keys.tab_7", "Mod+7", Do::Project(6)),
+    ("app.keys.tab_8", "Mod+8", Do::Project(7)),
+    ("app.keys.sidebar_next", "Alt+ArrowDown", Do::Step(1)),
+    ("app.keys.sidebar_prev", "Alt+ArrowUp", Do::Step(-1)),
+    ("app.keys.waiting_next", "Mod+Shift+A", Do::Waiting),
+    ("app.keys.composer", "Mod+L", Do::Composer),
+    ("app.chat_keys.interrupt", "Escape", Do::Interrupt),
+    ("app.chat_keys.recall", "ArrowUp", Do::Recall),
+];
+
+pub fn shortcut_supported(key: &str) -> bool {
+    SHORTCUTS.iter().any(|(k, _, _)| *k == key)
+}
+
+/// A keystroke as the settings write it (`Mod+Shift+P`).
+pub fn chord_of(stroke: &Keystroke) -> String {
+    let mac = cfg!(target_os = "macos");
+    let m = &stroke.modifiers;
+    let (primary, other, other_name) = if mac { (m.platform, m.control, "Ctrl") } else { (m.control, m.platform, "Meta") };
+    let mut parts: Vec<String> = [(primary, "Mod"), (other, other_name), (m.alt, "Alt"), (m.shift, "Shift")].into_iter().filter(|p| p.0).map(|p| p.1.to_owned()).collect();
+    let key = match stroke.key.as_str() {
+        "up" => "ArrowUp".to_owned(),
+        "down" => "ArrowDown".to_owned(),
+        "left" => "ArrowLeft".to_owned(),
+        "right" => "ArrowRight".to_owned(),
+        "pageup" => "PageUp".to_owned(),
+        "pagedown" => "PageDown".to_owned(),
+        k => {
+            let mut chars = k.chars();
+            chars.next().map_or_else(String::new, |c| c.to_uppercase().chain(chars).collect())
+        }
+    };
+    parts.push(key);
+    parts.join("+")
+}
+
+impl Shell {
+    /// Runs what a keystroke is set to; `false` leaves it to whatever has the focus.
+    pub(crate) fn shortcut(&mut self, stroke: &Keystroke, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        // A shortcut being recorded, and a dialog, keep their keys.
+        let recording = cx.try_global::<Recorder>().and_then(|r| r.0.as_ref()).is_some_and(|f| f.is_focused(window));
+        if recording || window.has_active_dialog(cx) {
+            return false;
+        }
+        let chord = chord_of(stroke);
+        let settings = self.state().settings.clone();
+        let set = |key: &str, default: &str| settings.get(key).map_or_else(|| default.to_owned(), |s| agent_mesh_client::settings::value(s).as_str().unwrap_or_default().to_owned());
+        let in_terminal = window.context_stack().iter().any(|c| c.contains("Terminal"));
+        for (key, default, what) in SHORTCUTS {
+            // The terminal keeps its keys, but the way out of it.
+            if set(key, default) != chord || (in_terminal && what != Do::Terminal) {
+                continue;
+            }
+            match what {
+                Do::Palette => self.open_palette(window, cx),
+                Do::Settings => self.open_screen(Screen::Settings, window, cx),
+                Do::Terminal => self.go(Go::Terminal, window, cx),
+                Do::NewLead => self.go(Go::NewLead, window, cx),
+                Do::Project(n) => self.nth_project(n, window, cx),
+                Do::Step(by) => self.step_lead(by, cx),
+                Do::Waiting => self.next_waiting(cx),
+                Do::Composer => return self.focus_composer(window, cx),
+                Do::Interrupt => return self.interrupt_key(window, cx),
+                Do::Recall => return self.recall_key(window, cx),
+            }
+            return true;
+        }
+        false
+    }
+
+    fn step_lead(&mut self, by: isize, cx: &mut Context<Self>) {
+        let entries = self.entries();
+        let Some(entry) = entries.iter().find(|e| Some(&e.key) == self.nav.project.as_ref()) else { return };
+        let runs: Vec<String> = self.ranked(entry, &entry.leads).iter().map(|l| l.run.id.clone()).collect();
+        let at = runs.iter().position(|r| Some(r) == self.nav.run.as_ref()).unwrap_or(0);
+        if let Some(run) = runs.len().checked_sub(1).map(|_| runs[at.saturating_add_signed(by).min(runs.len() - 1)].clone()) {
+            self.open_agent(&run, None, cx);
+        }
+    }
+
+    fn next_waiting(&mut self, cx: &mut Context<Self>) {
+        let waiting = self.state().lists.waiting.clone();
+        let at = waiting.iter().position(|w| Some(&w.agent.run_id) == self.nav.run.as_ref());
+        let next = at.map_or(0, |i| (i + 1) % waiting.len().max(1));
+        if let Some(item) = waiting.get(next) {
+            let (run, agent) = (item.agent.run_id.clone(), (!item.agent.parent_id.is_empty()).then(|| item.agent.id.clone()));
+            self.open_agent(&run, agent.as_deref(), cx);
+        }
+    }
+
+    fn focus_composer(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(input) = self.open_composer() else { return false };
+        self.nav.terminal = false;
+        input.update(cx, |input, cx| input.focus(window, cx));
+        cx.notify();
+        true
+    }
+
+    fn interrupt_key(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.empty_focused_composer(window, cx).is_none() {
+            return false;
+        }
+        let state = self.state().clone();
+        let Some(agent) = self.open_chat.as_ref().and_then(|o| state.agents.get(&o.agent)) else { return false };
+        let working = crate::look::status(agent, state.lists.agents.get(&agent.id).map(AsRef::as_ref), self.nav.agent.is_none()).working;
+        let (Some(slot), true) = (self.slot(), working) else { return false };
+        let call = slot.host.api().interrupt_agent(InterruptAgentRequest { agent: agent.id.clone(), ..Default::default() });
+        self.run_call(call, window, cx);
+        true
+    }
+
+    fn open_composer(&self) -> Option<Entity<TextareaState>> {
+        let key = if self.nav.page == Page::Operator { "operator" } else { self.open_chat.as_ref()?.agent.as_str() };
+        self.composers.get(key).map(|c| c.input.clone())
+    }
+
+    fn empty_focused_composer(&self, window: &Window, cx: &App) -> Option<Entity<TextareaState>> {
+        let input = self.open_composer()?;
+        let here = input.read(cx).focus_handle(cx).is_focused(window) && input.read(cx).value().is_empty();
+        here.then_some(input)
+    }
+
+    /// Takes the prompt that still waits back into the empty box.
+    fn recall_key(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(input) = self.empty_focused_composer(window, cx) else { return false };
+        let state = self.state().clone();
+        let Some(agent) = self.open_chat.as_ref().map(|o| o.agent.clone()) else { return false };
+        let Some(prompt) = state.prompts.get(&agent).and_then(|l| l.last()) else { return false };
+        let Some(slot) = self.slot() else { return false };
+        let call = slot.host.withdraw_prompt(&agent, &prompt.id);
+        self.run_call(call, window, cx);
+        input.update(cx, |input, cx| input.set_value(prompt.text.clone(), window, cx));
+        true
+    }
 }
 
 #[derive(Clone)]
@@ -68,8 +235,9 @@ impl Shell {
         let search = cx.new(|cx| CommandState::new(window, cx));
         let me = cx.entity();
         let state = search.clone();
-        window.open_dialog(cx, move |dialog, _, cx| {
-            let (list, goes) = palette(&me, &state, cx);
+        window.open_dialog(cx, move |dialog, window, cx| {
+            // All the window but the dialog's own room above and below.
+            let (list, goes) = palette(&me, &state, (window.viewport_size().height - px(220.)).max(px(300.)), cx);
             let me = me.clone();
             dialog.w(px(620.)).close_button(false).child(list.on_confirm(move |ix, window, cx| {
                 let Some(go) = goes.get(ix.section).and_then(|s: &Vec<Go>| s.get(ix.row)).cloned() else { return };
@@ -82,38 +250,33 @@ impl Shell {
 
     /// The window's shortcuts, on its root element.
     pub(crate) fn with_shortcuts<E: InteractiveElement>(&self, el: E, cx: &mut Context<Self>) -> E {
-        el.on_action(cx.listener(|this, _: &OpenPalette, window, cx| this.open_palette(window, cx)))
-            .on_action(cx.listener(|this, _: &ToggleTerminal, window, cx| this.go(Go::Terminal, window, cx)))
-            .on_action(cx.listener(|this, _: &OpenSettings, window, cx| this.open_screen(Screen::Settings, window, cx)))
-            .on_action(cx.listener(|this, _: &NewLead, window, cx| this.go(Go::NewLead, window, cx)))
-            .on_action(cx.listener(|this, _: &OpenOperator, window, cx| this.go(Go::Operator, window, cx)))
-            .on_action(cx.listener(|this, _: &Project1, window, cx| this.nth_project(0, window, cx)))
-            .on_action(cx.listener(|this, _: &Project2, window, cx| this.nth_project(1, window, cx)))
-            .on_action(cx.listener(|this, _: &Project3, window, cx| this.nth_project(2, window, cx)))
-            .on_action(cx.listener(|this, _: &Project4, window, cx| this.nth_project(3, window, cx)))
-            .on_action(cx.listener(|this, _: &Project5, window, cx| this.nth_project(4, window, cx)))
-            .on_action(cx.listener(|this, _: &Project6, window, cx| this.nth_project(5, window, cx)))
-            .on_action(cx.listener(|this, _: &Project7, window, cx| this.nth_project(6, window, cx)))
-            .on_action(cx.listener(|this, _: &Project8, window, cx| this.nth_project(7, window, cx)))
-            .on_action(cx.listener(|this, _: &Project9, window, cx| this.nth_project(8, window, cx)))
+        el.on_action(cx.listener(|this, _: &OpenOperator, window, cx| this.go(Go::Operator, window, cx)))
     }
 }
 
+/// A project's or a lead's row: its mark in the project's colour, then its name.
+fn row(mark: impl IntoElement, name: String) -> Div {
+    h_flex().gap(px(8.)).items_center().child(mark).child(name)
+}
+
 /// The palette's list and what each of its rows does, by section and row.
-fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, cx: &App) -> (Command, Vec<Vec<Go>>) {
+fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, height: Pixels, cx: &App) -> (Command, Vec<Vec<Go>>) {
     let this = me.read(cx);
     let (mut projects, mut leads) = (CommandGroup::new().label("Projects"), CommandGroup::new().label("Leads"));
     let (mut project_goes, mut lead_goes) = (Vec::new(), Vec::new());
     for entry in this.entries() {
-        projects = projects.item(CommandItem::new().label(entry.name.to_owned()));
+        let (name, glyph, color) = (entry.name.to_owned(), look::project_icon(entry.name), this.tone_of(&entry).color);
+        projects = projects.item(CommandItem::new().label(name.clone()).child(move |_, cx| row(parts::tile(20., glyph, color, 0, parts::Badge::None, cx), name.clone())));
         project_goes.push(Go::Project(entry.key.clone()));
         for lead in this.ranked(&entry, &entry.leads) {
             let title = if lead.run.title.is_empty() { "New run" } else { &lead.run.title };
-            leads = leads.item(CommandItem::new().label(format!("{title} · {}", entry.name)));
+            let (text, glyph, color) = (format!("{title} · {}", entry.name), look::lead_icon(&lead.run.id), this.tone_of(&entry).color);
+            leads = leads.item(CommandItem::new().label(text.clone()).child(move |_, _| row(div().flex().justify_center().w(px(20.)).child(parts::icon(glyph, 16.).text_color(color)), text.clone())));
             lead_goes.push(Go::Lead(entry.key.clone(), lead.run.id.clone()));
         }
     }
-    let actions = CommandGroup::new().label("Actions").item(CommandItem::new().label("New lead")).item(CommandItem::new().label("Operator")).item(CommandItem::new().label("Terminal"));
+    let action = |name: &'static str, icon: IconName| CommandItem::new().label(name).icon(icon);
+    let actions = CommandGroup::new().label("Actions").item(action("New lead", IconName::Plus)).item(action("Operator", IconName::Waypoints)).item(action("Terminal", IconName::SquareTerminal));
     // A project's screens need an open project, a run's an open run.
     let open = |s: &Screen| match s {
         Screen::Lead => this.nav.run.is_some() && this.nav.page == Page::Chat,
@@ -121,7 +284,7 @@ fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, cx: &App) -> (Comm
         _ => true,
     };
     let screens: Vec<Screen> = Screen::ALL.into_iter().filter(open).collect();
-    let group = screens.iter().fold(CommandGroup::new().label("Screens"), |group, s| group.item(CommandItem::new().label(s.name())));
-    let list = Command::new(search).placeholder("Go to or run").aria_label("Command palette").max_h(px(420.)).group(projects).group(leads).group(actions).group(group);
+    let group = screens.iter().fold(CommandGroup::new().label("Screens"), |group, s| group.item(CommandItem::new().label(s.name()).icon(s.icon())));
+    let list = Command::new(search).placeholder("Go to or run").aria_label("Command palette").max_h(height).group(projects).group(leads).group(actions).group(group);
     (list, vec![project_goes, lead_goes, vec![Go::NewLead, Go::Operator, Go::Terminal], screens.into_iter().map(Go::Screen).collect()])
 }

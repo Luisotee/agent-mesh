@@ -3,9 +3,11 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+use std::time::Duration;
 
 use agent_mesh_client::lists::Lead;
 use agent_mesh_client::prompts::{Answers, Form};
+use agent_mesh_client::proto::CliModels;
 use agent_mesh_client::{Client, Host, HostState};
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::{h_flex, v_flex};
@@ -18,6 +20,7 @@ use crate::events::Target;
 use crate::first::Local;
 use crate::look::{self, Entry};
 use crate::pages::{Ctx, Screen};
+use crate::parts;
 use crate::picker::Picker;
 use crate::rewind::Suggestion;
 use crate::slash::Slash;
@@ -60,8 +63,17 @@ pub struct HostSlot {
     _watch: Task<()>,
 }
 
+/// The least time between two pictures of a host.
+const REDRAW: Duration = Duration::from_millis(100);
+/// How long the window is behind another before its rings stand still.
+const STILL_AFTER: Duration = Duration::from_secs(20);
+
+/// Where this device keeps each project's colour.
+const COLOURS: &str = "app.colours";
+
 pub struct Shell {
     pub(crate) client: Client,
+    colours: std::collections::BTreeMap<String, usize>,
     pub(crate) hosts: Vec<HostSlot>,
     /// What [`Shell::state`] gives before any host is there.
     none: Arc<HostState>,
@@ -80,6 +92,9 @@ pub struct Shell {
     /// The first message to the operator is on its way.
     pub(crate) operator_starting: bool,
     pub(crate) composers: HashMap<String, Composer>,
+    /// The part the next screen opens on.
+    pub(crate) section: Option<String>,
+    _keys: Subscription,
     /// The notifications shown, by tag.
     pub(crate) notices: HashMap<String, Target>,
     pub(crate) slash: Slash,
@@ -90,12 +105,17 @@ pub struct Shell {
     pub(crate) screen: Option<AnyView>,
     /// The running recording's place in the title bar.
     pub(crate) recording: Entity<crate::pages::RecordingPill>,
+    /// The CLIs' model lists, read when the limits table opens.
+    pub(crate) held_lists: Arc<Vec<CliModels>>,
+    /// Counts down to the rings standing still while the window is behind another.
+    stilling: Option<Task<()>>,
 }
 
 impl Shell {
     pub fn new(client: Client, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut shell = Self {
             client: client.clone(),
+            colours: client.store().get(COLOURS).unwrap_or_default(),
             hosts: Vec::new(),
             none: Arc::new(HostState::default()),
             nav: Nav::default(),
@@ -109,6 +129,15 @@ impl Shell {
             terminal: None,
             operator_starting: false,
             composers: HashMap::new(),
+            section: None,
+            _keys: {
+                let me = cx.weak_entity();
+                cx.intercept_keystrokes(move |event, window, cx| {
+                    if me.update(cx, |this, cx| this.shortcut(&event.keystroke, window, cx)).unwrap_or(false) {
+                        cx.stop_propagation();
+                    }
+                })
+            },
             notices: HashMap::new(),
             slash: Slash::default(),
             dictation: Dictation::default(),
@@ -116,7 +145,21 @@ impl Shell {
             suggestion: Suggestion::default(),
             screen: None,
             recording: cx.new(|cx| crate::pages::RecordingPill::new(&client, cx)),
+            stilling: None,
+            held_lists: Arc::default(),
         };
+        cx.observe_window_activation(window, |this, window, cx| {
+            if window.is_window_active() {
+                this.stilling = None;
+                parts::set_still(false, cx);
+            } else {
+                this.stilling = Some(cx.spawn(async move |_, cx| {
+                    cx.background_executor().timer(STILL_AFTER).await;
+                    cx.update(|cx| parts::set_still(true, cx));
+                }));
+            }
+        })
+        .detach();
         let mut hosts = client.watch_hosts();
         cx.spawn(async move |this, cx| {
             loop {
@@ -131,6 +174,7 @@ impl Shell {
         if shell.hosts.is_empty() {
             shell.look_local(true, window, cx);
         }
+        cx.observe_self(Self::assign_colours).detach();
         cx.observe_self(Self::sync_chat).detach();
         crate::pages::follow_updates(&client, cx);
         let me = cx.entity();
@@ -156,6 +200,8 @@ impl Shell {
                     if this.update(cx, |this, cx| this.set_state(&id, next, cx)).is_err() {
                         break;
                     }
+                    // A busy host publishes thirty times a second; the window draws the newest picture ten times at most.
+                    cx.background_executor().timer(REDRAW).await;
                 }
             });
             self.hosts.push(HostSlot { host: host.clone(), state: host.state(), _watch: watch });
@@ -221,7 +267,31 @@ impl Shell {
     }
 
     pub(crate) fn tone_of(&self, entry: &Entry<'_>) -> Tone {
-        if entry.is_quiet() { theme::quiet_tone() } else { theme::tone(&entry.key) }
+        if entry.is_quiet() {
+            return theme::quiet_tone();
+        }
+        theme::tone(self.colours.get(&entry.key).copied().unwrap_or_else(|| theme::preferred(&entry.key)))
+    }
+
+    /// Gives each project that shows a colour one of its own, kept on this device; they repeat only when all are taken.
+    fn assign_colours(&mut self, _: &mut Context<Self>) {
+        let keys: Vec<String> = self.entries().iter().filter(|e| !e.is_quiet()).map(|e| e.key.clone()).collect();
+        if keys.iter().all(|k| self.colours.contains_key(k)) {
+            return;
+        }
+        let mut used = [0_usize; theme::COLOURS];
+        for at in keys.iter().filter_map(|k| self.colours.get(k)) {
+            used[at % theme::COLOURS] += 1;
+        }
+        for key in keys {
+            if let std::collections::btree_map::Entry::Vacant(free) = self.colours.entry(key) {
+                let from = theme::preferred(free.key());
+                let at = (0..theme::COLOURS).map(|i| (from + i) % theme::COLOURS).min_by_key(|&i| used[i]).unwrap_or(from);
+                used[at] += 1;
+                free.insert(at);
+            }
+        }
+        self.client.store().set(COLOURS, &self.colours);
     }
 
     /// The colour the window takes: the open project's.
@@ -242,7 +312,7 @@ impl Shell {
     /// Opens one of the screens, on the open host, project and run.
     pub(crate) fn open_screen(&mut self, screen: Screen, window: &mut Window, cx: &mut Context<Self>) {
         let host = self.slot().map(|s| s.host.clone());
-        let ctx = Ctx { client: self.client.clone(), host, project: self.nav.project.clone(), run: self.nav.run.clone(), shell: cx.weak_entity() };
+        let ctx = Ctx { client: self.client.clone(), host, project: self.nav.project.clone(), run: self.nav.run.clone(), section: self.section.take(), shell: cx.weak_entity() };
         self.screen = Some(screen.build(ctx, window, cx));
         self.nav.page = Page::Screen(screen);
         self.nav.all_projects = false;

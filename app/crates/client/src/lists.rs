@@ -84,6 +84,9 @@ pub enum Bucket {
     Failed,
     ReadyToReview,
     Working,
+    /// Nothing runs now, and it goes on by itself at the time it named.
+    Later,
+    /// Nothing goes on until someone gives it a prompt, or retires it.
     Idle,
     Done,
 }
@@ -545,14 +548,15 @@ fn views(s: &HostState, lists: &Lists) -> BTreeMap<String, Arc<AgentView>> {
             let (in_run, led) = (busy.get(a.run_id.as_str()).unwrap_or(&none), busy.get(id).unwrap_or(&none));
             let workers = if is_lead(a) && a.state() == AgentState::Idle { in_run.union(led).filter(|x| **x != id).count() } else { 0 };
             let stage = stage_of(a, &f);
+            let goes_on = goes_on(a, wait, workers > 0 || !f.helpers.is_empty());
             let view = AgentView {
                 short_name: words::short_name(a),
                 stage,
                 note: note(stage, a, &f),
                 status: words::status(a, wait, workers),
-                bucket: bucket(a, waiting.contains(id), prs),
+                bucket: bucket(a, waiting.contains(id), prs, goes_on),
                 active: match a.state() {
-                    AgentState::Idle => waiting.contains(id) || holds_on_its_own(wait),
+                    AgentState::Idle => waiting.contains(id) || goes_on.is_some(),
                     _ => is_alive(a),
                 },
                 helpers: f.helpers.iter().map(|h| h.id.clone()).collect(),
@@ -609,18 +613,18 @@ fn note(stage: Option<Stage>, a: &Agent, f: &Facts<'_>) -> String {
     let or = |s: String, other: &str| if s.is_empty() { other.to_owned() } else { s };
     match stage {
         Some(Stage::NeedsYou) => match (f.prompt, f.ask.map(Waiting::kind)) {
-            (Some(p), _) => or(first(&p.summary), "a prompt to answer"),
-            (None, Some(WaitingKind::Plan)) => "plan waiting for approval".into(),
-            (None, Some(WaitingKind::Question)) => "question waiting".into(),
+            (Some(p), _) => or(first(&p.summary), "prompt to answer"),
+            (None, Some(WaitingKind::Plan)) => "plan to approve".into(),
+            (None, Some(WaitingKind::Question)) => "question for you".into(),
             // A request the host holds for the user, not a prompt on the agent's screen.
             (None, Some(WaitingKind::Input)) if a.state() != AgentState::NeedsInput => first(f.ask.map_or("", |w| &w.detail)),
-            (None, None) if f.wait.is_some_and(|w| w.kind() == AgentWaitKind::Dialog) => "at a dialog in its terminal".into(),
-            _ => or(a.state_detail.clone(), "stopped at a prompt"),
+            (None, None) if f.wait.is_some_and(|w| w.kind() == AgentWaitKind::Dialog) => "dialog in terminal".into(),
+            _ => or(a.state_detail.clone(), "at a prompt"),
         },
-        Some(Stage::Failed) => f.report.map_or_else(|| "its last turn ended in an error".into(), |r| first(&r.body)),
+        Some(Stage::Failed) => f.report.map_or_else(|| "ended in an error".into(), |r| first(&r.body)),
         Some(Stage::Done) => "reported done".into(),
         Some(Stage::Review) => match f.helpers.as_slice() {
-            [one] => or(one.about.clone(), "a reviewer is working"),
+            [one] => or(one.about.clone(), "reviewer working"),
             more => format!("{} reviewers working", more.len()),
         },
         Some(Stage::Checks) => or(first(f.wait.map_or("", |w| &w.detail)), "checks pending"),
@@ -634,7 +638,24 @@ fn note(stage: Option<Stage>, a: &Agent, f: &Facts<'_>) -> String {
     }
 }
 
-fn bucket(a: &Agent, waits: bool, prs: &[crate::proto::PullRequest]) -> Bucket {
+/// How an idle agent goes on without the user: its own agents or job wake it, or the time it named does. `None`: it doesn't.
+fn goes_on(a: &Agent, wait: Option<&AgentWait>, has_agents: bool) -> Option<Bucket> {
+    if a.state() != AgentState::Idle {
+        return None;
+    }
+    if has_agents {
+        return Some(Bucket::Working);
+    }
+    let w = wait?;
+    match w.kind() {
+        AgentWaitKind::Declared if words::wait_until(w).is_some() => Some(Bucket::Later),
+        AgentWaitKind::Background | AgentWaitKind::Declared => Some(Bucket::Working),
+        AgentWaitKind::Answer if w.from != "user" => Some(Bucket::Working),
+        _ => None,
+    }
+}
+
+fn bucket(a: &Agent, waits: bool, prs: &[crate::proto::PullRequest], goes_on: Option<Bucket>) -> Bucket {
     if waits {
         return Bucket::NeedsYou;
     }
@@ -653,7 +674,7 @@ fn bucket(a: &Agent, waits: bool, prs: &[crate::proto::PullRequest]) -> Bucket {
             return Bucket::Done;
         }
     }
-    if a.state() == AgentState::Idle { Bucket::Idle } else { Bucket::Done }
+    goes_on.unwrap_or(if a.state() == AgentState::Idle { Bucket::Idle } else { Bucket::Done })
 }
 
 /// The leads a run can be handed to: the live ones of this host's other open runs, by name.
