@@ -4,6 +4,7 @@ use url::Url;
 
 use crate::error::{Error, Result};
 use crate::route::{Address, Relay, Route, parse_pin};
+use crate::web::hex;
 
 /// The URL scheme the app answers to.
 pub const SCHEME: &str = "agentmesh";
@@ -80,8 +81,7 @@ impl PairingLink {
         if direct.is_none() && relay.is_none() {
             return Err(Error::invalid("the pairing link has no way to reach the host (no direct address and no relay)"));
         }
-        let hex: String = pin.iter().map(|b| format!("{b:02x}")).collect();
-        Ok(Self { route: Route { host_id, fingerprint: format!("sha256:{hex}"), direct, relay }, token, host_name: get("hn"), device_name: get("n") })
+        Ok(Self { route: Route { host_id, fingerprint: format!("sha256:{}", hex(&pin)), direct, relay }, token, host_name: get("hn"), device_name: get("n") })
     }
 
     /// The last readable pairing link among a process's arguments (Windows and Linux pass the URL as one).
