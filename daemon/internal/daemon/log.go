@@ -475,6 +475,13 @@ func logEntryFromEvent(ev *v1.Event, agentNames map[string]string, filterID, fil
 		entry.Kind = "hook_failed"
 		entry.Who = nameOf(ev.AgentId)
 		entry.Detail = p.HookDecodeFailed.Error
+	case *v1.Event_PermissionChanged:
+		if p.PermissionChanged.State != "refused" || !matches(ev.AgentId) {
+			return nil, false
+		}
+		entry.Kind = "refused"
+		entry.Who = nameOf(ev.AgentId)
+		entry.Detail = p.PermissionChanged.Tool + ": " + logGist(p.PermissionChanged.Summary, 200)
 	case *v1.Event_ReserveChanged:
 		if !matches(ev.AgentId) {
 			return nil, false

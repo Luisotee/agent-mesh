@@ -1633,6 +1633,7 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	// whatever `--auto` says, like Claude's deny list under `--dangerously-skip-permissions`. Without it the mesh plugin
 	// forwards each `permission.asked` to the agent's parent or the user (`mesh hook opencode permission-request`).
 	if m.SkipPermissions {
+		env[adapter.EnvSkipPermissions] = "1" // the mesh plugin then lets the TUI answer first
 		argv = append(argv, "--auto")
 	}
 	argv = append(argv, m.ExtraArgs...) // the agent's own (`Agent.launch_args`), last

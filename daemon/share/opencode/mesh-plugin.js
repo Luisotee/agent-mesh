@@ -226,9 +226,40 @@ const ask = (input, kind, props) => {
   } catch {}
 }
 
+// Under `--auto` the TUI answers every permission request but a `required` one, at once: the daemon hears only of one that
+// is still open after that (a person turned the auto-accept off), or its lead would be asked about a call already running.
+const AUTO_SETTLE_MS = 2000
+const settling = new Map() // requestID → { timer, sessionID } of a prompt `--auto` should answer by itself
+
+const askPermission = (input, props) => {
+  const id = props?.id
+  if (!id || settling.has(id)) return
+  if (process.env.AGENT_MESH_SKIP_PERMISSIONS !== "1" || props.metadata?.required === true) return ask(input, "permission", props)
+  const timer = setTimeout(() => {
+    settling.delete(id)
+    ask(input, "permission", props)
+  }, AUTO_SETTLE_MS)
+  if (timer.unref) timer.unref()
+  settling.set(id, { timer, sessionID: props.sessionID })
+}
+
+// settled forgets the prompts of a session whose turn is over: none of them waits for anybody any more.
+const settled = (sessionID) => {
+  for (const [id, p] of settling) {
+    if (p.sessionID !== sessionID) continue
+    clearTimeout(p.timer)
+    settling.delete(id)
+  }
+}
+
 // asked is a prompt answered at the terminal (or one this plugin replied to, which is nothing more to say).
 const answeredAtTerminal = (id, sessionID) => {
   if (!id) return
+  if (settling.has(id)) {
+    clearTimeout(settling.get(id).timer)
+    settling.delete(id)
+    return
+  }
   if (mine.delete(id)) return
   const child = pending.get(id)
   if (child) {
@@ -300,7 +331,7 @@ export const MeshPlugin = async (input) => {
     const props = event?.properties ?? {}
     if (type === "message.part.delta" || type === "message.part.updated") return beat()
     // A prompt is the agent's whichever session raised it: a subagent's waits for an answer too.
-    if (type === "permission.asked") return ask(input, "permission", props)
+    if (type === "permission.asked") return askPermission(input, props)
     if (type === "question.asked") return ask(input, "question", props)
     if (type === "permission.replied" || type === "question.replied" || type === "question.rejected") {
       return answeredAtTerminal(props.requestID, props.sessionID)
@@ -316,6 +347,7 @@ export const MeshPlugin = async (input) => {
       }
       return
     }
+    if (type === "session.idle" || type === "session.error" || (type === "session.status" && (props.status?.type ?? props.status) === "idle")) settled(sessionID)
     if (state(sessionID).child) return // a subagent's turn is not the agent's
     if (type === "session.compacted") {
       remind(sessionID)

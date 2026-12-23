@@ -1276,7 +1276,7 @@ pub struct RunRenamed {
     pub previous: ::prost::alloc::string::String,
 }
 /// A permission prompt of an agent's CLI was held for its parent, or ended. The list of pending prompts is in the
-/// daemon's memory only (`ListPermissions`); this event tells an app to list it again, and carries no prompt text.
+/// daemon's memory only (`ListPermissions`); this event tells an app to list it again, and carries no prompt text (but for a refused one, which is in no list).
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct PermissionChanged {
     /// The prompt's id, as `ListPermissions` gives it.
@@ -1285,9 +1285,16 @@ pub struct PermissionChanged {
     #[prost(string, tag = "2")]
     pub agent_name: ::prost::alloc::string::String,
     /// "asked" (held for the parent), "allowed" or "denied" (the parent or a device answered), "ended" (answered at the
-    /// agent's terminal, ran out, or the agent went on).
+    /// agent's terminal, ran out, or the agent went on), "refused" (never held: the daemon refused it at once, the agent
+    /// running with `skip_permissions` on; `ListPermissions` never lists it).
     #[prost(string, tag = "3")]
     pub state: ::prost::alloc::string::String,
+    /// What was refused, only for "refused": the tool, and its command (the removals in it first, when it has any) or path, cut short, with
+    /// the usual places of a credential masked.
+    #[prost(string, tag = "4")]
+    pub tool: ::prost::alloc::string::String,
+    #[prost(string, tag = "5")]
+    pub summary: ::prost::alloc::string::String,
 }
 /// What the daemon decided is worth telling the user, once, by the rules in `internal/daemon/notify.go`: the apps' notifications,
 /// the phones' pushes and the apps' Activity list all follow this one event. `for_user` says the user has something to
@@ -10686,6 +10693,11 @@ pub struct RequestPermissionRequest {
     /// url and requested schema): never for a tool that writes or runs something.
     #[prost(string, tag = "4")]
     pub input: ::prost::alloc::string::String,
+    /// The CLI runs with its permission prompts off and asks all the same: its own last guard (Claude Code's check on an
+    /// `rm` that could reach `/` or the home folder), or a rule that always asks. With `skip_permissions` on the daemon
+    /// refuses such a tool prompt at once instead of holding it.
+    #[prost(bool, tag = "5")]
+    pub cli_guard: bool,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct RequestPermissionResponse {

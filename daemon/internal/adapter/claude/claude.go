@@ -28,6 +28,9 @@ import (
 // Kind is the adapter's kind.
 const Kind = "claude"
 
+// Label is the CLI's name for people and agents.
+const Label = "Claude Code"
+
 // VerifiedVersions are the Claude Code versions whose hook payloads this adapter was checked against: each has the
 // scrubbed payloads of a real session in testdata/<version>/ (daemon/scripts/capture-claude-hooks.sh), decoded and
 // replayed through the reducer by fixtures_test.go, which also fails when this list and testdata disagree. The
@@ -90,7 +93,7 @@ var _ adapter.Adapter = (*Adapter)(nil)
 
 // Describe says what the adapter is.
 func (a *Adapter) Describe(context.Context, *connect.Request[adapterv1.DescribeRequest]) (*connect.Response[adapterv1.DescribeResponse], error) {
-	return connect.NewResponse(&adapterv1.DescribeResponse{Kind: Kind, DisplayName: "Claude Code",
+	return connect.NewResponse(&adapterv1.DescribeResponse{Kind: Kind, DisplayName: Label,
 		VerifiedVersions: VerifiedVersions, Capabilities: []string{"hooks", "session-id", "startup-hook", "context", "compact-headless", "compact-live", CapInboxSocket, CapTranscript, CapBracketedPaste, CapInterruptEsc, adapter.CapSendNow, CapRewind}}), nil
 }
 
@@ -299,6 +302,9 @@ func (a *Adapter) PlanLaunch(_ context.Context, req *connect.Request[adapterv1.P
 	}
 	for _, k := range SessionVars {
 		delete(env, k)
+	}
+	if m.SkipPermissions {
+		env[adapter.EnvSkipPermissions] = "1"
 	}
 	if m.Standalone {
 		if m.ResumeSessionId == "" {
@@ -790,6 +796,13 @@ func (a PermissionAnswer) JSON(tool string, input json.RawMessage) []byte {
 	}
 	b, _ := json.Marshal(map[string]any{"hookSpecificOutput": map[string]any{"hookEventName": "PermissionRequest", "decision": d}})
 	return append(b, '\n')
+}
+
+// GuardPrompt says whether a tool prompt raised in a permission mode is Claude Code's own last guard: the mode asks for
+// nothing else. skip is a launch with its prompts off (adapter.EnvSkipPermissions), which plan mode keeps for its shell.
+// `default` and `acceptEdits` ask by themselves: a person switched the session to them.
+func GuardPrompt(mode string, skip bool) bool {
+	return mode == "bypassPermissions" || mode == "auto" || mode == "plan" && skip
 }
 
 // PermissionSummary is what a parent is told of a prompt: the tool's command or path, never what it would write
