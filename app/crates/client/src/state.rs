@@ -1,0 +1,593 @@
+//! What one host said: its snapshot, its events, and what the client read again because of them. A [`HostState`] is an
+//! immutable picture; each collection is shared, so a clone is cheap and [`Arc::ptr_eq`] on a field tells whether
+//! that part changed.
+
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::sync::Arc;
+use std::time::SystemTime;
+
+use prost_types::Timestamp;
+
+use crate::lists::Lists;
+use crate::proto::event::Payload;
+use crate::proto::subscribe_events_response::Frame;
+use crate::proto::{
+    Account, Agent, AgentPullRequests, AgentState, AgentWait, AgentWaitRow, Device, Event, HelloResponse, Message, PendingPermission, Profile, QueuedPrompt, Run, RunDecision, RunStatus, Setting,
+    Shell, ShellChange, UserNotice, Waiting,
+};
+
+/// Records by id.
+pub type Map<T> = Arc<BTreeMap<String, Arc<T>>>;
+
+const MAX_ACTIVITY: usize = 200;
+const MAX_LOG: usize = 200;
+const MAX_DECISIONS: usize = 20;
+
+/// The connection to a host.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub enum Connection {
+    #[default]
+    Connecting,
+    /// The host answers.
+    Ready,
+    /// Not connected; trying again at `retry_at`.
+    Reconnecting { attempt: u32, retry_at: SystemTime, error: String },
+    /// Won't retry until asked ([`crate::Host::retry`]).
+    Stopped { reason: Stopped, message: String },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stopped {
+    /// The host refused the token: this device was revoked, or never paired.
+    Auth,
+    /// The host speaks another version of the protocol.
+    Incompatible,
+    /// The saved entry is wrong, or the host isn't the one that was paired.
+    Config,
+}
+
+#[derive(Clone, Debug)]
+pub struct LogLine {
+    pub at: SystemTime,
+    pub text: String,
+}
+
+/// How reading a run's stored messages went.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Load {
+    /// Nobody asked for them yet ([`crate::Host::load_messages`]).
+    #[default]
+    No,
+    Loading,
+    Loaded,
+    /// The last try failed; it is tried again a few times by itself.
+    Failed,
+}
+
+/// The host's order of messages: time to the nanosecond, then id as bytes.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct MessageKey(i64, i32, pub String);
+
+impl MessageKey {
+    pub fn of(m: &Message) -> Self {
+        let at = m.created_at.unwrap_or_default();
+        Self(at.seconds, at.nanos, m.id.clone())
+    }
+}
+
+/// A run's messages as far as they are known.
+#[derive(Clone, Debug, Default)]
+pub struct RunMessages {
+    pub load: Load,
+    /// Oldest first.
+    pub list: Arc<BTreeMap<MessageKey, Arc<Message>>>,
+}
+
+/// One entry of the Activity list: something the host decided to tell the user.
+#[derive(Clone, Debug)]
+pub struct Activity {
+    pub seq: i64,
+    pub at: Option<Timestamp>,
+    pub notice: UserNotice,
+}
+
+/// Everything known of one host.
+#[derive(Clone, Default)]
+pub struct HostState {
+    pub connection: Connection,
+    /// What the host last said about itself, kept while it can't be reached. Its relay token is taken out.
+    pub daemon: Option<Arc<HelloResponse>>,
+    /// How far the host's clock is ahead of this one's, in ms.
+    pub clock_skew_ms: i64,
+    /// A snapshot or a resume arrived on the current connection.
+    pub synced: bool,
+    pub runs: Map<Run>,
+    pub agents: Map<Agent>,
+    /// The messages seen, by run id.
+    pub messages: Map<RunMessages>,
+    /// The host's settings with their schemas, by key.
+    pub settings: Map<Setting>,
+    pub profiles: Arc<Vec<Profile>>,
+    /// Each installed CLI's accounts, the user's own login (`default`) first.
+    pub accounts: Arc<Vec<Account>>,
+    /// Every row of `ListWaiting`; what waits on the user, joined and counted, is `lists.waiting`.
+    pub waiting: Arc<Vec<Waiting>>,
+    /// What each idle agent waits on, by agent id.
+    pub agent_waits: Map<AgentWait>,
+    /// Each change worker's pull requests, by agent id.
+    pub pull_requests: Map<AgentPullRequests>,
+    /// Why GitHub can't be read on the host (`no_gh`, `not_logged_in`); empty when it can.
+    pub github_problem: String,
+    /// The permission prompts, questions and forms the host holds now.
+    pub permissions: Arc<Vec<PendingPermission>>,
+    /// The lead's recorded decisions, newest first, by run id.
+    pub decisions: Map<Vec<RunDecision>>,
+    /// How many events of each run arrived: read its overview again, debounced, when it moves.
+    pub run_epoch: Arc<BTreeMap<String, u64>>,
+    /// Moves when a project's own mode changed.
+    pub mode_epoch: u64,
+    /// The devices paired with the host, once asked for ([`crate::Host::load_devices`]).
+    pub devices: Option<Arc<Vec<Device>>>,
+    /// The pairing each device came through, by device id, where its event was seen.
+    pub paired_via: Arc<BTreeMap<String, String>>,
+    /// The prompts that wait to be typed, by agent id, oldest first ([`crate::Host::load_prompts`]).
+    pub prompts: Map<Vec<QueuedPrompt>>,
+    /// The project shells; `None` until the host listed them.
+    pub shells: Option<Arc<Vec<Shell>>>,
+    /// Counts the snapshots: after a resync, a view that read something itself reads it again.
+    pub snapshots: u64,
+    /// What the host told the user while the app was connected, oldest first.
+    pub activity: Arc<VecDeque<Activity>>,
+    /// The connection's log, oldest first.
+    pub log: Arc<VecDeque<LogLine>>,
+    /// The lists the app shows, made from all of the above.
+    pub lists: Arc<Lists>,
+    /// Prompts the host said were typed or taken back: an older listing never brings one back.
+    prompts_done: Arc<BTreeSet<String>>,
+    /// How often each agent's queue changed here: a listing asked for before a change is not applied.
+    prompt_touch: Arc<BTreeMap<String, u64>>,
+}
+
+/// Changes the record of `id`, when there is one.
+fn edit<T: Clone>(map: &mut Map<T>, id: &str, change: impl FnOnce(&mut T)) {
+    if map.contains_key(id)
+        && let Some(v) = Arc::make_mut(map).get_mut(id)
+    {
+        change(Arc::make_mut(v));
+    }
+}
+
+fn put<T>(map: &mut Map<T>, id: &str, value: T) {
+    Arc::make_mut(map).insert(id.to_owned(), Arc::new(value));
+}
+
+/// Keeps what `keep` accepts, and leaves the map alone when that is all of it.
+fn retain<T>(map: &mut Map<T>, keep: impl Fn(&str, &T) -> bool) {
+    if map.iter().any(|(k, v)| !keep(k, v)) {
+        Arc::make_mut(map).retain(|k, v| keep(k, v));
+    }
+}
+
+fn retain_vec<T: Clone>(list: &mut Arc<Vec<T>>, keep: impl Fn(&T) -> bool) {
+    if !list.iter().all(&keep) {
+        Arc::make_mut(list).retain(keep);
+    }
+}
+
+/// Replaces a value only by a different one, so what shows it is not drawn again for the same answer.
+fn replace<T: PartialEq>(at: &mut Arc<T>, value: T) {
+    if **at != value {
+        *at = Arc::new(value);
+    }
+}
+
+/// Replaces a map, keeping the record of every entry that did not change.
+fn replace_map<T: PartialEq>(at: &mut Map<T>, next: impl IntoIterator<Item = (String, T)>) {
+    let next: BTreeMap<String, Arc<T>> = next
+        .into_iter()
+        .map(|(k, v)| {
+            let kept = at.get(&k).filter(|had| ***had == v).cloned();
+            (k, kept.unwrap_or_else(|| Arc::new(v)))
+        })
+        .collect();
+    let same = next.len() == at.len() && next.iter().zip(at.iter()).all(|((a, x), (b, y))| a == b && Arc::ptr_eq(x, y));
+    if !same {
+        *at = Arc::new(next);
+    }
+}
+
+impl HostState {
+    /// Applies one frame of the event stream. A snapshot replaces runs and agents; a resume keeps them; an event changes
+    /// one thing.
+    pub(crate) fn apply(&mut self, frame: &Frame) {
+        match frame {
+            Frame::Snapshot(s) => {
+                self.synced = true;
+                self.snapshots += 1;
+                replace_map(&mut self.runs, s.runs.iter().map(|r| (r.id.clone(), r.clone())));
+                replace_map(&mut self.agents, s.agents.iter().map(|a| (a.id.clone(), a.clone())));
+                retain(&mut self.messages, |run, _| self.runs.contains_key(run));
+                retain(&mut self.prompts, |agent, _| self.agents.contains_key(agent));
+            }
+            Frame::Resumed(_) => self.synced = true,
+            Frame::Activity(a) => edit(&mut self.agents, &a.agent_id, |agent| {
+                if agent.state() == AgentState::Working {
+                    agent.state_detail.clone_from(&a.detail);
+                    agent.last_activity = a.time.or(agent.last_activity);
+                }
+            }),
+            Frame::Shell(c) => self.shell_changed(c),
+            Frame::Event(e) => self.event(e),
+            Frame::View(_) | Frame::End(_) => {}
+        }
+    }
+
+    fn event(&mut self, e: &Event) {
+        if !e.run_id.is_empty() {
+            *Arc::make_mut(&mut self.run_epoch).entry(e.run_id.clone()).or_default() += 1;
+        }
+        let Some(payload) = &e.payload else { return };
+        let agent = |s: &mut Self, change: &dyn Fn(&mut Agent)| edit(&mut s.agents, &e.agent_id, |a| change(a));
+        let run = |s: &mut Self, change: &dyn Fn(&mut Run)| edit(&mut s.runs, &e.run_id, |r| change(r));
+        match payload {
+            Payload::RunStarted(p) => self.put_run(p.run.as_ref()),
+            // Another lead took the run, gave it back, or asks to.
+            Payload::RunLeadChanged(p) => self.put_run(p.run.as_ref()),
+            Payload::RunRenamed(p) => run(self, &|r| r.title.clone_from(&p.title)),
+            Payload::RunHeadlineChanged(p) => run(self, &|r| {
+                r.headline.clone_from(&p.headline);
+                r.headline_at = e.time.or(r.headline_at);
+                r.headline_seq = e.seq;
+            }),
+            Payload::RunStopped(_) => run(self, &|r| r.set_status(RunStatus::Closed)),
+            Payload::RunDeleted(_) => self.drop_run(&e.run_id),
+            // A run's own mode (empty when it follows its project again), or a project's: only a re-read.
+            Payload::ModeChanged(p) => {
+                if !p.repo.is_empty() || e.run_id.is_empty() {
+                    self.mode_epoch += 1;
+                } else {
+                    run(self, &|r| {
+                        r.mode.clone_from(&p.mode);
+                        r.pace.clone_from(&p.pace);
+                    });
+                }
+            }
+            Payload::LanguageChanged(p) => {
+                if e.agent_id.is_empty() {
+                    run(self, &|r| r.language.clone_from(&p.language));
+                } else {
+                    agent(self, &|a| a.language.clone_from(&p.language));
+                }
+            }
+            Payload::DecisionRecorded(p) => {
+                if let Some(d) = &p.decision {
+                    let had = self.decisions.get(&e.run_id).map(|l| l.as_slice()).unwrap_or_default();
+                    let list = std::iter::once(d).chain(had.iter().filter(|x| x.id != d.id)).take(MAX_DECISIONS).cloned().collect();
+                    put(&mut self.decisions, &e.run_id, list);
+                }
+            }
+            Payload::AgentSpawned(p) => self.put_agent(p.agent.as_ref()),
+            Payload::AgentStateChanged(p) => agent(self, &|a| {
+                a.state = p.to;
+                a.state_detail.clone_from(&p.detail);
+                a.needs_input = p.needs_input;
+                a.last_activity = e.time.or(a.last_activity);
+            }),
+            Payload::AgentExited(p) => agent(self, &|a| {
+                a.set_state(AgentState::Exited);
+                a.exit_code = p.exit_code;
+                a.state_detail.clone_from(&p.reason);
+                a.needs_input = 0;
+                a.last_activity = e.time.or(a.last_activity);
+            }),
+            Payload::AgentRetired(_) => agent(self, &|a| {
+                a.set_state(AgentState::Retired);
+                a.needs_input = 0;
+                a.state_detail.clear();
+                a.pending_reopen = None;
+                a.last_activity = e.time.or(a.last_activity);
+            }),
+            Payload::AgentAdopted(p) => agent(self, &|a| a.terminal_id.clone_from(&p.terminal_id)),
+            Payload::AgentReopenRequested(p) => agent(self, &|a| a.pending_reopen.clone_from(&p.reopen)),
+            Payload::AgentReopenDropped(_) => agent(self, &|a| a.pending_reopen = None),
+            Payload::AgentArchived(_) => agent(self, &|a| a.archived = true),
+            // The same conversation on another model, terminal and session: the agent keeps its identity.
+            Payload::AgentReopened(p) => agent(self, &|a| {
+                a.archived = false;
+                a.pending_reopen = None;
+                a.terminal_id.clone_from(&p.terminal_id);
+                a.session_id.clone_from(&p.session_id);
+                if let Some(r) = &p.reopen {
+                    a.model.clone_from(&r.model);
+                    a.effort.clone_from(&r.effort);
+                    a.deny_edits = r.deny_edits;
+                }
+            }),
+            Payload::AgentPhaseChanged(p) => agent(self, &|a| a.phase = p.to),
+            Payload::AgentAtisChanged(p) => agent(self, &|a| a.atis.clone_from(&p.to)),
+            Payload::AgentRoleChanged(p) => agent(self, &|a| a.role = p.to),
+            Payload::AgentAboutChanged(p) => agent(self, &|a| {
+                a.about.clone_from(&p.about);
+                a.about_source.clone_from(&p.source);
+            }),
+            Payload::AgentsDeleted(p) => self.drop_agents(&p.agent_ids.iter().map(String::as_str).collect()),
+            Payload::MessageSent(p) => {
+                if let Some(m) = &p.message {
+                    self.add_messages(&m.run_id, [m.clone()], true);
+                }
+            }
+            Payload::MessageDelivered(p) => edit(&mut self.messages, &e.run_id, |r| {
+                let key = r.list.keys().rev().find(|k| k.2 == p.message_id).cloned();
+                if let Some(m) = key.and_then(|k| Arc::make_mut(&mut r.list).get_mut(&k)) {
+                    let m = Arc::make_mut(m);
+                    m.delivered_at = e.time.or(m.delivered_at);
+                }
+            }),
+            // A later notice with the same tag replaces the earlier one.
+            Payload::UserNotice(p) => {
+                let list = Arc::make_mut(&mut self.activity);
+                if !p.tag.is_empty() {
+                    list.retain(|a| a.notice.tag != p.tag);
+                }
+                list.push_back(Activity { seq: e.seq, at: e.time, notice: p.clone() });
+                if list.len() > MAX_ACTIVITY {
+                    list.pop_front();
+                }
+            }
+            Payload::SettingChanged(p) => edit(&mut self.settings, &p.key, |s| {
+                // The event carries the effective value now; a reset means the default applies again.
+                if p.value.is_some() {
+                    s.value.clone_from(&p.value);
+                } else if p.to_default {
+                    s.value.clone_from(&s.default);
+                }
+                s.is_set = !p.to_default;
+                s.updated_by = e.actor.clone().or(s.updated_by.take());
+                s.updated_at = e.time.or(s.updated_at);
+            }),
+            Payload::PullRequestChanged(p) => {
+                if let Some(pr) = &p.pull_request {
+                    let mut own = self.pull_requests.get(&pr.agent_id).map(|a| (**a).clone()).unwrap_or_else(|| AgentPullRequests { agent_id: pr.agent_id.clone(), ..Default::default() });
+                    match own.pull_requests.iter_mut().find(|x| x.url == pr.url) {
+                        Some(had) => had.clone_from(pr),
+                        None => own.pull_requests.push(pr.clone()),
+                    }
+                    put(&mut self.pull_requests, &pr.agent_id, own);
+                }
+            }
+            Payload::PromptQueued(p) => {
+                if let Some(q) = &p.prompt {
+                    // A requeue (its typing never reached the terminal) is queued again, so it is no longer done.
+                    if self.prompts_done.contains(&q.id) {
+                        Arc::make_mut(&mut self.prompts_done).remove(&q.id);
+                    }
+                    self.put_prompt(q);
+                }
+            }
+            Payload::PromptTyped(p) => self.drop_prompt(&e.agent_id, &p.prompt_id),
+            Payload::PromptWithdrawn(p) => self.drop_prompt(&e.agent_id, &p.prompt_id),
+            Payload::DevicePaired(p) => {
+                if let Some(d) = &p.device {
+                    if !p.pairing_id.is_empty() {
+                        Arc::make_mut(&mut self.paired_via).insert(d.id.clone(), p.pairing_id.clone());
+                    }
+                    if let Some(devices) = &mut self.devices
+                        && !devices.iter().any(|x| x.id == d.id)
+                    {
+                        Arc::make_mut(devices).push(d.clone());
+                    }
+                }
+            }
+            Payload::HostOwnedChanged(p) => {
+                if let Some(d) = self.devices.as_mut().and_then(|l| Arc::make_mut(l).iter_mut().find(|d| d.id == p.device_id)) {
+                    d.owned = p.owned;
+                }
+            }
+            Payload::DeviceRevoked(p) => {
+                Arc::make_mut(&mut self.paired_via).remove(&p.device_id);
+                if let Some(devices) = &mut self.devices {
+                    retain_vec(devices, |d| d.id != p.device_id);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    pub(crate) fn put_run(&mut self, run: Option<&Run>) {
+        if let Some(r) = run {
+            put(&mut self.runs, &r.id, r.clone());
+        }
+    }
+
+    pub(crate) fn put_agent(&mut self, agent: Option<&Agent>) {
+        if let Some(a) = agent {
+            put(&mut self.agents, &a.id, a.clone());
+        }
+    }
+
+    /// The host forgot a run: it and everything held for it or its agents goes.
+    fn drop_run(&mut self, run: &str) {
+        let gone: Vec<Arc<Agent>> = self.agents.values().filter(|a| a.run_id == run).cloned().collect();
+        self.drop_agents(&gone.iter().map(|a| a.id.as_str()).collect());
+        retain(&mut self.runs, |id, _| id != run);
+        retain(&mut self.messages, |id, _| id != run);
+        retain(&mut self.decisions, |id, _| id != run);
+        retain_vec(&mut self.waiting, |w| w.run_id != run);
+        retain_vec(&mut self.permissions, |p| p.run_id != run);
+        Arc::make_mut(&mut self.run_epoch).remove(run);
+    }
+
+    fn drop_agents(&mut self, gone: &BTreeSet<&str>) {
+        if gone.is_empty() {
+            return;
+        }
+        let runs: BTreeSet<String> = self.agents.values().filter(|a| gone.contains(a.id.as_str())).map(|a| a.run_id.clone()).collect();
+        for run in runs {
+            edit(&mut self.messages, &run, |r| {
+                Arc::make_mut(&mut r.list).retain(|_, m| !gone.contains(m.to_id.as_str()) && !m.from.as_ref().is_some_and(|f| gone.contains(f.id.as_str())));
+            });
+        }
+        retain(&mut self.agents, |id, _| !gone.contains(id));
+        retain(&mut self.prompts, |id, _| !gone.contains(id));
+        retain(&mut self.pull_requests, |id, _| !gone.contains(id));
+        retain(&mut self.agent_waits, |id, _| !gone.contains(id));
+        retain_vec(&mut self.waiting, |w| !gone.contains(w.agent_id.as_str()));
+        retain_vec(&mut self.permissions, |p| !gone.contains(p.agent_id.as_str()));
+    }
+
+    /// Adds messages to a run's. `newer`: they replace one already there (an event); else the one there, which events may
+    /// have changed, stays.
+    pub(crate) fn add_messages(&mut self, run: &str, page: impl IntoIterator<Item = Message>, newer: bool) {
+        let entry = Arc::make_mut(&mut self.messages).entry(run.to_owned()).or_default();
+        let list = Arc::make_mut(&mut Arc::make_mut(entry).list);
+        for m in page {
+            let key = MessageKey::of(&m);
+            if newer || !list.contains_key(&key) {
+                list.insert(key, Arc::new(m));
+            }
+        }
+    }
+
+    pub(crate) fn set_message_load(&mut self, run: &str, load: Load) {
+        if self.messages.get(run).map(|r| r.load).unwrap_or_default() != load {
+            Arc::make_mut(Arc::make_mut(&mut self.messages).entry(run.to_owned()).or_default()).load = load;
+        }
+    }
+
+    fn touch_prompts(&mut self, agent: &str) {
+        *Arc::make_mut(&mut self.prompt_touch).entry(agent.to_owned()).or_default() += 1;
+    }
+
+    pub(crate) fn prompt_touches(&self, agent: &str) -> u64 {
+        self.prompt_touch.get(agent).copied().unwrap_or_default()
+    }
+
+    fn put_prompt(&mut self, q: &QueuedPrompt) {
+        let list = Arc::make_mut(Arc::make_mut(&mut self.prompts).entry(q.agent_id.clone()).or_default());
+        list.retain(|x| x.id != q.id);
+        list.push(q.clone());
+        list.sort_by_key(|x| x.created_at.map(|t| (t.seconds, t.nanos)));
+        self.touch_prompts(&q.agent_id);
+    }
+
+    /// A prompt the host answered as queued, before its event arrives.
+    pub(crate) fn add_prompt(&mut self, q: &QueuedPrompt) {
+        if !self.prompts_done.contains(&q.id) && !self.prompts.get(&q.agent_id).is_some_and(|l| l.iter().any(|x| x.id == q.id)) {
+            self.put_prompt(q);
+        }
+    }
+
+    /// A prompt that was typed or taken back: it goes for good.
+    pub(crate) fn drop_prompt(&mut self, agent: &str, id: &str) {
+        Arc::make_mut(&mut self.prompts_done).insert(id.to_owned());
+        self.touch_prompts(agent);
+        if self.prompts.get(agent).is_some_and(|l| l.iter().any(|x| x.id == id)) {
+            edit(&mut self.prompts, agent, |l| l.retain(|x| x.id != id));
+        }
+    }
+
+    /// An agent's queue as the host listed it, unless it changed here since the listing was asked for.
+    pub(crate) fn set_prompts(&mut self, agent: &str, list: Vec<QueuedPrompt>, touched: u64) {
+        if self.prompt_touches(agent) == touched {
+            let list = list.into_iter().filter(|q| !self.prompts_done.contains(&q.id)).collect();
+            put(&mut self.prompts, agent, list);
+        }
+    }
+
+    fn shell_changed(&mut self, c: &ShellChange) {
+        // A host whose list was not read yet is left to that reading.
+        let (Some(shell), Some(shells)) = (&c.shell, &mut self.shells) else { return };
+        let list = Arc::make_mut(shells);
+        match list.iter_mut().find(|s| s.id == shell.id) {
+            // It stays, marked, so a view of it keeps its last output until the user closes it (`Host::forget_shell`).
+            Some(had) if c.closed => had.exited = true,
+            Some(had) => had.clone_from(shell),
+            None if c.closed => {}
+            None => list.push(shell.clone()),
+        }
+    }
+
+    pub(crate) fn forget_shell(&mut self, id: &str) {
+        if let Some(shells) = &mut self.shells {
+            retain_vec(shells, |s| s.id != id);
+        }
+    }
+
+    /// The agents as the host listed them again; one that is not in the list stays (an event decides that).
+    /// Returns whether anything changed.
+    pub(crate) fn merge_agents(&mut self, listed: Vec<Agent>) -> bool {
+        let mut changed = false;
+        for a in listed {
+            if self.agents.get(&a.id).is_none_or(|had| **had != a) {
+                changed = true;
+                self.put_agent(Some(&a));
+            }
+        }
+        changed
+    }
+
+    pub(crate) fn set_settings(&mut self, list: Vec<Setting>) {
+        replace_map(&mut self.settings, list.into_iter().map(|s| (s.key.clone(), s)));
+    }
+
+    pub(crate) fn set_agent_waits(&mut self, rows: Vec<AgentWaitRow>) {
+        replace_map(&mut self.agent_waits, rows.into_iter().filter_map(|r| Some((r.agent_id, r.wait?))));
+    }
+
+    /// The pull requests as listed. The agents of a run whose listing failed keep what was known of them.
+    pub(crate) fn set_pull_requests(&mut self, listed: Vec<AgentPullRequests>, failed_runs: &BTreeSet<String>) {
+        let kept: Vec<_> = self.pull_requests.iter().filter(|(id, _)| self.agents.get(*id).is_some_and(|a| failed_runs.contains(&a.run_id))).map(|(id, p)| (id.clone(), (**p).clone())).collect();
+        replace_map(&mut self.pull_requests, kept.into_iter().chain(listed.into_iter().map(|p| (p.agent_id.clone(), p))));
+    }
+
+    pub(crate) fn set_waiting(&mut self, rows: Vec<Waiting>) {
+        replace(&mut self.waiting, rows);
+    }
+
+    pub(crate) fn set_permissions(&mut self, list: Vec<PendingPermission>) {
+        replace(&mut self.permissions, list);
+    }
+
+    pub(crate) fn set_accounts(&mut self, list: Vec<Account>) {
+        replace(&mut self.accounts, list);
+    }
+
+    pub(crate) fn set_profiles(&mut self, list: Vec<Profile>) {
+        replace(&mut self.profiles, list);
+    }
+
+    pub(crate) fn set_shells(&mut self, list: Vec<Shell>) {
+        match &mut self.shells {
+            Some(had) => replace(had, list),
+            None => self.shells = Some(Arc::new(list)),
+        }
+    }
+
+    pub(crate) fn note(&mut self, text: impl Into<String>) {
+        let log = Arc::make_mut(&mut self.log);
+        log.push_back(LogLine { at: SystemTime::now(), text: text.into() });
+        if log.len() > MAX_LOG {
+            log.pop_front();
+        }
+    }
+
+    /// The host's time now, by its last `Hello`.
+    pub fn host_now(&self) -> SystemTime {
+        shift(SystemTime::now(), self.clock_skew_ms)
+    }
+
+    /// A setting's effective value as JSON.
+    pub fn setting(&self, key: &str) -> Option<serde_json::Value> {
+        self.settings.get(key).and_then(|s| s.value.as_ref()).map(crate::json::from_value)
+    }
+}
+
+pub(crate) fn shift(t: SystemTime, ms: i64) -> SystemTime {
+    let by = std::time::Duration::from_millis(ms.unsigned_abs());
+    if ms < 0 { t - by } else { t + by }
+}
+
+/// A timestamp in ms since the epoch; 0 when unset.
+pub fn millis(t: Option<Timestamp>) -> i64 {
+    t.map_or(0, |t| t.seconds * 1000 + i64::from(t.nanos) / 1_000_000)
+}
