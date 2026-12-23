@@ -78,7 +78,7 @@ const probe = () =>
       users,
       responses,
       limit: !!last && last.len < 600 && LIMIT.test(last.tail),
-      sig: users.join('') + '|' + responses.map((r) => r.len + ':' + (r.ended ? 1 : 0)).join(','),
+      sig: users.map((u) => u.len + ':' + (u.mine ? 1 : 0)).join(',') + '|' + responses.map((r) => r.len + ':' + (r.ended ? 1 : 0)).join(','),
     };
   }, promptText);
 

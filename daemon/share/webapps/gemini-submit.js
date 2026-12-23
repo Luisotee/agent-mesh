@@ -22,7 +22,7 @@
 //   status=chat_not_loaded url=<page URL>     (the follow-up chat's earlier turns never loaded: send nothing)
 //   status=draft_cleared url=<page URL>       (a long unsent draft was in the box: dropped and the page reloaded. Set the
 //                                              model and tools again, then run this again)
-//   status=draft_stuck url=<page URL>         (that draft could not be dropped: send nothing)
+//   status=draft_stuck url=<page URL>         (that draft is not this script's, or could not be dropped: send nothing)
 //   status=no_prompt_box                      (no single editable prompt box: send nothing)
 //   status=mismatch                           (the box text did not verify against the file: send nothing, box cleared)
 //   status=not_submitted url=<page URL>       (text verified but no new turn appeared: send nothing more, do not retry blind)
@@ -183,18 +183,24 @@ const insertParts = async () => {
 // The app keeps a box's unsent text as a draft and puts it back when the chat is opened again; clearing a long one (an
 // earlier courier's prompt that never went out) hangs the page. So its draft is dropped from a page of the site that does
 // not run the app, and the chat opened again. The reload may reset the model and the tools, so nothing is sent this time.
+// Only a draft this script left: it notes how its text begins before it types, and any other long draft is the user's.
 const LONG_DRAFT = 20000;
+const MARK = 'agent_mesh_draft';
+const start = promptText.replace(/\s+/g, '').slice(0, 200);
 const draftLength = await page.evaluate((sel) => (document.querySelector(sel).textContent || '').length, selector);
 if (draftLength > LONG_DRAFT) {
   const at = await page.evaluate(() => ({ url: location.href, origin: location.origin }));
   const id = (at.url.match(/\/app\/([^/?#]+)/) || [])[1];
   await page.goto(at.origin + '/robots.txt');
-  const dropped = await page.evaluate((chat) => {
+  const dropped = await page.evaluate(({ chat, starts, mark }) => {
     let n = 0;
+    const ours = [starts, localStorage[mark]].filter((o) => o && o.length === 200);
     for (const k of Object.keys(localStorage).filter((x) => x.startsWith('gemini_chat_drafts'))) {
       try {
         const drafts = JSON.parse(localStorage[k]);
         if (!drafts || !drafts[chat]) continue;
+        const text = String(drafts[chat].textQuery || '').replace(/\s+/g, '');
+        if (!ours.some((o) => text.startsWith(o))) continue;
         delete drafts[chat];
         localStorage[k] = JSON.stringify(drafts);
         n++;
@@ -203,12 +209,15 @@ if (draftLength > LONG_DRAFT) {
       }
     }
     return n;
-  }, id ? 'c_' + id : '__new_chat__');
+  }, { chat: id ? 'c_' + id : '__new_chat__', starts: start, mark: MARK });
   await page.goto(at.url);
   await page.waitForTimeout(3000);
   return `status=${dropped ? 'draft_cleared' : 'draft_stuck'} url=${page.url()} chars=${draftLength}`;
 }
 
+await page.evaluate(({ mark, start }) => {
+  localStorage[mark] = start;
+}, { mark: MARK, start });
 // No click first: a real one hangs while the courier's tab is behind another (the box takes the text with the page's focus).
 await clearBox();
 await insertParts();
@@ -247,7 +256,7 @@ const paint = async () => {
 };
 for (const enter of [pageEnter, () => loc.press('Enter')]) {
   await paint();
-  if (!(await holds())) break;
+  if ((await turnCount()) > before || !(await holds())) break; // sent, late: never a second time
   try {
     await enter();
   } catch (e) {
