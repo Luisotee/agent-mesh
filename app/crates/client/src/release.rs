@@ -39,11 +39,12 @@ struct Version<'a>([u64; 3], Option<&'a str>);
 
 impl<'a> Version<'a> {
     fn parse(text: &'a str) -> Option<Self> {
-        let text = text.strip_prefix('v').unwrap_or(text).split('+').next()?;
+        let text = text.strip_prefix('v').unwrap_or(text);
+        let (text, build) = text.split_once('+').map_or((text, None), |(t, b)| (t, Some(b)));
         let (core, pre) = text.split_once('-').map_or((text, None), |(c, p)| (c, Some(p)));
         let word = |p: &str| !p.is_empty() && p.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-');
         let numbers: Vec<u64> = core.split('.').map(|n| n.parse().ok().filter(|_| n.bytes().all(|b| b.is_ascii_digit()))).collect::<Option<_>>()?;
-        (pre.is_none_or(word)).then_some(Self(numbers.try_into().ok()?, pre))
+        (pre.is_none_or(word) && build.is_none_or(word)).then_some(Self(numbers.try_into().ok()?, pre))
     }
 }
 

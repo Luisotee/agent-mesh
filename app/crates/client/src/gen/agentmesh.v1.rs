@@ -4740,6 +4740,7 @@ pub struct MintLeaseRequest {
     pub kind: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[prost(skip_debug)]
 pub struct MintLeaseResponse {
     #[prost(message, optional, tag = "1")]
     pub lease: ::core::option::Option<Lease>,
@@ -4825,6 +4826,7 @@ pub struct LeaseLogResponse {
 /// On the worker's host, from the bridge root of the guest run: hold a lease for the worker it is about to spawn
 /// (by its slug) or has spawned (by its id). Kept in memory only.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[prost(skip_debug)]
 pub struct HoldLeaseRequest {
     #[prost(string, tag = "1")]
     pub run_id: ::prost::alloc::string::String,
@@ -9667,6 +9669,7 @@ pub struct RevokeSelfResponse {
     pub device: ::core::option::Option<Device>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[prost(skip_debug)]
 pub struct RegisterPushRequest {
     #[prost(message, optional, tag = "1")]
     pub meta: ::core::option::Option<RequestMeta>,
@@ -11012,6 +11015,7 @@ pub struct ListProjectsResponse {
     pub projects: ::prost::alloc::vec::Vec<Project>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[prost(skip_debug)]
 pub struct AddHostRequest {
     #[prost(message, optional, tag = "1")]
     pub meta: ::core::option::Option<RequestMeta>,
@@ -11095,6 +11099,7 @@ pub struct CreateGuestRunRequest {
     pub local_run_id: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+#[prost(skip_debug)]
 pub struct CreateGuestRunResponse {
     #[prost(message, optional, tag = "1")]
     pub run: ::core::option::Option<Run>,
@@ -12840,5 +12845,30 @@ impl ::core::fmt::Debug for ConnectConnectorRequest {
 impl ::core::fmt::Debug for FinishConnectorRequest {
     fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
         f.write_str("FinishConnectorRequest(..)")
+    }
+}
+impl ::core::fmt::Debug for AddHostRequest {
+    fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+        f.write_str("AddHostRequest(..)")
+    }
+}
+impl ::core::fmt::Debug for RegisterPushRequest {
+    fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+        f.write_str("RegisterPushRequest(..)")
+    }
+}
+impl ::core::fmt::Debug for MintLeaseResponse {
+    fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+        f.write_str("MintLeaseResponse(..)")
+    }
+}
+impl ::core::fmt::Debug for HoldLeaseRequest {
+    fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+        f.write_str("HoldLeaseRequest(..)")
+    }
+}
+impl ::core::fmt::Debug for CreateGuestRunResponse {
+    fn fmt(&self, f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
+        f.write_str("CreateGuestRunResponse(..)")
     }
 }
