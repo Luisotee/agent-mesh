@@ -17,11 +17,13 @@ use crate::lists::Lists;
 use crate::proto::event::Payload;
 use crate::proto::subscribe_events_response::Frame;
 use crate::proto::{
-    ActorClass, AgentPullRequests, HelloResponse, ListAccountsRequest, ListAgentWaitsRequest, ListAgentsRequest, ListDevicesRequest, ListMessagesRequest, ListPermissionsRequest, ListProfilesRequest,
-    ListPromptsRequest, ListPullRequestsRequest, ListSettingsRequest, ListShellsRequest, ListWaitingRequest, MessageType, QueuedPrompt, RunStatus, SendPromptAnywayRequest, WithdrawPromptRequest,
+    ActorClass, AgentPullRequests, ClearModelHoldRequest, GetUsageRequest, HelloResponse, ListAccountsRequest, ListAgentWaitsRequest, ListAgentsRequest, ListDevicesRequest, ListMessagesRequest,
+    ListPermissionsRequest, ListProfilesRequest, ListPromptsRequest, ListPullRequestsRequest, ListSettingsRequest, ListShellsRequest, ListWaitingRequest, MessageType, QueuedPrompt, RunStatus,
+    SendPromptAnywayRequest, WithdrawPromptRequest,
 };
 use crate::rpc::{Call, Mesh};
 use crate::state::{Connection, HostState, Load, MessageKey, millis};
+use crate::usage::Hold;
 
 /// The shortest time between two pictures of the state: a burst of events is one redraw.
 const FRAME: Duration = Duration::from_millis(33);
@@ -34,6 +36,7 @@ const AGENTS_EVERY: Duration = Duration::from_secs(30);
 const PULL_REQUESTS_EVERY: Duration = Duration::from_secs(60);
 /// A background job ends and a deadline passes with no event.
 const WAITS_EVERY: Duration = Duration::from_secs(15);
+const USAGE_EVERY: Duration = Duration::from_secs(60);
 const MESSAGE_RETRIES: u32 = 5;
 const MESSAGE_PAGE: i32 = 500;
 /// An event older than this wasn't "just now": history replayed after a reconnect doesn't notify.
@@ -212,6 +215,25 @@ impl Host {
         })
     }
 
+    /// Reads the plans' usage now, not at the next minute; `refresh` makes the host ask the plans' own meters again.
+    pub fn load_usage(&self, refresh: bool) -> Call<()> {
+        let host = self.clone();
+        Call::spawn(self.runtime(), async move {
+            let usage = host.api().get_usage(GetUsageRequest { refresh }).await?;
+            host.update(|s| s.set_usage(usage));
+            Ok(())
+        })
+    }
+
+    /// Lets the host start a held model again before its time.
+    pub fn lift_hold(&self, hold: &Hold) -> Call<()> {
+        let (host, hold) = (self.clone(), hold.clone());
+        Call::spawn(self.runtime(), async move {
+            host.api().clear_model_hold(ClearModelHoldRequest { kind: hold.kind, model: hold.model, account: hold.account, ..Default::default() }).await?;
+            host.load_usage(false).await
+        })
+    }
+
     /// Reads the accounts again: they have no event, so read them when their screen opens and after each write.
     pub fn load_accounts(&self) {
         self.run(Keeper::read_accounts);
@@ -248,6 +270,7 @@ enum Reading {
     PullRequests,
     Permissions,
     Shells,
+    Usage,
 }
 
 /// When something is due.
@@ -265,6 +288,7 @@ enum Due {
     AgentsTick,
     PullRequestsTick,
     WaitsTick,
+    UsageTick,
 }
 
 impl Timers {
@@ -327,6 +351,7 @@ impl Keeper {
         self.timers.within(Due::AgentsTick, AGENTS_EVERY);
         self.timers.within(Due::PullRequestsTick, PULL_REQUESTS_EVERY);
         self.timers.within(Due::WaitsTick, WAITS_EVERY);
+        self.timers.within(Due::UsageTick, USAGE_EVERY);
         loop {
             let next = self.timers.next();
             let timer = async {
@@ -377,6 +402,10 @@ impl Keeper {
             Due::WaitsTick => {
                 self.timers.within(Due::WaitsTick, WAITS_EVERY);
                 self.read(Reading::Waits);
+            }
+            Due::UsageTick => {
+                self.timers.within(Due::UsageTick, USAGE_EVERY);
+                self.read(Reading::Usage);
             }
         }
     }
@@ -543,7 +572,7 @@ impl Keeper {
     }
 
     fn synced(&mut self) {
-        for r in [Reading::Waiting, Reading::Waits, Reading::PullRequests, Reading::Permissions] {
+        for r in [Reading::Waiting, Reading::Waits, Reading::PullRequests, Reading::Permissions, Reading::Usage] {
             self.timers.due.remove(&Due::Read(r));
             self.read(r);
         }
@@ -590,6 +619,7 @@ impl Keeper {
             Reading::Permissions => {
                 read!(self.api.list_permissions(ListPermissionsRequest::default()), |k: &mut Self, r: crate::proto::ListPermissionsResponse| k.state.set_permissions(r.permissions));
             }
+            Reading::Usage => read!(self.api.get_usage(GetUsageRequest::default()), |k: &mut Self, r: crate::proto::GetUsageResponse| k.state.set_usage(r)),
             Reading::Shells => read!(self.api.list_shells(ListShellsRequest::default()), |k: &mut Self, r: crate::proto::ListShellsResponse| k.state.set_shells(r.shells)),
             Reading::Agents => {
                 let touches = self.agent_touches;
