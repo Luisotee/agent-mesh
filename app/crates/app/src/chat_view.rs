@@ -2,10 +2,12 @@
 
 use std::ops::Range;
 use std::sync::Arc;
+use std::time::Duration;
 
 use agent_mesh_client::chat::{Chat, ChatState, Item, ItemKind, ToolCall, tools_summary};
-use agent_mesh_client::proto::{ActorClass, Message, MessageType};
+use agent_mesh_client::proto::{ActorClass, GetAgentProgressRequest, Message, MessageType};
 use agent_mesh_client::words::said_at;
+use agent_mesh_client::work::Context as Filled;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::message_scroller::{MessageScroller, MessageScrollerState};
 use gpui_kit::component::{h_flex, v_flex};
@@ -18,6 +20,9 @@ use crate::picker::Target;
 use crate::shell::{Page, Shell};
 use crate::theme::{MONO, Rail};
 
+/// How often the open conversation's size is asked for.
+const CONTEXT_EVERY: Duration = Duration::from_secs(15);
+
 /// The widest a conversation gets.
 pub const COLUMN: f32 = 780.;
 
@@ -29,6 +34,9 @@ pub struct OpenChat {
     /// The items of each row of the list: neighbouring notes and tool lines share one.
     rows: Vec<Range<usize>>,
     scroller: Entity<MessageScrollerState>,
+    /// How full the conversation is, where the host knows.
+    pub(crate) context: Option<Filled>,
+    _context: Task<()>,
     _watch: Task<()>,
     _follow: Subscription,
 }
@@ -69,6 +77,19 @@ impl Shell {
         }
         slot.host.load_messages(&agent.run_id, false);
         slot.host.load_prompts(&agent.id);
+        // No event says the conversation grew: the host is asked while it is open.
+        let (host, of) = (slot.host.clone(), agent.id.clone());
+        let context = cx.spawn(async move |this, cx| {
+            loop {
+                let call = host.api().get_agent_progress(GetAgentProgressRequest { agent: of.clone() });
+                if let Ok(progress) = call.await
+                    && this.update(cx, |this, cx| this.take_context(&of, progress.context(), cx)).is_err()
+                {
+                    break;
+                }
+                cx.background_executor().timer(CONTEXT_EVERY).await;
+            }
+        });
         let chat = slot.host.chat(self.client.store(), &agent.id);
         chat.set_visible(visible);
         let state = chat.state();
@@ -92,8 +113,15 @@ impl Shell {
                 open.chat.set_following(!scroller.read(cx).is_scrolled_up());
             }
         });
-        self.open_chat = Some(OpenChat { host: host_id, agent: agent.id.clone(), chat, state, rows, scroller, _watch: task, _follow: follow });
+        self.open_chat = Some(OpenChat { host: host_id, agent: agent.id.clone(), chat, state, rows, scroller, context: None, _context: context, _watch: task, _follow: follow });
         self.want_choices(target, cx);
+    }
+
+    fn take_context(&mut self, agent: &str, context: Option<Filled>, cx: &mut gpui_kit::Context<Self>) {
+        if let Some(open) = self.open_chat.as_mut().filter(|c| c.agent == agent && c.context != context) {
+            open.context = context;
+            cx.notify();
+        }
     }
 
     /// Splices the list to a new picture of the conversation, so what is being read stays put.

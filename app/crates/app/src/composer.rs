@@ -4,6 +4,7 @@
 use crate::parts::Tip as _;
 use agent_mesh_client::launch::{attachment_line, attachments_refused};
 use agent_mesh_client::proto::AgentState;
+use agent_mesh_client::usage::Tone;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{InputEvent, Textarea, TextareaState};
@@ -194,9 +195,19 @@ impl Shell {
         let attach_agent = agent.id.clone();
         let mic = self.render_mic(&agent.id, &agent.id, &input, cx);
         // The chips wrap in a narrow box (the split view); the tools stay at the right.
+        // How full its context is; no ring rather than a guess, where the host can't say.
+        let filled = self.open_chat.as_ref().and_then(|c| c.context.as_ref()).map(|c| {
+            let colour = match c.tone {
+                Tone::Fine => rail.muted,
+                Tone::Ahead => rail.need,
+                Tone::Stop => rail.del,
+            };
+            div().id("context").size(px(34.)).flex().items_center().justify_center().tip(c.tip.clone()).child(parts::ring(20., c.share, colour, rail.track))
+        });
         let tools = h_flex()
             .ml_auto()
             .gap(px(2.))
+            .children(filled)
             .child(mic)
             .when(attachable, |el| {
                 el.child(tool("attach", IconName::Paperclip, "Attach a file", cx).on_click(cx.listener(move |this, _, window, cx| {

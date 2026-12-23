@@ -37,8 +37,9 @@ func (u tokenUsage) promptSize() int64 {
 type tokenCountPayload struct {
 	Type string `json:"type"`
 	Info *struct {
-		LastTokenUsage  tokenUsage `json:"last_token_usage"`
-		TotalTokenUsage tokenUsage `json:"total_token_usage"`
+		LastTokenUsage     tokenUsage `json:"last_token_usage"`
+		TotalTokenUsage    tokenUsage `json:"total_token_usage"`
+		ModelContextWindow int64      `json:"model_context_window"`
 	} `json:"info"`
 	// Some shapes carry the usage directly on the payload.
 	LastTokenUsage  tokenUsage `json:"last_token_usage"`
@@ -66,11 +67,17 @@ func (p tokenCountPayload) size() int64 {
 	return u.promptSize()
 }
 
-// rolloutTokens reads the tail of a rollout file for its last token_count size.
-func rolloutTokens(path string) (int64, bool) {
+// Window is the context window a session's record names, 0 when it names none.
+func Window(env map[string]string, sessionID string) int64 {
+	_, window, _ := rolloutTokens(SessionFile(env, sessionID))
+	return window
+}
+
+// rolloutTokens reads the tail of a rollout file for its last token_count: the size, and the window if it names one.
+func rolloutTokens(path string) (tokens, window int64, ok bool) {
 	f, err := os.Open(path)
 	if err != nil {
-		return 0, false
+		return 0, 0, false
 	}
 	defer f.Close()
 	// Keep only the last few MB: token_count lines are frequent, so the newest is near the end.
@@ -79,11 +86,9 @@ func rolloutTokens(path string) (int64, bool) {
 	if st, err := f.Stat(); err == nil && st.Size() > tailBytes {
 		start = st.Size() - tailBytes
 		if _, err := f.Seek(start, 0); err != nil {
-			return 0, false
+			return 0, 0, false
 		}
 	}
-	var tokens int64
-	var have bool
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 0, 256<<10), 8<<20)
 	for sc.Scan() {
@@ -99,14 +104,17 @@ func rolloutTokens(path string) (int64, bool) {
 		if json.Unmarshal(rl.Payload, &p) != nil || p.Type != "token_count" {
 			continue
 		}
+		if p.Info != nil && p.Info.ModelContextWindow > 0 {
+			window = p.Info.ModelContextWindow
+		}
 		if n := p.size(); n > 0 {
-			tokens, have = n, true
+			tokens, ok = n, true
 		}
 	}
 	if sc.Err() != nil {
-		return 0, false // an oversized line ended the scan: unmeasured, never a stale guess
+		return 0, 0, false // an oversized line ended the scan: unmeasured, never a stale guess
 	}
-	return tokens, have
+	return tokens, window, ok
 }
 
 // MeasureContext reads a session's size from its rollout's last token_count line.
@@ -115,7 +123,7 @@ func (a *Adapter) MeasureContext(_ context.Context, req *connect.Request[adapter
 	path := SessionFile(m.Env, m.SessionId)
 	out := &agentmeshv1.ContextUsage{Transcript: path}
 	if path != "" {
-		if tokens, ok := rolloutTokens(path); ok {
+		if tokens, _, ok := rolloutTokens(path); ok {
 			out.Measured, out.Tokens = true, tokens
 			if st, err := os.Stat(path); err == nil {
 				out.WrittenAt = timestamppb.New(st.ModTime())

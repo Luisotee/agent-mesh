@@ -24,6 +24,8 @@ pub struct Context {
     pub tone: Tone,
     /// Those points, 0 to 1.
     pub marks: Vec<f32>,
+    /// The whole of it in lines: how full, and when it is compacted.
+    pub tip: String,
 }
 
 impl GetAgentProgressResponse {
@@ -49,7 +51,9 @@ impl GetAgentProgressResponse {
             _ => Tone::Fine,
         };
         let text = format!("{} of {} tokens ({:.0}%)", tokens(self.context_tokens), tokens(self.context_window), share * 100.0);
-        Some(Context { share, text, tone, marks })
+        let points = self.marks.iter().filter(|m| m.tokens > 0 && m.tokens < self.context_window).map(|m| format!("\n{} at {}", m.label, tokens(m.tokens)));
+        let tip = format!("Context: {text}{}\nThe CLI also compacts on its own when it nears full.", points.collect::<String>());
+        Some(Context { share, text, tone, marks, tip })
     }
 }
 
