@@ -17,7 +17,7 @@ impl Shell {
     pub(crate) fn render_card(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         match self.nav.page {
             Page::Operator | Page::Chat => self.render_agent(window, cx),
-            Page::NewLead => self.render_new_lead(cx),
+            Page::NewLead => self.render_new_lead(window, cx),
         }
     }
 
@@ -27,13 +27,6 @@ impl Shell {
             Some(id) => self.state().agents.get(id).cloned(),
             None => self.open_lead().and_then(|l| l.agent.clone()),
         }
-    }
-
-    fn render_new_lead(&self, cx: &mut Context<Self>) -> AnyElement {
-        let rail = Rail::of(cx);
-        let entries = self.entries();
-        let name = self.entry(&entries).map_or_else(|| "a project".to_owned(), |e| e.name.to_owned());
-        v_flex().size_full().items_center().justify_center().child(div().text_size(px(32.)).font_weight(FontWeight::BOLD).text_color(rail.fg).child(format!("New lead in {name}"))).into_any_element()
     }
 
     fn render_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {

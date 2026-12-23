@@ -13,6 +13,7 @@ use gpui_kit::*;
 
 use crate::look;
 use crate::parts::{self, Avatar};
+use crate::picker::Target;
 use crate::shell::{Page, Shell};
 use crate::theme::{MONO, Rail};
 
@@ -35,6 +36,9 @@ impl Shell {
             Page::Operator | Page::Chat => self.chat_agent(),
             Page::NewLead => None,
         };
+        if self.nav.page == Page::NewLead {
+            self.want_choices(Target::New, cx);
+        }
         let Some(agent) = wanted else {
             self.open_chat = None;
             return;
@@ -62,7 +66,9 @@ impl Shell {
                 }
             }
         });
+        let target = Target::Agent(agent.id.clone());
         self.open_chat = Some(OpenChat { host: host_id, agent: agent.id.clone(), chat, state, scroller, _watch: task });
+        self.want_choices(target, cx);
     }
 
     /// Splices the list to a new picture of the conversation, so what is being read stays put.

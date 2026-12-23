@@ -14,6 +14,7 @@ use gpui_kit::*;
 use crate::chat_view::OpenChat;
 use crate::composer::Composer;
 use crate::look::{self, Entry};
+use crate::picker::Picker;
 use crate::theme::{self, Rail, Tone};
 
 /// What the main card shows.
@@ -59,6 +60,7 @@ pub struct Shell {
     pub(crate) expanded: HashSet<String>,
     /// The options picked for a question, by prompt and question.
     pub(crate) picked: HashMap<(String, String), Vec<String>>,
+    pub(crate) picker: Picker,
     pub(crate) composers: HashMap<String, Composer>,
 }
 
@@ -73,6 +75,7 @@ impl Shell {
             open_chat: None,
             expanded: HashSet::new(),
             picked: HashMap::new(),
+            picker: Picker::default(),
             composers: HashMap::new(),
         };
         let mut hosts = client.watch_hosts();
