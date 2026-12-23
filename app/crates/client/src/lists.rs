@@ -468,8 +468,7 @@ fn projects(s: &HostState, leads: Vec<Lead>) -> (Vec<Group>, Vec<Project>) {
         let name = Some(look(repo, "name")).filter(|n| !n.is_empty()).unwrap_or_else(|| words::repo_name(repo).to_owned());
         Project { repo: repo.to_owned(), name, colour: look(repo, "colour"), shown: shown.iter().any(|r| r == repo), leads: vec![], earlier: vec![], also: vec![], needs: 0, last: 0, newest: 0 }
     };
-    // A path under the host's `~` has no folder to match here: the host lists it, the apps write whole paths.
-    let mut by: BTreeMap<String, Project> = shown.iter().filter(|r| !r.starts_with('~')).map(|r| (r.clone(), empty(r))).collect();
+    let mut by: BTreeMap<String, Project> = shown.iter().map(|r| (r.clone(), empty(r))).collect();
     for lead in leads {
         let home = lead.agent.as_ref().map(|a| a.repo.clone()).unwrap_or_default();
         let seen = |p: &mut Project| {

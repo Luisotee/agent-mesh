@@ -327,11 +327,13 @@ fn with_look(looks: &Value, key: &str, field: &str, value: &str) -> Value {
 
 impl View {
     fn rename(&self, repo: String, name: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let (Some(host), looks) = (self.ctx.host.clone(), self.setting(LOOKS)) else { return };
+        let Some(host) = self.ctx.host.clone() else { return };
         let form = FormSpec { title: "Rename".into(), about: "", verb: "Save", fields: vec![Field::line("name", "Name", name).placeholder(base(&repo).to_owned())] };
         let save = move |v: &kit::Values| {
             // The folder's own name is the default.
             let name = Some(v.text("name")).filter(|n| n != base(&repo)).unwrap_or_default();
+            // As it is now: another device may have changed it since the form opened.
+            let looks = host.state().setting(LOOKS).unwrap_or_default();
             kit::sent(host.api().set_setting(SetSettingRequest { key: LOOKS.to_owned(), value: Some(to_value(&with_look(&looks, &repo, "name", &name))), ..Default::default() }))
         };
         kit::open_form(form, window, cx, save, |_, _, _| {});

@@ -79,6 +79,12 @@ fn dialogs<'a>(lists: &Lists, leads: impl Iterator<Item = &'a Lead>) -> usize {
     leads.map(|l| l.agents().filter(at_dialog).count()).sum()
 }
 
+/// How many of a host's agents wait for the user, at a dialog too.
+pub fn waiting(lists: &Lists) -> usize {
+    let asking = lists.waiting_agents();
+    lists.waiting.len() + lists.agents.iter().filter(|(id, v)| v.stage == Some(Stage::NeedsYou) && !asking.contains(id.as_str())).count()
+}
+
 /// Every project of a host, super projects first as the lists order them.
 pub fn entries<'a>(host: &'a str, lists: &'a Lists) -> impl Iterator<Item = Entry<'a>> {
     // A run that ended without saying where it ran has no project to name or open.

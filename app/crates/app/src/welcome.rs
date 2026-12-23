@@ -196,7 +196,7 @@ impl Shell {
         cx.spawn_in(window, async move |this, cx| {
             let answer = call.await;
             let _ = this.update_in(cx, |this, window, cx| {
-                let Some(w) = this.welcome.as_mut() else { return };
+                let Some(w) = this.welcome.as_mut().filter(|w| w.host == host.id()) else { return };
                 w.busy = false;
                 match answer {
                     Ok(answer) => {
@@ -232,10 +232,11 @@ impl Shell {
     ) {
         let Some(w) = self.welcome.as_mut().filter(|w| !w.busy) else { return };
         w.busy = true;
+        let host = w.host.clone();
         cx.spawn_in(window, async move |this, cx| {
             let done = call.await;
             let _ = this.update_in(cx, |this, window, cx| {
-                let Some(w) = &mut this.welcome else { return };
+                let Some(w) = this.welcome.as_mut().filter(|w| w.host == host) else { return };
                 w.busy = false;
                 match done {
                     Ok(_) => this.say_next(mine, answer, next, cx),
@@ -346,13 +347,9 @@ impl Shell {
         let rail = Rail::of(cx);
         let clis: Vec<(String, CliLogin)> = state.daemon.as_ref().map(|d| d.cli_info.iter().filter(|c| c.installed).map(|c| (c.kind.clone(), c.login())).collect()).unwrap_or_default();
         if clis.is_empty() {
-            let again = kit::button("look-for-clis", "Look again", Some(IconName::RefreshCw), cx).on_click(cx.listener(|this, _, _, _| {
-                if let Some(slot) = this.slot() {
-                    slot.host.retry();
-                }
-            }));
-            let none = "Welcome. No coding CLI is installed here yet: install Claude Code, Antigravity, OpenCode, Codex or another one first.";
-            return vec![says(none, &rail).into_any_element(), h_flex().ml(px(44.)).child(again).into_any_element()];
+            // The host is asked again every few seconds (the client's heartbeat).
+            let none = "Welcome. No coding CLI is installed here yet: install Claude Code, Antigravity, OpenCode, Codex or another one, and it shows up here.";
+            return vec![says(none, &rail).into_any_element()];
         }
         let ready = clis.iter().all(|(_, login)| *login == CliLogin::In);
         let chips = clis.into_iter().map(|(kind, login)| {

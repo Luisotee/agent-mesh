@@ -60,7 +60,7 @@ fn icon(waiting: bool) -> Vec<u8> {
 #[cfg(target_os = "linux")]
 mod system {
     use std::sync::Arc;
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
     use ksni::blocking::{Handle, TrayMethods as _};
     use ksni::menu::StandardItem;
@@ -70,8 +70,14 @@ mod system {
 
     struct Item {
         asks: UnboundedSender<Ask>,
-        waiting: usize,
+        waiting: Arc<AtomicUsize>,
         shown: Arc<AtomicBool>,
+    }
+
+    impl Item {
+        fn waiting(&self) -> usize {
+            self.waiting.load(Ordering::Relaxed)
+        }
     }
 
     impl ksni::Tray for Item {
@@ -84,14 +90,14 @@ mod system {
         }
 
         fn icon_pixmap(&self) -> Vec<Icon> {
-            let mut data = icon(self.waiting > 0);
+            let mut data = icon(self.waiting() > 0);
             // RGBA to the ARGB the tray takes.
             data.as_chunks_mut::<4>().0.iter_mut().for_each(|pixel| pixel.rotate_right(1));
             vec![Icon { width: SIZE as i32, height: SIZE as i32, data }]
         }
 
         fn tool_tip(&self) -> ToolTip {
-            ToolTip { title: tooltip(self.waiting), ..ToolTip::default() }
+            ToolTip { title: tooltip(self.waiting()), ..ToolTip::default() }
         }
 
         fn activate(&mut self, _: i32, _: i32) {
@@ -105,7 +111,7 @@ mod system {
                 };
                 StandardItem { label: label.into(), activate: Box::new(activate), ..StandardItem::default() }.into()
             };
-            vec![item(SHOW, Ask::Show), StandardItem { label: waiting_line(self.waiting), enabled: false, ..StandardItem::default() }.into(), MenuItem::Separator, item(QUIT, Ask::Quit)]
+            vec![item(SHOW, Ask::Show), StandardItem { label: waiting_line(self.waiting()), enabled: false, ..StandardItem::default() }.into(), MenuItem::Separator, item(QUIT, Ask::Quit)]
         }
 
         fn watcher_online(&self) {
@@ -121,21 +127,24 @@ mod system {
 
     pub struct Tray {
         handle: Handle<Item>,
+        waiting: Arc<AtomicUsize>,
         shown: Arc<AtomicBool>,
     }
 
     impl Tray {
         /// Talks to the session's D-Bus, so not on the window's thread. None without one.
         pub fn start(asks: UnboundedSender<Ask>) -> Option<Self> {
-            let shown = Arc::new(AtomicBool::new(true));
-            let handle = Item { asks, waiting: 0, shown: shown.clone() }.assume_sni_available(true).spawn().ok()?;
-            Some(Self { handle, shown })
+            let (waiting, shown) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicBool::new(true)));
+            let handle = Item { asks, waiting: waiting.clone(), shown: shown.clone() }.assume_sni_available(true).spawn().ok()?;
+            Some(Self { handle, waiting, shown })
         }
 
         pub fn set_waiting(&self, waiting: usize) {
+            // The icon draws the number as it is by then, whichever update gets there last.
+            self.waiting.store(waiting, Ordering::Relaxed);
             // It waits for the icon's own thread, and so for the desktop.
             let handle = self.handle.clone();
-            std::thread::spawn(move || handle.update(|item| item.waiting = waiting));
+            std::thread::spawn(move || handle.update(|_| {}));
         }
 
         /// The user can see the icon.

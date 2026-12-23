@@ -59,7 +59,7 @@ func (d *Daemon) ListProjects(ctx context.Context, req *connect.Request[v1.ListP
 	// root too: they get fresh refs, so a branch or a PR's head they pick is there to start from (a failed fetch is not
 	// an error: the refs last fetched are listed). With `quick` neither: it only says whether the repo is one.
 	fetch := false
-	if repo := req.Msg.Repo; repo != "" {
+	if repo := expandHome(req.Msg.Repo); repo != "" {
 		top, err := d.repoTop(ctx, repo)
 		if err != nil {
 			return nil, err
@@ -153,7 +153,7 @@ func (d *Daemon) projectPaths(ctx context.Context) (paths []string, used map[str
 		return nil, nil, nil, err
 	}
 	for _, e := range shown.([]any) {
-		paths = append(paths, filepath.Clean(expandHome(e.(string))))
+		paths = append(paths, filepath.Clean(e.(string)))
 	}
 	for p := range used {
 		paths = append(paths, p)
