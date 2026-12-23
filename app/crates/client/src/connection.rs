@@ -1,0 +1,144 @@
+//! One host's connection (docs/apps.md, "Connections"):
+//!  - ready only when `Hello` answers, not when a socket opens;
+//!  - "online" is a heartbeat (`Hello` on a timer) that keeps answering; one that doesn't drops the connection;
+//!  - the backoff starts over only after the first heartbeat of a connection is answered, so a host that accepts and
+//!    then drops us keeps backing off;
+//!  - a refused token stops the retries; anything else resumes the events after the last one seen.
+
+use std::sync::Arc;
+use std::time::{Duration, SystemTime};
+
+use tokio::sync::{Notify, mpsc};
+use tokio::time::{MissedTickBehavior, interval_at, timeout};
+
+use crate::error::{Code, Error, Result};
+use crate::proto::subscribe_events_response::Frame;
+use crate::proto::{Cursor, HelloRequest, HelloResponse, SubscribeEventsRequest};
+use crate::rpc::{Mesh, random};
+use crate::state::{Connection, Stopped};
+
+/// The API's major version this app speaks (the daemon's `ProtocolVersion`).
+const PROTOCOL_VERSION: i32 = 1;
+const HEARTBEAT: Duration = Duration::from_secs(15);
+const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
+const BACKOFF_BASE: Duration = Duration::from_millis(500);
+const BACKOFF_MAX: Duration = Duration::from_secs(15);
+
+/// What the connection says, in order.
+pub(crate) enum News {
+    State(Connection),
+    Hello(Box<HelloResponse>),
+    Frame(Box<Frame>),
+    Log(String),
+}
+
+pub(crate) struct Connector {
+    pub mesh: Mesh,
+    pub news: mpsc::Sender<News>,
+    /// Try again now: after a stop, or to skip a backoff.
+    pub retry: Arc<Notify>,
+    pub cursor: Option<Cursor>,
+}
+
+impl Connector {
+    pub async fn run(mut self) {
+        let mut attempt = 0;
+        loop {
+            if attempt == 0 {
+                self.tell(News::State(Connection::Connecting)).await;
+            }
+            let Err(e) = self.connect(&mut attempt).await;
+            let message = e.message;
+            let stop = match e.code {
+                Code::Unauthenticated | Code::PermissionDenied => Some(Stopped::Auth),
+                // From `Hello` this is a protocol mismatch ("upgrade the client"); from the app itself, a bad host entry.
+                Code::FailedPrecondition if message.to_lowercase().contains("protocol") => Some(Stopped::Incompatible),
+                Code::FailedPrecondition => Some(Stopped::Config),
+                _ => None,
+            };
+            if let Some(reason) = stop {
+                self.tell(News::Log(format!("stopped: {message}"))).await;
+                self.tell(News::State(Connection::Stopped { reason, message })).await;
+                self.retry.notified().await;
+                attempt = 0;
+                continue;
+            }
+            let wait = backoff(BACKOFF_BASE, BACKOFF_MAX, attempt);
+            attempt += 1;
+            self.tell(News::Log(format!("lost the host ({message}); retrying in {:.1} s", wait.as_secs_f32()))).await;
+            self.tell(News::State(Connection::Reconnecting { attempt, retry_at: SystemTime::now() + wait, error: message })).await;
+            tokio::select! {
+                () = tokio::time::sleep(wait) => {}
+                () = self.retry.notified() => attempt = 0,
+            }
+        }
+    }
+
+    async fn tell(&self, news: News) {
+        let _ = self.news.send(news).await;
+    }
+
+    async fn hello(&self) -> Result<Box<HelloResponse>> {
+        let request = HelloRequest { client: "agent-mesh-app".into(), protocol_version: PROTOCOL_VERSION };
+        match timeout(HELLO_TIMEOUT, self.mesh.hello(request)).await {
+            Ok(answer) => answer.map(Box::new),
+            Err(_) => Err(Error::new(Code::DeadlineExceeded, "the host did not answer")),
+        }
+    }
+
+    /// Connects and stays connected; returns why it no longer is.
+    async fn connect(&mut self, attempt: &mut u32) -> Result<std::convert::Infallible> {
+        let hello = self.hello().await?;
+        self.tell(News::Log(format!("connected to {} (instance {}, {})", hello.daemon_id, hello.instance_id, hello.version))).await;
+        self.tell(News::Hello(hello)).await;
+        self.tell(News::State(Connection::Ready)).await;
+        let mut events = self.mesh.subscribe_events(SubscribeEventsRequest { cursor: self.cursor.clone(), activity: true, ..Default::default() });
+        let heart = async {
+            let mut beat = interval_at(tokio::time::Instant::now() + HEARTBEAT, HEARTBEAT);
+            beat.set_missed_tick_behavior(MissedTickBehavior::Delay);
+            loop {
+                beat.tick().await;
+                match self.hello().await {
+                    Ok(hello) => {
+                        *attempt = 0;
+                        self.tell(News::Hello(hello)).await;
+                    }
+                    Err(e) => return e,
+                }
+            }
+        };
+        let mut cursor = self.cursor.clone();
+        let follow = async {
+            loop {
+                let frame = match events.next().await {
+                    Some(Ok(r)) => r.frame,
+                    Some(Err(e)) => return e,
+                    None => return Error::unreachable("the event stream closed"),
+                };
+                match &frame {
+                    Some(Frame::End(end)) => {
+                        return Error::unreachable(if end.reason.is_empty() { "the host ended the stream".into() } else { format!("the host ended the stream: {}", end.reason) });
+                    }
+                    Some(Frame::Snapshot(s)) => cursor.clone_from(&s.cursor),
+                    Some(Frame::Event(e)) => cursor = Some(Cursor { generation: e.generation.clone(), seq: e.seq }),
+                    _ => {}
+                }
+                if let Some(frame) = frame {
+                    self.tell(News::Frame(Box::new(frame))).await;
+                }
+            }
+        };
+        let ended = tokio::select! {
+            e = heart => e,
+            e = follow => e,
+        };
+        self.cursor = cursor;
+        Err(ended)
+    }
+}
+
+/// A wait that doubles with each attempt, somewhere between half of it and all of it.
+pub(crate) fn backoff(base: Duration, max: Duration, attempt: u32) -> Duration {
+    let [r] = random::<1>();
+    max.min(base.saturating_mul(1 << attempt.min(16))).mul_f32(0.5 + f32::from(r) / 512.0)
+}

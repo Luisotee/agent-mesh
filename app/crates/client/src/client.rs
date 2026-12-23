@@ -1,0 +1,269 @@
+//! The app's hosts: the saved list, a connection to each, and pairing.
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, PoisonError};
+
+use tokio::runtime::{Builder, Handle, Runtime};
+use tokio::sync::{mpsc, watch};
+
+use crate::error::{Error, Result};
+use crate::events::Event;
+use crate::host::{Host, RelayMoved};
+use crate::hosts::{At, HostInfo, Hosts, StoredHost, redeem};
+use crate::http::Link;
+use crate::link::{PairingLink, host_port};
+use crate::rpc::{Call, Mesh, uuid};
+
+/// Where the app keeps its own files, and what the environment fixes.
+#[derive(Clone, Debug)]
+pub struct Config {
+    /// The app's own folder: the host list, the redeem key, the layout.
+    pub data_dir: PathBuf,
+    /// The Electron app's folder, whose host list is read once when this app has none.
+    pub old_data_dir: Option<PathBuf>,
+    /// One host that can't be changed, by its state dir (development).
+    pub only_state_dir: Option<PathBuf>,
+    /// The app's own version.
+    pub version: String,
+}
+
+impl Config {
+    /// The user's folders. `AGENT_MESH_APP_DATA` names another data folder (nothing of the old app is read then) and
+    /// `AGENT_MESH_APP_STATE` the state dir of the only host, for development.
+    pub fn from_env(version: &str) -> Result<Self> {
+        let dir = |name: &str| std::env::var_os(name).map(PathBuf::from).filter(|p| p.is_absolute());
+        let only_state_dir = dir("AGENT_MESH_APP_STATE");
+        let version = version.to_owned();
+        if let Some(data_dir) = dir("AGENT_MESH_APP_DATA") {
+            return Ok(Self { data_dir, old_data_dir: None, only_state_dir, version });
+        }
+        let base = if cfg!(windows) {
+            dir("APPDATA")
+        } else if cfg!(target_os = "macos") {
+            dir("HOME").map(|h| h.join("Library/Application Support"))
+        } else {
+            dir("XDG_CONFIG_HOME").or_else(|| dir("HOME").map(|h| h.join(".config")))
+        };
+        let base = base.ok_or_else(|| Error::internal("this account has no folder for the app's settings"))?;
+        Ok(Self { data_dir: base.join("agent-mesh-app"), old_data_dir: Some(base.join("agent-mesh-desktop")), only_state_dir, version })
+    }
+
+    fn hosts_file(&self) -> PathBuf {
+        self.data_dir.join("hosts.json")
+    }
+}
+
+/// What the window reacts to, in order.
+pub type Events = mpsc::UnboundedReceiver<Event>;
+
+/// The app's hosts and the machine it runs on. Cheap to clone.
+#[derive(Clone)]
+pub struct Client(Arc<Inner>);
+
+struct Inner {
+    config: Config,
+    hosts: watch::Sender<Arc<Vec<Host>>>,
+    /// Held while the list changes and is written, so overlapping changes can't undo one another.
+    stored: tokio::sync::Mutex<Hosts>,
+    /// The hosts whose link is being redeemed: its token is spent by then, so another try must not spend a second.
+    pairing: Mutex<Vec<String>>,
+    events: mpsc::UnboundedSender<Event>,
+    relays: mpsc::UnboundedSender<RelayMoved>,
+    runtime: Handle,
+    /// Kept so its threads live as long as the client. Taken on drop, which must not wait for them.
+    owned: Mutex<Option<Runtime>>,
+}
+
+impl Drop for Inner {
+    fn drop(&mut self) {
+        if let Some(runtime) = self.owned.lock().unwrap_or_else(PoisonError::into_inner).take() {
+            runtime.shutdown_background();
+        }
+    }
+}
+
+impl Client {
+    /// Reads the saved hosts and connects to each. Returns at once: the connections come up behind it.
+    pub fn start(config: Config) -> Result<(Self, Events)> {
+        let runtime =
+            Builder::new_multi_thread().worker_threads(2).thread_name("agent-mesh-client").enable_all().build().map_err(|e| Error::internal(format!("couldn't start the client's threads: {e}")))?;
+        let stored = match &config.only_state_dir {
+            Some(dir) => Hosts::only(StoredHost { id: "local".into(), name: "local".into(), at: At::StateDir { path: dir.clone() } }),
+            None => Hosts::load(&config.hosts_file(), config.old_data_dir.as_ref().map(|d| d.join("hosts.json")).as_deref()),
+        };
+        let (events, heard) = mpsc::unbounded_channel();
+        let (relays, moved) = mpsc::unbounded_channel();
+        let client = Self(Arc::new(Inner {
+            config,
+            hosts: watch::Sender::default(),
+            stored: tokio::sync::Mutex::new(Hosts::default()),
+            pairing: Mutex::default(),
+            events,
+            relays,
+            runtime: runtime.handle().clone(),
+            owned: Mutex::new(Some(runtime)),
+        }));
+        let hosts = stored.list.iter().filter_map(|h| client.connect(h).ok()).collect();
+        client.0.hosts.send_replace(Arc::new(hosts));
+        if let Ok(mut list) = client.0.stored.try_lock() {
+            *list = stored;
+        }
+        client.0.runtime.spawn(follow_relays(Arc::downgrade(&client.0), moved));
+        Ok((client, heard))
+    }
+
+    fn connect(&self, h: &StoredHost) -> Result<Host> {
+        let api = Mesh { link: Link::new(h.endpoint()?), runtime: self.0.runtime.clone() };
+        Ok(Host::connect(h.info(), api, self.0.events.clone(), self.0.relays.clone()))
+    }
+
+    pub fn config(&self) -> &Config {
+        &self.0.config
+    }
+
+    /// Whether the host list is fixed by the environment: then hosts are neither added nor removed.
+    pub fn is_fixed(&self) -> bool {
+        self.0.config.only_state_dir.is_some()
+    }
+
+    pub fn hosts(&self) -> Arc<Vec<Host>> {
+        self.0.hosts.borrow().clone()
+    }
+
+    /// The host list as it changes (a host added, removed).
+    pub fn watch_hosts(&self) -> watch::Receiver<Arc<Vec<Host>>> {
+        self.0.hosts.subscribe()
+    }
+
+    pub fn host(&self, id: &str) -> Option<Host> {
+        self.0.hosts.borrow().iter().find(|h| h.id() == id).cloned()
+    }
+
+    /// Runs work on the client's threads.
+    pub(crate) fn spawn<T: Send + 'static>(&self, work: impl Future<Output = Result<T>> + Send + 'static) -> Call<T> {
+        Call::spawn(&self.0.runtime, work)
+    }
+
+    /// Pairs with the host a link names and connects to it. Empty names take the link's own.
+    pub fn pair(&self, link: PairingLink, name: &str, device_name: &str) -> Call<Host> {
+        let (client, name, device) = (self.clone(), name.to_owned(), device_name.to_owned());
+        self.spawn(async move {
+            client.refuse_fixed()?;
+            let id = link.route.host_id.clone();
+            // A host already paired is refused before the one-time token is spent.
+            let known = client.0.stored.lock().await.list.iter().any(|h| matches!(&h.at, At::Paired { route, .. } if route.host_id == id));
+            if known {
+                return Err(already_there());
+            }
+            let _claim = Claim::take(&client.0, id)?;
+            let host = redeem(&link, &name, &device, &client.0.config.data_dir.join("redeem.key")).await?;
+            client.add(host).await
+        })
+    }
+
+    /// Adds a daemon of this machine by its state dir, and connects to it.
+    pub fn add_state_dir(&self, name: &str, path: PathBuf) -> Call<Host> {
+        let (client, name) = (self.clone(), name.trim().to_owned());
+        self.spawn(async move {
+            client.refuse_fixed()?;
+            if name.is_empty() {
+                return Err(Error::invalid("give the host a name"));
+            }
+            if !path.is_absolute() {
+                return Err(Error::invalid("the state dir must be an absolute path"));
+            }
+            client.add(StoredHost { id: uuid(), name, at: At::StateDir { path: path.components().collect() } }).await
+        })
+    }
+
+    /// Takes a host off the list and drops its connection. Its token stays valid on that host until it is revoked there.
+    pub fn remove(&self, id: &str) -> Call<()> {
+        let (client, id) = (self.clone(), id.to_owned());
+        self.spawn(async move {
+            client.refuse_fixed()?;
+            let mut stored = client.0.stored.lock().await;
+            stored.list.retain(|h| h.id != id);
+            stored.save(&client.0.config.hosts_file()).await?;
+            client.0.hosts.send_modify(|l| *l = Arc::new(l.iter().filter(|h| h.id() != id).cloned().collect()));
+            Ok(())
+        })
+    }
+
+    fn refuse_fixed(&self) -> Result<()> {
+        if self.is_fixed() { Err(Error::refused("the host list is fixed by the environment")) } else { Ok(()) }
+    }
+
+    pub(crate) async fn add(&self, host: StoredHost) -> Result<Host> {
+        let mut stored = self.0.stored.lock().await;
+        if stored.list.iter().any(|h| h.same_target(&host)) {
+            return Err(already_there());
+        }
+        let connected = self.connect(&host)?;
+        stored.list.push(host);
+        if let Err(e) = stored.save(&self.0.config.hosts_file()).await {
+            stored.list.pop();
+            return Err(e);
+        }
+        self.0.hosts.send_modify(|l| *l = Arc::new(l.iter().chain([&connected]).cloned().collect()));
+        Ok(connected)
+    }
+
+    /// The saved hosts, as they are now.
+    pub fn infos(&self) -> Vec<HostInfo> {
+        self.0.hosts.borrow().iter().map(|h| h.info().clone()).collect()
+    }
+}
+
+fn already_there() -> Error {
+    Error::refused("that host is already in the list")
+}
+
+/// One redeeming per host at a time.
+struct Claim<'a>(&'a Inner, String);
+
+impl<'a> Claim<'a> {
+    fn take(inner: &'a Inner, id: String) -> Result<Self> {
+        let mut pairing = inner.pairing.lock().unwrap_or_else(PoisonError::into_inner);
+        if pairing.contains(&id) {
+            return Err(Error::refused("this host is being paired right now: wait for that to finish"));
+        }
+        pairing.push(id.clone());
+        Ok(Self(inner, id))
+    }
+}
+
+impl Drop for Claim<'_> {
+    fn drop(&mut self) {
+        self.0.pairing.lock().unwrap_or_else(PoisonError::into_inner).retain(|x| *x != self.1);
+    }
+}
+
+/// Follows a paired host that moved its relay (docs/relay.md, "Moving the relay"), so the app keeps its pairing instead
+/// of asking for a new link. The address and the token go into the list in one write. The pin and the device's token are
+/// unchanged, and the relay never sees the token, so a wrong address costs reach, not secrecy.
+async fn follow_relays(client: std::sync::Weak<Inner>, mut moved: mpsc::UnboundedReceiver<RelayMoved>) {
+    while let Some(m) = moved.recv().await {
+        let Some(inner) = client.upgrade() else { return };
+        let client = Client(inner);
+        let Some(to) = host_port(&m.address) else { continue };
+        let mut stored = client.0.stored.lock().await;
+        let Some(host) = stored.list.iter_mut().find(|h| h.id == m.host) else { continue };
+        let At::Paired { route, .. } = &mut host.at else { continue };
+        let Some(relay) = &mut route.relay else { continue };
+        let before = relay.clone();
+        relay.host = to.host;
+        relay.port = to.port;
+        if !m.token.is_empty() && !m.token.contains(char::is_whitespace) {
+            relay.token = m.token;
+        }
+        if *relay == before {
+            continue;
+        }
+        let endpoint = host.endpoint();
+        if stored.save(&client.0.config.hosts_file()).await.is_ok()
+            && let (Some(host), Ok(endpoint)) = (client.host(&m.host), endpoint)
+        {
+            host.api().link.set_endpoint(endpoint);
+        }
+    }
+}

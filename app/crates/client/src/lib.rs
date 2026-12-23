@@ -1,0 +1,43 @@
+//! Everything of the agent-mesh desktop app that is not a pixel: the hosts and the way to each, their state, the calls
+//! that act on them, and what the app needs of the machine it runs on.
+//!
+//! [`Client::start`] gives a [`Client`] and the [`Events`] the window reacts to. Each [`Host`] has a [`HostState`]
+//! (`host.watch()`), an immutable picture that already holds the lists the app shows (`state.lists`), and its typed calls
+//! (`host.api().rename_run(..)`). All work runs on the client's own threads; a [`Call`], a [`Stream`] and a `watch`
+//! receiver can be awaited from any executor.
+
+mod client;
+mod connection;
+mod error;
+mod events;
+mod host;
+mod hosts;
+mod http;
+pub mod json;
+mod link;
+pub mod lists;
+mod route;
+mod rpc;
+pub mod state;
+pub mod words;
+
+/// The API's messages, generated from `proto/` by `scripts/gen.sh`.
+#[allow(clippy::all, clippy::pedantic, rustdoc::all)]
+pub mod proto {
+    include!("gen/agentmesh.v1.rs");
+}
+
+// Only the frames of a terminal's stream are the client's; the rest is between the daemon and its terminal host.
+#[allow(clippy::all, clippy::pedantic, dead_code, rustdoc::all)]
+pub(crate) mod term_proto {
+    include!("gen/agentmesh.term.v1.rs");
+}
+
+pub use client::{Client, Config, Events};
+pub use error::{Code, Error, Result};
+pub use events::{Event, Notice};
+pub use host::Host;
+pub use hosts::{HostInfo, HostKind};
+pub use link::{PairingLink, SCHEME};
+pub use rpc::{Call, Mesh, Stream};
+pub use state::HostState;
