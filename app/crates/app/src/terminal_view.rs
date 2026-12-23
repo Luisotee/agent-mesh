@@ -31,7 +31,7 @@ pub struct Frame {
 }
 
 pub struct TerminalPane {
-    pub agent: String,
+    pub of: TerminalOf,
     term: libghostty_vt::Terminal<'static, 'static>,
     render: RenderState<'static>,
     rows: RowIterator<'static>,
@@ -139,21 +139,22 @@ fn key_of(name: &str) -> Key {
 }
 
 impl TerminalPane {
-    pub fn open(host: &Host, agent: &str, window: &mut Window, cx: &mut App) -> libghostty_vt::error::Result<Entity<Self>> {
+    pub fn open(host: &Host, of: TerminalOf, window: &mut Window, cx: &mut App) -> libghostty_vt::error::Result<Entity<Self>> {
         let (cols, rows) = (100, 30);
         let mut term = libghostty_vt::Terminal::new(Options { cols, rows, max_scrollback: SCROLLBACK })?;
-        term.set_default_bg_color(Some(rgb_of(0x131217)))?;
-        term.set_default_fg_color(Some(rgb_of(0xe6e2ee)))?;
+        let (background, text) = crate::theme::terminal_colors();
+        term.set_default_bg_color(Some(rgb_of(background)))?;
+        term.set_default_fg_color(Some(rgb_of(text)))?;
         let replies = Rc::new(RefCell::new(Vec::new()));
         let answers = replies.clone();
         term.on_pty_write(move |_, data| answers.borrow_mut().extend_from_slice(data))?;
         let (render, row_iterator, cell_iterator, keys) = (RenderState::new()?, RowIterator::new()?, CellIterator::new()?, Encoder::new()?);
-        let (host, agent) = (host.clone(), agent.to_owned());
+        let host = host.clone();
         Ok(cx.new(|cx| {
             let focus = cx.focus_handle();
             focus.focus(window, cx);
             Self {
-                agent,
+                of,
                 term,
                 render,
                 rows: row_iterator,
@@ -178,7 +179,7 @@ impl TerminalPane {
 
     fn attach(&mut self, cx: &mut Context<Self>) {
         let (cols, rows) = self.grid;
-        let (link, mut events) = self.host.terminal(TerminalOf::Agent(self.agent.clone()), true, cols, rows);
+        let (link, mut events) = self.host.terminal(self.of.clone(), true, cols, rows);
         self.link = Some(link);
         self.reader = Some(cx.spawn(async move |this: WeakEntity<Self>, cx| {
             while let Some(first) = events.recv().await {

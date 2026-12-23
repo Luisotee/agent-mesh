@@ -3,6 +3,7 @@
 
 use agent_mesh_client::HostState;
 use agent_mesh_client::lists::{AgentView, Bucket, Group, Lead, Lists, Project, Stage};
+use agent_mesh_client::models::choice_label;
 use agent_mesh_client::proto::{Agent, AgentRole, AgentState};
 use gpui_kit::assets::IconName;
 
@@ -23,7 +24,15 @@ pub struct Entry<'a> {
 
 impl<'a> Entry<'a> {
     fn project(host: &'a str, lists: &'a Lists, p: &'a Project) -> Self {
-        Self { key: format!("{host}:{}", p.repo), host, lists, name: &p.name, repos: vec![&p.name], leads: p.leads.iter().collect(), needs: p.needs + dialogs(lists, p.leads.iter()) }
+        Self {
+            key: format!("{host}:{}", p.repo),
+            host,
+            lists,
+            name: if p.name.is_empty() { "No repository" } else { &p.name },
+            repos: vec![&p.name],
+            leads: p.leads.iter().collect(),
+            needs: p.needs + dialogs(lists, p.leads.iter()),
+        }
     }
 
     fn group(host: &'a str, lists: &'a Lists, g: &'a Group) -> Self {
@@ -54,7 +63,9 @@ fn dialogs<'a>(lists: &Lists, leads: impl Iterator<Item = &'a Lead>) -> usize {
 
 /// Every project of a host, super projects first as the lists order them.
 pub fn entries<'a>(host: &'a str, lists: &'a Lists) -> impl Iterator<Item = Entry<'a>> {
-    lists.groups.iter().map(move |g| Entry::group(host, lists, g)).chain(lists.projects.iter().map(move |p| Entry::project(host, lists, p)))
+    // A run that ended without saying where it ran has no project to name or open.
+    let named = lists.projects.iter().filter(|p| !p.repo.is_empty() || !p.leads.is_empty() || p.needs > 0);
+    lists.groups.iter().map(move |g| Entry::group(host, lists, g)).chain(named.map(move |p| Entry::project(host, lists, p)))
 }
 
 fn hash(key: &str) -> usize {
@@ -132,6 +143,7 @@ pub fn status(agent: &Agent, view: Option<&AgentView>, lead: bool) -> Status {
         (Some(Bucket::NeedsYou), _) => Badge::Need,
         (Some(Bucket::Failed), _) | (_, AgentState::Limited) => Badge::Pause,
         (Some(Bucket::Done), _) => Badge::Done,
+        (Some(Bucket::Later), _) => Badge::Later,
         // A lead that is idle is never tucked away: it asks to be given the next thing or retired.
         (Some(Bucket::Idle), _) if lead => Badge::Idle,
         _ => Badge::None,
@@ -150,41 +162,41 @@ pub fn lead_rank(agent: Option<&Agent>, view: Option<&AgentView>, needs: usize) 
     match agent.and_then(|_| view.map(|v| v.bucket)) {
         Some(Bucket::NeedsYou) => 0,
         Some(Bucket::Idle) => 1,
-        Some(Bucket::Working | Bucket::ReadyToReview) => 2,
+        Some(Bucket::Working | Bucket::Later | Bucket::ReadyToReview) => 2,
         _ => 3,
     }
 }
 
-/// The model as a CLI last reported it: an alias (`opus`) as the newest full id seen for it, so its version shows.
+/// A model's full id: an alias or a family (`opus`, agy's `carbon`) as a tier's pick or the newest agent on it names it,
+/// so its version shows.
 pub fn exact_model<'a>(state: &'a HostState, kind: &str, model: &'a str) -> &'a str {
     let versioned = |m: &str| m.bytes().any(|b| b.is_ascii_digit());
     if model.is_empty() || versioned(model) {
         return model;
     }
-    let seen = state.agents.values().filter(|a| a.kind == kind && a.observed_model.contains(model) && versioned(&a.observed_model));
-    seen.max_by_key(|a| a.created_at.map(|t| (t.seconds, t.nanos))).map_or(model, |a| a.observed_model.as_str())
+    let names = |m: &str| m.contains(model) && versioned(m);
+    let tiers = state.usage.as_ref().filter(|_| kind == "agy").and_then(|u| u.response.agy_tiers.iter().map(|t| t.model.as_str()).find(|m| names(m)));
+    let seen = || {
+        let agents = state.agents.values().filter(|a| a.kind == kind);
+        let said = agents.filter_map(|a| [&a.observed_model, &a.model].into_iter().find(|m| names(m)).map(|m| (a.created_at.map(|t| (t.seconds, t.nanos)), m.as_str())));
+        said.max_by_key(|(at, _)| *at).map(|(_, m)| m)
+    };
+    tiers.or_else(seen).unwrap_or(model)
 }
 
-/// "Opus 5.6" from the id a CLI reports: `claude-opus-5-6` or `opencode-go/x`.
-pub fn model_name(id: &str) -> String {
-    let id = id.rsplit('/').next().unwrap_or(id);
-    let id = id.strip_prefix("claude-").unwrap_or(id);
-    let mut words = Vec::new();
-    let mut version = Vec::new();
-    // A release date is not part of the name.
-    for part in id.split('-').filter(|p| p.len() != 8 || !p.bytes().all(|b| b.is_ascii_digit())) {
-        if part.chars().all(|c| c.is_ascii_digit() || c == '.') && !part.is_empty() && part.len() <= 3 {
-            version.push(part);
-        } else {
-            let mut chars = part.chars();
-            words.push(chars.next().map_or_else(String::new, |c| c.to_uppercase().chain(chars).collect()));
-        }
+/// A model as the current app writes it ("Gemini 4 Carbon"): a family the host has named in full is called by that name.
+pub fn model_name(state: &HostState, kind: &str, model: &str) -> String {
+    // agy's meter names its pools in full ("Gemini 4 Carbon"), for a family no agent has named yet.
+    let pool = state.usage.as_ref().filter(|_| kind == "agy" && !model.is_empty()).and_then(|u| {
+        let full = |name: &str| name.split(' ').any(|w| w.eq_ignore_ascii_case(model)) && name.bytes().any(|b| b.is_ascii_digit()) && !name.contains('(');
+        u.response.agy_rows.iter().flat_map(|r| [&r.group, &r.label]).find(|name| full(name))
+    });
+    if let Some(name) = pool {
+        return name.clone();
     }
-    let version = version.join(".");
-    if !version.is_empty() {
-        words.push(version);
-    }
-    words.join(" ")
+    let id = exact_model(state, kind, model);
+    let effortless = ["-low", "-medium", "-high"].iter().find_map(|e| id.strip_suffix(e)).filter(|_| kind == "agy");
+    choice_label(effortless.unwrap_or(id))
 }
 
 /// The vendor whose mark stands beside a model: by its id, else by the CLI that runs it.

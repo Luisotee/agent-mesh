@@ -313,6 +313,23 @@ fn choice(c: &CliModels, model: &str) -> CliChoice {
     }
 }
 
+/// One word or so for a refused pick, for a list; the host's sentence says the whole reason.
+pub fn refusal_word(why: &str) -> String {
+    let lower = why.to_lowercase();
+    if let Some((_, after)) = why.split_once("held until ") {
+        // The host writes "15:04", or "2006-01-02 15:04" for another day.
+        let clock: String = after.chars().take(5).collect();
+        if clock.as_bytes().get(2) == Some(&b':') {
+            return format!("Held until {clock}");
+        }
+        return match after.get(..10).and_then(|d| d.parse::<jiff::civil::Date>().ok()) {
+            Some(day) => format!("Held until {}", day.strftime("%-d %b")),
+            None => "Held".into(),
+        };
+    }
+    if lower.contains("reserve") || lower.contains("limit") { "At its limit".into() } else { "Off".into() }
+}
+
 /// A model's name in a list: Copilot's `auto` is a word.
 pub fn choice_label(id: &str) -> String {
     if id == "auto" { "Auto".into() } else { model_label(id) }

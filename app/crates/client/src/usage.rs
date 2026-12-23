@@ -1,7 +1,7 @@
 //! What each plan has left, as the bars and holds the app shows (`mesh usage`).
 
 use crate::models::{Vendor, cli_name};
-use crate::proto::{AgyTierPick, AgyUsageRow, ClaudeUsage, CliUsageWindow, GetUsageResponse, GoUsageWindow, ModelHold, PlanCost};
+use crate::proto::{AgyTierPick, AgyUsageRow, ClaudeUsage, CliModels, CliUsageWindow, GetUsageResponse, GoUsageWindow, ModelHold, PlanCost};
 use crate::state::millis;
 
 /// The usage of a host's plans, as last read.
@@ -320,6 +320,68 @@ fn span_of(text: &str) -> Span {
     } else {
         Span::Other
     }
+}
+
+/// One line of the held list: a model, or every model of an account.
+#[derive(Clone, Debug)]
+pub struct HeldLine {
+    pub vendor: Vendor,
+    pub kind: String,
+    pub account: String,
+    /// The model's name; empty when it is every model of the account.
+    pub model: String,
+    /// The latest of its holds.
+    pub until: Option<i64>,
+    /// What lifting the line lifts.
+    pub lifts: Vec<Hold>,
+}
+
+/// The holds as lines, one for a model however many of its ids are held. An account whose every listed model is held (or
+/// that the host holds as a whole) is one line. `name` says a model id as the app writes it.
+pub fn held_lines(holds: &[Hold], listed: &[CliModels], name: impl Fn(&str, &str) -> String) -> Vec<HeldLine> {
+    let whole = |h: &Hold| matches!(h.model.as_str(), "*" | "denied");
+    let covers = |h: &Hold, id: &str| h.model == id || (h.kind == "agy" && h.model.split('-').any(|part| part == id));
+    let mut groups: Vec<(&str, &str, Vec<&Hold>)> = Vec::new();
+    for h in holds {
+        match groups.iter_mut().find(|g| g.0 == h.kind && g.1 == h.account) {
+            Some(g) => g.2.push(h),
+            None => groups.push((&h.kind, &h.account, vec![h])),
+        }
+    }
+    let mut lines: Vec<HeldLine> = Vec::new();
+    for (kind, account, holds) in groups {
+        let line = |model: String, lifts: Vec<Hold>| HeldLine {
+            vendor: Vendor::of_cli(kind),
+            kind: kind.to_owned(),
+            account: account.to_owned(),
+            model,
+            until: lifts.iter().filter_map(|h| h.until).max(),
+            lifts,
+        };
+        let models = listed.iter().find(|c| c.kind == kind).map(|c| c.models.as_slice()).unwrap_or_default();
+        let every = holds.iter().any(|h| whole(h)) || (models.len() > 1 && models.iter().all(|m| holds.iter().any(|h| covers(h, &m.id))));
+        if every {
+            let mut all = line(String::new(), holds.iter().map(|h| (*h).clone()).collect());
+            // One call lifts them all: an empty model is every hold of the kind on the account.
+            let first = holds[0];
+            all.lifts = vec![Hold { model: String::new(), ..first.clone() }];
+            lines.push(all);
+            continue;
+        }
+        let mut by_name: Vec<(String, Vec<Hold>)> = Vec::new();
+        for h in holds {
+            let said = match h.model.as_str() {
+                "opencode-go/*" => "Every OpenCode Go model".to_owned(),
+                id => name(kind, id),
+            };
+            match by_name.iter_mut().find(|(n, _)| *n == said) {
+                Some((_, held)) => held.push(h.clone()),
+                None => by_name.push((said, vec![h.clone()])),
+            }
+        }
+        lines.extend(by_name.into_iter().map(|(model, held)| line(model, held)));
+    }
+    lines
 }
 
 /// Token counts the way `mesh cost` writes them: 1.2M, 340k.

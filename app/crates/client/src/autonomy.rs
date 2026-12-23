@@ -70,7 +70,8 @@ pub fn level_by_name(state: &HostState, repo: &str) -> Level {
     level_by(state, repo, by_name)
 }
 
-/// The settings to write (`api().set_setting`) for a repo to have a level: only those that change.
+/// The settings to write (`api().set_setting`) for a repo to have a level: only those that change, the list that gains it
+/// first, so a write that fails in between never leaves the repo in neither.
 pub fn with_level(state: &HostState, repo: &str, level: Level) -> Vec<(&'static str, Value)> {
     if level_of(state, repo) == level || level_by_name(state, repo) > level {
         return Vec::new();
@@ -81,9 +82,11 @@ pub fn with_level(state: &HostState, repo: &str, level: Level) -> Vec<(&'static 
         if level == own {
             next.push(repo.to_owned());
         }
-        (next != had).then(|| (key, Value::from(next)))
+        (next != had).then(|| (level != own, key, Value::from(next)))
     };
-    [change(MERGES, Level::Merges), change(PLANS, Level::Plans)].into_iter().flatten().collect()
+    let mut writes: Vec<_> = [change(MERGES, Level::Merges), change(PLANS, Level::Plans)].into_iter().flatten().collect();
+    writes.sort_by_key(|w| w.0);
+    writes.into_iter().map(|(_, key, v)| (key, v)).collect()
 }
 
 /// What a lead may do by itself in a run, chosen as the run starts.
