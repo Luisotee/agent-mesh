@@ -39,7 +39,9 @@ pub struct TerminalPane {
     keys: Encoder<'static>,
     /// The emulator's own answers to the program's queries.
     replies: Rc<RefCell<Vec<u8>>>,
-    link: Link,
+    host: Host,
+    /// Attached at the first layout: attaching at another size would cut the host's screen to it.
+    link: Option<Link>,
     state: TerminalState,
     focus: FocusHandle,
     grid: (u16, u16),
@@ -51,7 +53,7 @@ pub struct TerminalPane {
     text: Vec<Vec<String>>,
     /// Wheel travel that has not made a whole line yet.
     scrolled: f32,
-    _reader: Task<()>,
+    reader: Option<Task<()>>,
 }
 
 fn rgb_of(c: u32) -> RgbColor {
@@ -145,25 +147,9 @@ impl TerminalPane {
         let replies = Rc::new(RefCell::new(Vec::new()));
         let answers = replies.clone();
         term.on_pty_write(move |_, data| answers.borrow_mut().extend_from_slice(data))?;
-        let (link, mut events) = host.terminal(TerminalOf::Agent(agent.to_owned()), true, cols, rows);
         let (render, row_iterator, cell_iterator, keys) = (RenderState::new()?, RowIterator::new()?, CellIterator::new()?, Encoder::new()?);
-        let agent = agent.to_owned();
+        let (host, agent) = (host.clone(), agent.to_owned());
         Ok(cx.new(|cx| {
-            let reader = cx.spawn(async move |this: WeakEntity<Self>, cx| {
-                while let Some(first) = events.recv().await {
-                    let applied = this.update(cx, |this, cx| {
-                        this.apply(first);
-                        // All that is here already is one frame.
-                        while let Ok(next) = events.try_recv() {
-                            this.apply(next);
-                        }
-                        cx.notify();
-                    });
-                    if applied.is_err() {
-                        break;
-                    }
-                }
-            });
             let focus = cx.focus_handle();
             focus.focus(window, cx);
             Self {
@@ -174,7 +160,8 @@ impl TerminalPane {
                 cells: cell_iterator,
                 keys,
                 replies,
-                link,
+                host,
+                link: None,
                 state: TerminalState::Connecting,
                 focus,
                 grid: (cols, rows),
@@ -184,9 +171,30 @@ impl TerminalPane {
                 dragging: false,
                 text: Vec::new(),
                 scrolled: 0.,
-                _reader: reader,
+                reader: None,
             }
         }))
+    }
+
+    fn attach(&mut self, cx: &mut Context<Self>) {
+        let (cols, rows) = self.grid;
+        let (link, mut events) = self.host.terminal(TerminalOf::Agent(self.agent.clone()), true, cols, rows);
+        self.link = Some(link);
+        self.reader = Some(cx.spawn(async move |this: WeakEntity<Self>, cx| {
+            while let Some(first) = events.recv().await {
+                let applied = this.update(cx, |this, cx| {
+                    this.apply(first);
+                    // All that is here already is one frame.
+                    while let Ok(next) = events.try_recv() {
+                        this.apply(next);
+                    }
+                    cx.notify();
+                });
+                if applied.is_err() {
+                    break;
+                }
+            }
+        }));
     }
 
     fn apply(&mut self, event: TerminalEvent) {
@@ -196,8 +204,10 @@ impl TerminalPane {
             TerminalEvent::Output(bytes) => {
                 self.term.vt_write(&bytes);
                 let replies = std::mem::take(&mut *self.replies.borrow_mut());
-                if !replies.is_empty() {
-                    self.link.input(replies);
+                if !replies.is_empty()
+                    && let Some(link) = &self.link
+                {
+                    link.input(replies);
                 }
             }
             _ => {}
@@ -207,7 +217,9 @@ impl TerminalPane {
     fn send(&mut self, bytes: Vec<u8>, cx: &mut Context<Self>) {
         self.selection = None;
         self.term.scroll_viewport(ScrollViewport::Bottom);
-        self.link.input(bytes);
+        if let Some(link) = &self.link {
+            link.input(bytes);
+        }
         cx.notify();
     }
 
@@ -301,7 +313,9 @@ impl TerminalPane {
         // A full-screen program has no scrollback of its own here: the wheel is its arrow keys.
         if self.term.mode(Mode::ALT_SCREEN_SAVE).unwrap_or(false) {
             let arrow: &[u8] = if lines > 0. { b"\x1b[A" } else { b"\x1b[B" };
-            self.link.input(arrow.repeat(lines.abs() as usize));
+            if let Some(link) = &self.link {
+                link.input(arrow.repeat(lines.abs() as usize));
+            }
         } else {
             self.term.scroll_viewport(ScrollViewport::Delta(-(lines as isize)));
             self.selection = None;
@@ -321,7 +335,12 @@ impl TerminalPane {
         if (cols, rows) != self.grid && self.term.resize(cols, rows, f32::from(cell) as u32, LINE as u32).is_ok() {
             self.grid = (cols, rows);
             self.selection = None;
-            self.link.resize(cols, rows);
+            if let Some(link) = &self.link {
+                link.resize(cols, rows);
+            }
+        }
+        if self.link.is_none() {
+            self.attach(cx);
         }
         let mut frame = Frame { fills: Vec::new(), lines: Vec::new() };
         self.text.clear();
