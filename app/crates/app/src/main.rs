@@ -3,10 +3,12 @@ mod card;
 mod cards;
 mod chat_view;
 mod composer;
+mod limits;
 mod look;
 mod marks;
 mod new_lead;
 mod operator;
+mod palette;
 mod parts;
 mod picker;
 mod rail;
@@ -34,6 +36,7 @@ fn main() {
         }
         gpui_kit::init(cx);
         theme::apply(cx);
+        palette::bind_keys(cx);
         let options = WindowOptions {
             titlebar: Some(TitlebarOptions { title: Some("agent-mesh".into()), ..TitleBar::title_bar_options() }),
             window_bounds: Some(WindowBounds::centered(None, size(px(1440.), px(900.)), cx)),

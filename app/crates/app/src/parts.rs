@@ -21,9 +21,9 @@ pub fn crown(size: f32) -> Svg {
     svg().path(CROWN_PATH).size(px(size)).flex_none().text_color(white())
 }
 
-/// The mark of a model's vendor, or a ring for one without (OpenAI has none in the set).
-pub fn vendor_mark(vendor: &str, size: f32) -> AnyElement {
-    let color: Hsla = match vendor {
+/// The colour of a vendor's mark and rings.
+pub fn vendor_color(vendor: &str) -> Hsla {
+    match vendor {
         "claude" => rgb(0xd97757).into(),
         "gemini" => rgb(0xa58be0).into(),
         "deepseek" => rgb(0x6b84ff).into(),
@@ -34,7 +34,12 @@ pub fn vendor_mark(vendor: &str, size: f32) -> AnyElement {
         "stepfun" => rgb(0x8988ed).into(),
         "local" => rgb(0x8be9fd).into(),
         _ => rgb(0xfbf9ff).into(),
-    };
+    }
+}
+
+/// The mark of a model's vendor, or a ring for one without (OpenAI has none in the set).
+pub fn vendor_mark(vendor: &str, size: f32) -> AnyElement {
+    let color = vendor_color(vendor);
     match mark_path(vendor) {
         Some(path) => svg().path(path).size(px(size)).flex_none().text_color(color).into_any_element(),
         None => icon(IconName::Circle, size).text_color(color).into_any_element(),

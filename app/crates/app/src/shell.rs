@@ -215,17 +215,24 @@ impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let rail = Rail::of(cx);
         let tone = self.tone();
-        v_flex().id("shell").size_full().bg(rail.bg).text_color(cx.theme().foreground).font_family(theme::FONT).track_focus(&self.focus).child(self.render_top_bar(window, cx)).child(
-            h_flex().flex_1().min_h_0().items_stretch().child(self.render_rail(cx)).child(
-                h_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .items_stretch()
-                    .bg(tone.tint)
-                    .rounded_tl(px(24.))
-                    .child(self.render_sidebar(cx))
-                    .child(v_flex().flex_1().min_w_0().mt(px(12.)).mr(px(12.)).mb(px(12.)).bg(rail.bg).rounded(px(20.)).overflow_hidden().when(true, |el| el.child(self.render_card(window, cx)))),
-            ),
-        )
+        self.with_shortcuts(v_flex().id("shell"), cx)
+            .size_full()
+            .bg(rail.bg)
+            .text_color(cx.theme().foreground)
+            .font_family(theme::FONT)
+            .track_focus(&self.focus)
+            .child(self.render_top_bar(window, cx))
+            .child(
+                h_flex().flex_1().min_h_0().items_stretch().child(self.render_rail(cx)).child(
+                    h_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .items_stretch()
+                        .bg(tone.tint)
+                        .rounded_tl(px(24.))
+                        .child(self.render_sidebar(cx))
+                        .child(v_flex().flex_1().min_w_0().mt(px(12.)).mr(px(12.)).mb(px(12.)).bg(rail.bg).rounded(px(20.)).overflow_hidden().when(true, |el| el.child(self.render_card(window, cx)))),
+                ),
+            )
     }
 }

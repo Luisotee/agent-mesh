@@ -22,8 +22,15 @@ impl Shell {
                 .gap(px(6.))
                 .child(parts::icon(IconName::Waypoints, 20.).text_color(rail.fg))
                 .child(div().ml(px(8.)).font_weight(FontWeight::BOLD).child("agent-mesh"))
-                .child(div().flex_1())
-                .child(parts::plain("search", 10., None, cx).accessibility_label("Find").tooltip("Find (Ctrl+K)").size(px(34.)).child(parts::icon(IconName::Search, 18.).text_color(rail.muted)))
+                .child(div().flex_1().min_w_0().flex().justify_center().overflow_hidden().child(self.render_limits(cx)))
+                .child(
+                    parts::plain("search", 10., None, cx)
+                        .on_click(cx.listener(|this, _, window, cx| this.open_palette(window, cx)))
+                        .accessibility_label("Find")
+                        .tooltip("Find (Ctrl+K)")
+                        .size(px(34.))
+                        .child(parts::icon(IconName::Search, 18.).text_color(rail.muted)),
+                )
                 .children(
                     TOOLS.map(|(id, icon, name)| {
                         parts::plain(id, 10., None, cx).accessibility_label(name).tooltip(name).disabled(true).size(px(34.)).child(parts::icon(icon, 18.).text_color(rail.muted))
