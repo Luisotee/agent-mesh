@@ -4,6 +4,7 @@ mod cards;
 mod chat_view;
 mod composer;
 mod events;
+mod first;
 mod limits;
 mod look;
 mod marks;
@@ -15,9 +16,11 @@ mod picker;
 mod rail;
 mod shell;
 mod sidebar;
+mod slash;
 mod terminal_view;
 mod theme;
 mod top_bar;
+mod voice;
 
 use agent_mesh_client::{Client, Config, PairingLink};
 use gpui_kit::component::TitleBar;
@@ -54,6 +57,7 @@ fn main() {
         })
         .detach();
         palette::bind_keys(cx);
+        slash::bind_keys(cx);
         let options = WindowOptions {
             titlebar: Some(TitlebarOptions { title: Some("agent-mesh".into()), ..TitleBar::title_bar_options() }),
             window_bounds: Some(WindowBounds::centered(None, size(px(1440.), px(900.)), cx)),

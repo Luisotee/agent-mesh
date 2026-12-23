@@ -8,16 +8,18 @@ use agent_mesh_client::lists::Lead;
 use agent_mesh_client::{Client, Host, HostState};
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::{h_flex, v_flex};
-use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::chat_view::OpenChat;
 use crate::composer::Composer;
 use crate::events::Target;
+use crate::first::Local;
 use crate::look::{self, Entry};
 use crate::picker::Picker;
+use crate::slash::Slash;
 use crate::terminal_view::TerminalPane;
 use crate::theme::{self, Rail, Tone};
+use crate::voice::Dictation;
 
 /// What the main card shows.
 #[derive(Clone, PartialEq, Eq, Default)]
@@ -69,6 +71,9 @@ pub struct Shell {
     pub(crate) composers: HashMap<String, Composer>,
     /// The notifications shown, by tag.
     pub(crate) notices: HashMap<String, Target>,
+    pub(crate) slash: Slash,
+    pub(crate) dictation: Dictation,
+    pub(crate) local: Local,
 }
 
 impl Shell {
@@ -87,6 +92,9 @@ impl Shell {
             operator_starting: false,
             composers: HashMap::new(),
             notices: HashMap::new(),
+            slash: Slash::default(),
+            dictation: Dictation::default(),
+            local: Local::default(),
         };
         let mut hosts = client.watch_hosts();
         cx.spawn(async move |this, cx| {
@@ -99,6 +107,9 @@ impl Shell {
         })
         .detach();
         shell.set_hosts(&client.hosts(), cx);
+        if shell.hosts.is_empty() {
+            shell.look_local(true, window, cx);
+        }
         cx.observe_self(Self::sync_chat).detach();
         let me = cx.entity();
         cx.observe_in(&me, window, |this, _, window, cx| this.sync_terminal(window, cx)).detach();
@@ -224,6 +235,8 @@ impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let rail = Rail::of(cx);
         let tone = self.tone();
+        let banner = self.render_unreachable(cx);
+        let card = if self.hosts.is_empty() || self.local.open { self.render_first(window, cx) } else { self.render_card(window, cx) };
         self.with_shortcuts(v_flex().id("shell"), cx)
             .size_full()
             .bg(rail.bg)
@@ -233,14 +246,9 @@ impl Render for Shell {
             .child(self.render_top_bar(window, cx))
             .child(
                 h_flex().flex_1().min_h_0().items_stretch().child(self.render_rail(cx)).child(
-                    h_flex()
-                        .flex_1()
-                        .min_w_0()
-                        .items_stretch()
-                        .bg(tone.tint)
-                        .rounded_tl(px(24.))
-                        .child(self.render_sidebar(cx))
-                        .child(v_flex().flex_1().min_w_0().mt(px(12.)).mr(px(12.)).mb(px(12.)).bg(rail.bg).rounded(px(20.)).overflow_hidden().when(true, |el| el.child(self.render_card(window, cx)))),
+                    h_flex().flex_1().min_w_0().items_stretch().bg(tone.tint).rounded_tl(px(24.)).child(self.render_sidebar(cx)).child(
+                        v_flex().flex_1().min_w_0().mt(px(12.)).mr(px(12.)).mb(px(12.)).bg(rail.bg).rounded(px(20.)).overflow_hidden().children(banner).child(div().flex_1().min_h_0().child(card)),
+                    ),
                 ),
             )
     }

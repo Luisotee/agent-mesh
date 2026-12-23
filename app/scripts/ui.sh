@@ -56,6 +56,9 @@ start() {
     --relay-url http://127.0.0.1:1 --relay-tcp 127.0.0.1:1 >"$d/meshd.log" 2>&1 &
   echo $! >"$d/meshd.pid"
 
+  # AGENT_MESH_UI_FIRST=1: the app as on its first start, with no host given.
+  fixed="AGENT_MESH_APP_STATE=$d/state"
+  [ -z "${AGENT_MESH_UI_FIRST:-}" ] || fixed=
   cat >"$d/screen.sh" <<EOF
 #!/bin/sh
 export DISPLAY=:99 XDG_RUNTIME_DIR=$d/run
@@ -65,7 +68,7 @@ openbox >$d/openbox.log 2>&1 &
 # A window mapped before the window manager is ready can stay unmapped.
 i=0; while ! xdotool getactivewindow >/dev/null 2>&1 && [ \$i -lt 20 ]; do sleep 0.1; i=\$((i+1)); done
 exec dbus-run-session -- env GPUI_KIT_DRIVER=socket:$d/driver.sock GPUI_KIT_DRIVER_SIZE=$size \
-  GPUI_KIT_DRIVER_FOREGROUND=1 AGENT_MESH_APP_STATE=$d/state AGENT_MESH_APP_DATA=$d/home/app \
+  GPUI_KIT_DRIVER_FOREGROUND=1 $fixed AGENT_MESH_APP_DATA=$d/home/app \
   $target/debug/agent-mesh-app >$d/app.log 2>&1
 EOF
   chmod +x "$d/screen.sh"
@@ -114,6 +117,13 @@ shot() {
 
 cmd="${1:-}"
 [ $# -gt 0 ] && shift
+# The throwaway daemon's CLI, with none of the caller's environment (an agent's own token would be refused).
+mesh_of() {
+  d="$1"
+  shift
+  env -i PATH="$d/bin:/usr/bin:/bin" HOME="$d/home" "$d/bin/mesh" --state "$d/state" "$@"
+}
+
 seed() {
   d="$(dir)"
   n=0
@@ -125,9 +135,9 @@ seed() {
     repo="${spec%%:*}"
     title="${spec#*:}"
     n=$((n + 1))
-    run="$("$d/bin/mesh" --state "$d/state" start-run --title "$title" |
+    run="$(mesh_of "$d" start-run --title "$title" |
       python3 -I -c 'import json,sys; d=json.load(sys.stdin); print(d.get("run", d)["id"])')"
-    "$d/bin/mesh" --state "$d/state" spawn --run-id "$run" --repo "$d/home/$repo" --role root --slug "lead-$n" \
+    mesh_of "$d" spawn --run-id "$run" --repo "$d/home/$repo" --role root --slug "lead-$n" \
       --kind claude --task "$title" >/dev/null
   done
 }
@@ -137,8 +147,7 @@ start) start "$@" ;;
 do) drive "$@" ;;
 shot) shot "$@" ;;
 mesh)
-  d="$(dir)"
-  env -i PATH="$d/bin:/usr/bin:/bin" HOME="$d/home" "$d/bin/mesh" --state "$d/state" "$@"
+  mesh_of "$(dir)" "$@"
   ;;
 log)
   d="$(dir)"

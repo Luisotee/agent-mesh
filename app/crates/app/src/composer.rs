@@ -47,6 +47,10 @@ impl Shell {
         }
         let input = cx.new(|cx| TextareaState::new(window, cx).auto_grow(2, 10).submit_on_enter(true).placeholder(placeholder));
         let sends = cx.subscribe_in(&input, window, |this, input, event, window, cx| {
+            if let InputEvent::Change = event {
+                // The list of commands follows what is typed.
+                cx.notify();
+            }
             if let InputEvent::PressEnter { shift: false, secondary } = event {
                 if this.nav.page == Page::NewLead {
                     this.start_lead(input, window, cx);
@@ -67,6 +71,9 @@ impl Shell {
         let Some(open) = &self.open_chat else { return };
         if text.is_empty() {
             return;
+        }
+        if self.opens_dialog(&open.agent, &text) {
+            self.nav.terminal = true;
         }
         let call = open.chat.send(&text, now);
         input.update(cx, |input, cx| input.set_value("", window, cx));
@@ -124,6 +131,7 @@ impl Shell {
         let attachable = attachments_refused(&agent.kind).is_none();
         let (send, attach_to, stop) = (input.clone(), input.clone(), agent.id.clone());
         let attach_agent = agent.id.clone();
+        let mic = self.render_mic(&agent.id, &agent.id, &input, cx);
         let row = h_flex()
             .w_full()
             .items_center()
@@ -132,6 +140,7 @@ impl Shell {
             .children(effort)
             .children(run)
             .child(div().flex_1())
+            .child(mic)
             .when(attachable, |el| {
                 el.child(tool("attach", IconName::Paperclip, "Attach a file", cx).on_click(cx.listener(move |this, _, window, cx| {
                     this.attach(attach_agent.clone(), attach_to.clone(), window, cx);
@@ -152,6 +161,7 @@ impl Shell {
                     .on_click(cx.listener(move |this, _, window, cx| this.send_draft(&send, false, window, cx)))
                     .child(parts::icon(IconName::ArrowUp, 18.).text_color(rail.bg)),
             );
+        let text = Textarea::new(&input).appearance(false).text_size(px(15.)).into_any_element();
         h_flex()
             .flex_none()
             .w_full()
@@ -159,7 +169,7 @@ impl Shell {
             .px(px(28.))
             .pb(px(16.))
             .pt(px(6.))
-            .child(frame(cx).max_w(px(COLUMN)).child(Textarea::new(&input).appearance(false).text_size(px(15.))).child(row))
+            .child(self.with_composer_keys(Some(&agent.id), &input, frame(cx), [text, row.into_any_element()], window, cx).max_w(px(COLUMN)))
             .into_any_element()
     }
 }
