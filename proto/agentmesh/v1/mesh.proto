@@ -5306,6 +5306,10 @@ message RequestPermissionRequest {
   // (the questions), `ExitPlanMode` (the plan) and `Elicitation` (an MCP server's request: its server, message, mode,
   // url and requested schema): never for a tool that writes or runs something.
   string input = 4;
+  // The CLI runs with its permission prompts off and asks all the same: its own last guard (Claude Code's check on an
+  // `rm` that could reach `/` or the home folder), or a rule that always asks. With `skip_permissions` on the daemon
+  // refuses such a tool prompt at once instead of holding it.
+  bool cli_guard = 5;
 }
 
 message RequestPermissionResponse {

@@ -278,6 +278,50 @@ public  final class RequestPermissionRequest extends
 
   }
 
+  public static final int CLI_GUARD_FIELD_NUMBER = 5;
+  private boolean cliGuard_;
+  /**
+   * <pre>
+   * The CLI runs with its permission prompts off and asks all the same: its own last guard (Claude Code's check on an
+   * `rm` that could reach `/` or the home folder), or a rule that always asks. With `skip_permissions` on the daemon
+   * refuses such a tool prompt at once instead of holding it.
+   * </pre>
+   *
+   * <code>bool cli_guard = 5 [json_name = "cliGuard"];</code>
+   * @return The cliGuard.
+   */
+  @java.lang.Override
+  public boolean getCliGuard() {
+    return cliGuard_;
+  }
+  /**
+   * <pre>
+   * The CLI runs with its permission prompts off and asks all the same: its own last guard (Claude Code's check on an
+   * `rm` that could reach `/` or the home folder), or a rule that always asks. With `skip_permissions` on the daemon
+   * refuses such a tool prompt at once instead of holding it.
+   * </pre>
+   *
+   * <code>bool cli_guard = 5 [json_name = "cliGuard"];</code>
+   * @param value The cliGuard to set.
+   */
+  private void setCliGuard(boolean value) {
+    
+    cliGuard_ = value;
+  }
+  /**
+   * <pre>
+   * The CLI runs with its permission prompts off and asks all the same: its own last guard (Claude Code's check on an
+   * `rm` that could reach `/` or the home folder), or a rule that always asks. With `skip_permissions` on the daemon
+   * refuses such a tool prompt at once instead of holding it.
+   * </pre>
+   *
+   * <code>bool cli_guard = 5 [json_name = "cliGuard"];</code>
+   */
+  private void clearCliGuard() {
+
+    cliGuard_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.RequestPermissionRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -641,6 +685,52 @@ public  final class RequestPermissionRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The CLI runs with its permission prompts off and asks all the same: its own last guard (Claude Code's check on an
+     * `rm` that could reach `/` or the home folder), or a rule that always asks. With `skip_permissions` on the daemon
+     * refuses such a tool prompt at once instead of holding it.
+     * </pre>
+     *
+     * <code>bool cli_guard = 5 [json_name = "cliGuard"];</code>
+     * @return The cliGuard.
+     */
+    @java.lang.Override
+    public boolean getCliGuard() {
+      return instance.getCliGuard();
+    }
+    /**
+     * <pre>
+     * The CLI runs with its permission prompts off and asks all the same: its own last guard (Claude Code's check on an
+     * `rm` that could reach `/` or the home folder), or a rule that always asks. With `skip_permissions` on the daemon
+     * refuses such a tool prompt at once instead of holding it.
+     * </pre>
+     *
+     * <code>bool cli_guard = 5 [json_name = "cliGuard"];</code>
+     * @param value The cliGuard to set.
+     * @return This builder for chaining.
+     */
+    public Builder setCliGuard(boolean value) {
+      copyOnWrite();
+      instance.setCliGuard(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The CLI runs with its permission prompts off and asks all the same: its own last guard (Claude Code's check on an
+     * `rm` that could reach `/` or the home folder), or a rule that always asks. With `skip_permissions` on the daemon
+     * refuses such a tool prompt at once instead of holding it.
+     * </pre>
+     *
+     * <code>bool cli_guard = 5 [json_name = "cliGuard"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearCliGuard() {
+      copyOnWrite();
+      instance.clearCliGuard();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.RequestPermissionRequest)
   }
   @java.lang.Override
@@ -661,10 +751,11 @@ public  final class RequestPermissionRequest extends
             "summary_",
             "toolUseId_",
             "input_",
+            "cliGuard_",
           };
           java.lang.String info =
-              "\u0000\u0004\u0000\u0000\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u0208\u0004\u0208";
+              "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0003\u0208\u0004\u0208\u0005\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
