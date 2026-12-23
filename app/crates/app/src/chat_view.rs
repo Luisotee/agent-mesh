@@ -9,11 +9,15 @@ use agent_mesh_client::proto::{ActorClass, GetAgentProgressRequest, Message, Mes
 use agent_mesh_client::words::said_at;
 use agent_mesh_client::work::Context as Filled;
 use gpui_kit::assets::IconName;
+use gpui_kit::base::TextSelection;
+use gpui_kit::component::Icon;
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::component::message_scroller::{MessageScroller, MessageScrollerState};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use crate::entries::{copy_item, link_items};
 use crate::look;
 use crate::parts::{self, Avatar, Tip as _};
 use crate::picker::Target;
@@ -219,14 +223,41 @@ impl Shell {
     fn render_item(&self, item: &Item, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         match &item.kind {
-            ItemKind::User(e) => user_bubble(&item.id, &e.text, item.at, &rail).into_any_element(),
-            ItemKind::Assistant(e) => self.render_reply(&item.id, &e.text, item.at, cx),
+            ItemKind::User(e) => self.with_message_menu(&item.id, &e.text, Some(&e.id), user_bubble(&item.id, &e.text, item.at, &rail), cx),
+            ItemKind::Assistant(e) => self.with_message_menu(&item.id, &e.text, None, self.render_reply(&item.id, &e.text, item.at, cx), cx),
             ItemKind::Output(e) => div().my(px(4.)).p(px(12.)).rounded(px(10.)).bg(rail.soft).font_family(MONO).text_size(px(12.5)).child(e.text.clone()).into_any_element(),
             ItemKind::Asked(call) => render_asked(call, &rail),
-            ItemKind::Message(m) => user_bubble(&item.id, &m.body, item.at, &rail).into_any_element(),
+            ItemKind::Message(m) => self.with_message_menu(&item.id, &m.body, None, user_bubble(&item.id, &m.body, item.at, &rail), cx),
             // The quiet ones share rows ([`Shell::render_quiet`]).
             ItemKind::Mesh { .. } | ItemKind::Event(_) | ItemKind::Tools(_) => div().into_any_element(),
         }
+    }
+
+    /// A message with its menu: the link under the pointer, the words selected or all of it, and for a prompt the way
+    /// back to before it.
+    fn with_message_menu(&self, id: &str, text: &str, prompt: Option<&str>, message: impl IntoElement, cx: &mut Context<Self>) -> AnyElement {
+        let adopted = self.chat_agent().is_none_or(|a| a.adopted_pid != 0);
+        let rewind = prompt.filter(|_| !adopted).map(str::to_owned);
+        let agent = self.open_chat.as_ref().map_or_else(String::new, |c| c.agent.clone());
+        let (me, text) = (cx.weak_entity(), text.to_owned());
+        div()
+            .id(SharedString::from(format!("message-{id}")))
+            .w_full()
+            .child(message)
+            .context_menu(move |menu, window, cx| {
+                let menu = match parts::hovered_link() {
+                    Some(url) => link_items(menu, url, cx).separator(),
+                    None => menu,
+                };
+                let selected = TextSelection::selected_text(window, cx);
+                let menu = menu.item(copy_item("Copy", if selected.is_empty() { text.clone() } else { selected }, cx));
+                let Some(entry) = rewind.clone() else { return menu };
+                let (me, agent) = (me.clone(), agent.clone());
+                menu.item(PopupMenuItem::new("Rewind to here").icon(Icon::new(IconName::Undo2).text_color(Rail::of(cx).need)).on_click(move |_, window, cx| {
+                    let _ = me.update(cx, |this, cx| this.confirm_rewind(agent.clone(), entry.clone(), window, cx));
+                }))
+            })
+            .into_any_element()
     }
 
     /// Notes, messages of the mesh and tool lines side by side, and under them what is opened.

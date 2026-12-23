@@ -116,7 +116,7 @@ impl Shell {
         });
     }
 
-    fn confirm_rewind(&mut self, agent: String, entry: String, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn confirm_rewind(&mut self, agent: String, entry: String, window: &mut Window, cx: &mut Context<Self>) {
         let me = cx.weak_entity();
         window.open_alert_dialog(cx, move |dialog, _, _| {
             let (me, agent, entry) = (me.clone(), agent.clone(), entry.clone());

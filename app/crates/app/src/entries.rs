@@ -6,7 +6,7 @@ use agent_mesh_client::lists::{Bucket, is_alive};
 use agent_mesh_client::proto::{Agent, DeleteAgentRequest, DeleteRunRequest, OpenInEditorRequest, RetireAgentRequest, RunStatus, StopRunRequest, WorktreeOutcome};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::ButtonVariant;
-use gpui_kit::component::menu::PopupMenuItem;
+use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::component::{Icon, WindowExt as _, v_flex};
 use gpui_kit::*;
 
@@ -74,6 +74,17 @@ pub fn item(me: &WeakEntity<Shell>, act: Act, target: &Target, cx: &App) -> Popu
     item.on_click(move |_, window, cx| {
         let _ = me.update(cx, |this, cx| this.act(act, &target, window, cx));
     })
+}
+
+/// An entry that puts `text` on the clipboard.
+pub fn copy_item(words: &'static str, text: String, cx: &App) -> PopupMenuItem {
+    PopupMenuItem::new(words).icon(Icon::new(IconName::Copy).text_color(Rail::of(cx).muted)).on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(text.clone())))
+}
+
+/// A web link's own entries.
+pub fn link_items(menu: PopupMenu, url: SharedString, cx: &App) -> PopupMenu {
+    let copy = copy_item("Copy link", url.to_string(), cx);
+    menu.item(PopupMenuItem::new("Open link").icon(Icon::new(IconName::ExternalLink).text_color(Rail::of(cx).accent)).on_click(move |_, _, cx| cx.open_url(&url))).item(copy)
 }
 
 /// Whether `a` is `id`, or was started by it, or by one it started.

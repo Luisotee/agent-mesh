@@ -4,6 +4,8 @@
 use std::f32::consts::TAU;
 use std::time::Duration;
 
+use std::cell::RefCell;
+
 use agent_mesh_client::is_web_link;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
@@ -358,9 +360,18 @@ pub fn tile(size: f32, glyph: IconName, color: Hsla, need: usize, state: Badge, 
         .when(need == 0 && state == Badge::Later, |el| el.child(corner().bg(rail.muted).child(icon(IconName::Clock, (badge * 0.66).round()).text_color(rail.bg)).tip(state.word())))
 }
 
+thread_local! {
+    static HOVERED_LINK: RefCell<Option<SharedString>> = const { RefCell::new(None) };
+}
+
+/// The link of a text the pointer is on, for the menu a right click there opens.
+pub fn hovered_link() -> Option<SharedString> {
+    HOVERED_LINK.with_borrow(Clone::clone).filter(|url| is_web_link(url))
+}
+
 /// Markdown an agent or the user wrote. Its links open only as web links: never a file or an app's own scheme.
 pub fn markdown(id: impl Into<SharedString>, text: impl Into<SharedString>) -> TextView {
-    TextView::markdown(id.into(), text.into()).selectable(true).on_link_click(|url, event, _, cx| {
+    TextView::markdown(id.into(), text.into()).selectable(true).on_link_hover(|url, _, _| HOVERED_LINK.set(url.cloned())).on_link_click(|url, event, _, cx| {
         let primary = !matches!(event, ClickEvent::Mouse(c) if c.up.button == MouseButton::Right);
         if primary && is_web_link(url) {
             cx.open_url(url);
