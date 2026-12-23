@@ -21,8 +21,8 @@ const WINDOW_MS = 240000; // one call's wait
 const CAP_MIN = 25; // everything together: timeout
 const QUIET_MS = 120000; // a page unchanged this long: reload once, then keep waiting
 
-const sameText = (a, b) =>
-  String(a == null ? '' : a).replace(/\s+/g, ' ').trim() === String(b == null ? '' : b).replace(/\s+/g, ' ').trim();
+const bare = (s) => String(s == null ? '' : s).replace(/\s+/g, '');
+const sameText = (a, b) => bare(a) === bare(b);
 
 const clock = () => page.evaluate(() => Date.now());
 const readFile = async (p) => {
@@ -58,12 +58,19 @@ const W = state.chatWait;
 const probe = () =>
   page.evaluate(() => {
     const LIMIT = /reached your limit|limit for chats|come back later|try again tomorrow|usage limit/i;
-    const users = [...document.querySelectorAll('user-query')].map((e) => e.innerText || '');
-    const responses = [...document.querySelectorAll('model-response')].map((e) => ({
-      len: (e.innerText || '').length,
-      tail: (e.innerText || '').slice(-300),
-      ended: !!e.querySelector('message-actions'),
-    }));
+    // A user turn's own text is its lines: around them the page adds a "You said <shortened prompt>" heading. Read by
+    // textContent, as innerText is empty for a turn the browser skips rendering (a background tab, an off-screen turn).
+    const users = [...document.querySelectorAll('user-query')].map((e) => {
+      const own = [...e.querySelectorAll('.query-text-line')];
+      return own.length ? own.map((l) => l.textContent).join('\n') : e.innerText || '';
+    });
+    const responses = [...document.querySelectorAll('model-response')].map((e) => {
+      // Without the actions, which repeat the prompt in a hidden label.
+      const copy = e.cloneNode(true);
+      copy.querySelectorAll('message-actions').forEach((n) => n.remove());
+      const text = copy.textContent.trim();
+      return { len: text.length, tail: text.slice(-300), ended: !!e.querySelector('message-actions') };
+    });
     const last = responses[responses.length - 1];
     return {
       url: location.href,
@@ -80,6 +87,8 @@ let phase = 'waiting';
 let signal = '';
 
 while (true) {
+  // A background tab updates parts of the page only when it paints, which taking a picture makes it do.
+  await page.screenshot().catch(() => null);
   const p = await probe();
   t = await clock();
   signal = '';
