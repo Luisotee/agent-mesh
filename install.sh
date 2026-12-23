@@ -25,12 +25,12 @@ STALE_RULE_FILES=("${COPILOT_HOME:-$HOME/.copilot}/copilot-instructions.md")
 OPENCODE_RULES="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/AGENTS.md"
 OPENCODE_SKILLS="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/skills"
 OPENCODE_COMMANDS="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/commands"
-SKILLS=(delegate delegate-review check-plan self-review find-peers harvest-peers server-audit make-concise interpret-recording code-simplification code-review-and-quality diagnosing-bugs verification-before-completion codebase-design frontend-ui-engineering source-driven-development)
-OPENCODE_COMMAND_NAMES=(delegate delegate-review check-plan self-review find-peers harvest-peers server-audit make-concise code-simplification code-review-and-quality diagnosing-bugs verification-before-completion codebase-design frontend-ui-engineering source-driven-development)
+SKILLS=(delegate delegate-review check-plan self-review find-peers harvest-peers server-audit make-concise interpret-recording code-simplification code-review-and-quality diagnosing-bugs verification-before-completion codebase-design frontend-ui-engineering frontend-design animate source-driven-development)
+OPENCODE_COMMAND_NAMES=(delegate delegate-review check-plan self-review find-peers harvest-peers server-audit make-concise code-simplification code-review-and-quality diagnosing-bugs verification-before-completion codebase-design frontend-ui-engineering frontend-design animate source-driven-development)
 # Which Claude Code plugin ships a skill: the share folder's plugin carries the worker's skills (check-plan,
 # self-review, server-audit, interpret-recording, and the bundled community skills code-simplification,
 # code-review-and-quality, diagnosing-bugs, verification-before-completion, codebase-design,
-# frontend-ui-engineering, source-driven-development: each folder's
+# frontend-ui-engineering, frontend-design, animate, source-driven-development: each folder's
 # UPSTREAM.md names its source, commit and licence), `agent-mesh-root` the four only a root uses (delegate,
 # delegate-review, find-peers, harvest-peers: meshd loads it for a root's launch alone) and make-concise its own.
 # They are separate marketplace plugins (and separate skill links), so an install of one does not stand in for
@@ -85,6 +85,28 @@ link() { # link <target> <link-path>: replace an old symlink, refuse to clobber 
   fi
   ln -s "$target" "$path"
   echo "linked $path -> $target"
+}
+
+user_skill() { # user_skill <path> <skill>: true when the user already has this skill of their own at <path> (a real
+  # file or folder, or a symlink that is not one of ours into $DAEMON_LIB or this checkout), so link() must not
+  # replace it and uninstall must not remove it (uninstall only ever removes links into $DAEMON_LIB). Also true
+  # for frontend-design and animate when the user has their own copy in ~/.agents/skills, which agy, OpenCode,
+  # Codex, Cursor and Copilot read beside our roots: linking ours there too would give their sessions two
+  # competing copies, and a mesh agent gets ours per launch regardless (Claude Code plugin, OpenCode's share
+  # skills paths, agy/Codex/Cursor worktree copies).
+  local path="$1" skill="$2"
+  if [[ -e "$path" || -L "$path" ]]; then
+    if [[ ! -L "$path" ]]; then return 0; fi
+    case "$(readlink "$path")" in
+      "$DAEMON_LIB"/*|"$REPO"/*) ;;
+      *) return 0 ;;
+    esac
+  fi
+  case "$skill" in
+    frontend-design|animate)
+      [[ -e "$HOME/.agents/skills/$skill" || -L "$HOME/.agents/skills/$skill" ]] && return 0 ;;
+  esac
+  return 1
 }
 
 has() { command -v "$1" >/dev/null; }
@@ -883,9 +905,19 @@ for i in "${!SKILL_ROOTS[@]}"; do
   has "${ROOT_CLIS[$i]}" || continue
   for skill in "${SKILLS[@]}"; do
     # Claude Code's own copies: a skill whose plugin the user installed at user scope comes from the plugin,
-    # not from a link of ours (`--plugin` says the same for all of them before the plugins exist).
+    # not from a link of ours (`--plugin` says the same for all of them before the plugins exist). For
+    # frontend-design that is also the official plugin of the same name: the user's copy stays in their
+    # sessions, and a lean mesh launch turns that plugin off so ours is the one a worker gets.
     if [[ "$root" == "$HOME/.claude/skills" ]] \
-        && { [[ "$PLUGIN" == 1 ]] || claude_plugin_user_scope "$(skill_plugin "$skill")"; }; then
+        && { [[ "$PLUGIN" == 1 ]] || claude_plugin_user_scope "$(skill_plugin "$skill")" \
+             || { [[ "$skill" == frontend-design ]] && claude_plugin_user_scope frontend-design; }; }; then
+      unlink_if_into "$root/$skill" "$DAEMON_LIB"
+      continue
+    fi
+    # The user's own copy at this path (or, for frontend-design/animate, in ~/.agents/skills) is kept, never
+    # replaced: skip our link there and take out an earlier link of ours beside their ~/.agents copy.
+    if user_skill "$root/$skill" "$skill"; then
+      echo "skip: $root/$skill: you already have your own $skill skill, so ours is not linked there (a mesh agent still gets ours per launch)"
       unlink_if_into "$root/$skill" "$DAEMON_LIB"
       continue
     fi
@@ -904,8 +936,18 @@ if has opencode; then
   link "$CURRENT/share/opencode/adopt-plugin.js" "$OPENCODE_ADOPT"
   link "$CURRENT/share/opencode/v2/adopt" "$OPENCODE_ADOPT_V2"
   for skill in "${OPENCODE_COMMAND_NAMES[@]}"; do
-    link "$(skill_source "$skill")" "$OPENCODE_SKILLS/$skill"
-    link "$CURRENT/share/opencode/commands/$skill.md" "$OPENCODE_COMMANDS/$skill.md"
+    if user_skill "$OPENCODE_SKILLS/$skill" "$skill"; then
+      echo "skip: $OPENCODE_SKILLS/$skill: you already have your own $skill skill, so ours is not linked there (a mesh agent still gets ours per launch)"
+      unlink_if_into "$OPENCODE_SKILLS/$skill" "$DAEMON_LIB"
+    else
+      link "$(skill_source "$skill")" "$OPENCODE_SKILLS/$skill"
+    fi
+    # A command file of the user's own there is kept too (an empty skill name: only the path check applies).
+    if user_skill "$OPENCODE_COMMANDS/$skill.md" ""; then
+      echo "skip: $OPENCODE_COMMANDS/$skill.md: you already have one of your own, so ours is not linked there"
+    else
+      link "$CURRENT/share/opencode/commands/$skill.md" "$OPENCODE_COMMANDS/$skill.md"
+    fi
   done
   if [[ -f "$OPENCODE_RULES" ]]; then
     set_block "$OPENCODE_RULES" 1

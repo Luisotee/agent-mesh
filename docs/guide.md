@@ -55,7 +55,8 @@ Each reviewer works inside the repo at the PR's head and changes nothing. You ge
 - **`/self-review`**: a worker reviews its own diff against the task before it reports done, and fixes what holds up.
 - **`/check-plan`**, **`/make-concise`** and **`/server-audit`**: below.
 - **`/interpret-recording`**: the agent a recording's transcript is sent to uses it (see Voice and recordings).
-- **`/code-simplification`**, **`/diagnosing-bugs`**, **`/verification-before-completion`**, **`/codebase-design`** and **`/frontend-ui-engineering`** and **`source-driven-development`**: bundled community skills (MIT, each folder's `UPSTREAM.md` names its source and commit) for simplifying a diff, diagnosing a hard bug, verifying before claiming done, designing a module's interface, and building a user interface; the worker procedure names the step for each.
+- **`/code-simplification`**, **`/diagnosing-bugs`**, **`/verification-before-completion`**, **`/codebase-design`** and **`/frontend-ui-engineering`** and **`source-driven-development`**: bundled community skills (each folder's `UPSTREAM.md` names its source, commit and licence) for simplifying a diff, diagnosing a hard bug, verifying before claiming done, designing a module's interface, and building a user interface; the worker procedure names the step for each.
+- **`/frontend-design`** and **`/animate`**: bundled community skills for how a UI looks and how it moves (Apache-2.0 and MIT, each folder's `UPSTREAM.md` names its source and commit). A worker doing UI work loads `frontend-design`, which decides the look, beside `/frontend-ui-engineering` for code, states and accessibility; it loads `animate` only when the task involves animation. An existing project's design system and your guidance come before both. They are loaded for UI work only, never on every task.
 
 #### The ones that work on their own
 

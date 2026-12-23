@@ -242,6 +242,16 @@ func installUserFiles(env Env, o serviceOpts) {
 		return
 	}
 	has := func(cli string) bool { _, err := exec.LookPath(cli); return err == nil }
+	// userAgentsSkill: the user has their own frontend-design/animate in ~/.agents/skills, which several CLIs
+	// read beside the folders below: don't copy ours next to it (install.sh's user_skill, same rule; a mesh
+	// agent still gets ours per launch).
+	userAgentsSkill := func(skill string) bool {
+		if skill != "frontend-design" && skill != "animate" {
+			return false
+		}
+		_, err := os.Stat(filepath.Join(home, ".agents", "skills", skill))
+		return err == nil
+	}
 	warn := func(err error) {
 		if err != nil {
 			fmt.Fprintln(env.Stderr, "warning:", err)
@@ -299,6 +309,15 @@ func installUserFiles(env Env, o serviceOpts) {
 			if c.cli == "claude" && claudePluginAtUserScope(claudeDir, skillPlugin(skill)) {
 				continue
 			}
+			// The official frontend-design plugin at user scope is the user's own copy in their Claude
+			// sessions (install.sh skips the link the same way; a lean mesh launch turns it off per launch).
+			if c.cli == "claude" && skill == "frontend-design" && claudePluginAtUserScope(claudeDir, "frontend-design") {
+				continue
+			}
+			if userAgentsSkill(skill) {
+				fmt.Fprintf(env.Stderr, "skip: %s: you already have your own %s skill in ~/.agents/skills, so ours is not copied there (a mesh agent still gets ours per launch)\n", filepath.Join(c.skills, skill), skill)
+				continue
+			}
 			copySkill(skillSource(share, skill), filepath.Join(c.skills, skill))
 		}
 	}
@@ -318,7 +337,11 @@ func installUserFiles(env Env, o serviceOpts) {
 		copyOwned(filepath.Join(share, "opencode", "adopt-plugin.js"), filepath.Join(oc, "plugins", "agent-mesh-adopt.js"))
 		copySkill(filepath.Join(share, "opencode", "v2", "adopt"), filepath.Join(oc, "plugins", "agent-mesh-adopt-v2"))
 		for _, name := range openCodeCommands {
-			copySkill(skillSource(share, name), filepath.Join(oc, "skills", name))
+			if userAgentsSkill(name) {
+				fmt.Fprintf(env.Stderr, "skip: %s: you already have your own %s skill in ~/.agents/skills, so ours is not copied there (a mesh agent still gets ours per launch)\n", filepath.Join(oc, "skills", name), name)
+			} else {
+				copySkill(skillSource(share, name), filepath.Join(oc, "skills", name))
+			}
 			copyOwned(filepath.Join(share, "opencode", "commands", name+".md"), filepath.Join(oc, "commands", name+".md"))
 		}
 		rules := filepath.Join(oc, "AGENTS.md")
