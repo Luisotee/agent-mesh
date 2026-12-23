@@ -5,8 +5,10 @@ use agent_mesh_client::proto::{
     DecideSecretUseRequest, DeleteSecretRequest, KnowledgeStatusInfo, ListKnowledgeRequest, ListSecretsRequest, ListSecretsResponse, RevokeSecretGrantRequest, SecretGrant, SecretInfo,
     SecretUseRequest, SetSecretPolicyRequest, SetSecretRequest,
 };
+use agent_mesh_client::state::millis;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::PopupMenuItem;
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -66,7 +68,9 @@ impl View {
         let reading = async move {
             let status = host.api().list_knowledge(ListKnowledgeRequest::default()).await?.status.unwrap_or_default();
             // The secrets are the home's: one that does not answer has none to list.
-            let list = if status.reachable { host.api().list_secrets(ListSecretsRequest::default()).await? } else { ListSecretsResponse::default() };
+            let mut list = if status.reachable { host.api().list_secrets(ListSecretsRequest::default()).await? } else { ListSecretsResponse::default() };
+            // A new one goes at the end, so that none moves under the pointer.
+            list.requests.sort_by_key(|r| (millis(r.at), r.id.clone()));
             Ok(Store { status, list })
         };
         kit::read(self, |v| &mut v.store, reading, cx);
@@ -157,27 +161,50 @@ impl View {
         kit::open_form(form, window, cx, save, done);
     }
 
-    fn request(&self, i: usize, request: &SecretUseRequest, host: &Host, locked: bool, cx: &mut Context<Self>) -> AnyElement {
+    /// A use that waits: the program, the variable and the place are what is approved, so none of them is ever cut.
+    fn request(&self, request: &SecretUseRequest, host: &Host, locked: bool, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let place = if !request.repo.is_empty() {
-            format!("{} ({}), on {}", request.repo, request.branch, request.host_name)
+            format!("of {} ({})", request.repo, request.branch)
+        } else if request.dir.is_empty() {
+            "in a scratch folder".to_owned()
         } else {
-            let dir = if request.dir.is_empty() { "a scratch folder" } else { &request.dir };
-            format!("{dir}, on {}", request.host_name)
+            format!("in {}", request.dir)
         };
-        let decide = |id: &'static str, verb: &'static str, main: bool, decline: bool, cx: &mut Context<Self>| {
-            let (host, request) = (host.clone(), request.id.clone());
-            let button = if main { kit::main_button((id, i), verb, None, cx) } else { kit::button((id, i), verb, None, cx) };
-            button.on_click(cx.listener(move |_, _, window, cx| {
-                kit::act(host.api().decide_secret_use(DecideSecretUseRequest { id: request.clone(), decline, ..Default::default() }), window, cx, |this, _, _, cx| this.load(cx));
+        // A line each: a value with a line break in it can't pass for the next one.
+        let mut what = vec![request.program.clone()];
+        if !request.inject_as.is_empty() {
+            what.push(format!("as {}", request.inject_as));
+        }
+        what.extend([place, format!("on {}", if request.host_name.is_empty() { "this host" } else { &request.host_name })]);
+        let decide = |verb: &'static str, main: bool, decline: bool, cx: &mut Context<Self>| {
+            let (host, id) = (host.clone(), request.id.clone());
+            // By the request, not its place in the list: that can change under the pointer.
+            let key = SharedString::from(format!("{verb}-{id}"));
+            let button = if main { kit::main_button(key, verb, None, cx) } else { kit::button(key, verb, None, cx) };
+            button.accessibility_label(SharedString::from(format!("{verb} {} for {}", request.name, request.program))).on_click(cx.listener(move |_, _, window, cx| {
+                kit::act(host.api().decide_secret_use(DecideSecretUseRequest { id: id.clone(), decline, ..Default::default() }), window, cx, |this, _, _, cx| this.load(cx));
             }))
         };
-        let as_what = if request.inject_as.is_empty() { String::new() } else { format!(" as {}", request.inject_as) };
-        let row = Row::with(crate::parts::icon(IconName::KeyRound, 20.).text_color(rail.need).into_any_element(), format!("{} for {}{as_what}", request.name, request.program))
-            .line(format!("{}: {}", request.by, request.why))
-            .line(place);
-        let row = if locked { row } else { row.action(decide("decline", "Decline", false, true, cx)).action(decide("approve", "Approve", true, false, cx)) };
-        row.build(cx)
+        let buttons = (!locked).then(|| h_flex().w_full().justify_end().gap(px(6.)).child(decide("Decline", false, true, cx)).child(decide("Approve", true, false, cx)));
+        v_flex()
+            .w_full()
+            .gap(px(10.))
+            .px(px(16.))
+            .py(px(14.))
+            .child(
+                h_flex().w_full().gap(px(14.)).items_start().child(crate::parts::icon(IconName::KeyRound, 20.).text_color(rail.need).mt(px(2.))).child(
+                    v_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .gap(px(3.))
+                        .child(div().font_weight(FontWeight(620.)).child(request.name.clone()))
+                        .child(div().text_color(rail.muted).child(kit::exact(&format!("{}: {}", request.by, request.why)))),
+                ),
+            )
+            .child(kit::exactly(&what.iter().map(|w| w.replace('\n', "\\n")).collect::<Vec<_>>().join("\n"), cx))
+            .children(buttons)
+            .into_any_element()
     }
 
     fn secret(&self, i: usize, s: &SecretInfo, status: &KnowledgeStatusInfo, host: &Host, locked: bool, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -191,7 +218,7 @@ impl View {
         let used = kit::ago(s.last_used_at, &self.ctx);
         let used = if used.is_empty() { String::new() } else { format!("Used {used}{}", if s.last_used_by.is_empty() { String::new() } else { format!(" by {}", s.last_used_by) }) };
         let mut row = Row::new(IconName::KeyRound, s.name.clone(), cx).line(s.about.clone()).line(s.allow.join(", ")).line(used).chip(kit::chip(kind, cx));
-        if s.ssh_host.is_empty() && s.allow.is_empty() {
+        if s.ssh_host.is_empty() && s.allow.is_empty() && s.grants.is_empty() {
             row = row.chip(kit::tinted("No access yet", rail.needtx, cx));
         }
         if !s.ssh_host.is_empty() {
@@ -228,7 +255,11 @@ impl View {
         }
         let mut rows = vec![row.build(cx)];
         rows.extend(s.grants.iter().enumerate().map(|(n, grant)| {
-            let row = Row::new(IconName::Check, grant_name(grant), cx).line(if grant.decided_by.is_empty() { String::new() } else { format!("Approved by {}", grant.decided_by) });
+            let row = Row::new(IconName::Check, "May use it", cx).line(kit::exact(&grant_name(grant))).line(if grant.decided_by.is_empty() {
+                String::new()
+            } else {
+                format!("Approved by {}", grant.decided_by)
+            });
             if locked || !status.is_home {
                 return row.build(cx);
             }
@@ -279,7 +310,7 @@ impl Render for View {
         }
         parts.extend(home_line(&store.status, cx));
         if store.status.is_home && !store.list.requests.is_empty() {
-            let rows = store.list.requests.iter().enumerate().map(|(i, r)| self.request(i, r, &host, locked, cx)).collect();
+            let rows = store.list.requests.iter().map(|r| self.request(r, &host, locked, cx)).collect();
             parts.push(kit::section("Waiting for you", Some(store.list.requests.len()), None, rows, cx));
         }
         if !secrets.is_empty() {

@@ -37,7 +37,7 @@ The user's rule (2026-12-18): every job goes to the cheapest model good enough f
 - **Held entries.** The CLI choice and the executor's walk skip a model held on every account, so one CLI's weak fallback never comes before another CLI's top model; a review slot (also security and relay) whose `kind:model` entry is held tries that CLI's next entry at least as strong for review before the next CLI.
 - **Not yet:** a measured worth per plan (a `mesh usage --plans` report the user applies), Fable's own half-week cap on Max and Ultra (it costs as the rest of the week), and per-CLI task shapes (one shape understates OpenCode, about 3×).
 
-## Current per-work defaults (shipped order, serial 39)
+## Current per-work defaults (shipped order, serial 40)
 
 The ranked order below is `routing.order` from the feed. Effort comes from the catalog `fit` cell for that model and job (per-size where the cell gives a size map). Five feed decisions apply on top of the catalog:
 
@@ -90,6 +90,7 @@ FrontierCode 2.0 score and cost a task, per effort (Anthropic's launch page; the
 - **Sonnet build: stays `mid`, at `medium`** (`high` only where a strong job falls to it). Opus 5.6 at low scores above Sonnet 5.6 at xhigh and costs less a task. The ranking goes by list price, so a strong rating would send every large build to Sonnet. This mesh's own record of Sonnet 5.5 on strong builds was worse than its peers' (2.32 blocking findings a PR against 1.15). Look again when `mesh ratings` has enough of Sonnet 5.6's builds.
 - **Review: Sonnet at `medium`, Opus at `medium` for light and mid, `high` for strong.** In [CodeRabbit's test](https://www.coderabbit.ai/blog/claude-opus-sonnet-5-6-code-review) (2026-12-21) Sonnet 5.6 finds 70% of the known issues from low to high, Opus 5.6 73 to 76% (5.5 at high: 55% and 63%); Opus finds more of the critical bugs at high (85% against 81% at medium). Both leave more comments, with a precision of 38% against 55%, so more findings need judging.
 - **Antigravity still has the 5.5 versions** (`agy models`, 2026-12-23), and effort is set per model, not per CLI: its Sonnet counts one level lower for build and review until 5.6 is there; its Opus already did for all but review.
+- **Understand and lookup (serial 40):** Sonnet explains code at `medium` (Artificial Analysis' SWE-Atlas-QnA in Claude Code: 51.3% at medium, 51.6% at high), Opus looks up at `low`. A deep-research report asked to rate Sonnet `mid` on `understand`, because its best (55.6%) is below 5.5's at max (64.2%); at medium it is better than 5.5 (42.5%), so it stays `strong`.
 - **Held for lack of evidence:** build_ui (better on Vibe Code Bench, worse on Vals' SWE-bench Multimodal), lead (no long real sessions yet), research (up on knowledge tests, down on AA-Briefcase).
 - **Safeguards:** a request the new classifiers stop is answered by an older Claude model, with a notice in Claude Code. Cryptography, some security work and accelerator kernels are the likely cases, so a security review by Opus 5.6 may in part be an older model's.
 
