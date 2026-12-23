@@ -100,13 +100,13 @@ impl Shell {
         if looked_at {
             return false;
         }
-        let word = match notice.kind.as_str() {
-            "input" | "question" => "Answer",
-            "plan" => "Review plan",
-            _ => "Open",
+        let (word, needs) = match notice.kind.as_str() {
+            "input" | "question" => ("Answer", true),
+            "plan" => ("Review plan", true),
+            _ => ("Open", false),
         };
         let (me, target) = (cx.weak_entity(), target.clone());
-        let note = Toast::said(notice.body.clone()).title(notice.title.clone()).name(tag.to_owned()).action(word, move |window, cx| {
+        let note = Toast::said(notice.body.clone()).title(notice.title.clone()).name(tag.to_owned()).needs_user(needs).action(word, move |window, cx| {
             let _ = me.update(cx, |this, cx| this.follow(&target, window, cx));
         });
         window.push_notification(note, cx);

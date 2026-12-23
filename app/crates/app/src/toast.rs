@@ -27,6 +27,8 @@ pub struct Toast {
     title: Option<SharedString>,
     body: SharedString,
     error: bool,
+    /// Something waits for the user's answer: the line takes the colour of that.
+    needs: bool,
     /// The button's word, and what it and a click on the card do.
     act: Option<(&'static str, Act)>,
 }
@@ -35,11 +37,16 @@ struct OfApp;
 
 impl Toast {
     pub fn said(body: impl Into<SharedString>) -> Self {
-        Self { name: None, title: None, body: body.into(), error: false, act: None }
+        Self { name: None, title: None, body: body.into(), error: false, needs: false, act: None }
     }
 
     pub fn failed(body: impl Into<SharedString>) -> Self {
         Self { error: true, ..Self::said(body) }
+    }
+
+    pub fn needs_user(mut self, needs: bool) -> Self {
+        self.needs = needs;
+        self
     }
 
     pub fn title(mut self, title: impl Into<SharedString>) -> Self {
@@ -60,7 +67,7 @@ impl Toast {
 
 impl From<Toast> for Notification {
     fn from(toast: Toast) -> Self {
-        let Toast { name, title, body, error, act } = toast;
+        let Toast { name, title, body, error, needs, act } = toast;
         let stays = if error { ERROR_STAYS } else { STAYS };
         let (left, pointed, running) = (Rc::new(Cell::new(stays)), Rc::new(Cell::new(false)), Cell::new(false));
         let click = act.as_ref().map(|(_, act)| act.clone());
@@ -97,7 +104,11 @@ impl From<Toast> for Notification {
                 .detach();
             }
             let rail = Rail::of(cx);
-            let tint = if error { rail.del } else { rail.done };
+            let tint = match (error, needs) {
+                (true, _) => rail.del,
+                (false, true) => rail.need,
+                (false, false) => rail.done,
+            };
             let button = act.clone().map(|(word, act)| {
                 let on_click = cx.listener(move |note: &mut Notification, _: &ClickEvent, window, cx| {
                     cx.stop_propagation();
