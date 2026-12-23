@@ -86,7 +86,7 @@ impl View {
     fn app(&self, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let state = self.ctx.client.updates().borrow().clone();
-        let mut row = Row::with(parts::icon(IconName::Waypoints, 20.).text_color(rail.fg).into_any_element(), "agent-mesh").chip(kit::chip(env!("CARGO_PKG_VERSION"), cx));
+        let mut row = Row::with(parts::icon(IconName::Waypoints, 20.).text_color(rail.fg).into_any_element(), "agent-mesh").chip(kit::chip(crate::VERSION, cx));
         let client = self.ctx.client.clone();
         let check = |cx: &App| kit::button("check", "Check for updates", None, cx).on_click(move |_, _, _| client.check_for_updates());
         row = match &state.newer {
