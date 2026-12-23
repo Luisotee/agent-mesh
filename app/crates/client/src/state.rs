@@ -12,9 +12,10 @@ use crate::lists::Lists;
 use crate::proto::event::Payload;
 use crate::proto::subscribe_events_response::Frame;
 use crate::proto::{
-    Account, Agent, AgentPullRequests, AgentState, AgentWait, AgentWaitRow, Device, Event, HelloResponse, Message, PendingPermission, Profile, QueuedPrompt, Run, RunDecision, RunStatus, Setting,
-    Shell, ShellChange, UserNotice, Waiting,
+    Account, Agent, AgentPullRequests, AgentState, AgentWait, AgentWaitRow, Device, Event, GetUsageResponse, HelloResponse, Message, PendingPermission, Profile, QueuedPrompt, Run, RunDecision,
+    RunStatus, Setting, Shell, ShellChange, UserNotice, Waiting,
 };
+use crate::usage::Usage;
 
 /// Records by id.
 pub type Map<T> = Arc<BTreeMap<String, Arc<T>>>;
@@ -134,6 +135,8 @@ pub struct HostState {
     pub prompts: Map<Vec<QueuedPrompt>>,
     /// The project shells; `None` until the host listed them.
     pub shells: Option<Arc<Vec<Shell>>>,
+    /// What each plan has left, and the models held at a limit; `None` until the first reading, which can take a while.
+    pub usage: Option<Arc<Usage>>,
     /// Counts the snapshots: after a resync, a view that read something itself reads it again.
     pub snapshots: u64,
     /// What the host told the user while the app was connected, oldest first.
@@ -451,6 +454,22 @@ impl HostState {
     pub(crate) fn set_message_load(&mut self, run: &str, load: Load) {
         if self.messages.get(run).map(|r| r.load).unwrap_or_default() != load {
             Arc::make_mut(Arc::make_mut(&mut self.messages).entry(run.to_owned()).or_default()).load = load;
+        }
+    }
+
+    /// An agent this app started, ahead of its event, so a view of it has something to show.
+    pub(crate) fn add_started(&mut self, agent: Agent, run: Option<Run>) {
+        if let Some(run) = run.filter(|r| r.id == agent.run_id && !self.runs.contains_key(&r.id)) {
+            put(&mut self.runs, &run.id.clone(), run);
+        }
+        if !self.agents.contains_key(&agent.id) {
+            put(&mut self.agents, &agent.id.clone(), agent);
+        }
+    }
+
+    pub(crate) fn set_usage(&mut self, answer: GetUsageResponse) {
+        if self.usage.as_ref().is_none_or(|u| u.response != answer) {
+            self.usage = Some(Arc::new(Usage::of(answer)));
         }
     }
 
