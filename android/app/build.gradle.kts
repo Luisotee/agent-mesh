@@ -12,8 +12,8 @@ android {
         applicationId = "dev.agentmesh.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 35
-        versionName = "0.6.13"
+        versionCode = 36
+        versionName = "0.6.14"
     }
 
     // The release key: a keystore kept off the repo (docs/releases.md, "The keys"), named by the environment. Without

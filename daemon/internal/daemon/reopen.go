@@ -2422,6 +2422,13 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 	if !spec.plan && (a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING || a.Phase == v1.AgentPhase_AGENT_PHASE_UNSPECIFIED) {
 		deny = adapter.ReadOnly(a.Role)
 	}
+	// As at a switch. On the model it had it comes back: a price not read yet after a restart must not keep a lead down, and
+	// releaseUnfit gives the run back when it really may not have it.
+	if model != wasModel {
+		if err := d.ledRefusal(tx.Reader, a, model); err != nil {
+			return nil, err
+		}
+	}
 	rv, err := requestReopen(tx, a, model, effort, deny, "resumed", spec.why)
 	if err != nil {
 		return nil, err
