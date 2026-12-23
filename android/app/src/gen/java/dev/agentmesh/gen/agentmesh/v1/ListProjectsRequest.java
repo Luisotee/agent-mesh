@@ -138,6 +138,50 @@ public  final class ListProjectsRequest extends
     quick_ = false;
   }
 
+  public static final int FIND_FIELD_NUMBER = 3;
+  private boolean find_;
+  /**
+   * <pre>
+   * Without `repo`: also the git repos found in the daemon user's home (a few folders deep, no link followed, for a few
+   * seconds at most), the last written first after those agents used. For a first start, where the host knows none yet. A
+   * read-only device gets the plain list.
+   * </pre>
+   *
+   * <code>bool find = 3 [json_name = "find"];</code>
+   * @return The find.
+   */
+  @java.lang.Override
+  public boolean getFind() {
+    return find_;
+  }
+  /**
+   * <pre>
+   * Without `repo`: also the git repos found in the daemon user's home (a few folders deep, no link followed, for a few
+   * seconds at most), the last written first after those agents used. For a first start, where the host knows none yet. A
+   * read-only device gets the plain list.
+   * </pre>
+   *
+   * <code>bool find = 3 [json_name = "find"];</code>
+   * @param value The find to set.
+   */
+  private void setFind(boolean value) {
+    
+    find_ = value;
+  }
+  /**
+   * <pre>
+   * Without `repo`: also the git repos found in the daemon user's home (a few folders deep, no link followed, for a few
+   * seconds at most), the last written first after those agents used. For a first start, where the host knows none yet. A
+   * read-only device gets the plain list.
+   * </pre>
+   *
+   * <code>bool find = 3 [json_name = "find"];</code>
+   */
+  private void clearFind() {
+
+    find_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.ListProjectsRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -360,6 +404,52 @@ public  final class ListProjectsRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Without `repo`: also the git repos found in the daemon user's home (a few folders deep, no link followed, for a few
+     * seconds at most), the last written first after those agents used. For a first start, where the host knows none yet. A
+     * read-only device gets the plain list.
+     * </pre>
+     *
+     * <code>bool find = 3 [json_name = "find"];</code>
+     * @return The find.
+     */
+    @java.lang.Override
+    public boolean getFind() {
+      return instance.getFind();
+    }
+    /**
+     * <pre>
+     * Without `repo`: also the git repos found in the daemon user's home (a few folders deep, no link followed, for a few
+     * seconds at most), the last written first after those agents used. For a first start, where the host knows none yet. A
+     * read-only device gets the plain list.
+     * </pre>
+     *
+     * <code>bool find = 3 [json_name = "find"];</code>
+     * @param value The find to set.
+     * @return This builder for chaining.
+     */
+    public Builder setFind(boolean value) {
+      copyOnWrite();
+      instance.setFind(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Without `repo`: also the git repos found in the daemon user's home (a few folders deep, no link followed, for a few
+     * seconds at most), the last written first after those agents used. For a first start, where the host knows none yet. A
+     * read-only device gets the plain list.
+     * </pre>
+     *
+     * <code>bool find = 3 [json_name = "find"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearFind() {
+      copyOnWrite();
+      instance.clearFind();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ListProjectsRequest)
   }
   @java.lang.Override
@@ -378,10 +468,11 @@ public  final class ListProjectsRequest extends
           java.lang.Object[] objects = new java.lang.Object[] {
             "repo_",
             "quick_",
+            "find_",
           };
           java.lang.String info =
-              "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u0208\u0002\u0007" +
-              "";
+              "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u0208\u0002\u0007" +
+              "\u0003\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

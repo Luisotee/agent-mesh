@@ -10978,6 +10978,11 @@ pub struct ListProjectsRequest {
     /// Ignored without `repo` (the full list asks git only).
     #[prost(bool, tag = "2")]
     pub quick: bool,
+    /// Without `repo`: also the git repos found in the daemon user's home (a few folders deep, no link followed, for a few
+    /// seconds at most), the last written first after those agents used. For a first start, where the host knows none yet. A
+    /// read-only device gets the plain list.
+    #[prost(bool, tag = "3")]
+    pub find: bool,
 }
 /// A pull request a workspace can start from: the branch to start the worktree on.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -11942,8 +11947,8 @@ impl crate::rpc::Mesh {
     pub fn list_pull_request_classes(&self, request: ListPullRequestClassesRequest) -> crate::rpc::Call<ListPullRequestClassesResponse> {
         self.unary("ListPullRequestClasses", &request)
     }
-    /// The repositories this host can start work in: the git folders under the `repos.dir` folders and every repo
-    /// an agent has worked in, each with its default branch and branches; with `repo` set, that one with its open
+    /// The repositories this host can start work in: the git folders under the `repos.dir` folders, those of
+    /// `projects.shown` and every repo an agent has worked in, each with its default branch and branches; with `repo` set, that one with its open
     /// pull requests (read from GitHub) too.
     pub fn list_projects(&self, request: ListProjectsRequest) -> crate::rpc::Call<ListProjectsResponse> {
         self.unary("ListProjects", &request)
