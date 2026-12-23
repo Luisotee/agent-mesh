@@ -15,6 +15,7 @@ use crate::local::is_here;
 use crate::proto::{RedeemPairingRequest, RedeemPairingResponse};
 use crate::route::{Dialer, Route};
 use crate::rpc::{decode, random, uuid};
+use crate::web::hex;
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub(crate) struct StoredHost {
@@ -79,6 +80,10 @@ impl StoredHost {
             At::StateDir { path } => Endpoint::StateDir(path.clone()),
             At::Tcp { address, token } => {
                 let a = crate::link::host_port(address).ok_or_else(|| Error::refused("the saved address of this host isn't host:port"))?;
+                // Nothing encrypts this way in, so the token may not leave the machine.
+                if a.host != "localhost" && !a.host.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback()) {
+                    return Err(Error::refused("this host's address isn't on this machine: pair it instead"));
+                }
                 Endpoint::Tcp { host: a.host, port: a.port, token: token.clone() }
             }
             At::Paired { token, route, .. } => Endpoint::Paired { dialer: Dialer::new(route.clone())?, token: token.clone() },
@@ -215,6 +220,5 @@ async fn redeem_key(file: &Path) -> std::io::Result<[u8; 32]> {
 /// device token instead of "already used", and nobody holding the link alone can make it.
 fn redeem_id(key: &[u8; 32], token: &str) -> String {
     let key = hmac::Key::new(hmac::HMAC_SHA256, key);
-    let tag = hmac::sign(&key, format!("agentmesh-redeem-v1\0{token}").as_bytes());
-    tag.as_ref().iter().map(|b| format!("{b:02x}")).collect()
+    hex(hmac::sign(&key, format!("agentmesh-redeem-v1\0{token}").as_bytes()).as_ref())
 }

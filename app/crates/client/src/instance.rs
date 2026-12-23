@@ -11,17 +11,10 @@ use crate::link::PairingLink;
 
 const MAX: u64 = 4096;
 
-/// The name both starts know the first one by.
-#[cfg(unix)]
+/// Where the first one listens: a socket on Unix; on Windows a file with the name of its pipe, which is another each time,
+/// so nobody else on the machine can be there first and be handed a link.
 fn address(dir: &Path) -> std::path::PathBuf {
-    dir.join("app.sock")
-}
-
-#[cfg(windows)]
-fn address(dir: &Path) -> String {
-    use aws_lc_rs::digest;
-    let sum = digest::digest(&digest::SHA256, dir.as_os_str().as_encoded_bytes());
-    format!(r"\\.\pipe\agent-mesh-app-{}", &crate::web::hex(sum.as_ref())[..32])
+    dir.join(if cfg!(windows) { "app.pipe" } else { "app.sock" })
 }
 
 /// Whether an app already runs on this data folder; it was told of `link` then, and this one has nothing left to do.
@@ -30,7 +23,11 @@ pub(crate) fn hand_over(dir: &Path, link: Option<&str>) -> bool {
     #[cfg(unix)]
     let other = std::os::unix::net::UnixStream::connect(address(dir));
     #[cfg(windows)]
-    let other = std::fs::OpenOptions::new().write(true).open(address(dir));
+    let other = std::fs::read_to_string(address(dir)).and_then(|name| {
+        use std::os::windows::fs::OpenOptionsExt as _;
+        // SECURITY_IDENTIFICATION: whoever listens may not act as this user.
+        std::fs::OpenOptions::new().write(true).security_qos_flags(0x0001_0000).open(format!(r"\\.\pipe\{}", name.trim()))
+    });
     other.and_then(|mut o| o.write_all(link.unwrap_or_default().as_bytes())).is_ok()
 }
 
@@ -52,12 +49,14 @@ pub(crate) async fn listen(dir: std::path::PathBuf, events: mpsc::UnboundedSende
 #[cfg(windows)]
 pub(crate) async fn listen(dir: std::path::PathBuf, events: mpsc::UnboundedSender<Event>) {
     use tokio::net::windows::named_pipe::ServerOptions;
-    let name = address(&dir);
+    let id = format!("agent-mesh-app-{}", crate::rpc::uuid());
+    let name = format!(r"\\.\pipe\{id}");
     let mut first = true;
     loop {
-        // The first one must be ours alone: a pipe of that name that is already there is somebody else's.
         let Ok(pipe) = ServerOptions::new().first_pipe_instance(first).access_outbound(false).create(&name) else { return };
-        first = false;
+        if std::mem::take(&mut first) && crate::hosts::write_private(&address(&dir), id.as_bytes()).await.is_err() {
+            return;
+        }
         if pipe.connect().await.is_ok() {
             hear(pipe, &events).await;
         }

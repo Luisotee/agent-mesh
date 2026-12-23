@@ -6,9 +6,11 @@
 //! (`host.api().rename_run(..)`). All work runs on the client's own threads; a [`Call`], a [`Stream`] and a `watch`
 //! receiver can be awaited from any executor.
 
+mod audio;
 pub mod autonomy;
 pub mod chat;
 mod client;
+pub mod compose;
 mod connection;
 mod error;
 mod events;
@@ -22,10 +24,13 @@ mod link;
 pub mod lists;
 mod local;
 pub mod models;
+pub mod prompts;
+mod recorder;
 mod release;
 mod route;
 mod rpc;
 pub mod run;
+pub mod settings;
 pub mod state;
 mod store;
 mod terminal;
@@ -33,6 +38,7 @@ mod updates;
 pub mod usage;
 mod web;
 pub mod words;
+pub mod work;
 
 /// The API's messages, generated from `proto/` by `scripts/gen.sh`.
 #[allow(clippy::all, clippy::pedantic, rustdoc::all)]
@@ -51,8 +57,9 @@ pub use error::{Code, Error, Result};
 pub use events::{Event, Notice};
 pub use host::Host;
 pub use hosts::{HostInfo, HostKind};
-pub use link::{PairingLink, SCHEME};
+pub use link::{PairingLink, SCHEME, is_web_link};
 pub use local::{LocalDaemon, LocalFix, LocalState};
+pub use recorder::{Finished, LONGEST_VOICE, Phase, RecorderState, Voice, VoiceMessage};
 pub use release::Release;
 pub use rpc::{Call, Mesh, Stream};
 pub use state::HostState;

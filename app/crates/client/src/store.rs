@@ -118,6 +118,11 @@ impl Store {
 
     /// Writes what is not written yet: call it when the app quits.
     pub fn flush(&self) {
-        self.0.runtime.block_on(self.write());
+        let (store, (done, wait)) = (self.clone(), std::sync::mpsc::channel());
+        self.0.runtime.spawn(async move {
+            store.write().await;
+            let _ = done.send(());
+        });
+        let _ = wait.recv_timeout(Duration::from_secs(2));
     }
 }
