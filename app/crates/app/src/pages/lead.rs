@@ -248,9 +248,15 @@ impl View {
             kit::act(call, window, cx, |this, _, _, cx| this.load(cx));
         })))
         .action(kit::icon_button(SharedString::from(format!("cancel-{cancel}")), IconName::X, "Cancel held work", cx).on_click(cx.listener(move |this, _, window, cx| {
-            let Some(host) = &this.ctx.host else { return };
-            let call = host.api().cancel_held_task(CancelHeldTaskRequest { id: cancel.clone(), ..Default::default() });
-            kit::act(call, window, cx, |this, _, _, cx| this.load(cx));
+            let Some(host) = this.ctx.host.clone() else { return };
+            let (id, me) = (cancel.clone(), cx.weak_entity());
+            kit::confirm("Cancel the held work?".into(), "Its task is discarded.", "Discard", window, cx, move |window, cx| {
+                let me = me.clone();
+                let call = host.api().cancel_held_task(CancelHeldTaskRequest { id: id.clone(), ..Default::default() });
+                kit::go(call, window, cx, move |_, _, cx| {
+                    let _ = me.update(cx, |this, cx| this.load(cx));
+                });
+            });
         })))
         .build(cx)
     }

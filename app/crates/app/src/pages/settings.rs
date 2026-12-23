@@ -218,6 +218,9 @@ impl View {
         let key = s.key.clone();
         let summary = s.schema.as_ref().map(|x| x.summary.clone()).unwrap_or_default();
         let control = self.control(s, cx);
+        // A list or JSON the user wrote is gone for good once reset.
+        let written = matches!(Control::of(s), Control::Lines | Control::Json);
+        let asked = name.clone();
         h_flex()
             .w_full()
             .min_h(px(52.))
@@ -239,10 +242,15 @@ impl View {
                 )
             }))
             .when(s.is_set, |el| {
-                el.child(
-                    kit::icon_button(SharedString::from(format!("reset-{key}")), IconName::Undo2, format!("Reset {name}"), cx)
-                        .on_click(cx.listener(move |this, _, window, cx| this.reset(&key, window, cx))),
-                )
+                el.child(kit::icon_button(SharedString::from(format!("reset-{key}")), IconName::Undo2, format!("Reset {name}"), cx).on_click(cx.listener(move |this, _, window, cx| {
+                    if !written {
+                        return this.reset(&key, window, cx);
+                    }
+                    let (me, key) = (cx.entity(), key.clone());
+                    kit::confirm(format!("Reset {asked}?"), "What you set is discarded.", "Reset", window, cx, move |window, cx| {
+                        me.update(cx, |this, cx| this.reset(&key, window, cx));
+                    });
+                })))
             })
             .children(more)
             .child(div().flex_none().ml_auto().child(control))

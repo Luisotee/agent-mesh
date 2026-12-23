@@ -6,6 +6,7 @@ use agent_mesh_client::json::to_value;
 use agent_mesh_client::proto::{ListProjectsRequest, SetModeRequest, SetModeResponse, SetSettingRequest};
 use agent_mesh_client::settings::value;
 use gpui_kit::assets::IconName;
+use gpui_kit::component::Disableable as _;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::*;
 use serde_json::{Map, Value, json};
@@ -33,9 +34,16 @@ fn base(path: &str) -> &str {
     path.trim_end_matches(['/', '\\']).rsplit(['/', '\\']).next().unwrap_or(path)
 }
 
-/// A settings entry names a repo by its path or by its folder's name.
+/// A settings entry names a repo by its path or by its folder's name (a super project's members, the write folders).
 fn names(entry: &str, repo: &str) -> bool {
-    entry == repo || entry == base(repo)
+    at_path(entry, repo) || entry == base(repo)
+}
+
+/// An entry that is the repo's folder. The host's `~` is a user's home, which only the shape of the repo's path tells.
+fn at_path(entry: &str, repo: &str) -> bool {
+    let (entry, repo) = (entry.trim().trim_end_matches(['/', '\\']), repo.trim_end_matches(['/', '\\']));
+    let Some(rest) = entry.strip_prefix("~/") else { return entry == repo };
+    repo.strip_suffix(rest).and_then(|r| r.strip_suffix('/')).is_some_and(|home| home == "/root" || ["/home/", "/Users/"].iter().any(|p| home.strip_prefix(p).is_some_and(|user| !user.contains('/'))))
 }
 
 fn strings(v: &Value) -> Vec<String> {
@@ -174,29 +182,41 @@ impl View {
 
     fn reach(&mut self, repo: &str, cx: &mut Context<Self>) -> AnyElement {
         let kept = strings(&self.setting(FREE));
-        let allowed = !kept.iter().any(|e| names(e, repo));
+        let keeping: Vec<&String> = kept.iter().filter(|e| at_path(e, repo)).collect();
+        // An entry written with `~` is the user's own; the switch adds and takes out the full path only.
+        let by_hand = keeping.iter().find(|e| e.starts_with('~')).map(|e| format!("Kept by “{e}” in the host's settings"));
+        let allowed = keeping.is_empty();
         let r = repo.to_owned();
-        let toggle = Switch::new("free-models").accessibility_label("Models that train on your data").checked(allowed).on_click(cx.listener(move |this, on: &bool, window, cx| {
-            let mut next: Vec<String> = kept.iter().filter(|e| !names(e, &r)).cloned().collect();
-            if !on {
-                next.push(r.clone());
-            }
-            this.set(FREE, &json!(next), window, cx);
-        }));
-        let free = Row::new(IconName::Cpu, "Models that train on your data", cx).action(toggle).build(cx);
+        let toggle =
+            Switch::new("free-models").accessibility_label("Models that train on your data").checked(allowed).disabled(by_hand.is_some()).on_click(cx.listener(move |this, on: &bool, window, cx| {
+                let mut next: Vec<String> = kept.iter().filter(|e| !at_path(e, &r)).cloned().collect();
+                if !on {
+                    next.push(r.clone());
+                }
+                this.set(FREE, &json!(next), window, cx);
+            }));
+        let mut free = Row::new(IconName::Cpu, "Models that train on your data", cx);
+        if let Some(line) = by_hand {
+            free = free.line(line);
+        }
+        let free = free.action(toggle).build(cx);
 
         let all = self.setting(WRITE).as_object().cloned().unwrap_or_default();
-        let key = all.keys().find(|k| names(k, repo)).cloned().unwrap_or_else(|| repo.to_owned());
-        let dirs = all.get(&key).map(strings).unwrap_or_default();
+        // The first key in order that names the repo is the host's answer; a full path sorts before a name.
+        let mut keys: Vec<&String> = all.keys().filter(|k| names(k, repo)).collect();
+        keys.sort();
+        let dirs = keys.first().and_then(|k| all.get(*k)).map(strings).unwrap_or_default();
         let edit = kit::button("write-dirs", "Edit", Some(IconName::Pencil), cx).accessibility_label("Edit write folders").on_click(cx.listener({
             let dirs = dirs.clone();
-            move |this, _, window, cx| this.edit_dirs(all.clone(), key.clone(), &dirs, window, cx)
+            let repo = repo.to_owned();
+            move |this, _, window, cx| this.edit_dirs(all.clone(), repo.clone(), &dirs, window, cx)
         }));
         let write = Row::new(IconName::FolderPen, "Also writes to", cx).line(if dirs.is_empty() { "Only its own folder".to_owned() } else { dirs.join(", ") }).action(edit).build(cx);
         kit::section("Reach", None, None, vec![free, write], cx)
     }
 
-    fn edit_dirs(&mut self, all: Map<String, Value>, key: String, dirs: &[String], window: &mut Window, cx: &mut Context<Self>) {
+    /// Writes under the repo's full path only: an entry by name is other projects' too.
+    fn edit_dirs(&mut self, all: Map<String, Value>, repo: String, dirs: &[String], window: &mut Window, cx: &mut Context<Self>) {
         let Some(host) = self.ctx.host.clone() else { return };
         let form = FormSpec {
             title: "Also writes to".into(),
@@ -206,11 +226,11 @@ impl View {
         };
         let save = move |v: &kit::Values| {
             let mut next = all.clone();
+            next.retain(|k, _| k.starts_with('~') || !at_path(k, &repo));
             let dirs = v.lines("dirs");
-            if dirs.is_empty() {
-                next.remove(&key);
-            } else {
-                next.insert(key.clone(), json!(dirs));
+            // None still has to be said when another entry would cover the repo.
+            if !dirs.is_empty() || next.keys().any(|k| names(k, &repo)) {
+                next.insert(repo.clone(), json!(dirs));
             }
             kit::sent(host.api().set_setting(SetSettingRequest { key: WRITE.to_owned(), value: Some(to_value(&Value::Object(next))), ..Default::default() }))
         };
@@ -285,10 +305,17 @@ impl Render for View {
         if let Open::Repo(repo) = &open {
             sections.push(div().text_size(px(13.5)).text_color(rail.muted).child(repo.clone()).into_any_element());
             sections.push(self.runs(repo, cx));
-            sections.push(self.autonomy(repo, cx));
-            sections.push(self.reach(repo, cx));
         }
-        sections.push(self.super_project(&open, cx));
+        // A list written before it was read would drop what other projects have in it.
+        if self.ctx.state().settings.is_empty() {
+            sections.push(kit::skeleton(3, cx));
+        } else {
+            if let Open::Repo(repo) = &open {
+                sections.push(self.autonomy(repo, cx));
+                sections.push(self.reach(repo, cx));
+            }
+            sections.push(self.super_project(&open, cx));
+        }
         page(Screen::ProjectSettings, [], kit::column(sections), cx)
     }
 }
