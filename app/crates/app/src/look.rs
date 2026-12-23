@@ -24,7 +24,15 @@ pub struct Entry<'a> {
 
 impl<'a> Entry<'a> {
     fn project(host: &'a str, lists: &'a Lists, p: &'a Project) -> Self {
-        Self { key: format!("{host}:{}", p.repo), host, lists, name: &p.name, repos: vec![&p.name], leads: p.leads.iter().collect(), needs: p.needs + dialogs(lists, p.leads.iter()) }
+        Self {
+            key: format!("{host}:{}", p.repo),
+            host,
+            lists,
+            name: if p.name.is_empty() { "No repository" } else { &p.name },
+            repos: vec![&p.name],
+            leads: p.leads.iter().collect(),
+            needs: p.needs + dialogs(lists, p.leads.iter()),
+        }
     }
 
     fn group(host: &'a str, lists: &'a Lists, g: &'a Group) -> Self {
@@ -55,7 +63,9 @@ fn dialogs<'a>(lists: &Lists, leads: impl Iterator<Item = &'a Lead>) -> usize {
 
 /// Every project of a host, super projects first as the lists order them.
 pub fn entries<'a>(host: &'a str, lists: &'a Lists) -> impl Iterator<Item = Entry<'a>> {
-    lists.groups.iter().map(move |g| Entry::group(host, lists, g)).chain(lists.projects.iter().map(move |p| Entry::project(host, lists, p)))
+    // A run that ended without saying where it ran has no project to name or open.
+    let named = lists.projects.iter().filter(|p| !p.repo.is_empty() || !p.leads.is_empty() || p.needs > 0);
+    lists.groups.iter().map(move |g| Entry::group(host, lists, g)).chain(named.map(move |p| Entry::project(host, lists, p)))
 }
 
 fn hash(key: &str) -> usize {

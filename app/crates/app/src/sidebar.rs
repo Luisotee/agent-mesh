@@ -236,7 +236,7 @@ impl Shell {
                 parts::plain(SharedString::from(format!("quiet-{key}")), 10., None, cx)
                     .accessibility_label(name.clone())
                     .w_full()
-                    .h(px(36.))
+                    .h(px(40.))
                     .flex_none()
                     .on_click(cx.listener(move |this, _, window, cx| this.open_project(&key, window, cx)))
                     .child(
@@ -245,8 +245,8 @@ impl Shell {
                             .items_center()
                             .gap(px(11.))
                             .px(px(10.))
-                            .child(parts::tile(24., look::project_icon(e.name), crate::theme::quiet_tone().color, 0, parts::Badge::None, cx))
-                            .child(line(name, 14., 450., rail.muted)),
+                            .child(parts::tile(28., look::project_icon(e.name), crate::theme::quiet_tone().color, 0, parts::Badge::None, cx))
+                            .child(line(name, 14.5, 600., rail.fg)),
                     )
             })))
             .into_any_element()
