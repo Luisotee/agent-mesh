@@ -5,11 +5,12 @@ use crate::toast::Toast;
 use agent_mesh_client::launch::{NewAgent, NewRole};
 use agent_mesh_client::proto::SetModeRequest;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::input::{Textarea, TextareaState};
+use gpui_kit::component::input::TextareaState;
 use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 
 use crate::composer::{frame, new_lead_key};
+use crate::files::FileBox;
 use crate::look::Entry;
 use crate::pages::kit;
 use crate::parts;
@@ -41,9 +42,6 @@ impl Shell {
 
     pub(crate) fn start_lead(&mut self, input: &Entity<TextareaState>, window: &mut Window, cx: &mut Context<Self>) {
         let text = input.read(cx).value().trim().to_owned();
-        if text.is_empty() {
-            return;
-        }
         let worker = self.adding_to();
         let entries = self.entries();
         let Some(entry) = self.entry(&entries).or_else(|| entries.first()) else { return };
@@ -66,7 +64,17 @@ impl Shell {
         let kind = self.draft_kind(&target);
         let launch = more.launch_for(&kind).cloned();
         let remember = launch.clone().filter(|_| more.remember && !repo.is_empty() && !kind.is_empty());
+        let draft_key = worker.as_deref().map_or_else(|| new_lead_key(&key), add_agent_key);
+        if text.is_empty() && !self.has_files(&draft_key) {
+            return;
+        }
+        self.failed.remove(&draft_key);
+        let Some(tiles) = self.files_to_send(&draft_key, &kind, true) else {
+            cx.notify();
+            return;
+        };
         let new = NewAgent {
+            files: tiles.iter().filter_map(|t| t.upload.clone()).collect(),
             role: worker.clone().map_or(NewRole::Lead, |run| NewRole::Worker { run }),
             text: text.clone(),
             kind: if draft.kind.is_empty() && launch.is_some() { kind } else { draft.kind.clone() },
@@ -81,9 +89,11 @@ impl Shell {
             host: more.host.clone(),
             ..Default::default()
         };
-        let Some(slot) = self.hosts.iter().find(|s| s.host.id() == host) else { return };
+        let Some(slot) = self.hosts.iter().find(|s| s.host.id() == host) else {
+            self.give_back(&draft_key, tiles);
+            return;
+        };
         let call = slot.host.start(new);
-        let draft_key = worker.as_deref().map_or_else(|| new_lead_key(&key), add_agent_key);
         self.failed.remove(&draft_key);
         input.update(cx, |input, cx| input.set_value("", window, cx));
         let input = input.clone();
@@ -116,6 +126,7 @@ impl Shell {
                 }
                 Err(e) => {
                     input.update(cx, |input, cx| input.set_value(text, window, cx));
+                    this.give_back(&draft_key, tiles);
                     let what = if worker.is_some() { "The agent" } else { "The lead" };
                     this.failed.insert(draft_key, format!("{what} didn't start. {}", kit::reason(&e.message)));
                     cx.notify();
@@ -167,15 +178,20 @@ impl Shell {
         };
         let input = self.composer(&draft_key, if worker.is_some() { "Describe its task" } else { "Describe the task" }, window, cx);
         let target = worker.clone().map_or(Target::New, Target::Worker);
+        let target_of = target.clone();
         let model = self.render_model_chip(&target, window, cx);
         let effort = self.render_effort_chip(&target, cx);
         let run = if worker.is_some() { Vec::new() } else { self.render_run_chips(None, cx) };
         let more = self.render_more_button(target, repo, cx);
         let tone = self.tone();
         let start = input.clone();
-        let text = Textarea::new(&input).appearance(false).text_size(px(16.)).into_any_element();
+        let files = FileBox { key: draft_key.clone(), agent: None, kind: self.draft_kind(&target_of) };
+        let paperclip =
+            parts::plain("attach-new", 11., None, cx).accessibility_label("Attach a file").tip("Attach a file").size(px(38.)).child(parts::icon(IconName::Paperclip, 18.).text_color(rail.muted));
+        let paperclip = self.attach_button(files.clone(), paperclip, cx);
+        let text = self.file_field(files, &input, 16., cx);
         let mic = self.render_mic(&draft_key, "", &input, cx);
-        let row = h_flex().w_full().flex_wrap().items_center().gap(px(2.)).child(model).children(effort).children(run).child(more).child(div().flex_1()).child(mic).child(
+        let row = h_flex().w_full().flex_wrap().items_center().gap(px(2.)).child(model).children(effort).children(run).child(more).child(div().flex_1()).child(mic).child(paperclip).child(
             parts::plain("start", 11., Some(tone.color), cx)
                 .accessibility_label("Start")
                 .tip("Start (Enter)")

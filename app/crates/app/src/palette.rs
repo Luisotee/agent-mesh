@@ -1,16 +1,19 @@
 //! The command palette (go to a project or lead, or run an action) and the window's shortcuts.
 
-use agent_mesh_client::proto::InterruptAgentRequest;
+use agent_mesh_client::proto::AgentRole;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::command::{Command, CommandGroup, CommandItem, CommandState};
 use gpui_kit::component::h_flex;
 use gpui_kit::component::input::TextareaState;
+use gpui_kit::component::menu::ShowContextMenu;
 use gpui_kit::*;
 
+use crate::entries::Target;
 use crate::pages::Screen;
 use crate::parts;
 use crate::shell::{Page, Shell};
+use crate::theme::Rail;
 
 actions!(agent_mesh, [OpenOperator]);
 
@@ -23,6 +26,8 @@ pub fn bind_keys(cx: &mut App) {
     // Tab is the program's in a terminal, not the window's.
     cx.bind_keys([KeyBinding::new("tab", NoAction {}, Some("Terminal")), KeyBinding::new("shift-tab", NoAction {}, Some("Terminal"))]);
     cx.bind_keys([KeyBinding::new(if cfg!(target_os = "macos") { "cmd-0" } else { "ctrl-0" }, OpenOperator, Some("!Terminal"))]);
+    // The keyboard's menu key, as Shift+F10, opens the menu of the focused row.
+    cx.bind_keys([KeyBinding::new("menu", ShowContextMenu, Some("!Terminal"))]);
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -35,13 +40,12 @@ enum Do {
     Step(isize),
     Waiting,
     Composer,
-    Interrupt,
     Recall,
     Find,
 }
 
 /// The shortcuts this app has: the host's setting, its default until a host says, and what it does.
-const SHORTCUTS: [(&str, &str, Do); 20] = [
+const SHORTCUTS: [(&str, &str, Do); 19] = [
     ("app.keys.find", "Mod+F", Do::Find),
     ("app.keys.palette", "Mod+Shift+P", Do::Palette),
     ("app.keys.search", "Mod+K", Do::Palette),
@@ -60,7 +64,6 @@ const SHORTCUTS: [(&str, &str, Do); 20] = [
     ("app.keys.sidebar_prev", "Alt+ArrowUp", Do::Step(-1)),
     ("app.keys.waiting_next", "Mod+Shift+A", Do::Waiting),
     ("app.keys.composer", "Mod+L", Do::Composer),
-    ("app.chat_keys.interrupt", "Escape", Do::Interrupt),
     ("app.chat_keys.recall", "ArrowUp", Do::Recall),
 ];
 
@@ -125,7 +128,6 @@ impl Shell {
                 Do::Step(by) => self.step_lead(by, cx),
                 Do::Waiting => self.next_waiting(cx),
                 Do::Composer => return self.focus_composer(window, cx),
-                Do::Interrupt => return self.interrupt_key(window, cx),
                 Do::Recall => return self.recall_key(window, cx),
                 Do::Find => return matches!(self.nav.page, Page::Chat | Page::Operator) && self.open_find(window, cx),
             }
@@ -149,7 +151,7 @@ impl Shell {
         let at = waiting.iter().position(|w| Some(&w.agent.run_id) == self.nav.run.as_ref());
         let next = at.map_or(0, |i| (i + 1) % waiting.len().max(1));
         if let Some(item) = waiting.get(next) {
-            let (run, agent) = (item.agent.run_id.clone(), (!item.agent.parent_id.is_empty()).then(|| item.agent.id.clone()));
+            let (run, agent) = (item.agent.run_id.clone(), (item.agent.role() != AgentRole::Root).then(|| item.agent.id.clone()));
             self.open_agent(&run, agent.as_deref(), cx);
         }
     }
@@ -159,19 +161,6 @@ impl Shell {
         self.nav.terminal = false;
         input.update(cx, |input, cx| input.focus(window, cx));
         cx.notify();
-        true
-    }
-
-    fn interrupt_key(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if self.empty_focused_composer(window, cx).is_none() {
-            return false;
-        }
-        let state = self.state().clone();
-        let Some(agent) = self.open_chat.as_ref().and_then(|o| state.agents.get(&o.agent)) else { return false };
-        let working = crate::look::status(agent, state.lists.agents.get(&agent.id).map(AsRef::as_ref), self.nav.agent.is_none()).working;
-        let (Some(slot), true) = (self.slot(), working) else { return false };
-        let call = slot.host.api().interrupt_agent(InterruptAgentRequest { agent: agent.id.clone(), ..Default::default() });
-        self.run_call(call, window, cx);
         true
     }
 
@@ -195,7 +184,7 @@ impl Shell {
         let Some(slot) = self.slot() else { return false };
         let call = slot.host.withdraw_prompt(&agent, &prompt.id);
         self.run_call(call, window, cx);
-        input.update(cx, |input, cx| input.set_value(prompt.text.clone(), window, cx));
+        self.fill_box(&agent, &input, &prompt.text, window, cx);
         true
     }
 }
@@ -208,6 +197,7 @@ enum Go {
     Operator,
     Terminal,
     Screen(Screen),
+    Delete(Target),
 }
 
 impl Shell {
@@ -224,6 +214,7 @@ impl Shell {
             }
             Go::Operator => self.open_operator(window, cx),
             Go::Screen(screen) => self.open_screen(screen, window, cx),
+            Go::Delete(target) => self.ask_delete(target, window, cx),
             // The way out of a project's shell.
             Go::Terminal if self.nav.page == Page::Screen(Screen::Shell) => {
                 self.nav.page = if self.nav.run.is_some() { Page::Chat } else { Page::NewLead };
@@ -295,7 +286,19 @@ fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, height: Pixels, cx
         }
     }
     let action = |name: &'static str, icon: IconName| CommandItem::new().label(name).icon(icon);
-    let actions = CommandGroup::new().label("Actions").item(action("New lead", IconName::Plus)).item(action("Operator", IconName::Waypoints)).item(action("Terminal", IconName::SquareTerminal));
+    let mut actions = CommandGroup::new().label("Actions").item(action("New lead", IconName::Plus)).item(action("Operator", IconName::Waypoints)).item(action("Terminal", IconName::SquareTerminal));
+    let mut action_goes = vec![Go::NewLead, Go::Operator, Go::Terminal];
+    // The open chat's, last and in red.
+    let open_chat = this.chat_agent().filter(|_| this.nav.page == Page::Chat && this.can_delete());
+    if let Some(agent) = open_chat {
+        let lead = this.nav.agent.is_none();
+        let name: &'static str = if lead { "Delete this lead" } else { "Delete this agent" };
+        let del = Rail::of(cx).del;
+        actions = actions.item(
+            CommandItem::new().label(name).child(move |_, _| row(div().flex().justify_center().w(px(20.)).child(parts::icon(IconName::Trash, 16.).text_color(del)), name.to_owned()).text_color(del)),
+        );
+        action_goes.push(Go::Delete(Target { run: agent.run_id.clone(), agent: agent.id.clone(), lead }));
+    }
     // A project's screens need an open project, a run's an open run.
     let open = |s: &Screen| match s {
         Screen::Lead | Screen::Agent => this.nav.run.is_some() && this.nav.page == Page::Chat,
@@ -305,5 +308,5 @@ fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, height: Pixels, cx
     let screens: Vec<Screen> = Screen::ALL.into_iter().filter(open).collect();
     let group = screens.iter().fold(CommandGroup::new().label("Screens"), |group, s| group.item(CommandItem::new().label(s.name()).icon(s.icon())));
     let list = Command::new(search).placeholder("Go to or run").aria_label("Command palette").max_h(height).group(projects).group(leads).group(actions).group(group);
-    (list, vec![project_goes, lead_goes, vec![Go::NewLead, Go::Operator, Go::Terminal], screens.into_iter().map(Go::Screen).collect()])
+    (list, vec![project_goes, lead_goes, action_goes, screens.into_iter().map(Go::Screen).collect()])
 }

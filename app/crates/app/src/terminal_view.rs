@@ -6,6 +6,9 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use agent_mesh_client::{Host, Terminal as Link, TerminalEvent, TerminalOf, TerminalState};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::Icon;
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use libghostty_vt::key::{Action, Encoder, Event, Key, Mods};
@@ -14,6 +17,7 @@ use libghostty_vt::screen::CellWide;
 use libghostty_vt::style::{RgbColor, Underline};
 use libghostty_vt::terminal::{Mode, Options, ScrollViewport};
 
+use crate::entries::copy_item;
 use crate::theme::{MONO, Rail};
 
 const SIZE: f32 = 13.;
@@ -504,6 +508,7 @@ impl Render for TerminalPane {
         };
         let pane = cx.entity();
         let paint_pane = pane.clone();
+        let me = pane.downgrade();
         div()
             .id("terminal-pane")
             .key_context("Terminal")
@@ -556,5 +561,15 @@ impl Render for TerminalPane {
                 .size_full(),
             )
             .when_some(status, |el, status| el.child(div().absolute().top(px(8.)).right(px(12.)).text_size(px(12.)).text_color(muted).child(status)))
+            .context_menu(move |menu, _, cx| {
+                let menu = match me.upgrade().and_then(|pane| pane.read(cx).selected()) {
+                    Some(text) => menu.item(copy_item("Copy", text, cx)),
+                    None => menu,
+                };
+                let me = me.clone();
+                menu.item(PopupMenuItem::new("Paste").icon(Icon::new(IconName::ClipboardPaste).text_color(Rail::of(cx).accent)).on_click(move |_, _, cx| {
+                    let _ = me.update(cx, Self::paste);
+                }))
+            })
     }
 }

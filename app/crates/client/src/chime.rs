@@ -5,6 +5,8 @@ use std::f32::consts::TAU;
 use std::path::Path;
 #[cfg(target_os = "linux")]
 use std::process::Stdio;
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use tokio::runtime::Handle;
 #[cfg(target_os = "linux")]
@@ -36,6 +38,13 @@ fn samples(rate: u32) -> Vec<f32> {
 
 /// Plays it, without being waited for. A machine that can't is silent.
 pub(crate) fn play(dir: &Path, runtime: &Handle) {
+    // Notices that land together are heard as one.
+    static LAST: Mutex<Option<Instant>> = Mutex::new(None);
+    let mut last = LAST.lock().unwrap_or_else(PoisonError::into_inner);
+    if last.is_some_and(|at| at.elapsed() < Duration::from_millis(600)) {
+        return;
+    }
+    *last = Some(Instant::now());
     #[cfg(target_os = "linux")]
     runtime.spawn(player(dir.join("chime.wav")));
     #[cfg(any(windows, target_os = "macos"))]
@@ -67,8 +76,9 @@ async fn player(file: std::path::PathBuf) {
     }
     // PulseAudio's (PipeWire answers it too), PipeWire's, ALSA's: the first that plays it.
     for player in ["paplay", "pw-play", "aplay"] {
-        let played = tokio::process::Command::new(player).arg(&file).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).kill_on_drop(true).status().await;
-        if played.is_ok_and(|s| s.success()) {
+        let played = tokio::process::Command::new(player).arg(&file).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).kill_on_drop(true).status();
+        // A sound server that hangs takes its player with it when the wait is dropped.
+        if tokio::time::timeout(Duration::from_secs(5), played).await.is_ok_and(|played| played.is_ok_and(|s| s.success())) {
             return;
         }
     }

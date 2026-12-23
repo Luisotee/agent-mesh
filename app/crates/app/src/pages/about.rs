@@ -136,7 +136,7 @@ impl View {
                         return;
                     }
                     let why = if answer.last_error.is_empty() { answer.message } else { answer.last_error };
-                    window.push_notification(Toast::said(if why.is_empty() { "The host did not start the update.".to_owned() } else { why }), cx);
+                    window.push_notification(Toast::failed(if why.is_empty() { "The host did not start the update.".to_owned() } else { why }), cx);
                 });
                 true
             })

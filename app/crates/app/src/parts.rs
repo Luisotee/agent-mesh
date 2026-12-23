@@ -4,6 +4,8 @@
 use std::f32::consts::TAU;
 use std::time::Duration;
 
+use std::cell::RefCell;
+
 use agent_mesh_client::is_web_link;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
@@ -155,6 +157,82 @@ impl RenderOnce for Spinner {
         }
         ring.with_timed_transformation(TimedTransformation::rotation(Duration::from_millis(1800), Transformation::default()).with_max_fps(RING_FPS))
     }
+}
+
+/// What one lead of a project is at, on the ring round the project's tile. In the order a ring of many says them.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Light {
+    Need,
+    Working,
+    Later,
+    Idle,
+}
+
+impl Light {
+    pub fn word(self) -> &'static str {
+        match self {
+            Light::Need => "needs you",
+            Light::Working => "working",
+            Light::Later => "waiting for a time",
+            Light::Idle => "idle",
+        }
+    }
+}
+
+/// An arc of a ring, from `from` turns after twelve o'clock and `sweep` turns long, as a picture the GPU colours and turns.
+fn arc_svg(size: f32, from: f32, sweep: f32, width: f32, dashes: &str) -> Svg {
+    let (centre, radius) = (size / 2., size / 2. - 3.);
+    let at = |turns: f32| {
+        let (sin, cos) = (turns * TAU).sin_cos();
+        (centre + radius * sin, centre - radius * cos)
+    };
+    let ((x0, y0), (x1, y1)) = (at(from), at(from + sweep));
+    let large = i32::from(sweep > 0.5);
+    let drawn = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}"><path fill="none" stroke="black" stroke-width="{width}" stroke-dasharray="{dashes}" d="M {x0} {y0} A {radius} {radius} 0 {large} 1 {x1} {y1}"/></svg>"#
+    );
+    svg().data(drawn.as_bytes()).absolute().top_0().left_0().size(px(size))
+}
+
+/// The ring round a project with several leads: an arc for each, clockwise from twelve o'clock, and past five an arc for
+/// each state, as long as the leads in it are many. A state is told by its colour, its thickness and whether it moves.
+pub fn lead_ring(size: f32, lights: &[Light], cx: &App) -> Div {
+    let rail = Rail::of(cx);
+    let parts: Vec<(Light, usize)> = if lights.len() <= 5 {
+        lights.iter().map(|l| (*l, 1)).collect()
+    } else {
+        [Light::Need, Light::Working, Light::Later, Light::Idle].into_iter().map(|l| (l, lights.iter().filter(|o| **o == l).count())).filter(|(_, n)| *n > 0).collect()
+    };
+    let gap = if parts.len() > 1 { 0.045 } else { 0. };
+    #[allow(clippy::cast_precision_loss)]
+    let turn = 1. / lights.len().max(1) as f32;
+    // A small tile's ring is drawn thinner with it.
+    let thin = size / 70.;
+    let mut ring = div().relative().size(px(size)).flex_none();
+    let mut from = 0.;
+    for (light, n) in parts {
+        #[allow(clippy::cast_precision_loss)]
+        let share = turn * n as f32;
+        // One part alone still closes short of a whole turn: an arc whose ends meet draws nothing.
+        let (start, sweep) = (from + gap / 2., (share - gap).min(0.999));
+        from += share;
+        let (width, color, dashes) = match light {
+            Light::Need => (5.5, rail.need, "none"),
+            Light::Working => (4.5, rail.fg.opacity(if still(cx) { 1. } else { 0.4 }), "none"),
+            Light::Later => (3., rail.fg.opacity(0.55), "3 4"),
+            Light::Idle => (2., rail.fg.opacity(0.3), "none"),
+        };
+        ring = ring.child(arc_svg(size, start, sweep, width * thin, dashes).text_color(color));
+        if light == Light::Working && !still(cx) {
+            // The light runs along this arc alone: a shorter one that the GPU turns from its start to its end.
+            let comet = sweep * 0.4;
+            let run = Transformation::rotate(radians((sweep - comet) * TAU));
+            ring = ring.child(
+                arc_svg(size, start, comet, width * thin, "none").text_color(rail.fg).with_timed_transformation(TimedTransformation::new(Duration::from_millis(1400)).to(run).with_max_fps(RING_FPS)),
+            );
+        }
+    }
+    ring
 }
 
 /// A button that draws only what it is given: a row, a tile or a chip of the design, reached by
@@ -358,9 +436,18 @@ pub fn tile(size: f32, glyph: IconName, color: Hsla, need: usize, state: Badge, 
         .when(need == 0 && state == Badge::Later, |el| el.child(corner().bg(rail.muted).child(icon(IconName::Clock, (badge * 0.66).round()).text_color(rail.bg)).tip(state.word())))
 }
 
+thread_local! {
+    static HOVERED_LINK: RefCell<Option<SharedString>> = const { RefCell::new(None) };
+}
+
+/// The link of a text the pointer is on, for the menu a right click there opens.
+pub fn hovered_link() -> Option<SharedString> {
+    HOVERED_LINK.with_borrow(Clone::clone).filter(|url| is_web_link(url))
+}
+
 /// Markdown an agent or the user wrote. Its links open only as web links: never a file or an app's own scheme.
 pub fn markdown(id: impl Into<SharedString>, text: impl Into<SharedString>) -> TextView {
-    TextView::markdown(id.into(), text.into()).selectable(true).on_link_click(|url, event, _, cx| {
+    TextView::markdown(id.into(), text.into()).selectable(true).on_link_hover(|url, _, _| HOVERED_LINK.set(url.cloned())).on_link_click(|url, event, _, cx| {
         let primary = !matches!(event, ClickEvent::Mouse(c) if c.up.button == MouseButton::Right);
         if primary && is_web_link(url) {
             cx.open_url(url);

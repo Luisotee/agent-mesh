@@ -88,6 +88,7 @@ impl Shell {
         }
         self.nav.host = Some(id.to_owned());
         (self.nav.project, self.nav.run, self.nav.agent) = (None, None, None);
+        self.limits_open = false;
         cx.notify();
     }
 

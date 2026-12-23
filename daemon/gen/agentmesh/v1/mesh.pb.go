@@ -21376,7 +21376,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x0fMODEL_MOVE_SAME\x10\x01\x12\x17\n" +
 	"\x13MODEL_MOVE_HANDOVER\x10\x02\x12\x13\n" +
 	"\x0fMODEL_MOVE_LEAD\x10\x03\x12\x16\n" +
-	"\x12MODEL_MOVE_REFUSED\x10\x042ޢ\x02\n" +
+	"\x12MODEL_MOVE_REFUSED\x10\x042آ\x02\n" +
 	"\vMeshService\x12\x98\x01\n" +
 	"\x05Hello\x12\x1a.agentmesh.v1.HelloRequest\x1a\x1b.agentmesh.v1.HelloResponse\"V\x8a\xb5\x18R\n" +
 	"\t\x01\x02\x03\x04\t\x05\x06\a\b\"EShow the daemon's id, version and capabilities, and who you are to it\x12a\n" +
@@ -21536,9 +21536,9 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\vRewindAgent\x12 .agentmesh.v1.RewindAgentRequest\x1a!.agentmesh.v1.RewindAgentResponse\"R\x8a\xb5\x18N\n" +
 	"\x02\x01\x05\x10\x01\x1a\x06rewind\">Take an agent's conversation back to before one of its prompts\x12\xb7\x01\n" +
 	"\rAddAttachment\x12\".agentmesh.v1.AddAttachmentRequest\x1a#.agentmesh.v1.AddAttachmentResponse\"]\x8a\xb5\x18Y\n" +
-	"\x02\x01\x05\x10\x01\x1a\x06attach\"IStore a file (an image or any other) on the host for a prompt to an agent\x12\xac\x01\n" +
-	"\rGetAttachment\x12\".agentmesh.v1.GetAttachmentRequest\x1a#.agentmesh.v1.GetAttachmentResponse\"R\x8a\xb5\x18N\n" +
-	"\x02\x05\x06\x1a\x0eget-attachment\"8Read a stored image attachment of an agent from the host\x12\xc7\x01\n" +
+	"\x02\x01\x05\x10\x01\x1a\x06attach\"IStore a file (an image or any other) on the host for a prompt to an agent\x12\xa6\x01\n" +
+	"\rGetAttachment\x12\".agentmesh.v1.GetAttachmentRequest\x1a#.agentmesh.v1.GetAttachmentResponse\"L\x8a\xb5\x18H\n" +
+	"\x02\x05\x06\x1a\x0eget-attachment\"2Read a stored attachment of an agent from the host\x12\xc7\x01\n" +
 	"\x0fTranscribeAudio\x12$.agentmesh.v1.TranscribeAudioRequest\x1a%.agentmesh.v1.TranscribeAudioResponse\"g\x8a\xb5\x18c\n" +
 	"\x03\x01\x05\a\x1a\n" +
 	"transcribe\"PTranscribe a voice message (audio to text) with the host's transcription service\x12\xb0\x01\n" +

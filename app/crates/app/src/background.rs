@@ -11,6 +11,7 @@ use gpui_kit::*;
 use tokio::sync::mpsc;
 
 use crate::events::Target;
+use crate::files::Tile;
 use crate::look;
 use crate::pages::Screen;
 use crate::shell::{Nav, Shell};
@@ -30,6 +31,8 @@ pub struct Left {
     pub nav: Nav,
     /// The text of each box, by its key.
     pub drafts: HashMap<String, String>,
+    /// The files that waited in them.
+    pub files: HashMap<String, Vec<Tile>>,
     /// Where the window was and how large; none before the first.
     pub bounds: Option<WindowBounds>,
 }

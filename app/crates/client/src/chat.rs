@@ -117,17 +117,75 @@ impl ToolCall {
     }
 }
 
-/// "Ran 3 tools: Bash ×2, Read".
-pub fn tools_summary(calls: &[ToolCall]) -> String {
-    let mut counts: Vec<(&str, usize)> = Vec::new();
-    for c in calls {
-        match counts.iter_mut().find(|(t, _)| *t == c.call.tool) {
-            Some((_, n)) => *n += 1,
-            None => counts.push((&c.call.tool, 1)),
+/// What a tool does, whatever a CLI calls it: the chat says this, and the tool's own name only where it is opened.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Deed {
+    Run,
+    Read,
+    Edit,
+    Search,
+    Web,
+    Ask,
+    Other,
+}
+
+impl Deed {
+    pub fn of(tool: &str) -> Self {
+        match tool.to_ascii_lowercase().as_str() {
+            "bash" | "bashoutput" | "shell" | "exec_command" | "run_command" | "run_terminal_command" | "write_stdin" => Self::Run,
+            "read" | "view_file" | "read_file" | "view_image" | "list" | "list_dir" => Self::Read,
+            "edit" | "write" | "multiedit" | "notebookedit" | "apply_patch" | "patch" | "strreplace" | "write_to_file" | "replace_file_content" | "multi_replace_file_content" => Self::Edit,
+            "grep" | "glob" | "grep_search" | "find_by_name" | "codebase_search" => Self::Search,
+            "webfetch" | "websearch" | "web_search" | "read_url_content" | "search_web" => Self::Web,
+            "task" | "agent" | "sendmessage" => Self::Ask,
+            _ => Self::Other,
         }
     }
-    let names: Vec<String> = counts.into_iter().map(|(t, n)| if n > 1 { format!("{t} ×{n}") } else { t.to_owned() }).collect();
-    format!("Ran {} {}: {}", calls.len(), if calls.len() == 1 { "tool" } else { "tools" }, names.join(", "))
+
+    /// While it runs.
+    pub fn now(self) -> &'static str {
+        match self {
+            Self::Run => "Running a command",
+            Self::Read => "Reading files",
+            Self::Edit => "Editing files",
+            Self::Search => "Searching the code",
+            Self::Web => "Looking online",
+            Self::Ask => "Working with agents",
+            Self::Other => "Using a tool",
+        }
+    }
+
+    /// `n` of them, once they ran.
+    fn done(self, n: usize) -> String {
+        let (one, many) = match self {
+            Self::Run => ("ran a command", "ran {} commands"),
+            Self::Read => ("read a file", "read {} files"),
+            Self::Edit => ("made an edit", "made {} edits"),
+            Self::Search => ("searched the code", "searched the code {} times"),
+            Self::Web => ("looked online", "looked online {} times"),
+            Self::Ask => ("asked an agent", "asked agents {} times"),
+            Self::Other => ("used a tool", "used {} tools"),
+        };
+        if n == 1 { one.to_owned() } else { many.replace("{}", &n.to_string()) }
+    }
+}
+
+/// "Ran 2 commands, read a file"; while one runs, what it does now.
+pub fn tools_summary(calls: &[ToolCall]) -> String {
+    if let Some(running) = calls.iter().rev().find(|c| c.is_running()) {
+        return Deed::of(&running.call.tool).now().to_owned();
+    }
+    let mut counts: Vec<(Deed, usize)> = Vec::new();
+    for c in calls {
+        let deed = Deed::of(&c.call.tool);
+        match counts.iter_mut().find(|(d, _)| *d == deed) {
+            Some((_, n)) => *n += 1,
+            None => counts.push((deed, 1)),
+        }
+    }
+    let said = counts.into_iter().map(|(d, n)| d.done(n)).collect::<Vec<_>>().join(", ");
+    let mut letters = said.chars();
+    letters.next().map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
 }
 
 enum Command {
