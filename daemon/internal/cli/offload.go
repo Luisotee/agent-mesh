@@ -284,9 +284,8 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 	// Nothing to send when the host already has every commit wanted (a clean tree at origin's branch, the second time).
 	missing, _ := gitOut(top, append(append([]string{"rev-list", "-n1"}, want...), have...)...)
 	needBundle := missing != ""
-	spec := ref + ":" + ref
 	setBase := ""
-	if baseRef != "" { // the bundle leaves out what the host has, a ref to it too: set the branch ref by hand
+	if baseRef != "" {
 		if bsha, err := gitOut(top, "rev-parse", baseRef); err == nil {
 			setBase = "; git -C repo.git update-ref " + shQuote(baseRef) + " " + shQuote(bsha)
 		}
@@ -305,7 +304,9 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 		}
 		go func() { pw.CloseWithError(bundle.Wait()) }()
 		in = pr
-		fetch = "cat > bundle." + id + ".tmp; git -C repo.git fetch -q \"$PWD/bundle." + id + ".tmp\" " + spec + setBase + "; rm -f bundle." + id + ".tmp"
+		// Unbundled, not fetched by name: git leaves a ref out of the bundle when the host already has its commit.
+		tmp := "bundle." + id + ".tmp"
+		fetch = "trap 'rm -f " + tmp + "' EXIT; cat > " + tmp + "; git -C repo.git bundle unbundle \"$PWD/" + tmp + "\" >/dev/null; " + fetch
 	}
 	run := "runs/" + id
 	prep := "set -e; cd " + dir + "; " + fetch + "; " +

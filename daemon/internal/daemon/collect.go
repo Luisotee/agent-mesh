@@ -172,7 +172,8 @@ func settleSingleRetired(tx *store.Tx, a *v1.Agent) error {
 
 // settleOverdueAsks is the pass over the open collected asks: a pending member whose agent was stopped (retired)
 // without reporting settles as retired, and once the deadline has passed every one still pending settles as not
-// answered, so a round whose member went silent still ends, with what came in.
+// answered, so a round whose member went silent still ends, with what came in. A member that reported without an answer
+// (`failed`, `cut`, a failed import) and that nothing replaced settles then too, by its own report.
 func (d *Daemon) settleOverdueAsks(ctx context.Context) {
 	r := d.store.Read(ctx)
 	asks, err := r.OpenAsks()
@@ -232,11 +233,18 @@ func (d *Daemon) settleOverdueAsks(ctx context.Context) {
 				if err != nil && !errors.Is(err, store.ErrNotFound) {
 					return err
 				}
+				atWork := member != nil && member.State == v1.AgentState_AGENT_STATE_WORKING // at the deadline: it times out below, whatever it reported before
 				switch {
 				case !due && (m.Type == "retired" || m.Type == "failed" || m.Type == "cut"):
 					continue // marked for replacement by the router (RetireAgent, settleReport): replaceStuckReviewers settles it
 				case member != nil && d.bootHeld(member.Id):
 					continue // lost in a machine restart and about to be resumed (or told lost: restart.go): not stopped on purpose
+				case due && (m.Type == "failed" || m.Type == "cut") && !atWork: // reported without an answer and nothing took its place: settled as marked
+					m.Status = v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED
+					changed = true
+				case due && member != nil && !atWork && m.How == webCourierHow && courierImportFailed(tx.Reader, member):
+					m.Status, m.Type, m.Line = v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, "import_failed", importFailedLine
+					changed = true
 				case member == nil || stopped(member) && member.PendingReopen == nil && !(m.Type == "exited" && !due): // an exited member marked for replacement is left to replaceStuckReviewers
 					if member != nil {
 						if rep, err := lastReport(tx.Reader, member); err != nil || rep != nil {
@@ -258,7 +266,7 @@ func (d *Daemon) settleOverdueAsks(ctx context.Context) {
 						m.Line = fmt.Sprintf("did not finish within %s (ask.timeout): its last words are kept, partial", waited)
 					}
 					changed = true
-					if member != nil && member.State == v1.AgentState_AGENT_STATE_WORKING {
+					if atWork {
 						ok, rerr := d.retireTx(tx, member, cur.CallerName+"'s ask timed out")
 						if rerr != nil {
 							return rerr

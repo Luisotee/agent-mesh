@@ -21,9 +21,6 @@ const WINDOW_MS = 240000; // one call's wait
 const CAP_MIN = 25; // everything together: timeout
 const QUIET_MS = 120000; // a page unchanged this long: reload once, then keep waiting
 
-const bare = (s) => String(s == null ? '' : s).replace(/\s+/g, '');
-const sameText = (a, b) => bare(a) === bare(b);
-
 const clock = () => page.evaluate(() => Date.now());
 const readFile = async (p) => {
   const r = await files.read(p, 'utf8');
@@ -55,14 +52,18 @@ if (!state.chatWait || state.chatWait.key !== key) {
 }
 const W = state.chatWait;
 
+// The prompt is compared in the page: a long turn (a review's is 200 KB and more) is over what one page call may return.
 const probe = () =>
-  page.evaluate(() => {
+  page.evaluate((prompt) => {
+    const bare = (s) => String(s == null ? '' : s).replace(/\s+/g, '');
+    const want = bare(prompt);
     const LIMIT = /reached your limit|limit for chats|come back later|try again tomorrow|usage limit/i;
     // A user turn's own text is its lines: around them the page adds a "You said <shortened prompt>" heading. Read by
     // textContent, as innerText is empty for a turn the browser skips rendering (a background tab, an off-screen turn).
     const users = [...document.querySelectorAll('user-query')].map((e) => {
       const own = [...e.querySelectorAll('.query-text-line')];
-      return own.length ? own.map((l) => l.textContent).join('\n') : e.innerText || '';
+      const text = bare(own.length ? own.map((l) => l.textContent).join('\n') : e.innerText);
+      return { mine: text === want, len: text.length };
     });
     const responses = [...document.querySelectorAll('model-response')].map((e) => {
       // Without the actions, which repeat the prompt in a hidden label.
@@ -77,9 +78,9 @@ const probe = () =>
       users,
       responses,
       limit: !!last && last.len < 600 && LIMIT.test(last.tail),
-      sig: users.join('') + '|' + responses.map((r) => r.len + ':' + (r.ended ? 1 : 0)).join(','),
+      sig: users.map((u) => u.len + ':' + (u.mine ? 1 : 0)).join(',') + '|' + responses.map((r) => r.len + ':' + (r.ended ? 1 : 0)).join(','),
     };
-  });
+  }, promptText);
 
 const minutes = (ms) => Math.round((ms / 60000) * 10) / 10;
 const callEnd = t + WINDOW_MS;
@@ -104,7 +105,7 @@ while (true) {
   // question is not ours either when a count was recorded.
   let ours = -1;
   for (let i = 0; i < p.users.length; i++) {
-    if (sameText(p.users[i], promptText) && (before === null || i >= before)) ours = i;
+    if (p.users[i].mine && (before === null || i >= before)) ours = i;
   }
   // A first prompt over the recipe's attach size goes up as a file with a stub sentence, so no turn holds
   // its text: in a fresh chat (before 0) the only user turn is ours. A follow-up (before > 0) never guesses.

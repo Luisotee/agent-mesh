@@ -173,7 +173,7 @@ func (d *Daemon) replaceStuckReviewers(ctx context.Context) {
 			why, reason := "", ""
 			switch {
 			case m.How == webCourierHow && courierImportFailed(r, ag): // its Import Code of the PR's branch failed: the slot goes on
-				why, reason = "import_failed", "could not import the pull request's branch in the app"
+				why, reason = "import_failed", importFailedLine
 			case m.Type == "retired": // marked by RetireAgent: retired before it answered
 				if !stopped(ag) {
 					continue // resumed since (`mesh resume`): it answers for itself
@@ -254,7 +254,7 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason s
 	// A limited or exited member nothing can replace is settled as it was before (`limited`, `lost`): the round does not
 	// wait out its timeout.
 	giveUp := func() {
-		if why != "limited" && why != "exited" && why != "silent" && why != "retired" && why != "failed" && why != "cut" {
+		if why != "limited" && why != "exited" && why != "silent" && why != "retired" && why != "failed" && why != "cut" && why != "import_failed" {
 			return
 		}
 		var ring *v1.Message
@@ -276,6 +276,10 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason s
 					}
 					if why == "retired" || why == "failed" || why == "cut" { // its replacements are used up (or nothing can take its place): settled as marked
 						ring, err = d.settleMember(tx, cur, i, v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, why, orDash(line), m.Text)
+						return err
+					}
+					if why == "import_failed" { // its report says so, the member carries no mark
+						ring, err = d.settleMember(tx, cur, i, v1.AskMemberStatus_ASK_MEMBER_STATUS_SETTLED, why, reason, "")
 						return err
 					}
 					if line == "" {
