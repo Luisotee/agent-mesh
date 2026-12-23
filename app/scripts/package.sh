@@ -9,6 +9,7 @@
 # installed beside today's desktop app as "agent-mesh Next" (docs/releases.md). crates/client/src/updates.rs
 # looks for these file names in a release.
 set -euo pipefail
+umask 022
 app="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 repo="$(cd "$app/.." && pwd)"
 packaging="$app/packaging"
