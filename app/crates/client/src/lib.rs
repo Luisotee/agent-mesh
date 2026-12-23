@@ -6,6 +6,7 @@
 //! (`host.api().rename_run(..)`). All work runs on the client's own threads; a [`Call`], a [`Stream`] and a `watch`
 //! receiver can be awaited from any executor.
 
+pub mod chat;
 mod client;
 mod connection;
 mod error;
@@ -19,6 +20,8 @@ pub mod lists;
 mod route;
 mod rpc;
 pub mod state;
+mod store;
+mod terminal;
 pub mod words;
 
 /// The API's messages, generated from `proto/` by `scripts/gen.sh`.
@@ -41,3 +44,5 @@ pub use hosts::{HostInfo, HostKind};
 pub use link::{PairingLink, SCHEME};
 pub use rpc::{Call, Mesh, Stream};
 pub use state::HostState;
+pub use store::Store;
+pub use terminal::{Terminal, TerminalEvent, TerminalOf, TerminalState};
