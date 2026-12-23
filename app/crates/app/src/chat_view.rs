@@ -192,6 +192,15 @@ impl Shell {
             .into_any_element()
     }
 
+    /// Opens or closes a row's detail.
+    fn toggle_expanded(&mut self, key: &str, cx: &mut Context<Self>) {
+        if !self.expanded.remove(key) {
+            self.expanded.insert(key.to_owned());
+        }
+        self.remeasure_all(cx);
+        cx.notify();
+    }
+
     fn render_tools(&self, id: &str, calls: &[ToolCall], cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let open = self.expanded.contains(id);
@@ -211,13 +220,7 @@ impl Shell {
                 parts::plain(SharedString::from(format!("tools-{id}")), 8., None, cx)
                     .accessibility_label(SharedString::from(summary.clone()))
                     .max_w_full()
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        if !this.expanded.remove(&key) {
-                            this.expanded.insert(key.clone());
-                        }
-                        this.remeasure_all(cx);
-                        cx.notify();
-                    }))
+                    .on_click(cx.listener(move |this, _, _, cx| this.toggle_expanded(&key, cx)))
                     .child(
                         h_flex()
                             .gap(px(8.))
@@ -289,13 +292,7 @@ impl Shell {
                     .accessibility_label(SharedString::from(format!("{name}: {verb}")))
                     .border_1()
                     .border_color(rail.line)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        if !this.expanded.remove(&key) {
-                            this.expanded.insert(key.clone());
-                        }
-                        this.remeasure_all(cx);
-                        cx.notify();
-                    }))
+                    .on_click(cx.listener(move |this, _, _, cx| this.toggle_expanded(&key, cx)))
                     .child(
                         h_flex()
                             .gap(px(8.))

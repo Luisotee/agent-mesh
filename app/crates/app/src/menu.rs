@@ -9,7 +9,7 @@ use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::*;
 
 use crate::parts;
-use crate::shell::{Page, Shell};
+use crate::shell::Shell;
 use crate::theme::Rail;
 
 const LANGUAGES: [(&str, &str); 9] =
@@ -120,8 +120,7 @@ impl Shell {
             let _ = this.update_in(cx, |this, window, cx| {
                 this.operator_starting = false;
                 match answer {
-                    Ok(started) if this.nav.page == Page::Operator => this.nav.run = started.run.map(|r| r.id),
-                    Ok(_) => {}
+                    Ok(started) => this.adopt_setup(started.run.map(|r| r.id)),
                     Err(e) => window.push_notification(e.message, cx),
                 }
                 cx.notify();
