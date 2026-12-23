@@ -1085,9 +1085,10 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 			out.Context = hookText(d.reminderText(ctx, cur, "compact"))
 		}
 	}
-	if out.Context == "" && busyHookEvent(a.Kind, req.EventName) && !takesDoorbell(out.State) {
+	if out.Context == "" && busyHookEvent(a.Kind, req.EventName) && len(dec.Msg.Events) > 0 && busyNoticeState(out.State) {
 		// A busy agent learns within this tool call that an answer it waits on is waiting (busynotice.go): the hook
-		// prints the line in its CLI's shape. It marks nothing delivered or read.
+		// prints the line in its CLI's shape. It marks nothing delivered or read. No decoded events means the hook
+		// was a foreign session's (agy/Grok decode those to nothing), whose model is not this agent's.
 		out.Context = d.busyNoticeFromHook(ctx, a, req.Payload, fired.AsTime())
 	}
 	if out.State == v1.AgentState_AGENT_STATE_IDLE {
