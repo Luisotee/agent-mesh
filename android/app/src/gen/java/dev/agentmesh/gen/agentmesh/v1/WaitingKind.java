@@ -47,6 +47,14 @@ public enum WaitingKind
    * <code>WAITING_KIND_PR = 4;</code>
    */
   WAITING_KIND_PR(4),
+  /**
+   * <pre>
+   * Another lead asks to take over a run (`Run.lead_request`): the user allows or declines it (`HandOverRun.decision`).
+   * </pre>
+   *
+   * <code>WAITING_KIND_HAND_OVER = 5;</code>
+   */
+  WAITING_KIND_HAND_OVER(5),
   UNRECOGNIZED(-1),
   ;
 
@@ -86,6 +94,14 @@ public enum WaitingKind
    * <code>WAITING_KIND_PR = 4;</code>
    */
   public static final int WAITING_KIND_PR_VALUE = 4;
+  /**
+   * <pre>
+   * Another lead asks to take over a run (`Run.lead_request`): the user allows or declines it (`HandOverRun.decision`).
+   * </pre>
+   *
+   * <code>WAITING_KIND_HAND_OVER = 5;</code>
+   */
+  public static final int WAITING_KIND_HAND_OVER_VALUE = 5;
 
 
   @java.lang.Override
@@ -113,6 +129,7 @@ public enum WaitingKind
       case 2: return WAITING_KIND_QUESTION;
       case 3: return WAITING_KIND_INPUT;
       case 4: return WAITING_KIND_PR;
+      case 5: return WAITING_KIND_HAND_OVER;
       default: return null;
     }
   }

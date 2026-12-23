@@ -441,7 +441,8 @@ public interface AskRequestOrBuilder extends
   /**
    * <pre>
    * The run a device (the user's own CLI or app) asks peers in: the ask is made as that run's lead, which the answer goes
-   * to. Only a device sends it, and only with `peers`; an agent asks in its own run and leaves it out.
+   * to. A device sends it, and only with `peers`; an agent asks in its own run and leaves it out, or names another run it
+   * leads (`mesh hand-over`), for any kind of ask.
    * </pre>
    *
    * <code>string run = 23 [json_name = "run"];</code>
@@ -451,7 +452,8 @@ public interface AskRequestOrBuilder extends
   /**
    * <pre>
    * The run a device (the user's own CLI or app) asks peers in: the ask is made as that run's lead, which the answer goes
-   * to. Only a device sends it, and only with `peers`; an agent asks in its own run and leaves it out.
+   * to. A device sends it, and only with `peers`; an agent asks in its own run and leaves it out, or names another run it
+   * leads (`mesh hand-over`), for any kind of ask.
    * </pre>
    *
    * <code>string run = 23 [json_name = "run"];</code>

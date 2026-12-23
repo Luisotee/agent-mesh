@@ -141,4 +141,24 @@ public interface SetPullRequestClassRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getWhyBytes();
+
+  /**
+   * <pre>
+   * Another run you lead (`mesh hand-over`), when the pull request is that run's. Empty: found from the pull request's worker.
+   * </pre>
+   *
+   * <code>string run_id = 7 [json_name = "runId"];</code>
+   * @return The runId.
+   */
+  java.lang.String getRunId();
+  /**
+   * <pre>
+   * Another run you lead (`mesh hand-over`), when the pull request is that run's. Empty: found from the pull request's worker.
+   * </pre>
+   *
+   * <code>string run_id = 7 [json_name = "runId"];</code>
+   * @return The bytes for runId.
+   */
+  com.google.protobuf.ByteString
+      getRunIdBytes();
 }

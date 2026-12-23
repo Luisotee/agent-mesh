@@ -12,7 +12,7 @@ public interface GetBriefRequestOrBuilder extends
 
   /**
    * <pre>
-   * The run (a device names it; an agent's is its own).
+   * The run (a device names it; an agent's is its own, or one it leads).
    * </pre>
    *
    * <code>string run_id = 1 [json_name = "runId"];</code>
@@ -21,7 +21,7 @@ public interface GetBriefRequestOrBuilder extends
   java.lang.String getRunId();
   /**
    * <pre>
-   * The run (a device names it; an agent's is its own).
+   * The run (a device names it; an agent's is its own, or one it leads).
    * </pre>
    *
    * <code>string run_id = 1 [json_name = "runId"];</code>

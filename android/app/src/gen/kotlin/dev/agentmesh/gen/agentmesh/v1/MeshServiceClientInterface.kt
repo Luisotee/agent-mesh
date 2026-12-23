@@ -104,6 +104,14 @@ public interface MeshServiceClientInterface {
   public suspend fun openView(request: OpenViewRequest, headers: Headers = emptyMap()): ResponseMessage<OpenViewResponse>
 
   /**
+   *  Change who leads a run: take another run's lead (`run_id`), give your own run to another lead (`to`), give a run back
+   *  to its own lead (`back`), or answer a take-over that waits (`decision`). The run's agents stay in it and keep running:
+   *  they get a new parent, and the old lead's unread mail, open plans and questions, asks and queued prompts go to the new
+   *  one. What needs whose agreement is in daemon/README.md, "Handing a run to another lead". A run's lead or a device.
+   */
+  public suspend fun handOverRun(request: HandOverRunRequest, headers: Headers = emptyMap()): ResponseMessage<HandOverRunResponse>
+
+  /**
    *  Stop a run: retire every agent in it and close it. A clean worktree is removed, and its branch with it unless
    *  it moved past the commit it started at, or was pushed; a worktree with uncommitted changes stays.
    */
