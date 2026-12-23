@@ -156,6 +156,8 @@ mod system {
 
 #[cfg(not(target_os = "linux"))]
 mod system {
+    use std::sync::Arc;
+
     use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
     use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
@@ -177,13 +179,13 @@ mod system {
             let menu = Menu::with_items(&[&show, &line, &PredefinedMenuItem::separator(), &quit]).ok()?;
             let (show, quit) = (show.id().clone(), quit.id().clone());
             let clicks = asks.clone();
-            MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
+            MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| {
                 if event.id == show {
                     let _ = clicks.send(Ask::Show);
                 } else if event.id == quit {
                     let _ = clicks.send(Ask::Quit);
                 }
-            }));
+            })));
             TrayIconEvent::set_event_handler(Some(move |event| {
                 if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
                     let _ = asks.send(Ask::Show);
