@@ -23,7 +23,7 @@ pub struct Entry<'a> {
 
 impl<'a> Entry<'a> {
     fn project(host: &'a str, lists: &'a Lists, p: &'a Project) -> Self {
-        Self { key: format!("{host}:{}", p.repo), host, lists, name: &p.name, repos: vec![&p.name], leads: p.leads.iter().collect(), needs: p.needs }
+        Self { key: format!("{host}:{}", p.repo), host, lists, name: &p.name, repos: vec![&p.name], leads: p.leads.iter().collect(), needs: p.needs + dialogs(lists, p.leads.iter()) }
     }
 
     fn group(host: &'a str, lists: &'a Lists, g: &'a Group) -> Self {
@@ -35,7 +35,7 @@ impl<'a> Entry<'a> {
             name: &g.name,
             repos: g.projects.iter().map(|p| p.name.as_str()).collect(),
             leads: all().flat_map(|p| &p.leads).collect(),
-            needs: g.needs,
+            needs: g.needs + dialogs(lists, all().flat_map(|p| &p.leads)),
         }
     }
 
@@ -43,6 +43,13 @@ impl<'a> Entry<'a> {
     pub fn is_quiet(&self) -> bool {
         self.leads.is_empty() && self.needs == 0
     }
+}
+
+/// The agents at a dialog only their terminal answers: the lists don't count them as waiting.
+fn dialogs<'a>(lists: &Lists, leads: impl Iterator<Item = &'a Lead>) -> usize {
+    let waiting = lists.waiting_agents();
+    let at_dialog = |a: &&std::sync::Arc<Agent>| !waiting.contains(a.id.as_str()) && lists.agents.get(&a.id).is_some_and(|v| v.stage == Some(Stage::NeedsYou));
+    leads.map(|l| l.agents().filter(at_dialog).count()).sum()
 }
 
 /// Every project of a host, super projects first as the lists order them.
