@@ -18,6 +18,8 @@ use crate::shell::{Page, Shell};
 use crate::theme::Rail;
 
 pub struct Composer {
+    /// What the empty box says, when the CLI suggests nothing.
+    pub(crate) placeholder: &'static str,
     pub(crate) input: Entity<TextareaState>,
     _sends: Subscription,
 }
@@ -61,7 +63,7 @@ impl Shell {
                 }
             }
         });
-        self.composers.insert(key.to_owned(), Composer { input: input.clone(), _sends: sends });
+        self.composers.insert(key.to_owned(), Composer { placeholder, input: input.clone(), _sends: sends });
         input
     }
 

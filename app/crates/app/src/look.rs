@@ -16,7 +16,7 @@ pub struct Entry<'a> {
     pub name: &'a str,
     pub repos: Vec<&'a str>,
     pub leads: Vec<&'a Lead>,
-    /// The closed and finished runs.
+    /// How many of its leads wait for the user.
     pub needs: usize,
 }
 
@@ -148,7 +148,8 @@ pub fn model_name(id: &str) -> String {
     let id = id.strip_prefix("claude-").unwrap_or(id);
     let mut words = Vec::new();
     let mut version = Vec::new();
-    for part in id.split('-') {
+    // A release date is not part of the name.
+    for part in id.split('-').filter(|p| p.len() != 8 || !p.bytes().all(|b| b.is_ascii_digit())) {
         if part.chars().all(|c| c.is_ascii_digit() || c == '.') && !part.is_empty() && part.len() <= 3 {
             version.push(part);
         } else {
@@ -166,7 +167,7 @@ pub fn model_name(id: &str) -> String {
 /// The vendor whose mark stands beside a model: by its id, else by the CLI that runs it.
 pub fn vendor(cli: &str, model: &str) -> &'static str {
     let m = model.to_ascii_lowercase();
-    const BY_NAME: [(&str, &str); 13] = [
+    const BY_NAME: [(&str, &str); 12] = [
         ("claude", "claude"),
         ("gemini", "gemini"),
         ("deepseek", "deepseek"),
@@ -176,13 +177,16 @@ pub fn vendor(cli: &str, model: &str) -> &'static str {
         ("minimax", "minimax"),
         ("mimo", "xiaomi"),
         ("grok", "xai"),
-        ("hy", "tencent"),
         ("longcat", "meituan"),
         ("nemotron", "nvidia"),
         ("step", "stepfun"),
     ];
     if m.starts_with("local/") {
         return "local";
+    }
+    // Tencent's are `hy3`, `hy4-…`: two letters that also start other names.
+    if m.rsplit('/').next().and_then(|m| m.strip_prefix("hy")).is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit())) {
+        return "tencent";
     }
     for (needle, v) in BY_NAME {
         if m.contains(needle) {

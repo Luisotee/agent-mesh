@@ -4,9 +4,11 @@
 use std::f32::consts::TAU;
 use std::time::Duration;
 
+use agent_mesh_client::is_web_link;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
+use gpui_kit::component::text::TextView;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -301,4 +303,14 @@ pub fn tile(size: f32, glyph: IconName, color: Hsla, need: usize, resting: bool,
             el.child(corner().bg(rail.need).text_color(rail.onneed).text_size(px((badge * 0.66).round())).font_weight(FontWeight::EXTRA_BOLD).line_height(px(badge)).child(need.to_string()))
         })
         .when(need == 0 && resting, |el| el.child(corner().bg(rail.fg).child(icon(IconName::Moon, (badge * 0.66).round()).text_color(rail.bg))))
+}
+
+/// Markdown an agent or the user wrote. Its links open only as web links: never a file or an app's own scheme.
+pub fn markdown(id: impl Into<SharedString>, text: impl Into<SharedString>) -> TextView {
+    TextView::markdown(id.into(), text.into()).selectable(true).on_link_click(|url, event, _, cx| {
+        let primary = !matches!(event, ClickEvent::Mouse(c) if c.up.button == MouseButton::Right);
+        if primary && is_web_link(url) {
+            cx.open_url(url);
+        }
+    })
 }

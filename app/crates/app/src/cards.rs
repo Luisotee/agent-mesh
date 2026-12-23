@@ -5,11 +5,11 @@ use std::sync::Arc;
 
 use agent_mesh_client::Call;
 use agent_mesh_client::lists::{Ask, WaitingItem};
-use agent_mesh_client::proto::{Agent, DecidePermissionRequest, PendingPermission, PermissionKind, PromptAnswer, RetireAgentRequest};
+use agent_mesh_client::proto::{Agent, DecidePermissionRequest, PendingPermission, PermissionKind, PromptAnswer, PromptQuestion, RetireAgentRequest};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
-use gpui_kit::component::text::TextView;
-use gpui_kit::component::{Selectable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::{Disableable as _, Selectable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -18,6 +18,12 @@ use crate::look;
 use crate::parts::{self, Badge};
 use crate::shell::Shell;
 use crate::theme::Rail;
+
+/// The box for an answer of the user's own.
+pub struct Other {
+    input: Entity<InputState>,
+    _typed: Subscription,
+}
 
 /// A filled button of a card.
 fn action(id: impl Into<ElementId>, label: impl Into<SharedString>, fill: Hsla, ink: Hsla, cx: &App) -> Button {
@@ -56,7 +62,7 @@ impl Shell {
         .detach();
     }
 
-    pub(crate) fn render_tail(&self, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn render_tail(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let Some(open) = &self.open_chat else {
             return div().into_any_element();
@@ -145,7 +151,7 @@ impl Shell {
             );
         }
         for p in state.permissions.iter().filter(|p| p.agent_id == agent.id) {
-            rows.push(self.permission_card(p, cx));
+            rows.push(self.permission_card(p, window, cx));
         }
         for item in state.lists.waiting.iter().filter(|w| w.agent.id == agent.id) {
             if let Some(card) = self.waiting_card(item, cx) {
@@ -176,7 +182,7 @@ impl Shell {
         self.run_call(call, window, cx);
     }
 
-    fn permission_card(&self, p: &PendingPermission, cx: &mut Context<Self>) -> AnyElement {
+    fn permission_card(&mut self, p: &PendingPermission, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let id = p.id.clone();
         let kind = p.kind();
@@ -186,25 +192,20 @@ impl Shell {
             _ => (format!("Allow {}?", p.tool), "Allow", "Deny"),
         };
         let body = match kind {
-            PermissionKind::Plan => div().child(TextView::markdown(SharedString::from(format!("plan-{id}")), p.plan.clone()).selectable(true)).into_any_element(),
-            PermissionKind::Question => self.question_list(p, cx),
+            PermissionKind::Plan => div().child(parts::markdown(SharedString::from(format!("plan-{id}")), p.plan.clone())).into_any_element(),
+            PermissionKind::Question => self.question_list(p, window, cx),
             _ => div().font_family(crate::theme::MONO).text_size(px(13.)).child(p.summary.clone()).into_any_element(),
         };
         let (allow, deny) = (id.clone(), id.clone());
         let questions = p.questions.clone();
+        let unanswered = kind == PermissionKind::Question && self.answers.get(&id).and_then(|a| a.done(&questions)).is_none();
         need_card(title, &rail)
             .child(body)
             .child(
                 h_flex()
                     .gap(px(8.))
-                    .child(action(SharedString::from(format!("allow-{id}")), yes, rail.need, rail.onneed, cx).on_click(cx.listener(move |this, _, window, cx| {
-                        let answers = questions
-                            .iter()
-                            .filter_map(|q| {
-                                let labels = this.picked.get(&(allow.clone(), q.question.clone()))?;
-                                Some(PromptAnswer { question: q.question.clone(), labels: labels.clone(), other: String::new() })
-                            })
-                            .collect();
+                    .child(action(SharedString::from(format!("allow-{id}")), yes, rail.need, rail.onneed, cx).disabled(unanswered).on_click(cx.listener(move |this, _, window, cx| {
+                        let answers = this.answers.get(&allow).and_then(|a| a.done(&questions)).unwrap_or_default();
                         this.decide(&allow, true, answers, window, cx);
                     })))
                     .child(action(SharedString::from(format!("deny-{id}")), no, rail.soft, rail.fg, cx).on_click(cx.listener(move |this, _, window, cx| {
@@ -214,35 +215,60 @@ impl Shell {
             .into_any_element()
     }
 
-    fn question_list(&self, p: &PendingPermission, cx: &mut Context<Self>) -> AnyElement {
+    fn question_list(&mut self, p: &PendingPermission, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
-        v_flex()
-            .gap(px(10.))
-            .children(p.questions.iter().enumerate().map(|(n, q)| {
-                let key = (p.id.clone(), q.question.clone());
-                let picked = self.picked.get(&key);
-                v_flex().gap(px(6.)).child(div().text_size(px(15.)).child(q.question.clone())).child(h_flex().flex_wrap().gap(px(6.)).children(q.options.iter().enumerate().map(|(i, o)| {
-                    let on = picked.is_some_and(|l| l.contains(&o.label));
-                    let (key, label, multi) = (key.clone(), o.label.clone(), q.multi_select);
+        let questions: Vec<AnyElement> = p
+            .questions
+            .iter()
+            .enumerate()
+            .map(|(n, q)| {
+                let other = self.other(&p.id, q, window, cx);
+                let answer = self.answers.get(&p.id).and_then(|a| a.get(q));
+                let options = q.options.iter().enumerate().map(|(i, o)| {
+                    let on = answer.is_some_and(|a| a.labels.contains(&o.label));
+                    let (id, question, label, other) = (p.id.clone(), q.clone(), o.label.clone(), other.clone());
                     action(SharedString::from(format!("opt-{}-{n}-{i}", p.id)), o.label.clone(), if on { rail.need } else { rail.soft }, if on { rail.onneed } else { rail.fg }, cx)
                         .selected(on)
                         .when(!o.description.is_empty(), |b| b.tooltip(o.description.clone()))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            let list = this.picked.entry(key.clone()).or_default();
-                            if let Some(at) = list.iter().position(|l| *l == label) {
-                                list.remove(at);
-                            } else {
-                                if !multi {
-                                    list.clear();
-                                }
-                                list.push(label.clone());
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.answers.entry(id.clone()).or_default().pick(&question, &label);
+                            // One choice replaces what was typed.
+                            if !question.multi_select {
+                                other.update(cx, |input, cx| input.set_value("", window, cx));
                             }
                             this.remeasure_tail(cx);
                             cx.notify();
                         }))
-                })))
-            }))
-            .into_any_element()
+                });
+                v_flex()
+                    .gap(px(6.))
+                    .child(div().text_size(px(15.)).child(q.question.clone()))
+                    .child(h_flex().flex_wrap().gap(px(6.)).children(options))
+                    .child(Input::new(&other).aria_label(SharedString::from(format!("Other answer to {}", q.question))))
+                    .into_any_element()
+            })
+            .collect();
+        v_flex().gap(px(10.)).children(questions).into_any_element()
+    }
+
+    /// The box of a question, made on first use.
+    fn other(&mut self, prompt: &str, q: &PromptQuestion, window: &mut Window, cx: &mut Context<Self>) -> Entity<InputState> {
+        let key = (prompt.to_owned(), q.question.clone());
+        if let Some(other) = self.others.get(&key) {
+            return other.input.clone();
+        }
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Other"));
+        let (prompt, q) = (prompt.to_owned(), q.clone());
+        let typed = cx.subscribe(&input, move |this, input, event, cx| {
+            if let InputEvent::Change = event {
+                let text = input.read(cx).value().to_string();
+                this.answers.entry(prompt.clone()).or_default().write(&q, &text);
+                this.remeasure_tail(cx);
+                cx.notify();
+            }
+        });
+        self.others.insert(key, Other { input: input.clone(), _typed: typed });
+        input
     }
 
     fn waiting_card(&self, item: &WaitingItem, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -252,7 +278,7 @@ impl Shell {
             Ask::Plan(Some(m)) | Ask::Question(Some(m)) => {
                 let plan = matches!(item.what, Ask::Plan(_));
                 need_card(if plan { "Plan to approve" } else { "Question for you" }, &rail)
-                    .child(div().text_size(px(15.)).child(TextView::markdown(SharedString::from(format!("wait-{}", m.id)), m.body.clone()).selectable(true)))
+                    .child(div().text_size(px(15.)).child(parts::markdown(SharedString::from(format!("wait-{}", m.id)), m.body.clone())))
                     .when(plan, |el| {
                         el.child(h_flex().child(action(SharedString::from(format!("approve-{}", m.id)), "Approve", rail.need, rail.onneed, cx).on_click(cx.listener(|this, _, window, cx| {
                             if let Some(c) = &this.open_chat {
@@ -268,7 +294,7 @@ impl Shell {
                     cx.notify();
                 })),
             )),
-            Ask::PullRequest { url, label } => {
+            Ask::PullRequest { url, label } if agent_mesh_client::is_web_link(url) => {
                 let url = url.clone();
                 need_card(format!("Pull request {label} is ready"), &rail)
                     .child(h_flex().child(action(SharedString::from(format!("pr-{id}-{label}")), "Open on GitHub", rail.need, rail.onneed, cx).on_click(move |_, _, cx| cx.open_url(&url))))

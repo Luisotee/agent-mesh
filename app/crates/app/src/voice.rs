@@ -1,6 +1,6 @@
 //! A voice message: recorded here, turned into text by the host, and put where the caret is.
 
-use agent_mesh_client::{LONGEST_VOICE, Voice};
+use agent_mesh_client::{Host, LONGEST_VOICE, Voice};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::Button;
@@ -20,6 +20,8 @@ pub enum Dictation {
     Recording {
         key: String,
         voice: Voice,
+        /// Where it is written out: the host that was open when it started.
+        host: Host,
         /// Ends a message that has reached its longest.
         _limit: Task<()>,
     },
@@ -63,6 +65,7 @@ impl Shell {
     }
 
     fn start_voice(&mut self, key: String, agent: String, input: Entity<TextareaState>, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(host) = self.slot().map(|s| s.host.clone()) else { return };
         let call = self.client.start_voice();
         self.dictation = Dictation::Opening(key.clone());
         cx.notify();
@@ -75,7 +78,7 @@ impl Shell {
                             cx.background_executor().timer(LONGEST_VOICE).await;
                             let _ = this.update_in(cx, |this, window, cx| this.stop_voice(&agent, input, window, cx));
                         });
-                        this.dictation = Dictation::Recording { key, voice, _limit: limit };
+                        this.dictation = Dictation::Recording { key, voice, host, _limit: limit };
                     }
                     Err(e) => {
                         this.dictation = Dictation::Off;
@@ -89,8 +92,7 @@ impl Shell {
     }
 
     fn stop_voice(&mut self, agent: &str, input: Entity<TextareaState>, window: &mut Window, cx: &mut Context<Self>) {
-        let Dictation::Recording { key, voice, _limit } = std::mem::take(&mut self.dictation) else { return };
-        let Some(host) = self.slot().map(|s| s.host.clone()) else { return };
+        let Dictation::Recording { key, voice, host, _limit } = std::mem::take(&mut self.dictation) else { return };
         let run = self.nav.run.clone().unwrap_or_default();
         let agent = agent.to_owned();
         self.dictation = Dictation::Writing(key);

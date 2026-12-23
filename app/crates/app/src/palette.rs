@@ -51,7 +51,7 @@ impl Shell {
     }
 
     fn nth_project(&mut self, n: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let key = self.entries().get(n).map(|e| e.key.clone());
+        let key = self.entries().iter().filter(|e| !e.is_quiet()).nth(n).map(|e| e.key.clone());
         if let Some(key) = key {
             self.open_project(&key, window, cx);
         }
