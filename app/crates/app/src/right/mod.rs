@@ -219,7 +219,7 @@ impl Shell {
                 let on = self.panel == Some(p);
                 let ink = if on { tone.color } else { rail.muted };
                 parts::plain(SharedString::from(format!("panel-{}", p.word())), 16., on.then_some(tone.tint), cx)
-                    .accessibility_label(SharedString::from(format!("{}{}", p.word(), if on { ", open" } else { "" })))
+                    .accessibility_label(SharedString::from(format!("{} panel{}", p.word(), if on { ", open" } else { "" })))
                     .flex_none()
                     .w(px(74.))
                     .h(px(64.))
