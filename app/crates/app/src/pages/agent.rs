@@ -9,6 +9,7 @@ use gpui_kit::*;
 
 use super::kit::{self, Load, Row};
 use super::{Ctx, Screen, empty, page, pull_requests, unavailable};
+use crate::entries::Target;
 use crate::look;
 use crate::parts;
 use crate::theme::Rail;
@@ -64,6 +65,8 @@ impl View {
             );
         }
         actions.push(back);
+        let target = Target { run: agent.run_id.clone(), agent: agent.id.clone(), lead };
+        actions.push(super::lead::delete_button(&self.ctx, target, cx).into_any_element());
         actions
     }
 

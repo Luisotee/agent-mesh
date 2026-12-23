@@ -8,6 +8,7 @@ use gpui_kit::component::v_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use crate::entries::{Act, Target, item};
 use crate::look;
 use crate::parts::{self, Avatar, Room};
 use crate::shell::{Page, Shell};
@@ -38,6 +39,7 @@ impl Shell {
         let me = cx.weak_entity();
         let open = self.nav.project.as_deref();
 
+        let of_operator = state.lists.setup.as_ref().and_then(|l| Some(Target { run: l.run.id.clone(), agent: l.agent.as_ref()?.id.clone(), lead: true }));
         let operator = parts::plain("rail-operator", 18., operator_open.then_some(rail.soft), cx)
             .accessibility_label("Operator")
             .on_click(cx.listener(|this, _, window, cx| this.open_operator(window, cx)))
@@ -55,6 +57,11 @@ impl Shell {
                     )
                     .child(caption("Operator", if operator_open { rail.fg } else { rail.muted }, 650.)),
             );
+        let operator_menu = me.clone();
+        let operator = div().id("rail-menu-operator").flex_none().child(operator).context_menu(move |menu, _, cx| match &of_operator {
+            Some(target) => menu.item(item(&operator_menu, Act::Terminal, target, cx)).item(item(&operator_menu, Act::StartOver, target, cx)),
+            None => menu,
+        });
 
         v_flex()
             .id("rail")
@@ -110,7 +117,7 @@ impl Shell {
                     );
                 let weight = if on { 700. } else { 600. };
                 let tile = parts::tip_if_cut(tile, vec![Room { text: SharedString::from(e.name.to_owned()), size: CAPTION, weight, width: TILE, lines: 1 }]);
-                div().id(SharedString::from(format!("rail-menu-{}", e.key))).flex_none().child(tile).context_menu(move |m, _, _| menu(m, &me))
+                div().id(SharedString::from(format!("rail-menu-{}", e.key))).flex_none().child(tile).context_menu(move |m, _, cx| menu(m, &me, &Rail::of(cx)))
             }))
             .when(!entries.is_empty(), |el| {
                 // The way to every project: those not on the rail, and the filter over all of them.

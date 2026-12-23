@@ -1,5 +1,5 @@
 //! What an agent's page says of its work: its own list, its context, what its worktree holds (`get_agent_progress`,
-//! `get_agent_changes`), and what archiving it would mean.
+//! `get_agent_changes`).
 
 use crate::proto::{GetAgentChangesResponse, GetAgentProgressResponse, IgnoredEntry};
 use crate::usage::{Tone, tokens};
@@ -58,16 +58,6 @@ impl GetAgentProgressResponse {
     }
 }
 
-/// What archiving an agent means for its work.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Archive {
-    Fine,
-    /// The user should know this first.
-    Warn(String),
-    /// The host would refuse it.
-    Blocked(String),
-}
-
 fn count(n: i32, one: &str) -> String {
     format!("{n} {one}{}", if n == 1 { "" } else { "s" })
 }
@@ -91,27 +81,10 @@ impl GetAgentChangesResponse {
             true => "no changes yet".into(),
         }
     }
-
-    pub fn archive(&self) -> Archive {
-        let (files, commits) = (self.uncommitted, self.unpushed);
-        if !self.available {
-            let why = if self.reason.is_empty() { "git would not say" } else { &self.reason };
-            return Archive::Blocked(format!("Its work can't be read ({why}), so nothing is archived on a guess."));
-        }
-        if files > 0 {
-            let (have, them) = if files == 1 { ("has", "it") } else { ("have", "them") };
-            return Archive::Blocked(format!("{} {have} uncommitted changes. Commit or discard {them} first: archiving never deletes uncommitted work.", count(files, "file")));
-        }
-        if commits > 0 {
-            let are = if commits == 1 { "is" } else { "are" };
-            return Archive::Warn(format!("{} on its branch {are} on no remote. The branch is kept, on this machine only: push it first if it matters.", count(commits, "commit")));
-        }
-        Archive::Fine
-    }
 }
 
 impl IgnoredEntry {
-    /// How big what archiving would delete is.
+    /// How big it is, "at least" when not all of it was counted.
     pub fn size(&self) -> String {
         #[allow(clippy::cast_precision_loss)]
         let part = |unit: i64| self.bytes as f64 / unit as f64;

@@ -5,11 +5,14 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::command::{Command, CommandGroup, CommandItem, CommandState};
 use gpui_kit::component::h_flex;
 use gpui_kit::component::input::TextareaState;
+use gpui_kit::component::menu::ShowContextMenu;
 use gpui_kit::*;
 
+use crate::entries::Target;
 use crate::pages::Screen;
 use crate::parts;
 use crate::shell::{Page, Shell};
+use crate::theme::Rail;
 
 actions!(agent_mesh, [OpenOperator]);
 
@@ -22,6 +25,8 @@ pub fn bind_keys(cx: &mut App) {
     // Tab is the program's in a terminal, not the window's.
     cx.bind_keys([KeyBinding::new("tab", NoAction {}, Some("Terminal")), KeyBinding::new("shift-tab", NoAction {}, Some("Terminal"))]);
     cx.bind_keys([KeyBinding::new(if cfg!(target_os = "macos") { "cmd-0" } else { "ctrl-0" }, OpenOperator, Some("!Terminal"))]);
+    // The keyboard's menu key, as Shift+F10, opens the menu of the focused row.
+    cx.bind_keys([KeyBinding::new("menu", ShowContextMenu, Some("!Terminal"))]);
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -191,6 +196,7 @@ enum Go {
     Operator,
     Terminal,
     Screen(Screen),
+    Delete(Target),
 }
 
 impl Shell {
@@ -207,6 +213,7 @@ impl Shell {
             }
             Go::Operator => self.open_operator(window, cx),
             Go::Screen(screen) => self.open_screen(screen, window, cx),
+            Go::Delete(target) => self.ask_delete(target, window, cx),
             // The way out of a project's shell.
             Go::Terminal if self.nav.page == Page::Screen(Screen::Shell) => {
                 self.nav.page = if self.nav.run.is_some() { Page::Chat } else { Page::NewLead };
@@ -278,7 +285,19 @@ fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, height: Pixels, cx
         }
     }
     let action = |name: &'static str, icon: IconName| CommandItem::new().label(name).icon(icon);
-    let actions = CommandGroup::new().label("Actions").item(action("New lead", IconName::Plus)).item(action("Operator", IconName::Waypoints)).item(action("Terminal", IconName::SquareTerminal));
+    let mut actions = CommandGroup::new().label("Actions").item(action("New lead", IconName::Plus)).item(action("Operator", IconName::Waypoints)).item(action("Terminal", IconName::SquareTerminal));
+    let mut action_goes = vec![Go::NewLead, Go::Operator, Go::Terminal];
+    // The open chat's, last and in red.
+    let open_chat = this.chat_agent().filter(|_| this.nav.page == Page::Chat && this.can_delete());
+    if let Some(agent) = open_chat {
+        let lead = this.nav.agent.is_none();
+        let name: &'static str = if lead { "Delete this lead" } else { "Delete this agent" };
+        let del = Rail::of(cx).del;
+        actions = actions.item(
+            CommandItem::new().label(name).child(move |_, _| row(div().flex().justify_center().w(px(20.)).child(parts::icon(IconName::Trash, 16.).text_color(del)), name.to_owned()).text_color(del)),
+        );
+        action_goes.push(Go::Delete(Target { run: agent.run_id.clone(), agent: agent.id.clone(), lead }));
+    }
     // A project's screens need an open project, a run's an open run.
     let open = |s: &Screen| match s {
         Screen::Lead | Screen::Agent => this.nav.run.is_some() && this.nav.page == Page::Chat,
@@ -288,5 +307,5 @@ fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, height: Pixels, cx
     let screens: Vec<Screen> = Screen::ALL.into_iter().filter(open).collect();
     let group = screens.iter().fold(CommandGroup::new().label("Screens"), |group, s| group.item(CommandItem::new().label(s.name()).icon(s.icon())));
     let list = Command::new(search).placeholder("Go to or run").aria_label("Command palette").max_h(height).group(projects).group(leads).group(actions).group(group);
-    (list, vec![project_goes, lead_goes, vec![Go::NewLead, Go::Operator, Go::Terminal], screens.into_iter().map(Go::Screen).collect()])
+    (list, vec![project_goes, lead_goes, action_goes, screens.into_iter().map(Go::Screen).collect()])
 }

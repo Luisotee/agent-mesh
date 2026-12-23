@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use agent_mesh_client::lists::{Ask, WaitingItem};
 use agent_mesh_client::prompts::Form;
-use agent_mesh_client::proto::{Agent, AgentWaitKind, DecidePermissionRequest, ElicitationField, ElicitationRequest, PendingPermission, PermissionKind, PromptQuestion, RetireAgentRequest};
+use agent_mesh_client::proto::{Agent, AgentWaitKind, DecidePermissionRequest, ElicitationField, ElicitationRequest, PendingPermission, PermissionKind, PromptQuestion};
 use agent_mesh_client::state::millis;
 use agent_mesh_client::{Call, is_web_link};
 use gpui_kit::assets::IconName;
@@ -438,7 +438,6 @@ impl Shell {
         if status.badge != Badge::Idle || lead {
             return None;
         }
-        let id = agent.id.clone();
         Some(
             h_flex()
                 .ml(px(45.))
@@ -453,11 +452,6 @@ impl Shell {
                 .border_color(rail.line)
                 .child(parts::icon(IconName::Moon, 16.).text_color(rail.pause))
                 .child(div().flex_1().text_color(rail.muted).child("Idle"))
-                .child(action("retire", "Retire", rail.soft, rail.fg, cx).on_click(cx.listener(move |this, _, window, cx| {
-                    let Some(slot) = this.slot() else { return };
-                    let call = slot.host.api().retire_agent(RetireAgentRequest { agent: id.clone(), ..Default::default() });
-                    this.run_call(call, window, cx);
-                })))
                 .into_any_element(),
         )
     }

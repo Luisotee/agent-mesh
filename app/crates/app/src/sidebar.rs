@@ -18,6 +18,7 @@ use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use crate::entries::{Act, Target, item};
 use crate::look::{self, Entry};
 use crate::pages::Screen;
 use crate::parts::{self, Avatar, Badge, Room};
@@ -138,7 +139,7 @@ impl Shell {
                                 header_button("project-settings", IconName::SlidersHorizontal, "Project settings", cx)
                                     .on_click(cx.listener(|this, _, window, cx| this.open_screen(Screen::ProjectSettings, window, cx))),
                             )
-                            .child(header_button("project-more", IconName::Ellipsis, "More for this project", cx).dropdown_menu(move |m, _, _| menu(m, &me))),
+                            .child(header_button("project-more", IconName::Ellipsis, "More for this project", cx).dropdown_menu(move |m, _, cx| menu(m, &me, &Rail::of(cx)))),
                     )
                     .when(entry.repos.len() > 1, |el| el.child(line(entry.repos.join(", "), 13., 400., rail.muted).px(px(10.)))),
             )
@@ -165,7 +166,15 @@ impl Shell {
                             .child("New lead"),
                     ),
             )
-            .child(v_flex().id("leads").flex_1().min_h_0().gap(px(3.)).overflow_y_scroll().children(leads.into_iter().map(|lead| self.render_lead(lead, tone, cx))))
+            .child(
+                v_flex()
+                    .id("leads")
+                    .flex_1()
+                    .min_h_0()
+                    .gap(px(3.))
+                    .overflow_y_scroll()
+                    .children(leads.into_iter().filter(|l| !self.deleting.contains(&l.run.id)).map(|lead| self.render_lead(lead, tone, cx))),
+            )
             .into_any_element()
     }
 
@@ -198,6 +207,7 @@ impl Shell {
         };
         let open_run = run.clone();
         let model = agent.map(|a| self.model_line(a, cx));
+        let target = Target { run: run.clone(), agent: agent.map_or_else(String::new, |a| a.id.clone()), lead: true };
         let row = parts::tip_if_cut(
             parts::plain(SharedString::from(format!("lead-{run}")), 12., selected.then_some(rail.sel), cx)
                 .accessibility_label(SharedString::from(format!("Lead {title}, {now}")))
@@ -223,13 +233,14 @@ impl Shell {
                 ),
             rooms(title.clone(), 15., &now, now_weight, LEAD_TEXT),
         );
+        let row = with_menu(target, true, row, cx);
 
-        let mut kids: Vec<Node> = lead.workers.iter().map(|w| self.worker_node(&run, w, 1, tone, cx)).collect();
-        kids.extend(lead.helpers.iter().map(|a| self.helper_node(&run, a, tone, cx)));
+        let mut kids: Vec<Node> = lead.workers.iter().filter(|w| !self.deleting.contains(&w.agent.id)).map(|w| self.worker_node(&run, w, 1, tone, cx)).collect();
+        kids.extend(lead.helpers.iter().filter(|a| !self.deleting.contains(&a.id)).map(|a| self.helper_node(&run, a, tone, cx)));
         kids.extend(agent.and_then(|a| lead.folded.get(&a.id).map(|over| (a, over))).into_iter().flat_map(|(a, over)| self.fold_nodes(&run, &a.id, over, tone, cx)));
         kids.extend(self.finished_nodes(lead, tone, cx));
         let adding = self.nav.run.as_deref() == Some(&run) && matches!(self.nav.page, Page::Chat | Page::AddAgent) && agent.is_some();
-        let node = Node { row: row.into_any_element(), centre: PAD + LEAD_ICON / 2., at: LEAD_TOP + LEAD_ICON / 2., below: LEAD_TOP + LEAD_ICON, bright: false, kids };
+        let node = Node { row, centre: PAD + LEAD_ICON / 2., at: LEAD_TOP + LEAD_ICON / 2., below: LEAD_TOP + LEAD_ICON, bright: false, kids };
         v_flex().mb(px(8.)).flex_none().child(grown(node, tone.color)).children(adding.then(|| self.render_add_agent(&run, cx))).into_any_element()
     }
 
@@ -246,6 +257,8 @@ impl Shell {
         let view = self.state().lists.agents.get(&agent.id);
         let name = view.map_or_else(|| agent.name.clone(), |v| v.short_name.clone());
         let selected = self.nav.page == Page::Chat && self.nav.agent.as_deref() == Some(&agent.id);
+        let target = Target { run: run.to_owned(), agent: agent.id.clone(), lead: false };
+        let prs = self.state().pull_requests.get(&agent.id).is_some_and(|p| !p.pull_requests.is_empty());
         let (run, id) = (run.to_owned(), agent.id.clone());
         let big = size >= WORKER_ICON;
         let title = if big { 14.5 } else { 13.5 };
@@ -265,7 +278,8 @@ impl Shell {
                 ),
             );
         let width = WORKER_TEXT - STEP * depth.saturating_sub(1) as f32;
-        Node { row: parts::tip_if_cut(row, rooms(name, title, &word, 450., width)).into_any_element(), centre: PAD + size / 2., at: ROW_TOP + size / 2., below: ROW_TOP + size, bright, kids }
+        let row = with_menu(target, prs, parts::tip_if_cut(row, rooms(name, title, &word, 450., width)), cx);
+        Node { row, centre: PAD + size / 2., at: ROW_TOP + size / 2., below: ROW_TOP + size, bright, kids }
     }
 
     fn worker_node(&self, run: &str, w: &Worker, depth: usize, tone: Tone, cx: &mut Context<Self>) -> Node {
@@ -273,8 +287,8 @@ impl Shell {
         let status = look::status(agent, self.state().lists.agents.get(&agent.id).map(AsRef::as_ref), false);
         let working = status.working;
         let avatar = Avatar::new(WORKER_ICON, look::role_icon(agent), Rail::of(cx).agent, tone.color).badge(status.badge).says(status.words).working(working);
-        let mut kids: Vec<Node> = w.workers.iter().map(|w| self.worker_node(run, w, depth + 1, tone, cx)).collect();
-        kids.extend(w.helpers.iter().map(|a| self.helper_node(run, a, tone, cx)));
+        let mut kids: Vec<Node> = w.workers.iter().filter(|w| !self.deleting.contains(&w.agent.id)).map(|w| self.worker_node(run, w, depth + 1, tone, cx)).collect();
+        kids.extend(w.helpers.iter().filter(|a| !self.deleting.contains(&a.id)).map(|a| self.helper_node(run, a, tone, cx)));
         let over = self.lead_row(run).and_then(|l| l.folded.get(&agent.id).cloned()).unwrap_or_default();
         kids.extend(self.fold_nodes(run, &agent.id, &over, tone, cx));
         self.agent_node(run, agent, doing(self.state(), agent), avatar, WORKER_ICON, working, depth, kids, cx)
@@ -297,6 +311,7 @@ impl Shell {
 
     /// The finished helpers of the agent `of`: one slim row that counts them, and their rows while it is open.
     fn fold_nodes(&self, run: &str, of: &str, over: &[Arc<Agent>], tone: Tone, cx: &mut Context<Self>) -> Vec<Node> {
+        let over: Vec<&Arc<Agent>> = over.iter().filter(|a| !self.deleting.contains(&a.id)).collect();
         if over.is_empty() {
             return Vec::new();
         }
@@ -344,9 +359,10 @@ impl Shell {
         let rail = Rail::of(cx);
         let run = lead.run.id.clone();
         let all = self.all_finished.contains(&run);
-        let more = lead.finished.len().saturating_sub(FINISHED);
+        let finished: Vec<&Arc<Agent>> = lead.finished.iter().filter(|a| !self.deleting.contains(&a.id)).collect();
+        let more = finished.len().saturating_sub(FINISHED);
         let shown = if all { usize::MAX } else { FINISHED };
-        let mut nodes: Vec<Node> = lead.finished.iter().take(shown).map(|a| self.over_node(&run, a, WORKER_ICON, tone, cx)).collect();
+        let mut nodes: Vec<Node> = finished.into_iter().take(shown).map(|a| self.over_node(&run, a, WORKER_ICON, tone, cx)).collect();
         if more > 0 {
             let label = SharedString::from(if all { "Show fewer".to_owned() } else { format!("{more} more") });
             let row = parts::plain(SharedString::from(format!("finished-{run}")), 12., None, cx)
@@ -429,7 +445,7 @@ impl Shell {
                             .child(parts::tile(28., self.icon_of(e), color, e.needs, parts::Badge::None, cx))
                             .child(line(name, 14.5, 600., rail.fg)),
                     );
-                div().id(SharedString::from(format!("all-menu-{}", e.key))).flex_none().child(row).context_menu(move |m, _, _| menu(m, &me)).into_any_element()
+                div().id(SharedString::from(format!("all-menu-{}", e.key))).flex_none().child(row).context_menu(move |m, _, cx| menu(m, &me, &Rail::of(cx))).into_any_element()
             })
             .collect();
         v_flex()
@@ -441,6 +457,24 @@ impl Shell {
             .child(v_flex().id("all-projects").flex_1().min_h_0().overflow_y_scroll().children(none).children(rows))
             .into_any_element()
     }
+}
+
+/// A row of the sidebar with its menu, which acts on it and leaves what is open alone.
+fn with_menu(target: Target, pull_requests: bool, row: impl IntoElement, cx: &mut Context<Shell>) -> AnyElement {
+    let me = cx.weak_entity();
+    let id = SharedString::from(format!("menu-{}-{}", target.run, if target.lead { "" } else { &target.agent }));
+    div()
+        .id(id)
+        .w_full()
+        .child(row)
+        .context_menu(move |menu, _, cx| {
+            let entry = |act| item(&me, act, &target, cx);
+            let menu = if target.agent.is_empty() { menu } else { menu.item(entry(Act::Terminal)) };
+            let menu = if target.lead { menu.item(entry(Act::Rename)).item(entry(Act::AddAgent)) } else { menu.item(entry(Act::Details)) };
+            let menu = if pull_requests { menu.item(entry(Act::PullRequests)) } else { menu };
+            menu.separator().item(entry(Act::Delete))
+        })
+        .into_any_element()
 }
 
 /// A row of a lead's tree and the rows under it. `centre` is its icon's middle from the row's left, `at` from its top,

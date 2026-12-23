@@ -128,6 +128,8 @@ pub struct Shell {
     pub(crate) all_finished: HashSet<String>,
     /// The agents whose finished helpers are listed under them.
     pub(crate) unfolded: HashSet<String>,
+    /// The runs and agents being deleted: their rows are gone already.
+    pub(crate) deleting: HashSet<String>,
     pub(crate) composers: HashMap<String, Composer>,
     /// The part the next screen opens on.
     pub(crate) section: Option<String>,
@@ -197,6 +199,7 @@ impl Shell {
             operator_starting: false,
             all_finished: HashSet::new(),
             unfolded: HashSet::new(),
+            deleting: HashSet::new(),
             composers: HashMap::new(),
             section: None,
             _keys: {

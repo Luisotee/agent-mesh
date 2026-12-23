@@ -1,21 +1,22 @@
 //! A run's own page: what it is at, what it used, what it holds back and decided, its messages, and what can be done
-//! with its lead (rename, hand over or take over, retire, archive).
+//! with its lead (rename, hand over or take over, delete).
 
 use crate::toast::Toast;
 use agent_mesh_client::lists::lead_choices;
 use agent_mesh_client::proto::{
-    CancelHeldTaskRequest, GetCostRequest, GetCostResponse, GetRunOverviewRequest, GetRunOverviewResponse, HandOverRunRequest, HeldTask, LeadWait, RenameRunRequest, RetireAgentRequest, RunOverview,
-    SendHeldTaskRequest,
+    CancelHeldTaskRequest, GetCostRequest, GetCostResponse, GetRunOverviewRequest, GetRunOverviewResponse, HandOverRunRequest, HeldTask, LeadWait, RenameRunRequest, RunOverview, SendHeldTaskRequest,
 };
 use std::time::Duration;
 
 use agent_mesh_client::{Host, HostState};
 use gpui_kit::assets::IconName;
+use gpui_kit::component::button::Button;
 use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 
 use super::kit::{self, Field, FormSpec, Load, Row};
 use super::{Ctx, Screen, empty, loading, page, unavailable};
+use crate::entries::Target;
 use crate::parts;
 use crate::theme::Rail;
 
@@ -37,6 +38,19 @@ fn tokens(n: i64) -> String {
         _ if n >= 1e3 => format!("{:.0}k", n / 1e3),
         _ => format!("{n:.0}"),
     }
+}
+
+/// The Delete of a details page, its dialog the same as the menus'.
+pub(super) fn delete_button<V: 'static>(ctx: &Ctx, target: Target, cx: &mut Context<V>) -> Button {
+    let shell = ctx.shell.clone();
+    let old = !shell.upgrade().is_some_and(|s| s.read(cx).can_delete());
+    let words = if old { "Delete (update the host first)" } else { "Delete" };
+    kit::off(kit::button("delete", words, Some(IconName::Trash), cx).text_color(Rail::of(cx).del), old).on_click(cx.listener(move |_, _, window, cx| {
+        let (shell, target) = (shell.clone(), target.clone());
+        window.defer(cx, move |window, cx| {
+            let _ = shell.update(cx, |shell, cx| shell.ask_delete(target, window, cx));
+        });
+    }))
 }
 
 /// Hands `run` to another run's lead, or to one that takes it over.
@@ -71,13 +85,6 @@ pub(crate) fn hand_over(host: Host, state: &HostState, run: String, window: &mut
         if !answer.notes.is_empty() {
             window.push_notification(Toast::said(answer.notes.join(" ")), cx);
         }
-    });
-}
-
-/// Asks, then stops an agent's CLI.
-pub(crate) fn retire(host: Host, agent: String, window: &mut Window, cx: &mut App) {
-    kit::confirm("Retire this agent?".into(), "Its CLI is stopped. The conversation is kept.", "Retire", window, cx, move |window, cx| {
-        kit::go(host.api().retire_agent(RetireAgentRequest { agent: agent.clone(), ..Default::default() }), window, cx, |_, _, _| {});
     });
 }
 
@@ -182,25 +189,8 @@ impl View {
         rows.push(row.build(cx));
 
         if let Some(agent) = own {
-            let retired = agent.id.clone();
-            let mut row = Row::new(IconName::Power, "Lead", cx).line(agent.name.clone()).action(
-                kit::button("retire-lead", "Retire", Some(IconName::CircleStop), cx).accessibility_label("Retire the lead").on_click(cx.listener(move |this, _, window, cx| {
-                    if let Some(host) = this.ctx.host.clone() {
-                        retire(host, retired.clone(), window, cx);
-                    }
-                })),
-            );
-            // Only a worktree the daemon made is archived; a lead in the user's own checkout has none.
-            if !agent.worktree.is_empty() && agent.adopted_pid == 0 && !agent.archived {
-                let id = agent.id.clone();
-                row = row.action(kit::button("archive-lead", "Archive", Some(IconName::Archive), cx).accessibility_label("Archive the lead").on_click(cx.listener(move |this, _, window, cx| {
-                    let (shell, id) = (this.ctx.shell.clone(), id.clone());
-                    window.defer(cx, move |window, cx| {
-                        let _ = shell.update(cx, |shell, cx| shell.ask_archive(id, false, window, cx));
-                    });
-                })));
-            }
-            rows.push(row.build(cx));
+            let target = Target { run: o.run_id.clone(), agent: agent.id.clone(), lead: true };
+            rows.push(Row::new(IconName::Power, "Lead", cx).line(agent.name.clone()).action(delete_button(&self.ctx, target, cx)).build(cx));
         }
         sections.push(kit::group(rows, cx));
 

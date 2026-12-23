@@ -62,7 +62,7 @@ pub fn status(a: &Agent, wait: Option<&AgentWait>, workers: usize) -> String {
             Exit::Failed => format!("Exited with code {}", a.exit_code),
         },
         (AgentState::Unknown, _) => "State unknown".into(),
-        (AgentState::Retired, _) => "Retired".into(),
+        (AgentState::Retired, _) => "Finished".into(),
         (AgentState::Limited, _) => with("At a limit", &a.state_detail),
         (AgentState::Error, _) => with("Ended in an error", &a.state_detail),
         (AgentState::Unspecified, _) => "Unknown".into(),
