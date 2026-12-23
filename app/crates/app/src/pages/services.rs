@@ -1,6 +1,7 @@
 //! The user's accounts elsewhere (mail, calendar, files, tasks) that agents may use: which project uses which account, and
 //! the calls that wait for the user.
 
+use crate::toast::Toast;
 use std::time::Duration;
 
 use agent_mesh_client::proto::{
@@ -98,7 +99,7 @@ impl View {
     fn after(me: WeakEntity<Self>) -> impl Fn(String, &mut Window, &mut App) + Clone + 'static {
         move |note, window, cx| {
             if !note.is_empty() {
-                window.push_notification(note, cx);
+                window.push_notification(Toast::said(note), cx);
             }
             let _ = me.update(cx, |this, cx| {
                 this.deciding.clear();
@@ -127,7 +128,7 @@ impl View {
                     let _ = this.update_in(cx, |this, window, cx| {
                         this.deciding.clear();
                         match answer {
-                            Ok(r) if !r.note.is_empty() => window.push_notification(r.note, cx),
+                            Ok(r) if !r.note.is_empty() => window.push_notification(Toast::said(r.note), cx),
                             Ok(_) => {}
                             Err(e) => window.push_notification(kit::failed(&e.message), cx),
                         }

@@ -30,6 +30,7 @@ mod sidebar;
 mod slash;
 mod terminal_view;
 mod theme;
+mod toast;
 mod top_bar;
 mod tray;
 mod voice;

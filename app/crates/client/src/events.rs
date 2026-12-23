@@ -11,6 +11,8 @@ pub struct Notice {
     pub title: String,
     pub body: String,
     pub sound: bool,
+    /// The host's word for what it is: `input`, `plan`, `question` and the rest of `UserNotice.kind`.
+    pub kind: String,
     /// Where a click goes: this agent's chat, or its terminal.
     pub agent: String,
     pub terminal: bool,

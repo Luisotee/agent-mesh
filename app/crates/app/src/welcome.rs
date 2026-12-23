@@ -2,6 +2,7 @@
 //! show, how to spend the plans, whether models that train may see the code. Importing a project later asks the same way.
 
 use crate::parts::Tip as _;
+use crate::toast::Toast;
 use std::collections::BTreeMap;
 
 use agent_mesh_client::json::to_value;
@@ -240,7 +241,7 @@ impl Shell {
                 w.busy = false;
                 match done {
                     Ok(_) => this.say_next(mine, answer, next, cx),
-                    Err(e) => window.push_notification(kit::said(&e.message), cx),
+                    Err(e) => window.push_notification(Toast::said(kit::said(&e.message)), cx),
                 }
                 cx.notify();
             });

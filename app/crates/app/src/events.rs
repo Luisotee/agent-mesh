@@ -1,9 +1,8 @@
 //! What the background hands the window beyond a host's state: pairing links, views to show, where a click leads.
 
+use crate::toast::Toast;
 use agent_mesh_client::proto::ViewRequest;
-use agent_mesh_client::{PairingLink, TerminalOf};
-use gpui_kit::component::button::Button;
-use gpui_kit::component::notification::Notification;
+use agent_mesh_client::{Notice, PairingLink, TerminalOf};
 use gpui_kit::component::{WindowExt as _, v_flex};
 use gpui_kit::*;
 
@@ -50,7 +49,7 @@ impl Shell {
                     .spawn(cx, async move |cx| {
                         let answer = call.await;
                         let _ = cx.update(|window, cx| match answer {
-                            Ok(_) => window.push_notification("Paired", cx),
+                            Ok(_) => window.push_notification(Toast::said("Paired"), cx),
                             Err(e) => window.push_notification(kit::failed(&e.message), cx),
                         });
                     })
@@ -88,14 +87,39 @@ impl Shell {
         }
         let who = if request.from.is_empty() { "An agent" } else { &request.from };
         let me = cx.weak_entity();
-        let note = Notification::new().title(format!("{who} wants to show you {}", self.describe(&show))).action(move |_, _, cx| {
-            let (me, show) = (me.clone(), show.clone());
-            Button::new("show-view").label("Show").on_click(cx.listener(move |note, _, window, cx| {
-                let _ = me.update(cx, |this, cx| this.show(show.clone(), window, cx));
-                note.dismiss(window, cx);
-            }))
+        let note = Toast::said("").title(format!("{who} wants to show you {}", self.describe(&show))).action("Show", move |window, cx| {
+            let _ = me.update(cx, |this, cx| this.show(show.clone(), window, cx));
         });
         window.push_notification(note, cx);
+    }
+
+    /// Says what a host notifies of while the window is in front; not of the agent already on screen, which says so with
+    /// false.
+    pub(crate) fn tell(&mut self, tag: &str, notice: &Notice, target: &Target, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let looked_at = matches!(self.nav.page, Page::Operator | Page::Chat) && self.slot().is_some_and(|s| s.host.id() == target.host) && self.chat_agent().is_some_and(|a| a.id == target.agent);
+        if looked_at {
+            return false;
+        }
+        let word = match notice.kind.as_str() {
+            "input" | "question" => "Answer",
+            "plan" => "Review plan",
+            _ => "Open",
+        };
+        let (me, target) = (cx.weak_entity(), target.clone());
+        let note = Toast::said(notice.body.clone()).title(notice.title.clone()).name(tag.to_owned()).action(word, move |window, cx| {
+            let _ = me.update(cx, |this, cx| this.follow(&target, window, cx));
+        });
+        window.push_notification(note, cx);
+        true
+    }
+
+    /// Where a notification leads: its agent, or Activity for one about no agent.
+    pub(crate) fn follow(&mut self, target: &Target, window: &mut Window, cx: &mut Context<Self>) {
+        if target.agent.is_empty() {
+            self.open_screen(Screen::Activity, window, cx);
+        } else {
+            self.go_to(target, cx);
+        }
     }
 
     fn describe(&self, show: &Show) -> String {

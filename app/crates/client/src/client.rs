@@ -7,6 +7,7 @@ use tokio::runtime::{Builder, Handle, Runtime};
 use tokio::sync::{mpsc, watch};
 
 use crate::chat::send_held;
+use crate::chime;
 use crate::error::{Error, Result};
 use crate::events::Event;
 use crate::host::{Host, RelayMoved};
@@ -143,6 +144,11 @@ impl Client {
         let host = Host::connect(h.info(), api, self.0.events.clone(), self.0.relays.clone(), self.0.store.clone());
         self.0.runtime.spawn(send_held(host.downgrade(), host.watch(), self.0.store.clone()));
         Ok(host)
+    }
+
+    /// The sound of a notification.
+    pub fn chime(&self) {
+        chime::play(&self.0.config.data_dir);
     }
 
     pub fn config(&self) -> &Config {

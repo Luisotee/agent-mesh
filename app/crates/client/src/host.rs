@@ -516,6 +516,7 @@ impl Keeper {
                     title: n.title.clone(),
                     body: n.body.clone(),
                     sound: self.state.setting("app.notify.sound") != Some(false.into()),
+                    kind: n.kind.clone(),
                     agent: n.agent_id.clone(),
                     terminal: n.tab == "terminal",
                 };
