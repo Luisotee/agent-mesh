@@ -5,6 +5,7 @@ use agent_mesh_client::HostState;
 use agent_mesh_client::lists::{AgentView, Bucket, Group, Lead, Lists, Project, Stage};
 use agent_mesh_client::models::choice_label;
 use agent_mesh_client::proto::{Agent, AgentRole, AgentState};
+use agent_mesh_client::words::repo_name;
 use gpui_kit::assets::IconName;
 
 use crate::parts::Badge;
@@ -16,6 +17,8 @@ pub struct Entry<'a> {
     pub host: &'a str,
     pub lists: &'a Lists,
     pub name: &'a str,
+    /// Its folder on the host; empty for a super project.
+    pub repo: &'a str,
     pub repos: Vec<&'a str>,
     pub leads: Vec<&'a Lead>,
     /// How many of its leads wait for the user.
@@ -33,6 +36,7 @@ impl<'a> Entry<'a> {
             host,
             lists,
             name: if p.name.is_empty() { "No repository" } else { &p.name },
+            repo: &p.repo,
             repos: vec![&p.name],
             leads: p.leads.iter().collect(),
             needs: p.needs + dialogs(lists, p.leads.iter()),
@@ -48,12 +52,18 @@ impl<'a> Entry<'a> {
             host,
             lists,
             name: &g.name,
+            repo: "",
             repos: g.projects.iter().map(|p| p.name.as_str()).collect(),
             leads: all().flat_map(|p| &p.leads).collect(),
             needs: g.needs + dialogs(lists, all().flat_map(|p| &p.leads)),
             colour: &g.colour,
             shown: g.projects.iter().any(|p| p.shown),
         }
+    }
+
+    /// From what does not change when the user names it.
+    pub fn icon(&self) -> IconName {
+        project_icon(if self.repo.is_empty() { self.name } else { repo_name(self.repo) })
     }
 
     /// Nothing runs in it, nothing waits and the user did not ask to keep it in sight.

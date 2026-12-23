@@ -48,6 +48,9 @@ impl Shell {
             return c.input.clone();
         }
         let input = cx.new(|cx| TextareaState::new(window, cx).auto_grow(2, 10).submit_on_enter(true).placeholder(placeholder));
+        if let Some(text) = self.drafts.remove(key) {
+            input.update(cx, |input, cx| input.set_value(text, window, cx));
+        }
         let sends = cx.subscribe_in(&input, window, |this, input, event, window, cx| {
             if let InputEvent::Change = event {
                 // The list of commands follows what is typed.

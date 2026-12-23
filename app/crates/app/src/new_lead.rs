@@ -31,7 +31,7 @@ impl Shell {
             model: draft.model.clone(),
             effort: draft.effort.clone(),
             account: draft.account.clone(),
-            repo: if group.is_some() { String::new() } else { entry.repos.first().map(|r| (*r).to_owned()).unwrap_or_default() },
+            repo: entry.repo.to_owned(),
             group: group.unwrap_or_default(),
             ..Default::default()
         };
@@ -124,7 +124,7 @@ impl Shell {
                                 cx.notify();
                             }))
                             .child(
-                                h_flex().gap(px(8.)).items_center().px(px(12.)).py(px(6.)).child(parts::tile(20., look::project_icon(&chip_name), color, 0, parts::Badge::None, cx)).child(chip_name),
+                                h_flex().gap(px(8.)).items_center().px(px(12.)).py(px(6.)).child(parts::tile(20., chip_icon, color, 0, parts::Badge::None, cx)).child(chip_name),
                             )
                     })))
                     .child(self.with_composer_keys(None, &input, frame(cx), [text, row.into_any_element()], window, cx)),

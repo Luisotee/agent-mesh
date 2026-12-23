@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod assets;
+mod background;
 mod card;
 mod cards;
 mod chat_view;
@@ -27,11 +28,10 @@ mod slash;
 mod terminal_view;
 mod theme;
 mod top_bar;
+mod tray;
 mod voice;
 
 use agent_mesh_client::{Client, Config, PairingLink};
-use gpui_kit::component::TitleBar;
-use gpui_kit::*;
 
 /// app/scripts/package.sh stamps the release's version, which the updates compare with.
 const VERSION: &str = match option_env!("AGENT_MESH_APP_VERSION") {
@@ -77,25 +77,6 @@ fn main() {
         .detach();
         palette::bind_keys(cx);
         slash::bind_keys(cx);
-        let options = WindowOptions {
-            titlebar: Some(TitlebarOptions { title: Some(NAME.into()), ..TitleBar::title_bar_options() }),
-            window_bounds: Some(WindowBounds::centered(None, size(px(1440.), px(900.)), cx)),
-            window_min_size: Some(size(px(1120.), px(720.))),
-            app_id: Some(APP_ID.into()),
-            window_decorations: Some(WindowDecorations::Client),
-            ..TitleBar::window_options()
-        };
-        gpui_kit::open_window(options, cx, |window, cx| {
-            let shell = cx.new(|cx| shell::Shell::new(client, window, cx));
-            shell.update(cx, |shell, cx| {
-                shell.listen(events, window, cx);
-                if let Some(link) = link {
-                    shell.offer_link(link, window, cx);
-                }
-            });
-            shell.read(cx).focus.clone().focus(window, cx);
-            shell
-        })
-        .detach_and_log_err(cx);
+        background::start(client, events, link, cx);
     });
 }
