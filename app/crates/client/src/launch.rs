@@ -148,9 +148,9 @@ impl Host {
                 }
                 if new.model.is_empty() {
                     // A worker has no default model: it starts on the tier the host's automatic pick has there, and with no
-                    // CLI named, on the first that has one.
+                    // CLI named, on the first that has one and can start here.
                     let choices = self.api().list_model_choices(ListModelChoicesRequest { role: "worker".into(), repo: new.repo.clone(), ..Default::default() }).await?;
-                    let pick = choices.clis.into_iter().filter(|c| new.kind.is_empty() || c.kind == new.kind).find_map(|c| c.default.map(|d| (c.kind, d.tier)));
+                    let pick = choices.clis.into_iter().filter(|c| c.unavailable.is_empty() && (new.kind.is_empty() || c.kind == new.kind)).find_map(|c| c.default.map(|d| (c.kind, d.tier)));
                     if let Some((kind, tier)) = pick {
                         (request.kind, request.tier) = (kind, tier);
                     }
