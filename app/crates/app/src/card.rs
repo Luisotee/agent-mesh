@@ -80,11 +80,12 @@ impl Shell {
         let avatar = if operator {
             Avatar::new(60., IconName::Waypoints, rail.fg, rail.bg)
         } else if is_lead {
-            Avatar::new(60., look::lead_icon(&agent.run_id), tone.color, rail.ink).lead(true)
+            Avatar::new(60., self.lead_icon(&agent.run_id), tone.color, rail.ink).lead(true)
         } else {
             Avatar::new(60., look::role_icon(agent), rail.agent, tone.color)
         }
         .badge(if operator && status.badge != Badge::Need { Badge::None } else { status.badge })
+        .says(status.words)
         .working(status.working);
 
         h_flex()

@@ -47,7 +47,12 @@ impl Shell {
                     .items_center()
                     .gap(px(4.))
                     .py(px(8.))
-                    .child(Avatar::new(56., IconName::Waypoints, rail.fg, rail.bg).badge(status.as_ref().map_or(parts::Badge::None, |s| s.badge)).working(status.as_ref().is_some_and(|s| s.working)))
+                    .child(
+                        Avatar::new(56., IconName::Waypoints, rail.fg, rail.bg)
+                            .badge(status.as_ref().map_or(parts::Badge::None, |s| s.badge))
+                            .says(status.as_ref().map(|s| s.words.clone()).unwrap_or_default())
+                            .working(status.as_ref().is_some_and(|s| s.working)),
+                    )
                     .child(caption("Operator", if operator_open { rail.fg } else { rail.muted }, 650.)),
             );
 

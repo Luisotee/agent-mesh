@@ -125,6 +125,6 @@ pub fn wait_until(w: &AgentWait) -> Option<SystemTime> {
     (w.kind() == AgentWaitKind::Declared && until > SystemTime::now()).then_some(until)
 }
 
-fn cut(text: &str, most: usize) -> String {
+pub(crate) fn cut(text: &str, most: usize) -> String {
     if text.chars().count() <= most { text.to_owned() } else { text.chars().take(most - 1).chain(['…']).collect() }
 }

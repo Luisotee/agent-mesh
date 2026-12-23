@@ -256,7 +256,7 @@ impl Shell {
         let agent = self.chat_agent();
         let (who, icon, fill, ink) = match &agent {
             _ if self.nav.page == Page::Operator => ("Operator".to_owned(), IconName::Waypoints, rail.fg, rail.bg),
-            Some(a) if lead => ("Lead".to_owned(), look::lead_icon(&a.run_id), self.tone().color, rail.ink),
+            Some(a) if lead => ("Lead".to_owned(), self.lead_icon(&a.run_id), self.tone().color, rail.ink),
             Some(a) => (look::role_name(a).to_string(), look::role_icon(a), rail.agent, self.tone().color),
             None => (String::new(), IconName::Bot, rail.agent, rail.fg),
         };

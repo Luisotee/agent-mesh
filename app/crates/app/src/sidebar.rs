@@ -210,7 +210,13 @@ impl Shell {
                             .py(px(11.))
                             .pl(px(13.))
                             .pr(px(8.))
-                            .child(Avatar::new(50., look::lead_icon(&run), tone.color, rail.ink).lead(true).badge(badge).working(status.as_ref().is_some_and(|s| s.working)))
+                            .child(
+                                Avatar::new(50., self.lead_icon(&run), tone.color, rail.ink)
+                                    .lead(true)
+                                    .badge(badge)
+                                    .says(status.as_ref().map(|s| s.words.clone()).unwrap_or_default())
+                                    .working(status.as_ref().is_some_and(|s| s.working)),
+                            )
                             .child(v_flex().flex_1().min_w_0().items_start().gap(px(2.)).child(title_line(title.clone(), 15., rail.fg)).child(line(now.clone(), 13.5, now_weight, now_color))),
                     ),
                 rooms(title.clone(), 15., &now, now_weight, LEAD_TEXT),
@@ -249,7 +255,7 @@ impl Shell {
                         .gap(px(11.))
                         .py(px(5.))
                         .px(px(8.))
-                        .child(Avatar::new(36., look::role_icon(a), rail.agent, tone.color).badge(if well { Badge::Done } else { Badge::Pause }))
+                        .child(Avatar::new(36., look::role_icon(a), rail.agent, tone.color).badge(if well { Badge::Done } else { Badge::Pause }).says(word))
                         .child(v_flex().flex_1().min_w_0().items_start().child(title_line(name.clone(), 14.5, rail.fg)).child(line(word, 13.5, 450., rail.muted))),
                 );
             parts::tip_if_cut(row, rooms(name, 14.5, word, 450., WORKER_TEXT)).into_any_element()
@@ -316,7 +322,7 @@ impl Shell {
                     .gap(px(11.))
                     .py(px(5.))
                     .px(px(8.))
-                    .child(Avatar::new(36., look::role_icon(agent), rail.agent, tone.color).badge(status.badge).working(status.working))
+                    .child(Avatar::new(36., look::role_icon(agent), rail.agent, tone.color).badge(status.badge).says(status.words).working(status.working))
                     .child(v_flex().flex_1().min_w_0().items_start().child(title_line(name.clone(), 14.5, rail.fg)).child(line(now.clone(), 13.5, 450., rail.muted))),
             );
         parts::tip_if_cut(row, rooms(name, 14.5, &now, 450., WORKER_TEXT - 14. * depth as f32)).into_any_element()

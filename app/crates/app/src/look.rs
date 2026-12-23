@@ -96,10 +96,6 @@ fn hash(key: &str) -> usize {
     key.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3)) as usize
 }
 
-fn pick(key: &str, from: &[IconName]) -> IconName {
-    from[hash(key) % from.len()]
-}
-
 const PROJECT_ICONS: [IconName; 16] = [
     IconName::Waypoints,
     IconName::Clapperboard,
@@ -136,11 +132,19 @@ pub fn project_icon(name: &str) -> IconName {
     icon_at(project_place(name))
 }
 
-pub fn lead_icon(run_id: &str) -> IconName {
-    pick(
-        run_id,
-        &[IconName::AppWindow, IconName::Rocket, IconName::Scissors, IconName::Search, IconName::Laptop, IconName::Smartphone, IconName::Bug, IconName::Sparkles, IconName::Compass, IconName::Puzzle],
-    )
+const LEAD_ICONS: [IconName; 10] =
+    [IconName::AppWindow, IconName::Rocket, IconName::Scissors, IconName::Search, IconName::Laptop, IconName::Smartphone, IconName::Bug, IconName::Sparkles, IconName::Compass, IconName::Puzzle];
+
+/// How many icons a lead can have.
+pub const LEADS: usize = LEAD_ICONS.len();
+
+pub fn lead_icon_at(place: usize) -> IconName {
+    LEAD_ICONS[place % LEAD_ICONS.len()]
+}
+
+/// Where in the list a run's lead starts.
+pub fn lead_place(run_id: &str) -> usize {
+    hash(run_id) % LEAD_ICONS.len()
 }
 
 pub fn role_icon(a: &Agent) -> IconName {
@@ -168,6 +172,8 @@ pub fn role_name(a: &Agent) -> &'static str {
 /// What an agent's disc shows: its badge and whether its ring turns.
 pub struct Status {
     pub badge: Badge,
+    /// The badge in a word or two.
+    pub words: String,
     pub working: bool,
 }
 
@@ -184,7 +190,14 @@ pub fn status(agent: &Agent, view: Option<&AgentView>, lead: bool) -> Status {
         (Some(Bucket::Idle), _) if lead => Badge::Idle,
         _ => Badge::None,
     };
-    Status { badge, working: matches!(bucket, Some(Bucket::Working)) }
+    let words = match badge {
+        Badge::Pause if agent.state() == AgentState::Limited => "At a limit",
+        Badge::Pause => "Failed",
+        // Whom it waits on, when it is that and short enough to be a word or two.
+        Badge::Later | Badge::Idle => view.map(|v| v.status.as_str()).filter(|s| s.starts_with("Waiting on ") && s.len() <= 30).unwrap_or(badge.word()),
+        _ => badge.word(),
+    };
+    Status { badge, words: words.to_owned(), working: matches!(bucket, Some(Bucket::Working)) }
 }
 
 /// The order of the leads of a project: what needs the user, then what is idle, then the rest.

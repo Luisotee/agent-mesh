@@ -8,7 +8,6 @@ use gpui_kit::component::h_flex;
 use gpui_kit::component::input::TextareaState;
 use gpui_kit::*;
 
-use crate::look;
 use crate::pages::Screen;
 use crate::parts;
 use crate::shell::{Page, Shell};
@@ -290,7 +289,7 @@ fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, height: Pixels, cx
         project_goes.push(Go::Project(entry.key.clone()));
         for lead in this.ranked(&entry, &entry.leads) {
             let title = if lead.run.title.is_empty() { "New run" } else { &lead.run.title };
-            let (text, glyph, color) = (format!("{title} · {}", entry.name), look::lead_icon(&lead.run.id), this.tone_of(&entry).color);
+            let (text, glyph, color) = (format!("{title} · {}", entry.name), this.lead_icon(&lead.run.id), this.tone_of(&entry).color);
             leads = leads.item(CommandItem::new().label(text.clone()).child(move |_, _| row(div().flex().justify_center().w(px(20.)).child(parts::icon(glyph, 16.).text_color(color)), text.clone())));
             lead_goes.push(Go::Lead(entry.key.clone(), lead.run.id.clone()));
         }

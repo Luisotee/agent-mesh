@@ -1,5 +1,7 @@
 //! What a CLI, a model and an effort are called and whose they are, and what can be chosen where one is picked.
 
+use serde_json::Value;
+
 use crate::proto::{Account, Agent, CliModels, ModelChoice, ModelMove};
 
 /// The effort levels a host takes, lowest first.
@@ -343,6 +345,24 @@ pub fn efforts_of(clis: &[CliModels], kind: &str, model: &str) -> Vec<String> {
     let near = current_model(id, c.models.iter().map(|m| m.id.as_str()));
     let listed = c.models.iter().find(|m| m.id == id).or_else(|| c.models.iter().find(|m| Some(m.id.as_str()) == near));
     listed.map_or_else(every, |m| m.efforts.clone())
+}
+
+/// The CLI the host takes for a lead that names none: the first entry of the lead chain (`leads.chain`) it can start,
+/// else the first CLI it can.
+pub fn lead_cli<'a>(clis: &'a [CliModels], chain: Option<&Value>) -> Option<&'a CliModels> {
+    let usable = |c: &&CliModels| c.unavailable.is_empty() && c.default.is_some();
+    let on_chain = |kind: &str| clis.iter().filter(usable).find(|c| c.kind == kind && c.default.as_ref().is_some_and(|d| d.source == "the lead chain"));
+    let entries = chain.and_then(Value::as_array).into_iter().flatten();
+    entries.filter_map(|e| e["kind"].as_str()).find_map(on_chain).or_else(|| clis.iter().find(usable))
+}
+
+/// The CLI and model of a route's pick: "claude/opus", a CLI alone, or an OpenCode model ("provider/model") alone.
+pub fn route_pick(pick: &str) -> (&str, &str) {
+    match pick.split_once('/') {
+        Some((kind @ ("claude" | "agy" | "copilot" | "codex" | "cursor"), model)) => (kind, model),
+        Some(_) => ("opencode", pick),
+        None => (pick, ""),
+    }
 }
 
 /// A CLI's accounts in pick order, the user's own login (an empty id) first.

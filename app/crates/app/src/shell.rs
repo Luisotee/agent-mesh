@@ -80,6 +80,7 @@ const STILL_AFTER: Duration = Duration::from_secs(20);
 /// Where this device keeps each project's colour.
 const COLOURS: &str = "app.colours";
 const ICONS: &str = "app.icons";
+const LEAD_ICONS: &str = "app.lead_icons";
 
 /// Gives each key without one its preferred place, or the next of those used least; whether any was new.
 fn give(kept: &mut BTreeMap<String, usize>, wanted: Vec<(String, usize)>, mut used: Vec<usize>) -> bool {
@@ -105,6 +106,7 @@ pub struct Shell {
     pub(crate) client: Client,
     colours: BTreeMap<String, usize>,
     icons: BTreeMap<String, usize>,
+    lead_icons: BTreeMap<String, usize>,
     pub(crate) hosts: Vec<HostSlot>,
     /// What [`Shell::state`] gives before any host is there.
     none: Arc<HostState>,
@@ -176,6 +178,7 @@ impl Shell {
             client: client.clone(),
             colours: client.store().get(COLOURS).unwrap_or_default(),
             icons: client.store().get(ICONS).unwrap_or_default(),
+            lead_icons: client.store().get(LEAD_ICONS).unwrap_or_default(),
             hosts: Vec::new(),
             none: Arc::new(HostState::default()),
             nav: Nav::default(),
@@ -367,6 +370,10 @@ impl Shell {
         theme::colour_at(entry.colour).or_else(|| self.colours.get(&entry.key).copied()).unwrap_or_else(|| theme::preferred(&entry.key))
     }
 
+    pub(crate) fn lead_icon(&self, run_id: &str) -> IconName {
+        look::lead_icon_at(self.lead_icons.get(run_id).copied().unwrap_or_else(|| look::lead_place(run_id)))
+    }
+
     pub(crate) fn icon_of(&self, entry: &Entry<'_>) -> IconName {
         look::icon_at(self.icons.get(&entry.key).copied().unwrap_or_else(|| entry.preferred_icon()))
     }
@@ -383,7 +390,23 @@ impl Shell {
         }
         let colours: Vec<(String, usize)> = shown.iter().filter(|e| theme::colour_at(e.colour).is_none()).map(|e| (e.key.clone(), theme::preferred(&e.key))).collect();
         let icons: Vec<(String, usize)> = shown.iter().map(|e| (e.key.clone(), e.preferred_icon())).collect();
+        // A project's leads get icons of their own too, the oldest first so that it keeps its own as others come.
+        let leads: Vec<Vec<(String, usize)>> = entries
+            .iter()
+            .map(|e| {
+                let mut leads = e.leads.clone();
+                leads.sort_by_key(|l| l.created);
+                leads.iter().map(|l| (l.run.id.clone(), look::lead_place(&l.run.id))).collect()
+            })
+            .collect();
         drop(entries);
+        let mut new_leads = false;
+        for wanted in leads {
+            new_leads |= give(&mut self.lead_icons, wanted, vec![0; look::LEADS]);
+        }
+        if new_leads {
+            self.client.store().set(LEAD_ICONS, &self.lead_icons);
+        }
         if give(&mut self.colours, colours, used) {
             self.client.store().set(COLOURS, &self.colours);
         }
