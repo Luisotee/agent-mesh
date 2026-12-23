@@ -29,6 +29,8 @@ pub struct Left {
     pub nav: Nav,
     /// The text of each box, by its key.
     pub drafts: HashMap<String, String>,
+    /// Where the window was and how large; none before the first.
+    pub bounds: Option<WindowBounds>,
 }
 
 pub struct Background {
@@ -132,7 +134,7 @@ impl Background {
         self.opening = true;
         let options = WindowOptions {
             titlebar: Some(TitlebarOptions { title: Some(NAME.into()), ..TitleBar::title_bar_options() }),
-            window_bounds: Some(WindowBounds::centered(None, size(px(1440.), px(900.)), cx)),
+            window_bounds: Some(self.left.bounds.unwrap_or_else(|| WindowBounds::centered(None, size(px(1440.), px(900.)), cx))),
             window_min_size: Some(size(px(1120.), px(720.))),
             app_id: Some(APP_ID.into()),
             window_decorations: Some(WindowDecorations::Client),

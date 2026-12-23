@@ -128,6 +128,8 @@ pub struct Shell {
     _keys: Subscription,
     /// The text a window closed before left in the boxes not made again yet, by key.
     pub(crate) drafts: HashMap<String, String>,
+    /// The window's place, for the next one.
+    bounds: Option<WindowBounds>,
     pub(crate) slash: Slash,
     pub(crate) dictation: Dictation,
     pub(crate) local: Local,
@@ -195,6 +197,7 @@ impl Shell {
                 })
             },
             drafts: left.drafts,
+            bounds: Some(window.window_bounds()),
             slash: Slash::default(),
             dictation: Dictation::default(),
             local: Local::default(),
@@ -214,6 +217,7 @@ impl Shell {
             filter,
             _filtered: filtered,
         };
+        cx.observe_window_bounds(window, |this, window, _| this.bounds = Some(window.window_bounds())).detach();
         cx.observe_window_activation(window, |this, window, cx| {
             if window.is_window_active() {
                 this.stilling = None;
@@ -265,7 +269,7 @@ impl Shell {
         let mut drafts = std::mem::take(&mut self.drafts);
         drafts.extend(self.composers.iter().map(|(key, c)| (key.clone(), c.input.read(cx).value().to_string())));
         drafts.retain(|_, text| !text.trim().is_empty());
-        Left { nav: std::mem::take(&mut self.nav), drafts }
+        Left { nav: std::mem::take(&mut self.nav), drafts, bounds: self.bounds }
     }
 
     fn set_hosts(&mut self, hosts: &[Host], cx: &mut Context<Self>) {
