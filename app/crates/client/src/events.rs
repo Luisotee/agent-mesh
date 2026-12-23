@@ -16,6 +16,8 @@ pub struct Notice {
     /// Where a click goes: this agent's chat, or its terminal.
     pub agent: String,
     pub terminal: bool,
+    /// It is about something neither shows (a held connector call), so it is said even on that agent.
+    pub elsewhere: bool,
 }
 
 #[derive(Clone, Debug)]

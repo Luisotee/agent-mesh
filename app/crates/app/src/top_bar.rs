@@ -31,7 +31,7 @@ impl Shell {
                 .gap(px(6.))
                 .child(parts::icon(IconName::Waypoints, 20.).text_color(rail.fg))
                 .child(div().ml(px(8.)).font_weight(FontWeight::BOLD).child("agent-mesh"))
-                .child(div().flex_1().min_w_0().flex().justify_center().overflow_hidden().child(in_bar(self.render_limits(window, cx))))
+                .child(div().flex_1().min_w_0().flex().justify_center().overflow_hidden().child(in_bar(self.render_limits(window, cx)).flex_shrink(1.).min_w_0().overflow_hidden()))
                 .child(in_bar(self.recording.clone()))
                 .children(self.render_update(cx).map(in_bar))
                 .child(in_bar(

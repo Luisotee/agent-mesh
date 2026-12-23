@@ -86,11 +86,14 @@ impl From<Toast> for Notification {
                     while !left.get().is_zero() {
                         cx.background_executor().timer(TICK).await;
                         let now = Instant::now();
-                        if !pointed.get() {
-                            left.set(left.get().saturating_sub(now - last));
-                        }
+                        let passed = now - last;
                         last = now;
+                        // Its time runs only while it can be seen and is not pointed at.
                         let drawn = note.update_in(cx, |note, window, cx| {
+                            if pointed.get() || !window.is_window_active() {
+                                return;
+                            }
+                            left.set(left.get().saturating_sub(passed));
                             if left.get().is_zero() {
                                 note.dismiss(window, cx);
                             }

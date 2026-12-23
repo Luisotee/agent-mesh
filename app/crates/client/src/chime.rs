@@ -7,6 +7,8 @@ use std::path::Path;
 use std::process::Stdio;
 
 use tokio::runtime::Handle;
+#[cfg(target_os = "linux")]
+use tokio::sync::OnceCell;
 
 #[cfg(target_os = "linux")]
 use crate::hosts::write_private;
@@ -58,7 +60,9 @@ async fn player(file: std::path::PathBuf) {
     wav.extend_from_slice(b"data");
     wav.extend_from_slice(&(data.len() as u32).to_le_bytes());
     wav.extend_from_slice(&data);
-    if write_private(&file, &wav).await.is_err() {
+    // Written once a run, so that two notices at once don't write over each other.
+    static WRITTEN: OnceCell<()> = OnceCell::const_new();
+    if WRITTEN.get_or_try_init(|| write_private(&file, &wav)).await.is_err() {
         return;
     }
     // PulseAudio's (PipeWire answers it too), PipeWire's, ALSA's: the first that plays it.

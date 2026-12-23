@@ -93,11 +93,11 @@ impl Shell {
         window.push_notification(note, cx);
     }
 
-    /// Says what a host notifies of while the window is in front; not of the agent already on screen, which says so with
-    /// false.
+    /// Says what a host notifies of while the window is in front; not of the agent already on screen, whose chat and
+    /// terminal show it, which answers false.
     pub(crate) fn tell(&mut self, tag: &str, notice: &Notice, target: &Target, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let looked_at = matches!(self.nav.page, Page::Operator | Page::Chat) && self.slot().is_some_and(|s| s.host.id() == target.host) && self.chat_agent().is_some_and(|a| a.id == target.agent);
-        if looked_at {
+        if looked_at && !notice.elsewhere {
             return false;
         }
         let (word, needs) = match notice.kind.as_str() {
@@ -116,6 +116,10 @@ impl Shell {
     /// Where a notification leads: its agent, or Activity for one about no agent.
     pub(crate) fn follow(&mut self, target: &Target, window: &mut Window, cx: &mut Context<Self>) {
         if target.agent.is_empty() {
+            // The Activity of the host that said it.
+            if self.slot().is_none_or(|s| s.host.id() != target.host) {
+                self.nav = Nav { host: Some(target.host.clone()), ..Nav::default() };
+            }
             self.open_screen(Screen::Activity, window, cx);
         } else {
             self.go_to(target, cx);

@@ -531,6 +531,7 @@ impl Keeper {
                     kind: n.kind.clone(),
                     agent: n.agent_id.clone(),
                     terminal: n.tab == "terminal",
+                    elsewhere: n.tab != "terminal" && n.tab != "chat",
                 };
                 let _ = self.events.send(Event::Notice(notice));
             }
