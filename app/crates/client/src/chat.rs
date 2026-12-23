@@ -1,0 +1,772 @@
+//! An agent's conversation, as its CLI recorded it, kept up to date while a view shows it: the end first, earlier parts
+//! on request, and new ones as the agent's events (and a slow reading while it works) say there is more. The agent's
+//! mesh messages are put in where they were sent. All of it is made off the UI thread; a [`Chat`] hands out pictures.
+
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, SystemTime};
+
+use serde::{Deserialize, Serialize};
+use tokio::sync::{mpsc, watch};
+use tokio::time::{Instant, sleep_until};
+
+use crate::error::{Error, Result};
+use crate::host::{Host, WeakHost};
+use crate::proto::{Message, PromptAgentRequest, ReadTranscriptRequest, ReadTranscriptResponse, TranscriptEntry, TranscriptKind};
+use crate::rpc::{Call, uuid};
+use crate::state::{Connection, HostState, Load, MessageKey, millis};
+use crate::store::Store;
+use crate::words::capitalized;
+
+/// How often a chat reads on while its agent works: a reply fires no event of its own.
+const POLL: Duration = Duration::from_secs(2);
+/// How long after an event it reads on: a burst of events is one reading.
+const SETTLE: Duration = Duration::from_millis(300);
+/// The entries held while the reader follows the end: past the first, the oldest go until the second is left.
+const HELD_MAX: usize = 600;
+const HELD_KEEP: usize = 400;
+/// A prompt the record never shows (it went nowhere) stops showing as on its way.
+const SENDING_FOR: Duration = Duration::from_secs(30);
+
+/// What a chat shows now.
+#[derive(Clone, Debug, Default)]
+pub struct ChatState {
+    /// The first reading is done.
+    pub loaded: bool,
+    /// The host reads no record of this CLI's conversations: only its terminal shows it, and what is sent is typed there.
+    pub unsupported: bool,
+    /// Why the last reading failed; it is tried again with the next change, or by [`Chat::reload`].
+    pub error: Option<String>,
+    /// Oldest first. An item that did not change keeps its `Arc`.
+    pub items: Arc<Vec<Arc<Item>>>,
+    /// Nothing earlier exists.
+    pub at_start: bool,
+    pub loading_earlier: bool,
+    /// How reading the run's mesh messages went ([`Host::load_messages`] tries again).
+    pub messages: Load,
+    /// Just sent: shown until the record has them.
+    pub sending: Vec<Sending>,
+    /// Sent with no connection, or refused.
+    pub held: Vec<Held>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Sending {
+    pub id: u64,
+    pub text: String,
+}
+
+/// A prompt kept on this device until its host is back. One the host refused stays first, with the reason, and the ones
+/// behind it wait until it is retried or dropped.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Held {
+    pub id: String,
+    pub text: String,
+    /// When it was sent, ms.
+    pub at: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Item {
+    /// Stable across readings.
+    pub id: String,
+    /// When it was said, ms; 0 when the record doesn't say.
+    pub at: i64,
+    pub kind: ItemKind,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum ItemKind {
+    /// What the user typed. `Chat::rewind` goes back to before it by the item's id.
+    User(TranscriptEntry),
+    /// A line the mesh typed that no message card stands for ("Plan from shop-api", "3 messages", or its first line).
+    Mesh {
+        line: String,
+        /// It announced stored messages, whose cards stand for it once they are read.
+        doorbell: bool,
+    },
+    /// The model's reply, in Markdown.
+    Assistant(TranscriptEntry),
+    /// What a command the user typed printed.
+    Output(TranscriptEntry),
+    /// Something the CLI wrote itself: a background job's end, an interrupted turn.
+    Event(TranscriptEntry),
+    /// Consecutive tool calls, each with its answer.
+    Tools(Vec<ToolCall>),
+    /// A question the agent asked the user.
+    Asked(ToolCall),
+    /// A mesh message to or from the agent.
+    Message(Arc<Message>),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ToolCall {
+    pub call: TranscriptEntry,
+    /// Unset until the tool answered.
+    pub result: Option<TranscriptEntry>,
+}
+
+impl ToolCall {
+    pub fn is_running(&self) -> bool {
+        self.result.is_none()
+    }
+}
+
+/// "Ran 3 tools: Bash ×2, Read".
+pub fn tools_summary(calls: &[ToolCall]) -> String {
+    let mut counts: Vec<(&str, usize)> = Vec::new();
+    for c in calls {
+        match counts.iter_mut().find(|(t, _)| *t == c.call.tool) {
+            Some((_, n)) => *n += 1,
+            None => counts.push((&c.call.tool, 1)),
+        }
+    }
+    let names: Vec<String> = counts.into_iter().map(|(t, n)| if n > 1 { format!("{t} ×{n}") } else { t.to_owned() }).collect();
+    format!("Ran {} {}: {}", calls.len(), if calls.len() == 1 { "tool" } else { "tools" }, names.join(", "))
+}
+
+enum Command {
+    Visible(bool),
+    Following(bool),
+    Earlier,
+    Reload,
+    Show(String),
+    Sending(Sending),
+    /// It was queued or refused: the queue or the composer shows it.
+    NotSending(u64),
+    /// Typed: its turn shows within a second or so.
+    Typed,
+}
+
+/// A view of one agent's conversation. It reads only while visible; dropping it ends it.
+pub struct Chat {
+    host: Host,
+    agent: String,
+    store: Store,
+    commands: mpsc::UnboundedSender<Command>,
+    state: watch::Receiver<Arc<ChatState>>,
+}
+
+impl Host {
+    /// Opens an agent's conversation. `store` is the client's ([`crate::Client::store`]).
+    pub fn chat(&self, store: &Store, agent: &str) -> Chat {
+        let (commands, heard) = mpsc::unbounded_channel();
+        let (publish, state) = watch::channel(Arc::default());
+        let reader = Reader {
+            host: self.clone(),
+            agent: agent.to_owned(),
+            store: store.clone(),
+            publish,
+            shown: ChatState::default(),
+            visible: true,
+            following: true,
+            session: None,
+            transcript: Transcript::default(),
+            read: None,
+            wanted: true,
+            earlier: false,
+            due: None,
+            last_read: Instant::now(),
+            again: VecDeque::new(),
+            sending: Vec::new(),
+            shown_message: None,
+            agent_state: None,
+            run: String::new(),
+        };
+        self.runtime().spawn(reader.run(heard));
+        Chat { host: self.clone(), agent: agent.to_owned(), store: store.clone(), commands, state }
+    }
+}
+
+impl Chat {
+    pub fn state(&self) -> Arc<ChatState> {
+        self.state.borrow().clone()
+    }
+
+    pub fn watch(&self) -> watch::Receiver<Arc<ChatState>> {
+        self.state.clone()
+    }
+
+    fn tell(&self, command: Command) {
+        let _ = self.commands.send(command);
+    }
+
+    /// A hidden chat keeps what it has and reads nothing.
+    pub fn set_visible(&self, visible: bool) {
+        self.tell(Command::Visible(visible));
+    }
+
+    /// Whether the reader is at the end: only then are the oldest items dropped as a long turn goes on.
+    pub fn set_following(&self, following: bool) {
+        self.tell(Command::Following(following));
+    }
+
+    pub fn load_earlier(&self) {
+        self.tell(Command::Earlier);
+    }
+
+    /// Reads again now, after an error.
+    pub fn reload(&self) {
+        self.tell(Command::Reload);
+    }
+
+    /// Puts a mesh message in the conversation however old it is (one an agent asked to show).
+    pub fn show_message(&self, id: &str) {
+        self.tell(Command::Show(id.to_owned()));
+    }
+
+    /// Sends what the user wrote: typed into the running CLI, queued by the host until its next idle, or held on this
+    /// device until the host is back. `now` puts it ahead of the running turn where the CLI can. An error is a refusal:
+    /// nothing was sent, so give the text back.
+    pub fn send(&self, text: &str, now: bool) -> Call<()> {
+        let (host, agent, store, text) = (self.host.clone(), self.agent.clone(), self.store.clone(), text.to_owned());
+        let commands = self.commands.clone();
+        Call::spawn(self.host.runtime(), async move {
+            if host.state().connection != Connection::Ready {
+                Outbox::of(&store, &host, &agent).change(|held| held.push(Held { id: uuid(), text, at: millis(Some(SystemTime::now().into())), error: None }));
+                return Ok(());
+            }
+            static SENT: AtomicU64 = AtomicU64::new(0);
+            let id = SENT.fetch_add(1, Ordering::Relaxed);
+            let _ = commands.send(Command::Sending(Sending { id, text: text.clone() }));
+            let answer = prompt(&host, &agent, &text, now).await;
+            let _ = commands.send(if matches!(answer, Ok(false)) { Command::Typed } else { Command::NotSending(id) });
+            answer.map(drop)
+        })
+    }
+
+    /// Tries a held prompt again.
+    pub fn retry_held(&self, id: &str) {
+        let id = id.to_owned();
+        let outbox = Outbox::of(&self.store, &self.host, &self.agent);
+        outbox.change(move |held| held.iter_mut().filter(|h| h.id == id).for_each(|h| h.error = None));
+    }
+
+    /// Takes a held prompt back, and returns its text to edit.
+    pub fn drop_held(&self, id: &str) -> Option<String> {
+        let mut text = None;
+        Outbox::of(&self.store, &self.host, &self.agent).change(|held| {
+            if let Some(at) = held.iter().position(|h| h.id == id) {
+                text = Some(held.remove(at).text);
+            }
+        });
+        text
+    }
+}
+
+/// Types a prompt; whether the host queued it. The queue shows it at once, ahead of its event.
+async fn prompt(host: &Host, agent: &str, text: &str, send_now: bool) -> Result<bool> {
+    let answer = host.api().prompt_agent(PromptAgentRequest { agent: agent.to_owned(), text: text.to_owned(), send_now, ..Default::default() }).await?;
+    let queued = answer.queued.is_some();
+    if let Some(q) = answer.queued {
+        host.update(move |s| s.add_prompt(&q));
+    }
+    Ok(queued)
+}
+
+/// The prompts of one agent held on this device.
+struct Outbox {
+    store: Store,
+    key: String,
+}
+
+const OUTBOX: &str = "outbox/";
+
+impl Outbox {
+    fn of(store: &Store, host: &Host, agent: &str) -> Self {
+        Self { store: store.clone(), key: format!("{OUTBOX}{}/{agent}", host.id()) }
+    }
+
+    fn list(&self) -> Vec<Held> {
+        self.store.get(&self.key).unwrap_or_default()
+    }
+
+    fn change(&self, change: impl FnOnce(&mut Vec<Held>)) {
+        self.store.change(|all| {
+            let mut held: Vec<Held> = all.get(&self.key).and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default();
+            let before = held.clone();
+            change(&mut held);
+            if held == before {
+                return false;
+            }
+            match serde_json::to_value(&held) {
+                Ok(v) if !held.is_empty() => all.insert(self.key.clone(), v),
+                _ => all.remove(&self.key),
+            };
+            true
+        });
+    }
+}
+
+/// Sends what is held for a host's agents each time it is back, in order. One task per host does it, so two views of a
+/// chat never send a prompt twice.
+pub(crate) async fn send_held(host: WeakHost, mut state: watch::Receiver<Arc<HostState>>, store: Store) {
+    let mut stored = store.watch();
+    let ready = |s: &Arc<HostState>| s.synced && s.connection == Connection::Ready;
+    loop {
+        stored.mark_unchanged();
+        let now = ready(&state.borrow());
+        if now {
+            let Some(host) = host.upgrade() else { return };
+            let prefix = format!("{OUTBOX}{}/", host.id());
+            for key in store.keys(&prefix) {
+                let agent = key[prefix.len()..].to_owned();
+                send_outbox(&host, &agent, &Outbox { store: store.clone(), key }).await;
+            }
+        }
+        let back = async {
+            if now {
+                state.wait_for(|s| !ready(s)).await?;
+            }
+            state.wait_for(ready).await.map(drop)
+        };
+        let ended = tokio::select! {
+            r = back => r.is_err(),
+            r = stored.changed() => r.is_err(),
+        };
+        // The host is gone from the list once nothing keeps its state.
+        if ended || state.has_changed().is_err() {
+            return;
+        }
+    }
+}
+
+async fn send_outbox(host: &Host, agent: &str, outbox: &Outbox) {
+    while let Some(next) = outbox.list().into_iter().next().filter(|h| h.error.is_none()) {
+        // Off the list before the call: stopped in the middle, it isn't sent a second time.
+        outbox.change(|held| held.retain(|h| h.id != next.id));
+        if let Err(e) = prompt(host, agent, &next.text, false).await {
+            let refused = host.state().connection == Connection::Ready;
+            let error = if refused { e.message } else { "The connection dropped while this was being sent: look in the chat before sending it again.".into() };
+            outbox.change(|held| held.insert(0, Held { error: Some(error), ..next }));
+        }
+    }
+}
+
+/// The part of the record that is held.
+#[derive(Default)]
+struct Transcript {
+    session: String,
+    entries: VecDeque<TranscriptEntry>,
+    start: i64,
+    end: i64,
+    at_start: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Part {
+    Tail,
+    Later,
+    Earlier,
+}
+
+type Reading = (Part, i64, Call<ReadTranscriptResponse>);
+
+struct Reader {
+    host: Host,
+    agent: String,
+    store: Store,
+    publish: watch::Sender<Arc<ChatState>>,
+    shown: ChatState,
+    visible: bool,
+    following: bool,
+    /// The conversation the agent is on, as the host's state says: another one starts over.
+    session: Option<String>,
+    transcript: Transcript,
+    read: Option<Reading>,
+    /// There may be more after what is held.
+    wanted: bool,
+    earlier: bool,
+    /// Read on then.
+    due: Option<Instant>,
+    last_read: Instant,
+    /// Read on then too: a sent prompt's turn shows within a second or so.
+    again: VecDeque<Instant>,
+    sending: Vec<(Sending, Instant)>,
+    shown_message: Option<String>,
+    agent_state: Option<i32>,
+    /// The run whose messages were asked for.
+    run: String,
+}
+
+impl Reader {
+    async fn run(mut self, mut commands: mpsc::UnboundedReceiver<Command>) {
+        let mut host = self.host.watch();
+        let mut stored = self.store.watch();
+        let mut state = host.borrow_and_update().clone();
+        self.agent_changed(&state);
+        self.show(&state, true);
+        loop {
+            self.start_reading();
+            let next = self.next_due(&state);
+            let timer = async {
+                match next {
+                    Some(at) => sleep_until(at).await,
+                    None => std::future::pending().await,
+                }
+            };
+            let reading = async {
+                match &mut self.read {
+                    Some((_, _, call)) => call.await,
+                    None => std::future::pending().await,
+                }
+            };
+            tokio::select! {
+                command = commands.recv() => {
+                    let Some(command) = command else { return };
+                    self.command(command);
+                    self.show(&state, true);
+                }
+                answer = reading => {
+                    if let Some((part, from, _)) = self.read.take() {
+                        self.answered(part, from, answer);
+                        self.last_read = Instant::now();
+                        self.show(&state, true);
+                    }
+                }
+                changed = host.changed() => {
+                    if changed.is_err() {
+                        return;
+                    }
+                    let before = std::mem::replace(&mut state, host.borrow_and_update().clone());
+                    let agent = |s: &HostState| s.agents.get(&self.agent).cloned();
+                    let moved = match (agent(&before), agent(&state)) {
+                        (Some(a), Some(b)) => !Arc::ptr_eq(&a, &b),
+                        (a, b) => a.is_some() || b.is_some(),
+                    };
+                    if moved {
+                        self.agent_changed(&state);
+                    }
+                    if state.synced && !before.synced {
+                        self.wanted = true;
+                    }
+                    let messages = !Arc::ptr_eq(&before.messages, &state.messages) || !Arc::ptr_eq(&before.waiting, &state.waiting);
+                    if moved || messages {
+                        self.show(&state, messages);
+                    }
+                }
+                changed = stored.changed() => {
+                    if changed.is_err() {
+                        return;
+                    }
+                    self.show(&state, false);
+                }
+                () = timer => {
+                    let now = Instant::now();
+                    if self.due.is_some_and(|d| d <= now) {
+                        self.due = None;
+                        self.wanted = true;
+                    }
+                    while self.again.front().is_some_and(|d| *d <= now) {
+                        self.again.pop_front();
+                        self.wanted = true;
+                    }
+                    if self.is_working(&state) && now >= self.last_read + POLL {
+                        self.wanted = true;
+                    }
+                    self.show(&state, false);
+                }
+            }
+        }
+    }
+
+    fn is_working(&self, state: &HostState) -> bool {
+        self.visible && state.synced && state.agents.get(&self.agent).is_some_and(|a| a.state() == crate::proto::AgentState::Working)
+    }
+
+    fn next_due(&self, state: &HostState) -> Option<Instant> {
+        let reading = if self.visible && self.read.is_none() {
+            let poll = self.is_working(state).then(|| self.last_read + POLL);
+            self.due.into_iter().chain(self.again.front().copied()).chain(poll).min()
+        } else {
+            None
+        };
+        reading.into_iter().chain(self.sending.iter().map(|(_, at)| *at + SENDING_FOR)).min()
+    }
+
+    fn command(&mut self, command: Command) {
+        match command {
+            Command::Visible(v) => {
+                if v && !self.visible {
+                    self.wanted = true;
+                    self.host.load_prompts(&self.agent);
+                }
+                self.visible = v;
+            }
+            Command::Following(f) => self.following = f,
+            Command::Earlier => self.earlier = !self.transcript.at_start,
+            Command::Reload => self.wanted = true,
+            Command::Show(id) => self.shown_message = Some(id),
+            Command::Sending(s) => self.sending.push((s, Instant::now())),
+            Command::NotSending(id) => self.sending.retain(|(s, _)| s.id != id),
+            Command::Typed => self.again = [300, 1500].map(|ms| Instant::now() + Duration::from_millis(ms)).into(),
+        }
+    }
+
+    fn agent_changed(&mut self, state: &HostState) {
+        let Some(agent) = state.agents.get(&self.agent) else { return };
+        if self.session.as_ref() != Some(&agent.session_id) {
+            self.session = Some(agent.session_id.clone());
+            self.restart();
+        }
+        // What its queued prompts wait for follows its state.
+        if self.agent_state != Some(agent.state) {
+            self.agent_state = Some(agent.state);
+            self.host.load_prompts(&self.agent);
+        }
+        self.due.get_or_insert_with(|| Instant::now() + SETTLE);
+        // What a lead and the agents of another run it leads said to each other is kept in that run.
+        if self.run != agent.run_id {
+            self.run.clone_from(&agent.run_id);
+            self.host.load_messages(&agent.run_id, false);
+        }
+        for run in state.runs.values().filter(|r| r.lead_id == self.agent) {
+            self.host.load_messages(&run.id, false);
+        }
+    }
+
+    /// Another conversation, or a record that was rewritten: what is held is not it.
+    fn restart(&mut self) {
+        self.transcript = Transcript::default();
+        self.read = None;
+        self.shown.loaded = false;
+        self.earlier = false;
+        self.wanted = true;
+    }
+
+    fn start_reading(&mut self) {
+        if self.read.is_some() || !self.visible || !self.host.state().synced {
+            return;
+        }
+        let (part, offset) = if !self.shown.loaded {
+            (Part::Tail, -1)
+        } else if self.wanted {
+            (Part::Later, self.transcript.end)
+        } else if self.earlier {
+            (Part::Earlier, self.transcript.start)
+        } else {
+            return;
+        };
+        match part {
+            Part::Earlier => self.earlier = false,
+            // A reading that failed waits for the next change.
+            Part::Tail if !self.wanted => return,
+            _ => self.wanted = false,
+        }
+        let call = self.host.api().read_transcript(ReadTranscriptRequest { agent: self.agent.clone(), offset, backward: part != Part::Later, ..Default::default() });
+        self.shown.loading_earlier = part == Part::Earlier;
+        self.read = Some((part, offset, call));
+    }
+
+    fn answered(&mut self, part: Part, from: i64, answer: Result<ReadTranscriptResponse, Error>) {
+        self.shown.loading_earlier = false;
+        let r = match answer {
+            Ok(r) => r,
+            Err(e) => {
+                self.shown.error = Some(e.message);
+                return;
+            }
+        };
+        self.shown.error = None;
+        let t = &mut self.transcript;
+        match part {
+            Part::Tail => {
+                self.shown.loaded = true;
+                self.shown.unsupported = !r.supported;
+                if let Some(last) = r.entries.iter().rev().find(|e| e.kind() == TranscriptKind::User) {
+                    self.sending.retain(|(s, _)| s.text.trim() != last.text.trim());
+                }
+                *t = Transcript { session: r.session_id, entries: r.entries.into(), start: r.start_offset, end: r.end_offset, at_start: r.at_start };
+            }
+            Part::Later => {
+                if r.session_id != t.session || r.end_offset < t.end {
+                    self.restart();
+                } else if from == t.end {
+                    t.end = r.end_offset;
+                    // Each new prompt in the record ends one that shows as on its way, whatever the CLI made of its text.
+                    let prompts = r.entries.iter().filter(|e| e.kind() == TranscriptKind::User).count();
+                    self.sending.drain(..prompts.min(self.sending.len()));
+                    t.entries.extend(r.entries);
+                    if self.following && t.entries.len() > HELD_MAX {
+                        t.trim(HELD_KEEP);
+                    }
+                }
+            }
+            Part::Earlier => {
+                // A page that doesn't end where the held entries begin would repeat or misplace some.
+                if r.session_id != t.session || r.end_offset != t.start {
+                    self.restart();
+                    return;
+                }
+                for e in r.entries.into_iter().rev() {
+                    t.entries.push_front(e);
+                }
+                t.start = r.start_offset;
+                t.at_start = r.at_start;
+            }
+        }
+    }
+
+    /// Publishes what a view shows now, if it is not what it showed. `items`: they may have changed.
+    fn show(&mut self, state: &HostState, items: bool) {
+        self.sending.retain(|(_, at)| at.elapsed() < SENDING_FOR);
+        self.shown.at_start = self.transcript.at_start;
+        self.shown.sending = self.sending.iter().map(|(s, _)| s.clone()).collect();
+        self.shown.held = Outbox::of(&self.store, &self.host, &self.agent).list();
+        self.shown.messages = state.messages.get(&self.run).map(|m| m.load).unwrap_or_default();
+        if items {
+            let next = self.items(state);
+            let same = next.len() == self.shown.items.len() && next.iter().zip(self.shown.items.iter()).all(|(a, b)| Arc::ptr_eq(a, b));
+            if !same {
+                self.shown.items = Arc::new(next);
+            }
+        }
+        let now = &self.shown;
+        self.publish.send_if_modified(|was| {
+            let same = was.loaded == now.loaded
+                && was.unsupported == now.unsupported
+                && was.error == now.error
+                && Arc::ptr_eq(&was.items, &now.items)
+                && was.at_start == now.at_start
+                && was.loading_earlier == now.loading_earlier
+                && was.messages == now.messages
+                && was.sending == now.sending
+                && was.held == now.held;
+            if !same {
+                *was = Arc::new(now.clone());
+            }
+            !same
+        });
+    }
+
+    fn items(&self, state: &HostState) -> Vec<Arc<Item>> {
+        let blocks = blocks(self.transcript.entries.iter());
+        let messages_known = self.shown.messages == Load::Loaded;
+        let cards = if messages_known { self.cards(state, blocks.first()) } else { Vec::new() };
+        let mut out = Vec::with_capacity(blocks.len() + cards.len());
+        let mut cards = cards.into_iter().peekable();
+        for block in blocks {
+            while let Some(card) = cards.next_if(|c| c.at < block.at) {
+                out.push(card);
+            }
+            // The cards stand for the doorbells that announced them.
+            if messages_known && matches!(block.kind, ItemKind::Mesh { doorbell: true, .. }) {
+                continue;
+            }
+            out.push(block);
+        }
+        out.extend(cards);
+        let had: HashMap<&str, &Arc<Item>> = self.shown.items.iter().map(|i| (i.id.as_str(), i)).collect();
+        out.into_iter().map(|i| had.get(i.id.as_str()).filter(|h| ****h == i).map_or_else(|| Arc::new(i.clone()), |h| (*h).clone())).collect()
+    }
+
+    /// The agent's mesh messages, from where the held conversation begins; one that waits on the user, or that was asked
+    /// for, however old it is.
+    fn cards(&self, state: &HostState, first: Option<&Item>) -> Vec<Item> {
+        let from = if self.transcript.at_start || self.shown.unsupported { i64::MIN } else { first.map_or(i64::MIN, |b| b.at) };
+        let open: HashSet<&str> = state.waiting.iter().filter_map(|w| w.message.as_ref()).map(|m| m.id.as_str()).chain(self.shown_message.as_deref()).collect();
+        let runs = std::iter::once(&self.run).chain(state.runs.values().filter(|r| r.lead_id == self.agent).map(|r| &r.id));
+        let mut mine: Vec<&Arc<Message>> = runs
+            .filter_map(|r| state.messages.get(r))
+            .flat_map(|r| r.list.values())
+            .filter(|m| m.to_id == self.agent || m.from.as_ref().is_some_and(|f| f.id == self.agent))
+            .filter(|m| millis(m.created_at) >= from || open.contains(m.id.as_str()))
+            .collect();
+        mine.sort_by_cached_key(|m| MessageKey::of(m));
+        mine.into_iter().map(|m| Item { id: format!("m-{}", m.id), at: millis(m.created_at), kind: ItemKind::Message(m.clone()) }).collect()
+    }
+}
+
+impl Transcript {
+    /// Drops the oldest entries until about `keep` are left: never inside a record's line (its entries share an offset,
+    /// and reading back starts at one), and never between a tool's call and its answer.
+    fn trim(&mut self, keep: usize) {
+        let e = &self.entries;
+        let line_start = |mut i: usize| {
+            while i > 0 && i < e.len() && e[i].offset == e[i - 1].offset {
+                i -= 1;
+            }
+            i
+        };
+        let mut cut = line_start(e.len().saturating_sub(keep));
+        while cut > 0 {
+            let answered: HashSet<&str> = e.range(cut..).filter(|x| x.kind() == TranscriptKind::ToolResult).map(|x| x.tool_use_id.as_str()).collect();
+            match e.range(..cut).position(|x| x.kind() == TranscriptKind::ToolCall && answered.contains(x.tool_use_id.as_str())) {
+                Some(call) => cut = line_start(call),
+                None => break,
+            }
+        }
+        if cut > 0 {
+            self.start = e[cut].offset;
+            self.at_start = false;
+            self.entries.drain(..cut);
+        }
+    }
+}
+
+/// Entries as items: consecutive tool calls are one, each with the answer that carries its id.
+fn blocks<'a>(entries: impl Iterator<Item = &'a TranscriptEntry>) -> Vec<Item> {
+    let mut out: Vec<Item> = Vec::new();
+    // Where each call is: its item, and its place in it.
+    let mut calls: HashMap<&str, (usize, usize)> = HashMap::new();
+    for e in entries {
+        let kind = match e.kind() {
+            TranscriptKind::ToolCall if !e.questions.is_empty() => {
+                calls.insert(&e.tool_use_id, (out.len(), 0));
+                ItemKind::Asked(ToolCall { call: e.clone(), result: None })
+            }
+            TranscriptKind::ToolCall => {
+                let call = ToolCall { call: e.clone(), result: None };
+                if let Some(Item { kind: ItemKind::Tools(run), .. }) = out.last_mut() {
+                    run.push(call);
+                    let at = run.len() - 1;
+                    calls.insert(&e.tool_use_id, (out.len() - 1, at));
+                    continue;
+                }
+                calls.insert(&e.tool_use_id, (out.len(), 0));
+                ItemKind::Tools(vec![call])
+            }
+            TranscriptKind::ToolResult => {
+                match calls.get(e.tool_use_id.as_str()).map(|(item, at)| (&mut out[*item].kind, *at)) {
+                    Some((ItemKind::Tools(run), at)) => run[at].result = Some(e.clone()),
+                    Some((ItemKind::Asked(call), _)) => call.result = Some(e.clone()),
+                    // Its call is before what is held: shown as a call that can't be named.
+                    _ => {
+                        let call = ToolCall { call: TranscriptEntry { tool: "tool".into(), text: String::new(), ..e.clone() }, result: Some(e.clone()) };
+                        match out.last_mut() {
+                            Some(Item { kind: ItemKind::Tools(run), .. }) => run.push(call),
+                            _ => out.push(Item { id: e.id.clone(), at: millis(e.time), kind: ItemKind::Tools(vec![call]) }),
+                        }
+                    }
+                }
+                continue;
+            }
+            TranscriptKind::User => ItemKind::User(e.clone()),
+            TranscriptKind::Assistant => ItemKind::Assistant(e.clone()),
+            TranscriptKind::Mesh => {
+                let short = doorbell(&e.text);
+                ItemKind::Mesh { doorbell: short.is_some(), line: short.unwrap_or_else(|| crate::words::first_line(&e.text)) }
+            }
+            TranscriptKind::CommandOutput => ItemKind::Output(e.clone()),
+            TranscriptKind::Event => ItemKind::Event(e.clone()),
+            TranscriptKind::Unspecified => continue,
+        };
+        out.push(Item { id: e.id.clone(), at: millis(e.time), kind });
+    }
+    out
+}
+
+/// A doorbell the host typed for stored messages ("📬 [mesh] task from x (ref t): run `mesh inbox`") as a short line:
+/// "Task from x", "3 messages". `None` for any other line the mesh typed, which announces no message.
+fn doorbell(text: &str) -> Option<String> {
+    let (what, _) = text.trim().strip_prefix("📬 [mesh] ")?.split_once(" (ref ")?;
+    let words: Vec<&str> = what.split(' ').collect();
+    match words.as_slice() {
+        [n, "messages"] if n.bytes().all(|b| b.is_ascii_digit()) => Some(what.to_owned()),
+        [_, "from", _] => Some(capitalized(what)),
+        _ => None,
+    }
+}

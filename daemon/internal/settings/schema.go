@@ -969,6 +969,8 @@ func DefaultLeaves() []Leaf {
 			Summary: "an agy worker in its plan phase also runs in agy's own plan mode (`--mode plan`), and its `write_file` with `ArtifactMetadata.RequestFeedback: true` becomes its plan report; the `PreToolUse` deny hook stays the enforcement. false: the deny hook alone. Read at each launch, so a worker already planning keeps the mode it started in"},
 		Leaf{Key: "delivery.socket", Label: "Use the inbox socket for doorbells", Group: GroupDelivery, Advanced: true, Type: Bool, Default: true,
 			Summary: "write a Claude agent's doorbell into its inbox socket (never into its input box) where it takes cross-session messages; false types every doorbell"},
+		Leaf{Key: "delivery.busy_notice", Label: "Tell a busy agent an answer is waiting", Group: GroupDelivery, Advanced: true, Type: Bool, Default: true,
+			Summary: "one line (sender and type only, never the body) into a working agent's next tool result when an answer, task, question, plan or failed waits in its inbox, so it need not finish its turn to learn of it; the line marks nothing delivered and the idle doorbell still rings unread mail; false waits for idle as before"},
 		Leaf{Key: "delivery.confirm_after", Label: "Ring again after", Group: GroupDelivery, Advanced: true, Type: Seconds, Default: 10.0,
 			Summary: "seconds a doorbell may go unconfirmed (no sign of life from the agent, its messages unread, its ref not above the input box) before it is rung again"},
 		Leaf{Key: "delivery.ring_tries", Label: "Doorbell tries", Group: GroupDelivery, Advanced: true, Type: Int, Default: 4.0,

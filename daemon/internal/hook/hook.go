@@ -269,13 +269,31 @@ func report(o Options, p statedir.Paths, payload []byte, fired time.Time) error 
 		}
 		return fmt.Errorf("the daemon refused the hook: %w", err)
 	}
-	// Claude adds a SessionStart hook's output to the session; the OpenCode plugin reads a compaction's output and adds
-	// it to the session's next system prompt.
-	if reply != "" && o.Stdout != nil &&
-		(o.Kind == claude.Kind && o.Event == "SessionStart" || o.Kind == opencode.Kind && o.Event == "compacted") {
-		fmt.Fprintln(o.Stdout, reply)
-	}
+	printContext(o, reply)
 	return nil
+}
+
+// printContext prints the daemon's reply context in the shape this CLI's event takes it in: Claude adds a
+// SessionStart hook's plain output to the session, the OpenCode plugin reads a compaction's output and adds it to
+// the session's next system prompt, a PostToolUse hook's `hookSpecificOutput.additionalContext` reaches the model
+// beside the tool result (Claude Code, Codex and Grok Build), and agy's PreInvocation takes only its strict
+// `injectSteps` shape (an unknown key such as `additionalContext` voids the whole output).
+func printContext(o Options, reply string) {
+	if reply == "" || o.Stdout == nil || o.CheckOnly {
+		return
+	}
+	switch {
+	case o.Kind == claude.Kind && o.Event == "SessionStart", o.Kind == opencode.Kind && o.Event == "compacted":
+		fmt.Fprintln(o.Stdout, reply)
+	case (o.Kind == claude.Kind || o.Kind == codex.Kind || o.Kind == cursor.Kind) && o.Event == "PostToolUse":
+		b, _ := json.Marshal(map[string]any{"hookSpecificOutput": map[string]any{
+			"hookEventName": "PostToolUse", "additionalContext": reply}})
+		o.Stdout.Write(append(b, '\n'))
+	case o.Kind == agy.Kind && o.Event == "PreInvocation":
+		b, _ := json.Marshal(map[string]any{"injectSteps": []any{
+			map[string]any{"systemMessage": map[string]any{"systemMessage": reply}}}})
+		o.Stdout.Write(append(b, '\n'))
+	}
 }
 
 // printFallback is what a SessionStart that couldn't reach the daemon prints (Claude: compact, clear, resume): the
@@ -323,12 +341,14 @@ func reportQuick(o Options, p statedir.Paths, payload []byte, fired time.Time) e
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	if _, err := conn.Mesh.ReportHook(ctx, connect.NewRequest(req)); err != nil {
+	res, err := conn.Mesh.ReportHook(ctx, connect.NewRequest(req))
+	if err != nil {
 		if Retryable(err) {
 			return errors.Join(err, spool(p, o.AgentID, req, o.Now()))
 		}
 		return fmt.Errorf("the daemon refused the hook: %w", err)
 	}
+	printContext(o, res.Msg.Context)
 	return nil
 }
 

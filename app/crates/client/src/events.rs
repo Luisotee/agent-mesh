@@ -1,0 +1,33 @@
+//! What the client tells the app beyond a host's state.
+
+use crate::link::PairingLink;
+use crate::proto::ViewRequest;
+
+/// A desktop notification to show. A later one with the same tag replaces the earlier.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Notice {
+    pub host: String,
+    pub tag: String,
+    pub title: String,
+    pub body: String,
+    pub sound: bool,
+    /// Where a click goes: this agent's chat, or its terminal.
+    pub agent: String,
+    pub terminal: bool,
+}
+
+#[derive(Clone, Debug)]
+pub enum Event {
+    /// The host says the user is to be notified.
+    Notice(Notice),
+    /// An agent or the CLI asks the app to show a view. `open_now`: the user lets it switch at once (`app.open_views`);
+    /// even then not while they type.
+    View { host: String, request: ViewRequest, open_now: bool },
+    /// An agent started just now that the user did not start themselves.
+    Spawned { host: String, agent: String },
+    /// The app was started again: bring its window to the front.
+    Activate,
+    /// A pairing link arrived from outside the app: show it in front of the window, for the user to confirm, then
+    /// [`crate::Client::pair`].
+    Link(PairingLink),
+}

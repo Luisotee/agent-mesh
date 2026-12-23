@@ -294,6 +294,9 @@ export default {
         case "prompt":
           await ensureSessionAgent(sessionID)
           return await ctx.session.prompt({ sessionID, text: c.text ?? "" })
+        case "steer":
+          await ensureSessionAgent(sessionID)
+          return await ctx.session.prompt({ sessionID, text: c.text ?? "", delivery: "steer" })
         case "interrupt":
           return await ctx.session.interrupt({ sessionID })
         case "model": {
