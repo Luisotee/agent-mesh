@@ -45,8 +45,13 @@ fn said(e: &TranscriptEntry) -> Option<String> {
                 Deed::Ask => "Asked",
                 Deed::Other => &e.tool,
             };
-            // A path is known by its end.
-            let what = if matches!(Deed::of(&e.tool), Deed::Read | Deed::Edit) { what.rsplit(['/', '\\']).next().unwrap_or_default().to_owned() } else { what };
+            // An input the host could not put in words is the tool's raw data: the tool's name says enough. A path is
+            // known by its end.
+            let what = match Deed::of(&e.tool) {
+                _ if what.starts_with(['{', '[']) => String::new(),
+                Deed::Read | Deed::Edit => what.rsplit(['/', '\\']).next().unwrap_or_default().to_owned(),
+                _ => what,
+            };
             Some(format!("{deed} {what}").trim().to_owned())
         }
         TranscriptKind::Assistant => first(&e.text),
