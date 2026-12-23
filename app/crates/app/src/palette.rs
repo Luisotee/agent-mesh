@@ -181,7 +181,7 @@ impl Shell {
         self.composers.get(key).map(|c| c.input.clone())
     }
 
-    fn empty_focused_composer(&self, window: &Window, cx: &App) -> Option<Entity<TextareaState>> {
+    pub(crate) fn empty_focused_composer(&self, window: &Window, cx: &App) -> Option<Entity<TextareaState>> {
         let input = self.open_composer()?;
         let here = input.read(cx).focus_handle(cx).is_focused(window) && input.read(cx).value().is_empty();
         here.then_some(input)

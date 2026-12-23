@@ -79,7 +79,8 @@ impl Shell {
             "settings" => Show::Settings(host.clone(), if request.key.is_empty() { target.clone() } else { request.key.clone() }),
             _ => return,
         };
-        let typing = window.focused(cx).is_some_and(|f| f != self.focus);
+        // A box takes the focus by itself: an empty one has no words to lose.
+        let typing = window.focused(cx).is_some_and(|f| f != self.focus) && self.empty_focused_composer(window, cx).is_none();
         if open_now && !typing {
             self.show(show, window, cx);
             return;
