@@ -43,6 +43,7 @@ const (
 	llmMaxTimeout      = 24 * time.Hour
 	llmDefaultAttempts = 3
 	llmWaitPoll        = 10 * time.Second
+	llmShareMax        = 10 * time.Minute // the longest a model is waited for before the next is asked beside it
 )
 
 // llmRuntime is what one-shot calls share: the calls running on each local engine (counted with its agents against
@@ -171,7 +172,8 @@ type llmCall struct {
 	trusted                      bool   // a device or a root: the callers allowed the backends that can read files
 	who                          string // the caller, as a call it keeps waiting is told
 	// waitOver: a patient call's wait reached `pace.patient.max_wait`, so the paid routes come back (never locked out).
-	waitOver bool
+	waitOver  bool
+	reasoning int64 // the reasoning tokens its attempts reported
 }
 
 // Complete is `mesh llm`.
@@ -203,7 +205,8 @@ func (d *Daemon) Complete(ctx context.Context, req *connect.Request[v1.CompleteR
 	actor := auth.ActorFrom(ctx)
 	rec := store.LLMCall{At: d.now(), RunID: c.runID, Repo: c.repo, Label: strings.TrimSpace(m.Label), Kind: kind, Model: model,
 		Backend: out.Backend, InputTokens: out.InputTokens, OutputTokens: out.OutputTokens, CostUSD: out.CostUsd,
-		DurationMS: out.DurationMs, OK: runErr == nil, Attempts: int(out.Attempts)}
+		DurationMS: out.DurationMs, OK: runErr == nil, Attempts: int(out.Attempts),
+		Effort: out.Effort, ReasoningTokens: c.reasoning}
 	if actor != nil {
 		rec.Actor = actor.Name
 	}
@@ -271,7 +274,7 @@ func (d *Daemon) resolveLLMCall(ctx context.Context, m *v1.CompleteRequest) (*ll
 	c.kind = strings.TrimSpace(m.Kind)
 	c.effort = strings.TrimSpace(m.Effort)
 	if c.effort != "" && !validEffort(c.effort) {
-		return nil, invalid("effort %q: one of none, low, medium, high, xhigh, max", c.effort)
+		return nil, invalid("effort %q: one of low, medium, high, xhigh, max", c.effort)
 	}
 	switch c.tier {
 	case "", "light", "mid", "strong", "top":
@@ -503,16 +506,53 @@ func (d *Daemon) llmCandidates(ctx context.Context, r store.Reader, c *llmCall) 
 	return out, why, waitable
 }
 
-// runLLMCall walks the candidates until one answers (checked against the schema when there is one), the attempts
-// run out or the call's time does; a patient call waits for a local slot or a free reset instead of failing.
+// llmAttempt is one model a call asked, and how it ended.
+type llmAttempt struct {
+	cand       llmCandidate
+	b          oneShotBackend
+	since      time.Time
+	unstarted  bool // its engine never came up, or its CLI had no free slot: the model was not asked
+	text, json string
+	spent      oneShotOut
+	err        error
+}
+
+// startLLMAttempt asks one model in the background and sends how it ended to done, which has room for it. release
+// gives a local engine's slot back; a CLI's slot is waited for here, so that wait is the attempt's own time.
+func (d *Daemon) startLLMAttempt(ctx context.Context, c *llmCall, a llmAttempt, release func(), done chan<- llmAttempt) {
+	go func() {
+		defer func() { done <- a }()
+		if release == nil {
+			if release, a.err = d.claimCLICall(ctx, d.store.Read(ctx), a.b.kind); a.err != nil {
+				a.unstarted = true
+				return
+			}
+		}
+		defer release()
+		if a.b.engine != "" {
+			if a.err = d.wakeLocal(ctx, nil, a.b.model); a.err != nil {
+				a.unstarted = true
+				return
+			}
+		}
+		a.text, a.json, a.spent, a.err = d.tryLLMCandidate(ctx, c, a.b)
+	}()
+}
+
+// runLLMCall asks the candidates until one answers (checked against the schema when there is one), the attempts run
+// out or the call's time does. A model that fails is followed by the next at once. One still without an answer when its
+// share of the time is over (what is left, divided by the attempts left, at most llmShareMax) keeps running and the
+// next is asked beside it: the first answer wins and the others are stopped, so a stuck model leaves time for the
+// ones after it and a slow one is never cut off. A patient call waits for a local slot or a free reset instead of
+// failing.
 func (d *Daemon) runLLMCall(ctx context.Context, c *llmCall) (*v1.CompleteResponse, string, string, error) {
 	out := &v1.CompleteResponse{}
 	tried := map[string]bool{}
 	// passed is why each model gave no answer, its latest reason only: a wait's first look ("in use by …") is no longer
 	// true once the call went on, and read beside the last one it says the engine is in use when it is off.
 	var passed []string
-	notePassed := func(s string) {
-		name, _, _ := strings.Cut(s, ": ")
+	notePassed := func(name, why string) {
+		s := name + ": " + why
 		for i, p := range passed {
 			if was, _, _ := strings.Cut(p, ": "); was == name {
 				passed[i] = s
@@ -522,101 +562,151 @@ func (d *Daemon) runLLMCall(ctx context.Context, c *llmCall) (*v1.CompleteRespon
 		passed = append(passed, s)
 	}
 	maxWait := d.secondsLeaf(d.store.Read(ctx), "pace.patient.max_wait")
-	waitUntil := d.now().Add(maxWait)
+	begun := d.now()
+	waitUntil := begun.Add(maxWait)
 	var lastKind, lastModel string
+
+	actx, stop := context.WithCancel(ctx)
+	running := map[string]llmAttempt{}
+	done := make(chan llmAttempt)
+	defer func() { // the attempts another one beat: stopped, and waited for
+		stop()
+		for range running {
+			<-done
+		}
+	}()
+	noteFailed := func(a llmAttempt) {
+		why := lineOf(a.err.Error())
+		if ctx.Err() != nil {
+			// Ended by the call, not by itself: the CLI's own words ("signal: killed") would hide that.
+			why = "no answer in " + roundSecs(d.now().Sub(a.since)) + ", when the call's time ran out (" + roundSecs(d.now().Sub(begun)) + " in all)"
+			if a.unstarted {
+				why += "; " + lineOf(a.err.Error())
+			}
+		}
+		notePassed(a.cand.label, why)
+	}
+	timedOut := func() error {
+		return connect.NewError(connect.CodeDeadlineExceeded, d.llmFailed(c, passed))
+	}
+	asleep := map[string]bool{} // engines that did not come up since the last wait: not asked again before the next one
 	for {
 		freed := d.llmFreed() // taken before the look, so a slot freed during it is not missed
-		r := d.store.Read(ctx)
 		c.waitOver = !d.now().Before(waitUntil)
-		cands, why, waitable := d.llmCandidates(ctx, r, c)
-		ran := false
-		goDone, goReason := false, ""
-		goUsable := func() string {
-			if !goDone {
-				goDone, goReason = true, d.goGatewayReason(ctx)
+		waitable := len(asleep) > 0
+		if int(out.Attempts) < c.attempts {
+			r := d.store.Read(ctx)
+			cands, why, mayWait := d.llmCandidates(ctx, r, c)
+			waitable = waitable || mayWait
+			goUsable := sync.OnceValue(func() string { return d.goGatewayReason(ctx) })
+			started := false
+			for _, cand := range cands {
+				if tried[cand.label] || asleep[cand.label] {
+					continue
+				}
+				b, err := d.oneShotBackendFor(ctx, cand.kind, cand.model, cand.effort, goUsable)
+				if err != nil {
+					tried[cand.label] = true
+					notePassed(cand.label, err.Error())
+					continue
+				}
+				if b.argvPrompt && len(promptWithSchema(c.q, true, true)) > argvPromptMax() {
+					tried[cand.label] = true
+					notePassed(cand.label, "its CLI takes the prompt as an argument, and this one is too long for that")
+					continue
+				}
+				var release func()
+				if b.engine != "" {
+					rel, ok := d.claimLocalCall(r, b.engine, c.who)
+					if !ok {
+						notePassed(cand.label, "engine "+b.engine+" has no free slot")
+						waitable = true
+						continue // not tried: a patient call may wait for it
+					}
+					release = rel
+				}
+				tried[cand.label], started = true, true
+				out.Attempts++
+				lastKind, lastModel = b.kind, b.model
+				out.Effort, out.Backend = b.effort, b.via
+				a := llmAttempt{cand: cand, b: b, since: d.now()}
+				running[cand.label] = a
+				d.startLLMAttempt(actx, c, a, release, done)
+				break
 			}
-			return goReason
+			if !started {
+				for _, w := range why {
+					if name, reason, _ := strings.Cut(w, ": "); !tried[name] && !asleep[name] {
+						notePassed(name, reason) // a tried one keeps its failure
+					}
+				}
+			}
 		}
-		for _, cand := range cands {
-			if tried[cand.label] {
-				continue
-			}
-			if int(out.Attempts) >= c.attempts {
+		if len(running) == 0 {
+			// Nothing could start. A patient call waits for a local slot or a free reset; any other call fails now.
+			if int(out.Attempts) >= c.attempts || c.pace != routing.PacePatient || !waitable || !d.now().Before(waitUntil) {
 				return out, lastKind, lastModel, d.llmFailed(c, passed)
 			}
-			b, err := d.oneShotBackendFor(ctx, cand.kind, cand.model, cand.effort, goUsable)
-			if err != nil {
-				tried[cand.label] = true
-				notePassed(cand.label + ": " + err.Error())
-				continue
+			select {
+			case <-ctx.Done():
+				return out, lastKind, lastModel, timedOut()
+			case <-freed:
+			case <-time.After(llmWaitPoll):
 			}
-			if b.argvPrompt && len(promptWithSchema(c.q, true, true)) > argvPromptMax() {
-				tried[cand.label] = true
-				notePassed(cand.label + ": its CLI takes the prompt as an argument, and this one is too long for that")
-				continue
-			}
-			var release func()
-			if b.engine != "" {
-				rel, ok := d.claimLocalCall(r, b.engine, c.who)
-				if !ok {
-					notePassed(cand.label + ": engine " + b.engine + " has no free slot")
-					waitable = true
-					continue // not tried: a patient call may wait for it
-				}
-				release = rel
-				if err := d.wakeLocal(ctx, nil, cand.model); err != nil {
-					release()
-					notePassed(cand.label + ": " + err.Error())
-					waitable = true
-					continue // not tried: a patient call waits for the engine's next start, any other fails below
-				}
-			} else {
-				rel, err := d.claimCLICall(ctx, r, b.kind)
-				if err != nil {
-					return out, lastKind, lastModel, connect.NewError(connect.CodeDeadlineExceeded, err)
-				}
-				release = rel
-			}
-			tried[cand.label], ran = true, true
-			out.Attempts++
-			lastKind, lastModel = b.kind, b.model
-			text, structured, res, err := d.tryLLMCandidate(ctx, c, b)
-			release()
-			out.InputTokens += res.In
-			out.OutputTokens += res.Out
-			out.CostUsd += res.Cost
-			if err != nil {
-				notePassed(cand.label + ": " + lineOf(err.Error()))
-				if ctx.Err() != nil {
-					return out, lastKind, lastModel, connect.NewError(connect.CodeDeadlineExceeded, d.llmFailed(c, passed))
-				}
-				continue
-			}
-			out.Text, out.Json = text, structured
-			out.Kind, out.Model, out.Effort, out.Backend = b.kind, b.model, b.effort, b.via
-			out.Passed = passed
-			return out, b.kind, b.model, nil
+			clear(asleep)
+			continue
 		}
-		for _, w := range why {
-			if name, _, _ := strings.Cut(w, ": "); !tried[name] {
-				notePassed(w) // a tried one keeps its failure
-			}
-		}
-		if ran {
-			continue // a failed one leaves the rest of a fresh ranking to try
-		}
-		// Nothing could start. A patient call waits for a local slot or a free reset; any other call fails now.
-		if c.pace != routing.PacePatient || !waitable || !d.now().Before(waitUntil) {
-			return out, lastKind, lastModel, d.llmFailed(c, passed)
+		var share <-chan time.Time
+		if left := c.attempts - int(out.Attempts); left > 0 && !c.named {
+			share = time.After(llmShare(ctx, left+1))
 		}
 		select {
-		case <-ctx.Done():
-			return out, lastKind, lastModel, connect.NewError(connect.CodeDeadlineExceeded, d.llmFailed(c, passed))
-		case <-freed:
-		case <-time.After(llmWaitPoll):
+		case <-share: // the next one is asked beside those still running
+		case a := <-done:
+			delete(running, a.cand.label)
+			out.InputTokens += a.spent.In
+			out.OutputTokens += a.spent.Out
+			out.CostUsd += a.spent.Cost
+			c.reasoning += a.spent.Reasoning
+			if a.err == nil {
+				for _, o := range running {
+					notePassed(o.cand.label, "still no answer after "+roundSecs(d.now().Sub(o.since))+", when a model asked beside it answered")
+				}
+				out.Text, out.Json = a.text, a.json
+				out.Kind, out.Model, out.Effort, out.Backend = a.b.kind, a.b.model, a.b.effort, a.b.via
+				out.Passed = passed
+				return out, a.b.kind, a.b.model, nil
+			}
+			noteFailed(a)
+			if ctx.Err() != nil {
+				for len(running) > 0 {
+					o := <-done
+					delete(running, o.cand.label)
+					noteFailed(o)
+				}
+				return out, lastKind, lastModel, timedOut()
+			}
+			if a.unstarted {
+				// Not asked: a patient call waits for the engine's next start.
+				delete(tried, a.cand.label)
+				asleep[a.cand.label] = true
+				out.Attempts--
+			}
 		}
 	}
 }
+
+// llmShare is how long a model is waited for before the next is asked beside it: the call's time left, divided by the
+// attempts left (this one included), between llmWaitPoll and llmShareMax.
+func llmShare(ctx context.Context, attempts int) time.Duration {
+	dl, ok := ctx.Deadline()
+	if !ok {
+		return llmShareMax
+	}
+	return max(llmWaitPoll, min(time.Until(dl)/time.Duration(attempts), llmShareMax))
+}
+
+func roundSecs(t time.Duration) string { return t.Round(time.Second).String() }
 
 // llmFailed is a call's error once every candidate was passed over or failed.
 func (d *Daemon) llmFailed(c *llmCall, passed []string) error {
@@ -645,6 +735,7 @@ func (d *Daemon) tryLLMCandidate(ctx context.Context, c *llmCall, b oneShotBacke
 		res, rerr := b.run(ctx, q)
 		spent.In += res.In
 		spent.Out += res.Out
+		spent.Reasoning += res.Reasoning
 		spent.Cost += res.Cost
 		if rerr != nil {
 			d.noteLLMLimit(ctx, b, rerr)
