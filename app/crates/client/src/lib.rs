@@ -10,6 +10,7 @@ mod audio;
 pub mod autonomy;
 pub mod chat;
 mod client;
+pub mod compose;
 mod connection;
 mod error;
 mod events;
@@ -23,11 +24,13 @@ mod link;
 pub mod lists;
 mod local;
 pub mod models;
+pub mod prompts;
 mod recorder;
 mod release;
 mod route;
 mod rpc;
 pub mod run;
+pub mod settings;
 pub mod state;
 mod store;
 mod terminal;
@@ -35,6 +38,7 @@ mod updates;
 pub mod usage;
 mod web;
 pub mod words;
+pub mod work;
 
 /// The API's messages, generated from `proto/` by `scripts/gen.sh`.
 #[allow(clippy::all, clippy::pedantic, rustdoc::all)]
