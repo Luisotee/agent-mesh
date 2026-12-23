@@ -657,6 +657,44 @@ public  final class HeldTask extends
 
   }
 
+  public static final int PAUSED_FIELD_NUMBER = 12;
+  private boolean paused_;
+  /**
+   * <pre>
+   * It was held by a lead the run has no more: it is not sent until the run's lead says so (`mesh send-held`).
+   * </pre>
+   *
+   * <code>bool paused = 12 [json_name = "paused"];</code>
+   * @return The paused.
+   */
+  @java.lang.Override
+  public boolean getPaused() {
+    return paused_;
+  }
+  /**
+   * <pre>
+   * It was held by a lead the run has no more: it is not sent until the run's lead says so (`mesh send-held`).
+   * </pre>
+   *
+   * <code>bool paused = 12 [json_name = "paused"];</code>
+   * @param value The paused to set.
+   */
+  private void setPaused(boolean value) {
+    
+    paused_ = value;
+  }
+  /**
+   * <pre>
+   * It was held by a lead the run has no more: it is not sent until the run's lead says so (`mesh send-held`).
+   * </pre>
+   *
+   * <code>bool paused = 12 [json_name = "paused"];</code>
+   */
+  private void clearPaused() {
+
+    paused_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.HeldTask parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1408,6 +1446,46 @@ public  final class HeldTask extends
       return this;
     }
 
+    /**
+     * <pre>
+     * It was held by a lead the run has no more: it is not sent until the run's lead says so (`mesh send-held`).
+     * </pre>
+     *
+     * <code>bool paused = 12 [json_name = "paused"];</code>
+     * @return The paused.
+     */
+    @java.lang.Override
+    public boolean getPaused() {
+      return instance.getPaused();
+    }
+    /**
+     * <pre>
+     * It was held by a lead the run has no more: it is not sent until the run's lead says so (`mesh send-held`).
+     * </pre>
+     *
+     * <code>bool paused = 12 [json_name = "paused"];</code>
+     * @param value The paused to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPaused(boolean value) {
+      copyOnWrite();
+      instance.setPaused(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * It was held by a lead the run has no more: it is not sent until the run's lead says so (`mesh send-held`).
+     * </pre>
+     *
+     * <code>bool paused = 12 [json_name = "paused"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPaused() {
+      copyOnWrite();
+      instance.clearPaused();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.HeldTask)
   }
   @java.lang.Override
@@ -1436,11 +1514,12 @@ public  final class HeldTask extends
             "plan_",
             "tier_",
             "effort_",
+            "paused_",
           };
           java.lang.String info =
-              "\u0000\u000b\u0000\u0001\u0001\u000b\u000b\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
-              "\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u1009\u0000\u0007\u1009\u0001\b\u0208" +
-              "\t\u0007\n\u0208\u000b\u0208";
+              "\u0000\f\u0000\u0001\u0001\f\f\u0000\u0000\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0004\u0208\u0005\u0208\u0006\u1009\u0000\u0007\u1009\u0001\b\u0208\t\u0007\n\u0208" +
+              "\u000b\u0208\f\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -1751,6 +1751,7 @@ func (d *Daemon) nextOnChain(r store.Reader, a *v1.Agent, model, effort string) 
 		}
 		chain = kept
 	}
+	chain = d.keepLed(r, a, chain)
 	if len(chain) == 0 {
 		return pickOn{}, refused, nil
 	}

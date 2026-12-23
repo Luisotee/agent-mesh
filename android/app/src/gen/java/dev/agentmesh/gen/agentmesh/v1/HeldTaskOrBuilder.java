@@ -185,4 +185,14 @@ public interface HeldTaskOrBuilder extends
    */
   com.google.protobuf.ByteString
       getEffortBytes();
+
+  /**
+   * <pre>
+   * It was held by a lead the run has no more: it is not sent until the run's lead says so (`mesh send-held`).
+   * </pre>
+   *
+   * <code>bool paused = 12 [json_name = "paused"];</code>
+   * @return The paused.
+   */
+  boolean getPaused();
 }

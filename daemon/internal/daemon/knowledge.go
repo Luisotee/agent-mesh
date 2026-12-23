@@ -364,7 +364,10 @@ func (d *Daemon) freeOffAgent(r store.Reader, a *v1.Agent) string {
 	if a.Kind == opencode.Kind && d.holdsPrivate(r, a) {
 		return privateHolderListed
 	}
-	return d.freeOffLed(r, a)
+	if a.Kind == opencode.Kind {
+		return d.freeOffLed(r, a) // every CLI's: ledRefusal
+	}
+	return ""
 }
 
 // holdsPrivate reports whether what an agent's conversation holds keeps it, and a plan it wrote, off free models.

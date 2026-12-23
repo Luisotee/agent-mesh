@@ -428,6 +428,22 @@ public class MeshServiceClient(
 
 
   /**
+   *  Let a held task go that an earlier lead of the run left behind (`HeldTask.paused`): it is the caller's from now on, and is
+   *  sent once what it waits for is done, at once when it is.
+   */
+  override suspend fun sendHeldTask(request: SendHeldTaskRequest, headers: Headers): ResponseMessage<SendHeldTaskResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/SendHeldTask",
+      dev.agentmesh.gen.agentmesh.v1.SendHeldTaskRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.SendHeldTaskResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Hold a piece of work for later, by repo and area, instead of starting a worker for it now (ORCHESTRATE,
    *  "Holding work for a group"). The run's lead adds its own run's rows; a device names the run.
    */

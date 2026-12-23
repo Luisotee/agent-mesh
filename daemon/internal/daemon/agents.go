@@ -2001,6 +2001,11 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		} else if run.Status != v1.RunStatus_RUN_STATUS_OPEN {
 			return failedPrecondition("run %s is closed", runID)
 		}
+		if role != v1.AgentRole_AGENT_ROLE_ROOT {
+			if err := d.joinsLed(tx.Reader, runID, agent); err != nil {
+				return err
+			}
+		}
 		if err := d.mayLaunch(tx.Reader, "agent "+name, agent.Id, capShared(ctx)...); err != nil {
 			return err
 		}

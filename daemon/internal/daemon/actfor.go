@@ -44,7 +44,14 @@ var lendsAccess = map[string]bool{
 type (
 	actingCtxKey struct{} // the led run a call is made for
 	ownRunCtxKey struct{} // the caller's own run, for a write that a lead which handed it over may not make
+	asLeadCtxKey struct{} // an asLead: the daemon acts as a run's lead, on what that lead left to be done later
 )
+
+// asLead is the lead a held task or a schedule acts as, its run, and whether that lead must be live too.
+type asLead struct {
+	run, lead string
+	live      bool
+}
 
 // actingFor is the run a call is made for by a lead of another run, "" for every other call.
 func actingFor(ctx context.Context) string {
@@ -52,8 +59,24 @@ func actingFor(ctx context.Context) string {
 	return id
 }
 
+// leadsNow reports whether that lead leads its run now and, with live, is not stopped. What a lead left to be done later acts in its
+// name without its token, so it goes out only while this holds.
+func leadsNow(r store.Reader, as asLead) (bool, error) {
+	lead, err := runRoot(r, as.run)
+	if err != nil {
+		return false, err
+	}
+	return lead.Id == as.lead && !(as.live && stopped(lead)), nil
+}
+
 // stillLeads refuses a call made for a run that changed lead since it began.
 func stillLeads(ctx context.Context, r store.Reader) error {
+	if as, ok := ctx.Value(asLeadCtxKey{}).(asLead); ok {
+		if leads, err := leadsNow(r, as); err != nil || leads {
+			return err
+		}
+		return failedPrecondition("%s does not lead run %s any more", auth.ActorFrom(ctx).GetName(), as.run)
+	}
 	id, own := actingFor(ctx), false
 	if id == "" {
 		if id, own = ctx.Value(ownRunCtxKey{}).(string); !own {
@@ -191,7 +214,7 @@ func (d *Daemon) runNamed(r store.Reader, actor *v1.Actor, led []*v1.Run, name s
 		return run, nil
 	}
 	switch name {
-	case "CancelHeldTask":
+	case "CancelHeldTask", "SendHeldTask":
 		if h, err := r.GetHeldTask(field("id")); err == nil {
 			return leads(h.RunId), nil
 		}

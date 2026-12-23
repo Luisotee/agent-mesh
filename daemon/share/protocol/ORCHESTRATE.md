@@ -286,6 +286,7 @@ One lead can lead another's run too: its agents keep running and get you as pare
 
 - **Take:** `mesh hand-over --run-id <run> --why "<one line>"`. It moves at once or waits (for that lead, the daemon or the user); the answer says which. Then end your turn: you are told.
 - **Give yours:** notes current, then `mesh hand-over --to <lead, or its run> --why "…"`. You are retired when idle.
+- **What the old lead left** (held tasks, worker schedules) waits for you: the take-over message lists each with its command. Read it whole, then send, switch on or drop it.
 - **Asked for yours** (`[mesh hand-over] … asks to lead your run`): write `notes.md`, then `--decision accept`; or `--decision decline --why "…"` when the user is not the one asking.
 - **Lead it:** `mesh brief --run-id <run>` and its `notes.md` first. Name that run (`--run-id`) or the agent's id in every command about it, a question to `user` too. `--back --why "…"` returns it. `mesh stop-run` on it is the user's.
 - **The user retired a lead by mistake:** `mesh resume --agent <lead> --run-id <its run>`, nothing else passed, in the turn they ask you. It comes back as it was.

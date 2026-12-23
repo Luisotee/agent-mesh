@@ -376,6 +376,11 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 			if a, err := r.GetAgent(h.To); err == nil {
 				to = a.Name
 			}
+			if h.Paused {
+				out = append(out, fmt.Sprintf("held by the run's earlier lead, not sent until you say so: %s for %s: %s (`mesh send-held --id %s`, or `mesh cancel-held --id %s`)",
+					h.Id, to, firstLineOf(h.Body, 120), h.Id, h.Id))
+				continue
+			}
 			out = append(out, fmt.Sprintf("held: %s for %s, until %s done (`mesh cancel-held --id %s`)", h.Id, to, heldUntil(h.After), h.Id))
 		}
 		backlog, err := r.BacklogItems(run.Id)

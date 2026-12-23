@@ -147,6 +147,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/ScanKnowledgeFile
   /agentmesh.v1.MeshService/SearchBugs
   /agentmesh.v1.MeshService/SearchFeatures
+  /agentmesh.v1.MeshService/SendHeldTask
   /agentmesh.v1.MeshService/SendMessage
   /agentmesh.v1.MeshService/SendPromptAnyway
   /agentmesh.v1.MeshService/SetAccountKey
@@ -483,6 +484,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/ScanKnowledgeFile
   /agentmesh.v1.MeshService/SearchBugs
   /agentmesh.v1.MeshService/SearchFeatures
+  /agentmesh.v1.MeshService/SendHeldTask
   /agentmesh.v1.MeshService/SendMessage
   /agentmesh.v1.MeshService/SendPromptAnyway
   /agentmesh.v1.MeshService/SetAccountKey

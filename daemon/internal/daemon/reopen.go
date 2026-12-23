@@ -1465,6 +1465,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 			}
 			chain = d.expandChain(a.Kind, chain)
 			chain, skipped := d.filterChain(tx.Reader, a.Kind, chain)
+			chain = d.keepLed(tx.Reader, a, chain)
 			if len(skipped) > 0 && len(chain) == 0 {
 				return failedPrecondition("every model of the %s chain is refused by `models.avoid`/`models.training`: %s", phaseTier, strings.Join(skipped, "; "))
 			}
@@ -1534,6 +1535,9 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 			if err := d.checkKept(tx.Reader, a, model); err != nil {
 				return err
 			}
+		}
+		if err := d.ledRefusal(tx.Reader, a, model); err != nil {
+			return err
 		}
 		// No level the new model would silently drop is sent, whichever path above set the effort
 		// (a named effort on a switch or `next` reaches here unfitted; the fitted paths are no-ops).
@@ -1995,6 +1999,11 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 				return err
 			} else if tr.Status != v1.RunStatus_RUN_STATUS_OPEN {
 				return failedPrecondition("run %s is closed", targetRunID)
+			}
+			if a.Role != v1.AgentRole_AGENT_ROLE_ROOT {
+				if err := d.joinsLed(tx.Reader, targetRunID, a); err != nil {
+					return err
+				}
 			}
 			taskBody := withOpenCodeBodyNote(a.Kind, task)
 			if taskBody != "" && prep.taskNote != "" {

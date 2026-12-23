@@ -411,6 +411,20 @@ service MeshService {
     };
   }
 
+  // Let a held task go that an earlier lead of the run left behind (`HeldTask.paused`): it is the caller's from now on, and is
+  // sent once what it waits for is done, at once when it is.
+  rpc SendHeldTask(SendHeldTaskRequest) returns (SendHeldTaskResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_DEVICE
+      ]
+      write: true
+      cli: "send-held"
+      summary: "Let a held task of the run's earlier lead be sent when it is due"
+    };
+  }
+
   // Hold a piece of work for later, by repo and area, instead of starting a worker for it now (ORCHESTRATE,
   // "Holding work for a group"). The run's lead adds its own run's rows; a device names the run.
   rpc AddBacklogItem(AddBacklogItemRequest) returns (AddBacklogItemResponse) {
@@ -3798,6 +3812,8 @@ message HeldTask {
   // The plan tier and effort a re-plan was sent with, applied when it is sent.
   string tier = 10;
   string effort = 11;
+  // It was held by a lead the run has no more: it is not sent until the run's lead says so (`mesh send-held`).
+  bool paused = 12;
 }
 
 message ListHeldTasksRequest {
@@ -3815,6 +3831,13 @@ message CancelHeldTaskRequest {
 }
 
 message CancelHeldTaskResponse {}
+
+message SendHeldTaskRequest {
+  RequestMeta meta = 1;
+  string id = 2;
+}
+
+message SendHeldTaskResponse {}
 
 // A piece of work the run's lead holds for later, by repo and area, instead of starting a fresh worker now. It is a
 // task's text plus where and why it waits, and outlives the lead's context.

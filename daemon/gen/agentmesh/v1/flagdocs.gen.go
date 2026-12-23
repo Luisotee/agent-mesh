@@ -577,6 +577,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.HeldTask.after":                                 "The tasks it waits for: message ids, comma-separated (one, unless the send named several).",
 	"agentmesh.v1.HeldTask.body":                                  "The held task's text.",
 	"agentmesh.v1.HeldTask.from":                                  "Who asked for it.",
+	"agentmesh.v1.HeldTask.paused":                                "It was held by a lead the run has no more: it is not sent until the run's lead says so (`mesh send-held`).",
 	"agentmesh.v1.HeldTask.plan":                                  "The task was a re-plan (`SendMessageRequest.plan`): its plan phase is entered when it is sent.",
 	"agentmesh.v1.HeldTask.tier":                                  "The plan tier and effort a re-plan was sent with, applied when it is sent.",
 	"agentmesh.v1.HeldTask.to":                                    "The agent it is for: its id.",

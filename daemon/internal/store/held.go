@@ -19,7 +19,7 @@ func (t *Tx) PutHeldTask(h *v1.HeldTask) error {
 	return err
 }
 
-// ReassignHeldTask gives a held task the sender its JSON now names.
+// ReassignHeldTask stores a held task whose sender, or whether it is paused, changed.
 func (t *Tx) ReassignHeldTask(h *v1.HeldTask) error {
 	b, err := proto.Marshal(h)
 	if err != nil {

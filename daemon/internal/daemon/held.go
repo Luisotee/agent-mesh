@@ -354,7 +354,17 @@ func (d *Daemon) settleHeld(ctx context.Context, r store.Reader, id string) {
 		}
 		return
 	}
-	res, err := d.SendMessage(auth.WithActor(ctx, h.From), connect.NewRequest(&v1.SendMessageRequest{
+	sctx, as := auth.WithActor(ctx, h.From), asLead{run: h.RunId, lead: h.From.GetId(), live: true}
+	if IsAgent(h.From.GetClass()) {
+		if h.Paused {
+			return // the lead decides (SendHeldTask, CancelHeldTask)
+		}
+		if live, err := leadsNow(r, as); err != nil || !live {
+			return // it goes out in a lead's name: held until the run has that lead, live
+		}
+		sctx = context.WithValue(sctx, asLeadCtxKey{}, as) // asked again in the write
+	}
+	res, err := d.SendMessage(sctx, connect.NewRequest(&v1.SendMessageRequest{
 		Meta: &v1.RequestMeta{MutationId: "held:" + h.Id}, To: h.To, Type: v1.MessageType_MESSAGE_TYPE_TASK, Body: h.Body,
 		About: h.About, Plan: h.Plan, Tier: h.Tier, Effort: h.Effort}))
 	if err == nil && res.Msg.ResumeError != "" {
@@ -365,6 +375,14 @@ func (d *Daemon) settleHeld(ctx context.Context, r store.Reader, id string) {
 	if err != nil {
 		if ctx.Err() != nil {
 			return // the daemon is stopping: the start scan sends it
+		}
+		if IsAgent(h.From.GetClass()) {
+			fresh := d.store.Read(ctx)
+			now, gerr := fresh.GetHeldTask(h.Id)
+			live, lerr := leadsNow(fresh, as)
+			if gerr != nil || lerr != nil || !live || now.Paused || now.From.GetId() != h.From.Id {
+				return // the lead changed or stopped meanwhile: it stays held
+			}
 		}
 		msg := err.Error()
 		var ce *connect.Error
@@ -459,4 +477,33 @@ func (d *Daemon) CancelHeldTask(ctx context.Context, req *connect.Request[v1.Can
 		return t.DeleteHeldTask(h.Id)
 	})
 	return connect.NewResponse(out), err
+}
+
+// SendHeldTask lets a paused held task go: one an earlier lead of the run left. It is the caller's from now on.
+func (d *Daemon) SendHeldTask(ctx context.Context, req *connect.Request[v1.SendHeldTaskRequest]) (*connect.Response[v1.SendHeldTaskResponse], error) {
+	out := &v1.SendHeldTaskResponse{}
+	var runID string
+	_, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceSendHeldTaskProcedure, out, func(t *store.Tx) error {
+		h, err := t.GetHeldTask(req.Msg.Id)
+		if errors.Is(err, store.ErrNotFound) {
+			return notFound("no held task %q (`mesh held`)", req.Msg.Id)
+		} else if err != nil {
+			return err
+		}
+		if own := runScope(t.Actor); own != "" && own != h.RunId {
+			return notFound("no held task %q (`mesh held`)", req.Msg.Id)
+		}
+		if leads, err := leadsNow(t.Reader, asLead{run: h.RunId, lead: h.From.GetId()}); !h.Paused && (err != nil || leads || !IsAgent(h.From.GetClass())) {
+			return failedPrecondition("%s goes out by itself, once %s done", h.Id, heldUntil(h.After))
+		}
+		h.From, h.Paused, runID = t.Actor, false, h.RunId
+		return t.ReassignHeldTask(h)
+	})
+	if err != nil {
+		return nil, err
+	}
+	if runID != "" {
+		d.releaseHeldSoon(runID) // what it waits for may be done already
+	}
+	return connect.NewResponse(out), nil
 }

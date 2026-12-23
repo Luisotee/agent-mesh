@@ -93,6 +93,9 @@ const (
 	// MeshServiceCancelHeldTaskProcedure is the fully-qualified name of the MeshService's
 	// CancelHeldTask RPC.
 	MeshServiceCancelHeldTaskProcedure = "/agentmesh.v1.MeshService/CancelHeldTask"
+	// MeshServiceSendHeldTaskProcedure is the fully-qualified name of the MeshService's SendHeldTask
+	// RPC.
+	MeshServiceSendHeldTaskProcedure = "/agentmesh.v1.MeshService/SendHeldTask"
 	// MeshServiceAddBacklogItemProcedure is the fully-qualified name of the MeshService's
 	// AddBacklogItem RPC.
 	MeshServiceAddBacklogItemProcedure = "/agentmesh.v1.MeshService/AddBacklogItem"
@@ -671,6 +674,9 @@ type MeshServiceClient interface {
 	ListHeldTasks(context.Context, *connect.Request[v1.ListHeldTasksRequest]) (*connect.Response[v1.ListHeldTasksResponse], error)
 	// Drop a held task: it is never sent.
 	CancelHeldTask(context.Context, *connect.Request[v1.CancelHeldTaskRequest]) (*connect.Response[v1.CancelHeldTaskResponse], error)
+	// Let a held task go that an earlier lead of the run left behind (`HeldTask.paused`): it is the caller's from now on, and is
+	// sent once what it waits for is done, at once when it is.
+	SendHeldTask(context.Context, *connect.Request[v1.SendHeldTaskRequest]) (*connect.Response[v1.SendHeldTaskResponse], error)
 	// Hold a piece of work for later, by repo and area, instead of starting a worker for it now (ORCHESTRATE,
 	// "Holding work for a group"). The run's lead adds its own run's rows; a device names the run.
 	AddBacklogItem(context.Context, *connect.Request[v1.AddBacklogItemRequest]) (*connect.Response[v1.AddBacklogItemResponse], error)
@@ -1390,6 +1396,12 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+MeshServiceCancelHeldTaskProcedure,
 			connect.WithSchema(meshServiceMethods.ByName("CancelHeldTask")),
+			connect.WithClientOptions(opts...),
+		),
+		sendHeldTask: connect.NewClient[v1.SendHeldTaskRequest, v1.SendHeldTaskResponse](
+			httpClient,
+			baseURL+MeshServiceSendHeldTaskProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("SendHeldTask")),
 			connect.WithClientOptions(opts...),
 		),
 		addBacklogItem: connect.NewClient[v1.AddBacklogItemRequest, v1.AddBacklogItemResponse](
@@ -2551,6 +2563,7 @@ type meshServiceClient struct {
 	sendCrossRun           *connect.Client[v1.SendCrossRunRequest, v1.SendCrossRunResponse]
 	listHeldTasks          *connect.Client[v1.ListHeldTasksRequest, v1.ListHeldTasksResponse]
 	cancelHeldTask         *connect.Client[v1.CancelHeldTaskRequest, v1.CancelHeldTaskResponse]
+	sendHeldTask           *connect.Client[v1.SendHeldTaskRequest, v1.SendHeldTaskResponse]
 	addBacklogItem         *connect.Client[v1.AddBacklogItemRequest, v1.AddBacklogItemResponse]
 	listBacklog            *connect.Client[v1.ListBacklogRequest, v1.ListBacklogResponse]
 	removeBacklogItem      *connect.Client[v1.RemoveBacklogItemRequest, v1.RemoveBacklogItemResponse]
@@ -2869,6 +2882,11 @@ func (c *meshServiceClient) ListHeldTasks(ctx context.Context, req *connect.Requ
 // CancelHeldTask calls agentmesh.v1.MeshService.CancelHeldTask.
 func (c *meshServiceClient) CancelHeldTask(ctx context.Context, req *connect.Request[v1.CancelHeldTaskRequest]) (*connect.Response[v1.CancelHeldTaskResponse], error) {
 	return c.cancelHeldTask.CallUnary(ctx, req)
+}
+
+// SendHeldTask calls agentmesh.v1.MeshService.SendHeldTask.
+func (c *meshServiceClient) SendHeldTask(ctx context.Context, req *connect.Request[v1.SendHeldTaskRequest]) (*connect.Response[v1.SendHeldTaskResponse], error) {
+	return c.sendHeldTask.CallUnary(ctx, req)
 }
 
 // AddBacklogItem calls agentmesh.v1.MeshService.AddBacklogItem.
@@ -3892,6 +3910,9 @@ type MeshServiceHandler interface {
 	ListHeldTasks(context.Context, *connect.Request[v1.ListHeldTasksRequest]) (*connect.Response[v1.ListHeldTasksResponse], error)
 	// Drop a held task: it is never sent.
 	CancelHeldTask(context.Context, *connect.Request[v1.CancelHeldTaskRequest]) (*connect.Response[v1.CancelHeldTaskResponse], error)
+	// Let a held task go that an earlier lead of the run left behind (`HeldTask.paused`): it is the caller's from now on, and is
+	// sent once what it waits for is done, at once when it is.
+	SendHeldTask(context.Context, *connect.Request[v1.SendHeldTaskRequest]) (*connect.Response[v1.SendHeldTaskResponse], error)
 	// Hold a piece of work for later, by repo and area, instead of starting a worker for it now (ORCHESTRATE,
 	// "Holding work for a group"). The run's lead adds its own run's rows; a device names the run.
 	AddBacklogItem(context.Context, *connect.Request[v1.AddBacklogItemRequest]) (*connect.Response[v1.AddBacklogItemResponse], error)
@@ -4607,6 +4628,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		MeshServiceCancelHeldTaskProcedure,
 		svc.CancelHeldTask,
 		connect.WithSchema(meshServiceMethods.ByName("CancelHeldTask")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceSendHeldTaskHandler := connect.NewUnaryHandler(
+		MeshServiceSendHeldTaskProcedure,
+		svc.SendHeldTask,
+		connect.WithSchema(meshServiceMethods.ByName("SendHeldTask")),
 		connect.WithHandlerOptions(opts...),
 	)
 	meshServiceAddBacklogItemHandler := connect.NewUnaryHandler(
@@ -5791,6 +5818,8 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceListHeldTasksHandler.ServeHTTP(w, r)
 		case MeshServiceCancelHeldTaskProcedure:
 			meshServiceCancelHeldTaskHandler.ServeHTTP(w, r)
+		case MeshServiceSendHeldTaskProcedure:
+			meshServiceSendHeldTaskHandler.ServeHTTP(w, r)
 		case MeshServiceAddBacklogItemProcedure:
 			meshServiceAddBacklogItemHandler.ServeHTTP(w, r)
 		case MeshServiceListBacklogProcedure:
@@ -6278,6 +6307,10 @@ func (UnimplementedMeshServiceHandler) ListHeldTasks(context.Context, *connect.R
 
 func (UnimplementedMeshServiceHandler) CancelHeldTask(context.Context, *connect.Request[v1.CancelHeldTaskRequest]) (*connect.Response[v1.CancelHeldTaskResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.CancelHeldTask is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) SendHeldTask(context.Context, *connect.Request[v1.SendHeldTaskRequest]) (*connect.Response[v1.SendHeldTaskResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SendHeldTask is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) AddBacklogItem(context.Context, *connect.Request[v1.AddBacklogItemRequest]) (*connect.Response[v1.AddBacklogItemResponse], error) {
