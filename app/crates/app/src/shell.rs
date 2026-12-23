@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use agent_mesh_client::lists::Lead;
-use agent_mesh_client::prompts::Answers;
+use agent_mesh_client::prompts::{Answers, Form};
 use agent_mesh_client::{Client, Host, HostState};
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::{h_flex, v_flex};
@@ -70,6 +70,8 @@ pub struct Shell {
     /// The answers being given to each prompt's questions, and the box for one in the user's own words.
     pub(crate) answers: HashMap<String, Answers>,
     pub(crate) others: HashMap<(String, String), Other>,
+    /// The forms MCP servers ask for, by prompt.
+    pub(crate) forms: HashMap<String, Form>,
     pub(crate) picker: Picker,
     pub(crate) terminal: Option<Entity<TerminalPane>>,
     /// The first message to the operator is on its way.
@@ -95,6 +97,7 @@ impl Shell {
             expanded: HashSet::new(),
             answers: HashMap::new(),
             others: HashMap::new(),
+            forms: HashMap::new(),
             picker: Picker::default(),
             terminal: None,
             operator_starting: false,

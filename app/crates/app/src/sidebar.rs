@@ -96,6 +96,7 @@ impl Shell {
             Some(p) => match p.kind() {
                 PermissionKind::Question => p.questions.first().map_or_else(|| "Asks you".to_owned(), |q| format!("Asks: {}", q.question)),
                 PermissionKind::Plan => "Plan to approve".to_owned(),
+                PermissionKind::Elicitation => format!("{} asks", p.elicitation.as_ref().map_or("A server", |e| e.server.as_str())),
                 _ => format!("Wants to use {}", p.tool),
             },
             None if agent.is_some_and(|a| self.state().agent_waits.get(&a.id).is_some_and(|w| w.kind() == AgentWaitKind::Dialog)) => "Answer in its terminal".to_owned(),
