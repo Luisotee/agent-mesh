@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -48,7 +49,7 @@ const (
 // its slots) and a semaphore per CLI (`llm.concurrency`).
 type llmRuntime struct {
 	mu    sync.Mutex
-	local map[string]int           // engine → calls in flight
+	local map[string][]string      // engine → who makes each call in flight
 	sem   map[string]chan struct{} // CLI kind → its slots
 	freed chan struct{}            // closed (and replaced) when a call gives a local slot back: waiting calls look again
 }
@@ -68,11 +69,19 @@ func (d *Daemon) llmFreed() <-chan struct{} {
 func (d *Daemon) localCalls(engine string) int {
 	d.rt.llm.mu.Lock()
 	defer d.rt.llm.mu.Unlock()
-	return d.rt.llm.local[engine]
+	return len(d.rt.llm.local[engine])
 }
 
-// claimLocalCall takes one of an engine's slots for a call, if its agents and calls leave one; release gives it back.
-func (d *Daemon) claimLocalCall(r store.Reader, engine string) (release func(), ok bool) {
+// localCallers names who makes each of those calls.
+func (d *Daemon) localCallers(engine string) []string {
+	d.rt.llm.mu.Lock()
+	defer d.rt.llm.mu.Unlock()
+	return slices.Clone(d.rt.llm.local[engine])
+}
+
+// claimLocalCall takes one of an engine's slots for a call of `who`, if its agents and calls leave one; release gives
+// it back.
+func (d *Daemon) claimLocalCall(r store.Reader, engine, who string) (release func(), ok bool) {
 	var view localView
 	found := false
 	for _, v := range d.localViews() {
@@ -88,22 +97,27 @@ func (d *Daemon) claimLocalCall(r store.Reader, engine string) (release func(), 
 	l := &d.rt.llm
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if agents+l.local[engine] >= engineSlots(view) {
+	if agents+len(l.local[engine]) >= engineSlots(view) {
 		return nil, false
 	}
 	if l.local == nil {
-		l.local = map[string]int{}
+		l.local = map[string][]string{}
 	}
-	l.local[engine]++
+	l.local[engine] = append(l.local[engine], who)
+	drop := func() { // under the lock
+		if i := slices.Index(l.local[engine], who); i >= 0 {
+			l.local[engine] = slices.Delete(l.local[engine], i, i+1)
+		}
+	}
 	// A hold sets its drain before it counts the calls: re-read it now that this call is counted, so either the hold
 	// sees the call or the call sees the drain.
 	if v, ok := d.engineView(engine); ok && (v.drain || v.held != "") {
-		l.local[engine]--
+		drop()
 		return nil, false
 	}
 	return func() {
 		l.mu.Lock()
-		l.local[engine]--
+		drop()
 		if l.freed != nil {
 			close(l.freed)
 			l.freed = nil
@@ -154,7 +168,8 @@ type llmCall struct {
 	q                            oneShotReq
 	schema                       *jsonschema.Schema
 	attempts                     int
-	trusted                      bool // a device or a root: the callers allowed the backends that can read files
+	trusted                      bool   // a device or a root: the callers allowed the backends that can read files
+	who                          string // the caller, as a call it keeps waiting is told
 	// waitOver: a patient call's wait reached `pace.patient.max_wait`, so the paid routes come back (never locked out).
 	waitOver bool
 }
@@ -274,7 +289,9 @@ func (d *Daemon) resolveLLMCall(ctx context.Context, m *v1.CompleteRequest) (*ll
 	actor := auth.ActorFrom(ctx)
 	agent := actor != nil && IsAgent(actor.Class)
 	c.trusted = actor == nil || !agent || actor.Class == v1.ActorClass_ACTOR_CLASS_ROOT
+	c.who = "the user's own program"
 	if agent {
+		c.who = actor.Name + " (run " + actor.RunId + ")"
 		c.runID = actor.RunId
 		if a, err := r.GetAgent(actor.Id); err == nil {
 			c.repo = a.Repo
@@ -491,10 +508,14 @@ func (d *Daemon) llmCandidates(ctx context.Context, r store.Reader, c *llmCall) 
 func (d *Daemon) runLLMCall(ctx context.Context, c *llmCall) (*v1.CompleteResponse, string, string, error) {
 	out := &v1.CompleteResponse{}
 	tried := map[string]bool{}
+	// passed is why each model gave no answer, its latest reason only: a wait's first look ("in use by …") is no longer
+	// true once the call went on, and read beside the last one it says the engine is in use when it is off.
 	var passed []string
 	notePassed := func(s string) {
-		for _, p := range passed {
-			if p == s {
+		name, _, _ := strings.Cut(s, ": ")
+		for i, p := range passed {
+			if was, _, _ := strings.Cut(p, ": "); was == name {
+				passed[i] = s
 				return
 			}
 		}
@@ -536,7 +557,7 @@ func (d *Daemon) runLLMCall(ctx context.Context, c *llmCall) (*v1.CompleteRespon
 			}
 			var release func()
 			if b.engine != "" {
-				rel, ok := d.claimLocalCall(r, b.engine)
+				rel, ok := d.claimLocalCall(r, b.engine, c.who)
 				if !ok {
 					notePassed(cand.label + ": engine " + b.engine + " has no free slot")
 					waitable = true
@@ -545,9 +566,9 @@ func (d *Daemon) runLLMCall(ctx context.Context, c *llmCall) (*v1.CompleteRespon
 				release = rel
 				if err := d.wakeLocal(ctx, nil, cand.model); err != nil {
 					release()
-					tried[cand.label] = true
 					notePassed(cand.label + ": " + err.Error())
-					continue
+					waitable = true
+					continue // not tried: a patient call waits for the engine's next start, any other fails below
 				}
 			} else {
 				rel, err := d.claimCLICall(ctx, r, b.kind)
@@ -577,7 +598,9 @@ func (d *Daemon) runLLMCall(ctx context.Context, c *llmCall) (*v1.CompleteRespon
 			return out, b.kind, b.model, nil
 		}
 		for _, w := range why {
-			notePassed(w)
+			if name, _, _ := strings.Cut(w, ": "); !tried[name] {
+				notePassed(w) // a tried one keeps its failure
+			}
 		}
 		if ran {
 			continue // a failed one leaves the rest of a fresh ranking to try
