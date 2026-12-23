@@ -25,7 +25,7 @@ use gpui_kit::*;
 
 use super::Ctx;
 use crate::parts;
-use crate::theme::Rail;
+use crate::theme::{MONO, Rail};
 
 /// The widest a screen's column gets.
 const COLUMN: f32 = 980.;
@@ -112,6 +112,17 @@ pub fn every<V: 'static>(window: &mut Window, cx: &mut Context<V>, pause: fn(&V)
 pub fn said(message: &str) -> String {
     let mut rest = message.chars();
     rest.next().map(|first| first.to_uppercase().chain(rest).collect()).unwrap_or_default()
+}
+
+/// What the user approves, all of it as it is: a character that hides or reorders text shows as its code.
+pub fn exact(text: &str) -> String {
+    let hides = |c: char| (c.is_control() && c != '\n') || matches!(c, '\u{00ad}' | '\u{061c}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}');
+    text.chars().map(|c| if hides(c) { c.escape_unicode().to_string() } else { c.to_string() }).collect()
+}
+
+/// [`exact`] on a surface of its own, wrapped and never cut.
+pub fn exactly(text: &str, cx: &App) -> Div {
+    div().w_full().rounded(px(10.)).bg(Rail::of(cx).bg).px(px(12.)).py(px(10.)).font_family(MONO).text_size(px(13.)).line_height(px(19.)).child(exact(text))
 }
 
 /// Runs a change; a refusal shows as a notification.

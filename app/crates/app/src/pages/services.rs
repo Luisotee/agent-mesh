@@ -7,6 +7,7 @@ use agent_mesh_client::proto::{
     ConnectConnectorRequest, Connector, ConnectorAccess, ConnectorAccount, ConnectorRequest, DecideConnectorRequestRequest, DisconnectConnectorRequest, FinishConnectorRequest,
     ListConnectorRequestsRequest, ListConnectorsRequest, ListConnectorsResponse, ListProjectsRequest, RenameConnectorAccountRequest, SetConnectorAccessRequest, SetSettingRequest,
 };
+use agent_mesh_client::state::millis;
 use agent_mesh_client::words::repo_name;
 use agent_mesh_client::{Code, Host, is_web_link, json};
 use gpui_kit::assets::IconName;
@@ -21,7 +22,7 @@ use gpui_kit::*;
 use super::kit::{self, Field, FormSpec, Load, Row};
 use super::{Ctx, Screen, page, unavailable};
 use crate::parts;
-use crate::theme::{MONO, Rail};
+use crate::theme::Rail;
 
 const HOW_TO: &str = "https://github.com/Luisotee/agent-mesh/blob/main/docs/configuration.md#connected-services";
 /// The rule of every project that has none of its own.
@@ -70,7 +71,17 @@ impl View {
         // What waits is on this host, and shows even when the store's home does not answer.
         if !kit::read_only(&self.ctx) {
             let call = host.api().list_connector_requests(ListConnectorRequestsRequest::default());
-            kit::read(self, |v| &mut v.waiting, async move { Ok(call.await?.requests) }, cx);
+            kit::read(
+                self,
+                |v| &mut v.waiting,
+                async move {
+                    let mut waiting = call.await?.requests;
+                    // A new one goes at the end, so that none moves under the pointer.
+                    waiting.sort_by_key(|r| (millis(r.created_at), r.id.clone()));
+                    Ok(waiting)
+                },
+                cx,
+            );
         }
         kit::read(self, |v| &mut v.list, host.api().list_connectors(ListConnectorsRequest::default()), cx);
     }
@@ -90,14 +101,15 @@ impl View {
 
     // ── what waits ──────────────────────────────────────────────────────────────────────────────────────────────
 
-    fn request(&self, i: usize, q: &ConnectorRequest, host: &Host, cx: &mut Context<Self>) -> AnyElement {
+    fn request(&self, q: &ConnectorRequest, host: &Host, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let service = self.list.value.iter().flat_map(|l| &l.connectors).find(|c| c.service == q.service).map_or(&q.service, |c| &c.title);
         let who = if q.account.is_empty() { String::new() } else { format!(" as {}", q.account) };
         let what = format!("{service}{who}: {}", q.tool.replace(['_', '-'], " "));
         let busy = self.deciding == q.id;
         let decide = |id: &'static str, verb: &'static str, main: bool, decline: bool, for_agent: bool, cx: &mut Context<Self>| {
-            let button = if main { kit::main_button((id, i), verb, None, cx) } else { kit::button((id, i), verb, None, cx) };
+            let key = SharedString::from(format!("{id}-{}", q.id));
+            let button = if main { kit::main_button(key, verb, None, cx) } else { kit::button(key, verb, None, cx) };
             let (host, id) = (host.clone(), q.id.clone());
             kit::off(button, busy).on_click(cx.listener(move |this, _, window, cx| {
                 this.deciding.clone_from(&id);
@@ -135,21 +147,7 @@ impl View {
                 ),
             )
             // All of what it would do, as the host froze it.
-            .child(
-                div()
-                    .id(("preview", i))
-                    .w_full()
-                    .max_h(px(260.))
-                    .overflow_y_scroll()
-                    .rounded(px(10.))
-                    .bg(rail.bg)
-                    .px(px(12.))
-                    .py(px(10.))
-                    .font_family(MONO)
-                    .text_size(px(13.))
-                    .line_height(px(19.))
-                    .child(q.preview.clone()),
-            )
+            .child(div().id(SharedString::from(format!("preview-{}", q.id))).w_full().max_h(px(260.)).overflow_y_scroll().child(kit::exactly(&q.preview, cx)))
             .child(
                 h_flex()
                     .w_full()
@@ -443,7 +441,7 @@ impl Render for View {
         let locked = kit::read_only(&self.ctx);
         let mut parts: Vec<AnyElement> = Vec::new();
         if let Some(waiting) = self.waiting.value.as_ref().filter(|w| !w.is_empty()) {
-            let rows = waiting.iter().enumerate().map(|(i, q)| self.request(i, q, &host, cx)).collect();
+            let rows = waiting.iter().map(|q| self.request(q, &host, cx)).collect();
             parts.push(kit::section("Waiting for you", Some(waiting.len()), None, rows, cx));
         }
         if !self.list.error.is_empty() {
