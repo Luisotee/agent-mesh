@@ -1,5 +1,6 @@
 //! What the screens share: groups of rows, small buttons and chips, reading from the host, and a form in a dialog.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::pin::Pin;
 use std::rc::Rc;
@@ -38,6 +39,14 @@ pub struct Load<T> {
     turn: u64,
 }
 
+impl<T> Load<T> {
+    /// Forgets the answer, and the one still under way: the question is of something else now.
+    pub fn clear(&mut self) {
+        (self.value, self.error) = (None, String::new());
+        self.turn += 1;
+    }
+}
+
 impl<T> Default for Load<T> {
     fn default() -> Self {
         Self { value: None, error: String::new(), turn: 0 }
@@ -67,14 +76,14 @@ pub fn read<V: 'static, T: 'static>(view: &mut V, field: fn(&mut V) -> &mut Load
 }
 
 /// Draws the view with the shell, and runs `again` now, when the host is reached again, and whenever `epoch` moves.
-pub fn keep<V: 'static>(ctx: &Ctx, window: &mut Window, cx: &mut Context<V>, epoch: fn(&HostState) -> u64, again: fn(&mut V, &mut Window, &mut Context<V>)) {
+pub fn keep<V: 'static, E: PartialEq + 'static>(ctx: &Ctx, window: &mut Window, cx: &mut Context<V>, epoch: fn(&HostState) -> E, again: fn(&mut V, &mut Window, &mut Context<V>)) {
     let Some(shell) = ctx.shell.upgrade() else { return };
     let (mut seen, ctx) = (None, ctx.clone());
     let mut look = move |view: &mut V, window: &mut Window, cx: &mut Context<V>| {
         let state = ctx.state();
-        let now = (state.snapshots, epoch(&state));
-        if state.connection == Connection::Ready && seen != Some(now) {
-            seen = Some(now);
+        let now = Some((state.snapshots, epoch(&state)));
+        if state.connection == Connection::Ready && seen != now {
+            seen = now;
             again(view, window, cx);
         }
         cx.notify();
@@ -458,7 +467,7 @@ pub fn fact(name: &'static str, value: impl Into<SharedString>, cx: &App) -> Any
 }
 
 /// A choice between a few things, all of them in view.
-pub fn segments(id: &'static str, options: &[(SharedString, SharedString)], at: &str, cx: &App, pick: impl Fn(&str, &mut Window, &mut App) + 'static) -> AnyElement {
+pub fn segments(id: &str, options: &[(SharedString, SharedString)], at: &str, cx: &App, pick: impl Fn(&str, &mut Window, &mut App) + 'static) -> AnyElement {
     let rail = Rail::of(cx);
     let pick = Rc::new(pick);
     h_flex()
@@ -509,12 +518,15 @@ enum Kind {
     Link(&'static str),
 }
 
+/// What a form's field is called in its values.
+type Key = Cow<'static, str>;
+
 /// The values of a form, by its fields' keys.
 #[derive(Clone, Default)]
 pub struct Values {
-    texts: BTreeMap<&'static str, String>,
-    on: BTreeMap<&'static str, bool>,
-    many: BTreeMap<&'static str, Vec<String>>,
+    texts: BTreeMap<Key, String>,
+    on: BTreeMap<Key, bool>,
+    many: BTreeMap<Key, Vec<String>>,
 }
 
 impl Values {
@@ -549,7 +561,7 @@ impl Values {
 type When = Rc<dyn Fn(&Values) -> bool>;
 
 pub struct Field {
-    key: &'static str,
+    key: Key,
     label: SharedString,
     hint: SharedString,
     placeholder: SharedString,
@@ -562,11 +574,22 @@ pub struct Field {
 }
 
 impl Field {
-    fn new(key: &'static str, label: impl Into<SharedString>, kind: Kind) -> Self {
-        Self { key, label: label.into(), hint: SharedString::default(), placeholder: SharedString::default(), kind, text: String::new(), on: false, many: Vec::new(), locked: false, when: None }
+    fn new(key: impl Into<Key>, label: impl Into<SharedString>, kind: Kind) -> Self {
+        Self {
+            key: key.into(),
+            label: label.into(),
+            hint: SharedString::default(),
+            placeholder: SharedString::default(),
+            kind,
+            text: String::new(),
+            on: false,
+            many: Vec::new(),
+            locked: false,
+            when: None,
+        }
     }
 
-    pub fn line(key: &'static str, label: impl Into<SharedString>, value: impl Into<String>) -> Self {
+    pub fn line(key: impl Into<Key>, label: impl Into<SharedString>, value: impl Into<String>) -> Self {
         Self { text: value.into(), ..Self::new(key, label, Kind::Line { secret: false }) }
     }
 
@@ -763,9 +786,9 @@ impl Form {
                 Control::Pick(pick) => pick.read(cx).selected_value().cloned().unwrap_or_default(),
                 Control::Own => field.text.clone(),
             };
-            values.texts.insert(field.key, text);
-            values.on.insert(field.key, field.on);
-            values.many.insert(field.key, field.many.clone());
+            values.texts.insert(field.key.clone(), text);
+            values.on.insert(field.key.clone(), field.on);
+            values.many.insert(field.key.clone(), field.many.clone());
         }
         values
     }
@@ -796,7 +819,7 @@ impl Form {
             (Kind::Segments(options), _) => {
                 let me = cx.weak_entity();
                 h_flex()
-                    .child(segments(field.key, options, &field.text, cx, move |value, _, cx| {
+                    .child(segments(&field.key, options, &field.text, cx, move |value, _, cx| {
                         let value = value.to_owned();
                         let _ = me.update(cx, |this, cx| {
                             this.fields[i].0.text = value;
@@ -824,10 +847,12 @@ impl Form {
             (Kind::Switch, _) => {
                 return v_flex()
                     .gap(px(4.))
-                    .child(Switch::new(field.key).label(field.label.clone()).checked(field.on).disabled(locked).on_change(cx.listener(move |this, on: &bool, _, cx| {
-                        this.fields[i].0.on = *on;
-                        cx.notify();
-                    })))
+                    .child(Switch::new(SharedString::from(field.key.to_string())).label(field.label.clone()).checked(field.on).disabled(locked).on_change(cx.listener(
+                        move |this, on: &bool, _, cx| {
+                            this.fields[i].0.on = *on;
+                            cx.notify();
+                        },
+                    )))
                     .children(hint)
                     .into_any_element();
             }

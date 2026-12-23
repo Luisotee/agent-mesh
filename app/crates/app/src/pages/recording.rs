@@ -177,17 +177,13 @@ pub struct View {
 impl View {
     pub fn new(ctx: Ctx, window: &mut Window, cx: &mut Context<Self>) -> Self {
         // A finished recording is a new run.
-        kit::keep(&ctx, window, cx, |s| s.runs.len() as u64, |this, _, cx| this.load(cx));
+        kit::keep(&ctx, window, cx, |s| (s.runs.len(), s.runs.values().map(|r| millis(r.created_at)).max()), |this, _, cx| this.load(cx));
         kit::every(
             window,
             cx,
-            |_| Duration::from_secs(15),
-            |this, _, cx| {
-                // Only a recording the host works on changes by itself.
-                if this.unfinished.value.as_ref().is_some_and(|l| !l.is_empty()) {
-                    this.load(cx);
-                }
-            },
+            // One the host works on changes by itself; otherwise only another device can add one.
+            |this: &Self| Duration::from_secs(if this.unfinished.value.as_ref().is_some_and(|l| !l.is_empty()) { 15 } else { 60 }),
+            |this, _, cx| this.load(cx),
         );
         watch(ctx.client.recorder(), cx, |this: &mut Self, state, cx| {
             this.meters.update(cx, |m, _| m.machine = state.machine);
@@ -436,9 +432,9 @@ impl View {
             if labels.is_empty() {
                 return window.push_notification("The transcript names no speaker.", cx);
             }
-            let fields = labels.iter().zip(SPEAKERS).map(|(label, key)| Field::line(key, label.clone(), "").placeholder("Name")).collect();
+            let fields = labels.iter().map(|label| Field::line(label.clone(), label.clone(), "").placeholder("Name")).collect();
             let save = move |v: &kit::Values| {
-                let names: std::collections::HashMap<String, String> = labels.iter().zip(SPEAKERS).map(|(label, key)| (label.clone(), v.text(key))).filter(|(_, name)| !name.is_empty()).collect();
+                let names: std::collections::HashMap<String, String> = labels.iter().map(|label| (label.clone(), v.text(label))).filter(|(_, name)| !name.is_empty()).collect();
                 if names.is_empty() {
                     return Err("Enter a name.".into());
                 }
@@ -477,9 +473,6 @@ impl View {
             .build(cx)
     }
 }
-
-/// The keys of the speakers' fields: a transcript with more of them names the first ones here.
-const SPEAKERS: [&str; 8] = ["s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7"];
 
 /// A transcript's own words, without the lines about it at its top.
 fn head_and_text(transcript: &str) -> (&str, &str) {

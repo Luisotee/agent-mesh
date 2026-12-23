@@ -55,7 +55,7 @@ fn can(state: &HostState, what: &str) -> bool {
 fn is_here(host: &Host) -> bool {
     let info = host.info();
     let name = info.target.rsplit_once(':').map_or(info.target.as_str(), |(name, _)| name).trim_matches(['[', ']']);
-    info.here || info.kind == HostKind::StateDir || name == "localhost" || name == "::1" || name.starts_with("127.")
+    info.here || info.kind == HostKind::StateDir || name.eq_ignore_ascii_case("localhost") || name.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback())
 }
 
 fn runs(t: &TailnetStatusResponse) -> bool {
@@ -193,7 +193,9 @@ impl View {
     fn pick(&mut self, id: &str, cx: &mut Context<Self>) {
         self.open = Some(id.to_owned());
         self.seen = None;
-        (self.devices, self.tailnet, self.no_tailnet) = (Load::default(), Load::default(), false);
+        self.devices.clear();
+        self.tailnet.clear();
+        self.no_tailnet = false;
         // The other screens are of this host too from now on.
         let _ = self.ctx.shell.update(cx, |shell, cx| shell.pick_host(id, cx));
         self.look(cx);
@@ -578,6 +580,7 @@ impl Render for View {
                 .w_full()
                 .child(
                     kit::entry(SharedString::from(format!("host-{id}")), IconName::Server, &h.info().name, h.id() == host.id(), cx)
+                        .pr(px(22.))
                         .accessibility_label(SharedString::from(format!("{}, {words}", h.info().name)))
                         .on_click(cx.listener(move |this, _, _, cx| this.pick(&id, cx))),
                 )

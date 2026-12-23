@@ -31,6 +31,8 @@ pub struct Editor {
     /// The host's text changed while this one was being edited.
     newer: bool,
     busy: bool,
+    /// The newest question or save: what an older one answers is out of date.
+    turn: u64,
     _typing: Subscription,
 }
 
@@ -54,7 +56,7 @@ impl Editor {
             if this.changed(cx) { store.store().set(&key, &this.text.read(cx).value().to_string()) } else { store.store().remove(&key) }
         })
         .detach();
-        let mut this = Self { ctx: ctx.clone(), scope: scope.into(), name: name.into(), saved: Load::default(), text, newer: false, busy: false, _typing: typing };
+        let mut this = Self { ctx: ctx.clone(), scope: scope.into(), name: name.into(), saved: Load::default(), text, newer: false, busy: false, turn: 0, _typing: typing };
         this.load(window, cx);
         this
     }
@@ -65,10 +67,15 @@ impl Editor {
 
     pub fn load(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(host) = self.ctx.host.clone() else { return };
+        self.turn += 1;
+        let turn = self.turn;
         let call = host.api().guidance_log(GuidanceLogRequest { scope: self.scope.clone(), limit: 1, ..Default::default() });
         cx.spawn_in(window, async move |this, cx| {
             let answer = call.await;
             let _ = this.update_in(cx, |this, window, cx| {
+                if this.turn != turn {
+                    return;
+                }
                 match answer {
                     Ok(log) => {
                         let body = log.versions.into_iter().next().map(|v| v.body).unwrap_or_default();
@@ -104,7 +111,10 @@ impl Editor {
             let _ = this.update_in(cx, |this, window, cx| {
                 this.busy = false;
                 match answer {
-                    Ok(_) => (this.saved.value, this.newer) = (Some(body), false),
+                    Ok(_) => {
+                        this.turn += 1;
+                        (this.saved.value, this.newer) = (Some(body), false);
+                    }
                     Err(e) => window.push_notification(kit::said(&e.message), cx),
                 }
                 cx.notify();
