@@ -613,18 +613,18 @@ fn note(stage: Option<Stage>, a: &Agent, f: &Facts<'_>) -> String {
     let or = |s: String, other: &str| if s.is_empty() { other.to_owned() } else { s };
     match stage {
         Some(Stage::NeedsYou) => match (f.prompt, f.ask.map(Waiting::kind)) {
-            (Some(p), _) => or(first(&p.summary), "a prompt to answer"),
-            (None, Some(WaitingKind::Plan)) => "plan waiting for approval".into(),
-            (None, Some(WaitingKind::Question)) => "question waiting".into(),
+            (Some(p), _) => or(first(&p.summary), "prompt to answer"),
+            (None, Some(WaitingKind::Plan)) => "plan to approve".into(),
+            (None, Some(WaitingKind::Question)) => "question for you".into(),
             // A request the host holds for the user, not a prompt on the agent's screen.
             (None, Some(WaitingKind::Input)) if a.state() != AgentState::NeedsInput => first(f.ask.map_or("", |w| &w.detail)),
-            (None, None) if f.wait.is_some_and(|w| w.kind() == AgentWaitKind::Dialog) => "at a dialog in its terminal".into(),
-            _ => or(a.state_detail.clone(), "stopped at a prompt"),
+            (None, None) if f.wait.is_some_and(|w| w.kind() == AgentWaitKind::Dialog) => "dialog in terminal".into(),
+            _ => or(a.state_detail.clone(), "at a prompt"),
         },
-        Some(Stage::Failed) => f.report.map_or_else(|| "its last turn ended in an error".into(), |r| first(&r.body)),
+        Some(Stage::Failed) => f.report.map_or_else(|| "ended in an error".into(), |r| first(&r.body)),
         Some(Stage::Done) => "reported done".into(),
         Some(Stage::Review) => match f.helpers.as_slice() {
-            [one] => or(one.about.clone(), "a reviewer is working"),
+            [one] => or(one.about.clone(), "reviewer working"),
             more => format!("{} reviewers working", more.len()),
         },
         Some(Stage::Checks) => or(first(f.wait.map_or("", |w| &w.detail)), "checks pending"),

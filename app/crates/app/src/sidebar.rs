@@ -1,7 +1,9 @@
 //! The pane beside the rail: the open project's leads with their agents under them.
 
 use agent_mesh_client::proto::{AgentWaitKind, PermissionKind};
+use agent_mesh_client::words::{short_time, wait_until};
 use std::sync::Arc;
+use std::time::UNIX_EPOCH;
 
 use agent_mesh_client::lists::{Lead, Worker};
 use agent_mesh_client::proto::Agent;
@@ -20,6 +22,11 @@ pub const WIDTH: f32 = 304.;
 
 fn heading(text: impl Into<SharedString>, color: Hsla) -> Div {
     div().px(px(10.)).text_size(px(26.)).line_height(px(29.)).font_weight(FontWeight(750.)).text_color(color).overflow_hidden().text_ellipsis().whitespace_nowrap().child(text.into())
+}
+
+/// A title: two lines before it is cut.
+fn title_line(text: impl Into<SharedString>, size: f32, color: Hsla) -> Div {
+    div().w_full().line_clamp(2).text_ellipsis().line_height(relative(1.25)).text_size(px(size)).font_weight(FontWeight(650.)).text_color(color).child(text.into())
 }
 
 fn line(text: impl Into<SharedString>, size: f32, weight: f32, color: Hsla) -> Div {
@@ -142,6 +149,7 @@ impl Shell {
         let words: &[&str] = if matches!(badge, Badge::Need | Badge::Idle) { &[status_words] } else { &[note, &lead.run.headline, status_words] };
         // A prompt the host holds says what is asked, better than the agent's state does.
         let asked = agent.and_then(|a| self.state().permissions.iter().find(|p| p.agent_id == a.id && p.for_user));
+        let until = agent.and_then(|a| self.state().agent_waits.get(&a.id)).and_then(|w| wait_until(w)).filter(|_| badge == Badge::Later);
         let now = match asked {
             Some(p) => match p.kind() {
                 PermissionKind::Question => p.questions.first().map_or_else(|| "Asks you".to_owned(), |q| format!("Asks: {}", q.question)),
@@ -150,6 +158,7 @@ impl Shell {
                 _ => format!("Wants to use {}", p.tool),
             },
             None if agent.is_some_and(|a| self.state().agent_waits.get(&a.id).is_some_and(|w| w.kind() == AgentWaitKind::Dialog)) => "Answer in its terminal".to_owned(),
+            None if until.is_some() => format!("Continues {}", until.map_or_else(String::new, |at| short_time(at.duration_since(UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0))))),
             None => words.iter().find(|w| !w.is_empty()).map_or_else(String::new, |w| (*w).to_owned()),
         };
         let (now_color, now_weight) = match badge {
@@ -167,6 +176,7 @@ impl Shell {
             .child(
                 parts::plain(SharedString::from(format!("lead-{run}")), 12., selected.then_some(rail.sel), cx)
                     .accessibility_label(SharedString::from(format!("Lead {title}, {now}")))
+                    .tooltip(SharedString::from(format!("{title}\n{now}")))
                     .w_full()
                     .on_click(cx.listener(move |this, _, _, cx| this.open_agent(&open_run, None, cx)))
                     .child(
@@ -178,7 +188,7 @@ impl Shell {
                             .pl(px(13.))
                             .pr(px(8.))
                             .child(Avatar::new(50., look::lead_icon(&run), tone.color, rail.ink).lead(true).badge(badge).working(status.as_ref().is_some_and(|s| s.working)))
-                            .child(v_flex().flex_1().min_w_0().items_start().gap(px(2.)).child(line(title.clone(), 15., 650., rail.fg)).child(line(now, 13.5, now_weight, now_color))),
+                            .child(v_flex().flex_1().min_w_0().items_start().gap(px(2.)).child(title_line(title.clone(), 15., rail.fg)).child(line(now, 13.5, now_weight, now_color))),
                     ),
             )
             .children(team.into_iter().map(|(a, depth)| v_flex().ml(px(26. + 14. * depth as f32)).child(self.render_worker(&run, &a, tone, cx))))
@@ -195,6 +205,7 @@ impl Shell {
         let (run, id) = (run.to_owned(), agent.id.clone());
         parts::plain(SharedString::from(format!("agent-{id}")), 12., selected.then_some(rail.sel), cx)
             .accessibility_label(SharedString::from(format!("{} {name}, {now}", look::role_name(agent))))
+            .tooltip(SharedString::from(format!("{name}\n{now}")))
             .w_full()
             .on_click(cx.listener(move |this, _, _, cx| this.open_agent(&run, Some(&id), cx)))
             .child(
@@ -205,7 +216,7 @@ impl Shell {
                     .py(px(5.))
                     .px(px(8.))
                     .child(Avatar::new(36., look::role_icon(agent), rail.agent, tone.color).badge(status.badge).working(status.working))
-                    .child(v_flex().flex_1().min_w_0().items_start().child(line(name.clone(), 14.5, 650., rail.fg)).child(line(now, 13.5, 450., rail.muted))),
+                    .child(v_flex().flex_1().min_w_0().items_start().child(title_line(name.clone(), 14.5, rail.fg)).child(line(now, 13.5, 450., rail.muted))),
             )
             .into_any_element()
     }

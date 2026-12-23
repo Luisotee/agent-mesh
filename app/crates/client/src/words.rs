@@ -40,7 +40,7 @@ pub(crate) fn capitalized(text: &str) -> String {
     chars.next().map_or_else(String::new, |c| c.to_uppercase().chain(chars).collect())
 }
 
-/// One plain sentence for an agent's state. `workers`: how many agents of its run a lead that is idle waits on.
+/// An agent's state in a few words, the detail after them. `workers`: how many agents of its run a lead that is idle waits on.
 pub fn status(a: &Agent, wait: Option<&AgentWait>, workers: usize) -> String {
     let with = |text: &str, detail: &str| if detail.is_empty() { text.to_owned() } else { format!("{text}: {detail}") };
     match (a.state(), wait) {
@@ -49,7 +49,7 @@ pub fn status(a: &Agent, wait: Option<&AgentWait>, workers: usize) -> String {
         (AgentState::Starting, _) => "Starting up".into(),
         (AgentState::Idle, _) if workers > 0 => format!("Waiting on {workers} {}", if workers == 1 { "worker" } else { "workers" }),
         (AgentState::Idle, Some(w)) => wait_sentence(w),
-        (AgentState::Idle, None) => "Idle, waiting for a message".into(),
+        (AgentState::Idle, None) => "Idle".into(),
         (AgentState::Working, _) => "Working".into(),
         (AgentState::NeedsInput, _) if a.needs_input > 1 => with(&format!("Needs you ({})", a.needs_input), &a.state_detail),
         (AgentState::NeedsInput, _) => with("Needs you", &a.state_detail),
@@ -57,13 +57,13 @@ pub fn status(a: &Agent, wait: Option<&AgentWait>, workers: usize) -> String {
             Exit::Stopped => "Stopped".into(),
             Exit::Finished => "Finished".into(),
             Exit::Failed if !matches!(a.state_detail.as_str(), "" | "lost" | "exited") => format!("Exited: {}", a.state_detail),
-            Exit::Failed if a.state_detail == "lost" || a.exit_code < 0 => "Lost: its terminal is gone".into(),
+            Exit::Failed if a.state_detail == "lost" || a.exit_code < 0 => "Terminal lost".into(),
             Exit::Failed => format!("Exited with code {}", a.exit_code),
         },
-        (AgentState::Unknown, _) => "Quiet for a while: state unknown".into(),
-        (AgentState::Retired, _) => "Retired: stopped on purpose, a message wakes it".into(),
-        (AgentState::Limited, _) => format!("{}; switch it to another model to go on", with("Hit a usage limit", &a.state_detail)),
-        (AgentState::Error, _) => with("Its last turn ended in an error", &a.state_detail),
+        (AgentState::Unknown, _) => "State unknown".into(),
+        (AgentState::Retired, _) => "Retired".into(),
+        (AgentState::Limited, _) => with("At a limit", &a.state_detail),
+        (AgentState::Error, _) => with("Ended in an error", &a.state_detail),
         (AgentState::Unspecified, _) => "Unknown".into(),
     }
 }
@@ -71,18 +71,18 @@ pub fn status(a: &Agent, wait: Option<&AgentWait>, workers: usize) -> String {
 /// What an idle agent waits on. A deadline is left to [`wait_until`]: a sentence made once can't say a time in the
 /// user's own zone and stay true.
 pub fn wait_sentence(w: &AgentWait) -> String {
-    let detail = cut(&w.detail, 60);
+    let detail = cut(&w.detail, 200);
     let from = if w.from.is_empty() { "its parent" } else { &w.from };
     match w.kind() {
-        AgentWaitKind::Background if detail.is_empty() => "Waiting on a background job".into(),
-        AgentWaitKind::Background => format!("Waiting on its background job: {detail}"),
+        AgentWaitKind::Background if detail.is_empty() => "Background job".into(),
+        AgentWaitKind::Background => format!("Job: {detail}"),
         AgentWaitKind::Declared if detail.is_empty() => "Waiting".into(),
         AgentWaitKind::Declared => format!("Waiting: {detail}"),
-        AgentWaitKind::Answer => format!("Asked {from}, waiting for the answer"),
-        AgentWaitKind::Reported => format!("Reported to {from}, nothing owed"),
-        AgentWaitKind::Dialog => "Stopped at a dialog in its terminal".into(),
-        _ if w.from.is_empty() || w.from == "user" => "Idle, waiting for you".into(),
-        _ => format!("Idle, waiting for a task from {}", w.from),
+        AgentWaitKind::Answer => format!("Asked {from}"),
+        AgentWaitKind::Reported => format!("Reported to {from}"),
+        AgentWaitKind::Dialog => "Dialog in terminal".into(),
+        _ if w.from.is_empty() || w.from == "user" => "Idle".into(),
+        _ => format!("Waiting for {from}"),
     }
 }
 
