@@ -190,6 +190,9 @@ impl View {
         let used = kit::ago(s.last_used_at, &self.ctx);
         let used = if used.is_empty() { String::new() } else { format!("Used {used}{}", if s.last_used_by.is_empty() { String::new() } else { format!(" by {}", s.last_used_by) }) };
         let mut row = Row::new(IconName::KeyRound, s.name.clone(), cx).line(s.about.clone()).line(s.allow.join(", ")).line(used).chip(kit::chip(kind, cx));
+        if s.ssh_host.is_empty() && s.allow.is_empty() {
+            row = row.chip(kit::tinted("No access yet", rail.needtx, cx));
+        }
         if !s.ssh_host.is_empty() {
             row = row.chip(kit::chip(s.ssh_host.clone(), cx));
             if !s.ssh_confirmed {

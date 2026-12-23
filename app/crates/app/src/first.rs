@@ -250,7 +250,7 @@ impl Shell {
                                 .rounded(px(14.))
                                 .bg(rail.needbg)
                                 .child(parts::icon(IconName::TriangleAlert, 18.).text_color(rail.need))
-                                .child(div().flex_1().min_w_0().child(self.local.error.clone())),
+                                .child(div().flex_1().min_w_0().child(kit::said(&self.local.error))),
                         )
                     })
                     .when(!self.client.is_fixed(), |el| el.child(kit::section("On this computer", None, Some(again.into_any_element()), rows, cx)))
@@ -259,8 +259,11 @@ impl Shell {
             .into_any_element()
     }
 
-    /// The bar above a host that does not answer.
+    /// The bar above a host that does not answer; a screen says it itself.
     pub(crate) fn render_unreachable(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if let Page::Screen(_) = self.nav.page {
+            return None;
+        }
         let rail = Rail::of(cx);
         let host = self.slot()?.host.clone();
         let error = match &self.state().connection {

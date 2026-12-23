@@ -355,7 +355,12 @@ impl View {
             return row.line(format!("{} of {} parts", r.transcribed, r.segments)).chip(kit::chip("Transcribing", cx)).action(Spinner::new().small()).build(cx);
         }
         row = if failed {
-            row.wrong(if r.error.is_empty() { "Failed".to_owned() } else { r.error.clone() })
+            // What to do about it before why.
+            match r.error.split_once("\nnext: ") {
+                Some((why, next)) => row.wrong(next.to_owned()).wrong(why.to_owned()),
+                None if r.error.is_empty() => row.wrong("Failed"),
+                None => row.wrong(r.error.clone()),
+            }
         } else {
             row.line(format!("Stopped after {} part{}", r.segments, if r.segments == 1 { "" } else { "s" }))
         };
@@ -449,7 +454,9 @@ impl View {
             place => place.to_owned(),
         };
         let (h, rec) = (host.clone(), r.clone());
-        let transcript = kit::button(("transcript", i), "Transcript", None, cx).on_click(move |_, window, cx| Self::transcript(&h, &rec, window, cx));
+        let transcript = kit::button(("transcript", i), "Transcript", None, cx)
+            .accessibility_label(SharedString::from(format!("Transcript of {}", r.title)))
+            .on_click(move |_, window, cx| Self::transcript(&h, &rec, window, cx));
         let (shell, h, agent) = (self.ctx.shell.clone(), host.clone(), r.agent_id.clone());
         let open = kit::button(("open", i), "Open", None, cx).accessibility_label(SharedString::from(format!("Open {}", r.title))).on_click(move |_, _, cx| Self::open_agent(&shell, &h, &agent, cx));
         let (me, on, rec) = (cx.weak_entity(), host.clone(), r.clone());

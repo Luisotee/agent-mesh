@@ -17,6 +17,7 @@ use gpui_kit::component::searchable_list::SearchableListItem;
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::skeleton::Skeleton;
 use gpui_kit::component::switch::Switch;
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{Disableable as _, IndexPath, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -57,7 +58,7 @@ pub fn read<V: 'static, T: 'static>(view: &mut V, field: fn(&mut V) -> &mut Load
             }
             match answer {
                 Ok(value) => (load.value, load.error) = (Some(value), String::new()),
-                Err(e) => load.error = e.message,
+                Err(e) => load.error = said(&e.message),
             }
             cx.notify();
         });
@@ -98,13 +99,19 @@ pub fn every<V: 'static>(window: &mut Window, cx: &mut Context<V>, pause: fn(&V)
     .detach();
 }
 
+/// An error as a sentence of its own: the client and the hosts write them to go after a colon.
+pub fn said(message: &str) -> String {
+    let mut rest = message.chars();
+    rest.next().map(|first| first.to_uppercase().chain(rest).collect()).unwrap_or_default()
+}
+
 /// Runs a change; a refusal shows as a notification.
 pub fn act<V: 'static, T: 'static>(call: impl Future<Output = Answer<T>> + 'static, window: &mut Window, cx: &mut Context<V>, then: impl FnOnce(&mut V, T, &mut Window, &mut Context<V>) + 'static) {
     cx.spawn_in(window, async move |this, cx| {
         let answer = call.await;
         let _ = this.update_in(cx, |view, window, cx| match answer {
             Ok(value) => then(view, value, window, cx),
-            Err(e) => window.push_notification(e.message, cx),
+            Err(e) => window.push_notification(said(&e.message), cx),
         });
     })
     .detach();
@@ -117,7 +124,7 @@ pub fn go<T: 'static>(call: impl Future<Output = Answer<T>> + 'static, window: &
             let answer = call.await;
             let _ = cx.update(|window, cx| match answer {
                 Ok(value) => then(value, window, cx),
-                Err(e) => window.push_notification(e.message, cx),
+                Err(e) => window.push_notification(said(&e.message), cx),
             });
         })
         .detach();
@@ -376,16 +383,19 @@ impl Row {
                     .child(
                         v_flex()
                             .flex_grow(1.)
-                            .flex_basis(px(if self.actions.is_empty() { 0. } else { 220. }))
+                            .flex_basis(px(if self.actions.is_empty() { 0. } else { 160. }))
                             .min_w_0()
                             .gap(px(3.))
                             .child(h_flex().w_full().flex_wrap().items_center().gap(px(7.)).child(div().min_w_0().truncate().font_weight(FontWeight(620.)).child(self.name)).children(self.chips))
-                            .children(
-                                self.lines
-                                    .into_iter()
-                                    .filter(|(text, _)| !text.is_empty())
-                                    .map(|(text, wrong)| div().text_size(px(14.)).line_height(px(19.)).text_color(if wrong { rail.needtx } else { rail.muted }).child(text)),
-                            ),
+                            .children(self.lines.into_iter().filter(|(text, _)| !text.is_empty()).enumerate().map(|(i, (text, wrong))| {
+                                let line = div().id(("line", i)).text_size(px(14.)).line_height(px(19.));
+                                if !wrong {
+                                    return line.text_color(rail.muted).child(text);
+                                }
+                                // A service's whole answer can be long: the rest is under the pointer.
+                                let whole = text.clone();
+                                line.text_color(rail.needtx).line_clamp(3).tooltip(move |window, cx| Tooltip::new(whole.clone()).build(window, cx)).child(text)
+                            })),
                     )
                     .child(h_flex().flex_none().ml_auto().items_center().gap(px(6.)).children(self.actions)),
             )
@@ -427,6 +437,9 @@ pub fn detail_head(name: &str, actions: impl IntoIterator<Item = AnyElement>) ->
         .into_any_element()
 }
 
+/// The value of a fact nobody has said yet.
+pub const UNSET: &str = "Not set";
+
 /// One fact on a line: its name, and the value with a way to copy it.
 pub fn fact(name: &'static str, value: impl Into<SharedString>, cx: &App) -> AnyElement {
     let (rail, value) = (Rail::of(cx), value.into());
@@ -440,7 +453,7 @@ pub fn fact(name: &'static str, value: impl Into<SharedString>, cx: &App) -> Any
         .py(px(6.))
         .child(div().w(px(130.)).flex_none().text_color(rail.muted).child(name))
         .child(div().flex_1().min_w_0().child(value.clone()))
-        .child(Clipboard::new(SharedString::from(format!("copy-{name}"))).value(value))
+        .when(value.as_ref() != UNSET, |el| el.child(Clipboard::new(SharedString::from(format!("copy-{name}"))).value(value)))
         .into_any_element()
 }
 
@@ -671,7 +684,7 @@ pub fn open_form<T: 'static>(form: FormSpec, window: &mut Window, cx: &mut App, 
                         // The form is still being changed here, and `done` may open the next one.
                         window.defer(cx, move |window, cx| done(answer, window, cx));
                     }
-                    Err(e) => form.error = e.message,
+                    Err(e) => form.error = said(&e.message),
                 }
                 cx.notify();
             });
