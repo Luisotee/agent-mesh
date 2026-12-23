@@ -79,6 +79,10 @@ impl StoredHost {
             At::StateDir { path } => Endpoint::StateDir(path.clone()),
             At::Tcp { address, token } => {
                 let a = crate::link::host_port(address).ok_or_else(|| Error::refused("the saved address of this host isn't host:port"))?;
+                // Nothing encrypts this way in, so the token may not leave the machine.
+                if a.host != "localhost" && !a.host.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback()) {
+                    return Err(Error::refused("this host's address isn't on this machine: pair it instead"));
+                }
                 Endpoint::Tcp { host: a.host, port: a.port, token: token.clone() }
             }
             At::Paired { token, route, .. } => Endpoint::Paired { dialer: Dialer::new(route.clone())?, token: token.clone() },

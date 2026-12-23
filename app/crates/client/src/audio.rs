@@ -229,8 +229,8 @@ mod source {
             _ => Error::internal(format!("the recorder can't be run: {e}")),
         };
         let (mut child, mut out) = run(from).map_err(failed)?;
-        // One that can't open its device ends at once.
-        if timeout(Duration::from_millis(700), child.wait()).await.is_ok() {
+        // One that can't open its device ends at once; the first sample is only waited for.
+        if matches!(timeout(Duration::from_millis(700), out.read_i16_le()).await, Ok(Err(_))) {
             return Err(Error::refused(match from {
                 Source::Microphone => "No microphone was found, or it can't be opened.",
                 Source::Machine => "This computer's output can't be recorded.",

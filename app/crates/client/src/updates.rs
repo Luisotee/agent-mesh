@@ -43,8 +43,10 @@ impl SelfUpdate {
             let exe = std::env::current_exe().ok()?;
             return exe.with_file_name(UNINSTALLER).is_file().then_some(Self::Installer);
         }
-        let image = PathBuf::from(std::env::var_os("APPIMAGE")?);
-        (cfg!(target_os = "linux") && image.is_file()).then_some(Self::AppImage(image))
+        // A program started from another AppImage has that one's variables: this one must run from the mounted image.
+        let (image, mounted) = (PathBuf::from(std::env::var_os("APPIMAGE")?), PathBuf::from(std::env::var_os("APPDIR")?));
+        let ours = std::env::current_exe().is_ok_and(|exe| exe.starts_with(mounted));
+        (cfg!(target_os = "linux") && ours && image.is_file()).then_some(Self::AppImage(image))
     }
 
     /// The release's file for this machine, as `SHA256SUMS` lists it.
