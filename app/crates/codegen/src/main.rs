@@ -21,6 +21,11 @@ const SECRET: &[&str] = &[
     "agentmesh.v1.SetAccountKeyRequest",
     "agentmesh.v1.ConnectConnectorRequest",
     "agentmesh.v1.FinishConnectorRequest",
+    "agentmesh.v1.AddHostRequest",
+    "agentmesh.v1.RegisterPushRequest",
+    "agentmesh.v1.MintLeaseResponse",
+    "agentmesh.v1.HoldLeaseRequest",
+    "agentmesh.v1.CreateGuestRunResponse",
 ];
 
 /// Writes that carry a large file: the host checks their expiry once all of it arrived.
