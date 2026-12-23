@@ -95,7 +95,7 @@ impl Shell {
         let tone = self.tone_of(entry);
         let leads = self.ranked(entry, &entry.leads);
         let key = entry.key.clone();
-        let (menu, me) = (self.project_menu(&key), cx.weak_entity());
+        let (menu, me) = (self.project_menu(entry), cx.weak_entity());
         v_flex()
             .size_full()
             .min_h_0()
@@ -275,7 +275,7 @@ impl Shell {
             .map(|e| {
                 let key = e.key.clone();
                 let name = SharedString::from(e.name.to_owned());
-                let (menu, me) = (self.project_menu(&e.key), me.clone());
+                let (menu, me) = (self.project_menu(e), me.clone());
                 let color = if e.is_quiet() { crate::theme::quiet_tone().color } else { self.tone_of(e).color };
                 let row = parts::plain(SharedString::from(format!("all-{key}")), 10., None, cx)
                     .accessibility_label(name.clone())

@@ -73,7 +73,7 @@ impl Shell {
                 };
                 let key = e.key.clone();
                 let name = SharedString::from(e.name.to_owned());
-                let (menu, me) = (self.project_menu(&e.key), me.clone());
+                let (menu, me) = (self.project_menu(e), me.clone());
                 let tile = parts::plain(SharedString::from(format!("rail-{}", e.key)), 18., on.then_some(tone.tint), cx)
                     .accessibility_label(name.clone())
                     .tooltip(name.clone())

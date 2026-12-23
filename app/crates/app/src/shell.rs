@@ -25,7 +25,7 @@ use crate::more::More;
 use crate::pages::{Ctx, Screen};
 use crate::parts;
 use crate::picker::Picker;
-use crate::projects::Prefs;
+use crate::projects;
 use crate::rewind::Suggestion;
 use crate::slash::Slash;
 use crate::terminal_view::TerminalPane;
@@ -115,7 +115,8 @@ pub struct Shell {
     pub(crate) held_lists: Arc<Vec<CliModels>>,
     /// Counts down to the rings standing still while the window is behind another.
     stilling: Option<Task<()>>,
-    pub(crate) prefs: Prefs,
+    /// The projects removed from this device's rail.
+    pub(crate) hidden: Vec<String>,
     /// What the next new agent starts with beyond its first message.
     pub(crate) more: More,
     pub(crate) find: Option<Find>,
@@ -166,7 +167,7 @@ impl Shell {
             recording: cx.new(|cx| crate::pages::RecordingPill::new(&client, cx)),
             stilling: None,
             held_lists: Arc::default(),
-            prefs: Prefs::load(client.store()),
+            hidden: client.store().get(projects::HIDDEN).unwrap_or_default(),
             more: More::default(),
             find: None,
             filter,
