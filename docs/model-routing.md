@@ -37,10 +37,11 @@ The user's rule (2026-12-18): every job goes to the cheapest model good enough f
 - **Held entries.** The CLI choice and the executor's walk skip a model held on every account, so one CLI's weak fallback never comes before another CLI's top model; a review slot (also security and relay) whose `kind:model` entry is held tries that CLI's next entry at least as strong for review before the next CLI.
 - **Not yet:** a measured worth per plan (a `mesh usage --plans` report the user applies), Fable's own half-week cap on Max and Ultra (it costs as the rest of the week), and per-CLI task shapes (one shape understates OpenCode, about 3×).
 
-## Current per-work defaults (shipped order, serial 33)
+## Current per-work defaults (shipped order, serial 40)
 
 The ranked order below is `routing.order` from the feed. Effort comes from the catalog `fit` cell for that model and job (per-size where the cell gives a size map). Five feed decisions apply on top of the catalog:
 
+- Serial 39 (2026-12-23): **Opus plans and builds at `medium`, Sonnet builds and reviews at `medium`; no rating moves** ("Claude 5.6" below). It replaces serial 21 and 22 for those cells; Opus keeps `high` for strong review, build_ui and research.
 - Serial 20 (2026-12-16): Muse Ember 1.1's free Go entry ended (Meta's free window closed 2026-12-15 PT). The Go-route facts entry was dropped and the security-chain fallback names the Console free id; the Console free entry (`opencode/muse-ember-1.1-free`) remains in the catalog and in `routing.order`. Seaglass Alpha left the Console's free models, so `routing.order` dropped it.
 - Serial 21 (2026-12-16, user's decision): **Opus runs at `high`, not `xhigh`, for plan, build, build_ui and research.** xhigh costs about 70% more for about 2 points; it is kept only for a retry after high fails. The catalog's Opus cells reflect this for build/build_ui/research/review (`high`) and for plan per size (`light`/`strong` `high`, `mid` `medium`); lead/lookup/understand are `medium`.
 - Serial 22 (2026-12-16, user's rule: token efficiency first, "not 2% better PRs for 50% higher pricing"): **no catalog cell above `high`**, except Fable review at `max`. Every other `xhigh`/`max` cell is now `high` ("Effort rules" below has the per-model table).
@@ -55,22 +56,45 @@ The ranked order below is `routing.order` from the feed. Effort comes from the c
 | Work | Order (first → fallback) | Effort note |
 |---|---|---|
 | lead | opus → neon → sonnet | opus medium, neon high, sonnet high |
-| plan (mid) | neon → opus → sonnet | neon medium; opus medium (serial 21); sonnet high |
-| plan (strong) | opus → neon → fable | opus high (serial 21); neon high; fable high |
+| plan (mid) | neon → opus → sonnet | neon medium; opus medium; sonnet high |
+| plan (strong) | opus → neon → fable | opus medium (serial 39); neon high; fable high |
 | build (light) | muse-ember-1.1-free → muse-ember-1.1-go → deepseek-v4.1-flash-free → hy4-flash-free → hy4-flash-go → iceman → big-pickle | free-first; catalog cell effort per model |
 | build (mid) | muse-ember-1.1-free → muse-ember-1.1-go → deepseek-v4.1-flash-free → deepseek-v4.1-flash → helium → hydrogen → iceman | free-first, then paid Muse Ember and DeepSeek Flash, then Helium and Hydrogen |
-| build (strong) | opus → neon → fable | opus high (serial 21) |
+| build (strong) | opus → neon → fable | opus medium (serial 39) |
 | build_ui (mid) | deepseek-v4.1-flash-free → helium → hydrogen → sonnet → iceman | free-first; `models.prefer` breaks exact ties toward anthropic |
 | build_ui (strong) | opus → sonnet → neon | opus high (serial 21); sonnet high (serial 22) |
 | review (light) | muse-ember-1.1-free → muse-ember-1.1-go → deepseek-v4.1-flash-free → hy4-flash-free → hy4-flash-go → helium → hydrogen → iceman | free-first |
 | review (mid) | deepseek-v4.1-flash-free → neon → sonnet → iceman | free-first |
-| review (strong) | neon → opus → carbon | neon/opus high |
+| review (strong) | neon → opus → carbon | neon/opus high; sonnet medium (serial 39) |
 | research (mid) | helium → hydrogen → deepseek-v4.1-flash → sonnet | helium/hydrogen/deepseek per catalog |
 | research (strong) | neon → opus → carbon | opus high (serial 21) |
 | lookup | iceman → mimo-v2.6-flash-free → hy4-flash-free → hy4-flash-go → deepseek-v4.1-flash-free → helium → hydrogen | free-first; routing.order from serial 23; narrow-first (serial 24) ranks fitting narrow models first |
 | understand (mid) | iceman → hy4-flash-free → hy4-flash-go → deepseek-v4.1-flash-free → helium → hydrogen | free-first; routing.order from serial 23; narrow-first (serial 24) ranks fitting narrow models first |
 
 This table is `routing.order`, not the complete ranked result: since serial 31 cost ranks before it ("Cost"), and from serial 24 to 30 breadth (`routing.narrow_first`) did, so a narrower fitting model not in a row can come ahead of its listed models (for example GPT-6.2 Sol before the breadth-24 models on plan, strong build and strong research, and on strong review Sol as another family then Sonnet before them). For the exact, current numbers, read `chains.json` and run `mesh route --job <kind>`.
+
+## Claude 5.6 (serial 39)
+
+As of: 2026-12-23. Opus 5.6 and Sonnet 5.6 came out on 2026-12-21 at the 5.5 prices. The claim checked: "Sonnet 5.6 is as good as Opus 5.5". On building it holds; it does not make Sonnet the model for large builds, because Opus moved too.
+
+FrontierCode 2.0 score and cost a task, per effort (Anthropic's launch page; the same model order on Artificial Analysis' index):
+
+| Model | low | medium | high | xhigh | max |
+|---|---|---|---|---|---|
+| Opus 5.6 | 56.2%, $1.28 | 56.0%, $1.35 | 55.7%, $1.82 | 57.6%, $3.12 | 56.0%, $12.68 |
+| Sonnet 5.6 | 42.1%, $0.48 | 46.6%, $0.59 | 49.5%, $0.96 | 52.1%, $1.61 | 52.0%, $3.79 |
+| Opus 5.5 | 14.8%, $0.75 | 31.4%, $1.70 | 36.3%, $2.42 | 44.7%, $5.18 | 47.3%, $12.87 |
+| Sonnet 5.5 | 9.7%, $0.28 | 15.0%, $0.37 | 22.9%, $0.78 | 36.5%, $2.31 | 42.2%, $14.51 |
+
+- **Opus plan and build: `high` → `medium`.** The score is flat from low to high, and medium costs a quarter less than high.
+- **Sonnet build: stays `mid`, at `medium`** (`high` only where a strong job falls to it). Opus 5.6 at low scores above Sonnet 5.6 at xhigh and costs less a task. The ranking goes by list price, so a strong rating would send every large build to Sonnet. This mesh's own record of Sonnet 5.5 on strong builds was worse than its peers' (2.32 blocking findings a PR against 1.15). Look again when `mesh ratings` has enough of Sonnet 5.6's builds.
+- **Review: Sonnet at `medium`, Opus at `medium` for light and mid, `high` for strong.** In [CodeRabbit's test](https://www.coderabbit.ai/blog/claude-opus-sonnet-5-6-code-review) (2026-12-21) Sonnet 5.6 finds 70% of the known issues from low to high, Opus 5.6 73 to 76% (5.5 at high: 55% and 63%); Opus finds more of the critical bugs at high (85% against 81% at medium). Both leave more comments, with a precision of 38% against 55%, so more findings need judging.
+- **Antigravity still has the 5.5 versions** (`agy models`, 2026-12-23), and effort is set per model, not per CLI: its Sonnet counts one level lower for build and review until 5.6 is there; its Opus already did for all but review.
+- **Understand and lookup (serial 40):** Sonnet explains code at `medium` (Artificial Analysis' SWE-Atlas-QnA in Claude Code: 51.3% at medium, 51.6% at high), Opus looks up at `low`. A deep-research report asked to rate Sonnet `mid` on `understand`, because its best (55.6%) is below 5.5's at max (64.2%); at medium it is better than 5.5 (42.5%), so it stays `strong`.
+- **Held for lack of evidence:** build_ui (better on Vibe Code Bench, worse on Vals' SWE-bench Multimodal), lead (no long real sessions yet), research (up on knowledge tests, down on AA-Briefcase).
+- **Safeguards:** a request the new classifiers stop is answered by an older Claude model, with a notice in Claude Code. Cryptography, some security work and accelerator kernels are the likely cases, so a security review by Opus 5.6 may in part be an older model's.
+
+Sources: [Anthropic](https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6), [Artificial Analysis](https://artificialanalysis.ai/articles/claude-opus-5-6-and-sonnet-5-6), [effort guidance](https://platform.claude.com/docs/en/build-with-claude/effort).
 
 ## Judge kinds (shipped, serial 27)
 

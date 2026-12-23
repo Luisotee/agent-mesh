@@ -173,6 +173,16 @@ func (d *Daemon) markCourierPrompt(ctx context.Context, agentID, file string) {
 	}
 }
 
+// markCourierChat stores the chat a courier took over (or follows up in), so a later follow-up finds it.
+func (d *Daemon) markCourierChat(ctx context.Context, agentID, chat string) {
+	ctx = context.WithoutCancel(ctx)
+	if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+		return tx.PutMeta(courierChatKey(agentID), chat)
+	}); err != nil {
+		d.log.Warn("storing a courier's chat", "agent", agentID, "error", err)
+	}
+}
+
 // courierSubmitKey is the meta key of the private folder holding the prompt copy the app's file sandbox reads.
 func courierSubmitKey(agentID string) string { return "courierSubmit:" + agentID }
 
@@ -501,6 +511,11 @@ func (d *Daemon) browseHeirChain(r store.Reader, pred *v1.Agent, all []*v1.Agent
 func (d *Daemon) sweepBrowseTabs(ctx context.Context) {
 	if all, err := d.store.Read(ctx).ListAgents(""); err == nil {
 		for _, a := range all {
+			// A courier at its usage limit on a follow-up waits and resumes in its own conversation: its
+			// private prompt copy (with the turn record) stays until it does.
+			if isCourier(a) && courierAtLimit(a) && courierIsFollowup(d.store.Read(ctx), a) {
+				continue
+			}
 			if !hasProcess(a) {
 				d.removeCourierSubmit(ctx, a.Id)
 			}

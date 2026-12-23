@@ -665,14 +665,19 @@ message RunRenamed {
 }
 
 // A permission prompt of an agent's CLI was held for its parent, or ended. The list of pending prompts is in the
-// daemon's memory only (`ListPermissions`); this event tells an app to list it again, and carries no prompt text.
+// daemon's memory only (`ListPermissions`); this event tells an app to list it again, and carries no prompt text (but for a refused one, which is in no list).
 message PermissionChanged {
   // The prompt's id, as `ListPermissions` gives it.
   string id = 1;
   string agent_name = 2;
   // "asked" (held for the parent), "allowed" or "denied" (the parent or a device answered), "ended" (answered at the
-  // agent's terminal, ran out, or the agent went on).
+  // agent's terminal, ran out, or the agent went on), "refused" (never held: the daemon refused it at once, the agent
+  // running with `skip_permissions` on; `ListPermissions` never lists it).
   string state = 3;
+  // What was refused, only for "refused": the tool, and its command (the removals in it first, when it has any) or path, cut short, with
+  // the usual places of a credential masked.
+  string tool = 4;
+  string summary = 5;
 }
 
 // What the daemon decided is worth telling the user, once, by the rules in `internal/daemon/notify.go`: the apps' notifications,

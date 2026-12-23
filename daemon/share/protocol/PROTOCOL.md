@@ -15,6 +15,8 @@ mesh dir           # run folder: plans/, reports/, tasks/ go here
 
 A `📬 [mesh]` line is a **doorbell**: handed to you at idle (Claude Code: cross-session message; other CLIs: typed), never into work or the user's typing. It shows only the sender and type, plus a `(ref abc123)` daemon marker (ignore); the message is in your mailbox, and an unacted doorbell repeats, so a repeat is not new.
 
+While you are working, one such line may instead reach you inside your current work — in a tool result, or joined to the turn — saying an `answer`, `task`, `question`, `plan` or `failed` (or a `done` from a read-only helper you started, or the daemon's answers/permission digest) is waiting in your inbox: sender and type only, never the body. Nothing was stopped. `mesh inbox` reads it when your current step allows, then carry on; it marks nothing read, and mail still unread rings at idle as before. Other mail (an `info` among it) waits for idle.
+
 ```bash
 mesh inbox         # unread mail (header, then body), marks read; --format json for whole
 ```
@@ -31,7 +33,7 @@ mesh send parent --type done     --body @"$(mesh dir)/reports/<your-name>.md"
 
 A `done` with a PR holds its link or names it `--pr <number>` (repeatable). Name the task: `--re <id>` from the `mesh inbox` header (`── task from … (m3r6…) ──`); the daemon stamps the current task anyway, but `--re` refuses a report for an older task, after a `done`, or a second `failed`.
 
-`@file` reads from a file (`@-` stdin, `@@` literal `@`). Types: `task`, `plan`, `question`, `answer`, `done`, `failed`, `info`, `wait`, `notify`. `notify` (`mesh send user --type notify`) is the one type any agent, a worker included, sends the user directly: one-way, toasts at once, asks and waits for nothing. A worker's `question`, `plan` or `info` to the user still goes through its lead. A `plan`'s reply is an `answer`; while planning, only a plan sent since your last task/answer can be approved, so resend it after any non-`approved` answer, even unchanged. Anything over a few lines goes in a file under `$(mesh dir)/reports/` (or `plans/`). **Never write mesh files inside the repo.** Stored on send; delivery is the daemon's. Never type into another terminal (no mailbox; lands in a draft).
+`@file` reads from a file (`@-` stdin, `@@` literal `@`). Types: `task`, `plan`, `question`, `answer`, `done`, `failed`, `info`, `wait`, `notify`. What must reach a busy agent mid-work goes as an `answer`, `task` or `question` (the busy line above); an `info` waits for its idle. `notify` (`mesh send user --type notify`) is the one type any agent, a worker included, sends the user directly: one-way, toasts at once, asks and waits for nothing. A worker's `question`, `plan` or `info` to the user still goes through its lead. A `plan`'s reply is an `answer`; while planning, only a plan sent since your last task/answer can be approved, so resend it after any non-`approved` answer, even unchanged. Anything over a few lines goes in a file under `$(mesh dir)/reports/` (or `plans/`). **Never write mesh files inside the repo.** Stored on send; delivery is the daemon's. Never type into another terminal (no mailbox; lands in a draft).
 
 A handed-over plan's **executor**/**planner** (`mesh approve --kind`) message each other (`mesh send planner --type question` / `executor --type answer`); reports to parent, planner read-only.
 
@@ -68,7 +70,7 @@ Same opt-in, redaction, limits and no-retry. Mesh lacks a command, or does one b
 
 **Killing:** kill only a process you started, by its PID (`$!`, a pidfile, its process group; children by `pgrep -P <pid>`). Never `pkill`, `killall`, `kill $(pgrep …)` or `pgrep … | xargs kill`: patterns match other agents' processes on this shared host, and the mesh refuses them.
 
-**Permission prompt (Claude Code):** your parent is told and answers (`allow`, or `deny` with a reason: do what it says, or `question` it). Wait; don't retry the call; nobody answering in time leaves it on your terminal for the person there. Never answer it yourself.
+**Permission prompt:** with prompts off (the default), a call your CLI still wants a person for is refused at once, not held: the refusal says how to send it safely, once; stopped again, go on without it and say so in your report. With prompts on, your parent is told and answers (`allow`, or `deny` with a reason: do what it says, or `question` it). Wait; don't retry the call; nobody answering in time leaves it on your terminal for the person there. Never answer it yourself.
 
 1. **Asking:** plan ambiguous/wrong, or stuck after two honest attempts: send a `question` (what you tried, what you see, the options) and **end your turn**. Don't sleep, poll or guess.
 2. **Finishing:** exactly **one** `done` or `failed` per task, to your parent.

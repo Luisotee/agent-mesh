@@ -521,6 +521,13 @@ func (d *Daemon) askAgent(ctx context.Context, actor *v1.Actor, m *v1.AskRequest
 	if a.ParentId != actor.Id {
 		return nil, denied("%s is not yours to ask: an agent asks its own children", a.Name)
 	}
+	if m.Review == "" && body != "" {
+		// A courier of a site with a deterministic submit script takes a follow-up in its existing chat,
+		// once (webapp_followup.go); any other agent takes the plain question below.
+		if resp, handled, ferr := d.askCourierFollowup(ctx, actor, m, body, a); handled {
+			return resp, ferr
+		}
+	}
 	task := askPrefix + "\n\n" + body
 	if a.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
 		task = researchPrefix + "\n\n" + body

@@ -23,6 +23,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
@@ -30,6 +31,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/client"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
+	"github.com/Luisotee/agent-mesh/daemon/internal/shellmatch"
 	"github.com/Luisotee/agent-mesh/daemon/internal/statedir"
 )
 
@@ -267,13 +269,31 @@ func report(o Options, p statedir.Paths, payload []byte, fired time.Time) error 
 		}
 		return fmt.Errorf("the daemon refused the hook: %w", err)
 	}
-	// Claude adds a SessionStart hook's output to the session; the OpenCode plugin reads a compaction's output and adds
-	// it to the session's next system prompt.
-	if reply != "" && o.Stdout != nil &&
-		(o.Kind == claude.Kind && o.Event == "SessionStart" || o.Kind == opencode.Kind && o.Event == "compacted") {
-		fmt.Fprintln(o.Stdout, reply)
-	}
+	printContext(o, reply)
 	return nil
+}
+
+// printContext prints the daemon's reply context in the shape this CLI's event takes it in: Claude adds a
+// SessionStart hook's plain output to the session, the OpenCode plugin reads a compaction's output and adds it to
+// the session's next system prompt, a PostToolUse hook's `hookSpecificOutput.additionalContext` reaches the model
+// beside the tool result (Claude Code, Codex and Grok Build), and agy's PreInvocation takes only its strict
+// `injectSteps` shape (an unknown key such as `additionalContext` voids the whole output).
+func printContext(o Options, reply string) {
+	if reply == "" || o.Stdout == nil || o.CheckOnly {
+		return
+	}
+	switch {
+	case o.Kind == claude.Kind && o.Event == "SessionStart", o.Kind == opencode.Kind && o.Event == "compacted":
+		fmt.Fprintln(o.Stdout, reply)
+	case (o.Kind == claude.Kind || o.Kind == codex.Kind || o.Kind == cursor.Kind) && o.Event == "PostToolUse":
+		b, _ := json.Marshal(map[string]any{"hookSpecificOutput": map[string]any{
+			"hookEventName": "PostToolUse", "additionalContext": reply}})
+		o.Stdout.Write(append(b, '\n'))
+	case o.Kind == agy.Kind && o.Event == "PreInvocation":
+		b, _ := json.Marshal(map[string]any{"injectSteps": []any{
+			map[string]any{"systemMessage": map[string]any{"systemMessage": reply}}}})
+		o.Stdout.Write(append(b, '\n'))
+	}
 }
 
 // printFallback is what a SessionStart that couldn't reach the daemon prints (Claude: compact, clear, resume): the
@@ -321,12 +341,14 @@ func reportQuick(o Options, p statedir.Paths, payload []byte, fired time.Time) e
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	if _, err := conn.Mesh.ReportHook(ctx, connect.NewRequest(req)); err != nil {
+	res, err := conn.Mesh.ReportHook(ctx, connect.NewRequest(req))
+	if err != nil {
 		if Retryable(err) {
 			return errors.Join(err, spool(p, o.AgentID, req, o.Now()))
 		}
 		return fmt.Errorf("the daemon refused the hook: %w", err)
 	}
+	printContext(o, res.Msg.Context)
 	return nil
 }
 
@@ -608,23 +630,40 @@ func requestPermission(o Options, p statedir.Paths, payload []byte) error {
 		Tool      string          `json:"tool_name"`
 		Input     json.RawMessage `json:"tool_input"`
 		ToolUseID string          `json:"tool_use_id"`
+		Mode      string          `json:"permission_mode"`
 	}
 	if err := json.Unmarshal(payload, &in); err != nil || in.Tool == "" {
 		return nil
 	}
 	req := &v1.RequestPermissionRequest{Tool: in.Tool, Summary: claude.PermissionSummary(in.Input), ToolUseId: in.ToolUseID}
+	skip := os.Getenv(adapter.EnvSkipPermissions) == "1"
 	if in.Tool == claude.ToolAskUserQuestion || in.Tool == claude.ToolExitPlanMode {
 		req.Input = string(in.Input)
+	} else {
+		req.CliGuard = claude.GuardPrompt(in.Mode, skip)
 	}
 	res, err := askDaemon(o, p, req, claude.PermissionTimeout)
-	if err != nil || res == nil {
+	if res == nil && req.CliGuard && skip { // the daemon would check the setting: without it, how the agent was launched says
+		res = refuseUnanswered(claude.Label, req, claude.ShellTools[in.Tool])
+	}
+	if res == nil {
 		return err
 	}
 	answer := claude.PermissionAnswer{Decision: res.Decision, Reason: res.Reason, Answers: res.Answers, Mode: res.Mode}
 	if out := answer.JSON(in.Tool, in.Input); out != nil && o.Stdout != nil {
 		o.Stdout.Write(out)
 	}
-	return nil
+	return err
+}
+
+// refuseUnanswered is the daemon's refusal of a `cli_guard` prompt (daemon, RequestPermission), given here when the daemon
+// can't be reached: an agent whose CLI runs with its prompts off never waits at one for a daemon that is down.
+func refuseUnanswered(cli string, req *v1.RequestPermissionRequest, shell bool) *v1.RequestPermissionResponse {
+	command := ""
+	if shell {
+		command = req.Summary
+	}
+	return &v1.RequestPermissionResponse{Decision: "deny", Reason: adapter.RefuseGuard(cli, req.Tool, command)}
 }
 
 // requestElicitation asks the daemon for the user's answer to an MCP server's `Elicitation` and prints it: `accept`
@@ -758,14 +797,22 @@ func requestOpenCode(o Options, p statedir.Paths, payload []byte) error {
 	} else {
 		var perm struct {
 			Permission string `json:"permission"`
+			Metadata   struct {
+				Required bool `json:"required"`
+			} `json:"metadata"`
 		}
 		if json.Unmarshal(in.Properties, &perm) != nil || perm.Permission == "" {
 			return nil
 		}
 		req.Tool, req.Summary = perm.Permission, opencode.PermissionSummary(in.Properties)
+		// `--auto` answers every request but one marked required (an organisation's policy that always asks).
+		req.CliGuard = perm.Metadata.Required && os.Getenv(adapter.EnvSkipPermissions) == "1"
 	}
 	res, err := askDaemon(o, p, req, opencode.PermissionTimeout)
-	if err != nil || res == nil || (res.Decision != "allow" && res.Decision != "deny") {
+	if res == nil && req.CliGuard {
+		res = refuseUnanswered("OpenCode", req, req.Tool == "bash")
+	}
+	if res == nil || (res.Decision != "allow" && res.Decision != "deny") {
 		return err
 	}
 	out := struct {
@@ -850,7 +897,18 @@ func requestCursorPermission(o Options, p statedir.Paths, payload []byte, fired 
 		// Still report the activity: the pre-PR hook reached DecodeHook, and LastActivity
 		// drives stuck-agent detection. A report failure never blocks the launch's intended allow.
 		_ = reportQuick(o, p, payload, fired)
-		if _, _, relay := cursor.ParsePermission(o.Event, payload); relay {
+		if tool, command, relay := cursor.ParsePermission(o.Event, payload); relay && tool == cursor.ToolBash && shellmatch.OpaqueRedirect(command) {
+			// Grok would hold this one for a person even so (the launch's own file rules make it), in a dialog no hook can
+			// answer: refused before it gets there. The daemon records it, and with the setting off since the launch it asks.
+			req := &v1.RequestPermissionRequest{Tool: tool, Summary: command, CliGuard: true}
+			if res, _ := askDaemon(o, p, req, cursor.PermissionTimeout); res != nil && res.Decision == "allow" {
+				print("allow", "", "")
+			} else if res != nil && res.Reason != "" {
+				print("deny", "Refused through agent-mesh", res.Reason)
+			} else {
+				print("deny", "Refused through agent-mesh", adapter.RefuseRedirect("Grok Build"))
+			}
+		} else if relay {
 			print("allow", "", "")
 		} else {
 			print("defer", "", "")

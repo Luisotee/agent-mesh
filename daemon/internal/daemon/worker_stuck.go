@@ -172,11 +172,27 @@ func (d *Daemon) stuckPass(ctx context.Context) {
 		if d.openOwnAsk(r, a, now) {
 			continue
 		}
-		since := heardSince(r, a)
+		since, events := heardSince(r, a)
+		if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
+			// A prompt the user typed in the lead's own chat is something new to do, on every CLI (its
+			// transcript reader marks user text USER and doorbells MESH): the episode restarts there, so
+			// time spent talking with the user is not work without progress. A daemon line typed into
+			// the turn (`[mesh checkpoint]`, `[mesh stuck]`) starts with `[mesh ` and never counts.
+			if at := d.latestUserPrompt(ctx, a); at.After(since) {
+				since = at
+			}
+		}
 		if edit := lastEdit(ctx, a.Worktree); edit.After(since) { // git, so only once the store says quiet
 			since = edit
 		}
-		quiet := now.Sub(since)
+		wall := now.Sub(since)
+		if (after <= 0 || wall < after) && (pAfter <= 0 || wall < pAfter) {
+			continue // the cheap filter only: the worked time below can only be shorter
+		}
+		// What counts is worked time: the agent's WORKING spans since `since`, summed over its idle gaps.
+		// Time idle between turns (waiting for a schedule, woken long after) is not work without progress.
+		spans := workedSpans(events, a, since, now)
+		quiet := workedTotal(spans)
 		if (after <= 0 || quiet < after) && (pAfter <= 0 || quiet < pAfter) {
 			continue
 		}
@@ -190,12 +206,12 @@ func (d *Daemon) stuckPass(ctx context.Context) {
 		if d.visibleWork(ctx, a) {
 			continue
 		}
-		// The loop window stays stuck_after behind now; progress is counted over the whole quiet stretch.
+		// The loop window starts where the last stuck_after of worked time began (idle gaps inside it do
+		// not push it out, so a loop interrupted by idle time is still caught); progress is counted over
+		// the whole quiet stretch.
 		loopCutoff := since
 		if after > 0 && quiet >= after {
-			if c := now.Add(-after); c.After(loopCutoff) {
-				loopCutoff = c
-			}
+			loopCutoff = workedCutoff(spans, after, since)
 		}
 		w := d.walkCalls(ctx, a, since, loopCutoff, now)
 		// The repeat test fires first, at stuck_after, with no checkpoint.
@@ -233,12 +249,12 @@ func (d *Daemon) stuckPass(ctx context.Context) {
 
 // heardSince is when the store last shows an agent with progress or something new to do: its start, a reopen, a
 // task or answer to it, the daemon's last loop or checkpoint line ([mesh stuck]/[mesh checkpoint]), or a message
-// from it.
-func heardSince(r store.Reader, a *v1.Agent) time.Time {
+// from it. It also returns the run's events it read, for the worked-time spans of workedSpans.
+func heardSince(r store.Reader, a *v1.Agent) (time.Time, []*v1.Event) {
 	since := a.CreatedAt.AsTime()
 	msgs, err := r.RunMessages(a.RunId, "", -1) // -1: no limit
 	if err != nil {
-		return time.Now()
+		return time.Now(), nil
 	}
 	for _, m := range msgs {
 		given := m.ToId == a.Id && !foreignMsg(m) && (m.Type == v1.MessageType_MESSAGE_TYPE_TASK || m.Type == v1.MessageType_MESSAGE_TYPE_ANSWER)
@@ -248,7 +264,11 @@ func heardSince(r store.Reader, a *v1.Agent) time.Time {
 			since = at
 		}
 	}
-	if events, err := r.ListEvents(a.RunId); err == nil {
+	events, err := r.ListEvents(a.RunId)
+	if err != nil {
+		return time.Now(), nil // unreadable events: fail closed (no worked time this pass), never wall time
+	}
+	{
 		for _, e := range events {
 			if e.AgentId != a.Id {
 				continue
@@ -270,7 +290,130 @@ func heardSince(r store.Reader, a *v1.Agent) time.Time {
 			}
 		}
 	}
+	return since, events
+}
+
+// workSpan is one stretch an agent spent WORKING, clipped to the window it was read for.
+type workSpan struct{ start, end time.Time }
+
+// workedSpans sums an agent's WORKING spans after `since` from its AgentStateChanged events (stored for every
+// CLI), as speed.go does for finished tasks. If the agent is WORKING now but its last state event says
+// otherwise, the missed WORKING transition is taken to have happened at that event, so an open span still
+// counts from there and a stuck agent cannot hide behind a missed event.
+func workedSpans(events []*v1.Event, a *v1.Agent, since, now time.Time) []workSpan {
+	var spans []workSpan
+	var open time.Time
+	var lastEvent time.Time
+	clip := func(start, end time.Time) {
+		if start.Before(since) {
+			start = since
+		}
+		if end.After(now) {
+			end = now
+		}
+		if end.After(start) {
+			spans = append(spans, workSpan{start, end})
+		}
+	}
+	for _, e := range events {
+		if e.AgentId != a.Id {
+			continue
+		}
+		ch := e.GetAgentStateChanged()
+		if ch == nil {
+			continue
+		}
+		at := e.GetTime().AsTime()
+		lastEvent = at
+		if ch.To == v1.AgentState_AGENT_STATE_WORKING {
+			if open.IsZero() {
+				open = at
+			}
+		} else if !open.IsZero() {
+			clip(open, at)
+			open = time.Time{}
+		}
+	}
+	switch {
+	case a.State == v1.AgentState_AGENT_STATE_WORKING:
+		if open.IsZero() {
+			// A missed WORKING event: the open span starts at the last state event (or `since` with none).
+			open = lastEvent
+			if open.IsZero() || open.Before(since) {
+				open = since
+			}
+		}
+		clip(open, now)
+	case !open.IsZero():
+		clip(open, lastEvent)
+	}
+	return spans
+}
+
+// workedTotal is the summed length of spans.
+func workedTotal(spans []workSpan) time.Duration {
+	var total time.Duration
+	for _, s := range spans {
+		total += s.end.Sub(s.start)
+	}
+	return total
+}
+
+// workedCutoff is when the last `amount` of worked time began: walk the spans backwards accumulating their
+// length until `amount` is covered; with less worked than that, the window starts at `since`.
+func workedCutoff(spans []workSpan, amount time.Duration, since time.Time) time.Time {
+	left := amount
+	for i := len(spans) - 1; i >= 0; i-- {
+		d := spans[i].end.Sub(spans[i].start)
+		if left > d {
+			left -= d
+			continue
+		}
+		return spans[i].end.Add(-left)
+	}
 	return since
+}
+
+// latestUserPrompt is when the user last typed a prompt in the agent's own chat, from its transcript: the
+// newest USER entry not starting `[mesh `. Doorbell entries are kind MESH on every CLI, so they never count;
+// a daemon line typed into the turn by pushIntoTurn is USER text starting `[mesh `, excluded the same way.
+// Zero when there is none to read.
+func (d *Daemon) latestUserPrompt(ctx context.Context, a *v1.Agent) time.Time {
+	ad, err := d.rt.adapters.Get(a.Kind)
+	if err != nil {
+		return time.Time{}
+	}
+	rctx, cancel := context.WithTimeout(ctx, exitWordsRead)
+	defer cancel()
+	off := int64(-1)
+pages:
+	for page := 0; page < stuckPages; page++ {
+		res, err := ad.ReadTranscript(rctx, connect.NewRequest(&adapterv1.ReadTranscriptRequest{
+			SessionId: a.SessionId, Cwd: d.agentCwd(a), Env: d.agentEnv(a, ""), Offset: off, Backward: true, MaxBytes: stuckPage}))
+		if err != nil {
+			return time.Time{}
+		}
+		es := res.Msg.Entries
+		for i := len(es) - 1; i >= 0; i-- {
+			e := es[i]
+			if e.Kind != v1.TranscriptKind_TRANSCRIPT_KIND_USER {
+				continue
+			}
+			text := strings.TrimSpace(e.Text)
+			if text == "" || strings.HasPrefix(text, "[mesh ") {
+				continue
+			}
+			if e.Time != nil {
+				return e.Time.AsTime()
+			}
+			break pages // no time on the newest user prompt: nothing to restart from
+		}
+		if res.Msg.AtStart || res.Msg.StartOffset <= 0 {
+			break
+		}
+		off = res.Msg.StartOffset
+	}
+	return time.Time{}
 }
 
 // checkpointedAt reports whether the agent's progress at `since` was a checkpoint line: the next window with no
@@ -661,7 +804,7 @@ func (d *Daemon) moveStuck(ctx context.Context, agentID string, loop loopRead, q
 		if loop.why != "" {
 			most = ""
 		}
-		d.alertStuck(ctx, a, loop, since, fmt.Sprintf("%s has been %s for %s on %s/%s (%s%s) and was not moved: %s. "+
+		d.alertStuck(ctx, a, loop, since, fmt.Sprintf("%s has been %s for %s of work on %s/%s (%s%s) and was not moved: %s. "+
 			"Look at its terminal.", a.Name, loopWhat(loop), quiet, a.Kind, orDefaultModel(a.Model), loop, most, why))
 		return
 	}
@@ -689,7 +832,7 @@ func stuckReport(a *v1.Agent, loop loopRead, quiet time.Duration) string {
 	if loop.why != "" {
 		what = "meshd stopped it:"
 	}
-	s := fmt.Sprintf("%s%s/%s\n%s for %s there was no edit, commit or message, and the last %s.",
+	s := fmt.Sprintf("%s%s/%s\n%s for %s of work there was no edit, commit or message, and the last %s.",
 		stuckLeft, a.Kind, modelOf(a), what, quiet, loop)
 	if len(loop.top) > 0 {
 		s += " Most repeated:\n- " + strings.Join(loop.top, "\n- ")

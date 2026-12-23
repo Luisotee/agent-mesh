@@ -127,6 +127,12 @@ func (d *Daemon) rerunFailedCouriers(ctx context.Context) {
 		if why == "" {
 			continue
 		}
+		if courierIsFollowup(r, a) {
+			// A follow-up in an existing chat is never re-run on a CLI (it would not have the chat) and
+			// never replaced by a fresh courier: a failed one is the caller's to ask again, and one at its
+			// CLI's usage limit waits and resumes in its own conversation, as an asker's follow-up does.
+			continue
+		}
 		if d.courierRerun(r, a) {
 			// Replaced already: a limit it is still at is retired, so it cannot resume and answer a second time.
 			if why == limitWhy {
@@ -192,18 +198,21 @@ func (d *Daemon) rerunFailedCouriers(ctx context.Context) {
 	}
 }
 
-// courierAskOf is the ask a courier answers: the one whose first member it is.
+// courierAskOf is the newest ask a courier answers: the one whose first member it is, latest first (RunAsks
+// orders by creation), so a courier asked more than once — a follow-up after its first question — is judged
+// on its current question, not its first.
 func courierAskOf(r store.Reader, a *v1.Agent) *v1.Ask {
 	asks, err := r.RunAsks(a.RunId)
 	if err != nil {
 		return nil
 	}
+	var found *v1.Ask
 	for _, k := range asks {
 		if len(k.Members) > 0 && k.Members[0].AgentId == a.Id {
-			return k
+			found = k
 		}
 	}
-	return nil
+	return found
 }
 
 // rerunSlug is the slug of a courier's re-run: short (a slug is 40 characters at most) and fixed for the courier.

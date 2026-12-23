@@ -30,6 +30,7 @@ impl Shell {
             kind: draft.kind.clone(),
             model: draft.model.clone(),
             effort: draft.effort.clone(),
+            account: draft.account.clone(),
             repo: if group.is_some() { String::new() } else { entry.repos.first().map(|r| (*r).to_owned()).unwrap_or_default() },
             group: group.unwrap_or_default(),
             ..Default::default()

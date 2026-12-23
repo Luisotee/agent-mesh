@@ -64,7 +64,8 @@ selector, and trust the snapshot over these notes. Words below in quotes are wha
 written (December 2026).
 
 1. **Open.** `browse navigate https://gemini.google.com/app --browser <browser> --group "<your tab group, named in your task>"
-   --keepOpen --allowedOrigins '["gemini.google.com","accounts.google.com"]'`; keep the `tab` id it prints. A fresh chat has a
+   --keepOpen --allowedOrigins '["gemini.google.com","accounts.google.com"]'`; keep the `tab` id it prints. A follow-up
+   task names an existing chat instead: open that chat's address (its `/app/<id>`), never the bare landing page. A fresh chat has a
    prompt box with a "+"/tools menu. Signed out (a "Sign in" button or an accounts.google.com page): sign in is the
    user's alone. Hold the site for an hour (`mesh webapp-hold`), tell the user with `mesh send user --type notify`
    ("the Gemini courier's Chrome profile is signed out"), then `failed`.
@@ -84,6 +85,9 @@ written (December 2026).
    what the picker showed when you submitted. Never open the "Settings" or "Task" controls.
 Tools. Only when the task names one (its "Tool" section); the menu is the "Upload and tools" button left of the
 prompt box, its items are the menu's checkboxes (checked = on for this chat) and "More uploads" (Import Code is there).
+A follow-up in an existing chat is a chat answer: switch Deep Research **off** and check it is off in that menu
+before you submit — a Deep Research chat still has it switched on in its box, and a follow-up must not start a
+second research run.
 Turn a tool on by its visible label, read the snapshot, and check it is checked before you submit. Every named tool is
 turned on here, in step 3 — a Deep Research run's tool included, before the submit in step 4 (step 5 only waits). A
 review's task names no Import Code: do not turn it on for a review, its prompt already carries the diff and the changed
@@ -114,11 +118,17 @@ reason to guess.
    When the shell `browse` command is denied in this session, run the same script through the MCP browse `execute` tool if
    the session lists one; with no `execute` tool, send nothing and `failed` with the reason (never fill the box by hand).
    It fills only the one editable prompt box from that file, verifies the box text against the file, and only then
-   submits. On `status=submitted`, send the `SUBMITTED: <url> <chat|Deep Research>` info line at once, then step 5 or 6.
-   On `status=already_submitted` the page already has a turn (a resumed courier, a reopened chat): submit nothing more
-   and collect that chat's answer (step 5's wait for a Deep Research run, else step 6). On `status=mismatch`,
+   submits. Beside the prompt file sits its turn record (`turn.json`: the chat it belongs to and whether it was
+   already sent, which the script keeps current, writing "sent" with the page's turn count just before it presses
+   Enter). On `status=submitted` (for a follow-up: one more turn than before and an emptied box), send the
+   `SUBMITTED: <url> <chat|Deep Research>` info line at once, then step 5 or 6.
+   On `status=already_submitted` that prompt was already sent (the turn record says so, or a new chat already has
+   a turn): submit nothing more and collect that chat's answer (step 5's wait for a Deep Research run, else step 6).
+   On `status=wrong_chat` or `status=chat_not_loaded` (a follow-up whose chat is not showing, or whose earlier
+   turns never loaded), `status=no_turn_record`, `status=mismatch`,
    `no_prompt_box`, `not_submitted` or `no_prompt_file`: send nothing more and `failed` naming the status — never guess,
-   never retry blind. Never click a suggestion chip or starter prompt ("Design a poster based on my taste..." and the
+   never retry blind. A reload that hides the just-sent turn changes none of this: the record already says sent,
+   so a rerun answers `already_submitted` and collects (step 6), never sends again. Never click a suggestion chip or starter prompt ("Design a poster based on my taste..." and the
    like): a chip fills and sends its own text at once, and the courier sends the prompt file and nothing else. A prompt
    file over about 30 KB: attach the file instead ("+" menu, upload files; `browse upload --tab <tab> <file input> <file>`)
    and type "Answer the request in the attached file." Except a pull request review (its task names one): paste the whole
@@ -135,30 +145,42 @@ reason to guess.
    - `limit`: the page shows a limit. Hold Deep Research (`mesh webapp-hold --site gemini --tool deep-research --until
      <the time the page names, RFC 3339> --why "<its words>"`) and send `failed`, as COURIER.md says, unless the task
      takes a chat answer instead.
-   - `stalled` (no plan after 30 minutes) or `timeout` (research still running 60 minutes after Start, or 90 minutes in
+   - `stalled` (after 30 minutes the page shows no research started, by the script's click or anyone's) or `timeout` (research still running 60 minutes after Start, or 90 minutes in
      all): go to step 7 and send what the page has as `PARTIAL`.
    A relay error ("not an HTTP response", "paired-offline") is not the app failing: `sleep 30`, then run the script again.
    Give the shell call at least five minutes; a call your shell stops sooner is run again. A run takes about 25 to 40
    minutes in all: the plan can take a couple of minutes or twenty and more, the research 20 to 30.
-6. **Chat answer.** The prompt was submitted in step 4. Wait until the response has its own actions under it
-   (`browse wait_for --tab <tab> --selector "model-response message-actions" --timeout 120000`). Never wait for the text
-   "Copy": a code block's "Copy code" matches it mid-answer. When that wait times out, the page has often stopped updating
-   (Chrome slows a tab that is not on screen), with or without the stop control still showing, while the answer goes on
-   on the server: once the address is the chat's own (`/app/<id>`), reload (`browse execute --code "await page.reload()"
-   --tab <tab>`) and wait again, up to three times.
+6. **Chat answer.** The prompt was submitted in step 4. Wait with the chat-wait script in the share folder, in this
+   turn, never by ending it: `browse execute --file "$AGENT_MESH_SHARE/webapps/gemini-chat-wait.js" --tab <tab>
+   --timeoutMs 270000`, and run it again while its phase is `waiting`. It waits up to four minutes a call and
+   25 minutes in all (a slow model's answer can take 3 to 10), and returns `phase=waiting|done|limit|timeout`.
+   Done needs our turn on the page — the last user turn holding the prompt file's text — with a finished answer
+   (its own actions) after it; a higher turn count alone is never our turn (a hidden earlier turn can reappear
+   by itself), and in a chat with earlier turns an old answer already has actions, so never wait for any
+   `message-actions` on the page. The script reloads a page unchanged for 2 minutes (Chrome slows a tab that is
+   not on screen; a reload can also show the chat without our newest turn and its answer, which come back later
+   on their own) — while our turn is hidden it stays `waiting`. It never sends: a reload that hides our turn is
+   never a reason to submit again (step 4's record already says sent). On `limit`, hold as in step 2 and `failed`;
+   on `timeout`, go to step 7 and send what the page has as `PARTIAL`.
 7. **Extract.** One extract for a chat answer and a Deep Research report alike. Use the same private folder as the submit copy (it is a file root the sandbox may write), point the script at it, and run it:
    `browse execute --code "state.out = '<that folder>'" --tab <tab>`,
    then `browse execute --file "$AGENT_MESH_SHARE/webapps/gemini-extract.js" --tab <tab> --timeoutMs 240000`.
    It writes `<that folder>/report.md` (the text, each chart marked where it sits as `[Chart N: <png>]` with the chart's own
-   text, the links and the sources) and one `<that folder>/chart-N.png` per chart, and prints those paths. Check the first two lines of
+   text, its `[n]` citations, the links and the numbered sources it used), one `<that folder>/chart-N.png` per chart and
+   `<that folder>/sources-browsed.md` (what the app browsed but did not use), and prints those paths. A report with charts takes about a minute. Check the first two lines of
    `report.md`: the Mode line says Deep Research report or chat answer, the Verdict line says COMPLETE or PARTIAL (the
-   result line's `verdict=` is the same). If it is PARTIAL, wait about 30 seconds (a chat answer: also reload the page as in
-   step 6) and run the extract again (the page may still have been rendering), up to twice in
-   all; keep the last read. If the script returns an error, or `phase=none`,
+   result line's `verdict=` is the same). For a follow-up the extract reads the answer after our turn (the last
+   user turn holding the prompt file's text) and ignores any Deep Research panel: the old report is never the
+   follow-up's answer. If it is PARTIAL, wait about 30 seconds (a chat answer: the wait script of step 6 reloads
+   a stale page itself) and run the extract again (the page may still have been rendering), up to twice in
+   all; keep the last read. A PARTIAL saying our turn is not on the page means the turn is hidden (a reload can
+   hide the newest turn): go back to step 6's wait and extract again — never read the old answer from a snapshot
+   as ours. If the script returns an error, or `phase=none`,
    or the report is your own prompt or empty, read the answer from `browse snapshot` and write it into the report
-   yourself (that costs its tokens once).
+   yourself (that costs its tokens once) — except that hidden-turn PARTIAL, where the snapshot shows the old
+   answer, not ours.
    The task names an out folder for files, in a session that may edit: move the charts there
-   (`mkdir -p <out> && mv <that folder>/chart-*.png <out>/`) and point `report.md` at them
+   (`mkdir -p <out> && mv <that folder>/chart-*.png <out>/`, and `sources-browsed.md` when there is one: name its path in the `done`, never paste it) and point `report.md` at them
    (`sed -i "s#<that folder>#<out>#g" <that folder>/report.md`). Then send the report, its header first:
    `{ printf 'Gemini app, %s\n%s\n' "<chat answer or Deep Research>" "<COMPLETE or PARTIAL>"; cat <that folder>/report.md; } | mesh send parent --type done --body @-`
    The header takes the extract's verdict: `COMPLETE` only when the verdict is COMPLETE and the phase was `done`;

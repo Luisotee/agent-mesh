@@ -40,7 +40,7 @@ var VerifiedVersions = []string{"2.0.21"}
 const HookTimeout = 10
 
 // hookEvents are the Grok hook names the mesh registers, with the mesh event each reports (its DecodeHook).
-var hookEvents = []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "Stop", "StopFailure", "PreCompact", "SessionEnd"}
+var hookEvents = []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Notification", "Stop", "StopFailure", "PreCompact", "SessionEnd"}
 
 // permissionEvent reports whether a hook event answers a permission prompt: PreToolUse is held for the parent
 // or user and failClosed, so a hook that crashes or times out blocks the action instead of letting it through
@@ -393,6 +393,8 @@ type payload struct {
 	EventName           string          `json:"event_name"`
 	Prompt              string          `json:"prompt"`
 	Message             string          `json:"message"`
+	Notification        string          `json:"notification_type"`
+	NotificationCamel   string          `json:"notificationType"`
 	Model               string          `json:"model"`
 	Reason              string          `json:"reason"`
 	Error               string          `json:"error"`
@@ -505,6 +507,16 @@ func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.D
 		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_Activity{Activity: &adapterv1.Activity{Detail: detail}}})
 	case "beforeMCPExecution":
 		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_Activity{Activity: &adapterv1.Activity{Detail: "mcp"}}})
+	case "PostToolUse", "post_tool_use", "postToolUse":
+		// Its reply context is the busy notice's channel (busynotice.go); the activity is the tool call's sign of life.
+		detail := "tool"
+		switch {
+		case IsShellTool(p.tool()) || p.toolCommand() != "":
+			detail = "shell"
+		case IsMCPTool(p.tool()):
+			detail = "mcp"
+		}
+		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_Activity{Activity: &adapterv1.Activity{Detail: detail}}})
 	case "afterAgentResponse":
 		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_Activity{Activity: &adapterv1.Activity{Detail: "response"}}})
 	case "Stop", "stop":
@@ -520,6 +532,15 @@ func (a *Adapter) DecodeHook(_ context.Context, req *connect.Request[adapterv1.D
 			emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_RateLimited{RateLimited: limit}})
 		} else {
 			emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_TurnFailed{TurnFailed: &adapterv1.TurnFailed{Error: failureText(p)}}})
+		}
+	case "Notification", "notification":
+		// A dialog of grok's own that no hook can answer (a hold always-approve keeps): the agent waits at its terminal.
+		if p.Notification == "permission_prompt" || p.NotificationCamel == "permission_prompt" {
+			reason := p.Message
+			if reason == "" {
+				reason = "permission"
+			}
+			emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_NeedsInput{NeedsInput: &adapterv1.NeedsInput{Reason: reason}}})
 		}
 	case "PreCompact", "pre_compact":
 		emit(&adapterv1.AgentEvent{Kind: &adapterv1.AgentEvent_Compacting{Compacting: &adapterv1.Compacting{}}})

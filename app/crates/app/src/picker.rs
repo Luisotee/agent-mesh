@@ -1,19 +1,20 @@
-//! What an agent runs on and how its run is driven: the model picker (one list of every model),
+//! What an agent runs on and how its run is driven: the model's chip (its list is `model_list`),
 //! effort, mode and pace. Each works on a live agent or on the draft of a new one.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
-use agent_mesh_client::models::{ModelRow, choices, efforts_of, model_label, shown_effort, shown_model};
+use agent_mesh_client::models::{efforts_of, model_label, shown_effort, shown_model};
 use agent_mesh_client::proto::{Agent, CliModels, ListModelChoicesRequest, SetModeRequest, SwitchAgentRequest};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::IndexPath;
-use gpui_kit::component::command::{Command, CommandGroup, CommandItem, CommandState};
+use gpui_kit::component::h_flex;
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::popover::Popover;
-use gpui_kit::component::{h_flex, v_flex};
-use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use crate::look;
+use crate::model_list::model_list;
 use crate::parts;
 use crate::shell::Shell;
 use crate::theme::Rail;
@@ -24,6 +25,7 @@ pub struct Draft {
     pub kind: String,
     pub model: String,
     pub effort: String,
+    pub account: String,
     pub mode: String,
     pub pace: String,
 }
@@ -41,8 +43,16 @@ pub struct Picker {
     /// The host's models, and what they were read for.
     choices: Option<(Target, Arc<Vec<CliModels>>)>,
     asked: Option<Target>,
-    open: bool,
-    search: Option<Entity<CommandState>>,
+    pub(crate) open: bool,
+    pub(crate) search: Option<(Entity<InputState>, Subscription)>,
+    /// The CLI picked in a source's heading, and the account, by source.
+    pub(crate) via: HashMap<String, String>,
+    pub(crate) account: HashMap<String, String>,
+    /// The highlighted row, among those that can be picked.
+    pub(crate) at: usize,
+    pub(crate) scroll: ScrollHandle,
+    /// The source jumped to from the index, until the list is scrolled.
+    pub(crate) jumped: Option<String>,
 }
 
 const MODES: [(&str, &str, IconName); 3] = [("economy", "Economy", IconName::Leaf), ("balanced", "Balanced", IconName::Scale), ("quality", "Quality", IconName::Gem)];
@@ -94,19 +104,20 @@ impl Shell {
         .detach();
     }
 
-    fn clis(&self, target: &Target) -> Arc<Vec<CliModels>> {
+    pub(crate) fn clis(&self, target: &Target) -> Arc<Vec<CliModels>> {
         self.picker.choices.as_ref().filter(|(t, _)| t == target).map(|(_, c)| c.clone()).unwrap_or_default()
     }
 
     /// The CLI and model the target is on; empty for a draft that leaves them to the host.
-    fn on(&self, target: &Target) -> (String, String, String) {
+    pub(crate) fn on(&self, target: &Target) -> (String, String, String) {
         match target {
             Target::Agent(id) => self.state().agents.get(id).map_or_else(Default::default, |a: &Arc<Agent>| (a.kind.clone(), shown_model(a).to_owned(), shown_effort(a).to_owned())),
             Target::New => (self.picker.draft.kind.clone(), self.picker.draft.model.clone(), self.picker.draft.effort.clone()),
         }
     }
 
-    fn switch(&mut self, target: &Target, kind: Option<String>, model: Option<String>, effort: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
+    #[allow(clippy::too_many_arguments)]
+    fn switch(&mut self, target: &Target, kind: Option<String>, model: Option<String>, effort: Option<String>, account: &str, window: &mut Window, cx: &mut Context<Self>) {
         match target {
             Target::Agent(id) => {
                 let Some(slot) = self.slot() else { return };
@@ -115,6 +126,7 @@ impl Shell {
                     kind: kind.unwrap_or_default(),
                     model: model.unwrap_or_default(),
                     effort: effort.unwrap_or_default(),
+                    account: account.to_owned(),
                     ..Default::default()
                 });
                 self.run_call(call, window, cx);
@@ -150,28 +162,55 @@ impl Shell {
 
     pub(crate) fn render_model_chip(&mut self, target: &Target, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let (kind, model, _) = self.on(target);
-        let search = self.picker.search.get_or_insert_with(|| cx.new(|cx| CommandState::new(window, cx))).clone();
-        let label = if model.is_empty() { "Automatic".to_owned() } else { model_label(&model) };
-        let mark = parts::vendor_mark(crate::look::vendor(&kind, &model), 14.);
+        if self.picker.search.is_none() {
+            let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search models"));
+            let typed = cx.subscribe(&search, |this: &mut Self, _, event, cx| {
+                if let InputEvent::Change = event {
+                    this.picker.at = 0;
+                    this.picker.scroll.scroll_to_top_of_item(0);
+                    this.picker.jumped = None;
+                    cx.notify();
+                }
+            });
+            self.picker.search = Some((search, typed));
+        }
+        let exact = look::exact_model(self.state(), &kind, &model);
+        let label = if exact.is_empty() { "Automatic".to_owned() } else { model_label(exact) };
+        let mark = parts::vendor_mark(look::vendor(&kind, &model), 14.);
         let trigger = chip("model-chip", mark, label, "Model", cx);
         let me = cx.entity();
         let (of, open_for) = (target.clone(), target.clone());
         Popover::new("model-picker")
             .anchor(Anchor::BottomLeft)
+            .p_0()
             .open(self.picker.open)
             .on_open_change(cx.listener(move |this, open: &bool, window, cx| {
                 this.picker.open = *open;
                 if *open {
                     this.load_choices(open_for.clone(), cx);
-                    if let Some(search) = &this.picker.search {
-                        search.update(cx, |s, cx| s.focus(window, cx));
+                    this.picker.at = 0;
+                    this.picker.jumped = None;
+                    this.picker.scroll.scroll_to_top_of_item(0);
+                    if let Some((search, _)) = &this.picker.search {
+                        search.clone().update(cx, |s, cx| {
+                            s.set_value("", window, cx);
+                            s.focus(window, cx);
+                        });
                     }
                 }
                 cx.notify();
             }))
             .trigger(trigger)
-            .content(move |_, _, cx| model_list(&me, &of, &search, cx))
+            .content(move |_, _, cx| model_list(&me, &of, cx))
             .into_any_element()
+    }
+
+    pub(crate) fn pick_model(&mut self, target: &Target, kind: &str, model: &str, account: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.picker.open = false;
+        if *target == Target::New {
+            self.picker.draft.account = account.to_owned();
+        }
+        self.switch(target, Some(kind.to_owned()), Some(model.to_owned()), None, account, window, cx);
     }
 
     pub(crate) fn render_effort_chip(&self, target: &Target, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -191,7 +230,7 @@ impl Shell {
                     for e in efforts {
                         let (me, of, value) = (me.clone(), of.clone(), e.clone());
                         menu = menu.item(PopupMenuItem::new(agent_mesh_client::models::effort_label(&e)).checked(e == effort).on_click(move |_, window, cx| {
-                            me.update(cx, |this, cx| this.switch(&of, None, None, Some(value.clone()), window, cx));
+                            me.update(cx, |this, cx| this.switch(&of, None, None, Some(value.clone()), "", window, cx));
                         }));
                     }
                     menu
@@ -230,97 +269,4 @@ impl Shell {
             })
             .collect()
     }
-}
-
-/// A heading of the list: its name, why its CLI can't be picked, and its models, each with its CLI.
-type Group = (String, Option<String>, Vec<(String, ModelRow)>);
-
-/// Every model of every CLI in one searchable list, under its CLI's heading.
-fn model_list(me: &Entity<Shell>, target: &Target, search: &Entity<CommandState>, cx: &mut App) -> AnyElement {
-    let this = me.read(cx);
-    let rail = Rail::of(cx);
-    let (kind, model, _) = this.on(target);
-    // One heading a pool, with why its CLI can't be picked said once; those CLIs come last.
-    let mut groups: Vec<Group> = Vec::new();
-    let mut clis = choices(&this.clis(target), &kind, &model);
-    clis.sort_by_key(|cli| cli.refused.is_some());
-    for cli in clis {
-        for pool in cli.pools {
-            // Every CLI has its own "Local engine" pool, so that one names its CLI.
-            let heading = match pool.name.as_str() {
-                "" => cli.name.clone(),
-                "Local engine" => format!("{} local", cli.name),
-                _ => pool.name,
-            };
-            let rows = pool.models.into_iter().map(|row| (cli.kind.clone(), row)).collect();
-            groups.push((heading, cli.refused.clone(), rows));
-        }
-    }
-    let total: usize = groups.iter().map(|g| g.2.len()).sum();
-    let picks: Vec<Vec<(String, String, bool)>> = groups.iter().map(|g| g.2.iter().map(|(k, r)| (k.clone(), r.id.clone(), g.1.is_none() && r.refused.is_none())).collect()).collect();
-    let headings: Vec<(String, usize, bool)> = groups.iter().map(|g| (g.0.clone(), g.2.len(), g.1.is_some())).collect();
-    let mut list = Command::new(search).placeholder(format!("Search {total} models")).aria_label("Models").max_h(px(460.));
-    for (heading, refused, rows) in groups {
-        let mut group = CommandGroup::new().label(refused.as_ref().map_or_else(|| heading.clone(), |why| format!("{heading} · {why}")));
-        for (kind, row) in rows {
-            let (label, id) = (row.label.clone(), row.id.clone());
-            let mark = crate::look::vendor(&kind, &id);
-            let dim = refused.is_some() || row.refused.is_some();
-            let hint = row.refused.clone().unwrap_or_else(|| row.hint.clone());
-            let current = row.current;
-            group = group.item(CommandItem::new().label(label.clone()).keywords([id.clone(), kind.clone()]).checked(current).child(move |_, _| {
-                h_flex()
-                    .w_full()
-                    .gap(px(9.))
-                    .items_center()
-                    .when(dim, |el| el.opacity(0.45))
-                    .child(parts::vendor_mark(mark, 14.))
-                    .child(div().flex_none().child(label.clone()))
-                    .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().text_right().text_size(px(12.)).text_color(rail.muted).child(hint.clone()))
-            }));
-        }
-        list = list.group(group);
-    }
-    let me = me.clone();
-    let target = target.clone();
-    // The headings again on the left, each jumping to its models.
-    let jumps =
-        v_flex().id("model-headings").w(px(176.)).flex_none().max_h(px(460.)).overflow_y_scroll().gap(px(2.)).children(headings.into_iter().enumerate().map(|(section, (name, count, off))| {
-            let search = search.clone();
-            parts::plain(SharedString::from(format!("heading-{section}")), 8., None, cx)
-                .accessibility_label(SharedString::from(format!("{name}, {count} models")))
-                .w_full()
-                .on_click(move |_, window, cx| {
-                    search.update(cx, |s, cx| {
-                        s.set_query("", window, cx);
-                        // Selecting the last first brings the heading to the top of the list.
-                        s.set_selected_index(Some(IndexPath { section, row: 0, column: 0 }), window, cx);
-                    });
-                })
-                .child(
-                    h_flex()
-                        .w_full()
-                        .px(px(9.))
-                        .py(px(6.))
-                        .gap(px(6.))
-                        .text_size(px(13.))
-                        .when(off, |el| el.opacity(0.45))
-                        .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(name))
-                        .child(div().text_color(rail.muted).child(count.to_string())),
-                )
-        }));
-    h_flex()
-        .w(px(620.))
-        .items_start()
-        .gap(px(6.))
-        .child(jumps)
-        .child(div().flex_1().min_w_0().child(list.on_confirm(move |ix, window, cx| {
-            let Some((kind, model, true)) = picks.get(ix.section).and_then(|s| s.get(ix.row)) else { return };
-            let (kind, model) = (kind.clone(), model.clone());
-            me.update(cx, |this, cx| {
-                this.picker.open = false;
-                this.switch(&target, Some(kind), Some(model), None, window, cx);
-            });
-        })))
-        .into_any_element()
 }

@@ -143,6 +143,7 @@ type Daemon struct {
 
 	// rerunMu guards rerunTried: the couriers whose question the periodic pass already re-ran (webapp_rerun.go).
 	rerunMu     sync.Mutex
+	followupMu  sync.Mutex // one courier follow-up (check to store) at a time, so two asks cannot both pass (webapp_followup.go)
 	rerunTried  map[string]bool
 	routedCours map[string]bool   // couriers this daemon started for a routed research ask (this life only)
 	heldAgedMu  sync.Mutex        // guards heldAged

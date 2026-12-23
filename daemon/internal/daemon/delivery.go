@@ -267,6 +267,7 @@ func (d *Daemon) deliver(ctx context.Context, agentID string) error {
 		}
 		switch outcome {
 		case stillWaiting:
+			d.tryBusyNoticeOpenCode(ctx, a, msgs, rg) // a new answer mid-ring still reaches a busy OpenCode agent (busynotice.go)
 			return nil
 		case ringEnded:
 			rg = nil
@@ -291,6 +292,7 @@ func (d *Daemon) deliver(ctx context.Context, agentID string) error {
 		return nil
 	}
 	if !takesDoorbell(a.State) {
+		d.tryBusyNoticeOpenCode(ctx, a, msgs, rg) // OpenCode learns of it in its running turn; other CLIs at their next tool hook (busynotice.go)
 		return nil
 	}
 	_, err = d.ringAgent(ctx, a, msgs, rg, reading)

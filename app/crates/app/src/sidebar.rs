@@ -1,6 +1,6 @@
 //! The pane beside the rail: the open project's leads with their agents under them.
 
-use agent_mesh_client::proto::PermissionKind;
+use agent_mesh_client::proto::{AgentWaitKind, PermissionKind};
 use std::sync::Arc;
 
 use agent_mesh_client::lists::{Lead, Worker};
@@ -96,8 +96,10 @@ impl Shell {
             Some(p) => match p.kind() {
                 PermissionKind::Question => p.questions.first().map_or_else(|| "Asks you".to_owned(), |q| format!("Asks: {}", q.question)),
                 PermissionKind::Plan => "Plan to approve".to_owned(),
+                PermissionKind::Elicitation => format!("{} asks", p.elicitation.as_ref().map_or("A server", |e| e.server.as_str())),
                 _ => format!("Wants to use {}", p.tool),
             },
+            None if agent.is_some_and(|a| self.state().agent_waits.get(&a.id).is_some_and(|w| w.kind() == AgentWaitKind::Dialog)) => "Answer in its terminal".to_owned(),
             None => words.iter().find(|w| !w.is_empty()).map_or_else(String::new, |w| (*w).to_owned()),
         };
         let (now_color, now_weight) = match badge {

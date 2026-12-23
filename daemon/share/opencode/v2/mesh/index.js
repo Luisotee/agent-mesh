@@ -115,6 +115,7 @@ const remind = (sessionID) => {
 
 // Held for as long as the daemon holds a prompt (adapter/opencode `PermissionTimeout`, a little over its longest wait).
 const ASK_TIMEOUT_MS = 3700 * 1000
+const AUTO_SETTLE_MS = 2000 // how long `--auto` gets to answer a permission request before the daemon hears of it
 
 const writeAtomic = (path, body) => {
   const tmp = path + ".tmp"
@@ -133,6 +134,7 @@ export default {
       return sessions.get(id)
     }
     const pending = new Map() // requestID → the held `mesh hook` child of a prompt still open
+    const settling = new Map() // requestID → { timer, sessionID } of a prompt `--auto` should answer by itself
     const replied = new Set() // requestIDs this plugin replied to: their `replied` event is not a terminal answer
     let current = env.AGENT_MESH_OC_SESSION || "" // the agent's own session: its newest top-level one
     // A session's parent is on the event that creates it, or on its record: asked once for a session first met by another event.
@@ -292,6 +294,9 @@ export default {
         case "prompt":
           await ensureSessionAgent(sessionID)
           return await ctx.session.prompt({ sessionID, text: c.text ?? "" })
+        case "steer":
+          await ensureSessionAgent(sessionID)
+          return await ctx.session.prompt({ sessionID, text: c.text ?? "", delivery: "steer" })
         case "interrupt":
           return await ctx.session.interrupt({ sessionID })
         case "model": {
@@ -370,7 +375,7 @@ export default {
         sessionID: data.sessionID ?? "",
         permission: action,
         patterns: resources,
-        metadata: data.action === "shell" ? { command: resources.join("\n") } : {},
+        metadata: { ...(data.action === "shell" ? { command: resources.join("\n") } : {}), required: data.metadata?.required === true },
       }
       try {
         const child = spawn("mesh", ["hook", "opencode", "--state", stateDir, "--agent", agentName, "permission-request"], {
@@ -412,9 +417,27 @@ export default {
         child.stdin.end(JSON.stringify({ event: "permission-request", sessionID: data.sessionID ?? "", requestID: id, properties }))
       } catch {}
     }
+    // Under `--auto` the TUI answers every request but a `required` one, at once: the daemon hears only of one that is
+    // still open after that (a person turned the auto-accept off), or its lead would be asked about a call already running.
+    const asked = (data) => {
+      const id = data?.id
+      if (!id || settling.has(id)) return
+      if (env.AGENT_MESH_SKIP_PERMISSIONS !== "1" || data.metadata?.required === true) return askPermission(data)
+      const timer = setTimeout(() => {
+        settling.delete(id)
+        askPermission(data)
+      }, AUTO_SETTLE_MS)
+      if (timer.unref) timer.unref()
+      settling.set(id, { timer, sessionID: data.sessionID })
+    }
     const endedAtTerminal = (data) => {
       const id = data?.requestID
       if (!id) return
+      if (settling.has(id)) {
+        clearTimeout(settling.get(id).timer)
+        settling.delete(id)
+        return
+      }
       if (replied.delete(id)) return
       const child = pending.get(id)
       if (child) {
@@ -428,6 +451,11 @@ export default {
 
     // a turn's end
     const ended = (sessionID, failedWith) => {
+      for (const [id, p] of settling) {
+        if (p.sessionID !== sessionID) continue // a prompt of a turn that is over waits for nobody
+        clearTimeout(p.timer)
+        settling.delete(id)
+      }
       const s = sess(sessionID)
       if (s.child) return
       if (failedWith) {
@@ -507,7 +535,7 @@ export default {
           } else if (type === "session.compaction.ended") {
             if (!(await childOf(data.sessionID))) remind(data.sessionID)
           } else if (type === "permission.asked") {
-            askPermission(data)
+            asked(data)
           } else if (type === "permission.replied") {
             endedAtTerminal(data)
           } else {
@@ -548,6 +576,7 @@ export default {
 
     return () => {
       if (timer) clearInterval(timer)
+      for (const p of settling.values()) clearTimeout(p.timer)
       for (const child of pending.values()) {
         try {
           child.kill()
