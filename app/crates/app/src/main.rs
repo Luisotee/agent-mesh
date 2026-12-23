@@ -63,8 +63,6 @@ fn main() {
         if let Err(e) = assets::add_fonts(cx) {
             eprintln!("agent-mesh: the built-in fonts did not load: {e}");
         }
-        // Windows shows a notification only for the identity its Start-menu shortcut carries.
-        cx.set_app_identity("dev.agentmesh.app", "agent-mesh");
         gpui_kit::init(cx);
         // Windows drops the notifications of a program without a name.
         cx.set_app_identity(APP_ID, NAME);

@@ -170,6 +170,13 @@ impl Shell {
         cx.notify();
     }
 
+    /// The setup run that just started: taken only while the operator is still the page.
+    pub(crate) fn adopt_setup(&mut self, run: Option<String>) {
+        if self.nav.page == Page::Operator {
+            self.nav.run = run;
+        }
+    }
+
     /// The open host: the one the selection is on, else the first.
     pub(crate) fn slot(&self) -> Option<&HostSlot> {
         self.hosts.iter().find(|s| Some(s.host.id()) == self.nav.host.as_deref()).or_else(|| self.hosts.first())

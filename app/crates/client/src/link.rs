@@ -64,6 +64,9 @@ impl PairingLink {
                 if url.scheme() != "https" {
                     return Err(Error::invalid("the pairing link's direct address must be https"));
                 }
+                if url.port() == Some(0) {
+                    return Err(Error::invalid("the pairing link's direct address has no usable port"));
+                }
                 let host = url.host_str().ok_or_else(|| Error::invalid("the pairing link's direct address has no host"))?;
                 Some(Address { host: unbracket(host).to_owned(), port: url.port().unwrap_or(443) })
             }

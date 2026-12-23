@@ -2,6 +2,7 @@
 //! itself (the Windows installer's, an AppImage) downloads it, checks it against the release's signature, and applies it as
 //! the app quits; any other says where to get it. A development build looks for nothing.
 
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -172,8 +173,12 @@ impl Updates {
                 // Beside the image, so the last step is a rename that is whole or not at all.
                 let mut next = image.clone().into_os_string();
                 next.push(".new");
-                std::fs::write(&next, bytes)?;
-                std::fs::set_permissions(&next, std::fs::metadata(&image)?.permissions())?;
+                // What an attempt that broke off left there.
+                let _ = std::fs::remove_file(&next);
+                let mut file = std::fs::File::create_new(&next)?;
+                file.write_all(&bytes)?;
+                file.set_permissions(std::fs::metadata(&image)?.permissions())?;
+                file.sync_all()?;
                 std::fs::rename(&next, &image)?;
                 std::fs::remove_file(&ready.file)
             }

@@ -10,7 +10,7 @@ use gpui_kit::*;
 use crate::chat_view::COLUMN;
 use crate::composer::frame;
 use crate::parts::{self, Avatar};
-use crate::shell::{Page, Shell};
+use crate::shell::Shell;
 use crate::theme::Rail;
 
 const ACTIONS: [(&str, &str, &str); 3] =
@@ -37,8 +37,7 @@ impl Shell {
             let _ = this.update_in(cx, |this, window, cx| {
                 this.operator_starting = false;
                 match answer {
-                    Ok(run) if this.nav.page == Page::Operator => this.nav.run = run,
-                    Ok(_) => {}
+                    Ok(run) => this.adopt_setup(run),
                     Err(e) => {
                         if let Some(input) = this.composers.get("operator").map(|c| c.input.clone()) {
                             input.update(cx, |input, cx| input.set_value(typed, window, cx));

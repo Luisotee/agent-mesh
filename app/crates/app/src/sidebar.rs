@@ -1,5 +1,6 @@
 //! The pane beside the rail: the open project's leads with their agents under them.
 
+use agent_mesh_client::proto::PermissionKind;
 use std::sync::Arc;
 
 use agent_mesh_client::lists::{Lead, Worker};
@@ -89,7 +90,16 @@ impl Shell {
         let status_words = view.map_or("", |v| v.status.as_str());
         let note = view.map_or("", |v| v.note.as_str());
         let words: &[&str] = if matches!(badge, Badge::Need | Badge::Idle) { &[status_words] } else { &[note, &lead.run.headline, status_words] };
-        let now = words.iter().find(|w| !w.is_empty()).map_or_else(String::new, |w| (*w).to_owned());
+        // A prompt the host holds says what is asked, better than the agent's state does.
+        let asked = agent.and_then(|a| self.state().permissions.iter().find(|p| p.agent_id == a.id && p.for_user));
+        let now = match asked {
+            Some(p) => match p.kind() {
+                PermissionKind::Question => p.questions.first().map_or_else(|| "Asks you".to_owned(), |q| format!("Asks: {}", q.question)),
+                PermissionKind::Plan => "Plan to approve".to_owned(),
+                _ => format!("Wants to use {}", p.tool),
+            },
+            None => words.iter().find(|w| !w.is_empty()).map_or_else(String::new, |w| (*w).to_owned()),
+        };
         let (now_color, now_weight) = match badge {
             Badge::Need => (rail.needtx, 620.),
             Badge::Idle => (rail.fg, 620.),

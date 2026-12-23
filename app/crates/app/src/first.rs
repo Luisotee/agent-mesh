@@ -95,8 +95,7 @@ impl Shell {
             let _ = this.update_in(cx, |this, window, cx| {
                 this.operator_starting = false;
                 match answer {
-                    Ok(started) if this.nav.page == Page::Operator => this.nav.run = started.run.map(|r| r.id),
-                    Ok(_) => {}
+                    Ok(started) => this.adopt_setup(started.run.map(|r| r.id)),
                     Err(e) => window.push_notification(e.message, cx),
                 }
                 cx.notify();
