@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/skip2/go-qrcode"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -41,6 +42,7 @@ var renderers = map[string]struct {
 	"route":                {func() proto.Message { return &v1.RouteModelResponse{} }, renderRoute},
 	"import-settings":      {func() proto.Message { return &v1.ImportSettingsResponse{} }, renderImportSettings},
 	"conflicts":            {func() proto.Message { return &v1.CheckConflictsResponse{} }, renderConflicts},
+	"diff":                 {func() proto.Message { return &v1.GetAgentFileDiffResponse{} }, renderFileDiff},
 	"tools":                {func() proto.Message { return &v1.ListToolsResponse{} }, renderTools},
 	"connector":            {func() proto.Message { return &v1.ListConnectorsResponse{} }, renderConnectors},
 	"connector-connect":    {func() proto.Message { return &v1.ConnectConnectorResponse{} }, renderConnect},
@@ -474,6 +476,31 @@ func renderUsage(m proto.Message, w io.Writer) {
 // renderBrief prints the brief as the text it is.
 func renderBrief(m proto.Message, w io.Writer) {
 	fmt.Fprintln(w, strings.TrimRight(m.(*v1.GetBriefResponse).Text, "\n"))
+}
+
+// plain is text with its control characters shown as U+FFFD, for text an agent wrote: it must not drive the terminal.
+func plain(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r != '\n' && r != '\t' && unicode.IsControl(r) {
+			return '\uFFFD'
+		}
+		return r
+	}, strings.ReplaceAll(s, "\r\n", "\n"))
+}
+
+// renderFileDiff prints the diff as it is, but for control characters.
+func renderFileDiff(m proto.Message, w io.Writer) {
+	res := m.(*v1.GetAgentFileDiffResponse)
+	if res.Reason != "" {
+		fmt.Fprintln(w, plain(res.Reason))
+	}
+	if res.Binary {
+		fmt.Fprintln(w, "a binary file, or one over 32 MiB")
+	}
+	fmt.Fprint(w, plain(res.Diff))
+	if res.Truncated {
+		fmt.Fprintln(w, "… cut at 512 KiB")
+	}
 }
 
 // renderReset says a reset is pending, and what the root does next.

@@ -204,7 +204,7 @@ func lsRemote(ctx context.Context, args ...string) (string, error) {
 	}
 	cmd := exec.CommandContext(ctx, "git", append([]string{"ls-remote"}, args...)...)
 	cmd.Dir = "/"
-	cmd.Env = append(gitROEnv(), "GIT_TERMINAL_PROMPT=0")
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
 	out, err := cmd.Output()
 	if err != nil {
 		if ctx.Err() != nil {

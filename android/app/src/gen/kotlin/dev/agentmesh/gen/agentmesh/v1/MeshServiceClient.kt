@@ -3300,6 +3300,22 @@ public class MeshServiceClient(
 
 
   /**
+   *  The diff of one file GetAgentChanges lists, against the same commit: what the branch changed, with the uncommitted work
+   *  on top of it, or the whole of an untracked file.
+   */
+  override suspend fun getAgentFileDiff(request: GetAgentFileDiffRequest, headers: Headers): ResponseMessage<GetAgentFileDiffResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/GetAgentFileDiff",
+      dev.agentmesh.gen.agentmesh.v1.GetAgentFileDiffRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.GetAgentFileDiffResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  An agent's progress as its CLI's record shows it: the plan it keeps (Claude's TodoWrite list) and how much context
    *  its conversation holds. Only a CLI whose record the daemon reads has any (Claude Code).
    */

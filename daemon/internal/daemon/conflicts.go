@@ -8,12 +8,15 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -160,6 +163,12 @@ func (d *Daemon) CheckConflicts(ctx context.Context, req *connect.Request[v1.Che
 				ours = wt.tip
 			}
 			files, hasConflict, err := mergeConflicts(ctx, repo, ours, wts[p.a].tip)
+			if err != nil && ctx.Err() == nil && partialClone(ctx, repo) {
+				// Reading fetches nothing (gitROEnv): the other branches are still compared, and the user's own git gets the rest.
+				out.Warnings = append(out.Warnings, fmt.Sprintf("%s: %s was not compared with %s: this repo is a partial clone and lacks some file contents, which agent-mesh does not fetch. `%s` fetches them; then check again.",
+					repoName, p.a, p.b, adapter.ShellQuote("git", "-C", repo, "merge-tree", "--write-tree", ours, wts[p.a].tip)))
+				continue
+			}
 			if err != nil {
 				return nil, err
 			}
@@ -217,24 +226,41 @@ func isDir(p string) bool {
 	return err == nil && st.IsDir()
 }
 
-// gitROEnv returns os.Environ() with GIT_OPTIONAL_LOCKS=0 so read-only git calls never take a worker's index.lock.
+// gitROEnv is meshd's environment for a git command that only reads a repo. It takes no index.lock of a worker's, and fetches
+// nothing: in a partial clone git would get a missing object from the remote, by the program and transport the repo's config
+// names. A clean filter of the repo still runs, so what logs in to a model provider or over ssh is left out.
 func gitROEnv() []string {
-	env := os.Environ()
-	out := make([]string, 0, len(env)+1)
-	for _, e := range env {
-		if !strings.HasPrefix(e, "GIT_OPTIONAL_LOCKS=") {
-			out = append(out, e)
-		}
-	}
-	return append(out, "GIT_OPTIONAL_LOCKS=0")
+	withheld := slices.Concat(providerEnv, opencodeInheritedEnv, []string{"SSH_AUTH_SOCK"})
+	out := slices.DeleteFunc(os.Environ(), func(kv string) bool {
+		k, _, _ := strings.Cut(kv, "=")
+		return slices.Contains(withheld, k)
+	})
+	return append(out, "GIT_OPTIONAL_LOCKS=0", "GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL=", "GIT_TERMINAL_PROMPT=0")
 }
 
-func gitRORaw(ctx context.Context, dir string, args ...string) (stdout []byte, stderr string, code int, err error) {
-	// Read-only mesh queries must not run a repo's fsmonitor or hooks: a worker's config must not run a command in the
-	// daemon process unattended (the overlap sweep runs every 2 minutes).
+// gitROCmd is a git command that only reads. Read-only mesh queries must not run a repo's fsmonitor or hooks: a worker's
+// config must not run a command in the daemon process unattended (the overlap sweep runs every 2 minutes).
+func gitROCmd(ctx context.Context, dir string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir, "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"}, args...)...)
 	cmd.Env = gitROEnv()
-	var outBuf, errBuf bytes.Buffer
+	cmd.WaitDelay = 2 * time.Second // a filter git started may hold its output open once git was stopped
+	return cmd
+}
+
+// firstBytes keeps the first 4 KiB written to it: a program git runs may write without end.
+type firstBytes struct{ kept []byte }
+
+func (b *firstBytes) Write(p []byte) (int, error) {
+	b.kept = append(b.kept, p[:min(len(p), 4<<10-len(b.kept))]...)
+	return len(p), nil
+}
+
+func (b *firstBytes) String() string { return string(b.kept) }
+
+func gitRORaw(ctx context.Context, dir string, args ...string) (stdout []byte, stderr string, code int, err error) {
+	cmd := gitROCmd(ctx, dir, args...)
+	var outBuf bytes.Buffer
+	var errBuf firstBytes
 	cmd.Stdout = &outBuf
 	cmd.Stderr = &errBuf
 	runErr := cmd.Run()

@@ -8304,6 +8304,40 @@ pub struct GetAgentChangesResponse {
     pub ignored_more: i32,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetAgentFileDiffRequest {
+    /// Agent id or name.
+    #[prost(string, tag = "1")]
+    pub agent: ::prost::alloc::string::String,
+    /// The file, as GetAgentChanges names it (a renamed one by its new name). Any other path is refused.
+    #[prost(string, tag = "2")]
+    pub path: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct GetAgentFileDiffResponse {
+    /// The file as GetAgentChanges lists it.
+    #[prost(message, optional, tag = "1")]
+    pub file: ::core::option::Option<ChangedFile>,
+    /// A renamed file's path before.
+    #[prost(string, tag = "2")]
+    pub old_path: ::prost::alloc::string::String,
+    /// The unified diff with git's header lines, three lines of context. Bytes that are not UTF-8 show as U+FFFD, and a line keeps
+    /// its carriage return. Empty for a binary file, and for one that is again as it was where the branch started (`reason`).
+    #[prost(string, tag = "3")]
+    pub diff: ::prost::alloc::string::String,
+    /// The diff was cut at 512 KiB, after a whole line: the last hunk is then shorter than its header says.
+    #[prost(bool, tag = "4")]
+    pub truncated: bool,
+    /// Binary, or over 32 MiB and so not compared.
+    #[prost(bool, tag = "5")]
+    pub binary: bool,
+    /// The file could be read.
+    #[prost(bool, tag = "6")]
+    pub available: bool,
+    /// Why it could not be read or has no diff, or that an archived agent's branch is shown.
+    #[prost(string, tag = "7")]
+    pub reason: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct PlanItem {
     #[prost(string, tag = "1")]
     pub content: ::prost::alloc::string::String,
@@ -12726,6 +12760,11 @@ impl crate::rpc::Mesh {
     /// uncommitted work, and commits no remote branch has.
     pub fn get_agent_changes(&self, request: GetAgentChangesRequest) -> crate::rpc::Call<GetAgentChangesResponse> {
         self.unary("GetAgentChanges", &request)
+    }
+    /// The diff of one file GetAgentChanges lists, against the same commit: what the branch changed, with the uncommitted work
+    /// on top of it, or the whole of an untracked file.
+    pub fn get_agent_file_diff(&self, request: GetAgentFileDiffRequest) -> crate::rpc::Call<GetAgentFileDiffResponse> {
+        self.unary("GetAgentFileDiff", &request)
     }
     /// An agent's progress as its CLI's record shows it: the plan it keeps (Claude's TodoWrite list) and how much context
     /// its conversation holds. Only a CLI whose record the daemon reads has any (Claude Code).
