@@ -279,12 +279,12 @@ func (d *Daemon) patientChain(r store.Reader, kind string, chain []string, pin s
 }
 
 // localWaitable is whether a local model's slot is worth waiting for: an engine that serves it can come back (it
-// answers, is starting, or can be started now, `canWake`), so a busy, loading or restarting engine is waited for,
-// while an off one, a down one with no start command, or no engine at all is not.
+// answers, is starting, or can be started now or soon, `comesBack`), so a busy, loading or restarting engine is waited
+// for, while an off one, a down one with no start command or that keeps failing to start, or no engine at all is not.
 func (d *Daemon) localWaitable(model string) bool {
 	now := d.now()
 	for _, v := range d.localEnginesOf(model) {
-		if v.canWake(now) {
+		if v.comesBack(now) {
 			return true
 		}
 		// A GPU hold ends on its own (its TTL, or its turns ending), so its engine is waited for until then. The hold
