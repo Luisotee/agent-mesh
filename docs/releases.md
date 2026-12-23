@@ -49,7 +49,7 @@ scripts/release.sh --version v0.2.0 --out ~/agent-mesh-dist/v0.2.0 --apps --remo
 ```
 
 - **What runs where.** The host clones the pushed commit of `origin` (a public https URL; an unpushed `HEAD` is refused, never a copy of this tree) into a bare mirror and a fresh worktree under `~/agent-mesh-release/<version>-<commit>/`, runs this script there with `--stage` (everything but the Windows desktop; no key; the Android files left unsigned as `agent-mesh_<version>_android-unsigned.apk` and `.aab`) detached from the connection, and the files come back with `tar`. Run the same command again to re-attach to a build still going or to fetch a finished one; remove that folder on the host to build again. The Windows installer and zips are built here (through the Windows side), the Android files are signed here, then `SHA256SUMS` is made and signed here. Nothing on the host holds a key.
-- **The build host.** A Linux machine (x86-64 or arm64) with an unprivileged build user (no sudo, not in the docker group), `git`, `curl`, `unzip`, `zip`, `rsync`, python3 and a JDK or two; as root `useradd -m mesh-build`, and on arm64 `apt install box64` (the Android resource compiler `aapt2` is an x86-64 program; leave its binfmt entry off, `ln -s /dev/null /etc/binfmt.d/box64.conf`, so nothing else on the host is run through it). Then, as the build user, from a checkout of this repo: `scripts/setup-build-host.sh` installs Go, Node 22 and pnpm, buf, rcodesign (arm64), the Android toolchain and the aapt2 wrapper under `~/.local`, and puts them on the login PATH. The offloaded checks of `mesh offload` use the same user and toolchain.
+- **The build host.** A Linux machine (x86-64 or arm64) with an unprivileged build user (no sudo, not in the docker group), `git`, `curl`, `unzip`, `zip`, `rsync`, python3 and a JDK or two, and for the new desktop app `gcc`, `cmake` and `pkg-config`; as root `useradd -m mesh-build`, and on arm64 `apt install box64` (the Android resource compiler `aapt2` is an x86-64 program; leave its binfmt entry off, `ln -s /dev/null /etc/binfmt.d/box64.conf`, so nothing else on the host is run through it). Then, as the build user, from a checkout of this repo: `scripts/setup-build-host.sh` installs Go, Node 22 and pnpm, buf, rcodesign (arm64), Rust (rustup's minimal toolchain, for `app/`), the Android toolchain and the aapt2 wrapper under `~/.local`, and puts them on the login PATH. The offloaded checks of `mesh offload` use the same user and toolchain.
 - **Trust.** The build host's output is what gets signed: a compromised host could ship a binary the signature then vouches for. The script takes only plain files with plain names from the host's tar (no links, no paths) and removes `SHA256SUMS` before writing it, so a bad host can't write outside the release folder, but it can still choose the content. Keep it patched and the build user unprivileged; to check a release, rebuild one linux archive here (`-trimpath` builds are reproducible: `scripts/release.sh` without `--remote` and compare the sha256).
 
 ### Signing with the stored secrets
@@ -126,6 +126,29 @@ bash install-release.sh agent-mesh_v0.2.0_linux_amd64.tar.gz \
 **Android distribution.** The APK is distributed from GitHub Releases; [`play.md`](play.md) is the Google Play listing: the AAB of the same release, Play App Signing with the existing release key as the upload key, the listing text, the data-safety answers and the console steps that only the account holder can do. A new personal Play developer account must run a closed test with a minimum number of testers for a set time before it can publish to production.
 
 **How the daemon updates itself.** A host installed from a release checks GitHub for the latest release and installs it with its own `install.sh` (`daemon/README.md`, "Updates"). Before running it, meshd downloads this OS and arch's archive and `SHA256SUMS`/`SHA256SUMS.minisig` into `<state>/update/`, verifies the signature in memory against the copy of `release/minisign.pub` it ships (`internal/update/minisign.pub`; `daemon/scripts/check.sh` fails when the two files differ) and checks every listed file's SHA-256, so the release must carry both files as the desktop app's update needs too. It installs in the two hours after `update.at` (`03:00` local by default) once a day and only while no agent is working; `mesh update` or the apps' button installs now. It waits 90 s for the new daemon, on failure points `current` back at the previous release (or restores the previous files from a snapshot, for an install made before releases), restores the database too when the failed build had migrated it (or keeps the new release when there is no pre-upgrade copy), and restarts it if it doesn't answer, and records the result in `<state>/update/result.json`. A dev checkout, a daemon not under a service manager and a host without the shipped marker never update themselves. Rotating the key ships the new `release/minisign.pub` in the release that installs last under the old one, as with the apps.
+
+## The new desktop app (agent-mesh Next)
+
+The Rust app of `app/` is packed by its own script. It is **not part of a release yet**: `scripts/release.sh` neither builds nor expects it.
+
+```bash
+app/scripts/package.sh                                    # Linux x64 and arm64, Windows x64; the version is desktop/package.json's
+app/scripts/package.sh --version 0.6.14 --out DIR linux-x86_64 windows-aarch64     # some of them
+```
+
+```
+agent-mesh-app_0.6.14_amd64.deb, _arm64.deb
+agent-mesh-app-0.6.14-x86_64.AppImage, -aarch64.AppImage
+agent-mesh-app-Setup-0.6.14-x86_64.exe                    (this user only, no admin prompt; /S installs silently)
+agent-mesh-app-0.6.14-windows-x86_64.zip                  (the program and its daemon)
+```
+
+- **Where it runs:** x86-64 or arm64 Linux (WSL too), without sudo; each file can be made on either, so `mesh offload -- app/scripts/package.sh …` works (the files stay on that host, in `~/.cache/agent-mesh-app-release/packages`). `app/packaging/tools.sh` fetches the pinned tools once. Windows is cross-compiled (Rust's `windows-gnu` with llvm-mingw's clang), so no Windows, Visual Studio or wine is needed. Without a C compiler the build runs in the `agent-mesh-gpui` docker image.
+- **GPUI's Windows shaders** are the one thing only Windows compiles. They are committed in `app/packaging/windows/shaders`; when a GPUI update changes them, `package.sh` stops and says to run `app/packaging/windows/shaders.sh` in WSL.
+- **Beside today's app:** its package is `agent-mesh-app`, its id `dev.agentmesh.app`, its menu name "agent-mesh Next", with its own settings folder (`agent-mesh-app`; the first start copies the host list of today's app) and uninstall entry. It takes `agentmesh://` links only while no other app opens them. On Windows it sets the daemon up only where there is none, or where it did so before and today's app isn't installed, and removes only that one.
+- **Linux graphics:** it draws with Vulkan, else OpenGL. Known: on Debian 12 with only software Vulkan (Mesa 22.3, a machine or VM without a GPU driver) the window stays black; `VK_DRIVER_FILES=/none agent-mesh-app` makes it use OpenGL, which draws. Debian 13 and Ubuntu 24.04 draw with Vulkan.
+- **The menu and links on Linux:** the deb brings both; an AppImage writes its own entry into `~/.local/share/applications` when it starts (`app/crates/client/src/menu.rs`).
+- **Updates:** once a release carries these files, listed in its signed `SHA256SUMS`, the AppImage and the Windows installer's app update themselves as they quit; the deb and the zip offer the release's page. A release without them is no update.
 
 ## Publish (the maintainer)
 

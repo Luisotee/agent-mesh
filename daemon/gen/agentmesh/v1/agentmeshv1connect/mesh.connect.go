@@ -762,8 +762,8 @@ type MeshServiceClient interface {
 	// decided, the diff hints, a security class's findings) and the totals, so over-marking shows over time. A worker
 	// reads its own run's; a root or a device any run's.
 	ListPullRequestClasses(context.Context, *connect.Request[v1.ListPullRequestClassesRequest]) (*connect.Response[v1.ListPullRequestClassesResponse], error)
-	// The repositories this host can start work in: the git folders under the `repos.dir` folders and every repo
-	// an agent has worked in, each with its default branch and branches; with `repo` set, that one with its open
+	// The repositories this host can start work in: the git folders under the `repos.dir` folders, those of
+	// `projects.shown` and every repo an agent has worked in, each with its default branch and branches; with `repo` set, that one with its open
 	// pull requests (read from GitHub) too.
 	ListProjects(context.Context, *connect.Request[v1.ListProjectsRequest]) (*connect.Response[v1.ListProjectsResponse], error)
 	// What a root (or any agent) needs to rebuild its picture of the run: the root card, notes, status, unread mail
@@ -3998,8 +3998,8 @@ type MeshServiceHandler interface {
 	// decided, the diff hints, a security class's findings) and the totals, so over-marking shows over time. A worker
 	// reads its own run's; a root or a device any run's.
 	ListPullRequestClasses(context.Context, *connect.Request[v1.ListPullRequestClassesRequest]) (*connect.Response[v1.ListPullRequestClassesResponse], error)
-	// The repositories this host can start work in: the git folders under the `repos.dir` folders and every repo
-	// an agent has worked in, each with its default branch and branches; with `repo` set, that one with its open
+	// The repositories this host can start work in: the git folders under the `repos.dir` folders, those of
+	// `projects.shown` and every repo an agent has worked in, each with its default branch and branches; with `repo` set, that one with its open
 	// pull requests (read from GitHub) too.
 	ListProjects(context.Context, *connect.Request[v1.ListProjectsRequest]) (*connect.Response[v1.ListProjectsResponse], error)
 	// What a root (or any agent) needs to rebuild its picture of the run: the root card, notes, status, unread mail

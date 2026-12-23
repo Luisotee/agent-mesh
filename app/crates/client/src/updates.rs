@@ -31,38 +31,48 @@ pub struct UpdateState {
     pub error: Option<String>,
 }
 
-/// How this copy of the app replaces itself.
+/// How this app was installed, which says how a newer one gets in.
 #[derive(Clone)]
-enum SelfUpdate {
+enum Installed {
+    /// By the Windows installer, which left its uninstaller beside the program.
     Installer,
     AppImage(PathBuf),
+    /// From the deb, or unpacked from the Windows zip: the user gets the next one.
+    ByHand,
 }
 
-impl SelfUpdate {
-    fn of_this_app() -> Option<Self> {
+impl Installed {
+    fn of_this_app() -> Self {
         if cfg!(windows) {
-            let exe = std::env::current_exe().ok()?;
-            return exe.with_file_name(UNINSTALLER).is_file().then_some(Self::Installer);
+            let installer = std::env::current_exe().is_ok_and(|exe| exe.with_file_name(UNINSTALLER).is_file());
+            return if installer { Self::Installer } else { Self::ByHand };
         }
-        // A program started from another AppImage has that one's variables: this one must run from the mounted image.
-        let (image, mounted) = (PathBuf::from(std::env::var_os("APPIMAGE")?), PathBuf::from(std::env::var_os("APPDIR")?));
-        let ours = std::env::current_exe().is_ok_and(|exe| exe.starts_with(mounted));
-        (cfg!(target_os = "linux") && ours && image.is_file()).then_some(Self::AppImage(image))
+        own_appimage().map_or(Self::ByHand, Self::AppImage)
     }
 
-    /// The release's file for this machine, as `SHA256SUMS` lists it.
+    /// The release's file for this machine, as `SHA256SUMS` lists it (app/scripts/package.sh names them).
     fn file(&self, version: &str) -> String {
         let arch = std::env::consts::ARCH;
         match self {
             Self::Installer => format!("agent-mesh-app-Setup-{version}-{arch}.exe"),
             Self::AppImage(_) => format!("agent-mesh-app-{version}-{arch}.AppImage"),
+            Self::ByHand if cfg!(windows) => format!("agent-mesh-app-{version}-windows-{arch}.zip"),
+            Self::ByHand => format!("agent-mesh-app_{version}_{}.deb", if arch == "aarch64" { "arm64" } else { "amd64" }),
         }
     }
 }
 
+/// The AppImage this app runs from. A program started from another AppImage has that one's variables: this one must run
+/// from the mounted image.
+pub(crate) fn own_appimage() -> Option<PathBuf> {
+    let (image, mounted) = (PathBuf::from(std::env::var_os("APPIMAGE")?), PathBuf::from(std::env::var_os("APPDIR")?));
+    let ours = std::env::current_exe().is_ok_and(|exe| exe.starts_with(mounted));
+    (cfg!(target_os = "linux") && ours && image.is_file()).then_some(image)
+}
+
 /// A checked download, with the sum it must still have when it is used.
 struct Ready {
-    how: SelfUpdate,
+    how: Installed,
     file: PathBuf,
     sum: String,
 }
@@ -124,15 +134,18 @@ impl Updates {
         if known && self.state.borrow().ready {
             return Ok(());
         }
+        let how = Installed::of_this_app();
+        let name = how.file(&release.version);
+        // A release may come without this app, as long as it exists beside the older one: that is no update.
+        let Some(sum) = release.sum_of(&name).await? else { return Ok(()) };
         self.set(|s| {
             s.newer = Some(release.clone());
             s.ready = false;
         });
         self.ready().take();
-        let Some(how) = SelfUpdate::of_this_app() else { return Ok(()) };
-        let name = how.file(&release.version);
-        // A release without a file for this machine is one to get by hand.
-        let Some(sum) = release.sum_of(&name).await? else { return Ok(()) };
+        if matches!(how, Installed::ByHand) {
+            return Ok(());
+        }
         // What an earlier version left there is of no use any more.
         let _ = tokio::fs::remove_dir_all(dir).await;
         tokio::fs::create_dir_all(dir).await.map_err(|e| Error::internal(format!("couldn't make a folder for the update: {e}")))?;
@@ -155,8 +168,8 @@ impl Updates {
             return Err(std::io::Error::other("the downloaded update changed on the disk"));
         }
         match ready.how {
-            SelfUpdate::Installer => std::process::Command::new(&ready.file).arg("/S").spawn().map(drop),
-            SelfUpdate::AppImage(image) => {
+            Installed::Installer => std::process::Command::new(&ready.file).arg("/S").spawn().map(drop),
+            Installed::AppImage(image) => {
                 // Beside the image, so the last step is a rename that is whole or not at all.
                 let mut next = image.clone().into_os_string();
                 next.push(".new");
@@ -169,6 +182,7 @@ impl Updates {
                 std::fs::rename(&next, &image)?;
                 std::fs::remove_file(&ready.file)
             }
+            Installed::ByHand => Ok(()),
         }
     }
 }

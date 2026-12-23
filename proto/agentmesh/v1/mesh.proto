@@ -812,8 +812,8 @@ service MeshService {
     };
   }
 
-  // The repositories this host can start work in: the git folders under the `repos.dir` folders and every repo
-  // an agent has worked in, each with its default branch and branches; with `repo` set, that one with its open
+  // The repositories this host can start work in: the git folders under the `repos.dir` folders, those of
+  // `projects.shown` and every repo an agent has worked in, each with its default branch and branches; with `repo` set, that one with its open
   // pull requests (read from GitHub) too.
   rpc ListProjects(ListProjectsRequest) returns (ListProjectsResponse) {
     option (action) = {
@@ -5525,6 +5525,10 @@ message ListProjectsRequest {
   // its origin and no pull requests. For a check before the repo is used; without it the call may take up to 15 s.
   // Ignored without `repo` (the full list asks git only).
   bool quick = 2;
+  // Without `repo`: also the git repos found in the daemon user's home (a few folders deep, no link followed, for a few
+  // seconds at most), the last written first after those agents used. For a first start, where the host knows none yet. A
+  // read-only device gets the plain list.
+  bool find = 3;
 }
 
 // A pull request a workspace can start from: the branch to start the worktree on.

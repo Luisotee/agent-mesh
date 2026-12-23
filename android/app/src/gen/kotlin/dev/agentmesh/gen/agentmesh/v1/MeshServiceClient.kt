@@ -879,8 +879,8 @@ public class MeshServiceClient(
 
 
   /**
-   *  The repositories this host can start work in: the git folders under the `repos.dir` folders and every repo
-   *  an agent has worked in, each with its default branch and branches; with `repo` set, that one with its open
+   *  The repositories this host can start work in: the git folders under the `repos.dir` folders, those of
+   *  `projects.shown` and every repo an agent has worked in, each with its default branch and branches; with `repo` set, that one with its open
    *  pull requests (read from GitHub) too.
    */
   override suspend fun listProjects(request: ListProjectsRequest, headers: Headers): ResponseMessage<ListProjectsResponse> = client.unary(

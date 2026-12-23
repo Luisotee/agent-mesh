@@ -335,8 +335,8 @@ public interface MeshServiceClientInterface {
   public suspend fun listPullRequestClasses(request: ListPullRequestClassesRequest, headers: Headers = emptyMap()): ResponseMessage<ListPullRequestClassesResponse>
 
   /**
-   *  The repositories this host can start work in: the git folders under the `repos.dir` folders and every repo
-   *  an agent has worked in, each with its default branch and branches; with `repo` set, that one with its open
+   *  The repositories this host can start work in: the git folders under the `repos.dir` folders, those of
+   *  `projects.shown` and every repo an agent has worked in, each with its default branch and branches; with `repo` set, that one with its open
    *  pull requests (read from GitHub) too.
    */
   public suspend fun listProjects(request: ListProjectsRequest, headers: Headers = emptyMap()): ResponseMessage<ListProjectsResponse>

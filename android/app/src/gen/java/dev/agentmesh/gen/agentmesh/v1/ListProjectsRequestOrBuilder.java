@@ -45,4 +45,16 @@ public interface ListProjectsRequestOrBuilder extends
    * @return The quick.
    */
   boolean getQuick();
+
+  /**
+   * <pre>
+   * Without `repo`: also the git repos found in the daemon user's home (a few folders deep, no link followed, for a few
+   * seconds at most), the last written first after those agents used. For a first start, where the host knows none yet. A
+   * read-only device gets the plain list.
+   * </pre>
+   *
+   * <code>bool find = 3 [json_name = "find"];</code>
+   * @return The find.
+   */
+  boolean getFind();
 }

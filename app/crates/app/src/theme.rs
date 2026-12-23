@@ -65,6 +65,14 @@ const TONES: [(u32, u32); 6] = [(0xb99bff, 0x2e2650), (0xff86c3, 0x44203a), (0x6
 
 pub const COLOURS: usize = TONES.len();
 
+/// What the hosts call them (`projects.looks`), in the same order.
+pub const COLOUR_NAMES: [&str; COLOURS] = ["violet", "pink", "sky", "teal", "lime", "indigo"];
+
+/// The colour of a name; none for a name this app does not know.
+pub fn colour_at(name: &str) -> Option<usize> {
+    COLOUR_NAMES.iter().position(|n| *n == name)
+}
+
 /// The colour a project takes when no other holds it.
 pub fn preferred(key: &str) -> usize {
     let hash = key.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));

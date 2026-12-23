@@ -294,19 +294,27 @@ impl Shell {
         if entry.is_quiet() {
             return theme::quiet_tone();
         }
-        theme::tone(self.colours.get(&entry.key).copied().unwrap_or_else(|| theme::preferred(&entry.key)))
+        theme::tone(self.colour_of(entry))
+    }
+
+    /// The colour the user gave the project on any device, else the one this device picked.
+    pub(crate) fn colour_of(&self, entry: &Entry<'_>) -> usize {
+        theme::colour_at(entry.colour).or_else(|| self.colours.get(&entry.key).copied()).unwrap_or_else(|| theme::preferred(&entry.key))
     }
 
     /// Gives each project that shows a colour one of its own, kept on this device; they repeat only when all are taken.
     fn assign_colours(&mut self, _: &mut Context<Self>) {
-        let keys: Vec<String> = self.entries().iter().filter(|e| !e.is_quiet()).map(|e| e.key.clone()).collect();
-        if keys.iter().all(|k| self.colours.contains_key(k)) {
+        let entries = self.entries();
+        let (given, picked): (Vec<_>, Vec<_>) = entries.iter().filter(|e| !e.is_quiet()).partition(|e| theme::colour_at(e.colour).is_some());
+        if picked.iter().all(|e| self.colours.contains_key(&e.key)) {
             return;
         }
         let mut used = [0_usize; theme::COLOURS];
-        for at in keys.iter().filter_map(|k| self.colours.get(k)) {
+        for at in given.iter().filter_map(|e| theme::colour_at(e.colour)).chain(picked.iter().filter_map(|e| self.colours.get(&e.key).copied())) {
             used[at % theme::COLOURS] += 1;
         }
+        let keys: Vec<String> = picked.iter().map(|e| e.key.clone()).collect();
+        drop(entries);
         for key in keys {
             if let std::collections::btree_map::Entry::Vacant(free) = self.colours.entry(key) {
                 let from = theme::preferred(free.key());
