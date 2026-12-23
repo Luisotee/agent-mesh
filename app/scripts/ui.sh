@@ -6,7 +6,7 @@
 #   ui.sh start [WIDTHxHEIGHT]   build and start (default 1440x900)
 #   ui.sh do 'COMMAND' ...       GPUI Kit driver commands, one reply each:
 #                                  find role:button     list elements by accessible name
-#                                  click label:New lead · click 40 80 · key ctrl-k · type hello
+#                                  click "label:New lead" · click 40 80 · key ctrl-k · type hello
 #                                  scroll 700 400 0 -300 · resize 1120 720 · wait 500
 #   ui.sh shot FILE.png          screenshot of the whole screen
 #   ui.sh mesh ARGS...           the `mesh` CLI against the throwaway daemon (to make agents)
