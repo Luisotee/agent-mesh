@@ -132,14 +132,10 @@ impl Shell {
         let (send, attach_to, stop) = (input.clone(), input.clone(), agent.id.clone());
         let attach_agent = agent.id.clone();
         let mic = self.render_mic(&agent.id, &agent.id, &input, cx);
-        let row = h_flex()
-            .w_full()
-            .items_center()
+        // The chips wrap in a narrow box (the split view); the tools stay at the right.
+        let tools = h_flex()
+            .ml_auto()
             .gap(px(2.))
-            .child(model)
-            .children(effort)
-            .children(run)
-            .child(div().flex_1())
             .child(mic)
             .when(attachable, |el| {
                 el.child(tool("attach", IconName::Paperclip, "Attach a file", cx).on_click(cx.listener(move |this, _, window, cx| {
@@ -161,6 +157,7 @@ impl Shell {
                     .on_click(cx.listener(move |this, _, window, cx| this.send_draft(&send, false, window, cx)))
                     .child(parts::icon(IconName::ArrowUp, 18.).text_color(rail.bg)),
             );
+        let row = h_flex().w_full().flex_wrap().items_center().gap(px(2.)).child(model).children(effort).children(run).child(tools);
         let text = Textarea::new(&input).appearance(false).text_size(px(15.)).into_any_element();
         h_flex()
             .flex_none()
