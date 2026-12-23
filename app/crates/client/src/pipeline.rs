@@ -2,7 +2,8 @@
 //! (`desktop/src/pipeline.ts`): for each worker that changes code, where it is on the road to a merged pull request, in
 //! five steps, and what it does there. A smooth percentage would be invented; the steps are not.
 
-use crate::proto::{AgentRole, AgentStage, AgentState, OverviewAgent, PullRequest, RunOverview};
+use crate::lists::held_for_lead;
+use crate::proto::{AgentRole, AgentStage, AgentState, OverviewAgent, PendingPermission, PullRequest, RunOverview};
 use crate::words::short_name_of;
 
 pub const STEPS: [&str; 5] = ["Plan", "Build", "Review", "Checks", "Merged"];
@@ -163,20 +164,32 @@ fn task(a: &OverviewAgent, repo: &str) -> Task {
     out
 }
 
-/// The tasks of a run: those still open, the most urgent first, then those that are over.
-pub fn tasks(o: &RunOverview, repo: &str) -> Vec<Task> {
+/// What a prompt the host holds asks: its question, else the tool and what it wants to do.
+fn asks(p: &PendingPermission) -> String {
+    match p.questions.first() {
+        Some(q) => line(&[&q.question]),
+        None if p.summary.is_empty() => p.tool.clone(),
+        None => line(&[&format!("{}: {}", p.tool, p.summary)]),
+    }
+}
+
+/// The tasks of a run: those still open, the most urgent first, then those that are over. A worker with a prompt held for
+/// the user waits for them, though the overview may not say so.
+pub fn tasks(o: &RunOverview, prompts: &[PendingPermission], repo: &str) -> Vec<Task> {
     let mut out: Vec<Task> = Vec::new();
     for a in o.trouble.iter().chain(&o.working).chain(&o.idle) {
         if a.role() != AgentRole::Worker || out.iter().any(|t| t.agent_id == a.agent_id) {
             continue;
         }
-        let mut t = task(a, repo);
-        if t.needs
-            && let Some(ask) = o.needs_you.iter().find(|w| w.for_user && w.agent_id == a.agent_id)
-        {
-            let m = ask.message.as_ref();
-            let text = line(&[m.map_or("", |m| &m.body), &ask.detail]);
-            if !text.is_empty() {
+        let prompt = prompts.iter().find(|p| p.agent_id == a.agent_id && !held_for_lead(p));
+        let mut t = match prompt {
+            Some(_) => task(&OverviewAgent { stage: AgentStage::NeedsYou as i32, ..a.clone() }, repo),
+            None => task(a, repo),
+        };
+        if t.needs {
+            let ask = o.needs_you.iter().find(|w| w.for_user && w.agent_id == a.agent_id);
+            let text = ask.map(|w| line(&[w.message.as_ref().map_or("", |m| &m.body), &w.detail])).filter(|t| !t.is_empty()).or_else(|| prompt.map(asks));
+            if let Some(text) = text {
                 t.doing = text;
             }
         }
