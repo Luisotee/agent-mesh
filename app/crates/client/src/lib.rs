@@ -57,7 +57,7 @@ pub use error::{Code, Error, Result};
 pub use events::{Event, Notice};
 pub use host::Host;
 pub use hosts::{HostInfo, HostKind};
-pub use link::{PairingLink, SCHEME};
+pub use link::{PairingLink, SCHEME, is_web_link};
 pub use local::{LocalDaemon, LocalFix, LocalState};
 pub use recorder::{Finished, LONGEST_VOICE, Phase, RecorderState, Voice, VoiceMessage};
 pub use release::Release;

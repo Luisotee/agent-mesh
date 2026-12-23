@@ -90,6 +90,11 @@ impl PairingLink {
     }
 }
 
+/// Whether a link from a host's text may be opened in the browser.
+pub fn is_web_link(url: &str) -> bool {
+    url.len() < 2048 && Url::parse(url).is_ok_and(|u| matches!(u.scheme(), "http" | "https"))
+}
+
 pub(crate) fn target_of(route: &Route) -> String {
     match (&route.direct, &route.relay) {
         (Some(d), _) => format!("{}:{}", d.host, d.port),
