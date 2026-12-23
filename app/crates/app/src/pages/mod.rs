@@ -7,7 +7,7 @@ mod activity;
 mod guidance;
 mod history;
 mod hosts;
-mod kit;
+pub mod kit;
 mod knowledge;
 mod lead;
 mod plugins;
@@ -17,6 +17,9 @@ mod recording;
 mod secrets;
 mod services;
 mod settings;
+
+pub use about::follow_updates;
+pub use recording::Pill as RecordingPill;
 
 use std::sync::Arc;
 

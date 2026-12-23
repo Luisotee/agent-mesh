@@ -65,9 +65,7 @@ impl View {
         for warning in &p.warnings {
             row = row.wrong(warning.clone());
         }
-        row = row
-            .chips(p.builtin.then(|| kit::chip("Built in", cx)))
-            .chips([count(p.skills.len(), "skill"), count(p.profiles.len(), "profile")].into_iter().flatten().map(|c| kit::chip(c, cx)));
+        row = row.chips(p.builtin.then(|| kit::chip("Built in", cx))).chips([count(p.skills.len(), "skill"), count(p.profiles.len(), "profile")].into_iter().flatten().map(|c| kit::chip(c, cx)));
         if !p.builtin && !kit::read_only(&self.ctx) {
             let (host, name, me) = (host.clone(), p.name.clone(), cx.weak_entity());
             row = row.action(kit::more(("more", i), &p.name, cx, move |menu, _, _| {
@@ -96,7 +94,8 @@ impl Render for View {
         let problem = (!self.plugins.error.is_empty()).then(|| kit::problem("again", &self.plugins.error, cx.listener(|this, _, _, cx| this.load(cx)), cx));
         let mut install = {
             let (locked, host) = (kit::read_only(&self.ctx), host.clone());
-            (!locked).then(|| kit::main_button("install", "Install plugin…", Some(IconName::Plus), cx).on_click(cx.listener(move |_, _, window, cx| Self::install(&host, window, cx))).into_any_element())
+            (!locked)
+                .then(|| kit::main_button("install", "Install plugin…", Some(IconName::Plus), cx).on_click(cx.listener(move |_, _, window, cx| Self::install(&host, window, cx))).into_any_element())
         };
         let body = match &self.plugins.value {
             None => kit::column([problem.unwrap_or_else(|| kit::skeleton(4, cx))]),

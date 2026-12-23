@@ -23,6 +23,8 @@ impl Shell {
                 .child(parts::icon(IconName::Waypoints, 20.).text_color(rail.fg))
                 .child(div().ml(px(8.)).font_weight(FontWeight::BOLD).child("agent-mesh"))
                 .child(div().flex_1().min_w_0().flex().justify_center().overflow_hidden().child(self.render_limits(cx)))
+                .child(self.recording.clone())
+                .children(self.render_update(cx))
                 .child(
                     parts::plain("search", 10., None, cx)
                         .on_click(cx.listener(|this, _, window, cx| this.open_palette(window, cx)))

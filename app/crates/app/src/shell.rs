@@ -86,6 +86,8 @@ pub struct Shell {
     pub(crate) suggestion: Suggestion,
     /// The view of the screen now open, kept while it is.
     pub(crate) screen: Option<AnyView>,
+    /// The running recording's place in the title bar.
+    pub(crate) recording: Entity<crate::pages::RecordingPill>,
 }
 
 impl Shell {
@@ -110,6 +112,7 @@ impl Shell {
             local: Local::default(),
             suggestion: Suggestion::default(),
             screen: None,
+            recording: cx.new(|cx| crate::pages::RecordingPill::new(&client, cx)),
         };
         let mut hosts = client.watch_hosts();
         cx.spawn(async move |this, cx| {
@@ -126,6 +129,7 @@ impl Shell {
             shell.look_local(true, window, cx);
         }
         cx.observe_self(Self::sync_chat).detach();
+        crate::pages::follow_updates(&client, cx);
         let me = cx.entity();
         cx.observe_in(&me, window, |this, _, window, cx| {
             this.sync_terminal(window, cx);

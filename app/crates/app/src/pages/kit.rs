@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::pin::Pin;
 use std::rc::Rc;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use agent_mesh_client::proto::ActorClass;
 use agent_mesh_client::state::{Connection, millis};
@@ -83,6 +83,19 @@ pub fn keep<V: 'static>(ctx: &Ctx, window: &mut Window, cx: &mut Context<V>, epo
         look(view, window, cx);
         cx.observe_in(&shell, window, move |view, _, window, cx| look(view, window, cx)).detach();
     });
+}
+
+/// Runs `again` for as long as the view is open, after each `pause`.
+pub fn every<V: 'static>(window: &mut Window, cx: &mut Context<V>, pause: fn(&V) -> Duration, again: fn(&mut V, &mut Window, &mut Context<V>)) {
+    cx.spawn_in(window, async move |this, cx| {
+        while let Ok(pause) = this.read_with(cx, |view, _| pause(view)) {
+            cx.background_executor().timer(pause).await;
+            if this.update_in(cx, again).is_err() {
+                return;
+            }
+        }
+    })
+    .detach();
 }
 
 /// Runs a change; a refusal shows as a notification.
@@ -386,12 +399,7 @@ pub fn entry(id: impl Into<ElementId>, icon: IconName, name: &str, on: bool, cx:
 /// The entries of one kind in such a list, under its name.
 pub fn entries(name: &'static str, entries: Vec<AnyElement>, cx: &App) -> AnyElement {
     let rail = Rail::of(cx);
-    v_flex()
-        .w_full()
-        .gap(px(2.))
-        .child(div().px(px(10.)).pb(px(4.)).text_size(px(13.)).font_weight(FontWeight(620.)).text_color(rail.muted).child(name))
-        .children(entries)
-        .into_any_element()
+    v_flex().w_full().gap(px(2.)).child(div().px(px(10.)).pb(px(4.)).text_size(px(13.)).font_weight(FontWeight(620.)).text_color(rail.muted).child(name)).children(entries).into_any_element()
 }
 
 /// The head of a detail: its name and what is done to it.
@@ -473,6 +481,7 @@ enum Kind {
     Switch,
     Many(Vec<(SharedString, SharedString)>),
     Note,
+    Link(&'static str),
 }
 
 /// The values of a form, by its fields' keys.
@@ -532,7 +541,7 @@ impl Field {
         Self { key, label: label.into(), hint: SharedString::default(), placeholder: SharedString::default(), kind, text: String::new(), on: false, many: Vec::new(), locked: false, when: None }
     }
 
-    pub fn line(key: &'static str, label: &'static str, value: impl Into<String>) -> Self {
+    pub fn line(key: &'static str, label: impl Into<SharedString>, value: impl Into<String>) -> Self {
         Self { text: value.into(), ..Self::new(key, label, Kind::Line { secret: false }) }
     }
 
@@ -567,6 +576,11 @@ impl Field {
     /// Words between the fields.
     pub fn note(text: impl Into<SharedString>) -> Self {
         Self::new("", text, Kind::Note)
+    }
+
+    /// A page that says more.
+    pub fn link(label: &'static str, url: &'static str) -> Self {
+        Self::new("", label, Kind::Link(url))
     }
 
     pub fn hint(mut self, hint: impl Into<SharedString>) -> Self {
@@ -698,7 +712,7 @@ impl Form {
                         picks.push(cx.subscribe(&state, |_, _, _: &SelectEvent<Vec<Choice>>, cx| cx.notify()));
                         Control::Pick(state)
                     }
-                    Kind::Segments(_) | Kind::Switch | Kind::Many(_) | Kind::Note => Control::Own,
+                    Kind::Segments(_) | Kind::Switch | Kind::Many(_) | Kind::Note | Kind::Link(_) => Control::Own,
                 };
                 (field, control)
             })
@@ -791,6 +805,10 @@ impl Form {
                     })))
                     .children(hint)
                     .into_any_element();
+            }
+            (Kind::Link(url), _) => {
+                let url = *url;
+                return h_flex().child(button("form-link", field.label.clone(), Some(IconName::ExternalLink), cx).on_click(move |_, _, cx| cx.open_url(url))).into_any_element();
             }
             _ => return div().text_size(px(14.)).line_height(px(20.)).text_color(rail.muted).child(field.label.clone()).into_any_element(),
         };

@@ -48,6 +48,7 @@ impl Shell {
             .min_h_0()
             .gap(px(14.))
             .child(heading("agent-mesh", rail.fg))
+            .children(self.render_host_picker(cx))
             .child(v_flex().id("screens").flex_1().min_h_0().gap(px(2.)).overflow_y_scroll().children(Screen::APP.map(|screen| {
                 let on = self.nav.page == Page::Screen(screen);
                 parts::plain(screen.id(), 11., on.then_some(rail.sel), cx)

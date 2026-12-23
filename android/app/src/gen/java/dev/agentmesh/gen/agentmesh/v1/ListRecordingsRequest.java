@@ -15,7 +15,116 @@ public  final class ListRecordingsRequest extends
     // @@protoc_insertion_point(message_implements:agentmesh.v1.ListRecordingsRequest)
     ListRecordingsRequestOrBuilder {
   private ListRecordingsRequest() {
+    runId_ = "";
   }
+  public static final int OPENED_FIELD_NUMBER = 1;
+  private boolean opened_;
+  /**
+   * <pre>
+   * The finished ones instead (state DONE), each with its run, agent and where it was opened, for as long as the run's
+   * files are kept. For a device only: an agent gets none.
+   * </pre>
+   *
+   * <code>bool opened = 1 [json_name = "opened"];</code>
+   * @return The opened.
+   */
+  @java.lang.Override
+  public boolean getOpened() {
+    return opened_;
+  }
+  /**
+   * <pre>
+   * The finished ones instead (state DONE), each with its run, agent and where it was opened, for as long as the run's
+   * files are kept. For a device only: an agent gets none.
+   * </pre>
+   *
+   * <code>bool opened = 1 [json_name = "opened"];</code>
+   * @param value The opened to set.
+   */
+  private void setOpened(boolean value) {
+    
+    opened_ = value;
+  }
+  /**
+   * <pre>
+   * The finished ones instead (state DONE), each with its run, agent and where it was opened, for as long as the run's
+   * files are kept. For a device only: an agent gets none.
+   * </pre>
+   *
+   * <code>bool opened = 1 [json_name = "opened"];</code>
+   */
+  private void clearOpened() {
+
+    opened_ = false;
+  }
+
+  public static final int RUN_ID_FIELD_NUMBER = 2;
+  private java.lang.String runId_;
+  /**
+   * <pre>
+   * With `opened`: this run's recording alone, with its transcript.
+   * </pre>
+   *
+   * <code>string run_id = 2 [json_name = "runId"];</code>
+   * @return The runId.
+   */
+  @java.lang.Override
+  public java.lang.String getRunId() {
+    return runId_;
+  }
+  /**
+   * <pre>
+   * With `opened`: this run's recording alone, with its transcript.
+   * </pre>
+   *
+   * <code>string run_id = 2 [json_name = "runId"];</code>
+   * @return The bytes for runId.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getRunIdBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(runId_);
+  }
+  /**
+   * <pre>
+   * With `opened`: this run's recording alone, with its transcript.
+   * </pre>
+   *
+   * <code>string run_id = 2 [json_name = "runId"];</code>
+   * @param value The runId to set.
+   */
+  private void setRunId(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    runId_ = value;
+  }
+  /**
+   * <pre>
+   * With `opened`: this run's recording alone, with its transcript.
+   * </pre>
+   *
+   * <code>string run_id = 2 [json_name = "runId"];</code>
+   */
+  private void clearRunId() {
+
+    runId_ = getDefaultInstance().getRunId();
+  }
+  /**
+   * <pre>
+   * With `opened`: this run's recording alone, with its transcript.
+   * </pre>
+   *
+   * <code>string run_id = 2 [json_name = "runId"];</code>
+   * @param value The bytes for runId to set.
+   */
+  private void setRunIdBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    runId_ = value.toStringUtf8();
+
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.ListRecordingsRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -113,6 +222,118 @@ public  final class ListRecordingsRequest extends
     }
 
 
+    /**
+     * <pre>
+     * The finished ones instead (state DONE), each with its run, agent and where it was opened, for as long as the run's
+     * files are kept. For a device only: an agent gets none.
+     * </pre>
+     *
+     * <code>bool opened = 1 [json_name = "opened"];</code>
+     * @return The opened.
+     */
+    @java.lang.Override
+    public boolean getOpened() {
+      return instance.getOpened();
+    }
+    /**
+     * <pre>
+     * The finished ones instead (state DONE), each with its run, agent and where it was opened, for as long as the run's
+     * files are kept. For a device only: an agent gets none.
+     * </pre>
+     *
+     * <code>bool opened = 1 [json_name = "opened"];</code>
+     * @param value The opened to set.
+     * @return This builder for chaining.
+     */
+    public Builder setOpened(boolean value) {
+      copyOnWrite();
+      instance.setOpened(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The finished ones instead (state DONE), each with its run, agent and where it was opened, for as long as the run's
+     * files are kept. For a device only: an agent gets none.
+     * </pre>
+     *
+     * <code>bool opened = 1 [json_name = "opened"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearOpened() {
+      copyOnWrite();
+      instance.clearOpened();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * With `opened`: this run's recording alone, with its transcript.
+     * </pre>
+     *
+     * <code>string run_id = 2 [json_name = "runId"];</code>
+     * @return The runId.
+     */
+    @java.lang.Override
+    public java.lang.String getRunId() {
+      return instance.getRunId();
+    }
+    /**
+     * <pre>
+     * With `opened`: this run's recording alone, with its transcript.
+     * </pre>
+     *
+     * <code>string run_id = 2 [json_name = "runId"];</code>
+     * @return The bytes for runId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getRunIdBytes() {
+      return instance.getRunIdBytes();
+    }
+    /**
+     * <pre>
+     * With `opened`: this run's recording alone, with its transcript.
+     * </pre>
+     *
+     * <code>string run_id = 2 [json_name = "runId"];</code>
+     * @param value The runId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRunId(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setRunId(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * With `opened`: this run's recording alone, with its transcript.
+     * </pre>
+     *
+     * <code>string run_id = 2 [json_name = "runId"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearRunId() {
+      copyOnWrite();
+      instance.clearRunId();
+      return this;
+    }
+    /**
+     * <pre>
+     * With `opened`: this run's recording alone, with its transcript.
+     * </pre>
+     *
+     * <code>string run_id = 2 [json_name = "runId"];</code>
+     * @param value The bytes for runId to set.
+     * @return This builder for chaining.
+     */
+    public Builder setRunIdBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setRunIdBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.ListRecordingsRequest)
   }
   @java.lang.Override
@@ -128,9 +349,13 @@ public  final class ListRecordingsRequest extends
         return new Builder();
       }
       case BUILD_MESSAGE_INFO: {
-          java.lang.Object[] objects = null;
+          java.lang.Object[] objects = new java.lang.Object[] {
+            "opened_",
+            "runId_",
+          };
           java.lang.String info =
-              "\u0000\u0000";
+              "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u0007\u0002\u0208" +
+              "";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
