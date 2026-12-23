@@ -204,10 +204,14 @@ impl Shell {
             .child(
                 h_flex()
                     .gap(px(8.))
-                    .child(action(SharedString::from(format!("allow-{id}")), yes, rail.need, rail.onneed, cx).disabled(unanswered).on_click(cx.listener(move |this, _, window, cx| {
-                        let answers = this.answers.get(&allow).and_then(|a| a.done(&questions)).unwrap_or_default();
-                        this.decide(&allow, true, answers, window, cx);
-                    })))
+                    .child(
+                        action(SharedString::from(format!("allow-{id}")), yes, if unanswered { rail.soft } else { rail.need }, if unanswered { rail.muted } else { rail.onneed }, cx)
+                            .disabled(unanswered)
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                let answers = this.answers.get(&allow).and_then(|a| a.done(&questions)).unwrap_or_default();
+                                this.decide(&allow, true, answers, window, cx);
+                            })),
+                    )
                     .child(action(SharedString::from(format!("deny-{id}")), no, rail.soft, rail.fg, cx).on_click(cx.listener(move |this, _, window, cx| {
                         this.decide(&deny, false, Vec::new(), window, cx);
                     }))),
