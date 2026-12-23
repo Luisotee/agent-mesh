@@ -1,5 +1,6 @@
 //! The computers this app reaches: their state, the devices and browsers paired with each, Tailscale, and adding one.
 
+use crate::toast::Toast;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
@@ -392,7 +393,7 @@ impl View {
                             if is_web_link(&made.web_url) {
                                 cx.open_url(&made.web_url);
                             } else {
-                                window.push_notification("The host gave no page to open.", cx);
+                                window.push_notification(Toast::said("The host gave no page to open."), cx);
                             }
                         });
                     }))
@@ -432,7 +433,7 @@ impl View {
                         String::new()
                     };
                     if !note.is_empty() {
-                        window.push_notification(note, cx);
+                        window.push_notification(Toast::said(note), cx);
                     }
                     let _ = me.update(cx, Self::load_tailnet);
                 });
@@ -622,7 +623,7 @@ fn approve_code(host: &Host, window: &mut Window, cx: &mut App) {
         }
         kit::sent(api.pair_browser(PairBrowserRequest { code: v.text("code"), read_only: v.on("read_only"), ..Default::default() }))
     };
-    kit::open_form(form, window, cx, save, |answer, window, cx| window.push_notification(format!("The browser showing {} signs in now.", answer.code), cx));
+    kit::open_form(form, window, cx, save, |answer, window, cx| window.push_notification(Toast::said(format!("The browser showing {} signs in now.", answer.code)), cx));
 }
 
 // ── a link or a code to use elsewhere ───────────────────────────────────────────────────────────────────────────────

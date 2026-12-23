@@ -1,6 +1,7 @@
 //! The pull requests of the open project's runs: open ones first, each with its checks, a way to it on GitHub and a
 //! hold that keeps its lead from merging it.
 
+use crate::toast::Toast;
 use agent_mesh_client::proto::{HoldPullRequestRequest, MessageType, PullRequest, SendMessageRequest};
 use agent_mesh_client::{Host, is_web_link};
 use gpui_kit::assets::IconName;
@@ -146,5 +147,5 @@ fn comment_form(host: Host, to: String, who: &str, about: String, window: &mut W
         let request = SendMessageRequest { to: to.clone(), r#type: MessageType::Task.into(), body: format!("Comment on {about}:\n\n{body}"), ..Default::default() };
         kit::sent(host.api().send_message(request))
     };
-    kit::open_form(form, window, cx, save, |_, window, cx| window.push_notification("Comment sent", cx));
+    kit::open_form(form, window, cx, save, |_, window, cx| window.push_notification(Toast::said("Comment sent"), cx));
 }

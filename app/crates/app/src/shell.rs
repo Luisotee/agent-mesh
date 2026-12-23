@@ -146,6 +146,8 @@ pub struct Shell {
     pub(crate) recording: Entity<crate::pages::RecordingPill>,
     /// The CLIs' model lists, read when the limits table opens.
     pub(crate) held_lists: Arc<Vec<CliModels>>,
+    /// The limits table is open: the bar's tooltips make way for it.
+    pub(crate) limits_open: bool,
     /// Counts down to the rings standing still while the window is behind another.
     stilling: Option<Task<()>>,
     /// The projects removed from this device's rail.
@@ -213,6 +215,7 @@ impl Shell {
             recording: cx.new(|cx| crate::pages::RecordingPill::new(&client, cx)),
             stilling: None,
             held_lists: Arc::default(),
+            limits_open: false,
             hidden: client.store().get(projects::HIDDEN).unwrap_or_default(),
             more: More::default(),
             find: None,

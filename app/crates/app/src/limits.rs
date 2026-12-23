@@ -55,44 +55,84 @@ fn short(span: Span) -> &'static str {
     }
 }
 
-fn summary(q: &Quota, rail: &Rail) -> Div {
-    let rings = q.bars().into_iter().map(|w| ((w.used / 100.) as f32, color(w, q.vendor, rail))).collect();
-    let worst = q.worst().map(|w| (format!("{} {:.0}%", short(w.span), w.used), warning(w, rail).unwrap_or(rail.muted)));
-    let rings = div()
-        .relative()
-        .size(px(30.))
-        .flex_none()
-        .child(parts::usage_rings(30., rings, rail.track))
-        .child(div().absolute().inset_0().flex().items_center().justify_center().child(parts::vendor_mark(mark(q.vendor), 9.)));
-    h_flex().gap(px(7.)).items_center().px(px(8.)).child(rings).child(
-        v_flex()
-            .items_start()
-            .line_height(px(14.))
-            .child(div().text_size(px(12.5)).font_weight(FontWeight::BOLD).child(q.name.clone()))
-            .children(worst.map(|(text, colour)| div().text_size(px(11.5)).text_color(colour).child(text))),
-    )
+/// A CLI's entry in the bar: its name once, a ring an account, and under the name each account's figure in the same order.
+/// A narrow bar draws smaller rings, and the figures of several accounts without their spans.
+fn summary(group: &[Quota], narrow: bool, tip: bool, rail: &Rail) -> AnyElement {
+    let [first, ..] = group else { return div().into_any_element() };
+    let several = group.len() > 1;
+    let size = if narrow { 24. } else { 30. };
+    let rings = h_flex().flex_none().gap(px(3.)).children(group.iter().map(|q| {
+        let rings = q.bars().into_iter().map(|w| ((w.used / 100.) as f32, color(w, q.vendor, rail))).collect();
+        div()
+            .relative()
+            .size(px(size))
+            .flex_none()
+            .child(parts::usage_rings(size, rings, rail.track))
+            .child(div().absolute().inset_0().flex().items_center().justify_center().child(parts::vendor_mark(mark(q.vendor), size * 0.3)))
+    }));
+    let figures = group.iter().filter_map(|q| q.worst()).map(|w| {
+        let text = if several && narrow { format!("{:.0}%", w.used) } else { format!("{} {:.0}%", short(w.span), w.used) };
+        div().text_color(warning(w, rail).unwrap_or(rail.muted)).child(text)
+    });
+    let name = if several { first.name.clone() } else { first.alone() };
+    let which = group.iter().filter_map(|q| q.worst().map(|w| format!("{}: {} {:.0}%", q.account_label(), short(w.span), w.used))).collect::<Vec<_>>().join("\n");
+    h_flex()
+        .id(SharedString::from(format!("limit-{name}")))
+        .gap(px(7.))
+        .items_center()
+        .px(px(if narrow { 5. } else { 8. }))
+        .when(several && tip, |el| el.tip(which))
+        .child(rings)
+        .child(
+            v_flex()
+                .items_start()
+                .line_height(px(14.))
+                .child(div().text_size(px(12.5)).font_weight(FontWeight::BOLD).whitespace_nowrap().child(name))
+                .child(h_flex().gap(px(if narrow { 5. } else { 9. })).text_size(px(11.5)).whitespace_nowrap().children(figures)),
+        )
+        .into_any_element()
+}
+
+/// What the bar's entries need with their spans named, near enough: rings, and the wider of a name and its figures.
+fn wide(usage: &Usage) -> f32 {
+    usage.by_cli().map(|g| g.len() as f32 * 33. + 23. + (g.len() as f32 * 50.).max(80.)).sum()
 }
 
 impl Shell {
-    pub(crate) fn render_limits(&self, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn render_limits(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let Some(usage) = self.state().usage.clone().filter(|u| !u.quotas.is_empty()) else {
             return div().into_any_element();
         };
-        let spoken: Vec<String> = usage.quotas.iter().filter_map(|q| q.worst().map(|w| format!("{} {:.0}%", q.name, w.used))).collect();
+        // The rest of the bar, the app's name and the buttons, takes about 520 of it.
+        let narrow = wide(&usage) > f32::from(window.viewport_size().width) - 520.;
+        let spoken: Vec<String> = usage
+            .by_cli()
+            .map(|group| match group {
+                [q] => format!("{} {}", q.alone(), q.worst().map_or_else(String::new, |w| format!("{:.0}%", w.used))),
+                _ => {
+                    let accounts: Vec<String> = group.iter().filter_map(|q| q.worst().map(|w| format!("{} {:.0}%", q.account_label(), w.used))).collect();
+                    format!("{} {}", group.first().map_or("", |q| &q.name), accounts.join(" "))
+                }
+            })
+            .collect();
         let me = cx.entity();
         let opened = me.clone();
         Popover::new("limits")
             .anchor(Anchor::TopCenter)
             .on_open_change(move |open, _, cx| {
-                if *open {
-                    opened.update(cx, Shell::read_limits);
-                }
+                opened.update(cx, |this, cx| {
+                    this.limits_open = *open;
+                    if *open {
+                        this.read_limits(cx);
+                    }
+                    cx.notify();
+                });
             })
             .trigger(
                 parts::plain("limits-button", 12., None, cx)
                     .accessibility_label(SharedString::from(format!("Limits: {}", spoken.join(", "))))
-                    .child(h_flex().h(px(40.)).items_center().overflow_hidden().children(usage.quotas.iter().map(|q| summary(q, &rail)))),
+                    .child(h_flex().h(px(40.)).items_center().overflow_hidden().children(usage.by_cli().map(|group| summary(group, narrow, !self.limits_open, &rail)))),
             )
             .content(move |_, _, cx| limits_table(&me, cx))
             .into_any_element()
@@ -128,6 +168,26 @@ fn cell() -> Div {
     div().w(px(96.)).flex_none()
 }
 
+fn cli_label(q: &Quota, name: String) -> Div {
+    h_flex().gap(px(8.)).items_center().child(parts::vendor_mark(mark(q.vendor), 14.)).child(div().text_size(px(13.5)).font_weight(FontWeight::BOLD).child(name))
+}
+
+/// One account's windows under the table's columns, after what names it.
+fn table_row(label: Div, q: &Quota, rail: &Rail) -> Div {
+    let bars = q.bars();
+    h_flex().items_start().child(label.flex_1().min_w_0()).children(SPANS.map(|(span, _)| {
+        cell().children(bars.iter().find(|w| w.span == span).map(|w| {
+            // The CLI's own words ("1h") where it gives no time.
+            let resets = w.resets_at.map_or_else(|| w.resets.clone(), short_time);
+            h_flex().gap(px(6.)).items_center().child(parts::ring(20., (w.used / 100.) as f32, color(w, q.vendor, rail), rail.track)).child(
+                v_flex()
+                    .child(div().text_size(px(13.)).text_color(warning(w, rail).unwrap_or(rail.fg)).child(format!("{:.0}%", w.used)))
+                    .when(!resets.is_empty(), |el| el.child(div().text_size(px(11.)).text_color(rail.muted).whitespace_nowrap().child(resets))),
+            )
+        }))
+    }))
+}
+
 fn limits_table(me: &Entity<Shell>, cx: &mut App) -> AnyElement {
     let rail = Rail::of(cx);
     let state = me.read(cx).state();
@@ -143,30 +203,16 @@ fn limits_table(me: &Entity<Shell>, cx: &mut App) -> AnyElement {
         .gap(px(10.))
         .p(px(4.))
         .child(head)
-        .children(usage.quotas.iter().map(|q| {
-            let bars = q.bars();
-            h_flex()
-                .items_start()
-                .child(
-                    h_flex()
-                        .flex_1()
-                        .min_w_0()
-                        .gap(px(8.))
-                        .items_center()
-                        .child(parts::vendor_mark(mark(q.vendor), 14.))
-                        .child(div().text_size(px(13.5)).font_weight(FontWeight::BOLD).child(q.name.clone())),
-                )
-                .children(SPANS.map(|(span, _)| {
-                    cell().children(bars.iter().find(|w| w.span == span).map(|w| {
-                        // The CLI's own words ("1h") where it gives no time.
-                        let resets = w.resets_at.map_or_else(|| w.resets.clone(), short_time);
-                        h_flex().gap(px(6.)).items_center().child(parts::ring(20., (w.used / 100.) as f32, color(w, q.vendor, &rail), rail.track)).child(
-                            v_flex()
-                                .child(div().text_size(px(13.)).text_color(warning(w, &rail).unwrap_or(rail.fg)).child(format!("{:.0}%", w.used)))
-                                .when(!resets.is_empty(), |el| el.child(div().text_size(px(11.)).text_color(rail.muted).whitespace_nowrap().child(resets))),
-                        )
-                    }))
-                }))
+        .children(usage.by_cli().map(|group| {
+            match group {
+                [q] => table_row(cli_label(q, q.alone()), q, &rail).into_any_element(),
+                // The CLI's name over its accounts, each named under it.
+                _ => v_flex()
+                    .gap(px(6.))
+                    .children(group.first().map(|q| cli_label(q, q.name.clone())))
+                    .children(group.iter().map(|q| table_row(div().pl(px(22.)).text_size(px(13.)).text_color(rail.muted).child(q.account_label().to_owned()), q, &rail)))
+                    .into_any_element(),
+            }
         }))
         .when(!usage.holds.is_empty(), |el| el.child(held(me, &usage, &rail, cx)))
         .children(old.map(|at| {

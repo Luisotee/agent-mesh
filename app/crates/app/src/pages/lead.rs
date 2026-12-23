@@ -1,6 +1,7 @@
 //! A run's own page: what it is at, what it used, what it holds back and decided, its messages, and what can be done
 //! with its lead (rename, hand over or take over, retire, archive).
 
+use crate::toast::Toast;
 use agent_mesh_client::lists::lead_choices;
 use agent_mesh_client::proto::{
     CancelHeldTaskRequest, GetCostRequest, GetCostResponse, GetRunOverviewRequest, GetRunOverviewResponse, HandOverRunRequest, HeldTask, LeadWait, RenameRunRequest, RetireAgentRequest, RunOverview,
@@ -50,7 +51,7 @@ pub(crate) fn hand_over(host: Host, state: &HostState, run: String, window: &mut
         })
         .collect();
     if leads.is_empty() {
-        window.push_notification("No other lead to hand it to", cx);
+        window.push_notification(Toast::said("No other lead to hand it to"), cx);
         return;
     }
     let form = FormSpec {
@@ -68,7 +69,7 @@ pub(crate) fn hand_over(host: Host, state: &HostState, run: String, window: &mut
     };
     kit::open_form(form, window, cx, save, |answer, window, cx| {
         if !answer.notes.is_empty() {
-            window.push_notification(answer.notes.join(" "), cx);
+            window.push_notification(Toast::said(answer.notes.join(" ")), cx);
         }
     });
 }
@@ -132,7 +133,7 @@ impl View {
         let call = host.api().hand_over_run(request);
         kit::act(call, window, cx, |this, answer, window, cx| {
             if !answer.notes.is_empty() {
-                window.push_notification(answer.notes.join(" "), cx);
+                window.push_notification(Toast::said(answer.notes.join(" ")), cx);
             }
             this.load(cx);
         });

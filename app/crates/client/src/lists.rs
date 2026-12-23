@@ -209,6 +209,22 @@ pub struct Lists {
     pub agents: Arc<BTreeMap<String, Arc<AgentView>>>,
 }
 
+impl Lists {
+    /// An agent as the sidebar has it: its project, then its lead's title or its own line. None for one it doesn't list.
+    pub(crate) fn called(&self, agent: &Agent) -> Option<String> {
+        if self.setup.as_ref().is_some_and(|l| l.run.id == agent.run_id) {
+            return Some("Operator".into());
+        }
+        let projects = self.projects.iter().chain(self.groups.iter().flat_map(|g| g.own.iter().chain(&g.projects)));
+        let (project, lead) = projects.flat_map(|p| p.leads.iter().chain(&p.earlier).map(move |l| (p, l))).find(|(_, l)| l.run.id == agent.run_id)?;
+        let line = match &lead.agent {
+            Some(a) if a.id == agent.id && !lead.run.title.is_empty() => lead.run.title.clone(),
+            _ => self.agents.get(&agent.id)?.short_name.clone(),
+        };
+        Some(if project.name.is_empty() { line } else { format!("{} · {line}", project.name) })
+    }
+}
+
 pub fn is_alive(a: &Agent) -> bool {
     !matches!(a.state(), AgentState::Exited | AgentState::Retired)
 }

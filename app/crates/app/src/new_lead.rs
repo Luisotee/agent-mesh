@@ -1,6 +1,7 @@
 //! A new agent's first message, the project and what it runs on: a new lead, or one more worker for the open run.
 
 use crate::parts::Tip as _;
+use crate::toast::Toast;
 use agent_mesh_client::launch::{NewAgent, NewRole};
 use agent_mesh_client::proto::SetModeRequest;
 use gpui_kit::assets::IconName;
@@ -92,7 +93,7 @@ impl Shell {
                 Ok(started) => {
                     if let Some(unsent) = started.unsent {
                         input.update(cx, |input, cx| input.set_value(unsent, window, cx));
-                        window.push_notification("It started, but refused its first message", cx);
+                        window.push_notification(Toast::said("It started, but refused its first message"), cx);
                     }
                     if let Some(args) = &remember {
                         this.remember_args(&host, &repo, &started.agent.kind, args, window, cx);
