@@ -20,7 +20,7 @@ use crate::theme::Rail;
 
 const SPANS: [(Span, &str); 3] = [(Span::Hours, "5 hours"), (Span::Week, "Week"), (Span::Month, "Month")];
 
-fn mark(vendor: Vendor) -> &'static str {
+pub(crate) fn mark(vendor: Vendor) -> &'static str {
     match vendor {
         Vendor::Claude => "claude",
         Vendor::Gemini => "gemini",

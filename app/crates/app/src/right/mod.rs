@@ -87,24 +87,39 @@ pub struct Side {
     changes: HashMap<String, GetAgentChangesResponse>,
     /// The file whose diff shows.
     file: Option<String>,
-    _read: Task<()>,
+    diff: Option<changes::FileDiff>,
+    /// The worktrees were read once.
+    read: bool,
+    reading: Task<()>,
+}
+
+impl Side {
+    fn panel(&self) -> Panel {
+        self.of.2
+    }
+
+    fn restart(&mut self, reading: Task<()>) {
+        self.reading = reading;
+    }
 }
 
 /// The panel's one heading line.
 fn head(title: &'static str, note: impl Into<SharedString>) -> Div {
-    h_flex().flex_none().items_center().gap(px(8.)).child(div().text_size(px(18.)).font_weight(FontWeight(750.)).child(title)).child(div().flex_1().min_w_0().text_size(px(13.5)).opacity(0.7).child(note.into()))
+    h_flex()
+        .flex_none()
+        .items_center()
+        .gap(px(8.))
+        .child(div().text_size(px(18.)).font_weight(FontWeight(750.)).child(title))
+        .child(div().flex_1().min_w_0().text_size(px(13.5)).opacity(0.7).child(note.into()))
 }
 
 /// A panel's small button, as its chips and its foot have them.
 fn pill(id: impl Into<ElementId>, words: &str, icon: Option<IconName>, on: Option<Tone>, cx: &App) -> gpui_kit::component::button::Button {
     let rail = Rail::of(cx);
     let (fill, ink) = on.map_or((rail.soft, rail.fg), |tone| (tone.color, rail.ink));
-    parts::plain(id, 10., Some(fill), cx)
-        .accessibility_label(SharedString::from(words.to_owned()))
-        .flex_none()
-        .h(px(30.))
-        .px(px(13.))
-        .child(h_flex().gap(px(7.)).items_center().text_size(px(13.5)).font_weight(FontWeight(650.)).text_color(ink).children(icon.map(|i| parts::icon(i, 15.).text_color(ink))).child(words.to_owned()))
+    parts::plain(id, 10., Some(fill), cx).accessibility_label(SharedString::from(words.to_owned())).flex_none().h(px(30.)).px(px(13.)).child(
+        h_flex().gap(px(7.)).items_center().text_size(px(13.5)).font_weight(FontWeight(650.)).text_color(ink).children(icon.map(|i| parts::icon(i, 15.).text_color(ink))).child(words.to_owned()),
+    )
 }
 
 /// What a panel says when it has nothing.
@@ -157,7 +172,9 @@ impl Shell {
                     cards: HashMap::new(),
                     changes: HashMap::new(),
                     file: None,
-                    _read: read,
+                    diff: None,
+                    read: false,
+                    reading: read,
                 });
                 cx.notify();
             }
@@ -221,7 +238,7 @@ impl Shell {
         let body = match panel {
             Panel::Overview => self.render_overview(cx),
             Panel::Agents => self.render_cards(cx),
-            Panel::Changes => self.render_changes(window, cx),
+            Panel::Changes => self.render_diffs(window, cx),
             Panel::Terminal => self.render_side_terminal(cx),
         };
         let el = v_flex()

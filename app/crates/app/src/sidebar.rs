@@ -326,7 +326,7 @@ impl Shell {
 
     /// Alive, and nothing left of its work: it reported done, or its pull request is over. The one open in the chat keeps
     /// its row.
-    fn is_done(&self, a: &Agent) -> bool {
+    pub(crate) fn is_done(&self, a: &Agent) -> bool {
         self.nav.agent.as_deref() != Some(&a.id)
             && self.state().lists.agents.get(&a.id).is_some_and(|v| match v.bucket {
                 Bucket::Done => true,
@@ -336,7 +336,7 @@ impl Shell {
     }
 
     /// Stopped with no `done` of it: not finished, so it keeps a row until it is retired or deleted.
-    fn stopped_unreported(&self, lead: &Lead, a: &Agent) -> bool {
+    pub(crate) fn stopped_unreported(&self, lead: &Lead, a: &Agent) -> bool {
         lead.run.status() != RunStatus::Closed
             && !a.archived
             && a.state() == AgentState::Exited

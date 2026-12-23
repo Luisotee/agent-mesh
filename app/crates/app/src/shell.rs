@@ -15,6 +15,7 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::command::CommandState;
 use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::background::Left;
@@ -30,7 +31,10 @@ use crate::pages::{Ctx, Screen};
 use crate::parts;
 use crate::picker::Picker;
 use crate::projects;
+use crate::rail;
 use crate::rewind::Suggestion;
+use crate::right::{self, Panel, Side};
+use crate::sidebar;
 use crate::slash::Slash;
 use crate::terminal_view::TerminalPane;
 use crate::theme::{self, Rail, Tone};
@@ -124,6 +128,10 @@ pub struct Shell {
     pub(crate) forms: HashMap<String, Form>,
     pub(crate) picker: Picker,
     pub(crate) terminal: Option<Entity<TerminalPane>>,
+    /// The right sidebar: which panel this device has open, what it reads while open, and its terminal.
+    pub(crate) panel: Option<Panel>,
+    pub(crate) side: Option<Side>,
+    pub(crate) side_terminal: Option<Entity<TerminalPane>>,
     /// The first message to the operator is on its way.
     pub(crate) operator_starting: bool,
     /// The leads whose finished agents are open, and how many of them show. Closed again at the next start.
@@ -202,6 +210,9 @@ impl Shell {
             forms: HashMap::new(),
             picker: Picker::default(),
             terminal: None,
+            panel: client.store().get::<Option<String>>(Panel::KEPT).flatten().and_then(|p| Panel::of(&p)),
+            side: None,
+            side_terminal: None,
             operator_starting: false,
             unfolded: HashMap::new(),
             deleting: HashSet::new(),
@@ -282,6 +293,8 @@ impl Shell {
         let me = cx.entity();
         cx.observe_in(&me, window, |this, _, window, cx| {
             this.sync_terminal(window, cx);
+            this.sync_side(cx);
+            this.sync_side_terminal(window, cx);
             this.sync_suggestion(window, cx);
         })
         .detach();
@@ -507,6 +520,14 @@ impl Render for Shell {
         self.drop_to = None;
         let card = if !matches!(self.nav.page, Page::Screen(_)) && (self.hosts.is_empty() || self.local.open) { self.render_first(window, cx) } else { self.render_card(window, cx) };
         self.focus_new_box(window, cx);
+        let strip = self.has_strip();
+        let room = f32::from(window.viewport_size().width) - rail::WIDTH - sidebar::WIDTH - if strip { right::STRIP } else { 0. };
+        let panel = if strip { self.render_panel(room, window, cx) } else { None };
+        let (panel, over) = match panel {
+            Some((panel, false)) => (Some(panel), None),
+            Some((panel, true)) => (None, Some(panel)),
+            None => (None, None),
+        };
         self.with_shortcuts(v_flex().id("shell"), cx)
             .size_full()
             .bg(rail.bg)
@@ -515,29 +536,49 @@ impl Render for Shell {
             .track_focus(&self.focus)
             .child(self.render_top_bar(window, cx))
             .child(
-                h_flex().flex_1().min_h_0().items_stretch().child(self.render_rail(cx)).child(
-                    h_flex().flex_1().min_w_0().items_stretch().bg(tone.tint).rounded_tl(px(24.)).child(self.render_sidebar(cx)).child(
-                        v_flex()
+                h_flex()
+                    .flex_1()
+                    .min_h_0()
+                    .items_stretch()
+                    .child(self.render_rail(cx))
+                    .child(
+                        h_flex()
+                            .relative()
                             .flex_1()
                             .min_w_0()
-                            .mt(px(12.))
-                            .mr(px(12.))
-                            .mb(px(12.))
-                            .bg(rail.bg)
-                            .rounded(px(20.))
-                            .overflow_hidden()
-                            .border_2()
-                            .border_color(transparent_black())
-                            .drag_over::<ExternalPaths>(move |style, _, _, _| style.border_color(tone.color))
-                            .on_drop(cx.listener(|this, paths: &ExternalPaths, window, cx| {
-                                if let Some(into) = this.drop_to.clone() {
-                                    this.take_files(&into, paths.paths().iter().cloned().map(Upload::File).collect(), window, cx);
-                                }
-                            }))
-                            .children(banner)
-                            .child(div().flex_1().min_h_0().child(card)),
-                    ),
-                ),
+                            .items_stretch()
+                            .bg(tone.tint)
+                            .rounded_tl(px(24.))
+                            .when(strip, |el| el.rounded_tr(px(24.)))
+                            .child(self.render_sidebar(cx))
+                            .child(
+                                v_flex()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .mt(px(12.))
+                                    .mr(px(12.))
+                                    .mb(px(12.))
+                                    .bg(rail.bg)
+                                    .rounded(px(20.))
+                                    .overflow_hidden()
+                                    .border_2()
+                                    .border_color(transparent_black())
+                                    .drag_over::<ExternalPaths>(move |style, _, _, _| style.border_color(tone.color))
+                                    .on_drop(cx.listener(|this, paths: &ExternalPaths, window, cx| {
+                                        if let Some(into) = this.drop_to.clone() {
+                                            this.take_files(&into, paths.paths().iter().cloned().map(Upload::File).collect(), window, cx);
+                                        }
+                                    }))
+                                    .children(banner)
+                                    .child(div().flex_1().min_h_0().child(card)),
+                            )
+                            .children(panel)
+                            // A panel there is no room for lies over the chat, on the tint it has beside it.
+                            .children(over.map(|panel| {
+                                div().absolute().top_0().bottom_0().right_0().rounded_tr(px(24.)).bg(rail.bg).shadow_lg().occlude().child(div().h_full().bg(tone.tint).rounded_tr(px(24.)).child(panel))
+                            })),
+                    )
+                    .when(strip, |el| el.child(self.render_strip(cx))),
             )
     }
 }

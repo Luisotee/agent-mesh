@@ -27,6 +27,7 @@ mod picker;
 mod projects;
 mod rail;
 mod rewind;
+mod right;
 mod shell;
 mod sidebar;
 mod slash;

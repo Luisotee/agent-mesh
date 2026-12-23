@@ -12,6 +12,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::entries::link_items;
+use crate::limits::mark;
 use crate::parts::{self, Tip as _};
 use crate::shell::Shell;
 use crate::theme::Rail;
@@ -23,11 +24,7 @@ const STEP: usize = 10;
 const HOST_LISTS: usize = 30;
 
 fn section(title: &'static str, note: String, cx: &App) -> Div {
-    h_flex()
-        .justify_between()
-        .items_center()
-        .child(div().text_size(px(14.)).font_weight(FontWeight::BOLD).child(title))
-        .child(div().text_size(px(13.)).text_color(Rail::of(cx).muted).child(note))
+    h_flex().justify_between().items_center().child(div().text_size(px(14.)).font_weight(FontWeight::BOLD).child(title)).child(div().text_size(px(13.)).text_color(Rail::of(cx).muted).child(note))
 }
 
 impl Shell {
@@ -159,7 +156,13 @@ impl Shell {
         let hot = if t.failed { Some(rail.del) } else { t.needs.then_some(rail.needtx) };
         let road = t.at.map(|at| {
             h_flex().gap(px(4.)).children((0..STEPS.len()).map(|i| {
-                let fill = if i < at { rail.done } else if i == at { hot.unwrap_or(rail.fg) } else { rail.track };
+                let fill = if i < at {
+                    rail.done
+                } else if i == at {
+                    hot.unwrap_or(rail.fg)
+                } else {
+                    rail.track
+                };
                 div().flex_1().h(px(5.)).rounded_full().bg(fill)
             }))
         });
@@ -269,9 +272,9 @@ impl Shell {
                             .w_full()
                             .items_center()
                             .gap(px(10.))
-                            .child(parts::vendor_mark(p.vendor.name(), 15.))
+                            .child(parts::vendor_mark(mark(p.vendor), 15.))
                             .child(div().w(px(104.)).flex_none().truncate().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).child(p.label.clone()))
-                            .child(div().flex_1().h(px(5.)).rounded_full().bg(rail.track).child(div().h(px(5.)).w(relative(part)).rounded_full().bg(parts::vendor_color(p.vendor.name()))))
+                            .child(div().flex_1().h(px(5.)).rounded_full().bg(rail.track).child(div().h(px(5.)).w(relative(part)).rounded_full().bg(parts::vendor_color(mark(p.vendor)))))
                             .child(div().w(px(64.)).flex_none().text_right().text_size(px(13.5)).font_weight(FontWeight(650.)).child(count)),
                     );
                 let note = estimate.then(|| if p.tokens_note.is_empty() { "An estimate".to_owned() } else { format!("An estimate: {}", p.tokens_note) });
@@ -279,9 +282,7 @@ impl Shell {
                 v_flex()
                     .flex_none()
                     .child(row.tip(tip))
-                    .when(open, |el| {
-                        el.child(v_flex().pl(px(25.)).pb(px(6.)).text_size(px(13.)).text_color(rail.muted).child(kinds.join(", ")).children(note.map(|n| div().child(n))))
-                    })
+                    .when(open, |el| el.child(v_flex().pl(px(25.)).pb(px(6.)).text_size(px(13.)).text_color(rail.muted).child(kinds.join(", ")).children(note.map(|n| div().child(n)))))
                     .into_any_element()
             })
             .collect();
@@ -339,12 +340,13 @@ fn pr_row(p: &OverviewPr, cx: &App) -> AnyElement {
     let held = if pr.held { ", held by you" } else { "" };
     let title = if p.about.is_empty() { p.agent_name.clone() } else { p.about.clone() };
     let line = format!("#{}, {word}{held}", pr.number);
-    let row = h_flex()
-        .w_full()
-        .gap(px(11.))
-        .items_center()
-        .child(parts::icon(if pr.draft { IconName::GitPullRequestDraft } else { IconName::GitPullRequest }, 17.).text_color(color))
-        .child(v_flex().flex_1().min_w_0().child(div().truncate().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).child(title.clone())).child(div().text_size(px(12.5)).text_color(rail.muted).child(line.clone())));
+    let row = h_flex().w_full().gap(px(11.)).items_center().child(parts::icon(if pr.draft { IconName::GitPullRequestDraft } else { IconName::GitPullRequest }, 17.).text_color(color)).child(
+        v_flex()
+            .flex_1()
+            .min_w_0()
+            .child(div().truncate().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).child(title.clone()))
+            .child(div().text_size(px(12.5)).text_color(rail.muted).child(line.clone())),
+    );
     if !is_web_link(&pr.url) {
         return row.into_any_element();
     }

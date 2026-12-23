@@ -116,13 +116,25 @@ fn task(a: &OverviewAgent, repo: &str) -> Task {
         AgentStage::Checks => CHECKS,
         // Where it stopped: a plan before any code; with a pull request, at its checks or its review.
         AgentStage::NeedsYou if pr.is_none() => {
-            if a.stage_detail.get(..4).is_some_and(|s| s.eq_ignore_ascii_case("plan")) { PLAN } else { BUILD }
+            if a.stage_detail.get(..4).is_some_and(|s| s.eq_ignore_ascii_case("plan")) {
+                PLAN
+            } else {
+                BUILD
+            }
         }
         AgentStage::NeedsYou => {
-            if matches!(checks, "pending" | "failing") { CHECKS } else { REVIEW }
+            if matches!(checks, "pending" | "failing") {
+                CHECKS
+            } else {
+                REVIEW
+            }
         }
         AgentStage::Failed => {
-            if pr.is_some() { CHECKS } else { BUILD }
+            if pr.is_some() {
+                CHECKS
+            } else {
+                BUILD
+            }
         }
         // Done with its pull request open: ready for the lead to merge, unless its checks say otherwise.
         AgentStage::Done | AgentStage::Unspecified => {
