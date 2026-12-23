@@ -113,7 +113,7 @@ pub fn upload_meta() -> RequestMeta {
 }
 
 fn meta_for(valid: Duration) -> RequestMeta {
-    RequestMeta { mutation_id: uuid(), expires_at: Some((SystemTime::now() + valid).into()), ..Default::default() }
+    RequestMeta { mutation_id: uuid(), expires_at: Some((SystemTime::now() + valid).into()) }
 }
 
 pub(crate) fn random<const N: usize>() -> [u8; N] {

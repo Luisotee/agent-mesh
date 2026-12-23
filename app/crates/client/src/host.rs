@@ -1,7 +1,7 @@
 //! One host the app knows: its state, kept by one task that alone writes it, and the calls that act on it.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 use std::time::{Duration, SystemTime};
 
 use tokio::runtime::Handle;
@@ -18,7 +18,7 @@ use crate::proto::event::Payload;
 use crate::proto::subscribe_events_response::Frame;
 use crate::proto::{
     ActorClass, AgentPullRequests, HelloResponse, ListAccountsRequest, ListAgentWaitsRequest, ListAgentsRequest, ListDevicesRequest, ListMessagesRequest, ListPermissionsRequest, ListProfilesRequest,
-    ListPromptsRequest, ListPullRequestsRequest, ListSettingsRequest, ListShellsRequest, ListWaitingRequest, MessageType, RunStatus,
+    ListPromptsRequest, ListPullRequestsRequest, ListSettingsRequest, ListShellsRequest, ListWaitingRequest, MessageType, QueuedPrompt, RunStatus, SendPromptAnywayRequest, WithdrawPromptRequest,
 };
 use crate::rpc::{Call, Mesh};
 use crate::state::{Connection, HostState, Load, MessageKey, millis};
@@ -50,6 +50,15 @@ struct Inner {
     tasks: mpsc::UnboundedSender<Task>,
     retry: Arc<Notify>,
     stop: [AbortHandle; 2],
+}
+
+/// A host that a background task of its own doesn't keep connected.
+pub(crate) struct WeakHost(Weak<Inner>);
+
+impl WeakHost {
+    pub fn upgrade(&self) -> Option<Host> {
+        self.0.upgrade().map(Host)
+    }
 }
 
 impl Drop for Inner {
@@ -102,6 +111,10 @@ impl Host {
         let runtime = &api.runtime;
         let stop = [runtime.spawn(connector.run()).abort_handle(), runtime.spawn(keeper.run(heard, todo)).abort_handle()];
         Self(Arc::new(Inner { info, api, state, tasks, retry, stop }))
+    }
+
+    pub(crate) fn downgrade(&self) -> WeakHost {
+        WeakHost(Arc::downgrade(&self.0))
     }
 
     pub fn id(&self) -> &str {
@@ -174,6 +187,29 @@ impl Host {
                 }
             });
         });
+    }
+
+    /// Takes a prompt back out of an agent's queue; its text comes back to edit.
+    pub fn withdraw_prompt(&self, agent: &str, prompt: &str) -> Call<Option<QueuedPrompt>> {
+        let (host, agent, prompt_id) = (self.clone(), agent.to_owned(), prompt.to_owned());
+        Call::spawn(self.runtime(), async move {
+            let request = WithdrawPromptRequest { agent: agent.clone(), prompt_id: prompt_id.clone(), ..Default::default() };
+            let prompt = host.api().withdraw_prompt(request).await?.prompt;
+            host.update(move |s| s.drop_prompt(&agent, &prompt_id));
+            Ok(prompt)
+        })
+    }
+
+    /// Types a queued prompt now, over the draft in the agent's box, which the user saw (`QueuedPrompt.held_text`) and
+    /// agreed to lose. Returns the draft that was discarded.
+    pub fn send_prompt_anyway(&self, agent: &str, prompt: &str, draft: &str) -> Call<String> {
+        let (host, agent, prompt_id, draft) = (self.clone(), agent.to_owned(), prompt.to_owned(), draft.to_owned());
+        Call::spawn(self.runtime(), async move {
+            let request = SendPromptAnywayRequest { agent: agent.clone(), prompt_id: prompt_id.clone(), draft, ..Default::default() };
+            let discarded = host.api().send_prompt_anyway(request).await?.discarded;
+            host.update(move |s| s.drop_prompt(&agent, &prompt_id));
+            Ok(discarded)
+        })
     }
 
     /// Reads the accounts again: they have no event, so read them when their screen opens and after each write.
@@ -690,7 +726,7 @@ impl Keeper {
 
     fn read_message_page(&mut self, run: String, after: Option<MessageKey>) {
         let after_id = after.map(|k| k.2).unwrap_or_default();
-        let call = self.api.list_messages(ListMessagesRequest { run_id: run.clone(), after_id, limit: MESSAGE_PAGE, ..Default::default() });
+        let call = self.api.list_messages(ListMessagesRequest { run_id: run.clone(), after_id, limit: MESSAGE_PAGE });
         self.then(call, move |k, r| {
             // The host dropped the run while this was on its way.
             let Some(entry) = k.messages.get_mut(&run) else { return };

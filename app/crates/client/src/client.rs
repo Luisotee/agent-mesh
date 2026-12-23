@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use tokio::runtime::{Builder, Handle, Runtime};
 use tokio::sync::{mpsc, watch};
 
+use crate::chat::send_held;
 use crate::error::{Error, Result};
 use crate::events::Event;
 use crate::host::{Host, RelayMoved};
@@ -13,6 +14,7 @@ use crate::hosts::{At, HostInfo, Hosts, StoredHost, redeem};
 use crate::http::Link;
 use crate::link::{PairingLink, host_port};
 use crate::rpc::{Call, Mesh, uuid};
+use crate::store::Store;
 
 /// Where the app keeps its own files, and what the environment fixes.
 #[derive(Clone, Debug)]
@@ -62,6 +64,7 @@ pub struct Client(Arc<Inner>);
 
 struct Inner {
     config: Config,
+    store: Store,
     hosts: watch::Sender<Arc<Vec<Host>>>,
     /// Held while the list changes and is written, so overlapping changes can't undo one another.
     stored: tokio::sync::Mutex<Hosts>,
@@ -93,7 +96,9 @@ impl Client {
         };
         let (events, heard) = mpsc::unbounded_channel();
         let (relays, moved) = mpsc::unbounded_channel();
+        let store = Store::load(config.data_dir.join("window.json"), runtime.handle().clone());
         let client = Self(Arc::new(Inner {
+            store,
             config,
             hosts: watch::Sender::default(),
             stored: tokio::sync::Mutex::new(Hosts::default()),
@@ -114,11 +119,18 @@ impl Client {
 
     fn connect(&self, h: &StoredHost) -> Result<Host> {
         let api = Mesh { link: Link::new(h.endpoint()?), runtime: self.0.runtime.clone() };
-        Ok(Host::connect(h.info(), api, self.0.events.clone(), self.0.relays.clone()))
+        let host = Host::connect(h.info(), api, self.0.events.clone(), self.0.relays.clone());
+        self.0.runtime.spawn(send_held(host.downgrade(), host.watch(), self.0.store.clone()));
+        Ok(host)
     }
 
     pub fn config(&self) -> &Config {
         &self.0.config
+    }
+
+    /// What this device keeps for itself: the window's layout, drafts, pins.
+    pub fn store(&self) -> &Store {
+        &self.0.store
     }
 
     /// Whether the host list is fixed by the environment: then hosts are neither added nor removed.
@@ -185,6 +197,7 @@ impl Client {
             stored.list.retain(|h| h.id != id);
             stored.save(&client.0.config.hosts_file()).await?;
             client.0.hosts.send_modify(|l| *l = Arc::new(l.iter().filter(|h| h.id() != id).cloned().collect()));
+            client.0.store.remove_all(&id);
             Ok(())
         })
     }
