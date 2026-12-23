@@ -4202,15 +4202,20 @@ func (x *RunRenamed) GetPrevious() string {
 }
 
 // A permission prompt of an agent's CLI was held for its parent, or ended. The list of pending prompts is in the
-// daemon's memory only (`ListPermissions`); this event tells an app to list it again, and carries no prompt text.
+// daemon's memory only (`ListPermissions`); this event tells an app to list it again, and carries no prompt text (but for a refused one, which is in no list).
 type PermissionChanged struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The prompt's id, as `ListPermissions` gives it.
 	Id        string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	AgentName string `protobuf:"bytes,2,opt,name=agent_name,json=agentName,proto3" json:"agent_name,omitempty"`
 	// "asked" (held for the parent), "allowed" or "denied" (the parent or a device answered), "ended" (answered at the
-	// agent's terminal, ran out, or the agent went on).
-	State         string `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
+	// agent's terminal, ran out, or the agent went on), "refused" (never held: the daemon refused it at once, the agent
+	// running with `skip_permissions` on; `ListPermissions` never lists it).
+	State string `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
+	// What was refused, only for "refused": the tool, and its command (the removals in it first, when it has any) or path, cut short, with
+	// the usual places of a credential masked.
+	Tool          string `protobuf:"bytes,4,opt,name=tool,proto3" json:"tool,omitempty"`
+	Summary       string `protobuf:"bytes,5,opt,name=summary,proto3" json:"summary,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4262,6 +4267,20 @@ func (x *PermissionChanged) GetAgentName() string {
 func (x *PermissionChanged) GetState() string {
 	if x != nil {
 		return x.State
+	}
+	return ""
+}
+
+func (x *PermissionChanged) GetTool() string {
+	if x != nil {
+		return x.Tool
+	}
+	return ""
+}
+
+func (x *PermissionChanged) GetSummary() string {
+	if x != nil {
+		return x.Summary
 	}
 	return ""
 }
@@ -7097,12 +7116,14 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\n" +
 	"RunRenamed\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x1a\n" +
-	"\bprevious\x18\x02 \x01(\tR\bprevious\"X\n" +
+	"\bprevious\x18\x02 \x01(\tR\bprevious\"\x86\x01\n" +
 	"\x11PermissionChanged\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
 	"agent_name\x18\x02 \x01(\tR\tagentName\x12\x14\n" +
-	"\x05state\x18\x03 \x01(\tR\x05state\"\xbc\x01\n" +
+	"\x05state\x18\x03 \x01(\tR\x05state\x12\x12\n" +
+	"\x04tool\x18\x04 \x01(\tR\x04tool\x12\x18\n" +
+	"\asummary\x18\x05 \x01(\tR\asummary\"\xbc\x01\n" +
 	"\n" +
 	"UserNotice\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x14\n" +
