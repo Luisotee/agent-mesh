@@ -419,7 +419,7 @@ export default {
     const asked = (data) => {
       const id = data?.id
       if (!id || settling.has(id)) return
-      if (process.env.AGENT_MESH_SKIP_PERMISSIONS !== "1" || data.metadata?.required === true) return askPermission(data)
+      if (env.AGENT_MESH_SKIP_PERMISSIONS !== "1" || data.metadata?.required === true) return askPermission(data)
       const t = setTimeout(() => {
         settling.delete(id)
         askPermission(data)
