@@ -33,11 +33,35 @@ display=99
 die() { echo "ui.sh: $*" >&2; exit 1; }
 dir() { [ -f "$session" ] || die "not started (ui.sh start)"; cat "$session"; }
 
+# The pids that run a program of the sample's own folder ($1): its daemon, the terminal host, which
+# outlives the daemon on purpose, and the fake agents the host started.
+running_of() {
+  local p exe
+  for p in /proc/[0-9]*; do
+    exe="$(readlink "$p/exe" 2>/dev/null)" || continue
+    case "$exe" in "$1/bin/"*) echo "${p#/proc/}" ;; esac
+  done
+}
+
+# Asked to end first, so that the terminal host hangs up its agents; what is left after 5 s is killed.
+end_sample() {
+  local i pids
+  for i in $(seq 50); do
+    pids="$(running_of "$1")"
+    [ -n "$pids" ] || return 0
+    # shellcheck disable=SC2086 # one word a pid
+    [ "$i" != 1 ] || kill $pids 2>/dev/null || true
+    sleep 0.1
+  done
+  # shellcheck disable=SC2086
+  kill -KILL $pids 2>/dev/null || true
+}
+
 stop() {
   docker rm -f "$container" >/dev/null 2>&1 || true
   if [ -f "$session" ]; then
     d="$(cat "$session")"
-    [ -f "$d/meshd.pid" ] && kill "$(cat "$d/meshd.pid")" 2>/dev/null || true
+    end_sample "$d"
     rm -rf "$d" "$session"
   fi
 }
@@ -54,6 +78,9 @@ start() {
   fi
   [ -n "${AGENT_MESH_UI_NOBUILD:-}" ] || "$here/cargo.sh" build "${flags[@]}" --features "$features" -p agent-mesh-app
   mkdir -p "$(dirname "$session")"
+  # A start that fails or is interrupted leaves nothing running.
+  trap 'exit 130' INT TERM HUP
+  trap stop EXIT
   # A unix socket path holds about 107 bytes, so the state dir is short.
   d="$(mktemp -d /tmp/amui.XXXXXX)"
   echo "$d" >"$session"
@@ -65,7 +92,6 @@ start() {
     "$d/bin/meshd" --state "$d/state" --cli "claude=$d/bin/claude" \
     --share "$root/daemon/share" --agent-env FAKECLAUDE_BOX=1 --agent-env FAKECLAUDE_TRANSCRIPT=1 \
     --relay-url http://127.0.0.1:1 --relay-tcp 127.0.0.1:1 >"$d/meshd.log" 2>&1 &
-  echo $! >"$d/meshd.pid"
 
   # AGENT_MESH_UI_FIRST=1: the app as on its first start, with no host given.
   fixed="AGENT_MESH_APP_STATE=$d/state"
@@ -99,6 +125,7 @@ EOF
       die "the app did not start"
     fi
   done
+  trap - EXIT INT TERM HUP
   echo "started: $d"
 }
 
@@ -167,6 +194,9 @@ log)
   tail -n 40 "$d/app.log" "$d/meshd.log"
   ;;
 seed) seed ;;
-stop) stop ;;
+stop)
+  trap '' INT TERM HUP
+  stop
+  ;;
 *) die "start|do|shot|mesh|log|stop" ;;
 esac
