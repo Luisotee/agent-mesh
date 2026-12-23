@@ -136,7 +136,7 @@ impl Shell {
                 Ok(answer) => {
                     // The prompt comes back into the box, to edit and send again.
                     if let Some(input) = this.composers.get(&agent).map(|c| c.input.clone()) {
-                        input.update(cx, |input, cx| input.set_value(answer.text, window, cx));
+                        this.fill_box(&agent, &input, &answer.text, window, cx);
                     }
                     if let Some(open) = &this.open_chat {
                         open.chat.reload();

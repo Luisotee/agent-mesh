@@ -196,6 +196,7 @@ dependencies = [
  "agent-mesh-client",
  "embed-resource",
  "gpui-kit",
+ "image",
  "ksni",
  "libghostty-vt",
  "qrcodegen",

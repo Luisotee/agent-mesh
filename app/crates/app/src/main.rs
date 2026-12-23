@@ -9,6 +9,7 @@ mod chat_view;
 mod composer;
 mod entries;
 mod events;
+mod files;
 mod find;
 mod first;
 mod limits;

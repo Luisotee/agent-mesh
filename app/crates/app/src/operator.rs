@@ -3,16 +3,18 @@
 
 use agent_mesh_client::HostState;
 use agent_mesh_client::changes::said;
+use agent_mesh_client::launch::{Upload, with_attachments};
 use agent_mesh_client::proto::{PromptAgentRequest, ResetSettingRequest, SetSettingRequest, SettingChanged, StartSetupRequest};
 use agent_mesh_client::words::short_time;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::input::{Textarea, TextareaState};
+use gpui_kit::component::input::TextareaState;
 use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::chat_view::COLUMN;
 use crate::composer::frame;
+use crate::files::{FileBox, Tile};
 use crate::pages::Screen;
 use crate::pages::kit;
 use crate::parts::{self, Avatar, Tip as _};
@@ -114,18 +116,29 @@ impl Shell {
 impl Shell {
     /// Starts the operator, or finds it running, and gives it `text`.
     pub(crate) fn ask_operator(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(api) = self.slot().map(|s| s.host.api().clone()) else { return };
+        self.ask_operator_with(text, Vec::new(), window, cx);
+    }
+
+    fn ask_operator_with(&mut self, text: String, tiles: Vec<Tile>, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(host) = self.slot().map(|s| s.host.clone()) else { return };
+        let api = host.api().clone();
         if self.operator_starting {
+            self.give_back("operator", tiles);
             return;
         }
         self.operator_starting = true;
+        let uploads: Vec<Upload> = tiles.iter().filter_map(|t| t.upload.clone()).collect();
         let start = api.start_setup(StartSetupRequest::default());
         let typed = text.clone();
         cx.spawn_in(window, async move |this, cx| {
             let answer = async {
                 let started = start.await?;
                 let agent = started.agent.map(|a| a.id).unwrap_or_default();
-                api.prompt_agent(PromptAgentRequest { agent, text, ..Default::default() }).await?;
+                let mut paths = Vec::new();
+                for file in uploads {
+                    paths.push(host.upload(&agent, file).await?);
+                }
+                api.prompt_agent(PromptAgentRequest { agent, text: with_attachments(&paths, &text), ..Default::default() }).await?;
                 Ok::<_, agent_mesh_client::Error>(started.run.map(|r| r.id))
             }
             .await;
@@ -137,6 +150,7 @@ impl Shell {
                         if let Some(input) = this.composers.get("operator").map(|c| c.input.clone()) {
                             input.update(cx, |input, cx| input.set_value(typed, window, cx));
                         }
+                        this.give_back("operator", tiles);
                         window.push_notification(kit::failed(&e.message), cx);
                     }
                 }
@@ -149,20 +163,27 @@ impl Shell {
 
     pub(crate) fn send_to_new_operator(&mut self, input: &Entity<TextareaState>, window: &mut Window, cx: &mut Context<Self>) {
         let text = input.read(cx).value().trim().to_owned();
-        if text.is_empty() || self.operator_starting {
+        if (text.is_empty() && !self.has_files("operator")) || self.operator_starting {
             return;
         }
+        let Some(tiles) = self.files_to_send("operator", true) else {
+            cx.notify();
+            return;
+        };
         input.update(cx, |input, cx| input.set_value("", window, cx));
-        self.ask_operator(text, window, cx);
+        self.ask_operator_with(text, tiles, window, cx);
     }
 
     pub(crate) fn render_operator_start(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let input = self.composer("operator", "Message the operator", window, cx);
         let send = input.clone();
-        let text = Textarea::new(&input).appearance(false).text_size(px(15.)).into_any_element();
+        let files = FileBox { key: "operator".to_owned(), agent: None, kind: String::new() };
+        let paperclip = parts::plain("attach-operator", 10., None, cx).accessibility_label("Attach a file").size(px(34.)).child(parts::icon(IconName::Paperclip, 18.).text_color(rail.muted));
+        let paperclip = self.attach_button(files.clone(), paperclip, cx);
+        let text = self.file_field(files, &input, 15., cx);
         let mic = self.render_mic("operator", "", &input, cx);
-        let row = h_flex().w_full().justify_end().gap(px(2.)).child(mic).child(
+        let row = h_flex().w_full().justify_end().gap(px(2.)).child(mic).child(paperclip).child(
             parts::plain("send-operator", 10., Some(rail.accent), cx)
                 .accessibility_label("Send")
                 .size(px(34.))

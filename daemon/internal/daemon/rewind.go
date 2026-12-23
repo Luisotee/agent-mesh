@@ -282,9 +282,34 @@ const maxAttachment = 10 << 20
 // named like one must be one. Any other file is kept as it is.
 var attachmentTypes = map[string]string{".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
 
-// attachmentExt is the extension kept of a file's name: short and plain (the name is the client's, and only the
-// extension is used for the stored path), else none.
+// attachmentExt is the extension kept of a file's name: short and plain, else none.
 var attachmentExt = regexp.MustCompile(`^\.[A-Za-z0-9]{1,10}$`)
+
+// attachmentOdd is what a stored name leaves out of the client's: the path is typed into terminals as it is.
+var attachmentOdd = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
+
+// attachmentName is `<id>[-<the file's own name>]<ext>`: the id keeps two files apart, the name is what the chat shows.
+func attachmentName(name, ext string) string {
+	stem := strings.Trim(attachmentOdd.ReplaceAllString(strings.TrimSuffix(filepath.Base(name), filepath.Ext(name)), "_"), "._")
+	if stem == "" {
+		return ids.New("i", 10) + ext
+	}
+	return ids.New("i", 10) + "-" + stem[:min(len(stem), 40)] + ext
+}
+
+// attachmentsOf is the run and the folder name of `who`'s attachments: an agent's, or for a run's id (the files of a
+// first message, stored before the agent they are for is started) the run's own.
+func (d *Daemon) attachmentsOf(ctx context.Context, actor *v1.Actor, who string) (runID, folder string, err error) {
+	r := d.store.Read(ctx)
+	found, err := d.FindAgent(r, actor, who)
+	if err == nil {
+		return found.RunId, found.Id, nil
+	}
+	if run, runErr := r.GetRun(who); runErr == nil && (runScope(actor) == "" || runScope(actor) == run.Id) {
+		return run.Id, "first", nil
+	}
+	return "", "", err
+}
 
 // AddAttachment stores a file for a prompt (an image, or any other file) in the agent's run folder
 // (`attachments/<agent>/<id>.<ext>`), on the host, which may not be the machine the app runs on: the prompt names the
@@ -294,7 +319,7 @@ func (d *Daemon) AddAttachment(ctx context.Context, req *connect.Request[v1.AddA
 		return nil, err
 	}
 	actor := auth.ActorFrom(ctx)
-	found, err := d.FindAgent(d.store.Read(ctx), actor, req.Msg.Agent)
+	runID, folder, err := d.attachmentsOf(ctx, actor, req.Msg.Agent)
 	if err != nil {
 		return nil, err
 	}
@@ -317,11 +342,11 @@ func (d *Daemon) AddAttachment(ctx context.Context, req *connect.Request[v1.AddA
 	}
 	out := &v1.AddAttachmentResponse{}
 	if _, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceAddAttachmentProcedure, out, func(tx *store.Tx) error {
-		dir := filepath.Join(d.paths.RunDir(found.RunId), "attachments", found.Id)
+		dir := filepath.Join(d.paths.RunDir(runID), "attachments", folder)
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return err
 		}
-		path := filepath.Join(dir, ids.New("i", 10)+ext)
+		path := filepath.Join(dir, attachmentName(req.Msg.Name, ext))
 		if err := fsutil.WriteAtomic(path, req.Msg.Data, 0o600); err != nil {
 			return err
 		}
@@ -333,9 +358,9 @@ func (d *Daemon) AddAttachment(ctx context.Context, req *connect.Request[v1.AddA
 	return connect.NewResponse(out), nil
 }
 
-// GetAttachment reads an image stored by AddAttachment inside the agent's own attachments folder so another device or
-// a restarted app can render its thumbnail. Strictly images only, strictly a regular direct child of
-// `<runDir>/attachments/<agentID>/`, opened through os.OpenRoot to prevent symlink or traversal escapes.
+// GetAttachment reads a file stored by AddAttachment in the agent's own attachments folder (or its run's `first`), so
+// another device or a restarted app can show an image and save a file. Images for every device, other files only for one
+// that may act; strictly a regular direct child of the folder, opened through os.OpenRoot to prevent symlink or traversal escapes.
 func (d *Daemon) GetAttachment(ctx context.Context, req *connect.Request[v1.GetAttachmentRequest]) (*connect.Response[v1.GetAttachmentResponse], error) {
 	actor := auth.ActorFrom(ctx)
 	found, err := d.FindAgent(d.store.Read(ctx), actor, req.Msg.Agent)
@@ -348,10 +373,15 @@ func (d *Daemon) GetAttachment(ctx context.Context, req *connect.Request[v1.GetA
 	}
 	ext := strings.ToLower(filepath.Ext(rawPath))
 	want, isImage := attachmentTypes[ext]
-	if !isImage {
+	// Any other file goes back to a device that may act, for its user to save: it sent the file.
+	if !isImage && actor.Class != v1.ActorClass_ACTOR_CLASS_DEVICE {
 		return nil, invalid("only stored images can be fetched back")
 	}
 	baseDir := filepath.Join(d.paths.RunDir(found.RunId), "attachments", found.Id)
+	// A first message's files were stored before its agent was: they are in the run's own folder.
+	if filepath.Base(filepath.Dir(rawPath)) == "first" {
+		baseDir = filepath.Join(d.paths.RunDir(found.RunId), "attachments", "first")
+	}
 	realBase, err := filepath.EvalSymlinks(baseDir)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -390,7 +420,10 @@ func (d *Daemon) GetAttachment(ctx context.Context, req *connect.Request[v1.GetA
 	if err != nil {
 		return nil, err
 	}
-	if len(data) == 0 || len(data) > maxAttachment || http.DetectContentType(data) != want {
+	if !isImage {
+		want = "application/octet-stream"
+	}
+	if len(data) == 0 || len(data) > maxAttachment || isImage && http.DetectContentType(data) != want {
 		return nil, failedPrecondition("attachment is not the %s image its name says", strings.TrimPrefix(want, "image/"))
 	}
 	return connect.NewResponse(&v1.GetAttachmentResponse{Data: data, MimeType: want}), nil

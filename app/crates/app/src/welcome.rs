@@ -344,7 +344,7 @@ impl Shell {
             .said
             .iter()
             .enumerate()
-            .map(|(i, (mine, text))| if *mine { user_bubble(&format!("welcome-{i}"), text, 0, &rail).into_any_element() } else { says(text.clone(), &rail).into_any_element() });
+            .map(|(i, (mine, text))| if *mine { user_bubble(&format!("welcome-{i}"), text, 0, None, &rail).into_any_element() } else { says(text.clone(), &rail).into_any_element() });
         let thread = v_flex().w_full().max_w(px(COLUMN)).gap(px(16.)).children(opening).child(says(asks, &rail)).children(said).children(question);
         Some(v_flex().id("welcome").flex_1().min_h_0().w_full().overflow_y_scroll().items_center().px(px(28.)).py(px(28.)).child(thread).into_any_element())
     }

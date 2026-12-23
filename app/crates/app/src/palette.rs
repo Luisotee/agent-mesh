@@ -183,7 +183,7 @@ impl Shell {
         let Some(slot) = self.slot() else { return false };
         let call = slot.host.withdraw_prompt(&agent, &prompt.id);
         self.run_call(call, window, cx);
-        input.update(cx, |input, cx| input.set_value(prompt.text.clone(), window, cx));
+        self.fill_box(&agent, &input, &prompt.text, window, cx);
         true
     }
 }

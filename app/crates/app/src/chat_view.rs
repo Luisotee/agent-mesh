@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use agent_mesh_client::chat::{Chat, ChatState, Item, ItemKind, ToolCall, tools_summary};
+use agent_mesh_client::launch::split_attachments;
 use agent_mesh_client::proto::{ActorClass, GetAgentProgressRequest, Message, MessageType};
 use agent_mesh_client::words::said_at;
 use agent_mesh_client::work::Context as Filled;
@@ -220,14 +221,28 @@ impl Shell {
     }
 
     /// A row of its own: what was said or asked, or a command's output.
-    fn render_item(&self, item: &Item, cx: &mut Context<Self>) -> AnyElement {
+    /// What the user, or another agent, said to the open one: its files as they are, never their lines.
+    pub(crate) fn sent_bubble(&mut self, id: &str, message: &str, at: i64, cx: &mut Context<Self>) -> Div {
+        let (paths, text) = split_attachments(message);
+        let agent = self.open_chat.as_ref().map(|c| c.agent.clone()).unwrap_or_default();
+        let files = (!paths.is_empty()).then(|| self.render_sent(&agent, id, &paths, cx));
+        user_bubble(id, &text, at, files, &Rail::of(cx))
+    }
+
+    fn render_item(&mut self, item: &Item, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         match &item.kind {
-            ItemKind::User(e) => self.with_message_menu(&item.id, &e.text, Some(&e.id), user_bubble(&item.id, &e.text, item.at, &rail), cx),
+            ItemKind::User(e) => {
+                let bubble = self.sent_bubble(&item.id, &e.text, item.at, cx);
+                self.with_message_menu(&item.id, &e.text, Some(&e.id), bubble, cx)
+            }
             ItemKind::Assistant(e) => self.with_message_menu(&item.id, &e.text, None, self.render_reply(&item.id, &e.text, item.at, cx), cx),
             ItemKind::Output(e) => div().my(px(4.)).p(px(12.)).rounded(px(10.)).bg(rail.soft).font_family(MONO).text_size(px(12.5)).child(e.text.clone()).into_any_element(),
             ItemKind::Asked(call) => render_asked(call, &rail),
-            ItemKind::Message(m) => self.with_message_menu(&item.id, &m.body, None, user_bubble(&item.id, &m.body, item.at, &rail), cx),
+            ItemKind::Message(m) => {
+                let bubble = self.sent_bubble(&item.id, &m.body, item.at, cx);
+                self.with_message_menu(&item.id, &m.body, None, bubble, cx)
+            }
             // The quiet ones share rows ([`Shell::render_quiet`]).
             ItemKind::Mesh { .. } | ItemKind::Event(_) | ItemKind::Tools(_) => div().into_any_element(),
         }
@@ -239,7 +254,7 @@ impl Shell {
         let adopted = self.chat_agent().is_none_or(|a| a.adopted_pid != 0);
         let rewind = prompt.filter(|_| !adopted).map(str::to_owned);
         let agent = self.open_chat.as_ref().map_or_else(String::new, |c| c.agent.clone());
-        let (me, text) = (cx.weak_entity(), text.to_owned());
+        let (me, text) = (cx.weak_entity(), split_attachments(text).1);
         div()
             .id(SharedString::from(format!("message-{id}")))
             .w_full()
@@ -468,18 +483,21 @@ fn said(id: &str, at: i64, rail: &Rail) -> Option<Stateful<Div>> {
 }
 
 /// What the user wrote, on the right, its time beside it.
-pub fn user_bubble(id: &str, text: &str, at: i64, rail: &Rail) -> Div {
+pub(crate) fn user_bubble(id: &str, text: &str, at: i64, files: Option<Div>, rail: &Rail) -> Div {
     h_flex().w_full().justify_end().items_end().gap(px(8.)).py(px(5.)).children(said(id, at, rail)).child(
-        div()
+        v_flex()
             .max_w(relative(0.82))
-            .px(px(15.))
+            .items_end()
+            .gap(px(6.))
+            .px(px(if text.is_empty() { 8. } else { 15. }))
             .py(px(8.))
             .rounded(px(16.))
             .rounded_br(px(5.))
             .bg(rail.mine)
             .text_size(px(15.))
             .line_height(px(23.))
-            .child(parts::markdown(SharedString::from(format!("me-{id}")), text.to_owned())),
+            .children(files)
+            .when(!text.is_empty(), |el| el.child(div().max_w_full().child(parts::markdown(SharedString::from(format!("me-{id}")), text.to_owned())))),
     )
 }
 

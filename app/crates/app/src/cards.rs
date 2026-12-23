@@ -16,7 +16,6 @@ use gpui_kit::component::{Disableable as _, Selectable as _, WindowExt as _, h_f
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use crate::chat_view::user_bubble;
 use crate::look;
 use crate::pages::kit;
 use crate::parts::{self, Badge};
@@ -97,14 +96,15 @@ impl Shell {
             );
         }
         for s in &chat.sending {
-            rows.push(user_bubble(&format!("sending-{}", s.id), &s.text, 0, &rail).opacity(0.6).into_any_element());
+            rows.push(self.sent_bubble(&format!("sending-{}", s.id), &s.text, 0, cx).opacity(0.6).into_any_element());
         }
         for held in &chat.held {
             let (retry, drop) = (held.id.clone(), held.id.clone());
+            let bubble = self.sent_bubble(&held.id, &held.text, held.at, cx);
             rows.push(
                 v_flex()
                     .items_end()
-                    .child(user_bubble(&held.id, &held.text, held.at, &rail).opacity(0.6))
+                    .child(bubble.opacity(0.6))
                     .child(
                         h_flex()
                             .gap(px(8.))
@@ -129,10 +129,11 @@ impl Shell {
         for q in state.prompts.get(&agent.id).into_iter().flat_map(|l| l.iter()) {
             let (withdraw, send) = (q.id.clone(), q.id.clone());
             let (of, to) = (agent.id.clone(), agent.id.clone());
+            let bubble = self.sent_bubble(&q.id, &q.text, millis(q.created_at), cx);
             rows.push(
                 v_flex()
                     .items_end()
-                    .child(user_bubble(&q.id, &q.text, millis(q.created_at), &rail).opacity(0.6))
+                    .child(bubble.opacity(0.6))
                     .child(
                         h_flex()
                             .gap(px(8.))

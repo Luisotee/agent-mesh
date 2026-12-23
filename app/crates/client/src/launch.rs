@@ -6,7 +6,7 @@ use bytes::Bytes;
 use serde_json::{Map, Value};
 use tokio::io::AsyncReadExt as _;
 
-use crate::error::{Error, Result};
+use crate::error::{Code, Error, Result};
 use crate::host::Host;
 use crate::proto::{
     AddAttachmentRequest, Agent, AgentRole, LaunchArgs, ListModelChoicesRequest, PromptAgentRequest, RunAutonomy, SetLanguageRequest, SpawnAgentRequest, StartRunRequest, StopRunRequest,
@@ -32,6 +32,8 @@ pub struct NewAgent {
     pub role: NewRole,
     /// The first message.
     pub text: String,
+    /// The files that go with it, stored on the host as the agent starts.
+    pub files: Vec<Upload>,
     pub kind: String,
     pub model: String,
     pub effort: String,
@@ -70,20 +72,41 @@ impl Host {
 
     async fn start_now(&self, new: NewAgent) -> Result<Started> {
         let api = self.api();
-        let text = new.text.trim();
-        if text.is_empty() {
+        let typed = new.text.trim();
+        if typed.is_empty() && new.files.is_empty() {
             return Err(Error::invalid("write the first message"));
         }
+        let titled = if typed.is_empty() { new.files.iter().map(Upload::name).collect::<Vec<_>>().join(", ") } else { typed.to_owned() };
         let run = match &new.role {
             NewRole::Worker { .. } => None,
             // The host gives it a better title once it has read the message.
             _ => Some(
-                api.start_run(StartRunRequest { title: title_of(text), auto_title: true, autonomy: new.autonomy.clone(), ..Default::default() })
+                api.start_run(StartRunRequest { title: title_of(&titled), auto_title: true, autonomy: new.autonomy.clone(), ..Default::default() })
                     .await?
                     .run
                     .ok_or_else(|| Error::internal("the host started no run"))?,
             ),
         };
+        let into = match &new.role {
+            NewRole::Worker { run } => run.clone(),
+            _ => run.as_ref().map(|r| r.id.clone()).unwrap_or_default(),
+        };
+        let mut paths = Vec::new();
+        for file in &new.files {
+            match self.upload_now(into.clone(), file.clone()).await {
+                Ok(path) => paths.push(path),
+                Err(e) => {
+                    if let Some(run) = run {
+                        let _ = api.stop_run(StopRunRequest { run_id: run.id, ..Default::default() }).await;
+                    }
+                    // A host of before knows no files for an agent that isn't there yet.
+                    let why = if e.code == Code::NotFound { "update the host to send files with a first message".to_owned() } else { e.message };
+                    return Err(Error::invalid(format!("{}: {why}", file.name())));
+                }
+            }
+        }
+        let text = with_attachments(&paths, typed);
+        let text = text.as_str();
         let agent = match self.spawn(&new, text, run.as_ref().map(|r| r.id.clone())).await {
             Ok(agent) => agent,
             Err(e) => {
@@ -247,25 +270,44 @@ pub fn with_launch_args(state: &crate::HostState, repo: &str, kind: &str, args: 
 /// The largest file a host takes with a prompt.
 pub const MAX_ATTACHMENT: usize = 10 << 20;
 
+/// A file for a prompt: one of this machine, or one the clipboard holds.
+#[derive(Clone, Debug)]
+pub enum Upload {
+    File(PathBuf),
+    Data { name: String, data: Bytes },
+}
+
+impl Upload {
+    pub fn name(&self) -> String {
+        match self {
+            Self::File(path) => path.file_name().unwrap_or_default().to_string_lossy().into_owned(),
+            Self::Data { name, .. } => name.clone(),
+        }
+    }
+}
+
 impl Host {
-    /// Stores a file on an agent's host, for its CLI to read. The answer is its path there: put [`attachment_line`] of it
-    /// in the prompt, or type [`terminal_attachment`] into its terminal.
-    pub fn attach(&self, agent: &str, name: &str, data: impl Into<Bytes>) -> Call<String> {
-        let (host, agent, name, data) = (self.clone(), agent.to_owned(), name.to_owned(), data.into());
-        Call::spawn(self.runtime(), async move { host.store_file(agent, &name, data).await })
+    /// Stores a file on an agent's host, for its CLI to read; `agent` may be a run's id, for a first message whose agent
+    /// is not started yet. The answer is its path there: put [`attachment_line`] of it in the prompt, or type
+    /// [`terminal_attachment`] into its terminal.
+    pub fn upload(&self, agent: &str, what: Upload) -> Call<String> {
+        let (host, agent) = (self.clone(), agent.to_owned());
+        Call::spawn(self.runtime(), async move { host.upload_now(agent, what).await })
     }
 
-    /// The same for a file of this machine.
-    pub fn attach_file(&self, agent: &str, path: PathBuf) -> Call<String> {
-        let (host, agent) = (self.clone(), agent.to_owned());
-        Call::spawn(self.runtime(), async move {
-            let unread = |e: std::io::Error| Error::invalid(format!("that file can't be read: {e}"));
-            let file = tokio::fs::File::open(&path).await.map_err(unread)?;
-            let mut data = Vec::new();
-            file.take(MAX_ATTACHMENT as u64 + 1).read_to_end(&mut data).await.map_err(unread)?;
-            let name = path.file_name().unwrap_or_default().to_string_lossy();
-            host.store_file(agent, &name, data.into()).await
-        })
+    async fn upload_now(&self, agent: String, what: Upload) -> Result<String> {
+        let name = what.name();
+        let data = match what {
+            Upload::Data { data, .. } => data,
+            Upload::File(path) => {
+                let unread = |e: std::io::Error| Error::invalid(format!("that file can't be read: {e}"));
+                let file = tokio::fs::File::open(&path).await.map_err(unread)?;
+                let mut data = Vec::new();
+                file.take(MAX_ATTACHMENT as u64 + 1).read_to_end(&mut data).await.map_err(unread)?;
+                data.into()
+            }
+        };
+        self.store_file(agent, &name, data).await
     }
 
     async fn store_file(&self, agent: String, name: &str, data: Bytes) -> Result<String> {
@@ -292,6 +334,21 @@ fn stored_name(name: &str, data: &[u8]) -> String {
     };
     let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
     format!("{}.{extension}", if stem.is_empty() { "image" } else { stem })
+}
+
+/// What a stored file is called: the host keeps the file's own name behind an id (`i<10>-name.ext`).
+pub fn attachment_name(path: &str) -> String {
+    let stored = path.rsplit(['/', '\\']).next().unwrap_or(path);
+    match stored.split_once('-') {
+        Some((id, name)) if id.len() == 11 && id.starts_with('i') && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()) => name.to_owned(),
+        _ => stored.rsplit_once('.').map_or_else(|| "File".to_owned(), |(_, ext)| format!("{}.{ext}", if is_image(stored) { "Image" } else { "File" })),
+    }
+}
+
+/// A prompt with its files named ahead of its text, each on a line.
+pub fn with_attachments(paths: &[String], text: &str) -> String {
+    let lines = paths.iter().map(|p| attachment_line(p));
+    lines.chain((!text.is_empty()).then(|| text.to_owned())).collect::<Vec<_>>().join("\n")
 }
 
 /// Whether a path names an image the app can show.
