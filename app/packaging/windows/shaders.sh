@@ -8,7 +8,8 @@ source "$here/../gpui-shaders.sh"
 hlsl="$(gpui_shaders "$here/../..")"
 powershell="$(command -v powershell.exe || echo /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe)"
 [ -x "$powershell" ] || { echo "shaders.sh: this needs WSL" >&2; exit 1; }
-work="$(mktemp -d /mnt/c/Users/Public/agent-mesh-shaders.XXXXXX)"
+temp="$("$powershell" -NoProfile -NonInteractive -Command '[IO.Path]::GetTempPath()' | tr -d '\r')"
+work="$(mktemp -d "$(wslpath -u "$temp")/agent-mesh-shaders.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 cp "$hlsl" "$work/shaders.hlsl"
 cat > "$work/compile.ps1" <<'PS'
@@ -41,6 +42,6 @@ PS
 "$powershell" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$(wslpath -w "$work/compile.ps1")"
 rm -rf "$here/shaders"
 mkdir "$here/shaders"
-cp "$work"/*.cso "$here/shaders/"
+install -m 644 "$work"/*.cso "$here/shaders/"
 sha256sum < "$hlsl" | cut -d' ' -f1 > "$here/shaders/source.sha256"
 echo "$(ls "$here/shaders"/*.cso | wc -l) shaders compiled"

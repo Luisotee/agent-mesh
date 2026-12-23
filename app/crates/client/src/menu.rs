@@ -26,7 +26,15 @@ fn write(image: &Path) -> std::io::Result<()> {
     let Some(data) = absolute("XDG_DATA_HOME").or_else(|| Some(absolute("HOME")?.join(".local/share"))) else { return Ok(()) };
     let entry = data.join(format!("applications/{ID}.desktop"));
     let mut text = ENTRY.replace("Exec=agent-mesh-app", &format!("TryExec={image}\nExec=\"{image}\""));
-    if opens_links() {
+    let systems = system_dirs();
+    if systems.iter().any(|dir| dir.join(format!("applications/{ID}.desktop")).exists()) {
+        // The deb is installed too: its entry is the one to show, and one written here before would hide it.
+        if std::fs::read_to_string(&entry).is_ok_and(|now| now.contains(&format!("TryExec={image}\n"))) {
+            std::fs::remove_file(&entry)?;
+        }
+        return Ok(());
+    }
+    if !systems.iter().chain([&data]).any(|dir| others_open_links(&dir.join("applications"))) {
         text.push_str(&format!("MimeType={LINKS};\n"));
     }
     if std::fs::read_to_string(&entry).is_ok_and(|now| now == text) {
@@ -41,10 +49,19 @@ fn write(image: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// No other app opens the links, or this one already does. Without `xdg-mime` nobody can tell, and the links stay as they are.
-fn opens_links() -> bool {
-    let answer = quiet("xdg-mime").args(["query", "default", LINKS]).stdout(Stdio::piped()).output();
-    answer.is_ok_and(|out| out.status.success() && matches!(String::from_utf8_lossy(&out.stdout).trim(), "" | "dev.agentmesh.app.desktop" | "dev.agentmesh.app.links.desktop"))
+/// Where installed packages put their menu entries (`applications` in each).
+fn system_dirs() -> Vec<PathBuf> {
+    let dirs = std::env::var_os("XDG_DATA_DIRS").filter(|d| !d.is_empty()).unwrap_or_else(|| "/usr/local/share:/usr/share".into());
+    std::env::split_paths(&dirs).filter(|p| p.is_absolute()).collect()
+}
+
+/// Another app's entry in this folder names the links. The entries are read, not the default asked for: once this app is the
+/// default, that answer stays the same when another app is installed later.
+fn others_open_links(applications: &Path) -> bool {
+    let entries = std::fs::read_dir(applications).into_iter().flatten().flatten().map(|e| e.path());
+    entries
+        .filter(|p| p.extension().is_some_and(|e| e == "desktop") && p.file_stem().is_some_and(|n| n != ID && n != "dev.agentmesh.app.links"))
+        .any(|p| std::fs::read(p).is_ok_and(|text| String::from_utf8_lossy(&text).contains(LINKS)))
 }
 
 fn quiet(program: &str) -> Command {

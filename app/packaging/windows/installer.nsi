@@ -62,7 +62,9 @@ VIAddVersionKey "LegalCopyright" "Apache-2.0"
   StrCpy $2 0
   ReadRegStr $0 HKCU "${OLD_APP}" "UninstallString"
   ${If} $0 == ""
+    SetRegView 64 ; this installer is a 32-bit program: it would be shown the 32-bit apps' keys
     ReadRegStr $0 HKLM "${OLD_APP}" "UninstallString"
+    SetRegView lastused
   ${EndIf}
   ${If} $0 != ""
     StrCpy $2 1

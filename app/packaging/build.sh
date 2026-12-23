@@ -42,7 +42,8 @@ PKG_CONFIG_LIBDIR_${target//-/_} = "$sysroot/usr/lib/$arch-linux-gnu/pkgconfig:$
 TOML
 else
   source "$here/gpui-shaders.sh"
-  if [ "$(sha256sum < "$(gpui_shaders "$here/..")" | cut -d' ' -f1)" != "$(cat "$here/windows/shaders/source.sha256")" ]; then
+  hlsl="$(gpui_shaders "$here/..")"
+  if [ "$(sha256sum < "$hlsl" | cut -d' ' -f1)" != "$(cat "$here/windows/shaders/source.sha256")" ]; then
     echo "build.sh: GPUI's shaders changed: run app/packaging/windows/shaders.sh in WSL and commit the result" >&2
     exit 1
   fi
