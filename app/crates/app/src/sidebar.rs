@@ -1,5 +1,6 @@
 //! The pane beside the rail: the open project's leads with their agents under them.
 
+use crate::parts::Tip as _;
 use agent_mesh_client::proto::{AgentWaitKind, PermissionKind};
 use agent_mesh_client::words::{short_time, wait_until};
 use std::sync::Arc;
@@ -33,7 +34,7 @@ fn title_line(text: impl Into<SharedString>, size: f32, color: Hsla) -> Div {
 }
 
 fn header_button(id: &'static str, icon: IconName, name: &'static str, cx: &App) -> Button {
-    parts::plain(id, 9., None, cx).accessibility_label(name).tooltip(name).size(px(30.)).flex_none().child(parts::icon(icon, 16.).text_color(Rail::of(cx).muted))
+    parts::plain(id, 9., None, cx).accessibility_label(name).tip(name).size(px(30.)).flex_none().child(parts::icon(icon, 16.).text_color(Rail::of(cx).muted))
 }
 
 fn line(text: impl Into<SharedString>, size: f32, weight: f32, color: Hsla) -> Div {
@@ -186,7 +187,7 @@ impl Shell {
             .child(
                 parts::plain(SharedString::from(format!("lead-{run}")), 12., selected.then_some(rail.sel), cx)
                     .accessibility_label(SharedString::from(format!("Lead {title}, {now}")))
-                    .tooltip(SharedString::from(format!("{title}\n{now}")))
+                    .tip(SharedString::from(format!("{title}\n{now}")))
                     .w_full()
                     .on_click(cx.listener(move |this, _, _, cx| this.open_agent(&open_run, None, cx)))
                     .child(
@@ -242,7 +243,7 @@ impl Shell {
         let (run, id) = (run.to_owned(), agent.id.clone());
         parts::plain(SharedString::from(format!("agent-{id}")), 12., selected.then_some(rail.sel), cx)
             .accessibility_label(SharedString::from(format!("{} {name}, {now}", look::role_name(agent))))
-            .tooltip(SharedString::from(format!("{name}\n{now}")))
+            .tip(SharedString::from(format!("{name}\n{now}")))
             .w_full()
             .on_click(cx.listener(move |this, _, _, cx| this.open_agent(&run, Some(&id), cx)))
             .child(

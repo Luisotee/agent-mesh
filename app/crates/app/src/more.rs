@@ -1,6 +1,7 @@
 //! What a new agent starts with beyond its first message, behind the composer's "More": the branch or pull request it
 //! starts from, its CLI's extra arguments, what a new lead may do by itself and the paired host a worker runs on.
 
+use crate::parts::Tip as _;
 use agent_mesh_client::autonomy::RunLevel;
 use agent_mesh_client::json::to_value;
 use agent_mesh_client::launch::{join_args, launch_args, launch_flags, split_args, with_launch_args};
@@ -81,7 +82,7 @@ impl Shell {
         let label = if chosen == 0 { "More".to_owned() } else { format!("More · {chosen}") };
         parts::plain("more-options", 9., (chosen > 0).then_some(rail.sel), cx)
             .accessibility_label(SharedString::from(label.clone()))
-            .tooltip("Start from, launch options and autonomy")
+            .tip("Start from, launch options and autonomy")
             .on_click(cx.listener(move |this, _, window, cx| this.ask_more(target.clone(), repo.clone(), window, cx)))
             .child(h_flex().gap(px(7.)).items_center().px(px(9.)).h(px(32.)).text_size(px(13.5)).font_weight(FontWeight::MEDIUM).child(parts::icon(IconName::SlidersHorizontal, 15.)).child(label))
             .into_any_element()

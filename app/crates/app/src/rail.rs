@@ -1,6 +1,7 @@
 //! The rail: the Operator pinned on top, then every project that has something running, then the
 //! way to the quiet ones.
 
+use crate::parts::Tip as _;
 use agent_mesh_client::lists::Bucket;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::ContextMenuExt as _;
@@ -76,7 +77,7 @@ impl Shell {
                 let (menu, me) = (self.project_menu(e), me.clone());
                 let tile = parts::plain(SharedString::from(format!("rail-{}", e.key)), 18., on.then_some(tone.tint), cx)
                     .accessibility_label(name.clone())
-                    .tooltip(name.clone())
+                    .tip(name.clone())
                     .on_click(cx.listener(move |this, _, window, cx| this.open_project(&key, window, cx)))
                     .child(
                         v_flex()

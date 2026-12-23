@@ -81,8 +81,8 @@ fn dialogs<'a>(lists: &Lists, leads: impl Iterator<Item = &'a Lead>) -> usize {
 
 /// Every project of a host, super projects first as the lists order them.
 pub fn entries<'a>(host: &'a str, lists: &'a Lists) -> impl Iterator<Item = Entry<'a>> {
-    // A run that ended without saying where it ran has no project to name or open.
-    let named = lists.projects.iter().filter(|p| !p.repo.is_empty() || !p.leads.is_empty() || p.needs > 0);
+    // A run with no agent says no place to work in (a lead that could not start): there is no project to name or open.
+    let named = lists.projects.iter().filter(|p| !p.repo.is_empty() || p.leads.iter().any(|l| l.agents().next().is_some()) || p.needs > 0);
     lists.groups.iter().map(move |g| Entry::group(host, lists, g)).chain(named.map(move |p| Entry::project(host, lists, p)))
 }
 

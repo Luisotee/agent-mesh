@@ -9,6 +9,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
 use gpui_kit::component::text::TextView;
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -170,6 +171,20 @@ pub fn plain(id: impl Into<ElementId>, radius: f32, fill: Option<Hsla>, cx: &App
         .min_w_0()
         .rounded(px(radius))
 }
+
+/// About forty characters of a tooltip's text.
+const TIP: f32 = 290.;
+
+/// The app's tooltip: wrapped, and beside the pointer. The kit's `Button::tooltip` is one line however long, on the button.
+pub trait Tip: InteractiveElement + Sized {
+    fn tip(mut self, text: impl Into<SharedString>) -> Self {
+        let text = text.into();
+        self.interactivity().tooltip(move |window, cx| Tooltip::new(text.clone()).max_w(px(TIP)).build(window, cx));
+        self
+    }
+}
+
+impl<E: InteractiveElement> Tip for E {}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Badge {

@@ -1,5 +1,6 @@
 //! A voice message: recorded here, turned into text by the host, and put where the caret is.
 
+use crate::parts::Tip as _;
 use agent_mesh_client::{Host, LONGEST_VOICE, Voice};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::WindowExt as _;
@@ -56,7 +57,7 @@ impl Shell {
         let (key, agent, input) = (key.to_owned(), agent.to_owned(), input.clone());
         let fill = recording.then_some(rail.need);
         let icon = parts::icon(if recording { IconName::Square } else { IconName::Mic }, 18.).text_color(if recording { rail.onneed } else { rail.muted });
-        parts::plain("voice", 10., fill, cx).accessibility_label(name).tooltip(name).size(px(34.)).loading(busy && here).child(icon).on_click(cx.listener(move |this, _, window, cx| {
+        parts::plain("voice", 10., fill, cx).accessibility_label(name).tip(name).size(px(34.)).loading(busy && here).child(icon).on_click(cx.listener(move |this, _, window, cx| {
             if recording {
                 this.stop_voice(&agent, input.clone(), window, cx);
             } else if this.dictation.key().is_none() {

@@ -1,6 +1,7 @@
 //! The conversation's last row: prompts on their way, what waits on the user, and what the agent
 //! is doing.
 
+use crate::parts::Tip as _;
 use std::sync::Arc;
 
 use agent_mesh_client::lists::{Ask, WaitingItem};
@@ -329,7 +330,7 @@ impl Shell {
                     let (id, question, label, other) = (p.id.clone(), q.clone(), o.label.clone(), other.clone());
                     action(SharedString::from(format!("opt-{}-{n}-{i}", p.id)), o.label.clone(), if on { rail.need } else { rail.soft }, if on { rail.onneed } else { rail.fg }, cx)
                         .selected(on)
-                        .when(!o.description.is_empty(), |b| b.tooltip(o.description.clone()))
+                        .when(!o.description.is_empty(), |b| b.tip(o.description.clone()))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.answers.entry(id.clone()).or_default().pick(&question, &label);
                             // One choice replaces what was typed.

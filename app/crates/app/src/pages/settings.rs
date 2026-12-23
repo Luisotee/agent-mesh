@@ -1,6 +1,7 @@
 //! The host's settings, made from its schema: groups beside their rows, a search over all of them, the themes, the
 //! shortcuts this app has, and the local models (who comes first on them, who uses them now).
 
+use crate::parts::Tip as _;
 use std::collections::HashSet;
 use std::sync::Arc;
 
@@ -243,7 +244,7 @@ impl View {
                     parts::plain(SharedString::from(format!("about-{key}")), 8., None, cx)
                         .flex_none()
                         .accessibility_label(SharedString::from(format!("About {name}")))
-                        .tooltip(SharedString::from(summary))
+                        .tip(SharedString::from(summary))
                         .size(px(24.))
                         .child(parts::icon(IconName::Info, 14.).text_color(rail.muted)),
                 )

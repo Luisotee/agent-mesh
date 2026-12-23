@@ -71,9 +71,10 @@ func (d *Daemon) goRefusal(r store.Reader, model string) error {
 	if allowed == "" {
 		allowed = "none"
 	}
-	return invalid("%s is an OpenCode Go model this host doesn't allow (`opencode.go_models` lists %s): every Go model "+
+	// What matters first: an app shows this beside the model, where the start of it is read.
+	return invalid("Not in `opencode.go_models` (it lists %s): %s is an OpenCode Go model this host doesn't allow. Every Go model "+
 		"draws one shared allowance, and the others cost many times more for similar work, so only a listed one may run; "+
-		"use the cheap paid Go model, a free model, another CLI, or add %s to `opencode.go_models`", model, allowed, model)
+		"use the cheap paid Go model, a free model, another CLI, or add %s to `opencode.go_models`", allowed, model, model)
 }
 
 // allowGoChain drops the Go models the host doesn't allow from a chain, so a pick falls through to the next model.

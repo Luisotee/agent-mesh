@@ -1,6 +1,7 @@
 //! The "…" menu of an agent's header: its pull requests, the editor, the split view, its language,
 //! a new name and the end of it.
 
+use crate::parts::Tip as _;
 use agent_mesh_client::proto::{Agent, AgentRole, ArchiveAgentRequest, OpenInEditorRequest, RenameRunRequest, RetireAgentRequest, SetLanguageRequest, StartSetupRequest, StopRunRequest};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::WindowExt as _;
@@ -31,7 +32,7 @@ impl Shell {
         let adopted = agent.adopted_pid != 0;
         parts::plain("more", 10., Some(rail.soft), cx)
             .accessibility_label("More")
-            .tooltip("More")
+            .tip("More")
             .size(px(38.))
             .child(parts::icon(IconName::Ellipsis, 18.).text_color(rail.fg))
             .dropdown_menu(move |menu, window, cx| {
@@ -114,7 +115,7 @@ impl Shell {
         let agent = agent.to_owned();
         parts::plain("clear", 10., Some(rail.soft), cx)
             .accessibility_label("Start over")
-            .tooltip("Start over")
+            .tip("Start over")
             .size(px(38.))
             .child(parts::icon(IconName::Eraser, 18.).text_color(rail.fg))
             .on_click(cx.listener(move |_, _, window, cx| {

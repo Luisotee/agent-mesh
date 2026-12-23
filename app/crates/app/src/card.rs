@@ -1,5 +1,6 @@
 //! The main card: the open agent's header and conversation.
 
+use crate::parts::Tip as _;
 use agent_mesh_client::TerminalOf;
 use std::sync::Arc;
 
@@ -145,7 +146,7 @@ impl Shell {
             .child(
                 parts::plain("terminal", 10., Some(if self.nav.terminal { rail.accent } else { rail.soft }), cx)
                     .accessibility_label("Terminal")
-                    .tooltip("Terminal (Ctrl+Shift+J)")
+                    .tip("Terminal (Ctrl+Shift+J)")
                     .selected(self.nav.terminal)
                     .size(px(38.))
                     .on_click(cx.listener(|this, _, _, cx| {

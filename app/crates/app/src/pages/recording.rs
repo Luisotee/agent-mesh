@@ -1,6 +1,7 @@
 //! Recording a meeting, an interview or a note: starting and stopping it, how loud it is, what the host still works on, and
 //! the recordings that agents were opened on.
 
+use crate::parts::Tip as _;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
@@ -120,7 +121,7 @@ impl Render for Pill {
         kit::off(parts::plain("stop-recording", 10., Some(rail.soft), cx), self.phase == Phase::Finishing)
             .flex_none()
             .accessibility_label("Stop recording")
-            .tooltip("Stop recording")
+            .tip("Stop recording")
             .on_click(cx.listener(|this, _, window, cx| stop(&this.client, window, cx)))
             .child(h_flex().h(px(34.)).px(px(11.)).gap(px(7.)).items_center().text_size(px(14.)).child(icon).child(words))
             .into_any_element()

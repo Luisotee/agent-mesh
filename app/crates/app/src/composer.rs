@@ -1,6 +1,7 @@
 //! Where the user writes: to the open agent, or the first task of a new lead. Each keeps its own
 //! draft.
 
+use crate::parts::Tip as _;
 use agent_mesh_client::launch::{attachment_line, attachments_refused};
 use agent_mesh_client::proto::{AgentState, InterruptAgentRequest};
 use gpui_kit::assets::IconName;
@@ -39,7 +40,7 @@ pub fn frame(cx: &App) -> Div {
 /// A round button of the composer's row.
 fn tool(id: &'static str, icon: IconName, name: &'static str, cx: &App) -> Button {
     let rail = Rail::of(cx);
-    parts::plain(id, 10., None, cx).accessibility_label(name).tooltip(name).size(px(34.)).child(parts::icon(icon, 18.).text_color(rail.muted))
+    parts::plain(id, 10., None, cx).accessibility_label(name).tip(name).size(px(34.)).child(parts::icon(icon, 18.).text_color(rail.muted))
 }
 
 impl Shell {
@@ -215,7 +216,7 @@ impl Shell {
             .child(
                 parts::plain("send", 10., Some(rail.accent), cx)
                     .accessibility_label("Send")
-                    .tooltip("Send (Enter)")
+                    .tip("Send (Enter)")
                     .size(px(34.))
                     .on_click(cx.listener(move |this, _, window, cx| this.send_draft(&send, false, window, cx)))
                     .child(parts::icon(IconName::ArrowUp, 18.).text_color(rail.bg)),

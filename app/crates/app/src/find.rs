@@ -1,5 +1,6 @@
 //! Find in chat: the rows of the loaded conversation that hold the words, newest first.
 
+use crate::parts::Tip as _;
 use std::sync::Arc;
 
 use agent_mesh_client::chat::{ChatState, Item, ItemKind};
@@ -118,7 +119,7 @@ impl Shell {
         };
         let earlier = self.open_chat.as_ref().is_some_and(|c| !c.state.at_start);
         let step = |id: &'static str, icon: IconName, name: &'static str, by: isize, cx: &mut Context<Self>| {
-            parts::plain(id, 9., None, cx).accessibility_label(name).tooltip(name).size(px(30.)).on_click(cx.listener(move |this, _, _, cx| this.find_step(by, cx))).child(parts::icon(icon, 16.))
+            parts::plain(id, 9., None, cx).accessibility_label(name).tip(name).size(px(30.)).on_click(cx.listener(move |this, _, _, cx| this.find_step(by, cx))).child(parts::icon(icon, 16.))
         };
         let input = Input::new(&find.input).aria_label("Find in this chat");
         let older = step("find-older", IconName::ChevronUp, "Older match (Enter)", 1, cx);
@@ -126,7 +127,7 @@ impl Shell {
         let load = earlier.then(|| {
             parts::plain("find-earlier", 9., Some(rail.soft), cx)
                 .accessibility_label("Load earlier messages")
-                .tooltip("Only the messages loaded are searched")
+                .tip("Only the messages loaded are searched")
                 .on_click(cx.listener(|this, _, _, _| {
                     if let Some(open) = &this.open_chat {
                         open.chat.load_earlier();
@@ -136,7 +137,7 @@ impl Shell {
         });
         let close = parts::plain("find-close", 9., None, cx)
             .accessibility_label("Close find")
-            .tooltip("Close (Esc)")
+            .tip("Close (Esc)")
             .size(px(30.))
             .on_click(cx.listener(|this, _, window, cx| this.close_find(window, cx)))
             .child(parts::icon(IconName::X, 16.));

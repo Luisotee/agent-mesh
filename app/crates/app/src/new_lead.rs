@@ -1,5 +1,6 @@
 //! A new agent's first message, the project and what it runs on: a new lead, or one more worker for the open run.
 
+use crate::parts::Tip as _;
 use agent_mesh_client::launch::{NewAgent, NewRole};
 use agent_mesh_client::proto::SetModeRequest;
 use gpui_kit::assets::IconName;
@@ -164,7 +165,7 @@ impl Shell {
         let row = h_flex().w_full().flex_wrap().items_center().gap(px(2.)).child(model).children(effort).children(run).child(more).child(div().flex_1()).child(mic).child(
             parts::plain("start", 11., Some(tone.color), cx)
                 .accessibility_label("Start")
-                .tooltip("Start (Enter)")
+                .tip("Start (Enter)")
                 .on_click(cx.listener(move |this, _, window, cx| this.start_lead(&start, window, cx)))
                 .child(h_flex().px(px(18.)).h(px(38.)).items_center().font_weight(FontWeight::BOLD).text_color(rail.ink).child("Start")),
         );

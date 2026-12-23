@@ -1,6 +1,7 @@
 //! What an agent runs on and how its run is driven: the model's chip (its list is `model_list`),
 //! effort, mode and pace. Each works on a live agent or on the draft of a new one.
 
+use crate::parts::Tip as _;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -65,7 +66,7 @@ const PACES: [(&str, &str, IconName); 4] =
 fn chip(id: &'static str, icon: AnyElement, label: impl Into<SharedString>, name: &'static str, cx: &App) -> gpui_kit::component::button::Button {
     let rail = Rail::of(cx);
     let label = label.into();
-    parts::plain(id, 9., None, cx).accessibility_label(SharedString::from(format!("{name}: {label}"))).tooltip(name).child(
+    parts::plain(id, 9., None, cx).accessibility_label(SharedString::from(format!("{name}: {label}"))).tip(name).child(
         h_flex()
             .gap(px(7.))
             .items_center()

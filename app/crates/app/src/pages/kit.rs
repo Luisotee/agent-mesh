@@ -1,5 +1,6 @@
 //! What the screens share: groups of rows, small buttons and chips, reading from the host, and a form in a dialog.
 
+use crate::parts::Tip as _;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::pin::Pin;
@@ -19,7 +20,6 @@ use gpui_kit::component::searchable_list::SearchableListItem;
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::skeleton::Skeleton;
 use gpui_kit::component::switch::Switch;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{Disableable as _, IndexPath, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -326,7 +326,7 @@ pub fn off(button: Button, off: bool) -> Button {
 
 pub fn icon_button(id: impl Into<ElementId>, icon: IconName, name: impl Into<SharedString>, cx: &App) -> Button {
     let (rail, name) = (Rail::of(cx), name.into());
-    parts::plain(id, 10., None, cx).flex_none().accessibility_label(name.clone()).tooltip(name).size(px(34.)).child(parts::icon(icon, 17.).text_color(rail.muted))
+    parts::plain(id, 10., None, cx).flex_none().accessibility_label(name.clone()).tip(name).size(px(34.)).child(parts::icon(icon, 17.).text_color(rail.muted))
 }
 
 /// The "…" of a row, for what is done to it now and then.
@@ -425,7 +425,7 @@ impl Row {
                                 }
                                 // A service's whole answer can be long: the rest is under the pointer.
                                 let whole = text.clone();
-                                line.text_color(rail.needtx).line_clamp(3).tooltip(move |window, cx| Tooltip::new(whole.clone()).build(window, cx)).child(text)
+                                line.text_color(rail.needtx).line_clamp(3).tip(whole.clone()).child(text)
                             })),
                     )
                     .child(h_flex().flex_none().ml_auto().items_center().gap(px(6.)).children(self.actions)),
