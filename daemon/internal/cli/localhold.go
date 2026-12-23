@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -46,7 +47,7 @@ func LocalHold(env Env, args []string) int {
 	tellMe := fs.Bool("tell-me", false, "with --check, an agent is told when the engine is free of holds")
 	project := fs.String("project", "", "the project this hold is for (a folder name, a path or a project group): `local.order` ranks it like that project's runs, and it waits its turn behind a higher-ranked run using the engines, retrying until --wait; for the user's own programs (the device token), not agents")
 	renew := fs.String("renew", "", "start this hold's TTL again (its holder only)")
-	keep := fs.Bool("keep-running", false, "reserve the engine for this hold's run (or --project) instead of stopping it: it keeps running for them, everyone else is kept off it until the hold ends; no command or --pid needed")
+	keep := fs.Bool("keep-running", false, "reserve the engine for this hold's run (or --project) instead of stopping it: it is started if it is off and keeps running for them, everyone else is kept off it until the hold ends; no command or --pid needed")
 	format := fs.String("format", "text", "text or json")
 	fs.Usage = func() {
 		fmt.Fprintln(fs.Output(), "usage: mesh local-hold --engine <name> --why <what for> -- <command> [args]\n"+
@@ -57,7 +58,8 @@ func LocalHold(env Env, args []string) int {
 			"       mesh local-hold --engine <name> --keep-running --why <what for> [--ttl 2h]   (a reservation: the engine keeps running for you)\n"+
 			"Holds a local engine for a job that needs its GPU: once its turns and calls in flight end, the engine is stopped and\n"+
 			"kept stopped until the hold ends, which it does when the command (or the --pid process) exits, its agent stops,\n"+
-			"or the TTL runs out. Agents waiting for the engine are told when it is free.")
+			"or the TTL runs out. Agents waiting for the engine are told when it is free.\n"+
+			"An engine that is off needs no command: using its model (mesh llm, a spawn) starts it.")
 		fs.PrintDefaults()
 	}
 	if code, done := parseHand(fs, own, env); done {
@@ -218,7 +220,9 @@ func printHold(w io.Writer, m *v1.HoldLocalEngineResponse) {
 	}
 	if e := m.Engine; e != nil {
 		line := fmt.Sprintf("%s: %s", e.Name, strings.ToLower(strings.TrimPrefix(e.State.String(), "LOCAL_ENGINE_STATE_")))
-		if e.Reason != "" && len(e.Holds) == 0 {
+		// A GPU hold is itself the reason an engine is stopped, and is listed below; a reservation is not.
+		held := slices.ContainsFunc(e.Holds, func(h *v1.LocalHold) bool { return !h.KeepRunning })
+		if e.Reason != "" && !held {
 			line += " (" + e.Reason + ")"
 		}
 		line += fmt.Sprintf("; %d turn(s) in flight, %d idle agent(s), %d one-shot call(s)", e.TurnsInFlight, e.IdleAgents, e.CallsInFlight)

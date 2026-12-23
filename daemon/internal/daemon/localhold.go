@@ -615,10 +615,26 @@ func (d *Daemon) reserveLocalEngine(ctx context.Context, r store.Reader, actor *
 			d.rt.local.reserved = map[string]string{}
 		}
 		d.rt.local.reserved[name] = line
+		if e := d.rt.local.engines[name]; e != nil {
+			e.failed, e.restarted = time.Time{}, false // asked for by name: a start is tried now, whatever the last one did
+		}
 		d.rt.local.mu.Unlock()
+		if v, ok := d.engineView(name); ok && !v.up && v.canWake(now) {
+			d.startWake(name) // it keeps running, so it runs: one that sleeps is started, and the probe keeps it up
+		}
 		d.pokeLocal()
 	}
-	out.Note = fmt.Sprintf("the engine keeps running for %s until %s; everyone else is kept off it", h.Holder, h.Until.Local().Format("15:04"))
+	out.Note = fmt.Sprintf("reserved for %s until %s: everyone else is kept off it", h.Holder, h.Until.Local().Format("15:04"))
+	if v, ok := d.engineView(name); ok {
+		switch st, text := v.state(d.now()); st {
+		case v1.LocalEngineState_LOCAL_ENGINE_STATE_UP:
+			out.Note += ", and it stays running"
+		case v1.LocalEngineState_LOCAL_ENGINE_STATE_STARTING:
+			out.Note += ", and it stays running once it is up; work on its models waits for the load"
+		default:
+			out.Note += ", but it is NOT running: " + text
+		}
+	}
 	out.Engine = d.engineInfo(ctx, name)
 	return connect.NewResponse(out), nil
 }
