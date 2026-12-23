@@ -3,6 +3,7 @@
 
 use agent_mesh_client::HostState;
 use agent_mesh_client::lists::{AgentView, Bucket, Group, Lead, Lists, Project, Stage};
+use agent_mesh_client::models::choice_label;
 use agent_mesh_client::proto::{Agent, AgentRole, AgentState};
 use gpui_kit::assets::IconName;
 
@@ -156,36 +157,28 @@ pub fn lead_rank(agent: Option<&Agent>, view: Option<&AgentView>, needs: usize) 
     }
 }
 
-/// The model as a CLI last reported it: an alias (`opus`) as the newest full id seen for it, so its version shows.
+/// A model's full id: an alias or a family (`opus`, agy's `carbon`) as a tier's pick or the newest agent on it names it,
+/// so its version shows.
 pub fn exact_model<'a>(state: &'a HostState, kind: &str, model: &'a str) -> &'a str {
     let versioned = |m: &str| m.bytes().any(|b| b.is_ascii_digit());
     if model.is_empty() || versioned(model) {
         return model;
     }
-    let seen = state.agents.values().filter(|a| a.kind == kind && a.observed_model.contains(model) && versioned(&a.observed_model));
-    seen.max_by_key(|a| a.created_at.map(|t| (t.seconds, t.nanos))).map_or(model, |a| a.observed_model.as_str())
+    let names = |m: &str| m.contains(model) && versioned(m);
+    let tiers = state.usage.as_ref().filter(|_| kind == "agy").and_then(|u| u.response.agy_tiers.iter().map(|t| t.model.as_str()).find(|m| names(m)));
+    let seen = || {
+        let agents = state.agents.values().filter(|a| a.kind == kind);
+        let said = agents.filter_map(|a| [&a.observed_model, &a.model].into_iter().find(|m| names(m)).map(|m| (a.created_at.map(|t| (t.seconds, t.nanos)), m.as_str())));
+        said.max_by_key(|(at, _)| *at).map(|(_, m)| m)
+    };
+    tiers.or_else(seen).unwrap_or(model)
 }
 
-/// "Opus 5.6" from the id a CLI reports: `claude-opus-5-6` or `opencode-go/x`.
-pub fn model_name(id: &str) -> String {
-    let id = id.rsplit('/').next().unwrap_or(id);
-    let id = id.strip_prefix("claude-").unwrap_or(id);
-    let mut words = Vec::new();
-    let mut version = Vec::new();
-    // A release date is not part of the name.
-    for part in id.split('-').filter(|p| p.len() != 8 || !p.bytes().all(|b| b.is_ascii_digit())) {
-        if part.chars().all(|c| c.is_ascii_digit() || c == '.') && !part.is_empty() && part.len() <= 3 {
-            version.push(part);
-        } else {
-            let mut chars = part.chars();
-            words.push(chars.next().map_or_else(String::new, |c| c.to_uppercase().chain(chars).collect()));
-        }
-    }
-    let version = version.join(".");
-    if !version.is_empty() {
-        words.push(version);
-    }
-    words.join(" ")
+/// A model as the current app writes it ("Gemini 4 Carbon"): a family the host has named in full is called by that name.
+pub fn model_name(state: &HostState, kind: &str, model: &str) -> String {
+    let id = exact_model(state, kind, model);
+    let effortless = ["-low", "-medium", "-high"].iter().find_map(|e| id.strip_suffix(e)).filter(|_| kind == "agy");
+    choice_label(effortless.unwrap_or(id))
 }
 
 /// The vendor whose mark stands beside a model: by its id, else by the CLI that runs it.

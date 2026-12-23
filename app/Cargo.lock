@@ -213,6 +213,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "jiff 1.1.1",
  "ogg",
  "opus",
  "prost",

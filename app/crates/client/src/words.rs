@@ -86,6 +86,13 @@ pub fn wait_sentence(w: &AgentWait) -> String {
     }
 }
 
+/// A time in this computer's zone, short: the clock ("07:53") within a day either way, else the day ("28 Dec").
+pub fn short_time(ms: i64) -> String {
+    let (Ok(at), now) = (jiff::Timestamp::from_millisecond(ms), jiff::Timestamp::now()) else { return String::new() };
+    let near = (at.as_millisecond() - now.as_millisecond()).abs() < 20 * 3_600_000;
+    at.to_zoned_datetime(jiff::tz::TimeZone::system()).strftime(if near { "%H:%M" } else { "%-d %b" }).to_string()
+}
+
 /// When a declared wait ends, if that is still ahead.
 pub fn wait_until(w: &AgentWait) -> Option<SystemTime> {
     let until = UNIX_EPOCH + std::time::Duration::from_secs(u64::try_from(w.until?.seconds).ok()?);

@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use agent_mesh_client::lists::Lead;
 use agent_mesh_client::prompts::{Answers, Form};
+use agent_mesh_client::proto::CliModels;
 use agent_mesh_client::{Client, Host, HostState};
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::{h_flex, v_flex};
@@ -104,6 +105,8 @@ pub struct Shell {
     pub(crate) screen: Option<AnyView>,
     /// The running recording's place in the title bar.
     pub(crate) recording: Entity<crate::pages::RecordingPill>,
+    /// The CLIs' model lists, read when the limits table opens on held models.
+    pub(crate) held_lists: Arc<Vec<CliModels>>,
     /// Counts down to the rings standing still while the window is behind another.
     stilling: Option<Task<()>>,
 }
@@ -143,6 +146,7 @@ impl Shell {
             screen: None,
             recording: cx.new(|cx| crate::pages::RecordingPill::new(&client, cx)),
             stilling: None,
+            held_lists: Arc::default(),
         };
         cx.observe_window_activation(window, |this, window, cx| {
             if window.is_window_active() {

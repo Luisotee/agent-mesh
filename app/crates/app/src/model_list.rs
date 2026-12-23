@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 
 use agent_mesh_client::HostState;
-use agent_mesh_client::models::{Vendor, choice_label, choices};
+use agent_mesh_client::models::{Vendor, choices, refusal_word};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Enter, Input, MoveDown, MoveUp};
 use gpui_kit::component::{h_flex, v_flex};
@@ -116,7 +116,7 @@ fn sources(state: &HostState, clis: &[agent_mesh_client::proto::CliModels], kind
                 if !source.clis.contains(&cli.kind) {
                     source.clis.push(cli.kind.clone());
                 }
-                let label = choice_label(look::exact_model(state, &cli.kind, &row.id));
+                let label = look::model_name(state, &cli.kind, &row.id);
                 let way = Way { kind: cli.kind.clone(), id: row.id.clone(), refused: cli.refused.clone().or(row.refused), hint: row.hint, current: row.current };
                 match source.models.iter_mut().find(|m| m.label == label) {
                     Some(m) => m.ways.push(way),
@@ -321,12 +321,15 @@ pub(crate) fn model_list(me: &Entity<Shell>, target: &Target, cx: &mut App) -> A
                 let pick = at.map(|a| picks[a].0.clone());
                 let way = model.ways.iter().find(|w| Some(&w.id) == pick.as_ref().map(|p| &p.id)).or(model.ways.first());
                 let refused = pick.is_none().then(|| way.and_then(|w| w.refused.clone())).flatten();
-                let hint = refused.or_else(|| way.map(|w| w.hint.clone()).filter(|h| !h.is_empty() && h != "default")).unwrap_or(tag);
+                let hint = way.map(|w| w.hint.clone()).filter(|h| !h.is_empty() && h != "default").map(|h| if h == "not listed now" { "Not listed".to_owned() } else { h });
+                // A refused row says so in a word; the host's whole reason is its tooltip.
+                let hint = refused.as_deref().map(refusal_word).or(hint).unwrap_or(tag);
                 let current = model.ways.iter().any(|w| w.current) && !(words.is_empty() && at.is_none());
                 let (me, target) = (me.clone(), target.clone());
                 let mark = if source < all.len() { model.mark } else { "" };
                 parts::plain(SharedString::from(format!("model-{n}")), 9., (at == Some(selected)).then_some(rail.sel), cx)
-                    .accessibility_label(SharedString::from(model.label.clone()))
+                    .accessibility_label(SharedString::from(refused.as_ref().map_or_else(|| model.label.clone(), |why| format!("{}: {why}", model.label))))
+                    .when_some(refused, |el, why| el.tooltip(why))
                     .w_full()
                     .flex_none()
                     .when_some(pick, |el, pick| el.on_click(move |_, window, cx| me.update(cx, |this, cx| this.pick_model(&target, &pick.kind, &pick.id, &pick.account, window, cx))))

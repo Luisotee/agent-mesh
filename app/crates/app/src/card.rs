@@ -133,7 +133,7 @@ impl Shell {
                                     .gap(px(6.))
                                     .items_center()
                                     .child(parts::vendor_mark(look::vendor(&agent.kind, model), 14.))
-                                    .child(format!("{} {effort}", look::model_name(look::exact_model(self.state(), &agent.kind, model)))),
+                                    .child(format!("{} {effort}", look::model_name(self.state(), &agent.kind, model))),
                             )
                             .when(!agent.branch.is_empty() && !is_lead && !operator, |el| {
                                 el.child(h_flex().gap(px(5.)).items_center().child(parts::icon(IconName::GitBranch, 14.)).child(agent.branch.clone()))
