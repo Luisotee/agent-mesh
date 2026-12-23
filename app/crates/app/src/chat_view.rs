@@ -32,6 +32,9 @@ pub struct OpenChat {
 impl Shell {
     /// Opens the conversation of the agent now shown, and drops the one before. Runs after every change.
     pub(crate) fn sync_chat(&mut self, cx: &mut Context<Self>) {
+        // The host's theme, the design's own until one is set.
+        let theme = self.state().settings.get("app.theme").filter(|s| s.is_set).map(|s| agent_mesh_client::settings::value(s));
+        crate::theme::apply(theme.as_ref().and_then(|v| v.as_str()).unwrap_or(crate::theme::RAIL), cx);
         if !matches!(self.nav.page, Page::Screen(_)) {
             self.screen = None;
         }

@@ -196,6 +196,7 @@ dependencies = [
  "agent-mesh-client",
  "gpui-kit",
  "libghostty-vt",
+ "serde_json",
 ]
 
 [[package]]

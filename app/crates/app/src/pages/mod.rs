@@ -7,6 +7,8 @@ mod activity;
 mod guidance;
 mod history;
 mod hosts;
+// The shared kit is written ahead of the screens that use all of it.
+#[allow(dead_code)]
 mod kit;
 mod knowledge;
 mod lead;
@@ -163,6 +165,8 @@ pub struct Ctx {
     /// The open project's [`crate::look::Entry::key`], and the open run.
     pub project: Option<String>,
     pub run: Option<String>,
+    /// The part of the screen to open on.
+    pub section: Option<String>,
     pub shell: WeakEntity<Shell>,
 }
 

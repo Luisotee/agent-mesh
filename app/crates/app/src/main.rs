@@ -53,7 +53,7 @@ fn main() {
             eprintln!("agent-mesh: the built-in fonts did not load: {e}");
         }
         gpui_kit::init(cx);
-        theme::apply(cx);
+        theme::apply(theme::RAIL, cx);
         let quit = client.clone();
         cx.on_app_quit(move |_| {
             quit.quit();

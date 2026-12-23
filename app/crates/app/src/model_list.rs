@@ -13,6 +13,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::look;
+use crate::pages::Screen;
 use crate::parts;
 use crate::picker::Target;
 use crate::shell::Shell;
@@ -470,11 +471,27 @@ fn heading(me: &Entity<Shell>, source: Option<&Source>, picked: &HashMap<String,
                 });
             })
     });
+    let manage = (source.name == "Local").then(|| {
+        let me = me.clone();
+        parts::plain("local-models", 7., None, cx)
+            .accessibility_label("Local models")
+            .tooltip("Local models")
+            .size(px(24.))
+            .child(parts::icon(IconName::Settings, 14.).text_color(rail.muted))
+            .on_click(move |_, window, cx| {
+                me.update(cx, |this, cx| {
+                    this.picker.open = false;
+                    this.section = Some("Local models".to_owned());
+                    this.open_screen(Screen::Settings, window, cx);
+                });
+            })
+    });
     row.child(div().font_weight(FontWeight::BOLD).child(source.name.clone()))
         .child(div().text_size(px(12.)).text_color(rail.muted).child(source.note))
         .child(div().flex_1())
         .children(ways)
         .children(chips)
+        .children(manage)
         .into_any_element()
 }
 

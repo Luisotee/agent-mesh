@@ -80,6 +80,9 @@ pub struct Shell {
     /// The first message to the operator is on its way.
     pub(crate) operator_starting: bool,
     pub(crate) composers: HashMap<String, Composer>,
+    /// The part the next screen opens on.
+    pub(crate) section: Option<String>,
+    _keys: Subscription,
     /// The notifications shown, by tag.
     pub(crate) notices: HashMap<String, Target>,
     pub(crate) slash: Slash,
@@ -107,6 +110,15 @@ impl Shell {
             terminal: None,
             operator_starting: false,
             composers: HashMap::new(),
+            section: None,
+            _keys: {
+                let me = cx.weak_entity();
+                cx.intercept_keystrokes(move |event, window, cx| {
+                    if me.update(cx, |this, cx| this.shortcut(&event.keystroke, window, cx)).unwrap_or(false) {
+                        cx.stop_propagation();
+                    }
+                })
+            },
             notices: HashMap::new(),
             slash: Slash::default(),
             dictation: Dictation::default(),
@@ -238,7 +250,7 @@ impl Shell {
     /// Opens one of the screens, on the open host, project and run.
     pub(crate) fn open_screen(&mut self, screen: Screen, window: &mut Window, cx: &mut Context<Self>) {
         let host = self.slot().map(|s| s.host.clone());
-        let ctx = Ctx { client: self.client.clone(), host, project: self.nav.project.clone(), run: self.nav.run.clone(), shell: cx.weak_entity() };
+        let ctx = Ctx { client: self.client.clone(), host, project: self.nav.project.clone(), run: self.nav.run.clone(), section: self.section.take(), shell: cx.weak_entity() };
         self.screen = Some(screen.build(ctx, window, cx));
         self.nav.page = Page::Screen(screen);
         self.nav.all_projects = false;

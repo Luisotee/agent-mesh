@@ -142,8 +142,9 @@ impl TerminalPane {
     pub fn open(host: &Host, agent: &str, window: &mut Window, cx: &mut App) -> libghostty_vt::error::Result<Entity<Self>> {
         let (cols, rows) = (100, 30);
         let mut term = libghostty_vt::Terminal::new(Options { cols, rows, max_scrollback: SCROLLBACK })?;
-        term.set_default_bg_color(Some(rgb_of(0x131217)))?;
-        term.set_default_fg_color(Some(rgb_of(0xe6e2ee)))?;
+        let (background, text) = crate::theme::terminal_colors();
+        term.set_default_bg_color(Some(rgb_of(background)))?;
+        term.set_default_fg_color(Some(rgb_of(text)))?;
         let replies = Rc::new(RefCell::new(Vec::new()));
         let answers = replies.clone();
         term.on_pty_write(move |_, data| answers.borrow_mut().extend_from_slice(data))?;

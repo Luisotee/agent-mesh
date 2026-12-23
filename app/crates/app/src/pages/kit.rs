@@ -386,12 +386,7 @@ pub fn entry(id: impl Into<ElementId>, icon: IconName, name: &str, on: bool, cx:
 /// The entries of one kind in such a list, under its name.
 pub fn entries(name: &'static str, entries: Vec<AnyElement>, cx: &App) -> AnyElement {
     let rail = Rail::of(cx);
-    v_flex()
-        .w_full()
-        .gap(px(2.))
-        .child(div().px(px(10.)).pb(px(4.)).text_size(px(13.)).font_weight(FontWeight(620.)).text_color(rail.muted).child(name))
-        .children(entries)
-        .into_any_element()
+    v_flex().w_full().gap(px(2.)).child(div().px(px(10.)).pb(px(4.)).text_size(px(13.)).font_weight(FontWeight(620.)).text_color(rail.muted).child(name)).children(entries).into_any_element()
 }
 
 /// The head of a detail: its name and what is done to it.

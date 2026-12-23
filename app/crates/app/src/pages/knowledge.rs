@@ -179,13 +179,8 @@ impl View {
             if v.text("body").is_empty() {
                 return Err("Write the note.".into());
             }
-            let call = host.api().set_knowledge_note(SetKnowledgeNoteRequest {
-                name: name.clone(),
-                about: v.text("about"),
-                body: v.raw("body").to_owned(),
-                kinds: v.words("kinds"),
-                ..Default::default()
-            });
+            let call =
+                host.api().set_knowledge_note(SetKnowledgeNoteRequest { name: name.clone(), about: v.text("about"), body: v.raw("body").to_owned(), kinds: v.words("kinds"), ..Default::default() });
             kit::sent(async move { call.await.map(|_| Open::Note(name)) })
         };
         kit::open_form(form, window, cx, save, Self::wrote(me));
@@ -217,8 +212,7 @@ impl View {
     fn detail_actions(&self, open: &Open, locked: bool, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let Some(host) = self.ctx.host.clone() else { return Vec::new() };
         let of = open.clone();
-        let mut actions =
-            vec![kit::icon_button("history", IconName::Clock, "History", cx).on_click(cx.listener(move |this, _, window, cx| this.history(&of, locked, window, cx))).into_any_element()];
+        let mut actions = vec![kit::icon_button("history", IconName::Clock, "History", cx).on_click(cx.listener(move |this, _, window, cx| this.history(&of, locked, window, cx))).into_any_element()];
         if locked {
             return actions;
         }
@@ -324,7 +318,9 @@ impl View {
                     .pr(px(8.))
                     .pb(px(24.))
                     .gap(px(22.))
-                    .child(v_flex().gap(px(2.)).when(!about.is_empty(), |el| el.child(about.clone())).when(!line.is_empty(), |el| el.child(div().text_size(px(13.5)).text_color(rail.muted).child(line))))
+                    .child(
+                        v_flex().gap(px(2.)).when(!about.is_empty(), |el| el.child(about.clone())).when(!line.is_empty(), |el| el.child(div().text_size(px(13.5)).text_color(rail.muted).child(line))),
+                    )
                     .children(body),
             )
             .into_any_element()
@@ -380,10 +376,7 @@ impl Render for View {
         };
         let servers: Vec<_> = store.hosts.iter().map(|h| entry(IconName::Server, &h.name, Open::Server(h.name.clone()))).collect();
         let notes: Vec<_> = store.notes.iter().map(|n| entry(IconName::FileText, &n.name, Open::Note(n.name.clone()))).collect();
-        let list = v_flex()
-            .gap(px(16.))
-            .when(!servers.is_empty(), |el| el.child(kit::entries("Servers", servers, cx)))
-            .when(!notes.is_empty(), |el| el.child(kit::entries("Notes", notes, cx)));
+        let list = v_flex().gap(px(16.)).when(!servers.is_empty(), |el| el.child(kit::entries("Servers", servers, cx))).when(!notes.is_empty(), |el| el.child(kit::entries("Notes", notes, cx)));
         let detail = self.detail(store, &open, locked, cx);
         let body = v_flex()
             .size_full()
