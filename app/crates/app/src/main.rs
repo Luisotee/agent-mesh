@@ -15,6 +15,7 @@ mod palette;
 mod parts;
 mod picker;
 mod rail;
+mod rewind;
 mod shell;
 mod sidebar;
 mod slash;

@@ -16,6 +16,7 @@ use crate::events::Target;
 use crate::first::Local;
 use crate::look::{self, Entry};
 use crate::picker::Picker;
+use crate::rewind::Suggestion;
 use crate::slash::Slash;
 use crate::terminal_view::TerminalPane;
 use crate::theme::{self, Rail, Tone};
@@ -76,6 +77,7 @@ pub struct Shell {
     pub(crate) slash: Slash,
     pub(crate) dictation: Dictation,
     pub(crate) local: Local,
+    pub(crate) suggestion: Suggestion,
 }
 
 impl Shell {
@@ -97,6 +99,7 @@ impl Shell {
             slash: Slash::default(),
             dictation: Dictation::default(),
             local: Local::default(),
+            suggestion: Suggestion::default(),
         };
         let mut hosts = client.watch_hosts();
         cx.spawn(async move |this, cx| {
@@ -114,7 +117,11 @@ impl Shell {
         }
         cx.observe_self(Self::sync_chat).detach();
         let me = cx.entity();
-        cx.observe_in(&me, window, |this, _, window, cx| this.sync_terminal(window, cx)).detach();
+        cx.observe_in(&me, window, |this, _, window, cx| {
+            this.sync_terminal(window, cx);
+            this.sync_suggestion(window, cx);
+        })
+        .detach();
         shell
     }
 

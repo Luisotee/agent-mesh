@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use agent_mesh_client::compose::{self, Edit, Mark};
 use agent_mesh_client::proto::{AgentCommand, ListAgentCommandsRequest};
@@ -25,6 +26,7 @@ pub struct Slash {
     selected: usize,
     /// The text Escape closed the list on.
     dismissed: Option<String>,
+    escaped: Option<Instant>,
 }
 
 pub fn bind_keys(cx: &mut App) {
@@ -120,6 +122,7 @@ impl Shell {
         let picked = found.get(self.slash.selected).cloned();
         let (up, down, enter, tab, out, close) = (input.clone(), input.clone(), input.clone(), input.clone(), input.clone(), input.clone());
         let tab_pick = picked.clone();
+        let tab_agent = agent.map(str::to_owned);
         let (bold, italic, code) = (input.clone(), input.clone(), input.clone());
         let mark = |input: Entity<TextareaState>, mark: Mark, window: &mut Window, cx: &mut App| {
             let (text, selected) = (input.read(cx).value().to_string(), input.read(cx).selected_range());
@@ -159,6 +162,15 @@ impl Shell {
                 }
             }))
             .capture_action(cx.listener(move |this, _: &IndentInline, window, cx| {
+                // Tab in an empty box takes the suggested prompt.
+                if tab.read(cx).value().is_empty()
+                    && let Some(text) = tab_agent.as_deref().and_then(|a| this.suggestion.of(a))
+                {
+                    let text = text.to_owned();
+                    tab.update(cx, |input, cx| input.set_value(text, window, cx));
+                    cx.stop_propagation();
+                    return;
+                }
                 if let Some(command) = &tab_pick {
                     this.complete(command, &tab, window, cx);
                     cx.stop_propagation();
@@ -177,11 +189,20 @@ impl Shell {
                     cx.stop_propagation();
                 }
             }))
-            .capture_action(cx.listener(move |this, _: &Escape, _, cx| {
+            .capture_action(cx.listener(move |this, _: &Escape, window, cx| {
                 if count > 0 {
                     this.slash.dismissed = Some(close.read(cx).value().to_string());
                     cx.stop_propagation();
                     cx.notify();
+                } else if close.read(cx).value().is_empty() {
+                    // Esc twice on an empty box: rewind.
+                    if this.slash.escaped.is_some_and(|at| at.elapsed() < Duration::from_millis(600)) {
+                        this.slash.escaped = None;
+                        this.ask_rewind(window, cx);
+                        cx.stop_propagation();
+                    } else {
+                        this.slash.escaped = Some(Instant::now());
+                    }
                 }
             }))
             .on_action(move |_: &Bold, window, cx| mark(bold.clone(), Mark::Bold, window, cx))

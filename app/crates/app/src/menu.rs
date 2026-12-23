@@ -26,6 +26,7 @@ impl Shell {
         let here = self.slot().is_some_and(|s| s.host.info().here);
         let archivable = agent.role() == AgentRole::Worker && agent.adopted_pid == 0 && !agent.worktree.is_empty() && !agent.archived;
         let split = self.nav.split;
+        let adopted = agent.adopted_pid != 0;
         parts::plain("more", 10., Some(rail.soft), cx)
             .accessibility_label("More")
             .tooltip("More")
@@ -65,6 +66,10 @@ impl Shell {
                             }))
                         })
                     });
+                let rewind = me.clone();
+                let menu = menu.item(PopupMenuItem::new("Rewind").icon(IconName::Undo2).disabled(adopted).on_click(move |_, window, cx| {
+                    let _ = rewind.update(cx, |this, cx| this.ask_rewind(window, cx));
+                }));
                 if lead {
                     let (me, run) = (me.clone(), run.clone());
                     let (stop_me, stop_run, stop_title) = (me.clone(), run.clone(), title.clone());

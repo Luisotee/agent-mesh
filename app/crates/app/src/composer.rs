@@ -18,7 +18,7 @@ use crate::shell::{Page, Shell};
 use crate::theme::Rail;
 
 pub struct Composer {
-    input: Entity<TextareaState>,
+    pub(crate) input: Entity<TextareaState>,
     _sends: Subscription,
 }
 
