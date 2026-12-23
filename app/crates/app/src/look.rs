@@ -132,6 +132,7 @@ pub fn status(agent: &Agent, view: Option<&AgentView>, lead: bool) -> Status {
         (Some(Bucket::NeedsYou), _) => Badge::Need,
         (Some(Bucket::Failed), _) | (_, AgentState::Limited) => Badge::Pause,
         (Some(Bucket::Done), _) => Badge::Done,
+        (Some(Bucket::Later), _) => Badge::Later,
         // A lead that is idle is never tucked away: it asks to be given the next thing or retired.
         (Some(Bucket::Idle), _) if lead => Badge::Idle,
         _ => Badge::None,
@@ -150,7 +151,7 @@ pub fn lead_rank(agent: Option<&Agent>, view: Option<&AgentView>, needs: usize) 
     match agent.and_then(|_| view.map(|v| v.bucket)) {
         Some(Bucket::NeedsYou) => 0,
         Some(Bucket::Idle) => 1,
-        Some(Bucket::Working | Bucket::ReadyToReview) => 2,
+        Some(Bucket::Working | Bucket::Later | Bucket::ReadyToReview) => 2,
         _ => 3,
     }
 }

@@ -177,6 +177,8 @@ pub enum Badge {
     Need,
     Done,
     Pause,
+    /// Goes on by itself later.
+    Later,
     Idle,
 }
 
@@ -246,6 +248,7 @@ impl RenderOnce for Avatar {
             })
             .when(self.badge == Badge::Done, |el| el.child(badge_dot(rail.done, icon(IconName::Check, (badge * 0.68).round()).text_color(rail.ondone).into_any_element())))
             .when(self.badge == Badge::Pause, |el| el.child(badge_dot(rail.pause, icon(IconName::Pause, (badge * 0.6).round()).text_color(rail.bg).into_any_element())))
+            .when(self.badge == Badge::Later, |el| el.child(badge_dot(rail.muted, icon(IconName::Clock, (badge * 0.68).round()).text_color(rail.bg).into_any_element())))
             .when(self.badge == Badge::Idle, |el| {
                 el.child(div().absolute().top_0().left_0().size(px(size)).rounded_full().border_2().border_dashed().border_color(rail.fg.opacity(0.55)))
                     .child(badge_dot(rail.fg, icon(IconName::Moon, (badge * 0.68).round()).text_color(rail.bg).into_any_element()))
@@ -258,7 +261,8 @@ impl RenderOnce for Avatar {
 }
 
 /// A project: a rounded square in its colour, with how many of its leads wait for the user.
-pub fn tile(size: f32, glyph: IconName, color: Hsla, need: usize, resting: bool, cx: &App) -> Div {
+/// `state` is what its corner says when nothing needs the user: idle ([`Badge::Idle`]) or waiting for a time ([`Badge::Later`]).
+pub fn tile(size: f32, glyph: IconName, color: Hsla, need: usize, state: Badge, cx: &App) -> Div {
     let rail = Rail::of(cx);
     let badge = (size * 0.4).round().max(17.);
     let out = px(-(badge * 0.38).round());
@@ -276,7 +280,8 @@ pub fn tile(size: f32, glyph: IconName, color: Hsla, need: usize, resting: bool,
         .when(need > 0, |el| {
             el.child(corner().bg(rail.need).text_color(rail.onneed).text_size(px((badge * 0.66).round())).font_weight(FontWeight::EXTRA_BOLD).line_height(px(badge)).child(need.to_string()))
         })
-        .when(need == 0 && resting, |el| el.child(corner().bg(rail.fg).child(icon(IconName::Moon, (badge * 0.66).round()).text_color(rail.bg))))
+        .when(need == 0 && state == Badge::Idle, |el| el.child(corner().bg(rail.fg).child(icon(IconName::Moon, (badge * 0.66).round()).text_color(rail.bg))))
+        .when(need == 0 && state == Badge::Later, |el| el.child(corner().bg(rail.muted).child(icon(IconName::Clock, (badge * 0.66).round()).text_color(rail.bg))))
 }
 
 /// Markdown an agent or the user wrote. Its links open only as web links: never a file or an app's own scheme.

@@ -177,12 +177,7 @@ impl Shell {
                             .py(px(11.))
                             .pl(px(13.))
                             .pr(px(8.))
-                            .child(
-                                Avatar::new(50., look::lead_icon(&run), tone.color, rail.ink)
-                                    .lead(true)
-                                    .badge(badge)
-                                    .working(status.as_ref().is_some_and(|s| s.working)),
-                            )
+                            .child(Avatar::new(50., look::lead_icon(&run), tone.color, rail.ink).lead(true).badge(badge).working(status.as_ref().is_some_and(|s| s.working)))
                             .child(v_flex().flex_1().min_w_0().items_start().gap(px(2.)).child(line(title.clone(), 15., 650., rail.fg)).child(line(now, 13.5, now_weight, now_color))),
                     ),
             )
@@ -239,7 +234,7 @@ impl Shell {
                             .items_center()
                             .gap(px(11.))
                             .px(px(10.))
-                            .child(parts::tile(24., look::project_icon(e.name), crate::theme::quiet_tone().color, 0, false, cx))
+                            .child(parts::tile(24., look::project_icon(e.name), crate::theme::quiet_tone().color, 0, parts::Badge::None, cx))
                             .child(line(name, 14., 450., rail.muted)),
                     )
             })))

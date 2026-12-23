@@ -112,7 +112,7 @@ impl Shell {
                                             .text_size(px(14.))
                                             .font_weight(FontWeight::BOLD)
                                             .text_color(tone.color)
-                                            .child(parts::tile(20., look::project_icon(e.name), tone.color, 0, false, cx))
+                                            .child(parts::tile(20., look::project_icon(e.name), tone.color, 0, parts::Badge::None, cx))
                                             .child(e.name.to_owned()),
                                     ),
                             ),
