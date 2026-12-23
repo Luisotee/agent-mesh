@@ -421,6 +421,11 @@ func limitCappedKey(agentID string) string { return "limitCapped:" + agentID }
 // conversation can tell its new model which file (and only that file) it may send.
 func courierPromptKey(agentID string) string { return "courierPrompt:" + agentID }
 
+// courierChatKey is the meta key of the chat a courier's prompt was submitted in, stored when it took a chat over
+// (a replacement courier reopening its predecessor's chat, or a follow-up in an existing chat), so a later
+// follow-up finds the chat even when the courier's own lines no longer name it.
+func courierChatKey(agentID string) string { return "courierChat:" + agentID }
+
 // courierDeepKey is the meta key of a courier started for a Deep Research report.
 func courierDeepKey(agentID string) string { return "courierDeep:" + agentID }
 

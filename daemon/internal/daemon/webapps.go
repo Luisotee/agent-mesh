@@ -583,10 +583,23 @@ func (d *Daemon) writeCourierPrompt(runID, slug, text string) (string, error) {
 	return path, nil
 }
 
+// courierTurn is the record beside a courier's prompt copy (turn.json) that the site's submit, wait and extract
+// scripts read: which chat the prompt belongs to ("" for a new chat) and whether it was already sent. The submit
+// script sets sent (and the page's turn count just before it sent) before pressing Enter, so a restarted or
+// swapped courier, or one that reloads a page hiding its turn, never sends the same prompt twice.
+type courierTurn struct {
+	Chat string `json:"chat"`
+	Sent bool   `json:"sent"`
+	// Turns is the number of user turns on the page just before this one was sent, written by the submit script.
+	Turns int `json:"turns,omitempty"`
+	// URL is the chat's address, added by the submit script after this prompt was sent.
+	URL string `json:"url,omitempty"`
+}
+
 // courierSubmitCopy is a private copy of a courier's prompt file for the app's browse file sandbox (the run folder is
-// not one it can read): a 0700 folder under the system temp dir with a 0600 prompt.md. The courier is given its path for
-// the submit step, and it is removed when the courier ends.
-func (d *Daemon) courierSubmitCopy(promptFile string) (string, error) {
+// not one it can read): a 0700 folder under the system temp dir with a 0600 prompt.md and its turn.json record. The
+// courier is given its path for the submit step, and it is removed when the courier ends.
+func (d *Daemon) courierSubmitCopy(promptFile, chat string, sent bool) (string, error) {
 	text, err := os.ReadFile(promptFile)
 	if err != nil {
 		return "", err
@@ -597,6 +610,15 @@ func (d *Daemon) courierSubmitCopy(promptFile string) (string, error) {
 	}
 	path := filepath.Join(dir, "prompt.md")
 	if err := os.WriteFile(path, text, 0o600); err != nil {
+		os.RemoveAll(dir)
+		return "", err
+	}
+	turn, err := json.Marshal(courierTurn{Chat: chat, Sent: sent})
+	if err != nil {
+		os.RemoveAll(dir)
+		return "", err
+	}
+	if err := os.WriteFile(filepath.Join(dir, "turn.json"), turn, 0o600); err != nil {
 		os.RemoveAll(dir)
 		return "", err
 	}
@@ -928,7 +950,13 @@ func (d *Daemon) startCourier(ctx context.Context, actor *v1.Actor, meta *v1.Req
 	if about == "" {
 		about = researchAbout(w.Label + " courier: " + prompt)
 	}
-	submit, err := d.courierSubmitCopy(file)
+	// A courier taking over a submitted chat (resume names its URL) has its prompt already sent there: its turn
+	// record says so, with that chat, so the submit script collects instead of sending a second time.
+	chat := ""
+	if f := strings.Fields(resume); len(f) > 0 && strings.HasPrefix(f[0], "https://") {
+		chat = f[0]
+	}
+	submit, err := d.courierSubmitCopy(file, chat, chat != "")
 	if err != nil {
 		return nil, "", invalid("making the prompt copy the app's file sandbox reads: %v", err)
 	}
@@ -942,6 +970,9 @@ func (d *Daemon) startCourier(ctx context.Context, actor *v1.Actor, meta *v1.Req
 	d.markCourier(ctx, res.Msg.Agent.Id)
 	d.markCourierPrompt(ctx, res.Msg.Agent.Id, file)
 	d.markCourierSubmit(ctx, res.Msg.Agent.Id, filepath.Dir(submit))
+	if chat != "" {
+		d.markCourierChat(ctx, res.Msg.Agent.Id, chat)
+	}
 	d.markCourierPick(ctx, res.Msg.Agent.Id, pk)
 	if deep {
 		d.markCourierDeep(ctx, res.Msg.Agent.Id)
