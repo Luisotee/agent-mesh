@@ -103,7 +103,7 @@ func (d *Daemon) retireLimitedPass(ctx context.Context) {
 				return
 			}
 		}
-		if viewed[a.TerminalId] || holdsWaitingInStore(r, a, agents) {
+		if viewed[a.TerminalId] || holdsWaitingInStore(r, a, agents, d.now()) {
 			continue
 		}
 		if err := d.retireLimited(ctx, a.Id, grace, far); err != nil && ctx.Err() == nil {
@@ -149,7 +149,7 @@ func (d *Daemon) retireLimited(ctx context.Context, agentID string, grace, far t
 		if err != nil {
 			return err
 		}
-		if holdsWaitingInStore(tx.Reader, a, all) {
+		if holdsWaitingInStore(tx.Reader, a, all, tx.Now()) {
 			return nil
 		}
 		retired, err = d.retireTx(tx, a, "at its usage limit until "+until.UTC().Format(time.RFC3339))

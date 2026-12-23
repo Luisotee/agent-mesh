@@ -380,7 +380,8 @@ const retireQuiet = 10 * time.Second
 // unread mail (work is coming, or a doorbell was lost); one whose newest report since its last task or answer isn't
 // done or failed (a plan or question waits on its parent: see below for the question); or one a client with input rights is attached to
 // (the viewer rule: someone is looking); nor one that declared a wait to its parent after its report (`mesh send parent
-// --type wait`: it is still at work on a gate or a review, and a retire would end that).
+// --type wait`: it is still at work on a gate or a review, and a retire would end that); nor one with an ask of its own
+// still queued or open (`holdsAsk`: a retire would stop its reviewers in the middle of their work).
 //
 // An agent whose newest report is a `question` or a `plan` is waiting on its parent: after `idle_retire.waiting` (0
 // never) it is retired too. An answer to the question (a message that resumes a stopped agent) brings it back in its own
@@ -471,7 +472,7 @@ func (d *Daemon) retireIdle(ctx context.Context) {
 		if viewed[a.TerminalId] {
 			continue
 		}
-		if waiting && d.holdsWaiting(ctx, r, a, agents) {
+		if waiting && d.holdsWaiting(ctx, r, a, agents) || !waiting && holdsAsk(r, a, d.now()) {
 			continue
 		}
 		if err := d.autoRetire(ctx, a.Id, report.Id, after, waiting, reason); err != nil && ctx.Err() == nil {
@@ -501,35 +502,45 @@ func waitedSince(r store.Reader, a *v1.Agent, report *v1.Message) bool {
 // open ask it called (the round's closing message is an `info`, which never resumes a stopped agent), a planner a live
 // executor may question, or a background command of its own (it dies with the process). `all` is the agents of the host.
 func (d *Daemon) holdsWaiting(ctx context.Context, r store.Reader, a *v1.Agent, all []*v1.Agent) bool {
-	return holdsWaitingInStore(r, a, all) || d.backgroundWork(ctx, a)
+	return holdsWaitingInStore(r, a, all, d.now()) || d.backgroundWork(ctx, a)
 }
 
 // holdsWaitingInStore is holdsWaiting without the background command, which reads the terminals and the process table
 // and so is asked outside a write; a store error counts as holding.
-func holdsWaitingInStore(r store.Reader, a *v1.Agent, all []*v1.Agent) bool {
+func holdsWaitingInStore(r store.Reader, a *v1.Agent, all []*v1.Agent, now time.Time) bool {
 	if q, err := r.QueuedPrompts(a.Id); err != nil || len(q) > 0 {
 		return true
 	}
-	if queued, err := r.QueuedAsks(); err != nil {
+	if holdsAsk(r, a, now) {
 		return true
-	} else {
-		for _, k := range queued {
-			if k.CallerId == a.Id {
-				return true
-			}
-		}
-	}
-	if asks, err := r.OpenAsks(); err != nil {
-		return true
-	} else {
-		for _, k := range asks {
-			if k.CallerId == a.Id {
-				return true
-			}
-		}
 	}
 	for _, o := range all {
 		if o.PlannerId == a.Id && !stopped(o) {
+			return true
+		}
+	}
+	return false
+}
+
+// holdsAsk reports whether an ask the agent called (a review round, a question to peers) is queued or still open: its
+// reviewers would be retired with it and their work lost, whatever its own report says. An open one past its deadline holds nothing: a member
+// that can neither answer nor be replaced can leave it open for good. A store error counts as holding.
+func holdsAsk(r store.Reader, a *v1.Agent, now time.Time) bool {
+	queued, err := r.QueuedAsks()
+	if err != nil {
+		return true
+	}
+	open, err := r.OpenAsks()
+	if err != nil {
+		return true
+	}
+	for _, k := range queued {
+		if k.CallerId == a.Id {
+			return true
+		}
+	}
+	for _, k := range open {
+		if k.CallerId == a.Id && (k.Deadline == nil || now.Before(k.Deadline.AsTime())) {
 			return true
 		}
 	}
@@ -650,9 +661,11 @@ func (d *Daemon) autoRetire(ctx context.Context, agentID, reportID string, after
 			if err != nil {
 				return err
 			}
-			if holdsWaitingInStore(tx.Reader, a, all) {
+			if holdsWaitingInStore(tx.Reader, a, all, tx.Now()) {
 				return nil
 			}
+		} else if holdsAsk(tx.Reader, a, tx.Now()) {
+			return nil
 		}
 		report, err := lastReport(tx.Reader, a)
 		if err != nil || report == nil || report.Id != reportID || waitedSince(tx.Reader, a, report) {

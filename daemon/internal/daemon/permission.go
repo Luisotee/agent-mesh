@@ -688,6 +688,16 @@ func (d *Daemon) RequestPermission(ctx context.Context, req *connect.Request[v1.
 	return none, nil
 }
 
+// maskCommand is a command for a text that is stored: without the credentials known by their form (findSecrets) and those
+// known by their place on a command line.
+func maskCommand(command string) string {
+	found := findSecrets(command)
+	for i := len(found) - 1; i >= 0; i-- {
+		command = command[:found[i].start] + "***" + command[found[i].end:]
+	}
+	return adapter.MaskCredentials(command)
+}
+
 // refuseGuard records a prompt refused at once (RequestPermission, cli_guard) and returns what the agent reads. The
 // event is what `mesh log` shows; the parent gets a quiet alert, which rings nothing until they pile up.
 func (d *Daemon) refuseGuard(ctx context.Context, a *v1.Agent, p *v1.PendingPermission, summary string) string {
@@ -703,8 +713,8 @@ func (d *Daemon) refuseGuard(ctx context.Context, a *v1.Agent, p *v1.PendingPerm
 	}
 	// Stored and shown to people, unlike a held prompt's text: no credential in it, and the removals first, which a long
 	// command would lose to the cut.
-	if summary = adapter.MaskCredentials(summary); summary != "" {
-		if rms := adapter.Removals(adapter.MaskCredentials(command)); len(rms) > 0 && rms[0] != summary {
+	if summary = maskCommand(summary); summary != "" {
+		if rms := adapter.Removals(maskCommand(command)); len(rms) > 0 && rms[0] != summary {
 			summary = strings.Join(rms, "; ") + " (in: " + summary + ")"
 		}
 		p.Summary = cutLine(summary, maxPermissionSummary)
