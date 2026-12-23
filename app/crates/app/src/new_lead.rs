@@ -46,7 +46,7 @@ impl Shell {
         let key = entry.key.clone();
         let group = entry.key.split_once(":group:").map(|(_, g)| g.to_owned());
         // The folder itself; a name two repos share would not say which.
-        let repo = folder(&entry.key).map(str::to_owned).or_else(|| entry.repos.first().map(|r| (*r).to_owned())).unwrap_or_default();
+        let repo = folder(&entry.key).unwrap_or_default().to_owned();
         let host = entry.host.to_owned();
         drop(entries);
         let draft = self.picker.draft.clone();
@@ -119,8 +119,10 @@ impl Shell {
         let Some((key, name, host)) = current.map(|e| (e.key.clone(), e.name.to_owned(), e.host.to_owned())) else {
             return v_flex().size_full().items_center().justify_center().text_color(rail.muted).child("Import a project with the operator first").into_any_element();
         };
-        // A super project's worker works in one of its repos.
-        let repos: Vec<String> = current.filter(|_| worker.is_some() && key.contains(":group:")).map_or_else(Vec::new, |e| e.repos.iter().map(|r| (*r).to_owned()).collect());
+        // A super project's worker works in one of its repos, named to the host by its folder.
+        let repos: Vec<(String, String)> = current
+            .filter(|_| worker.is_some() && key.contains(":group:"))
+            .map_or_else(Vec::new, |e| e.lists.groups.iter().filter(|g| g.name == e.name).flat_map(|g| &g.projects).map(|p| (p.name.clone(), p.repo.clone())).collect());
         // The project shown is the one a start goes to.
         self.nav.host = Some(host);
         self.nav.project = Some(key.clone());
@@ -187,15 +189,15 @@ impl Shell {
                             )
                     })))
                     .children((!repos.is_empty()).then(|| {
-                        h_flex().flex_wrap().gap(px(8.)).children(repos.into_iter().map(|r| {
-                            let on = picked == r;
-                            parts::plain(SharedString::from(format!("in-{r}")), 100., Some(if on { rail.sel } else { rail.soft }), cx)
+                        h_flex().flex_wrap().gap(px(8.)).children(repos.into_iter().map(|(name, path)| {
+                            let on = picked == path;
+                            parts::plain(SharedString::from(format!("in-{path}")), 100., Some(if on { rail.sel } else { rail.soft }), cx)
                                 .border(px(1.5))
                                 .border_color(if on { tone.color } else { transparent_black() })
-                                .accessibility_label(SharedString::from(r.clone()))
-                                .child(div().px(px(12.)).py(px(6.)).child(r.clone()))
+                                .accessibility_label(SharedString::from(name.clone()))
+                                .child(div().px(px(12.)).py(px(6.)).child(name))
                                 .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.more.repo.clone_from(&r);
+                                    this.more.repo.clone_from(&path);
                                     cx.notify();
                                 }))
                         }))

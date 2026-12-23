@@ -63,7 +63,7 @@ start() {
     go build -o "$d/bin/claude" ./internal/testutil/fakeclaude)
   env -i PATH="$d/bin:/usr/bin:/bin" HOME="$d/home" TMPDIR="$d/run" \
     "$d/bin/meshd" --state "$d/state" --cli "claude=$d/bin/claude" \
-    --share "$root/daemon/share" --agent-env FAKECLAUDE_BOX=1 \
+    --share "$root/daemon/share" --agent-env FAKECLAUDE_BOX=1 --agent-env FAKECLAUDE_TRANSCRIPT=1 \
     --relay-url http://127.0.0.1:1 --relay-tcp 127.0.0.1:1 >"$d/meshd.log" 2>&1 &
   echo $! >"$d/meshd.pid"
 
