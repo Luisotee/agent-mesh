@@ -340,8 +340,11 @@ impl Shell {
         };
         let opening = if w.first { self.render_clis(&state, cx) } else { Vec::new() };
         let asks = if w.repos.as_ref().is_some_and(Vec::is_empty) { "I found no other git repo in your home folder. Type the path of one." } else { "Which repos do you want here?" };
-        let said =
-            w.said.iter().enumerate().map(|(i, (mine, text))| if *mine { user_bubble(&format!("welcome-{i}"), text, &rail).into_any_element() } else { says(text.clone(), &rail).into_any_element() });
+        let said = w
+            .said
+            .iter()
+            .enumerate()
+            .map(|(i, (mine, text))| if *mine { user_bubble(&format!("welcome-{i}"), text, 0, &rail).into_any_element() } else { says(text.clone(), &rail).into_any_element() });
         let thread = v_flex().w_full().max_w(px(COLUMN)).gap(px(16.)).children(opening).child(says(asks, &rail)).children(said).children(question);
         Some(v_flex().id("welcome").flex_1().min_h_0().w_full().overflow_y_scroll().items_center().px(px(28.)).py(px(28.)).child(thread).into_any_element())
     }

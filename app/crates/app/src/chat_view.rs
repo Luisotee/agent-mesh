@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use agent_mesh_client::chat::{Chat, ChatState, Item, ItemKind, ToolCall, tools_summary};
 use agent_mesh_client::proto::{ActorClass, Message, MessageType};
+use agent_mesh_client::words::said_at;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::message_scroller::{MessageScroller, MessageScrollerState};
 use gpui_kit::component::{h_flex, v_flex};
@@ -12,7 +13,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::look;
-use crate::parts::{self, Avatar};
+use crate::parts::{self, Avatar, Tip as _};
 use crate::picker::Target;
 use crate::shell::{Page, Shell};
 use crate::theme::{MONO, Rail};
@@ -190,11 +191,11 @@ impl Shell {
     fn render_item(&self, item: &Item, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         match &item.kind {
-            ItemKind::User(e) => user_bubble(&item.id, &e.text, &rail).into_any_element(),
-            ItemKind::Assistant(e) => self.render_reply(&item.id, &e.text, cx),
+            ItemKind::User(e) => user_bubble(&item.id, &e.text, item.at, &rail).into_any_element(),
+            ItemKind::Assistant(e) => self.render_reply(&item.id, &e.text, item.at, cx),
             ItemKind::Output(e) => div().my(px(4.)).p(px(12.)).rounded(px(10.)).bg(rail.soft).font_family(MONO).text_size(px(12.5)).child(e.text.clone()).into_any_element(),
             ItemKind::Asked(call) => render_asked(call, &rail),
-            ItemKind::Message(m) => user_bubble(&item.id, &m.body, &rail).into_any_element(),
+            ItemKind::Message(m) => user_bubble(&item.id, &m.body, item.at, &rail).into_any_element(),
             // The quiet ones share rows ([`Shell::render_quiet`]).
             ItemKind::Mesh { .. } | ItemKind::Event(_) | ItemKind::Tools(_) => div().into_any_element(),
         }
@@ -250,7 +251,7 @@ impl Shell {
         said
     }
 
-    fn render_reply(&self, id: &str, text: &str, cx: &mut Context<Self>) -> AnyElement {
+    fn render_reply(&self, id: &str, text: &str, at: i64, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let lead = self.nav.page != Page::Operator && self.nav.agent.is_none();
         let agent = self.chat_agent();
@@ -271,7 +272,7 @@ impl Shell {
                     .flex_1()
                     .min_w_0()
                     .gap(px(1.))
-                    .child(div().text_size(px(13.)).font_weight(FontWeight::BOLD).text_color(rail.muted).child(who))
+                    .child(h_flex().gap(px(8.)).items_baseline().child(div().text_size(px(13.)).font_weight(FontWeight::BOLD).text_color(rail.muted).child(who)).children(said(id, at, &rail)))
                     .child(div().w_full().text_size(px(15.)).line_height(px(23.)).child(parts::markdown(SharedString::from(format!("md-{id}")), text.to_owned()))),
             )
             .into_any_element()
@@ -401,9 +402,15 @@ fn tool_calls(calls: &[ToolCall], rail: &Rail) -> AnyElement {
         .into_any_element()
 }
 
-/// What the user wrote, on the right.
-pub fn user_bubble(id: &str, text: &str, rail: &Rail) -> Div {
-    h_flex().w_full().justify_end().py(px(5.)).child(
+/// The small time of a message, the whole date on it.
+fn said(id: &str, at: i64, rail: &Rail) -> Option<Stateful<Div>> {
+    let (short, full) = said_at(at)?;
+    Some(div().id(SharedString::from(format!("said-{id}"))).flex_none().text_size(px(11.5)).text_color(rail.muted).tip(full).child(short))
+}
+
+/// What the user wrote, on the right, its time beside it.
+pub fn user_bubble(id: &str, text: &str, at: i64, rail: &Rail) -> Div {
+    h_flex().w_full().justify_end().items_end().gap(px(8.)).py(px(5.)).children(said(id, at, rail)).child(
         div()
             .max_w(relative(0.82))
             .px(px(15.))

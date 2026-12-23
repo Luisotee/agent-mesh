@@ -93,6 +93,22 @@ pub fn short_time(ms: i64) -> String {
     at.to_zoned_datetime(jiff::tz::TimeZone::system()).strftime(if near { "%H:%M" } else { "%-d %b" }).to_string()
 }
 
+/// When a message was said, in this computer's zone: what stands beside it ("14:05", with the day when it isn't today),
+/// and the whole date for a tooltip. None for a record that doesn't say.
+pub fn said_at(ms: i64) -> Option<(String, String)> {
+    let zone = jiff::tz::TimeZone::system();
+    let at = jiff::Timestamp::from_millisecond(ms).ok().filter(|_| ms > 0)?.to_zoned_datetime(zone.clone());
+    let today = jiff::Timestamp::now().to_zoned_datetime(zone).date();
+    let short = if at.date() == today {
+        "%H:%M"
+    } else if at.year() == today.year() {
+        "%-d %b, %H:%M"
+    } else {
+        "%-d %b %Y, %H:%M"
+    };
+    Some((at.strftime(short).to_string(), at.strftime("%A, %-d %B %Y, %H:%M").to_string()))
+}
+
 /// A word on how a finished agent's work ended, and whether it ended well.
 pub fn last_word(a: &Agent, prs: Option<&AgentPullRequests>, reported_failed: bool) -> (&'static str, bool) {
     let has = |state: &str| prs.is_some_and(|p| p.pull_requests.iter().any(|pr| pr.state == state));

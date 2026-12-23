@@ -7,6 +7,7 @@ use std::sync::Arc;
 use agent_mesh_client::lists::{Ask, WaitingItem};
 use agent_mesh_client::prompts::Form;
 use agent_mesh_client::proto::{Agent, AgentWaitKind, DecidePermissionRequest, ElicitationField, ElicitationRequest, PendingPermission, PermissionKind, PromptQuestion, RetireAgentRequest};
+use agent_mesh_client::state::millis;
 use agent_mesh_client::{Call, is_web_link};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
@@ -96,14 +97,14 @@ impl Shell {
             );
         }
         for s in &chat.sending {
-            rows.push(user_bubble(&format!("sending-{}", s.id), &s.text, &rail).opacity(0.6).into_any_element());
+            rows.push(user_bubble(&format!("sending-{}", s.id), &s.text, 0, &rail).opacity(0.6).into_any_element());
         }
         for held in &chat.held {
             let (retry, drop) = (held.id.clone(), held.id.clone());
             rows.push(
                 v_flex()
                     .items_end()
-                    .child(user_bubble(&held.id, &held.text, &rail).opacity(0.6))
+                    .child(user_bubble(&held.id, &held.text, held.at, &rail).opacity(0.6))
                     .child(
                         h_flex()
                             .gap(px(8.))
@@ -131,7 +132,7 @@ impl Shell {
             rows.push(
                 v_flex()
                     .items_end()
-                    .child(user_bubble(&q.id, &q.text, &rail).opacity(0.6))
+                    .child(user_bubble(&q.id, &q.text, millis(q.created_at), &rail).opacity(0.6))
                     .child(
                         h_flex()
                             .gap(px(8.))
