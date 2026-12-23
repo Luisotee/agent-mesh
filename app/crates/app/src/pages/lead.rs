@@ -1,6 +1,7 @@
 //! A run's own page: what it is at, what it used, what it holds back and decided, its messages, and what can be done
 //! with its lead (rename, hand over or take over, retire, archive).
 
+use agent_mesh_client::lists::lead_choices;
 use agent_mesh_client::proto::{
     CancelHeldTaskRequest, GetCostRequest, GetCostResponse, GetRunOverviewRequest, GetRunOverviewResponse, HandOverRunRequest, HeldTask, LeadWait, RenameRunRequest, RetireAgentRequest, RunOverview,
     SendHeldTaskRequest,
@@ -39,12 +40,12 @@ fn tokens(n: i64) -> String {
 
 /// Hands `run` to another run's lead, or to one that takes it over.
 pub(crate) fn hand_over(host: Host, state: &HostState, run: String, window: &mut Window, cx: &mut App) {
-    let leads: Vec<(String, String)> = state
-        .runs
-        .values()
-        .filter(|r| r.id != run && !r.setup)
-        .filter_map(|r| {
-            let own = state.agents.values().find(|a| a.run_id == r.id && a.parent_id.is_empty() && !a.archived)?;
+    // Only those the host would take: live leads of other open runs that lead their own.
+    let choices = state.runs.get(&run).map(|r| lead_choices(state, r)).unwrap_or_default();
+    let leads: Vec<(String, String)> = choices
+        .into_iter()
+        .filter_map(|own| {
+            let r = state.runs.get(&own.run_id)?;
             Some((own.id.clone(), format!("{} · {}", if r.title.is_empty() { "New run" } else { &r.title }, own.name)))
         })
         .collect();

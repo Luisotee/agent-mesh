@@ -17,9 +17,6 @@ use crate::parts;
 use crate::terminal_view::TerminalPane;
 use crate::theme::Rail;
 
-/// The CLIs whose accounts sign in by hand in a home of their own; the others take a key.
-const BY_LOGIN: [&str; 4] = ["claude", "agy", "copilot", "codex"];
-
 /// A sign-in under way: whose, its link, and its terminal.
 struct Login {
     name: String,
@@ -64,7 +61,8 @@ impl View {
     }
 
     fn add(host: Host, kind: String, count: usize, me: WeakEntity<Self>, window: &mut Window, cx: &mut App) {
-        let home = BY_LOGIN.contains(&kind.as_str());
+        // The host binds OpenCode's accounts by a key, every other CLI's by a login in a home of its own.
+        let home = kind != "opencode";
         let mut fields = vec![Field::line("name", "Name", format!("Account {}", count + 2)), Field::switch("paid", "Paid plan", false)];
         if kind == "agy" {
             fields.push(Field::note("agent-mesh never switches Antigravity accounts by itself: Google suspends accounts that do."));

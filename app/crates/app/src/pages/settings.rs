@@ -32,7 +32,7 @@ const LOCAL: &str = "Local models";
 const CLI_IDS: [&str; 8] = ["claude", "agy", "opencode", "opencode-go", "copilot", "codex", "cursor", "grok"];
 /// The small groups a long section is cut into, by the start of the key; what none of them takes comes first.
 const TOPICS: [(&str, &[&str]); 9] = [
-    ("Leads and runs", &["leads.", "mode", "pace", "titles.", "idle_retire", "restart."]),
+    ("Leads and runs", &["leads.", "mode.", "pace.", "titles.", "idle_retire", "restart."]),
     ("CLIs", &["agents.", "launch.", "canary."]),
     ("CLIs by role", &["roles."]),
     ("Local engines", &["local."]),
@@ -284,7 +284,7 @@ impl View {
 
     /// A section's everyday rows, cut into its small groups.
     fn topics(&self, name: &str, shown: &[Arc<Setting>], extra: Option<AnyElement>, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let topic = |key: &str| TOPICS.iter().position(|(_, starts)| starts.iter().any(|p| key.starts_with(p)));
+        let topic = |key: &str| TOPICS.iter().position(|(_, starts)| starts.iter().any(|p| key.starts_with(p) || p.strip_suffix('.') == Some(key)));
         let listed = shown.iter().filter(|s| s.key != "app.theme" && !PER_PROJECT.contains(&s.key.as_str()));
         let mut groups: Vec<(Option<usize>, Vec<Item>)> = Vec::new();
         for item in items(listed) {
