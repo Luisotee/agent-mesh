@@ -100,11 +100,7 @@ impl Shell {
             let menu = menu.item(if hidden {
                 item("Put back on the rail", IconName::Eye, |this, key, _, cx| this.set_hidden(key, false, cx))
             } else {
-                item("Remove from the rail", IconName::EyeOff, |this, key, window, cx| {
-                    // A pin would bring it back on the next device start.
-                    this.set_pinned(key, false, window, cx);
-                    this.set_hidden(key, true, cx);
-                })
+                item("Remove from the rail", IconName::EyeOff, |this, key, _, cx| this.set_hidden(key, true, cx))
             });
             let menu = match folder(&key) {
                 Some(path) => {

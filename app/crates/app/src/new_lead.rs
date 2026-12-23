@@ -25,7 +25,7 @@ fn add_agent_key(run: &str) -> String {
 impl Shell {
     /// Opens the box for one more agent of `run`.
     pub(crate) fn add_agent(&mut self, run: &str, cx: &mut Context<Self>) {
-        self.picker.draft = Draft::default();
+        self.picker.worker = Draft::default();
         self.nav.page = Page::AddAgent;
         self.nav.run = Some(run.to_owned());
         self.nav.agent = None;
@@ -52,7 +52,8 @@ impl Shell {
         let repo = entry.repo.to_owned();
         let host = entry.host.to_owned();
         drop(entries);
-        let draft = self.picker.draft.clone();
+        let target = worker.clone().map_or(Target::New, Target::Worker);
+        let draft = self.picker.draft_of(&target).clone();
         let more = self.more.clone();
         let repo = match &worker {
             Some(_) if !more.repo.is_empty() => more.repo.clone(),
@@ -60,24 +61,27 @@ impl Shell {
             None if group.is_some() => String::new(),
             None => repo,
         };
+        // Arguments chosen for a CLI start the agent on it, also when the pick was the host's to make.
+        let kind = self.draft_kind(&target);
+        let launch = more.launch_for(&kind).cloned();
+        let remember = launch.clone().filter(|_| more.remember && !repo.is_empty() && !kind.is_empty());
         let new = NewAgent {
             role: worker.clone().map_or(NewRole::Lead, |run| NewRole::Worker { run }),
             text: text.clone(),
-            kind: draft.kind.clone(),
+            kind: if draft.kind.is_empty() && launch.is_some() { kind } else { draft.kind.clone() },
             model: draft.model.clone(),
             effort: draft.effort.clone(),
             account: draft.account.clone(),
             repo: repo.clone(),
             group: group.filter(|_| worker.is_none()).unwrap_or_default(),
             base: more.base.clone(),
-            launch: more.launch.clone(),
+            launch,
             autonomy: more.level.autonomy(more.ask.clone()),
             host: more.host.clone(),
             ..Default::default()
         };
         let Some(slot) = self.hosts.iter().find(|s| s.host.id() == host) else { return };
         let call = slot.host.start(new);
-        let target = worker.clone().map_or(Target::New, Target::Worker);
         let draft_key = worker.as_deref().map_or_else(|| new_lead_key(&key), add_agent_key);
         self.failed.remove(&draft_key);
         input.update(cx, |input, cx| input.set_value("", window, cx));
@@ -90,12 +94,14 @@ impl Shell {
                         input.update(cx, |input, cx| input.set_value(unsent, window, cx));
                         window.push_notification("It started, but refused its first message", cx);
                     }
-                    this.remember_args(&repo, &target, window, cx);
-                    this.more = crate::more::More::default();
+                    if let Some(args) = &remember {
+                        this.remember_args(&host, &repo, &started.agent.kind, args, window, cx);
+                    }
+                    this.used_more(&draft_key);
                     let run = started.agent.run_id;
                     if worker.is_none()
                         && (!draft.mode.is_empty() || !draft.pace.is_empty())
-                        && let Some(slot) = this.slot()
+                        && let Some(slot) = this.hosts.iter().find(|s| s.host.id() == host)
                     {
                         let call = slot.host.api().set_mode(SetModeRequest { run_id: run.clone(), mode: draft.mode, pace: draft.pace, ..Default::default() });
                         this.run_call(call, window, cx);
@@ -134,7 +140,13 @@ impl Shell {
         self.nav.host = Some(host);
         self.nav.project = Some(key.clone());
         let draft_key = worker.as_deref().map_or_else(|| new_lead_key(&key), add_agent_key);
-        let picked = self.more_of(&draft_key).repo.clone();
+        let more = self.more_of(&draft_key);
+        if more.repo.is_empty()
+            && let Some((_, first)) = repos.first()
+        {
+            more.repo.clone_from(first);
+        }
+        let picked = more.repo.clone();
         let entries = self.entries();
         let chips: Vec<(String, String, String, IconName, Hsla)> = if worker.is_some() {
             Vec::new()

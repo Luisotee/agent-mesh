@@ -43,6 +43,8 @@ pub enum Target {
 #[derive(Default)]
 pub struct Picker {
     pub draft: Draft,
+    /// Of one more worker: its own, so that choosing it leaves the new lead's alone.
+    pub worker: Draft,
     /// The host's models, and what they were read for.
     choices: Option<(Target, Arc<Vec<CliModels>>)>,
     asked: Option<Target>,
@@ -78,6 +80,17 @@ fn chip(id: &'static str, icon: AnyElement, label: impl Into<SharedString>, name
             .child(label)
             .child(parts::icon(IconName::ChevronDown, 13.).text_color(rail.muted)),
     )
+}
+
+impl Picker {
+    /// The draft a target that is no live agent is chosen in.
+    pub fn draft_of(&self, target: &Target) -> &Draft {
+        if matches!(target, Target::Worker(_)) { &self.worker } else { &self.draft }
+    }
+
+    fn draft_mut(&mut self, target: &Target) -> &mut Draft {
+        if matches!(target, Target::Worker(_)) { &mut self.worker } else { &mut self.draft }
+    }
 }
 
 impl Shell {
@@ -119,7 +132,10 @@ impl Shell {
     pub(crate) fn on(&self, target: &Target) -> (String, String, String) {
         match target {
             Target::Agent(id) => self.state().agents.get(id).map_or_else(Default::default, |a: &Arc<Agent>| (a.kind.clone(), shown_model(a).to_owned(), shown_effort(a).to_owned())),
-            Target::New | Target::Worker(_) => (self.picker.draft.kind.clone(), self.picker.draft.model.clone(), self.picker.draft.effort.clone()),
+            Target::New | Target::Worker(_) => {
+                let d = self.picker.draft_of(target);
+                (d.kind.clone(), d.model.clone(), d.effort.clone())
+            }
         }
     }
 
@@ -139,7 +155,7 @@ impl Shell {
                 self.run_call(call, window, cx);
             }
             Target::New | Target::Worker(_) => {
-                let d = &mut self.picker.draft;
+                let d = self.picker.draft_mut(target);
                 d.kind = kind.unwrap_or_else(|| d.kind.clone());
                 d.model = model.unwrap_or_else(|| d.model.clone());
                 d.effort = effort.unwrap_or_else(|| d.effort.clone());
@@ -215,7 +231,7 @@ impl Shell {
     pub(crate) fn pick_model(&mut self, target: &Target, kind: &str, model: &str, account: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.picker.open = false;
         if !matches!(target, Target::Agent(_)) {
-            self.picker.draft.account = account.to_owned();
+            self.picker.draft_mut(target).account = account.to_owned();
         }
         self.switch(target, Some(kind.to_owned()), Some(model.to_owned()), None, account, window, cx);
     }

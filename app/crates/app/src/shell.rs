@@ -151,7 +151,7 @@ pub struct Shell {
     pub(crate) find: Option<Find>,
     /// The message box drawn now, and the one last given the focus.
     pub(crate) box_now: Option<Entity<TextareaState>>,
-    pub(crate) box_focused: Option<EntityId>,
+    pub(crate) box_focused: Option<Entity<TextareaState>>,
     /// Why the last send from a box failed, by its draft's key.
     pub(crate) failed: HashMap<String, String>,
     /// The command palette while it was last open.

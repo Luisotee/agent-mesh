@@ -80,7 +80,8 @@ impl Shell {
             _ => return,
         };
         // A box takes the focus by itself: an empty one has no words to lose.
-        let typing = window.focused(cx).is_some_and(|f| f != self.focus) && self.empty_focused_composer(window, cx).is_none();
+        let idle = self.box_focused.as_ref().map(|b| b.read(cx)).is_some_and(|b| b.focus_handle(cx).is_focused(window) && b.value().is_empty());
+        let typing = !idle && window.focused(cx).is_some_and(|f| f != self.focus);
         if open_now && !typing {
             self.show(show, window, cx);
             return;

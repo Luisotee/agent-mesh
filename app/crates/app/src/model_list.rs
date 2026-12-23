@@ -224,7 +224,7 @@ pub(crate) fn model_list(me: &Entity<Shell>, target: &Target, cx: &mut App) -> A
     let picked_via = this.picker.via.clone();
     let bound = match target {
         Target::Agent(id) => state.agents.get(id).map_or_else(String::new, |a| a.account.clone()),
-        Target::New | Target::Worker(_) => this.picker.draft.account.clone(),
+        Target::New | Target::Worker(_) => this.picker.draft_of(target).account.clone(),
     };
     let account_of = |source: &Source| this.picker.account.get(&source.name).cloned().unwrap_or_else(|| if source.clis.contains(&kind) { bound.clone() } else { String::new() });
 

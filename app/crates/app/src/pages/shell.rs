@@ -58,8 +58,7 @@ impl View {
                 self.open = None;
                 if let Some(shell) = mine.last() {
                     self.show(shell.id.clone(), window, cx);
-                    self.listed = true;
-                } else if first {
+                } else if first && !kit::read_only(&self.ctx) {
                     self.start(window, cx);
                 }
             }
@@ -69,7 +68,10 @@ impl View {
     fn show(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
         let Some(host) = &self.ctx.host else { return };
         match TerminalPane::open(host, TerminalOf::Shell(id.clone()), window, cx) {
-            Ok(pane) => (self.open, self.listed) = (Some((id, pane)), false),
+            Ok(pane) => {
+                self.listed = self.ctx.state().shells.as_ref().is_some_and(|all| all.iter().any(|s| s.id == id));
+                self.open = Some((id, pane));
+            }
             Err(e) => window.push_notification(kit::failed(&format!("The terminal couldn't start: {e}")), cx),
         }
         cx.notify();
@@ -134,17 +136,20 @@ impl Render for View {
                 let _ = me.update(cx, |this, cx| this.show(id, window, cx));
             }));
         }
-        if let Some(shell) = mine.iter().find(|s| s.id == open) {
+        let locked = kit::read_only(&self.ctx);
+        if let Some(shell) = mine.iter().find(|s| s.id == open).filter(|_| !locked) {
             let (id, exited) = (shell.id.clone(), shell.exited);
             actions.push(kit::button("close-shell", "Close", Some(IconName::X), cx).on_click(cx.listener(move |this, _, window, cx| this.close(id.clone(), exited, window, cx))).into_any_element());
         }
-        actions.push(
-            kit::button("new-shell", "New shell", Some(IconName::Plus), cx)
-                .loading(self.starting)
-                .disabled(self.starting)
-                .on_click(cx.listener(|this, _, window, cx| this.start(window, cx)))
-                .into_any_element(),
-        );
+        if !locked {
+            actions.push(
+                kit::button("new-shell", "New shell", Some(IconName::Plus), cx)
+                    .loading(self.starting)
+                    .disabled(self.starting)
+                    .on_click(cx.listener(|this, _, window, cx| this.start(window, cx)))
+                    .into_any_element(),
+            );
+        }
         let body = match &self.open {
             Some((_, pane)) => v_flex().flex_1().min_h_0().size_full().child(pane.clone()).into_any_element(),
             None => empty(IconName::SquareTerminal, "No shell in this project", cx).into_any_element(),

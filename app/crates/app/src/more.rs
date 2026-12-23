@@ -34,7 +34,9 @@ pub struct More {
     pub repo: String,
     pub base: String,
     /// `None` takes the project's or the host's.
-    pub launch: Option<Vec<String>>,
+    launch: Option<Vec<String>>,
+    /// The CLI `launch` was chosen for: its arguments mean nothing to another.
+    kind: String,
     /// Keep `launch` for this project's next agents on the CLI.
     pub remember: bool,
     pub level: RunLevel,
@@ -43,8 +45,13 @@ pub struct More {
 }
 
 impl More {
-    fn chosen(&self) -> usize {
-        [!self.base.is_empty(), self.launch.is_some(), self.level != RunLevel::Inherit || !self.ask.is_empty(), !self.host.is_empty()].into_iter().filter(|c| *c).count()
+    /// The arguments chosen for `kind`.
+    pub fn launch_for(&self, kind: &str) -> Option<&Vec<String>> {
+        self.launch.as_ref().filter(|_| self.kind == kind)
+    }
+
+    fn chosen(&self, kind: &str) -> usize {
+        [!self.base.is_empty(), self.launch_for(kind).is_some(), self.level != RunLevel::Inherit || !self.ask.is_empty(), !self.host.is_empty()].into_iter().filter(|c| *c).count()
     }
 }
 
@@ -57,8 +64,15 @@ impl Shell {
         &mut self.more
     }
 
+    /// Forgets what was chosen for `of`, once it has started.
+    pub(crate) fn used_more(&mut self, of: &str) {
+        if self.more.of == of {
+            self.more = More::default();
+        }
+    }
+
     /// The CLI a draft is on, or the one the host would pick.
-    fn draft_kind(&self, target: &Target) -> String {
+    pub(crate) fn draft_kind(&self, target: &Target) -> String {
         let kind = self.on(target).0;
         if !kind.is_empty() {
             return kind;
@@ -66,19 +80,17 @@ impl Shell {
         self.clis(target).iter().find(|c| c.default.is_some() && c.unavailable.is_empty()).map_or_else(String::new, |c| c.kind.clone())
     }
 
-    /// Writes the chosen arguments as the project's own, when asked to.
-    pub(crate) fn remember_args(&mut self, repo: &str, target: &Target, window: &mut Window, cx: &mut Context<Self>) {
-        let (Some(args), true) = (self.more.launch.clone(), self.more.remember && !repo.is_empty()) else { return };
-        let kind = self.draft_kind(target);
-        let Some(slot) = self.slot().filter(|_| !kind.is_empty()) else { return };
-        let all = with_launch_args(self.state(), repo, &kind, &args);
+    /// Writes arguments as a project's own on the host an agent was started on.
+    pub(crate) fn remember_args(&mut self, host: &str, repo: &str, kind: &str, args: &[String], window: &mut Window, cx: &mut Context<Self>) {
+        let Some(slot) = self.hosts.iter().find(|s| s.host.id() == host) else { return };
+        let all = with_launch_args(&slot.state, repo, kind, args);
         let call = slot.host.api().set_setting(SetSettingRequest { key: "launch.projects".to_owned(), value: Some(to_value(&all)), ..Default::default() });
         self.run_call(call, window, cx);
     }
 
     pub(crate) fn render_more_button(&self, target: Target, repo: String, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
-        let chosen = self.more.chosen();
+        let chosen = self.more.chosen(&self.draft_kind(&target));
         let label = if chosen == 0 { "More".to_owned() } else { format!("More · {chosen}") };
         parts::plain("more-options", 9., (chosen > 0).then_some(rail.sel), cx)
             .accessibility_label(SharedString::from(label.clone()))
@@ -107,7 +119,7 @@ impl Shell {
         let more = self.more.clone();
         let kind = self.draft_kind(target);
         let in_force = launch_args(self.state(), repo, &kind);
-        let args = more.launch.clone().unwrap_or_else(|| in_force.clone());
+        let args = more.launch_for(&kind).unwrap_or(&in_force).clone();
         let flags = launch_flags(&kind);
         let mut fields = Vec::new();
 
@@ -153,6 +165,7 @@ impl Shell {
             let chosen = More {
                 base: if typed.is_empty() { v.text("pick") } else { typed },
                 launch: (!same).then_some(args),
+                kind: kind.clone(),
                 remember: v.on("remember"),
                 level: LEVELS.iter().find(|l| l.1 == v.text("level")).map_or(RunLevel::Inherit, |l| l.0),
                 ask: v.lines("ask"),
