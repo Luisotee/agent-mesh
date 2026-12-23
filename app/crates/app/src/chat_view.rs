@@ -27,6 +27,7 @@ pub struct OpenChat {
     pub state: Arc<ChatState>,
     scroller: Entity<MessageScrollerState>,
     _watch: Task<()>,
+    _follow: Subscription,
 }
 
 impl Shell {
@@ -45,13 +46,16 @@ impl Shell {
         };
         let Some(slot) = self.slot() else { return };
         let host_id = slot.host.id().to_owned();
-        if self.open_chat.as_ref().is_some_and(|c| c.host == host_id && c.agent == agent.id) {
+        // Behind the terminal it reads nothing.
+        let visible = !self.nav.terminal || self.nav.split;
+        if let Some(open) = self.open_chat.as_ref().filter(|c| c.host == host_id && c.agent == agent.id) {
+            open.chat.set_visible(visible);
             return;
         }
         slot.host.load_messages(&agent.run_id, false);
         slot.host.load_prompts(&agent.id);
         let chat = slot.host.chat(self.client.store(), &agent.id);
-        chat.set_visible(true);
+        chat.set_visible(visible);
         let state = chat.state();
         // The last row holds what is not part of the record: what waits, and what the agent does now.
         let rows = state.items.len() + 1;
@@ -67,7 +71,13 @@ impl Shell {
             }
         });
         let target = Target::Agent(agent.id.clone());
-        self.open_chat = Some(OpenChat { host: host_id, agent: agent.id.clone(), chat, state, scroller, _watch: task });
+        // Older items are dropped from the front only while the reader is at the end.
+        let follow = cx.observe(&scroller, |this, scroller, cx| {
+            if let Some(open) = &this.open_chat {
+                open.chat.set_following(!scroller.read(cx).is_scrolled_up());
+            }
+        });
+        self.open_chat = Some(OpenChat { host: host_id, agent: agent.id.clone(), chat, state, scroller, _watch: task, _follow: follow });
         self.want_choices(target, cx);
     }
 
@@ -128,6 +138,10 @@ impl Shell {
         let Some(open) = &self.open_chat else {
             return div().into_any_element();
         };
+        // The first row is drawn only near the top: the time to read what came before.
+        if ix == 0 && open.state.loaded && !open.state.at_start && !open.state.loading_earlier && open.state.error.is_none() {
+            open.chat.load_earlier();
+        }
         let body = match open.state.items.get(ix) {
             Some(item) => self.render_item(&item.clone(), cx),
             None => self.render_tail(window, cx),
