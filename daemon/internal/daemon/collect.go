@@ -233,7 +233,7 @@ func (d *Daemon) settleOverdueAsks(ctx context.Context) {
 				if err != nil && !errors.Is(err, store.ErrNotFound) {
 					return err
 				}
-				atWork := member != nil && member.State == v1.AgentState_AGENT_STATE_WORKING // asked again since its report
+				atWork := member != nil && member.State == v1.AgentState_AGENT_STATE_WORKING // at the deadline: it times out below, whatever it reported before
 				switch {
 				case !due && (m.Type == "retired" || m.Type == "failed" || m.Type == "cut"):
 					continue // marked for replacement by the router (RetireAgent, settleReport): replaceStuckReviewers settles it

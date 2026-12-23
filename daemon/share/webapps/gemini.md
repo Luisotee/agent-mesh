@@ -114,7 +114,7 @@ reason to guess.
    prompt file that the app's file sandbox reads (the daemon made the folder, 0700 under /tmp, and removes it when you
    end; the run folder itself is not a root it can read). Point the submit script at it and run it:
    `browse execute --code "state.promptFile = '<that copy>'" --tab <tab>`, then
-   `browse execute --file "$AGENT_MESH_SHARE/webapps/gemini-submit.js" --tab <tab> --timeoutMs 120000`.
+   `browse execute --file "$AGENT_MESH_SHARE/webapps/gemini-submit.js" --tab <tab> --timeoutMs 270000` (a long prompt goes in in parts: 200 KB takes about 25 seconds).
    When the shell `browse` command is denied in this session, run the same script through the MCP browse `execute` tool if
    the session lists one; with no `execute` tool, send nothing and `failed` with the reason (never fill the box by hand).
    It fills only the one editable prompt box from that file, verifies the box text against the file, and only then
@@ -124,7 +124,9 @@ reason to guess.
    `SUBMITTED: <url> <chat|Deep Research>` info line at once, then step 5 or 6.
    On `status=already_submitted` that prompt was already sent (the turn record says so, or a new chat already has
    a turn): submit nothing more and collect that chat's answer (step 5's wait for a Deep Research run, else step 6).
-   On `status=wrong_chat` or `status=chat_not_loaded` (a follow-up whose chat is not showing, or whose earlier
+   On `status=draft_cleared` a long unsent draft of an earlier run was in the box; it was dropped and the page
+   reloaded, and nothing was sent: do step 3 again (model, effort, tools), then run the submit script once more.
+   On `status=draft_stuck`, `status=wrong_chat` or `status=chat_not_loaded` (a follow-up whose chat is not showing, or whose earlier
    turns never loaded), `status=no_turn_record`, `status=mismatch`,
    `no_prompt_box`, `not_submitted` or `no_prompt_file`: send nothing more and `failed` naming the status — never guess,
    never retry blind. A reload that hides the just-sent turn changes none of this: the record already says sent,

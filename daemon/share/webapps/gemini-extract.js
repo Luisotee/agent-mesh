@@ -46,7 +46,7 @@ try {
   if (!turn || typeof turn !== 'object') noTurn = 'it holds no record';
 } catch (e) {
   const why = String((e && e.message) || e);
-  if (!/ENOENT|no such file|not found|os error 2\b/i.test(why)) noTurn = why.replace(/\s+/g, ' ').slice(0, 120);
+  if (!/does not exist|no such file|ENOENT/i.test(why)) noTurn = why.replace(/\s+/g, ' ').slice(0, 120) || 'unknown error';
 }
 try {
   promptText = await readText(`${OUT}/prompt.md`);

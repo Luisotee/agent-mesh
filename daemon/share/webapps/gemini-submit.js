@@ -3,7 +3,7 @@
 // mktemp -d under /tmp (the browse file roots refuse a shared one):
 //   browse execute --code "state.promptFile = '<folder>/prompt.md'" --tab <tab>
 // then run this file:
-//   browse execute --file <this file> --tab <tab> --timeoutMs 120000
+//   browse execute --file <this file> --tab <tab> --timeoutMs 270000
 // Beside prompt.md the daemon wrote turn.json ({chat, sent, turns, url}): which chat this prompt belongs to ("" for
 // a new chat) and whether it was already sent. This script reads it first and keeps it current:
 //   - no readable turn record: send nothing (status=no_turn_record).
@@ -20,6 +20,9 @@
 //   status=already_submitted url=<chat URL>   (the turn record, or the page, says this prompt was already sent)
 //   status=wrong_chat url=<page URL>          (a follow-up's chat is not the page showing: send nothing)
 //   status=chat_not_loaded url=<page URL>     (the follow-up chat's earlier turns never loaded: send nothing)
+//   status=draft_cleared url=<page URL>       (a long unsent draft was in the box: dropped and the page reloaded. Set the
+//                                              model and tools again, then run this again)
+//   status=draft_stuck url=<page URL>         (that draft could not be dropped: send nothing)
 //   status=no_prompt_box                      (no single editable prompt box: send nothing)
 //   status=mismatch                           (the box text did not verify against the file: send nothing, box cleared)
 //   status=not_submitted url=<page URL>       (text verified but no new turn appeared: send nothing more, do not retry blind)
@@ -36,11 +39,6 @@ const norm = (s) =>
     .map((l) => l.trimEnd())
     .join('\n')
     .trim();
-
-// sameText compares what the box holds with the file, insensitive to whitespace runs: a rich-textarea's innerText can
-// put a blank line between paragraphs (or wrap one), which is not a different prompt.
-const sameText = (a, b) =>
-  String(a == null ? '' : a).replace(/\s+/g, ' ').trim() === String(b == null ? '' : b).replace(/\s+/g, ' ').trim();
 
 const file = state.promptFile;
 if (!file) return 'status=no_prompt_file state.promptFile is not set (the prompt file to send)';
@@ -139,11 +137,15 @@ const selector = box.inRich
 const loc = page.locator(selector);
 if ((await loc.count()) !== 1) return 'status=no_prompt_box';
 
-const readBox = () =>
-  page.evaluate((sel) => {
+// holds is whether the box's text is the prompt, insensitive to whitespace runs: a rich-textarea's innerText can put a
+// blank line between paragraphs (or wrap one), which is not a different prompt. Compared in the page: a long prompt is
+// too much for one synchronous stretch of this script's own engine.
+const holds = () =>
+  page.evaluate(({ sel, t }) => {
     const e = document.querySelector(sel);
-    return e ? e.innerText || e.value || e.textContent || '' : '';
-  }, selector);
+    const bare = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+    return !!e && bare(e.innerText || e.value || e.textContent) === bare(t);
+  }, { sel: selector, t: promptText });
 
 const clearBox = () =>
   page.evaluate((sel) => {
@@ -154,28 +156,63 @@ const clearBox = () =>
     document.execCommand('delete', false, null);
   }, selector);
 
-await loc.click({ timeout: 10000 });
-// The fallback for a contenteditable that refuses fill: select all and insert the file's text in the one box this
-// script verified, so the page's own input handling still sees it (the verify below still decides whether anything
-// is sent).
-const insertVerified = () =>
-  page.evaluate(({ sel, t }) => {
-    const e = document.querySelector(sel);
-    if (!e) return;
-    e.focus();
-    document.execCommand('selectAll', false, null);
-    document.execCommand('delete', false, null);
-    document.execCommand('insertText', false, t);
-  }, { sel: selector, t: promptText });
-try {
-  await loc.fill(promptText);
-} catch (e) {
-  await insertVerified();
+// The text goes in in parts, each its own page call: the editor takes 200 KB this way in about 25 seconds, while one
+// insert of it (`fill` is one) froze the page, and one of 20 KB lost text (tried 2026-12-23). A part never ends inside
+// a surrogate pair.
+const PART = 4000;
+const insertParts = async () => {
+  const text = promptText.replace(/\r\n?/g, '\n');
+  for (let i = 0; i < text.length; ) {
+    let end = Math.min(i + PART, text.length);
+    if (end < text.length && /[\uD800-\uDBFF]/.test(text[end - 1])) end++;
+    await page.evaluate(({ sel, t }) => {
+      const e = document.querySelector(sel);
+      if (!e) return;
+      e.focus();
+      if (e.isContentEditable) {
+        const s = getSelection();
+        s.selectAllChildren(e);
+        s.collapseToEnd();
+      }
+      document.execCommand('insertText', false, t);
+    }, { sel: selector, t: text.slice(i, end) });
+    i = end;
+  }
+};
+
+// The app keeps a box's unsent text as a draft and puts it back when the chat is opened again; clearing a long one (an
+// earlier courier's prompt that never went out) hangs the page. So its draft is dropped from a page of the site that does
+// not run the app, and the chat opened again. The reload may reset the model and the tools, so nothing is sent this time.
+const LONG_DRAFT = 20000;
+const draftLength = await page.evaluate((sel) => (document.querySelector(sel).textContent || '').length, selector);
+if (draftLength > LONG_DRAFT) {
+  const at = await page.evaluate(() => ({ url: location.href, origin: location.origin }));
+  const id = (at.url.match(/\/app\/([^/?#]+)/) || [])[1];
+  await page.goto(at.origin + '/robots.txt');
+  const dropped = await page.evaluate((chat) => {
+    let n = 0;
+    for (const k of Object.keys(localStorage).filter((x) => x.startsWith('gemini_chat_drafts'))) {
+      try {
+        const drafts = JSON.parse(localStorage[k]);
+        if (!drafts || !drafts[chat]) continue;
+        delete drafts[chat];
+        localStorage[k] = JSON.stringify(drafts);
+        n++;
+      } catch (e) {
+        // Not the shape known here: left alone.
+      }
+    }
+    return n;
+  }, id ? 'c_' + id : '__new_chat__');
+  await page.goto(at.url);
+  await page.waitForTimeout(3000);
+  return `status=${dropped ? 'draft_cleared' : 'draft_stuck'} url=${page.url()} chars=${draftLength}`;
 }
-if (!sameText(await readBox(), promptText)) {
-  await insertVerified();
-}
-if (!sameText(await readBox(), promptText)) {
+
+// No click first: a real one hangs while the courier's tab is behind another (the box takes the text with the page's focus).
+await clearBox();
+await insertParts();
+if (!(await holds())) {
   await clearBox();
   return 'status=mismatch';
 }
@@ -199,23 +236,44 @@ const pageEnter = () =>
     e.focus();
     e.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }));
   }, selector);
+// A tab in the background paints no frame, and the page takes a long prompt (its send button, then the key) only on one: a
+// screenshot makes it paint. Without it the key waited, and the prompt went out at the next frame, after this script had given up.
+const paint = async () => {
+  try {
+    await page.screenshot();
+  } catch (e) {
+    // The page decides below.
+  }
+};
 for (const enter of [pageEnter, () => loc.press('Enter')]) {
-  if (!sameText(await readBox(), promptText)) break;
-  await enter();
-  for (let i = 0; i < 10; i++) {
+  await paint();
+  if (!(await holds())) break;
+  try {
+    await enter();
+  } catch (e) {
+    // A real key press can hang in a tab that is not on screen, and a slow page can answer late: the page decides below.
+  }
+  for (let i = 0; i < 20; i++) {
     await page.waitForTimeout(500);
+    if (i % 4 === 1) await paint();
     const turns = await turnCount();
-    const boxNow = await readBox();
     // Success: a new turn appeared (one more than before for a follow-up) and the box no longer holds the prompt.
-    if (turns > before && !sameText(boxNow, promptText)) {
-      turn.url = page.url();
-      if (!turn.chat) turn.chat = page.url();
+    if (turns > before && !(await holds())) {
+      // A new chat gets its address a moment after its first turn: a follow-up needs that one, not the landing page's.
+      let url = page.url();
+      for (let j = 0; j < 20 && !turn.chat && !/\/app\/[^/?#]+/.test(url); j++) {
+        await page.waitForTimeout(500);
+        if (j % 4 === 1) await paint();
+        url = await page.evaluate(() => location.href);
+      }
+      turn.url = url;
+      if (!turn.chat) turn.chat = url;
       try {
         await files.write(turnPath, JSON.stringify(turn));
       } catch (e) {
         // The prompt is sent; a failed record update never triggers a resend.
       }
-      return `status=submitted url=${page.url()} chars=${promptText.length}`;
+      return `status=submitted url=${url} chars=${promptText.length}`;
     }
   }
 }

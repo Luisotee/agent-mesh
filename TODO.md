@@ -117,4 +117,3 @@ herdr and the terminal workflow are replaced by a daemon per host plus desktop a
 - [ ] A dev meshd on its own state dir connects to the configured relay by default (it joined the user's relay as a new host in the 2026-12-20 image live check): dev and test runs need an easy relay-off.
 - [ ] Connected services: a super project's rule covers its lead only; let the user pass it to the members once agents can't edit `projects.groups`.
 - [ ] Connected services, live: try `mesh connector` from Cursor and Copilot (at a limit and refused with 403 on 2026-12-22) and from Codex (not installed here), Codex's read-only sandbox while it plans included (can `mesh` reach meshd's socket from it?).
-- [ ] `gemini-submit.js` froze its page twice pasting a prompt of about 208 KB (2026-12-23; nothing was submitted): paste in parts or attach it.

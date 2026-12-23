@@ -305,7 +305,8 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 		go func() { pw.CloseWithError(bundle.Wait()) }()
 		in = pr
 		// Unbundled, not fetched by name: git leaves a ref out of the bundle when the host already has its commit.
-		fetch = "cat > bundle." + id + ".tmp; git -C repo.git bundle unbundle \"$PWD/bundle." + id + ".tmp\" >/dev/null; rm -f bundle." + id + ".tmp; " + fetch
+		tmp := "bundle." + id + ".tmp"
+		fetch = "trap 'rm -f " + tmp + "' EXIT; cat > " + tmp + "; git -C repo.git bundle unbundle \"$PWD/" + tmp + "\" >/dev/null; " + fetch
 	}
 	run := "runs/" + id
 	prep := "set -e; cd " + dir + "; " + fetch + "; " +
