@@ -318,9 +318,7 @@ impl Shell {
                 Tile { id: self.file_count, name: attachment_name(path).into(), size: 0, upload: None, picture, kept: Kept::Stored(path.to_owned()) }
             })
             .collect::<Vec<_>>();
-        if !tiles.is_empty() {
-            self.files.insert(key.to_owned(), tiles);
-        }
+        self.give_back(key, tiles);
         input.update(cx, |input, cx| input.set_value(text, window, cx));
     }
 

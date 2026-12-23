@@ -203,7 +203,7 @@ impl Shell {
             picker: Picker::default(),
             terminal: None,
             operator_starting: false,
-                        unfolded: HashMap::new(),
+            unfolded: HashMap::new(),
             deleting: HashSet::new(),
             composers: HashMap::new(),
             section: None,

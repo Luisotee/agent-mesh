@@ -285,6 +285,9 @@ var attachmentTypes = map[string]string{".png": "image/png", ".jpg": "image/jpeg
 // attachmentExt is the extension kept of a file's name: short and plain, else none.
 var attachmentExt = regexp.MustCompile(`^\.[A-Za-z0-9]{1,10}$`)
 
+// attachmentLines are the lines of a prompt that name its files, as the apps write them.
+var attachmentLines = regexp.MustCompile(`(?m)^\[(image|file): [^\n]*\]$`)
+
 // attachmentOdd is what a stored name leaves out of the client's: the path is typed into terminals as it is.
 var attachmentOdd = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
 

@@ -19,6 +19,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::entries::{copy_item, link_items};
+use crate::files::Picture;
 use crate::look;
 use crate::parts::{self, Avatar, Tip as _};
 use crate::picker::Target;
@@ -72,6 +73,10 @@ impl Shell {
             self.open_chat = None;
             return;
         };
+        // A picture that could not be read is asked for again by the next chat that shows it.
+        if self.open_chat.as_ref().is_none_or(|c| c.agent != agent.id) {
+            self.pictures.retain(|_, p| !matches!(p, Picture::Gone(_)));
+        }
         let Some(slot) = self.slot() else { return };
         let host_id = slot.host.id().to_owned();
         // Behind the terminal it reads nothing.

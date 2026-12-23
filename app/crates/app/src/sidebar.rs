@@ -126,7 +126,7 @@ impl Shell {
         let leads = self.ranked(entry, &entry.leads);
         // Whether a stopped agent had reported is in its run's messages.
         for lead in leads.iter().filter(|l| !self.state().messages.contains_key(&l.run.id)) {
-            if lead.finished.iter().any(|a| a.state() == AgentState::Exited && exit_of(a) == Exit::Stopped)
+            if lead.finished.iter().chain(lead.folded.values().flatten()).any(|a| a.state() == AgentState::Exited && exit_of(a) == Exit::Stopped)
                 && let Some(slot) = self.slot()
             {
                 slot.host.load_messages(&lead.run.id, false);
@@ -341,6 +341,7 @@ impl Shell {
             && !a.archived
             && a.state() == AgentState::Exited
             && exit_of(a) == Exit::Stopped
+            && !self.state().pull_requests.get(&a.id).is_some_and(|p| p.pull_requests.iter().any(|pr| pr.state == "merged"))
             && self.state().messages.contains_key(&lead.run.id)
             && self.state().lists.agents.get(&a.id).is_some_and(|v| v.stage != Some(Stage::Done))
     }
@@ -401,18 +402,7 @@ impl Shell {
                 }
                 cx.notify();
             }))
-            .child(
-                h_flex()
-                    .w_full()
-                    .h(px(FOLD))
-                    .items_center()
-                    .gap(px(5.))
-                    .px(px(PAD))
-                    .text_size(px(12.5))
-                    .text_color(rail.muted)
-                    .children(icon.map(|i| parts::icon(i, 14.)))
-                    .child(label),
-            );
+            .child(h_flex().w_full().h(px(FOLD)).items_center().gap(px(5.)).px(px(PAD)).text_size(px(12.5)).text_color(rail.muted).children(icon.map(|i| parts::icon(i, 14.))).child(label));
         Node { row: row.into_any_element(), centre: PAD, at: FOLD / 2., below: FOLD, bright: false, kids: Vec::new() }
     }
 
