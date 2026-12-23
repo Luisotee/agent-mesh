@@ -80,7 +80,7 @@ impl Shell {
         let Some(slot) = self.slot() else { return };
         let request = match &target {
             Target::Agent(id) => ListModelChoicesRequest { agent: id.clone(), ..Default::default() },
-            Target::New => ListModelChoicesRequest { role: "root".to_owned(), ..Default::default() },
+            Target::New => ListModelChoicesRequest { role: "lead".to_owned(), ..Default::default() },
         };
         let call = slot.host.api().list_model_choices(request);
         cx.spawn(async move |this, cx| {

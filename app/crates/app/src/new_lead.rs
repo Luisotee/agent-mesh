@@ -84,6 +84,15 @@ impl Shell {
         let run = self.render_run_chips(None, cx);
         let tone = self.tone();
         let start = input.clone();
+        let text = Textarea::new(&input).appearance(false).text_size(px(16.)).into_any_element();
+        let mic = self.render_mic(&new_lead_key(&key), "", &input, cx);
+        let row = h_flex().w_full().items_center().gap(px(2.)).child(model).children(effort).children(run).child(div().flex_1()).child(mic).child(
+            parts::plain("start", 11., Some(tone.color), cx)
+                .accessibility_label("Start")
+                .tooltip("Start (Enter)")
+                .on_click(cx.listener(move |this, _, window, cx| this.start_lead(&start, window, cx)))
+                .child(h_flex().px(px(18.)).h(px(38.)).items_center().font_weight(FontWeight::BOLD).text_color(rail.ink).child("Start")),
+        );
         v_flex()
             .size_full()
             .items_center()
@@ -107,17 +116,7 @@ impl Shell {
                             }))
                             .child(h_flex().gap(px(8.)).items_center().px(px(12.)).py(px(6.)).child(parts::tile(20., look::project_icon(&chip_name), color, 0, false, cx)).child(chip_name))
                     })))
-                    .child(
-                        frame(cx).child(Textarea::new(&input).appearance(false).text_size(px(16.))).child(
-                            h_flex().w_full().items_center().gap(px(2.)).child(model).children(effort).children(run).child(div().flex_1()).child(
-                                parts::plain("start", 11., Some(tone.color), cx)
-                                    .accessibility_label("Start")
-                                    .tooltip("Start (Enter)")
-                                    .on_click(cx.listener(move |this, _, window, cx| this.start_lead(&start, window, cx)))
-                                    .child(h_flex().px(px(18.)).h(px(38.)).items_center().font_weight(FontWeight::BOLD).text_color(rail.ink).child("Start")),
-                            ),
-                        ),
-                    ),
+                    .child(self.with_composer_keys(None, &input, frame(cx), [text, row.into_any_element()], window, cx)),
             )
             .into_any_element()
     }

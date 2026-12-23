@@ -59,6 +59,16 @@ impl Shell {
         let rail = Rail::of(cx);
         let input = self.composer("operator", "Message the operator", window, cx);
         let send = input.clone();
+        let text = Textarea::new(&input).appearance(false).text_size(px(15.)).into_any_element();
+        let mic = self.render_mic("operator", "", &input, cx);
+        let row = h_flex().w_full().justify_end().gap(px(2.)).child(mic).child(
+            parts::plain("send-operator", 10., Some(rail.accent), cx)
+                .accessibility_label("Send")
+                .size(px(34.))
+                .on_click(cx.listener(move |this, _, window, cx| this.send_to_new_operator(&send, window, cx)))
+                .child(parts::icon(IconName::ArrowUp, 18.).text_color(rail.bg)),
+        );
+        let composer = self.with_composer_keys(None, &input, frame(cx), [text, row.into_any_element()], window, cx).max_w(px(COLUMN));
         v_flex()
             .size_full()
             .child(
@@ -77,19 +87,7 @@ impl Shell {
                             .child(div().px(px(16.)).py(px(9.)).font_weight(FontWeight::MEDIUM).child(label))
                     }))),
             )
-            .child(
-                h_flex().flex_none().w_full().justify_center().px(px(28.)).pb(px(16.)).child(
-                    frame(cx).max_w(px(COLUMN)).child(Textarea::new(&input).appearance(false).text_size(px(15.))).child(
-                        h_flex().w_full().justify_end().child(
-                            parts::plain("send-operator", 10., Some(rail.accent), cx)
-                                .accessibility_label("Send")
-                                .size(px(34.))
-                                .on_click(cx.listener(move |this, _, window, cx| this.send_to_new_operator(&send, window, cx)))
-                                .child(parts::icon(IconName::ArrowUp, 18.).text_color(rail.bg)),
-                        ),
-                    ),
-                ),
-            )
+            .child(h_flex().flex_none().w_full().justify_center().px(px(28.)).pb(px(16.)).child(composer))
             .into_any_element()
     }
 }
