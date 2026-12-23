@@ -38,7 +38,9 @@ try {
 }
 const before = turn && Number.isInteger(turn.turns) ? turn.turns : null;
 const oursRequired = before !== null && promptText.trim().length > 0 && before > 0;
-const firstRequired = before === 0 && promptText.trim().length > 0;
+// A first prompt over the recipe's attach size was sent as a file with a stub sentence, so no turn holds
+// its text: the legacy last-message read stands for it (never for a follow-up, oursRequired above).
+const firstRequired = before === 0 && promptText.trim().length > 0 && promptText.length <= 30000;
 
 // The report: the Deep Research panel's text when it is open, else the last message's text on the page. A
 // follow-up (oursRequired) never reads the panel.

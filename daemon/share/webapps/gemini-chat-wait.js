@@ -43,10 +43,7 @@ try {
 } catch (e) {
   return `phase=waiting minutes=0 signal=turn record or prompt unreadable: ${String((e && e.message) || e).slice(0, 120)}`;
 }
-if (!normSafe(promptText)) return 'phase=waiting minutes=0 signal=prompt file is empty';
-function normSafe(s) {
-  return String(s || '').trim().length > 0;
-}
+if (!String(promptText || '').trim()) return 'phase=waiting minutes=0 signal=prompt file is empty';
 // The turn count just before our send, when the submit script recorded it (a replacement collecting a
 // predecessor's prompt has none: then the text match alone decides, still never the count).
 const before = turn && Number.isInteger(turn.turns) ? turn.turns : null;
@@ -100,6 +97,9 @@ while (true) {
   for (let i = 0; i < p.users.length; i++) {
     if (sameText(p.users[i], promptText) && (before === null || i >= before)) ours = i;
   }
+  // A first prompt over the recipe's attach size goes up as a file with a stub sentence, so no turn holds
+  // its text: in a fresh chat (before 0) the only user turn is ours. A follow-up (before > 0) never guesses.
+  if (ours < 0 && before === 0 && promptText.length > 30000 && p.users.length > 0) ours = p.users.length - 1;
   const answer = ours >= 0 ? p.responses[ours] : null;
 
   if (p.limit && ours < 0) {
