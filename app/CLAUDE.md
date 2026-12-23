@@ -1,0 +1,35 @@
+# app/: rules for agents
+
+The new desktop app in Rust (GPUI with GPUI Kit), a client of the daemon like `desktop/`, which it replaces once it is released; `desktop/` stays the web client. Two crates that matter: `crates/client` is everything that is not a pixel (transport, state, actions, the machine) and never depends on GPUI; `crates/app` is the window and never talks to a host itself. The contract between them is the client crate's public types over the protobuf API.
+
+## Commands
+
+```bash
+app/scripts/cargo.sh clippy -p agent-mesh-client   # any cargo command: one build at a time per machine, in the `agent-mesh-gpui` docker image when there is no C compiler
+app/scripts/gen.sh                                 # crates/client/src/gen from ../proto after a .proto change (pure Rust, no buf)
+app/scripts/cargo.sh fmt --all
+```
+
+Rust and cargo are off PATH (`~/.cargo/bin`); the target dir is `~/.cache/agent-mesh-app-target`, outside the worktree. No test is written and no check runs one (root `CLAUDE.md`, "The bar"). `unsafe` is denied (`app/Cargo.toml`), and lines may be 200 long (`rustfmt.toml`).
+
+**Trying it by hand:** a throwaway meshd (`desktop/README.md`, "Trying it by hand"; keep the state dir's path short, a socket path holds about 107 bytes) and `AGENT_MESH_APP_DATA=<dir>` for the app's own files, with `AGENT_MESH_APP_STATE=<state dir>` to make that daemon the only host. Never the user's real state dir, never `DISPLAY=:0`.
+
+**Checking Windows from Linux:** `cargo clippy -p agent-mesh-client --target x86_64-pc-windows-gnu` works in the docker image with `zig cc -target x86_64-windows-gnu` as the C compiler (`CC_`, `CXX_` and `AR_x86_64_pc_windows_gnu`, a wrapper that drops cargo's own `--target=`): `cfg(windows)` code is not compiled otherwise.
+
+## The client crate
+
+- `Client` (`client.rs`) is the app's one object: it owns a runtime of two threads, the hosts, the device's store, the updates and the recorder. `Call<T>` starts at once and can be awaited on any executor, GPUI's too; dropping it does not cancel it.
+- **State** (`host.rs`, `state.rs`): each `Host` has one task that connects, reads the snapshot, applies the events and publishes an `Arc<HostState>` on a `watch`, at most 30 times a second and only when something changed. Collections are `Arc`s, so a view compares pointers. What the host derives is asked of the host (waiting items, agents' waits, usage, model choices), at the paces named in `host.rs`: nothing polls faster than the Electron app.
+- **Views' data:** `lists.rs` (projects, leads, workers, what waits), `words.rs` (an agent's state in words), `usage.rs`, `models.rs`, `autonomy.rs`, `launch.rs` (starting agents, attachments), `chat.rs`, `run.rs`, `terminal.rs`, `settings.rs` (the settings form from the host's schema), `compose.rs` (a message box: `/` commands, Markdown keys), `prompts.rs`, `work.rs`.
+- **Any other call** is `host.api().<action>(request)`: every action of `MeshService` that a device may call, typed and generated, with the `RequestMeta` filled in.
+- **The machine:** `local.rs` (finding, starting and installing this computer's daemon, WSL's too), `instance.rs` (one running app; a second start hands over its pairing link), `updates.rs` and `release.rs` (signed releases), `web.rs`, `audio.rs` and `recorder.rs`, `store.rs` (what this device remembers).
+
+## Conventions
+
+- **A paired host's certificate pin is the whole check** (`route.rs`): never a fallback to an unpinned connection, and none to the relay's old MESH1 line, which sends its token. Tokens stay in `hosts.json` (0600) and `http.rs`; no public type has one, and messages with one redact it in `Debug` (`crates/codegen` marks them).
+- **Fixed commands only:** `local.rs` and `audio.rs` run the argv written there. The UI passes an id the scan found or a `LocalFix`, never a command, and no text of a host goes into one.
+- **A download is used only after its signature:** `release.rs` checks minisign over `SHA256SUMS` with the key built in (`release/minisign.pub`), then the file's own sum, and `updates.rs` checks the file again before it installs it.
+- Only what `is_web_link` allows (`http`, `https`, under 2048 characters) is opened in the browser.
+- Never edit `crates/client/src/gen` by hand: `app/scripts/gen.sh`.
+- Licences: this repo is Apache-2.0. Zed's own app crates (its terminal, markdown and ui crates) are GPL: don't copy from or depend on them.
+- A change to these commands, the layout or the conventions updates this file in the same PR.

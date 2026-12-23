@@ -14,6 +14,7 @@ use crate::hosts::{At, HostInfo, Hosts, StoredHost, redeem};
 use crate::http::Link;
 use crate::instance::{hand_over, listen};
 use crate::link::{PairingLink, host_port};
+use crate::recorder::Recorder;
 use crate::rpc::{Call, Mesh, uuid};
 use crate::store::Store;
 use crate::updates::{UpdateState, Updates};
@@ -76,6 +77,7 @@ struct Inner {
     config: Config,
     store: Store,
     updates: Arc<Updates>,
+    recorder: Recorder,
     hosts: watch::Sender<Arc<Vec<Host>>>,
     /// Held while the list changes and is written, so overlapping changes can't undo one another.
     stored: tokio::sync::Mutex<Hosts>,
@@ -113,6 +115,7 @@ impl Client {
         let client = Self(Arc::new(Inner {
             store,
             updates,
+            recorder: Recorder::default(),
             config,
             hosts: watch::Sender::default(),
             stored: tokio::sync::Mutex::new(Hosts::default()),
@@ -214,6 +217,10 @@ impl Client {
             client.0.store.remove_all(&id);
             Ok(())
         })
+    }
+
+    pub(crate) fn recorder_handle(&self) -> &Recorder {
+        &self.0.recorder
     }
 
     pub(crate) fn refuse_fixed(&self) -> Result<()> {
