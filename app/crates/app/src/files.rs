@@ -73,61 +73,29 @@ pub enum Picture {
     Gone(SharedString),
 }
 
-/// The files a paste holds; `None` when it is text, which the box takes itself.
+/// The files a paste holds; `None` when it is text, which the box takes itself. Only files the system says were copied: a
+/// web page's "Copy" writes any text it likes, and a path read out of text would send a file nobody picked.
 fn pasted(clipboard: &ClipboardItem) -> Option<Vec<Upload>> {
     let entries = clipboard.entries();
-    let copied: Vec<PathBuf> = entries
+    let copied: Vec<Upload> = entries
         .iter()
         .filter_map(|e| match e {
-            ClipboardEntry::ExternalPaths(paths) => Some(paths.paths().to_vec()),
+            ClipboardEntry::ExternalPaths(paths) => Some(paths.paths()),
             _ => None,
         })
         .flatten()
+        .map(|path| Upload::File(path.clone()))
         .collect();
-    let text = entries.iter().find_map(|e| match e {
-        ClipboardEntry::String(s) => Some(s.text().as_str()),
-        _ => None,
-    });
-    let copied = if copied.is_empty() { text.map(file_uris).unwrap_or_default() } else { copied };
     if !copied.is_empty() {
-        return Some(copied.into_iter().map(Upload::File).collect());
+        return Some(copied);
     }
-    if text.is_some_and(|t| !t.trim().is_empty()) {
+    if entries.iter().any(|e| matches!(e, ClipboardEntry::String(s) if !s.text().trim().is_empty())) {
         return None;
     }
     entries.iter().find_map(|e| match e {
         ClipboardEntry::Image(image) => Some(vec![picture_of(image)]),
         _ => None,
     })
-}
-
-/// The files of a text that is nothing but `file://` addresses, as some file managers copy them.
-fn file_uris(text: &str) -> Vec<PathBuf> {
-    let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
-    if lines.is_empty() || !lines.iter().all(|l| l.starts_with("file://")) {
-        return Vec::new();
-    }
-    lines.iter().map(|l| PathBuf::from(percent_decoded(&l["file://".len()..]))).collect()
-}
-
-fn percent_decoded(text: &str) -> String {
-    let mut out = Vec::with_capacity(text.len());
-    let mut bytes = text.bytes();
-    while let Some(b) = bytes.next() {
-        if b != b'%' {
-            out.push(b);
-            continue;
-        }
-        let digits = [bytes.next(), bytes.next()];
-        match digits {
-            [Some(a), Some(b)] => match std::str::from_utf8(&[a, b]).ok().and_then(|h| u8::from_str_radix(h, 16).ok()) {
-                Some(decoded) => out.push(decoded),
-                None => out.extend([b'%', a, b]),
-            },
-            _ => out.extend(std::iter::once(b'%').chain(digits.into_iter().flatten())),
-        }
-    }
-    String::from_utf8_lossy(&out).into_owned()
 }
 
 /// A pasted picture as a file a CLI reads: what isn't PNG, JPEG, GIF or WebP (Windows' clipboard bitmap) is made a PNG.
