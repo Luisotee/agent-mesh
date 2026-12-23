@@ -1,6 +1,7 @@
 //! The conversation's last row: prompts on their way, what waits on the user, and what the agent
 //! is doing.
 
+use crate::parts::Tip as _;
 use std::sync::Arc;
 
 use agent_mesh_client::lists::{Ask, WaitingItem};
@@ -16,6 +17,7 @@ use gpui_kit::*;
 
 use crate::chat_view::user_bubble;
 use crate::look;
+use crate::pages::kit;
 use crate::parts::{self, Badge};
 use crate::shell::Shell;
 use crate::theme::Rail;
@@ -57,7 +59,7 @@ impl Shell {
     pub(crate) fn run_call<T: Send + 'static>(&self, call: Call<T>, window: &mut Window, cx: &mut Context<Self>) {
         cx.spawn_in(window, async move |_, cx| {
             if let Err(e) = call.await {
-                let _ = cx.update(|window, cx| window.push_notification(e.message, cx));
+                let _ = cx.update(|window, cx| window.push_notification(kit::failed(&e.message), cx));
             }
         })
         .detach();
@@ -328,7 +330,7 @@ impl Shell {
                     let (id, question, label, other) = (p.id.clone(), q.clone(), o.label.clone(), other.clone());
                     action(SharedString::from(format!("opt-{}-{n}-{i}", p.id)), o.label.clone(), if on { rail.need } else { rail.soft }, if on { rail.onneed } else { rail.fg }, cx)
                         .selected(on)
-                        .when(!o.description.is_empty(), |b| b.tooltip(o.description.clone()))
+                        .when(!o.description.is_empty(), |b| b.tip(o.description.clone()))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.answers.entry(id.clone()).or_default().pick(&question, &label);
                             // One choice replaces what was typed.

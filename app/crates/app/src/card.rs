@@ -1,8 +1,10 @@
 //! The main card: the open agent's header and conversation.
 
+use crate::parts::Tip as _;
 use agent_mesh_client::TerminalOf;
 use std::sync::Arc;
 
+use crate::pages::kit;
 use crate::terminal_view::TerminalPane;
 use agent_mesh_client::proto::Agent;
 use gpui_kit::assets::IconName;
@@ -20,7 +22,7 @@ impl Shell {
     pub(crate) fn render_card(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         match self.nav.page {
             Page::Operator | Page::Chat => self.render_agent(window, cx),
-            Page::NewLead => self.render_new_lead(window, cx),
+            Page::NewLead | Page::AddAgent => self.render_new_lead(window, cx),
             Page::Screen(_) => self.screen.clone().map_or_else(|| div().into_any_element(), IntoElement::into_any_element),
         }
     }
@@ -41,6 +43,7 @@ impl Shell {
             .size_full()
             .min_h_0()
             .child(self.render_header(&agent, cx))
+            .children(self.render_find(cx).filter(|_| !self.nav.terminal || self.nav.split))
             .map(|el| match self.terminal.clone() {
                 Some(terminal) if !self.nav.split => el.child(terminal),
                 Some(terminal) => {
@@ -112,7 +115,7 @@ impl Shell {
                                             .text_size(px(14.))
                                             .font_weight(FontWeight::BOLD)
                                             .text_color(tone.color)
-                                            .child(parts::tile(20., e.icon(), tone.color, 0, parts::Badge::None, cx))
+                                            .child(parts::tile(20., self.icon_of(e), tone.color, 0, parts::Badge::None, cx))
                                             .child(e.name.to_owned()),
                                     ),
                             ),
@@ -143,7 +146,7 @@ impl Shell {
             .child(
                 parts::plain("terminal", 10., Some(if self.nav.terminal { rail.accent } else { rail.soft }), cx)
                     .accessibility_label("Terminal")
-                    .tooltip("Terminal (Ctrl+Shift+J)")
+                    .tip("Terminal (Ctrl+Shift+J)")
                     .selected(self.nav.terminal)
                     .size(px(38.))
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -174,7 +177,7 @@ impl Shell {
             Err(e) => {
                 self.terminal = None;
                 self.nav.terminal = false;
-                window.push_notification(format!("The terminal couldn't start: {e}"), cx);
+                window.push_notification(kit::failed(&format!("The terminal couldn't start: {e}")), cx);
             }
         }
     }

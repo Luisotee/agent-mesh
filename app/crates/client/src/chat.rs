@@ -28,6 +28,8 @@ const HELD_MAX: usize = 600;
 const HELD_KEEP: usize = 400;
 /// A prompt the record never shows (it went nowhere) stops showing as on its way.
 const SENDING_FOR: Duration = Duration::from_secs(30);
+/// What the host types to the setup agent it starts (`daemon/internal/daemon/setup.go`, `setupTask`).
+const SETUP_SEED: &str = "Start the first-run setup with the user: follow SETUP.md.";
 
 /// What a chat shows now.
 #[derive(Clone, Debug, Default)]
@@ -674,6 +676,8 @@ impl Reader {
             .flat_map(|r| r.list.values())
             .filter(|m| m.to_id == self.agent || m.from.as_ref().is_some_and(|f| f.id == self.agent))
             .filter(|m| millis(m.created_at) >= from || open.contains(m.id.as_str()))
+            // The setup agent's task is the host's own line, not something the user said.
+            .filter(|m| m.body.trim() != SETUP_SEED)
             .collect();
         mine.sort_by_cached_key(|m| MessageKey::of(m));
         mine.into_iter().map(|m| Item { id: format!("m-{}", m.id), at: millis(m.created_at), kind: ItemKind::Message(m.clone()) }).collect()
@@ -744,6 +748,8 @@ fn blocks<'a>(entries: impl Iterator<Item = &'a TranscriptEntry>) -> Vec<Item> {
                 }
                 continue;
             }
+            // The host's own first line to the setup agent: the user did not say it.
+            TranscriptKind::User if e.text.trim() == SETUP_SEED => continue,
             TranscriptKind::User => ItemKind::User(e.clone()),
             TranscriptKind::Assistant => ItemKind::Assistant(e.clone()),
             TranscriptKind::Mesh => {

@@ -1,5 +1,6 @@
 //! The limits of every account: rings in the title bar, and the table behind them.
 
+use crate::parts::Tip as _;
 use std::sync::Arc;
 
 use agent_mesh_client::models::{Vendor, account_name, cli_name};
@@ -183,7 +184,7 @@ fn held(me: &Entity<Shell>, usage: &Usage, rail: &Rail, cx: &App) -> Div {
         h_flex().gap(px(8.)).items_center().child(parts::vendor_mark(mark(line.vendor), 13.)).child(div().flex_1().min_w_0().text_size(px(13.)).child(text)).child(
             parts::plain(SharedString::from(format!("lift-{i}")), 8., Some(rail.soft), cx)
                 .accessibility_label(SharedString::from(format!("Lift {what}")))
-                .when(!about.is_empty(), |el| el.tooltip(about.clone()))
+                .when(!about.is_empty(), |el| el.tip(about.clone()))
                 .on_click(move |_, window, cx| me.update(cx, |this, cx| lifts.iter().for_each(|hold| this.lift(hold, window, cx))))
                 .child(div().px(px(12.)).py(px(5.)).text_size(px(13.)).child("Lift")),
         )

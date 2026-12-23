@@ -1,6 +1,7 @@
 //! The first start on a host, asked by the Operator without starting an agent: which CLIs are signed in, which repos to
 //! show, how to spend the plans, whether models that train may see the code. Importing a project later asks the same way.
 
+use crate::parts::Tip as _;
 use std::collections::BTreeMap;
 
 use agent_mesh_client::json::to_value;
@@ -403,7 +404,7 @@ impl Shell {
                     parts::plain(SharedString::from(format!("repo-{}", r.path)), 11., colour.map(|_| rail.sel), cx)
                         .accessibility_label(SharedString::from(r.name.clone()))
                         .toggled(colour.is_some())
-                        .tooltip(SharedString::from(r.path.clone()))
+                        .tip(SharedString::from(r.path.clone()))
                         .w_full()
                         .on_click(cx.listener(move |this, _, _, cx| this.tick(&path, cx)))
                         .child(

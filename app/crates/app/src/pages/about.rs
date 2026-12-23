@@ -1,5 +1,6 @@
 //! This app and each host: their versions, and bringing them up to date.
 
+use crate::parts::Tip as _;
 use std::time::{Duration, Instant};
 
 use agent_mesh_client::proto::UpdateDaemonRequest;
@@ -63,7 +64,7 @@ impl Shell {
             parts::plain("update", 10., Some(rail.soft), cx)
                 .flex_none()
                 .accessibility_label(SharedString::from(format!("Update to {version}")))
-                .tooltip(SharedString::from(format!("agent-mesh {version} is out")))
+                .tip(SharedString::from(format!("agent-mesh {version} is out")))
                 .on_click(cx.listener(|this, _, window, cx| this.open_screen(Screen::About, window, cx)))
                 .child(h_flex().h(px(34.)).px(px(11.)).gap(px(7.)).items_center().text_size(px(14.)).child(parts::icon(IconName::Download, 16.).text_color(rail.done)).child("Update"))
                 .into_any_element(),

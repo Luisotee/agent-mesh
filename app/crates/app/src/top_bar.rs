@@ -1,5 +1,6 @@
 //! The title bar: the app, every account's usage, and the screens that are not a project.
 
+use crate::parts::Tip as _;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{TitleBar, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -30,8 +31,8 @@ impl Shell {
                 .child(
                     parts::plain("search", 10., None, cx)
                         .on_click(cx.listener(|this, _, window, cx| this.open_palette(window, cx)))
-                        .accessibility_label("Find")
-                        .tooltip("Find (Ctrl+K)")
+                        .accessibility_label("Command palette")
+                        .tip("Command palette (Ctrl+K)")
                         .size(px(34.))
                         .child(parts::icon(IconName::Search, 18.).text_color(rail.muted)),
                 )
@@ -39,7 +40,7 @@ impl Shell {
                     let on = self.nav.page == Page::Screen(screen);
                     parts::plain(screen.id(), 10., on.then_some(rail.soft), cx)
                         .accessibility_label(screen.name())
-                        .tooltip(screen.name())
+                        .tip(screen.name())
                         .size(px(34.))
                         .on_click(cx.listener(move |this, _, window, cx| this.open_screen(screen, window, cx)))
                         .child(parts::icon(screen.icon(), 18.).text_color(if on { rail.fg } else { rail.muted }))

@@ -1,5 +1,6 @@
 //! What the screens share: groups of rows, small buttons and chips, reading from the host, and a form in a dialog.
 
+use crate::parts::Tip as _;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::pin::Pin;
@@ -14,11 +15,11 @@ use gpui_kit::component::button::{Button, ButtonVariant};
 use gpui_kit::component::clipboard::Clipboard;
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu};
+use gpui_kit::component::notification::Notification;
 use gpui_kit::component::searchable_list::SearchableListItem;
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::skeleton::Skeleton;
 use gpui_kit::component::switch::Switch;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{Disableable as _, IndexPath, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -114,6 +115,16 @@ pub fn said(message: &str) -> String {
     rest.next().map(|first| first.to_uppercase().chain(rest).collect()).unwrap_or_default()
 }
 
+/// A host's reason in the app's words: without the command-line flag some open with.
+pub fn reason(message: &str) -> String {
+    said(message.strip_prefix("--").and_then(|m| m.split_once(' ')).map_or(message, |(_, rest)| rest))
+}
+
+/// A refusal, which stays until it is closed.
+pub fn failed(message: &str) -> Notification {
+    Notification::error(reason(message)).autohide(false)
+}
+
 /// What the user approves, all of it as it is: a character that hides or reorders text shows as its code.
 pub fn exact(text: &str) -> String {
     let hides = |c: char| (c.is_control() && c != '\n') || matches!(c, '\u{00ad}' | '\u{061c}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}');
@@ -131,7 +142,7 @@ pub fn act<V: 'static, T: 'static>(call: impl Future<Output = Answer<T>> + 'stat
         let answer = call.await;
         let _ = this.update_in(cx, |view, window, cx| match answer {
             Ok(value) => then(view, value, window, cx),
-            Err(e) => window.push_notification(said(&e.message), cx),
+            Err(e) => window.push_notification(failed(&e.message), cx),
         });
     })
     .detach();
@@ -144,7 +155,7 @@ pub fn go<T: 'static>(call: impl Future<Output = Answer<T>> + 'static, window: &
             let answer = call.await;
             let _ = cx.update(|window, cx| match answer {
                 Ok(value) => then(value, window, cx),
-                Err(e) => window.push_notification(said(&e.message), cx),
+                Err(e) => window.push_notification(failed(&e.message), cx),
             });
         })
         .detach();
@@ -315,7 +326,7 @@ pub fn off(button: Button, off: bool) -> Button {
 
 pub fn icon_button(id: impl Into<ElementId>, icon: IconName, name: impl Into<SharedString>, cx: &App) -> Button {
     let (rail, name) = (Rail::of(cx), name.into());
-    parts::plain(id, 10., None, cx).flex_none().accessibility_label(name.clone()).tooltip(name).size(px(34.)).child(parts::icon(icon, 17.).text_color(rail.muted))
+    parts::plain(id, 10., None, cx).flex_none().accessibility_label(name.clone()).tip(name).size(px(34.)).child(parts::icon(icon, 17.).text_color(rail.muted))
 }
 
 /// The "…" of a row, for what is done to it now and then.
@@ -414,7 +425,7 @@ impl Row {
                                 }
                                 // A service's whole answer can be long: the rest is under the pointer.
                                 let whole = text.clone();
-                                line.text_color(rail.needtx).line_clamp(3).tooltip(move |window, cx| Tooltip::new(whole.clone()).build(window, cx)).child(text)
+                                line.text_color(rail.needtx).line_clamp(3).tip(whole.clone()).child(text)
                             })),
                     )
                     .child(h_flex().flex_none().ml_auto().items_center().gap(px(6.)).children(self.actions)),
@@ -640,6 +651,12 @@ impl Field {
     /// A page that says more.
     pub fn link(label: &'static str, url: &'static str) -> Self {
         Self::new("", label, Kind::Link(url))
+    }
+
+    /// The value it starts on.
+    pub fn at(mut self, value: impl Into<String>) -> Self {
+        self.text = value.into();
+        self
     }
 
     pub fn hint(mut self, hint: impl Into<SharedString>) -> Self {

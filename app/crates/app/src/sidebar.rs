@@ -1,5 +1,6 @@
 //! The pane beside the rail: the open project's leads with their agents under them.
 
+use crate::parts::Tip as _;
 use agent_mesh_client::proto::{AgentWaitKind, PermissionKind};
 use agent_mesh_client::words::{short_time, wait_until};
 use std::sync::Arc;
@@ -8,6 +9,9 @@ use std::time::UNIX_EPOCH;
 use agent_mesh_client::lists::{Lead, Worker};
 use agent_mesh_client::proto::Agent;
 use gpui_kit::assets::IconName;
+use gpui_kit::component::button::Button;
+use gpui_kit::component::input::Input;
+use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -27,6 +31,10 @@ fn heading(text: impl Into<SharedString>, color: Hsla) -> Div {
 /// A title: two lines before it is cut.
 fn title_line(text: impl Into<SharedString>, size: f32, color: Hsla) -> Div {
     div().w_full().whitespace_normal().line_clamp(2).text_ellipsis().line_height(relative(1.25)).text_size(px(size)).font_weight(FontWeight(650.)).text_color(color).child(text.into())
+}
+
+fn header_button(id: &'static str, icon: IconName, name: &'static str, cx: &App) -> Button {
+    parts::plain(id, 9., None, cx).accessibility_label(name).tip(name).size(px(30.)).flex_none().child(parts::icon(icon, 16.).text_color(Rail::of(cx).muted))
 }
 
 fn line(text: impl Into<SharedString>, size: f32, weight: f32, color: Hsla) -> Div {
@@ -88,6 +96,7 @@ impl Shell {
         let tone = self.tone_of(entry);
         let leads = self.ranked(entry, &entry.leads);
         let key = entry.key.clone();
+        let (menu, me) = (self.project_menu(entry), cx.weak_entity());
         v_flex()
             .size_full()
             .min_h_0()
@@ -96,15 +105,17 @@ impl Shell {
                 v_flex()
                     .gap(px(3.))
                     .child(
-                        h_flex().items_center().child(heading(entry.name.to_owned(), tone.color).flex_1().min_w_0()).child(
-                            parts::plain("project-settings", 9., None, cx)
-                                .accessibility_label("Project settings")
-                                .tooltip("Project settings")
-                                .size(px(30.))
-                                .flex_none()
-                                .on_click(cx.listener(|this, _, window, cx| this.open_screen(Screen::ProjectSettings, window, cx)))
-                                .child(parts::icon(IconName::SlidersHorizontal, 16.).text_color(rail.muted)),
-                        ),
+                        h_flex()
+                            .items_center()
+                            .child(heading(entry.name.to_owned(), tone.color).flex_1().min_w_0())
+                            .child(
+                                header_button("project-shell", IconName::SquareTerminal, "Project shell", cx).on_click(cx.listener(|this, _, window, cx| this.open_screen(Screen::Shell, window, cx))),
+                            )
+                            .child(
+                                header_button("project-settings", IconName::SlidersHorizontal, "Project settings", cx)
+                                    .on_click(cx.listener(|this, _, window, cx| this.open_screen(Screen::ProjectSettings, window, cx))),
+                            )
+                            .child(header_button("project-more", IconName::Ellipsis, "More for this project", cx).dropdown_menu(move |m, _, _| menu(m, &me))),
                     )
                     .when(entry.repos.len() > 1, |el| el.child(line(entry.repos.join(", "), 13., 400., rail.muted).px(px(10.)))),
             )
@@ -176,7 +187,7 @@ impl Shell {
             .child(
                 parts::plain(SharedString::from(format!("lead-{run}")), 12., selected.then_some(rail.sel), cx)
                     .accessibility_label(SharedString::from(format!("Lead {title}, {now}")))
-                    .tooltip(SharedString::from(format!("{title}\n{now}")))
+                    .tip(SharedString::from(format!("{title}\n{now}")))
                     .w_full()
                     .on_click(cx.listener(move |this, _, _, cx| this.open_agent(&open_run, None, cx)))
                     .child(
@@ -192,6 +203,33 @@ impl Shell {
                     ),
             )
             .children(team.into_iter().map(|(a, depth)| v_flex().ml(px(26. + 14. * depth as f32)).child(self.render_worker(&run, &a, tone, cx))))
+            .children((self.nav.run.as_deref() == Some(&run) && matches!(self.nav.page, Page::Chat | Page::AddAgent) && agent.is_some()).then(|| self.render_add_agent(&run, cx)))
+            .into_any_element()
+    }
+
+    /// The last row of the open lead's agents.
+    fn render_add_agent(&self, run: &str, cx: &mut Context<Self>) -> AnyElement {
+        let rail = Rail::of(cx);
+        let run = run.to_owned();
+        let on = self.nav.page == Page::AddAgent;
+        v_flex()
+            .ml(px(26.))
+            .child(
+                parts::plain(SharedString::from(format!("add-agent-{run}")), 12., on.then_some(rail.sel), cx)
+                    .accessibility_label("Add an agent")
+                    .w_full()
+                    .on_click(cx.listener(move |this, _, _, cx| this.add_agent(&run, cx)))
+                    .child(
+                        h_flex()
+                            .w_full()
+                            .items_center()
+                            .gap(px(11.))
+                            .py(px(5.))
+                            .px(px(8.))
+                            .child(div().size(px(36.)).flex().items_center().justify_center().child(parts::icon(IconName::Plus, 18.).text_color(rail.muted)))
+                            .child(div().text_size(px(14.)).text_color(rail.muted).child("Add an agent")),
+                    ),
+            )
             .into_any_element()
     }
 
@@ -205,7 +243,7 @@ impl Shell {
         let (run, id) = (run.to_owned(), agent.id.clone());
         parts::plain(SharedString::from(format!("agent-{id}")), 12., selected.then_some(rail.sel), cx)
             .accessibility_label(SharedString::from(format!("{} {name}, {now}", look::role_name(agent))))
-            .tooltip(SharedString::from(format!("{name}\n{now}")))
+            .tip(SharedString::from(format!("{name}\n{now}")))
             .w_full()
             .on_click(cx.listener(move |this, _, _, cx| this.open_agent(&run, Some(&id), cx)))
             .child(
@@ -221,23 +259,29 @@ impl Shell {
             .into_any_element()
     }
 
+    /// The projects that are not on the rail, or all that the filter finds.
     fn render_all_projects(&self, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let entries = self.entries();
-        let quiet: Vec<&Entry<'_>> = entries.iter().filter(|e| e.is_quiet()).collect();
-        v_flex()
-            .size_full()
-            .min_h_0()
-            .gap(px(10.))
-            .child(heading("All projects", rail.fg).text_size(px(24.)))
-            .child(v_flex().id("quiet-projects").flex_1().min_h_0().overflow_y_scroll().children(quiet.into_iter().map(|e| {
+        let typed = self.filter.read(cx).value().trim().to_lowercase();
+        let on_rail: Vec<&str> = self.on_rail(&entries).iter().map(|e| e.key.as_str()).collect();
+        let found: Vec<&Entry<'_>> = entries
+            .iter()
+            .filter(|e| if typed.is_empty() { !on_rail.contains(&e.key.as_str()) } else { e.name.to_lowercase().contains(&typed) || e.repos.iter().any(|r| r.to_lowercase().contains(&typed)) })
+            .collect();
+        let me = cx.weak_entity();
+        let none = found.is_empty().then(|| line(if typed.is_empty() { "Every project is on the rail" } else { "Nothing matches" }, 14., 450., rail.muted).px(px(10.)));
+        let rows: Vec<AnyElement> = found
+            .into_iter()
+            .map(|e| {
                 let key = e.key.clone();
                 let name = SharedString::from(e.name.to_owned());
-                parts::plain(SharedString::from(format!("quiet-{key}")), 10., None, cx)
+                let (menu, me) = (self.project_menu(e), me.clone());
+                let color = if e.is_quiet() { crate::theme::quiet_tone().color } else { self.tone_of(e).color };
+                let row = parts::plain(SharedString::from(format!("all-{key}")), 10., None, cx)
                     .accessibility_label(name.clone())
                     .w_full()
                     .h(px(40.))
-                    .flex_none()
                     .on_click(cx.listener(move |this, _, window, cx| this.open_project(&key, window, cx)))
                     .child(
                         h_flex()
@@ -245,10 +289,19 @@ impl Shell {
                             .items_center()
                             .gap(px(11.))
                             .px(px(10.))
-                            .child(parts::tile(28., e.icon(), crate::theme::quiet_tone().color, 0, parts::Badge::None, cx))
+                            .child(parts::tile(28., self.icon_of(e), color, e.needs, parts::Badge::None, cx))
                             .child(line(name, 14.5, 600., rail.fg)),
-                    )
-            })))
+                    );
+                div().id(SharedString::from(format!("all-menu-{}", e.key))).flex_none().child(row).context_menu(move |m, _, _| menu(m, &me)).into_any_element()
+            })
+            .collect();
+        v_flex()
+            .size_full()
+            .min_h_0()
+            .gap(px(10.))
+            .child(heading("All projects", rail.fg).text_size(px(24.)))
+            .child(div().px(px(6.)).child(Input::new(&self.filter).aria_label("Filter projects")))
+            .child(v_flex().id("all-projects").flex_1().min_h_0().overflow_y_scroll().children(none).children(rows))
             .into_any_element()
     }
 }

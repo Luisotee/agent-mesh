@@ -124,6 +124,24 @@ impl View {
         Row::new(IconName::SlidersHorizontal, name.to_owned(), cx).line(line).action(control).build(cx)
     }
 
+    /// The way to what the user told agents about this project.
+    fn guidance(&self, open: &Open, cx: &mut Context<Self>) -> AnyElement {
+        let of = match open {
+            Open::Repo(repo) => repo.clone(),
+            Open::Group(name) => format!("group:{name}"),
+        };
+        let button = kit::button("project-guidance", "Open", Some(IconName::Compass), cx).accessibility_label("Open the project's guidance").on_click(cx.listener(move |this, _, window, cx| {
+            let (shell, of) = (this.ctx.shell.clone(), of.clone());
+            window.defer(cx, move |window, cx| {
+                let _ = shell.update(cx, |shell, cx| {
+                    shell.section = Some(of);
+                    shell.open_screen(Screen::Guidance, window, cx);
+                });
+            });
+        }));
+        kit::group(vec![Row::new(IconName::Compass, "Guidance", cx).line("What you told agents about this project").action(button).build(cx)], cx)
+    }
+
     fn runs(&mut self, repo: &str, cx: &mut Context<Self>) -> AnyElement {
         let body = if let Some(set) = &self.mode.value {
             let (mode, pace) = (set.project_mode.clone(), set.project_pace.clone());
@@ -417,6 +435,7 @@ impl Render for View {
             }
             sections.push(self.super_project(&open, cx));
         }
+        sections.push(self.guidance(&open, cx));
         page(Screen::ProjectSettings, [], kit::column(sections), cx)
     }
 }

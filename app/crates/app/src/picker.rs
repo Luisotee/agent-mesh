@@ -1,6 +1,7 @@
 //! What an agent runs on and how its run is driven: the model's chip (its list is `model_list`),
 //! effort, mode and pace. Each works on a live agent or on the draft of a new one.
 
+use crate::parts::Tip as _;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -35,11 +36,15 @@ pub struct Draft {
 pub enum Target {
     Agent(String),
     New,
+    /// One more worker of this run.
+    Worker(String),
 }
 
 #[derive(Default)]
 pub struct Picker {
     pub draft: Draft,
+    /// Of one more worker: its own, so that choosing it leaves the new lead's alone.
+    pub worker: Draft,
     /// The host's models, and what they were read for.
     choices: Option<(Target, Arc<Vec<CliModels>>)>,
     asked: Option<Target>,
@@ -63,7 +68,7 @@ const PACES: [(&str, &str, IconName); 4] =
 fn chip(id: &'static str, icon: AnyElement, label: impl Into<SharedString>, name: &'static str, cx: &App) -> gpui_kit::component::button::Button {
     let rail = Rail::of(cx);
     let label = label.into();
-    parts::plain(id, 9., None, cx).accessibility_label(SharedString::from(format!("{name}: {label}"))).tooltip(name).child(
+    parts::plain(id, 9., None, cx).accessibility_label(SharedString::from(format!("{name}: {label}"))).tip(name).child(
         h_flex()
             .gap(px(7.))
             .items_center()
@@ -75,6 +80,17 @@ fn chip(id: &'static str, icon: AnyElement, label: impl Into<SharedString>, name
             .child(label)
             .child(parts::icon(IconName::ChevronDown, 13.).text_color(rail.muted)),
     )
+}
+
+impl Picker {
+    /// The draft a target that is no live agent is chosen in.
+    pub fn draft_of(&self, target: &Target) -> &Draft {
+        if matches!(target, Target::Worker(_)) { &self.worker } else { &self.draft }
+    }
+
+    fn draft_mut(&mut self, target: &Target) -> &mut Draft {
+        if matches!(target, Target::Worker(_)) { &mut self.worker } else { &mut self.draft }
+    }
 }
 
 impl Shell {
@@ -91,6 +107,10 @@ impl Shell {
         let request = match &target {
             Target::Agent(id) => ListModelChoicesRequest { agent: id.clone(), ..Default::default() },
             Target::New => ListModelChoicesRequest { role: "lead".to_owned(), ..Default::default() },
+            Target::Worker(run) => {
+                let repo = self.state().agents.values().find(|a| a.run_id == *run && a.parent_id.is_empty()).map(|a| a.repo.clone()).unwrap_or_default();
+                ListModelChoicesRequest { role: "worker".to_owned(), repo, ..Default::default() }
+            }
         };
         let call = slot.host.api().list_model_choices(request);
         cx.spawn(async move |this, cx| {
@@ -112,7 +132,10 @@ impl Shell {
     pub(crate) fn on(&self, target: &Target) -> (String, String, String) {
         match target {
             Target::Agent(id) => self.state().agents.get(id).map_or_else(Default::default, |a: &Arc<Agent>| (a.kind.clone(), shown_model(a).to_owned(), shown_effort(a).to_owned())),
-            Target::New => (self.picker.draft.kind.clone(), self.picker.draft.model.clone(), self.picker.draft.effort.clone()),
+            Target::New | Target::Worker(_) => {
+                let d = self.picker.draft_of(target);
+                (d.kind.clone(), d.model.clone(), d.effort.clone())
+            }
         }
     }
 
@@ -131,8 +154,8 @@ impl Shell {
                 });
                 self.run_call(call, window, cx);
             }
-            Target::New => {
-                let d = &mut self.picker.draft;
+            Target::New | Target::Worker(_) => {
+                let d = self.picker.draft_mut(target);
                 d.kind = kind.unwrap_or_else(|| d.kind.clone());
                 d.model = model.unwrap_or_else(|| d.model.clone());
                 d.effort = effort.unwrap_or_else(|| d.effort.clone());
@@ -207,8 +230,8 @@ impl Shell {
 
     pub(crate) fn pick_model(&mut self, target: &Target, kind: &str, model: &str, account: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.picker.open = false;
-        if *target == Target::New {
-            self.picker.draft.account = account.to_owned();
+        if !matches!(target, Target::Agent(_)) {
+            self.picker.draft_mut(target).account = account.to_owned();
         }
         self.switch(target, Some(kind.to_owned()), Some(model.to_owned()), None, account, window, cx);
     }

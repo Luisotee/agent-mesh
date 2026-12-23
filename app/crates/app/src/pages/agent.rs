@@ -1,0 +1,176 @@
+//! One agent's details: where it works, its own list, what its worktree holds and its pull requests.
+
+use std::time::Duration;
+
+use agent_mesh_client::proto::{Agent, GetAgentChangesRequest, GetAgentChangesResponse, GetAgentProgressRequest, GetAgentProgressResponse, OpenInEditorRequest};
+use agent_mesh_client::words::{repo_name, wait_sentence};
+use gpui_kit::assets::IconName;
+use gpui_kit::*;
+
+use super::kit::{self, Load, Row};
+use super::{Ctx, Screen, empty, page, pull_requests, unavailable};
+use crate::look;
+use crate::parts;
+use crate::theme::Rail;
+
+/// The changed files listed before the rest is only counted.
+const FILES: usize = 30;
+
+pub struct View {
+    ctx: Ctx,
+    progress: Load<GetAgentProgressResponse>,
+    changes: Load<GetAgentChangesResponse>,
+}
+
+impl View {
+    pub fn new(ctx: Ctx, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        kit::keep(&ctx, window, cx, |_| (), |this, _, cx| this.load(cx));
+        // The list and the worktree move while the agent works.
+        kit::every(window, cx, |_| Duration::from_secs(10), |this, _, cx| this.load(cx));
+        Self { ctx, progress: Load::default(), changes: Load::default() }
+    }
+
+    fn load(&mut self, cx: &mut Context<Self>) {
+        let (Some(host), Some(agent)) = (&self.ctx.host, self.ctx.agent.clone()) else { return };
+        let progress = host.api().get_agent_progress(GetAgentProgressRequest { agent: agent.clone() });
+        let changes = host.api().get_agent_changes(GetAgentChangesRequest { agent, with_ignored: false });
+        kit::read(self, |v| &mut v.progress, progress, cx);
+        kit::read(self, |v| &mut v.changes, changes, cx);
+    }
+
+    fn actions(&self, agent: &Agent, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let here = self.ctx.host.as_ref().is_some_and(|h| h.info().here);
+        let (shell, run, id) = (self.ctx.shell.clone(), agent.run_id.clone(), agent.id.clone());
+        let lead = agent.parent_id.is_empty();
+        let back = kit::button("agent-chat", "Chat", Some(IconName::ArrowLeft), cx)
+            .on_click(move |_, window, cx| {
+                let (shell, run, id) = (shell.clone(), run.clone(), id.clone());
+                window.defer(cx, move |_, cx| {
+                    let _ = shell.update(cx, |shell, cx| shell.open_agent(&run, (!lead).then_some(id.as_str()), cx));
+                });
+            })
+            .into_any_element();
+        let mut actions = Vec::new();
+        if here && !agent.worktree.is_empty() {
+            let id = agent.id.clone();
+            actions.push(
+                kit::button("agent-editor", "Open in editor", Some(IconName::SquarePen), cx)
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        let Some(host) = &this.ctx.host else { return };
+                        let call = host.api().open_in_editor(OpenInEditorRequest { agent: id.clone(), ..Default::default() });
+                        kit::act(call, window, cx, |_, _, _, _| {});
+                    }))
+                    .into_any_element(),
+            );
+        }
+        actions.push(back);
+        actions
+    }
+
+    fn facts(&self, agent: &Agent, cx: &mut Context<Self>) -> AnyElement {
+        let state = self.ctx.state();
+        let model = if agent.observed_model.is_empty() { &agent.model } else { &agent.observed_model };
+        let effort = if agent.observed_effort.is_empty() { &agent.effort } else { &agent.observed_effort };
+        let host = self.ctx.host.as_ref().map(|h| h.info().name.clone()).unwrap_or_default();
+        let facts = [
+            ("Role", look::role_name(agent).to_owned()),
+            ("Model", format!("{} {effort}", look::model_name(&state, &agent.kind, model)).trim().to_owned()),
+            ("Project", repo_name(&agent.repo).to_owned()),
+            ("Host", host),
+            ("Branch", agent.branch.clone()),
+            ("Worktree", agent.worktree.clone()),
+            ("Session", agent.session_id.clone()),
+            ("Agent id", agent.id.clone()),
+            ("Run id", agent.run_id.clone()),
+        ];
+        kit::group(facts.into_iter().filter(|(_, v)| !v.is_empty()).map(|(name, value)| kit::fact(name, value, cx)).collect(), cx)
+    }
+
+    /// What it is doing: how full its conversation is, what it waits for, and its own list.
+    fn progress(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let rail = Rail::of(cx);
+        let Some(progress) = &self.progress.value else {
+            return if self.progress.error.is_empty() {
+                vec![kit::skeleton(2, cx)]
+            } else {
+                vec![kit::problem("progress-retry", &self.progress.error, cx.listener(|this, _, _, cx| this.load(cx)), cx)]
+            };
+        };
+        let mut sections = Vec::new();
+        let mut now = Vec::new();
+        if let Some(wait) = &progress.wait {
+            now.push(Row::new(IconName::Hourglass, wait_sentence(wait), cx).build(cx));
+        }
+        if let Some(context) = progress.context() {
+            now.push(Row::new(IconName::Gauge, "Conversation", cx).line(context.text).build(cx));
+        }
+        if !now.is_empty() {
+            sections.push(kit::group(now, cx));
+        }
+        if let Some(plan) = progress.plan_now() {
+            let rows = progress
+                .plan
+                .iter()
+                .map(|item| {
+                    let (icon, color) = match item.status.as_str() {
+                        "completed" => (IconName::CircleCheck, rail.done),
+                        "in_progress" => (IconName::CircleDot, rail.fg),
+                        _ => (IconName::Circle, rail.muted),
+                    };
+                    Row::with(parts::icon(icon, 18.).text_color(color).into_any_element(), item.content.clone()).build(cx)
+                })
+                .collect();
+            sections.push(kit::section(format!("Its list · {} of {}", plan.done, plan.total), None, None, rows, cx));
+        }
+        sections
+    }
+
+    fn work(&self, cx: &mut Context<Self>) -> AnyElement {
+        let rail = Rail::of(cx);
+        let Some(changes) = &self.changes.value else {
+            return if self.changes.error.is_empty() { kit::skeleton(2, cx) } else { kit::problem("changes-retry", &self.changes.error, cx.listener(|this, _, _, cx| this.load(cx)), cx) };
+        };
+        let mut rows = vec![Row::new(IconName::GitBranch, changes.summary(), cx).build(cx)];
+        rows.extend(changes.files.iter().take(FILES).map(|f| {
+            let mut row = Row::with(div().text_size(px(12.5)).font_weight(FontWeight::BOLD).text_color(rail.muted).child(f.status.clone()).into_any_element(), f.path.clone());
+            row = row.chip(kit::tinted(format!("+{}", f.additions), rail.done, cx)).chip(kit::tinted(format!("-{}", f.deletions), rail.del, cx));
+            if f.uncommitted {
+                row = row.chip(kit::chip("not committed", cx));
+            }
+            row.build(cx)
+        }));
+        let more = changes.files.len().saturating_sub(FILES);
+        if more > 0 || changes.truncated {
+            rows.push(kit::nothing(if changes.truncated { "More files than are listed".to_owned() } else { format!("{more} more files") }, cx));
+        }
+        kit::section("Changes", None, None, rows, cx)
+    }
+
+    /// Its pull requests; a lead's are its whole run's.
+    fn pull_requests(&self, agent: &Agent, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let state = self.ctx.state();
+        let lead = agent.parent_id.is_empty();
+        let of = |id: &str| id == agent.id || (lead && state.agents.get(id).is_some_and(|a| a.run_id == agent.run_id));
+        let mut all: Vec<_> = state.pull_requests.values().filter(|a| of(&a.agent_id)).flat_map(|a| a.pull_requests.iter().map(move |p| (p, a.agent_id.as_str(), a.agent_name.as_str()))).collect();
+        all.sort_by_key(|(p, ..)| std::cmp::Reverse(p.number));
+        let rows: Vec<AnyElement> = all.iter().map(|(p, id, name)| pull_requests::row(self.ctx.host.as_ref(), p, id, name, cx)).collect();
+        (!rows.is_empty()).then(|| kit::section("Pull requests", Some(rows.len()), None, rows, cx))
+    }
+}
+
+impl Render for View {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(body) = unavailable(&self.ctx, cx) {
+            return page(Screen::Agent, [], body, cx);
+        }
+        let Some(agent) = self.ctx.agent.as_ref().and_then(|id| self.ctx.state().agents.get(id).cloned()) else {
+            return page(Screen::Agent, [], empty(IconName::Bot, "Open an agent first", cx), cx);
+        };
+        let actions = self.actions(&agent, cx);
+        let mut sections = vec![self.facts(&agent, cx)];
+        sections.extend(self.progress(cx));
+        sections.extend(self.pull_requests(&agent, cx));
+        sections.push(self.work(cx));
+        page(Screen::Agent, actions, kit::column(sections), cx)
+    }
+}

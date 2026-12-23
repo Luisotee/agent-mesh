@@ -1,6 +1,7 @@
 //! The "…" menu of an agent's header: its pull requests, the editor, the split view, its language,
 //! a new name and the end of it.
 
+use crate::parts::Tip as _;
 use agent_mesh_client::proto::{Agent, AgentRole, ArchiveAgentRequest, OpenInEditorRequest, RenameRunRequest, RetireAgentRequest, SetLanguageRequest, StartSetupRequest, StopRunRequest};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::WindowExt as _;
@@ -9,6 +10,7 @@ use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::*;
 
 use crate::pages::Screen;
+use crate::pages::kit;
 use crate::parts;
 use crate::shell::Shell;
 use crate::theme::Rail;
@@ -30,7 +32,7 @@ impl Shell {
         let adopted = agent.adopted_pid != 0;
         parts::plain("more", 10., Some(rail.soft), cx)
             .accessibility_label("More")
-            .tooltip("More")
+            .tip("More")
             .size(px(38.))
             .child(parts::icon(IconName::Ellipsis, 18.).text_color(rail.fg))
             .dropdown_menu(move |menu, window, cx| {
@@ -43,6 +45,11 @@ impl Shell {
                 let (languages_me, languages_id, current) = (me.clone(), id.clone(), language.clone());
                 let title = title.clone();
                 let menu = menu
+                    .item(PopupMenuItem::new("Agent details").icon(IconName::Bot).on_click(on(|this, _, _, window, cx| this.open_screen(Screen::Agent, window, cx))))
+                    .item(PopupMenuItem::new("Find in chat").icon(IconName::Search).on_click(on(|this, _, _, window, cx| {
+                        this.open_find(window, cx);
+                    })))
+                    .item(PopupMenuItem::new("Project shell").icon(IconName::SquareTerminal).on_click(on(|this, _, _, window, cx| this.open_screen(Screen::Shell, window, cx))))
                     .item(PopupMenuItem::new("Pull requests").icon(IconName::GitPullRequest).on_click(on(|this, _, _, window, cx| this.open_screen(Screen::PullRequests, window, cx))))
                     .item(PopupMenuItem::new("Open in editor").icon(IconName::SquarePen).disabled(!here).on_click(on(|this, id, _, window, cx| {
                         let Some(slot) = this.slot() else { return };
@@ -77,6 +84,7 @@ impl Shell {
                 })));
                 if lead {
                     let (me, run) = (me.clone(), run.clone());
+                    let menu = menu.item(PopupMenuItem::new("Add an agent").icon(IconName::Plus).on_click(on(|this, _, run, _, cx| this.add_agent(run, cx))));
                     let menu = menu.item(PopupMenuItem::new("Hand over").icon(IconName::ArrowLeftRight).on_click(on(|this, _, run, window, cx| {
                         if let Some(slot) = this.slot() {
                             let (host, state) = (slot.host.clone(), slot.state.clone());
@@ -107,7 +115,7 @@ impl Shell {
         let agent = agent.to_owned();
         parts::plain("clear", 10., Some(rail.soft), cx)
             .accessibility_label("Start over")
-            .tooltip("Start over")
+            .tip("Start over")
             .size(px(38.))
             .child(parts::icon(IconName::Eraser, 18.).text_color(rail.fg))
             .on_click(cx.listener(move |_, _, window, cx| {
@@ -136,7 +144,7 @@ impl Shell {
                 this.operator_starting = false;
                 match answer {
                     Ok(started) => this.adopt_setup(started.run.map(|r| r.id)),
-                    Err(e) => window.push_notification(e.message, cx),
+                    Err(e) => window.push_notification(kit::failed(&e.message), cx),
                 }
                 cx.notify();
             });
@@ -205,7 +213,7 @@ impl Shell {
             let _ = this.update_in(cx, |this, window, cx| match answer {
                 Ok(answer) if !force && answer.unpushed > 0 => this.ask_archive(agent, true, window, cx),
                 Ok(_) => {}
-                Err(e) => window.push_notification(e.message, cx),
+                Err(e) => window.push_notification(kit::failed(&e.message), cx),
             });
         })
         .detach();

@@ -4,6 +4,7 @@
 mod about;
 mod accounts;
 mod activity;
+mod agent;
 mod guidance;
 mod history;
 mod hosts;
@@ -18,6 +19,7 @@ mod recording;
 mod secrets;
 mod services;
 mod settings;
+mod shell;
 
 pub use about::follow_updates;
 pub use recording::Pill as RecordingPill;
@@ -51,13 +53,15 @@ pub enum Screen {
     ProjectSettings,
     PullRequests,
     Lead,
+    Agent,
+    Shell,
 }
 
 impl Screen {
     /// The screens of the app, in the order the side pane lists them.
     pub const APP: [Self; 11] =
         [Self::Settings, Self::Accounts, Self::Hosts, Self::Services, Self::Knowledge, Self::Secrets, Self::Guidance, Self::Plugins, Self::Activity, Self::Recording, Self::About];
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 16] = [
         Self::Settings,
         Self::Accounts,
         Self::Hosts,
@@ -72,6 +76,8 @@ impl Screen {
         Self::ProjectSettings,
         Self::PullRequests,
         Self::Lead,
+        Self::Agent,
+        Self::Shell,
     ];
 
     pub fn name(self) -> &'static str {
@@ -90,6 +96,8 @@ impl Screen {
             Self::ProjectSettings => "Project settings",
             Self::PullRequests => "Pull requests",
             Self::Lead => "Run details",
+            Self::Agent => "Agent details",
+            Self::Shell => "Project shell",
         }
     }
 
@@ -109,6 +117,8 @@ impl Screen {
             Self::ProjectSettings => IconName::SlidersHorizontal,
             Self::PullRequests => IconName::GitPullRequest,
             Self::Lead => IconName::Crown,
+            Self::Agent => IconName::Bot,
+            Self::Shell => IconName::SquareTerminal,
         }
     }
 
@@ -128,12 +138,14 @@ impl Screen {
             Self::ProjectSettings => "screen-project-settings",
             Self::PullRequests => "screen-pull-requests",
             Self::Lead => "screen-lead",
+            Self::Agent => "screen-agent",
+            Self::Shell => "screen-shell",
         }
     }
 
     /// Belongs to the open project: the side pane keeps its leads.
     pub fn of_project(self) -> bool {
-        matches!(self, Self::ProjectSettings | Self::PullRequests | Self::Lead)
+        matches!(self, Self::ProjectSettings | Self::PullRequests | Self::Lead | Self::Agent | Self::Shell)
     }
 
     pub fn build(self, ctx: Ctx, window: &mut Window, cx: &mut App) -> AnyView {
@@ -152,6 +164,8 @@ impl Screen {
             Self::ProjectSettings => cx.new(|cx| project_settings::View::new(ctx, window, cx)).into(),
             Self::PullRequests => cx.new(|cx| pull_requests::View::new(ctx, window, cx)).into(),
             Self::Lead => cx.new(|cx| lead::View::new(ctx, window, cx)).into(),
+            Self::Agent => cx.new(|cx| agent::View::new(ctx, window, cx)).into(),
+            Self::Shell => cx.new(|cx| shell::View::new(ctx, window, cx)).into(),
         }
     }
 }
@@ -167,6 +181,8 @@ pub struct Ctx {
     /// The open project's [`crate::look::Entry::key`], and the open run.
     pub project: Option<String>,
     pub run: Option<String>,
+    /// The agent the chat showed: the one opened, else the run's lead.
+    pub agent: Option<String>,
     /// The part of the screen to open on.
     pub section: Option<String>,
     pub shell: WeakEntity<Shell>,

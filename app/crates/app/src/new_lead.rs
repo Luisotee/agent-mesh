@@ -1,5 +1,6 @@
-//! A new lead: the project, its first task, and what it runs on.
+//! A new agent's first message, the project and what it runs on: a new lead, or one more worker for the open run.
 
+use crate::parts::Tip as _;
 use agent_mesh_client::launch::{NewAgent, NewRole};
 use agent_mesh_client::proto::SetModeRequest;
 use gpui_kit::assets::IconName;
@@ -9,36 +10,80 @@ use gpui_kit::*;
 
 use crate::composer::{frame, new_lead_key};
 use crate::look::Entry;
+use crate::pages::kit;
 use crate::parts;
-use crate::picker::Target;
+use crate::picker::{Draft, Target};
+use crate::projects::folder;
 use crate::shell::{Page, Shell};
 use crate::theme::Rail;
 
+/// The key of the draft of one more agent of a run.
+fn add_agent_key(run: &str) -> String {
+    format!("add:{run}")
+}
+
 impl Shell {
+    /// Opens the box for one more agent of `run`.
+    pub(crate) fn add_agent(&mut self, run: &str, cx: &mut Context<Self>) {
+        self.picker.worker = Draft::default();
+        self.nav.page = Page::AddAgent;
+        self.nav.run = Some(run.to_owned());
+        self.nav.agent = None;
+        self.nav.all_projects = false;
+        cx.notify();
+    }
+
+    /// The run one more agent is for, while that is the page.
+    fn adding_to(&self) -> Option<String> {
+        self.nav.run.clone().filter(|_| self.nav.page == Page::AddAgent)
+    }
+
     pub(crate) fn start_lead(&mut self, input: &Entity<TextareaState>, window: &mut Window, cx: &mut Context<Self>) {
         let text = input.read(cx).value().trim().to_owned();
         if text.is_empty() {
             return;
         }
+        let worker = self.adding_to();
         let entries = self.entries();
         let Some(entry) = self.entry(&entries).or_else(|| entries.first()) else { return };
         let key = entry.key.clone();
         let group = entry.key.split_once(":group:").map(|(_, g)| g.to_owned());
-        let draft = self.picker.draft.clone();
+        // The folder itself; a name two repos share would not say which.
+        let repo = entry.repo.to_owned();
+        let host = entry.host.to_owned();
+        drop(entries);
+        let target = worker.clone().map_or(Target::New, Target::Worker);
+        let draft = self.picker.draft_of(&target).clone();
+        let more = self.more.clone();
+        let repo = match &worker {
+            Some(_) if !more.repo.is_empty() => more.repo.clone(),
+            Some(_) => self.open_lead().and_then(|l| l.agent.as_ref()).map_or(repo.clone(), |a| a.repo.clone()),
+            None if group.is_some() => String::new(),
+            None => repo,
+        };
+        // Arguments chosen for a CLI start the agent on it, also when the pick was the host's to make.
+        let kind = self.draft_kind(&target);
+        let launch = more.launch_for(&kind).cloned();
+        let remember = launch.clone().filter(|_| more.remember && !repo.is_empty() && !kind.is_empty());
         let new = NewAgent {
-            role: NewRole::Lead,
+            role: worker.clone().map_or(NewRole::Lead, |run| NewRole::Worker { run }),
             text: text.clone(),
-            kind: draft.kind.clone(),
+            kind: if draft.kind.is_empty() && launch.is_some() { kind } else { draft.kind.clone() },
             model: draft.model.clone(),
             effort: draft.effort.clone(),
             account: draft.account.clone(),
-            repo: entry.repo.to_owned(),
-            group: group.unwrap_or_default(),
+            repo: repo.clone(),
+            group: group.filter(|_| worker.is_none()).unwrap_or_default(),
+            base: more.base.clone(),
+            launch,
+            autonomy: more.level.autonomy(more.ask.clone()),
+            host: more.host.clone(),
             ..Default::default()
         };
-        let host = entry.host.to_owned();
         let Some(slot) = self.hosts.iter().find(|s| s.host.id() == host) else { return };
         let call = slot.host.start(new);
+        let draft_key = worker.as_deref().map_or_else(|| new_lead_key(&key), add_agent_key);
+        self.failed.remove(&draft_key);
         input.update(cx, |input, cx| input.set_value("", window, cx));
         let input = input.clone();
         cx.spawn_in(window, async move |this, cx| {
@@ -47,11 +92,16 @@ impl Shell {
                 Ok(started) => {
                     if let Some(unsent) = started.unsent {
                         input.update(cx, |input, cx| input.set_value(unsent, window, cx));
-                        window.push_notification("The lead started, but refused its first message", cx);
+                        window.push_notification("It started, but refused its first message", cx);
                     }
+                    if let Some(args) = &remember {
+                        this.remember_args(&host, &repo, &started.agent.kind, args, window, cx);
+                    }
+                    this.used_more(&draft_key);
                     let run = started.agent.run_id;
-                    if (!draft.mode.is_empty() || !draft.pace.is_empty())
-                        && let Some(slot) = this.slot()
+                    if worker.is_none()
+                        && (!draft.mode.is_empty() || !draft.pace.is_empty())
+                        && let Some(slot) = this.hosts.iter().find(|s| s.host.id() == host)
                     {
                         let call = slot.host.api().set_mode(SetModeRequest { run_id: run.clone(), mode: draft.mode, pace: draft.pace, ..Default::default() });
                         this.run_call(call, window, cx);
@@ -59,13 +109,15 @@ impl Shell {
                     this.nav.host = Some(host);
                     this.nav.project = Some(key);
                     this.nav.run = Some(run);
-                    this.nav.agent = None;
+                    this.nav.agent = worker.is_some().then_some(started.agent.id);
                     this.nav.page = Page::Chat;
                     cx.notify();
                 }
                 Err(e) => {
                     input.update(cx, |input, cx| input.set_value(text, window, cx));
-                    window.push_notification(e.message, cx);
+                    let what = if worker.is_some() { "The agent" } else { "The lead" };
+                    this.failed.insert(draft_key, format!("{what} didn't start. {}", kit::reason(&e.message)));
+                    cx.notify();
                 }
             });
         })
@@ -74,31 +126,58 @@ impl Shell {
 
     pub(crate) fn render_new_lead(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
+        let worker = self.adding_to();
         let entries = self.entries();
         let current = self.entry(&entries).or_else(|| entries.first());
         let Some((key, name, host)) = current.map(|e| (e.key.clone(), e.name.to_owned(), e.host.to_owned())) else {
             return v_flex().size_full().items_center().justify_center().text_color(rail.muted).child("Import a project with the operator first").into_any_element();
         };
+        // A super project's worker works in one of its repos, named to the host by its folder.
+        let repos: Vec<(String, String)> = current
+            .filter(|_| worker.is_some() && key.contains(":group:"))
+            .map_or_else(Vec::new, |e| e.lists.groups.iter().filter(|g| g.name == e.name).flat_map(|g| &g.projects).map(|p| (p.name.clone(), p.repo.clone())).collect());
         // The project shown is the one a start goes to.
         self.nav.host = Some(host);
         self.nav.project = Some(key.clone());
+        let draft_key = worker.as_deref().map_or_else(|| new_lead_key(&key), add_agent_key);
+        let more = self.more_of(&draft_key);
+        if more.repo.is_empty()
+            && let Some((_, first)) = repos.first()
+        {
+            more.repo.clone_from(first);
+        }
+        let picked = more.repo.clone();
         let entries = self.entries();
-        let chips: Vec<(String, String, String, IconName, Hsla)> =
-            entries.iter().filter(|e| !e.is_quiet() || e.key == key).map(|e: &Entry<'_>| (e.key.clone(), e.name.to_owned(), e.host.to_owned(), e.icon(), self.tone_of(e).color)).collect();
+        let chips: Vec<(String, String, String, IconName, Hsla)> = if worker.is_some() {
+            Vec::new()
+        } else {
+            entries.iter().filter(|e| !e.is_quiet() || e.key == key).map(|e: &Entry<'_>| (e.key.clone(), e.name.to_owned(), e.host.to_owned(), self.icon_of(e), self.tone_of(e).color)).collect()
+        };
         drop(entries);
-        let input = self.composer(&new_lead_key(&key), "Describe the task", window, cx);
-        let target = Target::New;
+        let lead_repo = self.open_lead().and_then(|l| l.agent.as_ref()).map(|a| a.repo.clone()).unwrap_or_default();
+        let repo = match &worker {
+            Some(_) if !picked.is_empty() => picked.clone(),
+            Some(_) => lead_repo,
+            None => folder(&key).unwrap_or_default().to_owned(),
+        };
+        let heading = match &worker {
+            Some(run) => format!("Add an agent to {}", self.state().runs.get(run).map(|r| r.title.as_str()).filter(|t| !t.is_empty()).unwrap_or("this run")),
+            None => format!("New lead in {name}"),
+        };
+        let input = self.composer(&draft_key, if worker.is_some() { "Describe its task" } else { "Describe the task" }, window, cx);
+        let target = worker.clone().map_or(Target::New, Target::Worker);
         let model = self.render_model_chip(&target, window, cx);
         let effort = self.render_effort_chip(&target, cx);
-        let run = self.render_run_chips(None, cx);
+        let run = if worker.is_some() { Vec::new() } else { self.render_run_chips(None, cx) };
+        let more = self.render_more_button(target, repo, cx);
         let tone = self.tone();
         let start = input.clone();
         let text = Textarea::new(&input).appearance(false).text_size(px(16.)).into_any_element();
-        let mic = self.render_mic(&new_lead_key(&key), "", &input, cx);
-        let row = h_flex().w_full().items_center().gap(px(2.)).child(model).children(effort).children(run).child(div().flex_1()).child(mic).child(
+        let mic = self.render_mic(&draft_key, "", &input, cx);
+        let row = h_flex().w_full().flex_wrap().items_center().gap(px(2.)).child(model).children(effort).children(run).child(more).child(div().flex_1()).child(mic).child(
             parts::plain("start", 11., Some(tone.color), cx)
                 .accessibility_label("Start")
-                .tooltip("Start (Enter)")
+                .tip("Start (Enter)")
                 .on_click(cx.listener(move |this, _, window, cx| this.start_lead(&start, window, cx)))
                 .child(h_flex().px(px(18.)).h(px(38.)).items_center().font_weight(FontWeight::BOLD).text_color(rail.ink).child("Start")),
         );
@@ -112,7 +191,7 @@ impl Shell {
                     .w_full()
                     .max_w(px(860.))
                     .gap(px(18.))
-                    .child(div().text_size(px(32.)).line_height(px(38.)).font_weight(FontWeight(740.)).child(format!("New lead in {name}")))
+                    .child(div().text_size(px(32.)).line_height(px(38.)).font_weight(FontWeight(740.)).child(heading))
                     .child(h_flex().flex_wrap().gap(px(8.)).children(chips.into_iter().map(|(chip_key, chip_name, chip_host, chip_icon, color)| {
                         let on = chip_key == key;
                         parts::plain(SharedString::from(format!("new-{chip_key}")), 100., Some(if on { rail.sel } else { rail.soft }), cx)
@@ -126,7 +205,22 @@ impl Shell {
                             }))
                             .child(h_flex().gap(px(8.)).items_center().px(px(12.)).py(px(6.)).child(parts::tile(20., chip_icon, color, 0, parts::Badge::None, cx)).child(chip_name))
                     })))
-                    .child(self.with_composer_keys(None, &input, frame(cx), [text, row.into_any_element()], window, cx)),
+                    .children((!repos.is_empty()).then(|| {
+                        h_flex().flex_wrap().gap(px(8.)).children(repos.into_iter().map(|(name, path)| {
+                            let on = picked == path;
+                            parts::plain(SharedString::from(format!("in-{path}")), 100., Some(if on { rail.sel } else { rail.soft }), cx)
+                                .border(px(1.5))
+                                .border_color(if on { tone.color } else { transparent_black() })
+                                .accessibility_label(SharedString::from(name.clone()))
+                                .child(div().px(px(12.)).py(px(6.)).child(name))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.more.repo.clone_from(&path);
+                                    cx.notify();
+                                }))
+                        }))
+                    }))
+                    .child(self.with_composer_keys(None, &input, frame(cx), [text, row.into_any_element()], window, cx))
+                    .children(self.render_failed(&draft_key, cx)),
             )
             .into_any_element()
     }

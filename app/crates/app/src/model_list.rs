@@ -2,6 +2,7 @@
 //! engine, whichever CLIs can run it), searched across the top, with the sources on the left as the index of that
 //! same list.
 
+use crate::parts::Tip as _;
 use std::collections::HashMap;
 
 use agent_mesh_client::HostState;
@@ -223,7 +224,7 @@ pub(crate) fn model_list(me: &Entity<Shell>, target: &Target, cx: &mut App) -> A
     let picked_via = this.picker.via.clone();
     let bound = match target {
         Target::Agent(id) => state.agents.get(id).map_or_else(String::new, |a| a.account.clone()),
-        Target::New => this.picker.draft.account.clone(),
+        Target::New | Target::Worker(_) => this.picker.draft_of(target).account.clone(),
     };
     let account_of = |source: &Source| this.picker.account.get(&source.name).cloned().unwrap_or_else(|| if source.clis.contains(&kind) { bound.clone() } else { String::new() });
 
@@ -329,7 +330,7 @@ pub(crate) fn model_list(me: &Entity<Shell>, target: &Target, cx: &mut App) -> A
                 let mark = if source < all.len() { model.mark } else { "" };
                 parts::plain(SharedString::from(format!("model-{n}")), 9., (at == Some(selected)).then_some(rail.sel), cx)
                     .accessibility_label(SharedString::from(refused.as_ref().map_or_else(|| model.label.clone(), |why| format!("{}: {why}", model.label))))
-                    .when_some(refused, |el, why| el.tooltip(why))
+                    .when_some(refused, |el, why| el.tip(why))
                     .w_full()
                     .flex_none()
                     .when_some(pick, |el, pick| el.on_click(move |_, window, cx| me.update(cx, |this, cx| this.pick_model(&target, &pick.kind, &pick.id, &pick.account, window, cx))))
@@ -443,7 +444,7 @@ fn heading(me: &Entity<Shell>, source: Option<&Source>, picked: &HashMap<String,
             let tip = SharedString::from(format!("Run in {}", cli_title(&cli)));
             parts::plain(SharedString::from(format!("via-{name}-{cli}")), 7., on.then_some(rail.sel), cx)
                 .accessibility_label(tip.clone())
-                .tooltip(tip)
+                .tip(tip)
                 .size(px(24.))
                 .child(div().when(!on, |el| el.opacity(0.5)).child(parts::vendor_mark(mark_of(cli_title(&cli)), 13.)))
                 .on_click(move |_, _, cx| {
@@ -476,18 +477,15 @@ fn heading(me: &Entity<Shell>, source: Option<&Source>, picked: &HashMap<String,
     });
     let manage = (source.name == "Local").then(|| {
         let me = me.clone();
-        parts::plain("local-models", 7., None, cx)
-            .accessibility_label("Local models")
-            .tooltip("Local models")
-            .size(px(24.))
-            .child(parts::icon(IconName::Settings, 14.).text_color(rail.muted))
-            .on_click(move |_, window, cx| {
+        parts::plain("local-models", 7., None, cx).accessibility_label("Local models").tip("Local models").size(px(24.)).child(parts::icon(IconName::Settings, 14.).text_color(rail.muted)).on_click(
+            move |_, window, cx| {
                 me.update(cx, |this, cx| {
                     this.picker.open = false;
                     this.section = Some("Local models".to_owned());
                     this.open_screen(Screen::Settings, window, cx);
                 });
-            })
+            },
+        )
     });
     row.child(div().font_weight(FontWeight::BOLD).child(source.name.clone()))
         .child(div().text_size(px(12.)).text_color(rail.muted).child(source.note))

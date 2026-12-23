@@ -1,7 +1,7 @@
 //! The window: what is open and how its regions fit together. Each region is a `render_*` of
 //! [`Shell`] in its own module.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet, btree_map};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -9,7 +9,10 @@ use agent_mesh_client::lists::Lead;
 use agent_mesh_client::prompts::{Answers, Form};
 use agent_mesh_client::proto::CliModels;
 use agent_mesh_client::{Client, Host, HostState};
+use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::command::CommandState;
+use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 
@@ -17,11 +20,14 @@ use crate::background::Left;
 use crate::cards::Other;
 use crate::chat_view::OpenChat;
 use crate::composer::Composer;
+use crate::find::Find;
 use crate::first::Local;
 use crate::look::{self, Entry};
+use crate::more::More;
 use crate::pages::{Ctx, Screen};
 use crate::parts;
 use crate::picker::Picker;
+use crate::projects;
 use crate::rewind::Suggestion;
 use crate::slash::Slash;
 use crate::terminal_view::TerminalPane;
@@ -36,6 +42,8 @@ pub enum Page {
     Operator,
     Chat,
     NewLead,
+    /// One more worker for the open run.
+    AddAgent,
     /// One of the other screens; its view is [`Shell::screen`].
     Screen(Screen),
 }
@@ -71,10 +79,32 @@ const STILL_AFTER: Duration = Duration::from_secs(20);
 
 /// Where this device keeps each project's colour.
 const COLOURS: &str = "app.colours";
+const ICONS: &str = "app.icons";
+
+/// Gives each key without one its preferred place, or the next of those used least; whether any was new.
+fn give(kept: &mut BTreeMap<String, usize>, wanted: Vec<(String, usize)>, mut used: Vec<usize>) -> bool {
+    for (key, _) in &wanted {
+        if let Some(&at) = kept.get(key) {
+            let len = used.len();
+            used[at % len] += 1;
+        }
+    }
+    let mut new = false;
+    for (key, from) in wanted {
+        if let btree_map::Entry::Vacant(free) = kept.entry(key) {
+            let at = (0..used.len()).map(|i| (from + i) % used.len()).min_by_key(|&i| used[i]).unwrap_or(from);
+            used[at] += 1;
+            free.insert(at);
+            new = true;
+        }
+    }
+    new
+}
 
 pub struct Shell {
     pub(crate) client: Client,
-    colours: std::collections::BTreeMap<String, usize>,
+    colours: BTreeMap<String, usize>,
+    icons: BTreeMap<String, usize>,
     pub(crate) hosts: Vec<HostSlot>,
     /// What [`Shell::state`] gives before any host is there.
     none: Arc<HostState>,
@@ -114,14 +144,36 @@ pub struct Shell {
     pub(crate) held_lists: Arc<Vec<CliModels>>,
     /// Counts down to the rings standing still while the window is behind another.
     stilling: Option<Task<()>>,
+    /// The projects removed from this device's rail.
+    pub(crate) hidden: Vec<String>,
+    /// What the next new agent starts with beyond its first message.
+    pub(crate) more: More,
+    pub(crate) find: Option<Find>,
+    /// The message box drawn now, and the one last given the focus.
+    pub(crate) box_now: Option<Entity<TextareaState>>,
+    pub(crate) box_focused: Option<Entity<TextareaState>>,
+    /// Why the last send from a box failed, by its draft's key.
+    pub(crate) failed: HashMap<String, String>,
+    /// The command palette while it was last open.
+    pub(crate) palette: Option<Entity<CommandState>>,
+    /// Narrows the list of all projects.
+    pub(crate) filter: Entity<InputState>,
+    _filtered: Subscription,
 }
 
 impl Shell {
     /// `left`: what the window before it had open.
     pub fn new(client: Client, left: Left, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter projects"));
+        let filtered = cx.subscribe(&filter, |_, _, event, cx| {
+            if let InputEvent::Change = event {
+                cx.notify();
+            }
+        });
         let mut shell = Self {
             client: client.clone(),
             colours: client.store().get(COLOURS).unwrap_or_default(),
+            icons: client.store().get(ICONS).unwrap_or_default(),
             hosts: Vec::new(),
             none: Arc::new(HostState::default()),
             nav: Nav::default(),
@@ -155,6 +207,15 @@ impl Shell {
             recording: cx.new(|cx| crate::pages::RecordingPill::new(&client, cx)),
             stilling: None,
             held_lists: Arc::default(),
+            hidden: client.store().get(projects::HIDDEN).unwrap_or_default(),
+            more: More::default(),
+            find: None,
+            box_now: None,
+            box_focused: None,
+            failed: HashMap::new(),
+            palette: None,
+            filter,
+            _filtered: filtered,
         };
         cx.observe_window_bounds(window, |this, window, _| this.bounds = Some(window.window_bounds())).detach();
         cx.observe_window_activation(window, |this, window, cx| {
@@ -183,7 +244,7 @@ impl Shell {
         if shell.hosts.is_empty() {
             shell.look_local(true, window, cx);
         }
-        cx.observe_self(Self::assign_colours).detach();
+        cx.observe_self(Self::assign_looks).detach();
         cx.observe_self(Self::sync_chat).detach();
         crate::pages::follow_updates(&client, cx);
         match left.nav.page {
@@ -303,28 +364,29 @@ impl Shell {
         theme::colour_at(entry.colour).or_else(|| self.colours.get(&entry.key).copied()).unwrap_or_else(|| theme::preferred(&entry.key))
     }
 
-    /// Gives each project that shows a colour one of its own, kept on this device; they repeat only when all are taken.
-    fn assign_colours(&mut self, _: &mut Context<Self>) {
+    pub(crate) fn icon_of(&self, entry: &Entry<'_>) -> IconName {
+        look::icon_at(self.icons.get(&entry.key).copied().unwrap_or_else(|| entry.preferred_icon()))
+    }
+
+    /// Gives each project that shows a colour and an icon of its own, kept on this device; they repeat only when all are
+    /// taken.
+    fn assign_looks(&mut self, _: &mut Context<Self>) {
         let entries = self.entries();
-        let (given, picked): (Vec<_>, Vec<_>) = entries.iter().filter(|e| !e.is_quiet()).partition(|e| theme::colour_at(e.colour).is_some());
-        if picked.iter().all(|e| self.colours.contains_key(&e.key)) {
-            return;
-        }
-        let mut used = [0_usize; theme::COLOURS];
-        for at in given.iter().filter_map(|e| theme::colour_at(e.colour)).chain(picked.iter().filter_map(|e| self.colours.get(&e.key).copied())) {
+        let shown: Vec<&Entry<'_>> = entries.iter().filter(|e| !e.is_quiet()).collect();
+        // A colour the user gave is taken before any is picked.
+        let mut used = vec![0; theme::COLOURS];
+        for at in shown.iter().filter_map(|e| theme::colour_at(e.colour)) {
             used[at % theme::COLOURS] += 1;
         }
-        let keys: Vec<String> = picked.iter().map(|e| e.key.clone()).collect();
+        let colours: Vec<(String, usize)> = shown.iter().filter(|e| theme::colour_at(e.colour).is_none()).map(|e| (e.key.clone(), theme::preferred(&e.key))).collect();
+        let icons: Vec<(String, usize)> = shown.iter().map(|e| (e.key.clone(), e.preferred_icon())).collect();
         drop(entries);
-        for key in keys {
-            if let std::collections::btree_map::Entry::Vacant(free) = self.colours.entry(key) {
-                let from = theme::preferred(free.key());
-                let at = (0..theme::COLOURS).map(|i| (from + i) % theme::COLOURS).min_by_key(|&i| used[i]).unwrap_or(from);
-                used[at] += 1;
-                free.insert(at);
-            }
+        if give(&mut self.colours, colours, used) {
+            self.client.store().set(COLOURS, &self.colours);
         }
-        self.client.store().set(COLOURS, &self.colours);
+        if give(&mut self.icons, icons, vec![0; look::ICONS]) {
+            self.client.store().set(ICONS, &self.icons);
+        }
     }
 
     /// The colour the window takes: the open project's.
@@ -346,7 +408,8 @@ impl Shell {
     /// Opens one of the screens, on the open host, project and run.
     pub(crate) fn open_screen(&mut self, screen: Screen, window: &mut Window, cx: &mut Context<Self>) {
         let host = self.slot().map(|s| s.host.clone());
-        let ctx = Ctx { client: self.client.clone(), host, project: self.nav.project.clone(), run: self.nav.run.clone(), section: self.section.take(), shell: cx.weak_entity() };
+        let agent = self.chat_agent().map(|a| a.id.clone());
+        let ctx = Ctx { client: self.client.clone(), host, project: self.nav.project.clone(), run: self.nav.run.clone(), agent, section: self.section.take(), shell: cx.weak_entity() };
         self.screen = Some(screen.build(ctx, window, cx));
         self.nav.page = Page::Screen(screen);
         self.nav.all_projects = false;
@@ -390,6 +453,7 @@ impl Render for Shell {
         let tone = self.tone();
         let banner = self.render_unreachable(cx);
         let card = if !matches!(self.nav.page, Page::Screen(_)) && (self.hosts.is_empty() || self.local.open) { self.render_first(window, cx) } else { self.render_card(window, cx) };
+        self.focus_new_box(window, cx);
         self.with_shortcuts(v_flex().id("shell"), cx)
             .size_full()
             .bg(rail.bg)

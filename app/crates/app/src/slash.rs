@@ -115,6 +115,7 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
+        self.box_now = Some(input.clone());
         let found = agent.map(|a| self.matches(a, input, cx)).unwrap_or_default();
         self.slash.selected = self.slash.selected.min(found.len().saturating_sub(1));
         let list = (!found.is_empty()).then(|| self.render_commands(&found, input, window, cx));

@@ -38,10 +38,12 @@ enum Do {
     Composer,
     Interrupt,
     Recall,
+    Find,
 }
 
 /// The shortcuts this app has: the host's setting, its default until a host says, and what it does.
-const SHORTCUTS: [(&str, &str, Do); 19] = [
+const SHORTCUTS: [(&str, &str, Do); 20] = [
+    ("app.keys.find", "Mod+F", Do::Find),
     ("app.keys.palette", "Mod+Shift+P", Do::Palette),
     ("app.keys.search", "Mod+K", Do::Palette),
     ("app.keys.settings", "Mod+,", Do::Settings),
@@ -92,12 +94,21 @@ pub fn chord_of(stroke: &Keystroke) -> String {
 impl Shell {
     /// Runs what a keystroke is set to; `false` leaves it to whatever has the focus.
     pub(crate) fn shortcut(&mut self, stroke: &Keystroke, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        // One Esc closes the palette, typed in or not (the kit's first one only clears the text).
+        let chord = chord_of(stroke);
+        if chord == "Escape" && window.has_active_dialog(cx) && self.palette.as_ref().is_some_and(|p| p.read(cx).focus_handle(cx).contains_focused(window, cx)) {
+            window.close_dialog(cx);
+            return true;
+        }
         // A shortcut being recorded, and a dialog, keep their keys.
         let recording = cx.try_global::<Recorder>().and_then(|r| r.0.as_ref()).is_some_and(|f| f.is_focused(window));
         if recording || window.has_active_dialog(cx) {
             return false;
         }
-        let chord = chord_of(stroke);
+        if chord == "Escape" && self.finding(window, cx) {
+            self.close_find(window, cx);
+            return true;
+        }
         let settings = self.state().settings.clone();
         let set = |key: &str, default: &str| settings.get(key).map_or_else(|| default.to_owned(), |s| agent_mesh_client::settings::value(s).as_str().unwrap_or_default().to_owned());
         let in_terminal = window.context_stack().iter().any(|c| c.contains("Terminal"));
@@ -117,6 +128,7 @@ impl Shell {
                 Do::Composer => return self.focus_composer(window, cx),
                 Do::Interrupt => return self.interrupt_key(window, cx),
                 Do::Recall => return self.recall_key(window, cx),
+                Do::Find => return matches!(self.nav.page, Page::Chat | Page::Operator) && self.open_find(window, cx),
             }
             return true;
         }
@@ -213,6 +225,11 @@ impl Shell {
             }
             Go::Operator => self.open_operator(window, cx),
             Go::Screen(screen) => self.open_screen(screen, window, cx),
+            // The way out of a project's shell.
+            Go::Terminal if self.nav.page == Page::Screen(Screen::Shell) => {
+                self.nav.page = if self.nav.run.is_some() { Page::Chat } else { Page::NewLead };
+                cx.notify();
+            }
             Go::Terminal => {
                 self.nav.terminal = !self.nav.terminal;
                 cx.notify();
@@ -221,7 +238,9 @@ impl Shell {
     }
 
     fn nth_project(&mut self, n: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let key = self.entries().iter().filter(|e| !e.is_quiet()).nth(n).map(|e| e.key.clone());
+        let entries = self.entries();
+        let key = self.on_rail(&entries).get(n).map(|e| e.key.clone());
+        drop(entries);
         if let Some(key) = key {
             self.open_project(&key, window, cx);
         }
@@ -246,6 +265,7 @@ impl Shell {
             }))
         });
         search.update(cx, |s, cx| s.focus(window, cx));
+        self.palette = Some(search);
     }
 
     /// The window's shortcuts, on its root element.
@@ -265,7 +285,7 @@ fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, height: Pixels, cx
     let (mut projects, mut leads) = (CommandGroup::new().label("Projects"), CommandGroup::new().label("Leads"));
     let (mut project_goes, mut lead_goes) = (Vec::new(), Vec::new());
     for entry in this.entries() {
-        let (name, glyph, color) = (entry.name.to_owned(), entry.icon(), this.tone_of(&entry).color);
+        let (name, glyph, color) = (entry.name.to_owned(), this.icon_of(&entry), this.tone_of(&entry).color);
         projects = projects.item(CommandItem::new().label(name.clone()).child(move |_, cx| row(parts::tile(20., glyph, color, 0, parts::Badge::None, cx), name.clone())));
         project_goes.push(Go::Project(entry.key.clone()));
         for lead in this.ranked(&entry, &entry.leads) {
@@ -279,8 +299,8 @@ fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, height: Pixels, cx
     let actions = CommandGroup::new().label("Actions").item(action("New lead", IconName::Plus)).item(action("Operator", IconName::Waypoints)).item(action("Terminal", IconName::SquareTerminal));
     // A project's screens need an open project, a run's an open run.
     let open = |s: &Screen| match s {
-        Screen::Lead => this.nav.run.is_some() && this.nav.page == Page::Chat,
-        Screen::ProjectSettings => this.nav.project.is_some(),
+        Screen::Lead | Screen::Agent => this.nav.run.is_some() && this.nav.page == Page::Chat,
+        Screen::ProjectSettings | Screen::Shell => this.nav.project.is_some(),
         _ => true,
     };
     let screens: Vec<Screen> = Screen::ALL.into_iter().filter(open).collect();
