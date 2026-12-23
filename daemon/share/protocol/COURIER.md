@@ -59,9 +59,12 @@ reading-messages`, `sending-messages` and `rules`. You do not plan, review or ju
   with only the prompt file.
 - **After a swap or restart, check before you send.** A model swap, a limit move or a restart resumes you in your own
   conversation with a resume note naming your prompt file, your tab group and any chat already submitted. Reopen your
-  group's tab and check the page's state first (the recipe's submit script answers `already_submitted` on a chat that
-  already has a turn): collect that chat's answer there, submit only your prompt file where nothing is submitted yet,
-  and if the page state is uncertain, `failed` rather than guess or submit something else.
+  group's tab and check the page's state first (the recipe's submit script answers `already_submitted` when the
+  prompt's turn record — written beside the prompt file before Enter was pressed — says it was sent, and on a new
+  chat when the page already has a turn; for a follow-up in an existing chat it knows the same from that record,
+  whatever a reload hid): collect that chat's answer there (the recipe's wait needs our turn holding the prompt's
+  text on the page, never just a higher turn count or the old answer's actions), submit only your prompt file
+  where nothing is submitted yet, and if the page state is uncertain, `failed` rather than guess or submit something else.
 - **Note the chat.** As soon as the prompt is submitted (the recipe's submit step verified the box and sent it), send one info line:
   `mesh send parent --type info --body "SUBMITTED: <the chat's URL> <chat|Deep Research>"`. If the app's limit ends your
   run, a replacement courier reopens that chat from this line and collects the answer there, so send it before you wait.

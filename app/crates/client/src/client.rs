@@ -211,8 +211,10 @@ impl Client {
         self.spawn(async move {
             client.refuse_fixed()?;
             let mut stored = client.0.stored.lock().await;
-            stored.list.retain(|h| h.id != id);
-            stored.save(&client.0.config.hosts_file()).await?;
+            let mut next = stored.clone();
+            next.list.retain(|h| h.id != id);
+            next.save(&client.0.config.hosts_file()).await?;
+            *stored = next;
             client.0.hosts.send_modify(|l| *l = Arc::new(l.iter().filter(|h| h.id() != id).cloned().collect()));
             client.0.store.remove_all(&id);
             Ok(())
@@ -299,7 +301,8 @@ async fn follow_relays(client: std::sync::Weak<Inner>, mut moved: mpsc::Unbounde
         let client = Client(inner);
         let Some(to) = host_port(&m.address) else { continue };
         let mut stored = client.0.stored.lock().await;
-        let Some(host) = stored.list.iter_mut().find(|h| h.id == m.host) else { continue };
+        let mut next = stored.clone();
+        let Some(host) = next.list.iter_mut().find(|h| h.id == m.host) else { continue };
         let At::Paired { route, .. } = &mut host.at else { continue };
         let Some(relay) = &mut route.relay else { continue };
         let before = relay.clone();
@@ -312,9 +315,11 @@ async fn follow_relays(client: std::sync::Weak<Inner>, mut moved: mpsc::Unbounde
             continue;
         }
         let endpoint = host.endpoint();
-        if stored.save(&client.0.config.hosts_file()).await.is_ok()
-            && let (Some(host), Ok(endpoint)) = (client.host(&m.host), endpoint)
-        {
+        if next.save(&client.0.config.hosts_file()).await.is_err() {
+            continue;
+        }
+        *stored = next;
+        if let (Some(host), Ok(endpoint)) = (client.host(&m.host), endpoint) {
             host.api().link.set_endpoint(endpoint);
         }
     }
