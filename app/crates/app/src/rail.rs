@@ -38,7 +38,7 @@ impl Shell {
                     .gap(px(4.))
                     .py(px(8.))
                     .child(
-                        Avatar::new("operator", 56., IconName::Waypoints, rail.fg, rail.bg)
+                        Avatar::new(56., IconName::Waypoints, rail.fg, rail.bg)
                             .badge(status.as_ref().map_or(parts::Badge::None, |s| s.badge))
                             .working(status.as_ref().is_some_and(|s| s.working)),
                     )
@@ -76,9 +76,11 @@ impl Shell {
                             .pt(px(11.))
                             .pb(px(8.))
                             .child(
-                                div().relative().child(parts::tile(52., look::project_icon(e.name), tone.color, e.needs, resting, cx)).when(working, |el| {
-                                    el.child(div().absolute().top(px(-4.)).left(px(-4.)).child(parts::square_spinner(SharedString::from(format!("spin-{}", e.key)), 60., rail.fg)))
-                                }),
+                                // The ring is a circle round the square tile, wide enough to clear its corners, and under its badges.
+                                div()
+                                    .relative()
+                                    .when(working, |el| el.child(div().absolute().top(px(-7.)).left(px(-7.)).child(parts::spinner(66., rail.fg))))
+                                    .child(parts::tile(52., look::project_icon(e.name), tone.color, e.needs, resting, cx)),
                             )
                             .child(caption(name, if on { tone.color } else { rail.muted }, if on { 700. } else { 600. })),
                     )

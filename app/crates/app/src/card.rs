@@ -75,11 +75,11 @@ impl Shell {
         let effort = if agent.observed_effort.is_empty() { &agent.effort } else { &agent.observed_effort };
         let who = look::role_name(agent);
         let avatar = if operator {
-            Avatar::new("head", 60., IconName::Waypoints, rail.fg, rail.bg)
+            Avatar::new(60., IconName::Waypoints, rail.fg, rail.bg)
         } else if is_lead {
-            Avatar::new("head", 60., look::lead_icon(&agent.run_id), tone.color, rail.ink).lead(true)
+            Avatar::new(60., look::lead_icon(&agent.run_id), tone.color, rail.ink).lead(true)
         } else {
-            Avatar::new("head", 60., look::role_icon(agent), rail.agent, tone.color)
+            Avatar::new(60., look::role_icon(agent), rail.agent, tone.color)
         }
         .badge(if operator && status.badge != Badge::Need { Badge::None } else { status.badge })
         .working(status.working);

@@ -178,7 +178,7 @@ impl Shell {
                             .pl(px(13.))
                             .pr(px(8.))
                             .child(
-                                Avatar::new(SharedString::from(format!("av-{run}")), 50., look::lead_icon(&run), tone.color, rail.ink)
+                                Avatar::new(50., look::lead_icon(&run), tone.color, rail.ink)
                                     .lead(true)
                                     .badge(badge)
                                     .working(status.as_ref().is_some_and(|s| s.working)),
@@ -209,7 +209,7 @@ impl Shell {
                     .gap(px(11.))
                     .py(px(5.))
                     .px(px(8.))
-                    .child(Avatar::new(SharedString::from(format!("av-{}", agent.id)), 36., look::role_icon(agent), rail.agent, tone.color).badge(status.badge).working(status.working))
+                    .child(Avatar::new(36., look::role_icon(agent), rail.agent, tone.color).badge(status.badge).working(status.working))
                     .child(v_flex().flex_1().min_w_0().items_start().child(line(name.clone(), 14.5, 650., rail.fg)).child(line(now, 13.5, 450., rail.muted))),
             )
             .into_any_element()

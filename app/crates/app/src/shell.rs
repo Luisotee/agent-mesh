@@ -3,6 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+use std::time::Duration;
 
 use agent_mesh_client::lists::Lead;
 use agent_mesh_client::prompts::{Answers, Form};
@@ -18,6 +19,7 @@ use crate::events::Target;
 use crate::first::Local;
 use crate::look::{self, Entry};
 use crate::pages::{Ctx, Screen};
+use crate::parts;
 use crate::picker::Picker;
 use crate::rewind::Suggestion;
 use crate::slash::Slash;
@@ -60,6 +62,11 @@ pub struct HostSlot {
     _watch: Task<()>,
 }
 
+/// The least time between two pictures of a host.
+const REDRAW: Duration = Duration::from_millis(100);
+/// How long the window is behind another before its rings stand still.
+const STILL_AFTER: Duration = Duration::from_secs(20);
+
 /// Where this device keeps each project's colour.
 const COLOURS: &str = "app.colours";
 
@@ -97,6 +104,8 @@ pub struct Shell {
     pub(crate) screen: Option<AnyView>,
     /// The running recording's place in the title bar.
     pub(crate) recording: Entity<crate::pages::RecordingPill>,
+    /// Counts down to the rings standing still while the window is behind another.
+    stilling: Option<Task<()>>,
 }
 
 impl Shell {
@@ -133,7 +142,20 @@ impl Shell {
             suggestion: Suggestion::default(),
             screen: None,
             recording: cx.new(|cx| crate::pages::RecordingPill::new(&client, cx)),
+            stilling: None,
         };
+        cx.observe_window_activation(window, |this, window, cx| {
+            if window.is_window_active() {
+                this.stilling = None;
+                parts::set_still(false, cx);
+            } else {
+                this.stilling = Some(cx.spawn(async move |_, cx| {
+                    cx.background_executor().timer(STILL_AFTER).await;
+                    cx.update(|cx| parts::set_still(true, cx));
+                }));
+            }
+        })
+        .detach();
         let mut hosts = client.watch_hosts();
         cx.spawn(async move |this, cx| {
             loop {
@@ -174,6 +196,8 @@ impl Shell {
                     if this.update(cx, |this, cx| this.set_state(&id, next, cx)).is_err() {
                         break;
                     }
+                    // A busy host publishes thirty times a second; the window draws the newest picture ten times at most.
+                    cx.background_executor().timer(REDRAW).await;
                 }
             });
             self.hosts.push(HostSlot { host: host.clone(), state: host.state(), _watch: watch });

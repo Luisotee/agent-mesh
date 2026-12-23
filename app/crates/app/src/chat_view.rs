@@ -189,7 +189,7 @@ impl Shell {
             .items_start()
             .gap(px(13.))
             .py(px(9.))
-            .child(Avatar::new(SharedString::from(format!("say-{id}")), 32., icon, fill, ink).lead(lead))
+            .child(Avatar::new(32., icon, fill, ink).lead(lead))
             .child(
                 v_flex()
                     .flex_1()
