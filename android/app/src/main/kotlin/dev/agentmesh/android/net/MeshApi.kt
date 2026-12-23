@@ -85,6 +85,7 @@ import dev.agentmesh.gen.agentmesh.v1.RemoveBacklogItemRequest
 import dev.agentmesh.gen.agentmesh.v1.RemovePluginRequest
 import dev.agentmesh.gen.agentmesh.v1.RenameRunRequest
 import dev.agentmesh.gen.agentmesh.v1.RequestBacklogStartRequest
+import dev.agentmesh.gen.agentmesh.v1.HandOverRunRequest
 import dev.agentmesh.gen.agentmesh.v1.ResumeAgentRequest
 import dev.agentmesh.gen.agentmesh.v1.RetireAgentRequest
 import dev.agentmesh.gen.agentmesh.v1.Run
@@ -201,7 +202,7 @@ val UI_ACTIONS = listOf(
     "startRun", "spawnAgent", "startSetup", "listProjects", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
     "listPrompts", "withdrawPrompt", "sendPromptAnyway", "interruptAgent", "openShell", "listShells", "closeShell",
     "listAccounts", "addAccount", "updateAccount", "removeAccount", "loginAccount", "setAccountKey",
-    "setMode", "listBacklog", "removeBacklogItem", "requestBacklogStart", "listPlugins", "installPlugin", "removePlugin", "resumeAgent",
+    "setMode", "listBacklog", "removeBacklogItem", "requestBacklogStart", "listPlugins", "installPlugin", "removePlugin", "resumeAgent", "handOverRun",
     "listKnowledge", "setKnowledgeHost", "setKnowledgeHostOwner", "deleteKnowledgeHost", "setKnowledgeNote", "deleteKnowledgeNote", "listSecrets", "setSecret", "deleteSecret", "setSecretPolicy", "decideSecretUse", "revokeSecretGrant", "listConnectors", "connectConnector", "finishConnector", "disconnectConnector", "renameConnectorAccount", "setConnectorAccess", "listConnectorRequests", "decideConnectorRequest", "getGuidance", "guidanceLog", "setGuidance", "revertGuidance",
 )
 
@@ -561,6 +562,12 @@ interface MeshApi {
 
     /** Brings an exited, retired or archived agent back as it was (its worktree is made again from its branch when it was archived). */
     suspend fun resumeAgent(agent: String) {}
+
+    /**
+     * Changes who leads a run: hands it [to] another lead, gives it [back] to its own, or answers the take-over it waits on
+     * ([decision]: `accept` or `decline`). Returns what the host says about it.
+     */
+    suspend fun handOverRun(runId: String, to: String = "", back: Boolean = false, decision: String = ""): List<String> = emptyList()
 
     /** Opens a run with a title (a device may start one; its lead is spawned into it next). */
     suspend fun startRun(title: String): Run
@@ -1021,6 +1028,9 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     override suspend fun deleteSecret(name: String) {
         service.deleteSecret(DeleteSecretRequest.newBuilder().setMeta(newMeta()).setName(name).build()).ok()
     }
+
+    override suspend fun handOverRun(runId: String, to: String, back: Boolean, decision: String): List<String> =
+        service.handOverRun(HandOverRunRequest.newBuilder().setMeta(newMeta()).setRunId(runId).setTo(to).setBack(back).setDecision(decision).build()).ok().notesList
 
     override suspend fun resumeAgent(agent: String) {
         service.resumeAgent(ResumeAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).build()).ok()

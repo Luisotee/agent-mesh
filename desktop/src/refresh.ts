@@ -265,9 +265,10 @@ export function hostRefresher(
           waitingTouches++
           schedule()
           return
-        // A retire can re-parent the run's agents (daemon/internal/daemon/handover.go, a lead switched CLI), and no
-        // event carries a parent: the list is read again, not only what waits.
+        // A retire can re-parent the run's agents (daemon/internal/daemon/handover.go, a lead switched CLI), as another
+        // lead taking the run does (runlead.go), and no event carries a parent: the list is read again, not only what waits.
         case 'agentRetired':
+        case 'runLeadChanged':
           agentTouches++
           waitingTouches++
           schedule()

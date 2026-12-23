@@ -34,8 +34,10 @@ export interface WorkerRow {
 export interface LeadRow {
   hostId: string
   run: Run
-  /** The run's lead; none for a run that has no agent yet. */
+  /** The run's own lead; none for a run that has no agent yet. */
   lead?: Agent
+  /** Another run's lead that leads this one (`Run.lead_id`). */
+  ledBy?: Agent
   helpers: Agent[]
   workers: WorkerRow[]
   /** The run's ended agents (exited, retired) the sidebar keeps out of its tree: one quiet "N ended" fold at its end. Empty unless asked for (`leadRows`' `hideEnded`). */
@@ -105,7 +107,7 @@ export const sameWorker = (a: WorkerRow, b: WorkerRow): boolean => a.agent === b
 
 /** Whether two builds of a run's row are the same to draw: `buildProjects` makes every row anew, but the agents and the run in it are the store's own records, unchanged unless an event changed them. */
 export const sameLead = (a: LeadRow, b: LeadRow): boolean =>
-  a === b || (a.hostId === b.hostId && a.run === b.run && a.lead === b.lead && sameList(a.ended, b.ended) && a.needs === b.needs && a.last === b.last && a.created === b.created && a.earlier === b.earlier && sameList(a.helpers, b.helpers) && sameList(a.workers, b.workers, sameWorker))
+  a === b || (a.hostId === b.hostId && a.run === b.run && a.lead === b.lead && a.ledBy === b.ledBy && sameList(a.ended, b.ended) && a.needs === b.needs && a.last === b.last && a.created === b.created && a.earlier === b.earlier && sameList(a.helpers, b.helpers) && sameList(a.workers, b.workers, sameWorker))
 
 /** The same for a project's. */
 export const sameProject = (a: ProjectRow, b: ProjectRow): boolean =>
@@ -169,13 +171,13 @@ const flatten = (rows: WorkerRow[]): Agent[] => rows.flatMap((w) => [w.agent, ..
 /** Every agent of a lead row: the lead, its workers and their helpers. */
 export const leadAgents = (r: LeadRow): Agent[] => [...(r.lead ? [r.lead] : []), ...r.helpers, ...flatten(r.workers), ...r.ended]
 
-/** Nothing in the run has a process or a reopen on its way (every agent exited or retired): the host will delete it. */
-export const rowEnded = (r: LeadRow): boolean => !leadAgents(r).some((a) => alive(a) || !!a.pendingReopen)
+/** Nothing in the run has a process or a reopen on its way (every agent exited or retired, and no other run's lead leads it): the host will delete it. */
+export const rowEnded = (r: LeadRow): boolean => ![...leadAgents(r), ...(r.ledBy ? [r.ledBy] : [])].some((a) => alive(a) || !!a.pendingReopen)
 
 /** The workers of a lead row, at any depth. */
 export const allWorkers = (rows: WorkerRow[]): WorkerRow[] => rows.flatMap((w) => [w, ...allWorkers(w.workers)])
 
-/** The runs of one host as lead rows (archived agents left out, their children lifted; a run whose every agent is archived left out). `hideEnded` also drops retired agents (and a run of nothing else) from the rows. */
+/** The runs of one host as lead rows (archived agents left out, their children lifted; a run whose every agent is archived left out). `hideEnded` also drops retired agents from the rows. */
 export function leadRows(h: SidebarHost, o: { hideEnded?: boolean } = {}): LeadRow[] {
   const out: LeadRow[] = []
   // An ended agent stays in the tree only while the UI flags it as needing attention: something waits on the user from it, or
@@ -190,21 +192,18 @@ export function leadRows(h: SidebarHost, o: { hideEnded?: boolean } = {}): LeadR
     const rest = roots.filter((_, i) => i !== leadAt)
     const leadRepo = lead?.agent.repo ?? ''
     const parts = split([...(lead?.children ?? []), ...rest], leadRepo, shown, o.hideEnded ? (a) => retired(a) && !h.waiting.has(a.id) : () => false, h.agents)
-    const row: LeadRow = { hostId: h.hostId, run: t.run, lead: lead?.agent, helpers: parts.helpers, workers: parts.workers, ended: parts.ended, needs: 0, last: 0, created: 0, earlier: false }
+    const row: LeadRow = { hostId: h.hostId, run: t.run, lead: lead?.agent, ledBy: t.run.leadId ? h.agents[t.run.leadId] : undefined, helpers: parts.helpers, workers: parts.workers, ended: parts.ended, needs: 0, last: 0, created: 0, earlier: false }
     const all = leadAgents(row)
-    // An open run of nothing but retired agents is out of the sidebar: resumable from the palette, not a row to scroll past. A stopped run stays under Earlier (stopping retires its agents): that row is where it is deleted.
-    if (o.hideEnded && t.run.status !== RunStatus.CLOSED && roots.length > 0 && roots.every((n) => allRetired(n, h.waiting))) continue
     row.needs = all.filter((a) => h.waiting.has(a.id)).length
     row.last = Math.max(ms(t.run.createdAt), ...all.map(activity))
     row.created = ms(t.run.createdAt)
-    row.earlier = t.run.status === RunStatus.CLOSED || (all.length > 0 && !all.some(alive))
+    // An open run of nothing but retired agents waits under Earlier too: its lead is brought back, or the run handed on, from its row.
+    row.earlier = t.run.status === RunStatus.CLOSED || (all.length > 0 && !all.some(alive) && !(row.ledBy && alive(row.ledBy)))
     out.push(row)
   }
   // Newest run first, and it stays where it is: a state change moves nothing (what waits on the user glows instead).
   return out.sort((a, b) => b.created - a.created || a.run.id.localeCompare(b.run.id))
 }
-
-const allRetired = (n: TreeNode, waiting: ReadonlySet<string>): boolean => retired(n.agent) && !waiting.has(n.agent.id) && n.children.every((c) => allRetired(c, waiting))
 
 /**
  * The sidebar's projects across every host: a project is a repo some run is led from or works in, plus the ones the

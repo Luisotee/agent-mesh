@@ -44,7 +44,7 @@ data class WorkerRow(val agent: Agent, val helpers: List<Agent>, val workers: Li
 data class LeadRow(
     val hostId: String,
     val run: Run,
-    /** The run's lead; none for a run that has no agent yet. */
+    /** The run's own lead; none for a run that has no agent yet. */
     val lead: Agent?,
     val helpers: List<Agent>,
     val workers: List<WorkerRow>,
@@ -66,7 +66,15 @@ data class LeadRow(
     val merged: Int = 0,
     /** Agents failed, lost, limited or in error, for a lead card's counts. */
     val trouble: Int = 0,
+    /** Another run's lead that leads this one (`Run.lead_id`). */
+    val ledBy: Agent? = null,
+    /** The agents its leader has in other runs: an idle leader waits on them too. */
+    val elsewhere: List<Agent> = emptyList(),
 ) {
+    /** Who leads the run now. */
+    val leader: Agent? get() = ledBy ?: lead
+    /** An open run nobody leads: its lead was retired, stopped or crashed, and isn't on its way back. */
+    val withoutLead: Boolean get() = run.status == RunStatus.RUN_STATUS_OPEN && leader?.let { !alive(it) && !it.hasPendingReopen() } == true
     val title: String get() = run.title.ifEmpty { lead?.name ?: run.id }
 }
 
@@ -131,16 +139,20 @@ private fun retired(a: Agent) = a.state == AgentState.AGENT_STATE_RETIRED
 /** A run's lead: a root that is not a plain agent (a plain agent is the user's own conversation, with no run to lead). */
 fun isLead(a: Agent) = a.role == AgentRole.AGENT_ROLE_ROOT && !a.plain
 
-/** A run's lead among the agents of one run: a root that is not retired when there is one, else the oldest root (after a lead
- *  switch the predecessor stays in the run, retired, and the successor leads). */
-fun leadOf(agents: Collection<Agent>): Agent? {
-    var lead: Agent? = null
-    for (a in agents) {
-        if (a.role != AgentRole.AGENT_ROLE_ROOT) continue
-        val retired = a.state == AgentState.AGENT_STATE_RETIRED
-        if (lead == null || (lead.state == AgentState.AGENT_STATE_RETIRED && !retired)) lead = a
-    }
-    return lead
+/** A run's own lead among the agents of the run: a root that is not retired when there is one, else the newest root (the last to lead it). Who leads the run now is [leaderOf]. */
+fun leadOf(agents: Collection<Agent>): Agent? = agents.filter { it.role == AgentRole.AGENT_ROLE_ROOT }.minWithOrNull(AgentOrder)
+
+/** The agent that leads a run now: another run's lead when the run was handed to it (`Run.lead_id`), else the run's own. */
+fun leaderOf(run: Run, agents: Map<String, Agent>): Agent? = if (run.leadId.isNotEmpty()) agents[run.leadId] else leadOf(agents.values.filter { it.runId == run.id })
+
+/** The leads a run can be handed to: the live ones of this host's open runs, by name (the desktop's `leadChoices`). */
+fun leadChoices(runs: Map<String, Run>, agents: Map<String, Agent>, runId: String): List<Agent> {
+    val run = runs[runId] ?: return emptyList()
+    val now = leaderOf(run, agents)
+    return agents.values.filter { a ->
+        val own = runs[a.runId]
+        isLead(a) && alive(a) && a.id != now?.id && own != null && own.id != runId && own.status == RunStatus.RUN_STATUS_OPEN && !own.setup && own.leadId.isEmpty()
+    }.sortedBy { it.name }
 }
 private fun helper(a: Agent) = a.role == AgentRole.AGENT_ROLE_REVIEWER || a.role == AgentRole.AGENT_ROLE_ASKER || a.role == AgentRole.AGENT_ROLE_RESEARCHER
 private fun activity(a: Agent) = maxOf(a.createdMillis, if (a.hasLastActivity()) a.lastActivity.toMillis() else 0L)
@@ -182,7 +194,7 @@ private fun flat(rows: List<WorkerRow>): List<Agent> = rows.flatMap { listOf(it.
 fun LeadRow.agents(): List<Agent> = listOfNotNull(lead) + helpers + flat(workers) + ended
 
 /** How many agents of this run its lead waits on ([workersBusy]); 0 for a run with no lead. */
-fun LeadRow.workersBusy(waits: Map<String, AgentWait>): Int = lead?.let { workersBusy(it, agents(), waits) } ?: 0
+fun LeadRow.workersBusy(waits: Map<String, AgentWait>): Int = leader?.let { workersBusy(it, agents() + elsewhere, waits) } ?: 0
 
 /** The workers of a lead row, at any depth. */
 fun allWorkers(rows: List<WorkerRow>): List<WorkerRow> = rows.flatMap { listOf(it) + allWorkers(it.workers) }
@@ -191,8 +203,8 @@ fun allWorkers(rows: List<WorkerRow>): List<WorkerRow> = rows.flatMap { listOf(i
  * The runs of one host as lead rows (archived agents left out, their children lifted; a run whose every agent is archived
  * left out). With [hideEnded], an ended agent stays in the tree only while it needs attention (something waits on the
  * user from it, or it exited by failing: a crash, a lost terminal); one stopped or retired on purpose, or that finished,
- * folds into [LeadRow.ended]. A retired agent is not listed at all, and an open run of nothing else is left out (a stopped run
- * stays under Earlier: stopping retires its agents, and that row is where it is deleted).
+ * folds into [LeadRow.ended]. A retired agent is not listed at all; a run of nothing else waits under Earlier, where it is
+ * deleted, or its lead brought back.
  */
 fun leadRows(h: SidebarHost, hideEnded: Boolean = false): List<LeadRow> {
     val out = ArrayList<LeadRow>()
@@ -202,30 +214,31 @@ fun leadRows(h: SidebarHost, hideEnded: Boolean = false): List<LeadRow> {
         if (t.roots.isNotEmpty() && roots.isEmpty()) continue
         // The lead is the run's root agent; any other top-level agent (its parent unknown) shows as one of its workers.
         val leadAt = roots.indexOfFirst { it.agent.role == AgentRole.AGENT_ROLE_ROOT }.coerceAtLeast(0)
-        if (hideEnded && t.run.status != RunStatus.RUN_STATUS_CLOSED && roots.isNotEmpty() && roots.all { allRetired(it, h.waiting) }) continue
         val lead = roots.getOrNull(leadAt)
         val rest = roots.filterIndexed { i, _ -> i != leadAt }
         val parts = split(lead?.children.orEmpty() + rest, lead?.agent?.repo.orEmpty(), shown, if (hideEnded) { a -> retired(a) && a.id !in h.waiting } else { _ -> false }, h.agents)
         val base = LeadRow(h.hostId, t.run, lead?.agent, parts.helpers, parts.workers, parts.ended, emptySet(), 0, 0, 0, false)
         val all = base.agents()
+        val ledBy = if (t.run.leadId.isEmpty()) null else h.agents[t.run.leadId]
+        val leader = ledBy ?: lead?.agent
         out.add(
             base.copy(
                 waiting = all.filter { it.id in h.waiting }.mapTo(LinkedHashSet()) { it.id },
                 needs = all.count { it.id in h.waiting },
                 last = maxOf(t.run.createdMs(), all.maxOfOrNull(::activity) ?: 0L),
                 created = t.run.createdMs(),
-                earlier = t.run.status == RunStatus.RUN_STATUS_CLOSED || (all.isNotEmpty() && all.none(::alive)),
+                earlier = t.run.status == RunStatus.RUN_STATUS_CLOSED || (all.isNotEmpty() && all.none(::alive) && ledBy?.let(::alive) != true),
                 working = all.count { it.state == AgentState.AGENT_STATE_WORKING || it.state == AgentState.AGENT_STATE_STARTING },
                 merged = all.sumOf { a -> h.pullRequests[a.id]?.pullRequestsList?.count { it.state == "merged" } ?: 0 },
                 trouble = all.count(::inTrouble),
+                ledBy = ledBy,
+                elsewhere = if (leader == null) emptyList() else h.agents.values.filter { it.parentId == leader.id && it.runId != t.run.id },
             ),
         )
     }
     // Newest run first, and it stays where it is: a state change moves nothing (what waits on the user glows instead).
     return out.sortedWith(compareByDescending<LeadRow> { it.created }.thenBy { it.run.id })
 }
-
-private fun allRetired(n: TreeNode, waiting: Set<String>): Boolean = retired(n.agent) && n.agent.id !in waiting && n.children.all { allRetired(it, waiting) }
 
 /** The run [agentId] belongs to as a lead row (its lead, workers and folded helpers), for the agent screen's strip; null when it is in none. */
 fun leadRowOf(h: SidebarHost, agentId: String): LeadRow? = leadRows(h).firstOrNull { r -> r.agents().any { it.id == agentId } }

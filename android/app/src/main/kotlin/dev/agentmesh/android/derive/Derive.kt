@@ -29,11 +29,11 @@ class RunTree(
 )
 
 /** Roots first (the run's lead), then the rest in start order. A root that is not retired comes before a retired one: after
- *  a lead switch the predecessor stays in the run, retired, and the successor leads. */
-private val AgentOrder = Comparator<Agent> { a, b ->
+ *  a lead switch the predecessor stays in the run, retired, and the successor leads; of retired ones the last to lead comes first. */
+internal val AgentOrder = Comparator<Agent> { a, b ->
     val lead = rank(a).compareTo(rank(b))
     if (lead != 0) lead else {
-        val t = a.createdMillis.compareTo(b.createdMillis)
+        val t = if (rank(a) == 1) b.createdMillis.compareTo(a.createdMillis) else a.createdMillis.compareTo(b.createdMillis)
         if (t != 0) t else a.name.compareTo(b.name)
     }
 }
@@ -149,7 +149,8 @@ fun holdsOnItsOwn(w: AgentWait?): Boolean =
 fun workersBusy(lead: Agent, agents: Collection<Agent>, waits: Map<String, AgentWait>): Int {
     if (lead.role != AgentRole.AGENT_ROLE_ROOT || lead.plain || lead.state != AgentState.AGENT_STATE_IDLE) return 0
     return agents.count { a ->
-        a.id != lead.id && a.runId == lead.runId &&
+        // The agents of another run it leads have it as their parent.
+        a.id != lead.id && (a.runId == lead.runId || a.parentId == lead.id) &&
             (a.state == AgentState.AGENT_STATE_WORKING || a.state == AgentState.AGENT_STATE_STARTING || (a.state == AgentState.AGENT_STATE_IDLE && holdsOnItsOwn(waits[a.id])))
     }
 }
@@ -210,15 +211,16 @@ fun statusSentence(a: Agent, wait: AgentWait? = null, workers: Int = 0): String 
 /** The last folder of a repository path. */
 fun repoName(repo: String): String = repo.trimEnd('/', '\\').substringAfterLast('/').substringAfterLast('\\').ifEmpty { repo }
 
-enum class WaitingKind { Plan, Question, Input, Pr }
+enum class WaitingKind { Plan, Question, Input, Pr, Lead }
 
 /**
  * Something that waits on the user: [agent] wrote the plan or asked the question ([message]), or is stopped at a
- * prompt in its terminal (no message), or owns a pull request the user merges ([prUrl], [detail] "#12"; no message).
+ * prompt in its terminal (no message), or owns a pull request the user merges ([prUrl], [detail] "#12"; no message), or leads
+ * the run another lead asks to take over ([Run.getLeadRequest]).
  */
 data class Waiting(val kind: WaitingKind, val agent: Agent, val run: Run?, val message: Message?, val prUrl: String = "", val detail: String = "") {
     /** What tells this row from the agent's other rows of the same kind: its message, its pull request, else the agent (a list key). */
-    val key: String get() = message?.id ?: prUrl.ifEmpty { agent.id }
+    val key: String get() = message?.id ?: prUrl.ifEmpty { if (kind == WaitingKind.Lead) run?.id ?: agent.id else agent.id }
 }
 
 /** Where a row of the waiting list opens: a pull request in its owner's Details (where the pull requests are), a prompt in the terminal, the rest in the messages. */
@@ -279,6 +281,7 @@ fun waitingFrom(list: List<dev.agentmesh.gen.agentmesh.v1.Waiting>, runs: Map<St
         dev.agentmesh.gen.agentmesh.v1.WaitingKind.WAITING_KIND_QUESTION -> WaitingKind.Question
         dev.agentmesh.gen.agentmesh.v1.WaitingKind.WAITING_KIND_INPUT -> WaitingKind.Input
         dev.agentmesh.gen.agentmesh.v1.WaitingKind.WAITING_KIND_PR -> WaitingKind.Pr
+        dev.agentmesh.gen.agentmesh.v1.WaitingKind.WAITING_KIND_HAND_OVER -> WaitingKind.Lead
         else -> return@mapNotNull null
     }
     Waiting(kind, agent, runs[w.runId.ifEmpty { agent.runId }], if (w.hasMessage()) w.message else null, w.prUrl, w.detail)

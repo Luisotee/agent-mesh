@@ -102,7 +102,7 @@ fun dockTiles(runs: Map<String, Run>, agents: Map<String, Agent>, messages: Map<
         if (from.isNotEmpty() && (m.type == MessageType.MESSAGE_TYPE_DONE || m.type == MessageType.MESSAGE_TYPE_FAILED)) reports[from] = m
     }
     val ask = HashMap<String, Waiting>()
-    for (w in asks) if (w.kind != WaitingKind.Pr) ask.putIfAbsent(w.agent.id, w)
+    for (w in asks) if (w.kind != WaitingKind.Pr && w.kind != WaitingKind.Lead) ask.putIfAbsent(w.agent.id, w)
     val leadRepo = HashMap<String, String>()
     for (a in agents.values) if (isLead(a)) leadRepo.putIfAbsent(a.runId, a.repo)
     val tiles = agents.values.mapNotNull { a ->

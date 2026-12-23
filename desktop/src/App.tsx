@@ -7,6 +7,7 @@ import { AppContext, useApp, useAppState, useHostState, useSelectedHost } from '
 import { createAppModel, type HostRuntime } from '@/model'
 import type { DesktopApi, OpenedLink } from '../shared/api'
 import { AgentPanel, SendMessageDialog } from '@/components/agent-panel'
+import { HandOverDialog } from '@/components/hand-over'
 import { ConnectionBanner } from '@/components/connection-banner'
 import { UpdateBanner } from '@/components/update-banner'
 import { CommandPalette } from '@/components/command-palette'
@@ -121,6 +122,7 @@ function Shell({ opened, linkChecked, onOpenedDone }: { opened?: OpenedLink; lin
           <GroupGuidanceDialog />
           <ShellCloseDialog />
           <SendMessageDialog />
+          <HandOverDialog />
         </>
       )}
       {/* A pairing link the operating system opened the app with: the add-a-host form, filled in. */}

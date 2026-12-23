@@ -263,6 +263,10 @@ function applyEvent(s: HostState, e: Event): HostState {
       const r = s.runs[e.runId]
       return r ? { ...next, runs: { ...s.runs, [r.id]: { ...r, title: p.value.title } } } : next
     }
+    // Another lead took the run, gave it back, or asks to (`mesh hand-over`); its agents' new parent comes with the next list (refresh.ts).
+    case 'runLeadChanged':
+      if (p.value.run) return { ...next, runs: { ...s.runs, [p.value.run.id]: p.value.run } }
+      return next
     // The lead's headline for the user (`mesh headline`): the sidebar's lead row shows it, and the overview reads it again.
     case 'runHeadlineChanged': {
       const r = s.runs[e.runId]

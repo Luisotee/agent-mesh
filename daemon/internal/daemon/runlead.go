@@ -461,6 +461,16 @@ func (d *Daemon) moveLeadTx(tx *store.Tx, run *v1.Run, from, to *v1.Agent, by, w
 	return d.tellMoveTx(tx, run, from, to, by, why, open, lost)
 }
 
+// usersChoice is the reason recorded for a move the user made without giving one.
+const usersChoice = "the user's choice"
+
+func askedBy(by, why string) string {
+	if why == usersChoice {
+		return "asked by the user"
+	}
+	return "asked by " + by + ": " + why
+}
+
 // tellMoveTx tells the new lead what it has now, the run's live agents who their parent is, and a live old lead that it is
 // done. The user is told by the caller, once the write has landed.
 func (d *Daemon) tellMoveTx(tx *store.Tx, run *v1.Run, from, to *v1.Agent, by, why string, open []*v1.Message, lost []string) error {
@@ -475,7 +485,7 @@ func (d *Daemon) tellMoveTx(tx *store.Tx, run *v1.Run, from, to *v1.Agent, by, w
 		return err
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s You lead %s now, in place of %s, asked by %s: %s\n", handOverTag, runLabel(run), from.Name, by, why)
+	fmt.Fprintf(&b, "%s You lead %s now, in place of %s, %s.\n", handOverTag, runLabel(run), from.Name, strings.TrimSuffix(askedBy(by, why), "."))
 	if to.RunId != run.Id {
 		fmt.Fprintf(&b, "Its agents stay in it and answer to you. Read `mesh brief --run-id %s` and its notes, %s, then carry on. "+
 			"Name the run (`--run-id %s`) or the agent's id in a command about it; `mesh hand-over --run-id %s --back --why \"…\"` gives it back.\n",
@@ -509,8 +519,8 @@ func (d *Daemon) tellMoveTx(tx *store.Tx, run *v1.Run, from, to *v1.Agent, by, w
 	if from.RunId == run.Id {
 		end = "You lead nothing now: say so to the user if they are with you, and end your turn; you are retired when idle."
 	}
-	return ring(tellMsgTx(tx, from, fmt.Sprintf("%s %s leads %s now, asked by %s: %s. Its agents and your unread mail about it went there. %s",
-		handOverTag, to.Name, runLabel(run), by, strings.TrimSuffix(why, "."), end), true))
+	return ring(tellMsgTx(tx, from, fmt.Sprintf("%s %s leads %s now, %s. Its agents and your unread mail about it went there. %s",
+		handOverTag, to.Name, runLabel(run), strings.TrimSuffix(askedBy(by, why), "."), end), true))
 }
 
 // tellUserMove tells the user a run changed lead; its row in the apps gives it back.
@@ -518,7 +528,7 @@ func (d *Daemon) tellUserMove(ctx context.Context, run *v1.Run, from, to *v1.Age
 	if d.push == nil {
 		return
 	}
-	body := fmt.Sprintf("In place of %s, asked by %s: %s", from.Name, by, why)
+	body := fmt.Sprintf("In place of %s, %s", from.Name, askedBy(by, why))
 	if to.RunId != run.Id {
 		body += " (undo: Give back, in the run's menu)"
 	}
@@ -596,7 +606,7 @@ func (d *Daemon) HandOverRun(ctx context.Context, req *connect.Request[v1.HandOv
 		return nil, err
 	}
 	if why == "" {
-		why = "the user's choice"
+		why = usersChoice
 	}
 	c := leadChange{run: run.Id, why: why, by: "the user", meta: m.Meta}
 	if agent {

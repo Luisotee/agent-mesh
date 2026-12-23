@@ -95,9 +95,9 @@ export function dockTiles(hosts: HostView[], ws: Pick<WorkspaceState, 'newTiles'
     const leadRepo = new Map<string, string>()
     for (const a of Object.values(h.agents)) if (isLead(a) && !leadRepo.has(a.runId)) leadRepo.set(a.runId, a.repo)
     const waiting = new Set((h.waitingAll ?? []).map((w) => w.agentId))
-    // What waits on the user, per agent: a plan, a question or a tool prompt (a pull request to merge is no stage).
+    // What waits on the user, per agent: a plan, a question or a tool prompt (a pull request to merge, or a run to lead, is no stage).
     const asks = new Map<string, WaitingRow>()
-    for (const w of h.waitingAll ?? []) if (w.forUser && w.kind !== WaitingKind.PR && !asks.has(w.agentId)) asks.set(w.agentId, w)
+    for (const w of h.waitingAll ?? []) if (w.forUser && w.kind !== WaitingKind.PR && w.kind !== WaitingKind.HAND_OVER && !asks.has(w.agentId)) asks.set(w.agentId, w)
     for (const a of Object.values(h.agents)) {
       const run = h.runs[a.runId]
       if (!alive(a) || (run && run.status === RunStatus.CLOSED)) continue

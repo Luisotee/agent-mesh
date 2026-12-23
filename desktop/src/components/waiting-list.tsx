@@ -1,7 +1,7 @@
 import { Code, ConnectError } from '@connectrpc/connect'
-import { CircleAlert, ClipboardList, GitPullRequest, MessageCircleQuestion, ShieldQuestion } from 'lucide-react'
+import { CircleAlert, ClipboardList, Crown, GitPullRequest, MessageCircleQuestion, ShieldQuestion } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { decidePermission } from '@/actions'
+import { decidePermission, handOverRun } from '@/actions'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useApp, useHostState } from '@/context'
@@ -14,6 +14,7 @@ const LABEL: Record<Waiting['kind'], string> = {
   question: 'asked a question',
   input: 'needs you in its terminal',
   pr: 'has a pull request to merge',
+  lead: 'asks to lead a run',
 }
 
 const ICON = {
@@ -21,6 +22,7 @@ const ICON = {
   question: <MessageCircleQuestion className="size-4 text-state-needs" />,
   input: <CircleAlert className="size-4 text-state-needs" />,
   pr: <GitPullRequest className="size-4 text-primary" />,
+  lead: <Crown className="size-4 text-state-needs" />,
 }
 
 /**
@@ -53,21 +55,25 @@ export function WaitingList({ host, label }: { host: HostRuntime; label?: string
           </li>
         ))}
         {items.map((w) => (
-          <li key={`${w.kind}:${w.message?.id ?? w.pr?.url ?? w.agent.id}`}>
-            <button
-              type="button"
-              onClick={() => jumpTo(app, host.info.id, waitingTarget(w))}
-              className="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent"
-            >
-              <span className="mt-0.5">{ICON[w.kind]}</span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate">
-                  <span className="font-medium">{w.agent.name}</span> {LABEL[w.kind]}
+          <li key={`${w.kind}:${w.message?.id ?? w.pr?.url ?? `${w.agent.id}/${w.run?.id}`}`}>
+            {w.kind === 'lead' ? (
+              <LeadRow host={host} ask={w} />
+            ) : (
+              <button
+                type="button"
+                onClick={() => jumpTo(app, host.info.id, waitingTarget(w))}
+                className="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent"
+              >
+                <span className="mt-0.5">{ICON[w.kind]}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">
+                    <span className="font-medium">{w.agent.name}</span> {LABEL[w.kind]}
+                  </span>
+                  {w.pr && <span className="block truncate text-xs text-muted-foreground">{w.pr.detail}</span>}
+                  {w.run && <span className="block truncate text-xs text-muted-foreground">{w.run.title || w.run.id}</span>}
                 </span>
-                {w.pr && <span className="block truncate text-xs text-muted-foreground">{w.pr.detail}</span>}
-                {w.run && <span className="block truncate text-xs text-muted-foreground">{w.run.title || w.run.id}</span>}
-              </span>
-            </button>
+              </button>
+            )}
           </li>
         ))}
       </ul>
@@ -80,6 +86,43 @@ export function permissionError(e: unknown): string {
   const err = ConnectError.from(e)
   if (err.code === Code.NotFound) return 'Already answered (by its lead, at its terminal, or it ran out).'
   return err.rawMessage || err.message
+}
+
+/** A lead asking to take over another run, when only the user can say: the run's agents work on until they answer. */
+function LeadRow({ host, ask: w }: { host: HostRuntime; ask: Waiting }) {
+  const app = useApp()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function decide(decision: 'accept' | 'decline') {
+    if (busy || !w.run) return
+    setBusy(true)
+    setError('')
+    try {
+      const res = await handOverRun(host.client, w.run.id, { decision })
+      if (res.notes.length > 0) app.notify(res.notes.join(' '))
+    } catch (e) {
+      setError(ConnectError.from(e).rawMessage)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const asker = w.run?.leadRequest?.agentName || 'Another lead'
+  return (
+    <div aria-label={`${asker} asks to lead ${w.run?.title || 'a run'}`} className="flex flex-col gap-1.5 rounded-md px-2 py-1.5">
+      <button type="button" onClick={() => jumpTo(app, host.info.id, waitingTarget(w))} className="flex items-start gap-2 text-left hover:underline">
+        <span className="mt-0.5">{ICON.lead}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate"><span className="font-medium">{asker}</span> asks to lead {w.run?.title || 'a run'}</span>
+          {w.run?.leadRequest?.why && <span className="block text-xs text-muted-foreground">{w.run.leadRequest.why}</span>}
+        </span>
+      </button>
+      <div className="flex gap-1.5 pl-6">
+        <Button size="sm" disabled={busy} onClick={() => void decide('accept')}>Allow</Button>
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => void decide('decline')}>Deny</Button>
+      </div>
+      {error && <p role="alert" className="pl-6 text-xs text-destructive">{error}</p>}
+    </div>
+  )
 }
 
 /** One held permission prompt: the tool and what it is about to touch, with Allow, and Deny with the reason the agent reads. */
