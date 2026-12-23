@@ -1,5 +1,5 @@
-//! What waits on the user now, then what happened since the app connected: the notices the host makes, each leading to
-//! its agent.
+//! What waits on the user now, then what happened, the night included: the notices the host makes, each leading to its
+//! agent.
 
 use std::collections::{HashMap, HashSet};
 
@@ -123,7 +123,7 @@ impl Render for View {
         ids.sort_unstable();
         ids.dedup();
         if state.activity.is_empty() && ids.is_empty() {
-            return page(Screen::Activity, [], empty(IconName::Bell, "Nothing has happened since the app connected", cx), cx);
+            return page(Screen::Activity, [], empty(IconName::Bell, "Nothing has happened yet", cx), cx);
         }
         let mut sections = Vec::new();
         let waiting: Vec<AnyElement> = ids

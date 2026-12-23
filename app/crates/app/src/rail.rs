@@ -1,7 +1,6 @@
 //! The rail: the Operator pinned on top, then every project that has something running, then the
 //! way to the quiet ones.
 
-use crate::parts::Tip as _;
 use agent_mesh_client::lists::Bucket;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::ContextMenuExt as _;
@@ -10,13 +9,19 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::look;
-use crate::parts::{self, Avatar};
+use crate::parts::{self, Avatar, Room};
 use crate::shell::{Page, Shell};
 use crate::theme::Rail;
 
+const WIDTH: f32 = 126.;
+const PAD: f32 = 6.;
+/// The room of a tile and of the name under it.
+const TILE: f32 = WIDTH - 2. * PAD;
+const CAPTION: f32 = 12.5;
+
 /// The label under a rail tile.
 fn caption(text: impl Into<SharedString>, color: Hsla, weight: f32) -> Div {
-    div().w_full().overflow_hidden().text_ellipsis().whitespace_nowrap().text_center().text_size(px(12.5)).font_weight(FontWeight(weight)).text_color(color).child(text.into())
+    div().w_full().overflow_hidden().text_ellipsis().whitespace_nowrap().text_center().text_size(px(CAPTION)).font_weight(FontWeight(weight)).text_color(color).child(text.into())
 }
 
 impl Shell {
@@ -48,11 +53,11 @@ impl Shell {
 
         v_flex()
             .id("rail")
-            .w(px(126.))
+            .w(px(WIDTH))
             .flex_none()
             .h_full()
             .gap(px(3.))
-            .px(px(6.))
+            .px(px(PAD))
             .pt(px(4.))
             .pb(px(12.))
             .overflow_y_scroll()
@@ -77,7 +82,6 @@ impl Shell {
                 let (menu, me) = (self.project_menu(e), me.clone());
                 let tile = parts::plain(SharedString::from(format!("rail-{}", e.key)), 18., on.then_some(tone.tint), cx)
                     .accessibility_label(name.clone())
-                    .tip(name.clone())
                     .on_click(cx.listener(move |this, _, window, cx| this.open_project(&key, window, cx)))
                     .child(
                         v_flex()
@@ -99,6 +103,8 @@ impl Shell {
                             )
                             .child(caption(name, if on { tone.color } else { rail.muted }, if on { 700. } else { 600. })),
                     );
+                let weight = if on { 700. } else { 600. };
+                let tile = parts::tip_if_cut(tile, vec![Room { text: SharedString::from(e.name.to_owned()), size: CAPTION, weight, width: TILE, lines: 1 }]);
                 div().id(SharedString::from(format!("rail-menu-{}", e.key))).flex_none().child(tile).context_menu(move |m, _, _| menu(m, &me))
             }))
             .when(!entries.is_empty(), |el| {

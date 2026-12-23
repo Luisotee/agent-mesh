@@ -18,7 +18,7 @@ use gpui_kit::*;
 
 use crate::look::{self, Entry};
 use crate::pages::Screen;
-use crate::parts::{self, Avatar, Badge};
+use crate::parts::{self, Avatar, Badge, Room};
 use crate::shell::{Page, Shell};
 use crate::theme::{Rail, Tone};
 
@@ -39,6 +39,15 @@ fn header_button(id: &'static str, icon: IconName, name: &'static str, cx: &App)
 
 fn line(text: impl Into<SharedString>, size: f32, weight: f32, color: Hsla) -> Div {
     div().w_full().overflow_hidden().text_ellipsis().whitespace_nowrap().text_size(px(size)).font_weight(FontWeight(weight)).text_color(color).child(text.into())
+}
+
+/// The room of the two texts of a lead's row, and of a worker's before it is indented further.
+const LEAD_TEXT: f32 = 197.;
+const WORKER_TEXT: f32 = 191.;
+
+/// A row's title, two lines, and what it does now, one.
+fn rooms(title: String, size: f32, now: &str, weight: f32, width: f32) -> Vec<Room> {
+    vec![Room { text: title.into(), size, weight: 650., width, lines: 2 }, Room { text: now.to_owned().into(), size: 13.5, weight, width, lines: 1 }]
 }
 
 impl Shell {
@@ -184,10 +193,9 @@ impl Shell {
         v_flex()
             .mb(px(8.))
             .flex_none()
-            .child(
+            .child(parts::tip_if_cut(
                 parts::plain(SharedString::from(format!("lead-{run}")), 12., selected.then_some(rail.sel), cx)
                     .accessibility_label(SharedString::from(format!("Lead {title}, {now}")))
-                    .tip(SharedString::from(format!("{title}\n{now}")))
                     .w_full()
                     .on_click(cx.listener(move |this, _, _, cx| this.open_agent(&open_run, None, cx)))
                     .child(
@@ -199,10 +207,11 @@ impl Shell {
                             .pl(px(13.))
                             .pr(px(8.))
                             .child(Avatar::new(50., look::lead_icon(&run), tone.color, rail.ink).lead(true).badge(badge).working(status.as_ref().is_some_and(|s| s.working)))
-                            .child(v_flex().flex_1().min_w_0().items_start().gap(px(2.)).child(title_line(title.clone(), 15., rail.fg)).child(line(now, 13.5, now_weight, now_color))),
+                            .child(v_flex().flex_1().min_w_0().items_start().gap(px(2.)).child(title_line(title.clone(), 15., rail.fg)).child(line(now.clone(), 13.5, now_weight, now_color))),
                     ),
-            )
-            .children(team.into_iter().map(|(a, depth)| v_flex().ml(px(26. + 14. * depth as f32)).child(self.render_worker(&run, &a, tone, cx))))
+                rooms(title.clone(), 15., &now, now_weight, LEAD_TEXT),
+            ))
+            .children(team.into_iter().map(|(a, depth)| v_flex().ml(px(26. + 14. * depth as f32)).child(self.render_worker(&run, &a, depth, tone, cx))))
             .children((self.nav.run.as_deref() == Some(&run) && matches!(self.nav.page, Page::Chat | Page::AddAgent) && agent.is_some()).then(|| self.render_add_agent(&run, cx)))
             .into_any_element()
     }
@@ -233,7 +242,7 @@ impl Shell {
             .into_any_element()
     }
 
-    fn render_worker(&self, run: &str, agent: &Arc<Agent>, tone: Tone, cx: &mut Context<Self>) -> AnyElement {
+    fn render_worker(&self, run: &str, agent: &Arc<Agent>, depth: usize, tone: Tone, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let view = self.state().lists.agents.get(&agent.id);
         let status = look::status(agent, view.map(AsRef::as_ref), false);
@@ -241,9 +250,8 @@ impl Shell {
         let now = view.map_or_else(String::new, |v| if v.note.is_empty() { v.status.clone() } else { v.note.clone() });
         let selected = self.nav.page == Page::Chat && self.nav.agent.as_deref() == Some(&agent.id);
         let (run, id) = (run.to_owned(), agent.id.clone());
-        parts::plain(SharedString::from(format!("agent-{id}")), 12., selected.then_some(rail.sel), cx)
+        let row = parts::plain(SharedString::from(format!("agent-{id}")), 12., selected.then_some(rail.sel), cx)
             .accessibility_label(SharedString::from(format!("{} {name}, {now}", look::role_name(agent))))
-            .tip(SharedString::from(format!("{name}\n{now}")))
             .w_full()
             .on_click(cx.listener(move |this, _, _, cx| this.open_agent(&run, Some(&id), cx)))
             .child(
@@ -254,9 +262,9 @@ impl Shell {
                     .py(px(5.))
                     .px(px(8.))
                     .child(Avatar::new(36., look::role_icon(agent), rail.agent, tone.color).badge(status.badge).working(status.working))
-                    .child(v_flex().flex_1().min_w_0().items_start().child(title_line(name.clone(), 14.5, rail.fg)).child(line(now, 13.5, 450., rail.muted))),
-            )
-            .into_any_element()
+                    .child(v_flex().flex_1().min_w_0().items_start().child(title_line(name.clone(), 14.5, rail.fg)).child(line(now.clone(), 13.5, 450., rail.muted))),
+            );
+        parts::tip_if_cut(row, rooms(name, 14.5, &now, 450., WORKER_TEXT - 14. * depth as f32)).into_any_element()
     }
 
     /// The projects that are not on the rail, or all that the filter finds.

@@ -140,7 +140,7 @@ impl Client {
 
     fn connect(&self, h: &StoredHost) -> Result<Host> {
         let api = Mesh { link: Link::new(h.endpoint()?), runtime: self.0.runtime.clone() };
-        let host = Host::connect(h.info(), api, self.0.events.clone(), self.0.relays.clone());
+        let host = Host::connect(h.info(), api, self.0.events.clone(), self.0.relays.clone(), self.0.store.clone());
         self.0.runtime.spawn(send_held(host.downgrade(), host.watch(), self.0.store.clone()));
         Ok(host)
     }

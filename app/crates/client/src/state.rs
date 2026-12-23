@@ -139,9 +139,11 @@ pub struct HostState {
     pub shells: Option<Arc<Vec<Shell>>>,
     /// What each plan has left, and the models held at a limit; `None` until the first reading, which can take a while.
     pub usage: Option<Arc<Usage>>,
+    /// When `usage` was read, while it is still the one this device kept from an earlier start.
+    pub usage_old: Option<SystemTime>,
     /// Counts the snapshots: after a resync, a view that read something itself reads it again.
     pub snapshots: u64,
-    /// What the host told the user while the app was connected, oldest first.
+    /// What the host told the user, oldest first: what its log held when the app connected, then what came since.
     pub activity: Arc<VecDeque<Activity>>,
     /// The connection's log, oldest first.
     pub log: Arc<VecDeque<LogLine>>,
@@ -328,19 +330,7 @@ impl HostState {
                     m.delivered_at = e.time.or(m.delivered_at);
                 }
             }),
-            // A later notice with the same tag replaces the earlier one.
-            Payload::UserNotice(p) => {
-                if !p.tag.is_empty() {
-                    Arc::make_mut(&mut self.activity).retain(|a| a.notice.tag != p.tag);
-                }
-                self.add_activity(e.seq, e.time, p.clone());
-            }
-            // Nothing waits on a refusal, so it is only a line of what happened.
-            Payload::PermissionChanged(p) if p.state == "refused" => {
-                let notice =
-                    UserNotice { kind: p.state.clone(), title: format!("{} was refused {}", p.agent_name, p.tool), body: p.summary.clone(), agent_id: e.agent_id.clone(), ..Default::default() };
-                self.add_activity(e.seq, e.time, notice);
-            }
+            Payload::UserNotice(_) | Payload::PermissionChanged(_) => self.add_activity(e),
             Payload::SettingChanged(p) => edit(&mut self.settings, &p.key, |s| {
                 // The event carries the effective value now; a reset means the default applies again.
                 if p.value.is_some() {
@@ -402,11 +392,39 @@ impl HostState {
         }
     }
 
-    fn add_activity(&mut self, seq: i64, at: Option<Timestamp>, notice: UserNotice) {
+    /// Keeps an event that is news to the user.
+    fn add_activity(&mut self, e: &Event) {
+        let notice = match &e.payload {
+            Some(Payload::UserNotice(p)) => p.clone(),
+            // Nothing waits on a refusal, so it is only a line of what happened.
+            Some(Payload::PermissionChanged(p)) if p.state == "refused" => {
+                UserNotice { kind: p.state.clone(), title: format!("{} was refused {}", p.agent_name, p.tool), body: p.summary.clone(), agent_id: e.agent_id.clone(), ..Default::default() }
+            }
+            _ => return,
+        };
+        self.push_activity(Activity { seq: e.seq, at: e.time, notice });
+    }
+
+    /// A later notice with the same tag replaces the earlier one.
+    fn push_activity(&mut self, a: Activity) {
         let list = Arc::make_mut(&mut self.activity);
-        list.push_back(Activity { seq, at, notice });
+        if !a.notice.tag.is_empty() {
+            list.retain(|had| had.notice.tag != a.notice.tag);
+        }
+        list.push_back(a);
         if list.len() > MAX_ACTIVITY {
             list.pop_front();
+        }
+    }
+
+    /// Puts what the host's log held up to `last` under what was heard since.
+    pub(crate) fn add_history(&mut self, events: &[Event], last: i64) {
+        let had = std::mem::take(&mut self.activity);
+        for e in events {
+            self.add_activity(e);
+        }
+        for a in had.iter().filter(|a| a.seq > last) {
+            self.push_activity(a.clone());
         }
     }
 
@@ -482,6 +500,7 @@ impl HostState {
     }
 
     pub(crate) fn set_usage(&mut self, answer: GetUsageResponse) {
+        self.usage_old = None;
         if self.usage.as_ref().is_none_or(|u| u.response != answer) {
             self.usage = Some(Arc::new(Usage::of(answer)));
         }

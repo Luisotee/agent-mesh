@@ -13,6 +13,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::look;
+use crate::pages::kit;
 use crate::parts;
 use crate::shell::Shell;
 use crate::theme::Rail;
@@ -123,7 +124,8 @@ fn cell() -> Div {
 
 fn limits_table(me: &Entity<Shell>, cx: &mut App) -> AnyElement {
     let rail = Rail::of(cx);
-    let Some(usage) = me.read(cx).state().usage.clone() else {
+    let state = me.read(cx).state();
+    let (Some(usage), old) = (state.usage.clone(), state.usage_old) else {
         return div().into_any_element();
     };
     let head = h_flex().text_size(px(12.)).text_color(rail.muted).child(div().flex_1()).children(SPANS.map(|(_, name)| cell().child(name)));
@@ -161,6 +163,10 @@ fn limits_table(me: &Entity<Shell>, cx: &mut App) -> AnyElement {
                 }))
         }))
         .when(!usage.holds.is_empty(), |el| el.child(held(me, &usage, &rail, cx)))
+        .children(old.map(|at| {
+            let minutes = at.elapsed().map_or(0, |d| i64::try_from(d.as_secs() / 60).unwrap_or(0));
+            div().text_size(px(11.5)).text_color(rail.muted).child(format!("Read {}", kit::minutes_ago(minutes)))
+        }))
         .into_any_element()
 }
 

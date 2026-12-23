@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use agent_mesh_client::is_web_link;
 use gpui_kit::assets::IconName;
+use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::Icon;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
 use gpui_kit::component::text::TextView;
@@ -185,6 +186,31 @@ pub trait Tip: InteractiveElement + Sized {
 }
 
 impl<E: InteractiveElement> Tip for E {}
+
+/// A text and the room it is drawn in.
+pub struct Room {
+    pub text: SharedString,
+    pub size: f32,
+    pub weight: f32,
+    pub width: f32,
+    pub lines: usize,
+}
+
+impl Room {
+    fn cuts(&self, window: &Window, cx: &App) -> bool {
+        let face = Font { weight: FontWeight(self.weight), ..font(cx.theme().font_family.clone()) };
+        let run = TextRun { len: self.text.len(), font: face, color: black(), background_color: None, underline: None, strikethrough: None };
+        let shaped = window.text_system().shape_text(self.text.clone(), px(self.size), &[run], Some(px(self.width)), None);
+        shaped.is_ok_and(|lines| lines.iter().map(|l| l.wrap_boundaries().len() + 1).sum::<usize>() > self.lines)
+    }
+}
+
+/// A tooltip that says in full what `rooms` show: none while each of them fits, as it would only repeat what is there.
+pub fn tip_if_cut<E: InteractiveElement>(mut element: E, rooms: Vec<Room>) -> E {
+    let text = SharedString::from(rooms.iter().map(|r| r.text.as_ref()).filter(|t| !t.is_empty()).collect::<Vec<_>>().join("\n"));
+    element.interactivity().tooltip(move |window, cx| if rooms.iter().any(|r| r.cuts(window, cx)) { Tooltip::new(text.clone()).max_w(px(TIP)).build(window, cx) } else { cx.new(|_| Empty).into() });
+    element
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Badge {

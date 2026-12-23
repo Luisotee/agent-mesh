@@ -182,8 +182,12 @@ pub fn read_only(ctx: &Ctx) -> bool {
 pub fn ago(at: Option<Timestamp>, ctx: &Ctx) -> String {
     let now = ctx.state().host_now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
     let minutes = now.saturating_sub(millis(at)) / 60_000;
+    if at.is_none() { String::new() } else { minutes_ago(minutes) }
+}
+
+/// An age in words.
+pub fn minutes_ago(minutes: i64) -> String {
     match minutes {
-        _ if at.is_none() => String::new(),
         ..1 => "now".into(),
         1..60 => format!("{minutes} min ago"),
         60..1440 => format!("{} h ago", minutes / 60),
