@@ -34,13 +34,51 @@ func (d *Daemon) GetAgentChanges(ctx context.Context, req *connect.Request[v1.Ge
 	return connect.NewResponse(out), nil
 }
 
-// agentChanges reads an agent's worktree, or, when that is gone (archived), its branch in the repo.
+// agentChanges is what an agent changed, its files sorted and at most maxChangedFiles of them.
 func agentChanges(ctx context.Context, a *v1.Agent) *v1.GetAgentChangesResponse {
+	ch := readChanges(ctx, a)
+	out := ch.answer
+	for path, f := range ch.files {
+		f.Path = wirePath(path)
+		out.Files = append(out.Files, f)
+	}
+	sort.Slice(out.Files, func(i, j int) bool {
+		wi, wj := out.Files[i].Additions+out.Files[i].Deletions, out.Files[j].Additions+out.Files[j].Deletions
+		if wi != wj {
+			return wi > wj
+		}
+		return out.Files[i].Path < out.Files[j].Path
+	})
+	if len(out.Files) > maxChangedFiles {
+		out.Files, out.Truncated = out.Files[:maxChangedFiles], true
+	}
+	return out
+}
+
+// changes is an agent's work as git has it.
+type changes struct {
+	// The answer without its files.
+	answer *v1.GetAgentChangesResponse
+	// The changed files by path, as git spells it (which need not be UTF-8), and a renamed one's path before.
+	files map[string]*v1.ChangedFile
+	from  map[string]string
+	// Where to diff (the worktree, or the repo when that is gone), and what: the base, and then the branch when it is not on disk.
+	dir    string
+	target []string
+	onDisk bool
+}
+
+// wirePath is a path as an answer carries it: a proto string must be UTF-8.
+func wirePath(path string) string { return strings.ToValidUTF8(path, "\uFFFD") }
+
+// readChanges reads an agent's worktree, or, when that is gone (archived), its branch in the repo.
+func readChanges(ctx context.Context, a *v1.Agent) *changes {
 	a = onItsBranch(ctx, a)
 	out := &v1.GetAgentChangesResponse{}
+	ch := &changes{answer: out}
+	unreadable := func(why string) *changes { return &changes{answer: &v1.GetAgentChangesResponse{Reason: why}} }
 	if a.Peer || a.Repo == "" || a.Worktree == "" || a.Branch == "" {
-		out.Reason = "it has no worktree of its own"
-		return out
+		return unreadable("it has no worktree of its own")
 	}
 	base := a.BaseCommit
 	dir, tip := a.Worktree, "HEAD"
@@ -49,8 +87,7 @@ func agentChanges(ctx context.Context, a *v1.Agent) *v1.GetAgentChangesResponse 
 		onDisk = false
 		// Archived, or removed by hand: the branch is still in the repo.
 		if _, err := gitRO(ctx, a.Repo, "rev-parse", "--verify", "-q", "refs/heads/"+a.Branch+"^{commit}"); err != nil {
-			out.Reason = "its worktree and its branch are gone"
-			return out
+			return unreadable("its worktree and its branch are gone")
 		}
 		dir, tip = a.Repo, "refs/heads/"+a.Branch
 		out.Reason = "its worktree is not on disk: showing its branch"
@@ -63,23 +100,27 @@ func agentChanges(ctx context.Context, a *v1.Agent) *v1.GetAgentChangesResponse 
 	out.Commits, err1 = countCommits(ctx, dir, base+".."+tip)
 	out.Unpushed, err2 = countCommits(ctx, dir, tip, "--not", base, "--remotes")
 	if err1 != nil || err2 != nil {
-		return &v1.GetAgentChangesResponse{Reason: "git could not count its commits (is its base commit gone?)"}
+		return unreadable("git could not count its commits (is its base commit gone?)")
 	}
 	out.Available = true
 	files := map[string]*v1.ChangedFile{}
+	ch.files, ch.dir, ch.onDisk = files, dir, onDisk
 	// Against the commit the branch started at: what the branch changed, and what is uncommitted on top of it.
 	diffTarget := []string{base}
 	if !onDisk {
 		diffTarget = []string{base, tip}
 	}
-	diffTarget = append(diffTarget, "--")
+	ch.target = diffTarget
+	diffTarget = append(diffTarget[:len(diffTarget):len(diffTarget)], "--")
 	if raw, _, _, err := gitRORaw(ctx, dir, append([]string{"diff", "--numstat", "-z", "-M"}, diffTarget...)...); err == nil {
 		for _, f := range parseNumstat(string(raw)) {
 			files[f.Path] = f
 		}
 	}
 	if raw, _, _, err := gitRORaw(ctx, dir, append([]string{"diff", "--name-status", "-z", "-M"}, diffTarget...)...); err == nil {
-		for path, status := range parseNameStatus(string(raw)) {
+		var statuses map[string]string
+		statuses, ch.from = parseNameStatus(string(raw))
+		for path, status := range statuses {
 			if f := files[path]; f != nil {
 				f.Status = status
 			}
@@ -88,7 +129,7 @@ func agentChanges(ctx context.Context, a *v1.Agent) *v1.GetAgentChangesResponse 
 	if onDisk {
 		raw, _, _, err := gitRORaw(ctx, dir, "status", "--porcelain=v1", "-z", "--untracked-files=all")
 		if err != nil {
-			return &v1.GetAgentChangesResponse{Reason: "git could not read its worktree's status"}
+			return unreadable("git could not read its worktree's status")
 		}
 		for path, xy := range parseStatus(string(raw)) {
 			out.Uncommitted++
@@ -106,19 +147,8 @@ func agentChanges(ctx context.Context, a *v1.Agent) *v1.GetAgentChangesResponse 
 		if f.Status == "" {
 			f.Status = "modified"
 		}
-		out.Files = append(out.Files, f)
 	}
-	sort.Slice(out.Files, func(i, j int) bool {
-		wi, wj := out.Files[i].Additions+out.Files[i].Deletions, out.Files[j].Additions+out.Files[j].Deletions
-		if wi != wj {
-			return wi > wj
-		}
-		return out.Files[i].Path < out.Files[j].Path
-	})
-	if len(out.Files) > maxChangedFiles {
-		out.Files, out.Truncated = out.Files[:maxChangedFiles], true
-	}
-	return out
+	return ch
 }
 
 func countCommits(ctx context.Context, dir string, args ...string) (int32, error) {
@@ -156,9 +186,10 @@ func parseNumstat(raw string) []*v1.ChangedFile {
 	return out
 }
 
-// parseNameStatus reads `git diff --name-status -z`: `<status>\0<path>\0`, a rename or copy `R<score>\0<old>\0<new>\0`.
-func parseNameStatus(raw string) map[string]string {
-	out := map[string]string{}
+// parseNameStatus reads `git diff --name-status -z`: `<status>\0<path>\0`, a rename or copy `R<score>\0<old>\0<new>\0`:
+// each path's status, and a renamed one's path before.
+func parseNameStatus(raw string) (out, from map[string]string) {
+	out, from = map[string]string{}, map[string]string{}
 	parts := strings.Split(raw, "\x00")
 	for i := 0; i+1 < len(parts); i++ {
 		st := parts[i]
@@ -174,13 +205,16 @@ func parseNameStatus(raw string) map[string]string {
 				break
 			}
 			out[parts[i+2]] = word
+			if st[0] == 'R' {
+				from[parts[i+2]] = parts[i+1]
+			}
 			i += 2
 			continue
 		}
 		out[parts[i+1]] = word
 		i++
 	}
-	return out
+	return out, from
 }
 
 // statusWord is the word for a porcelain status pair: "??" untracked, else by its first letter that is set.

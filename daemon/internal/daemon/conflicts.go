@@ -229,11 +229,16 @@ func gitROEnv() []string {
 	return append(out, "GIT_OPTIONAL_LOCKS=0")
 }
 
-func gitRORaw(ctx context.Context, dir string, args ...string) (stdout []byte, stderr string, code int, err error) {
-	// Read-only mesh queries must not run a repo's fsmonitor or hooks: a worker's config must not run a command in the
-	// daemon process unattended (the overlap sweep runs every 2 minutes).
+// gitROCmd is a git command that only reads. Read-only mesh queries must not run a repo's fsmonitor or hooks: a worker's
+// config must not run a command in the daemon process unattended (the overlap sweep runs every 2 minutes).
+func gitROCmd(ctx context.Context, dir string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir, "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"}, args...)...)
 	cmd.Env = gitROEnv()
+	return cmd
+}
+
+func gitRORaw(ctx context.Context, dir string, args ...string) (stdout []byte, stderr string, code int, err error) {
+	cmd := gitROCmd(ctx, dir, args...)
 	var outBuf, errBuf bytes.Buffer
 	cmd.Stdout = &outBuf
 	cmd.Stderr = &errBuf
