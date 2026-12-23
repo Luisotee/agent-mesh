@@ -439,6 +439,10 @@ func (d *Daemon) openedRecordings(ctx context.Context, runID string) (*connect.R
 			rec.AgentId = agents[0].Id
 		}
 		if runID != "" {
+			// The host writes it as a plain file: a link would name one outside the run.
+			if at, err := os.Lstat(found[0]); err != nil || !at.Mode().IsRegular() {
+				return nil, failedPrecondition("the transcript of this recording is not a plain file")
+			}
 			text, err := os.ReadFile(found[0])
 			if err != nil {
 				return nil, err

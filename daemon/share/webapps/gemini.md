@@ -145,7 +145,7 @@ reason to guess.
    - `limit`: the page shows a limit. Hold Deep Research (`mesh webapp-hold --site gemini --tool deep-research --until
      <the time the page names, RFC 3339> --why "<its words>"`) and send `failed`, as COURIER.md says, unless the task
      takes a chat answer instead.
-   - `stalled` (no plan after 30 minutes) or `timeout` (research still running 60 minutes after Start, or 90 minutes in
+   - `stalled` (after 30 minutes the page shows no research started, by the script's click or anyone's) or `timeout` (research still running 60 minutes after Start, or 90 minutes in
      all): go to step 7 and send what the page has as `PARTIAL`.
    A relay error ("not an HTTP response", "paired-offline") is not the app failing: `sleep 30`, then run the script again.
    Give the shell call at least five minutes; a call your shell stops sooner is run again. A run takes about 25 to 40
@@ -166,7 +166,8 @@ reason to guess.
    `browse execute --code "state.out = '<that folder>'" --tab <tab>`,
    then `browse execute --file "$AGENT_MESH_SHARE/webapps/gemini-extract.js" --tab <tab> --timeoutMs 240000`.
    It writes `<that folder>/report.md` (the text, each chart marked where it sits as `[Chart N: <png>]` with the chart's own
-   text, the links and the sources) and one `<that folder>/chart-N.png` per chart, and prints those paths. Check the first two lines of
+   text, its `[n]` citations, the links and the numbered sources it used), one `<that folder>/chart-N.png` per chart and
+   `<that folder>/sources-browsed.md` (what the app browsed but did not use), and prints those paths. A report with charts takes about a minute. Check the first two lines of
    `report.md`: the Mode line says Deep Research report or chat answer, the Verdict line says COMPLETE or PARTIAL (the
    result line's `verdict=` is the same). For a follow-up the extract reads the answer after our turn (the last
    user turn holding the prompt file's text) and ignores any Deep Research panel: the old report is never the
@@ -179,7 +180,7 @@ reason to guess.
    yourself (that costs its tokens once) — except that hidden-turn PARTIAL, where the snapshot shows the old
    answer, not ours.
    The task names an out folder for files, in a session that may edit: move the charts there
-   (`mkdir -p <out> && mv <that folder>/chart-*.png <out>/`) and point `report.md` at them
+   (`mkdir -p <out> && mv <that folder>/chart-*.png <out>/`, and `sources-browsed.md` when there is one: name its path in the `done`, never paste it) and point `report.md` at them
    (`sed -i "s#<that folder>#<out>#g" <that folder>/report.md`). Then send the report, its header first:
    `{ printf 'Gemini app, %s\n%s\n' "<chat answer or Deep Research>" "<COMPLETE or PARTIAL>"; cat <that folder>/report.md; } | mesh send parent --type done --body @-`
    The header takes the extract's verdict: `COMPLETE` only when the verdict is COMPLETE and the phase was `done`;

@@ -109,6 +109,16 @@ to Docs or Copy Contents), a 1M-token context, Import Code (a repo or branch URL
 10 files of 100 MB per prompt. Not verified in a signed-in page: the page's markup (the recipe reads by visible name),
 GitHub private repos, Deep Think's limits.
 
+## Reading a page in a background tab
+
+The courier's tab is never on screen, and a hidden page behaves differently (measured on the Gemini app, 2026-12-23). A recipe's script must allow for it:
+
+- **The page's own timers are slowed** to a second or more each, and one page call ends after 30 seconds: pause with `page.waitForTimeout` (the relay's clock), never with `setTimeout` in the page.
+- **The page updates only when it paints**: a panel does not open and a chart's frame does not grow until then. Taking a picture (`page.screenshot()`) makes it paint.
+- **`innerText` is empty for a part the browser skips rendering** (an off-screen turn): read `textContent`.
+- **One page call returns about 100,000 characters at most**: fetch a longer read in parts.
+- **A picture is cut at a browser zoom other than 100%**, and to what the window shows: set the window size first, and check the picture is not blank.
+
 ## Writing a recipe
 
 A recipe is `daemon/share/webapps/<site>.md`: front matter the daemon reads (`name`, `label`, `url`, `origins`,
