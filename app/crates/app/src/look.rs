@@ -1,7 +1,8 @@
 //! How the client's records look in the design: the rail's entries (a project, or a super project),
 //! the icon and colour each thing keeps, and what an agent's state shows as.
 
-use agent_mesh_client::lists::{AgentView, Bucket, Group, Lead, Lists, Project};
+use agent_mesh_client::HostState;
+use agent_mesh_client::lists::{AgentView, Bucket, Group, Lead, Lists, Project, Stage};
 use agent_mesh_client::proto::{Agent, AgentRole, AgentState};
 use gpui_kit::assets::IconName;
 
@@ -22,7 +23,7 @@ pub struct Entry<'a> {
 
 impl<'a> Entry<'a> {
     fn project(host: &'a str, lists: &'a Lists, p: &'a Project) -> Self {
-        Self { key: format!("{host}:{}", p.repo), host, lists, name: &p.name, repos: vec![&p.name], leads: p.leads.iter().collect(), needs: p.needs }
+        Self { key: format!("{host}:{}", p.repo), host, lists, name: &p.name, repos: vec![&p.name], leads: p.leads.iter().collect(), needs: p.needs + dialogs(lists, p.leads.iter()) }
     }
 
     fn group(host: &'a str, lists: &'a Lists, g: &'a Group) -> Self {
@@ -34,7 +35,7 @@ impl<'a> Entry<'a> {
             name: &g.name,
             repos: g.projects.iter().map(|p| p.name.as_str()).collect(),
             leads: all().flat_map(|p| &p.leads).collect(),
-            needs: g.needs,
+            needs: g.needs + dialogs(lists, all().flat_map(|p| &p.leads)),
         }
     }
 
@@ -42,6 +43,13 @@ impl<'a> Entry<'a> {
     pub fn is_quiet(&self) -> bool {
         self.leads.is_empty() && self.needs == 0
     }
+}
+
+/// The agents at a dialog only their terminal answers: the lists don't count them as waiting.
+fn dialogs<'a>(lists: &Lists, leads: impl Iterator<Item = &'a Lead>) -> usize {
+    let waiting = lists.waiting_agents();
+    let at_dialog = |a: &&std::sync::Arc<Agent>| !waiting.contains(a.id.as_str()) && lists.agents.get(&a.id).is_some_and(|v| v.stage == Some(Stage::NeedsYou));
+    leads.map(|l| l.agents().filter(at_dialog).count()).sum()
 }
 
 /// Every project of a host, super projects first as the lists order them.
@@ -119,6 +127,8 @@ pub struct Status {
 pub fn status(agent: &Agent, view: Option<&AgentView>, lead: bool) -> Status {
     let bucket = view.map(|v| v.bucket);
     let badge = match (bucket, agent.state()) {
+        // A dialog only its terminal answers: the lists stage it, and leave it out of what waits.
+        _ if view.is_some_and(|v| v.stage == Some(Stage::NeedsYou)) => Badge::Need,
         (Some(Bucket::NeedsYou), _) => Badge::Need,
         (Some(Bucket::Failed), _) | (_, AgentState::Limited) => Badge::Pause,
         (Some(Bucket::Done), _) => Badge::Done,
@@ -134,12 +144,25 @@ pub fn lead_rank(agent: Option<&Agent>, view: Option<&AgentView>, needs: usize) 
     if needs > 0 {
         return 0;
     }
+    if agent.is_some() && view.is_some_and(|v| v.stage == Some(Stage::NeedsYou)) {
+        return 0;
+    }
     match agent.and_then(|_| view.map(|v| v.bucket)) {
         Some(Bucket::NeedsYou) => 0,
         Some(Bucket::Idle) => 1,
         Some(Bucket::Working | Bucket::ReadyToReview) => 2,
         _ => 3,
     }
+}
+
+/// The model as a CLI last reported it: an alias (`opus`) as the newest full id seen for it, so its version shows.
+pub fn exact_model<'a>(state: &'a HostState, kind: &str, model: &'a str) -> &'a str {
+    let versioned = |m: &str| m.bytes().any(|b| b.is_ascii_digit());
+    if model.is_empty() || versioned(model) {
+        return model;
+    }
+    let seen = state.agents.values().filter(|a| a.kind == kind && a.observed_model.contains(model) && versioned(&a.observed_model));
+    seen.max_by_key(|a| a.created_at.map(|t| (t.seconds, t.nanos))).map_or(model, |a| a.observed_model.as_str())
 }
 
 /// "Opus 5.6" from the id a CLI reports: `claude-opus-5-6` or `opencode-go/x`.

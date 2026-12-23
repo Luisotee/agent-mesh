@@ -603,10 +603,11 @@ impl HostState {
 
 pub(crate) fn shift(t: SystemTime, ms: i64) -> SystemTime {
     let by = std::time::Duration::from_millis(ms.unsigned_abs());
-    if ms < 0 { t - by } else { t + by }
+    // A host's clock may say anything: a time out of range is not used.
+    if ms < 0 { t.checked_sub(by) } else { t.checked_add(by) }.unwrap_or(t)
 }
 
 /// A timestamp in ms since the epoch; 0 when unset.
 pub fn millis(t: Option<Timestamp>) -> i64 {
-    t.map_or(0, |t| t.seconds * 1000 + i64::from(t.nanos) / 1_000_000)
+    t.map_or(0, |t| t.seconds.saturating_mul(1000).saturating_add(i64::from(t.nanos) / 1_000_000))
 }

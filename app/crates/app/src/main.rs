@@ -9,6 +9,7 @@ mod limits;
 mod look;
 mod marks;
 mod menu;
+mod model_list;
 mod new_lead;
 mod operator;
 mod pages;
@@ -66,6 +67,7 @@ fn main() {
             window_bounds: Some(WindowBounds::centered(None, size(px(1440.), px(900.)), cx)),
             window_min_size: Some(size(px(1120.), px(720.))),
             app_id: Some("dev.agentmesh.app".into()),
+            window_decorations: Some(WindowDecorations::Client),
             ..TitleBar::window_options()
         };
         gpui_kit::open_window(options, cx, |window, cx| {

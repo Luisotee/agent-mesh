@@ -225,14 +225,14 @@ impl TerminalPane {
 
     fn paste(&mut self, cx: &mut Context<Self>) {
         let Some(text) = cx.read_from_clipboard().and_then(|c| c.text()) else { return };
-        let text = text.replace("\r\n", "\r").replace('\n', "\r");
-        let bytes = if self.term.mode(Mode::BRACKETED_PASTE).unwrap_or(false) {
-            // The end marker inside the text would close the paste early.
-            format!("\x1b[200~{}\x1b[201~", text.replace("\x1b[201~", "")).into_bytes()
-        } else {
-            text.into_bytes()
-        };
-        self.send(bytes, cx);
+        let mut data = text.replace("\r\n", "\n").into_bytes();
+        let bracketed = self.term.mode(Mode::BRACKETED_PASTE).unwrap_or(false);
+        // Ghostty's encoder blanks the control bytes that could close the paste early or type keys.
+        let mut bytes = vec![0; data.len() + 16];
+        if let Ok(written) = libghostty_vt::paste::encode(&mut data, bracketed, &mut bytes) {
+            bytes.truncate(written);
+            self.send(bytes, cx);
+        }
     }
 
     fn selected(&self) -> Option<String> {

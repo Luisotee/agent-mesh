@@ -15,8 +15,49 @@
 const OUT = state.out;
 if (!OUT) return 'error: state.out is not set (the folder for report.md and the charts)';
 
-// The report: the Deep Research panel's text when it is open, else the last message's text on the page.
-const deep = await page.evaluate(() => !!document.querySelector('deep-research-immersive-panel'));
+// The turn record beside the prompt (the submit step's folder is the out folder here): for a prompt sent into
+// a chat that already had turns (a follow-up, or a first chat answer recorded with its before-count), the
+// answer read must be the one after OUR turn — the last user turn holding this prompt's text at or after the
+// recorded count. A higher turn count alone never counts as ours (a hidden earlier turn can reappear by
+// itself), and the same text asked twice takes the last matching turn. With no readable record (a courier
+// collecting a predecessor's prompt), the old read stands: the Deep Research panel when open, else the last
+// message. A follow-up ignores the report panel entirely, so the old report is never its answer.
+const readText = async (p) => {
+  const r = await files.read(p, 'utf8');
+  if (typeof r === 'string') return r;
+  if (r && typeof r === 'object') return String(r.content ?? r.data ?? r.text ?? '');
+  return '';
+};
+let turn = null;
+let promptText = '';
+try {
+  turn = JSON.parse(await readText(`${OUT}/turn.json`));
+} catch (e) {
+  turn = null;
+}
+try {
+  promptText = await readText(`${OUT}/prompt.md`);
+} catch (e) {
+  promptText = '';
+}
+// A parsed turn record with a recorded turn count but no readable prompt text: fail closed (PARTIAL,
+// nothing read), never the legacy panel/last-message read — for a follow-up that could be the old answer.
+if (turn && Number.isInteger(turn.turns) && !promptText.trim()) {
+  const verdict = 'PARTIAL: prompt text missing for the recorded turn (prompt.md unreadable): nothing was read as ours';
+  const lines = ['Mode: chat answer', `Verdict: ${verdict}`, `Chat: ${page.url()}`, '', ''];
+  await files.write(`${OUT}/report.md`, lines.join('\n') + '\n');
+  return [`report=${OUT}/report.md`, `verdict=${verdict}`, 'charts=0 chart_text=0 chart_errors=0', 'sources=0 links=0 mode=chat answer'].join('\n');
+}
+const before = turn && Number.isInteger(turn.turns) ? turn.turns : null;
+const oursRequired = before !== null && promptText.trim().length > 0 && before > 0;
+// A first prompt over the recipe's attach size was sent as a file with a stub sentence, so no turn holds
+// its text: the legacy last-message read stands for it (never for a follow-up, oursRequired above).
+const firstRequired = before === 0 && promptText.trim().length > 0 && promptText.length <= 30000;
+
+// The report: the Deep Research panel's text when it is open, else the last message's text on the page. A
+// follow-up (oursRequired) never reads the panel.
+let deep = await page.evaluate(() => !!document.querySelector('deep-research-immersive-panel'));
+if (oursRequired) deep = false;
 
 // A Deep Research panel mounts its sections as the reader scrolls, so walk the panel's scroll container to the bottom
 // first: then every section is in the DOM and the read below sees all of them.
@@ -39,12 +80,36 @@ if (deep) {
 
 // Everything is read from one root element, and each chart is addressed by its index among the page's web-previews
 // (the same index the page locators use), so chart i always gets its own text and PNG.
-const pick = await page.evaluate((deep) => {
+const pick = await page.evaluate((arg) => {
+  const { deep, prompt, before, requireOurs } = arg;
+  const same = (a, b) =>
+    String(a == null ? '' : a).replace(/\s+/g, ' ').trim() === String(b == null ? '' : b).replace(/\s+/g, ' ').trim();
+  const users = [...document.querySelectorAll('user-query')];
+  const responses = [...document.querySelectorAll('model-response')];
+  // Our turn: the last user turn holding the prompt's text, at or after the recorded before-count. The
+  // count going up is not enough (a hidden earlier turn can reappear by itself), and an earlier identical
+  // question is not ours. No such turn: hidden, never the old answer.
+  let ours = -1;
+  if (requireOurs) {
+    for (let i = 0; i < users.length; i++) {
+      if (same(users[i].innerText || '', prompt) && i >= before) ours = i;
+    }
+    if (ours < 0) return { hidden: true, users: users.length, deep };
+  }
   const panel = document.querySelector('deep-research-immersive-panel');
-  const within = panel || document;
-  const hosts = [...within.querySelectorAll('message-content')];
-  const root = hosts[hosts.length - 1];
-  if (!root) return null;
+  const within = deep ? panel : document;
+  let root = null;
+  let answerEl = null;
+  if (requireOurs) {
+    answerEl = responses[ours] || null;
+    if (!answerEl) return { hidden: true, users: users.length, deep };
+    const hostsIn = [...answerEl.querySelectorAll('message-content')];
+    root = hostsIn[hostsIn.length - 1];
+  } else {
+    const hosts = [...within.querySelectorAll('message-content')];
+    root = hosts[hosts.length - 1];
+  }
+  if (!root) return requireOurs ? { hidden: true, users: users.length, deep } : null;
   const allPreviews = [...document.querySelectorAll('web-preview')];
   const chartIdx = [...root.querySelectorAll('web-preview')].map((w) => allPreviews.indexOf(w));
   const clone = root.cloneNode(true);
@@ -59,11 +124,14 @@ const pick = await page.evaluate((deep) => {
   wrap.remove();
   const linkList = (node) => [...new Set([...node.querySelectorAll('a[href]')]
     .map((a) => (a.textContent.trim() || a.href) + ' <' + a.href + '>'))];
-  const sourceNodes = [...document.querySelectorAll('deep-research-source-lists')];
+  // For our own answer (a follow-up), the source lists counted are only that answer's: the page's Deep
+  // Research source lists belong to the old report and never attach to ours.
+  const sourceNodes = requireOurs
+    ? [...answerEl.querySelectorAll('deep-research-source-lists')]
+    : [...document.querySelectorAll('deep-research-source-lists')];
   // The plan the app wrote before the report: its numbered items, read from the last answer before this one.
-  const responses = [...document.querySelectorAll('model-response')];
   // The app puts an answer's actions (rate, redo, copy) under it only once the answer ended.
-  const answer = root.closest('model-response');
+  const answer = answerEl || root.closest('model-response');
   const planText = responses.length > 1 ? responses[responses.length - 2].innerText : '';
   const numbers = (s) => [...s.matchAll(/^\s*(\d{1,2})[.)]\s+\S/gm)].map((m) => Number(m[1]));
   return {
@@ -75,9 +143,18 @@ const pick = await page.evaluate((deep) => {
     headings: [...new Set(numbers(text))],
     sourceNodes: sourceNodes.length,
     sources: sourceNodes.length ? linkList(sourceNodes[0]) : [],
-    links: linkList(deep ? within : (root.closest('response-element, model-response') || root)),
+    links: linkList(deep ? within : (answer || root.closest('response-element, model-response') || root)),
   };
-}, deep);
+}, { deep, prompt: promptText, before: before === null ? 0 : before, requireOurs: oursRequired || (firstRequired && !deep) });
+
+if (pick && pick.hidden) {
+  // Our turn (or its answer) is not on the page: a reload can hide the newest turn, and both come back
+  // later on their own. Never the old answer: PARTIAL with nothing read, retried after the wait script.
+  const verdict = `PARTIAL: our turn is not on the page (${pick.users} user turns showing): it may be hidden after a reload; wait (recipe step 6) and extract again, never read the old answer as ours`;
+  const lines = ['Mode: chat answer', `Verdict: ${verdict}`, `Chat: ${page.url()}`, '', ''];
+  await files.write(`${OUT}/report.md`, lines.join('\n') + '\n');
+  return [`report=${OUT}/report.md`, `verdict=${verdict}`, 'charts=0 chart_text=0 chart_errors=0', 'sources=0 links=0 mode=chat answer'].join('\n');
+}
 
 if (!pick) return 'phase=none: no answer on the page to extract';
 

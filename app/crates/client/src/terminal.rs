@@ -268,7 +268,8 @@ impl Session {
                             self.place = None;
                             return End::Again;
                         }
-                        if end <= place.next && !data.is_empty() {
+                        // All of it was drawn already. An empty one at our place still names the epoch.
+                        if end < place.next || (end == place.next && !data.is_empty()) {
                             continue;
                         }
                         // Part of it was drawn already.

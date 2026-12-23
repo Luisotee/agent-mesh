@@ -13,6 +13,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	neturl "net/url"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -49,10 +50,19 @@ func courierSiteOf(a *v1.Agent) string {
 }
 
 // submittedChatOf is the chat a courier's prompt was submitted in, and its mode ("chat" or "Deep Research"), from the
-// last `SUBMITTED: <url> <mode>` line the courier sent. "" when it submitted nothing.
+// last `SUBMITTED: <url> <mode>` line the courier sent since its last task. Only lines after the last task count:
+// a courier restarted before sending a later prompt (a follow-up) must not be told an earlier prompt was sent.
+// "" when it submitted nothing for its current task.
 func submittedChatOf(msgs []*v1.Message, a *v1.Agent) (url, mode string) {
 	for _, m := range msgs {
-		if foreignMsg(m) || m.From.GetId() != a.Id || m.Type != v1.MessageType_MESSAGE_TYPE_INFO {
+		if foreignMsg(m) {
+			continue
+		}
+		if m.ToId == a.Id && m.Type == v1.MessageType_MESSAGE_TYPE_TASK {
+			url, mode = "", ""
+			continue
+		}
+		if m.From.GetId() != a.Id || m.Type != v1.MessageType_MESSAGE_TYPE_INFO {
 			continue
 		}
 		body := strings.TrimSpace(m.Body)
@@ -66,6 +76,19 @@ func submittedChatOf(msgs []*v1.Message, a *v1.Agent) (url, mode string) {
 		url, mode = fields[0], strings.Join(fields[1:], " ")
 	}
 	return url, mode
+}
+
+// followupMark opens the reference line a follow-up task carries, so a retried ask (the same mutation id) is
+// recognised and a failed follow-up is told apart from the courier's first question.
+const followupMark = "Follow-up reference:"
+
+// isFollowupTask is whether a task to a courier is a follow-up in its existing chat.
+func isFollowupTask(body string) bool { return strings.Contains(body, followupMark) }
+
+// courierIsFollowup is whether a courier's newest task is a follow-up in its existing chat.
+func courierIsFollowup(r store.Reader, a *v1.Agent) bool {
+	t := lastTask(r, a)
+	return t != nil && isFollowupTask(t.Body)
 }
 
 // courierResumeNote is the courier state a swapped or restarted courier needs in its new turn: its prompt file (only
@@ -84,7 +107,16 @@ func (d *Daemon) courierResumeNote(r store.Reader, a *v1.Agent) string {
 		fmt.Fprintf(&b, "your prompt file is %s (send only that file, nothing else); ", file)
 	}
 	fmt.Fprintf(&b, "your tab group is %q. ", browseGroupOf(a))
-	if url != "" {
+	if courierIsFollowup(r, a) {
+		// A follow-up: whether it was sent is the turn record's word, not a SUBMITTED line's (a courier
+		// restarted before sending must not be told an earlier prompt was sent, and one whose page reload
+		// hid its turn must not send again).
+		chat, _ := r.Meta(courierChatKey(a.Id))
+		if chat == "" {
+			chat = url
+		}
+		fmt.Fprintf(&b, "Your latest task is a follow-up in %s: open that chat in your group and run the recipe's submit script for your prompt file, which knows from its turn record whether this follow-up was already sent — collect its answer after our turn if so, send it there if not; never click a suggestion chip or starter prompt. ", chat)
+	} else if url != "" {
 		if mode == "" {
 			mode = "chat"
 		}
@@ -250,10 +282,25 @@ func (d *Daemon) replaceLimitedCourier(ctx context.Context, r store.Reader, a *v
 	return true, false
 }
 
-// onOrigins is whether a URL is on one of the recipe's origins.
+// onOrigins is whether a URL is on one of the recipe's origins. An origin may name a bare host
+// (`gemini.google.com`, as the recipes do) or a full origin (`https://gemini.google.com`); only https counts.
 func onOrigins(url string, origins []string) bool {
+	u, err := neturl.Parse(url)
+	if err != nil || !strings.EqualFold(u.Scheme, "https") || u.Host == "" {
+		return false
+	}
 	for _, o := range origins {
-		if url == o || strings.HasPrefix(url, strings.TrimSuffix(o, "/")+"/") {
+		host := o
+		if i := strings.Index(host, "://"); i >= 0 {
+			if !strings.EqualFold(host[:i], "https") {
+				continue // https only: an http origin never matches
+			}
+			host = host[i+3:]
+		}
+		if h, _, ok := strings.Cut(host, "/"); ok {
+			host = h
+		}
+		if strings.EqualFold(u.Host, strings.TrimSpace(host)) {
 			return true
 		}
 	}
@@ -420,6 +467,11 @@ func limitCappedKey(agentID string) string { return "limitCapped:" + agentID }
 // courierPromptKey is the meta key of the prompt file a courier started with, so a swap or restart in its own
 // conversation can tell its new model which file (and only that file) it may send.
 func courierPromptKey(agentID string) string { return "courierPrompt:" + agentID }
+
+// courierChatKey is the meta key of the chat a courier's prompt was submitted in, stored when it took a chat over
+// (a replacement courier reopening its predecessor's chat, or a follow-up in an existing chat), so a later
+// follow-up finds the chat even when the courier's own lines no longer name it.
+func courierChatKey(agentID string) string { return "courierChat:" + agentID }
 
 // courierDeepKey is the meta key of a courier started for a Deep Research report.
 func courierDeepKey(agentID string) string { return "courierDeep:" + agentID }

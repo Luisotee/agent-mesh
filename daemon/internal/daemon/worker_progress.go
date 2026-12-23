@@ -25,7 +25,7 @@ import (
 
 // checkpointText is the daemon's checkpoint line and what the agent should do next, by role.
 func checkpointText(a *v1.Agent, minutes, calls int) string {
-	head := fmt.Sprintf("%s %d min, %d tool calls with no edit, commit or message.\n", checkpointMark, minutes, calls)
+	head := fmt.Sprintf("%s %d min of work, %d tool calls with no edit, commit or message.\n", checkpointMark, minutes, calls)
 	switch {
 	case a.Role == v1.AgentRole_AGENT_ROLE_ROOT:
 		return head + "Send the user an `info` with what you have found and what is left (`mesh send user --type info`), " +
@@ -54,7 +54,7 @@ func (d *Daemon) checkpointAgent(ctx context.Context, a *v1.Agent, w callWalk, q
 	}
 	text := checkpointText(a, minutes, w.progressCalls)
 	tokens, hasTokens := d.sessionTokens(ctx, a)
-	note := fmt.Sprintf("%s has gone %d min on %s/%s with no progress: %d tool calls with no edit, commit or message. "+
+	note := fmt.Sprintf("%s has gone %d min of work on %s/%s with no progress: %d tool calls with no edit, commit or message. "+
 		"Sent a `[mesh checkpoint]` asking it to report or act.", a.Name, minutes, a.Kind, orDefaultModel(modelOf(a)), w.progressCalls)
 	if hasTokens {
 		note += " Session tokens: " + tokensShort(tokens) + "."
@@ -258,7 +258,7 @@ func (d *Daemon) stuckNoProgress(ctx context.Context, a *v1.Agent, w callWalk, q
 	if a.Role == v1.AgentRole_AGENT_ROLE_ASKER || a.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
 		advice = "It looks stuck: judge from its transcript; it was not retired (retire it with `mesh retire <name>` if it will not finish)."
 	}
-	text := fmt.Sprintf("%s has gone %d min with no progress on %s/%s: %d tool calls, %d distinct files, no edit, commit or message since its checkpoint. It was not moved automatically. %s",
+	text := fmt.Sprintf("%s has gone %d min of work with no progress on %s/%s: %d tool calls, %d distinct files, no edit, commit or message since its checkpoint. It was not moved automatically. %s",
 		a.Name, minutes, a.Kind, orDefaultModel(modelOf(a)), w.progressCalls, w.files, advice)
 	if answer := d.checkpointAnswer(ctx, a, since); answer != "" {
 		text += "\n\nIts checkpoint answer / last words:\n" + answer
@@ -312,7 +312,7 @@ func (d *Daemon) retireStalledHelper(ctx context.Context, a *v1.Agent, loop loop
 		if !d.stuckCandidate(cur) {
 			return nil
 		}
-		text := fmt.Sprintf("%s has been %s for %s on %s/%s (%s) with no message, and is retired: ask it again (a follow-up resumes the conversation).",
+		text := fmt.Sprintf("%s has been %s for %s of work on %s/%s (%s) with no message, and is retired: ask it again (a follow-up resumes the conversation).",
 			cur.Name, loopWhat(loop), quiet.Round(time.Minute), cur.Kind, orDefaultModel(modelOf(cur)), loop)
 		if words != "" {
 			text += "\n\nIts last words:\n" + words
