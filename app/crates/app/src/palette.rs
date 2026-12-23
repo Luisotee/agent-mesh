@@ -4,9 +4,10 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::command::{Command, CommandGroup, CommandItem, CommandState};
 use gpui_kit::*;
 
+use crate::pages::Screen;
 use crate::shell::{Page, Shell};
 
-actions!(agent_mesh, [OpenPalette, ToggleTerminal, NewLead, OpenOperator, Project1, Project2, Project3, Project4, Project5, Project6, Project7, Project8, Project9]);
+actions!(agent_mesh, [OpenPalette, ToggleTerminal, NewLead, OpenOperator, OpenSettings, Project1, Project2, Project3, Project4, Project5, Project6, Project7, Project8, Project9]);
 
 pub fn bind_keys(cx: &mut App) {
     // Cmd on macOS, Ctrl elsewhere.
@@ -18,7 +19,7 @@ pub fn bind_keys(cx: &mut App) {
     // Tab is the program's in a terminal, not the window's.
     cx.bind_keys([KeyBinding::new("tab", NoAction {}, Some("Terminal")), KeyBinding::new("shift-tab", NoAction {}, Some("Terminal"))]);
     cx.bind_keys([KeyBinding::new(if cfg!(target_os = "macos") { "cmd-shift-j" } else { "ctrl-shift-j" }, ToggleTerminal, None)]);
-    keys!("k" => OpenPalette, "n" => NewLead, "0" => OpenOperator, "1" => Project1, "2" => Project2, "3" => Project3, "4" => Project4, "5" => Project5, "6" => Project6, "7" => Project7, "8" => Project8, "9" => Project9);
+    keys!("k" => OpenPalette, "," => OpenSettings, "n" => NewLead, "0" => OpenOperator, "1" => Project1, "2" => Project2, "3" => Project3, "4" => Project4, "5" => Project5, "6" => Project6, "7" => Project7, "8" => Project8, "9" => Project9);
 }
 
 #[derive(Clone)]
@@ -28,6 +29,7 @@ enum Go {
     NewLead,
     Operator,
     Terminal,
+    Screen(Screen),
 }
 
 impl Shell {
@@ -43,6 +45,7 @@ impl Shell {
                 cx.notify();
             }
             Go::Operator => self.open_operator(window, cx),
+            Go::Screen(screen) => self.open_screen(screen, window, cx),
             Go::Terminal => {
                 self.nav.terminal = !self.nav.terminal;
                 cx.notify();
@@ -81,6 +84,7 @@ impl Shell {
     pub(crate) fn with_shortcuts<E: InteractiveElement>(&self, el: E, cx: &mut Context<Self>) -> E {
         el.on_action(cx.listener(|this, _: &OpenPalette, window, cx| this.open_palette(window, cx)))
             .on_action(cx.listener(|this, _: &ToggleTerminal, window, cx| this.go(Go::Terminal, window, cx)))
+            .on_action(cx.listener(|this, _: &OpenSettings, window, cx| this.open_screen(Screen::Settings, window, cx)))
             .on_action(cx.listener(|this, _: &NewLead, window, cx| this.go(Go::NewLead, window, cx)))
             .on_action(cx.listener(|this, _: &OpenOperator, window, cx| this.go(Go::Operator, window, cx)))
             .on_action(cx.listener(|this, _: &Project1, window, cx| this.nth_project(0, window, cx)))
@@ -110,6 +114,14 @@ fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, cx: &App) -> (Comm
         }
     }
     let actions = CommandGroup::new().label("Actions").item(CommandItem::new().label("New lead")).item(CommandItem::new().label("Operator")).item(CommandItem::new().label("Terminal"));
-    let list = Command::new(search).placeholder("Go to or run").aria_label("Command palette").max_h(px(420.)).group(projects).group(leads).group(actions);
-    (list, vec![project_goes, lead_goes, vec![Go::NewLead, Go::Operator, Go::Terminal]])
+    // A project's screens need an open project, a run's an open run.
+    let open = |s: &Screen| match s {
+        Screen::Lead => this.nav.run.is_some() && this.nav.page == Page::Chat,
+        Screen::ProjectSettings => this.nav.project.is_some(),
+        _ => true,
+    };
+    let screens: Vec<Screen> = Screen::ALL.into_iter().filter(open).collect();
+    let group = screens.iter().fold(CommandGroup::new().label("Screens"), |group, s| group.item(CommandItem::new().label(s.name())));
+    let list = Command::new(search).placeholder("Go to or run").aria_label("Command palette").max_h(px(420.)).group(projects).group(leads).group(actions).group(group);
+    (list, vec![project_goes, lead_goes, vec![Go::NewLead, Go::Operator, Go::Terminal], screens.into_iter().map(Go::Screen).collect()])
 }

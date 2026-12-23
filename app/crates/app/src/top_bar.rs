@@ -1,16 +1,16 @@
 //! The title bar: the app, every account's usage, and the screens that are not a project.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{Disableable as _, TitleBar, h_flex};
+use gpui_kit::component::{TitleBar, h_flex};
 use gpui_kit::*;
 
+use crate::pages::Screen;
 use crate::parts;
-use crate::shell::Shell;
+use crate::shell::{Page, Shell};
 use crate::theme::Rail;
 
-/// The screens the bar leads to. Their places are here; they are built after the main window.
-const TOOLS: [(&str, IconName, &str); 4] =
-    [("record", IconName::AudioLines, "Record"), ("notifications", IconName::Bell, "Notifications"), ("hosts", IconName::Server, "Hosts"), ("settings", IconName::Settings, "Settings")];
+/// The screens the bar leads to; the side pane lists the others once one is open.
+const TOOLS: [Screen; 4] = [Screen::Recording, Screen::Activity, Screen::Hosts, Screen::Settings];
 
 impl Shell {
     pub(crate) fn render_top_bar(&self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -31,11 +31,15 @@ impl Shell {
                         .size(px(34.))
                         .child(parts::icon(IconName::Search, 18.).text_color(rail.muted)),
                 )
-                .children(
-                    TOOLS.map(|(id, icon, name)| {
-                        parts::plain(id, 10., None, cx).accessibility_label(name).tooltip(name).disabled(true).size(px(34.)).child(parts::icon(icon, 18.).text_color(rail.muted))
-                    }),
-                ),
+                .children(TOOLS.map(|screen| {
+                    let on = self.nav.page == Page::Screen(screen);
+                    parts::plain(screen.id(), 10., on.then_some(rail.soft), cx)
+                        .accessibility_label(screen.name())
+                        .tooltip(screen.name())
+                        .size(px(34.))
+                        .on_click(cx.listener(move |this, _, window, cx| this.open_screen(screen, window, cx)))
+                        .child(parts::icon(screen.icon(), 18.).text_color(if on { rail.fg } else { rail.muted }))
+                })),
         )
     }
 }

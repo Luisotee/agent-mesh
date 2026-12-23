@@ -21,6 +21,7 @@ impl Shell {
         let rail = Rail::of(cx);
         let entries = self.entries();
         let operator_open = self.nav.page == Page::Operator;
+        let app_screen = matches!(self.nav.page, Page::Screen(s) if !s.of_project());
         let state = self.state();
         let setup = state.lists.setup.as_ref().and_then(|l| l.agent.as_ref());
         let status = setup.map(|a| look::status(a, state.lists.agents.get(&a.id).map(AsRef::as_ref), true));
@@ -58,7 +59,7 @@ impl Shell {
             .child(div().h(px(1.)).flex_none().mx(px(22.)).mt(px(5.)).mb(px(6.)).bg(rail.line))
             .children(entries.iter().filter(|e| !e.is_quiet()).map(|e| {
                 let tone = self.tone_of(e);
-                let on = !operator_open && !self.nav.all_projects && open == Some(e.key.as_str());
+                let on = !operator_open && !app_screen && !self.nav.all_projects && open == Some(e.key.as_str());
                 let working = e.leads.iter().any(|l| l.agents().any(|a| e.lists.agents.get(&a.id).is_some_and(|v| v.bucket == agent_mesh_client::lists::Bucket::Working)));
                 let resting = e.leads.iter().any(|l| l.agent.as_ref().is_some_and(|a| e.lists.agents.get(&a.id).is_some_and(|v| v.bucket == agent_mesh_client::lists::Bucket::Idle)));
                 let key = e.key.clone();

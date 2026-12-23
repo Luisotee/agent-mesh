@@ -8,6 +8,7 @@ use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::*;
 
+use crate::pages::Screen;
 use crate::parts;
 use crate::shell::Shell;
 use crate::theme::Rail;
@@ -42,8 +43,7 @@ impl Shell {
                 let (languages_me, languages_id, current) = (me.clone(), id.clone(), language.clone());
                 let title = title.clone();
                 let menu = menu
-                    // The screen is still to build.
-                    .item(PopupMenuItem::new("Pull requests").icon(IconName::GitPullRequest).disabled(true))
+                    .item(PopupMenuItem::new("Pull requests").icon(IconName::GitPullRequest).on_click(on(|this, _, _, window, cx| this.open_screen(Screen::PullRequests, window, cx))))
                     .item(PopupMenuItem::new("Open in editor").icon(IconName::SquarePen).disabled(!here).on_click(on(|this, id, _, window, cx| {
                         let Some(slot) = this.slot() else { return };
                         let call = slot.host.api().open_in_editor(OpenInEditorRequest { agent: id.to_owned(), ..Default::default() });
@@ -73,7 +73,11 @@ impl Shell {
                 if lead {
                     let (me, run) = (me.clone(), run.clone());
                     let (stop_me, stop_run, stop_title) = (me.clone(), run.clone(), title.clone());
-                    menu.item(PopupMenuItem::new("Rename").icon(IconName::Pencil).on_click(move |_, window, cx| {
+                    let details = me.clone();
+                    menu.item(PopupMenuItem::new("Run details").icon(IconName::Crown).on_click(move |_, window, cx| {
+                        let _ = details.update(cx, |this, cx| this.open_screen(Screen::Lead, window, cx));
+                    }))
+                    .item(PopupMenuItem::new("Rename").icon(IconName::Pencil).on_click(move |_, window, cx| {
                         let _ = me.update(cx, |this, cx| this.ask_rename(run.clone(), title.clone(), window, cx));
                     }))
                     .item(PopupMenuItem::new("Archive").icon(IconName::Archive).on_click(move |_, window, cx| {

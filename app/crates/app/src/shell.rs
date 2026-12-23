@@ -17,6 +17,7 @@ use crate::composer::Composer;
 use crate::events::Target;
 use crate::first::Local;
 use crate::look::{self, Entry};
+use crate::pages::{Ctx, Screen};
 use crate::picker::Picker;
 use crate::rewind::Suggestion;
 use crate::slash::Slash;
@@ -31,6 +32,8 @@ pub enum Page {
     Operator,
     Chat,
     NewLead,
+    /// One of the other screens; its view is [`Shell::screen`].
+    Screen(Screen),
 }
 
 #[derive(Default)]
@@ -81,6 +84,8 @@ pub struct Shell {
     pub(crate) dictation: Dictation,
     pub(crate) local: Local,
     pub(crate) suggestion: Suggestion,
+    /// The view of the screen now open, kept while it is.
+    pub(crate) screen: Option<AnyView>,
 }
 
 impl Shell {
@@ -104,6 +109,7 @@ impl Shell {
             dictation: Dictation::default(),
             local: Local::default(),
             suggestion: Suggestion::default(),
+            screen: None,
         };
         let mut hosts = client.watch_hosts();
         cx.spawn(async move |this, cx| {
@@ -216,12 +222,23 @@ impl Shell {
         let entries = self.entries();
         match (&self.nav.page, self.entry(&entries)) {
             (Page::Operator, _) | (_, None) => theme::quiet_tone(),
+            (Page::Screen(s), _) if !s.of_project() => theme::quiet_tone(),
             (_, Some(e)) => self.tone_of(e),
         }
     }
 
     pub(crate) fn open_operator(&mut self, _: &mut Window, cx: &mut Context<Self>) {
         self.nav = Nav { page: Page::Operator, host: self.nav.host.take(), run: self.state().lists.setup.as_ref().map(|l| l.run.id.clone()), ..Nav::default() };
+        cx.notify();
+    }
+
+    /// Opens one of the screens, on the open host, project and run.
+    pub(crate) fn open_screen(&mut self, screen: Screen, window: &mut Window, cx: &mut Context<Self>) {
+        let host = self.slot().map(|s| s.host.clone());
+        let ctx = Ctx { client: self.client.clone(), host, project: self.nav.project.clone(), run: self.nav.run.clone(), shell: cx.weak_entity() };
+        self.screen = Some(screen.build(ctx, window, cx));
+        self.nav.page = Page::Screen(screen);
+        self.nav.all_projects = false;
         cx.notify();
     }
 
@@ -261,7 +278,7 @@ impl Render for Shell {
         let rail = Rail::of(cx);
         let tone = self.tone();
         let banner = self.render_unreachable(cx);
-        let card = if self.hosts.is_empty() || self.local.open { self.render_first(window, cx) } else { self.render_card(window, cx) };
+        let card = if !matches!(self.nav.page, Page::Screen(_)) && (self.hosts.is_empty() || self.local.open) { self.render_first(window, cx) } else { self.render_card(window, cx) };
         self.with_shortcuts(v_flex().id("shell"), cx)
             .size_full()
             .bg(rail.bg)
