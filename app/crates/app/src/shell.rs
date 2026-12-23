@@ -15,10 +15,10 @@ use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 
+use crate::background::Left;
 use crate::cards::Other;
 use crate::chat_view::OpenChat;
 use crate::composer::Composer;
-use crate::events::Target;
 use crate::find::Find;
 use crate::first::Local;
 use crate::look::{self, Entry};
@@ -32,6 +32,7 @@ use crate::slash::Slash;
 use crate::terminal_view::TerminalPane;
 use crate::theme::{self, Rail, Tone};
 use crate::voice::Dictation;
+use crate::welcome::Welcome;
 
 /// What the main card shows.
 #[derive(Clone, PartialEq, Eq, Default)]
@@ -102,11 +103,13 @@ pub struct Shell {
     /// The part the next screen opens on.
     pub(crate) section: Option<String>,
     _keys: Subscription,
-    /// The notifications shown, by tag.
-    pub(crate) notices: HashMap<String, Target>,
+    /// The text a window closed before left in the boxes not made again yet, by key.
+    pub(crate) drafts: HashMap<String, String>,
     pub(crate) slash: Slash,
     pub(crate) dictation: Dictation,
     pub(crate) local: Local,
+    /// The first start, or an import, while it asks.
+    pub(crate) welcome: Option<Welcome>,
     pub(crate) suggestion: Suggestion,
     /// The view of the screen now open, kept while it is.
     pub(crate) screen: Option<AnyView>,
@@ -134,7 +137,8 @@ pub struct Shell {
 }
 
 impl Shell {
-    pub fn new(client: Client, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    /// `left`: what the window before it had open.
+    pub fn new(client: Client, left: Left, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter projects"));
         let filtered = cx.subscribe(&filter, |_, _, event, cx| {
             if let InputEvent::Change = event {
@@ -166,10 +170,11 @@ impl Shell {
                     }
                 })
             },
-            notices: HashMap::new(),
+            drafts: left.drafts,
             slash: Slash::default(),
             dictation: Dictation::default(),
             local: Local::default(),
+            welcome: None,
             suggestion: Suggestion::default(),
             screen: None,
             recording: cx.new(|cx| crate::pages::RecordingPill::new(&client, cx)),
@@ -214,6 +219,14 @@ impl Shell {
         cx.observe_self(Self::assign_colours).detach();
         cx.observe_self(Self::sync_chat).detach();
         crate::pages::follow_updates(&client, cx);
+        match left.nav.page {
+            Page::Screen(screen) => {
+                shell.nav = left.nav;
+                cx.defer_in(window, move |this, window, cx| this.open_screen(screen, window, cx));
+            }
+            _ => shell.nav = left.nav,
+        }
+        parts::set_still(false, cx);
         let me = cx.entity();
         cx.observe_in(&me, window, |this, _, window, cx| {
             this.sync_terminal(window, cx);
@@ -221,6 +234,14 @@ impl Shell {
         })
         .detach();
         shell
+    }
+
+    /// What the next window needs to go on where this one stops.
+    pub(crate) fn leave(&mut self, cx: &App) -> Left {
+        let mut drafts = std::mem::take(&mut self.drafts);
+        drafts.extend(self.composers.iter().map(|(key, c)| (key.clone(), c.input.read(cx).value().to_string())));
+        drafts.retain(|_, text| !text.trim().is_empty());
+        Left { nav: std::mem::take(&mut self.nav), drafts }
     }
 
     fn set_hosts(&mut self, hosts: &[Host], cx: &mut Context<Self>) {
@@ -350,6 +371,7 @@ impl Shell {
     }
 
     pub(crate) fn open_operator(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        self.welcome.take_if(|w| w.is_over());
         self.nav = Nav { page: Page::Operator, host: self.nav.host.take(), run: self.state().lists.setup.as_ref().map(|l| l.run.id.clone()), ..Nav::default() };
         cx.notify();
     }

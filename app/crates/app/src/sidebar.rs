@@ -288,7 +288,7 @@ impl Shell {
                             .items_center()
                             .gap(px(11.))
                             .px(px(10.))
-                            .child(parts::tile(28., look::project_icon(e.name), color, e.needs, parts::Badge::None, cx))
+                            .child(parts::tile(28., e.icon(), color, e.needs, parts::Badge::None, cx))
                             .child(line(name, 14.5, 600., rail.fg)),
                     );
                 div().id(SharedString::from(format!("all-menu-{}", e.key))).flex_none().child(row).context_menu(move |m, _, _| menu(m, &me)).into_any_element()

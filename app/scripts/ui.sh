@@ -78,7 +78,9 @@ i=0; while [ ! -e /tmp/.X11-unix/X$display ] && [ \$i -lt 50 ]; do sleep 0.1; i=
 openbox >$d/openbox.log 2>&1 &
 # A window mapped before the window manager is ready can stay unmapped.
 i=0; while ! xdotool getactivewindow >/dev/null 2>&1 && [ \$i -lt 20 ]; do sleep 0.1; i=\$((i+1)); done
-exec dbus-run-session -- env GPUI_KIT_DRIVER=socket:$d/driver.sock GPUI_KIT_DRIVER_SIZE=$size \
+# At a known place, so that a tray or a notification service can be run on it from outside.
+dbus-daemon --session --fork --address=unix:path=$d/run/bus >$d/dbus.log 2>&1
+exec env DBUS_SESSION_BUS_ADDRESS=unix:path=$d/run/bus GPUI_KIT_DRIVER=socket:$d/driver.sock GPUI_KIT_DRIVER_SIZE=$size \
   GPUI_KIT_DRIVER_FOREGROUND=1 $fixed AGENT_MESH_APP_DATA=$d/home/app \
   $target/$profile/agent-mesh-app >$d/app.log 2>&1
 EOF

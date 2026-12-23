@@ -89,7 +89,7 @@ impl Shell {
                                 // The ring is a circle round the square tile, wide enough to clear its corners, and under its badges.
                                 div().relative().when(working, |el| el.child(div().absolute().top(px(-7.)).left(px(-7.)).child(parts::spinner(66., rail.fg)))).child(parts::tile(
                                     52.,
-                                    look::project_icon(e.name),
+                                    e.icon(),
                                     tone.color,
                                     e.needs,
                                     state,

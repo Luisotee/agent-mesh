@@ -2,12 +2,13 @@
 
 use agent_mesh_client::launch::{NewAgent, NewRole};
 use agent_mesh_client::proto::SetModeRequest;
+use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Textarea, TextareaState};
 use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
 use gpui_kit::*;
 
 use crate::composer::{frame, new_lead_key};
-use crate::look::{self, Entry};
+use crate::look::Entry;
 use crate::pages::kit;
 use crate::parts;
 use crate::picker::{Draft, Target};
@@ -47,7 +48,7 @@ impl Shell {
         let key = entry.key.clone();
         let group = entry.key.split_once(":group:").map(|(_, g)| g.to_owned());
         // The folder itself; a name two repos share would not say which.
-        let repo = folder(&entry.key).unwrap_or_default().to_owned();
+        let repo = entry.repo.to_owned();
         let host = entry.host.to_owned();
         drop(entries);
         let draft = self.picker.draft.clone();
@@ -134,10 +135,10 @@ impl Shell {
         let draft_key = worker.as_deref().map_or_else(|| new_lead_key(&key), add_agent_key);
         let picked = self.more_of(&draft_key).repo.clone();
         let entries = self.entries();
-        let chips: Vec<(String, String, String, Hsla)> = if worker.is_some() {
+        let chips: Vec<(String, String, String, IconName, Hsla)> = if worker.is_some() {
             Vec::new()
         } else {
-            entries.iter().filter(|e| !e.is_quiet() || e.key == key).map(|e: &Entry<'_>| (e.key.clone(), e.name.to_owned(), e.host.to_owned(), self.tone_of(e).color)).collect()
+            entries.iter().filter(|e| !e.is_quiet() || e.key == key).map(|e: &Entry<'_>| (e.key.clone(), e.name.to_owned(), e.host.to_owned(), e.icon(), self.tone_of(e).color)).collect()
         };
         drop(entries);
         let lead_repo = self.open_lead().and_then(|l| l.agent.as_ref()).map(|a| a.repo.clone()).unwrap_or_default();
@@ -178,7 +179,7 @@ impl Shell {
                     .max_w(px(860.))
                     .gap(px(18.))
                     .child(div().text_size(px(32.)).line_height(px(38.)).font_weight(FontWeight(740.)).child(heading))
-                    .child(h_flex().flex_wrap().gap(px(8.)).children(chips.into_iter().map(|(chip_key, chip_name, chip_host, color)| {
+                    .child(h_flex().flex_wrap().gap(px(8.)).children(chips.into_iter().map(|(chip_key, chip_name, chip_host, chip_icon, color)| {
                         let on = chip_key == key;
                         parts::plain(SharedString::from(format!("new-{chip_key}")), 100., Some(if on { rail.sel } else { rail.soft }), cx)
                             .border(px(1.5))
@@ -189,9 +190,7 @@ impl Shell {
                                 this.nav.host = Some(chip_host.clone());
                                 cx.notify();
                             }))
-                            .child(
-                                h_flex().gap(px(8.)).items_center().px(px(12.)).py(px(6.)).child(parts::tile(20., look::project_icon(&chip_name), color, 0, parts::Badge::None, cx)).child(chip_name),
-                            )
+                            .child(h_flex().gap(px(8.)).items_center().px(px(12.)).py(px(6.)).child(parts::tile(20., chip_icon, color, 0, parts::Badge::None, cx)).child(chip_name))
                     })))
                     .children((!repos.is_empty()).then(|| {
                         h_flex().flex_wrap().gap(px(8.)).children(repos.into_iter().map(|(name, path)| {
