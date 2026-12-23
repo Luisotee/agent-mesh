@@ -7,7 +7,8 @@ use crate::state::millis;
 /// The usage of a host's plans, as last read.
 #[derive(Clone, Debug, Default)]
 pub struct Usage {
-    /// A section for each plan with a reading; an added account has its own.
+    /// A section for each plan with a reading; an added account has its own. A CLI's accounts are together: its own login
+    /// first, then the added ones in their order.
     pub quotas: Vec<Quota>,
     /// The models the host doesn't start now, of any plan and account. Lift one early with [`crate::Host::lift_hold`].
     pub holds: Vec<Hold>,
@@ -19,10 +20,14 @@ pub struct Usage {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Quota {
     pub vendor: Vendor,
-    /// "Claude", or with an added account's name: "Claude (work)".
+    /// The CLI's or the plan's: "Claude", "OpenCode Go".
     pub name: String,
     /// The added account's id; empty for the CLI's own login.
     pub account: String,
+    /// The added account's name; empty for the CLI's own login.
+    pub account_name: String,
+    /// The CLI's id, as a hold names it.
+    cli: String,
     pub windows: Vec<Window>,
 }
 
@@ -90,6 +95,16 @@ impl Window {
 }
 
 impl Quota {
+    /// What tells the account from the others of its CLI.
+    pub fn account_label(&self) -> &str {
+        if self.account.is_empty() { "default" } else { &self.account_name }
+    }
+
+    /// The name of a CLI shown with this one account.
+    pub fn alone(&self) -> String {
+        if self.account.is_empty() { self.name.clone() } else { format!("{} ({})", self.name, self.account_name) }
+    }
+
     fn shown(&self) -> impl Iterator<Item = &Window> {
         let all_minor = self.windows.iter().all(|w| w.minor);
         self.windows.iter().filter(move |w| all_minor || !w.minor)
@@ -155,21 +170,31 @@ impl Usage {
         for a in &u.accounts {
             quotas.extend(self::quotas(a.claude.as_ref(), &a.agy_rows, &[], &a.go, &a.cli_windows, Some((&a.account, &a.name))));
         }
-        Self { quotas, holds: u.holds.iter().chain(u.accounts.iter().flat_map(|a| &a.holds)).map(Hold::of).collect(), response }
+        // Stable: each CLI keeps the place its first reading has, and its accounts the host's order.
+        let names: Vec<String> = quotas.iter().map(|q| q.name.clone()).collect();
+        quotas.sort_by_key(|q| names.iter().position(|n| *n == q.name));
+        let mut holds: Vec<Hold> = u.holds.iter().chain(u.accounts.iter().flat_map(|a| &a.holds)).map(Hold::of).collect();
+        holds.sort_by_key(|h| (quotas.iter().position(|q| q.cli == h.kind).unwrap_or(usize::MAX), h.kind.clone()));
+        Self { quotas, holds, response }
+    }
+
+    /// The readings of each CLI, one slice an account each.
+    pub fn by_cli(&self) -> impl Iterator<Item = &[Quota]> {
+        self.quotas.chunk_by(|a, b| a.name == b.name)
     }
 }
 
 fn quotas(claude: Option<&ClaudeUsage>, agy: &[AgyUsageRow], tiers: &[AgyTierPick], go: &[GoUsageWindow], other: &[CliUsageWindow], account: Option<(&str, &str)>) -> Vec<Quota> {
     let mut out = Vec::new();
-    let mut add = |vendor: Vendor, name: &str, windows: Vec<Window>| {
+    let mut add = |vendor: Vendor, cli: &str, name: &str, windows: Vec<Window>| {
         if !windows.is_empty() {
-            let (account, name) = account.map_or_else(|| (String::new(), name.to_owned()), |(id, n)| (id.to_owned(), format!("{name} ({n})")));
-            out.push(Quota { vendor, name, account, windows });
+            let (account, account_name) = account.map_or_else(Default::default, |(id, n)| (id.to_owned(), n.to_owned()));
+            out.push(Quota { vendor, name: name.to_owned(), account, account_name, cli: cli.to_owned(), windows });
         }
     };
-    add(Vendor::Claude, "Claude", claude.map(claude_windows).unwrap_or_default());
-    add(Vendor::Gemini, "agy", agy_windows(agy, tiers));
-    add(Vendor::OpenCode, "OpenCode Go", go.iter().map(go_window).collect());
+    add(Vendor::Claude, "claude", "Claude", claude.map(claude_windows).unwrap_or_default());
+    add(Vendor::Gemini, "agy", "agy", agy_windows(agy, tiers));
+    add(Vendor::OpenCode, "opencode", "OpenCode Go", go.iter().map(go_window).collect());
     let mut kinds: Vec<&str> = Vec::new();
     for w in other {
         if !kinds.contains(&w.cli.as_str()) {
@@ -177,7 +202,7 @@ fn quotas(claude: Option<&ClaudeUsage>, agy: &[AgyUsageRow], tiers: &[AgyTierPic
         }
     }
     for kind in kinds {
-        add(Vendor::of_cli(kind), cli_name(kind), other.iter().filter(|w| w.cli == kind).map(cli_window).collect());
+        add(Vendor::of_cli(kind), kind, cli_name(kind), other.iter().filter(|w| w.cli == kind).map(cli_window).collect());
     }
     out
 }

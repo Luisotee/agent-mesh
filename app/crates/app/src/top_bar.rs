@@ -21,7 +21,7 @@ fn in_bar(control: impl IntoElement) -> Div {
 }
 
 impl Shell {
-    pub(crate) fn render_top_bar(&self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(crate) fn render_top_bar(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let rail = Rail::of(cx);
         let waiting = self.entries().iter().map(|e| e.needs).sum::<usize>();
         TitleBar::new().h(px(50.)).pl(px(16.)).border_b_0().child(
@@ -31,7 +31,7 @@ impl Shell {
                 .gap(px(6.))
                 .child(parts::icon(IconName::Waypoints, 20.).text_color(rail.fg))
                 .child(div().ml(px(8.)).font_weight(FontWeight::BOLD).child("agent-mesh"))
-                .child(div().flex_1().min_w_0().flex().justify_center().overflow_hidden().child(in_bar(self.render_limits(cx))))
+                .child(div().flex_1().min_w_0().flex().justify_center().overflow_hidden().child(in_bar(self.render_limits(window, cx))))
                 .child(in_bar(self.recording.clone()))
                 .children(self.render_update(cx).map(in_bar))
                 .child(in_bar(
