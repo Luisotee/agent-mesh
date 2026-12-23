@@ -43,6 +43,8 @@ pub struct Nav {
     /// The sidebar lists every project instead of the open one's leads.
     pub all_projects: bool,
     pub terminal: bool,
+    /// The chat and the terminal side by side.
+    pub split: bool,
 }
 
 /// A host and the newest picture of it.

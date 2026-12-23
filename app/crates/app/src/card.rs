@@ -39,16 +39,21 @@ impl Shell {
             .size_full()
             .min_h_0()
             .child(self.render_header(&agent, cx))
-            .map(|el| match &self.terminal {
-                Some(terminal) => el.child(terminal.clone()),
+            .map(|el| match self.terminal.clone() {
+                Some(terminal) if !self.nav.split => el.child(terminal),
+                Some(terminal) => {
+                    let chat = v_flex().flex_1().min_w_0().h_full().child(self.render_chat(cx)).child(self.render_composer(window, cx));
+                    el.child(h_flex().flex_1().min_h_0().items_stretch().child(chat).child(v_flex().flex_1().min_w_0().h_full().child(terminal)))
+                }
                 None => el.child(self.render_chat(cx)).child(self.render_composer(window, cx)),
             })
             .into_any_element()
     }
 
-    fn render_header(&self, agent: &Arc<Agent>, cx: &mut Context<Self>) -> AnyElement {
+    fn render_header(&mut self, agent: &Arc<Agent>, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let operator = self.nav.page == Page::Operator;
+        let more = if operator { self.render_clear(&agent.id, cx) } else { self.render_more(agent, self.nav.agent.is_none(), cx) };
         let lead = self.open_lead();
         let is_lead = !operator && self.nav.agent.is_none();
         let view = self.state().lists.agents.get(&agent.id);
@@ -139,6 +144,7 @@ impl Shell {
                     }))
                     .child(parts::icon(IconName::SquareTerminal, 18.).text_color(if self.nav.terminal { rail.bg } else { rail.fg })),
             )
+            .child(more)
             .into_any_element()
     }
 }
@@ -146,7 +152,7 @@ impl Shell {
 impl Shell {
     /// Attaches to the shown agent's terminal while it is open, and detaches from any other.
     pub(crate) fn sync_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let wanted = self.chat_agent().filter(|_| self.nav.terminal && self.nav.page != Page::NewLead);
+        let wanted = self.chat_agent().filter(|_| (self.nav.terminal || self.nav.split) && self.nav.page != Page::NewLead);
         let Some(agent) = wanted else {
             self.terminal = None;
             return;

@@ -8,6 +8,7 @@ mod first;
 mod limits;
 mod look;
 mod marks;
+mod menu;
 mod new_lead;
 mod operator;
 mod palette;

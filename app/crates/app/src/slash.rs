@@ -69,7 +69,7 @@ impl Shell {
 
     fn load_commands(&mut self, agent: &str, cx: &mut Context<Self>) {
         let Some(slot) = self.slot() else { return };
-        let call = slot.host.api().list_agent_commands(ListAgentCommandsRequest { agent: agent.to_owned(), ..Default::default() });
+        let call = slot.host.api().list_agent_commands(ListAgentCommandsRequest { agent: agent.to_owned() });
         let agent = agent.to_owned();
         self.slash.commands.insert(agent.clone(), None);
         cx.spawn(async move |this, cx| {
