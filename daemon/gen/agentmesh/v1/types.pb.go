@@ -4212,7 +4212,8 @@ type PermissionChanged struct {
 	// agent's terminal, ran out, or the agent went on), "refused" (never held: the daemon refused it at once, the agent
 	// running with `skip_permissions` on; `ListPermissions` never lists it).
 	State string `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
-	// What was refused, only for "refused": the tool, and its command (the removals in it, when it has any) or path, cut short.
+	// What was refused, only for "refused": the tool, and its command (the removals in it first, when it has any) or path, cut short, with
+	// the usual places of a credential masked.
 	Tool          string `protobuf:"bytes,4,opt,name=tool,proto3" json:"tool,omitempty"`
 	Summary       string `protobuf:"bytes,5,opt,name=summary,proto3" json:"summary,omitempty"`
 	unknownFields protoimpl.UnknownFields

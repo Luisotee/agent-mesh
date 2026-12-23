@@ -221,7 +221,8 @@ public  final class PermissionChanged extends
   private java.lang.String tool_;
   /**
    * <pre>
-   * What was refused, only for "refused": the tool, and its command (the removals in it, when it has any) or path, cut short.
+   * What was refused, only for "refused": the tool, and its command (the removals in it first, when it has any) or path, cut short, with
+   * the usual places of a credential masked.
    * </pre>
    *
    * <code>string tool = 4 [json_name = "tool"];</code>
@@ -233,7 +234,8 @@ public  final class PermissionChanged extends
   }
   /**
    * <pre>
-   * What was refused, only for "refused": the tool, and its command (the removals in it, when it has any) or path, cut short.
+   * What was refused, only for "refused": the tool, and its command (the removals in it first, when it has any) or path, cut short, with
+   * the usual places of a credential masked.
    * </pre>
    *
    * <code>string tool = 4 [json_name = "tool"];</code>
@@ -246,7 +248,8 @@ public  final class PermissionChanged extends
   }
   /**
    * <pre>
-   * What was refused, only for "refused": the tool, and its command (the removals in it, when it has any) or path, cut short.
+   * What was refused, only for "refused": the tool, and its command (the removals in it first, when it has any) or path, cut short, with
+   * the usual places of a credential masked.
    * </pre>
    *
    * <code>string tool = 4 [json_name = "tool"];</code>
@@ -260,7 +263,8 @@ public  final class PermissionChanged extends
   }
   /**
    * <pre>
-   * What was refused, only for "refused": the tool, and its command (the removals in it, when it has any) or path, cut short.
+   * What was refused, only for "refused": the tool, and its command (the removals in it first, when it has any) or path, cut short, with
+   * the usual places of a credential masked.
    * </pre>
    *
    * <code>string tool = 4 [json_name = "tool"];</code>
@@ -271,7 +275,8 @@ public  final class PermissionChanged extends
   }
   /**
    * <pre>
-   * What was refused, only for "refused": the tool, and its command (the removals in it, when it has any) or path, cut short.
+   * What was refused, only for "refused": the tool, and its command (the removals in it first, when it has any) or path, cut short, with
+   * the usual places of a credential masked.
    * </pre>
    *
    * <code>string tool = 4 [json_name = "tool"];</code>
@@ -632,7 +637,8 @@ public  final class PermissionChanged extends
 
     /**
      * <pre>
-     * What was refused, only for "refused": the tool, and its command (the removals in it, when it has any) or path, cut short.
+     * What was refused, only for "refused": the tool, and its command (the removals in it first, when it has any) or path, cut short, with
+     * the usual places of a credential masked.
      * </pre>
      *
      * <code>string tool = 4 [json_name = "tool"];</code>
@@ -644,7 +650,8 @@ public  final class PermissionChanged extends
     }
     /**
      * <pre>
-     * What was refused, only for "refused": the tool, and its command (the removals in it, when it has any) or path, cut short.
+     * What was refused, only for "refused": the tool, and its command (the removals in it first, when it has any) or path, cut short, with
+     * the usual places of a credential masked.
      * </pre>
      *
      * <code>string tool = 4 [json_name = "tool"];</code>
@@ -657,7 +664,8 @@ public  final class PermissionChanged extends
     }
     /**
      * <pre>
-     * What was refused, only for "refused": the tool, and its command (the removals in it, when it has any) or path, cut short.
+     * What was refused, only for "refused": the tool, and its command (the removals in it first, when it has any) or path, cut short, with
+     * the usual places of a credential masked.
      * </pre>
      *
      * <code>string tool = 4 [json_name = "tool"];</code>
@@ -672,7 +680,8 @@ public  final class PermissionChanged extends
     }
     /**
      * <pre>
-     * What was refused, only for "refused": the tool, and its command (the removals in it, when it has any) or path, cut short.
+     * What was refused, only for "refused": the tool, and its command (the removals in it first, when it has any) or path, cut short, with
+     * the usual places of a credential masked.
      * </pre>
      *
      * <code>string tool = 4 [json_name = "tool"];</code>
@@ -685,7 +694,8 @@ public  final class PermissionChanged extends
     }
     /**
      * <pre>
-     * What was refused, only for "refused": the tool, and its command (the removals in it, when it has any) or path, cut short.
+     * What was refused, only for "refused": the tool, and its command (the removals in it first, when it has any) or path, cut short, with
+     * the usual places of a credential masked.
      * </pre>
      *
      * <code>string tool = 4 [json_name = "tool"];</code>

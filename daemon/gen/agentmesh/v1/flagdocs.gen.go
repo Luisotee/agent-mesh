@@ -894,7 +894,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.PendingPermission.tool_use_id":                  "The CLI's id of the tool call (`TranscriptEntry.tool_use_id`).",
 	"agentmesh.v1.PermissionChanged.id":                           "The prompt's id, as `ListPermissions` gives it.",
 	"agentmesh.v1.PermissionChanged.state":                        "\"asked\" (held for the parent), \"allowed\" or \"denied\" (the parent or a device answered), \"ended\" (answered at the agent's terminal, ran out, or the agent went on), \"refused\" (never held: the daemon refused it at once, the agent running with `skip_permissions` on; `ListPermissions` never lists it).",
-	"agentmesh.v1.PermissionChanged.tool":                         "What was refused, only for \"refused\": the tool, and its command (the removals in it, when it has any) or path, cut short.",
+	"agentmesh.v1.PermissionChanged.tool":                         "What was refused, only for \"refused\": the tool, and its command (the removals in it first, when it has any) or path, cut short, with the usual places of a credential masked.",
 	"agentmesh.v1.PingHostRequest.host":                           "Host id or name.",
 	"agentmesh.v1.PingHostResponse.server_time":                   "The other daemon's clock when it answered, for the caller to measure its skew.",
 	"agentmesh.v1.PlanCost.label":                                 "The plan's name for a person (\"Claude\", \"OpenCode Go\").",

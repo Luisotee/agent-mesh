@@ -10,8 +10,9 @@ import (
 // and plugins inherit it: a prompt raised all the same is the CLI's own last guard (RefuseGuard), not an ordinary one.
 const EnvSkipPermissions = "AGENT_MESH_SKIP_PERMISSIONS"
 
-// removalRE finds an `rm` or `rmdir` with its arguments, up to the end of its shell segment. `--rm` is no removal.
-var removalRE = regexp.MustCompile(`(?:^|[\s;&|(){}'"` + "`" + `])((?:[\w./-]*/)?(?:rm|rmdir)\s[^;&|\n)]*)`)
+// removalRE finds an `rm` or `rmdir` run as a command, with its arguments up to the end of its shell segment: at the start
+// of a segment or a quoted script, or behind a keyword, an assignment or a wrapper (`sudo rm`). `git rm` is another command.
+var removalRE = regexp.MustCompile(`(?:^|[;&|(){}\n'"` + "`" + `])\s*(?:(?:!|then|do|else|sudo|command|exec|nohup|env|time|xargs)\s+(?:-\S+\s+)*|\w+=\S*\s+)*((?:[\w./-]*/)?(?:rm|rmdir)\s[^;&|\n)]*)`)
 
 // Removals are the `rm` and `rmdir` calls in a shell command, for a person to read: found by their words, not parsed.
 func Removals(command string) []string {
@@ -25,6 +26,13 @@ func Removals(command string) []string {
 	}
 	return out
 }
+
+// credentialRE finds the usual places of a credential on a command line: an Authorization header, a flag or a variable
+// named like one, and the user part of a URL. A guard against the ordinary case, not a promise.
+var credentialRE = regexp.MustCompile(`(?i)(\bauthorization:\s*(?:(?:bearer|basic|token)\s+)?|\b(?:bearer|basic)\s+|[\w-]*(?:password|passwd|secret|token|api[_-]?key|access[_-]?key)[\w-]*(?:\s*[=:]\s*|\s+)["']?|://[^\s/:@]*:)[^\s"'@;&|]+`)
+
+// MaskCredentials is a command with what credentialRE finds replaced, for a text that is stored.
+func MaskCredentials(command string) string { return credentialRE.ReplaceAllString(command, "${1}***") }
 
 // RefuseGuard is what an agent reads when a prompt its CLI raised with its prompts off is refused at once: nobody is
 // there to answer, and the mesh never approves what the CLI's own last guard stopped. It says how to go on, so the

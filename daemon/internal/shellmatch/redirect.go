@@ -5,10 +5,12 @@ import "strings"
 // OpaqueRedirect says whether a shell command redirects to or from a file it does not name literally: a variable, a
 // command substitution or a wildcard in the target of a `>` or `<`. Grok Build holds such a command for a person while a
 // rule restricts file access, whatever its permission mode. Quoted text, a heredoc and its body, a copy of a file
-// descriptor (`2>&1`), a process substitution, arithmetic and a `[[ … ]]` test are no files. A redirect inside a quoted `sh -c` script is not seen.
+// descriptor by its number (`2>&1`), a process substitution, arithmetic, a comment and a `[[ … ]]` test are no files. A `$(…)`
+// inside double quotes is read as the commands it is; a redirect inside a quoted `sh -c` script or backticks is not seen.
 func OpaqueRedirect(cmdline string) bool {
 	s := cmdline
 	var quote byte
+	var open []byte       // the quote each open parenthesis returns to at its end: a `"$(…)"` reads its inside unquoted
 	var heredocs []string // the delimiters of the heredocs whose bodies start at the next line
 	for i := 0; i < len(s); i++ {
 		c := s[i]
@@ -22,9 +24,18 @@ func OpaqueRedirect(cmdline string) bool {
 		case quote == '"':
 			if c == '"' {
 				quote = 0
+			} else if strings.HasPrefix(s[i:], "$(") && !strings.HasPrefix(s[i:], "$((") {
+				open, quote = append(open, '"'), 0
+				i++
 			}
 		case c == '\'' || c == '"':
 			quote = c
+		case c == '#' && (i == 0 || strings.IndexByte(" \t\n;&|()", s[i-1]) >= 0): // a comment, up to its line's end
+			n := strings.IndexByte(s[i:], '\n')
+			if n < 0 {
+				return false
+			}
+			i += n - 1
 		case strings.HasPrefix(s[i:], "((") || strings.HasPrefix(s[i:], "[[ "): // arithmetic and tests: `<` and `>` compare
 			end := "))"
 			if c == '[' {
@@ -33,6 +44,10 @@ func OpaqueRedirect(cmdline string) bool {
 			if n := strings.Index(s[i:], end); n > 0 {
 				i += n + 1
 			}
+		case c == '(':
+			open = append(open, 0)
+		case c == ')' && len(open) > 0:
+			quote, open = open[len(open)-1], open[:len(open)-1]
 		case c == '\n' && len(heredocs) > 0:
 			i = afterHeredocs(s, i+1, heredocs) - 1
 			heredocs = nil

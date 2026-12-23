@@ -2068,7 +2068,8 @@ export type PermissionChanged = Message$1<"agentmesh.v1.PermissionChanged"> & {
   state: string;
 
   /**
-   * What was refused, only for "refused": the tool, and its command (the removals in it, when it has any) or path, cut short.
+   * What was refused, only for "refused": the tool, and its command (the removals in it first, when it has any) or path, cut short, with
+   * the usual places of a credential masked.
    *
    * @generated from field: string tool = 4;
    */

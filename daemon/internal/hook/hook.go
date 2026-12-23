@@ -636,13 +636,14 @@ func requestPermission(o Options, p statedir.Paths, payload []byte) error {
 		return nil
 	}
 	req := &v1.RequestPermissionRequest{Tool: in.Tool, Summary: claude.PermissionSummary(in.Input), ToolUseId: in.ToolUseID}
+	skip := os.Getenv(adapter.EnvSkipPermissions) == "1"
 	if in.Tool == claude.ToolAskUserQuestion || in.Tool == claude.ToolExitPlanMode {
 		req.Input = string(in.Input)
 	} else {
-		req.CliGuard = claude.GuardPrompt(in.Mode, os.Getenv(adapter.EnvSkipPermissions) == "1")
+		req.CliGuard = claude.GuardPrompt(in.Mode, skip)
 	}
 	res, err := askDaemon(o, p, req, claude.PermissionTimeout)
-	if res == nil && req.CliGuard {
+	if res == nil && req.CliGuard && skip { // the daemon would check the setting: without it, how the agent was launched says
 		res = refuseUnanswered(claude.Label, req, claude.ShellTools[in.Tool])
 	}
 	if res == nil {

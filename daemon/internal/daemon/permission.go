@@ -556,6 +556,7 @@ func (d *Daemon) RequestPermission(ctx context.Context, req *connect.Request[v1.
 	// CLI's own fence should already have stopped (Codex/Cursor prompts arrive here first). A shell publish is
 	// denied too; every other prompt of such an agent is the user's, below, never the parent's.
 	readOnlyAgent := adapter.ReadOnly(a.Role) || a.DenyEdits
+	cliGuard := req.Msg.CliGuard && kind == v1.PermissionKind_PERMISSION_KIND_TOOL && d.skipPermissions(r)
 	if readOnlyAgent && kind == v1.PermissionKind_PERMISSION_KIND_TOOL {
 		switch tool {
 		case "Edit", "MultiEdit", "Write", "NotebookEdit", "edit", "write", "patch", "apply_patch", "external_directory":
@@ -568,7 +569,7 @@ func (d *Daemon) RequestPermission(ctx context.Context, req *connect.Request[v1.
 					Reason: "agent-mesh: a read-only/planning agent may not " + pub + "; do not retry it unchanged"}), nil
 			}
 		}
-		if a.Kind == cursor.Kind {
+		if a.Kind == cursor.Kind && !cliGuard {
 			// Cursor fires this hook for every shell/MCP call, so holding a read-only agent's benign
 			// commands for the user would stall each one for the full user wait: writes and publishes are
 			// denied above, and what remains is the read-only work the launch exists to do.
@@ -579,7 +580,7 @@ func (d *Daemon) RequestPermission(ctx context.Context, req *connect.Request[v1.
 	// A tool prompt of an agent whose CLI runs with its prompts off: the CLI's own last guard, or a rule that always asks.
 	// Nobody waits at it and the daemon never says yes to it: refused now, with what to do instead. A prompt of a session a
 	// person switched to a mode that asks carries no cli_guard and goes on below.
-	if req.Msg.CliGuard && kind == v1.PermissionKind_PERMISSION_KIND_TOOL && d.skipPermissions(r) {
+	if cliGuard {
 		return connect.NewResponse(&v1.RequestPermissionResponse{Decision: "deny",
 			Reason: d.refuseGuard(ctx, a, &p.PendingPermission, req.Msg.Summary)}), nil
 	}
@@ -700,9 +701,14 @@ func (d *Daemon) refuseGuard(ctx context.Context, a *v1.Agent, p *v1.PendingPerm
 		reason = adapter.RefuseRedirect(cli)
 	} else {
 		reason = adapter.RefuseGuard(cli, p.Tool, command)
-		if rms := adapter.Removals(command); len(rms) > 0 {
-			p.Summary = cutLine(strings.Join(rms, "; "), maxPermissionSummary) // what was flagged: the rest of the command may be long
+	}
+	// Stored and shown to people, unlike a held prompt's text: no credential in it, and the removals first, which a long
+	// command would lose to the cut.
+	if summary = adapter.MaskCredentials(summary); summary != "" {
+		if rms := adapter.Removals(adapter.MaskCredentials(command)); len(rms) > 0 && rms[0] != summary {
+			summary = strings.Join(rms, "; ") + " (in: " + summary + ")"
 		}
+		p.Summary = cutLine(summary, maxPermissionSummary)
 	}
 	d.log.Info("a prompt of an agent that skips permissions is refused", "agent", a.Name, "tool", p.Tool)
 	var told *v1.Message

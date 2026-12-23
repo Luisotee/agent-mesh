@@ -1289,7 +1289,8 @@ pub struct PermissionChanged {
     /// running with `skip_permissions` on; `ListPermissions` never lists it).
     #[prost(string, tag = "3")]
     pub state: ::prost::alloc::string::String,
-    /// What was refused, only for "refused": the tool, and its command (the removals in it, when it has any) or path, cut short.
+    /// What was refused, only for "refused": the tool, and its command (the removals in it first, when it has any) or path, cut short, with
+    /// the usual places of a credential masked.
     #[prost(string, tag = "4")]
     pub tool: ::prost::alloc::string::String,
     #[prost(string, tag = "5")]

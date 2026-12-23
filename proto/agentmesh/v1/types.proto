@@ -674,7 +674,8 @@ message PermissionChanged {
   // agent's terminal, ran out, or the agent went on), "refused" (never held: the daemon refused it at once, the agent
   // running with `skip_permissions` on; `ListPermissions` never lists it).
   string state = 3;
-  // What was refused, only for "refused": the tool, and its command (the removals in it, when it has any) or path, cut short.
+  // What was refused, only for "refused": the tool, and its command (the removals in it first, when it has any) or path, cut short, with
+  // the usual places of a credential masked.
   string tool = 4;
   string summary = 5;
 }
