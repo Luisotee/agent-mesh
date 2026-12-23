@@ -362,6 +362,13 @@ impl View {
 
     fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let Some(key) = self.recording.clone() else { return };
+        // The focus moved on (to the search, say): that typing is not the shortcut.
+        if !self.focus.is_focused(window) {
+            self.recording = None;
+            cx.set_global(Recorder(None));
+            cx.notify();
+            return;
+        }
         cx.stop_propagation();
         let stroke = &event.keystroke;
         let bare = self.ctx.state().settings.get(&key).is_some_and(|s| Control::of(s) == Control::Shortcut { bare: true });

@@ -66,7 +66,7 @@ pub fn read<V: 'static, T: 'static>(view: &mut V, field: fn(&mut V) -> &mut Load
 }
 
 /// Draws the view with the shell, and runs `again` now, when the host is reached again, and whenever `epoch` moves.
-pub fn keep<V: 'static>(ctx: &Ctx, window: &mut Window, cx: &mut Context<V>, epoch: fn(&HostState) -> u64, again: fn(&mut V, &mut Window, &mut Context<V>)) {
+pub fn keep<V: 'static>(ctx: &Ctx, window: &mut Window, cx: &mut Context<V>, epoch: impl Fn(&HostState) -> u64 + 'static, again: fn(&mut V, &mut Window, &mut Context<V>)) {
     let Some(shell) = ctx.shell.upgrade() else { return };
     let (mut seen, ctx) = (None, ctx.clone());
     let mut look = move |view: &mut V, window: &mut Window, cx: &mut Context<V>| {

@@ -36,6 +36,16 @@ fn name_of(a: &Account) -> String {
     if a.id.is_empty() { "Your own login".to_owned() } else { a.name.clone() }
 }
 
+/// A write, then the accounts read again: they have no event of their own.
+fn written<T: 'static>(host: &Host, call: impl Future<Output = agent_mesh_client::Result<T>> + 'static) -> impl Future<Output = agent_mesh_client::Result<T>> + 'static {
+    let host = host.clone();
+    async move {
+        let answer = call.await;
+        host.load_accounts();
+        answer
+    }
+}
+
 impl View {
     pub fn new(ctx: Ctx, window: &mut Window, cx: &mut Context<Self>) -> Self {
         kit::keep(
@@ -68,7 +78,8 @@ impl View {
             }
             let provider = if cli == "opencode" { "opencode-go" } else { "" };
             let method = if home { "home" } else { "key" };
-            kit::sent(save_host.api().add_account(AddAccountRequest { cli: cli.clone(), name, paid: v.on("paid"), method: method.to_owned(), provider: provider.to_owned(), ..Default::default() }))
+            let add = AddAccountRequest { cli: cli.clone(), name, paid: v.on("paid"), method: method.to_owned(), provider: provider.to_owned(), ..Default::default() };
+            kit::sent(written(&save_host, save_host.api().add_account(add)))
         };
         kit::open_form(form, window, cx, save, move |added, window, cx| {
             let Some(account) = added.account else { return };
@@ -88,7 +99,7 @@ impl View {
             if key.is_empty() {
                 return Err("Enter the key.".into());
             }
-            kit::sent(host.api().set_account_key(SetAccountKeyRequest { cli: cli.clone(), id: id.clone(), key, ..Default::default() }))
+            kit::sent(written(&host, host.api().set_account_key(SetAccountKeyRequest { cli: cli.clone(), id: id.clone(), key, ..Default::default() })))
         };
         kit::open_form(form, window, cx, save, |_, _, _| {});
     }
@@ -101,7 +112,7 @@ impl View {
             if name.is_empty() {
                 return Err("Enter a name.".into());
             }
-            kit::sent(host.api().update_account(UpdateAccountRequest { cli: cli.clone(), id: id.clone(), name, ..Default::default() }))
+            kit::sent(written(&host, host.api().update_account(UpdateAccountRequest { cli: cli.clone(), id: id.clone(), name, ..Default::default() })))
         };
         kit::open_form(form, window, cx, save, |_, _, _| {});
     }
@@ -148,7 +159,7 @@ impl View {
                     let Some(host) = &this.ctx.host else { return };
                     // Positions count from 1 among the added accounts.
                     let position = i32::try_from(to + 1).unwrap_or(i32::MAX);
-                    let call = host.api().update_account(UpdateAccountRequest { cli: cli.clone(), id: id.clone(), position, ..Default::default() });
+                    let call = written(host, host.api().update_account(UpdateAccountRequest { cli: cli.clone(), id: id.clone(), position, ..Default::default() }));
                     kit::act(call, window, cx, |_, _, _, _| {});
                 }));
                 row = row.action(kit::off(button, !can));
@@ -174,13 +185,14 @@ impl View {
                 menu.item(PopupMenuItem::new("Rename").on_click(move |_, window, cx| Self::rename(&rename_host, &renamed, window, cx)))
                     .item(PopupMenuItem::new(if planned.paid { "Mark as free" } else { "Mark as paid" }).on_click(move |_, window, cx| {
                         let plan = if planned.paid { AccountPlan::Free } else { AccountPlan::Paid };
-                        let call = plan_host.api().update_account(UpdateAccountRequest { cli: planned.cli.clone(), id: planned.id.clone(), plan: plan as i32, ..Default::default() });
+                        let update = UpdateAccountRequest { cli: planned.cli.clone(), id: planned.id.clone(), plan: plan as i32, ..Default::default() };
+                        let call = written(&plan_host, plan_host.api().update_account(update));
                         kit::go(call, window, cx, |_, _, _| {});
                     }))
                     .item(PopupMenuItem::new("Remove").on_click(move |_, window, cx| {
                         let (host, a) = (remove_host.clone(), removed.clone());
                         kit::confirm(format!("Remove “{}”?", a.name), "Its login or key is deleted from the host.", "Remove", window, cx, move |window, cx| {
-                            let call = host.api().remove_account(RemoveAccountRequest { cli: a.cli.clone(), id: a.id.clone(), ..Default::default() });
+                            let call = written(&host, host.api().remove_account(RemoveAccountRequest { cli: a.cli.clone(), id: a.id.clone(), ..Default::default() }));
                             kit::go(call, window, cx, |_, _, _| {});
                         });
                     }))

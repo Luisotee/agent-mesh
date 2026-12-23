@@ -2,9 +2,11 @@
 //! with its lead (rename, hand over or take over, retire, archive).
 
 use agent_mesh_client::proto::{
-    ArchiveAgentRequest, CancelHeldTaskRequest, GetCostRequest, GetCostResponse, GetRunOverviewRequest, GetRunOverviewResponse, HandOverRunRequest, HeldTask, RenameRunRequest, RetireAgentRequest,
-    RunOverview, SendHeldTaskRequest,
+    CancelHeldTaskRequest, GetCostRequest, GetCostResponse, GetRunOverviewRequest, GetRunOverviewResponse, HandOverRunRequest, HeldTask, LeadWait, RenameRunRequest, RetireAgentRequest, RunOverview,
+    SendHeldTaskRequest,
 };
+use std::time::Duration;
+
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
@@ -21,6 +23,7 @@ pub struct View {
     ctx: Ctx,
     overview: Load<GetRunOverviewResponse>,
     cost: Load<GetCostResponse>,
+    due: bool,
 }
 
 fn tokens(n: i64) -> String {
@@ -36,19 +39,26 @@ fn tokens(n: i64) -> String {
 impl View {
     pub fn new(ctx: Ctx, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let run = ctx.run.clone().unwrap_or_default();
-        kit::keep(
-            &ctx,
-            window,
-            cx,
-            // Only this run's events read it again.
-            {
-                thread_local!(static RUN: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) });
-                RUN.set(run);
-                |s| RUN.with_borrow(|run| s.run_epoch.get(run).copied().unwrap_or_default())
-            },
-            |this, _, cx| this.load(cx),
-        );
-        Self { ctx, overview: Load::default(), cost: Load::default() }
+        // Only this run's events read it again.
+        kit::keep(&ctx, window, cx, move |s| s.run_epoch.get(&run).copied().unwrap_or_default(), |this, _, cx| this.later(cx));
+        Self { ctx, overview: Load::default(), cost: Load::default(), due: false }
+    }
+
+    /// Reads again after a pause: a run in motion sends events far faster than the host should be asked for its cost.
+    fn later(&mut self, cx: &mut Context<Self>) {
+        if self.due {
+            return;
+        }
+        self.due = true;
+        let pause = if self.overview.value.is_some() { Duration::from_secs(2) } else { Duration::ZERO };
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(pause).await;
+            let _ = this.update(cx, |this, cx| {
+                this.due = false;
+                this.load(cx);
+            });
+        })
+        .detach();
     }
 
     fn load(&mut self, cx: &mut Context<Self>) {
@@ -93,11 +103,8 @@ impl View {
             .values()
             .filter(|r| r.id != run && !r.setup)
             .filter_map(|r| {
-                state
-                    .agents
-                    .get(&r.lead_id)
-                    .or_else(|| state.agents.values().find(|a| a.run_id == r.id && a.parent_id.is_empty()))
-                    .map(|a| (a.id.clone(), format!("{} · {}", if r.title.is_empty() { "New run" } else { &r.title }, a.name)))
+                let own = state.agents.values().find(|a| a.run_id == r.id && a.parent_id.is_empty() && !a.archived)?;
+                Some((own.id.clone(), format!("{} · {}", if r.title.is_empty() { "New run" } else { &r.title }, own.name)))
             })
             .collect();
         if leads.is_empty() {
@@ -134,8 +141,10 @@ impl View {
 
         if let Some(request) = run.as_ref().and_then(|r| r.lead_request.as_ref()) {
             let id = o.run_id.clone();
-            let mut row = Row::new(IconName::ArrowLeftRight, format!("{} wants to take over", request.agent_name), cx).line(request.why.clone());
-            for (decision, word) in [("accept", "Accept"), ("decline", "Decline")] {
+            let mine = request.waits_for() == LeadWait::User;
+            let why = if mine { request.why.clone() } else { format!("Waits for the current lead · {}", request.why) };
+            let mut row = Row::new(IconName::ArrowLeftRight, format!("{} wants to take over", request.agent_name), cx).line(why);
+            for (decision, word) in [("accept", "Accept"), ("decline", "Decline")].into_iter().skip(usize::from(!mine)) {
                 let id = id.clone();
                 row = row.action(kit::button(SharedString::from(format!("lead-{decision}")), word, None, cx).on_click(cx.listener(move |this, _, window, cx| {
                     this.hand_over(HandOverRunRequest { run_id: id.clone(), decision: decision.to_owned(), ..Default::default() }, window, cx);
@@ -157,23 +166,26 @@ impl View {
         rows.push(row.build(cx));
 
         if let Some(agent) = own {
-            let (retired, archived) = (agent.id.clone(), agent.id.clone());
-            let row = Row::new(IconName::Power, "Lead", cx)
-                .line(agent.name.clone())
-                .action(kit::button("retire-lead", "Retire", Some(IconName::CircleStop), cx).accessibility_label("Retire the lead").on_click(cx.listener(move |this, _, window, cx| {
+            let retired = agent.id.clone();
+            let mut row = Row::new(IconName::Power, "Lead", cx).line(agent.name.clone()).action(
+                kit::button("retire-lead", "Retire", Some(IconName::CircleStop), cx).accessibility_label("Retire the lead").on_click(cx.listener(move |this, _, window, cx| {
                     let Some(host) = this.ctx.host.clone() else { return };
                     let id = retired.clone();
                     kit::confirm("Retire the lead?".into(), "Its CLI is stopped. The conversation is kept.", "Retire", window, cx, move |window, cx| {
                         kit::go(host.api().retire_agent(RetireAgentRequest { agent: id.clone(), ..Default::default() }), window, cx, |_, _, _| {});
                     });
-                })))
-                .action(kit::button("archive-lead", "Archive", Some(IconName::Archive), cx).accessibility_label("Archive the lead").on_click(cx.listener(move |this, _, window, cx| {
-                    let Some(host) = this.ctx.host.clone() else { return };
-                    let id = archived.clone();
-                    kit::confirm("Archive the lead?".into(), "It leaves the lists. The host keeps its conversation.", "Archive", window, cx, move |window, cx| {
-                        kit::go(host.api().archive_agent(ArchiveAgentRequest { agent: id.clone(), ..Default::default() }), window, cx, |_, _, _| {});
+                })),
+            );
+            // Only a worktree the daemon made is archived; a lead in the user's own checkout has none.
+            if !agent.worktree.is_empty() && agent.adopted_pid == 0 && !agent.archived {
+                let id = agent.id.clone();
+                row = row.action(kit::button("archive-lead", "Archive", Some(IconName::Archive), cx).accessibility_label("Archive the lead").on_click(cx.listener(move |this, _, window, cx| {
+                    let (shell, id) = (this.ctx.shell.clone(), id.clone());
+                    window.defer(cx, move |window, cx| {
+                        let _ = shell.update(cx, |shell, cx| shell.ask_archive(id, false, window, cx));
                     });
                 })));
+            }
             rows.push(row.build(cx));
         }
         sections.push(kit::group(rows, cx));

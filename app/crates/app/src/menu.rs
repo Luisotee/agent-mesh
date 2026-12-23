@@ -174,7 +174,7 @@ impl Shell {
     }
 
     /// Archives a worker: its worktree goes, its branch stays. Commits on no remote are asked about first.
-    fn ask_archive(&mut self, agent: String, force: bool, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn ask_archive(&mut self, agent: String, force: bool, window: &mut Window, cx: &mut Context<Self>) {
         let me = cx.weak_entity();
         let what = if force { "Its branch has commits that no remote has." } else { "Its worktree is removed and its branch kept." };
         window.open_alert_dialog(cx, move |dialog, _, _| {
