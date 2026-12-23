@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -234,6 +235,7 @@ func gitROEnv() []string {
 func gitROCmd(ctx context.Context, dir string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir, "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"}, args...)...)
 	cmd.Env = gitROEnv()
+	cmd.WaitDelay = 2 * time.Second // a filter git started may hold its output open once git was stopped
 	return cmd
 }
 

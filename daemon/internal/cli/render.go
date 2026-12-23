@@ -478,21 +478,26 @@ func renderBrief(m proto.Message, w io.Writer) {
 	fmt.Fprintln(w, strings.TrimRight(m.(*v1.GetBriefResponse).Text, "\n"))
 }
 
-// renderFileDiff prints the diff as it is, but for control characters: the file's text must not drive the terminal.
-func renderFileDiff(m proto.Message, w io.Writer) {
-	res := m.(*v1.GetAgentFileDiffResponse)
-	if res.Reason != "" {
-		fmt.Fprintln(w, res.Reason)
-	}
-	if res.Binary {
-		fmt.Fprintln(w, "a binary file, or one over 32 MiB")
-	}
-	fmt.Fprint(w, strings.Map(func(r rune) rune {
+// plain is text with its control characters shown as U+FFFD, for text an agent wrote: it must not drive the terminal.
+func plain(s string) string {
+	return strings.Map(func(r rune) rune {
 		if r != '\n' && r != '\t' && unicode.IsControl(r) {
 			return '\uFFFD'
 		}
 		return r
-	}, strings.ReplaceAll(res.Diff, "\r\n", "\n")))
+	}, strings.ReplaceAll(s, "\r\n", "\n"))
+}
+
+// renderFileDiff prints the diff as it is, but for control characters.
+func renderFileDiff(m proto.Message, w io.Writer) {
+	res := m.(*v1.GetAgentFileDiffResponse)
+	if res.Reason != "" {
+		fmt.Fprintln(w, plain(res.Reason))
+	}
+	if res.Binary {
+		fmt.Fprintln(w, "a binary file, or one over 32 MiB")
+	}
+	fmt.Fprint(w, plain(res.Diff))
 	if res.Truncated {
 		fmt.Fprintln(w, "… cut at 512 KiB")
 	}

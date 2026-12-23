@@ -68,6 +68,14 @@ type changes struct {
 	onDisk bool
 }
 
+// workTree is git's option for the worktree on disk: without it the repo's core.worktree, the agent's to write, may name another folder.
+func (ch *changes) workTree() []string {
+	if !ch.onDisk {
+		return nil
+	}
+	return []string{"--work-tree=" + ch.dir}
+}
+
 // wirePath is a path as an answer carries it: a proto string must be UTF-8.
 func wirePath(path string) string { return strings.ToValidUTF8(path, "\uFFFD") }
 
@@ -112,12 +120,12 @@ func readChanges(ctx context.Context, a *v1.Agent) *changes {
 	}
 	ch.target = diffTarget
 	diffTarget = append(diffTarget[:len(diffTarget):len(diffTarget)], "--")
-	if raw, _, _, err := gitRORaw(ctx, dir, append([]string{"diff", "--numstat", "-z", "-M"}, diffTarget...)...); err == nil {
+	if raw, _, _, err := gitRORaw(ctx, dir, append(append(ch.workTree(), "diff", "--numstat", "-z", "-M"), diffTarget...)...); err == nil {
 		for _, f := range parseNumstat(string(raw)) {
 			files[f.Path] = f
 		}
 	}
-	if raw, _, _, err := gitRORaw(ctx, dir, append([]string{"diff", "--name-status", "-z", "-M"}, diffTarget...)...); err == nil {
+	if raw, _, _, err := gitRORaw(ctx, dir, append(append(ch.workTree(), "diff", "--name-status", "-z", "-M"), diffTarget...)...); err == nil {
 		var statuses map[string]string
 		statuses, ch.from = parseNameStatus(string(raw))
 		for path, status := range statuses {
@@ -127,7 +135,7 @@ func readChanges(ctx context.Context, a *v1.Agent) *changes {
 		}
 	}
 	if onDisk {
-		raw, _, _, err := gitRORaw(ctx, dir, "status", "--porcelain=v1", "-z", "--untracked-files=all")
+		raw, _, _, err := gitRORaw(ctx, dir, append(ch.workTree(), "status", "--porcelain=v1", "-z", "--untracked-files=all")...)
 		if err != nil {
 			return unreadable("git could not read its worktree's status")
 		}

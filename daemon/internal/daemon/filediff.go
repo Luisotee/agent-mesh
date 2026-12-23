@@ -22,7 +22,9 @@ import (
 const (
 	// maxFileDiff bounds the diff of one answer: a phone reads it over the relay.
 	maxFileDiff = 512 << 10
-	// fileDiffTime bounds git's work on one file.
+	// maxCompared is the largest file that is compared or read at all.
+	maxCompared = 32 << 20
+	// fileDiffTime bounds git's work for one answer, the list the path is looked up in included.
 	fileDiffTime = 20 * time.Second
 	// binaryLook is how far git itself looks for a NUL byte to call a file binary.
 	binaryLook = 8000
@@ -38,7 +40,16 @@ func (d *Daemon) GetAgentFileDiff(ctx context.Context, req *connect.Request[v1.G
 	if req.Msg.Path == "" {
 		return nil, invalid("name the file (--path), as `mesh changes` lists it")
 	}
+	caller := ctx
+	ctx, cancel := context.WithTimeout(ctx, fileDiffTime)
+	defer cancel()
 	ch := readChanges(ctx, a)
+	if ctx.Err() != nil { // what git had not said by then would read as "not changed"
+		if caller.Err() != nil {
+			return nil, caller.Err()
+		}
+		return connect.NewResponse(&v1.GetAgentFileDiffResponse{Reason: errSlow.Error()}), nil
+	}
 	out := &v1.GetAgentFileDiffResponse{Reason: ch.answer.Reason}
 	if !ch.answer.Available {
 		return connect.NewResponse(out), nil
@@ -57,8 +68,8 @@ func (d *Daemon) GetAgentFileDiff(ctx context.Context, req *connect.Request[v1.G
 		diff, err = ch.trackedDiff(ctx, path)
 	}
 	switch {
-	case ctx.Err() != nil:
-		return nil, ctx.Err()
+	case caller.Err() != nil:
+		return nil, caller.Err()
 	case errors.Is(err, errBinary):
 		out.Available, out.Binary = true, true
 	case err != nil:
@@ -76,31 +87,34 @@ func (d *Daemon) GetAgentFileDiff(ctx context.Context, req *connect.Request[v1.G
 	return connect.NewResponse(out), nil
 }
 
-var errBinary = errors.New("a binary file")
+var (
+	errBinary = errors.New("a binary file")
+	errSlow   = errors.New("git took too long to compare it")
+)
 
-// find is git's spelling of a listed path.
+// find is git's spelling of a listed path. Names that differ only in bytes that aren't UTF-8 are listed alike: the first is taken.
 func (ch *changes) find(asked string) (string, bool) {
 	if _, ok := ch.files[asked]; ok {
 		return asked, true
 	}
+	found := ""
 	for path := range ch.files {
-		if wirePath(path) == asked {
-			return path, true
+		if wirePath(path) == asked && (found == "" || path < found) {
+			found = path
 		}
 	}
-	return "", false
+	return found, found != ""
 }
 
 // trackedDiff is git's diff of a file it knows, at most a little over maxFileDiff of it. The repo's config and attributes are the
 // agent's to write, so no program they name for diffs is run, and none of them changes the diff's form.
 func (ch *changes) trackedDiff(ctx context.Context, path string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, fileDiffTime)
+	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	args := []string{
-		"--literal-pathspecs", "-c", "core.bigFileThreshold=32m", "-c", "core.quotePath=false",
+	args := append(ch.workTree(), "--literal-pathspecs", "-c", fmt.Sprintf("core.bigFileThreshold=%d", maxCompared), "-c", "core.quotePath=false",
+		"-c", "diff.suppressBlankEmpty=false",
 		"diff", "--patch", "--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/",
-		"--unified=3", "--inter-hunk-context=0", "--submodule=short", "-M",
-	}
+		"--unified=3", "--inter-hunk-context=0", "--submodule=short", "-O/dev/null", "-M")
 	paths := []string{path}
 	// A path names what is under it too, when a file took a folder's place or the other way round: the two sides differ by this.
 	switch ch.files[path].Status {
@@ -116,7 +130,6 @@ func (ch *changes) trackedDiff(ctx context.Context, path string) ([]byte, error)
 	}
 	args = append(append(append(args, ch.target...), "--"), paths...)
 	cmd := gitROCmd(ctx, ch.dir, args...)
-	cmd.WaitDelay = 2 * time.Second
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	pipe, err := cmd.StdoutPipe()
@@ -135,7 +148,7 @@ func (ch *changes) trackedDiff(ctx context.Context, path string) ([]byte, error)
 	werr := cmd.Wait()
 	switch {
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		return nil, errors.New("git took too long to compare it")
+		return nil, errSlow
 	case rerr != nil || werr != nil:
 		return nil, fmt.Errorf("git could not compare it: %s", clip(wirePath(strings.TrimSpace(stderr.String())), 300))
 	}
@@ -176,6 +189,9 @@ func untrackedDiff(worktree, path string) ([]byte, error) {
 	case st.Mode().IsRegular():
 		if st.Mode()&0o111 != 0 {
 			mode = "100755"
+		}
+		if st.Size() > maxCompared {
+			return nil, errBinary
 		}
 		// Not waiting: were it a pipe by now, opening it would hang.
 		f, err := root.OpenFile(name, os.O_RDONLY|syscall.O_NONBLOCK, 0)
