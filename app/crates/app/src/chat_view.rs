@@ -1,5 +1,6 @@
 //! The open agent's conversation: which one is read, and its rows in a virtualised list.
 
+use std::ops::Range;
 use std::sync::Arc;
 
 use agent_mesh_client::chat::{Chat, ChatState, Item, ItemKind, ToolCall, tools_summary};
@@ -24,6 +25,8 @@ pub struct OpenChat {
     pub agent: String,
     pub chat: Chat,
     pub state: Arc<ChatState>,
+    /// The items of each row of the list: neighbouring notes and tool lines share one.
+    rows: Vec<Range<usize>>,
     scroller: Entity<MessageScrollerState>,
     _watch: Task<()>,
     _follow: Subscription,
@@ -63,8 +66,8 @@ impl Shell {
         chat.set_visible(visible);
         let state = chat.state();
         // The last row holds what is not part of the record: what waits, and what the agent does now.
-        let rows = state.items.len() + 1;
-        let scroller = cx.new(|cx| MessageScrollerState::new(rows, cx).with_alignment(ListAlignment::Bottom));
+        let rows = rows(&state.items, &agent.id);
+        let scroller = cx.new(|cx| MessageScrollerState::new(rows.len() + 1, cx).with_alignment(ListAlignment::Bottom));
         let mut watch = chat.watch();
         let id = agent.id.clone();
         let task = cx.spawn(async move |this, cx| {
@@ -82,7 +85,7 @@ impl Shell {
                 open.chat.set_following(!scroller.read(cx).is_scrolled_up());
             }
         });
-        self.open_chat = Some(OpenChat { host: host_id, agent: agent.id.clone(), chat, state, scroller, _watch: task, _follow: follow });
+        self.open_chat = Some(OpenChat { host: host_id, agent: agent.id.clone(), chat, state, rows, scroller, _watch: task, _follow: follow });
         self.want_choices(target, cx);
     }
 
@@ -92,11 +95,16 @@ impl Shell {
             return;
         };
         let old = std::mem::replace(&mut open.state, next.clone());
-        let same = |(a, b): &(&Arc<Item>, &Arc<Item>)| a.id == b.id;
-        let head = old.items.iter().zip(next.items.iter()).take_while(same).count();
-        let tail = old.items[head..].iter().rev().zip(next.items[head..].iter().rev()).take_while(same).count();
-        let (old_end, new_end) = (old.items.len() - tail, next.items.len() - tail);
-        let changed: Vec<usize> = old.items[..head].iter().zip(&next.items[..head]).enumerate().filter(|(_, (a, b))| !Arc::ptr_eq(a, b)).map(|(i, _)| i).collect();
+        let rows = rows(&next.items, agent);
+        let was = std::mem::replace(&mut open.rows, rows.clone());
+        // A row is the one it was while it starts with the same item.
+        let same = |(a, b): &(&Range<usize>, &Range<usize>)| old.items[a.start].id == next.items[b.start].id;
+        let head = was.iter().zip(&rows).take_while(same).count();
+        let tail = was[head..].iter().rev().zip(rows[head..].iter().rev()).take_while(same).count();
+        let (old_end, new_end) = (was.len() - tail, rows.len() - tail);
+        let kept = was[..head].iter().zip(&rows[..head]).enumerate();
+        let changed: Vec<usize> =
+            kept.filter(|(_, (a, b))| a.len() != b.len() || old.items[(*a).clone()].iter().zip(&next.items[(*b).clone()]).any(|(x, y)| !Arc::ptr_eq(x, y))).map(|(i, _)| i).collect();
         open.scroller.update(cx, |list, cx| {
             if head != old_end || head != new_end {
                 list.splice(head..old_end, new_end - head, cx);
@@ -104,7 +112,7 @@ impl Shell {
             for i in changed {
                 list.remeasure_items(i..i + 1, cx);
             }
-            let last = next.items.len();
+            let last = rows.len();
             list.remeasure_items(last..last + 1, cx);
         });
         cx.notify();
@@ -113,7 +121,7 @@ impl Shell {
     /// Lays the last row out again: what it holds comes from the host's state, not the record.
     pub(crate) fn remeasure_tail(&self, cx: &mut Context<Self>) {
         if let Some(open) = &self.open_chat {
-            let last = open.state.items.len();
+            let last = open.rows.len();
             open.scroller.update(cx, |list, cx| list.remeasure_items(last..last + 1, cx));
         }
     }
@@ -147,31 +155,76 @@ impl Shell {
         if ix == 0 && open.state.loaded && !open.state.at_start && !open.state.loading_earlier && open.state.error.is_none() {
             open.chat.load_earlier();
         }
-        let body = match open.state.items.get(ix) {
-            Some(item) => self.render_item(&item.clone(), cx),
+        let body = match open.rows.get(ix).map(|row| open.state.items[row.clone()].to_vec()) {
+            Some(items) if items.first().is_some_and(|i| quiet(i, &open.agent)) => self.render_quiet(&items, cx),
+            Some(items) => items.first().map_or_else(|| div().into_any_element(), |item| self.render_item(item, cx)),
             None => self.render_tail(window, cx),
         };
         h_flex().w_full().justify_center().px(px(28.)).child(v_flex().w_full().max_w(px(COLUMN)).child(body)).into_any_element()
     }
 
+    /// A row of its own: what was said or asked, or a command's output.
     fn render_item(&self, item: &Item, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         match &item.kind {
             ItemKind::User(e) => user_bubble(&item.id, &e.text, &rail).into_any_element(),
             ItemKind::Assistant(e) => self.render_reply(&item.id, &e.text, cx),
-            ItemKind::Mesh { line, doorbell } => {
-                let read = self.open_chat.as_ref().is_some_and(|c| matches!(c.state.messages, agent_mesh_client::state::Load::Loaded));
-                if *doorbell && read { div().into_any_element() } else { note(IconName::Mail, line.clone(), rail.muted) }
-            }
-            ItemKind::Event(e) => note(IconName::Info, e.text.clone(), rail.muted),
-            ItemKind::Output(e) => div().my(px(6.)).p(px(12.)).rounded(px(10.)).bg(rail.soft).font_family(MONO).text_size(px(12.5)).child(e.text.clone()).into_any_element(),
-            ItemKind::Tools(calls) => self.render_tools(&item.id, calls, cx),
+            ItemKind::Output(e) => div().my(px(4.)).p(px(12.)).rounded(px(10.)).bg(rail.soft).font_family(MONO).text_size(px(12.5)).child(e.text.clone()).into_any_element(),
             ItemKind::Asked(call) => render_asked(call, &rail),
-            ItemKind::Message(m) if m.from.as_ref().is_some_and(|f| f.class() == ActorClass::Device && self.open_chat.as_ref().is_some_and(|c| c.agent != f.id)) => {
-                user_bubble(&item.id, &m.body, &rail).into_any_element()
-            }
-            ItemKind::Message(m) => self.render_message(&item.id, m, cx),
+            ItemKind::Message(m) => user_bubble(&item.id, &m.body, &rail).into_any_element(),
+            // The quiet ones share rows ([`Shell::render_quiet`]).
+            ItemKind::Mesh { .. } | ItemKind::Event(_) | ItemKind::Tools(_) => div().into_any_element(),
         }
+    }
+
+    /// Notes, messages of the mesh and tool lines side by side, and under them what is opened.
+    fn render_quiet(&self, items: &[Arc<Item>], cx: &mut Context<Self>) -> AnyElement {
+        let rail = Rail::of(cx);
+        let read = self.open_chat.as_ref().is_some_and(|c| matches!(c.state.messages, agent_mesh_client::state::Load::Loaded));
+        let mut chips = Vec::new();
+        let mut details = Vec::new();
+        for item in items {
+            match &item.kind {
+                // A doorbell whose messages have their own chips says nothing more.
+                ItemKind::Mesh { doorbell: true, .. } if read => {}
+                ItemKind::Mesh { line, .. } => chips.push(note(IconName::Mail, self.named(line), rail.muted)),
+                ItemKind::Event(e) => chips.push(note(IconName::Info, self.named(&e.text), rail.muted)),
+                ItemKind::Tools(calls) => {
+                    chips.push(self.tools_chip(&item.id, calls, cx));
+                    if self.expanded.contains(&item.id) {
+                        details.push(tool_calls(calls, &rail));
+                    }
+                }
+                ItemKind::Message(m) => {
+                    chips.push(self.message_chip(&item.id, m, cx));
+                    if self.expanded.contains(&item.id) {
+                        let body = parts::markdown(SharedString::from(format!("msg-md-{}", item.id)), m.body.clone());
+                        details.push(div().w_full().p(px(12.)).rounded(px(12.)).bg(rail.soft).text_size(px(14.)).child(body).into_any_element());
+                    }
+                }
+                _ => {}
+            }
+        }
+        if chips.is_empty() {
+            return div().into_any_element();
+        }
+        v_flex().w_full().pl(px(45.)).py(px(2.)).gap(px(4.)).child(h_flex().w_full().flex_wrap().items_center().gap_x(px(6.)).gap_y(px(2.)).children(chips)).children(details).into_any_element()
+    }
+
+    /// A text of the mesh with each agent's title where it has its id or name.
+    fn named(&self, text: &str) -> String {
+        let state = self.state();
+        let mut said = text.to_owned();
+        for agent in state.agents.values() {
+            let Some(view) = state.lists.agents.get(&agent.id) else { continue };
+            for long in [&agent.id, &agent.name] {
+                // A short name is a word that other words may hold.
+                if long.len() >= 10 && said.contains(long.as_str()) {
+                    said = said.replace(long.as_str(), &view.short_name);
+                }
+            }
+        }
+        said
     }
 
     fn render_reply(&self, id: &str, text: &str, cx: &mut Context<Self>) -> AnyElement {
@@ -188,13 +241,13 @@ impl Shell {
             .w_full()
             .items_start()
             .gap(px(13.))
-            .py(px(9.))
+            .py(px(4.))
             .child(Avatar::new(32., icon, fill, ink).lead(lead))
             .child(
                 v_flex()
                     .flex_1()
                     .min_w_0()
-                    .gap(px(3.))
+                    .gap(px(1.))
                     .child(div().text_size(px(13.)).font_weight(FontWeight::BOLD).text_color(rail.muted).child(who))
                     .child(div().w_full().text_size(px(15.)).line_height(px(23.)).child(parts::markdown(SharedString::from(format!("md-{id}")), text.to_owned()))),
             )
@@ -210,7 +263,7 @@ impl Shell {
         cx.notify();
     }
 
-    fn render_tools(&self, id: &str, calls: &[ToolCall], cx: &mut Context<Self>) -> AnyElement {
+    fn tools_chip(&self, id: &str, calls: &[ToolCall], cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let open = self.expanded.contains(id);
         let running = calls.iter().any(ToolCall::is_running);
@@ -220,58 +273,32 @@ impl Shell {
             summary.push_str(&format!(" · {failed} failed"));
         }
         let key = id.to_owned();
-        v_flex()
-            .w_full()
-            .items_start()
-            .py(px(3.))
-            .pl(px(45.))
+        parts::plain(SharedString::from(format!("tools-{id}")), 8., None, cx)
+            .accessibility_label(SharedString::from(summary.clone()))
+            .max_w_full()
+            .on_click(cx.listener(move |this, _, _, cx| this.toggle_expanded(&key, cx)))
             .child(
-                parts::plain(SharedString::from(format!("tools-{id}")), 8., None, cx)
-                    .accessibility_label(SharedString::from(summary.clone()))
-                    .max_w_full()
-                    .on_click(cx.listener(move |this, _, _, cx| this.toggle_expanded(&key, cx)))
-                    .child(
-                        h_flex()
-                            .gap(px(8.))
-                            .items_center()
-                            .px(px(8.))
-                            .py(px(4.))
-                            .text_size(px(13.))
-                            .text_color(rail.muted)
-                            .child(parts::icon(if running { IconName::LoaderCircle } else { IconName::Wrench }, 14.))
-                            .child(div().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(summary))
-                            .child(parts::icon(if open { IconName::ChevronDown } else { IconName::ChevronRight }, 14.)),
-                    ),
+                h_flex()
+                    .gap(px(7.))
+                    .items_center()
+                    .px(px(8.))
+                    .py(px(3.))
+                    .text_size(px(13.))
+                    .text_color(rail.muted)
+                    .child(parts::icon(if running { IconName::LoaderCircle } else { IconName::Wrench }, 14.))
+                    .child(div().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(summary))
+                    .child(parts::icon(if open { IconName::ChevronDown } else { IconName::ChevronRight }, 14.)),
             )
-            .when(open, |el| {
-                el.children(calls.iter().map(|c| {
-                    let error = c.result.as_ref().filter(|r| r.is_error);
-                    v_flex()
-                        .w_full()
-                        .pl(px(8.))
-                        .py(px(3.))
-                        .gap(px(2.))
-                        .font_family(MONO)
-                        .text_size(px(12.5))
-                        .child(
-                            h_flex()
-                                .w_full()
-                                .gap(px(9.))
-                                .child(div().flex_none().font_weight(FontWeight::BOLD).child(c.call.tool.clone()))
-                                .child(div().flex_1().min_w_0().text_color(rail.muted).child(c.call.tool_input.clone())),
-                        )
-                        .when_some(error, |el, r| el.child(div().text_color(rail.del).child(r.text.clone())))
-                }))
-            })
             .into_any_element()
     }
 
-    fn render_message(&self, id: &str, m: &Message, cx: &mut Context<Self>) -> AnyElement {
+    fn message_chip(&self, id: &str, m: &Message, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let agent = self.open_chat.as_ref().map(|c| c.agent.as_str());
         let from = m.from.as_ref();
         let sent = from.is_some_and(|f| Some(f.id.as_str()) == agent);
-        let name = if sent { format!("To {}", m.to_name) } else { from.map_or_else(|| "mesh".to_owned(), |f| f.name.clone()) };
+        let title = |id: &str, name: &str| self.state().lists.agents.get(id).map_or_else(|| name.to_owned(), |v| v.short_name.clone());
+        let name = if sent { format!("To {}", title(&m.to_id, &m.to_name)) } else { from.map_or_else(|| "mesh".to_owned(), |f| title(&f.id, &f.name)) };
         let (icon, verb) = match m.r#type() {
             MessageType::Task => (IconName::ListTodo, "task"),
             MessageType::Plan => (IconName::Map, "plan"),
@@ -282,44 +309,82 @@ impl Shell {
             MessageType::Wait => (IconName::Hourglass, "waits"),
             _ => (IconName::Info, "note"),
         };
-        let open = self.expanded.contains(id);
         let key = id.to_owned();
-        v_flex()
-            .w_full()
-            .items_start()
-            .py(px(4.))
-            .pl(px(45.))
-            .gap(px(4.))
+        parts::plain(SharedString::from(format!("msg-{id}")), 100., None, cx)
+            .accessibility_label(SharedString::from(format!("{name}: {verb}")))
+            .max_w_full()
+            .border_1()
+            .border_color(rail.line)
+            .on_click(cx.listener(move |this, _, _, cx| this.toggle_expanded(&key, cx)))
             .child(
-                parts::plain(SharedString::from(format!("msg-{id}")), 100., None, cx)
-                    .accessibility_label(SharedString::from(format!("{name}: {verb}")))
-                    .border_1()
-                    .border_color(rail.line)
-                    .on_click(cx.listener(move |this, _, _, cx| this.toggle_expanded(&key, cx)))
-                    .child(
-                        h_flex()
-                            .gap(px(8.))
-                            .items_center()
-                            .px(px(12.))
-                            .py(px(5.))
-                            .text_size(px(13.))
-                            .child(parts::icon(icon, 14.).text_color(if m.r#type() == MessageType::Failed { rail.del } else { rail.muted }))
-                            .child(div().font_weight(FontWeight::BOLD).child(name))
-                            .child(div().text_color(rail.muted).child(verb)),
-                    ),
+                h_flex()
+                    .gap(px(7.))
+                    .items_center()
+                    .px(px(10.))
+                    .py(px(2.))
+                    .text_size(px(13.))
+                    .child(parts::icon(icon, 14.).text_color(if m.r#type() == MessageType::Failed { rail.del } else { rail.muted }))
+                    .child(div().font_weight(FontWeight::BOLD).child(name))
+                    .child(div().text_color(rail.muted).child(verb)),
             )
-            .when(open, |el| el.child(div().w_full().p(px(12.)).rounded(px(12.)).bg(rail.soft).text_size(px(14.)).child(parts::markdown(SharedString::from(format!("msg-md-{id}")), m.body.clone()))))
             .into_any_element()
     }
 }
 
+/// Whether an item shares a row with its quiet neighbours.
+fn quiet(item: &Item, agent: &str) -> bool {
+    match &item.kind {
+        ItemKind::Mesh { .. } | ItemKind::Event(_) | ItemKind::Tools(_) => true,
+        // What the user sent from a device is theirs, and reads as such.
+        ItemKind::Message(m) => !m.from.as_ref().is_some_and(|f| f.class() == ActorClass::Device && f.id != agent),
+        ItemKind::User(_) | ItemKind::Assistant(_) | ItemKind::Output(_) | ItemKind::Asked(_) => false,
+    }
+}
+
+/// The items of each row: a run of quiet ones is one row.
+fn rows(items: &[Arc<Item>], agent: &str) -> Vec<Range<usize>> {
+    let mut rows: Vec<Range<usize>> = Vec::new();
+    for (i, item) in items.iter().enumerate() {
+        match rows.last_mut() {
+            Some(last) if quiet(item, agent) && quiet(&items[last.start], agent) => last.end = i + 1,
+            _ => rows.push(i..i + 1),
+        }
+    }
+    rows
+}
+
+/// The calls of an opened tool line.
+fn tool_calls(calls: &[ToolCall], rail: &Rail) -> AnyElement {
+    v_flex()
+        .w_full()
+        .children(calls.iter().map(|c| {
+            let error = c.result.as_ref().filter(|r| r.is_error);
+            v_flex()
+                .w_full()
+                .pl(px(8.))
+                .py(px(3.))
+                .gap(px(2.))
+                .font_family(MONO)
+                .text_size(px(12.5))
+                .child(
+                    h_flex()
+                        .w_full()
+                        .gap(px(9.))
+                        .child(div().flex_none().font_weight(FontWeight::BOLD).child(c.call.tool.clone()))
+                        .child(div().flex_1().min_w_0().text_color(rail.muted).child(c.call.tool_input.clone())),
+                )
+                .when_some(error, |el, r| el.child(div().text_color(rail.del).child(r.text.clone())))
+        }))
+        .into_any_element()
+}
+
 /// What the user wrote, on the right.
 pub fn user_bubble(id: &str, text: &str, rail: &Rail) -> Div {
-    h_flex().w_full().justify_end().py(px(9.)).child(
+    h_flex().w_full().justify_end().py(px(5.)).child(
         div()
             .max_w(relative(0.82))
-            .px(px(16.))
-            .py(px(11.))
+            .px(px(15.))
+            .py(px(8.))
             .rounded(px(16.))
             .rounded_br(px(5.))
             .bg(rail.mine)
@@ -329,26 +394,16 @@ pub fn user_bubble(id: &str, text: &str, rail: &Rail) -> Div {
     )
 }
 
-/// A quiet line for what the CLI or the mesh wrote itself.
+/// A quiet note of what the CLI or the mesh wrote itself.
 fn note(icon: IconName, text: String, color: Hsla) -> AnyElement {
-    h_flex()
-        .w_full()
-        .items_center()
-        .gap(px(8.))
-        .py(px(4.))
-        .pl(px(53.))
-        .text_size(px(13.))
-        .text_color(color)
-        .child(parts::icon(icon, 14.))
-        .child(div().flex_1().min_w_0().child(text))
-        .into_any_element()
+    h_flex().max_w_full().items_center().gap(px(7.)).px(px(8.)).py(px(3.)).text_size(px(13.)).text_color(color).child(parts::icon(icon, 14.)).child(div().min_w_0().child(text)).into_any_element()
 }
 
 /// A question the record shows as asked, with what was answered.
 fn render_asked(call: &ToolCall, rail: &Rail) -> AnyElement {
     v_flex()
         .ml(px(45.))
-        .my(px(6.))
+        .my(px(4.))
         .p(px(14.))
         .gap(px(6.))
         .rounded(px(14.))
