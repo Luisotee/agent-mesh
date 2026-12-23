@@ -4,6 +4,7 @@
 use agent_mesh_client::autonomy::RunLevel;
 use agent_mesh_client::json::to_value;
 use agent_mesh_client::launch::{join_args, launch_args, launch_flags, split_args, with_launch_args};
+use agent_mesh_client::models::cli_name;
 use agent_mesh_client::proto::{ListHostsRequest, ListProjectsRequest, Project, SetSettingRequest};
 use agent_mesh_client::words::repo_name;
 use gpui_kit::assets::IconName;
@@ -124,7 +125,7 @@ impl Shell {
         let typed: Vec<String> = args.iter().filter(|a| !flags.iter().any(|f| f.0 == *a)).cloned().collect();
         fields.push(Field::line("args", "Other launch arguments", join_args(&typed)).placeholder("--add-dir /path").hint("Quote an argument that has a space."));
         if !repo.is_empty() && !kind.is_empty() {
-            fields.push(Field::switch("remember", format!("Use these for every {kind} agent in {}", repo_name(repo)), more.remember));
+            fields.push(Field::switch("remember", format!("Use these for every {} agent in {}", cli_name(&kind), repo_name(repo)), more.remember));
         }
         if matches!(target, Target::New) {
             let at = LEVELS.iter().find(|l| l.0 == more.level).map_or("inherit", |l| l.1);
