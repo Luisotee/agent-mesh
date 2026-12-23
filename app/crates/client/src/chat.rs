@@ -676,6 +676,8 @@ impl Reader {
             .flat_map(|r| r.list.values())
             .filter(|m| m.to_id == self.agent || m.from.as_ref().is_some_and(|f| f.id == self.agent))
             .filter(|m| millis(m.created_at) >= from || open.contains(m.id.as_str()))
+            // The setup agent's task is the host's own line, not something the user said.
+            .filter(|m| m.body.trim() != SETUP_SEED)
             .collect();
         mine.sort_by_cached_key(|m| MessageKey::of(m));
         mine.into_iter().map(|m| Item { id: format!("m-{}", m.id), at: millis(m.created_at), kind: ItemKind::Message(m.clone()) }).collect()
