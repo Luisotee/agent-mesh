@@ -27,12 +27,36 @@ func Removals(command string) []string {
 	return out
 }
 
-// credentialRE finds the usual places of a credential on a command line: an Authorization header, a flag or a variable
-// named like one, and the user part of a URL. A guard against the ordinary case, not a promise.
-var credentialRE = regexp.MustCompile(`(?i)(\bauthorization:\s*(?:(?:bearer|basic|token)\s+)?|\b(?:bearer|basic)\s+|[\w-]*(?:password|passwd|secret|token|api[_-]?key|access[_-]?key)[\w-]*(?:\s*[=:]\s*|\s+)["']?|://[^\s/:@]*:)[^\s"'@;&|]+`)
+// credentialREs find the usual places of a credential on a command line, whatever it looks like: an Authorization header, a
+// flag or a variable named like one, curl's `-u user:password`, the password glued to MySQL's `-p`, sshpass's `-p`, and the
+// user part of a URL (a lone token included). Group 1 is what stays. A guard against the ordinary case, not a promise.
+var credentialREs = func() []*regexp.Regexp {
+	const value = `(?:"[^"]*"|'[^']*'|[^\s"';&|]+)`
+	out := []*regexp.Regexp{}
+	for _, re := range []string{
+		`(?i)(://)(?:[^\s/@"']+|[^\s/:@"']*:[^\s@"']+)@`,
+		`(?i)(\bauthorization:\s*(?:(?:bearer|basic|token)\s+)?|\b(?:bearer|basic)\s+)` + value,
+		`(?i)([\w-]*(?:password|passwd|passphrase|secret|token|api[_-]?key|access[_-]?key)[\w-]*(?:\s*[=:]\s*|\s+))` + value,
+		`(?i)(\s(?:-[a-z]*u|--(?:proxy-)?user)(?:=|\s*))(?:"[^":]*:[^"]*"|'[^':]*:[^']*'|[^\s"':]*:` + value + `)`,
+		`(\b(?:mysql|mariadb)[\w-]*\s(?:[^;&|\n]*\s)?-p)` + value,
+		`(\bsshpass\s(?:[^;&|\n]*\s)?-p\s*)` + value,
+	} {
+		out = append(out, regexp.MustCompile(re))
+	}
+	return out
+}()
 
-// MaskCredentials is a command with what credentialRE finds replaced, for a text that is stored.
-func MaskCredentials(command string) string { return credentialRE.ReplaceAllString(command, "${1}***") }
+// MaskCredentials is a command with what credentialREs find replaced, for a text that is stored.
+func MaskCredentials(command string) string {
+	for i, re := range credentialREs {
+		to := "${1}***"
+		if i == 0 {
+			to += "@"
+		}
+		command = re.ReplaceAllString(command, to)
+	}
+	return command
+}
 
 // RefuseGuard is what an agent reads when a prompt its CLI raised with its prompts off is refused at once: nobody is
 // there to answer, and the mesh never approves what the CLI's own last guard stopped. It says how to go on, so the

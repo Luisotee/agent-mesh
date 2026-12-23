@@ -380,7 +380,8 @@ const retireQuiet = 10 * time.Second
 // unread mail (work is coming, or a doorbell was lost); one whose newest report since its last task or answer isn't
 // done or failed (a plan or question waits on its parent: see below for the question); or one a client with input rights is attached to
 // (the viewer rule: someone is looking); nor one that declared a wait to its parent after its report (`mesh send parent
-// --type wait`: it is still at work on a gate or a review, and a retire would end that).
+// --type wait`: it is still at work on a gate or a review, and a retire would end that); nor one with an ask of its own
+// still queued or open (`holdsAsk`: a retire would stop its reviewers in the middle of their work).
 //
 // An agent whose newest report is a `question` or a `plan` is waiting on its parent: after `idle_retire.waiting` (0
 // never) it is retired too. An answer to the question (a message that resumes a stopped agent) brings it back in its own
@@ -471,7 +472,7 @@ func (d *Daemon) retireIdle(ctx context.Context) {
 		if viewed[a.TerminalId] {
 			continue
 		}
-		if waiting && d.holdsWaiting(ctx, r, a, agents) {
+		if waiting && d.holdsWaiting(ctx, r, a, agents) || !waiting && holdsAsk(r, a) {
 			continue
 		}
 		if err := d.autoRetire(ctx, a.Id, report.Id, after, waiting, reason); err != nil && ctx.Err() == nil {
@@ -510,26 +511,30 @@ func holdsWaitingInStore(r store.Reader, a *v1.Agent, all []*v1.Agent) bool {
 	if q, err := r.QueuedPrompts(a.Id); err != nil || len(q) > 0 {
 		return true
 	}
-	if queued, err := r.QueuedAsks(); err != nil {
+	if holdsAsk(r, a) {
 		return true
-	} else {
-		for _, k := range queued {
-			if k.CallerId == a.Id {
-				return true
-			}
-		}
-	}
-	if asks, err := r.OpenAsks(); err != nil {
-		return true
-	} else {
-		for _, k := range asks {
-			if k.CallerId == a.Id {
-				return true
-			}
-		}
 	}
 	for _, o := range all {
 		if o.PlannerId == a.Id && !stopped(o) {
+			return true
+		}
+	}
+	return false
+}
+
+// holdsAsk reports whether an ask the agent called (a review round, a question to peers) is queued or still open: its
+// reviewers would be retired with it and their work lost, whatever its own report says. A store error counts as holding.
+func holdsAsk(r store.Reader, a *v1.Agent) bool {
+	queued, err := r.QueuedAsks()
+	if err != nil {
+		return true
+	}
+	open, err := r.OpenAsks()
+	if err != nil {
+		return true
+	}
+	for _, k := range append(queued, open...) {
+		if k.CallerId == a.Id {
 			return true
 		}
 	}
@@ -653,6 +658,8 @@ func (d *Daemon) autoRetire(ctx context.Context, agentID, reportID string, after
 			if holdsWaitingInStore(tx.Reader, a, all) {
 				return nil
 			}
+		} else if holdsAsk(tx.Reader, a) {
+			return nil
 		}
 		report, err := lastReport(tx.Reader, a)
 		if err != nil || report == nil || report.Id != reportID || waitedSince(tx.Reader, a, report) {
