@@ -102,7 +102,14 @@ func (d *Daemon) ListWaiting(ctx context.Context, req *connect.Request[v1.ListWa
 		if len(agents) == 0 {
 			continue
 		}
-		if lead := agents[0]; lead.Role == v1.AgentRole_AGENT_ROLE_ROOT {
+		if req := run.LeadRequest; req != nil {
+			mergeable = append(mergeable, &v1.Waiting{Kind: v1.WaitingKind_WAITING_KIND_HAND_OVER, RunId: run.Id, AgentId: req.LeadId,
+				Detail: req.AgentName + " asks to lead this run: " + req.Why, ForUser: req.WaitsFor == v1.LeadWait_LEAD_WAIT_USER})
+		}
+		if lead, err := d.runRoot(r, run.Id); err == nil {
+			if byID[lead.Id] == nil { // another run's lead leads it
+				byID[lead.Id] = d.agentView(lead)
+			}
 			// The store keeps what waits (plans and questions no answer has followed): a read of the open items,
 			// not of the lead's and each author's whole inbox.
 			open, err := r.Waiting(lead.Id)

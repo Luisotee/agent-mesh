@@ -571,7 +571,7 @@ func (d *Daemon) Handler() http.Handler {
 		// A message is read (and gunzipped) whole before the interceptor checks its token: the read stops at
 		// apiReadMax, so a call with no token can't make meshd hold an unbounded body.
 		path, h := agentmeshv1connect.NewMeshServiceHandler(d, connect.WithReadMaxBytes(apiReadMax),
-			connect.WithInterceptors(auth.NewInterceptor(d.reg, d), d.agyCredInterceptor(), d.hintInterceptor()))
+			connect.WithInterceptors(auth.NewInterceptor(d.reg, d), leadInterceptor{d}, d.agyCredInterceptor(), d.hintInterceptor()))
 		d.mux.Handle(path, markUnixSocket(h))
 		ppath, ph := agentmeshv1connect.NewPairingServiceHandler(d, connect.WithReadMaxBytes(apiReadMax))
 		d.mux.Handle(ppath, ph)

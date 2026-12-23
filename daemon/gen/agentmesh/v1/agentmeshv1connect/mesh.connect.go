@@ -74,6 +74,8 @@ const (
 	MeshServiceGetRunOverviewProcedure = "/agentmesh.v1.MeshService/GetRunOverview"
 	// MeshServiceOpenViewProcedure is the fully-qualified name of the MeshService's OpenView RPC.
 	MeshServiceOpenViewProcedure = "/agentmesh.v1.MeshService/OpenView"
+	// MeshServiceHandOverRunProcedure is the fully-qualified name of the MeshService's HandOverRun RPC.
+	MeshServiceHandOverRunProcedure = "/agentmesh.v1.MeshService/HandOverRun"
 	// MeshServiceStopRunProcedure is the fully-qualified name of the MeshService's StopRun RPC.
 	MeshServiceStopRunProcedure = "/agentmesh.v1.MeshService/StopRun"
 	// MeshServiceDeleteRunProcedure is the fully-qualified name of the MeshService's DeleteRun RPC.
@@ -634,6 +636,11 @@ type MeshServiceClient interface {
 	// which show it as a toast the user opens or dismisses (and switch by themselves only when the user turned `app.open_views` on).
 	// An agent may ask once in 10 seconds.
 	OpenView(context.Context, *connect.Request[v1.OpenViewRequest]) (*connect.Response[v1.OpenViewResponse], error)
+	// Change who leads a run: take another run's lead (`run_id`), give your own run to another lead (`to`), give a run back
+	// to its own lead (`back`), or answer a take-over that waits (`decision`). The run's agents stay in it and keep running:
+	// they get a new parent, and the old lead's unread mail, open plans and questions, asks and queued prompts go to the new
+	// one. What needs whose agreement is in daemon/README.md, "Handing a run to another lead". A run's lead or a device.
+	HandOverRun(context.Context, *connect.Request[v1.HandOverRunRequest]) (*connect.Response[v1.HandOverRunResponse], error)
 	// Stop a run: retire every agent in it and close it. A clean worktree is removed, and its branch with it unless
 	// it moved past the commit it started at, or was pushed; a worktree with uncommitted changes stays.
 	StopRun(context.Context, *connect.Request[v1.StopRunRequest]) (*connect.Response[v1.StopRunResponse], error)
@@ -1335,6 +1342,12 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+MeshServiceOpenViewProcedure,
 			connect.WithSchema(meshServiceMethods.ByName("OpenView")),
+			connect.WithClientOptions(opts...),
+		),
+		handOverRun: connect.NewClient[v1.HandOverRunRequest, v1.HandOverRunResponse](
+			httpClient,
+			baseURL+MeshServiceHandOverRunProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("HandOverRun")),
 			connect.WithClientOptions(opts...),
 		),
 		stopRun: connect.NewClient[v1.StopRunRequest, v1.StopRunResponse](
@@ -2530,6 +2543,7 @@ type meshServiceClient struct {
 	recordDecision         *connect.Client[v1.RecordDecisionRequest, v1.RecordDecisionResponse]
 	getRunOverview         *connect.Client[v1.GetRunOverviewRequest, v1.GetRunOverviewResponse]
 	openView               *connect.Client[v1.OpenViewRequest, v1.OpenViewResponse]
+	handOverRun            *connect.Client[v1.HandOverRunRequest, v1.HandOverRunResponse]
 	stopRun                *connect.Client[v1.StopRunRequest, v1.StopRunResponse]
 	deleteRun              *connect.Client[v1.DeleteRunRequest, v1.DeleteRunResponse]
 	deleteAgent            *connect.Client[v1.DeleteAgentRequest, v1.DeleteAgentResponse]
@@ -2815,6 +2829,11 @@ func (c *meshServiceClient) GetRunOverview(ctx context.Context, req *connect.Req
 // OpenView calls agentmesh.v1.MeshService.OpenView.
 func (c *meshServiceClient) OpenView(ctx context.Context, req *connect.Request[v1.OpenViewRequest]) (*connect.Response[v1.OpenViewResponse], error) {
 	return c.openView.CallUnary(ctx, req)
+}
+
+// HandOverRun calls agentmesh.v1.MeshService.HandOverRun.
+func (c *meshServiceClient) HandOverRun(ctx context.Context, req *connect.Request[v1.HandOverRunRequest]) (*connect.Response[v1.HandOverRunResponse], error) {
+	return c.handOverRun.CallUnary(ctx, req)
 }
 
 // StopRun calls agentmesh.v1.MeshService.StopRun.
@@ -3838,6 +3857,11 @@ type MeshServiceHandler interface {
 	// which show it as a toast the user opens or dismisses (and switch by themselves only when the user turned `app.open_views` on).
 	// An agent may ask once in 10 seconds.
 	OpenView(context.Context, *connect.Request[v1.OpenViewRequest]) (*connect.Response[v1.OpenViewResponse], error)
+	// Change who leads a run: take another run's lead (`run_id`), give your own run to another lead (`to`), give a run back
+	// to its own lead (`back`), or answer a take-over that waits (`decision`). The run's agents stay in it and keep running:
+	// they get a new parent, and the old lead's unread mail, open plans and questions, asks and queued prompts go to the new
+	// one. What needs whose agreement is in daemon/README.md, "Handing a run to another lead". A run's lead or a device.
+	HandOverRun(context.Context, *connect.Request[v1.HandOverRunRequest]) (*connect.Response[v1.HandOverRunResponse], error)
 	// Stop a run: retire every agent in it and close it. A clean worktree is removed, and its branch with it unless
 	// it moved past the commit it started at, or was pushed; a worktree with uncommitted changes stays.
 	StopRun(context.Context, *connect.Request[v1.StopRunRequest]) (*connect.Response[v1.StopRunResponse], error)
@@ -4535,6 +4559,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		MeshServiceOpenViewProcedure,
 		svc.OpenView,
 		connect.WithSchema(meshServiceMethods.ByName("OpenView")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceHandOverRunHandler := connect.NewUnaryHandler(
+		MeshServiceHandOverRunProcedure,
+		svc.HandOverRun,
+		connect.WithSchema(meshServiceMethods.ByName("HandOverRun")),
 		connect.WithHandlerOptions(opts...),
 	)
 	meshServiceStopRunHandler := connect.NewUnaryHandler(
@@ -5745,6 +5775,8 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceGetRunOverviewHandler.ServeHTTP(w, r)
 		case MeshServiceOpenViewProcedure:
 			meshServiceOpenViewHandler.ServeHTTP(w, r)
+		case MeshServiceHandOverRunProcedure:
+			meshServiceHandOverRunHandler.ServeHTTP(w, r)
 		case MeshServiceStopRunProcedure:
 			meshServiceStopRunHandler.ServeHTTP(w, r)
 		case MeshServiceDeleteRunProcedure:
@@ -6214,6 +6246,10 @@ func (UnimplementedMeshServiceHandler) GetRunOverview(context.Context, *connect.
 
 func (UnimplementedMeshServiceHandler) OpenView(context.Context, *connect.Request[v1.OpenViewRequest]) (*connect.Response[v1.OpenViewResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.OpenView is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) HandOverRun(context.Context, *connect.Request[v1.HandOverRunRequest]) (*connect.Response[v1.HandOverRunResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.HandOverRun is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) StopRun(context.Context, *connect.Request[v1.StopRunRequest]) (*connect.Response[v1.StopRunResponse], error) {

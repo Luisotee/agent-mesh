@@ -91,6 +91,17 @@ func (t *permTable) get(id string) (*pendingPermission, bool) {
 	return p, ok
 }
 
+// moveParent gives the prompts held for a run's old lead to its new one: the answer is that lead's to give.
+func (t *permTable) moveParent(runID, from, to string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, p := range t.pending {
+		if p.RunId == runID && p.ParentId == from {
+			p.ParentId = to
+		}
+	}
+}
+
 // hasFor says whether a prompt of the agent's CLI is held (not a request the daemon holds on its call).
 func (t *permTable) hasFor(agentID string) bool {
 	t.mu.Lock()
@@ -616,7 +627,7 @@ func (d *Daemon) RequestPermission(ctx context.Context, req *connect.Request[v1.
 			if err != nil || stopped(cur) {
 				return err
 			}
-			if told, err = tellTx(tx, cur, text); err != nil {
+			if told, err = tellTx(tx, inRun(cur, a.RunId), text); err != nil {
 				return err
 			}
 		}

@@ -713,7 +713,7 @@ func (d *Daemon) scheduleEventKind(r store.Reader, ev *v1.Event) (v1.ScheduleEve
 		if err != nil || lead == nil {
 			return v1.ScheduleEventKind_SCHEDULE_EVENT_KIND_UNSPECIFIED, "", "", ""
 		}
-		if _, ok := runQuiescent(r, lead); !ok {
+		if _, ok := runQuiescent(r, lead.RunId, lead); !ok {
 			return v1.ScheduleEventKind_SCHEDULE_EVENT_KIND_UNSPECIFIED, "", "", ""
 		}
 		return v1.ScheduleEventKind_SCHEDULE_EVENT_KIND_RUN_FINISHED, "run_finished " + lead.RunId, lead.RunId, lead.Repo

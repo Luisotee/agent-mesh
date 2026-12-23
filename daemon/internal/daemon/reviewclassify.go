@@ -198,8 +198,8 @@ func (d *Daemon) decideClass(r store.Reader, author *v1.Agent, url string, diff 
 }
 
 // classRecordRole is the role Decide reads a stored record as: an `author` record counts only from the PR's
-// author now, else it is not counted (""); a `lead` record counts as one only from the run of the author's
-// lead now, else it is read as `root` (it may raise, not decide).
+// author now, else it is not counted (""); a `lead` record counts as one only from the author's run now, whoever led it
+// then, else it is read as `root` (it may raise, not decide).
 func classRecordRole(c *v1.PullRequestClass, author, lead *v1.Agent) string {
 	switch c.Role {
 	case "author":
@@ -207,7 +207,7 @@ func classRecordRole(c *v1.PullRequestClass, author, lead *v1.Agent) string {
 			return ""
 		}
 	case "lead":
-		if lead == nil || c.RunId != lead.RunId {
+		if lead == nil || c.RunId != author.RunId {
 			return "root" // recorded as lead of an author the PR no longer has
 		}
 	}

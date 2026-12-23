@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
@@ -72,6 +73,17 @@ func (d *Daemon) ringMsg(m *v1.Message) {
 	if m != nil && !m.Quiet && d.notify != nil {
 		d.notify(m.ToId)
 	}
+}
+
+// inRun is an agent as the recipient of a message about a run, which is where the message is stored: a lead may lead a run
+// other than its own. For the tell functions only: never store the row it returns.
+func inRun(to *v1.Agent, runID string) *v1.Agent {
+	if to == nil || runID == "" || to.RunId == runID {
+		return to
+	}
+	c := proto.Clone(to).(*v1.Agent)
+	c.RunId = runID
+	return c
 }
 
 // tellTx stores a message from the daemon to an agent, with its event.
@@ -199,9 +211,9 @@ func (d *Daemon) alertParentTx(tx *store.Tx, a *v1.Agent, kind, text string, sin
 	}
 	body := head + " " + text
 	if quiet {
-		return d.tellQuietTx(tx, parent, a, body)
+		return d.tellQuietTx(tx, inRun(parent, a.RunId), a, body)
 	}
-	return tellTx(tx, parent, body)
+	return tellTx(tx, inRun(parent, a.RunId), body)
 }
 
 // toldParent reports whether the daemon already sent the parent this alert (same head) at or after `since`.
@@ -234,9 +246,9 @@ func (d *Daemon) noteParentTx(tx *store.Tx, a *v1.Agent, kind, text string, quie
 	}
 	body := alertHead(kind, a.Id) + " " + text
 	if quiet {
-		return d.tellQuietTx(tx, parent, a, body)
+		return d.tellQuietTx(tx, inRun(parent, a.RunId), a, body)
 	}
-	return tellTx(tx, parent, body)
+	return tellTx(tx, inRun(parent, a.RunId), body)
 }
 
 // owed is what the accountability pass finds about an agent at its prompt.

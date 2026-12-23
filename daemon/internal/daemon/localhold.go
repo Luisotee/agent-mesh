@@ -756,7 +756,7 @@ func (d *Daemon) endLocalHold(ctx context.Context, h store.LocalHold, reason str
 		if v, ok := d.engineView(h.Engine); ok {
 			_, _, runs := d.localEngineActivity(tx.Reader, v)
 			for run := range runs {
-				if root := runRoot(tx.Reader, run); root != nil {
+				if root, err := d.runRoot(tx.Reader, run); err == nil && !stopped(root) {
 					targets[root.Id] = true
 				}
 			}
@@ -797,20 +797,6 @@ func (d *Daemon) endLocalHold(ctx context.Context, h store.LocalHold, reason str
 			fmt.Sprintf("The GPU hold by %s ended: %s. %d waiting agent(s) were told.", h.Holder, reason, len(told)))
 	}
 	return len(told), nil
-}
-
-// runRoot is a run's root agent, or nil.
-func runRoot(r store.Reader, runID string) *v1.Agent {
-	agents, err := r.ListAgents(runID)
-	if err != nil {
-		return nil
-	}
-	for _, a := range agents {
-		if a.Role == v1.AgentRole_AGENT_ROLE_ROOT && !stopped(a) {
-			return a
-		}
-	}
-	return nil
 }
 
 // localHoldPass runs with every local probe: a hold whose process exited, whose agent stopped or whose TTL ran out

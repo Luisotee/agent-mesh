@@ -1706,12 +1706,15 @@ func canResumeAs(r store.Reader, actor *v1.Actor, a *v1.Agent, targetRunID strin
 // second live one would answer to the same workers. A retired lead of a run whose roots are all retired (a stopped run,
 // never switched) resumes as before, since runRoot then names that same agent.
 func (d *Daemon) replacedLeadRefusal(r store.Reader, a *v1.Agent) error {
-	if a.Role != v1.AgentRole_AGENT_ROLE_ROOT || a.State != v1.AgentState_AGENT_STATE_RETIRED {
+	if _, down := stoodDown(r, a); a.Role != v1.AgentRole_AGENT_ROLE_ROOT || a.State != v1.AgentState_AGENT_STATE_RETIRED && !down {
 		return nil
 	}
 	cur, err := d.runRoot(r, a.RunId)
 	if err != nil || cur.Id == a.Id {
 		return nil
+	}
+	if cur.RunId != a.RunId {
+		return failedPrecondition("%s handed its run to %s, which leads it now: give the run back to resume it (`mesh hand-over --run-id %s --back`)", a.Name, cur.Name, a.RunId)
 	}
 	return failedPrecondition("%s was replaced as this run's lead by %s: it stays retired (switch %s to %s to lead with that CLI again)",
 		a.Name, cur.Name, cur.Name, cliLabel(a.Kind))
@@ -1785,9 +1788,6 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 		if actor.RunId == "" {
 			return nil, denied("caller has no run")
 		}
-		if m.RunId != "" && m.RunId != actor.RunId {
-			return nil, denied("a root resumes agents only into its own run")
-		}
 	}
 	r0 := d.store.Read(ctx)
 	if mid := m.Meta.GetMutationId(); mid != "" {
@@ -1810,18 +1810,34 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 	if err != nil {
 		return nil, err
 	}
+	// Another run's lead, brought back as it was because the user just asked for it (runlead.go).
+	asked := proto.Clone(m).(*v1.ResumeAgentRequest)
+	broughtBackBy, err := d.revivesLead(r0, actor, a0, asked)
+	if err != nil {
+		return nil, err
+	}
+	if IsAgent(actor.Class) && !broughtBackBy && m.RunId != "" && m.RunId != actor.RunId {
+		return nil, denied("a root resumes agents only into its own run")
+	}
+	mayResume := func(r store.Reader, actor *v1.Actor, a *v1.Agent, targetRunID string) error {
+		if broughtBackBy {
+			_, err := d.revivesLead(r, actor, a, asked)
+			return err
+		}
+		return canResumeAs(r, actor, a, targetRunID, followUp)
+	}
 	// An agent resuming onto a different named model says why, as at a switch; resuming on the model it had
 	// (the unstick reopen) needs none.
 	if err := handPickWhy(ctx, actor, "resume --model", m.Why, m.Model != "" && m.Model != a0.Model); err != nil {
 		return nil, err
 	}
 	targetRunID := m.RunId
-	if IsAgent(actor.Class) {
+	if IsAgent(actor.Class) && !broughtBackBy {
 		targetRunID = actor.RunId
 	} else if targetRunID == "" {
 		targetRunID = a0.RunId
 	}
-	if err := canResumeAs(r0, actor, a0, targetRunID, followUp); err != nil {
+	if err := mayResume(r0, actor, a0, targetRunID); err != nil {
 		return nil, err
 	}
 	if !stopped(a0) {
@@ -1866,14 +1882,14 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 	}
 	d.warmOpenCodeModels(ctx, a0.Kind)
 	d.learnSession(ctx, actor, a0.Id, func(a *v1.Agent) bool {
-		return canResumeAs(d.store.Read(ctx), actor, a, targetRunID, followUp) == nil && stopped(a)
+		return mayResume(d.store.Read(ctx), actor, a, targetRunID) == nil && stopped(a)
 	})
 	r1 := d.store.Read(ctx)
 	a0, err = find(r1, actor, a0.Id)
 	if err != nil {
 		return nil, err
 	}
-	if err := canResumeAs(r1, actor, a0, targetRunID, followUp); err != nil {
+	if err := mayResume(r1, actor, a0, targetRunID); err != nil {
 		return nil, err
 	}
 	if !stopped(a0) {
@@ -1961,7 +1977,7 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 			if err != nil {
 				return err
 			}
-			if err := canResumeAs(tx.Reader, tx.Actor, a, targetRunID, followUp); err != nil {
+			if err := mayResume(tx.Reader, tx.Actor, a, targetRunID); err != nil {
 				return err
 			}
 			if !stopped(a) {
@@ -2039,6 +2055,13 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 					if out.AboutNote, err = taskAboutOn(tx, a, m.About, taskBody); err != nil {
 						return err
 					}
+				}
+				if text := d.leadBack(tx, a, broughtBackBy, task != ""); text != "" {
+					told, err := tellTx(tx, a, text)
+					if err != nil {
+						return err
+					}
+					tx.AfterCommit(func() { d.ringMsg(told) })
 				}
 				if out.Reopen, err = d.revive(tx, a, spec); err != nil {
 					return err

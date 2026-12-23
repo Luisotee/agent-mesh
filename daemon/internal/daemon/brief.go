@@ -117,6 +117,12 @@ func (d *Daemon) GetBrief(ctx context.Context, req *connect.Request[v1.GetBriefR
 			me = a
 		}
 	}
+	if lead, err := d.runRoot(r, runID); err == nil && (root == nil || lead.Id != root.Id) {
+		root = d.agentView(lead) // led by another run's lead
+		if IsAgent(actor.Class) && actor.Id == root.Id {
+			me = root
+		}
+	}
 	if ref := req.Msg.Agent; ref != "" && IsAgent(actor.Class) && me != nil && ref != me.Id && ref != me.Name {
 		return nil, denied("an agent briefs only itself: its unread mail is its own")
 	}
@@ -158,6 +164,18 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 		out = append(out, fmt.Sprintf("you are %s, not this run's root (%s): this is its view of the run, and nothing in it is yours to act on.", me.Name, root.Name))
 	default:
 		out = append(out, "this run has no root: this is its view.")
+	}
+	if req := run.LeadRequest; isRoot && req != nil {
+		out = append(out, fmt.Sprintf("NOW: %s asks to lead this run: %s (`mesh hand-over --run-id %s --decision accept|decline`)", req.AgentName, req.Why, run.Id))
+	}
+	if isRoot && me.RunId != run.Id {
+		out = append(out, "you lead it beside your own run "+me.RunId+": name it (`--run-id "+run.Id+"`), or an agent's id, in a command about it.")
+	} else if isRoot {
+		if led, err := ledRuns(r, me.Id); err == nil {
+			for _, l := range led {
+				out = append(out, fmt.Sprintf("you also lead %s: `mesh brief --run-id %s`", runLabel(l), l.Id))
+			}
+		}
 	}
 	if isRoot && run.Setup {
 		out = append(out, "", "you are the setup agent of this host: read `"+filepath.Join(d.rt.cfg.Share, "protocol", setupFile)+"` and carry on with the user.", "")
@@ -470,7 +488,7 @@ func (d *Daemon) rootCard() string {
 // sees what is missing instead of a stale pick.
 func (d *Daemon) pickLines(ctx context.Context, r store.Reader, runID string) []string {
 	repo := ""
-	if root, err := d.runRoot(r, runID); err == nil && root != nil {
+	if root, err := ownRoot(r, runID); err == nil && root != nil {
 		repo = root.Repo
 	}
 	lean := d.leanFor(r, runID, repo)

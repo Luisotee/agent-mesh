@@ -68,6 +68,9 @@ func (d *Daemon) DeleteRun(ctx context.Context, req *connect.Request[v1.DeleteRu
 		if err := d.runEnded(ctx, tx, runID); err != nil {
 			return err
 		}
+		if err := d.releaseLedTx(tx, runID); err != nil {
+			return err
+		}
 		var err error
 		if total != nil {
 			total.DeletedAt = timestamppb.New(tx.Now())

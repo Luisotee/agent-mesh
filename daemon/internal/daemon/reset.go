@@ -94,31 +94,6 @@ func (c *rootCtx) text(now time.Time) string {
 
 // ── asking for a reset ──
 
-// runRoot is a run's root agent: the first one not retired (a root waiting to reopen counts); a retired one is the
-// fallback only when every root of the run is retired, as a run whose lead was switched to another CLI leaves behind.
-func (d *Daemon) runRoot(r store.Reader, runID string) (*v1.Agent, error) {
-	agents, err := r.ListAgents(runID)
-	if err != nil {
-		return nil, err
-	}
-	var root *v1.Agent
-	for _, a := range agents {
-		if a.Role != v1.AgentRole_AGENT_ROLE_ROOT {
-			continue
-		}
-		switch {
-		case root == nil:
-			root = a
-		case root.State == v1.AgentState_AGENT_STATE_RETIRED && a.State != v1.AgentState_AGENT_STATE_RETIRED:
-			root = a
-		}
-	}
-	if root == nil {
-		return nil, failedPrecondition("run %s has no root", runID)
-	}
-	return root, nil
-}
-
 // unreadBlocking lists the root's unread plans and questions: a worker waits on each, and the root answers them
 // before a reset.
 func unreadBlocking(r store.Reader, root *v1.Agent) ([]*v1.Message, error) {

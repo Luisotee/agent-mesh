@@ -1,0 +1,234 @@
+package daemon
+
+// Acting for a run one was given to lead (runlead.go). An agent's token is of its own run, and every check in the daemon
+// compares that run with the one a call is about. So a lead's call about a run it leads is made as that run's: the actor
+// keeps its id and takes the run's id. This file is the one place that decides it, from Run.lead_id alone, and `write` asks
+// again inside the transaction (stillLeads).
+
+import (
+	"context"
+	"errors"
+	"path"
+	"strings"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+
+	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/store"
+)
+
+// actsAsItself are the actions that are never made as another run's: they name a run for another reason, or are the user's
+// in a run one was given (stopping it, putting a session in its lead's place).
+var actsAsItself = map[string]bool{
+	"HandOverRun": true, "StopRun": true, "AdoptSession": true, "ReportHook": true, "ReadInbox": true,
+	"ReopenRecording": true, "NameRecordingSpeakers": true, "ResetRoot": true,
+	"HoldLease": true, "LeaseHeld": true, "DropLease": true,
+}
+
+// stoodDownMay are the writes left to a lead whose run another leads: its own mail and session, and taking the run back.
+var stoodDownMay = map[string]bool{
+	"HandOverRun": true, "ReportHook": true, "ReadInbox": true, "SendMessage": true, "AddTools": true,
+	"ReleaseLocalEngine": true, "ReportBug": true, "RequestFeature": true, "Complete": true,
+}
+
+type actingCtxKey struct{}
+
+// actingFor is the run a call is made for by a lead of another run, "" for every other call.
+func actingFor(ctx context.Context) string {
+	id, _ := ctx.Value(actingCtxKey{}).(string)
+	return id
+}
+
+// stillLeads refuses a call made for a run that changed lead since it began.
+func stillLeads(ctx context.Context, r store.Reader) error {
+	id := actingFor(ctx)
+	if id == "" {
+		return nil
+	}
+	run, err := r.GetRun(id)
+	if err != nil {
+		return err
+	}
+	if run.LeadId != auth.ActorFrom(ctx).GetId() {
+		return failedPrecondition("%s changed lead meanwhile: nothing was done", runLabel(run))
+	}
+	return nil
+}
+
+type leadInterceptor struct{ d *Daemon }
+
+func (l leadInterceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
+	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+		if req.Spec().IsClient {
+			return next(ctx, req)
+		}
+		msg, _ := req.Any().(proto.Message)
+		ctx, err := l.d.actAs(ctx, req.Spec().Procedure, msg)
+		if err != nil {
+			return nil, err
+		}
+		return next(ctx, req)
+	}
+}
+
+func (l leadInterceptor) WrapStreamingClient(next connect.StreamingClientFunc) connect.StreamingClientFunc {
+	return next
+}
+
+// A stream only reads, and a root may read other runs already.
+func (l leadInterceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
+	return next
+}
+
+// actAs is the context a root's call runs under: as itself, or as the lead of the run the call is about.
+func (d *Daemon) actAs(ctx context.Context, procedure string, msg proto.Message) (context.Context, error) {
+	actor := auth.ActorFrom(ctx)
+	name := path.Base(procedure)
+	if actor.GetClass() != v1.ActorClass_ACTOR_CLASS_ROOT || actor.RunId == "" || name == "ReportHook" {
+		return ctx, nil
+	}
+	r := d.store.Read(ctx)
+	if !actsAsItself[name] && msg != nil {
+		led, err := ledRuns(r, actor.Id)
+		if err != nil {
+			return ctx, err
+		}
+		if len(led) > 0 {
+			id, err := d.runNamed(r, actor, led, name, msg)
+			if err != nil {
+				return ctx, err
+			}
+			if id != "" {
+				as := proto.Clone(actor).(*v1.Actor)
+				as.RunId = id
+				return context.WithValue(auth.WithActor(ctx, as), actingCtxKey{}, id), nil
+			}
+		}
+	}
+	if act := d.reg.Get(procedure); act != nil && act.Write && !stoodDownMay[name] {
+		run, err := r.GetRun(actor.RunId)
+		if err == nil && run.LeadId != "" && run.LeadId != actor.Id {
+			lead := run.LeadId
+			if a, err := r.GetAgent(lead); err == nil {
+				lead = a.Name
+			}
+			return ctx, denied("%s leads your run now: it acts on it, not you (`mesh hand-over --run-id %s --why \"…\"` asks for it back)", lead, run.Id)
+		}
+	}
+	return ctx, nil
+}
+
+// runNamed is the led run a request is about, "" when it is about none: the run it names, else the run of the agent, the
+// held task, the backlog item or the pull request it names.
+func (d *Daemon) runNamed(r store.Reader, actor *v1.Actor, led []*v1.Run, name string, msg proto.Message) (string, error) {
+	leads := func(id string) string {
+		for _, run := range led {
+			if run.Id == id {
+				return id
+			}
+		}
+		return ""
+	}
+	field := func(n string) string {
+		f := msg.ProtoReflect().Descriptor().Fields().ByName(protoreflect.Name(n))
+		if f == nil || f.Kind() != protoreflect.StringKind || f.IsList() {
+			return ""
+		}
+		return strings.TrimSpace(msg.ProtoReflect().Get(f).String())
+	}
+	run := field("run_id")
+	if name == "Ask" {
+		run = field("run")
+	}
+	if run != "" {
+		return leads(run), nil
+	}
+	for _, n := range []string{"agent", "to"} {
+		ref := field(n)
+		if ref == "" || ref == "parent" || ref == userRecipient {
+			continue
+		}
+		return agentNamed(r, actor, led, ref)
+	}
+	switch name {
+	case "CancelHeldTask":
+		if h, err := r.GetHeldTask(field("id")); err == nil {
+			return leads(h.RunId), nil
+		}
+	case "RemoveBacklogItem", "RequestBacklogStart":
+		if b, err := r.GetBacklogItem(field("id")); err == nil {
+			return leads(b.RunId), nil
+		}
+	case "HoldPullRequest", "SetPullRequestClass", "RecordVerdict":
+		url := field("url")
+		if url == "" {
+			url = field("pr")
+		}
+		if !strings.Contains(url, "://") {
+			return "", nil // a number is one of the caller's own run's; --run-id names another
+		}
+		prs, err := r.PRsByURL(url)
+		if err != nil {
+			return "", err
+		}
+		for _, p := range prs {
+			if a, err := r.GetAgent(p.AgentId); err == nil && leads(a.RunId) != "" {
+				return a.RunId, nil
+			}
+		}
+	}
+	return "", nil
+}
+
+// agentNamed is the led run of the agent a reference names: an id, `<run>/<name>`, or a name. A name that is in the caller's
+// own run and in one it leads is refused, not guessed.
+func agentNamed(r store.Reader, actor *v1.Actor, led []*v1.Run, ref string) (string, error) {
+	a, err := r.GetAgent(ref)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return "", err
+	}
+	if err == nil {
+		for _, run := range led {
+			if run.Id == a.RunId {
+				return run.Id, nil
+			}
+		}
+		return "", nil
+	}
+	in, short, qualified := strings.Cut(ref, "/")
+	if !qualified {
+		short = ref
+	}
+	var found []*v1.Agent
+	for _, run := range led {
+		if qualified && run.Id != in {
+			continue
+		}
+		as, err := r.AgentsNamed(run.Id, short)
+		if err != nil {
+			return "", err
+		}
+		found = append(found, as...)
+	}
+	if len(found) == 0 {
+		return "", nil
+	}
+	if !qualified {
+		own, err := r.AgentsNamed(actor.RunId, short)
+		if err != nil {
+			return "", err
+		}
+		found = append(found, own...)
+	}
+	if len(found) > 1 {
+		ids := make([]string, len(found))
+		for i, a := range found {
+			ids[i] = a.Id + " (run " + a.RunId + ")"
+		}
+		return "", invalid("%q is in several runs you lead: name it by id: %s", ref, strings.Join(ids, ", "))
+	}
+	return found[0].RunId, nil
+}

@@ -455,6 +455,20 @@ func (d *Daemon) callerChain(r store.Reader, a *v1.Agent) (project string, above
 				next = append(next, by.Id) // a run an agent's schedule started
 			}
 		}
+		// A run led from outside: its own lead still stands behind its agents, and so does every other lead it has had.
+		if run, err := r.GetRun(p.RunId); err != nil {
+			return project, above, false
+		} else if len(run.LeadProjects) > 0 {
+			if slices.Contains(run.LeadProjects, unknownProject) {
+				return project, above, false
+			}
+			above = append(above, run.LeadProjects...)
+			own, err := ownRoot(r, run.Id)
+			if err != nil {
+				return project, above, false
+			}
+			next = append(next, own.Id)
+		}
 		if p.ResumedFromAgentId != "" { // the same conversation, with what it read there
 			next = append(next, p.ResumedFromAgentId)
 		} else if p.ResumedFromRunId != "" {

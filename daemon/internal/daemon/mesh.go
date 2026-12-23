@@ -1138,7 +1138,12 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 				return err
 			}
 		}
-		msg := &v1.Message{Id: ids.New("m", 10), RunId: to.RunId, From: actor, ToId: to.Id, ToName: to.Name,
+		// A message to one's parent stays in the sender's run: that is where its lead, maybe of another run, reads it.
+		msgRun := to.RunId
+		if self, err := t.Reader.GetAgent(actor.Id); err == nil && IsAgent(actor.Class) && self.ParentId == to.Id {
+			msgRun = self.RunId
+		}
+		msg := &v1.Message{Id: ids.New("m", 10), RunId: msgRun, From: actor, ToId: to.Id, ToName: to.Name,
 			Type: req.Msg.Type, Body: msgBody, CreatedAt: tsOf(t.Now()), Re: reTask, Lateral: lateral, Redo: req.Msg.Redo}
 		if asked != nil && (req.Msg.Type == v1.MessageType_MESSAGE_TYPE_DONE || req.Msg.Type == v1.MessageType_MESSAGE_TYPE_FAILED) {
 			// A round's answer is held for its file: stored, but never rung (and read, so the caller's inbox keeps
@@ -1174,7 +1179,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 		if err := t.PutMessage(msg); err != nil {
 			return err
 		}
-		if _, err := t.AppendEvent(&v1.Event{RunId: to.RunId, AgentId: to.Id,
+		if _, err := t.AppendEvent(&v1.Event{RunId: msgRun, AgentId: to.Id,
 			Payload: &v1.Event_MessageSent{MessageSent: &v1.MessageSent{Message: msg}}}); err != nil {
 			return err
 		}
@@ -1302,10 +1307,24 @@ func (d *Daemon) ReadInbox(ctx context.Context, req *connect.Request[v1.ReadInbo
 				return err
 			}
 		}
+		wrote := false // the user, in what is read now
 		for _, m := range msgs {
 			if m.ReadAt == nil && !req.Msg.Peek {
+				wrote = wrote || isUser(t.Reader, m.From)
 				m.ReadAt = tsOf(t.Now())
 				if err := t.PutMessage(m); err != nil {
+					return err
+				}
+			}
+		}
+		if wrote && t.Actor.Class == v1.ActorClass_ACTOR_CLASS_ROOT {
+			a, err := t.GetAgent(t.Actor.Id)
+			if err != nil {
+				return err
+			}
+			if a.State == v1.AgentState_AGENT_STATE_WORKING { // the turn it reads it in is the user's (userSpoke)
+				a.UserTurnAt = tsOf(t.Now())
+				if err := t.PutAgent(a); err != nil {
 					return err
 				}
 			}

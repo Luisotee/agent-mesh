@@ -147,6 +147,11 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 		case v1.AgentState_AGENT_STATE_WORKING:
 			if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
 				p.runOf(a.RunId).finished = false // the lead has work again: its next finish is news
+				if led, err := ledRuns(r, a.Id); err == nil {
+					for _, run := range led {
+						p.runOf(run.Id).finished = false
+					}
+				}
 			}
 		case v1.AgentState_AGENT_STATE_IDLE:
 			// Only a turn that ended: an agent coming up to its first prompt (STARTING) or back from unknown is no finish.
@@ -169,8 +174,17 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 			}
 			switch {
 			case a.Role == v1.AgentRole_AGENT_ROLE_ROOT:
-				if n := d.runFinished(r, p.runOf(a.RunId), a); n != nil {
-					out = append(out, n)
+				if _, down := stoodDown(r, a); !down {
+					if n := d.runFinished(r, p.runOf(a.RunId), a.RunId, a); n != nil {
+						out = append(out, n)
+					}
+				}
+				if led, err := ledRuns(r, a.Id); err == nil {
+					for _, run := range led {
+						if n := d.runFinished(r, p.runOf(run.Id), run.Id, a); n != nil {
+							out = append(out, n)
+						}
+					}
 				}
 			case a.ParentId == "" && len(out) == 0:
 				// A plain agent (nobody to report to) ended a turn the user did not prompt.
@@ -375,8 +389,8 @@ func (p *pusher) runOf(id string) *runState {
 // runQuiescent reports whether a run's lead ended a turn with the whole run done: every other agent is exited or
 // retired, or idle having reported done or failed to its parent; nothing of it waits on the user; and no prompt or
 // message to the lead is still to be taken. Shared by the run-finished notice and a RUN_FINISHED schedule trigger.
-func runQuiescent(r store.Reader, lead *v1.Agent) ([]*v1.Agent, bool) {
-	agents, err := r.ListAgents(lead.RunId)
+func runQuiescent(r store.Reader, runID string, lead *v1.Agent) ([]*v1.Agent, bool) {
+	agents, err := r.ListAgents(runID)
 	if err != nil {
 		return nil, false
 	}
@@ -384,7 +398,7 @@ func runQuiescent(r store.Reader, lead *v1.Agent) ([]*v1.Agent, bool) {
 	// worker, the worker for the reviewer or asker it started. The lead may have been switched: a report sent to a
 	// previous lead of the run still says the worker is done, so every root of the run is read, not only the parent.
 	reported := map[string]bool{}
-	var roots []string
+	roots := []string{lead.Id}
 	for _, a := range agents {
 		if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
 			roots = append(roots, a.Id)
@@ -445,7 +459,7 @@ func runQuiescent(r store.Reader, lead *v1.Agent) ([]*v1.Agent, bool) {
 	}
 	for _, m := range asked {
 		for _, a := range agents {
-			if m.RunId == lead.RunId && a.Id == m.GetFrom().GetId() && a.State != v1.AgentState_AGENT_STATE_EXITED {
+			if m.RunId == runID && (a.Id == m.GetFrom().GetId() || lead.Id == m.GetFrom().GetId()) && a.State != v1.AgentState_AGENT_STATE_EXITED {
 				return nil, false
 			}
 		}
@@ -473,16 +487,16 @@ func runQuiescent(r store.Reader, lead *v1.Agent) ([]*v1.Agent, bool) {
 
 // runFinished is the notice for a run whose lead just ended a turn, when the whole run is done (runQuiescent). It
 // fires once, until the run gets work again.
-func (d *Daemon) runFinished(r store.Reader, st *runState, lead *v1.Agent) *notice.Notice {
+func (d *Daemon) runFinished(r store.Reader, st *runState, runID string, lead *v1.Agent) *notice.Notice {
 	if st.finished {
 		return nil
 	}
-	agents, ok := runQuiescent(r, lead)
+	agents, ok := runQuiescent(r, runID, lead)
 	if !ok {
 		return nil
 	}
 	st.finished = true
-	run, _ := r.GetRun(lead.RunId)
+	run, _ := r.GetRun(runID)
 	name := lead.Name
 	if run != nil && run.Title != "" {
 		name = run.Title
@@ -507,7 +521,7 @@ func (d *Daemon) runFinished(r store.Reader, st *runState, lead *v1.Agent) *noti
 		}
 		body = fmt.Sprintf("%d %s merged. %s", merged, noun, body)
 	}
-	return &notice.Notice{Kind: notice.Finished, Title: name + " finished", Body: body, AgentID: lead.Id, Tab: notice.TabChat, ForUser: true, Tag: "run:" + lead.RunId}
+	return &notice.Notice{Kind: notice.Finished, Title: name + " finished", Body: body, AgentID: lead.Id, Tab: notice.TabChat, ForUser: true, Tag: "run:" + runID}
 }
 
 // laterThan reports whether a came after b in the store's order: time to the nanosecond, then id.

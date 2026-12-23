@@ -120,7 +120,7 @@ func (d *Daemon) SetPullRequestClass(ctx context.Context, req *connect.Request[v
 			return nil, denied("PR #%d is of run %s: a lead records the class of its own run's PRs", pr.Number, author.RunId)
 		}
 		role, runID = "root", actor.RunId
-		if lead := leadOf(r, author); lead != nil && lead.RunId == actor.RunId {
+		if lead := leadOf(r, author); lead != nil && author.RunId == actor.RunId {
 			role = "lead"
 		}
 	case v1.ActorClass_ACTOR_CLASS_WORKER:

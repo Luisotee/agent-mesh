@@ -58,6 +58,52 @@ message Run {
   // let the service detect it); empty follows the host's `transcribe.dictation_language`. An agent's own `language`
   // wins over it (`SetLanguage`).
   string language = 14;
+  // The agent that leads this run when it is another run's lead (`HandOverRun`): the parent of the run's top agents, and
+  // the one its mail and alerts go to. Empty: the run's own root leads it.
+  string lead_id = 16;
+  // A take-over of the run that has not happened yet, and what it waits for. One at a time; any change of lead clears it.
+  LeadRequest lead_request = 17;
+  // The projects of the other leads this run has had (their repos' folders), "?" for one whose origin can't be said. The
+  // run's agents send mail without asking only where all of these may too, whoever leads it now.
+  repeated string lead_projects = 18;
+}
+
+// What a take-over waits for before the run changes lead.
+enum LeadWait {
+  LEAD_WAIT_UNSPECIFIED = 0;
+  // The run's live lead: it accepts or declines (`HandOverRun.decision`).
+  LEAD_WAIT_LEAD = 1;
+  // The user: one tap in the apps, or `mesh hand-over --run-id <run> --decision accept`.
+  LEAD_WAIT_USER = 2;
+  // The daemon, which may still bring the run's lead back by itself (after a restart, or at a usage limit).
+  LEAD_WAIT_DAEMON = 3;
+}
+
+// One lead asking to lead another run.
+message LeadRequest {
+  // The lead that asks, its name and its own run.
+  string agent_id = 1;
+  string agent_name = 2;
+  string agent_run_id = 3;
+  // Who led the run when it was asked, and that lead's name.
+  string lead_id = 4;
+  string lead_name = 5;
+  google.protobuf.Timestamp at = 6;
+  string why = 7;
+  // The user had just written to the asking lead: they asked for it.
+  bool user_asked = 8;
+  LeadWait waits_for = 9;
+}
+
+// A run changed lead, or a take-over of it was asked for, declined or dropped (`HandOverRun`). `run` is the run now.
+message RunLeadChanged {
+  Run run = 1;
+  // The lead before and after, by id and name; the same when only the request changed.
+  string from_id = 2;
+  string from_name = 3;
+  string to_id = 4;
+  string to_name = 5;
+  string why = 6;
 }
 
 // A choice the lead made that the user may want to revisit (`RecordDecision`), newest first in the run's overview.
@@ -294,6 +340,9 @@ message Agent {
   string pin_by = 72;
   // The connected services it was given (`mesh connector`), by service name. A root needs none.
   repeated string connectors = 73;
+  // When the user last wrote to this agent (a prompt from an app, keys in its terminal, a message it read), while the turn
+  // that followed runs. Cleared when the turn ends: what the agent does in between, the user may have asked for.
+  google.protobuf.Timestamp user_turn_at = 74;
 }
 
 // Profile is a named pick beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and
@@ -519,6 +568,7 @@ message Event {
     LanguageChanged language_changed = 53;
     AgentAtisChanged agent_atis_changed = 54;
     WorkerNoted worker_noted = 55;
+    RunLeadChanged run_lead_changed = 56;
   }
 }
 

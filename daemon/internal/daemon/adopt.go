@@ -264,7 +264,10 @@ func (d *Daemon) AdoptSession(ctx context.Context, req *connect.Request[v1.Adopt
 	}
 	// The run's live lead is the row this adoption takes over: after a lead switch the predecessor is retired behind
 	// the successor, and taking the predecessor's row would leave the run with two roots.
-	root, err = d.runRoot(r, run.Id)
+	if run.LeadId != "" {
+		return nil, failedPrecondition("%s is led by another run's lead: give it back first (`mesh hand-over --run-id %s --back`)", runLabel(run), run.Id)
+	}
+	root, err = ownRoot(r, run.Id)
 	if err != nil {
 		root = nil // the run has no agent yet: the adopted session becomes its root
 	}
@@ -660,6 +663,7 @@ func (d *Daemon) promptAdopted(ctx context.Context, a *v1.Agent, text string, me
 		return nil, failedPrecondition("%s did not take the prompt: %s", a.Name, reason)
 	}
 	d.notePromptTyped(a.Id, d.now())
+	d.noteUserWrote(ctx, auth.ActorFrom(ctx), a.Id)
 	// Recorded even if the caller left meanwhile: the session has the prompt, and a retry must find that.
 	rec := proto.CloneOf(meta)
 	if rec != nil {

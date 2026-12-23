@@ -409,7 +409,7 @@ func (d *Daemon) endHeld(ctx context.Context, h *v1.HeldTask, why string, sent b
 			if sent {
 				line = fmt.Sprintf("[mesh held %s] your task for %s was sent, but %s.", h.Id, to, why)
 			}
-			if _, err := tellTx(t, root, line); err != nil {
+			if _, err := tellTx(t, inRun(root, h.RunId), line); err != nil {
 				return err
 			}
 			ring = root.Id

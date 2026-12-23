@@ -865,6 +865,9 @@ func (d *Daemon) switchRootFor(ctx context.Context, actor *v1.Actor, spawnCtxIn 
 		return nil, failedPrecondition("%s is not at its prompt: let it finish its turn, then switch it to another CLI", pred.Name)
 	}
 	r := d.store.Read(ctx)
+	if run, down := stoodDown(r, pred); down {
+		return nil, failedPrecondition("%s handed its run over: give %s back to it first (`mesh hand-over --run-id %s --back`), or switch the lead it has now", pred.Name, runLabel(run), run.Id)
+	}
 	slug, err := rootSlug(r, pred)
 	if err != nil {
 		return nil, err
@@ -972,76 +975,17 @@ func (d *Daemon) switchRootFor(ctx context.Context, actor *v1.Actor, spawnCtxIn 
 				return err
 			}
 		}
-		// Every child of the old lead reports to whoever leads the run, not to a retired agent: re-parent them
-		// (retired ones too, so a resume or revive works) before the retire sweeps nothing that answers to a live lead.
-		// No event carries a parent: the apps list the agents again when the retire lands (desktop/src/refresh.ts,
-		// android .../store/HostRefresher.kt), so an open tree follows.
-		agents, err := tx.ListAgents(p.RunId)
-		if err != nil {
+		// Every child of the old lead reports to whoever leads the run, not to a retired agent: re-parented before the retire
+		// sweeps nothing that answers to a live lead. Its mail, waits, asks and queued prompts go the same way, and the runs of
+		// others it leads (runlead.go).
+		if err := moveDutiesTx(tx, p.RunId, p, e, false); err != nil {
 			return err
 		}
-		for _, c := range agents {
-			if c.ParentId != p.Id {
-				continue
-			}
-			c.ParentId = e.Id
-			if err := tx.PutAgent(c); err != nil {
-				return err
-			}
-		}
-		// The mail it had not read is the run's live waits (plans and questions, ListWaiting): the new
-		// lead answers it, so it is re-addressed and rings it. `Waiting` covers the read ones too (a plan the old
-		// lead opened and left unanswered), and a report's own read state does not matter. No event: the log is not
-		// a second source of message routing, and a client's cached copy says the old ToId until it refetches
-		// (daemon/README.md).
-		mail, err := tx.Inbox(p.Id, false)
-		if err != nil {
+		if err := movePromptsTx(tx, p, e); err != nil {
 			return err
 		}
-		waiting, err := tx.Waiting(p.Id)
-		if err != nil {
+		if err := d.carryLedTx(tx, p, e); err != nil {
 			return err
-		}
-		for _, m := range append(mail, waiting...) {
-			if m.ToId == e.Id {
-				continue // the same message in both lists
-			}
-			m.ToId, m.ToName = e.Id, e.Name
-			if err := tx.ReaddressMessage(m); err != nil {
-				return err
-			}
-		}
-		// A round the old lead opened collects its members' answers by caller: without this they would settle to a
-		// retired agent and its summary would go nowhere.
-		asks, err := tx.OpenAsks()
-		if err != nil {
-			return err
-		}
-		for _, ask := range asks {
-			if ask.CallerId != p.Id {
-				continue
-			}
-			ask.CallerId, ask.CallerName = e.Id, e.Name
-			if err := tx.ReaddressAsk(ask); err != nil {
-				return err
-			}
-		}
-		// A prompt the user sent while the old lead was busy is queued in its chat: it belongs to whoever leads the
-		// run now, and the old lead's process is gone, so it would never be typed there. The queue's own events say
-		// it left one chat and joined the other, which is what a client draws.
-		queued, err := tx.MoveQueuedPrompts(p.Id, e.Id)
-		if err != nil {
-			return err
-		}
-		for _, q := range queued {
-			if _, err := tx.AppendEvent(&v1.Event{RunId: p.RunId, AgentId: p.Id, Payload: &v1.Event_PromptWithdrawn{
-				PromptWithdrawn: &v1.PromptWithdrawn{PromptId: q.Id}}}); err != nil {
-				return err
-			}
-			if _, err := tx.AppendEvent(&v1.Event{RunId: p.RunId, AgentId: e.Id, Payload: &v1.Event_PromptQueued{
-				PromptQueued: &v1.PromptQueued{Prompt: q}}}); err != nil {
-				return err
-			}
 		}
 		retireReason := "switched to " + e.Name + " on " + e.Kind
 		if stamp != "" && reason == "" && m.Why != "" {

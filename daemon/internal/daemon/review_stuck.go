@@ -301,7 +301,7 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason s
 		giveUp()
 		return
 	}
-	actor := &v1.Actor{Class: ClassOf(caller.Role), Id: caller.Id, Name: caller.Name, RunId: caller.RunId}
+	actor := askerActor(caller, a)
 	actx := auth.WithActor(ctx, actor)
 	var inRound []reviewerPick
 	var shared []string

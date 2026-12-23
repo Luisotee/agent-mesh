@@ -86,7 +86,7 @@ message AgentPullRequests {
 }
 
 message ListPullRequestsRequest {
-  // The run (a device names it; an agent's is its own).
+  // The run (a device names it; an agent's is its own, or one it leads).
   string run_id = 1;
   // Only this agent's.
   string agent = 2;

@@ -110,6 +110,19 @@ func helpersOf(r store.Reader, parent *v1.Agent) ([]*v1.Agent, error) {
 	if err != nil {
 		return nil, err
 	}
+	if parent.Role == v1.AgentRole_AGENT_ROLE_ROOT { // and those it has in the other runs it leads
+		led, err := ledRuns(r, parent.Id)
+		if err != nil {
+			return nil, err
+		}
+		for _, run := range led {
+			more, err := r.ListAgents(run.Id)
+			if err != nil {
+				return nil, err
+			}
+			all = append(all, more...)
+		}
+	}
 	var out []*v1.Agent
 	for _, c := range all {
 		helper := c.Role == v1.AgentRole_AGENT_ROLE_REVIEWER || c.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER || (c.Role == v1.AgentRole_AGENT_ROLE_ASKER && c.Peer)
@@ -308,7 +321,7 @@ func (d *Daemon) RetireAgent(ctx context.Context, req *connect.Request[v1.Retire
 			return err
 		}
 		if !stopped(a) {
-			out.LeftUndone = leftUndone(tx.Reader, msgsOf(tx.Reader, a), a, true)
+			out.LeftUndone = append(leftUndone(tx.Reader, msgsOf(tx.Reader, a), a, true), ledUndone(tx.Reader, a)...)
 		}
 		if _, err := d.retireWithHelpersTx(tx, a, "requested"); err != nil {
 			return err
@@ -883,6 +896,11 @@ func (d *Daemon) stopRun(ctx context.Context, req *connect.Request[v1.StopRunReq
 				}
 				if _, err := tx.AppendEvent(&v1.Event{RunId: run.Id, Payload: &v1.Event_RunStopped{RunStopped: &v1.RunStopped{}}}); err != nil {
 					return err
+				}
+				if lead, err := tx.GetAgent(run.LeadId); run.LeadId != "" && err == nil && !stopped(lead) {
+					if _, err := tellMsgTx(tx, lead, handOverTag+" "+runLabel(run)+", which you led, was stopped: its agents are gone.", true); err != nil {
+						return err
+					}
 				}
 			}
 			out.Run = run

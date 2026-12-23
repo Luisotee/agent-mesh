@@ -59,6 +59,11 @@ func (d *Daemon) settleMember(tx *store.Tx, a *v1.Ask, idx int, status v1.AskMem
 	return d.finishIfDone(tx, a)
 }
 
+// askerActor is who a round's later steps are made as: its caller, in the ask's run (a lead may ask in another run it leads).
+func askerActor(caller *v1.Agent, a *v1.Ask) *v1.Actor {
+	return &v1.Actor{Class: ClassOf(caller.Role), Id: caller.Id, Name: caller.Name, RunId: orDefault(a.RunId, caller.RunId)}
+}
+
 // finishIfDone stores the ask and, with no member pending, finishes it: the answers file, one message to the
 // caller.
 func (d *Daemon) finishIfDone(tx *store.Tx, a *v1.Ask) (*v1.Message, error) {
@@ -109,7 +114,7 @@ func (d *Daemon) finishIfDone(tx *store.Tx, a *v1.Ask) (*v1.Message, error) {
 	if fileErr != nil {
 		text += "\n(the answers file could not be written: " + fileErr.Error() + "; read the answers with `mesh asks --format json`)"
 	}
-	return tellTx(tx, caller, text)
+	return tellTx(tx, inRun(caller, a.RunId), text)
 }
 
 // alertAsMember is alertParentTx for an agent that is a pending member of its parent's collected ask: an exit

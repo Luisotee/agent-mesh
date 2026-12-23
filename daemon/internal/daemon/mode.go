@@ -269,7 +269,7 @@ func (d *Daemon) axisFor(r store.Reader, a axis, runID, repo string) (value, sou
 			}
 		}
 		if repo == "" {
-			if root, err := d.runRoot(r, runID); err == nil && root != nil {
+			if root, err := ownRoot(r, runID); err == nil && root != nil {
 				repo = root.Repo
 			}
 		}

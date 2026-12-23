@@ -93,7 +93,7 @@ func (d *Daemon) AddBacklogItem(ctx context.Context, req *connect.Request[v1.Add
 		if err != nil {
 			return nil // no lead to tell; the row is stored
 		}
-		if _, err := tellTx(t, root, backlogGroupLine(root, top, area, len(items), b)); err != nil {
+		if _, err := tellTx(t, inRun(root, runID), backlogGroupLine(root, top, area, len(items), b)); err != nil {
 			return err
 		}
 		ring = root.Id
@@ -204,7 +204,7 @@ func (d *Daemon) RequestBacklogStart(ctx context.Context, req *connect.Request[v
 		if cur.Area != "" {
 			where += " / " + cur.Area
 		}
-		if _, err := tellTx(t, root, startAskLine(actor, root, cur.Id, where, firstLineOf(cur.Body, 120))); err != nil {
+		if _, err := tellTx(t, inRun(root, cur.RunId), startAskLine(actor, root, cur.Id, where, firstLineOf(cur.Body, 120))); err != nil {
 			return err
 		}
 		ring = root.Id
@@ -306,7 +306,7 @@ func (d *Daemon) backlogAgePass(ctx context.Context) {
 			if b.Area != "" {
 				where += " / " + b.Area
 			}
-			if _, err := tellTx(tx, root, fmt.Sprintf("[mesh backlog] %s: %d task(s) held for later, the oldest for %s (%s). "+
+			if _, err := tellTx(tx, inRun(root, b.RunId), fmt.Sprintf("[mesh backlog] %s: %d task(s) held for later, the oldest for %s (%s). "+
 				"Start the group with one worker, or send one as a follow-up (`mesh backlog` lists them).",
 				where, g.n, waited.Round(time.Minute), firstLineOf(b.Body, 100))); err != nil {
 				return err
@@ -388,7 +388,7 @@ func (d *Daemon) backlogHintSoon(runID, agentID string) {
 			"Send one as a follow-up, or start the area (`mesh backlog`).", a.Name, filepath.Base(a.Repo), len(held), strings.Join(names, ", "))
 		var ring string
 		if err := d.store.Write(ctx, nil, "", func(t *store.Tx) error {
-			if _, err := tellTx(t, root, line); err != nil {
+			if _, err := tellTx(t, inRun(root, runID), line); err != nil {
 				return err
 			}
 			ring = root.Id

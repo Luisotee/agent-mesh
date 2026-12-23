@@ -53,6 +53,7 @@ ACTOR_CLASS_ROOT
   /agentmesh.v1.MeshService/GetSchedule
   /agentmesh.v1.MeshService/GetUsage
   /agentmesh.v1.MeshService/GuidanceLog
+  /agentmesh.v1.MeshService/HandOverRun
   /agentmesh.v1.MeshService/Hello
   /agentmesh.v1.MeshService/HoldLease
   /agentmesh.v1.MeshService/HoldLocalEngine
@@ -381,6 +382,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/GetSchedule
   /agentmesh.v1.MeshService/GetUsage
   /agentmesh.v1.MeshService/GuidanceLog
+  /agentmesh.v1.MeshService/HandOverRun
   /agentmesh.v1.MeshService/Hello
   /agentmesh.v1.MeshService/HoldLocalEngine
   /agentmesh.v1.MeshService/HoldPullRequest

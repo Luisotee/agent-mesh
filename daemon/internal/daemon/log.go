@@ -487,6 +487,20 @@ func logEntryFromEvent(ev *v1.Event, agentNames map[string]string, filterID, fil
 		}
 		entry.Kind = "rename"
 		entry.Detail = p.RunRenamed.Previous + " -> " + p.RunRenamed.Title
+	case *v1.Event_RunLeadChanged:
+		if !matches(ev.AgentId) {
+			return nil, false
+		}
+		c := p.RunLeadChanged
+		entry.Kind = "lead"
+		switch {
+		case c.FromId != c.ToId:
+			entry.Detail = c.FromName + " -> " + c.ToName + ": " + c.Why
+		case c.Run.GetLeadRequest() != nil:
+			entry.Detail = c.Run.LeadRequest.AgentName + " asks to lead: " + c.Why
+		default:
+			entry.Detail = "take-over over: " + c.Why
+		}
 	case *v1.Event_RunStopped:
 		if !matches(ev.AgentId) {
 			return nil, false

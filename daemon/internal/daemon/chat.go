@@ -209,6 +209,7 @@ func (d *Daemon) PromptAgent(ctx context.Context, req *connect.Request[v1.Prompt
 		return nil, typingError(a, err)
 	}
 	d.notePromptTyped(a.Id, at)
+	d.noteUserWrote(ctx, actor, a.Id)
 	// Recorded even if the request expired or its caller left while typing: the prompt is in, and a retry must
 	// find that. The expiry was checked before typing.
 	meta := proto.CloneOf(req.Msg.Meta)

@@ -1685,6 +1685,9 @@ func (d *Daemon) reserveAlertPass(ctx context.Context) {
 			continue
 		}
 		lead := leadsByRun[run.Id]
+		if run.LeadId != "" {
+			lead, _ = r.GetAgent(run.LeadId)
+		}
 		if lead == nil {
 			continue
 		}
@@ -1821,7 +1824,7 @@ func (d *Daemon) reserveAlertPass(ctx context.Context) {
 				if err != nil || stopped(curLead) {
 					return nil
 				}
-				if _, err := d.tellQuietTx(tx, curLead, nil, al.body); err != nil {
+				if _, err := d.tellQuietTx(tx, inRun(curLead, run.Id), nil, al.body); err != nil {
 					return err
 				}
 				delivered = true

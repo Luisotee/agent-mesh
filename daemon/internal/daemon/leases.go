@@ -1166,7 +1166,7 @@ func (d *Daemon) leaseCapped(ctx context.Context, mirror *v1.Agent, rl store.Rem
 		p, _ = d.runRoot(r, mirror.RunId) // a worker the user spawned has no parent: its run's root
 	}
 	if p != nil {
-		d.tellRoot(p, body)
+		d.tellRoot(inRun(p, mirror.RunId), body)
 	}
 }
 

@@ -166,7 +166,7 @@ func (d *Daemon) rerunFailedCouriers(ctx context.Context) {
 				continue // a start that failed is retried on a later pass, not sent to a CLI now
 			}
 		}
-		actor := &v1.Actor{Class: ClassOf(caller.Role), Id: caller.Id, Name: caller.Name, RunId: caller.RunId}
+		actor := askerActor(caller, ask)
 		actx := auth.WithActor(withoutWebApp(ctx), actor)
 		m := &v1.AskRequest{Repo: ask.Repo, Slug: rerunSlug(a)}
 		res, err := d.askFresh(actx, m, ask.Body, true)
