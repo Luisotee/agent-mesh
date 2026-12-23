@@ -16,6 +16,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -162,6 +163,12 @@ func (d *Daemon) CheckConflicts(ctx context.Context, req *connect.Request[v1.Che
 				ours = wt.tip
 			}
 			files, hasConflict, err := mergeConflicts(ctx, repo, ours, wts[p.a].tip)
+			if err != nil && ctx.Err() == nil && partialClone(ctx, repo) {
+				// Reading fetches nothing (gitROEnv): the other branches are still compared, and the user's own git gets the rest.
+				out.Warnings = append(out.Warnings, fmt.Sprintf("%s: %s was not compared with %s: this repo is a partial clone and lacks some file contents, which agent-mesh does not fetch. `%s` fetches them; then check again.",
+					repoName, p.a, p.b, adapter.ShellQuote("git", "-C", repo, "merge-tree", "--write-tree", ours, wts[p.a].tip)))
+				continue
+			}
 			if err != nil {
 				return nil, err
 			}

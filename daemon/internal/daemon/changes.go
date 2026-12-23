@@ -135,13 +135,22 @@ func readChanges(ctx context.Context, a *v1.Agent, shallow bool) *changes {
 			files[f.Path] = f
 		}
 	}
-	if raw, _, _, err := gitRORaw(ctx, dir, slices.Concat(ch.workTree(), []string{"diff", "--name-status", "-z", "-M"}, inside, diffTarget)...); err == nil {
+	nameStatus := func(renames string) ([]byte, error) {
+		raw, _, _, err := gitRORaw(ctx, dir, slices.Concat(ch.workTree(), []string{"diff", "--name-status", "-z", renames}, inside, diffTarget)...)
+		return raw, err
+	}
+	raw, err := nameStatus("-M")
+	if err != nil {
+		raw, err = nameStatus("--no-renames") // needs no file contents, which a partial clone may lack: the files without counts
+	}
+	if err == nil {
 		var statuses map[string]string
 		statuses, ch.from = parseNameStatus(string(raw))
 		for path, status := range statuses {
-			if f := files[path]; f != nil {
-				f.Status = status
+			if files[path] == nil {
+				files[path] = &v1.ChangedFile{Path: path}
 			}
+			files[path].Status = status
 		}
 	}
 	if onDisk {

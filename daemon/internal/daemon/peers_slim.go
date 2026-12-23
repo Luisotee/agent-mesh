@@ -25,8 +25,8 @@ func peerCloneEnv() []string {
 	return append(os.Environ(), "GIT_ALLOW_PROTOCOL=https:http:ssh:git:file", "GIT_TERMINAL_PROMPT=0", "GIT_SSH_COMMAND=ssh -o BatchMode=yes")
 }
 
-// peerIsBlobless says whether a peer's clone already has its file contents fetched on demand.
-func peerIsBlobless(ctx context.Context, repo string) bool {
+// partialClone says whether a clone has its file contents fetched on demand, as a slimmed peer's has.
+func partialClone(ctx context.Context, repo string) bool {
 	f, _ := gitRO(ctx, repo, "config", "--get-regexp", `^remote\..*\.partialclonefilter$`)
 	return strings.TrimSpace(f) != ""
 }
@@ -180,7 +180,7 @@ func (d *Daemon) hkPeers(ctx context.Context, apply bool) []*v1.HousekeepingItem
 		if ctx.Err() != nil {
 			break
 		}
-		if p.InClone || !pathExists(p.Repo) || peerIsBlobless(ctx, p.Repo) {
+		if p.InClone || !pathExists(p.Repo) || partialClone(ctx, p.Repo) {
 			continue
 		}
 		if ttl > 0 && peerUnusedSince(p).Before(d.now().Add(-time.Duration(ttl)*24*time.Hour)) && (p.Cloned || within(p.Repo, dir)) {
@@ -250,7 +250,7 @@ func (d *Daemon) slimPeer(ctx context.Context, p *v1.Peer) (int64, error) {
 		_ = os.RemoveAll(next)
 		return 0, fmt.Errorf("cloning again: %v: %s", err, redactURLsIn(strings.TrimSpace(string(out)), url))
 	}
-	if !peerIsBlobless(ctx, next) {
+	if !partialClone(ctx, next) {
 		_ = os.RemoveAll(next)
 		return 0, fmt.Errorf("the remote does not serve a filtered clone")
 	}
