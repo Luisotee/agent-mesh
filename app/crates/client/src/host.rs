@@ -10,7 +10,7 @@ use prost::Message as _;
 use tokio::runtime::Handle;
 use tokio::sync::{Notify, mpsc, watch};
 use tokio::task::AbortHandle;
-use tokio::time::{Instant, sleep_until, timeout};
+use tokio::time::{Instant, sleep, sleep_until, timeout};
 
 use crate::connection::{Connector, News, backoff};
 use crate::error::{Code, Error, Result};
@@ -21,8 +21,8 @@ use crate::proto::event::Payload;
 use crate::proto::subscribe_events_response::Frame;
 use crate::proto::{
     ActorClass, AgentPullRequests, ClearModelHoldRequest, Cursor, GetUsageRequest, GetUsageResponse, HelloResponse, ListAccountsRequest, ListAgentWaitsRequest, ListAgentsRequest, ListDevicesRequest,
-    ListMessagesRequest, ListPermissionsRequest, ListProfilesRequest, ListPromptsRequest, ListPullRequestsRequest, ListSettingsRequest, ListShellsRequest, ListWaitingRequest, MessageType,
-    QueuedPrompt, RunStatus, SendPromptAnywayRequest, SubscribeEventsRequest, WithdrawPromptRequest,
+    ListMessagesRequest, ListPermissionsRequest, ListProfilesRequest, ListPromptsRequest, ListPullRequestsRequest, ListRunsRequest, ListSettingsRequest, ListShellsRequest, ListWaitingRequest,
+    MessageType, QueuedPrompt, RunStatus, SendPromptAnywayRequest, SubscribeEventsRequest, WithdrawPromptRequest,
 };
 use crate::rpc::{Call, Mesh};
 use crate::state::{Connection, HostState, Load, MessageKey, millis};
@@ -604,31 +604,55 @@ impl Keeper {
     /// Reads what the log held before this snapshot: the notices of the last night, and every change of a setting.
     fn read_history(&mut self, snapshot: &Cursor) {
         self.read_log(snapshot, "", (snapshot.seq - HISTORY).max(0), HostState::add_history);
-        // No run has this id, so only what concerns no run comes, settings among it: the whole log is cheap to ask for.
-        self.read_log(snapshot, "-", 0, HostState::add_changes);
+        // Which runs were the Operator's tells its changes from another lead's.
+        let (runs, snapshot) = (self.api.list_runs(ListRunsRequest { all: true }), snapshot.clone());
+        self.then(runs, move |k, r| {
+            if let Ok(r) = r {
+                k.state.setup_runs = r.runs.into_iter().filter(|r| r.setup).map(|r| r.id).collect();
+            }
+            // No run has this id, so only what concerns no run comes, settings among it: the whole log is cheap to ask for.
+            k.read_log(&snapshot, "-", 0, HostState::add_changes);
+        });
     }
 
-    fn read_log(&mut self, snapshot: &Cursor, run: &str, after: i64, keep: fn(&mut HostState, &[crate::proto::Event], i64)) {
-        let (last, from) = (snapshot.seq, Cursor { generation: snapshot.generation.clone(), seq: after });
-        let mut events = self.api.subscribe_events(SubscribeEventsRequest { cursor: Some(from), run_id: run.to_owned(), ..Default::default() });
+    fn read_log(&mut self, snapshot: &Cursor, run: &str, after: i64, keep: fn(&mut HostState, &[crate::proto::Event])) {
+        let (api, run) = (self.api.clone(), run.to_owned());
+        let (last, generation) = (snapshot.seq, snapshot.generation.clone());
         let read = async move {
-            let mut found = Vec::new();
-            // A filtered log may hold nothing as new as `last`: it is read to its end when no more comes.
-            while let Ok(Some(Ok(answer))) = timeout(HISTORY_IDLE, events.next()).await {
-                let Some(Frame::Event(e)) = answer.frame else { continue };
-                let seq = e.seq;
-                if seq <= last && matches!(e.payload, Some(Payload::UserNotice(_) | Payload::PermissionChanged(_) | Payload::SettingChanged(_))) {
-                    found.push(e);
+            let (mut found, mut at) = (Vec::new(), after);
+            // A stream that drops or stalls is taken up again where it stopped, a few times.
+            for pause in [1, 2, 4, 8, 16] {
+                let cursor = Some(Cursor { generation: generation.clone(), seq: at });
+                let mut events = api.subscribe_events(SubscribeEventsRequest { cursor, run_id: run.clone(), ..Default::default() });
+                let (mut answered, from) = (false, at);
+                loop {
+                    match timeout(HISTORY_IDLE, events.next()).await {
+                        Ok(Some(Ok(answer))) => match answer.frame {
+                            Some(Frame::Resumed(_)) => answered = true,
+                            Some(Frame::Event(e)) => {
+                                at = e.seq;
+                                if at <= last && matches!(e.payload, Some(Payload::UserNotice(_) | Payload::PermissionChanged(_) | Payload::SettingChanged(_))) {
+                                    found.push(e);
+                                }
+                                if at >= last {
+                                    return Ok(found);
+                                }
+                            }
+                            _ => {}
+                        },
+                        // Silence after an answer: the end of a filtered log, or of what this device may see, once a new
+                        // try brings nothing more.
+                        Err(_) if answered && (!run.is_empty() || at == from) => return Ok(found),
+                        _ => break,
+                    }
                 }
-                if seq >= last {
-                    break;
-                }
+                sleep(Duration::from_secs(pause)).await;
             }
             Ok(found)
         };
         self.then(read, move |k, found| {
             if let Ok(found) = found {
-                keep(&mut k.state, &found, last);
+                keep(&mut k.state, &found);
             }
         });
     }

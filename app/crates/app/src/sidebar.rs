@@ -1,6 +1,7 @@
 //! The pane beside the rail: the open project's leads with their agents under them.
 
 use crate::parts::Tip as _;
+use agent_mesh_client::lists::Stage;
 use agent_mesh_client::proto::{AgentWaitKind, PermissionKind};
 use agent_mesh_client::words::last_word;
 use agent_mesh_client::words::{short_time, wait_until};
@@ -233,7 +234,8 @@ impl Shell {
         let rows = lead.finished.iter().take(shown).map(|a| {
             let view = self.state().lists.agents.get(&a.id);
             let name = view.map_or_else(|| a.name.clone(), |v| v.short_name.clone());
-            let word = last_word(a, self.state().pull_requests.get(&a.id).map(|p| &**p));
+            let failed = view.is_some_and(|v| v.stage == Some(Stage::Failed));
+            let (word, well) = last_word(a, self.state().pull_requests.get(&a.id).map(|p| &**p), failed);
             let selected = self.nav.page == Page::Chat && self.nav.agent.as_deref() == Some(&a.id);
             let (run, id) = (run.clone(), a.id.clone());
             let row = parts::plain(SharedString::from(format!("agent-{id}")), 12., selected.then_some(rail.sel), cx)
@@ -247,7 +249,7 @@ impl Shell {
                         .gap(px(11.))
                         .py(px(5.))
                         .px(px(8.))
-                        .child(Avatar::new(36., look::role_icon(a), rail.agent, tone.color).badge(Badge::Done))
+                        .child(Avatar::new(36., look::role_icon(a), rail.agent, tone.color).badge(if well { Badge::Done } else { Badge::Pause }))
                         .child(v_flex().flex_1().min_w_0().items_start().child(title_line(name.clone(), 14.5, rail.fg)).child(line(word, 13.5, 450., rail.muted))),
                 );
             parts::tip_if_cut(row, rooms(name, 14.5, word, 450., WORKER_TEXT)).into_any_element()

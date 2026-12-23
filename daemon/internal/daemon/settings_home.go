@@ -104,7 +104,7 @@ func (d *Daemon) forwardHomeSetting(ctx context.Context, meta *v1.RequestMeta, l
 		})
 	}
 	// Nothing is stored here; the event alone tells this host's apps the value they show now.
-	if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+	if err := d.store.Write(ctx, auth.ActorFrom(ctx), "", func(tx *store.Tx) error {
 		_, err := tx.AppendEvent(&v1.Event{Payload: &v1.Event_SettingChanged{SettingChanged: &v1.SettingChanged{
 			Key: l.Key, Value: out.GetValue(), ToDefault: reset}}})
 		return err

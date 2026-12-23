@@ -152,6 +152,8 @@ pub struct HostState {
     pub usage_old: Option<SystemTime>,
     /// Counts the snapshots: after a resync, a view that read something itself reads it again.
     pub snapshots: u64,
+    /// The setup runs, closed ones too: a snapshot lists only the open runs.
+    pub(crate) setup_runs: BTreeSet<String>,
     /// The settings the user or the Operator changed, oldest first.
     pub changes: Arc<VecDeque<Change>>,
     /// What the host told the user, oldest first: what its log held when the app connected, then what came since.
@@ -434,7 +436,7 @@ impl HostState {
     /// Keeps a change of the user's own or of the Operator's: what other agents and the daemon set is their business.
     fn add_change(&mut self, e: &Event) {
         let Some(Payload::SettingChanged(set)) = &e.payload else { return };
-        let operator = |run: &str| self.runs.get(run).is_some_and(|r| r.setup);
+        let operator = |run: &str| self.setup_runs.contains(run) || self.runs.get(run).is_some_and(|r| r.setup);
         let theirs = e.actor.as_ref().is_some_and(|a| a.class() == ActorClass::Device || (a.class() == ActorClass::Root && operator(&a.run_id)));
         if theirs {
             self.push_change(Change { seq: e.seq, at: e.time, set: set.clone() });
@@ -449,25 +451,31 @@ impl HostState {
         }
     }
 
-    /// Puts the changes the host's log held up to `last` under those heard since.
-    pub(crate) fn add_changes(&mut self, events: &[Event], last: i64) {
+    /// Puts the changes the host's log held among those heard since: a short read takes nothing away.
+    pub(crate) fn add_changes(&mut self, events: &[Event]) {
         let had = std::mem::take(&mut self.changes);
         for e in events {
             self.add_change(e);
         }
-        for c in had.iter().filter(|c| c.seq > last) {
-            self.push_change(c.clone());
+        let mut all: Vec<Change> = std::mem::take(&mut self.changes).iter().chain(had.iter()).cloned().collect();
+        all.sort_by_key(|c| c.seq);
+        all.dedup_by_key(|c| c.seq);
+        for c in all {
+            self.push_change(c);
         }
     }
 
-    /// Puts what the host's log held up to `last` under what was heard since.
-    pub(crate) fn add_history(&mut self, events: &[Event], last: i64) {
+    /// The same for what it told the user.
+    pub(crate) fn add_history(&mut self, events: &[Event]) {
         let had = std::mem::take(&mut self.activity);
         for e in events {
             self.add_activity(e);
         }
-        for a in had.iter().filter(|a| a.seq > last) {
-            self.push_activity(a.clone());
+        let mut all: Vec<Activity> = std::mem::take(&mut self.activity).iter().chain(had.iter()).cloned().collect();
+        all.sort_by_key(|a| a.seq);
+        all.dedup_by_key(|a| a.seq);
+        for a in all {
+            self.push_activity(a);
         }
     }
 

@@ -63,7 +63,7 @@ fn summary(q: &Quota, rail: &Rail) -> Div {
         .size(px(30.))
         .flex_none()
         .child(parts::usage_rings(30., rings, rail.track))
-        .child(div().absolute().inset_0().flex().items_center().justify_center().child(parts::vendor_mark(mark(q.vendor), 10.)));
+        .child(div().absolute().inset_0().flex().items_center().justify_center().child(parts::vendor_mark(mark(q.vendor), 9.)));
     h_flex().gap(px(7.)).items_center().px(px(8.)).child(rings).child(
         v_flex()
             .items_start()

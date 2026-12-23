@@ -93,22 +93,29 @@ pub fn short_time(ms: i64) -> String {
     at.to_zoned_datetime(jiff::tz::TimeZone::system()).strftime(if near { "%H:%M" } else { "%-d %b" }).to_string()
 }
 
-/// A word on how a finished agent's work ended.
-pub fn last_word(a: &Agent, prs: Option<&AgentPullRequests>) -> &'static str {
+/// A word on how a finished agent's work ended, and whether it ended well.
+pub fn last_word(a: &Agent, prs: Option<&AgentPullRequests>, reported_failed: bool) -> (&'static str, bool) {
     let has = |state: &str| prs.is_some_and(|p| p.pull_requests.iter().any(|pr| pr.state == state));
+    // A retire clears how the process ended: only an agent that exited still says it.
+    let exit = (a.state() == AgentState::Exited).then(|| exit_of(a));
     if has("merged") {
-        "Merged"
+        ("Merged", true)
+    } else if reported_failed || exit == Some(Exit::Failed) {
+        ("Failed", false)
+    } else if a.state_detail.starts_with("retired at its usage limit") {
+        ("At a limit", false)
+    } else if exit == Some(Exit::Stopped) {
+        ("Stopped", false)
     } else if has("open") {
-        "Pull request open"
-    } else if a.state() == AgentState::Exited && exit_of(a) == Exit::Stopped {
-        "Stopped"
+        ("Pull request open", true)
     } else {
-        match a.role() {
+        let word = match a.role() {
             AgentRole::Asker => "Answered",
             AgentRole::Reviewer => "Reviewed",
             AgentRole::Researcher => "Researched",
             _ => "Finished",
-        }
+        };
+        (word, true)
     }
 }
 
