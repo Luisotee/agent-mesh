@@ -14,6 +14,7 @@ use crate::release::{Release, is_newer, newest};
 use crate::web::hex;
 
 const EVERY: Duration = Duration::from_secs(6 * 60 * 60);
+/// The uninstaller that the Windows installer leaves beside the app: an unpacked zip has none.
 const UNINSTALLER: &str = "uninstall.exe";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -68,6 +69,7 @@ pub(crate) fn own_appimage() -> Option<PathBuf> {
     (cfg!(target_os = "linux") && ours && image.is_file()).then_some(image)
 }
 
+/// A checked download, with the sum it must still have when it is used.
 struct Ready {
     how: Installed,
     file: PathBuf,

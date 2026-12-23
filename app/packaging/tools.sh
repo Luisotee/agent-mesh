@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fetches what app/scripts/package.sh builds with, once, into ~/.cache/agent-mesh-app-tools (AGENT_MESH_APP_TOOLS): no
 # sudo, everything pinned by its checksum. One clang (llvm-mingw's) compiles for Linux and Windows, x86-64 and arm64; the Linux
-# builds link against Debian 12's libraries, so they run on any distro with glibc 2.36 or later; Zig builds libghostty-vt;
+# builds link against Debian 12's libraries, so they run on distros as old as that; Zig builds libghostty-vt;
 # mksquashfs and the AppImage runtime make the AppImage, and makensis the Windows installer.
 #
 #   app/packaging/tools.sh      # prints the folder

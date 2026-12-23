@@ -40,7 +40,7 @@ licences() { # licences TARGET FILE
 }
 
 pack_linux() { # pack_linux ARCH PROGRAM: the deb and the AppImage
-  local arch="$1" program="$2" deb root="$work/deb" image="$work/image" id=dev.agentmesh.app lib
+  local arch="$1" program="$2" deb root="$work/deb" image="$work/image" id=dev.agentmesh.app lib glibc
   case "$arch" in x86_64) deb=amd64 ;; aarch64) deb=arm64 ;; esac
   rm -rf "$root" "$image"
   install -Dm755 "$program" "$root/usr/bin/agent-mesh-app"
@@ -53,14 +53,15 @@ pack_linux() { # pack_linux ARCH PROGRAM: the deb and the AppImage
   install -Dm644 "$packaging/linux/links.desktop" -t "$root/usr/share/agent-mesh-app"
   install -Dm755 -t "$root/DEBIAN" "$packaging/linux/postinst" "$packaging/linux/postrm"
   install -m644 -t "$root/DEBIAN" "$packaging/linux/triggers"
+  glibc="$("$tools/llvm/bin/llvm-readelf" -V "$program" | grep -o 'GLIBC_2[.0-9]*' | sort -V | tail -1)"
   cat > "$root/DEBIAN/control" <<CONTROL
 Package: agent-mesh-app
 Version: ${version/-/\~}
 Architecture: $deb
 Maintainer: agent-mesh developers <agent-mesh@users.noreply.github.com>
 Installed-Size: $(du -sk "$root/usr" | cut -f1)
-Depends: libc6 (>= 2.36), libgcc-s1, libfontconfig1, libfreetype6, libxcb1, libxkbcommon0, libxkbcommon-x11-0
-Recommends: desktop-file-utils, libegl1, libvulkan1, libwayland-client0, mesa-vulkan-drivers, pulseaudio-utils, xdg-utils
+Depends: libc6 (>= ${glibc#GLIBC_}), libgcc-s1, fontconfig-config, libxcb1, libxkbcommon0, libxkbcommon-x11-0
+Recommends: desktop-file-utils, libegl1, libvulkan1, libwayland-client0, libwayland-egl1, mesa-vulkan-drivers, pulseaudio-utils, xdg-utils
 Section: devel
 Priority: optional
 Homepage: https://github.com/Luisotee/agent-mesh

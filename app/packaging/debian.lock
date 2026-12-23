@@ -1,5 +1,5 @@
 # The Debian 12 packages app/packaging/tools.sh takes, from the snapshot it names: what the Linux builds are compiled and linked
-# against (so they run with glibc 2.36 and later), and the programs that make an AppImage and the Windows installer.
+# against (so they run on distros as old as that), and the programs that make an AppImage and the Windows installer.
 sysroot-amd64 ba4f88f73dbc3ae9055f3c20f4523bfdbaf1ad13ff95e258924f77d20b4fbedf pool/main/g/glibc/libc6_2.36-9+deb12u14_amd64.deb
 sysroot-amd64 0218fc2befcd784c1b0c6292c0a137ce89fad054efaa579ad083bee0f2c01aae pool/main/g/glibc/libc6-dev_2.36-9+deb12u14_amd64.deb
 sysroot-amd64 8bb258735b9dffbb111da778ebdd024750878e435ffd9dfcadcb6762ede6b4cf pool/main/l/linux/linux-libc-dev_6.1.176-1_amd64.deb

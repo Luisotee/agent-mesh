@@ -64,7 +64,7 @@ fn main() {
         .detach();
         palette::bind_keys(cx);
         let options = WindowOptions {
-            titlebar: Some(TitlebarOptions { title: Some("agent-mesh".into()), ..TitleBar::title_bar_options() }),
+            titlebar: Some(TitlebarOptions { title: Some("agent-mesh Next".into()), ..TitleBar::title_bar_options() }),
             window_bounds: Some(WindowBounds::centered(None, size(px(1440.), px(900.)), cx)),
             window_min_size: Some(size(px(1120.), px(720.))),
             app_id: Some("dev.agentmesh.app".into()),

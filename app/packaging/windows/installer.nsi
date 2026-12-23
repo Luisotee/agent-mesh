@@ -86,8 +86,11 @@ Section
   WriteRegDWORD HKCU "${UNINSTALL}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTALL}" "NoRepair" 1
 
-  ; Pairing links, unless another app opens them (HKCR shows what is registered for this user and for all).
-  ReadRegStr $0 HKCR "agentmesh\shell\open\command" ""
+  ; Pairing links, unless another app opens them, for this user or for all.
+  ReadRegStr $0 HKCU "${LINKS}\shell\open\command" ""
+  ${If} $0 == ""
+    ReadRegStr $0 HKLM "${LINKS}\shell\open\command" ""
+  ${EndIf}
   ${If} $0 == ""
     WriteRegStr HKCU "${LINKS}" "" "URL:agent-mesh pairing link"
     WriteRegStr HKCU "${LINKS}" "URL Protocol" ""
