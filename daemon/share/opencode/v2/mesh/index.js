@@ -134,7 +134,7 @@ export default {
       return sessions.get(id)
     }
     const pending = new Map() // requestID → the held `mesh hook` child of a prompt still open
-    const settling = new Map() // requestID → the timer of a prompt `--auto` should answer by itself
+    const settling = new Map() // requestID → { timer, sessionID } of a prompt `--auto` should answer by itself
     const replied = new Set() // requestIDs this plugin replied to: their `replied` event is not a terminal answer
     let current = env.AGENT_MESH_OC_SESSION || "" // the agent's own session: its newest top-level one
     // A session's parent is on the event that creates it, or on its record: asked once for a session first met by another event.
@@ -423,18 +423,18 @@ export default {
       const id = data?.id
       if (!id || settling.has(id)) return
       if (env.AGENT_MESH_SKIP_PERMISSIONS !== "1" || data.metadata?.required === true) return askPermission(data)
-      const t = setTimeout(() => {
+      const timer = setTimeout(() => {
         settling.delete(id)
         askPermission(data)
       }, AUTO_SETTLE_MS)
-      if (t.unref) t.unref()
-      settling.set(id, t)
+      if (timer.unref) timer.unref()
+      settling.set(id, { timer, sessionID: data.sessionID })
     }
     const endedAtTerminal = (data) => {
       const id = data?.requestID
       if (!id) return
       if (settling.has(id)) {
-        clearTimeout(settling.get(id))
+        clearTimeout(settling.get(id).timer)
         settling.delete(id)
         return
       }
@@ -451,6 +451,11 @@ export default {
 
     // a turn's end
     const ended = (sessionID, failedWith) => {
+      for (const [id, p] of settling) {
+        if (p.sessionID !== sessionID) continue // a prompt of a turn that is over waits for nobody
+        clearTimeout(p.timer)
+        settling.delete(id)
+      }
       const s = sess(sessionID)
       if (s.child) return
       if (failedWith) {
@@ -571,7 +576,7 @@ export default {
 
     return () => {
       if (timer) clearInterval(timer)
-      for (const t of settling.values()) clearTimeout(t)
+      for (const p of settling.values()) clearTimeout(p.timer)
       for (const child of pending.values()) {
         try {
           child.kill()
