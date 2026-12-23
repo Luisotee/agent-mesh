@@ -61,9 +61,9 @@ impl<'a> Entry<'a> {
         }
     }
 
-    /// From what does not change when the user names it.
-    pub fn icon(&self) -> IconName {
-        project_icon(if self.repo.is_empty() { self.name } else { repo_name(self.repo) })
+    /// The icon it starts with when no other project has it, from what does not change when the user names it.
+    pub fn preferred_icon(&self) -> usize {
+        project_place(if self.repo.is_empty() { self.name } else { repo_name(self.repo) })
     }
 
     /// Nothing runs in it, nothing waits and the user did not ask to keep it in sight.
@@ -94,28 +94,40 @@ fn pick(key: &str, from: &[IconName]) -> IconName {
     from[hash(key) % from.len()]
 }
 
+const PROJECT_ICONS: [IconName; 16] = [
+    IconName::Waypoints,
+    IconName::Clapperboard,
+    IconName::ShoppingBag,
+    IconName::MapPinned,
+    IconName::Sprout,
+    IconName::Briefcase,
+    IconName::Flame,
+    IconName::Truck,
+    IconName::SquareKanban,
+    IconName::MessageSquare,
+    IconName::Shield,
+    IconName::Leaf,
+    IconName::Footprints,
+    IconName::Archive,
+    IconName::FlaskConical,
+    IconName::Feather,
+];
+
+/// How many icons a project can have.
+pub const ICONS: usize = PROJECT_ICONS.len();
+
+/// The icon at a place in the list, as [`project_place`] counts.
+pub fn icon_at(place: usize) -> IconName {
+    PROJECT_ICONS[place % PROJECT_ICONS.len()]
+}
+
+/// Where in the list a project of this name starts.
+pub fn project_place(name: &str) -> usize {
+    hash(name) % PROJECT_ICONS.len()
+}
+
 pub fn project_icon(name: &str) -> IconName {
-    pick(
-        name,
-        &[
-            IconName::Waypoints,
-            IconName::Clapperboard,
-            IconName::ShoppingBag,
-            IconName::MapPinned,
-            IconName::Sprout,
-            IconName::Briefcase,
-            IconName::Flame,
-            IconName::Truck,
-            IconName::SquareKanban,
-            IconName::MessageSquare,
-            IconName::Shield,
-            IconName::Leaf,
-            IconName::Footprints,
-            IconName::Archive,
-            IconName::FlaskConical,
-            IconName::Feather,
-        ],
-    )
+    icon_at(project_place(name))
 }
 
 pub fn lead_icon(run_id: &str) -> IconName {

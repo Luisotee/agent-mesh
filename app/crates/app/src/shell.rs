@@ -1,7 +1,7 @@
 //! The window: what is open and how its regions fit together. Each region is a `render_*` of
 //! [`Shell`] in its own module.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet, btree_map};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -9,6 +9,7 @@ use agent_mesh_client::lists::Lead;
 use agent_mesh_client::prompts::{Answers, Form};
 use agent_mesh_client::proto::CliModels;
 use agent_mesh_client::{Client, Host, HostState};
+use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::command::CommandState;
 use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
@@ -78,10 +79,32 @@ const STILL_AFTER: Duration = Duration::from_secs(20);
 
 /// Where this device keeps each project's colour.
 const COLOURS: &str = "app.colours";
+const ICONS: &str = "app.icons";
+
+/// Gives each key without one its preferred place, or the next of those used least; whether any was new.
+fn give(kept: &mut BTreeMap<String, usize>, wanted: Vec<(String, usize)>, mut used: Vec<usize>) -> bool {
+    for (key, _) in &wanted {
+        if let Some(&at) = kept.get(key) {
+            let len = used.len();
+            used[at % len] += 1;
+        }
+    }
+    let mut new = false;
+    for (key, from) in wanted {
+        if let btree_map::Entry::Vacant(free) = kept.entry(key) {
+            let at = (0..used.len()).map(|i| (from + i) % used.len()).min_by_key(|&i| used[i]).unwrap_or(from);
+            used[at] += 1;
+            free.insert(at);
+            new = true;
+        }
+    }
+    new
+}
 
 pub struct Shell {
     pub(crate) client: Client,
-    colours: std::collections::BTreeMap<String, usize>,
+    colours: BTreeMap<String, usize>,
+    icons: BTreeMap<String, usize>,
     pub(crate) hosts: Vec<HostSlot>,
     /// What [`Shell::state`] gives before any host is there.
     none: Arc<HostState>,
@@ -148,6 +171,7 @@ impl Shell {
         let mut shell = Self {
             client: client.clone(),
             colours: client.store().get(COLOURS).unwrap_or_default(),
+            icons: client.store().get(ICONS).unwrap_or_default(),
             hosts: Vec::new(),
             none: Arc::new(HostState::default()),
             nav: Nav::default(),
@@ -216,7 +240,7 @@ impl Shell {
         if shell.hosts.is_empty() {
             shell.look_local(true, window, cx);
         }
-        cx.observe_self(Self::assign_colours).detach();
+        cx.observe_self(Self::assign_looks).detach();
         cx.observe_self(Self::sync_chat).detach();
         crate::pages::follow_updates(&client, cx);
         match left.nav.page {
@@ -336,28 +360,29 @@ impl Shell {
         theme::colour_at(entry.colour).or_else(|| self.colours.get(&entry.key).copied()).unwrap_or_else(|| theme::preferred(&entry.key))
     }
 
-    /// Gives each project that shows a colour one of its own, kept on this device; they repeat only when all are taken.
-    fn assign_colours(&mut self, _: &mut Context<Self>) {
+    pub(crate) fn icon_of(&self, entry: &Entry<'_>) -> IconName {
+        look::icon_at(self.icons.get(&entry.key).copied().unwrap_or_else(|| entry.preferred_icon()))
+    }
+
+    /// Gives each project that shows a colour and an icon of its own, kept on this device; they repeat only when all are
+    /// taken.
+    fn assign_looks(&mut self, _: &mut Context<Self>) {
         let entries = self.entries();
-        let (given, picked): (Vec<_>, Vec<_>) = entries.iter().filter(|e| !e.is_quiet()).partition(|e| theme::colour_at(e.colour).is_some());
-        if picked.iter().all(|e| self.colours.contains_key(&e.key)) {
-            return;
-        }
-        let mut used = [0_usize; theme::COLOURS];
-        for at in given.iter().filter_map(|e| theme::colour_at(e.colour)).chain(picked.iter().filter_map(|e| self.colours.get(&e.key).copied())) {
+        let shown: Vec<&Entry<'_>> = entries.iter().filter(|e| !e.is_quiet()).collect();
+        // A colour the user gave is taken before any is picked.
+        let mut used = vec![0; theme::COLOURS];
+        for at in shown.iter().filter_map(|e| theme::colour_at(e.colour)) {
             used[at % theme::COLOURS] += 1;
         }
-        let keys: Vec<String> = picked.iter().map(|e| e.key.clone()).collect();
+        let colours: Vec<(String, usize)> = shown.iter().filter(|e| theme::colour_at(e.colour).is_none()).map(|e| (e.key.clone(), theme::preferred(&e.key))).collect();
+        let icons: Vec<(String, usize)> = shown.iter().map(|e| (e.key.clone(), e.preferred_icon())).collect();
         drop(entries);
-        for key in keys {
-            if let std::collections::btree_map::Entry::Vacant(free) = self.colours.entry(key) {
-                let from = theme::preferred(free.key());
-                let at = (0..theme::COLOURS).map(|i| (from + i) % theme::COLOURS).min_by_key(|&i| used[i]).unwrap_or(from);
-                used[at] += 1;
-                free.insert(at);
-            }
+        if give(&mut self.colours, colours, used) {
+            self.client.store().set(COLOURS, &self.colours);
         }
-        self.client.store().set(COLOURS, &self.colours);
+        if give(&mut self.icons, icons, vec![0; look::ICONS]) {
+            self.client.store().set(ICONS, &self.icons);
+        }
     }
 
     /// The colour the window takes: the open project's.

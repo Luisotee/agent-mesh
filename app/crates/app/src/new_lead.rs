@@ -138,7 +138,7 @@ impl Shell {
         let chips: Vec<(String, String, String, IconName, Hsla)> = if worker.is_some() {
             Vec::new()
         } else {
-            entries.iter().filter(|e| !e.is_quiet() || e.key == key).map(|e: &Entry<'_>| (e.key.clone(), e.name.to_owned(), e.host.to_owned(), e.icon(), self.tone_of(e).color)).collect()
+            entries.iter().filter(|e| !e.is_quiet() || e.key == key).map(|e: &Entry<'_>| (e.key.clone(), e.name.to_owned(), e.host.to_owned(), self.icon_of(e), self.tone_of(e).color)).collect()
         };
         drop(entries);
         let lead_repo = self.open_lead().and_then(|l| l.agent.as_ref()).map(|a| a.repo.clone()).unwrap_or_default();
