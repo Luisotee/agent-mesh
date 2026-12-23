@@ -1,0 +1,12 @@
+#!/bin/sh
+# Pairing links (agentmesh://) open this app only while no other installed app opens them: today's desktop app keeps its
+# own. Runs at the install, and again whenever a package adds or removes a menu entry (the `triggers` file).
+set -e
+apps=/usr/share/applications
+links="$apps/dev.agentmesh.app.links.desktop"
+if grep -lsF x-scheme-handler/agentmesh "$apps"/*.desktop | grep -qvxF "$links"; then
+  rm -f "$links"
+else
+  cp /usr/share/agent-mesh-app/links.desktop "$links"
+fi
+if command -v update-desktop-database >/dev/null; then update-desktop-database -q "$apps" || true; fi

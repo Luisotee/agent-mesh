@@ -14,10 +14,11 @@ use crate::hosts::{At, HostInfo, Hosts, StoredHost, redeem};
 use crate::http::Link;
 use crate::instance::{hand_over, listen};
 use crate::link::{PairingLink, host_port};
+use crate::menu;
 use crate::recorder::Recorder;
 use crate::rpc::{Call, Mesh, uuid};
 use crate::store::Store;
-use crate::updates::{UpdateState, Updates};
+use crate::updates::{UpdateState, Updates, own_appimage};
 
 /// Where the app keeps its own files, and what the environment fixes.
 #[derive(Clone, Debug)]
@@ -110,6 +111,9 @@ impl Client {
         let (events, heard) = mpsc::unbounded_channel();
         let (relays, moved) = mpsc::unbounded_channel();
         let store = Store::load(config.data_dir.join("window.json"), runtime.handle().clone());
+        if let Some(image) = own_appimage().filter(|_| config.installed) {
+            menu::add(image);
+        }
         let updates = Updates::start(config.installed, config.version.clone(), config.data_dir.join("update"), runtime.handle());
         runtime.spawn(listen(config.data_dir.clone(), events.clone()));
         let client = Self(Arc::new(Inner {

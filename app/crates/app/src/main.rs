@@ -1,3 +1,6 @@
+// A window's program on Windows: no console opens beside it.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 mod assets;
 mod card;
 mod cards;
@@ -23,10 +26,16 @@ use agent_mesh_client::{Client, Config, PairingLink};
 use gpui_kit::component::TitleBar;
 use gpui_kit::*;
 
+/// app/scripts/package.sh stamps the release's version, which the updates compare with.
+const VERSION: &str = match option_env!("AGENT_MESH_APP_VERSION") {
+    Some(version) => version,
+    None => env!("CARGO_PKG_VERSION"),
+};
+
 fn main() {
     let text = std::env::args().skip(1).rev().find(|a| PairingLink::parse(a).is_ok());
     let link = text.as_deref().and_then(|t| PairingLink::parse(t).ok());
-    let started = Config::from_env(env!("CARGO_PKG_VERSION")).and_then(|config| {
+    let started = Config::from_env(VERSION).and_then(|config| {
         // One app at a time: a second start hands over its link and ends.
         if config.already_runs(text.as_deref()) {
             return Ok(None);

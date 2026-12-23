@@ -11,8 +11,8 @@ repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 opt="$HOME/.local/opt"
 mkdir -p "$opt/dl" "$HOME/.local/bin"
 case "$(uname -m)" in
-  x86_64|amd64) goarch=amd64 nodearch=x64 bufarch=x86_64 codesign=x86_64 ;;
-  aarch64|arm64) goarch=arm64 nodearch=arm64 bufarch=aarch64 codesign=aarch64 ;;
+  x86_64|amd64) goarch=amd64 nodearch=x64 bufarch=x86_64 codesign=x86_64 rustarch=x86_64 ;;
+  aarch64|arm64) goarch=arm64 nodearch=arm64 bufarch=aarch64 codesign=aarch64 rustarch=aarch64 ;;
   *) echo "setup-build-host.sh: unsupported machine $(uname -m)" >&2; exit 1 ;;
 esac
 
@@ -71,6 +71,29 @@ if [[ ! -x "$opt/rcodesign/rcodesign" ]]; then
   rm -rf "$opt/rcodesign" && mkdir -p "$opt/rcodesign" && tar -xzf "$opt/dl/$cs.tar.gz" -C "$opt/rcodesign" --strip-components=1
 fi
 
+# Rust for the new desktop app (app/), through a pinned rustup, and the other tools its packages are built with (a clang for
+# every target, Zig, the Debian libraries, makensis: app/packaging/tools.sh, about 1.2 GB in ~/.cache). The C compiler, cmake and
+# pkg-config are the system's (docs/releases.md, "Build host").
+rust=1.100.1 rustup=1.29.4
+if [[ "$("$HOME/.cargo/bin/rustc" -V 2>/dev/null | cut -d' ' -f2)" != "$rust" ]]; then
+  if [[ ! -x "$HOME/.cargo/bin/rustup" ]]; then
+    case "$rustarch" in
+      aarch64) rustsum=62688ed6e38d7331725d3d7d6029811188350be85d74f07f6edf22929a8a9125 ;;
+      *) rustsum=dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13 ;;
+    esac
+    fetch "https://static.rust-lang.org/rustup/archive/$rustup/$rustarch-unknown-linux-gnu/rustup-init" "$rustsum" "rustup-init-$rustup-$rustarch"
+    chmod +x "$opt/dl/rustup-init-$rustup-$rustarch"
+    "$opt/dl/rustup-init-$rustup-$rustarch" -y --no-modify-path --profile minimal --default-toolchain none
+  fi
+  "$HOME/.cargo/bin/rustup" toolchain install "$rust" --profile minimal --component clippy --component rustfmt
+  "$HOME/.cargo/bin/rustup" default "$rust"
+fi
+for tool in cargo cargo-clippy cargo-fmt clippy-driver rustc rustfmt rustup; do ln -sf "$HOME/.cargo/bin/$tool" "$HOME/.local/bin/$tool"; done
+for tool in cc cmake pkg-config; do
+  command -v "$tool" >/dev/null || echo "warning: $tool is not installed: the new desktop app can't be built here (docs/releases.md, \"Build host\")" >&2
+done
+"$repo/app/packaging/tools.sh" >/dev/null
+
 # The Android toolchain: its own setup script (a JDK of this machine's arch, the SDK, Gradle).
 "$repo/android/scripts/setup.sh"
 
@@ -110,4 +133,4 @@ for f in "$HOME/.profile" "$HOME/.bash_profile" "$HOME/.bash_login"; do
     } >> "$f"
   fi
 done
-echo "setup-build-host.sh: done (go $(go version | cut -d' ' -f3), node $(node -v), pnpm $(pnpm -v))"
+echo "setup-build-host.sh: done (go $(go version | cut -d' ' -f3), node $(node -v), pnpm $(pnpm -v), rust $rust)"
