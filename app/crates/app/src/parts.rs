@@ -18,11 +18,7 @@ pub fn icon(name: IconName, size: f32) -> Icon {
 }
 
 pub fn crown(size: f32) -> Svg {
-    svg()
-        .path(CROWN_PATH)
-        .size(px(size))
-        .flex_none()
-        .text_color(white())
+    svg().path(CROWN_PATH).size(px(size)).flex_none().text_color(white())
 }
 
 /// The mark of a model's vendor, or a ring for one without (OpenAI has none in the set).
@@ -40,28 +36,13 @@ pub fn vendor_mark(vendor: &str, size: f32) -> AnyElement {
         _ => rgb(0xfbf9ff).into(),
     };
     match mark_path(vendor) {
-        Some(path) => svg()
-            .path(path)
-            .size(px(size))
-            .flex_none()
-            .text_color(color)
-            .into_any_element(),
-        None => icon(IconName::Circle, size)
-            .text_color(color)
-            .into_any_element(),
+        Some(path) => svg().path(path).size(px(size)).flex_none().text_color(color).into_any_element(),
+        None => icon(IconName::Circle, size).text_color(color).into_any_element(),
     }
 }
 
 /// Strokes an arc from `from` over `sweep`, both in turns from twelve o'clock.
-fn arc(
-    window: &mut Window,
-    center: Point<Pixels>,
-    radius: Pixels,
-    width: Pixels,
-    from: f32,
-    sweep: f32,
-    color: Hsla,
-) {
+fn arc(window: &mut Window, center: Point<Pixels>, radius: Pixels, width: Pixels, from: f32, sweep: f32, color: Hsla) {
     if sweep <= 0. {
         return;
     }
@@ -118,50 +99,29 @@ pub fn ring(size: f32, used: f32, color: Hsla, track: Hsla) -> impl IntoElement 
 
 /// The ring that turns round a working agent. Animates only while it is drawn.
 pub fn spinner(id: impl Into<ElementId>, size: f32, color: Hsla) -> impl IntoElement {
-    div().absolute().top_0().left_0().size(px(size)).with_animation(
-        id,
-        Animation::new(Duration::from_millis(1600)).repeat(),
-        move |el, turn| {
-            el.child(
-                canvas(
-                    |_, _, _| (),
-                    move |bounds, _, window, _| {
-                        arc(
-                            window,
-                            bounds.center(),
-                            px(size / 2. - 1.4),
-                            px(2.4),
-                            turn,
-                            0.3,
-                            color,
-                        );
-                    },
-                )
-                .size_full(),
+    div().absolute().top_0().left_0().size(px(size)).with_animation(id, Animation::new(Duration::from_millis(1600)).repeat(), move |el, turn| {
+        el.child(
+            canvas(
+                |_, _, _| (),
+                move |bounds, _, window, _| {
+                    arc(window, bounds.center(), px(size / 2. - 1.4), px(2.4), turn, 0.3, color);
+                },
             )
-        },
-    )
+            .size_full(),
+        )
+    })
 }
 
 /// A button that draws only what it is given: a row, a tile or a chip of the design, reached by
 /// keyboard and named for screen readers like any button.
-pub fn plain(
-    id: impl Into<ElementId>,
-    radius: f32,
-    fill: Option<Hsla>,
-    cx: &App,
-) -> Button {
+pub fn plain(id: impl Into<ElementId>, radius: f32, fill: Option<Hsla>, cx: &App) -> Button {
     let rail = Rail::of(cx);
-    let fill = fill.unwrap_or_else(|| transparent_black());
+    let fill = fill.unwrap_or_else(transparent_black);
     let hover = if fill.a > 0. { fill } else { rail.soft };
     Button::new(id)
-        .custom(
-            ButtonCustomVariant::new(cx)
-                .color(fill)
-                .foreground(rail.fg)
-                .hover(hover)
-                .active(rail.hover),
-        )
+        .custom(ButtonCustomVariant::new(cx).color(fill).foreground(rail.fg).hover(hover).active(rail.hover))
+        // The kit paints a custom colour at a fifth of its strength at rest.
+        .bg(fill)
         .h_auto()
         .p_0()
         .min_w_0()
@@ -170,48 +130,28 @@ pub fn plain(
 
 /// The same turn round a square tile.
 pub fn square_spinner(id: impl Into<ElementId>, size: f32, color: Hsla) -> impl IntoElement {
-    div().size(px(size)).with_animation(
-        id,
-        Animation::new(Duration::from_millis(1600)).repeat(),
-        move |el, turn| {
-            el.child(
-                canvas(
-                    |_, _, _| (),
-                    move |bounds, _, window, _| {
-                        rounded_arc(window, bounds, px(18.), px(2.4), turn, 0.22, color);
-                    },
-                )
-                .size_full(),
+    div().size(px(size)).with_animation(id, Animation::new(Duration::from_millis(1600)).repeat(), move |el, turn| {
+        el.child(
+            canvas(
+                |_, _, _| (),
+                move |bounds, _, window, _| {
+                    rounded_arc(window, bounds, px(18.), px(2.4), turn, 0.22, color);
+                },
             )
-        },
-    )
+            .size_full(),
+        )
+    })
 }
 
 /// Strokes a part of a rounded square's outline, `from` and `sweep` in turns round it.
-fn rounded_arc(
-    window: &mut Window,
-    bounds: Bounds<Pixels>,
-    radius: Pixels,
-    width: Pixels,
-    from: f32,
-    sweep: f32,
-    color: Hsla,
-) {
+fn rounded_arc(window: &mut Window, bounds: Bounds<Pixels>, radius: Pixels, width: Pixels, from: f32, sweep: f32, color: Hsla) {
     let inset = width / 2. + px(0.5);
     let (left, top) = (bounds.left() + inset, bounds.top() + inset);
-    let (w, h) = (
-        bounds.size.width - inset * 2.,
-        bounds.size.height - inset * 2.,
-    );
+    let (w, h) = (bounds.size.width - inset * 2., bounds.size.height - inset * 2.);
     let r = radius.min(w / 2.).min(h / 2.);
     // The outline as points, clockwise from the middle of the top edge.
     let mut outline = Vec::new();
-    let corners = [
-        (left + w - r, top + r, -0.25_f32),
-        (left + w - r, top + h - r, 0.),
-        (left + r, top + h - r, 0.25),
-        (left + r, top + r, 0.5),
-    ];
+    let corners = [(left + w - r, top + r, -0.25_f32), (left + w - r, top + h - r, 0.), (left + r, top + h - r, 0.25), (left + r, top + r, 0.5)];
     outline.push(point(left + w / 2., top));
     for (cx, cy, start) in corners {
         for step in 0..=6 {
@@ -274,17 +214,7 @@ pub struct Avatar {
 
 impl Avatar {
     pub fn new(id: impl Into<ElementId>, size: f32, glyph: IconName, fill: Hsla, ink: Hsla) -> Self {
-        Self {
-            id: id.into(),
-            size,
-            glyph,
-            fill,
-            ink,
-            badge: Badge::None,
-            working: false,
-            lead: false,
-            waiting: false,
-        }
+        Self { id: id.into(), size, glyph, fill, ink, badge: Badge::None, working: false, lead: false, waiting: false }
     }
 
     pub fn badge(mut self, badge: Badge) -> Self {
@@ -315,19 +245,7 @@ impl RenderOnce for Avatar {
         let size = self.size;
         let disc = size - 8.;
         let badge = (size * 0.36).round().max(16.);
-        let badge_dot = |fill: Hsla, child: AnyElement| {
-            div()
-                .absolute()
-                .right(px(-2.))
-                .bottom(px(-2.))
-                .size(px(badge))
-                .rounded_full()
-                .bg(fill)
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(child)
-        };
+        let badge_dot = |fill: Hsla, child: AnyElement| div().absolute().right(px(-2.)).bottom(px(-2.)).size(px(badge)).rounded_full().bg(fill).flex().items_center().justify_center().child(child);
         div()
             .relative()
             .size(px(size))
@@ -346,103 +264,32 @@ impl RenderOnce for Avatar {
                     .justify_center()
                     .child(icon(self.glyph, (size * 0.4).round()).text_color(self.ink)),
             )
-            .when(self.working, |el| {
-                el.child(spinner(self.id.clone(), size, white()))
-            })
+            .when(self.working, |el| el.child(spinner(self.id.clone(), size, white())))
             .when(self.badge == Badge::Need, |el| {
-                el.child(
-                    div()
-                        .absolute()
-                        .top_0()
-                        .left_0()
-                        .size(px(size))
-                        .rounded_full()
-                        .border_2()
-                        .border_color(rail.need.opacity(0.35)),
-                )
-                .child(badge_dot(
+                el.child(div().absolute().top_0().left_0().size(px(size)).rounded_full().border_2().border_color(rail.need.opacity(0.35))).child(badge_dot(
                     rail.need,
-                    div()
-                        .text_size(px((badge * 0.72).round()))
-                        .font_weight(FontWeight::EXTRA_BOLD)
-                        .text_color(rail.onneed)
-                        .line_height(px(badge))
-                        .child("!")
-                        .into_any_element(),
+                    div().text_size(px((badge * 0.72).round())).font_weight(FontWeight::EXTRA_BOLD).text_color(rail.onneed).line_height(px(badge)).child("!").into_any_element(),
                 ))
             })
-            .when(self.badge == Badge::Done, |el| {
-                el.child(badge_dot(
-                    rail.done,
-                    icon(IconName::Check, (badge * 0.68).round())
-                        .text_color(rail.ondone)
-                        .into_any_element(),
-                ))
-            })
-            .when(self.badge == Badge::Pause, |el| {
-                el.child(badge_dot(
-                    rail.pause,
-                    icon(IconName::Pause, (badge * 0.6).round())
-                        .text_color(rail.bg)
-                        .into_any_element(),
-                ))
-            })
+            .when(self.badge == Badge::Done, |el| el.child(badge_dot(rail.done, icon(IconName::Check, (badge * 0.68).round()).text_color(rail.ondone).into_any_element())))
+            .when(self.badge == Badge::Pause, |el| el.child(badge_dot(rail.pause, icon(IconName::Pause, (badge * 0.6).round()).text_color(rail.bg).into_any_element())))
             .when(self.badge == Badge::Idle, |el| {
-                el.child(
-                    div()
-                        .absolute()
-                        .top_0()
-                        .left_0()
-                        .size(px(size))
-                        .rounded_full()
-                        .border_2()
-                        .border_dashed()
-                        .border_color(rail.fg.opacity(0.55)),
-                )
-                .child(badge_dot(
-                    rail.fg,
-                    icon(IconName::Moon, (badge * 0.68).round())
-                        .text_color(rail.bg)
-                        .into_any_element(),
-                ))
+                el.child(div().absolute().top_0().left_0().size(px(size)).rounded_full().border_2().border_dashed().border_color(rail.fg.opacity(0.55)))
+                    .child(badge_dot(rail.fg, icon(IconName::Moon, (badge * 0.68).round()).text_color(rail.bg).into_any_element()))
             })
             .when(self.lead, |el| {
                 let c = (size * 0.44).round().max(14.);
-                el.child(
-                    div()
-                        .absolute()
-                        .left(px(-(c * 0.3).round()))
-                        .top(px(-(c * 0.42).round()))
-                        .child(crown(c).with_transformation(Transformation::rotate(radians(-0.35)))),
-                )
+                el.child(div().absolute().left(px(-(c * 0.3).round())).top(px(-(c * 0.42).round())).child(crown(c).with_transformation(Transformation::rotate(radians(-0.35)))))
             })
     }
 }
 
 /// A project: a rounded square in its colour, with how many of its leads wait for the user.
-pub fn tile(
-    size: f32,
-    glyph: IconName,
-    color: Hsla,
-    need: usize,
-    resting: bool,
-    cx: &App,
-) -> Div {
+pub fn tile(size: f32, glyph: IconName, color: Hsla, need: usize, resting: bool, cx: &App) -> Div {
     let rail = Rail::of(cx);
     let badge = (size * 0.4).round().max(17.);
     let out = px(-(badge * 0.38).round());
-    let corner = || {
-        div()
-            .absolute()
-            .right(out)
-            .top(out)
-            .min_w(px(badge))
-            .h(px(badge))
-            .rounded_full()
-            .flex()
-            .items_center()
-            .justify_center()
-    };
+    let corner = || div().absolute().right(out).top(out).min_w(px(badge)).h(px(badge)).rounded_full().flex().items_center().justify_center();
     div()
         .relative()
         .size(px(size))
@@ -454,21 +301,7 @@ pub fn tile(
         .justify_center()
         .child(icon(glyph, (size * 0.54).round()).text_color(rail.ink))
         .when(need > 0, |el| {
-            el.child(
-                corner()
-                    .bg(rail.need)
-                    .text_color(rail.onneed)
-                    .text_size(px((badge * 0.66).round()))
-                    .font_weight(FontWeight::EXTRA_BOLD)
-                    .line_height(px(badge))
-                    .child(need.to_string()),
-            )
+            el.child(corner().bg(rail.need).text_color(rail.onneed).text_size(px((badge * 0.66).round())).font_weight(FontWeight::EXTRA_BOLD).line_height(px(badge)).child(need.to_string()))
         })
-        .when(need == 0 && resting, |el| {
-            el.child(
-                corner()
-                    .bg(rail.fg)
-                    .child(icon(IconName::Moon, (badge * 0.66).round()).text_color(rail.bg)),
-            )
-        })
+        .when(need == 0 && resting, |el| el.child(corner().bg(rail.fg).child(icon(IconName::Moon, (badge * 0.66).round()).text_color(rail.bg))))
 }

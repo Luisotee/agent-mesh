@@ -23,16 +23,7 @@ pub struct Entry<'a> {
 
 impl<'a> Entry<'a> {
     fn project(host: &'a str, lists: &'a Lists, p: &'a Project) -> Self {
-        Self {
-            key: format!("{host}:{}", p.repo),
-            host,
-            lists,
-            name: &p.name,
-            repos: vec![&p.name],
-            leads: p.leads.iter().collect(),
-            earlier: p.earlier.iter().collect(),
-            needs: p.needs,
-        }
+        Self { key: format!("{host}:{}", p.repo), host, lists, name: &p.name, repos: vec![&p.name], leads: p.leads.iter().collect(), earlier: p.earlier.iter().collect(), needs: p.needs }
     }
 
     fn group(host: &'a str, lists: &'a Lists, g: &'a Group) -> Self {
@@ -57,22 +48,11 @@ impl<'a> Entry<'a> {
 
 /// Every project of a host, super projects first as the lists order them.
 pub fn entries<'a>(host: &'a str, lists: &'a Lists) -> impl Iterator<Item = Entry<'a>> {
-    lists
-        .groups
-        .iter()
-        .map(move |g| Entry::group(host, lists, g))
-        .chain(
-            lists
-                .projects
-                .iter()
-                .map(move |p| Entry::project(host, lists, p)),
-        )
+    lists.groups.iter().map(move |g| Entry::group(host, lists, g)).chain(lists.projects.iter().map(move |p| Entry::project(host, lists, p)))
 }
 
 fn hash(key: &str) -> usize {
-    key.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
-        (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3)
-    }) as usize
+    key.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3)) as usize
 }
 
 fn pick(key: &str, from: &[IconName]) -> IconName {
@@ -106,18 +86,7 @@ pub fn project_icon(name: &str) -> IconName {
 pub fn lead_icon(run_id: &str) -> IconName {
     pick(
         run_id,
-        &[
-            IconName::AppWindow,
-            IconName::Rocket,
-            IconName::Scissors,
-            IconName::Search,
-            IconName::Laptop,
-            IconName::Smartphone,
-            IconName::Bug,
-            IconName::Sparkles,
-            IconName::Compass,
-            IconName::Puzzle,
-        ],
+        &[IconName::AppWindow, IconName::Rocket, IconName::Scissors, IconName::Search, IconName::Laptop, IconName::Smartphone, IconName::Bug, IconName::Sparkles, IconName::Compass, IconName::Puzzle],
     )
 }
 
@@ -159,10 +128,7 @@ pub fn status(agent: &Agent, view: Option<&AgentView>, lead: bool) -> Status {
         (Some(Bucket::Idle), _) if lead => Badge::Idle,
         _ => Badge::None,
     };
-    Status {
-        badge,
-        working: matches!(bucket, Some(Bucket::Working)),
-    }
+    Status { badge, working: matches!(bucket, Some(Bucket::Working)) }
 }
 
 /// The order of the leads of a project: what needs the user, then what is idle, then the rest.
@@ -185,16 +151,11 @@ pub fn model_name(id: &str) -> String {
     let mut words = Vec::new();
     let mut version = Vec::new();
     for part in id.split('-') {
-        if part.chars().all(|c| c.is_ascii_digit() || c == '.') && !part.is_empty() && part.len() <= 3
-        {
+        if part.chars().all(|c| c.is_ascii_digit() || c == '.') && !part.is_empty() && part.len() <= 3 {
             version.push(part);
         } else {
             let mut chars = part.chars();
-            words.push(
-                chars
-                    .next()
-                    .map_or_else(String::new, |c| c.to_uppercase().chain(chars).collect()),
-            );
+            words.push(chars.next().map_or_else(String::new, |c| c.to_uppercase().chain(chars).collect()));
         }
     }
     let version = version.join(".");

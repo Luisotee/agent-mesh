@@ -50,7 +50,8 @@ start() {
   (cd "$root/daemon" && go build -o "$d/bin/" ./cmd/meshd ./cmd/mesh ./cmd/mesh-term &&
     go build -o "$d/bin/claude" ./internal/testutil/fakeclaude)
   env -i PATH="$d/bin:/usr/bin:/bin" HOME="$d/home" TMPDIR="$d/run" \
-    "$d/bin/meshd" --state "$d/state" --cli "claude=$d/bin/claude" >"$d/meshd.log" 2>&1 &
+    "$d/bin/meshd" --state "$d/state" --cli "claude=$d/bin/claude" \
+    --relay-url http://127.0.0.1:1 --relay-tcp 127.0.0.1:1 >"$d/meshd.log" 2>&1 &
   echo $! >"$d/meshd.pid"
 
   cat >"$d/screen.sh" <<EOF
@@ -59,6 +60,8 @@ export DISPLAY=:99 XDG_RUNTIME_DIR=$d/run
 Xvfb :99 -screen 0 ${size}x24 -nolisten tcp >$d/xvfb.log 2>&1 &
 i=0; while [ ! -e /tmp/.X11-unix/X99 ] && [ \$i -lt 50 ]; do sleep 0.1; i=\$((i+1)); done
 openbox >$d/openbox.log 2>&1 &
+# A window mapped before the window manager is ready can stay unmapped.
+i=0; while ! xdotool getactivewindow >/dev/null 2>&1 && [ \$i -lt 20 ]; do sleep 0.1; i=\$((i+1)); done
 exec dbus-run-session -- env GPUI_KIT_DRIVER=socket:$d/driver.sock GPUI_KIT_DRIVER_SIZE=$size \
   GPUI_KIT_DRIVER_FOREGROUND=1 AGENT_MESH_APP_STATE=$d/state AGENT_MESH_APP_DATA=$d/home/app \
   $target/debug/agent-mesh-app >$d/app.log 2>&1

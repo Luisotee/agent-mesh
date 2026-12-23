@@ -56,34 +56,17 @@ fn white(alpha: f32) -> Hsla {
 
 /// The colours a project can take, in the order of the design. A project keeps its colour: it is
 /// picked from its key, never from its place in a list.
-const TONES: [(u32, u32); 6] = [
-    (0xb99bff, 0x2e2650),
-    (0xff86c3, 0x44203a),
-    (0x6fd3ff, 0x15394d),
-    (0x54dcc4, 0x113d3a),
-    (0xb9d96a, 0x323d1a),
-    (0x8fa8ff, 0x252e61),
-];
+const TONES: [(u32, u32); 6] = [(0xb99bff, 0x2e2650), (0xff86c3, 0x44203a), (0x6fd3ff, 0x15394d), (0x54dcc4, 0x113d3a), (0xb9d96a, 0x323d1a), (0x8fa8ff, 0x252e61)];
 
 pub fn tone(key: &str) -> Tone {
-    let hash = key
-        .bytes()
-        .fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
-            (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3)
-        });
+    let hash = key.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
     let (color, tint) = TONES[(hash % TONES.len() as u64) as usize];
-    Tone {
-        color: hex(color),
-        tint: hex(tint),
-    }
+    Tone { color: hex(color), tint: hex(tint) }
 }
 
 /// The colour of a project with nothing running.
 pub fn quiet_tone() -> Tone {
-    Tone {
-        color: hex(0xaaa5b8),
-        tint: hex(0x26242c),
-    }
+    Tone { color: hex(0xaaa5b8), tint: hex(0x26242c) }
 }
 
 impl Rail {

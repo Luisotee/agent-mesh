@@ -17,28 +17,11 @@ use crate::theme::{Rail, Tone};
 pub const WIDTH: f32 = 304.;
 
 fn heading(text: impl Into<SharedString>, color: Hsla) -> Div {
-    div()
-        .px(px(10.))
-        .text_size(px(26.))
-        .line_height(px(29.))
-        .font_weight(FontWeight(750.))
-        .text_color(color)
-        .overflow_hidden()
-        .text_ellipsis()
-        .whitespace_nowrap()
-        .child(text.into())
+    div().px(px(10.)).text_size(px(26.)).line_height(px(29.)).font_weight(FontWeight(750.)).text_color(color).overflow_hidden().text_ellipsis().whitespace_nowrap().child(text.into())
 }
 
 fn line(text: impl Into<SharedString>, size: f32, weight: f32, color: Hsla) -> Div {
-    div()
-        .w_full()
-        .overflow_hidden()
-        .text_ellipsis()
-        .whitespace_nowrap()
-        .text_size(px(size))
-        .font_weight(FontWeight(weight))
-        .text_color(color)
-        .child(text.into())
+    div().w_full().overflow_hidden().text_ellipsis().whitespace_nowrap().text_size(px(size)).font_weight(FontWeight(weight)).text_color(color).child(text.into())
 }
 
 impl Shell {
@@ -46,23 +29,11 @@ impl Shell {
         let body = if self.nav.all_projects {
             self.render_all_projects(cx)
         } else if self.nav.page == Page::Operator {
-            v_flex()
-                .size_full()
-                .child(heading("Operator", Rail::of(cx).fg))
-                .into_any_element()
+            v_flex().size_full().child(heading("Operator", Rail::of(cx).fg)).into_any_element()
         } else {
             self.render_project(cx)
         };
-        v_flex()
-            .w(px(WIDTH))
-            .flex_none()
-            .min_h_0()
-            .pt(px(20.))
-            .pl(px(14.))
-            .pr(px(10.))
-            .pb(px(12.))
-            .child(body)
-            .into_any_element()
+        v_flex().w(px(WIDTH)).flex_none().min_h_0().pt(px(20.)).pl(px(14.)).pr(px(10.)).pb(px(12.)).child(body).into_any_element()
     }
 
     fn render_project(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -78,16 +49,7 @@ impl Shell {
             .size_full()
             .min_h_0()
             .gap(px(14.))
-            .child(
-                v_flex()
-                    .gap(px(3.))
-                    .child(heading(entry.name.to_owned(), tone.color))
-                    .when(entry.repos.len() > 1, |el| {
-                        el.child(
-                            line(entry.repos.join(", "), 13., 400., rail.muted).px(px(10.)),
-                        )
-                    }),
-            )
+            .child(v_flex().gap(px(3.)).child(heading(entry.name.to_owned(), tone.color)).when(entry.repos.len() > 1, |el| el.child(line(entry.repos.join(", "), 13., 400., rail.muted).px(px(10.)))))
             .child(
                 parts::plain("new-lead", 13., Some(tone.color), cx)
                     .accessibility_label("New lead")
@@ -111,15 +73,7 @@ impl Shell {
                             .child("New lead"),
                     ),
             )
-            .child(
-                v_flex()
-                    .id("leads")
-                    .flex_1()
-                    .min_h_0()
-                    .gap(px(3.))
-                    .overflow_y_scroll()
-                    .children(leads.into_iter().map(|lead| self.render_lead(lead, tone, cx))),
-            )
+            .child(v_flex().id("leads").flex_1().min_h_0().gap(px(3.)).overflow_y_scroll().children(leads.into_iter().map(|lead| self.render_lead(lead, tone, cx))))
             .into_any_element()
     }
 
@@ -130,24 +84,10 @@ impl Shell {
         let view = agent.and_then(|a| self.state().lists.agents.get(&a.id));
         let status = agent.map(|a| look::status(a, view.map(AsRef::as_ref), true));
         let badge = status.as_ref().map_or(Badge::None, |s| s.badge);
-        let selected = self.nav.page == Page::Chat
-            && self.nav.run.as_deref() == Some(&run)
-            && self.nav.agent.is_none();
-        let title = if lead.run.title.is_empty() {
-            view.map_or_else(|| "New run".to_owned(), |v| v.short_name.clone())
-        } else {
-            lead.run.title.clone()
-        };
-        let now = if lead.run.headline.is_empty() {
-            view.map_or_else(String::new, |v| v.status.clone())
-        } else {
-            view.map_or_else(String::new, |v| v.note.clone())
-        };
-        let now = if now.is_empty() {
-            view.map_or_else(String::new, |v| v.status.clone())
-        } else {
-            now
-        };
+        let selected = self.nav.page == Page::Chat && self.nav.run.as_deref() == Some(&run) && self.nav.agent.is_none();
+        let title = if lead.run.title.is_empty() { view.map_or_else(|| "New run".to_owned(), |v| v.short_name.clone()) } else { lead.run.title.clone() };
+        let now = if lead.run.headline.is_empty() { view.map_or_else(String::new, |v| v.status.clone()) } else { view.map_or_else(String::new, |v| v.note.clone()) };
+        let now = if now.is_empty() { view.map_or_else(String::new, |v| v.status.clone()) } else { now };
         let (now_color, now_weight) = match badge {
             Badge::Need => (rail.needtx, 620.),
             Badge::Idle => (rail.fg, 620.),
@@ -161,114 +101,54 @@ impl Shell {
             .mb(px(8.))
             .flex_none()
             .child(
-                parts::plain(
-                    SharedString::from(format!("lead-{run}")),
-                    12.,
-                    selected.then_some(rail.sel),
-                    cx,
-                )
-                .accessibility_label(SharedString::from(format!("Lead {title}, {now}")))
-                .w_full()
-                .on_click(cx.listener(move |this, _, _, cx| this.open_agent(&open_run, None, cx)))
-                .child(
-                    h_flex()
-                        .w_full()
-                        .items_center()
-                        .gap(px(12.))
-                        .py(px(11.))
-                        .pl(px(13.))
-                        .pr(px(8.))
-                        .child(
-                            Avatar::new(
-                                SharedString::from(format!("av-{run}")),
-                                50.,
-                                look::lead_icon(&run),
-                                tone.color,
-                                rail.ink,
+                parts::plain(SharedString::from(format!("lead-{run}")), 12., selected.then_some(rail.sel), cx)
+                    .accessibility_label(SharedString::from(format!("Lead {title}, {now}")))
+                    .w_full()
+                    .on_click(cx.listener(move |this, _, _, cx| this.open_agent(&open_run, None, cx)))
+                    .child(
+                        h_flex()
+                            .w_full()
+                            .items_center()
+                            .gap(px(12.))
+                            .py(px(11.))
+                            .pl(px(13.))
+                            .pr(px(8.))
+                            .child(
+                                Avatar::new(SharedString::from(format!("av-{run}")), 50., look::lead_icon(&run), tone.color, rail.ink)
+                                    .lead(true)
+                                    .badge(badge)
+                                    .working(status.as_ref().is_some_and(|s| s.working)),
                             )
-                            .lead(true)
-                            .badge(badge)
-                            .working(status.as_ref().is_some_and(|s| s.working)),
-                        )
-                        .child(
-                            v_flex()
-                                .flex_1()
-                                .min_w_0()
-                                .items_start()
-                                .gap(px(2.))
-                                .child(line(title.clone(), 15., 650., rail.fg))
-                                .child(line(now, 13.5, now_weight, now_color)),
-                        ),
-                ),
+                            .child(v_flex().flex_1().min_w_0().items_start().gap(px(2.)).child(line(title.clone(), 15., 650., rail.fg)).child(line(now, 13.5, now_weight, now_color))),
+                    ),
             )
-            .children(team.into_iter().map(|(a, depth)| {
-                v_flex()
-                    .ml(px(26. + 14. * depth as f32))
-                    .child(self.render_worker(&run, &a, tone, cx))
-            }))
+            .children(team.into_iter().map(|(a, depth)| v_flex().ml(px(26. + 14. * depth as f32)).child(self.render_worker(&run, &a, tone, cx))))
             .into_any_element()
     }
 
-    fn render_worker(
-        &self,
-        run: &str,
-        agent: &Arc<Agent>,
-        tone: Tone,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
+    fn render_worker(&self, run: &str, agent: &Arc<Agent>, tone: Tone, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let view = self.state().lists.agents.get(&agent.id);
         let status = look::status(agent, view.map(AsRef::as_ref), false);
         let name = view.map_or_else(|| agent.name.clone(), |v| v.short_name.clone());
-        let now = view.map_or_else(String::new, |v| {
-            if v.note.is_empty() {
-                v.status.clone()
-            } else {
-                v.note.clone()
-            }
-        });
+        let now = view.map_or_else(String::new, |v| if v.note.is_empty() { v.status.clone() } else { v.note.clone() });
         let selected = self.nav.page == Page::Chat && self.nav.agent.as_deref() == Some(&agent.id);
         let (run, id) = (run.to_owned(), agent.id.clone());
-        parts::plain(
-            SharedString::from(format!("agent-{id}")),
-            12.,
-            selected.then_some(rail.sel),
-            cx,
-        )
-        .accessibility_label(SharedString::from(format!(
-            "{} {name}, {now}",
-            look::role_name(agent)
-        )))
-        .w_full()
-        .on_click(cx.listener(move |this, _, _, cx| this.open_agent(&run, Some(&id), cx)))
-        .child(
-            h_flex()
-                .w_full()
-                .items_center()
-                .gap(px(11.))
-                .py(px(5.))
-                .px(px(8.))
-                .child(
-                    Avatar::new(
-                        SharedString::from(format!("av-{}", agent.id)),
-                        36.,
-                        look::role_icon(agent),
-                        rail.agent,
-                        tone.color,
-                    )
-                    .badge(status.badge)
-                    .working(status.working),
-                )
-                .child(
-                    v_flex()
-                        .flex_1()
-                        .min_w_0()
-                        .items_start()
-                        .child(line(name.clone(), 14.5, 650., rail.fg))
-                        .child(line(now, 13.5, 450., rail.muted)),
-                ),
-        )
-        .into_any_element()
+        parts::plain(SharedString::from(format!("agent-{id}")), 12., selected.then_some(rail.sel), cx)
+            .accessibility_label(SharedString::from(format!("{} {name}, {now}", look::role_name(agent))))
+            .w_full()
+            .on_click(cx.listener(move |this, _, _, cx| this.open_agent(&run, Some(&id), cx)))
+            .child(
+                h_flex()
+                    .w_full()
+                    .items_center()
+                    .gap(px(11.))
+                    .py(px(5.))
+                    .px(px(8.))
+                    .child(Avatar::new(SharedString::from(format!("av-{}", agent.id)), 36., look::role_icon(agent), rail.agent, tone.color).badge(status.badge).working(status.working))
+                    .child(v_flex().flex_1().min_w_0().items_start().child(line(name.clone(), 14.5, 650., rail.fg)).child(line(now, 13.5, 450., rail.muted))),
+            )
+            .into_any_element()
     }
 
     fn render_all_projects(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -280,46 +160,25 @@ impl Shell {
             .min_h_0()
             .gap(px(10.))
             .child(heading("All projects", rail.fg).text_size(px(24.)))
-            .child(
-                v_flex()
-                    .id("quiet-projects")
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scroll()
-                    .children(quiet.into_iter().map(|e| {
-                        let key = e.key.clone();
-                        let name = SharedString::from(e.name.to_owned());
-                        parts::plain(
-                            SharedString::from(format!("quiet-{key}")),
-                            10.,
-                            None,
-                            cx,
-                        )
-                        .accessibility_label(name.clone())
-                        .w_full()
-                        .h(px(36.))
-                        .flex_none()
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.open_project(&key, window, cx)
-                        }))
-                        .child(
-                            h_flex()
-                                .w_full()
-                                .items_center()
-                                .gap(px(11.))
-                                .px(px(10.))
-                                .child(parts::tile(
-                                    24.,
-                                    look::project_icon(e.name),
-                                    crate::theme::quiet_tone().color,
-                                    0,
-                                    false,
-                                    cx,
-                                ))
-                                .child(line(name, 14., 450., rail.muted)),
-                        )
-                    })),
-            )
+            .child(v_flex().id("quiet-projects").flex_1().min_h_0().overflow_y_scroll().children(quiet.into_iter().map(|e| {
+                let key = e.key.clone();
+                let name = SharedString::from(e.name.to_owned());
+                parts::plain(SharedString::from(format!("quiet-{key}")), 10., None, cx)
+                    .accessibility_label(name.clone())
+                    .w_full()
+                    .h(px(36.))
+                    .flex_none()
+                    .on_click(cx.listener(move |this, _, window, cx| this.open_project(&key, window, cx)))
+                    .child(
+                        h_flex()
+                            .w_full()
+                            .items_center()
+                            .gap(px(11.))
+                            .px(px(10.))
+                            .child(parts::tile(24., look::project_icon(e.name), crate::theme::quiet_tone().color, 0, false, cx))
+                            .child(line(name, 14., 450., rail.muted)),
+                    )
+            })))
             .into_any_element()
     }
 }

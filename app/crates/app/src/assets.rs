@@ -14,10 +14,7 @@ const CROWN: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 2
 pub const CROWN_PATH: &str = "app/crown.svg";
 
 pub fn mark_path(vendor: &str) -> Option<SharedString> {
-    MARKS
-        .iter()
-        .any(|(name, _)| *name == vendor)
-        .then(|| format!("app/marks/{vendor}.svg").into())
+    MARKS.iter().any(|(name, _)| *name == vendor).then(|| format!("app/marks/{vendor}.svg").into())
 }
 
 pub struct Assets;
@@ -27,19 +24,11 @@ impl AssetSource for Assets {
         if path == CROWN_PATH {
             return Ok(Some(Cow::Borrowed(CROWN.as_bytes())));
         }
-        if let Some(vendor) = path
-            .strip_prefix("app/marks/")
-            .and_then(|p| p.strip_suffix(".svg"))
-        {
+        if let Some(vendor) = path.strip_prefix("app/marks/").and_then(|p| p.strip_suffix(".svg")) {
             return Ok(MARKS
                 .iter()
                 .find(|(name, _)| *name == vendor)
-                .map(|(_, d)| {
-                    Cow::Owned(
-                        format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="{d}"/></svg>"#)
-                            .into_bytes(),
-                    )
-                }));
+                .map(|(_, d)| Cow::Owned(format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="{d}"/></svg>"#).into_bytes())));
         }
         AllAssets.load(path)
     }
@@ -54,13 +43,5 @@ pub fn add_fonts(cx: &App) -> Result<()> {
     macro_rules! fonts {
         ($($file:literal),*) => { vec![$(Cow::Borrowed(include_bytes!(concat!("../assets/fonts/", $file)).as_slice())),*] };
     }
-    cx.text_system().add_fonts(fonts!(
-        "Onest-400.ttf",
-        "Onest-500.ttf",
-        "Onest-600.ttf",
-        "Onest-700.ttf",
-        "Onest-800.ttf",
-        "JetBrainsMono-400.ttf",
-        "JetBrainsMono-700.ttf"
-    ))
+    cx.text_system().add_fonts(fonts!("Onest-400.ttf", "Onest-500.ttf", "Onest-600.ttf", "Onest-700.ttf", "Onest-800.ttf", "JetBrainsMono-400.ttf", "JetBrainsMono-700.ttf"))
 }
