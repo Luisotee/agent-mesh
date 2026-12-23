@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use agent_mesh_client::models::{Vendor, account_name, cli_name};
 use agent_mesh_client::proto::ListModelChoicesRequest;
-use agent_mesh_client::usage::{Hold, Quota, Span, Tone as Level, Usage, Window as Limit, held_lines};
+use agent_mesh_client::usage::{Hold, Quota, Span, Usage, Window as Limit, held_lines};
 use agent_mesh_client::words::short_time;
 use gpui_kit::component::popover::Popover;
 use gpui_kit::component::{h_flex, v_flex};
@@ -40,7 +40,7 @@ fn color(limit: &Limit, vendor: Vendor, rail: &Rail) -> Hsla {
 }
 
 fn warning(limit: &Limit, rail: &Rail) -> Option<Hsla> {
-    if limit.used >= 100. { Some(rail.del) } else { (limit.used >= 90. || limit.tone() != Level::Fine).then_some(rail.need) }
+    if limit.used >= 100. { Some(rail.del) } else { (limit.used >= 90. || limit.at_reserve || limit.reviews_only).then_some(rail.need) }
 }
 
 /// The span's short name beside a figure.
@@ -78,7 +78,7 @@ impl Shell {
             .anchor(Anchor::TopCenter)
             .on_open_change(move |open, _, cx| {
                 if *open {
-                    opened.update(cx, Shell::load_held_lists);
+                    opened.update(cx, Shell::read_limits);
                 }
             })
             .trigger(
@@ -90,12 +90,16 @@ impl Shell {
             .into_any_element()
     }
 
-    /// Which models each CLI lists, to tell an account held as a whole from one with some models held.
-    fn load_held_lists(&mut self, cx: &mut Context<Self>) {
-        let Some(slot) = self.slot().filter(|_| self.state().usage.as_ref().is_some_and(|u| !u.holds.is_empty())) else { return };
-        let call = slot.host.api().list_model_choices(ListModelChoicesRequest { role: "lead".to_owned(), ..Default::default() });
+    /// What the opened table shows, read now rather than at the next minute: the usage with its holds, and which models each
+    /// CLI lists, to tell an account held as a whole from one with some models held.
+    fn read_limits(&mut self, cx: &mut Context<Self>) {
+        let Some(slot) = self.slot() else { return };
+        let usage = slot.host.load_usage(false);
+        let lists = slot.host.api().list_model_choices(ListModelChoicesRequest { role: "lead".to_owned(), ..Default::default() });
         cx.spawn(async move |this, cx| {
-            if let Ok(r) = call.await {
+            // A failed read leaves the last one on screen.
+            let _ = usage.await;
+            if let Ok(r) = lists.await {
                 let _ = this.update(cx, |this, cx| {
                     this.held_lists = Arc::new(r.clis);
                     cx.notify();

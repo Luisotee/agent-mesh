@@ -142,6 +142,8 @@ impl Shell {
             let _ = &load;
             me.update(cx, |this, cx| this.render_row(ix, window, cx))
         })
+        // The kit leaves 32 px under every row; each row here brings its own air.
+        .with_row_style(StyleRefinement::default().pb(px(4.)))
         .flex_1()
         .min_h_0()
         .into_any_element()

@@ -186,6 +186,14 @@ pub fn exact_model<'a>(state: &'a HostState, kind: &str, model: &'a str) -> &'a 
 
 /// A model as the current app writes it ("Gemini 4 Carbon"): a family the host has named in full is called by that name.
 pub fn model_name(state: &HostState, kind: &str, model: &str) -> String {
+    // agy's meter names its pools in full ("Gemini 4 Carbon"), for a family no agent has named yet.
+    let pool = state.usage.as_ref().filter(|_| kind == "agy" && !model.is_empty()).and_then(|u| {
+        let full = |name: &str| name.split(' ').any(|w| w.eq_ignore_ascii_case(model)) && name.bytes().any(|b| b.is_ascii_digit()) && !name.contains('(');
+        u.response.agy_rows.iter().flat_map(|r| [&r.group, &r.label]).find(|name| full(name))
+    });
+    if let Some(name) = pool {
+        return name.clone();
+    }
     let id = exact_model(state, kind, model);
     let effortless = ["-low", "-medium", "-high"].iter().find_map(|e| id.strip_suffix(e)).filter(|_| kind == "agy");
     choice_label(effortless.unwrap_or(id))

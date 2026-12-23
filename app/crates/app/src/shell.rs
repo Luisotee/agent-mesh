@@ -105,7 +105,7 @@ pub struct Shell {
     pub(crate) screen: Option<AnyView>,
     /// The running recording's place in the title bar.
     pub(crate) recording: Entity<crate::pages::RecordingPill>,
-    /// The CLIs' model lists, read when the limits table opens on held models.
+    /// The CLIs' model lists, read when the limits table opens.
     pub(crate) held_lists: Arc<Vec<CliModels>>,
     /// Counts down to the rings standing still while the window is behind another.
     stilling: Option<Task<()>>,

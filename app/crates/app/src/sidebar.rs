@@ -26,7 +26,7 @@ fn heading(text: impl Into<SharedString>, color: Hsla) -> Div {
 
 /// A title: two lines before it is cut.
 fn title_line(text: impl Into<SharedString>, size: f32, color: Hsla) -> Div {
-    div().w_full().line_clamp(2).text_ellipsis().line_height(relative(1.25)).text_size(px(size)).font_weight(FontWeight(650.)).text_color(color).child(text.into())
+    div().w_full().whitespace_normal().line_clamp(2).text_ellipsis().line_height(relative(1.25)).text_size(px(size)).font_weight(FontWeight(650.)).text_color(color).child(text.into())
 }
 
 fn line(text: impl Into<SharedString>, size: f32, weight: f32, color: Hsla) -> Div {
