@@ -1,0 +1,283 @@
+//! The window: what is open and how its regions fit together. Each region is a `render_*` of
+//! [`Shell`] in its own module.
+
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+use agent_mesh_client::lists::Lead;
+use agent_mesh_client::prompts::{Answers, Form};
+use agent_mesh_client::{Client, Host, HostState};
+use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::*;
+
+use crate::cards::Other;
+use crate::chat_view::OpenChat;
+use crate::composer::Composer;
+use crate::events::Target;
+use crate::first::Local;
+use crate::look::{self, Entry};
+use crate::picker::Picker;
+use crate::rewind::Suggestion;
+use crate::slash::Slash;
+use crate::terminal_view::TerminalPane;
+use crate::theme::{self, Rail, Tone};
+use crate::voice::Dictation;
+
+/// What the main card shows.
+#[derive(Clone, PartialEq, Eq, Default)]
+pub enum Page {
+    #[default]
+    Operator,
+    Chat,
+    NewLead,
+}
+
+#[derive(Default)]
+pub struct Nav {
+    pub page: Page,
+    /// The host of what is open.
+    pub host: Option<String>,
+    /// The open [`Entry::key`].
+    pub project: Option<String>,
+    /// The open run, and the agent of it that the chat shows (its lead when none).
+    pub run: Option<String>,
+    pub agent: Option<String>,
+    /// The sidebar lists every project instead of the open one's leads.
+    pub all_projects: bool,
+    pub terminal: bool,
+    /// The chat and the terminal side by side.
+    pub split: bool,
+}
+
+/// A host and the newest picture of it.
+pub struct HostSlot {
+    pub host: Host,
+    pub state: Arc<HostState>,
+    _watch: Task<()>,
+}
+
+pub struct Shell {
+    pub(crate) client: Client,
+    pub(crate) hosts: Vec<HostSlot>,
+    /// What [`Shell::state`] gives before any host is there.
+    none: Arc<HostState>,
+    pub(crate) nav: Nav,
+    pub(crate) focus: FocusHandle,
+    pub(crate) open_chat: Option<OpenChat>,
+    /// The tool groups and messages opened out.
+    pub(crate) expanded: HashSet<String>,
+    /// The answers being given to each prompt's questions, and the box for one in the user's own words.
+    pub(crate) answers: HashMap<String, Answers>,
+    pub(crate) others: HashMap<(String, String), Other>,
+    /// The forms MCP servers ask for, by prompt.
+    pub(crate) forms: HashMap<String, Form>,
+    pub(crate) picker: Picker,
+    pub(crate) terminal: Option<Entity<TerminalPane>>,
+    /// The first message to the operator is on its way.
+    pub(crate) operator_starting: bool,
+    pub(crate) composers: HashMap<String, Composer>,
+    /// The notifications shown, by tag.
+    pub(crate) notices: HashMap<String, Target>,
+    pub(crate) slash: Slash,
+    pub(crate) dictation: Dictation,
+    pub(crate) local: Local,
+    pub(crate) suggestion: Suggestion,
+}
+
+impl Shell {
+    pub fn new(client: Client, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let mut shell = Self {
+            client: client.clone(),
+            hosts: Vec::new(),
+            none: Arc::new(HostState::default()),
+            nav: Nav::default(),
+            focus: cx.focus_handle(),
+            open_chat: None,
+            expanded: HashSet::new(),
+            answers: HashMap::new(),
+            others: HashMap::new(),
+            forms: HashMap::new(),
+            picker: Picker::default(),
+            terminal: None,
+            operator_starting: false,
+            composers: HashMap::new(),
+            notices: HashMap::new(),
+            slash: Slash::default(),
+            dictation: Dictation::default(),
+            local: Local::default(),
+            suggestion: Suggestion::default(),
+        };
+        let mut hosts = client.watch_hosts();
+        cx.spawn(async move |this, cx| {
+            loop {
+                let list = hosts.borrow_and_update().clone();
+                if this.update(cx, |this, cx| this.set_hosts(&list, cx)).is_err() || hosts.changed().await.is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
+        shell.set_hosts(&client.hosts(), cx);
+        if shell.hosts.is_empty() {
+            shell.look_local(true, window, cx);
+        }
+        cx.observe_self(Self::sync_chat).detach();
+        let me = cx.entity();
+        cx.observe_in(&me, window, |this, _, window, cx| {
+            this.sync_terminal(window, cx);
+            this.sync_suggestion(window, cx);
+        })
+        .detach();
+        shell
+    }
+
+    fn set_hosts(&mut self, hosts: &[Host], cx: &mut Context<Self>) {
+        self.hosts.retain(|slot| hosts.iter().any(|h| h.id() == slot.host.id()));
+        for host in hosts {
+            if self.hosts.iter().any(|slot| slot.host.id() == host.id()) {
+                continue;
+            }
+            let mut state = host.watch();
+            let id = host.id().to_owned();
+            let watch = cx.spawn(async move |this, cx| {
+                while state.changed().await.is_ok() {
+                    let next = state.borrow_and_update().clone();
+                    if this.update(cx, |this, cx| this.set_state(&id, next, cx)).is_err() {
+                        break;
+                    }
+                }
+            });
+            self.hosts.push(HostSlot { host: host.clone(), state: host.state(), _watch: watch });
+        }
+        cx.notify();
+    }
+
+    /// Takes a host's newest state and keeps the selection on things that still exist.
+    fn set_state(&mut self, host: &str, state: Arc<HostState>, cx: &mut Context<Self>) {
+        // Only a run that was here and went: one just started may not be in the picture yet.
+        let shown = self.open_lead().is_some();
+        let Some(slot) = self.hosts.iter_mut().find(|s| s.host.id() == host) else {
+            return;
+        };
+        slot.state = state;
+        if shown && self.nav.page == Page::Chat && self.open_lead().is_none() {
+            self.nav.run = None;
+            self.nav.agent = None;
+            self.nav.page = Page::NewLead;
+        }
+        if self.nav.page == Page::Operator && self.nav.run.is_none() && !self.operator_starting {
+            self.nav.run = self.state().lists.setup.as_ref().map(|l| l.run.id.clone());
+        }
+        self.remeasure_tail(cx);
+        cx.notify();
+    }
+
+    /// The setup run that just started: taken only while the operator is still the page.
+    pub(crate) fn adopt_setup(&mut self, run: Option<String>) {
+        if self.nav.page == Page::Operator {
+            self.nav.run = run;
+        }
+    }
+
+    /// The open host: the one the selection is on, else the first.
+    pub(crate) fn slot(&self) -> Option<&HostSlot> {
+        self.hosts.iter().find(|s| Some(s.host.id()) == self.nav.host.as_deref()).or_else(|| self.hosts.first())
+    }
+
+    pub(crate) fn state(&self) -> &Arc<HostState> {
+        self.slot().map_or(&self.none, |s| &s.state)
+    }
+
+    /// The rail's tiles: every host's projects.
+    pub(crate) fn entries(&self) -> Vec<Entry<'_>> {
+        self.hosts.iter().flat_map(|s| look::entries(s.host.id(), &s.state.lists)).collect()
+    }
+
+    pub(crate) fn entry<'a>(&'a self, entries: &'a [Entry<'a>]) -> Option<&'a Entry<'a>> {
+        let key = self.nav.project.as_deref()?;
+        entries.iter().find(|e| e.key == key)
+    }
+
+    pub(crate) fn open_lead(&self) -> Option<&Lead> {
+        let run = self.nav.run.as_deref()?;
+        let lists = &self.state().lists;
+        lists
+            .setup
+            .iter()
+            .map(AsRef::as_ref)
+            .chain(lists.groups.iter().flat_map(|g| g.own.iter().chain(&g.projects)).chain(lists.projects.iter()).flat_map(|p| p.leads.iter().chain(&p.earlier)))
+            .find(|l| l.run.id == run)
+    }
+
+    pub(crate) fn tone_of(&self, entry: &Entry<'_>) -> Tone {
+        if entry.is_quiet() { theme::quiet_tone() } else { theme::tone(&entry.key) }
+    }
+
+    /// The colour the window takes: the open project's.
+    pub(crate) fn tone(&self) -> Tone {
+        let entries = self.entries();
+        match (&self.nav.page, self.entry(&entries)) {
+            (Page::Operator, _) | (_, None) => theme::quiet_tone(),
+            (_, Some(e)) => self.tone_of(e),
+        }
+    }
+
+    pub(crate) fn open_operator(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        self.nav = Nav { page: Page::Operator, host: self.nav.host.take(), run: self.state().lists.setup.as_ref().map(|l| l.run.id.clone()), ..Nav::default() };
+        cx.notify();
+    }
+
+    /// Opens a project on the lead that wants the user most, or on a new lead when it has none.
+    pub(crate) fn open_project(&mut self, key: &str, _: &mut Window, cx: &mut Context<Self>) {
+        let entries = self.entries();
+        let Some(entry) = entries.iter().find(|e| e.key == key) else {
+            return;
+        };
+        let host = entry.host.to_owned();
+        let run = self.ranked(entry, &entry.leads).first().map(|l| l.run.id.clone());
+        self.nav = Nav { host: Some(host), page: if run.is_some() { Page::Chat } else { Page::NewLead }, project: Some(key.to_owned()), run, ..Nav::default() };
+        cx.notify();
+    }
+
+    pub(crate) fn open_agent(&mut self, run: &str, agent: Option<&str>, cx: &mut Context<Self>) {
+        self.nav.page = Page::Chat;
+        self.nav.run = Some(run.to_owned());
+        self.nav.agent = agent.map(str::to_owned);
+        self.nav.all_projects = false;
+        cx.notify();
+    }
+
+    /// The leads in the design's order: what needs the user, what is idle, then the rest.
+    pub(crate) fn ranked<'a>(&self, entry: &Entry<'a>, leads: &[&'a Lead]) -> Vec<&'a Lead> {
+        let mut out = leads.to_vec();
+        out.sort_by_key(|l| {
+            let view = l.agent.as_ref().and_then(|a| entry.lists.agents.get(&a.id));
+            look::lead_rank(l.agent.as_deref(), view.map(AsRef::as_ref), l.needs)
+        });
+        out
+    }
+}
+
+impl Render for Shell {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let rail = Rail::of(cx);
+        let tone = self.tone();
+        let banner = self.render_unreachable(cx);
+        let card = if self.hosts.is_empty() || self.local.open { self.render_first(window, cx) } else { self.render_card(window, cx) };
+        self.with_shortcuts(v_flex().id("shell"), cx)
+            .size_full()
+            .bg(rail.bg)
+            .text_color(cx.theme().foreground)
+            .font_family(theme::FONT)
+            .track_focus(&self.focus)
+            .child(self.render_top_bar(window, cx))
+            .child(
+                h_flex().flex_1().min_h_0().items_stretch().child(self.render_rail(cx)).child(
+                    h_flex().flex_1().min_w_0().items_stretch().bg(tone.tint).rounded_tl(px(24.)).child(self.render_sidebar(cx)).child(
+                        v_flex().flex_1().min_w_0().mt(px(12.)).mr(px(12.)).mb(px(12.)).bg(rail.bg).rounded(px(20.)).overflow_hidden().children(banner).child(div().flex_1().min_h_0().child(card)),
+                    ),
+                ),
+            )
+    }
+}

@@ -38,6 +38,7 @@ scripts/check.sh                                 # the checks of this branch: ea
 daemon/scripts/check.sh                          # the daemon's check: buf lint and breaking, generated code current, migration numbers unique and gapless, gofmt, go build (linux and windows), go vet (no test files), golangci-lint (`daemon/.golangci.yml`), govulncheck, shellcheck, actionlint, gitleaks
 desktop/scripts/check.sh                         # the desktop's check: locked install, generated code current, typecheck (no test files), build
 android/scripts/check.sh                         # the Android check: generated code current, compileDebugKotlin
+app/scripts/check.sh                             # the Rust app's check: rustfmt, generated code current, clippy (needs Zig 0.15.2; `app/CLAUDE.md`)
 scripts/stale-research.sh                        # lists research docs whose `As of:` line is older than --days (default 30); always exits 0, run by hand or before a release, never from check.sh
 uvx pytest -q tests                              # the Python suite (DEPRECATED, by hand: install.sh, the plugin, rules files, the make-concise validator, the guard hook)
 ./install.sh            # build and install the daemon, link mesh, the protocol and the skills (--uninstall reverses it); safe to re-run

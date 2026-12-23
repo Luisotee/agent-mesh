@@ -25,6 +25,7 @@ jobs:
       daemon: ${{ steps.parts.outputs.daemon }}
       desktop: ${{ steps.parts.outputs.desktop }}
       android: ${{ steps.parts.outputs.android }}
+      app: ${{ steps.parts.outputs.app }}
       full: ${{ steps.parts.outputs.full }}
     steps:
       # The whole history: gate-scope.sh diffs against the merge base with origin/main.
@@ -42,7 +43,7 @@ jobs:
           fi
           parts=$(scripts/gate-scope.sh parts)
           echo "parts to check: ${parts//$'\n'/ }"
-          for p in daemon desktop android; do
+          for p in daemon desktop android app; do
             if grep -x "$p" <<<"$parts" >/dev/null; then echo "$p=true" >> "$GITHUB_OUTPUT"; else echo "$p=false" >> "$GITHUB_OUTPUT"; fi
           done
 
@@ -129,6 +130,35 @@ jobs:
           TOOLS: shellcheck
       - run: android/scripts/setup.sh
       - run: android/scripts/check.sh
+        env:
+          # The part scripts decide for themselves what a change can break: a change to this file widens it to all.
+          GATES_SCOPE: ${{ needs.changes.outputs.full == 'true' && 'full' || '' }}
+
+  app:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # The registry and the build of the dependencies, so that a warm run is about a minute of the app's own code.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/agent-mesh-app-target
+            ~/.cache/zig
+          key: app-${{ hashFiles('app/Cargo.lock') }}
+          restore-keys: app-
+      - run: app/scripts/setup-ci.sh
+      - run: scripts/install-lint-tools.sh
+        env:
+          TOOLS: shellcheck
+      - run: app/scripts/check.sh
         env:
           # The part scripts decide for themselves what a change can break: a change to this file widens it to all.
           GATES_SCOPE: ${{ needs.changes.outputs.full == 'true' && 'full' || '' }}

@@ -1,0 +1,272 @@
+//! What an agent runs on and how its run is driven: the model's chip (its list is `model_list`),
+//! effort, mode and pace. Each works on a live agent or on the draft of a new one.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use agent_mesh_client::models::{efforts_of, model_label, shown_effort, shown_model};
+use agent_mesh_client::proto::{Agent, CliModels, ListModelChoicesRequest, SetModeRequest, SwitchAgentRequest};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::h_flex;
+use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
+use gpui_kit::component::popover::Popover;
+use gpui_kit::*;
+
+use crate::look;
+use crate::model_list::model_list;
+use crate::parts;
+use crate::shell::Shell;
+use crate::theme::Rail;
+
+/// What a new agent is to run on; an empty field leaves it to the host.
+#[derive(Clone, Default)]
+pub struct Draft {
+    pub kind: String,
+    pub model: String,
+    pub effort: String,
+    pub account: String,
+    pub mode: String,
+    pub pace: String,
+}
+
+/// Whose options the chips change.
+#[derive(Clone, PartialEq, Eq)]
+pub enum Target {
+    Agent(String),
+    New,
+}
+
+#[derive(Default)]
+pub struct Picker {
+    pub draft: Draft,
+    /// The host's models, and what they were read for.
+    choices: Option<(Target, Arc<Vec<CliModels>>)>,
+    asked: Option<Target>,
+    pub(crate) open: bool,
+    pub(crate) search: Option<(Entity<InputState>, Subscription)>,
+    /// The CLI picked in a source's heading, and the account, by source.
+    pub(crate) via: HashMap<String, String>,
+    pub(crate) account: HashMap<String, String>,
+    /// The highlighted row, among those that can be picked.
+    pub(crate) at: usize,
+    pub(crate) scroll: ScrollHandle,
+    /// The source jumped to from the index, until the list is scrolled.
+    pub(crate) jumped: Option<String>,
+}
+
+const MODES: [(&str, &str, IconName); 3] = [("economy", "Economy", IconName::Leaf), ("balanced", "Balanced", IconName::Scale), ("quality", "Quality", IconName::Gem)];
+const PACES: [(&str, &str, IconName); 4] =
+    [("patient", "Patient", IconName::Hourglass), ("frugal", "Frugal", IconName::Coins), ("normal", "Normal", IconName::Gauge), ("urgent", "Urgent", IconName::Flame)];
+
+/// A chip of the composer: an icon, the value, and a caret.
+fn chip(id: &'static str, icon: AnyElement, label: impl Into<SharedString>, name: &'static str, cx: &App) -> gpui_kit::component::button::Button {
+    let rail = Rail::of(cx);
+    let label = label.into();
+    parts::plain(id, 9., None, cx).accessibility_label(SharedString::from(format!("{name}: {label}"))).tooltip(name).child(
+        h_flex()
+            .gap(px(7.))
+            .items_center()
+            .px(px(9.))
+            .h(px(32.))
+            .text_size(px(13.5))
+            .font_weight(FontWeight::MEDIUM)
+            .child(icon)
+            .child(label)
+            .child(parts::icon(IconName::ChevronDown, 13.).text_color(rail.muted)),
+    )
+}
+
+impl Shell {
+    /// Reads the models `target` may run on, unless they are the ones already asked for.
+    pub(crate) fn want_choices(&mut self, target: Target, cx: &mut Context<Self>) {
+        if self.picker.asked.as_ref() != Some(&target) {
+            self.load_choices(target, cx);
+        }
+    }
+
+    fn load_choices(&mut self, target: Target, cx: &mut Context<Self>) {
+        self.picker.asked = Some(target.clone());
+        let Some(slot) = self.slot() else { return };
+        let request = match &target {
+            Target::Agent(id) => ListModelChoicesRequest { agent: id.clone(), ..Default::default() },
+            Target::New => ListModelChoicesRequest { role: "lead".to_owned(), ..Default::default() },
+        };
+        let call = slot.host.api().list_model_choices(request);
+        cx.spawn(async move |this, cx| {
+            if let Ok(r) = call.await {
+                let _ = this.update(cx, |this, cx| {
+                    this.picker.choices = Some((target, Arc::new(r.clis)));
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
+    }
+
+    pub(crate) fn clis(&self, target: &Target) -> Arc<Vec<CliModels>> {
+        self.picker.choices.as_ref().filter(|(t, _)| t == target).map(|(_, c)| c.clone()).unwrap_or_default()
+    }
+
+    /// The CLI and model the target is on; empty for a draft that leaves them to the host.
+    pub(crate) fn on(&self, target: &Target) -> (String, String, String) {
+        match target {
+            Target::Agent(id) => self.state().agents.get(id).map_or_else(Default::default, |a: &Arc<Agent>| (a.kind.clone(), shown_model(a).to_owned(), shown_effort(a).to_owned())),
+            Target::New => (self.picker.draft.kind.clone(), self.picker.draft.model.clone(), self.picker.draft.effort.clone()),
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn switch(&mut self, target: &Target, kind: Option<String>, model: Option<String>, effort: Option<String>, account: &str, window: &mut Window, cx: &mut Context<Self>) {
+        match target {
+            Target::Agent(id) => {
+                let Some(slot) = self.slot() else { return };
+                let call = slot.host.api().switch_agent(SwitchAgentRequest {
+                    agent: id.clone(),
+                    kind: kind.unwrap_or_default(),
+                    model: model.unwrap_or_default(),
+                    effort: effort.unwrap_or_default(),
+                    account: account.to_owned(),
+                    ..Default::default()
+                });
+                self.run_call(call, window, cx);
+            }
+            Target::New => {
+                let d = &mut self.picker.draft;
+                d.kind = kind.unwrap_or_else(|| d.kind.clone());
+                d.model = model.unwrap_or_else(|| d.model.clone());
+                d.effort = effort.unwrap_or_else(|| d.effort.clone());
+            }
+        }
+        cx.notify();
+    }
+
+    fn set_mode(&mut self, run: Option<&str>, mode: &str, pace: &str, window: &mut Window, cx: &mut Context<Self>) {
+        match run {
+            Some(run) => {
+                let Some(slot) = self.slot() else { return };
+                let call = slot.host.api().set_mode(SetModeRequest { run_id: run.to_owned(), mode: mode.to_owned(), pace: pace.to_owned(), ..Default::default() });
+                self.run_call(call, window, cx);
+            }
+            None => {
+                if !mode.is_empty() {
+                    self.picker.draft.mode = mode.to_owned();
+                }
+                if !pace.is_empty() {
+                    self.picker.draft.pace = pace.to_owned();
+                }
+                cx.notify();
+            }
+        }
+    }
+
+    pub(crate) fn render_model_chip(&mut self, target: &Target, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let (kind, model, _) = self.on(target);
+        if self.picker.search.is_none() {
+            let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search models"));
+            let typed = cx.subscribe(&search, |this: &mut Self, _, event, cx| {
+                if let InputEvent::Change = event {
+                    this.picker.at = 0;
+                    this.picker.scroll.scroll_to_top_of_item(0);
+                    this.picker.jumped = None;
+                    cx.notify();
+                }
+            });
+            self.picker.search = Some((search, typed));
+        }
+        let exact = look::exact_model(self.state(), &kind, &model);
+        let label = if exact.is_empty() { "Automatic".to_owned() } else { model_label(exact) };
+        let mark = parts::vendor_mark(look::vendor(&kind, &model), 14.);
+        let trigger = chip("model-chip", mark, label, "Model", cx);
+        let me = cx.entity();
+        let (of, open_for) = (target.clone(), target.clone());
+        Popover::new("model-picker")
+            .anchor(Anchor::BottomLeft)
+            .p_0()
+            .open(self.picker.open)
+            .on_open_change(cx.listener(move |this, open: &bool, window, cx| {
+                this.picker.open = *open;
+                if *open {
+                    this.load_choices(open_for.clone(), cx);
+                    this.picker.at = 0;
+                    this.picker.jumped = None;
+                    this.picker.scroll.scroll_to_top_of_item(0);
+                    if let Some((search, _)) = &this.picker.search {
+                        search.clone().update(cx, |s, cx| {
+                            s.set_value("", window, cx);
+                            s.focus(window, cx);
+                        });
+                    }
+                }
+                cx.notify();
+            }))
+            .trigger(trigger)
+            .content(move |_, _, cx| model_list(&me, &of, cx))
+            .into_any_element()
+    }
+
+    pub(crate) fn pick_model(&mut self, target: &Target, kind: &str, model: &str, account: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.picker.open = false;
+        if *target == Target::New {
+            self.picker.draft.account = account.to_owned();
+        }
+        self.switch(target, Some(kind.to_owned()), Some(model.to_owned()), None, account, window, cx);
+    }
+
+    pub(crate) fn render_effort_chip(&self, target: &Target, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let (kind, model, effort) = self.on(target);
+        let efforts = efforts_of(&self.clis(target), &kind, &model);
+        let label = if effort.is_empty() { "Effort".to_owned() } else { agent_mesh_client::models::effort_label(&effort) };
+        if effort.is_empty() && efforts.is_empty() {
+            return None;
+        }
+        let icon = parts::icon(IconName::Brain, 15.).into_any_element();
+        let me = cx.entity();
+        let of = target.clone();
+        Some(
+            chip("effort-chip", icon, label, "Effort", cx)
+                .dropdown_menu(move |mut menu, _, cx| {
+                    let efforts = efforts_of(&me.read(cx).clis(&of), &kind, &model);
+                    for e in efforts {
+                        let (me, of, value) = (me.clone(), of.clone(), e.clone());
+                        menu = menu.item(PopupMenuItem::new(agent_mesh_client::models::effort_label(&e)).checked(e == effort).on_click(move |_, window, cx| {
+                            me.update(cx, |this, cx| this.switch(&of, None, None, Some(value.clone()), "", window, cx));
+                        }));
+                    }
+                    menu
+                })
+                .into_any_element(),
+        )
+    }
+
+    /// Mode and pace belong to a run; `run` is `None` for the draft of a new one.
+    pub(crate) fn render_run_chips(&self, run: Option<String>, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let (mode, pace) = match &run {
+            Some(id) => self.state().runs.get(id).map_or_else(Default::default, |r| (r.mode.clone(), r.pace.clone())),
+            None => (self.picker.draft.mode.clone(), self.picker.draft.pace.clone()),
+        };
+        [("mode-chip", "Mode", &MODES[..], mode, "Balanced"), ("pace-chip", "Pace", &PACES[..], pace, "Normal")]
+            .into_iter()
+            .map(|(id, name, options, value, fallback)| {
+                let shown = options.iter().find(|o| o.0 == value).or_else(|| options.iter().find(|o| o.1 == fallback));
+                let (label, icon) = shown.map_or((fallback, IconName::Gauge), |o| (o.1, o.2));
+                let me = cx.entity();
+                let run = run.clone();
+                let options = options.to_vec();
+                let is_mode = name == "Mode";
+                chip(id, parts::icon(icon, 15.).into_any_element(), label, name, cx)
+                    .dropdown_menu(move |mut menu, _, _| {
+                        for (key, label, icon) in options.clone() {
+                            let (me, run) = (me.clone(), run.clone());
+                            menu = menu.item(PopupMenuItem::new(label).icon(icon).checked(key == value).on_click(move |_, window, cx| {
+                                let (mode, pace) = if is_mode { (key, "") } else { ("", key) };
+                                me.update(cx, |this, cx| this.set_mode(run.as_deref(), mode, pace, window, cx));
+                            }));
+                        }
+                        menu
+                    })
+                    .into_any_element()
+            })
+            .collect()
+    }
+}

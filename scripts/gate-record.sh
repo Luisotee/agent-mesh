@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# What a gate (daemon/, desktop/ and android/ `scripts/check.sh`) leaves behind, so nobody runs or waits for it twice.
+# What a gate (daemon/, desktop/, android/ and app/ `scripts/check.sh`) leaves behind, so nobody runs or waits for it twice.
 #
 # A check script sources this file, calls `gate_record_begin <part> [partial]` once its own EXIT trap is set (it chains
 # onto that trap), and `gate_record_complete` as its last step, after every check passed. When the script ends, however it
@@ -23,9 +23,9 @@
 # origin/main (else main) equals the recorded one (the same head with main not moved, or moved without effect), or when
 # every path that differs between the recorded tree and the current one lies outside the part's paths: after a review
 # fix or a main that moved, only what the change can touch re-runs. The paths of a part (any change outside them cannot
-# break it): desktop/ and android/ own theirs; both read proto/, shared/ and scripts/; the daemon part is everything
+# break it): desktop/, android/ and app/ own theirs; all three read proto/, shared/ and scripts/; the daemon part is everything
 # else (the repo's scripts, docs and Python tests too: kept wide so a change nothing else owns still gets a check), so
-# everything but desktop/, android/ and shared/ is its. A record is advisory: no record, an
+# everything but desktop/, android/, app/ and shared/ is its. A record is advisory: no record, an
 # unreadable one or a tree git no longer has means "run the gate".
 
 gate_git_dir() { git -C "$1" rev-parse --absolute-git-dir 2>/dev/null; }
@@ -49,8 +49,9 @@ gate_touches() {
     [ -n "$path" ] || continue
     case $part in
       desktop) case $path in desktop/* | proto/* | shared/* | scripts/*) return 0 ;; esac ;;
+      app) case $path in app/* | proto/* | shared/* | scripts/*) return 0 ;; esac ;;
       android) case $path in android/* | proto/* | shared/* | scripts/*) return 0 ;; esac ;;
-      *) case $path in desktop/* | android/* | shared/*) ;; *) return 0 ;; esac ;;
+      *) case $path in desktop/* | android/* | shared/* | app/*) ;; *) return 0 ;; esac ;;
     esac
   done
   return 1
@@ -118,7 +119,7 @@ gate_record_begin() {
 }
 
 gate_check() {
-  local part=${1:?part: daemon, desktop or android} head=${2:-HEAD} repo base tree dir rec rtree rhead changed
+  local part=${1:?part: daemon, desktop, android or app} head=${2:-HEAD} repo base tree dir rec rtree rhead changed
   repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
   head=$(git -C "$repo" rev-parse --verify -q "$head") || { echo "run: no such revision"; return 1; }
   base=$(gate_base_ref "$repo")
