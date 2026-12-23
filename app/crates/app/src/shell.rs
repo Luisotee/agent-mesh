@@ -13,6 +13,7 @@ use gpui_kit::*;
 
 use crate::chat_view::OpenChat;
 use crate::composer::Composer;
+use crate::events::Target;
 use crate::look::{self, Entry};
 use crate::picker::Picker;
 use crate::terminal_view::TerminalPane;
@@ -66,6 +67,8 @@ pub struct Shell {
     /// The first message to the operator is on its way.
     pub(crate) operator_starting: bool,
     pub(crate) composers: HashMap<String, Composer>,
+    /// The notifications shown, by tag.
+    pub(crate) notices: HashMap<String, Target>,
 }
 
 impl Shell {
@@ -83,6 +86,7 @@ impl Shell {
             terminal: None,
             operator_starting: false,
             composers: HashMap::new(),
+            notices: HashMap::new(),
         };
         let mut hosts = client.watch_hosts();
         cx.spawn(async move |this, cx| {
