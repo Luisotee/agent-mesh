@@ -420,7 +420,15 @@ impl Shell {
                             .items_center()
                             .gap(px(11.))
                             .px(px(10.))
-                            .child(parts::tile(28., self.icon_of(e), color, e.needs, parts::Badge::None, cx))
+                            .child(
+                                div()
+                                    .relative()
+                                    .children((e.leads.len() > 1).then(|| {
+                                        let lights: Vec<_> = self.ranked(e, &e.leads).iter().map(|l| crate::rail::light(e.lists, l)).collect();
+                                        div().absolute().top(px(-5.)).left(px(-5.)).child(parts::lead_ring(38., &lights, cx))
+                                    }))
+                                    .child(parts::tile(28., self.icon_of(e), color, e.needs, parts::Badge::None, cx)),
+                            )
                             .child(line(name, 14.5, 600., rail.fg)),
                     );
                 div().id(SharedString::from(format!("all-menu-{}", e.key))).flex_none().child(row).context_menu(move |m, _, cx| menu(m, &me, &Rail::of(cx))).into_any_element()

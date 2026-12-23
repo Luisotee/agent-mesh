@@ -159,6 +159,82 @@ impl RenderOnce for Spinner {
     }
 }
 
+/// What one lead of a project is at, on the ring round the project's tile. In the order a ring of many says them.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Light {
+    Need,
+    Working,
+    Later,
+    Idle,
+}
+
+impl Light {
+    pub fn word(self) -> &'static str {
+        match self {
+            Light::Need => "needs you",
+            Light::Working => "working",
+            Light::Later => "waiting for a time",
+            Light::Idle => "idle",
+        }
+    }
+}
+
+/// An arc of a ring, from `from` turns after twelve o'clock and `sweep` turns long, as a picture the GPU colours and turns.
+fn arc_svg(size: f32, from: f32, sweep: f32, width: f32, dashes: &str) -> Svg {
+    let (centre, radius) = (size / 2., size / 2. - 3.);
+    let at = |turns: f32| {
+        let (sin, cos) = (turns * TAU).sin_cos();
+        (centre + radius * sin, centre - radius * cos)
+    };
+    let ((x0, y0), (x1, y1)) = (at(from), at(from + sweep));
+    let large = i32::from(sweep > 0.5);
+    let drawn = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}"><path fill="none" stroke="black" stroke-width="{width}" stroke-dasharray="{dashes}" d="M {x0} {y0} A {radius} {radius} 0 {large} 1 {x1} {y1}"/></svg>"#
+    );
+    svg().data(drawn.as_bytes()).absolute().top_0().left_0().size(px(size))
+}
+
+/// The ring round a project with several leads: an arc for each, clockwise from twelve o'clock, and past five an arc for
+/// each state, as long as the leads in it are many. A state is told by its colour, its thickness and whether it moves.
+pub fn lead_ring(size: f32, lights: &[Light], cx: &App) -> Div {
+    let rail = Rail::of(cx);
+    let parts: Vec<(Light, usize)> = if lights.len() <= 5 {
+        lights.iter().map(|l| (*l, 1)).collect()
+    } else {
+        [Light::Need, Light::Working, Light::Later, Light::Idle].into_iter().map(|l| (l, lights.iter().filter(|o| **o == l).count())).filter(|(_, n)| *n > 0).collect()
+    };
+    let gap = if parts.len() > 1 { 0.045 } else { 0. };
+    #[allow(clippy::cast_precision_loss)]
+    let turn = 1. / lights.len().max(1) as f32;
+    // A small tile's ring is drawn thinner with it.
+    let thin = size / 70.;
+    let mut ring = div().relative().size(px(size)).flex_none();
+    let mut from = 0.;
+    for (light, n) in parts {
+        #[allow(clippy::cast_precision_loss)]
+        let share = turn * n as f32;
+        // One part alone still closes short of a whole turn: an arc whose ends meet draws nothing.
+        let (start, sweep) = (from + gap / 2., (share - gap).min(0.999));
+        from += share;
+        let (width, color, dashes) = match light {
+            Light::Need => (5.5, rail.need, "none"),
+            Light::Working => (4.5, rail.fg.opacity(if still(cx) { 1. } else { 0.4 }), "none"),
+            Light::Later => (3., rail.fg.opacity(0.55), "3 4"),
+            Light::Idle => (2., rail.fg.opacity(0.3), "none"),
+        };
+        ring = ring.child(arc_svg(size, start, sweep, width * thin, dashes).text_color(color));
+        if light == Light::Working && !still(cx) {
+            // The light runs along this arc alone: a shorter one that the GPU turns from its start to its end.
+            let comet = sweep * 0.4;
+            let run = Transformation::rotate(radians((sweep - comet) * TAU));
+            ring = ring.child(
+                arc_svg(size, start, comet, width * thin, "none").text_color(rail.fg).with_timed_transformation(TimedTransformation::new(Duration::from_millis(1400)).to(run).with_max_fps(RING_FPS)),
+            );
+        }
+    }
+    ring
+}
+
 /// A button that draws only what it is given: a row, a tile or a chip of the design, reached by
 /// keyboard and named for screen readers like any button.
 pub fn plain(id: impl Into<ElementId>, radius: f32, fill: Option<Hsla>, cx: &App) -> Button {

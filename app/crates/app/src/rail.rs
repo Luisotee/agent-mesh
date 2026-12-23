@@ -1,7 +1,7 @@
 //! The rail: the Operator pinned on top, then every project that has something running, then the
 //! way to the quiet ones.
 
-use agent_mesh_client::lists::Bucket;
+use agent_mesh_client::lists::{Bucket, Lead, Lists};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::v_flex;
@@ -10,7 +10,7 @@ use gpui_kit::*;
 
 use crate::entries::{Act, Target, item};
 use crate::look;
-use crate::parts::{self, Avatar, Room};
+use crate::parts::{self, Avatar, Light, Room, Tip as _};
 use crate::shell::{Page, Shell};
 use crate::theme::Rail;
 
@@ -23,6 +23,20 @@ const CAPTION: f32 = 12.5;
 /// The label under a rail tile.
 fn caption(text: impl Into<SharedString>, color: Hsla, weight: f32) -> Div {
     div().w_full().overflow_hidden().text_ellipsis().whitespace_nowrap().text_center().text_size(px(CAPTION)).font_weight(FontWeight(weight)).text_color(color).child(text.into())
+}
+
+/// What a lead is at; its agents' work counts as its own.
+pub(crate) fn light(lists: &Lists, lead: &Lead) -> Light {
+    let at = |id: &str, bucket| lists.agents.get(id).is_some_and(|v| v.bucket == bucket);
+    if lead.needs > 0 {
+        Light::Need
+    } else if lead.agents().any(|a| at(&a.id, Bucket::Working)) {
+        Light::Working
+    } else if lead.agent.as_ref().is_some_and(|a| at(&a.id, Bucket::Later)) {
+        Light::Later
+    } else {
+        Light::Idle
+    }
 }
 
 impl Shell {
@@ -78,16 +92,29 @@ impl Shell {
             .children(shown.iter().map(|e| {
                 let tone = self.tone_of(e);
                 let on = !operator_open && !app_screen && !self.nav.all_projects && open == Some(e.key.as_str());
-                let is = |a: &str, bucket| e.lists.agents.get(a).is_some_and(|v| v.bucket == bucket);
-                let working = e.leads.iter().any(|l| l.agents().any(|a| is(&a.id, Bucket::Working)));
-                let lead_is = |bucket| e.leads.iter().any(|l| l.agent.as_ref().is_some_and(|a| is(&a.id, bucket)));
-                // Idle when a lead wants a prompt or a retiring; a clock when the project only waits for a time.
-                let state = if lead_is(Bucket::Idle) {
+                let leads = self.ranked(e, &e.leads);
+                let lights: Vec<Light> = leads.iter().map(|l| light(e.lists, l)).collect();
+                let working = lights.contains(&Light::Working);
+                let at = |l: &Lead, bucket| l.agent.as_ref().is_some_and(|a| e.lists.agents.get(&a.id).is_some_and(|v| v.bucket == bucket));
+                // Idle when every lead wants a prompt; a clock when none works and one waits for a time.
+                let state = if !leads.is_empty() && !working && leads.iter().all(|l| at(l, Bucket::Idle)) {
                     parts::Badge::Idle
-                } else if !working && lead_is(Bucket::Later) {
+                } else if !working && leads.iter().any(|l| at(l, Bucket::Later)) {
                     parts::Badge::Later
                 } else {
                     parts::Badge::None
+                };
+                let several = lights.len() > 1;
+                // Each lead and what it is at, one a line.
+                let said = several.then(|| {
+                    let lines = leads.iter().zip(&lights).map(|(l, light)| format!("{}: {}", if l.run.title.is_empty() { "New run" } else { &l.run.title }, light.word()));
+                    SharedString::from(format!("{}\n{}", e.name, lines.collect::<Vec<_>>().join("\n")))
+                });
+                // The ring is a circle round the square tile, wide enough to clear its corners, and under its badges.
+                let ring = if several {
+                    Some(div().absolute().top(px(-9.)).left(px(-9.)).child(parts::lead_ring(70., &lights, cx)))
+                } else {
+                    working.then(|| div().absolute().top(px(-7.)).left(px(-7.)).child(parts::spinner(66., rail.fg)))
                 };
                 let key = e.key.clone();
                 let name = SharedString::from(e.name.to_owned());
@@ -102,22 +129,16 @@ impl Shell {
                             .gap(px(7.))
                             .pt(px(11.))
                             .pb(px(8.))
-                            .child(
-                                // The ring is a circle round the square tile, wide enough to clear its corners, and under its badges.
-                                div().relative().when(working, |el| el.child(div().absolute().top(px(-7.)).left(px(-7.)).child(parts::spinner(66., rail.fg)))).child(parts::tile(
-                                    52.,
-                                    self.icon_of(e),
-                                    tone.color,
-                                    e.needs,
-                                    state,
-                                    cx,
-                                )),
-                            )
+                            .child(div().relative().when(several, |el| el.mb(px(3.))).children(ring).child(parts::tile(52., self.icon_of(e), tone.color, e.needs, state, cx)))
                             .child(caption(name, if on { tone.color } else { rail.muted }, if on { 700. } else { 600. })),
                     );
                 let weight = if on { 700. } else { 600. };
-                let tile = parts::tip_if_cut(tile, vec![Room { text: SharedString::from(e.name.to_owned()), size: CAPTION, weight, width: TILE, lines: 1 }]);
-                div().id(SharedString::from(format!("rail-menu-{}", e.key))).flex_none().child(tile).context_menu(move |m, _, cx| menu(m, &me, &Rail::of(cx)))
+                // Several leads are named with their states; one, only its project's name when that is cut.
+                let tile = match &said {
+                    Some(_) => tile.into_any_element(),
+                    None => parts::tip_if_cut(tile, vec![Room { text: SharedString::from(e.name.to_owned()), size: CAPTION, weight, width: TILE, lines: 1 }]).into_any_element(),
+                };
+                div().id(SharedString::from(format!("rail-menu-{}", e.key))).flex_none().when_some(said, |el, said| el.tip(said)).child(tile).context_menu(move |m, _, cx| menu(m, &me, &Rail::of(cx)))
             }))
             .when(!entries.is_empty(), |el| {
                 // The way to every project: those not on the rail, and the filter over all of them.
