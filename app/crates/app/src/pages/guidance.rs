@@ -105,7 +105,7 @@ impl Editor {
                 this.busy = false;
                 match answer {
                     Ok(_) => (this.saved.value, this.newer) = (Some(body), false),
-                    Err(e) => window.push_notification(e.message, cx),
+                    Err(e) => window.push_notification(kit::said(&e.message), cx),
                 }
                 cx.notify();
             });

@@ -109,7 +109,7 @@ impl View {
                         match answer {
                             Ok(r) if !r.note.is_empty() => window.push_notification(r.note, cx),
                             Ok(_) => {}
-                            Err(e) => window.push_notification(e.message, cx),
+                            Err(e) => window.push_notification(kit::said(&e.message), cx),
                         }
                         this.load(cx);
                     });
@@ -568,7 +568,7 @@ impl SignIn {
                     Err(e) => {
                         // A sign-in that failed is not asked for again; a host out of reach is.
                         this.failed = !typed && !matches!(e.code, Code::Unavailable | Code::DeadlineExceeded);
-                        this.error = e.message;
+                        this.error = kit::said(&e.message);
                     }
                 }
                 cx.notify();
