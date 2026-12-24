@@ -1,9 +1,9 @@
 //go:build js && wasm
 
 // Command mesh-web is the hosted web client's way to a host, compiled to WebAssembly (GOOS=js GOARCH=wasm,
-// desktop/scripts/build-hosted.sh): it runs internal/webdial in the page, so a browser reaches a host through its
+// web/scripts/build-hosted.sh): it runs internal/webdial in the page, so a browser reaches a host through its
 // relay over TLS pinned end to end, which the relay can't read (docs/relay.md, "Browser clients"). It sets
-// globalThis.agentMeshWasm (desktop/src/web/wasm.ts types it) and then waits forever.
+// globalThis.agentMeshWasm (web/src/web/wasm.ts types it) and then waits forever.
 package main
 
 import (
@@ -140,8 +140,8 @@ func forget(_ js.Value, a []js.Value) any {
 	return nil
 }
 
-// request(hostJSON, {method, path, headers, body}, onEvent) → cancel(): one call to the host, the same events as the
-// desktop's bridge (`head`, `data`, `end`, or `error` with a code). The device token goes in its Authorization header.
+// request(hostJSON, {method, path, headers, body}, onEvent) → cancel(): one call to the host, the events of web/shared/api.ts
+// (`head`, `data`, `end`, or `error` with a code). The device token goes in its Authorization header.
 func request(_ js.Value, a []js.Value) any {
 	onEvent := a[2]
 	emit := func(ev map[string]any) { onEvent.Invoke(js.ValueOf(ev)) }
@@ -221,8 +221,8 @@ func request(_ js.Value, a []js.Value) any {
 	return cancelFn
 }
 
-// openSocket(hostJSON, path, onEvent) → {send(Uint8Array), close()}: a terminal's WebSocket, the same events as the
-// desktop's (`open`, `message`, `close`, `error`).
+// openSocket(hostJSON, path, onEvent) → {send(Uint8Array), close()}: a terminal's WebSocket, the events
+// (`open`, `message`, `close`, `error`).
 func openSocket(_ js.Value, a []js.Value) any {
 	onEvent := a[2]
 	emit := func(ev map[string]any) { onEvent.Invoke(js.ValueOf(ev)) }

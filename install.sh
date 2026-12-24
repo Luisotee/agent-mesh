@@ -683,7 +683,7 @@ daemon_install() {
   if [[ "$prebuilt" == 1 ]]; then
     [[ ! -d "$REPO/web" ]] || web_src="$REPO/web"
   elif has pnpm; then
-    web_src="$("$REPO/desktop/scripts/build-web.sh")" \
+    web_src="$("$REPO/web/scripts/build-web.sh")" \
       || { echo "note: building the web client failed: meshd will serve no web page (an earlier install's is removed)" >&2; web_src=""; }
   else
     echo "note: pnpm is not on PATH, so the web client is not built and meshd serves no web page (an earlier install's is removed; install pnpm and re-run install.sh)" >&2
