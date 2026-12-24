@@ -90,7 +90,7 @@ async function version(name, phone) {
   await step("back", async () => {
     await page.goBack()
     if (name === "rail" && phone) await page.goBack()
-    await see(page.getByText(/Two repos, so two workers|The date is already stored/)).waitFor()
+    await see(page.getByText(/The date is in the stock table|The date is already stored/)).waitFor()
   })
   await step("question", async () => {
     await page.goto(`${url}#/`)

@@ -1,4 +1,4 @@
-import { Bug, CloudSun, Gauge, Hammer, ListTodo, type LucideIcon, PackageCheck, ScanEye, ShoppingBag, SquareKanban } from "lucide-react"
+import { Bug, CloudSun, Gauge, Hammer, ListTodo, type LucideIcon, PackageCheck, ScanEye, ShoppingBag } from "lucide-react"
 import type { Cli } from "@/components/marks"
 
 // Made-up projects. The states are the app's own words.
@@ -28,6 +28,8 @@ export interface Agent {
   lines: Line[]
   ask?: Ask
   pr?: string
+  /** Which repo of a super project it works in. */
+  repo?: string
 }
 
 export interface Lead extends Agent {
@@ -43,6 +45,8 @@ export interface Project {
   tone: string
   tint: string
   computer: string
+  /** A super project: several repos under one lead. */
+  repos?: string[]
   leads: Lead[]
 }
 
@@ -68,7 +72,8 @@ export const EFFORTS = ["low", "medium", "high"]
 
 export const PROJECTS: Project[] = [
   {
-    id: "shop-web",
+    id: "shop",
+    repos: ["shop-web", "shop-api"],
     icon: ShoppingBag,
     tone: "#54dcc4",
     tint: "#113d3a",
@@ -85,15 +90,16 @@ export const PROJECTS: Project[] = [
         at: "14:32",
         doing: "Waiting on 2 workers",
         lines: [
-          { from: "you", at: "14:04", text: "Show on the product page when a sold-out item will be back. shop-api has to send the date first." },
-          { from: "agent", at: "14:06", text: "Two repos, so two workers. One adds restockedAt in shop-api, the other builds the badge here against the agreed field." },
-          { from: "you", at: "14:20", text: "Keep the badge out of the cart, only the product page." },
-          { from: "agent", at: "14:32", text: "Told the badge worker. The one in shop-api has its plan ready, and it touches a public endpoint, so that one is yours to read." },
+          { from: "you", at: "14:04", text: "People keep asking when sold-out things are back. Can the product page say it?" },
+          { from: "agent", at: "14:06", text: "Yes. The date is in the stock table, but the API never sends it. One worker adds it in shop-api, another builds the badge in shop-web." },
+          { from: "you", at: "14:20", text: "Only on the product page please, not in the cart." },
+          { from: "agent", at: "14:32", text: "I told the badge worker. The API plan is ready, and it changes a public endpoint, so please read that one yourself." },
         ],
         workers: [
           {
             id: "field",
-            name: "restockedAt in shop-api",
+            name: "API restock date",
+            repo: "shop-api",
             icon: Hammer,
             cli: "claude",
             model: "Sonnet 5.6",
@@ -114,6 +120,7 @@ export const PROJECTS: Project[] = [
           {
             id: "badge",
             name: "Product page badge",
+            repo: "shop-web",
             icon: Hammer,
             cli: "opencode",
             model: "GLM-5.4",
@@ -128,6 +135,7 @@ export const PROJECTS: Project[] = [
           {
             id: "look",
             name: "Badge review",
+            repo: "shop-web",
             icon: ScanEye,
             cli: "antigravity",
             model: "Gemini 3.8 Flash",
@@ -151,20 +159,11 @@ export const PROJECTS: Project[] = [
         doing: "Fixed and merged",
         pr: "#212",
         lines: [
-          { from: "you", at: "13:10", text: "The size filter forgets its value on reload." },
+          { from: "you", at: "13:10", text: "When I reload the page the size filter is gone." },
           { from: "agent", at: "13:47", text: "Fixed and merged in #212. The filter now lives in the address, so a shared link keeps it too." },
         ],
         workers: [],
       },
-    ],
-  },
-  {
-    id: "shop-api",
-    icon: SquareKanban,
-    tone: "#ff86c3",
-    tint: "#44203a",
-    computer: "studio-mac",
-    leads: [
       {
         id: "limits",
         name: "Rate limit the webhook route",
@@ -176,13 +175,14 @@ export const PROJECTS: Project[] = [
         at: "14:25",
         doing: "#87 in review",
         lines: [
-          { from: "you", at: "13:52", text: "A partner is flooding our webhook route. Limit it per sender." },
-          { from: "agent", at: "14:25", text: "The change is up as #87. It touches untrusted input, so it also gets a separate security review." },
+          { from: "you", at: "13:52", text: "One partner sends us hundreds of webhooks a minute and the API gets slow. Can we limit that?" },
+          { from: "agent", at: "14:25", text: "Yes, per sender. It is up as #87 and in review. Anyone can call that route, so I also asked for a security review." },
         ],
         workers: [
           {
             id: "limiter",
             name: "Limiter",
+            repo: "shop-api",
             icon: Hammer,
             cli: "claude",
             model: "Sonnet 5.6",
@@ -212,18 +212,18 @@ export const PROJECTS: Project[] = [
         effort: "high",
         state: "needs",
         at: "14:11",
-        doing: "Sorted 9 tasks into 2 groups",
+        doing: "Read the list",
         lines: [
-          { from: "you", at: "14:02", text: "/delegate work through TODO.md" },
-          { from: "agent", at: "14:11", text: "Nine tasks in two groups: the forecast cache (3), and small text fixes (6). One worker and one pull request each." },
+          { from: "you", at: "14:02", text: "I have a few hours away. Can you get through the list in TODO.md?" },
+          { from: "agent", at: "14:11", text: "There are nine things on it: three about the forecast cache, six small text fixes. I would make two pull requests of them." },
         ],
         ask: {
           kind: "question",
-          title: "Which group goes first?",
+          title: "What should I start with?",
           choices: [
-            { value: "Both at once", label: "Both at once", detail: "They share no files" },
-            { value: "Forecast cache first", label: "Forecast cache first" },
-            { value: "Text fixes first", label: "Text fixes first" },
+            { value: "Both at once", label: "Both at once", detail: "They touch different files" },
+            { value: "The forecast cache", label: "The forecast cache" },
+            { value: "The text fixes", label: "The text fixes" },
           ],
         },
         workers: [],

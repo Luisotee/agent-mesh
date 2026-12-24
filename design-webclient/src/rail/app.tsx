@@ -1,7 +1,7 @@
 import { ArrowLeft, Crown, FileDiff, ListChecks, Plus, Terminal, Waypoints } from "lucide-react"
 import { Mark } from "@/components/marks"
 import { Button } from "@/components/ui/button"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { type Agent, LIMITS, type Lead, type Project } from "@/data"
 import { cn } from "@/lib/utils"
 import { Disc, Model, StateWord, Steps, Tile, toneOf, Unread, Waiting } from "@/parts/agent"
@@ -96,7 +96,10 @@ function TreeRow({ agent, lead, open }: { agent: Agent; lead?: Lead; open: boole
     <a href={link.agent(agent.id)} aria-current={open ? "page" : undefined} className="flex items-center gap-3.5 rounded-2xl px-3 py-2.5 hover:bg-foreground/8 aria-[current=page]:bg-foreground/10 dark:aria-[current=page]:bg-black/25">
       <Disc agent={agent} lead={!!lead} className={lead ? "size-11" : "size-9"} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-semibold">{agent.name}</span>
+        <span className="flex items-baseline justify-between gap-2">
+          <span className="truncate font-semibold">{agent.name}</span>
+          {agent.repo && <span className="shrink-0 text-sm text-foreground/60">{agent.repo}</span>}
+        </span>
         {lead && <span className="block truncate text-sm text-foreground/75">{agent.doing}</span>}
         <span className="flex items-center gap-2 text-sm">
           {!lead && <StateWord agent={agent} />}
@@ -202,27 +205,26 @@ const PANELS = [
   { value: "terminal", label: "Terminal", icon: Terminal },
 ] as const
 
+/** The app's right rail: shut until one of its parts is asked for, and shut again by the same button. */
 function Side({ found }: { found: Found }) {
-  const [tab, setTab] = useState<string>("overview")
+  const [tab, setTab] = useState<string>()
   return (
-    <Tabs value={tab} onValueChange={setTab} className="hidden w-76 shrink-0 gap-5 overflow-y-auto p-4 xl:flex">
-      <TabsList variant="line" className="w-full">
+    <aside aria-label="Overview, changes and terminal" className="hidden xl:flex">
+      {tab && (
+        <div className="w-76 overflow-y-auto p-5">
+          {tab === "overview" && <Overview found={found} />}
+          {tab === "changes" && <PlaceBody place="changes" />}
+          {tab === "terminal" && <PlaceBody place="terminal" />}
+        </div>
+      )}
+      <ToggleGroup orientation="vertical" spacing={1.5} value={tab ? [tab] : []} onValueChange={(v: string[]) => setTab(v[0])} className="w-22 flex-col p-1.5 pt-3">
         {PANELS.map((p) => (
-          <TabsTrigger key={p.value} value={p.value}>
-            <p.icon /> {p.label}
-          </TabsTrigger>
+          <ToggleGroupItem key={p.value} value={p.value} className="h-16 w-full flex-col gap-2 rounded-2xl text-xs text-foreground/75">
+            <p.icon className="size-5" /> {p.label}
+          </ToggleGroupItem>
         ))}
-      </TabsList>
-      <TabsContent value="overview">
-        <Overview found={found} />
-      </TabsContent>
-      <TabsContent value="changes">
-        <PlaceBody place="changes" />
-      </TabsContent>
-      <TabsContent value="terminal">
-        <PlaceBody place="terminal" />
-      </TabsContent>
-    </Tabs>
+      </ToggleGroup>
+    </aside>
   )
 }
 

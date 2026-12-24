@@ -70,6 +70,7 @@ export function Asks({ agents, className }: { agents: Agent[]; className?: strin
               <p className="mb-3 flex items-center gap-2.5 text-sm font-semibold text-need-text">
                 <Disc agent={a} className="size-7" ring={false} />
                 {a.name} asks
+                {a.repo && <span className="ml-auto font-normal text-muted-foreground">{a.repo}</span>}
               </p>
               {a.ask.kind === "plan" ? <Plan agent={a} {...a.ask} /> : <Question agent={a} {...a.ask} />}
             </motion.section>

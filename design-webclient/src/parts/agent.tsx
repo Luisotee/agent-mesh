@@ -61,6 +61,12 @@ function Badge({ className, children }: { className: string; children: ReactNode
   return <span className={cn("absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full text-[0.6875rem] leading-none", className)}>{children}</span>
 }
 
+/** A super project says which repos it holds. */
+export function Repos({ project, className }: { project: Project; className?: string }) {
+  if (!project.repos) return null
+  return <span className={cn("text-sm font-normal text-muted-foreground", className)}>{project.repos.join(", ")}</span>
+}
+
 export function Tile({ project, className = "size-12 rounded-2xl" }: { project: Project; className?: string }) {
   const Icon = project.icon
   return (

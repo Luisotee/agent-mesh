@@ -7,7 +7,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenu
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { type Agent, EFFORTS, MODELS } from "@/data"
 import { useMesh } from "@/store"
-import { Tile } from "./agent"
+import { Repos, Tile } from "./agent"
 
 export type Pick3 = Pick<Agent, "cli" | "model" | "effort">
 
@@ -90,7 +90,7 @@ export function Where({ value, onChange, compact }: { value?: string; onChange: 
               {projects.map((p) => (
                 <CommandItem key={p.id} value={p.id} onSelect={() => pick(p.id)} className="touch">
                   <Tile project={p} className="size-6 rounded-md" />
-                  {p.id}
+                  {p.id} <Repos project={p} />
                   <CommandShortcut className="tracking-normal">{p.computer}</CommandShortcut>
                 </CommandItem>
               ))}

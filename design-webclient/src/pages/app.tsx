@@ -5,7 +5,7 @@ import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, Comma
 import { Kbd } from "@/components/ui/kbd"
 import type { Project } from "@/data"
 import { cn } from "@/lib/utils"
-import { Disc, Model, StateWord, Tile, toneOf, Unread, Waiting } from "@/parts/agent"
+import { Model, Repos, StateWord, Tile, toneOf, Unread, Waiting } from "@/parts/agent"
 import { Chat } from "@/parts/chat"
 import { NewLead } from "@/parts/composer"
 import { MoreMenu, PLACES, PlaceBody } from "@/parts/places"
@@ -103,6 +103,7 @@ function ProjectPart({ project }: { project: Project }) {
         <Tile project={project} className="size-8 rounded-lg" />
         {project.id}
         <span className="text-sm font-normal text-muted-foreground">{project.computer}</span>
+        <Repos project={project} className="ml-auto" />
       </h2>
       <ul className="mt-2 divide-y border-y">
         {project.leads.map((l) => {
@@ -160,7 +161,8 @@ function Agents({ found }: { found: Found }) {
               <span className="truncate font-semibold">{w.name}</span>
               <StateWord agent={w} />
             </span>
-            <Model agent={w} className="max-w-full text-foreground/75" />
+            <Model agent={w} className="text-foreground/75" />
+            <span className="block text-foreground/75">{w.repo}</span>
           </a>
         </li>
       ))}

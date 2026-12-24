@@ -133,10 +133,10 @@ function Dock({ open, here, go }: { open: string[]; here: string; go: (id: strin
 }
 
 export function App() {
-  const { route, find, projects } = useMesh()
+  const { route, find } = useMesh()
   const isWide = useWide()
   // One column per lead, by the lead's id; `shown` says which of its agents the column holds.
-  const [open, setOpen] = useState(() => [projects[0].leads[0].id, projects[2].leads[0].id])
+  const [open, setOpen] = useState<string[]>([])
   const [shown, setShown] = useState<Record<string, string>>({})
   const [here, setHere] = useState("")
   const track = useRef<HTMLDivElement>(null)
@@ -194,12 +194,18 @@ export function App() {
       </div>
     )
 
+  // Nothing open yet: the list alone, in the middle.
+  if (!columns.length)
+    return (
+      <div className="h-dvh bg-desk p-2">
+        <Shelf open={open} className="mx-auto h-full max-w-xl rounded-xl px-6 pt-6" />
+      </div>
+    )
   return (
     <div className="flex h-dvh gap-2 bg-desk p-2">
       <Shelf open={open} className="w-72 shrink-0 rounded-xl" />
       <div ref={track} className="min-w-0 flex-1 overflow-x-auto">
-        {columns.length ? (
-          // Columns share the window until each is 400 px wide; past that the row scrolls.
+        {/* Columns share the window until each is 400 px wide; past that the row scrolls. */}
           <ResizablePanelGroup key={columns.join()} style={{ minWidth: columns.length * 408 }}>
             {columns.map((id, i) => (
               <Fragment key={id}>
@@ -212,9 +218,6 @@ export function App() {
               </Fragment>
             ))}
           </ResizablePanelGroup>
-        ) : (
-          <p className="grid h-full place-items-center text-muted-foreground">Open a lead to give it a column.</p>
-        )}
       </div>
     </div>
   )
