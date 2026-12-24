@@ -254,6 +254,73 @@ public  final class Snapshot extends
     agents_.remove(index);
   }
 
+  public static final int ACTIVITY_READ_FIELD_NUMBER = 4;
+  private dev.agentmesh.gen.agentmesh.v1.ReadMarked activityRead_;
+  /**
+   * <pre>
+   * The newest notice the user has read (`MarkRead` with no run). Unset by a host that doesn't keep it.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ReadMarked activity_read = 4 [json_name = "activityRead"];</code>
+   */
+  @java.lang.Override
+  public boolean hasActivityRead() {
+    return ((bitField0_ & 0x00000002) != 0);
+  }
+  /**
+   * <pre>
+   * The newest notice the user has read (`MarkRead` with no run). Unset by a host that doesn't keep it.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ReadMarked activity_read = 4 [json_name = "activityRead"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.ReadMarked getActivityRead() {
+    return activityRead_ == null ? dev.agentmesh.gen.agentmesh.v1.ReadMarked.getDefaultInstance() : activityRead_;
+  }
+  /**
+   * <pre>
+   * The newest notice the user has read (`MarkRead` with no run). Unset by a host that doesn't keep it.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ReadMarked activity_read = 4 [json_name = "activityRead"];</code>
+   */
+  private void setActivityRead(dev.agentmesh.gen.agentmesh.v1.ReadMarked value) {
+    java.util.Objects.requireNonNull(value);
+    activityRead_ = value;
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * The newest notice the user has read (`MarkRead` with no run). Unset by a host that doesn't keep it.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ReadMarked activity_read = 4 [json_name = "activityRead"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeActivityRead(dev.agentmesh.gen.agentmesh.v1.ReadMarked value) {
+    java.util.Objects.requireNonNull(value);
+    if (activityRead_ != null &&
+        activityRead_ != dev.agentmesh.gen.agentmesh.v1.ReadMarked.getDefaultInstance()) {
+      activityRead_ =
+        dev.agentmesh.gen.agentmesh.v1.ReadMarked.newBuilder(activityRead_).mergeFrom(value).buildPartial();
+    } else {
+      activityRead_ = value;
+    }
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * The newest notice the user has read (`MarkRead` with no run). Unset by a host that doesn't keep it.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ReadMarked activity_read = 4 [json_name = "activityRead"];</code>
+   */
+  private void clearActivityRead() {
+    activityRead_ = null;
+    bitField0_ = (bitField0_ & ~0x00000002);
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.Snapshot parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -602,6 +669,77 @@ public  final class Snapshot extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The newest notice the user has read (`MarkRead` with no run). Unset by a host that doesn't keep it.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ReadMarked activity_read = 4 [json_name = "activityRead"];</code>
+     */
+    @java.lang.Override
+    public boolean hasActivityRead() {
+      return instance.hasActivityRead();
+    }
+    /**
+     * <pre>
+     * The newest notice the user has read (`MarkRead` with no run). Unset by a host that doesn't keep it.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ReadMarked activity_read = 4 [json_name = "activityRead"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.ReadMarked getActivityRead() {
+      return instance.getActivityRead();
+    }
+    /**
+     * <pre>
+     * The newest notice the user has read (`MarkRead` with no run). Unset by a host that doesn't keep it.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ReadMarked activity_read = 4 [json_name = "activityRead"];</code>
+     */
+    public Builder setActivityRead(dev.agentmesh.gen.agentmesh.v1.ReadMarked value) {
+      copyOnWrite();
+      instance.setActivityRead(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * The newest notice the user has read (`MarkRead` with no run). Unset by a host that doesn't keep it.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ReadMarked activity_read = 4 [json_name = "activityRead"];</code>
+     */
+    public Builder setActivityRead(
+        dev.agentmesh.gen.agentmesh.v1.ReadMarked.Builder builderForValue) {
+      copyOnWrite();
+      instance.setActivityRead(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The newest notice the user has read (`MarkRead` with no run). Unset by a host that doesn't keep it.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ReadMarked activity_read = 4 [json_name = "activityRead"];</code>
+     */
+    public Builder mergeActivityRead(dev.agentmesh.gen.agentmesh.v1.ReadMarked value) {
+      copyOnWrite();
+      instance.mergeActivityRead(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The newest notice the user has read (`MarkRead` with no run). Unset by a host that doesn't keep it.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.ReadMarked activity_read = 4 [json_name = "activityRead"];</code>
+     */
+    public Builder clearActivityRead() {  copyOnWrite();
+      instance.clearActivityRead();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Snapshot)
   }
   @java.lang.Override
@@ -624,10 +762,11 @@ public  final class Snapshot extends
             dev.agentmesh.gen.agentmesh.v1.Run.class,
             "agents_",
             dev.agentmesh.gen.agentmesh.v1.Agent.class,
+            "activityRead_",
           };
           java.lang.String info =
-              "\u0000\u0003\u0000\u0001\u0001\u0003\u0003\u0000\u0002\u0000\u0001\u1009\u0000\u0002" +
-              "\u001b\u0003\u001b";
+              "\u0000\u0004\u0000\u0001\u0001\u0004\u0004\u0000\u0002\u0000\u0001\u1009\u0000\u0002" +
+              "\u001b\u0003\u001b\u0004\u1009\u0001";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -131,7 +131,9 @@ func (d *Daemon) quietAtBoot(r store.Reader, asOf time.Time) map[string]bool {
 	}
 	active := map[string]bool{}
 	for _, a := range agents {
-		if stopped(a) || !pending[a.Id] && !inUse(r, a, since) {
+		// A collecting courier comes back without a turn (quiet): the daemon resumes its collection from the
+		// stored record, so neither it nor its ancestors are woken for it (webapp_collect.go).
+		if stopped(a) || d.courierCollecting(r, a) || !pending[a.Id] && !d.inUse(r, a, since) {
 			continue
 		}
 		for id := a.Id; id != "" && !active[id]; id = parent[id] {
@@ -149,7 +151,11 @@ func (d *Daemon) quietAtBoot(r store.Reader, asOf time.Time) map[string]bool {
 
 // inUse reports whether an agent was active since then or had something unfinished: a turn, a prompt it was stopped
 // at, a usage limit it waits out (only a live one is continued at the reset), or a declared wait with no report.
-func inUse(r store.Reader, a *v1.Agent, since time.Time) bool {
+// A collecting courier is not in use: the daemon resumes its collection without a turn (webapp_collect.go).
+func (d *Daemon) inUse(r store.Reader, a *v1.Agent, since time.Time) bool {
+	if d.courierCollecting(r, a) {
+		return false
+	}
 	switch a.State {
 	case v1.AgentState_AGENT_STATE_STARTING, v1.AgentState_AGENT_STATE_WORKING,
 		v1.AgentState_AGENT_STATE_NEEDS_INPUT, v1.AgentState_AGENT_STATE_LIMITED:

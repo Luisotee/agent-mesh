@@ -65,7 +65,7 @@ impl Shell {
         self.run_call(call, window, cx);
     }
 
-    fn set_hidden(&mut self, key: &str, hidden: bool, cx: &mut Context<Self>) {
+    pub(crate) fn set_hidden(&mut self, key: &str, hidden: bool, cx: &mut Context<Self>) {
         self.hidden.retain(|k| k != key);
         if hidden {
             self.hidden.push(key.to_owned());

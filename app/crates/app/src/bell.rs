@@ -1,11 +1,11 @@
-//! The bell of the title bar and the panel that hangs from it, over what is open: what waits for the user, what they missed
-//! since they last looked, and what was told before.
+//! The bell of the title bar and the panel that hangs from it, over what is open: what waits for the user and what they
+//! missed since they last looked.
 
 use std::collections::{HashMap, HashSet};
 
 use agent_mesh_client::bell::{self, Bell, Line};
 use agent_mesh_client::proto::{ReadTranscriptRequest, TranscriptKind};
-use agent_mesh_client::{Store, lists, words};
+use agent_mesh_client::{lists, words};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::popover::Popover;
 use gpui_kit::component::{h_flex, v_flex};
@@ -20,11 +20,7 @@ use crate::parts::{self, Badge, Tip as _};
 use crate::shell::Shell;
 use crate::theme::{self, Rail};
 
-/// By host, the time of the newest notice the user has seen; kept on this device.
-const SEEN: &str = "bell.seen";
-
 pub struct BellState {
-    seen: HashMap<String, i64>,
     /// The panel while it is open.
     open: Option<Open>,
     /// The panel's focus, and what had it before the panel opened.
@@ -35,7 +31,7 @@ pub struct BellState {
 }
 
 struct Open {
-    /// What had been seen as it opened: what came after stays marked as new while it is open.
+    /// What had been read as it opened: what came after stays marked as new while it is open.
     since: HashMap<String, i64>,
     /// The row the keys are on.
     at: Option<usize>,
@@ -43,35 +39,35 @@ struct Open {
 }
 
 impl BellState {
-    pub fn new(store: &Store, focus: FocusHandle) -> Self {
-        Self { seen: store.get(SEEN).unwrap_or_default(), open: None, focus, before: None, answers: HashMap::new() }
+    pub fn new(focus: FocusHandle) -> Self {
+        Self { open: None, focus, before: None, answers: HashMap::new() }
     }
 }
 
 /// The rows in the order they are shown.
 fn rows(bell: &Bell) -> impl Iterator<Item = &Line> {
-    bell.waiting.iter().chain(&bell.new).chain(&bell.earlier)
+    bell.waiting.iter().chain(&bell.new)
 }
 
 impl Shell {
-    fn bell_lines(&self, seen: &HashMap<String, i64>) -> Bell {
-        bell::bell(self.hosts.iter().map(|s| (s.host.id(), &*s.state)), seen)
+    fn bell_lines(&self, read: &HashMap<String, i64>) -> Bell {
+        bell::bell(self.hosts.iter().map(|s| (s.host.id(), &*s.state)), read)
     }
 
     pub(crate) fn open_bell(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.bell.open.is_none() {
             // The popover moves the focus to the panel. A click on the bell has already noted what had it.
             self.bell.before = self.bell.before.take().or_else(|| window.focused(cx).filter(|f| *f != self.bell.focus));
-            // Before `since` is taken: a host not marked yet has nothing new.
-            self.mark_new_hosts();
-            self.bell.open = Some(Open { since: self.bell.seen.clone(), at: None, scroll: ScrollHandle::new() });
+            self.bell.open = Some(Open { since: self.read_marks(), at: None, scroll: ScrollHandle::new() });
             self.look_at_bell(cx);
+            self.toasts.update(cx, |toasts, cx| toasts.under_bell(true, cx));
             cx.notify();
         }
     }
 
     pub(crate) fn close_bell(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.bell.open.take().is_some() {
+            self.toasts.update(cx, |toasts, cx| toasts.under_bell(false, cx));
             // Back to where it was, unless a click has taken the focus elsewhere.
             if let Some(before) = self.bell.before.take()
                 && self.bell.focus.contains_focused(window, cx)
@@ -84,39 +80,29 @@ impl Shell {
 
     /// Called for each new picture of the hosts: what arrives while the panel is open is seen.
     pub(crate) fn follow_bell(&mut self, cx: &mut Context<Self>) {
-        self.mark_new_hosts();
         if self.bell.open.is_some() {
             self.look_at_bell(cx);
         }
     }
 
-    /// A host seen for the first time counts only what it tells from then on.
-    pub(crate) fn mark_new_hosts(&mut self) {
-        let mut changed = false;
-        for slot in &self.hosts {
-            if slot.state.synced && !self.bell.seen.contains_key(slot.host.id()) {
-                let now = slot.state.host_now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
-                self.bell.seen.insert(slot.host.id().to_owned(), now);
-                changed = true;
-            }
-        }
-        if changed {
-            self.client.store().set(SEEN, &self.bell.seen);
-        }
+    /// By host, the newest notice read on any of the user's devices.
+    fn read_marks(&self) -> HashMap<String, i64> {
+        self.hosts.iter().filter_map(|s| Some((s.host.id().to_owned(), s.state.activity_read?))).collect()
     }
 
     fn look_at_bell(&mut self, cx: &mut Context<Self>) {
-        let mut changed = false;
-        // One not read yet has no mark to move: it is given its first one as it is read.
-        for slot in self.hosts.iter().filter(|s| s.state.synced) {
-            let newest = bell::newest(&slot.state);
-            let had = self.bell.seen.entry(slot.host.id().to_owned()).or_default();
-            if newest > *had {
-                (*had, changed) = (newest, true);
-            }
+        let marks = self.read_marks();
+        let Some(open) = &mut self.bell.open else { return };
+        // A host that connects while the panel is open shows its news before that is marked as read.
+        for (host, had) in marks {
+            open.since.entry(host).or_insert(had);
         }
-        if changed {
-            self.client.store().set(SEEN, &self.bell.seen);
+        // Behind another window nobody sees it.
+        for slot in self.hosts.iter().filter(|_| self.front) {
+            let newest = bell::newest(&slot.state);
+            if slot.state.activity_read.is_some_and(|had| newest > had) {
+                slot.host.mark_read("", newest);
+            }
         }
         self.read_answers(cx);
     }
@@ -125,7 +111,8 @@ impl Shell {
     /// the same agent stays bare: what it answered with is no longer the last thing said.
     fn read_answers(&mut self, cx: &mut Context<Self>) {
         let mut seen = HashSet::new();
-        let shown = self.bell_lines(&HashMap::new());
+        let Some(open) = &self.bell.open else { return };
+        let shown = self.bell_lines(&open.since);
         for line in rows(&shown).filter(|l| l.kind == "answered" && l.body.is_empty() && !l.agent.is_empty()) {
             let key = (line.host.clone(), line.agent.clone());
             if !seen.insert(key.clone()) || self.bell.answers.get(&key).is_some_and(|(seq, _)| *seq >= line.seq) {
@@ -174,7 +161,7 @@ impl Shell {
                     open.at = step(open.at, by);
                     if let Some(at) = open.at {
                         // The headings are children of the list too: one before each part that has rows.
-                        let heads = [shown.waiting.len(), shown.new.len(), shown.earlier.len()]
+                        let heads = [shown.waiting.len(), shown.new.len()]
                             .into_iter()
                             .scan(0, |before, n| {
                                 let start = *before;
@@ -207,7 +194,7 @@ impl Shell {
 
     pub(crate) fn render_bell(&self, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
-        let count = self.bell_lines(&self.bell.seen).count();
+        let count = self.bell_lines(&self.read_marks()).count();
         let on = self.bell.open.is_some();
         let trigger = parts::plain("bell", 10., on.then_some(rail.soft), cx)
             .accessibility_label(SharedString::from(if count == 0 { "Notifications".to_owned() } else { format!("Notifications, {count} new or waiting") }))
@@ -298,7 +285,7 @@ fn panel(me: &Entity<Shell>, window_height: Pixels, cx: &mut App) -> AnyElement 
     );
 
     let title = |words: &str, color: Hsla| div().px(px(8.)).pt(px(8.)).pb(px(2.)).text_size(px(12.)).font_weight(FontWeight::BOLD).text_color(color).child(words.to_owned()).into_any_element();
-    let parts_of: [(&[Line], &str, Hsla); 3] = [(&bell.waiting, "Waiting for you", rail.needtx), (&bell.new, "New", rail.fg), (&bell.earlier, "Earlier", rail.muted)];
+    let parts_of: [(&[Line], &str, Hsla); 2] = [(&bell.waiting, "Waiting for you", rail.needtx), (&bell.new, "New", rail.fg)];
     let mut children = Vec::new();
     let mut row = 0;
     for (part, (lines, words, color)) in parts_of.into_iter().enumerate() {
@@ -308,14 +295,7 @@ fn panel(me: &Entity<Shell>, window_height: Pixels, cx: &mut App) -> AnyElement 
         children.push(title(words, color));
         for line in lines {
             let (tone, icon, body) = looks[row].clone();
-            let (waits, earlier) = (part == 0, part == 2);
-            let text = if waits {
-                rail.needtx
-            } else if earlier {
-                rail.muted
-            } else {
-                rail.fg
-            };
+            let text = if part == 0 { rail.needtx } else { rail.fg };
             let go = me.clone();
             let (to, label) = (line.clone(), format!("{words}: {}. {}. {}", line.title, body.clone().unwrap_or_default(), minutes_ago(line.minutes)));
             let content = h_flex()
@@ -324,7 +304,7 @@ fn panel(me: &Entity<Shell>, window_height: Pixels, cx: &mut App) -> AnyElement 
                 .gap(px(10.))
                 .px(px(8.))
                 .py(px(6.))
-                .child(parts::tile(28., icon, tone, 0, Badge::Done, cx).when(earlier, |el| el.opacity(0.6)))
+                .child(parts::tile(28., icon, tone, 0, Badge::Done, cx))
                 .child(
                     v_flex()
                         .flex_1()
@@ -335,7 +315,7 @@ fn panel(me: &Entity<Shell>, window_height: Pixels, cx: &mut App) -> AnyElement 
                                 .w_full()
                                 .items_center()
                                 .gap(px(6.))
-                                .child(div().flex_1().min_w_0().truncate().text_size(px(13.)).font_weight(FontWeight(if earlier { 500. } else { 650. })).text_color(text).child(line.title.clone()))
+                                .child(div().flex_1().min_w_0().truncate().text_size(px(13.)).font_weight(FontWeight(650.)).text_color(text).child(line.title.clone()))
                                 .when(line.count > 1, |el| {
                                     el.child(div().flex_none().px(px(5.)).rounded_full().bg(rail.track).text_size(px(11.)).text_color(rail.muted).child(format!("×{}", line.count)))
                                 })

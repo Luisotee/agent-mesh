@@ -5,14 +5,13 @@ use std::time::Duration;
 
 use agent_mesh_client::chat::Deed;
 use agent_mesh_client::proto::{Agent, AgentState, GetAgentProgressRequest, GetAgentProgressResponse, ReadTranscriptRequest, TranscriptEntry, TranscriptKind};
-use agent_mesh_client::usage::Tone as Full;
 use agent_mesh_client::words;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::look;
-use crate::parts::{self, Avatar, Badge, Tip as _};
+use crate::parts::{self, Avatar, Badge};
 use crate::shell::Shell;
 use crate::theme::{MONO, Rail};
 
@@ -169,21 +168,7 @@ impl Shell {
                 .child(v_flex().flex_1().min_w_0().gap(px(2.)).child(div().truncate().text_size(px(15.)).font_weight(FontWeight::BOLD).child(name.clone())).child(
                     h_flex().gap(px(5.)).items_center().child(parts::vendor_mark(mark, 12.)).child(div().flex_1().min_w_0().truncate().text_size(px(12.5)).text_color(rail.muted).child(runs_on)),
                 ))
-                .children(context.clone().map(|c| {
-                    let color = match c.tone {
-                        Full::Stop => rail.del,
-                        Full::Ahead => rail.needtx,
-                        Full::Fine => rail.fg,
-                    };
-                    h_flex()
-                        .id(SharedString::from(format!("context-{}", agent.id)))
-                        .flex_none()
-                        .gap(px(6.))
-                        .items_center()
-                        .child(parts::ring(20., c.share, color, rail.track))
-                        .child(div().text_size(px(12.5)).font_weight(FontWeight::SEMIBOLD).text_color(rail.muted).child(format!("{:.0}%", c.share * 100.)))
-                        .tip(c.tip)
-                }));
+                .children(context.as_ref().map(|c| parts::context(SharedString::from(format!("context-{}", agent.id)), c, cx)));
         let bar = plan.as_ref().map(|p| {
             #[allow(clippy::cast_precision_loss)]
             let segments = if p.total > SEGMENTS {

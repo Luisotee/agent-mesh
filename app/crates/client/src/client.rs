@@ -108,7 +108,16 @@ impl Client {
             Builder::new_multi_thread().worker_threads(2).thread_name("agent-mesh-client").enable_all().build().map_err(|e| Error::internal(format!("couldn't start the client's threads: {e}")))?;
         let stored = match &config.only_state_dir {
             Some(dir) => Hosts::only(StoredHost { id: "local".into(), name: "local".into(), at: At::StateDir { path: dir.clone() } }),
-            None => Hosts::load(&config.hosts_file(), config.old_data_dir.as_ref().map(|d| d.join("hosts.json")).as_deref()),
+            None => {
+                let file = config.hosts_file();
+                let mut hosts = Hosts::load(&file);
+                if let Some(old) = &config.old_data_dir
+                    && let Err(e) = runtime.block_on(hosts.take_over(&file, &old.join("hosts.json")))
+                {
+                    eprintln!("agent-mesh: {e}");
+                }
+                hosts
+            }
         };
         let (events, heard) = mpsc::unbounded_channel();
         let (relays, moved) = mpsc::unbounded_channel();
@@ -180,6 +189,11 @@ impl Client {
 
     pub fn host(&self, id: &str) -> Option<Host> {
         self.0.hosts.borrow().iter().find(|h| h.id() == id).cloned()
+    }
+
+    /// To wait on the client's work from a thread that is none of its own.
+    pub(crate) fn runtime(&self) -> &Handle {
+        &self.0.runtime
     }
 
     /// Runs work on the client's threads.
@@ -268,8 +282,10 @@ impl Client {
         self.0.updates.look();
     }
 
-    /// The app's last act, on a normal quit: keeps what this device remembers and installs an update that is ready.
+    /// The app's last act, on a normal quit: finishes a recording that runs, keeps what this device remembers and installs
+    /// an update that is ready.
     pub fn quit(&self) {
+        self.finish_recording(QUIT_WAIT);
         self.0.store.flush();
         if let Err(e) = self.0.updates.install() {
             eprintln!("agent-mesh: the update was not installed: {e}");
@@ -285,6 +301,9 @@ impl Client {
 fn already_there() -> Error {
     Error::refused("that host is already in the list")
 }
+
+/// How long a quit waits for a recording's last pieces to reach the host.
+const QUIT_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// One redeeming per host at a time.
 struct Claim<'a>(&'a Inner, String);

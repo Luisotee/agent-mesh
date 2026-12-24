@@ -30,7 +30,7 @@ pub(crate) fn light(lists: &Lists, lead: &Lead) -> Light {
     let at = |id: &str, bucket| lists.agents.get(id).is_some_and(|v| v.bucket == bucket);
     if lead.needs > 0 {
         Light::Need
-    } else if lead.agents().any(|a| at(&a.id, Bucket::Working)) {
+    } else if lead.agents().any(|a| look::working(a, lists.agents.get(&a.id).map(|v| &**v))) {
         Light::Working
     } else if lead.agent.as_ref().is_some_and(|a| at(&a.id, Bucket::Later)) {
         Light::Later
@@ -51,7 +51,8 @@ impl Shell {
         let shown = self.on_rail(&entries);
         let others = entries.len() - shown.len();
         let me = cx.weak_entity();
-        let open = self.nav.project.as_deref();
+        // New lead's own page is not a project's, whatever is picked there.
+        let open = self.nav.project.as_deref().filter(|_| !self.whereto.bare);
 
         let of_operator = state.lists.setup.as_ref().and_then(|l| Some(Target { run: l.run.id.clone(), agent: l.agent.as_ref()?.id.clone(), lead: true }));
         let operator = parts::plain("rail-operator", 18., operator_open.then_some(rail.soft), cx)
@@ -77,6 +78,27 @@ impl Shell {
             None => menu,
         });
 
+        let asking = self.nav.page == Page::NewLead && self.whereto.bare && !self.nav.all_projects;
+        let new_lead = parts::plain("rail-new-lead", 18., asking.then_some(rail.soft), cx)
+            .accessibility_label("New lead in any project")
+            .on_click(cx.listener(|this, _, window, cx| this.open_new_lead(window, cx)))
+            .child(
+                v_flex()
+                    .w_full()
+                    .items_center()
+                    .gap(px(7.))
+                    .pt(px(9.))
+                    .pb(px(8.))
+                    .child(
+                        div()
+                            .relative()
+                            // A place is being made ready: its page says how far it is.
+                            .children(self.is_starting().then(|| div().absolute().top(px(-7.)).left(px(-7.)).child(parts::spinner(64., rail.fg))))
+                            .child(div().size(px(50.)).rounded(px(14.)).bg(rail.fg).flex().items_center().justify_center().child(parts::icon(IconName::Plus, 25.).text_color(rail.bg))),
+                    )
+                    .child(caption("New lead", if asking { rail.fg } else { rail.muted }, if asking { 700. } else { 600. })),
+            );
+
         v_flex()
             .id("rail")
             .w(px(WIDTH))
@@ -88,6 +110,7 @@ impl Shell {
             .pb(px(12.))
             .overflow_y_scroll()
             .child(operator)
+            .child(new_lead)
             .child(div().h(px(1.)).flex_none().mx(px(22.)).mt(px(5.)).mb(px(6.)).bg(rail.line))
             .children(shown.iter().map(|e| {
                 let tone = self.tone_of(e);
@@ -104,6 +127,11 @@ impl Shell {
                 } else {
                     parts::Badge::None
                 };
+                // Questions, not the agents that ask them, as the leads' rows count them; the number wins the corner.
+                let waits = e.leads.iter().map(|l| look::questions_of(e.lists, l)).sum::<usize>().max(e.needs);
+                let new = waits == 0 && e.leads.iter().any(|l| self.unread(l));
+                let state = if new { parts::Badge::None } else { state };
+                let dot = new.then(|| div().absolute().top(px(-3.)).right(px(-3.)).size(px(12.)).rounded_full().bg(rail.fg));
                 let several = lights.len() > 1;
                 // Each lead and what it is at, one a line.
                 let said = several.then(|| {
@@ -129,7 +157,7 @@ impl Shell {
                             .gap(px(7.))
                             .pt(px(11.))
                             .pb(px(8.))
-                            .child(div().relative().when(several, |el| el.mb(px(3.))).children(ring).child(parts::tile(52., self.icon_of(e), tone.color, e.needs, state, cx)))
+                            .child(div().relative().when(several, |el| el.mb(px(3.))).children(ring).child(parts::tile(52., self.icon_of(e), tone.color, waits, state, cx)).children(dot))
                             .child(caption(name, if on { tone.color } else { rail.muted }, if on { 700. } else { 600. })),
                     );
                 let weight = if on { 700. } else { 600. };

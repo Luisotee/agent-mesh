@@ -20,9 +20,10 @@ use crate::lists::Lists;
 use crate::proto::event::Payload;
 use crate::proto::subscribe_events_response::Frame;
 use crate::proto::{
-    ActorClass, AgentPullRequests, ClearModelHoldRequest, Cursor, GetUsageRequest, GetUsageResponse, HelloResponse, ListAccountsRequest, ListAgentWaitsRequest, ListAgentsRequest, ListDevicesRequest,
-    ListMessagesRequest, ListPermissionsRequest, ListProfilesRequest, ListPromptsRequest, ListPullRequestsRequest, ListRunsRequest, ListSettingsRequest, ListShellsRequest, ListWaitingRequest,
-    MessageType, QueuedPrompt, RunStatus, SendPromptAnywayRequest, SubscribeEventsRequest, WithdrawPromptRequest,
+    ActorClass, Agent, AgentPhase, AgentPullRequests, AgentRole, ApproveAgentRequest, ClearModelHoldRequest, Cursor, GetUsageRequest, GetUsageResponse, HelloResponse, ListAccountsRequest,
+    ListAgentWaitsRequest, ListAgentsRequest, ListDevicesRequest, ListMessagesRequest, ListModelChoicesRequest, ListPermissionsRequest, ListProfilesRequest, ListPromptsRequest,
+    ListPullRequestsRequest, ListRunsRequest, ListSettingsRequest, ListShellsRequest, ListWaitingRequest, MarkReadRequest, MessageType, QueuedPrompt, RunStatus, SendMessageRequest,
+    SendPromptAnywayRequest, SubscribeEventsRequest, WithdrawPromptRequest,
 };
 use crate::rpc::{Call, Mesh};
 use crate::state::{Connection, HostState, Load, MessageKey, millis};
@@ -218,6 +219,56 @@ impl Host {
             host.update(move |s| s.drop_prompt(&agent, &prompt_id));
             Ok(prompt)
         })
+    }
+
+    /// Notes for all the user's devices that they have read up to `seq`: of a run, or, with `run` empty, of the notices.
+    /// It shows at once, so a write that fails is tried again: a stream that resumes would not correct what shows here.
+    pub fn mark_read(&self, run: &str, seq: i64) {
+        let (api, request) = (self.api().clone(), MarkReadRequest { run_id: run.to_owned(), seq, ..Default::default() });
+        let run = run.to_owned();
+        self.update(move |s| s.marked_read(&run, seq));
+        self.runtime().spawn(async move {
+            for wait in [2, 15, 120] {
+                if api.mark_read(request.clone()).await.is_ok() {
+                    break;
+                }
+                sleep(Duration::from_secs(wait)).await;
+            }
+        });
+    }
+
+    /// Approves the plan of `agent`. A worker in its plan phase goes on to building (only `ApproveAgent` moves it on), on
+    /// what was preset for it at spawn, else on the host's automatic pick; a lead's plan has no plan phase on the host and
+    /// is answered. Returns what the host says of what it goes on with, often nothing.
+    pub fn approve_plan(&self, agent: &Agent) -> Call<String> {
+        if !(agent.role() == AgentRole::Worker && agent.phase() == AgentPhase::Planning) {
+            let answered = self.answer(&agent.id, "approved");
+            return Call::spawn(self.runtime(), async move { answered.await.map(|()| String::new()) });
+        }
+        let (host, agent) = (self.clone(), agent.clone());
+        Call::spawn(self.runtime(), async move {
+            let mut request = ApproveAgentRequest { agent: agent.id.clone(), ..Default::default() };
+            // A paired host's worker takes its own host's pick.
+            if agent.exec_tier.is_empty() && agent.exec_profile.is_empty() && agent.remote_id.is_empty() {
+                // A host that can't say leaves the pick empty, and picks itself.
+                let choices = host.api().list_model_choices(ListModelChoicesRequest { agent: agent.id.clone(), ..Default::default() }).await;
+                if let Some(pick) = choices.ok().and_then(|c| c.clis.into_iter().find(|c| c.kind == agent.kind)?.default) {
+                    if pick.tier.is_empty() {
+                        (request.model, request.effort) = (pick.model, pick.effort);
+                    } else {
+                        request.tier = pick.tier;
+                    }
+                }
+            }
+            Ok(host.api().approve_agent(request).await?.note)
+        })
+    }
+
+    /// Answers the question or the plan `agent` waits on: a message to it, which is what ends the wait.
+    pub fn answer(&self, agent: &str, body: &str) -> Call<()> {
+        let request = SendMessageRequest { to: agent.to_owned(), r#type: MessageType::Answer.into(), body: body.to_owned(), ..Default::default() };
+        let host = self.clone();
+        Call::spawn(self.runtime(), async move { host.api().send_message(request).await.map(drop) })
     }
 
     /// Types a queued prompt now, over the draft in the agent's box, which the user saw (`QueuedPrompt.held_text`) and

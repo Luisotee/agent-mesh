@@ -98,6 +98,9 @@ impl Shell {
     pub(crate) fn shortcut(&mut self, stroke: &Keystroke, window: &mut Window, cx: &mut Context<Self>) -> bool {
         // One Esc closes the palette, typed in or not (the kit's first one only clears the text).
         let chord = chord_of(stroke);
+        if chord == "Escape" && self.pan.update(cx, |pan, cx| pan.end(cx)) {
+            return true;
+        }
         if chord == "Escape" && window.has_active_dialog(cx) && self.palette.as_ref().is_some_and(|p| p.read(cx).focus_handle(cx).contains_focused(window, cx)) {
             window.close_dialog(cx);
             return true;
@@ -182,14 +185,13 @@ impl Shell {
 
     /// Takes the prompt that still waits back into the empty box.
     fn recall_key(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let Some(input) = self.empty_focused_composer(window, cx) else { return false };
+        if self.empty_focused_composer(window, cx).is_none() {
+            return false;
+        }
         let state = self.state().clone();
         let Some(agent) = self.open_chat.as_ref().map(|o| o.agent.clone()) else { return false };
         let Some(prompt) = state.prompts.get(&agent).and_then(|l| l.last()) else { return false };
-        let Some(slot) = self.slot() else { return false };
-        let call = slot.host.withdraw_prompt(&agent, &prompt.id);
-        self.run_call(call, window, cx);
-        self.fill_box(&agent, &input, &prompt.text, window, cx);
+        self.take_back(agent, prompt.id.clone(), window, cx);
         true
     }
 }
@@ -215,6 +217,8 @@ impl Shell {
                 self.open_project(&key, window, cx);
                 self.open_agent(&run, None, cx);
             }
+            // In the open project; with none open, the page asks.
+            Go::NewLead if self.nav.project.is_none() => self.open_new_lead(window, cx),
             Go::NewLead => {
                 self.nav.page = Page::NewLead;
                 cx.notify();

@@ -13,6 +13,7 @@ use gpui_kit::*;
 
 use crate::entries::link_items;
 use crate::limits::mark;
+use crate::pages::kit;
 use crate::parts::{self, Tip as _};
 use crate::shell::Shell;
 use crate::theme::Rail;
@@ -31,7 +32,8 @@ impl Shell {
     /// Follows the run for as long as the panel is open.
     pub(super) fn read_overview(&mut self, run: &str, cx: &mut Context<Self>) -> Task<()> {
         let Some(slot) = self.slot() else { return Task::ready(()) };
-        let mut page = slot.host.follow_run(self.client.store(), run);
+        let kept = self.side.as_ref().map(|s| s.page.clone()).unwrap_or_default();
+        let mut page = slot.host.follow_run(self.client.store(), run, kept);
         cx.spawn(async move |this, cx| {
             loop {
                 let next = page.borrow_and_update().clone();
@@ -53,7 +55,10 @@ impl Shell {
         let Some(side) = &self.side else { return div().into_any_element() };
         let page = side.page.clone();
         let Some(o) = &page.overview else {
-            return super::nothing(page.overview_error.clone().unwrap_or_else(|| "Reading the run…".into()), cx).into_any_element();
+            return match &page.overview_error {
+                Some(e) => super::nothing(format!("The run couldn't be read: {e}"), cx).into_any_element(),
+                None => kit::skeleton(4, cx),
+            };
         };
         let line = || div().flex_none().h(px(1.)).bg(rail.fg.opacity(0.13));
         v_flex()
@@ -238,6 +243,8 @@ impl Shell {
 
     fn render_used(&self, plans: Option<&[PlanUse]>, error: Option<&str>, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
+        // Not the same as none: the host hasn't answered yet.
+        let unread = plans.is_none() && error.is_none();
         let plans = plans.unwrap_or_default();
         let all: i64 = plans.iter().map(|p| p.count).sum();
         let most = plans.iter().map(|p| p.count).max().unwrap_or(1).max(1);
@@ -297,7 +304,9 @@ impl Shell {
             .flex_none()
             .gap(px(5.))
             .child(section("Tokens used", note, cx))
-            .when(rows.is_empty(), |el| el.child(super::nothing(error.map_or_else(|| "Nothing counted yet".to_owned(), str::to_owned), cx)))
+            .children(error.map(|e| div().text_size(px(13.)).text_color(rail.needtx).child(format!("The tokens couldn't be read: {e}"))))
+            .when(unread, |el| el.child(kit::skeleton(2, cx)))
+            .when(rows.is_empty() && !unread && error.is_none(), |el| el.child(super::nothing("Nothing counted yet", cx)))
             .children(rows)
             .into_any_element()
     }

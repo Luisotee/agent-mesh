@@ -27,7 +27,7 @@ The README has the same comparison as a feature table with check marks; this pag
 ## Where the others are ahead
 
 - **More agent CLIs.** Paseo, Emdash, Paradev, Vibe Kanban and Gas Town list Codex, Cursor and others that agent-mesh does not run.
-- **More platforms.** Emdash and Paradev ship macOS builds; agent-mesh ships Linux, macOS and native Windows daemons and apps, the macOS builds not yet run on a Mac.
+- **More platforms.** Emdash and Paradev ship macOS builds; agent-mesh ships a daemon for Linux, macOS (not yet run on a Mac) and native Windows, and a desktop app for Linux and Windows; on a Mac its web client is the app.
 - **Phone apps in the stores.** Orca and Paseo list iOS and Android apps; agent-mesh has an Android APK and no iOS app.
 - **A fuller workbench in one window:** a built-in browser and inline diff comments (Paseo, Orca, Paradev, Vibe Kanban), an editor (Paseo's README lists one; Orca calls itself an agent IDE), and tickets from Linear, GitHub or Jira (Orca, Emdash, Paradev, Vibe Kanban). agent-mesh shows diffs and PRs but leaves the editing to your editor ("Open in editor") and has no ticket integration.
 - **Licence.** Every project above is MIT or Apache 2.0, and so is agent-mesh ([Apache 2.0](../LICENSE)).

@@ -22,7 +22,7 @@ use crate::background::Left;
 use crate::bell::BellState;
 use crate::cards::Other;
 use crate::chat_view::OpenChat;
-use crate::composer::Composer;
+use crate::composer::{Composer, NEW_LEAD};
 use crate::defaults;
 use crate::files::{FileBox, Picture, Tile};
 use crate::find::Find;
@@ -32,6 +32,7 @@ use crate::more::More;
 use crate::pages::{Ctx, Screen};
 use crate::parts;
 use crate::picker::Picker;
+use crate::place::{Starts, WhereTo};
 use crate::projects;
 use crate::rail;
 use crate::rewind::Suggestion;
@@ -111,6 +112,16 @@ fn give(kept: &mut BTreeMap<String, usize>, wanted: Vec<(String, usize)>, mut us
     new
 }
 
+/// The drafts of an app that kept a new lead's for each project, with those as one.
+fn one_new_lead(mut drafts: HashMap<String, String>) -> HashMap<String, String> {
+    let old: Vec<String> = drafts.extract_if(|key, _| key.starts_with("new:")).map(|(_, text)| text).collect();
+    if !old.is_empty() {
+        let all: Vec<String> = drafts.remove(NEW_LEAD).into_iter().chain(old).collect();
+        drafts.insert(NEW_LEAD.to_owned(), all.join("\n\n"));
+    }
+    drafts
+}
+
 pub struct Shell {
     pub(crate) client: Client,
     colours: BTreeMap<String, usize>,
@@ -134,6 +145,10 @@ pub struct Shell {
     /// The right sidebar: which panel this device has open, what it reads while open, and its terminal.
     pub(crate) panel: Option<Panel>,
     pub(crate) side: Option<Side>,
+    /// Those closed, with what they last read.
+    pub(crate) sides: HashMap<crate::right::Of, crate::right::Side>,
+    /// The window is the one in front.
+    pub(crate) front: bool,
     pub(crate) side_terminal: Option<Entity<TerminalPane>>,
     /// The card behind the sidebar's sliders button, while it shows.
     pub(crate) defaults: Option<Entity<defaults::Card>>,
@@ -144,6 +159,9 @@ pub struct Shell {
     /// The runs and agents being deleted: their rows are gone already.
     pub(crate) deleting: HashSet<String>,
     pub(crate) composers: HashMap<String, Composer>,
+    /// Where the next lead works, and the places the hosts are making ready for one, by host.
+    pub(crate) whereto: WhereTo,
+    pub(crate) starts: BTreeMap<String, Starts>,
     /// The part the next screen opens on.
     pub(crate) section: Option<String>,
     _keys: Subscription,
@@ -154,7 +172,7 @@ pub struct Shell {
     pub(crate) slash: Slash,
     pub(crate) dictation: Dictation,
     pub(crate) local: Local,
-    /// The first start, or an import, while it asks.
+    /// The first start, while it asks.
     pub(crate) welcome: Option<Welcome>,
     pub(crate) suggestion: Suggestion,
     /// The view of the screen now open, kept while it is.
@@ -167,7 +185,8 @@ pub struct Shell {
     pub(crate) limits_open: bool,
     /// Counts down to the rings standing still while the window is behind another.
     stilling: Option<Task<()>>,
-    toasts: Entity<Toasts>,
+    pub(crate) toasts: Entity<Toasts>,
+    pub(crate) pan: Entity<crate::pan::Pan>,
     pub(crate) bell: BellState,
     /// The projects removed from this device's rail.
     pub(crate) hidden: Vec<String>,
@@ -219,12 +238,16 @@ impl Shell {
             terminal: None,
             panel: client.store().get::<Option<String>>(Panel::KEPT).flatten().and_then(|p| Panel::of(&p)),
             side: None,
+            sides: HashMap::new(),
+            front: window.is_window_active(),
             side_terminal: None,
             defaults: None,
             operator_starting: false,
             unfolded: HashMap::new(),
             deleting: HashSet::new(),
             composers: HashMap::new(),
+            whereto: WhereTo::default(),
+            starts: BTreeMap::new(),
             section: None,
             _keys: {
                 let me = cx.weak_entity();
@@ -234,7 +257,7 @@ impl Shell {
                     }
                 })
             },
-            drafts: left.drafts,
+            drafts: one_new_lead(left.drafts),
             bounds: Some(window.window_bounds()),
             slash: Slash::default(),
             dictation: Dictation::default(),
@@ -245,7 +268,8 @@ impl Shell {
             recording: cx.new(|cx| crate::pages::RecordingPill::new(&client, cx)),
             stilling: None,
             toasts: cx.new(|cx| Toasts::new(window, cx)),
-            bell: BellState::new(client.store(), cx.focus_handle()),
+            pan: cx.new(|_| crate::pan::Pan::default()),
+            bell: BellState::new(cx.focus_handle()),
             held_lists: Arc::default(),
             limits_open: false,
             hidden: client.store().get(projects::HIDDEN).unwrap_or_default(),
@@ -264,7 +288,10 @@ impl Shell {
         };
         cx.observe_window_bounds(window, |this, window, _| this.bounds = Some(window.window_bounds())).detach();
         cx.observe_window_activation(window, |this, window, cx| {
-            if window.is_window_active() {
+            this.front = window.is_window_active();
+            if this.front {
+                this.sync_read(window);
+                this.follow_bell(cx);
                 // Windows says nothing when its "Animation effects" switch moves: it is read again here.
                 gpui_kit::base::apply_system_reduce_motion(cx);
                 this.stilling = None;
@@ -308,16 +335,55 @@ impl Shell {
             this.sync_side(cx);
             this.sync_side_terminal(window, cx);
             this.sync_suggestion(window, cx);
+            this.sync_read(window);
+            this.sync_starts(window, cx);
         })
         .detach();
         shell
     }
 
-    /// What the next window needs to go on where this one stops.
-    pub(crate) fn leave(&mut self, cx: &App) -> Left {
-        let mut drafts = std::mem::take(&mut self.drafts);
+    /// The lead has news the user has not read. Its chat open in the window in front is being read.
+    pub(crate) fn unread(&self, lead: &Lead) -> bool {
+        lead.unread && !(self.front && self.chat_of_lead() == Some(&lead.run.id))
+    }
+
+    /// The run whose lead's chat shows in the window.
+    pub(crate) fn chat_of_lead(&self) -> Option<&str> {
+        match self.nav.page {
+            Page::Chat if self.nav.agent.is_none() => self.nav.run.as_deref(),
+            Page::Operator => self.state().lists.setup.as_ref().map(|l| l.run.id.as_str()),
+            _ => None,
+        }
+    }
+
+    /// The lead's chat in the window in front is read, for all the user's devices: its news and its notices.
+    fn sync_read(&mut self, window: &mut Window) {
+        if !window.is_window_active() {
+            return;
+        }
+        let Some((slot, run)) = self.slot().zip(self.chat_of_lead()) else { return };
+        let state = &slot.state;
+        let Some(had) = state.runs.get(run) else { return };
+        let of_run = |agent: &str| state.agents.get(agent).is_some_and(|a| a.run_id == run);
+        let told = state.activity.iter().rev().find(|a| of_run(&a.notice.agent_id)).map_or(0, |a| a.seq);
+        let newest = had.news_seq.max(told);
+        // A host that keeps no marks has no news to move them by.
+        if state.activity_read.is_some() && newest > had.read_seq {
+            slot.host.mark_read(run, newest);
+        }
+    }
+
+    /// The unsent text of each box, by its key.
+    pub(crate) fn typed(&self, cx: &App) -> HashMap<String, String> {
+        let mut drafts = self.drafts.clone();
         drafts.extend(self.composers.iter().map(|(key, c)| (key.clone(), c.input.read(cx).value().to_string())));
         drafts.retain(|_, text| !text.trim().is_empty());
+        drafts
+    }
+
+    /// What the next window needs to go on where this one stops.
+    pub(crate) fn leave(&mut self, cx: &App) -> Left {
+        let drafts = self.typed(cx);
         let mut files = std::mem::take(&mut self.files);
         files.values_mut().flatten().for_each(Tile::left_behind);
         Left { nav: std::mem::take(&mut self.nav), drafts, files, bounds: self.bounds }
@@ -344,7 +410,6 @@ impl Shell {
             });
             self.hosts.push(HostSlot { host: host.clone(), state: host.state(), _watch: watch });
         }
-        self.mark_new_hosts();
         cx.notify();
     }
 
@@ -479,7 +544,6 @@ impl Shell {
     }
 
     pub(crate) fn open_operator(&mut self, _: &mut Window, cx: &mut Context<Self>) {
-        self.welcome.take_if(|w| w.is_over());
         self.nav = Nav { page: Page::Operator, host: self.nav.host.take(), run: self.state().lists.setup.as_ref().map(|l| l.run.id.clone()), ..Nav::default() };
         cx.notify();
     }
@@ -503,16 +567,31 @@ impl Shell {
         };
         let host = entry.host.to_owned();
         let run = self.ranked(entry, &entry.leads).first().map(|l| l.run.id.clone());
+        self.whereto.pick = None;
+        self.whereto.bare = false;
         self.nav = Nav { host: Some(host), page: if run.is_some() { Page::Chat } else { Page::NewLead }, project: Some(key.to_owned()), run, ..Nav::default() };
         cx.notify();
     }
 
     pub(crate) fn open_agent(&mut self, run: &str, agent: Option<&str>, cx: &mut Context<Self>) {
-        self.nav.page = Page::Chat;
+        let setup = self.state().lists.setup.as_ref().is_some_and(|l| l.run.id == run);
+        self.nav.page = if setup { Page::Operator } else { Page::Chat };
         self.nav.run = Some(run.to_owned());
         self.nav.agent = agent.map(str::to_owned);
         self.nav.all_projects = false;
+        self.follow_run();
         cx.notify();
+    }
+
+    /// A chat is shown under its own project, whoever set the run: the rail, sidebar, title and colour are never another
+    /// project's, and are nobody's while the host's picture lacks the run.
+    pub(crate) fn follow_run(&mut self) {
+        if !matches!(self.nav.page, Page::Chat | Page::AddAgent) {
+            return;
+        }
+        let (Some(run), Some(host)) = (self.nav.run.as_deref(), self.slot().map(|s| s.host.id())) else { return };
+        let project = self.entries().into_iter().find(|e| e.host == host && e.holds(run)).map(|e| e.key);
+        self.nav.project = project;
     }
 
     /// The leads in the design's order: what needs the user, what is idle, then the rest.
@@ -529,6 +608,8 @@ impl Shell {
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let rail = Rail::of(cx);
+        // The sidebar's New lead and the chips change the project alone, and some paths come back to the chat.
+        self.follow_run();
         let tone = self.tone();
         let banner = self.render_unreachable(cx);
         // The box drawn below says where a drop goes.
@@ -536,7 +617,8 @@ impl Render for Shell {
         let card = if !matches!(self.nav.page, Page::Screen(_)) && (self.hosts.is_empty() || self.local.open) { self.render_first(window, cx) } else { self.render_card(window, cx) };
         self.focus_new_box(window, cx);
         let strip = self.has_strip();
-        let room = f32::from(window.viewport_size().width) - rail::WIDTH - sidebar::WIDTH - if strip { right::STRIP } else { 0. };
+        let aside = !self.whereto.bare || self.nav.all_projects || self.nav.page != Page::NewLead;
+        let room = f32::from(window.viewport_size().width) - rail::WIDTH - if aside { sidebar::WIDTH } else { 0. } - if strip { right::STRIP } else { 0. };
         let panel = if strip { self.render_panel(room, cx) } else { None };
         let (panel, over) = match panel {
             Some((panel, false)) => (Some(panel), None),
@@ -565,7 +647,7 @@ impl Render for Shell {
                             .bg(tone.tint)
                             .rounded_tl(px(24.))
                             .when(strip, |el| el.rounded_tr(px(24.)))
-                            .child(self.render_sidebar(cx))
+                            .when(aside, |el| el.child(self.render_sidebar(cx)))
                             .child(
                                 v_flex()
                                     .flex_1()
@@ -573,6 +655,7 @@ impl Render for Shell {
                                     .mt(px(12.))
                                     .mr(px(12.))
                                     .mb(px(12.))
+                                    .when(!aside, |el| el.ml(px(12.)))
                                     .bg(rail.bg)
                                     .rounded(px(20.))
                                     .overflow_hidden()
@@ -596,5 +679,6 @@ impl Render for Shell {
                     .when(strip, |el| el.child(self.render_strip(cx))),
             )
             .child(self.toasts.clone())
+            .child(self.pan.clone())
     }
 }

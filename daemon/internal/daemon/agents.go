@@ -624,6 +624,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 	d.goBG(func() { d.resumeAfterRestart(ctx) })  // the agents a machine restart lost (restart.go)
 	d.goBG(func() { d.restartAliveLoop(ctx) })    // the last-alive stamp those resumes are measured from (restart.go)
 	d.goBG(func() { d.reviewQueueLoop(ctx) })     // review rounds that wait for room (review_queue.go)
+	d.goBG(func() { d.settleStarts(ctx) })        // project starts the last daemon died in (project_start.go)
 	d.goBG(func() { d.scheduleLoop(ctx) })        // schedules: due cron slots and the host's events (schedules.go)
 	d.goBG(func() { d.sizeLoop(ctx) })            // each pool's tokens per percent, from the readings kept (usage_pace.go)
 	d.goBG(func() { d.sweepHeld(ctx) })           // tasks held for a done that came while the daemon was down, and the ones a busy host left
@@ -639,14 +640,15 @@ func (d *Daemon) runBackground(ctx context.Context) {
 	if d.rt.cfg.SeedOpenCodeDeps {
 		d.goBG(func() { d.seedOpenCodeTemplate(ctx) }) // the install every OpenCode launch is seeded with (opencodedeps.go)
 	}
-	d.sweepSecretsRun()                        // the scratch dirs of programs a stopped daemon left (broker.go)
-	d.dropInterruptedCalls(ctx)                // approved connector calls a stopped daemon was making: never sent twice (connector_requests.go)
-	d.goBG(func() { d.connectorLoop(ctx) })    // what the home has connected, and held calls nobody answered (connector_requests.go)
-	d.goBG(func() { d.watchKnowledge(ctx) })   // whether the home host lets this host use its knowledge store (knowledge_store.go)
-	d.goBG(func() { d.leaseLoop(ctx) })        // renewing the knowledge leases of workers placed here, ending dead ones (leases.go)
-	d.goBG(func() { d.goWatchLoop(ctx) })      // OpenCode Go's model catalog and the free models, daily and at start (gowatch.go)
-	d.goBG(func() { d.defaultsFeedLoop(ctx) }) // the maintainers' signed chains feed, at start and every defaults.check_every (defaults_feed.go)
-	d.goBG(func() { d.localProbeLoop(ctx) })   // the servers of the host's local models (localengines.go)
+	d.sweepSecretsRun()                          // the scratch dirs of programs a stopped daemon left (broker.go)
+	d.dropInterruptedCalls(ctx)                  // approved connector calls a stopped daemon was making: never sent twice (connector_requests.go)
+	d.goBG(func() { d.connectorLoop(ctx) })      // what the home has connected, and held calls nobody answered (connector_requests.go)
+	d.goBG(func() { d.watchKnowledge(ctx) })     // whether the home host lets this host use its knowledge store (knowledge_store.go)
+	d.goBG(func() { d.leaseLoop(ctx) })          // renewing the knowledge leases of workers placed here, ending dead ones (leases.go)
+	d.goBG(func() { d.goWatchLoop(ctx) })        // OpenCode Go's model catalog and the free models, daily and at start (gowatch.go)
+	d.goBG(func() { d.courierCollectLoop(ctx) }) // collecting a submitted courier's answer by script, off its model (webapp_collect.go)
+	d.goBG(func() { d.defaultsFeedLoop(ctx) })   // the maintainers' signed chains feed, at start and every defaults.check_every (defaults_feed.go)
+	d.goBG(func() { d.localProbeLoop(ctx) })     // the servers of the host's local models (localengines.go)
 	if d.rt.term != nil && !d.rt.cfg.NoTerminalWatch {
 		d.goBG(func() { d.watchTerminals(ctx) })
 	}
@@ -942,6 +944,7 @@ func (d *Daemon) drainSpool(ctx context.Context) {
 func (d *Daemon) applyEvents(tx *store.Tx, a *v1.Agent, evs []*adapterv1.AgentEvent, served ...turnServed) error {
 	before := reducer.Of(a)
 	s := before
+	answered := false
 	for _, ev := range evs {
 		if ev.GetProcessExited() != nil {
 			if err := undeliverLost(tx, a.Id); err != nil {
@@ -974,6 +977,8 @@ func (d *Daemon) applyEvents(tx *store.Tx, a *v1.Agent, evs []*adapterv1.AgentEv
 			if err := d.clearFreeHold(tx, a, served...); err != nil {
 				return err
 			}
+			// A lead's reply to the user's own word is new for them; a turn agents' mail started is not.
+			answered = answered || a.Role == v1.AgentRole_AGENT_ROLE_ROOT && a.UserTurnAt != nil
 		}
 		if prevID != "" && s.SessionID != prevID {
 			a.HadTurn = false // a new conversation (a /clear, a reset) has had no turn yet
@@ -991,6 +996,11 @@ func (d *Daemon) applyEvents(tx *store.Tx, a *v1.Agent, evs []*adapterv1.AgentEv
 	}
 	if err := tx.PutAgent(a); err != nil {
 		return err
+	}
+	if answered {
+		if err := noteNews(tx, a.RunId, a.Id); err != nil {
+			return err
+		}
 	}
 	// The server-side experiment this session latched appeared or changed (watch-only): one committed event
 	// in the same transaction, before the no-state-change return below, so the user is told once and the

@@ -108,7 +108,7 @@ impl Shell {
             _ => ("Open", false),
         };
         let (me, target) = (cx.weak_entity(), target.clone());
-        let note = Toast::said(notice.body.clone()).title(notice.title.clone()).name(tag.to_owned()).needs_user(needs).action(word, move |window, cx| {
+        let note = Toast::said(notice.body.clone()).told().title(notice.title.clone()).name(tag.to_owned()).needs_user(needs).action(word, move |window, cx| {
             let _ = me.update(cx, |this, cx| this.follow(&target, window, cx));
         });
         window.toast(note, cx);
@@ -176,16 +176,9 @@ impl Shell {
         let (run, id) = (agent.run_id.clone(), agent.id.clone());
         let lead = agent.role() == AgentRole::Root;
         let setup = slot.state.lists.setup.as_ref().is_some_and(|l| l.run.id == run);
-        let project = self.entries().iter().find(|e| e.host == target.host && e.leads.iter().any(|l| l.run.id == run)).map(|e| e.key.clone());
-        self.nav = Nav {
-            page: if setup { Page::Operator } else { Page::Chat },
-            host: Some(target.host.clone()),
-            project,
-            run: Some(run),
-            agent: (!lead).then_some(id),
-            terminal: target.terminal,
-            ..Nav::default()
-        };
+        self.nav =
+            Nav { page: if setup { Page::Operator } else { Page::Chat }, host: Some(target.host.clone()), run: Some(run), agent: (!lead).then_some(id), terminal: target.terminal, ..Nav::default() };
+        self.follow_run();
         cx.notify();
     }
 }

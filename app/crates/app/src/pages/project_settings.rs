@@ -62,7 +62,8 @@ fn strings(v: &Value) -> Vec<String> {
 impl View {
     pub fn new(ctx: Ctx, window: &mut Window, cx: &mut Context<Self>) -> Self {
         kit::keep(&ctx, window, cx, |s| s.mode_epoch, |this, _, cx| this.load(cx));
-        Self { ctx, mode: Load::default() }
+        let mode = kit::kept(&ctx, &format!("mode/{}", ctx.project.as_deref().unwrap_or_default()), cx);
+        Self { ctx, mode }
     }
 
     fn open(&self) -> Option<Open> {

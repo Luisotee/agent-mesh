@@ -1,7 +1,7 @@
 // Package version holds the build's version, the one thing a release stamps into every binary.
 //
 // A plain `go build` builds "0.1.0-dev", and `install.sh` stamps a checkout's build "<release>-dev" (the version in
-// desktop/package.json, so `0.6.2-dev`): a `-dev` build never updates itself, and takes a defaults feed that needs its
+// release/VERSION, so `0.6.2-dev`): a `-dev` build never updates itself, and takes a defaults feed that needs its
 // release. A release passes the tag at build time:
 //
 //	go build -ldflags "-X github.com/Luisotee/agent-mesh/daemon/internal/version.Version=v1.2.3" ./cmd/...
