@@ -8,9 +8,10 @@ export const COUNTED = Boolean(KEY)
 
 /** An address loses what follows "?" or "#": either can hold what is nobody's business, a pairing code among it. */
 function bare(value: unknown): unknown {
-  if (typeof value === "string") return value.replace(/^(https?:\/\/[^?#]*)[?#].*$/s, "$1")
+  if (typeof value === "string") return value.replace(/^([a-z][a-z0-9+.-]*:\/\/[^?#]*)[?#].*$/is, "$1")
   if (Array.isArray(value)) return value.map(bare)
-  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, bare(v)]))
+  // Plain objects only: anything else, the event's Date among them, would come out empty.
+  if (value && Object.getPrototypeOf(value) === Object.prototype) return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, bare(v)]))
   return value
 }
 
