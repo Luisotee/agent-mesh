@@ -3,7 +3,7 @@ import { type ReactNode, type RefObject, useEffect, useRef, useState } from "rea
 import { Card, type Shown } from "@/app/card"
 import { AgentRow, type Job, LeadRow, Mine, Note, Said, Tasks, Tree } from "@/app/parts"
 import { Link } from "@/components/link"
-import { Button } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
 import { WEB_APP, doc } from "@/content"
 import { LEAD, PLAN, TASKS, ember, opus, sonnet } from "@/facts"
 import { cn } from "@/lib/utils"
@@ -220,16 +220,12 @@ function Opening() {
       <p className="mt-7 text-xl leading-snug font-bold tracking-tight text-balance sm:text-2xl">Write that to <span className="whitespace-nowrap">agent-mesh</span>, and get back a reviewed fix.</p>
       <p className="mt-3 text-lg leading-relaxed sm:text-xl">One coding agent checks its own work and stops when its plan runs out. <span className="whitespace-nowrap">agent-mesh</span> runs the ones you pay for as a team: another reviews, another takes over.</p>
       <div className="mt-8 flex flex-wrap gap-2.5">
-        <Button asChild size="lg" className="h-12 rounded-full px-6 text-lg">
-          <a href="#install" data-count="install">
-            Install
-          </a>
-        </Button>
-        <Button asChild size="lg" variant="secondary" className="h-12 rounded-full bg-muted px-6 text-lg">
-          <a href={WEB_APP} data-count="open in the browser">
-            Open the web app
-          </a>
-        </Button>
+        <a href="#install" data-count="install" className={cn(buttonVariants({ size: "lg" }), "h-12 rounded-full px-6 text-lg")}>
+          Install
+        </a>
+        <a href={WEB_APP} data-count="open in the browser" className={cn(buttonVariants({ size: "lg", variant: "secondary" }), "h-12 rounded-full bg-muted px-6 text-lg")}>
+          Open the web app
+        </a>
       </div>
       <p className="mt-4 max-w-[52ch] text-base leading-relaxed text-muted-foreground">
         Free and open source. Runs on your computer and your plans, and <Link href="#know-first">agents work without asking</Link>.

@@ -6,7 +6,7 @@ import { CopyCommand } from "@/components/copy-command"
 import { Link } from "@/components/link"
 import { Logo } from "@/components/logo"
 import { Mark } from "@/components/marks"
-import { Button } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
 import { COST, INSTALL, NEEDS, PERMISSIONS, RELAY, RELEASES, REPO, SYSTEMS, doc } from "@/content"
 import { CLIS, TASKS, ember, sonnet } from "@/facts"
 import { cn } from "@/lib/utils"
@@ -68,11 +68,9 @@ export function Page() {
     <>
       <header className="absolute inset-x-0 top-0 z-10 mx-auto flex max-w-[84rem] items-center justify-between px-5 py-5 sm:px-8">
         <Logo className="text-2xl" />
-        <Button asChild variant="ghost" className="text-base">
-          <a href={REPO} data-count="github">
-            GitHub
-          </a>
-        </Button>
+        <a href={REPO} data-count="github" className={buttonVariants({ variant: "ghost", className: "text-base" })}>
+          GitHub
+        </a>
       </header>
       <main>
         <Story />
