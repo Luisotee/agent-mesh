@@ -188,7 +188,7 @@ private fun Header(agent: Agent?, run: Run?, screen: AgentScreenState, terminal:
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                     ModelMark(agent, Modifier.testTag("agent-model"))
                     // The disc shows that it works or rests; what else there is to say is said in words.
-                    val plain = isWorking(agent) || agent.state == AgentState.AGENT_STATE_IDLE && screen.waits[agent.id]?.let { it.kind == AgentWaitKind.AGENT_WAIT_KIND_USER } != false && busy == 0
+                    val plain = isWorking(agent) || agent.state == AgentState.AGENT_STATE_IDLE && screen.waits[agent.id]?.let { it.kind == AgentWaitKind.AGENT_WAIT_KIND_MESSAGE } != false && busy == 0
                     val status = listOfNotNull(if (plain) null else statusSentence(agent, screen.waits[agent.id], busy), agent.hostName.ifEmpty { null }?.let { "on $it" }).joinToString(" ")
                     if (status.isNotEmpty()) Text(status, Modifier.testTag("agent-status"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (agent.atis.isNotEmpty()) ExperimentIcon("Running in a Claude A/B experiment (atis ${agent.atis})", size = 14.dp)

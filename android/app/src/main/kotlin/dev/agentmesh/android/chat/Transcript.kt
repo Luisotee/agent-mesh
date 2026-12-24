@@ -21,9 +21,9 @@ data class Transcript(
     val atStart: Boolean = false,
 )
 
-/** The first read: the tail of the record. It replaces whatever was held. */
+/** The first read: the tail of the record. It replaces whatever was held. A record can hold a line twice (a resumed conversation), and a list needs unique keys. */
 fun fromTail(res: ReadTranscriptResponse) =
-    Transcript(res.supported, res.sessionId, res.entriesList, res.startOffset, res.endOffset, res.atStart)
+    Transcript(res.supported, res.sessionId, res.entriesList.distinctBy { it.id }, res.startOffset, res.endOffset, res.atStart)
 
 /** The entries of a page that aren't held already: an entry shows once (a list needs unique keys), however a record is re-read. */
 private fun fresh(t: Transcript, res: ReadTranscriptResponse): List<TranscriptEntry> {
