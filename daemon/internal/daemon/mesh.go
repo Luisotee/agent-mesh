@@ -773,6 +773,10 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 			}
 		}
 	}
+	record, refused, err := d.toParentRecord(ctx, actor, req.Msg)
+	if err != nil {
+		return nil, err
+	}
 	d.learnSession(ctx, actor, req.Msg.To, func(to *v1.Agent) bool {
 		if stopped(to) {
 			return resumes(req.Msg.Type)
@@ -1164,8 +1168,10 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 		}
 		if req.Msg.Type == v1.MessageType_MESSAGE_TYPE_WAIT {
 			// Not a report: it asks nothing of its parent, who reads it in the inbox, and rings no doorbell
-			// (PROTOCOL.md, design "A declared wait"). Marked delivered so the doorbell loop never takes it.
+			// (PROTOCOL.md, design "A declared wait"). Marked delivered so the doorbell loop never takes it. One on a
+			// person rings the lead from the accountability pass (standstill.go).
 			msg.DeliveredAt = tsOf(t.Now())
+			msg.WaitOn = strings.TrimSpace(req.Msg.On)
 			if onPR != "" {
 				// An event wait (--on-pr): the daemon wakes the worker when the PR merges or its checks pass, and
 				// `waitOnPRLimit` ends it. It is a stored record, so a worker retired on it is woken, not held.
@@ -1186,6 +1192,14 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 					}
 				}
 				msg.WaitUntil = tsOf(until)
+			}
+		}
+		if self, serr := t.GetAgent(actor.Id); record != "" && serr == nil && to.Id == self.ParentId {
+			msg.PersonRecord, msg.PersonRefused, out.PersonRecord = record, refused, record
+		}
+		if !IsAgent(actor.Class) && isUser(t.Reader, actor) {
+			if err := personWordTx(t, to.Id, t.Now()); err != nil {
+				return err
 			}
 		}
 		if err := t.PutMessage(msg); err != nil {
@@ -1433,7 +1447,10 @@ func parseWaitOnPR(m *v1.SendMessageRequest) (string, string, error) {
 		return "", "", invalid("on_pr and on only apply to a wait (--type wait --on-pr <url>)")
 	}
 	if pr == "" {
-		return "", "", invalid("on only applies with a pull request: --on-pr <url>")
+		if on != waitOnJob && on != waitOnPerson {
+			return "", "", invalid("on %s: a wait is on a `job` or a `person`, or on a pull request (--on-pr <url> [--on merge|checks])", strconv.Quote(on))
+		}
+		return "", "", nil
 	}
 	if !isPRURL(pr) {
 		return "", "", invalid("on_pr %s is not a pull request URL", strconv.Quote(pr))

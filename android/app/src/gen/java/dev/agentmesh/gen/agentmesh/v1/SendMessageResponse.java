@@ -18,6 +18,7 @@ public  final class SendMessageResponse extends
     resumeError_ = "";
     held_ = "";
     aboutNote_ = "";
+    personRecord_ = "";
   }
   private int bitField0_;
   public static final int MESSAGE_FIELD_NUMBER = 1;
@@ -342,6 +343,73 @@ public  final class SendMessageResponse extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     aboutNote_ = value.toStringUtf8();
+
+  }
+
+  public static final int PERSON_RECORD_FIELD_NUMBER = 6;
+  private java.lang.String personRecord_;
+  /**
+   * <pre>
+   * For a question or wait to your parent: what the daemon knows of a person at you (`Message.person_record`).
+   * </pre>
+   *
+   * <code>string person_record = 6 [json_name = "personRecord"];</code>
+   * @return The personRecord.
+   */
+  @java.lang.Override
+  public java.lang.String getPersonRecord() {
+    return personRecord_;
+  }
+  /**
+   * <pre>
+   * For a question or wait to your parent: what the daemon knows of a person at you (`Message.person_record`).
+   * </pre>
+   *
+   * <code>string person_record = 6 [json_name = "personRecord"];</code>
+   * @return The bytes for personRecord.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getPersonRecordBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(personRecord_);
+  }
+  /**
+   * <pre>
+   * For a question or wait to your parent: what the daemon knows of a person at you (`Message.person_record`).
+   * </pre>
+   *
+   * <code>string person_record = 6 [json_name = "personRecord"];</code>
+   * @param value The personRecord to set.
+   */
+  private void setPersonRecord(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    personRecord_ = value;
+  }
+  /**
+   * <pre>
+   * For a question or wait to your parent: what the daemon knows of a person at you (`Message.person_record`).
+   * </pre>
+   *
+   * <code>string person_record = 6 [json_name = "personRecord"];</code>
+   */
+  private void clearPersonRecord() {
+
+    personRecord_ = getDefaultInstance().getPersonRecord();
+  }
+  /**
+   * <pre>
+   * For a question or wait to your parent: what the daemon knows of a person at you (`Message.person_record`).
+   * </pre>
+   *
+   * <code>string person_record = 6 [json_name = "personRecord"];</code>
+   * @param value The bytes for personRecord to set.
+   */
+  private void setPersonRecordBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    personRecord_ = value.toStringUtf8();
 
   }
 
@@ -777,6 +845,75 @@ public  final class SendMessageResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * For a question or wait to your parent: what the daemon knows of a person at you (`Message.person_record`).
+     * </pre>
+     *
+     * <code>string person_record = 6 [json_name = "personRecord"];</code>
+     * @return The personRecord.
+     */
+    @java.lang.Override
+    public java.lang.String getPersonRecord() {
+      return instance.getPersonRecord();
+    }
+    /**
+     * <pre>
+     * For a question or wait to your parent: what the daemon knows of a person at you (`Message.person_record`).
+     * </pre>
+     *
+     * <code>string person_record = 6 [json_name = "personRecord"];</code>
+     * @return The bytes for personRecord.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getPersonRecordBytes() {
+      return instance.getPersonRecordBytes();
+    }
+    /**
+     * <pre>
+     * For a question or wait to your parent: what the daemon knows of a person at you (`Message.person_record`).
+     * </pre>
+     *
+     * <code>string person_record = 6 [json_name = "personRecord"];</code>
+     * @param value The personRecord to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPersonRecord(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setPersonRecord(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * For a question or wait to your parent: what the daemon knows of a person at you (`Message.person_record`).
+     * </pre>
+     *
+     * <code>string person_record = 6 [json_name = "personRecord"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPersonRecord() {
+      copyOnWrite();
+      instance.clearPersonRecord();
+      return this;
+    }
+    /**
+     * <pre>
+     * For a question or wait to your parent: what the daemon knows of a person at you (`Message.person_record`).
+     * </pre>
+     *
+     * <code>string person_record = 6 [json_name = "personRecord"];</code>
+     * @param value The bytes for personRecord to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPersonRecordBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setPersonRecordBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SendMessageResponse)
   }
   @java.lang.Override
@@ -799,10 +936,11 @@ public  final class SendMessageResponse extends
             "resumeError_",
             "held_",
             "aboutNote_",
+            "personRecord_",
           };
           java.lang.String info =
-              "\u0000\u0005\u0000\u0001\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u1009\u0001\u0003\u0208\u0004\u0208\u0005\u0208";
+              "\u0000\u0006\u0000\u0001\u0001\u0006\u0006\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u1009\u0001\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

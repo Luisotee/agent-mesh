@@ -12,6 +12,7 @@ import (
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
+	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -284,6 +285,9 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 			n.Kind, n.Title = notice.Failed, a.Name+" was lost"
 		default:
 			n.Kind, n.Title = notice.Failed, a.Name+" exited with code "+strconv.Itoa(int(x.ExitCode))
+		}
+		if n.Kind == notice.Failed && a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
+			n.NewsOn = a.RunId // the apps keep its project in sight until the user has opened it
 		}
 		return []*notice.Notice{n}
 	case *v1.Event_AgentAtisChanged:
@@ -579,6 +583,11 @@ func (d *Daemon) sendToUser(ctx context.Context, req *connect.Request[v1.SendMes
 	if req.Msg.Until != "" || req.Msg.Re != "" {
 		return nil, invalid("a message to the user takes no --until or --re")
 	}
+	if actor := auth.ActorFrom(ctx); IsAgent(actor.GetClass()) {
+		if err := d.checkAskUser(ctx, req.Msg); err != nil {
+			return nil, err
+		}
+	}
 	out := &v1.SendMessageResponse{}
 	if _, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceSendMessageProcedure, out, func(t *store.Tx) error {
 		if !IsAgent(t.Actor.Class) {
@@ -592,7 +601,8 @@ func (d *Daemon) sendToUser(ctx context.Context, req *connect.Request[v1.SendMes
 			return connect.NewError(connect.CodePermissionDenied, errors.New("only a run's lead sends a question, plan or info to the user; a worker may send a notify: send to your parent, and it decides what the user sees"))
 		}
 		msg := &v1.Message{Id: ids.New("m", 10), RunId: t.Actor.RunId, From: t.Actor, ToId: userRecipient, ToName: userRecipient,
-			Type: req.Msg.Type, Body: req.Msg.Body, CreatedAt: tsOf(t.Now()), DeliveredAt: tsOf(t.Now())}
+			Type: req.Msg.Type, Body: req.Msg.Body, CreatedAt: tsOf(t.Now()), DeliveredAt: tsOf(t.Now()),
+			Only: req.Msg.Only, Default: req.Msg.Default, Meanwhile: req.Msg.Meanwhile}
 		if err := t.PutMessage(msg); err != nil {
 			return err
 		}

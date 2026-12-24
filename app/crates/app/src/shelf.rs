@@ -11,7 +11,7 @@ use agent_mesh_client::lists::{GROUPS, LOOKS};
 use agent_mesh_client::proto::{ListProjectsRequest, ListSettingsRequest, SetSettingRequest};
 use agent_mesh_client::settings::value;
 use agent_mesh_client::words::{at_path, repo_name};
-use agent_mesh_client::{Error, Host};
+use agent_mesh_client::{Error, Host, Store};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Enter, Escape, Input, InputEvent, InputState, MoveDown, MoveUp};
 use gpui_kit::component::{Sizable as _, h_flex, v_flex};
@@ -29,7 +29,19 @@ use crate::theme::Rail;
 use crate::toast::{Toast, Toasting as _};
 
 /// Where this device keeps which super projects are folded, by [`Entry::key`].
-pub const FOLDED: &str = "app.rail.folded";
+const FOLDED: &str = "app.rail.shelves";
+
+/// What the user folded and unfolded by hand. Under the older key a mere click stored a project as unfolded too, so each one there starts
+/// folded, once.
+pub fn stored_folds(store: &Store) -> HashMap<String, bool> {
+    store.get(FOLDED).unwrap_or_else(|| {
+        let mut old: HashMap<String, bool> = store.get("app.rail.folded").unwrap_or_default();
+        old.values_mut().for_each(|folded| *folded = true);
+        store.set(FOLDED, &old);
+        old
+    })
+}
+
 /// With more repos than this a super project starts folded, and its open frame is a grid of smaller tiles.
 pub const FEW: usize = 4;
 const PANEL: f32 = 360.;
@@ -357,10 +369,42 @@ impl Shell {
     // ── folding ──
 
     pub(crate) fn is_folded(&self, e: &Entry<'_>) -> bool {
-        self.folded.get(&e.key).copied().unwrap_or(e.members.len() > FEW)
+        !self.visited.contains(&e.key) && self.folded.get(&e.key).copied().unwrap_or(e.members.len() > FEW)
+    }
+
+    /// Opens a folded super project for as long as the user is in it; what they set by hand stays as it is.
+    pub(crate) fn visit(&mut self, key: &str) {
+        if !self.visited.iter().any(|k| k == key) {
+            self.visited.push(key.to_owned());
+        }
+    }
+
+    /// Folds what [`Shell::visit`] opened and the user has left, whichever way they went. Not under the pointer: a click on
+    /// another tile would see that tile move away, so it waits until the pointer is off the rail.
+    pub(crate) fn sync_shelves(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.visited.is_empty() || cx.has_active_drag() || (self.on_rail && !window.last_input_was_keyboard()) {
+            return;
+        }
+        let left = {
+            let entries = self.entries();
+            let elsewhere = self.nav.page == Page::Operator || (self.nav.page == Page::NewLead && self.whereto.bare);
+            let inside = |key: &String| match self.nav.project.as_deref() {
+                _ if self.naming.as_ref().is_some_and(|n| n.key == *key) => true,
+                _ if elsewhere => false,
+                // The host hasn't said yet whose the open chat is.
+                None => true,
+                Some(open) => entries.iter().find(|e| e.key == *key).is_none_or(|e| e.all().any(|e| e.key == open)),
+            };
+            self.visited.iter().filter(|key| !inside(key)).cloned().collect::<Vec<_>>()
+        };
+        if !left.is_empty() {
+            self.visited.retain(|key| !left.contains(key));
+            cx.notify();
+        }
     }
 
     pub(crate) fn set_folded(&mut self, key: &str, folded: bool, cx: &mut Context<Self>) {
+        self.visited.retain(|k| k != key);
         self.folded.insert(key.to_owned(), folded);
         self.client.store().set(FOLDED, &self.folded);
         cx.notify();
@@ -405,7 +449,9 @@ impl Shell {
         let Some((name, title, host_id, running, folded)) = of else { return };
         let Some(host) = self.host_named(&host_id) else { return };
         // One more than a few doesn't fold it under the user's hand.
-        self.set_folded(key, folded, cx);
+        if !self.visited.iter().any(|k| k == key) {
+            self.set_folded(key, folded, cx);
+        }
         let all = repos.clone();
         let there = change(host, GROUPS, move |groups| add(groups, &name, repos));
         kit::act(there, window, cx, move |this, there, window, cx| {
@@ -463,7 +509,10 @@ impl Shell {
         let of = self.on_entry(key, |e| (e.group.is_some(), e.name.to_owned(), e.host.to_owned(), e.repo.to_owned()));
         let Some((is_group, name, host_id, repo)) = of else { return };
         if is_group {
-            self.set_folded(key, false, cx);
+            // Open while it is named; one that was folded folds again.
+            if self.on_entry(key, |e| self.is_folded(e)) == Some(true) {
+                self.visit(key);
+            }
             self.set_hidden(key, false, cx);
             self.naming = Some(Naming { key: key.to_owned(), input: None });
             cx.notify();

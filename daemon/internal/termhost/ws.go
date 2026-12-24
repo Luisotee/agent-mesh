@@ -297,6 +297,9 @@ func (h *Host) serveWS(w http.ResponseWriter, r *http.Request) {
 				if !OnlyReports(v.Input.Data) {
 					t.mu.Lock()
 					t.lastInput = time.Now()
+					if t.typed.submitted(v.Input.Data) {
+						t.lastSubmit = t.lastInput
+					}
 					t.mu.Unlock()
 				}
 				_, _ = t.pt.Write(v.Input.Data)

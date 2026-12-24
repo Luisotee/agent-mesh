@@ -69,6 +69,7 @@ import dev.agentmesh.android.derive.paceSourceText
 import dev.agentmesh.android.derive.projectModeValue
 import dev.agentmesh.android.derive.projectPaceValue
 import dev.agentmesh.android.derive.repoName
+import dev.agentmesh.android.derive.rests
 import dev.agentmesh.android.derive.pipelineOf
 import dev.agentmesh.android.derive.sinceText
 import dev.agentmesh.gen.agentmesh.v1.Account
@@ -190,7 +191,7 @@ private fun PipelineSection(runtime: HostRuntime, runId: String, repo: String, o
             else SkeletonLines("Reading the run", Modifier.padding(horizontal = 20.dp), lines = 3)
             return@Column
         }
-        val p = pipelineOf(o, repo, named = { id -> state.agents[id]?.let(::shortName) }) { id -> state.agents[id]?.let { agentWords(it, state.agentWaits[id], asks = false) } }
+        val p = pipelineOf(o, repo, named = { id -> state.agents[id]?.let(::shortName) }, rests = { id -> state.agents[id]?.let { rests(state, it) } ?: true }, returns = { id -> state.agents[id]?.hasPendingReopen() == true }) { id -> state.agents[id]?.let { agentWords(it, state.agentWaits[id], asks = false) } }
         RunHeader(p, o, since?.let { sinceText(it, seen?.second) }.orEmpty(), background = state.agents.values.any { it.runId == runId && worksInBackground(it, state.agentWaits[it.id]) })
         NeedsYou(o.needsYouList, onOpen)
         PipelineRows(runtime, p, onOpen)

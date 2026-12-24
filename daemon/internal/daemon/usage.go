@@ -1209,6 +1209,7 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 	refresh := req.Msg.Refresh
 	climits, alimits := d.reserveLimits(r, "claude"), d.reserveLimits(r, "agy")
 
+	oldSpend := map[string]bool{} // usageGaps
 	out := &v1.GetUsageResponse{
 		QuotaStop:         int32(math.Round(climits.short)),
 		MinQuota:          int32(math.Round(100 - climits.short)),
@@ -1243,6 +1244,7 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 	if d.installed(codex.Kind) {
 		if cr := d.codexRateLimits(ctx, "", refresh); cr != nil {
 			out.CliWindows = append(out.CliWindows, d.codexWindowProtos(r, "", cr)...)
+			oldSpend[""] = d.codexSpendStale(cr)
 			for _, w := range cr.windows {
 				if codexWindowStale(w.resets, d.now()) {
 					continue
@@ -1425,6 +1427,7 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 				// holds ride the block below, so an added Codex account is never silently unmeasured.
 				if cr := d.codexRateLimits(ctx, ac.ID, refresh); cr != nil {
 					entry.CliWindows = d.codexWindowProtos(r, ac.ID, cr)
+					oldSpend[ac.ID] = d.codexSpendStale(cr)
 					named := false
 					for _, w := range cr.windows {
 						if codexWindowStale(w.resets, d.now()) {
@@ -1458,6 +1461,7 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 			out.Accounts = append(out.Accounts, entry)
 		}
 	}
+	out.Gaps = d.usageGaps(out, oldSpend)
 
 	now := d.now()
 	for _, tier := range d.agyTierNames() {
@@ -2159,9 +2163,17 @@ func (d *Daemon) codexWindowProtos(r store.Reader, account string, cr *codexRate
 		if codexWindowStale(w.resets, d.now()) {
 			continue
 		}
-		out = append(out, cliWindowProto(codex.Kind, "", account, w.label, w.used, w.resets, w.weekly, lim.stopLine(w.weekly)))
+		out = append(out, cliWindowProto(codex.Kind, "", account, w.span, w.used, w.resets, w.span == usageWindowWeek, lim.stopLine(w.weekly)))
+	}
+	if l := cr.spend; l != nil && !d.codexSpendStale(cr) {
+		out = append(out, cliWindowProto(codex.Kind, "", account, usageWindowMonth, 100-l.RemainingPercent, codexResetTime(l.ResetsAt), false, 100))
 	}
 	return out
+}
+
+// codexSpendStale says the account has a monthly spend limit whose figure is from before its last reset.
+func (d *Daemon) codexSpendStale(cr *codexRateReading) bool {
+	return cr.spend != nil && codexWindowStale(codexResetTime(cr.spend.ResetsAt), d.now())
 }
 
 // grokWindowProtos is a Grok Build reading's weekly pool as CliUsageWindow, with its reserve.

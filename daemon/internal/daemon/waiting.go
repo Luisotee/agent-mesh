@@ -131,6 +131,14 @@ func (d *Daemon) ListWaiting(ctx context.Context, req *connect.Request[v1.ListWa
 				forUser := m.Type == v1.MessageType_MESSAGE_TYPE_PLAN && d.userApprovesPlans(r, run, author.Repo)
 				items = append(items, item{&v1.Waiting{Kind: waitingKind(m), RunId: run.Id, AgentId: author.Id, Message: m, ForUser: forUser}, m})
 			}
+			// A worker that stands still on a person waits on the lead, who can settle it (standstill.go).
+			standing, err := personWaits(r, run.Id, agents)
+			if err != nil {
+				return nil, err
+			}
+			for _, m := range standing {
+				items = append(items, item{&v1.Waiting{Kind: waitingKind(m), RunId: run.Id, AgentId: m.From.GetId(), Message: m}, m})
+			}
 		}
 		for _, a := range agents {
 			if a.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT {

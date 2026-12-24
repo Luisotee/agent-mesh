@@ -223,4 +223,4 @@ A read-only agent starts in `shop-api` with that repo's own rules and answers; a
 /delegate add a restockedAt field to GET /products/:id in shop-api
 ```
 
-The lead proposes the work and waits for your go in the app. A worker in `shop-api` then builds it, runs the repo's checks and opens a pull request that another agent reviews; a large task gets a plan first, approved by the lead or by you ([how a task runs](guide.md#how-a-task-runs-in-detail)), and a small one skips the plan. `mesh waiting` lists what waits on you, and `mesh open <agent>` attaches your terminal to an agent. More to say: [`guide.md`](guide.md#ways-to-use-it).
+The lead writes down what it will do and starts (`autonomy.propose_first` makes it wait for your go). A worker in `shop-api` builds it, runs the repo's checks and opens a pull request that another agent reviews; a large task gets a plan first, approved by the lead or by you ([how a task runs](guide.md#how-a-task-runs-in-detail)), and a small one skips the plan. `mesh waiting` lists what waits on you, and `mesh open <agent>` attaches your terminal to an agent. More to say: [`guide.md`](guide.md#ways-to-use-it).

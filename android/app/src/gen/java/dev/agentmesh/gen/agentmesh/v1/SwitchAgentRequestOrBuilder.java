@@ -288,4 +288,16 @@ public interface SwitchAgentRequestOrBuilder extends
    * @return The ui.
    */
   boolean getUi();
+
+  /**
+   * <pre>
+   * Move a worker's work to a new conversation on its own CLI and model, as `now` does to another CLI: for one that will
+   * not go on after a refusal nobody made. Alone, with `why` (required from an agent). Refused for an agent when a person
+   * acted at the worker after its last task: what they said there stands.
+   * </pre>
+   *
+   * <code>bool fresh = 16 [json_name = "fresh"];</code>
+   * @return The fresh.
+   */
+  boolean getFresh();
 }

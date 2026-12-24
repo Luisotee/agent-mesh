@@ -239,4 +239,25 @@ java.lang.String defaultValue);
    * @return The lastClientInput.
    */
   com.google.protobuf.Timestamp getLastClientInput();
+
+  /**
+   * <pre>
+   * When such a client last submitted a line it had typed or pasted: an Enter with text of its own before it. The
+   * daemon's own writes don't count, nor an Enter that answers a dialog.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp last_client_submit = 19 [json_name = "lastClientSubmit"];</code>
+   * @return Whether the lastClientSubmit field is set.
+   */
+  boolean hasLastClientSubmit();
+  /**
+   * <pre>
+   * When such a client last submitted a line it had typed or pasted: an Enter with text of its own before it. The
+   * daemon's own writes don't count, nor an Enter that answers a dialog.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp last_client_submit = 19 [json_name = "lastClientSubmit"];</code>
+   * @return The lastClientSubmit.
+   */
+  com.google.protobuf.Timestamp getLastClientSubmit();
 }

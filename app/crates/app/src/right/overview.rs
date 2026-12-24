@@ -5,7 +5,7 @@ use agent_mesh_client::is_web_link;
 use agent_mesh_client::pipeline::{self, STEPS, Task as Job};
 use agent_mesh_client::proto::{BacklogItem, OverviewPr, RunOverview};
 use agent_mesh_client::usage::{PlanUse, tokens};
-use agent_mesh_client::words::repo_name;
+use agent_mesh_client::words::{ended_words, repo_name};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{Disableable as _, h_flex, v_flex};
@@ -13,7 +13,6 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::entries::link_items;
-use crate::limits::mark;
 use crate::pages::kit;
 use crate::parts::{self, Tip as _};
 use crate::shell::{OtherRepo, Shell};
@@ -146,7 +145,7 @@ impl Shell {
             (open, over) => format!("{open} of {} open", open + over),
         };
         let done = (!over.is_empty()).then(|| {
-            let words = format!("{} done", over.len());
+            let words = ended_words(over.len(), over.iter().filter(|t| t.word == "Failed").count());
             let fold = self.fold("tasks-done", words, cx);
             let rows = self.folded(
                 "tasks-done",
@@ -342,9 +341,9 @@ impl Shell {
                             .w_full()
                             .items_center()
                             .gap(px(10.))
-                            .child(parts::vendor_mark(mark(p.vendor), 15.))
+                            .child(parts::vendor_mark(p.vendor.mark(), 15.))
                             .child(div().w(px(104.)).flex_none().truncate().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).child(p.label.clone()))
-                            .child(div().flex_1().h(px(5.)).rounded_full().bg(rail.track).child(div().h(px(5.)).w(relative(part)).rounded_full().bg(parts::vendor_color(mark(p.vendor)))))
+                            .child(div().flex_1().h(px(5.)).rounded_full().bg(rail.track).child(div().h(px(5.)).w(relative(part)).rounded_full().bg(parts::vendor_color(p.vendor.mark()))))
                             .child(div().w(px(64.)).flex_none().text_right().text_size(px(13.5)).font_weight(FontWeight(650.)).child(count)),
                     );
                 let note = estimate.then(|| if p.tokens_note.is_empty() { "An estimate".to_owned() } else { format!("An estimate: {}", p.tokens_note) });

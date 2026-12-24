@@ -189,7 +189,7 @@ function Frame({ layout }: { layout: ReturnType<typeof useViewportLayout> }) {
   const projects = everyProject(all)
   const project = place.project ?? (route.at === 'page' ? projects.find((p) => p.key === last.current) : undefined)
   const style = toneStyle(project, projects)
-  useKeys(all, useNextWaiting(all, open?.agent.id))
+  useKeys(all, useNextWaiting(all, open?.agent.id), project?.key)
   return (
     <>
       {layout === 'phone' ? <Phone {...{ all, route, place, open, projects }} style={style} /> : <Wide {...{ all, route, place, open, projects, project }} style={style} narrow={layout === 'tablet'} />}

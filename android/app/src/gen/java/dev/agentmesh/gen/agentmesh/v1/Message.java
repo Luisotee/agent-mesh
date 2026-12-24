@@ -28,6 +28,10 @@ public  final class Message extends
     waitOnPr_ = "";
     waitOn_ = "";
     waitEnded_ = "";
+    personRecord_ = "";
+    only_ = "";
+    default_ = "";
+    meanwhile_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -1078,7 +1082,7 @@ public  final class Message extends
   /**
    * <pre>
    * A wait on a pull request (SendMessageRequest.on_pr): the PR's URL and what ends it ("merge" or "checks"). Empty
-   * for any other wait.
+   * for any other wait: `wait_on` is then `job` (something running) or `person`, or empty when the sender didn't say.
    * </pre>
    *
    * <code>string wait_on_pr = 20 [json_name = "waitOnPr"];</code>
@@ -1091,7 +1095,7 @@ public  final class Message extends
   /**
    * <pre>
    * A wait on a pull request (SendMessageRequest.on_pr): the PR's URL and what ends it ("merge" or "checks"). Empty
-   * for any other wait.
+   * for any other wait: `wait_on` is then `job` (something running) or `person`, or empty when the sender didn't say.
    * </pre>
    *
    * <code>string wait_on_pr = 20 [json_name = "waitOnPr"];</code>
@@ -1105,7 +1109,7 @@ public  final class Message extends
   /**
    * <pre>
    * A wait on a pull request (SendMessageRequest.on_pr): the PR's URL and what ends it ("merge" or "checks"). Empty
-   * for any other wait.
+   * for any other wait: `wait_on` is then `job` (something running) or `person`, or empty when the sender didn't say.
    * </pre>
    *
    * <code>string wait_on_pr = 20 [json_name = "waitOnPr"];</code>
@@ -1120,7 +1124,7 @@ public  final class Message extends
   /**
    * <pre>
    * A wait on a pull request (SendMessageRequest.on_pr): the PR's URL and what ends it ("merge" or "checks"). Empty
-   * for any other wait.
+   * for any other wait: `wait_on` is then `job` (something running) or `person`, or empty when the sender didn't say.
    * </pre>
    *
    * <code>string wait_on_pr = 20 [json_name = "waitOnPr"];</code>
@@ -1132,7 +1136,7 @@ public  final class Message extends
   /**
    * <pre>
    * A wait on a pull request (SendMessageRequest.on_pr): the PR's URL and what ends it ("merge" or "checks"). Empty
-   * for any other wait.
+   * for any other wait: `wait_on` is then `job` (something running) or `person`, or empty when the sender didn't say.
    * </pre>
    *
    * <code>string wait_on_pr = 20 [json_name = "waitOnPr"];</code>
@@ -1295,6 +1299,290 @@ public  final class Message extends
   private void clearRedo() {
 
     redo_ = false;
+  }
+
+  public static final int PERSON_RECORD_FIELD_NUMBER = 24;
+  private java.lang.String personRecord_;
+  /**
+   * <pre>
+   * On a question or wait to the sender's parent: what the daemon itself knows of a person at the sender (who refused
+   * its last call, when a person last acted there). Written by the daemon, never by the sender; empty when there is
+   * nothing to say.
+   * </pre>
+   *
+   * <code>string person_record = 24 [json_name = "personRecord"];</code>
+   * @return The personRecord.
+   */
+  @java.lang.Override
+  public java.lang.String getPersonRecord() {
+    return personRecord_;
+  }
+  /**
+   * <pre>
+   * On a question or wait to the sender's parent: what the daemon itself knows of a person at the sender (who refused
+   * its last call, when a person last acted there). Written by the daemon, never by the sender; empty when there is
+   * nothing to say.
+   * </pre>
+   *
+   * <code>string person_record = 24 [json_name = "personRecord"];</code>
+   * @return The bytes for personRecord.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getPersonRecordBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(personRecord_);
+  }
+  /**
+   * <pre>
+   * On a question or wait to the sender's parent: what the daemon itself knows of a person at the sender (who refused
+   * its last call, when a person last acted there). Written by the daemon, never by the sender; empty when there is
+   * nothing to say.
+   * </pre>
+   *
+   * <code>string person_record = 24 [json_name = "personRecord"];</code>
+   * @param value The personRecord to set.
+   */
+  private void setPersonRecord(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    personRecord_ = value;
+  }
+  /**
+   * <pre>
+   * On a question or wait to the sender's parent: what the daemon itself knows of a person at the sender (who refused
+   * its last call, when a person last acted there). Written by the daemon, never by the sender; empty when there is
+   * nothing to say.
+   * </pre>
+   *
+   * <code>string person_record = 24 [json_name = "personRecord"];</code>
+   */
+  private void clearPersonRecord() {
+
+    personRecord_ = getDefaultInstance().getPersonRecord();
+  }
+  /**
+   * <pre>
+   * On a question or wait to the sender's parent: what the daemon itself knows of a person at the sender (who refused
+   * its last call, when a person last acted there). Written by the daemon, never by the sender; empty when there is
+   * nothing to say.
+   * </pre>
+   *
+   * <code>string person_record = 24 [json_name = "personRecord"];</code>
+   * @param value The bytes for personRecord to set.
+   */
+  private void setPersonRecordBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    personRecord_ = value.toStringUtf8();
+
+  }
+
+  public static final int ONLY_FIELD_NUMBER = 25;
+  private java.lang.String only_;
+  /**
+   * <pre>
+   * On a lead's question to the user (SendMessageRequest.only, default, meanwhile): why only the user can answer it
+   * (`hands`, `brake`, `outward`, `refusal`, `choice`), what the lead does without an answer, and what goes on until then.
+   * </pre>
+   *
+   * <code>string only = 25 [json_name = "only"];</code>
+   * @return The only.
+   */
+  @java.lang.Override
+  public java.lang.String getOnly() {
+    return only_;
+  }
+  /**
+   * <pre>
+   * On a lead's question to the user (SendMessageRequest.only, default, meanwhile): why only the user can answer it
+   * (`hands`, `brake`, `outward`, `refusal`, `choice`), what the lead does without an answer, and what goes on until then.
+   * </pre>
+   *
+   * <code>string only = 25 [json_name = "only"];</code>
+   * @return The bytes for only.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getOnlyBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(only_);
+  }
+  /**
+   * <pre>
+   * On a lead's question to the user (SendMessageRequest.only, default, meanwhile): why only the user can answer it
+   * (`hands`, `brake`, `outward`, `refusal`, `choice`), what the lead does without an answer, and what goes on until then.
+   * </pre>
+   *
+   * <code>string only = 25 [json_name = "only"];</code>
+   * @param value The only to set.
+   */
+  private void setOnly(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    only_ = value;
+  }
+  /**
+   * <pre>
+   * On a lead's question to the user (SendMessageRequest.only, default, meanwhile): why only the user can answer it
+   * (`hands`, `brake`, `outward`, `refusal`, `choice`), what the lead does without an answer, and what goes on until then.
+   * </pre>
+   *
+   * <code>string only = 25 [json_name = "only"];</code>
+   */
+  private void clearOnly() {
+
+    only_ = getDefaultInstance().getOnly();
+  }
+  /**
+   * <pre>
+   * On a lead's question to the user (SendMessageRequest.only, default, meanwhile): why only the user can answer it
+   * (`hands`, `brake`, `outward`, `refusal`, `choice`), what the lead does without an answer, and what goes on until then.
+   * </pre>
+   *
+   * <code>string only = 25 [json_name = "only"];</code>
+   * @param value The bytes for only to set.
+   */
+  private void setOnlyBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    only_ = value.toStringUtf8();
+
+  }
+
+  public static final int DEFAULT_FIELD_NUMBER = 26;
+  private java.lang.String default_;
+  /**
+   * <code>string default = 26 [json_name = "default"];</code>
+   * @return The default.
+   */
+  @java.lang.Override
+  public java.lang.String getDefault() {
+    return default_;
+  }
+  /**
+   * <code>string default = 26 [json_name = "default"];</code>
+   * @return The bytes for default.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getDefaultBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(default_);
+  }
+  /**
+   * <code>string default = 26 [json_name = "default"];</code>
+   * @param value The default to set.
+   */
+  private void setDefault(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    default_ = value;
+  }
+  /**
+   * <code>string default = 26 [json_name = "default"];</code>
+   */
+  private void clearDefault() {
+
+    default_ = getDefaultInstance().getDefault();
+  }
+  /**
+   * <code>string default = 26 [json_name = "default"];</code>
+   * @param value The bytes for default to set.
+   */
+  private void setDefaultBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    default_ = value.toStringUtf8();
+
+  }
+
+  public static final int MEANWHILE_FIELD_NUMBER = 27;
+  private java.lang.String meanwhile_;
+  /**
+   * <code>string meanwhile = 27 [json_name = "meanwhile"];</code>
+   * @return The meanwhile.
+   */
+  @java.lang.Override
+  public java.lang.String getMeanwhile() {
+    return meanwhile_;
+  }
+  /**
+   * <code>string meanwhile = 27 [json_name = "meanwhile"];</code>
+   * @return The bytes for meanwhile.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getMeanwhileBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(meanwhile_);
+  }
+  /**
+   * <code>string meanwhile = 27 [json_name = "meanwhile"];</code>
+   * @param value The meanwhile to set.
+   */
+  private void setMeanwhile(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    meanwhile_ = value;
+  }
+  /**
+   * <code>string meanwhile = 27 [json_name = "meanwhile"];</code>
+   */
+  private void clearMeanwhile() {
+
+    meanwhile_ = getDefaultInstance().getMeanwhile();
+  }
+  /**
+   * <code>string meanwhile = 27 [json_name = "meanwhile"];</code>
+   * @param value The bytes for meanwhile to set.
+   */
+  private void setMeanwhileBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    meanwhile_ = value.toStringUtf8();
+
+  }
+
+  public static final int PERSON_REFUSED_FIELD_NUMBER = 28;
+  private boolean personRefused_;
+  /**
+   * <pre>
+   * With person_record: a person's refusal stands at the sender. A lead on another host reads it here, since that
+   * host's record of the person is not in its own daemon.
+   * </pre>
+   *
+   * <code>bool person_refused = 28 [json_name = "personRefused"];</code>
+   * @return The personRefused.
+   */
+  @java.lang.Override
+  public boolean getPersonRefused() {
+    return personRefused_;
+  }
+  /**
+   * <pre>
+   * With person_record: a person's refusal stands at the sender. A lead on another host reads it here, since that
+   * host's record of the person is not in its own daemon.
+   * </pre>
+   *
+   * <code>bool person_refused = 28 [json_name = "personRefused"];</code>
+   * @param value The personRefused to set.
+   */
+  private void setPersonRefused(boolean value) {
+    
+    personRefused_ = value;
+  }
+  /**
+   * <pre>
+   * With person_record: a person's refusal stands at the sender. A lead on another host reads it here, since that
+   * host's record of the person is not in its own daemon.
+   * </pre>
+   *
+   * <code>bool person_refused = 28 [json_name = "personRefused"];</code>
+   */
+  private void clearPersonRefused() {
+
+    personRefused_ = false;
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.Message parseFrom(
@@ -2482,7 +2770,7 @@ public  final class Message extends
     /**
      * <pre>
      * A wait on a pull request (SendMessageRequest.on_pr): the PR's URL and what ends it ("merge" or "checks"). Empty
-     * for any other wait.
+     * for any other wait: `wait_on` is then `job` (something running) or `person`, or empty when the sender didn't say.
      * </pre>
      *
      * <code>string wait_on_pr = 20 [json_name = "waitOnPr"];</code>
@@ -2495,7 +2783,7 @@ public  final class Message extends
     /**
      * <pre>
      * A wait on a pull request (SendMessageRequest.on_pr): the PR's URL and what ends it ("merge" or "checks"). Empty
-     * for any other wait.
+     * for any other wait: `wait_on` is then `job` (something running) or `person`, or empty when the sender didn't say.
      * </pre>
      *
      * <code>string wait_on_pr = 20 [json_name = "waitOnPr"];</code>
@@ -2509,7 +2797,7 @@ public  final class Message extends
     /**
      * <pre>
      * A wait on a pull request (SendMessageRequest.on_pr): the PR's URL and what ends it ("merge" or "checks"). Empty
-     * for any other wait.
+     * for any other wait: `wait_on` is then `job` (something running) or `person`, or empty when the sender didn't say.
      * </pre>
      *
      * <code>string wait_on_pr = 20 [json_name = "waitOnPr"];</code>
@@ -2525,7 +2813,7 @@ public  final class Message extends
     /**
      * <pre>
      * A wait on a pull request (SendMessageRequest.on_pr): the PR's URL and what ends it ("merge" or "checks"). Empty
-     * for any other wait.
+     * for any other wait: `wait_on` is then `job` (something running) or `person`, or empty when the sender didn't say.
      * </pre>
      *
      * <code>string wait_on_pr = 20 [json_name = "waitOnPr"];</code>
@@ -2539,7 +2827,7 @@ public  final class Message extends
     /**
      * <pre>
      * A wait on a pull request (SendMessageRequest.on_pr): the PR's URL and what ends it ("merge" or "checks"). Empty
-     * for any other wait.
+     * for any other wait: `wait_on` is then `job` (something running) or `person`, or empty when the sender didn't say.
      * </pre>
      *
      * <code>string wait_on_pr = 20 [json_name = "waitOnPr"];</code>
@@ -2711,6 +2999,300 @@ public  final class Message extends
       return this;
     }
 
+    /**
+     * <pre>
+     * On a question or wait to the sender's parent: what the daemon itself knows of a person at the sender (who refused
+     * its last call, when a person last acted there). Written by the daemon, never by the sender; empty when there is
+     * nothing to say.
+     * </pre>
+     *
+     * <code>string person_record = 24 [json_name = "personRecord"];</code>
+     * @return The personRecord.
+     */
+    @java.lang.Override
+    public java.lang.String getPersonRecord() {
+      return instance.getPersonRecord();
+    }
+    /**
+     * <pre>
+     * On a question or wait to the sender's parent: what the daemon itself knows of a person at the sender (who refused
+     * its last call, when a person last acted there). Written by the daemon, never by the sender; empty when there is
+     * nothing to say.
+     * </pre>
+     *
+     * <code>string person_record = 24 [json_name = "personRecord"];</code>
+     * @return The bytes for personRecord.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getPersonRecordBytes() {
+      return instance.getPersonRecordBytes();
+    }
+    /**
+     * <pre>
+     * On a question or wait to the sender's parent: what the daemon itself knows of a person at the sender (who refused
+     * its last call, when a person last acted there). Written by the daemon, never by the sender; empty when there is
+     * nothing to say.
+     * </pre>
+     *
+     * <code>string person_record = 24 [json_name = "personRecord"];</code>
+     * @param value The personRecord to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPersonRecord(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setPersonRecord(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * On a question or wait to the sender's parent: what the daemon itself knows of a person at the sender (who refused
+     * its last call, when a person last acted there). Written by the daemon, never by the sender; empty when there is
+     * nothing to say.
+     * </pre>
+     *
+     * <code>string person_record = 24 [json_name = "personRecord"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPersonRecord() {
+      copyOnWrite();
+      instance.clearPersonRecord();
+      return this;
+    }
+    /**
+     * <pre>
+     * On a question or wait to the sender's parent: what the daemon itself knows of a person at the sender (who refused
+     * its last call, when a person last acted there). Written by the daemon, never by the sender; empty when there is
+     * nothing to say.
+     * </pre>
+     *
+     * <code>string person_record = 24 [json_name = "personRecord"];</code>
+     * @param value The bytes for personRecord to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPersonRecordBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setPersonRecordBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * On a lead's question to the user (SendMessageRequest.only, default, meanwhile): why only the user can answer it
+     * (`hands`, `brake`, `outward`, `refusal`, `choice`), what the lead does without an answer, and what goes on until then.
+     * </pre>
+     *
+     * <code>string only = 25 [json_name = "only"];</code>
+     * @return The only.
+     */
+    @java.lang.Override
+    public java.lang.String getOnly() {
+      return instance.getOnly();
+    }
+    /**
+     * <pre>
+     * On a lead's question to the user (SendMessageRequest.only, default, meanwhile): why only the user can answer it
+     * (`hands`, `brake`, `outward`, `refusal`, `choice`), what the lead does without an answer, and what goes on until then.
+     * </pre>
+     *
+     * <code>string only = 25 [json_name = "only"];</code>
+     * @return The bytes for only.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getOnlyBytes() {
+      return instance.getOnlyBytes();
+    }
+    /**
+     * <pre>
+     * On a lead's question to the user (SendMessageRequest.only, default, meanwhile): why only the user can answer it
+     * (`hands`, `brake`, `outward`, `refusal`, `choice`), what the lead does without an answer, and what goes on until then.
+     * </pre>
+     *
+     * <code>string only = 25 [json_name = "only"];</code>
+     * @param value The only to set.
+     * @return This builder for chaining.
+     */
+    public Builder setOnly(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setOnly(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * On a lead's question to the user (SendMessageRequest.only, default, meanwhile): why only the user can answer it
+     * (`hands`, `brake`, `outward`, `refusal`, `choice`), what the lead does without an answer, and what goes on until then.
+     * </pre>
+     *
+     * <code>string only = 25 [json_name = "only"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearOnly() {
+      copyOnWrite();
+      instance.clearOnly();
+      return this;
+    }
+    /**
+     * <pre>
+     * On a lead's question to the user (SendMessageRequest.only, default, meanwhile): why only the user can answer it
+     * (`hands`, `brake`, `outward`, `refusal`, `choice`), what the lead does without an answer, and what goes on until then.
+     * </pre>
+     *
+     * <code>string only = 25 [json_name = "only"];</code>
+     * @param value The bytes for only to set.
+     * @return This builder for chaining.
+     */
+    public Builder setOnlyBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setOnlyBytes(value);
+      return this;
+    }
+
+    /**
+     * <code>string default = 26 [json_name = "default"];</code>
+     * @return The default.
+     */
+    @java.lang.Override
+    public java.lang.String getDefault() {
+      return instance.getDefault();
+    }
+    /**
+     * <code>string default = 26 [json_name = "default"];</code>
+     * @return The bytes for default.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getDefaultBytes() {
+      return instance.getDefaultBytes();
+    }
+    /**
+     * <code>string default = 26 [json_name = "default"];</code>
+     * @param value The default to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDefault(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setDefault(value);
+      return this;
+    }
+    /**
+     * <code>string default = 26 [json_name = "default"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearDefault() {
+      copyOnWrite();
+      instance.clearDefault();
+      return this;
+    }
+    /**
+     * <code>string default = 26 [json_name = "default"];</code>
+     * @param value The bytes for default to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDefaultBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setDefaultBytes(value);
+      return this;
+    }
+
+    /**
+     * <code>string meanwhile = 27 [json_name = "meanwhile"];</code>
+     * @return The meanwhile.
+     */
+    @java.lang.Override
+    public java.lang.String getMeanwhile() {
+      return instance.getMeanwhile();
+    }
+    /**
+     * <code>string meanwhile = 27 [json_name = "meanwhile"];</code>
+     * @return The bytes for meanwhile.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getMeanwhileBytes() {
+      return instance.getMeanwhileBytes();
+    }
+    /**
+     * <code>string meanwhile = 27 [json_name = "meanwhile"];</code>
+     * @param value The meanwhile to set.
+     * @return This builder for chaining.
+     */
+    public Builder setMeanwhile(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setMeanwhile(value);
+      return this;
+    }
+    /**
+     * <code>string meanwhile = 27 [json_name = "meanwhile"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearMeanwhile() {
+      copyOnWrite();
+      instance.clearMeanwhile();
+      return this;
+    }
+    /**
+     * <code>string meanwhile = 27 [json_name = "meanwhile"];</code>
+     * @param value The bytes for meanwhile to set.
+     * @return This builder for chaining.
+     */
+    public Builder setMeanwhileBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setMeanwhileBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * With person_record: a person's refusal stands at the sender. A lead on another host reads it here, since that
+     * host's record of the person is not in its own daemon.
+     * </pre>
+     *
+     * <code>bool person_refused = 28 [json_name = "personRefused"];</code>
+     * @return The personRefused.
+     */
+    @java.lang.Override
+    public boolean getPersonRefused() {
+      return instance.getPersonRefused();
+    }
+    /**
+     * <pre>
+     * With person_record: a person's refusal stands at the sender. A lead on another host reads it here, since that
+     * host's record of the person is not in its own daemon.
+     * </pre>
+     *
+     * <code>bool person_refused = 28 [json_name = "personRefused"];</code>
+     * @param value The personRefused to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPersonRefused(boolean value) {
+      copyOnWrite();
+      instance.setPersonRefused(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * With person_record: a person's refusal stands at the sender. A lead on another host reads it here, since that
+     * host's record of the person is not in its own daemon.
+     * </pre>
+     *
+     * <code>bool person_refused = 28 [json_name = "personRefused"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPersonRefused() {
+      copyOnWrite();
+      instance.clearPersonRefused();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Message)
   }
   @java.lang.Override
@@ -2751,13 +3333,18 @@ public  final class Message extends
             "waitOn_",
             "waitEnded_",
             "redo_",
+            "personRecord_",
+            "only_",
+            "default_",
+            "meanwhile_",
+            "personRefused_",
           };
           java.lang.String info =
-              "\u0000\u0017\u0000\u0001\u0001\u0017\u0017\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u001c\u0000\u0001\u0001\u001c\u001c\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u1009\u0000\u0004\u0208\u0005\u0208\u0006\f\u0007\u0208\b\u1009\u0001\t\u1009" +
               "\u0002\n\u1009\u0003\u000b\u1009\u0004\f\u0208\r\u0208\u000e\u0007\u000f\u0208\u0010" +
               "\u0208\u0011\u0208\u0012\u0007\u0013\u0007\u0014\u0208\u0015\u0208\u0016\u0208\u0017" +
-              "\u0007";
+              "\u0007\u0018\u0208\u0019\u0208\u001a\u0208\u001b\u0208\u001c\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

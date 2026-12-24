@@ -238,6 +238,8 @@ type Daemon struct {
 	peakUntil     sync.Map      // ask id -> time.Time: a queued review round waiting out a peak window (review_queue.go)
 	capFreed      sync.Map      // agent id -> time.Time: a switch stopped it with no successor; its resume takes the place it left (worker_stuck.go)
 	peakSkip      sync.Map      // agent id -> time.Time: peakPass does not look at it again before this (limits.go)
+	refusalDue    sync.Map      // agent id -> true: its next hook reply looks for a refused call nobody refused (refusal.go)
+	standQuiet    sync.Map      // wait message id -> true: a person's refusal its lead was told of once (standstill.go)
 	limitTried    sync.Map      // agent id -> when a limited reviewer's replacement was last tried
 	localWaits    sync.Map      // queued ask id -> localWait
 	patientWait   sync.Map      // run id -> patientReminder: a patient spawn was refused for a local slot; the root is told once it is free (pace.go)
