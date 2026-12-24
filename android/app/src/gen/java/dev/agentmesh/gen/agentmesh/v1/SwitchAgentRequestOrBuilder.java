@@ -258,8 +258,9 @@ public interface SwitchAgentRequestOrBuilder extends
    * stopped and retired first, its changes to tracked files are committed as a WIP commit (the repo's hooks run),
    * and the successor starts from that commit, so nothing races it; untracked files stay in the old worktree and
    * are named to the successor. What would refuse the successor is checked before the stop, and a worker whose
-   * successor then fails to launch is resumed where it was. That move is for a worker or planner without an executor running its plan: a run's
-   * root has its own hand-over (`kind`), and a reviewer, asker or researcher has no work to hand over.
+   * successor then fails to launch is resumed where it was. That move is for a worker or planner without an executor
+   * running its plan: a run's root has its own hand-over (`kind`), and a reviewer, asker or researcher has no work to
+   * hand over.
    * </pre>
    *
    * <code>bool now = 14 [json_name = "now"];</code>
