@@ -79,7 +79,8 @@ impl Shell {
         let avatar = if operator {
             Avatar::new(60., IconName::Waypoints, rail.fg, rail.bg)
         } else if is_lead {
-            Avatar::new(60., self.lead_icon(&agent.run_id), tone.color, rail.ink).lead(true)
+            let avatar = Avatar::new(60., self.lead_icon(&agent.run_id), tone.color, rail.ink).lead(true);
+            if lead.is_some_and(|l| look::at_work(&self.state().lists, l)) { avatar } else { avatar.unlit(tone.color) }
         } else {
             self.disc(agent, 60., tone, cx).0
         }
