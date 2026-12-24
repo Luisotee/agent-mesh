@@ -94,9 +94,10 @@ func (d *Daemon) clearCourierCollect(ctx context.Context, agentID string) {
 	}
 }
 
-// courierCollectPhase is a courier's collect phase at its prompt ("waiting", "handback" or "reported"), "" for
-// a courier that is no collection's, or at work on a turn (woken by the user meanwhile: it counts for its slot
-// while it works).
+// courierCollectPhase is a courier's collect phase at its prompt ("waiting", "handback", "returned" or
+// "reported"), "" for a courier that is no collection's, or at work on a turn (woken by the user meanwhile: it
+// counts for its slot while it works). "returned" is a hand-back the courier's model now owns: the pass must not
+// take the task over again, and the courier counts and is nudged as usual until it reports or is tasked again.
 func courierCollectPhase(r store.Reader, a *v1.Agent) string {
 	if a == nil || !isCourier(a) {
 		return ""
@@ -115,7 +116,11 @@ func courierCollectPhase(r store.Reader, a *v1.Agent) string {
 // only awaiting retire): it needs no model turn, so it holds no local slot, is not nudged, moved or replaced at
 // its limit, keeps its prompt copy, and comes back from a restart without a turn.
 func (d *Daemon) courierCollecting(r store.Reader, a *v1.Agent) bool {
-	return courierCollectPhase(r, a) != ""
+	switch courierCollectPhase(r, a) {
+	case "waiting", "handback", "reported":
+		return true
+	}
+	return false
 }
 
 // courierCollectWaiting is courierCollecting for a collection still running (not one that has reported): the
@@ -292,6 +297,24 @@ func (d *Daemon) courierCollectPass(ctx context.Context) {
 			chat = turn.Chat
 		}
 		if !isChatURL(chat, w.Origins) {
+			continue
+		}
+		// The send must belong to this task: a plain new task to a finished courier inherits the old prompt's
+		// turn record (still "sent", with the old chat), and collecting from it would answer the new task with
+		// the previous chat's answer. A SUBMITTED line since the task dates the send; without one, the turn
+		// record's own write time must fall after the task.
+		sent := false
+		if task.CreatedAt != nil && at.After(task.CreatedAt.AsTime()) {
+			sent = true
+		}
+		if !sent && task.CreatedAt != nil {
+			if dir, derr := r.Meta(courierSubmitKey(a.Id)); derr == nil && dir != "" {
+				if st, serr := os.Stat(filepath.Join(dir, "turn.json")); serr == nil && st.ModTime().After(task.CreatedAt.AsTime()) {
+					sent = true
+				}
+			}
+		}
+		if !sent {
 			continue
 		}
 		deep := strings.Contains(mode, "Deep Research")
@@ -573,7 +596,7 @@ func (d *Daemon) courierTab(ctx context.Context, r store.Reader, w *webappRecipe
 	}
 	chatPath := chatURLPath(chat)
 	for _, t := range inGroup {
-		if chatURLPath(t.URL) == chatPath && chatPath != "" {
+		if chatPath != "" && chatURLPath(t.URL) == chatPath && onOrigins(t.URL, w.Origins) {
 			return fmt.Sprintf("%d", t.Tab), nil
 		}
 	}
@@ -611,20 +634,36 @@ func chatURLPath(raw string) string {
 }
 
 // finishCourierCollect extracts a finished answer and sends it as the courier's `done`, re-running the extract
-// (twice more, as the recipe says) while it reads PARTIAL. A page no script can read goes back to the model.
+// (twice more, as the recipe says) while it reads PARTIAL. A browser or relay error is transient (the recipe
+// says so, and the wait path retries the same): it is retried until the collection cap, and only a page-content
+// failure goes back to the model at once.
 func (d *Daemon) finishCourierCollect(ctx context.Context, w *webappRecipe, bin string, a *v1.Agent, rec courierCollect, dir, tab, phase, signal string) {
-	if !d.browseCode(ctx, bin, tab, "state.out = "+jsString(dir)+"; return 'ok'") {
-		d.handBackCourier(ctx, a, rec, "the extract folder could not be set on the page")
-		return
-	}
 	script := filepath.Join(d.rt.cfg.Share, "webapps", w.Name+"-extract.js")
 	reportPath := filepath.Join(dir, "report.md")
+	deadline := rec.StartedAt.Add(rec.cap())
 	var text, verdict, why string
-	for attempt := 0; attempt < 3; attempt++ {
+	for attempt := 0; ; {
+		if !d.browseCode(ctx, bin, tab, "state.out = "+jsString(dir)+"; return 'ok'") {
+			if d.nowTime().After(deadline) {
+				why = "the browser could not be reached to extract (past the collection cap)"
+				break
+			}
+			if !collectSleep(ctx, courierCollectRetry) {
+				return
+			}
+			continue
+		}
 		out, err := d.browseExecuteFile(ctx, bin, tab, script)
 		if err != nil {
-			why = "the extract script failed: " + firstLine(err.Error())
-			break
+			if d.nowTime().After(deadline) {
+				why = "the extract script failed past the collection cap: " + firstLine(err.Error())
+				break
+			}
+			d.log.Debug("a courier's extract script", "agent", a.Name, "error", err)
+			if !collectSleep(ctx, courierCollectRetry) {
+				return
+			}
+			continue
 		}
 		s := string(out)
 		if strings.Contains(s, "phase=none") {
@@ -652,9 +691,10 @@ func (d *Daemon) finishCourierCollect(ctx context.Context, w *webappRecipe, bin 
 			}
 		}
 		text, verdict = string(b), reportVerdict(string(b))
-		if !strings.HasPrefix(strings.ToUpper(verdict), "PARTIAL") || attempt == 2 {
+		if !strings.HasPrefix(strings.ToUpper(verdict), "PARTIAL") || attempt >= 2 {
 			break
 		}
+		attempt++ // a PARTIAL read: re-run the extract (twice more at most, as the recipe says)
 		if !collectSleep(ctx, courierCollectRetry) {
 			return
 		}
@@ -902,8 +942,11 @@ func (d *Daemon) handBackCourier(ctx context.Context, a *v1.Agent, rec courierCo
 			return
 		}
 	}
-	// The takeover ends here: the courier counts for its slot again while it works.
-	d.clearCourierCollect(ctx, a.Id)
+	// The takeover ends here, remembered as "returned": the courier counts for its slot again while it works,
+	// the pass does not take this task over a second time, and accountability nudges it as usual if it ends a
+	// turn without reporting. A new task clears the record (noteCourierCollectMessage).
+	rec.Phase = "returned"
+	d.storeCourierCollect(ctx, rec)
 	body := fmt.Sprintf("[mesh courier-collect] The daemon could not collect your %s answer by script (%s). Your tab group is %q and the chat is %s: read the answer from the page there (the recipe's extract step, by hand from a snapshot if the script cannot) and report it as your `done` with `--re %s`.", rec.Site, why, browseGroupOf(a), rec.Chat, rec.TaskID)
 	_, err := d.SendMessage(auth.WithActor(context.WithoutCancel(ctx), meshActor), connect.NewRequest(&v1.SendMessageRequest{
 		Meta: &v1.RequestMeta{MutationId: "courier-handback:" + a.Id + ":" + rec.TaskID},
