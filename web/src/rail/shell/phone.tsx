@@ -11,7 +11,7 @@ import { href, projectRoute, type Route } from '../router'
 import type { HostLists } from '../use'
 import { leadLine, leadTitle, shortTime } from '../words'
 import { allLeads, everyProject, isNew, useRail } from './rail'
-import { Slim, atWork } from './tree'
+import { Finished, atWork } from './tree'
 
 const DAY = 86_400_000
 /** When something last happened in a list: the clock today, then the day. */
@@ -93,7 +93,7 @@ export function LeadsList({ all }: { all: HostLists[] }) {
       <ul aria-label="Leads">
         {rows.map((r) => <Row key={r.lead.run.id} {...r} projects={projects} />)}
       </ul>
-      {earlier.length > 0 && <Slim label={`${earlier.length} finished`} max={10} closed>{earlier.map((r) => <Row key={r.lead.run.id} {...r} projects={projects} />)}</Slim>}
+      <Finished older={all.reduce((n, at) => n + at.older, 0)} onOpen={() => all.forEach((at) => at.host.readOlderRuns())}>{earlier.map((r) => <Row key={r.lead.run.id} {...r} projects={projects} />)}</Finished>
       {setup && (
         <a href={href({ at: 'page', page: 'operator' })} className="flex items-center gap-4 px-4 py-3">
           <span className="grid size-[50px] place-items-center rounded-full bg-foreground text-background"><Waypoints aria-hidden className="size-6" /></span>

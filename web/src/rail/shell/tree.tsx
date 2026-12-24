@@ -61,7 +61,7 @@ export function ProjectPane({ at, project, projects, open, phone = false }: { at
             {rows.map((l) => <div key={l.run.id} style={p && toneStyle(p, projects)}><LeadRow at={at} project={p ?? project} lead={l} open={open} /></div>)}
           </Slim>
         ))}
-        {project.earlier.length > 0 && <Slim label={`${project.earlier.length} finished`} max={10} closed>{project.earlier.map((l) => <LeadRow key={l.run.id} at={at} project={project} lead={l} open={open} />)}</Slim>}
+        <Finished older={at.older} onOpen={at.host.readOlderRuns}>{project.earlier.map((l) => <LeadRow key={l.run.id} at={at} project={project} lead={l} open={open} />)}</Finished>
       </div>
     </section>
   )
@@ -76,11 +76,11 @@ function nothing(p: Project): string {
 }
 
 /** A folded group of rows under a slim header; a long one opens ten at a time. */
-export function Slim({ label, children, closed = false, max = Infinity }: { label: string; children: React.ReactNode[]; closed?: boolean; max?: number }) {
+function Slim({ label, children, closed = false, max = Infinity, onOpen }: { label: string; children: React.ReactNode[]; closed?: boolean; max?: number; onOpen?: () => void }) {
   const [shown, setShown] = useState(closed ? 0 : max)
   return (
     <div className="mt-3">
-      <button type="button" aria-expanded={shown > 0} onClick={() => setShown(shown > 0 ? 0 : max)} className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg px-3 text-left text-sm text-muted-foreground hover:text-foreground coarse:h-11">
+      <button type="button" aria-expanded={shown > 0} onClick={() => (shown > 0 ? setShown(0) : (onOpen?.(), setShown(max)))} className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg px-3 text-left text-sm text-muted-foreground hover:text-foreground coarse:h-11">
         <ChevronRight aria-hidden className={cn('size-4 transition-transform duration-150 motion-reduce:transition-none', shown > 0 && 'rotate-90')} />
         {label}
       </button>
@@ -88,6 +88,13 @@ export function Slim({ label, children, closed = false, max = Infinity }: { labe
       {shown > 0 && children.length > shown && <button type="button" onClick={() => setShown(shown + max)} className="h-9 cursor-pointer px-3 text-sm text-muted-foreground hover:text-foreground coarse:h-11">{children.length - shown} more</button>}
     </div>
   )
+}
+
+/** The leads that are over. The older runs are read when it is opened: until then there may be more than it counts. */
+export function Finished({ older, onOpen, children }: { older: number; onOpen: () => void; children: React.ReactNode[] }) {
+  const n = children.length
+  if (n === 0 && older === 0) return null
+  return <Slim label={older === 0 ? `${n} finished` : n > 0 ? `${n}+ finished` : 'Older runs'} max={10} closed onOpen={onOpen}>{children}</Slim>
 }
 
 /** Where each row's line comes from: one step in for each level. */

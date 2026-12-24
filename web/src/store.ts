@@ -76,6 +76,9 @@ export interface HostState {
   sent?: Message
   /** The runs that are over were read since the last snapshot (`closed.ts`): until then an unknown agent may be one of theirs. */
   closedRead?: boolean
+  /** How many closed runs' agents are not read (the older ones), and whether the last try to read them failed. */
+  olderRuns?: number
+  olderFailed?: boolean
   /** The newest notice the user has read, on any of their devices; none from a host that doesn't keep it. */
   activityRead?: bigint
   /** The settings the user or the Operator changed, oldest first, at most `MAX_CHANGES`. */

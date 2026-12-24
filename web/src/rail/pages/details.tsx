@@ -15,7 +15,7 @@ import { ask } from '../ask'
 import { titled } from '../bell'
 import { deleteOne } from '../entries'
 import { go } from '../router'
-import { useLists, type HostLists } from '../use'
+import { useLists, useOlderRuns, type HostLists } from '../use'
 import { roleName } from '../words'
 import { ago, Blank, Btn, Column, Fact, Group, Nothing, Page, Problem, Row, RowsSkeleton, Section, Tag, useAct, useRead, useReadOnly, useUnreached } from './kit'
 import { PullRow } from './pulls'
@@ -40,6 +40,7 @@ function Of({ at, agentId }: { at: HostLists; agentId: string }) {
   const { host } = at
   const unreached = useUnreached(host)
   const agent = useHostState(host, (s) => s.agents[agentId])
+  const older = useOlderRuns(at, at.up && !agent)
   const editor = useHostState(host, (s) => !!s.daemon?.capabilities.includes('editor'))
   const canDelete = useHostState(host, (s) => !!s.daemon?.capabilities.includes('delete_run'))
   const locked = useReadOnly(host)
@@ -54,7 +55,7 @@ function Of({ at, agentId }: { at: HostLists; agentId: string }) {
   </>
   return (
     <Page id="details" note={agent && titled(host.store.getState(), agent)} actions={actions}>
-      {unreached ?? (!agent ? <Gone /> : (
+      {unreached ?? (!agent ? (older ? <Column><RowsSkeleton /></Column> : <Gone />) : (
         <Column>
           {agent.role === AgentRole.ROOT && <Run host={host} runId={agent.runId} />}
           {agent.archived && <Group><Row icon={Archive} name="Archived" lines={[`Its worktree was removed and its branch ${agent.branch} kept`]} /></Group>}
