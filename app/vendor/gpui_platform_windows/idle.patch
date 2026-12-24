@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/src/demand.rs
-@@ -0,0 +1,30 @@
+@@ -0,0 +1,61 @@
 +//! agent-mesh's patch: the frames the windows ask for. Upstream 0.3.0 redraws every window at every vsync, which keeps
 +//! two threads awake at the screen's rate with nothing on it moving.
 +
@@ -16,6 +16,37 @@
 +
 +static ASKED: Mutex<bool> = Mutex::new(false);
 +static CHANGED: Condvar = Condvar::new();
++
++/// The forced draws after a wake or a change of the displays: one at once, one when the screen has surely come back.
++const SETTLED: Duration = Duration::from_secs(2);
++static WOKE: Mutex<Option<Woke>> = Mutex::new(None);
++
++struct Woke {
++    at: Instant,
++    drawn: bool,
++}
++
++/// The machine woke or its displays changed: what the windows show may be gone though nothing in them changed.
++pub(crate) fn woke() {
++    *WOKE.lock() = Some(Woke { at: Instant::now(), drawn: false });
++    ask();
++}
++
++/// Whether every window is to be drawn anew now, for the VSync thread, which looks at least every `IDLE`.
++pub(crate) fn redraw_due() -> bool {
++    let mut woke = WOKE.lock();
++    match &mut *woke {
++        Some(first) if !first.drawn => {
++            first.drawn = true;
++            true
++        }
++        Some(second) if second.at.elapsed() >= SETTLED => {
++            *woke = None;
++            true
++        }
++        _ => false,
++    }
++}
 +
 +pub(crate) fn ask() {
 +    *ASKED.lock() = true;
@@ -96,6 +127,23 @@
  
          let events = self.state.direct_manipulation.drain_events();
          if !events.is_empty() {
+@@ -1410,6 +1416,8 @@
+             (None, FrameRequestSource::NativeCallback),
+             |(at, source)| (Some(at), source),
+         );
++        // Before the frame, not after it: a frame asked for while this one is drawn invalidates the window again.
++        unsafe { ValidateRect(Some(handle), None).ok().log_err() };
+         request_frame(RequestFrameOptions {
+             require_presentation: false,
+             force_render,
+@@ -1419,7 +1427,6 @@
+ 
+         self.state.callbacks.request_frame.set(Some(request_frame));
+         self.update_ime_enabled(handle);
+-        unsafe { ValidateRect(Some(handle), None).ok().log_err() };
+ 
+         Some(0)
+     }
 --- a/src/gpui_platform_windows.rs
 +++ b/src/gpui_platform_windows.rs
 @@ -1,6 +1,7 @@
@@ -108,7 +156,13 @@
  mod direct_manipulation;
 --- a/src/platform.rs
 +++ b/src/platform.rs
-@@ -473,8 +473,14 @@
+@@ -468,13 +468,20 @@
+         *self.vsync_stop.borrow_mut() = Some(stop.clone());
+         let validation_number = self.inner.validation_number;
+         let all_windows = Arc::downgrade(&self.raw_window_handles);
++        let platform_window: SafeHwnd = self.handle.into();
+ 
+         std::thread::Builder::new()
              .name("VSyncProvider".to_owned())
              .spawn(move || {
                  let vsync_provider = VSyncProvider::new();
@@ -124,6 +178,41 @@
                      let signal_at = PlatformFrameSignal::capture(gpui_scheduler::Instant::now);
                      if stop.load(Ordering::Acquire) {
                          break;
+@@ -482,6 +489,18 @@
+                     if let Err(err) = device_monitor() {
+                         panic!("Device lost: {err}");
+                     }
++                    // After the look at the device, so a lost one is replaced first.
++                    if crate::demand::redraw_due() {
++                        unsafe {
++                            PostMessageW(
++                                Some(platform_window.as_raw()),
++                                WM_GPUI_FORCE_UPDATE_WINDOW,
++                                WPARAM(validation_number),
++                                LPARAM(0),
++                            )
++                        }
++                        .log_err();
++                    }
+                     let Some(all_windows) = all_windows.upgrade() else {
+                         break;
+                     };
+@@ -1281,6 +1300,7 @@
+     }
+ 
+     fn handle_display_change(&self, handle: HWND) -> Option<isize> {
++        crate::demand::woke();
+         // Broadcasts can be delivered while the app is mid-update, e.g. inside a
+         // COM call, so report the change from the message loop instead.
+         unsafe {
+@@ -1427,6 +1447,7 @@
+                 self.with_callback(|callbacks| &callbacks.system_sleep, |callback| callback());
+             }
+             PBT_APMRESUMEAUTOMATIC => {
++                crate::demand::woke();
+                 self.with_callback(|callbacks| &callbacks.system_wake, |callback| callback());
+             }
+             PBT_POWERSETTINGCHANGE => {
 --- a/src/window.rs
 +++ b/src/window.rs
 @@ -989,6 +989,14 @@

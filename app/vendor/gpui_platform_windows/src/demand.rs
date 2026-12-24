@@ -14,6 +14,37 @@ const PACED: Duration = Duration::from_millis(40);
 static ASKED: Mutex<bool> = Mutex::new(false);
 static CHANGED: Condvar = Condvar::new();
 
+/// The forced draws after a wake or a change of the displays: one at once, one when the screen has surely come back.
+const SETTLED: Duration = Duration::from_secs(2);
+static WOKE: Mutex<Option<Woke>> = Mutex::new(None);
+
+struct Woke {
+    at: Instant,
+    drawn: bool,
+}
+
+/// The machine woke or its displays changed: what the windows show may be gone though nothing in them changed.
+pub(crate) fn woke() {
+    *WOKE.lock() = Some(Woke { at: Instant::now(), drawn: false });
+    ask();
+}
+
+/// Whether every window is to be drawn anew now, for the VSync thread, which looks at least every `IDLE`.
+pub(crate) fn redraw_due() -> bool {
+    let mut woke = WOKE.lock();
+    match &mut *woke {
+        Some(first) if !first.drawn => {
+            first.drawn = true;
+            true
+        }
+        Some(second) if second.at.elapsed() >= SETTLED => {
+            *woke = None;
+            true
+        }
+        _ => false,
+    }
+}
+
 pub(crate) fn ask() {
     *ASKED.lock() = true;
     CHANGED.notify_one();

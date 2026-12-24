@@ -468,6 +468,7 @@ impl WindowsPlatform {
         *self.vsync_stop.borrow_mut() = Some(stop.clone());
         let validation_number = self.inner.validation_number;
         let all_windows = Arc::downgrade(&self.raw_window_handles);
+        let platform_window: SafeHwnd = self.handle.into();
 
         std::thread::Builder::new()
             .name("VSyncProvider".to_owned())
@@ -487,6 +488,18 @@ impl WindowsPlatform {
                     }
                     if let Err(err) = device_monitor() {
                         panic!("Device lost: {err}");
+                    }
+                    // After the look at the device, so a lost one is replaced first.
+                    if crate::demand::redraw_due() {
+                        unsafe {
+                            PostMessageW(
+                                Some(platform_window.as_raw()),
+                                WM_GPUI_FORCE_UPDATE_WINDOW,
+                                WPARAM(validation_number),
+                                LPARAM(0),
+                            )
+                        }
+                        .log_err();
                     }
                     let Some(all_windows) = all_windows.upgrade() else {
                         break;
@@ -1287,6 +1300,7 @@ impl WindowsPlatformInner {
     }
 
     fn handle_display_change(&self, handle: HWND) -> Option<isize> {
+        crate::demand::woke();
         // Broadcasts can be delivered while the app is mid-update, e.g. inside a
         // COM call, so report the change from the message loop instead.
         unsafe {
@@ -1433,6 +1447,7 @@ impl WindowsPlatformInner {
                 self.with_callback(|callbacks| &callbacks.system_sleep, |callback| callback());
             }
             PBT_APMRESUMEAUTOMATIC => {
+                crate::demand::woke();
                 self.with_callback(|callbacks| &callbacks.system_wake, |callback| callback());
             }
             PBT_POWERSETTINGCHANGE => {
