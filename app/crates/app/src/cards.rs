@@ -75,7 +75,9 @@ impl Shell {
             let answer = call.await;
             let _ = this.update_in(cx, |this, window, cx| match answer {
                 Ok(taken) => {
-                    let (Some(taken), Some(input)) = (taken, this.composers.get(&agent).map(|c| c.input.clone())) else { return };
+                    // The agent got it between the card and the click.
+                    let Some(taken) = taken else { return window.toast(Toast::said("Already sent, so it can't be taken back."), cx) };
+                    let Some(input) = this.composers.get(&agent).map(|c| c.input.clone()) else { return };
                     let typed = input.read(cx).value();
                     let message = if typed.trim().is_empty() { taken.text } else { format!("{}\n\n{typed}", taken.text) };
                     this.fill_box(&agent, &input, &message, window, cx);

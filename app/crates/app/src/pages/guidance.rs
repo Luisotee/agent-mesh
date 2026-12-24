@@ -120,7 +120,8 @@ impl Editor {
                 match answer {
                     Ok(_) => {
                         this.turn += 1;
-                        (this.saved.value, this.newer) = (Some(body), false);
+                        this.newer = false;
+                        this.saved.answered(body, cx);
                     }
                     Err(e) => window.toast(kit::failed(&e.message), cx),
                 }

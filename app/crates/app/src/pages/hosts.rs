@@ -184,7 +184,7 @@ impl View {
                     return;
                 }
                 match answer {
-                    Ok(status) => (this.tailnet.value, this.tailnet.error) = (Some(status), String::new()),
+                    Ok(status) => this.tailnet.answered(status, cx),
                     Err(e) if e.code == Code::Unimplemented => this.no_tailnet = true,
                     Err(e) => this.tailnet.error = e.message,
                 }

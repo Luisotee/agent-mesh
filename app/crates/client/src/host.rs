@@ -234,8 +234,9 @@ impl Host {
             let mut request = ApproveAgentRequest { agent: agent.id.clone(), ..Default::default() };
             // A paired host's worker takes its own host's pick.
             if agent.exec_tier.is_empty() && agent.exec_profile.is_empty() && agent.remote_id.is_empty() {
-                let choices = host.api().list_model_choices(ListModelChoicesRequest { agent: agent.id.clone(), ..Default::default() }).await?;
-                if let Some(pick) = choices.clis.into_iter().find(|c| c.kind == agent.kind).and_then(|c| c.default) {
+                // A host that can't say leaves the pick empty, and picks itself.
+                let choices = host.api().list_model_choices(ListModelChoicesRequest { agent: agent.id.clone(), ..Default::default() }).await;
+                if let Some(pick) = choices.ok().and_then(|c| c.clis.into_iter().find(|c| c.kind == agent.kind)?.default) {
                     if pick.tier.is_empty() {
                         (request.model, request.effort) = (pick.model, pick.effort);
                     } else {
