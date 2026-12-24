@@ -66,15 +66,8 @@ type changes struct {
 	// Where to diff (the worktree, or the repo when that is gone), and what: the base, and then the branch when it is not on disk.
 	dir    string
 	target []string
-	onDisk bool
-}
-
-// workTree is git's option for the worktree on disk: without it the repo's core.worktree, the agent's to write, may name another folder.
-func (ch *changes) workTree() []string {
-	if !ch.onDisk {
-		return nil
-	}
-	return []string{"--work-tree=" + ch.dir}
+	// git's options before the command (pinWorktree); none in the repo.
+	pin []string
 }
 
 // ignoreSubmoduleWork is git's option to compare a submodule by its commit alone.
@@ -109,16 +102,23 @@ func readChanges(ctx context.Context, a *v1.Agent, shallow bool) *changes {
 	if base == "" {
 		base = defaultBaseRO(ctx, a.Repo)
 	}
+	var pin []string
+	if onDisk {
+		var err error
+		if pin, err = pinWorktree(ctx, a.Repo, dir); err != nil {
+			return unreadable("its worktree can't be read: " + clip(wirePath(firstLine(err.Error())), 300))
+		}
+	}
 	// What git can't read is not "nothing": a count that fails makes the answer unavailable, so nothing is archived on a guess.
 	var err1, err2 error
-	out.Commits, err1 = countCommits(ctx, dir, base+".."+tip)
-	out.Unpushed, err2 = countCommits(ctx, dir, tip, "--not", base, "--remotes")
+	out.Commits, err1 = countCommits(ctx, dir, pin, base+".."+tip)
+	out.Unpushed, err2 = countCommits(ctx, dir, pin, tip, "--not", base, "--remotes")
 	if err1 != nil || err2 != nil {
 		return unreadable("git could not count its commits (is its base commit gone?)")
 	}
 	out.Available = true
 	files := map[string]*v1.ChangedFile{}
-	ch.files, ch.dir, ch.onDisk = files, dir, onDisk
+	ch.files, ch.dir, ch.pin = files, dir, pin
 	// Against the commit the branch started at: what the branch changed, and what is uncommitted on top of it.
 	diffTarget := []string{base}
 	if !onDisk {
@@ -128,15 +128,17 @@ func readChanges(ctx context.Context, a *v1.Agent, shallow bool) *changes {
 	var inside []string
 	if shallow {
 		inside = []string{ignoreSubmoduleWork}
+		// As trackedDiff compares: what counts as text decides what a large file was renamed from.
+		pin = append(pin[:len(pin):len(pin)], bigFiles...)
 	}
 	diffTarget = append(diffTarget[:len(diffTarget):len(diffTarget)], "--")
-	if raw, _, _, err := gitRORaw(ctx, dir, slices.Concat(ch.workTree(), []string{"diff", "--numstat", "-z", "-M"}, inside, diffTarget)...); err == nil {
+	if raw, _, _, err := gitRORaw(ctx, dir, slices.Concat(pin, []string{"diff", "--numstat", "-z", "-M"}, inside, diffTarget)...); err == nil {
 		for _, f := range parseNumstat(string(raw)) {
 			files[f.Path] = f
 		}
 	}
 	nameStatus := func(renames string) ([]byte, error) {
-		raw, _, _, err := gitRORaw(ctx, dir, slices.Concat(ch.workTree(), []string{"diff", "--name-status", "-z", renames}, inside, diffTarget)...)
+		raw, _, _, err := gitRORaw(ctx, dir, slices.Concat(pin, []string{"diff", "--name-status", "-z", renames}, inside, diffTarget)...)
 		return raw, err
 	}
 	raw, err := nameStatus("-M")
@@ -154,7 +156,7 @@ func readChanges(ctx context.Context, a *v1.Agent, shallow bool) *changes {
 		}
 	}
 	if onDisk {
-		raw, _, _, err := gitRORaw(ctx, dir, slices.Concat(ch.workTree(), []string{"status", "--porcelain=v1", "-z", "--untracked-files=all"}, inside)...)
+		raw, _, _, err := gitRORaw(ctx, dir, slices.Concat(pin, []string{"status", "--porcelain=v1", "-z", "--untracked-files=all"}, inside)...)
 		if err != nil {
 			return unreadable("git could not read its worktree's status")
 		}
@@ -178,8 +180,8 @@ func readChanges(ctx context.Context, a *v1.Agent, shallow bool) *changes {
 	return ch
 }
 
-func countCommits(ctx context.Context, dir string, args ...string) (int32, error) {
-	s, err := gitRO(ctx, dir, append([]string{"rev-list", "--count"}, args...)...)
+func countCommits(ctx context.Context, dir string, pin []string, args ...string) (int32, error) {
+	s, err := gitRO(ctx, dir, slices.Concat(pin, []string{"rev-list", "--count"}, args)...)
 	if err != nil {
 		return 0, err
 	}

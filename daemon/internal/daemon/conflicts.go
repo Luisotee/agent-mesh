@@ -5,12 +5,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 
 	"connectrpc.com/connect"
@@ -226,16 +228,74 @@ func isDir(p string) bool {
 	return err == nil && st.IsDir()
 }
 
-// gitROEnv is meshd's environment for a git command that only reads a repo. It takes no index.lock of a worker's, and fetches
+// gitROInherited is what a git command that only reads gets of meshd's environment. A clean filter of the repo still runs, and
+// a worker may write one, so this is a list of what git and git-lfs need, with no login or token on it.
+var gitROInherited = slices.Concat([]string{"HOME", "PATH", "USER", "LOGNAME", "SHELL", "LANG", "LC_ALL", "LC_CTYPE", "LC_MESSAGES", "TZ",
+	"TMPDIR", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_RUNTIME_DIR",
+	"GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM", "GIT_EXEC_PATH"}, platformEnv)
+
+// gitROEnv is the environment of a git command that only reads a repo. It takes no index.lock of a worker's, and fetches
 // nothing: in a partial clone git would get a missing object from the remote, by the program and transport the repo's config
-// names. A clean filter of the repo still runs, so what logs in to a model provider or over ssh is left out.
+// names.
 func gitROEnv() []string {
-	withheld := slices.Concat(providerEnv, opencodeInheritedEnv, []string{"SSH_AUTH_SOCK"})
-	out := slices.DeleteFunc(os.Environ(), func(kv string) bool {
-		k, _, _ := strings.Cut(kv, "=")
-		return slices.Contains(withheld, k)
-	})
+	var out []string
+	for _, k := range gitROInherited {
+		if v, ok := os.LookupEnv(k); ok {
+			out = append(out, k+"="+v)
+		}
+	}
 	return append(out, "GIT_OPTIONAL_LOCKS=0", "GIT_NO_LAZY_FETCH=1", "GIT_ALLOW_PROTOCOL=", "GIT_TERMINAL_PROMPT=0")
+}
+
+// pinWorktree is git's options that hold it to a worktree of repo, whatever the files an agent may write there say: core.worktree
+// may name another folder, and the worktree's `.git` file a git dir of the agent's making, whose config has git run a program
+// that hands back any file of the host as one of the worktree's. The repo's own config counts, git-lfs's filter in it included.
+func pinWorktree(ctx context.Context, repo, worktree string) ([]string, error) {
+	tree := "--work-tree=" + worktree
+	if sameDir(repo, worktree) {
+		return []string{tree}, nil // the repo's main checkout
+	}
+	common, err := gitRO(ctx, repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	if err != nil {
+		return nil, err
+	}
+	foreign := errors.New("the worktree's .git file does not lead to the project's repository")
+	link, ok := strings.CutPrefix(smallFile(filepath.Join(worktree, ".git")), "gitdir: ")
+	if !ok {
+		return nil, foreign
+	}
+	gitDir, err := filepath.EvalSymlinks(under(worktree, link))
+	if err != nil || !sameDir(filepath.Dir(gitDir), filepath.Join(common, "worktrees")) ||
+		!sameDir(under(gitDir, smallFile(filepath.Join(gitDir, "commondir"))), common) {
+		return nil, foreign
+	}
+	return []string{"--git-dir=" + gitDir, tree}, nil
+}
+
+// smallFile is the text of one of git's one-line files without its line end, "" when it is no such file.
+func smallFile(path string) string {
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0) // not waiting, were it a pipe
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	if st, err := f.Stat(); err != nil || !st.Mode().IsRegular() {
+		return ""
+	}
+	b, err := io.ReadAll(io.LimitReader(f, 8<<10))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimRight(string(b), "\r\n")
+}
+
+// under is a path git wrote in one of its files: absolute, or from dir.
+func under(dir, path string) string {
+	path = filepath.FromSlash(path)
+	if filepath.IsAbs(path) {
+		return path
+	}
+	return filepath.Join(dir, path)
 }
 
 // gitROCmd is a git command that only reads. Read-only mesh queries must not run a repo's fsmonitor or hooks: a worker's
@@ -456,8 +516,12 @@ func changedFiles(ctx context.Context, anc *ancestry, wt conflictBranch, target 
 		}
 	}
 	if isDir(wt.worktree) {
-		statusOut, _, sCode, sErr := gitRORaw(ctx, wt.worktree, "status", "--porcelain=v2", "-z", "--untracked-files=all")
-		if sCode == 0 && sErr == nil {
+		pin, sErr := pinWorktree(ctx, anc.repo, wt.worktree)
+		var statusOut []byte
+		if sErr == nil {
+			statusOut, _, _, sErr = gitRORaw(ctx, wt.worktree, append(pin, "status", "--porcelain=v2", "-z", "--untracked-files=all")...)
+		}
+		if sErr == nil {
 			fields := bytes.Split(statusOut, []byte{0})
 			for i := 0; i < len(fields); i++ {
 				field := string(fields[i])

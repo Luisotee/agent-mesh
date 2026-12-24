@@ -9,6 +9,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -29,6 +31,9 @@ const (
 	// binaryLook is how far git itself looks for a NUL byte to call a file binary.
 	binaryLook = 8000
 )
+
+// bigFiles is git's option not to compare a file larger than maxCompared as text.
+var bigFiles = []string{"-c", "core.bigFileThreshold=" + strconv.Itoa(maxCompared)}
 
 // GetAgentFileDiff is the diff of one file of an agent's work. The path is only ever compared with the ones git listed for
 // GetAgentChanges, and git's own spelling is used from there on: a path of the caller's opens nothing.
@@ -111,10 +116,9 @@ func (ch *changes) find(asked string) (string, bool) {
 func (ch *changes) trackedDiff(ctx context.Context, path string) ([]byte, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	args := append(ch.workTree(), "--literal-pathspecs", "-c", fmt.Sprintf("core.bigFileThreshold=%d", maxCompared), "-c", "core.quotePath=false",
-		"-c", "diff.suppressBlankEmpty=false",
+	args := slices.Concat(ch.pin, bigFiles, []string{"--literal-pathspecs", "-c", "core.quotePath=false", "-c", "diff.suppressBlankEmpty=false",
 		"diff", "--patch", "--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/",
-		"--unified=3", "--inter-hunk-context=0", "--submodule=short", ignoreSubmoduleWork, "-O/dev/null", "-M")
+		"--unified=3", "--inter-hunk-context=0", "--submodule=short", ignoreSubmoduleWork, "-O/dev/null", "-M"})
 	paths := []string{path}
 	// A path names what is under it too, when a file took a folder's place or the other way round: the two sides differ by this.
 	switch ch.files[path].Status {
