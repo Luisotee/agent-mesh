@@ -85,6 +85,7 @@ pub fn mark_of(source: &str) -> &'static str {
         "Claude" => "claude",
         "Antigravity" => "gemini",
         "Copilot" => "copilot",
+        "Codex" => "codex",
         "Grok" => "xai",
         "Local" => "local",
         s if s.starts_with("OpenCode") => "opencode",

@@ -44,15 +44,15 @@ fn line(parts: &[&str]) -> String {
 }
 
 /// An open pull request, else (only when it works on nothing new) the merged one; a closed one is not on the road.
-fn pr_of(a: &OverviewAgent) -> Option<&PullRequest> {
-    let at_rest = matches!(a.stage(), AgentStage::Unspecified | AgentStage::Done);
+fn pr_of(a: &OverviewAgent, rests: bool) -> Option<&PullRequest> {
+    let at_rest = rests && matches!(a.stage(), AgentStage::Unspecified | AgentStage::Done);
     a.pull_requests.iter().find(|p| p.state == "open" || p.state == "unknown").or_else(|| a.pull_requests.iter().find(|p| p.state == "merged").filter(|_| at_rest))
 }
 
-/// `said` is the word the lists have for the agent, so that one state reads as one word everywhere.
-fn task(a: &OverviewAgent, said: Option<&str>, repo: &str) -> Task {
+/// `said` is the word the lists have for the agent, so that one state reads as one word everywhere; `rests` is theirs too.
+fn task(a: &OverviewAgent, said: Option<&str>, rests: bool, repo: &str) -> Task {
     let stage = a.stage();
-    let pr = pr_of(a);
+    let pr = pr_of(a, rests);
     let number = pr.map_or(0, |p| p.number);
     let mut out = Task {
         agent_id: a.agent_id.clone(),
@@ -79,7 +79,7 @@ fn task(a: &OverviewAgent, said: Option<&str>, repo: &str) -> Task {
     }
     // No pull request: a worker that reported has done its job; an idle one waits for a task.
     if pr.is_none() && matches!(stage, AgentStage::Done | AgentStage::Unspecified) {
-        if stage == AgentStage::Done || !a.report.is_empty() {
+        if rests && (stage == AgentStage::Done || !a.report.is_empty()) {
             (out.word, out.doing, out.over, out.rank) = ("Finished".into(), line(&[&a.report, &a.stage_detail, &a.about]), true, 4);
         } else {
             out.word = said.map_or_else(|| if a.state() == AgentState::Starting { "Starting".into() } else { "Idle".into() }, str::to_owned);
@@ -205,10 +205,11 @@ pub fn tasks(o: &RunOverview, s: &HostState, repo: &str) -> Vec<Task> {
             continue;
         }
         let said = s.agents.get(&a.agent_id).map(|agent| words::doing(s, agent));
+        let rests = s.lists.agents.get(&a.agent_id).is_none_or(|v| v.rests);
         let repo = own(&a.agent_id);
         let mut t = match prompt {
-            Some(_) => task(&OverviewAgent { stage: AgentStage::NeedsYou as i32, ..a.clone() }, said.as_deref(), repo),
-            None => task(a, said.as_deref(), repo),
+            Some(_) => task(&OverviewAgent { stage: AgentStage::NeedsYou as i32, ..a.clone() }, said.as_deref(), rests, repo),
+            None => task(a, said.as_deref(), rests, repo),
         };
         // One whose process has ended is history, whatever way it ended, unless it waits on the user.
         if let Some(agent) = s.agents.get(&a.agent_id).filter(|g| !is_alive(g) && g.pending_reopen.is_none() && !t.needs) {
@@ -229,7 +230,8 @@ pub fn tasks(o: &RunOverview, s: &HostState, repo: &str) -> Vec<Task> {
     // A merged pull request of a worker the overview no longer lists is a task that is over, too.
     for p in &o.done_prs {
         let Some(pr) = p.pull_request.as_ref().filter(|pr| pr.state == "merged") else { continue };
-        if out.iter().any(|t| t.agent_id == pr.agent_id) {
+        // Nor of one that is about to be brought back: it isn't over.
+        if out.iter().any(|t| t.agent_id == pr.agent_id) || s.agents.get(&pr.agent_id).is_some_and(|a| a.pending_reopen.is_some()) {
             continue;
         }
         out.push(Task {

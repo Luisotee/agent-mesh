@@ -831,6 +831,78 @@ java.lang.String defaultValue) {
     bitField0_ = (bitField0_ & ~0x00000008);
   }
 
+  public static final int LAST_CLIENT_SUBMIT_FIELD_NUMBER = 19;
+  private com.google.protobuf.Timestamp lastClientSubmit_;
+  /**
+   * <pre>
+   * When such a client last submitted a line it had typed or pasted: an Enter with text of its own before it. The
+   * daemon's own writes don't count, nor an Enter that answers a dialog.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp last_client_submit = 19 [json_name = "lastClientSubmit"];</code>
+   */
+  @java.lang.Override
+  public boolean hasLastClientSubmit() {
+    return ((bitField0_ & 0x00000010) != 0);
+  }
+  /**
+   * <pre>
+   * When such a client last submitted a line it had typed or pasted: an Enter with text of its own before it. The
+   * daemon's own writes don't count, nor an Enter that answers a dialog.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp last_client_submit = 19 [json_name = "lastClientSubmit"];</code>
+   */
+  @java.lang.Override
+  public com.google.protobuf.Timestamp getLastClientSubmit() {
+    return lastClientSubmit_ == null ? com.google.protobuf.Timestamp.getDefaultInstance() : lastClientSubmit_;
+  }
+  /**
+   * <pre>
+   * When such a client last submitted a line it had typed or pasted: an Enter with text of its own before it. The
+   * daemon's own writes don't count, nor an Enter that answers a dialog.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp last_client_submit = 19 [json_name = "lastClientSubmit"];</code>
+   */
+  private void setLastClientSubmit(com.google.protobuf.Timestamp value) {
+    java.util.Objects.requireNonNull(value);
+    lastClientSubmit_ = value;
+    bitField0_ |= 0x00000010;
+  }
+  /**
+   * <pre>
+   * When such a client last submitted a line it had typed or pasted: an Enter with text of its own before it. The
+   * daemon's own writes don't count, nor an Enter that answers a dialog.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp last_client_submit = 19 [json_name = "lastClientSubmit"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeLastClientSubmit(com.google.protobuf.Timestamp value) {
+    java.util.Objects.requireNonNull(value);
+    if (lastClientSubmit_ != null &&
+        lastClientSubmit_ != com.google.protobuf.Timestamp.getDefaultInstance()) {
+      lastClientSubmit_ =
+        com.google.protobuf.Timestamp.newBuilder(lastClientSubmit_).mergeFrom(value).buildPartial();
+    } else {
+      lastClientSubmit_ = value;
+    }
+    bitField0_ |= 0x00000010;
+  }
+  /**
+   * <pre>
+   * When such a client last submitted a line it had typed or pasted: an Enter with text of its own before it. The
+   * daemon's own writes don't count, nor an Enter that answers a dialog.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp last_client_submit = 19 [json_name = "lastClientSubmit"];</code>
+   */
+  private void clearLastClientSubmit() {
+    lastClientSubmit_ = null;
+    bitField0_ = (bitField0_ & ~0x00000010);
+  }
+
   public static dev.agentmesh.gen.agentmesh.term.v1.Terminal parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1777,6 +1849,83 @@ java.lang.String defaultValue) {
       return this;
     }
 
+    /**
+     * <pre>
+     * When such a client last submitted a line it had typed or pasted: an Enter with text of its own before it. The
+     * daemon's own writes don't count, nor an Enter that answers a dialog.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp last_client_submit = 19 [json_name = "lastClientSubmit"];</code>
+     */
+    @java.lang.Override
+    public boolean hasLastClientSubmit() {
+      return instance.hasLastClientSubmit();
+    }
+    /**
+     * <pre>
+     * When such a client last submitted a line it had typed or pasted: an Enter with text of its own before it. The
+     * daemon's own writes don't count, nor an Enter that answers a dialog.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp last_client_submit = 19 [json_name = "lastClientSubmit"];</code>
+     */
+    @java.lang.Override
+    public com.google.protobuf.Timestamp getLastClientSubmit() {
+      return instance.getLastClientSubmit();
+    }
+    /**
+     * <pre>
+     * When such a client last submitted a line it had typed or pasted: an Enter with text of its own before it. The
+     * daemon's own writes don't count, nor an Enter that answers a dialog.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp last_client_submit = 19 [json_name = "lastClientSubmit"];</code>
+     */
+    public Builder setLastClientSubmit(com.google.protobuf.Timestamp value) {
+      copyOnWrite();
+      instance.setLastClientSubmit(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * When such a client last submitted a line it had typed or pasted: an Enter with text of its own before it. The
+     * daemon's own writes don't count, nor an Enter that answers a dialog.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp last_client_submit = 19 [json_name = "lastClientSubmit"];</code>
+     */
+    public Builder setLastClientSubmit(
+        com.google.protobuf.Timestamp.Builder builderForValue) {
+      copyOnWrite();
+      instance.setLastClientSubmit(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * When such a client last submitted a line it had typed or pasted: an Enter with text of its own before it. The
+     * daemon's own writes don't count, nor an Enter that answers a dialog.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp last_client_submit = 19 [json_name = "lastClientSubmit"];</code>
+     */
+    public Builder mergeLastClientSubmit(com.google.protobuf.Timestamp value) {
+      copyOnWrite();
+      instance.mergeLastClientSubmit(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * When such a client last submitted a line it had typed or pasted: an Enter with text of its own before it. The
+     * daemon's own writes don't count, nor an Enter that answers a dialog.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp last_client_submit = 19 [json_name = "lastClientSubmit"];</code>
+     */
+    public Builder clearLastClientSubmit() {  copyOnWrite();
+      instance.clearLastClientSubmit();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.term.v1.Terminal)
   }
   @java.lang.Override
@@ -1813,12 +1962,13 @@ java.lang.String defaultValue) {
             LabelsDefaultEntryHolder.defaultEntry,
             "inputClients_",
             "lastClientInput_",
+            "lastClientSubmit_",
           };
           java.lang.String info =
-              "\u0000\u0012\u0000\u0001\u0001\u0012\u0012\u0001\u0001\u0000\u0001\u0208\u0002\u021a" +
+              "\u0000\u0013\u0000\u0001\u0001\u0013\u0013\u0001\u0001\u0000\u0001\u0208\u0002\u021a" +
               "\u0003\u0208\u0004\u0002\u0005\u0003\u0006\u0003\u0007\u0003\b\u000b\t\u000b\n\u0007" +
               "\u000b\u0004\f\u0004\r\u1009\u0000\u000e\u1009\u0001\u000f\u1009\u0002\u00102\u0011" +
-              "\u000b\u0012\u1009\u0003";
+              "\u000b\u0012\u1009\u0003\u0013\u1009\u0004";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

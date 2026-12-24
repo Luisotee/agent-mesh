@@ -532,6 +532,7 @@ func (d *Daemon) beginReset(ctx context.Context, a *v1.Agent, pr *v1.RootReset) 
 	if err != nil {
 		return true, err
 	}
+	d.lastRefusal(ctx, a) // a person's in the conversation it leaves is kept
 	mode := "clear"
 	switch {
 	case pr.Compact:

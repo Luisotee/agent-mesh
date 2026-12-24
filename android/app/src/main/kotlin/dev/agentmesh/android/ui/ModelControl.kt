@@ -67,7 +67,7 @@ import dev.agentmesh.android.derive.modelName
 import dev.agentmesh.android.derive.pendingText
 import dev.agentmesh.android.derive.rowHint
 import dev.agentmesh.android.derive.shortName
-import dev.agentmesh.android.derive.vendorOfModel
+import dev.agentmesh.android.derive.modelVendor
 import dev.agentmesh.gen.agentmesh.v1.Account
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.CliModels
@@ -353,7 +353,7 @@ private fun LazyListScope.modelRows(c: CliModels, kind: String, model: String, a
     }
     val pools = c.modelsList.map { it.pool }.distinct()
     fun rows(ms: List<ModelChoice>) = items(ms, key = { "${c.kind}/${it.id}" }) { m ->
-        ChoiceRow(choiceLabel(m.id), rowHint(c, m), vendorOfModel(m.id).takeIf { it != Vendor.Other }, checked = m.id == current, enabled = enabled && m.whyNot.isEmpty(), tag = "model-${m.id}", kind = c.kind) { onModel(c.kind, m.id) }
+        ChoiceRow(choiceLabel(m.id), rowHint(c, m), modelVendor(c.kind, m.id), checked = m.id == current, enabled = enabled && m.whyNot.isEmpty(), tag = "model-${m.id}", kind = c.kind) { onModel(c.kind, m.id) }
     }
     if (pools.size > 1) pools.forEach { p ->
         item("h-${c.kind}-$p") { GroupLabel(p.ifEmpty { cliName(c.kind) }) }

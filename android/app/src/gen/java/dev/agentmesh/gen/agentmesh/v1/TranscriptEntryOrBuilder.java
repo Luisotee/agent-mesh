@@ -180,4 +180,26 @@ public interface TranscriptEntryOrBuilder extends
    * <code>repeated .agentmesh.v1.PromptQuestion questions = 11 [json_name = "questions"];</code>
    */
   int getQuestionsCount();
+
+  /**
+   * <pre>
+   * For a tool result the CLI marks as a refused call, its own word for why: Claude Code's `cancelled` (a prompt cut the
+   * call before it ran), `user-rejected`, `permission-rule` and others. Empty when the CLI says nothing.
+   * </pre>
+   *
+   * <code>string denied = 12 [json_name = "denied"];</code>
+   * @return The denied.
+   */
+  java.lang.String getDenied();
+  /**
+   * <pre>
+   * For a tool result the CLI marks as a refused call, its own word for why: Claude Code's `cancelled` (a prompt cut the
+   * call before it ran), `user-rejected`, `permission-rule` and others. Empty when the CLI says nothing.
+   * </pre>
+   *
+   * <code>string denied = 12 [json_name = "denied"];</code>
+   * @return The bytes for denied.
+   */
+  com.google.protobuf.ByteString
+      getDeniedBytes();
 }

@@ -106,6 +106,7 @@ func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.Rewind
 	if a.Kind == claude.Kind && a.Worktree == "" {
 		return nil, failedPrecondition("%s has no conversation the daemon knows of to rewind", a.Name)
 	}
+	d.lastRefusal(ctx, a) // a person's in the part it leaves is kept
 	out := &v1.RewindAgentResponse{}
 	// The copy cut in a transaction that then fails (a revive refused at the host's cap) is removed again.
 	var cutFrom, cutID, cutKind, cutOld string

@@ -103,4 +103,24 @@ public interface SendMessageResponseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getAboutNoteBytes();
+
+  /**
+   * <pre>
+   * For a question or wait to your parent: what the daemon knows of a person at you (`Message.person_record`).
+   * </pre>
+   *
+   * <code>string person_record = 6 [json_name = "personRecord"];</code>
+   * @return The personRecord.
+   */
+  java.lang.String getPersonRecord();
+  /**
+   * <pre>
+   * For a question or wait to your parent: what the daemon knows of a person at you (`Message.person_record`).
+   * </pre>
+   *
+   * <code>string person_record = 6 [json_name = "personRecord"];</code>
+   * @return The bytes for personRecord.
+   */
+  com.google.protobuf.ByteString
+      getPersonRecordBytes();
 }

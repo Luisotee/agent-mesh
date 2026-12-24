@@ -23,6 +23,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.term.v1.Terminal.input_clients":        "Attached clients that may type and are ready: while there are any, nothing else types into it.",
 	"agentmesh.term.v1.Terminal.labels":               "Set by the daemon at creation (its agent id, say), so terminals can be matched without the daemon's db.",
 	"agentmesh.term.v1.Terminal.last_client_input":    "When a client with input rights last sent input. The daemon's own writes don't count.",
+	"agentmesh.term.v1.Terminal.last_client_submit":   "When such a client last submitted a line it had typed or pasted: an Enter with text of its own before it. The daemon's own writes don't count, nor an Enter that answers a dialog.",
 	"agentmesh.term.v1.Terminal.pid_start_ticks":      "The process's start time in clock ticks since boot (/proc/<pid>/stat field 22): with the pid, its identity.",
 	"agentmesh.term.v1.WatchTerminalsResponse.output": "Output arrived; at most one mark per terminal per second.",
 }

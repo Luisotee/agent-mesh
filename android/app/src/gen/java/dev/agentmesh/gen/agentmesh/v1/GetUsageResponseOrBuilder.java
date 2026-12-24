@@ -427,4 +427,33 @@ public interface GetUsageResponseOrBuilder extends
    * <code>repeated .agentmesh.v1.OneShotUsage one_shot = 21 [json_name = "oneShot"];</code>
    */
   int getOneShotCount();
+
+  /**
+   * <pre>
+   * Why a meter in this answer has no figure for its five-hour, weekly or monthly window, of every account. Empty from a
+   * host that predates the field: a client then can't say why.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.UsageGap gaps = 22 [json_name = "gaps"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.UsageGap> 
+      getGapsList();
+  /**
+   * <pre>
+   * Why a meter in this answer has no figure for its five-hour, weekly or monthly window, of every account. Empty from a
+   * host that predates the field: a client then can't say why.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.UsageGap gaps = 22 [json_name = "gaps"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.UsageGap getGaps(int index);
+  /**
+   * <pre>
+   * Why a meter in this answer has no figure for its five-hour, weekly or monthly window, of every account. Empty from a
+   * host that predates the field: a client then can't say why.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.UsageGap gaps = 22 [json_name = "gaps"];</code>
+   */
+  int getGapsCount();
 }

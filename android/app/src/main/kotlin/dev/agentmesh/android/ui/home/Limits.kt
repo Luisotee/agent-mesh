@@ -167,6 +167,7 @@ fun LimitsBody(model: HomeModel, limits: Limits) {
                                 Text("${Math.round(l.used)}%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = if (l.tone == QuotaTone.Ok) MaterialTheme.colorScheme.onSurface else color)
                             }
                         }
+                        if (s.gaps.isNotEmpty()) Text(s.gaps, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

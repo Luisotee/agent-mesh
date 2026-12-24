@@ -18,6 +18,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
@@ -167,6 +168,8 @@ type localRuntime struct {
 	diskMu     sync.Mutex // orders the writes of local-served.json (saveLocalServed)
 	// userConfigSig is the providers last written into the user's OpenCode configs (opencodeuser.go).
 	userConfigSig string
+	// userConfigTold is set once a failed look for the Windows config was logged.
+	userConfigTold atomic.Bool
 	// bound is the engine each agent's last launch on a local model reached, loopback or LAN, by agent id
 	// (bindLocalAgent; kept in local-bound.json across a restart, read at the first sync).
 	bound map[string]localBinding

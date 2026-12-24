@@ -628,9 +628,13 @@ func (d *Daemon) lostAfterRestartTell(ctx context.Context, id string, why error,
 	}
 	d.ringMsg(ring)
 	if tellUser != nil && d.push != nil {
-		d.push.announce(ctx, &v1.Event{RunId: tellUser.RunId, AgentId: tellUser.Id}, &notice.Notice{Kind: notice.Failed,
+		n := &notice.Notice{Kind: notice.Failed,
 			Title: say.Say("{agent} was lost and could not be resumed", tellUser.Name), Body: notice.Brief(reason), AgentID: tellUser.Id,
-			Tab: notice.TabTerminal, ForUser: true, Tag: tellUser.Id})
+			Tab: notice.TabTerminal, ForUser: true, Tag: tellUser.Id}
+		if tellUser.Role == v1.AgentRole_AGENT_ROLE_ROOT {
+			n.NewsOn = tellUser.RunId
+		}
+		d.push.announce(ctx, &v1.Event{RunId: tellUser.RunId, AgentId: tellUser.Id}, n)
 	}
 	return member
 }

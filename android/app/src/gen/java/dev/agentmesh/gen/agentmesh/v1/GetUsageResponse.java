@@ -28,6 +28,7 @@ public  final class GetUsageResponse extends
     accounts_ = emptyProtobufList();
     cliWindows_ = emptyProtobufList();
     oneShot_ = emptyProtobufList();
+    gaps_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int CLAUDE_FIELD_NUMBER = 1;
@@ -1918,6 +1919,155 @@ public  final class GetUsageResponse extends
   private void removeOneShot(int index) {
     ensureOneShotIsMutable();
     oneShot_.remove(index);
+  }
+
+  public static final int GAPS_FIELD_NUMBER = 22;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.UsageGap> gaps_;
+  /**
+   * <pre>
+   * Why a meter in this answer has no figure for its five-hour, weekly or monthly window, of every account. Empty from a
+   * host that predates the field: a client then can't say why.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.UsageGap gaps = 22 [json_name = "gaps"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.UsageGap> getGapsList() {
+    return gaps_;
+  }
+  /**
+   * <pre>
+   * Why a meter in this answer has no figure for its five-hour, weekly or monthly window, of every account. Empty from a
+   * host that predates the field: a client then can't say why.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.UsageGap gaps = 22 [json_name = "gaps"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.UsageGapOrBuilder> 
+      getGapsOrBuilderList() {
+    return gaps_;
+  }
+  /**
+   * <pre>
+   * Why a meter in this answer has no figure for its five-hour, weekly or monthly window, of every account. Empty from a
+   * host that predates the field: a client then can't say why.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.UsageGap gaps = 22 [json_name = "gaps"];</code>
+   */
+  @java.lang.Override
+  public int getGapsCount() {
+    return gaps_.size();
+  }
+  /**
+   * <pre>
+   * Why a meter in this answer has no figure for its five-hour, weekly or monthly window, of every account. Empty from a
+   * host that predates the field: a client then can't say why.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.UsageGap gaps = 22 [json_name = "gaps"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.UsageGap getGaps(int index) {
+    return gaps_.get(index);
+  }
+  /**
+   * <pre>
+   * Why a meter in this answer has no figure for its five-hour, weekly or monthly window, of every account. Empty from a
+   * host that predates the field: a client then can't say why.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.UsageGap gaps = 22 [json_name = "gaps"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.UsageGapOrBuilder getGapsOrBuilder(
+      int index) {
+    return gaps_.get(index);
+  }
+  private void ensureGapsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.UsageGap> tmp = gaps_;
+    if (!tmp.isModifiable()) {
+      gaps_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * Why a meter in this answer has no figure for its five-hour, weekly or monthly window, of every account. Empty from a
+   * host that predates the field: a client then can't say why.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.UsageGap gaps = 22 [json_name = "gaps"];</code>
+   */
+  private void setGaps(
+      int index, dev.agentmesh.gen.agentmesh.v1.UsageGap value) {
+    java.util.Objects.requireNonNull(value);
+    ensureGapsIsMutable();
+    gaps_.set(index, value);
+  }
+  /**
+   * <pre>
+   * Why a meter in this answer has no figure for its five-hour, weekly or monthly window, of every account. Empty from a
+   * host that predates the field: a client then can't say why.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.UsageGap gaps = 22 [json_name = "gaps"];</code>
+   */
+  private void addGaps(dev.agentmesh.gen.agentmesh.v1.UsageGap value) {
+    java.util.Objects.requireNonNull(value);
+    ensureGapsIsMutable();
+    gaps_.add(value);
+  }
+  /**
+   * <pre>
+   * Why a meter in this answer has no figure for its five-hour, weekly or monthly window, of every account. Empty from a
+   * host that predates the field: a client then can't say why.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.UsageGap gaps = 22 [json_name = "gaps"];</code>
+   */
+  private void addGaps(
+      int index, dev.agentmesh.gen.agentmesh.v1.UsageGap value) {
+    java.util.Objects.requireNonNull(value);
+    ensureGapsIsMutable();
+    gaps_.add(index, value);
+  }
+  /**
+   * <pre>
+   * Why a meter in this answer has no figure for its five-hour, weekly or monthly window, of every account. Empty from a
+   * host that predates the field: a client then can't say why.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.UsageGap gaps = 22 [json_name = "gaps"];</code>
+   */
+  private void addAllGaps(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.UsageGap> values) {
+    ensureGapsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, gaps_);
+  }
+  /**
+   * <pre>
+   * Why a meter in this answer has no figure for its five-hour, weekly or monthly window, of every account. Empty from a
+   * host that predates the field: a client then can't say why.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.UsageGap gaps = 22 [json_name = "gaps"];</code>
+   */
+  private void clearGaps() {
+    gaps_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * Why a meter in this answer has no figure for its five-hour, weekly or monthly window, of every account. Empty from a
+   * host that predates the field: a client then can't say why.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.UsageGap gaps = 22 [json_name = "gaps"];</code>
+   */
+  private void removeGaps(int index) {
+    ensureGapsIsMutable();
+    gaps_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.GetUsageResponse parseFrom(
@@ -4030,6 +4180,168 @@ public  final class GetUsageResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Why a meter in this answer has no figure for its five-hour, weekly or monthly window, of every account. Empty from a
+     * host that predates the field: a client then can't say why.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.UsageGap gaps = 22 [json_name = "gaps"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.UsageGap> getGapsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getGapsList());
+    }
+    /**
+     * <pre>
+     * Why a meter in this answer has no figure for its five-hour, weekly or monthly window, of every account. Empty from a
+     * host that predates the field: a client then can't say why.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.UsageGap gaps = 22 [json_name = "gaps"];</code>
+     */
+    @java.lang.Override
+    public int getGapsCount() {
+      return instance.getGapsCount();
+    }/**
+     * <pre>
+     * Why a meter in this answer has no figure for its five-hour, weekly or monthly window, of every account. Empty from a
+     * host that predates the field: a client then can't say why.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.UsageGap gaps = 22 [json_name = "gaps"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.UsageGap getGaps(int index) {
+      return instance.getGaps(index);
+    }
+    /**
+     * <pre>
+     * Why a meter in this answer has no figure for its five-hour, weekly or monthly window, of every account. Empty from a
+     * host that predates the field: a client then can't say why.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.UsageGap gaps = 22 [json_name = "gaps"];</code>
+     */
+    public Builder setGaps(
+        int index, dev.agentmesh.gen.agentmesh.v1.UsageGap value) {
+      copyOnWrite();
+      instance.setGaps(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Why a meter in this answer has no figure for its five-hour, weekly or monthly window, of every account. Empty from a
+     * host that predates the field: a client then can't say why.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.UsageGap gaps = 22 [json_name = "gaps"];</code>
+     */
+    public Builder setGaps(
+        int index, dev.agentmesh.gen.agentmesh.v1.UsageGap.Builder builderForValue) {
+      copyOnWrite();
+      instance.setGaps(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Why a meter in this answer has no figure for its five-hour, weekly or monthly window, of every account. Empty from a
+     * host that predates the field: a client then can't say why.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.UsageGap gaps = 22 [json_name = "gaps"];</code>
+     */
+    public Builder addGaps(dev.agentmesh.gen.agentmesh.v1.UsageGap value) {
+      copyOnWrite();
+      instance.addGaps(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Why a meter in this answer has no figure for its five-hour, weekly or monthly window, of every account. Empty from a
+     * host that predates the field: a client then can't say why.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.UsageGap gaps = 22 [json_name = "gaps"];</code>
+     */
+    public Builder addGaps(
+        int index, dev.agentmesh.gen.agentmesh.v1.UsageGap value) {
+      copyOnWrite();
+      instance.addGaps(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Why a meter in this answer has no figure for its five-hour, weekly or monthly window, of every account. Empty from a
+     * host that predates the field: a client then can't say why.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.UsageGap gaps = 22 [json_name = "gaps"];</code>
+     */
+    public Builder addGaps(
+        dev.agentmesh.gen.agentmesh.v1.UsageGap.Builder builderForValue) {
+      copyOnWrite();
+      instance.addGaps(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Why a meter in this answer has no figure for its five-hour, weekly or monthly window, of every account. Empty from a
+     * host that predates the field: a client then can't say why.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.UsageGap gaps = 22 [json_name = "gaps"];</code>
+     */
+    public Builder addGaps(
+        int index, dev.agentmesh.gen.agentmesh.v1.UsageGap.Builder builderForValue) {
+      copyOnWrite();
+      instance.addGaps(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Why a meter in this answer has no figure for its five-hour, weekly or monthly window, of every account. Empty from a
+     * host that predates the field: a client then can't say why.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.UsageGap gaps = 22 [json_name = "gaps"];</code>
+     */
+    public Builder addAllGaps(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.UsageGap> values) {
+      copyOnWrite();
+      instance.addAllGaps(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * Why a meter in this answer has no figure for its five-hour, weekly or monthly window, of every account. Empty from a
+     * host that predates the field: a client then can't say why.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.UsageGap gaps = 22 [json_name = "gaps"];</code>
+     */
+    public Builder clearGaps() {
+      copyOnWrite();
+      instance.clearGaps();
+      return this;
+    }
+    /**
+     * <pre>
+     * Why a meter in this answer has no figure for its five-hour, weekly or monthly window, of every account. Empty from a
+     * host that predates the field: a client then can't say why.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.UsageGap gaps = 22 [json_name = "gaps"];</code>
+     */
+    public Builder removeGaps(int index) {
+      copyOnWrite();
+      instance.removeGaps(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.GetUsageResponse)
   }
   @java.lang.Override
@@ -4077,12 +4389,14 @@ public  final class GetUsageResponse extends
             dev.agentmesh.gen.agentmesh.v1.CliUsageWindow.class,
             "oneShot_",
             dev.agentmesh.gen.agentmesh.v1.OneShotUsage.class,
+            "gaps_",
+            dev.agentmesh.gen.agentmesh.v1.UsageGap.class,
           };
           java.lang.String info =
-              "\u0000\u0015\u0000\u0001\u0001\u0015\u0015\u0000\u000b\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u0016\u0000\u0001\u0001\u0016\u0016\u0000\f\u0000\u0001\u1009\u0000\u0002" +
               "\u001b\u0003\u001b\u0004\u0004\u0005\u0004\u0006\u021a\u0007\u0004\b\u0004\t\u0004" +
               "\n\u0007\u000b\u0208\f\u001b\r\u021a\u000e\u001b\u000f\u001b\u0010\u1009\u0001\u0011" +
-              "\u0208\u0012\u001b\u0013\u001b\u0014\u001b\u0015\u001b";
+              "\u0208\u0012\u001b\u0013\u001b\u0014\u001b\u0015\u001b\u0016\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
