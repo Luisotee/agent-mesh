@@ -295,6 +295,24 @@ func (d *Daemon) deliver(ctx context.Context, agentID string) error {
 		d.tryBusyNoticeOpenCode(ctx, a, msgs, rg) // OpenCode learns of it in its running turn; other CLIs at their next tool hook (busynotice.go)
 		return nil
 	}
+	// An agent stopped on a refusal with no human input known is left stopped until a person speaks: daemon mail's
+	// doorbell does not ring it, for a ring would resume it (refusal.go), and its mail waits undelivered for the
+	// turn after. A message from a person's device is them speaking: it clears the mark and rings as any other's.
+	if a.Kind == claude.Kind {
+		if v, err := r.Meta(refusalAlertMeta + a.Id); err == nil && v != "" {
+			spoken := false
+			for _, m := range msgs {
+				if isUser(r, m.GetFrom()) {
+					spoken = true
+					break
+				}
+			}
+			if !spoken {
+				return nil
+			}
+			d.clearRefusalMark(ctx, a.Id)
+		}
+	}
 	_, err = d.ringAgent(ctx, a, msgs, rg, reading)
 	return err
 }

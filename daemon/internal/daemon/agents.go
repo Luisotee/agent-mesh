@@ -655,7 +655,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 	d.goBG(func() {
 		t := time.NewTicker(d.rt.cfg.SpoolEvery)
 		defer t.Stop()
-		var pruned, retired, readersArchived, limited, stuckChecked, accounted, reserved, contextTick, sampled, prChecked, prWatched, retitled time.Time
+		var pruned, retired, readersArchived, limited, stuckChecked, accounted, reserved, contextTick, refusalChecked, sampled, prChecked, prWatched, retitled time.Time
 		pruned = d.housekeepingStart(ctx)
 		accountEvery := d.rt.cfg.AccountEvery
 		if accountEvery == 0 {
@@ -665,7 +665,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 		if reserveEvery == 0 {
 			reserveEvery = reserveAlertEvery
 		}
-		var retiring, archivingReaders, limiting, stalling, alertRunning, pollingOpenCode, pollingCopilot, settlingDirs, dismissing, sampling, watchingPRs, retitling, leading atomic.Bool
+		var retiring, archivingReaders, limiting, stalling, alertRunning, pollingOpenCode, pollingCopilot, settlingDirs, dismissing, refusing, sampling, watchingPRs, retitling, leading atomic.Bool
 		sampled = d.now() // the first capacity pass is one interval after start, not at once
 		prWatched = sampled
 		retireEvery := d.rt.cfg.RetireEvery
@@ -698,6 +698,14 @@ func (d *Daemon) runBackground(ctx context.Context) {
 				d.goBG(func() {
 					defer dismissing.Store(false)
 					d.settleDismissedPrompts(ctx)
+				})
+			}
+			if now := d.now(); now.Sub(refusalChecked) >= refusalSweepEvery && refusing.CompareAndSwap(false, true) {
+				refusalChecked = now
+				// Off this loop: it reads screens and transcripts, and ending a refused turn takes the store's writer.
+				d.goBG(func() {
+					defer refusing.Store(false)
+					d.settleRefusedTurns(ctx)
 				})
 			}
 			d.retryDoorbells(ctx)

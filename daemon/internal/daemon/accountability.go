@@ -271,6 +271,11 @@ func (d *Daemon) reportOwed(r store.Reader, a *v1.Agent, now time.Time, nudgeAft
 	if d.courierCollecting(r, a) {
 		return owesNothing, time.Time{}, nil // the daemon collects its answer by script (webapp_collect.go)
 	}
+	// An agent stopped on a refusal with no human input known is left stopped until a person speaks: it is not
+	// nudged, and its doorbell is not rung (refusal.go). Its turn ended on the refusal, so it owes no report.
+	if v, err := r.Meta(refusalAlertMeta + a.Id); err == nil && v != "" {
+		return owesNothing, time.Time{}, nil
+	}
 	// An agent that asked for its own tools is idle on purpose until the daemon reopens it, for as long as a wait
 	// may last; any other pending reopen (a switch, an approval, a limit) is no reason to leave it unwatched.
 	if p := a.PendingReopen; p != nil && p.Why == toolsAddedWhy && now.Sub(p.RequestedAt.AsTime()) < waitMax {

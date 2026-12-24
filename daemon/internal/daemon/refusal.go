@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
@@ -36,6 +38,10 @@ const (
 	refusalRead  = 2 * time.Second
 	refusalPage  = 1 << 20
 	refusalPages = 4
+	// refusalSweepEvery is how often the sweep looks for a Claude agent an aborted turn left WORKING or UNKNOWN at
+	// its prompt with a refusal ending the turn (no Stop hook fired for it). Off the spool loop: it reads screens
+	// and transcripts.
+	refusalSweepEvery = 5 * time.Second
 )
 
 // refusalFound is the refusal at the end of an agent's last turn: its entry's id and when it was written.
@@ -44,34 +50,123 @@ type refusalFound struct {
 	at time.Time
 }
 
-// checkRefusal reads the end of a Claude agent's conversation when it goes idle. A refusal of a tool call there
-// with no sign of a person around it is told to its parent and the user, once per refusal. The agent is left
-// stopped: nothing here resumes, prompts or reassures it.
-func (d *Daemon) checkRefusal(ctx context.Context, a *v1.Agent) {
+// checkRefusal reads the end of a Claude agent's conversation when it goes idle, and from the sweep when an aborted
+// turn left it WORKING or UNKNOWN at its prompt. A refusal of a tool call there with no sign of a person around it
+// is told to its parent and the user, once per refusal. The agent is left stopped: nothing here resumes, prompts or
+// reassures it. It reports whether the last turn ends on a refusal, so the sweep can end that turn too.
+func (d *Daemon) checkRefusal(ctx context.Context, a *v1.Agent) (refusalFound, bool) {
 	if a == nil || a.Kind != claude.Kind || a.SessionId == "" || stopped(a) || isAdopted(a) {
-		return
+		return refusalFound{}, false
 	}
 	refusal, interrupted, ok := d.lastTurnRefusal(ctx, a)
 	if !ok {
-		return
+		return refusalFound{}, false
 	}
 	r := d.store.Read(ctx)
 	key := refusalAlertMeta + a.Id
 	v, err := r.Meta(key)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
-		return // unread: an alert is not sent on a guess
+		return refusal, true // unread: an alert is not sent on a guess
 	}
 	if v == refusal.id {
-		return // told already
+		return refusal, true // told already
 	}
 	if d.refusalSign(ctx, r, a, refusal.at, interrupted) {
-		return // a person is behind it
+		return refusal, true // a person is behind it
 	}
-	// Marked before it is told (the disk alert's rule): a failed send does not repeat, a restart in between is told once more at most.
-	if err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error { return tx.PutMeta(key, refusal.id) }); err != nil {
+	// Checked and set in one write, so two idle hook reports that land close together tell once, not twice: the
+	// second finds the mark set and stops. Marked before it is told (the disk alert's rule): a failed send does not
+	// repeat, a restart in between is told once more at most.
+	marked := false
+	if err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
+		v, err := tx.Meta(key)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return err
+		}
+		if v == refusal.id {
+			return nil // told between the read above and this write
+		}
+		if err := tx.PutMeta(key, refusal.id); err != nil {
+			return err
+		}
+		marked = true
+		return nil
+	}); err == nil && marked {
+		d.sendRefusalAlert(ctx, a, refusal)
+	}
+	return refusal, true
+}
+
+// settleRefusedTurns sweeps for a Claude agent an aborted turn left WORKING or UNKNOWN: the turn ended on a refusal
+// but fired no Stop hook, so the state was never moved and the next Stop would follow a newer prompt and skip it.
+// One at its prompt (an idle screen) with a refusal ending the turn is told about (checkRefusal) and its turn is
+// ended, as a dismissed prompt's is. It is otherwise left stopped: nothing here resumes it.
+func (d *Daemon) settleRefusedTurns(ctx context.Context) {
+	agents, err := d.store.Read(ctx).OpenAgentsWithTerminals()
+	if err != nil {
 		return
 	}
-	d.sendRefusalAlert(ctx, a, refusal)
+	for _, a := range agents {
+		if ctx.Err() != nil {
+			return
+		}
+		if a.Kind != claude.Kind || a.SessionId == "" || a.TerminalId == "" || a.RemoteId != "" || isAdopted(a) || stopped(a) {
+			continue
+		}
+		shown := d.view(a)
+		if shown.State != v1.AgentState_AGENT_STATE_WORKING && shown.State != v1.AgentState_AGENT_STATE_UNKNOWN {
+			continue
+		}
+		if !d.atIdleScreen(ctx, a) {
+			continue
+		}
+		if _, found := d.checkRefusal(ctx, a); found {
+			d.endRefusedTurn(ctx, a)
+		}
+	}
+}
+
+// endRefusedTurn ends the turn of an agent the sweep found stopped on a refusal: the aborted turn fired no Stop hook,
+// so it is still WORKING or UNKNOWN at its prompt. The turn is ended through the reducer as a dismissed prompt's is
+// (recordDismissedPrompt), but only while the agent is still the one the sweep looked at — still WORKING or UNKNOWN,
+// on the same LastActivity — so a new turn that started meanwhile is left alone. No doorbell follows: the agent stays
+// stopped until a person speaks (clearRefusalMark).
+func (d *Daemon) endRefusedTurn(ctx context.Context, want *v1.Agent) {
+	done := false
+	if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+		a, err := tx.GetAgent(want.Id)
+		if err != nil {
+			return err
+		}
+		if a.State != v1.AgentState_AGENT_STATE_WORKING && a.State != v1.AgentState_AGENT_STATE_UNKNOWN {
+			return nil // a hook or a prompt got there first: the turn is not ours to end
+		}
+		if !proto.Equal(a.LastActivity, want.LastActivity) {
+			return nil // a new turn started while the check ran
+		}
+		done = true
+		return d.applyEvents(tx, a, []*adapterv1.AgentEvent{{Time: timestamppb.New(tx.Now()),
+			Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{}}}})
+	}); err != nil {
+		d.log.Warn("ending a turn that stopped on a refusal", "agent", want.Name, "err", err)
+		return
+	}
+	if done {
+		d.endedPermissions(d.perms.endFor(want.Id, "", "", "")) // after the write: the apps drop the question
+	}
+}
+
+// clearRefusalMark drops an agent's refusal mark when a person speaks to it: the refusal-stopped agent is released,
+// and its later turns are nudged and doorbelled as any other's are. The mark is only dropped when one is set.
+func (d *Daemon) clearRefusalMark(ctx context.Context, agentID string) {
+	key := refusalAlertMeta + agentID
+	v, err := d.store.Read(ctx).Meta(key)
+	if err != nil || v == "" {
+		return // no mark to drop
+	}
+	if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error { return tx.PutMeta(key, "") }); err != nil {
+		d.log.Warn("clearing a refusal mark", "agent", agentID, "err", err)
+	}
 }
 
 // lastTurnRefusal reads the end of the agent's conversation and reports the refusal that ends its last turn: the
@@ -79,7 +174,9 @@ func (d *Daemon) checkRefusal(ctx context.Context, a *v1.Agent) {
 // refusal before one was in an older turn, and that turn ended its own way). interrupted is any interrupt marker
 // of the turn — a person's Esc, in the terminal or from an app: an interrupt cancels a running call, so its marker
 // can be written before the refusal the cancel left, and the whole turn is read for it, not only up to the
-// refusal. ok is false when the last turn holds no refusal.
+// refusal. ok is false when the last turn holds no refusal, or when the agent carried on past the refusal: an
+// assistant reply or a tool call written after it (the scan, newest first, reaches those before the refusal) shows
+// it went on — another call, a commit, a `done` — so it is not stopped on the refusal and is told nothing.
 func (d *Daemon) lastTurnRefusal(ctx context.Context, a *v1.Agent) (refusal refusalFound, interrupted, ok bool) {
 	ad, err := d.rt.adapters.Get(a.Kind)
 	if err != nil {
@@ -88,6 +185,7 @@ func (d *Daemon) lastTurnRefusal(ctx context.Context, a *v1.Agent) (refusal refu
 	rctx, cancel := context.WithTimeout(ctx, refusalRead)
 	defer cancel()
 	off := int64(-1)
+	carriedOn := false
 pages:
 	for page := 0; page < refusalPages; page++ {
 		res, err := ad.ReadTranscript(rctx, connect.NewRequest(&adapterv1.ReadTranscriptRequest{
@@ -101,6 +199,11 @@ pages:
 			switch e.Kind {
 			case v1.TranscriptKind_TRANSCRIPT_KIND_USER, v1.TranscriptKind_TRANSCRIPT_KIND_MESH:
 				break pages // the newest prompt or doorbell begins the last turn: a refusal before it is an older turn's
+			case v1.TranscriptKind_TRANSCRIPT_KIND_ASSISTANT, v1.TranscriptKind_TRANSCRIPT_KIND_TOOL_CALL:
+				// Reached before the refusal (the scan is newest first), so written after it: the agent carried on.
+				if refusal.id == "" {
+					carriedOn = true
+				}
 			case v1.TranscriptKind_TRANSCRIPT_KIND_EVENT:
 				if e.Text == claude.InterruptedTurnText || e.Text == claude.InterruptedToolText {
 					interrupted = true
@@ -115,6 +218,9 @@ pages:
 				}
 			}
 		}
+		if carriedOn {
+			break // the agent went on past the refusal: nothing to tell
+		}
 		if refusal.id != "" && interrupted {
 			break // both found: the turn's newest refusal and its interrupt marker
 		}
@@ -123,7 +229,7 @@ pages:
 		}
 		off = res.Msg.StartOffset
 	}
-	if refusal.id == "" {
+	if refusal.id == "" || carriedOn {
 		return refusalFound{}, false, false
 	}
 	return refusal, interrupted, true
@@ -141,8 +247,13 @@ func (d *Daemon) refusalSign(ctx context.Context, r store.Reader, a *v1.Agent, a
 	if a.TerminalId != "" && d.rt.term != nil {
 		tctx, cancel := context.WithTimeout(ctx, refusalRead)
 		defer cancel()
-		if t, err := d.terminalInfo(tctx, a.TerminalId); err == nil && t != nil && t.LastClientInput != nil &&
-			at.Sub(t.LastClientInput.AsTime()) <= refusalQuiet {
+		t, err := d.terminalInfo(tctx, a.TerminalId)
+		if err != nil {
+			// The terminal can't be read (the host timed out or is unreachable): whether a person pressed a key
+			// is unknown, and an alert is not sent on a guess — as an unread event's is not.
+			return true
+		}
+		if t != nil && t.LastClientInput != nil && at.Sub(t.LastClientInput.AsTime()) <= refusalQuiet {
 			return true // input at the refusal or within 10 s before it (or after it)
 		}
 	}

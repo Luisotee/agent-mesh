@@ -158,6 +158,12 @@ func (d *Daemon) PromptAgent(ctx context.Context, req *connect.Request[v1.Prompt
 	if isAdopted(a) {
 		return d.promptAdopted(ctx, a, text, req.Msg.Meta)
 	}
+	// A person speaking to an agent stopped on a refusal releases it: the mark goes, and from the next turn on it
+	// is nudged and doorbelled as any other's are (refusal.go). An agent's prompt does not release it: only a
+	// person's word does, as isUser counts it (a paired device, not the daemon's passes).
+	if isUser(d.store.Read(ctx), actor) {
+		d.clearRefusalMark(ctx, a.Id)
+	}
 	// Typed now only when nothing waits before it and the agent can take it; otherwise it joins the queue.
 	queued, err := d.store.Read(ctx).QueuedPrompts(a.Id)
 	if err != nil {
@@ -204,6 +210,12 @@ func (d *Daemon) PromptAgent(ctx context.Context, req *connect.Request[v1.Prompt
 	}
 	at := d.now()
 	if err := send(ctx, a, text); err != nil {
+		if errors.Is(err, errSteerNotSent) {
+			// The send-now surely did not go in (OpenCode's steer with no plugin ready or a refusal): the prompt
+			// waits like any other's, saying what it waits for, rather than going back to the caller and being
+			// lost (chat.go, sendSteerJoin).
+			return d.queuePrompt(ctx, actor, req.Msg.Meta, a, text, hold, heldText)
+		}
 		if connect.CodeOf(err) == connect.CodeFailedPrecondition {
 			return nil, err // a refusal the send already worded
 		}
@@ -334,15 +346,26 @@ func (d *Daemon) sendSteer(ctx context.Context, a *v1.Agent, text string) error 
 	}
 }
 
+// errSteerNotSent marks a send-now that surely did not go in: OpenCode's steer with no plugin ready or a refusal,
+// where the command was never taken. The caller queues the prompt rather than losing it. It is not
+// opencode.ErrControlUnanswered, which may have run and must not be sent a second time.
+var errSteerNotSent = errors.New("the send-now did not go in")
+
 // sendSteerJoin steers the prompt into a working OpenCode agent's turn through its plugin, with no interrupt
 // fallback: an agent's send-now never cuts the turn, so a channel that is not ready or refuses leaves the prompt to
 // the caller (which queues it) rather than interrupting. Nothing is typed, so the box and any draft are untouched.
+// A steer that may have run (ErrControlUnanswered) comes back Unavailable, so it is not sent twice; one that surely
+// did not go in comes back errSteerNotSent, and the caller queues it.
 func (d *Daemon) sendSteerJoin(ctx context.Context, a *v1.Agent, text string) error {
 	_, err := opencode.SendControl(ctx, d.agentEnv(a, ""), opencode.ControlCommand{Op: "steer", Text: text})
-	if err != nil {
-		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("steering %s: %w", a.Name, err))
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, opencode.ErrControlUnanswered):
+		return connect.NewError(connect.CodeUnavailable, fmt.Errorf("steering %s: %w", a.Name, err))
+	default:
+		return fmt.Errorf("%w: steering %s: %v", errSteerNotSent, a.Name, err)
 	}
-	return nil
 }
 
 // sendNowKeys are a CLI's send-now keys, each written on its own after the text; none for a CLI without them.
