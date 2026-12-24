@@ -1,6 +1,6 @@
 # Contributing
 
-agent-mesh is a Go daemon, a generated CLI, an Electron desktop app and an Android app in one repo. Each part's rules file (`daemon/CLAUDE.md`, `proto/CLAUDE.md`, `desktop/CLAUDE.md`, `android/CLAUDE.md`) has the details for working there.
+agent-mesh is a Go daemon, a generated CLI, an Electron desktop app and an Android app in one repo. Each part's rules file (`daemon/CLAUDE.md`, `proto/CLAUDE.md`, `web/CLAUDE.md`, `android/CLAUDE.md`) has the details for working there.
 
 ## Build and check
 
@@ -15,7 +15,7 @@ agent-mesh is a Go daemon, a generated CLI, an Electron desktop app and an Andro
 ./install.sh                   # build and install the daemon from the checkout (--uninstall reverses it)
 scripts/check.sh               # the checks of your branch: each touched part's check.sh, about a minute in total (--all: every part)
 daemon/scripts/check.sh        # buf lint/breaking, generated code current, gofmt, go build, go vet (no test files)
-desktop/scripts/check.sh       # locked install, generated code current, typecheck, build
+web/scripts/check.sh       # locked install, generated code current, typecheck, build
 android/scripts/check.sh       # generated code current, Kotlin compile
 uvx pytest -q tests            # install.sh, the plugin, the rules files, the release scripts (temp HOMEs, stubs)
 ```

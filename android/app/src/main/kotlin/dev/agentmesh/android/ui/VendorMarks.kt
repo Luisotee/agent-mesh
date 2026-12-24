@@ -3,7 +3,7 @@ package dev.agentmesh.android.ui
 /**
  * The vendor marks: the path of each 24x24 icon from simple-icons 16.38.1 (CC0 1.0,
  * https://github.com/simple-icons/simple-icons), except xAI and StepFun, from lobe-icons 6.20.0 (MIT,
- * https://github.com/lobehub/lobe-icons), the same strings as `desktop/src/vendor-marks.ts` (`VendorTest` fails when they
+ * https://github.com/lobehub/lobe-icons), the same strings as `web/src/vendor-marks.ts` (`VendorTest` fails when they
  * differ). Their trademarks stay their owners'. simple-icons has no OpenAI mark: `VendorIcon` draws a letter badge for it.
  * `local` (a model served on the user's own host) is the app's own drawing, a house.
  */

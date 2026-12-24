@@ -32,7 +32,7 @@ done
 '''
 
 # A pnpm that installs nothing and, for `build:web`, leaves a minimal dist-web/index.html (only when none is built):
-# release.sh runs desktop/scripts/build-web.sh, which needs pnpm on PATH and that file present.
+# release.sh runs web/scripts/build-web.sh, which needs pnpm on PATH and that file present.
 PNPM_STUB = r'''#!/bin/sh
 if [ "$1" = "build:web" ] && [ ! -f dist-web/index.html ]; then
   mkdir -p dist-web
@@ -59,13 +59,13 @@ def env_with_go(tmp: Path) -> dict:
 
 
 def run(tmp: Path, *args: str, env=None) -> subprocess.CompletedProcess:
-    fake_web = ROOT / "desktop" / "dist-web" / "index.html"
+    fake_web = ROOT / "web" / "dist-web" / "index.html"
     had_web = fake_web.exists()
     try:
         return subprocess.run([BASH, str(RELEASE), *args], capture_output=True, text=True,
                               env=env or env_with_go(tmp), timeout=120)
     finally:
-        # the pnpm stub's dist-web/index.html lands in the real tree (build-web.sh cds into desktop/);
+        # the pnpm stub's dist-web/index.html lands in the real tree (build-web.sh cds into web/);
         # remove only what the stub created, so a real web build is never touched
         if not had_web and fake_web.exists():
             fake_web.unlink()

@@ -16,7 +16,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 )
 
-// The web client: the desktop app's page built for a browser (`desktop/dist-web`), served from a directory beside the
+// The browser client (`web/dist-web`), served from a directory beside the
 // daemon's binaries (`<lib>/web`, `meshd --web-dir`) on the loopback address `meshd --web` listens on. Nothing is
 // embedded: the build needs Node, which `go build` must not (README, "Web client").
 

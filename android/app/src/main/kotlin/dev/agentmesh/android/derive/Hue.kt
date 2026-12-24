@@ -4,7 +4,7 @@ import dev.agentmesh.android.theme.HUES
 
 /**
  * A project's identity hue, 1 to 8: FNV-1a over the UTF-16 units of its repo path, the same function as the desktop's
- * `hueOf` (`desktop/src/hue.ts`), so a project keeps its colour across restarts, devices and both apps, and two
+ * `hueOf` (`web/src/hue.ts`), so a project keeps its colour across restarts, devices and both apps, and two
  * projects rarely share one. An empty path gets the first. `HueTest` pins vectors computed with the desktop's code.
  */
 fun hueOf(repo: String): Int {

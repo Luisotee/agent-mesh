@@ -11,7 +11,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 GUARD = ROOT / ".claude" / "hooks" / "guard_generated.py"
 SETTINGS = json.loads((ROOT / ".claude" / "settings.json").read_text())
-GENERATED = ("daemon/gen", "desktop/src/gen", "android/app/src/gen")
+GENERATED = ("daemon/gen", "web/src/gen", "android/app/src/gen")
 
 
 def guard(payload, command=None) -> subprocess.CompletedProcess:
@@ -38,7 +38,7 @@ def denial(result: subprocess.CompletedProcess) -> str:
 
 
 @pytest.mark.parametrize("folder, regenerate", [("daemon/gen", "cd proto && buf generate"),
-                                                ("desktop/src/gen", "cd desktop && pnpm gen"),
+                                                ("web/src/gen", "cd web && pnpm gen"),
                                                 ("android/app/src/gen", "android/scripts/gen.sh")])
 @pytest.mark.parametrize("tool", ["Edit", "Write", "MultiEdit"])
 def test_an_edit_to_generated_code_is_denied_with_the_command_that_regenerates_it(folder, regenerate, tool):
@@ -48,14 +48,14 @@ def test_an_edit_to_generated_code_is_denied_with_the_command_that_regenerates_i
 
 
 def test_a_relative_path_counts_from_the_sessions_cwd():
-    assert "pnpm gen" in denial(guard(edit("src/gen/x.ts", cwd=ROOT / "desktop")))
+    assert "pnpm gen" in denial(guard(edit("src/gen/x.ts", cwd=ROOT / "web")))
     assert "buf generate" in denial(guard(edit("../daemon/gen/x.go", cwd=ROOT / "proto")))
     assert guard(edit("src/gen/x.ts", cwd=ROOT)).stdout == ""  # src/gen at the root is no generated folder
 
 
-@pytest.mark.parametrize("path", ["daemon/CLAUDE.md", "daemon/internal/daemon/agents.go", "desktop/src/store.ts",
+@pytest.mark.parametrize("path", ["daemon/CLAUDE.md", "daemon/internal/daemon/agents.go", "web/src/store.ts",
                                   "android/app/src/main/kotlin/x.kt", "proto/agentmesh/v1/mesh.proto",
-                                  "daemon/generated.go", "desktop/src/gen.ts", "/tmp/daemon/gen/x.go"])
+                                  "daemon/generated.go", "web/src/gen.ts", "/tmp/daemon/gen/x.go"])
 def test_any_other_edit_passes_silently(path):
     result = guard(edit(path))
     assert result.returncode == 0 and result.stdout == "" and result.stderr == ""
@@ -98,11 +98,6 @@ def test_a_symlink_loop_passes_silently(tmp_path):
     loop.symlink_to(loop)
     result = guard(edit(str(loop / "x")))
     assert result.returncode == 0 and result.stdout == "" and result.stderr == ""
-
-
-def test_the_generated_tray_icons_are_guarded_too():
-    assert "make-icons.mjs" in denial(guard(edit(str(ROOT / "desktop/electron/icons.ts"), "Write")))
-    assert guard(edit(str(ROOT / "desktop/electron/main.ts"))).stdout == ""
 
 
 def test_the_project_settings_leave_hooks_and_the_inbound_setting_alone():
