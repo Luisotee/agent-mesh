@@ -1415,7 +1415,16 @@ func (d *Daemon) moveLimitedCrossCLI(ctx context.Context, agentID string) error 
 	if !limitedCandidate(a) {
 		return nil
 	}
+	// A parked one stays a candidate until its reset: it is looked at once per limitRetry, not at every pass, and its
+	// lead, who knows it waits for its reset, is told nothing more while no entry can take it.
+	parked := stopped(a)
+	if parked && !d.limitRetryDue(a.Id) {
+		return nil
+	}
 	pick, notes, ok := d.nextEntry(ctx, r, a, nil, false)
+	if !ok && parked {
+		return nil
+	}
 	if !ok {
 		d.log.Debug("limit move", "agent", a.Name, "result", "waits for its reset", "notes", notes)
 		why := "no other model or CLI can take its work now"
@@ -1425,7 +1434,7 @@ func (d *Daemon) moveLimitedCrossCLI(ctx context.Context, agentID string) error 
 		d.tellBlocked(ctx, r, a, why)
 		return nil
 	}
-	if !d.limitRetryDue(a.Id) {
+	if !parked && !d.limitRetryDue(a.Id) {
 		return nil // refused a moment ago (the cap, memory): not asked again on every pass
 	}
 	_, err = d.handOverStopped(ctx, a, pick, stopMove{
@@ -1435,9 +1444,8 @@ func (d *Daemon) moveLimitedCrossCLI(ctx context.Context, agentID string) error 
 	if err != nil {
 		if cur, gerr := d.store.Read(ctx).GetAgent(agentID); gerr == nil && !stopped(cur) {
 			d.tellBlocked(ctx, r, a, lineOf(err.Error())) // refused before the stop: it waits for its reset
-		} else if stopped(a) {
-			// Parked already, so it stays a candidate at every pass: a refused move is not asked again for a while.
-			d.limitTried.Store(agentID, d.now().Add(parkedMoveRetry))
+		} else if parked {
+			d.limitTried.Store(agentID, d.now().Add(parkedMoveRetry)) // a refused move is not asked again for a while
 		}
 	}
 	return err

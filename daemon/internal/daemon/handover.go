@@ -328,6 +328,11 @@ func (d *Daemon) execPick(ctx context.Context, a *v1.Agent, m *v1.ApproveAgentRe
 				continue
 			}
 		}
+		if waitKind != "" {
+			skipped = append(skipped, waitKind+": its free model is held, and a free model of "+c.CLI+" runs now")
+		} else if waitErr != nil {
+			skipped = append(skipped, lineOf(waitErr.Error()))
+		}
 		return settle(c.CLI, fmt.Sprintf("first runnable CLI of the %s ranking at tier %s (%s mode)", job.Kind, tier, ln.mode))
 	}
 	if waitErr != nil {
