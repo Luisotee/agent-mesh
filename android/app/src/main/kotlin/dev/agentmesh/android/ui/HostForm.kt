@@ -6,17 +6,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -81,10 +76,7 @@ fun HostFormScreen(hostId: String?, onDone: () -> Unit) {
     var pin by rememberSaveable { mutableStateOf(direct?.pinSha256.orEmpty()) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     Scaffold(topBar = {
-        TopAppBar(
-            title = { Text(if (existing == null) "Add a host" else "Edit ${existing.name}") },
-            navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
-        )
+        PageBar(if (existing == null) "Add a host" else "Edit ${existing.name}", onDone)
     }) { pad ->
         Column(Modifier.inScaffoldWithKeyboard(pad).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())

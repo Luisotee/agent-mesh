@@ -248,6 +248,9 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 			continue
 		}
 		line := fmt.Sprintf("%s (%s %s): %s", a.Name, a.Kind, orDash(a.Model), strings.ToLower(strings.TrimPrefix(a.State.String(), "AGENT_STATE_")))
+		if ui := uiOf(a); ui != nil && *ui {
+			line += "; front-end work"
+		}
 		if namedModel(a) {
 			line += "; hand-picked on a named model (" + pinLabel(r, a) + ")"
 		}

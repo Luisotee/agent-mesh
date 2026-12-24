@@ -1444,6 +1444,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	if !mayStart(actor.Class, role) {
 		return nil, denied("%s may not start a %s", actor.Class, role)
 	}
+	work := spawnWork(ctx, role, m) // may make a drawings-only task a direct one, so before its plan phase is settled
 	implied := IsAgent(actor.Class) && impliedPlan(ctx, role, m)
 	if implied {
 		m.Plan = true
@@ -1605,7 +1606,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		if IsAgent(actor.Class) && runID == "" {
 			runID = actor.RunId
 		}
-		defJob := spawnCLIJob(role, m.Plan, m.Ui)
+		defJob := spawnCLIJob(role, m.Plan, work.isUI())
 		if role == v1.AgentRole_AGENT_ROLE_ASKER {
 			defJob = roleDefaultJob(askerRole(m.AskerRole))
 		} else if role == v1.AgentRole_AGENT_ROLE_RESEARCHER {
@@ -1757,7 +1758,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	route := routeKey(tierForPick, profileName)
 	// The job (`models.efforts`) this agent runs for its whole life: the effort is picked per model for it, and a
 	// reviewer falls back to its review effort (the map sits between a named effort and that fallback).
-	spawnJob := effortJobOf(roleEnvName(role), m.Plan, tierForPick, m.Ui, m.Job)
+	spawnJob := effortJobOf(roleEnvName(role), m.Plan, tierForPick, work.isUI(), m.Job)
 	revFallback := spawnFallback(ctx)
 	if role == v1.AgentRole_AGENT_ROLE_REVIEWER && revFallback == "" {
 		revFallback, _ = d.reviewEffort(r, kind, route, false)
@@ -2029,6 +2030,13 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	agent.About, agent.AboutSource = spawnAbout(m, role, run)
 	agent.Title = capTitle(m.Title)
 	agent.Items = max(m.Items, 0)
+	workTold := ""
+	if role == v1.AgentRole_AGENT_ROLE_WORKER {
+		if agent.Ui = work.ui; work.ui != nil {
+			agent.UiBy = work.by
+		}
+		workTold = d.giveWork(ctx, r, agent, work)
+	}
 	// Held until its terminal is recorded: a reopen asked for meanwhile would see no terminal, take the agent
 	// for stopped, and start a second process on its conversation.
 	mu := d.agentLock(agent.Id)
@@ -2098,6 +2106,9 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 		}
 		if strings.TrimSpace(m.Task) != "" {
 			task := withOpenCodeBodyNote(kind, m.Task)
+			if workTold != "" {
+				task += "\n\n" + workTold
+			}
 			msg := &v1.Message{Id: ids.New("m", 10), RunId: runID, From: tx.Actor, ToId: agent.Id, ToName: name,
 				Type: v1.MessageType_MESSAGE_TYPE_TASK, Body: task, CreatedAt: timestamppb.New(tx.Now())}
 			if err := tx.PutMessage(msg); err != nil {
@@ -2113,7 +2124,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 			return err
 		}
 		out.Agent = agent
-		out.Note = withNote(effortNote, claudeNote)
+		out.Note = withNote(withNote(effortNote, claudeNote), work.spawnNote(agent))
 		if m.Security && !securityForcedBy(actor) {
 			note := "--security is ignored from a worker: the daemon classes each PR head from its diff, and only a root or the user can force a security review at spawn"
 			if out.Note != "" {
@@ -2152,7 +2163,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	if role == v1.AgentRole_AGENT_ROLE_ROOT {
 		d.maybeTitleRun(runID, m.Task) // a lead's task names its run, when the run waits for an AI title
 	}
-	resp := &v1.SpawnAgentResponse{Agent: d.view(launched), Capacity: d.capacityLine(ctx)}
+	resp := &v1.SpawnAgentResponse{Agent: d.view(launched), Capacity: d.capacityLine(ctx), Note: out.Note}
 	resp.Mode, resp.ModeSource = d.modeFor(d.store.Read(ctx), runID, top)
 	if m.Kind != "" || m.Model != "" || m.Tier != "" || m.Profile != "" || m.Effort != "" {
 		job, question := "worker", ""

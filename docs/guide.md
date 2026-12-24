@@ -189,16 +189,16 @@ The **desktop app** (`app/`, Windows and Linux) and the **Android app** (`androi
 
 ![Settings, Knowledge: the hosts, notes and secrets agents are told about, on made-up entries](media/desktop-knowledge.png)
 
-The Android app shows the same run: what waits on you, the plan to approve, the chat and the drawer with the quota footer. Prompts (a plan, a question, a permission) arrive as cards you answer in place, and the drawer carries the quota bars.
+The Android app opens on your leads, those that need you first, with a tab for each project and its agents under each lead. Prompts (a plan, a question, a permission) are cards you answer in place, an agent's in its lead's chat too, and the plan limits are rings at the top.
 
 <p align="center">
-<img src="media/android-live.png" width="230" alt="Android: the live runs, with a plan waiting on you">
-<img src="media/android-plan.png" width="230" alt="Android: a worker's plan with the Approve button">
-<img src="media/android-chat.png" width="230" alt="Android: a worker's chat, with the model picker and the mic at the composer">
-<img src="media/android-drawer.png" width="230" alt="Android: the drawer, with the projects, the agents and the quota bars of Claude and agy">
+<img src="media/android-leads.png" width="230" alt="Android: every lead, the ones that need you first, with a tab per project">
+<img src="media/android-project.png" width="230" alt="Android: a project, with its lead and the lead's agents as a tree">
+<img src="media/android-chat.png" width="230" alt="Android: a lead's chat, with a question from one of its agents to answer">
+<img src="media/android-super.png" width="230" alt="Android: a super project, a frame round its repos' tabs with the leads across them">
 </p>
 
-<sub>Taken on a phone against a throwaway daemon with a made-up run (`pnpm shots`, `android/README.md` "Pictures for the README"); framed versions for sharing are in [`docs/media/promo/`](media/promo/).</sub>
+<sub>Drawn from the app itself with made-up projects (`android/README.md`, "Pictures for the README"); framed versions for sharing are in [`docs/media/promo/`](media/promo/).</sub>
 
 Each release carries both apps: a deb, an AppImage, a Windows installer and zip (not code-signed, so SmartScreen warns on the first run), and an Android APK signed with the app's release key (install it from the release; it is not on Google Play). An installed AppImage or Windows installer updates itself from the newest published release; the daemon updates itself from signed releases at a quiet hour, and the Android app has no updater, so install the new APK over the old one. To build them yourself, see [`app/CLAUDE.md`](../app/CLAUDE.md) and [`android/README.md`](../android/README.md); [`releases.md`](releases.md) has the runbook.
 

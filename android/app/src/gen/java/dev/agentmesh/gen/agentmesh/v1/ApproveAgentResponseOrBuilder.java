@@ -75,7 +75,8 @@ public interface ApproveAgentResponseOrBuilder extends
   /**
    * <pre>
    * When the approval named no kind or model: the CLI, model and effort the build ranking picked to execute, and why
-   * (or why the planner's CLI was kept). Empty when the caller named them.
+   * (or why the planner's CLI was kept). Then whether the build was taken as front-end work and why, and the skills and
+   * MCP servers given for it or for the plan's `Needs:` line, with the names that could not be.
    * </pre>
    *
    * <code>string note = 5 [json_name = "note"];</code>
@@ -85,7 +86,8 @@ public interface ApproveAgentResponseOrBuilder extends
   /**
    * <pre>
    * When the approval named no kind or model: the CLI, model and effort the build ranking picked to execute, and why
-   * (or why the planner's CLI was kept). Empty when the caller named them.
+   * (or why the planner's CLI was kept). Then whether the build was taken as front-end work and why, and the skills and
+   * MCP servers given for it or for the plan's `Needs:` line, with the names that could not be.
    * </pre>
    *
    * <code>string note = 5 [json_name = "note"];</code>

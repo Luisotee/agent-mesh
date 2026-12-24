@@ -1,5 +1,12 @@
 package dev.agentmesh.android.ui
 
+import dev.agentmesh.android.ui.chat.DictationLanguage
+import dev.agentmesh.android.ui.chat.ContextBlock
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material3.AssistChip
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,7 +62,7 @@ import java.util.Date
  * the run's block (what it does now, its mode, what it cost each subscription), its branch, worktree and conversation, a mesh message to it, and Stop or Retire. A read-only
  * device sees all of it and none of the actions.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DetailsSheet(
     runtime: HostRuntime, agent: Agent, run: Run?, row: LeadRow?, skewMs: Long, canAct: Boolean,
@@ -72,17 +79,33 @@ fun DetailsSheet(
     val runTitle = run?.title.orEmpty().ifEmpty { agent.name }
     val body: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp).testTag("details")) {
-            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 val busy = workersBusy(agent, state.agents.values, waits)
-                StateIcon(agent.state, agent.exitCode, agent.stateDetail, statusSentence(agent, waits[agent.id], busy), size = 22.dp, workers = busy)
+                val lead = isLead(agent)
+                AgentAvatar(if (lead) leadIconOf(agent.runId) else roleIcon(agent), LocalTone.current, lead, size = 44.dp, badge = badgeOf(agent, asks = false, busy = busy > 0))
                 Column(Modifier.weight(1f)) {
                     Text(agent.name, style = MaterialTheme.typography.titleMedium)
-                    Text("${roleLabel(agent.role)} · ${statusSentence(agent, waits[agent.id], busy)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${roleLabel(agent.role)}. ${statusSentence(agent, waits[agent.id], busy)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            if (canAct) FlowRow(Modifier.padding(horizontal = 20.dp, vertical = 10.dp).testTag("details-actions"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                @Composable
+                fun act(text: String, icon: ImageVector, tag: String, onClick: () -> Unit) =
+                    AssistChip(onClick, { Text(text) }, Modifier.testTag(tag), leadingIcon = { Icon(icon, null, Modifier.size(16.dp)) })
+                act("Send a message", Lucide.Send, "details-send") { if (!panel) onDismiss(); onSend() }
+                if (live && agent.adoptedPid == 0) act("Launch options", Lucide.SlidersHorizontal, "details-launch") { options = true }
+                if (isLead(agent) && run != null && !run.setup && !ledElsewhere && run.status == RunStatus.RUN_STATUS_OPEN)
+                    act("Hand over", Lucide.Workflow, "details-hand-over") { action = AgentAction.HandOver(agent.runId, runTitle) }
+                if (live) {
+                    if (agent.adoptedPid == 0) act("Shut down", Lucide.CircleStop, "details-stop") { action = AgentAction.StopAgent(agent.id, agent.name) }
+                    act("Retire", Lucide.Archive, "details-retire") { action = AgentAction.RetireAgent(agent.id, agent.name) }
+                } else if (ledElsewhere) act("Give its run back", Lucide.Workflow, "details-give-back") { action = AgentAction.GiveBack(agent.runId, runTitle, agent.name) }
+                else act("Resume", Lucide.Play, "details-resume") { action = AgentAction.ResumeAgent(agent.id, agent.name) }
+            }
+            if (live) ContextBlock(runtime, agent)
             if (agent.runId.isNotEmpty()) RunBlock(runtime, agent.runId, row?.lead?.repo?.ifEmpty { agent.repo } ?: agent.repo, canAct, agent.id) { id -> state.agents[id]?.let(onOpen) }
             PullRequestsSection(runtime, agent.id, canAct)
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            SectionHeader("Agent")
             KeyValue("Run", run?.title?.ifEmpty { run.id } ?: agent.runId)
             KeyValue("Project", repoName(agent.repo))
             KeyValue("Runs on", modelLine(agent))
@@ -91,22 +114,12 @@ fun DetailsSheet(
             KeyValue("Last activity", if (agent.hasLastActivity()) DateFormat.getDateTimeInstance().format(Date(agent.lastActivity.toMillis() - skewMs)) else "")
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { KeyValue("Worktree", agent.worktree, mono = true) }
-                if (agent.worktree.isNotEmpty()) TextButton(onClick = { copyToClipboard(context, agent.worktree, "path") }, Modifier.padding(end = 8.dp).testTag("copy-worktree")) { Text("Copy") }
+                if (agent.worktree.isNotEmpty()) IconButton(onClick = { copyToClipboard(context, agent.worktree, "path") }, Modifier.padding(end = 8.dp).size(48.dp).testTag("copy-worktree")) { Icon(Lucide.Copy, "Copy the path", Modifier.size(18.dp)) }
             }
             KeyValue("Conversation", agent.sessionId, mono = true)
-            if (canAct) {
-                HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { if (!panel) onDismiss(); onSend() }, Modifier.fillMaxWidth().testTag("details-send")) { Text("Send a message…") }
-                    OutlinedButton(onClick = { options = true }, enabled = live && agent.adoptedPid == 0, modifier = Modifier.fillMaxWidth().testTag("details-launch")) { Text("Launch options…") }
-                    if (isLead(agent) && run != null && !run.setup && !ledElsewhere && run.status == RunStatus.RUN_STATUS_OPEN)
-                        OutlinedButton(onClick = { action = AgentAction.HandOver(agent.runId, runTitle) }, Modifier.fillMaxWidth().testTag("details-hand-over")) { Text("Hand over to…") }
-                    if (live) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (agent.adoptedPid == 0) OutlinedButton(onClick = { action = AgentAction.StopAgent(agent.id, agent.name) }, modifier = Modifier.weight(1f).testTag("details-stop")) { Text("Shut down…") }
-                        OutlinedButton(onClick = { action = AgentAction.RetireAgent(agent.id, agent.name) }, modifier = Modifier.weight(1f).testTag("details-retire")) { Text("Retire") }
-                    } else if (ledElsewhere) OutlinedButton(onClick = { action = AgentAction.GiveBack(agent.runId, runTitle, agent.name) }, Modifier.fillMaxWidth().testTag("details-give-back")) { Text("Give its run back…") }
-                    else OutlinedButton(onClick = { action = AgentAction.ResumeAgent(agent.id, agent.name) }, Modifier.fillMaxWidth().testTag("details-resume")) { Text("Resume…") }
-                }
+            if (canAct && agent.runId.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Dictation", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                DictationLanguage(runtime, agent, enabled = true)
             }
         }
     }
@@ -116,7 +129,7 @@ fun DetailsSheet(
             Column(Modifier.statusBarsPadding()) {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Details", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    IconButton(onClick = onDismiss, Modifier.testTag("details-close")) { Icon(Icons.Default.Close, "Close the details") }
+                    IconButton(onClick = onDismiss, Modifier.testTag("details-close")) { Icon(Lucide.X, "Close the details") }
                 }
                 Box(Modifier.weight(1f)) { body() }
             }
