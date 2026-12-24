@@ -231,13 +231,21 @@ class HostRuntime(
         _state.update { s -> s.copy(shells = s.shells?.filter { it.id != id }, shellTouch = s.shellTouch + 1) }
     }
 
-    /** The user reads up to [seq] of a run (or, with none, of the notices): at once here, then on their other devices. */
+    /**
+     * The user reads up to [seq] of a run (or, with none, of the notices): at once here, then on their other devices. A write
+     * that fails is tried again: a stream that resumes would not correct what shows here.
+     */
     fun markRead(runId: String, seq: Long) {
         val s = _state.value
         val had = (if (runId.isEmpty()) s.activityRead else s.runs[runId]?.readSeq) ?: return
-        if (s.activityRead == null || seq <= had || s.daemon?.actor?.class_ == dev.agentmesh.gen.agentmesh.v1.ActorClass.ACTOR_CLASS_READ_ONLY_DEVICE) return
+        if (seq <= had || s.daemon?.actor?.class_ == dev.agentmesh.gen.agentmesh.v1.ActorClass.ACTOR_CLASS_READ_ONLY_DEVICE) return
         _state.update { it.markedRead(runId, seq) }
-        scope.launch { try { connectedApi().markRead(runId, seq) } catch (e: CancellationException) { throw e } catch (e: Exception) { log("couldn't mark it read: ${e.message ?: e.javaClass.simpleName}") } }
+        scope.launch {
+            for (wait in listOf(2_000L, 15_000L, 120_000L)) {
+                try { awaitApi().markRead(runId, seq); return@launch } catch (e: CancellationException) { throw e } catch (e: Exception) { log("couldn't mark it read: ${e.message ?: e.javaClass.simpleName}") }
+                delay(wait)
+            }
+        }
     }
 
     /** Whether the host can clone, create or adopt a project for a lead (an older one starts leads only in the projects it knows). */

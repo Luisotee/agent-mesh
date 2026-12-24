@@ -53,8 +53,10 @@ fun unreadNotices(s: HostState, seen: Long): List<ActivityItem> = s.activity.fil
 
 private val ASKS = setOf("question", "plan", "permission", "needs", "input")
 
-/** What waits for the user on a host, and every notice for them, the unread ones marked. */
-private fun bellLines(hostId: String, name: String, s: HostState, seen: Long): Pair<List<BellLine>, List<BellLine>> {
+/** A host's part of the panel: what waits for the user, every notice for them (the unread ones marked), and the newest notice these lines were built from. */
+private class Bell(val hostId: String, val waiting: List<BellLine>, val told: List<BellLine>, val upTo: Long)
+
+private fun bellOf(hostId: String, name: String, s: HostState, seen: Long): Bell {
     val waits = waitingFor(s).distinctBy { it.kind to it.key }
     val waiting = waits.map { w ->
         val lead = isLead(w.agent) && !w.run?.title.isNullOrEmpty()
@@ -67,7 +69,7 @@ private fun bellLines(hostId: String, name: String, s: HostState, seen: Long): P
         val n = it.notice
         BellLine("$hostId:${it.seq}", hostId, name, n.agentId, n.kind, n.title, n.body, it.atMs, if (n.kind == "ready") Tab.Details else if (n.tab == "terminal") Tab.Terminal else Tab.Chat, it.seq in unread)
     }
-    return waiting to told
+    return Bell(hostId, waiting, told, s.activity.maxOfOrNull { it.seq } ?: 0L)
 }
 
 /**
@@ -82,17 +84,18 @@ fun ActivityScreen(onBack: () -> Unit, onOpen: (hostId: String, agentId: String,
     val lines by remember(runtimes, seen) {
         val rts = runtimes.values.toList()
         if (rts.isEmpty()) flowOf(emptyList())
-        else combine(rts.map { it.state }) { states -> rts.mapIndexed { i, rt -> bellLines(rt.hostId, rt.host?.name ?: rt.hostId, states[i], seen[rt.hostId] ?: 0L) } }.flowOn(Dispatchers.Default)
+        else combine(rts.map { it.state }) { states -> rts.mapIndexed { i, rt -> bellOf(rt.hostId, rt.host?.name ?: rt.hostId, states[i], seen[rt.hostId] ?: 0L) } }.flowOn(Dispatchers.Default)
     }.collectAsStateWithLifecycleCompat(null)
     // What was new at some time while the panel is open.
     var kept by rememberSaveable { mutableStateOf(emptyList<String>()) }
     LaunchedEffect(lines) {
-        val fresh = lines.orEmpty().flatMap { it.second }.filter { it.unread && it.key !in kept }
-        kept = kept + fresh.map { it.key }
-        runtimes.values.forEach { rt -> rt.state.value.activity.maxOfOrNull { it.seq }?.let { container.prefs.markActivitySeen(rt.hostId, it); rt.markRead("", it) } }
+        // Only what the panel shows is read: a notice that came since is in the next lines.
+        val shown = lines ?: return@LaunchedEffect
+        kept = kept + shown.flatMap { it.told }.filter { it.unread && it.key !in kept }.map { it.key }
+        shown.filter { it.upTo > 0 }.forEach { b -> container.prefs.markActivitySeen(b.hostId, b.upTo); runtimes[b.hostId]?.markRead("", b.upTo) }
     }
-    val waiting = lines.orEmpty().flatMap { it.first }.sortedByDescending { it.atMs }
-    val new = lines.orEmpty().flatMap { it.second }.filter { it.unread || it.key in kept }.sortedByDescending { it.atMs }
+    val waiting = lines.orEmpty().flatMap { it.waiting }.sortedByDescending { it.atMs }
+    val new = lines.orEmpty().flatMap { it.told }.filter { it.unread || it.key in kept }.sortedByDescending { it.atMs }
     val many = runtimes.size > 1
     val now = rememberNowMs(false)
     Scaffold(topBar = { PageBar("Activity", onBack) }) { pad ->

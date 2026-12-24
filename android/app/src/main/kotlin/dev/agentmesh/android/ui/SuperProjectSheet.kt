@@ -138,8 +138,12 @@ private fun GroupSheet(runtime: HostRuntime, group: String, name: String, base: 
             try {
                 changeGroups(runtime) { now ->
                     // One device's change must not undo another's: only what was ticked here is added, only what was unticked goes.
-                    if (group.isEmpty()) now + (groupName(chosen.map(::repoName), now.keys) to chosen)
-                    else now + (group to (now[group].orEmpty().filter { it !in mine || it in picked } + chosen).distinct())
+                    // A repo is in one group: what another device grouped since this sheet opened stays there.
+                    val taken = now.filterKeys { it != group }.values.flatten().toSet()
+                    val free = chosen.filter { it !in taken }
+                    require(free.size >= 2) { "Another device grouped ${chosen.filter { it in taken }.joinToString { repoName(it) }} meanwhile. Open this again." }
+                    if (group.isEmpty()) now + (groupName(free.map(::repoName), now.keys) to free)
+                    else now + (group to (now[group].orEmpty().filter { it !in mine || it in picked } + free).distinct())
                 }
                 onDismiss()
             } catch (e: CancellationException) {
