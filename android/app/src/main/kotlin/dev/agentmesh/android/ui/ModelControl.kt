@@ -90,7 +90,7 @@ fun DraftModelChip(kind: String, model: String, effort: String, account: String 
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier.clickable(onClick = onClick).testTag("draft-model")) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             VendorIcon(kind, model.ifEmpty { defaultModel }, size = 14.dp)
-            Text(listOf(if (model.isNotEmpty()) choiceLabel(model) else if (defaultModel.isNotEmpty()) choiceLabel(defaultModel) else "${cliName(kind)} · automatic", effort.ifEmpty { if (model.isEmpty()) defaultEffort else "" }.let { if (it.isEmpty()) "" else effortLabel(it) }, account).filter { it.isNotEmpty() }.joinToString(" · "), Modifier.testTag("draft-model-text"), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(listOf(if (model.isNotEmpty()) choiceLabel(model) else if (defaultModel.isNotEmpty()) choiceLabel(defaultModel) else "${cliName(kind)}'s own", effort.ifEmpty { if (model.isEmpty()) defaultEffort else "" }.let { if (it.isEmpty()) "" else effortLabel(it) }, account).filter { it.isNotEmpty() }.joinToString(", "), Modifier.testTag("draft-model-text"), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Icon(Lucide.ChevronDown, null, Modifier.size(16.dp))
         }
     }
@@ -293,7 +293,7 @@ private fun FirstPage(
                 item { GroupLabel("Effort") }
                 item {
                     FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (automatic) FilterChip(selected = effort.isEmpty(), onClick = { onEffort("") }, enabled = enabled, label = { Text(if (autoEffort.isNotEmpty()) "Default · ${effortLabel(autoEffort)}" else "Default") }, modifier = Modifier.testTag("effort-default"))
+                        if (automatic) FilterChip(selected = effort.isEmpty(), onClick = { onEffort("") }, enabled = enabled, label = { Text(if (autoEffort.isNotEmpty()) "Default, ${effortLabel(autoEffort)}" else "Default") }, modifier = Modifier.testTag("effort-default"))
                         efforts.forEach { e ->
                             FilterChip(selected = effort == e, onClick = { onEffort(e) }, enabled = enabled && (automatic || effort != e), label = { Text(effortLabel(e)) }, modifier = Modifier.testTag("effort-$e"))
                         }

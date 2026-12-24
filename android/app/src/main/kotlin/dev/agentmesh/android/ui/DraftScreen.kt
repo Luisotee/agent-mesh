@@ -1,7 +1,16 @@
 package dev.agentmesh.android.ui
 
+import dev.agentmesh.android.ui.chat.paceIcon
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Button
 import dev.agentmesh.android.ui.chat.VoiceButton
-import dev.agentmesh.android.ui.chat.SendButton
 import dev.agentmesh.android.ui.chat.ComposerChoice
 import dev.agentmesh.android.ui.chat.ComposerBox
 import dev.agentmesh.android.ui.chat.ChoiceIcon
@@ -57,12 +66,24 @@ import dev.agentmesh.android.derive.dictationDefault
 import dev.agentmesh.android.ui.chat.LanguageChip
 import dev.agentmesh.android.derive.cliName
 import dev.agentmesh.android.derive.firstUsableCli
+import dev.agentmesh.android.derive.KnownProject
+import dev.agentmesh.android.derive.Mode
+import dev.agentmesh.android.derive.Pace
 import dev.agentmesh.android.derive.label
+import dev.agentmesh.android.derive.modeOf
+import dev.agentmesh.android.derive.paceOf
+import dev.agentmesh.android.derive.projectKey
+import dev.agentmesh.android.derive.startAtWork
+import dev.agentmesh.android.derive.startWords
 import dev.agentmesh.android.derive.projectLaunch
 import dev.agentmesh.android.derive.withProjectLaunch
 import dev.agentmesh.android.net.toJson
 import dev.agentmesh.android.net.toValue
 import dev.agentmesh.android.store.ConnState
+import dev.agentmesh.gen.agentmesh.v1.PlaceKind
+import dev.agentmesh.gen.agentmesh.v1.ProjectStart
+import dev.agentmesh.gen.agentmesh.v1.ProjectStartState
+import dev.agentmesh.gen.agentmesh.v1.SetModeResponse
 import dev.agentmesh.android.ui.chat.MarkdownField
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -75,13 +96,17 @@ import kotlinx.coroutines.launch
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone: Tone = toneOf(0), beside: Boolean = false, onStarted: (agentId: String, promptProblem: String?) -> Unit) {
+fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone: Tone = toneOf(0), beside: Boolean = false, known: List<KnownProject> = emptyList(), onStarted: (agentId: String, promptProblem: String?) -> Unit) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
     // Opened from no project, it asks for one: the host starts nothing without.
     val asksProject = asked.role != DraftRole.Worker && asked.repo.isEmpty() && asked.group.isEmpty()
-    var repo by rememberSaveable { mutableStateOf(asked.repo) }
-    val spec = asked.copy(repo = repo)
+    val where = remember { Where(asked.repo, asked.group) }
+    val spec = asked.copy(repo = where.repo, group = where.group)
     val text = rememberTextFieldState()
+    // The host makes the project and starts the lead by itself (`StartProject`); this follows it, also when opened again later.
+    var startId by rememberSaveable { mutableStateOf(asked.start) }
+    val start = state.starts.firstOrNull { it.id == startId }
+    val making = start != null && startAtWork(start)
     val choices = remember(state.settings.keys, state.daemon) { cliChoices(state.settings.keys, state.daemon) }
     val kinds = choices.map { it.kind }
     val unavailable = remember(choices) { choices.mapNotNull { c -> cliUnavailable(c)?.let { c.kind to it } }.toMap() }
@@ -104,7 +129,11 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
     val clis = rememberModelChoices(runtime, role = when (spec.role) { DraftRole.Lead -> "lead"; DraftRole.Worker -> "worker"; DraftRole.Agent -> "agent" }, repo = spec.repo)
     val auto = clis?.firstOrNull { it.kind == kind }?.default
     var error by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
+    var sending by remember { mutableStateOf(false) }
+    val busy = sending || making
+    var mode by remember { mutableStateOf("") }
+    var pace by remember { mutableStateOf("") }
+    val prefs = LocalContainer.current.prefs
     val scope = rememberCoroutineScope()
     val connected = state.conn is ConnState.Ready
     // The hosts paired to this one, a worker's "runs on" choices (empty: this host alone), and the one picked.
@@ -117,23 +146,47 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
     // What the options show first: what this draft chose, else what the project keeps for this CLI.
     val shownLaunch = launch ?: projectLaunch(project, spec.repo, kind).orEmpty()
 
+    if (asksProject) FollowWhere(runtime, where, text.text.toString())
+    LaunchedEffect(start?.id, start?.state) {
+        val s = start ?: return@LaunchedEffect
+        when (s.state) {
+            ProjectStartState.PROJECT_START_STATE_DONE -> { prefs.unhide(projectKey(asked.hostId, s.place.path)); onStarted(s.agentId, null) }
+            ProjectStartState.PROJECT_START_STATE_FAILED -> {
+                error = s.error
+                // Opened again from the list: its message and its place are taken up where they were.
+                if (text.text.isBlank()) text.edit { append(s.lead.task) }
+                if (!where.known && where.ask == null) where.pick(when (s.place.kind) {
+                    PlaceKind.PLACE_KIND_REMOTE -> PlaceAsk(url = s.place.url, name = s.place.name)
+                    PlaceKind.PLACE_KIND_NEW -> PlaceAsk(name = s.place.name)
+                    else -> PlaceAsk(path = s.place.path)
+                })
+            }
+            else -> Unit
+        }
+    }
+
     // The one send path: the button and any key reach it.
     fun send() {
         val msg = text.text.toString()
-        if (busy || msg.isBlank() || asksProject && repo.isEmpty()) return
+        if (busy || msg.isBlank() || asksProject && !where.ready) return
         if (kind.isEmpty() || kind in unavailable) {
             error = unavailable[kind]?.let { "${cliName(kind)} cannot start here: it is $it. Pick another CLI in the model sheet." }
                 ?: "No agent CLI can start on this host yet: install one (Claude Code, agy, OpenCode, Copilot, Codex or Grok Build) and log in to it, then send again."
             return
         }
-        busy = true
+        sending = true
         error = ""
         scope.launch {
             try {
                 // With no model named, a worker starts on the tier the host's automatic pick uses (it has no default model);
                 // a lead or a plain agent takes its chain's or the CLI's own.
                 val tier = if (spec.role == DraftRole.Worker && model.isBlank()) (clis ?: runtime.awaitApi().listModelChoices(role = "worker", repo = spec.repo).clisList).firstOrNull { it.kind == kind }?.default?.tier.orEmpty() else ""
-                val c = DraftChoice(kind, tier, model.trim(), effort, base.trim(), launch, language, host, account)
+                val c = DraftChoice(kind, tier, model.trim(), effort, base.trim(), launch, language, host, account, mode, pace)
+                // One that failed is forgotten when it is tried again: its empty run goes with it.
+                if (start != null) runtime.endStart(start.id)
+                val place = where.found
+                if (asksProject && !where.known && place != null) { startId = runtime.startProject(msg, c, place, where.ask?.name.orEmpty()); return@launch }
+                if (spec.repo.isNotEmpty()) prefs.unhide(projectKey(spec.hostId, spec.repo)) else if (spec.group.isNotEmpty()) prefs.unhide(projectKey(spec.hostId, "group:${spec.group}"))
                 val started = runtime.startDraft(spec, msg, c)
                 onStarted(started.agent.id, started.promptError?.let { "The agent started, but its first message was not sent: $it" })
             } catch (e: CancellationException) {
@@ -141,12 +194,12 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
             } catch (e: Exception) {
                 error = say(e)
             } finally {
-                busy = false
+                sending = false
             }
         }
     }
 
-    val where = listOf(spec.group.ifEmpty { dev.agentmesh.android.derive.repoName(spec.repo) }.ifEmpty { if (spec.role == DraftRole.Worker) state.runs[spec.runId]?.title.orEmpty() else "" }, runtime.host?.name.orEmpty()).filter { it.isNotEmpty() }.joinToString(" on ")
+    val place = listOf(spec.group.ifEmpty { dev.agentmesh.android.derive.repoName(spec.repo) }.ifEmpty { if (spec.role == DraftRole.Worker) state.runs[spec.runId]?.title.orEmpty() else "" }, runtime.host?.name.orEmpty()).filter { it.isNotEmpty() }.joinToString(" on ")
     CompositionLocalProvider(LocalTone provides tone) {
         SheetFrame(tone.tint, head = {
             HeadRow(beside, onBack) {
@@ -155,24 +208,30 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
                 }
                 Column(Modifier.padding(start = 14.dp).weight(1f)) {
                     Text(spec.label(), Modifier.testTag("draft-title"), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (where.isNotEmpty()) Text(where, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (place.isNotEmpty()) Text(place, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }) {
-            Column(Modifier.widthIn(max = ReadingWidth).fillMaxSize().imePadding().padding(horizontal = 12.dp).padding(bottom = 10.dp).testTag("draft"), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom)) {
+            Column(Modifier.widthIn(max = ReadingWidth).fillMaxSize().imePadding().padding(horizontal = 12.dp).padding(bottom = 10.dp).testTag("draft"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 18.dp)) {
+                    if (making) MakingProject(start!!) { scope.launch { try { runtime.endStart(start.id); startId = "" } catch (e: CancellationException) { throw e } catch (e: Exception) { error = say(e) } } }
+                    else if (asksProject) WhereField(runtime, where, known, !busy, reposOnly = spec.role == DraftRole.Agent)
+                }
                 if (!connected) Text("Not connected.", Modifier.padding(horizontal = 12.dp).testTag("draft-offline"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (error.isNotEmpty()) Text(error, Modifier.padding(horizontal = 12.dp).testTag("draft-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (asksProject) ProjectField(runtime, repo, !busy) { repo = it; launch = null }
                     AssistChip(onClick = { options = true }, label = { Text(if (launch == null) "Launch options" else "Launch options (${launch!!.size})") }, modifier = Modifier.testTag("launch-open"), leadingIcon = { Icon(Lucide.SlidersHorizontal, null, Modifier.size(16.dp)) })
                     LanguageChip(own = language, inherited = (if (spec.role == DraftRole.Worker) state.runs[spec.runId]?.language.orEmpty() else "").ifEmpty { dictationDefault(state.settings) }, enabled = !busy, onPick = { language = it })
                     if (spec.role == DraftRole.Worker && hosts.isNotEmpty()) HostChip(host, hosts.map { it.name to it.unreachable }, !busy) { host = it }
                 }
                 ComposerBox {
+                    Row {
                     MarkdownField(
-                        text, Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp), tag = "draft-text", enabled = !busy, accent = tone.color, framed = false, formatting = false, minLines = 3,
-                        placeholder = if (spec.role == DraftRole.Agent) "Message ${cliName(kind)}" else "What should it do?",
+                        text, Modifier.weight(1f).padding(start = 4.dp, end = 4.dp, top = 6.dp), tag = "draft-text", enabled = !busy, accent = tone.color, framed = false, formatting = false, minLines = 3,
+                        placeholder = if (spec.role == DraftRole.Agent) "Message ${cliName(kind)}" else if (spec.role == DraftRole.Lead) "What should the lead do?" else "What should it do?",
                     )
+                    VoiceButton(runtime, enabled = connected && !busy, runId = if (spec.role == DraftRole.Worker) spec.runId else "", language = language, onText = { t -> text.edit { if (length > 0 && !asCharSequence().last().isWhitespace()) append(" "); append(t) } }, onError = { error = it })
+                    }
                     Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                             val shown = model.ifEmpty { auto?.model.orEmpty() }
@@ -189,9 +248,9 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
                                     effortsOf(clis?.firstOrNull { it.kind == kind }, model).forEach { e -> CheckItem(effortLabel(e), effort == e, "effort-$e") { levels = false; effort = e } }
                                 }
                             }
+                            if (spec.role == DraftRole.Lead) RunModeChoice(runtime, spec.repo, mode, pace, !busy, { mode = it }) { pace = it }
                         }
-                        VoiceButton(runtime, enabled = connected && !busy, runId = if (spec.role == DraftRole.Worker) spec.runId else "", language = language, onText = { t -> text.edit { if (length > 0 && !asCharSequence().last().isWhitespace()) append(" "); append(t) } }, onError = { error = it })
-                        SendButton(false, "Send", ::send, text.text.isNotBlank() && connected && !busy && kind.isNotEmpty() && kind !in unavailable && (!asksProject || repo.isNotEmpty()), "draft-send")
+                        Button(::send, Modifier.heightIn(min = 48.dp).testTag("draft-send"), enabled = text.text.isNotBlank() && connected && !busy && kind.isNotEmpty() && kind !in unavailable && (!asksProject || where.ready), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = rail.drawn, contentColor = MaterialTheme.colorScheme.background)) { Text("Start") }
                     }
                 }
             }
@@ -229,5 +288,41 @@ private fun HostChip(own: String, hosts: List<Pair<String, Boolean>>, enabled: B
             CheckItem("This host", own.isEmpty(), "draft-host-local") { open = false; onPick("") }
             hosts.forEach { (name, unreachable) -> CheckItem(if (unreachable) "$name (unreachable)" else name, own == name, "draft-host-$name", enabled = !unreachable) { open = false; onPick(name) } }
         }
+    }
+}
+
+/** The new run's mode and pace: what the project or the host gives it, until one is picked. */
+@Composable
+private fun RunModeChoice(runtime: HostRuntime, repo: String, mode: String, pace: String, enabled: Boolean, onMode: (String) -> Unit, onPace: (String) -> Unit) {
+    var follows by remember { mutableStateOf<SetModeResponse?>(null) }
+    var open by remember { mutableStateOf(false) }
+    LaunchedEffect(runtime, repo) {
+        try { follows = if (repo.isEmpty()) null else runtime.awaitApi().setMode(repo = repo) } catch (e: CancellationException) { throw e } catch (e: Exception) { runtime.log("couldn't read the mode: ${say(e)}") }
+    }
+    val settings by runtime.state.collectAsStateWithLifecycleCompat()
+    fun host(key: String) = (settings.settings[key]?.value?.toJson() as? kotlinx.serialization.json.JsonPrimitive)?.content.orEmpty()
+    val m = modeOf(mode.ifEmpty { follows?.mode ?: host("mode") }) ?: Mode.Balanced
+    val p = paceOf(pace.ifEmpty { follows?.pace ?: host("pace") }) ?: Pace.Normal
+    Box {
+        ComposerChoice("Mode", m.label, { open = true }, Modifier.testTag("draft-mode"), enabled) { ChoiceIcon(paceIcon(p)) }
+        DropdownMenu(open, { open = false }) {
+            Mode.entries.forEach { x -> CheckItem(x.label, x == m, "draft-mode-${x.id}") { open = false; onMode(x.id) } }
+            HorizontalDivider()
+            Pace.entries.forEach { x -> CheckItem(x.label, x == p, "draft-pace-${x.id}", paceIcon(x)) { open = false; onPace(x.id) } }
+        }
+    }
+}
+
+/** The project being made ready: how far it is, and the way out. */
+@Composable
+private fun MakingProject(s: ProjectStart, onCancel: () -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
+    Column(Modifier.fillMaxWidth().background(rail.field, shape).padding(start = 18.dp, end = 10.dp, top = 16.dp, bottom = 6.dp).testTag("project-making")) {
+        Text(s.place.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(startWords(s), Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodyMedium)
+        if (s.detail.isNotEmpty()) Text(s.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val bar = Modifier.fillMaxWidth().padding(top = 14.dp, end = 8.dp)
+        if (s.percent > 0) LinearProgressIndicator({ s.percent / 100f }, bar) else LinearProgressIndicator(bar)
+        TextButton(onCancel, Modifier.align(Alignment.End).testTag("project-cancel")) { Text("Cancel") }
     }
 }

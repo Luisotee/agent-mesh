@@ -18,6 +18,8 @@ data class DraftSpec(
     val group: String = "",
     /** The run a worker joins. */
     val runId: String = "",
+    /** A project start (`ProjectStart.id`) this draft goes on with: its progress, or its message again after it failed. */
+    val start: String = "",
 )
 
 /** What the composer sends with a draft's first message. */
@@ -36,6 +38,9 @@ data class DraftChoice(
     val host: String = "",
     /** The account the agent runs on (an added one); empty is the CLI's own login. */
     val account: String = "",
+    /** The run's own mode and pace; empty follows the project's, then the host's. */
+    val mode: String = "",
+    val pace: String = "",
 )
 
 /** The agent a draft started, and why its first message did not go (a plain agent starts first and is then prompted: a refusal is told, not undone). */

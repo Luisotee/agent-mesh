@@ -52,6 +52,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     sourceSets {
+        // The pictures (SHOTS=1) are compiled alone: nothing keeps the old tests compiling.
+        if (providers.environmentVariable("SHOTS").orElse("").get().isNotEmpty()) getByName("test") { kotlin.directories.clear(); java.directories.clear(); kotlin.directories.add("src/shots/kotlin") }
         // The generated protobuf and ConnectRPC code (scripts/gen.sh), committed like daemon/gen.
         getByName("main") {
             java.directories.add("src/gen/java")
@@ -68,11 +70,8 @@ android {
             // cached run of the other kind would be reused.
             all { test ->
                 test.inputs.property("skipE2e", providers.environmentVariable("SKIP_E2E").orElse(""))
-                // ShotsTest only writes pictures to look at (nothing compares them): 35-73 s of every gate for nothing, so it
-                // runs only when asked (SHOTS=1, as the desktop's `pnpm shots` is not part of its gate).
-                val shots = providers.environmentVariable("SHOTS").orElse("")
-                test.inputs.property("shots", shots)
-                if (shots.get().isEmpty()) test.exclude("**/ShotsTest*")
+                // With SHOTS=1 the test sources are the pictures' alone (sourceSets above).
+                test.inputs.property("shots", providers.environmentVariable("SHOTS").orElse(""))
             }
         }
     }
@@ -131,9 +130,4 @@ configurations.configureEach {
     resolutionStrategy.dependencySubstitution {
         substitute(module("com.google.crypto.tink:tink")).using(module("com.google.crypto.tink:tink-android:${libs.versions.tink.get()}"))
     }
-}
-
-// The pictures (SHOTS=1) need none of the old tests, which nothing keeps compiling.
-if (providers.environmentVariable("SHOTS").orElse("").get().isNotEmpty()) tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
-    if (name.contains("UnitTest")) include("**/ShotsTest.kt", "**/TestData.kt")
 }

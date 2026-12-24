@@ -44,6 +44,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.navArgument
 import dev.agentmesh.android.derive.DraftRole
 import dev.agentmesh.android.derive.DraftSpec
+import dev.agentmesh.android.derive.known
 import dev.agentmesh.android.notify.Tab
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -84,7 +85,7 @@ object Routes {
     const val ACTIVITY = "activity"
     const val SHELL = "host/{id}/shell/{shell}"
     /** A chat not started yet (`DraftScreen`): what it will start is in the route. */
-    const val DRAFT = "host/{id}/draft/{role}?kind={kind}&repo={repo}&group={group}&run={run}"
+    const val DRAFT = "host/{id}/draft/{role}?kind={kind}&repo={repo}&group={group}&run={run}&start={start}"
 
     fun browser(id: String?) = "browser?host=${android.net.Uri.encode(id.orEmpty())}"
     fun edit(id: String) = "host/$id/edit"
@@ -100,7 +101,7 @@ object Routes {
     fun agent(id: String, agent: String, tab: Tab = Tab.Chat) = "host/$id/agent/$agent?tab=${tab.name}"
     fun draft(d: DraftSpec): String {
         fun e(v: String) = android.net.Uri.encode(v)
-        return "host/${d.hostId}/draft/${d.role.name}?kind=${e(d.kind)}&repo=${e(d.repo)}&group=${e(d.group)}&run=${e(d.runId)}"
+        return "host/${d.hostId}/draft/${d.role.name}?kind=${e(d.kind)}&repo=${e(d.repo)}&group=${e(d.group)}&run=${e(d.runId)}&start=${e(d.start)}"
     }
 }
 
@@ -208,7 +209,6 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
     val beside = layout.listBeside && (route == null || route == Routes.HOME || route == Routes.AGENT || route == Routes.SHELL || route == Routes.DRAFT)
     val scope = rememberCoroutineScope()
     val model = rememberHome()
-    var adding by rememberSaveable { mutableStateOf<String?>(null) }
     var grouping by remember { mutableStateOf<Pair<String, String>?>(null) }
     var shellProblem by remember { mutableStateOf<String?>(null) }
     var startProblem by remember { mutableStateOf<String?>(null) }
@@ -222,7 +222,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
         newLead = { h, repo, group -> openDraft(DraftSpec(h, DraftRole.Lead, repo = if (group.isEmpty()) repo else "", group = group)) },
         newAgent = { h, repo, group, kind -> openDraft(DraftSpec(h, DraftRole.Agent, kind = kind, repo = if (group.isEmpty()) repo else "", group = group)) },
         addAgent = { h, run -> openDraft(DraftSpec(h, DraftRole.Worker, runId = run)) },
-        addProject = { h -> adding = h },
+        openStart = { h, start -> openDraft(DraftSpec(h, DraftRole.Lead, start = start)) },
         superProject = { h, group -> grouping = h to group },
         startOperator = { h, kind ->
             scope.launch {
@@ -254,7 +254,6 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
         Box(Modifier.weight(1f).fillMaxHeight()) { Routed(nav, runtimes, model, actions, ::openAgent, beside) { startProblem = it } }
     }
     grouping?.let { (host, group) -> runtimes[host]?.let { SuperProjectSheet(it, group) { grouping = null } } }
-    adding?.let { host -> runtimes[host]?.let { rt -> AddProjectSheet(rt) { adding = null } } }
     startProblem?.let { why ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { startProblem = null }, title = { Text("Couldn't start the agent") }, text = { Text(why, Modifier.testTag("new-agent-problem")) },
@@ -350,13 +349,14 @@ private fun Routed(
         }
         composable(
             Routes.DRAFT,
-            arguments = listOf("kind", "repo", "group", "run").map { n -> navArgument(n) { type = NavType.StringType; defaultValue = "" } },
+            arguments = listOf("kind", "repo", "group", "run", "start").map { n -> navArgument(n) { type = NavType.StringType; defaultValue = "" } },
         ) { e ->
             val host = e.arguments!!.getString("id")!!
             val a = e.arguments!!
             val role = runCatching { DraftRole.valueOf(a.getString("role").orEmpty()) }.getOrDefault(DraftRole.Lead)
-            val spec = DraftSpec(host, role, a.getString("kind").orEmpty(), a.getString("repo").orEmpty(), a.getString("group").orEmpty(), a.getString("run").orEmpty())
-            runtimes[host]?.let { rt -> DraftScreen(rt, spec, { nav.popBackStack() }, tone = toneOf(model.tabs.tabOf(host, rt.state.value.runs[spec.runId])?.colour ?: colourOf(model, host, spec.repo, spec.group)), beside = beside) { id, why -> openAgent(host, id, Tab.Chat); why?.let(onProblem) } } ?: Gone { nav.popBackStack() }
+            val spec = DraftSpec(host, role, a.getString("kind").orEmpty(), a.getString("repo").orEmpty(), a.getString("group").orEmpty(), a.getString("run").orEmpty(), a.getString("start").orEmpty())
+            val hidden by container.prefs.hidden.collectAsStateWithLifecycleCompat()
+            runtimes[host]?.let { rt -> DraftScreen(rt, spec, { nav.popBackStack() }, tone = toneOf(model.tabs.tabOf(host, rt.state.value.runs[spec.runId])?.colour ?: colourOf(model, host, spec.repo, spec.group)), beside = beside, known = remember(model.tabs, hidden) { model.tabs.known(host, hidden) }) { id, why -> openAgent(host, id, Tab.Chat); why?.let(onProblem) } } ?: Gone { nav.popBackStack() }
         }
         composable(Routes.SHELL) { e ->
             val host = e.arguments!!.getString("id")!!

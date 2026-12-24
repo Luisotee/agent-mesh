@@ -107,7 +107,7 @@ private fun leadItem(r: LeadRow, h: HomeHost, asksByRun: Map<String, List<Waitin
     val asking = asks.mapTo(HashSet()) { it.agent.id }
     val leader = r.leader
     val waits = h.side.agentWaits
-    fun item(a: Agent, depth: Int) = AgentItem(a, depth, agentWords(a, waits[a.id], a.id in asking), a.id in asking, isWorking(a))
+    fun item(a: Agent, depth: Int) = AgentItem(a, depth, agentWords(a, waits[a.id], a.id in asking), a.id in asking, isWorking(a) || worksInBackground(a, waits[a.id]))
     val live = ArrayList<AgentItem>()
     val done = r.ended.mapTo(ArrayList()) { item(it, 0) }
     fun put(a: Agent, depth: Int) { if (ended(a) && a.id !in asking && exitKind(a) != ExitKind.Failed) done.add(item(a, 0)) else live.add(item(a, depth)) }

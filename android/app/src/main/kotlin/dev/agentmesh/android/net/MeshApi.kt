@@ -80,6 +80,15 @@ import dev.agentmesh.gen.agentmesh.v1.PromptAnswer
 import dev.agentmesh.gen.agentmesh.v1.ListProjectsRequest
 import dev.agentmesh.gen.agentmesh.v1.ListPromptsRequest
 import dev.agentmesh.gen.agentmesh.v1.Project
+import dev.agentmesh.gen.agentmesh.v1.CheckPlaceRequest
+import dev.agentmesh.gen.agentmesh.v1.CheckPlaceResponse
+import dev.agentmesh.gen.agentmesh.v1.EndProjectStartRequest
+import dev.agentmesh.gen.agentmesh.v1.ListPlacesRequest
+import dev.agentmesh.gen.agentmesh.v1.ListPlacesResponse
+import dev.agentmesh.gen.agentmesh.v1.ListProjectStartsRequest
+import dev.agentmesh.gen.agentmesh.v1.PlaceSource
+import dev.agentmesh.gen.agentmesh.v1.ProjectStart
+import dev.agentmesh.gen.agentmesh.v1.StartProjectRequest
 import dev.agentmesh.gen.agentmesh.v1.QueuedPrompt
 import dev.agentmesh.gen.agentmesh.v1.RemoveBacklogItemRequest
 import dev.agentmesh.gen.agentmesh.v1.RemovePluginRequest
@@ -199,7 +208,7 @@ val UI_ACTIONS = listOf(
     "readTranscript", "promptAgent", "switchAgent", "listModelChoices", "listAgents", "listWaiting", "listAgentWaits", "listPullRequests", "holdPullRequest", "clearModelHold", "getUsage", "getCost", "getRunOverview",
     "transcribeAudio", "setLanguage", "addRecordingFile", "startRecording", "addRecordingSegment", "finishRecording", "discardRecording", "listRecordings",
     "listPermissions", "decidePermission", "getAgentProgress", "listAgentCommands", "getPromptSuggestion", "addAttachment", "getAttachment",
-    "startRun", "spawnAgent", "startSetup", "listProjects", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
+    "startRun", "spawnAgent", "startSetup", "listProjects", "listPlaces", "checkPlace", "startProject", "listProjectStarts", "endProjectStart", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
     "listPrompts", "withdrawPrompt", "sendPromptAnyway", "interruptAgent", "openShell", "listShells", "closeShell",
     "listAccounts", "addAccount", "updateAccount", "removeAccount", "loginAccount", "setAccountKey",
     "setMode", "listBacklog", "removeBacklogItem", "requestBacklogStart", "listPlugins", "installPlugin", "removePlugin", "resumeAgent", "handOverRun",
@@ -596,6 +605,20 @@ interface MeshApi {
     /** The repos the host knows (its `repos.dir` folders and where agents worked), with their branches. */
     suspend fun listProjects(): List<Project>
 
+    /** Where a lead could work, by what was typed: the host's own repos and folders, or ([github]) the user's repos there. */
+    suspend fun listPlaces(query: String, github: Boolean): ListPlacesResponse = error("not supported")
+
+    /** What starting in a place would do, before anything is done: a [path] of the host, a [url] to clone, or (neither) a new project. */
+    suspend fun checkPlace(path: String = "", url: String = "", name: String = "", task: String = ""): CheckPlaceResponse = error("not supported")
+
+    /** Makes a place a project (cloned, created, or given its first commit, whose [seen] list the user saw) and starts [lead] in it. */
+    suspend fun startProject(path: String, url: String, name: String, seen: String, lead: SpawnSpec): ProjectStart = error("not supported")
+
+    suspend fun listProjectStarts(): List<ProjectStart> = error("not supported")
+
+    /** Cancels a start at work or forgets a failed one, and stops its empty run. */
+    suspend fun endProjectStart(id: String) { error("not supported") }
+
     /** What `mesh cost` prints: for a run, or (with [since], a span back from now such as `7d`) a window. */
     suspend fun getCost(runId: String = "", since: String = "", agents: Boolean = false): GetCostResponse
 
@@ -889,11 +912,27 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     override suspend fun startSetup(kind: String): StartSetupResponse = service.startSetup(StartSetupRequest.newBuilder().setMeta(newMeta()).setKind(kind).build()).ok()
 
     override suspend fun spawn(s: SpawnSpec): SpawnAgentResponse =
-        service.spawnAgent(
-            SpawnAgentRequest.newBuilder().setMeta(newMeta()).setRunId(s.runId).setRepo(s.repo).setSlug(s.slug).setRole(s.role).setKind(s.kind)
+        service.spawnAgent(spawnRequest(s).setMeta(newMeta()).build()).ok()
+
+    private fun spawnRequest(s: SpawnSpec): SpawnAgentRequest.Builder =
+            SpawnAgentRequest.newBuilder().setRunId(s.runId).setRepo(s.repo).setSlug(s.slug).setRole(s.role).setKind(s.kind)
                 .setTier(s.tier).setModel(s.model).setEffort(s.effort).setTask(s.task).setProfile(s.profile).setPlain(s.plain).setBase(s.base).setGroup(s.group).setHost(s.host).setAccount(s.account)
-                .also { b -> s.launch?.let { b.setLaunch(LaunchArgs.newBuilder().addAllArgs(it).build()) } }.build(),
-        ).ok()
+                .also { b -> s.launch?.let { b.setLaunch(LaunchArgs.newBuilder().addAllArgs(it).build()) } }
+
+    override suspend fun listPlaces(query: String, github: Boolean): ListPlacesResponse =
+        service.listPlaces(ListPlacesRequest.newBuilder().setQuery(query).setSource(if (github) PlaceSource.PLACE_SOURCE_GITHUB else PlaceSource.PLACE_SOURCE_HOST).build()).ok()
+
+    override suspend fun checkPlace(path: String, url: String, name: String, task: String): CheckPlaceResponse =
+        service.checkPlace(CheckPlaceRequest.newBuilder().setPath(path).setUrl(url).setName(name).setTask(task).build()).ok()
+
+    override suspend fun startProject(path: String, url: String, name: String, seen: String, lead: SpawnSpec): ProjectStart =
+        service.startProject(StartProjectRequest.newBuilder().setMeta(newMeta()).setPath(path).setUrl(url).setName(name).setFirstCommitSeen(seen).setLead(spawnRequest(lead)).build()).ok().start
+
+    override suspend fun listProjectStarts(): List<ProjectStart> = service.listProjectStarts(ListProjectStartsRequest.getDefaultInstance()).ok().startsList
+
+    override suspend fun endProjectStart(id: String) {
+        service.endProjectStart(EndProjectStartRequest.newBuilder().setMeta(newMeta()).setId(id).build()).ok()
+    }
 
     override suspend fun restartWith(agent: String, launch: List<String>): SwitchAgentResponse =
         service.switchAgent(SwitchAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).setLaunch(LaunchArgs.newBuilder().addAllArgs(launch).build()).build()).ok()

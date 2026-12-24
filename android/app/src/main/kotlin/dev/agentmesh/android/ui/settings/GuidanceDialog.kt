@@ -131,7 +131,7 @@ fun GuidanceDialog(runtime: HostRuntime, scope: String, canEdit: Boolean, onClos
                             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).testTag("guidance-version-${v.id}")) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        "#${v.id} · ${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(v.at.seconds * 1000))} · ${v.by}" + if (i == 0) " · now" else "",
+                                        "#${v.id}, ${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(v.at.seconds * 1000))}, ${v.by}" + if (i == 0) ", now" else "",
                                         Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                     if (canEdit && i > 0) TextButton(

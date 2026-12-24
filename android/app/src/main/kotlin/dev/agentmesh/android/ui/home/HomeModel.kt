@@ -1,5 +1,7 @@
 package dev.agentmesh.android.ui.home
 
+import dev.agentmesh.gen.agentmesh.v1.ProjectStart
+import dev.agentmesh.gen.agentmesh.v1.ProjectStartState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -35,6 +37,8 @@ data class HostStatus(
     val hostId: String, val name: String, val up: Boolean, val loading: Boolean, val readOnly: Boolean, val note: String,
     /** The CLIs it can launch a plain agent on, each with its detected state. */
     val choices: List<CliStateInfo> = emptyList(),
+    /** The projects it is making ready for a lead, or could not. */
+    val starts: List<ProjectStart> = emptyList(),
 )
 
 /** Everything the home screen draws, across hosts: equal when nothing a row shows changed. */
@@ -85,7 +89,7 @@ fun rememberHome(): HomeModel {
         else combine(rts.map { it.state }) { states ->
             val status = rts.mapIndexed { i, rt ->
                 val s = states[i]
-                HostStatus(rt.hostId, rt.host?.name ?: rt.hostId, s.conn is ConnState.Ready, loadingOf(s), isReadOnlyDevice(s), noteOf(s.conn), cliChoices(s.settings.keys, s.daemon))
+                HostStatus(rt.hostId, rt.host?.name ?: rt.hostId, s.conn is ConnState.Ready, loadingOf(s), isReadOnlyDevice(s), noteOf(s.conn), cliChoices(s.settings.keys, s.daemon), s.starts.filter { it.state != ProjectStartState.PROJECT_START_STATE_DONE })
             }
             HomeModel(
                 status, buildTabs(rts.mapIndexed { i, rt -> homeHost(rt.hostId, status[i].name, states[i]) }, pins, hidden),
@@ -108,7 +112,8 @@ class HomeActions(
     /** A plain agent on [kind]: a CLI like in a terminal, no task and no mesh. */
     val newAgent: (hostId: String, repo: String, group: String, kind: String) -> Unit = { _, _, _, _ -> },
     val addAgent: (hostId: String, runId: String) -> Unit = { _, _ -> },
-    val addProject: (hostId: String) -> Unit = {},
+    /** Opens a project start again: its progress, or its message after it failed. */
+    val openStart: (hostId: String, startId: String) -> Unit = { _, _ -> },
     /** Changes the repos of the super project [group], or makes one when it is empty. */
     val superProject: (hostId: String, group: String) -> Unit = { _, _ -> },
     /** Starts the Operator on [kind], or finds the one that runs, and opens its chat. */

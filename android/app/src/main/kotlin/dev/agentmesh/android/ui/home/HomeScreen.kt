@@ -2,6 +2,7 @@ package dev.agentmesh.android.ui.home
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -106,6 +107,9 @@ import dev.agentmesh.android.ui.rail
 import dev.agentmesh.android.ui.record.RecordControl
 import dev.agentmesh.android.ui.rememberNowMs
 import dev.agentmesh.android.ui.toneOf
+import dev.agentmesh.android.derive.startWords
+import dev.agentmesh.gen.agentmesh.v1.ProjectStart
+import dev.agentmesh.gen.agentmesh.v1.ProjectStartState
 import dev.agentmesh.gen.agentmesh.v1.SetModeResponse
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -298,6 +302,7 @@ private fun NewLead(container: Color, ink: Color, onClick: () -> Unit) {
 private fun LeadsPage(model: HomeModel, a: HomeActions, firstOpen: Boolean, onRecord: (String) -> Unit) {
     val now = rememberNowMs(false)
     val leads = model.tabs.leads
+    val starts = model.hosts.flatMap { h -> h.starts.map { h to it } }
     Page(
         rail.page, squareStart = firstOpen,
         foot = {
@@ -310,12 +315,31 @@ private fun LeadsPage(model: HomeModel, a: HomeActions, firstOpen: Boolean, onRe
         },
     ) {
         if (model.loading) item(key = "loading") { SkeletonRows("Loading the leads", Modifier.padding(horizontal = 18.dp, vertical = 12.dp), rows = 6) }
-        else if (leads.isEmpty()) item(key = "empty") { Text("No lead is running.", Modifier.padding(horizontal = 24.dp, vertical = 18.dp).testTag("home-empty"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        else if (leads.isEmpty() && starts.isEmpty()) item(key = "empty") { Text("No lead is running.", Modifier.padding(horizontal = 24.dp, vertical = 18.dp).testTag("home-empty"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        items(starts, key = { "start:${it.second.id}" }, contentType = { "start" }) { (h, s) -> Box(motionItem()) { StartRow(s, if (model.many) h.name else "") { a.openStart(h.hostId, s.id) } } }
         items(leads, key = { it.second.key }, contentType = { "lead" }) { (tab, l) -> Box(motionItem()) { LeadLineRow(l, tab, model.many, model.canAct(l.row.hostId), now, a) } }
     }
 }
 
-/** What belongs to a host and no project: the Operator, a recording, a plain agent, another project. */
+/** A project being made ready for its lead, or one that could not be: a tap opens the draft it came from. */
+@Composable
+private fun StartRow(s: ProjectStart, host: String, onClick: () -> Unit) {
+    val failed = s.state == ProjectStartState.PROJECT_START_STATE_FAILED
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 10.dp).testTag("project-start"),
+        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(48.dp).background(rail.agent, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(if (failed) Lucide.X else Lucide.FolderPlus, null, Modifier.size(20.dp), tint = if (failed) MaterialTheme.colorScheme.error else rail.drawn)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(s.place.name + if (host.isEmpty()) "" else " on $host", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(startWords(s), style = MaterialTheme.typography.bodyMedium, color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** What belongs to a host and no project: the Operator, a recording, a plain agent, a super project. */
 @Composable
 private fun LeadsMenu(model: HomeModel, a: HomeActions, onRecord: (String) -> Unit, dismiss: () -> Unit) {
     var restart by remember { mutableStateOf<Pair<HostStatus, String>?>(null) }
@@ -339,7 +363,6 @@ private fun LeadsMenu(model: HomeModel, a: HomeActions, onRecord: (String) -> Un
             val why = cliUnavailable(c)
             MenuItem("New ${cliName(c.kind)} agent", Lucide.Terminal, enabled = why == null && h.up, tag = "new-agent-${c.kind}", note = why.orEmpty()) { dismiss(); a.newAgent(h.hostId, "", "", c.kind) }
         }
-        MenuItem("Add a project…", Lucide.FolderPlus, tag = "add-project") { dismiss(); a.addProject(h.hostId) }
         MenuItem("New super project…", Lucide.Puzzle, enabled = h.up, tag = "new-super") { dismiss(); a.superProject(h.hostId, "") }
     }
     restart?.let { (h, kind) ->

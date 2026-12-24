@@ -68,7 +68,7 @@ import kotlinx.coroutines.launch
 
 private val slug = Regex("^[a-z0-9-]+$")
 
-/** A host's owner as its row shows it: `personal`, `work · TEIA`, or `owner unknown` when none is set. */
+/** A host's owner as its row shows it: `personal`, `work, <org>`, or `owner unknown` when none is set. */
 private fun ownerLabel(h: KnowledgeHost): String = when (h.owner) {
     KnowledgeOwner.KNOWLEDGE_OWNER_PERSONAL -> "personal"
     KnowledgeOwner.KNOWLEDGE_OWNER_WORK -> if (h.org.isNotEmpty()) "work, ${h.org}" else "work"

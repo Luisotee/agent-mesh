@@ -28,6 +28,7 @@ import dev.agentmesh.android.theme.Themes
 import dev.agentmesh.android.ui.AgentMeshTheme
 import dev.agentmesh.android.ui.AppNav
 import dev.agentmesh.android.ui.LocalContainer
+import com.google.protobuf.Timestamp
 import dev.agentmesh.gen.agentmesh.v1.*
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
@@ -48,7 +49,7 @@ import kotlin.coroutines.intrinsics.COROUTINE_SUSPENDED
  * The app as pictures, for whoever changes the UI (nobody here has an emulator: `android/CLAUDE.md`). Each test opens the
  * whole app on a screen of a seeded host with made-up projects and writes PNGs to `app/build/shots/` (or `$SHOTS_DIR`):
  * a 411x891dp phone in the built-in look, a shared dark theme and a light one. They are for looking at, not goldens:
- * nothing compares pixels. With `SHOTS=1` this file is the only test source compiled.
+ * nothing compares pixels. With `SHOTS=1` this folder is the only test source compiled.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -126,6 +127,18 @@ class ShotsTest {
         answers["listSettings"] = { emptyList<Setting>() }
         answers["listProjects"] = { listOf("shop-api", "shop-web").map { Project.newBuilder().setPath("/home/dev/$it").setName(it).build() } }
         answers["setMode"] = { SetModeResponse.newBuilder().setMode("balanced").setSource("host").setPace("normal").setPaceSource("host").build() }
+        fun place(kind: PlaceKind, name: String, owner: String = "") = Place.newBuilder().setKind(kind).setName(name).setPath("/home/dev/$name").setShownPath("~/$name").setOwner(owner).setUrl(if (owner.isEmpty()) "" else "https://github.com/$owner/$name")
+        answers["listPlaces"] = { a ->
+            ListPlacesResponse.newBuilder().apply {
+                if (a[1] == true) addPlaces(place(PlaceKind.PLACE_KIND_REMOTE, "shop-mail", "dev-shop")) else { addPlaces(place(PlaceKind.PLACE_KIND_REPO, "shop-tools")); addPlaces(place(PlaceKind.PLACE_KIND_FOLDER, "price-notes")) }
+            }.build()
+        }
+        answers["checkPlace"] = { a ->
+            if (a[1] != "") CheckPlaceResponse.newBuilder().setPlace(place(PlaceKind.PLACE_KIND_REMOTE, "shop-mail", "someone-else")).build()
+            else CheckPlaceResponse.newBuilder().setPlace(place(PlaceKind.PLACE_KIND_FOLDER, "price-notes")).setFirstCommit(
+                FirstCommit.newBuilder().setCount(3).setSize(48_000).setSeen("s").addFiles(FirstCommitFile.newBuilder().setPath("notes.md").setSize(12_000)).addFiles(FirstCommitFile.newBuilder().setPath("2026/prices.csv").setSize(35_000)).addFiles(FirstCommitFile.newBuilder().setPath("readme.md").setSize(1_000)).addLeftOut(FirstCommitFile.newBuilder().setPath(".env").setWhy("secret")),
+            ).build()
+        }
         answers["getPromptSuggestion"] = { "" }
         answers["listAgentCommands"] = { ListAgentCommandsResponse.newBuilder().setSupported(true).build() }
         answers["getAgentProgress"] = { GetAgentProgressResponse.newBuilder().setSupported(true).setContextTokens(84_000).setContextWindow(200_000).build() }
@@ -153,7 +166,7 @@ class ShotsTest {
         while (c.runtimes.value[h.id] == null && System.currentTimeMillis() < until) Thread.sleep(20)
         val rt = c.runtimes.value.getValue(h.id)
         started += rt
-        rt.onState(ConnState.Ready(HelloResponse.newBuilder().addAllClis(listOf("claude", "codex", "agy", "opencode")).build()))
+        rt.onState(ConnState.Ready(HelloResponse.newBuilder().addAllCapabilities(listOf("clis", "project_start")).addAllClis(listOf("claude", "codex", "agy", "opencode")).build()))
         rt.onFrame(snapshot(
             listOf(run("r1", "Faster checkout", at = now - 3_000_000), run("r2", "Dark theme", at = now - 9_000_000), run("r3", "Same-day delivery", at = now - 6_000_000), run("r4", "Move to Postgres 18", at = now - 90_000_000)),
             agents ?: listOf(
@@ -203,4 +216,63 @@ class ShotsTest {
     @Test fun leads() = shots("leads")
     @Test fun project() = shots("project") { tap("tab-shop-api") }
     @Test fun chat() = shots("chat") { openText("Faster checkout"); await("chat-assistant") }
+
+    // The rest of the app, in one theme each; the light one where a page is mostly cards.
+    private fun one(name: String, theme: String = "rail", c: AppContainer = app(), scale: Float = 1f, ready: () -> Unit = {}) = shots(name, c, listOf(theme), scale, ready = ready)
+    private fun lead() { openText("Faster checkout"); await("chat-assistant") }
+
+    @Test fun limits() = one("limits") { tap("limits") }
+    @Test fun leadsBig() = one("leads-font2", scale = 2f)
+    @Test fun projectBig() = one("project-font2", scale = 2f) { tap("tab-shop-api") }
+    @Test fun chatBig() = one("chat-font2", scale = 2f) { lead() }
+    @Test fun where() = one("where") { tap("new-lead"); tap("where-field"); await("where-github") }
+    @Test fun whereFolder() = one("where-folder", "latte") { tap("new-lead"); tap("where-field"); await("where-place"); compose.onAllNodes(hasTestTag("where-place"))[1].performClick(); await("first-commit") }
+    @Test fun whereClone() = one("where-clone") { tap("new-lead"); tap("where-field"); tap("where-github"); await("where-owner") }
+    @Test fun draft() = one("draft") { tap("tab-shop-api"); tap("new-lead") }
+    @Test fun details() = one("details") { lead(); tap("details-open") }
+    @Test fun worker() = one("worker", "dracula") { lead(); openText("cart"); await("chat-assistant") }
+    @Test fun terminal() = one("terminal") { lead(); tap("terminal-toggle") }
+    @Test fun settings() = one("settings", "latte") { tap("open-settings") }
+    @Test fun activity() = one("activity") { tap("open-activity") }
+    @Test fun search() = one("search") { tap("open-search"); compose.onAllNodes(hasTestTag("search-field"))[0].performTextInput("shop") }
+    @Test fun leadsMenu() = one("leads-menu") { tap("leads-more") }
+    @Test fun projectOptions() = one("project-options") { tap("tab-shop-api"); tap("project-options") }
+    @Test fun model() = one("model") { lead(); tap("agent-model") }
+    @Test fun many() = one("many", c = app(List(31) { i ->
+        if (i == 0) a("lead", "shop-api-lead", working, "r1", "shop-api", role = root) else a("w$i", "shop-api-part-$i", if (i % 4 == 0) idle else working, "r1", "shop-api", if (i % 5 == 0) "w${i - 1}" else "lead")
+    })) { tap("tab-shop-api") }
+    @Test @Config(sdk = [36], qualifiers = "w900dp-h700dp-land-xhdpi") fun wide() = one("wide") { lead() }
+    @Test fun first() {
+        val ctx = ApplicationProvider.getApplicationContext<Application>()
+        File(ctx.filesDir, "hosts.json").delete()
+        one("first", c = AppContainer(ctx, Clear, newApi = { _, _ -> api() }))
+    }
 }
+
+private fun ts(ms: Long): Timestamp = Timestamp.newBuilder().setSeconds(ms / 1000).setNanos(((ms % 1000) * 1_000_000).toInt()).build()
+
+private fun run(id: String, title: String = id, status: RunStatus = RunStatus.RUN_STATUS_OPEN, at: Long = 1_000): Run =
+    Run.newBuilder().setId(id).setTitle(title).setStatus(status).setCreatedAt(ts(at)).build()
+
+private fun agent(
+    id: String, runId: String = "r1", role: AgentRole = AgentRole.AGENT_ROLE_WORKER, parent: String = "",
+    state: AgentState = AgentState.AGENT_STATE_IDLE, name: String = id, at: Long = 1_000, needsInput: Int = 0, detail: String = "",
+): Agent = Agent.newBuilder().setId(id).setRunId(runId).setName(name).setRole(role).setParentId(parent).setState(state)
+    .setNeedsInput(needsInput).setStateDetail(detail).setCreatedAt(ts(at)).setKind("claude").setRepo("/home/u/shop-api").build()
+
+private fun message(id: String, runId: String = "r1", from: String, to: String, type: MessageType, body: String = "", at: Long = 1_000): Message =
+    Message.newBuilder().setId(id).setRunId(runId).setFrom(Actor.newBuilder().setClass_(ActorClass.ACTOR_CLASS_ROOT).setId(from)).setToId(to)
+        .setType(type).setBody(body).setCreatedAt(ts(at)).build()
+
+private const val GEN = "g1"
+
+private fun snapshot(runs: List<Run>, agents: List<Agent>, seq: Long = 0): SubscribeEventsResponse = SubscribeEventsResponse.newBuilder()
+    .setSnapshot(Snapshot.newBuilder().addAllRuns(runs).addAllAgents(agents).setCursor(Cursor.newBuilder().setGeneration(GEN).setSeq(seq))).build()
+
+private fun ev(seq: Long, at: Long = 5_000, agentId: String = "", runId: String = "", block: Event.Builder.() -> Unit): SubscribeEventsResponse =
+    SubscribeEventsResponse.newBuilder().setEvent(Event.newBuilder().setSeq(seq).setGeneration(GEN).setTime(ts(at)).setAgentId(agentId).setRunId(runId).apply(block)).build()
+
+private fun userNotice(seq: Long, kind: String, agentId: String = "w1", forUser: Boolean = true, tab: String = "chat", title: String = "shop-fix sent a plan", body: String = "Change the typo", tag: String = "", at: Long = 5_000, notify: Boolean = forUser) =
+    ev(seq, at, agentId) { setUserNotice(dev.agentmesh.gen.agentmesh.v1.UserNotice.newBuilder().setKind(kind).setTitle(title).setBody(body).setAgentId(agentId).setTab(tab).setForUser(forUser).setTag(tag).setNotify(notify)) }
+
+private fun messageSent(seq: Long, m: Message, at: Long = 5_000) = ev(seq, at, runId = m.runId) { setMessageSent(MessageSent.newBuilder().setMessage(m)) }
