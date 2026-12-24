@@ -95,7 +95,7 @@ clean() {
   if [ "$app_days" -gt 0 ]; then clean_apps; fi
   if command -v pnpm >/dev/null && [ -z "$(find "$base/.pnpm-pruned" -mtime -7 2>/dev/null)" ]; then
     # Told by the program: this script's own command line names pnpm too.
-    if ! pgrep -u "$(id -u)" -f '^([^ ]*/)?(pnpm|node .*pnpm)' >/dev/null; then
+    if ! pgrep -u "$(id -u)" -f '^([^ ]*/)?(node [^ ]*/)?pnpm([.][cm]?js)?( |$)' >/dev/null; then
       pnpm store prune >/dev/null 2>&1
       touch "$base/.pnpm-pruned"
     fi
