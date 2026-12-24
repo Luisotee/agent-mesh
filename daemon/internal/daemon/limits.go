@@ -1403,14 +1403,16 @@ func (d *Daemon) settleLimit(ctx context.Context, agentID, auto string) error {
 
 // moveLimitedCrossCLI moves a worker at its usage limit to the first entry routing would pick across CLIs
 // (`nextEntry`, the same ranking and pace rules a looping worker's move uses), in a successor that takes over
-// its committed work. With no usable entry the worker stays LIMITED and is reopened at its reset.
+// its committed work. With no usable entry the worker stays at its limit and is reopened at its reset. A worker
+// retired at its limit meanwhile (retireLimitedPass) moves the same way, as soon as an entry is usable
+// (wakeLimitedPass asks at every pass).
 func (d *Daemon) moveLimitedCrossCLI(ctx context.Context, agentID string) error {
 	r := d.store.Read(ctx)
 	a, err := r.GetAgent(agentID)
 	if err != nil {
 		return err
 	}
-	if a.State != v1.AgentState_AGENT_STATE_LIMITED || a.PendingReopen != nil {
+	if !limitedCandidate(a) {
 		return nil
 	}
 	pick, notes, ok := d.nextEntry(ctx, r, a, nil, false)
@@ -1433,17 +1435,24 @@ func (d *Daemon) moveLimitedCrossCLI(ctx context.Context, agentID string) error 
 	if err != nil {
 		if cur, gerr := d.store.Read(ctx).GetAgent(agentID); gerr == nil && !stopped(cur) {
 			d.tellBlocked(ctx, r, a, lineOf(err.Error())) // refused before the stop: it waits for its reset
+		} else if stopped(a) {
+			// Parked already, so it stays a candidate at every pass: a refused move is not asked again for a while.
+			d.limitTried.Store(agentID, d.now().Add(parkedMoveRetry))
 		}
 	}
 	return err
 }
 
-// limitedMoveOK is whether a worker at its usage limit may move to another CLI: a worker on a routed tier (a
-// named model stays where it was named) that a successor can start from (`stuckSameKindOnly` keeps the rest). The
+// parkedMoveRetry is how long a worker retired at its limit waits after a refused move before the next try.
+const parkedMoveRetry = 10 * time.Minute
+
+// limitedMoveOK is whether a worker at its usage limit may move to another CLI: a worker on a routed tier, or one
+// started on a named model whose level the catalog knows (workTier: it moves at that level, never below it), that a
+// successor can start from (`stuckSameKindOnly` keeps the rest). The
 // other roles are not moved but replaced at their limit (limit_replace.go): an asker, a researcher and a courier take
 // their question to another CLI, a round's member is replaced by its round, and a root moves by `switchLead`.
-func limitedMoveOK(r store.Reader, a *v1.Agent) bool {
-	return a.Role == v1.AgentRole_AGENT_ROLE_WORKER && phaseRoute(a) != "" && !stuckSameKindOnly(r, a)
+func (d *Daemon) limitedMoveOK(r store.Reader, a *v1.Agent) bool {
+	return a.Role == v1.AgentRole_AGENT_ROLE_WORKER && (phaseRoute(a) != "" || d.workTier(r, a) != "") && !stuckSameKindOnly(r, a)
 }
 
 // settleLimitTx is settleLimit's store write. cross reports that the worker's own chain is spent and it may move
@@ -1531,7 +1540,7 @@ func (d *Daemon) settleLimitTx(ctx context.Context, agentID, auto string) (cross
 				if allHeld.After(until) {
 					until = allHeld
 				}
-				if limitedMoveOK(tx.Reader, a) {
+				if d.limitedMoveOK(tx.Reader, a) {
 					// A worker that may move across CLIs is not settled here: the move (or its wait) decides, and a
 					// worker is never a collected member the round would wait on.
 					cross = true

@@ -98,10 +98,10 @@ func (d *Daemon) stuckCandidate(a *v1.Agent) bool {
 		a.SessionId != "" && a.PendingReopen == nil && d.rt.adapters.HasCapability(a.Kind, transcript.Cap)
 }
 
-// limitedCandidate is a worker the usage-limit pass moves on: LIMITED at its limit, on this host, not a peer's, a
-// bridge's or an adopted agent (the same kinds of agent a stuck move leaves alone).
+// limitedCandidate is a worker the usage-limit pass moves on: at its limit (LIMITED, or retired there until its reset),
+// on this host, not a peer's, a bridge's or an adopted agent (the same kinds of agent a stuck move leaves alone).
 func limitedCandidate(a *v1.Agent) bool {
-	return a.Role == v1.AgentRole_AGENT_ROLE_WORKER && a.State == v1.AgentState_AGENT_STATE_LIMITED && a.RemoteId == "" &&
+	return a.Role == v1.AgentRole_AGENT_ROLE_WORKER && courierAtLimit(a) && a.RemoteId == "" &&
 		!a.Bridge && !a.Plain && !isAdopted(a) && a.PendingReopen == nil
 }
 
@@ -649,16 +649,30 @@ func leftEntry(tried []string, kind string, names ...string) bool {
 // modelOf is the model an agent runs: the one set on it, else the one its CLI was seen on.
 func modelOf(a *v1.Agent) string { return orDefault(a.Model, a.ObservedModel) }
 
+// workTier is the tier an agent's work is at: its phase's own, else, for a worker started on a named model (it has no
+// tier), the level the catalog rates that model at for its job. A move reads it, so the work never lands on a weaker
+// model than the one it was given. "" when neither is known.
+func (d *Daemon) workTier(r store.Reader, a *v1.Agent) string {
+	tier := a.Tier
+	if a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING && a.ExecTier != "" {
+		tier = a.ExecTier
+	}
+	if tier != "" || a.Role != v1.AgentRole_AGENT_ROLE_WORKER {
+		return tier
+	}
+	if level, rated, _ := d.catalogRating(r, a.Kind, a.Model, agentJobKind(a, orDefault(a.Job, "build"))); rated && level >= routing.Light {
+		return level.String()
+	}
+	return ""
+}
+
 // nextEntry is the first entry of the agent's ranking it can move to now: at its tier's level, not the one it is on
 // or left before, and past the filters, holds and reserves a default pick keeps to. sameKind keeps it on its CLI.
 // The notes say what was passed over. Under patient pace a local-slot wait, or a free model held within the cap, is
 // not passed over for a paid model: the move is left to the stuck alert instead of parking a looping worker on a held
 // model (waiting suits approve/spawn, which name the wait in their answer).
 func (d *Daemon) nextEntry(ctx context.Context, r store.Reader, a *v1.Agent, tried []string, sameKind bool) (stuckPick, []string, bool) {
-	tier := a.Tier
-	if a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING && a.ExecTier != "" {
-		tier = a.ExecTier
-	}
+	tier := d.workTier(r, a)
 	job := a.Job
 	if job == "" {
 		job = effortJobOf("worker", a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING, tier, false, "")
@@ -1087,6 +1101,21 @@ func (d *Daemon) handOverStopped(ctx context.Context, a *v1.Agent, pick stuckPic
 	// Past here the agent is gone: whatever fails, it comes back or its lead hears where its work is.
 	stoppedWith := func(err error) error {
 		d.putBrowseMeta(ctx, a.Id, browseHeirKey(a.Id), "") // no successor: its tabs close like any ended agent's
+		if _, parked := limitRetiredUntil(a); parked && !mv.manual {
+			// It was parked at its limit and nothing took its work: it is parked again, and resumed at its reset as
+			// before (the stop took the mark off, retireTx), so its lead has nothing to do.
+			werr := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
+				cur, gerr := tx.GetAgent(a.Id)
+				if gerr != nil || cur.State != v1.AgentState_AGENT_STATE_RETIRED || cur.StateDetail != "" || cur.PendingReopen != nil {
+					return gerr
+				}
+				cur.StateDetail = a.StateDetail
+				return tx.PutAgent(cur)
+			})
+			if werr == nil {
+				return err
+			}
+		}
 		lost := ""
 		if len(helpers) > 0 {
 			lost = " Its helpers were retired: " + strings.Join(helpers, ", ") + "."
@@ -1199,6 +1228,9 @@ func (d *Daemon) stoppedSuccessor(ctx context.Context, a *v1.Agent, pick stuckPi
 		prefix = ""
 	} else if a.ExecTier != "" {
 		tier = a.ExecTier
+	}
+	if tier == "" {
+		tier = d.workTier(r, a) // started on a named model: its successor works at that model's level
 	}
 	if mv.tier != "" {
 		tier = mv.tier
