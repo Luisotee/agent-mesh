@@ -2231,6 +2231,7 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 		}
 		return nil, err
 	}
+	d.capFreed.Delete(a0.Id) // the freed place is taken: once
 	d.deliverSoon(out.Agent.Id)
 	out.Agent = d.view(out.Agent)
 	return connect.NewResponse(out), nil
