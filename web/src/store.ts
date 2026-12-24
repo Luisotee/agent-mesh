@@ -68,6 +68,8 @@ export interface HostState {
   snapshots: number
   /** What the host decided to tell the user (`UserNotice` events), newest last, at most `MAX_ACTIVITY`: kept as they arrive on this connection. */
   activity: ActivityItem[]
+  /** The newest notice the user has read, on any of their devices; none from a host that doesn't keep it. */
+  activityRead?: bigint
   cursor?: Cursor
   log: LogLine[]
 }
@@ -144,7 +146,7 @@ export function applyFrame(s: HostState, frame: Frame): HostState {
       const messageLoad = Object.fromEntries(Object.entries(s.messageLoad).filter(([id]) => id in runs))
       // The queues of agents the host no longer has go; the others are listed again by the views that show them.
       const prompts = Object.fromEntries(Object.entries(s.prompts).filter(([id]) => id in agents))
-      return { ...s, synced: true, runs, agents, messages, messageLoad, prompts, snapshots: s.snapshots + 1, cursor: frame.value.cursor }
+      return { ...s, synced: true, runs, agents, messages, messageLoad, prompts, snapshots: s.snapshots + 1, activityRead: frame.value.activityRead?.seq, cursor: frame.value.cursor }
     }
     case 'resumed':
       return { ...s, synced: true }
@@ -162,6 +164,9 @@ export function applyFrame(s: HostState, frame: Frame): HostState {
 
 function applyEvent(s: HostState, e: Event): HostState {
   const cursor: Cursor = { $typeName: 'agentmesh.v1.Cursor', generation: e.generation, seq: e.seq }
+  // What is new for the user and what they read change nothing a view reads again.
+  if (e.payload.case === 'runNews') return withRun({ ...s, cursor }, e.runId, (r) => ({ ...r, newsSeq: e.seq }))
+  if (e.payload.case === 'readMarked') return markedRead({ ...s, cursor }, e.runId, e.payload.value.seq)
   // Every event of a run may change its overview (an agent's state, a plan, a report, a pull request): an open overview
   // reads it again, debounced, when this moves (never on a timer).
   const next: HostState = e.runId ? { ...s, cursor, runEpoch: { ...s.runEpoch, [e.runId]: (s.runEpoch[e.runId] ?? 0) + 1 } } : { ...s, cursor }
@@ -377,6 +382,17 @@ export function dropPrompt(agentId: string, id: string): (s: HostState) => Parti
     const list = s.prompts[agentId]
     return { promptsDone: { ...s.promptsDone, [id]: true }, promptTouch: touch(s, agentId), ...(list?.some((x) => x.id === id) ? { prompts: { ...s.prompts, [agentId]: list.filter((x) => x.id !== id) } } : {}) }
   }
+}
+
+function withRun(s: HostState, id: string, change: (r: Run) => Run): HostState {
+  const r = s.runs[id]
+  return r ? { ...s, runs: { ...s.runs, [id]: change(r) } } : s
+}
+
+/** The user has read up to `seq`: of a run or, with none, of the notices. It only moves forward. */
+export function markedRead(s: HostState, runId: string, seq: bigint): HostState {
+  if (!runId) return s.activityRead !== undefined && seq > s.activityRead ? { ...s, activityRead: seq } : s
+  return (s.runs[runId]?.readSeq ?? seq) < seq ? withRun(s, runId, (r) => ({ ...r, readSeq: seq })) : s
 }
 
 function withAgent(s: HostState, id: string, change: (a: Agent) => Agent): HostState {

@@ -48,6 +48,8 @@ export interface Lead {
   finished: Agent[]
   /** Agents of the run that wait on the user. */
   needs: number
+  /** It has something new for the user that no device of theirs has read. */
+  unread: boolean
   last: number
   created: number
   /** Closed, or nothing in it is alive. */
@@ -62,9 +64,12 @@ export interface Project {
   /** Its folder on the host; empty for a super project. */
   repo: string
   /** The projects a super project holds, in the order its group lists them; empty for a project. */
-  parts: { repo: string; name: string }[]
-  /** The name of its super project in `projects.groups`. */
+  parts: Project[]
+  /** A super project's key in `projects.groups`: the folder of its own leads, so never changed by a new name. */
   group?: string
+  /** The super project this one is in. */
+  within?: Project
+  /** Its leads; a super project's are those across its repos, each repo keeps its own. */
   leads: Lead[]
   earlier: Lead[]
   /** Runs led from another project with a worker here. */
@@ -252,7 +257,7 @@ function leadsOf(hostId: string, s: HostState, asking: ReadonlySet<string>): Lea
     const row: Lead = {
       hostId, run, agent: lead, ledBy: run.leadId ? s.agents[run.leadId] : undefined,
       helpers: [...first.helpers, ...rest.helpers], workers: [...first.workers, ...rest.workers],
-      finished: [], needs: 0, last: 0, created: ms(run.createdAt), earlier: false,
+      finished: [], needs: 0, unread: run.newsSeq > run.readSeq, last: 0, created: ms(run.createdAt), earlier: false,
     }
     const shown = leadAgents(row)
     const inTree = new Set(shown.map((a) => a.id))
@@ -271,6 +276,8 @@ const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is
 export const SHOWN = 'projects.shown'
 /** The names and colours the user gave projects, by repo or `group:<name>`. */
 export const LOOKS = 'projects.looks'
+/** The super projects: a name to the folders it holds. */
+export const GROUPS = 'projects.groups'
 export const pinsOf = (s: HostState) => strings(jsonOf(s.settings[SHOWN]))
 
 export interface Looks { [key: string]: { name?: string; colour?: string } }
@@ -309,24 +316,31 @@ function projectsOf(hostId: string, s: HostState, leads: Lead[]): Project[] {
   const newest = (a: Project, b: Project) => b.newest - a.newest || a.name.localeCompare(b.name)
   const held = new Set<string>()
   const groups: Project[] = []
-  for (const [name, repos] of Object.entries(groupsOf(jsonOf(s.settings['projects.groups'])))) {
+  for (const [name, repos] of Object.entries(groupsOf(jsonOf(s.settings[GROUPS])))) {
     if (repos.length === 0) continue
     // The group's own agents run in its scratch folder (`<state>/groups/<name>`).
     const own = [...by.values()].find((p) => p.repo.endsWith(`/groups/${name}`))
     const parts = repos.map(get)
-    const all = own ? [own, ...parts] : parts
-    all.forEach((p) => held.add(p.repo))
-    const byStart = (a: Lead, b: Lead) => b.created - a.created
-    groups.push({
-      key: `${hostId}:group:${name}`, hostId, repo: '', name, group: name, parts: parts.map((p) => ({ repo: p.repo, name: p.name })),
-      leads: all.flatMap((p) => p.leads).sort(byStart), earlier: all.flatMap((p) => p.earlier).sort(byStart), also: [],
-      needs: all.reduce((n, p) => n + p.needs, 0), newest: Math.max(...all.map((p) => p.newest)), colour: looks[`group:${name}`]?.colour ?? '', shown: parts.some((p) => p.shown),
-    })
+    const look = looks[`group:${name}`]
+    const group: Project = {
+      key: `${hostId}:group:${name}`, hostId, repo: '', name: look?.name || name, group: name, parts,
+      leads: own?.leads ?? [], earlier: own?.earlier ?? [], also: own?.also ?? [], needs: own?.needs ?? 0,
+      newest: Math.max(...[own, ...parts].map((p) => p?.newest ?? 0)), colour: look?.colour ?? '', shown: parts.some((p) => p.shown),
+    }
+    if (own) held.add(own.repo)
+    // A repo in two super projects stands in the first.
+    for (const p of parts) p.within ??= group
+    groups.push(group)
   }
   // A run with no agent says no place to work in (a lead that could not start): there is no project to name or open.
   const named = [...by.values()].filter((p) => !held.has(p.repo) && (p.repo || p.needs > 0 || p.leads.some((l) => leadAgents(l).length > 0)))
   return [...groups.sort(newest), ...named.sort(newest)]
 }
+
+/** How many of its agents wait for the user, those of the repos of a super project too. */
+export const needsOf = (p: Project): number => p.needs + p.parts.reduce((n, x) => n + x.needs, 0)
+/** A lead of it, or of a repo of it, has something new. */
+export const isUnread = (p: Project): boolean => p.leads.some((l) => l.unread) || p.parts.some(isUnread)
 
 const cache = new Map<string, { of: unknown[]; lists: Lists }>()
 

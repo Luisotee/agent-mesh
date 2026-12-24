@@ -47,6 +47,9 @@ export const testPush = (c: MeshClient) => c.testPush({ meta: meta(), deviceId: 
 export const handOverRun = (c: MeshClient, runId: string, o: { to?: string; back?: boolean; decision?: 'accept' | 'decline' }) => c.handOverRun({ meta: meta(), runId, to: o.to ?? '', back: o.back ?? false, decision: o.decision ?? '' })
 
 /** Changes a run's title. */
+/** Notes how far the user has read, for all their devices: a run's news or, with no run, the notices. */
+export const markRead = (c: MeshClient, runId: string, seq: bigint) => c.markRead({ meta: meta(), runId, seq })
+
 export const renameRun = (c: MeshClient, runId: string, title: string) => c.renameRun({ meta: meta(), runId, title })
 
 /** Asks the user's apps to show a view (`agent`, `terminal`, `messages`, `plan`, `pr`, `settings` or `run`): the same call an agent's CLI makes. */

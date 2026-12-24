@@ -1,13 +1,14 @@
 import { Crown, LayoutGrid, Plus, Waypoints } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
-import { isAlive, leadAgents, type Lead, type Project } from '../lists'
+import { MANY } from '../groups'
+import { isAlive, isUnread, leadAgents, needsOf, type Lead, type Project } from '../lists'
 import { leadIcon, projectIcon, statusOf, toneStyle } from '../look'
-import { Count, Disc, Tile } from '../parts/disc'
+import { Count, Disc, GroupTile, NewDot, Tile } from '../parts/disc'
 import { href, projectRoute, type Route } from '../router'
 import type { HostLists } from '../use'
 import { leadLine, leadTitle, shortTime } from '../words'
-import { everyProject, projectWorks, useRail } from './rail'
+import { anyWorks, everyProject, projectWorks, useRail } from './rail'
 import { atWork } from './tree'
 
 const DAY = 86_400_000
@@ -24,7 +25,7 @@ export function PhoneTabs({ all, route, open }: { all: HostLists[]; route: Route
   const projects = everyProject(all)
   const needs = all.reduce((n, h) => n + h.lists.asking.size, 0)
   const here = useRef<HTMLAnchorElement>(null)
-  useEffect(() => here.current?.scrollIntoView({ block: 'nearest', inline: 'center' }), [open])
+  useEffect(() => void here.current?.scrollIntoView({ block: 'nearest', inline: 'center' }), [open])
   const tab = (picked: boolean) => cn('flex w-[88px] shrink-0 flex-col items-center gap-2.5 rounded-t-[22px] px-1 pt-3.5 pb-3.5', picked && 'bg-(--under)')
   const name = 'max-w-full truncate text-[12.5px] font-semibold'
   return (
@@ -34,12 +35,26 @@ export function PhoneTabs({ all, route, open }: { all: HostLists[]; route: Route
         <span className={cn(name, route.at !== 'home' && 'text-muted-foreground')}>Leads</span>
       </a>
       {tiles.map(({ at, project: p }) => {
-        const picked = p.key === open
+        const inside = p.key === open || p.parts.some((x) => x.key === open)
+        // A super project of many is one tab until one is in it.
+        const spread = p.group && (inside || p.parts.length <= MANY)
+        const one = (x: Project, mark: ReactNode) => {
+          const picked = x.key === open
+          return (
+            <a key={x.key} href={href(projectRoute(x))} ref={picked ? here : undefined} style={toneStyle(x, projects)} aria-current={picked ? 'page' : undefined} className={tab(picked)}>
+              {mark}
+              <span className={cn(name, picked ? 'text-tone' : 'text-muted-foreground')}>{x.name}</span>
+            </a>
+          )
+        }
+        const tile = (x: Project) => one(x, <Tile icon={projectIcon(x, projects)} size={52} needs={x.needs} working={projectWorks(x, at.lists)} unread={isUnread(x)} />)
+        if (!p.group) return tile(p)
+        if (!spread) return one(p, <GroupTile project={p} projects={projects} size={52} needs={needsOf(p)} working={anyWorks(p, at.lists)} unread={isUnread(p)} />)
         return (
-          <a key={p.key} href={href(projectRoute(p))} ref={picked ? here : undefined} style={toneStyle(p, projects)} aria-current={picked ? 'page' : undefined} className={tab(picked)}>
-            <Tile icon={projectIcon(p, projects)} size={52} needs={p.needs} working={projectWorks(p, at.lists)} />
-            <span className={cn(name, picked ? 'text-tone' : 'text-muted-foreground')}>{p.name}</span>
-          </a>
+          <div key={p.key} role="group" aria-label={p.name} className="flex shrink-0 rounded-t-[22px] bg-card">
+            {one(p, <Tile hollow icon={LayoutGrid} size={52} needs={p.needs} working={projectWorks(p, at.lists)} unread={p.leads.some((l) => l.unread)} />)}
+            {p.parts.map(tile)}
+          </div>
         )
       })}
       <a href={href({ at: 'all' })} aria-current={route.at === 'all' ? 'page' : undefined} className={tab(route.at === 'all')}>
@@ -66,7 +81,7 @@ export function LeadsList({ all }: { all: HostLists[] }) {
     ...at.lists.projects.flatMap((project) => project.leads.map((lead) => ({ at, project: project as Project | undefined, lead }))),
     ...(at.lists.operator?.agent && !at.lists.operator.earlier ? [{ at, project: undefined, lead: at.lists.operator }] : []),
   ])
-  rows.sort((a, b) => Number(b.lead.needs > 0) - Number(a.lead.needs > 0) || b.lead.last - a.lead.last)
+  rows.sort((a, b) => Number(b.lead.needs > 0) - Number(a.lead.needs > 0) || Number(b.lead.unread) - Number(a.lead.unread) || b.lead.last - a.lead.last)
   const setup = all.find((h) => h.up && !h.lists.operator?.agent)
   return (
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-3 pb-28">
@@ -102,12 +117,12 @@ function Row({ at, project, lead, projects }: { at: HostLists; project?: Project
         <Disc icon={leadIcon(lead, project)} size={56} lead status={{ ...statusOf(a, view, true), badge: need ? undefined : statusOf(a, view, true).badge }} />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-2">
-            <span className="min-w-0 flex-1 truncate text-[16px] font-bold">{leadTitle(lead, at.lists)}</span>
+            <span className={cn('min-w-0 flex-1 truncate text-[16px]', lead.unread ? 'font-extrabold' : 'font-bold')}>{leadTitle(lead, at.lists)}</span>
             <time dateTime={new Date(lead.last).toISOString()} className={cn('shrink-0 text-[13px]', need ? 'text-needtx' : 'text-muted-foreground')}>{listTime(lead.last)}</time>
           </span>
           <span className="mt-0.5 flex items-center gap-2">
             <span className={cn('min-w-0 flex-1 truncate text-[14.5px]', !need && 'text-muted-foreground')}><span className={cn('font-semibold', need && 'text-needtx')}>{who}:</span> {line}</span>
-            <Count n={lead.needs} />
+            {need ? <Count n={lead.needs} /> : lead.unread && <NewDot className="mr-1.5 size-2.5" />}
           </span>
           <span className="mt-0.5 flex min-w-0 gap-2 text-[13px]">
             <span className="truncate font-semibold text-tone">{project?.name ?? at.host.info.name}</span>

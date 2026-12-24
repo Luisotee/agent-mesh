@@ -37,7 +37,7 @@ function useMenu(o: Open): MenuEntry[] {
   const agent = useAgentMenu(o.at, o.agent)
   return o.lead && isLead(o.agent) ? lead : agent
 }
-const NO_LEAD = (o: Open): Lead => ({ hostId: o.at.host.info.id, run: o.at.host.store.getState().runs[o.agent.runId]!, agent: o.agent, helpers: [], workers: [], finished: [], needs: 0, last: 0, created: 0, earlier: false })
+const NO_LEAD = (o: Open): Lead => ({ hostId: o.at.host.info.id, run: o.at.host.store.getState().runs[o.agent.runId]!, agent: o.agent, helpers: [], workers: [], finished: [], needs: 0, unread: false, last: 0, created: 0, earlier: false })
 
 /** The chat's top on a wide window: whose chat it is, of which project, and what it runs on. */
 export function ChatHead({ open: o, projects, terminal, onTerminal, extra }: { open: Open; projects: Project[]; terminal: boolean; onTerminal: () => void; extra?: React.ReactNode }) {
@@ -72,7 +72,7 @@ export function PhoneHead({ open: o, onBack, terminal, onTerminal, extra }: { op
   if (!team.some((x) => x.id === a.id)) team.push(a)
   const views = o.at.lists.views
   const here = useRef<HTMLButtonElement>(null)
-  useEffect(() => here.current?.scrollIntoView({ block: 'nearest', inline: 'center' }), [a.id])
+  useEffect(() => void here.current?.scrollIntoView({ block: 'nearest', inline: 'center' }), [a.id])
   return (
     <header className="shrink-0">
       <div className="flex items-center gap-1 px-1.5 pt-1.5">

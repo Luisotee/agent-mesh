@@ -18,7 +18,10 @@ import { useReloadOnNewDaemon } from '@/web/version'
 import { syncPush } from '@/web/push'
 import type { DesktopApi, OpenedLink } from '../../shared/api'
 import { Asked } from './ask'
+import { Picking } from './shell/picking'
 import { ChatBody, ChatHead, NextWaiting, PhoneHead, type Open } from './chat/chat'
+import type { Project } from './lists'
+import { useReading } from './chat/reading'
 import { toneStyle } from './look'
 import { Action, Empty } from './parts/bits'
 import { cameFrom, go, href, projectRoute, routeNow, startedByClick, up, useRoute, type Route } from './router'
@@ -26,7 +29,7 @@ import { AllProjects } from './shell/all'
 import { LeadsList, NewLeadButton, PhoneTabs } from './shell/phone'
 import { Rail, everyProject } from './shell/rail'
 import { PhoneTop, TitleBar } from './shell/title-bar'
-import { ProjectPane } from './shell/tree'
+import { ProjectPane, ranked } from './shell/tree'
 import { lookByName, wear, RAIL } from './theme'
 import { useLists, usePlace, type HostLists } from './use'
 
@@ -48,6 +51,7 @@ export function RailApp({ api }: { api: DesktopApi }) {
           <TooltipProvider delay={400}>
             <Shell opened={opened} onOpenedDone={() => setOpened(undefined)} />
             <Asked />
+            <Picking />
             <Notices />
           </TooltipProvider>
         </LazyMotion>
@@ -202,7 +206,7 @@ function Phone({ all, route, place, open, projects, style }: Parts) {
       {route.at !== 'page' && <PhoneTabs all={all} route={route} open={project?.key} />}
       <main className={cn('relative flex min-h-0 flex-1 flex-col bg-(--under)', route.at !== 'page' && 'rounded-t-[26px]', route.at === 'home' && 'rounded-tl-none')}>
         <Notes all={all} at={place.at ?? all[0]} />
-        {route.at === 'home' ? <LeadsList all={all} /> : project && place.at ? <ProjectPane phone at={place.at} project={project} /> : route.at === 'all' ? <AllProjects all={all} /> : <Gone route={route} at={place.at} />}
+        {route.at === 'home' ? <LeadsList all={all} /> : project && place.at ? <ProjectPane phone at={place.at} project={project} projects={projects} /> : route.at === 'all' ? <AllProjects all={all} /> : <Gone route={route} at={place.at} />}
         {(route.at === 'home' || project) && <NewLeadButton route={project ? { at: 'new', ...strip(projectRoute(project)) } : { at: 'new' }} />}
       </main>
     </div>
@@ -223,16 +227,20 @@ function Wide({ all, route, place, open, projects, project, style, narrow }: Par
   const [pane, setPane] = useState(false)
   const picked = route.at === 'agent' ? route.agent : ''
   useEffect(() => setPane(route.at === 'project'), [picked, route.at])
+  // A project opens at its first lead, or at a new one: its leads are beside the chat.
+  const first = !narrow && route.at === 'project' && place.at && place.project ? firstOf(place.at, place.project) : undefined
+  const firstTo = first && href(first)
+  useEffect(() => void (first && go(first, true)), [firstTo])
   const at = place.at ?? all.find((h) => h.lists.projects.some((p) => p === project))
   const setup = !!place.lead?.run.setup
   const operator = setup || (route.at === 'page' && route.page === 'operator')
-  const content = route.at === 'all' ? <AllProjects all={all} /> : at && project ? <ProjectPane at={at} project={project} open={picked} /> : undefined
+  const content = route.at === 'all' ? <AllProjects all={all} /> : at && project ? <ProjectPane at={at} project={project} projects={projects} open={picked} /> : undefined
   const terminal = route.at === 'agent' && route.view === 'terminal'
   return (
     <div className="flex h-dvh flex-col pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
       <TitleBar all={all} />
       <div className="flex min-h-0 flex-1">
-        <Rail all={all} open={project?.key} page={operator ? 'operator' : route.at === 'all' ? 'all' : undefined} />
+        <Rail all={all} open={project?.key} page={operator ? 'operator' : route.at === 'all' ? 'all' : route.at === 'new' && !project ? 'new' : undefined} />
         <div style={style} className="relative flex min-w-0 flex-1 rounded-tl-3xl bg-tint">
           {content && !narrow && <aside className="flex w-[304px] shrink-0 flex-col">{content}</aside>}
           <main style={{ '--under': 'var(--background)' } as React.CSSProperties} className={cn('m-3 flex min-w-0 flex-1 flex-col overflow-hidden rounded-[20px] bg-background', content && !narrow && 'ml-0')}>
@@ -256,7 +264,12 @@ function Wide({ all, route, place, open, projects, project, style, narrow }: Par
 /** The agent's chat, or its terminal in its place; the chat stays, so that what was read and written is there on the way back. */
 function AgentArea({ open, place, route }: { open?: Open; place: ReturnType<typeof usePlace>; route: Extract<Route, { at: 'agent' }> }) {
   if (!open) return <Gone route={route} at={place.at} />
+  return <Agent open={open} route={route} />
+}
+
+function Agent({ open, route }: { open: Open; route: Extract<Route, { at: 'agent' }> }) {
   const terminal = route.view === 'terminal'
+  useReading(open.at.host, open.lead?.agent?.id === open.agent.id ? open.agent.runId : undefined)
   return (
     <>
       <ChatBody key={`${open.at.host.info.id}/${open.agent.id}`} open={open} active={!terminal} />
@@ -310,5 +323,10 @@ function Gone({ route, at }: { route: Route; at?: HostLists }) {
     return <Empty title={route.at === 'agent' ? 'This agent is gone' : 'This project is gone'} action={<Action onClick={() => go({ at: 'home' })}>All leads</Action>}>It was deleted, or its lead was.</Empty>
   }
   return <PickOne />
+}
+/** Where a project opens: at the lead that comes first in its list, else at a new one. */
+function firstOf(at: HostLists, p: Project): Route {
+  const [lead] = ranked(at, p).filter((l) => l.agent)
+  return lead?.agent ? { at: 'agent', host: p.hostId, agent: lead.agent.id } : { at: 'new', ...strip(projectRoute(p)) }
 }
 const PickOne = () => <Empty title="Pick a lead" />

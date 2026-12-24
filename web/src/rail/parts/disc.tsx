@@ -1,6 +1,7 @@
 import { Check, Clock, Moon, Pause, Square, X, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { BADGE_WORD, type Badge, type Status } from '../look'
+import type { Project } from '../lists'
+import { BADGE_WORD, projectIcon, toneStyle, type Badge, type Status } from '../look'
 
 const BADGE: Record<Badge, { icon?: LucideIcon; className: string }> = {
   need: { className: 'bg-state-needs text-onneed' },
@@ -31,7 +32,7 @@ export function Crown({ size }: { size: number }) {
 }
 
 /** An agent as a round mark: a lead's is filled with the project's colour and wears a crown. */
-export function Disc({ icon: Icon, size, lead = false, status, className }: { icon: LucideIcon; size: number; lead?: boolean; status?: Status; className?: string }) {
+export function Disc({ icon: Icon, size, lead = false, status, questions = 0, className }: { icon: LucideIcon; size: number; lead?: boolean; status?: Status; /** How many of its questions wait: from two on its mark counts them. */ questions?: number; className?: string }) {
   const badge = status?.badge
   const inner = size - 6
   const mark = Math.max(16, Math.round(size * 0.36))
@@ -39,7 +40,7 @@ export function Disc({ icon: Icon, size, lead = false, status, className }: { ic
   return (
     <span className={cn('relative grid shrink-0 place-items-center', className)} style={{ width: size, height: size }}>
       <span
-        className={cn('grid place-items-center rounded-full', lead ? 'bg-tone text-ink' : 'bg-disc text-tone', badge === 'need' && 'ring-2 ring-state-needs/35')}
+        className={cn('grid place-items-center rounded-full', lead ? '[background:var(--rail-lead,var(--color-tone))] text-ink' : 'bg-disc text-tone', badge === 'need' && 'ring-2 ring-state-needs/35')}
         style={{ width: inner, height: inner }}
       >
         <Icon aria-hidden style={{ width: inner * 0.42, height: inner * 0.42 }} strokeWidth={2} />
@@ -48,7 +49,7 @@ export function Disc({ icon: Icon, size, lead = false, status, className }: { ic
       {lead && <Crown size={Math.round(size * 0.44)} />}
       {badge && (
         <span role="img" aria-label={BADGE_WORD[badge]} title={BADGE_WORD[badge]} className={cn('absolute -right-px -bottom-px grid place-items-center rounded-full text-[0.7em] font-extrabold ring-2 ring-(--under,var(--rail-tint))', BADGE[badge].className)} style={{ width: mark, height: mark, fontSize: mark * 0.68 }}>
-          {B ? <B aria-hidden strokeWidth={3} style={{ width: mark * 0.6, height: mark * 0.6 }} /> : '!'}
+          {B ? <B aria-hidden strokeWidth={3} style={{ width: mark * 0.6, height: mark * 0.6 }} /> : questions > 1 ? questions : '!'}
         </span>
       )}
     </span>
@@ -61,15 +62,41 @@ export function Count({ n, className }: { n: number; className?: string }) {
   return <span aria-label={`${n} waiting for you`} className={cn('grid h-[22px] min-w-[22px] place-items-center rounded-full bg-state-needs px-1.5 text-[13px] leading-none font-bold text-onneed tabular-nums', className)}>{n}</span>
 }
 
-/** A project's tile: its icon on its colour, how many of its agents wait, and the arc while one is at work. */
-export function Tile({ icon: Icon, size, needs = 0, working = false, className }: { icon: LucideIcon; size: number; needs?: number; working?: boolean; className?: string }) {
+/** Something new for the user, in what nothing waits for them. */
+export const NewDot = ({ className }: { className?: string }) => <span role="img" aria-label="New for you" title="New for you" className={cn('size-2 shrink-0 rounded-full bg-foreground', className)} />
+
+interface Marks { size: number; needs?: number; working?: boolean; unread?: boolean; className?: string }
+const Mark = ({ needs = 0, unread }: Marks) => (needs > 0 ? <Count n={needs} className="absolute -top-2 -right-2" /> : unread ? <NewDot className="absolute -top-1 -right-1 size-3 ring-3 ring-background" /> : null)
+
+/** A super project folded to one tile: its repos' icons, or only their colours when there are many. */
+export function GroupTile({ project: p, projects, ...marks }: Marks & { project: Project; projects: Project[] }) {
+  const { size, working, className } = marks
+  const few = p.parts.length <= 4
   return (
     <span className={cn('relative grid shrink-0 place-items-center', className)} style={{ width: size, height: size }}>
       {working && <Working size={Math.round(size * 1.34)} />}
-      <span className="grid size-full place-items-center bg-tone text-ink" style={{ borderRadius: size * 0.29 }}>
+      <span className={cn('grid size-full place-content-center gap-[3px] bg-disc', few ? 'grid-cols-2' : 'grid-cols-3')} style={{ borderRadius: size * 0.29 }}>
+        {p.parts.slice(0, 9).map((x) => {
+          const Icon = projectIcon(x, projects)
+          const edge = size * (few ? 0.35 : 0.21)
+          return <span key={x.key} style={{ ...toneStyle(x, projects), width: edge, height: edge }} className="grid place-items-center rounded-[4px] bg-tone text-ink">{few && <Icon aria-hidden style={{ width: edge * 0.62, height: edge * 0.62 }} strokeWidth={2.2} />}</span>
+        })}
+      </span>
+      <Mark {...marks} />
+    </span>
+  )
+}
+
+/** A project's tile: its icon on its colour, how many of its agents wait, and the arc while one is at work. */
+export function Tile({ icon: Icon, hollow = false, ...marks }: Marks & { icon: LucideIcon; /** Only its outline, for the leads across a super project. */ hollow?: boolean }) {
+  const { size, working, className } = marks
+  return (
+    <span className={cn('relative grid shrink-0 place-items-center', className)} style={{ width: size, height: size }}>
+      {working && <Working size={Math.round(size * 1.34)} />}
+      <span className={cn('grid size-full place-items-center', hollow ? 'border-2 border-tone text-tone' : 'bg-tone text-ink')} style={{ borderRadius: size * 0.29 }}>
         <Icon aria-hidden style={{ width: size * 0.5, height: size * 0.5 }} strokeWidth={2} />
       </span>
-      <Count n={needs} className="absolute -top-2 -right-2" />
+      <Mark {...marks} />
     </span>
   )
 }

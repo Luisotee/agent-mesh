@@ -1,9 +1,9 @@
 import { Search } from 'lucide-react'
 import { useState } from 'react'
 import { Skeleton } from '@/components/ui/skeleton'
-import type { Project } from '../lists'
+import { needsOf, type Project } from '../lists'
 import { projectIcon, toneStyle } from '../look'
-import { Tile } from '../parts/disc'
+import { GroupTile, Tile } from '../parts/disc'
 import { Empty } from '../parts/bits'
 import { href, projectRoute } from '../router'
 import type { HostLists } from '../use'
@@ -24,7 +24,7 @@ export function AllProjects({ all }: { all: HostLists[] }) {
       </label>
       <div className="min-h-0 flex-1 overflow-y-auto pb-28">
         {all.map((at) => {
-          const rows = at.lists.projects.filter(fits)
+          const rows = at.lists.projects.filter((p) => !p.within && fits(p))
           return (
             <section key={at.host.info.id}>
               {all.length > 1 && <h2 className="px-2 pt-3 pb-1 text-[13px] font-semibold text-muted-foreground">{at.host.info.name}</h2>}
@@ -33,7 +33,7 @@ export function AllProjects({ all }: { all: HostLists[] }) {
                 {rows.map((p) => (
                   <li key={p.key} style={toneStyle(p, projects)}>
                     <a href={href(projectRoute(p))} className="flex min-h-14 items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-soft">
-                      <Tile icon={projectIcon(p, projects)} size={38} needs={p.needs} />
+                      {p.group ? <GroupTile project={p} projects={projects} size={38} needs={needsOf(p)} /> : <Tile icon={projectIcon(p, projects)} size={38} needs={p.needs} />}
                       <span className="min-w-0">
                         <span className="block truncate font-semibold">{p.name}</span>
                         <span className="block truncate text-[13px] text-muted-foreground">{p.parts.length > 0 ? p.parts.map((x) => x.name).join(', ') : p.leads.length > 0 ? `${p.leads.length} ${p.leads.length === 1 ? 'lead' : 'leads'}` : p.earlier.length > 0 ? `${p.earlier.length} finished` : 'No lead yet'}</span>

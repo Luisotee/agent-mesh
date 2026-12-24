@@ -7,3 +7,4 @@ dist-electron/
 test-results/
 build/
 release/
+dist-rail/

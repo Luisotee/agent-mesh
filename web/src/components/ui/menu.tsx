@@ -17,9 +17,9 @@ export type MenuEntry =
   | 'separator'
 
 const POPUP =
-  'z-50 min-w-48 max-h-(--available-height) overflow-y-auto origin-(--transform-origin) rounded-md border bg-popover p-1 text-[13px] text-foreground shadow-lg outline-none transition-[scale,opacity] duration-100 ease-out motion-reduce:transition-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0'
+  'z-50 min-w-56 max-w-[calc(100vw-1rem)] max-h-(--available-height) overflow-y-auto origin-(--transform-origin) rounded-2xl border bg-popover p-1.5 text-sm font-medium text-foreground shadow-2xl shadow-black/40 outline-none transition-[scale,opacity] duration-100 ease-out motion-reduce:transition-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0'
 const ITEM =
-  'flex cursor-default items-center gap-3 rounded-sm px-2 py-1.5 outline-none coarse:py-3 select-none data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-accent-foreground'
+  'flex cursor-default items-center gap-3 rounded-[10px] px-3 py-2 outline-none coarse:py-3 select-none data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-accent-foreground'
 
 function Items({ entries }: { entries: MenuEntry[] }) {
   // A heading and the entries after it (to the next heading or line) are one labelled group.
@@ -27,13 +27,13 @@ function Items({ entries }: { entries: MenuEntry[] }) {
   let group: React.ReactNode[] | undefined
   let label = ''
   const flush = (key: number) => {
-    if (group) out.push(<Base.Group key={`g${key}`}><Base.GroupLabel className="px-2 pt-1.5 pb-0.5 text-xs font-medium text-muted-foreground">{label}</Base.GroupLabel>{group}</Base.Group>)
+    if (group) out.push(<Base.Group key={`g${key}`}><Base.GroupLabel className="px-3 pt-1.5 pb-1 text-[13px] font-semibold text-muted-foreground">{label}</Base.GroupLabel>{group}</Base.Group>)
     group = undefined
   }
   entries.forEach((e, i) => {
     if (e === 'separator') {
       flush(i)
-      out.push(<Base.Separator key={i} className="my-1 h-px bg-border" />)
+      out.push(<Base.Separator key={i} className="mx-3 my-1.5 h-px bg-border" />)
     } else if ('heading' in e) {
       flush(i)
       group = []
@@ -127,7 +127,7 @@ export function MoreButton({ label, entries, className }: { label: string; entri
 export function RowContextMenu({ entries, children, className }: { entries: MenuEntry[]; children: React.ReactNode; className?: string }) {
   return (
     <ContextMenu.Root>
-      <ContextMenu.Trigger className={className}>{children}</ContextMenu.Trigger>
+      <ContextMenu.Trigger className={cn('[-webkit-touch-callout:none]', className)}>{children}</ContextMenu.Trigger>
       <ContextMenu.Portal>
         <ContextMenu.Positioner className="z-50">
           <ContextMenu.Popup className={POPUP}>

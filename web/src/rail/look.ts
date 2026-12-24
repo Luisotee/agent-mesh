@@ -56,17 +56,27 @@ const colours = new Given('agent-mesh.rail.colours', COLOURS.length)
 const icons = new Given('agent-mesh.rail.icons', PROJECT_ICONS.length)
 const leadIcons = new Given('agent-mesh.rail.lead-icons', LEAD_ICONS.length)
 
-/** Nothing runs in it, nothing waits and the user did not ask to keep it in sight. */
-export const isQuiet = (p: Project) => p.leads.length === 0 && p.also.length === 0 && p.needs === 0 && !p.shown
+/** Nothing runs in it, nothing waits and the user did not ask to keep it in sight. One in a super project is in sight with it. */
+export const isQuiet = (p: Project) => !p.group && !p.within && p.leads.length === 0 && p.also.length === 0 && p.needs === 0 && !p.shown
 
-const tone = (n: number | 'quiet') => ({ '--rail-tone': `var(--tone-${n})`, '--rail-tint': `var(--tint-${n})` }) as CSSProperties
+/** Which of the colours a project wears; a super project its first repo's, unless the user gave it one. */
+function colourOf(p: Project, all: Project[]): number | 'quiet' {
+  const chosen = COLOURS.indexOf(p.colour as (typeof COLOURS)[number])
+  if (chosen >= 0) return chosen
+  if (p.parts[0]) return colourOf(p.parts[0], all)
+  return isQuiet(p) ? 'quiet' : colours.take(p.key, p.key, all.filter((o) => !isQuiet(o) && !o.group).map((o) => o.key).sort())
+}
+
+/** A lead across repos is filled with the colours of them all, a slice each. */
+function slices(p: Project, all: Project[]): string {
+  const step = 360 / p.parts.length
+  return `conic-gradient(${p.parts.map((x, i) => `var(--tone-${colourOf(x, all)}) ${i * step}deg ${(i + 1) * step}deg`).join(', ')})`
+}
 
 /** The project's colours, for the element everything of it is in: `tone` and `tint` classes read them. */
 export function toneStyle(p: Project | undefined, all: Project[]): CSSProperties {
-  if (!p) return tone('quiet')
-  const chosen = COLOURS.indexOf(p.colour as (typeof COLOURS)[number])
-  if (chosen >= 0) return tone(chosen)
-  return isQuiet(p) ? tone('quiet') : tone(colours.take(p.key, p.key, all.filter((o) => !isQuiet(o)).map((o) => o.key).sort()))
+  const n = p ? colourOf(p, all) : 'quiet'
+  return { '--rail-tone': `var(--tone-${n})`, '--rail-tint': `var(--tint-${n})`, '--rail-lead': p?.parts.length ? slices(p, all) : `var(--tone-${n})` } as CSSProperties
 }
 
 export const projectIcon = (p: Project, all: Project[]): LucideIcon => PROJECT_ICONS[icons.take(p.key, p.repo ? repoName(p.repo) : p.name, all.map((o) => o.key).sort())]!

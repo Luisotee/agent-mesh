@@ -6,24 +6,33 @@ import { ActionMenu, RowContextMenu } from '@/components/ui/menu'
 import { cn } from '@/lib/utils'
 import { useLeadMenu, useAgentMenu, useProjectMenu } from '../menus'
 import { leadAgents, type Lead, type Project, type Worker } from '../lists'
-import { leadIcon, rank, roleIcon, statusOf } from '../look'
-import { Disc } from '../parts/disc'
+import { leadIcon, rank, roleIcon, statusOf, toneStyle } from '../look'
+import { Disc, NewDot } from '../parts/disc'
 import { IconButton, ModelLine } from '../parts/bits'
 import { href, projectRoute } from '../router'
 import type { HostLists } from '../use'
 import { doing, lastWord, leadLine, leadTitle } from '../words'
 
+/** A project's leads in their order: what needs the user, what is idle, then the rest. */
+export const ranked = (at: HostLists, p: Project): Lead[] => [...p.leads].sort((a, b) => rank(a, at.lists.views[a.agent?.id ?? '']) - rank(b, at.lists.views[b.agent?.id ?? '']) || b.created - a.created)
+
 /** A project: its name, then each lead with the agents under it. The project pane on a wide window, a tab on a phone. */
-export function ProjectPane({ at, project, open, phone = false }: { at: HostLists; project: Project; /** The agent whose chat is open. */ open?: string; phone?: boolean }) {
+export function ProjectPane({ at, project, projects, open, phone = false }: { at: HostLists; project: Project; /** Every project, for their colours. */ projects: Project[]; /** The agent whose chat is open. */ open?: string; phone?: boolean }) {
   const menu = useProjectMenu(at, project)
-  const leads = [...project.leads].sort((a, b) => rank(a, at.lists.views[a.agent?.id ?? '']) - rank(b, at.lists.views[b.agent?.id ?? '']) || b.created - a.created)
+  const leads = ranked(at, project)
+  // Leads of other projects with an agent here, under the project they are of.
+  const from = new Map<Project | undefined, Lead[]>()
+  for (const l of project.also) {
+    const p = at.lists.projects.find((x) => x.leads.includes(l))
+    from.set(p, [...(from.get(p) ?? []), l])
+  }
   const own = projectRoute(project) as { host: string; project: string }
   return (
     <section aria-label={project.name} className={cn('flex min-h-0 flex-1 flex-col', phone ? 'px-3 pt-4' : 'px-3 pt-4 pl-3.5')}>
       <header className="flex items-start gap-1 pb-2 pl-3">
         <div className="min-w-0 flex-1">
           <h1 className={cn('truncate leading-tight font-bold tracking-tight text-tone', phone ? 'text-[28px]' : 'text-[26px]')}>{project.name}</h1>
-          {project.parts.length > 0 && <p className="mt-0.5 text-[13px] text-muted-foreground">{project.parts.map((p) => p.name).join(', ')}</p>}
+          {project.parts.length > 0 && <p className="mt-0.5 text-[13px] text-muted-foreground">Leads across {across(project.parts.length)}</p>}
         </div>
         <IconButton icon={SlidersHorizontal} label="Project settings" onClick={menu.settings} />
         <ActionMenu align="end" entries={menu.entries} trigger={<IconButton icon={Ellipsis} label="More" />} />
@@ -35,14 +44,26 @@ export function ProjectPane({ at, project, open, phone = false }: { at: HostList
           </a>
         )}
         <ul className="flex flex-col gap-2">
-          {leads.map((l) => <LeadRows key={l.run.id} at={at} project={project} lead={l} open={open} />)}
+          {leads.map((l) => <LeadRows key={l.run.id} at={at} project={project} projects={projects} lead={l} open={open} />)}
         </ul>
-        {leads.length === 0 && <p className="px-3 py-6 text-sm text-muted-foreground">{project.earlier.length > 0 ? 'Nothing is running here.' : 'No lead yet. A lead takes a task, splits it and hands parts to other agents.'}</p>}
-        {project.also.length > 0 && <Slim label="Also working here">{project.also.map((l) => <LeadRow key={l.run.id} at={at} project={project} lead={l} open={open} />)}</Slim>}
+        {leads.length === 0 && <p className="px-3 py-4 text-sm leading-relaxed text-muted-foreground">{nothing(project)}</p>}
+        {[...from].map(([p, rows]) => (
+          <Slim key={p?.key ?? ''} label={p ? `Works here from ${p.name}` : 'Also working here'}>
+            {rows.map((l) => <div key={l.run.id} style={p && toneStyle(p, projects)}><LeadRow at={at} project={p ?? project} lead={l} open={open} /></div>)}
+          </Slim>
+        ))}
         {project.earlier.length > 0 && <Slim label={`${project.earlier.length} finished`} max={10} closed>{project.earlier.map((l) => <LeadRow key={l.run.id} at={at} project={project} lead={l} open={open} />)}</Slim>}
       </div>
     </section>
   )
+}
+
+const COUNTS = ['', '', 'both', 'all three', 'all four', 'all five', 'all six', 'all seven', 'all eight', 'all nine', 'all ten']
+const across = (n: number) => `${COUNTS[n] ?? `all ${n}`} projects`
+
+function nothing(p: Project): string {
+  if (p.group && p.earlier.length === 0) return `No lead across ${across(p.parts.length)} yet. The leads of each project are where they were.`
+  return p.earlier.length > 0 ? 'Nothing is running here.' : 'No lead yet. A lead takes a task, splits it and hands parts to other agents.'
 }
 
 /** A folded group of rows under a slim header; a long one opens ten at a time. */
@@ -63,7 +84,7 @@ function Slim({ label, children, closed = false, max = Infinity }: { label: stri
 /** Where each row's line comes from: one step in for each level. */
 const STEP = 36
 
-function LeadRows({ at, project, lead, open }: { at: HostLists; project: Project; lead: Lead; open?: string }) {
+function LeadRows({ at, project, projects, lead, open }: { at: HostLists; project: Project; projects: Project[]; lead: Lead; open?: string }) {
   const under: { agent: Agent; level: number; last: boolean; elsewhere?: boolean }[] = []
   const add = (workers: Worker[], helpers: Agent[], level: number) => {
     const n = workers.length + helpers.length
@@ -85,7 +106,7 @@ function LeadRows({ at, project, lead, open }: { at: HostLists; project: Project
       <LeadRow at={at} project={project} lead={lead} open={open} />
       {(under.length > 0 || done.length > 0) && (
         <ul aria-label={`Agents under ${leadTitle(lead, at.lists)}`}>
-          {under.map((u, i) => <AgentRow key={u.agent.id} at={at} agent={u.agent} level={u.level} open={open} elsewhere={u.elsewhere} last={u.level > 0 ? u.last : done.length === 0 && !under.slice(i + 1).some((x) => x.level === 0)} through={u.level > 0 && (done.length > 0 || under.slice(i + 1).some((x) => x.level === 0))} />)}
+          {under.map((u, i) => <AgentRow key={u.agent.id} at={at} agent={u.agent} repo={project.group ? project.parts.find((p) => p.repo === u.agent.repo) : undefined} projects={projects} level={u.level} open={open} elsewhere={u.elsewhere} last={u.level > 0 ? u.last : done.length === 0 && !under.slice(i + 1).some((x) => x.level === 0)} through={u.level > 0 && (done.length > 0 || under.slice(i + 1).some((x) => x.level === 0))} />)}
           {done.length > 0 && (
             <li className="relative">
               <Elbow level={0} last={rows.length === 0} half={20} />
@@ -127,9 +148,12 @@ function LeadRow({ at, project, lead, open }: { at: HostLists; project: Project;
   const picked = !!a && a.id === open
   const body = (
     <>
-      <Disc icon={leadIcon(lead, project)} size={52} lead status={status} />
+      <Disc icon={leadIcon(lead, project)} size={52} lead status={status} questions={lead.needs} />
       <span className="min-w-0 flex-1">
-        <span className="line-clamp-2 text-[15px] leading-5 font-semibold">{title}</span>
+        <span className="flex items-start gap-1.5">
+          <span className={cn('line-clamp-2 min-w-0 flex-1 text-[15px] leading-5', lead.unread ? 'font-extrabold' : 'font-semibold')}>{title}</span>
+          {lead.unread && <NewDot className="mt-1.5" />}
+        </span>
         <span className={cn('mt-0.5 block truncate text-[13.5px]', status.badge === 'need' ? 'font-medium text-needtx' : 'text-muted-foreground')}>{a ? leadLine(s, at.lists, lead) : 'No agent yet'}</span>
         {a && <ModelLine agent={a} className="mt-0.5" />}
       </span>
@@ -144,7 +168,7 @@ function LeadRow({ at, project, lead, open }: { at: HostLists; project: Project;
   )
 }
 
-function AgentRow({ at, agent: a, level, last, through = false, open, elsewhere = false, ended = false }: { at: HostLists; agent: Agent; level: number; last: boolean; /** The line of the level above goes on past it. */ through?: boolean; open?: string; elsewhere?: boolean; ended?: boolean }) {
+function AgentRow({ at, agent: a, repo, projects, level, last, through = false, open, elsewhere = false, ended = false }: { at: HostLists; agent: Agent; /** Its repo, under a lead across several. */ repo?: Project; projects?: Project[]; level: number; last: boolean; /** The line of the level above goes on past it. */ through?: boolean; open?: string; elsewhere?: boolean; ended?: boolean }) {
   const menu = useAgentMenu(at, a)
   const s = at.host.store.getState()
   const view = at.lists.views[a.id]
@@ -156,15 +180,16 @@ function AgentRow({ at, agent: a, level, last, through = false, open, elsewhere 
       <Elbow level={level} last={last} half={30} bright={status.working} />
       {through && <span aria-hidden className="absolute top-0 bottom-0 border-l-2 border-tone/32" style={{ left: 41 }} />}
       <RowContextMenu entries={menu}>
-        <a href={href({ at: 'agent', host: at.host.info.id, agent: a.id })} aria-current={picked ? 'page' : undefined} style={{ marginLeft: STEP + 24 + level * STEP }} className={cn('flex min-h-[60px] items-center gap-2.5 rounded-xl py-1.5 pr-2.5 pl-2 transition-colors', picked ? 'bg-picked' : 'hover:bg-picked/50', ended && 'opacity-75')}>
+        <a href={href({ at: 'agent', host: at.host.info.id, agent: a.id })} aria-current={picked ? 'page' : undefined} style={{ ...(repo && toneStyle(repo, projects ?? [])), marginLeft: STEP + 24 + level * STEP }} className={cn('flex min-h-[60px] items-center gap-2.5 rounded-xl py-1.5 pr-2.5 pl-2 transition-colors', picked ? 'bg-picked' : 'hover:bg-picked/50', ended && 'opacity-75')}>
           <Disc icon={roleIcon(a)} size={42} status={status} />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15px] leading-5 font-semibold">{view?.name ?? a.name}</span>
             <span className="mt-0.5 flex min-w-0 items-center gap-2 text-[13px]">
+              {repo && <span className="shrink-0 font-semibold text-tone">{repo.name}</span>}
               <span className={cn('max-w-[70%] shrink-0 truncate', status.badge === 'need' ? 'text-needtx' : 'text-muted-foreground')}>{word}</span>
-              <ModelLine agent={a} className="shrink" />
+              {!repo && <ModelLine agent={a} className="shrink" />}
             </span>
-            {elsewhere && <span className="block truncate text-xs text-muted-foreground">in {repoName(a.repo)}</span>}
+            {elsewhere && !repo && <span className="block truncate text-xs text-muted-foreground">in {repoName(a.repo)}</span>}
           </span>
         </a>
       </RowContextMenu>
