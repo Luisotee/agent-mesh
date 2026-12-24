@@ -163,7 +163,7 @@ impl Shell {
         let head = h_flex()
             .items_center()
             .gap(px(13.))
-            .child(self.disc(agent, 40., tone, cx).0.badge(status.badge).says(status.words))
+            .child(self.disc(agent, 40., tone, cx).0.badge(status.badge))
             .child(
                 v_flex().flex_1().min_w_0().gap(px(2.)).child(div().truncate().text_size(px(15.)).font_weight(FontWeight::BOLD).child(name.clone())).child(
                     h_flex()

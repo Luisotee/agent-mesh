@@ -230,8 +230,6 @@ pub fn step(a: &Agent) -> Option<u8> {
 /// What an agent's disc shows: its badge and whether it is lit.
 pub struct Status {
     pub badge: Badge,
-    /// The badge in a word or two.
-    pub words: String,
     pub working: bool,
 }
 
@@ -250,13 +248,7 @@ pub fn status(agent: &Agent, view: Option<&AgentView>, lead: bool) -> Status {
         (Some(Bucket::Idle), _) if lead => Badge::Idle,
         _ => Badge::None,
     };
-    let words = match badge {
-        Badge::Pause => "At a limit",
-        // Whom it waits on, when it is that and short enough to be a word or two.
-        Badge::Later | Badge::Idle => view.map(|v| v.status.as_str()).filter(|s| s.starts_with("Waiting on ") && s.len() <= 30).unwrap_or(badge.word()),
-        _ => badge.word(),
-    };
-    Status { badge, words: words.to_owned(), working: working(agent, view) }
+    Status { badge, working: working(agent, view) }
 }
 
 /// Whether something of the agent's runs, so it is shown lit: that would claim work of one nothing was heard from.

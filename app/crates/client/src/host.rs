@@ -324,6 +324,11 @@ impl Host {
                 }
             }
             let answer = host.api().approve_agent(request).await?;
+            if let Some(executor) = &answer.executor {
+                // No event tells of the link: without it the planner stands beside its builder until the agents are read again.
+                let (planner, executor) = (agent.id.clone(), executor.id.clone());
+                host.update(move |s| s.handed_over(&planner, &executor));
+            }
             let Some(on) = answer.executor.or(answer.agent) else { return Ok(None) };
             // It may still be on the model it planned with.
             let to = answer.reopen.unwrap_or_default();

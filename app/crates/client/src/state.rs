@@ -577,6 +577,12 @@ impl HostState {
         }
     }
 
+    /// `planner`'s plan is built by `executor`.
+    pub(crate) fn handed_over(&mut self, planner: &str, executor: &str) {
+        edit(&mut self.agents, planner, |a| executor.clone_into(&mut a.executor_id));
+        edit(&mut self.agents, executor, |a| planner.clone_into(&mut a.planner_id));
+    }
+
     /// The host forgot a run: it and everything held for it or its agents goes.
     fn drop_run(&mut self, run: &str) {
         let gone: Vec<Arc<Agent>> = self.agents.values().filter(|a| a.run_id == run).cloned().collect();

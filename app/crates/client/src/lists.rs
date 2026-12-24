@@ -303,7 +303,7 @@ fn order(a: &Agent, b: &Agent) -> std::cmp::Ordering {
 }
 
 /// A planner that handed its plan to an executor and stands by: it folds into the executor.
-fn is_standby_planner(a: &Agent, s: &HostState) -> bool {
+pub(crate) fn is_standby_planner(a: &Agent, s: &HostState) -> bool {
     a.phase() == AgentPhase::Planning && !matches!(a.state(), AgentState::NeedsInput | AgentState::Error) && !a.executor_id.is_empty() && s.agents.get(&a.executor_id).is_some_and(|e| is_alive(e))
 }
 
@@ -665,6 +665,7 @@ fn views(s: &HostState, lists: &Lists) -> BTreeMap<String, Arc<AgentView>> {
                 && (a.state() == AgentState::Retired || a.state() == AgentState::Exited && exit_of(a) == Exit::Stopped)
                 && s.messages.contains_key(&a.run_id)
                 && f.report.is_none()
+                && a.executor_id.is_empty()
                 && !prs.iter().any(|p| p.state == "merged");
             let view = AgentView {
                 cut_short,

@@ -3,7 +3,7 @@
 //! five steps, and what it does there. A smooth percentage would be invented; the steps are not.
 
 use crate::lists::{Stage, held_for_lead, is_alive};
-use crate::proto::{AgentRole, AgentStage, AgentState, OverviewAgent, PendingPermission, PullRequest, RunOverview};
+use crate::proto::{AgentPhase, AgentRole, AgentStage, AgentState, OverviewAgent, PendingPermission, PullRequest, RunOverview};
 use crate::state::HostState;
 use crate::words::{self, short_name_of};
 
@@ -80,7 +80,7 @@ fn task(a: &OverviewAgent, said: Option<&str>, repo: &str) -> Task {
     // No pull request: a worker that reported has done its job; an idle one waits for a task.
     if pr.is_none() && matches!(stage, AgentStage::Done | AgentStage::Unspecified) {
         if stage == AgentStage::Done || !a.report.is_empty() {
-            (out.word, out.doing, out.over, out.rank) = ("Done".into(), line(&[&a.report, &a.stage_detail, &a.about]), true, 4);
+            (out.word, out.doing, out.over, out.rank) = ("Finished".into(), line(&[&a.report, &a.stage_detail, &a.about]), true, 4);
         } else {
             out.word = said.map_or_else(|| if a.state() == AgentState::Starting { "Starting".into() } else { "Idle".into() }, str::to_owned);
             // The word already says it: a line that only repeats it, or says the same in other words, is left out.
@@ -95,7 +95,7 @@ fn task(a: &OverviewAgent, said: Option<&str>, repo: &str) -> Task {
         AgentStage::Building => "Building",
         AgentStage::Review => "Review",
         AgentStage::Checks => "Checks",
-        AgentStage::NeedsYou => "Waiting for you",
+        AgentStage::NeedsYou => "Needs you",
         AgentStage::Failed => "Failed",
         AgentStage::Done | AgentStage::Unspecified => "",
     };
@@ -145,17 +145,20 @@ fn task(a: &OverviewAgent, said: Option<&str>, repo: &str) -> Task {
                 _ => (MERGE, if pr.is_some_and(|p| p.held) { "Held by you" } else { "Ready to merge" }),
             };
             out.word = word.into();
+            // The agent's own word stands beside its title, so what its pull request waits for goes in the line.
+            if !a.reviewed {
+                out.doing.push_str(" · not reviewed");
+            } else if at == MERGE {
+                out.doing.push_str(if word == "Held by you" { " · held by you" } else { " · ready to merge" });
+            }
             at
         }
     };
     // Review is ticked only once a review round ran: an open pull request nobody reviewed stays at that step.
     if pr.is_some() && !a.reviewed && at > REVIEW {
         at = REVIEW;
-        if out.word == "Ready to merge" || out.word == "Checks" {
-            out.word = "Not reviewed".into();
-        }
     }
-    if let Some(said) = said.filter(|s| without_road(s) && !out.needs && !out.failed) {
+    if let Some(said) = said.filter(|_| !out.needs && !out.failed) {
         out.word = said.to_owned();
     }
     out.at = Some(at);
@@ -188,6 +191,10 @@ pub fn tasks(o: &RunOverview, s: &HostState, repo: &str) -> Vec<Task> {
     let own = |agent: &str| s.agents.get(agent).map_or(repo, |a| a.repo.as_str());
     for a in o.trouble.iter().chain(&o.working).chain(&o.idle) {
         if a.role() != AgentRole::Worker || out.iter().any(|t| t.agent_id == a.agent_id) {
+            continue;
+        }
+        // Its plan is carried out by another, whose task this is.
+        if s.agents.get(&a.agent_id).is_some_and(|g| g.phase() == AgentPhase::Planning && s.agents.contains_key(&g.executor_id)) {
             continue;
         }
         let prompt = s.permissions.iter().find(|p| p.agent_id == a.agent_id && !held_for_lead(p));

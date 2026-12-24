@@ -359,7 +359,7 @@ impl TerminalPane {
         let accent = Rail::of(cx).accent;
         let snapshot = self.render.update(&self.term)?;
         let colors = snapshot.colors()?;
-        let cursor: Option<CursorViewport> = if snapshot.cursor_visible()? { snapshot.cursor_viewport()? } else { None };
+        let cursor: Option<CursorViewport> = if !self.state.is_over() && snapshot.cursor_visible()? { snapshot.cursor_viewport()? } else { None };
         let selection = self.selection.map(|(a, b)| if (a.1, a.0) <= (b.1, b.0) { (a, b) } else { (b, a) });
         let mut rows = self.rows.update(&snapshot)?;
         let mut y: u16 = 0;

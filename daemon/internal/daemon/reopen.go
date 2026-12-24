@@ -719,9 +719,14 @@ func requestReopenAs(tx *store.Tx, a *v1.Agent, model, effort string, deny bool,
 	return r, err
 }
 
-// storeMessage stores a message to an agent from the transaction's actor, with its event.
+// storeMessage stores a message to an agent from the transaction's actor, with its event. An info is the host's own
+// note, whoever's action it follows, so it is the mesh's: from a device it would read as the user's own words.
 func storeMessage(tx *store.Tx, a *v1.Agent, typ v1.MessageType, body string) (*v1.Message, error) {
-	m := &v1.Message{Id: ids.New("m", 10), RunId: a.RunId, From: tx.Actor, ToId: a.Id, ToName: a.Name, Type: typ,
+	from := tx.Actor
+	if typ == v1.MessageType_MESSAGE_TYPE_INFO {
+		from = meshActor
+	}
+	m := &v1.Message{Id: ids.New("m", 10), RunId: a.RunId, From: from, ToId: a.Id, ToName: a.Name, Type: typ,
 		Body: body, CreatedAt: timestamppb.New(tx.Now())}
 	if err := tx.PutMessage(m); err != nil {
 		return nil, err

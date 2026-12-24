@@ -2,8 +2,8 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::lists::{Exit, Stage, exit_of, is_lead};
-use crate::proto::{Agent, AgentPullRequests, AgentRole, AgentState, AgentWait, AgentWaitKind};
+use crate::lists::{Exit, Stage, exit_of, is_alive, is_lead, is_standby_planner};
+use crate::proto::{Agent, AgentPhase, AgentPullRequests, AgentRole, AgentState, AgentWait, AgentWaitKind};
 use crate::state::HostState;
 
 /// A repo's folder name.
@@ -99,7 +99,7 @@ pub fn status(a: &Agent, wait: Option<&AgentWait>, workers: usize) -> String {
     }
 }
 
-/// What an agent does, in a word or a few: never the tool it is in.
+/// What an agent does, in a word or a few: never the tool it is in. The one word for its state wherever it shows.
 pub fn doing(s: &HostState, a: &Agent) -> String {
     let stage = s.lists.agents.get(&a.id).and_then(|v| v.stage);
     let wait = s.agent_waits.get(&a.id);
@@ -113,12 +113,15 @@ pub fn doing(s: &HostState, a: &Agent) -> String {
     };
     let word = match (stage, a.state()) {
         (Some(Stage::NeedsYou), _) => "Needs you",
+        // Its builder carries the plan out; it is there for questions about it.
+        (_, AgentState::Idle) if is_standby_planner(a, s) => "Planned",
+        _ if !is_alive(a) && a.pending_reopen.is_none() => {
+            let cut_short = s.lists.agents.get(&a.id).is_some_and(|v| v.cut_short);
+            last_word(a, s.pull_requests.get(&a.id).map(|p| &**p), stage == Some(Stage::Failed), cut_short).0
+        }
         (Some(Stage::Failed), _) => "Failed",
         (_, AgentState::Limited) => "At a limit",
         (_, AgentState::Starting) => "Starting",
-        (_, AgentState::Exited) if exit_of(a) == Exit::Failed => "Failed",
-        (_, AgentState::Exited) if exit_of(a) == Exit::Stopped => "Stopped",
-        _ if s.lists.agents.get(&a.id).is_some_and(|v| v.cut_short) => "Stopped",
         (Some(Stage::Done), _) | (_, AgentState::Exited | AgentState::Retired) => "Finished",
         // Nothing was heard from it for a while: it may be at work or not.
         (_, AgentState::Unknown) => "Quiet",
@@ -204,6 +207,9 @@ pub fn last_word(a: &Agent, prs: Option<&AgentPullRequests>, reported_failed: bo
         ("Failed", false)
     } else if a.state_detail.starts_with("retired at its usage limit") {
         ("At a limit", false)
+    } else if a.phase() == AgentPhase::Planning && !a.executor_id.is_empty() {
+        // Its plan was handed to the agent that builds it.
+        ("Planned", true)
     } else if exit == Some(Exit::Stopped) || cut_short {
         ("Stopped", false)
     } else if has("open") {

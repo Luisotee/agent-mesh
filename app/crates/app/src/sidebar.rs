@@ -309,7 +309,7 @@ impl Shell {
             None if until.is_some() => format!("Continues {}", until.map_or_else(String::new, |at| short_time(at.duration_since(UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0))))),
             // At work, what the lead says it is doing.
             None if status.as_ref().is_some_and(|s| s.working) && !lead.run.headline.is_empty() => lead.run.headline.clone(),
-            None => word,
+            None => word.clone(),
         };
         let (now_color, now_weight) = match badge {
             Badge::Need => (rail.needtx, 620.),
@@ -332,7 +332,7 @@ impl Shell {
             .split(self.split_colors())
             .lead(true)
             .badge(badge)
-            .says(status.as_ref().map(|s| s.words.clone()).unwrap_or_default())
+            .says(word.clone())
             .acted(self.acted(&format!("disc-{}", target.agent), u64::from(lit), cx))
             .questions(look::questions_of(&self.state().lists, lead));
         let avatar = if lit { avatar } else { avatar.unlit(tone.color) };
@@ -461,12 +461,13 @@ impl Shell {
     pub(crate) fn disc(&self, agent: &Arc<Agent>, size: f32, tone: Tone, cx: &mut Context<Self>) -> (Avatar, bool) {
         let tone = self.repo_of(agent).map_or(tone, |r| r.tone);
         let status = look::status(agent, self.state().lists.agents.get(&agent.id).map(AsRef::as_ref), false);
-        let does = (agent.role() != AgentRole::Root).then(|| Glyph::of(&doing(self.state(), agent))).flatten();
+        let word = doing(self.state(), agent);
+        let does = (agent.role() != AgentRole::Root).then(|| Glyph::of(&word)).flatten();
         let lit = status.working;
         let shows = u64::from(lit) | does.map_or(0, |g| g as u64 + 1) << 1;
         let avatar = Avatar::new(size, look::role_icon(agent), tone.color, Rail::of(cx).ink)
             .badge(status.badge)
-            .says(status.words)
+            .says(word)
             .does(does)
             .acted(self.acted(&format!("disc-{}", agent.id), shows, cx))
             .ring(look::step(agent), tone.color);
