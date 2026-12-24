@@ -161,7 +161,7 @@ class Stage:
             if kind == 'assistant':
                 told |= {'id': f'msg_{session}_{len(lines)}', 'model': agent['model'], 'usage': {'input_tokens': 2_400, 'cache_creation_input_tokens': 31_000, 'cache_read_input_tokens': 96_000, 'output_tokens': 3_100}}
             lines.append(json.dumps({'type': kind, 'uuid': f'{session}-{len(lines)}', 'timestamp': at.isoformat(), 'sessionId': session,
-                                     'isSidechain': False, 'requestId': f'req_{len(lines)}', 'message': told}))
+                                     'isSidechain': False, 'requestId': f'req_{session}_{len(lines)}', 'message': told}))
         line('user', prompt)
         for i, step in enumerate(turn):
             if isinstance(step, str):
