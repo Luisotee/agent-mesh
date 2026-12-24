@@ -433,13 +433,6 @@ export function showView(app: AppModel, hostId: string, v: ViewRequest): void {
   }
 }
 
-/** Goes to where something waits for the user: a message's card in its agent's chat, an agent's chat or terminal, or a pull request (its owner, with the side panel). */
-export function jumpTo(app: AppModel, hostId: string, t: JumpTarget): void {
-  if (t.kind === 'message') app.focusOnMessage({ hostId, id: t.messageId })
-  app.selectAgent(hostId, t.agentId, t.kind === 'terminal' ? 'terminal' : t.kind === 'pr' ? undefined : 'chat')
-  if (t.kind === 'pr') app.setPanel(true)
-}
-
 /** What went wrong opening the setup agent, in words the user can act on. */
 export function setupMessage(e: unknown): string {
   const err = ConnectError.from(e)

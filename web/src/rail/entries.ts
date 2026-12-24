@@ -1,9 +1,9 @@
-import { archiveAgent, deleteAgent, deleteRun, openInEditor, renameRun, retireAgent, ringAgent, startSetup, stopRun, switchToNextModel } from '@/actions'
+import { archiveAgent, deleteAgent, deleteRun, openInEditor, renameRun, retireAgent, ringAgent, sendMessage, startSetup, stopRun, switchToNextModel } from '@/actions'
 import type { MenuEntry } from '@/components/ui/menu'
 import { leadEntries, resume, stopped } from '@/components/hand-over'
 import { rewindUnsupported } from '@/attachments'
 import { isLead, repoName } from '@/derive'
-import { AgentState, RunStatus, type Agent } from '@/gen/agentmesh/v1/types_pb'
+import { AgentRole, AgentState, MessageType, RunStatus, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import type { WorktreeOutcome } from '@/gen/agentmesh/v1/mesh_pb'
 import type { AppModel } from '@/model'
 import { refusal } from '@/models'
@@ -11,6 +11,7 @@ import { ask } from './ask'
 import { finding } from './chat/find'
 import { isAlive, shortName, type Lead } from './lists'
 import { PANELS, showRight } from './right/state'
+import { openForm } from './pages/form'
 import { go, projectRoute, routeNow, type Route } from './router'
 import type { HostLists } from './use'
 import { leadTitle } from './words'
@@ -72,6 +73,32 @@ const rename = (at: HostLists, l: Lead): MenuEntry => ({ label: 'Rename', onSele
 const addTo = (at: HostLists, l: Lead): MenuEntry => ({ label: 'Add an agent', onSelect: () => go({ at: 'new', host: at.host.info.id, run: l.run.id }) })
 const pulls = (at: HostLists, runId: string): MenuEntry => ({ label: 'Pull requests', onSelect: page('pulls', `${at.host.info.id}:run:${runId}`) })
 
+/** A mesh message, as an agent sends one: it arrives at the next turn, a task or an answer brings a stopped agent back, and a task can put a worker back into planning. */
+const message = (app: AppModel, at: HostLists, a: Agent): MenuEntry => ({
+  label: 'Send a message',
+  onSelect: () => {
+    const settings = Object.keys(at.host.store.getState().settings)
+    const tiers = [...new Set(settings.flatMap((k) => (k.startsWith(`tiers.${a.kind}.`) ? [k.split('.')[2]!] : [])))]
+    const task = (kind: string) => kind === String(MessageType.TASK) && a.role === AgentRole.WORKER
+    openForm({
+      title: `Message ${shortName(a)}`,
+      verb: 'Send',
+      fields: [
+        { kind: 'segments', key: 'type', label: 'Kind', options: [[String(MessageType.TASK), 'Task'], [String(MessageType.ANSWER), 'Answer'], [String(MessageType.INFO), 'Info']] },
+        { kind: 'switch', key: 'plan', label: 'Plan first', when: (v) => task(v.raw('type')) },
+        { kind: 'pick', key: 'tier', label: 'Planning tier', options: [['', 'The tier it planned on'], ...tiers.map((t) => [t, t] as const)], when: (v) => task(v.raw('type')) && v.on('plan') },
+        { kind: 'text', key: 'body', label: 'Message' },
+      ],
+      run: async (v) => {
+        if (!v.text('body')) throw new Error('Write the message first')
+        const r = await sendMessage(at.host.client, a.id, Number(v.raw('type')), v.text('body'), task(v.raw('type')) && v.on('plan') ? { tier: v.raw('tier') } : undefined)
+        // It is stored either way: the form closes, so that a second Send can't store it twice.
+        if (r.resumeError) app.notify(`Sent, but it couldn’t be brought back: ${r.resumeError}`, 'error')
+      },
+    })
+  },
+})
+
 /** The Operator ends by starting over: its chat ends and a new one begins. */
 const startOver = (at: HostLists, a: Agent): MenuEntry => ({
   label: 'Start over',
@@ -95,6 +122,7 @@ export function rowMenu(app: AppModel, at: HostLists, a: Agent | undefined, lead
   return [
     ...(a.terminalId ? [{ label: 'Terminal', onSelect: () => go(agentRoute(id, a, 'terminal')) }] : []),
     { label: 'Details', onSelect: page('details', `${id}:${a.id}`) },
+    message(app, at, a),
     'separator',
     remove(app, at, a),
   ]
@@ -112,6 +140,7 @@ export function chatMenu(app: AppModel, at: HostLists, a: Agent, lead: Lead | un
     ...(wide ? [] : (['overview', 'agents', 'changes'] as const).filter((v) => lead || v === 'changes').map((view) => ({ label: PANELS.find((p) => p.id === view)!.name, onSelect: () => go({ ...agentRoute(info.id, a), view } as Route) }))),
     { label: 'Details', onSelect: page('details', `${info.id}:${a.id}`) },
     { label: 'Find in chat', onSelect: () => finding.setState({ agent: a.id }) },
+    ...(!operator ? [message(app, at, a)] : []),
     ...(key && !operator ? [{ label: 'Project shell', hint: a.repo ? repoName(a.repo) : undefined, onSelect: page('shell', key) }] : []),
     ...(!operator ? [pulls(at, a.runId)] : []),
     ...(s.daemon?.capabilities.includes('editor') && a.worktree ? [{ label: 'Open in editor', onSelect: () => void openInEditor(client, a.id).catch(say) }] : []),

@@ -5,16 +5,22 @@ import { Checkbox } from '@/components/ui/choice'
 import { Input, Select } from '@/components/ui/input'
 import { MarkdownField } from '@/components/ui/markdown-field'
 import { Markdown } from '@/components/markdown'
+import { choiceLabel, modelMenuEntries, useModelChoices } from '@/components/model-menu'
+import { ActionMenu } from '@/components/ui/menu'
+import { VendorIcon } from '@/components/vendor-icon'
+import { cliName } from '@/cli'
 import type { PromptQuestion } from '@/gen/agentmesh/v1/chat_pb'
 import { PermissionKind, type ElicitationField, type PendingPermission } from '@/gen/agentmesh/v1/mesh_pb'
 import { MessageType, type Agent, type Message } from '@/gen/agentmesh/v1/types_pb'
 import { cn } from '@/lib/utils'
 import type { HostRuntime } from '@/model'
-import { refusal } from '@/models'
+import { effortLabel, refusal } from '@/models'
+import { modelVendor } from '@/vendor'
 import { answersOf, defaultValues, hasPreviews, isComplete, isFilled, pickOption, previewOf, valuesOf, writeOther, type FormValues, type Picks } from '@/prompts'
 import { roleIcon, statusOf } from '../look'
 import type { Lists } from '../lists'
 import { Action } from '../parts/bits'
+import { Chip } from '../parts/chips'
 import { Disc } from '../parts/disc'
 
 /** What waits for the user at the end of a chat: a question, a plan, a tool or a form, answered in place. */
@@ -228,12 +234,36 @@ function FormField({ f, value, onValue, disabled }: { f: ElicitationField; value
   )
 }
 
-/** Approves a plan with the pick the host makes on its own: what the planner was given for the work, else the CLI's usual choice. */
-async function approve(host: HostRuntime, planner: Agent) {
-  if (planner.execTier || planner.execProfile || planner.remoteId) return approveAgent(host.client, planner.id)
+/** What carries the plan out, as picked beside Approve: "" is left to the host. */
+interface Onto { kind: string; model: string; effort: string }
+
+/** Approves a plan on what was picked; with nothing picked, on what the planner was given for the work, else the CLI's usual choice. */
+async function approve(host: HostRuntime, planner: Agent, to: Onto) {
+  const kind = to.kind || planner.kind
+  // Another CLI hands the work to a successor there.
+  const other = kind === planner.kind ? '' : kind
+  const effort = to.effort || undefined
+  if (to.model) return approveAgent(host.client, planner.id, other, !other && !effort && to.model === planner.model ? { keepModel: true } : { model: to.model, effort })
+  if (!other && (planner.execTier || planner.execProfile || planner.remoteId)) return approveAgent(host.client, planner.id, '', effort ? { effort } : {})
   const { clis } = await listModelChoices(host.client, { agent: planner.id })
-  const usual = clis.find((c) => c.kind === planner.kind)?.default
-  return approveAgent(host.client, planner.id, '', usual?.tier ? { tier: usual.tier } : usual?.model ? { model: usual.model, effort: usual.effort || undefined } : { keepModel: true })
+  const usual = clis.find((c) => c.kind === kind)?.default
+  if (usual?.tier) return approveAgent(host.client, planner.id, other, { tier: usual.tier, effort })
+  if (usual?.model) return approveAgent(host.client, planner.id, other, { model: usual.model, effort: effort ?? (usual.effort || undefined) })
+  return approveAgent(host.client, planner.id, other, other || effort ? { effort } : { keepModel: true })
+}
+
+function BuildOn({ host, planner, to, onTo, disabled }: { host: HostRuntime; planner: Agent; to: Onto; onTo: (to: Onto) => void; disabled: boolean }) {
+  const { clis, loading, load } = useModelChoices(host, { agent: planner.id })
+  const kind = to.kind || planner.kind
+  const name = [to.model ? choiceLabel(to.model) : 'Automatic', to.effort && effortLabel(to.effort)].filter(Boolean).join(' ')
+  return (
+    <ActionMenu
+      side="top"
+      onOpenChange={(o) => o && load()}
+      entries={modelMenuEntries({ clis, loading, kind, model: to.model, effort: to.effort, automatic: true, onModel: (k, model) => onTo({ kind: k, model, effort: k === kind ? to.effort : '' }), onEffort: (effort) => onTo({ ...to, kind, effort }) })}
+      trigger={<Chip label={`Build with: ${cliName(kind)}, ${name}`} disabled={disabled} onPointerEnter={load} className="self-start bg-soft" icon={<VendorIcon decorative kind={kind} vendor={modelVendor(kind, to.model)} className="size-4" />}>{name}</Chip>}
+    />
+  )
 }
 
 /** A plan or a question an agent sent as a message to the user. */
@@ -241,6 +271,7 @@ export function AskedCard({ host, message: m, planner, readOnly }: { host: HostR
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [to, setTo] = useState<Onto>({ kind: '', model: '', effort: '' })
   const from = m.from?.id ?? ''
   const plan = m.type === MessageType.PLAN
   const send = (call: () => Promise<unknown>) => {
@@ -253,8 +284,9 @@ export function AskedCard({ host, message: m, planner, readOnly }: { host: HostR
     <NeedCard title={plan ? 'Plan to approve' : 'Question for you'}>
       <Markdown className="text-[15px] leading-[23px]">{m.body}</Markdown>
       <MarkdownField aria-label={plan ? 'What to change' : 'Your answer'} value={text} disabled={off} onValueChange={setText} placeholder={plan ? 'What to change' : 'Your answer'} className="min-h-11 rounded-xl border-0 bg-background/60 px-3.5 py-2.5" />
+      {plan && planner && !readOnly && <BuildOn host={host} planner={planner} to={to} onTo={setTo} disabled={busy} />}
       <Buttons>
-        {plan && <Action fill="need" disabled={off || !!text.trim()} onClick={() => send(() => (planner ? approve(host, planner) : answer(host.client, from, 'approved')))}>Approve</Action>}
+        {plan && <Action fill="need" disabled={off || !!text.trim()} onClick={() => send(() => (planner ? approve(host, planner, to) : answer(host.client, from, 'approved')))}>Approve</Action>}
         <Action fill={plan ? 'soft' : 'need'} disabled={off || !text.trim()} onClick={() => send(() => answer(host.client, from, text.trim()))}>{plan ? 'Keep planning' : 'Send answer'}</Action>
       </Buttons>
       <Foot error={error} readOnly={readOnly} />
