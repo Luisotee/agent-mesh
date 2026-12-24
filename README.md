@@ -113,15 +113,15 @@ Paste this into any coding agent that runs commands:
 ```text
 Install agent-mesh on this computer and set it up with me.
 Fetch https://agent-mesh.luisotee.com/install.md with curl, read all of it (not a summary) and follow "For the agent installing this".
-Before you change anything, tell me what you will install and change, and wait for my yes.
+Before you change anything, tell me what you will install and change, and wait for my yes. If a step fails, stop and show me the error and the section of that page, not a workaround.
 ```
 
-It tells you what it will change and waits for your yes. Or by hand: the [install guide](docs/install.md) has the commands and what an install changes. You need `git`, [`gh`](https://cli.github.com) logged in (for PRs: [why](docs/install.md#what-gh-is-for)) and at least one [agent CLI](#supported-agent-clis), signed in.
+It tells you what it will change and waits for your yes. Or by hand: the [install guide](docs/install.md) has the commands and what an install changes. You need git, [`gh`](https://cli.github.com) for PRs ([why](docs/install.md#what-gh-is-for)) and one [agent CLI](#supported-agent-clis).
 
 > [!WARNING]
 > Workers run with `--dangerously-skip-permissions`: they can run any command on your machine without asking, held by their worktree and branch, a deny list for read-only agents, and a rule never to merge or deploy. Turn it off with `mesh set --key skip_permissions --value false`. [Details](docs/install.md#requirements).
 
-The **daemon** runs the agents (Linux, macOS, Windows or WSL); the **apps** show and steer it. On a Mac, use the daemon with the web client: there is no desktop app for it. Downloads are on the [latest release](https://github.com/Luisotee/agent-mesh/releases/latest) ([every file](docs/releases.md)).
+The **daemon** runs the agents (Linux, macOS, Windows or WSL); the **apps** show and steer it. On a Mac use the daemon with the web client (no desktop app). Downloads: [latest release](https://github.com/Luisotee/agent-mesh/releases/latest) ([every file](docs/releases.md)).
 
 - **Check it:** `mesh hello` ([if not](docs/install.md#check-that-it-works)).
 - **Open the desktop app or web client** (optional; the CLI works alone): a [setup agent](docs/install.md#first-run-the-setup-agent) adapts settings to your CLIs. Phone: `mesh pair`; without the app, `mesh set --key repos.dir --value '["~/projects"]'`.
