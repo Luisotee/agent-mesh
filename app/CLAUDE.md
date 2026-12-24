@@ -36,6 +36,7 @@ Rust and cargo are off PATH (`~/.cargo/bin`); the target dir is `~/.cache/agent-
 - **A download is used only after its signature:** `release.rs` checks minisign over `SHA256SUMS` with the key built in (`release/minisign.pub`), then the file's own sum, and `updates.rs` checks the file again before it installs it.
 - Only what `is_web_link` allows (`http`, `https`, under 2048 characters) is opened in the browser.
 - Never edit `crates/client/src/gen` by hand: `app/scripts/gen.sh`.
+- `vendor/` is third-party code we patch, not ours to tidy: `vendor/gpui_platform_windows` sleeps while no window asks for a frame (`PATCHED.md` there names each change).
 - Licences: this repo is Apache-2.0. Zed's own app crates (its terminal, markdown and ui crates) are GPL: don't copy from or depend on them.
 - A change to these commands, the layout or the conventions updates this file in the same PR.
 

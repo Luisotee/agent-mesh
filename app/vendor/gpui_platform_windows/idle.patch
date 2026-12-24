@@ -1,0 +1,143 @@
+--- /dev/null
++++ b/src/demand.rs
+@@ -0,0 +1,30 @@
++//! agent-mesh's patch: the frames the windows ask for. Upstream 0.3.0 redraws every window at every vsync, which keeps
++//! two threads awake at the screen's rate with nothing on it moving.
++
++use std::time::{Duration, Instant};
++
++use parking_lot::{Condvar, Mutex};
++
++/// The longest the VSync thread sleeps unasked. It still looks at the windows then, so a request the patch misses is
++/// late by this much and no more.
++const IDLE: Duration = Duration::from_millis(100);
++/// A longer gap than this since the last frame and the next is drawn at once, without waiting for a VSync.
++const PACED: Duration = Duration::from_millis(40);
++
++static ASKED: Mutex<bool> = Mutex::new(false);
++static CHANGED: Condvar = Condvar::new();
++
++pub(crate) fn ask() {
++    *ASKED.lock() = true;
++    CHANGED.notify_one();
++}
++
++/// Sleeps until a frame is asked for, `IDLE` at the longest. Says whether the next one waits for its VSync.
++pub(crate) fn wait(last: Option<Instant>) -> bool {
++    let mut asked = ASKED.lock();
++    if !*asked {
++        CHANGED.wait_for(&mut asked, IDLE);
++    }
++    *asked = false;
++    last.is_some_and(|at| at.elapsed() < PACED)
++}
+--- a/src/direct_manipulation.rs
++++ b/src/direct_manipulation.rs
+@@ -26,6 +26,8 @@
+     window: HWND,
+     scale_factor: Rc<Cell<f32>>,
+     pending_events: Rc<RefCell<Vec<PlatformInput>>>,
++    /// When a touchpad was last put down.
++    contact_at: Cell<Option<std::time::Instant>>,
+ }
+ 
+ impl DirectManipulationHandler {
+@@ -86,6 +88,7 @@
+                 window,
+                 scale_factor,
+                 pending_events,
++                contact_at: Cell::new(None),
+             })
+         }
+     }
+@@ -101,10 +104,18 @@
+             if GetPointerType(pointer_id, &mut pointer_type).is_ok() && pointer_type == PT_TOUCHPAD
+             {
+                 self.viewport.SetContact(pointer_id).log_err();
++                self.contact_at.set(Some(std::time::Instant::now()));
+             }
+         }
+     }
+ 
++    /// A touchpad gesture runs, or a contact may be about to start one.
++    pub fn wants_frames(&self) -> bool {
++        let moving = unsafe { self.viewport.GetStatus() }
++            .is_ok_and(|status| status == DIRECTMANIPULATION_RUNNING || status == DIRECTMANIPULATION_INERTIA);
++        moving || self.contact_at.get().is_some_and(|at| at.elapsed() < std::time::Duration::from_secs(1))
++    }
++
+     pub fn update(&self) {
+         unsafe {
+             self.update_manager.Update(None).log_err();
+--- a/src/events.rs
++++ b/src/events.rs
+@@ -1367,6 +1367,7 @@
+ 
+     fn handle_dm_pointer_hit_test(&self, wparam: WPARAM) -> Option<isize> {
+         self.state.direct_manipulation.on_pointer_hit_test(wparam);
++        crate::demand::ask();
+         None
+     }
+ 
+@@ -1384,11 +1385,16 @@
+             // `begin_vsync_thread`), so the deferred frame still gets drawn,
+             // at most one vsync late.
+             unsafe { ValidateRect(Some(handle), None).ok().log_err() };
++            crate::demand::ask();
+             return Some(0);
+         };
+         let mut request_frame = self.state.callbacks.request_frame.take()?;
+ 
+         self.state.direct_manipulation.update();
++        // Direct Manipulation moves only when updated: it asks for the frames that do so.
++        if self.state.direct_manipulation.wants_frames() {
++            crate::demand::ask();
++        }
+ 
+         let events = self.state.direct_manipulation.drain_events();
+         if !events.is_empty() {
+--- a/src/gpui_platform_windows.rs
++++ b/src/gpui_platform_windows.rs
+@@ -1,6 +1,7 @@
+ #![cfg(target_os = "windows")]
+ 
+ mod clipboard;
++mod demand;
+ mod destination_list;
+ mod dialog;
+ mod direct_manipulation;
+--- a/src/platform.rs
++++ b/src/platform.rs
+@@ -473,8 +473,14 @@
+             .name("VSyncProvider".to_owned())
+             .spawn(move || {
+                 let vsync_provider = VSyncProvider::new();
++                let mut last = None;
+                 loop {
+-                    let signal_source = vsync_provider.wait_for_vsync();
++                    let signal_source = if crate::demand::wait(last) {
++                        vsync_provider.wait_for_vsync()
++                    } else {
++                        FrameRequestSource::LocalSchedule
++                    };
++                    last = Some(std::time::Instant::now());
+                     let signal_at = PlatformFrameSignal::capture(gpui_scheduler::Instant::now);
+                     if stop.load(Ordering::Acquire) {
+                         break;
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -989,6 +989,14 @@
+         self.state.is_fullscreen()
+     }
+ 
++    fn frame_waker(&self) -> Option<Rc<dyn Fn()>> {
++        Some(Rc::new(crate::demand::ask))
++    }
++
++    fn schedule_frame(&self) {
++        crate::demand::ask();
++    }
++
+     fn on_request_frame(&self, callback: Box<dyn FnMut(RequestFrameOptions)>) {
+         self.state.callbacks.request_frame.set(Some(callback));
+     }
