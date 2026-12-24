@@ -235,7 +235,11 @@ func (s *Store) Take(ctx context.Context, agent string, src Source, kind Kind, a
 		case err != nil:
 			add = append(add, n) // gone: --remove takes it out
 		case info.IsDir():
-			skipped = append(skipped, n+"/") // a submodule
+			if _, err := os.Lstat(filepath.Join(src.Dir, filepath.FromSlash(n), ".git")); err == nil {
+				skipped = append(skipped, n+"/") // a submodule
+			} else {
+				drop = append(drop, n) // a folder where a file was
+			}
 		case info.Mode().IsRegular() && info.Size() > MaxFile:
 			skipped, drop = append(skipped, n), append(drop, n)
 		case info.Mode().IsRegular() || info.Mode()&fs.ModeSymlink != 0:
@@ -509,7 +513,7 @@ func put(root *os.Root, p, mode string, data []byte) error {
 			return err
 		}
 	}
-	perm := fs.FileMode(0o644)
+	perm, existed := fs.FileMode(0o666), false // a new file's mode is the umask's to cut
 	if info, err := root.Lstat(p); err == nil {
 		switch {
 		case info.IsDir():
@@ -517,7 +521,7 @@ func put(root *os.Root, p, mode string, data []byte) error {
 				return err
 			}
 		case info.Mode().IsRegular():
-			perm = info.Mode().Perm()
+			perm, existed = info.Mode().Perm(), true
 		}
 	}
 	switch mode {
@@ -537,7 +541,10 @@ func put(root *os.Root, p, mode string, data []byte) error {
 		return err
 	}
 	_, err = f.Write(data)
-	if err = errors.Join(err, f.Chmod(perm), f.Close()); err == nil {
+	if existed {
+		err = errors.Join(err, f.Chmod(perm)) // as it was, whatever the umask
+	}
+	if err = errors.Join(err, f.Close()); err == nil {
 		err = root.Rename(tmp, p)
 	}
 	if err != nil {

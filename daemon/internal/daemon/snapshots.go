@@ -124,7 +124,7 @@ func (d *Daemon) recordFilesLater(agentID string) {
 }
 
 // recordTurnStart takes the snapshot before a turn. The turn waits for it snapshotWait at most and goes on without one.
-// An agent's first reads every file: one still under way, or not yet made, leaves this turn without.
+// A project's first reads every file, so it is left to a turn's end; an agent's first mostly fits in the wait.
 func (d *Daemon) recordTurnStart(ctx context.Context, a *v1.Agent) {
 	ctx, cancel := context.WithTimeout(ctx, snapshotWait)
 	defer cancel()
@@ -137,7 +137,7 @@ func (d *Daemon) recordTurnStart(ctx context.Context, a *v1.Agent) {
 		return
 	}
 	defer unlock()
-	if !rec.store.Primed(a.Id) {
+	if !rec.store.Exists() {
 		return
 	}
 	if _, err := rec.store.Take(ctx, a.Id, rec.src, snapshot.Start, d.now()); err != nil {
@@ -148,21 +148,26 @@ func (d *Daemon) recordTurnStart(ctx context.Context, a *v1.Agent) {
 // targetSnapshot is the snapshot of what the files held as the prompt sent at `at` began; approximate when none was taken
 // then, and it is the last one before.
 func targetSnapshot(snaps []snapshot.Snapshot, at time.Time) (i int, approximate, ok bool) {
-	start, end := -1, -1
+	end := -1
 	for i, s := range snaps {
-		if s.Kind == snapshot.Start && !s.At.After(at.Add(entrySlack)) {
-			start = i
-		}
 		if s.Kind == snapshot.End && s.At.Before(at) {
 			end = i
 		}
 	}
-	if start > end {
-		// The daemon records before it types a prompt and the CLI's hook records again: the first of the two.
-		for start > end+1 && snaps[start-1].Kind == snapshot.Start && snaps[start].At.Sub(snaps[start-1].At) <= time.Minute {
-			start--
+	start := -1
+	for i := end + 1; i < len(snaps) && !snaps[i].At.After(at.Add(entrySlack)); i++ {
+		switch {
+		case snaps[i].Kind != snapshot.Start:
+		case snaps[i].At.Before(at.Add(-entrySlack)):
+			start = i // the turn the prompt was sent into
+		default:
+			// Taken as the prompt was sent. The first such: the daemon records before it types and the CLI's hook records
+			// again, and a short turn's successor may start within the slack.
+			return i, false, true
 		}
-		return start, at.Sub(snaps[start].At) > entrySlack, true
+	}
+	if start >= 0 {
+		return start, true, true
 	}
 	return max(end, 0), true, end >= 0
 }

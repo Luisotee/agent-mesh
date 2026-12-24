@@ -156,15 +156,20 @@ func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.Rewind
 		}
 		return nil, err
 	}
+	var partway error
 	if files {
-		left, err := d.applyFiles(ctx, a, plan, &rw)
-		out.Files, out.Left = rw.Files, left
-		if err != nil {
-			return nil, fmt.Errorf("%s: putting its files back stopped partway (put it back to have them as they were): %w", a.Name, err)
-		}
+		out.Left, partway = d.applyFiles(ctx, a, plan, &rw)
+		out.Files = rw.Files
 	}
-	d.noteRewind(ctx, a, rw, rewindNote(a, talk, int(rw.Files), req.Msg.At.AsTime()))
+	note := ""
+	if talk || rw.Files > 0 {
+		note = rewindNote(a, talk, int(rw.Files), req.Msg.At.AsTime())
+	}
+	d.noteRewind(ctx, a, rw, note) // also after a restore that stopped partway: it says what to put back
 	d.deliverSoon(a.Id)
+	if partway != nil {
+		return nil, fmt.Errorf("%s: putting its files back stopped partway (put it back to have them as they were): %w", a.Name, partway)
+	}
 	return connect.NewResponse(out), nil
 }
 
@@ -200,6 +205,7 @@ func (d *Daemon) noteRewind(ctx context.Context, a *v1.Agent, rw store.Rewind, n
 			return err
 		}
 		switch {
+		case note == "":
 		case rewindNoteInHook(cur.Kind):
 			rw.Note = note
 		case !cur.Plain:
@@ -575,14 +581,17 @@ func (d *Daemon) UndoRewind(ctx context.Context, req *connect.Request[v1.UndoRew
 	if rw.Saved != "" && rw.Restored != "" {
 		plan, err = d.planUndo(ctx, a, rw, req.Msg.Include)
 		switch {
+		case errors.Is(err, errRecordGone) && rw.OldSession != "":
+			// Gone for good: the conversation still goes back, and the answer counts no file.
 		case err != nil && rw.OldSession == "":
 			return nil, failedPrecondition("%s's files can't be put back: %v", a.Name, err)
 		case err != nil:
 			return nil, failedPrecondition("%s's files can't be put back, so nothing was: %v", a.Name, err)
-		}
-		defer plan.unlock()
-		for _, f := range plan.kept {
-			out.Left = append(out.Left, f.Path)
+		default:
+			defer plan.unlock()
+			for _, f := range plan.kept {
+				out.Left = append(out.Left, f.Path)
+			}
 		}
 	}
 	if rw.OldSession == "" && plan == nil {
@@ -625,6 +634,8 @@ func (d *Daemon) UndoRewind(ctx context.Context, req *connect.Request[v1.UndoRew
 	return connect.NewResponse(out), nil
 }
 
+var errRecordGone = errors.New("the record of them was removed")
+
 // planUndo is planFiles for putting a rewind back: the files it changed, to what they were just before it.
 func (d *Daemon) planUndo(ctx context.Context, a *v1.Agent, rw store.Rewind, include []string) (*fileRewind, error) {
 	ctx, cancel := context.WithTimeout(ctx, snapshotLong)
@@ -650,7 +661,7 @@ func (d *Daemon) planUndo(ctx context.Context, a *v1.Agent, rw store.Rewind, inc
 		saved := slices.IndexFunc(snaps, func(s snapshot.Snapshot) bool { return s.ID == rw.Saved })
 		done := slices.IndexFunc(snaps, func(s snapshot.Snapshot) bool { return s.ID == rw.Restored })
 		if saved < 0 || done < 0 {
-			return errors.New("the record of them was removed")
+			return errRecordGone
 		}
 		plan.target = snaps[saved]
 		changes, err := rec.store.Diff(ctx, rw.Saved, rw.Restored)
