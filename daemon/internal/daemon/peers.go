@@ -1175,6 +1175,9 @@ func (d *Daemon) replaceStuckPeer(ctx context.Context, askID, stuckID, why, reas
 		return
 	}
 	giveUp := func() {
+		if why == "limited" && d.limitEndsInRound(r, a, stuckID) {
+			return // nothing can take its place now: it stays pending and answers within the round
+		}
 		if why != "limited" && why != "exited" && why != "silent" {
 			return
 		}

@@ -183,7 +183,11 @@ func (d *Daemon) replaceStuckReviewers(ctx context.Context) {
 				why, reason = "failed", orDash(m.Line)
 			case m.Type == "cut": // marked by settleReport: its prompt was missing code and the app read no repository
 				why, reason = "cut", "could not see all the code it reviewed"
-			case m.Type == "limited": // marked by settleLimitedMember: the limit outlasts the round
+			case m.Type == "limited": // marked by settleLimitedMember: its limit is too long to wait out
+				// One moved or resumed since answers for itself; a replacement that was not to be had is tried again later.
+				if !courierAtLimit(ag) || ag.PendingReopen != nil || !d.limitRetryDue(ag.Id) {
+					continue
+				}
 				why, reason = "limited", "was at its usage limit"
 			case m.Type == "exited": // marked by alertAsMember: its process ended with no answer
 				if !stopped(ag) {
@@ -254,6 +258,9 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason s
 	// A limited or exited member nothing can replace is settled as it was before (`limited`, `lost`): the round does not
 	// wait out its timeout.
 	giveUp := func() {
+		if why == "limited" && d.limitEndsInRound(r, a, stuckID) {
+			return // nothing can take its place now: it stays pending and answers within the round
+		}
 		if why != "limited" && why != "exited" && why != "silent" && why != "retired" && why != "failed" && why != "cut" && why != "import_failed" {
 			return
 		}

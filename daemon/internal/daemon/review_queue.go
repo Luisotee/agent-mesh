@@ -185,8 +185,8 @@ func (d *Daemon) reviewQueueLoop(ctx context.Context) {
 	}
 }
 
-// startQueuedRounds takes the queued rounds oldest first and starts those it can: the first that must still wait for
-// room holds the ones behind it.
+// startQueuedRounds takes the queued asks oldest first and starts those it can: the first round that must still wait
+// for room holds the rounds behind it, and a question that waits for a local engine holds that engine (ask_queue.go).
 func (d *Daemon) startQueuedRounds(ctx context.Context) {
 	r := d.store.Read(ctx)
 	queued, err := r.QueuedAsks()
@@ -205,6 +205,7 @@ func (d *Daemon) startQueuedRounds(ctx context.Context) {
 		}
 		return true
 	})
+	full, taken := false, map[string]bool{} // no room for a round; engines an older queued question waits for
 	for _, a := range queued {
 		if ctx.Err() != nil {
 			return
@@ -239,6 +240,13 @@ func (d *Daemon) startQueuedRounds(ctx context.Context) {
 			}
 			continue
 		}
+		if isQuestionAsk(a) {
+			d.startQueuedQuestion(ctx, a, caller, taken)
+			continue
+		}
+		if full {
+			continue
+		}
 		if a.Status == v1.AskStatus_ASK_STATUS_QUEUED {
 			if state := prGone(r, a.Pr); state != "" {
 				d.dropQueued(ctx, a, caller, "the PR is "+state)
@@ -248,7 +256,8 @@ func (d *Daemon) startQueuedRounds(ctx context.Context) {
 				continue // it holds no round behind it
 			}
 			if !expired && !d.roomFor(r, "a review round", nil) {
-				return
+				full = true
+				continue
 			}
 		}
 		d.startQueued(ctx, a, caller)
@@ -316,6 +325,9 @@ func (d *Daemon) startQueued(ctx context.Context, a *v1.Ask, caller *v1.Agent) {
 
 // queuedWhat names a queued ask for the caller's messages: a relay step, or a review round of the PR.
 func queuedWhat(a *v1.Ask) string {
+	if isQuestionAsk(a) {
+		return "question"
+	}
 	if a.RelayStep > 0 {
 		return fmt.Sprintf("relay step %d of PR #%d", a.RelayStep, a.PrNumber)
 	}
@@ -325,6 +337,7 @@ func queuedWhat(a *v1.Ask) string {
 // dropQueued gives a queued round up: the ask is finished with nobody asked, and the caller (nil: nobody to tell) is
 // told why.
 func (d *Daemon) dropQueued(ctx context.Context, a *v1.Ask, caller *v1.Agent, why string) {
+	d.forgetQueuedSlot(a.Id)
 	text := fmt.Sprintf("[mesh asks %s] your queued %s did not start: %s.", a.Id, queuedWhat(a), strings.TrimRight(why, "."))
 	d.tellQueued(ctx, caller, text, func(tx *store.Tx) error {
 		cur, err := tx.GetAsk(a.Id)

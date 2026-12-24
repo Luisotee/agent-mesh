@@ -1,0 +1,224 @@
+package daemon
+
+// The queue of asks that wait for a local engine's slot. A fresh asker, researcher or courier whose pick is a patient
+// wait for a busy local engine is stored as a QUEUED ask with its request (as a queued review round is) and the call
+// returns; reviewQueueLoop starts it, as its caller, when the slot frees, oldest first. The slot stays kept for its
+// run meanwhile. `mesh cancel-held <ask id>` drops it.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
+	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
+	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
+	"github.com/Luisotee/agent-mesh/daemon/internal/store"
+)
+
+// localQueueRetry is how often a queued ask is tried again while its engine still reads busy: something else than the
+// engine may have changed (the run's pace, the chains).
+const localQueueRetry = 30 * time.Second
+
+// localWait is the engine model a queued ask waits for and when it was last tried. In memory: after a restart the
+// first try finds it again.
+type localWait struct {
+	local string
+	at    time.Time
+}
+
+// isQuestionAsk is whether an ask is a plain question or research, not a round or a step of one.
+func isQuestionAsk(a *v1.Ask) bool {
+	return a.Kind == v1.AskKind_ASK_KIND_QUESTION || a.Kind == v1.AskKind_ASK_KIND_RESEARCH
+}
+
+// askOnce starts a fresh question as Ask does: a web app's courier, else an asker or researcher.
+func (d *Daemon) askOnce(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, body string) (*connect.Response[v1.AskResponse], error) {
+	if m.Webapp != "" {
+		return d.askWebapp(ctx, actor, m, body)
+	}
+	return d.askFresh(ctx, m, body, m.Research)
+}
+
+// orQueue is a fresh question's answer, or, when it must wait for a busy local engine, the queued ask that starts it
+// once the slot frees.
+func (d *Daemon) orQueue(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, body string, res *connect.Response[v1.AskResponse], err error) (*connect.Response[v1.AskResponse], error) {
+	var pw *patientWaitErr
+	if !errors.As(err, &pw) {
+		return res, err
+	}
+	// Only an agent can be told later; a review has its own queue.
+	if pw.rem.local == "" || !IsAgent(actor.Class) || m.Review != "" {
+		d.patientRemind(actor.RunId, pw.rem)
+		return res, err
+	}
+	m = proto.Clone(m).(*v1.AskRequest)
+	if m.Meta.GetMutationId() == "" {
+		m.Meta = &v1.RequestMeta{MutationId: ids.New("q", 16)}
+	}
+	m.Meta.ExpiresAt = nil // the request was made in time; the question starts later
+	raw, merr := proto.Marshal(m)
+	if merr != nil {
+		return nil, merr
+	}
+	kind := v1.AskKind_ASK_KIND_QUESTION
+	if m.Research || m.Webapp != "" {
+		kind = v1.AskKind_ASK_KIND_RESEARCH
+	}
+	ask := &v1.Ask{Id: askIDFor(actor, m.Meta), RunId: actor.RunId, CallerId: actor.Id, CallerName: actor.Name, Kind: kind,
+		Status: v1.AskStatus_ASK_STATUS_QUEUED, Repo: m.Repo, Body: body, CreatedAt: timestamppb.New(d.now()), QueuedRequest: raw}
+	repo := m.Repo // a web app ask may name none: its caller's own, for the run's pace
+	if repo == "" {
+		if caller, gerr := d.store.Read(ctx).GetAgent(actor.Id); gerr == nil {
+			repo = caller.Repo
+		}
+	}
+	if top, terr := d.repoTop(ctx, repo); terr == nil {
+		ask.Repo = top
+	}
+	if serr := d.store.Write(ctx, actor, "", func(tx *store.Tx) error {
+		if err := stillLeads(ctx, tx.Reader); err != nil {
+			return err
+		}
+		if cur, err := tx.GetAsk(ask.Id); err == nil {
+			ask = cur // the same request again: it keeps its place
+			return nil
+		}
+		return tx.PutAsk(ask)
+	}); serr != nil {
+		return nil, serr
+	}
+	// The run's own reminder of this wait would tell its root to ask again: the queue does that.
+	if m.Tier != "" {
+		d.patientWait.Delete(actor.RunId) // the spawn's refusal stored one
+	}
+	d.keepQueuedSlot(ask, pw.rem.local)
+	return connect.NewResponse(&v1.AskResponse{Ask: ask, Notes: []string{fmt.Sprintf(
+		"queued (ask %s): %s. It starts by itself when the slot frees, oldest first, and you are told: do not ask again or poll. `mesh cancel-held %s` drops it",
+		ask.Id, pw.why, ask.Id)}}), nil
+}
+
+// keepQueuedSlot records what a queued ask waits for and keeps that slot for its run.
+func (d *Daemon) keepQueuedSlot(a *v1.Ask, local string) {
+	d.localWaits.Store(a.Id, localWait{local: local, at: d.now()})
+	d.patientWait.Store(queuedSlotKey(a.Id), patientReminder{local: local, run: a.RunId, repo: a.Repo, at: d.now(), notified: true})
+}
+
+func queuedSlotKey(askID string) string { return "ask:" + askID }
+
+// forgetQueuedSlot drops what keepQueuedSlot recorded.
+func (d *Daemon) forgetQueuedSlot(askID string) {
+	d.localWaits.Delete(askID)
+	d.patientWait.Delete(queuedSlotKey(askID))
+}
+
+// startQueuedQuestion starts a queued question if its engine can take it. `taken` holds the engine models an older
+// queued ask of this pass still waits for, so a later one never gets a slot first.
+func (d *Daemon) startQueuedQuestion(ctx context.Context, a *v1.Ask, caller *v1.Agent, taken map[string]bool) {
+	r := d.store.Read(ctx)
+	if v, ok := d.localWaits.Load(a.Id); ok {
+		w := v.(localWait)
+		recent := d.now().Sub(w.at) < localQueueRetry
+		if w.local == "" {
+			if recent {
+				return // the agent cap or the memory floor refused it a moment ago
+			}
+		} else if pace, _ := d.paceFor(r, a.RunId, a.Repo); taken[w.local] || recent && pace == routing.PacePatient &&
+			(d.localUnavailableAs(r, w.local, "", true) != "" || d.localKeptOff(r, a.RunId, "") != "") {
+			taken[w.local] = true
+			d.patientWait.Store(queuedSlotKey(a.Id), patientReminder{local: w.local, run: a.RunId, repo: a.Repo, at: d.now(), notified: true})
+			return
+		}
+	}
+	mu := d.agentLock(queuedSlotKey(a.Id)) // not cancelled while it starts
+	mu.Lock()
+	defer mu.Unlock()
+	if cur, err := d.store.Read(ctx).GetAsk(a.Id); err != nil || len(cur.QueuedRequest) == 0 {
+		d.forgetQueuedSlot(a.Id)
+		return
+	}
+	req := &v1.AskRequest{}
+	if err := proto.Unmarshal(a.QueuedRequest, req); err != nil {
+		d.dropQueued(ctx, a, caller, "its request could not be read")
+		return
+	}
+	actor := askerActor(caller, a)
+	actx := withDaemonPick(auth.WithActor(ctx, actor))
+	if (req.Kind != "" || req.Model != "") && req.Webapp == "" {
+		actx = withPinCarry(actx, req.Why, actorName(actor))
+	}
+	res, err := d.askOnce(actx, actor, req, a.Body)
+	if ctx.Err() != nil {
+		return // the daemon is stopping: the next one takes it up
+	}
+	var pw *patientWaitErr
+	if errors.As(err, &pw) && pw.rem.local != "" {
+		taken[pw.rem.local] = true
+		d.keepQueuedSlot(a, pw.rem.local)
+		return
+	}
+	if connect.CodeOf(err) == connect.CodeResourceExhausted {
+		d.localWaits.Store(a.Id, localWait{at: d.now()})
+		return // the agent cap, the memory floor or a reserve: it waits on
+	}
+	d.forgetQueuedSlot(a.Id)
+	if err != nil {
+		var ce *connect.Error
+		why := err.Error()
+		if errors.As(err, &ce) {
+			why = ce.Message()
+		}
+		d.dropQueued(ctx, a, caller, why)
+		return
+	}
+	text := fmt.Sprintf("[mesh asks %s] your queued question started", a.Id)
+	if len(res.Msg.Agents) > 0 {
+		text += " (" + res.Msg.Agents[0].Name + ")"
+	}
+	text += ": its `done` comes to you."
+	for _, n := range res.Msg.Notes {
+		text += "\n" + n
+	}
+	// The started ask's own record replaces this one (same id); an ask that stored none leaves it finished.
+	d.tellQueued(ctx, caller, text, func(tx *store.Tx) error {
+		cur, err := tx.GetAsk(a.Id)
+		if err != nil || len(cur.QueuedRequest) == 0 {
+			return err
+		}
+		cur.QueuedRequest, cur.Status, cur.FinishedAt = nil, v1.AskStatus_ASK_STATUS_FINISHED, timestamppb.New(tx.Now())
+		return tx.PutAsk(cur)
+	})
+}
+
+// cancelQueuedQuestion drops a queued question before it starts: its caller's, its run's lead's or the user's.
+func (d *Daemon) cancelQueuedQuestion(ctx context.Context, actor *v1.Actor, m *v1.CancelHeldTaskRequest, a *v1.Ask) (*connect.Response[v1.CancelHeldTaskResponse], error) {
+	if own := runScope(actor); own != "" && own != a.RunId || actor.Class == v1.ActorClass_ACTOR_CLASS_WORKER && actor.Id != a.CallerId {
+		return nil, notFound("no queued question %q of yours", m.Id)
+	}
+	mu := d.agentLock(queuedSlotKey(a.Id))
+	mu.Lock()
+	defer mu.Unlock()
+	if cur, err := d.store.Read(ctx).GetAsk(a.Id); err != nil || len(cur.QueuedRequest) == 0 {
+		return nil, failedPrecondition("queued question %s already started or was dropped", a.Id)
+	}
+	out := &v1.CancelHeldTaskResponse{}
+	_, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceCancelHeldTaskProcedure, out, func(t *store.Tx) error {
+		cur, err := t.GetAsk(a.Id)
+		if err != nil || len(cur.QueuedRequest) == 0 {
+			return err
+		}
+		cur.QueuedRequest, cur.Status, cur.FinishedAt = nil, v1.AskStatus_ASK_STATUS_FINISHED, timestamppb.New(t.Now())
+		return t.PutAsk(cur)
+	})
+	if err == nil {
+		d.forgetQueuedSlot(a.Id)
+	}
+	return connect.NewResponse(out), err
+}

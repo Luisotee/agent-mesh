@@ -12,6 +12,7 @@ package daemon
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	neturl "net/url"
 	"path/filepath"
@@ -174,14 +175,18 @@ func (d *Daemon) replaceLimitedAskers(ctx context.Context) {
 			continue
 		}
 		if rep, err := lastReport(r, a); err != nil || rep != nil {
-			continue // it answered already (or cannot be read): a limit on a follow-up is not the question it answered
+			// It answered already (or cannot be read): a limit on a follow-up is not the question it answered.
+			if rep != nil && d.limitOutlasts(r, a) && !d.movesInPlace(r, a) {
+				d.tellBlocked(ctx, r, a, "a follow-up stays in its conversation")
+			}
+			continue
 		}
 		if limitChainFull(r, a) {
 			d.capLimitedChain(ctx, r, a)
 			continue
 		}
-		if !d.limitOutlasts(r, a, d.askTimeoutOf(r)) {
-			continue // the limit ends within the wait: its own reopen takes it
+		if !d.limitOutlasts(r, a) || d.movesInPlace(r, a) {
+			continue // its own reopen takes it: the limit ends in a moment, or another model of its chain is free
 		}
 		if a.Pinned {
 			d.tellOnce(ctx, r, a, limitPinnedKey(a.Id), fmt.Sprintf("%s hit its usage limit on a model its caller named: it is not moved to another model or CLI, so it waits for its reset.", a.Name))
@@ -214,6 +219,11 @@ func (d *Daemon) replaceLimitedAskers(ctx context.Context) {
 		if err != nil {
 			d.rerunUntry(a.Id) // no CLI usable now: the next pass tries again
 			d.log.Debug("replacing a limited asker", "agent", a.Name, "err", err)
+			var pw *patientWaitErr
+			if errors.As(err, &pw) {
+				d.patientRemind(actor.RunId, pw.rem) // a local slot waited for: kept for the run
+			}
+			d.tellBlocked(ctx, r, a, "no other model can take its question now ("+errMessage(err)+"): it is replaced as soon as one can")
 			continue
 		}
 		if len(res.Msg.Agents) > 0 {
@@ -246,8 +256,17 @@ func (d *Daemon) replaceLimitedCourier(ctx context.Context, r store.Reader, a *v
 		return false, false
 	}
 	url, mode := submittedChatOf(msgs, a)
+	// The submit script's own record says the prompt was sent even when the courier stopped before its
+	// `SUBMITTED:` line: that chat is reopened, and with no address for it nothing is sent again.
+	if turn, ok := d.courierTurnOf(r, a.Id); url == "" && ok && turn.Sent {
+		if url = turn.URL; url == "" {
+			d.tellBlocked(ctx, r, a, "its prompt was sent and the chat's address is not known, so nothing is sent a second time")
+			return false, false
+		}
+	}
 	if url != "" && !onOrigins(url, w.Origins) {
 		d.log.Warn("a limited courier's submitted chat is not on its recipe's origins: not reopened", "courier", a.Name)
+		d.tellBlocked(ctx, r, a, "its submitted chat is not on the app's origins, so it is not reopened")
 		return false, false
 	}
 	if mode != "Deep Research" {
@@ -255,7 +274,7 @@ func (d *Daemon) replaceLimitedCourier(ctx context.Context, r store.Reader, a *v
 	}
 	deep := mode == "Deep Research"
 	if v, merr := r.Meta(courierDeepKey(a.Id)); merr == nil && v == "1" {
-		deep = true
+		deep, mode = true, "Deep Research"
 	}
 	resume := ""
 	if url != "" {
@@ -267,9 +286,13 @@ func (d *Daemon) replaceLimitedCourier(ctx context.Context, r store.Reader, a *v
 	if err != nil || ag == nil {
 		d.rerunUntry(a.Id)
 		d.log.Debug("replacing a limited courier", "courier", a.Name, "err", err)
+		why := "no courier can take its place now: it is replaced as soon as one can"
+		if err != nil {
+			why = "no courier can take its place now (" + errMessage(err) + "): it is replaced as soon as one can"
+		}
+		d.tellBlocked(ctx, r, a, why)
 		return false, false
 	}
-	d.markRouted(ag.Id) // a replacement that hits its limit is replaced in turn (and a restart keeps it: limitChainOrigin)
 	err = d.store.Write(context.WithoutCancel(ctx), meshActor, "", func(tx *store.Tx) error {
 		if err := tx.PutMeta(courierReplacedKey(a.Id), ag.Id); err != nil {
 			return err
@@ -398,26 +421,79 @@ func questionOf(a *v1.Agent) string {
 	return ""
 }
 
-// askTimeoutOf is `ask.timeout`: a limit that ends within it is the agent's own (settleLimit wakes it), not a replacement's.
-func (d *Daemon) askTimeoutOf(r store.Reader) time.Duration {
-	wait, err := d.Setting(r, "ask.timeout")
-	if err != nil {
-		return 0
+// limitWaitMax is the longest an agent that something else can take over waits for its own limit to end.
+const limitWaitMax = 2 * time.Minute
+
+// limitWait is how much of a limit is waited out before an agent is replaced: limitWaitMax under `limits.auto`
+// `switch`; `continue` and `off` ask for waiting, so there it is `ask.timeout`.
+func (d *Daemon) limitWait(r store.Reader) time.Duration {
+	if d.limitsAuto(r) == "switch" {
+		return limitWaitMax
 	}
-	f, _ := wait.(float64)
-	return time.Duration(f * float64(time.Second))
+	return d.askTimeoutOf(r)
 }
 
-// limitOutlasts is whether a limited agent's limit lasts at least `timeout` from now: only then is it replaced.
-func (d *Daemon) limitOutlasts(r store.Reader, a *v1.Agent, timeout time.Duration) bool {
-	until, ok := limitRetiredUntil(a)
-	if !ok {
-		var err error
-		if until, err = d.limitEnd(r, a, d.now()); err != nil {
-			return false
-		}
+// askTimeoutOf is `ask.timeout`.
+func (d *Daemon) askTimeoutOf(r store.Reader) time.Duration {
+	return d.secondsLeaf(r, "ask.timeout")
+}
+
+// limitOutlasts is whether a limited agent's limit lasts longer than limitWait from now: only then is it replaced.
+func (d *Daemon) limitOutlasts(r store.Reader, a *v1.Agent) bool {
+	until, ok := d.stoppedLimitEnd(r, a)
+	return ok && until.Sub(d.now()) >= d.limitWait(r)
+}
+
+// stoppedLimitEnd is when the limit of an agent stopped at one ends.
+func (d *Daemon) stoppedLimitEnd(r store.Reader, a *v1.Agent) (time.Time, bool) {
+	if until, ok := limitRetiredUntil(a); ok {
+		return until, true
 	}
-	return until.Sub(d.now()) >= timeout
+	until, err := d.limitEnd(r, a, d.now())
+	return until, err == nil && !until.IsZero()
+}
+
+// limitEndsInRound is whether a round's limited member is back before its round's deadline.
+func (d *Daemon) limitEndsInRound(r store.Reader, a *v1.Ask, agentID string) bool {
+	ag, err := d.getAgent(r, agentID)
+	if err != nil || !courierAtLimit(ag) || a.Deadline == nil {
+		return false
+	}
+	until, ok := d.stoppedLimitEnd(r, ag)
+	return ok && !until.After(a.Deadline.AsTime())
+}
+
+// limitRetry is how often a limited reviewer that nothing could replace is looked at again: a look reads its PR.
+const limitRetry = time.Minute
+
+// limitRetryDue is whether a limited reviewer's replacement may be tried now, and records the try.
+func (d *Daemon) limitRetryDue(agentID string) bool {
+	now := d.now()
+	if at, ok := d.limitTried.Load(agentID); ok && now.Sub(at.(time.Time)) < limitRetry {
+		return false
+	}
+	d.limitTried.Store(agentID, now)
+	return true
+}
+
+// movesInPlace is whether limitPass (or wakeLimitedPass) reopens a limited agent on another model of its own chain,
+// in its own conversation: that is preferred to a replacement.
+func (d *Daemon) movesInPlace(r store.Reader, a *v1.Agent) bool {
+	if a.SessionId == "" || d.limitsAuto(r) != "switch" {
+		return false
+	}
+	model, effort, _ := target(a)
+	next, _, err := d.nextOnChain(r, a, model, effort)
+	return err == nil && next.Model != ""
+}
+
+// tellBlocked tells a's caller once why an agent at its limit waits for its reset.
+func (d *Daemon) tellBlocked(ctx context.Context, r store.Reader, a *v1.Agent, why string) {
+	when := "its reset"
+	if until, ok := d.stoppedLimitEnd(r, a); ok {
+		when = until.UTC().Format(time.RFC3339)
+	}
+	d.tellOnce(ctx, r, a, "limitBlocked:"+a.Id, fmt.Sprintf("%s is at its usage limit and waits until %s: %s.", a.Name, when, why))
 }
 
 // courierAskOfChain is the ask a courier's chain answers: its origin's, since a replacement is not a member of it.

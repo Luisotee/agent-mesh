@@ -62,22 +62,25 @@ func courierImportFailed(r store.Reader, a *v1.Agent) bool {
 	return report.Type == v1.MessageType_MESSAGE_TYPE_DONE && answerHasMarker(report.Body, importFailed)
 }
 
-// markRouted records a courier this daemon started for a routed research ask: only those are re-run (an explicit
-// second opinion or a file-tool ask is the caller's own, and a courier from before this daemon's start is not re-run).
+// courierRoutedKey is the meta key marking a courier this daemon started for a routed research ask.
+func courierRoutedKey(agentID string) string { return "courierRouted:" + agentID }
+
+// markRouted records a courier this daemon started for a routed research ask: only those have a failed answer
+// re-run on a CLI (an explicit second opinion or a file-tool ask is the caller's own). Stored, so a restart keeps it.
 func (d *Daemon) markRouted(id string) {
-	d.rerunMu.Lock()
-	defer d.rerunMu.Unlock()
-	if d.routedCours == nil {
-		d.routedCours = map[string]bool{}
+	ctx, cancel := d.stopCtx()
+	defer cancel()
+	if err := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
+		return tx.PutMeta(courierRoutedKey(id), "1")
+	}); err != nil {
+		d.log.Warn("marking a routed courier", "agent", id, "err", err)
 	}
-	d.routedCours[id] = true
 }
 
 // routedCourier is whether a courier is one of this daemon's routed research couriers.
-func (d *Daemon) routedCourier(id string) bool {
-	d.rerunMu.Lock()
-	defer d.rerunMu.Unlock()
-	return d.routedCours[id]
+func routedCourier(r store.Reader, id string) bool {
+	_, err := r.Meta(courierRoutedKey(id))
+	return err == nil
 }
 
 // limitWhy is courierFailure's reason for a courier at its usage limit.
@@ -112,9 +115,10 @@ func courierFailure(r store.Reader, a *v1.Agent) string {
 	return ""
 }
 
-// rerunFailedCouriers is the periodic pass beside the review passes: a courier whose answer failed, never came, or said
-// the question needs this machine has its ask run again on the CLIs (the app is not a candidate for the re-run), once.
-// The caller gets the re-run's answer in the ask it already made; nothing is sent twice for the same courier.
+// rerunFailedCouriers is the periodic pass beside the review passes: a routed courier whose answer failed, never came,
+// or said the question needs this machine has its ask run again on the CLIs (the app is not a candidate for the re-run),
+// once. A courier at its CLI's usage limit, routed or asked for by name, is replaced by another of the same app; only a
+// routed one falls to a CLI when the app can't take it. The caller gets the re-run's answer in the ask it already made; nothing is sent twice for the same courier.
 func (d *Daemon) rerunFailedCouriers(ctx context.Context) {
 	r := d.store.Read(ctx)
 	all, err := r.AllAgents()
@@ -122,18 +126,29 @@ func (d *Daemon) rerunFailedCouriers(ctx context.Context) {
 		return
 	}
 	for _, a := range all {
-		// A courier this daemon routed, or a replacement in a chain (which survives a restart: its meta says so).
-		if !d.routedCourier(a.Id) && limitChainOrigin(r, a) == a.Id {
-			continue
-		}
 		why := courierFailure(r, a)
 		if why == "" {
 			continue
+		}
+		routed := routedCourier(r, limitChainOrigin(r, a)) // a replacement is as routed as its chain's first
+		if why != limitWhy && !routed {
+			continue
+		}
+		if why == limitWhy {
+			if a.PendingReopen != nil {
+				continue // being moved in its own conversation
+			}
+			if ask, _, err := collecting(r, a.Id, a.ParentId); err != nil || ask != nil {
+				continue // a round's member: the round replaces it (replaceStuckReviewers)
+			}
 		}
 		if courierIsFollowup(r, a) {
 			// A follow-up in an existing chat is never re-run on a CLI (it would not have the chat) and
 			// never replaced by a fresh courier: a failed one is the caller's to ask again, and one at its
 			// CLI's usage limit waits and resumes in its own conversation, as an asker's follow-up does.
+			if why == limitWhy && d.limitOutlasts(r, a) && !d.movesInPlace(r, a) {
+				d.tellBlocked(ctx, r, a, "a follow-up stays in its chat")
+			}
 			continue
 		}
 		if d.courierRerun(r, a) {
@@ -145,14 +160,14 @@ func (d *Daemon) rerunFailedCouriers(ctx context.Context) {
 			}
 			continue
 		}
-		if why == limitWhy && !d.limitOutlasts(r, a, d.askTimeoutOf(r)) {
-			continue // the limit ends within the wait: its own reopen takes it
+		if why == limitWhy && (!d.limitOutlasts(r, a) || d.movesInPlace(r, a)) {
+			continue // its own reopen takes it: the limit ends in a moment, or another model of its chain is free
 		}
 		if !d.rerunTry(a.Id) {
 			continue // tried once in this daemon's life
 		}
 		ask := courierAskOfChain(r, a)
-		if ask == nil {
+		if ask == nil || (ask.Kind != v1.AskKind_ASK_KIND_QUESTION && ask.Kind != v1.AskKind_ASK_KIND_RESEARCH) {
 			continue
 		}
 		caller, err := d.getAgent(r, ask.CallerId)
@@ -173,6 +188,11 @@ func (d *Daemon) rerunFailedCouriers(ctx context.Context) {
 			}
 			if !fallback {
 				continue // a start that failed is retried on a later pass, not sent to a CLI now
+			}
+			if !routed {
+				d.rerunUntry(a.Id)
+				d.tellBlocked(ctx, r, a, "you asked for that app, which can't take another courier now (held, or its recipe is gone)")
+				continue
 			}
 		}
 		actor := askerActor(caller, ask)

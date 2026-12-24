@@ -158,7 +158,8 @@ public interface MeshServiceClientInterface {
   public suspend fun listHeldTasks(request: ListHeldTasksRequest, headers: Headers = emptyMap()): ResponseMessage<ListHeldTasksResponse>
 
   /**
-   *  Drop a held task: it is never sent.
+   *  Drop a held task (it is never sent) or a queued question (`id` its ask's, before it starts). A worker drops only
+   *  a question it asked itself.
    */
   public suspend fun cancelHeldTask(request: CancelHeldTaskRequest, headers: Headers = emptyMap()): ResponseMessage<CancelHeldTaskResponse>
 

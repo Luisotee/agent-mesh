@@ -398,16 +398,18 @@ service MeshService {
       summary: "List the tasks held for another task"
     };
   }
-  // Drop a held task: it is never sent.
+  // Drop a held task (it is never sent) or a queued question (`id` its ask's, before it starts). A worker drops only
+  // a question it asked itself.
   rpc CancelHeldTask(CancelHeldTaskRequest) returns (CancelHeldTaskResponse) {
     option (action) = {
       actors: [
         ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_WORKER,
         ACTOR_CLASS_DEVICE
       ]
       write: true
       cli: "cancel-held"
-      summary: "Drop a task held for another task"
+      summary: "Drop a task held for another task, or a queued question"
     };
   }
 
