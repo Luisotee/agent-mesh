@@ -288,7 +288,7 @@ func (d *Daemon) prepareWorktreeForTask(ctx context.Context, a *v1.Agent, target
 	if startRef == "HEAD" {
 		_, cerr = git(ctx, a.Worktree, "checkout", "-b", newBranch)
 	} else {
-		_, cerr = git(ctx, a.Worktree, "checkout", "-b", newBranch, startRef)
+		_, cerr = git(ctx, a.Worktree, "checkout", "--no-overwrite-ignore", "-b", newBranch, startRef)
 	}
 	if cerr != nil {
 		return prep, nil

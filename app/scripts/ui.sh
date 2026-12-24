@@ -82,15 +82,17 @@ start() {
   # A start that fails or is interrupted leaves nothing running.
   trap 'exit 130' INT TERM HUP
   trap stop EXIT
-  # A unix socket path holds about 107 bytes, so the state dir is short.
-  d="$(mktemp -d /tmp/amui.XXXXXX)"
+  # A unix socket path holds about 107 bytes, so the state dir is short: an agent's own short folder, which goes with the agent.
+  # By the marker the daemon removes one that was forgotten elsewhere.
+  d="$(mktemp -d "${AGENT_MESH_SHORT_TMP:-/tmp}/amui.XXXXXX")"
+  touch "$d/.shortdir"
   echo "$d" >"$session"
   mkdir -p "$d/bin" "$d/state" "$d/home" "$d/run"
   chmod 700 "$d" "$d/run"
   (cd "$root/daemon" && go build -o "$d/bin/" ./cmd/meshd ./cmd/mesh ./cmd/mesh-term &&
     go build -o "$d/bin/claude" ./internal/testutil/fakeclaude)
   env -i PATH="$d/bin:/usr/bin:/bin" HOME="$d/home" TMPDIR="$d/run" \
-    "$d/bin/meshd" --state "$d/state" --cli "claude=$d/bin/claude" \
+    "$d/bin/meshd" --state "$d/state" --no-login-path --cli "claude=$d/bin/claude" \
     --share "$root/daemon/share" --agent-env FAKECLAUDE_BOX=1 --agent-env FAKECLAUDE_TRANSCRIPT=1 \
     --relay-url http://127.0.0.1:1 --relay-tcp 127.0.0.1:1 >"$d/meshd.log" 2>&1 &
 

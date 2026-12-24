@@ -94,4 +94,30 @@ public interface DiskResponseOrBuilder extends
    * @return The budgetBytes.
    */
   long getBudgetBytes();
+
+  /**
+   * <pre>
+   * The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.KeptWorktree kept_worktrees = 7 [json_name = "keptWorktrees"];</code>
+   */
+  java.util.List<dev.agentmesh.gen.agentmesh.v1.KeptWorktree> 
+      getKeptWorktreesList();
+  /**
+   * <pre>
+   * The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.KeptWorktree kept_worktrees = 7 [json_name = "keptWorktrees"];</code>
+   */
+  dev.agentmesh.gen.agentmesh.v1.KeptWorktree getKeptWorktrees(int index);
+  /**
+   * <pre>
+   * The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.KeptWorktree kept_worktrees = 7 [json_name = "keptWorktrees"];</code>
+   */
+  int getKeptWorktreesCount();
 }

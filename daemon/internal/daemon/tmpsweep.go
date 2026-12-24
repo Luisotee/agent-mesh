@@ -22,8 +22,8 @@ import (
 // each), and /tmp is memory on some hosts. Once old, the daemon removes them (`housekeeping.tmp_sweep_hours`), and the
 // transient folders a tool recreates (go-build, .pnpm-store, Claude Code's) sooner (`housekeeping.tmp_sweep_short_hours`),
 // when no process of the user has anything open in one; a Claude Code session folder is kept while a running CLI's
-// transcript names it. Each agent's own temp dir lives under the state dir instead, and goes when that agent's process
-// does.
+// transcript names it. Each agent's own temp dir lives under the state dir instead (its short one: shorttemp.go), and goes when
+// that agent's process does.
 //
 // What is removed is told by the name those tools give it, never by being old and in /tmp: a folder is only taken when it
 // is a real directory (not a symlink) owned by the user the daemon runs as, its name is exactly a tool's prefix and random
@@ -308,12 +308,12 @@ func (d *Daemon) tmpSweepPass(ctx context.Context) {
 		}
 	}
 	now := d.now()
+	live := snapshotLivePaths()
 	if hours > 0 && bases != nil {
-		if n := sweepTmp(ctx, bases, now.Add(-time.Duration(hours)*time.Hour), os.Getuid()); n > 0 {
+		if n := sweepTmp(ctx, bases, now.Add(-time.Duration(hours)*time.Hour), os.Getuid(), live); n > 0 {
 			d.log.Info("removed leftover temp folders", "count", n, "older_than_hours", hours)
 		}
 	}
-	live := snapshotLivePaths()
 	if short > 0 && bases != nil && live.known {
 		if n := sweepTransient(ctx, bases, now.Add(-time.Duration(short)*time.Hour), os.Getuid(), live); n > 0 {
 			d.log.Info("removed stale transient temp folders", "count", n, "older_than_hours", short)
@@ -322,6 +322,11 @@ func (d *Daemon) tmpSweepPass(ctx context.Context) {
 	// A fresh snapshot: the transient sweep above can take seconds, and an agent's folder must be judged as it is now.
 	if n := d.sweepAgentTemps(ctx, now, time.Duration(short)*time.Hour, snapshotLivePaths()); n > 0 {
 		d.log.Info("removed agents' temp folders", "count", n)
+	}
+	if hours > 0 {
+		cutoff := now.Add(-time.Duration(hours) * time.Hour)
+		d.sweepShortTemps(ctx, cutoff)
+		d.sweepStateFiles(cutoff)
 	}
 }
 
@@ -347,18 +352,12 @@ func (d *Daemon) sweepAgentTemps(ctx context.Context, now time.Time, short time.
 		// of one (which holds the same lock and makes the dir again) cannot come between this check and the removal.
 		mu := d.agentLock(id)
 		mu.Lock()
-		gone := false
-		a, err := d.store.Read(ctx).GetAgent(id)
-		if errors.Is(err, store.ErrNotFound) {
-			gone = true
-		} else if err != nil {
-			mu.Unlock()
-			continue
-		} else if isAdopted(a) || a.PendingReopen != nil || (a.State == v1.AgentState_AGENT_STATE_RETIRED && a.TerminalId != "") || hasProcess(a) {
+		known, idle := d.agentTempIdle(ctx, id)
+		if !idle {
 			mu.Unlock()
 			continue
 		}
-		if gone && (short <= 0 || !oursAndOld(dir, cutoff, os.Getuid())) {
+		if !known && (short <= 0 || !oursAndOld(dir, cutoff, os.Getuid())) {
 			mu.Unlock()
 			continue
 		}
@@ -391,16 +390,10 @@ func (d *Daemon) removeAgentTempLocked(ctx context.Context, id string) {
 	if id == "" {
 		return
 	}
-	a, err := d.store.Read(ctx).GetAgent(id)
-	if err != nil && !errors.Is(err, store.ErrNotFound) {
+	if _, idle := d.agentTempIdle(ctx, id); !idle {
 		return
 	}
-	if err == nil {
-		if isAdopted(a) || a.PendingReopen != nil ||
-			(a.State == v1.AgentState_AGENT_STATE_RETIRED && a.TerminalId != "") || hasProcess(a) {
-			return
-		}
-	}
+	d.removeShortTemp(ctx, id)
 	dir := d.paths.AgentTemp(id)
 	if _, err := os.Lstat(dir); errors.Is(err, os.ErrNotExist) {
 		return
@@ -413,9 +406,19 @@ func (d *Daemon) removeAgentTempLocked(ctx context.Context, id string) {
 	}
 }
 
-// sweepTmp removes the matching folders of the user uid under each base that were not touched since cutoff, and says how
-// many went.
-func sweepTmp(ctx context.Context, bases []string, cutoff time.Time, uid int) int {
+// agentTempIdle says whether nobody uses an agent's temp folders: it has no process and no stop or resume in flight, or this
+// daemon does not know it. The caller holds the agent's lock.
+func (d *Daemon) agentTempIdle(ctx context.Context, id string) (known, idle bool) {
+	a, err := d.store.Read(ctx).GetAgent(id)
+	if err != nil {
+		return false, errors.Is(err, store.ErrNotFound)
+	}
+	return true, !isAdopted(a) && a.PendingReopen == nil && !(a.State == v1.AgentState_AGENT_STATE_RETIRED && a.TerminalId != "") && !hasProcess(a)
+}
+
+// sweepTmp removes the matching folders of the user uid under each base that were not touched since cutoff and that no process
+// has open (where that can be told), and says how many went.
+func sweepTmp(ctx context.Context, bases []string, cutoff time.Time, uid int, live livePaths) int {
 	removed := 0
 	seen := map[string]bool{}
 	for _, base := range bases {
@@ -442,6 +445,9 @@ func sweepTmp(ctx context.Context, bases []string, cutoff time.Time, uid int) in
 				}
 			}
 			if !oursAndOld(dir, cutoff, uid) {
+				continue
+			}
+			if inUse, _ := live.inUse(dir); inUse {
 				continue
 			}
 			if err := removeAllWritable(dir); err == nil {

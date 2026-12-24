@@ -396,6 +396,22 @@ func (d *Daemon) RemovePeer(ctx context.Context, req *connect.Request[v1.RemoveP
 			}
 		}
 	}
+	// Its worktree is the daemon's to remove, but not data git ignores there or in the clone: said before anything goes.
+	doomed := []string{}
+	if !p.InClone && within(p.Worktree, d.peerWorktree("")) {
+		doomed = append(doomed, p.Worktree)
+	}
+	if m.DeleteClone {
+		doomed = append(doomed, p.Repo)
+	}
+	for _, dir := range doomed {
+		if !pathExists(filepath.Join(dir, ".git")) {
+			continue
+		}
+		if why := ignoredData(ctx, "", dir); why != "" {
+			return nil, failedPrecondition("%s stays: in %s, %s. Move or delete it first", p.Name, dir, why)
+		}
+	}
 	out := &v1.RemovePeerResponse{Worktree: p.Worktree}
 	if p.InClone {
 		out.Worktree = ""

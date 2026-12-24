@@ -4908,9 +4908,22 @@ message DiskRun {
   int64 bytes = 4;
 }
 
+// A closed or deleted run's worktree that the daemon does not remove by itself: a person decides on it.
+message KeptWorktree {
+  string run_id = 1;
+  string path = 2;
+  int64 bytes = 3;
+  // When its agent was last active, or, for one nobody knows, when its folder last changed.
+  google.protobuf.Timestamp last_used = 4;
+  // What blocks it: uncommitted files, commits no remote has, or data git ignores.
+  string reason = 5;
+  // The shell command that removes it with everything in it.
+  string remove_command = 6;
+}
+
 // One thing a housekeeping rule removes (or would) or keeps, with its size.
 message HousekeepingItem {
-  // The rule: "worktrees", "orphan_worktrees", "branches", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
+  // The rule: "worktrees", "orphan_worktrees", "branches", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "build_caches", "journal", "legacy".
   string rule = 1;
   string path = 2;
   int64 bytes = 3;
@@ -4931,6 +4944,8 @@ message DiskResponse {
   // `housekeeping.disk_budget_gb` in bytes: the soft target `owned_bytes` is shown against (an info alert when passed after a
   // pass, never what decides to remove something); 0 when none is set.
   int64 budget_bytes = 6;
+  // The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
+  repeated KeptWorktree kept_worktrees = 7;
 }
 
 message RunHousekeepingRequest {

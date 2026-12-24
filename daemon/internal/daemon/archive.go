@@ -85,6 +85,9 @@ func (d *Daemon) archiveAgent(ctx context.Context, req *connect.Request[v1.Archi
 	if err := archiveRefusal(agentChanges(ctx, cur), cur.Name, force); err != nil {
 		return nil, err
 	}
+	if err := ignoredRefusal(ctx, cur); err != nil {
+		return nil, err
+	}
 	if err := d.store.Write(ctx, actor, "", func(tx *store.Tx) error {
 		if err := stillLeads(ctx, tx.Reader); err != nil {
 			return err
@@ -214,14 +217,28 @@ func archiveRefusal(ch *v1.GetAgentChangesResponse, name string, force bool) err
 }
 
 // removeKeepingBranchLocked removes an agent's worktree with `git worktree remove` (never forced: git refuses one with untracked
-// files) and keeps its branch. A worktree already gone is only pruned. The caller holds the worktree's lock.
+// files, and ignoredData speaks for what git ignores) and keeps its branch. A worktree already gone is only pruned. The caller holds the worktree's lock.
 func (d *Daemon) removeKeepingBranchLocked(ctx context.Context, a *v1.Agent) error {
 	if _, err := os.Stat(a.Worktree); os.IsNotExist(err) {
 		_, _ = git(ctx, a.Repo, "worktree", "prune")
 		return nil
 	}
+	if err := ignoredRefusal(ctx, a); err != nil {
+		return err
+	}
 	if _, err := git(ctx, a.Repo, "worktree", "remove", a.Worktree); err != nil {
 		return fmt.Errorf("git would not remove it: %s", firstLine(err.Error()))
+	}
+	return nil
+}
+
+// ignoredRefusal says why an agent's worktree must not be removed for what git ignores in it (ignoredData), forced or not.
+func ignoredRefusal(ctx context.Context, a *v1.Agent) error {
+	if !pathExists(a.Worktree) {
+		return nil
+	}
+	if why := ignoredData(ctx, a.Repo, a.Worktree); why != "" {
+		return failedPrecondition("%s's worktree stays: %s. Move it out first, or remove the worktree yourself with `%s`", a.Name, why, removeCommand(a.Repo, a.Worktree))
 	}
 	return nil
 }

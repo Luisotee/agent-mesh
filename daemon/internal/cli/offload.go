@@ -5,7 +5,9 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha1" // #nosec G505 -- a short name for a folder, not a security use
+	_ "embed"     // offload_clean.sh
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -14,13 +16,17 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/structpb"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/client"
+	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
+	"github.com/Luisotee/agent-mesh/daemon/internal/statedir"
 )
 
 // `mesh offload -- <command>` runs a command, a repo's checks or any other heavy job, on a build host instead of this
@@ -43,6 +49,64 @@ var (
 	offloadGateRE   = regexp.MustCompile(`^gate-[a-z]+\.done$`)
 	offloadRecordRE = regexp.MustCompile(`^mesh-gates/[a-z]+/[0-9a-f]+\.json$`)
 )
+
+// offloadClean is the cleaning and measuring of the build host.
+//
+//go:embed offload_clean.sh
+var offloadClean string
+
+// cleanup is how long and how much agent-mesh keeps on the build host: the same settings as for this machine.
+type cleanup struct{ goDays, goGB, appDays, line int }
+
+func (c cleanup) vars() string {
+	line := c.line
+	if line <= 0 {
+		line = 80 // no warning is wanted, but a full disk is still cleaned before the run
+	}
+	return fmt.Sprintf("go_days=%d go_gb=%d app_days=%d line=%d\n", c.goDays, c.goGB, c.appDays, line)
+}
+
+// cleanupSettings reads them; a failure leaves the defaults.
+func cleanupSettings(env Env, state string) cleanup {
+	c := cleanup{goDays: 5, goGB: 10, appDays: 3, line: 80}
+	conn, err := dialAs(env, state)
+	if err != nil {
+		return c
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	resp, err := conn.Mesh.ListSettings(ctx, connect.NewRequest(&v1.ListSettingsRequest{Prefix: "housekeeping."}))
+	if err != nil {
+		return c
+	}
+	for _, s := range resp.Msg.Settings {
+		into := map[string]*int{"housekeeping.go_cache_days": &c.goDays, "housekeeping.go_cache_max_gb": &c.goGB,
+			"housekeeping.build_cache_days": &c.appDays, "housekeeping.disk_alert_percent": &c.line}[s.Key]
+		if n, ok := s.Value.GetKind().(*structpb.Value_NumberValue); ok && into != nil {
+			*into = int(n.NumberValue)
+		}
+	}
+	return c
+}
+
+var offloadDiskRE = regexp.MustCompile(`(?m)^disk ([0-9]{1,3}) ([0-9]+)$`)
+
+// keepDiskReading leaves what the host said of its disk for meshd, which warns the leads and the user (its disk.go), and says it here
+// too once the disk is over the line.
+func keepDiskReading(env Env, state, host, user, out string, line int) {
+	m := offloadDiskRE.FindStringSubmatch(out)
+	if m == nil {
+		return
+	}
+	used, _ := strconv.Atoi(m[1])
+	kb, _ := strconv.ParseInt(m[2], 10, 64)
+	if b, err := json.Marshal(statedir.OffloadDisk{Host: host, User: user, UsedPercent: float64(used), OwnBytes: kb << 10, At: time.Now()}); err == nil {
+		_ = fsutil.WriteAtomic(statedir.Paths{Dir: state}.OffloadDisk(), b, 0o600)
+	}
+	if line > 0 && used >= line {
+		fmt.Fprintf(env.Stderr, "mesh offload: the disk of %s is %d%% used, after its cleaning\n", host, used)
+	}
+}
 
 // Offload is `mesh offload`.
 func Offload(env Env, args []string) int {
@@ -263,12 +327,14 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 	}
 	dir := "$HOME/.cache/agent-mesh-offload/" + key
 
-	// 1. the host's refs, so the bundle leaves out what it has.
+	// 1. the host's disk, cleaned when it is time (offload_clean.sh), and its refs, so the bundle leaves out what it has.
 	var refs bytes.Buffer
-	rc, err := remote("set -e; mkdir -p "+dir+"; cd "+dir+"; [ -d repo.git ] || git init -q --bare repo.git; git -C repo.git for-each-ref --format='%(objectname)'", nil, &refs)
+	keep := cleanupSettings(env, state)
+	rc, err := remote(keep.vars()+offloadClean+"\nset -e; mkdir -p "+dir+"; cd "+dir+"; [ -d repo.git ] || git init -q --bare repo.git; git -C repo.git for-each-ref --format='%(objectname)'", nil, &refs)
 	if err != nil || rc != 0 {
 		return 0, "can't use " + host + " (" + exitWhy(rc, err) + ")"
 	}
+	keepDiskReading(env, state, host, user, refs.String(), keep.line)
 	have := []string{}
 	for _, s := range strings.Fields(refs.String()) {
 		if len(have) < 100 && regexp.MustCompile(`^[0-9a-f]{40,64}$`).MatchString(s) {

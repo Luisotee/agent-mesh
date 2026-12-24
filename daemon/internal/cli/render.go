@@ -1795,6 +1795,9 @@ func renderDisk(m proto.Message, w io.Writer) {
 		tag := ""
 		if p.Shared {
 			tag = " (not agent-mesh's: reported, never pruned)"
+			if p.Note != "" {
+				tag += "\n         " + p.Note
+			}
 		}
 		fmt.Fprintf(w, "%7s  %s%s\n         %s\n", humanBytes(p.Bytes), p.Name, tag, p.Path)
 	}
@@ -1806,6 +1809,12 @@ func renderDisk(m proto.Message, w io.Writer) {
 				title = "(no run of this host has this id)"
 			}
 			fmt.Fprintf(w, "%7s  %s  %-6s %s\n", humanBytes(r.Bytes), r.RunId, r.Status, title)
+		}
+	}
+	if len(d.KeptWorktrees) > 0 {
+		fmt.Fprintln(w, "\nWorktrees of ended runs that stay because of what they hold (yours to decide; the command deletes everything in one):")
+		for _, k := range d.KeptWorktrees {
+			fmt.Fprintf(w, "%7s  %s (last used %s)\n         %s\n         %s\n", humanBytes(k.Bytes), k.Path, k.LastUsed.AsTime().Local().Format("2006-01-02"), k.Reason, k.RemoveCommand)
 		}
 	}
 	if len(d.Items) > 0 {
