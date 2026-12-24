@@ -840,8 +840,10 @@ type MeshServiceClient interface {
 	// does, and types the prompt. For a draft the caller was shown (`QueuedPrompt.held_text`) and confirmed to discard: refused
 	// when the box holds anything else by now, when someone is typing in the terminal, or when the agent is not at its prompt.
 	SendPromptAnyway(context.Context, *connect.Request[v1.SendPromptAnywayRequest]) (*connect.Response[v1.SendPromptAnywayResponse], error)
-	// Interrupt an agent's turn, as Esc does in its terminal: the CLI stops what it is doing and waits for a prompt. Only
-	// for a CLI whose interrupt key the adapter knows. A root may interrupt an agent of its own run.
+	// Interrupt an agent's turn: the CLI stops what it is doing and waits for a prompt. A device's interrupt is Esc in the
+	// agent's terminal, only for a CLI whose interrupt key the adapter knows; on Claude it holds until the user writes. A
+	// root may interrupt an agent of its own run, on any CLI, and its next message starts new work: where Esc would count
+	// as the user's stop (Claude), or no key is known, the agent's process is stopped and its conversation resumed.
 	InterruptAgent(context.Context, *connect.Request[v1.InterruptAgentRequest]) (*connect.Response[v1.InterruptAgentResponse], error)
 	// Take an agent's conversation back to before one of its prompts (Claude Code's Esc Esc, or OpenCode's `/undo`
 	// typed once per prompt back to it). Claude: a copy cut before that prompt, under a new session id, and the agent
@@ -4169,8 +4171,10 @@ type MeshServiceHandler interface {
 	// does, and types the prompt. For a draft the caller was shown (`QueuedPrompt.held_text`) and confirmed to discard: refused
 	// when the box holds anything else by now, when someone is typing in the terminal, or when the agent is not at its prompt.
 	SendPromptAnyway(context.Context, *connect.Request[v1.SendPromptAnywayRequest]) (*connect.Response[v1.SendPromptAnywayResponse], error)
-	// Interrupt an agent's turn, as Esc does in its terminal: the CLI stops what it is doing and waits for a prompt. Only
-	// for a CLI whose interrupt key the adapter knows. A root may interrupt an agent of its own run.
+	// Interrupt an agent's turn: the CLI stops what it is doing and waits for a prompt. A device's interrupt is Esc in the
+	// agent's terminal, only for a CLI whose interrupt key the adapter knows; on Claude it holds until the user writes. A
+	// root may interrupt an agent of its own run, on any CLI, and its next message starts new work: where Esc would count
+	// as the user's stop (Claude), or no key is known, the agent's process is stopped and its conversation resumed.
 	InterruptAgent(context.Context, *connect.Request[v1.InterruptAgentRequest]) (*connect.Response[v1.InterruptAgentResponse], error)
 	// Take an agent's conversation back to before one of its prompts (Claude Code's Esc Esc, or OpenCode's `/undo`
 	// typed once per prompt back to it). Claude: a copy cut before that prompt, under a new session id, and the agent

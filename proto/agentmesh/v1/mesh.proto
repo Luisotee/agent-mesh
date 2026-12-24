@@ -1051,8 +1051,10 @@ service MeshService {
     };
   }
 
-  // Interrupt an agent's turn, as Esc does in its terminal: the CLI stops what it is doing and waits for a prompt. Only
-  // for a CLI whose interrupt key the adapter knows. A root may interrupt an agent of its own run.
+  // Interrupt an agent's turn: the CLI stops what it is doing and waits for a prompt. A device's interrupt is Esc in the
+  // agent's terminal, only for a CLI whose interrupt key the adapter knows; on Claude it holds until the user writes. A
+  // root may interrupt an agent of its own run, on any CLI, and its next message starts new work: where Esc would count
+  // as the user's stop (Claude), or no key is known, the agent's process is stopped and its conversation resumed.
   rpc InterruptAgent(InterruptAgentRequest) returns (InterruptAgentResponse) {
     option (action) = {
       actors: [
@@ -1061,7 +1063,7 @@ service MeshService {
       ]
       write: true
       cli: "interrupt"
-      summary: "Interrupt an agent's turn, as Esc does in its terminal"
+      summary: "Interrupt an agent's turn"
     };
   }
 
@@ -4532,7 +4534,8 @@ message SwitchAgentRequest {
   // a turn that does not end. On the same CLI the reopen stops the turn in progress. On another CLI the agent is
   // stopped and retired first, its changes to tracked files are committed as a WIP commit (the repo's hooks run),
   // and the successor starts from that commit, so nothing races it; untracked files stay in the old worktree and
-  // are named to the successor. That move is for a worker or planner without an executor running its plan: a run's
+  // are named to the successor. What would refuse the successor is checked before the stop, and a worker whose
+  // successor then fails to launch is resumed where it was. That move is for a worker or planner without an executor running its plan: a run's
   // root has its own hand-over (`kind`), and a reviewer, asker or researcher has no work to hand over.
   bool now = 14;
 }

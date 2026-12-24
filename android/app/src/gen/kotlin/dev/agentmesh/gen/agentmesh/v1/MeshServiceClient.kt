@@ -1188,8 +1188,10 @@ public class MeshServiceClient(
 
 
   /**
-   *  Interrupt an agent's turn, as Esc does in its terminal: the CLI stops what it is doing and waits for a prompt. Only
-   *  for a CLI whose interrupt key the adapter knows. A root may interrupt an agent of its own run.
+   *  Interrupt an agent's turn: the CLI stops what it is doing and waits for a prompt. A device's interrupt is Esc in the
+   *  agent's terminal, only for a CLI whose interrupt key the adapter knows; on Claude it holds until the user writes. A
+   *  root may interrupt an agent of its own run, on any CLI, and its next message starts new work: where Esc would count
+   *  as the user's stop (Claude), or no key is known, the agent's process is stopped and its conversation resumed.
    */
   override suspend fun interruptAgent(request: InterruptAgentRequest, headers: Headers): ResponseMessage<InterruptAgentResponse> = client.unary(
     request,

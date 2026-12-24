@@ -3209,12 +3209,17 @@ pub struct InterruptAgentRequest {
     #[prost(string, tag = "2")]
     pub agent: ::prost::alloc::string::String,
 }
-#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct InterruptAgentResponse {
     /// True once the agent was seen back at its prompt; false when the key was sent but it hadn't stopped yet when the
     /// daemon stopped looking (its state follows when it does).
     #[prost(bool, tag = "1")]
     pub stopped: bool,
+    /// The commands that ran under the agent, in the foreground or the background, and ended with its process: a lead's
+    /// interrupt of a Claude, Codex, Cursor or Copilot agent stops the process and resumes the conversation. A command
+    /// still needed has to be started again.
+    #[prost(string, repeated, tag = "2")]
+    pub ended_commands: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 /// One command an agent's CLI accepts when it is typed at its prompt.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -9492,7 +9497,8 @@ pub struct SwitchAgentRequest {
     /// a turn that does not end. On the same CLI the reopen stops the turn in progress. On another CLI the agent is
     /// stopped and retired first, its changes to tracked files are committed as a WIP commit (the repo's hooks run),
     /// and the successor starts from that commit, so nothing races it; untracked files stay in the old worktree and
-    /// are named to the successor. That move is for a worker or planner without an executor running its plan: a run's
+    /// are named to the successor. What would refuse the successor is checked before the stop, and a worker whose
+    /// successor then fails to launch is resumed where it was. That move is for a worker or planner without an executor running its plan: a run's
     /// root has its own hand-over (`kind`), and a reviewer, asker or researcher has no work to hand over.
     #[prost(bool, tag = "14")]
     pub now: bool,
@@ -12371,8 +12377,10 @@ impl crate::rpc::Mesh {
         request.meta.get_or_insert_with(crate::rpc::meta);
         self.unary("SendPromptAnyway", &request)
     }
-    /// Interrupt an agent's turn, as Esc does in its terminal: the CLI stops what it is doing and waits for a prompt. Only
-    /// for a CLI whose interrupt key the adapter knows. A root may interrupt an agent of its own run.
+    /// Interrupt an agent's turn: the CLI stops what it is doing and waits for a prompt. A device's interrupt is Esc in the
+    /// agent's terminal, only for a CLI whose interrupt key the adapter knows; on Claude it holds until the user writes. A
+    /// root may interrupt an agent of its own run, on any CLI, and its next message starts new work: where Esc would count
+    /// as the user's stop (Claude), or no key is known, the agent's process is stopped and its conversation resumed.
     pub fn interrupt_agent(&self, mut request: InterruptAgentRequest) -> crate::rpc::Call<InterruptAgentResponse> {
         request.meta.get_or_insert_with(crate::rpc::meta);
         self.unary("InterruptAgent", &request)
