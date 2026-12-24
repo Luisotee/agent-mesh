@@ -158,12 +158,6 @@ func (d *Daemon) PromptAgent(ctx context.Context, req *connect.Request[v1.Prompt
 	if isAdopted(a) {
 		return d.promptAdopted(ctx, a, text, req.Msg.Meta)
 	}
-	// A person speaking to an agent stopped on a refusal releases it: the mark goes, and from the next turn on it
-	// is nudged and doorbelled as any other's are (refusal.go). An agent's prompt does not release it: only a
-	// person's word does, as isUser counts it (a paired device, not the daemon's passes).
-	if isUser(d.store.Read(ctx), actor) {
-		d.clearRefusalMark(ctx, a.Id)
-	}
 	// Typed now only when nothing waits before it and the agent can take it; otherwise it joins the queue.
 	queued, err := d.store.Read(ctx).QueuedPrompts(a.Id)
 	if err != nil {
