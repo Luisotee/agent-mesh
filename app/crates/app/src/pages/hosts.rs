@@ -139,7 +139,8 @@ impl View {
         // Fast while the node comes up or waits for a login.
         kit::every(window, cx, |this: &Self| Duration::from_secs(if this.tailnet.value.as_ref().is_some_and(|t| t.enabled && !runs(t)) { 5 } else { 30 }), |this, _, cx| this.load_tailnet(cx));
         let open = ctx.host.as_ref().map(|h| h.id().to_owned());
-        Self { ctx, open, seen: None, devices: Load::default(), tailnet: Load::default(), no_tailnet: false }
+        let tailnet = kit::kept(&ctx, "tailnet", cx);
+        Self { ctx, open, seen: None, devices: Load::default(), tailnet, no_tailnet: false }
     }
 
     fn host(&self) -> Option<Host> {

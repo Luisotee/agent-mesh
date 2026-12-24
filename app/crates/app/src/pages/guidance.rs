@@ -58,7 +58,12 @@ impl Editor {
             if this.changed(cx) { store.store().set(&key, &this.text.read(cx).value().to_string()) } else { store.store().remove(&key) }
         })
         .detach();
-        let mut this = Self { ctx: ctx.clone(), scope: scope.into(), name: name.into(), saved: Load::default(), text, newer: false, busy: false, turn: 0, _typing: typing };
+        let saved: Load<String> = kit::kept(ctx, &format!("guidance/{scope}"), cx);
+        if let (Some(body), Some(host)) = (&saved.value, &ctx.host) {
+            let shown = ctx.client.store().get::<String>(&draft_key(host, scope)).unwrap_or_else(|| body.clone());
+            text.update(cx, |t, cx| t.set_value(shown, window, cx));
+        }
+        let mut this = Self { ctx: ctx.clone(), scope: scope.into(), name: name.into(), saved, text, newer: false, busy: false, turn: 0, _typing: typing };
         this.load(window, cx);
         this
     }
@@ -90,7 +95,7 @@ impl Editor {
                             this.text.update(cx, |t, cx| t.set_value(body.clone(), window, cx));
                         }
                         this.newer = edited && !same;
-                        (this.saved.value, this.saved.error) = (Some(body), String::new());
+                        this.saved.answered(body, cx);
                     }
                     Err(e) => this.saved.error = e.message,
                 }
@@ -240,7 +245,8 @@ impl View {
     pub fn new(ctx: Ctx, window: &mut Window, cx: &mut Context<Self>) -> Self {
         kit::keep(&ctx, window, cx, |s| s.store_epoch, Self::load);
         let section = ctx.section.clone();
-        let mut this = Self { ctx, notes: Load::default(), added: BTreeMap::new(), open: String::new(), editors: BTreeMap::new() };
+        let notes = kit::kept(&ctx, "guidance.notes", cx);
+        let mut this = Self { ctx, notes, added: BTreeMap::new(), open: String::new(), editors: BTreeMap::new() };
         this.show(ALL, window, cx);
         match section {
             Some(group) if group.starts_with("group:") => this.add(group, window, cx),

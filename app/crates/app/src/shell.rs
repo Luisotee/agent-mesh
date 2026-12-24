@@ -134,6 +134,8 @@ pub struct Shell {
     /// The right sidebar: which panel this device has open, what it reads while open, and its terminal.
     pub(crate) panel: Option<Panel>,
     pub(crate) side: Option<Side>,
+    /// Those closed, with what they last read.
+    pub(crate) sides: HashMap<crate::right::Of, crate::right::Side>,
     pub(crate) side_terminal: Option<Entity<TerminalPane>>,
     /// The card behind the sidebar's sliders button, while it shows.
     pub(crate) defaults: Option<Entity<defaults::Card>>,
@@ -220,6 +222,7 @@ impl Shell {
             terminal: None,
             panel: client.store().get::<Option<String>>(Panel::KEPT).flatten().and_then(|p| Panel::of(&p)),
             side: None,
+            sides: HashMap::new(),
             side_terminal: None,
             defaults: None,
             operator_starting: false,
