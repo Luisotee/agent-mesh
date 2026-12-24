@@ -1,10 +1,13 @@
 //! The pull requests of the open project's runs: open ones first, each with its checks, a way to it on GitHub and a
 //! hold that keeps its lead from merging it.
 
+use crate::entries::link_items;
+use crate::toast::Toast;
 use agent_mesh_client::proto::{HoldPullRequestRequest, MessageType, PullRequest, SendMessageRequest};
 use agent_mesh_client::{Host, is_web_link};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::WindowExt as _;
+use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::*;
 
 use super::kit::{self, Field, FormSpec, Row};
@@ -132,7 +135,12 @@ pub(super) fn row<V: 'static>(host: Option<&Host>, p: &PullRequest, agent_id: &s
                 .on_click(move |_, _, cx| cx.open_url(&url)),
         );
     }
-    row.build(cx)
+    let built = row.build(cx);
+    if !is_web_link(&p.url) {
+        return built;
+    }
+    let url = SharedString::from(p.url.clone());
+    div().id(SharedString::from(format!("pr-{url}-{agent_id}"))).w_full().child(built).context_menu(move |menu, _, cx| link_items(menu, url.clone(), cx)).into_any_element()
 }
 
 /// A comment on a PR goes to the agent that wrote it, as a task: it works in the same conversation, on the same branch.
@@ -146,5 +154,5 @@ fn comment_form(host: Host, to: String, who: &str, about: String, window: &mut W
         let request = SendMessageRequest { to: to.clone(), r#type: MessageType::Task.into(), body: format!("Comment on {about}:\n\n{body}"), ..Default::default() };
         kit::sent(host.api().send_message(request))
     };
-    kit::open_form(form, window, cx, save, |_, window, cx| window.push_notification("Comment sent", cx));
+    kit::open_form(form, window, cx, save, |_, window, cx| window.push_notification(Toast::said("Comment sent"), cx));
 }

@@ -2,17 +2,19 @@
 //! draft.
 
 use crate::parts::Tip as _;
-use agent_mesh_client::launch::{attachment_line, attachments_refused};
-use agent_mesh_client::proto::{AgentState, InterruptAgentRequest};
+use agent_mesh_client::launch::attachments_refused;
+use agent_mesh_client::proto::AgentRole;
+use agent_mesh_client::proto::AgentState;
+use agent_mesh_client::usage::Tone;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::input::{InputEvent, Textarea, TextareaState};
+use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::chat_view::COLUMN;
-use crate::look;
+use crate::files::{FileBox, with_files};
 use crate::pages::kit;
 use crate::parts;
 use crate::picker::Target;
@@ -117,56 +119,40 @@ impl Shell {
         can && listed.unwrap_or_default() != other
     }
 
-    /// Sends the draft; a refusal puts it back. `other` is Ctrl+Enter.
+    /// Sends the draft and its files; a refusal puts them back. `other` is Ctrl+Enter.
     fn send_draft(&mut self, input: &Entity<TextareaState>, other: bool, window: &mut Window, cx: &mut Context<Self>) {
         let text = input.read(cx).value().trim().to_owned();
         let Some(open) = &self.open_chat else { return };
-        if text.is_empty() {
+        let agent = open.agent.clone();
+        if text.is_empty() && !self.has_files(&agent) {
             return;
         }
-        if self.opens_dialog(&open.agent, &text) {
+        self.failed.remove(&agent);
+        // A command is the whole message: the lines of files ahead of it would make it text.
+        if text.starts_with('/') && self.has_files(&agent) {
+            self.failed.insert(agent, "A command takes no files: take them off first.".into());
+            cx.notify();
+            return;
+        }
+        let kind = self.state().agents.get(&agent).map(|a| a.kind.clone()).unwrap_or_default();
+        let Some(tiles) = self.files_to_send(&agent, &kind, false) else {
+            cx.notify();
+            return;
+        };
+        if self.opens_dialog(&agent, &text) {
             self.nav.terminal = true;
         }
-        let agent = open.agent.clone();
-        let call = open.chat.send(&text, self.sends_now(&agent, other));
-        self.failed.remove(&agent);
+        let Some(open) = &self.open_chat else { return };
+        let call = open.chat.send(&with_files(&tiles, &text), self.sends_now(&agent, other));
         input.update(cx, |input, cx| input.set_value("", window, cx));
         let input = input.clone();
         cx.spawn_in(window, async move |this, cx| {
             if let Err(e) = call.await {
                 let _ = this.update_in(cx, |this, window, cx| {
                     input.update(cx, |input, cx| input.set_value(text, window, cx));
+                    this.give_back(&agent, tiles);
                     this.failed.insert(agent, format!("Not sent: {}", kit::reason(&e.message)));
                     cx.notify();
-                });
-            }
-        })
-        .detach();
-    }
-
-    /// Asks for files and names each in the draft once the host has it.
-    fn attach(&mut self, agent: String, input: Entity<TextareaState>, window: &mut Window, cx: &mut Context<Self>) {
-        let paths = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: true, prompt: Some("Attach".into()) });
-        cx.spawn_in(window, async move |this, cx| {
-            let paths = match paths.await {
-                Ok(Ok(Some(paths))) => paths,
-                // Closed without a choice.
-                Ok(Ok(None)) | Err(_) => return,
-                Ok(Err(e)) => {
-                    let _ = cx.update(|window, cx| window.push_notification(kit::failed(&format!("No file dialog can open here: {e}")), cx));
-                    return;
-                }
-            };
-            for path in paths {
-                let Ok(Some(call)) = this.update(cx, |this, _| this.slot().map(|s| s.host.attach_file(&agent, path))) else { return };
-                let answer = call.await;
-                let _ = cx.update(|window, cx| match answer {
-                    Ok(at) => input.update(cx, |input, cx| {
-                        let text = input.value().to_string();
-                        let gap = if text.is_empty() || text.ends_with('\n') { "" } else { "\n" };
-                        input.set_value(format!("{text}{gap}{}\n", attachment_line(&at)), window, cx);
-                    }),
-                    Err(e) => window.push_notification(kit::failed(&e.message), cx),
                 });
             }
         })
@@ -183,34 +169,40 @@ impl Shell {
         let placeholder = match (operator, lead) {
             (true, _) => "Message the operator",
             (_, true) => "Message the lead",
-            _ => "Message this builder",
+            _ => match agent.role() {
+                AgentRole::Reviewer => "Message this reviewer",
+                AgentRole::Asker => "Message this asker",
+                AgentRole::Researcher => "Message this researcher",
+                _ => "Message this builder",
+            },
         };
         let input = self.composer(&agent.id, placeholder, window, cx);
-        let working = self.state().lists.agents.get(&agent.id).is_some_and(|v| look::status(&agent, Some(v), lead).working);
         let target = Target::Agent(agent.id.clone());
         let model = self.render_model_chip(&target, window, cx);
         let effort = self.render_effort_chip(&target, cx);
         let run = if lead { self.render_run_chips(Some(agent.run_id.clone()), cx) } else { Vec::new() };
         let attachable = attachments_refused(&agent.kind).is_none();
-        let (send, attach_to, stop) = (input.clone(), input.clone(), agent.id.clone());
-        let attach_agent = agent.id.clone();
+        let send = input.clone();
+        let files = FileBox { key: agent.id.clone(), agent: Some(agent.id.clone()), kind: agent.kind.clone() };
         let mic = self.render_mic(&agent.id, &agent.id, &input, cx);
         // The chips wrap in a narrow box (the split view); the tools stay at the right.
+        // How full its context is; no ring rather than a guess, where the host can't say.
+        let filled = self.open_chat.as_ref().and_then(|c| c.context.as_ref()).map(|c| {
+            let colour = match c.tone {
+                Tone::Fine => rail.muted,
+                Tone::Ahead => rail.need,
+                Tone::Stop => rail.del,
+            };
+            div().id("context").size(px(34.)).flex().items_center().justify_center().tip(c.tip.clone()).child(parts::ring(20., c.share, colour, rail.track))
+        });
         let tools = h_flex()
             .ml_auto()
             .gap(px(2.))
+            .children(filled)
             .child(mic)
             .when(attachable, |el| {
-                el.child(tool("attach", IconName::Paperclip, "Attach a file", cx).on_click(cx.listener(move |this, _, window, cx| {
-                    this.attach(attach_agent.clone(), attach_to.clone(), window, cx);
-                })))
-            })
-            .when(working, |el| {
-                el.child(tool("interrupt", IconName::Square, "Stop", cx).on_click(cx.listener(move |this, _, window, cx| {
-                    let Some(slot) = this.slot() else { return };
-                    let call = slot.host.api().interrupt_agent(InterruptAgentRequest { agent: stop.clone(), ..Default::default() });
-                    this.run_call(call, window, cx);
-                })))
+                let button = tool("attach", IconName::Paperclip, "Attach a file", cx);
+                el.child(self.attach_button(files.clone(), button, cx))
             })
             .child(
                 parts::plain("send", 10., Some(rail.accent), cx)
@@ -221,7 +213,7 @@ impl Shell {
                     .child(parts::icon(IconName::ArrowUp, 18.).text_color(rail.bg)),
             );
         let row = h_flex().w_full().flex_wrap().items_center().gap(px(2.)).child(model).children(effort).children(run).child(tools);
-        let text = Textarea::new(&input).appearance(false).text_size(px(15.)).into_any_element();
+        let text = self.file_field(files, &input, 15., cx);
         let boxed = self.with_composer_keys(Some(&agent.id), &input, frame(cx), [text, row.into_any_element()], window, cx);
         let failed = self.render_failed(&agent.id, cx);
         h_flex().flex_none().w_full().justify_center().px(px(28.)).pb(px(16.)).pt(px(6.)).child(v_flex().w_full().max_w(px(COLUMN)).child(boxed).children(failed)).into_any_element()

@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
+use crate::chat::Deed;
 use crate::proto::{Agent, AgentPhase, AgentRole, AgentState, AgentWait, AgentWaitKind, Message, MessageType, PendingPermission, Run, RunStatus, Waiting, WaitingKind};
 use crate::state::{HostState, millis};
 use crate::words;
@@ -130,8 +131,10 @@ pub struct Lead {
     pub workers: Vec<Worker>,
     /// Agents that exited and that nothing waits on, kept out of the tree.
     pub ended: Vec<Arc<Agent>>,
-    /// Those of the run whose work is over, retired and archived ones too, the latest first.
+    /// The builders of the run whose work is over, retired and archived ones too, the latest first.
     pub finished: Vec<Arc<Agent>>,
+    /// The reviewers, askers, researchers and planners that are over, under the id of the shown agent each worked for.
+    pub folded: BTreeMap<String, Vec<Arc<Agent>>>,
     /// Agents of the run that wait on the user.
     pub needs: usize,
     /// The run's latest activity and when it was made (ms). The order is by `created`: a row does not move as its agents work.
@@ -207,6 +210,22 @@ pub struct Lists {
     pub setup: Option<Arc<Lead>>,
     /// What each agent is doing, by id.
     pub agents: Arc<BTreeMap<String, Arc<AgentView>>>,
+}
+
+impl Lists {
+    /// An agent as the sidebar has it: its project, then its lead's title or its own line. None for one it doesn't list.
+    pub(crate) fn called(&self, agent: &Agent) -> Option<String> {
+        if self.setup.as_ref().is_some_and(|l| l.run.id == agent.run_id) {
+            return Some("Operator".into());
+        }
+        let projects = self.projects.iter().chain(self.groups.iter().flat_map(|g| g.own.iter().chain(&g.projects)));
+        let (project, lead) = projects.flat_map(|p| p.leads.iter().chain(&p.earlier).map(move |l| (p, l))).find(|(_, l)| l.run.id == agent.run_id)?;
+        let line = match &lead.agent {
+            Some(a) if a.id == agent.id && !lead.run.title.is_empty() => lead.run.title.clone(),
+            _ => self.agents.get(&agent.id)?.short_name.clone(),
+        };
+        Some(if project.name.is_empty() { line } else { format!("{} · {line}", project.name) })
+    }
 }
 
 pub fn is_alive(a: &Agent) -> bool {
@@ -446,6 +465,7 @@ fn leads(s: &HostState, waiting: &HashSet<&str>) -> Vec<Lead> {
             workers,
             ended: tree.ended,
             finished: Vec::new(),
+            folded: BTreeMap::new(),
             needs: 0,
             last: 0,
             created: millis(run.created_at),
@@ -456,6 +476,15 @@ fn leads(s: &HostState, waiting: &HashSet<&str>) -> Vec<Lead> {
         tree_ids(&row.workers, &mut in_tree);
         row.finished = members.iter().filter(|a| a.role() != AgentRole::Root && !is_alive(a) && !in_tree.contains(a.id.as_str())).map(|a| (*a).clone()).collect();
         row.finished.sort_by_key(|a| std::cmp::Reverse(millis(a.last_activity).max(millis(a.created_at))));
+        // What helped folds under the agent it helped, not among the builders' finished work; under the lead's when that
+        // one is not shown.
+        let (helped, built): (Vec<_>, Vec<_>) = std::mem::take(&mut row.finished).into_iter().partition(|a| is_helper(a) || (a.phase() == AgentPhase::Planning && !a.executor_id.is_empty()));
+        row.finished = built;
+        let lead_id = row.agent.as_ref().map(|a| a.id.clone()).unwrap_or_default();
+        for a in helped {
+            let under = [&a.executor_id, &a.parent_id].into_iter().find(|id| in_tree.contains(id.as_str())).unwrap_or(&lead_id);
+            row.folded.entry(under.clone()).or_default().push(a);
+        }
         row.needs = row.agents().filter(|a| waiting.contains(a.id.as_str())).count();
         row.last = row.agents().map(|a| millis(a.last_activity).max(millis(a.created_at))).max().unwrap_or_default().max(row.created);
         // An open run of nothing but retired agents is over too: its lead is brought back, or the run handed on, from its row.
@@ -658,14 +687,16 @@ fn note(stage: Option<Stage>, a: &Agent, f: &Facts<'_>) -> String {
         Some(Stage::Done) => "reported done".into(),
         Some(Stage::Review) => match f.helpers.as_slice() {
             [one] => or(one.about.clone(), "reviewer working"),
-            more => format!("{} reviewers working", more.len()),
+            more => format!("{} helpers working", more.len()),
         },
         Some(Stage::Checks) => or(first(f.wait.map_or("", |w| &w.detail)), "checks pending"),
         Some(Stage::Planning) => "writing its plan".into(),
         Some(Stage::Building) => match f.wait {
             Some(w) if w.kind() == AgentWaitKind::Background => "running checks".into(),
             Some(w) if holds_on_its_own(f.wait) => or(first(&w.detail), "running checks"),
-            _ => a.state_detail.clone(),
+            // The host's detail is the tool it is in.
+            _ if a.state_detail.is_empty() => String::new(),
+            _ => Deed::of(&a.state_detail).now().to_owned(),
         },
         None => String::new(),
     }

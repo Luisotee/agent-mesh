@@ -1,6 +1,7 @@
 //! What the screens share: groups of rows, small buttons and chips, reading from the host, and a form in a dialog.
 
 use crate::parts::Tip as _;
+use crate::toast::Toast;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::pin::Pin;
@@ -15,7 +16,6 @@ use gpui_kit::component::button::{Button, ButtonVariant};
 use gpui_kit::component::clipboard::Clipboard;
 use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu};
-use gpui_kit::component::notification::Notification;
 use gpui_kit::component::searchable_list::SearchableListItem;
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::skeleton::Skeleton;
@@ -120,9 +120,9 @@ pub fn reason(message: &str) -> String {
     said(message.strip_prefix("--").and_then(|m| m.split_once(' ')).map_or(message, |(_, rest)| rest))
 }
 
-/// A refusal, which stays until it is closed.
-pub fn failed(message: &str) -> Notification {
-    Notification::error(reason(message)).autohide(false)
+/// A refusal.
+pub fn failed(message: &str) -> Toast {
+    Toast::failed(reason(message))
 }
 
 /// What the user approves, all of it as it is: a character that hides or reorders text shows as its code.

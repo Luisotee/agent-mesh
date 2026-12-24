@@ -2,20 +2,32 @@
 
 use std::ops::Range;
 use std::sync::Arc;
+use std::time::Duration;
 
 use agent_mesh_client::chat::{Chat, ChatState, Item, ItemKind, ToolCall, tools_summary};
-use agent_mesh_client::proto::{ActorClass, Message, MessageType};
+use agent_mesh_client::launch::split_attachments;
+use agent_mesh_client::proto::{ActorClass, GetAgentProgressRequest, Message, MessageType};
+use agent_mesh_client::words::said_at;
+use agent_mesh_client::work::Context as Filled;
 use gpui_kit::assets::IconName;
+use gpui_kit::base::TextSelection;
+use gpui_kit::component::Icon;
+use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::component::message_scroller::{MessageScroller, MessageScrollerState};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use crate::entries::{copy_item, link_items};
+use crate::files::Picture;
 use crate::look;
-use crate::parts::{self, Avatar};
+use crate::parts::{self, Avatar, Tip as _};
 use crate::picker::Target;
 use crate::shell::{Page, Shell};
 use crate::theme::{MONO, Rail};
+
+/// How often the open conversation's size is asked for.
+const CONTEXT_EVERY: Duration = Duration::from_secs(15);
 
 /// The widest a conversation gets.
 pub const COLUMN: f32 = 780.;
@@ -28,6 +40,9 @@ pub struct OpenChat {
     /// The items of each row of the list: neighbouring notes and tool lines share one.
     rows: Vec<Range<usize>>,
     scroller: Entity<MessageScrollerState>,
+    /// How full the conversation is, where the host knows.
+    pub(crate) context: Option<Filled>,
+    _context: Task<()>,
     _watch: Task<()>,
     _follow: Subscription,
 }
@@ -58,6 +73,10 @@ impl Shell {
             self.open_chat = None;
             return;
         };
+        // A picture that could not be read is asked for again by the next chat that shows it.
+        if self.open_chat.as_ref().is_none_or(|c| c.agent != agent.id) {
+            self.pictures.retain(|_, p| !matches!(p, Picture::Gone(_)));
+        }
         let Some(slot) = self.slot() else { return };
         let host_id = slot.host.id().to_owned();
         // Behind the terminal it reads nothing.
@@ -68,6 +87,19 @@ impl Shell {
         }
         slot.host.load_messages(&agent.run_id, false);
         slot.host.load_prompts(&agent.id);
+        // No event says the conversation grew: the host is asked while it is open.
+        let (host, of) = (slot.host.clone(), agent.id.clone());
+        let context = cx.spawn(async move |this, cx| {
+            loop {
+                let call = host.api().get_agent_progress(GetAgentProgressRequest { agent: of.clone() });
+                if let Ok(progress) = call.await
+                    && this.update(cx, |this, cx| this.take_context(&of, progress.context(), cx)).is_err()
+                {
+                    break;
+                }
+                cx.background_executor().timer(CONTEXT_EVERY).await;
+            }
+        });
         let chat = slot.host.chat(self.client.store(), &agent.id);
         chat.set_visible(visible);
         let state = chat.state();
@@ -91,8 +123,15 @@ impl Shell {
                 open.chat.set_following(!scroller.read(cx).is_scrolled_up());
             }
         });
-        self.open_chat = Some(OpenChat { host: host_id, agent: agent.id.clone(), chat, state, rows, scroller, _watch: task, _follow: follow });
+        self.open_chat = Some(OpenChat { host: host_id, agent: agent.id.clone(), chat, state, rows, scroller, context: None, _context: context, _watch: task, _follow: follow });
         self.want_choices(target, cx);
+    }
+
+    fn take_context(&mut self, agent: &str, context: Option<Filled>, cx: &mut gpui_kit::Context<Self>) {
+        if let Some(open) = self.open_chat.as_mut().filter(|c| c.agent == agent && c.context != context) {
+            open.context = context;
+            cx.notify();
+        }
     }
 
     /// Splices the list to a new picture of the conversation, so what is being read stays put.
@@ -187,17 +226,58 @@ impl Shell {
     }
 
     /// A row of its own: what was said or asked, or a command's output.
-    fn render_item(&self, item: &Item, cx: &mut Context<Self>) -> AnyElement {
+    /// What the user, or another agent, said to the open one: its files as they are, never their lines.
+    pub(crate) fn sent_bubble(&mut self, id: &str, message: &str, at: i64, cx: &mut Context<Self>) -> Div {
+        let (paths, text) = split_attachments(message);
+        let agent = self.open_chat.as_ref().map(|c| c.agent.clone()).unwrap_or_default();
+        let files = (!paths.is_empty()).then(|| self.render_sent(&agent, id, &paths, cx));
+        user_bubble(id, &text, at, files, &Rail::of(cx))
+    }
+
+    fn render_item(&mut self, item: &Item, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         match &item.kind {
-            ItemKind::User(e) => user_bubble(&item.id, &e.text, &rail).into_any_element(),
-            ItemKind::Assistant(e) => self.render_reply(&item.id, &e.text, cx),
+            ItemKind::User(e) => {
+                let bubble = self.sent_bubble(&item.id, &e.text, item.at, cx);
+                self.with_message_menu(&item.id, &split_attachments(&e.text).1, Some(&e.id), bubble, cx)
+            }
+            ItemKind::Assistant(e) => self.with_message_menu(&item.id, &e.text, None, self.render_reply(&item.id, &e.text, item.at, cx), cx),
             ItemKind::Output(e) => div().my(px(4.)).p(px(12.)).rounded(px(10.)).bg(rail.soft).font_family(MONO).text_size(px(12.5)).child(e.text.clone()).into_any_element(),
             ItemKind::Asked(call) => render_asked(call, &rail),
-            ItemKind::Message(m) => user_bubble(&item.id, &m.body, &rail).into_any_element(),
+            ItemKind::Message(m) => {
+                let bubble = self.sent_bubble(&item.id, &m.body, item.at, cx);
+                self.with_message_menu(&item.id, &split_attachments(&m.body).1, None, bubble, cx)
+            }
             // The quiet ones share rows ([`Shell::render_quiet`]).
             ItemKind::Mesh { .. } | ItemKind::Event(_) | ItemKind::Tools(_) => div().into_any_element(),
         }
+    }
+
+    /// A message with its menu: the link under the pointer, the words selected or all of it, and for a prompt the way
+    /// back to before it.
+    fn with_message_menu(&self, id: &str, text: &str, prompt: Option<&str>, message: impl IntoElement, cx: &mut Context<Self>) -> AnyElement {
+        let adopted = self.chat_agent().is_none_or(|a| a.adopted_pid != 0);
+        let rewind = prompt.filter(|_| !adopted).map(str::to_owned);
+        let agent = self.open_chat.as_ref().map_or_else(String::new, |c| c.agent.clone());
+        let (me, text) = (cx.weak_entity(), text.to_owned());
+        div()
+            .id(SharedString::from(format!("message-{id}")))
+            .w_full()
+            .child(message)
+            .context_menu(move |menu, window, cx| {
+                let menu = match parts::hovered_link() {
+                    Some(url) => link_items(menu, url, cx).separator(),
+                    None => menu,
+                };
+                let selected = TextSelection::selected_text(window, cx);
+                let menu = menu.item(copy_item("Copy", if selected.is_empty() { text.clone() } else { selected }, cx));
+                let Some(entry) = rewind.clone() else { return menu };
+                let (me, agent) = (me.clone(), agent.clone());
+                menu.item(PopupMenuItem::new("Rewind to here").icon(Icon::new(IconName::Undo2).text_color(Rail::of(cx).need)).on_click(move |_, window, cx| {
+                    let _ = me.update(cx, |this, cx| this.confirm_rewind(agent.clone(), entry.clone(), window, cx));
+                }))
+            })
+            .into_any_element()
     }
 
     /// Notes, messages of the mesh and tool lines side by side, and under them what is opened.
@@ -250,7 +330,7 @@ impl Shell {
         said
     }
 
-    fn render_reply(&self, id: &str, text: &str, cx: &mut Context<Self>) -> AnyElement {
+    fn render_reply(&self, id: &str, text: &str, at: i64, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let lead = self.nav.page != Page::Operator && self.nav.agent.is_none();
         let agent = self.chat_agent();
@@ -271,7 +351,7 @@ impl Shell {
                     .flex_1()
                     .min_w_0()
                     .gap(px(1.))
-                    .child(div().text_size(px(13.)).font_weight(FontWeight::BOLD).text_color(rail.muted).child(who))
+                    .child(h_flex().gap(px(8.)).items_baseline().child(div().text_size(px(13.)).font_weight(FontWeight::BOLD).text_color(rail.muted).child(who)).children(said(id, at, &rail)))
                     .child(div().w_full().text_size(px(15.)).line_height(px(23.)).child(parts::markdown(SharedString::from(format!("md-{id}")), text.to_owned()))),
             )
             .into_any_element()
@@ -401,19 +481,28 @@ fn tool_calls(calls: &[ToolCall], rail: &Rail) -> AnyElement {
         .into_any_element()
 }
 
-/// What the user wrote, on the right.
-pub fn user_bubble(id: &str, text: &str, rail: &Rail) -> Div {
-    h_flex().w_full().justify_end().py(px(5.)).child(
-        div()
+/// The small time of a message, the whole date on it.
+fn said(id: &str, at: i64, rail: &Rail) -> Option<Stateful<Div>> {
+    let (short, full) = said_at(at)?;
+    Some(div().id(SharedString::from(format!("said-{id}"))).flex_none().text_size(px(11.5)).text_color(rail.muted).tip(full).child(short))
+}
+
+/// What the user wrote, on the right, its time beside it.
+pub(crate) fn user_bubble(id: &str, text: &str, at: i64, files: Option<Div>, rail: &Rail) -> Div {
+    h_flex().w_full().justify_end().items_end().gap(px(8.)).py(px(5.)).children(said(id, at, rail)).child(
+        v_flex()
             .max_w(relative(0.82))
-            .px(px(15.))
+            .items_end()
+            .gap(px(6.))
+            .px(px(if text.is_empty() { 8. } else { 15. }))
             .py(px(8.))
             .rounded(px(16.))
             .rounded_br(px(5.))
             .bg(rail.mine)
             .text_size(px(15.))
             .line_height(px(23.))
-            .child(parts::markdown(SharedString::from(format!("me-{id}")), text.to_owned())),
+            .children(files)
+            .when(!text.is_empty(), |el| el.child(div().max_w_full().child(parts::markdown(SharedString::from(format!("me-{id}")), text.to_owned())))),
     )
 }
 

@@ -1,9 +1,9 @@
 //! The pane beside the rail: the open project's leads with their agents under them.
 
 use crate::parts::Tip as _;
-use agent_mesh_client::lists::Stage;
-use agent_mesh_client::proto::{AgentWaitKind, PermissionKind};
-use agent_mesh_client::words::last_word;
+use agent_mesh_client::lists::{Bucket, Exit, Stage, exit_of};
+use agent_mesh_client::proto::{AgentState, PermissionKind, RunStatus};
+use agent_mesh_client::words::{doing, last_word};
 use agent_mesh_client::words::{short_time, wait_until};
 use std::sync::Arc;
 use std::time::UNIX_EPOCH;
@@ -18,6 +18,7 @@ use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use crate::entries::{Act, Target, item};
 use crate::look::{self, Entry};
 use crate::pages::Screen;
 use crate::parts::{self, Avatar, Badge, Room};
@@ -28,6 +29,11 @@ pub const WIDTH: f32 = 304.;
 
 fn heading(text: impl Into<SharedString>, color: Hsla) -> Div {
     div().px(px(10.)).text_size(px(26.)).line_height(px(29.)).font_weight(FontWeight(750.)).text_color(color).overflow_hidden().text_ellipsis().whitespace_nowrap().child(text.into())
+}
+
+/// The selected row's fill: the project's tint under it, darker, whatever the project and the theme.
+fn picked(rail: &Rail) -> Hsla {
+    gpui_kit::black().alpha(if rail.bg.l < 0.5 { 0.28 } else { 0.09 })
 }
 
 /// A title: two lines before it is cut.
@@ -43,11 +49,21 @@ fn line(text: impl Into<SharedString>, size: f32, weight: f32, color: Hsla) -> D
     div().w_full().overflow_hidden().text_ellipsis().whitespace_nowrap().text_size(px(size)).font_weight(FontWeight(weight)).text_color(color).child(text.into())
 }
 
+/// The tree's measures: a row's side padding, how far a child is set in, the line's turn, the icons and their tops.
+const PAD: f32 = 6.;
+const STEP: f32 = 36.;
+const ELBOW: f32 = 12.;
+const LEAD_ICON: f32 = 46.;
+const LEAD_TOP: f32 = 9.;
+const WORKER_ICON: f32 = 34.;
+const HELPER_ICON: f32 = 28.;
+const ROW_TOP: f32 = 5.;
+const FOLD: f32 = 26.;
 /// The room of the two texts of a lead's row, and of a worker's before it is indented further.
-const LEAD_TEXT: f32 = 197.;
-const WORKER_TEXT: f32 = 191.;
-/// How many finished agents a lead shows before the row that opens the rest.
-const FINISHED: usize = 4;
+const LEAD_TEXT: f32 = 212.;
+const WORKER_TEXT: f32 = 190.;
+/// How many finished agents a lead's "done" row opens at a time.
+const DONE_STEP: usize = 10;
 
 /// A row's title, two lines, and what it does now, one.
 fn rooms(title: String, size: f32, now: &str, weight: f32, width: f32) -> Vec<Room> {
@@ -108,6 +124,14 @@ impl Shell {
         };
         let tone = self.tone_of(entry);
         let leads = self.ranked(entry, &entry.leads);
+        // Whether a stopped agent had reported is in its run's messages.
+        for lead in leads.iter().filter(|l| !self.state().messages.contains_key(&l.run.id)) {
+            if lead.finished.iter().chain(lead.folded.values().flatten()).any(|a| a.state() == AgentState::Exited && exit_of(a) == Exit::Stopped)
+                && let Some(slot) = self.slot()
+            {
+                slot.host.load_messages(&lead.run.id, false);
+            }
+        }
         let key = entry.key.clone();
         let (menu, me) = (self.project_menu(entry), cx.weak_entity());
         v_flex()
@@ -128,7 +152,7 @@ impl Shell {
                                 header_button("project-settings", IconName::SlidersHorizontal, "Project settings", cx)
                                     .on_click(cx.listener(|this, _, window, cx| this.open_screen(Screen::ProjectSettings, window, cx))),
                             )
-                            .child(header_button("project-more", IconName::Ellipsis, "More for this project", cx).dropdown_menu(move |m, _, _| menu(m, &me))),
+                            .child(header_button("project-more", IconName::Ellipsis, "More for this project", cx).dropdown_menu(move |m, _, cx| menu(m, &me, &Rail::of(cx)))),
                     )
                     .when(entry.repos.len() > 1, |el| el.child(line(entry.repos.join(", "), 13., 400., rail.muted).px(px(10.)))),
             )
@@ -155,7 +179,15 @@ impl Shell {
                             .child("New lead"),
                     ),
             )
-            .child(v_flex().id("leads").flex_1().min_h_0().gap(px(3.)).overflow_y_scroll().children(leads.into_iter().map(|lead| self.render_lead(lead, tone, cx))))
+            .child(
+                v_flex()
+                    .id("leads")
+                    .flex_1()
+                    .min_h_0()
+                    .gap(px(3.))
+                    .overflow_y_scroll()
+                    .children(leads.into_iter().filter(|l| !self.deleting.contains(&l.run.id)).map(|lead| self.render_lead(lead, tone, cx))),
+            )
             .into_any_element()
     }
 
@@ -168,167 +200,212 @@ impl Shell {
         let badge = status.as_ref().map_or(Badge::None, |s| s.badge);
         let selected = self.nav.page == Page::Chat && self.nav.run.as_deref() == Some(&run) && self.nav.agent.is_none();
         let title = if lead.run.title.is_empty() { view.map_or_else(|| "New run".to_owned(), |v| v.short_name.clone()) } else { lead.run.title.clone() };
-        let status_words = view.map_or("", |v| v.status.as_str());
-        let note = view.map_or("", |v| v.note.as_str());
-        let words: &[&str] = if matches!(badge, Badge::Need | Badge::Idle) { &[status_words] } else { &[note, &lead.run.headline, status_words] };
         // A prompt the host holds says what is asked, better than the agent's state does.
         let asked = agent.and_then(|a| self.state().permissions.iter().find(|p| p.agent_id == a.id && p.for_user));
         let until = agent.and_then(|a| self.state().agent_waits.get(&a.id)).and_then(|w| wait_until(w)).filter(|_| badge == Badge::Later);
-        let now = match asked {
-            Some(p) => match p.kind() {
-                PermissionKind::Question => p.questions.first().map_or_else(|| "Asks you".to_owned(), |q| format!("Asks: {}", q.question)),
-                PermissionKind::Plan => "Plan to approve".to_owned(),
-                PermissionKind::Elicitation => format!("{} asks", p.elicitation.as_ref().map_or("A server", |e| e.server.as_str())),
-                _ => format!("Wants to use {}", p.tool),
-            },
-            None if agent.is_some_and(|a| self.state().agent_waits.get(&a.id).is_some_and(|w| w.kind() == AgentWaitKind::Dialog)) => "Answer in its terminal".to_owned(),
+        let word = agent.map_or_else(String::new, |a| doing(self.state(), a));
+        let now = match asked.map(|p| (p.kind(), p)) {
+            Some((PermissionKind::Question, p)) => p.questions.first().map_or_else(|| "Asks you".to_owned(), |q| format!("Asks: {}", q.question)),
+            Some((PermissionKind::Plan, _)) => "Plan to approve".to_owned(),
+            Some(_) => "Needs you".to_owned(),
             None if until.is_some() => format!("Continues {}", until.map_or_else(String::new, |at| short_time(at.duration_since(UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0))))),
-            None => words.iter().find(|w| !w.is_empty()).map_or_else(String::new, |w| (*w).to_owned()),
+            // At work, what the lead says it is doing.
+            None if status.as_ref().is_some_and(|s| s.working) && !lead.run.headline.is_empty() => lead.run.headline.clone(),
+            None => word,
         };
         let (now_color, now_weight) = match badge {
             Badge::Need => (rail.needtx, 620.),
-            Badge::Idle => (rail.fg, 620.),
             _ => (rail.muted, 450.),
         };
-        let mut team = Vec::new();
-        collect_team(&lead.workers, 0, &mut team);
-        team.extend(lead.helpers.iter().map(|a| (a.clone(), 0)));
         let open_run = run.clone();
-        v_flex()
-            .mb(px(8.))
-            .flex_none()
-            .child(parts::tip_if_cut(
-                parts::plain(SharedString::from(format!("lead-{run}")), 12., selected.then_some(rail.sel), cx)
-                    .accessibility_label(SharedString::from(format!("Lead {title}, {now}")))
-                    .w_full()
-                    .on_click(cx.listener(move |this, _, _, cx| this.open_agent(&open_run, None, cx)))
-                    .child(
-                        h_flex()
-                            .w_full()
-                            .items_center()
-                            .gap(px(12.))
-                            .py(px(11.))
-                            .pl(px(13.))
-                            .pr(px(8.))
-                            .child(
-                                Avatar::new(50., self.lead_icon(&run), tone.color, rail.ink)
-                                    .lead(true)
-                                    .badge(badge)
-                                    .says(status.as_ref().map(|s| s.words.clone()).unwrap_or_default())
-                                    .working(status.as_ref().is_some_and(|s| s.working)),
-                            )
-                            .child(v_flex().flex_1().min_w_0().items_start().gap(px(2.)).child(title_line(title.clone(), 15., rail.fg)).child(line(now.clone(), 13.5, now_weight, now_color))),
-                    ),
-                rooms(title.clone(), 15., &now, now_weight, LEAD_TEXT),
-            ))
-            .children(team.into_iter().map(|(a, depth)| v_flex().ml(px(26. + 14. * depth as f32)).child(self.render_worker(&run, &a, depth, tone, cx))))
-            .children(self.render_finished(lead, tone, cx))
-            .children((self.nav.run.as_deref() == Some(&run) && matches!(self.nav.page, Page::Chat | Page::AddAgent) && agent.is_some()).then(|| self.render_add_agent(&run, cx)))
-            .into_any_element()
-    }
-
-    /// A lead's finished agents: the latest ones, and a row that opens the rest.
-    fn render_finished(&self, lead: &Lead, tone: Tone, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if lead.finished.is_empty() {
-            return None;
-        }
-        let rail = Rail::of(cx);
-        let run = lead.run.id.clone();
-        let all = self.all_finished.contains(&run);
-        let more = lead.finished.len().saturating_sub(FINISHED);
-        let shown = if all { usize::MAX } else { FINISHED };
-        let rows = lead.finished.iter().take(shown).map(|a| {
-            let view = self.state().lists.agents.get(&a.id);
-            let name = view.map_or_else(|| a.name.clone(), |v| v.short_name.clone());
-            let failed = view.is_some_and(|v| v.stage == Some(Stage::Failed));
-            let (word, well) = last_word(a, self.state().pull_requests.get(&a.id).map(|p| &**p), failed);
-            let selected = self.nav.page == Page::Chat && self.nav.agent.as_deref() == Some(&a.id);
-            let (run, id) = (run.clone(), a.id.clone());
-            let row = parts::plain(SharedString::from(format!("agent-{id}")), 12., selected.then_some(rail.sel), cx)
-                .accessibility_label(SharedString::from(format!("{} {name}, {word}", look::role_name(a))))
+        let model = agent.map(|a| self.model_line(a, cx));
+        let target = Target { run: run.clone(), agent: agent.map_or_else(String::new, |a| a.id.clone()), lead: true };
+        let row = parts::tip_if_cut(
+            parts::plain(SharedString::from(format!("lead-{run}")), 12., selected.then(|| picked(&rail)), cx)
+                .accessibility_label(SharedString::from(format!("Lead {title}, {now}")))
                 .w_full()
-                .on_click(cx.listener(move |this, _, _, cx| this.open_agent(&run, Some(&id), cx)))
+                .on_click(cx.listener(move |this, _, _, cx| this.open_agent(&open_run, None, cx)))
                 .child(
                     h_flex()
                         .w_full()
-                        .items_center()
-                        .gap(px(11.))
-                        .py(px(5.))
-                        .px(px(8.))
-                        .child(Avatar::new(36., look::role_icon(a), rail.agent, tone.color).badge(if well { Badge::Done } else { Badge::Pause }).says(word))
-                        .child(v_flex().flex_1().min_w_0().items_start().child(title_line(name.clone(), 14.5, rail.fg)).child(line(word, 13.5, 450., rail.muted))),
-                );
-            parts::tip_if_cut(row, rooms(name, 14.5, word, 450., WORKER_TEXT)).into_any_element()
-        });
-        let toggle = (more > 0).then(|| {
-            let label = SharedString::from(if all { "Show fewer".to_owned() } else { format!("{more} more") });
-            let run = run.clone();
-            parts::plain(SharedString::from(format!("finished-{run}")), 12., None, cx)
-                .accessibility_label(label.clone())
-                .w_full()
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    if !this.all_finished.remove(&run) {
-                        this.all_finished.insert(run.clone());
-                    }
-                    cx.notify();
-                }))
-                .child(div().w_full().pl(px(55.)).py(px(5.)).text_size(px(13.5)).text_color(rail.muted).child(label))
-        });
-        Some(v_flex().ml(px(26.)).children(rows).children(toggle).into_any_element())
+                        .items_start()
+                        .gap(px(10.))
+                        .py(px(LEAD_TOP))
+                        .px(px(PAD))
+                        .child(
+                            Avatar::new(LEAD_ICON, self.lead_icon(&run), tone.color, rail.ink)
+                                .lead(true)
+                                .badge(badge)
+                                .says(status.as_ref().map(|s| s.words.clone()).unwrap_or_default())
+                                .working(status.as_ref().is_some_and(|s| s.working)),
+                        )
+                        .child(
+                            v_flex().flex_1().min_w_0().items_start().gap(px(2.)).child(title_line(title.clone(), 15., rail.fg)).child(line(now.clone(), 13.5, now_weight, now_color)).children(model),
+                        ),
+                ),
+            rooms(title.clone(), 15., &now, now_weight, LEAD_TEXT),
+        );
+        let row = with_menu(target, true, row, cx);
+
+        let mut done: Vec<Arc<Agent>> = Vec::new();
+        let mut kids = self.tree_nodes(&run, &lead.workers, &lead.helpers, 1, tone, &mut done, cx);
+        // The ones the lists keep out of the tree: finished, or stopped before they reported.
+        for a in lead.finished.iter().chain(lead.folded.values().flatten()).filter(|a| !self.deleting.contains(&a.id)) {
+            if self.nav.agent.as_deref() == Some(&a.id) || self.stopped_unreported(lead, a) {
+                kids.push(self.over_node(&run, a, WORKER_ICON, tone, cx));
+            } else {
+                done.push(a.clone());
+            }
+        }
+        kids.extend(self.done_nodes(&run, done, tone, cx));
+        let node = Node { row, centre: PAD + LEAD_ICON / 2., at: LEAD_TOP + LEAD_ICON / 2., below: LEAD_TOP + LEAD_ICON, bright: false, kids };
+        div().mb(px(8.)).flex_none().child(grown(node, tone.color)).into_any_element()
     }
 
-    /// The last row of the open lead's agents.
-    fn render_add_agent(&self, run: &str, cx: &mut Context<Self>) -> AnyElement {
-        let rail = Rail::of(cx);
-        let run = run.to_owned();
-        let on = self.nav.page == Page::AddAgent;
-        v_flex()
-            .ml(px(26.))
-            .child(
-                parts::plain(SharedString::from(format!("add-agent-{run}")), 12., on.then_some(rail.sel), cx)
-                    .accessibility_label("Add an agent")
-                    .w_full()
-                    .on_click(cx.listener(move |this, _, _, cx| this.add_agent(&run, cx)))
-                    .child(
-                        h_flex()
-                            .w_full()
-                            .items_center()
-                            .gap(px(11.))
-                            .py(px(5.))
-                            .px(px(8.))
-                            .child(div().size(px(36.)).flex().items_center().justify_center().child(parts::icon(IconName::Plus, 18.).text_color(rail.muted)))
-                            .child(div().text_size(px(14.)).text_color(rail.muted).child("Add an agent")),
-                    ),
-            )
-            .into_any_element()
+    /// The model and effort under a row's words.
+    fn model_line(&self, a: &Agent, cx: &App) -> Div {
+        let (mark, words) = look::runs_on(self.state(), a);
+        h_flex().w_full().items_center().gap(px(5.)).child(parts::vendor_mark(mark, 11.)).child(line(words, 12., 450., Rail::of(cx).muted).flex_1().min_w_0())
     }
 
-    fn render_worker(&self, run: &str, agent: &Arc<Agent>, depth: usize, tone: Tone, cx: &mut Context<Self>) -> AnyElement {
+    /// An agent's row under its lead: who, then what it does in a word beside what it runs on. A helper's is smaller.
+    #[allow(clippy::too_many_arguments)]
+    fn agent_node(&self, run: &str, agent: &Arc<Agent>, word: String, avatar: Avatar, size: f32, bright: bool, depth: usize, kids: Vec<Node>, cx: &mut Context<Self>) -> Node {
         let rail = Rail::of(cx);
         let view = self.state().lists.agents.get(&agent.id);
-        let status = look::status(agent, view.map(AsRef::as_ref), false);
         let name = view.map_or_else(|| agent.name.clone(), |v| v.short_name.clone());
-        let now = view.map_or_else(String::new, |v| if v.note.is_empty() { v.status.clone() } else { v.note.clone() });
         let selected = self.nav.page == Page::Chat && self.nav.agent.as_deref() == Some(&agent.id);
+        let target = Target { run: run.to_owned(), agent: agent.id.clone(), lead: false };
+        let prs = self.state().pull_requests.get(&agent.id).is_some_and(|p| !p.pull_requests.is_empty());
         let (run, id) = (run.to_owned(), agent.id.clone());
-        let row = parts::plain(SharedString::from(format!("agent-{id}")), 12., selected.then_some(rail.sel), cx)
-            .accessibility_label(SharedString::from(format!("{} {name}, {now}", look::role_name(agent))))
+        let big = size >= WORKER_ICON;
+        let title = if big { 14.5 } else { 13.5 };
+        let row = parts::plain(SharedString::from(format!("agent-{id}")), 12., selected.then(|| picked(&rail)), cx)
+            .accessibility_label(SharedString::from(format!("{} {name}, {word}", look::role_name(agent))))
             .w_full()
             .on_click(cx.listener(move |this, _, _, cx| this.open_agent(&run, Some(&id), cx)))
             .child(
-                h_flex()
-                    .w_full()
-                    .items_center()
-                    .gap(px(11.))
-                    .py(px(5.))
-                    .px(px(8.))
-                    .child(Avatar::new(36., look::role_icon(agent), rail.agent, tone.color).badge(status.badge).says(status.words).working(status.working))
-                    .child(v_flex().flex_1().min_w_0().items_start().child(title_line(name.clone(), 14.5, rail.fg)).child(line(now.clone(), 13.5, 450., rail.muted))),
+                h_flex().w_full().items_start().gap(px(9.)).py(px(ROW_TOP)).px(px(PAD)).child(avatar).child(
+                    v_flex().flex_1().min_w_0().items_start().child(title_line(name.clone(), title, rail.fg)).child(
+                        h_flex()
+                            .w_full()
+                            .items_center()
+                            .gap(px(8.))
+                            .child(line(word.clone(), if big { 13. } else { 12.5 }, 450., rail.muted).w_auto().flex_none().max_w(relative(0.7)))
+                            .child(self.model_line(agent, cx).flex_1().min_w_0()),
+                    ),
+                ),
             );
-        parts::tip_if_cut(row, rooms(name, 14.5, &now, 450., WORKER_TEXT - 14. * depth as f32)).into_any_element()
+        let width = WORKER_TEXT - STEP * depth.saturating_sub(1) as f32;
+        let row = with_menu(target, prs, parts::tip_if_cut(row, rooms(name, title, &word, 450., width)), cx);
+        Node { row, centre: PAD + size / 2., at: ROW_TOP + size / 2., below: ROW_TOP + size, bright, kids }
     }
 
-    /// The projects that are not on the rail, or all that the filter finds.
+    /// The rows of the workers and helpers that run, wait or need the user; a finished one goes to `done`.
+    #[allow(clippy::too_many_arguments)]
+    fn tree_nodes(&self, run: &str, workers: &[Worker], helpers: &[Arc<Agent>], depth: usize, tone: Tone, done: &mut Vec<Arc<Agent>>, cx: &mut Context<Self>) -> Vec<Node> {
+        let mut nodes = Vec::new();
+        for w in workers.iter().filter(|w| !self.deleting.contains(&w.agent.id)) {
+            let kids = self.tree_nodes(run, &w.workers, &w.helpers, depth + 1, tone, done, cx);
+            // One with agents still at work under it keeps its row.
+            if kids.is_empty() && self.is_done(&w.agent) {
+                done.push(w.agent.clone());
+            } else {
+                nodes.push(self.worker_node(run, &w.agent, depth, tone, kids, cx));
+            }
+        }
+        for a in helpers.iter().filter(|a| !self.deleting.contains(&a.id)) {
+            if self.is_done(a) {
+                done.push(a.clone());
+            } else {
+                nodes.push(self.helper_node(run, a, tone, cx));
+            }
+        }
+        nodes
+    }
+
+    /// Alive, and nothing left of its work: it reported done, or its pull request is over. The one open in the chat keeps
+    /// its row.
+    fn is_done(&self, a: &Agent) -> bool {
+        self.nav.agent.as_deref() != Some(&a.id)
+            && self.state().lists.agents.get(&a.id).is_some_and(|v| match v.bucket {
+                Bucket::Done => true,
+                Bucket::Idle => v.stage == Some(Stage::Done),
+                _ => false,
+            })
+    }
+
+    /// Stopped with no `done` of it: not finished, so it keeps a row until it is retired or deleted.
+    fn stopped_unreported(&self, lead: &Lead, a: &Agent) -> bool {
+        lead.run.status() != RunStatus::Closed
+            && !a.archived
+            && a.state() == AgentState::Exited
+            && exit_of(a) == Exit::Stopped
+            && !self.state().pull_requests.get(&a.id).is_some_and(|p| p.pull_requests.iter().any(|pr| pr.state == "merged"))
+            && self.state().messages.contains_key(&lead.run.id)
+            && self.state().lists.agents.get(&a.id).is_some_and(|v| v.stage != Some(Stage::Done))
+    }
+
+    fn worker_node(&self, run: &str, agent: &Arc<Agent>, depth: usize, tone: Tone, kids: Vec<Node>, cx: &mut Context<Self>) -> Node {
+        let status = look::status(agent, self.state().lists.agents.get(&agent.id).map(AsRef::as_ref), false);
+        let working = status.working;
+        let avatar = Avatar::new(WORKER_ICON, look::role_icon(agent), Rail::of(cx).agent, tone.color).badge(status.badge).says(status.words).working(working);
+        self.agent_node(run, agent, doing(self.state(), agent), avatar, WORKER_ICON, working, depth, kids, cx)
+    }
+
+    fn helper_node(&self, run: &str, agent: &Arc<Agent>, tone: Tone, cx: &mut Context<Self>) -> Node {
+        let status = look::status(agent, self.state().lists.agents.get(&agent.id).map(AsRef::as_ref), false);
+        let working = status.working;
+        let avatar = Avatar::new(HELPER_ICON, look::role_icon(agent), Rail::of(cx).agent, tone.color).badge(status.badge).says(status.words).working(working);
+        self.agent_node(run, agent, doing(self.state(), agent), avatar, HELPER_ICON, working, 2, Vec::new(), cx)
+    }
+
+    /// A finished agent's row, with how its work ended.
+    fn over_node(&self, run: &str, a: &Arc<Agent>, size: f32, tone: Tone, cx: &mut Context<Self>) -> Node {
+        let failed = self.state().lists.agents.get(&a.id).is_some_and(|v| v.stage == Some(Stage::Failed));
+        let (word, well) = last_word(a, self.state().pull_requests.get(&a.id).map(|p| &**p), failed);
+        let avatar = Avatar::new(size, look::role_icon(a), Rail::of(cx).agent, tone.color).badge(if well { Badge::Done } else { Badge::Pause }).says(word);
+        self.agent_node(run, a, word.to_owned(), avatar, size, false, 2, Vec::new(), cx)
+    }
+
+    /// A lead's finished agents: one slim row that counts them, and while it is open their rows, the newest first.
+    fn done_nodes(&self, run: &str, mut done: Vec<Arc<Agent>>, tone: Tone, cx: &mut Context<Self>) -> Vec<Node> {
+        if done.is_empty() {
+            return Vec::new();
+        }
+        let count = done.len();
+        let shown = self.unfolded.get(run).copied();
+        let chevron = if shown.is_some() { IconName::ChevronDown } else { IconName::ChevronRight };
+        let mut nodes = vec![self.slim_node(run, format!("done-{run}"), Some(chevron), format!("{count} done"), if shown.is_some() { 0 } else { DONE_STEP }, cx)];
+        if let Some(shown) = shown {
+            done.sort_by_key(|a| std::cmp::Reverse(a.last_activity.as_ref().or(a.created_at.as_ref()).map(|t| (t.seconds, t.nanos))));
+            nodes.extend(done.iter().take(shown).map(|a| self.over_node(run, a, HELPER_ICON, tone, cx)));
+            if count > shown {
+                nodes.push(self.slim_node(run, format!("more-{run}"), None, format!("{} more", count - shown), shown + DONE_STEP, cx));
+            }
+        }
+        nodes
+    }
+
+    /// A row of the tree that shows `then` of a lead's finished agents; none closes them.
+    fn slim_node(&self, run: &str, id: String, icon: Option<IconName>, label: String, then: usize, cx: &mut Context<Self>) -> Node {
+        let rail = Rail::of(cx);
+        let run = run.to_owned();
+        let row = parts::plain(SharedString::from(id), 10., None, cx)
+            .accessibility_label(SharedString::from(label.clone()))
+            .w_full()
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if then == 0 {
+                    this.unfolded.remove(&run);
+                } else {
+                    this.unfolded.insert(run.clone(), then);
+                }
+                cx.notify();
+            }))
+            .child(h_flex().w_full().h(px(FOLD)).items_center().gap(px(5.)).px(px(PAD)).text_size(px(12.5)).text_color(rail.muted).children(icon.map(|i| parts::icon(i, 14.))).child(label));
+        Node { row: row.into_any_element(), centre: PAD, at: FOLD / 2., below: FOLD, bright: false, kids: Vec::new() }
+    }
+
     fn render_all_projects(&self, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let entries = self.entries();
@@ -358,10 +435,18 @@ impl Shell {
                             .items_center()
                             .gap(px(11.))
                             .px(px(10.))
-                            .child(parts::tile(28., self.icon_of(e), color, e.needs, parts::Badge::None, cx))
+                            .child(
+                                div()
+                                    .relative()
+                                    .children((e.leads.len() > 1).then(|| {
+                                        let lights: Vec<_> = self.ranked(e, &e.leads).iter().map(|l| crate::rail::light(e.lists, l)).collect();
+                                        div().absolute().top(px(-5.)).left(px(-5.)).child(parts::lead_ring(38., &lights, cx))
+                                    }))
+                                    .child(parts::tile(28., self.icon_of(e), color, e.needs, parts::Badge::None, cx)),
+                            )
                             .child(line(name, 14.5, 600., rail.fg)),
                     );
-                div().id(SharedString::from(format!("all-menu-{}", e.key))).flex_none().child(row).context_menu(move |m, _, _| menu(m, &me)).into_any_element()
+                div().id(SharedString::from(format!("all-menu-{}", e.key))).flex_none().child(row).context_menu(move |m, _, cx| menu(m, &me, &Rail::of(cx))).into_any_element()
             })
             .collect();
         v_flex()
@@ -375,10 +460,53 @@ impl Shell {
     }
 }
 
-fn collect_team(workers: &[Worker], depth: usize, out: &mut Vec<(Arc<Agent>, usize)>) {
-    for w in workers {
-        out.push((w.agent.clone(), depth));
-        collect_team(&w.workers, depth + 1, out);
-        out.extend(w.helpers.iter().map(|a| (a.clone(), depth + 1)));
-    }
+/// A row of the sidebar with its menu, which acts on it and leaves what is open alone.
+fn with_menu(target: Target, pull_requests: bool, row: impl IntoElement, cx: &mut Context<Shell>) -> AnyElement {
+    let me = cx.weak_entity();
+    let id = SharedString::from(format!("menu-{}-{}", target.run, if target.lead { "" } else { &target.agent }));
+    div()
+        .id(id)
+        .w_full()
+        .child(row)
+        .context_menu(move |menu, _, cx| {
+            let entry = |act| item(&me, act, &target, cx);
+            let menu = if target.agent.is_empty() { menu } else { menu.item(entry(Act::Terminal)) };
+            let menu = if target.lead { menu.item(entry(Act::Rename)).item(entry(Act::AddAgent)) } else { menu.item(entry(Act::Details)) };
+            let menu = if pull_requests { menu.item(entry(Act::PullRequests)) } else { menu };
+            menu.separator().item(entry(Act::Delete))
+        })
+        .into_any_element()
+}
+
+/// A row of a lead's tree and the rows under it. `centre` is its icon's middle from the row's left, `at` from its top,
+/// `below` the icon's foot.
+struct Node {
+    row: AnyElement,
+    centre: f32,
+    at: f32,
+    below: f32,
+    /// It works now: the line into it is at full strength.
+    bright: bool,
+    kids: Vec<Node>,
+}
+
+/// The row with its tree under it: a line leaves the foot of its icon, runs down and turns into each child's, ending at
+/// the last.
+fn grown(node: Node, color: Hsla) -> Div {
+    let dim = color.opacity(0.32);
+    let x = node.centre;
+    let count = node.kids.len();
+    let stem = (count > 0).then(|| div().absolute().left(px(x)).top(px(node.below)).bottom_0().w(px(1.)).bg(dim));
+    let kids = node.kids.into_iter().enumerate().map(move |(i, kid)| {
+        let (at, centre, bright) = (kid.at, kid.centre, kid.bright);
+        // To the foot of the child's disc, or to where a row without one starts.
+        let reach = x.max(STEP + centre - x) - x;
+        div()
+            .relative()
+            .w_full()
+            .child(div().w_full().pl(px(STEP)).child(grown(kid, color)))
+            .child(div().absolute().left(px(x)).top_0().h(px(at)).w(px(reach.max(ELBOW))).border_l_1().border_b_1().rounded_bl(px(8.)).border_color(if bright { color } else { dim }))
+            .when(i + 1 < count, |el| el.child(div().absolute().left(px(x)).top(px(at - 8.)).bottom_0().w(px(1.)).bg(dim)))
+    });
+    v_flex().w_full().child(div().relative().w_full().child(node.row).children(stem)).children(kids)
 }

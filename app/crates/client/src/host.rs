@@ -510,14 +510,28 @@ impl Keeper {
         match &e.payload {
             // The host decides what notifies, by its own settings, and marks it.
             Some(Payload::UserNotice(n)) if n.notify => {
+                let (mut title, mut body) = (n.title.clone(), n.body.clone());
+                // The host's words begin with the agent's name; the app says what its sidebar says.
+                if let Some(a) = self.state.agents.get(&n.agent_id).filter(|a| !a.name.is_empty())
+                    && let Some(called) = self.state.lists.called(a)
+                {
+                    // A pull request's notice names its author in the text under the title.
+                    for text in [Some(&mut title), (n.kind == "ready").then_some(&mut body)].into_iter().flatten() {
+                        if let Some(rest) = text.strip_prefix(&a.name) {
+                            *text = format!("{called}{rest}");
+                        }
+                    }
+                }
                 let notice = Notice {
                     host: self.host.clone(),
                     tag: format!("{}:{}", self.host, if n.tag.is_empty() { &n.agent_id } else { &n.tag }),
-                    title: n.title.clone(),
-                    body: n.body.clone(),
+                    title,
+                    body,
                     sound: self.state.setting("app.notify.sound") != Some(false.into()),
+                    kind: n.kind.clone(),
                     agent: n.agent_id.clone(),
                     terminal: n.tab == "terminal",
+                    elsewhere: n.tab != "terminal" && n.tab != "chat",
                 };
                 let _ = self.events.send(Event::Notice(notice));
             }

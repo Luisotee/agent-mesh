@@ -6,7 +6,8 @@ use std::sync::Arc;
 
 use agent_mesh_client::lists::{Ask, WaitingItem};
 use agent_mesh_client::prompts::Form;
-use agent_mesh_client::proto::{Agent, AgentWaitKind, DecidePermissionRequest, ElicitationField, ElicitationRequest, PendingPermission, PermissionKind, PromptQuestion, RetireAgentRequest};
+use agent_mesh_client::proto::{Agent, AgentWaitKind, DecidePermissionRequest, ElicitationField, ElicitationRequest, PendingPermission, PermissionKind, PromptQuestion};
+use agent_mesh_client::state::millis;
 use agent_mesh_client::{Call, is_web_link};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
@@ -15,7 +16,6 @@ use gpui_kit::component::{Disableable as _, Selectable as _, WindowExt as _, h_f
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use crate::chat_view::user_bubble;
 use crate::look;
 use crate::pages::kit;
 use crate::parts::{self, Badge};
@@ -96,14 +96,15 @@ impl Shell {
             );
         }
         for s in &chat.sending {
-            rows.push(user_bubble(&format!("sending-{}", s.id), &s.text, &rail).opacity(0.6).into_any_element());
+            rows.push(self.sent_bubble(&format!("sending-{}", s.id), &s.text, 0, cx).opacity(0.6).into_any_element());
         }
         for held in &chat.held {
             let (retry, drop) = (held.id.clone(), held.id.clone());
+            let bubble = self.sent_bubble(&held.id, &held.text, held.at, cx);
             rows.push(
                 v_flex()
                     .items_end()
-                    .child(user_bubble(&held.id, &held.text, &rail).opacity(0.6))
+                    .child(bubble.opacity(0.6))
                     .child(
                         h_flex()
                             .gap(px(8.))
@@ -128,10 +129,11 @@ impl Shell {
         for q in state.prompts.get(&agent.id).into_iter().flat_map(|l| l.iter()) {
             let (withdraw, send) = (q.id.clone(), q.id.clone());
             let (of, to) = (agent.id.clone(), agent.id.clone());
+            let bubble = self.sent_bubble(&q.id, &q.text, millis(q.created_at), cx);
             rows.push(
                 v_flex()
                     .items_end()
-                    .child(user_bubble(&q.id, &q.text, &rail).opacity(0.6))
+                    .child(bubble.opacity(0.6))
                     .child(
                         h_flex()
                             .gap(px(8.))
@@ -437,7 +439,6 @@ impl Shell {
         if status.badge != Badge::Idle || lead {
             return None;
         }
-        let id = agent.id.clone();
         Some(
             h_flex()
                 .ml(px(45.))
@@ -452,11 +453,6 @@ impl Shell {
                 .border_color(rail.line)
                 .child(parts::icon(IconName::Moon, 16.).text_color(rail.pause))
                 .child(div().flex_1().text_color(rail.muted).child("Idle"))
-                .child(action("retire", "Retire", rail.soft, rail.fg, cx).on_click(cx.listener(move |this, _, window, cx| {
-                    let Some(slot) = this.slot() else { return };
-                    let call = slot.host.api().retire_agent(RetireAgentRequest { agent: id.clone(), ..Default::default() });
-                    this.run_call(call, window, cx);
-                })))
                 .into_any_element(),
         )
     }

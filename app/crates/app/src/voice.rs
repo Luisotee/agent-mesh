@@ -3,9 +3,9 @@
 use crate::parts::Tip as _;
 use agent_mesh_client::{Host, LONGEST_VOICE, Voice};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::TextareaState;
+use gpui_kit::component::{WindowExt as _, h_flex};
 use gpui_kit::*;
 
 use crate::pages::kit;
@@ -55,15 +55,28 @@ impl Shell {
             "Voice message"
         };
         let (key, agent, input) = (key.to_owned(), agent.to_owned(), input.clone());
-        let fill = recording.then_some(rail.need);
-        let icon = parts::icon(if recording { IconName::Square } else { IconName::Mic }, 18.).text_color(if recording { rail.onneed } else { rail.muted });
-        parts::plain("voice", 10., fill, cx).accessibility_label(name).tip(name).size(px(34.)).loading(busy && here).child(icon).on_click(cx.listener(move |this, _, window, cx| {
-            if recording {
-                this.stop_voice(&agent, input.clone(), window, cx);
-            } else if this.dictation.key().is_none() {
-                this.start_voice(key.clone(), agent.clone(), input.clone(), window, cx);
-            }
-        }))
+        // While it records, the stop says what it stops: a red pill, not one more square among the round buttons.
+        let face = if recording {
+            h_flex()
+                .gap(px(7.))
+                .px(px(12.))
+                .items_center()
+                .text_color(rail.onneed)
+                .font_weight(FontWeight::BOLD)
+                .child(parts::icon(IconName::Square, 14.).text_color(rail.onneed))
+                .child("Stop recording")
+        } else {
+            h_flex().w(px(34.)).justify_center().child(parts::icon(IconName::Mic, 18.).text_color(rail.muted))
+        };
+        parts::plain("voice", 10., recording.then_some(rail.del), cx).accessibility_label(name).tip(name).h(px(34.)).loading(busy && here).child(face).on_click(cx.listener(
+            move |this, _, window, cx| {
+                if recording {
+                    this.stop_voice(&agent, input.clone(), window, cx);
+                } else if this.dictation.key().is_none() {
+                    this.start_voice(key.clone(), agent.clone(), input.clone(), window, cx);
+                }
+            },
+        ))
     }
 
     fn start_voice(&mut self, key: String, agent: String, input: Entity<TextareaState>, window: &mut Window, cx: &mut Context<Self>) {

@@ -441,13 +441,14 @@ public interface MeshServiceClientInterface {
    *  Store a file for a prompt to an agent (the chat's paste, drop or file button, or a paste into its terminal) in
    *  its run's folder on the host, which may be another machine: the path returned goes in the prompt, and the CLI
    *  reads the file with its own file tool. Any file, at most 10 MB; one named like an image (PNG, JPEG, GIF or
-   *  WebP) must be that image.
+   *  WebP) must be that image. The stored name keeps the file's own, plain. `agent` may be a run's id, for the files of
+   *  a first message whose agent is not started yet.
    */
   public suspend fun addAttachment(request: AddAttachmentRequest, headers: Headers = emptyMap()): ResponseMessage<AddAttachmentResponse>
 
   /**
-   *  GetAttachment reads an image stored by `AddAttachment` inside the agent's own attachments folder so another
-   *  device or a restarted app can render its thumbnail. Strictly images only, strictly inside that folder.
+   *  GetAttachment reads a file stored by `AddAttachment` inside the agent's own attachments folder so another
+   *  device or a restarted app can show an image and save a file. A read-only device gets images only.
    */
   public suspend fun getAttachment(request: GetAttachmentRequest, headers: Headers = emptyMap()): ResponseMessage<GetAttachmentResponse>
 

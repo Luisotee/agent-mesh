@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use agent_mesh_client::proto::AgentRole;
 use agent_mesh_client::proto::{Agent, GetAgentChangesRequest, GetAgentChangesResponse, GetAgentProgressRequest, GetAgentProgressResponse, OpenInEditorRequest};
 use agent_mesh_client::words::{repo_name, wait_sentence};
 use gpui_kit::assets::IconName;
@@ -9,6 +10,7 @@ use gpui_kit::*;
 
 use super::kit::{self, Load, Row};
 use super::{Ctx, Screen, empty, page, pull_requests, unavailable};
+use crate::entries::Target;
 use crate::look;
 use crate::parts;
 use crate::theme::Rail;
@@ -41,7 +43,7 @@ impl View {
     fn actions(&self, agent: &Agent, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let here = self.ctx.host.as_ref().is_some_and(|h| h.info().here);
         let (shell, run, id) = (self.ctx.shell.clone(), agent.run_id.clone(), agent.id.clone());
-        let lead = agent.parent_id.is_empty();
+        let lead = agent.role() == AgentRole::Root;
         let back = kit::button("agent-chat", "Chat", Some(IconName::ArrowLeft), cx)
             .on_click(move |_, window, cx| {
                 let (shell, run, id) = (shell.clone(), run.clone(), id.clone());
@@ -64,6 +66,8 @@ impl View {
             );
         }
         actions.push(back);
+        let target = Target { run: agent.run_id.clone(), agent: agent.id.clone(), lead };
+        actions.push(super::lead::delete_button(&self.ctx, target, cx).into_any_element());
         actions
     }
 
@@ -149,7 +153,7 @@ impl View {
     /// Its pull requests; a lead's are its whole run's.
     fn pull_requests(&self, agent: &Agent, cx: &mut Context<Self>) -> Option<AnyElement> {
         let state = self.ctx.state();
-        let lead = agent.parent_id.is_empty();
+        let lead = agent.role() == AgentRole::Root;
         let of = |id: &str| id == agent.id || (lead && state.agents.get(id).is_some_and(|a| a.run_id == agent.run_id));
         let mut all: Vec<_> = state.pull_requests.values().filter(|a| of(&a.agent_id)).flat_map(|a| a.pull_requests.iter().map(move |p| (p, a.agent_id.as_str(), a.agent_name.as_str()))).collect();
         all.sort_by_key(|(p, ..)| std::cmp::Reverse(p.number));

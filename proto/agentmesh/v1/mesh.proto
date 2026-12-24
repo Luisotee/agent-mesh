@@ -1028,7 +1028,8 @@ service MeshService {
   // Store a file for a prompt to an agent (the chat's paste, drop or file button, or a paste into its terminal) in
   // its run's folder on the host, which may be another machine: the path returned goes in the prompt, and the CLI
   // reads the file with its own file tool. Any file, at most 10 MB; one named like an image (PNG, JPEG, GIF or
-  // WebP) must be that image.
+  // WebP) must be that image. The stored name keeps the file's own, plain. `agent` may be a run's id, for the files of
+  // a first message whose agent is not started yet.
   rpc AddAttachment(AddAttachmentRequest) returns (AddAttachmentResponse) {
     option (action) = {
       actors: [ACTOR_CLASS_ROOT, ACTOR_CLASS_DEVICE]
@@ -1038,8 +1039,8 @@ service MeshService {
     };
   }
 
-  // GetAttachment reads an image stored by `AddAttachment` inside the agent's own attachments folder so another
-  // device or a restarted app can render its thumbnail. Strictly images only, strictly inside that folder.
+  // GetAttachment reads a file stored by `AddAttachment` inside the agent's own attachments folder so another
+  // device or a restarted app can show an image and save a file. A read-only device gets images only.
   rpc GetAttachment(GetAttachmentRequest) returns (GetAttachmentResponse) {
     option (action) = {
       actors: [
@@ -1047,7 +1048,7 @@ service MeshService {
         ACTOR_CLASS_READ_ONLY_DEVICE
       ]
       cli: "get-attachment"
-      summary: "Read a stored image attachment of an agent from the host"
+      summary: "Read a stored attachment of an agent from the host"
     };
   }
 

@@ -11,6 +11,7 @@ use gpui_kit::*;
 use tokio::sync::mpsc;
 
 use crate::events::Target;
+use crate::files::Tile;
 use crate::look;
 use crate::pages::Screen;
 use crate::shell::{Nav, Shell};
@@ -30,6 +31,8 @@ pub struct Left {
     pub nav: Nav,
     /// The text of each box, by its key.
     pub drafts: HashMap<String, String>,
+    /// The files that waited in them.
+    pub files: HashMap<String, Vec<Tile>>,
     /// Where the window was and how large; none before the first.
     pub bounds: Option<WindowBounds>,
 }
@@ -210,11 +213,27 @@ impl Background {
 
     fn notify(&mut self, notice: Notice, cx: &mut Context<Self>) {
         let tag = format!("{}:{}", notice.host, notice.tag);
-        if let Some((handle, _)) = self.window.as_ref().filter(|_| notice.sound) {
-            let _ = handle.update(cx, |_, window, _| window.play_system_bell());
+        let target = Target { host: notice.host.clone(), agent: notice.agent.clone(), terminal: notice.terminal };
+        // The app's own notification while its window is in front, else the system's: never both. The system's is silent,
+        // so the sound is the app's either way.
+        let in_front = self.in_front(|shell, window, cx| shell.tell(&tag, &notice, &target, window, cx), cx);
+        if in_front == Some(false) {
+            return;
         }
-        self.targets.insert(tag.clone(), Target { host: notice.host, agent: notice.agent, terminal: notice.terminal });
-        cx.show_system_notification(SystemNotification { tag: tag.into(), title: notice.title.into(), body: notice.body.into(), actions: Vec::new() });
+        if notice.sound {
+            self.client.chime();
+        }
+        if in_front.is_none() {
+            self.targets.insert(tag.clone(), target);
+            cx.show_system_notification(SystemNotification { tag: tag.into(), title: notice.title.into(), body: notice.body.into(), actions: Vec::new() });
+        }
+    }
+
+    /// Does `act` in the window, only if it is in front.
+    fn in_front<R>(&self, act: impl FnOnce(&mut Shell, &mut Window, &mut Context<Shell>) -> R, cx: &mut Context<Self>) -> Option<R> {
+        let (handle, shell) = self.window.as_ref()?;
+        let shell = shell.upgrade()?;
+        handle.update(cx, |_, window, cx| window.is_window_active().then(|| shell.update(cx, |shell, cx| act(shell, window, cx)))).ok().flatten()
     }
 
     /// The user clicked a notification.
@@ -225,7 +244,7 @@ impl Background {
             if update {
                 shell.open_screen(Screen::About, window, cx);
             } else if let Some(target) = &target {
-                shell.go_to(target, cx);
+                shell.follow(target, window, cx);
             }
         };
         self.with_window(act, cx);

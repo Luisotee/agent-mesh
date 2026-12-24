@@ -42,7 +42,8 @@ const (
 // maybeTitleRun starts naming a run from text (a lead's task, a plain agent's first message) when the run is waiting
 // for an AI title. It tries once per run in a process: a failure leaves the first-line title.
 func (d *Daemon) maybeTitleRun(runID, text string) {
-	text = strings.TrimSpace(text)
+	// The lines that name a message's files say nothing of the work.
+	text = strings.TrimSpace(attachmentLines.ReplaceAllString(text, ""))
 	if text == "" || runID == "" {
 		return
 	}

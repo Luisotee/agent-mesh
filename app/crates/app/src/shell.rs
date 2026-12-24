@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, HashMap, HashSet, btree_map};
 use std::sync::Arc;
 use std::time::Duration;
 
+use agent_mesh_client::launch::Upload;
 use agent_mesh_client::lists::Lead;
 use agent_mesh_client::prompts::{Answers, Form};
 use agent_mesh_client::proto::CliModels;
@@ -20,6 +21,7 @@ use crate::background::Left;
 use crate::cards::Other;
 use crate::chat_view::OpenChat;
 use crate::composer::Composer;
+use crate::files::{FileBox, Picture, Tile};
 use crate::find::Find;
 use crate::first::Local;
 use crate::look::{self, Entry};
@@ -124,8 +126,10 @@ pub struct Shell {
     pub(crate) terminal: Option<Entity<TerminalPane>>,
     /// The first message to the operator is on its way.
     pub(crate) operator_starting: bool,
-    /// The runs whose finished agents are all shown.
-    pub(crate) all_finished: HashSet<String>,
+    /// The leads whose finished agents are open, and how many of them show. Closed again at the next start.
+    pub(crate) unfolded: HashMap<String, usize>,
+    /// The runs and agents being deleted: their rows are gone already.
+    pub(crate) deleting: HashSet<String>,
     pub(crate) composers: HashMap<String, Composer>,
     /// The part the next screen opens on.
     pub(crate) section: Option<String>,
@@ -146,6 +150,8 @@ pub struct Shell {
     pub(crate) recording: Entity<crate::pages::RecordingPill>,
     /// The CLIs' model lists, read when the limits table opens.
     pub(crate) held_lists: Arc<Vec<CliModels>>,
+    /// The limits table is open: the bar's tooltips make way for it.
+    pub(crate) limits_open: bool,
     /// Counts down to the rings standing still while the window is behind another.
     stilling: Option<Task<()>>,
     /// The projects removed from this device's rail.
@@ -156,6 +162,12 @@ pub struct Shell {
     /// The message box drawn now, and the one last given the focus.
     pub(crate) box_now: Option<Entity<TextareaState>>,
     pub(crate) box_focused: Option<Entity<TextareaState>>,
+    /// The files waiting in each box, by its draft's key, and the box a drop on the card goes to.
+    pub(crate) files: HashMap<String, Vec<Tile>>,
+    pub(crate) file_count: u64,
+    pub(crate) drop_to: Option<FileBox>,
+    /// The sent pictures read from the host, by their path there.
+    pub(crate) pictures: HashMap<String, Picture>,
     /// Why the last send from a box failed, by its draft's key.
     pub(crate) failed: HashMap<String, String>,
     /// The command palette while it was last open.
@@ -191,7 +203,8 @@ impl Shell {
             picker: Picker::default(),
             terminal: None,
             operator_starting: false,
-            all_finished: HashSet::new(),
+            unfolded: HashMap::new(),
+            deleting: HashSet::new(),
             composers: HashMap::new(),
             section: None,
             _keys: {
@@ -213,11 +226,16 @@ impl Shell {
             recording: cx.new(|cx| crate::pages::RecordingPill::new(&client, cx)),
             stilling: None,
             held_lists: Arc::default(),
+            limits_open: false,
             hidden: client.store().get(projects::HIDDEN).unwrap_or_default(),
             more: More::default(),
             find: None,
             box_now: None,
             box_focused: None,
+            file_count: left.files.values().flatten().map(|t| t.id).max().unwrap_or_default(),
+            files: left.files,
+            drop_to: None,
+            pictures: HashMap::new(),
             failed: HashMap::new(),
             palette: None,
             filter,
@@ -275,7 +293,9 @@ impl Shell {
         let mut drafts = std::mem::take(&mut self.drafts);
         drafts.extend(self.composers.iter().map(|(key, c)| (key.clone(), c.input.read(cx).value().to_string())));
         drafts.retain(|_, text| !text.trim().is_empty());
-        Left { nav: std::mem::take(&mut self.nav), drafts, bounds: self.bounds }
+        let mut files = std::mem::take(&mut self.files);
+        files.values_mut().flatten().for_each(Tile::left_behind);
+        Left { nav: std::mem::take(&mut self.nav), drafts, files, bounds: self.bounds }
     }
 
     fn set_hosts(&mut self, hosts: &[Host], cx: &mut Context<Self>) {
@@ -305,6 +325,7 @@ impl Shell {
     fn set_state(&mut self, host: &str, state: Arc<HostState>, cx: &mut Context<Self>) {
         // Only a run that was here and went: one just started may not be in the picture yet.
         let shown = self.open_lead().is_some();
+        let agent_shown = self.nav.agent.clone().filter(|a| self.state().agents.contains_key(a));
         let Some(slot) = self.hosts.iter_mut().find(|s| s.host.id() == host) else {
             return;
         };
@@ -313,6 +334,10 @@ impl Shell {
             self.nav.run = None;
             self.nav.agent = None;
             self.nav.page = Page::NewLead;
+        }
+        // An agent deleted while its chat is open: back to its lead.
+        if agent_shown.is_some_and(|a| self.nav.agent.as_ref() == Some(&a) && !self.state().agents.contains_key(&a)) {
+            self.nav.agent = None;
         }
         if self.nav.page == Page::Operator && self.nav.run.is_none() && !self.operator_starting {
             self.nav.run = self.state().lists.setup.as_ref().map(|l| l.run.id.clone());
@@ -478,6 +503,8 @@ impl Render for Shell {
         let rail = Rail::of(cx);
         let tone = self.tone();
         let banner = self.render_unreachable(cx);
+        // The box drawn below says where a drop goes.
+        self.drop_to = None;
         let card = if !matches!(self.nav.page, Page::Screen(_)) && (self.hosts.is_empty() || self.local.open) { self.render_first(window, cx) } else { self.render_card(window, cx) };
         self.focus_new_box(window, cx);
         self.with_shortcuts(v_flex().id("shell"), cx)
@@ -490,7 +517,25 @@ impl Render for Shell {
             .child(
                 h_flex().flex_1().min_h_0().items_stretch().child(self.render_rail(cx)).child(
                     h_flex().flex_1().min_w_0().items_stretch().bg(tone.tint).rounded_tl(px(24.)).child(self.render_sidebar(cx)).child(
-                        v_flex().flex_1().min_w_0().mt(px(12.)).mr(px(12.)).mb(px(12.)).bg(rail.bg).rounded(px(20.)).overflow_hidden().children(banner).child(div().flex_1().min_h_0().child(card)),
+                        v_flex()
+                            .flex_1()
+                            .min_w_0()
+                            .mt(px(12.))
+                            .mr(px(12.))
+                            .mb(px(12.))
+                            .bg(rail.bg)
+                            .rounded(px(20.))
+                            .overflow_hidden()
+                            .border_2()
+                            .border_color(transparent_black())
+                            .drag_over::<ExternalPaths>(move |style, _, _, _| style.border_color(tone.color))
+                            .on_drop(cx.listener(|this, paths: &ExternalPaths, window, cx| {
+                                if let Some(into) = this.drop_to.clone() {
+                                    this.take_files(&into, paths.paths().iter().cloned().map(Upload::File).collect(), window, cx);
+                                }
+                            }))
+                            .children(banner)
+                            .child(div().flex_1().min_h_0().child(card)),
                     ),
                 ),
             )

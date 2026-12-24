@@ -23,6 +23,8 @@ libghostty-vt = "=0.2.2"
 qrcodegen = "1.8"
 serde_json = "1"
 gpui-kit = { version = "=1.1.0", features = ["syntect"] }
+# A pasted bitmap or TIFF is made the PNG a CLI reads.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "tiff"] }
 tokio = { version = "1", default-features = false, features = ["sync"] }
 
 # `async-io`, as GPUI's own D-Bus: zbus with `tokio` would want a runtime on every thread.

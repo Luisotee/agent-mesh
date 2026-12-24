@@ -2,6 +2,7 @@
 //! the recordings that agents were opened on.
 
 use crate::parts::Tip as _;
+use crate::toast::Toast;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
@@ -54,7 +55,7 @@ fn stop(client: &Client, window: &mut Window, cx: &mut App) {
             0 => "Recording sent. An agent opens on its transcript shortly.".to_owned(),
             n => format!("Recording sent, but {n} of its parts could not be: the transcript has a gap there. {}", ended.error),
         };
-        window.push_notification(words, cx);
+        window.push_notification(if ended.failed == 0 { Toast::said(words) } else { Toast::failed(words) }, cx);
     });
 }
 
@@ -228,7 +229,7 @@ impl View {
         kit::act(call, window, cx, |this, warning, window, cx| {
             this.title.update(cx, |t, cx| t.set_value("", window, cx));
             if let Some(warning) = warning {
-                window.push_notification(warning, cx);
+                window.push_notification(Toast::said(warning), cx);
             }
         });
     }
@@ -262,7 +263,7 @@ impl View {
                 match answer {
                     Ok(()) => {
                         this.title.update(cx, |t, cx| t.set_value("", window, cx));
-                        window.push_notification("File sent. An agent opens on its transcript shortly.", cx);
+                        window.push_notification(Toast::said("File sent. An agent opens on its transcript shortly."), cx);
                     }
                     Err(e) => window.push_notification(kit::failed(&e.message), cx),
                 }
@@ -431,7 +432,7 @@ impl View {
         kit::go(call, window, cx, move |answer, window, cx| {
             let labels = answer.recordings.first().map(|r| speakers_of(&r.transcript)).unwrap_or_default();
             if labels.is_empty() {
-                return window.push_notification("The transcript names no speaker.", cx);
+                return window.push_notification(Toast::said("The transcript names no speaker."), cx);
             }
             let fields = labels.iter().map(|label| Field::line(label.clone(), label.clone(), "").placeholder("Name")).collect();
             let save = move |v: &kit::Values| {

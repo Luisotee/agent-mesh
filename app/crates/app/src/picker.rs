@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use agent_mesh_client::models::{cli_name, effort_label, efforts_of, lead_cli, model_label, route_pick, shown_effort, shown_model};
+use agent_mesh_client::proto::AgentRole;
 use agent_mesh_client::proto::{Agent, CliModels, ListModelChoicesRequest, RouteModelRequest, SetModeRequest, SwitchAgentRequest};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::h_flex;
@@ -112,7 +113,7 @@ impl Shell {
             Target::Agent(id) => ListModelChoicesRequest { agent: id.clone(), ..Default::default() },
             Target::New => ListModelChoicesRequest { role: "lead".to_owned(), ..Default::default() },
             Target::Worker(run) => {
-                let repo = self.state().agents.values().find(|a| a.run_id == *run && a.parent_id.is_empty()).map(|a| a.repo.clone()).unwrap_or_default();
+                let repo = self.state().agents.values().find(|a| a.run_id == *run && a.role() == AgentRole::Root).map(|a| a.repo.clone()).unwrap_or_default();
                 let (mode, pace) = self.state().runs.get(run).map_or_else(Default::default, |r| (r.mode.clone(), r.pace.clone()));
                 route = Some(slot.host.api().route_model(RouteModelRequest { job: "worker".to_owned(), repo: repo.clone(), mode, pace, ..Default::default() }));
                 ListModelChoicesRequest { role: "worker".to_owned(), repo, ..Default::default() }

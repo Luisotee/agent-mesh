@@ -1,9 +1,9 @@
 //! What the background hands the window beyond a host's state: pairing links, views to show, where a click leads.
 
+use crate::toast::Toast;
+use agent_mesh_client::proto::AgentRole;
 use agent_mesh_client::proto::ViewRequest;
-use agent_mesh_client::{PairingLink, TerminalOf};
-use gpui_kit::component::button::Button;
-use gpui_kit::component::notification::Notification;
+use agent_mesh_client::{Notice, PairingLink, TerminalOf};
 use gpui_kit::component::{WindowExt as _, v_flex};
 use gpui_kit::*;
 
@@ -50,7 +50,7 @@ impl Shell {
                     .spawn(cx, async move |cx| {
                         let answer = call.await;
                         let _ = cx.update(|window, cx| match answer {
-                            Ok(_) => window.push_notification("Paired", cx),
+                            Ok(_) => window.push_notification(Toast::said("Paired"), cx),
                             Err(e) => window.push_notification(kit::failed(&e.message), cx),
                         });
                     })
@@ -88,14 +88,43 @@ impl Shell {
         }
         let who = if request.from.is_empty() { "An agent" } else { &request.from };
         let me = cx.weak_entity();
-        let note = Notification::new().title(format!("{who} wants to show you {}", self.describe(&show))).action(move |_, _, cx| {
-            let (me, show) = (me.clone(), show.clone());
-            Button::new("show-view").label("Show").on_click(cx.listener(move |note, _, window, cx| {
-                let _ = me.update(cx, |this, cx| this.show(show.clone(), window, cx));
-                note.dismiss(window, cx);
-            }))
+        let note = Toast::said("").title(format!("{who} wants to show you {}", self.describe(&show))).action("Show", move |window, cx| {
+            let _ = me.update(cx, |this, cx| this.show(show.clone(), window, cx));
         });
         window.push_notification(note, cx);
+    }
+
+    /// Says what a host notifies of while the window is in front; not of the agent already on screen, whose chat and
+    /// terminal show it, which answers false.
+    pub(crate) fn tell(&mut self, tag: &str, notice: &Notice, target: &Target, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let looked_at = matches!(self.nav.page, Page::Operator | Page::Chat) && self.slot().is_some_and(|s| s.host.id() == target.host) && self.chat_agent().is_some_and(|a| a.id == target.agent);
+        if looked_at && !notice.elsewhere {
+            return false;
+        }
+        let (word, needs) = match notice.kind.as_str() {
+            "input" | "question" => ("Answer", true),
+            "plan" => ("Review plan", true),
+            _ => ("Open", false),
+        };
+        let (me, target) = (cx.weak_entity(), target.clone());
+        let note = Toast::said(notice.body.clone()).title(notice.title.clone()).name(tag.to_owned()).needs_user(needs).action(word, move |window, cx| {
+            let _ = me.update(cx, |this, cx| this.follow(&target, window, cx));
+        });
+        window.push_notification(note, cx);
+        true
+    }
+
+    /// Where a notification leads: its agent, or Activity for one about no agent.
+    pub(crate) fn follow(&mut self, target: &Target, window: &mut Window, cx: &mut Context<Self>) {
+        if target.agent.is_empty() {
+            // The Activity of the host that said it.
+            if self.slot().is_none_or(|s| s.host.id() != target.host) {
+                self.nav = Nav { host: Some(target.host.clone()), ..Nav::default() };
+            }
+            self.open_screen(Screen::Activity, window, cx);
+        } else {
+            self.go_to(target, cx);
+        }
     }
 
     fn describe(&self, show: &Show) -> String {
@@ -135,7 +164,7 @@ impl Shell {
 
     fn lead_of(&self, host: &str, run: &str) -> Option<String> {
         let slot = self.hosts.iter().find(|s| s.host.id() == host)?;
-        slot.state.agents.values().find(|a| a.run_id == run && a.parent_id.is_empty()).map(|a| a.id.clone())
+        slot.state.agents.values().find(|a| a.run_id == run && a.role() == AgentRole::Root).map(|a| a.id.clone())
     }
 
     fn agent_name(&self, target: &Target) -> Option<String> {
@@ -148,7 +177,7 @@ impl Shell {
         let Some(slot) = self.hosts.iter().find(|s| s.host.id() == target.host) else { return };
         let Some(agent) = slot.state.agents.get(&target.agent) else { return };
         let (run, id) = (agent.run_id.clone(), agent.id.clone());
-        let lead = agent.parent_id.is_empty();
+        let lead = agent.role() == AgentRole::Root;
         let setup = slot.state.lists.setup.as_ref().is_some_and(|l| l.run.id == run);
         let project = self.entries().iter().find(|e| e.host == target.host && e.leads.iter().any(|l| l.run.id == run)).map(|e| e.key.clone());
         self.nav = Nav {
