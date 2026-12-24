@@ -373,6 +373,16 @@ func (d *Daemon) kindAvailableJob(r store.Reader, kind, tier, top, freeOff, job,
 	return true, ""
 }
 
+// kindAvailableModel is kindAvailableJob for a pick whose model is known (a ranked candidate, no tier): a model free on
+// its plan, a local one included, is outside its CLI's account-wide hold (modelHoldFor), so that hold never passes it
+// over. The pick's own test of the model on each account decides (modelsWithQuota, oneShotQuota).
+func (d *Daemon) kindAvailableModel(r store.Reader, kind, model, top, freeOff, job string) (bool, string) {
+	if d.planFree(kind, model) {
+		return d.installed(kind), ""
+	}
+	return d.kindAvailableJob(r, kind, "", top, freeOff, job, "")
+}
+
 // warmReviewUsage reads the usage of every signed-in account of every installed CLI (each reading is cached for its
 // TTL), so a review pick's reserve test (usableAccount) judges a meter as fresh as a launch would, not one an earlier
 // launch left behind.

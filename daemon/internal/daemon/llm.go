@@ -452,7 +452,7 @@ func (d *Daemon) llmCandidates(ctx context.Context, r store.Reader, c *llmCall) 
 			why = append(why, name+": "+reason)
 			continue
 		}
-		if ok, note := d.kindAvailableJob(r, cand.CLI, "", c.repo, d.freeOffFor(r, cand.CLI, c.repo), c.effortJob, ""); !ok {
+		if ok, note := d.kindAvailableModel(r, cand.CLI, cand.ID, c.repo, d.freeOffFor(r, cand.CLI, c.repo), c.effortJob); !ok {
 			why = append(why, name+": "+note)
 			continue
 		}
