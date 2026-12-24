@@ -29,6 +29,8 @@ pub struct Entry<'a> {
     pub colour: &'a str,
     /// The user keeps it in the rail with nothing running.
     pub shown: bool,
+    /// Another project's lead has workers in it.
+    pub visited: bool,
     /// The super project it is, with its repos as projects of their own, or the one it is a repo of.
     pub group: Option<&'a Group>,
     pub members: Vec<Entry<'a>>,
@@ -49,6 +51,7 @@ impl<'a> Entry<'a> {
             needs: p.needs + dialogs(lists, p.leads.iter()),
             colour: &p.colour,
             shown: p.shown,
+            visited: !p.also.is_empty(),
             group: None,
             members: Vec::new(),
             within: None,
@@ -69,6 +72,7 @@ impl<'a> Entry<'a> {
             needs: g.own.iter().map(|p| p.needs + dialogs(lists, p.leads.iter())).sum(),
             colour: &g.colour,
             shown: g.projects.iter().any(|p| p.shown),
+            visited: false,
             group: Some(g),
             members: Self::members(host, lists, g).collect(),
             within: None,

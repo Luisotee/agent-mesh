@@ -214,7 +214,7 @@ impl Shell {
         let chips = h_flex().flex_none().flex_wrap().gap(px(8.)).children(agents.iter().map(|a| {
             let name = self.state().lists.agents.get(&a.id).map_or_else(|| a.name.clone(), |v| v.short_name.clone());
             let id = a.id.clone();
-            super::pill(SharedString::from(format!("changes-{id}")), &name, None, (a.id == agent.id).then_some(tone), cx)
+            super::pill(SharedString::from(format!("changes-{id}")), &name, None, (a.id == agent.id).then(|| self.repo_of(a).map_or(tone, |r| r.tone)), cx)
                 .accessibility_label(SharedString::from(format!("Changes of {name}{}", if a.id == agent.id { ", picked" } else { "" })))
                 .on_click(cx.listener(move |this, _, _, cx| this.pick_change(id.clone(), None, cx)))
         }));
