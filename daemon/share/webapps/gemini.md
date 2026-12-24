@@ -120,10 +120,13 @@ reason to guess.
    It fills only the one editable prompt box from that file, verifies the box text against the file, and only then
    submits. Beside the prompt file sits its turn record (`turn.json`: the chat it belongs to and whether it was
    already sent, which the script keeps current, writing "sent" with the page's turn count just before it presses
-   Enter). On `status=submitted` (for a follow-up: one more turn than before and an emptied box), send the
-   `SUBMITTED: <url> <chat|Deep Research>` info line at once, then step 5 or 6.
+   Enter). On `status=submitted` (for a follow-up: one more turn than before and an emptied box), send the two-line
+   `SUBMITTED: <url> <chat|Deep Research>` info at once (its second line: `Picker showed: <model> (<level>)`, plus
+   any fallback), then end your turn: the daemon waits, extracts and reports from there (COURIER.md). Only a file
+   tool (image, video, music) is collected by you: then step 5 or 6 and step 7 are yours.
    On `status=already_submitted` that prompt was already sent (the turn record says so, or a new chat already has
-   a turn): submit nothing more and collect that chat's answer (step 5's wait for a Deep Research run, else step 6).
+   a turn): submit nothing more, send that two-line info for the chat it was sent in, and end your turn for the
+   daemon to collect (a file tool: collect it yourself by step 5 or 6).
    On `status=draft_cleared` a long unsent draft of an earlier run was in the box; it was dropped and the page
    reloaded, and nothing was sent: do step 3 again (model, effort, tools), then run the submit script once more.
    On `status=draft_stuck`, `status=wrong_chat` or `status=chat_not_loaded` (a follow-up whose chat is not showing, or whose earlier
@@ -136,8 +139,9 @@ reason to guess.
    and type "Answer the request in the attached file." Except a pull request review (its task names one): paste the whole
    prompt, diff included, as the box's text (through the submit script above), and attach nothing (the #747 review read most of an attached diff's text only, per the lead's report). Never open Gemini's app connections (Google Workspace, Gmail, Drive,
    Maps and the rest) and never write an `@` mention.
-5. **Deep Research.** The prompt was submitted in step 4 with Deep Research already on (step 3). Then wait in this turn, never by ending
-   it (COURIER.md, "Wait in your own turn"), with the wait script in the share folder (`$AGENT_MESH_SHARE/webapps/`):
+5. **Deep Research.** A text Deep Research run is collected by the daemon after step 4's `SUBMITTED:` line, so this
+   step is only for collecting it yourself (a file tool), where you wait in this turn (COURIER.md).
+   The prompt was submitted in step 4 with Deep Research already on (step 3). Then wait in this turn with the wait script in the share folder (`$AGENT_MESH_SHARE/webapps/`):
    `browse execute --file "$AGENT_MESH_SHARE/webapps/gemini-deep-research.js" --tab <tab> --timeoutMs 270000`.
    It waits up to four minutes and returns one line, `phase=<...> minutes=<n> signal=<...>`. It clicks "Start research"
    itself, once, on the plan as the app wrote it (edit nothing unless the task asks). Run it again while the phase is
@@ -152,8 +156,9 @@ reason to guess.
    A relay error ("not an HTTP response", "paired-offline") is not the app failing: `sleep 30`, then run the script again.
    Give the shell call at least five minutes; a call your shell stops sooner is run again. A run takes about 25 to 40
    minutes in all: the plan can take a couple of minutes or twenty and more, the research 20 to 30.
-6. **Chat answer.** The prompt was submitted in step 4. Wait with the chat-wait script in the share folder, in this
-   turn, never by ending it: `browse execute --file "$AGENT_MESH_SHARE/webapps/gemini-chat-wait.js" --tab <tab>
+6. **Chat answer.** A text chat answer is collected by the daemon after step 4's `SUBMITTED:` line, so this step
+   is only for collecting it yourself (a file tool). The prompt was submitted in step 4. Wait with the chat-wait
+   script in the share folder, in this turn: `browse execute --file "$AGENT_MESH_SHARE/webapps/gemini-chat-wait.js" --tab <tab>
    --timeoutMs 270000`, and run it again while its phase is `waiting`. It waits up to four minutes a call and
    25 minutes in all (a slow model's answer can take 3 to 10), and returns `phase=waiting|done|limit|timeout`.
    Done needs our turn on the page — the last user turn holding the prompt file's text — with a finished answer
@@ -184,7 +189,7 @@ reason to guess.
    The task names an out folder for files, in a session that may edit: move the charts there
    (`mkdir -p <out> && mv <that folder>/chart-*.png <out>/`, and `sources-browsed.md` when there is one: name its path in the `done`, never paste it) and point `report.md` at them
    (`sed -i "s#<that folder>#<out>#g" <that folder>/report.md`). Then send the report, its header first:
-   `{ printf 'Gemini app, %s\n%s\n' "<chat answer or Deep Research>" "<COMPLETE or PARTIAL>"; cat <that folder>/report.md; } | mesh send parent --type done --body @-`
+   `{ printf 'Gemini app, %s\n%s\n' "<chat answer or Deep Research>" "<COMPLETE or PARTIAL>"; cat <that folder>/report.md; } | mesh send parent --type done --re <task id from your inbox header> --body @-`
    The header takes the extract's verdict: `COMPLETE` only when the verdict is COMPLETE and the phase was `done`;
    `PARTIAL` when the verdict is PARTIAL or the phase was `stalled` or `timeout`. A PARTIAL `done` says what is missing. Every chart path goes in the `done`, as
    COURIER.md says.
