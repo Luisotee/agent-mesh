@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -105,7 +106,7 @@ private const val MAX_ROWS = 300
 @Composable
 fun TerminalCanvas(
     screen: TermScreen, theme: TerminalColors, modifier: Modifier = Modifier, selection: Selection? = null, onSelection: (Selection?) -> Unit = {}, onTap: () -> Unit = {},
-    /** The terminal is this phone's own (a shell it opened): it is drawn at a size that can be read, and [onViewport] says how many columns and rows fit, for the host to size it by. */
+    /** The terminal is this phone's own (a shell it opened): it is drawn at a size that can be read, and [onViewport] says how many columns and rows fit, for the host to size it by. Any other keeps the host's columns, and [onViewport] says those and how many rows fit when they fill the width. */
     phoneSized: Boolean = false, onViewport: (cols: Int, rows: Int) -> Unit = { _, _ -> },
 ) {
     // The state is the screen's: a new screen (another agent) starts from the fitted size and no pan.
@@ -136,7 +137,13 @@ fun TerminalCanvas(
     // (the keyboard came up, a rotation, a pinch).
     val currentOnViewport by rememberUpdatedState(onViewport)
     LaunchedEffect(phoneSized, viewPx, userSp, dens.density, dens.fontScale) {
-        if (!phoneSized || viewPx.width <= 0 || viewPx.height <= 0) return@LaunchedEffect
+        if (viewPx.width <= 0 || viewPx.height <= 0) return@LaunchedEffect
+        if (!phoneSized) {
+            val pxPerSp = dens.density * dens.fontScale
+            snapshotFlow { screen.version; screen.cols }.distinctUntilChanged().collect { cols ->
+                if (cols > 0) currentOnViewport(cols, (viewPx.height / cellAt(fitWidthSp(viewPx.width.toFloat(), cols, pxPerSp) * pxPerSp).h).toInt().coerceAtMost(MAX_ROWS))
+            }
+        }
         val cell = cellAt((if (userSp > 0f) userSp else PHONE_SP) * dens.density * dens.fontScale)
         currentOnViewport((viewPx.width / cell.w).toInt().coerceIn(MIN_COLS, MAX_COLS), (viewPx.height / cell.h).toInt().coerceIn(MIN_ROWS, MAX_ROWS))
     }

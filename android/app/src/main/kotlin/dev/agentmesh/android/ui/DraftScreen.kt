@@ -306,8 +306,10 @@ private fun RunModeChoice(runtime: HostRuntime, repo: String, mode: String, pace
     Box {
         ComposerChoice("Mode", m.label, { open = true }, Modifier.testTag("draft-mode"), enabled) { ChoiceIcon(paceIcon(p)) }
         Menu(open, { open = false }) {
+            MenuTitle("Mode")
             Mode.entries.forEach { x -> CheckItem(x.label, x == m, "draft-mode-${x.id}") { open = false; onMode(x.id) } }
             HorizontalDivider()
+            MenuTitle("Pace")
             Pace.entries.forEach { x -> CheckItem(x.label, x == p, "draft-pace-${x.id}", paceIcon(x)) { open = false; onPace(x.id) } }
         }
     }

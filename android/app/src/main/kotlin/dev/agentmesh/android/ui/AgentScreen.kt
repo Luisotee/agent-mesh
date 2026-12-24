@@ -68,6 +68,7 @@ import dev.agentmesh.android.derive.ProjectTab
 import dev.agentmesh.android.derive.isLead
 import dev.agentmesh.android.derive.isWorking
 import dev.agentmesh.android.derive.shortName
+import dev.agentmesh.android.derive.shownName
 import dev.agentmesh.android.derive.statusSentence
 import dev.agentmesh.android.derive.workersBusy
 import dev.agentmesh.android.notify.Tab
@@ -184,7 +185,7 @@ private fun Header(agent: Agent?, project: ProjectTab?, run: Run?, screen: Agent
             val busy = workersBusy(agent, screen.row?.agents().orEmpty(), screen.waits)
             AgentAvatar(agent, actOf(agent, screen.waits[agent.id], asks = false, busy = busy > 0), LocalTone.current, 44.dp)
             Column(Modifier.padding(start = 14.dp).weight(1f)) {
-                val title = if (lead && run?.setup == true) "Operator" else if (lead) run?.title.orEmpty().ifEmpty { agent.name } else shortName(agent)
+                val title = shownName(agent, run)
                 Text(title, Modifier.testTag("agent-title"), style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.5.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                     // A worker of another repo than its lead's says which, as its row does.

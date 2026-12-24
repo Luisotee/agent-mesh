@@ -64,6 +64,8 @@ data class ProjectTab(
     val within: String = "",
     /** A folded super project's repos, each as its own tab would be. */
     val inside: List<ProjectTab> = emptyList(),
+    /** What runs in an open super project's repos, for its page to show while it has no lead of its own. */
+    val below: List<TabSection> = emptyList(),
 ) {
     val leads: List<LeadItem> get() = sections.flatMap { it.leads }
     val asks: Int get() = leads.sumOf { it.asks }
@@ -100,7 +102,7 @@ fun agentWords(a: Agent, wait: AgentWait?, asks: Boolean): String = when {
     // Idle: the few words of the desktop's `doing`; its chat's head has the whole sentence.
     a.state == AgentState.AGENT_STATE_IDLE -> when (wait?.kind) {
         AgentWaitKind.AGENT_WAIT_KIND_DIALOG -> "Needs you"
-        AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND -> "Waiting on a job"
+        AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND -> "Waiting on a background job"
         AgentWaitKind.AGENT_WAIT_KIND_DECLARED -> "Waiting"
         AgentWaitKind.AGENT_WAIT_KIND_ANSWER -> if (wait.from == "user") "Waiting on you" else "Waiting for an answer"
         AgentWaitKind.AGENT_WAIT_KIND_REPORTED -> "Finished"
@@ -121,6 +123,9 @@ fun askText(w: Waiting): String {
     }
 }
 
+/** The notices whose words are an agent's own; the others are the host's, about its state, which a row shows already. */
+private val SPOKEN = setOf("question", "plan", "notify", "report", "answered")
+
 private fun leadItem(r: LeadRow, h: HomeHost, asksByRun: Map<String, List<Waiting>>): LeadItem {
     val asks = asksByRun[r.run.id].orEmpty()
     val asking = asks.mapTo(HashSet()) { it.agent.id }
@@ -137,7 +142,7 @@ private fun leadItem(r: LeadRow, h: HomeHost, asksByRun: Map<String, List<Waitin
     val first = asks.firstOrNull()
     val told = if (first != null) null else {
         val ids = (r.agents().map { it.id } + listOfNotNull(leader?.id)).toSet()
-        h.activity.lastOrNull { it.notice.forUser && it.notice.agentId in ids && it.notice.body.isNotBlank() }
+        h.activity.lastOrNull { it.notice.forUser && it.notice.kind in SPOKEN && it.notice.tab != "terminal" && it.notice.agentId in ids && it.notice.body.isNotBlank() }
     }
     val busy = r.workersBusy(waits)
     val line = when {
@@ -212,7 +217,7 @@ fun buildTabs(hosts: List<HomeHost>, pins: Map<String, List<String>>, hidden: Se
         if (r.repos.isEmpty()) return listOf(dress(r))
         val inside = r.repos.map(::dress)
         val own = dress(r).let { if (r.seed.colour.isEmpty()) it.copy(colour = inside.first().colour) else it }
-        return if (folds[r.tab.key] ?: (inside.size > FRAME)) listOf(own.copy(sections = own.sections + inside.flatMap { it.sections }, inside = inside)) else listOf(own) + inside
+        return if (folds[r.tab.key] ?: (inside.size > FRAME)) listOf(own.copy(sections = own.sections + inside.flatMap { it.sections }, inside = inside)) else listOf(if (own.leads.isEmpty()) own.copy(below = inside.flatMap { it.sections }) else own) + inside
     }
     val (quiet, live) = raws.partition { it.quiet }
     val (pinned, rest) = live.partition { it.tab.pinned }

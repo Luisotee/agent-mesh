@@ -66,6 +66,7 @@ import dev.agentmesh.android.derive.keptEffort
 import dev.agentmesh.android.derive.modelName
 import dev.agentmesh.android.derive.pendingText
 import dev.agentmesh.android.derive.rowHint
+import dev.agentmesh.android.derive.shortName
 import dev.agentmesh.android.derive.vendorOfModel
 import dev.agentmesh.gen.agentmesh.v1.Account
 import dev.agentmesh.gen.agentmesh.v1.Agent
@@ -153,7 +154,7 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onOpenAgent: (S
     confirm?.let { (cli, model) ->
         AlertDialog(
             onDismissRequest = { confirm = null },
-            title = { Text("Move ${agent.name} to ${cliName(cli.kind)}") },
+            title = { Text("Move ${shortName(agent)} to ${cliName(cli.kind)}") },
             text = { Text(cli.moveNote) },
             confirmButton = {
                 TextButton(onClick = {

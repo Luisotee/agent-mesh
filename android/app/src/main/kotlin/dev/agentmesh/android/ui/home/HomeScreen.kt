@@ -430,8 +430,10 @@ private fun ProjectPage(tab: ProjectTab, model: HomeModel, a: HomeActions) {
                 WithMenu({ d -> ProjectMenu(tab, model, canAct, a, d) }) { open -> IconButton(onClick = open, Modifier.size(48.dp).testTag("project-more")) { Icon(Lucide.Ellipsis, "More", Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) } }
             }
         }
-        val titled = tab.sections.size > 1
-        tab.sections.forEach { s ->
+        if (tab.sections.all { it.leads.isEmpty() && it.project.shells.isEmpty() && it.also.isEmpty() }) item(key = "none") { Text(if (tab.group.isNotEmpty() && tab.inside.isEmpty()) "No lead works across these projects yet." else "No lead is running here.", Modifier.padding(horizontal = 26.dp, vertical = 14.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        val sections = tab.sections + tab.below
+        val titled = sections.size > 1
+        sections.forEach { s ->
             val p = s.project
             if (titled && (s.leads.isNotEmpty() || p.shells.isNotEmpty() || s.also.any { it.across.isEmpty() })) item(key = "s:${p.key}", contentType = "section") {
                 Text(if (p.repo.endsWith("/groups/${tab.group}")) tab.name else p.name, Modifier.padding(start = 28.dp, top = 14.dp, bottom = 6.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -451,7 +453,6 @@ private fun ProjectPage(tab: ProjectTab, model: HomeModel, a: HomeActions) {
                 if (k in opened) also.forEach { l -> leadBlock(l, "also:${p.key}:", p.repo, tone, canAct, a, waits, opened, ::flip) }
             }
         }
-        if (tab.sections.all { it.leads.isEmpty() && it.project.shells.isEmpty() && it.also.isEmpty() }) item(key = "none") { Text("No lead is running here.", Modifier.padding(horizontal = 26.dp, vertical = 14.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         val earlier = tab.sections.flatMap { it.earlier }
         if (earlier.isNotEmpty()) {
             item(key = "earlier", contentType = "fold") { FoldRow("Earlier (${earlier.size})", "earlier" in opened, { flip("earlier") }, Modifier.padding(horizontal = 12.dp)) }

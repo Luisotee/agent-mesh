@@ -794,7 +794,7 @@ private fun PromptComposer(
         AlertDialog(
             onDismissRequest = { confirming = null },
             title = { Text("End the session?") },
-            text = { Text("${body.trim()} ends ${agent.name}'s CLI (or signs it out). A message to it later brings it back, in a new conversation.", Modifier.testTag("end-session-why")) },
+            text = { Text("${body.trim()} ends ${shortName(agent)}'s CLI (or signs it out). A message to it later brings it back, in a new conversation.", Modifier.testTag("end-session-why")) },
             confirmButton = { TextButton(onClick = { confirming = null; commit(body, confirmingNow) }, Modifier.testTag("end-session-confirm")) { Text("End it") } },
             dismissButton = { TextButton(onClick = { confirming = null }) { Text("Cancel") } },
         )

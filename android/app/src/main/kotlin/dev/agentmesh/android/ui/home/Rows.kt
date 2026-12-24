@@ -314,7 +314,7 @@ fun LeadMenu(l: LeadItem, canAct: Boolean, a: HomeActions, dismiss: () -> Unit) 
         MenuItem("Add an agent", Lucide.Plus, enabled = open, tag = "menu-add-agent") { dismiss(); a.addAgent(r.hostId, r.run.id) }
         MenuItem("Rename…", Lucide.Pencil, tag = "menu-rename-run") { act(AgentAction.RenameRun(r.run.id, r.run.title.ifEmpty { r.title })) }
         if (open && !r.run.setup && lead != null) {
-            if (r.ledBy != null) MenuItem("Give back to ${r.lead?.name ?: "its own lead"}…", Lucide.Users, tag = "menu-give-back") { act(AgentAction.GiveBack(r.run.id, r.title, r.lead?.name ?: "Its own lead")) }
+            if (r.ledBy != null) MenuItem("Give back to ${r.lead?.let(::shortName) ?: "its own lead"}…", Lucide.Users, tag = "menu-give-back") { act(AgentAction.GiveBack(r.run.id, r.title, r.lead?.let(::shortName) ?: "Its own lead")) }
             MenuItem("Hand over to…", Lucide.Users, tag = "menu-hand-over") { act(AgentAction.HandOver(r.run.id, r.title)) }
         }
         MenuItem("Stop the run…", Lucide.CircleStop, enabled = open, tag = "menu-stop-run") { act(AgentAction.StopRun(r.run.id, r.title)) }
@@ -334,9 +334,9 @@ fun AgentMenu(hostId: String, agent: Agent, canAct: Boolean, a: HomeActions, dis
     if (canAct) {
         MenuItem("Terminal", Lucide.SquareTerminal, enabled = live && agent.terminalId.isNotEmpty(), tag = "menu-terminal") { dismiss(); a.openAgent(hostId, agent.id, Tab.Terminal) }
         if (live) {
-            if (agent.adoptedPid == 0) MenuItem("Shut down…", Lucide.Square, tag = "menu-stop-agent") { act(AgentAction.StopAgent(agent.id, agent.name)) }
-            MenuItem("Retire…", Lucide.Moon, tag = "menu-retire-agent") { act(AgentAction.RetireAgent(agent.id, agent.name)) }
-        } else MenuItem("Resume…", Lucide.Play, tag = "menu-resume-agent") { act(AgentAction.ResumeAgent(agent.id, agent.name)) }
+            if (agent.adoptedPid == 0) MenuItem("Shut down…", Lucide.Square, tag = "menu-stop-agent") { act(AgentAction.StopAgent(agent.id, shortName(agent))) }
+            MenuItem("Retire…", Lucide.Moon, tag = "menu-retire-agent") { act(AgentAction.RetireAgent(agent.id, shortName(agent))) }
+        } else MenuItem("Resume…", Lucide.Play, tag = "menu-resume-agent") { act(AgentAction.ResumeAgent(agent.id, shortName(agent))) }
     }
     if (agent.worktree.isNotEmpty()) MenuItem("Copy the worktree path", Lucide.Copy, tag = "menu-copy-worktree") { dismiss(); copyToClipboard(context, agent.worktree, "path") }
 }

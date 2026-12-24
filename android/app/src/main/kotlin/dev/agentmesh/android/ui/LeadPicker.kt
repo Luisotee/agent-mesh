@@ -30,6 +30,7 @@ import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.chat.say
 import dev.agentmesh.android.derive.leadChoices
 import dev.agentmesh.android.derive.repoName
+import dev.agentmesh.android.derive.shortName
 import dev.agentmesh.android.derive.statusSentence
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import kotlinx.coroutines.CancellationException
@@ -84,8 +85,8 @@ internal fun LeadPicker(runtime: HostRuntime, runId: String, title: String, onDo
                     ) {
                         StateIcon(a.state, a.exitCode, a.stateDetail, statusSentence(a, state.agentWaits[a.id], 0))
                         Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                            Text(state.runs[a.runId]?.title.orEmpty().ifEmpty { a.name }, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(listOf(a.name, repoName(a.repo)).filter { it.isNotEmpty() }.joinToString(" in "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(state.runs[a.runId]?.title.orEmpty().ifEmpty { shortName(a) }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(repoName(a.repo), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
