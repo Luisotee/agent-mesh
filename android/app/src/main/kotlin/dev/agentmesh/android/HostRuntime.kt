@@ -118,7 +118,8 @@ class HostRuntime(
 
     // One per snapshot or resume: what is loaded for a connection is loaded for each one, however quickly a drop and a
     // return follow each other (a state flow of "synced" would fold them into "still synced").
-    private val _synced = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    // The replay is for a connection that is there before the first reader is.
+    private val _synced = MutableSharedFlow<Unit>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     private val loader = MessageLoader(scope, { current }, { _state.value }, { f -> _state.update(f) }, ::log, messageRetryMs)
 

@@ -74,6 +74,9 @@ data class ProjectTab(
 
 fun isWorking(a: Agent?): Boolean = a?.state == AgentState.AGENT_STATE_WORKING || a?.state == AgentState.AGENT_STATE_STARTING
 
+/** Folded under "N done": it ended, not by failing, and asks nothing. */
+fun isDone(a: Agent, asks: Boolean): Boolean = ended(a) && !asks && exitKind(a) != ExitKind.Failed
+
 private fun ended(a: Agent) = a.state == AgentState.AGENT_STATE_EXITED || a.state == AgentState.AGENT_STATE_RETIRED
 
 /** What an agent does, in a word or two, for its row. */
@@ -116,7 +119,7 @@ private fun leadItem(r: LeadRow, h: HomeHost, asksByRun: Map<String, List<Waitin
     fun item(a: Agent, depth: Int) = AgentItem(a, depth, agentWords(a, waits[a.id], a.id in asking), a.id in asking, isWorking(a) || worksInBackground(a, waits[a.id]))
     val live = ArrayList<AgentItem>()
     val done = r.ended.mapTo(ArrayList()) { item(it, 0) }
-    fun put(a: Agent, depth: Int) { if (ended(a) && a.id !in asking && exitKind(a) != ExitKind.Failed) done.add(item(a, 0)) else live.add(item(a, depth)) }
+    fun put(a: Agent, depth: Int) { if (isDone(a, a.id in asking)) done.add(item(a, 0)) else live.add(item(a, depth)) }
     fun walk(rows: List<WorkerRow>, depth: Int) { for (w in rows) { put(w.agent, depth); w.helpers.forEach { put(it, depth + 1) }; walk(w.workers, depth + 1) } }
     walk(r.workers, 0)
     r.helpers.forEach { put(it, 0) }
@@ -225,6 +228,6 @@ fun shortWhen(atMs: Long, nowMs: Long, zone: java.time.ZoneId = java.time.ZoneId
     if (atMs <= 0) return ""
     val at = java.time.Instant.ofEpochMilli(atMs).atZone(zone)
     val days = java.time.temporal.ChronoUnit.DAYS.between(at.toLocalDate(), java.time.Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate())
-    val pattern = when { days <= 0 -> "HH:mm"; days == 1L -> return "Yesterday"; days < 7 -> "EEE"; else -> "d MMM" }
+    val pattern = when { days <= 0 -> return java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT, locale).apply { timeZone = java.util.TimeZone.getTimeZone(zone) }.format(java.util.Date(atMs)); days == 1L -> return "Yesterday"; days < 7 -> "EEE"; else -> "d MMM" }
     return at.format(java.time.format.DateTimeFormatter.ofPattern(pattern, locale))
 }

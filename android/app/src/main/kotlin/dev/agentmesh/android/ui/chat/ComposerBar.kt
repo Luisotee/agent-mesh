@@ -78,13 +78,13 @@ fun ComposerBox(modifier: Modifier = Modifier, content: @Composable ColumnScope.
 
 /** A choice in the composer's row (the model, the effort, the pace): its mark and its word, or the mark alone where there is no room. */
 @Composable
-fun ComposerChoice(what: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, showValue: Boolean = true, icon: @Composable () -> Unit) {
+fun ComposerChoice(what: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, showValue: Boolean = true, icon: (@Composable () -> Unit)?) {
     TextButton(
-        onClick, modifier.heightIn(min = 48.dp).semantics { contentDescription = "$what: $value" }, enabled = enabled, contentPadding = PaddingValues(horizontal = 7.dp),
+        onClick, modifier.widthIn(min = 48.dp).heightIn(min = 48.dp).semantics { contentDescription = "$what: $value" }, enabled = enabled, contentPadding = PaddingValues(horizontal = 6.dp),
         colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
     ) {
-        icon()
-        if (showValue) Text(value, Modifier.padding(start = 6.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        icon?.invoke()
+        if (showValue) Text(value, Modifier.padding(start = if (icon != null) 6.dp else 0.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -107,12 +107,12 @@ fun SendButton(stop: Boolean, what: String, onClick: () -> Unit, enabled: Boolea
 
 /** A live agent's effort, changed in its own conversation (one `SwitchAgent`): the levels its model takes. */
 @Composable
-fun EffortChoice(runtime: HostRuntime, agent: Agent, enabled: Boolean, onError: (String) -> Unit, modifier: Modifier = Modifier) {
+fun EffortChoice(runtime: HostRuntime, agent: Agent, enabled: Boolean, mark: Boolean, onError: (String) -> Unit, modifier: Modifier = Modifier) {
     val now = agent.effort.ifEmpty { agent.observedEffort }
     var open by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     Box(modifier) {
-        ComposerChoice("Effort", if (now.isEmpty()) "Default" else effortLabel(now), { open = true }, Modifier.testTag("effort"), enabled) { ChoiceIcon(Lucide.Brain) }
+        ComposerChoice("Effort", if (now.isEmpty()) "Default" else effortLabel(now), { open = true }, Modifier.testTag("effort"), enabled, icon = if (mark) ({ ChoiceIcon(Lucide.Brain) }) else null)
         Menu(open, { open = false }) {
             val clis = rememberModelChoices(runtime, agent = agent.id)
             val efforts = effortsOf(clis?.firstOrNull { it.kind == agent.kind }, agent.model.ifEmpty { agent.observedModel })

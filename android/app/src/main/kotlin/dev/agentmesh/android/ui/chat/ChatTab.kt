@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui.chat
 
+import dev.agentmesh.android.chat.Deed
 import dev.agentmesh.android.ui.Menu
 import android.content.Context
 import android.net.Uri
@@ -831,9 +832,9 @@ private fun PromptComposer(
                     val room = maxWidth / androidx.compose.ui.platform.LocalDensity.current.fontScale
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         val change = agent.adoptedPid == 0
-                        ModelChoice(runtime, agent, change, Modifier.weight(1f, fill = false), onOpenAgent)
-                        if (room >= 130.dp) EffortChoice(runtime, agent, change && connected, onError = { error = it })
-                        if (isLead(agent) && room >= 170.dp) PaceChoice(runtime, agent.runId, runPace, connected, showValue = room >= 262.dp) { error = it }
+                        ModelChoice(runtime, agent, change, Modifier.weight(1f, fill = false), short = room < 300.dp, onOpenAgent)
+                        if (room >= 130.dp) EffortChoice(runtime, agent, change && connected, mark = room >= 236.dp, onError = { error = it })
+                        if (isLead(agent) && room >= 170.dp) PaceChoice(runtime, agent.runId, runPace, connected, showValue = room >= 276.dp) { error = it }
                     }
                 }
                 Box {
@@ -1069,7 +1070,7 @@ private fun ChatStatusLine(runtime: HostRuntime, agentId: String, modifier: Modi
     if (!line.working) return
     if (line.detail.isNotEmpty()) {
         Text(
-            tidyDoorbell(line.detail), modifier.fillMaxWidth().testTag("chat-status"),
+            Deed.saying(tidyDoorbell(line.detail)), modifier.fillMaxWidth().testTag("chat-status"),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     } else {

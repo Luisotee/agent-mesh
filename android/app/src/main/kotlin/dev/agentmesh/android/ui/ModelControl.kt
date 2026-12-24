@@ -75,14 +75,16 @@ import kotlinx.coroutines.launch
 
 /** The composer's model of a live agent: the vendor's mark and the exact model, changed in the [ModelSheet]; what a reopen under way will run on, while it is. */
 @Composable
-fun ModelChoice(runtime: HostRuntime, agent: Agent, canChange: Boolean, modifier: Modifier = Modifier, onOpenAgent: (String) -> Unit) {
+fun ModelChoice(runtime: HostRuntime, agent: Agent, canChange: Boolean, modifier: Modifier = Modifier, /** The family alone ("Opus"): the head of the chat has the exact name. */ short: Boolean = false, onOpenAgent: (String) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     val model = agent.model.ifEmpty { agent.observedModel }
     val pending = pendingText(agent)
-    val name = pending.ifEmpty { if (model.isEmpty()) cliName(agent.kind) else modelLabel(model) }
+    val name = pending.ifEmpty { if (model.isEmpty()) cliName(agent.kind) else modelLabel(model).let { if (short) it.replace(VERSION, "") else it } }
     ComposerChoice("Model", name, { open = true }, modifier.testTag("model-chip"), canChange) { VendorIcon(agent.kind, agent.model, size = 15.dp) }
     if (open) ChangeModelSheet(runtime, agent, onOpenAgent) { open = false }
 }
+
+private val VERSION = Regex("(?<=[A-Za-z])[ -]\\d.*$")
 
 /** The chip of a draft or an approval: the vendor's mark and the model it starts on, the automatic pick named (with its effort and any added account); a tap opens the same sheet. */
 @Composable

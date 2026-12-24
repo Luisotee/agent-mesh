@@ -159,6 +159,9 @@ enum class Deed(val now: String, private val one: String, private val many: Stri
             put(Question, "askuserquestion", "question", "ask_question", "request_user_input")
         }
         fun of(tool: String): Deed = BY_TOOL[tool.lowercase()] ?: Other
+
+        /** What a working agent's detail says: the bare name of a tool as what it does with it, anything else as it is. */
+        fun saying(detail: String): String = if (detail.isEmpty() || detail.any { it.isWhitespace() }) detail else of(detail).now
     }
 }
 

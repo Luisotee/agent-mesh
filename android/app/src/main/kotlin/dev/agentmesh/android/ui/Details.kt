@@ -79,7 +79,7 @@ fun DetailsSheet(
     val runTitle = run?.title.orEmpty().ifEmpty { agent.name }
     val body: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp).testTag("details")) {
-            Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 val busy = workersBusy(agent, state.agents.values, waits)
                 val lead = isLead(agent)
                 AgentAvatar(if (lead) leadIconOf(agent.runId) else roleIcon(agent), LocalTone.current, lead, size = 44.dp, badge = badgeOf(agent, asks = false, busy = busy > 0))

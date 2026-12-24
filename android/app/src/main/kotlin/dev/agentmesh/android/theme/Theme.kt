@@ -154,7 +154,7 @@ object Themes {
                 surfaceVariant = muted, onSurfaceVariant = mutedFg, inverseSurface = foreground, inverseOnSurface = background,
                 error = error, onError = onError, errorContainer = error, onErrorContainer = onError,
                 outline = border, outlineVariant = border,
-                surfaceBright = popover, surfaceDim = surface, surfaceContainerLowest = surface, surfaceContainerLow = surface,
+                surfaceBright = popover, surfaceDim = surface, surfaceContainerLowest = surface, surfaceContainerLow = card,
                 surfaceContainer = card, surfaceContainerHigh = popover, surfaceContainerHighest = muted,
             )
         } else {
@@ -166,7 +166,7 @@ object Themes {
                 surfaceVariant = muted, onSurfaceVariant = mutedFg, inverseSurface = foreground, inverseOnSurface = background,
                 error = error, onError = onError, errorContainer = error, onErrorContainer = onError,
                 outline = border, outlineVariant = border,
-                surfaceBright = popover, surfaceDim = surface, surfaceContainerLowest = surface, surfaceContainerLow = surface,
+                surfaceBright = popover, surfaceDim = surface, surfaceContainerLowest = surface, surfaceContainerLow = card,
                 surfaceContainer = card, surfaceContainerHigh = popover, surfaceContainerHighest = muted,
             )
         }

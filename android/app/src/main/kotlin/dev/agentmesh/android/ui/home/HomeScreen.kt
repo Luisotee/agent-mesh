@@ -222,7 +222,7 @@ private fun ProjectTabs(model: HomeModel, a: HomeActions, selected: Int, onSelec
                     val framed = t.group.isNotEmpty() && t.inside.isEmpty() || t.within.isNotEmpty()
                     val last = framed && tabs.getOrNull(i + 1)?.let { it.hostId == t.hostId && it.within.isNotEmpty() } != true
                     val canAct = model.canAct(t.hostId)
-                    WithMenu({ d -> ProjectMenu(t, model, canAct, a, d) }, Modifier.onPlaced { c -> places[t.key] = c.positionInParent().x.toInt().let { x -> x..x + c.size.width } }) { menu -> TabTile(
+                    WithMenu({ d -> ProjectMenu(t, model, canAct, a, d) }, Modifier.padding(start = if (framed && t.group.isNotEmpty()) 6.dp else 0.dp, end = if (last) 6.dp else 0.dp).onPlaced { c -> places[t.key] = c.positionInParent().x.toInt().let { x -> x..x + c.size.width } }) { menu -> TabTile(
                         t.name, selected == i + 1, projectIcon(t.icon), tile = tone.color, ink = rail.ink, ground = tone.tint, label = if (selected == i + 1) tone.color else MaterialTheme.colorScheme.onSurfaceVariant,
                         asks = t.asks, fresh = t.fresh, working = t.working, up = t.up, host = if (model.many) t.hostName else "",
                         parts = t.inside.map { toneOf(it.colour).color }, open = t.group.isNotEmpty() && t.inside.isEmpty(),
@@ -270,7 +270,7 @@ private fun TabTile(
 ) {
     val words = listOfNotNull(name, host.ifEmpty { null }, if (asks > 0) "$asks waiting for you" else if (fresh) "new for you" else null, if (working) "working" else null, if (!up) "offline" else null).joinToString()
     Box(
-        modifier.then(if (frame != null) Modifier.background(rail.field, frame) else Modifier).clip(TAB).background(if (selected) ground else Color.Transparent)
+        modifier.then(if (frame != null) Modifier.background(rail.soft, frame) else Modifier).clip(TAB).background(if (selected) ground else Color.Transparent)
             .combinedClickable(role = Role.Tab, onLongClickLabel = if (onHold != null) "Group it or change it" else null, onLongClick = onHold, onClick = onClick)
             .semantics { contentDescription = words; this.selected = selected }.testTag("tab-$name"),
         contentAlignment = Alignment.Center,

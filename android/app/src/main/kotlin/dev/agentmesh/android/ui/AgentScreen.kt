@@ -1,5 +1,9 @@
 package dev.agentmesh.android.ui
 
+import dev.agentmesh.gen.agentmesh.v1.AgentWaitKind
+import dev.agentmesh.gen.agentmesh.v1.AgentState
+import dev.agentmesh.android.derive.isDone
+import androidx.compose.foundation.layout.FlowRow
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -58,7 +62,6 @@ import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.chat.Attached
 import dev.agentmesh.android.derive.LeadRow
 import dev.agentmesh.android.derive.agents
-import dev.agentmesh.android.derive.isActive
 import dev.agentmesh.android.derive.isLead
 import dev.agentmesh.android.derive.isWorking
 import dev.agentmesh.android.derive.shortName
@@ -180,12 +183,14 @@ private fun Header(agent: Agent?, run: Run?, screen: AgentScreenState, terminal:
                 badge = badgeOf(agent, asks = false, busy = busy > 0),
             )
             Column(Modifier.padding(start = 14.dp).weight(1f)) {
-                val title = if (lead) run?.title.orEmpty().ifEmpty { agent.name } else shortName(agent)
+                val title = if (lead && run?.setup == true) "Operator" else if (lead) run?.title.orEmpty().ifEmpty { agent.name } else shortName(agent)
                 Text(title, Modifier.testTag("agent-title"), style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.5.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                     ModelMark(agent, Modifier.testTag("agent-model"))
-                    val status = statusSentence(agent, screen.waits[agent.id], busy) + if (agent.hostName.isNotEmpty()) " on ${agent.hostName}" else ""
-                    Text(status, Modifier.weight(1f, fill = false).testTag("agent-status"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // The disc shows that it works or rests; what else there is to say is said in words.
+                    val plain = isWorking(agent) || agent.state == AgentState.AGENT_STATE_IDLE && screen.waits[agent.id]?.let { it.kind == AgentWaitKind.AGENT_WAIT_KIND_USER } != false && busy == 0
+                    val status = listOfNotNull(if (plain) null else statusSentence(agent, screen.waits[agent.id], busy), agent.hostName.ifEmpty { null }?.let { "on $it" }).joinToString(" ")
+                    if (status.isNotEmpty()) Text(status, Modifier.testTag("agent-status"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (agent.atis.isNotEmpty()) ExperimentIcon("Running in a Claude A/B experiment (atis ${agent.atis})", size = 14.dp)
                 }
             }
@@ -203,7 +208,7 @@ private fun AgentSwitch(runtime: HostRuntime, screen: AgentScreenState, agent: A
     val row = screen.row ?: return
     val lead = row.leader
     val all = remember(row) { listOfNotNull(lead) + row.agents().filter { it.id != lead?.id } }
-    val (live, done) = all.partition { it.id == agent.id || it.id == lead?.id || isActive(it, it.id in row.waiting, screen.waits[it.id], false) }
+    val (live, done) = all.partition { it.id == agent.id || it.id == lead?.id || !isDone(it, it.id in row.waiting) }
     if (all.size < 2) return
     val list = rememberLazyListState()
     LaunchedEffect(agent.id) { live.indexOfFirst { it.id == agent.id }.let { if (it > 0) list.scrollToItem(it - 1) } }

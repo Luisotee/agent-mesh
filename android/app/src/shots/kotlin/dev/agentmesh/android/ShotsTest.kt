@@ -241,14 +241,14 @@ class ShotsTest {
     @Test fun whereClone() = one("where-clone") { tap("new-lead"); tap("where-field"); tap("where-github"); await("where-owner") }
     @Test fun draft() = one("draft") { tap("tab-shop-api"); tap("new-lead") }
     @Test fun details() = one("details") { lead(); tap("details-open") }
-    @Test fun worker() = one("worker", "dracula") { lead(); openText("cart"); await("chat-assistant") }
+    @Test fun worker() = one("worker", "dracula") { lead(); openText("Cart"); await("chat-assistant") }
     @Test fun terminal() = one("terminal") { lead(); tap("terminal-toggle") }
     @Test fun settings() = one("settings", "latte") { tap("open-settings") }
     @Test fun activity() = one("activity") { tap("open-activity") }
     @Test fun search() = one("search") { tap("open-search"); compose.onAllNodes(hasTestTag("search-field"))[0].performTextInput("shop") }
     @Test fun leadsMenu() = one("leads-menu") { tap("leads-more") }
     @Test fun projectOptions() = one("project-options") { tap("tab-shop-api"); tap("project-options") }
-    @Test fun model() = one("model") { lead(); tap("agent-model") }
+    @Test fun model() = one("model") { lead(); tap("model-chip") }
     @Test fun many() = one("many", c = app(List(31) { i ->
         if (i == 0) a("lead", "shop-api-lead", working, "r1", "shop-api", role = root) else a("w$i", "shop-api-part-$i", if (i % 4 == 0) idle else working, "r1", "shop-api", if (i % 5 == 0) "w${i - 1}" else "lead")
     })) { tap("tab-shop-api") }
