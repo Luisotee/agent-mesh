@@ -66,8 +66,9 @@ pub struct Picker {
     in_force: Option<(InForce, (String, String))>,
 }
 
-/// A host's run, or a new lead's repo, as of a change of the modes (`HostState::mode_epoch`).
-type InForce = (String, Option<String>, String, u64);
+/// A host's run, or a new lead's repo, with the run's own values, as of a change of the modes (`HostState::mode_epoch`)
+/// and of a resync: a read that failed while the host was away is made again.
+type InForce = (String, Option<String>, String, (String, String), (u64, u64));
 
 const MODES: [(&str, &str, IconName); 3] = [("economy", "Economy", IconName::Leaf), ("balanced", "Balanced", IconName::Scale), ("quality", "Quality", IconName::Gem)];
 const PACES: [(&str, &str, IconName); 4] =
@@ -324,9 +325,15 @@ impl Shell {
 
     /// The mode and pace that a run, or a new lead in `repo`, goes by where it sets none: the project's, else the host's,
     /// as the host says. Read once per change, the last answer shown meanwhile; empty until the first.
-    fn in_force(&mut self, run: Option<&str>, repo: &str, cx: &mut Context<Self>) -> (String, String) {
-        let Some(slot) = self.slot().filter(|_| run.is_some() || !repo.is_empty()) else { return Default::default() };
-        let of: InForce = (slot.host.id().to_owned(), run.map(str::to_owned), repo.to_owned(), self.state().mode_epoch);
+    fn in_force(&mut self, run: Option<&str>, repo: &str, own: (&str, &str), cx: &mut Context<Self>) -> (String, String) {
+        let Some(slot) = self.slot() else { return Default::default() };
+        // A new lead with nowhere to work yet goes by the host's.
+        if run.is_none() && repo.is_empty() {
+            let host = |key| self.state().setting(key).and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_default();
+            return (host("mode"), host("pace"));
+        }
+        let state = self.state();
+        let of: InForce = (slot.host.id().to_owned(), run.map(str::to_owned), repo.to_owned(), (own.0.to_owned(), own.1.to_owned()), (state.mode_epoch, state.snapshots));
         let same = |k: &InForce| (&k.0, &k.1, &k.2) == (&of.0, &of.1, &of.2);
         let last = self.picker.in_force.as_ref().filter(|(k, _)| same(k)).map(|(_, v)| v.clone()).unwrap_or_default();
         if self.picker.in_force.as_ref().is_none_or(|(k, _)| *k != of) {
@@ -356,7 +363,7 @@ impl Shell {
             None => (self.picker.draft.mode.clone(), self.picker.draft.pace.clone()),
         };
         if mode.is_empty() || pace.is_empty() {
-            let (all_mode, all_pace) = self.in_force(run.as_deref(), repo, cx);
+            let (all_mode, all_pace) = self.in_force(run.as_deref(), repo, (&mode, &pace), cx);
             if mode.is_empty() {
                 mode = all_mode;
             }

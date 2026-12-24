@@ -4,9 +4,9 @@
 use crate::parts::Tip as _;
 use std::sync::Arc;
 
-use agent_mesh_client::lists::{Ask, WaitingItem};
+use agent_mesh_client::lists::{Ask, Stage, WaitingItem};
 use agent_mesh_client::prompts::Form;
-use agent_mesh_client::proto::{Agent, AgentWaitKind, DecidePermissionRequest, ElicitationField, ElicitationRequest, PendingPermission, PermissionKind, PromptQuestion};
+use agent_mesh_client::proto::{Agent, AgentState, AgentWaitKind, DecidePermissionRequest, ElicitationField, ElicitationRequest, PendingPermission, PermissionKind, PromptQuestion};
 use agent_mesh_client::state::millis;
 use agent_mesh_client::{Call, is_web_link};
 use gpui_kit::assets::IconName;
@@ -436,7 +436,8 @@ impl Shell {
                     .into_any_element(),
             );
         }
-        if status.badge != Badge::Idle || lead {
+        let quiet = agent.state() == AgentState::Unknown && view.stage != Some(Stage::NeedsYou);
+        if !quiet && (status.badge != Badge::Idle || lead) {
             return None;
         }
         Some(
@@ -452,7 +453,7 @@ impl Shell {
                 .border_dashed()
                 .border_color(rail.line)
                 .child(parts::icon(IconName::Moon, 16.).text_color(rail.pause))
-                .child(div().flex_1().text_color(rail.muted).child("Idle"))
+                .child(div().flex_1().text_color(rail.muted).child(if quiet { "Quiet" } else { "Idle" }))
                 .into_any_element(),
         )
     }

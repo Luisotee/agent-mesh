@@ -252,7 +252,7 @@ impl Shell {
         });
         let pr =
             self.state().pull_requests.get(&agent.id).and_then(|p| p.pull_requests.iter().find(|p| p.state == "open").or_else(|| p.pull_requests.first())).filter(|p| is_web_link(&p.url)).cloned();
-        let editor = self.slot().is_some_and(|s| s.host.can_open_editor());
+        let editor = self.slot().is_some_and(|s| s.host.can_open_editor(&agent));
         let (of, path) = (agent.clone(), file.path.clone());
         // The file itself, unless it is gone: then its worktree.
         let at = if file.status == "deleted" { String::new() } else { file.path.clone() };

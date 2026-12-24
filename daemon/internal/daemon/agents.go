@@ -264,7 +264,7 @@ func newRuntime(cfg AgentConfig) (*runtime, error) {
 	}
 	return &runtime{cfg: cfg, adapters: reg, sys: resolveSystemOps(cfg.Sys), lastOutput: map[string]time.Time{}, firstOutput: map[string]time.Time{},
 		tickets: map[string]ticket{}, delivering: map[string]*sync.Mutex{}, launching: map[string]bool{}, introduced: map[string]bool{},
-		rings: map[string]*ring{}, noticed: map[string]map[string]noticeMark{}, held: map[string]*held{}, givenUp: map[string]givenUpInfo{}, relaunched: map[string]int{}, nativeOff: map[string]time.Time{}, boxless: map[string]boxlessScreen{}, deliverQueued: map[string]bool{}, stuckNoticed: map[string]time.Time{}, promptHeld: map[string]string{}, promptTyped: map[string]time.Time{}, lastEsc: map[string]time.Time{}, toldQuiet: map[string]bool{}}, nil
+		rings: map[string]*ring{}, noticed: map[string]map[string]noticeMark{}, held: map[string]*held{}, givenUp: map[string]givenUpInfo{}, relaunched: map[string]int{}, nativeOff: map[string]time.Time{}, boxless: map[string]boxlessScreen{}, deliverQueued: map[string]bool{}, stuckNoticed: map[string]time.Time{}, promptHeld: map[string]string{}, promptTyped: map[string]time.Time{}, lastEsc: map[string]time.Time{}}, nil
 }
 
 // view is an agent as shown: a working agent long silent reads as unknown.
@@ -297,13 +297,18 @@ func (d *Daemon) view(a *v1.Agent) *v1.Agent {
 // prompt that waits stays one. It reads nothing of its own, and does nothing while no agent works; only the accountability
 // pass calls it.
 func (d *Daemon) tellQuiet(ctx context.Context, agents []*v1.Agent) {
+	// What the clients were told before a restart is gone: the first pass tells every working agent as it is.
+	first := d.rt.toldQuiet == nil
+	if first {
+		d.rt.toldQuiet = map[string]bool{}
+	}
 	for _, a := range agents {
 		if a.State != v1.AgentState_AGENT_STATE_WORKING || a.RemoteId != "" {
 			delete(d.rt.toldQuiet, a.Id) // its own change was told
 			continue
 		}
 		quiet := d.view(a).State == v1.AgentState_AGENT_STATE_UNKNOWN
-		if quiet == d.rt.toldQuiet[a.Id] {
+		if !first && quiet == d.rt.toldQuiet[a.Id] {
 			continue
 		}
 		if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {

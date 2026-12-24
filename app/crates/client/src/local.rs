@@ -238,13 +238,21 @@ pub(crate) async fn find_distro(host: WeakHost, mut state: watch::Receiver<Arc<H
         return;
     }
     let Some(pin) = parse_pin(&fingerprint) else { return };
-    let Ok(running) = run("wsl.exe", &["-l", "-q", "--running"], "", Duration::from_secs(15)).await else { return };
-    for distro in distros(&running.out) {
-        if parse_pin(&probe(&distro).await.fingerprint) == Some(pin) {
-            if let Some(host) = host.upgrade() {
-                host.update(move |s| s.distro = Some(distro));
-            }
+    // WSL can be slow to answer just after a logon: asked again a few times.
+    for wait in [0, 30, 120] {
+        sleep(Duration::from_secs(wait)).await;
+        if host.upgrade().is_none() {
             return;
+        }
+        // Where there is no `wsl.exe` to run, there is nothing to ask again.
+        let Ok(running) = run("wsl.exe", &["-l", "-q", "--running"], "", Duration::from_secs(15)).await else { if cfg!(windows) { continue } else { return } };
+        for distro in distros(&running.out) {
+            if parse_pin(&probe(&distro).await.fingerprint) == Some(pin) {
+                if let Some(host) = host.upgrade() {
+                    host.update(move |s| s.distro = Some(distro));
+                }
+                return;
+            }
         }
     }
 }
@@ -252,7 +260,9 @@ pub(crate) async fn find_distro(host: WeakHost, mut state: watch::Receiver<Arc<H
 /// Opens `$2` of the worktree `$1` with the program and arguments that follow, resolved through symlinks and held to the
 /// worktree as the daemon's `OpenInEditor` holds it. Every value arrives as an argument of its own.
 const EDIT: &str = r#"
-PATH="$HOME/.local/bin:$PATH"
+# The PATH of the user's own login shell, as the daemon resolves it.
+p=$("${SHELL:-/bin/sh}" -lc 'printf "\n@@P%s\n" "$(printenv PATH)"' </dev/null 2>/dev/null | sed -n 's/^@@P//p' | tail -n 1)
+PATH="${p:+$p:}$HOME/.local/bin:$PATH"
 root=$(readlink -f -- "$1") && [ -d "$root" ] || { echo "@@MESH err=its worktree isn't on disk (archived?)"; exit; }
 file=$(readlink -f -- "$2") && [ -e "$file" ] || { echo "@@MESH err=that file isn't there"; exit; }
 case "$file/" in "$root"/*) ;; *) echo "@@MESH err=that file is outside the agent's worktree"; exit ;; esac
@@ -309,9 +319,12 @@ async fn open_in_distro(distro: &str, worktree: &str, path: &str, editor: &str) 
 }
 
 impl Host {
-    /// Whether "Open in editor" can work: the daemon opens it for its own computer's device alone, and in a WSL distro of
-    /// this PC the app opens it itself.
-    pub fn can_open_editor(&self) -> bool {
+    /// Whether "Open in editor" can work for an agent: the daemon opens it for its own computer's device alone, and in a
+    /// WSL distro of this PC the app opens it itself. A peer's checkout is never opened, as the daemon has it.
+    pub fn can_open_editor(&self, agent: &Agent) -> bool {
+        if agent.worktree.is_empty() || agent.peer {
+            return false;
+        }
         let state = self.state();
         let own = || state.daemon.as_ref().and_then(|d| d.actor.as_ref()).is_some_and(|a| a.id == "device-local");
         state.distro.is_some() || self.info().here && own()
@@ -320,13 +333,16 @@ impl Host {
     /// Opens a path of an agent's worktree (empty: the worktree) in the user's editor.
     pub fn open_in_editor(&self, agent: &Agent, path: String) -> Call<()> {
         let api = self.api().clone();
-        let (distro, id, worktree) = (self.state().distro.clone(), agent.id.clone(), agent.worktree.clone());
+        let (distro, id, worktree, peer) = (self.state().distro.clone(), agent.id.clone(), agent.worktree.clone(), agent.peer);
         Call::spawn(self.runtime(), async move {
             let Some(distro) = distro else {
                 return api.open_in_editor(OpenInEditorRequest { agent: id, path, ..Default::default() }).await.map(|_| ());
             };
+            if peer {
+                return Err(Error::refused("a peer's checkout is not opened"));
+            }
             let settings = api.list_settings(ListSettingsRequest { prefix: "editor.command".to_owned() }).await?.settings;
-            let editor = settings.iter().find_map(|s| crate::json::from_value(s.value.as_ref()?).as_str().map(str::to_owned)).unwrap_or_default();
+            let editor = settings.iter().filter(|s| s.key == "editor.command").find_map(|s| crate::json::from_value(s.value.as_ref()?).as_str().map(str::to_owned)).unwrap_or_default();
             open_in_distro(&distro, &worktree, &path, &editor).await
         })
     }

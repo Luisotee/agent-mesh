@@ -149,11 +149,11 @@ fun holdsOnItsOwn(w: AgentWait?): Boolean =
 fun workersBusy(lead: Agent, agents: Collection<Agent>, waits: Map<String, AgentWait>): Int {
     if (lead.role != AgentRole.AGENT_ROLE_ROOT || lead.plain || lead.state != AgentState.AGENT_STATE_IDLE) return 0
     return agents.count { a ->
+        // A quiet one is still waited on; a mirror also reads as unknown when its host can't be reached, so none counts.
+        val quiet = a.state == AgentState.AGENT_STATE_UNKNOWN && a.needsInput == 0 && a.remoteId.isEmpty()
         // The agents of another run it leads have it as their parent.
         a.id != lead.id && (a.runId == lead.runId || a.parentId == lead.id) &&
-            // A quiet one is still waited on.
-            (a.state == AgentState.AGENT_STATE_WORKING || a.state == AgentState.AGENT_STATE_UNKNOWN || a.state == AgentState.AGENT_STATE_STARTING ||
-                (a.state == AgentState.AGENT_STATE_IDLE && holdsOnItsOwn(waits[a.id])))
+            (a.state == AgentState.AGENT_STATE_WORKING || quiet || a.state == AgentState.AGENT_STATE_STARTING || (a.state == AgentState.AGENT_STATE_IDLE && holdsOnItsOwn(waits[a.id])))
     }
 }
 

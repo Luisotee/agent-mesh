@@ -204,12 +204,21 @@ func countNew(worktree string, files []*v1.ChangedFile) {
 	slices.SortFunc(files, func(a, b *v1.ChangedFile) int { return strings.Compare(a.Path, b.Path) })
 	left := int64(newFilesRead)
 	for _, f := range files {
+		if left <= 0 {
+			return
+		}
 		most := min(left, newFileCounted)
-		_, body, err := readNew(root, f.Path, most+1)
-		if err != nil || int64(len(body)) > most || bytes.IndexByte(body[:min(len(body), binaryLook)], 0) >= 0 {
-			continue
+		// A binary file is known by its head: the rest of it is not read.
+		head := min(most+1, binaryLook)
+		_, body, err := readNew(root, f.Path, head)
+		binary := bytes.IndexByte(body, 0) >= 0
+		if err == nil && !binary && int64(len(body)) == head && head <= most {
+			_, body, err = readNew(root, f.Path, most+1)
 		}
 		left -= int64(len(body))
+		if err != nil || binary || int64(len(body)) > most {
+			continue
+		}
 		lines := bytes.Count(body, []byte("\n"))
 		if len(body) > 0 && body[len(body)-1] != '\n' {
 			lines++

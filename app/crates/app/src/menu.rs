@@ -24,7 +24,7 @@ impl Shell {
         let me = cx.weak_entity();
         let target = Target { run: agent.run_id.clone(), agent: agent.id.clone(), lead };
         let language = agent.language.clone();
-        let editor = !agent.worktree.is_empty() && self.slot().is_some_and(|s| s.host.can_open_editor());
+        let editor = self.slot().is_some_and(|s| s.host.can_open_editor(agent));
         let split = self.nav.split;
         let adopted = agent.adopted_pid != 0;
         parts::plain("more", 10., Some(rail.soft), cx)

@@ -41,7 +41,7 @@ impl View {
     }
 
     fn actions(&self, agent: &Agent, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let editor = self.ctx.host.as_ref().is_some_and(|h| h.can_open_editor());
+        let editor = self.ctx.host.as_ref().is_some_and(|h| h.can_open_editor(agent));
         let (shell, run, id) = (self.ctx.shell.clone(), agent.run_id.clone(), agent.id.clone());
         let lead = agent.role() == AgentRole::Root;
         let back = kit::button("agent-chat", "Chat", Some(IconName::ArrowLeft), cx)
@@ -53,7 +53,7 @@ impl View {
             })
             .into_any_element();
         let mut actions = Vec::new();
-        if editor && !agent.worktree.is_empty() {
+        if editor {
             let of = agent.clone();
             actions.push(
                 kit::button("agent-editor", "Open in editor", Some(IconName::SquarePen), cx)

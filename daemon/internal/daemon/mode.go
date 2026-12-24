@@ -551,12 +551,16 @@ func (d *Daemon) snapshotEffectiveModes(r store.Reader) (map[string]runAxes, err
 }
 
 // keepOpenRun holds an open run to what it had when a repo's own value changes: that value is what new runs start with,
-// so the old one becomes the run's own.
+// so the old one becomes the run's own. A change of the run's own value, to one or back to inheriting, is the user's word
+// about this run and stands.
 func (d *Daemon) keepOpenRun(tx *store.Tx, run *v1.Run, old runAxes) error {
 	mode, modeSource := d.modeFor(tx.Reader, run.Id, "")
 	pace, paceSource := d.paceFor(tx.Reader, run.Id, "")
-	keepMode := mode != old.mode && (fromProject(old.modeSource) || fromProject(modeSource))
-	keepPace := pace != old.pace && (fromProject(old.paceSource) || fromProject(paceSource))
+	moved := func(value, was, source, wasSource string) bool {
+		return value != was && source != "run" && wasSource != "run" && (fromProject(source) || fromProject(wasSource))
+	}
+	keepMode := moved(mode, old.mode, modeSource, old.modeSource)
+	keepPace := moved(pace, old.pace, paceSource, old.paceSource)
 	if !keepMode && !keepPace {
 		return nil
 	}

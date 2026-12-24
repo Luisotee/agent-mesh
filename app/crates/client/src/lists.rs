@@ -586,9 +586,7 @@ fn views(s: &HostState, lists: &Lists) -> BTreeMap<String, Arc<AgentView>> {
         if is_helper(a) && is_alive(a) && a.state() != AgentState::Idle {
             helpers.entry(a.parent_id.as_str()).or_default().push(a);
         }
-        // A quiet one is still waited on.
-        let works =
-            matches!(a.state(), AgentState::Working | AgentState::Starting | AgentState::Unknown) || (a.state() == AgentState::Idle && holds_on_its_own(s.agent_waits.get(&a.id).map(|w| &**w)));
+        let works = matches!(a.state(), AgentState::Working | AgentState::Starting) || is_quiet(a) || (a.state() == AgentState::Idle && holds_on_its_own(s.agent_waits.get(&a.id).map(|w| &**w)));
         if works {
             // The agents of another run it leads have the lead as their parent.
             busy.entry(a.run_id.as_str()).or_default().insert(&a.id);
@@ -653,6 +651,12 @@ fn report_of<'a>(s: &'a HostState, a: &Agent) -> Option<&'a Message> {
     None
 }
 
+/// A turn nothing was heard from for a while, and still waited on. A mirror also reads as unknown when its host can't be
+/// reached, whatever it was doing, so none counts.
+fn is_quiet(a: &Agent) -> bool {
+    a.state() == AgentState::Unknown && a.needs_input == 0 && a.remote_id.is_empty()
+}
+
 fn stage_of(a: &Agent, f: &Facts<'_>) -> Option<Stage> {
     let state = a.state();
     // A dialog only the terminal answers is the user's too.
@@ -664,7 +668,7 @@ fn stage_of(a: &Agent, f: &Facts<'_>) -> Option<Stage> {
     if state == AgentState::Error || report == Some(MessageType::Failed) {
         return Some(Stage::Failed);
     }
-    if report == Some(MessageType::Done) && !matches!(state, AgentState::Working | AgentState::Starting) {
+    if report == Some(MessageType::Done) && !matches!(state, AgentState::Working | AgentState::Starting) && !is_quiet(a) {
         return Some(Stage::Done);
     }
     if !f.helpers.is_empty() {
