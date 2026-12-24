@@ -377,7 +377,8 @@ struct Tree<'a> {
 
 impl<'a> Tree<'a> {
     /// The workers and helpers among `agents` and what they started. An archived agent is left out and what it started
-    /// takes its place; an ended one waits in `ended`, unless it failed or something in it waits on the user.
+    /// takes its place; so is one whose process has ended, however it ended, which waits in `ended`, unless it waits on the
+    /// user or is on its way back.
     fn split(&mut self, agents: Vec<&'a Arc<Agent>>) -> (Vec<Arc<Agent>>, Vec<Worker>) {
         let (mut helpers, mut workers) = (Vec::new(), Vec::new());
         for a in agents {
@@ -388,7 +389,7 @@ impl<'a> Tree<'a> {
             let children = self.children.remove(a.id.as_str()).unwrap_or_default();
             let (under_helpers, under_workers) = self.split(children);
             let wanted = self.waiting.contains(a.id.as_str());
-            let shown = !a.archived && (is_alive(a) || wanted || (a.state() == AgentState::Exited && exit_of(a) == Exit::Failed));
+            let shown = !a.archived && (is_alive(a) || wanted || a.pending_reopen.is_some());
             if !shown {
                 if !a.archived && a.state() == AgentState::Exited {
                     self.ended.push(a.clone());
@@ -740,7 +741,8 @@ fn bucket(a: &Agent, waits: bool, prs: &[crate::proto::PullRequest], goes_on: Op
     }
     match a.state() {
         AgentState::Error | AgentState::Limited => return Bucket::Failed,
-        AgentState::Exited if exit_of(a) == Exit::Failed => return Bucket::Failed,
+        // A lead is never folded away; a worker or helper that ended is history, and its lead is told how.
+        AgentState::Exited if a.role() == AgentRole::Root && exit_of(a) == Exit::Failed => return Bucket::Failed,
         // A worker at a tool prompt its lead answers is working, not the user's.
         AgentState::Working | AgentState::NeedsInput | AgentState::Starting | AgentState::Unknown => return Bucket::Working,
         _ => {}

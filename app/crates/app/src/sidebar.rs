@@ -3,7 +3,7 @@
 use crate::defaults;
 use crate::parts::Tip as _;
 use agent_mesh_client::lists::{Bucket, Exit, Stage, exit_of};
-use agent_mesh_client::proto::{AgentState, PermissionKind, RunStatus};
+use agent_mesh_client::proto::{AgentState, PermissionKind};
 use agent_mesh_client::words::{doing, last_word};
 use agent_mesh_client::words::{short_time, wait_until};
 use std::sync::Arc;
@@ -275,9 +275,9 @@ impl Shell {
 
         let mut done: Vec<Arc<Agent>> = Vec::new();
         let mut kids = self.tree_nodes(&run, &lead.workers, &lead.helpers, 1, tone, &mut done, cx);
-        // The ones the lists keep out of the tree: finished, or stopped before they reported.
+        // The ones the lists keep out of the tree: finished, or ended in any way. The one open in the chat keeps a row.
         for a in lead.finished.iter().chain(lead.folded.values().flatten()).filter(|a| !self.deleting.contains(&a.id)) {
-            if self.nav.agent.as_deref() == Some(&a.id) || self.stopped_unreported(lead, a) {
+            if self.nav.agent.as_deref() == Some(&a.id) {
                 kids.push(self.over_node(&run, a, WORKER_ICON, tone, cx));
             } else {
                 done.push(a.clone());
@@ -359,17 +359,6 @@ impl Shell {
                 Bucket::Idle => v.stage == Some(Stage::Done),
                 _ => false,
             })
-    }
-
-    /// Stopped with no `done` of it: not finished, so it keeps a row until it is retired or deleted.
-    pub(crate) fn stopped_unreported(&self, lead: &Lead, a: &Agent) -> bool {
-        lead.run.status() != RunStatus::Closed
-            && !a.archived
-            && a.state() == AgentState::Exited
-            && exit_of(a) == Exit::Stopped
-            && !self.state().pull_requests.get(&a.id).is_some_and(|p| p.pull_requests.iter().any(|pr| pr.state == "merged"))
-            && self.state().messages.contains_key(&lead.run.id)
-            && self.state().lists.agents.get(&a.id).is_some_and(|v| v.stage != Some(Stage::Done))
     }
 
     fn worker_node(&self, run: &str, agent: &Arc<Agent>, depth: usize, tone: Tone, kids: Vec<Node>, cx: &mut Context<Self>) -> Node {

@@ -135,7 +135,17 @@ impl Shell {
         let done = (!over.is_empty()).then(|| {
             let words = format!("{} done", over.len());
             let fold = self.fold("tasks-done", words, cx);
-            let rows = self.folded("tasks-done", &over, |t, cx| old_row(format!("task-{}", t.agent_id), &t.title, if t.pr > 0 { format!("#{}", t.pr) } else { String::new() }, cx), cx);
+            let rows = self.folded(
+                "tasks-done",
+                &over,
+                |t, cx| {
+                    let pr = if t.pr > 0 { format!("#{}", t.pr) } else { String::new() };
+                    // One that did not end well says so.
+                    let at = if matches!(t.word.as_str(), "Failed" | "Stopped" | "At a limit") { [pr, t.word.clone()].join(" ").trim_start().to_owned() } else { pr };
+                    old_row(format!("task-{}", t.agent_id), &t.title, at, cx)
+                },
+                cx,
+            );
             v_flex().gap(px(2.)).child(fold).children(rows)
         });
         v_flex()

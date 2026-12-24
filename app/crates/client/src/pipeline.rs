@@ -2,7 +2,7 @@
 //! (`desktop/src/pipeline.ts`): for each worker that changes code, where it is on the road to a merged pull request, in
 //! five steps, and what it does there. A smooth percentage would be invented; the steps are not.
 
-use crate::lists::held_for_lead;
+use crate::lists::{Stage, held_for_lead, is_alive};
 use crate::proto::{AgentRole, AgentStage, AgentState, OverviewAgent, PendingPermission, PullRequest, RunOverview};
 use crate::state::HostState;
 use crate::words::{self, short_name_of};
@@ -198,6 +198,13 @@ pub fn tasks(o: &RunOverview, s: &HostState, repo: &str) -> Vec<Task> {
             Some(_) => task(&OverviewAgent { stage: AgentStage::NeedsYou as i32, ..a.clone() }, said.as_deref(), repo),
             None => task(a, said.as_deref(), repo),
         };
+        // One whose process has ended is history, whatever way it ended, unless it waits on the user.
+        if let Some(agent) = s.agents.get(&a.agent_id).filter(|g| !is_alive(g) && g.pending_reopen.is_none() && !t.needs) {
+            let view = s.lists.agents.get(&agent.id);
+            let failed = view.is_some_and(|v| v.stage == Some(Stage::Failed));
+            let (word, _) = words::last_word(agent, s.pull_requests.get(&agent.id).map(|p| &**p), failed, view.is_some_and(|v| v.cut_short));
+            (t.word, t.over, t.failed, t.rank) = (word.into(), true, false, 4);
+        }
         if t.needs {
             let ask = o.needs_you.iter().find(|w| w.for_user && w.agent_id == a.agent_id);
             let text = ask.map(|w| line(&[w.message.as_ref().map_or("", |m| &m.body), &w.detail])).filter(|t| !t.is_empty()).or_else(|| prompt.map(asks));

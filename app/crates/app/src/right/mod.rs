@@ -9,7 +9,8 @@ mod terminal;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use agent_mesh_client::proto::{Agent, AgentRole, AgentState, GetAgentChangesResponse};
+use agent_mesh_client::lists::is_alive;
+use agent_mesh_client::proto::{Agent, AgentRole, GetAgentChangesResponse};
 use agent_mesh_client::run::RunPage;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{h_flex, v_flex};
@@ -190,7 +191,7 @@ impl Shell {
         }
     }
 
-    /// The run's agents under its lead, each after the one that started it, finished ones left out.
+    /// The run's agents under its lead, each after the one that started it, finished and ended ones left out.
     pub(crate) fn run_agents(&self) -> Vec<Arc<Agent>> {
         let Some(lead) = self.open_lead() else { return Vec::new() };
         let state = self.state();
@@ -210,7 +211,8 @@ impl Shell {
             kids.sort_by_key(|a| std::cmp::Reverse(a.created_at.as_ref().map(|t| (t.seconds, t.nanos))));
             next.extend(kids.into_iter().map(|a| a.id.clone()));
         }
-        out.retain(|a| !self.deleting.contains(&a.id) && a.state() != AgentState::Retired && !self.is_done(a) && (a.state() != AgentState::Exited || self.stopped_unreported(lead, a)));
+        let waiting = state.lists.waiting_agents();
+        out.retain(|a| !self.deleting.contains(&a.id) && !self.is_done(a) && (is_alive(a) || a.pending_reopen.is_some() || waiting.contains(a.id.as_str())));
         out
     }
 
