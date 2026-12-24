@@ -11,6 +11,7 @@
 
 Unicode true
 SetCompressor /SOLID lzma
+AllowSkipFiles off ; an app with a file missing is never put in place of a whole one
 RequestExecutionLevel user
 Name "agent-mesh"
 OutFile "${OUT}"
@@ -41,6 +42,7 @@ VIAddVersionKey "LegalCopyright" "Apache-2.0"
 Var OldFolder  ; where the Electron app is, or empty
 Var NextFolder ; where a preview is, or empty
 Var New        ; the new files, beside the folder they go to
+Var Before     ; where this app was, or empty
 
 !define MUI_ICON "icon.ico"
 !define MUI_UNICON "icon.ico"
@@ -72,14 +74,23 @@ Var New        ; the new files, beside the folder they go to
   ${Loop}
 !macroend
 
-; Puts one of the new files or folders in its place.
+; Puts one of the new files or folders in its place. A virus scanner may hold a new file for some seconds. The message is shown in
+; a silent run too: there is no app until the setup is run again.
 !macro Place NAME
-  ClearErrors
-  Rename "$New\${NAME}" "$INSTDIR\${NAME}"
-  ${If} ${Errors}
-    MessageBox MB_ICONSTOP|MB_OK "${NAME} could not be put into $INSTDIR. Run this setup again." /SD IDOK
-    Abort "${NAME} could not be put into $INSTDIR."
-  ${EndIf}
+  StrCpy $0 0
+  ${Do}
+    ClearErrors
+    Rename "$New\${NAME}" "$INSTDIR\${NAME}"
+    ${IfNot} ${Errors}
+      ${ExitDo}
+    ${EndIf}
+    ${If} $0 >= 60
+      MessageBox MB_ICONSTOP|MB_OK "agent-mesh is not installed yet: ${NAME} could not be put into $INSTDIR. Run this setup again."
+      Abort "${NAME} could not be put into $INSTDIR."
+    ${EndIf}
+    IntOp $0 $0 + 1
+    Sleep 500
+  ${Loop}
 !macroend
 
 Function .onInit
@@ -88,7 +99,7 @@ Function .onInit
   ReadRegStr $0 HKLM "${OLD_UNINSTALL}" "UninstallString"
   SetRegView lastused
   ${If} $0 != ""
-    MessageBox MB_ICONSTOP|MB_OK "An older agent-mesh is installed for all users of this computer. Uninstall it in Windows' settings, then run this setup again. Your hosts and data are kept." /SD IDOK
+    MessageBox MB_ICONSTOP|MB_OK "An older agent-mesh is installed for all users of this computer. Uninstall it in Windows' settings, then run this setup again. Your hosts and data are kept." ; shown in a silent run too: the older app's updater would go on trying
     SetErrorLevel 2
     Quit
   ${EndIf}
@@ -108,6 +119,21 @@ Function .onInit
 FunctionEnd
 
 Section
+  ; What the setup replaces and the uninstaller removes includes a folder named daemon, so a folder with files of the user's own is
+  ; not used: the app goes into one of its name in there. Folder is noted before anything is put there, so it says which is ours.
+  ReadRegStr $Before HKCU "${KEY}" "Folder"
+  ${Do}
+    ${If} $INSTDIR == $OldFolder
+    ${OrIf} $INSTDIR == $Before
+      ${ExitDo}
+    ${EndIf}
+    ${DirState} "$INSTDIR" $0
+    ${If} $0 != 1 ; 1: there is something in it
+      ${ExitDo}
+    ${EndIf}
+    StrCpy $INSTDIR "$INSTDIR\agent-mesh"
+  ${Loop}
+
   !insertmacro WaitFor "$INSTDIR\agent-mesh.exe"
   ${If} $OldFolder != ""
     !insertmacro WaitFor "$OldFolder\agent-mesh.exe"
@@ -118,6 +144,7 @@ Section
 
   StrCpy $New "$INSTDIR.agent-mesh-setup" ; emptied below, so a name nobody else gives a folder
   RMDir /r "$New" ; what a setup that was stopped left
+  ClearErrors
   SetOutPath "$New"
   ${If} ${IsNativeARM64}
     File /r "${ARM64}/*"
@@ -125,15 +152,21 @@ Section
     File /r "${X64}/*"
   ${EndIf}
   WriteUninstaller "$New\uninstall.exe"
+  ${If} ${Errors}
+    SetOutPath "$TEMP"
+    RMDir /r "$New"
+    MessageBox MB_ICONSTOP|MB_OK "The new files could not be written to $New. Nothing was changed." /SD IDOK
+    Abort "The new files could not be written to $New: nothing was changed."
+  ${EndIf}
   SetOutPath "$TEMP" ; a folder that is some program's current one can't be moved
 
   InitPluginsDir
-  ReadRegStr $4 HKCU "${KEY}" "Folder"
+  WriteRegStr HKCU "${KEY}" "Folder" "$INSTDIR"
+  StrCpy $4 $Before
   ${If} $OldFolder != ""
     ; Noted first, so a setup that is stopped from here on goes on where it was when it is run again: this folder, and a daemon
     ; that is this app's to update (the Electron app always set one up).
     StrCpy $4 $OldFolder
-    WriteRegStr HKCU "${KEY}" "Folder" "$INSTDIR"
     WriteRegStr HKCU "${KEY}" "Daemon" "1"
     ; As its own installer does for an update: `--updated` keeps the daemon and the data.
     DetailPrint "Replacing the older agent-mesh (its data is kept)..."
@@ -167,7 +200,10 @@ Section
   ${OrIf} $4 != $INSTDIR
     CreateShortcut "$SMPROGRAMS\agent-mesh.lnk" "$INSTDIR\agent-mesh.exe"
   ${EndIf}
-  WriteRegStr HKCU "${KEY}" "Folder" "$INSTDIR"
+  ${If} ${FileExists} "$DESKTOP\agent-mesh.lnk"
+  ${AndIf} $4 != $INSTDIR
+    CreateShortcut "$DESKTOP\agent-mesh.lnk" "$INSTDIR\agent-mesh.exe"
+  ${EndIf}
   WriteRegStr HKCU "${UNINSTALL}" "DisplayName" "agent-mesh"
   WriteRegStr HKCU "${UNINSTALL}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UNINSTALL}" "DisplayIcon" "$INSTDIR\agent-mesh.exe"
