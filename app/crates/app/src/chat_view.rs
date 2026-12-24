@@ -345,7 +345,7 @@ impl Shell {
             .items_start()
             .gap(px(13.))
             .py(px(4.))
-            .child(Avatar::new(32., icon, fill, ink).lead(lead))
+            .child(Avatar::new(32., icon, fill, ink).lead(lead).split(if lead { self.split_colors() } else { Vec::new() }))
             .child(
                 v_flex()
                     .flex_1()

@@ -104,7 +104,7 @@ impl Card {
         }
         let rail = Rail::of(cx);
         let is = |p: &agent_mesh_client::lists::Project, at: &str| p.repo == at || repo_name(&p.repo) == at;
-        let name_of = |at: &str| state.lists.projects.iter().find(|p| is(p, at)).map(|p| p.name.clone()).or_else(|| state.lists.groups.iter().find(|g| g.name == at).map(|g| g.name.clone()));
+        let name_of = |at: &str| state.lists.projects.iter().find(|p| is(p, at)).map(|p| p.name.clone()).or_else(|| state.lists.groups.iter().find(|g| g.name == at).map(|g| g.title.clone()));
         let mine = |at: &str| at == self.name || repo_name(&self.name) == at;
         // Where each shown entry sits in the whole order.
         let shown: Vec<(usize, String)> = order.iter().enumerate().filter_map(|(i, at)| name_of(at).map(|name| (i, name))).collect();

@@ -29,6 +29,10 @@ pub struct Entry<'a> {
     pub colour: &'a str,
     /// The user keeps it in the rail with nothing running.
     pub shown: bool,
+    /// The super project it is, with its repos as projects of their own, or the one it is a repo of.
+    pub group: Option<&'a Group>,
+    pub members: Vec<Entry<'a>>,
+    pub within: Option<&'a Group>,
 }
 
 impl<'a> Entry<'a> {
@@ -45,24 +49,44 @@ impl<'a> Entry<'a> {
             needs: p.needs + dialogs(lists, p.leads.iter()),
             colour: &p.colour,
             shown: p.shown,
+            group: None,
+            members: Vec::new(),
+            within: None,
         }
     }
 
+    /// A super project: its own leads, which work across its repos. A repo's are its member's.
     fn group(host: &'a str, lists: &'a Lists, g: &'a Group) -> Self {
-        let all = || g.own.iter().chain(&g.projects);
         Self {
             key: format!("{host}:group:{}", g.name),
             host,
             lists,
-            name: &g.name,
+            name: &g.title,
             repo: "",
             repos: g.projects.iter().map(|p| p.name.as_str()).collect(),
-            leads: all().flat_map(|p| &p.leads).collect(),
-            earlier: all().flat_map(|p| &p.earlier).collect(),
-            needs: g.needs + dialogs(lists, all().flat_map(|p| &p.leads)),
+            leads: g.own.iter().flat_map(|p| &p.leads).collect(),
+            earlier: g.own.iter().flat_map(|p| &p.earlier).collect(),
+            needs: g.own.iter().map(|p| p.needs + dialogs(lists, p.leads.iter())).sum(),
             colour: &g.colour,
             shown: g.projects.iter().any(|p| p.shown),
+            group: Some(g),
+            members: Self::members(host, lists, g).collect(),
+            within: None,
         }
+    }
+
+    fn members(host: &'a str, lists: &'a Lists, g: &'a Group) -> impl Iterator<Item = Self> {
+        g.projects.iter().map(move |p| Self { within: Some(g), ..Self::project(host, lists, p) })
+    }
+
+    /// Itself, then the repos of a super project.
+    pub fn all(&self) -> impl Iterator<Item = &Entry<'a>> {
+        std::iter::once(self).chain(&self.members)
+    }
+
+    /// The super project's name for the host, whatever the user calls it.
+    pub fn group_name(&self) -> Option<&'a str> {
+        self.group.map(|g| g.name.as_str())
     }
 
     /// The run is this project's, ended or not.
@@ -75,9 +99,10 @@ impl<'a> Entry<'a> {
         project_place(if self.repo.is_empty() { self.name } else { repo_name(self.repo) })
     }
 
-    /// Nothing runs in it, nothing waits and the user did not ask to keep it in sight.
+    /// Nothing runs in it, nothing waits and the user did not ask to keep it in sight. A super project, made by hand,
+    /// stays, and its repos with it.
     pub fn is_quiet(&self) -> bool {
-        self.leads.is_empty() && self.needs == 0 && !self.shown
+        self.group.is_none() && self.within.is_none() && self.leads.is_empty() && self.needs == 0 && !self.shown
     }
 }
 
@@ -100,11 +125,11 @@ pub fn waiting(lists: &Lists) -> usize {
     lists.waiting.len() + lists.agents.iter().filter(|(id, v)| v.stage == Some(Stage::NeedsYou) && !asking.contains(id.as_str())).count()
 }
 
-/// Every project of a host, super projects first as the lists order them.
+/// Every project of a host, super projects first as the lists order them, each with its repos after it.
 pub fn entries<'a>(host: &'a str, lists: &'a Lists) -> impl Iterator<Item = Entry<'a>> {
     // A run with no agent says no place to work in (a lead that could not start): there is no project to name or open.
     let named = lists.projects.iter().filter(|p| !p.repo.is_empty() || p.leads.iter().any(|l| l.agents().next().is_some()) || p.needs > 0);
-    lists.groups.iter().map(move |g| Entry::group(host, lists, g)).chain(named.map(move |p| Entry::project(host, lists, p)))
+    lists.groups.iter().flat_map(move |g| std::iter::once(Entry::group(host, lists, g)).chain(Entry::members(host, lists, g))).chain(named.map(move |p| Entry::project(host, lists, p)))
 }
 
 fn hash(key: &str) -> usize {

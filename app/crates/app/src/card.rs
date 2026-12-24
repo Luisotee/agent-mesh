@@ -79,7 +79,7 @@ impl Shell {
         let avatar = if operator {
             Avatar::new(60., IconName::Waypoints, rail.fg, rail.bg)
         } else if is_lead {
-            let avatar = Avatar::new(60., self.lead_icon(&agent.run_id), tone.color, rail.ink).lead(true);
+            let avatar = Avatar::new(60., self.lead_icon(&agent.run_id), tone.color, rail.ink).lead(true).split(self.split_colors());
             if lead.is_some_and(|l| look::at_work(&self.state().lists, l)) { avatar } else { avatar.unlit(tone.color) }
         } else {
             self.disc(agent, 60., tone, cx).0
@@ -116,7 +116,7 @@ impl Shell {
                                             .text_size(px(14.))
                                             .font_weight(FontWeight::BOLD)
                                             .text_color(tone.color)
-                                            .child(parts::tile(20., self.icon_of(e), tone.color, cx))
+                                            .child(parts::mark(20., &self.marks_of(e), cx))
                                             .child(e.name.to_owned()),
                                     ),
                             ),

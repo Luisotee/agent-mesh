@@ -287,8 +287,8 @@ fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, height: Pixels, cx
     let (mut projects, mut leads) = (CommandGroup::new().label("Projects"), CommandGroup::new().label("Leads"));
     let (mut project_goes, mut lead_goes) = (Vec::new(), Vec::new());
     for entry in this.entries() {
-        let (name, glyph, color) = (entry.name.to_owned(), this.icon_of(&entry), this.tone_of(&entry).color);
-        projects = projects.item(CommandItem::new().label(name.clone()).child(move |_, cx| row(parts::tile(20., glyph, color, cx), name.clone())));
+        let (name, marks) = (entry.name.to_owned(), this.marks_of(&entry));
+        projects = projects.item(CommandItem::new().label(name.clone()).child(move |_, cx| row(parts::mark(20., &marks, cx), name.clone())));
         project_goes.push(Go::Project(entry.key.clone()));
         for lead in this.ranked(&entry, &entry.leads) {
             let title = if lead.run.title.is_empty() { "New run" } else { &lead.run.title };

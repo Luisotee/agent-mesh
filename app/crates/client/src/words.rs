@@ -200,3 +200,15 @@ pub fn wait_until(w: &AgentWait) -> Option<SystemTime> {
 pub(crate) fn cut(text: &str, most: usize) -> String {
     if text.chars().count() <= most { text.to_owned() } else { text.chars().take(most - 1).chain(['…']).collect() }
 }
+
+/// An entry that is the repo's folder. The host's `~` is a user's home, which only the shape of the repo's path tells: a
+/// home of another shape is not recognised.
+pub fn at_path(entry: &str, repo: &str) -> bool {
+    let (entry, repo) = (entry.trim().trim_end_matches(['/', '\\']).replace('\\', "/"), repo.trim_end_matches(['/', '\\']).replace('\\', "/"));
+    let Some(rest) = entry.strip_prefix("~/") else { return entry == repo };
+    let Some(home) = repo.strip_suffix(rest).and_then(|r| r.strip_suffix('/')) else { return false };
+    // A Windows home has its drive first.
+    let home = home.split_once(':').map_or(home, |(_, path)| path);
+    let users = ["/home/", "/var/home/", "/Users/"];
+    matches!(home, "/root" | "/var/root") || users.iter().any(|p| home.strip_prefix(p).is_some_and(|user| !user.contains('/')))
+}

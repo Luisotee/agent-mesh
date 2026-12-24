@@ -77,8 +77,14 @@ impl Shell {
     /// Gives a message box the focus when it comes to be shown: typing is the first thing done there.
     pub(crate) fn focus_new_box(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let input = self.box_now.take();
-        // A dialog, the find box and the list of places keep the focus they have; the box gets it once they are gone.
-        if input.as_ref().map(Entity::entity_id) == self.box_focused.as_ref().map(Entity::entity_id) || window.has_active_dialog(cx) || self.finding(window, cx) || self.whereto.open {
+        // A dialog, the find box, the list of places and a super project's name keep the focus they have; the box gets it once they are gone.
+        if input.as_ref().map(Entity::entity_id) == self.box_focused.as_ref().map(Entity::entity_id)
+            || window.has_active_dialog(cx)
+            || self.finding(window, cx)
+            || self.whereto.open
+            || self.naming.is_some()
+            || self.grouping.is_some()
+        {
             return;
         }
         self.box_focused.clone_from(&input);

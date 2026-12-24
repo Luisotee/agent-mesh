@@ -228,7 +228,7 @@ impl View {
         let taken: Vec<ConnectorAccess> = list.access.iter().filter(|x| x.account_id == account.id).cloned().collect();
         // By its own folder where that is known: a repo can have the same name.
         let groups: Vec<(String, String)> =
-            self.ctx.state().lists.groups.iter().map(|g| (g.own.as_ref().map(|p| p.repo.clone()).filter(|r| !r.is_empty()).unwrap_or_else(|| g.name.clone()), g.name.clone())).collect();
+            self.ctx.state().lists.groups.iter().map(|g| (g.own.as_ref().map(|p| p.repo.clone()).filter(|r| !r.is_empty()).unwrap_or_else(|| g.name.clone()), g.title.clone())).collect();
         let (account, rule, me) = (account.clone(), rule.cloned(), cx.weak_entity());
         let projects = rule.is_none().then(|| host.api().list_projects(ListProjectsRequest::default()));
         let projects = async move {

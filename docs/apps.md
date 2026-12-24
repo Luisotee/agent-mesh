@@ -267,6 +267,11 @@ From the peers' inventories (2026-11-25, run m93a9; ask `paseo-research` or `orc
 - A light runs once along the tree from a message's sender to its receiver (`message_sent`). At most three at once and one a pair; the rest of a burst is not shown, none is queued.
 - Under a project's tile, a badge per lead: asks you, failed, working (the team's work counts), at a limit, idle, in that order; three, then "+N". The working symbol is a solid gear that turns a quarter once as the lead goes to work; which gear is not settled.
 
+**Super projects on the rail** (2026-12-24, the user's choice from drawings; the Rust app). The repos stay tiles in one named frame, which folds to one tile of small icons; more than four start folded and open as a grid. The name opens the leads across the repos, a tile its repo's own.
+- Made by dropping a tile on another or by "Group with…", and named in place. Split up, add and take out are in the menus and on the keyboard. With one repo left there is no super project, so taking out the last but one asks.
+- A rename changes what is shown (`projects.looks`), never the key in `projects.groups`: the folder of its leads is named after it. Splitting it and grouping the same repos under the same key brings its leads back.
+- Each change reads the setting from the host first, so two devices rarely undo each other. The host has no compare-and-set: two changes in the same moment still can.
+
 **What reads as working** (2026-12-24). An agent is at work only while a turn, a helper or a job of its own runs. A wait it declared, or one for an answer, reads as waiting: what it waits for may be a person's or its lead's message, and a lead and its worker can each wait for the other. The daemon sees the jobs of Claude Code, OpenCode and Antigravity; on Codex, Cursor and Copilot a job waited on reads as waiting.
 
 ### Files, editor and browser
