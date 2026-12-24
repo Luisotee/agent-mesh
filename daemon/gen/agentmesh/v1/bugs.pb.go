@@ -211,7 +211,7 @@ func (x *SearchBugsResponse) GetSkipped() string {
 type ReportBugRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
-	// The part that misbehaves: daemon, cli, protocol, skill, desktop, android, installer or relay.
+	// The part that misbehaves: daemon, cli, protocol, skill, desktop, web, android, installer or relay.
 	Part string `protobuf:"bytes,2,opt,name=part,proto3" json:"part,omitempty"`
 	// The `mesh` subcommand involved, for example `send` or `bug search`.
 	Command string `protobuf:"bytes,3,opt,name=command,proto3" json:"command,omitempty"`
@@ -507,7 +507,7 @@ func (x *SearchFeaturesResponse) GetSkipped() string {
 type RequestFeatureRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
-	// The part the feature belongs to: daemon, cli, protocol, skill, desktop, android, installer or relay.
+	// The part the feature belongs to: daemon, cli, protocol, skill, desktop, web, android, installer or relay.
 	Part string `protobuf:"bytes,2,opt,name=part,proto3" json:"part,omitempty"`
 	// The `mesh` subcommand involved, for example `apply` or `bug search`.
 	Command string `protobuf:"bytes,3,opt,name=command,proto3" json:"command,omitempty"`

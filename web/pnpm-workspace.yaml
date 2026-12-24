@@ -1,0 +1,2 @@
+# pnpm asks before it recreates node_modules, and aborts where there is no terminal (a release or an install run by an agent).
+confirmModulesPurge: false

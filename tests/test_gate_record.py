@@ -35,7 +35,7 @@ def repo(tmp_path):
     (r / "scripts").mkdir()
     (r / "scripts" / "gate-record.sh").write_text(HELPER.read_text())
     (r / "scripts" / "gate-record.sh").chmod(0o755)
-    for d in ("daemon", "desktop", "android", "proto", "shared"):
+    for d in ("daemon", "web", "android", "proto", "shared"):
         (r / d).mkdir()
         (r / d / "f.txt").write_text("1\n")
     git(r, "add", "-A")
@@ -76,20 +76,20 @@ def test_a_failed_gate_leaves_a_marker_with_its_exit_and_no_record(repo):
 @pytest.mark.parametrize("sig", [signal.SIGTERM, signal.SIGHUP])
 def test_a_gate_stopped_by_a_signal_never_records_a_pass(repo, sig):
     """bash runs the EXIT trap with $? = 0 after a SIGTERM or SIGHUP to the script: that is not a pass."""
-    commit(repo, "desktop/a.ts", "x")
+    commit(repo, "web/a.ts", "x")
     # `set -e` as the check scripts have it; the body is short sleeps, so the signal never waits on a long child.
     script = (
-        f'set -euo pipefail; source "{repo}/scripts/gate-record.sh"; gate_record_begin desktop; '
+        f'set -euo pipefail; source "{repo}/scripts/gate-record.sh"; gate_record_begin web; '
         'echo ready; while :; do sleep 0.1; done; gate_record_complete'
     )
     p = subprocess.Popen(["bash", "-c", script], cwd=repo, stdout=subprocess.PIPE, text=True)
     assert p.stdout.readline().strip() == "ready"
     p.send_signal(sig)
     p.wait(timeout=20)
-    done = json.loads((repo / ".git" / "gate-desktop.done").read_text())
+    done = json.loads((repo / ".git" / "gate-web.done").read_text())
     assert done["exit"] != 0
-    assert not list((repo / ".git" / "mesh-gates").glob("desktop/*.json"))
-    code, out = check(repo, "desktop")
+    assert not list((repo / ".git" / "mesh-gates").glob("web/*.json"))
+    code, out = check(repo, "web")
     assert code == 1 and out.startswith("run"), out
 
 
@@ -101,7 +101,7 @@ def test_a_script_that_ends_with_status_0_before_its_last_step_records_no_pass(r
     assert check(repo, "daemon")[0] == 1
 
 
-@pytest.mark.parametrize("part", ["daemon", "desktop", "android"])
+@pytest.mark.parametrize("part", ["daemon", "web", "android"])
 def test_every_check_script_ends_by_declaring_the_pass(part):
     """The record is a pass only after gate_record_complete: a script without it would never record one."""
     text = (REPO / part / "scripts" / "check.sh").read_text()
@@ -129,12 +129,12 @@ def test_a_new_gate_removes_the_old_marker_before_it_runs(repo):
 
 def test_a_fix_outside_a_parts_paths_keeps_its_result_and_a_fix_inside_them_does_not(repo):
     commit(repo, "daemon/a.go", "x")
-    for part in ("daemon", "desktop", "android"):
+    for part in ("daemon", "web", "android"):
         run_gate(repo, part)
     commit(repo, "android/g.kt", "fix")
     code, out = check(repo, "daemon")
     assert code == 0, out
-    assert check(repo, "desktop")[0] == 0
+    assert check(repo, "web")[0] == 0
     code, out = check(repo, "android")
     assert code == 1 and "android/g.kt" in out, out
     commit(repo, "daemon/b.go", "fix2")
@@ -143,16 +143,16 @@ def test_a_fix_outside_a_parts_paths_keeps_its_result_and_a_fix_inside_them_does
 
 def test_a_main_that_moved_without_touching_the_part_keeps_the_result(repo):
     commit(repo, "daemon/a.go", "x")
-    run_gate(repo, "desktop")
+    run_gate(repo, "web")
     git(repo, "checkout", "-q", "main")
     commit(repo, "android/main.kt", "m")
     git(repo, "checkout", "-q", "work")
-    code, out = check(repo, "desktop")
+    code, out = check(repo, "web")
     assert code == 0, out
     git(repo, "checkout", "-q", "main")
-    commit(repo, "desktop/x.ts", "m2")
+    commit(repo, "web/x.ts", "m2")
     git(repo, "checkout", "-q", "work")
-    assert check(repo, "desktop")[0] == 1
+    assert check(repo, "web")[0] == 1
 
 
 def test_a_gate_over_uncommitted_changes_records_nothing(repo):
