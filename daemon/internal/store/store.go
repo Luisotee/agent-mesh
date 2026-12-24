@@ -1626,18 +1626,29 @@ func (t *Tx) PutAsk(a *v1.Ask) error {
 	if err != nil {
 		return err
 	}
+	if a.Kind == v1.AskKind_ASK_KIND_REVIEW {
+		// Only what this write brings: an old round written again says nothing of the caller's next task.
+		had, err := t.GetAsk(a.Id)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return err
+		}
+		if err != nil {
+			t.step(a.CallerId, v1.AgentStep_AGENT_STEP_REVIEW)
+		}
+		if judged(a) && !judged(had) {
+			t.step(a.CallerId, v1.AgentStep_AGENT_STEP_CHECKS)
+		}
+	}
 	_, err = t.tx.ExecContext(t.ctx, `INSERT INTO asks (id, run_id, caller_id, pr, pr_number, status, created_at, data)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (id) DO UPDATE SET status = excluded.status, data = excluded.data`,
 		a.Id, a.RunId, a.CallerId, a.Pr, a.PrNumber, int32(a.Status), a.CreatedAt.AsTime().UnixNano(), b)
-	if err == nil && a.Kind == v1.AskKind_ASK_KIND_REVIEW {
-		step := v1.AgentStep_AGENT_STEP_REVIEW
-		if len(a.Members) > 0 && len(a.Verdicts) >= len(a.Members) {
-			step = v1.AgentStep_AGENT_STEP_CHECKS
-		}
-		t.step(a.CallerId, step)
-	}
 	return err
+}
+
+// judged says whether every reviewer of a round has its verdict.
+func judged(a *v1.Ask) bool {
+	return len(a.GetMembers()) > 0 && len(a.GetVerdicts()) >= len(a.GetMembers())
 }
 
 // ReaddressAsk moves an open ask to another caller (a run's lead switched to a successor, so its members' answers
