@@ -12,9 +12,11 @@ export interface HostLists {
   up: boolean
   /** Its first answer hasn't come. */
   loading: boolean
+  /** Its runs that are over haven't been read yet: an unknown address may be one of theirs. */
+  reading: boolean
 }
 
-const same = (a: HostLists, b: HostLists) => a.host === b.host && a.lists === b.lists && a.up === b.up && a.loading === b.loading
+const same = (a: HostLists, b: HostLists) => a.host === b.host && a.lists === b.lists && a.up === b.up && a.loading === b.loading && a.reading === b.reading
 
 /** Every host's lists, drawn again only when one of them changed. */
 export function useLists(): HostLists[] {
@@ -34,7 +36,7 @@ export function useLists(): HostLists[] {
     () => {
       const next = hosts.map((host): HostLists => {
         const s = host.store.getState()
-        return { host, lists: listsOf(host.info.id, s, pins[host.info.id]), up: s.conn.kind === 'ready', loading: !s.synced && (s.conn.kind === 'connecting' || s.conn.kind === 'ready') }
+        return { host, lists: listsOf(host.info.id, s, pins[host.info.id]), up: s.conn.kind === 'ready', loading: !s.synced && (s.conn.kind === 'connecting' || s.conn.kind === 'ready'), reading: s.synced && !s.closedRead }
       })
       if (next.length !== last.current.length || next.some((n, i) => !same(n, last.current[i]!))) last.current = next
       return last.current

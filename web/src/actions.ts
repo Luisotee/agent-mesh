@@ -498,3 +498,5 @@ export async function readLog(c: MeshClient, at: { generation: string; after: bi
 
 /** The host's runs, the closed ones too. */
 export const listRuns = (c: MeshClient) => c.listRuns({ all: true })
+/** A run's agents, a closed run's too. */
+export const listAgents = (c: MeshClient, runId: string) => c.listAgents({ runId })

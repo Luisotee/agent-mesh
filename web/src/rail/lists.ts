@@ -360,7 +360,7 @@ export function listsOf(hostId: string, s: HostState, pinned: string[] = NO_PINS
   const views = viewsOf(s)
   const asking = new Set(Object.keys(views).filter((id) => views[id]!.bucket === 'needs' || views[id]!.stage === 'needs'))
   const leads = leadsOf(hostId, s, asking)
-  const lists: Lists = { views, asking, operator: leads.find((l) => l.run.setup), projects: projectsOf(hostId, s, leads.filter((l) => !l.run.setup), pinned) }
+  const lists: Lists = { views, asking, operator: leads.find((l) => l.run.setup && l.run.status !== RunStatus.CLOSED), projects: projectsOf(hostId, s, leads.filter((l) => !l.run.setup), pinned) }
   cache.set(hostId, { of, lists, until: Math.min(...Object.values(s.agentWaits).map((w) => waitUntil(w) ?? Infinity)) })
   return lists
 }

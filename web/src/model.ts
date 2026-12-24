@@ -5,6 +5,7 @@ import { waitingCount } from './derive'
 import { createMeshClient, type MeshClient } from './actions'
 import { HostConnection } from './connection'
 import { messageLoader } from './messages'
+import { closedRunsReader } from './closed'
 import { hostRefresher } from './refresh'
 import { noticeFor } from './notify'
 import { appPrefs } from './prefs'
@@ -47,6 +48,7 @@ export function connectHost(api: Pick<PlatformApi, 'request' | 'openSocket' | 's
   const sink = storeSink(store)
   const loader = messageLoader(client, store, sink.log)
   const refresher = hostRefresher(client, store, sink.log)
+  const readClosedRuns = closedRunsReader(client, store, sink.log)
   // Setting changes that arrive while the list is on its way are applied on top of it, not lost to it (and a late
   // list of an older connection is dropped).
   let settingsLoad = 0
@@ -92,7 +94,9 @@ export function connectHost(api: Pick<PlatformApi, 'request' | 'openSocket' | 's
         }
       }
       if (f.case === 'snapshot') {
-        void loader.resync(f.value.runs)
+        // The closed runs held are topped up too: one may have said more before it closed.
+        void loader.resync(Object.values(store.getState().runs))
+        void readClosedRuns()
         const mine = ++settingsLoad
         pendingSettings = []
         void listProfiles(client)

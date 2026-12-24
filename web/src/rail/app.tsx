@@ -385,7 +385,7 @@ function Gone({ route, at }: { route: Route; at?: HostLists }) {
   const retry = useCallback(() => at?.host.connection.retryNow(), [at])
   if (route.at === 'agent' || route.at === 'project') {
     if (!known.some((h) => h.info.id === route.host)) return <Empty title="Not signed in to this computer">This address belongs to a computer this browser does not know.</Empty>
-    if (at?.loading) return <div role="status" aria-label="Loading" className="flex flex-col gap-4 p-7"><Skeleton className="h-12 rounded-2xl" /><Skeleton className="h-24 rounded-2xl" /></div>
+    if (at?.loading || (at?.up && at.reading)) return <div role="status" aria-label="Loading" className="flex flex-col gap-4 p-7"><Skeleton className="h-12 rounded-2xl" /><Skeleton className="h-24 rounded-2xl" /></div>
     if (at && !at.up) return <Empty title={`${at.host.info.name} can’t be reached`} action={<Action onClick={retry}>Try again</Action>} />
     if (route.at === 'project' && at?.lists.projects.some((p) => projectRoute(p).project === route.project)) return <PickOne />
     return <Empty title={route.at === 'agent' ? 'This agent is gone' : 'This project is gone'} action={<Action onClick={() => go({ at: 'all' })}>All projects</Action>}>It was deleted, or its lead was.</Empty>

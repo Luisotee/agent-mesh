@@ -50,6 +50,12 @@ export function ProjectPane({ at, project, projects, open, phone = false }: { at
           <Lights at={at} />
         </div>
         {leads.length === 0 && <p className="px-3 py-4 text-sm leading-relaxed text-muted-foreground">{nothing(project)}</p>}
+        {/* A super project with no lead of its own shows those of its projects. */}
+        {leads.length === 0 && project.parts.filter((x) => x.leads.length > 0).map((x) => (
+          <Slim key={x.key} label={x.name}>
+            {ranked(at, x).map((l) => <div key={l.run.id} style={toneStyle(x, projects)}><LeadRow at={at} project={x} lead={l} open={open} /></div>)}
+          </Slim>
+        ))}
         {[...from].map(([p, rows]) => (
           <Slim key={p?.key ?? ''} label={p ? `Works here from ${p.name}` : 'Also working here'}>
             {rows.map((l) => <div key={l.run.id} style={p && toneStyle(p, projects)}><LeadRow at={at} project={p ?? project} lead={l} open={open} /></div>)}
@@ -65,12 +71,12 @@ const COUNTS = ['', '', 'both', 'all three', 'all four', 'all five', 'all six', 
 const across = (n: number) => `${COUNTS[n] ?? `all ${n}`} projects`
 
 function nothing(p: Project): string {
-  if (p.group && p.earlier.length === 0) return `No lead across ${across(p.parts.length)} yet. The leads of each project are where they were.`
+  if (p.group) return 'No lead works across these projects yet.'
   return p.earlier.length > 0 ? 'Nothing is running here.' : 'No lead yet. A lead takes a task, splits it and hands parts to other agents.'
 }
 
 /** A folded group of rows under a slim header; a long one opens ten at a time. */
-function Slim({ label, children, closed = false, max = Infinity }: { label: string; children: React.ReactNode[]; closed?: boolean; max?: number }) {
+export function Slim({ label, children, closed = false, max = Infinity }: { label: string; children: React.ReactNode[]; closed?: boolean; max?: number }) {
   const [shown, setShown] = useState(closed ? 0 : max)
   return (
     <div className="mt-3">
