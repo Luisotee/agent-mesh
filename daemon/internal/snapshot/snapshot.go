@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path"
@@ -60,6 +61,8 @@ type Snapshot struct {
 	Kind    Kind
 	Head    string   // the worktree's HEAD commit then, "" before the first commit
 	Skipped []string // paths that were there and not recorded; a folder ends in "/"
+	// Perms are the permissions of the files that had others than a new file gets, which git doesn't keep.
+	Perms map[string]fs.FileMode
 }
 
 // Change is a file that differs between two snapshots.
@@ -317,12 +320,19 @@ func (s *Store) Take(ctx context.Context, agent string, src Source, kind Kind, a
 		_ = os.Remove(s.index(agent)) // an index that no tree can be written from: the next snapshot reads everything
 		return none, err
 	}
-	snap := Snapshot{At: at, Kind: kind, Head: strings.TrimSpace(string(head)), Skipped: skipped}
+	perms, err := s.perms(ctx, src.Dir, agent)
+	if err != nil {
+		return none, err
+	}
+	snap := Snapshot{At: at, Kind: kind, Head: strings.TrimSpace(string(head)), Skipped: skipped, Perms: perms}
 	var msg strings.Builder
 	// The time too: two of the same files are still two commits.
 	fmt.Fprintf(&msg, "snapshot\n\nat %d\nhead %s\n", at.UnixNano(), snap.Head)
 	for _, p := range skipped {
 		fmt.Fprintf(&msg, "skip %s\n", strconv.Quote(p))
+	}
+	for _, p := range slices.Sorted(maps.Keys(perms)) {
+		fmt.Fprintf(&msg, "perm %o %s\n", perms[p], strconv.Quote(p))
 	}
 	commit, err := s.store(ctx, []byte(msg.String()), "commit-tree", strings.TrimSpace(string(out)), "-F", "-")
 	if err != nil {
@@ -381,6 +391,71 @@ func (s *Store) ref(ctx context.Context, agent string, kind Kind, at time.Time, 
 	return err
 }
 
+// note reads what a snapshot's message says of it.
+func note(message []byte) Snapshot {
+	snap := Snapshot{Perms: map[string]fs.FileMode{}}
+	for line := range strings.SplitSeq(string(message), "\n") {
+		switch word, rest, _ := strings.Cut(line, " "); word {
+		case "head":
+			snap.Head = rest
+		case "skip":
+			if p, err := strconv.Unquote(rest); err == nil {
+				snap.Skipped = append(snap.Skipped, p)
+			}
+		case "perm":
+			mode, quoted, _ := strings.Cut(rest, " ")
+			perm, err := strconv.ParseUint(mode, 8, 32)
+			if p, uerr := strconv.Unquote(quoted); err == nil && uerr == nil {
+				snap.Perms[p] = fs.FileMode(perm).Perm()
+			}
+		}
+	}
+	return snap
+}
+
+// perms reads the permissions of every recorded file that differ from a new file's: git keeps none but whether it is a
+// program, and a change of them alone is not one it lists.
+func (s *Store) perms(ctx context.Context, dir, agent string) (map[string]fs.FileMode, error) {
+	usual, err := s.newFile()
+	if err != nil {
+		return nil, err
+	}
+	out, err := s.tree(ctx, dir, agent, nil, "ls-files", "-z", "--cached")
+	if err != nil {
+		return nil, err
+	}
+	perms := map[string]fs.FileMode{}
+	for _, n := range split(out) {
+		info, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(n)))
+		if err != nil || !info.Mode().IsRegular() {
+			continue
+		}
+		want := usual
+		if info.Mode()&0o100 == 0 { // not a program
+			want &^= 0o111
+		}
+		if info.Mode().Perm() != want {
+			perms[n] = info.Mode().Perm()
+		}
+	}
+	return perms, nil
+}
+
+// newFile is the permissions a new program gets here, as the umask cuts them.
+func (s *Store) newFile() (fs.FileMode, error) {
+	probe := filepath.Join(s.dir, "umask")
+	_ = os.Remove(probe)
+	f, err := os.OpenFile(probe, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o777) //nolint:gosec // G302: what the umask leaves of it is what is asked
+	if err != nil {
+		return 0, err
+	}
+	info, err := f.Stat()
+	if err = errors.Join(err, f.Close(), os.Remove(probe)); err != nil {
+		return 0, err
+	}
+	return info.Mode().Perm(), nil
+}
+
 // List is an agent's snapshots, oldest first.
 func (s *Store) List(ctx context.Context, agent string) ([]Snapshot, error) {
 	if err := validAgent(agent); err != nil {
@@ -401,17 +476,8 @@ func (s *Store) List(ctx context.Context, agent string) ([]Snapshot, error) {
 		if !ok || err != nil {
 			continue
 		}
-		snap := Snapshot{ID: fields[i+1], At: time.Unix(0, n), Kind: Kind(kind)}
-		for line := range strings.SplitSeq(fields[i+2], "\n") {
-			switch word, rest, _ := strings.Cut(line, " "); word {
-			case "head":
-				snap.Head = rest
-			case "skip":
-				if p, err := strconv.Unquote(rest); err == nil {
-					snap.Skipped = append(snap.Skipped, p)
-				}
-			}
-		}
+		snap := note([]byte(fields[i+2]))
+		snap.ID, snap.At, snap.Kind = fields[i+1], time.Unix(0, n), Kind(kind)
 		snaps = append(snaps, snap)
 	}
 	slices.SortFunc(snaps, func(a, b Snapshot) int { return a.At.Compare(b.At) })
@@ -598,7 +664,7 @@ func (s *Store) Restore(ctx context.Context, src Source, target, now Snapshot, p
 			return left, err
 		}
 		// A folder that is a link now would take the file to wherever it points.
-		if linked(root, p) || put(root, p, want[p].mode, data[:size]) != nil {
+		if linked(root, p) || put(root, p, want[p].mode, target.Perms[p], data[:size]) != nil {
 			left = append(left, p)
 		}
 	}
@@ -615,8 +681,9 @@ func linked(root *os.Root, p string) bool {
 	return false
 }
 
-// put writes one file, whole or not at all.
-func put(root *os.Root, p, mode string, data []byte) error {
+// put writes one file, whole or not at all. One that is there keeps its permissions; one that is gone comes back with
+// `was`, where its snapshot noted them.
+func put(root *os.Root, p, mode string, was fs.FileMode, data []byte) error {
 	if dir := path.Dir(p); dir != "." {
 		if err := root.MkdirAll(dir, 0o755); err != nil {
 			return err
@@ -633,13 +700,18 @@ func put(root *os.Root, p, mode string, data []byte) error {
 			perm, existed = info.Mode().Perm(), true
 		}
 	}
-	switch mode {
-	case "120000":
+	if !existed && was != 0 {
+		perm, existed = was, true
+	}
+	switch {
+	case mode != "120000" && existed && (perm&0o100 != 0) == (mode == "100755"):
+		// Its permissions already say what git's mode does.
+	case mode == "120000":
 		if err := root.Remove(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
 		return root.Symlink(string(data), p)
-	case "100755":
+	case mode == "100755":
 		perm |= 0o111
 	default:
 		perm &^= 0o111
