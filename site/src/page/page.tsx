@@ -181,6 +181,7 @@ export function Page() {
               {COUNTED && <span>Visits to this page are counted without cookies.</span>}
               <Link href={doc("guide.md")}>User guide</Link>
               <Link href={doc("compare.md")}>How it compares</Link>
+              <Link href="/privacy">Privacy</Link>
             </p>
           </div>
         </section>

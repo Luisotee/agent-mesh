@@ -1,6 +1,6 @@
 # Privacy policy (draft)
 
-The text to serve at `https://agent-mesh.luisotee.com/privacy`, the URL the Play listing names. It is a draft for the maintainer to publish on a luisotee.com subdomain (never the apex, which serves another site); keep Play's Data safety answers in [`play.md`](play.md) in step with it.
+Served at `https://agent-mesh.luisotee.com/privacy`, the URL the Play listing names: `site/` builds that page from the text under the line, so change it here (paragraphs, `**bold**`, links and code only). Keep Play's Data safety answers in [`play.md`](play.md) in step with it.
 
 ---
 
@@ -8,19 +8,23 @@ The text to serve at `https://agent-mesh.luisotee.com/privacy`, the URL the Play
 
 Last updated: 2026-12-24
 
-agent-mesh is an open-source tool for running AI coding agents on your own computer. The Android app is a client for a host you run. This policy describes the app and the relay that can carry its connection.
+agent-mesh is an open-source tool for running AI coding agents on your own computer. The Android app and the browser client are clients for a host you run. This policy describes the website agent-mesh.luisotee.com, the browser client, the app and the relay that can carry their connection.
 
-**No account, no analytics.** The app has no agent-mesh account and no sign-up. It contains no analytics, advertising, crash reporting or tracking SDK, and it does not read your device's advertising ID or contacts.
+**Visits to the front page** are counted with PostHog, hosted in the EU, with no cookie and nothing stored in your browser. What is sent: the page's address and the referring one without their query and fragment, how far the page was scrolled, which of its buttons were clicked, and your browser and system. PostHog derives a rough location from the IP address and then discards the address; to count a visitor once, it keeps a hash of the address and browser that changes every day. No session is recorded, and a browser that sends Do Not Track is not counted. Nothing of the browser client or of a pairing link is sent, and this privacy page is not counted.
 
-**The website.** The front page of agent-mesh.luisotee.com counts visits with PostHog (hosted in the EU), without cookies; [what it records](relay-privacy.md). The browser client at `/app/` and the app are not counted.
+**Serving the pages.** The website is static files on Cloudflare Pages, which sees your browser's address and the time, under its own privacy policy. Cloudflare also asks the browser to report to it when a connection to a page fails.
+
+**The browser client** at agent-mesh.luisotee.com/app/ has no account and runs no analytics. It keeps the list of your hosts and the tokens that let it reach them in the browser's local storage; clearing the site's data removes them. If you turn notifications on, your own host sends them to your browser's push service.
+
+**The app: no account, no analytics.** It has no agent-mesh account and no sign-up. It contains no analytics, advertising, crash reporting or tracking SDK, and it does not read your device's advertising ID or contacts.
 
 **What stays on your device.** The tokens that let the app reach your paired hosts, and any relay token, are sealed with a key in the Android Keystore; they are not stored in the clear and are never sent anywhere except to the host or relay they are for. Your list of hosts and your preferences are stored on the device. Uninstalling the app removes them.
 
-**What the app sends, and to whom.** The app talks only to the hosts you pair it with: directly over TLS with the host's certificate pinned, or through the agent-mesh relay when a host has no open port. Messages you send, attachments, voice messages, recordings, terminal input and the state the app shows all travel between your device and your host. The developer does not operate a service that receives, stores or reads them, and has no copy.
+**What the app and the browser client send, and to whom.** They talk only to the hosts you pair them with: the app directly over TLS with the host's certificate pinned, or through the agent-mesh relay when a host has no open port; the hosted browser client through the relay. Messages you send, attachments, voice messages, recordings, terminal input and the state the app shows all travel between your device and your host, encrypted. The developer does not operate a service that receives, stores or reads them, and has no copy.
 
-**The relay.** The public relay is a transport for a host you paired: it forwards an end-to-end encrypted stream and keeps pairing requests in memory only, where they expire in minutes. It keeps no database and no accounts. Its logs hold only what operating it needs, briefly.
+**The relay.** The public relay is a transport for a host you paired: it forwards an end-to-end encrypted stream and keeps pairing requests in memory only, where they expire in minutes. It can see the source address, the host's id, when a connection opened and closed and how many bytes crossed. It keeps no database and no accounts. Its logs hold only what operating it needs, briefly.
 
-**Permissions, used only when you use the feature.** Camera: to scan a pairing QR code (pairing by link works without it). Microphone: for voice messages and recordings you start; the recording service keeps capturing with the screen off and shows its notification. Notifications: to tell you when an agent needs you, once you turn them on. Background services: to hold your own hosts' event streams open and to record.
+**The app's permissions, used only when you use the feature.** Camera: to scan a pairing QR code (pairing by link works without it). Microphone: for voice messages and recordings you start; the recording service keeps capturing with the screen off and shows its notification. Notifications: to tell you when an agent needs you, once you turn them on. Background services: to hold your own hosts' event streams open and to record.
 
 **Bug reports.** The agent-mesh daemon (not this app) can file bug reports about agent-mesh itself on GitHub, and, with the same switch, an agent's request for a feature it had to work around. That is off unless the host's owner turns it on, it posts under the owner's own GitHub login, and the daemon redacts likely secrets, paths, names and addresses before posting. The app does not send bug reports or feature requests.
 
