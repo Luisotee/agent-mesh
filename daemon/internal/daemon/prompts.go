@@ -380,9 +380,12 @@ func (d *Daemon) InterruptAgent(ctx context.Context, req *connect.Request[v1.Int
 		return nil, precondition("%s has no running process to interrupt", a.Name)
 	}
 	out := &v1.InterruptAgentResponse{}
-	atWork := a.State == v1.AgentState_AGENT_STATE_WORKING || a.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT
+	// Silent for long (UNKNOWN) is not stopped: its state is not known and it may still work, so it gets the key too,
+	// and the answer is what was seen after it.
+	atWork := a.State == v1.AgentState_AGENT_STATE_WORKING || a.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT ||
+		a.State == v1.AgentState_AGENT_STATE_UNKNOWN
 	switch {
-	case byReopen && (atWork || a.State == v1.AgentState_AGENT_STATE_UNKNOWN): // silent for long: it may still work
+	case byReopen && atWork:
 		if out.EndedCommands, err = d.interruptByReopen(ctx, a); err != nil {
 			return nil, err
 		}
