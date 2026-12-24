@@ -66,7 +66,7 @@ type Snapshot struct {
 type Change struct {
 	Path           string
 	Status         byte // 'A' added, 'D' deleted, 'M' modified, 'T' changed type
-	Added, Removed int
+	Added, Removed int32
 	Binary         bool
 }
 
@@ -88,6 +88,12 @@ func (s *Store) index(agent string) string { return filepath.Join(s.dir, "index-
 func (s *Store) primed(agent string) bool {
 	_, err := os.Stat(s.index(agent))
 	return err == nil
+}
+
+// count is a number of lines from git; 0 for a binary file's "-".
+func count(s string) int32 {
+	n, _ := strconv.ParseInt(s, 10, 32)
+	return int32(n)
 }
 
 func validAgent(agent string) error {
@@ -308,6 +314,7 @@ func (s *Store) Take(ctx context.Context, agent string, src Source, kind Kind, a
 	head, _ := theirs(ctx, src, "rev-parse", "-q", "--verify", "HEAD")
 	out, err := s.tree(ctx, src.Dir, agent, nil, "write-tree")
 	if err != nil {
+		_ = os.Remove(s.index(agent)) // an index that no tree can be written from: the next snapshot reads everything
 		return none, err
 	}
 	snap := Snapshot{At: at, Kind: kind, Head: strings.TrimSpace(string(head)), Skipped: skipped}
@@ -322,6 +329,10 @@ func (s *Store) Take(ctx context.Context, agent string, src Source, kind Kind, a
 		return none, err
 	}
 	snap.ID = strings.TrimSpace(string(commit))
+	// What the index names, held for gc, which does not read this index, whatever becomes of the snapshot's own ref.
+	if _, err := s.store(ctx, nil, "update-ref", "refs/i/"+agent, snap.ID); err != nil {
+		return none, err
+	}
 	return snap, s.ref(ctx, agent, kind, at, snap.ID)
 }
 
@@ -444,8 +455,8 @@ func (s *Store) Diff(ctx context.Context, from, to string) ([]Change, error) {
 			changes[i].Binary = true
 			continue
 		}
-		changes[i].Added, _ = strconv.Atoi(f[0])
-		changes[i].Removed, _ = strconv.Atoi(f[1])
+		changes[i].Added = count(f[0])
+		changes[i].Removed = count(f[1])
 	}
 	return changes, nil
 }
@@ -683,6 +694,11 @@ func (s *Store) Drop(ctx context.Context, agent string, snap Snapshot) error {
 func (s *Store) Forget(ctx context.Context, agent string) error {
 	if err := s.Prune(ctx, agent, time.Now().Add(time.Hour), 0); err != nil {
 		return err
+	}
+	if s.Exists() {
+		if _, err := s.store(ctx, nil, "update-ref", "-d", "refs/i/"+agent); err != nil {
+			return err
+		}
 	}
 	for _, f := range []string{s.index(agent), s.index(agent) + ".lock"} {
 		if err := os.Remove(f); err != nil && !errors.Is(err, fs.ErrNotExist) {

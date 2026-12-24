@@ -144,24 +144,34 @@ func (d *Daemon) recordBehind(agentID string, do func(context.Context, recorded,
 }
 
 // recordTurnStart takes the snapshot before a turn. The turn waits for it snapshotWait at most and goes on without one.
-// A project's first reads every file, so it is left to a turn's end; an agent's first mostly fits in the wait.
-func (d *Daemon) recordTurnStart(ctx context.Context, a *v1.Agent) {
+// A project's first reads every file, so it is left to a turn's end; an agent's first mostly fits in the wait. forget drops
+// the snapshot again, for a prompt that did not go out.
+func (d *Daemon) recordTurnStart(ctx context.Context, a *v1.Agent) (forget func()) {
+	forget = func() {}
 	ctx, cancel := context.WithTimeout(ctx, snapshotWait)
 	defer cancel()
 	rec, err := d.recordedFiles(ctx, d.store.Read(ctx), a)
 	if err != nil {
-		return
+		return forget
 	}
 	unlock, err := d.lockFiles(ctx, a.Id)
 	if err != nil {
-		return
+		return forget
 	}
 	defer unlock()
 	if !rec.store.Exists() {
-		return
+		return forget
 	}
-	if _, err := rec.store.Take(ctx, a.Id, rec.src, snapshot.Start, d.now()); err != nil {
+	snap, err := rec.store.Take(ctx, a.Id, rec.src, snapshot.Start, d.now())
+	if err != nil {
 		d.log.Warn("recording an agent's files before a turn", "agent", a.Name, "err", err)
+		return forget
+	}
+	ctx = context.WithoutCancel(ctx)
+	return func() {
+		if err := rec.store.Drop(ctx, a.Id, snap); err != nil {
+			d.log.Debug("dropping the snapshot of a turn that did not begin", "agent", a.Name, "err", err)
+		}
 	}
 }
 
@@ -315,6 +325,18 @@ func (d *Daemon) planFiles(ctx context.Context, a *v1.Agent, at time.Time, inclu
 	})
 }
 
+// turnsSince reports whether an agent began a turn after t, as far as the record of its files tells.
+func (d *Daemon) turnsSince(ctx context.Context, a *v1.Agent, t time.Time) bool {
+	rec, err := d.recordedFiles(ctx, d.store.Read(ctx), a)
+	if err != nil {
+		return false
+	}
+	snaps, err := rec.store.List(ctx, a.Id)
+	return err == nil && slices.ContainsFunc(snaps, func(s snapshot.Snapshot) bool {
+		return (s.Kind == snapshot.Start || s.Kind == snapshot.Begun) && s.At.After(t)
+	})
+}
+
 // split sorts changed files into those that go back and those kept for having changed between turns.
 func (f *fileRewind) split(changes []snapshot.Change, others map[string]bool, include []string) {
 	for _, c := range changes {
@@ -322,7 +344,7 @@ func (f *fileRewind) split(changes []snapshot.Change, others map[string]bool, in
 		if snapshot.Covered(f.target.Skipped, c.Path) || snapshot.Covered(f.now.Skipped, c.Path) {
 			continue
 		}
-		file := &v1.RewindFile{Path: c.Path, Added: int32(c.Added), Removed: int32(c.Removed), //nolint:gosec // G115: line counts of files of at most 10 MB
+		file := &v1.RewindFile{Path: c.Path, Added: c.Added, Removed: c.Removed,
 			Binary: c.Binary, Created: c.Status == 'A', Deleted: c.Status == 'D'}
 		if others[c.Path] && !slices.Contains(include, c.Path) {
 			f.kept = append(f.kept, file)

@@ -129,7 +129,7 @@ func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.Rewind
 		rw.Text, out.Text, out.SessionId = cut.text, cut.text, cut.next
 		if cut.next != a.SessionId {
 			rw.OldSession = a.SessionId
-		} else if !files {
+		} else {
 			rw.UndoUnavailable = "OpenCode 1 can't bring the conversation back from here: type /redo in its terminal"
 		}
 	}
@@ -416,6 +416,9 @@ func (d *Daemon) writeBack(ctx context.Context, a *v1.Agent, keep keptFiles) err
 	if err != nil {
 		return err
 	}
+	if err := d.filesBusy(ctx, d.store.Read(ctx), a, keep.rec); err != nil {
+		return fmt.Errorf("leaving what the undo changed: %w", err) // another came to work here meanwhile
+	}
 	changes, err := keep.rec.store.Diff(ctx, keep.snap.ID, now.ID)
 	if err != nil {
 		return err
@@ -424,10 +427,9 @@ func (d *Daemon) writeBack(ctx context.Context, a *v1.Agent, keep keptFiles) err
 	for i, c := range changes {
 		paths[i] = c.Path
 	}
-	if _, err := keep.rec.store.Restore(ctx, keep.rec.src, keep.snap, now, paths); err != nil {
-		return err
-	}
-	return keep.rec.store.Drop(ctx, a.Id, now)
+	// now stays: it is the one copy of what anyone else wrote during the undo.
+	_, err = keep.rec.store.Restore(ctx, keep.rec.src, keep.snap, now, paths)
+	return err
 }
 
 // moveConversation has an agent go on with another session, a new one for "", and reports whether it was revived for it.
@@ -629,6 +631,16 @@ func (d *Daemon) UndoRewind(ctx context.Context, req *connect.Request[v1.UndoRew
 		return nil, err
 	}
 	note := "The user put back what they had taken you back from."
+	if rw.UndoUnavailable != "" {
+		note = "The user put your files back as they were before they took you back; the conversation was not put back."
+	}
+	// What putting back replaces is itself a rewind where turns ran since, so it can be put back too.
+	since := d.turnsSince(ctx, a, rw.Time.AsTime())
+	back := store.Rewind{Rewind: &v1.Rewind{Id: ids.New("w", 10), AgentId: a.Id, Time: timestamppb.New(d.now()), What: rw.What, At: rw.Time,
+		UndoUnavailable: rw.UndoUnavailable}}
+	if out.SessionId != a.SessionId {
+		back.OldSession = a.SessionId
+	}
 	if plan != nil {
 		kept := rw // the record stays the rewind's own: its count and its snapshots
 		left, err := d.applyFiles(ctx, a, plan, &kept)
@@ -636,7 +648,13 @@ func (d *Daemon) UndoRewind(ctx context.Context, req *connect.Request[v1.UndoRew
 		if err != nil {
 			return nil, fmt.Errorf("%s: putting its files back stopped partway: %w", a.Name, err)
 		}
+		back.Saved, back.Restored, back.Files = plan.now.ID, kept.Restored, out.Files
 		note += fmt.Sprintf(" Files in your folder changed again (%d): read a file again before you rely on what you know of it.", out.Files)
+	}
+	if since && (back.OldSession != "" || back.Files > 0) {
+		if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error { return tx.PutRewind(back) }); err != nil {
+			d.log.Warn("recording what putting back replaced", "agent", a.Name, "err", err)
+		}
 	}
 	rw.Undone = true // only now: one that stopped partway can be asked again
 	d.noteRewind(ctx, meta, agentmeshv1connect.MeshServiceUndoRewindProcedure, out, a, rw, note)
