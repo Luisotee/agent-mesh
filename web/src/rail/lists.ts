@@ -287,7 +287,9 @@ function leadsOf(hostId: string, s: HostState, asking: ReadonlySet<string>): Lea
     row.finished = members.filter((a) => a.role !== AgentRole.ROOT && !isAlive(a) && !inTree.has(a.id)).sort((a, b) => seenAt(b) - seenAt(a))
     row.needs = shown.filter((a) => asking.has(a.id)).length
     row.last = Math.max(row.created, ...members.map(seenAt))
-    row.earlier = archived || run.status === RunStatus.CLOSED || (members.length > 0 && members.every(hasStopped) && (!row.ledBy || hasStopped(row.ledBy)))
+    // One whose lead crashed stays in sight until the user has opened it.
+    const crashed = row.unread && !lead?.archived && lead?.state === AgentState.EXITED && exitKind(lead) === 'failed'
+    row.earlier = archived || run.status === RunStatus.CLOSED || (!crashed && members.length > 0 && members.every(hasStopped) && (!row.ledBy || hasStopped(row.ledBy)))
     out.push(row)
   }
   return out.sort((a, b) => b.created - a.created || a.run.id.localeCompare(b.run.id))

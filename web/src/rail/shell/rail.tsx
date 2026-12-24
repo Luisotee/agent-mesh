@@ -21,10 +21,10 @@ export const isNew = (p: Project) => needsOf(p) === 0 && isUnread(p)
 export interface OnRail { at: HostLists; project: Project }
 
 /** The projects with a place: what waits for the user always; else what the user pinned, first, then what has a lead. The repos of a super project are in its frame. */
-export function useRail(all: HostLists[]): { tiles: OnRail[]; others: OnRail[] } {
+export function useRail(all: HostLists[], /** The open project's key: its tile stays, whatever goes on there. */ open?: string): { tiles: OnRail[]; others: OnRail[] } {
   const hidden = useAppState((s) => s.hidden)
   const rows = all.flatMap((at) => at.lists.projects.filter((p) => !p.within).map((project) => ({ at, project })))
-  const on = ({ project: p }: OnRail) => needsOf(p) > 0 || (!isQuiet(p) && !hidden[p.hostId]?.includes(hiddenKey(p)))
+  const on = ({ project: p }: OnRail) => needsOf(p) > 0 || ((!isQuiet(p) || p.key === open) && !hidden[p.hostId]?.includes(hiddenKey(p)))
   const tiles = rows.filter(on).sort((a, b) => Number(b.project.shown) - Number(a.project.shown))
   return { tiles, others: rows.filter((r) => !on(r)) }
 }
@@ -37,7 +37,7 @@ interface Drag { from: OnRail; over?: string }
 
 export function Rail({ all, open, page }: { all: HostLists[]; /** The open project's key. */ open?: string; page?: 'operator' | 'all' | 'new' }) {
   const app = useApp()
-  const { tiles, others } = useRail(all)
+  const { tiles, others } = useRail(all, open)
   const projects = everyProject(all)
   const operator = all.find((h) => h.lists.operator?.agent)
   const lead = operator?.lists.operator

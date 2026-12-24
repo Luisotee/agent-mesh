@@ -52,7 +52,7 @@ public interface CliUsageWindowOrBuilder extends
 
   /**
    * <pre>
-   * "5h" or "week" (Codex), "week" (Grok Build's pool).
+   * "5h", "week" or "month" (Codex; the month is a person's spend limit), "week" (Grok Build's pool).
    * </pre>
    *
    * <code>string label = 3 [json_name = "label"];</code>
@@ -61,7 +61,7 @@ public interface CliUsageWindowOrBuilder extends
   java.lang.String getLabel();
   /**
    * <pre>
-   * "5h" or "week" (Codex), "week" (Grok Build's pool).
+   * "5h", "week" or "month" (Codex; the month is a person's spend limit), "week" (Grok Build's pool).
    * </pre>
    *
    * <code>string label = 3 [json_name = "label"];</code>

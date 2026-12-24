@@ -164,7 +164,7 @@ public  final class CliUsageWindow extends
   private java.lang.String label_;
   /**
    * <pre>
-   * "5h" or "week" (Codex), "week" (Grok Build's pool).
+   * "5h", "week" or "month" (Codex; the month is a person's spend limit), "week" (Grok Build's pool).
    * </pre>
    *
    * <code>string label = 3 [json_name = "label"];</code>
@@ -176,7 +176,7 @@ public  final class CliUsageWindow extends
   }
   /**
    * <pre>
-   * "5h" or "week" (Codex), "week" (Grok Build's pool).
+   * "5h", "week" or "month" (Codex; the month is a person's spend limit), "week" (Grok Build's pool).
    * </pre>
    *
    * <code>string label = 3 [json_name = "label"];</code>
@@ -189,7 +189,7 @@ public  final class CliUsageWindow extends
   }
   /**
    * <pre>
-   * "5h" or "week" (Codex), "week" (Grok Build's pool).
+   * "5h", "week" or "month" (Codex; the month is a person's spend limit), "week" (Grok Build's pool).
    * </pre>
    *
    * <code>string label = 3 [json_name = "label"];</code>
@@ -203,7 +203,7 @@ public  final class CliUsageWindow extends
   }
   /**
    * <pre>
-   * "5h" or "week" (Codex), "week" (Grok Build's pool).
+   * "5h", "week" or "month" (Codex; the month is a person's spend limit), "week" (Grok Build's pool).
    * </pre>
    *
    * <code>string label = 3 [json_name = "label"];</code>
@@ -214,7 +214,7 @@ public  final class CliUsageWindow extends
   }
   /**
    * <pre>
-   * "5h" or "week" (Codex), "week" (Grok Build's pool).
+   * "5h", "week" or "month" (Codex; the month is a person's spend limit), "week" (Grok Build's pool).
    * </pre>
    *
    * <code>string label = 3 [json_name = "label"];</code>
@@ -653,7 +653,7 @@ public  final class CliUsageWindow extends
 
     /**
      * <pre>
-     * "5h" or "week" (Codex), "week" (Grok Build's pool).
+     * "5h", "week" or "month" (Codex; the month is a person's spend limit), "week" (Grok Build's pool).
      * </pre>
      *
      * <code>string label = 3 [json_name = "label"];</code>
@@ -665,7 +665,7 @@ public  final class CliUsageWindow extends
     }
     /**
      * <pre>
-     * "5h" or "week" (Codex), "week" (Grok Build's pool).
+     * "5h", "week" or "month" (Codex; the month is a person's spend limit), "week" (Grok Build's pool).
      * </pre>
      *
      * <code>string label = 3 [json_name = "label"];</code>
@@ -678,7 +678,7 @@ public  final class CliUsageWindow extends
     }
     /**
      * <pre>
-     * "5h" or "week" (Codex), "week" (Grok Build's pool).
+     * "5h", "week" or "month" (Codex; the month is a person's spend limit), "week" (Grok Build's pool).
      * </pre>
      *
      * <code>string label = 3 [json_name = "label"];</code>
@@ -693,7 +693,7 @@ public  final class CliUsageWindow extends
     }
     /**
      * <pre>
-     * "5h" or "week" (Codex), "week" (Grok Build's pool).
+     * "5h", "week" or "month" (Codex; the month is a person's spend limit), "week" (Grok Build's pool).
      * </pre>
      *
      * <code>string label = 3 [json_name = "label"];</code>
@@ -706,7 +706,7 @@ public  final class CliUsageWindow extends
     }
     /**
      * <pre>
-     * "5h" or "week" (Codex), "week" (Grok Build's pool).
+     * "5h", "week" or "month" (Codex; the month is a person's spend limit), "week" (Grok Build's pool).
      * </pre>
      *
      * <code>string label = 3 [json_name = "label"];</code>

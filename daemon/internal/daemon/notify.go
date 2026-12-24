@@ -286,6 +286,9 @@ func (p *pusher) decide(r store.Reader, e *v1.Event, lookup func(string) *v1.Age
 		default:
 			n.Kind, n.Title = notice.Failed, a.Name+" exited with code "+strconv.Itoa(int(x.ExitCode))
 		}
+		if n.Kind == notice.Failed && a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
+			n.NewsOn = a.RunId // the apps keep its project in sight until the user has opened it
+		}
 		return []*notice.Notice{n}
 	case *v1.Event_AgentAtisChanged:
 		a := lookup(e.AgentId)

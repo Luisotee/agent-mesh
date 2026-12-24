@@ -42,7 +42,8 @@ fun vendorColor(v: Vendor, c: VendorColors, quiet: Color): Color = when (v) {
     Vendor.Qwen -> c.qwen
     Vendor.MiniMax -> c.minimax
     Vendor.Xiaomi -> c.xiaomi
-    Vendor.Xai -> c.xai
+    // The monochrome brands wear the theme's text colour.
+    Vendor.Xai, Vendor.Mistral, Vendor.Reflection -> c.xai
     Vendor.Tencent -> c.tencent
     Vendor.Meituan -> c.meituan
     Vendor.Nvidia -> c.nvidia
@@ -55,7 +56,8 @@ private val MARK_KEY = mapOf(
     Vendor.Claude to "claude", Vendor.Gemini to "gemini", Vendor.Copilot to "copilot", Vendor.OpenCode to "opencode",
     Vendor.DeepSeek to "deepseek", Vendor.Moonshot to "moonshot", Vendor.Zai to "zai", Vendor.Qwen to "qwen",
     Vendor.MiniMax to "minimax", Vendor.Xiaomi to "xiaomi", Vendor.Xai to "xai", Vendor.Tencent to "tencent",
-    Vendor.Meituan to "meituan", Vendor.Nvidia to "nvidia", Vendor.Stepfun to "stepfun",
+    Vendor.Meituan to "meituan", Vendor.Nvidia to "nvidia", Vendor.Stepfun to "stepfun", Vendor.Mistral to "mistral",
+    Vendor.Reflection to "reflection", Vendor.Cursor to "xai", Vendor.OpenAI to "codex", // Grok Build is xAI's
     Vendor.Local to "local",
 )
 
@@ -88,9 +90,9 @@ fun ExperimentIcon(contentDescription: String, size: Dp = 14.dp, modifier: Modif
 private val PATHS: Map<String, Path> by lazy { VENDOR_MARKS.mapValues { (_, d) -> PathParser().parsePathString(d).toPath() } }
 
 /**
- * The mark of the vendor whose [model] it is, in the vendor's brand colour: of a model the app does not know, or none, its
- * CLI's ([kind]); or the [vendor] given. OpenAI has no mark in the set, and an unknown kind has none at all: both get a letter badge, so a
- * row never lacks its icon.
+ * The mark of the vendor whose [model] it is, in the vendor's brand colour: of a model whose maker is unknown or has no mark, its
+ * CLI's ([kind]); or the [vendor] given. Codex shows a terminal of ours; an unknown kind gets a letter badge, so a row never
+ * lacks its icon.
  */
 @Composable
 fun VendorIcon(kind: String = "", model: String = "", vendor: Vendor? = null, size: Dp = 16.dp, modifier: Modifier = Modifier) {
@@ -107,7 +109,7 @@ fun VendorIcon(kind: String = "", model: String = "", vendor: Vendor? = null, si
             }
         }
     } else {
-        val letter = if (v == Vendor.OpenAI) "O" else kind.trim().take(1).uppercase().ifEmpty { "?" }
+        val letter = kind.trim().take(1).uppercase().ifEmpty { "?" }
         Box(
             modifier.size(size).border(1.dp, color, RoundedCornerShape(size / 5)).clearAndSetSemantics { contentDescription = label },
             contentAlignment = Alignment.Center,

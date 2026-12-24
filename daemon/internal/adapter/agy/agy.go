@@ -205,6 +205,18 @@ func ParseUsage(text string) []UsageRow {
 	return rows
 }
 
+// ShortWindowOff reports whether `agy -p /usage` names a five-hour limit and says "disabled" in place of a percentage, as
+// it does once the weekly one is spent (seen on 1.6.4). ParseUsage leaves such a row out: it measures nothing.
+func ShortWindowOff(text string) bool {
+	for _, line := range strings.Split(text, "\n") {
+		parts := strings.Split(line, "\t")
+		if len(parts) >= 3 && strings.EqualFold(strings.TrimSpace(parts[2]), "disabled") && !(UsageRow{Label: parts[1]}).Weekly() {
+			return true
+		}
+	}
+	return false
+}
+
 // noReading reports whether a row's reset is the zero time (`1970-01-01T00:00:00Z`) agy prints for a group it has no
 // reading for: its "100% left" is a default, not a measurement, and the reset it names is long past, so the row would
 // read as a full window that just reset. Such a row is left out: the group's quota is unknown, never "room".

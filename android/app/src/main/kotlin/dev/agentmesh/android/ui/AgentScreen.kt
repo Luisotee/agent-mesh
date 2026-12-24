@@ -3,6 +3,7 @@ package dev.agentmesh.android.ui
 import dev.agentmesh.gen.agentmesh.v1.AgentWaitKind
 import dev.agentmesh.gen.agentmesh.v1.AgentState
 import dev.agentmesh.android.derive.isDone
+import dev.agentmesh.android.derive.endedWords
 import androidx.compose.foundation.layout.FlowRow
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.Lifecycle
@@ -236,7 +237,7 @@ private fun AgentSwitch(runtime: HostRuntime, screen: AgentScreenState, agent: A
             WithMenu({ d -> done.forEach { a -> MenuItem(shortName(a), actIcon(workOf(a)), tag = "done-${a.name}") { d(); onOpen(a) } } }) { open ->
                 Surface(onClick = open, modifier = Modifier.heightIn(min = 48.dp).testTag("switch-done"), shape = CircleShape, color = Color.Transparent) {
                     Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("${done.size} done", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(endedWords(done), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Icon(Lucide.ChevronDown, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
