@@ -221,6 +221,7 @@ dependencies = [
  "jiff 1.1.1",
  "ogg",
  "opus",
+ "opusic-sys",
  "prost",
  "prost-types",
  "rustls",
