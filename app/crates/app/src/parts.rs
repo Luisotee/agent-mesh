@@ -81,7 +81,7 @@ pub fn vendor_color(vendor: &str) -> Hsla {
     theme::readable(color)
 }
 
-/// The mark of a model's vendor, or a ring for one without (OpenAI has none in the set).
+/// The mark named by `Vendor::mark`, or a ring where there is none.
 pub fn vendor_mark(vendor: &str, size: f32) -> AnyElement {
     let color = vendor_color(vendor);
     match mark_path(vendor) {

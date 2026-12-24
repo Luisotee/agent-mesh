@@ -5057,6 +5057,31 @@ message GetUsageResponse {
   repeated CliUsageWindow cli_windows = 20;
   // One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
   repeated OneShotUsage one_shot = 21;
+  // Why a meter in this answer has no figure for its five-hour, weekly or monthly window, of every account. Empty from a
+  // host that predates the field: a client then can't say why.
+  repeated UsageGap gaps = 22;
+}
+
+// UsageGap is a window an account's meter gives no figure for, and why.
+message UsageGap {
+  // The CLI kind ("claude", "agy", "opencode" for OpenCode Go, "codex", "cursor"), and the account ("" the default login).
+  string cli = 1;
+  string account = 2;
+  // "5h", "week" or "month".
+  string window = 3;
+  UsageGapReason reason = 4;
+  // One sentence on it, for a person.
+  string about = 5;
+}
+
+enum UsageGapReason {
+  USAGE_GAP_REASON_UNSPECIFIED = 0;
+  // The CLI's plans have no such limit.
+  USAGE_GAP_REASON_NO_LIMIT = 1;
+  // The CLI names the limit and says it is off now.
+  USAGE_GAP_REASON_OFF = 2;
+  // The CLI didn't give it this time; the plan may have it or not.
+  USAGE_GAP_REASON_NOT_REPORTED = 3;
 }
 
 // OneShotUsage is what one-shot calls spent on one CLI and model.
@@ -5081,7 +5106,7 @@ message CliUsageWindow {
   string cli = 1;
   // The account's plan as its meter names it ("Free" for Grok Build's Free plan); "" when the meter names none.
   string plan = 2;
-  // "5h" or "week" (Codex), "week" (Grok Build's pool).
+  // "5h", "week" or "month" (Codex; the month is a person's spend limit), "week" (Grok Build's pool).
   string label = 3;
   double used = 4;
   google.protobuf.Timestamp resets_at = 5;

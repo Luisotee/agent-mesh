@@ -219,13 +219,15 @@ fun leadRows(h: SidebarHost, hideEnded: Boolean = false): List<LeadRow> {
         val all = base.agents()
         val ledBy = if (t.run.leadId.isEmpty()) null else h.agents[t.run.leadId]
         val leader = ledBy ?: lead?.agent
+        // One whose lead crashed stays in sight until the user has opened it.
+        val crashed = t.run.newsSeq > t.run.readSeq && lead?.agent?.let { !it.archived && hasFailed(it) } == true
         out.add(
             base.copy(
                 waiting = all.filter { it.id in h.waiting }.mapTo(LinkedHashSet()) { it.id },
                 needs = all.count { it.id in h.waiting },
                 last = maxOf(t.run.createdMs(), all.maxOfOrNull(::activity) ?: 0L),
                 created = t.run.createdMs(),
-                earlier = t.run.status == RunStatus.RUN_STATUS_CLOSED || (all.isNotEmpty() && all.none { alive(it) || comesBack(it) } && ledBy?.let { alive(it) || comesBack(it) } != true),
+                earlier = t.run.status == RunStatus.RUN_STATUS_CLOSED || (!crashed && all.isNotEmpty() && all.none { alive(it) || comesBack(it) } && ledBy?.let { alive(it) || comesBack(it) } != true),
                 working = all.count { it.state == AgentState.AGENT_STATE_WORKING || it.state == AgentState.AGENT_STATE_STARTING || comesBack(it) },
                 merged = all.sumOf { a -> h.pullRequests[a.id]?.pullRequestsList?.count { it.state == "merged" } ?: 0 },
                 trouble = all.count(::inTrouble),

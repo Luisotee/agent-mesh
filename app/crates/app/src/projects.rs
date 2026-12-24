@@ -39,9 +39,12 @@ impl Shell {
         setting.as_ref().and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(|r| r.trim_end_matches('/').to_owned()).collect()
     }
 
-    /// The rail's tiles, in its order; a super project's repos are in it.
+    /// The rail's tiles, in its order; a super project's repos are in it. The open project's stays, whatever goes on there.
     pub(crate) fn on_rail<'a>(&self, entries: &'a [Entry<'a>]) -> Vec<&'a Entry<'a>> {
-        let mut shown: Vec<&Entry<'_>> = entries.iter().filter(|e| e.within.is_none() && (e.all().any(|e| e.needs > 0) || (!self.hidden.contains(&e.key) && !e.is_quiet()))).collect();
+        let mut shown: Vec<&Entry<'_>> = entries
+            .iter()
+            .filter(|e| e.within.is_none() && (e.all().any(|e| e.needs > 0) || (!self.hidden.contains(&e.key) && (!e.is_quiet() || self.nav.project.as_deref() == Some(&e.key)))))
+            .collect();
         shown.sort_by_cached_key(|e| {
             let pins = self.pins(e.host);
             folders(e).iter().filter_map(|f| pins.iter().position(|p| p == f)).min().unwrap_or(usize::MAX)

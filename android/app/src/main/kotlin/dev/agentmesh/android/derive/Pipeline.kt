@@ -163,7 +163,7 @@ private fun rowOf(a: OverviewAgent, title: String, said: String?, rests: Boolean
 }
 
 /** The pipeline of a run from its overview; [repo] is the run's project, which short names drop from a worker's name. [said]: the word an agent's row has for it, so one state reads as one word everywhere; [named]: its name there, which knows the agent's own repo; [rests]: whether nothing of it goes on or is owed. */
-fun pipelineOf(o: RunOverview, repo: String, named: (agentId: String) -> String? = { null }, rests: (agentId: String) -> Boolean = { true }, said: (agentId: String) -> String? = { null }): Pipeline {
+fun pipelineOf(o: RunOverview, repo: String, named: (agentId: String) -> String? = { null }, rests: (agentId: String) -> Boolean = { true }, returns: (agentId: String) -> Boolean = { false }, said: (agentId: String) -> String? = { null }): Pipeline {
     val seen = HashSet<String>()
     val rows = ArrayList<PipelineRow>()
     for (a in o.troubleList + o.workingList + o.idleList) {
@@ -182,6 +182,8 @@ fun pipelineOf(o: RunOverview, repo: String, named: (agentId: String) -> String?
         val pr = p.pullRequest
         if (pr.state != "merged") continue
         val row = byId[pr.agentId]
+        // An earlier one of a worker with an open row, or of one about to be brought back, doesn't make it done.
+        if (if (row != null) row.tone != Tone.Merged else returns(pr.agentId)) continue
         add(row?.agentId.orEmpty(), row?.title ?: shortName(p.agentName, repo), pr)
     }
     // A merged pull request the overview's done list does not carry (the lists are separate reads of the same state).

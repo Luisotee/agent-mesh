@@ -20,7 +20,7 @@ import { isAlive, type Lead } from '../lists'
 import { useReadOnly } from '../pages/kit'
 import { href } from '../router'
 import { useHost, type HostLists } from '../use'
-import { doing, lastWord } from '../words'
+import { doing, endedWords, lastWord } from '../words'
 import { Nothing, Steps } from './parts'
 
 const FIRST = 4
@@ -81,7 +81,7 @@ interface Job extends PipelineRow { over: boolean }
 /** The run's tasks: a worker with a prompt held for the user waits for them, and one whose process ended is over, though the overview may say neither. */
 function tasksOf(at: HostLists, lead: Lead, o: RunOverview): Job[] {
   const s = at.host.store.getState()
-  const { rows, recent } = pipelineOf(o, lead.agent?.repo ?? '', (id) => s.agents[id] && doing(s, at.lists, s.agents[id]), (id) => at.lists.views[id]?.rests)
+  const { rows, recent } = pipelineOf(o, lead.agent?.repo ?? '', (id) => s.agents[id] && doing(s, at.lists, s.agents[id]), (id) => at.lists.views[id]?.rests, (id) => !!s.agents[id]?.pendingReopen)
   // A planner whose plan another agent builds has no task of its own: that one's is its task.
   const builds = (id: string) => !(s.agents[id]?.phase === AgentPhase.PLANNING && s.agents[s.agents[id].executorId])
   const jobs = rows.filter((r) => builds(r.agentId)).map((r): Job => {
@@ -96,8 +96,7 @@ function tasksOf(at: HostLists, lead: Lead, o: RunOverview): Job[] {
     return { ...r, over: r.kind === 'work' && r.tone === 'done' }
   })
   jobs.sort((a, b) => Number(a.over) - Number(b.over) || a.rank - b.rank)
-  // A worker's earlier merged pull request is not a second task beside its own row.
-  const merged = recent.filter((m) => !jobs.some((j) => j.agentId === m.agentId)).map((m): Job => ({ agentId: m.agentId, title: m.title, about: '', kind: 'change', steps: [], at: 5, tone: 'merged', word: 'Merged', doing: '', needs: false, rank: 5, over: true, pr: { number: m.number, url: m.url } as PipelineRow['pr'] }))
+  const merged = recent.map((m): Job => ({ agentId: m.agentId, title: m.title, about: '', kind: 'change', steps: [], at: 5, tone: 'merged', word: 'Merged', doing: '', needs: false, rank: 5, over: true, pr: { number: m.number, url: m.url } as PipelineRow['pr'] }))
   return [...jobs, ...merged]
 }
 
@@ -120,7 +119,7 @@ function Tasks({ at, lead, o }: { at: HostLists; lead: Lead; o: RunOverview }) {
           </a>
         )
       })}
-      {over.length > 0 && <Fold words={`${over.length} done`} list={over}>{(t) => <Old key={`${t.agentId}/${t.pr?.number}`} title={t.title} note={[t.pr && `#${t.pr.number}`, ['Failed', 'Stopped', 'At a limit'].includes(t.word) && t.word].filter(Boolean).join(' ')} to={t.agentId ? href({ at: 'agent', host: id, agent: t.agentId }) : t.pr?.url || undefined} />}</Fold>}
+      {over.length > 0 && <Fold words={endedWords(over.length, over.filter((t) => t.word === 'Failed').length)} list={over}>{(t) => <Old key={`${t.agentId}/${t.pr?.number}`} title={t.title} note={[t.pr && `#${t.pr.number}`, ['Failed', 'Stopped', 'At a limit'].includes(t.word) && t.word].filter(Boolean).join(' ')} to={t.agentId ? href({ at: 'agent', host: id, agent: t.agentId }) : t.pr?.url || undefined} />}</Fold>}
     </Part>
   )
 }

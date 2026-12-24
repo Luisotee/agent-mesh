@@ -244,6 +244,12 @@ pub fn last_word(a: &Agent, prs: Option<&AgentPullRequests>, reported_failed: bo
     }
 }
 
+/// How many agents ended, those that failed apart: "3 done, 1 failed".
+pub fn ended_words(ended: usize, failed: usize) -> String {
+    let parts = [(ended - failed, "done"), (failed, "failed")];
+    parts.iter().filter(|(n, _)| *n > 0).map(|(n, word)| format!("{n} {word}")).collect::<Vec<_>>().join(", ")
+}
+
 /// When a declared wait ends, if that is still ahead.
 pub fn wait_until(w: &AgentWait) -> Option<SystemTime> {
     let until = UNIX_EPOCH + std::time::Duration::from_secs(u64::try_from(w.until?.seconds).ok()?);

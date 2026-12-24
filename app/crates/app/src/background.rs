@@ -38,6 +38,8 @@ pub struct Left {
     pub files: HashMap<String, Vec<Tile>>,
     /// Where the window was and how large; none before the first.
     pub bounds: Option<WindowBounds>,
+    /// The super projects that are open only while the user is in them.
+    pub visited: Vec<String>,
 }
 
 pub struct Background {

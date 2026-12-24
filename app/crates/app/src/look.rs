@@ -3,7 +3,7 @@
 
 use agent_mesh_client::HostState;
 use agent_mesh_client::lists::{AgentView, Ask, Bucket, Group, Lead, Lists, Project, Stage};
-use agent_mesh_client::models::{choice_label, cli_name};
+use agent_mesh_client::models::{Vendor, choice_label, cli_name};
 use agent_mesh_client::proto::{Agent, AgentRole, AgentState};
 use agent_mesh_client::words::repo_name;
 use gpui_kit::assets::IconName;
@@ -317,41 +317,7 @@ pub fn model_name(state: &HostState, kind: &str, model: &str) -> String {
     choice_label(effortless.unwrap_or(id))
 }
 
-/// The vendor whose mark stands beside a model: by its id, else by the CLI that runs it.
+/// The mark that stands beside a model: its maker's, else that of the CLI that runs it.
 pub fn vendor(cli: &str, model: &str) -> &'static str {
-    let m = model.to_ascii_lowercase();
-    const BY_NAME: [(&str, &str); 12] = [
-        ("claude", "claude"),
-        ("gemini", "gemini"),
-        ("deepseek", "deepseek"),
-        ("kimi", "moonshot"),
-        ("glm", "zai"),
-        ("qwen", "qwen"),
-        ("minimax", "minimax"),
-        ("mimo", "xiaomi"),
-        ("grok", "xai"),
-        ("longcat", "meituan"),
-        ("nemotron", "nvidia"),
-        ("step", "stepfun"),
-    ];
-    if m.starts_with("local/") {
-        return "local";
-    }
-    // Tencent's are `hy3`, `hy4-…`: two letters that also start other names.
-    if m.rsplit('/').next().and_then(|m| m.strip_prefix("hy")).is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit())) {
-        return "tencent";
-    }
-    for (needle, v) in BY_NAME {
-        if m.contains(needle) {
-            return v;
-        }
-    }
-    match cli {
-        "claude" => "claude",
-        "agy" => "gemini",
-        "opencode" => "opencode",
-        "copilot" => "copilot",
-        "grok" => "xai",
-        _ => "other",
-    }
+    Vendor::of_model_on(cli, model).mark()
 }
