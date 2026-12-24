@@ -142,8 +142,7 @@ fun HomeScreen(model: HomeModel, a: HomeActions, modifier: Modifier = Modifier, 
     val reduced = LocalReducedMotion.current
     fun go(i: Int) { scope.launch { if (reduced) pager.scrollToPage(i) else pager.animateScrollToPage(i) } }
     BackHandler(enabled = pager.currentPage > 0) { go(0) }
-    val projects = remember(model.tabs) { model.tabs.all.associateBy { it.key } }
-    CompositionLocalProvider(LocalAsk provides { host, action -> asking = host to action }, LocalOpenAgent provides open, LocalProjects provides projects) {
+    CompositionLocalProvider(LocalAsk provides { host, action -> asking = host to action }, LocalOpenAgent provides open, LocalProjects provides model.tabs.byKey) {
         Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().testTag("home")) {
             TopRow(model, limits, a) { showLimits = true }
             model.hosts.forEach { h -> key(h.hostId) { RecordControl(h.hostId, h.name, asking = recordOn == h.hostId) { recordOn = "" } } }
@@ -420,7 +419,7 @@ private fun ProjectPage(tab: ProjectTab, model: HomeModel, a: HomeActions) {
             if (titled && (s.leads.isNotEmpty() || p.shells.isNotEmpty() || s.also.any { it.across.isEmpty() })) item(key = "s:${p.key}", contentType = "section") {
                 Text(if (p.repo.endsWith("/groups/${tab.group}")) tab.name else p.name, Modifier.padding(start = 28.dp, top = 14.dp, bottom = 6.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            s.leads.forEach { l -> leadBlock(l, "", tone, canAct, a, waits, opened, ::flip) }
+            s.leads.forEach { l -> leadBlock(l, "", p.repo, tone, canAct, a, waits, opened, ::flip) }
             itemsIndexed(p.shells, key = { _, sh -> "sh:${sh.id}" }, contentType = { _, _ -> "shell" }) { i, sh -> Box(motionItem()) { ShellLine(tab.hostId, sh, p.shells.size > 1, i, canAct, a) } }
             // On a folded page the super project's own leads are at its top already.
             val across = if (tab.within.isEmpty()) emptyList() else s.also.filter { it.across.isNotEmpty() }
@@ -432,7 +431,7 @@ private fun ProjectPage(tab: ProjectTab, model: HomeModel, a: HomeActions) {
             if (also.isNotEmpty()) {
                 val k = "also:${p.key}"
                 item(key = k, contentType = "fold") { FoldRow("Also working here (${also.size})", k in opened, { flip(k) }, Modifier.padding(horizontal = 12.dp)) }
-                if (k in opened) also.forEach { l -> leadBlock(l, "also:${p.key}:", tone, canAct, a, waits, opened, ::flip) }
+                if (k in opened) also.forEach { l -> leadBlock(l, "also:${p.key}:", p.repo, tone, canAct, a, waits, opened, ::flip) }
             }
         }
         if (tab.sections.all { it.leads.isEmpty() && it.project.shells.isEmpty() && it.also.isEmpty() }) item(key = "none") { Text("No lead is running here.", Modifier.padding(horizontal = 26.dp, vertical = 14.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -446,16 +445,16 @@ private fun ProjectPage(tab: ProjectTab, model: HomeModel, a: HomeActions) {
 }
 
 /** A lead's card, its agents as a tree under it, and its ended ones in one fold. */
-private fun LazyListScope.leadBlock(l: LeadItem, prefix: String, tone: Tone, canAct: Boolean, a: HomeActions, waits: Map<String, dev.agentmesh.gen.agentmesh.v1.AgentWait>, opened: Set<String>, flip: (String) -> Unit) {
+private fun LazyListScope.leadBlock(l: LeadItem, prefix: String, /** The project of the page; its agents of another say which. */ here: String, tone: Tone, canAct: Boolean, a: HomeActions, waits: Map<String, dev.agentmesh.gen.agentmesh.v1.AgentWait>, opened: Set<String>, flip: (String) -> Unit) {
     val k = prefix + l.key
     item(key = "l:$k", contentType = "card") { Box(motionItem().padding(horizontal = 12.dp).padding(top = 4.dp)) { LeadCard(l, tone, canAct, a, waits) } }
     itemsIndexed(l.agents, key = { _, x -> "a:$k:${x.agent.id}" }, contentType = { _, _ -> "agent" }) { i, x ->
-        Box(motionItem().padding(horizontal = 12.dp)) { AgentTreeRow(l.row.hostId, x, tone, last = i == l.agents.lastIndex && l.done.isEmpty(), canAct, a, inProject = l.across.isNotEmpty()) }
+        Box(motionItem().padding(horizontal = 12.dp)) { AgentTreeRow(l.row.hostId, x, tone, last = i == l.agents.lastIndex && l.done.isEmpty(), canAct, a, here = here) }
     }
     if (l.done.isEmpty()) return
     val open = "done:$k" in opened
     item(key = "d:$k", contentType = "fold") { Box(motionItem().padding(horizontal = 12.dp)) { FoldRow("${l.done.size} done", open, { flip("done:$k") }, tone = tone) } }
-    if (open) items(l.done, key = { x -> "x:$k:${x.agent.id}" }, contentType = { "agent" }) { x -> Box(motionItem().padding(start = 76.dp, end = 12.dp)) { AgentTreeRow(l.row.hostId, x, tone, last = true, canAct, a, tree = false) } }
+    if (open) items(l.done, key = { x -> "x:$k:${x.agent.id}" }, contentType = { "agent" }) { x -> Box(motionItem().padding(start = 76.dp, end = 12.dp)) { AgentTreeRow(l.row.hostId, x, tone, last = true, canAct, a, tree = false, here = here) } }
 }
 
 @Composable

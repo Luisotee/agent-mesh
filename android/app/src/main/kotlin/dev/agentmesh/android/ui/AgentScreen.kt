@@ -64,6 +64,7 @@ import dev.agentmesh.android.derive.actOf
 import dev.agentmesh.android.derive.workOf
 import dev.agentmesh.android.derive.LeadRow
 import dev.agentmesh.android.derive.agents
+import dev.agentmesh.android.derive.ProjectTab
 import dev.agentmesh.android.derive.isLead
 import dev.agentmesh.android.derive.isWorking
 import dev.agentmesh.android.derive.shortName
@@ -75,6 +76,7 @@ import dev.agentmesh.android.ui.chat.ChatTab
 import dev.agentmesh.android.ui.home.MenuItem
 import dev.agentmesh.android.ui.home.ModelMark
 import dev.agentmesh.android.ui.home.WithMenu
+import dev.agentmesh.android.ui.home.projectOf
 import dev.agentmesh.android.ui.messages.SendMessageSheet
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.Run
@@ -146,7 +148,7 @@ fun AgentScreen(
     Row(Modifier.fillMaxSize()) {
     CompositionLocalProvider(LocalTone provides tone) {
         SheetFrame(tone.tint, Modifier.weight(1f), head = {
-            Header(agent, run, screen, terminal, beside, onBack, onTerminal = { terminal = !terminal }) { details = if (panel) !details else true }
+            Header(agent, agent?.let { projectOf(runtime.hostId, it) }, run, screen, terminal, beside, onBack, onTerminal = { terminal = !terminal }) { details = if (panel) !details else true }
             if (agent != null) AgentSwitch(runtime, screen, agent) { onAgent(it.id, Tab.Chat) }
         }) {
                 if (agent == null) Text("This agent is no longer on the host.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -175,7 +177,7 @@ fun AgentScreen(
 
 /** Who is on screen: a lead by its run's title, another agent by its own, with the exact model and what it is doing now. */
 @Composable
-private fun Header(agent: Agent?, run: Run?, screen: AgentScreenState, terminal: Boolean, beside: Boolean, onBack: () -> Unit, onTerminal: () -> Unit, onDetails: () -> Unit) {
+private fun Header(agent: Agent?, project: ProjectTab?, run: Run?, screen: AgentScreenState, terminal: Boolean, beside: Boolean, onBack: () -> Unit, onTerminal: () -> Unit, onDetails: () -> Unit) {
     val lead = agent != null && isLead(agent)
     HeadRow(beside, onBack) {
         if (agent != null) {
@@ -185,6 +187,8 @@ private fun Header(agent: Agent?, run: Run?, screen: AgentScreenState, terminal:
                 val title = if (lead && run?.setup == true) "Operator" else if (lead) run?.title.orEmpty().ifEmpty { agent.name } else shortName(agent)
                 Text(title, Modifier.testTag("agent-title"), style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.5.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                    // A worker of another repo than its lead's says which, as its row does.
+                    if (project != null && !lead && agent.repo != screen.row?.leader?.repo) Text(project.name, Modifier.testTag("agent-project"), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = LocalTone.current.color, maxLines = 1)
                     ModelMark(agent, Modifier.testTag("agent-model"))
                     // The disc shows that it works or rests; what else there is to say is said in words.
                     val plain = isWorking(agent) || agent.state == AgentState.AGENT_STATE_IDLE && screen.waits[agent.id]?.let { it.kind == AgentWaitKind.AGENT_WAIT_KIND_MESSAGE } != false && busy == 0
@@ -219,7 +223,7 @@ private fun AgentSwitch(runtime: HostRuntime, screen: AgentScreenState, agent: A
             val isLead = a.id == lead?.id
             Surface(selected = on, onClick = { if (!on) onOpen(a) }, modifier = Modifier.heightIn(min = 48.dp).testTag("switch-${a.name}"), shape = CircleShape, color = if (on) rail.sunk else Color.Transparent) {
                 Row(Modifier.padding(start = 7.dp, end = 16.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                    AgentAvatar(a, actOf(a, screen.waits[a.id], a.id in row.waiting && !on, busy = isLead && busy), tone, 34.dp, crown = false)
+                    AgentAvatar(a, actOf(a, screen.waits[a.id], a.id in row.waiting && !on, busy = isLead && busy), projectOf(runtime.hostId, a)?.let { toneOf(it.colour) } ?: tone, 34.dp, crown = false)
                     Text(if (isLead) "Lead" else shortName(a), Modifier.widthIn(max = 180.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }

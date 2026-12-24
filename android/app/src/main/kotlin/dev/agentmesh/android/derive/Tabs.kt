@@ -220,7 +220,10 @@ data class HomeTabs(val tabs: List<ProjectTab>, /** The projects with nothing go
     /** Every project and super project, a folded one's repos before it: the first that has something is where it belongs. */
     val all: List<ProjectTab> get() = (tabs + quiet).flatMap { it.inside + it }
 
-    /** The look of the project an agent works for: its run's lead's. */
+    /** The same by [ProjectTab.key]. */
+    val byKey: Map<String, ProjectTab> by lazy { all.associateBy { it.key } }
+
+    /** The look of the project a run is of: its lead's. */
     fun tabOf(hostId: String, run: Run?): ProjectTab? = run?.let { r -> all.firstOrNull { t -> t.hostId == hostId && t.sections.any { s -> (s.leads + s.earlier).any { it.row.run.id == r.id } } } }
 }
 

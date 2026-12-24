@@ -84,7 +84,7 @@ import dev.agentmesh.gen.agentmesh.v1.RunStatus
 /** Asks the root to confirm an action on the host it is given. */
 val LocalAsk = compositionLocalOf<(String, AgentAction) -> Unit> { { _, _ -> } }
 
-/** Every project's tab by `projectKey`: what a super project's lead and agents are coloured by. */
+/** Every project's tab by `projectKey`: what an agent is coloured by, and named by where that is not the page's own project. */
 val LocalProjects = compositionLocalOf<Map<String, ProjectTab>> { emptyMap() }
 
 /** The agent on screen, `host to agent`: its row is marked on a wide window. */
@@ -105,6 +105,10 @@ fun ModelMark(a: Agent, modifier: Modifier = Modifier) {
 }
 
 private val ROW = RoundedCornerShape(22.dp)
+
+/** The project an agent works in, which may be another than its lead's; null for a super project's own lead. */
+@Composable
+fun projectOf(hostId: String, a: Agent): ProjectTab? = LocalProjects.current[projectKey(hostId, a.repo)]
 
 @Composable
 private fun rowColors(ground: Color = Color.Transparent) = ListItemDefaults.colors(containerColor = ground)
@@ -193,7 +197,7 @@ fun LeadCard(l: LeadItem, tone: Tone, canAct: Boolean, a: HomeActions, waits: Ma
             modifier = Modifier.fillMaxWidth().testTag("lead-card"), shapes = ListItemDefaults.shapes(shape = ROW),
             colors = rowColors(if (open || l.agents.isNotEmpty() || l.done.isNotEmpty() && isWorking(lead)) r.sunk else Color.Transparent),
             contentPadding = PaddingValues(start = 16.dp, top = 14.dp, end = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically,
-            leadingContent = { LeadAvatar(l, tone, waits = waits) },
+            leadingContent = { LeadAvatar(l, lead?.let { projectOf(l.row.hostId, it) }?.let { toneOf(it.colour) } ?: tone, waits = waits) },
             trailingContent = if (l.asks > l.agents.count { it.asks } || l.fresh) ({ if (l.asks > 0) NeedCount(l.asks) else Box(Modifier.size(11.dp).background(r.drawn, CircleShape).semantics { contentDescription = "New" }) }) else null,
             supportingContent = {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -231,11 +235,11 @@ private fun Modifier.branch(tone: Tone, last: Boolean, depth: Int = 0): Modifier
 
 /** An agent under its lead. */
 @Composable
-fun AgentTreeRow(hostId: String, item: AgentItem, tone: Tone, last: Boolean, canAct: Boolean, a: HomeActions, tree: Boolean = true, /** Says which project it works in: the lead is a super project's. */ inProject: Boolean = false) {
+fun AgentTreeRow(hostId: String, item: AgentItem, tone: Tone, last: Boolean, canAct: Boolean, a: HomeActions, tree: Boolean = true, /** The project it is listed under: a row says its own when it is another. */ here: String = "") {
     val agent = item.agent
     val r = rail
     val open = LocalOpenAgent.current == hostId to agent.id
-    val project = if (inProject) LocalProjects.current[projectKey(hostId, agent.repo)] else null
+    val project = projectOf(hostId, agent)
     val own = project?.let { toneOf(it.colour) } ?: tone
     Box(if (tree) Modifier.branch(tone, last, item.depth.coerceAtMost(3)) else Modifier) {
         WithMenu({ d -> AgentMenu(hostId, agent, canAct, a, d) }) { openMenu ->
@@ -248,7 +252,7 @@ fun AgentTreeRow(hostId: String, item: AgentItem, tone: Tone, last: Boolean, can
                 supportingContent = {
                     // Large text puts the model on a line of its own.
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                        if (project != null) Text(project.name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = own.color, maxLines = 1)
+                        if (project != null && agent.repo != here) Text(project.name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = own.color, maxLines = 1)
                         val works = item.act.kind == ActKind.Work
                         Text(item.words, style = MaterialTheme.typography.bodySmall, fontWeight = if (works || item.asks) FontWeight.SemiBold else null, color = if (item.asks) r.needText else if (works) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         ModelMark(agent)
