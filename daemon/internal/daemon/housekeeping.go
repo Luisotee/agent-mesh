@@ -397,8 +397,8 @@ func (d *Daemon) hkDeps(ctx context.Context, apply bool) []*v1.HousekeepingItem 
 		}
 	}
 	type wt struct {
-		alive, open bool
-		last        time.Time
+		alive, open, orphan bool
+		last                time.Time
 	}
 	byPath := map[string]*wt{}
 	for _, a := range agents {
@@ -420,10 +420,11 @@ func (d *Daemon) hkDeps(ctx context.Context, apply bool) []*v1.HousekeepingItem 
 	}
 	for _, p := range d.orphanFolders(known) {
 		if fi, err := os.Lstat(filepath.Join(p, ".git")); err == nil && byPath[p] == nil {
-			byPath[p] = &wt{last: fi.ModTime()}
+			byPath[p] = &wt{last: fi.ModTime(), orphan: true}
 		}
 	}
 	var items []*v1.HousekeepingItem
+	live := snapshotLivePaths()
 	for p, w := range byPath {
 		if ctx.Err() != nil {
 			break
@@ -435,8 +436,19 @@ func (d *Daemon) hkDeps(ctx context.Context, apply bool) []*v1.HousekeepingItem 
 		if w.alive || w.last.After(due) || !pathExists(filepath.Join(p, ".git")) {
 			continue
 		}
-		for _, abs := range depFolders(ctx, p) {
+		folders := depFolders(ctx, p)
+		if w.orphan && len(folders) > 0 {
+			// Its agent's row is gone, and with it when it was last used: the files say it.
+			if inUse, _ := live.inUse(p); inUse || readTree(ctx, p, due).fresh {
+				continue
+			}
+		}
+		for _, abs := range folders {
 			size := dirSize(ctx, abs)
+			if why := clonedWork(ctx, p, abs); why != "" {
+				items = append(items, keepItem("deps", abs, size, why))
+				continue
+			}
 			if apply {
 				mu := d.worktreeLock(p)
 				mu.Lock()

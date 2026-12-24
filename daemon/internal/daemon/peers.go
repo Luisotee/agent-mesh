@@ -396,9 +396,18 @@ func (d *Daemon) RemovePeer(ctx context.Context, req *connect.Request[v1.RemoveP
 			}
 		}
 	}
+	// Another peer imported from the same bin/mesh folder still works in it: it stays.
+	shared := false
+	if all, err := r.ListPeers(""); err == nil {
+		for _, o := range all {
+			if o.Name != p.Name && !o.InClone && sameDir(o.Worktree, p.Worktree) {
+				shared = true
+			}
+		}
+	}
 	// Its worktree is the daemon's to remove, but not data git ignores there or in the clone: said before anything goes.
 	doomed := []string{}
-	if !p.InClone && within(p.Worktree, d.peerWorktree("")) {
+	if !p.InClone && !shared && within(p.Worktree, d.peerWorktree("")) {
 		doomed = append(doomed, p.Worktree)
 	}
 	if m.DeleteClone {
@@ -426,15 +435,6 @@ func (d *Daemon) RemovePeer(ctx context.Context, req *connect.Request[v1.RemoveP
 	// (that folder is the user's), and a folder outside the daemon's worktrees (one imported from bin/mesh, which may
 	// still list it) is left whatever its state: it is not the daemon's to delete.
 	own := strings.HasPrefix(filepath.Clean(p.Worktree)+string(filepath.Separator), filepath.Clean(d.peerWorktree(""))+string(filepath.Separator))
-	// Another peer imported from the same bin/mesh folder still works in it: it stays.
-	shared := false
-	if all, err := d.store.Read(ctx).ListPeers(""); err == nil {
-		for _, o := range all {
-			if o.Name != p.Name && !o.InClone && sameDir(o.Worktree, p.Worktree) {
-				shared = true
-			}
-		}
-	}
 	switch {
 	case p.InClone:
 	case shared:

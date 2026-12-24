@@ -94,10 +94,14 @@ clean() {
   clean_go
   if [ "$app_days" -gt 0 ]; then clean_apps; fi
   if command -v pnpm >/dev/null && [ -z "$(find "$base/.pnpm-pruned" -mtime -7 2>/dev/null)" ]; then
-    touch "$base/.pnpm-pruned"
-    pgrep -u "$(id -u)" -f pnpm >/dev/null || pnpm store prune >/dev/null 2>&1
+    # Told by the program: this script's own command line names pnpm too.
+    if ! pgrep -u "$(id -u)" -f '^([^ ]*/)?(pnpm|node .*pnpm)' >/dev/null; then
+      pnpm store prune >/dev/null 2>&1
+      touch "$base/.pnpm-pruned"
+    fi
   fi
-  du -sk "$HOME" 2>/dev/null | cut -f1 >"$base/.size"
+  du -sk "$HOME" 2>/dev/null | cut -f1 >"$base/.size.new"
+  mv -f "$base/.size.new" "$base/.size"
 }
 
 used() { df -P "$HOME" | awk 'NR == 2 { sub(/%/, "", $5); print $5 }'; }

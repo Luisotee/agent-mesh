@@ -2347,8 +2347,12 @@ func (d *Daemon) startTerminal(ctx context.Context, a *v1.Agent, token string, p
 		return "", err
 	}
 	if !isAdopted(a) {
-		if err := d.makeAgentTemps(a.Id); err != nil {
+		short, err := d.makeAgentTemps(a.Id)
+		if err != nil {
 			return "", err
+		}
+		if plan.Env[shortTempEnv] == d.agentShortTemp(a.Id) { // not one the user set
+			plan.Env[shortTempEnv] = short
 		}
 	}
 	if err := fsutil.WriteAtomic(d.paths.AgentToken(a.Id), []byte(token+"\n"), 0o600); err != nil {

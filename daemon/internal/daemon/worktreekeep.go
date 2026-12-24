@@ -93,12 +93,13 @@ func (s *ignoredScan) path(ctx context.Context, root string) string {
 		}
 		if e.IsDir() {
 			if remadeFolder(p) {
+				if why = clonedWork(ctx, s.top, p); why != "" {
+					return fs.SkipAll
+				}
 				return filepath.SkipDir
 			}
 			if pathExists(filepath.Join(p, ".git")) {
-				if w := nestedWork(ctx, p); w != "" {
-					why = fmt.Sprintf("the repository %s in it, which git ignores, holds work: %s", relTo(s.top, p), w)
-				} else {
+				if why = clonedWork(ctx, s.top, p); why == "" {
 					why = s.checkout(ctx, p)
 				}
 				if why != "" {
@@ -133,6 +134,25 @@ func (s *ignoredScan) included(p string, fi fs.FileInfo) bool {
 	}
 	src, err := os.Lstat(filepath.Join(s.repo, filepath.FromSlash(relTo(s.top, p))))
 	return err == nil && src.Mode().IsRegular() && src.Size() == fi.Size()
+}
+
+// clonedWork names the first repository with work in it that is cloned at or in an ignored folder of the worktree top ("" when none
+// is). A build's output folder can be one (a `dist` checked out from the pages branch), and pip clones into `.venv/src`.
+// Of `node_modules` only the folder itself is looked at: installs leave no repository in it.
+func clonedWork(ctx context.Context, top, dir string) string {
+	repos := []string{dir}
+	if filepath.Base(dir) != "node_modules" {
+		repos, _ = findCheckouts(ctx, dir)
+	}
+	for _, r := range repos {
+		if !pathExists(filepath.Join(r, ".git")) {
+			continue
+		}
+		if w := nestedWork(ctx, r); w != "" {
+			return fmt.Sprintf("the repository %s in it, which git ignores, holds work: %s", relTo(top, r), w)
+		}
+	}
+	return ""
 }
 
 // nestedWork is checkoutWork for a repository inside an ignored folder. One with its own `.git` folder goes with all its

@@ -330,7 +330,8 @@ func offloadRun(env Env, state, host, user, top, wd string, command []string) (i
 	// 1. the host's disk, cleaned when it is time (offload_clean.sh), and its refs, so the bundle leaves out what it has.
 	var refs bytes.Buffer
 	keep := cleanupSettings(env, state)
-	rc, err := remote(keep.vars()+offloadClean+"\nset -e; mkdir -p "+dir+"; cd "+dir+"; [ -d repo.git ] || git init -q --bare repo.git; git -C repo.git for-each-ref --format='%(objectname)'", nil, &refs)
+	// The touch comes first: a copy unused for 30 days would be cleaned away under this run.
+	rc, err := remote("mkdir -p "+dir+"; touch "+dir+"\n"+keep.vars()+offloadClean+"\nset -e; cd "+dir+"; [ -d repo.git ] || git init -q --bare repo.git; git -C repo.git for-each-ref --format='%(objectname)'", nil, &refs)
 	if err != nil || rc != 0 {
 		return 0, "can't use " + host + " (" + exitWhy(rc, err) + ")"
 	}

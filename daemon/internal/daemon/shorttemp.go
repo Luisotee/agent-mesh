@@ -2,7 +2,7 @@ package daemon
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -22,6 +22,7 @@ const (
 	shortTempEnv    = "AGENT_MESH_SHORT_TMP"
 	shortTempBase   = "/var/tmp"
 	shortTempPrefix = "am-"
+	shortTempOwner  = ".agent-mesh-state" // the state dir of the daemon that made the folder
 )
 
 // agentShortTemp is an agent's short temp folder: its own temp dir where there is no /var/tmp (Windows), in a `go test` daemon, and
@@ -37,18 +38,36 @@ func (d *Daemon) agentShortTemp(id string) string {
 	return dir
 }
 
-// makeAgentTemps makes an agent's temp folders for a launch.
-func (d *Daemon) makeAgentTemps(id string) error {
-	if err := os.MkdirAll(d.paths.AgentTemp(id), 0o700); err != nil {
-		return err
+// makeAgentTemps makes an agent's temp folders for a launch, and says which one is its short one: its own temp dir when the short
+// one can't be made.
+func (d *Daemon) makeAgentTemps(id string) (short string, err error) {
+	own := d.paths.AgentTemp(id)
+	if err := os.MkdirAll(own, 0o700); err != nil {
+		return "", err
 	}
-	short := d.agentShortTemp(id)
-	if err := os.MkdirAll(short, 0o700); err != nil {
-		d.log.Warn("making an agent's short temp folder", "agent", id, "err", err) // its own temp dir still serves
-	} else if short != d.paths.AgentTemp(id) && !privateDir(short) {
-		return fmt.Errorf("%s was taken by somebody else a moment ago: start the agent again", short) // its launch names the folder
+	short = d.agentShortTemp(id)
+	if short == own {
+		return own, nil
 	}
-	return nil
+	err = os.MkdirAll(short, 0o700)
+	if err == nil && !privateDir(short) {
+		err = errors.New("somebody else holds that name")
+	}
+	if err == nil {
+		err = os.WriteFile(filepath.Join(short, shortTempOwner), []byte(d.paths.Dir), 0o600)
+	}
+	if err != nil {
+		d.log.Warn("making an agent's short temp folder", "agent", id, "err", err)
+		return own, nil
+	}
+	return short, nil
+}
+
+// anothersShortTemp says whether a short temp folder belongs to another daemon of the user (a throwaway one, or the one this daemon
+// was started from) whose state dir still stands.
+func (d *Daemon) anothersShortTemp(dir string) bool {
+	owner, err := os.ReadFile(filepath.Join(dir, shortTempOwner))
+	return err == nil && string(owner) != d.paths.Dir && pathExists(string(owner))
 }
 
 // privateDir says whether a path is a real folder of the daemon's own user, closed to others: /var/tmp is everybody's.
@@ -108,8 +127,8 @@ func (d *Daemon) endProcessesIn(ctx context.Context, dir string) {
 	d.log.Info("ended processes left in an agent's temp folder", "folder", dir, "count", len(procs))
 }
 
-// sweepShortTemps removes the short temp folders of agents that have no process any more, and those no agent of this daemon has (another
-// daemon of the user may own one) once nothing in them changed since cutoff.
+// sweepShortTemps removes the short temp folders of agents that have no process any more, and those no agent of this daemon has (unless
+// they are another daemon's) once nothing in them changed since cutoff.
 func (d *Daemon) sweepShortTemps(ctx context.Context, cutoff time.Time) {
 	if isWindows || hkHome() == "" {
 		return
@@ -126,7 +145,7 @@ func (d *Daemon) sweepShortTemps(ctx context.Context, cutoff time.Time) {
 		if idle && !known {
 			dir := filepath.Join(shortTempBase, e.Name())
 			inUse, _ := snapshotLivePaths().inUse(dir)
-			idle = !inUse && oursAndOld(dir, cutoff, os.Getuid())
+			idle = !inUse && !d.anothersShortTemp(dir) && oursAndOld(dir, cutoff, os.Getuid())
 		}
 		if idle {
 			d.removeShortTemp(ctx, id)
