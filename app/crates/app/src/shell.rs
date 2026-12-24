@@ -19,6 +19,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::background::Left;
+use crate::bell::BellState;
 use crate::cards::Other;
 use crate::chat_view::OpenChat;
 use crate::composer::Composer;
@@ -165,6 +166,7 @@ pub struct Shell {
     /// Counts down to the rings standing still while the window is behind another.
     stilling: Option<Task<()>>,
     toasts: Entity<Toasts>,
+    pub(crate) bell: BellState,
     /// The projects removed from this device's rail.
     pub(crate) hidden: Vec<String>,
     /// What the next new agent starts with beyond its first message.
@@ -241,6 +243,7 @@ impl Shell {
             recording: cx.new(|cx| crate::pages::RecordingPill::new(&client, cx)),
             stilling: None,
             toasts: cx.new(|cx| Toasts::new(window, cx)),
+            bell: BellState::new(client.store()),
             held_lists: Arc::default(),
             limits_open: false,
             hidden: client.store().get(projects::HIDDEN).unwrap_or_default(),
@@ -361,6 +364,7 @@ impl Shell {
             self.nav.run = self.state().lists.setup.as_ref().map(|l| l.run.id.clone());
         }
         self.remeasure_tail(cx);
+        self.follow_bell(cx);
         cx.notify();
     }
 

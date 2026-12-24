@@ -108,21 +108,17 @@ impl Shell {
             _ => ("Open", false),
         };
         let (me, target) = (cx.weak_entity(), target.clone());
-        let note = Toast::said(notice.body.clone()).title(notice.title.clone()).name(tag.to_owned()).needs_user(needs).action(word, move |window, cx| {
-            let _ = me.update(cx, |this, cx| this.follow(&target, window, cx));
+        let note = Toast::said(notice.body.clone()).title(notice.title.clone()).name(tag.to_owned()).needs_user(needs).action(word, move |_, cx| {
+            let _ = me.update(cx, |this, cx| this.follow(&target, cx));
         });
         window.toast(note, cx);
         true
     }
 
-    /// Where a notification leads: its agent, or Activity for one about no agent.
-    pub(crate) fn follow(&mut self, target: &Target, window: &mut Window, cx: &mut Context<Self>) {
+    /// Where a notification leads: its agent, or the bell for one about no agent.
+    pub(crate) fn follow(&mut self, target: &Target, cx: &mut Context<Self>) {
         if target.agent.is_empty() {
-            // The Activity of the host that said it.
-            if self.slot().is_none_or(|s| s.host.id() != target.host) {
-                self.nav = Nav { host: Some(target.host.clone()), ..Nav::default() };
-            }
-            self.open_screen(Screen::Activity, window, cx);
+            self.open_bell(cx);
         } else {
             self.go_to(target, cx);
         }

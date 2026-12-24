@@ -246,7 +246,7 @@ impl Background {
             if update {
                 shell.open_screen(Screen::About, window, cx);
             } else if let Some(target) = &target {
-                shell.follow(target, window, cx);
+                shell.follow(target, cx);
             }
         };
         self.with_window(act, cx);

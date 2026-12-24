@@ -111,6 +111,9 @@ impl Shell {
             self.close_find(window, cx);
             return true;
         }
+        if self.bell_key(&chord, cx) {
+            return true;
+        }
         let settings = self.state().settings.clone();
         let set = |key: &str, default: &str| settings.get(key).map_or_else(|| default.to_owned(), |s| agent_mesh_client::settings::value(s).as_str().unwrap_or_default().to_owned());
         let in_terminal = window.context_stack().iter().any(|c| c.contains("Terminal"));
@@ -195,6 +198,8 @@ enum Go {
     Lead(String, String),
     NewLead,
     Operator,
+    /// The panel of the bell.
+    Bell,
     Terminal,
     Screen(Screen),
     Delete(Target),
@@ -213,6 +218,7 @@ impl Shell {
                 cx.notify();
             }
             Go::Operator => self.open_operator(window, cx),
+            Go::Bell => self.open_bell(cx),
             Go::Screen(screen) => self.open_screen(screen, window, cx),
             Go::Delete(target) => self.ask_delete(target, window, cx),
             // The way out of a project's shell.
@@ -306,6 +312,8 @@ fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, height: Pixels, cx
         _ => true,
     };
     let screens: Vec<Screen> = Screen::ALL.into_iter().filter(open).collect();
+    actions = actions.item(CommandItem::new().label("Notifications").icon(IconName::Bell));
+    action_goes.push(Go::Bell);
     let group = screens.iter().fold(CommandGroup::new().label("Screens"), |group, s| group.item(CommandItem::new().label(s.name()).icon(s.icon())));
     let list = Command::new(search).placeholder("Go to or run").aria_label("Command palette").max_h(height).group(projects).group(leads).group(actions).group(group);
     (list, vec![project_goes, lead_goes, action_goes, screens.into_iter().map(Go::Screen).collect()])
