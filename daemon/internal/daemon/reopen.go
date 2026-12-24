@@ -2411,7 +2411,28 @@ func (d *Daemon) revive(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reopen,
 		return rv, err
 	}
 	d.bootRelease(a.Id) // a resume, by hand or by a message, ends the hold a machine restart put on its exit alert (restart.go)
-	return rv, err
+	return rv, d.takeBackTx(tx, a)
+}
+
+// takeBackTx gives a resumed agent its work back from a successor that has stopped (a move whose successor was retired
+// unused): the mark of the move goes (handedOver), and so does the link to that successor, so its next stop and move
+// are its own again. A successor still at work keeps both: the resume is beside it, by its caller's choice.
+func (d *Daemon) takeBackTx(tx *store.Tx, a *v1.Agent) error {
+	next, _ := d.browseHeirOf(tx.Reader, a.Id)
+	if next == "" {
+		return nil
+	}
+	if succ, err := tx.Reader.GetAgent(next); err == nil && !stopped(succ) {
+		return nil
+	}
+	if err := putBrowseHeirTx(tx, a.Id, ""); err != nil {
+		return err
+	}
+	if a.ExecutorId != next {
+		return nil
+	}
+	a.ExecutorId = ""
+	return tx.PutAgent(a)
 }
 
 // reviveAs is revive past its guards.
