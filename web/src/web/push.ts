@@ -106,24 +106,24 @@ export async function pushState(vapidKey: string, own = ''): Promise<PushState> 
  * made with another key than the host's now is made again with it. The page raises no notice of its own only once the
  * host holds the subscription: when the host can't be told, the page stays the one that notifies.
  */
-export async function syncPush(client: MeshClient, vapidKey: string, own = ''): Promise<void> {
+export async function syncPush(client: MeshClient, publicKey: string, own = ''): Promise<void> {
   mark(own, false)
   try {
-    if (own && vapidKey) {
+    if (own && publicKey) {
       // The host's key was replaced: a subscription of its old one, on the page's registration, gets no more pushes.
       const was = localStorage.getItem(keyOf(own))
-      if (was && was !== vapidKey && 'serviceWorker' in navigator) {
+      if (was && was !== publicKey && 'serviceWorker' in navigator) {
         const old = await (await atScope(undefined, '/'))?.pushManager?.getSubscription()
         if (old && madeWith(old, was)) await old.unsubscribe()
       }
-      localStorage.setItem(keyOf(own), vapidKey)
+      localStorage.setItem(keyOf(own), publicKey)
     }
-    if (!pushSupported() || Notification.permission !== 'granted' || !vapidKey) return
-    let { reg, sub } = await held(vapidKey, own)
+    if (!pushSupported() || Notification.permission !== 'granted' || !publicKey) return
+    let { reg, sub } = await held(publicKey, own)
     if (!reg || !sub) return
-    if (!madeWith(sub, vapidKey)) {
+    if (!madeWith(sub, publicKey)) {
       await sub.unsubscribe()
-      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromB64url(vapidKey) })
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromB64url(publicKey) })
     }
     await registerPush(client, { endpoint: sub.endpoint, p256dh: b64url(sub.getKey('p256dh')), auth: b64url(sub.getKey('auth')) })
     mark(own, true)
