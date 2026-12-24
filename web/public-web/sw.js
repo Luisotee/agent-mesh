@@ -19,7 +19,7 @@ self.addEventListener('activate', (event) => {
 })
 
 const OFFLINE = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>agent-mesh</title>
-<style>body{margin:0;display:grid;place-items:center;min-height:100vh;background:#282a36;color:#f8f8f2;font:15px system-ui,sans-serif;text-align:center;padding:24px}p{max-width:28em;color:#bfc4d9}</style>
+<style>body{margin:0;display:grid;place-items:center;min-height:100vh;background:#19181d;color:#fbf9ff;font:15px system-ui,sans-serif;text-align:center;padding:24px}p{max-width:28em;color:#c0bccb}</style>
 <div><h1 style="font-size:18px">agent-mesh can't reach its daemon</h1><p>This page comes from the machine that runs meshd, and it isn't answering: it is off, asleep or out of reach. Reload once it is back.</p></div>`
 
 self.addEventListener('fetch', (event) => {

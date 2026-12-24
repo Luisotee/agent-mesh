@@ -6,7 +6,7 @@ import { watchInstall } from './web/install'
 // The entry of the page meshd serves (web.html).
 // Before anything waits: the browser may offer the install (`beforeinstallprompt`) as early as the page loads.
 watchInstall()
-const fonts = Promise.all(['14px "Geist Variable"', '600 14px "Geist Variable"', '13px "JetBrains Mono Variable"'].map((f) => document.fonts.load(f)))
+const fonts = Promise.all(['15px "Onest Variable"', '700 15px "Onest Variable"', '13px "JetBrains Mono Variable"'].map((f) => document.fonts.load(f)))
 void Promise.race([fonts, new Promise((r) => setTimeout(r, 1000))])
   .catch(() => {})
   .then(() => {

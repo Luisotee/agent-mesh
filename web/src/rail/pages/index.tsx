@@ -1,23 +1,26 @@
-import { useMemo, type ReactNode } from 'react'
-import { AboutPage } from './about'
-import { AccountsPage } from './accounts'
-import { GuidancePage } from './guidance'
-import { DetailsPage } from './details'
-import { EarlierPage } from './earlier'
-import { HostsPage } from './hosts'
-import { KnowledgePage } from './knowledge'
-import { PluginsPage } from './plugins'
-import { ProjectSettingsPage } from './project'
-import { PullRequestsPage } from './pulls'
-import { RecordingPage } from './recording'
-import { SecretsPage } from './secrets'
-import { ServicesPage } from './services'
-import { SettingsPage } from './settings'
-import { ShellPage } from './shell'
+import { lazy, Suspense, useMemo, type ReactNode } from 'react'
+import { RowsSkeleton } from './kit'
+
+// Each page loads when it is first opened: the chat, which most visits are for, does not wait for them.
+const AboutPage = lazy(() => import('./about').then((m) => ({ default: m.AboutPage })))
+const AccountsPage = lazy(() => import('./accounts').then((m) => ({ default: m.AccountsPage })))
+const GuidancePage = lazy(() => import('./guidance').then((m) => ({ default: m.GuidancePage })))
+const DetailsPage = lazy(() => import('./details').then((m) => ({ default: m.DetailsPage })))
+const EarlierPage = lazy(() => import('./earlier').then((m) => ({ default: m.EarlierPage })))
+const HostsPage = lazy(() => import('./hosts').then((m) => ({ default: m.HostsPage })))
+const KnowledgePage = lazy(() => import('./knowledge').then((m) => ({ default: m.KnowledgePage })))
+const PluginsPage = lazy(() => import('./plugins').then((m) => ({ default: m.PluginsPage })))
+const ProjectSettingsPage = lazy(() => import('./project').then((m) => ({ default: m.ProjectSettingsPage })))
+const PullRequestsPage = lazy(() => import('./pulls').then((m) => ({ default: m.PullRequestsPage })))
+const RecordingPage = lazy(() => import('./recording').then((m) => ({ default: m.RecordingPage })))
+const SecretsPage = lazy(() => import('./secrets').then((m) => ({ default: m.SecretsPage })))
+const ServicesPage = lazy(() => import('./services').then((m) => ({ default: m.ServicesPage })))
+const SettingsPage = lazy(() => import('./settings').then((m) => ({ default: m.SettingsPage })))
+const ShellPage = lazy(() => import('./shell').then((m) => ({ default: m.ShellPage })))
 
 /** The page an address names (`#/settings/<page>`); nothing for one this client does not have. */
 export function PageAt({ page, sub }: { page: string; sub?: string }): ReactNode {
-  return useMemo(() => {
+  const found = useMemo(() => {
     switch (page) {
       case 'settings': return <SettingsPage sub={sub} />
       case 'accounts': return <AccountsPage />
@@ -37,4 +40,5 @@ export function PageAt({ page, sub }: { page: string; sub?: string }): ReactNode
       default: return null
     }
   }, [page, sub])
+  return <Suspense fallback={<div className="p-6"><RowsSkeleton /></div>}>{found}</Suspense>
 }
