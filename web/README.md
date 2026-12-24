@@ -3,7 +3,7 @@
 agent-mesh in a browser: React and TypeScript, styled with Tailwind and shadcn/ui-style components on Base UI. One source makes two pages:
 
 - **The page meshd serves** (`web.html`, `src/web-main.tsx`, built into `dist-web/`): it talks to the daemon that served it, same-origin, with its own device token. What meshd does for it (who may call, the headers, signing in with `mesh pair --web`) is in [`../daemon/README.md`](../daemon/README.md#web-client), "Web client".
-- **The hosted page** (`hosted.html`, `src/hosted-main.tsx`, built into `dist-hosted/`): a public site serves it, and it reaches each host through that host's relay, end to end encrypted ([`../docs/relay.md`](../docs/relay.md), "Browser clients"; publishing it: [`../docs/self-hosting.md`](../docs/self-hosting.md)).
+- **The hosted page** (`hosted.html`, `src/hosted-main.tsx`, built into `dist-hosted/`): a public site serves it at `/app/` (`/` is the landing page of `site/`, or a forward to `/app/` without one), and it reaches each host through that host's relay, end to end encrypted ([`../docs/relay.md`](../docs/relay.md), "Browser clients"; publishing it: [`../docs/self-hosting.md`](../docs/self-hosting.md)).
 
 `CLAUDE.md` has the commands, the layout and the rules.
 
