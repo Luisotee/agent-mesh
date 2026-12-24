@@ -76,15 +76,15 @@ data class ProjectTab(
 
 fun isWorking(a: Agent?): Boolean = a?.state == AgentState.AGENT_STATE_WORKING || a?.state == AgentState.AGENT_STATE_STARTING
 
-/** Folded under "N done": it ended, not by failing, and asks nothing. */
-fun isDone(a: Agent, asks: Boolean): Boolean = ended(a) && !asks && exitKind(a) != ExitKind.Failed
+/** Folded under "N done": it ended, not by failing, isn't about to be brought back, and asks nothing. */
+fun isDone(a: Agent, asks: Boolean): Boolean = ended(a) && !comesBack(a) && !asks && exitKind(a) != ExitKind.Failed
 
 private fun ended(a: Agent) = a.state == AgentState.AGENT_STATE_EXITED || a.state == AgentState.AGENT_STATE_RETIRED
 
 /** What an agent does, in a word or two, for its row. */
 fun agentWords(a: Agent, wait: AgentWait?, asks: Boolean): String = when {
     asks || a.state == AgentState.AGENT_STATE_NEEDS_INPUT && a.parentId.isEmpty() -> "Needs you"
-    a.state == AgentState.AGENT_STATE_STARTING -> "Starting"
+    a.state == AgentState.AGENT_STATE_STARTING || comesBack(a) -> "Starting"
     a.state == AgentState.AGENT_STATE_WORKING -> when (workOf(a)) {
         Act.Review -> "Reviewing"
         Act.Research -> "Researching"
@@ -135,7 +135,7 @@ private fun leadItem(r: LeadRow, h: HomeHost, asksByRun: Map<String, List<Waitin
     val asking = asks.mapTo(HashSet()) { it.agent.id }
     val leader = r.leader
     val waits = h.side.agentWaits
-    fun item(a: Agent, depth: Int) = AgentItem(a, depth, agentWords(a, waits[a.id], a.id in asking), a.id in asking, isWorking(a) || worksInBackground(a, waits[a.id]), actOf(a, waits[a.id], a.id in asking))
+    fun item(a: Agent, depth: Int) = AgentItem(a, depth, agentWords(a, waits[a.id], a.id in asking), a.id in asking, isWorking(a) || comesBack(a) || worksInBackground(a, waits[a.id]), actOf(a, waits[a.id], a.id in asking))
     val live = ArrayList<AgentItem>()
     val done = r.ended.mapTo(ArrayList()) { item(it, 0) }
     fun put(a: Agent, depth: Int) { if (isDone(a, a.id in asking)) done.add(item(a, 0)) else live.add(item(a, depth)) }
@@ -155,7 +155,7 @@ private fun leadItem(r: LeadRow, h: HomeHost, asksByRun: Map<String, List<Waitin
             LeadLine(who(h.side.agents[told.notice.agentId]), tidyDoorbell(told.notice.body).lineSequence().first(), false, told.atMs - h.skewMs)
         r.run.headline.isNotBlank() -> LeadLine("Lead", r.run.headline.lineSequence().first(), false, r.run.headlineAt.toMillis() - h.skewMs)
         // A working lead with nothing told: no time, its frames would change it several times a second.
-        else -> LeadLine("", leader?.let { leadWords(it, waits[it.id], busy) } ?: "No agent yet", false, if (isWorking(leader)) 0L else r.last - h.skewMs)
+        else -> LeadLine("", leader?.let { leadWords(it, waits[it.id], busy) } ?: "No agent yet", false, if (isWorking(leader) || leader?.let(::comesBack) == true) 0L else r.last - h.skewMs)
     }
     return LeadItem(r, line, asks.size, fresh = r.run.newsSeq > r.run.readSeq, busy = live.count { it.working }, agents = live.distinctBy { it.agent.id }, done = done.distinctBy { it.agent.id })
 }
