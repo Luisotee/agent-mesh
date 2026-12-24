@@ -25,15 +25,29 @@ func (d *Daemon) eventWaitPass(ctx context.Context) {
 		return
 	}
 	for _, run := range runs {
+		closed := run.Status != v1.RunStatus_RUN_STATUS_OPEN
+		if !closed {
+			delete(d.waitsOver, run.Id) // open, or open again
+		} else if d.waitsOver[run.Id] {
+			continue
+		}
 		msgs, err := r.RunMessages(run.Id, "", -1)
 		if err != nil {
 			continue
 		}
-		for _, w := range openEventWaits(msgs) {
+		waits := openEventWaits(msgs)
+		if closed && len(waits) == 0 {
+			// Nothing is sent in a closed run, so it has no wait to end until it is opened again.
+			if d.waitsOver == nil {
+				d.waitsOver = map[string]bool{}
+			}
+			d.waitsOver[run.Id] = true
+		}
+		for _, w := range waits {
 			if ctx.Err() != nil {
 				return
 			}
-			if run.Status != v1.RunStatus_RUN_STATUS_OPEN {
+			if closed {
 				// Nothing can wake a worker of a closed run (its messages are refused), so its wait ends with it.
 				d.endEventWait(ctx, w, "run closed")
 				continue
