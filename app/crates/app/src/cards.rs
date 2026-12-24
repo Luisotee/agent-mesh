@@ -495,6 +495,7 @@ impl Shell {
                 let body = if plan { m.body.clone() } else { agent_mesh_client::words::named(self.state(), &m.body) };
                 need_card(if plan { "Plan to approve" } else { "Question for you" }, &rail)
                     .child(div().text_size(px(15.)).child(parts::markdown(SharedString::from(format!("wait-{}", m.id)), body)))
+                    .children(agent_mesh_client::words::asked_why(m).map(|why| div().text_size(px(13.5)).text_color(rail.muted).child(why)))
                     .child(Input::new(&input))
                     .children(build)
                     .child(h_flex().gap(px(8.)).children(approve).child(send))

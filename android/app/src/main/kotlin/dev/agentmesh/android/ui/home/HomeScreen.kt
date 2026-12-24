@@ -83,6 +83,7 @@ import dev.agentmesh.android.derive.cliUnavailable
 import dev.agentmesh.android.derive.cliName
 import dev.agentmesh.android.derive.cliChoices
 import dev.agentmesh.android.derive.LeadItem
+import dev.agentmesh.android.derive.endedWords
 import dev.agentmesh.android.derive.Mode
 import dev.agentmesh.android.derive.Pace
 import dev.agentmesh.android.derive.LeadMark
@@ -476,7 +477,7 @@ private fun LazyListScope.leadBlock(l: LeadItem, prefix: String, /** The project
     }
     if (l.done.isEmpty()) return
     val open = "done:$k" in opened
-    item(key = "d:$k", contentType = "fold") { Box(motionItem().padding(horizontal = 12.dp)) { FoldRow("${l.done.size} done", open, { flip("done:$k") }, tone = tone) } }
+    item(key = "d:$k", contentType = "fold") { Box(motionItem().padding(horizontal = 12.dp)) { FoldRow(endedWords(l.done.map { it.agent }), open, { flip("done:$k") }, tone = tone) } }
     if (open) items(l.done, key = { x -> "x:$k:${x.agent.id}" }, contentType = { "agent" }) { x -> Box(motionItem().padding(start = 76.dp, end = 12.dp)) { AgentTreeRow(l.row.hostId, x, tone, last = true, canAct, a, tree = false, here = here) } }
 }
 

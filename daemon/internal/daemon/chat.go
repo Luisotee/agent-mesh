@@ -156,6 +156,7 @@ func (d *Daemon) PromptAgent(ctx context.Context, req *connect.Request[v1.Prompt
 		return nil, precondition("%s is %s: its terminal is gone (a message or ResumeAgent brings it back)", a.Name, strings.ToLower(strings.TrimPrefix(a.State.String(), "AGENT_STATE_")))
 	}
 	if isAdopted(a) {
+		d.noteWord(ctx, actor, a.Id)
 		return d.promptAdopted(ctx, a, text, req.Msg.Meta)
 	}
 	// Typed now only when nothing waits before it and the agent can take it; otherwise it joins the queue.
@@ -203,6 +204,7 @@ func (d *Daemon) PromptAgent(ctx context.Context, req *connect.Request[v1.Prompt
 		}
 	}
 	at := d.now()
+	d.noteWord(ctx, actor, a.Id) // before it is typed: a send-now cuts a call the moment it goes in (refusal.go)
 	if err := send(ctx, a, text); err != nil {
 		if errors.Is(err, errSteerNotSent) {
 			// The send-now surely did not go in (OpenCode's steer with no plugin ready or a refusal): the prompt

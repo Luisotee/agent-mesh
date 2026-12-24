@@ -873,6 +873,11 @@ pub struct Agent {
     /// the CLI or model.
     #[prost(string, tag = "78")]
     pub local_passed: ::prost::alloc::string::String,
+    /// When a person last did something at this agent: a prompt, a message, an interrupt or a denied permission from a
+    /// paired device, or keys in its terminal from an attached client. Written by the daemon alone, never by what an
+    /// agent sends or says; unset when it knows of none.
+    #[prost(message, optional, tag = "79")]
+    pub person_at: ::core::option::Option<::prost_types::Timestamp>,
 }
 /// Profile is a named pick beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and
 /// tools, with a note on when to use it. Its fields are the resolved ones, inheritance from its base tier applied.
@@ -1031,7 +1036,7 @@ pub struct Message {
     #[prost(bool, tag = "19")]
     pub lateral: bool,
     /// A wait on a pull request (SendMessageRequest.on_pr): the PR's URL and what ends it ("merge" or "checks"). Empty
-    /// for any other wait.
+    /// for any other wait: `wait_on` is then `job` (something running) or `person`, or empty when the sender didn't say.
     #[prost(string, tag = "20")]
     pub wait_on_pr: ::prost::alloc::string::String,
     #[prost(string, tag = "21")]
@@ -1042,6 +1047,23 @@ pub struct Message {
     /// A task that sends the worker's work back (SendMessageRequest.redo): counted as a send-back in `mesh ratings`.
     #[prost(bool, tag = "23")]
     pub redo: bool,
+    /// On a question or wait to the sender's parent: what the daemon itself knows of a person at the sender (who refused
+    /// its last call, when a person last acted there). Written by the daemon, never by the sender; empty when there is
+    /// nothing to say.
+    #[prost(string, tag = "24")]
+    pub person_record: ::prost::alloc::string::String,
+    /// On a lead's question to the user (SendMessageRequest.only, default, meanwhile): why only the user can answer it
+    /// (`hands`, `brake`, `outward`, `refusal`, `choice`), what the lead does without an answer, and what goes on until then.
+    #[prost(string, tag = "25")]
+    pub only: ::prost::alloc::string::String,
+    #[prost(string, tag = "26")]
+    pub default: ::prost::alloc::string::String,
+    #[prost(string, tag = "27")]
+    pub meanwhile: ::prost::alloc::string::String,
+    /// With person_record: a person's refusal stands at the sender. A lead on another host reads it here, since that
+    /// host's record of the person is not in its own daemon.
+    #[prost(bool, tag = "28")]
+    pub person_refused: bool,
 }
 /// Cursor is a position in the host's event log. A cursor from another generation (the log was recreated) can't
 /// be resumed: the stream starts over from a snapshot.
@@ -1182,7 +1204,7 @@ pub mod event {
     }
 }
 /// The run has something new for the user (`Run.news_seq` is this event's number): its lead ended a turn the user's own
-/// word started, an agent wrote to the user, or the run finished. What agents say to each other never does.
+/// word started, an agent wrote to the user, the run finished, or its lead crashed. What agents say to each other never does.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct RunNews {
 }
@@ -3161,6 +3183,10 @@ pub struct TranscriptEntry {
     /// it after it was answered. `tool_input` is its one-line summary.
     #[prost(message, repeated, tag = "11")]
     pub questions: ::prost::alloc::vec::Vec<PromptQuestion>,
+    /// For a tool result the CLI marks as a refused call, its own word for why: Claude Code's `cancelled` (a prompt cut the
+    /// call before it ran), `user-rejected`, `permission-rule` and others. Empty when the CLI says nothing.
+    #[prost(string, tag = "12")]
+    pub denied: ::prost::alloc::string::String,
 }
 /// One question of an `AskUserQuestion`.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -8892,6 +8918,9 @@ pub struct SendMessageRequest {
     /// wait ends at 7 days in any case.
     #[prost(string, tag = "13")]
     pub on_pr: ::prost::alloc::string::String,
+    /// With `on_pr`: "merge" or "checks", above. Without it, for a wait to your own parent: what you wait for, "job"
+    /// (something running that ends by itself; give `until` when the daemon can't see it) or "person" (a word from your lead
+    /// or the user: your lead is rung to settle it). Not given, a wait with nothing of yours running counts as "person".
     #[prost(string, tag = "14")]
     pub on: ::prost::alloc::string::String,
     /// Only for a task from a worker's parent or a device, to a worker (`mesh send --type task --redo`): the work it
@@ -8903,6 +8932,19 @@ pub struct SendMessageRequest {
     /// (its answer goes to whoever leads that run). Empty: the recipient's run, or the lead's own for `user`.
     #[prost(string, tag = "16")]
     pub run_id: ::prost::alloc::string::String,
+    /// Required for a question to `user`: why only the user can answer it. "hands": something only they can do (a login, a
+    /// captcha, pairing, their device, a payment); "brake": a brake they set (a held PR, `repos.user_merges`,
+    /// `repos.user_approves_plans`, `autonomy.ask_before`); "outward": irreversible or public, and not covered by their
+    /// request; "refusal": a person refused it (rejected when the daemon's record shows nobody did); "choice": a product,
+    /// legal or taste choice with no safe answer. Anything else the lead decides itself.
+    #[prost(string, tag = "17")]
+    pub only: ::prost::alloc::string::String,
+    /// For a question to `user` that is a "choice", required: what you do if they don't answer.
+    #[prost(string, tag = "18")]
+    pub default: ::prost::alloc::string::String,
+    /// For any other question to `user`, required: what goes on while it waits.
+    #[prost(string, tag = "19")]
+    pub meanwhile: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SendMessageResponse {
@@ -8922,6 +8964,9 @@ pub struct SendMessageResponse {
     /// For a task sent without `about` to a worker or lead that already has one: `about kept: "<the line>"`, so the sender can change it.
     #[prost(string, tag = "5")]
     pub about_note: ::prost::alloc::string::String,
+    /// For a question or wait to your parent: what the daemon knows of a person at you (`Message.person_record`).
+    #[prost(string, tag = "6")]
+    pub person_record: ::prost::alloc::string::String,
 }
 /// A task held until another task is reported done (`SendMessageRequest.after`).
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -9800,6 +9845,11 @@ pub struct SwitchAgentRequest {
     /// and CLI; a planner keeps its model and builds as marked once approved. It may go with a tier, model, effort or kind.
     #[prost(bool, optional, tag = "15")]
     pub ui: ::core::option::Option<bool>,
+    /// Move a worker's work to a new conversation on its own CLI and model, as `now` does to another CLI: for one that will
+    /// not go on after a refusal nobody made. Alone, with `why` (required from an agent). Refused for an agent when a person
+    /// acted at the worker after its last task: what they said there stands.
+    #[prost(bool, tag = "16")]
+    pub fresh: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SwitchAgentResponse {
@@ -10488,6 +10538,27 @@ pub struct GetUsageResponse {
     /// One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
     #[prost(message, repeated, tag = "21")]
     pub one_shot: ::prost::alloc::vec::Vec<OneShotUsage>,
+    /// Why a meter in this answer has no figure for its five-hour, weekly or monthly window, of every account. Empty from a
+    /// host that predates the field: a client then can't say why.
+    #[prost(message, repeated, tag = "22")]
+    pub gaps: ::prost::alloc::vec::Vec<UsageGap>,
+}
+/// UsageGap is a window an account's meter gives no figure for, and why.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UsageGap {
+    /// The CLI kind ("claude", "agy", "opencode" for OpenCode Go, "codex", "cursor"), and the account ("" the default login).
+    #[prost(string, tag = "1")]
+    pub cli: ::prost::alloc::string::String,
+    #[prost(string, tag = "2")]
+    pub account: ::prost::alloc::string::String,
+    /// "5h", "week" or "month".
+    #[prost(string, tag = "3")]
+    pub window: ::prost::alloc::string::String,
+    #[prost(enumeration = "UsageGapReason", tag = "4")]
+    pub reason: i32,
+    /// One sentence on it, for a person.
+    #[prost(string, tag = "5")]
+    pub about: ::prost::alloc::string::String,
 }
 /// OneShotUsage is what one-shot calls spent on one CLI and model.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -10524,7 +10595,7 @@ pub struct CliUsageWindow {
     /// The account's plan as its meter names it ("Free" for Grok Build's Free plan); "" when the meter names none.
     #[prost(string, tag = "2")]
     pub plan: ::prost::alloc::string::String,
-    /// "5h" or "week" (Codex), "week" (Grok Build's pool).
+    /// "5h", "week" or "month" (Codex; the month is a person's spend limit), "week" (Grok Build's pool).
     #[prost(string, tag = "3")]
     pub label: ::prost::alloc::string::String,
     #[prost(double, tag = "4")]
@@ -12091,6 +12162,41 @@ impl WaitingKind {
             "WAITING_KIND_INPUT" => Some(Self::Input),
             "WAITING_KIND_PR" => Some(Self::Pr),
             "WAITING_KIND_HAND_OVER" => Some(Self::HandOver),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum UsageGapReason {
+    Unspecified = 0,
+    /// The CLI's plans have no such limit.
+    NoLimit = 1,
+    /// The CLI names the limit and says it is off now.
+    Off = 2,
+    /// The CLI didn't give it this time; the plan may have it or not.
+    NotReported = 3,
+}
+impl UsageGapReason {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "USAGE_GAP_REASON_UNSPECIFIED",
+            Self::NoLimit => "USAGE_GAP_REASON_NO_LIMIT",
+            Self::Off => "USAGE_GAP_REASON_OFF",
+            Self::NotReported => "USAGE_GAP_REASON_NOT_REPORTED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "USAGE_GAP_REASON_UNSPECIFIED" => Some(Self::Unspecified),
+            "USAGE_GAP_REASON_NO_LIMIT" => Some(Self::NoLimit),
+            "USAGE_GAP_REASON_OFF" => Some(Self::Off),
+            "USAGE_GAP_REASON_NOT_REPORTED" => Some(Self::NotReported),
             _ => None,
         }
     }

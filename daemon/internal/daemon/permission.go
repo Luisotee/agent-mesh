@@ -821,6 +821,10 @@ func (d *Daemon) DecidePermission(ctx context.Context, req *connect.Request[v1.D
 	if _, ok := d.perms.take(m.Id); !ok {
 		return nil, notFound("no pending permission %q: it was just answered", m.Id)
 	}
+	d.notePerson(ctx, actor, p.AgentId) // before the answer goes in: a denial is that person's (refusal.go)
+	if decision == "deny" {
+		d.noteRefused(ctx, actor, p.AgentId, strings.TrimSpace(p.Tool+" "+firstLineOf(p.Summary, 160)))
+	}
 	p.ch <- dec
 	state := "allowed"
 	if decision == "deny" {

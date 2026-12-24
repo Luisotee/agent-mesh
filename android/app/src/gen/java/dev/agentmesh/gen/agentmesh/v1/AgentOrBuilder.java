@@ -1451,4 +1451,27 @@ public interface AgentOrBuilder extends
    */
   com.google.protobuf.ByteString
       getLocalPassedBytes();
+
+  /**
+   * <pre>
+   * When a person last did something at this agent: a prompt, a message, an interrupt or a denied permission from a
+   * paired device, or keys in its terminal from an attached client. Written by the daemon alone, never by what an
+   * agent sends or says; unset when it knows of none.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp person_at = 79 [json_name = "personAt"];</code>
+   * @return Whether the personAt field is set.
+   */
+  boolean hasPersonAt();
+  /**
+   * <pre>
+   * When a person last did something at this agent: a prompt, a message, an interrupt or a denied permission from a
+   * paired device, or keys in its terminal from an attached client. Written by the daemon alone, never by what an
+   * agent sends or says; unset when it knows of none.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp person_at = 79 [json_name = "personAt"];</code>
+   * @return The personAt.
+   */
+  com.google.protobuf.Timestamp getPersonAt();
 }

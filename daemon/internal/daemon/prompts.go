@@ -64,6 +64,7 @@ func (d *Daemon) queuePrompt(ctx context.Context, actor *v1.Actor, meta *v1.Requ
 	}
 	out := &v1.PromptAgentResponse{Queued: shown}
 	// It may be due already (the agent went idle meanwhile): the delivery takes the lock once it is free.
+	d.noteWord(ctx, actor, a.Id)
 	d.deliverSoon(a.Id)
 	return connect.NewResponse(out), nil
 }
@@ -97,6 +98,7 @@ func (d *Daemon) typeQueuedPrompt(ctx context.Context, a *v1.Agent) (typed bool,
 		}
 		d.setPromptHeld(a.Id, "")
 		at := d.now()
+		d.noteWord(ctx, p.From, a.Id) // their word goes in now: it ends a refusal of theirs (refusal.go)
 		if err := d.typePrompt(ctx, a, p.Text); err != nil {
 			if writeDidNotHappen(err) {
 				// Nothing reached the terminal: back in its place, typed at a later pass.
@@ -379,11 +381,15 @@ func (d *Daemon) InterruptAgent(ctx context.Context, req *connect.Request[v1.Int
 	if stopped(a) || a.TerminalId == "" || d.rt.term == nil {
 		return nil, precondition("%s has no running process to interrupt", a.Name)
 	}
+	d.notePerson(ctx, actor, a.Id)
 	out := &v1.InterruptAgentResponse{}
 	// Silent for long (UNKNOWN) is not stopped: its state is not known and it may still work, so it gets the key too,
 	// and the answer is what was seen after it.
 	atWork := a.State == v1.AgentState_AGENT_STATE_WORKING || a.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT ||
 		a.State == v1.AgentState_AGENT_STATE_UNKNOWN
+	if atWork {
+		d.noteRefused(ctx, actor, a.Id, "they stopped its turn")
+	}
 	switch {
 	case byReopen && atWork:
 		if out.EndedCommands, err = d.interruptByReopen(ctx, a); err != nil {
@@ -780,6 +786,7 @@ func (d *Daemon) SendPromptAnyway(ctx context.Context, req *connect.Request[v1.S
 		return nil, put(connect.NewError(connect.CodeUnavailable, fmt.Errorf("could not clear the draft in %s's box (part of it may remain: clear it in the terminal)", a.Name)))
 	}
 	at := d.now()
+	d.noteWord(ctx, actor, a.Id)
 	if err := d.typePrompt(ctx, a, prompt.Text); err != nil {
 		if writeDidNotHappen(err) {
 			return nil, put(connect.NewError(connect.CodeUnavailable, fmt.Errorf("typing into %s's terminal: %w", a.Name, err)))

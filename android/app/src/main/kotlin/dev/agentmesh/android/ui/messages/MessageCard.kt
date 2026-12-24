@@ -61,6 +61,20 @@ fun preview(body: String): String {
 
 fun isLong(body: String) = body.length > PREVIEW_CHARS || body.count { it == '\n' } >= PREVIEW_LINES
 
+/** Why a lead's question needs the user, and how the run goes on without the answer; null for one that says neither. */
+fun askedWhy(m: Message): String? {
+    val only = when (m.only) {
+        "hands" -> "Only you can do this."
+        "brake" -> "You asked to decide this."
+        "outward" -> "Public or can't be undone."
+        "refusal" -> "You may have refused this."
+        "choice" -> "Your choice."
+        else -> null
+    }
+    return listOfNotNull(only, m.default.ifEmpty { null }?.let { "Without an answer: $it" }, m.meanwhile.ifEmpty { null }?.let { "Meanwhile: $it" })
+        .joinToString(" ").ifEmpty { null }
+}
+
 /** "Sent App window a task", "Windows check sent a plan": a message between agents, in words. */
 fun messageWords(m: Message, viewing: String, name: (id: String, name: String) -> String): String {
     val mine = m.from.id == viewing
@@ -94,6 +108,7 @@ fun MessageCard(runtime: HostRuntime, m: Message, viewing: String, open: Boolean
         AskShell(from, if (m.type == MessageType.MESSAGE_TYPE_PLAN) "$who has a plan" else "$who asks", "message") {
             MarkdownText(if (long && !expanded) preview(m.body) else m.body)
             if (long) TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Show less" else "Show all") }
+            askedWhy(m)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             if (canAnswer) AnswerForm(runtime, m)
         }
         return

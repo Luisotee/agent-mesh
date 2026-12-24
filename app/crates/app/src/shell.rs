@@ -226,6 +226,10 @@ pub struct Shell {
     pub(crate) hidden: Vec<String>,
     /// The super projects folded or opened by hand, the one being named, and the list to make or grow one from.
     pub(crate) folded: HashMap<String, bool>,
+    /// The folded super projects that a click into them opened: each folds again once the user is elsewhere. Never stored.
+    pub(crate) visited: Vec<String>,
+    /// The pointer is on the rail, where nothing may move under it.
+    pub(crate) on_rail: bool,
     pub(crate) naming: Option<Naming>,
     /// The agents being told to stop their turn.
     pub(crate) stopping: HashSet<String>,
@@ -323,7 +327,9 @@ impl Shell {
             held_lists: Arc::default(),
             limits_open: false,
             hidden: client.store().get(projects::HIDDEN).unwrap_or_default(),
-            folded: client.store().get(shelf::FOLDED).unwrap_or_default(),
+            folded: shelf::stored_folds(client.store()),
+            visited: left.visited,
+            on_rail: false,
             naming: None,
             stopping: HashSet::new(),
             unstopped: HashMap::new(),
@@ -395,6 +401,7 @@ impl Shell {
             this.sync_read(window);
             this.sync_starts(window, cx);
             this.sync_naming(window, cx);
+            this.sync_shelves(window, cx);
         })
         .detach();
         shell
@@ -444,7 +451,7 @@ impl Shell {
         let drafts = self.typed(cx);
         let mut files = std::mem::take(&mut self.files);
         files.values_mut().flatten().for_each(Tile::left_behind);
-        Left { nav: std::mem::take(&mut self.nav), drafts, files, bounds: self.bounds }
+        Left { nav: std::mem::take(&mut self.nav), drafts, files, bounds: self.bounds, visited: std::mem::take(&mut self.visited) }
     }
 
     fn set_hosts(&mut self, hosts: &[Host], cx: &mut Context<Self>) {

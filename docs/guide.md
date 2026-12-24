@@ -32,7 +32,7 @@ Keep a running `TODO.md`, add to it as things come up, and when a batch has pile
 /delegate work through TODO.md
 ```
 
-The root sorts it into a few themed groups, shows you a board (which worker takes what, in which repo, on which model) and waits for your one go. Then as many workers run in parallel as the host carries (`caps.working`, sized from its cores), one PR per group, each PR reviewed, and the findings go back to the worker that wrote it. You come back to a table of PRs with a suggested merge order. The root writes no code itself, so its context stays small however long the list is.
+The root sorts it into a few themed groups, shows you a board (which worker takes what, in which repo, on which model) and starts. As many workers run in parallel as the host carries (`caps.working`, sized from its cores), one PR per group, each PR reviewed, and the findings go back to the worker that wrote it. You come back to a table of PRs with a suggested merge order. The root writes no code itself, so its context stays small however long the list is.
 
 ### Reviews from several vendors
 
@@ -68,7 +68,7 @@ Each reviewer works inside the repo at the PR's head and changes nothing. You ge
 
 The six steps of a delegated task, as the daemon runs them (the root's and workers' procedure is [`ORCHESTRATE.md`](../daemon/share/protocol/ORCHESTRATE.md)):
 
-1. **A root agent proposes the work** (which repo, task size, model) and waits for your go. A question or a review you asked for just runs.
+1. **A root agent writes down what it will do** (which repo, task size, model) and starts: your request is the go. To see the proposal and say go first, turn on `autonomy.propose_first`.
 2. **A worker starts inside `shop-api`,** in its own git worktree and its own terminal. It loads that repo's rules, skills and hooks.
 3. **It researches and sends a plan.** The root reviews it (right files, right contract, real tests) and approves it or sends it back. Nothing is edited before approval.
 4. **The same agent does the work,** in the same conversation, switched to its execution model, so no research is lost in a hand-off. It runs the repo's tests, lint and build, then opens a PR.
@@ -85,6 +85,7 @@ What holds it together:
 
 ## Who decides: autonomy, modes and quota
 
+- **It runs while you are away.** An agent waits for you only when you alone can answer: something only your hands can do, a brake you set, a public or irreversible step you didn't ask for, something you refused, or a choice with no safe answer. Its question says which, and what it does without an answer. An agent that stands still on a person is told to its lead at once. What you refuse yourself stays refused.
 - **Autonomy per project** (and per run): *Autonomous* (the root approves plans, reviewers review each PR, and it merges once checks pass and findings are fixed), *I merge* (PRs wait for your merge) or *I approve plans and merge*. Set in a project's settings in the apps (the `repos.user_approves_plans` and `repos.user_merges` lists). A **Hold merge** button on a PR makes the root skip it.
 - **One mode** (`economy`, `balanced`, `quality`; `mesh mode`) per run, per project or as the host default: economy takes the low end of the fitting band, balanced takes the band as it comes, and quality takes its high end, on light and mid picks. A mode changes the model, never the effort, and no mode touches a strong pick, the lead, planning or the security pass. **Pace** (`patient`, `frugal`, `normal`, `urgent`; `mesh mode --pace`) is the second axis: `patient` for work with no deadline (local and free models first, waits for a busy local model or a free quota's reset rather than going paid), `frugal` to prefer local and free models without ever holding the work up (same order, a busy local model or a spent free pool is skipped and the pick goes on, usually to a paid model), `normal` the fitting models as they come (a free OpenCode model passed over while a patient or frugal run is active on the same account), `urgent` for timed work (fast models first, never a lower effort or a weaker model).
 - **A quota reserve** per vendor: nothing new starts on a quota window once it is 90% used, a worker that hits a limit moves to the next model of its tier, and `mesh usage` / `mesh cost` show the windows, their pace and what each run spent (the apps' sidebar and drawer carry the quota bars, one row per account of a CLI that has more than one, named). Details: [configuration.md](configuration.md).
