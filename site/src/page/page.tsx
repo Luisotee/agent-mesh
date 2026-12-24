@@ -112,12 +112,14 @@ export function Page() {
                 <div>
                   <h3 className="text-2xl font-bold tracking-tight">{c.name}</h3>
                   <p className="mt-1.5 text-lg">{c.plan}</p>
-                  <p className="text-lg text-muted-foreground">{c.state}</p>
                 </div>
               </li>
             ))}
           </ul>
           <p className="mt-10 max-w-[62ch] text-lg leading-relaxed">
+            Codex is built from its documentation and not yet run by us, and Copilot only works when you name it. <Link href={doc("install.md")}>What each CLI can do</Link>
+          </p>
+          <p className="mt-4 max-w-[62ch] text-lg leading-relaxed">
             Some models learn from what you send them. <Link href={doc("configuration.md")}>One setting</Link> keeps all of those out.
           </p>
         </Part>

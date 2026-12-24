@@ -8,6 +8,6 @@ export default defineConfig({
   base: "./",
   plugins: [react(), tailwindcss()],
   resolve: { alias: { "@": resolve(import.meta.dirname, "src") } },
-  // The browser client is served from the same address and has /assets/.
-  build: { assetsDir: "site" },
+  // The browser client is served from the same address and has /assets/. No file is inlined: the page's security policy allows files only.
+  build: { assetsDir: "site", assetsInlineLimit: 0 },
 })

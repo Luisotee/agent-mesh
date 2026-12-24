@@ -1,7 +1,8 @@
 // The page's links and its honest notes. Every fact here stands in README.md or docs/.
 
 export const REPO = "https://github.com/Luisotee/agent-mesh"
-export const WEB_APP = "https://agent-mesh.luisotee.com"
+/** The browser client, at the same address as this page. */
+export const WEB_APP = "/app/"
 export const RELEASES = `${REPO}/releases/latest`
 export const doc = (path: string) => `${REPO}/blob/main/docs/${path}`
 

@@ -5,7 +5,7 @@ import { AgentRow, type Job, LeadRow, Limits, Mine, PlanCard, Ran, Said, Tasks, 
 import { Button } from "@/components/ui/button"
 import { WEB_APP } from "@/content"
 import { cn } from "@/lib/utils"
-import { PLAN, TASKS, ember, flash, sonnet, terra } from "@/facts"
+import { PLAN, TASKS, ember, opus, sonnet } from "@/facts"
 
 interface Stage {
   id: string
@@ -25,8 +25,8 @@ const { charge, retry, calendar, cancel } = TASKS
 const ROADS: Job[] = [
   { title: charge.title, word: "Merged", doing: "#214 merged", at: 5 },
   { title: cancel.title, word: "Checks", doing: "#215, checks running", at: 3 },
-  { title: retry.title, word: "Reviewing", doing: "Review of #88", at: 2 },
-  { title: calendar.title, word: "Building", doing: "Bigger buttons on small screens", at: 1 },
+  { title: calendar.title, word: "Reviewing", doing: "Review of #88", at: 2 },
+  { title: retry.title, word: "Building", doing: "Sending the payment key with each try", at: 1 },
 ]
 
 const STAGES: Stage[] = [
@@ -76,7 +76,7 @@ const STAGES: Stage[] = [
     id: "pick",
     ground: "#b9ec93",
     title: "Hard work gets a strong model, easy work a cheaper one",
-    text: "You don't choose. Each task goes to the cheapest model rated good enough for it, across the plans you already pay for.",
+    text: "Each task goes to a model rated good enough for it, on the plans you already pay for. You only choose economy, balanced or quality.",
     side: true,
     zoom: "lg:[zoom:1.5]",
     part: <Team models />,
@@ -97,7 +97,7 @@ const STAGES: Stage[] = [
     zoom: "lg:[zoom:1.45]",
     part: (
       <Tree>
-        <AgentRow name={charge.title} doing="Waiting" repo={charge.repo} model={charge.model}>
+        <AgentRow name={charge.title} doing="Waiting" repo={charge.repo} model={opus}>
           <AgentRow small name="First review" doing="Reviewed" repo={charge.repo} model={ember} />
           <AgentRow small name="Second review" doing="Reviewing" repo={charge.repo} model={sonnet} />
         </AgentRow>
@@ -111,23 +111,22 @@ const STAGES: Stage[] = [
     id: "limit",
     ground: "#ffc2dd",
     title: "One plan runs out and the work goes on",
-    text: "Codex hit its five-hour limit, so an agent on OpenCode Go took over the calendar from its last commit. You decide how much of each plan stays free for you.",
+    text: "OpenCode Go hit its five-hour limit, so an agent on Claude took over the booking retry from its last commit. You decide how much of each plan stays free for you.",
     side: true,
     part: (
       <>
         <Limits
           plans={[
             { cli: "claude", name: "Claude", windows: [[42, "13:10"], [31, "29 Dec"], null] },
-            { cli: "other", name: "Codex", windows: [[100, "13:40"], [58, "30 Dec"], null] },
             { cli: "antigravity", name: "agy", windows: [null, [64, "28 Dec"], null] },
-            { cli: "opencode", name: "OpenCode Go", windows: [[12, "14:30"], [27, "28 Dec"], [38, "10 Jan"]] },
+            { cli: "opencode", name: "OpenCode Go", windows: [[100, "13:40"], [58, "28 Dec"], [38, "10 Jan"]] },
             { cli: "xai", name: "Grok Build", windows: [null, [22, "29 Dec"], null] },
           ]}
-          held={{ model: terra, until: "13:40" }}
+          held={{ model: ember, until: "13:40" }}
         />
         <div className="mt-4 rounded-xl bg-black/28 py-1 [&_.absolute.border-b]:hidden [&_li]:pl-1">
           <Tree>
-            <AgentRow name={calendar.title} doing="Building" repo={calendar.repo} model={flash} />
+            <AgentRow name={retry.title} doing="Building" repo={retry.repo} model={sonnet} />
           </Tree>
         </div>
       </>
