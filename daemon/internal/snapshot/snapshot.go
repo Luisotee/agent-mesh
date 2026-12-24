@@ -42,6 +42,8 @@ const (
 	Saved Kind = "saved" // just before files were put back, so that can be undone
 	// Restored is what a restore left behind; what differs from the Saved before it is the daemon's own doing.
 	Restored Kind = "restored"
+	// Begun marks a turn that began with nothing read; it holds what the snapshot before it does.
+	Begun Kind = "begun"
 )
 
 // Source is the worktree to record or restore.
@@ -224,12 +226,52 @@ func (s *Store) Take(ctx context.Context, agent string, src Source, kind Kind, a
 	if err != nil {
 		return none, err
 	}
+	var add, drop, skipped []string
+	ignoredNow := map[string]bool{}
+	if !first {
+		// Recorded before a pattern came to ignore it: it leaves the record, unless their index tracks it.
+		mine, err := s.tree(ctx, src.Dir, agent, nil, "ls-files", "-z", "--cached", "--ignored", "--exclude-standard")
+		if err != nil {
+			return none, err
+		}
+		theirsIgnored := map[string]bool{}
+		for _, n := range split(tracked) {
+			theirsIgnored[n] = true
+		}
+		for _, n := range split(mine) {
+			if !theirsIgnored[n] {
+				ignoredNow[n], drop = true, append(drop, n)
+			}
+		}
+	}
+	links := map[string]bool{} // folders on the way to a path: whether each is a link
+	underLink := func(n string) bool {
+		for i := range len(n) - 1 {
+			if n[i] != '/' {
+				continue
+			}
+			link, seen := links[n[:i]]
+			if !seen {
+				info, err := os.Lstat(filepath.Join(src.Dir, filepath.FromSlash(n[:i])))
+				link = err == nil && info.Mode()&fs.ModeSymlink != 0
+				links[n[:i]] = link
+			}
+			if link {
+				return true
+			}
+		}
+		return false
+	}
 	names := append(split(tracked), split(changed)...)
 	slices.Sort(names)
-	var add, drop, skipped []string
 	for _, n := range slices.Compact(names) {
+		if ignoredNow[n] {
+			continue
+		}
 		info, err := os.Lstat(filepath.Join(src.Dir, filepath.FromSlash(n)))
 		switch {
+		case underLink(n):
+			drop = append(drop, n)
 		case strings.HasSuffix(n, "/"):
 			skipped = append(skipped, n) // a repository of its own
 		case err != nil:
@@ -270,7 +312,8 @@ func (s *Store) Take(ctx context.Context, agent string, src Source, kind Kind, a
 	}
 	snap := Snapshot{At: at, Kind: kind, Head: strings.TrimSpace(string(head)), Skipped: skipped}
 	var msg strings.Builder
-	fmt.Fprintf(&msg, "snapshot\n\nhead %s\n", snap.Head)
+	// The time too: two of the same files are still two commits.
+	fmt.Fprintf(&msg, "snapshot\n\nat %d\nhead %s\n", at.UnixNano(), snap.Head)
 	for _, p := range skipped {
 		fmt.Fprintf(&msg, "skip %s\n", strconv.Quote(p))
 	}
@@ -279,8 +322,52 @@ func (s *Store) Take(ctx context.Context, agent string, src Source, kind Kind, a
 		return none, err
 	}
 	snap.ID = strings.TrimSpace(string(commit))
-	_, err = s.store(ctx, nil, "update-ref", fmt.Sprintf("refs/s/%s/%d-%s", agent, at.UnixNano(), kind), snap.ID)
-	return snap, err
+	return snap, s.ref(ctx, agent, kind, at, snap.ID)
+}
+
+// Mark records that a turn began at `at` where nothing was read for it: a Start or a mark since the last turn's end says
+// otherwise, one taken a moment after `at` included.
+func (s *Store) Mark(ctx context.Context, agent string, at time.Time) error {
+	snaps, err := s.List(ctx, agent)
+	if err != nil {
+		return err
+	}
+	var newest string
+	opened := false
+	for _, snap := range snaps {
+		switch {
+		case snap.Kind == End && !snap.At.After(at):
+			opened = false
+		case snap.Kind == Start || snap.Kind == Begun:
+			opened = true
+		}
+		if !snap.At.After(at) {
+			newest = snap.ID
+		}
+	}
+	if opened || newest == "" {
+		return nil
+	}
+	return s.ref(ctx, agent, Begun, at, newest)
+}
+
+// CloseTurn records the end of a turn that ended at `ended` as what the next turn's first snapshot holds, where one was
+// taken before the end could be; it reports whether there was one.
+func (s *Store) CloseTurn(ctx context.Context, agent string, ended time.Time) (bool, error) {
+	snaps, err := s.List(ctx, agent)
+	if err != nil {
+		return false, err
+	}
+	i := slices.IndexFunc(snaps, func(snap Snapshot) bool { return snap.Kind == Start && snap.At.After(ended) })
+	if i < 0 {
+		return false, nil
+	}
+	return true, s.ref(ctx, agent, End, snaps[i].At.Add(-time.Nanosecond), snaps[i].ID)
+}
+
+func (s *Store) ref(ctx context.Context, agent string, kind Kind, at time.Time, commit string) error {
+	_, err := s.store(ctx, nil, "update-ref", fmt.Sprintf("refs/s/%s/%d-%s", agent, at.UnixNano(), kind), commit)
+	return err
 }
 
 // List is an agent's snapshots, oldest first.
@@ -383,8 +470,8 @@ func (s *Store) Touched(ctx context.Context, pairs [][2]Snapshot) (map[string]bo
 	return touched, nil
 }
 
-// covered reports whether a list of unrecorded paths holds p, a folder above it, or something inside it.
-func covered(skipped []string, p string) bool {
+// Covered reports whether a list of unrecorded paths holds p, a folder above it, or something inside it.
+func Covered(skipped []string, p string) bool {
 	return slices.ContainsFunc(skipped, func(s string) bool {
 		if strings.HasSuffix(s, "/") && strings.HasPrefix(p+"/", s) {
 			return true
@@ -436,7 +523,7 @@ func (s *Store) Restore(ctx context.Context, src Source, target, now Snapshot, p
 			continue
 		}
 		// Deletions go first: a folder may have to make way for a file.
-		if covered(target.Skipped, p) || covered(now.Skipped, p) {
+		if Covered(target.Skipped, p) || Covered(now.Skipped, p) || linked(root, p) {
 			left = append(left, p)
 			continue
 		}
@@ -454,7 +541,7 @@ func (s *Store) Restore(ctx context.Context, src Source, target, now Snapshot, p
 		}
 	}
 	write = slices.DeleteFunc(write, func(p string) bool {
-		skip := covered(now.Skipped, p) || want[p].mode == "160000"
+		skip := Covered(now.Skipped, p) || want[p].mode == "160000"
 		if skip {
 			left = append(left, p)
 		}
@@ -499,11 +586,22 @@ func (s *Store) Restore(ctx context.Context, src Source, target, now Snapshot, p
 		if _, err := io.ReadFull(blobs, data); err != nil {
 			return left, err
 		}
-		if err := put(root, p, want[p].mode, data[:size]); err != nil {
+		// A folder that is a link now would take the file to wherever it points.
+		if linked(root, p) || put(root, p, want[p].mode, data[:size]) != nil {
 			left = append(left, p)
 		}
 	}
 	return left, nil
+}
+
+// linked reports whether a folder on the way to p is a symbolic link.
+func linked(root *os.Root, p string) bool {
+	for d := path.Dir(p); d != "."; d = path.Dir(d) {
+		if info, err := root.Lstat(d); err == nil && info.Mode()&fs.ModeSymlink != 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // put writes one file, whole or not at all.

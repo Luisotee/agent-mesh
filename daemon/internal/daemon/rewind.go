@@ -118,7 +118,8 @@ func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.Rewind
 			return nil, failedPrecondition("%s's files can't go back: %v", a.Name, err)
 		}
 		defer plan.unlock()
-		rw.Saved, rw.Files, out.Files = plan.now.ID, int32(len(plan.files)), int32(len(plan.files)) //nolint:gosec // G115: a count of files
+		// Until the files are written, what they are about to be: enough to put them back after a stop halfway.
+		rw.Saved, rw.Restored, rw.Files = plan.now.ID, plan.target.ID, int32(len(plan.files)) //nolint:gosec // G115: a count of files
 	}
 	var cut conversationCut
 	if talk {
@@ -139,7 +140,7 @@ func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.Rewind
 		meta.ExpiresAt = nil
 	}
 	var revived bool
-	if _, err := d.write(ctx, meta, agentmeshv1connect.MeshServiceRewindAgentProcedure, out, func(tx *store.Tx) error {
+	if err := d.store.Write(ctx, actor, meta.GetMutationId(), func(tx *store.Tx) error {
 		if talk && cut.next != a.SessionId {
 			var err error
 			if revived, err = d.moveConversation(tx, a.Id, cut.next, "its conversation taken back to before a prompt"); err != nil {
@@ -165,7 +166,12 @@ func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.Rewind
 	if talk || rw.Files > 0 {
 		note = rewindNote(a, talk, int(rw.Files), req.Msg.At.AsTime())
 	}
-	d.noteRewind(ctx, a, rw, note) // also after a restore that stopped partway: it says what to put back
+	// The answer is kept for a retry only once it is true: a restore that stopped partway keeps none.
+	record := meta
+	if partway != nil {
+		record = nil
+	}
+	d.noteRewind(ctx, record, agentmeshv1connect.MeshServiceRewindAgentProcedure, out, a, rw, note)
 	d.deliverSoon(a.Id)
 	if partway != nil {
 		return nil, fmt.Errorf("%s: putting its files back stopped partway (put it back to have them as they were): %w", a.Name, partway)
@@ -192,14 +198,16 @@ func (d *Daemon) applyFiles(ctx context.Context, a *v1.Agent, plan *fileRewind, 
 	left, err := plan.rec.store.Restore(ctx, plan.rec.src, plan.target, plan.now, plan.paths())
 	rw.Files = int32(max(len(plan.files)-len(left), 0)) //nolint:gosec // G115: a count of files
 	after, terr := plan.rec.store.Take(ctx, a.Id, plan.rec.src, snapshot.Restored, d.now())
-	rw.Restored = after.ID
+	if terr == nil {
+		rw.Restored = after.ID
+	}
 	return left, errors.Join(err, terr)
 }
 
-// noteRewind stores how a rewind ended and leaves its agent the word of it: with its next turn's hook where the CLI
-// takes text there, else in a message that rings nothing.
-func (d *Daemon) noteRewind(ctx context.Context, a *v1.Agent, rw store.Rewind, note string) {
-	if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+// noteRewind stores how a rewind (or putting one back) ended, the answer for a retry of meta's, and leaves the agent
+// the word of it: with its next turn's hook where the CLI takes text there, else in a message that rings nothing.
+func (d *Daemon) noteRewind(ctx context.Context, meta *v1.RequestMeta, procedure string, out proto.Message, a *v1.Agent, rw store.Rewind, note string) {
+	if _, err := d.write(ctx, meta, procedure, out, func(tx *store.Tx) error {
 		cur, err := tx.GetAgent(a.Id)
 		if err != nil {
 			return err
@@ -376,7 +384,7 @@ type keptFiles struct {
 }
 
 // keepFiles records the worktree before a CLI's own undo changes it: the plan's snapshot where there is one, else one of
-// its own. Nil when the agent's files are not recorded, so that undo's changes stay.
+// its own. Nil when the agent's files are not recorded or its folder is busy, so that undo's changes stay.
 func (d *Daemon) keepFiles(ctx context.Context, a *v1.Agent, plan *fileRewind) (keep *keptFiles, unlock func()) {
 	none := func() {}
 	if plan != nil {
@@ -384,9 +392,10 @@ func (d *Daemon) keepFiles(ctx context.Context, a *v1.Agent, plan *fileRewind) (
 	}
 	ctx, cancel := context.WithTimeout(ctx, snapshotLong)
 	defer cancel()
-	rec, err := d.recordedFiles(ctx, d.store.Read(ctx), a)
-	if err != nil {
-		return nil, none
+	r := d.store.Read(ctx)
+	rec, err := d.recordedFiles(ctx, r, a)
+	if err != nil || d.filesBusy(ctx, r, a, rec) != nil {
+		return nil, none // with another at work there, writing files back could undo its edits
 	}
 	release, err := d.lockFiles(ctx, a.Id)
 	if err != nil {
@@ -603,8 +612,8 @@ func (d *Daemon) UndoRewind(ctx context.Context, req *connect.Request[v1.UndoRew
 		meta.ExpiresAt = nil
 	}
 	var revived bool
-	rw.Undone, rw.Note = true, ""
-	if _, err := d.write(ctx, meta, agentmeshv1connect.MeshServiceUndoRewindProcedure, out, func(tx *store.Tx) error {
+	rw.Note = ""
+	if err := d.store.Write(ctx, auth.ActorFrom(ctx), meta.GetMutationId(), func(tx *store.Tx) error {
 		if rw.OldSession != "" && (rw.OldSession != a.SessionId || a.PendingReopen.GetFresh()) {
 			var err error
 			if revived, err = d.moveConversation(tx, a.Id, rw.OldSession, "its conversation put back"); err != nil {
@@ -612,7 +621,7 @@ func (d *Daemon) UndoRewind(ctx context.Context, req *connect.Request[v1.UndoRew
 			}
 			out.SessionId = rw.OldSession
 		}
-		return tx.PutRewind(rw)
+		return nil
 	}); err != nil {
 		if revived {
 			d.rt.guard.release(a.Id)
@@ -629,7 +638,8 @@ func (d *Daemon) UndoRewind(ctx context.Context, req *connect.Request[v1.UndoRew
 		}
 		note += fmt.Sprintf(" Files in your folder changed again (%d): read a file again before you rely on what you know of it.", out.Files)
 	}
-	d.noteRewind(ctx, a, rw, note)
+	rw.Undone = true // only now: one that stopped partway can be asked again
+	d.noteRewind(ctx, meta, agentmeshv1connect.MeshServiceUndoRewindProcedure, out, a, rw, note)
 	d.deliverSoon(a.Id)
 	return connect.NewResponse(out), nil
 }

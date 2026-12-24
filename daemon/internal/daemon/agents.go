@@ -1001,8 +1001,17 @@ func (d *Daemon) applyEvents(tx *store.Tx, a *v1.Agent, evs []*adapterv1.AgentEv
 	// turn.
 	if (before.State == v1.AgentState_AGENT_STATE_WORKING || before.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT) && turnOver(a.State) ||
 		slices.ContainsFunc(evs, func(ev *adapterv1.AgentEvent) bool { return ev.GetSessionStarted() != nil }) {
-		id := a.Id
-		tx.AfterCommit(func() { d.recordFilesLater(id) })
+		id, at := a.Id, tx.Now()
+		tx.AfterCommit(func() { d.recordFilesLater(id, at) })
+	}
+	if turnMayStart(before.State) {
+		for _, ev := range evs {
+			if ev.GetTurnStarted() != nil {
+				id, at := a.Id, ev.Time.AsTime()
+				tx.AfterCommit(func() { d.markTurn(id, at) })
+				break
+			}
+		}
 	}
 	if answered {
 		if err := noteNews(tx, a.RunId, a.Id); err != nil {

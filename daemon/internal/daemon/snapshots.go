@@ -96,8 +96,28 @@ func turnMayStart(s v1.AgentState) bool {
 	return turnOver(s) || s == v1.AgentState_AGENT_STATE_STARTING
 }
 
-// recordFilesLater takes one behind the caller: an agent's start and its turns' ends.
-func (d *Daemon) recordFilesLater(agentID string) {
+// markTurn records that a turn began at `at` without a snapshot of its own (a CLI that reports a typed prompt late, a
+// snapshot that took too long): what changes up to its end is the agent's.
+func (d *Daemon) markTurn(agentID string, at time.Time) {
+	d.recordBehind(agentID, func(ctx context.Context, rec recorded, _ *v1.Agent) error {
+		return rec.store.Mark(ctx, agentID, at)
+	})
+}
+
+// recordFilesLater takes one behind the caller: an agent's start and its turns' ends, `ended` being when.
+func (d *Daemon) recordFilesLater(agentID string, ended time.Time) {
+	d.recordBehind(agentID, func(ctx context.Context, rec recorded, a *v1.Agent) error {
+		// The next turn may have begun already: its first snapshot is then what this one ended with.
+		if closed, err := rec.store.CloseTurn(ctx, agentID, ended); err != nil || closed || !turnMayStart(a.State) {
+			return err
+		}
+		_, err := rec.store.Take(ctx, agentID, rec.src, snapshot.End, d.now())
+		return err
+	})
+}
+
+// recordBehind runs do on an agent's snapshots behind the caller, in the order asked for.
+func (d *Daemon) recordBehind(agentID string, do func(context.Context, recorded, *v1.Agent) error) {
 	d.goBG(func() {
 		stop, cancelStop := d.stopCtx()
 		defer cancelStop()
@@ -110,14 +130,14 @@ func (d *Daemon) recordFilesLater(agentID string) {
 		defer unlock()
 		r := d.store.Read(ctx)
 		a, err := r.GetAgent(agentID)
-		if err != nil || !turnMayStart(a.State) {
-			return // its next turn began: what is here now is no turn's end
+		if err != nil {
+			return
 		}
 		rec, err := d.recordedFiles(ctx, r, a)
 		if err != nil {
 			return
 		}
-		if _, err := rec.store.Take(ctx, a.Id, rec.src, snapshot.End, d.now()); err != nil && stop.Err() == nil {
+		if err := do(ctx, rec, a); err != nil && stop.Err() == nil {
 			d.log.Warn("recording an agent's files", "agent", a.Name, "err", err)
 		}
 	})
@@ -189,7 +209,7 @@ func betweenTurns(snaps []snapshot.Snapshot, working bool) [][2]snapshot.Snapsho
 			}
 		}
 		switch s.Kind {
-		case snapshot.Start:
+		case snapshot.Start, snapshot.Begun:
 			open = true
 		case snapshot.End:
 			open = false
@@ -298,6 +318,10 @@ func (d *Daemon) planFiles(ctx context.Context, a *v1.Agent, at time.Time, inclu
 // split sorts changed files into those that go back and those kept for having changed between turns.
 func (f *fileRewind) split(changes []snapshot.Change, others map[string]bool, include []string) {
 	for _, c := range changes {
+		// Ignored, too large or a repository of its own at either end: not the record's to write.
+		if snapshot.Covered(f.target.Skipped, c.Path) || snapshot.Covered(f.now.Skipped, c.Path) {
+			continue
+		}
 		file := &v1.RewindFile{Path: c.Path, Added: int32(c.Added), Removed: int32(c.Removed), //nolint:gosec // G115: line counts of files of at most 10 MB
 			Binary: c.Binary, Created: c.Status == 'A', Deleted: c.Status == 'D'}
 		if others[c.Path] && !slices.Contains(include, c.Path) {
