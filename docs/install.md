@@ -8,7 +8,7 @@ You need Linux or WSL with systemd user services (on WSL, [turn systemd on first
 
 ### What each CLI can do here
 
-Codex support below is from its published docs, unverified live (`VerifiedVersions` stays empty until someone runs it on a host); Grok Build's is verified live on grok 2.0.21 (2026-12-18, Free plan). Where a CLI cannot do something, the daemon says so in its refusal or notice instead of pretending.
+Codex support below is from its published docs, unverified live (`VerifiedVersions` stays empty until someone runs it on a host); Grok Build's is verified live on grok 2.0.21 (2026-12-18, Free plan). Where a CLI cannot do something, the daemon says so in its refusal or notice instead of pretending. GitHub Copilot has an adapter too and is not in the table: it runs when you name it, since the model catalog has no Copilot route to rank.
 
 | Area | Claude Code | Antigravity (`agy`) | OpenCode (1 and 2) | Codex | Grok Build (`grok`, kind `cursor`) |
 |---|---|---|---|---|---|

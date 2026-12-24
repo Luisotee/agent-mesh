@@ -1113,6 +1113,7 @@ func reviewingPRs(r store.Reader, runID string) map[string][]string {
 // reviewers still on each, and the work evidence (local git, on ctx: ghCtx bounds only the calls to GitHub) of a worker whose newest report is a done with no PR.
 func (d *Daemon) pullRequests(ctx, ghCtx context.Context, r store.Reader, runID string, agents []*v1.Agent, force bool) ([]*v1.AgentPullRequests, error) {
 	d.refreshAll(ctx, ghCtx, agents, force)
+	r = r.WithMessageCache() // every worker the run ever had is judged by its last report, and the apps ask every minute
 	reviewing := reviewingPRs(r, runID)
 	var out []*v1.AgentPullRequests
 	for _, a := range agents {

@@ -4,7 +4,7 @@
 #
 #   scripts/gate-scope.sh files [--base <rev>]        # the changed paths: committed, uncommitted and untracked, against
 #                                                     # the merge-base with origin/main (else main)
-#   scripts/gate-scope.sh parts [--base <rev>]        # the parts (daemon, web, android, app) the change needs, one a line
+#   scripts/gate-scope.sh parts [--base <rev>]        # the parts (daemon, web, android, app, site) the change needs, one a line
 #   scripts/gate-scope.sh needs <part> [--base <rev>] # exit 0 when the part's check is needed, 1 when not
 #   --full (or GATES_SCOPE=full) answers "everything": every part
 #
@@ -12,8 +12,8 @@
 # which a check script calls first: a part the change cannot break ends at once (exit 0) with a done marker that says it was
 # skipped and records no pass (scripts/gate-record.sh): a skip is never a pass and never a block.
 #
-# The table of parts is gate_touches (scripts/gate-record.sh): web/, android/ and app/ own theirs; all read proto/,
-# shared/ and scripts/; the daemon part is everything else. A change with no paths at all (a branch with nothing against main, a
+# The table of parts is gate_touches (scripts/gate-record.sh): web/, android/, app/ and site/ own theirs (paths there);
+# the daemon part is everything else. A change with no paths at all (a branch with nothing against main, a
 # run on main) is not narrowed: everything runs.
 
 _GATE_SCOPE_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -69,7 +69,7 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   cmd=${1:-}
   [ $# -eq 0 ] || shift
   part=
-  if [ "$cmd" = needs ]; then part=${1:?part: daemon, web, android or app}; shift; fi
+  if [ "$cmd" = needs ]; then part=${1:?part: daemon, web, android, app or site}; shift; fi
   base=
   while [ $# -gt 0 ]; do
     case $1 in
@@ -80,7 +80,7 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   done
   case $cmd in
     files) gate_changed_files "$base" ;;
-    parts) for p in daemon web android app; do ! gate_part_needed "$p" "$base" || echo "$p"; done ;;
+    parts) for p in daemon web android app site; do ! gate_part_needed "$p" "$base" || echo "$p"; done ;;
     needs) gate_part_needed "$part" "$base" ;;
     *) echo "usage: gate-scope.sh files|parts [--base <rev>] [--full] | needs <part> [--base <rev>] [--full]" >&2; exit 2 ;;
   esac

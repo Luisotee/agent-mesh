@@ -3,8 +3,6 @@ package dev.agentmesh.android.derive
 import dev.agentmesh.android.store.ActivityItem
 import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.gen.agentmesh.v1.Agent
-import dev.agentmesh.gen.agentmesh.v1.AgentPhase
-import dev.agentmesh.gen.agentmesh.v1.AgentRole
 import dev.agentmesh.gen.agentmesh.v1.AgentState
 import dev.agentmesh.gen.agentmesh.v1.AgentWait
 import dev.agentmesh.gen.agentmesh.v1.Run
@@ -44,7 +42,7 @@ data class LeadItem(
 }
 
 /** An agent under its lead; [depth] 0 is the lead's own. */
-data class AgentItem(val agent: Agent, val depth: Int, val words: String, val asks: Boolean, val working: Boolean)
+data class AgentItem(val agent: Agent, val depth: Int, val words: String, val asks: Boolean, val working: Boolean, val act: Act)
 
 /** A section of a project's page: a super project has one for each of its repos. */
 data class TabSection(val project: ProjectRow, val leads: List<LeadItem>, val also: List<LeadItem>, val earlier: List<LeadItem>)
@@ -68,7 +66,8 @@ data class ProjectTab(
 ) {
     val leads: List<LeadItem> get() = sections.flatMap { it.leads }
     val asks: Int get() = leads.sumOf { it.asks }
-    val working: Boolean get() = leads.any { it.busy > 0 || isWorking(it.row.leader) }
+    /** Its leads by key, as its tile shows them. */
+    val marks: List<Pair<String, LeadMark>> get() = leads.map { it.key to leadMark(it) }.sortedBy { it.second }
     val fresh: Boolean get() = leads.any { it.fresh }
 }
 
@@ -83,11 +82,13 @@ private fun ended(a: Agent) = a.state == AgentState.AGENT_STATE_EXITED || a.stat
 fun agentWords(a: Agent, wait: AgentWait?, asks: Boolean): String = when {
     asks || a.state == AgentState.AGENT_STATE_NEEDS_INPUT && a.parentId.isEmpty() -> "Needs you"
     a.state == AgentState.AGENT_STATE_STARTING -> "Starting"
-    a.state == AgentState.AGENT_STATE_WORKING -> when {
-        a.role == AgentRole.AGENT_ROLE_REVIEWER -> "Reviewing"
-        a.role == AgentRole.AGENT_ROLE_RESEARCHER -> "Researching"
-        a.role == AgentRole.AGENT_ROLE_ASKER -> "Reading"
-        a.phase == AgentPhase.AGENT_PHASE_PLANNING -> "Planning"
+    a.state == AgentState.AGENT_STATE_WORKING -> when (workOf(a)) {
+        Act.Review -> "Reviewing"
+        Act.Research -> "Researching"
+        Act.Answer -> "Reading"
+        Act.Plan -> "Planning"
+        Act.Fix -> "Fixing"
+        Act.Check -> "Checks"
         else -> "Building"
     }
     a.state == AgentState.AGENT_STATE_IDLE && wait == null -> "Idle"
@@ -116,7 +117,7 @@ private fun leadItem(r: LeadRow, h: HomeHost, asksByRun: Map<String, List<Waitin
     val asking = asks.mapTo(HashSet()) { it.agent.id }
     val leader = r.leader
     val waits = h.side.agentWaits
-    fun item(a: Agent, depth: Int) = AgentItem(a, depth, agentWords(a, waits[a.id], a.id in asking), a.id in asking, isWorking(a) || worksInBackground(a, waits[a.id]))
+    fun item(a: Agent, depth: Int) = AgentItem(a, depth, agentWords(a, waits[a.id], a.id in asking), a.id in asking, isWorking(a) || worksInBackground(a, waits[a.id]), actOf(a, waits[a.id], a.id in asking))
     val live = ArrayList<AgentItem>()
     val done = r.ended.mapTo(ArrayList()) { item(it, 0) }
     fun put(a: Agent, depth: Int) { if (isDone(a, a.id in asking)) done.add(item(a, 0)) else live.add(item(a, depth)) }
@@ -219,7 +220,10 @@ data class HomeTabs(val tabs: List<ProjectTab>, /** The projects with nothing go
     /** Every project and super project, a folded one's repos before it: the first that has something is where it belongs. */
     val all: List<ProjectTab> get() = (tabs + quiet).flatMap { it.inside + it }
 
-    /** The look of the project an agent works for: its run's lead's. */
+    /** The same by [ProjectTab.key]. */
+    val byKey: Map<String, ProjectTab> by lazy { all.associateBy { it.key } }
+
+    /** The look of the project a run is of: its lead's. */
     fun tabOf(hostId: String, run: Run?): ProjectTab? = run?.let { r -> all.firstOrNull { t -> t.hostId == hostId && t.sections.any { s -> (s.leads + s.earlier).any { it.row.run.id == r.id } } } }
 }
 

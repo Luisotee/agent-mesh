@@ -45,6 +45,7 @@ import dev.agentmesh.android.store.applyFrame
 import dev.agentmesh.android.store.applyShell
 import dev.agentmesh.android.store.markedRead
 import dev.agentmesh.android.store.withSettings
+import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.gen.agentmesh.v1.Cursor
 import dev.agentmesh.gen.agentmesh.v1.HelloResponse
 import dev.agentmesh.gen.agentmesh.v1.Setting
@@ -101,6 +102,11 @@ class HostRuntime(
 
     /** What just happened that the user may want to know: live events only (see [noticeFor]). */
     val notices: SharedFlow<Notice> get() = _notices
+
+    private val _sent = MutableSharedFlow<Message>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Each message one agent sent another, as it is sent: live ones only, for the light that shows it on its way. */
+    val sent: SharedFlow<Message> get() = _sent
 
     private val _connected = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
@@ -736,6 +742,8 @@ class HostRuntime(
         if (frame.hasEvent()) {
             val s = _state.value
             noticeFor(frame.event, now(), s.clockSkewMs)?.let { _notices.tryEmit(it) }
+            val m = frame.event.messageSent.message
+            if (frame.event.hasMessageSent() && m.from.id.isNotEmpty() && now() + s.clockSkewMs - m.createdAt.toMillis() < 10_000) _sent.tryEmit(m)
         }
         _state.update { applyFrame(it, frame) }
         if (frame.hasEvent()) {

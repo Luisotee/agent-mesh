@@ -84,7 +84,7 @@ fun SearchScreen(model: HomeModel, a: HomeActions, onBack: () -> Unit) {
             LazyColumn(Modifier.widthIn(max = ReadingWidth).weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
                 items(found.leads, key = { "l:${it.second.key}" }) { (t, l) -> LeadLineRow(l, t, model.many, model.canAct(t.hostId), now, a) }
                 items(found.agents, key = { "a:${it.first.key}:${it.third.agent.id}" }) { (t, l, x) ->
-                    Box(Modifier.padding(horizontal = 6.dp)) { AgentTreeRow(t.hostId, x.copy(depth = 0), toneOf(t.colour), last = true, model.canAct(t.hostId), a, tree = false) }
+                    Box(Modifier.padding(horizontal = 6.dp)) { AgentTreeRow(t.hostId, x.copy(depth = 0), toneOf(t.colour), last = true, model.canAct(t.hostId), a, tree = false, here = t.repo) }
                 }
                 if (query.isNotBlank() && found.leads.isEmpty() && found.agents.isEmpty()) item(key = "none") { Text("Nothing has that name.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }

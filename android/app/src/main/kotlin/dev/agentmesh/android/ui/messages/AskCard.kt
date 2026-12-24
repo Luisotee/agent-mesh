@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.chat.say
+import dev.agentmesh.android.derive.Act
 import dev.agentmesh.android.derive.Waiting
 import dev.agentmesh.android.derive.WaitingKind
 import dev.agentmesh.android.derive.askText
@@ -43,12 +44,9 @@ import dev.agentmesh.android.derive.isLead
 import dev.agentmesh.android.derive.shortName
 import dev.agentmesh.android.notify.Tab
 import dev.agentmesh.android.ui.AgentAvatar
-import dev.agentmesh.android.ui.Badge
 import dev.agentmesh.android.ui.LocalTone
 import dev.agentmesh.android.ui.Lucide
-import dev.agentmesh.android.ui.leadIconOf
 import dev.agentmesh.android.ui.rail
-import dev.agentmesh.android.ui.roleIcon
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.PendingPermission
 import kotlinx.coroutines.CancellationException
@@ -64,7 +62,7 @@ fun AskShell(agent: Agent?, title: String, tag: String = "ask-card", content: @C
     Surface(shape = RoundedCornerShape(22.dp), color = r.field, modifier = Modifier.fillMaxWidth().testTag(tag)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (agent != null) { val lead = isLead(agent); AgentAvatar(if (lead) leadIconOf(agent.runId) else roleIcon(agent), LocalTone.current, lead, size = 32.dp, badge = Badge.Need, crown = false) }
+                if (agent != null) AgentAvatar(agent, Act.Need, LocalTone.current, 32.dp, crown = false)
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = r.needText, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             content()
