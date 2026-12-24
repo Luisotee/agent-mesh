@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use agent_mesh_client::TerminalOf;
+use agent_mesh_client::lists::is_alive;
 use agent_mesh_client::proto::{Agent, AgentRole};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{h_flex, v_flex};
@@ -20,7 +21,13 @@ impl Shell {
     /// The lead, then the run's agents.
     fn terminal_agents(&self) -> Vec<Arc<Agent>> {
         let lead = self.open_lead().and_then(|l| l.agent.clone());
-        lead.into_iter().chain(self.run_agents()).collect()
+        let mut out: Vec<Arc<Agent>> = lead.into_iter().chain(self.run_agents()).collect();
+        // The one picked stays while it lives, though its work is done: the panel moves on only by a click.
+        let picked = self.side.as_ref().and_then(|s| s.picked.as_ref()).and_then(|id| self.state().agents.get(id));
+        if let Some(a) = picked.filter(|a| is_alive(a) && !self.deleting.contains(&a.id) && !out.iter().any(|o| o.id == a.id)) {
+            out.push(a.clone());
+        }
+        out
     }
 
     /// The agent the panel is on: the one picked, else the one the chat shows.
@@ -42,8 +49,17 @@ impl Shell {
             return;
         }
         let Some(host) = self.slot().map(|s| s.host.clone()) else { return };
+        let typing = window.focused(cx);
         match TerminalPane::open(&host, TerminalOf::Agent(agent.id.clone()), window, cx) {
-            Ok(pane) => self.side_terminal = Some(pane),
+            Ok(pane) => {
+                self.side_terminal = Some(pane);
+                // Opening takes the keyboard. It stays where it was: the panel may move to another agent while something
+                // is typed, and what follows must not reach that one's prompt.
+                match typing {
+                    Some(at) => at.focus(window, cx),
+                    None => window.blur(cx),
+                }
+            }
             Err(e) => {
                 self.side_terminal = None;
                 self.toggle_panel(Panel::Terminal, cx);

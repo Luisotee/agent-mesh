@@ -159,11 +159,8 @@ impl Shell {
         .detach();
     }
 
-    pub(crate) fn render_composer(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let rail = Rail::of(cx);
-        let Some(agent) = self.open_chat.as_ref().and_then(|c| self.state().agents.get(&c.agent)).cloned() else {
-            return div().into_any_element();
-        };
+    /// The box under the open chat, made on first use.
+    pub(crate) fn agent_box(&mut self, agent: &agent_mesh_client::proto::Agent, window: &mut Window, cx: &mut Context<Self>) -> Entity<TextareaState> {
         let operator = self.nav.page == Page::Operator;
         let lead = !operator && self.nav.agent.is_none();
         let placeholder = match (operator, lead) {
@@ -176,7 +173,16 @@ impl Shell {
                 _ => "Message this builder",
             },
         };
-        let input = self.composer(&agent.id, placeholder, window, cx);
+        self.composer(&agent.id, placeholder, window, cx)
+    }
+
+    pub(crate) fn render_composer(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let rail = Rail::of(cx);
+        let Some(agent) = self.open_chat.as_ref().and_then(|c| self.state().agents.get(&c.agent)).cloned() else {
+            return div().into_any_element();
+        };
+        let lead = self.nav.page != Page::Operator && self.nav.agent.is_none();
+        let input = self.agent_box(&agent, window, cx);
         let target = Target::Agent(agent.id.clone());
         let model = self.render_model_chip(&target, window, cx);
         let effort = self.render_effort_chip(&target, cx);

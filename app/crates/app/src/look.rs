@@ -183,6 +183,7 @@ pub fn status(agent: &Agent, view: Option<&AgentView>, lead: bool) -> Status {
         // A dialog only its terminal answers: the lists stage it, and leave it out of what waits.
         _ if view.is_some_and(|v| v.stage == Some(Stage::NeedsYou)) => Badge::Need,
         (Some(Bucket::NeedsYou), _) => Badge::Need,
+        _ if view.is_some_and(|v| v.cut_short) => Badge::Stopped,
         (Some(Bucket::Failed), _) | (_, AgentState::Limited) => Badge::Pause,
         (Some(Bucket::Done), _) => Badge::Done,
         (Some(Bucket::Later), _) => Badge::Later,

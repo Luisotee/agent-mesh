@@ -112,12 +112,13 @@ impl Card {
             .iter()
             .enumerate()
             .map(|(row, (at, name))| {
+                // Named by its entry, not its row: after a move the button under the pointer is another one, with its own tooltip.
                 let arrow = |word: &'static str, icon: IconName, to: Option<usize>, cx: &mut Context<Self>| {
                     let mut next = order.clone();
                     if let Some(to) = to {
                         next.swap(*at, to);
                     }
-                    let button = kit::icon_button(SharedString::from(format!("order-{word}-{row}")), icon, SharedString::from(format!("Move {name} {word}")), cx)
+                    let button = kit::icon_button(SharedString::from(format!("order-{word}-{}", order[*at])), icon, SharedString::from(format!("Move {name} {word}")), cx)
                         .on_click(cx.listener(move |this, _, window, cx| this.set_order(&next, window, cx)));
                     kit::off(button, to.is_none())
                 };

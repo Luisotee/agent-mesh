@@ -128,7 +128,7 @@ impl Shell {
         let leads = self.ranked(entry, &entry.leads);
         // Whether a stopped agent had reported is in its run's messages.
         for lead in leads.iter().filter(|l| !self.state().messages.contains_key(&l.run.id)) {
-            if lead.finished.iter().chain(lead.folded.values().flatten()).any(|a| a.state() == AgentState::Exited && exit_of(a) == Exit::Stopped)
+            if lead.finished.iter().chain(lead.folded.values().flatten()).any(|a| a.state() == AgentState::Retired || a.state() == AgentState::Exited && exit_of(a) == Exit::Stopped)
                 && let Some(slot) = self.slot()
             {
                 slot.host.load_messages(&lead.run.id, false);
@@ -388,9 +388,15 @@ impl Shell {
 
     /// A finished agent's row, with how its work ended.
     fn over_node(&self, run: &str, a: &Arc<Agent>, size: f32, tone: Tone, cx: &mut Context<Self>) -> Node {
-        let failed = self.state().lists.agents.get(&a.id).is_some_and(|v| v.stage == Some(Stage::Failed));
-        let (word, well) = last_word(a, self.state().pull_requests.get(&a.id).map(|p| &**p), failed);
-        let avatar = Avatar::new(size, look::role_icon(a), Rail::of(cx).agent, tone.color).badge(if well { Badge::Done } else { Badge::Pause }).says(word);
+        let view = self.state().lists.agents.get(&a.id);
+        let failed = view.is_some_and(|v| v.stage == Some(Stage::Failed));
+        let (word, well) = last_word(a, self.state().pull_requests.get(&a.id).map(|p| &**p), failed, view.is_some_and(|v| v.cut_short));
+        let badge = match word {
+            _ if well => Badge::Done,
+            "Stopped" => Badge::Stopped,
+            _ => Badge::Pause,
+        };
+        let avatar = Avatar::new(size, look::role_icon(a), Rail::of(cx).agent, tone.color).badge(badge).says(word);
         self.agent_node(run, a, word.to_owned(), avatar, size, false, 2, Vec::new(), cx)
     }
 

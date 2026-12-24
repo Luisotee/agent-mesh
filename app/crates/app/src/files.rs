@@ -26,6 +26,13 @@ const NOT_READY: &str = "A file isn't ready: wait for it, try it again or take i
 /// How many sent pictures are held before they are read again.
 const PICTURES: usize = 100;
 
+/// The widths of a sent file that isn't a picture and of a picture being read, the space between two, and how long a line
+/// of them gets: two pictures at their widest.
+const FACE: f32 = 220.;
+const READING: f32 = 160.;
+const GAP: f32 = 6.;
+const LINE: f32 = 606.;
+
 /// A box that files go into.
 #[derive(Clone)]
 pub struct FileBox {
@@ -138,9 +145,20 @@ fn downloads() -> PathBuf {
     std::env::var_os(home).map(|h| PathBuf::from(h).join("Downloads")).unwrap_or_default()
 }
 
+/// The widest line of a sent message's files when they are broken at [`LINE`]. A box that wraps by itself keeps the whole
+/// width it was offered, however much narrower its lines come out.
+fn widest_line(widths: &[f32]) -> f32 {
+    let (mut widest, mut line) = (0.0f32, 0.0f32);
+    for &w in widths {
+        line = if line > 0. && line + GAP + w <= LINE { line + GAP + w } else { w };
+        widest = widest.max(line);
+    }
+    widest
+}
+
 /// The face of a file that isn't shown as a picture.
 fn file_face(name: SharedString, under: String, rail: &Rail) -> Div {
-    h_flex().w(px(220.)).h(px(56.)).px(px(10.)).gap(px(9.)).items_center().child(parts::icon(IconName::File, 22.).flex_none().text_color(rail.muted)).child(
+    h_flex().w(px(FACE)).h(px(56.)).px(px(10.)).gap(px(9.)).items_center().child(parts::icon(IconName::File, 22.).flex_none().text_color(rail.muted)).child(
         v_flex().min_w_0().items_start().text_size(px(13.5)).line_height(px(18.)).child(div().w(px(165.)).truncate().child(name)).child(div().text_size(px(12.)).text_color(rail.muted).child(under)),
     )
 }
@@ -315,7 +333,8 @@ impl Shell {
                 failures.push(format!("{}: {why}", tile.name));
             }
             let face = match &tile.picture {
-                Some(picture) => div().size(px(72.)).child(img(picture.clone()).size_full().rounded(px(10.)).object_fit(ObjectFit::Cover)),
+                // Square by its own word: `img` takes the picture's shape otherwise, and a tall one spills out of its box.
+                Some(picture) => div().size(px(72.)).child(img(picture.clone()).size_full().aspect_square().rounded(px(10.)).object_fit(ObjectFit::Cover)),
                 None => file_face(tile.name.clone(), size_words(tile.size), &rail),
             };
             let (again, off) = (into.clone(), into.key.clone());
@@ -401,6 +420,7 @@ impl Shell {
     pub(crate) fn render_sent(&mut self, agent: &str, message: &str, paths: &[&str], cx: &mut Context<Self>) -> Div {
         let rail = Rail::of(cx);
         let mut shown = Vec::new();
+        let mut widths = Vec::new();
         for (ix, &path) in paths.iter().enumerate() {
             let name = SharedString::from(attachment_name(path));
             let id = SharedString::from(format!("sent-{message}-{ix}"));
@@ -415,9 +435,14 @@ impl Shell {
                 Some(Picture::Shown(image)) => Some(image.clone()),
                 _ => None,
             };
+            widths.push(match picture {
+                Some(Picture::Shown(image)) => f32::from(fitted(image).width),
+                Some(Picture::Reading) => READING,
+                _ => FACE,
+            });
             let face = match picture {
                 Some(Picture::Shown(image)) => div().child(img(ImageSource::Image(image.clone())).w(fitted(image).width).h(fitted(image).height).rounded(px(10.))),
-                Some(Picture::Reading) => h_flex().w(px(160.)).h(px(100.)).items_center().justify_center().child(Spinner::new()),
+                Some(Picture::Reading) => h_flex().w(px(READING)).h(px(100.)).items_center().justify_center().child(Spinner::new()),
                 Some(Picture::Gone(why)) => file_face(name.clone(), why.to_string(), &rail),
                 None => file_face(name.clone(), "Save as…".into(), &rail),
             };
@@ -448,7 +473,7 @@ impl Shell {
                 }))
             }));
         }
-        h_flex().flex_wrap().justify_end().gap(px(6.)).children(shown)
+        h_flex().flex_wrap().justify_end().gap(px(GAP)).max_w(px(widest_line(&widths))).children(shown)
     }
 
     fn open_picture(&mut self, image: Arc<Image>, name: SharedString, agent: &str, path: &str, window: &mut Window, cx: &mut Context<Self>) {

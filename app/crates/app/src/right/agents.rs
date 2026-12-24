@@ -12,7 +12,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::look;
-use crate::parts::{self, Avatar, Tip as _};
+use crate::parts::{self, Avatar, Badge, Tip as _};
 use crate::shell::Shell;
 use crate::theme::{MONO, Rail};
 
@@ -28,6 +28,15 @@ const SEGMENTS: usize = 20;
 pub struct Card {
     progress: GetAgentProgressResponse,
     lines: Vec<String>,
+    /// The agent as it was when both were last read.
+    read: Option<Seen>,
+}
+
+/// What changes once an agent did something.
+type Seen = (i32, Option<(i64, i32)>);
+
+fn seen(a: &Agent) -> Seen {
+    (a.state, a.last_activity.as_ref().map(|t| (t.seconds, t.nanos)))
 }
 
 /// What a line of the foot says for an entry of the record; none for one that says nothing by itself.
@@ -35,25 +44,25 @@ fn said(e: &TranscriptEntry) -> Option<String> {
     let first = |text: &str| text.lines().map(str::trim).find(|l| !l.is_empty()).map(|l| l.chars().take(160).collect::<String>());
     match e.kind() {
         TranscriptKind::ToolCall => {
-            let what = first(&e.tool_input).unwrap_or_default();
             let kind = Deed::of(&e.tool);
-            let deed = match kind {
+            // The chat's words say it all where there is nothing to add: a tool they don't name by its input, or an
+            // input the host could not put in words.
+            let what = first(&e.tool_input).filter(|w| !w.starts_with(['{', '['])).unwrap_or_default();
+            let verb = match kind {
                 Deed::Run => "Ran",
                 Deed::Read => "Read",
                 Deed::Edit => "Edited",
                 Deed::Search => "Searched",
                 Deed::Web => "Looked up",
                 Deed::Ask => "Asked",
-                Deed::Other => &e.tool,
+                Deed::Plan | Deed::Question | Deed::Other => return Some(kind.once()),
             };
-            // An input the host could not put in words is the tool's raw data: the tool's name says enough. A path is
-            // known by its end.
+            // A path is known by its end.
             let what = match kind {
-                _ if what.starts_with(['{', '[']) => String::new(),
-                Deed::Read | Deed::Edit => what.rsplit(['/', '\\']).next().unwrap_or_default().to_owned(),
-                _ => what,
+                Deed::Read | Deed::Edit => what.rsplit(['/', '\\']).next().unwrap_or_default(),
+                _ => &what,
             };
-            Some(format!("{deed} {what}").trim().to_owned())
+            Some(if what.is_empty() { kind.once() } else { format!("{verb} {what}") })
         }
         TranscriptKind::Assistant => first(&e.text),
         _ => None,
@@ -61,10 +70,11 @@ fn said(e: &TranscriptEntry) -> Option<String> {
 }
 
 impl Shell {
-    /// The agents to read now: each one once, then those at work.
-    fn card_reads(&self) -> Vec<String> {
+    /// The agents to read now: those at work, and those that changed since they were last read.
+    fn card_reads(&self) -> Vec<(String, Seen)> {
         let Some(side) = &self.side else { return Vec::new() };
-        self.run_agents().into_iter().filter(|a| a.state() == AgentState::Working || !side.cards.contains_key(&a.id)).map(|a| a.id.clone()).collect()
+        let due = |a: &Arc<Agent>| a.state() == AgentState::Working || side.cards.get(&a.id).and_then(|c| c.read) != Some(seen(a));
+        self.run_agents().into_iter().filter(due).map(|a| (a.id.clone(), seen(&a))).collect()
     }
 
     pub(super) fn read_cards(&mut self, cx: &mut Context<Self>) -> Task<()> {
@@ -75,17 +85,18 @@ impl Shell {
                 // All asked at once, then heard in turn.
                 let asked: Vec<_> = ids
                     .into_iter()
-                    .map(|id| {
+                    .map(|(id, seen)| {
                         let progress = api.get_agent_progress(GetAgentProgressRequest { agent: id.clone() });
                         let tail = api.read_transcript(ReadTranscriptRequest { agent: id.clone(), offset: -1, backward: true, max_bytes: 48 << 10 });
-                        (id, progress, tail)
+                        (id, seen, progress, tail)
                     })
                     .collect();
-                for (id, progress, tail) in asked {
+                for (id, seen, progress, tail) in asked {
                     let (progress, tail) = (progress.await, tail.await);
                     let kept = this.update(cx, |this, cx| {
                         let Some(side) = &mut this.side else { return };
                         let card = side.cards.entry(id).or_default();
+                        card.read = (progress.is_ok() && tail.is_ok()).then_some(seen);
                         if let Ok(progress) = progress {
                             card.progress = progress;
                         }
@@ -106,7 +117,16 @@ impl Shell {
     }
 
     pub(super) fn render_cards(&self, cx: &mut Context<Self>) -> AnyElement {
-        let agents = self.run_agents();
+        let mut agents = self.run_agents();
+        // Those that need the user, then those at work, then the rest.
+        agents.sort_by_key(|a| {
+            let status = look::status(a, self.state().lists.agents.get(&a.id).map(AsRef::as_ref), false);
+            match status.badge {
+                Badge::Need => 0,
+                _ if status.working => 1,
+                _ => 2,
+            }
+        });
         let working = agents.iter().filter(|a| a.state() == AgentState::Working).count();
         let note = if working > 0 { format!("{working} working") } else { String::new() };
         v_flex()

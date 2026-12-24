@@ -126,6 +126,8 @@ pub enum Deed {
     Search,
     Web,
     Ask,
+    Plan,
+    Question,
     Other,
 }
 
@@ -138,6 +140,8 @@ impl Deed {
             "grep" | "glob" | "grep_search" | "find_by_name" | "codebase_search" => Self::Search,
             "webfetch" | "websearch" | "web_search" | "read_url_content" | "search_web" => Self::Web,
             "task" | "agent" | "sendmessage" => Self::Ask,
+            "todowrite" | "todo_write" | "updatetodos" | "update_todo" | "taskcreate" | "taskupdate" | "update_plan" | "exitplanmode" => Self::Plan,
+            "askuserquestion" | "question" | "ask_question" | "request_user_input" => Self::Question,
             _ => Self::Other,
         }
     }
@@ -151,6 +155,8 @@ impl Deed {
             Self::Search => "Searching the code",
             Self::Web => "Looking online",
             Self::Ask => "Working with agents",
+            Self::Plan => "Updating the plan",
+            Self::Question => "Asking you",
             Self::Other => "Using a tool",
         }
     }
@@ -164,10 +170,22 @@ impl Deed {
             Self::Search => ("searched the code", "searched the code {} times"),
             Self::Web => ("looked online", "looked online {} times"),
             Self::Ask => ("asked an agent", "asked agents {} times"),
+            Self::Plan => ("updated the plan", "updated the plan {} times"),
+            Self::Question => ("asked you a question", "asked you {} questions"),
             Self::Other => ("used a tool", "used {} tools"),
         };
         if n == 1 { one.to_owned() } else { many.replace("{}", &n.to_string()) }
     }
+
+    /// One of them, as a line of its own.
+    pub fn once(self) -> String {
+        capital(&self.done(1))
+    }
+}
+
+fn capital(text: &str) -> String {
+    let mut letters = text.chars();
+    letters.next().map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
 }
 
 /// "Ran 2 commands, read a file"; while one runs, what it does now.
@@ -183,9 +201,7 @@ pub fn tools_summary(calls: &[ToolCall]) -> String {
             None => counts.push((deed, 1)),
         }
     }
-    let said = counts.into_iter().map(|(d, n)| d.done(n)).collect::<Vec<_>>().join(", ");
-    let mut letters = said.chars();
-    letters.next().map_or_else(String::new, |first| first.to_uppercase().chain(letters).collect())
+    capital(&counts.into_iter().map(|(d, n)| d.done(n)).collect::<Vec<_>>().join(", "))
 }
 
 enum Command {
@@ -719,6 +735,15 @@ impl Reader {
             out.push(block);
         }
         out.extend(cards);
+        // A record may hold one id twice, and two views of one id would redraw each other without end.
+        let mut seen: HashMap<String, usize> = HashMap::new();
+        for item in &mut out {
+            let before = seen.entry(item.id.clone()).or_default();
+            if *before > 0 {
+                item.id = format!("{}#{before}", item.id);
+            }
+            *before += 1;
+        }
         let had: HashMap<&str, &Arc<Item>> = self.shown.items.iter().map(|i| (i.id.as_str(), i)).collect();
         out.into_iter().map(|i| had.get(i.id.as_str()).filter(|h| ****h == i).map_or_else(|| Arc::new(i.clone()), |h| (*h).clone())).collect()
     }

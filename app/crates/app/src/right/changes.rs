@@ -75,14 +75,21 @@ impl Shell {
         let Some(api) = self.slot().map(|s| s.host.api().clone()) else { return Task::ready(()) };
         cx.spawn(async move |this, cx| {
             loop {
-                let Ok(ids) = this.update(cx, |this, _| this.worktrees().iter().map(|a| a.id.clone()).collect::<Vec<_>>()) else { break };
-                let asked: Vec<_> = ids.into_iter().map(|id| (id.clone(), api.get_agent_changes(GetAgentChangesRequest { agent: id, with_ignored: false }))).collect();
+                let Ok(agents) = this.update(cx, |this, _| this.worktrees()) else { break };
+                let asked: Vec<_> = agents.into_iter().map(|a| (api.get_agent_changes(GetAgentChangesRequest { agent: a.id.clone(), with_ignored: false }), a)).collect();
                 let mut failed = String::new();
-                for (id, call) in asked {
+                for (call, agent) in asked {
                     let answer = call.await;
-                    if let Err(e) = &answer {
-                        failed = kit::reason(&e.message);
+                    // A host answers for a worktree it can't read, too: with why, and no file.
+                    let why = match &answer {
+                        Ok(a) if a.available => None,
+                        Ok(a) => Some(a.reason.clone()),
+                        Err(e) => Some(kit::reason(&e.message)),
+                    };
+                    if let Some(why) = why {
+                        failed = format!("{}: {why}", agent.name);
                     }
+                    let id = agent.id.clone();
                     let kept = this.update(cx, |this, cx| {
                         if let (Some(side), Ok(answer)) = (&mut this.side, answer) {
                             side.changes.insert(id, answer);
@@ -93,27 +100,41 @@ impl Shell {
                         return;
                     }
                 }
-                let Ok(picked) = this.update(cx, |this, cx| {
+                let Ok(diff) = this.update(cx, |this, cx| {
                     if let Some(side) = &mut this.side {
                         side.read = Some(failed);
                         cx.notify();
                     }
-                    this.changes_picked().map(|p| (p.agent.id.clone(), p.file.path.clone()))
+                    this.read_diff(cx)
                 }) else {
                     break;
                 };
-                if let Some((agent, path)) = picked {
-                    let answer = api.get_agent_file_diff(GetAgentFileDiffRequest { agent: agent.clone(), path: path.clone() }).await;
-                    if this.update(cx, |this, cx| this.show_diff((agent, path), answer, cx)).is_err() {
-                        break;
-                    }
-                }
+                diff.await;
                 cx.background_executor().timer(PAUSE).await;
             }
         })
     }
 
+    /// Reads the picked file's diff. What shows by default is picked from here on, so that it stays while others change.
+    pub(super) fn read_diff(&mut self, cx: &mut Context<Self>) -> Task<()> {
+        let Some(Picked { agent, file, .. }) = self.changes_picked() else { return Task::ready(()) };
+        let Some(api) = self.slot().map(|s| s.host.api().clone()) else { return Task::ready(()) };
+        if let Some(side) = &mut self.side {
+            (side.picked, side.file) = (Some(agent.id.clone()), Some(file.path.clone()));
+        }
+        let call = api.get_agent_file_diff(GetAgentFileDiffRequest { agent: agent.id.clone(), path: file.path.clone() });
+        let of = (agent.id.clone(), file.path);
+        cx.spawn(async move |this, cx| {
+            let answer = call.await;
+            let _ = this.update(cx, |this, cx| this.show_diff(of, answer, cx));
+        })
+    }
+
     fn show_diff(&mut self, of: (String, String), answer: Result<GetAgentFileDiffResponse>, cx: &mut Context<Self>) {
+        // An answer that comes after another file was picked is nobody's.
+        if self.changes_picked().is_none_or(|p| (p.agent.id.as_str(), p.file.path.as_str()) != (of.0.as_str(), of.1.as_str())) {
+            return;
+        }
         let Some(side) = &mut self.side else { return };
         let (text, mut note) = match answer {
             Ok(r) if r.binary => (String::new(), "A binary file: no diff to show".to_owned()),
@@ -143,28 +164,31 @@ impl Shell {
         cx.notify();
     }
 
-    /// Picks an agent's chip or one of its files, and reads at once.
+    /// Picks an agent's chip or one of its files, and reads its diff at once.
     fn pick_change(&mut self, agent: String, file: Option<String>, cx: &mut Context<Self>) {
         if let Some(side) = &mut self.side {
             (side.picked, side.file) = (Some(agent), file);
         }
-        let read = self.read_changes(cx);
-        if let Some(side) = &mut self.side {
-            side.reading = read;
-        }
+        self.read_diff(cx).detach();
         cx.notify();
     }
 
     /// Puts a file's name in the box of the chat that is open, ready to be asked about.
     fn ask_about(&mut self, path: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(input) = self.chat_agent().and_then(|a| self.composers.get(&a.id)).map(|c| c.input.clone()) else { return };
+        let Some(agent) = self.chat_agent() else { return };
+        // The box is under the chat, which the middle may not show.
+        self.nav.terminal = false;
+        let input = self.agent_box(&agent, window, cx);
         input.update(cx, |input, cx| {
             let said = input.value();
             let gap = if said.is_empty() || said.ends_with(char::is_whitespace) { "" } else { " " };
             let text = format!("{said}{gap}{path} ");
+            let end = text.len();
             input.set_value(text, window, cx);
+            input.set_selected_range(end..end, cx);
             input.focus(window, cx);
         });
+        cx.notify();
     }
 
     pub(super) fn render_diffs(&mut self, cx: &mut Context<Self>) -> AnyElement {
@@ -186,6 +210,7 @@ impl Shell {
         let head = super::head("Changes", note)
             .child(div().flex_none().text_size(px(14.)).font_weight(FontWeight(650.)).text_color(rail.done).child(format!("+{added}")))
             .child(div().flex_none().text_size(px(14.)).font_weight(FontWeight(650.)).text_color(rail.del).child(format!("−{removed}")));
+        let failed = side.read.clone().filter(|why| !why.is_empty()).map(|why| div().flex_none().text_size(px(13.)).text_color(rail.needtx).child(why));
         let chips = h_flex().flex_none().flex_wrap().gap(px(8.)).children(agents.iter().map(|a| {
             let name = self.state().lists.agents.get(&a.id).map_or_else(|| a.name.clone(), |v| v.short_name.clone());
             let id = a.id.clone();
@@ -221,13 +246,16 @@ impl Shell {
         let body = v_flex().flex_1().min_h_0().rounded(px(14.)).overflow_hidden().bg(rail.term).font_family(MONO).text_size(px(12.5)).map(|el| match diff {
             Some(d) => el
                 .when(!d.note.is_empty(), |el| el.child(div().flex_none().px(px(14.)).py(px(9.)).font_family(crate::theme::FONT).text_size(px(13.)).text_color(rail.muted).child(d.note.clone())))
-                .children(d.view.as_ref().map(|view| div().flex_1().min_h_0().child(Diff::new(view).header_visible(false).soft_wrap(false).size_full()))),
+                // Held off the corners, which the box rounds and the diff's own rows would fill.
+                .children(d.view.as_ref().map(|view| div().flex_1().min_h_0().p(px(6.)).child(Diff::new(view).header_visible(false).soft_wrap(false).size_full().border_0().bg(rail.term)))),
             None => el.child(div().px(px(14.)).py(px(9.)).font_family(crate::theme::FONT).text_size(px(13.)).text_color(rail.muted).child("Reading the diff…")),
         });
         let pr =
             self.state().pull_requests.get(&agent.id).and_then(|p| p.pull_requests.iter().find(|p| p.state == "open").or_else(|| p.pull_requests.first())).filter(|p| is_web_link(&p.url)).cloned();
         let here = self.slot().is_some_and(|s| s.host.info().here);
         let (id, path) = (agent.id.clone(), file.path.clone());
+        // The file itself, unless it is gone: then its worktree.
+        let at = if file.status == "deleted" { String::new() } else { file.path.clone() };
         let foot = h_flex()
             .flex_none()
             .flex_wrap()
@@ -241,11 +269,11 @@ impl Shell {
             .when(here, |el| {
                 el.child(super::pill("changes-editor", "Open in editor", Some(IconName::SquarePen), None, cx).on_click(cx.listener(move |this, _, window, cx| {
                     let Some(slot) = this.slot() else { return };
-                    let call = slot.host.api().open_in_editor(OpenInEditorRequest { agent: id.clone(), ..Default::default() });
+                    let call = slot.host.api().open_in_editor(OpenInEditorRequest { agent: id.clone(), path: at.clone(), ..Default::default() });
                     this.run_call(call, window, cx);
                 })))
             })
             .child(super::pill("changes-ask", "Ask about this", Some(IconName::MessageSquare), None, cx).on_click(cx.listener(move |this, _, window, cx| this.ask_about(&path, window, cx))));
-        v_flex().size_full().min_h_0().gap(px(14.)).child(head).child(chips).child(files).child(body).child(foot).into_any_element()
+        v_flex().size_full().min_h_0().gap(px(14.)).child(head).children(failed).child(chips).child(files).child(body).child(foot).into_any_element()
     }
 }

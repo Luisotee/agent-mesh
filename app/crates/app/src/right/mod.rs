@@ -90,7 +90,7 @@ pub struct Side {
     diff: Option<changes::FileDiff>,
     /// Set once the worktrees were read: why one couldn't be, or nothing.
     read: Option<String>,
-    reading: Task<()>,
+    _reading: Task<()>,
 }
 
 impl Side {
@@ -155,6 +155,9 @@ impl Shell {
             Some(side) if side.of == of => {
                 if side.chat != chat {
                     (side.chat, side.picked, side.file) = (chat, None, None);
+                    if side.panel() == Panel::Changes {
+                        self.read_diff(cx).detach();
+                    }
                     cx.notify();
                 }
             }
@@ -177,7 +180,7 @@ impl Shell {
                     file: None,
                     diff: None,
                     read: None,
-                    reading: read,
+                    _reading: read,
                 });
                 cx.notify();
             }
