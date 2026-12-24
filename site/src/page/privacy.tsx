@@ -27,7 +27,7 @@ const [title, ...paragraphs] = text.split("\n---\n")[1].trim().split(/\n{2,}/)
 export function Privacy() {
   return (
     <main className="mx-auto max-w-[42rem] px-5 pt-6 pb-24 text-lg leading-relaxed">
-      {/* "?home": a paired browser would otherwise be sent on to the client. */}
+      {/* "?home": the installed web app would otherwise be sent on to the client. */}
       <a href="/?home" className="inline-block rounded-xs outline-offset-4 focus-visible:outline-2">
         <Logo className="text-lg" />
       </a>

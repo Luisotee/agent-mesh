@@ -20,7 +20,7 @@ import { isAlive, type Lead } from '../lists'
 import { useReadOnly } from '../pages/kit'
 import { href } from '../router'
 import { useHost, type HostLists } from '../use'
-import { doing, lastWord } from '../words'
+import { doing, endedWords, lastWord } from '../words'
 import { Nothing, Steps } from './parts'
 
 const FIRST = 4
@@ -81,7 +81,7 @@ interface Job extends PipelineRow { over: boolean }
 /** The run's tasks: a worker with a prompt held for the user waits for them, and one whose process ended is over, though the overview may say neither. */
 function tasksOf(at: HostLists, lead: Lead, o: RunOverview): Job[] {
   const s = at.host.store.getState()
-  const { rows, recent } = pipelineOf(o, lead.agent?.repo ?? '', (id) => s.agents[id] && doing(s, at.lists, s.agents[id]))
+  const { rows, recent } = pipelineOf(o, lead.agent?.repo ?? '', (id) => s.agents[id] && doing(s, at.lists, s.agents[id]), (id) => at.lists.views[id]?.rests, (id) => !!s.agents[id]?.pendingReopen)
   // A planner whose plan another agent builds has no task of its own: that one's is its task.
   const builds = (id: string) => !(s.agents[id]?.phase === AgentPhase.PLANNING && s.agents[s.agents[id].executorId])
   const jobs = rows.filter((r) => builds(r.agentId)).map((r): Job => {
@@ -119,7 +119,7 @@ function Tasks({ at, lead, o }: { at: HostLists; lead: Lead; o: RunOverview }) {
           </a>
         )
       })}
-      {over.length > 0 && <Fold words={`${over.length} done`} list={over}>{(t) => <Old key={`${t.agentId}/${t.pr?.number}`} title={t.title} note={[t.pr && `#${t.pr.number}`, ['Failed', 'Stopped', 'At a limit'].includes(t.word) && t.word].filter(Boolean).join(' ')} to={t.agentId ? href({ at: 'agent', host: id, agent: t.agentId }) : t.pr?.url || undefined} />}</Fold>}
+      {over.length > 0 && <Fold words={endedWords(over.length, over.filter((t) => t.word === 'Failed').length)} list={over}>{(t) => <Old key={`${t.agentId}/${t.pr?.number}`} title={t.title} note={[t.pr && `#${t.pr.number}`, ['Failed', 'Stopped', 'At a limit'].includes(t.word) && t.word].filter(Boolean).join(' ')} to={t.agentId ? href({ at: 'agent', host: id, agent: t.agentId }) : t.pr?.url || undefined} />}</Fold>}
     </Part>
   )
 }

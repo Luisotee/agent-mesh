@@ -21,6 +21,8 @@ const COLOR: Record<Vendor, string> = {
   meituan: 'text-vendor-meituan',
   nvidia: 'text-vendor-nvidia',
   stepfun: 'text-vendor-stepfun',
+  mistral: 'text-foreground',
+  reflection: 'text-foreground',
   local: 'text-vendor-local',
   other: 'text-muted-foreground',
 }
@@ -28,12 +30,13 @@ const COLOR: Record<Vendor, string> = {
 /**
  * The mark of the vendor behind an agent or a model (simple-icons and lobe-icons, in the vendor's brand colour): an
  * agent's plan by its CLI `kind` and `model` (a Claude agent on a Go model bills OpenCode), or a model's own vendor by
- * a `vendor` given. OpenAI has no mark in the set and an unknown kind has none at all: both get a letter badge, so a
- * row never lacks its icon.
+ * a `vendor` given. Codex shows a terminal of ours; an unknown kind gets a letter badge, so a row never
+ * lacks its icon.
  */
 export function VendorIcon({ kind = '', model = '', vendor, className, decorative }: { kind?: string; model?: string; vendor?: Vendor; className?: string; /** Beside text that already names it (a tab): no label of its own. */ decorative?: boolean }) {
   const v = vendor ?? vendorOf(kind, model)
-  const mark = v === 'other' || v === 'openai' || v === 'cursor' ? '' : MARKS[v]
+  // Grok Build (`cursor`) is xAI's; OpenAI's is only ever Codex's.
+  const mark = v === 'other' ? '' : MARKS[v === 'cursor' ? 'xai' : v === 'openai' ? 'codex' : v]
   const label = v === 'other' && kind ? kind : VENDOR_NAME[v]
   if (mark) {
     return (
@@ -43,7 +46,7 @@ export function VendorIcon({ kind = '', model = '', vendor, className, decorativ
       </svg>
     )
   }
-  const letter = v === 'openai' ? 'O' : (kind.trim()[0] ?? '?').toUpperCase()
+  const letter = (kind.trim()[0] ?? '?').toUpperCase()
   return (
     <span {...(decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': label, title: label })} className={cn('inline-grid size-3.5 shrink-0 place-items-center rounded-sm border border-current text-[9px] leading-none font-bold', COLOR[v], className)}>
       {letter}

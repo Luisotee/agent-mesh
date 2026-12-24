@@ -13,7 +13,8 @@ export const LEAD = "Fix double charges"
 export const opus: Model = { vendor: "claude", name: "Opus 5.6 medium" }
 export const sonnet: Model = { vendor: "claude", name: "Sonnet 5.6 medium" }
 const neon: Model = { vendor: "antigravity", name: "Gemini 4 Neon high" }
-export const ember: Model = { vendor: "other", name: "Muse Ember 1.1 high" }
+/** Meta allows its mark only with permission: as in the app, the model shows that of the CLI it runs on. */
+export const ember: Model = { vendor: "opencode", name: "Muse Ember 1.1 high" }
 /** A model on the user's own machine, with the app's mark for one and its name as the app writes it. */
 const local: Model = { vendor: "local", name: "Qwen4 35b A3b high" }
 export const LEAD_MODEL = opus

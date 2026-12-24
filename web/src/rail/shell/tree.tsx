@@ -12,7 +12,7 @@ import { Disc, NewDot } from '../parts/disc'
 import { IconButton, ModelLine } from '../parts/bits'
 import { href, newRoute } from '../router'
 import type { HostLists } from '../use'
-import { doing, lastWord, leadLine, leadTitle } from '../words'
+import { doing, endedWords, lastWord, leadLine, leadTitle } from '../words'
 
 /** A project's leads in their order: what needs the user, what is idle, then the rest. */
 export const ranked = (at: HostLists, p: Project): Lead[] => [...p.leads].sort((a, b) => rank(a, at.lists.views[a.agent?.id ?? '']) - rank(b, at.lists.views[b.agent?.id ?? '']) || b.created - a.created)
@@ -20,7 +20,9 @@ export const ranked = (at: HostLists, p: Project): Lead[] => [...p.leads].sort((
 /** A project: its name, then each lead with the agents under it. The project pane on a wide window, a tab on a phone. */
 export function ProjectPane({ at, project, projects, open, phone = false }: { at: HostLists; project: Project; /** Every project, for their colours. */ projects: Project[]; /** The agent whose chat is open. */ open?: string; phone?: boolean }) {
   const menu = useProjectMenu(at, project)
-  const leads = ranked(at, project)
+  // One that is over keeps its row while its chat is open.
+  const kept = project.earlier.filter((l) => open && l.agent?.id === open)
+  const leads = ranked(at, kept.length > 0 ? { ...project, leads: [...project.leads, ...kept] } : project)
   // Leads of other projects with an agent here, under the project they are of.
   const from = new Map<Project | undefined, Lead[]>()
   for (const l of project.also) {
@@ -61,7 +63,7 @@ export function ProjectPane({ at, project, projects, open, phone = false }: { at
             {rows.map((l) => <div key={l.run.id} style={p && toneStyle(p, projects)}><LeadRow at={at} project={p ?? project} lead={l} open={open} /></div>)}
           </Slim>
         ))}
-        <Finished older={at.older} onOpen={at.host.readOlderRuns}>{project.earlier.map((l) => <LeadRow key={l.run.id} at={at} project={project} lead={l} open={open} />)}</Finished>
+        <Finished older={at.older} onOpen={at.host.readOlderRuns}>{project.earlier.filter((l) => !kept.includes(l)).map((l) => <LeadRow key={l.run.id} at={at} project={project} lead={l} open={open} />)}</Finished>
       </div>
     </section>
   )
@@ -128,7 +130,7 @@ function LeadRows({ at, project, projects, lead, open }: { at: HostLists; projec
               <Elbow level={0} last={rows.length === 0} half={20} />
               <button type="button" aria-expanded={more > 0} onClick={() => setMore(more > 0 ? 0 : 10)} style={{ marginLeft: STEP + 34 }} className="flex h-10 cursor-pointer items-center gap-2 rounded-lg pr-3 text-sm text-muted-foreground hover:text-foreground coarse:h-11">
                 <ChevronRight aria-hidden className={cn('size-4 transition-transform duration-150 motion-reduce:transition-none', more > 0 && 'rotate-90')} />
-                {done.length} done
+                {endedWords(done.length, done.filter((a) => lastWord(at.host.store.getState(), at.lists, a)[0] === 'Failed').length)}
               </button>
             </li>
           )}

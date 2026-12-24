@@ -17,6 +17,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
+	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -437,9 +438,18 @@ func (d *Daemon) spawnSuccessor(ctx context.Context, pred *v1.Agent, req *v1.Spa
 	req.Ui = workFrom(ctx).ui
 	ctx, services := d.stillConnected(ctx, d.store.Read(ctx), pred)
 	req.Mcp = append(req.Mcp, services...) // the user's services it was given
+	d.lastRefusal(ctx, pred)               // keeps one nobody has read yet
+	kept, stands := keptRefusalOf(d.store.Read(ctx), pred.Id)
+	if stands {
+		req.Task += "\n\n" + refusalPassedOn(pred.Name, kept)
+	}
 	res, err := d.SpawnAgent(context.WithValue(ctx, successorCtxKey{}, true), connect.NewRequest(req))
 	if err != nil {
 		return nil, err
+	}
+	if stands { // it stands at whoever has the work now, and its lead knows
+		d.keepRefusal(ctx, res.Msg.Agent.Id, kept)
+		d.tellRefusalStands(ctx, pred, kept, res.Msg.Agent.Name)
 	}
 	return res.Msg.Agent, nil
 }
@@ -842,7 +852,7 @@ func (d *Daemon) switchNow(ctx context.Context, actor *v1.Actor, pred *v1.Agent,
 		why = m.Why
 	}
 	report += ". Don't redo what its commits and last words show it did: carry on from there."
-	succ, err := d.handOverStopped(ctx, pred, stuckPick{kind: target, model: m.Model, effort: m.Effort},
+	succ, err := d.handOverStopped(ctx, pred, stuckPick{kind: target, model: m.Model, effort: m.Effort, account: m.Account},
 		stopMove{what: "moved by " + who, report: report, why: why, key: "switch-now", tier: m.Tier, manual: true})
 	if err != nil {
 		return nil, err
@@ -852,6 +862,41 @@ func (d *Daemon) switchNow(ctx context.Context, actor *v1.Actor, pred *v1.Agent,
 		return nil, err
 	}
 	return connect.NewResponse(&v1.SwitchAgentResponse{Agent: d.view(p), Executor: d.view(succ), CacheLost: true}), nil
+}
+
+// switchFresh is `mesh switch --fresh`: a worker's work goes to a new conversation on its own CLI and model, as switchNow
+// moves it to another CLI. It is for a worker that will not go on after a refusal nobody made. Its successor hears the
+// daemon's record of that, since it is also handed the old conversation's last words ("waiting for the user").
+func (d *Daemon) switchFresh(ctx context.Context, m *v1.SwitchAgentRequest) (*connect.Response[v1.SwitchAgentResponse], error) {
+	actor := auth.ActorFrom(ctx)
+	if IsAgent(actor.GetClass()) && strings.TrimSpace(m.Why) == "" {
+		return nil, invalid("say why its conversation can't go on (--why)")
+	}
+	a, err := d.FindAgent(d.store.Read(ctx), actor, m.Agent)
+	if err != nil {
+		return nil, err
+	}
+	if err := mayMove(actor, a, "switch"); err != nil {
+		return nil, err
+	}
+	switch {
+	case a.RemoteId != "":
+		return nil, failedPrecondition("%s runs on another host: give its work a fresh conversation in that host's own run", a.Name)
+	case a.Plain || a.Peer || isAdopted(a) || a.Role != v1.AgentRole_AGENT_ROLE_WORKER:
+		return nil, failedPrecondition("%s is not a worker of this run: only a worker's work moves to a fresh conversation", a.Name)
+	}
+	if a.Profile != "" || a.ExecProfile != "" || launchPins(a.LaunchArgs) {
+		return nil, failedPrecondition("%s runs with a profile or launch arguments of its own, which a successor would not have: retire it and spawn its work again with them", a.Name)
+	}
+	if err := d.mayFresh(ctx, actor, a); err != nil {
+		return nil, err
+	}
+	record, _ := d.refusalRecord(ctx, a, true)
+	if a.PinBy != "" {
+		ctx = withPinCarry(ctx, a.PinWhy, a.PinBy) // the same model: it stays named by whoever named it
+	}
+	return d.switchNow(ctx, actor, a, a.Kind, &v1.SwitchAgentRequest{Meta: m.Meta, Agent: m.Agent, Model: a.Model, Effort: a.Effort, Account: a.Account,
+		Why: strings.TrimRight(orDefault(strings.TrimSpace(m.Why), "a fresh conversation"), ".") + ". agent-mesh's record: " + strings.TrimRight(record, ".")})
 }
 
 func fileExists(path string) bool {

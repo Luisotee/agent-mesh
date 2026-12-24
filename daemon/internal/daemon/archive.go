@@ -88,6 +88,7 @@ func (d *Daemon) archiveAgent(ctx context.Context, req *connect.Request[v1.Archi
 	if err := ignoredRefusal(ctx, cur); err != nil {
 		return nil, err
 	}
+	d.lastRefusal(ctx, cur) // keeps one that nothing has read yet
 	if err := d.store.Write(ctx, actor, "", func(tx *store.Tx) error {
 		if err := stillLeads(ctx, tx.Reader); err != nil {
 			return err

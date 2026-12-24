@@ -149,7 +149,7 @@ impl Shell {
             .w_full()
             .on_click(cx.listener(move |this, _, window, cx| {
                 if folded {
-                    this.set_folded(&key, false, cx);
+                    this.visit(&key);
                 }
                 this.open_project(&key, window, cx);
             }))
@@ -300,6 +300,10 @@ impl Shell {
             .pt(px(4.))
             .pb(px(12.))
             .overflow_y_scroll()
+            .on_hover(cx.listener(|this, over, _, cx| {
+                this.on_rail = *over;
+                cx.notify();
+            }))
             .child(operator)
             .child(new_lead)
             .child(div().h(px(1.)).flex_none().mx(px(22.)).mt(px(5.)).mb(px(6.)).bg(rail.line))

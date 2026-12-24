@@ -7,7 +7,7 @@ package dev.agentmesh.android.derive
 enum class Vendor(val label: String) {
     Claude("Anthropic Claude"), Gemini("Google Gemini"), OpenAI("OpenAI"), OpenCode("OpenCode"), Copilot("GitHub Copilot"), Cursor("Grok Build"),
     DeepSeek("DeepSeek"), Moonshot("Moonshot AI"), Zai("Z.ai"), Qwen("Alibaba Qwen"), MiniMax("MiniMax"), Xiaomi("Xiaomi"),
-    Xai("xAI"), Tencent("Tencent"), Meituan("Meituan"), Nvidia("NVIDIA"), Stepfun("StepFun"), Local("Local engine"), Other("Unknown vendor"),
+    Xai("xAI"), Tencent("Tencent"), Meituan("Meituan"), Nvidia("NVIDIA"), Stepfun("StepFun"), Mistral("Mistral AI"), Reflection("Reflection AI"), Local("Local engine"), Other("Unknown vendor"),
 }
 
 private val KIND = mapOf("claude" to Vendor.Claude, "agy" to Vendor.Gemini, "opencode" to Vendor.OpenCode, "copilot" to Vendor.Copilot, "codex" to Vendor.OpenAI, "cursor" to Vendor.Cursor)
@@ -29,10 +29,13 @@ private val TENCENT = Regex("(^|[/_.-])hy\\d|hunyuan|tencent")
 private val MEITUAN = Regex("longcat|meituan")
 private val NVIDIA = Regex("nemotron|nvidia")
 private val STEPFUN = Regex("(^|[/_.-])step-\\d|stepfun")
+private val MISTRAL = Regex("mistral|ministral|devstral|codestral|magistral")
+private val REFLECTION = Regex("(^|[/_.-])beam([/_.-]|$)")
 
 /**
  * The vendor of a model by its provider prefix or family words (`deepseek`, `claude`/`opus`, `gpt`/`codex`,
- * `gemini`/`neon`, `kimi`, `glm`, `qwen`, `minimax`, `mimo`, `grok`, `hy*`/`hunyuan`, `longcat`, `nemotron`, `step-*`),
+ * `gemini`/`neon`, `kimi`, `glm`, `qwen`, `minimax`, `mimo`, `grok`, `hy*`/`hunyuan`, `longcat`, `nemotron`, `step-*`,
+ * `mistral`, `beam`),
  * or Other. A word like `flash` or `pro` names an effort, not a vendor, so it is never matched.
  */
 fun vendorOfModel(model: String): Vendor {
@@ -57,12 +60,14 @@ fun vendorOfModel(model: String): Vendor {
         MEITUAN.containsMatchIn(m) -> Vendor.Meituan
         NVIDIA.containsMatchIn(m) -> Vendor.Nvidia
         STEPFUN.containsMatchIn(m) -> Vendor.Stepfun
+        MISTRAL.containsMatchIn(m) -> Vendor.Mistral
+        REFLECTION.containsMatchIn(m) -> Vendor.Reflection
         else -> Vendor.Other
     }
 }
 
-/** The vendor whose mark stands beside a model, as in the desktop: the model's own, else its CLI's. */
+/** The vendor whose mark stands beside a model, as in the desktop: its maker, or its CLI's where the maker is unknown or has no mark we may show (Meta and OpenAI allow theirs only with permission). */
 fun modelVendor(kind: String, model: String = ""): Vendor {
     val byModel = vendorOfModel(model)
-    return if (byModel == Vendor.Other) vendorOfKind(kind) else byModel
+    return if (byModel == Vendor.Other || byModel == Vendor.OpenAI) vendorOfKind(kind) else byModel
 }

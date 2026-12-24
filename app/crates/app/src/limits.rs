@@ -20,24 +20,11 @@ use crate::theme::Rail;
 
 const SPANS: [(Span, &str); 3] = [(Span::Hours, "5 hours"), (Span::Week, "Week"), (Span::Month, "Month")];
 
-pub(crate) fn mark(vendor: Vendor) -> &'static str {
-    match vendor {
-        Vendor::Claude => "claude",
-        Vendor::Gemini => "gemini",
-        Vendor::OpenCode => "opencode",
-        Vendor::Copilot => "copilot",
-        Vendor::Cursor => "cursor",
-        Vendor::Xai => "xai",
-        Vendor::Local => "local",
-        _ => "",
-    }
-}
-
 /// Red when used up, the warning colour from 90 % or a line of the host's, else the vendor's own.
 fn color(limit: &Limit, vendor: Vendor, rail: &Rail) -> Hsla {
     match warning(limit, rail) {
         Some(colour) => colour,
-        None => parts::vendor_color(mark(vendor)),
+        None => parts::vendor_color(vendor.mark()),
     }
 }
 
@@ -68,7 +55,7 @@ fn summary(group: &[Quota], narrow: bool, tip: bool, rail: &Rail) -> AnyElement 
             .size(px(size))
             .flex_none()
             .child(parts::usage_rings(size, rings, rail.track))
-            .child(div().absolute().inset_0().flex().items_center().justify_center().child(parts::vendor_mark(mark(q.vendor), size * 0.3)))
+            .child(div().absolute().inset_0().flex().items_center().justify_center().child(parts::vendor_mark(q.vendor.mark(), size * 0.3)))
     }));
     let figures = group.iter().filter_map(|q| q.worst()).map(|w| {
         let text = if several && narrow { format!("{:.0}%", w.used) } else { format!("{} {:.0}%", short(w.span), w.used) };
@@ -165,26 +152,34 @@ impl Shell {
 }
 
 fn cell() -> Div {
-    div().w(px(96.)).flex_none()
+    div().w(px(104.)).flex_none()
 }
 
 fn cli_label(q: &Quota, name: String) -> Div {
-    h_flex().gap(px(8.)).items_center().child(parts::vendor_mark(mark(q.vendor), 14.)).child(div().text_size(px(13.5)).font_weight(FontWeight::BOLD).child(name))
+    h_flex().gap(px(8.)).items_center().child(parts::vendor_mark(q.vendor.mark(), 14.)).child(div().text_size(px(13.5)).font_weight(FontWeight::BOLD).child(name))
 }
 
 /// One account's windows under the table's columns, after what names it.
 fn table_row(label: Div, q: &Quota, rail: &Rail) -> Div {
     let bars = q.bars();
     h_flex().items_start().child(label.flex_1().min_w_0()).children(SPANS.map(|(span, _)| {
-        cell().children(bars.iter().find(|w| w.span == span).map(|w| {
-            // The CLI's own words ("1h") where it gives no time.
-            let resets = w.resets_at.map_or_else(|| w.resets.clone(), short_time);
+        let Some(w) = bars.iter().find(|w| w.span == span) else {
+            // Said, not left out: a hole would read as a figure that is missing.
+            let gap = q.gap(span);
+            let row = h_flex().h(px(20.)).gap(px(6.)).items_center().child(h_flex().w(px(20.)).justify_center().child(div().w(px(8.)).h(px(1.5)).rounded_full().bg(rail.muted)));
+            return cell().child(
+                row.id(SharedString::from(format!("gap-{}-{}-{span:?}", q.name, q.account))).tip(gap.about).child(div().text_size(px(11.)).text_color(rail.muted).whitespace_nowrap().child(gap.word)),
+            );
+        };
+        // The CLI's own words ("1h") where it gives no time.
+        let resets = w.resets_at.map_or_else(|| w.resets.clone(), short_time);
+        cell().child(
             h_flex().gap(px(6.)).items_center().child(parts::ring(20., (w.used / 100.) as f32, color(w, q.vendor, rail), rail.track)).child(
                 v_flex()
                     .child(div().text_size(px(13.)).text_color(warning(w, rail).unwrap_or(rail.fg)).child(format!("{:.0}%", w.used)))
                     .when(!resets.is_empty(), |el| el.child(div().text_size(px(11.)).text_color(rail.muted).whitespace_nowrap().child(resets))),
-            )
-        }))
+            ),
+        )
     }))
 }
 
@@ -197,7 +192,7 @@ fn limits_table(me: &Entity<Shell>, cx: &mut App) -> AnyElement {
     let head = h_flex().text_size(px(12.)).text_color(rail.muted).child(div().flex_1()).children(SPANS.map(|(_, name)| cell().child(name)));
     v_flex()
         .id("limits-table")
-        .w(px(480.))
+        .w(px(500.))
         .max_h(px(560.))
         .overflow_y_scroll()
         .gap(px(10.))
@@ -239,7 +234,7 @@ fn held(me: &Entity<Shell>, usage: &Usage, rail: &Rail, cx: &App) -> Div {
         let about = SharedString::from(line.lifts.iter().map(|h| h.about.as_str()).filter(|a| !a.is_empty()).collect::<Vec<_>>().join("\n"));
         let me = me.clone();
         let lifts = line.lifts;
-        h_flex().gap(px(8.)).items_center().child(parts::vendor_mark(mark(line.vendor), 13.)).child(div().flex_1().min_w_0().text_size(px(13.)).child(text)).child(
+        h_flex().gap(px(8.)).items_center().child(parts::vendor_mark(line.vendor.mark(), 13.)).child(div().flex_1().min_w_0().text_size(px(13.)).child(text)).child(
             parts::plain(SharedString::from(format!("lift-{i}")), 8., Some(rail.soft), cx)
                 .accessibility_label(SharedString::from(format!("Lift {what}")))
                 .when(!about.is_empty(), |el| el.tip(about.clone()))
