@@ -142,9 +142,9 @@ func (d *Daemon) StartProject(ctx context.Context, req *connect.Request[v1.Start
 	}
 	place, err := d.resolvePlace(ctx, m.Path, m.Url, m.Name)
 	if err != nil && place != nil {
-		// Tried again after its lead did not start: the folder that is in the way is the one it made.
+		// Tried again after its lead did not start: the folder that is in the way is the one it made, of the same repo.
 		for _, s := range all {
-			if s.RunId == lead.RunId && s.State == v1.ProjectStartState_PROJECT_START_STATE_FAILED && s.Place.Kind == v1.PlaceKind_PLACE_KIND_REPO && s.Place.Path == place.Path {
+			if s.RunId == lead.RunId && s.State == v1.ProjectStartState_PROJECT_START_STATE_FAILED && s.Place.Kind == v1.PlaceKind_PLACE_KIND_REPO && s.Place.Path == place.Path && s.Place.Url == place.Url {
 				place, err = s.Place, nil
 				break
 			}
