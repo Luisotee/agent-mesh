@@ -48,9 +48,7 @@ impl View {
         let shell = shell.read(cx);
         let entries = shell.entries();
         let Some(entry) = entries.iter().flat_map(|e| e.all()).find(|e| Some(&e.key) == self.ctx.project.as_ref()) else { return Default::default() };
-        let scratch = entry.group_name().map(|g| format!("/groups/{g}"));
-        let here = |repo: &str| scratch.as_ref().map_or(repo == entry.repo, |s| repo.ends_with(s));
-        let away: Vec<String> = state.closed.iter().flat_map(|c| c.iter()).filter(|c| here(c.repo()) && !state.runs.contains_key(&c.run.id)).map(|c| c.run.id.clone()).collect();
+        let away: Vec<String> = state.closed.iter().flat_map(|c| c.iter()).filter(|c| entry.is_home(c.repo()) && !state.runs.contains_key(&c.run.id)).map(|c| c.run.id.clone()).collect();
         let (had, room) = (entry.earlier.len(), self.shown.saturating_sub(entry.earlier.len()));
         if room > 0
             && !away.is_empty()

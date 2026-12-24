@@ -29,6 +29,7 @@ use crate::rpc::{Call, Mesh};
 use crate::state::{Closed, Connection, HostState, Load, MessageKey, millis};
 use crate::store::Store;
 use crate::usage::Hold;
+use crate::words;
 
 /// The shortest time between two pictures of the state: a burst of events is one redraw.
 const FRAME: Duration = Duration::from_millis(33);
@@ -647,6 +648,8 @@ impl Keeper {
                         }
                     }
                 }
+                // Other agents may be named in it too.
+                let (title, body) = (words::named(&self.state, &title), words::named(&self.state, &body));
                 let notice = Notice {
                     host: self.host.clone(),
                     tag: format!("{}:{}", self.host, if n.tag.is_empty() { &n.agent_id } else { &n.tag }),

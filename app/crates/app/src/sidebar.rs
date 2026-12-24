@@ -183,6 +183,15 @@ impl Shell {
                     .into_any_element()
             })
             .collect();
+        // With nobody at work, what was done here is the way on, so it stands here and not only in the menu.
+        let earlier = (leads.is_empty() && members.is_empty() && self.has_earlier(entry)).then(|| {
+            parts::plain("earlier-runs", 10., None, cx)
+                .accessibility_label("Earlier runs")
+                .flex_none()
+                .h(px(40.))
+                .on_click(cx.listener(|this, _, window, cx| this.open_screen(Screen::Earlier, window, cx)))
+                .child(h_flex().w_full().items_center().gap(px(9.)).px(px(12.)).child(parts::icon(IconName::Clock, 17.).text_color(rail.muted)).child(line("Earlier runs", 14.5, 600., rail.fg)))
+        });
         let (menu, me) = (self.project_menu(entry, false), cx.weak_entity());
         v_flex()
             .size_full()
@@ -230,12 +239,17 @@ impl Shell {
                             .child("New lead"),
                     ),
             )
-            .child(v_flex().id("leads").flex_1().min_h_0().overflow_y_scroll().children(none).children(members).child(self.render_trees(
+            .child(v_flex().id("leads").flex_1().min_h_0().overflow_y_scroll().children(none).children(members).children(earlier).child(self.render_trees(
                 leads.into_iter().filter(|l| !self.deleting.contains(&l.run.id)).collect(),
                 tone,
                 cx,
             )))
             .into_any_element()
+    }
+
+    /// Whether the project has runs that are over, as far as is known.
+    fn has_earlier(&self, entry: &Entry<'_>) -> bool {
+        !entry.earlier.is_empty() || self.state().closed.iter().flat_map(|c| c.iter()).any(|c| entry.is_home(c.repo()))
     }
 
     /// The sliders button, with what a new lead of the project starts with behind it.

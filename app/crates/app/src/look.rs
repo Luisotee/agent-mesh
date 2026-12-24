@@ -93,6 +93,11 @@ impl<'a> Entry<'a> {
         self.group.map(|g| g.name.as_str())
     }
 
+    /// A lead in this folder is this project's own: a super project's run in a folder named after it.
+    pub fn is_home(&self, repo: &str) -> bool {
+        self.group_name().map_or(repo == self.repo, |g| repo.strip_suffix(g).is_some_and(|r| r.ends_with("/groups/")))
+    }
+
     /// The run is this project's, ended or not.
     pub fn holds(&self, run: &str) -> bool {
         self.leads.iter().chain(&self.earlier).any(|l| l.run.id == run)

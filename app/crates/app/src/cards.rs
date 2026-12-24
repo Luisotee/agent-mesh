@@ -528,7 +528,7 @@ impl Shell {
                 .border_dashed()
                 .border_color(rail.line)
                 .child(parts::icon(IconName::Moon, 16.).text_color(rail.pause))
-                .child(div().flex_1().text_color(rail.muted).child(if quiet { "Quiet" } else { "Idle" }))
+                .child(div().flex_1().text_color(rail.muted).child(if quiet { "Quiet".to_owned() } else { status.words }))
                 .into_any_element(),
         )
     }

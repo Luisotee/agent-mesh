@@ -31,6 +31,37 @@ pub fn short_name(a: &Agent) -> String {
     short_name_of(&a.title, &a.name, &a.repo)
 }
 
+/// What an agent is called: its title, its run's when it leads one, else its short name.
+pub fn title_of(s: &HostState, a: &Agent) -> String {
+    let run = s.runs.get(&a.run_id).filter(|r| a.title.is_empty() && a.role() == AgentRole::Root && !r.title.is_empty());
+    run.map_or_else(|| short_name(a), |r| r.title.clone())
+}
+
+/// A text of the mesh with what each agent is called where it has the agent's id or name.
+pub fn named(s: &HostState, text: &str) -> String {
+    let part = |c: char| c.is_alphanumeric() || matches!(c, '-' | '_' | '/');
+    let mut out = text.to_owned();
+    for a in s.agents.values() {
+        for long in [&a.id, &a.name] {
+            // A short name is a word that other words may hold, and a long one may be part of a path or of another's name.
+            if long.len() < 10 || !out.contains(long.as_str()) {
+                continue;
+            }
+            let title = title_of(s, a);
+            let (mut said, mut rest) = (String::new(), out.as_str());
+            while let Some((before, after)) = rest.split_once(long.as_str()) {
+                let whole = !before.chars().next_back().is_some_and(part) && !after.chars().next().is_some_and(part);
+                said.push_str(before);
+                said.push_str(if whole { &title } else { long });
+                rest = after;
+            }
+            said.push_str(rest);
+            out = said;
+        }
+    }
+    out
+}
+
 pub(crate) fn short_name_of(title: &str, name: &str, repo: &str) -> String {
     let title = title.trim();
     if !title.is_empty() {
