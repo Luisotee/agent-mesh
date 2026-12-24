@@ -713,5 +713,6 @@ impl Render for Shell {
             )
             .child(self.toasts.clone())
             .child(self.pan.clone())
+            .children(motion::find_clock(cx))
     }
 }

@@ -4,6 +4,7 @@
 //! A GPU motion repeats on one clock, the app's. So a leg that starts now is given as the motion of a long period that
 //! passes through the leg's two poses at the leg's own times; the view is drawn again when the leg ends.
 
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
@@ -11,16 +12,22 @@ use gpui_kit::*;
 
 use crate::parts;
 
-/// Long, so it hardly ever starts again under a leg.
-const PERIOD: Duration = Duration::from_secs(3600);
+/// Longer than anything moves (a notification's line), so a period never ends under a motion.
+const SPAN: Duration = Duration::from_secs(30);
+/// What the clock is read with: long, and still to a millisecond in an `f32`.
+const PROBE: Duration = Duration::from_secs(3600);
 
-struct Started(Instant);
+thread_local!(static CLOCK: Cell<Option<Instant>> = const { Cell::new(None) });
 
-impl Global for Started {}
-
-/// Notes when the app's clock of motions began.
-pub fn note_start(cx: &mut App) {
-    cx.set_global(Started(cx.background_executor().now()));
+/// GPUI starts the GPU's clock as the app is made and does not say when. A motion that repeats on it is drawn once to
+/// read it: an element for the window's view, none from the next render on.
+pub fn find_clock(cx: &App) -> Option<impl IntoElement + use<>> {
+    (CLOCK.get().is_none() && !cx.reduce_motion()).then(|| {
+        div().absolute().with_animation("clock", Animation::new(PROBE).repeat_synced(), |el, into| {
+            CLOCK.set(Instant::now().checked_sub(PROBE.mul_f32(into)));
+            el
+        })
+    })
 }
 
 pub fn now(cx: &App) -> Instant {
@@ -61,23 +68,23 @@ pub fn leg(start: Instant, over: Duration, a: Pose, b: Pose, cx: &App) -> Option
     if now < start || now >= start + over { None } else { line(start, over, a, b, cx) }
 }
 
-/// The same motion before and after its own time too, going on straight both ways: for what is clipped to where it
-/// shows. `None` while the window stands still, and in the rare motion the period would cut.
+/// The same motion before and after its own time too: for what is clipped to where it shows. `None` while the window
+/// stands still.
+///
+/// GPUI clips and orders a moving picture by where its period starts, so the period is one that starts just as the motion
+/// does: the motion's time on the clock cut into whole periods of at least [`SPAN`]. Before that start the picture is
+/// far past its end.
 pub fn line(start: Instant, over: Duration, a: Pose, b: Pose, cx: &App) -> Option<TimedTransformation> {
     if parts::still(cx) {
         return None;
     }
-    let now = now(cx);
-    let at = (now - cx.try_global::<Started>()?.0).as_nanos() % PERIOD.as_nanos();
-    let at = Duration::from_nanos(at as u64);
-    if at + (start + over).saturating_duration_since(now) >= PERIOD {
+    let begins = start.saturating_duration_since(CLOCK.get()?);
+    let period = begins / u32::try_from(begins.as_nanos() / SPAN.as_nanos()).unwrap_or(u32::MAX).max(1);
+    if period.is_zero() {
         return None;
     }
-    // Where the period began and ends, in legs from the leg's start.
-    let into = if now >= start { (now - start).as_secs_f32() } else { -(start - now).as_secs_f32() };
-    let from = (into - at.as_secs_f32()) / over.as_secs_f32();
-    let to = from + PERIOD.as_secs_f32() / over.as_secs_f32();
-    Some(parts::paced(TimedTransformation::new(PERIOD).from(Pose::between(a, b, from).drawn()).to(Pose::between(a, b, to).drawn())))
+    let end = Pose::between(a, b, period.as_secs_f32() / over.as_secs_f32());
+    Some(parts::paced(TimedTransformation::new(period).from(a.drawn()).to(end.drawn())))
 }
 
 /// The leg running now of a motion begun at `since`, from `first` through each pose in turn.
