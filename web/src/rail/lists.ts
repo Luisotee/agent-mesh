@@ -25,6 +25,8 @@ export interface View {
   workers: number
   /** A worker stopped or retired before it reported: its work ended, but it did not finish. */
   cutShort: boolean
+  /** Nothing of it runs or is about to, it waits for nothing and has no task it hasn't reported on: what it did before is all there is. Only then is it done, or merged. */
+  rests: boolean
 }
 
 export interface Worker {
@@ -95,6 +97,8 @@ export interface Lists {
 
 const ms = (t?: { seconds: bigint; nanos: number }) => (t ? Number(t.seconds) * 1000 + Math.floor(t.nanos / 1e6) : 0)
 export const isAlive = (a: Agent) => a.state !== AgentState.EXITED && a.state !== AgentState.RETIRED
+/** No process and none on its way. */
+const hasStopped = (a: Agent) => !isAlive(a) && !a.pendingReopen
 export const isHelper = (a: Agent) => a.role === AgentRole.REVIEWER || a.role === AgentRole.ASKER || a.role === AgentRole.RESEARCHER
 const seenAt = (a: Agent) => Math.max(ms(a.lastActivity), ms(a.createdAt))
 
@@ -136,12 +140,11 @@ interface Facts {
   openPr: boolean
 }
 
-function stageOf(a: Agent, f: Facts): Stage | undefined {
+function stageOf(a: Agent, f: Facts, rests: boolean): Stage | undefined {
   const dialog = f.wait?.kind === AgentWaitKind.DIALOG && (a.state === AgentState.IDLE || a.state === AgentState.STARTING)
   if (f.ask || f.prompt || dialog || ((a.state === AgentState.NEEDS_INPUT || a.state === AgentState.UNKNOWN) && a.needsInput > 0)) return 'needs'
   if (a.state === AgentState.ERROR || f.report?.type === MessageType.FAILED) return 'failed'
-  const busy = a.state === AgentState.WORKING || a.state === AgentState.STARTING
-  if (f.report?.type === MessageType.DONE && !busy && !isQuiet(a)) return 'done'
+  if (rests && f.report?.type === MessageType.DONE) return 'done'
   if (f.helpers > 0) return 'review'
   const holds = holdsOnItsOwn(f.wait)
   if (holds && f.openPr) return 'checks'
@@ -149,26 +152,30 @@ function stageOf(a: Agent, f: Facts): Stage | undefined {
   return holds || a.state === AgentState.WORKING ? 'building' : undefined
 }
 
-function bucketOf(a: Agent, waits: boolean, prs: PullRequest[], goesOn: Bucket | undefined): Bucket {
+function bucketOf(a: Agent, waits: boolean, prs: PullRequest[], goesOn: Bucket | undefined, rests: boolean): Bucket {
   if (waits) return 'needs'
+  // It has ended and is about to be brought back.
+  if (!isAlive(a) && !hasStopped(a)) return 'working'
   if (a.state === AgentState.ERROR || a.state === AgentState.LIMITED) return 'failed'
   // A lead is never folded away; a worker or helper that ended is history, and its lead is told how.
   if (a.state === AgentState.EXITED && a.role === AgentRole.ROOT && exitKind(a) === 'failed') return 'failed'
   // A worker at a tool prompt its lead answers is working, not the user's.
   if (a.state === AgentState.WORKING || a.state === AgentState.NEEDS_INPUT || a.state === AgentState.STARTING || a.state === AgentState.UNKNOWN) return 'working'
+  // What it does now comes before what became of its earlier pull requests.
+  if (goesOn) return goesOn
   if (a.role === AgentRole.WORKER && !a.peer) {
     if (prs.some((p) => p.state === 'open' && !p.draft)) return 'review'
-    if (prs.length > 0 && prs.every((p) => p.state !== 'open')) return 'done'
+    if (rests && prs.length > 0 && prs.every((p) => p.state !== 'open')) return 'done'
   }
-  return goesOn ?? (a.state === AgentState.IDLE ? 'idle' : 'done')
+  return a.state === AgentState.IDLE ? 'idle' : 'done'
 }
 
-/** The last `done` or `failed` of each agent, unless a task came after it. */
-function reports(messages: Record<string, Message>): Map<string, Message> {
+/** What was last said of each agent's work: the task it was given, or its `done` or `failed` on it. */
+function lastOf(messages: Record<string, Message>): Map<string, Message> {
   const out = new Map<string, Message>()
   const all = Object.values(messages).filter((m) => m.type === MessageType.DONE || m.type === MessageType.FAILED || m.type === MessageType.TASK)
   for (const m of all.sort((a, b) => ms(a.createdAt) - ms(b.createdAt))) {
-    if (m.type === MessageType.TASK) out.delete(m.toId)
+    if (m.type === MessageType.TASK) out.set(m.toId, m)
     else if (m.from) out.set(m.from.id, m)
   }
   return out
@@ -179,7 +186,7 @@ function viewsOf(s: HostState): Record<string, View> {
   const over = (id: string) => s.runs[s.agents[id]?.runId ?? '']?.status === RunStatus.CLOSED
   const asks = new Map(s.waiting.filter((w) => w.forUser && !over(w.agentId)).map((w) => [w.agentId, w]))
   const prompts = new Map(s.permissions.filter((p) => !heldForLead(p) && !over(p.agentId)).map((p) => [p.agentId, p]))
-  const reported = reports(s.messages)
+  const said = lastOf(s.messages)
   const helpers = new Map<string, number>()
   const busy = new Map<string, Set<string>>()
   const add = (key: string, id: string) => busy.set(key, (busy.get(key) ?? new Set()).add(id))
@@ -195,16 +202,22 @@ function viewsOf(s: HostState): Record<string, View> {
   for (const a of Object.values(s.agents)) {
     const prs = s.pullRequests[a.id]?.pullRequests ?? []
     const wait = s.agentWaits[a.id]
-    const f: Facts = { ask: asks.get(a.id), prompt: prompts.get(a.id), wait, report: reported.get(a.id), helpers: helpers.get(a.id) ?? 0, openPr: prs.some((p) => p.state === 'open') }
+    const last = said.get(a.id)
+    const f: Facts = { ask: asks.get(a.id), prompt: prompts.get(a.id), wait, report: last?.type === MessageType.TASK ? undefined : last, helpers: helpers.get(a.id) ?? 0, openPr: prs.some((p) => p.state === 'open') }
     const mine = isLead(a) && a.state === AgentState.IDLE ? new Set([...(busy.get(a.runId) ?? []), ...(busy.get(a.id) ?? [])]) : new Set<string>()
     mine.delete(a.id)
     const idle = a.state === AgentState.IDLE
-    const goesOn = !idle ? undefined : mine.size > 0 || f.helpers > 0 || wait?.kind === AgentWaitKind.BACKGROUND ? 'working' : waitUntil(wait) !== undefined ? 'later' : undefined
+    const goesOn = !idle ? undefined : mine.size > 0 || f.helpers > 0 || wait?.kind === AgentWaitKind.BACKGROUND ? 'working' : wait?.kind === AgentWaitKind.DECLARED || (wait?.kind === AgentWaitKind.ANSWER && wait.from !== 'user') ? 'later' : undefined
+    // The host says "reported" of one that owes nothing; with all its run's messages here, they say it.
+    const owes = last?.type === MessageType.TASK || wait?.kind === AgentWaitKind.DIALOG || wait?.kind === AgentWaitKind.ANSWER
+      || (wait?.kind === AgentWaitKind.MESSAGE && s.messageLoad[a.runId] !== 'loaded')
+    const rests = (idle || hasStopped(a)) && !goesOn && !owes
     const stopped = a.state === AgentState.RETIRED || (a.state === AgentState.EXITED && exitKind(a) === 'stopped')
     out[a.id] = {
       name: shortName(a),
-      stage: stageOf(a, f),
-      bucket: bucketOf(a, !!f.ask || !!f.prompt, prs, goesOn),
+      stage: stageOf(a, f, rests),
+      bucket: bucketOf(a, !!f.ask || !!f.prompt, prs, goesOn, rests),
+      rests,
       workers: mine.size,
       // Without the run's messages nobody knows whether it reported.
       cutShort: a.role === AgentRole.WORKER && stopped && !a.executorId && s.messageLoad[a.runId] === 'loaded' && !f.report && !prs.some((p) => p.state === 'merged'),
@@ -274,7 +287,7 @@ function leadsOf(hostId: string, s: HostState, asking: ReadonlySet<string>): Lea
     row.finished = members.filter((a) => a.role !== AgentRole.ROOT && !isAlive(a) && !inTree.has(a.id)).sort((a, b) => seenAt(b) - seenAt(a))
     row.needs = shown.filter((a) => asking.has(a.id)).length
     row.last = Math.max(row.created, ...members.map(seenAt))
-    row.earlier = archived || run.status === RunStatus.CLOSED || (members.length > 0 && !members.some(isAlive) && !(row.ledBy && isAlive(row.ledBy)))
+    row.earlier = archived || run.status === RunStatus.CLOSED || (members.length > 0 && members.every(hasStopped) && (!row.ledBy || hasStopped(row.ledBy)))
     out.push(row)
   }
   return out.sort((a, b) => b.created - a.created || a.run.id.localeCompare(b.run.id))
