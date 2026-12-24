@@ -970,6 +970,15 @@ type stopMove struct {
 	limited      bool     // the worker is at its usage limit (not looping): it is LIMITED, not working
 }
 
+// movedBackNote tells a lead how to put a worker back on the CLI or model that was named for it, when meshd moved it off.
+func movedBackNote(p, e *v1.Agent, mv stopMove) string {
+	if mv.manual || !namedByCaller(p) {
+		return ""
+	}
+	return fmt.Sprintf(" %s named %s for it: `mesh switch %s --kind %s --model %s --why <why>` puts it back once that model has quota.",
+		p.PinBy, routePickName(p.Kind, orDefaultModel(p.Model)), e.Name, p.Kind, orDefaultModel(p.Model))
+}
+
 // detailParen is the parenthesised detail of a text, or nothing.
 func detailParen(s string) string {
 	if s == "" {
@@ -1189,7 +1198,7 @@ func (d *Daemon) handOverStopped(ctx context.Context, a *v1.Agent, pick stuckPic
 			}
 		}
 		told, err = d.noteParentTx(tx, p, "moved", fmt.Sprintf("%s was %s on %s/%s%s: it is retired, and %s (%s/%s) takes its work over from %s.%s",
-			p.Name, mv.what, p.Kind, orDefaultModel(p.Model), detailParen(mv.detail), e.Name, pick.kind, pick.model, head, untrackedNote(p.Worktree, untracked)), true)
+			p.Name, mv.what, p.Kind, orDefaultModel(p.Model), detailParen(mv.detail), e.Name, pick.kind, pick.model, head, untrackedNote(p.Worktree, untracked)+movedBackNote(p, e, mv)), true)
 		return err
 	})
 	if err != nil {

@@ -31,6 +31,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/codex"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/cursor"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
+	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -1403,14 +1404,15 @@ func (d *Daemon) settleLimit(ctx context.Context, agentID, auto string) error {
 	return err
 }
 
-// pinnedForReason is whether an agent runs on a CLI or model its caller named with a reason (`--why`): one that
-// perhaps only that model meets, so meshd does not give its work to another model by itself.
-func pinnedForReason(a *v1.Agent) bool {
-	return namedByCaller(a) && strings.TrimSpace(a.PinWhy) != ""
+// userPinnedForReason is whether the user themself named an agent's CLI or model and said why: meshd does not give
+// its work to another model by itself then. Who named it decides, never the reason's words: an agent's naming always
+// carries a reason (handPickWhy), and a worker a lead named moves as a routed one does.
+func userPinnedForReason(a *v1.Agent) bool {
+	return a.PinBy == userActorName && strings.TrimSpace(a.PinWhy) != ""
 }
 
-// tellPinnedWait tells the lead, once, of a worker that stays at its limit only because its model was named for a
-// reason: the move meshd would make otherwise is the lead's to make or to leave.
+// tellPinnedWait tells the lead and the user, once, of a worker that stays at its limit only because the user named
+// its model for a reason: the move meshd would make otherwise is theirs to make or to leave.
 func (d *Daemon) tellPinnedWait(ctx context.Context, agentID string) {
 	r := d.store.Read(ctx)
 	if _, err := r.Meta(limitPinnedKey(agentID)); err == nil {
@@ -1418,12 +1420,18 @@ func (d *Daemon) tellPinnedWait(ctx context.Context, agentID string) {
 	}
 	a, err := r.GetAgent(agentID)
 	if err != nil || a.State != v1.AgentState_AGENT_STATE_LIMITED || a.Role != v1.AgentRole_AGENT_ROLE_WORKER || a.PendingReopen != nil ||
-		phaseRoute(a) != "" || !pinnedForReason(a) || d.workTier(r, a) == "" || stuckSameKindOnly(r, a) {
+		phaseRoute(a) != "" || !userPinnedForReason(a) || d.workTier(r, a) == "" || stuckSameKindOnly(r, a) {
 		return
 	}
-	d.tellOnce(ctx, r, a, limitPinnedKey(a.Id), fmt.Sprintf("%s hit its usage limit on %s, which %s named for a reason (%s): meshd does not move it "+
-		"to another model by itself, so it waits for its reset. `mesh switch %s --next` moves it now.",
-		a.Name, routePickName(a.Kind, orDefaultModel(a.Model)), a.PinBy, lineOf(a.PinWhy), a.Name))
+	text := fmt.Sprintf("%s hit its usage limit on %s, which the user named for a reason (%s): meshd does not move it to another model by "+
+		"itself, so it waits for its reset. `mesh switch %s --next` moves it now.",
+		a.Name, routePickName(a.Kind, orDefaultModel(a.Model)), lineOf(a.PinWhy), a.Name)
+	d.tellOnce(ctx, r, a, limitPinnedKey(a.Id), text)
+	if d.push != nil {
+		d.push.announce(context.WithoutCancel(ctx), &v1.Event{RunId: a.RunId, AgentId: a.Id}, &notice.Notice{Kind: notice.Notify,
+			Title: a.Name + " waits at its usage limit", Body: notice.Brief(text), AgentID: a.Id, Tab: notice.TabChat,
+			ForUser: true, Tag: "limit-pinned:" + a.Id})
+	}
 }
 
 // moveLimitedCrossCLI moves a worker at its usage limit to the first entry routing would pick across CLIs
@@ -1462,12 +1470,8 @@ func (d *Daemon) moveLimitedCrossCLI(ctx context.Context, agentID string) error 
 	if !parked && !d.limitRetryDue(a.Id) {
 		return nil // refused a moment ago (the cap, memory): not asked again on every pass
 	}
-	what := "at its usage limit"
-	if namedByCaller(a) {
-		what += " (on a model " + a.PinBy + " named)" // the move of a named model shows in the one line its lead gets
-	}
 	_, err = d.handOverStopped(ctx, a, pick, stopMove{
-		what: what, report: limitReport(a),
+		what: "at its usage limit", report: limitReport(a),
 		why: "automatic: its predecessor hit its usage limit", key: "limit", limited: true,
 	})
 	if err != nil {
@@ -1485,12 +1489,12 @@ const parkedMoveRetry = 10 * time.Minute
 
 // limitedMoveOK is whether a worker at its usage limit may move to another CLI: a worker on a routed tier, or one
 // started on a named model whose level the catalog knows (workTier: it moves at that level, never below it) unless
-// the model was named for a reason (pinnedForReason: its lead is told once and decides, tellPinnedWait), that a
+// the user themself named the model for a reason (userPinnedForReason: lead and user are told once, tellPinnedWait), that a
 // successor can start from (`stuckSameKindOnly` keeps the rest). The
 // other roles are not moved but replaced at their limit (limit_replace.go): an asker, a researcher and a courier take
 // their question to another CLI, a round's member is replaced by its round, and a root moves by `switchLead`.
 func (d *Daemon) limitedMoveOK(r store.Reader, a *v1.Agent) bool {
-	return a.Role == v1.AgentRole_AGENT_ROLE_WORKER && (phaseRoute(a) != "" || d.workTier(r, a) != "" && !pinnedForReason(a)) && !stuckSameKindOnly(r, a)
+	return a.Role == v1.AgentRole_AGENT_ROLE_WORKER && (phaseRoute(a) != "" || d.workTier(r, a) != "" && !userPinnedForReason(a)) && !stuckSameKindOnly(r, a)
 }
 
 // settleLimitTx is settleLimit's store write. cross reports that the worker's own chain is spent and it may move
