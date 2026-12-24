@@ -162,6 +162,10 @@ message InterruptAgentResponse {
   // True once the agent was seen back at its prompt; false when the key was sent but it hadn't stopped yet when the
   // daemon stopped looking (its state follows when it does).
   bool stopped = 1;
+  // The commands that ran under the agent, in the foreground or the background, and ended with its process: a lead's
+  // interrupt of a Claude, Codex, Cursor or Copilot agent stops the process and resumes the conversation. A command
+  // still needed has to be started again.
+  repeated string ended_commands = 2;
 }
 
 // Whether a command opens a dialog or picker in the agent's terminal, which the chat view can't show.
