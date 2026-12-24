@@ -1077,6 +1077,9 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 	if a.State == v1.AgentState_AGENT_STATE_WORKING && slices.ContainsFunc(dec.Msg.Events, func(ev *adapterv1.AgentEvent) bool { return ev.GetTurnStarted() != nil }) {
 		d.expectRefusal(a) // a prompt went into a running turn: it may have cut a call
 	}
+	if typed {
+		d.goBG(func() { d.personSeen(context.WithoutCancel(ctx), a, d.now()) }) // the Enter's time, before a later key hides it
+	}
 	_, err = d.write(ctx, req.Meta, agentmeshv1connect.MeshServiceReportHookProcedure, out, func(tx *store.Tx) error {
 		a, err := tx.GetAgent(actor.Id)
 		if err != nil {

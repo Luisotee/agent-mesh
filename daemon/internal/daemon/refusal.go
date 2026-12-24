@@ -174,8 +174,12 @@ func (d *Daemon) lastRefusal(ctx context.Context, a *v1.Agent) refusedOne {
 		until = out.at.Add(personSame) // a line cut it: who came after it did not
 	}
 	near := actedIn(acts, out.at.Add(-personBefore), until)
-	if spoke.After(out.at.Add(personSame)) {
+	if spoke.After(out.at.Add(personSame)) || d.personWrote(ctx, a, out.at) {
 		return refusedOne{} // a person has written to it since
+	}
+	if e.Denied == claude.DeniedCancelled && next != nil && !meshTyped(next) && next.Time != nil &&
+		actedIn(acts, next.Time.AsTime().Add(-personSame), next.Time.AsTime().Add(personSame)) {
+		return refusedOne{} // their own prompt cut the call: it says what they want, and refused nothing
 	}
 	if m := lastTask(d.store.Read(ctx), a); m != nil && m.CreatedAt.AsTime().After(out.at) && !near {
 		return refusedOne{}
@@ -187,6 +191,15 @@ func (d *Daemon) lastRefusal(ctx context.Context, a *v1.Agent) refusedOne {
 		out.verdict = refusalNobody
 	}
 	return out
+}
+
+// personWrote reports whether a person sent the agent a message after that time.
+func (d *Daemon) personWrote(ctx context.Context, a *v1.Agent, at time.Time) bool {
+	r := d.store.Read(ctx)
+	msgs, err := r.RunMessages(a.RunId, "", -1)
+	return err == nil && slices.ContainsFunc(msgs, func(m *v1.Message) bool {
+		return m.ToId == a.Id && m.CreatedAt.AsTime().After(at) && isUser(r, m.From)
+	})
 }
 
 // personsMail reports whether a message from a person waited for the agent at that time: the daemon's line that cut the

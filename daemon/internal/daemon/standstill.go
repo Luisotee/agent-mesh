@@ -128,6 +128,9 @@ func personWaitOf(msgs []*v1.Message, a *v1.Agent) personWait {
 			w.lastTold = m.CreatedAt.AsTime()
 		}
 	}
+	if w.wait != nil && a.PersonAt != nil && a.PersonAt.AsTime().After(w.wait.CreatedAt.AsTime()) {
+		w.wait = nil // a person came by: whatever it does now, that wait is over, and the nudge asks what holds
+	}
 	return w
 }
 
@@ -155,7 +158,7 @@ func personWaits(r store.Reader, runID string, agents []*v1.Agent) ([]*v1.Messag
 // until a task or a report ends it.
 func (d *Daemon) checkStanding(ctx context.Context, r store.Reader, a *v1.Agent, settle time.Duration) error {
 	after := d.standingAfter(r)
-	if after <= 0 || a.Role != v1.AgentRole_AGENT_ROLE_WORKER || a.State != v1.AgentState_AGENT_STATE_IDLE || a.PendingReopen != nil {
+	if after <= 0 || a.State != v1.AgentState_AGENT_STATE_IDLE || a.PendingReopen != nil {
 		return nil
 	}
 	msgs, err := r.RunMessages(a.RunId, "", -1)
@@ -164,10 +167,14 @@ func (d *Daemon) checkStanding(ctx context.Context, r store.Reader, a *v1.Agent,
 	}
 	w := personWaitOf(msgs, a)
 	now := d.now()
-	if w.wait == nil || now.Sub(w.wait.CreatedAt.AsTime()) < settle || !standingDue(w.told, w.lastTold, now, after) {
+	worker := a.Role == v1.AgentRole_AGENT_ROLE_WORKER
+	if w.wait == nil || !worker && w.wait.WaitOn != waitOnPerson || now.Sub(w.wait.CreatedAt.AsTime()) < settle || !standingDue(w.told, w.lastTold, now, after) {
 		return nil
 	}
-	if unread, err := r.Inbox(a.Id, false); err != nil || slices.ContainsFunc(unread, func(m *v1.Message) bool { return m.From.GetId() != meshActor.Id }) {
+	if unread, err := r.Inbox(a.Id, false); err != nil || slices.ContainsFunc(unread, func(m *v1.Message) bool {
+		// (Nothing here reads a mirror's mail, so only what came after the wait counts there.)
+		return m.From.GetId() != meshActor.Id && (a.RemoteId == "" || m.CreatedAt.AsTime().After(w.wait.CreatedAt.AsTime()))
+	}) {
 		return err // its lead's word is on its way
 	}
 	if a.RemoteId != "" && w.wait.WaitOn != waitOnPerson {
@@ -177,11 +184,15 @@ func (d *Daemon) checkStanding(ctx context.Context, r store.Reader, a *v1.Agent,
 		// (One that woke since has its job's end behind it: it owes a report, and the nudge asks for it.)
 		return nil
 	}
+	if _, quiet := d.standQuiet.Load(w.wait.Id); quiet {
+		return nil
+	}
 	record, ref := d.refusalRecord(ctx, a, true)
 	if a.RemoteId != "" {
 		record = orDefault(w.wait.PersonRecord, "its host sent none") // what its own host's daemon knew when it sent the wait
 	}
 	if ref.verdict == refusalPerson && w.told > 0 {
+		d.standQuiet.Store(w.wait.Id, true)
 		return nil // a person's refusal stands: said once, it is theirs
 	}
 	text := standingText(a, w.wait.Body, record, ref.verdict, now.Sub(w.wait.CreatedAt.AsTime()))
@@ -208,7 +219,7 @@ func standingText(a *v1.Agent, wait, record string, v refusalVerdict, age time.D
 	}
 	text += fmt.Sprintf("It goes on only when you settle this. Unless it is one of the user's (`mesh protocol what-waits-for-the-user`), decide it now and say so in your own words, as its lead: "+
 		"`mesh send %s --type task --body \"Go ahead: …\"`. Don't relay the user's words and don't tell it to stay paused.", a.Name)
-	if a.RemoteId == "" {
+	if a.RemoteId == "" && a.Role == v1.AgentRole_AGENT_ROLE_WORKER {
 		text += fmt.Sprintf(" If it still won't go on: `mesh switch %s --fresh --why \"…\"` gives its work to a new conversation.", a.Name)
 	}
 	return text
@@ -338,6 +349,10 @@ func (d *Daemon) leadStill(ctx context.Context, r store.Reader, run *v1.Run, lea
 		}
 	}
 	head := alertHead("still", run.Id)
+	msgs, err := r.RunMessages(run.Id, "", -1)
+	if err != nil {
+		return err
+	}
 	var what []string
 	open, err := r.Waiting(lead.Id)
 	if err != nil {
@@ -350,6 +365,12 @@ func (d *Daemon) leadStill(ctx context.Context, r store.Reader, run *v1.Run, lea
 			continue
 		}
 		if m.Type == v1.MessageType_MESSAGE_TYPE_PLAN && d.userApprovesPlans(r, run, author.Repo) {
+			continue
+		}
+		if slices.ContainsFunc(msgs, func(x *v1.Message) bool { // answered by a task, or the author went on by itself
+			return x.CreatedAt.AsTime().After(m.CreatedAt.AsTime()) && (x.ToId == author.Id && x.Type == v1.MessageType_MESSAGE_TYPE_TASK ||
+				x.From.GetId() == author.Id && x.ToId == lead.Id && isReport(x.Type))
+		}) {
 			continue
 		}
 		what = append(what, fmt.Sprintf("%s's %s of %s ago has no answer", author.Name, enumShort(m.Type.String(), "MESSAGE_TYPE_"), ago(age)))
@@ -375,10 +396,6 @@ func (d *Daemon) leadStill(ctx context.Context, r store.Reader, run *v1.Run, lea
 	}
 	// Counted from the last thing the lead did for the run, or a person's word to it.
 	since, _ := d.personSeen(ctx, lead, now)
-	msgs, err := r.RunMessages(run.Id, "", -1)
-	if err != nil {
-		return err
-	}
 	for _, m := range msgs {
 		if m.From.GetId() == lead.Id && m.ToId != userRecipient && m.CreatedAt.AsTime().After(since) {
 			since = m.CreatedAt.AsTime()
@@ -463,16 +480,27 @@ func (d *Daemon) checkAskUser(ctx context.Context, m *v1.SendMessageRequest) err
 		return err
 	}
 	var nobody []string
+	var first, person time.Time // the earliest such call, and a person's newest act at any of them
 	for _, a := range agents {
 		if stopped(a) || adapter.ReadOnly(a.Role) || a.Id != actor.GetId() && a.ParentId != actor.GetId() {
 			continue
 		}
-		switch ref := d.lastRefusal(ctx, a); ref.verdict {
+		ref := d.lastRefusal(ctx, a)
+		switch ref.verdict {
 		case refusalPerson, refusalUnknown:
 			return nil
 		case refusalNobody:
 			nobody = append(nobody, fmt.Sprintf("%s's call at %s was cancelled by a line agent-mesh typed", a.Name, ref.at.Local().Format("15:04:05")))
+			if first.IsZero() || ref.at.Before(first) {
+				first = ref.at
+			}
 		}
+		if last, _ := d.personSeen(ctx, a, d.now()); last.After(person) {
+			person = last
+		}
+	}
+	if person.After(first) {
+		return nil // they were here since, and may have said no in words, or to an agent whose CLI keeps no record
 	}
 	if len(nobody) > 0 {
 		return failedPrecondition("no person refused anything: %s. Release it yourself, in your own words: `mesh send <agent> --type task --body \"Go ahead: …\"`; "+

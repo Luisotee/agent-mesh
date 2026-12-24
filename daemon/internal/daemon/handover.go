@@ -843,7 +843,7 @@ func (d *Daemon) switchNow(ctx context.Context, actor *v1.Actor, pred *v1.Agent,
 		why = m.Why
 	}
 	report += ". Don't redo what its commits and last words show it did: carry on from there."
-	succ, err := d.handOverStopped(ctx, pred, stuckPick{kind: target, model: m.Model, effort: m.Effort},
+	succ, err := d.handOverStopped(ctx, pred, stuckPick{kind: target, model: m.Model, effort: m.Effort, account: m.Account},
 		stopMove{what: "moved by " + who, report: report, why: why, key: "switch-now", tier: m.Tier, manual: true})
 	if err != nil {
 		return nil, err
@@ -876,6 +876,9 @@ func (d *Daemon) switchFresh(ctx context.Context, m *v1.SwitchAgentRequest) (*co
 	case a.Plain || a.Peer || isAdopted(a) || a.Role != v1.AgentRole_AGENT_ROLE_WORKER:
 		return nil, failedPrecondition("%s is not a worker of this run: only a worker's work moves to a fresh conversation", a.Name)
 	}
+	if a.Profile != "" || a.ExecProfile != "" || launchPins(a.LaunchArgs) {
+		return nil, failedPrecondition("%s runs with a profile or launch arguments of its own, which a successor would not have: retire it and spawn its work again with them", a.Name)
+	}
 	if err := d.mayFresh(ctx, actor, a); err != nil {
 		return nil, err
 	}
@@ -883,7 +886,7 @@ func (d *Daemon) switchFresh(ctx context.Context, m *v1.SwitchAgentRequest) (*co
 	if a.PinBy != "" {
 		ctx = withPinCarry(ctx, a.PinWhy, a.PinBy) // the same model: it stays named by whoever named it
 	}
-	return d.switchNow(ctx, actor, a, a.Kind, &v1.SwitchAgentRequest{Meta: m.Meta, Agent: m.Agent, Model: a.Model, Effort: a.Effort,
+	return d.switchNow(ctx, actor, a, a.Kind, &v1.SwitchAgentRequest{Meta: m.Meta, Agent: m.Agent, Model: a.Model, Effort: a.Effort, Account: a.Account,
 		Why: strings.TrimRight(orDefault(strings.TrimSpace(m.Why), "a fresh conversation"), ".") + ". agent-mesh's record: " + strings.TrimRight(record, ".")})
 }
 
