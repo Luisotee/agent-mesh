@@ -2839,6 +2839,20 @@ service MeshService {
     };
   }
 
+  // The diff of one file GetAgentChanges lists, against the same commit: what the branch changed, with the uncommitted work
+  // on top of it, or the whole of an untracked file.
+  rpc GetAgentFileDiff(GetAgentFileDiffRequest) returns (GetAgentFileDiffResponse) {
+    option (action) = {
+      actors: [
+        ACTOR_CLASS_ROOT,
+        ACTOR_CLASS_DEVICE,
+        ACTOR_CLASS_READ_ONLY_DEVICE
+      ]
+      cli: "diff"
+      summary: "Show the diff of one file an agent changed"
+    };
+  }
+
   // An agent's progress as its CLI's record shows it: the plan it keeps (Claude's TodoWrite list) and how much context
   // its conversation holds. Only a CLI whose record the daemon reads has any (Claude Code).
   rpc GetAgentProgress(GetAgentProgressRequest) returns (GetAgentProgressResponse) {
@@ -3557,6 +3571,31 @@ message GetAgentChangesResponse {
   // at most 20, and how many more there are.
   repeated IgnoredEntry ignored = 8;
   int32 ignored_more = 9;
+}
+
+message GetAgentFileDiffRequest {
+  // Agent id or name.
+  string agent = 1;
+  // The file, as GetAgentChanges names it (a renamed one by its new name). Any other path is refused.
+  string path = 2;
+}
+
+message GetAgentFileDiffResponse {
+  // The file as GetAgentChanges lists it.
+  ChangedFile file = 1;
+  // A renamed file's path before.
+  string old_path = 2;
+  // The unified diff with git's header lines, three lines of context. Bytes that are not UTF-8 show as U+FFFD, and a line keeps
+  // its carriage return. Empty for a binary file, and for one that is again as it was where the branch started (`reason`).
+  string diff = 3;
+  // The diff was cut at 512 KiB, after a whole line: the last hunk is then shorter than its header says.
+  bool truncated = 4;
+  // Binary, or over 32 MiB and so not compared.
+  bool binary = 5;
+  // The file could be read.
+  bool available = 6;
+  // Why it could not be read or has no diff, or that an archived agent's branch is shown.
+  string reason = 7;
 }
 
 message PlanItem {

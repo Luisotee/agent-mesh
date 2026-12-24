@@ -570,6 +570,9 @@ const (
 	// MeshServiceGetAgentChangesProcedure is the fully-qualified name of the MeshService's
 	// GetAgentChanges RPC.
 	MeshServiceGetAgentChangesProcedure = "/agentmesh.v1.MeshService/GetAgentChanges"
+	// MeshServiceGetAgentFileDiffProcedure is the fully-qualified name of the MeshService's
+	// GetAgentFileDiff RPC.
+	MeshServiceGetAgentFileDiffProcedure = "/agentmesh.v1.MeshService/GetAgentFileDiff"
 	// MeshServiceGetAgentProgressProcedure is the fully-qualified name of the MeshService's
 	// GetAgentProgress RPC.
 	MeshServiceGetAgentProgressProcedure = "/agentmesh.v1.MeshService/GetAgentProgress"
@@ -1201,6 +1204,9 @@ type MeshServiceClient interface {
 	// What an agent's worktree holds that isn't on a remote yet: the files changed since the commit its branch started at,
 	// uncommitted work, and commits no remote branch has.
 	GetAgentChanges(context.Context, *connect.Request[v1.GetAgentChangesRequest]) (*connect.Response[v1.GetAgentChangesResponse], error)
+	// The diff of one file GetAgentChanges lists, against the same commit: what the branch changed, with the uncommitted work
+	// on top of it, or the whole of an untracked file.
+	GetAgentFileDiff(context.Context, *connect.Request[v1.GetAgentFileDiffRequest]) (*connect.Response[v1.GetAgentFileDiffResponse], error)
 	// An agent's progress as its CLI's record shows it: the plan it keeps (Claude's TodoWrite list) and how much context
 	// its conversation holds. Only a CLI whose record the daemon reads has any (Claude Code).
 	GetAgentProgress(context.Context, *connect.Request[v1.GetAgentProgressRequest]) (*connect.Response[v1.GetAgentProgressResponse], error)
@@ -2485,6 +2491,12 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(meshServiceMethods.ByName("GetAgentChanges")),
 			connect.WithClientOptions(opts...),
 		),
+		getAgentFileDiff: connect.NewClient[v1.GetAgentFileDiffRequest, v1.GetAgentFileDiffResponse](
+			httpClient,
+			baseURL+MeshServiceGetAgentFileDiffProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("GetAgentFileDiff")),
+			connect.WithClientOptions(opts...),
+		),
 		getAgentProgress: connect.NewClient[v1.GetAgentProgressRequest, v1.GetAgentProgressResponse](
 			httpClient,
 			baseURL+MeshServiceGetAgentProgressProcedure,
@@ -2745,6 +2757,7 @@ type meshServiceClient struct {
 	createWorktree         *connect.Client[v1.CreateWorktreeRequest, v1.CreateWorktreeResponse]
 	streamLog              *connect.Client[v1.StreamLogRequest, v1.StreamLogResponse]
 	getAgentChanges        *connect.Client[v1.GetAgentChangesRequest, v1.GetAgentChangesResponse]
+	getAgentFileDiff       *connect.Client[v1.GetAgentFileDiffRequest, v1.GetAgentFileDiffResponse]
 	getAgentProgress       *connect.Client[v1.GetAgentProgressRequest, v1.GetAgentProgressResponse]
 	listAgentWaits         *connect.Client[v1.ListAgentWaitsRequest, v1.ListAgentWaitsResponse]
 	archiveAgent           *connect.Client[v1.ArchiveAgentRequest, v1.ArchiveAgentResponse]
@@ -3790,6 +3803,11 @@ func (c *meshServiceClient) GetAgentChanges(ctx context.Context, req *connect.Re
 	return c.getAgentChanges.CallUnary(ctx, req)
 }
 
+// GetAgentFileDiff calls agentmesh.v1.MeshService.GetAgentFileDiff.
+func (c *meshServiceClient) GetAgentFileDiff(ctx context.Context, req *connect.Request[v1.GetAgentFileDiffRequest]) (*connect.Response[v1.GetAgentFileDiffResponse], error) {
+	return c.getAgentFileDiff.CallUnary(ctx, req)
+}
+
 // GetAgentProgress calls agentmesh.v1.MeshService.GetAgentProgress.
 func (c *meshServiceClient) GetAgentProgress(ctx context.Context, req *connect.Request[v1.GetAgentProgressRequest]) (*connect.Response[v1.GetAgentProgressResponse], error) {
 	return c.getAgentProgress.CallUnary(ctx, req)
@@ -4438,6 +4456,9 @@ type MeshServiceHandler interface {
 	// What an agent's worktree holds that isn't on a remote yet: the files changed since the commit its branch started at,
 	// uncommitted work, and commits no remote branch has.
 	GetAgentChanges(context.Context, *connect.Request[v1.GetAgentChangesRequest]) (*connect.Response[v1.GetAgentChangesResponse], error)
+	// The diff of one file GetAgentChanges lists, against the same commit: what the branch changed, with the uncommitted work
+	// on top of it, or the whole of an untracked file.
+	GetAgentFileDiff(context.Context, *connect.Request[v1.GetAgentFileDiffRequest]) (*connect.Response[v1.GetAgentFileDiffResponse], error)
 	// An agent's progress as its CLI's record shows it: the plan it keeps (Claude's TodoWrite list) and how much context
 	// its conversation holds. Only a CLI whose record the daemon reads has any (Claude Code).
 	GetAgentProgress(context.Context, *connect.Request[v1.GetAgentProgressRequest]) (*connect.Response[v1.GetAgentProgressResponse], error)
@@ -5718,6 +5739,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(meshServiceMethods.ByName("GetAgentChanges")),
 		connect.WithHandlerOptions(opts...),
 	)
+	meshServiceGetAgentFileDiffHandler := connect.NewUnaryHandler(
+		MeshServiceGetAgentFileDiffProcedure,
+		svc.GetAgentFileDiff,
+		connect.WithSchema(meshServiceMethods.ByName("GetAgentFileDiff")),
+		connect.WithHandlerOptions(opts...),
+	)
 	meshServiceGetAgentProgressHandler := connect.NewUnaryHandler(
 		MeshServiceGetAgentProgressProcedure,
 		svc.GetAgentProgress,
@@ -6182,6 +6209,8 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceStreamLogHandler.ServeHTTP(w, r)
 		case MeshServiceGetAgentChangesProcedure:
 			meshServiceGetAgentChangesHandler.ServeHTTP(w, r)
+		case MeshServiceGetAgentFileDiffProcedure:
+			meshServiceGetAgentFileDiffHandler.ServeHTTP(w, r)
 		case MeshServiceGetAgentProgressProcedure:
 			meshServiceGetAgentProgressHandler.ServeHTTP(w, r)
 		case MeshServiceListAgentWaitsProcedure:
@@ -7033,6 +7062,10 @@ func (UnimplementedMeshServiceHandler) StreamLog(context.Context, *connect.Reque
 
 func (UnimplementedMeshServiceHandler) GetAgentChanges(context.Context, *connect.Request[v1.GetAgentChangesRequest]) (*connect.Response[v1.GetAgentChangesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.GetAgentChanges is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) GetAgentFileDiff(context.Context, *connect.Request[v1.GetAgentFileDiffRequest]) (*connect.Response[v1.GetAgentFileDiffResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.GetAgentFileDiff is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) GetAgentProgress(context.Context, *connect.Request[v1.GetAgentProgressRequest]) (*connect.Response[v1.GetAgentProgressResponse], error) {
