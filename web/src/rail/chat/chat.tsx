@@ -190,7 +190,7 @@ function Tail({ open: o, c, asked, toTerminal }: { open: Open; c: Chat; asked: M
       {asked.map((m) => <AskedCard key={m.id} host={host} message={m} readOnly={c.readOnly} planner={a.role === AgentRole.WORKER && a.phase === AgentPhase.PLANNING ? a : undefined} />)}
       {c.prompts.map((p) => <PromptCard key={p.id} host={host} prompt={p} readOnly={c.readOnly} />)}
       {under.map((p) => <PromptCard key={p.id} host={host} prompt={p} readOnly={c.readOnly} from={s.agents[p.agentId] && { agent: s.agents[p.agentId]!, lists }} />)}
-      {toMerge.length > 0 && prs.filter((p) => p.state === 'open' && !p.draft).map((p) => <NeedCard key={p.url} title={`Pull request #${p.number} is ready`}><Action fill="need" className="self-start" onClick={() => window.desktop?.openExternal(p.url)}>Open on GitHub</Action></NeedCard>)}
+      {toMerge.length > 0 && prs.filter((p) => p.state === 'open' && !p.draft).map((p) => <NeedCard key={p.url} title={`Pull request #${p.number} is ready`}><Action fill="need" className="self-start" onClick={() => window.platform?.openExternal(p.url)}>Open on GitHub</Action></NeedCard>)}
       {c.wait?.kind === AgentWaitKind.DIALOG && <NeedCard title="Stopped at a dialog in its terminal"><Action fill="need" className="self-start" onClick={toTerminal}>Open its terminal</Action></NeedCard>}
       {c.sending.map((x) => <Bubble key={x.id} host={host} agentId={a.id} body={x.body} faint />)}
       {c.heldPrompts.map((h) => <HeldRow key={h.id} host={host} agentId={a.id} h={h} c={c} />)}

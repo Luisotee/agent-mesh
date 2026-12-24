@@ -183,7 +183,7 @@ function FormCard({ host, prompt: p, from, readOnly }: Card) {
       {e.message && <p className="whitespace-pre-wrap">{e.message}</p>}
       {link ? <code className="max-h-24 overflow-auto rounded-xl bg-background/60 px-3.5 py-2.5 font-mono text-[13px] break-all">{e.url}</code> : e.fields.map((f) => <FormField key={f.name} f={f} value={values[f.name] ?? []} onValue={(v) => setValues((cur) => ({ ...cur, [f.name]: v }))} disabled={readOnly || off} />)}
       <Buttons>
-        {link && <Action onClick={() => window.desktop?.openExternal(e.url)}>Open link</Action>}
+        {link && <Action onClick={() => window.platform?.openExternal(e.url)}>Open link</Action>}
         <Action fill="need" disabled={readOnly || off || (!link && !isFilled(e.fields, values))} onClick={() => void decide('allow', '', link ? {} : { values: valuesOf(e.fields, values) })}>{link ? 'Done' : 'Send'}</Action>
         <Action disabled={readOnly || off} onClick={() => void decide('deny')}>Decline</Action>
       </Buttons>

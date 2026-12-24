@@ -1,4 +1,4 @@
-import type { DesktopApi, HostInfo } from '../../shared/api'
+import type { PlatformApi, HostInfo } from '../../shared/api'
 import { createWebApi } from './api'
 import { codeOf } from './sign-in-link'
 import { deviceName } from './pairing'
@@ -6,7 +6,7 @@ import { forgetPush } from './push'
 import { meshWasm } from './wasm'
 
 /**
- * `DesktopApi` for the hosted web client (`hosted.html`): the same browser platform as the page meshd serves
+ * `PlatformApi` for the hosted web client (`hosted.html`): the same browser platform as the page meshd serves
  * (`createWebApi`), but every host is reached through its relay by the WebAssembly client (`wasm.ts`), over TLS pinned
  * end to end, and a browser signs in with a code (docs/relay.md, "Browser clients" and "Pairing drops"). This file and
  * `api.ts` are the only ones of the web client that reach the network.
@@ -47,7 +47,7 @@ const info = (h: RelayHost): HostInfo => ({ id: h.hostId, name: h.hostName || h.
 /** The default relay of this build (`VITE_DEFAULT_RELAY`), else the page's own origin (a relay that serves the page). */
 const defaultRelay = (import.meta.env.VITE_DEFAULT_RELAY as string | undefined) || location.origin
 
-export function createHostedApi(): DesktopApi {
+export function createHostedApi(): PlatformApi {
   const base = createWebApi(undefined, () => loadHosts()[0]?.hostId)
   const find = (id: string) => loadHosts().find((h) => h.hostId === id)
 

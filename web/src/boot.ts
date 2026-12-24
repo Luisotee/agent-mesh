@@ -1,6 +1,6 @@
 import { StrictMode, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
-import type { DesktopApi } from '../shared/api'
+import type { PlatformApi } from '../shared/api'
 import { RailApp } from './rail/app'
 import { RAIL, wear } from './rail/theme'
 
@@ -8,7 +8,7 @@ import { RAIL, wear } from './rail/theme'
  * Starts the app in `root`. A failure while it starts is written into the page, as text: a window that stays blank
  * and says nothing (a build with no theme files was one) leaves the user nothing to report.
  */
-export function boot(root: HTMLElement, api: DesktopApi): void {
+export function boot(root: HTMLElement, api: PlatformApi): void {
   try {
     wear(RAIL)
     createRoot(root).render(createElement(StrictMode, null, createElement(RailApp, { api })))

@@ -10,7 +10,7 @@ const fonts = Promise.all(['15px "Onest Variable"', '700 15px "Onest Variable"',
 void Promise.race([fonts, new Promise((r) => setTimeout(r, 1000))])
   .catch(() => {})
   .then(() => {
-    window.desktop = createHostedApi()
-    boot(document.getElementById('root')!, window.desktop)
+    window.platform = createHostedApi()
+    boot(document.getElementById('root')!, window.platform)
     if ('serviceWorker' in navigator) void navigator.serviceWorker.register('/sw.js').catch(() => {})
   })

@@ -14,7 +14,7 @@ import { appPrefs } from '@/prefs'
 import { useViewportLayout } from '@/viewport'
 import { useReloadOnNewDaemon } from '@/web/version'
 import { syncPush } from '@/web/push'
-import type { DesktopApi, OpenedLink } from '../../shared/api'
+import type { PlatformApi, OpenedLink } from '../../shared/api'
 import { Asked } from './ask'
 import { Picking } from './shell/picking'
 import { ChatBody, ChatHead, NextWaiting, PhoneHead, type Open } from './chat/chat'
@@ -46,7 +46,7 @@ import { useLists, usePlace, type HostLists } from './use'
 
 const TerminalView = lazy(() => import('@/components/terminal-view').then((t) => ({ default: t.TerminalView })))
 
-export function RailApp({ api }: { api: DesktopApi }) {
+export function RailApp({ api }: { api: PlatformApi }) {
   const model = useMemo(() => createAppModel(api), [api])
   // A sign-in link the page was opened with: it goes into the form, never straight to the host.
   const [opened, setOpened] = useState<OpenedLink>()

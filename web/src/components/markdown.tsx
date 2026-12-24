@@ -40,7 +40,7 @@ const controls = { code: { copy: true, download: false }, table: false, mermaid:
 
 /** Opens a link in the user's browser, through the main process, and only an http(s) one. */
 function open(href: string | undefined) {
-  if (href && /^https?:\/\//i.test(href)) window.desktop?.openExternal(href)
+  if (href && /^https?:\/\//i.test(href)) window.platform?.openExternal(href)
 }
 
 const components = {

@@ -1,6 +1,6 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { createStore, type StoreApi } from 'zustand/vanilla'
-import type { DesktopApi, HostInfo, NewHost, SocketEvent, SocketHandle } from '../shared/api'
+import type { PlatformApi, HostInfo, NewHost, SocketEvent, SocketHandle } from '../shared/api'
 import { waitingCount } from './derive'
 import { createMeshClient, type MeshClient } from './actions'
 import { HostConnection } from './connection'
@@ -58,7 +58,7 @@ export interface HostHooks {
   shell(hostId: string, change: ShellChange): void
 }
 
-export function connectHost(api: Pick<DesktopApi, 'request' | 'openSocket' | 'shell'>, info: HostInfo, hooks?: HostHooks): HostRuntime {
+export function connectHost(api: Pick<PlatformApi, 'request' | 'openSocket' | 'shell'>, info: HostInfo, hooks?: HostHooks): HostRuntime {
   const store = createHostStore()
   const client = createMeshClient(hostTransport(api, info.id))
   const sink = storeSink(store)
@@ -243,7 +243,7 @@ export type AgentTab = 'chat' | 'terminal'
 
 export interface AppModel {
   store: StoreApi<AppState>
-  api: DesktopApi
+  api: PlatformApi
   load(): Promise<void>
   addHost(h: NewHost): Promise<void>
   /** Opens the chat with the setup agent of a host, starting it if it isn't running. `kind` names its CLI (another CLI restarts setup on it); `tier` its model tier. */
@@ -441,7 +441,7 @@ export function setupMessage(e: unknown): string {
 }
 
 /** The app's own state: which hosts, and what is selected. Everything else lives on a host. */
-export function createAppModel(api: DesktopApi): AppModel {
+export function createAppModel(api: PlatformApi): AppModel {
   const store = createStore<AppState>(() => ({ loaded: false, hosts: [], tab: 'chat', settingsOpen: false, pairOpen: false, watchOpen: false, paletteOpen: false, findOpen: false, firstRun: false, sidebarCollapsed: false, layout: 'desktop', drawerOpen: false, sheetOpen: false, hidden: {}, closedTabs: [], panelOpen: true, drafts: {}, settingsQuery: '', pins: {}, viewRequests: [], notices: [], shells: {}, shellsError: {}, ...emptyWorkspace() }))
   const set = store.setState
   // What the page's title and badge show: how many things wait on the user across the hosts.

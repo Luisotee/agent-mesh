@@ -1,15 +1,15 @@
 import type { Transport } from '@connectrpc/connect'
 import { createConnectTransport } from '@connectrpc/connect-web'
-import type { BridgeErrorCode, DesktopApi, HostInfo, NoticeClick, SocketEvent } from '../../shared/api'
+import type { BridgeErrorCode, PlatformApi, HostInfo, NoticeClick, SocketEvent } from '../../shared/api'
 import { type WebHost, sameOriginHost } from './host'
 import { pairingToken, signIn } from './pairing'
 import { pushActive } from './push'
 
 /**
- * `DesktopApi` for the page that meshd serves: it talks to meshd straight, same-origin, with its device token. Everything the
+ * `PlatformApi` for the page that meshd serves: it talks to meshd straight, same-origin, with its device token. Everything the
  * app asks of the browser is here.
  */
-export function createWebApi(host: WebHost = sameOriginHost(), relayed?: () => string | undefined): DesktopApi {
+export function createWebApi(host: WebHost = sameOriginHost(), relayed?: () => string | undefined): PlatformApi {
   const clicks = new Set<(c: NoticeClick) => void>()
   // A click on a pushed notification (public-web/sw.js): it reaches an open page as a message, and starts a closed one at
   // ?agent=…&tab=…&daemon=…, read once and taken out of the address. One that arrives before the app listens waits for it.
