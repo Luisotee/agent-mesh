@@ -55,10 +55,10 @@ private val ASKS = setOf("question", "plan", "permission", "needs", "input")
 
 /** What waits for the user on a host, and every notice for them, the unread ones marked. */
 private fun bellLines(hostId: String, name: String, s: HostState, seen: Long): Pair<List<BellLine>, List<BellLine>> {
-    val waits = waitingFor(s)
+    val waits = waitingFor(s).distinctBy { it.kind to it.key }
     val waiting = waits.map { w ->
         val lead = isLead(w.agent) && !w.run?.title.isNullOrEmpty()
-        BellLine("$hostId:w:${w.key}", hostId, name, w.agent.id, if (w.kind == WaitingKind.Plan) "plan" else if (w.kind == WaitingKind.Pr) "ready" else "question", if (lead) w.run!!.title else shortName(w.agent), askText(w), (w.message?.createdAt?.toMillis() ?: w.agent.lastActivityMillis()) - s.clockSkewMs, w.tab())
+        BellLine("$hostId:w:${w.kind}:${w.key}", hostId, name, w.agent.id, if (w.kind == WaitingKind.Plan) "plan" else if (w.kind == WaitingKind.Pr) "ready" else "question", if (lead) w.run!!.title else shortName(w.agent), askText(w), (w.message?.createdAt?.toMillis() ?: w.agent.lastActivityMillis()) - s.clockSkewMs, w.tab())
     }
     val asking = waits.mapTo(HashSet()) { it.agent.id }
     val unread = unreadNotices(s, seen).mapTo(HashSet()) { it.seq }

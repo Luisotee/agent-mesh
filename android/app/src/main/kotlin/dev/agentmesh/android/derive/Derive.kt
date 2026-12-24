@@ -133,7 +133,7 @@ fun waitSentence(w: AgentWait): String {
         AgentWaitKind.AGENT_WAIT_KIND_ANSWER -> "Asked ${w.from.ifEmpty { "its parent" }}, waiting for the answer"
         AgentWaitKind.AGENT_WAIT_KIND_REPORTED -> "Reported to ${w.from.ifEmpty { "its parent" }}, nothing owed"
         AgentWaitKind.AGENT_WAIT_KIND_DIALOG -> "Stopped at a dialog in its terminal"
-        else -> if (w.from.isEmpty() || w.from == "user") "Idle, waiting for you" else "Idle, waiting for a task from ${w.from}"
+        else -> if (w.from.isEmpty() || w.from == "user") "Idle" else "Idle, waiting for a task from ${w.from}"
     }
 }
 
@@ -188,7 +188,7 @@ fun isActive(a: Agent, waiting: Boolean, wait: AgentWait?, keep: Boolean): Boole
 /** A plain sentence for what an agent is doing, for the tree row (the desktop's `statusSentence`); an idle one says what it waits on when known. */
 fun statusSentence(a: Agent, wait: AgentWait? = null, workers: Int = 0): String = when (a.state) {
     AgentState.AGENT_STATE_STARTING -> if (wait?.kind == AgentWaitKind.AGENT_WAIT_KIND_DIALOG) waitSentence(wait) else "Starting up"
-    AgentState.AGENT_STATE_IDLE -> if (workers > 0 && wait?.kind != AgentWaitKind.AGENT_WAIT_KIND_DIALOG) "Waiting on $workers ${if (workers == 1) "worker" else "workers"}" else wait?.let(::waitSentence) ?: "Idle, waiting for a message"
+    AgentState.AGENT_STATE_IDLE -> if (workers > 0 && wait?.kind != AgentWaitKind.AGENT_WAIT_KIND_DIALOG) "Waiting on $workers ${if (workers == 1) "worker" else "workers"}" else wait?.let(::waitSentence) ?: "Idle"
     AgentState.AGENT_STATE_WORKING -> "Working"
     AgentState.AGENT_STATE_NEEDS_INPUT -> {
         val why = if (a.stateDetail.isNotEmpty()) ": ${a.stateDetail}" else ""

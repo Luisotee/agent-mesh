@@ -138,7 +138,7 @@ private fun leadItem(r: LeadRow, h: HomeHost, asksByRun: Map<String, List<Waitin
         // A working lead with nothing told: no time, its frames would change it several times a second.
         else -> LeadLine("", leader?.let { statusSentence(it, waits[it.id], busy) } ?: "No agent yet", false, if (isWorking(leader)) 0L else r.last - h.skewMs)
     }
-    return LeadItem(r, line, asks.size, fresh = r.run.newsSeq > r.run.readSeq, busy = live.count { it.working }, agents = live, done = done)
+    return LeadItem(r, line, asks.size, fresh = r.run.newsSeq > r.run.readSeq, busy = live.count { it.working }, agents = live.distinctBy { it.agent.id }, done = done.distinctBy { it.agent.id })
 }
 
 /** What needs the user first, the oldest ask first of those; then the latest word. */

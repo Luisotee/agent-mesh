@@ -192,7 +192,7 @@ fun LeadCard(l: LeadItem, tone: Tone, canAct: Boolean, a: HomeActions, waits: Ma
             colors = rowColors(if (open || l.agents.isNotEmpty() || l.done.isNotEmpty() && isWorking(lead)) r.sunk else Color.Transparent),
             contentPadding = PaddingValues(start = 16.dp, top = 14.dp, end = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically,
             leadingContent = { LeadAvatar(l, tone) },
-            trailingContent = if (l.asks > l.agents.count { it.asks } || l.fresh) ({ if (l.asks > 0) NeedCount(l.asks) else Box(Modifier.size(11.dp).background(r.drawn, CircleShape)) }) else null,
+            trailingContent = if (l.asks > l.agents.count { it.asks } || l.fresh) ({ if (l.asks > 0) NeedCount(l.asks) else Box(Modifier.size(11.dp).background(r.drawn, CircleShape).semantics { contentDescription = "New" }) }) else null,
             supportingContent = {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     val own = l.line.asks && l.line.who == "Lead"

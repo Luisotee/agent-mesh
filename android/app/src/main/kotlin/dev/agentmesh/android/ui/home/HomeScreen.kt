@@ -258,7 +258,7 @@ private fun LeadsTab(model: HomeModel, selected: Boolean, onClick: () -> Unit) {
     val r = rail
     TabTile(
         "Leads", selected, Lucide.Crown, tile = if (selected) r.drawn else r.agent, ink = if (selected) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurface, ground = r.page,
-        label = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, asks = model.tabs.tabs.sumOf { it.asks }, fresh = model.tabs.tabs.any { it.fresh }, working = false, up = true, host = "", onClick = onClick,
+        label = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, asks = model.tabs.tabs.sumOf { it.asks } + model.tabs.operators.values.sumOf { it.asks }, fresh = model.tabs.tabs.any { it.fresh }, working = false, up = true, host = "", onClick = onClick,
     )
 }
 
@@ -328,7 +328,10 @@ private fun LeadsPage(model: HomeModel, a: HomeActions, firstOpen: Boolean, onRe
         rail.page, squareStart = firstOpen,
         foot = {
             FootButton(Lucide.Search, "Search", "open-search", a.search)
-            WithMenu({ d -> LeadsMenu(model, a, onRecord, d) }) { open -> FootButton(Lucide.Ellipsis, "More", "leads-more", open) }
+            WithMenu({ d -> LeadsMenu(model, a, onRecord, d) }) { open ->
+                // The Operator has no row: what it asks shows on the button its entry is behind.
+                Box { FootButton(Lucide.Ellipsis, "More", "leads-more", open); NeedCount(model.tabs.operators.values.sumOf { it.asks }, Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp)) }
+            }
             Box(Modifier.weight(1f))
             if (model.writable.isNotEmpty()) WithMenu({ d -> model.writable.forEach { h -> MenuItem("On ${h.name}", tag = "new-lead-${h.name}") { d(); a.newLead(h.hostId, "", "") } } }) { open ->
                 NewLead(rail.drawn, MaterialTheme.colorScheme.background) { model.writable.singleOrNull()?.let { a.newLead(it.hostId, "", "") } ?: open() }

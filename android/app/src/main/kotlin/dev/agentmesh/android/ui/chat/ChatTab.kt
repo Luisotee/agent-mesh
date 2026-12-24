@@ -914,7 +914,7 @@ private fun CommandPopup(items: List<AgentCommand>, active: Int, onPick: (AgentC
             SkeletonLines("Loading the commands", Modifier.padding(12.dp), lines = 2)
         } else {
             LazyColumn(Modifier.heightIn(max = 220.dp).padding(vertical = 4.dp)) {
-                items(items.size, key = { i -> "cmd-${items[i].name}" }) { i ->
+                items(items.size, key = { i -> "cmd-$i-${items[i].name}" }) { i ->
                     val c = items[i]
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { onPick(c) }.then(if (i == active) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier)
