@@ -3,8 +3,8 @@
 
 use crate::parts::Tip as _;
 use agent_mesh_client::launch::attachments_refused;
-use agent_mesh_client::proto::AgentRole;
 use agent_mesh_client::proto::AgentState;
+use agent_mesh_client::proto::{AgentPhase, AgentRole};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{InputEvent, TextareaState};
@@ -45,7 +45,12 @@ fn tool(id: &'static str, icon: IconName, name: &'static str, cx: &App) -> Butto
 impl Shell {
     /// The text box of `key`, made on first use.
     pub(crate) fn composer(&mut self, key: &str, placeholder: &'static str, window: &mut Window, cx: &mut Context<Self>) -> Entity<TextareaState> {
-        if let Some(c) = self.composers.get(key) {
+        if let Some(c) = self.composers.get_mut(key) {
+            // A planner goes on as the builder.
+            if c.placeholder != placeholder {
+                c.placeholder = placeholder;
+                c.input.update(cx, |input, cx| input.set_placeholder(placeholder, window, cx));
+            }
             return c.input.clone();
         }
         let input = cx.new(|cx| TextareaState::new(window, cx).auto_grow(2, 10).submit_on_enter(true).placeholder(placeholder));
@@ -77,8 +82,14 @@ impl Shell {
     /// Gives a message box the focus when it comes to be shown: typing is the first thing done there.
     pub(crate) fn focus_new_box(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let input = self.box_now.take();
-        // A dialog, the find box and the list of places keep the focus they have; the box gets it once they are gone.
-        if input.as_ref().map(Entity::entity_id) == self.box_focused.as_ref().map(Entity::entity_id) || window.has_active_dialog(cx) || self.finding(window, cx) || self.whereto.open {
+        // A dialog, the find box, the list of places and a super project's name keep the focus they have; the box gets it once they are gone.
+        if input.as_ref().map(Entity::entity_id) == self.box_focused.as_ref().map(Entity::entity_id)
+            || window.has_active_dialog(cx)
+            || self.finding(window, cx)
+            || self.whereto.open
+            || self.naming.is_some()
+            || self.grouping.is_some()
+        {
             return;
         }
         self.box_focused.clone_from(&input);
@@ -170,6 +181,7 @@ impl Shell {
                 AgentRole::Reviewer => "Message this reviewer",
                 AgentRole::Asker => "Message this asker",
                 AgentRole::Researcher => "Message this researcher",
+                _ if agent.phase() == AgentPhase::Planning => "Message this planner",
                 _ => "Message this builder",
             },
         };

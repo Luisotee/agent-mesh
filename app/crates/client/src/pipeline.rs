@@ -38,13 +38,9 @@ pub struct Task {
     rank: u8,
 }
 
-fn first_line(text: &str) -> &str {
-    text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default()
-}
-
 /// The first of these that says something.
 fn line(parts: &[&str]) -> String {
-    parts.iter().map(|p| first_line(p)).find(|p| !p.is_empty()).unwrap_or_default().to_owned()
+    parts.iter().map(|p| words::plain_line(p)).find(|p| !p.is_empty()).unwrap_or_default()
 }
 
 /// An open pull request, else (only when it works on nothing new) the merged one; a closed one is not on the road.
@@ -194,6 +190,8 @@ pub fn tasks(o: &RunOverview, s: &HostState, repo: &str) -> Vec<Task> {
         }
         let prompt = s.permissions.iter().find(|p| p.agent_id == a.agent_id && !held_for_lead(p));
         let said = s.agents.get(&a.agent_id).map(|agent| words::doing(s, agent));
+        // Its own repo's name is what its short name leaves out, and that may not be the lead's.
+        let repo = s.agents.get(&a.agent_id).map_or(repo, |agent| &agent.repo);
         let mut t = match prompt {
             Some(_) => task(&OverviewAgent { stage: AgentStage::NeedsYou as i32, ..a.clone() }, said.as_deref(), repo),
             None => task(a, said.as_deref(), repo),

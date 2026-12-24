@@ -11,7 +11,7 @@ use crate::motion::{self, Acts};
 use agent_mesh_client::launch::Upload;
 use agent_mesh_client::lists::Lead;
 use agent_mesh_client::prompts::{Answers, Form};
-use agent_mesh_client::proto::CliModels;
+use agent_mesh_client::proto::{Agent, CliModels};
 use agent_mesh_client::{Client, Host, HostState};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
@@ -40,6 +40,7 @@ use crate::projects;
 use crate::rail;
 use crate::rewind::Suggestion;
 use crate::right::{self, Panel, Side};
+use crate::shelf::{self, Grouping, Naming};
 use crate::sidebar;
 use crate::slash::Slash;
 use crate::terminal_view::TerminalPane;
@@ -197,6 +198,11 @@ pub struct Shell {
     pub(crate) bell: BellState,
     /// The projects removed from this device's rail.
     pub(crate) hidden: Vec<String>,
+    /// The super projects folded or opened by hand, the one being named, and the list to make or grow one from.
+    pub(crate) folded: HashMap<String, bool>,
+    pub(crate) naming: Option<Naming>,
+    pub(crate) grouping: Option<Grouping>,
+    pub(crate) tiles: shelf::Shared,
     /// What the next new agent starts with beyond its first message.
     pub(crate) more: More,
     pub(crate) find: Option<Find>,
@@ -283,6 +289,10 @@ impl Shell {
             held_lists: Arc::default(),
             limits_open: false,
             hidden: client.store().get(projects::HIDDEN).unwrap_or_default(),
+            folded: client.store().get(shelf::FOLDED).unwrap_or_default(),
+            naming: None,
+            grouping: None,
+            tiles: shelf::Shared::default(),
             more: More::default(),
             find: None,
             box_now: None,
@@ -347,6 +357,7 @@ impl Shell {
             this.sync_suggestion(window, cx);
             this.sync_read(window);
             this.sync_starts(window, cx);
+            this.sync_naming(window, cx);
         })
         .detach();
         shell
@@ -518,7 +529,26 @@ impl Shell {
 
     /// The colour the user gave the project on any device, else the one this device picked.
     pub(crate) fn colour_of(&self, entry: &Entry<'_>) -> usize {
-        theme::colour_at(entry.colour).or_else(|| self.colours.get(&entry.key).copied()).unwrap_or_else(|| theme::preferred(&entry.key))
+        // A super project has its first repo's until it is given its own.
+        let first = || entry.members.first().map(|m| self.colour_of(m));
+        theme::colour_at(entry.colour).or_else(first).or_else(|| self.colours.get(&entry.key).copied()).unwrap_or_else(|| theme::preferred(&entry.key))
+    }
+
+    /// What a project's tile draws: its icon on its colour, or a super project's repos' own.
+    pub(crate) fn marks_of(&self, entry: &Entry<'_>) -> Vec<(IconName, Hsla)> {
+        let of = |e: &Entry<'_>| (self.icon_of(e), self.tone_of(e).color);
+        if entry.members.is_empty() { vec![of(entry)] } else { entry.members.iter().map(of).collect() }
+    }
+
+    /// The colours of the repos the open project's leads work across; none for one repo.
+    pub(crate) fn split_colors(&self) -> Vec<Hsla> {
+        self.entry(&self.entries()).map_or_else(Vec::new, |e| e.members.iter().map(|m| self.tone_of(m).color).collect())
+    }
+
+    /// Under a super project's lead: the repo an agent works in, and its colour.
+    pub(crate) fn repo_of(&self, agent: &Agent) -> Option<(String, Tone)> {
+        let entries = self.entries();
+        self.entry(&entries)?.members.iter().find(|m| m.repo == agent.repo).map(|m| (m.name.to_owned(), self.tone_of(m)))
     }
 
     pub(crate) fn lead_icon(&self, run_id: &str) -> IconName {
@@ -533,7 +563,7 @@ impl Shell {
     /// taken.
     fn assign_looks(&mut self, _: &mut Context<Self>) {
         let entries = self.entries();
-        let shown: Vec<&Entry<'_>> = entries.iter().filter(|e| !e.is_quiet()).collect();
+        let shown: Vec<&Entry<'_>> = entries.iter().filter(|e| e.group.is_none() && !e.is_quiet()).collect();
         // A colour the user gave is taken before any is picked.
         let mut used = vec![0; theme::COLOURS];
         for at in shown.iter().filter_map(|e| theme::colour_at(e.colour)) {
@@ -711,6 +741,7 @@ impl Render for Shell {
                     )
                     .when(strip, |el| el.child(self.render_strip(cx))),
             )
+            .children(self.render_grouping(cx))
             .child(self.toasts.clone())
             .child(self.pan.clone())
             .children(motion::find_clock(cx))
