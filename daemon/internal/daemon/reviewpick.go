@@ -25,8 +25,9 @@ import (
 type reviewerPick struct {
 	Kind, Model, Family string
 	pinned              bool
-	fromChain           bool   // the model came from the tier's chain (not a profile or a `kind:model` name)
-	note                string // why this pick is not the slot's own model ("" when it is)
+	fromChain           bool       // the model came from the tier's chain (not a profile or a `kind:model` name)
+	note                string     // why this pick is not the slot's own model ("" when it is)
+	wait                peakChoice // the limit this pick waits for, when nothing of its slot can start now
 	// A slot entry `@<profile>` (or `kind:@<profile>`) names a profile: it sets the kind and tier class, and its
 	// chain's first model, review effort and MCP servers are this pick's.
 	Profile, Tier, Effort string

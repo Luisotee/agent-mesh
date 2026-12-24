@@ -696,9 +696,32 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 					return
 				}
 				if pw := d.patientPickWait(r, ln, k, model); pw.ok() && !taken[modelFamily(k, model)] {
+					// Only a model that reaches the round's level is waited for: past it the job goes paid, never lower. A
+					// slot the user pinned keeps its entries, whatever their rating.
+					if l, rated := d.reviewRating(r, k, model); computed && rated && l < levelOfTier(tier) {
+						held = append(held, fmt.Sprintf("%s %s, and is rated %s for review, below %s: not waited for",
+							routePickName(k, model), pw.patient, l, levelOfTier(tier)))
+						return
+					}
 					pp := newPick(k, model, true)
 					pp.note = "patient pace: " + routePickName(k, model) + " " + pw.patient + "; the round waits for it rather than take a paid reviewer"
 					patientPick = &pp
+				}
+			}
+			// limitPick is the slot's entry back first from a usage limit: with nothing else to start, the round waits for
+			// it, on any pace, instead of being refused.
+			var limitPick *reviewerPick
+			limitedOn := func(k, model string) {
+				now := d.now()
+				until := d.modelHeldOnAll(r, k, model, now)
+				if maxWait := d.secondsLeaf(r, "pace.patient.max_wait"); until.IsZero() || until.Sub(now) > maxWait || taken[modelFamily(k, model)] {
+					return
+				}
+				// The hold's own end orders them; the round looks again sooner.
+				if limitPick == nil || until.Before(limitPick.wait.releaseAt) {
+					lp := newPick(k, model, true)
+					lp.wait = peakChoice{kind: k, model: model, releaseAt: until, patient: "is held until " + holdWhen(until, now), limit: true}
+					limitPick = &lp
 				}
 			}
 			// First non-author entry passed over while an author-family pick stays deferred
@@ -749,6 +772,7 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 				}
 				if !ok && model != "" && !prof {
 					patientWaitOn(k, model)
+					limitedOn(k, model)
 					d.nextOnSameCLI(r, chain, ci, k, model, levelOfTier(tier))
 				}
 				if ok && !prof && d.patientPickWait(r, ln, p.Kind, p.Model).ok() {
@@ -888,6 +912,12 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 						}
 						break
 					}
+				}
+			}
+			if !picked && limitPick != nil {
+				limitPick.wait.releaseAt = soonerOf(limitPick.wait.releaseAt, d.now().Add(patientRoundPoll))
+				if picked = add(*limitPick); picked {
+					notes = append(notes, fmt.Sprintf("slot %d: %s", i+1, d.peakWhy(limitPick.wait)))
 				}
 			}
 			if !picked {
