@@ -527,7 +527,9 @@ fn leads(s: &HostState, waiting: &HashSet<&str>) -> Vec<Lead> {
         // An open run of nothing but retired agents is over too: its lead is brought back, or the run handed on, from its row.
         let any = !members.is_empty();
         let alive = members.iter().any(|a| !has_stopped(a)) || row.led_by.as_deref().is_some_and(|l| !has_stopped(l));
-        row.earlier = run.status() == RunStatus::Closed || (any && !alive);
+        // One whose lead crashed stays in sight until the user has opened it.
+        let crashed = row.unread && row.agent.as_ref().is_some_and(|l| !l.archived && l.state() == AgentState::Exited && exit_of(l) == Exit::Failed);
+        row.earlier = run.status() == RunStatus::Closed || (any && !alive && !crashed);
         out.push(row);
     }
     out.sort_by(|a, b| b.created.cmp(&a.created).then_with(|| a.run.id.cmp(&b.run.id)));

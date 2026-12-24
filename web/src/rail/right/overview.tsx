@@ -20,7 +20,7 @@ import { isAlive, type Lead } from '../lists'
 import { useReadOnly } from '../pages/kit'
 import { href } from '../router'
 import { useHost, type HostLists } from '../use'
-import { doing, lastWord } from '../words'
+import { doing, endedWords, lastWord } from '../words'
 import { Nothing, Steps } from './parts'
 
 const FIRST = 4
@@ -119,7 +119,7 @@ function Tasks({ at, lead, o }: { at: HostLists; lead: Lead; o: RunOverview }) {
           </a>
         )
       })}
-      {over.length > 0 && <Fold words={`${over.length} done`} list={over}>{(t) => <Old key={`${t.agentId}/${t.pr?.number}`} title={t.title} note={[t.pr && `#${t.pr.number}`, ['Failed', 'Stopped', 'At a limit'].includes(t.word) && t.word].filter(Boolean).join(' ')} to={t.agentId ? href({ at: 'agent', host: id, agent: t.agentId }) : t.pr?.url || undefined} />}</Fold>}
+      {over.length > 0 && <Fold words={endedWords(over.length, over.filter((t) => t.word === 'Failed').length)} list={over}>{(t) => <Old key={`${t.agentId}/${t.pr?.number}`} title={t.title} note={[t.pr && `#${t.pr.number}`, ['Failed', 'Stopped', 'At a limit'].includes(t.word) && t.word].filter(Boolean).join(' ')} to={t.agentId ? href({ at: 'agent', host: id, agent: t.agentId }) : t.pr?.url || undefined} />}</Fold>}
     </Part>
   )
 }

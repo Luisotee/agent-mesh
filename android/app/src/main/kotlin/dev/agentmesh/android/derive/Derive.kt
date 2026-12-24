@@ -108,6 +108,15 @@ fun exitKind(a: Agent): ExitKind = when {
     else -> ExitKind.Failed
 }
 
+/** It ended by failing: a crash, a lost terminal, an exit code. */
+fun hasFailed(a: Agent): Boolean = a.state == AgentState.AGENT_STATE_EXITED && exitKind(a) == ExitKind.Failed
+
+/** How many agents ended, those that failed apart: "3 done, 1 failed". */
+fun endedWords(ended: List<Agent>): String {
+    val failed = ended.count(::hasFailed)
+    return listOf(ended.size - failed to "done", failed to "failed").filter { it.first > 0 }.joinToString(", ") { "${it.first} ${it.second}" }
+}
+
 /**
  * What an idle agent waits on, in words (`GetAgentProgress`'s wait, or `ListAgentWaits` for the tree): its background job,
  * a wait it declared (with when it ends), a dialog on its screen, the answer to its question or plan, nothing after a

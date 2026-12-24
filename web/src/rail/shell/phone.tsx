@@ -23,7 +23,7 @@ function listTime(ms: number): string {
 
 /** The projects across the top, all leads first; the open one's tab stands on the page under it. */
 export function PhoneTabs({ all, route, open }: { all: HostLists[]; route: Route; open?: string }) {
-  const { tiles, others } = useRail(all)
+  const { tiles, others } = useRail(all, open)
   const projects = everyProject(all)
   const needs = all.reduce((n, h) => n + h.lists.asking.size, 0)
   const here = useRef<HTMLAnchorElement>(null)

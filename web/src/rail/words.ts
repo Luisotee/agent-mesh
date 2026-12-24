@@ -99,6 +99,9 @@ export function lastWord(s: HostState, lists: Lists, a: Agent): [string, boolean
   return [a.role === AgentRole.ASKER ? 'Answered' : a.role === AgentRole.REVIEWER ? 'Reviewed' : a.role === AgentRole.RESEARCHER ? 'Researched' : 'Finished', true]
 }
 
+/** How many agents ended, those that failed apart: "3 done, 1 failed". */
+export const endedWords = (ended: number, failed: number): string => [ended > failed && `${ended - failed} done`, failed > 0 && `${failed} failed`].filter(Boolean).join(', ')
+
 export const leadTitle = (l: Lead, lists: Lists): string => (l.run.setup ? 'Operator' : l.run.title || (l.agent && lists.views[l.agent.id]?.name) || 'New run')
 
 type Deed = 'run' | 'read' | 'edit' | 'search' | 'web' | 'ask' | 'plan' | 'question' | 'other'

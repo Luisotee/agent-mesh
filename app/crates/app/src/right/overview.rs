@@ -5,7 +5,7 @@ use agent_mesh_client::is_web_link;
 use agent_mesh_client::pipeline::{self, STEPS, Task as Job};
 use agent_mesh_client::proto::{BacklogItem, OverviewPr, RunOverview};
 use agent_mesh_client::usage::{PlanUse, tokens};
-use agent_mesh_client::words::repo_name;
+use agent_mesh_client::words::{ended_words, repo_name};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{Disableable as _, h_flex, v_flex};
@@ -145,7 +145,7 @@ impl Shell {
             (open, over) => format!("{open} of {} open", open + over),
         };
         let done = (!over.is_empty()).then(|| {
-            let words = format!("{} done", over.len());
+            let words = ended_words(over.len(), over.iter().filter(|t| t.word == "Failed").count());
             let fold = self.fold("tasks-done", words, cx);
             let rows = self.folded(
                 "tasks-done",

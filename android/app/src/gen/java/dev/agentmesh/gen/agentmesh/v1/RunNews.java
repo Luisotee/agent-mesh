@@ -8,7 +8,7 @@ package dev.agentmesh.gen.agentmesh.v1;
 /**
  * <pre>
  * The run has something new for the user (`Run.news_seq` is this event's number): its lead ended a turn the user's own
- * word started, an agent wrote to the user, or the run finished. What agents say to each other never does.
+ * word started, an agent wrote to the user, the run finished, or its lead crashed. What agents say to each other never does.
  * </pre>
  *
  * Protobuf type {@code agentmesh.v1.RunNews}
@@ -107,7 +107,7 @@ public  final class RunNews extends
   /**
    * <pre>
    * The run has something new for the user (`Run.news_seq` is this event's number): its lead ended a turn the user's own
-   * word started, an agent wrote to the user, or the run finished. What agents say to each other never does.
+   * word started, an agent wrote to the user, the run finished, or its lead crashed. What agents say to each other never does.
    * </pre>
    *
    * Protobuf type {@code agentmesh.v1.RunNews}
