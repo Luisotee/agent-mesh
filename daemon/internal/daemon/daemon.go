@@ -153,6 +153,7 @@ type Daemon struct {
 	webappUsageMu   sync.Mutex  // guards webappUsage and webappBusy: a site's own meter reading (webapp_usage.go)
 	webappUsage     map[string]webappReading
 	webappBusy      map[string]bool
+	collectRun      sync.Map             // agent id -> true: a daemon collection of its answer is running (webapp_collect.go)
 	kwrites         rateLimiter          // an agent's writes of the knowledge store, counted (knowledge_agents.go)
 	leaseHolds      leaseHolds           // the knowledge leases this host holds for guest workers, in memory only (leases.go)
 	homeListMiss    homeListMiss         // the knowledge home's last failed answer for home-held settings, kept briefly (settings_home.go)
