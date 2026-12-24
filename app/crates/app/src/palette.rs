@@ -98,6 +98,9 @@ impl Shell {
     pub(crate) fn shortcut(&mut self, stroke: &Keystroke, window: &mut Window, cx: &mut Context<Self>) -> bool {
         // One Esc closes the palette, typed in or not (the kit's first one only clears the text).
         let chord = chord_of(stroke);
+        if chord == "Escape" && self.pan.update(cx, |pan, cx| pan.end(cx)) {
+            return true;
+        }
         if chord == "Escape" && window.has_active_dialog(cx) && self.palette.as_ref().is_some_and(|p| p.read(cx).focus_handle(cx).contains_focused(window, cx)) {
             window.close_dialog(cx);
             return true;

@@ -168,6 +168,7 @@ pub struct Shell {
     /// Counts down to the rings standing still while the window is behind another.
     stilling: Option<Task<()>>,
     toasts: Entity<Toasts>,
+    pub(crate) pan: Entity<crate::pan::Pan>,
     pub(crate) bell: BellState,
     /// The projects removed from this device's rail.
     pub(crate) hidden: Vec<String>,
@@ -245,6 +246,7 @@ impl Shell {
             recording: cx.new(|cx| crate::pages::RecordingPill::new(&client, cx)),
             stilling: None,
             toasts: cx.new(|cx| Toasts::new(window, cx)),
+            pan: cx.new(|_| crate::pan::Pan::default()),
             bell: BellState::new(client.store(), cx.focus_handle()),
             held_lists: Arc::default(),
             limits_open: false,
@@ -617,5 +619,6 @@ impl Render for Shell {
                     .when(strip, |el| el.child(self.render_strip(cx))),
             )
             .child(self.toasts.clone())
+            .child(self.pan.clone())
     }
 }
