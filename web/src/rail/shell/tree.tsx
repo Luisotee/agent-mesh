@@ -90,11 +90,11 @@ function Slim({ label, children, closed = false, max = Infinity, onOpen }: { lab
   )
 }
 
-/** The leads that are over. The older runs are read when it is opened: until then there may be more than it counts. */
+/** The leads that are over. The older runs are read when it is opened; until then whose they are is unknown, so none are counted. */
 export function Finished({ older, onOpen, children }: { older: number; onOpen: () => void; children: React.ReactNode[] }) {
   const n = children.length
   if (n === 0 && older === 0) return null
-  return <Slim label={older === 0 ? `${n} finished` : n > 0 ? `${n}+ finished` : 'Older runs'} max={10} closed onOpen={onOpen}>{children}</Slim>
+  return <Slim label={older === 0 ? `${n} finished` : n > 0 ? 'Finished' : 'Older runs'} max={10} closed onOpen={onOpen}>{children}</Slim>
 }
 
 /** Where each row's line comes from: one step in for each level. */

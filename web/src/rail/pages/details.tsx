@@ -40,6 +40,8 @@ function Of({ at, agentId }: { at: HostLists; agentId: string }) {
   const { host } = at
   const unreached = useUnreached(host)
   const agent = useHostState(host, (s) => s.agents[agentId])
+  // A lead goes by its run's title: drawn again when that changes.
+  useHostState(host, (s) => s.runs[agent?.runId ?? '']?.title)
   const older = useOlderRuns(at, at.up && !agent)
   const editor = useHostState(host, (s) => !!s.daemon?.capabilities.includes('editor'))
   const canDelete = useHostState(host, (s) => !!s.daemon?.capabilities.includes('delete_run'))

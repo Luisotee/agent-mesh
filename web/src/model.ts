@@ -129,6 +129,7 @@ export function connectHost(api: Pick<PlatformApi, 'request' | 'openSocket' | 's
       if (settingsReload) clearTimeout(settingsReload)
       refresher.stop()
       loader.stop()
+      closedRuns.stop()
     },
     loadMessages: (runId, retry) => void (retry ? loader.retry(runId) : loader.ensure(runId)),
     readOlderRuns: closedRuns.older,

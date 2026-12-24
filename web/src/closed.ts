@@ -22,6 +22,7 @@ export function closedRunsReader(client: MeshClient, store: HostStore, log: (lin
   let everything = false
   /** The last `ListRuns` failed: the next try lists again. */
   let unlisted = false
+  let stopped = false
   // One pass at a time: a later one finds what an earlier one read.
   let last = Promise.resolve()
 
@@ -34,7 +35,7 @@ export function closedRunsReader(client: MeshClient, store: HostStore, log: (lin
       const had = read.get(r.id)
       return had ? !equals(RunSchema, had, r) : everything || i < NEWEST || held.has(r.id)
     })
-    for (let i = 0; i < due.length; i += AT_ONCE) {
+    for (let i = 0; i < due.length && !stopped; i += AT_ONCE) {
       const batch = await Promise.all(due.slice(i, i + AT_ONCE).map(async (run) => ({ run, runId: run.id, agents: (await listAgents(client, run.id)).agents })))
       for (const x of batch) read.set(x.runId, x.run)
       store.setState((s) => withRunAgents(s, batch))
@@ -59,6 +60,7 @@ export function closedRunsReader(client: MeshClient, store: HostStore, log: (lin
 
   function queue(pass: () => Promise<void>): void {
     last = last.then(async () => {
+      if (stopped) return
       let failed = false
       try {
         await pass()
@@ -71,6 +73,10 @@ export function closedRunsReader(client: MeshClient, store: HostStore, log: (lin
   }
 
   return {
+    /** The host is gone: nothing more is asked of it. */
+    stop(): void {
+      stopped = true
+    },
     /** After a snapshot. */
     load: (): void => queue(list),
     /** The older ones too: a finished list is open, or an address may be one of theirs. */
