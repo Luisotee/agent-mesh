@@ -1,5 +1,7 @@
 package dev.agentmesh.android.ui
 
+import dev.agentmesh.android.derive.projectKey
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideInHorizontally
@@ -19,6 +21,7 @@ import dev.agentmesh.android.derive.preferredColour
 import dev.agentmesh.android.ui.home.HomeActions
 import dev.agentmesh.android.ui.home.HomeModel
 import dev.agentmesh.android.ui.home.HomeScreen
+import dev.agentmesh.android.ui.home.LocalProjects
 import dev.agentmesh.android.ui.home.SearchScreen
 import dev.agentmesh.android.ui.home.rememberHome
 import androidx.compose.foundation.layout.width
@@ -224,10 +227,10 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
         addAgent = { h, run -> openDraft(DraftSpec(h, DraftRole.Worker, runId = run)) },
         openStart = { h, start -> openDraft(DraftSpec(h, DraftRole.Lead, start = start)) },
         group = { h, ask -> grouping = h to ask },
-        startOperator = { h ->
+        startOperator = { h, kind ->
             scope.launch {
                 try {
-                    val agent = runtimes[h]?.startSetup() ?: return@launch
+                    val agent = runtimes[h]?.startSetup(kind) ?: return@launch
                     openAgent(h, agent.id, Tab.Chat)
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
@@ -337,7 +340,7 @@ private fun Routed(
             ),
         ) }
         composable(Routes.LOG) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { LogScreen(it) { nav.popBackStack() } } }
-        composable(Routes.SEARCH) { SearchScreen(model, actions) { nav.popBackStack() } }
+        composable(Routes.SEARCH) { CompositionLocalProvider(LocalProjects provides model.tabs.byKey) { SearchScreen(model, actions) { nav.popBackStack() } } }
         composable(Routes.HOST_SETTINGS, arguments = listOf(navArgument("key") { type = NavType.StringType; defaultValue = "" }, navArgument("group") { type = NavType.StringType; defaultValue = "" })) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { rt -> HostSettingsScreen(rt, onPlugins = { nav.navigate(Routes.plugins(rt.hostId)) }, onLocal = { nav.navigate(Routes.localEngines(rt.hostId)) }, onKnowledge = { nav.navigate(Routes.knowledge(rt.hostId)) }, onAccounts = { nav.navigate(Routes.accounts(rt.hostId)) }, focusKey = e.arguments?.getString("key").orEmpty(), focusGroup = e.arguments?.getString("group").orEmpty()) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
         composable(Routes.KNOWLEDGE) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { KnowledgeScreen(it) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
         composable(Routes.LOCAL_ENGINES) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { LocalEnginesScreen(it) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
@@ -374,8 +377,9 @@ private fun Routed(
             val agent = e.arguments!!.getString("agent")!!
             runtimes[host]?.let { rt ->
                 val run = remember(model, agent) { rt.state.value.let { st -> st.agents[agent]?.let { st.runs[it.runId] } } }
-                val look = remember(model, run) { model.tabs.tabOf(host, run) }
-                AgentScreen(rt, agent, { nav.popBackStack() }, tab, tone = toneOf(look?.colour ?: preferredColour(host)), beside = beside, onAgent = { id, t -> openAgent(host, id, t) })
+                // Its own project's, which may be another than its lead's; a super project's lead has none but its run's.
+                val look = remember(model, agent, run) { rt.state.value.agents[agent]?.let { model.tabs.byKey[projectKey(host, it.repo)] } ?: model.tabs.tabOf(host, run) }
+                CompositionLocalProvider(LocalProjects provides model.tabs.byKey) { AgentScreen(rt, agent, { nav.popBackStack() }, tab, tone = toneOf(look?.colour ?: preferredColour(host)), beside = beside, onAgent = { id, t -> openAgent(host, id, t) }) }
             } ?: Gone { nav.popBackStack() }
         }
     }

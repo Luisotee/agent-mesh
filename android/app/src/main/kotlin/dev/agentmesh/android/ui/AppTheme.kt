@@ -10,9 +10,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.toArgb
 import dev.agentmesh.android.AppContainer
 import dev.agentmesh.android.theme.MeshTheme
-import dev.agentmesh.android.theme.Themes
 import dev.agentmesh.android.theme.StateColors
-import dev.agentmesh.android.theme.ThemeSpec
 
 val LocalContainer = staticCompositionLocalOf<AppContainer> { error("no AppContainer") }
 val LocalMeshTheme = staticCompositionLocalOf<MeshTheme> { error("no theme") }
@@ -25,7 +23,7 @@ fun AgentMeshTheme(theme: MeshTheme, content: @Composable () -> Unit) {
     MatchWindow(theme)
     CompositionLocalProvider(LocalMeshTheme provides theme, LocalReducedMotion provides rememberReducedMotion(), LocalContentColor provides theme.scheme.onBackground) {
         // Springs for what answers a touch (sheets, menus, chips); the scheme is the expressive one.
-        MaterialTheme(colorScheme = theme.scheme, typography = MeshTypography, motionScheme = androidx.compose.material3.MotionScheme.expressive()) { RingClock(content) }
+        MaterialTheme(colorScheme = theme.scheme, typography = MeshTypography, motionScheme = androidx.compose.material3.MotionScheme.expressive()) { content() }
     }
 }
 
@@ -74,6 +72,3 @@ fun rememberTheme(container: AppContainer): MeshTheme {
     return androidx.compose.runtime.remember(choice.value, dark, host.value) { container.themes.resolve(choice.value, dark, host.value) }
 }
 
-
-/** For previews and tests: a theme straight from a spec. */
-fun themeOf(spec: ThemeSpec): MeshTheme = Themes.resolve(spec)

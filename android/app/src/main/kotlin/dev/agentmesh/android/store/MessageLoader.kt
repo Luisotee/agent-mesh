@@ -2,7 +2,6 @@ package dev.agentmesh.android.store
 
 import dev.agentmesh.android.net.MeshApi
 import dev.agentmesh.gen.agentmesh.v1.Run
-import dev.agentmesh.gen.agentmesh.v1.RunStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -37,15 +36,21 @@ class MessageLoader(
     /** Bumped by [reset]: a load that began before it (another daemon's) writes nothing. */
     private val generation = AtomicInteger()
 
-    /** Load the open runs of a snapshot (or the given ones again). */
+    /** Load these runs, again when they were. */
     fun load(runs: Collection<Run>) {
-        for (r in runs) if (r.status == RunStatus.RUN_STATUS_OPEN) {
+        for (r in runs) {
             // A new request (a new snapshot) starts the retries over, and replaces one waiting to fire: the host may be fine now.
             retries.remove(r.id)
             pending.remove(r.id)?.cancel()
             update { it.copy(messagesLoaded = it.messagesLoaded - r.id, messagesFailed = it.messagesFailed - r.id) }
             scope.launch { loadRun(r.id, generation.get()) }
         }
+    }
+
+    /** Load [runId] unless that is done or under way: a closed run's messages are read when its chat is opened. */
+    fun ensure(runId: String) {
+        if (runId in state().messagesLoaded || runId in state().messagesFailed || runId in running || pending.containsKey(runId)) return
+        scope.launch { loadRun(runId, generation.get()) }
     }
 
     /** Forget everything: another daemon answers at this address, and its run ids mean something else. */

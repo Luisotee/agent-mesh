@@ -29,6 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
+import dev.agentmesh.android.derive.cliRefusal
+import dev.agentmesh.android.derive.keptEffort
 import dev.agentmesh.android.derive.approvePick
 import dev.agentmesh.android.derive.isLead
 import dev.agentmesh.android.derive.plannerOf
@@ -152,6 +154,8 @@ fun AnswerForm(runtime: HostRuntime, m: Message) {
     var effort by rememberSaveable(m.id) { mutableStateOf("") }
     var picking by remember { mutableStateOf(false) }
     val clis = planner?.let { rememberModelChoices(runtime, agent = it.id) }
+    // The one CLI that can carry it out, when there is no choice: it need not be the planner's.
+    val only = clis?.filter { cliRefusal(it) == null }?.singleOrNull()?.kind
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         MarkdownField(box, Modifier.fillMaxWidth(), tag = "answer", placeholder = if (isPlan) "What should change?" else "Your answer", minLines = 1, shape = RoundedCornerShape(24.dp))
         AskButtons {
@@ -161,9 +165,9 @@ fun AnswerForm(runtime: HostRuntime, m: Message) {
                     val p = planner
                     if (p == null) run { runtime.approve(author, m.id) }
                     else {
-                        val kind = cli.ifEmpty { p.kind }
+                        val kind = cli.ifEmpty { only ?: p.kind }
                         val pick = approvePick(p, kind, model, effort, clis?.firstOrNull { it.kind == kind })
-                        run { runtime.approve(author, m.id, pick.tier, if (kind == p.kind) "" else kind, pick.model, pick.effort, pick.keepModel) }
+                        run { runtime.approve(author, m.id, pick.tier, if (kind == p.kind && (cli.isEmpty() || pick.model.isNotEmpty() || pick.keepModel)) "" else kind, pick.model, pick.effort, pick.keepModel) }
                     }
                 }, Modifier.weight(1f), !busy && text.isBlank())
                 AskButton("Send changes", text.isNotBlank(), { run { runtime.requestChanges(author, text, m.id) } }, Modifier.weight(1f), !busy && text.isNotBlank())
@@ -172,9 +176,10 @@ fun AnswerForm(runtime: HostRuntime, m: Message) {
         // A refusal sits by the buttons it answers, above the picks that may fix it.
         error?.let { Text(it, Modifier.testTag("answer-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         planner?.let { p ->
-            val kind = cli.ifEmpty { p.kind }
+            // Nothing picked: the host's ranking chooses the CLI, so no model is promised where it has more than one to choose from.
+            val kind = cli.ifEmpty { only.orEmpty() }
             val auto = clis?.firstOrNull { it.kind == kind }?.default
-            // What carries the plan out: the same model changer as the composer's, its "Automatic" the execution tier's pick.
+            // What carries the plan out: the same model changer as the composer's, its "Automatic" the execution tier's pick on that CLI.
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Carried out on", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 DraftModelChip(kind, model, effort, defaultModel = auto?.model.orEmpty(), defaultEffort = auto?.effort.orEmpty(), modifier = Modifier.testTag("approve-model")) { picking = true }
@@ -182,7 +187,7 @@ fun AnswerForm(runtime: HostRuntime, m: Message) {
             if (picking) ModelSheet(
                 title = "Carry the plan out on", note = "",
                 clis = clis, kind = kind, model = model, effort = effort, automatic = true, enabled = !busy, error = "", offline = false,
-                onModel = { k, mm -> if (k != kind) effort = ""; cli = k; model = mm; picking = false },
+                onModel = { k, mm -> effort = keptEffort(clis?.firstOrNull { it.kind == k }, mm, effort); cli = k; model = mm; picking = false },
                 onEffort = { e -> effort = e; picking = false },
                 onDismiss = { picking = false },
             )

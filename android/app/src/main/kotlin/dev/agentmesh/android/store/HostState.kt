@@ -103,6 +103,10 @@ data class HostState(
      * answered. An ended shell stays, marked exited, until the next listing: a screen showing it keeps its last output.
      */
     val shells: List<dev.agentmesh.gen.agentmesh.v1.Shell>? = null,
+    /** The closed runs whose agents were not read yet, newest first: the older ones wait until somebody looks for them. */
+    val unreadRuns: List<Run> = emptyList(),
+    /** How many of them could not be read on this connection: given up until the next one. */
+    val unreadable: Int = 0,
     /** The last read of the shells failed (an older host, a bad answer): a screen that waits for the list says so instead of waiting. */
     val shellsFailed: Boolean = false,
     /** The newest notice the user has read on any device (`Snapshot.activity_read`, `ReadMarked`); null from a host that keeps no marks. */
@@ -129,14 +133,14 @@ private const val MAX_DONE = 500
 typealias Frame = SubscribeEventsResponse
 
 /**
- * Applies one frame of the event stream. A snapshot replaces runs and agents (a resync); a resume keeps them; an
+ * Applies one frame of the event stream. A snapshot replaces the open runs and their agents (a resync; the closed ones, which it leaves out, stay and are read beside it, [withClosedRuns]); a resume keeps them; an
  * event changes one thing. Pure, so the stream and its replay can be checked to give the same state.
  */
 fun applyFrame(s: HostState, frame: Frame): HostState = when (frame.frameCase) {
     SubscribeEventsResponse.FrameCase.SNAPSHOT -> {
         val snap = frame.snapshot
-        val runs = snap.runsList.associateBy { it.id }
-        val agents = snap.agentsList.associateBy { it.id }
+        val runs = s.runs.filterValues { it.status == RunStatus.RUN_STATUS_CLOSED } + snap.runsList.associateBy { it.id }
+        val agents = s.agents.filterValues { runs[it.runId]?.status == RunStatus.RUN_STATUS_CLOSED } + snap.agentsList.associateBy { it.id }
         // Messages of runs the host no longer lists go; those of the others stay (and are topped up by the loader).
         s.copy(
             synced = true, runs = runs, agents = agents, messages = s.messages.filterValues { it.runId in runs },
@@ -260,6 +264,7 @@ private fun applyEvent(s: HostState, e: Event): HostState {
             val gone = s.agents.values.filter { it.runId == e.runId }.map { it.id }.toSet()
             next.copy(
                 runs = s.runs - e.runId,
+                unreadRuns = s.unreadRuns.filter { it.id != e.runId },
                 agents = s.agents - gone,
                 messages = s.messages.filterValues { it.runId != e.runId },
                 prompts = s.prompts - gone,
@@ -326,6 +331,7 @@ private fun applyEvent(s: HostState, e: Event): HostState {
         Event.PayloadCase.PROMPT_TYPED -> next.promptGone(e.agentId, e.promptTyped.promptId)
         Event.PayloadCase.PROMPT_WITHDRAWN -> next.promptGone(e.agentId, e.promptWithdrawn.promptId)
         Event.PayloadCase.AGENT_PHASE_CHANGED -> next.withAgent(e.agentId) { it.setPhase(e.agentPhaseChanged.to) }
+        Event.PayloadCase.AGENT_STEP_CHANGED -> next.withAgent(e.agentId) { it.setStep(e.agentStepChanged.to) }
         Event.PayloadCase.AGENT_ATIS_CHANGED -> next.withAgent(e.agentId) { it.setAtis(e.agentAtisChanged.to) }
         // An asker or reviewer given a change task is a worker from now on (daemon takeChange).
         Event.PayloadCase.AGENT_ROLE_CHANGED -> next.withAgent(e.agentId) { it.setRole(e.agentRoleChanged.to) }
@@ -407,6 +413,33 @@ fun withAgentWaits(s: HostState, rows: List<AgentWaitRow>): HostState {
     for (r in rows) if (r.hasWait()) next[r.agentId] = s.agentWaits[r.agentId]?.takeIf { it == r.wait } ?: r.wait
     if (next.keys == s.agentWaits.keys && next.all { (k, v) -> s.agentWaits[k] === v }) return s
     return s.copy(agentWaits = next)
+}
+
+/**
+ * Takes a full listing's word on the closed runs: those the host no longer has go, with their agents. What is still to be read
+ * (a run not held, or held with another record) is [HostState.unreadRuns], newest first.
+ */
+fun withClosedRuns(s: HostState, all: List<Run>): HostState {
+    val listed = all.mapTo(HashSet()) { it.id }
+    val gone = s.runs.values.filter { it.status == RunStatus.RUN_STATUS_CLOSED && it.id !in listed }.mapTo(HashSet()) { it.id }
+    val unread = all.filter { it.status == RunStatus.RUN_STATUS_CLOSED && s.runs[it.id].let { held -> held == null || held.status == RunStatus.RUN_STATUS_CLOSED && held != it } }
+    return s.copy(
+        runs = if (gone.isEmpty()) s.runs else s.runs - gone, agents = if (gone.isEmpty()) s.agents else s.agents.filterValues { it.runId !in gone },
+        unreadRuns = unread.sortedByDescending { it.createdAt.toMillis() }, unreadable = 0,
+    )
+}
+
+/** Takes closed runs in with their agents; one that was opened again meanwhile is left to its events. */
+fun withRunAgents(s: HostState, read: List<Pair<Run, List<Agent>>>): HostState {
+    val ids = read.mapTo(HashSet()) { it.first.id }
+    // One deleted while it was read is no longer among the unread.
+    val taken = read.filter { (r, _) -> s.unreadRuns.any { it.id == r.id } && s.runs[r.id]?.status != RunStatus.RUN_STATUS_OPEN }
+    val replaced = taken.mapTo(HashSet()) { it.first.id }
+    return s.copy(
+        runs = s.runs + taken.associate { it.first.id to it.first },
+        agents = s.agents.filterValues { it.runId !in replaced } + taken.flatMap { it.second }.associateBy { it.id },
+        unreadRuns = s.unreadRuns.filter { it.id !in ids },
+    )
 }
 
 /** The host's answer to `ListPullRequests`, which replaces the last one. */

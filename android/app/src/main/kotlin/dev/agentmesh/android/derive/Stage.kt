@@ -2,6 +2,7 @@ package dev.agentmesh.android.derive
 
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.PlanItem
+import dev.agentmesh.gen.agentmesh.v1.Run
 
 /** Where an agent is in its work, in one word: the desktop's `stage.ts` and the host's `AgentStage` (`daemon/internal/daemon/stage.go`). */
 enum class Stage(val word: String, val rank: Int) {
@@ -22,6 +23,12 @@ const val NO_STAGE_RANK = 3
  * in the repo `agent-mesh` is "Knowledge vault"). A name that is only the repo, or has no repo prefix, is read as it is.
  */
 fun shortName(a: Agent): String = shortName(a.name, a.repo, a.title)
+
+/** An agent's name as people know it: a lead by its run's title, the host's own helper as the Operator, another by its [shortName]. */
+fun shownName(a: Agent, run: Run?): String = if (!isLead(a)) shortName(a) else if (run?.setup == true) "Operator" else run?.title.orEmpty().ifEmpty { shortName(a) }
+
+/** A notice's title ("shop-api-cart answered you") with the agent's name as people know it. */
+fun shownTitle(title: String, a: Agent?, run: Run?): String = if (a != null && title.startsWith(a.name + " ")) shownName(a, run) + title.removePrefix(a.name) else title
 
 /** [shortName] from a name and its repo path (the run overview's workers carry no repo of their own). */
 fun shortName(name: String, repoPath: String, title: String = ""): String {

@@ -73,7 +73,7 @@ impl Shell {
             return;
         };
         let key = entry.key.clone();
-        let group = entry.key.split_once(":group:").map(|(_, g)| g.to_owned());
+        let group = entry.group_name().map(str::to_owned);
         // The folder itself; a name two repos share would not say which.
         let repo = entry.repo.to_owned();
         let host = entry.host.to_owned();
@@ -251,11 +251,9 @@ impl Shell {
         let current = self.entry(&entries);
         let (key, name) = current.map(|e| (e.key.clone(), e.name.to_owned())).unwrap_or_default();
         // A super project's worker works in one of its repos, named to the host by its folder.
-        let repos: Vec<(String, String)> = current
-            .filter(|_| worker.is_some() && key.contains(":group:"))
-            .map_or_else(Vec::new, |e| e.lists.groups.iter().filter(|g| g.name == e.name).flat_map(|g| &g.projects).map(|p| (p.name.clone(), p.repo.clone())).collect());
+        let repos: Vec<(String, String)> = current.filter(|_| worker.is_some()).map_or_else(Vec::new, |e| e.members.iter().map(|m| (m.name.to_owned(), m.repo.to_owned())).collect());
         // Where a new lead would work, for its mode and pace: a super project's works in its scratch folder, once it has one.
-        let runs_in = folder(&key).map(str::to_owned).or_else(|| current.and_then(|e| e.lists.groups.iter().find(|g| g.name == e.name)?.own.as_ref()).map(|p| p.repo.clone())).unwrap_or_default();
+        let runs_in = folder(&key).map(str::to_owned).or_else(|| current.and_then(|e| e.group?.own.as_ref()).map(|p| p.repo.clone())).unwrap_or_default();
         drop(entries);
         let draft_key = worker.as_deref().map_or_else(|| NEW_LEAD.to_owned(), add_agent_key);
         let more = self.more_of(&worker.as_deref().map_or_else(|| format!("new:{key}"), add_agent_key));

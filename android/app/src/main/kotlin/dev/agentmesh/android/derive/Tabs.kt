@@ -3,10 +3,9 @@ package dev.agentmesh.android.derive
 import dev.agentmesh.android.store.ActivityItem
 import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.gen.agentmesh.v1.Agent
-import dev.agentmesh.gen.agentmesh.v1.AgentPhase
-import dev.agentmesh.gen.agentmesh.v1.AgentRole
 import dev.agentmesh.gen.agentmesh.v1.AgentState
 import dev.agentmesh.gen.agentmesh.v1.AgentWait
+import dev.agentmesh.gen.agentmesh.v1.AgentWaitKind
 import dev.agentmesh.gen.agentmesh.v1.Run
 
 /** One host's part of what the home screen is built from. */
@@ -44,7 +43,7 @@ data class LeadItem(
 }
 
 /** An agent under its lead; [depth] 0 is the lead's own. */
-data class AgentItem(val agent: Agent, val depth: Int, val words: String, val asks: Boolean, val working: Boolean)
+data class AgentItem(val agent: Agent, val depth: Int, val words: String, val asks: Boolean, val working: Boolean, val act: Act)
 
 /** A section of a project's page: a super project has one for each of its repos. */
 data class TabSection(val project: ProjectRow, val leads: List<LeadItem>, val also: List<LeadItem>, val earlier: List<LeadItem>)
@@ -65,10 +64,13 @@ data class ProjectTab(
     val within: String = "",
     /** A folded super project's repos, each as its own tab would be. */
     val inside: List<ProjectTab> = emptyList(),
+    /** What runs in an open super project's repos, for its page to show while it has no lead of its own. */
+    val below: List<TabSection> = emptyList(),
 ) {
     val leads: List<LeadItem> get() = sections.flatMap { it.leads }
     val asks: Int get() = leads.sumOf { it.asks }
-    val working: Boolean get() = leads.any { it.busy > 0 || isWorking(it.row.leader) }
+    /** Its leads by key, as its tile shows them. */
+    val marks: List<Pair<String, LeadMark>> get() = leads.map { it.key to leadMark(it) }.sortedBy { it.second }
     val fresh: Boolean get() = leads.any { it.fresh }
 }
 
@@ -83,21 +85,35 @@ private fun ended(a: Agent) = a.state == AgentState.AGENT_STATE_EXITED || a.stat
 fun agentWords(a: Agent, wait: AgentWait?, asks: Boolean): String = when {
     asks || a.state == AgentState.AGENT_STATE_NEEDS_INPUT && a.parentId.isEmpty() -> "Needs you"
     a.state == AgentState.AGENT_STATE_STARTING -> "Starting"
-    a.state == AgentState.AGENT_STATE_WORKING -> when {
-        a.role == AgentRole.AGENT_ROLE_REVIEWER -> "Reviewing"
-        a.role == AgentRole.AGENT_ROLE_RESEARCHER -> "Researching"
-        a.role == AgentRole.AGENT_ROLE_ASKER -> "Reading"
-        a.phase == AgentPhase.AGENT_PHASE_PLANNING -> "Planning"
+    a.state == AgentState.AGENT_STATE_WORKING -> when (workOf(a)) {
+        Act.Review -> "Reviewing"
+        Act.Research -> "Researching"
+        Act.Answer -> "Reading"
+        Act.Plan -> "Planning"
+        Act.Fix -> "Fixing"
+        Act.Check -> "Checks"
         else -> "Building"
     }
-    a.state == AgentState.AGENT_STATE_IDLE && wait == null -> "Idle"
     a.state == AgentState.AGENT_STATE_LIMITED -> "At a limit"
     a.state == AgentState.AGENT_STATE_ERROR -> "Failed"
     a.state == AgentState.AGENT_STATE_UNKNOWN -> "Quiet for a while"
+    ended(a) && a.executorId.isNotEmpty() -> "Planned"
     a.state == AgentState.AGENT_STATE_RETIRED -> "Retired"
     a.state == AgentState.AGENT_STATE_NEEDS_INPUT -> "Waiting for its lead"
-    else -> statusSentence(a, wait)
+    // Idle: the few words of the desktop's `doing`; its chat's head has the whole sentence.
+    a.state == AgentState.AGENT_STATE_IDLE -> when (wait?.kind) {
+        AgentWaitKind.AGENT_WAIT_KIND_DIALOG -> "Needs you"
+        AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND -> "Waiting on a background job"
+        AgentWaitKind.AGENT_WAIT_KIND_DECLARED -> "Waiting"
+        AgentWaitKind.AGENT_WAIT_KIND_ANSWER -> if (wait.from == "user") "Waiting on you" else "Waiting for an answer"
+        AgentWaitKind.AGENT_WAIT_KIND_REPORTED -> "Finished"
+        else -> "Idle"
+    }
+    else -> statusSentence(a)
 }
+
+/** What a lead does, for its row: a sentence, or a word once it is over. */
+fun leadWords(a: Agent, wait: AgentWait?, busy: Int): String = if (ended(a)) agentWords(a, null, asks = false) else statusSentence(a, wait, busy)
 
 /** What an ask says, on one line. */
 fun askText(w: Waiting): String {
@@ -111,12 +127,15 @@ fun askText(w: Waiting): String {
     }
 }
 
+/** The notices whose words are an agent's own; the others are the host's, about its state, which a row shows already. */
+private val SPOKEN = setOf("question", "plan", "notify", "report", "answered")
+
 private fun leadItem(r: LeadRow, h: HomeHost, asksByRun: Map<String, List<Waiting>>): LeadItem {
     val asks = asksByRun[r.run.id].orEmpty()
     val asking = asks.mapTo(HashSet()) { it.agent.id }
     val leader = r.leader
     val waits = h.side.agentWaits
-    fun item(a: Agent, depth: Int) = AgentItem(a, depth, agentWords(a, waits[a.id], a.id in asking), a.id in asking, isWorking(a) || worksInBackground(a, waits[a.id]))
+    fun item(a: Agent, depth: Int) = AgentItem(a, depth, agentWords(a, waits[a.id], a.id in asking), a.id in asking, isWorking(a) || worksInBackground(a, waits[a.id]), actOf(a, waits[a.id], a.id in asking))
     val live = ArrayList<AgentItem>()
     val done = r.ended.mapTo(ArrayList()) { item(it, 0) }
     fun put(a: Agent, depth: Int) { if (isDone(a, a.id in asking)) done.add(item(a, 0)) else live.add(item(a, depth)) }
@@ -127,7 +146,7 @@ private fun leadItem(r: LeadRow, h: HomeHost, asksByRun: Map<String, List<Waitin
     val first = asks.firstOrNull()
     val told = if (first != null) null else {
         val ids = (r.agents().map { it.id } + listOfNotNull(leader?.id)).toSet()
-        h.activity.lastOrNull { it.notice.forUser && it.notice.agentId in ids && it.notice.body.isNotBlank() }
+        h.activity.lastOrNull { it.notice.forUser && it.notice.kind in SPOKEN && it.notice.tab != "terminal" && it.notice.agentId in ids && it.notice.body.isNotBlank() }
     }
     val busy = r.workersBusy(waits)
     val line = when {
@@ -136,7 +155,7 @@ private fun leadItem(r: LeadRow, h: HomeHost, asksByRun: Map<String, List<Waitin
             LeadLine(who(h.side.agents[told.notice.agentId]), tidyDoorbell(told.notice.body).lineSequence().first(), false, told.atMs - h.skewMs)
         r.run.headline.isNotBlank() -> LeadLine("Lead", r.run.headline.lineSequence().first(), false, r.run.headlineAt.toMillis() - h.skewMs)
         // A working lead with nothing told: no time, its frames would change it several times a second.
-        else -> LeadLine("", leader?.let { statusSentence(it, waits[it.id], busy) } ?: "No agent yet", false, if (isWorking(leader)) 0L else r.last - h.skewMs)
+        else -> LeadLine("", leader?.let { leadWords(it, waits[it.id], busy) } ?: "No agent yet", false, if (isWorking(leader)) 0L else r.last - h.skewMs)
     }
     return LeadItem(r, line, asks.size, fresh = r.run.newsSeq > r.run.readSeq, busy = live.count { it.working }, agents = live.distinctBy { it.agent.id }, done = done.distinctBy { it.agent.id })
 }
@@ -202,7 +221,7 @@ fun buildTabs(hosts: List<HomeHost>, pins: Map<String, List<String>>, hidden: Se
         if (r.repos.isEmpty()) return listOf(dress(r))
         val inside = r.repos.map(::dress)
         val own = dress(r).let { if (r.seed.colour.isEmpty()) it.copy(colour = inside.first().colour) else it }
-        return if (folds[r.tab.key] ?: (inside.size > FRAME)) listOf(own.copy(sections = own.sections + inside.flatMap { it.sections }, inside = inside)) else listOf(own) + inside
+        return if (folds[r.tab.key] ?: (inside.size > FRAME)) listOf(own.copy(sections = own.sections + inside.flatMap { it.sections }, inside = inside)) else listOf(if (own.leads.isEmpty()) own.copy(below = inside.flatMap { it.sections }) else own) + inside
     }
     val (quiet, live) = raws.partition { it.quiet }
     val (pinned, rest) = live.partition { it.tab.pinned }
@@ -216,10 +235,16 @@ data class HomeTabs(val tabs: List<ProjectTab>, /** The projects with nothing go
     /** Every live lead with its project, those that need the user on top. */
     val leads: List<Pair<ProjectTab, LeadItem>> get() = tabs.flatMap { it.inside + it }.flatMap { t -> t.leads.map { t to it } }.distinctBy { it.second.key }.sortedWith { a, b -> LeadOrder.compare(a.second, b.second) }
 
+    /** The leads that are over, the last one to end on top. */
+    val earlier: List<Pair<ProjectTab, LeadItem>> get() = all.flatMap { t -> t.sections.flatMap { s -> s.earlier.map { t to it } } }.distinctBy { it.second.key }.sortedByDescending { it.second.row.last }
+
     /** Every project and super project, a folded one's repos before it: the first that has something is where it belongs. */
     val all: List<ProjectTab> get() = (tabs + quiet).flatMap { it.inside + it }
 
-    /** The look of the project an agent works for: its run's lead's. */
+    /** The same by [ProjectTab.key]. */
+    val byKey: Map<String, ProjectTab> by lazy { all.associateBy { it.key } }
+
+    /** The look of the project a run is of: its lead's. */
     fun tabOf(hostId: String, run: Run?): ProjectTab? = run?.let { r -> all.firstOrNull { t -> t.hostId == hostId && t.sections.any { s -> (s.leads + s.earlier).any { it.row.run.id == r.id } } } }
 }
 

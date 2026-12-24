@@ -531,7 +531,7 @@ func (g ghPlace) fill(p *v1.Place, login string) {
 }
 
 // githubProblem is a failed read of GitHub in a line for the user.
-func githubProblem(err error) string {
+func (d *Daemon) githubProblem(err error) string {
 	text := ghErrorText(err)
 	switch {
 	case errors.Is(err, exec.ErrNotFound):
@@ -539,7 +539,11 @@ func githubProblem(err error) string {
 	case strings.Contains(text, "gh auth login") || strings.Contains(text, "401"):
 		return "`gh` is not signed in on this computer: run `gh auth login`, or paste a repo's URL"
 	}
-	return "GitHub did not answer: " + firstLine(text)
+	d.log.Warn("listing the user's GitHub repos", "err", text)
+	if ghLooksLimited(err) {
+		return "GitHub's limit for this computer is used up for now: try again later, or paste a repo's URL"
+	}
+	return "Your GitHub repos can't be listed right now: try again later, or paste a repo's URL"
 }
 
 // githubPlaces are the repos of the host's `gh` login, the last pushed first.
@@ -558,7 +562,7 @@ func (d *Daemon) githubPlaces(ctx context.Context) ([]*v1.Place, string) {
 			if page > 1 {
 				break // the newest are here
 			}
-			return nil, githubProblem(err)
+			return nil, d.githubProblem(err)
 		}
 		for _, g := range rows {
 			p := &v1.Place{Kind: v1.PlaceKind_PLACE_KIND_REMOTE, Name: g.Name, Url: g.CloneURL}

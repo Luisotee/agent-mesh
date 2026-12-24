@@ -194,7 +194,10 @@ pub struct Project {
 /// A super project (`projects.groups`): several repos shown as one tree.
 #[derive(Clone, Debug)]
 pub struct Group {
+    /// Its key in the setting, which its own leads' folder is named after: never changed.
     pub name: String,
+    /// What the user calls it (`projects.looks`); its key until they do.
+    pub title: String,
     pub colour: String,
     /// Its own agents' runs, which work in the group's scratch folder.
     pub own: Option<Project>,
@@ -214,26 +217,36 @@ pub struct Lists {
     pub setup: Option<Arc<Lead>>,
     /// What each agent is doing, by id.
     pub agents: Arc<BTreeMap<String, Arc<AgentView>>>,
+    /// Each agent's id by its name; of two with one name, the one still there.
+    pub(crate) names: Arc<HashMap<String, String>>,
 }
 
 impl Lists {
-    /// An agent as the sidebar has it: its project, then its lead's title or its own line. None for one it doesn't list.
+    /// An agent as the sidebar has it: its project, or its own repo when that is not its lead's, then its lead's title or
+    /// its own line. None for one it doesn't list.
     pub(crate) fn called(&self, agent: &Agent) -> Option<String> {
         if self.setup.as_ref().is_some_and(|l| l.run.id == agent.run_id) {
             return Some("Operator".into());
         }
-        let projects = self.projects.iter().chain(self.groups.iter().flat_map(|g| g.own.iter().chain(&g.projects)));
-        let (project, lead) = projects.flat_map(|p| p.leads.iter().chain(&p.earlier).map(move |l| (p, l))).find(|(_, l)| l.run.id == agent.run_id)?;
+        let projects = || self.projects.iter().chain(self.groups.iter().flat_map(|g| g.own.iter().chain(&g.projects)));
+        let (project, lead) = projects().flat_map(|p| p.leads.iter().chain(&p.earlier).map(move |l| (p, l))).find(|(_, l)| l.run.id == agent.run_id)?;
         let line = match &lead.agent {
             Some(a) if a.id == agent.id && !lead.run.title.is_empty() => lead.run.title.clone(),
             _ => self.agents.get(&agent.id)?.short_name.clone(),
         };
-        Some(if project.name.is_empty() { line } else { format!("{} · {line}", project.name) })
+        let elsewhere = !agent.repo.is_empty() && lead.agent.as_ref().is_some_and(|l| l.repo != agent.repo);
+        let place = if elsewhere { projects().find(|p| p.repo == agent.repo).map_or_else(|| words::repo_name(&agent.repo), |p| &p.name) } else { &project.name };
+        Some(if place.is_empty() { line } else { format!("{place} · {line}") })
     }
 }
 
 pub fn is_alive(a: &Agent) -> bool {
     !matches!(a.state(), AgentState::Exited | AgentState::Retired)
+}
+
+/// Whether an agent has no process and none is on its way: resuming it brings it back where it was.
+pub fn has_stopped(a: &Agent) -> bool {
+    !is_alive(a) && a.pending_reopen.is_none()
 }
 
 /// A run's lead: a root that is not a plain agent (the user's own conversation, with no run to lead).
@@ -290,7 +303,7 @@ fn order(a: &Agent, b: &Agent) -> std::cmp::Ordering {
 }
 
 /// A planner that handed its plan to an executor and stands by: it folds into the executor.
-fn is_standby_planner(a: &Agent, s: &HostState) -> bool {
+pub(crate) fn is_standby_planner(a: &Agent, s: &HostState) -> bool {
     a.phase() == AgentPhase::Planning && !matches!(a.state(), AgentState::NeedsInput | AgentState::Error) && !a.executor_id.is_empty() && s.agents.get(&a.executor_id).is_some_and(|e| is_alive(e))
 }
 
@@ -309,11 +322,27 @@ impl Lists {
             (Some(a), Some(b)) => Arc::ptr_eq(a, b),
             (a, b) => a.is_none() && b.is_none(),
         });
+        // Closed runs only add projects.
+        let same_groups = same_groups
+            && match (&s.closed, &before.closed) {
+                (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+                (a, b) => a.is_none() && b.is_none(),
+            };
         let same_views = same_waiting && Arc::ptr_eq(&s.agent_waits, &before.agent_waits) && Arc::ptr_eq(&s.pull_requests, &before.pull_requests) && Arc::ptr_eq(&s.messages, &before.messages);
         if same_views && same_groups {
             return s.lists.clone();
         }
         let mut lists = (*s.lists).clone();
+        // The names change far less often than what the agents do.
+        if !same_agents && !(s.agents.len() == before.agents.len() && s.agents.iter().zip(before.agents.iter()).all(|((a, x), (b, y))| a == b && x.name == y.name)) {
+            let mut names = HashMap::with_capacity(s.agents.len());
+            for a in s.agents.values() {
+                if is_alive(a) || !names.contains_key(&a.name) {
+                    names.insert(a.name.clone(), a.id.clone());
+                }
+            }
+            lists.names = Arc::new(names);
+        }
         if !same_waiting {
             lists.waiting = Arc::new(waiting(s));
         }
@@ -341,7 +370,7 @@ impl Lists {
 }
 
 /// The setting that names the super projects and the repos each holds.
-const GROUPS: &str = "projects.groups";
+pub const GROUPS: &str = "projects.groups";
 /// The repos kept in the list with no run in them.
 pub const SHOWN: &str = "projects.shown";
 /// The names and colours the user gave projects, by repo or `group:<name>`.
@@ -428,7 +457,7 @@ fn tree_ids<'a>(rows: &'a [Worker], out: &mut HashSet<&'a str>) {
     }
 }
 
-/// The runs as lead rows, newest first. A run whose every agent is archived is left out.
+/// The runs as lead rows, newest first.
 fn leads(s: &HostState, waiting: &HashSet<&str>) -> Vec<Lead> {
     let mut by_run: HashMap<&str, Vec<&Arc<Agent>>> = HashMap::new();
     for a in s.agents.values() {
@@ -437,11 +466,9 @@ fn leads(s: &HostState, waiting: &HashSet<&str>) -> Vec<Lead> {
     let mut out = Vec::new();
     for run in s.runs.values() {
         let mut members = by_run.remove(run.id.as_str()).unwrap_or_default();
-        if !members.is_empty() && members.iter().all(|a| a.archived) {
-            continue;
-        }
         members.sort_by(|a, b| order(a, b));
-        let lead = members.iter().find(|a| a.role() == AgentRole::Root && !a.archived).copied();
+        // The host archives a stopped lead by itself after a while: it still says where the run belongs.
+        let lead = members.iter().filter(|a| a.role() == AgentRole::Root).min_by_key(|a| a.archived).copied();
         let known: HashSet<&str> = members.iter().map(|a| a.id.as_str()).collect();
         let mut children: HashMap<&str, Vec<&Arc<Agent>>> = HashMap::new();
         let mut tops = Vec::new();
@@ -545,24 +572,39 @@ fn projects(s: &HostState, leads: Vec<Lead>) -> (Vec<Group>, Vec<Project>) {
             p.leads.push(lead);
         }
     }
+    // A project with nothing but closed runs.
+    for c in s.closed.iter().flat_map(|c| c.iter()) {
+        let repo = c.repo();
+        if !repo.is_empty() && !by.contains_key(repo) {
+            by.insert(repo.to_owned(), empty(repo));
+        }
+    }
     let mut groups = Vec::new();
     let mut held = HashSet::new();
     if let Some(serde_json::Value::Object(setting)) = s.setting(GROUPS) {
         for (name, repos) in setting {
-            let repos: Vec<String> = repos.as_array().into_iter().flatten().filter_map(|r| r.as_str()).filter(|r| !r.is_empty()).map(str::to_owned).collect();
+            let repos: Vec<String> = repos
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|r| r.as_str())
+                .filter(|r| !r.is_empty())
+                .map(|r| by.keys().find(|k| words::at_path(r, k)).cloned().unwrap_or_else(|| r.to_owned()))
+                .collect();
             if repos.is_empty() {
                 continue;
             }
             // The group's own agents run in its scratch folder (`<state>/groups/<name>`).
             let scratch = format!("/groups/{name}");
-            let own = by.values().find(|p| p.repo.ends_with(&scratch)).cloned().map(|p| Project { name: name.clone(), ..p });
+            let own = by.values().find(|p| p.repo.ends_with(&scratch)).cloned();
             let projects: Vec<Project> = repos.iter().map(|r| by.get(r).cloned().unwrap_or_else(|| empty(r))).collect();
             let needs = own.iter().chain(&projects).map(|p| p.needs).sum();
             let newest = own.iter().chain(&projects).map(|p| p.newest).max().unwrap_or_default();
             held.extend(repos);
             held.extend(own.iter().map(|p| p.repo.clone()));
-            let colour = look(&format!("group:{name}"), "colour");
-            groups.push(Group { name, colour, own, projects, needs, newest });
+            let key = format!("group:{name}");
+            let title = Some(look(&key, "name")).filter(|n| !n.is_empty()).unwrap_or_else(|| name.clone());
+            groups.push(Group { colour: look(&key, "colour"), name, title, own, projects, needs, newest });
         }
     }
     groups.sort_by(|a, b| b.newest.cmp(&a.newest).then_with(|| a.name.cmp(&b.name)));
@@ -623,6 +665,7 @@ fn views(s: &HostState, lists: &Lists) -> BTreeMap<String, Arc<AgentView>> {
                 && (a.state() == AgentState::Retired || a.state() == AgentState::Exited && exit_of(a) == Exit::Stopped)
                 && s.messages.contains_key(&a.run_id)
                 && f.report.is_none()
+                && a.executor_id.is_empty()
                 && !prs.iter().any(|p| p.state == "merged");
             let view = AgentView {
                 cut_short,

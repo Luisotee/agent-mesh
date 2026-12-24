@@ -61,22 +61,7 @@ fun vendorOfModel(model: String): Vendor {
     }
 }
 
-/**
- * The vendor an agent's icon shows: the plan its usage is billed to, which today is its CLI's (`claude` and `agy` bill
- * Anthropic and Google, OpenCode and Copilot their plans). One exception: a Claude agent whose model is another
- * provider's is routed through OpenCode Go (ANTHROPIC_BASE_URL to opencode.ai), so it bills OpenCode; until the daemon
- * reports the pool, a known non-Claude model id is the only sign of it. A local engine's model (`local/…`) bills nobody:
- * it shows the local mark on any CLI. A model the app does not know keeps the CLI's.
- */
-fun vendorOf(kind: String, model: String = ""): Vendor {
-    val byKind = vendorOfKind(kind)
-    val byModel = vendorOfModel(model)
-    if (byModel == Vendor.Local) return Vendor.Local
-    if (byKind == Vendor.Claude && byModel != Vendor.Claude && byModel != Vendor.Other) return Vendor.OpenCode
-    return byKind
-}
-
-/** The vendor of a model shown on its own (a model chip): the model's provider, else the CLI's own. */
+/** The vendor whose mark stands beside a model, as in the desktop: the model's own, else its CLI's. */
 fun modelVendor(kind: String, model: String = ""): Vendor {
     val byModel = vendorOfModel(model)
     return if (byModel == Vendor.Other) vendorOfKind(kind) else byModel

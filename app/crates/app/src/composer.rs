@@ -3,12 +3,12 @@
 
 use crate::parts::Tip as _;
 use agent_mesh_client::launch::attachments_refused;
-use agent_mesh_client::proto::AgentRole;
-use agent_mesh_client::proto::AgentState;
+use agent_mesh_client::lists::has_stopped;
+use agent_mesh_client::proto::{Agent, AgentPhase, AgentRole, AgentState, InterruptAgentRequest, ResumeAgentRequest};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{InputEvent, TextareaState};
-use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -19,6 +19,7 @@ use crate::parts;
 use crate::picker::Target;
 use crate::shell::{Page, Shell};
 use crate::theme::Rail;
+use crate::toast::{Toast, Toasting as _};
 
 pub struct Composer {
     /// What the empty box says, when the CLI suggests nothing.
@@ -36,6 +37,12 @@ pub fn frame(cx: &App) -> Div {
     v_flex().w_full().p(px(8.)).gap(px(6.)).rounded(px(14.)).bg(rail.field).border(px(1.5)).border_color(rail.fieldline)
 }
 
+/// Whether an agent is in a turn that a Stop could end. One long silent may still be at work; a session of the user's own
+/// has no terminal here to stop it in.
+pub fn can_stop(a: &Agent) -> bool {
+    matches!(a.state(), AgentState::Working | AgentState::Unknown | AgentState::NeedsInput) && !a.terminal_id.is_empty() && a.adopted_pid == 0
+}
+
 /// A round button of the composer's row.
 fn tool(id: &'static str, icon: IconName, name: &'static str, cx: &App) -> Button {
     let rail = Rail::of(cx);
@@ -45,7 +52,12 @@ fn tool(id: &'static str, icon: IconName, name: &'static str, cx: &App) -> Butto
 impl Shell {
     /// The text box of `key`, made on first use.
     pub(crate) fn composer(&mut self, key: &str, placeholder: &'static str, window: &mut Window, cx: &mut Context<Self>) -> Entity<TextareaState> {
-        if let Some(c) = self.composers.get(key) {
+        if let Some(c) = self.composers.get_mut(key) {
+            // A planner goes on as the builder.
+            if c.placeholder != placeholder {
+                c.placeholder = placeholder;
+                c.input.update(cx, |input, cx| input.set_placeholder(placeholder, window, cx));
+            }
             return c.input.clone();
         }
         let input = cx.new(|cx| TextareaState::new(window, cx).auto_grow(2, 10).submit_on_enter(true).placeholder(placeholder));
@@ -77,8 +89,14 @@ impl Shell {
     /// Gives a message box the focus when it comes to be shown: typing is the first thing done there.
     pub(crate) fn focus_new_box(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let input = self.box_now.take();
-        // A dialog, the find box and the list of places keep the focus they have; the box gets it once they are gone.
-        if input.as_ref().map(Entity::entity_id) == self.box_focused.as_ref().map(Entity::entity_id) || window.has_active_dialog(cx) || self.finding(window, cx) || self.whereto.open {
+        // A dialog, the find box, the list of places and a super project's name keep the focus they have; the box gets it once they are gone.
+        if input.as_ref().map(Entity::entity_id) == self.box_focused.as_ref().map(Entity::entity_id)
+            || window.has_active_dialog(cx)
+            || self.finding(window, cx)
+            || self.whereto.open
+            || self.naming.as_ref().is_some_and(|n| n.input.is_some())
+            || self.grouping.is_some()
+        {
             return;
         }
         self.box_focused.clone_from(&input);
@@ -159,8 +177,64 @@ impl Shell {
         .detach();
     }
 
+    /// Ends the agent's turn; it keeps its conversation and waits for a message.
+    pub(crate) fn stop_turn(&mut self, agent: String, cx: &mut Context<Self>) {
+        // One at a time: a second key at one that has just stopped would open its CLI's rewind menu.
+        let Some(host) = self.slot().map(|s| s.host.clone()) else { return };
+        if !self.stopping.insert(agent.clone()) {
+            return;
+        }
+        self.unstopped.remove(&agent);
+        cx.notify();
+        let call = host.api().interrupt_agent(InterruptAgentRequest { agent: agent.clone(), ..Default::default() });
+        cx.spawn(async move |this, cx| {
+            let answer = call.await;
+            let _ = this.update(cx, |this, cx| {
+                this.stopping.remove(&agent);
+                match answer {
+                    Ok(a) if a.stopped => {}
+                    Ok(_) => _ = this.unstopped.insert(agent, "Esc is sent, but it hasn\u{2019}t stopped yet: see its terminal.".into()),
+                    Err(e) => _ = this.unstopped.insert(agent, format!("Not stopped: {}", kit::reason(&e.message))),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Brings a stopped agent back as it was.
+    pub(crate) fn resume(&mut self, agent: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(slot) = self.slot() else { return };
+        let call = slot.host.api().resume_agent(ResumeAgentRequest { agent: agent.to_owned(), ..Default::default() });
+        kit::act(call, window, cx, |_, answer, window, cx| {
+            if !answer.notes.is_empty() {
+                window.toast(Toast::said(answer.notes.join(" ")), cx);
+            }
+        });
+    }
+
+    /// Under the box: that the agent has stopped, or that a Stop did not stop it.
+    fn render_stopped(&mut self, agent: &Agent, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let rail = Rail::of(cx);
+        let line = || h_flex().w_full().items_center().gap(px(10.)).px(px(6.)).pt(px(8.)).text_size(px(14.));
+        if has_stopped(agent) {
+            let id = agent.id.clone();
+            let button = kit::button("resume", "Resume", Some(IconName::Play), cx).on_click(cx.listener(move |this, _, window, cx| this.resume(&id, window, cx)));
+            let says = "It has stopped. A message brings it back where it was.";
+            return Some(line().text_color(rail.muted).child(div().flex_1().min_w_0().child(says)).child(button).into_any_element());
+        }
+        if self.stopping.contains(&agent.id) {
+            return Some(line().text_color(rail.muted).child("Stopping\u{2026}").into_any_element());
+        }
+        if !can_stop(agent) {
+            self.unstopped.remove(&agent.id);
+        }
+        let why = self.unstopped.get(&agent.id)?.clone();
+        Some(line().text_color(rail.needtx).child(why).into_any_element())
+    }
+
     /// The box under the open chat, made on first use.
-    pub(crate) fn agent_box(&mut self, agent: &agent_mesh_client::proto::Agent, window: &mut Window, cx: &mut Context<Self>) -> Entity<TextareaState> {
+    pub(crate) fn agent_box(&mut self, agent: &Agent, window: &mut Window, cx: &mut Context<Self>) -> Entity<TextareaState> {
         let operator = self.nav.page == Page::Operator;
         let lead = !operator && self.nav.agent.is_none();
         let placeholder = match (operator, lead) {
@@ -170,6 +244,7 @@ impl Shell {
                 AgentRole::Reviewer => "Message this reviewer",
                 AgentRole::Asker => "Message this asker",
                 AgentRole::Researcher => "Message this researcher",
+                _ if agent.phase() == AgentPhase::Planning => "Message this planner",
                 _ => "Message this builder",
             },
         };
@@ -189,6 +264,9 @@ impl Shell {
         let run = if lead { self.render_run_chips(Some(agent.run_id.clone()), "", cx) } else { Vec::new() };
         let attachable = attachments_refused(&agent.kind).is_none();
         let send = input.clone();
+        // With something written it is Send, which waits for the turn or goes ahead of it.
+        let stop = can_stop(&agent) && input.read(cx).value().trim().is_empty() && !self.has_files(&agent.id);
+        let key = self.key_of("app.chat_keys.interrupt");
         let files = FileBox { key: agent.id.clone(), agent: Some(agent.id.clone()), kind: agent.kind.clone() };
         let mic = self.render_mic(&agent.id, &agent.id, &input, cx);
         // The chips wrap in a narrow box (the split view); the tools stay at the right.
@@ -203,18 +281,28 @@ impl Shell {
                 let button = tool("attach", IconName::Paperclip, "Attach a file", cx);
                 el.child(self.attach_button(files.clone(), button, cx))
             })
-            .child(
+            .child(if stop {
+                let id = agent.id.clone();
+                parts::plain("stop", 10., Some(rail.soft), cx)
+                    .accessibility_label("Stop")
+                    .tip(if key.is_empty() { "Stop its turn".to_owned() } else { format!("Stop its turn ({key})") })
+                    .size(px(34.))
+                    .disabled(self.stopping.contains(&agent.id))
+                    .on_click(cx.listener(move |this, _, _, cx| this.stop_turn(id.clone(), cx)))
+                    .child(div().size(px(12.)).rounded(px(3.)).bg(rail.fg))
+            } else {
                 parts::plain("send", 10., Some(rail.accent), cx)
                     .accessibility_label("Send")
                     .tip("Send (Enter)")
                     .size(px(34.))
                     .on_click(cx.listener(move |this, _, window, cx| this.send_draft(&send, false, window, cx)))
-                    .child(parts::icon(IconName::ArrowUp, 18.).text_color(rail.bg)),
-            );
+                    .child(parts::icon(IconName::ArrowUp, 18.).text_color(rail.bg))
+            });
         let row = h_flex().w_full().flex_wrap().items_center().gap(px(2.)).child(model).children(effort).children(run).child(tools);
         let text = self.file_field(files, &input, 15., cx);
         let boxed = self.with_composer_keys(Some(&agent.id), &input, frame(cx), [text, row.into_any_element()], window, cx);
         let failed = self.render_failed(&agent.id, cx);
-        h_flex().flex_none().w_full().justify_center().px(px(28.)).pb(px(16.)).pt(px(6.)).child(v_flex().w_full().max_w(px(COLUMN)).child(boxed).children(failed)).into_any_element()
+        let stopped = self.render_stopped(&agent, cx);
+        h_flex().flex_none().w_full().justify_center().px(px(28.)).pb(px(16.)).pt(px(6.)).child(v_flex().w_full().max_w(px(COLUMN)).child(boxed).children(stopped).children(failed)).into_any_element()
     }
 }

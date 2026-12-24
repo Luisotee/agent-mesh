@@ -57,11 +57,15 @@ import dev.agentmesh.android.derive.LeadItem
 import dev.agentmesh.android.derive.ProjectTab
 import dev.agentmesh.android.derive.agents
 import dev.agentmesh.android.derive.effortLabel
+import dev.agentmesh.android.derive.Act
+import dev.agentmesh.android.derive.ActKind
+import dev.agentmesh.android.derive.actOf
 import dev.agentmesh.android.derive.isWorking
-import dev.agentmesh.android.derive.modelLabel
+import dev.agentmesh.android.derive.stepOf
+import dev.agentmesh.android.derive.leadWords
+import dev.agentmesh.android.derive.modelName
 import dev.agentmesh.android.derive.shortName
 import dev.agentmesh.android.derive.shortWhen
-import dev.agentmesh.android.derive.statusSentence
 import dev.agentmesh.android.notify.Tab
 import dev.agentmesh.android.theme.Tone
 import dev.agentmesh.android.ui.AgentAction
@@ -69,11 +73,9 @@ import dev.agentmesh.android.ui.AgentAvatar
 import dev.agentmesh.android.ui.Lucide
 import dev.agentmesh.android.ui.NeedCount
 import dev.agentmesh.android.ui.VendorIcon
-import dev.agentmesh.android.ui.badgeOf
 import dev.agentmesh.android.ui.copyToClipboard
 import dev.agentmesh.android.ui.leadIconOf
 import dev.agentmesh.android.ui.rail
-import dev.agentmesh.android.ui.roleIcon
 import dev.agentmesh.android.ui.toneOf
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentState
@@ -82,7 +84,7 @@ import dev.agentmesh.gen.agentmesh.v1.RunStatus
 /** Asks the root to confirm an action on the host it is given. */
 val LocalAsk = compositionLocalOf<(String, AgentAction) -> Unit> { { _, _ -> } }
 
-/** Every project's tab by `projectKey`: what a super project's lead and agents are coloured by. */
+/** Every project's tab by `projectKey`: what an agent is coloured by, and named by where that is not the page's own project. */
 val LocalProjects = compositionLocalOf<Map<String, ProjectTab>> { emptyMap() }
 
 /** The agent on screen, `host to agent`: its row is marked on a wide window. */
@@ -91,30 +93,35 @@ val LocalOpenAgent = compositionLocalOf<Pair<String, String>?> { null }
 /** "Opus 5.6 medium": what an agent runs on, for a row beside its vendor's mark. */
 fun modelWords(a: Agent): String {
     val model = a.model.ifEmpty { a.observedModel }
-    return listOf(if (model.isEmpty()) "${a.kind} default" else modelLabel(model), effortLabel(a.effort.ifEmpty { a.observedEffort }).lowercase()).filter { it.isNotEmpty() }.joinToString(" ")
+    val effort = a.effort.ifEmpty { a.observedEffort }
+    return listOf(modelName(a.kind, model, effort), effortLabel(effort).lowercase()).filter { it.isNotEmpty() }.joinToString(" ")
 }
 
 @Composable
 fun ModelMark(a: Agent, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        VendorIcon(a.kind, a.model, size = 12.dp)
+        VendorIcon(a.kind, a.model.ifEmpty { a.observedModel }, size = 12.dp)
         Text(modelWords(a), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 private val ROW = RoundedCornerShape(22.dp)
 
+/** The project an agent works in, which may be another than its lead's; null for a super project's own lead. */
+@Composable
+fun projectOf(hostId: String, a: Agent): ProjectTab? = LocalProjects.current[projectKey(hostId, a.repo)]
+
 @Composable
 private fun rowColors(ground: Color = Color.Transparent) = ListItemDefaults.colors(containerColor = ground)
 
 @Composable
-fun LeadAvatar(l: LeadItem, tone: Tone, modifier: Modifier = Modifier) {
+fun LeadAvatar(l: LeadItem, tone: Tone, modifier: Modifier = Modifier, waits: Map<String, dev.agentmesh.gen.agentmesh.v1.AgentWait> = emptyMap()) {
     val a = l.row.leader
     val projects = LocalProjects.current
     val parts = if (l.across.isEmpty()) emptyList() else l.agents.mapNotNull { projects[projectKey(l.row.hostId, it.agent.repo)]?.colour }.distinct().map { toneOf(it).color }
     AgentAvatar(
-        leadIconOf(l.row.run.id), tone, lead = true, modifier, size = 50.dp, working = isWorking(a) || l.busy > 0,
-        badge = if (a == null) dev.agentmesh.android.ui.Badge.Done else badgeOf(a, asks = false, busy = l.busy > 0), parts = parts,
+        // What it asks is the number beside its title.
+        (if (a == null) Act.Done else actOf(a, waits[a.id], asks = false, busy = l.busy > 0)).let { if (it == Act.Need && l.asks > 0) Act.Team else it }, tone, modifier, size = 50.dp, lead = leadIconOf(l.row.run.id), parts = parts,
     )
 }
 
@@ -173,7 +180,7 @@ private fun busyWords(l: LeadItem): String {
     return when {
         l.busy > 0 -> "${l.busy} ${if (l.busy == 1) "agent" else "agents"} at work"
         waiting > 0 -> "$waiting ${if (waiting == 1) "agent" else "agents"} waiting"
-        l.row.ledBy != null -> "Led by ${l.row.ledBy.name}"
+        l.row.ledBy != null -> "Led by ${shortName(l.row.ledBy)}"
         l.row.withoutLead -> "No lead"
         else -> ""
     }
@@ -191,13 +198,13 @@ fun LeadCard(l: LeadItem, tone: Tone, canAct: Boolean, a: HomeActions, waits: Ma
             modifier = Modifier.fillMaxWidth().testTag("lead-card"), shapes = ListItemDefaults.shapes(shape = ROW),
             colors = rowColors(if (open || l.agents.isNotEmpty() || l.done.isNotEmpty() && isWorking(lead)) r.sunk else Color.Transparent),
             contentPadding = PaddingValues(start = 16.dp, top = 14.dp, end = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically,
-            leadingContent = { LeadAvatar(l, tone) },
+            leadingContent = { LeadAvatar(l, lead?.let { projectOf(l.row.hostId, it) }?.let { toneOf(it.colour) } ?: tone, waits = waits) },
             trailingContent = if (l.asks > l.agents.count { it.asks } || l.fresh) ({ if (l.asks > 0) NeedCount(l.asks) else Box(Modifier.size(11.dp).background(r.drawn, CircleShape).semantics { contentDescription = "New" }) }) else null,
             supportingContent = {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     val own = l.line.asks && l.line.who == "Lead"
                     Text(
-                        if (own) l.line.text else l.row.ledBy?.let { "Led by ${it.name}" } ?: if (l.row.withoutLead) "No lead" else lead?.let { statusSentence(it, waits[it.id], l.busy) } ?: "No agent yet",
+                        if (own) l.line.text else l.row.ledBy?.let { "Led by ${shortName(it)}" } ?: if (l.row.withoutLead) "No lead" else lead?.let { leadWords(it, waits[it.id], l.busy) } ?: "No agent yet",
                         style = MaterialTheme.typography.bodyMedium, color = if (own) r.needText else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                     if (lead != null) ModelMark(lead)
@@ -213,7 +220,7 @@ private fun Modifier.branch(tone: Tone, last: Boolean, depth: Int = 0): Modifier
     val color = tone.color.copy(alpha = 0.55f).compositeOver(tone.tint)
     return drawBehind {
         val w = 2.dp.toPx()
-        val x = 42.dp.toPx()
+        val x = TRUNK.toPx()
         val turn = 12.dp.toPx()
         val mid = size.height / 2
         if (!last) drawLine(color, Offset(x, 0f), Offset(x, size.height), w)
@@ -221,7 +228,7 @@ private fun Modifier.branch(tone: Tone, last: Boolean, depth: Int = 0): Modifier
             moveTo(x, 0f)
             lineTo(x, mid - turn)
             arcTo(Rect(Offset(x, mid - 2 * turn), Size(2 * turn, 2 * turn)), 180f, -90f, false)
-            lineTo(x + (21 + 24 * depth).dp.toPx(), mid)
+            lineTo(x + (ARM + DEEPER * depth).toPx(), mid)
         }
         drawPath(path, color, style = Stroke(w, cap = StrokeCap.Round))
     }
@@ -229,11 +236,11 @@ private fun Modifier.branch(tone: Tone, last: Boolean, depth: Int = 0): Modifier
 
 /** An agent under its lead. */
 @Composable
-fun AgentTreeRow(hostId: String, item: AgentItem, tone: Tone, last: Boolean, canAct: Boolean, a: HomeActions, tree: Boolean = true, /** Says which project it works in: the lead is a super project's. */ inProject: Boolean = false) {
+fun AgentTreeRow(hostId: String, item: AgentItem, tone: Tone, last: Boolean, canAct: Boolean, a: HomeActions, tree: Boolean = true, /** The project it is listed under: a row says its own when it is another. */ here: String = "") {
     val agent = item.agent
     val r = rail
     val open = LocalOpenAgent.current == hostId to agent.id
-    val project = if (inProject) LocalProjects.current[projectKey(hostId, agent.repo)] else null
+    val project = projectOf(hostId, agent)
     val own = project?.let { toneOf(it.colour) } ?: tone
     Box(if (tree) Modifier.branch(tone, last, item.depth.coerceAtMost(3)) else Modifier) {
         WithMenu({ d -> AgentMenu(hostId, agent, canAct, a, d) }) { openMenu ->
@@ -242,12 +249,13 @@ fun AgentTreeRow(hostId: String, item: AgentItem, tone: Tone, last: Boolean, can
                 modifier = Modifier.padding(start = ((if (tree) 64 else 0) + 24 * item.depth.coerceAtMost(3)).dp).fillMaxWidth().testTag("agent-row"),
                 shapes = ListItemDefaults.shapes(shape = ROW), colors = rowColors(if (open) r.sunk else Color.Transparent),
                 contentPadding = PaddingValues(start = if (tree) 10.dp else 16.dp, top = 9.dp, end = 10.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically,
-                leadingContent = { AgentAvatar(roleIcon(agent), own, lead = false, size = 40.dp, working = item.working, badge = badgeOf(agent, item.asks, busy = false)) },
+                leadingContent = { AgentAvatar(item.act, own, size = 40.dp, step = stepOf(agent)) },
                 supportingContent = {
                     // Large text puts the model on a line of its own.
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                        if (project != null) Text(project.name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = own.color, maxLines = 1)
-                        Text(item.words, style = MaterialTheme.typography.bodySmall, color = if (item.asks) r.needText else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (project != null && agent.repo != here) Text(project.name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = own.color, maxLines = 1)
+                        val works = item.act.kind == ActKind.Work
+                        Text(item.words, style = MaterialTheme.typography.bodySmall, fontWeight = if (works || item.asks) FontWeight.SemiBold else null, color = if (item.asks) r.needText else if (works) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         ModelMark(agent)
                     }
                 },
@@ -306,7 +314,7 @@ fun LeadMenu(l: LeadItem, canAct: Boolean, a: HomeActions, dismiss: () -> Unit) 
         MenuItem("Add an agent", Lucide.Plus, enabled = open, tag = "menu-add-agent") { dismiss(); a.addAgent(r.hostId, r.run.id) }
         MenuItem("Rename…", Lucide.Pencil, tag = "menu-rename-run") { act(AgentAction.RenameRun(r.run.id, r.run.title.ifEmpty { r.title })) }
         if (open && !r.run.setup && lead != null) {
-            if (r.ledBy != null) MenuItem("Give back to ${r.lead?.name ?: "its own lead"}…", Lucide.Users, tag = "menu-give-back") { act(AgentAction.GiveBack(r.run.id, r.title, r.lead?.name ?: "Its own lead")) }
+            if (r.ledBy != null) MenuItem("Give back to ${r.lead?.let(::shortName) ?: "its own lead"}…", Lucide.Users, tag = "menu-give-back") { act(AgentAction.GiveBack(r.run.id, r.title, r.lead?.let(::shortName) ?: "Its own lead")) }
             MenuItem("Hand over to…", Lucide.Users, tag = "menu-hand-over") { act(AgentAction.HandOver(r.run.id, r.title)) }
         }
         MenuItem("Stop the run…", Lucide.CircleStop, enabled = open, tag = "menu-stop-run") { act(AgentAction.StopRun(r.run.id, r.title)) }
@@ -326,9 +334,9 @@ fun AgentMenu(hostId: String, agent: Agent, canAct: Boolean, a: HomeActions, dis
     if (canAct) {
         MenuItem("Terminal", Lucide.SquareTerminal, enabled = live && agent.terminalId.isNotEmpty(), tag = "menu-terminal") { dismiss(); a.openAgent(hostId, agent.id, Tab.Terminal) }
         if (live) {
-            if (agent.adoptedPid == 0) MenuItem("Shut down…", Lucide.Square, tag = "menu-stop-agent") { act(AgentAction.StopAgent(agent.id, agent.name)) }
-            MenuItem("Retire…", Lucide.Moon, tag = "menu-retire-agent") { act(AgentAction.RetireAgent(agent.id, agent.name)) }
-        } else MenuItem("Resume…", Lucide.Play, tag = "menu-resume-agent") { act(AgentAction.ResumeAgent(agent.id, agent.name)) }
+            if (agent.adoptedPid == 0) MenuItem("Shut down…", Lucide.Square, tag = "menu-stop-agent") { act(AgentAction.StopAgent(agent.id, shortName(agent))) }
+            MenuItem("Retire…", Lucide.Moon, tag = "menu-retire-agent") { act(AgentAction.RetireAgent(agent.id, shortName(agent))) }
+        } else MenuItem("Resume…", Lucide.Play, tag = "menu-resume-agent") { act(AgentAction.ResumeAgent(agent.id, shortName(agent))) }
     }
     if (agent.worktree.isNotEmpty()) MenuItem("Copy the worktree path", Lucide.Copy, tag = "menu-copy-worktree") { dismiss(); copyToClipboard(context, agent.worktree, "path") }
 }

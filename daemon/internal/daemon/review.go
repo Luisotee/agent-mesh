@@ -373,6 +373,16 @@ func (d *Daemon) kindAvailableJob(r store.Reader, kind, tier, top, freeOff, job,
 	return true, ""
 }
 
+// kindAvailableModel is kindAvailableJob for a pick whose model is known (a ranked candidate, no tier): a model free on
+// its plan, a local one included, is outside its CLI's account-wide hold (modelHoldFor), so that hold never passes it
+// over. The pick's own test of the model on each account decides (modelsWithQuota, oneShotQuota).
+func (d *Daemon) kindAvailableModel(r store.Reader, kind, model, top, freeOff, job string) (bool, string) {
+	if d.planFree(kind, model) {
+		return d.installed(kind), ""
+	}
+	return d.kindAvailableJob(r, kind, "", top, freeOff, job, "")
+}
+
 // warmReviewUsage reads the usage of every signed-in account of every installed CLI (each reading is cached for its
 // TTL), so a review pick's reserve test (usableAccount) judges a meter as fresh as a launch would, not one an earlier
 // launch left behind.
@@ -632,6 +642,8 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 	available := func(k string) (bool, string) {
 		return d.kindAvailableJob(r, k, tier, top, off, revJob, ln.run)
 	}
+	// asked: the entries are the caller's own list (`--reviewers kind:model`), not a slot's of the settings.
+	asked := mode != "auto" && mode != "" && mode != "all"
 	// entry resolves a named entry of a slot or a list: `@profile` through the route it names, `kind:model` as
 	// named, a kind to its pick.
 	entry := func(e string) (reviewerPick, bool, string) {
@@ -641,7 +653,7 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 			return p, why == "", why
 		}
 		if model != "" {
-			p, why := d.pinnedPick(r, k, model, top, off, ln.run, ln.pace == routing.PacePatient)
+			p, why := d.pinnedPick(r, k, model, top, off, ln.run, ln.pace == routing.PacePatient, asked)
 			return p, why == "", why
 		}
 		p, ok := d.resolvePickBand(r, k, tier, top, off, revJob, taken, author, ln)
@@ -696,9 +708,32 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 					return
 				}
 				if pw := d.patientPickWait(r, ln, k, model); pw.ok() && !taken[modelFamily(k, model)] {
+					// Only a model that reaches the round's level is waited for: past it the job goes paid, never lower. A
+					// slot the user pinned keeps its entries, whatever their rating.
+					if l, rated := d.reviewRating(r, k, model); computed && rated && l < levelOfTier(tier) {
+						held = append(held, fmt.Sprintf("%s %s, and is rated %s for review, below %s: not waited for",
+							routePickName(k, model), pw.patient, l, levelOfTier(tier)))
+						return
+					}
 					pp := newPick(k, model, true)
 					pp.note = "patient pace: " + routePickName(k, model) + " " + pw.patient + "; the round waits for it rather than take a paid reviewer"
 					patientPick = &pp
+				}
+			}
+			// limitPick is the slot's entry back first from a usage limit: with nothing else to start, the round waits for
+			// it, on any pace, instead of being refused.
+			var limitPick *reviewerPick
+			limitedOn := func(k, model string) {
+				now := d.now()
+				until := d.modelHeldOnAll(r, k, model, now)
+				if maxWait := d.secondsLeaf(r, "pace.patient.max_wait"); until.IsZero() || until.Sub(now) > maxWait || taken[modelFamily(k, model)] {
+					return
+				}
+				// The hold's own end orders them; the round looks again sooner.
+				if limitPick == nil || until.Before(limitPick.wait.releaseAt) {
+					lp := newPick(k, model, true)
+					lp.wait = peakChoice{kind: k, model: model, releaseAt: until, patient: "is held until " + holdWhen(until, now), limit: true}
+					limitPick = &lp
 				}
 			}
 			// First non-author entry passed over while an author-family pick stays deferred
@@ -749,15 +784,17 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 				}
 				if !ok && model != "" && !prof {
 					patientWaitOn(k, model)
+					limitedOn(k, model)
 					d.nextOnSameCLI(r, chain, ci, k, model, levelOfTier(tier))
 				}
 				if ok && !prof && d.patientPickWait(r, ln, p.Kind, p.Model).ok() {
 					patientWaitOn(p.Kind, p.Model) // a bare kind resolved to a model it waits for
 					continue
 				}
-				// Patient pace: a paid pick never takes the slot from a free or local one waited for above it.
+				// Patient pace: a paid pick never takes the slot from a free or local one waited for above it. The walk
+				// goes on past it: a free or local entry further down that starts now takes the slot before the wait.
 				if ok && patientPick != nil && !d.costFreeRoute(r, p.Kind, p.Model) {
-					break
+					continue
 				}
 				// Patient pace is cost-first: a deferred free (or local) pick of the author's own family beats a paid
 				// pick of another family, however strong — the slot takes the deferred free pick below rather than go
@@ -888,6 +925,12 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 						}
 						break
 					}
+				}
+			}
+			if !picked && limitPick != nil {
+				limitPick.wait.releaseAt = soonerOf(limitPick.wait.releaseAt, d.now().Add(patientRoundPoll))
+				if picked = add(*limitPick); picked {
+					notes = append(notes, fmt.Sprintf("slot %d: %s", i+1, d.peakWhy(limitPick.wait)))
 				}
 			}
 			if !picked {

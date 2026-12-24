@@ -13,7 +13,8 @@ use tokio::time::{Instant, sleep_until};
 
 use crate::error::{Error, Result};
 use crate::host::{Host, WeakHost};
-use crate::proto::{Message, PromptAgentRequest, ReadTranscriptRequest, ReadTranscriptResponse, TranscriptEntry, TranscriptKind};
+use crate::lists::has_stopped;
+use crate::proto::{Message, PromptAgentRequest, ReadTranscriptRequest, ReadTranscriptResponse, ResumeAgentRequest, TranscriptEntry, TranscriptKind};
 use crate::rpc::{Call, uuid};
 use crate::state::{Connection, HostState, Load, MessageKey, millis};
 use crate::store::Store;
@@ -23,6 +24,8 @@ use crate::words::capitalized;
 const POLL: Duration = Duration::from_secs(2);
 /// How long after an event it reads on: a burst of events is one reading.
 const SETTLE: Duration = Duration::from_millis(300);
+/// How often the queue is listed while something waits in it: no event says that what it waits for has changed.
+const QUEUE: Duration = Duration::from_secs(3);
 /// The entries held while the reader follows the end: past the first, the oldest go until the second is left.
 const HELD_MAX: usize = 600;
 const HELD_KEEP: usize = 400;
@@ -246,6 +249,7 @@ impl Host {
             earlier: false,
             due: None,
             last_read: Instant::now(),
+            queue_read: Instant::now(),
             again: VecDeque::new(),
             sending: Vec::new(),
             shown_message: None,
@@ -308,7 +312,16 @@ impl Chat {
             static SENT: AtomicU64 = AtomicU64::new(0);
             let id = SENT.fetch_add(1, Ordering::Relaxed);
             let _ = commands.send(Command::Sending(Sending { id, text: text.clone() }));
-            let answer = prompt(&host, &agent, &text, now).await;
+            // A message to one that has stopped brings it back first.
+            let stopped = host.state().agents.get(&agent).is_some_and(|a| has_stopped(a));
+            let answer = match stopped {
+                true => host.api().resume_agent(ResumeAgentRequest { agent: agent.clone(), ..Default::default() }).await.map(drop),
+                false => Ok(()),
+            };
+            let answer = match answer {
+                Ok(()) => prompt(&host, &agent, &text, now).await,
+                Err(e) => Err(e),
+            };
             let _ = commands.send(if matches!(answer, Ok(false)) { Command::Typed } else { Command::NotSending(id) });
             answer.map(drop)
         })
@@ -459,6 +472,7 @@ struct Reader {
     /// Read on then.
     due: Option<Instant>,
     last_read: Instant,
+    queue_read: Instant,
     /// Read on then too: a sent prompt's turn shows within a second or so.
     again: VecDeque<Instant>,
     sending: Vec<(Sending, Instant)>,
@@ -532,6 +546,10 @@ impl Reader {
                 }
                 () = timer => {
                     let now = Instant::now();
+                    if self.has_queue(&state) && self.queue_read + QUEUE <= now {
+                        self.queue_read = now;
+                        self.host.load_prompts(&self.agent);
+                    }
                     if self.due.is_some_and(|d| d <= now) {
                         self.due = None;
                         self.wanted = true;
@@ -560,7 +578,13 @@ impl Reader {
         } else {
             None
         };
-        reading.into_iter().chain(self.sending.iter().map(|(_, at)| *at + SENDING_FOR)).min()
+        let queue = self.has_queue(state).then(|| self.queue_read + QUEUE);
+        reading.into_iter().chain(queue).chain(self.sending.iter().map(|(_, at)| *at + SENDING_FOR)).min()
+    }
+
+    /// Whether something waits in the queue of the chat in view.
+    fn has_queue(&self, state: &HostState) -> bool {
+        self.visible && state.synced && state.prompts.get(&self.agent).is_some_and(|l| !l.is_empty())
     }
 
     fn command(&mut self, command: Command) {

@@ -380,9 +380,12 @@ func (d *Daemon) InterruptAgent(ctx context.Context, req *connect.Request[v1.Int
 		return nil, precondition("%s has no running process to interrupt", a.Name)
 	}
 	out := &v1.InterruptAgentResponse{}
-	atWork := a.State == v1.AgentState_AGENT_STATE_WORKING || a.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT
+	// Silent for long (UNKNOWN) is not stopped: its state is not known and it may still work, so it gets the key too,
+	// and the answer is what was seen after it.
+	atWork := a.State == v1.AgentState_AGENT_STATE_WORKING || a.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT ||
+		a.State == v1.AgentState_AGENT_STATE_UNKNOWN
 	switch {
-	case byReopen && (atWork || a.State == v1.AgentState_AGENT_STATE_UNKNOWN): // silent for long: it may still work
+	case byReopen && atWork:
 		if out.EndedCommands, err = d.interruptByReopen(ctx, a); err != nil {
 			return nil, err
 		}
@@ -471,7 +474,7 @@ func (d *Daemon) interruptByReopen(ctx context.Context, a *v1.Agent) ([]string, 
 	case cur.PendingReopen.GetId() == asked:
 		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("%s was not stopped yet: its reopen still waits, and runs when its turn ends", a.Name))
 	}
-	d.perms.endFor(a.Id, "", "", "") // a permission prompt of the process that went is over
+	d.endedPermissions(d.perms.endFor(a.Id, "", "", "")) // a permission prompt of the process that went is over, and the apps are told
 	return ended, nil
 }
 
@@ -539,7 +542,7 @@ func (d *Daemon) settleDismissedPrompts(ctx context.Context) {
 	if d.rt == nil || d.rt.term == nil {
 		return
 	}
-	agents, err := d.store.Read(ctx).ListAgents("")
+	agents, err := d.store.Read(ctx).OpenAgentsWithTerminals()
 	if err != nil {
 		return
 	}
@@ -592,7 +595,7 @@ func (d *Daemon) recordDismissedPrompt(ctx context.Context, want *v1.Agent) (boo
 		return false, err
 	}
 	if done {
-		d.perms.endFor(want.Id, "", "", "")
+		d.endedPermissions(d.perms.endFor(want.Id, "", "", "")) // after the write: the apps drop the question
 	}
 	return done, nil
 }
@@ -647,7 +650,7 @@ func (d *Daemon) recordInterrupted(ctx context.Context, agentID string) error {
 			Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{}}}})
 	})
 	if err == nil {
-		d.perms.endFor(agentID, "", "", "") // a permission prompt the Esc dismissed is over, as a Stop hook would say
+		d.endedPermissions(d.perms.endFor(agentID, "", "", "")) // a permission prompt the Esc dismissed is over, as a Stop hook would say
 	}
 	return err
 }

@@ -160,15 +160,21 @@ impl Shell {
         let now = plan.as_ref().and_then(|p| p.now.clone()).unwrap_or_default();
         let said: SharedString = format!("{word} {now}").trim().to_owned().into();
         let bold = HighlightStyle { font_weight: Some(FontWeight::BOLD), ..Default::default() };
-        let head =
-            h_flex()
-                .items_center()
-                .gap(px(13.))
-                .child(self.disc(agent, 40., tone, cx).0.badge(status.badge).says(status.words))
-                .child(v_flex().flex_1().min_w_0().gap(px(2.)).child(div().truncate().text_size(px(15.)).font_weight(FontWeight::BOLD).child(name.clone())).child(
-                    h_flex().gap(px(5.)).items_center().child(parts::vendor_mark(mark, 12.)).child(div().flex_1().min_w_0().truncate().text_size(px(12.5)).text_color(rail.muted).child(runs_on)),
-                ))
-                .children(context.as_ref().map(|c| parts::context(SharedString::from(format!("context-{}", agent.id)), c, cx)));
+        let head = h_flex()
+            .items_center()
+            .gap(px(13.))
+            .child(self.disc(agent, 40., tone, cx).0.badge(status.badge))
+            .child(
+                v_flex().flex_1().min_w_0().gap(px(2.)).child(div().truncate().text_size(px(15.)).font_weight(FontWeight::BOLD).child(name.clone())).child(
+                    h_flex()
+                        .gap(px(5.))
+                        .items_center()
+                        .children(self.repo_of(agent).map(|r| super::repo_name(r).mr(px(3.))))
+                        .child(parts::vendor_mark(mark, 12.))
+                        .child(div().flex_1().min_w_0().truncate().text_size(px(12.5)).text_color(rail.muted).child(runs_on)),
+                ),
+            )
+            .children(context.as_ref().map(|c| parts::context(SharedString::from(format!("context-{}", agent.id)), c, cx)));
         let bar = plan.as_ref().map(|p| {
             #[allow(clippy::cast_precision_loss)]
             let segments = if p.total > SEGMENTS {

@@ -3,11 +3,12 @@
 
 use agent_mesh_client::is_web_link;
 use agent_mesh_client::pipeline::{self, STEPS, Task as Job};
-use agent_mesh_client::proto::{OverviewPr, RunOverview};
+use agent_mesh_client::proto::{BacklogItem, OverviewPr, RunOverview};
 use agent_mesh_client::usage::{PlanUse, tokens};
+use agent_mesh_client::words::repo_name;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::ContextMenuExt as _;
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -15,7 +16,7 @@ use crate::entries::link_items;
 use crate::limits::mark;
 use crate::pages::kit;
 use crate::parts::{self, Tip as _};
-use crate::shell::Shell;
+use crate::shell::{OtherRepo, Shell};
 use crate::theme::Rail;
 
 /// How many of a folded list show at first, and how many more each step brings.
@@ -71,6 +72,8 @@ impl Shell {
             .child(self.render_tasks(o, cx))
             .child(line())
             .child(self.render_pulls(o, cx))
+            .children((!page.backlog.is_empty() || page.backlog_error.is_some()).then(line))
+            .children(self.render_backlog(&page.backlog, page.backlog_error.as_deref(), cx))
             .child(line())
             .child(self.render_used(page.plans.as_deref().map(Vec::as_slice), page.plans_error.as_deref(), cx))
             .into_any_element()
@@ -130,6 +133,11 @@ impl Shell {
         }))
     }
 
+    /// The repo of an agent the overview names, when it is not the lead's.
+    fn repo_named(&self, agent: &str) -> Option<OtherRepo> {
+        self.repo_of(self.state().agents.get(agent)?)
+    }
+
     fn render_tasks(&self, o: &RunOverview, cx: &mut Context<Self>) -> AnyElement {
         let repo = self.open_lead().and_then(|l| l.agent.as_ref()).map(|a| a.repo.clone()).unwrap_or_default();
         let (over, open): (Vec<Job>, Vec<Job>) = pipeline::tasks(o, self.state(), &repo).into_iter().partition(|t| t.over);
@@ -147,7 +155,7 @@ impl Shell {
                     let pr = if t.pr > 0 { format!("#{}", t.pr) } else { String::new() };
                     // One that did not end well says so.
                     let at = if matches!(t.word.as_str(), "Failed" | "Stopped" | "At a limit") { [pr, t.word.clone()].join(" ").trim_start().to_owned() } else { pr };
-                    old_row(format!("task-{}", t.agent_id), &t.title, at, cx)
+                    old_row(format!("task-{}", t.agent_id), &t.title, self.repo_named(&t.agent_id), at, cx)
                 },
                 cx,
             );
@@ -194,6 +202,7 @@ impl Shell {
                         h_flex()
                             .gap(px(9.))
                             .child(div().flex_1().min_w_0().truncate().text_size(px(14.5)).font_weight(FontWeight(650.)).child(t.title.clone()))
+                            .children(self.repo_named(&t.agent_id).map(super::repo_name))
                             .child(div().flex_none().text_size(px(13.)).font_weight(FontWeight(650.)).text_color(hot.unwrap_or(rail.fg)).child(t.word.clone())),
                     )
                     .children(road)
@@ -225,7 +234,7 @@ impl Shell {
                 |p, cx| {
                     let pr = p.pull_request.clone().unwrap_or_default();
                     let title = if p.about.is_empty() { p.agent_name.clone() } else { p.about.clone() };
-                    with_link(format!("done-pr-{}", pr.url), &pr.url, old_row(format!("pr-{}", pr.url), &title, format!("#{}", pr.number), cx))
+                    with_link(format!("done-pr-{}", pr.url), &pr.url, old_row(format!("pr-{}", pr.url), &title, self.repo_named(&pr.agent_id), format!("#{}", pr.number), cx))
                 },
                 cx,
             );
@@ -236,9 +245,58 @@ impl Shell {
             .gap(px(12.))
             .child(section("Pull requests", note, cx))
             .when(open.is_empty(), |el| el.child(super::nothing(if over.is_empty() { "None yet" } else { "None open" }, cx)))
-            .children(open.iter().map(|p| pr_row(p, cx)))
+            .children(open.iter().map(|p| pr_row(p, p.pull_request.as_ref().and_then(|pr| self.repo_named(&pr.agent_id)), cx)))
             .children(done)
             .into_any_element()
+    }
+
+    /// What the lead keeps for later: each piece can be asked for now, which the lead is told, or dropped.
+    fn render_backlog(&self, items: &[BacklogItem], error: Option<&str>, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if items.is_empty() && error.is_none() {
+            return None;
+        }
+        let rail = Rail::of(cx);
+        let small = |id: String, words: &'static str, cx: &mut Context<Self>| {
+            parts::plain(SharedString::from(id), 8., None, cx)
+                .accessibility_label(words)
+                .h(px(26.))
+                .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).text_color(rail.muted).child(words))
+        };
+        let rows: Vec<AnyElement> = items
+            .iter()
+            .map(|i| {
+                let (start, drop) = (i.id.clone(), i.id.clone());
+                let place = if i.area.is_empty() { repo_name(&i.repo).to_owned() } else { format!("{}, {}", repo_name(&i.repo), i.area) };
+                let place = [place.as_str(), &i.why].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(": ");
+                let asked = i.requested_at.is_some();
+                let start = small(format!("start-{}", i.id), if asked { "Asked to start" } else { "Start now" }, cx).disabled(asked).on_click(cx.listener(move |this, _, window, cx| {
+                    let Some(slot) = this.slot() else { return };
+                    this.run_call(slot.host.start_backlog(&start), window, cx);
+                }));
+                let drop = small(format!("drop-{}", i.id), "Remove", cx).on_click(cx.listener(move |this, _, window, cx| {
+                    let Some(host) = this.slot().map(|s| s.host.clone()) else { return };
+                    let id = drop.clone();
+                    kit::confirm("Remove held work?".into(), "The lead won\u{2019}t start it, and it can\u{2019}t be brought back.", "Remove", window, cx, move |window, cx| {
+                        kit::go(host.drop_backlog(&id), window, cx, |(), _, _| {});
+                    });
+                }));
+                v_flex()
+                    .child(div().w_full().text_size(px(14.)).line_clamp(3).child(i.body.clone()))
+                    .child(div().w_full().text_size(px(12.5)).text_color(rail.muted).child(place))
+                    .child(h_flex().gap(px(14.)).child(start).child(drop))
+                    .into_any_element()
+            })
+            .collect();
+        let note = if items.is_empty() { String::new() } else { items.len().to_string() };
+        Some(
+            v_flex()
+                .flex_none()
+                .gap(px(12.))
+                .child(section("Held for later", note, cx))
+                .children(error.map(|e| div().text_size(px(13.)).text_color(rail.needtx).child(format!("The held work couldn't be read: {e}"))))
+                .children(rows)
+                .into_any_element(),
+        )
     }
 
     fn render_used(&self, plans: Option<&[PlanUse]>, error: Option<&str>, cx: &mut Context<Self>) -> AnyElement {
@@ -313,7 +371,7 @@ impl Shell {
 }
 
 /// A line of a folded list.
-fn old_row(id: String, title: &str, at: String, cx: &App) -> AnyElement {
+fn old_row(id: String, title: &str, repo: Option<OtherRepo>, at: String, cx: &App) -> AnyElement {
     let rail = Rail::of(cx);
     h_flex()
         .id(SharedString::from(id))
@@ -322,6 +380,7 @@ fn old_row(id: String, title: &str, at: String, cx: &App) -> AnyElement {
         .gap(px(8.))
         .items_center()
         .child(div().flex_1().min_w_0().truncate().text_size(px(13.)).child(title.to_owned()))
+        .children(repo.map(super::repo_name))
         .child(div().flex_none().text_size(px(12.5)).text_color(rail.muted).child(at))
         .into_any_element()
 }
@@ -342,7 +401,7 @@ fn with_link(id: String, url: &str, row: AnyElement) -> AnyElement {
         .into_any_element()
 }
 
-fn pr_row(p: &OverviewPr, cx: &App) -> AnyElement {
+fn pr_row(p: &OverviewPr, repo: Option<OtherRepo>, cx: &App) -> AnyElement {
     let rail = Rail::of(cx);
     let pr = p.pull_request.clone().unwrap_or_default();
     let (word, color) = match (pr.draft, pr.checks.as_str()) {
@@ -360,7 +419,7 @@ fn pr_row(p: &OverviewPr, cx: &App) -> AnyElement {
             .flex_1()
             .min_w_0()
             .child(div().truncate().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).child(title.clone()))
-            .child(div().text_size(px(12.5)).text_color(rail.muted).child(line.clone())),
+            .child(h_flex().w_full().gap(px(6.)).children(repo.map(super::repo_name)).child(div().flex_1().min_w_0().truncate().text_size(px(12.5)).text_color(rail.muted).child(line.clone()))),
     );
     if !is_web_link(&pr.url) {
         return row.into_any_element();

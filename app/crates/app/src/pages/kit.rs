@@ -197,11 +197,11 @@ pub fn go<T: 'static>(call: impl Future<Output = Answer<T>> + 'static, window: &
 }
 
 /// Asks before something that can't be taken back.
-pub fn confirm(title: String, what: &'static str, verb: &'static str, window: &mut Window, cx: &mut App, go: impl Fn(&mut Window, &mut App) + 'static) {
-    let go = Rc::new(go);
+pub fn confirm(title: String, what: impl Into<SharedString>, verb: &'static str, window: &mut Window, cx: &mut App, go: impl Fn(&mut Window, &mut App) + 'static) {
+    let (go, what) = (Rc::new(go), what.into());
     window.open_alert_dialog(cx, move |dialog, _, _| {
         let go = go.clone();
-        dialog.title(title.clone()).description(what).confirm().ok_text(verb).ok_variant(ButtonVariant::Danger).on_ok(move |_, window, cx| {
+        dialog.title(title.clone()).description(what.clone()).confirm().ok_text(verb).ok_variant(ButtonVariant::Danger).on_ok(move |_, window, cx| {
             go(window, cx);
             true
         })
@@ -255,13 +255,19 @@ pub fn heading(text: impl Into<SharedString>, count: Option<usize>, cx: &App) ->
         .min_w_0()
         .items_center()
         .gap(px(8.))
-        .child(div().text_size(px(17.)).font_weight(FontWeight(700.)).child(text.into()))
+        .child(div().min_w_0().text_size(px(17.)).font_weight(FontWeight(700.)).child(text.into()))
         .children(count.map(|n| div().text_size(px(14.)).text_color(rail.muted).child(n.to_string())))
 }
 
 /// A group of rows under its name, with what adds to it at the right.
 pub fn section(name: impl Into<SharedString>, count: Option<usize>, action: Option<AnyElement>, rows: Vec<AnyElement>, cx: &App) -> AnyElement {
-    v_flex().w_full().flex_none().gap(px(10.)).child(h_flex().w_full().min_h(px(34.)).items_center().child(heading(name, count, cx)).children(action)).child(group(rows, cx)).into_any_element()
+    v_flex()
+        .w_full()
+        .flex_none()
+        .gap(px(10.))
+        .child(h_flex().w_full().min_h(px(34.)).items_center().gap(px(10.)).child(heading(name, count, cx)).children(action.map(|a| div().flex_none().child(a))))
+        .child(group(rows, cx))
+        .into_any_element()
 }
 
 /// Rows on one surface, a hairline between them.

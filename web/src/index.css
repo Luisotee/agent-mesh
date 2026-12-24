@@ -79,6 +79,25 @@
   --animate-shimmer: shimmer 1.6s ease-in-out infinite;
   --animate-working: working 2s ease-in-out infinite;
   --animate-turn: spin 1.8s linear infinite;
+  /* What acts once as it changes: a badge or a disc pops, an icon pops and swings, the working gear turns a quarter. */
+  --animate-pop: pop 200ms var(--ease-out);
+  --animate-act: act 700ms var(--ease-out);
+  --animate-gear: gear 700ms var(--ease-out);
+  @keyframes pop {
+    from { opacity: 0; transform: scale(0.6); }
+  }
+  @keyframes act {
+    0% { opacity: 0; transform: scale(0.6); }
+    28% { opacity: 1; transform: none; }
+    49% { transform: var(--act-a, none); }
+    71% { transform: var(--act-b, none); }
+    100% { transform: none; }
+  }
+  @keyframes gear {
+    0% { opacity: 0; transform: scale(0.6); }
+    28% { opacity: 1; transform: none; }
+    100% { transform: rotate(90deg); }
+  }
   @keyframes shimmer {
     0% { background-position: 100% 0; }
     100% { background-position: -100% 0; }

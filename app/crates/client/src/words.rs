@@ -2,8 +2,8 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::lists::{Exit, Stage, exit_of, is_lead};
-use crate::proto::{Agent, AgentPullRequests, AgentRole, AgentState, AgentWait, AgentWaitKind};
+use crate::lists::{Exit, Stage, exit_of, is_alive, is_lead, is_standby_planner};
+use crate::proto::{Agent, AgentPhase, AgentPullRequests, AgentRole, AgentState, AgentWait, AgentWaitKind};
 use crate::state::HostState;
 
 /// A repo's folder name.
@@ -12,14 +12,42 @@ pub fn repo_name(repo: &str) -> &str {
     trimmed.rsplit(['/', '\\']).next().filter(|n| !n.is_empty()).unwrap_or(repo)
 }
 
-/// The first line with words in it, at most 80 characters.
+/// The first line with words in it, without the marks Markdown puts round them ("# Plan: return `id`").
+pub fn plain_line(text: &str) -> String {
+    let line = text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default();
+    // A heading's marks have a space after them; `#12` is a pull request.
+    let rest = line.trim_start_matches('#');
+    let line = if rest.starts_with(' ') { rest.trim_start() } else { line };
+    line.replace("**", "").replace('`', "")
+}
+
+/// That line, at most 80 characters.
 pub fn first_line(text: &str) -> String {
-    text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default().chars().take(80).collect()
+    plain_line(text).chars().take(80).collect()
 }
 
 /// A short name for an agent, two to four words: the one its starter wrote, else its name without its repo's, in words.
 pub fn short_name(a: &Agent) -> String {
     short_name_of(&a.title, &a.name, &a.repo)
+}
+
+/// What an agent is called: its title, its run's when it leads one, else its short name.
+pub fn title_of(s: &HostState, a: &Agent) -> String {
+    let run = s.runs.get(&a.run_id).filter(|r| a.title.is_empty() && a.role() == AgentRole::Root && !r.title.is_empty());
+    run.map_or_else(|| short_name(a), |r| r.title.clone())
+}
+
+/// A text of the mesh with what each agent is called where it has the agent's id or name.
+pub fn named(s: &HostState, text: &str) -> String {
+    // A short name is a word that other words may hold, and a long one may be part of a path or of another's name.
+    let title = |word: &str| (word.len() >= 10).then(|| s.agents.get(word).or_else(|| s.agents.get(s.lists.names.get(word)?)))?.map(|a| title_of(s, a));
+    let part = |c: char| c.is_alphanumeric() || matches!(c, '-' | '_' | '/');
+    text.split_inclusive(|c| !part(c))
+        .map(|piece| {
+            let word = piece.trim_end_matches(|c| !part(c));
+            title(word).map_or_else(|| piece.to_owned(), |t| t + &piece[word.len()..])
+        })
+        .collect()
 }
 
 pub(crate) fn short_name_of(title: &str, name: &str, repo: &str) -> String {
@@ -48,6 +76,8 @@ pub fn status(a: &Agent, wait: Option<&AgentWait>, workers: usize) -> String {
         // Nothing goes on until someone answers a dialog: that says more than "starting up".
         (AgentState::Idle | AgentState::Starting, Some(w)) if w.kind() == AgentWaitKind::Dialog => wait_sentence(w),
         (AgentState::Starting, _) => "Starting up".into(),
+        // About to be brought back.
+        (AgentState::Exited | AgentState::Retired, _) if a.pending_reopen.is_some() => "Starting up".into(),
         (AgentState::Idle, _) if workers > 0 => format!("Waiting on {workers} {}", if workers == 1 { "worker" } else { "workers" }),
         (AgentState::Idle, Some(w)) => wait_sentence(w),
         (AgentState::Idle, None) => "Idle".into(),
@@ -71,7 +101,7 @@ pub fn status(a: &Agent, wait: Option<&AgentWait>, workers: usize) -> String {
     }
 }
 
-/// What an agent does, in a word or a few: never the tool it is in.
+/// What an agent does, in a word or a few: never the tool it is in. The one word for its state wherever it shows.
 pub fn doing(s: &HostState, a: &Agent) -> String {
     let stage = s.lists.agents.get(&a.id).and_then(|v| v.stage);
     let wait = s.agent_waits.get(&a.id);
@@ -85,13 +115,18 @@ pub fn doing(s: &HostState, a: &Agent) -> String {
     };
     let word = match (stage, a.state()) {
         (Some(Stage::NeedsYou), _) => "Needs you",
+        // Its builder carries the plan out; it is there for questions about it.
+        (_, AgentState::Idle) if is_standby_planner(a, s) => "Planned",
+        _ if !is_alive(a) && a.pending_reopen.is_none() => {
+            let cut_short = s.lists.agents.get(&a.id).is_some_and(|v| v.cut_short);
+            last_word(a, s.pull_requests.get(&a.id).map(|p| &**p), stage == Some(Stage::Failed), cut_short).0
+        }
+        // It has ended and is about to be brought back.
+        _ if !is_alive(a) => "Starting",
         (Some(Stage::Failed), _) => "Failed",
         (_, AgentState::Limited) => "At a limit",
         (_, AgentState::Starting) => "Starting",
-        (_, AgentState::Exited) if exit_of(a) == Exit::Failed => "Failed",
-        (_, AgentState::Exited) if exit_of(a) == Exit::Stopped => "Stopped",
-        _ if s.lists.agents.get(&a.id).is_some_and(|v| v.cut_short) => "Stopped",
-        (Some(Stage::Done), _) | (_, AgentState::Exited | AgentState::Retired) => "Finished",
+        (Some(Stage::Done), _) => "Finished",
         // Nothing was heard from it for a while: it may be at work or not.
         (_, AgentState::Unknown) => "Quiet",
         (_, AgentState::Idle) => {
@@ -124,6 +159,21 @@ pub fn doing(s: &HostState, a: &Agent) -> String {
     word.to_owned()
 }
 
+/// What a queued message waits for (`QueuedPrompt.held`), and whether the agent's terminal is where that is dealt with.
+pub fn held(code: &str) -> (&'static str, bool) {
+    match code {
+        "working" => ("Queued: sent when it finishes its turn", false),
+        "starting" => ("Queued: sent once it has started", false),
+        "at_prompt" => ("Held until the prompt in its terminal is answered", true),
+        "limited" => ("Queued: sent once it is off its usage limit", false),
+        "stopped" => ("Queued: sent when it runs again", false),
+        "draft" => ("Held: a draft is in its terminal\u{2019}s input box", true),
+        "typing" => ("Held: someone is typing in its terminal", true),
+        "no_box" => ("Held: its terminal shows no input box, a dialog may be open", true),
+        _ => ("Queued", false),
+    }
+}
+
 /// What an idle agent waits on. A deadline is left to [`wait_until`]: a sentence made once can't say a time in the
 /// user's own zone and stay true.
 pub fn wait_sentence(w: &AgentWait) -> String {
@@ -137,8 +187,8 @@ pub fn wait_sentence(w: &AgentWait) -> String {
         AgentWaitKind::Answer => format!("Asked {from}"),
         AgentWaitKind::Reported => format!("Reported to {from}"),
         AgentWaitKind::Dialog => "Dialog in terminal".into(),
-        _ if w.from.is_empty() || w.from == "user" => "Idle".into(),
-        _ => format!("Waiting for {from}"),
+        // Nothing is owed: it is there for the next message.
+        _ => "Idle".into(),
     }
 }
 
@@ -176,6 +226,9 @@ pub fn last_word(a: &Agent, prs: Option<&AgentPullRequests>, reported_failed: bo
         ("Failed", false)
     } else if a.state_detail.starts_with("retired at its usage limit") {
         ("At a limit", false)
+    } else if a.phase() == AgentPhase::Planning && !a.executor_id.is_empty() {
+        // Its plan was handed to the agent that builds it.
+        ("Planned", true)
     } else if exit == Some(Exit::Stopped) || cut_short {
         ("Stopped", false)
     } else if has("open") {
@@ -199,4 +252,16 @@ pub fn wait_until(w: &AgentWait) -> Option<SystemTime> {
 
 pub(crate) fn cut(text: &str, most: usize) -> String {
     if text.chars().count() <= most { text.to_owned() } else { text.chars().take(most - 1).chain(['…']).collect() }
+}
+
+/// An entry that is the repo's folder. The host's `~` is a user's home, which only the shape of the repo's path tells: a
+/// home of another shape is not recognised.
+pub fn at_path(entry: &str, repo: &str) -> bool {
+    let (entry, repo) = (entry.trim().trim_end_matches(['/', '\\']).replace('\\', "/"), repo.trim_end_matches(['/', '\\']).replace('\\', "/"));
+    let Some(rest) = entry.strip_prefix("~/") else { return entry == repo };
+    let Some(home) = repo.strip_suffix(rest).and_then(|r| r.strip_suffix('/')) else { return false };
+    // A Windows home has its drive first.
+    let home = home.split_once(':').map_or(home, |(_, path)| path);
+    let users = ["/home/", "/var/home/", "/Users/"];
+    matches!(home, "/root" | "/var/root") || users.iter().any(|p| home.strip_prefix(p).is_some_and(|user| !user.contains('/')))
 }

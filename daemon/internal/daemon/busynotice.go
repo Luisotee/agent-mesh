@@ -49,6 +49,18 @@ func busyHookEvent(kind, event string) bool {
 	return false
 }
 
+// busyChannel reports whether a CLI has a channel that joins a running turn without cutting it — a hook's reply
+// context (Claude, Codex, Grok) or a plugin steer (OpenCode) — so a daemon notice can reach a working agent there
+// as a line naming sender and type, instead of being typed into the turn. Copilot has none: its mail waits for
+// idle, as before. A notice is typed only for a person (chat.go), never for the daemon.
+func busyChannel(kind string) bool {
+	switch kind {
+	case claude.Kind, codex.Kind, cursor.Kind, agy.Kind, opencode.Kind:
+		return true
+	}
+	return false
+}
+
 // busyNoticeSubagent reports whether a hook payload is a subagent's. Claude and Codex name a subagent by
 // `agent_id` alone (a main session under a named agent carries `agent_type` with no `agent_id`); Grok names
 // one by `subagentType`/`agent_type`. Antigravity carries neither here: its foreign conversations decode to
@@ -78,7 +90,9 @@ func busyNoticeState(s v1.AgentState) bool {
 
 // wantsNow reports whether a message deserves a busy notice: somebody is stopped on it, or it changes the work in
 // hand. A `done` counts only from a read-only helper this agent started (its work is the caller's next step); the
-// daemon's `[mesh answers …]` and `[mesh permission …]` infos count, other mail waits for idle.
+// daemon's own infos count — `[mesh answers …]`, `[mesh permission …]`, and its notices that reach a working agent
+// through the busy channel instead of being typed in (an overlap note, a checkpoint, a slow-reviewer nudge) — while
+// other mail waits for idle.
 func (d *Daemon) wantsNow(ctx context.Context, m *v1.Message) bool {
 	if m.Quiet {
 		return false
@@ -90,7 +104,16 @@ func (d *Daemon) wantsNow(ctx context.Context, m *v1.Message) bool {
 		return true
 	case v1.MessageType_MESSAGE_TYPE_INFO:
 		body := m.Body
-		return strings.HasPrefix(body, answersTag) || strings.HasPrefix(body, permissionTag)
+		if strings.HasPrefix(body, answersTag) || strings.HasPrefix(body, permissionTag) {
+			return true
+		}
+		// The daemon's own notices, told in a working agent's turn through the busy channel (noticeInTurn) so no
+		// tool call is cut. Only the daemon's own: a peer's text that happens to start the same is no notice.
+		if m.From.GetId() == meshActor.Id {
+			return strings.HasPrefix(body, overlapMark) || strings.HasPrefix(body, checkpointMark) ||
+				body == nudgeText || body == nudgePeerText
+		}
+		return false
 	case v1.MessageType_MESSAGE_TYPE_DONE:
 		if m.From.GetId() == "" || m.From.GetId() == m.ToId {
 			return false

@@ -1,5 +1,8 @@
 package dev.agentmesh.android.ui.settings
 
+import androidx.compose.foundation.clickable
+import dev.agentmesh.android.ui.copyToClipboard
+import dev.agentmesh.android.BuildConfig
 import dev.agentmesh.android.ui.HostsGroup
 import dev.agentmesh.android.ui.HostActions
 import androidx.compose.material3.TextButton
@@ -59,8 +62,20 @@ fun DeviceSettingsScreen(onBack: () -> Unit, hosts: HostActions) {
                 ThemeCards(themes.available.map { it.name to Themes.resolve(it) }, choice) { themes.choose(it) }
             }
             HiddenProjects()
+            SettingsGroup("About") { AboutRow() }
         }
     }
+}
+
+/** The installed app's version and the commit it was built from; a tap copies them, for a bug report. */
+@Composable
+private fun AboutRow() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val version = androidx.compose.runtime.remember {
+        val name = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+        if (BuildConfig.COMMIT.isEmpty()) name else "$name (${BuildConfig.COMMIT})"
+    }
+    SettingRow("agent-mesh", version, Modifier.clickable(onClickLabel = "Copy the version") { copyToClipboard(context, "agent-mesh $version", "version") }.testTag("about"))
 }
 
 @Composable

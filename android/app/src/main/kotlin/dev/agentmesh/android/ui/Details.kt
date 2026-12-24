@@ -42,11 +42,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
+import dev.agentmesh.android.derive.actOf
 import dev.agentmesh.android.derive.LeadRow
 import dev.agentmesh.android.derive.isLead
 import dev.agentmesh.android.derive.modelLine
 import dev.agentmesh.android.derive.repoName
 import dev.agentmesh.android.derive.roleLabel
+import dev.agentmesh.android.derive.shownName
 import dev.agentmesh.android.derive.statusSentence
 import dev.agentmesh.android.derive.workersBusy
 import dev.agentmesh.android.store.toMillis
@@ -76,15 +78,15 @@ fun DetailsSheet(
     val live = agent.state != AgentState.AGENT_STATE_EXITED && agent.state != AgentState.AGENT_STATE_RETIRED
     // Its run was handed to another run's lead: it comes back by giving the run back.
     val ledElsewhere = isLead(agent) && !run?.leadId.isNullOrEmpty()
-    val runTitle = run?.title.orEmpty().ifEmpty { agent.name }
+    val name = shownName(agent, run)
+    val runTitle = run?.title.orEmpty().ifEmpty { name }
     val body: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp).testTag("details")) {
             Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 val busy = workersBusy(agent, state.agents.values, waits)
-                val lead = isLead(agent)
-                AgentAvatar(if (lead) leadIconOf(agent.runId) else roleIcon(agent), LocalTone.current, lead, size = 44.dp, badge = badgeOf(agent, asks = false, busy = busy > 0))
+                AgentAvatar(agent, actOf(agent, waits[agent.id], asks = false, busy = busy > 0), LocalTone.current, 44.dp)
                 Column(Modifier.weight(1f)) {
-                    Text(agent.name, style = MaterialTheme.typography.titleMedium)
+                    Text(name, style = MaterialTheme.typography.titleMedium)
                     Text("${roleLabel(agent.role)}. ${statusSentence(agent, waits[agent.id], busy)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -97,16 +99,20 @@ fun DetailsSheet(
                 if (isLead(agent) && run != null && !run.setup && !ledElsewhere && run.status == RunStatus.RUN_STATUS_OPEN)
                     act("Hand over", Lucide.Workflow, "details-hand-over") { action = AgentAction.HandOver(agent.runId, runTitle) }
                 if (live) {
-                    if (agent.adoptedPid == 0) act("Shut down", Lucide.CircleStop, "details-stop") { action = AgentAction.StopAgent(agent.id, agent.name) }
-                    act("Retire", Lucide.Archive, "details-retire") { action = AgentAction.RetireAgent(agent.id, agent.name) }
-                } else if (ledElsewhere) act("Give its run back", Lucide.Workflow, "details-give-back") { action = AgentAction.GiveBack(agent.runId, runTitle, agent.name) }
-                else act("Resume", Lucide.Play, "details-resume") { action = AgentAction.ResumeAgent(agent.id, agent.name) }
+                    if (agent.adoptedPid == 0) act("Shut down", Lucide.CircleStop, "details-stop") { action = AgentAction.StopAgent(agent.id, name) }
+                    act("Retire", Lucide.Archive, "details-retire") { action = AgentAction.RetireAgent(agent.id, name) }
+                } else if (ledElsewhere) act("Give its run back", Lucide.Workflow, "details-give-back") { action = AgentAction.GiveBack(agent.runId, runTitle, name) }
+                else act("Resume", Lucide.Play, "details-resume") { action = AgentAction.ResumeAgent(agent.id, name) }
             }
             if (live) ContextBlock(runtime, agent)
             if (agent.runId.isNotEmpty()) RunBlock(runtime, agent.runId, row?.lead?.repo?.ifEmpty { agent.repo } ?: agent.repo, canAct, agent.id) { id -> state.agents[id]?.let(onOpen) }
             PullRequestsSection(runtime, agent.id, canAct)
             SectionHeader("Agent")
             KeyValue("Run", run?.title?.ifEmpty { run.id } ?: agent.runId)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { KeyValue("Name on the host", agent.name, mono = true) }
+                IconButton(onClick = { copyToClipboard(context, agent.name, "name") }, Modifier.padding(end = 8.dp).size(48.dp).testTag("copy-name")) { Icon(Lucide.Copy, "Copy the name", Modifier.size(20.dp)) }
+            }
             KeyValue("Project", repoName(agent.repo))
             KeyValue("Runs on", modelLine(agent))
             if (agent.atis.isNotEmpty()) KeyValue("Experiment", "atis ${agent.atis}", mono = true)

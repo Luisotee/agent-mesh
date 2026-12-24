@@ -477,7 +477,7 @@ impl View {
                 .build(cx)
             })
             .collect();
-        let groups = state.lists.groups.iter().filter(|g| !order.contains(&g.name)).map(|g| (g.name.clone(), g.name.clone()));
+        let groups = state.lists.groups.iter().filter(|g| !order.contains(&g.name)).map(|g| (g.name.clone(), g.title.clone()));
         let projects = state.lists.projects.iter().filter(|p| !p.repo.is_empty() && !order.iter().any(|at| is(p, at))).map(|p| (p.repo.clone(), p.name.clone()));
         let free: Vec<(String, String)> = groups.chain(projects).collect();
         let me = cx.entity();
@@ -503,7 +503,7 @@ impl View {
             state.settings.get("local.off").map(|s| value(s)).and_then(|v| v.as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect())).unwrap_or_default();
         let engines: Vec<AnyElement> = state.daemon.iter().flat_map(|d| &d.local_engines).map(|e| self.engine(e, &off, cx)).collect();
         let engines = if engines.is_empty() { vec![kit::nothing("No engine found on this host", cx)] } else { engines };
-        vec![kit::section("Engines", None, None, engines, cx), self.order(cx)]
+        vec![kit::section(LOCAL, None, None, engines, cx), self.order(cx)]
     }
 
     fn key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {

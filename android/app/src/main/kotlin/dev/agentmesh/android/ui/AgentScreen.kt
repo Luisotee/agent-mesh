@@ -60,11 +60,15 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.chat.Attached
+import dev.agentmesh.android.derive.actOf
+import dev.agentmesh.android.derive.workOf
 import dev.agentmesh.android.derive.LeadRow
 import dev.agentmesh.android.derive.agents
+import dev.agentmesh.android.derive.ProjectTab
 import dev.agentmesh.android.derive.isLead
 import dev.agentmesh.android.derive.isWorking
 import dev.agentmesh.android.derive.shortName
+import dev.agentmesh.android.derive.shownName
 import dev.agentmesh.android.derive.statusSentence
 import dev.agentmesh.android.derive.workersBusy
 import dev.agentmesh.android.notify.Tab
@@ -73,6 +77,7 @@ import dev.agentmesh.android.ui.chat.ChatTab
 import dev.agentmesh.android.ui.home.MenuItem
 import dev.agentmesh.android.ui.home.ModelMark
 import dev.agentmesh.android.ui.home.WithMenu
+import dev.agentmesh.android.ui.home.projectOf
 import dev.agentmesh.android.ui.messages.SendMessageSheet
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.Run
@@ -132,6 +137,9 @@ fun AgentScreen(
             }.distinctUntilChanged().collect { if (it > 0) runtime.markRead(runId, it) }
         }
     }
+    // An address can name an agent of a run that is over and not read yet.
+    val older by remember(runtime) { runtime.state.map { if (it.synced) it.unreadRuns.size else 0 }.distinctUntilChanged() }.collectAsStateWithLifecycleCompat(0)
+    LaunchedEffect(agent == null, older) { if (agent == null && older > 0) runtime.loadOlderRuns() }
     // Back from the terminal is the chat.
     BackHandler(enabled = terminal) { terminal = false }
     val canAct = !screen.readOnly
@@ -144,10 +152,10 @@ fun AgentScreen(
     Row(Modifier.fillMaxSize()) {
     CompositionLocalProvider(LocalTone provides tone) {
         SheetFrame(tone.tint, Modifier.weight(1f), head = {
-            Header(agent, run, screen, terminal, beside, onBack, onTerminal = { terminal = !terminal }) { details = if (panel) !details else true }
+            Header(agent, agent?.let { projectOf(runtime.hostId, it) }, run, screen, terminal, beside, onBack, onTerminal = { terminal = !terminal }) { details = if (panel) !details else true }
             if (agent != null) AgentSwitch(runtime, screen, agent) { onAgent(it.id, Tab.Chat) }
         }) {
-                if (agent == null) Text("This agent is no longer on the host.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (agent == null) Text(if (older > 0) "Looking for it among the runs that are over." else if (runtime.state.value.unreadable > 0) "This agent is not on the host, or its run could not be read." else "This agent is no longer on the host.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else AnimatedContent(
                     terminal, Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter,
                     transitionSpec = { if (reduced) ContentTransform(EnterTransition.None, ExitTransition.None) else fadeIn(tween(160)) togetherWith fadeOut(tween(100)) },
@@ -173,19 +181,18 @@ fun AgentScreen(
 
 /** Who is on screen: a lead by its run's title, another agent by its own, with the exact model and what it is doing now. */
 @Composable
-private fun Header(agent: Agent?, run: Run?, screen: AgentScreenState, terminal: Boolean, beside: Boolean, onBack: () -> Unit, onTerminal: () -> Unit, onDetails: () -> Unit) {
+private fun Header(agent: Agent?, project: ProjectTab?, run: Run?, screen: AgentScreenState, terminal: Boolean, beside: Boolean, onBack: () -> Unit, onTerminal: () -> Unit, onDetails: () -> Unit) {
     val lead = agent != null && isLead(agent)
     HeadRow(beside, onBack) {
         if (agent != null) {
             val busy = workersBusy(agent, screen.row?.agents().orEmpty(), screen.waits)
-            AgentAvatar(
-                if (lead) leadIconOf(agent.runId) else roleIcon(agent), LocalTone.current, lead, size = 44.dp, working = isWorking(agent) || busy > 0,
-                badge = badgeOf(agent, asks = false, busy = busy > 0),
-            )
+            AgentAvatar(agent, actOf(agent, screen.waits[agent.id], asks = false, busy = busy > 0), LocalTone.current, 44.dp)
             Column(Modifier.padding(start = 14.dp).weight(1f)) {
-                val title = if (lead && run?.setup == true) "Operator" else if (lead) run?.title.orEmpty().ifEmpty { agent.name } else shortName(agent)
+                val title = shownName(agent, run)
                 Text(title, Modifier.testTag("agent-title"), style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.5.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                    // A worker of another repo than its lead's says which, as its row does.
+                    if (project != null && !lead && agent.repo != screen.row?.leader?.repo) Text(project.name, Modifier.testTag("agent-project"), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = LocalTone.current.color, maxLines = 1)
                     ModelMark(agent, Modifier.testTag("agent-model"))
                     // The disc shows that it works or rests; what else there is to say is said in words.
                     val plain = isWorking(agent) || agent.state == AgentState.AGENT_STATE_IDLE && screen.waits[agent.id]?.let { it.kind == AgentWaitKind.AGENT_WAIT_KIND_MESSAGE } != false && busy == 0
@@ -210,6 +217,7 @@ private fun AgentSwitch(runtime: HostRuntime, screen: AgentScreenState, agent: A
     val all = remember(row) { listOfNotNull(lead) + row.agents().filter { it.id != lead?.id } }
     val (live, done) = all.partition { it.id == agent.id || it.id == lead?.id || !isDone(it, it.id in row.waiting) }
     if (all.size < 2) return
+    val busy = row.workersBusy(screen.waits) > 0
     val list = rememberLazyListState()
     LaunchedEffect(agent.id) { live.indexOfFirst { it.id == agent.id }.let { if (it > 0) list.scrollToItem(it - 1) } }
     val tone = LocalTone.current
@@ -219,13 +227,13 @@ private fun AgentSwitch(runtime: HostRuntime, screen: AgentScreenState, agent: A
             val isLead = a.id == lead?.id
             Surface(selected = on, onClick = { if (!on) onOpen(a) }, modifier = Modifier.heightIn(min = 48.dp).testTag("switch-${a.name}"), shape = CircleShape, color = if (on) rail.sunk else Color.Transparent) {
                 Row(Modifier.padding(start = 7.dp, end = 16.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                    AgentAvatar(if (isLead) leadIconOf(a.runId) else roleIcon(a), tone, isLead, size = 34.dp, working = isWorking(a) && !on, badge = badgeOf(a, a.id in row.waiting && !on, busy = isLead), crown = false)
+                    AgentAvatar(a, actOf(a, screen.waits[a.id], a.id in row.waiting && !on, busy = isLead && busy), projectOf(runtime.hostId, a)?.let { toneOf(it.colour) } ?: tone, 34.dp, crown = false)
                     Text(if (isLead) "Lead" else shortName(a), Modifier.widthIn(max = 180.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
         if (done.isNotEmpty()) item(key = "done") {
-            WithMenu({ d -> done.forEach { a -> MenuItem(shortName(a), roleIcon(a), tag = "done-${a.name}") { d(); onOpen(a) } } }) { open ->
+            WithMenu({ d -> done.forEach { a -> MenuItem(shortName(a), actIcon(workOf(a)), tag = "done-${a.name}") { d(); onOpen(a) } } }) { open ->
                 Surface(onClick = open, modifier = Modifier.heightIn(min = 48.dp).testTag("switch-done"), shape = CircleShape, color = Color.Transparent) {
                     Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("${done.size} done", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -112,6 +112,31 @@ fn arc(window: &mut Window, center: Point<Pixels>, radius: Pixels, width: Pixels
     }
 }
 
+/// A disc in equal parts, one a colour, from twelve o'clock.
+fn sectors(size: f32, colors: Vec<Hsla>) -> Canvas<()> {
+    canvas(
+        |_, _, _| (),
+        move |bounds, (), window, _| {
+            let (center, radius, count) = (bounds.center(), px(size / 2.), colors.len() as f32);
+            let at = |turn: f32| {
+                let angle = (turn - 0.25) * TAU;
+                center + point(radius * angle.cos(), radius * angle.sin())
+            };
+            for (i, color) in colors.into_iter().enumerate() {
+                let mut path = PathBuilder::fill();
+                path.move_to(center);
+                path.line_to(at(i as f32 / count));
+                path.arc_to(point(radius, radius), px(0.), false, true, at((i as f32 + 1.) / count));
+                path.close();
+                if let Ok(path) = path.build() {
+                    window.paint_path(path, color);
+                }
+            }
+        },
+    )
+    .size(px(size))
+}
+
 /// Concentric usage rings, the outermost first: each is a fraction used and its colour.
 pub fn usage_rings(size: f32, rings: Vec<(f32, Hsla)>, track: Hsla) -> impl IntoElement {
     canvas(
@@ -231,19 +256,6 @@ pub enum LeadAt {
     Idle,
 }
 
-impl LeadAt {
-    pub fn word(self) -> &'static str {
-        match self {
-            LeadAt::Asks => "asks you",
-            LeadAt::Failed => "failed",
-            LeadAt::Working => "working",
-            LeadAt::Held => "at a limit",
-            LeadAt::Waiting => "waiting",
-            LeadAt::Idle => "idle",
-        }
-    }
-}
-
 /// How many badges show before the rest are a number.
 pub const BADGES: usize = 3;
 const BADGE: f32 = 20.;
@@ -258,7 +270,7 @@ pub fn lead_badge(at: LeadAt, color: Hsla, since: Option<Instant>, cx: &App) -> 
             glyphs::BANG,
             BADGE,
             2.6,
-            white(),
+            rail.bg,
             0.,
             since,
             cx,
@@ -402,11 +414,13 @@ pub struct Avatar {
     acted: Option<Instant>,
     /// The part of its task it is at, and the project's colour for the ring that says it.
     step: Option<(u8, Hsla)>,
+    /// The colours of the repos it works across, in place of one.
+    split: Vec<Hsla>,
 }
 
 impl Avatar {
     pub fn new(size: f32, glyph: IconName, fill: Hsla, ink: Hsla) -> Self {
-        Self { size, glyph, fill, ink, badge: Badge::None, said: None, busy: false, lead: false, questions: 0, unlit: None, does: None, acted: None, step: None }
+        Self { size, glyph, fill, ink, badge: Badge::None, said: None, busy: false, lead: false, questions: 0, unlit: None, does: None, acted: None, step: None, split: Vec::new() }
     }
 
     pub fn badge(mut self, badge: Badge) -> Self {
@@ -449,6 +463,12 @@ impl Avatar {
         self
     }
 
+    /// Works across several repos: its disc has a part in each one's colour.
+    pub fn split(mut self, colors: Vec<Hsla>) -> Self {
+        self.split = colors;
+        self
+    }
+
     pub fn acted(mut self, since: Option<Instant>) -> Self {
         self.acted = since;
         self
@@ -485,7 +505,8 @@ impl RenderOnce for Avatar {
                     Some(pop) => lit.with_timed_transformation(pop),
                     None => lit,
                 };
-                div().absolute().top(px(4.)).left(px(4.)).child(lit).into_any_element()
+                let parts = (self.split.len() > 1).then(|| sectors(disc, self.split));
+                div().absolute().top(px(4.)).left(px(4.)).child(lit).children(parts.map(|p| p.absolute().top_0().left_0())).into_any_element()
             }
         };
         let drawn = match self.does {
@@ -539,6 +560,23 @@ impl RenderOnce for Avatar {
 pub fn tile(size: f32, glyph: IconName, color: Hsla, cx: &App) -> Div {
     let rail = Rail::of(cx);
     div().relative().size(px(size)).flex_none().rounded(px((size * 0.29).round())).bg(color).flex().items_center().justify_center().child(icon(glyph, (size * 0.54).round()).text_color(rail.ink))
+}
+
+/// A project's tile, or a super project's: a grid of its repos' small ones, with their icons while there is room.
+pub fn mark(size: f32, marks: &[(IconName, Hsla)], cx: &App) -> Div {
+    if let [(glyph, color)] = marks {
+        return tile(size, *glyph, *color, cx);
+    }
+    let rail = Rail::of(cx);
+    let of = size / 52.;
+    let (columns, small, radius) = if marks.len() > 4 { (3., 11. * of, 3. * of) } else { (2., 18. * of, 5. * of) };
+    let gap = (3. * of).max(1.5);
+    let glyphs = marks.len() <= 4 && size >= 34.;
+    let grid = div().flex().flex_wrap().gap(px(gap)).w(px(columns * small + (columns - 1.) * gap + 0.5)).children(marks.iter().take(9).map(|(glyph, color)| {
+        let cell = div().size(px(small)).flex_none().rounded(px(radius)).bg(*color).flex().items_center().justify_center();
+        cell.when(glyphs, |el| el.child(icon(*glyph, (small * 0.62).round()).text_color(rail.ink)))
+    }));
+    div().relative().size(px(size)).flex_none().rounded(px((size * 0.29).round())).bg(rail.track).flex().items_center().justify_center().child(grid)
 }
 
 thread_local! {

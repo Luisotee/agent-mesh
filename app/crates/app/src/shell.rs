@@ -9,9 +9,10 @@ use std::time::{Duration, Instant};
 use crate::lights::{self, Lights, Spots};
 use crate::motion::{self, Acts};
 use agent_mesh_client::launch::Upload;
-use agent_mesh_client::lists::Lead;
+use agent_mesh_client::lists::{LOOKS, Lead};
 use agent_mesh_client::prompts::{Answers, Form};
-use agent_mesh_client::proto::CliModels;
+use agent_mesh_client::proto::{Agent, CliModels};
+use agent_mesh_client::words::repo_name;
 use agent_mesh_client::{Client, Host, HostState};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
@@ -40,6 +41,7 @@ use crate::projects;
 use crate::rail;
 use crate::rewind::Suggestion;
 use crate::right::{self, Panel, Side};
+use crate::shelf::{self, Grouping, Naming};
 use crate::sidebar;
 use crate::slash::Slash;
 use crate::terminal_view::TerminalPane;
@@ -75,6 +77,7 @@ pub struct Nav {
     pub all_projects: bool,
     pub terminal: bool,
     /// The chat and the terminal side by side.
+    /// Asked for; whether it shows is [`Shell::splits`].
     pub split: bool,
 }
 
@@ -94,6 +97,24 @@ const STILL_AFTER: Duration = Duration::from_secs(20);
 const COLOURS: &str = "app.colours";
 const ICONS: &str = "app.icons";
 const LEAD_ICONS: &str = "app.lead_icons";
+
+/// A repo an agent works in that is not its lead's.
+#[derive(Clone)]
+pub struct OtherRepo {
+    pub name: SharedString,
+    pub icon: IconName,
+    pub tone: Tone,
+    /// Its project's, while the lists have it.
+    pub key: Option<String>,
+}
+
+/// What a drawing of the window looks up once for all its rows.
+struct Drawn {
+    tone: Tone,
+    split: Vec<Hsla>,
+    /// By folder: the repos the open project's agents work in that are not its own.
+    repos: HashMap<String, OtherRepo>,
+}
 
 /// Gives each key without one its preferred place, or the next of those used least; whether any was new.
 fn give(kept: &mut BTreeMap<String, usize>, wanted: Vec<(String, usize)>, mut used: Vec<usize>) -> bool {
@@ -147,6 +168,8 @@ pub struct Shell {
     pub(crate) terminal: Option<Entity<TerminalPane>>,
     /// The right sidebar: which panel this device has open, what it reads while open, and its terminal.
     pub(crate) panel: Option<Panel>,
+    /// The width the middle and an open panel share, as last drawn.
+    pub(crate) room: f32,
     pub(crate) side: Option<Side>,
     /// Those closed, with what they last read.
     pub(crate) sides: HashMap<crate::right::Of, crate::right::Side>,
@@ -197,6 +220,16 @@ pub struct Shell {
     pub(crate) bell: BellState,
     /// The projects removed from this device's rail.
     pub(crate) hidden: Vec<String>,
+    /// The super projects folded or opened by hand, the one being named, and the list to make or grow one from.
+    pub(crate) folded: HashMap<String, bool>,
+    pub(crate) naming: Option<Naming>,
+    /// The agents being told to stop their turn.
+    pub(crate) stopping: HashSet<String>,
+    /// Why a Stop did not stop one, until it has.
+    pub(crate) unstopped: HashMap<String, String>,
+    drawn: Drawn,
+    pub(crate) grouping: Option<Grouping>,
+    pub(crate) tiles: shelf::Shared,
     /// What the next new agent starts with beyond its first message.
     pub(crate) more: More,
     pub(crate) find: Option<Find>,
@@ -243,6 +276,7 @@ impl Shell {
             forms: HashMap::new(),
             picker: Picker::default(),
             terminal: None,
+            room: 0.,
             panel: client.store().get::<Option<String>>(Panel::KEPT).flatten().and_then(|p| Panel::of(&p)),
             side: None,
             sides: HashMap::new(),
@@ -283,6 +317,13 @@ impl Shell {
             held_lists: Arc::default(),
             limits_open: false,
             hidden: client.store().get(projects::HIDDEN).unwrap_or_default(),
+            folded: client.store().get(shelf::FOLDED).unwrap_or_default(),
+            naming: None,
+            stopping: HashSet::new(),
+            unstopped: HashMap::new(),
+            drawn: Drawn { tone: theme::quiet_tone(), split: Vec::new(), repos: HashMap::new() },
+            grouping: None,
+            tiles: shelf::Shared::default(),
             more: More::default(),
             find: None,
             box_now: None,
@@ -347,6 +388,7 @@ impl Shell {
             this.sync_suggestion(window, cx);
             this.sync_read(window);
             this.sync_starts(window, cx);
+            this.sync_naming(window, cx);
         })
         .detach();
         shell
@@ -518,7 +560,68 @@ impl Shell {
 
     /// The colour the user gave the project on any device, else the one this device picked.
     pub(crate) fn colour_of(&self, entry: &Entry<'_>) -> usize {
-        theme::colour_at(entry.colour).or_else(|| self.colours.get(&entry.key).copied()).unwrap_or_else(|| theme::preferred(&entry.key))
+        // A super project has its first repo's until it is given its own.
+        let first = || entry.members.first().map(|m| self.colour_of(m));
+        theme::colour_at(entry.colour).or_else(first).or_else(|| self.colours.get(&entry.key).copied()).unwrap_or_else(|| theme::preferred(&entry.key))
+    }
+
+    /// What a project's tile draws: its icon on its colour, or a super project's repos' own.
+    pub(crate) fn marks_of(&self, entry: &Entry<'_>) -> Vec<(IconName, Hsla)> {
+        let of = |e: &Entry<'_>| (self.icon_of(e), self.tone_of(e).color);
+        if entry.members.is_empty() { vec![of(entry)] } else { entry.members.iter().map(of).collect() }
+    }
+
+    /// The colours of the repos the open project's leads work across; none for one repo.
+    pub(crate) fn split_colors(&self) -> Vec<Hsla> {
+        self.drawn.split.clone()
+    }
+
+    /// The repo an agent works in, when that is not the open project: a worker of a lead that works across repos.
+    pub(crate) fn repo_of(&self, agent: &Agent) -> Option<OtherRepo> {
+        self.drawn.repos.get(&agent.repo).cloned()
+    }
+
+    /// What every row of the window asks of the open project, found once a drawing.
+    fn look_up(&self) -> Drawn {
+        let entries = self.entries();
+        let open = self.entry(&entries);
+        let tone = match (&self.nav.page, open) {
+            (Page::Operator, _) | (_, None) => theme::quiet_tone(),
+            (Page::Screen(s), _) if !s.of_project() => theme::quiet_tone(),
+            (_, Some(e)) => self.tone_of(e),
+        };
+        let split = open.map_or_else(Vec::new, |e| e.members.iter().map(|m| self.tone_of(m).color).collect());
+        let mut repos = HashMap::new();
+        if let (Some(key), Some(run)) = (self.nav.project.as_deref(), self.nav.run.as_deref()) {
+            let own = crate::projects::folder(key);
+            // The rows of the project's other leads name their workers' repos too.
+            let runs: Vec<&str> = open.iter().flat_map(|e| &e.leads).map(|l| l.run.id.as_str()).chain([run]).collect();
+            for agent in self.state().agents.values().filter(|a| !a.repo.is_empty() && own != Some(a.repo.as_str()) && runs.contains(&a.run_id.as_str())) {
+                if !repos.contains_key(&agent.repo) {
+                    repos.insert(agent.repo.clone(), self.other_repo(&entries, key, own, &agent.repo));
+                }
+            }
+        }
+        Drawn { tone, split, repos: repos.into_iter().filter_map(|(at, repo)| Some((at, repo?))).collect() }
+    }
+
+    fn other_repo(&self, entries: &[Entry<'_>], open: &str, own: Option<&str>, repo: &str) -> Option<OtherRepo> {
+        let key = format!("{}:{repo}", open.split_once(':')?.0);
+        if let Some(e) = entries.iter().find(|e| e.key == key) {
+            // Not its tile's tone: that is grey while no lead of its own runs.
+            return Some(OtherRepo { name: e.name.to_owned().into(), icon: self.icon_of(e), tone: theme::tone(self.colour_of(e)), key: Some(key) });
+        }
+        // The lists forget a repo once nothing is at work there. What is not among a super project's repos is the folder of
+        // its own leads, and one of the same name is the open project on another computer.
+        let name = repo_name(repo);
+        if own.is_none_or(|own| repo_name(own) == name) {
+            return None;
+        }
+        let looks = self.state().setting(LOOKS).unwrap_or_default();
+        let look = |what: &str| looks[repo][what].as_str().filter(|v| !v.is_empty());
+        let colour = look("colour").and_then(theme::colour_at).or_else(|| self.colours.get(&key).copied()).unwrap_or_else(|| theme::preferred(&key));
+        let icon = self.icons.get(&key).copied().unwrap_or_else(|| look::project_place(name));
+        Some(OtherRepo { name: look("name").unwrap_or(name).to_owned().into(), icon: look::icon_at(icon), tone: theme::tone(colour), key: None })
     }
 
     pub(crate) fn lead_icon(&self, run_id: &str) -> IconName {
@@ -533,7 +636,7 @@ impl Shell {
     /// taken.
     fn assign_looks(&mut self, _: &mut Context<Self>) {
         let entries = self.entries();
-        let shown: Vec<&Entry<'_>> = entries.iter().filter(|e| !e.is_quiet()).collect();
+        let shown: Vec<&Entry<'_>> = entries.iter().filter(|e| e.group.is_none() && (!e.is_quiet() || e.visited)).collect();
         // A colour the user gave is taken before any is picked.
         let mut used = vec![0; theme::COLOURS];
         for at in shown.iter().filter_map(|e| theme::colour_at(e.colour)) {
@@ -568,12 +671,7 @@ impl Shell {
 
     /// The colour the window takes: the open project's.
     pub(crate) fn tone(&self) -> Tone {
-        let entries = self.entries();
-        match (&self.nav.page, self.entry(&entries)) {
-            (Page::Operator, _) | (_, None) => theme::quiet_tone(),
-            (Page::Screen(s), _) if !s.of_project() => theme::quiet_tone(),
-            (_, Some(e)) => self.tone_of(e),
-        }
+        self.drawn.tone
     }
 
     pub(crate) fn open_operator(&mut self, _: &mut Window, cx: &mut Context<Self>) {
@@ -643,15 +741,20 @@ impl Render for Shell {
         let rail = Rail::of(cx);
         // The sidebar's New lead and the chips change the project alone, and some paths come back to the chat.
         self.follow_run();
+        self.drawn = self.look_up();
         let tone = self.tone();
         let banner = self.render_unreachable(cx);
         // The box drawn below says where a drop goes.
         self.drop_to = None;
-        let card = if !matches!(self.nav.page, Page::Screen(_)) && (self.hosts.is_empty() || self.local.open) { self.render_first(window, cx) } else { self.render_card(window, cx) };
-        self.focus_new_box(window, cx);
         let strip = self.has_strip();
         let aside = !self.whereto.bare || self.nav.all_projects || self.nav.page != Page::NewLead;
         let room = f32::from(window.viewport_size().width) - rail::WIDTH - if aside { sidebar::WIDTH } else { 0. } - if strip { right::STRIP } else { 0. };
+        if std::mem::replace(&mut self.room, room) != room {
+            // What the split shows, and so what is attached, may be another now.
+            cx.notify();
+        }
+        let card = if !matches!(self.nav.page, Page::Screen(_)) && (self.hosts.is_empty() || self.local.open) { self.render_first(window, cx) } else { self.render_card(window, cx) };
+        self.focus_new_box(window, cx);
         let panel = if strip { self.render_panel(room, cx) } else { None };
         let (panel, over) = match panel {
             Some((panel, false)) => (Some(panel), None),
@@ -711,6 +814,7 @@ impl Render for Shell {
                     )
                     .when(strip, |el| el.child(self.render_strip(cx))),
             )
+            .children(self.render_grouping(cx))
             .child(self.toasts.clone())
             .child(self.pan.clone())
             .children(motion::find_clock(cx))

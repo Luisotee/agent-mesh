@@ -719,9 +719,14 @@ func requestReopenAs(tx *store.Tx, a *v1.Agent, model, effort string, deny bool,
 	return r, err
 }
 
-// storeMessage stores a message to an agent from the transaction's actor, with its event.
+// storeMessage stores a message to an agent from the transaction's actor, with its event. An info is the host's own
+// note, whoever's action it follows, so it is the mesh's: from a device it would read as the user's own words.
 func storeMessage(tx *store.Tx, a *v1.Agent, typ v1.MessageType, body string) (*v1.Message, error) {
-	m := &v1.Message{Id: ids.New("m", 10), RunId: a.RunId, From: tx.Actor, ToId: a.Id, ToName: a.Name, Type: typ,
+	from := tx.Actor
+	if typ == v1.MessageType_MESSAGE_TYPE_INFO {
+		from = meshActor
+	}
+	m := &v1.Message{Id: ids.New("m", 10), RunId: a.RunId, From: from, ToId: a.Id, ToName: a.Name, Type: typ,
 		Body: body, CreatedAt: timestamppb.New(tx.Now())}
 	if err := tx.PutMessage(m); err != nil {
 		return nil, err
@@ -2402,6 +2407,9 @@ func (d *Daemon) revive(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reopen,
 	if err := d.hasProcessOnSessionOrWorktree(tx.Reader, a); err != nil {
 		return nil, err
 	}
+	if err := d.workMoved(tx.Reader, a); err != nil {
+		return nil, err
+	}
 	if err := d.mayLaunch(tx.Reader, "resuming "+a.Name, a.Id, spec.capShared...); err != nil {
 		return nil, err
 	}
@@ -2411,7 +2419,55 @@ func (d *Daemon) revive(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reopen,
 		return rv, err
 	}
 	d.bootRelease(a.Id) // a resume, by hand or by a message, ends the hold a machine restart put on its exit alert (restart.go)
-	return rv, err
+	return rv, d.takeBackTx(tx, a)
+}
+
+// workMoved refuses to bring back a stopped agent whose work is another agent's: the work has one owner at any
+// moment, and a resume never answers yes and then does nothing. Every way back passes here (`mesh resume`, a task, an
+// answer or a question to a stopped agent), in the write that would bring it back, so nothing lands between the two
+// writes of a move (handOverStopped retires it, then links its successor: the "moving" mark of the first is what
+// this reads). After the move the successor has the work while it runs; once it has stopped the agent may take the
+// work back (takeBackTx). Not a root (a run's lead is given back by `mesh switch`), and not a planner whose
+// executor an approval started: that pair is no move.
+func (d *Daemon) workMoved(r store.Reader, a *v1.Agent) error {
+	if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
+		return nil
+	}
+	next, moving := d.browseHeirOf(r, a.Id)
+	if moving {
+		return failedPrecondition("%s is being moved to a successor right now, so it is not resumed: wait for the move to end (`mesh agents`), then write to the agent that has its work", a.Name)
+	}
+	if next == "" || a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING && a.ExecutorId == next {
+		return nil
+	}
+	succ, err := r.GetAgent(next)
+	if err != nil || stopped(succ) {
+		return nil
+	}
+	return failedPrecondition("%s handed its work over to %s, which carries it on, so it is not resumed: write to %s. To give the work back, `mesh retire %s` first, then resume %s",
+		a.Name, succ.Name, succ.Name, succ.Name, a.Name)
+}
+
+// takeBackTx gives a resumed agent its work back from a successor that has stopped (a move whose successor was retired
+// unused): the mark of the move goes (handedOver), and so does the link to that successor, so its next stop and move
+// are its own again. A successor still at work keeps both (workMoved refuses that resume, but for a root and for a
+// planner beside the executor an approval gave it).
+func (d *Daemon) takeBackTx(tx *store.Tx, a *v1.Agent) error {
+	next, _ := d.browseHeirOf(tx.Reader, a.Id)
+	if next == "" {
+		return nil
+	}
+	if succ, err := tx.Reader.GetAgent(next); err == nil && !stopped(succ) {
+		return nil
+	}
+	if err := putBrowseHeirTx(tx, a.Id, ""); err != nil {
+		return err
+	}
+	if a.ExecutorId != next {
+		return nil
+	}
+	a.ExecutorId = ""
+	return tx.PutAgent(a)
 }
 
 // reviveAs is revive past its guards.

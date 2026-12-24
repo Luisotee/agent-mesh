@@ -2,8 +2,8 @@
 //! (`web/src/pipeline.ts`): for each worker that changes code, where it is on the road to a merged pull request, in
 //! five steps, and what it does there. A smooth percentage would be invented; the steps are not.
 
-use crate::lists::{Stage, held_for_lead, is_alive};
-use crate::proto::{AgentRole, AgentStage, AgentState, OverviewAgent, PendingPermission, PullRequest, RunOverview};
+use crate::lists::{Stage, has_stopped, held_for_lead, is_alive};
+use crate::proto::{AgentPhase, AgentRole, AgentStage, AgentState, OverviewAgent, PendingPermission, PullRequest, RunOverview};
 use crate::state::HostState;
 use crate::words::{self, short_name_of};
 
@@ -38,13 +38,9 @@ pub struct Task {
     rank: u8,
 }
 
-fn first_line(text: &str) -> &str {
-    text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default()
-}
-
 /// The first of these that says something.
 fn line(parts: &[&str]) -> String {
-    parts.iter().map(|p| first_line(p)).find(|p| !p.is_empty()).unwrap_or_default().to_owned()
+    parts.iter().map(|p| words::plain_line(p)).find(|p| !p.is_empty()).unwrap_or_default()
 }
 
 /// An open pull request, else (only when it works on nothing new) the merged one; a closed one is not on the road.
@@ -84,7 +80,7 @@ fn task(a: &OverviewAgent, said: Option<&str>, repo: &str) -> Task {
     // No pull request: a worker that reported has done its job; an idle one waits for a task.
     if pr.is_none() && matches!(stage, AgentStage::Done | AgentStage::Unspecified) {
         if stage == AgentStage::Done || !a.report.is_empty() {
-            (out.word, out.doing, out.over, out.rank) = ("Done".into(), line(&[&a.report, &a.stage_detail, &a.about]), true, 4);
+            (out.word, out.doing, out.over, out.rank) = ("Finished".into(), line(&[&a.report, &a.stage_detail, &a.about]), true, 4);
         } else {
             out.word = said.map_or_else(|| if a.state() == AgentState::Starting { "Starting".into() } else { "Idle".into() }, str::to_owned);
             // The word already says it: a line that only repeats it, or says the same in other words, is left out.
@@ -99,7 +95,7 @@ fn task(a: &OverviewAgent, said: Option<&str>, repo: &str) -> Task {
         AgentStage::Building => "Building",
         AgentStage::Review => "Review",
         AgentStage::Checks => "Checks",
-        AgentStage::NeedsYou => "Waiting for you",
+        AgentStage::NeedsYou => "Needs you",
         AgentStage::Failed => "Failed",
         AgentStage::Done | AgentStage::Unspecified => "",
     };
@@ -149,17 +145,20 @@ fn task(a: &OverviewAgent, said: Option<&str>, repo: &str) -> Task {
                 _ => (MERGE, if pr.is_some_and(|p| p.held) { "Held by you" } else { "Ready to merge" }),
             };
             out.word = word.into();
+            // The agent's own word stands beside its title, so what its pull request waits for goes in the line.
+            if !a.reviewed {
+                out.doing.push_str(" · not reviewed");
+            } else if at == MERGE {
+                out.doing.push_str(if word == "Held by you" { " · held by you" } else { " · ready to merge" });
+            }
             at
         }
     };
     // Review is ticked only once a review round ran: an open pull request nobody reviewed stays at that step.
     if pr.is_some() && !a.reviewed && at > REVIEW {
         at = REVIEW;
-        if out.word == "Ready to merge" || out.word == "Checks" {
-            out.word = "Not reviewed".into();
-        }
     }
-    if let Some(said) = said.filter(|s| without_road(s) && !out.needs && !out.failed) {
+    if let Some(said) = said.filter(|_| !out.needs && !out.failed) {
         out.word = said.to_owned();
     }
     out.at = Some(at);
@@ -181,19 +180,32 @@ fn asks(p: &PendingPermission) -> String {
 
 /// Words that say more of an agent than the step of the road it is at.
 fn without_road(said: &str) -> bool {
-    matches!(said, "Stopped" | "Quiet")
+    matches!(said, "Stopped" | "Quiet" | "At a limit")
 }
 
 /// The tasks of a run: those still open, the most urgent first, then those that are over. A worker with a prompt held for
 /// the user waits for them, though the overview may not say so.
 pub fn tasks(o: &RunOverview, s: &HostState, repo: &str) -> Vec<Task> {
     let mut out: Vec<Task> = Vec::new();
+    // A worker's own repo's name is what its short name leaves out, and that may not be the lead's.
+    let own = |agent: &str| s.agents.get(agent).map_or(repo, |a| a.repo.as_str());
     for a in o.trouble.iter().chain(&o.working).chain(&o.idle) {
         if a.role() != AgentRole::Worker || out.iter().any(|t| t.agent_id == a.agent_id) {
             continue;
         }
         let prompt = s.permissions.iter().find(|p| p.agent_id == a.agent_id && !held_for_lead(p));
+        // Its plan is carried out by another, whose task this is, unless it waits for the user or works on without its builder.
+        if let Some(g) = s.agents.get(&a.agent_id).filter(|g| g.phase() == AgentPhase::Planning)
+            && let Some(builder) = s.agents.get(&g.executor_id)
+            && prompt.is_none()
+            && a.stage() != AgentStage::NeedsYou
+            && !matches!(g.state(), AgentState::NeedsInput | AgentState::Error)
+            && (is_alive(builder) || g.state() == AgentState::Idle || has_stopped(g))
+        {
+            continue;
+        }
         let said = s.agents.get(&a.agent_id).map(|agent| words::doing(s, agent));
+        let repo = own(&a.agent_id);
         let mut t = match prompt {
             Some(_) => task(&OverviewAgent { stage: AgentStage::NeedsYou as i32, ..a.clone() }, said.as_deref(), repo),
             None => task(a, said.as_deref(), repo),
@@ -222,7 +234,7 @@ pub fn tasks(o: &RunOverview, s: &HostState, repo: &str) -> Vec<Task> {
         }
         out.push(Task {
             agent_id: pr.agent_id.clone(),
-            title: short_name_of("", &p.agent_name, repo),
+            title: short_name_of("", &p.agent_name, own(&pr.agent_id)),
             about: String::new(),
             at: Some(STEPS.len()),
             word: "Merged".into(),

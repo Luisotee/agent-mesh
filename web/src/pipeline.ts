@@ -34,7 +34,7 @@ export interface PipelineRow {
   /** The step the ring is on; `steps.length` when every step is passed. */
   at: number
   tone: RowTone
-  /** The word beside the title: the stage's, or "Ready to merge", "Held by you", "Fixing". */
+  /** The word beside the title: the agent's own (`said`), else the stage's, "Ready to merge", "Held by you" or "Fixing". */
   word: string
   /** What it is doing, one line, from live facts (never prose the worker wrote about itself). */
   doing: string
@@ -42,7 +42,7 @@ export interface PipelineRow {
   pr?: PullRequest
   /** Needs the user: an overlay on whichever step it stopped at, not a step. */
   needs: boolean
-  /** Its urgency for the user, 0 first (the dock's order). */
+  /** Its urgency for the user, 0 first (`STAGE_RANK`). */
   rank: number
 }
 
@@ -95,7 +95,11 @@ function afterBuild(pr: PullRequest): { at: number; word?: string } {
   return { at: MERGE, word: pr.held ? 'Held by you' : 'Ready to merge' }
 }
 
-function rowOf(a: OverviewAgent, repo: string): PipelineRow {
+/** Words that say more of an agent than the step of the road it is at. */
+const withoutRoad = (said?: string) => said === 'Stopped' || said === 'Quiet' || said === 'At a limit'
+
+/** `said`: what the agent's own row says it does, which the task says too unless it needs the user or failed (`app/`'s `pipeline.rs`). */
+function rowOf(a: OverviewAgent, repo: string, said?: string): PipelineRow {
   const stage = STAGES[a.stage]
   const pr = prOf(a, stage)
   const title = shortName({ name: a.name, repo, title: a.title })
@@ -108,10 +112,10 @@ function rowOf(a: OverviewAgent, repo: string): PipelineRow {
   // No pull request: a worker that reported has done its job (the short road); an idle one waits for a task.
   if (!pr && (stage === 'done' || stage === undefined)) {
     if (stage === 'done' || a.report) {
-      return { ...base, kind: 'work', steps: NO_STEPS, at: 0, tone: 'done', word: 'Done', doing: line(a.report, a.stageDetail, a.about), rank: STAGE_RANK.done }
+      return { ...base, kind: 'work', steps: NO_STEPS, at: 0, tone: 'done', word: 'Finished', doing: line(a.report, a.stageDetail, a.about), rank: STAGE_RANK.done }
     }
-    const word = a.state === AgentState.STARTING ? 'Starting' : 'Idle'
-    const doing = line(a.now, a.about)
+    const word = said ?? (a.state === AgentState.STARTING ? 'Starting' : 'Idle')
+    const doing = line(withoutRoad(said) ? '' : a.now, a.about)
     // The word already says it: a line that only repeats it is left out.
     return { ...base, kind: 'work', steps: NO_STEPS, at: 0, tone: 'rest', word, doing: doing.toLowerCase() === word.toLowerCase() ? '' : doing, rank: STAGE_RANK.none }
   }
@@ -146,30 +150,30 @@ function rowOf(a: OverviewAgent, repo: string): PipelineRow {
       const next = afterBuild(pr!)
       at = next.at
       word = next.word ?? word
-      doing = [`#${pr!.number}`, pr!.checks && `checks ${pr!.checks}`].filter(Boolean).join(' · ')
+      // The agent's own word stands beside its title, so what its pull request waits for goes in the line.
+      const waits = !a.reviewed ? 'not reviewed' : at !== MERGE ? '' : pr!.held ? 'held by you' : 'ready to merge'
+      doing = [`#${pr!.number}`, pr!.checks && `checks ${pr!.checks}`, waits].filter(Boolean).join(' · ')
     }
   }
   // Review is ticked only once a review round ran: an open pull request nobody reviewed stays at the Review step.
   const atMerge = at === MERGE
-  if (pr && !a.reviewed && at > REVIEW) {
-    at = REVIEW
-    if (word === 'Ready to merge' || word === 'Checks') word = 'Not reviewed'
-  }
+  if (pr && !a.reviewed && at > REVIEW) at = REVIEW
   const resting = stage === 'done' || !stage
   // At rest, failing checks are a failure for the eye and the order; otherwise the step says it (ready to merge, or at its checks).
   const failing = resting && pr?.checks === 'failing'
   const tone: RowTone = failing ? 'failed' : resting ? (atMerge ? 'review' : 'checks') : stage
+  if (said && !base.needs && stage !== 'failed') word = said
   return { ...base, kind: 'change', steps: CHANGE_STEPS, at, tone, word, doing, rank: failing ? STAGE_RANK.failed : resting ? 1 : rank }
 }
 
 /** The pipeline of a run from its overview; `repo` is the run's project, which short names drop from a worker's name. */
-export function pipelineOf(o: RunOverview, repo: string): Pipeline {
+export function pipelineOf(o: RunOverview, repo: string, said?: (agentId: string) => string | undefined): Pipeline {
   const seen = new Set<string>()
   const rows: PipelineRow[] = []
   for (const a of [...o.trouble, ...o.working, ...o.idle]) {
     if (a.role !== AgentRole.WORKER || seen.has(a.agentId)) continue
     seen.add(a.agentId)
-    rows.push(rowOf(a, repo))
+    rows.push(rowOf(a, repo, said?.(a.agentId)))
   }
   const byId = new Map(rows.map((r) => [r.agentId, r]))
   const recent: MergedRow[] = []
@@ -201,9 +205,4 @@ export function pipelineOf(o: RunOverview, repo: string): Pipeline {
     segments: [...recent.map((): RowTone => 'merged'), ...changes.map((r) => r.tone)],
     backlog: o.backlog.length,
   }
-}
-
-/** "2 of 6 merged", empty when no change worker is in the run. */
-export function mergedText(p: Pick<Pipeline, 'merged' | 'total'>): string {
-  return p.total > 0 ? `${p.merged} of ${p.total} merged` : ''
 }

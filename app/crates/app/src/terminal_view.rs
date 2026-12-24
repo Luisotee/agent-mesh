@@ -5,6 +5,8 @@ use std::cell::RefCell;
 use std::ops::Range;
 use std::rc::Rc;
 
+use agent_mesh_client::lists::is_alive;
+use agent_mesh_client::proto::Agent;
 use agent_mesh_client::{Host, Terminal as Link, TerminalEvent, TerminalOf, TerminalState};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
@@ -58,6 +60,8 @@ pub struct TerminalPane {
     /// Wheel travel that has not made a whole line yet.
     scrolled: f32,
     reader: Option<Task<()>>,
+    /// The host's id of the agent's terminal as this was opened.
+    at: String,
 }
 
 fn rgb_of(c: u32) -> RgbColor {
@@ -154,6 +158,10 @@ impl TerminalPane {
         term.on_pty_write(move |_, data| answers.borrow_mut().extend_from_slice(data))?;
         let (render, row_iterator, cell_iterator, keys) = (RenderState::new()?, RowIterator::new()?, CellIterator::new()?, Encoder::new()?);
         let host = host.clone();
+        let at = match &of {
+            TerminalOf::Agent(id) => host.state().agents.get(id).map_or_else(String::new, |a| a.terminal_id.clone()),
+            _ => String::new(),
+        };
         Ok(cx.new(|cx| {
             let focus = cx.focus_handle();
             focus.focus(window, cx);
@@ -177,8 +185,19 @@ impl TerminalPane {
                 text: Vec::new(),
                 scrolled: 0.,
                 reader: None,
+                at,
             }
         }))
+    }
+
+    /// Whether its program has ended, or the host won't show it.
+    pub fn is_over(&self) -> bool {
+        self.state.is_over()
+    }
+
+    /// Whether it is over and `agent` runs in another terminal by now.
+    pub fn is_behind(&self, agent: &Agent) -> bool {
+        self.is_over() && is_alive(agent) && !agent.terminal_id.is_empty() && agent.terminal_id != self.at
     }
 
     fn attach(&mut self, cx: &mut Context<Self>) {
@@ -359,7 +378,7 @@ impl TerminalPane {
         let accent = Rail::of(cx).accent;
         let snapshot = self.render.update(&self.term)?;
         let colors = snapshot.colors()?;
-        let cursor: Option<CursorViewport> = if snapshot.cursor_visible()? { snapshot.cursor_viewport()? } else { None };
+        let cursor: Option<CursorViewport> = if !self.state.is_over() && snapshot.cursor_visible()? { snapshot.cursor_viewport()? } else { None };
         let selection = self.selection.map(|(a, b)| if (a.1, a.0) <= (b.1, b.0) { (a, b) } else { (b, a) });
         let mut rows = self.rows.update(&snapshot)?;
         let mut y: u16 = 0;

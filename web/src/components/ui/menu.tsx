@@ -21,6 +21,14 @@ const POPUP =
 const ITEM =
   'flex cursor-default items-center gap-3 rounded-[10px] px-3 py-2 outline-none coarse:py-3 select-none data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-accent-foreground'
 
+/** A row's name; one that can't be picked has why under it, to be read whole. */
+const Named = ({ label, why }: { label: string; why?: string }) => (
+  <span className="min-w-0 flex-1">
+    {label}
+    {why && <span className="block max-w-72 text-xs text-muted-foreground">{why}</span>}
+  </span>
+)
+
 function Items({ entries }: { entries: MenuEntry[] }) {
   // A heading and the entries after it (to the next heading or line) are one labelled group.
   const out: React.ReactNode[] = []
@@ -53,8 +61,8 @@ function Items({ entries }: { entries: MenuEntry[] }) {
         <Base.SubmenuRoot key={i}>
           <Base.SubmenuTrigger disabled={e.disabled} label={e.label} className={cn(ITEM, 'data-popup-open:bg-accent')}>
             {e.icon}
-            <span className="flex-1">{e.label}</span>
-            {e.hint && <span className="max-w-40 truncate text-xs text-muted-foreground">{e.hint}</span>}
+            <Named label={e.label} why={e.disabled ? e.hint : undefined} />
+            {!e.disabled && e.hint && <span className="max-w-40 truncate text-xs text-muted-foreground">{e.hint}</span>}
             <ChevronRight aria-hidden className="size-3.5 text-muted-foreground" />
           </Base.SubmenuTrigger>
           <Base.Portal>
@@ -73,8 +81,8 @@ function Items({ entries }: { entries: MenuEntry[] }) {
       const item = (
         <Base.Item key={i} disabled={e.disabled} onClick={e.onSelect} {...(radio ? { role: 'menuitemradio', 'aria-checked': e.checked } : {})} className={cn(ITEM, e.destructive && 'text-destructive')}>
           {e.icon}
-          <span className="flex-1">{e.label}</span>
-          {e.hint && <span className="text-xs text-muted-foreground">{e.hint}</span>}
+          <Named label={e.label} why={e.disabled ? e.hint : undefined} />
+          {!e.disabled && e.hint && <span className="text-xs text-muted-foreground">{e.hint}</span>}
           {e.checked && <Check aria-hidden className="size-3.5" />}
         </Base.Item>
       )

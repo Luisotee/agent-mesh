@@ -6,6 +6,7 @@ import { VendorIcon } from '@/components/vendor-icon'
 import { heldForLead, repoName } from '@/derive'
 import type { GetCostResponse } from '@/gen/agentmesh/v1/report_pb'
 import type { BacklogItem, OverviewPR, RunOverview } from '@/gen/agentmesh/v1/mesh_pb'
+import { AgentPhase } from '@/gen/agentmesh/v1/types_pb'
 import { cn } from '@/lib/utils'
 import type { HostRuntime } from '@/model'
 import { pipelineOf, type PipelineRow } from '@/pipeline'
@@ -19,7 +20,7 @@ import { isAlive, type Lead } from '../lists'
 import { useReadOnly } from '../pages/kit'
 import { href } from '../router'
 import { useHost, type HostLists } from '../use'
-import { lastWord } from '../words'
+import { doing, lastWord } from '../words'
 import { Nothing, Steps } from './parts'
 
 const FIRST = 4
@@ -80,14 +81,16 @@ interface Job extends PipelineRow { over: boolean }
 /** The run's tasks: a worker with a prompt held for the user waits for them, and one whose process ended is over, though the overview may say neither. */
 function tasksOf(at: HostLists, lead: Lead, o: RunOverview): Job[] {
   const s = at.host.store.getState()
-  const { rows, recent } = pipelineOf(o, lead.agent?.repo ?? '')
-  const jobs = rows.map((r): Job => {
+  const { rows, recent } = pipelineOf(o, lead.agent?.repo ?? '', (id) => s.agents[id] && doing(s, at.lists, s.agents[id]))
+  // A planner whose plan another agent builds has no task of its own: that one's is its task.
+  const builds = (id: string) => !(s.agents[id]?.phase === AgentPhase.PLANNING && s.agents[s.agents[id].executorId])
+  const jobs = rows.filter((r) => builds(r.agentId)).map((r): Job => {
     const a = s.agents[r.agentId]
     const prompt = s.permissions.find((p) => p.agentId === r.agentId && !heldForLead(p))
     const needs = r.needs || !!prompt
     if (needs) {
       const ask = o.needsYou.find((w) => w.forUser && w.agentId === r.agentId)
-      return { ...r, needs, word: 'Waiting for you', doing: ask?.message?.body || ask?.detail || prompt?.questions[0]?.question || (prompt && [prompt.tool, prompt.summary].filter(Boolean).join(': ')) || r.doing, rank: 0, over: false }
+      return { ...r, needs, word: 'Needs you', doing: ask?.message?.body || ask?.detail || prompt?.questions[0]?.question || (prompt && [prompt.tool, prompt.summary].filter(Boolean).join(': ')) || r.doing, rank: 0, over: false }
     }
     if (a && !isAlive(a) && !a.pendingReopen) return { ...r, word: lastWord(s, at.lists, a)[0], over: true }
     return { ...r, over: r.kind === 'work' && r.tone === 'done' }

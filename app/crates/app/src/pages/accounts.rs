@@ -171,7 +171,7 @@ impl View {
             row = row.chip(kit::chip(if a.paid { "paid" } else { "free" }, cx));
         }
         if a.in_use > 0 {
-            row = row.chip(kit::chip(format!("{} agents", a.in_use), cx));
+            row = row.chip(kit::chip(format!("{} agent{}", a.in_use, if a.in_use == 1 { "" } else { "s" }), cx));
         }
         let vendor = Vendor::of_cli(&a.cli);
         if let Some(window) = state.usage.as_ref().and_then(|u| u.quotas.iter().find(|q| q.vendor == vendor && q.account == a.id)).and_then(|q| q.worst()) {

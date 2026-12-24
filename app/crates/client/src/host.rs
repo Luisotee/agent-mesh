@@ -22,13 +22,14 @@ use crate::proto::subscribe_events_response::Frame;
 use crate::proto::{
     ActorClass, Agent, AgentPhase, AgentPullRequests, AgentRole, ApproveAgentRequest, ClearModelHoldRequest, Cursor, GetUsageRequest, GetUsageResponse, HelloResponse, ListAccountsRequest,
     ListAgentWaitsRequest, ListAgentsRequest, ListDevicesRequest, ListMessagesRequest, ListModelChoicesRequest, ListPermissionsRequest, ListProfilesRequest, ListPromptsRequest,
-    ListPullRequestsRequest, ListRunsRequest, ListSettingsRequest, ListShellsRequest, ListWaitingRequest, MarkReadRequest, MessageType, QueuedPrompt, RunStatus, SendMessageRequest,
+    ListPullRequestsRequest, ListRunsRequest, ListSettingsRequest, ListShellsRequest, ListWaitingRequest, MarkReadRequest, MessageType, QueuedPrompt, Run, RunStatus, SendMessageRequest,
     SendPromptAnywayRequest, SubscribeEventsRequest, WithdrawPromptRequest,
 };
 use crate::rpc::{Call, Mesh};
-use crate::state::{Connection, HostState, Load, MessageKey, millis};
+use crate::state::{Closed, Connection, HostState, Load, MessageKey, millis};
 use crate::store::Store;
 use crate::usage::Hold;
+use crate::words;
 
 /// The shortest time between two pictures of the state: a burst of events is one redraw.
 const FRAME: Duration = Duration::from_millis(33);
@@ -41,6 +42,10 @@ const AGENTS_EVERY: Duration = Duration::from_secs(30);
 const PULL_REQUESTS_EVERY: Duration = Duration::from_secs(60);
 /// A background job ends and a deadline passes with no event.
 const WAITS_EVERY: Duration = Duration::from_secs(15);
+/// A host keeps every run it had. This many of the closed ones are read until all are asked for.
+const CLOSED_AT_FIRST: usize = 30;
+/// How many closed runs are asked for their agents at once.
+const CLOSED_AT_ONCE: usize = 8;
 const USAGE_EVERY: Duration = Duration::from_secs(60);
 const MESSAGE_RETRIES: u32 = 5;
 const MESSAGE_PAGE: i32 = 500;
@@ -50,6 +55,22 @@ const HISTORY: i64 = 20_000;
 const HISTORY_IDLE: Duration = Duration::from_secs(3);
 /// An event older than this wasn't "just now": history replayed after a reconnect doesn't notify.
 const LIVE_WITHIN_MS: i64 = 60_000;
+
+/// What carries an approved plan out, as the user picked it; what is empty is left to the host.
+#[derive(Clone, Debug, Default)]
+pub struct BuildOn {
+    pub kind: String,
+    pub model: String,
+    pub effort: String,
+}
+
+/// What an approved plan is built with, and the host's words on why.
+pub struct Building {
+    pub kind: String,
+    pub model: String,
+    pub effort: String,
+    pub why: String,
+}
 
 /// A host. Cheap to clone.
 #[derive(Clone)]
@@ -61,6 +82,8 @@ struct Inner {
     state: watch::Receiver<Arc<HostState>>,
     tasks: mpsc::UnboundedSender<Task>,
     retry: Arc<Notify>,
+    /// A change of the backlog made here.
+    backlog: Notify,
     stop: [AbortHandle; 2],
 }
 
@@ -127,11 +150,12 @@ impl Host {
             settings_readings: 0,
             late_settings: Vec::new(),
             messages: BTreeMap::new(),
+            closed_all: false,
             relay: None,
         };
         let runtime = &api.runtime;
         let stop = [runtime.spawn(connector.run()).abort_handle(), runtime.spawn(keeper.run(heard, todo)).abort_handle()];
-        Self(Arc::new(Inner { info, api, state, tasks, retry, stop }))
+        Self(Arc::new(Inner { info, api, state, tasks, retry, backlog: Notify::new(), stop }))
     }
 
     pub(crate) fn downgrade(&self) -> WeakHost {
@@ -196,6 +220,22 @@ impl Host {
         });
     }
 
+    /// Lists the runs that are over, with their agents, into [`HostState::closed`], where the newest
+    /// few always are. Those held are not read again, since a closed run does not change.
+    pub fn load_closed(&self) {
+        self.run(Keeper::read_closed);
+    }
+
+    /// Brings closed runs in among the live ones, where they can be opened, resumed and deleted like any other.
+    pub fn show_closed(&self, runs: Vec<String>) {
+        self.run(move |k| {
+            let Some(closed) = k.state.closed.clone() else { return };
+            for c in closed.iter().filter(|c| runs.contains(&c.run.id)) {
+                k.state.show_closed(c);
+            }
+        });
+    }
+
     /// Lists the prompts that wait in an agent's queue; events keep them after that. Read it when its chat is shown.
     pub fn load_prompts(&self, agent: &str) {
         let agent = agent.to_owned();
@@ -208,6 +248,10 @@ impl Host {
                 }
             });
         });
+    }
+
+    pub(crate) fn backlog_moved(&self) -> &Notify {
+        &self.0.backlog
     }
 
     /// Takes a prompt back out of an agent's queue; its text comes back to edit.
@@ -239,28 +283,57 @@ impl Host {
 
     /// Approves the plan of `agent`. A worker in its plan phase goes on to building (only `ApproveAgent` moves it on), on
     /// what was preset for it at spawn, else on the host's automatic pick; a lead's plan has no plan phase on the host and
-    /// is answered. Returns what the host says of what it goes on with, often nothing.
-    pub fn approve_plan(&self, agent: &Agent) -> Call<String> {
+    /// is answered. Returns what the building goes on with, or none for a lead's.
+    /// On what `to` names; with nothing named, on what the planner was given for the work, else its CLI's usual choice.
+    pub fn approve_plan(&self, agent: &Agent, to: BuildOn) -> Call<Option<Building>> {
         if !(agent.role() == AgentRole::Worker && agent.phase() == AgentPhase::Planning) {
             let answered = self.answer(&agent.id, "approved");
-            return Call::spawn(self.runtime(), async move { answered.await.map(|()| String::new()) });
+            return Call::spawn(self.runtime(), async move { answered.await.map(|()| None) });
         }
         let (host, agent) = (self.clone(), agent.clone());
         Call::spawn(self.runtime(), async move {
             let mut request = ApproveAgentRequest { agent: agent.id.clone(), ..Default::default() };
+            let moved = !to.kind.is_empty() && to.kind != agent.kind;
+            let kind = if moved { to.kind.clone() } else { agent.kind.clone() };
+            // Another CLI hands the work to a successor there. A CLI picked by hand is named even when it is the planner's
+            // own and no model is: with neither, the host's ranking may build on another one.
+            if moved || (!to.kind.is_empty() && to.model.is_empty()) {
+                request.kind.clone_from(&kind);
+            }
+            request.effort.clone_from(&to.effort);
+            if !to.model.is_empty() {
+                // The planning model as it is: only the deny list is lifted.
+                if !moved && to.effort.is_empty() && to.model == agent.model {
+                    request.keep_model = true;
+                } else {
+                    request.model.clone_from(&to.model);
+                }
             // A paired host's worker takes its own host's pick.
-            if agent.exec_tier.is_empty() && agent.exec_profile.is_empty() && agent.remote_id.is_empty() {
+            } else if moved || (agent.exec_tier.is_empty() && agent.exec_profile.is_empty() && agent.remote_id.is_empty()) {
                 // A host that can't say leaves the pick empty, and picks itself.
                 let choices = host.api().list_model_choices(ListModelChoicesRequest { agent: agent.id.clone(), ..Default::default() }).await;
-                if let Some(pick) = choices.ok().and_then(|c| c.clis.into_iter().find(|c| c.kind == agent.kind)?.default) {
+                if let Some(pick) = choices.ok().and_then(|c| c.clis.into_iter().find(|c| c.kind == kind)?.default) {
                     if pick.tier.is_empty() {
-                        (request.model, request.effort) = (pick.model, pick.effort);
+                        request.model = pick.model;
+                        if request.effort.is_empty() {
+                            request.effort = pick.effort;
+                        }
                     } else {
                         request.tier = pick.tier;
                     }
                 }
             }
-            Ok(host.api().approve_agent(request).await?.note)
+            let answer = host.api().approve_agent(request).await?;
+            if let Some(executor) = &answer.executor {
+                // No event tells of the link: without it the planner stands beside its builder until the agents are read again.
+                let (planner, executor) = (agent.id.clone(), executor.id.clone());
+                host.update(move |s| s.handed_over(&planner, &executor));
+            }
+            let Some(on) = answer.executor.or(answer.agent) else { return Ok(None) };
+            // It may still be on the model it planned with.
+            let to = answer.reopen.unwrap_or_default();
+            let pick = |new: String, now: String| if new.is_empty() { now } else { new };
+            Ok(Some(Building { kind: on.kind, model: pick(to.model, on.model), effort: pick(to.effort, on.effort), why: answer.note }))
         })
     }
 
@@ -413,6 +486,8 @@ struct Keeper {
     /// The setting changes that came while the list was on its way: applied on top of it, not lost to it.
     late_settings: Vec<Frame>,
     messages: BTreeMap<String, RunReading>,
+    /// Every closed run was asked for, not the newest alone.
+    closed_all: bool,
     /// The relay address the host last named.
     relay: Option<(String, String)>,
 }
@@ -573,6 +648,8 @@ impl Keeper {
                         }
                     }
                 }
+                // Other agents may be named in it too.
+                let (title, body) = (words::named(&self.state, &title), words::named(&self.state, &body));
                 let notice = Notice {
                     host: self.host.clone(),
                     tag: format!("{}:{}", self.host, if n.tag.is_empty() { &n.agent_id } else { &n.tag }),
@@ -673,10 +750,93 @@ impl Keeper {
         let (runs, snapshot) = (self.api.list_runs(ListRunsRequest { all: true }), snapshot.clone());
         self.then(runs, move |k, r| {
             if let Ok(r) = r {
-                k.state.setup_runs = r.runs.into_iter().filter(|r| r.setup).map(|r| r.id).collect();
+                k.state.setup_runs = r.runs.iter().filter(|r| r.setup).map(|r| r.id.clone()).collect();
+                k.took_runs(&r.runs);
+                k.took_closed(r.runs);
             }
             // No run has this id, so only what concerns no run comes, settings among it: the whole log is cheap to ask for.
             k.read_log(&snapshot, "-", 0, HostState::add_changes);
+        });
+    }
+
+    /// What a list of every run says of the closed ones held here: which are gone, and what became of the others' agents.
+    fn took_runs(&mut self, listed: &[Run]) {
+        self.state.keep_runs(&listed.iter().map(|r| r.id.as_str()).collect());
+        for run in listed.iter().filter(|r| r.status() == RunStatus::Closed) {
+            // One that is as it was held has the agents that are held.
+            if self.state.runs.get(&run.id).is_none_or(|had| **had == *run) {
+                continue;
+            }
+            self.state.put_run(Some(run));
+            let agents = self.api.list_agents(ListAgentsRequest { run_id: run.id.clone() });
+            self.then(agents, |k, r| {
+                if let Ok(r) = r {
+                    k.state.merge_agents(r.agents);
+                }
+            });
+        }
+    }
+
+    fn read_closed(&mut self) {
+        // A reading under way goes on to the rest then.
+        self.closed_all = true;
+        if !self.state.synced || std::mem::replace(&mut self.state.closed_reading, true) {
+            return;
+        }
+        self.state.closed_error = None;
+        let runs = self.api.list_runs(ListRunsRequest { all: true });
+        self.then(runs, |k, r| {
+            k.state.closed_reading = false;
+            match r {
+                Ok(r) => k.took_closed(r.runs),
+                Err(e) => {
+                    k.state.note(format!("couldn't read the runs that are over: {e}"));
+                    k.state.closed_error = Some(e.to_string().into());
+                }
+            }
+        });
+    }
+
+    /// Reads the agents of the closed runs of a listing that are not held as they are there.
+    fn took_closed(&mut self, listed: Vec<Run>) {
+        if std::mem::replace(&mut self.state.closed_reading, true) {
+            return;
+        }
+        self.state.closed_error = None;
+        let mut runs: Vec<Run> = listed.into_iter().filter(|r| r.status() == RunStatus::Closed && !r.setup).collect();
+        runs.sort_by_key(|r| std::cmp::Reverse(millis(r.created_at)));
+        let had = self.state.closed.clone().unwrap_or_default();
+        // A run that was resumed and closed again since has other agents.
+        let kept: Vec<Closed> = runs.iter().filter_map(|r| had.iter().find(|c| *c.run == *r).cloned()).collect();
+        let new = runs.into_iter().filter(|r| !kept.iter().any(|c| c.run.id == r.id)).collect();
+        self.read_closed_agents(new, kept);
+    }
+
+    /// The host lists agents a run at a time. A few are asked for at once, and what is there shows as it comes.
+    fn read_closed_agents(&mut self, mut left: Vec<Run>, mut read: Vec<Closed>) {
+        read.sort_by_key(|c| std::cmp::Reverse(millis(c.run.created_at)));
+        self.state.closed = Some(Arc::new(read.clone()));
+        self.state.show_told();
+        let enough = |next: &Run| !self.closed_all && read.iter().filter(|c| millis(c.run.created_at) >= millis(next.created_at)).count() >= CLOSED_AT_FIRST;
+        if left.first().is_none_or(enough) {
+            self.state.closed_reading = false;
+            return;
+        }
+        let rest = left.split_off(left.len().min(CLOSED_AT_ONCE));
+        let asked = left.into_iter().map(|run| {
+            let agents = self.api.list_agents(ListAgentsRequest { run_id: run.id.clone() });
+            async move { agents.await.map(|r| Closed { run: Arc::new(run), agents: Arc::new(r.agents) }) }
+        });
+        let asked = futures_util::future::join_all(asked.collect::<Vec<_>>());
+        self.then(async move { Ok(asked.await) }, move |k, r| {
+            // One that failed is asked for again the next time.
+            for one in r.into_iter().flatten() {
+                match one {
+                    Ok(one) => read.push(one),
+                    Err(e) => k.state.closed_error = Some(e.to_string().into()),
+                }
+            }
+            k.read_closed_agents(rest, read);
         });
     }
 

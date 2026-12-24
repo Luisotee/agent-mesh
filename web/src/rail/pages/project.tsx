@@ -2,7 +2,7 @@ import { Boxes, Check, Compass, Cpu, FolderPen, Palette, Pencil, Pin, Plus, Slid
 import type { JsonValue } from '@bufbuild/protobuf'
 import { setMode, setPace, setSetting } from '@/actions'
 import { hasLevels, levelOf, listOf, nameEntries, withLevel, type Level } from '@/autonomy'
-import { useApp, useHostState } from '@/context'
+import { useApp, useAppState, useHostState } from '@/context'
 import { repoName, sameRepo } from '@/derive'
 import type { HostRuntime } from '@/model'
 import { jsonOf } from '@/prefs'
@@ -59,10 +59,13 @@ function Body({ at, project: p }: Of) {
 function Look({ host, p, locked }: { host: HostRuntime; p: Project; locked: boolean }) {
   const { busy, act } = useAct()
   const off = locked || busy
-  const shown = useHostState(host, (s) => !!p.repo && pinsOf(s).includes(p.repo))
+  const app = useApp()
+  const onHost = useHostState(host, (s) => !!p.repo && pinsOf(s).includes(p.repo))
+  const shown = useAppState((s) => !!s.pins[p.hostId]?.includes(p.repo)) || onHost
   const rename = () => ask({ title: `Rename ${p.name}`, action: 'Rename', line: { label: 'Name', value: p.name }, run: (name) => setLook(host, p, { name: name === base(p.repo) ? '' : name }) })
   const keep = (on: boolean) => act(() => {
     const rest = pinsOf(host.store.getState()).filter((r) => r !== p.repo)
+    if (!on) app.unpin(p.hostId, [p.repo])
     return setSetting(host.client, SHOWN, (on ? [...rest, p.repo] : rest) as JsonValue)
   })
   return (

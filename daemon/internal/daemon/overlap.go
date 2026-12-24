@@ -2,8 +2,9 @@ package daemon
 
 // Early warning for live workers of one run whose changes touch the same files: the daemon checks every
 // overlapSweepEvery and, for a pair of live workers of one run in one repo that share changed files (committed or
-// not; stacked pairs skipped), sends each worker one `[mesh overlap <otherId>]` info (pushIntoTurn with noReopen, else
-// rung at its next prompt) telling it to settle order with the other, and gives its lead a quiet alert (one per
+// not; stacked pairs skipped), sends each worker one `[mesh overlap <otherId>]` info (told in its running turn
+// through the busy channel, so no tool call is cut, and rung at its next prompt otherwise) telling it to settle order
+// with the other, and gives its lead a quiet alert (one per
 // worker per task). One note per pair per task (`delivery.overlap_notes`), so it holds across restarts and new shared
 // files do not ring again.
 
@@ -17,6 +18,10 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
+
+// overlapMark starts the daemon's `[mesh overlap <id>]` note. It is a [mesh ...] line, so the busy notice
+// (busynotice.go) and the checkpoint episode measure from it, and latestUserPrompt leaves it out.
+const overlapMark = "[mesh overlap "
 
 // overlapSweepEvery is how often live workers' changes are compared for shared files.
 const overlapSweepEvery = 2 * time.Minute
@@ -197,7 +202,7 @@ func overlapTold(r store.Reader, selfID string, task *v1.Message, otherID string
 	if err != nil {
 		return false, err
 	}
-	head := "[mesh overlap " + otherID + "]"
+	head := overlapMark + otherID + "]"
 	for _, m := range msgs {
 		if m.From.GetId() == meshActor.Id && strings.HasPrefix(m.Body, head) && (m.CreatedAt == nil || !m.CreatedAt.AsTime().Before(since)) {
 			return true, nil
@@ -207,8 +212,8 @@ func overlapTold(r store.Reader, selfID string, task *v1.Message, otherID string
 }
 
 // sendOverlapNote stores one overlap note for self (unless it already has one about other since its current task) and
-// its lead's quiet alert, pushes the note into a running turn where the CLI has send-now, else lets it ring at the
-// next prompt. The note is peer data, not an instruction.
+// its lead's quiet alert, and tells the note in the agent's running turn through the busy channel (never by typing,
+// so no tool call is cut), ringing at its next prompt otherwise. The note is peer data, not an instruction.
 func (d *Daemon) sendOverlapNote(ctx context.Context, self, other *v1.Agent, shared []string) {
 	body, leadText := overlapNote(self, other, shared)
 	mu := d.agentLock(self.Id)
@@ -256,7 +261,5 @@ func (d *Daemon) sendOverlapNote(ctx context.Context, self, other *v1.Agent, sha
 		return
 	}
 	d.ringMsg(told)
-	if err := d.pushIntoTurn(ctx, self, stored, true); err != nil && ctx.Err() == nil {
-		d.log.Warn("pushing an overlap note into its turn", "agent", self.Name, "err", err)
-	}
+	d.noticeInTurn(ctx, self, stored, false)
 }

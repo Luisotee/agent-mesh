@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -77,9 +79,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.chat.say
+import dev.agentmesh.android.derive.cliUnavailable
+import dev.agentmesh.android.derive.cliName
+import dev.agentmesh.android.derive.cliChoices
 import dev.agentmesh.android.derive.LeadItem
 import dev.agentmesh.android.derive.Mode
 import dev.agentmesh.android.derive.Pace
+import dev.agentmesh.android.derive.LeadMark
 import dev.agentmesh.android.derive.ProjectTab
 import dev.agentmesh.android.derive.ShellRow
 import dev.agentmesh.android.derive.projectModeValue
@@ -98,7 +104,7 @@ import dev.agentmesh.android.ui.ReadingWidth
 import dev.agentmesh.android.ui.SheetTitle
 import dev.agentmesh.android.ui.Skeleton
 import dev.agentmesh.android.ui.SkeletonRows
-import dev.agentmesh.android.ui.WorkingRing
+import dev.agentmesh.android.ui.LeadMarks
 import dev.agentmesh.android.ui.clock
 import dev.agentmesh.android.ui.collectAsStateWithLifecycleCompat
 import dev.agentmesh.android.ui.copyToClipboard
@@ -139,8 +145,7 @@ fun HomeScreen(model: HomeModel, a: HomeActions, modifier: Modifier = Modifier, 
     val reduced = LocalReducedMotion.current
     fun go(i: Int) { scope.launch { if (reduced) pager.scrollToPage(i) else pager.animateScrollToPage(i) } }
     BackHandler(enabled = pager.currentPage > 0) { go(0) }
-    val projects = remember(model.tabs) { model.tabs.all.associateBy { it.key } }
-    CompositionLocalProvider(LocalAsk provides { host, action -> asking = host to action }, LocalOpenAgent provides open, LocalProjects provides projects) {
+    CompositionLocalProvider(LocalAsk provides { host, action -> asking = host to action }, LocalOpenAgent provides open, LocalProjects provides model.tabs.byKey) {
         Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().testTag("home")) {
             TopRow(model, limits, a) { showLimits = true }
             model.hosts.forEach { h -> key(h.hostId) { RecordControl(h.hostId, h.name, asking = recordOn == h.hostId) { recordOn = "" } } }
@@ -224,7 +229,7 @@ private fun ProjectTabs(model: HomeModel, a: HomeActions, selected: Int, onSelec
                     val canAct = model.canAct(t.hostId)
                     WithMenu({ d -> ProjectMenu(t, model, canAct, a, d) }, Modifier.padding(start = if (framed && t.group.isNotEmpty()) 6.dp else 0.dp, end = if (last) 6.dp else 0.dp).onPlaced { c -> places[t.key] = c.positionInParent().x.toInt().let { x -> x..x + c.size.width } }) { menu -> TabTile(
                         t.name, selected == i + 1, projectIcon(t.icon), tile = tone.color, ink = rail.ink, ground = tone.tint, label = if (selected == i + 1) tone.color else MaterialTheme.colorScheme.onSurfaceVariant,
-                        asks = t.asks, fresh = t.fresh, working = t.working, up = t.up, host = if (model.many) t.hostName else "",
+                        asks = t.asks, fresh = t.fresh, marks = t.marks, up = t.up, host = if (model.many) t.hostName else "",
                         parts = t.inside.map { toneOf(it.colour).color }, open = t.group.isNotEmpty() && t.inside.isEmpty(),
                         frame = if (framed) RoundedCornerShape(topStart = if (t.group.isNotEmpty()) 24.dp else 0.dp, topEnd = if (last) 24.dp else 0.dp) else null,
                         // Holding a project groups it with others; a super project and what is in one show what else there is.
@@ -258,17 +263,17 @@ private fun LeadsTab(model: HomeModel, selected: Boolean, onClick: () -> Unit) {
     val r = rail
     TabTile(
         "Leads", selected, Lucide.Crown, tile = if (selected) r.drawn else r.agent, ink = if (selected) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurface, ground = r.page,
-        label = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, asks = model.tabs.tabs.sumOf { it.asks } + model.tabs.operators.values.sumOf { it.asks }, fresh = model.tabs.tabs.any { it.fresh }, working = false, up = true, host = "", onClick = onClick,
+        label = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, asks = model.tabs.tabs.sumOf { it.asks } + model.tabs.operators.values.sumOf { it.asks }, fresh = model.tabs.tabs.any { it.fresh }, marks = null, beside = model.tabs.tabs.isNotEmpty(), up = true, host = "", onClick = onClick,
     )
 }
 
 @Composable
 private fun TabTile(
-    name: String, selected: Boolean, icon: ImageVector, tile: Color, ink: Color, ground: Color, label: Color, asks: Int, fresh: Boolean, working: Boolean, up: Boolean, host: String,
+    name: String, selected: Boolean, icon: ImageVector, tile: Color, ink: Color, ground: Color, label: Color, asks: Int, fresh: Boolean, /** Its leads, one badge each; null for the tab that is no project's. */ marks: List<Pair<String, LeadMark>>?, /** Projects stand beside it. */ beside: Boolean = true, up: Boolean, host: String,
     modifier: Modifier = Modifier, /** A folded super project's repos, as small tiles in one. */ parts: List<Color> = emptyList(), /** An open super project: its tile is only drawn round. */ open: Boolean = false,
     /** The frame it stands in with others of its super project. */ frame: RoundedCornerShape? = null, onHold: (() -> Unit)? = null, onClick: () -> Unit,
 ) {
-    val words = listOfNotNull(name, host.ifEmpty { null }, if (asks > 0) "$asks waiting for you" else if (fresh) "new for you" else null, if (working) "working" else null, if (!up) "offline" else null).joinToString()
+    val words = listOfNotNull(name, host.ifEmpty { null }, if (asks > 0) "$asks waiting for you" else if (fresh) "new for you" else null, marks?.groupBy({ it.second }, { it.first })?.entries?.joinToString { (m, l) -> "${l.size} ${if (l.size == 1) "lead" else "leads"} ${m.said(l.size)}" }?.ifEmpty { null }, if (!up) "offline" else null).joinToString()
     Box(
         modifier.then(if (frame != null) Modifier.background(rail.soft, frame) else Modifier).clip(TAB).background(if (selected) ground else Color.Transparent)
             .combinedClickable(role = Role.Tab, onLongClickLabel = if (onHold != null) "Group it or change it" else null, onLongClick = onHold, onClick = onClick)
@@ -277,7 +282,7 @@ private fun TabTile(
     ) {
         Column(
             Modifier.widthIn(min = 88.dp, max = (128 * LocalDensity.current.fontScale.coerceIn(1f, 1.8f)).dp).heightIn(min = 104.dp).padding(start = 10.dp, end = 10.dp, top = 14.dp, bottom = 11.dp).clearAndSetSemantics {},
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
                 val shape = RoundedCornerShape(16.dp)
@@ -288,10 +293,11 @@ private fun TabTile(
                 }
                 else if (open) Box(Modifier.size(52.dp).border(2.dp, tile, shape), contentAlignment = Alignment.Center) { Icon(Lucide.LayoutGrid, null, Modifier.size(23.dp), tint = tile) }
                 else Box(Modifier.size(52.dp).background(if (up) tile else tile.copy(alpha = 0.4f), shape), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(26.dp), tint = ink) }
-                if (working) WorkingRing(64.dp)
-                if (asks > 0) NeedCount(asks, Modifier.align(Alignment.TopEnd).offset(8.dp, (-8).dp))
-                else if (fresh) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp).size(12.dp).background(rail.drawn, CircleShape))
+                if (marks == null) NeedCount(asks, Modifier.align(Alignment.TopEnd).offset(8.dp, (-8).dp))
+                if (fresh && (marks != null || asks == 0)) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp).size(12.dp).background(rail.drawn, CircleShape))
             }
+            // The Leads tab keeps the row empty, so its name stands level with the projects'.
+            if (marks != null || beside) LeadMarks(marks.orEmpty(), tile)
             Text(name, style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold, color = label, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -299,9 +305,11 @@ private fun TabTile(
 
 /** A tab's page: its ground meets the tab's, and the buttons float at its foot. */
 @Composable
-private fun Page(ground: Color, squareStart: Boolean, foot: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit, content: LazyListScope.() -> Unit) {
+private fun Page(ground: Color, squareStart: Boolean, foot: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit, list: LazyListState = rememberLazyListState(), over: @Composable (Modifier) -> Unit = {}, content: LazyListScope.() -> Unit) {
     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(topStart = if (squareStart) 0.dp else 32.dp, topEnd = 32.dp)).background(ground), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(Modifier.widthIn(max = ReadingWidth).fillMaxSize(), contentPadding = PaddingValues(top = 14.dp, bottom = FOOT), content = content)
+        val place = Modifier.widthIn(max = ReadingWidth).fillMaxSize()
+        LazyColumn(place, list, contentPadding = PaddingValues(top = 14.dp, bottom = FOOT), content = content)
+        over(place)
         Row(Modifier.align(Alignment.BottomCenter).widthIn(max = ReadingWidth).fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { foot() }
     }
 }
@@ -323,6 +331,11 @@ private fun NewLead(container: Color, ink: Color, onClick: () -> Unit) {
 private fun LeadsPage(model: HomeModel, a: HomeActions, firstOpen: Boolean, onRecord: (String) -> Unit) {
     val now = rememberNowMs(false)
     val leads = model.tabs.leads
+    val earlier = remember(model.tabs) { model.tabs.earlier }
+    var open by rememberSaveable { mutableStateOf(false) }
+    val unread = model.hosts.sumOf { it.unread }
+    val unreadable = model.hosts.sumOf { it.unreadable }
+    OlderRuns(model, open)
     val starts = model.hosts.flatMap { h -> h.starts.map { h to it } }
     Page(
         rail.page, squareStart = firstOpen,
@@ -339,9 +352,14 @@ private fun LeadsPage(model: HomeModel, a: HomeActions, firstOpen: Boolean, onRe
         },
     ) {
         if (model.loading) item(key = "loading") { SkeletonRows("Loading the leads", Modifier.padding(horizontal = 18.dp, vertical = 12.dp), rows = 6) }
-        else if (leads.isEmpty() && starts.isEmpty()) item(key = "empty") { Text("No lead is running.", Modifier.padding(horizontal = 24.dp, vertical = 18.dp).testTag("home-empty"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        // With every host away the line above says so, and what runs there is not known.
+        else if (leads.isEmpty() && starts.isEmpty() && model.hosts.any { it.up }) item(key = "empty") { Text("No lead is running.", Modifier.padding(horizontal = 24.dp, vertical = 18.dp).testTag("home-empty"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(starts, key = { "start:${it.second.id}" }, contentType = { "start" }) { (h, s) -> Box(motionItem()) { StartRow(s, if (model.many) h.name else "") { a.openStart(h.hostId, s.id) } } }
         items(leads, key = { it.second.key }, contentType = { "lead" }) { (tab, l) -> Box(motionItem()) { LeadLineRow(l, tab, model.many, model.canAct(l.row.hostId), now, a) } }
+        // The leads that are over, of every project: one with nothing else has no tab of its own.
+        if (earlier.size + unread + unreadable > 0) item(key = "earlier", contentType = "fold") { FoldRow("Earlier (${earlier.size + unread})", open, { open = !open }, Modifier.padding(horizontal = 12.dp).testTag("leads-earlier")) }
+        if (open) items(earlier, key = { "e:${it.second.key}" }, contentType = { "lead" }) { (tab, l) -> Box(motionItem()) { LeadLineRow(l, tab, model.many, model.canAct(l.row.hostId), now, a) } }
+        if (open && unreadable > 0) item(key = "unreadable") { Text(if (unreadable == 1) "One more could not be read." else "$unreadable more could not be read.", Modifier.padding(horizontal = 24.dp, vertical = 12.dp).testTag("leads-unreadable"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
@@ -366,15 +384,24 @@ private fun StartRow(s: ProjectStart, host: String, onClick: () -> Unit) {
 /** What belongs to a host and no project: the Operator, a recording, a plain agent, a super project. */
 @Composable
 private fun LeadsMenu(model: HomeModel, a: HomeActions, onRecord: (String) -> Unit, dismiss: () -> Unit) {
+    val runtimes by LocalContainer.current.runtimes.collectAsStateWithLifecycleCompat()
     if (model.writable.isEmpty()) MenuItem("This device is read-only", enabled = false) {}
     model.writable.forEachIndexed { i, h ->
         if (i > 0) HorizontalDivider()
         if (model.many) Text(h.name, Modifier.padding(horizontal = 14.dp, vertical = 8.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val operator = model.tabs.operators[h.hostId]
         val lead = operator?.row?.lead
+        val clis = remember(h.hostId) { runtimes[h.hostId]?.state?.value?.let { cliChoices(it.settings.keys, it.daemon) }.orEmpty() }
+        var choosing by remember(h.hostId) { mutableStateOf(false) }
         MenuItem("Operator", Lucide.Sparkles, enabled = h.up || lead != null, tag = "operator-${h.name}", note = if ((operator?.asks ?: 0) > 0) "Needs you" else "") {
+            if (lead == null && clis.count { cliUnavailable(it) == null } > 1) { choosing = !choosing; return@MenuItem }
             dismiss()
-            if (lead != null) a.openAgent(h.hostId, lead.id, Tab.Chat) else a.startOperator(h.hostId)
+            if (lead != null) a.openAgent(h.hostId, lead.id, Tab.Chat) else a.startOperator(h.hostId, "")
+        }
+        // None runs yet: the CLI it starts on, a missing or logged-out one with its reason. One that runs is moved from its chat.
+        if (choosing) clis.forEach { c ->
+            val why = cliUnavailable(c)
+            MenuItem("On ${cliName(c.kind)}", enabled = h.up && why == null, tag = "operator-on-${c.kind}", note = why.orEmpty()) { dismiss(); a.startOperator(h.hostId, c.kind) }
         }
         HorizontalDivider()
         MenuItem("Record", Lucide.Mic, enabled = h.up, tag = "record-${h.name}") { dismiss(); onRecord(h.hostId) }
@@ -393,7 +420,9 @@ private fun ProjectPage(tab: ProjectTab, model: HomeModel, a: HomeActions) {
     var opened by rememberSaveable(stateSaver = stringSet) { mutableStateOf(emptySet<String>()) }
     fun flip(k: String) { opened = if (k in opened) opened - k else opened + k }
     var options by remember { mutableStateOf(false) }
-    Page(tone.tint, squareStart = false, foot = { Box(Modifier.weight(1f)); if (canAct) NewLead(tone.color, rail.ink) { a.newLead(tab.hostId, tab.repo, tab.group) } }) {
+    OlderRuns(model, "earlier" in opened)
+    val list = rememberLazyListState()
+    Page(tone.tint, squareStart = false, foot = { Box(Modifier.weight(1f)); if (canAct) NewLead(tone.color, rail.ink) { a.newLead(tab.hostId, tab.repo, tab.group) } }, list, over = { m -> runtimes[tab.hostId]?.let { MessageLights(it.sent, tab.leads, list, m) } }) {
         item(key = "title", contentType = "title") {
             Row(Modifier.fillMaxWidth().padding(start = 26.dp, end = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -406,13 +435,15 @@ private fun ProjectPage(tab: ProjectTab, model: HomeModel, a: HomeActions) {
                 WithMenu({ d -> ProjectMenu(tab, model, canAct, a, d) }) { open -> IconButton(onClick = open, Modifier.size(48.dp).testTag("project-more")) { Icon(Lucide.Ellipsis, "More", Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) } }
             }
         }
-        val titled = tab.sections.size > 1
-        tab.sections.forEach { s ->
+        if (tab.sections.all { it.leads.isEmpty() && it.project.shells.isEmpty() && it.also.isEmpty() }) item(key = "none") { Text(if (tab.group.isNotEmpty() && tab.inside.isEmpty()) "No lead works across these projects yet." else "No lead is running here.", Modifier.padding(horizontal = 26.dp, vertical = 14.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        val sections = tab.sections + tab.below
+        val titled = sections.size > 1
+        sections.forEach { s ->
             val p = s.project
             if (titled && (s.leads.isNotEmpty() || p.shells.isNotEmpty() || s.also.any { it.across.isEmpty() })) item(key = "s:${p.key}", contentType = "section") {
                 Text(if (p.repo.endsWith("/groups/${tab.group}")) tab.name else p.name, Modifier.padding(start = 28.dp, top = 14.dp, bottom = 6.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            s.leads.forEach { l -> leadBlock(l, "", tone, canAct, a, waits, opened, ::flip) }
+            s.leads.forEach { l -> leadBlock(l, "", p.repo, tone, canAct, a, waits, opened, ::flip) }
             itemsIndexed(p.shells, key = { _, sh -> "sh:${sh.id}" }, contentType = { _, _ -> "shell" }) { i, sh -> Box(motionItem()) { ShellLine(tab.hostId, sh, p.shells.size > 1, i, canAct, a) } }
             // On a folded page the super project's own leads are at its top already.
             val across = if (tab.within.isEmpty()) emptyList() else s.also.filter { it.across.isNotEmpty() }
@@ -424,11 +455,10 @@ private fun ProjectPage(tab: ProjectTab, model: HomeModel, a: HomeActions) {
             if (also.isNotEmpty()) {
                 val k = "also:${p.key}"
                 item(key = k, contentType = "fold") { FoldRow("Also working here (${also.size})", k in opened, { flip(k) }, Modifier.padding(horizontal = 12.dp)) }
-                if (k in opened) also.forEach { l -> leadBlock(l, "also:${p.key}:", tone, canAct, a, waits, opened, ::flip) }
+                if (k in opened) also.forEach { l -> leadBlock(l, "also:${p.key}:", p.repo, tone, canAct, a, waits, opened, ::flip) }
             }
         }
-        if (tab.sections.all { it.leads.isEmpty() && it.project.shells.isEmpty() && it.also.isEmpty() }) item(key = "none") { Text("No lead is running here.", Modifier.padding(horizontal = 26.dp, vertical = 14.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        val earlier = tab.sections.flatMap { it.earlier }
+        val earlier = sections.flatMap { it.earlier }.distinctBy { it.key }
         if (earlier.isNotEmpty()) {
             item(key = "earlier", contentType = "fold") { FoldRow("Earlier (${earlier.size})", "earlier" in opened, { flip("earlier") }, Modifier.padding(horizontal = 12.dp)) }
             if ("earlier" in opened) items(earlier, key = { "e:${it.key}" }, contentType = { "lead" }) { l -> Box(motionItem().padding(horizontal = 12.dp)) { LeadCard(l, tone, canAct, a, waits) } }
@@ -438,16 +468,16 @@ private fun ProjectPage(tab: ProjectTab, model: HomeModel, a: HomeActions) {
 }
 
 /** A lead's card, its agents as a tree under it, and its ended ones in one fold. */
-private fun LazyListScope.leadBlock(l: LeadItem, prefix: String, tone: Tone, canAct: Boolean, a: HomeActions, waits: Map<String, dev.agentmesh.gen.agentmesh.v1.AgentWait>, opened: Set<String>, flip: (String) -> Unit) {
+private fun LazyListScope.leadBlock(l: LeadItem, prefix: String, /** The project of the page; its agents of another say which. */ here: String, tone: Tone, canAct: Boolean, a: HomeActions, waits: Map<String, dev.agentmesh.gen.agentmesh.v1.AgentWait>, opened: Set<String>, flip: (String) -> Unit) {
     val k = prefix + l.key
     item(key = "l:$k", contentType = "card") { Box(motionItem().padding(horizontal = 12.dp).padding(top = 4.dp)) { LeadCard(l, tone, canAct, a, waits) } }
     itemsIndexed(l.agents, key = { _, x -> "a:$k:${x.agent.id}" }, contentType = { _, _ -> "agent" }) { i, x ->
-        Box(motionItem().padding(horizontal = 12.dp)) { AgentTreeRow(l.row.hostId, x, tone, last = i == l.agents.lastIndex && l.done.isEmpty(), canAct, a, inProject = l.across.isNotEmpty()) }
+        Box(motionItem().padding(horizontal = 12.dp)) { AgentTreeRow(l.row.hostId, x, tone, last = i == l.agents.lastIndex && l.done.isEmpty(), canAct, a, here = here) }
     }
     if (l.done.isEmpty()) return
     val open = "done:$k" in opened
     item(key = "d:$k", contentType = "fold") { Box(motionItem().padding(horizontal = 12.dp)) { FoldRow("${l.done.size} done", open, { flip("done:$k") }, tone = tone) } }
-    if (open) items(l.done, key = { x -> "x:$k:${x.agent.id}" }, contentType = { "agent" }) { x -> Box(motionItem().padding(start = 76.dp, end = 12.dp)) { AgentTreeRow(l.row.hostId, x, tone, last = true, canAct, a, tree = false) } }
+    if (open) items(l.done, key = { x -> "x:$k:${x.agent.id}" }, contentType = { "agent" }) { x -> Box(motionItem().padding(start = 76.dp, end = 12.dp)) { AgentTreeRow(l.row.hostId, x, tone, last = true, canAct, a, tree = false, here = here) } }
 }
 
 @Composable

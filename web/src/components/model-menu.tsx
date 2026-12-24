@@ -61,6 +61,9 @@ export function effortsOf(c: CliModels | undefined, model: string): readonly str
   return listed ? listed.efforts : EFFORTS
 }
 
+/** The effort that stays with another model: the one there was where the model takes it, else none (the host picks). */
+export const keptEffort = (c: CliModels | undefined, model: string, effort: string): string => (effort && effortsOf(c, model).includes(effort) ? effort : '')
+
 export type ModelMenuInput = {
   /** The host's answer (`useModelChoices`); empty while it is read. */
   clis: CliModels[]

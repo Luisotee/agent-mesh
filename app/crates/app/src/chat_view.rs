@@ -7,7 +7,7 @@ use std::time::Duration;
 use agent_mesh_client::chat::{Chat, ChatState, Item, ItemKind, ToolCall, tools_summary};
 use agent_mesh_client::launch::split_attachments;
 use agent_mesh_client::proto::{ActorClass, GetAgentProgressRequest, Message, MessageType};
-use agent_mesh_client::words::said_at;
+use agent_mesh_client::words::{named, said_at};
 use agent_mesh_client::work::Context as Filled;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TextSelection;
@@ -80,7 +80,7 @@ impl Shell {
         let Some(slot) = self.slot() else { return };
         let host_id = slot.host.id().to_owned();
         // Behind the terminal it reads nothing.
-        let visible = !self.nav.terminal || self.nav.split;
+        let visible = !self.nav.terminal || self.splits();
         if let Some(open) = self.open_chat.as_ref().filter(|c| c.host == host_id && c.agent == agent.id) {
             open.chat.set_visible(visible);
             return;
@@ -290,8 +290,8 @@ impl Shell {
             match &item.kind {
                 // A doorbell whose messages have their own chips says nothing more.
                 ItemKind::Mesh { doorbell: true, .. } if read => {}
-                ItemKind::Mesh { line, .. } => chips.push(note(IconName::Mail, self.named(line), rail.muted)),
-                ItemKind::Event(e) => chips.push(note(IconName::Info, self.named(&e.text), rail.muted)),
+                ItemKind::Mesh { line, .. } => chips.push(note(IconName::Mail, named(self.state(), line), rail.muted)),
+                ItemKind::Event(e) => chips.push(note(IconName::Info, named(self.state(), &e.text), rail.muted)),
                 ItemKind::Tools(calls) => {
                     chips.push(self.tools_chip(&item.id, calls, cx));
                     if self.expanded.contains(&item.id) {
@@ -314,22 +314,6 @@ impl Shell {
         v_flex().w_full().pl(px(45.)).py(px(2.)).gap(px(4.)).child(h_flex().w_full().flex_wrap().items_center().gap_x(px(6.)).gap_y(px(2.)).children(chips)).children(details).into_any_element()
     }
 
-    /// A text of the mesh with each agent's title where it has its id or name.
-    fn named(&self, text: &str) -> String {
-        let state = self.state();
-        let mut said = text.to_owned();
-        for agent in state.agents.values() {
-            let Some(view) = state.lists.agents.get(&agent.id) else { continue };
-            for long in [&agent.id, &agent.name] {
-                // A short name is a word that other words may hold.
-                if long.len() >= 10 && said.contains(long.as_str()) {
-                    said = said.replace(long.as_str(), &view.short_name);
-                }
-            }
-        }
-        said
-    }
-
     fn render_reply(&self, id: &str, text: &str, at: i64, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let lead = self.nav.page != Page::Operator && self.nav.agent.is_none();
@@ -337,7 +321,7 @@ impl Shell {
         let (who, icon, fill, ink) = match &agent {
             _ if self.nav.page == Page::Operator => ("Operator".to_owned(), IconName::Waypoints, rail.fg, rail.bg),
             Some(a) if lead => ("Lead".to_owned(), self.lead_icon(&a.run_id), self.tone().color, rail.ink),
-            Some(a) => (look::role_name(a).to_string(), look::role_icon(a), rail.agent, self.tone().color),
+            Some(a) => (look::role_name(a).to_string(), look::role_icon(a), rail.agent, self.repo_of(a).map_or_else(|| self.tone(), |r| r.tone).color),
             None => (String::new(), IconName::Bot, rail.agent, rail.fg),
         };
         h_flex()
@@ -345,7 +329,7 @@ impl Shell {
             .items_start()
             .gap(px(13.))
             .py(px(4.))
-            .child(Avatar::new(32., icon, fill, ink).lead(lead))
+            .child(Avatar::new(32., icon, fill, ink).lead(lead).split(if lead { self.split_colors() } else { Vec::new() }))
             .child(
                 v_flex()
                     .flex_1()

@@ -7,6 +7,7 @@ use agent_mesh_client::proto::{Agent, AgentRole, AgentState, ChangedFile, GetAge
 use agent_mesh_client::{Result, is_web_link};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::diff::{Diff, DiffFile, DiffParseOptions, DiffState};
+use gpui_kit::component::scroll::ScrollbarMode;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -214,7 +215,7 @@ impl Shell {
         let chips = h_flex().flex_none().flex_wrap().gap(px(8.)).children(agents.iter().map(|a| {
             let name = self.state().lists.agents.get(&a.id).map_or_else(|| a.name.clone(), |v| v.short_name.clone());
             let id = a.id.clone();
-            super::pill(SharedString::from(format!("changes-{id}")), &name, None, (a.id == agent.id).then_some(tone), cx)
+            super::pill(SharedString::from(format!("changes-{id}")), &name, None, (a.id == agent.id).then(|| self.repo_of(a).map_or(tone, |r| r.tone)), cx)
                 .accessibility_label(SharedString::from(format!("Changes of {name}{}", if a.id == agent.id { ", picked" } else { "" })))
                 .on_click(cx.listener(move |this, _, _, cx| this.pick_change(id.clone(), None, cx)))
         }));
@@ -247,7 +248,13 @@ impl Shell {
             Some(d) => el
                 .when(!d.note.is_empty(), |el| el.child(div().flex_none().px(px(14.)).py(px(9.)).font_family(crate::theme::FONT).text_size(px(13.)).text_color(rail.muted).child(d.note.clone())))
                 // Held off the corners, which the box rounds and the diff's own rows would fill.
-                .children(d.view.as_ref().map(|view| div().flex_1().min_h_0().p(px(6.)).child(Diff::new(view).header_visible(false).soft_wrap(false).size_full().border_0().bg(rail.term)))),
+                .children(d.view.as_ref().map(|view| {
+                    div()
+                        .flex_1()
+                        .min_h_0()
+                        .p(px(6.))
+                        .child(Diff::new(view).header_visible(false).soft_wrap(false).horizontal_scrollbar_mode(ScrollbarMode::Always).size_full().border_0().bg(rail.term))
+                })),
             None => el.child(div().px(px(14.)).py(px(9.)).font_family(crate::theme::FONT).text_size(px(13.)).text_color(rail.muted).child("Reading the diff…")),
         });
         let pr =

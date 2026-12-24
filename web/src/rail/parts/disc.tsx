@@ -1,10 +1,13 @@
-import { Check, Clock, Moon, Pause, Square, X, type LucideIcon } from 'lucide-react'
+import { Check, Clock, Cog, Moon, Pause, Square, X, type LucideIcon } from 'lucide-react'
+import type { AgentStep } from '@/gen/agentmesh/v1/types_pb'
 import { cn } from '@/lib/utils'
 import type { Project } from '../lists'
 import { BADGE_WORD, projectIcon, toneStyle, type Badge, type Status } from '../look'
+import { Glyph, StepRing, useActs } from './activity'
 
 const BADGE: Record<Badge, { icon?: LucideIcon; className: string }> = {
   need: { className: 'bg-state-needs text-onneed' },
+  working: { icon: Cog, className: 'bg-tone text-ink' },
   done: { icon: Check, className: 'bg-state-done text-ondone' },
   pause: { icon: Pause, className: 'bg-state-idle text-background' },
   failed: { icon: X, className: 'bg-state-idle text-background' },
@@ -13,7 +16,7 @@ const BADGE: Record<Badge, { icon?: LucideIcon; className: string }> = {
   idle: { icon: Moon, className: 'bg-foreground text-background' },
 }
 
-/** The turning arc of what is at work, around its parent. Every sign of activity is this one part. */
+/** The turning arc of what is being made ready, around its parent. */
 export function Working({ size, className }: { size: number; className?: string }) {
   const r = size / 2 - 1.3
   return (
@@ -31,24 +34,30 @@ export function Crown({ size }: { size: number }) {
   )
 }
 
-/** An agent as a round mark: a lead's is filled with the project's colour and wears a crown. */
-export function Disc({ icon: Icon, size, lead = false, status, questions = 0, className }: { icon: LucideIcon; size: number; lead?: boolean; status?: Status; /** How many of its questions wait: from two on its mark counts them. */ questions?: number; className?: string }) {
+/**
+ * An agent as a round mark: lit in the project's colour while it works, else an outline. A lead wears a crown, a worker
+ * the ring of its task.
+ */
+export function Disc({ icon, size, lead = false, status, questions = 0, className, lit = status?.working ?? true, does, says, step }: { icon: LucideIcon; size: number; lead?: boolean; status?: Status; /** How many of its questions wait: from two on its mark counts them. */ questions?: number; className?: string; /** A lead is lit while anyone of its team works. */ lit?: boolean; /** The word for what it does, which gives it its icon. */ does?: string; /** The word its row says, which its badge says too. */ says?: string; step?: AgentStep }) {
   const badge = status?.badge
   const inner = size - 6
   const mark = Math.max(16, Math.round(size * 0.36))
   const B = badge && BADGE[badge].icon
+  const acted = useActs(`${lit} ${does}`)
+  const word = badge && (badge === 'need' ? BADGE_WORD.need : (says ?? BADGE_WORD[badge]))
   return (
-    <span className={cn('relative grid shrink-0 place-items-center', className)} style={{ width: size, height: size }}>
+    <span data-disc className={cn('relative grid shrink-0 place-items-center', className)} style={{ width: size, height: size }}>
       <span
-        className={cn('grid place-items-center rounded-full', lead ? '[background:var(--rail-lead,var(--color-tone))] text-ink' : 'bg-disc text-tone', badge === 'need' && 'ring-2 ring-state-needs/35')}
+        key={acted}
+        className={cn('grid place-items-center rounded-full', !lit ? 'border border-tone/70 text-tone' : lead ? '[background:var(--rail-lead,var(--color-tone))] text-ink' : 'bg-tone text-ink', badge === 'need' && 'ring-2 ring-state-needs/35', acted > 0 && lit && 'animate-pop motion-reduce:animate-none')}
         style={{ width: inner, height: inner }}
       >
-        <Icon aria-hidden style={{ width: inner * 0.42, height: inner * 0.42 }} strokeWidth={2} />
+        <Glyph word={does} fallback={icon} acted={acted} size={inner * 0.45} />
       </span>
-      {status?.working && <Working size={size} className="inset-0" />}
+      {step !== undefined && <StepRing step={step} size={size} need={badge === 'need'} />}
       {lead && <Crown size={Math.round(size * 0.44)} />}
       {badge && (
-        <span role="img" aria-label={BADGE_WORD[badge]} title={BADGE_WORD[badge]} className={cn('absolute -right-px -bottom-px grid place-items-center rounded-full text-[0.7em] font-extrabold ring-2 ring-(--under,var(--rail-tint))', BADGE[badge].className)} style={{ width: mark, height: mark, fontSize: mark * 0.68 }}>
+        <span role="img" aria-label={word} title={word} className={cn('absolute -right-px -bottom-px grid place-items-center rounded-full text-[0.7em] font-extrabold ring-2 ring-(--under,var(--rail-tint))', BADGE[badge].className)} style={{ width: mark, height: mark, fontSize: mark * 0.68 }}>
           {B ? <B aria-hidden strokeWidth={3} style={{ width: mark * 0.6, height: mark * 0.6 }} /> : questions > 1 ? questions : '!'}
         </span>
       )}
@@ -65,16 +74,16 @@ export function Count({ n, className }: { n: number; className?: string }) {
 /** Something new for the user, in what nothing waits for them. */
 export const NewDot = ({ className }: { className?: string }) => <span role="img" aria-label="New for you" title="New for you" className={cn('size-2 shrink-0 rounded-full bg-foreground', className)} />
 
-interface Marks { size: number; needs?: number; working?: boolean; unread?: boolean; className?: string }
-const Mark = ({ needs = 0, unread }: Marks) => (needs > 0 ? <Count n={needs} className="absolute -top-2 -right-2" /> : unread ? <NewDot className="absolute -top-1 -right-1 size-3 ring-3 ring-background" /> : null)
+interface Marks { size: number; unread?: boolean; className?: string }
+/** Something new in what nothing of it asks; what its leads are at is on the badges under it. */
+const Mark = ({ unread }: Marks) => (unread ? <NewDot className="absolute -top-1 -right-1 size-3 ring-3 ring-background" /> : null)
 
 /** A super project folded to one tile: its repos' icons, or only their colours when there are many. */
 export function GroupTile({ project: p, projects, ...marks }: Marks & { project: Project; projects: Project[] }) {
-  const { size, working, className } = marks
+  const { size, className } = marks
   const few = p.parts.length <= 4
   return (
     <span className={cn('relative grid shrink-0 place-items-center', className)} style={{ width: size, height: size }}>
-      {working && <Working size={Math.round(size * 1.34)} />}
       <span className={cn('grid size-full place-content-center gap-[3px] bg-disc', few ? 'grid-cols-[auto_auto]' : 'grid-cols-[auto_auto_auto]')} style={{ borderRadius: size * 0.29 }}>
         {p.parts.slice(0, 9).map((x) => {
           const Icon = projectIcon(x, projects)
@@ -87,12 +96,11 @@ export function GroupTile({ project: p, projects, ...marks }: Marks & { project:
   )
 }
 
-/** A project's tile: its icon on its colour, how many of its agents wait, and the arc while one is at work. */
+/** A project's tile: its icon on its colour. */
 export function Tile({ icon: Icon, hollow = false, ...marks }: Marks & { icon: LucideIcon; /** Only its outline, for the leads across a super project. */ hollow?: boolean }) {
-  const { size, working, className } = marks
+  const { size, className } = marks
   return (
     <span className={cn('relative grid shrink-0 place-items-center', className)} style={{ width: size, height: size }}>
-      {working && <Working size={Math.round(size * 1.34)} />}
       <span className={cn('grid size-full place-items-center', hollow ? 'border-2 border-tone text-tone' : 'bg-tone text-ink')} style={{ borderRadius: size * 0.29 }}>
         <Icon aria-hidden style={{ width: size * 0.5, height: size * 0.5 }} strokeWidth={2} />
       </span>

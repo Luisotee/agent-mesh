@@ -4,8 +4,9 @@
 use agent_mesh_client::autonomy::{Level, level_by_name, level_of, with_level};
 use agent_mesh_client::json::to_value;
 use agent_mesh_client::lists::{LOOKS, SHOWN};
-use agent_mesh_client::proto::{ListProjectsRequest, SetModeRequest, SetModeResponse, SetSettingRequest};
+use agent_mesh_client::proto::{SetModeRequest, SetModeResponse, SetSettingRequest};
 use agent_mesh_client::settings::value;
+use agent_mesh_client::words::at_path;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Disableable as _;
 use gpui_kit::component::h_flex;
@@ -16,11 +17,12 @@ use serde_json::{Map, Value, json};
 use super::kit::{self, Field, FormSpec, Load, Row};
 use super::{Ctx, Screen, empty, page, unavailable};
 use crate::parts;
+use crate::shelf::{change_look, rename_form};
+use crate::shell::Shell;
 use crate::theme::{self, Rail};
 
 const FREE: &str = "repos.no_free_models";
 const WRITE: &str = "projects.write_dirs";
-const GROUPS: &str = "projects.groups";
 const NAMES: [&str; theme::COLOURS] = ["Violet", "Pink", "Sky", "Teal", "Lime", "Indigo"];
 
 /// The open entry of the rail: one repo, or a super project's name.
@@ -41,18 +43,6 @@ fn base(path: &str) -> &str {
 /// A settings entry names a repo by its path or by its folder's name (a super project's members, the write folders).
 fn names(entry: &str, repo: &str) -> bool {
     at_path(entry, repo) || entry == base(repo)
-}
-
-/// An entry that is the repo's folder. The host's `~` is a user's home, which only the shape of the repo's path tells: a
-/// home of another shape is not recognised.
-fn at_path(entry: &str, repo: &str) -> bool {
-    let (entry, repo) = (entry.trim().trim_end_matches(['/', '\\']).replace('\\', "/"), repo.trim_end_matches(['/', '\\']).replace('\\', "/"));
-    let Some(rest) = entry.strip_prefix("~/") else { return entry == repo };
-    let Some(home) = repo.strip_suffix(rest).and_then(|r| r.strip_suffix('/')) else { return false };
-    // A Windows home has its drive first.
-    let home = home.split_once(':').map_or(home, |(_, path)| path);
-    let users = ["/home/", "/var/home/", "/Users/"];
-    matches!(home, "/root" | "/var/root") || users.iter().any(|p| home.strip_prefix(p).is_some_and(|user| !user.contains('/')))
 }
 
 fn strings(v: &Value) -> Vec<String> {
@@ -265,57 +255,40 @@ impl View {
         kit::open_form(form, window, cx, save, |_, _, _| {});
     }
 
-    /// The super project a repo is in, or the way to start one.
-    fn super_project(&mut self, open: &Open, cx: &mut Context<Self>) -> AnyElement {
-        let groups = self.setting(GROUPS).as_object().cloned().unwrap_or_default();
-        let mine = groups.iter().find(|(name, members)| match open {
-            Open::Repo(repo) => strings(members).iter().any(|m| names(m, repo)),
-            Open::Group(group) => *name == group,
+    /// Runs `f` on the window for the open project.
+    fn with_shell(&self, window: &Window, cx: &mut Context<Self>, f: fn(&mut Shell, &str, &mut Window, &mut Context<Shell>)) {
+        let (shell, Some(key)) = (self.ctx.shell.clone(), self.ctx.project.clone()) else { return };
+        window.defer(cx, move |window, cx| {
+            let _ = shell.update(cx, |shell, cx| f(shell, &key, window, cx));
         });
-        let row = if let Some((name, members)) = mine {
-            let (name, members) = (name.clone(), strings(members));
-            let mut rest = groups.clone();
-            rest.remove(&name);
-            let split = kit::button("group-split", "Split up", Some(IconName::Ungroup), cx).on_click(cx.listener(move |_, _, window, cx| {
-                let (me, rest) = (cx.entity(), rest.clone());
-                kit::confirm("Split up the super project?".into(), "Its repos are listed on their own again. Nothing in them changes.", "Split up", window, cx, move |window, cx| {
-                    me.update(cx, |this, cx| this.set(GROUPS, &Value::Object(rest.clone()), window, cx));
-                });
-            }));
-            Row::new(IconName::Boxes, name, cx).line(members.iter().map(|m| base(m).to_owned()).collect::<Vec<_>>().join(", ")).action(split).build(cx)
-        } else {
-            let Open::Repo(repo) = open else { return div().into_any_element() };
-            let repo = repo.clone();
-            let new = kit::button("group-new", "Group", Some(IconName::Plus), cx)
-                .accessibility_label("Group with other projects")
-                .on_click(cx.listener(move |this, _, window, cx| this.new_group(repo.clone(), window, cx)));
-            Row::new(IconName::Boxes, "On its own", cx).line("A super project's leads work across its repos").action(new).build(cx)
-        };
-        kit::section("Super project", None, None, vec![row], cx)
     }
 
-    fn new_group(&mut self, repo: String, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(host) = self.ctx.host.clone() else { return };
-        let groups = self.setting(GROUPS).as_object().cloned().unwrap_or_default();
-        let call = host.api().list_projects(ListProjectsRequest::default());
-        kit::act(call, window, cx, move |_, answer, window, cx| {
-            let others: Vec<(String, String)> = answer.projects.iter().filter(|p| p.path != repo).map(|p| (p.path.clone(), p.name.clone())).collect();
-            let form = FormSpec { title: "New super project".into(), about: "", verb: "Create", fields: vec![Field::line("name", "Name", ""), Field::many("repos", "With", others, Vec::new())] };
-            let (groups, repo, host) = (groups.clone(), repo.clone(), host.clone());
-            let save = move |v: &kit::Values| {
-                let name = v.text("name");
-                if name.is_empty() || v.many("repos").is_empty() {
-                    return Err("Enter a name and pick a project.".into());
-                }
-                if groups.contains_key(&name) {
-                    return Err("That name is taken.".into());
-                }
-                let mut next = groups.clone();
-                next.insert(name, json!(std::iter::once(&repo).chain(v.many("repos")).collect::<Vec<_>>()));
-                kit::sent(host.api().set_setting(SetSettingRequest { key: GROUPS.to_owned(), value: Some(to_value(&Value::Object(next))), ..Default::default() }))
-            };
-            kit::open_form(form, window, cx, save, |_, _, _| {});
+    /// The super project a repo is in, or the way to start one.
+    fn super_project(&mut self, open: &Open, cx: &mut Context<Self>) -> AnyElement {
+        let state = self.ctx.state();
+        let mine = state.lists.groups.iter().find(|g| match open {
+            Open::Repo(repo) => g.projects.iter().any(|p| p.repo == *repo),
+            Open::Group(group) => g.name == *group,
         });
+        let row = match (mine, open) {
+            (Some(g), Open::Group(_)) => {
+                let add = kit::button("group-add", "Add projects", Some(IconName::FolderPlus), cx).on_click(cx.listener(|this, _, window, cx| this.with_shell(window, cx, Shell::open_grouping)));
+                let split = kit::button("group-split", "Split up", Some(IconName::Ungroup), cx).on_click(cx.listener(|this, _, window, cx| this.with_shell(window, cx, Shell::ask_split)));
+                Row::new(IconName::Boxes, "Its repos", cx).line(g.projects.iter().map(|p| p.name.as_str()).collect::<Vec<_>>().join(", ")).action(add).action(split)
+            }
+            (Some(g), Open::Repo(_)) => {
+                let out = kit::button("group-out", "Take out", Some(IconName::LogOut), cx)
+                    .accessibility_label(SharedString::from(format!("Take out of {}", g.title)))
+                    .on_click(cx.listener(|this, _, window, cx| this.with_shell(window, cx, Shell::take_out)));
+                Row::new(IconName::Boxes, g.title.clone(), cx).line(g.projects.iter().map(|p| p.name.as_str()).collect::<Vec<_>>().join(", ")).action(out)
+            }
+            (None, Open::Repo(_)) => {
+                let new = kit::button("group-new", "Group with…", Some(IconName::Group), cx).on_click(cx.listener(|this, _, window, cx| this.with_shell(window, cx, Shell::open_grouping)));
+                Row::new(IconName::Boxes, "On its own", cx).line("A super project's leads work across its repos").action(new)
+            }
+            (None, Open::Group(_)) => return div().into_any_element(),
+        };
+        kit::section("Super project", None, None, vec![row.build(cx)], cx)
     }
 }
 
@@ -327,50 +300,27 @@ fn look_key(open: &Open) -> String {
     }
 }
 
-/// `looks` with one field of a project changed; an empty value takes it out, and the project's default is back.
-fn with_look(looks: &Value, key: &str, field: &str, value: &str) -> Value {
-    let mut looks = looks.as_object().cloned().unwrap_or_default();
-    let mut look = looks.get(key).and_then(Value::as_object).cloned().unwrap_or_default();
-    if value.is_empty() {
-        look.remove(field);
-    } else {
-        look.insert(field.to_owned(), json!(value));
-    }
-    if look.is_empty() {
-        looks.remove(key);
-    } else {
-        looks.insert(key.to_owned(), Value::Object(look));
-    }
-    Value::Object(looks)
-}
-
 impl View {
-    fn rename(&self, repo: String, name: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(host) = self.ctx.host.clone() else { return };
-        let form = FormSpec { title: "Rename".into(), about: "", verb: "Save", fields: vec![Field::line("name", "Name", name).placeholder(base(&repo).to_owned())] };
-        let save = move |v: &kit::Values| {
-            // The folder's own name is the default.
-            let name = Some(v.text("name")).filter(|n| n != base(&repo)).unwrap_or_default();
-            // As it is now: another device may have changed it since the form opened.
-            let looks = host.state().setting(LOOKS).unwrap_or_default();
-            kit::sent(host.api().set_setting(SetSettingRequest { key: LOOKS.to_owned(), value: Some(to_value(&with_look(&looks, &repo, "name", &name))), ..Default::default() }))
-        };
-        kit::open_form(form, window, cx, save, |_, _, _| {});
-    }
-
     /// How every device shows the project.
     fn look(&mut self, open: &Open, cx: &mut Context<Self>) -> AnyElement {
         let key = look_key(open);
         let looks = self.setting(LOOKS);
         let own = |field: &str| looks[&key][field].as_str().unwrap_or_default().to_owned();
         let mut rows = Vec::new();
-        if let Open::Repo(repo) = open {
-            let name = own("name");
-            let (repo, now) = (repo.clone(), name.clone());
-            let edit = kit::button("rename", "Rename", Some(IconName::Pencil), cx).on_click(cx.listener(move |this, _, window, cx| this.rename(repo.clone(), &now, window, cx)));
-            let shown = if name.is_empty() { base(&key).to_owned() } else { name };
-            rows.push(Row::new(IconName::Tag, "Name", cx).line(shown).action(edit).build(cx));
-        }
+        let default = match open {
+            Open::Repo(repo) => base(repo).to_owned(),
+            Open::Group(name) => name.clone(),
+        };
+        let shown = Some(own("name")).filter(|n| !n.is_empty()).unwrap_or_else(|| default.clone());
+        let edit = kit::button("rename", "Rename", Some(IconName::Pencil), cx).on_click(cx.listener({
+            let (key, shown) = (key.clone(), shown.clone());
+            move |this, _, window, cx| {
+                if let Some(host) = this.ctx.host.clone() {
+                    rename_form(host, key.clone(), default.clone(), &shown, window, cx);
+                }
+            }
+        }));
+        rows.push(Row::new(IconName::Tag, "Name", cx).line(shown).action(edit).build(cx));
         let at = theme::colour_at(&own("colour"));
         let rail = Rail::of(cx);
         let swatches = h_flex().gap(px(6.)).children((0..theme::COLOURS).map(|i| {
@@ -383,8 +333,9 @@ impl View {
                 .tooltip(NAMES[i])
                 .toggled(on)
                 .on_click(cx.listener(move |this, _, window, cx| {
-                    let looks = with_look(&this.setting(LOOKS), &key, "colour", next);
-                    this.set(LOOKS, &looks, window, cx);
+                    if let Some(host) = this.ctx.host.clone() {
+                        kit::act(change_look(host, key.clone(), "colour", next.to_owned()), window, cx, |_, (), _, _| {});
+                    }
                 }))
                 .children(on.then(|| parts::icon(IconName::Check, 16.).text_color(rail.ink)))
         }));

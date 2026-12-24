@@ -1,17 +1,20 @@
 import { Search } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Skeleton } from '@/components/ui/skeleton'
-import { needsOf, type Project } from '../lists'
+import type { Project } from '../lists'
 import { projectIcon, toneStyle } from '../look'
+import { LeadBadges } from '../parts/activity'
 import { GroupTile, Tile } from '../parts/disc'
 import { Empty } from '../parts/bits'
 import { href, projectRoute } from '../router'
 import type { HostLists } from '../use'
-import { everyProject } from './rail'
+import { everyProject, allLeads } from './rail'
 
 /** Every project, with a filter: by computer when there are several. */
 export function AllProjects({ all }: { all: HostLists[] }) {
   const [filter, setFilter] = useState('')
+  // A project may show here by its finished runs alone.
+  useEffect(() => all.forEach((at) => at.host.readOlderRuns()), [all.length])
   const projects = everyProject(all)
   const words = filter.toLowerCase().split(/\s+/).filter(Boolean)
   const fits = (p: Project) => words.every((w) => `${p.name} ${p.repo} ${p.parts.map((x) => x.name).join(' ')}`.toLowerCase().includes(w))
@@ -33,11 +36,12 @@ export function AllProjects({ all }: { all: HostLists[] }) {
                 {rows.map((p) => (
                   <li key={p.key} style={toneStyle(p, projects)}>
                     <a href={href(projectRoute(p))} className="flex min-h-14 items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-soft">
-                      {p.group ? <GroupTile project={p} projects={projects} size={38} needs={needsOf(p)} /> : <Tile icon={projectIcon(p, projects)} size={38} needs={p.needs} />}
-                      <span className="min-w-0">
+                      {p.group ? <GroupTile project={p} projects={projects} size={38} /> : <Tile icon={projectIcon(p, projects)} size={38} />}
+                      <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold">{p.name}</span>
                         <span className="block truncate text-[13px] text-muted-foreground">{p.parts.length > 0 ? p.parts.map((x) => x.name).join(', ') : p.leads.length > 0 ? `${p.leads.length} ${p.leads.length === 1 ? 'lead' : 'leads'}` : p.earlier.length > 0 ? `${p.earlier.length} finished` : 'No lead yet'}</span>
                       </span>
+                      <LeadBadges at={at} leads={allLeads(p)} />
                     </a>
                   </li>
                 ))}

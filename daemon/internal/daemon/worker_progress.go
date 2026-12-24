@@ -2,7 +2,7 @@ package daemon
 
 // An agent that works long without progress: WORKING, with no edit, commit or message and many tool calls
 // (repeated or not) for `accountability.progress_after` seconds. The first crossing sends it a `[mesh checkpoint]`
-// info inside its running turn (pushIntoTurn) and tells its parent. A second window that passes the same way sends
+// info into its running turn (noticeInTurn) and tells its parent. A second window that passes the same way sends
 // its parent/lead a loud `stuck` alert with minutes, calls, distinct files, its checkpoint answer or last words and
 // model/CLI; the parent decides and may move a worker with `mesh switch` (meshd neither moves nor retires it), and
 // a lead is reported to the user. Judged from the store, git and the transcript only, so it holds across a restart.
@@ -12,8 +12,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-
-	"connectrpc.com/connect"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
@@ -88,66 +86,44 @@ func (d *Daemon) checkpointAgent(ctx context.Context, a *v1.Agent, w callWalk, q
 		return
 	}
 	d.ringMsg(told)
-	if err := d.pushIntoTurn(ctx, a, stored, false); err != nil && ctx.Err() == nil {
-		d.log.Warn("pushing a checkpoint into its turn", "agent", a.Name, "err", err)
-	}
+	d.noticeInTurn(ctx, a, stored, true)
 }
 
-// pushIntoTurn delivers a stored info into an agent's running turn: the send-now path where the CLI has one (at a
-// prompt it is typed as any prompt, never queued and never over a draft), else a same-model reopen with `stuckWhy`,
-// which stops the turn and rings the info at the new prompt. The conversation and context are kept. Once pushed
-// straight into the turn, the message is marked delivered so no later doorbell rings it again. With noReopen (a
-// collected round member, whose ask would settle it on a reopen) only the send-now path is used: a refusal leaves
-// the message to ring at the agent's next prompt.
-func (d *Daemon) pushIntoTurn(ctx context.Context, a *v1.Agent, msg *v1.Message, noReopen bool) error {
+// noticeInTurn tells a stored daemon notice (an overlap note, a checkpoint, a slow-reviewer nudge) to a working
+// agent without cutting its turn: the message stays in the inbox, and deliverSoon lets the busy channel tell the
+// working agent it waits (busynotice.go) — a line naming sender and type only, never typed in — and lets the idle
+// doorbell ring the whole body at the next prompt. Nothing is typed, so no tool call is cancelled and the notice
+// is never recorded as the user's words. The one exception is a checkpoint to a CLI with no busy channel
+// (Copilot): that agent has no other way to hear the checkpoint while it works, and a no-progress agent may never
+// go idle, so it keeps the same-model reopen, which stops the turn and rings the checkpoint at the new prompt.
+// escalate is set only by the checkpoint; the overlap note and the nudge never reopen.
+func (d *Daemon) noticeInTurn(ctx context.Context, a *v1.Agent, msg *v1.Message, escalate bool) {
 	if msg == nil {
-		return nil
+		return
 	}
-	mu := d.agentLock(a.Id)
-	mu.Lock()
-	// A message that could not be pushed stays undelivered: ring it when the agent is next at its prompt.
-	deliverLater := func(err error) error {
+	ring := func() {
 		if ctx.Err() == nil {
 			d.deliverSoon(a.Id)
 		}
-		return err
 	}
+	mu := d.agentLock(a.Id)
+	mu.Lock()
 	cur, err := d.store.Read(ctx).GetAgent(a.Id)
 	if err != nil {
 		mu.Unlock()
-		return deliverLater(err)
+		ring()
+		return
 	}
-	free := d.ringOf(cur.Id) == nil && !d.promptInFlight(cur) && cur.PendingReopen == nil && cur.PendingCompaction == nil && cur.PendingReset == nil
-	fn, err := d.planSendNow(ctx, cur, free)
-	if err == nil {
-		send := d.typePrompt
-		if fn != nil {
-			send = fn
-		}
-		err = send(ctx, cur, msg.Body)
-		if err == nil {
-			if merr := d.markDelivered(ctx, []*v1.Message{msg}, "push", 1); merr != nil && ctx.Err() == nil {
-				d.log.Warn("recording a pushed message delivered", "agent", cur.Name, "err", merr)
-			}
-			mu.Unlock()
-			return nil
-		}
-		if connect.CodeOf(err) != connect.CodeFailedPrecondition {
-			mu.Unlock()
-			return deliverLater(err)
-		}
-	} else if connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	// A checkpoint to a CLI with no busy channel (Copilot) keeps the reopen: its agent has no other way to hear
+	// the checkpoint while it works. It reopens only while the agent still works and no reopen is pending. Every
+	// other notice is left to the busy channel and the idle doorbell: nothing is typed, so no tool call is cut
+	// and the notice is never recorded as the user's words.
+	if !escalate || busyChannel(cur.Kind) || cur.PendingReopen != nil ||
+		(cur.State != v1.AgentState_AGENT_STATE_WORKING && cur.State != v1.AgentState_AGENT_STATE_UNKNOWN) {
 		mu.Unlock()
-		return deliverLater(err)
+		ring()
+		return
 	}
-
-	if noReopen {
-		mu.Unlock()
-		return deliverLater(nil)
-	}
-	// Send-now refused (or the CLI has none): a same-model reopen stops the running turn and rings the stored info
-	// at the new prompt. A refused prompt at an idle agent (a draft in its box) is not reopened; the ring waits for
-	// the prompt. Once the message was typed into the turn it is not rung again.
 	err = d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
 		cur, err := tx.GetAgent(a.Id)
 		if err != nil {
@@ -162,11 +138,10 @@ func (d *Daemon) pushIntoTurn(ctx context.Context, a *v1.Agent, msg *v1.Message,
 		return tx.PutAgent(cur)
 	})
 	mu.Unlock()
-	if err != nil {
-		return deliverLater(err)
+	if err != nil && ctx.Err() == nil {
+		d.log.Warn("reopening for a checkpoint", "agent", a.Name, "err", err)
 	}
-	d.deliverSoon(a.Id)
-	return nil
+	ring()
 }
 
 // sessionTokens is the tokens the agent's session has used, from the CLI's per-session cost record: read for Claude,

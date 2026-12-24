@@ -2,7 +2,6 @@ package dev.agentmesh.android.derive
 
 import dev.agentmesh.gen.agentmesh.v1.Account
 import dev.agentmesh.gen.agentmesh.v1.AccountAuth
-import dev.agentmesh.gen.agentmesh.v1.AccountPlan
 
 /**
  * Accounts (`ListAccounts`), read the way the screens need them: each CLI's rows in pick order with the implicit
@@ -35,9 +34,6 @@ fun authLabel(a: Account): String = when (a.auth) {
     AccountAuth.ACCOUNT_AUTH_OUT -> "not signed in"
     else -> ""
 }
-
-/** The plan an account is marked with, as `UpdateAccount` takes it. */
-fun planOf(a: Account): AccountPlan = if (a.paid) AccountPlan.ACCOUNT_PLAN_PAID else AccountPlan.ACCOUNT_PLAN_FREE
 
 /** The name the add dialog starts with: "Account 2" after the ones the CLI has, so two adds don't collide. */
 fun nextAccountName(accounts: List<Account>, cli: String): String = "Account ${addedAccounts(accounts, cli).size + 2}"
