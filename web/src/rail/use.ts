@@ -49,9 +49,11 @@ export function useLists(): HostLists[] {
 
 /** An address that may be of an older closed run: those are read when `missing`, and this is true while they are. */
 export function useOlderRuns(at: HostLists | undefined, missing: boolean): boolean {
+  // Not before the first read has landed: until then every address is missing.
+  const ask = missing && !!at && !at.loading && !at.reading
   useEffect(() => {
-    if (missing) at?.host.readOlderRuns()
-  }, [missing, at?.host])
+    if (ask) at?.host.readOlderRuns()
+  }, [ask, at?.host])
   return missing && !!at && !at.olderFailed && (at.reading || at.older > 0)
 }
 
