@@ -670,7 +670,9 @@ impl HostState {
 
     /// A prompt the host answered as queued, before its event arrives.
     pub(crate) fn add_prompt(&mut self, q: &QueuedPrompt) {
-        if !self.prompts_done.contains(&q.id) && !self.prompts.get(&q.agent_id).is_some_and(|l| l.iter().any(|x| x.id == q.id)) {
+        // The event may be here already, and only the answer has the draft the prompt waits behind.
+        let known = self.prompts.get(&q.agent_id).is_some_and(|l| l.iter().any(|x| x.id == q.id));
+        if !self.prompts_done.contains(&q.id) && (!known || !q.held_text.is_empty()) {
             self.put_prompt(q);
         }
     }
@@ -687,8 +689,10 @@ impl HostState {
     /// An agent's queue as the host listed it, unless it changed here since the listing was asked for.
     pub(crate) fn set_prompts(&mut self, agent: &str, list: Vec<QueuedPrompt>, touched: u64) {
         if self.prompt_touches(agent) == touched {
-            let list = list.into_iter().filter(|q| !self.prompts_done.contains(&q.id)).collect();
-            put(&mut self.prompts, agent, list);
+            let list: Vec<QueuedPrompt> = list.into_iter().filter(|q| !self.prompts_done.contains(&q.id)).collect();
+            if self.prompts.get(agent).map_or(&[][..], |l| l.as_slice()) != list {
+                put(&mut self.prompts, agent, list);
+            }
         }
     }
 

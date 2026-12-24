@@ -62,9 +62,9 @@ fn need_card(title: impl Into<SharedString>, rail: &Rail) -> Div {
 impl Shell {
     /// Says why a call failed; a success shows through the host's events.
     pub(crate) fn run_call<T: Send + 'static>(&self, call: Call<T>, window: &mut Window, cx: &mut Context<Self>) {
-        cx.spawn_in(window, async move |_, cx| {
+        cx.spawn_in(window, async move |this, cx| {
             if let Err(e) = call.await {
-                let _ = cx.update(|window, cx| window.toast(kit::failed(&e.message), cx));
+                let _ = this.update_in(cx, |this, window, cx| window.toast(kit::failed(&agent_mesh_client::words::named(this.state(), &e.message)), cx));
             }
         })
         .detach();
@@ -154,29 +154,40 @@ impl Shell {
             );
         }
         for q in state.prompts.get(&agent.id).into_iter().flat_map(|l| l.iter()) {
-            let (withdraw, send) = (q.id.clone(), q.id.clone());
-            let (of, to) = (agent.id.clone(), agent.id.clone());
+            let withdraw = q.id.clone();
+            let of = agent.id.clone();
+            let (why, there) = agent_mesh_client::words::held(&q.held);
+            // The host sends over a draft only when it is told which: the one the user was shown.
+            let over = (q.held == "draft" && !q.held_text.is_empty()).then(|| {
+                let (to, send, draft) = (agent.id.clone(), q.id.clone(), q.held_text.clone());
+                action(SharedString::from(format!("now-{send}")), "Send anyway", rail.soft, rail.fg, cx).on_click(cx.listener(move |_, _, window, cx| {
+                    let (me, to, send, draft) = (cx.weak_entity(), to.clone(), send.clone(), draft.clone());
+                    let what = format!("Its terminal holds this draft, which is cleared:\n\n{}", kit::exact(&draft));
+                    kit::confirm("Send over the draft?".to_owned(), what, "Send anyway", window, cx, move |window, cx| {
+                        let _ = me.update(cx, |this, cx| {
+                            let Some(slot) = this.slot() else { return };
+                            let call = slot.host.send_prompt_anyway(&to, &send, &draft);
+                            this.run_call(call, window, cx);
+                        });
+                    });
+                }))
+            });
+            let look = there.then(|| {
+                action(SharedString::from(format!("look-{}", q.id)), "Open terminal", rail.soft, rail.fg, cx).on_click(cx.listener(|this, _, _, cx| {
+                    this.nav.terminal = true;
+                    cx.notify();
+                }))
+            });
             let bubble = self.sent_bubble(&q.id, &q.text, millis(q.created_at), cx);
             rows.push(
                 v_flex()
                     .items_end()
                     .child(bubble.opacity(0.6))
                     .child(
-                        h_flex()
-                            .gap(px(8.))
-                            .items_center()
-                            .text_size(px(13.))
-                            .text_color(rail.muted)
-                            .child(if q.held.is_empty() { "Queued".to_owned() } else { format!("Held: {}", q.held) })
-                            .child(action(SharedString::from(format!("now-{send}")), "Send now", rail.soft, rail.fg, cx).on_click(cx.listener(move |this, _, window, cx| {
-                                let Some(slot) = this.slot() else { return };
-                                let call = slot.host.send_prompt_anyway(&to, &send, "");
-                                this.run_call(call, window, cx);
-                            })))
-                            .child(
-                                action(SharedString::from(format!("withdraw-{withdraw}")), "Take back", rail.soft, rail.fg, cx)
-                                    .on_click(cx.listener(move |this, _, window, cx| this.take_back(of.clone(), withdraw.clone(), window, cx))),
-                            ),
+                        h_flex().gap(px(8.)).items_center().text_size(px(13.)).text_color(rail.muted).child(why).children(look).children(over).child(
+                            action(SharedString::from(format!("withdraw-{withdraw}")), "Take back", rail.soft, rail.fg, cx)
+                                .on_click(cx.listener(move |this, _, window, cx| this.take_back(of.clone(), withdraw.clone(), window, cx))),
+                        ),
                     )
                     .into_any_element(),
             );

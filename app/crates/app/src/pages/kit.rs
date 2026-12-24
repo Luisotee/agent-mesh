@@ -197,11 +197,11 @@ pub fn go<T: 'static>(call: impl Future<Output = Answer<T>> + 'static, window: &
 }
 
 /// Asks before something that can't be taken back.
-pub fn confirm(title: String, what: &'static str, verb: &'static str, window: &mut Window, cx: &mut App, go: impl Fn(&mut Window, &mut App) + 'static) {
-    let go = Rc::new(go);
+pub fn confirm(title: String, what: impl Into<SharedString>, verb: &'static str, window: &mut Window, cx: &mut App, go: impl Fn(&mut Window, &mut App) + 'static) {
+    let (go, what) = (Rc::new(go), what.into());
     window.open_alert_dialog(cx, move |dialog, _, _| {
         let go = go.clone();
-        dialog.title(title.clone()).description(what).confirm().ok_text(verb).ok_variant(ButtonVariant::Danger).on_ok(move |_, window, cx| {
+        dialog.title(title.clone()).description(what.clone()).confirm().ok_text(verb).ok_variant(ButtonVariant::Danger).on_ok(move |_, window, cx| {
             go(window, cx);
             true
         })

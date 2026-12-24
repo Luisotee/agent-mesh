@@ -278,7 +278,7 @@ pub(crate) fn model_list(me: &Entity<Shell>, target: &Target, cx: &mut App) -> A
     let top = scroll.top_item();
     let here = this.picker.jumped.clone().or_else(|| starts.iter().rev().find(|(_, row)| *row <= top).map(|(name, _)| name.clone())).unwrap_or_default();
 
-    let index = v_flex().id("model-sources").w(px(184.)).flex_none().h_full().overflow_y_scroll().border_r_1().border_color(rail.line).p(px(8.)).gap(px(2.)).children(starts.iter().enumerate().map(
+    let index = v_flex().id("model-sources").w(px(208.)).flex_none().h_full().overflow_y_scroll().border_r_1().border_color(rail.line).p(px(8.)).gap(px(2.)).children(starts.iter().enumerate().map(
         |(n, (name, row))| {
             let source = all.iter().find(|s| s.name == *name);
             let count = source.map(|s| s.models.iter().filter(|m| found(m, &s.name)).count()).filter(|c| *c > 0);
@@ -287,9 +287,11 @@ pub(crate) fn model_list(me: &Entity<Shell>, target: &Target, cx: &mut App) -> A
                 None => parts::icon(IconName::Clock, 16.).into_any_element(),
             };
             let on = *name == here;
+            // Why a greyed one can't be picked.
+            let off = source.and_then(|s| s.off).map(|(why, _)| why);
             let (me, name, row) = (me.clone(), name.clone(), *row);
             parts::plain(SharedString::from(format!("source-{n}")), 9., on.then_some(rail.sel), cx)
-                .accessibility_label(SharedString::from(name.clone()))
+                .accessibility_label(SharedString::from(off.map_or_else(|| name.clone(), |why| format!("{name}: {why}"))))
                 .w_full()
                 .flex_none()
                 .on_click(move |_, _, cx| {
@@ -308,10 +310,10 @@ pub(crate) fn model_list(me: &Entity<Shell>, target: &Target, cx: &mut App) -> A
                         .h(px(34.))
                         .text_size(px(13.5))
                         .font_weight(FontWeight(if on { 700. } else { 550. }))
-                        .when(source.is_some_and(|s| s.off.is_some()), |el| el.opacity(0.45))
+                        .when(off.is_some(), |el| el.opacity(0.6))
                         .child(mark)
                         .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(starts[n].0.clone()))
-                        .children(count.map(|c| div().text_size(px(12.)).text_color(rail.muted).child(c.to_string()))),
+                        .children(count.map(|c| c.to_string()).or(off.map(str::to_owned)).map(|said| div().flex_none().text_size(px(12.)).text_color(rail.muted).child(said))),
                 )
         },
     ));

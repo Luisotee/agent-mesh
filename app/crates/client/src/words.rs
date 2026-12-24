@@ -155,6 +155,21 @@ pub fn doing(s: &HostState, a: &Agent) -> String {
     word.to_owned()
 }
 
+/// What a queued message waits for (`QueuedPrompt.held`), and whether the agent's terminal is where that is dealt with.
+pub fn held(code: &str) -> (&'static str, bool) {
+    match code {
+        "working" => ("Queued: sent when it finishes its turn", false),
+        "starting" => ("Queued: sent once it has started", false),
+        "at_prompt" => ("Held until the prompt in its terminal is answered", true),
+        "limited" => ("Queued: sent once it is off its usage limit", false),
+        "stopped" => ("Queued: sent when it runs again", false),
+        "draft" => ("Held: a draft is in its terminal\u{2019}s input box", true),
+        "typing" => ("Held: someone is typing in its terminal", true),
+        "no_box" => ("Held: its terminal shows no input box, a dialog may be open", true),
+        _ => ("Queued", false),
+    }
+}
+
 /// What an idle agent waits on. A deadline is left to [`wait_until`]: a sentence made once can't say a time in the
 /// user's own zone and stay true.
 pub fn wait_sentence(w: &AgentWait) -> String {

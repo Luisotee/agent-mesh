@@ -24,6 +24,8 @@ use crate::words::capitalized;
 const POLL: Duration = Duration::from_secs(2);
 /// How long after an event it reads on: a burst of events is one reading.
 const SETTLE: Duration = Duration::from_millis(300);
+/// How often the queue is listed while something waits in it: no event says that what it waits for has changed.
+const QUEUE: Duration = Duration::from_secs(3);
 /// The entries held while the reader follows the end: past the first, the oldest go until the second is left.
 const HELD_MAX: usize = 600;
 const HELD_KEEP: usize = 400;
@@ -247,6 +249,7 @@ impl Host {
             earlier: false,
             due: None,
             last_read: Instant::now(),
+            queue_read: Instant::now(),
             again: VecDeque::new(),
             sending: Vec::new(),
             shown_message: None,
@@ -469,6 +472,7 @@ struct Reader {
     /// Read on then.
     due: Option<Instant>,
     last_read: Instant,
+    queue_read: Instant,
     /// Read on then too: a sent prompt's turn shows within a second or so.
     again: VecDeque<Instant>,
     sending: Vec<(Sending, Instant)>,
@@ -542,6 +546,10 @@ impl Reader {
                 }
                 () = timer => {
                     let now = Instant::now();
+                    if self.has_queue(&state) && self.queue_read + QUEUE <= now {
+                        self.queue_read = now;
+                        self.host.load_prompts(&self.agent);
+                    }
                     if self.due.is_some_and(|d| d <= now) {
                         self.due = None;
                         self.wanted = true;
@@ -570,7 +578,13 @@ impl Reader {
         } else {
             None
         };
-        reading.into_iter().chain(self.sending.iter().map(|(_, at)| *at + SENDING_FOR)).min()
+        let queue = self.has_queue(state).then(|| self.queue_read + QUEUE);
+        reading.into_iter().chain(queue).chain(self.sending.iter().map(|(_, at)| *at + SENDING_FOR)).min()
+    }
+
+    /// Whether something waits in the queue of the chat in view.
+    fn has_queue(&self, state: &HostState) -> bool {
+        self.visible && state.synced && state.prompts.get(&self.agent).is_some_and(|l| !l.is_empty())
     }
 
     fn command(&mut self, command: Command) {
