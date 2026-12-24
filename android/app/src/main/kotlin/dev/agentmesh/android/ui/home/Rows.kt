@@ -57,7 +57,10 @@ import dev.agentmesh.android.derive.LeadItem
 import dev.agentmesh.android.derive.ProjectTab
 import dev.agentmesh.android.derive.agents
 import dev.agentmesh.android.derive.effortLabel
+import dev.agentmesh.android.derive.Act
+import dev.agentmesh.android.derive.actOf
 import dev.agentmesh.android.derive.isWorking
+import dev.agentmesh.android.derive.stepOf
 import dev.agentmesh.android.derive.modelLabel
 import dev.agentmesh.android.derive.shortName
 import dev.agentmesh.android.derive.shortWhen
@@ -69,11 +72,9 @@ import dev.agentmesh.android.ui.AgentAvatar
 import dev.agentmesh.android.ui.Lucide
 import dev.agentmesh.android.ui.NeedCount
 import dev.agentmesh.android.ui.VendorIcon
-import dev.agentmesh.android.ui.badgeOf
 import dev.agentmesh.android.ui.copyToClipboard
 import dev.agentmesh.android.ui.leadIconOf
 import dev.agentmesh.android.ui.rail
-import dev.agentmesh.android.ui.roleIcon
 import dev.agentmesh.android.ui.toneOf
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentState
@@ -108,13 +109,13 @@ private val ROW = RoundedCornerShape(22.dp)
 private fun rowColors(ground: Color = Color.Transparent) = ListItemDefaults.colors(containerColor = ground)
 
 @Composable
-fun LeadAvatar(l: LeadItem, tone: Tone, modifier: Modifier = Modifier) {
+fun LeadAvatar(l: LeadItem, tone: Tone, modifier: Modifier = Modifier, waits: Map<String, dev.agentmesh.gen.agentmesh.v1.AgentWait> = emptyMap()) {
     val a = l.row.leader
     val projects = LocalProjects.current
     val parts = if (l.across.isEmpty()) emptyList() else l.agents.mapNotNull { projects[projectKey(l.row.hostId, it.agent.repo)]?.colour }.distinct().map { toneOf(it).color }
     AgentAvatar(
-        leadIconOf(l.row.run.id), tone, lead = true, modifier, size = 50.dp, working = isWorking(a) || l.busy > 0,
-        badge = if (a == null) dev.agentmesh.android.ui.Badge.Done else badgeOf(a, asks = false, busy = l.busy > 0), parts = parts,
+        // What it asks is the number beside its title.
+        if (a == null) Act.Done else actOf(a, waits[a.id], asks = false, busy = l.busy > 0), tone, modifier, size = 50.dp, lead = leadIconOf(l.row.run.id), parts = parts,
     )
 }
 
@@ -191,7 +192,7 @@ fun LeadCard(l: LeadItem, tone: Tone, canAct: Boolean, a: HomeActions, waits: Ma
             modifier = Modifier.fillMaxWidth().testTag("lead-card"), shapes = ListItemDefaults.shapes(shape = ROW),
             colors = rowColors(if (open || l.agents.isNotEmpty() || l.done.isNotEmpty() && isWorking(lead)) r.sunk else Color.Transparent),
             contentPadding = PaddingValues(start = 16.dp, top = 14.dp, end = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically,
-            leadingContent = { LeadAvatar(l, tone) },
+            leadingContent = { LeadAvatar(l, tone, waits = waits) },
             trailingContent = if (l.asks > l.agents.count { it.asks } || l.fresh) ({ if (l.asks > 0) NeedCount(l.asks) else Box(Modifier.size(11.dp).background(r.drawn, CircleShape).semantics { contentDescription = "New" }) }) else null,
             supportingContent = {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -213,7 +214,7 @@ private fun Modifier.branch(tone: Tone, last: Boolean, depth: Int = 0): Modifier
     val color = tone.color.copy(alpha = 0.55f).compositeOver(tone.tint)
     return drawBehind {
         val w = 2.dp.toPx()
-        val x = 42.dp.toPx()
+        val x = TRUNK.toPx()
         val turn = 12.dp.toPx()
         val mid = size.height / 2
         if (!last) drawLine(color, Offset(x, 0f), Offset(x, size.height), w)
@@ -221,7 +222,7 @@ private fun Modifier.branch(tone: Tone, last: Boolean, depth: Int = 0): Modifier
             moveTo(x, 0f)
             lineTo(x, mid - turn)
             arcTo(Rect(Offset(x, mid - 2 * turn), Size(2 * turn, 2 * turn)), 180f, -90f, false)
-            lineTo(x + (21 + 24 * depth).dp.toPx(), mid)
+            lineTo(x + (ARM + DEEPER * depth).toPx(), mid)
         }
         drawPath(path, color, style = Stroke(w, cap = StrokeCap.Round))
     }
@@ -242,7 +243,7 @@ fun AgentTreeRow(hostId: String, item: AgentItem, tone: Tone, last: Boolean, can
                 modifier = Modifier.padding(start = ((if (tree) 64 else 0) + 24 * item.depth.coerceAtMost(3)).dp).fillMaxWidth().testTag("agent-row"),
                 shapes = ListItemDefaults.shapes(shape = ROW), colors = rowColors(if (open) r.sunk else Color.Transparent),
                 contentPadding = PaddingValues(start = if (tree) 10.dp else 16.dp, top = 9.dp, end = 10.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically,
-                leadingContent = { AgentAvatar(roleIcon(agent), own, lead = false, size = 40.dp, working = item.working, badge = badgeOf(agent, item.asks, busy = false)) },
+                leadingContent = { AgentAvatar(item.act, own, size = 40.dp, step = stepOf(agent)) },
                 supportingContent = {
                     // Large text puts the model on a line of its own.
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), itemVerticalAlignment = Alignment.CenterVertically) {

@@ -60,6 +60,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.chat.Attached
+import dev.agentmesh.android.derive.actOf
+import dev.agentmesh.android.derive.workOf
 import dev.agentmesh.android.derive.LeadRow
 import dev.agentmesh.android.derive.agents
 import dev.agentmesh.android.derive.isLead
@@ -178,10 +180,7 @@ private fun Header(agent: Agent?, run: Run?, screen: AgentScreenState, terminal:
     HeadRow(beside, onBack) {
         if (agent != null) {
             val busy = workersBusy(agent, screen.row?.agents().orEmpty(), screen.waits)
-            AgentAvatar(
-                if (lead) leadIconOf(agent.runId) else roleIcon(agent), LocalTone.current, lead, size = 44.dp, working = isWorking(agent) || busy > 0,
-                badge = badgeOf(agent, asks = false, busy = busy > 0),
-            )
+            AgentAvatar(agent, actOf(agent, screen.waits[agent.id], asks = false, busy = busy > 0), LocalTone.current, 44.dp)
             Column(Modifier.padding(start = 14.dp).weight(1f)) {
                 val title = if (lead && run?.setup == true) "Operator" else if (lead) run?.title.orEmpty().ifEmpty { agent.name } else shortName(agent)
                 Text(title, Modifier.testTag("agent-title"), style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.5.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -219,13 +218,13 @@ private fun AgentSwitch(runtime: HostRuntime, screen: AgentScreenState, agent: A
             val isLead = a.id == lead?.id
             Surface(selected = on, onClick = { if (!on) onOpen(a) }, modifier = Modifier.heightIn(min = 48.dp).testTag("switch-${a.name}"), shape = CircleShape, color = if (on) rail.sunk else Color.Transparent) {
                 Row(Modifier.padding(start = 7.dp, end = 16.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                    AgentAvatar(if (isLead) leadIconOf(a.runId) else roleIcon(a), tone, isLead, size = 34.dp, working = isWorking(a) && !on, badge = badgeOf(a, a.id in row.waiting && !on, busy = isLead), crown = false)
+                    AgentAvatar(a, actOf(a, screen.waits[a.id], a.id in row.waiting && !on, busy = isLead), tone, 34.dp, crown = false)
                     Text(if (isLead) "Lead" else shortName(a), Modifier.widthIn(max = 180.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
         if (done.isNotEmpty()) item(key = "done") {
-            WithMenu({ d -> done.forEach { a -> MenuItem(shortName(a), roleIcon(a), tag = "done-${a.name}") { d(); onOpen(a) } } }) { open ->
+            WithMenu({ d -> done.forEach { a -> MenuItem(shortName(a), actIcon(workOf(a)), tag = "done-${a.name}") { d(); onOpen(a) } } }) { open ->
                 Surface(onClick = open, modifier = Modifier.heightIn(min = 48.dp).testTag("switch-done"), shape = CircleShape, color = Color.Transparent) {
                     Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("${done.size} done", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)

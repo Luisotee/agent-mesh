@@ -1,0 +1,74 @@
+package dev.agentmesh.android.derive
+
+import dev.agentmesh.gen.agentmesh.v1.Agent
+import dev.agentmesh.gen.agentmesh.v1.AgentPhase
+import dev.agentmesh.gen.agentmesh.v1.AgentRole
+import dev.agentmesh.gen.agentmesh.v1.AgentState
+import dev.agentmesh.gen.agentmesh.v1.AgentWait
+
+/** How an agent's disc is drawn: lit while it works, yellow when it asks, only drawn round while it rests, dim when it is over or stuck. */
+enum class ActKind { Work, Need, Rest, Over }
+
+/** What an agent does now, as its disc shows it (`ui/Acting.kt` has the pictures). */
+enum class Act(val kind: ActKind) {
+    Plan(ActKind.Work), Build(ActKind.Work), Fix(ActKind.Work), Check(ActKind.Work), Review(ActKind.Work), Research(ActKind.Work), Answer(ActKind.Work),
+    /** A lead whose agents work while it waits for them. */
+    Team(ActKind.Work),
+    Need(ActKind.Need),
+    Wait(ActKind.Rest), Quiet(ActKind.Rest), Idle(ActKind.Rest),
+    Limit(ActKind.Over), Failed(ActKind.Over), Done(ActKind.Over),
+}
+
+/** What an agent works at when it works. */
+fun workOf(a: Agent): Act = when {
+    a.role == AgentRole.AGENT_ROLE_REVIEWER -> Act.Review
+    a.role == AgentRole.AGENT_ROLE_RESEARCHER -> Act.Research
+    a.role == AgentRole.AGENT_ROLE_ASKER -> Act.Answer
+    a.phase == AgentPhase.AGENT_PHASE_PLANNING -> Act.Plan
+    else -> Act.Build
+}
+
+/** [asks]: something of it waits for the user; [busy]: agents of a lead are at work. */
+fun actOf(a: Agent, wait: AgentWait?, asks: Boolean, busy: Boolean = false): Act = if (asks || a.state == AgentState.AGENT_STATE_NEEDS_INPUT && a.parentId.isEmpty()) Act.Need else when (a.state) {
+    AgentState.AGENT_STATE_STARTING, AgentState.AGENT_STATE_WORKING -> workOf(a)
+    AgentState.AGENT_STATE_IDLE -> if (worksInBackground(a, wait)) workOf(a) else if (busy) Act.Team else if (wait == null) Act.Idle else Act.Wait
+    AgentState.AGENT_STATE_NEEDS_INPUT -> Act.Wait
+    AgentState.AGENT_STATE_LIMITED -> Act.Limit
+    AgentState.AGENT_STATE_ERROR -> Act.Failed
+    AgentState.AGENT_STATE_EXITED -> if (exitKind(a) == ExitKind.Failed) Act.Failed else Act.Done
+    AgentState.AGENT_STATE_RETIRED -> Act.Done
+    else -> Act.Quiet
+}
+
+/** The parts of a worker's task, as the ring round its disc counts them. */
+val STEPS = listOf("plan", "build", "review", "checks")
+
+/** Which of [STEPS] a worker is in; null for any other agent, which has no such task. */
+fun stepOf(a: Agent): Int? = when {
+    a.role != AgentRole.AGENT_ROLE_WORKER || a.plain -> null
+    a.phase == AgentPhase.AGENT_PHASE_PLANNING -> 0
+    else -> 1
+}
+
+/** A lead as its project's tile shows it, the most pressing first. */
+enum class LeadMark(private val one: String, private val many: String = one) {
+    Need("asks you", "ask you"), Failed("failed"), Working("working"), Held("held at a limit"), Idle("idle");
+
+    /** After "1 lead" or "3 leads". */
+    fun said(n: Int): String = if (n == 1) one else many
+}
+
+fun leadMark(l: LeadItem): LeadMark {
+    val a = l.row.leader
+    return when {
+        l.asks > 0 -> LeadMark.Need
+        a == null -> LeadMark.Idle
+        else -> when (actOf(a, null, asks = false, busy = l.busy > 0)) {
+            Act.Need -> LeadMark.Need
+            Act.Failed -> LeadMark.Failed
+            Act.Limit -> LeadMark.Held
+            Act.Wait, Act.Quiet, Act.Idle, Act.Done -> if (l.busy > 0) LeadMark.Working else LeadMark.Idle
+            else -> LeadMark.Working
+        }
+    }
+}

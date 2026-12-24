@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -80,6 +82,7 @@ import dev.agentmesh.android.chat.say
 import dev.agentmesh.android.derive.LeadItem
 import dev.agentmesh.android.derive.Mode
 import dev.agentmesh.android.derive.Pace
+import dev.agentmesh.android.derive.LeadMark
 import dev.agentmesh.android.derive.ProjectTab
 import dev.agentmesh.android.derive.ShellRow
 import dev.agentmesh.android.derive.projectModeValue
@@ -98,7 +101,7 @@ import dev.agentmesh.android.ui.ReadingWidth
 import dev.agentmesh.android.ui.SheetTitle
 import dev.agentmesh.android.ui.Skeleton
 import dev.agentmesh.android.ui.SkeletonRows
-import dev.agentmesh.android.ui.WorkingRing
+import dev.agentmesh.android.ui.LeadMarks
 import dev.agentmesh.android.ui.clock
 import dev.agentmesh.android.ui.collectAsStateWithLifecycleCompat
 import dev.agentmesh.android.ui.copyToClipboard
@@ -224,7 +227,7 @@ private fun ProjectTabs(model: HomeModel, a: HomeActions, selected: Int, onSelec
                     val canAct = model.canAct(t.hostId)
                     WithMenu({ d -> ProjectMenu(t, model, canAct, a, d) }, Modifier.padding(start = if (framed && t.group.isNotEmpty()) 6.dp else 0.dp, end = if (last) 6.dp else 0.dp).onPlaced { c -> places[t.key] = c.positionInParent().x.toInt().let { x -> x..x + c.size.width } }) { menu -> TabTile(
                         t.name, selected == i + 1, projectIcon(t.icon), tile = tone.color, ink = rail.ink, ground = tone.tint, label = if (selected == i + 1) tone.color else MaterialTheme.colorScheme.onSurfaceVariant,
-                        asks = t.asks, fresh = t.fresh, working = t.working, up = t.up, host = if (model.many) t.hostName else "",
+                        asks = t.asks, fresh = t.fresh, marks = t.marks, up = t.up, host = if (model.many) t.hostName else "",
                         parts = t.inside.map { toneOf(it.colour).color }, open = t.group.isNotEmpty() && t.inside.isEmpty(),
                         frame = if (framed) RoundedCornerShape(topStart = if (t.group.isNotEmpty()) 24.dp else 0.dp, topEnd = if (last) 24.dp else 0.dp) else null,
                         // Holding a project groups it with others; a super project and what is in one show what else there is.
@@ -258,17 +261,17 @@ private fun LeadsTab(model: HomeModel, selected: Boolean, onClick: () -> Unit) {
     val r = rail
     TabTile(
         "Leads", selected, Lucide.Crown, tile = if (selected) r.drawn else r.agent, ink = if (selected) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurface, ground = r.page,
-        label = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, asks = model.tabs.tabs.sumOf { it.asks } + model.tabs.operators.values.sumOf { it.asks }, fresh = model.tabs.tabs.any { it.fresh }, working = false, up = true, host = "", onClick = onClick,
+        label = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, asks = model.tabs.tabs.sumOf { it.asks } + model.tabs.operators.values.sumOf { it.asks }, fresh = model.tabs.tabs.any { it.fresh }, marks = null, up = true, host = "", onClick = onClick,
     )
 }
 
 @Composable
 private fun TabTile(
-    name: String, selected: Boolean, icon: ImageVector, tile: Color, ink: Color, ground: Color, label: Color, asks: Int, fresh: Boolean, working: Boolean, up: Boolean, host: String,
+    name: String, selected: Boolean, icon: ImageVector, tile: Color, ink: Color, ground: Color, label: Color, asks: Int, fresh: Boolean, /** Its leads, one badge each; null for the tab that is no project's. */ marks: List<Pair<String, LeadMark>>?, up: Boolean, host: String,
     modifier: Modifier = Modifier, /** A folded super project's repos, as small tiles in one. */ parts: List<Color> = emptyList(), /** An open super project: its tile is only drawn round. */ open: Boolean = false,
     /** The frame it stands in with others of its super project. */ frame: RoundedCornerShape? = null, onHold: (() -> Unit)? = null, onClick: () -> Unit,
 ) {
-    val words = listOfNotNull(name, host.ifEmpty { null }, if (asks > 0) "$asks waiting for you" else if (fresh) "new for you" else null, if (working) "working" else null, if (!up) "offline" else null).joinToString()
+    val words = listOfNotNull(name, host.ifEmpty { null }, if (asks > 0) "$asks waiting for you" else if (fresh) "new for you" else null, marks?.groupBy({ it.second }, { it.first })?.entries?.joinToString { (m, l) -> "${l.size} ${if (l.size == 1) "lead" else "leads"} ${m.said(l.size)}" }?.ifEmpty { null }, if (!up) "offline" else null).joinToString()
     Box(
         modifier.then(if (frame != null) Modifier.background(rail.soft, frame) else Modifier).clip(TAB).background(if (selected) ground else Color.Transparent)
             .combinedClickable(role = Role.Tab, onLongClickLabel = if (onHold != null) "Group it or change it" else null, onLongClick = onHold, onClick = onClick)
@@ -277,7 +280,7 @@ private fun TabTile(
     ) {
         Column(
             Modifier.widthIn(min = 88.dp, max = (128 * LocalDensity.current.fontScale.coerceIn(1f, 1.8f)).dp).heightIn(min = 104.dp).padding(start = 10.dp, end = 10.dp, top = 14.dp, bottom = 11.dp).clearAndSetSemantics {},
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
                 val shape = RoundedCornerShape(16.dp)
@@ -288,10 +291,10 @@ private fun TabTile(
                 }
                 else if (open) Box(Modifier.size(52.dp).border(2.dp, tile, shape), contentAlignment = Alignment.Center) { Icon(Lucide.LayoutGrid, null, Modifier.size(23.dp), tint = tile) }
                 else Box(Modifier.size(52.dp).background(if (up) tile else tile.copy(alpha = 0.4f), shape), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(26.dp), tint = ink) }
-                if (working) WorkingRing(64.dp)
-                if (asks > 0) NeedCount(asks, Modifier.align(Alignment.TopEnd).offset(8.dp, (-8).dp))
-                else if (fresh) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp).size(12.dp).background(rail.drawn, CircleShape))
+                if (marks == null) NeedCount(asks, Modifier.align(Alignment.TopEnd).offset(8.dp, (-8).dp))
+                if (fresh && (marks != null || asks == 0)) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp).size(12.dp).background(rail.drawn, CircleShape))
             }
+            LeadMarks(marks.orEmpty(), tile)
             Text(name, style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold, color = label, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -299,9 +302,9 @@ private fun TabTile(
 
 /** A tab's page: its ground meets the tab's, and the buttons float at its foot. */
 @Composable
-private fun Page(ground: Color, squareStart: Boolean, foot: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit, content: LazyListScope.() -> Unit) {
+private fun Page(ground: Color, squareStart: Boolean, foot: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit, list: LazyListState = rememberLazyListState(), over: Modifier = Modifier, content: LazyListScope.() -> Unit) {
     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(topStart = if (squareStart) 0.dp else 32.dp, topEnd = 32.dp)).background(ground), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(Modifier.widthIn(max = ReadingWidth).fillMaxSize(), contentPadding = PaddingValues(top = 14.dp, bottom = FOOT), content = content)
+        LazyColumn(Modifier.widthIn(max = ReadingWidth).fillMaxSize().then(over), list, contentPadding = PaddingValues(top = 14.dp, bottom = FOOT), content = content)
         Row(Modifier.align(Alignment.BottomCenter).widthIn(max = ReadingWidth).fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { foot() }
     }
 }
@@ -393,7 +396,9 @@ private fun ProjectPage(tab: ProjectTab, model: HomeModel, a: HomeActions) {
     var opened by rememberSaveable(stateSaver = stringSet) { mutableStateOf(emptySet<String>()) }
     fun flip(k: String) { opened = if (k in opened) opened - k else opened + k }
     var options by remember { mutableStateOf(false) }
-    Page(tone.tint, squareStart = false, foot = { Box(Modifier.weight(1f)); if (canAct) NewLead(tone.color, rail.ink) { a.newLead(tab.hostId, tab.repo, tab.group) } }) {
+    val list = rememberLazyListState()
+    val lights = runtimes[tab.hostId]?.let { Modifier.messageLights(it.sent, tab.leads, list) } ?: Modifier
+    Page(tone.tint, squareStart = false, foot = { Box(Modifier.weight(1f)); if (canAct) NewLead(tone.color, rail.ink) { a.newLead(tab.hostId, tab.repo, tab.group) } }, list, lights) {
         item(key = "title", contentType = "title") {
             Row(Modifier.fillMaxWidth().padding(start = 26.dp, end = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
