@@ -1,0 +1,131 @@
+//! Motions that run once, drawn by the GPU: an icon that acts as its state changes, a light along the tree, the line of a
+//! notification. Nothing here turns forever, and with nothing changing no picture is drawn.
+//!
+//! A GPU motion repeats on one clock, the app's. So a leg that starts now is given as the motion of a long period that
+//! passes through the leg's two poses at the leg's own times; the view is drawn again when the leg ends.
+
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+
+use gpui_kit::*;
+
+use crate::parts;
+
+/// Long, so it hardly ever starts again under a leg.
+const PERIOD: Duration = Duration::from_secs(3600);
+
+struct Started(Instant);
+
+impl Global for Started {}
+
+/// Notes when the app's clock of motions began.
+pub fn note_start(cx: &mut App) {
+    cx.set_global(Started(cx.background_executor().now()));
+}
+
+pub fn now(cx: &App) -> Instant {
+    cx.background_executor().now()
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub struct Pose {
+    pub scale: (f32, f32),
+    pub shift: (f32, f32),
+    /// In degrees, clockwise.
+    pub turn: f32,
+    pub alpha: f32,
+}
+
+impl Pose {
+    pub const REST: Self = Self { scale: (1., 1.), shift: (0., 0.), turn: 0., alpha: 1. };
+
+    pub fn scaled(x: f32, y: f32) -> Self {
+        Self { scale: (x, y), ..Self::REST }
+    }
+
+    /// The pose `t` of the way from `a` to `b`; past either end it goes on straight.
+    fn between(a: Self, b: Self, t: f32) -> Self {
+        let mix = |a: f32, b: f32| a + (b - a) * t;
+        Self { scale: (mix(a.scale.0, b.scale.0), mix(a.scale.1, b.scale.1)), shift: (mix(a.shift.0, b.shift.0), mix(a.shift.1, b.shift.1)), turn: mix(a.turn, b.turn), alpha: mix(a.alpha, b.alpha) }
+    }
+
+    pub fn drawn(self) -> Transformation {
+        Transformation::scale(size(self.scale.0, self.scale.1)).with_translation(point(px(self.shift.0), px(self.shift.1))).with_rotation(radians(self.turn.to_radians())).with_alpha(self.alpha)
+    }
+}
+
+/// The straight motion from `a` at `start` to `b` after `over`, as the GPU takes it from now. `None` outside that time,
+/// while the window stands still, and in the rare leg the period would cut.
+pub fn leg(start: Instant, over: Duration, a: Pose, b: Pose, cx: &App) -> Option<TimedTransformation> {
+    let now = now(cx);
+    if now < start || now >= start + over { None } else { line(start, over, a, b, cx) }
+}
+
+/// The same motion before and after its own time too, going on straight both ways: for what is clipped to where it
+/// shows. `None` while the window stands still, and in the rare motion the period would cut.
+pub fn line(start: Instant, over: Duration, a: Pose, b: Pose, cx: &App) -> Option<TimedTransformation> {
+    if parts::still(cx) {
+        return None;
+    }
+    let now = now(cx);
+    let at = (now - cx.try_global::<Started>()?.0).as_nanos() % PERIOD.as_nanos();
+    let at = Duration::from_nanos(at as u64);
+    if at + (start + over).saturating_duration_since(now) >= PERIOD {
+        return None;
+    }
+    // Where the period began and ends, in legs from the leg's start.
+    let into = if now >= start { (now - start).as_secs_f32() } else { -(start - now).as_secs_f32() };
+    let from = (into - at.as_secs_f32()) / over.as_secs_f32();
+    let to = from + PERIOD.as_secs_f32() / over.as_secs_f32();
+    Some(parts::paced(TimedTransformation::new(PERIOD).from(Pose::between(a, b, from).drawn()).to(Pose::between(a, b, to).drawn())))
+}
+
+/// The leg running now of a motion begun at `since`, from `first` through each pose in turn.
+pub fn legs(since: Instant, first: Pose, then: &[(Pose, Duration)], cx: &App) -> Option<TimedTransformation> {
+    let (mut start, mut from) = (since, first);
+    for &(to, over) in then {
+        if now(cx) < start + over {
+            return leg(start, over, from, to, cx);
+        }
+        (start, from) = (start + over, to);
+    }
+    None
+}
+
+/// An icon's one act: it pops in, then its moving part swings out and back.
+pub const POP: Duration = Duration::from_millis(200);
+pub const SWING: [Duration; 3] = [Duration::from_millis(140), Duration::from_millis(160), Duration::from_millis(200)];
+/// A gear's one turn after its pop: the two end together with the swing's three legs.
+pub const TURN: Duration = Duration::from_millis(500);
+
+/// The times after a change at which the picture is drawn again, so the next leg starts and the last one ends.
+pub fn steps() -> [Duration; 4] {
+    let a = POP + SWING[0];
+    let b = a + SWING[1];
+    [POP, a, b, b + SWING[2]]
+}
+
+/// When each thing last changed what it shows, so its icon acts once. What is seen first does not act.
+#[derive(Default)]
+pub struct Acts(HashMap<String, (u64, Option<Instant>)>);
+
+impl Acts {
+    /// Notes what `key` shows now; true when that is a change.
+    pub fn see(&mut self, key: &str, shows: u64, now: Instant) -> bool {
+        match self.0.get_mut(key) {
+            Some((had, _)) if *had == shows => false,
+            Some(had) => {
+                *had = (shows, Some(now));
+                true
+            }
+            None => {
+                self.0.insert(key.to_owned(), (shows, None));
+                false
+            }
+        }
+    }
+
+    pub fn since(&self, key: &str) -> Option<Instant> {
+        self.0.get(key).and_then(|(_, at)| *at)
+    }
+}

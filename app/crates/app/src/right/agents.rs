@@ -11,7 +11,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::look;
-use crate::parts::{self, Avatar, Badge};
+use crate::parts::{self, Badge};
 use crate::shell::Shell;
 use crate::theme::{MONO, Rail};
 
@@ -164,7 +164,7 @@ impl Shell {
             h_flex()
                 .items_center()
                 .gap(px(13.))
-                .child(Avatar::new(40., look::role_icon(agent), rail.agent, tone.color).badge(status.badge).says(status.words).working(status.working))
+                .child(self.disc(agent, 40., tone, cx).0.badge(status.badge).says(status.words))
                 .child(v_flex().flex_1().min_w_0().gap(px(2.)).child(div().truncate().text_size(px(15.)).font_weight(FontWeight::BOLD).child(name.clone())).child(
                     h_flex().gap(px(5.)).items_center().child(parts::vendor_mark(mark, 12.)).child(div().flex_1().min_w_0().truncate().text_size(px(12.5)).text_color(rail.muted).child(runs_on)),
                 ))

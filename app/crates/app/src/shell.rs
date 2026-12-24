@@ -1,10 +1,13 @@
 //! The window: what is open and how its regions fit together. Each region is a `render_*` of
 //! [`Shell`] in its own module.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet, btree_map};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
+use crate::lights::{self, Lights, Spots};
+use crate::motion::{self, Acts};
 use agent_mesh_client::launch::Upload;
 use agent_mesh_client::lists::Lead;
 use agent_mesh_client::prompts::{Answers, Form};
@@ -186,6 +189,10 @@ pub struct Shell {
     /// Counts down to the rings standing still while the window is behind another.
     stilling: Option<Task<()>>,
     pub(crate) toasts: Entity<Toasts>,
+    /// When each disc and badge last changed, so it acts once; the lights of messages and the icons they run between.
+    acts: RefCell<Acts>,
+    pub(crate) lights: Lights,
+    pub(crate) spots: Spots,
     pub(crate) pan: Entity<crate::pan::Pan>,
     pub(crate) bell: BellState,
     /// The projects removed from this device's rail.
@@ -268,6 +275,9 @@ impl Shell {
             recording: cx.new(|cx| crate::pages::RecordingPill::new(&client, cx)),
             stilling: None,
             toasts: cx.new(|cx| Toasts::new(window, cx)),
+            acts: RefCell::default(),
+            lights: Lights::default(),
+            spots: Spots::default(),
             pan: cx.new(|_| crate::pan::Pan::default()),
             bell: BellState::new(cx.focus_handle()),
             held_lists: Arc::default(),
@@ -421,6 +431,12 @@ impl Shell {
         let Some(slot) = self.hosts.iter_mut().find(|s| s.host.id() == host) else {
             return;
         };
+        if self.lights.hear(host, &state, &self.spots.borrow(), motion::now(cx)) {
+            // Once more for a row drawn only now, and once to take the lights away.
+            for after in [Duration::from_millis(50), lights::LONGEST] {
+                Self::redraw_after(after, cx);
+            }
+        }
         slot.state = state;
         if shown && self.nav.page == Page::Chat && self.open_lead().is_none() {
             self.nav.run = None;
@@ -437,6 +453,23 @@ impl Shell {
         self.remeasure_tail(cx);
         self.follow_bell(cx);
         cx.notify();
+    }
+
+    /// When `key` last changed what it shows, noting what it `shows` now; a change seen now is drawn again as its motion goes.
+    pub(crate) fn acted(&self, key: &str, shows: u64, cx: &mut Context<Self>) -> Option<Instant> {
+        let mut acts = self.acts.borrow_mut();
+        if acts.see(key, shows, motion::now(cx)) && !parts::still(cx) {
+            motion::steps().into_iter().for_each(|after| Self::redraw_after(after, cx));
+        }
+        acts.since(key)
+    }
+
+    fn redraw_after(after: Duration, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(after).await;
+            this.update(cx, |_, cx| cx.notify()).ok();
+        })
+        .detach();
     }
 
     /// The setup run that just started: taken only while the operator is still the page.

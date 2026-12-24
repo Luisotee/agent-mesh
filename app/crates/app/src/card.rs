@@ -81,11 +81,10 @@ impl Shell {
         } else if is_lead {
             Avatar::new(60., self.lead_icon(&agent.run_id), tone.color, rail.ink).lead(true)
         } else {
-            Avatar::new(60., look::role_icon(agent), rail.agent, tone.color)
+            self.disc(agent, 60., tone, cx).0
         }
         .badge(if operator && status.badge != Badge::Need { Badge::None } else { status.badge })
         .says(status.words)
-        .working(status.working)
         .questions(lead.filter(|_| is_lead).map_or(0, |l| look::questions_of(&self.state().lists, l)));
 
         h_flex()
@@ -116,7 +115,7 @@ impl Shell {
                                             .text_size(px(14.))
                                             .font_weight(FontWeight::BOLD)
                                             .text_color(tone.color)
-                                            .child(parts::tile(20., self.icon_of(e), tone.color, 0, parts::Badge::None, cx))
+                                            .child(parts::tile(20., self.icon_of(e), tone.color, cx))
                                             .child(e.name.to_owned()),
                                     ),
                             ),

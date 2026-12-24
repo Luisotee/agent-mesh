@@ -3,6 +3,7 @@
 
 use agent_mesh_client::usage::Tone as Full;
 use agent_mesh_client::work;
+use std::cmp::Ordering;
 use std::f32::consts::TAU;
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
@@ -20,6 +21,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::assets::{CROWN_PATH, mark_path};
+use crate::glyphs::{self, Glyph};
+use crate::motion::{self, Pose};
 use crate::theme::{self, Rail};
 
 /// The most pictures a second of motion that goes on: 60 to the eye, in even steps. A picture goes to the screen only on
@@ -184,7 +187,7 @@ pub fn set_still(on: bool, cx: &mut App) {
     }
 }
 
-/// The ring that turns round a working agent or project. The GPU turns the drawn arc, so a turn renders no view again; all
+/// The ring that turns while something is being made ready. The GPU turns the drawn arc, so a turn renders no view again; all
 /// rings share the window's one clock, and one scrolled out of sight asks for no frame.
 #[derive(IntoElement)]
 pub struct Spinner {
@@ -215,79 +218,71 @@ impl RenderOnce for Spinner {
     }
 }
 
-/// What one lead of a project is at, on the ring round the project's tile. In the order a ring of many says them.
+/// What one lead of a project is at, on its badge under the project's tile. In the order many are shown.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Light {
-    Need,
+pub enum LeadAt {
+    Asks,
+    Failed,
     Working,
-    Later,
+    /// Held at a plan's limit.
+    Held,
+    /// Nothing runs, and it goes on by itself at a time: drawn as idle.
+    Waiting,
     Idle,
 }
 
-impl Light {
+impl LeadAt {
     pub fn word(self) -> &'static str {
         match self {
-            Light::Need => "needs you",
-            Light::Working => "working",
-            Light::Later => "waiting",
-            Light::Idle => "idle",
+            LeadAt::Asks => "asks you",
+            LeadAt::Failed => "failed",
+            LeadAt::Working => "working",
+            LeadAt::Held => "at a limit",
+            LeadAt::Waiting => "waiting",
+            LeadAt::Idle => "idle",
         }
     }
 }
 
-/// An arc of a ring, from `from` turns after twelve o'clock and `sweep` turns long, as a picture the GPU colours and turns.
-fn arc_svg(size: f32, from: f32, sweep: f32, width: f32, dashes: &str) -> Svg {
-    let (centre, radius) = (size / 2., size / 2. - 3.);
+/// How many badges show before the rest are a number.
+pub const BADGES: usize = 3;
+const BADGE: f32 = 20.;
+
+/// A round mark of one lead, in the project's `color` while it works. It pops as it changes, at `since`.
+pub fn lead_badge(at: LeadAt, color: Hsla, since: Option<Instant>, cx: &App) -> Div {
+    let rail = Rail::of(cx);
+    let layer = || div().absolute().top_0().left_0().size(px(BADGE)).flex().items_center().justify_center();
+    let badge = div().relative().size(px(BADGE)).flex_none();
+    if at == LeadAt::Failed {
+        return badge.child(layer().child(glyphs::mark(glyphs::TRIANGLE, BADGE, 1.5, cx.theme().danger, 0., since, cx))).child(layer().child(glyphs::mark(glyphs::BANG, BADGE, 2.6, white(), 0., since, cx)));
+    }
+    let (fill, ink, symbol, stroke, turns) = match at {
+        LeadAt::Asks => (rail.need, rail.onneed, glyphs::ASKS, 2.6, 0.),
+        LeadAt::Working => (color, rail.ink, glyphs::WORKING, 1., glyphs::WORKING_TURN),
+        LeadAt::Held => (rail.muted, rail.bg, glyphs::HELD, 2.6, 0.),
+        _ => (rail.fg, rail.bg, glyphs::IDLE, 2.6, 0.),
+    };
+    badge.child(layer().child(glyphs::mark(DISC, BADGE, 0., fill, 0., since, cx))).child(layer().child(glyphs::mark(symbol, 13., stroke, ink, turns, since, cx)))
+}
+
+const DISC: &str = r#"<circle fill="black" cx="12" cy="12" r="12"/>"#;
+
+/// An arc of a ring, from `from` turns after twelve o'clock and `sweep` turns long, as a picture the GPU colours.
+fn arc_svg(size: f32, from: f32, sweep: f32, width: f32) -> Svg {
+    let (centre, radius) = (size / 2., size / 2. - width / 2.);
     let at = |turns: f32| {
         let (sin, cos) = (turns * TAU).sin_cos();
         (centre + radius * sin, centre - radius * cos)
     };
     let ((x0, y0), (x1, y1)) = (at(from), at(from + sweep));
-    let large = i32::from(sweep > 0.5);
     let drawn = format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}"><path fill="none" stroke="black" stroke-width="{width}" stroke-dasharray="{dashes}" d="M {x0} {y0} A {radius} {radius} 0 {large} 1 {x1} {y1}"/></svg>"#
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}"><path fill="none" stroke="black" stroke-width="{width}" d="M {x0} {y0} A {radius} {radius} 0 0 1 {x1} {y1}"/></svg>"#
     );
     svg().data(drawn.as_bytes()).absolute().top_0().left_0().size(px(size))
 }
 
-/// The ring round a project with several leads: an arc for each, clockwise from twelve o'clock, and past five an arc for
-/// each state, as long as the leads in it are many. A state is told by its colour, its thickness and whether it moves.
-pub fn lead_ring(size: f32, lights: &[Light], cx: &App) -> Div {
-    let rail = Rail::of(cx);
-    let parts: Vec<(Light, usize)> = if lights.len() <= 5 {
-        lights.iter().map(|l| (*l, 1)).collect()
-    } else {
-        [Light::Need, Light::Working, Light::Later, Light::Idle].into_iter().map(|l| (l, lights.iter().filter(|o| **o == l).count())).filter(|(_, n)| *n > 0).collect()
-    };
-    let gap = if parts.len() > 1 { 0.045 } else { 0. };
-    #[allow(clippy::cast_precision_loss)]
-    let turn = 1. / lights.len().max(1) as f32;
-    // A small tile's ring is drawn thinner with it.
-    let thin = size / 70.;
-    let mut ring = div().relative().size(px(size)).flex_none();
-    let mut from = 0.;
-    for (light, n) in parts {
-        #[allow(clippy::cast_precision_loss)]
-        let share = turn * n as f32;
-        // One part alone still closes short of a whole turn: an arc whose ends meet draws nothing.
-        let (start, sweep) = (from + gap / 2., (share - gap).min(0.999));
-        from += share;
-        let (width, color, dashes) = match light {
-            Light::Need => (5.5, rail.need, "none"),
-            Light::Working => (4.5, rail.fg.opacity(if still(cx) { 1. } else { 0.4 }), "none"),
-            Light::Later => (3., rail.fg.opacity(0.55), "3 4"),
-            Light::Idle => (2., rail.fg.opacity(0.3), "none"),
-        };
-        ring = ring.child(arc_svg(size, start, sweep, width * thin, dashes).text_color(color));
-        if light == Light::Working && !still(cx) {
-            // The light runs along this arc alone: a shorter one that the GPU turns from its start to its end.
-            let comet = sweep * 0.4;
-            let run = Transformation::rotate(radians((sweep - comet) * TAU));
-            ring = ring.child(arc_svg(size, start, comet, width * thin, "none").text_color(rail.fg).with_timed_transformation(paced(TimedTransformation::new(Duration::from_millis(1400)).to(run))));
-        }
-    }
-    ring
-}
+/// The parts of a worker's task, as its ring says them.
+const STEPS: [&str; 4] = ["plan", "build", "review", "checks"];
 
 /// A button that draws only what it is given: a row, a tile or a chip of the design, reached by
 /// keyboard and named for screen readers like any button.
@@ -381,7 +376,7 @@ impl Badge {
     }
 }
 
-/// A lead (crowned, on its project's colour) or an agent of its team (a quiet disc).
+/// An agent's disc: lit in its project's colour while it works, else drawn as an outline.
 #[derive(IntoElement)]
 pub struct Avatar {
     size: f32,
@@ -390,14 +385,20 @@ pub struct Avatar {
     ink: Hsla,
     badge: Badge,
     said: Option<SharedString>,
-    working: bool,
+    busy: bool,
     lead: bool,
     questions: usize,
+    unlit: Option<Hsla>,
+    does: Option<Glyph>,
+    /// When it last changed what it shows: it acts once from then.
+    acted: Option<Instant>,
+    /// The part of its task it is at, and the project's colour for the ring that says it.
+    step: Option<(u8, Hsla)>,
 }
 
 impl Avatar {
     pub fn new(size: f32, glyph: IconName, fill: Hsla, ink: Hsla) -> Self {
-        Self { size, glyph, fill, ink, badge: Badge::None, said: None, working: false, lead: false, questions: 0 }
+        Self { size, glyph, fill, ink, badge: Badge::None, said: None, busy: false, lead: false, questions: 0, unlit: None, does: None, acted: None, step: None }
     }
 
     pub fn badge(mut self, badge: Badge) -> Self {
@@ -411,8 +412,9 @@ impl Avatar {
         self
     }
 
-    pub fn working(mut self, working: bool) -> Self {
-        self.working = working;
+    /// Something is being made ready for it: a spinner, for as long as that takes.
+    pub fn busy(mut self, busy: bool) -> Self {
+        self.busy = busy;
         self
     }
 
@@ -424,6 +426,29 @@ impl Avatar {
     /// How many wait for the user behind it: from two on the badge says the number.
     pub fn questions(mut self, questions: usize) -> Self {
         self.questions = questions;
+        self
+    }
+
+    /// Not at work: an outline and its glyph in `color`.
+    pub fn unlit(mut self, color: Hsla) -> Self {
+        self.unlit = Some(color);
+        self
+    }
+
+    /// What it does, in place of its role's icon.
+    pub fn does(mut self, glyph: Option<Glyph>) -> Self {
+        self.does = glyph;
+        self
+    }
+
+    pub fn acted(mut self, since: Option<Instant>) -> Self {
+        self.acted = since;
+        self
+    }
+
+    /// A ring of four parts, `step` of them reached (five: all done), in the project's `color`.
+    pub fn ring(mut self, step: Option<u8>, color: Hsla) -> Self {
+        self.step = step.map(|s| (s, color));
         self
     }
 }
@@ -441,24 +466,48 @@ impl RenderOnce for Avatar {
         let badge_dot = |fill: Hsla, child: AnyElement| {
             div().id("badge").absolute().right(px(-2.)).bottom(px(-2.)).size(px(badge)).rounded_full().bg(fill).flex().items_center().justify_center().child(child).tip(words.clone())
         };
+        let ink = self.unlit.unwrap_or(self.ink);
+        let glyph = (size * 0.4).round();
+        let face = match self.unlit {
+            Some(color) => div().absolute().top(px(4.)).left(px(4.)).size(px(disc)).rounded_full().border_1().border_color(color.opacity(0.7)).into_any_element(),
+            None => {
+                let lit = glyphs::mark(DISC, disc, 0., self.fill, 0., None, cx);
+                let pop = self.acted.and_then(|at| motion::legs(at, Pose::scaled(0.8, 0.8), &[(Pose::REST, motion::POP)], cx));
+                let lit = match pop {
+                    Some(pop) => lit.with_timed_transformation(pop),
+                    None => lit,
+                };
+                div().absolute().top(px(4.)).left(px(4.)).child(lit).into_any_element()
+            }
+        };
+        let drawn = match self.does {
+            Some(does) => glyphs::draw(does, glyph, ink, self.acted, cx).into_any_element(),
+            None => icon(self.glyph, glyph).text_color(ink).into_any_element(),
+        };
+        let ring = self.step.map(|(step, color)| {
+            let now = if state == Badge::Need { rail.need } else { rail.fg };
+            let said = match STEPS.get(usize::from(step.saturating_sub(1))) {
+                Some(word) => format!("Step {step} of 4: {word}"),
+                None => "All four steps done".to_owned(),
+            };
+            let arcs = (1..=4u8).map(move |part| {
+                let color = match part.cmp(&step) {
+                    Ordering::Less => color,
+                    Ordering::Equal => now,
+                    Ordering::Greater => color.opacity(0.25),
+                };
+                arc_svg(size, f32::from(part - 1) / 4. + 0.022, 0.25 - 0.044, 2.).text_color(color)
+            });
+            div().id("ring").absolute().top_0().left_0().size(px(size)).rounded_full().children(arcs).tip(said)
+        });
         div()
             .relative()
             .size(px(size))
             .flex_none()
-            .child(
-                div()
-                    .absolute()
-                    .top(px(4.))
-                    .left(px(4.))
-                    .size(px(disc))
-                    .rounded_full()
-                    .bg(self.fill)
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(icon(self.glyph, (size * 0.4).round()).text_color(self.ink)),
-            )
-            .when(self.working, |el| el.child(div().absolute().top_0().left_0().child(spinner(size, theme::drawn()))))
+            .child(face)
+            .child(div().absolute().top(px(4.)).left(px(4.)).size(px(disc)).flex().items_center().justify_center().child(drawn))
+            .children(ring)
+            .when(self.busy, |el| el.child(div().absolute().top_0().left_0().child(spinner(size, theme::drawn()))))
             .when(state == Badge::Need, |el| {
                 el.child(div().absolute().top_0().left_0().size(px(size)).rounded_full().border_2().border_color(rail.need.opacity(0.35))).child(badge_dot(
                     rail.need,
@@ -470,10 +519,7 @@ impl RenderOnce for Avatar {
             .when(state == Badge::Failed, |el| el.child(badge_dot(rail.muted, icon(IconName::Close, (badge * 0.68).round()).text_color(rail.bg).into_any_element())))
             .when(state == Badge::Stopped, |el| el.child(badge_dot(rail.muted, icon(IconName::Square, (badge * 0.5).round()).text_color(rail.bg).into_any_element())))
             .when(state == Badge::Later, |el| el.child(badge_dot(rail.muted, icon(IconName::Clock, (badge * 0.68).round()).text_color(rail.bg).into_any_element())))
-            .when(state == Badge::Idle, |el| {
-                el.child(div().absolute().top_0().left_0().size(px(size)).rounded_full().border_2().border_dashed().border_color(rail.fg.opacity(0.55)))
-                    .child(badge_dot(rail.fg, icon(IconName::Moon, (badge * 0.68).round()).text_color(rail.bg).into_any_element()))
-            })
+            .when(state == Badge::Idle, |el| el.child(badge_dot(rail.fg, icon(IconName::Moon, (badge * 0.68).round()).text_color(rail.bg).into_any_element())))
             .when(self.lead, |el| {
                 let c = (size * 0.44).round().max(14.);
                 el.child(div().absolute().left(px(-(c * 0.3).round())).top(px(-(c * 0.42).round())).child(crown(c).with_transformation(Transformation::rotate(radians(-0.35)))))
@@ -481,29 +527,10 @@ impl RenderOnce for Avatar {
     }
 }
 
-/// A project: a rounded square in its colour, with how many of its leads wait for the user.
-/// `state` is what its corner says when nothing needs the user: idle ([`Badge::Idle`]) or waiting for a time ([`Badge::Later`]).
-pub fn tile(size: f32, glyph: IconName, color: Hsla, need: usize, state: Badge, cx: &App) -> Div {
+/// A project: a rounded square in its colour.
+pub fn tile(size: f32, glyph: IconName, color: Hsla, cx: &App) -> Div {
     let rail = Rail::of(cx);
-    let badge = (size * 0.4).round().max(17.);
-    let out = px(-(badge * 0.38).round());
-    let corner = || div().id("corner").absolute().right(out).top(out).min_w(px(badge)).h(px(badge)).rounded_full().flex().items_center().justify_center();
-    div()
-        .relative()
-        .size(px(size))
-        .flex_none()
-        .rounded(px((size * 0.29).round()))
-        .bg(color)
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(icon(glyph, (size * 0.54).round()).text_color(rail.ink))
-        .when(need > 0, |el| {
-            let words = if need == 1 { Badge::Need.word().to_owned() } else { format!("{need} need you") };
-            el.child(corner().bg(rail.need).text_color(rail.onneed).text_size(px((badge * 0.66).round())).font_weight(FontWeight::EXTRA_BOLD).line_height(px(badge)).child(need.to_string()).tip(words))
-        })
-        .when(need == 0 && state == Badge::Idle, |el| el.child(corner().bg(rail.fg).child(icon(IconName::Moon, (badge * 0.66).round()).text_color(rail.bg)).tip(state.word())))
-        .when(need == 0 && state == Badge::Later, |el| el.child(corner().bg(rail.muted).child(icon(IconName::Clock, (badge * 0.66).round()).text_color(rail.bg)).tip(state.word())))
+    div().relative().size(px(size)).flex_none().rounded(px((size * 0.29).round())).bg(color).flex().items_center().justify_center().child(icon(glyph, (size * 0.54).round()).text_color(rail.ink))
 }
 
 thread_local! {
