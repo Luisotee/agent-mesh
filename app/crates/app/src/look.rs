@@ -198,7 +198,9 @@ pub fn status(agent: &Agent, view: Option<&AgentView>, lead: bool) -> Status {
         Badge::Later | Badge::Idle => view.map(|v| v.status.as_str()).filter(|s| s.starts_with("Waiting on ") && s.len() <= 30).unwrap_or(badge.word()),
         _ => badge.word(),
     };
-    Status { badge, words: words.to_owned(), working: matches!(bucket, Some(Bucket::Working)) }
+    // A ring would claim work of an agent nothing was heard from.
+    let working = matches!(bucket, Some(Bucket::Working)) && agent.state() != AgentState::Unknown;
+    Status { badge, words: words.to_owned(), working }
 }
 
 /// The order of the leads of a project: what needs the user, then what is idle, then the rest.

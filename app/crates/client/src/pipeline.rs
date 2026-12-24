@@ -4,7 +4,8 @@
 
 use crate::lists::held_for_lead;
 use crate::proto::{AgentRole, AgentStage, AgentState, OverviewAgent, PendingPermission, PullRequest, RunOverview};
-use crate::words::short_name_of;
+use crate::state::HostState;
+use crate::words::{self, short_name_of};
 
 pub const STEPS: [&str; 5] = ["Plan", "Build", "Review", "Checks", "Merged"];
 
@@ -52,7 +53,8 @@ fn pr_of(a: &OverviewAgent) -> Option<&PullRequest> {
     a.pull_requests.iter().find(|p| p.state == "open" || p.state == "unknown").or_else(|| a.pull_requests.iter().find(|p| p.state == "merged").filter(|_| at_rest))
 }
 
-fn task(a: &OverviewAgent, repo: &str) -> Task {
+/// `said` is the word the lists have for the agent, so that one state reads as one word everywhere.
+fn task(a: &OverviewAgent, said: Option<&str>, repo: &str) -> Task {
     let stage = a.stage();
     let pr = pr_of(a);
     let number = pr.map_or(0, |p| p.number);
@@ -84,9 +86,10 @@ fn task(a: &OverviewAgent, repo: &str) -> Task {
         if stage == AgentStage::Done || !a.report.is_empty() {
             (out.word, out.doing, out.over, out.rank) = ("Done".into(), line(&[&a.report, &a.stage_detail, &a.about]), true, 4);
         } else {
-            out.word = if a.state() == AgentState::Starting { "Starting".into() } else { "Idle".into() };
-            // The word already says it: a line that only repeats it is left out.
-            out.doing = Some(line(&[&a.now, &a.about])).filter(|d| !d.eq_ignore_ascii_case(&out.word)).unwrap_or_default();
+            out.word = said.map_or_else(|| if a.state() == AgentState::Starting { "Starting".into() } else { "Idle".into() }, str::to_owned);
+            // The word already says it: a line that only repeats it, or says the same in other words, is left out.
+            let now = if said.is_some_and(without_road) { "" } else { a.now.as_str() };
+            out.doing = Some(line(&[now, &a.about])).filter(|d| !d.eq_ignore_ascii_case(&out.word)).unwrap_or_default();
             out.rank = 3;
         }
         return out;
@@ -156,6 +159,9 @@ fn task(a: &OverviewAgent, repo: &str) -> Task {
             out.word = "Not reviewed".into();
         }
     }
+    if let Some(said) = said.filter(|s| without_road(s) && !out.needs && !out.failed) {
+        out.word = said.to_owned();
+    }
     out.at = Some(at);
     if matches!(stage, AgentStage::Done | AgentStage::Unspecified) {
         out.failed = checks == "failing";
@@ -173,18 +179,24 @@ fn asks(p: &PendingPermission) -> String {
     }
 }
 
+/// Words that say more of an agent than the step of the road it is at.
+fn without_road(said: &str) -> bool {
+    matches!(said, "Stopped" | "Quiet")
+}
+
 /// The tasks of a run: those still open, the most urgent first, then those that are over. A worker with a prompt held for
 /// the user waits for them, though the overview may not say so.
-pub fn tasks(o: &RunOverview, prompts: &[PendingPermission], repo: &str) -> Vec<Task> {
+pub fn tasks(o: &RunOverview, s: &HostState, repo: &str) -> Vec<Task> {
     let mut out: Vec<Task> = Vec::new();
     for a in o.trouble.iter().chain(&o.working).chain(&o.idle) {
         if a.role() != AgentRole::Worker || out.iter().any(|t| t.agent_id == a.agent_id) {
             continue;
         }
-        let prompt = prompts.iter().find(|p| p.agent_id == a.agent_id && !held_for_lead(p));
+        let prompt = s.permissions.iter().find(|p| p.agent_id == a.agent_id && !held_for_lead(p));
+        let said = s.agents.get(&a.agent_id).map(|agent| words::doing(s, agent));
         let mut t = match prompt {
-            Some(_) => task(&OverviewAgent { stage: AgentStage::NeedsYou as i32, ..a.clone() }, repo),
-            None => task(a, repo),
+            Some(_) => task(&OverviewAgent { stage: AgentStage::NeedsYou as i32, ..a.clone() }, said.as_deref(), repo),
+            None => task(a, said.as_deref(), repo),
         };
         if t.needs {
             let ask = o.needs_you.iter().find(|w| w.for_user && w.agent_id == a.agent_id);

@@ -127,7 +127,7 @@ impl Shell {
 
     fn render_tasks(&self, o: &RunOverview, cx: &mut Context<Self>) -> AnyElement {
         let repo = self.open_lead().and_then(|l| l.agent.as_ref()).map(|a| a.repo.clone()).unwrap_or_default();
-        let (over, open): (Vec<Job>, Vec<Job>) = pipeline::tasks(o, self.slot().map(|s| s.state.permissions.clone()).unwrap_or_default().as_slice(), &repo).into_iter().partition(|t| t.over);
+        let (over, open): (Vec<Job>, Vec<Job>) = pipeline::tasks(o, self.state(), &repo).into_iter().partition(|t| t.over);
         let note = match (open.len(), over.len()) {
             (0, 0) => String::new(),
             (open, over) => format!("{open} of {} open", open + over),

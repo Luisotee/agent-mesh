@@ -61,7 +61,7 @@ pub fn status(a: &Agent, wait: Option<&AgentWait>, workers: usize) -> String {
             Exit::Failed if a.state_detail == "lost" || a.exit_code < 0 => "Terminal lost".into(),
             Exit::Failed => format!("Exited with code {}", a.exit_code),
         },
-        (AgentState::Unknown, _) => "State unknown".into(),
+        (AgentState::Unknown, _) => "Quiet".into(),
         (AgentState::Retired, _) => "Finished".into(),
         (AgentState::Limited, _) => with("At a limit", &a.state_detail),
         (AgentState::Error, _) => with("Ended in an error", &a.state_detail),
@@ -88,7 +88,10 @@ pub fn doing(s: &HostState, a: &Agent) -> String {
         (_, AgentState::Starting) => "Starting",
         (_, AgentState::Exited) if exit_of(a) == Exit::Failed => "Failed",
         (_, AgentState::Exited) if exit_of(a) == Exit::Stopped => "Stopped",
+        _ if s.lists.agents.get(&a.id).is_some_and(|v| v.cut_short) => "Stopped",
         (Some(Stage::Done), _) | (_, AgentState::Exited | AgentState::Retired) => "Finished",
+        // Nothing was heard from it for a while: it may be at work or not.
+        (_, AgentState::Unknown) => "Quiet",
         (_, AgentState::Idle) => {
             let status = s.lists.agents.get(&a.id).map_or("", |v| &v.status);
             return match wait.map(|w| (w.kind(), w)) {
