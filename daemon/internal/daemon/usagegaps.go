@@ -39,8 +39,9 @@ var noSuchLimit = map[string]map[string]string{
 	},
 }
 
-// usageGaps names, for every meter with a reading in the answer, the windows it has no figure for, and why.
-func (d *Daemon) usageGaps(u *v1.GetUsageResponse) []*v1.UsageGap {
+// usageGaps names, for every meter with a reading in the answer, the windows it has no figure for, and why. oldSpend has the
+// accounts whose Codex spend limit was left out because its reading is from before the reset.
+func (d *Daemon) usageGaps(u *v1.GetUsageResponse, oldSpend map[string]bool) []*v1.UsageGap {
 	var out []*v1.UsageGap
 	add := func(cli, account string, read bool, has []string) {
 		if !read {
@@ -51,7 +52,9 @@ func (d *Daemon) usageGaps(u *v1.GetUsageResponse) []*v1.UsageGap {
 				continue
 			}
 			gap := &v1.UsageGap{Cli: cli, Account: account, Window: window, Reason: v1.UsageGapReason_USAGE_GAP_REASON_NOT_REPORTED, About: "The last reading doesn't give this limit; the plan may not have it"}
-			if about := noSuchLimit[cli][window]; about != "" {
+			if cli == codex.Kind && window == usageWindowMonth && oldSpend[account] {
+				gap.About = "The monthly spend limit has reset since the last reading"
+			} else if about := noSuchLimit[cli][window]; about != "" {
 				gap.Reason, gap.About = v1.UsageGapReason_USAGE_GAP_REASON_NO_LIMIT, about
 			} else if cli == agy.Kind && window == usageWindowShort && d.agyShortWindowOff(account) {
 				gap.Reason, gap.About = v1.UsageGapReason_USAGE_GAP_REASON_OFF, "Antigravity reports its five-hour limit as disabled, as it does once the weekly limit is spent"
