@@ -57,7 +57,9 @@ fun SendMessageSheet(runtime: HostRuntime, agentId: String, onDismiss: () -> Uni
     var type by rememberSaveable(agentId) { mutableStateOf(MessageType.MESSAGE_TYPE_TASK) }
     // A root, an asker and a reviewer have no plan phase to go back to.
     var plan by rememberSaveable(agentId) { mutableStateOf(false) }
-    var tier by rememberSaveable(agentId) { mutableStateOf("") }
+    // The host wants the tier named: the one the agent planned on, else what a plan usually takes.
+    var picked by rememberSaveable(agentId) { mutableStateOf("") }
+    val tier = picked.ifEmpty { listOf(agent?.tier.orEmpty(), "strong").firstOrNull { it in tiers } ?: tiers.firstOrNull().orEmpty() }
     val canPlan = type == MessageType.MESSAGE_TYPE_TASK && agent?.role == AgentRole.AGENT_ROLE_WORKER
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -96,8 +98,7 @@ fun SendMessageSheet(runtime: HostRuntime, agentId: String, onDismiss: () -> Uni
                 }
                 if (plan) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        FilterChip(selected = tier.isEmpty(), onClick = { tier = "" }, label = { Text("The tier it planned on") }, modifier = Modifier.testTag("plan-tier-default"))
-                        tiers.forEach { t -> FilterChip(selected = tier == t, onClick = { tier = t }, label = { Text(t) }, modifier = Modifier.testTag("plan-tier-$t")) }
+                        tiers.forEach { t -> FilterChip(selected = tier == t, onClick = { picked = t }, label = { Text(t) }, modifier = Modifier.testTag("plan-tier-$t")) }
                     }
                 }
             }
