@@ -61,7 +61,7 @@ func (d *Daemon) proposeFirst(r store.Reader) bool {
 func (d *Daemon) autonomyBrief(r store.Reader, run *v1.Run) []string {
 	out := d.autonomyLines(r, run)
 	if d.proposeFirst(r) {
-		return append(out, "`autonomy.propose_first` is on: propose the work first and wait for the user's go before you start any")
+		return append(out, "`autonomy.propose_first` is on: propose the work first (`mesh send user --type plan`) and wait for the user's go before you start any")
 	}
 	if len(out) == 0 {
 		out = append(out, noBrakes)

@@ -173,7 +173,8 @@ func (d *Daemon) checkStanding(ctx context.Context, r store.Reader, a *v1.Agent,
 	if a.RemoteId != "" && w.wait.WaitOn != waitOnPerson {
 		return nil // its host sees its jobs, this one doesn't
 	}
-	if w.wait.WaitOn != waitOnPerson && (d.openOwnAsk(r, a, now) || d.visibleWork(ctx, a)) {
+	if w.wait.WaitOn != waitOnPerson && (d.waits.woke(a, w.wait.CreatedAt.AsTime()) || d.openOwnAsk(r, a, now) || d.visibleWork(ctx, a)) {
+		// (One that woke since has its job's end behind it: it owes a report, and the nudge asks for it.)
 		return nil
 	}
 	record, ref := d.refusalRecord(ctx, a, true)
@@ -285,13 +286,23 @@ func (d *Daemon) leadAsked(ctx context.Context, r store.Reader, run *v1.Run, lea
 	now := d.now()
 	for _, m := range asked {
 		age := now.Sub(m.CreatedAt.AsTime())
-		if m.RunId != run.Id || m.From.GetId() != lead.Id || m.Type != v1.MessageType_MESSAGE_TYPE_QUESTION || age < after || age > askedMaxAge {
+		if m.RunId != run.Id || m.From.GetId() != lead.Id || age < after || age > askedMaxAge {
+			continue
+		}
+		if m.Type != v1.MessageType_MESSAGE_TYPE_QUESTION && (m.Type != v1.MessageType_MESSAGE_TYPE_PLAN || d.proposeFirst(r)) {
+			continue
+		}
+		head := alertHead("asked", m.Id)
+		if due, err := leadTellDue(r, run, lead, head, 1, time.Time{}, now, after); err != nil || !due {
+			if err != nil {
+				return err
+			}
 			continue
 		}
 		if seen, _ := d.personSeen(ctx, lead, m.CreatedAt.AsTime()); seen.After(m.CreatedAt.AsTime()) {
 			continue // they are here, and spoke to the lead since
 		}
-		text := fmt.Sprintf("the user hasn't answered your question of %s ago (%q); %s. ", ago(age), firstLineOf(m.Body, 160), d.lastSign(ctx, lead))
+		text := fmt.Sprintf("the user hasn't answered your %s of %s ago (%q); %s. ", enumShort(m.Type.String(), "MESSAGE_TYPE_"), ago(age), firstLineOf(m.Body, 160), d.lastSign(ctx, lead))
 		switch {
 		case m.Default != "":
 			text += "Take your default now and tell them (`mesh send user --type notify`): " + m.Default
@@ -300,7 +311,7 @@ func (d *Daemon) leadAsked(ctx context.Context, r store.Reader, run *v1.Run, lea
 		default:
 			text += "Unless it is one of the user's (`mesh protocol what-waits-for-the-user`), decide it yourself now and tell them (`mesh send user --type notify`); if it is, go on with everything that doesn't need the answer."
 		}
-		if err := d.tellLeadOnce(ctx, run, lead, alertHead("asked", m.Id), text, 1, time.Time{}, after); err != nil {
+		if err := d.tellLeadOnce(ctx, run, lead, head, text, 1, time.Time{}, after); err != nil {
 			return err
 		}
 	}
@@ -326,6 +337,7 @@ func (d *Daemon) leadStill(ctx context.Context, r store.Reader, run *v1.Run, lea
 			moving = true
 		}
 	}
+	head := alertHead("still", run.Id)
 	var what []string
 	open, err := r.Waiting(lead.Id)
 	if err != nil {
@@ -342,7 +354,7 @@ func (d *Daemon) leadStill(ctx context.Context, r store.Reader, run *v1.Run, lea
 		}
 		what = append(what, fmt.Sprintf("%s's %s of %s ago has no answer", author.Name, enumShort(m.Type.String(), "MESSAGE_TYPE_"), ago(age)))
 	}
-	if !moving && !d.openOwnAsk(r, lead, now) && !d.visibleWork(ctx, lead) {
+	if !moving && !d.openOwnAsk(r, lead, now) {
 		for _, a := range agents {
 			if stopped(a) || d.userMerges(r, run, a.Repo) {
 				continue
@@ -353,7 +365,7 @@ func (d *Daemon) leadStill(ctx context.Context, r store.Reader, run *v1.Run, lea
 			}
 			for _, pr := range prs {
 				if readyToMerge(pr) && !pr.Held {
-					what = append(what, fmt.Sprintf("%s's PR #%d is ready and yours to merge", a.Name, pr.Number))
+					what = append(what, fmt.Sprintf("%s's PR #%d is open with passing checks, and yours to merge", a.Name, pr.Number))
 				}
 			}
 		}
@@ -375,26 +387,36 @@ func (d *Daemon) leadStill(ctx context.Context, r store.Reader, run *v1.Run, lea
 	if now.Sub(since) < after {
 		return nil
 	}
-	return d.tellLeadOnce(ctx, run, lead, alertHead("still", run.Id), strings.Join(what, "; ")+". This waits on you, not on the user ("+d.lastSign(ctx, lead)+
+	if due, err := leadTellDue(r, run, lead, head, len(standingSteps), since, now, after); err != nil || !due || d.visibleWork(ctx, lead) {
+		return err
+	}
+	return d.tellLeadOnce(ctx, run, lead, head, strings.Join(what, "; ")+". This waits on you, not on the user ("+d.lastSign(ctx, lead)+
 		"): settle it now, or say in `mesh send user --type question --only …` why only they can.", len(standingSteps), since, after)
+}
+
+// leadTellDue reports whether a lead may be told something under head now: fewer than limit times since that time, spaced
+// by standingSteps.
+func leadTellDue(r store.Reader, run *v1.Run, lead *v1.Agent, head string, limit int, since, now time.Time, after time.Duration) (bool, error) {
+	msgs, err := r.RunMessages(run.Id, "", -1)
+	if err != nil {
+		return false, err
+	}
+	told, last := 0, time.Time{}
+	for _, m := range msgs {
+		if m.ToId == lead.Id && m.From.GetId() == meshActor.Id && strings.HasPrefix(m.Body, head) && !m.CreatedAt.AsTime().Before(since) {
+			told, last = told+1, m.CreatedAt.AsTime()
+		}
+	}
+	return told < limit && standingDue(told, last, now, after), nil
 }
 
 // tellLeadOnce tells a lead something under head, at most limit times since that time, spaced by standingSteps.
 func (d *Daemon) tellLeadOnce(ctx context.Context, run *v1.Run, lead *v1.Agent, head, text string, limit int, since time.Time, after time.Duration) error {
 	var ring *v1.Message
 	if err := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
-		msgs, err := tx.RunMessages(run.Id, "", -1)
-		if err != nil {
+		due, err := leadTellDue(tx.Reader, run, lead, head, limit, since, tx.Now(), after)
+		if err != nil || !due {
 			return err
-		}
-		told, last := 0, time.Time{}
-		for _, m := range msgs {
-			if m.ToId == lead.Id && m.From.GetId() == meshActor.Id && strings.HasPrefix(m.Body, head) && !m.CreatedAt.AsTime().Before(since) {
-				told, last = told+1, m.CreatedAt.AsTime()
-			}
-		}
-		if told >= limit || !standingDue(told, last, tx.Now(), after) {
-			return nil
 		}
 		ring, err = tellTx(tx, inRun(lead, run.Id), head+" "+text)
 		return err

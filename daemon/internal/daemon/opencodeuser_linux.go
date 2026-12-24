@@ -17,8 +17,13 @@ const wslCmd = "/mnt/c/Windows/System32/cmd.exe"
 
 var windowsProfile struct {
 	sync.Mutex
-	path string // once found; a failed look is made again
+	path  string // once found
+	tried time.Time
+	err   error // of the last look, which is made again after windowsProfileRetry
 }
+
+// windowsProfileRetry spaces the looks for a profile that could not be found: each may take cmd.exe's whole timeout.
+const windowsProfileRetry = 10 * time.Minute
 
 // userOpenCodeOther is, under WSL, the Windows user's OpenCode config (`%USERPROFILE%\.config\opencode`, as WSL sees
 // it), so an OpenCode run on Windows sees the local models too. Nothing elsewhere, nor in a process whose home is not
@@ -31,11 +36,13 @@ func userOpenCodeOther(ctx context.Context) ([]string, error) {
 	windowsProfile.Lock()
 	defer windowsProfile.Unlock()
 	if windowsProfile.path == "" {
-		p, err := findWindowsProfile(ctx)
-		if err != nil {
-			return nil, err
+		if windowsProfile.err == nil || time.Since(windowsProfile.tried) >= windowsProfileRetry {
+			windowsProfile.path, windowsProfile.err = findWindowsProfile(ctx)
+			windowsProfile.tried = time.Now()
 		}
-		windowsProfile.path = p
+		if windowsProfile.err != nil {
+			return nil, windowsProfile.err
+		}
 	}
 	return []string{openCodeConfigIn(filepath.Join(windowsProfile.path, ".config", "opencode"))}, nil
 }
