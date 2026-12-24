@@ -61,6 +61,8 @@ pub fn status(a: &Agent, wait: Option<&AgentWait>, workers: usize) -> String {
             Exit::Failed if a.state_detail == "lost" || a.exit_code < 0 => "Terminal lost".into(),
             Exit::Failed => format!("Exited with code {}", a.exit_code),
         },
+        // A prompt left long enough reads as unknown; it still waits.
+        (AgentState::Unknown, _) if a.needs_input > 0 => with("Needs you", &a.state_detail),
         (AgentState::Unknown, _) => "Quiet".into(),
         (AgentState::Retired, _) => "Finished".into(),
         (AgentState::Limited, _) => with("At a limit", &a.state_detail),

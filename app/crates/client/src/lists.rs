@@ -655,7 +655,7 @@ fn stage_of(a: &Agent, f: &Facts<'_>) -> Option<Stage> {
     let state = a.state();
     // A dialog only the terminal answers is the user's too.
     let dialog = f.wait.is_some_and(|w| w.kind() == AgentWaitKind::Dialog) && matches!(state, AgentState::Idle | AgentState::Starting);
-    if f.ask.is_some() || f.prompt.is_some() || dialog || (state == AgentState::NeedsInput && a.needs_input > 0) {
+    if f.ask.is_some() || f.prompt.is_some() || dialog || (matches!(state, AgentState::NeedsInput | AgentState::Unknown) && a.needs_input > 0) {
         return Some(Stage::NeedsYou);
     }
     let report = f.report.map(Message::r#type);

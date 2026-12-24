@@ -293,7 +293,10 @@ impl HostState {
                 a.state = p.to;
                 a.state_detail.clone_from(&p.detail);
                 a.needs_input = p.needs_input;
-                a.last_activity = e.time.or(a.last_activity);
+                // Gone quiet is no activity.
+                if p.to() != AgentState::Unknown {
+                    a.last_activity = e.time.or(a.last_activity);
+                }
             }),
             Payload::AgentExited(p) => agent(self, &|a| {
                 a.set_state(AgentState::Exited);
