@@ -1,9 +1,11 @@
 package daemon
 
-// The queue of asks that wait for a local engine's slot. A fresh asker, researcher or courier whose pick is a patient
-// wait for a busy local engine is stored as a QUEUED ask with its request (as a queued review round is) and the call
-// returns; reviewQueueLoop starts it, as its caller, when the slot frees, oldest first. The slot stays kept for its
-// run meanwhile. `mesh cancel-held <ask id>` drops it.
+// The queue of single asks that must wait: for a local engine's slot, a free model at its limit, a paid one when nothing
+// else can take a default pick, or room on the host. A fresh asker, researcher, courier or single reviewer is stored as a
+// QUEUED ask with its request (as a queued review round is) and the call returns; reviewQueueLoop starts it, as its
+// caller, oldest first, on whatever fits by then, not only what it waited for. A local slot stays kept for its run
+// meanwhile. After `pace.patient.max_wait` it waits for no free or local model any more. `mesh cancel-held <ask id>`
+// drops it.
 
 import (
 	"context"
@@ -27,7 +29,7 @@ import (
 // engine may have changed (the run's pace, the chains).
 const localQueueRetry = 30 * time.Second
 
-// localWait is the engine model a queued ask waits for and when it was last tried. In memory: after a restart the
+// localWait is the engine model a queued ask waits for ("" for anything else) and when it was last tried. In memory: after a restart the
 // first try finds it again.
 type localWait struct {
 	local string
@@ -39,24 +41,33 @@ func isQuestionAsk(a *v1.Ask) bool {
 	return a.Kind == v1.AskKind_ASK_KIND_QUESTION || a.Kind == v1.AskKind_ASK_KIND_RESEARCH
 }
 
-// askOnce starts a fresh question as Ask does: a web app's courier, else an asker or researcher.
+// askOnce starts a fresh single ask as Ask does: a web app's courier, one reviewer, else an asker or researcher.
 func (d *Daemon) askOnce(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, body string) (*connect.Response[v1.AskResponse], error) {
 	if m.Webapp != "" {
 		return d.askWebapp(ctx, actor, m, body)
 	}
+	if m.Review != "" {
+		return d.reviewOne(ctx, actor, m, body, false)
+	}
 	return d.askFresh(ctx, m, body, m.Research)
 }
 
-// orQueue is a fresh question's answer, or, when it must wait for a busy local engine, the queued ask that starts it
-// once the slot frees.
+// orQueue is a fresh single ask's answer, or, when it was refused only because it must wait, the queued ask that starts it
+// by itself. A CLI or model the caller named is refused at its limit, as it asked for that one; it still waits for a local
+// slot and for room.
 func (d *Daemon) orQueue(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, body string, res *connect.Response[v1.AskResponse], err error) (*connect.Response[v1.AskResponse], error) {
 	var pw *patientWaitErr
-	if !errors.As(err, &pw) {
+	local, why := "", ""
+	switch {
+	case errors.As(err, &pw):
+		local, why = pw.rem.local, pw.why
+	case connect.CodeOf(err) == connect.CodeResourceExhausted && (m.Kind == "" && m.Model == "" && m.Profile == "" || !d.roomFor(d.store.Read(ctx), "an agent", nil)):
+		why = lineOf(err.Error())
+	default:
 		return res, err
 	}
-	// Only an agent can be told later; a review has its own queue.
-	if pw.rem.local == "" || !IsAgent(actor.Class) || m.Review != "" {
-		d.patientRemind(actor.RunId, pw.rem)
+	if !IsAgent(actor.Class) { // only an agent can be told later
+		d.patientRemind(actor.RunId, patientReminder{local: local})
 		return res, err
 	}
 	m = proto.Clone(m).(*v1.AskRequest)
@@ -96,18 +107,22 @@ func (d *Daemon) orQueue(ctx context.Context, actor *v1.Actor, m *v1.AskRequest,
 		return nil, serr
 	}
 	// The run's own reminder of this wait would tell its root to ask again: the queue does that.
-	if v, ok := d.patientWait.Load(actor.RunId); ok && m.Tier != "" && v.(patientReminder).local == pw.rem.local {
+	if v, ok := d.patientWait.Load(actor.RunId); ok && local != "" && m.Tier != "" && v.(patientReminder).local == local {
 		d.patientWait.CompareAndDelete(actor.RunId, v) // the spawn's refusal stored one
 	}
-	d.keepQueuedSlot(ask, pw.rem.local)
+	d.keepQueuedSlot(ask, local)
 	return connect.NewResponse(&v1.AskResponse{Ask: ask, Notes: []string{fmt.Sprintf(
-		"queued (ask %s): %s. It starts by itself when the slot frees, oldest first, and you are told: do not ask again or poll. `mesh cancel-held %s` drops it",
-		ask.Id, pw.why, ask.Id)}}), nil
+		"queued (ask %s): %s. It starts by itself as soon as a model that fits can take it, and you are told: do not ask again or poll. `mesh cancel-held %s` drops it",
+		ask.Id, why, ask.Id)}}), nil
 }
 
 // keepQueuedSlot records what a queued ask waits for and keeps that slot for its run.
 func (d *Daemon) keepQueuedSlot(a *v1.Ask, local string) {
 	d.localWaits.Store(a.Id, localWait{local: local, at: d.now()})
+	if local == "" {
+		d.patientWait.Delete(queuedSlotKey(a.Id))
+		return
+	}
 	d.patientWait.Store(queuedSlotKey(a.Id), patientReminder{local: local, run: a.RunId, repo: a.Repo, at: d.now(), notified: true})
 }
 
@@ -119,8 +134,8 @@ func (d *Daemon) forgetQueuedSlot(askID string) {
 	d.patientWait.Delete(queuedSlotKey(askID))
 }
 
-// startQueuedQuestion starts a queued question if its engine can take it. `taken` holds the engine models an older
-// queued ask of this pass still waits for, so a later one never gets a slot first.
+// startQueuedQuestion starts a queued single ask if something can take it. `taken` holds the engine models an older queued
+// ask of this pass still waits for: a later one is tried after it, so it never gets that slot first.
 func (d *Daemon) startQueuedQuestion(ctx context.Context, a *v1.Ask, caller *v1.Agent, taken map[string]bool) {
 	r := d.store.Read(ctx)
 	if v, ok := d.localWaits.Load(a.Id); ok {
@@ -128,10 +143,10 @@ func (d *Daemon) startQueuedQuestion(ctx context.Context, a *v1.Ask, caller *v1.
 		recent := d.now().Sub(w.at) < localQueueRetry
 		if w.local == "" {
 			if recent {
-				return // the agent cap or the memory floor refused it a moment ago
+				return // refused a moment ago
 			}
-		} else if pace, _ := d.paceFor(r, a.RunId, a.Repo); taken[w.local] || recent && pace == routing.PacePatient &&
-			(d.localUnavailableAs(r, w.local, "", true) != "" || d.localKeptOff(r, a.RunId, "") != "") {
+		} else if pace, _ := d.paceFor(r, a.RunId, a.Repo); recent && (taken[w.local] || pace == routing.PacePatient &&
+			(d.localUnavailableAs(r, w.local, "", true) != "" || d.localKeptOff(r, a.RunId, "") != "")) {
 			taken[w.local] = true
 			d.patientWait.Store(queuedSlotKey(a.Id), patientReminder{local: w.local, run: a.RunId, repo: a.Repo, at: d.now(), notified: true})
 			return
@@ -154,19 +169,23 @@ func (d *Daemon) startQueuedQuestion(ctx context.Context, a *v1.Ask, caller *v1.
 	if (req.Kind != "" || req.Model != "") && req.Webapp == "" {
 		actx = withPinCarry(actx, req.Why, actorName(actor))
 	}
+	over := d.waitedOut(r, a)
+	if over {
+		actx = withWaitOver(actx)
+	}
 	res, err := d.askOnce(actx, actor, req, a.Body)
 	if ctx.Err() != nil {
 		return // the daemon is stopping: the next one takes it up
 	}
 	var pw *patientWaitErr
-	if errors.As(err, &pw) && pw.rem.local != "" {
-		taken[pw.rem.local] = true
-		d.keepQueuedSlot(a, pw.rem.local)
-		return
-	}
-	if connect.CodeOf(err) == connect.CodeResourceExhausted {
-		d.localWaits.Store(a.Id, localWait{at: d.now()})
-		return // the agent cap, the memory floor or a reserve: it waits on
+	if connect.CodeOf(err) == connect.CodeResourceExhausted && !over {
+		local := ""
+		if errors.As(err, &pw) && pw.rem.local != "" {
+			local = pw.rem.local
+			taken[local] = true
+		}
+		d.keepQueuedSlot(a, local)
+		return // it waits on: a slot, a limit, the agent cap, the memory floor
 	}
 	d.forgetQueuedSlot(a.Id)
 	if err != nil {
@@ -178,11 +197,15 @@ func (d *Daemon) startQueuedQuestion(ctx context.Context, a *v1.Ask, caller *v1.
 		d.dropQueued(ctx, a, caller, why)
 		return
 	}
-	text := fmt.Sprintf("[mesh asks %s] your queued question started", a.Id)
+	text := fmt.Sprintf("[mesh asks %s] your queued %s started", a.Id, queuedWhat(a))
 	if len(res.Msg.Agents) > 0 {
-		text += " (" + res.Msg.Agents[0].Name + ")"
+		ag := res.Msg.Agents[0]
+		text += fmt.Sprintf(" (%s on %s)", ag.Name, routePickName(ag.Kind, orDefaultModel(ag.Model)))
 	}
 	text += ": its `done` comes to you."
+	if over {
+		text += "\n" + d.waitedNote(a)
+	}
 	for _, n := range res.Msg.Notes {
 		text += "\n" + n
 	}

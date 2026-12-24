@@ -194,7 +194,8 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 	if m.Reviewers != "" {
 		return d.reviewRound(ctx, actor, m, body)
 	}
-	return d.reviewOne(ctx, actor, m, body, false)
+	res, err := d.reviewOne(ctx, actor, m, body, false)
+	return d.orQueue(ctx, actor, m, body, res, err)
 }
 
 // reviewSecurity is the security review of a PR (`mesh ask --review <PR> --security`): reviewOne in its security mode.
@@ -306,7 +307,7 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 		return nil, err
 	}
 	if kind == "" {
-		kind = d.defaultKindJobTier(d.store.Read(ctx), actor.RunId, top, lean{}, roleDefaultJob(roleForPick), m.Tier)
+		kind = d.defaultKindJobTier(d.store.Read(ctx), actor.RunId, top, d.leanNow(ctx, d.store.Read(ctx), d.leanFor(d.store.Read(ctx), actor.RunId, top)), roleDefaultJob(roleForPick), m.Tier)
 	}
 	// A retry of an ask whose spawn went through replays that spawn: no slug or guard to find again.
 	fresh := !d.spawnReplays(ctx, actor, meta)
@@ -648,7 +649,7 @@ func (d *Daemon) reviewOne(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		return nil, err
 	}
 	if kind == "" {
-		kind = d.defaultKindJob(r, actor.RunId, top, lean{}, "review")
+		kind = d.defaultKindJob(r, actor.RunId, top, d.leanNow(ctx, r, d.leanFor(r, actor.RunId, top)), "review")
 	}
 	askTier, tierKey := m.Tier, m.Tier
 	spawnModel := m.Model
@@ -810,6 +811,10 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	if m.Model != "" || m.Kind != "" || m.Profile != "" {
 		return nil, invalid("a round picks its own kinds (--reviewers) on a tier: model, kind and profile are for one reviewer")
 	}
+	if m.Meta.GetMutationId() == "" && relay == nil {
+		m = proto.Clone(m).(*v1.AskRequest)
+		m.Meta = &v1.RequestMeta{MutationId: ids.New("q", 16)} // names the ask, should the round have to wait
+	}
 	if m.Tier == "" {
 		return nil, invalid("give the tier the reviewers run on (--tier), or set `review.tier.<size>`")
 	}
@@ -884,7 +889,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	var picks []reviewerPick
 	var notes []string
 	author := d.reviewAuthor(ctx, r, actor, top, pr.HeadRef)
-	lean := d.leanFor(r, actor.RunId, top)
+	lean := d.leanNow(ctx, r, d.leanFor(r, actor.RunId, top))
 	if relay != nil && relay.pick != nil {
 		picks = []reviewerPick{*relay.pick} // the relay chose its reviewer and its model itself (relayStep)
 		notes = relay.notes
@@ -894,7 +899,8 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	// A web app's courier takes the slot it ranks first for (placeWebSlot), on a default pick only: a named reviewer list
 	// is the caller's own. The round's other slots, and an extra courier when none is placed, are as before.
 	webSlot := -1
-	if relay == nil && since == "" && (m.Reviewers == "" || m.Reviewers == "auto") {
+	_, webTried := d.webTried.Load(askIDFor(actor, m.Meta))
+	if relay == nil && since == "" && (m.Reviewers == "" || m.Reviewers == "auto") && !webTried {
 		if i, p, ok := d.placeWebSlot(ctx, r, actor, top, pr, m.Tier, author, picks); ok {
 			notes = append(notes, fmt.Sprintf("%s takes reviewer %d (%s): its courier reviews the diff in the app", p.Kind, i+1, p.Model))
 			webSlot, picks[i] = i, p
@@ -977,7 +983,9 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 		}
 	}
 	if queue {
+		var why []string
 		if peak.ok() {
+			why = append(why, d.peakWhy(peak))
 			if relay != nil {
 				m, ask.Body = relay.req, relay.body // the step runs again as it was asked
 				ask.Deadline = timestamppb.New(peak.releaseAt)
@@ -990,7 +998,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 		}
 		return d.queueRound(ctx, actor, m, ask, func(r store.Reader) error {
 			return d.workerCeiling(r, actor, m.Meta, pr, top, ask.Size, relay != nil, false)
-		})
+		}, why...)
 	}
 	out := &v1.AskResponse{Ask: ask, Notes: append([]string{"class: " + class.String()}, notes...)}
 	out.Mode, out.ModeSource = d.modeFor(d.store.Read(ctx), actor.RunId, top)
@@ -1001,6 +1009,8 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	// fallTaken is shared by every slot's cap fall-through: a replacement family is never another
 	// slot's pick or replacement, and the per-slot tag below keeps each replacement's spawn its own.
 	fallTaken := append([]reviewerPick{}, picks...)
+	// waits is the first time a model this round passed over only because it must wait is looked at again.
+	var waits peakChoice
 	resp, err := d.collectRound(ctx, actor, m.Meta, ask, out, keys, true, running, func(ctx context.Context, i int) (*v1.AskMember, *v1.Agent, string) {
 		job := func(p reviewerPick, tag string) reviewJob {
 			effort, tier := m.Effort, m.Tier
@@ -1029,14 +1039,22 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 			// tried are this slot's own candidates that could not start (its first pick, then each
 			// alternative): another slot's pick says nothing about whether this one should wait.
 			tried := []reviewerPick{picks[i]}
-			for attempt := 0; attempt < 4; attempt++ {
+			freeWaits := false // a free or local model that fits is waited for: no paid one takes the slot
+			// Every family is asked for once at most, so the walk ends with the ranking.
+			for attempt := 0; ; attempt++ {
 				alts, _, aerr := d.pickReviewers(d.store.Read(ctx), "auto", m.Size, m.Tier, author, nil, top, lean, fallTaken...)
 				if aerr != nil || len(alts) == 0 {
 					break
 				}
 				alt := alts[0]
 				fallTaken = append(fallTaken, alt)
-				if d.peakOf(d.store.Read(ctx), alt.Kind, alt.Model).ok() {
+				pk := d.peakOf(d.store.Read(ctx), alt.Kind, alt.Model)
+				if !pk.ok() {
+					pk = alt.wait
+				}
+				if pk.ok() {
+					waits = waits.sooner(pk)
+					reasons = append(reasons, d.peakWhy(pk))
 					continue
 				}
 				// Patient pace: never fall through to a paid candidate while a fitting free or local one is waitable
@@ -1044,22 +1062,21 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 				// go paid. The candidate's own wait is the pickReviewers patient pick, which a start attempt here
 				// would only refuse again on its way to the next, paid, alternative.
 				if lean.pace == routing.PacePatient {
-					if d.patientPickWait(d.store.Read(ctx), lean, alt.Kind, alt.Model).ok() {
+					if w := d.patientPickWait(d.store.Read(ctx), lean, alt.Kind, alt.Model); w.ok() {
 						// This candidate itself waits: pass it over for a free one that can start now (the loop's
 						// next candidate), never on to a paid one below it.
-						reasons = append(reasons, fmt.Sprintf("patient pace: %s waits rather than take a paid reviewer", routePickName(alt.Kind, alt.Model)))
+						waits, freeWaits = waits.sooner(w), true
+						reasons = append(reasons, fmt.Sprintf("patient pace: %s %s", routePickName(alt.Kind, alt.Model), w.patient))
 						continue
 					}
 					if !d.costFreeRoute(d.store.Read(ctx), alt.Kind, alt.Model) {
-						waitable := false
 						for _, cand := range tried {
-							if d.costFreeRoute(d.store.Read(ctx), cand.Kind, cand.Model) && d.patientPickWait(d.store.Read(ctx), lean, cand.Kind, cand.Model).ok() {
-								waitable = true
-								break
+							if w := d.patientPickWait(d.store.Read(ctx), lean, cand.Kind, cand.Model); w.ok() {
+								waits, freeWaits = waits.sooner(w), true
 							}
 						}
-						if waitable {
-							reasons = append(reasons, fmt.Sprintf("patient pace: %s waits rather than take a paid reviewer", routePickName(alt.Kind, alt.Model)))
+						if freeWaits {
+							reasons = append(reasons, fmt.Sprintf("patient pace: %s is paid, and is not taken while a free or local model that fits comes back", routePickName(alt.Kind, alt.Model)))
 							break
 						}
 					}
@@ -1102,6 +1119,24 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 			}
 			return d.workerCeiling(r, actor, m.Meta, pr, top, m.Size, relay != nil, false)
 		})
+	var none *noReviewerErr
+	if errors.As(err, &none) && relay == nil && waits.ok() && IsAgent(actor.Class) {
+		// Nobody could start, and a model is only waited for: the round goes to the queue, never refused.
+		if stored != nil && stored.Status == v1.AskStatus_ASK_STATUS_QUEUED {
+			ask.CreatedAt = stored.CreatedAt // its wait counts from when it was asked
+		}
+		if webSlot >= 0 {
+			d.webTried.Store(ask.Id, true)
+		}
+		d.peakUntil.Store(ask.Id, waits.releaseAt)
+		queued, qerr := d.queueRound(ctx, actor, m, ask, func(r store.Reader) error {
+			return d.workerCeiling(r, actor, m.Meta, pr, top, m.Size, false, false)
+		}, none.Error())
+		if qerr == nil && queuedRun(ctx) {
+			return nil, errPeakWait
+		}
+		return queued, qerr
+	}
 	if err == nil && relay == nil && since == "" && webSlot < 0 {
 		// The web app's reviewer (`webapps.review`), beside the round's: its own `done`, advisory, on the app's own quota.
 		d.autoCourierReview(ctx, actor, m, top, pr, resp.Msg)
@@ -1248,8 +1283,13 @@ func (d *Daemon) noReviewer(a *v1.Ask) error {
 	if a.Kind == v1.AskKind_ASK_KIND_PEERS {
 		what = "nobody could be asked"
 	}
-	return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s (%s)", what, strings.Join(why, "; ")))
+	return connect.NewError(connect.CodeFailedPrecondition, &noReviewerErr{fmt.Sprintf("%s (%s)", what, strings.Join(why, "; "))})
 }
+
+// noReviewerErr is noReviewer's refusal.
+type noReviewerErr struct{ text string }
+
+func (e *noReviewerErr) Error() string { return e.text }
 
 // reviewJob is what starting or re-asking one reviewer of a round needs. effort is the caller's own named
 // effort ("" for none); fallback is the pick's (`@profile`) review effort, else the CLI's and tier's
@@ -1784,7 +1824,7 @@ func (d *Daemon) webappPickAsk(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	}
 	// A courier that cannot start for want of room (the agent cap or the memory floor, ResourceExhausted) or a
 	// site's own full cap waits for a slot when the pace allows (patient, normal); frugal and urgent take a CLI.
-	pace := d.resolvePace(r, d.leanFor(r, actor.RunId, top).pace)
+	pace := d.resolvePace(r, d.leanNow(ctx, r, d.leanFor(r, actor.RunId, top)).pace)
 	limit := d.webappWait(r, pace)
 	if limit > 0 && d.webappCapFull(r, w) && d.webappQueue(actor, m, body, top, w, pk, cbody, research, limit) {
 		return queuedResponse(w, limit), nil

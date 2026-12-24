@@ -67,7 +67,7 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 	// Every asker role takes the `models.efforts` research job for its effort and skip test (kept):
 	// ranking uses the role's true catalog kind, effort/skip use this job.
 	effortJob := roleEffortJob(role)
-	ln = d.leanOr(r, ln, runID, repo)
+	ln = d.leanNow(ctx, r, d.leanOr(r, ln, runID, repo))
 	mode := ln.mode
 	if !job.Strength {
 		job.Band = ln.band

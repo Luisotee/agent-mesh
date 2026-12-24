@@ -1789,7 +1789,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 			}
 		} else {
 			var pickedAcct string
-			spawnLean := d.leanFor(r, runID, modeRepo)
+			spawnLean := d.leanNow(ctx, r, d.leanFor(r, runID, modeRepo))
 			catKind := catKindOfJob(spawnJob, role == v1.AgentRole_AGENT_ROLE_REVIEWER)
 			if role == v1.AgentRole_AGENT_ROLE_ASKER {
 				catKind = roleCatalogKind(askerRole(m.AskerRole))

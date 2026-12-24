@@ -372,13 +372,42 @@ func (d *Daemon) costFreeRoute(r store.Reader, kind, model string) bool {
 	return false
 }
 
-// patientRoundPoll is how soon a patient round waiting for a local slot with no known end looks again.
+// waitOverCtxKey marks the start of a queued ask that has waited as long as its pace lets it (waitedOut).
+type waitOverCtxKey struct{}
+
+func withWaitOver(ctx context.Context) context.Context {
+	return context.WithValue(ctx, waitOverCtxKey{}, true)
+}
+
+// waitedOut is whether a queued ask has waited `pace.patient.max_wait` since it was asked: its next start waits for no
+// free or local model any more. False with the setting at 0 (no end is set).
+func (d *Daemon) waitedOut(r store.Reader, a *v1.Ask) bool {
+	limit := d.secondsLeaf(r, "pace.patient.max_wait")
+	return limit > 0 && d.now().Sub(a.CreatedAt.AsTime()) >= limit
+}
+
+// waitedNote says, for the message that a queued ask started, that its wait was over.
+func (d *Daemon) waitedNote(a *v1.Ask) string {
+	return fmt.Sprintf("It waited %s, the longest it may (`pace.patient.max_wait`), so it took what can run now, paid included.",
+		d.now().Sub(a.CreatedAt.AsTime()).Round(time.Minute))
+}
+
+// leanNow is ln for this start: a patient ask whose wait is over (withWaitOver) picks as a frugal one does, cost-first
+// with nothing waited for.
+func (d *Daemon) leanNow(ctx context.Context, r store.Reader, ln lean) lean {
+	if ctx.Value(waitOverCtxKey{}) != nil && d.resolvePace(r, ln.pace) == routing.PacePatient {
+		ln.pace = routing.PaceFrugal
+	}
+	return ln
+}
+
+// patientRoundPoll is how soon a round that waits looks again, whatever it waits for: another model that fits may be
+// free before the one it waits for.
 const patientRoundPoll = 2 * time.Minute
 
 // patientPickWait is the wait of a patient round's reviewer that reviewerModel left on a model that can't start yet
-// (zero when it can, or the round is not patient): a local model whose engine comes back by itself (looked at again
-// after patientRoundPoll), or a free one held on every account within
-// `pace.patient.max_wait` (until its hold ends).
+// (zero when it can, or the round is not patient): a local model whose engine comes back by itself, or a free one held on
+// every account within `pace.patient.max_wait`. Either is looked at again after patientRoundPoll at the latest.
 func (d *Daemon) patientPickWait(r store.Reader, ln lean, kind, model string) peakChoice {
 	if ln.pace != routing.PacePatient || model == "" {
 		return peakChoice{}
@@ -399,7 +428,7 @@ func (d *Daemon) patientPickWait(r store.Reader, ln lean, kind, model string) pe
 	if maxWait := d.secondsLeaf(r, "pace.patient.max_wait"); until.IsZero() || maxWait <= 0 || until.Sub(now) > maxWait {
 		return peakChoice{}
 	}
-	return peakChoice{kind: kind, model: model, releaseAt: until, patient: "is held until " + holdWhen(until, now)}
+	return peakChoice{kind: kind, model: model, releaseAt: soonerOf(until, now.Add(patientRoundPoll)), patient: "is held until " + holdWhen(until, now)}
 }
 
 // patientRankRefusal is a patient pick's refusal for a wait patientRankWait found: a local slot is kept for the run and
@@ -409,9 +438,18 @@ func patientRankRefusal(w rankWait) error {
 		return patientRefusal(paceWait{local: w.cand.ID, why: w.label()})
 	}
 	return connect.NewError(connect.CodeResourceExhausted, &patientWaitErr{
+		why: "patient pace: " + w.label(),
 		text: fmt.Sprintf("patient pace: %s, ranked above the first paid model that could run this; waiting rather than going paid. "+
 			"Try again then, name a model, or set the run's pace to normal (`mesh mode --pace normal`)", w.label()),
 	})
+}
+
+// soonerOf is the earlier of two times.
+func soonerOf(a, b time.Time) time.Time {
+	if b.Before(a) {
+		return b
+	}
+	return a
 }
 
 // patientWaitErr is the spawn refusal for a patient pick that finds only a wait: a local slot. The spawn handler
