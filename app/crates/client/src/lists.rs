@@ -586,7 +586,9 @@ fn views(s: &HostState, lists: &Lists) -> BTreeMap<String, Arc<AgentView>> {
         if is_helper(a) && is_alive(a) && a.state() != AgentState::Idle {
             helpers.entry(a.parent_id.as_str()).or_default().push(a);
         }
-        let works = matches!(a.state(), AgentState::Working | AgentState::Starting) || (a.state() == AgentState::Idle && holds_on_its_own(s.agent_waits.get(&a.id).map(|w| &**w)));
+        // A quiet one is still waited on.
+        let works =
+            matches!(a.state(), AgentState::Working | AgentState::Starting | AgentState::Unknown) || (a.state() == AgentState::Idle && holds_on_its_own(s.agent_waits.get(&a.id).map(|w| &**w)));
         if works {
             // The agents of another run it leads have the lead as their parent.
             busy.entry(a.run_id.as_str()).or_default().insert(&a.id);
