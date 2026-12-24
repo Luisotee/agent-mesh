@@ -1,0 +1,34 @@
+import { BellRing } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { useHostState } from '@/context'
+import type { HostRuntime } from '@/model'
+import { disablePush, enablePush, pushState, sendTestPush, type PushState } from '@/web/push'
+import { Btn, Row, useAct } from './kit'
+
+const WHY: Partial<Record<PushState, string>> = {
+  unsupported: 'This browser has no web push. On an iPhone or iPad, add the page to the Home Screen first.',
+  blocked: 'Notifications are blocked for this site: allow them in the browser’s settings.',
+}
+
+/** Notifications of a computer in this browser while the page is closed: off until the user turns them on here. */
+export function PushRow({ host }: { host: HostRuntime }) {
+  const key = useHostState(host, (s) => s.daemon?.vapidPublicKey ?? '')
+  const [state, setState] = useState<PushState>()
+  const { busy, act } = useAct()
+  const look = () => pushState(key).catch(() => 'unsupported' as const).then(setState)
+  useEffect(() => void look(), [key])
+  const run = (call: () => Promise<unknown>, done?: string) => act(() => call().finally(look), done)
+  return (
+    <Row
+      icon={BellRing}
+      name="Notify this browser"
+      lines={['With the page closed too. The browser’s push service sees when one is sent, never what it says.']}
+      wrong={state && (WHY[state] ?? (key ? undefined : `${host.info.name} can’t push to a browser: its log says why.`))}
+      actions={
+        state === 'on'
+          ? <><Btn disabled={busy} onClick={() => run(() => sendTestPush(host.client), 'A test notification was sent')}>Send a test</Btn><Btn disabled={busy} onClick={() => run(() => disablePush(host.client))}>Turn off</Btn></>
+          : <Btn disabled={busy || state !== 'off' || !key} onClick={() => run(() => enablePush(host.client, key))}>Turn on</Btn>
+      }
+    />
+  )
+}

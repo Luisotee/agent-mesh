@@ -94,3 +94,6 @@ export function up(r: Route): void {
 
 /** Whether Back in the browser goes to this address. */
 export const cameFrom = (to: string): boolean => before === to || (before === '' && to === '#/')
+
+/** Leaves a page for where it was opened from; for the start, when the page was opened by its address. */
+export const leave = (): void => (before === undefined ? go({ at: 'home' }) : history.back())

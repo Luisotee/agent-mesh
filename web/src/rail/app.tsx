@@ -1,11 +1,9 @@
 import { AnimatePresence, LazyMotion, MotionConfig, domAnimation, m, useReducedMotion } from 'motion/react'
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { HandOverDialog } from '@/components/hand-over'
-import { HostedSignIn } from '@/components/hosted-sign-in'
 import { Notices } from '@/components/notices'
 import { UpdateBanner } from '@/components/update-banner'
 import { LoginTerminalDialog, ViewToasts } from '@/components/view-toasts'
-import { WebSignIn } from '@/components/web-sign-in'
 import { Skeleton } from '@/components/ui/skeleton'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { AppContext, useApp, useAppState, useHostState } from '@/context'
@@ -37,6 +35,9 @@ import { Action, Empty, IconButton } from './parts/bits'
 import { cameFrom, go, href, projectRoute, routeNow, startedByClick, up, useRoute, type Route } from './router'
 import { AllProjects } from './shell/all'
 import { LeadsList, NewLeadButton, PhoneTabs } from './shell/phone'
+import { HostedSignIn, ServedSignIn } from './sign-in'
+import { PageAt } from './pages'
+import { Forms } from './pages/form'
 import { Rail, everyProject } from './shell/rail'
 import { PhoneTop, TitleBar } from './shell/title-bar'
 import { ProjectPane, ranked } from './shell/tree'
@@ -62,6 +63,7 @@ export function RailApp({ api }: { api: DesktopApi }) {
           <TooltipProvider delay={400}>
             <Shell opened={opened} onOpenedDone={() => setOpened(undefined)} />
             <Asked />
+            <Forms />
             <Picking />
             <Notices />
           </TooltipProvider>
@@ -110,7 +112,7 @@ function SignIn({ opened, onDone }: { opened?: OpenedLink; onDone: () => void })
     <div className="grid h-dvh place-items-center overflow-y-auto p-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom),var(--keyboard-inset,0px))]">
       <main className="flex w-full max-w-[30rem] flex-col gap-5">
         <h1 className="text-[28px] leading-tight font-bold tracking-tight">Sign in to agent-mesh</h1>
-        {app.api.browserSignIn ? <HostedSignIn opened={opened} onDone={onDone} /> : <WebSignIn />}
+        {app.api.browserSignIn ? <HostedSignIn opened={opened} onDone={onDone} /> : <ServedSignIn />}
       </main>
     </div>
   )
@@ -231,12 +233,19 @@ function Phone({ all, route, place, open, projects, style }: Parts) {
         </main>
       </div>
     )
+  if (route.at === 'page')
+    return (
+      <div style={{ '--under': 'var(--background)' } as React.CSSProperties} className="flex h-dvh flex-col pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[var(--keyboard-inset,0px)] pl-[env(safe-area-inset-left)]">
+        <Notes all={all} at={all[0]} />
+        <PageAt page={route.page} sub={route.sub} />
+      </div>
+    )
   const under = project ? 'var(--rail-tint)' : 'var(--card)'
   return (
     <div style={{ ...style, '--under': under } as React.CSSProperties} className="flex h-dvh flex-col pt-[env(safe-area-inset-top)]">
       <PhoneTop all={all} />
-      {route.at !== 'page' && <PhoneTabs all={all} route={route} open={project?.key} />}
-      <main className={cn('relative flex min-h-0 flex-1 flex-col bg-(--under)', route.at !== 'page' && 'rounded-t-[26px]', route.at === 'home' && 'rounded-tl-none')}>
+      <PhoneTabs all={all} route={route} open={project?.key} />
+      <main className={cn('relative flex min-h-0 flex-1 flex-col rounded-t-[26px] bg-(--under)', route.at === 'home' && 'rounded-tl-none')}>
         <Notes all={all} at={place.at ?? all[0]} />
         {route.at === 'home' ? <LeadsList all={all} /> : project && place.at ? <ProjectPane phone at={place.at} project={project} projects={projects} /> : route.at === 'all' ? <AllProjects all={all} /> : <Gone route={route} at={place.at} />}
         {(route.at === 'home' || project) && <NewLeadButton route={project ? { at: 'new', ...strip(projectRoute(project)) } : { at: 'new' }} />}
@@ -281,7 +290,7 @@ function Wide({ all, route, place, open, projects, project, style, narrow }: Par
           <main style={{ '--under': 'var(--background)' } as React.CSSProperties} className={cn('m-3 flex min-w-0 flex-1 flex-col overflow-hidden rounded-[20px] bg-background', content && !narrow && 'ml-0')}>
             <Notes all={all} at={at} />
             {open && <ChatHead open={open} projects={projects} terminal={terminal} onTerminal={() => toggleTerminal(route as Extract<Route, { at: 'agent' }>)} extra={<><NextWaiting all={all} open={open.agent.id} />{narrow && content && <Action onClick={() => setPane(true)}>Agents</Action>}</>} />}
-            {route.at === 'agent' ? <AgentArea open={open} place={place} route={route} /> : route.at === 'new' || (operator && !setup) ? <Start {...{ all, route, place, projects }} phone={false} /> : <Gone route={route} at={at} />}
+            {route.at === 'agent' ? <AgentArea open={open} place={place} route={route} /> : route.at === 'new' || (operator && !setup) ? <Start {...{ all, route, place, projects }} phone={false} /> : route.at === 'page' ? <PageAt page={route.page} sub={route.sub} /> : <Gone route={route} at={at} />}
           </main>
           {open && route.at === 'agent' && <Side open={open} route={route} room={room} narrow={narrow} />}
           <AnimatePresence>

@@ -67,6 +67,8 @@ export interface Project {
   parts: Project[]
   /** A super project's key in `projects.groups`: the folder of its own leads, so never changed by a new name. */
   group?: string
+  /** The folder a super project's own leads run in, once one has. */
+  folder?: string
   /** The super project this one is in. */
   within?: Project
   /** Its leads; a super project's are those across its repos, each repo keeps its own. */
@@ -323,7 +325,7 @@ function projectsOf(hostId: string, s: HostState, leads: Lead[]): Project[] {
     const parts = repos.map(get)
     const look = looks[`group:${name}`]
     const group: Project = {
-      key: `${hostId}:group:${name}`, hostId, repo: '', name: look?.name || name, group: name, parts,
+      key: `${hostId}:group:${name}`, hostId, repo: '', name: look?.name || name, group: name, folder: own?.repo, parts,
       leads: own?.leads ?? [], earlier: own?.earlier ?? [], also: own?.also ?? [], needs: own?.needs ?? 0,
       newest: Math.max(...[own, ...parts].map((p) => p?.newest ?? 0)), colour: look?.colour ?? '', shown: parts.some((p) => p.shown),
     }
