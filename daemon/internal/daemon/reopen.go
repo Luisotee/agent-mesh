@@ -2297,6 +2297,12 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 				d.rt.guard.release(created.Id)
 				return err
 			}
+			if k, stands := keptRefusalOf(tx.Reader, a.Id); stands { // the same conversation: what a person refused in it stands
+				if err := keepRefusalTx(tx, created.Id, k); err != nil {
+					d.rt.guard.release(created.Id)
+					return err
+				}
+			}
 			if _, err := tx.AppendEvent(&v1.Event{
 				RunId:   created.RunId,
 				AgentId: created.Id,

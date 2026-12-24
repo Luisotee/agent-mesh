@@ -463,7 +463,6 @@ func agyPathCommand(text string) bool {
 // completion or a mode toggle, not text), is one bracketed paste where the CLI takes one; otherwise newlines and
 // tabs become spaces (a typed newline would submit the first line alone).
 func (d *Daemon) typePrompt(ctx context.Context, a *v1.Agent, text string) error {
-	d.typedPrompt.Store(a.Id, d.now()) // its turn is not one a person typed in the terminal (noteTyped)
 	if !strings.ContainsAny(text, "\n\t") {
 		if a.Kind == agy.Kind && agyPathCommand(text) {
 			if _, err := d.rt.term.API.WriteTerminal(ctx, connect.NewRequest(&termv1.WriteTerminalRequest{Id: a.TerminalId, Data: []byte(text)})); err != nil {

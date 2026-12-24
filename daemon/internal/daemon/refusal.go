@@ -58,8 +58,6 @@ const (
 	// last wrote to the agent (milliseconds), which lifts what was refused before.
 	standingRefusal = "refusal_standing:"
 	personWord      = "person_word:"
-	// promptTypedFor is how long after the daemon typed a prompt a turn that begins is taken for that prompt's.
-	promptTypedFor = 10 * time.Second
 )
 
 type refusalVerdict int
@@ -160,14 +158,17 @@ func (d *Daemon) putWord(ctx context.Context, agentID string, at time.Time) {
 }
 
 func personWordTx(tx *store.Tx, agentID string, at time.Time) error {
+	if at.UnixMilli() <= lastWord(tx.Reader, agentID).UnixMilli() {
+		return nil
+	}
 	if err := personAtTx(tx, agentID, at); err != nil {
 		return err
 	}
 	if err := tx.PutMeta(personWord+agentID, strconv.FormatInt(at.UnixMilli(), 10)); err != nil {
 		return err
 	}
-	if _, stands := keptRefusalOf(tx.Reader, agentID); !stands {
-		return nil
+	if k, stands := keptRefusalOf(tx.Reader, agentID); !stands || at.UnixMilli() <= k.At {
+		return nil // nothing to lift, or refused after that word
 	}
 	return tx.PutMeta(standingRefusal+agentID, "")
 }
@@ -225,18 +226,6 @@ func (d *Daemon) noteRefused(ctx context.Context, by *v1.Actor, agentID, what st
 	}
 }
 
-// noteTyped takes a turn that begins for a person's word when they typed its prompt in the terminal: a key of theirs just
-// before it, and no prompt of the daemon's own typing it could be (an agent's `mesh prompt`).
-func (d *Daemon) noteTyped(ctx context.Context, a *v1.Agent, fired time.Time) {
-	if at, ok := d.typedPrompt.Load(a.Id); ok && fired.Sub(at.(time.Time)) < promptTypedFor {
-		return
-	}
-	d.personSeen(ctx, a, d.now())
-	if actedIn(actsOf(d.store.Read(ctx), a.Id), fired.Add(-personSame), fired.Add(personSame)) {
-		d.putWord(ctx, a.Id, fired)
-	}
-}
-
 // refusalPassedOn is what whoever takes over an agent's work reads of a person's refusal that stands there.
 func refusalPassedOn(name string, k keptRefusal) string {
 	what := ""
@@ -276,7 +265,7 @@ func (d *Daemon) tellRefusalStands(ctx context.Context, a *v1.Agent, k keptRefus
 	if to != "" {
 		text += " " + to + " has its work now and was told the same."
 	} else {
-		text += " A new worker you start in that repo is told the same."
+		text += " A new worker you start in that repo from now on is told the same; tell one that already runs there yourself."
 	}
 	var ring *v1.Message
 	if err := d.store.Write(context.WithoutCancel(ctx), meshActor, "", func(tx *store.Tx) error {
@@ -314,6 +303,11 @@ func (d *Daemon) personSeen(ctx context.Context, a *v1.Agent, since time.Time) (
 		last = t.LastClientInput.AsTime()
 		d.putPersonAt(ctx, a.Id, last)
 	}
+	// A line they typed and submitted there is their word to the agent. By the terminal host's own clock and eyes, never by
+	// a hook: an agent can send any hook, with any time in it.
+	if t.LastClientSubmit != nil && t.LastClientSubmit.AsTime().UnixMilli() > lastWord(d.store.Read(ctx), a.Id).UnixMilli() {
+		d.putWord(ctx, a.Id, t.LastClientSubmit.AsTime())
+	}
 	return last, t.StartedAt != nil && !t.StartedAt.AsTime().After(since)
 }
 
@@ -326,13 +320,13 @@ func (d *Daemon) lastRefusal(ctx context.Context, a *v1.Agent) refusedOne {
 	if a == nil || a.RemoteId != "" {
 		return refusedOne{}
 	}
+	d.personSeen(ctx, a, d.now()) // records the newest key, and a line they typed since
 	if k, stands := keptRefusalOf(d.store.Read(ctx), a.Id); stands {
 		return refusedOne{verdict: refusalPerson, id: k.ID, at: time.UnixMilli(k.At), what: k.What}
 	}
 	if a.Kind != claude.Kind || a.SessionId == "" || isAdopted(a) {
 		return refusedOne{}
 	}
-	d.personSeen(ctx, a, d.now()) // records the newest key
 	calls := d.refusedCalls(ctx, a, actsOf(d.store.Read(ctx), a.Id))
 	if len(calls) == 0 {
 		return refusedOne{}
@@ -398,7 +392,7 @@ type refusedCall struct {
 
 // refusedCalls reads the conversation back from its end for the refused calls that read as the user's (not a permission
 // rule's or a classifier's, unless a person acted right then: a denial they gave in an app is written as a rule's), newest
-// first, up to the last prompt a person wrote (one as they acted: an agent's `mesh prompt` is none).
+// first.
 func (d *Daemon) refusedCalls(ctx context.Context, a *v1.Agent, acts []time.Time) []refusedCall {
 	ad, err := d.rt.adapters.Get(a.Kind)
 	if err != nil {
@@ -425,9 +419,6 @@ func (d *Daemon) refusedCalls(ctx context.Context, a *v1.Agent, acts []time.Time
 			switch e.Kind {
 			case v1.TranscriptKind_TRANSCRIPT_KIND_USER, v1.TranscriptKind_TRANSCRIPT_KIND_MESH:
 				next = e
-				if !meshTyped(e) && actedIn(acts, at.Add(-personSame), at.Add(personSame)) {
-					return out // what they refused before it, they have written since
-				}
 			case v1.TranscriptKind_TRANSCRIPT_KIND_TOOL_RESULT:
 				if e.Denied == claude.DeniedCancelled || e.Denied == "user-rejected" ||
 					e.Denied != "" && actedIn(acts, at.Add(-personBefore), at.Add(personSame)) {

@@ -1,6 +1,11 @@
 package termhost
 
-import "regexp"
+import (
+	"bytes"
+	"regexp"
+	"unicode"
+	"unicode/utf8"
+)
 
 // What a terminal emulator sends on its own, not from a key pressed: focus reports (`ESC [ I`, `ESC [ O`, sent on
 // every focus change once the program turned mode 1004 on, as Claude Code does), a cursor position report
@@ -16,4 +21,55 @@ var report = regexp.MustCompile(`^(?s:\x1b\[[IO]|\x1b\[<\d+;\d+;\d+[Mm]|\x1b\[M.
 // OnlyReports reports whether a client's input is nothing but terminal replies: no key a person pressed.
 func OnlyReports(data []byte) bool {
 	return len(data) > 0 && report.Match(data)
+}
+
+// typedLine follows what attached clients type, to tell a line a person wrote and submitted from an Enter that only
+// answers a dialog. An agent can't reach it: only frames of a client with input rights feed it.
+type typedLine struct {
+	chars   int
+	pasting bool
+}
+
+// submitMin is how many characters make a line: a dialog is answered by one key and an Enter.
+const submitMin = 2
+
+var (
+	pasteStart = []byte("\x1b[200~")
+	pasteEnd   = []byte("\x1b[201~")
+	// escapeSeq is a key that is no character: an arrow, a function key, a report.
+	escapeSeq = regexp.MustCompile(`^\x1b(?:\[[0-?]*[ -/]*[@-~]|O.|\][^\x07\x1b]*(?:\x07|\x1b\\)|\r)`)
+)
+
+// submitted takes a client's input and reports whether it submits a line typed since the last Enter. Esc and Ctrl-C or
+// Ctrl-U clear the line.
+func (l *typedLine) submitted(data []byte) bool {
+	done := false
+	for len(data) > 0 {
+		switch {
+		case bytes.HasPrefix(data, pasteStart):
+			l.pasting, data = true, data[len(pasteStart):]
+			continue
+		case bytes.HasPrefix(data, pasteEnd):
+			l.pasting, data = false, data[len(pasteEnd):]
+			continue
+		}
+		if m := escapeSeq.Find(data); m != nil && !l.pasting {
+			data = data[len(m):]
+			continue
+		}
+		r, n := utf8.DecodeRune(data)
+		data = data[n:]
+		switch {
+		case r == '\r' && !l.pasting:
+			done = done || l.chars >= submitMin
+			l.chars = 0
+		case !l.pasting && (r == 0x1b || r == 0x03 || r == 0x15):
+			l.chars = 0
+		case r == 0x7f || r == '\b':
+			l.chars = max(l.chars-1, 0)
+		case unicode.IsPrint(r) && !unicode.IsSpace(r):
+			l.chars++
+		}
+	}
+	return done
 }

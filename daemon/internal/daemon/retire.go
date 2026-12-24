@@ -257,6 +257,9 @@ func (d *Daemon) sweepAsync(agents []*v1.Agent) {
 // in the background.
 func (d *Daemon) finishRetire(ctx context.Context, agentID string) error {
 	ctx = context.WithoutCancel(ctx)
+	if a, err := d.store.Read(ctx).GetAgent(agentID); err == nil && a.Role == v1.AgentRole_AGENT_ROLE_WORKER {
+		d.lastRefusal(ctx, a) // while its terminal is there: keeps a person's refusal that nothing has read yet
+	}
 	// The reviewers are stopped whether or not the worker's own stop worked: they are retired, token gone, and
 	// no later pass would stop them.
 	stopErr := errors.Join(d.stopRetiredProcess(ctx, agentID), d.stopRetiredHelpers(ctx, agentID))

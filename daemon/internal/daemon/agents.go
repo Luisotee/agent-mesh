@@ -1080,7 +1080,7 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 	if slices.ContainsFunc(dec.Msg.Events, func(ev *adapterv1.AgentEvent) bool {
 		return ev.GetTurnStarted() != nil && !ev.GetTurnStarted().ByMesh
 	}) {
-		d.goBG(func() { d.noteTyped(context.WithoutCancel(ctx), a, fired.AsTime()) }) // now: a later key would hide the Enter's time
+		d.goBG(func() { d.personSeen(context.WithoutCancel(ctx), a, d.now()) }) // it may be a line they typed: only the terminal host says so
 	}
 	_, err = d.write(ctx, req.Meta, agentmeshv1connect.MeshServiceReportHookProcedure, out, func(tx *store.Tx) error {
 		a, err := tx.GetAgent(actor.Id)

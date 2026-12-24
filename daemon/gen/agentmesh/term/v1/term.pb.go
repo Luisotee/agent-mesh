@@ -209,8 +209,11 @@ type Terminal struct {
 	InputClients uint32 `protobuf:"varint,17,opt,name=input_clients,json=inputClients,proto3" json:"input_clients,omitempty"`
 	// When a client with input rights last sent input. The daemon's own writes don't count.
 	LastClientInput *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=last_client_input,json=lastClientInput,proto3" json:"last_client_input,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// When such a client last submitted a line it had typed or pasted: an Enter with text of its own before it. The
+	// daemon's own writes don't count, nor an Enter that answers a dialog.
+	LastClientSubmit *timestamppb.Timestamp `protobuf:"bytes,19,opt,name=last_client_submit,json=lastClientSubmit,proto3" json:"last_client_submit,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *Terminal) Reset() {
@@ -365,6 +368,13 @@ func (x *Terminal) GetInputClients() uint32 {
 func (x *Terminal) GetLastClientInput() *timestamppb.Timestamp {
 	if x != nil {
 		return x.LastClientInput
+	}
+	return nil
+}
+
+func (x *Terminal) GetLastClientSubmit() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastClientSubmit
 	}
 	return nil
 }
@@ -1927,7 +1937,7 @@ const file_agentmesh_term_v1_term_proto_rawDesc = "" +
 	"\n" +
 	"started_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x12\x10\n" +
 	"\x03pid\x18\x03 \x01(\x03R\x03pid\x12\x18\n" +
-	"\aversion\x18\x04 \x01(\tR\aversion\"\xb7\x05\n" +
+	"\aversion\x18\x04 \x01(\tR\aversion\"\x81\x06\n" +
 	"\bTerminal\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04argv\x18\x02 \x03(\tR\x04argv\x12\x10\n" +
@@ -1949,7 +1959,8 @@ const file_agentmesh_term_v1_term_proto_rawDesc = "" +
 	"lastOutput\x12?\n" +
 	"\x06labels\x18\x10 \x03(\v2'.agentmesh.term.v1.Terminal.LabelsEntryR\x06labels\x12#\n" +
 	"\rinput_clients\x18\x11 \x01(\rR\finputClients\x12F\n" +
-	"\x11last_client_input\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\x0flastClientInput\x1a9\n" +
+	"\x11last_client_input\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\x0flastClientInput\x12H\n" +
+	"\x12last_client_submit\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampR\x10lastClientSubmit\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xeb\x02\n" +
@@ -2126,45 +2137,46 @@ var file_agentmesh_term_v1_term_proto_depIdxs = []int32{
 	32, // 3: agentmesh.term.v1.Terminal.last_output:type_name -> google.protobuf.Timestamp
 	29, // 4: agentmesh.term.v1.Terminal.labels:type_name -> agentmesh.term.v1.Terminal.LabelsEntry
 	32, // 5: agentmesh.term.v1.Terminal.last_client_input:type_name -> google.protobuf.Timestamp
-	30, // 6: agentmesh.term.v1.CreateTerminalRequest.env:type_name -> agentmesh.term.v1.CreateTerminalRequest.EnvEntry
-	31, // 7: agentmesh.term.v1.CreateTerminalRequest.labels:type_name -> agentmesh.term.v1.CreateTerminalRequest.LabelsEntry
-	3,  // 8: agentmesh.term.v1.CreateTerminalResponse.terminal:type_name -> agentmesh.term.v1.Terminal
-	3,  // 9: agentmesh.term.v1.ListTerminalsResponse.terminals:type_name -> agentmesh.term.v1.Terminal
-	3,  // 10: agentmesh.term.v1.WatchTerminalsResponse.exited:type_name -> agentmesh.term.v1.Terminal
-	16, // 11: agentmesh.term.v1.WatchTerminalsResponse.output:type_name -> agentmesh.term.v1.OutputMark
-	32, // 12: agentmesh.term.v1.OutputMark.time:type_name -> google.protobuf.Timestamp
-	18, // 13: agentmesh.term.v1.TermFrame.attach:type_name -> agentmesh.term.v1.Attach
-	20, // 14: agentmesh.term.v1.TermFrame.input:type_name -> agentmesh.term.v1.Input
-	21, // 15: agentmesh.term.v1.TermFrame.resize:type_name -> agentmesh.term.v1.Resize
-	22, // 16: agentmesh.term.v1.TermFrame.ready:type_name -> agentmesh.term.v1.Ready
-	19, // 17: agentmesh.term.v1.TermFrame.attached:type_name -> agentmesh.term.v1.Attached
-	23, // 18: agentmesh.term.v1.TermFrame.output:type_name -> agentmesh.term.v1.Output
-	25, // 19: agentmesh.term.v1.TermFrame.screen:type_name -> agentmesh.term.v1.Screen
-	26, // 20: agentmesh.term.v1.TermFrame.replay_done:type_name -> agentmesh.term.v1.ReplayDone
-	27, // 21: agentmesh.term.v1.TermFrame.exited:type_name -> agentmesh.term.v1.Exited
-	28, // 22: agentmesh.term.v1.TermFrame.closing:type_name -> agentmesh.term.v1.Closing
-	24, // 23: agentmesh.term.v1.TermFrame.resized:type_name -> agentmesh.term.v1.Resized
-	0,  // 24: agentmesh.term.v1.Attach.mode:type_name -> agentmesh.term.v1.AttachMode
-	0,  // 25: agentmesh.term.v1.Attached.mode:type_name -> agentmesh.term.v1.AttachMode
-	1,  // 26: agentmesh.term.v1.TermHostService.Hello:input_type -> agentmesh.term.v1.HelloRequest
-	4,  // 27: agentmesh.term.v1.TermHostService.CreateTerminal:input_type -> agentmesh.term.v1.CreateTerminalRequest
-	6,  // 28: agentmesh.term.v1.TermHostService.ListTerminals:input_type -> agentmesh.term.v1.ListTerminalsRequest
-	8,  // 29: agentmesh.term.v1.TermHostService.KillTerminal:input_type -> agentmesh.term.v1.KillTerminalRequest
-	10, // 30: agentmesh.term.v1.TermHostService.WriteTerminal:input_type -> agentmesh.term.v1.WriteTerminalRequest
-	12, // 31: agentmesh.term.v1.TermHostService.AckExit:input_type -> agentmesh.term.v1.AckExitRequest
-	14, // 32: agentmesh.term.v1.TermHostService.WatchTerminals:input_type -> agentmesh.term.v1.WatchTerminalsRequest
-	2,  // 33: agentmesh.term.v1.TermHostService.Hello:output_type -> agentmesh.term.v1.HelloResponse
-	5,  // 34: agentmesh.term.v1.TermHostService.CreateTerminal:output_type -> agentmesh.term.v1.CreateTerminalResponse
-	7,  // 35: agentmesh.term.v1.TermHostService.ListTerminals:output_type -> agentmesh.term.v1.ListTerminalsResponse
-	9,  // 36: agentmesh.term.v1.TermHostService.KillTerminal:output_type -> agentmesh.term.v1.KillTerminalResponse
-	11, // 37: agentmesh.term.v1.TermHostService.WriteTerminal:output_type -> agentmesh.term.v1.WriteTerminalResponse
-	13, // 38: agentmesh.term.v1.TermHostService.AckExit:output_type -> agentmesh.term.v1.AckExitResponse
-	15, // 39: agentmesh.term.v1.TermHostService.WatchTerminals:output_type -> agentmesh.term.v1.WatchTerminalsResponse
-	33, // [33:40] is the sub-list for method output_type
-	26, // [26:33] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	32, // 6: agentmesh.term.v1.Terminal.last_client_submit:type_name -> google.protobuf.Timestamp
+	30, // 7: agentmesh.term.v1.CreateTerminalRequest.env:type_name -> agentmesh.term.v1.CreateTerminalRequest.EnvEntry
+	31, // 8: agentmesh.term.v1.CreateTerminalRequest.labels:type_name -> agentmesh.term.v1.CreateTerminalRequest.LabelsEntry
+	3,  // 9: agentmesh.term.v1.CreateTerminalResponse.terminal:type_name -> agentmesh.term.v1.Terminal
+	3,  // 10: agentmesh.term.v1.ListTerminalsResponse.terminals:type_name -> agentmesh.term.v1.Terminal
+	3,  // 11: agentmesh.term.v1.WatchTerminalsResponse.exited:type_name -> agentmesh.term.v1.Terminal
+	16, // 12: agentmesh.term.v1.WatchTerminalsResponse.output:type_name -> agentmesh.term.v1.OutputMark
+	32, // 13: agentmesh.term.v1.OutputMark.time:type_name -> google.protobuf.Timestamp
+	18, // 14: agentmesh.term.v1.TermFrame.attach:type_name -> agentmesh.term.v1.Attach
+	20, // 15: agentmesh.term.v1.TermFrame.input:type_name -> agentmesh.term.v1.Input
+	21, // 16: agentmesh.term.v1.TermFrame.resize:type_name -> agentmesh.term.v1.Resize
+	22, // 17: agentmesh.term.v1.TermFrame.ready:type_name -> agentmesh.term.v1.Ready
+	19, // 18: agentmesh.term.v1.TermFrame.attached:type_name -> agentmesh.term.v1.Attached
+	23, // 19: agentmesh.term.v1.TermFrame.output:type_name -> agentmesh.term.v1.Output
+	25, // 20: agentmesh.term.v1.TermFrame.screen:type_name -> agentmesh.term.v1.Screen
+	26, // 21: agentmesh.term.v1.TermFrame.replay_done:type_name -> agentmesh.term.v1.ReplayDone
+	27, // 22: agentmesh.term.v1.TermFrame.exited:type_name -> agentmesh.term.v1.Exited
+	28, // 23: agentmesh.term.v1.TermFrame.closing:type_name -> agentmesh.term.v1.Closing
+	24, // 24: agentmesh.term.v1.TermFrame.resized:type_name -> agentmesh.term.v1.Resized
+	0,  // 25: agentmesh.term.v1.Attach.mode:type_name -> agentmesh.term.v1.AttachMode
+	0,  // 26: agentmesh.term.v1.Attached.mode:type_name -> agentmesh.term.v1.AttachMode
+	1,  // 27: agentmesh.term.v1.TermHostService.Hello:input_type -> agentmesh.term.v1.HelloRequest
+	4,  // 28: agentmesh.term.v1.TermHostService.CreateTerminal:input_type -> agentmesh.term.v1.CreateTerminalRequest
+	6,  // 29: agentmesh.term.v1.TermHostService.ListTerminals:input_type -> agentmesh.term.v1.ListTerminalsRequest
+	8,  // 30: agentmesh.term.v1.TermHostService.KillTerminal:input_type -> agentmesh.term.v1.KillTerminalRequest
+	10, // 31: agentmesh.term.v1.TermHostService.WriteTerminal:input_type -> agentmesh.term.v1.WriteTerminalRequest
+	12, // 32: agentmesh.term.v1.TermHostService.AckExit:input_type -> agentmesh.term.v1.AckExitRequest
+	14, // 33: agentmesh.term.v1.TermHostService.WatchTerminals:input_type -> agentmesh.term.v1.WatchTerminalsRequest
+	2,  // 34: agentmesh.term.v1.TermHostService.Hello:output_type -> agentmesh.term.v1.HelloResponse
+	5,  // 35: agentmesh.term.v1.TermHostService.CreateTerminal:output_type -> agentmesh.term.v1.CreateTerminalResponse
+	7,  // 36: agentmesh.term.v1.TermHostService.ListTerminals:output_type -> agentmesh.term.v1.ListTerminalsResponse
+	9,  // 37: agentmesh.term.v1.TermHostService.KillTerminal:output_type -> agentmesh.term.v1.KillTerminalResponse
+	11, // 38: agentmesh.term.v1.TermHostService.WriteTerminal:output_type -> agentmesh.term.v1.WriteTerminalResponse
+	13, // 39: agentmesh.term.v1.TermHostService.AckExit:output_type -> agentmesh.term.v1.AckExitResponse
+	15, // 40: agentmesh.term.v1.TermHostService.WatchTerminals:output_type -> agentmesh.term.v1.WatchTerminalsResponse
+	34, // [34:41] is the sub-list for method output_type
+	27, // [27:34] is the sub-list for method input_type
+	27, // [27:27] is the sub-list for extension type_name
+	27, // [27:27] is the sub-list for extension extendee
+	0,  // [0:27] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_term_v1_term_proto_init() }
