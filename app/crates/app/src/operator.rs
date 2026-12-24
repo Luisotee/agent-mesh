@@ -21,10 +21,8 @@ use crate::parts::{self, Avatar, Tip as _};
 use crate::shell::Shell;
 use crate::theme::Rail;
 use crate::toast::Toasting as _;
-use crate::welcome;
 
-const ACTIONS: [(&str, &str, IconName); 3] =
-    [("import", "Import a project", IconName::FolderPlus), ("setting", "Change a setting", IconName::SlidersHorizontal), ("account", "Add an account", IconName::UserPlus)];
+const ACTIONS: [(&str, &str, IconName); 2] = [("setting", "Change a setting", IconName::SlidersHorizontal), ("account", "Add an account", IconName::UserPlus)];
 
 /// How many changes the panel lists.
 const CHANGES: usize = 40;
@@ -219,8 +217,6 @@ impl Shell {
                         .accessibility_label(label)
                         .on_click(cx.listener(move |this, _, window, cx| match id {
                             "account" => this.open_screen(Screen::Accounts, window, cx),
-                            "import" if welcome::is_supported(this.state()) => this.start_welcome(false, window, cx),
-                            "import" => this.ask_operator("Import a project.".to_owned(), window, cx),
                             _ => input.update(cx, |input, cx| {
                                 input.set_value("Change this setting: ", window, cx);
                                 input.focus(window, cx);
