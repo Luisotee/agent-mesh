@@ -205,7 +205,7 @@ function viewsOf(s: HostState): Record<string, View> {
       bucket: bucketOf(a, !!f.ask || !!f.prompt, prs, goesOn),
       workers: mine.size,
       // Without the run's messages nobody knows whether it reported.
-      cutShort: a.role === AgentRole.WORKER && stopped && s.messageLoad[a.runId] === 'loaded' && !f.report && !prs.some((p) => p.state === 'merged'),
+      cutShort: a.role === AgentRole.WORKER && stopped && !a.executorId && s.messageLoad[a.runId] === 'loaded' && !f.report && !prs.some((p) => p.state === 'merged'),
     }
   }
   return out

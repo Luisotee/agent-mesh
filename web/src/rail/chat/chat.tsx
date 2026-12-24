@@ -43,7 +43,7 @@ export function ChatHead({ open: o, projects, terminal, onTerminal, extra }: { o
   const of = repo ?? o.project
   return (
     <header style={repo && toneStyle(repo, projects)} className="@container flex items-center gap-4 border-b px-7 py-4 max-lg:px-5">
-      <Disc icon={iconOf(o)} size={62} lead={lead} status={statusOf(a, o.at.lists.views[a.id], lead)} />
+      <Disc icon={iconOf(o)} size={62} lead={lead} status={statusOf(a, o.at.lists.views[a.id], lead)} says={doing(o.at.host.store.getState(), o.at.lists, a)} />
       <div className="min-w-0 flex-1">
         {of && <a href={href(projectRoute(of))} className="flex w-fit max-w-full items-center gap-2 rounded text-sm font-bold text-tone"><Tile icon={projectIcon(of, projects)} size={20} /><span className="truncate">{of.name}</span></a>}
         <h1 className="truncate text-[23px] leading-8 font-bold tracking-tight">{agentName(o)}</h1>
@@ -76,7 +76,7 @@ export function PhoneHead({ open: o, projects, onBack, terminal, onTerminal, ext
     <header className="shrink-0">
       <div style={tone(repo)} className="flex items-center gap-1 px-1.5 pt-1.5">
         <IconButton icon={ArrowLeft} label="Back" size={24} onClick={onBack} />
-        <Disc icon={iconOf(o)} size={48} lead={lead} status={statusOf(a, views[a.id], lead)} />
+        <Disc icon={iconOf(o)} size={48} lead={lead} status={statusOf(a, views[a.id], lead)} says={doing(o.at.host.store.getState(), o.at.lists, a)} />
         <div className="min-w-0 flex-1 pl-2.5">
           <h1 className="line-clamp-2 text-[16px] leading-[19px] font-bold">{agentName(o)}</h1>
           <div className="mt-0.5 flex min-w-0 items-center gap-2 text-[13px]">
@@ -96,7 +96,7 @@ export function PhoneHead({ open: o, projects, onBack, terminal, onTerminal, ext
             return (
               // Between the agents of one lead Back does not step: it leaves the chat.
               <button key={x.id} ref={on ? here : undefined} type="button" aria-pressed={on} onClick={() => go({ at: 'agent', host: o.at.host.info.id, agent: x.id }, true)} style={tone(otherRepo(o.at.lists, x, o.lead))} className={cn('flex h-12 shrink-0 cursor-pointer items-center gap-2.5 rounded-2xl py-1 pr-4 pl-1.5 text-[14.5px]', on ? 'bg-picked font-bold' : 'font-medium text-muted-foreground')}>
-                <Disc icon={top && o.lead ? leadIcon(o.lead, o.project) : roleIcon(x)} size={40} status={statusOf(x, views[x.id], top)} className={cn(top && '[&>span:first-child]:bg-tone [&>span:first-child]:text-ink')} />
+                <Disc icon={top && o.lead ? leadIcon(o.lead, o.project) : roleIcon(x)} size={40} status={statusOf(x, views[x.id], top)} says={doing(o.at.host.store.getState(), o.at.lists, x)} className={cn(top && '[&>span:first-child]:bg-tone [&>span:first-child]:text-ink')} />
                 {top ? 'Lead' : (views[x.id]?.name ?? x.name)}
               </button>
             )
