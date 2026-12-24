@@ -62,10 +62,10 @@ import dev.agentmesh.android.derive.ActKind
 import dev.agentmesh.android.derive.actOf
 import dev.agentmesh.android.derive.isWorking
 import dev.agentmesh.android.derive.stepOf
+import dev.agentmesh.android.derive.leadWords
 import dev.agentmesh.android.derive.modelName
 import dev.agentmesh.android.derive.shortName
 import dev.agentmesh.android.derive.shortWhen
-import dev.agentmesh.android.derive.statusSentence
 import dev.agentmesh.android.notify.Tab
 import dev.agentmesh.android.theme.Tone
 import dev.agentmesh.android.ui.AgentAction
@@ -180,7 +180,7 @@ private fun busyWords(l: LeadItem): String {
     return when {
         l.busy > 0 -> "${l.busy} ${if (l.busy == 1) "agent" else "agents"} at work"
         waiting > 0 -> "$waiting ${if (waiting == 1) "agent" else "agents"} waiting"
-        l.row.ledBy != null -> "Led by ${l.row.ledBy.name}"
+        l.row.ledBy != null -> "Led by ${shortName(l.row.ledBy)}"
         l.row.withoutLead -> "No lead"
         else -> ""
     }
@@ -204,7 +204,7 @@ fun LeadCard(l: LeadItem, tone: Tone, canAct: Boolean, a: HomeActions, waits: Ma
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     val own = l.line.asks && l.line.who == "Lead"
                     Text(
-                        if (own) l.line.text else l.row.ledBy?.let { "Led by ${it.name}" } ?: if (l.row.withoutLead) "No lead" else lead?.let { statusSentence(it, waits[it.id], l.busy) } ?: "No agent yet",
+                        if (own) l.line.text else l.row.ledBy?.let { "Led by ${shortName(it)}" } ?: if (l.row.withoutLead) "No lead" else lead?.let { leadWords(it, waits[it.id], l.busy) } ?: "No agent yet",
                         style = MaterialTheme.typography.bodyMedium, color = if (own) r.needText else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                     if (lead != null) ModelMark(lead)

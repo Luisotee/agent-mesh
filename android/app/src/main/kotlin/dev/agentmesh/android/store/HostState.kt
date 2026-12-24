@@ -105,6 +105,8 @@ data class HostState(
     val shells: List<dev.agentmesh.gen.agentmesh.v1.Shell>? = null,
     /** The closed runs whose agents were not read yet, newest first: the older ones wait until somebody looks for them. */
     val unreadRuns: List<Run> = emptyList(),
+    /** How many of them could not be read on this connection: given up until the next one. */
+    val unreadable: Int = 0,
     /** The last read of the shells failed (an older host, a bad answer): a screen that waits for the list says so instead of waiting. */
     val shellsFailed: Boolean = false,
     /** The newest notice the user has read on any device (`Snapshot.activity_read`, `ReadMarked`); null from a host that keeps no marks. */
@@ -423,14 +425,15 @@ fun withClosedRuns(s: HostState, all: List<Run>): HostState {
     val unread = all.filter { it.status == RunStatus.RUN_STATUS_CLOSED && s.runs[it.id].let { held -> held == null || held.status == RunStatus.RUN_STATUS_CLOSED && held != it } }
     return s.copy(
         runs = if (gone.isEmpty()) s.runs else s.runs - gone, agents = if (gone.isEmpty()) s.agents else s.agents.filterValues { it.runId !in gone },
-        unreadRuns = unread.sortedByDescending { it.createdAt.toMillis() },
+        unreadRuns = unread.sortedByDescending { it.createdAt.toMillis() }, unreadable = 0,
     )
 }
 
 /** Takes closed runs in with their agents; one that was opened again meanwhile is left to its events. */
 fun withRunAgents(s: HostState, read: List<Pair<Run, List<Agent>>>): HostState {
     val ids = read.mapTo(HashSet()) { it.first.id }
-    val taken = read.filter { (r, _) -> s.runs[r.id]?.status != RunStatus.RUN_STATUS_OPEN }
+    // One deleted while it was read is no longer among the unread.
+    val taken = read.filter { (r, _) -> s.unreadRuns.any { it.id == r.id } && s.runs[r.id]?.status != RunStatus.RUN_STATUS_OPEN }
     val replaced = taken.mapTo(HashSet()) { it.first.id }
     return s.copy(
         runs = s.runs + taken.associate { it.first.id to it.first },

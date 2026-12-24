@@ -14,6 +14,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -84,7 +86,8 @@ fun SendMessageSheet(runtime: HostRuntime, agentId: String, onDismiss: () -> Uni
             }
         }
     }
-    ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() }) {
+    // At its whole height from the start: half open, Send was under the edge.
+    ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() }, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp).navigationBarsPadding().imePadding().testTag("send-message-sheet"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Send a message", style = MaterialTheme.typography.titleMedium)
             Text("It goes to the agent's mailbox, as the mesh's own messages do.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -154,6 +154,8 @@ fun AnswerForm(runtime: HostRuntime, m: Message) {
     var effort by rememberSaveable(m.id) { mutableStateOf("") }
     var picking by remember { mutableStateOf(false) }
     val clis = planner?.let { rememberModelChoices(runtime, agent = it.id) }
+    // The one CLI that can carry it out, when there is no choice: it need not be the planner's.
+    val only = clis?.filter { cliRefusal(it) == null }?.singleOrNull()?.kind
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         MarkdownField(box, Modifier.fillMaxWidth(), tag = "answer", placeholder = if (isPlan) "What should change?" else "Your answer", minLines = 1, shape = RoundedCornerShape(24.dp))
         AskButtons {
@@ -163,7 +165,7 @@ fun AnswerForm(runtime: HostRuntime, m: Message) {
                     val p = planner
                     if (p == null) run { runtime.approve(author, m.id) }
                     else {
-                        val kind = cli.ifEmpty { p.kind }
+                        val kind = cli.ifEmpty { only ?: p.kind }
                         val pick = approvePick(p, kind, model, effort, clis?.firstOrNull { it.kind == kind })
                         run { runtime.approve(author, m.id, pick.tier, if (kind == p.kind && (cli.isEmpty() || pick.model.isNotEmpty() || pick.keepModel)) "" else kind, pick.model, pick.effort, pick.keepModel) }
                     }
@@ -175,7 +177,7 @@ fun AnswerForm(runtime: HostRuntime, m: Message) {
         error?.let { Text(it, Modifier.testTag("answer-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         planner?.let { p ->
             // Nothing picked: the host's ranking chooses the CLI, so no model is promised where it has more than one to choose from.
-            val kind = cli.ifEmpty { if (clis.orEmpty().count { cliRefusal(it) == null } == 1) p.kind else "" }
+            val kind = cli.ifEmpty { only.orEmpty() }
             val auto = clis?.firstOrNull { it.kind == kind }?.default
             // What carries the plan out: the same model changer as the composer's, its "Automatic" the execution tier's pick on that CLI.
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

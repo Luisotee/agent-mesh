@@ -155,7 +155,7 @@ fun AgentScreen(
             Header(agent, agent?.let { projectOf(runtime.hostId, it) }, run, screen, terminal, beside, onBack, onTerminal = { terminal = !terminal }) { details = if (panel) !details else true }
             if (agent != null) AgentSwitch(runtime, screen, agent) { onAgent(it.id, Tab.Chat) }
         }) {
-                if (agent == null) Text(if (older) "Looking for it among the runs that are over." else "This agent is no longer on the host.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (agent == null) Text(if (older) "Looking for it among the runs that are over." else if (runtime.state.value.unreadable > 0) "This agent is not on the host, or its run could not be read." else "This agent is no longer on the host.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else AnimatedContent(
                     terminal, Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter,
                     transitionSpec = { if (reduced) ContentTransform(EnterTransition.None, ExitTransition.None) else fadeIn(tween(160)) togetherWith fadeOut(tween(100)) },

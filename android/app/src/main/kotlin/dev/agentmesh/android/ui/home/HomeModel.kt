@@ -40,6 +40,8 @@ data class HostStatus(
     val starts: List<ProjectStart> = emptyList(),
     /** How many runs that are over are not read yet ([HostRuntime.loadOlderRuns]). */
     val unread: Int = 0,
+    /** How many of them could not be read. */
+    val unreadable: Int = 0,
 )
 
 /** Everything the home screen draws, across hosts: equal when nothing a row shows changed. */
@@ -91,7 +93,7 @@ fun rememberHome(): HomeModel {
         else combine(rts.map { it.state }) { states ->
             val status = rts.mapIndexed { i, rt ->
                 val s = states[i]
-                HostStatus(rt.hostId, rt.host?.name ?: rt.hostId, s.conn is ConnState.Ready, loadingOf(s), isReadOnlyDevice(s), noteOf(s.conn), s.starts.filter { it.state != ProjectStartState.PROJECT_START_STATE_DONE }, s.unreadRuns.size)
+                HostStatus(rt.hostId, rt.host?.name ?: rt.hostId, s.conn is ConnState.Ready, loadingOf(s), isReadOnlyDevice(s), noteOf(s.conn), s.starts.filter { it.state != ProjectStartState.PROJECT_START_STATE_DONE }, s.unreadRuns.size, s.unreadable)
             }
             HomeModel(
                 status, buildTabs(rts.mapIndexed { i, rt -> homeHost(rt.hostId, status[i].name, states[i]) }, pins, hidden, folds),

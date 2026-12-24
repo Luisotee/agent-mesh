@@ -215,14 +215,21 @@ class HostRuntime(
 
     private suspend fun readClosed(most: Int) = closedReads.withLock {
         for (some in _state.value.unreadRuns.take(most).chunked(CLOSED_BESIDE)) {
-            val read = kotlinx.coroutines.coroutineScope {
-                some.map { run ->
-                    async { try { run to awaitApi().listRunAgents(run.id) } catch (e: CancellationException) { throw e } catch (e: Exception) { log("couldn't read a run that is over: ${e.message ?: e.javaClass.simpleName}"); null } }
-                }.awaitAll()
-            }.filterNotNull()
-            if (read.isEmpty()) return@withLock
-            _state.update { withRunAgents(it, read) }
+            val read = kotlinx.coroutines.coroutineScope { some.map { run -> async { run to runAgents(run.id) } }.awaitAll() }
+            val failed = read.filter { it.second == null }.mapTo(HashSet()) { it.first.id }
+            _state.update { s ->
+                withRunAgents(s, read.mapNotNull { (run, agents) -> agents?.let { run to it } })
+                    .let { it.copy(unreadRuns = it.unreadRuns.filter { r -> r.id !in failed }, unreadable = it.unreadable + failed.size) }
+            }
         }
+    }
+
+    /** The agents of a run that is over, tried twice; null when they can't be read. */
+    private suspend fun runAgents(runId: String): List<Agent>? {
+        repeat(2) {
+            try { return awaitApi().listRunAgents(runId) } catch (e: CancellationException) { throw e } catch (e: Exception) { log("couldn't read a run that is over: ${e.message ?: e.javaClass.simpleName}") }
+        }
+        return null
     }
 
     /** Try again the runs whose load gave up; the others are left as they are. */

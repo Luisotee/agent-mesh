@@ -51,8 +51,9 @@ object CloseCode {
  *  - the first attach asks for a repaint of the host's screen; every later one asks to continue from the last
  *    (epoch, byte offset), and the host falls back to a repaint when it can't;
  *  - it attaches with size 0 ("unknown") and draws the host's size, so a phone never shrinks the terminal the desktop is
- *    using; only when its view has room for more rows does it attach again and ask for them ([fillHeight]), which the host
- *    grants while no other window is shorter (it takes the smallest);
+ *    using; when its view has room for more rows it asks for them once ([view]) and attaches with 0 again at once, so the
+ *    terminal grows if no other window is shorter (the host takes the smallest), and no size of the phone's stays to hold
+ *    down one that is made larger later;
  *  - a different epoch on live output means somebody resized: reattach with a repaint, which carries the new size;
  *  - a slow client (close 4001) reattaches by offset at once, any other drop after a growing wait, and each
  *    attach asks for a fresh one-time ticket;
@@ -81,8 +82,8 @@ class TermClient(
     private val login: Boolean = false,
     /**
      * The size of this device's view in columns and rows, for a terminal the phone itself sized (a shell it opened), or null
-     * (an agent's terminal, or a shell of the desktop's): it then never sends a resize, and attaches with size 0 or the taller
-     * one of [fillHeight], so the phone never shrinks a terminal somebody else is using. Read at each attach.
+     * (an agent's terminal, or a shell of the desktop's): it then never sends a resize, and attaches with size 0 (but for
+     * the moment of [grow]), so the phone never shrinks a terminal somebody else is using. Read at each attach.
      */
     private val size: (() -> Pair<Int, Int>?)? = null,
     /**
@@ -120,19 +121,27 @@ class TermClient(
         return sent
     }
 
-    /** The columns the host has and the rows the view has room for, once that is more than the host's ([fillHeight]). */
-    private var room: Pair<Int, Int>? = null
+    /** The host's columns and the rows the view has room for at that width. */
+    private var view: Pair<Int, Int>? = null
+    /** What the next attach asks for, that one alone; and what was asked for last, which is not asked again. */
+    private var grow: Pair<Int, Int>? = null
+    private var asked: Pair<Int, Int>? = null
     private var refit = false
 
-    /**
-     * The view has room for [rows] at the host's [cols]: a terminal it doesn't size is attached again, from where it is, with that
-     * height when it is more than the host's. Never for less, so it takes no row from anyone.
-     */
+    /** The view has room for [rows] at the host's [cols]: a terminal it doesn't size is made that tall when it is shorter. */
     fun fillHeight(cols: Int, rows: Int) {
-        if (size != null || rows <= screen.rows || (room?.second ?: 0) >= rows) return
-        room = cols to rows
+        view = cols to rows
         // In the middle of a replay it waits for the end of it (`ReplayDone`), so nothing of the screen is missed.
-        if (_state.value == TermState.Live) { refit = true; socket?.close() }
+        if (_state.value == TermState.Live && wantsRows()) { refit = true; socket?.close() }
+    }
+
+    /** Asks at the next attach, which follows at once: what is known of the host's size is of this moment. */
+    private fun wantsRows(): Boolean {
+        val v = view
+        if (size != null || v == null || v == asked || v.first != screen.cols || v.second <= screen.rows) return false
+        grow = v
+        asked = v
+        return true
     }
 
     private val replier: (ByteArray) -> Unit = { bytes -> type(bytes) }
@@ -196,6 +205,8 @@ class TermClient(
             }
             // It closed the stream itself, to ask for the height its view has: no drop.
             if (refit && outcome is Outcome.Retry) outcome = Outcome.Now
+            // After a real drop the host's size may be another one: nothing is asked for on the old one.
+            if (outcome is Outcome.Retry) grow = null
             when (outcome) {
                 is Outcome.Done -> return
                 is Outcome.Failed -> { _state.value = TermState.Failed(outcome.message); return }
@@ -232,9 +243,9 @@ class TermClient(
         try {
             val attach = Attach.newBuilder()
                 .setMode(if (repaint || !haveScreen) AttachMode.ATTACH_MODE_REPAINT else AttachMode.ATTACH_MODE_EXACT)
-                .setEpoch(epoch).setOffset(offset) // size 0 unless the phone sizes this terminal, or has room for more rows of it
+                .setEpoch(epoch).setOffset(offset) // size 0 unless the phone sizes this terminal, or asks it to grow
             refit = false
-            sizeSent = if (size != null) size.invoke() else room
+            sizeSent = if (size != null) size.invoke() else grow.also { grow = null }
             sizeSent?.let { (c, r) -> attach.setCols(c).setRows(r) }
             sock.send(TermFrame.newBuilder().setAttach(attach).build())
             for (ev in sock.events) {
@@ -315,7 +326,8 @@ class TermClient(
                     if (answerQueries) screen.output.reply = replier
                 }
                 onLive()
-                if (size == null && sizeSent != room) return Outcome.Now
+                // It grew, or another window kept it as it is: the size goes again. Or it has room to grow into.
+                if (size == null && (sizeSent != null || wantsRows())) return Outcome.Now
             }
             TermFrame.FrameCase.EXITED -> {
                 _state.value = TermState.Exited(f.exited.exitCode, f.exited.signal)

@@ -313,7 +313,8 @@ fun ChatTab(
     LaunchedEffect(last?.id, entries.size, ((last as? Entry.Chat)?.block as? Block.Tools)?.calls?.size, lastTools?.calls?.size, queued.size, outgoing.size, prompts.size, asks.size) {
         if (!stick || tail == 0) return@LaunchedEffect
         following = true
-        try { list.scrollToItem(tail) } finally { following = false }
+        // An item is scrolled to by its top: a tall last card (a plan) still has its end, with the buttons, below.
+        try { list.scrollToItem(tail); list.scrollBy(1_000_000f) } finally { following = false }
     }
     // A card or a block that grows after it was placed (Markdown parsed off the main thread, an answer form) keeps the end in
     // view, and so does the keyboard opening over it.
@@ -412,7 +413,7 @@ fun ChatTab(
             exit = if (reduced) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.fadeOut(),
         ) {
             androidx.compose.material3.ExtendedFloatingActionButton(
-                onClick = { stick = true; scope.launch { if (reduced) list.scrollToItem(tail) else list.animateScrollToItem(tail) } },
+                onClick = { stick = true; scope.launch { if (reduced) list.scrollToItem(tail) else list.animateScrollToItem(tail); list.scrollBy(1_000_000f) } },
                 modifier = Modifier.testTag("jump-to-latest"),
                 icon = { Icon(Lucide.ArrowDown, null, Modifier.size(18.dp)) }, containerColor = rail.drawn, contentColor = MaterialTheme.colorScheme.background,
                 text = { Text(if (unseen == 1) "1 new" else "$unseen new") },

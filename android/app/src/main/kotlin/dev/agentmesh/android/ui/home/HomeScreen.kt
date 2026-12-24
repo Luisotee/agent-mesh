@@ -334,6 +334,7 @@ private fun LeadsPage(model: HomeModel, a: HomeActions, firstOpen: Boolean, onRe
     val earlier = remember(model.tabs) { model.tabs.earlier }
     var open by rememberSaveable { mutableStateOf(false) }
     val unread = model.hosts.sumOf { it.unread }
+    val unreadable = model.hosts.sumOf { it.unreadable }
     OlderRuns(model, open)
     val starts = model.hosts.flatMap { h -> h.starts.map { h to it } }
     Page(
@@ -356,8 +357,9 @@ private fun LeadsPage(model: HomeModel, a: HomeActions, firstOpen: Boolean, onRe
         items(starts, key = { "start:${it.second.id}" }, contentType = { "start" }) { (h, s) -> Box(motionItem()) { StartRow(s, if (model.many) h.name else "") { a.openStart(h.hostId, s.id) } } }
         items(leads, key = { it.second.key }, contentType = { "lead" }) { (tab, l) -> Box(motionItem()) { LeadLineRow(l, tab, model.many, model.canAct(l.row.hostId), now, a) } }
         // The leads that are over, of every project: one with nothing else has no tab of its own.
-        if (earlier.size + unread > 0) item(key = "earlier", contentType = "fold") { FoldRow("Earlier (${earlier.size + unread})", open, { open = !open }, Modifier.padding(horizontal = 12.dp).testTag("leads-earlier")) }
+        if (earlier.size + unread + unreadable > 0) item(key = "earlier", contentType = "fold") { FoldRow("Earlier (${earlier.size + unread})", open, { open = !open }, Modifier.padding(horizontal = 12.dp).testTag("leads-earlier")) }
         if (open) items(earlier, key = { "e:${it.second.key}" }, contentType = { "lead" }) { (tab, l) -> Box(motionItem()) { LeadLineRow(l, tab, model.many, model.canAct(l.row.hostId), now, a) } }
+        if (open && unreadable > 0) item(key = "unreadable") { Text(if (unreadable == 1) "One more could not be read." else "$unreadable more could not be read.", Modifier.padding(horizontal = 24.dp, vertical = 12.dp).testTag("leads-unreadable"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
@@ -456,7 +458,7 @@ private fun ProjectPage(tab: ProjectTab, model: HomeModel, a: HomeActions) {
                 if (k in opened) also.forEach { l -> leadBlock(l, "also:${p.key}:", p.repo, tone, canAct, a, waits, opened, ::flip) }
             }
         }
-        val earlier = tab.sections.flatMap { it.earlier }
+        val earlier = sections.flatMap { it.earlier }.distinctBy { it.key }
         if (earlier.isNotEmpty()) {
             item(key = "earlier", contentType = "fold") { FoldRow("Earlier (${earlier.size})", "earlier" in opened, { flip("earlier") }, Modifier.padding(horizontal = 12.dp)) }
             if ("earlier" in opened) items(earlier, key = { "e:${it.key}" }, contentType = { "lead" }) { l -> Box(motionItem().padding(horizontal = 12.dp)) { LeadCard(l, tone, canAct, a, waits) } }

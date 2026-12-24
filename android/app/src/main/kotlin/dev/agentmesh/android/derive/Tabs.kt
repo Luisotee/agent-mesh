@@ -112,6 +112,9 @@ fun agentWords(a: Agent, wait: AgentWait?, asks: Boolean): String = when {
     else -> statusSentence(a)
 }
 
+/** What a lead does, for its row: a sentence, or a word once it is over. */
+fun leadWords(a: Agent, wait: AgentWait?, busy: Int): String = if (ended(a)) agentWords(a, null, asks = false) else statusSentence(a, wait, busy)
+
 /** What an ask says, on one line. */
 fun askText(w: Waiting): String {
     val body = w.message?.body.orEmpty().lineSequence().map { it.trim().trimStart('#', '>', '-', '*').trim() }.firstOrNull { it.isNotEmpty() }.orEmpty().replace("**", "").replace("`", "")
@@ -152,7 +155,7 @@ private fun leadItem(r: LeadRow, h: HomeHost, asksByRun: Map<String, List<Waitin
             LeadLine(who(h.side.agents[told.notice.agentId]), tidyDoorbell(told.notice.body).lineSequence().first(), false, told.atMs - h.skewMs)
         r.run.headline.isNotBlank() -> LeadLine("Lead", r.run.headline.lineSequence().first(), false, r.run.headlineAt.toMillis() - h.skewMs)
         // A working lead with nothing told: no time, its frames would change it several times a second.
-        else -> LeadLine("", leader?.let { if (ended(it)) agentWords(it, null, asks = false) else statusSentence(it, waits[it.id], busy) } ?: "No agent yet", false, if (isWorking(leader)) 0L else r.last - h.skewMs)
+        else -> LeadLine("", leader?.let { leadWords(it, waits[it.id], busy) } ?: "No agent yet", false, if (isWorking(leader)) 0L else r.last - h.skewMs)
     }
     return LeadItem(r, line, asks.size, fresh = r.run.newsSeq > r.run.readSeq, busy = live.count { it.working }, agents = live.distinctBy { it.agent.id }, done = done.distinctBy { it.agent.id })
 }
