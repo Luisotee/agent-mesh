@@ -34,9 +34,10 @@ var secretFileRE = regexp.MustCompile(`(?i)(^|/)([^/]*\.env(\.[^/]*)?|\.envrc|\.
 // exampleFileRE are the files of those names that are there to be shared.
 var exampleFileRE = regexp.MustCompile(`(?i)\.(example|sample|template|dist)$`)
 
-// firstCommitGit is a git command in a folder that runs nothing of the folder's: no hook, no file monitor.
+// firstCommitGit is a git command in a folder that runs nothing of the folder's: no hook, no file monitor, no clean-up
+// (which has a hook of its own). ownConfig refuses what flags can't turn off.
 func firstCommitGit(ctx context.Context, dir string, args ...string) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir, "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "commit.gpgsign=false"}, args...)...) //nolint:gosec // G204: the daemon's own argv, never through a shell
+	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir, "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "commit.gpgsign=false", "-c", "gc.auto=0", "-c", "maintenance.auto=false"}, args...)...) //nolint:gosec // G204: the daemon's own argv, never through a shell
 	cmd.Env = append(os.Environ(), "GIT_LITERAL_PATHSPECS=1", "GIT_TERMINAL_PROMPT=0", "LC_ALL=C")
 	return cmd
 }
@@ -54,8 +55,12 @@ func firstCommitOf(ctx context.Context, dir string) (*v1.FirstCommit, []string, 
 	defer cancel()
 	args := []string{"ls-files", "-z", "--cached", "--others", "--exclude-standard"}
 	if hasGit(dir) {
-		if ownFilters(ctx, dir) {
-			return nil, nil, problem("%s sets commands for git to run on its files (filters in its .git/config): make its first commit yourself", shownPath(dir))
+		key, err := ownConfig(ctx, dir)
+		if err != nil {
+			return nil, nil, problem("git could not read the .git/config of %s: make its first commit yourself", shownPath(dir))
+		}
+		if key != "" {
+			return nil, nil, problem("the .git/config of %s sets %s, which could make git run something: make its first commit yourself", shownPath(dir), key)
 		}
 	} else {
 		// git reads the folder's .gitignore files only for a repo: one elsewhere, with this folder as its files.
@@ -201,9 +206,24 @@ func commitAll(ctx context.Context, dir string, files []string) (err error) {
 	return firstCommitRun(firstCommitGit(ctx, dir, "read-tree", "HEAD"))
 }
 
-// ownFilters reports whether a repo's own config sets a filter: `git add` would run its command, and the repo may have
-// come out of somebody's archive. The user's global ones (git-lfs) are theirs.
-func ownFilters(ctx context.Context, dir string) bool {
-	out, _ := firstCommitGit(ctx, dir, "config", "--show-scope", "--includes", "--name-only", "--get-regexp", `^filter\.`).Output()
-	return strings.Contains(string(out), "local\t") || strings.Contains(string(out), "worktree\t")
+// plainConfigRE are the settings of a repo's own config that only say how and where it keeps things: what `git init`, a
+// remote and a name leave there.
+var plainConfigRE = regexp.MustCompile(`^(core\.(repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode|symlinks|autocrlf|eol|safecrlf|quotepath|longpaths|protectntfs|protecthfs)|` +
+	`extensions\.(objectformat|refstorage)|remote\..*\.(url|pushurl|fetch)|branch\..*|user\.(name|email)|init\.defaultbranch|pull\.(rebase|ff)|push\.(default|autosetupremote)|lfs\.repositoryformatversion)$`)
+
+// ownConfig names a setting of a repo's own config that is not a plain one. Git runs commands from many of them (filters,
+// hooks, a clean-up's), more with each version, and the repo may have come out of somebody's archive. The user's global
+// ones (git-lfs) are theirs.
+func ownConfig(ctx context.Context, dir string) (string, error) {
+	out, err := firstCommitGit(ctx, dir, "config", "--show-scope", "--includes", "--name-only", "--list").Output()
+	if err != nil {
+		return "", err
+	}
+	for line := range strings.Lines(string(out)) {
+		scope, key, _ := strings.Cut(strings.TrimSuffix(line, "\n"), "\t")
+		if (scope == "local" || scope == "worktree") && !plainConfigRE.MatchString(key) {
+			return key, nil
+		}
+	}
+	return "", nil
 }

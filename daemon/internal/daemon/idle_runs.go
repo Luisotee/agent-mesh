@@ -138,7 +138,7 @@ func (d *Daemon) runPending(r store.Reader, run *v1.Run) (busy, waiting bool) {
 		return true, false
 	}
 	for _, s := range starts {
-		if s.RunId == run.Id && s.State != v1.ProjectStartState_PROJECT_START_STATE_DONE {
+		if s.RunId == run.Id && s.State != v1.ProjectStartState_PROJECT_START_STATE_DONE && !startIsOld(s, d.now()) {
 			return true, false // a clone on its way, or a failed start whose message waits to be tried again
 		}
 	}
