@@ -119,7 +119,7 @@ export type ReportBugRequest = Message<"agentmesh.v1.ReportBugRequest"> & {
   meta?: RequestMeta | undefined;
 
   /**
-   * The part that misbehaves: daemon, cli, protocol, skill, desktop, android, installer or relay.
+   * The part that misbehaves: daemon, cli, protocol, skill, desktop, web, android, installer or relay.
    *
    * @generated from field: string part = 2;
    */
@@ -282,7 +282,7 @@ export type RequestFeatureRequest = Message<"agentmesh.v1.RequestFeatureRequest"
   meta?: RequestMeta | undefined;
 
   /**
-   * The part the feature belongs to: daemon, cli, protocol, skill, desktop, android, installer or relay.
+   * The part the feature belongs to: daemon, cli, protocol, skill, desktop, web, android, installer or relay.
    *
    * @generated from field: string part = 2;
    */

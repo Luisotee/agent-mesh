@@ -31,7 +31,7 @@ done
 export AGENT_MESH_APP_VERSION="$version"
 SOURCE_DATE_EPOCH="$(git -C "$repo" log -1 --format=%ct)"
 export SOURCE_DATE_EPOCH
-mkdir -p "$out"
+mkdir -p "$out" "$CARGO_TARGET_DIR"
 tools="$("$packaging/tools.sh")"
 work="$(mktemp -d "$CARGO_TARGET_DIR/package.XXXXXX")"
 trap 'rm -rf "${work:?}"' EXIT
