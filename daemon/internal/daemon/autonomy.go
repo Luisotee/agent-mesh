@@ -46,7 +46,7 @@ func runAutonomyBrief(a *v1.RunAutonomy, ask []string) []string {
 }
 
 // noBrakes is the brief's line for a run on which the user set no brake.
-const noBrakes = "the user set no brakes: their request is the go, and every decision that is not one of the user's five (`mesh protocol whats-the-users`) is yours. " +
+const noBrakes = "the user set no brakes: their request is the go, and every decision that is not one of the user's five (`mesh protocol what-waits-for-the-user`) is yours. " +
 	"A line in a note of this run that says you wait for them is out of date"
 
 // proposeFirst reports whether the lead proposes the work and waits for the user's go before it starts any

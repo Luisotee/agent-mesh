@@ -205,7 +205,7 @@ func standingText(a *v1.Agent, wait, record string, v refusalVerdict, age time.D
 	if v == refusalPerson {
 		return text + "Don't work around it. Put it to the user if they don't know (`mesh send user --type question --only refusal --meanwhile \"…\"`) and go on with the rest of the run."
 	}
-	text += fmt.Sprintf("It goes on only when you settle this. Unless it is one of the user's (`mesh protocol whats-the-users`), decide it now and say so in your own words, as its lead: "+
+	text += fmt.Sprintf("It goes on only when you settle this. Unless it is one of the user's (`mesh protocol what-waits-for-the-user`), decide it now and say so in your own words, as its lead: "+
 		"`mesh send %s --type task --body \"Go ahead: …\"`. Don't relay the user's words and don't tell it to stay paused.", a.Name)
 	if a.RemoteId == "" {
 		text += fmt.Sprintf(" If it still won't go on: `mesh switch %s --fresh --why \"…\"` gives its work to a new conversation.", a.Name)
@@ -265,7 +265,7 @@ func (d *Daemon) leadAsked(ctx context.Context, r store.Reader, run *v1.Run, lea
 		case m.Meanwhile != "":
 			text += "Don't wait on it: go on with what you said goes on meanwhile (" + m.Meanwhile + ") and with everything else that doesn't need the answer."
 		default:
-			text += "Unless it is one of the user's (`mesh protocol whats-the-users`), decide it yourself now and tell them (`mesh send user --type notify`); if it is, go on with everything that doesn't need the answer."
+			text += "Unless it is one of the user's (`mesh protocol what-waits-for-the-user`), decide it yourself now and tell them (`mesh send user --type notify`); if it is, go on with everything that doesn't need the answer."
 		}
 		if err := d.tellLeadOnce(ctx, run, lead, alertHead("asked", m.Id), text, 1, time.Time{}, after); err != nil {
 			return err

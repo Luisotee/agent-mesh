@@ -4952,6 +4952,83 @@ public  final class Agent extends
 
   }
 
+  public static final int PERSON_AT_FIELD_NUMBER = 79;
+  private com.google.protobuf.Timestamp personAt_;
+  /**
+   * <pre>
+   * When a person last did something at this agent: a prompt, a message, an interrupt or a denied permission from a
+   * paired device, or keys in its terminal from an attached client. Written by the daemon alone, never by what an
+   * agent sends or says; unset when it knows of none.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp person_at = 79 [json_name = "personAt"];</code>
+   */
+  @java.lang.Override
+  public boolean hasPersonAt() {
+    return ((bitField0_ & 0x00000100) != 0);
+  }
+  /**
+   * <pre>
+   * When a person last did something at this agent: a prompt, a message, an interrupt or a denied permission from a
+   * paired device, or keys in its terminal from an attached client. Written by the daemon alone, never by what an
+   * agent sends or says; unset when it knows of none.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp person_at = 79 [json_name = "personAt"];</code>
+   */
+  @java.lang.Override
+  public com.google.protobuf.Timestamp getPersonAt() {
+    return personAt_ == null ? com.google.protobuf.Timestamp.getDefaultInstance() : personAt_;
+  }
+  /**
+   * <pre>
+   * When a person last did something at this agent: a prompt, a message, an interrupt or a denied permission from a
+   * paired device, or keys in its terminal from an attached client. Written by the daemon alone, never by what an
+   * agent sends or says; unset when it knows of none.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp person_at = 79 [json_name = "personAt"];</code>
+   */
+  private void setPersonAt(com.google.protobuf.Timestamp value) {
+    java.util.Objects.requireNonNull(value);
+    personAt_ = value;
+    bitField0_ |= 0x00000100;
+  }
+  /**
+   * <pre>
+   * When a person last did something at this agent: a prompt, a message, an interrupt or a denied permission from a
+   * paired device, or keys in its terminal from an attached client. Written by the daemon alone, never by what an
+   * agent sends or says; unset when it knows of none.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp person_at = 79 [json_name = "personAt"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergePersonAt(com.google.protobuf.Timestamp value) {
+    java.util.Objects.requireNonNull(value);
+    if (personAt_ != null &&
+        personAt_ != com.google.protobuf.Timestamp.getDefaultInstance()) {
+      personAt_ =
+        com.google.protobuf.Timestamp.newBuilder(personAt_).mergeFrom(value).buildPartial();
+    } else {
+      personAt_ = value;
+    }
+    bitField0_ |= 0x00000100;
+  }
+  /**
+   * <pre>
+   * When a person last did something at this agent: a prompt, a message, an interrupt or a denied permission from a
+   * paired device, or keys in its terminal from an attached client. Written by the daemon alone, never by what an
+   * agent sends or says; unset when it knows of none.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp person_at = 79 [json_name = "personAt"];</code>
+   */
+  private void clearPersonAt() {
+    personAt_ = null;
+    bitField0_ = (bitField0_ & ~0x00000100);
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.Agent parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -10089,6 +10166,89 @@ public  final class Agent extends
       return this;
     }
 
+    /**
+     * <pre>
+     * When a person last did something at this agent: a prompt, a message, an interrupt or a denied permission from a
+     * paired device, or keys in its terminal from an attached client. Written by the daemon alone, never by what an
+     * agent sends or says; unset when it knows of none.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp person_at = 79 [json_name = "personAt"];</code>
+     */
+    @java.lang.Override
+    public boolean hasPersonAt() {
+      return instance.hasPersonAt();
+    }
+    /**
+     * <pre>
+     * When a person last did something at this agent: a prompt, a message, an interrupt or a denied permission from a
+     * paired device, or keys in its terminal from an attached client. Written by the daemon alone, never by what an
+     * agent sends or says; unset when it knows of none.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp person_at = 79 [json_name = "personAt"];</code>
+     */
+    @java.lang.Override
+    public com.google.protobuf.Timestamp getPersonAt() {
+      return instance.getPersonAt();
+    }
+    /**
+     * <pre>
+     * When a person last did something at this agent: a prompt, a message, an interrupt or a denied permission from a
+     * paired device, or keys in its terminal from an attached client. Written by the daemon alone, never by what an
+     * agent sends or says; unset when it knows of none.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp person_at = 79 [json_name = "personAt"];</code>
+     */
+    public Builder setPersonAt(com.google.protobuf.Timestamp value) {
+      copyOnWrite();
+      instance.setPersonAt(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * When a person last did something at this agent: a prompt, a message, an interrupt or a denied permission from a
+     * paired device, or keys in its terminal from an attached client. Written by the daemon alone, never by what an
+     * agent sends or says; unset when it knows of none.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp person_at = 79 [json_name = "personAt"];</code>
+     */
+    public Builder setPersonAt(
+        com.google.protobuf.Timestamp.Builder builderForValue) {
+      copyOnWrite();
+      instance.setPersonAt(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * When a person last did something at this agent: a prompt, a message, an interrupt or a denied permission from a
+     * paired device, or keys in its terminal from an attached client. Written by the daemon alone, never by what an
+     * agent sends or says; unset when it knows of none.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp person_at = 79 [json_name = "personAt"];</code>
+     */
+    public Builder mergePersonAt(com.google.protobuf.Timestamp value) {
+      copyOnWrite();
+      instance.mergePersonAt(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * When a person last did something at this agent: a prompt, a message, an interrupt or a denied permission from a
+     * paired device, or keys in its terminal from an attached client. Written by the daemon alone, never by what an
+     * agent sends or says; unset when it knows of none.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp person_at = 79 [json_name = "personAt"];</code>
+     */
+    public Builder clearPersonAt() {  copyOnWrite();
+      instance.clearPersonAt();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Agent)
   }
   @java.lang.Override
@@ -10183,9 +10343,10 @@ public  final class Agent extends
             "uiBy_",
             "step_",
             "localPassed_",
+            "personAt_",
           };
           java.lang.String info =
-              "\u0000M\u0000\u0001\u0001NM\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0000N\u0000\u0001\u0001ON\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
               "\u0004\f\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b\u0208" +
               "\f\u0208\r\u0208\u000e\f\u000f\u0004\u0010\u0208\u0011\u1009\u0000\u0012\u1009\u0001" +
               "\u0013\u0004\u0014\f\u0015\u0208\u0016\u0208\u0017\f\u0018\u0007\u0019\u0007\u001a" +
@@ -10194,7 +10355,7 @@ public  final class Agent extends
               "+\u0007,\u0007-\u0208.\u0208/\u02080\u02081\u02082\u02083\u00074\u02085\u02086\u021a" +
               "7\u00078\u02089\u0208:\u0208;\u0208<\u021a>\u0208?\u0004@\u0208A\u0208B\u0208C\u0208" +
               "D\u0208E\u0007F\u0208G\u0208H\u0208I\u021aJ\u1009\u0006K\u1007\u0007L\u0208M\fN\u0208" +
-              "";
+              "O\u1009\b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

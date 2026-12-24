@@ -301,7 +301,7 @@ public interface MessageOrBuilder extends
   /**
    * <pre>
    * A wait on a pull request (SendMessageRequest.on_pr): the PR's URL and what ends it ("merge" or "checks"). Empty
-   * for any other wait.
+   * for any other wait: `wait_on` is then `job` (something running) or `person`, or empty when the sender didn't say.
    * </pre>
    *
    * <code>string wait_on_pr = 20 [json_name = "waitOnPr"];</code>
@@ -311,7 +311,7 @@ public interface MessageOrBuilder extends
   /**
    * <pre>
    * A wait on a pull request (SendMessageRequest.on_pr): the PR's URL and what ends it ("merge" or "checks"). Empty
-   * for any other wait.
+   * for any other wait: `wait_on` is then `job` (something running) or `person`, or empty when the sender didn't say.
    * </pre>
    *
    * <code>string wait_on_pr = 20 [json_name = "waitOnPr"];</code>
@@ -361,4 +361,74 @@ public interface MessageOrBuilder extends
    * @return The redo.
    */
   boolean getRedo();
+
+  /**
+   * <pre>
+   * On a question or wait to the sender's parent: what the daemon itself knows of a person at the sender (who refused
+   * its last call, when a person last acted there). Written by the daemon, never by the sender; empty when there is
+   * nothing to say.
+   * </pre>
+   *
+   * <code>string person_record = 24 [json_name = "personRecord"];</code>
+   * @return The personRecord.
+   */
+  java.lang.String getPersonRecord();
+  /**
+   * <pre>
+   * On a question or wait to the sender's parent: what the daemon itself knows of a person at the sender (who refused
+   * its last call, when a person last acted there). Written by the daemon, never by the sender; empty when there is
+   * nothing to say.
+   * </pre>
+   *
+   * <code>string person_record = 24 [json_name = "personRecord"];</code>
+   * @return The bytes for personRecord.
+   */
+  com.google.protobuf.ByteString
+      getPersonRecordBytes();
+
+  /**
+   * <pre>
+   * On a lead's question to the user (SendMessageRequest.only, default, meanwhile): why only the user can answer it
+   * (`hands`, `brake`, `outward`, `refusal`, `choice`), what the lead does without an answer, and what goes on until then.
+   * </pre>
+   *
+   * <code>string only = 25 [json_name = "only"];</code>
+   * @return The only.
+   */
+  java.lang.String getOnly();
+  /**
+   * <pre>
+   * On a lead's question to the user (SendMessageRequest.only, default, meanwhile): why only the user can answer it
+   * (`hands`, `brake`, `outward`, `refusal`, `choice`), what the lead does without an answer, and what goes on until then.
+   * </pre>
+   *
+   * <code>string only = 25 [json_name = "only"];</code>
+   * @return The bytes for only.
+   */
+  com.google.protobuf.ByteString
+      getOnlyBytes();
+
+  /**
+   * <code>string default = 26 [json_name = "default"];</code>
+   * @return The default.
+   */
+  java.lang.String getDefault();
+  /**
+   * <code>string default = 26 [json_name = "default"];</code>
+   * @return The bytes for default.
+   */
+  com.google.protobuf.ByteString
+      getDefaultBytes();
+
+  /**
+   * <code>string meanwhile = 27 [json_name = "meanwhile"];</code>
+   * @return The meanwhile.
+   */
+  java.lang.String getMeanwhile();
+  /**
+   * <code>string meanwhile = 27 [json_name = "meanwhile"];</code>
+   * @return The bytes for meanwhile.
+   */
+  com.google.protobuf.ByteString
+      getMeanwhileBytes();
 }

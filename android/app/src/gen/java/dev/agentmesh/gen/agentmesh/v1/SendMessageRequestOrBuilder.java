@@ -265,11 +265,23 @@ public interface SendMessageRequestOrBuilder extends
       getOnPrBytes();
 
   /**
+   * <pre>
+   * With `on_pr`: "merge" or "checks", above. Without it, for a wait to your own parent: what you wait for, "job"
+   * (something running that ends by itself; give `until` when the daemon can't see it) or "person" (a word from your lead
+   * or the user: your lead is rung to settle it). Not given, a wait with nothing of yours running counts as "person".
+   * </pre>
+   *
    * <code>string on = 14 [json_name = "on"];</code>
    * @return The on.
    */
   java.lang.String getOn();
   /**
+   * <pre>
+   * With `on_pr`: "merge" or "checks", above. Without it, for a wait to your own parent: what you wait for, "job"
+   * (something running that ends by itself; give `until` when the daemon can't see it) or "person" (a word from your lead
+   * or the user: your lead is rung to settle it). Not given, a wait with nothing of yours running counts as "person".
+   * </pre>
+   *
    * <code>string on = 14 [json_name = "on"];</code>
    * @return The bytes for on.
    */
@@ -309,4 +321,72 @@ public interface SendMessageRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getRunIdBytes();
+
+  /**
+   * <pre>
+   * Required for a question to `user`: why only the user can answer it. "hands": something only they can do (a login, a
+   * captcha, pairing, their device, a payment); "brake": a brake they set (a held PR, `repos.user_merges`,
+   * `repos.user_approves_plans`, `autonomy.ask_before`); "outward": irreversible or public, and not covered by their
+   * request; "refusal": a person refused it (rejected when the daemon's record shows nobody did); "choice": a product,
+   * legal or taste choice with no safe answer. Anything else the lead decides itself.
+   * </pre>
+   *
+   * <code>string only = 17 [json_name = "only"];</code>
+   * @return The only.
+   */
+  java.lang.String getOnly();
+  /**
+   * <pre>
+   * Required for a question to `user`: why only the user can answer it. "hands": something only they can do (a login, a
+   * captcha, pairing, their device, a payment); "brake": a brake they set (a held PR, `repos.user_merges`,
+   * `repos.user_approves_plans`, `autonomy.ask_before`); "outward": irreversible or public, and not covered by their
+   * request; "refusal": a person refused it (rejected when the daemon's record shows nobody did); "choice": a product,
+   * legal or taste choice with no safe answer. Anything else the lead decides itself.
+   * </pre>
+   *
+   * <code>string only = 17 [json_name = "only"];</code>
+   * @return The bytes for only.
+   */
+  com.google.protobuf.ByteString
+      getOnlyBytes();
+
+  /**
+   * <pre>
+   * For a question to `user` that is a "choice", required: what you do if they don't answer.
+   * </pre>
+   *
+   * <code>string default = 18 [json_name = "default"];</code>
+   * @return The default.
+   */
+  java.lang.String getDefault();
+  /**
+   * <pre>
+   * For a question to `user` that is a "choice", required: what you do if they don't answer.
+   * </pre>
+   *
+   * <code>string default = 18 [json_name = "default"];</code>
+   * @return The bytes for default.
+   */
+  com.google.protobuf.ByteString
+      getDefaultBytes();
+
+  /**
+   * <pre>
+   * For any other question to `user`, required: what goes on while it waits.
+   * </pre>
+   *
+   * <code>string meanwhile = 19 [json_name = "meanwhile"];</code>
+   * @return The meanwhile.
+   */
+  java.lang.String getMeanwhile();
+  /**
+   * <pre>
+   * For any other question to `user`, required: what goes on while it waits.
+   * </pre>
+   *
+   * <code>string meanwhile = 19 [json_name = "meanwhile"];</code>
+   * @return The bytes for meanwhile.
+   */
+  com.google.protobuf.ByteString
+      getMeanwhileBytes();
 }

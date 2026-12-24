@@ -171,6 +171,19 @@ export function messagesOf(messages: Record<string, Message>, agentId: string): 
     .sort(compareMessages)
 }
 
+const ONLY_YOU: Record<string, string> = {
+  hands: 'Only you can do this.',
+  brake: 'You asked to decide this.',
+  outward: "Public or can't be undone.",
+  refusal: 'You may have refused this.',
+  choice: 'Your choice.',
+}
+
+/** Why a lead's question needs the user, and how the run goes on without the answer. Empty for one that says neither. */
+export function askedWhy(m: Message): string {
+  return [ONLY_YOU[m.only], m.default && `Without an answer: ${m.default}`, m.meanwhile && `Meanwhile: ${m.meanwhile}`].filter(Boolean).join(' ')
+}
+
 export const MESSAGE_LABEL: Record<MessageType, string> = {
   [MessageType.UNSPECIFIED]: 'Message',
   [MessageType.TASK]: 'Task',

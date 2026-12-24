@@ -27,6 +27,9 @@ public  final class SendMessageRequest extends
     onPr_ = "";
     on_ = "";
     runId_ = "";
+    only_ = "";
+    default_ = "";
+    meanwhile_ = "";
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -895,6 +898,12 @@ public  final class SendMessageRequest extends
   public static final int ON_FIELD_NUMBER = 14;
   private java.lang.String on_;
   /**
+   * <pre>
+   * With `on_pr`: "merge" or "checks", above. Without it, for a wait to your own parent: what you wait for, "job"
+   * (something running that ends by itself; give `until` when the daemon can't see it) or "person" (a word from your lead
+   * or the user: your lead is rung to settle it). Not given, a wait with nothing of yours running counts as "person".
+   * </pre>
+   *
    * <code>string on = 14 [json_name = "on"];</code>
    * @return The on.
    */
@@ -903,6 +912,12 @@ public  final class SendMessageRequest extends
     return on_;
   }
   /**
+   * <pre>
+   * With `on_pr`: "merge" or "checks", above. Without it, for a wait to your own parent: what you wait for, "job"
+   * (something running that ends by itself; give `until` when the daemon can't see it) or "person" (a word from your lead
+   * or the user: your lead is rung to settle it). Not given, a wait with nothing of yours running counts as "person".
+   * </pre>
+   *
    * <code>string on = 14 [json_name = "on"];</code>
    * @return The bytes for on.
    */
@@ -912,6 +927,12 @@ public  final class SendMessageRequest extends
     return com.google.protobuf.ByteString.copyFromUtf8(on_);
   }
   /**
+   * <pre>
+   * With `on_pr`: "merge" or "checks", above. Without it, for a wait to your own parent: what you wait for, "job"
+   * (something running that ends by itself; give `until` when the daemon can't see it) or "person" (a word from your lead
+   * or the user: your lead is rung to settle it). Not given, a wait with nothing of yours running counts as "person".
+   * </pre>
+   *
    * <code>string on = 14 [json_name = "on"];</code>
    * @param value The on to set.
    */
@@ -922,6 +943,12 @@ public  final class SendMessageRequest extends
     on_ = value;
   }
   /**
+   * <pre>
+   * With `on_pr`: "merge" or "checks", above. Without it, for a wait to your own parent: what you wait for, "job"
+   * (something running that ends by itself; give `until` when the daemon can't see it) or "person" (a word from your lead
+   * or the user: your lead is rung to settle it). Not given, a wait with nothing of yours running counts as "person".
+   * </pre>
+   *
    * <code>string on = 14 [json_name = "on"];</code>
    */
   private void clearOn() {
@@ -929,6 +956,12 @@ public  final class SendMessageRequest extends
     on_ = getDefaultInstance().getOn();
   }
   /**
+   * <pre>
+   * With `on_pr`: "merge" or "checks", above. Without it, for a wait to your own parent: what you wait for, "job"
+   * (something running that ends by itself; give `until` when the daemon can't see it) or "person" (a word from your lead
+   * or the user: your lead is rung to settle it). Not given, a wait with nothing of yours running counts as "person".
+   * </pre>
+   *
    * <code>string on = 14 [json_name = "on"];</code>
    * @param value The bytes for on to set.
    */
@@ -1052,6 +1085,227 @@ public  final class SendMessageRequest extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     runId_ = value.toStringUtf8();
+
+  }
+
+  public static final int ONLY_FIELD_NUMBER = 17;
+  private java.lang.String only_;
+  /**
+   * <pre>
+   * Required for a question to `user`: why only the user can answer it. "hands": something only they can do (a login, a
+   * captcha, pairing, their device, a payment); "brake": a brake they set (a held PR, `repos.user_merges`,
+   * `repos.user_approves_plans`, `autonomy.ask_before`); "outward": irreversible or public, and not covered by their
+   * request; "refusal": a person refused it (rejected when the daemon's record shows nobody did); "choice": a product,
+   * legal or taste choice with no safe answer. Anything else the lead decides itself.
+   * </pre>
+   *
+   * <code>string only = 17 [json_name = "only"];</code>
+   * @return The only.
+   */
+  @java.lang.Override
+  public java.lang.String getOnly() {
+    return only_;
+  }
+  /**
+   * <pre>
+   * Required for a question to `user`: why only the user can answer it. "hands": something only they can do (a login, a
+   * captcha, pairing, their device, a payment); "brake": a brake they set (a held PR, `repos.user_merges`,
+   * `repos.user_approves_plans`, `autonomy.ask_before`); "outward": irreversible or public, and not covered by their
+   * request; "refusal": a person refused it (rejected when the daemon's record shows nobody did); "choice": a product,
+   * legal or taste choice with no safe answer. Anything else the lead decides itself.
+   * </pre>
+   *
+   * <code>string only = 17 [json_name = "only"];</code>
+   * @return The bytes for only.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getOnlyBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(only_);
+  }
+  /**
+   * <pre>
+   * Required for a question to `user`: why only the user can answer it. "hands": something only they can do (a login, a
+   * captcha, pairing, their device, a payment); "brake": a brake they set (a held PR, `repos.user_merges`,
+   * `repos.user_approves_plans`, `autonomy.ask_before`); "outward": irreversible or public, and not covered by their
+   * request; "refusal": a person refused it (rejected when the daemon's record shows nobody did); "choice": a product,
+   * legal or taste choice with no safe answer. Anything else the lead decides itself.
+   * </pre>
+   *
+   * <code>string only = 17 [json_name = "only"];</code>
+   * @param value The only to set.
+   */
+  private void setOnly(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    only_ = value;
+  }
+  /**
+   * <pre>
+   * Required for a question to `user`: why only the user can answer it. "hands": something only they can do (a login, a
+   * captcha, pairing, their device, a payment); "brake": a brake they set (a held PR, `repos.user_merges`,
+   * `repos.user_approves_plans`, `autonomy.ask_before`); "outward": irreversible or public, and not covered by their
+   * request; "refusal": a person refused it (rejected when the daemon's record shows nobody did); "choice": a product,
+   * legal or taste choice with no safe answer. Anything else the lead decides itself.
+   * </pre>
+   *
+   * <code>string only = 17 [json_name = "only"];</code>
+   */
+  private void clearOnly() {
+
+    only_ = getDefaultInstance().getOnly();
+  }
+  /**
+   * <pre>
+   * Required for a question to `user`: why only the user can answer it. "hands": something only they can do (a login, a
+   * captcha, pairing, their device, a payment); "brake": a brake they set (a held PR, `repos.user_merges`,
+   * `repos.user_approves_plans`, `autonomy.ask_before`); "outward": irreversible or public, and not covered by their
+   * request; "refusal": a person refused it (rejected when the daemon's record shows nobody did); "choice": a product,
+   * legal or taste choice with no safe answer. Anything else the lead decides itself.
+   * </pre>
+   *
+   * <code>string only = 17 [json_name = "only"];</code>
+   * @param value The bytes for only to set.
+   */
+  private void setOnlyBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    only_ = value.toStringUtf8();
+
+  }
+
+  public static final int DEFAULT_FIELD_NUMBER = 18;
+  private java.lang.String default_;
+  /**
+   * <pre>
+   * For a question to `user` that is a "choice", required: what you do if they don't answer.
+   * </pre>
+   *
+   * <code>string default = 18 [json_name = "default"];</code>
+   * @return The default.
+   */
+  @java.lang.Override
+  public java.lang.String getDefault() {
+    return default_;
+  }
+  /**
+   * <pre>
+   * For a question to `user` that is a "choice", required: what you do if they don't answer.
+   * </pre>
+   *
+   * <code>string default = 18 [json_name = "default"];</code>
+   * @return The bytes for default.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getDefaultBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(default_);
+  }
+  /**
+   * <pre>
+   * For a question to `user` that is a "choice", required: what you do if they don't answer.
+   * </pre>
+   *
+   * <code>string default = 18 [json_name = "default"];</code>
+   * @param value The default to set.
+   */
+  private void setDefault(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    default_ = value;
+  }
+  /**
+   * <pre>
+   * For a question to `user` that is a "choice", required: what you do if they don't answer.
+   * </pre>
+   *
+   * <code>string default = 18 [json_name = "default"];</code>
+   */
+  private void clearDefault() {
+
+    default_ = getDefaultInstance().getDefault();
+  }
+  /**
+   * <pre>
+   * For a question to `user` that is a "choice", required: what you do if they don't answer.
+   * </pre>
+   *
+   * <code>string default = 18 [json_name = "default"];</code>
+   * @param value The bytes for default to set.
+   */
+  private void setDefaultBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    default_ = value.toStringUtf8();
+
+  }
+
+  public static final int MEANWHILE_FIELD_NUMBER = 19;
+  private java.lang.String meanwhile_;
+  /**
+   * <pre>
+   * For any other question to `user`, required: what goes on while it waits.
+   * </pre>
+   *
+   * <code>string meanwhile = 19 [json_name = "meanwhile"];</code>
+   * @return The meanwhile.
+   */
+  @java.lang.Override
+  public java.lang.String getMeanwhile() {
+    return meanwhile_;
+  }
+  /**
+   * <pre>
+   * For any other question to `user`, required: what goes on while it waits.
+   * </pre>
+   *
+   * <code>string meanwhile = 19 [json_name = "meanwhile"];</code>
+   * @return The bytes for meanwhile.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getMeanwhileBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(meanwhile_);
+  }
+  /**
+   * <pre>
+   * For any other question to `user`, required: what goes on while it waits.
+   * </pre>
+   *
+   * <code>string meanwhile = 19 [json_name = "meanwhile"];</code>
+   * @param value The meanwhile to set.
+   */
+  private void setMeanwhile(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    meanwhile_ = value;
+  }
+  /**
+   * <pre>
+   * For any other question to `user`, required: what goes on while it waits.
+   * </pre>
+   *
+   * <code>string meanwhile = 19 [json_name = "meanwhile"];</code>
+   */
+  private void clearMeanwhile() {
+
+    meanwhile_ = getDefaultInstance().getMeanwhile();
+  }
+  /**
+   * <pre>
+   * For any other question to `user`, required: what goes on while it waits.
+   * </pre>
+   *
+   * <code>string meanwhile = 19 [json_name = "meanwhile"];</code>
+   * @param value The bytes for meanwhile to set.
+   */
+  private void setMeanwhileBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    meanwhile_ = value.toStringUtf8();
 
   }
 
@@ -2038,6 +2292,12 @@ public  final class SendMessageRequest extends
     }
 
     /**
+     * <pre>
+     * With `on_pr`: "merge" or "checks", above. Without it, for a wait to your own parent: what you wait for, "job"
+     * (something running that ends by itself; give `until` when the daemon can't see it) or "person" (a word from your lead
+     * or the user: your lead is rung to settle it). Not given, a wait with nothing of yours running counts as "person".
+     * </pre>
+     *
      * <code>string on = 14 [json_name = "on"];</code>
      * @return The on.
      */
@@ -2046,6 +2306,12 @@ public  final class SendMessageRequest extends
       return instance.getOn();
     }
     /**
+     * <pre>
+     * With `on_pr`: "merge" or "checks", above. Without it, for a wait to your own parent: what you wait for, "job"
+     * (something running that ends by itself; give `until` when the daemon can't see it) or "person" (a word from your lead
+     * or the user: your lead is rung to settle it). Not given, a wait with nothing of yours running counts as "person".
+     * </pre>
+     *
      * <code>string on = 14 [json_name = "on"];</code>
      * @return The bytes for on.
      */
@@ -2055,6 +2321,12 @@ public  final class SendMessageRequest extends
       return instance.getOnBytes();
     }
     /**
+     * <pre>
+     * With `on_pr`: "merge" or "checks", above. Without it, for a wait to your own parent: what you wait for, "job"
+     * (something running that ends by itself; give `until` when the daemon can't see it) or "person" (a word from your lead
+     * or the user: your lead is rung to settle it). Not given, a wait with nothing of yours running counts as "person".
+     * </pre>
+     *
      * <code>string on = 14 [json_name = "on"];</code>
      * @param value The on to set.
      * @return This builder for chaining.
@@ -2066,6 +2338,12 @@ public  final class SendMessageRequest extends
       return this;
     }
     /**
+     * <pre>
+     * With `on_pr`: "merge" or "checks", above. Without it, for a wait to your own parent: what you wait for, "job"
+     * (something running that ends by itself; give `until` when the daemon can't see it) or "person" (a word from your lead
+     * or the user: your lead is rung to settle it). Not given, a wait with nothing of yours running counts as "person".
+     * </pre>
+     *
      * <code>string on = 14 [json_name = "on"];</code>
      * @return This builder for chaining.
      */
@@ -2075,6 +2353,12 @@ public  final class SendMessageRequest extends
       return this;
     }
     /**
+     * <pre>
+     * With `on_pr`: "merge" or "checks", above. Without it, for a wait to your own parent: what you wait for, "job"
+     * (something running that ends by itself; give `until` when the daemon can't see it) or "person" (a word from your lead
+     * or the user: your lead is rung to settle it). Not given, a wait with nothing of yours running counts as "person".
+     * </pre>
+     *
      * <code>string on = 14 [json_name = "on"];</code>
      * @param value The bytes for on to set.
      * @return This builder for chaining.
@@ -2206,6 +2490,233 @@ public  final class SendMessageRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Required for a question to `user`: why only the user can answer it. "hands": something only they can do (a login, a
+     * captcha, pairing, their device, a payment); "brake": a brake they set (a held PR, `repos.user_merges`,
+     * `repos.user_approves_plans`, `autonomy.ask_before`); "outward": irreversible or public, and not covered by their
+     * request; "refusal": a person refused it (rejected when the daemon's record shows nobody did); "choice": a product,
+     * legal or taste choice with no safe answer. Anything else the lead decides itself.
+     * </pre>
+     *
+     * <code>string only = 17 [json_name = "only"];</code>
+     * @return The only.
+     */
+    @java.lang.Override
+    public java.lang.String getOnly() {
+      return instance.getOnly();
+    }
+    /**
+     * <pre>
+     * Required for a question to `user`: why only the user can answer it. "hands": something only they can do (a login, a
+     * captcha, pairing, their device, a payment); "brake": a brake they set (a held PR, `repos.user_merges`,
+     * `repos.user_approves_plans`, `autonomy.ask_before`); "outward": irreversible or public, and not covered by their
+     * request; "refusal": a person refused it (rejected when the daemon's record shows nobody did); "choice": a product,
+     * legal or taste choice with no safe answer. Anything else the lead decides itself.
+     * </pre>
+     *
+     * <code>string only = 17 [json_name = "only"];</code>
+     * @return The bytes for only.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getOnlyBytes() {
+      return instance.getOnlyBytes();
+    }
+    /**
+     * <pre>
+     * Required for a question to `user`: why only the user can answer it. "hands": something only they can do (a login, a
+     * captcha, pairing, their device, a payment); "brake": a brake they set (a held PR, `repos.user_merges`,
+     * `repos.user_approves_plans`, `autonomy.ask_before`); "outward": irreversible or public, and not covered by their
+     * request; "refusal": a person refused it (rejected when the daemon's record shows nobody did); "choice": a product,
+     * legal or taste choice with no safe answer. Anything else the lead decides itself.
+     * </pre>
+     *
+     * <code>string only = 17 [json_name = "only"];</code>
+     * @param value The only to set.
+     * @return This builder for chaining.
+     */
+    public Builder setOnly(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setOnly(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Required for a question to `user`: why only the user can answer it. "hands": something only they can do (a login, a
+     * captcha, pairing, their device, a payment); "brake": a brake they set (a held PR, `repos.user_merges`,
+     * `repos.user_approves_plans`, `autonomy.ask_before`); "outward": irreversible or public, and not covered by their
+     * request; "refusal": a person refused it (rejected when the daemon's record shows nobody did); "choice": a product,
+     * legal or taste choice with no safe answer. Anything else the lead decides itself.
+     * </pre>
+     *
+     * <code>string only = 17 [json_name = "only"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearOnly() {
+      copyOnWrite();
+      instance.clearOnly();
+      return this;
+    }
+    /**
+     * <pre>
+     * Required for a question to `user`: why only the user can answer it. "hands": something only they can do (a login, a
+     * captcha, pairing, their device, a payment); "brake": a brake they set (a held PR, `repos.user_merges`,
+     * `repos.user_approves_plans`, `autonomy.ask_before`); "outward": irreversible or public, and not covered by their
+     * request; "refusal": a person refused it (rejected when the daemon's record shows nobody did); "choice": a product,
+     * legal or taste choice with no safe answer. Anything else the lead decides itself.
+     * </pre>
+     *
+     * <code>string only = 17 [json_name = "only"];</code>
+     * @param value The bytes for only to set.
+     * @return This builder for chaining.
+     */
+    public Builder setOnlyBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setOnlyBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * For a question to `user` that is a "choice", required: what you do if they don't answer.
+     * </pre>
+     *
+     * <code>string default = 18 [json_name = "default"];</code>
+     * @return The default.
+     */
+    @java.lang.Override
+    public java.lang.String getDefault() {
+      return instance.getDefault();
+    }
+    /**
+     * <pre>
+     * For a question to `user` that is a "choice", required: what you do if they don't answer.
+     * </pre>
+     *
+     * <code>string default = 18 [json_name = "default"];</code>
+     * @return The bytes for default.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getDefaultBytes() {
+      return instance.getDefaultBytes();
+    }
+    /**
+     * <pre>
+     * For a question to `user` that is a "choice", required: what you do if they don't answer.
+     * </pre>
+     *
+     * <code>string default = 18 [json_name = "default"];</code>
+     * @param value The default to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDefault(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setDefault(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * For a question to `user` that is a "choice", required: what you do if they don't answer.
+     * </pre>
+     *
+     * <code>string default = 18 [json_name = "default"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearDefault() {
+      copyOnWrite();
+      instance.clearDefault();
+      return this;
+    }
+    /**
+     * <pre>
+     * For a question to `user` that is a "choice", required: what you do if they don't answer.
+     * </pre>
+     *
+     * <code>string default = 18 [json_name = "default"];</code>
+     * @param value The bytes for default to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDefaultBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setDefaultBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * For any other question to `user`, required: what goes on while it waits.
+     * </pre>
+     *
+     * <code>string meanwhile = 19 [json_name = "meanwhile"];</code>
+     * @return The meanwhile.
+     */
+    @java.lang.Override
+    public java.lang.String getMeanwhile() {
+      return instance.getMeanwhile();
+    }
+    /**
+     * <pre>
+     * For any other question to `user`, required: what goes on while it waits.
+     * </pre>
+     *
+     * <code>string meanwhile = 19 [json_name = "meanwhile"];</code>
+     * @return The bytes for meanwhile.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getMeanwhileBytes() {
+      return instance.getMeanwhileBytes();
+    }
+    /**
+     * <pre>
+     * For any other question to `user`, required: what goes on while it waits.
+     * </pre>
+     *
+     * <code>string meanwhile = 19 [json_name = "meanwhile"];</code>
+     * @param value The meanwhile to set.
+     * @return This builder for chaining.
+     */
+    public Builder setMeanwhile(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setMeanwhile(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * For any other question to `user`, required: what goes on while it waits.
+     * </pre>
+     *
+     * <code>string meanwhile = 19 [json_name = "meanwhile"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearMeanwhile() {
+      copyOnWrite();
+      instance.clearMeanwhile();
+      return this;
+    }
+    /**
+     * <pre>
+     * For any other question to `user`, required: what goes on while it waits.
+     * </pre>
+     *
+     * <code>string meanwhile = 19 [json_name = "meanwhile"];</code>
+     * @param value The bytes for meanwhile to set.
+     * @return This builder for chaining.
+     */
+    public Builder setMeanwhileBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setMeanwhileBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SendMessageRequest)
   }
   @java.lang.Override
@@ -2239,11 +2750,15 @@ public  final class SendMessageRequest extends
             "on_",
             "redo_",
             "runId_",
+            "only_",
+            "default_",
+            "meanwhile_",
           };
           java.lang.String info =
-              "\u0000\u0010\u0000\u0001\u0001\u0010\u0010\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u0013\u0000\u0001\u0001\u0013\u0013\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
               "\u0208\u0003\f\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0007\n" +
-              "\u0208\u000b\u0208\f\'\r\u0208\u000e\u0208\u000f\u0007\u0010\u0208";
+              "\u0208\u000b\u0208\f\'\r\u0208\u000e\u0208\u000f\u0007\u0010\u0208\u0011\u0208\u0012" +
+              "\u0208\u0013\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

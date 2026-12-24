@@ -886,7 +886,7 @@ func waitNudge(name string) string {
 	return nudgeTag + " Your declared wait has run its course with no deadline of its own, and the daemon sees nothing under this terminal that would have woken you " +
 		"(a job ending wakes you only when the CLI notifies you of it: Claude Code's Bash `run_in_background`, Monitor and a finished subagent do, a job started with `nohup … &` or `setsid` does not, and the other CLIs have no such notification; a helper you started that has not reported yet is seen). " +
 		"If your job ended, run `mesh inbox`, then report: `mesh send parent --type done --body @$(mesh dir)/reports/" + name + ".md` (or `plan`, `question`, `failed`). " +
-		"If it still runs, check its log, then declare a fresh wait with a deadline: `mesh send parent --type wait --until <duration> --body \"<what>\"`."
+		"If it still runs, check its log, then declare a fresh wait with a deadline: `mesh send parent --type wait --on job --until <duration> --body \"<what>\"`."
 }
 
 // exitWordsRead and exitWordsBytes bound what exitWords reads: the end of the transcript, for at most this long.

@@ -3,7 +3,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::lists::{Exit, Stage, exit_of, is_alive, is_lead, is_standby_planner};
-use crate::proto::{Agent, AgentPhase, AgentPullRequests, AgentRole, AgentState, AgentWait, AgentWaitKind};
+use crate::proto::{Agent, AgentPhase, AgentPullRequests, AgentRole, AgentState, AgentWait, AgentWaitKind, Message};
 use crate::state::HostState;
 
 /// A repo's folder name.
@@ -35,6 +35,22 @@ pub fn short_name(a: &Agent) -> String {
 pub fn title_of(s: &HostState, a: &Agent) -> String {
     let run = s.runs.get(&a.run_id).filter(|r| a.title.is_empty() && a.role() == AgentRole::Root && !r.title.is_empty());
     run.map_or_else(|| short_name(a), |r| r.title.clone())
+}
+
+/// Why a lead's question needs the user, and how the run goes on without the answer; none for one that says neither.
+pub fn asked_why(m: &Message) -> Option<String> {
+    let only = match m.only.as_str() {
+        "hands" => "Only you can do this.",
+        "brake" => "You asked to decide this.",
+        "outward" => "Public or can't be undone.",
+        "refusal" => "You may have refused this.",
+        "choice" => "Your choice.",
+        _ => "",
+    };
+    let said = |label: &str, text: &str| if text.is_empty() { String::new() } else { format!("{label}: {text}") };
+    let parts = [only.to_owned(), said("Without an answer", &m.default), said("Meanwhile", &m.meanwhile)];
+    let why = parts.into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" ");
+    (!why.is_empty()).then_some(why)
 }
 
 /// A text of the mesh with what each agent is called where it has the agent's id or name.
