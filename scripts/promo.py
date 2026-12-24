@@ -3,7 +3,7 @@
 
     promo.py <media dir>
 
-Reads <media dir>/desktop-{run,chat,knowledge}.png and android-{leads,project,chat}.png (the pictures of a made-up run: `desktop/scripts/shots.sh`,
+Reads <media dir>/desktop-{run,chat,knowledge}.png and android-{leads,project,chat}.png (the pictures of a made-up run;
 `android/README.md` "Pictures for the README") and writes <media dir>/promo/*.jpg: each picture in a window or a phone, on a
 Dracula gradient, with a headline; and <media dir>/social-preview.png (1280x640, GitHub's social preview, from hero.poster.jpg). Pillow only; nothing is read but those pictures.
 """

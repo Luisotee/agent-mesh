@@ -14,7 +14,7 @@ import (
 // adds **/*.gen.go, which no gate regenerates outside daemon/gen.
 var generatedFolderGlobs = []string{
 	"daemon/gen/**",
-	"desktop/src/gen/**",
+	"web/src/gen/**",
 	"android/app/src/gen/**",
 }
 

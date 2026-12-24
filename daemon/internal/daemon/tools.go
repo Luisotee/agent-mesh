@@ -318,6 +318,25 @@ func mcpTrimKind(kind string) bool {
 	return kind == agy.Kind || kind == opencode.Kind || kind == codex.Kind || kind == cursor.Kind
 }
 
+// ownMCPServers are the servers of a Codex or Cursor agent's own global and repo configs; another CLI's are not known.
+func ownMCPServers(a *v1.Agent, env map[string]string) []string {
+	repoDir := orDefault(a.Worktree, a.Repo)
+	var from []map[string]string
+	switch a.Kind {
+	case codex.Kind:
+		from = []map[string]string{codex.GlobalMCPServers(env), codex.RepoMCPServers(repoDir)}
+	case cursor.Kind:
+		from = []map[string]string{cursor.GlobalMCPServers(env), cursor.RepoMCPServers(repoDir)}
+	}
+	var own []string
+	for _, m := range from {
+		for n := range m {
+			own = append(own, n)
+		}
+	}
+	return own
+}
+
 // mcpToolsResponse is `mesh tools` for a non-Claude session: no lean tool list, but the MCP servers its
 // launch loaded and cut, and what was added back.
 func (d *Daemon) mcpToolsResponse(r store.Reader, a *v1.Agent) (*v1.ListToolsResponse, error) {
@@ -328,25 +347,7 @@ func (d *Daemon) mcpToolsResponse(r store.Reader, a *v1.Agent) (*v1.ListToolsRes
 	// Under `inherit` a Codex/Cursor launch writes no policy file and reads only its own global/repo configs,
 	// so the listing names those servers as loaded (the policy list alone would claim Claude's servers load).
 	if mode == claude.MCPInherit {
-		env := d.agentEnvR(r, a, "")
-		repoDir := a.Worktree
-		if repoDir == "" {
-			repoDir = a.Repo
-		}
-		var own []string
-		collect := func(m map[string]string) {
-			for n := range m {
-				own = append(own, n)
-			}
-		}
-		if a.Kind == codex.Kind {
-			collect(codex.GlobalMCPServers(env))
-			collect(codex.RepoMCPServers(repoDir))
-		} else if a.Kind == cursor.Kind {
-			collect(cursor.GlobalMCPServers(env))
-			collect(cursor.RepoMCPServers(repoDir))
-		}
-		if len(own) > 0 {
+		if own := ownMCPServers(a, d.agentEnvR(r, a, "")); len(own) > 0 {
 			loaded = dedupe(append(loaded, own...))
 		}
 	}

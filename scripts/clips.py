@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turns the README's frame bursts into small animated WebP clips (`desktop/scripts/shots.sh` runs it).
+"""Turns the README's frame bursts into small animated WebP clips.
 
     clips.py <media dir>
 

@@ -11,5 +11,5 @@ labels: enhancement
 **What you would like instead** (a sketch is enough)
 
 **Where**
-- Part: daemon / `mesh` CLI / skills / desktop / Android / docs
+- Part: daemon / `mesh` CLI / skills / desktop app / browser client / Android / docs
 - The agent CLI involved, if any (Claude Code, agy, OpenCode, Copilot):
