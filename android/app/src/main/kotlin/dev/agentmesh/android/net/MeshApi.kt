@@ -151,6 +151,7 @@ import dev.agentmesh.gen.agentmesh.v1.RegisterPushRequest
 import dev.agentmesh.gen.agentmesh.v1.TestPushRequest
 import dev.agentmesh.gen.agentmesh.v1.UnregisterPushRequest
 import dev.agentmesh.gen.agentmesh.v1.ApproveAgentRequest
+import dev.agentmesh.gen.agentmesh.v1.ApproveAgentResponse
 import dev.agentmesh.gen.agentmesh.term.v1.TermFrame
 import dev.agentmesh.gen.agentmesh.v1.Cursor
 import dev.agentmesh.gen.agentmesh.v1.CloseShellRequest
@@ -265,7 +266,7 @@ interface MeshApi {
      * named, or keeps its planning model with [keepModel]; another [kind] hands the plan to a successor there. Returns the
      * stored answer.
      */
-    suspend fun approveAgent(agent: String, tier: String = "", kind: String = "", model: String = "", effort: String = "", keepModel: Boolean = false): Message
+    suspend fun approveAgent(agent: String, tier: String = "", kind: String = "", model: String = "", effort: String = "", keepModel: Boolean = false): ApproveAgentResponse
 
     /**
      * A one-time ticket for an agent's terminal stream: the path to open on the host. With [input] it asks for the input right
@@ -717,8 +718,8 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     override suspend fun sendMessage(to: String, type: MessageType, body: String, plan: Boolean, tier: String): SendMessageResponse =
         service.sendMessage(SendMessageRequest.newBuilder().setMeta(newMeta()).setTo(to).setType(type).setBody(body).setPlan(plan).setTier(tier).build()).ok()
 
-    override suspend fun approveAgent(agent: String, tier: String, kind: String, model: String, effort: String, keepModel: Boolean): Message =
-        service.approveAgent(ApproveAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).setTier(tier).setKind(kind).setModel(model).setEffort(effort).setKeepModel(keepModel).build()).ok().message
+    override suspend fun approveAgent(agent: String, tier: String, kind: String, model: String, effort: String, keepModel: Boolean): ApproveAgentResponse =
+        service.approveAgent(ApproveAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).setTier(tier).setKind(kind).setModel(model).setEffort(effort).setKeepModel(keepModel).build()).ok()
 
     override suspend fun openTerminal(agent: String, input: Boolean): String =
         service.openTerminal(OpenTerminalRequest.newBuilder().setAgent(agent).setInput(input).build()).ok().path

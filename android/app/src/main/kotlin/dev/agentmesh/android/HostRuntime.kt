@@ -657,7 +657,13 @@ class HostRuntime(
      */
     suspend fun approve(agentId: String, askId: String? = null, tier: String = "", kind: String = "", model: String = "", effort: String = "", keepModel: Boolean = false): Message {
         unansweredAsk(agentId, askId)
-        val m = live().approveAgent(agentId, tier, kind, model, effort, keepModel)
+        val done = live().approveAgent(agentId, tier, kind, model, effort, keepModel)
+        // No event says who a plan was handed to: only this answer does, before the next listing of the agents.
+        if (done.hasExecutor()) _state.update { s ->
+            val planner = s.agents[agentId]?.toBuilder()?.setExecutorId(done.executor.id)?.build()
+            s.copy(agents = mapOf(done.executor.id to done.executor) + s.agents + listOfNotNull(planner).associateBy { it.id })
+        }
+        val m = done.message
         // A hand-over to another CLI answers with no message: what it told the planner arrives as an event.
         return if (m.id.isEmpty()) m else stored(m)
     }

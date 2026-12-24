@@ -118,7 +118,7 @@ private fun rowOf(a: OverviewAgent, repo: String, said: String?): PipelineRow {
     if (pr?.state == "merged") return row(true, CHANGE_STEPS, CHANGE_STEPS.size, Tone.Merged, "Merged", "#${pr.number} merged", 5)
     // No pull request: a worker that reported has done its job (the short road); an idle one waits for a task.
     if (pr == null && (stage == Stage.Done || stage == null)) {
-        if (stage == Stage.Done || a.report.isNotEmpty()) return row(false, WORK_STEPS, WORK_STEPS.size, Tone.Done, "Done", line(a.report, a.stageDetail, a.about), Stage.Done.rank)
+        if (stage == Stage.Done || a.report.isNotEmpty()) return row(false, WORK_STEPS, WORK_STEPS.size, Tone.Done, said ?: "Done", line(a.report, a.stageDetail, a.about), Stage.Done.rank)
         val word = said ?: if (a.state == AgentState.AGENT_STATE_STARTING) "Starting" else "Idle"
         val doing = if (said != null) line(a.about) else line(a.now, a.about)
         // The word already says it: a line that only repeats it is left out.
@@ -158,7 +158,9 @@ private fun rowOf(a: OverviewAgent, repo: String, said: String?): PipelineRow {
     // At rest, failing checks are a failure for the eye and the order; otherwise the step says it (ready to merge, or at its checks).
     val failing = resting && pr?.checks == "failing"
     val tone = if (failing) Tone.Failed else if (resting) (if (atMerge) Tone.Review else Tone.Checks) else stage!!.tone()
-    return row(true, CHANGE_STEPS, at, tone, word, doing, if (failing) Stage.Failed.rank else if (resting) 1 else stage!!.rank)
+    // The word is the agent's row's; what is to be said of a pull request at rest goes to the line below.
+    if (said != null && resting && word.isNotEmpty() && word != said) doing = listOf(word, doing).filter { it.isNotEmpty() }.joinToString(", ")
+    return row(true, CHANGE_STEPS, at, tone, said ?: word, doing, if (failing) Stage.Failed.rank else if (resting) 1 else stage!!.rank)
 }
 
 /** The pipeline of a run from its overview; [repo] is the run's project, which short names drop from a worker's name. [said]: the word an agent's row has for it, so one state reads as one word everywhere. */

@@ -97,6 +97,7 @@ fun agentWords(a: Agent, wait: AgentWait?, asks: Boolean): String = when {
     a.state == AgentState.AGENT_STATE_LIMITED -> "At a limit"
     a.state == AgentState.AGENT_STATE_ERROR -> "Failed"
     a.state == AgentState.AGENT_STATE_UNKNOWN -> "Quiet for a while"
+    ended(a) && a.executorId.isNotEmpty() -> "Planned"
     a.state == AgentState.AGENT_STATE_RETIRED -> "Retired"
     a.state == AgentState.AGENT_STATE_NEEDS_INPUT -> "Waiting for its lead"
     // Idle: the few words of the desktop's `doing`; its chat's head has the whole sentence.
