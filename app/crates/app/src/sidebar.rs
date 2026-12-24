@@ -249,7 +249,7 @@ impl Shell {
 
     /// Whether the project has runs that are over, as far as is known.
     fn has_earlier(&self, entry: &Entry<'_>) -> bool {
-        !entry.earlier.is_empty() || self.state().closed.iter().flat_map(|c| c.iter()).any(|c| entry.is_home(c.repo()))
+        !entry.earlier.is_empty() || self.state().closed.iter().flat_map(|c| c.iter()).any(|c| entry.is_home(c.repo()) && !self.state().runs.contains_key(&c.run.id))
     }
 
     /// The sliders button, with what a new lead of the project starts with behind it.

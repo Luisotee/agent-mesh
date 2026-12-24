@@ -42,6 +42,8 @@ const AGENTS_EVERY: Duration = Duration::from_secs(30);
 const PULL_REQUESTS_EVERY: Duration = Duration::from_secs(60);
 /// A background job ends and a deadline passes with no event.
 const WAITS_EVERY: Duration = Duration::from_secs(15);
+/// A host keeps every run it had. This many of the closed ones are read until all are asked for.
+const CLOSED_AT_FIRST: usize = 30;
 /// How many closed runs are asked for their agents at once.
 const CLOSED_AT_ONCE: usize = 8;
 const USAGE_EVERY: Duration = Duration::from_secs(60);
@@ -148,7 +150,7 @@ impl Host {
             settings_readings: 0,
             late_settings: Vec::new(),
             messages: BTreeMap::new(),
-            closing: false,
+            closed_all: false,
             relay: None,
         };
         let runtime = &api.runtime;
@@ -218,7 +220,8 @@ impl Host {
         });
     }
 
-    /// Lists the runs that are over, with their agents, into [`HostState::closed`]: those read before are not read again.
+    /// Lists the runs that are over, with their agents, into [`HostState::closed`], where the newest
+    /// few always are. Those held are not read again, since a closed run does not change.
     pub fn load_closed(&self) {
         self.run(Keeper::read_closed);
     }
@@ -228,11 +231,7 @@ impl Host {
         self.run(move |k| {
             let Some(closed) = k.state.closed.clone() else { return };
             for c in closed.iter().filter(|c| runs.contains(&c.run.id)) {
-                if k.state.runs.contains_key(&c.run.id) {
-                    continue;
-                }
-                k.state.put_run(Some(&c.run));
-                k.state.merge_agents(c.agents.clone());
+                k.state.show_closed(c);
             }
         });
     }
@@ -482,8 +481,8 @@ struct Keeper {
     /// The setting changes that came while the list was on its way: applied on top of it, not lost to it.
     late_settings: Vec<Frame>,
     messages: BTreeMap<String, RunReading>,
-    /// The closed runs are being read.
-    closing: bool,
+    /// Every closed run was asked for, not the newest alone.
+    closed_all: bool,
     /// The relay address the host last named.
     relay: Option<(String, String)>,
 }
@@ -601,10 +600,6 @@ impl Keeper {
                     self.read_history(cursor);
                 }
                 self.synced();
-                // With nothing open, the closed ones are all there is to show.
-                if s.runs.iter().all(|r| r.setup) {
-                    self.read_closed();
-                }
                 self.read(Reading::Shells);
                 self.read_accounts();
                 self.read_profiles();
@@ -752,6 +747,7 @@ impl Keeper {
             if let Ok(r) = r {
                 k.state.setup_runs = r.runs.iter().filter(|r| r.setup).map(|r| r.id.clone()).collect();
                 k.took_runs(&r.runs);
+                k.took_closed(r.runs);
             }
             // No run has this id, so only what concerns no run comes, settings among it: the whole log is cheap to ask for.
             k.read_log(&snapshot, "-", 0, HostState::add_changes);
@@ -762,7 +758,8 @@ impl Keeper {
     fn took_runs(&mut self, listed: &[Run]) {
         self.state.keep_runs(&listed.iter().map(|r| r.id.as_str()).collect());
         for run in listed.iter().filter(|r| r.status() == RunStatus::Closed) {
-            if !self.state.runs.contains_key(&run.id) {
+            // One that is as it was held has the agents that are held.
+            if self.state.runs.get(&run.id).is_none_or(|had| **had == *run) {
                 continue;
             }
             self.state.put_run(Some(run));
@@ -776,40 +773,49 @@ impl Keeper {
     }
 
     fn read_closed(&mut self) {
-        if !self.state.synced || std::mem::replace(&mut self.closing, true) {
+        // A reading under way goes on to the rest then.
+        self.closed_all = true;
+        if !self.state.synced || std::mem::replace(&mut self.state.closed_reading, true) {
             return;
         }
         let runs = self.api.list_runs(ListRunsRequest { all: true });
         self.then(runs, |k, r| {
-            let mut runs: Vec<Run> = match r {
-                Ok(r) => r.runs.into_iter().filter(|r| r.status() == RunStatus::Closed && !r.setup).collect(),
-                Err(e) => {
-                    k.closing = false;
-                    k.state.note(format!("couldn't read the runs that are over: {e}"));
-                    return;
-                }
-            };
-            runs.sort_by_key(|r| std::cmp::Reverse(millis(r.created_at)));
-            let had = k.state.closed.clone().unwrap_or_default();
-            // A run that was resumed and closed again since has other agents.
-            let kept: Vec<Closed> = runs.iter().filter_map(|r| had.iter().find(|c| *c.run == *r).cloned()).collect();
-            let new = runs.into_iter().filter(|r| !kept.iter().any(|c| c.run.id == r.id)).collect();
-            k.read_closed_agents(new, kept);
+            k.state.closed_reading = false;
+            match r {
+                Ok(r) => k.took_closed(r.runs),
+                Err(e) => k.state.note(format!("couldn't read the runs that are over: {e}")),
+            }
         });
+    }
+
+    /// Reads the agents of the closed runs of a listing that are not held as they are there.
+    fn took_closed(&mut self, listed: Vec<Run>) {
+        if std::mem::replace(&mut self.state.closed_reading, true) {
+            return;
+        }
+        let mut runs: Vec<Run> = listed.into_iter().filter(|r| r.status() == RunStatus::Closed && !r.setup).collect();
+        runs.sort_by_key(|r| std::cmp::Reverse(millis(r.created_at)));
+        let had = self.state.closed.clone().unwrap_or_default();
+        // A run that was resumed and closed again since has other agents.
+        let kept: Vec<Closed> = runs.iter().filter_map(|r| had.iter().find(|c| *c.run == *r).cloned()).collect();
+        let new = runs.into_iter().filter(|r| !kept.iter().any(|c| c.run.id == r.id)).collect();
+        self.read_closed_agents(new, kept);
     }
 
     /// The host lists agents a run at a time. A few are asked for at once, and what is there shows as it comes.
     fn read_closed_agents(&mut self, mut left: Vec<Run>, mut read: Vec<Closed>) {
         read.sort_by_key(|c| std::cmp::Reverse(millis(c.run.created_at)));
         self.state.closed = Some(Arc::new(read.clone()));
-        if left.is_empty() {
-            self.closing = false;
+        self.state.show_told();
+        let enough = |next: &Run| !self.closed_all && read.iter().filter(|c| millis(c.run.created_at) >= millis(next.created_at)).count() >= CLOSED_AT_FIRST;
+        if left.first().is_none_or(enough) {
+            self.state.closed_reading = false;
             return;
         }
         let rest = left.split_off(left.len().min(CLOSED_AT_ONCE));
         let asked = left.into_iter().map(|run| {
             let agents = self.api.list_agents(ListAgentsRequest { run_id: run.id.clone() });
-            async move { agents.await.map(|r| Closed { run: Arc::new(run), agents: r.agents }) }
+            async move { agents.await.map(|r| Closed { run: Arc::new(run), agents: Arc::new(r.agents) }) }
         });
         let asked = futures_util::future::join_all(asked.collect::<Vec<_>>());
         self.then(async move { Ok(asked.await) }, move |k, r| {

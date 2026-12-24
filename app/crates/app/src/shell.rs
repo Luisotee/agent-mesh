@@ -694,10 +694,6 @@ impl Shell {
         };
         let host = entry.host.to_owned();
         let run = self.ranked(entry, &entry.leads).first().map(|l| l.run.id.clone());
-        // With nobody at work it shows whether there are runs that are over.
-        if let Some(slot) = self.hosts.iter().find(|s| s.host.id() == host).filter(|_| run.is_none()) {
-            slot.host.load_closed();
-        }
         self.whereto.pick = None;
         self.whereto.bare = false;
         self.nav = Nav { host: Some(host), page: if run.is_some() { Page::Chat } else { Page::NewLead }, project: Some(key.to_owned()), run, ..Nav::default() };

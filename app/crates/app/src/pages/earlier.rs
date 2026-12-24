@@ -127,7 +127,7 @@ impl Render for View {
         let (runs, more) = self.runs(cx);
         if runs.is_empty() {
             // The host is still being asked, or what it said is on its way in.
-            if more > 0 || self.ctx.state().closed.is_none() {
+            if more > 0 || self.ctx.state().closed.is_none() || self.ctx.state().closed_reading {
                 return page(Screen::Earlier, [], kit::column([kit::skeleton(3, cx)]), cx);
             }
             return page(Screen::Earlier, [], empty(IconName::Clock, "No earlier run here", cx), cx);

@@ -108,7 +108,7 @@ pub struct Activity {
 #[derive(Clone, Debug)]
 pub struct Closed {
     pub run: Arc<Run>,
-    pub agents: Vec<Agent>,
+    pub agents: Arc<Vec<Agent>>,
 }
 
 impl Closed {
@@ -132,9 +132,11 @@ pub struct HostState {
     pub synced: bool,
     pub runs: Map<Run>,
     pub agents: Map<Agent>,
-    /// The runs that are over, newest first, once asked for ([`crate::Host::load_closed`]). Kept beside the live ones, so
+    /// The runs that are over, newest first: the newest few, or all once asked for ([`crate::Host::load_closed`]). Kept beside the live ones, so
     /// that they cost the lists nothing; [`crate::Host::show_closed`] brings some in.
     pub closed: Option<Arc<Vec<Closed>>>,
+    /// More of them are on their way.
+    pub closed_reading: bool,
     /// The messages seen, by run id.
     pub messages: Map<RunMessages>,
     /// The last messages the host's events told of as sent, oldest first, and how many there were in all.
@@ -535,6 +537,23 @@ impl HostState {
         all.dedup_by_key(|a| a.seq);
         for a in all {
             self.push_activity(a);
+        }
+        self.show_told();
+    }
+
+    /// Brings in the closed runs that news not read yet is about, so that it can say their agents' titles and open them.
+    pub(crate) fn show_told(&mut self) {
+        let (Some(closed), Some(read)) = (self.closed.clone(), self.activity_read) else { return };
+        let told: BTreeSet<String> = self.activity.iter().filter(|a| a.seq > read && !self.agents.contains_key(&a.notice.agent_id)).map(|a| a.notice.agent_id.clone()).collect();
+        for c in closed.iter().filter(|c| c.agents.iter().any(|a| told.contains(&a.id))) {
+            self.show_closed(c);
+        }
+    }
+
+    pub(crate) fn show_closed(&mut self, c: &Closed) {
+        if !self.runs.contains_key(&c.run.id) {
+            self.put_run(Some(&c.run));
+            self.merge_agents((*c.agents).clone());
         }
     }
 
