@@ -10,7 +10,7 @@ import { leadIcon, rank, roleIcon, statusOf, stepOf, teamWorks, toneStyle } from
 import { Lights, glyphOf } from '../parts/activity'
 import { Disc, NewDot } from '../parts/disc'
 import { IconButton, ModelLine } from '../parts/bits'
-import { href, projectRoute } from '../router'
+import { href, newRoute } from '../router'
 import type { HostLists } from '../use'
 import { doing, lastWord, leadLine, leadTitle } from '../words'
 
@@ -27,7 +27,6 @@ export function ProjectPane({ at, project, projects, open, phone = false }: { at
     const p = at.lists.projects.find((x) => x.leads.includes(l))
     from.set(p, [...(from.get(p) ?? []), l])
   }
-  const own = projectRoute(project) as { host: string; project: string }
   return (
     <section aria-label={project.name} className={cn('flex min-h-0 flex-1 flex-col', phone ? 'px-3 pt-4' : 'px-3 pt-4 pl-3.5')}>
       <header className="flex items-start gap-1 pb-2 pl-3">
@@ -40,7 +39,7 @@ export function ProjectPane({ at, project, projects, open, phone = false }: { at
       </header>
       <div className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain', phone ? '-mx-1 px-1 pb-28' : '-mr-2 pr-2 pb-4')}>
         {!phone && (
-          <a href={href({ at: 'new', ...own })} className="mb-3 flex h-[42px] items-center justify-center gap-2 rounded-[13px] bg-tone text-[15px] font-bold text-ink transition-[filter,scale] duration-150 hover:brightness-105 active:scale-[0.98]">
+          <a href={href(newRoute(project))} className="mb-3 flex h-[42px] items-center justify-center gap-2 rounded-[13px] bg-tone text-[15px] font-bold text-ink transition-[filter,scale] duration-150 hover:brightness-105 active:scale-[0.98]">
             <Plus aria-hidden className="size-[18px]" strokeWidth={2.6} /> New lead
           </a>
         )}
@@ -75,8 +74,8 @@ function Slim({ label, children, closed = false, max = Infinity }: { label: stri
   const [shown, setShown] = useState(closed ? 0 : max)
   return (
     <div className="mt-3">
-      <button type="button" aria-expanded={shown > 0} disabled={!closed} onClick={() => setShown(shown > 0 ? 0 : max)} className="flex h-9 w-full items-center gap-2 rounded-lg px-3 text-left text-sm text-muted-foreground enabled:cursor-pointer enabled:hover:text-foreground coarse:h-11">
-        {closed && <ChevronRight aria-hidden className={cn('size-4 transition-transform duration-150 motion-reduce:transition-none', shown > 0 && 'rotate-90')} />}
+      <button type="button" aria-expanded={shown > 0} onClick={() => setShown(shown > 0 ? 0 : max)} className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg px-3 text-left text-sm text-muted-foreground hover:text-foreground coarse:h-11">
+        <ChevronRight aria-hidden className={cn('size-4 transition-transform duration-150 motion-reduce:transition-none', shown > 0 && 'rotate-90')} />
         {label}
       </button>
       <ul className="flex flex-col gap-1">{children.slice(0, shown)}</ul>

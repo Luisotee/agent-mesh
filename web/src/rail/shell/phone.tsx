@@ -3,7 +3,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { MANY } from '../groups'
 import { isAlive, leadAgents, type Lead, type Project } from '../lists'
-import { leadIcon, projectIcon, statusOf, teamWorks, toneStyle } from '../look'
+import { leadAt, leadIcon, projectIcon, statusOf, teamWorks, toneStyle } from '../look'
 import { LeadBadges } from '../parts/activity'
 import { Count, Disc, GroupTile, NewDot, Tile, Working } from '../parts/disc'
 import { useStarting } from '../new/starts'
@@ -113,11 +113,14 @@ function Row({ at, project, lead, projects }: { at: HostLists; project?: Project
   const who = asker && asker !== a ? (at.lists.views[asker.id]?.name ?? asker.name) : 'Lead'
   const line = asker && asker !== a ? question || 'Needs you' : question || leadLine(s, at.lists, lead)
   const { working, waiting } = atWork(at, lead)
+  // In a list every lead says where it is; one at work has no badge of its own anywhere else.
+  const status = statusOf(a, view, true)
+  const badge = need ? undefined : (status.badge ?? (leadAt(lead, at.lists) === 'working' ? 'working' : undefined))
   const agents = waiting > 0 ? `${waiting} ${waiting === 1 ? 'agent' : 'agents'} waiting` : working > 0 ? `${working} ${working === 1 ? 'agent' : 'agents'} at work` : ''
   return (
     <li style={toneStyle(project, projects)}>
       <a href={href({ at: 'agent', host: lead.hostId, agent: a.id })} className="flex items-center gap-4 px-4 py-2.5 active:bg-soft">
-        <Disc icon={leadIcon(lead, project)} size={56} lead lit={teamWorks(lead, at.lists)} status={{ ...statusOf(a, view, true), badge: need ? undefined : statusOf(a, view, true).badge }} />
+        <Disc icon={leadIcon(lead, project)} size={56} lead lit={teamWorks(lead, at.lists)} status={{ ...status, badge }} />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-2">
             <span className={cn('min-w-0 flex-1 truncate text-[16px]', lead.unread ? 'font-extrabold' : 'font-bold')}>{leadTitle(lead, at.lists)}</span>

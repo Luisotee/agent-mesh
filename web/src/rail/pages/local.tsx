@@ -37,7 +37,7 @@ export function LocalModels({ host }: { host: HostRuntime }) {
   const free = projects.filter((p) => !order.some((at) => is(p, at) || (p.group && p.name === at)))
   return (
     <>
-      <Section name="Engines">
+      <Section name="Local models">
         <Group>
           {engines.length === 0 && <Nothing>No engine found on this computer</Nothing>}
           {engines.map((e) => (

@@ -95,7 +95,11 @@ function afterBuild(pr: PullRequest): { at: number; word?: string } {
   return { at: MERGE, word: pr.held ? 'Held by you' : 'Ready to merge' }
 }
 
-function rowOf(a: OverviewAgent, repo: string): PipelineRow {
+/** Words that say more of an agent than the step of the road it is at. */
+const withoutRoad = (said?: string) => said === 'Stopped' || said === 'Quiet'
+
+/** `said`: what the agent's own row says it does; the task says the same where it has no stage to add (`app/`'s `pipeline.rs`). */
+function rowOf(a: OverviewAgent, repo: string, said?: string): PipelineRow {
   const stage = STAGES[a.stage]
   const pr = prOf(a, stage)
   const title = shortName({ name: a.name, repo, title: a.title })
@@ -110,8 +114,8 @@ function rowOf(a: OverviewAgent, repo: string): PipelineRow {
     if (stage === 'done' || a.report) {
       return { ...base, kind: 'work', steps: NO_STEPS, at: 0, tone: 'done', word: 'Done', doing: line(a.report, a.stageDetail, a.about), rank: STAGE_RANK.done }
     }
-    const word = a.state === AgentState.STARTING ? 'Starting' : 'Idle'
-    const doing = line(a.now, a.about)
+    const word = said ?? (a.state === AgentState.STARTING ? 'Starting' : 'Idle')
+    const doing = line(withoutRoad(said) ? '' : a.now, a.about)
     // The word already says it: a line that only repeats it is left out.
     return { ...base, kind: 'work', steps: NO_STEPS, at: 0, tone: 'rest', word, doing: doing.toLowerCase() === word.toLowerCase() ? '' : doing, rank: STAGE_RANK.none }
   }
@@ -159,17 +163,18 @@ function rowOf(a: OverviewAgent, repo: string): PipelineRow {
   // At rest, failing checks are a failure for the eye and the order; otherwise the step says it (ready to merge, or at its checks).
   const failing = resting && pr?.checks === 'failing'
   const tone: RowTone = failing ? 'failed' : resting ? (atMerge ? 'review' : 'checks') : stage
+  if (said && withoutRoad(said) && !base.needs && stage !== 'failed') word = said
   return { ...base, kind: 'change', steps: CHANGE_STEPS, at, tone, word, doing, rank: failing ? STAGE_RANK.failed : resting ? 1 : rank }
 }
 
 /** The pipeline of a run from its overview; `repo` is the run's project, which short names drop from a worker's name. */
-export function pipelineOf(o: RunOverview, repo: string): Pipeline {
+export function pipelineOf(o: RunOverview, repo: string, said?: (agentId: string) => string | undefined): Pipeline {
   const seen = new Set<string>()
   const rows: PipelineRow[] = []
   for (const a of [...o.trouble, ...o.working, ...o.idle]) {
     if (a.role !== AgentRole.WORKER || seen.has(a.agentId)) continue
     seen.add(a.agentId)
-    rows.push(rowOf(a, repo))
+    rows.push(rowOf(a, repo, said?.(a.agentId)))
   }
   const byId = new Map(rows.map((r) => [r.agentId, r]))
   const recent: MergedRow[] = []

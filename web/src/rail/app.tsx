@@ -32,7 +32,7 @@ import { Palette, operatorRoute } from './shell/palette'
 import { toneStyle } from './look'
 import { ArrowLeft } from 'lucide-react'
 import { Action, Empty, IconButton } from './parts/bits'
-import { cameFrom, go, href, projectRoute, routeNow, startedByClick, up, useRoute, type Route } from './router'
+import { cameFrom, go, href, newRoute, projectRoute, routeNow, startedByClick, up, useRoute, type Route } from './router'
 import { AllProjects } from './shell/all'
 import { LeadsList, NewLeadButton, PhoneTabs } from './shell/phone'
 import { HostedSignIn, ServedSignIn } from './sign-in'
@@ -242,13 +242,12 @@ function Phone({ all, route, place, open, projects, style }: Parts) {
       <main className={cn('relative flex min-h-0 flex-1 flex-col rounded-t-[26px] bg-(--under)', route.at === 'home' && 'rounded-tl-none')}>
         <Notes all={all} at={place.at ?? all[0]} />
         {route.at === 'home' ? <LeadsList all={all} /> : project && place.at ? <ProjectPane phone at={place.at} project={project} projects={projects} /> : route.at === 'all' ? <AllProjects all={all} /> : <Gone route={route} at={place.at} />}
-        {(route.at === 'home' || project) && <NewLeadButton route={project ? { at: 'new', ...strip(projectRoute(project)) } : { at: 'new' }} />}
+        {(route.at === 'home' || project) && <NewLeadButton route={newRoute(project)} />}
       </main>
     </div>
   )
 }
 
-const strip = (r: Route) => (r.at === 'project' ? { host: r.host, project: r.project } : {})
 const toggleTerminal = (r: Extract<Route, { at: 'agent' }>) => (r.view === 'terminal' ? up({ ...r, view: undefined }) : go({ ...r, view: 'terminal' }))
 /** Back to the list the chat was opened from: the leads or its project. */
 const back = (home: Route) => {
@@ -386,7 +385,7 @@ function Gone({ route, at }: { route: Route; at?: HostLists }) {
     if (!known.some((h) => h.info.id === route.host)) return <Empty title="Not signed in to this computer">This address belongs to a computer this browser does not know.</Empty>
     if (at?.loading) return <div role="status" aria-label="Loading" className="flex flex-col gap-4 p-7"><Skeleton className="h-12 rounded-2xl" /><Skeleton className="h-24 rounded-2xl" /></div>
     if (at && !at.up) return <Empty title={`${at.host.info.name} can’t be reached`} action={<Action onClick={retry}>Try again</Action>} />
-    if (route.at === 'project' && at?.lists.projects.some((p) => (projectRoute(p) as { project: string }).project === route.project)) return <PickOne />
+    if (route.at === 'project' && at?.lists.projects.some((p) => projectRoute(p).project === route.project)) return <PickOne />
     return <Empty title={route.at === 'agent' ? 'This agent is gone' : 'This project is gone'} action={<Action onClick={() => go({ at: 'all' })}>All projects</Action>}>It was deleted, or its lead was.</Empty>
   }
   return <PickOne />
@@ -394,6 +393,6 @@ function Gone({ route, at }: { route: Route; at?: HostLists }) {
 /** Where a project opens: at the lead that comes first in its list, else at a new one. */
 function firstOf(at: HostLists, p: Project): Route {
   const [lead] = ranked(at, p).filter((l) => l.agent)
-  return lead?.agent ? { at: 'agent', host: p.hostId, agent: lead.agent.id } : { at: 'new', ...strip(projectRoute(p)) }
+  return lead?.agent ? { at: 'agent', host: p.hostId, agent: lead.agent.id } : newRoute(p)
 }
 const PickOne = () => <Empty title="Pick a lead" />

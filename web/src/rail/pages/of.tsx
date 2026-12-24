@@ -17,7 +17,7 @@ export function ProjectPage({ id, sub, actions, children }: { id: string; sub?: 
     <Page id={id} note={project?.name} actions={of && actions?.(of)}>
       {of ? children(of)
         : at?.loading ?? lists.some((h) => h.loading) ? <Column><RowsSkeleton /></Column>
-        : <Blank icon={Folder} action={<Btn onClick={() => go({ at: 'home' })}>See the projects</Btn>}>This project isn’t there any more, or its computer was removed</Blank>}
+        : <Blank icon={Folder} action={<Btn onClick={() => go({ at: 'all' })}>See the projects</Btn>}>This project isn’t there any more, or its computer was removed</Blank>}
     </Page>
   )
 }

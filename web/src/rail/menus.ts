@@ -9,7 +9,7 @@ import { rowMenu } from './entries'
 import { fold, setLook, shelf, splitUp, takeOut, tell, useFolded } from './groups'
 import { pinsOf, SHOWN, type Lead, type Project } from './lists'
 import { isQuiet } from './look'
-import { go, projectRoute } from './router'
+import { go, newRoute } from './router'
 import type { HostLists } from './use'
 
 const NONE: string[] = []
@@ -27,8 +27,7 @@ export function useProjectMenu(at: HostLists, p: Project): { entries: MenuEntry[
   const off = hidden.includes(key)
   // A super project is kept in sight through its repos.
   const repos = p.repo ? [p.repo] : p.parts.map((x) => x.repo)
-  const place = projectRoute(p) as { host: string; project: string }
-  const start = () => go({ at: 'new', host: place.host, project: place.project })
+  const start = () => go(newRoute(p))
   const together = p.group || p.repo ? () => shelf.setState({ picking: { hostId: p.hostId, project: p } }) : undefined
   // The rail types a super project's name in place; without a rail, and for a project, a dialog asks.
   const rename = () =>

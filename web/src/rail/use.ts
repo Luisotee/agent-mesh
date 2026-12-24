@@ -78,7 +78,7 @@ export function usePlace(all: HostLists[], route: Route): Place {
     if (route.at === 'project' || (route.at === 'new' && route.host)) {
       const at = all.find((h) => h.host.info.id === route.host)
       const lead = route.at === 'new' && route.run ? at?.lists.projects.flatMap((p) => p.leads).find((l) => l.run.id === route.run) : undefined
-      const project = at?.lists.projects.find((p) => (lead ? p.leads.includes(lead) : (projectRoute(p) as { project: string }).project === route.project))
+      const project = at?.lists.projects.find((p) => (lead ? p.leads.includes(lead) : projectRoute(p).project === route.project))
       return { at, project, lead }
     }
     return {}

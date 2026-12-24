@@ -28,7 +28,9 @@ export function href(r: Route): string {
 }
 
 /** A project's address by its key (`host:repo` or `host:group:name`). */
-export const projectRoute = (p: { key: string; hostId: string }): Route => ({ at: 'project', host: p.hostId, project: p.key.slice(p.hostId.length + 1) })
+export const projectRoute = (p: { key: string; hostId: string }): Extract<Route, { at: 'project' }> => ({ at: 'project', host: p.hostId, project: p.key.slice(p.hostId.length + 1) })
+/** "New lead", of a project when one is given. Built here: a project's address spread over `at: 'new'` wins over it. */
+export const newRoute = (p?: { key: string; hostId: string }): Route => (p ? { ...projectRoute(p), at: 'new' } : { at: 'new' })
 
 export function parse(hash: string): Route {
   let part: string[]

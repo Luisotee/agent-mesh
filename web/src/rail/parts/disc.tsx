@@ -1,4 +1,4 @@
-import { Check, Clock, Moon, Pause, Square, X, type LucideIcon } from 'lucide-react'
+import { Check, Clock, Cog, Moon, Pause, Square, X, type LucideIcon } from 'lucide-react'
 import type { AgentStep } from '@/gen/agentmesh/v1/types_pb'
 import { cn } from '@/lib/utils'
 import type { Project } from '../lists'
@@ -7,6 +7,7 @@ import { Glyph, StepRing, useActs } from './activity'
 
 const BADGE: Record<Badge, { icon?: LucideIcon; className: string }> = {
   need: { className: 'bg-state-needs text-onneed' },
+  working: { icon: Cog, className: 'bg-tone text-ink' },
   done: { icon: Check, className: 'bg-state-done text-ondone' },
   pause: { icon: Pause, className: 'bg-state-idle text-background' },
   failed: { icon: X, className: 'bg-state-idle text-background' },

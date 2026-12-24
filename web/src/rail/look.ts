@@ -99,8 +99,8 @@ export function roleIcon(a: Agent): LucideIcon {
   }
 }
 
-export type Badge = 'need' | 'done' | 'pause' | 'failed' | 'stopped' | 'later' | 'idle'
-export const BADGE_WORD: Record<Badge, string> = { need: 'Needs you', done: 'Finished', pause: 'At a limit', failed: 'Failed', stopped: 'Stopped', later: 'Waiting', idle: 'Idle' }
+export type Badge = 'need' | 'working' | 'done' | 'pause' | 'failed' | 'stopped' | 'later' | 'idle'
+export const BADGE_WORD: Record<Badge, string> = { need: 'Needs you', working: 'Working', done: 'Finished', pause: 'At a limit', failed: 'Failed', stopped: 'Stopped', later: 'Waiting', idle: 'Idle' }
 
 export interface Status {
   badge?: Badge
