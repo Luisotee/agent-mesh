@@ -275,6 +275,7 @@ class ShotsTest {
         ), more = listOf("Gift cards", "Night prices", "Depot map", "Backups").mapIndexed { i, t -> run("r${i + 5}", t, at = now - 7_000_000 - i) })
     }
     @Test fun acts() = shots("acts", busy(), listOf("rail", "latte")) { tap("tab-shop-api") }
+    @Test fun actsFailed() = one("acts-failed", c = busy()) { tap("tab-delivery"); tap("tab-shop-db") }
     @Test fun actsBig() = one("acts-font2", c = busy(), scale = 2f) { tap("tab-shop-api") }
 
     /** A message on its way down, up and between two workers, and an icon in its act. */

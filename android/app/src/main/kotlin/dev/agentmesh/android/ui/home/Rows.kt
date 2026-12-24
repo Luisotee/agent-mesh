@@ -58,6 +58,7 @@ import dev.agentmesh.android.derive.ProjectTab
 import dev.agentmesh.android.derive.agents
 import dev.agentmesh.android.derive.effortLabel
 import dev.agentmesh.android.derive.Act
+import dev.agentmesh.android.derive.ActKind
 import dev.agentmesh.android.derive.actOf
 import dev.agentmesh.android.derive.isWorking
 import dev.agentmesh.android.derive.stepOf
@@ -115,7 +116,7 @@ fun LeadAvatar(l: LeadItem, tone: Tone, modifier: Modifier = Modifier, waits: Ma
     val parts = if (l.across.isEmpty()) emptyList() else l.agents.mapNotNull { projects[projectKey(l.row.hostId, it.agent.repo)]?.colour }.distinct().map { toneOf(it).color }
     AgentAvatar(
         // What it asks is the number beside its title.
-        if (a == null) Act.Done else actOf(a, waits[a.id], asks = false, busy = l.busy > 0), tone, modifier, size = 50.dp, lead = leadIconOf(l.row.run.id), parts = parts,
+        (if (a == null) Act.Done else actOf(a, waits[a.id], asks = false, busy = l.busy > 0)).let { if (it == Act.Need && l.asks > 0) Act.Team else it }, tone, modifier, size = 50.dp, lead = leadIconOf(l.row.run.id), parts = parts,
     )
 }
 
@@ -248,7 +249,8 @@ fun AgentTreeRow(hostId: String, item: AgentItem, tone: Tone, last: Boolean, can
                     // Large text puts the model on a line of its own.
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                         if (project != null) Text(project.name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = own.color, maxLines = 1)
-                        Text(item.words, style = MaterialTheme.typography.bodySmall, color = if (item.asks) r.needText else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val works = item.act.kind == ActKind.Work
+                        Text(item.words, style = MaterialTheme.typography.bodySmall, fontWeight = if (works || item.asks) FontWeight.SemiBold else null, color = if (item.asks) r.needText else if (works) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         ModelMark(agent)
                     }
                 },
