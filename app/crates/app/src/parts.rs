@@ -23,7 +23,7 @@ use crate::theme::{self, Rail};
 /// The most pictures a second of motion that goes on: 60 to the eye, in even steps. A picture goes to the screen only on
 /// its own ticks, so this is a ceiling a little over 60: a 60, 75 or 90 Hz screen shows each tick, 120 every second one
 /// (60), 144 every second (72), 165 and 240 every second and third (82, 80). `AGENT_MESH_APP_FPS` sets another, to compare.
-static FPS: LazyLock<f32> = LazyLock::new(|| std::env::var("AGENT_MESH_APP_FPS").ok().and_then(|v| v.parse().ok()).filter(|fps: &f32| *fps >= 1.).unwrap_or(90.));
+pub(crate) static FPS: LazyLock<f32> = LazyLock::new(|| std::env::var("AGENT_MESH_APP_FPS").ok().and_then(|v| v.parse().ok()).filter(|fps: &f32| *fps >= 1.).unwrap_or(90.));
 
 fn paced(motion: TimedTransformation) -> TimedTransformation {
     motion.with_max_fps(*FPS)

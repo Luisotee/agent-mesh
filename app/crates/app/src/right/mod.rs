@@ -22,7 +22,7 @@ use crate::shell::{Page, Shell};
 use crate::theme::{Rail, Tone};
 
 /// What the strip opens.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Panel {
     Overview,
     Agents,
@@ -74,10 +74,13 @@ const CHAT: f32 = 560.;
 const NARROWEST_CHAT: f32 = 360.;
 const NARROWEST_PANEL: f32 = 340.;
 
-/// The open panel: what it shows and what reads it.
+/// What a panel is of: the host, the run and which one.
+pub(crate) type Of = (String, String, Panel);
+
+/// The open panel: what it shows and what reads it. A closed one is kept, without what reads it, so that it shows its
+/// last reading at once when it is opened again.
 pub struct Side {
-    /// The host, the run and the panel it was made for.
-    of: (String, String, Panel),
+    of: Of,
     /// The agent the chat showed: Changes and Terminal start on it.
     chat: Option<String>,
     page: Arc<RunPage>,
@@ -151,44 +154,51 @@ impl Shell {
     pub(crate) fn sync_side(&mut self, cx: &mut Context<Self>) {
         let wanted = self.panel.filter(|_| self.has_strip()).and_then(|p| Some((self.slot()?.host.id().to_owned(), self.open_lead()?.run.id.clone(), p)));
         let chat = self.chat_agent().map(|a| a.id.clone());
-        let Some(of) = wanted else {
-            self.side = None;
-            return;
-        };
-        match &mut self.side {
-            Some(side) if side.of == of => {
-                if side.chat != chat {
-                    (side.chat, side.picked, side.file) = (chat, None, None);
-                    if side.panel() == Panel::Changes {
-                        self.read_diff(cx).detach();
-                    }
-                    cx.notify();
+        if let Some(side) = &mut self.side
+            && wanted.as_ref() == Some(&side.of)
+        {
+            if side.chat != chat {
+                (side.chat, side.picked, side.file) = (chat, None, None);
+                if side.panel() == Panel::Changes {
+                    self.read_diff(cx).detach();
                 }
-            }
-            _ => {
-                let read = match of.2 {
-                    Panel::Overview => self.read_overview(&of.1, cx),
-                    Panel::Agents => self.read_cards(cx),
-                    Panel::Changes => self.read_changes(cx),
-                    Panel::Terminal => Task::ready(()),
-                };
-                self.side = Some(Side {
-                    of,
-                    chat,
-                    page: Arc::default(),
-                    open: HashSet::new(),
-                    shown: HashMap::new(),
-                    picked: None,
-                    cards: HashMap::new(),
-                    changes: HashMap::new(),
-                    file: None,
-                    diff: None,
-                    read: None,
-                    _reading: read,
-                });
                 cx.notify();
             }
+            return;
         }
+        if let Some(mut side) = self.side.take() {
+            side._reading = Task::ready(());
+            self.sides.insert(side.of.clone(), side);
+        }
+        let Some(of) = wanted else { return };
+        let mut side = self.sides.remove(&of).unwrap_or_else(|| Side {
+            of: of.clone(),
+            chat: None,
+            page: Arc::default(),
+            open: HashSet::new(),
+            shown: HashMap::new(),
+            picked: None,
+            cards: HashMap::new(),
+            changes: HashMap::new(),
+            file: None,
+            diff: None,
+            read: None,
+            _reading: Task::ready(()),
+        });
+        if side.chat != chat {
+            (side.chat, side.picked, side.file) = (chat, None, None);
+        }
+        self.side = Some(side);
+        let reading = match of.2 {
+            Panel::Overview => self.read_overview(&of.1, cx),
+            Panel::Agents => self.read_cards(cx),
+            Panel::Changes => self.read_changes(cx),
+            Panel::Terminal => Task::ready(()),
+        };
+        if let Some(side) = &mut self.side {
+            side._reading = reading;
+        }
+        cx.notify();
     }
 
     /// The run's agents under its lead, each after the one that started it, finished and ended ones left out.

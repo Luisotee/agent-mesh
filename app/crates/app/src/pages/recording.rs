@@ -226,8 +226,8 @@ impl View {
         let title = cx.new(|cx| InputState::new(window, cx).placeholder("What it is about (optional)"));
         let clock = cx.new(|cx| Clock::new(&ctx.client, 34., cx));
         let problem = ctx.client.machine_audio_problem();
-        let mut this =
-            Self { ctx, recorder: RecorderState::default(), clock, meters, title, machine: true, no_machine: Load::default(), sending: None, unfinished: Load::default(), opened: Load::default() };
+        let (unfinished, opened) = (kit::kept(&ctx, "recordings.unfinished", cx), kit::kept(&ctx, "recordings", cx));
+        let mut this = Self { ctx, recorder: RecorderState::default(), clock, meters, title, machine: true, no_machine: Load::default(), sending: None, unfinished, opened };
         kit::read(&mut this, |v| &mut v.no_machine, problem, cx);
         this
     }

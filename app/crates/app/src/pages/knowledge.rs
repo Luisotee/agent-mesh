@@ -74,7 +74,8 @@ fn owner_name(h: &KnowledgeHost) -> String {
 impl View {
     pub fn new(ctx: Ctx, window: &mut Window, cx: &mut Context<Self>) -> Self {
         kit::keep(&ctx, window, cx, |s| s.store_epoch, |this, _, cx| this.load(cx));
-        Self { ctx, store: Load::default(), open: None }
+        let store = kit::kept(&ctx, "knowledge", cx);
+        Self { ctx, store, open: None }
     }
 
     fn load(&mut self, cx: &mut Context<Self>) {

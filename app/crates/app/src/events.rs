@@ -176,16 +176,9 @@ impl Shell {
         let (run, id) = (agent.run_id.clone(), agent.id.clone());
         let lead = agent.role() == AgentRole::Root;
         let setup = slot.state.lists.setup.as_ref().is_some_and(|l| l.run.id == run);
-        let project = self.entries().iter().find(|e| e.host == target.host && e.leads.iter().any(|l| l.run.id == run)).map(|e| e.key.clone());
-        self.nav = Nav {
-            page: if setup { Page::Operator } else { Page::Chat },
-            host: Some(target.host.clone()),
-            project,
-            run: Some(run),
-            agent: (!lead).then_some(id),
-            terminal: target.terminal,
-            ..Nav::default()
-        };
+        self.nav =
+            Nav { page: if setup { Page::Operator } else { Page::Chat }, host: Some(target.host.clone()), run: Some(run), agent: (!lead).then_some(id), terminal: target.terminal, ..Nav::default() };
+        self.follow_run();
         cx.notify();
     }
 }

@@ -73,7 +73,9 @@ impl View {
     pub fn new(ctx: Ctx, window: &mut Window, cx: &mut Context<Self>) -> Self {
         kit::keep(&ctx, window, cx, |s| s.waiting.clone(), |this, _, cx| this.load(cx));
         kit::every(window, cx, |_| Duration::from_secs(15), |this, _, cx| this.load(cx));
-        Self { ctx, list: Load::default(), waiting: Load::default(), deciding: String::new() }
+        // What waits for an approval is never shown from before.
+        let list = kit::kept(&ctx, "services", cx);
+        Self { ctx, list, waiting: Load::default(), deciding: String::new() }
     }
 
     fn load(&mut self, cx: &mut Context<Self>) {
