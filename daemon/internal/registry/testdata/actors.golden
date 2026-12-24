@@ -346,6 +346,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/CheckConflicts
   /agentmesh.v1.MeshService/CheckDefaultsFeed
   /agentmesh.v1.MeshService/CheckModels
+  /agentmesh.v1.MeshService/CheckPlace
   /agentmesh.v1.MeshService/ClearModelHold
   /agentmesh.v1.MeshService/CloseShell
   /agentmesh.v1.MeshService/Complete
@@ -369,6 +370,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/Disk
   /agentmesh.v1.MeshService/EditPeer
   /agentmesh.v1.MeshService/EnableSchedule
+  /agentmesh.v1.MeshService/EndProjectStart
   /agentmesh.v1.MeshService/FinishConnector
   /agentmesh.v1.MeshService/FinishRecording
   /agentmesh.v1.MeshService/GetAgent
@@ -418,8 +420,10 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/ListModelChoices
   /agentmesh.v1.MeshService/ListPeers
   /agentmesh.v1.MeshService/ListPermissions
+  /agentmesh.v1.MeshService/ListPlaces
   /agentmesh.v1.MeshService/ListPlugins
   /agentmesh.v1.MeshService/ListProfiles
+  /agentmesh.v1.MeshService/ListProjectStarts
   /agentmesh.v1.MeshService/ListProjects
   /agentmesh.v1.MeshService/ListPrompts
   /agentmesh.v1.MeshService/ListPullRequestClasses
@@ -511,6 +515,7 @@ ACTOR_CLASS_DEVICE
   /agentmesh.v1.MeshService/SetTailnet
   /agentmesh.v1.MeshService/ShareRatings
   /agentmesh.v1.MeshService/SpawnAgent
+  /agentmesh.v1.MeshService/StartProject
   /agentmesh.v1.MeshService/StartRecording
   /agentmesh.v1.MeshService/StartRun
   /agentmesh.v1.MeshService/StartSetup
