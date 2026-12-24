@@ -85,6 +85,10 @@ impl Shell {
         let visible = !self.nav.terminal || self.splits();
         if let Some(open) = self.open_chat.as_ref().filter(|c| c.host == host_id && c.agent == agent.id) {
             open.chat.set_visible(visible);
+            if self.rewinds.session != agent.session_id {
+                self.load_rewinds(&agent.id, cx);
+            }
+            self.recheck_go_back(cx);
             return;
         }
         slot.host.load_messages(&agent.run_id, false);
@@ -168,6 +172,7 @@ impl Shell {
         if card.is_some_and(|c| !next.items.iter().any(|i| matches!(&i.kind, ItemKind::User(e) if e.id == c.entry))) {
             self.close_go_back(cx);
         }
+        self.recheck_go_back(cx);
         cx.notify();
     }
 

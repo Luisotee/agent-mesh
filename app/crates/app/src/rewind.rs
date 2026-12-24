@@ -4,6 +4,7 @@
 use std::cell::Cell;
 use std::time::{Duration, Instant};
 
+use agent_mesh_client::Code;
 use agent_mesh_client::chat::ItemKind;
 use agent_mesh_client::proto::{Agent, InterruptAgentRequest, ListRewindsRequest, PreviewRewindRequest, PreviewRewindResponse, Rewind, RewindAgentRequest, RewindFile, RewindWhat, UndoRewindRequest};
 use agent_mesh_client::state::millis;
@@ -36,6 +37,8 @@ pub struct GoBack {
     at: Option<agent_mesh_client::Timestamp>,
     what: RewindWhat,
     /// What the host says of it; none while asked.
+    /// The agent's state and how many messages the preview was asked at.
+    seen: Option<(i32, usize)>,
     preview: Option<Result<PreviewRewindResponse, String>>,
     /// Files also changed outside the agent's turns go back too.
     include: bool,
@@ -56,6 +59,8 @@ pub struct Rewinds {
     agent: String,
     list: Vec<Rewind>,
     putting: bool,
+    /// The conversation the list was read for: another device's rewind shows as a new one.
+    pub session: String,
 }
 
 /// One of the user's messages in the open chat.
@@ -152,6 +157,7 @@ impl Shell {
             entry: String::new(),
             at: None,
             what: RewindWhat::Conversation,
+            seen: None,
             preview: None,
             include: false,
             listed: false,
@@ -167,7 +173,6 @@ impl Shell {
 
     /// Moves the card to another message and asks the host what going back there would change.
     fn go_back_before(&mut self, prompt: &Prompt, cx: &mut Context<Self>) {
-        let Some(api) = self.slot().map(|s| s.host.api().clone()) else { return };
         let Some(card) = &mut self.going_back else { return };
         card.entry.clone_from(&prompt.entry);
         card.at = prompt.at;
@@ -175,7 +180,26 @@ impl Shell {
         card.failed = None;
         // Including what was changed elsewhere is chosen for each point.
         card.include = false;
-        let request = PreviewRewindRequest { agent: card.agent.clone(), entry_id: prompt.entry.clone(), at: prompt.at };
+        card.seen = None;
+        self.ask_go_back(cx);
+    }
+
+    /// Asks again once the agent did more while the card was open: what would go is never older than what is shown.
+    pub(crate) fn recheck_go_back(&mut self, cx: &mut Context<Self>) {
+        let Some(card) = &self.going_back else { return };
+        let Some(state) = self.chat_agent().filter(|a| a.id == card.agent).map(|a| a.state) else { return };
+        if !card.busy && card.seen != Some((state, self.prompts().len())) {
+            self.ask_go_back(cx);
+        }
+    }
+
+    fn ask_go_back(&mut self, cx: &mut Context<Self>) {
+        let Some(api) = self.slot().map(|s| s.host.api().clone()) else { return };
+        let count = self.prompts().len();
+        let state = self.chat_agent().map(|a| a.state);
+        let Some(card) = &mut self.going_back else { return };
+        card.seen = state.map(|state| (state, count));
+        let request = PreviewRewindRequest { agent: card.agent.clone(), entry_id: card.entry.clone(), at: card.at };
         card._ask = cx.spawn(async move |this, cx| {
             // The arrows pass over messages faster than each is worth asking about.
             cx.background_executor().timer(Duration::from_millis(150)).await;
@@ -258,16 +282,18 @@ impl Shell {
             let answer = async {
                 if working {
                     let stop = InterruptAgentRequest { agent: agent.clone(), ..Default::default() };
-                    if !api.interrupt_agent(stop).await.map_err(|e| kit::reason(&e.message))?.stopped {
-                        return Err("Esc is sent, but it hasn\u{2019}t stopped yet: see its terminal.".to_owned());
+                    if !api.interrupt_agent(stop).await.map_err(|e| (true, kit::reason(&e.message)))?.stopped {
+                        return Err((true, "Esc is sent, but it hasn\u{2019}t stopped yet: see its terminal.".to_owned()));
                     }
                 }
-                // The host may hear of a turn's end a moment after it stopped.
+                // The host may hear of a turn's end a moment after it stopped. Only a refusal is asked again: it changed
+                // nothing, where any other failure may have stopped partway.
                 let mut tries = if working { 3 } else { 1 };
                 loop {
                     match api.rewind_agent(request.clone()).await {
                         Ok(answer) => return Ok(answer),
-                        Err(e) if tries == 1 => return Err(kit::reason(&e.message)),
+                        Err(e) if e.code != Code::FailedPrecondition => return Err((false, kit::reason(&e.message))),
+                        Err(e) if tries == 1 => return Err((true, kit::reason(&e.message))),
                         Err(_) => {
                             tries -= 1;
                             cx.background_executor().timer(Duration::from_secs(1)).await;
@@ -276,24 +302,38 @@ impl Shell {
                 }
             }
             .await;
-            let _ = this.update_in(cx, |this, window, cx| match answer {
-                Ok(answer) => {
-                    this.close_go_back(cx);
-                    // The message comes back into the box, to edit and send again.
-                    if !answer.text.is_empty()
-                        && let Some(input) = this.composers.get(&agent).map(|c| c.input.clone())
-                    {
-                        this.fill_box(&agent, &input, &answer.text, window, cx);
+            let _ = this.update_in(cx, |this, window, cx| {
+                // Another chat may be open by now, with a card of its own.
+                let here = this.going_back.as_ref().is_some_and(|c| c.agent == agent);
+                match answer {
+                    Ok(answer) => {
+                        if here {
+                            this.close_go_back(cx);
+                        }
+                        // The message comes back into the box, to edit and send again.
+                        if !answer.text.is_empty()
+                            && let Some(input) = this.composers.get(&agent).map(|c| c.input.clone())
+                        {
+                            this.fill_box(&agent, &input, &answer.text, window, cx);
+                        }
+                        this.after_going_back(&agent, &answer.left, window, cx);
                     }
-                    this.after_going_back(&agent, &answer.left, window, cx);
-                }
-                Err(why) => {
-                    if let Some(card) = &mut this.going_back {
-                        card.busy = false;
-                        card.failed = Some(why);
-                        cx.notify();
-                    } else {
+                    Err((true, why)) if here => {
+                        if let Some(card) = &mut this.going_back {
+                            card.busy = false;
+                            card.failed = Some(why);
+                            cx.notify();
+                        }
+                    }
+                    // Said outside the card: its message may be gone, and "Put it back" is what the chat shows next.
+                    Err((refused, why)) => {
                         window.toast(Toast::failed(why), cx);
+                        if !refused {
+                            if here {
+                                this.close_go_back(cx);
+                            }
+                            this.after_going_back(&agent, &[], window, cx);
+                        }
                     }
                 }
             });
@@ -305,10 +345,10 @@ impl Shell {
         if !left.is_empty() {
             window.toast(Toast::said(format!("Left as they are: {}", left.join(", "))), cx);
         }
-        if let Some(open) = &self.open_chat {
+        if let Some(open) = self.open_chat.as_ref().filter(|c| c.agent == agent) {
             open.chat.reload();
+            self.load_rewinds(agent, cx);
         }
-        self.load_rewinds(agent, cx);
     }
 
     /// Reads the times an agent was taken back, for the line in its chat.
@@ -317,6 +357,7 @@ impl Shell {
         if self.rewinds.agent != agent {
             self.rewinds = Rewinds { agent: agent.to_owned(), ..Default::default() };
         }
+        self.rewinds.session = self.state().agents.get(agent).map(|a| a.session_id.clone()).unwrap_or_default();
         let call = api.list_rewinds(ListRewindsRequest { agent: agent.to_owned() });
         let agent = agent.to_owned();
         cx.spawn(async move |this, cx| {

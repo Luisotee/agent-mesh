@@ -138,7 +138,18 @@ export function ChatBody({ open: o, active }: { open: Open; active: boolean }) {
   const canGoBack = !c.readOnly && a.adoptedPid === 0
   const goBack = useAppState((s) => (s.goBack?.hostId === host.info.id && s.goBack.agentId === a.id ? s.goBack : undefined))
   const prompts = c.blocks.filter((b): b is Prompt => b.kind === 'user')
-  const chosen = canGoBack && goBack ? (goBack.entry ? prompts.find((b) => b.entry.id === goBack.entry) : prompts[prompts.length - 1]) : undefined
+  const chosen = canGoBack && goBack?.entry ? prompts.find((b) => b.entry.id === goBack.entry) : undefined
+  // Opened from the keyboard or the menu it names no message: it takes the user's last, and stays on it.
+  useEffect(() => {
+    if (!goBack || chosen || !c.loaded) return
+    const last = canGoBack && !goBack.entry ? prompts[prompts.length - 1] : undefined
+    if (last) {
+      app.setGoBack({ ...goBack, entry: last.entry.id })
+      return
+    }
+    app.setGoBack(undefined)
+    if (canGoBack && !goBack.entry) app.notify('There is no message of yours to go back to')
+  })
   const talks = goBack?.what !== RewindWhat.FILES
   // Where the chat would be taken back to, and what would go: all but gone already.
   const chosenRow = chosen ? rows.findIndex((r) => r.id === chosen.id) : -1
@@ -154,12 +165,12 @@ export function ChatBody({ open: o, active }: { open: Open; active: boolean }) {
   useEffect(() => () => {
     if (app.store.getState().goBack?.agentId === a.id) app.setGoBack(undefined)
   }, [app, a.id])
-  const { went, load: readRewinds } = useRewinds(host, a.id, active)
+  const { went, load: readRewinds } = useRewinds(host, a.id, a.sessionId, active)
   // The line stands before what was said after it went back.
   const wentAt = went?.time ? Number(went.time.seconds) * 1000 : 0
   const wentRow = went ? rows.findIndex((r) => r.kind !== 'quiet' && 'at' in r && r.at > wentAt) : -1
   const wentLine = went && <WentBack key={went.id} host={host} rewind={went} onDone={() => (readRewinds(), void c.sync())} />
-  const openBack = (entry: string) => app.setGoBack({ hostId: host.info.id, agentId: a.id, entry, what: goBack?.what ?? RewindWhat.CONVERSATION, keyboard: false })
+  const openBack = (entry: string) => app.setGoBack({ hostId: host.info.id, agentId: a.id, entry, what: app.store.getState().goBack?.what ?? RewindWhat.CONVERSATION, keyboard: false })
   return (
     <section aria-label="Chat" className="relative flex min-h-0 flex-1 flex-col" hidden={!active} {...c.drop}>
       {c.dragging && <div role="status" className="pointer-events-none absolute inset-3 z-10 grid place-items-center rounded-2xl border-2 border-dashed border-tone bg-background/85 text-lg font-bold">Drop files to attach</div>}

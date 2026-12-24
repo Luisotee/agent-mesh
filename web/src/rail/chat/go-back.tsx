@@ -1,5 +1,6 @@
 import { Radio as BaseRadio } from '@base-ui/react/radio'
 import { RadioGroup } from '@base-ui/react/radio-group'
+import { Code, ConnectError } from '@connectrpc/connect'
 import { ChevronDown, ChevronRight, History, SquareTerminal, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { interruptAgent, listRewinds, previewRewind, rewindAgent, undoRewind } from '@/actions'
@@ -32,7 +33,7 @@ export function ChatLine({ children }: { children: ReactNode }) {
 }
 
 /** The times an agent was taken back: the last one not put back, and a way to read them again. */
-export function useRewinds(host: HostRuntime, agentId: string, active: boolean) {
+export function useRewinds(host: HostRuntime, agentId: string, /** Another device's rewind shows as a new conversation. */ sessionId: string, active: boolean) {
   const [read, setRead] = useState<{ agentId: string; list: Rewind[] }>({ agentId, list: [] })
   const load = useCallback(() => {
     // A host that keeps none, or too old to, leaves the chat without the line.
@@ -40,7 +41,7 @@ export function useRewinds(host: HostRuntime, agentId: string, active: boolean) 
   }, [host, agentId])
   useEffect(() => {
     if (active) load()
-  }, [active, load])
+  }, [active, load, sessionId])
   const list = read.agentId === agentId ? read.list : []
   return { went: [...list].reverse().find((r) => !r.undone), load }
 }
@@ -144,6 +145,9 @@ export function GoBackCard({ host, agent, prompts, chosen, what, onWhat, onMove,
     setFailed('')
     // Including what was changed elsewhere is chosen for each point.
     setInclude(false)
+  }, [entry])
+  // Asked again once the agent did more: what would go is never older than what is shown.
+  useEffect(() => {
     let live = true
     // The arrows pass over messages faster than each is worth asking about.
     const wait = setTimeout(() => {
@@ -156,7 +160,7 @@ export function GoBackCard({ host, agent, prompts, chosen, what, onWhat, onMove,
       live = false
       clearTimeout(wait)
     }
-  }, [host, agent.id, entry, at])
+  }, [host, agent.id, entry, at, agent.state, prompts.length])
   useEffect(() => {
     if (preview && !allowed(what)) {
       const next = allowed(RewindWhat.FILES) ? RewindWhat.FILES : RewindWhat.CONVERSATION
@@ -168,8 +172,12 @@ export function GoBackCard({ host, agent, prompts, chosen, what, onWhat, onMove,
     if (busy || !allowed(what)) return
     setBusy(true)
     setFailed('')
+    let sent = false
+    // A refusal changed nothing; any other failure of the rewind itself may have stopped partway.
+    const refusal = (e: unknown) => ConnectError.from(e).code === Code.FailedPrecondition
     try {
       if (working && !(await interruptAgent(host.client, agent.id)).stopped) throw new Error('Esc is sent, but it hasn’t stopped yet: see its terminal.')
+      sent = true
       // The host may hear of a turn's end a moment after it stopped.
       for (let tries = working ? 3 : 1; ; tries--) {
         try {
@@ -182,13 +190,20 @@ export function GoBackCard({ host, agent, prompts, chosen, what, onWhat, onMove,
           onDone()
           return
         } catch (e) {
-          if (tries === 1) throw e
+          if (tries === 1 || !refusal(e)) throw e
           await new Promise((r) => setTimeout(r, 1000))
         }
       }
     } catch (e) {
-      setFailed(say(e))
-      setBusy(false)
+      if (!sent || refusal(e)) {
+        setFailed(say(e))
+        setBusy(false)
+        return
+      }
+      // Said outside the card: its message may be gone, and "Put it back" is what the chat shows next.
+      app.notify(say(e), 'error')
+      onClose()
+      onDone()
     }
   }
 
@@ -243,6 +258,7 @@ export function GoBackCard({ host, agent, prompts, chosen, what, onWhat, onMove,
           </p>
         )}
         {p && files && <Files p={p} include={include} onInclude={setInclude} listed={listed} onListed={() => setListed(!listed)} role={role} busy={busy} />}
+        {p?.approximate && files && !p.filesUnavailable && <p className="text-[12.5px] text-muted-foreground">Nothing was recorded as that message was sent: files go back to how the turn before left them.</p>}
         {p && stays(p, files) && <p><strong>Stays:</strong> <span className="text-muted-foreground">{stays(p, files)}</span></p>}
         {working && <p><strong>This {role} is working.</strong> <span className="text-muted-foreground">Going back ends its turn first.</span></p>}
         {failed && <div role="alert"><Amber>{failed}</Amber></div>}

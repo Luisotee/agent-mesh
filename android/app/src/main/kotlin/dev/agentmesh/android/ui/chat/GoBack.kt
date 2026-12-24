@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,10 +46,12 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.connectrpc.Code
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.chat.Block
 import dev.agentmesh.android.chat.messageTime
 import dev.agentmesh.android.chat.say
+import dev.agentmesh.android.net.ApiException
 import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.android.ui.LocalTone
 import dev.agentmesh.android.ui.Lucide
@@ -141,17 +144,17 @@ fun GoBackCard(
     gone: Int,
     chosen: Block.User, preview: Preview?, onPreview: (Preview?) -> Unit,
     what: RewindWhat, onWhat: (RewindWhat) -> Unit,
-    skewMs: Long, now: Long, scope: CoroutineScope,
+    rewinding: MutableState<Boolean>, skewMs: Long, now: Long, scope: CoroutineScope,
     onText: (String) -> Unit, note: (String) -> Unit, onClose: () -> Unit, onDone: () -> Unit, openTerminal: () -> Unit,
 ) {
     var include by remember(chosen.id) { mutableStateOf(false) }
     var listed by remember(chosen.id) { mutableStateOf(false) }
-    // One go-back at a time, whichever message the card moved to meanwhile.
-    var busy by remember { mutableStateOf(false) }
+    var busy by rewinding
     var failed by remember(chosen.id) { mutableStateOf("") }
     val entry = chosen.entry
     val at = if (entry.hasTime()) entry.time else null
-    LaunchedEffect(chosen.id, connected) {
+    // Asked again once the agent did more: what would go is never older than what is shown.
+    LaunchedEffect(chosen.id, connected, agent.state, gone) {
         if (!connected) return@LaunchedEffect
         onPreview(
             try {
@@ -179,9 +182,13 @@ fun GoBackCard(
         busy = true
         failed = ""
         scope.launch {
+            var sent = false
+            // A refusal changed nothing; any other failure of the rewind itself may have stopped partway.
+            fun refusal(e: Exception) = (e as? ApiException)?.code == Code.FAILED_PRECONDITION
             try {
                 val api = runtime.connectedApi()
                 if (working && !api.interruptAgent(agent.id)) error("Esc is sent, but it hasn't stopped yet: see its terminal.")
+                sent = true
                 // The host may hear of a turn's end a moment after it stopped.
                 var tries = if (working) 3 else 1
                 while (true) {
@@ -190,21 +197,29 @@ fun GoBackCard(
                         val res = api.rewindAgent(agent.id, entry.id, what, at, kept)
                         if (res.text.isNotEmpty()) onText(res.text)
                         if (res.leftCount > 0) note("Left as they are: ${res.leftList.joinToString()}")
+                        busy = false
                         onClose()
                         onDone()
                         return@launch
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        if (--tries == 0) throw e
+                        if (--tries == 0 || !refusal(e)) throw e
                         delay(1_000)
                     }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                failed = say(e)
                 busy = false
+                if (!sent || refusal(e)) {
+                    failed = say(e)
+                } else {
+                    // Said outside the card: its message may be gone, and "Put it back" is what the chat shows next.
+                    note(say(e))
+                    onClose()
+                    onDone()
+                }
             }
         }
     }
@@ -247,6 +262,9 @@ fun GoBackCard(
                 }
                 if (p != null && files && p.filesUnavailable.isEmpty()) {
                     Files(p, include, { include = it }, listed, { listed = !listed }, role, !busy)
+                }
+                if (p != null && p.approximate && files && p.filesUnavailable.isEmpty()) {
+                    Text("Nothing was recorded as that message was sent: files go back to how the turn before left them.", style = MaterialTheme.typography.labelMedium, color = muted)
                 }
                 val stays = p?.let { stays(it, files) }.orEmpty()
                 if (stays.isNotEmpty()) Said("Stays:", stays)

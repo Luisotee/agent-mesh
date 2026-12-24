@@ -1,6 +1,8 @@
 package dev.agentmesh.android.ui.chat
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.layout.height
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -371,12 +373,14 @@ fun ChatTab(
     val mine = remember(blocks) { blocks.filterIsInstance<Block.User>() }
     val chosen = going?.let { id -> mine.firstOrNull { it.id == id } }
     val canGoBack = !readOnly && agent.adoptedPid == 0
+    // While it goes back, the card stays and keeps its message.
+    val rewinding = remember(agentId) { mutableStateOf(false) }
     var preview by remember(going) { mutableStateOf<Preview?>(null) }
     val talks = what != RewindWhat.REWIND_WHAT_FILES
     val chosenAt = chosen?.let { c -> entries.indexOfFirst { it.id == c.id } } ?: -1
     val focus = LocalFocusManager.current
     fun closeGoBack() { going = null; stick = true; scope.launch { list.scrollToItem(tail); list.scrollBy(1_000_000f) } }
-    BackHandler(enabled = chosen != null) { closeGoBack() }
+    BackHandler(enabled = chosen != null) { if (!rewinding.value) closeGoBack() }
     // Its message in view, again once the card has its whole height.
     LaunchedEffect(chosen?.id, preview, what) {
         if (chosenAt < 0) return@LaunchedEffect
@@ -443,7 +447,7 @@ fun ChatTab(
                         when (e) {
                             is Entry.Chat -> ChatBlock(
                                 e.block, bubble, quote, running = working && e === lastChat, waitingTools = waitingTools, skewMs = screen.clockSkewMs, agentKey = "${runtime.hostId}:$agentId", fetchThumb = if (connected) ({ p -> runtime.api()?.getAttachment(agentId, p) }) else null,
-                                onBack = if (canGoBack) ({ focus.clearFocus(); going = e.id }) else null, chosen = i == chosenAt,
+                                onBack = if (canGoBack) ({ if (!rewinding.value) { focus.clearFocus(); going = e.id } }) else null, chosen = i == chosenAt,
                             )
                             is Entry.Card -> MessageCard(runtime, e.message, agentId, open = e.message.id in waitingOn, skewMs = screen.clockSkewMs, canAnswer = !readOnly)
                         }
@@ -479,12 +483,15 @@ fun ChatTab(
         }
         if (queueNote.isNotEmpty()) Text(queueNote, Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("queued-error"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         // Sending is following the end again, as on the desktop: the bubble just sent is in view (the tail effect scrolls to it).
-        if (chosen == null || !canGoBack) {
+        val choosing = chosen != null && canGoBack
+        // The composer stays while the card has its place: a voice recording and an open upload end with it.
+        Box(if (choosing) Modifier.height(0.dp).clipToBounds().clearAndSetSemantics {} else Modifier) {
             PromptComposer(runtime, agent, readOnly, connected, draftState, scope, attachments, onSending = { stick = true }, openTerminal = openTerminal, onOpenAgent = { onOpenAgent(it, Tab.Chat) })
-        } else {
+        }
+        if (chosen != null && canGoBack) {
             GoBackCard(
                 runtime, agent, connected, gone = mine.size - mine.indexOf(chosen), chosen = chosen, preview = preview, onPreview = { preview = it },
-                what = what, onWhat = { what = it }, skewMs = screen.clockSkewMs, now = now, scope = scope,
+                what = what, onWhat = { what = it }, rewinding = rewinding, skewMs = screen.clockSkewMs, now = now, scope = scope,
                 // The message comes back into the box, to edit and send again.
                 onText = { draftState.fillPrompt(it, attachments) }, note = { queueNote = it }, onClose = ::closeGoBack, onDone = ::afterRewind, openTerminal = openTerminal,
             )

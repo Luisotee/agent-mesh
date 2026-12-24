@@ -146,7 +146,12 @@ export function chatMenu(app: AppModel, at: HostLists, a: Agent, lead: Lead | un
     ...(s.daemon?.capabilities.includes('editor') && a.worktree ? [{ label: 'Open in editor', onSelect: () => void openInEditor(client, a.id).catch(say) }] : []),
     ...(wide && a.terminalId ? [{ label: 'Split view', onSelect: () => showRight('terminal') }] : []),
     'separator',
-    { label: 'Go back', disabled: a.adoptedPid > 0, onSelect: () => app.setGoBack({ hostId: info.id, agentId: a.id, entry: '', what: RewindWhat.CONVERSATION, keyboard: false }) },
+    { label: 'Go back', disabled: a.adoptedPid > 0, onSelect: () => {
+      // The card is in the chat: from the terminal view it goes there first.
+      const r = routeNow()
+      if (r.at === 'agent' && r.view === 'terminal') go({ ...r, view: undefined })
+      app.setGoBack({ hostId: info.id, agentId: a.id, entry: '', what: RewindWhat.CONVERSATION, keyboard: false })
+    } },
     ...(mine && !operator ? [addTo(at, mine), ...leadEntries(app, info.id, mine.run).map((e) => ({ ...e, label: e.label.replace(/ to…$|…$/, '') })), rename(at, mine)] : []),
     ...(stopped(a) && !a.archived ? [{ label: 'Resume', onSelect: () => void resume(app, info.id, a) }, { label: 'Archive', onSelect: () => void archiveAgent(client, a.id).catch(say) }] : []),
     // At a model's limit, the next one of its chain; else its doorbell again, for unread mail it has not picked up.
