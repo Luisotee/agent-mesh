@@ -2,7 +2,7 @@
 
 Status: the daemon (`daemon/`), the desktop app (`app/`), the browser client (`web/`) and the Android app (`android/`) are built and released. **The desktop app was an Electron one until v0.6.15; the Rust app took its place on 2026-12-24 (the user), without its tabs, live dock and Watch all.** What was settled for the Electron shell alone is gone from this document; `git log` has it.
 
-Mockups of the desktop and Android screens (all themes, the run tree, the live dock, autonomy, plugins, first run and connection states) are on a private design canvas: https://claude.ai/artifact/JhMyJsQPEQjepy4HHg1ua6.
+Mockups of the desktop and Android screens (all themes, the run tree, autonomy, plugins, first run and connection states) are on a private design canvas: https://claude.ai/artifact/JhMyJsQPEQjepy4HHg1ua6.
 
 This is a refactor of agent-mesh, not an add-on: where this plan and `docs/design.md` or `CLAUDE.md` disagree, this plan wins. design.md stays as the record of what the `bin/mesh` era learned, and its lessons apply unless this plan overrules them.
 
