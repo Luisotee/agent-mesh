@@ -240,6 +240,22 @@ public class MeshServiceClient(
 
 
   /**
+   *  Note how far the user has read, for all their devices: a run's news (`run_id`), or the notices of every run. It only
+   *  ever moves forward.
+   */
+  override suspend fun markRead(request: MarkReadRequest, headers: Headers): ResponseMessage<MarkReadResponse> = client.unary(
+    request,
+    headers,
+    MethodSpec(
+    "agentmesh.v1.MeshService/MarkRead",
+      dev.agentmesh.gen.agentmesh.v1.MarkReadRequest::class,
+      dev.agentmesh.gen.agentmesh.v1.MarkReadResponse::class,
+      StreamType.UNARY,
+    ),
+  )
+
+
+  /**
    *  Record a decision the user may want to revisit (a declined finding, a design pick, a scope cut). `mesh brief` and
    *  the run's overview list them, so they need no entry in the notes.
    */

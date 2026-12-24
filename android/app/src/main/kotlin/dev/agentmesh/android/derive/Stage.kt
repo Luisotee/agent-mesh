@@ -55,7 +55,8 @@ fun stageOf(a: Agent, f: StageFacts): Stage? {
     val waiting = w != null && (w.kind == AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND || w.kind == AgentWaitKind.AGENT_WAIT_KIND_DECLARED)
     if (waiting && f.pr) return Stage.Checks
     if (a.phase == AgentPhase.AGENT_PHASE_PLANNING && a.state != AgentState.AGENT_STATE_EXITED && a.state != AgentState.AGENT_STATE_RETIRED) return Stage.Planning
-    if (waiting) return Stage.Building
+    // A command it started runs; a wait it declared may be for a message.
+    if (w?.kind == AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND) return Stage.Building
     if (a.state == AgentState.AGENT_STATE_WORKING) return Stage.Building
     return null
 }

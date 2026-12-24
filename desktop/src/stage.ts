@@ -84,7 +84,8 @@ export function stageOf(a: Agent, f: StageFacts): Stage | undefined {
   const waiting = f.wait?.kind === AgentWaitKind.BACKGROUND || f.wait?.kind === AgentWaitKind.DECLARED
   if (waiting && f.pr) return 'checks'
   if (a.phase === AgentPhase.PLANNING && a.state !== AgentState.EXITED && a.state !== AgentState.RETIRED) return 'planning'
-  if (waiting) return 'building'
+  // A command it started runs; a wait it declared may be for a message.
+  if (f.wait?.kind === AgentWaitKind.BACKGROUND) return 'building'
   if (a.state === AgentState.WORKING) return 'building'
   return undefined
 }

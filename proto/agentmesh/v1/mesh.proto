@@ -249,6 +249,17 @@ service MeshService {
     };
   }
 
+  // Note how far the user has read, for all their devices: a run's news (`run_id`), or the notices of every run. It only
+  // ever moves forward.
+  rpc MarkRead(MarkReadRequest) returns (MarkReadResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "mark-read"
+      summary: "Mark what is new for the user as read, on all their devices"
+    };
+  }
+
   // Record a decision the user may want to revisit (a declined finding, a design pick, a scope cut). `mesh brief` and
   // the run's overview list them, so they need no entry in the notes.
   rpc RecordDecision(RecordDecisionRequest) returns (RecordDecisionResponse) {
@@ -3433,6 +3444,19 @@ message ListRunsResponse {
   repeated Run runs = 1;
 }
 
+message MarkReadRequest {
+  RequestMeta meta = 1;
+  // The run that was read; empty for the notices of every run.
+  string run_id = 2;
+  // The newest event that was read.
+  int64 seq = 3;
+}
+
+message MarkReadResponse {
+  // How far it is read now.
+  int64 read_seq = 1;
+}
+
 message SpawnAgentRequest {
   RequestMeta meta = 1;
   // Defaults to the caller's run for an agent; required for a device.
@@ -4151,6 +4175,8 @@ message Snapshot {
   Cursor cursor = 1;
   repeated Run runs = 2;
   repeated Agent agents = 3;
+  // The newest notice the user has read (`MarkRead` with no run). Unset by a host that doesn't keep it.
+  ReadMarked activity_read = 4;
 }
 
 message Resumed {
