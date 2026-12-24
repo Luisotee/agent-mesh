@@ -78,6 +78,8 @@ export WRANGLER_SEND_METRICS=false
 # Tracked and staged changes only: untracked files are not checked, so one the global git ignore covers
 # (read from the real HOME) cannot block a deploy whose HOME is a scratch dir (`mesh secret run`).
 [[ -z "$(git -C "$repo" status --porcelain --untracked-files=no)" ]] || { echo "deploy-pages.sh: the working tree is dirty: deploy a clean, released commit" >&2; exit 1; }
+# What the builds copy into the site as it is goes out even when git does not track it, ignored files too.
+[[ -z "$(git -C "$repo" ls-files --others -- web/public-web site/public)" ]] || { echo "deploy-pages.sh: untracked files under web/public-web or site/public would be uploaded: remove them" >&2; exit 1; }
 # The build runs code from node_modules: it never gets the token.
 page="$(env -u CLOUDFLARE_API_TOKEN -u CLOUDFLARE_ACCOUNT_ID "$repo/web/scripts/build-hosted.sh")"
 [[ -f "$page/_headers" ]] || { echo "deploy-pages.sh: $page/_headers is missing: the page would go out without its CSP" >&2; exit 1; }
