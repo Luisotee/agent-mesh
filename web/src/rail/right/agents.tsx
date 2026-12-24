@@ -3,9 +3,10 @@ import { getAgentProgress, readTranscript } from '@/actions'
 import { contextMeter, planSummary } from '@/agent-work'
 import type { GetAgentProgressResponse } from '@/gen/agentmesh/v1/mesh_pb'
 import { TranscriptKind, type TranscriptEntry } from '@/gen/agentmesh/v1/chat_pb'
-import { AgentState, type Agent } from '@/gen/agentmesh/v1/types_pb'
+import { AgentRole, AgentState, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import { leadAgents, type Lead } from '../lists'
-import { roleIcon, statusOf } from '../look'
+import { roleIcon, statusOf, stepOf } from '../look'
+import { glyphOf } from '../parts/activity'
 import { ModelLine } from '../parts/bits'
 import { Disc } from '../parts/disc'
 import { href } from '../router'
@@ -76,7 +77,7 @@ function Card({ at, agent: a, read }: { at: HostLists; agent: Agent; read?: Read
   return (
     <a href={href({ at: 'agent', host: at.host.info.id, agent: a.id })} aria-label={`${v?.name ?? a.name}, ${roleName(a)}, ${doing(s, at.lists, a)}`} className="flex shrink-0 flex-col gap-[11px] rounded-2xl bg-background/50 max-md:bg-card px-4 py-[15px] transition-colors hover:bg-background">
       <span className="flex items-center gap-3">
-        <Disc icon={roleIcon(a)} size={46} status={statusOf(a, v, false)} />
+        <Disc icon={roleIcon(a)} size={46} status={statusOf(a, v, false)} does={a.role === AgentRole.ROOT ? undefined : glyphOf(doing(at.host.store.getState(), at.lists, a))} step={stepOf(a)} />
         <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-bold">{v?.name ?? a.name}</span><ModelLine agent={a} className="mt-0.5 text-[12.5px]" /></span>
         {context && <span title={`Context: ${context.text}`} className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground tabular-nums"><Ring percent={context.pct} size={18} />{context.pct}%</span>}
       </span>

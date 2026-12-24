@@ -2,14 +2,15 @@ import { Crown, LayoutGrid, Plus, Waypoints } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { MANY } from '../groups'
-import { isAlive, isUnread, leadAgents, needsOf, type Lead, type Project } from '../lists'
-import { leadIcon, projectIcon, statusOf, toneStyle } from '../look'
+import { isAlive, leadAgents, type Lead, type Project } from '../lists'
+import { leadIcon, projectIcon, statusOf, teamWorks, toneStyle } from '../look'
+import { LeadBadges } from '../parts/activity'
 import { Count, Disc, GroupTile, NewDot, Tile, Working } from '../parts/disc'
 import { useStarting } from '../new/starts'
 import { href, projectRoute, type Route } from '../router'
 import type { HostLists } from '../use'
 import { leadLine, leadTitle, shortTime } from '../words'
-import { anyWorks, everyProject, projectWorks, useRail } from './rail'
+import { allLeads, everyProject, isNew, useRail } from './rail'
 import { atWork } from './tree'
 
 const DAY = 86_400_000
@@ -48,12 +49,12 @@ export function PhoneTabs({ all, route, open }: { all: HostLists[]; route: Route
             </a>
           )
         }
-        const tile = (x: Project) => one(x, <Tile icon={projectIcon(x, projects)} size={52} needs={x.needs} working={projectWorks(x, at.lists)} unread={isUnread(x)} />)
+        const tile = (x: Project) => one(x, <><Tile icon={projectIcon(x, projects)} size={52} unread={isNew(x)} /><LeadBadges at={at} leads={x.leads} /></>)
         if (!p.group) return tile(p)
-        if (!spread) return one(p, <GroupTile project={p} projects={projects} size={52} needs={needsOf(p)} working={anyWorks(p, at.lists)} unread={isUnread(p)} />)
+        if (!spread) return one(p, <><GroupTile project={p} projects={projects} size={52} unread={isNew(p)} /><LeadBadges at={at} leads={allLeads(p)} /></>)
         return (
           <div key={p.key} role="group" aria-label={p.name} className="flex shrink-0 rounded-t-[22px] bg-card/55">
-            {one(p, <Tile hollow icon={LayoutGrid} size={52} needs={p.needs} working={projectWorks(p, at.lists)} unread={p.leads.some((l) => l.unread)} />)}
+            {one(p, <><Tile hollow icon={LayoutGrid} size={52} unread={p.needs === 0 && p.leads.some((l) => l.unread)} /><LeadBadges at={at} leads={p.leads} /></>)}
             {p.parts.map(tile)}
           </div>
         )
@@ -116,7 +117,7 @@ function Row({ at, project, lead, projects }: { at: HostLists; project?: Project
   return (
     <li style={toneStyle(project, projects)}>
       <a href={href({ at: 'agent', host: lead.hostId, agent: a.id })} className="flex items-center gap-4 px-4 py-2.5 active:bg-soft">
-        <Disc icon={leadIcon(lead, project)} size={56} lead status={{ ...statusOf(a, view, true), badge: need ? undefined : statusOf(a, view, true).badge }} />
+        <Disc icon={leadIcon(lead, project)} size={56} lead lit={teamWorks(lead, at.lists)} status={{ ...statusOf(a, view, true), badge: need ? undefined : statusOf(a, view, true).badge }} />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-2">
             <span className={cn('min-w-0 flex-1 truncate text-[16px]', lead.unread ? 'font-extrabold' : 'font-bold')}>{leadTitle(lead, at.lists)}</span>

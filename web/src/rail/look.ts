@@ -1,8 +1,8 @@
 import { AppWindow, Archive, Briefcase, Bug, Clapperboard, Compass, Feather, Flame, FlaskConical, Footprints, Hammer, Laptop, Leaf, ListChecks, MapPinned, MessageCircleQuestionMark, MessageSquare, Puzzle, Rocket, ScanEye, Scissors, Search, Shield, ShoppingBag, Smartphone, Sparkles, Sprout, SquareKanban, Terminal, Truck, Waypoints, type LucideIcon } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import { repoName } from '@/derive'
-import { AgentPhase, AgentRole, AgentState, type Agent } from '@/gen/agentmesh/v1/types_pb'
-import type { Lead, Project, View } from './lists'
+import { AgentPhase, AgentRole, AgentState, AgentStep, type Agent } from '@/gen/agentmesh/v1/types_pb'
+import { leadAgents, type Lead, type Lists, type Project, type View } from './lists'
 import { COLOURS } from './theme'
 
 /** How the host's records look: the colour and icon each project and lead keeps, and an agent's badge (`app/crates/app/src/look.rs`). */
@@ -104,12 +104,12 @@ export const BADGE_WORD: Record<Badge, string> = { need: 'Needs you', done: 'Fin
 
 export interface Status {
   badge?: Badge
-  /** Its ring turns. How activity shows is being redesigned: only this and `parts/disc.tsx` know of it. */
+  /** Something of it runs, so its disc is lit. */
   working: boolean
 }
 
 export function statusOf(a: Agent, v: View | undefined, lead: boolean): Status {
-  // A ring would claim work of an agent nothing was heard from.
+  // A lit disc would claim work of an agent nothing was heard from.
   const working = v?.bucket === 'working' && a.state !== AgentState.UNKNOWN
   const badge = ((): Badge | undefined => {
     if (v?.stage === 'needs' || v?.bucket === 'needs') return 'need'
@@ -125,6 +125,27 @@ export function statusOf(a: Agent, v: View | undefined, lead: boolean): Status {
   })()
   return { badge, working }
 }
+
+/** Whether a lead or anyone of its team works. */
+export const teamWorks = (l: Lead, lists: Lists): boolean => leadAgents(l).some((a) => statusOf(a, lists.views[a.id], a === l.agent).working)
+
+/** What a lead is at, as its badge says it; its team's work counts as its own. */
+export type LeadAt = 'asks' | 'failed' | 'working' | 'held' | 'waiting' | 'idle'
+export const LEAD_AT_WORD: Record<LeadAt, string> = { asks: 'asks you', failed: 'failed', working: 'working', held: 'at a limit', waiting: 'waiting', idle: 'idle' }
+
+export function leadAt(l: Lead, lists: Lists): LeadAt {
+  const v = l.agent && lists.views[l.agent.id]
+  // The lists put a lead at a limit with the failed ones; it goes on by itself.
+  const held = l.agent?.state === AgentState.LIMITED
+  if (l.needs > 0 || v?.stage === 'needs') return 'asks'
+  if (v?.bucket === 'failed' && !held) return 'failed'
+  if (teamWorks(l, lists)) return 'working'
+  if (held) return 'held'
+  return v?.bucket === 'later' ? 'waiting' : 'idle'
+}
+
+/** The part of its task a worker is at; only a worker's task has parts. The host says it from the review on, the phase before. */
+export const stepOf = (a: Agent): AgentStep | undefined => (a.role === AgentRole.WORKER ? Math.max(a.step, a.phase === AgentPhase.PLANNING ? AgentStep.PLAN : AgentStep.BUILD) : undefined)
 
 /** The order of a project's leads: what needs the user, what is idle, what goes on, then the rest. */
 export function rank(l: Lead, v: View | undefined): number {

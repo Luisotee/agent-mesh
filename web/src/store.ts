@@ -291,6 +291,8 @@ function applyEvent(s: HostState, e: Event): HostState {
       }))
     case 'agentPhaseChanged':
       return withAgent(next, e.agentId, (a) => ({ ...a, phase: p.value.to }))
+    case 'agentStepChanged':
+      return withAgent(next, e.agentId, (a) => ({ ...a, step: p.value.to }))
     case 'agentAtisChanged':
       return withAgent(next, e.agentId, (a) => ({ ...a, atis: p.value.to }))
     // An asker or reviewer given a change task is a worker from now on (daemon/internal/daemon/reopen.go, takeChange).
