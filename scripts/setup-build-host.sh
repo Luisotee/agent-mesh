@@ -11,8 +11,8 @@ repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 opt="$HOME/.local/opt"
 mkdir -p "$opt/dl" "$HOME/.local/bin"
 case "$(uname -m)" in
-  x86_64|amd64) goarch=amd64 nodearch=x64 bufarch=x86_64 codesign=x86_64 rustarch=x86_64 ;;
-  aarch64|arm64) goarch=arm64 nodearch=arm64 bufarch=aarch64 codesign=aarch64 rustarch=aarch64 ;;
+  x86_64|amd64) goarch=amd64 nodearch=x64 bufarch=x86_64 rustarch=x86_64 ;;
+  aarch64|arm64) goarch=arm64 nodearch=arm64 bufarch=aarch64 rustarch=aarch64 ;;
   *) echo "setup-build-host.sh: unsupported machine $(uname -m)" >&2; exit 1 ;;
 esac
 
@@ -51,7 +51,7 @@ fi
 export PATH="$opt/node/bin:$HOME/.local/go/bin:$PATH"
 corepack enable --install-directory "$opt/node/bin" pnpm
 
-# buf (the proto check) and rcodesign (the macOS zips' ad-hoc signature).
+# buf (the proto check).
 buf=1.75.0
 if [[ ! -x "$opt/buf/bin/buf" ]]; then
   case "$bufarch" in
@@ -61,17 +61,8 @@ if [[ ! -x "$opt/buf/bin/buf" ]]; then
   fetch "https://github.com/bufbuild/buf/releases/download/v$buf/buf-Linux-$bufarch.tar.gz" "$bufsum" "buf-$buf-$bufarch.tar.gz"
   rm -rf "$opt/buf" && mkdir -p "$opt/buf" && tar -xzf "$opt/dl/buf-$buf-$bufarch.tar.gz" -C "$opt/buf" --strip-components=1
 fi
-if [[ ! -x "$opt/rcodesign/rcodesign" ]]; then
-  cs=apple-codesign-0.29.0-$codesign-unknown-linux-musl
-  case "$codesign" in
-    aarch64) cssum=4af92c87ddf52f5f2d1258a3b4e56c7dcb8f1b2468df744976c5f139e031961f ;;
-    *) cssum=dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002 ;;
-  esac
-  fetch "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/$cs.tar.gz" "$cssum" "$cs.tar.gz"
-  rm -rf "$opt/rcodesign" && mkdir -p "$opt/rcodesign" && tar -xzf "$opt/dl/$cs.tar.gz" -C "$opt/rcodesign" --strip-components=1
-fi
 
-# Rust for the new desktop app (app/), through a pinned rustup, and the other tools its packages are built with (a clang for
+# Rust for the desktop app (app/), through a pinned rustup, and the other tools its packages are built with (a clang for
 # every target, Zig, the Debian libraries, makensis: app/packaging/tools.sh, about 1.2 GB in ~/.cache). The C compiler, cmake and
 # pkg-config are the system's (docs/releases.md, "Build host").
 rust=1.100.1 rustup=1.29.4
@@ -90,7 +81,7 @@ if [[ "$("$HOME/.cargo/bin/rustc" -V 2>/dev/null | cut -d' ' -f2)" != "$rust" ]]
 fi
 for tool in cargo cargo-clippy cargo-fmt clippy-driver rustc rustfmt rustup; do ln -sf "$HOME/.cargo/bin/$tool" "$HOME/.local/bin/$tool"; done
 for tool in cc cmake pkg-config; do
-  command -v "$tool" >/dev/null || echo "warning: $tool is not installed: the new desktop app can't be built here (docs/releases.md, \"Build host\")" >&2
+  command -v "$tool" >/dev/null || echo "warning: $tool is not installed: the desktop app can't be built here (docs/releases.md, \"Build host\")" >&2
 done
 "$repo/app/packaging/tools.sh" >/dev/null
 
@@ -129,7 +120,7 @@ for f in "$HOME/.profile" "$HOME/.bash_profile" "$HOME/.bash_login"; do
   if ! grep -qF "$mark" "$f" 2>/dev/null; then
     {
       echo "$mark"
-      echo "export PATH=\"\$HOME/.local/opt/node/bin:\$HOME/.local/go/bin:\$HOME/.local/opt/buf/bin:\$HOME/.local/opt/rcodesign:\$HOME/.local/bin:\$PATH\""
+      echo "export PATH=\"\$HOME/.local/opt/node/bin:\$HOME/.local/go/bin:\$HOME/.local/opt/buf/bin:\$HOME/.local/bin:\$PATH\""
     } >> "$f"
   fi
 done

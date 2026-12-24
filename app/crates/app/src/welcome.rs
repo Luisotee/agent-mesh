@@ -1,5 +1,5 @@
 //! The first start on a host, asked by the Operator without starting an agent: which CLIs are signed in, which repos to
-//! show, how to spend the plans, whether models that train may see the code. Importing a project later asks the same way.
+//! show, how to spend the plans, whether models that train may see the code. It ends on the page of a new lead.
 
 use crate::parts::Tip as _;
 use crate::toast::Toast;
@@ -48,8 +48,6 @@ struct Found {
 
 pub struct Welcome {
     host: String,
-    /// The first start; else one more import.
-    first: bool,
     step: Step,
     /// What was said before the open question: the user's words, or the Operator's.
     said: Vec<(bool, String)>,
@@ -108,8 +106,8 @@ impl Shell {
         matches!(state.connection, Connection::Ready) && state.synced && is_supported(state) && !has_projects(state) && state.lists.setup.is_none() && !welcomed.iter().any(|h| h == slot.host.id())
     }
 
-    /// Asks which repos to show. `first`: with the questions of a first start after it.
-    pub(crate) fn start_welcome(&mut self, first: bool, window: &mut Window, cx: &mut Context<Self>) {
+    /// Asks which repos to show, then the other questions of a first start.
+    fn start_welcome(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(host) = self.slot().map(|s| s.host.clone()) else { return };
         let find = cx.new(|cx| InputState::new(window, cx).placeholder("Find, or type a path"));
         let keys = cx.subscribe_in(&find, window, |this, _, event, window, cx| match event {
@@ -124,7 +122,6 @@ impl Shell {
         });
         self.welcome = Some(Welcome {
             host: host.id().to_owned(),
-            first,
             step: Step::Repos,
             said: Vec::new(),
             repos: None,
@@ -241,6 +238,17 @@ impl Shell {
                 let Some(w) = this.welcome.as_mut().filter(|w| w.host == host) else { return };
                 w.busy = false;
                 match done {
+                    // Its page says the rest: where, and the first message.
+                    Ok(_) if next == Step::End => {
+                        let added: Vec<String> = w.picked.keys().map(|path| format!("{host}:{path}")).collect();
+                        this.welcome = None;
+                        this.nav.host = Some(host);
+                        this.open_new_lead(window, cx);
+                        if let [only] = &added[..] {
+                            this.nav.project = Some(only.clone());
+                            this.close_places(cx);
+                        }
+                    }
                     Ok(_) => this.say_next(mine, answer, next, cx),
                     Err(e) => window.toast(Toast::failed(kit::said(&e.message)), cx),
                 }
@@ -258,7 +266,7 @@ impl Shell {
             w.said.push((false, answer.to_owned()));
         }
         w.step = next;
-        if w.first && next != Step::Repos {
+        if next != Step::Repos {
             let mut welcomed: Vec<String> = self.client.store().get(DONE).unwrap_or_default();
             if !welcomed.contains(&w.host) {
                 welcomed.push(w.host.clone());
@@ -284,29 +292,28 @@ impl Shell {
         }
         let names: Vec<&str> = w.picked.keys().map(|p| repo_name(p)).collect();
         let what = if names.len() > 2 { format!("{} projects", names.len()) } else { names.join(" and ") };
-        let (next, answer) = if w.first { (Step::Mode, "Done. How should agents spend your plans?") } else { (Step::End, "Added.") };
         let call = async move {
             // The colours first: the projects come up in them.
             set(&host, LOOKS, &looks).await?;
             set(&host, SHOWN, &json!(repos)).await
         };
-        self.answer_welcome(call, format!("Add {what}"), answer, next, window, cx);
+        self.answer_welcome(call, format!("Add {what}"), "Done. How should agents spend your plans?", Step::Mode, window, cx);
     }
 
     fn set_mode_of_host(&mut self, (code, name): (&str, &str), window: &mut Window, cx: &mut Context<Self>) {
         let Some(host) = self.welcome_host() else { return };
         let asked = host.state().setting(TRAINING).is_none_or(|v| v != "unanswered");
-        let (next, answer) = if asked { (Step::End, END) } else { (Step::Training, "Some models, free ones above all, may train on what they read. May they see your code?") };
+        let (next, answer) = if asked { (Step::End, "") } else { (Step::Training, "Some models, free ones above all, may train on what they read. May they see your code?") };
         self.answer_welcome(set(&host, MODE, &json!(code)), name.to_owned(), answer, next, window, cx);
     }
 
     fn set_training(&mut self, yes: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(host) = self.welcome_host() else { return };
         let call = set(&host, TRAINING, &json!(if yes { "accept" } else { "avoid" }));
-        self.answer_welcome(call, if yes { "Yes" } else { "No" }.to_owned(), END, Step::End, window, cx);
+        self.answer_welcome(call, if yes { "Yes" } else { "No" }.to_owned(), "", Step::End, window, cx);
     }
 
-    /// The conversation of the first start, or of an import, while there is one on the open host.
+    /// The conversation of the first start, while there is one on the open host.
     pub(crate) fn render_welcome(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let here = self.slot().map(|s| s.host.id().to_owned());
         if self.welcome.as_ref().is_some_and(|w| Some(&w.host) != here.as_ref()) {
@@ -314,9 +321,9 @@ impl Shell {
         }
         // Work started some other way since: there is nothing to welcome to, unless the user is at it.
         let begun = has_projects(self.state());
-        self.welcome.take_if(|w| begun && w.first && w.step == Step::Repos && w.picked.is_empty() && !w.busy);
+        self.welcome.take_if(|w| begun && w.step == Step::Repos && w.picked.is_empty() && !w.busy);
         if self.welcome.is_none() && self.first_start() {
-            self.start_welcome(true, window, cx);
+            self.start_welcome(window, cx);
         }
         let rail = Rail::of(cx);
         let state = self.state().clone();
@@ -339,8 +346,8 @@ impl Shell {
             }
             Step::End => None,
         };
-        let opening = if w.first { self.render_clis(&state, cx) } else { Vec::new() };
-        let asks = if w.repos.as_ref().is_some_and(Vec::is_empty) { "I found no other git repo in your home folder. Type the path of one." } else { "Which repos do you want here?" };
+        let opening = self.render_clis(&state, cx);
+        let asks = if w.repos.as_ref().is_some_and(Vec::is_empty) { "I found no git repo in your home folder. Type the path of one, or go on without." } else { "Which repos do you want here?" };
         let said = w
             .said
             .iter()
@@ -443,13 +450,8 @@ impl Shell {
             n => format!("Add {n} projects"),
         };
         let add = kit::off(kit::main_button("add-repos", label, Some(IconName::FolderPlus), cx), picked == 0 || w.busy).on_click(cx.listener(|this, _, window, cx| this.add_repos(window, cx)));
-        let skip = kit::off(kit::button("skip-repos", if w.first { "Not now" } else { "Cancel" }, None, cx), w.busy).on_click(cx.listener(|this, _, _, cx| {
-            if this.welcome.as_ref().is_some_and(|w| w.first) {
-                this.say_next("Not now".into(), "How should agents spend your plans?", Step::Mode, cx);
-            } else {
-                this.welcome = None;
-                cx.notify();
-            }
+        let skip = kit::off(kit::button("skip-repos", "Not now", None, cx), w.busy).on_click(cx.listener(|this, _, _, cx| {
+            this.say_next("Not now".into(), "How should agents spend your plans?", Step::Mode, cx);
         }));
         card(&rail)
             .child(Input::new(&w.find).aria_label("Find a repo, or type a path"))
@@ -460,15 +462,7 @@ impl Shell {
     }
 }
 
-/// The last words of the first start.
-const END: &str = "All set. Open a project to start its first lead.";
-
 impl Welcome {
-    /// It has nothing more to ask.
-    pub fn is_over(&self) -> bool {
-        self.step == Step::End
-    }
-
     fn matching<'a>(&'a self, typed: &str) -> impl Iterator<Item = &'a Found> {
         let typed = typed.to_lowercase();
         let all = typed.starts_with(['/', '~']);

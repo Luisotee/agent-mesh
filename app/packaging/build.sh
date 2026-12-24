@@ -27,11 +27,11 @@ grep -qx "$target" <<< "$("$rustup" target list --installed)" || "$rustup" targe
 config="$CARGO_TARGET_DIR/$target.toml"
 if [ "$os" = linux ]; then
   sysroot="$tools/sysroot-$arch"
-  # The AppImage has its libraries in ../lib/agent-mesh-app, which the deb doesn't: --disable-new-dtags makes theirs found there too.
+  # The AppImage has its libraries in lib/ beside the program, which the deb doesn't: --disable-new-dtags makes theirs found there too.
   cat > "$config" <<TOML
 [target.$target]
 linker = "$tools/bin/$arch-linux-clang"
-rustflags = ["-Clink-arg=-Wl,-rpath,\$ORIGIN/../lib/agent-mesh-app", "-Clink-arg=-Wl,--disable-new-dtags"]
+rustflags = ["-Clink-arg=-Wl,-rpath,\$ORIGIN/lib", "-Clink-arg=-Wl,--disable-new-dtags"]
 [env]
 CC_${target//-/_} = "$tools/bin/$arch-linux-clang"
 CXX_${target//-/_} = "$tools/bin/$arch-linux-clang++"

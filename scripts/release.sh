@@ -2,8 +2,8 @@
 # Builds agent-mesh's release archives locally (by hand: CI runs the checks, not the release): the daemon, the `mesh` CLI, the
 # terminal host and the relay for linux and darwin (macOS), each on amd64 and arm64 (and all but the relay for windows/amd64 and
 # windows/arm64, a zip each), with the share folder and the installer, checksums and (when asked) a detached minisign signature over SHA256SUMS.
-# With --apps it also builds the apps into the same folder, all under the signed SHA256SUMS: the desktop's deb and AppImage,
-# its Windows installer (x64 and arm64 in one) and two zips (from WSL), its two macOS zips (ad-hoc signed by rcodesign: desktop/scripts/build-mac.sh) and
+# With --apps it also builds the apps into the same folder, all under the signed SHA256SUMS: the desktop's debs and AppImages,
+# its Windows installer (x64 and arm64 in one) and two zips, with the update files the older app reads (app/scripts/package.sh), and
 # the Android APK signed with the release keystore, and the app bundle (AAB) Play takes, signed with the same one. It publishes nothing: tags and GitHub Releases are the maintainer's.
 #
 #   scripts/release.sh --version v1.2.3 --out DIR [--sign-key ~/.config/agent-mesh-release/minisign.key] [--no-sign] [--allow-dirty]
@@ -11,9 +11,9 @@
 #   scripts/release.sh --verify DIR [--pubkey release/minisign.pub]
 #
 # --remote HOST (a host of the knowledge store, `mesh ssh --host`) builds on that host instead of here, so a release does not
-# fill this machine's memory: the host clones the pushed commit (never a copy of this tree), builds everything but the Windows
-# desktop (`--stage`: no keys, Android left unsigned, no SHA256SUMS) as --remote-user (default: its login user), and the files
-# come back here; Windows is built here, and the Android signing and the SHA256SUMS signature are made here. --sign-secret NAME
+# fill this machine's memory: the host clones the pushed commit (never a copy of this tree), builds everything
+# (`--stage`: no keys, Android left unsigned, no SHA256SUMS) as --remote-user (default: its login user), and the files
+# come back here, where the Android signing and the SHA256SUMS signature are made. --sign-secret NAME
 # and --android-secret NAME sign through `mesh secret run` with stored secrets (scripts/release-sign.sh, docs/releases.md)
 # instead of key files. No key ever reaches the build host.
 #
@@ -143,13 +143,13 @@ else
 fi
 
 if [[ "$apps" == 1 ]]; then
-  # The apps carry the archives' version: the desktop's updater compares package.json's, Android shows its versionName.
+  # The apps carry the archives' version: the desktop's is release/VERSION, Android shows its versionName.
   plain="${version#v}"
-  desktop_v="$(sed -n 's/^  "version": "\(.*\)",$/\1/p' "$repo/desktop/package.json" | head -1)"
+  repo_v="$(cat "$repo/release/VERSION")"
   android_v="$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' "$repo/android/app/build.gradle.kts" | head -1)"
-  [[ "$desktop_v" == "$plain" ]] || { echo "release.sh: desktop/package.json is version $desktop_v, not $plain" >&2; exit 1; }
+  [[ "$repo_v" == "$plain" ]] || { echo "release.sh: release/VERSION is $repo_v, not $plain" >&2; exit 1; }
   [[ "$android_v" == "$plain" ]] || { echo "release.sh: android/app/build.gradle.kts versionName is $android_v, not $plain" >&2; exit 1; }
-  command -v pnpm >/dev/null || [[ -n "$remote" ]] || { echo "release.sh: --apps needs pnpm (the desktop build)" >&2; exit 1; }
+  command -v pnpm >/dev/null || [[ -n "$remote" ]] || { echo "release.sh: --apps needs pnpm (the web client in the Windows files)" >&2; exit 1; }
 fi
 if [[ "$apps" == 1 && "$stage_only" == 0 && -z "$android_secret" ]]; then
   [[ -n "$android_keystore" && -f "$android_keystore" ]] || {
@@ -169,9 +169,6 @@ if [[ "$apps" == 1 && "$stage_only" == 0 && -n "$android_secret" ]]; then
   [[ -n "$remote" ]] || { echo "release.sh: --android-secret signs what a --remote build brings back: give --remote too (a local build signs with --android-keystore)" >&2; exit 1; }
   command -v mesh >/dev/null || { echo "release.sh: --android-secret needs mesh on PATH" >&2; exit 1; }
 fi
-if [[ "$apps" == 1 && "$stage_only" == 0 ]]; then
-  command -v powershell.exe >/dev/null || echo "warning: not in WSL (no powershell.exe): the Windows installer and zip are not built" >&2
-fi
 
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
@@ -179,7 +176,7 @@ commit="$(git -C "$repo" rev-parse --short=12 HEAD 2>/dev/null || true)"
 ctime="$(git -C "$repo" log -1 --format=%cI HEAD 2>/dev/null || true)"
 ldflags="-s -w -X ${module}/internal/version.Version=${version} -X ${module}/internal/version.Commit=${commit} -X ${module}/internal/version.CommitTime=${ctime}"
 # The web client (desktop/dist-web) goes beside bin/ and share/ in every archive: meshd serves it from <lib>/web.
-# A --remote build gets the archives, the desktop's Linux and macOS builds and the unsigned Android files from the build host.
+# A --remote build gets the archives, the desktop app and the unsigned Android files from the build host.
 targets=(linux_amd64 linux_arm64 darwin_amd64 darwin_arm64) win_archs=(amd64 arm64)
 [[ -z "$remote" ]] || { targets=() win_archs=(); }
 [[ -n "$remote" ]] || web="$("$repo/desktop/scripts/build-web.sh")"
@@ -204,7 +201,7 @@ for target in ${targets[@]+"${targets[@]}"}; do
   rm -rf "$stage"
 done
 # Windows: meshd and mesh-term are GUI-subsystem programs (no console window at logon: the logon task starts them),
-# mesh is a console one. The installer (`mesh service install`, the desktop's NSIS) sets it up; no relay here.
+# mesh is a console one. The installer (`mesh service install`, the desktop app's installer) sets it up; no relay here.
 for arch in ${win_archs[@]+"${win_archs[@]}"}; do
   name="agent-mesh_${version}_windows_${arch}"
   stage="$out/$name"
@@ -225,12 +222,11 @@ for arch in ${win_archs[@]+"${win_archs[@]}"}; do
 done
 # Every file a release ships goes under SHA256SUMS, apps included: one signature vouches for all of them.
 app_assets=()
-take() { # take <file>: copy a built app file into $out (spaces become dashes: the name the updater's yml names)
-  local f="$1" name; name="$(basename "$f")"; name="${name// /-}"
-  cp -f "$f" "$out/$name"
-  app_assets+=("$name")
+take() { # take <file>: copy a built app file into $out
+  cp -f "$1" "$out/"
+  app_assets+=("$(basename "$1")")
 }
-# remote_build: build everything but the Windows desktop on the build host, from a clean clone of the pushed commit, and
+# remote_build: build everything on the build host, from a clean clone of the pushed commit, and
 # bring the files back into $out. The host runs this same script with --stage (no keys, Android unsigned, no SHA256SUMS).
 # The run sits in a fixed folder per version and commit, detached from the connection: running the same command again
 # re-attaches to a build still going, or fetches a finished one.
@@ -308,25 +304,11 @@ if [[ -n "$remote" ]]; then
   remote_build
 fi
 if [[ "$apps" == 1 && -z "$remote" ]]; then
-  echo "building the desktop (Linux: deb and AppImage)..."
-  rm -rf "$repo/desktop/release"
-  (cd "$repo/desktop" && pnpm install --frozen-lockfile && CSC_IDENTITY_AUTO_DISCOVERY=false pnpm run pack --publish never)
-  # x64 and arm64 each: the updater reads latest-linux.yml on x64 and latest-linux-arm64.yml on arm64.
-  for f in "$repo"/desktop/release/*.deb "$repo"/desktop/release/*.AppImage "$repo"/desktop/release/latest-linux*.yml; do take "$f"; done
-  echo "building the desktop (macOS: two zips, ad-hoc signed)..."
-  mac_out="$(mktemp -d)"
-  OUT_DIR="$mac_out" "$repo/desktop/scripts/build-mac.sh"
-  for f in "$mac_out"/*.zip; do take "$f"; done
-  rm -rf "$mac_out"
-fi
-if [[ "$apps" == 1 && "$stage_only" == 0 ]]; then
-  if command -v powershell.exe >/dev/null; then
-    echo "building the desktop (Windows: installer and zip, natively through WSL)..."
-    win_out="$(mktemp -d)"
-    DAEMON_LDFLAGS="$ldflags" SOURCE_REPO="$repo" OUT_DIR="$win_out" "$repo/desktop/scripts/build-windows.sh"
-    for f in "$win_out"/*; do take "$f"; done
-    rm -rf "$win_out"
-  fi
+  echo "building the desktop app (Linux and Windows)..."
+  app_out="$(mktemp -d)"
+  "$repo/app/scripts/package.sh" --version "$version" --out "$app_out"
+  for f in "$app_out"/*; do take "$f"; done
+  rm -rf "${app_out:?}"
 fi
 if [[ "$apps" == 1 && -n "$remote" && "$stage_only" == 0 ]]; then
   # The build host left unsigned Android files: sign them here, with the stored secret or the key files.
@@ -405,7 +387,7 @@ if [[ "$(basename "$parent")" == agent-mesh-dist ]]; then
   done < <(ls -1dt "$parent"/*/ 2>/dev/null | sed 's:/$::' | tail -n +3)
 fi
 if [[ "$apps" == 1 ]]; then
-  apps_line="  - Apps:                 ${#app_assets[@]} files, under SHA256SUMS (the Windows build is not code-signed; the macOS zips only ad-hoc)"
+  apps_line="  - Apps:                 ${#app_assets[@]} files, under SHA256SUMS (the Windows build is not code-signed)"
 else
   apps_line="  - Apps:                 not built: --apps (with the Android keystore) builds them into $out"
 fi

@@ -76,7 +76,7 @@ The e2e tests open a real Electron window. `scripts/e2e.sh` (what `pnpm e2e` run
 
 `electron/package-config.test.ts` (in `pnpm test`) checks the config names the scheme the app handles. `pnpm pack:check` builds the deb and checks its desktop entry (slow; downloads Electron and fpm the first time; not in `scripts/check.sh`). Tried on Linux with the deb's files extracted to a temp dir and `gio open agentmesh://pair?…`: the app started on the link and filled the add-host form, and a second link reached the running app. `xdg-open` itself fails under WSL (no desktop environment to hand the link to), and the macOS and Windows installers were not built or tried.
 
-The Rust app that is to replace this one is packed by `app/scripts/package.sh` and installed beside it as "agent-mesh Next": `docs/releases.md`, "The new desktop app".
+Releases no longer carry this app: the Rust app of `app/` has taken its place (`docs/releases.md`, "From the Electron app").
 
 ## Trying it by hand
 

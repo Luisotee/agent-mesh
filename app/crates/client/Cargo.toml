@@ -34,3 +34,7 @@ url = "2"
 
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 cpal = "0.18"
+
+# With this compiler Opus knows no way to ask an ARM processor for NEON, and does not build when told to assume it: plain C then.
+[target.'cfg(all(windows, target_arch = "aarch64"))'.dependencies]
+opusic-sys = { version = "0.7", features = ["no-simd"] }
