@@ -98,12 +98,21 @@ const ICONS: &str = "app.icons";
 const LEAD_ICONS: &str = "app.lead_icons";
 
 /// A repo an agent works in that is not its lead's.
+#[derive(Clone)]
 pub struct OtherRepo {
-    pub name: String,
+    pub name: SharedString,
     pub icon: IconName,
     pub tone: Tone,
     /// Its project's, while the lists have it.
     pub key: Option<String>,
+}
+
+/// What a drawing of the window looks up once for all its rows.
+struct Drawn {
+    tone: Tone,
+    split: Vec<Hsla>,
+    /// By folder: the repos the open project's agents work in that are not its own.
+    repos: HashMap<String, OtherRepo>,
 }
 
 /// Gives each key without one its preferred place, or the next of those used least; whether any was new.
@@ -211,6 +220,7 @@ pub struct Shell {
     /// The super projects folded or opened by hand, the one being named, and the list to make or grow one from.
     pub(crate) folded: HashMap<String, bool>,
     pub(crate) naming: Option<Naming>,
+    drawn: Drawn,
     pub(crate) grouping: Option<Grouping>,
     pub(crate) tiles: shelf::Shared,
     /// What the next new agent starts with beyond its first message.
@@ -301,6 +311,7 @@ impl Shell {
             hidden: client.store().get(projects::HIDDEN).unwrap_or_default(),
             folded: client.store().get(shelf::FOLDED).unwrap_or_default(),
             naming: None,
+            drawn: Drawn { tone: theme::quiet_tone(), split: Vec::new(), repos: HashMap::new() },
             grouping: None,
             tiles: shelf::Shared::default(),
             more: More::default(),
@@ -552,33 +563,55 @@ impl Shell {
 
     /// The colours of the repos the open project's leads work across; none for one repo.
     pub(crate) fn split_colors(&self) -> Vec<Hsla> {
-        self.entry(&self.entries()).map_or_else(Vec::new, |e| e.members.iter().map(|m| self.tone_of(m).color).collect())
+        self.drawn.split.clone()
     }
 
     /// The repo an agent works in, when that is not the open project: a worker of a lead that works across repos.
     pub(crate) fn repo_of(&self, agent: &Agent) -> Option<OtherRepo> {
-        let open = self.nav.project.as_deref()?;
-        let own = crate::projects::folder(open);
-        if agent.repo.is_empty() || own == Some(agent.repo.as_str()) {
-            return None;
-        }
-        let key = format!("{}:{}", open.split_once(':')?.0, agent.repo);
+        self.drawn.repos.get(&agent.repo).cloned()
+    }
+
+    /// What every row of the window asks of the open project, found once a drawing.
+    fn look_up(&self) -> Drawn {
         let entries = self.entries();
+        let open = self.entry(&entries);
+        let tone = match (&self.nav.page, open) {
+            (Page::Operator, _) | (_, None) => theme::quiet_tone(),
+            (Page::Screen(s), _) if !s.of_project() => theme::quiet_tone(),
+            (_, Some(e)) => self.tone_of(e),
+        };
+        let split = open.map_or_else(Vec::new, |e| e.members.iter().map(|m| self.tone_of(m).color).collect());
+        let mut repos = HashMap::new();
+        if let (Some(key), Some(run)) = (self.nav.project.as_deref(), self.nav.run.as_deref()) {
+            let own = crate::projects::folder(key);
+            // The rows of the project's other leads name their workers' repos too.
+            let runs: Vec<&str> = open.iter().flat_map(|e| &e.leads).map(|l| l.run.id.as_str()).chain([run]).collect();
+            for agent in self.state().agents.values().filter(|a| !a.repo.is_empty() && own != Some(a.repo.as_str()) && runs.contains(&a.run_id.as_str())) {
+                if !repos.contains_key(&agent.repo) {
+                    repos.insert(agent.repo.clone(), self.other_repo(&entries, key, own, &agent.repo));
+                }
+            }
+        }
+        Drawn { tone, split, repos: repos.into_iter().filter_map(|(at, repo)| Some((at, repo?))).collect() }
+    }
+
+    fn other_repo(&self, entries: &[Entry<'_>], open: &str, own: Option<&str>, repo: &str) -> Option<OtherRepo> {
+        let key = format!("{}:{repo}", open.split_once(':')?.0);
         if let Some(e) = entries.iter().find(|e| e.key == key) {
             // Not its tile's tone: that is grey while no lead of its own runs.
-            return Some(OtherRepo { name: e.name.to_owned(), icon: self.icon_of(e), tone: theme::tone(self.colour_of(e)), key: Some(key) });
+            return Some(OtherRepo { name: e.name.to_owned().into(), icon: self.icon_of(e), tone: theme::tone(self.colour_of(e)), key: Some(key) });
         }
         // The lists forget a repo once nothing is at work there. What is not among a super project's repos is the folder of
         // its own leads, and one of the same name is the open project on another computer.
-        let name = repo_name(&agent.repo);
+        let name = repo_name(repo);
         if own.is_none_or(|own| repo_name(own) == name) {
             return None;
         }
         let looks = self.state().setting(LOOKS).unwrap_or_default();
-        let look = |what: &str| looks[&agent.repo][what].as_str().filter(|v| !v.is_empty());
+        let look = |what: &str| looks[repo][what].as_str().filter(|v| !v.is_empty());
         let colour = look("colour").and_then(theme::colour_at).or_else(|| self.colours.get(&key).copied()).unwrap_or_else(|| theme::preferred(&key));
         let icon = self.icons.get(&key).copied().unwrap_or_else(|| look::project_place(name));
-        Some(OtherRepo { name: look("name").unwrap_or(name).to_owned(), icon: look::icon_at(icon), tone: theme::tone(colour), key: None })
+        Some(OtherRepo { name: look("name").unwrap_or(name).to_owned().into(), icon: look::icon_at(icon), tone: theme::tone(colour), key: None })
     }
 
     pub(crate) fn lead_icon(&self, run_id: &str) -> IconName {
@@ -628,12 +661,7 @@ impl Shell {
 
     /// The colour the window takes: the open project's.
     pub(crate) fn tone(&self) -> Tone {
-        let entries = self.entries();
-        match (&self.nav.page, self.entry(&entries)) {
-            (Page::Operator, _) | (_, None) => theme::quiet_tone(),
-            (Page::Screen(s), _) if !s.of_project() => theme::quiet_tone(),
-            (_, Some(e)) => self.tone_of(e),
-        }
+        self.drawn.tone
     }
 
     pub(crate) fn open_operator(&mut self, _: &mut Window, cx: &mut Context<Self>) {
@@ -703,6 +731,7 @@ impl Render for Shell {
         let rail = Rail::of(cx);
         // The sidebar's New lead and the chips change the project alone, and some paths come back to the chat.
         self.follow_run();
+        self.drawn = self.look_up();
         let tone = self.tone();
         let banner = self.render_unreachable(cx);
         // The box drawn below says where a drop goes.

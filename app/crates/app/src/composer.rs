@@ -87,7 +87,7 @@ impl Shell {
             || window.has_active_dialog(cx)
             || self.finding(window, cx)
             || self.whereto.open
-            || self.naming.is_some()
+            || self.naming.as_ref().is_some_and(|n| n.input.is_some())
             || self.grouping.is_some()
         {
             return;

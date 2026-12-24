@@ -227,8 +227,14 @@ impl View {
         let services: Vec<(String, String)> = list.connectors.iter().filter(|c| account.services.contains(&c.service)).map(|c| (c.service.clone(), c.title.clone())).collect();
         let taken: Vec<ConnectorAccess> = list.access.iter().filter(|x| x.account_id == account.id).cloned().collect();
         // By its own folder where that is known: a repo can have the same name.
-        let groups: Vec<(String, String)> =
-            self.ctx.state().lists.groups.iter().map(|g| (g.own.as_ref().map(|p| p.repo.clone()).filter(|r| !r.is_empty()).unwrap_or_else(|| g.name.clone()), g.title.clone())).collect();
+        let groups: Vec<(String, String, String)> = self
+            .ctx
+            .state()
+            .lists
+            .groups
+            .iter()
+            .map(|g| (g.own.as_ref().map(|p| p.repo.clone()).filter(|r| !r.is_empty()).unwrap_or_else(|| g.name.clone()), g.name.clone(), g.title.clone()))
+            .collect();
         let (account, rule, me) = (account.clone(), rule.cloned(), cx.weak_entity());
         let projects = rule.is_none().then(|| host.api().list_projects(ListProjectsRequest::default()));
         let projects = async move {
@@ -247,7 +253,7 @@ impl View {
                 let others = (!taken.iter().any(|x| x.project_id == OTHERS)).then(|| (OTHERS.to_owned(), "Every other project".to_owned()));
                 let has = |path: &str| taken.iter().any(|x| x.here && x.path == path);
                 let has_group = |name: &str| taken.iter().any(|x| x.here && x.path.replace('\\', "/").ends_with(&format!("/groups/{name}")));
-                let groups = groups.iter().filter(|(_, name)| !has_group(name)).map(|(at, name)| (at.clone(), format!("{name} (super project)")));
+                let groups = groups.iter().filter(|(_, name, _)| !has_group(name)).map(|(at, _, title)| (at.clone(), format!("{title} (super project)")));
                 let repos = projects.iter().filter(|p| !has(&p.path)).map(|p| (p.path.clone(), p.name.clone()));
                 fields.push(Field::pick("project", "Project", others.into_iter().chain(groups).chain(repos)).placeholder("Choose a project"));
             }

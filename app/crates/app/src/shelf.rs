@@ -48,7 +48,7 @@ pub struct Tiles {
 /// The new name of a super project, typed in its frame. The input is made once the frame is there.
 pub struct Naming {
     key: String,
-    input: Option<(Entity<InputState>, Subscription)>,
+    pub(crate) input: Option<(Entity<InputState>, Subscription)>,
 }
 
 /// The list to pick the projects of a super project from.
@@ -484,7 +484,13 @@ impl Shell {
             self.close_grouping(cx);
         }
         let Some(naming) = self.naming.as_ref().filter(|n| n.input.is_none()) else { return };
-        let Some(name) = self.on_entry(&naming.key, |e| e.name.to_owned()) else { return };
+        let Some(name) = self.on_entry(&naming.key, |e| e.name.to_owned()) else {
+            // One just made is open and may not be on the lists yet; any other was ended on another device.
+            if self.nav.project.as_ref() != Some(&naming.key) {
+                self.naming = None;
+            }
+            return;
+        };
         let input = cx.new(|cx| InputState::new(window, cx).default_value(name));
         let done = cx.subscribe_in(&input, window, |this, _, event, window, cx| {
             if matches!(event, InputEvent::PressEnter { .. } | InputEvent::Blur) {
