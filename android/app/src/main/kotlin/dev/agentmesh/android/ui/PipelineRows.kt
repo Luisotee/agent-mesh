@@ -76,7 +76,7 @@ private fun firstLine(s: String) = s.lineSequence().firstOrNull { it.isNotBlank(
 
 /** The run's header: how many changes are merged, what waits in the backlog, one segment per change on a bar, and the lead's headline while it is fresh. */
 @Composable
-internal fun RunHeader(p: Pipeline, o: RunOverview, since: String) {
+internal fun RunHeader(p: Pipeline, o: RunOverview, since: String, /** An agent of it rests on its own background job: that is no quiet run. */ background: Boolean) {
     val headline = o.headline.trim()
     val stale = headline.isNotEmpty() && o.eventsSinceHeadline > 0
     val merged = mergedText(p)
@@ -92,7 +92,7 @@ internal fun RunHeader(p: Pipeline, o: RunOverview, since: String) {
         if (headline.isNotEmpty()) {
             Text(headline, Modifier.testTag("run-headline"), style = MaterialTheme.typography.bodyMedium, color = if (stale) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
             if (stale) Text("${o.eventsSinceHeadline} ${if (o.eventsSinceHeadline == 1) "event" else "events"} since the headline", style = MaterialTheme.typography.bodySmall, color = stateColors.needs)
-        } else if (merged.isEmpty() && o.workingCount == 0 && o.troubleCount == 0) {
+        } else if (merged.isEmpty() && !background && o.workingCount == 0 && o.troubleCount == 0) {
             Text("Nothing is running.", Modifier.testTag("run-headline"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (since.isNotEmpty()) Text(since, Modifier.testTag("run-since"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)

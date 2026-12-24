@@ -71,6 +71,7 @@ fun SearchScreen(model: HomeModel, a: HomeActions, onBack: () -> Unit) {
     val runtimes by LocalContainer.current.runtimes.collectAsStateWithLifecycleCompat()
     var asking by remember { mutableStateOf<Pair<String, AgentAction>?>(null) }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    OlderRuns(model, true)
     CompositionLocalProvider(LocalAsk provides { host, action -> asking = host to action }) {
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().imePadding().testTag("search"), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.widthIn(max = ReadingWidth).fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {

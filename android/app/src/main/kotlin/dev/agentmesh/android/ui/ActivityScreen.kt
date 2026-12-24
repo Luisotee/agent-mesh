@@ -10,6 +10,7 @@ import dev.agentmesh.android.store.HostState
 import dev.agentmesh.android.derive.waitingFor
 import dev.agentmesh.android.derive.tab
 import dev.agentmesh.android.derive.shortName
+import dev.agentmesh.android.derive.shownTitle
 import dev.agentmesh.android.derive.lastActivityMillis
 import dev.agentmesh.android.derive.isLead
 import dev.agentmesh.android.derive.askText
@@ -67,7 +68,7 @@ private fun bellOf(hostId: String, name: String, s: HostState, seen: Long): Bell
     // What waits says it already, at the top.
     val told = s.activity.filter { it.notice.forUser && !(it.notice.agentId in asking && it.notice.kind in ASKS) }.map {
         val n = it.notice
-        BellLine("$hostId:${it.seq}", hostId, name, n.agentId, n.kind, n.title, n.body, it.atMs, if (n.kind == "ready") Tab.Details else if (n.tab == "terminal") Tab.Terminal else Tab.Chat, it.seq in unread)
+        BellLine("$hostId:${it.seq}", hostId, name, n.agentId, n.kind, s.agents[n.agentId].let { a -> shownTitle(n.title, a, s.runs[a?.runId]) }, n.body, it.atMs, if (n.kind == "ready") Tab.Details else if (n.tab == "terminal") Tab.Terminal else Tab.Chat, it.seq in unread)
     }
     return Bell(hostId, waiting, told, s.activity.maxOfOrNull { it.seq } ?: 0L)
 }

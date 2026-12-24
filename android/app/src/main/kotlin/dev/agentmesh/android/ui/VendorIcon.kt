@@ -25,7 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.derive.Vendor
-import dev.agentmesh.android.derive.vendorOf
+import dev.agentmesh.android.derive.modelVendor
 import dev.agentmesh.android.theme.VendorColors
 
 /** Each vendor's colour in the theme in use; an unknown vendor is quiet. */
@@ -88,14 +88,13 @@ fun ExperimentIcon(contentDescription: String, size: Dp = 14.dp, modifier: Modif
 private val PATHS: Map<String, Path> by lazy { VENDOR_MARKS.mapValues { (_, d) -> PathParser().parsePathString(d).toPath() } }
 
 /**
- * The mark of the vendor behind an agent or a model, in the vendor's brand colour (the desktop's `VendorIcon`): an
- * agent's plan by its CLI `kind` and `model` (a Claude agent on a Go model bills OpenCode), or a model's own vendor by
- * a [vendor] given. OpenAI has no mark in the set, and an unknown kind has none at all: both get a letter badge, so a
+ * The mark of the vendor whose [model] it is, in the vendor's brand colour: of a model the app does not know, or none, its
+ * CLI's ([kind]); or the [vendor] given. OpenAI has no mark in the set, and an unknown kind has none at all: both get a letter badge, so a
  * row never lacks its icon.
  */
 @Composable
 fun VendorIcon(kind: String = "", model: String = "", vendor: Vendor? = null, size: Dp = 16.dp, modifier: Modifier = Modifier) {
-    val v = vendor ?: vendorOf(kind, model)
+    val v = vendor ?: modelVendor(kind, model)
     val color = vendorColor(v, LocalMeshTheme.current.vendors, MaterialTheme.colorScheme.onSurfaceVariant)
     val label = if (v == Vendor.Other && kind.isNotEmpty()) kind else v.label
     val path = MARK_KEY[v]?.let { PATHS[it] }
