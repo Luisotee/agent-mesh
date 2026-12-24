@@ -26,7 +26,7 @@ export function Radio({ className, ...props }: React.ComponentProps<typeof BaseR
 export function Checkbox({ className, ...props }: React.ComponentProps<typeof BaseCheckbox.Root>) {
   return (
     <BaseCheckbox.Root
-      className={cn('grid size-4 shrink-0 place-items-center rounded-[4px] border border-input bg-surface outline-none focus-visible:ring-2 focus-visible:ring-ring data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground data-disabled:opacity-50', className)}
+      className={cn('grid size-[18px] shrink-0 cursor-pointer place-items-center rounded-[5px] border border-input bg-background outline-none focus-visible:ring-2 focus-visible:ring-ring data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground data-disabled:opacity-50', className)}
       {...props}
     >
       <BaseCheckbox.Indicator>

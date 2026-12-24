@@ -1,13 +1,17 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/geist';
+@import '@fontsource-variable/onest';
 @import '@fontsource-variable/jetbrains-mono';
 @source '../node_modules/streamdown/dist/*.js';
 
-/* Tailwind's setup and nothing else: the theme's tokens (src/theme.ts) become utilities, the bundled fonts load from the app's own files, and two animations (the skeleton's shimmer, the working pulse) are named here. */
-/* A finger is the main pointer (a phone, a tablet): `coarse:` classes give 44 px targets and show what only a hover shows. */
+/* A finger is the main pointer: `coarse:` classes give 44 px targets and show what only a hover shows. */
 @custom-variant coarse (@media (pointer: coarse));
 
 @theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-black: #000;
+  --color-white: #fff;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
@@ -32,14 +36,6 @@
   --color-state-done: var(--state-done);
   --color-state-failed: var(--state-failed);
   --color-state-unknown: var(--state-unknown);
-  --color-hue-1: var(--hue-1);
-  --color-hue-2: var(--hue-2);
-  --color-hue-3: var(--hue-3);
-  --color-hue-4: var(--hue-4);
-  --color-hue-5: var(--hue-5);
-  --color-hue-6: var(--hue-6);
-  --color-hue-7: var(--hue-7);
-  --color-hue-8: var(--hue-8);
   --color-vendor-claude: var(--vendor-claude);
   --color-vendor-gemini: var(--vendor-gemini);
   --color-vendor-openai: var(--vendor-openai);
@@ -59,12 +55,30 @@
   --color-vendor-stepfun: var(--vendor-stepfun);
   --color-vendor-local: var(--vendor-local);
   --color-glow: var(--glow);
-  /* A project's identity hue (src/hue.ts sets --hue on the element that carries it). */
-  --color-identity: var(--hue, var(--primary));
-  --font-sans: var(--font-ui, 'Geist Variable', ui-sans-serif, system-ui, sans-serif);
-  --font-mono: var(--font-code, 'JetBrains Mono Variable', ui-monospace, 'Cascadia Code', Menlo, monospace);
+  --color-identity: var(--rail-tone, var(--primary));
+
+  /* The design's own (`theme.ts` `extras`). `--rail-tone` and `--rail-tint` are the project's, set on the element that carries it (`look.ts` `toneStyle`). */
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-hover: var(--hover);
+  --color-track: var(--track);
+  --color-disc: var(--disc);
+  --color-needtx: var(--needtx);
+  --color-onneed: var(--onneed);
+  --color-needbg: var(--needbg);
+  --color-ondone: var(--ondone);
+  --color-picked: var(--picked);
+  --color-term: var(--term);
+  --color-tone: var(--rail-tone, var(--foreground));
+  --color-tint: var(--rail-tint, var(--card));
+
+  --font-sans: var(--font-ui, 'Onest Variable', ui-sans-serif, system-ui, sans-serif);
+  --font-mono: var(--font-code, 'JetBrains Mono Variable', ui-monospace, Menlo, monospace);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --animate-shimmer: shimmer 1.6s ease-in-out infinite;
   --animate-working: working 2s ease-in-out infinite;
+  --animate-turn: spin 1.8s linear infinite;
   @keyframes shimmer {
     0% { background-position: 100% 0; }
     100% { background-position: -100% 0; }
@@ -79,13 +93,20 @@
   * {
     @apply border-border;
     scrollbar-width: thin;
-    scrollbar-color: var(--border) transparent;
+    scrollbar-color: var(--track) transparent;
   }
-  /* A checkbox is a bigger target for a finger (its label's padding does the rest). */
   input[type='checkbox'] {
     @apply coarse:size-5;
   }
+  /* Safari zooms the page in on a field with smaller text. */
+  input, textarea, select {
+    @apply coarse:text-base!;
+  }
   body {
-    @apply bg-background text-foreground font-sans text-(length:--ui-text) antialiased;
+    @apply overscroll-none bg-background font-sans text-[15px] text-foreground antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  a, button {
+    @apply outline-none focus-visible:ring-2 focus-visible:ring-ring;
   }
 }
