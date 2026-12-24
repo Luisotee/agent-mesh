@@ -15,6 +15,7 @@ import glob
 import json
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -40,13 +41,26 @@ PLAN = """# Plan: return `restockedAt` on GET /products/:id
 ## Done when
 `pnpm test && pnpm lint && pnpm build` pass."""
 
-LEAD_ASK = 'shop-web needs restockedAt from shop-api for the "back in stock" badge: hand shop-api the field and build the badge here'
+LEAD_ASK = 'shop-web needs restockedAt from shop-api for a "back in stock" badge. Build the badge here too, and show prices in the shop\'s currency'
 LEAD_TURN = [
-    'This splits across two repos: shop-api has to return the field, shop-web shows the badge. I will start a worker in shop-api for the field (it plans first) and one here for the badge.',
+    'This splits across two repos: shop-api has to return the field, shop-web shows the badge. I will start a worker in shop-api for the field (it plans first) and two here: the badge, and the prices.',
     ('Bash', {'command': 'mesh spawn --repo ../shop-api --slug restocked-at --tier strong', 'description': 'Start a worker in shop-api'}, 'started shop-api-restocked-at (claude, opus, planning)'),
-    ('Bash', {'command': 'mesh spawn --repo . --slug badge --tier mid', 'description': 'Start a worker for the badge'}, 'started shop-web-badge (claude, sonnet)'),
-    'Both workers are running. `shop-api-restocked-at` sends its plan before it changes anything; the badge worker already has its task.',
+    ('Bash', {'command': 'mesh spawn --repo . --slug badge --tier mid', 'description': 'Start a worker for the badge'}, 'started shop-web-badge'),
+    ('Bash', {'command': 'mesh spawn --repo . --slug price-format --tier mid', 'description': 'Start a worker for the prices'}, 'started shop-web-price-format'),
+    'All three are running. `shop-api-restocked-at` sends its plan before it changes anything; the other two build already.',
 ]
+PRICE_ASK = 'Show every price with the shop\'s own currency, and open the PR'
+PRICE = 'export const formatPrice = (value: number, currency: string) =>\n  new Intl.NumberFormat(undefined, { style: "currency", currency }).format(value)\n'
+# Stands in for GitHub's CLI: the one pull request of the made-up run, on the branch it is asked for.
+GH = '''#!/bin/sh
+case "$*" in
+  "pr list "*"--head BRANCH "*|"pr view "*"/214 "*) ;;
+  "pr list "*) echo '[]'; exit ;;
+  *) echo "not in this sample: $*" >&2; exit 1 ;;
+esac
+pr="$(cat "$0.json")"
+case "$2" in list) echo "[$pr]" ;; *) echo "$pr" ;; esac
+'''
 API_ASK = 'Return restockedAt on GET /products/:id for the badge in shop-web. Send the plan first.'
 API_TURN = [
     'I will look at how the product is read and returned before I plan.',
@@ -98,7 +112,9 @@ class Stage:
             os.makedirs(os.path.dirname(f'{folder}/{path}'), exist_ok=True)
             with open(f'{folder}/{path}', 'w') as f:
                 f.write(text)
-        for args in (['init', '-q', '-b', 'main'], ['add', '.'], ['commit', '-q', '-m', 'init']):
+        # GitHub's address in name only: git itself is sent to this folder.
+        github = ['remote', 'add', 'origin', f'https://github.com/example-shop/{name}.git']
+        for args in (['init', '-q', '-b', 'main'], github, ['config', f'url.{folder}.insteadOf', f'https://github.com/example-shop/{name}.git'], ['add', '.'], ['commit', '-q', '-m', 'init']):
             subprocess.run(['git', '-C', folder, *args], env=self.env, check=True)
         return folder
 
@@ -125,9 +141,12 @@ class Stage:
         for name in names:
             self.mesh('prompt', agents[name]['id'], '--text', '/hold')
 
-    def tell(self, name, prompt, turn):
+    def tell(self, name, prompt, turn, until=None):
         """Writes a believable conversation over what the fake agent recorded (its own names real paths), before its chat is opened."""
-        session = self.agents()[name]['sessionId']
+        agent = self.agents()[name]
+        session = agent['sessionId']
+        if agent['kind'] == 'opencode':
+            return self.tell_opencode(session, agent['model'], prompt, turn)
         for _ in range(60):
             files = glob.glob(f'{self.home}/.claude/projects/*/{session}.jsonl')
             if files:
@@ -138,9 +157,12 @@ class Stage:
         lines = []
 
         def line(kind, content):
-            at = datetime.now(timezone.utc) - timedelta(seconds=(30 - len(lines)) * 20)
+            at = (until or datetime.now(timezone.utc)) - timedelta(seconds=(30 - len(lines)) / 10)
+            told = {'role': kind, 'content': content}
+            if kind == 'assistant':
+                told |= {'id': f'msg_{session}_{len(lines)}', 'model': agent['model'], 'usage': {'input_tokens': 2_400, 'cache_creation_input_tokens': 31_000, 'cache_read_input_tokens': 96_000, 'output_tokens': 3_100}}
             lines.append(json.dumps({'type': kind, 'uuid': f'{session}-{len(lines)}', 'timestamp': at.isoformat(), 'sessionId': session,
-                                     'isSidechain': False, 'message': {'role': kind, 'content': content}}))
+                                     'isSidechain': False, 'requestId': f'req_{len(lines)}', 'message': told}))
         line('user', prompt)
         for i, step in enumerate(turn):
             if isinstance(step, str):
@@ -149,8 +171,50 @@ class Stage:
                 tool, given, result = step
                 line('assistant', [{'type': 'tool_use', 'id': f'toolu_{session}_{i}', 'name': tool, 'input': given}])
                 line('user', [{'type': 'tool_result', 'tool_use_id': f'toolu_{session}_{i}', 'content': result}])
-        with open(files[0], 'w') as f:
+        # A new file in its place: the daemon reads on from where it was in one that only grew.
+        with open(f'{files[0]}.new', 'w') as f:
             f.write('\n'.join(lines) + '\n')
+        os.replace(f'{files[0]}.new', files[0])
+
+    def tell_opencode(self, session, model, prompt, turn):
+        db = sqlite3.connect(f'{self.home}/.local/share/opencode/opencode.db', timeout=10)
+        provider, _, name = model.partition('/')
+        at = int(time.time() * 1000) - 3_000
+        for table in ('part', 'message'):
+            db.execute(f'DELETE FROM {table} WHERE session_id = ?', (session,))
+
+        def message(role, *parts, done=True):
+            nonlocal at
+            at += 100
+            told = {'role': role, 'time': {'created': at, **({'completed': at + 90} if done else {})}}
+            if role == 'assistant':
+                told |= {'providerID': provider, 'modelID': name, 'tokens': {'input': 38_000, 'output': 2_600, 'reasoning': 0, 'cache': {'read': 74_000, 'write': 0}}, **({'finish': 'stop'} if done else {})}
+            db.execute('INSERT INTO message VALUES (?, ?, ?, ?, ?)', (f'msg_{at}', session, at, at, json.dumps(told)))
+            for i, part in enumerate(parts):
+                db.execute('INSERT INTO part VALUES (?, ?, ?, ?, ?, ?)', (f'prt_{at}_{i}', f'msg_{at}', session, at, at, json.dumps(part)))
+        message('user', {'type': 'text', 'text': prompt})
+        for step in turn:
+            if isinstance(step, str):
+                message('assistant', {'type': 'text', 'text': step})
+            else:
+                tool, given, result = step
+                message('assistant', {'type': 'tool', 'tool': tool.lower(), 'callID': f'call_{at}', 'state': {'status': 'completed', 'input': given, 'output': result}})
+        message('assistant', done=False)  # still at work
+        db.commit()
+        db.close()
+
+    def pull_request(self, agent, title):
+        """The agent's branch has a pull request, by a `gh` of our own: nothing asks GitHub."""
+        head = subprocess.run(['git', '-C', agent['worktree'], 'rev-parse', 'HEAD'], env=self.env, check=True, capture_output=True, text=True).stdout.strip()
+        done = {'__typename': 'CheckRun', 'status': 'COMPLETED', 'conclusion': 'SUCCESS'}
+        pr = {'number': 214, 'title': title, 'url': 'https://github.com/example-shop/shop-web/pull/214', 'state': 'OPEN', 'isDraft': False, 'baseRefName': 'main', 'headRefOid': head,
+              'headRefName': agent['branch'], 'headRepository': {'name': 'shop-web'}, 'headRepositoryOwner': {'login': 'example-shop'},
+              'statusCheckRollup': [{**done, 'name': 'lint'}, {**done, 'name': 'test'}, {**done, 'name': 'build'}]}
+        with open(f'{self.dir}/bin/gh', 'w') as f:
+            f.write(GH.replace('BRANCH', agent['branch']))
+        with open(f'{self.dir}/bin/gh.json', 'w') as f:
+            json.dump(pr, f)
+        os.chmod(f'{self.dir}/bin/gh', 0o755)
 
     def quota(self):
         """Claude's plan windows as `mesh statusline` records them, made up; the host reads a file under five minutes old."""
@@ -173,30 +237,44 @@ class Stage:
         lead, search, hourly = self.lead('Back-in-stock badge', web, 'lead'), self.lead('Fix the search filters', web, 'search'), self.lead('Add hourly forecasts', weather, 'lead')
         by = self.idle(lead, search, hourly)[lead]['id']
         self.mesh('spawn', '--repo', api, '--role', 'worker', '--slug', 'restocked-at', '--kind', 'claude', '--tier', 'strong', '--why', 'sample', '--about', 'Return restockedAt on GET /products/:id', by=by)
-        self.mesh('spawn', '--repo', web, '--role', 'worker', '--slug', 'badge', '--kind', 'claude', '--tier', 'mid', '--why', 'sample', '--about', 'Show the back-in-stock badge', by=by)
-        badge = self.idle('shop-api-restocked-at', 'shop-web-badge')['shop-web-badge']
+        self.mesh('spawn', '--repo', web, '--role', 'worker', '--slug', 'badge', '--kind', 'opencode', '--model', 'opencode-go/glm-5.3', '--why', 'sample', '--about', 'Show the back-in-stock badge', by=by)
+        self.mesh('spawn', '--repo', web, '--role', 'worker', '--slug', 'price-format', '--kind', 'agy', '--model', 'gemini-4-neon-high', '--why', 'sample', '--about', 'Show prices in the shop\'s currency', by=by)
+        agents = self.idle('shop-api-restocked-at', 'shop-web-badge', 'shop-web-price-format')
+        badge, price = agents['shop-web-badge'], agents['shop-web-price-format']
+        with open(f'{price["worktree"]}/src/components/formatPrice.ts', 'w') as f:
+            f.write(PRICE)
+        for args in (['add', '.'], ['commit', '-q', '-m', 'Prices in the shop\'s currency']):
+            subprocess.run(['git', '-C', price['worktree'], *args], env=self.env, check=True)
+        self.pull_request(price, 'Prices in the shop\'s currency')
+        self.mesh('prompt', price['id'], '--text', PRICE_ASK)
         with open(f'{badge["worktree"]}/src/components/ProductCard.tsx', 'w') as f:
             f.write(CARD_NEW)
         with open(f'{badge["worktree"]}/src/components/isBackInStock.ts', 'w') as f:
             f.write('const WEEK = 7 * 24 * 60 * 60 * 1000\n\nexport function isBackInStock(restockedAt: string | null): boolean {\n  return restockedAt !== null && Date.now() - Date.parse(restockedAt) < WEEK\n}\n')
+        planned = datetime.now(timezone.utc)
         self.plan()
         time.sleep(2)  # the lead is told of the plan
         self.idle(lead)
         self.work('shop-web-badge', search, hourly)
         time.sleep(3)
-        self.tell(lead, LEAD_ASK, LEAD_TURN)
+        self.tell(lead, LEAD_ASK, LEAD_TURN, planned)
         self.tell('shop-web-badge', BADGE_ASK, BADGE_TURN)
-        self.tell('shop-api-restocked-at', API_ASK, API_TURN)
+        self.tell('shop-api-restocked-at', API_ASK, API_TURN, planned)
+        self.mesh('prs', '--run-id', agents['shop-web-badge']['runId'])  # read now, not at the next look
         self.tell(search, 'The price filter drops products that cost exactly the maximum', ['The upper bound is exclusive in `filterByPrice`. I am changing it to include the maximum and adding the missing case.'])
         self.tell(hourly, 'Return the next 24 hours beside the daily forecast', ['The provider already sends hourly values; the handler drops them. I will keep the first 24.'])
 
     def servers(self):
         """Settings › Knowledge: example names, documentation addresses (RFC 5737) and a made-up secret."""
-        host = lambda name, address, about, service, port, what: self.mesh('knowledge', 'host-set', '--name', name, '--address', address, '--user', 'deploy', '--about', about,
-                                                                           '--services', json.dumps({'name': service, 'port': port, 'about': what}))
-        host('web-1', '203.0.113.10', 'the shop front end and its nginx', 'shop-web', 3000, 'the storefront')
-        host('db-1', '203.0.113.11', 'Postgres for shop-api', 'postgres', 5432, 'the shop database')
-        self.mesh('knowledge', 'note-set', '--name', 'deploys', '--about', 'how a release goes out', '--body', 'Merge to main, then run the deploy script on web-1. Never deploy on a Friday.', '--kinds', 'claude')
+        def host(name, address, about, *services):
+            given = [v for service, port, what in services for v in ('--services', json.dumps({'name': service, 'port': port, 'about': what}))]
+            self.mesh('knowledge', 'host-set', '--name', name, '--address', address, '--user', 'deploy', '--about', about, *given)
+        host('web-1', '203.0.113.10', 'the shop front end and its nginx', ('shop-web', 3000, 'the storefront'), ('nginx', 443, 'TLS and the static files'))
+        host('db-1', '203.0.113.11', 'Postgres for shop-api', ('postgres', 5432, 'the shop database'))
+        host('jobs-1', '203.0.113.12', 'order mails and the nightly import', ('worker', 8080, 'the job queue'))
+        self.mesh('knowledge', 'host-owner', '--name', 'web-1', '--owner', 'work', '--org', 'Example Shop')
+        self.mesh('knowledge', 'note-set', '--name', 'deploys', '--about', 'how a release goes out', '--body', 'Merge to main, then run the deploy script on web-1. Never deploy on a Friday.')
+        self.mesh('knowledge', 'note-set', '--name', 'backups', '--about', 'where the nightly copies are', '--body', 'db-1 is copied to jobs-1 every night at 03:00 and kept for 30 days.')
         made_up = f'{self.dir}/made-up-token'
         with open(made_up, 'w') as f:
             f.write('made-up-token-0000')
@@ -311,6 +389,8 @@ def pictures(stage, out):
     cam.press(PLANNER, 1500)
     hero.mark()
     time.sleep(2.5)
+    # The plan is built by the CLI that wrote it.
+    stage.mesh('set', '--key', 'agents.kinds_off', '--value', '["agy","opencode"]')
     cam.press('Approve', 900)
     cam.press(LEAD, 400)
     stage.idle('shop-api-restocked-at')
@@ -339,7 +419,7 @@ def main():
     args = args.parse_args()
     if args.hold:
         os.environ.setdefault('AGENT_MESH_UI_LISTEN', '127.0.0.1:47931')
-    os.environ['AGENT_MESH_UI_SCALE'] = '2'
+    os.environ |= {'AGENT_MESH_UI_SCALE': '2', 'AGENT_MESH_UI_CLIS': '1'}
     ui('start', '1440x900')
     try:
         stage = Stage()
