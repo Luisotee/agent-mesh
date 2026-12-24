@@ -177,8 +177,8 @@ pub fn wait_sentence(w: &AgentWait) -> String {
         AgentWaitKind::Answer => format!("Asked {from}"),
         AgentWaitKind::Reported => format!("Reported to {from}"),
         AgentWaitKind::Dialog => "Dialog in terminal".into(),
-        _ if w.from.is_empty() || w.from == "user" => "Idle".into(),
-        _ => format!("Waiting for {from}"),
+        // Nothing is owed: it is there for the next message.
+        _ => "Idle".into(),
     }
 }
 

@@ -515,6 +515,8 @@ impl Shell {
         if !quiet && (status.badge != Badge::Idle || lead) {
             return None;
         }
+        // The sidebar's word for it.
+        let doing = agent_mesh_client::words::doing(self.state(), agent);
         Some(
             h_flex()
                 .ml(px(45.))
@@ -528,7 +530,7 @@ impl Shell {
                 .border_dashed()
                 .border_color(rail.line)
                 .child(parts::icon(IconName::Moon, 16.).text_color(rail.pause))
-                .child(div().flex_1().text_color(rail.muted).child(if quiet { "Quiet".to_owned() } else { status.words }))
+                .child(div().flex_1().text_color(rail.muted).child(doing))
                 .into_any_element(),
         )
     }

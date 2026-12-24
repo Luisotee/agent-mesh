@@ -177,7 +177,7 @@ fn asks(p: &PendingPermission) -> String {
 
 /// Words that say more of an agent than the step of the road it is at.
 fn without_road(said: &str) -> bool {
-    matches!(said, "Stopped" | "Quiet")
+    matches!(said, "Stopped" | "Quiet" | "At a limit")
 }
 
 /// The tasks of a run: those still open, the most urgent first, then those that are over. A worker with a prompt held for

@@ -117,12 +117,13 @@ impl Shell {
         let Some(agent) = slot.state.agents.get(agent) else { return };
         let (host, id, worker) = (slot.host.clone(), agent.id.clone(), agent.role() == AgentRole::Worker);
         let of = format!("tiers.{}.", agent.kind);
-        let mut tiers: Vec<(String, String)> = vec![(String::new(), "The tier it planned on".to_owned())];
-        for tier in slot.state.settings.keys().filter_map(|k| k.strip_prefix(&of)?.split('.').next()) {
-            if tiers.iter().all(|t| t.0 != tier) {
-                tiers.push((tier.to_owned(), tier.to_owned()));
-            }
-        }
+        // The host wants the tier named. It starts on the one the agent planned on, else on what a plan usually takes.
+        let usual = if agent.tier.is_empty() { "strong" } else { &agent.tier };
+        let mut tiers: Vec<&str> = slot.state.settings.keys().filter_map(|k| k.strip_prefix(&of)?.split('.').next()).collect();
+        tiers.sort_by_key(|t| (["light", "mid", "strong", "top"].iter().position(|k| k == t).unwrap_or(usize::MAX), *t));
+        tiers.dedup();
+        let at = tiers.iter().find(|t| **t == usual).or(tiers.first()).map_or_else(String::new, |t| (*t).to_owned());
+        let tiers: Vec<(String, String)> = tiers.into_iter().map(|t| (t.to_owned(), t.to_owned())).collect();
         let task = move |v: &kit::Values| worker && v.raw("type") == "task";
         let form = FormSpec {
             title: format!("Message {}", short_name(agent)),
@@ -131,7 +132,7 @@ impl Shell {
             fields: vec![
                 Field::segments("type", "Kind", &[("task", "Task"), ("answer", "Answer"), ("info", "Info")], "task"),
                 Field::switch("plan", "Plan first", false).when(task),
-                Field::pick("tier", "Planning tier", tiers).when(move |v| task(v) && v.on("plan")),
+                Field::pick("tier", "Planning tier", tiers).at(at).when(move |v| task(v) && v.on("plan")),
                 Field::text("body", "Message", 5, ""),
             ],
         };

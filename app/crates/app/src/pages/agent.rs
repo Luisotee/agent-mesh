@@ -2,9 +2,10 @@
 
 use std::time::Duration;
 
+use agent_mesh_client::lists::is_alive;
 use agent_mesh_client::proto::AgentRole;
 use agent_mesh_client::proto::{Agent, AgentState, ArchiveAgentRequest, GetAgentChangesRequest, GetAgentChangesResponse, GetAgentProgressRequest, GetAgentProgressResponse, ResumeAgentRequest};
-use agent_mesh_client::words::{repo_name, short_name, wait_sentence};
+use agent_mesh_client::words::{named, repo_name, short_name, wait_sentence};
 use agent_mesh_client::work::{ArchiveAdvice, can_archive};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::WindowExt as _;
@@ -161,8 +162,10 @@ impl View {
         };
         let mut sections = Vec::new();
         let mut now = Vec::new();
-        if let Some(wait) = &progress.wait {
-            now.push(Row::new(IconName::Hourglass, wait_sentence(wait), cx).build(cx));
+        // One that has ended waits for nothing.
+        let alive = self.ctx.agent.as_ref().and_then(|id| self.ctx.state().agents.get(id).cloned()).is_some_and(|a| is_alive(&a));
+        if let Some(wait) = progress.wait.as_ref().filter(|_| alive) {
+            now.push(Row::new(IconName::Hourglass, named(&self.ctx.state(), &wait_sentence(wait)), cx).build(cx));
         }
         if let Some(context) = progress.context() {
             now.push(Row::new(IconName::Gauge, "Conversation", cx).line(context.text).build(cx));
