@@ -51,6 +51,14 @@ const HISTORY_IDLE: Duration = Duration::from_secs(3);
 /// An event older than this wasn't "just now": history replayed after a reconnect doesn't notify.
 const LIVE_WITHIN_MS: i64 = 60_000;
 
+/// What an approved plan is built with, and the host's words on why.
+pub struct Building {
+    pub kind: String,
+    pub model: String,
+    pub effort: String,
+    pub why: String,
+}
+
 /// A host. Cheap to clone.
 #[derive(Clone)]
 pub struct Host(Arc<Inner>);
@@ -239,8 +247,8 @@ impl Host {
 
     /// Approves the plan of `agent`. A worker in its plan phase goes on to building (only `ApproveAgent` moves it on), on
     /// what was preset for it at spawn, else on the host's automatic pick; a lead's plan has no plan phase on the host and
-    /// is answered. Returns what the building goes on with: its CLI, model and effort, or none for a lead's.
-    pub fn approve_plan(&self, agent: &Agent) -> Call<Option<(String, String, String)>> {
+    /// is answered. Returns what the building goes on with, or none for a lead's.
+    pub fn approve_plan(&self, agent: &Agent) -> Call<Option<Building>> {
         if !(agent.role() == AgentRole::Worker && agent.phase() == AgentPhase::Planning) {
             let answered = self.answer(&agent.id, "approved");
             return Call::spawn(self.runtime(), async move { answered.await.map(|()| None) });
@@ -265,7 +273,7 @@ impl Host {
             // It may still be on the model it planned with.
             let to = answer.reopen.unwrap_or_default();
             let pick = |new: String, now: String| if new.is_empty() { now } else { new };
-            Ok(Some((on.kind, pick(to.model, on.model), pick(to.effort, on.effort))))
+            Ok(Some(Building { kind: on.kind, model: pick(to.model, on.model), effort: pick(to.effort, on.effort), why: answer.note }))
         })
     }
 

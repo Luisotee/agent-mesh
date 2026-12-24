@@ -425,10 +425,11 @@ impl Shell {
                     action(SharedString::from(format!("approve-{}", m.id)), "Approve", rail.need, rail.onneed, cx).disabled(typed).on_click(cx.listener(move |this, _, window, cx| {
                         let Some(slot) = this.slot() else { return };
                         let state = slot.host.state();
+                        let who = agent_mesh_client::words::short_name(&agent);
                         kit::go(slot.host.approve_plan(&agent), window, cx, move |on, window, cx| {
-                            if let Some((kind, model, effort)) = on {
-                                let name = if model.is_empty() { agent_mesh_client::models::cli_name(&kind).to_owned() } else { look::model_name(&state, &kind, &model) };
-                                window.toast(Toast::said(format!("Approved: builds on {}", format!("{name} {effort}").trim_end())), cx);
+                            if let Some(on) = on {
+                                let with = if on.model.is_empty() { agent_mesh_client::models::cli_name(&on.kind).to_owned() } else { look::model_name(&state, &on.kind, &on.model) };
+                                window.toast(Toast::said(format!("{who} now builds with {}", format!("{with} {}", on.effort).trim_end())).details(on.why), cx);
                             }
                         });
                     }))
