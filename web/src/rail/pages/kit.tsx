@@ -86,9 +86,10 @@ export const Entry = ({ icon: Icon, name, note, on, href }: { icon: LucideIcon; 
     </a>
   </li>
 )
-export const DetailHead = ({ name, children }: { name: string; children?: ReactNode }) => (
-  <div className="flex min-h-[34px] flex-wrap items-center gap-1.5">
-    <h2 className="min-w-0 flex-1 truncate text-[19px] font-bold">{name}</h2>
+/** `titled`: a phone's header says the name already. */
+export const DetailHead = ({ name, titled, children }: { name: string; titled?: boolean; children?: ReactNode }) => (
+  <div className={cn('flex min-h-[34px] flex-wrap items-center gap-1.5', titled && 'max-md:justify-end')}>
+    <h2 className={cn('min-w-0 flex-1 truncate text-[19px] font-bold', titled && 'max-md:sr-only')}>{name}</h2>
     {children}
   </div>
 )

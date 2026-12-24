@@ -38,7 +38,7 @@ export function HostsPage({ sub }: { sub?: string }) {
   const add = many && <Btn icon={Plus} onClick={() => setAdding(true)}>Add host</Btn>
   return (
     <Page id="hosts" actions={add} within={many && picked ? { name: picked.info.name, up: () => up({ at: 'page', page: 'hosts' }) } : undefined}>
-      {many ? <Beside open={!!picked} list={<Entries>{hosts.map((h) => <HostEntry key={h.info.id} host={h} on={h === host} />)}</Entries>}><Detail key={host.info.id} host={host} /></Beside> : <Detail host={host} />}
+      {many ? <Beside open={!!picked} list={<Entries>{hosts.map((h) => <HostEntry key={h.info.id} host={h} on={h === host} />)}</Entries>}><Detail key={host.info.id} host={host} titled={!!picked} /></Beside> : <Detail host={host} />}
       <Dialog open={adding} onOpenChange={setAdding}>
         <DialogContent title="Add a host">{many && <HostedSignIn onDone={() => setAdding(false)} />}</DialogContent>
       </Dialog>
@@ -51,7 +51,7 @@ function HostEntry({ host, on }: { host: HostRuntime; on: boolean }) {
   return <Entry icon={Server} name={host.info.name} on={on} href={href({ at: 'page', page: 'hosts', sub: host.info.id })} note={up ? undefined : <span className="text-needtx">offline</span>} />
 }
 
-function Detail({ host }: { host: HostRuntime }) {
+function Detail({ host, titled }: { host: HostRuntime; titled?: boolean }) {
   const app = useApp()
   const conn = useHostState(host, (s) => s.conn)
   const daemon = useHostState(host, (s) => s.daemon)
@@ -90,7 +90,7 @@ function Detail({ host }: { host: HostRuntime }) {
 
   return (
     <Column>
-      <DetailHead name={host.info.name}>
+      <DetailHead name={host.info.name} titled={titled}>
         {own && <Btn main icon={Smartphone} disabled={conn.kind !== 'ready'} onClick={pair}>Pair device</Btn>}
         <More of={host.info.name} entries={[{ label: 'Connection log', onSelect: () => setLog(true) }, { label: 'Reconnect', onSelect: () => host.connection.retryNow() }, 'separator', { label: 'Remove', destructive: true, onSelect: remove }]} />
       </DetailHead>
