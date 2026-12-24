@@ -1,0 +1,328 @@
+import { toJson, type JsonValue } from '@bufbuild/protobuf'
+import { ValueSchema } from '@bufbuild/protobuf/wkt'
+import { Bell, Bot, ChevronDown, ChevronRight, Folder, FolderCog, Gauge, GitPullRequest, Globe, House, Info, Keyboard, Mic, Palette, Pencil, RefreshCw, Search, Send, Settings as Cog, SlidersHorizontal, Undo2, type LucideIcon } from 'lucide-react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { resetSetting, setSetting } from '@/actions'
+import { cliChoices, cliName, cliUnavailable } from '@/cli'
+import { Input } from '@/components/ui/input'
+import { Popover } from '@/components/ui/popover'
+import { useApp, useAppState, useHostState } from '@/context'
+import type { Setting } from '@/gen/agentmesh/v1/types_pb'
+import { chordFromEvent, displayChord, parseChord, sameChord } from '@/keys'
+import { hostLocalEngines } from '@/local-engines'
+import { cn } from '@/lib/utils'
+import type { HostRuntime } from '@/model'
+import { controlFor, fromText, labelOf, PER_PROJECT, sectionsOf, toText, type Control } from '@/settings-form'
+import { themes } from '@/theme'
+import { ask } from '../ask'
+import { takenByBrowser } from '../keys'
+import { IconButton } from '../parts/bits'
+import { Toggle } from '../parts/form'
+import { go, href, up } from '../router'
+import { RAIL } from '../theme'
+import { useLists } from '../use'
+import { openForm } from './form'
+import { Beside, Blank, Btn, Column, Entries, Entry, Group, MenuButton, Page, Pick, Row, RowsSkeleton, Section, tell, usePageHost, useReadOnly, useUnreached } from './kit'
+import { LocalModels } from './local'
+import { PushRow } from './push'
+
+/** Settings that do nothing in a browser: a window's own, and the second key of the search, which its row shows. */
+const NOT_HERE = new Set(['app.dock.new_agents', 'app.tray.close_to_tray'])
+const PALETTE_TOO = 'app.keys.search'
+const LOCAL = 'Local models'
+const CLI_IDS = ['claude', 'agy', 'opencode', 'opencode-go', 'copilot', 'codex', 'cursor', 'grok']
+/** The small groups a long section is cut into, by the start of the key; what none of them takes comes first. */
+const TOPICS: [string, string[]][] = [
+  ['Leads and runs', ['leads.', 'mode.', 'pace.', 'titles.', 'idle_retire', 'restart.']],
+  ['CLIs', ['agents.', 'launch.', 'canary.']],
+  ['CLIs by role', ['roles.']],
+  ['Local engines', ['local.']],
+  ['Knowledge', ['knowledge.']],
+  ['Web chat apps', ['webapps.']],
+  ['Quota', ['quota_', 'usage.']],
+  ['At a limit', ['limits.', 'accounts.']],
+  ['This computer', ['min_free_mb', 'caps.', 'housekeeping.', 'memory_', 'worker_']],
+]
+const ICONS: Record<string, LucideIcon> = { Appearance: Palette, Notifications: Bell, Shortcuts: Keyboard, 'Agents and models': Bot, Reviews: GitPullRequest, 'Projects and autonomy': Folder, 'Voice and recordings': Mic, 'Limits and quota': Gauge, Delivery: Send, 'Remote access': Globe, Updates: RefreshCw, [LOCAL]: House }
+
+const slug = (group: string) => group.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+const json = (v: Setting['value']): unknown => (v ? toJson(ValueSchema, v) : undefined)
+const word = (choice: string) => (choice === '' ? 'Default' : CLI_IDS.includes(choice) ? cliName(choice) : choice.charAt(0).toUpperCase() + choice.slice(1).replace(/[_-]/g, ' '))
+const controlOf = (s: Setting): Control => controlFor(s.schema?.type ?? 'json', s.schema?.choices ?? [])
+
+/** One line of a group: a setting, or one and its copies for each CLI. */
+interface Item { key: string; head?: Setting; clis: [cli: string, setting: Setting][] }
+function itemsOf(rows: Setting[]): Item[] {
+  const out: Item[] = []
+  for (const s of rows) {
+    const at = s.key.lastIndexOf('.')
+    const cli = at > 0 && CLI_IDS.includes(s.key.slice(at + 1)) ? s.key.slice(at + 1) : ''
+    const key = cli ? s.key.slice(0, at) : s.key
+    let item = out.find((i) => i.key === key)
+    if (!item) out.push((item = { key, clis: [] }))
+    if (cli) item.clis.push([cli, s])
+    else item.head = s
+  }
+  return out
+}
+
+/** The computer's settings, made from the list it sends: its groups at the left, a row for each with a control by its type. */
+export function SettingsPage({ sub }: { sub?: string }) {
+  const host = usePageHost()
+  const unreached = useUnreached(host)
+  const settings = useHostState(host, (s) => s.settings)
+  const daemon = useHostState(host, (s) => s.daemon)
+  const hosts = useAppState((s) => s.hosts)
+  // The address holds a group, or the key of a setting something asked to show.
+  const asked = sub && /[._]/.test(sub) ? sub : ''
+  const [query, setQuery] = useState(asked)
+  useEffect(() => { if (asked) setQuery(asked) }, [asked])
+  const first = hosts[0] === host
+  const unavailable = useMemo(() => Object.fromEntries(cliChoices(settings, daemon).flatMap((c) => { const why = cliUnavailable(c); return why ? [[c.kind, why] as const] : [] })), [settings, daemon])
+  const listed = useMemo(() => Object.values(settings).filter((s) => !NOT_HERE.has(s.key) && (first || !/^app\.(theme|keys\.|chat_keys\.)/.test(s.key))), [settings, first])
+  const all = useMemo(() => sectionsOf(listed, '', false, unavailable), [listed, unavailable])
+  const found = useMemo(() => (query.trim() ? sectionsOf(listed, query, false, unavailable) : []), [listed, query, unavailable])
+  const searching = query.trim() !== ''
+  const names = [...all.map((s) => s.group), ...(hostLocalEngines(daemon) ? [LOCAL] : [])]
+  const picked = names.find((n) => slug(n) === sub)
+  const at = picked ?? names[0]
+  const list = (
+    <>
+      <Input type="search" aria-label="Search settings" placeholder="Search settings" value={query} onChange={(e) => setQuery(e.target.value)} className="shrink-0" />
+      <Entries>
+        {names.map((n) => <Entry key={n} icon={ICONS[n] ?? Cog} name={n} on={!searching && n === at} href={href({ at: 'page', page: 'settings', sub: slug(n) })} />)}
+      </Entries>
+    </>
+  )
+  // On a phone a search shows its finds in the place of the groups.
+  const sections = searching ? found : all.filter((s) => s.group === at)
+  const detail = (
+    <Column key={searching ? 'search' : at}>
+      {searching && <Input type="search" aria-label="Search settings" value={query} onChange={(e) => setQuery(e.target.value)} className="md:hidden" />}
+      {!searching && at === LOCAL && <LocalModels host={host} />}
+      {sections.map((s) => <Part key={s.group} host={host} {...s} searching={searching} />)}
+      {searching && found.length === 0 && <Blank icon={Search}>No setting matches</Blank>}
+    </Column>
+  )
+  return (
+    <Page id="settings" hosts within={searching ? { name: 'Settings', up: () => setQuery('') } : picked ? { name: picked, up: () => up({ at: 'page', page: 'settings' }) } : undefined}>
+      {unreached ?? (listed.length === 0 ? <Column><RowsSkeleton rows={6} label="Reading the settings" /></Column> : (
+        // A pick in the list ends a search.
+        <div className="contents" onClickCapture={(e) => searching && e.target instanceof Element && e.target.closest('a[href^="#/settings/settings"]') && setQuery('')}>
+          <Beside list={list} open={searching || !!picked}>{detail}</Beside>
+        </div>
+      ))}
+    </Page>
+  )
+}
+
+function Part({ host, group, shown, advanced, clis, searching }: { host: HostRuntime; searching: boolean } & ReturnType<typeof sectionsOf<Setting>>[number]) {
+  const theme = [...shown, ...advanced].find((s) => s.key === 'app.theme')
+  const perProject = shown.some((s) => PER_PROJECT.has(s.key))
+  const items = itemsOf(shown.filter((s) => s.key !== 'app.theme' && s.key !== PALETTE_TOO && !PER_PROJECT.has(s.key)))
+  const topic = (key: string) => TOPICS.findIndex(([, starts]) => starts.some((p) => key.startsWith(p) || p === `${key}.`))
+  const by = new Map<number, Item[]>()
+  for (const i of items) by.set(topic(i.key), [...(by.get(topic(i.key)) ?? []), i])
+  if ((perProject || group === 'Notifications') && !by.has(-1)) by.set(-1, [])
+  return (
+    <>
+      {theme && <Themes host={host} setting={theme} />}
+      {[...by].sort(([a], [b]) => a - b).map(([t, rows]) => (
+        <Section key={t} name={t < 0 ? group : TOPICS[t]![0]}>
+          <Group>
+            {t < 0 && group === 'Notifications' && <PushRow host={host} />}
+            {rows.map((i) => <ItemRows key={i.key} host={host} item={i} />)}
+            {t < 0 && perProject && <PerProject host={host} />}
+          </Group>
+        </Section>
+      ))}
+      {clis.map((c) => <Fold key={c.cli} name={c.name} rows={c.rows} host={host} />)}
+      {advanced.length > 0 && <Fold name="Advanced" rows={advanced.filter((s) => s.key !== 'app.theme')} host={host} open={searching} />}
+    </>
+  )
+}
+
+/** Rows that open on request: a CLI's, or the tuning most people never touch. */
+function Fold({ name, rows, host, open: start = false }: { name: string; rows: Setting[]; host: HostRuntime; open?: boolean }) {
+  const [open, setOpen] = useState(start)
+  const Mark = open ? ChevronDown : ChevronRight
+  return (
+    <section aria-label={name} className="flex flex-col items-start gap-2">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-8 cursor-pointer items-center gap-2 rounded-[9px] px-1.5 text-[15px] font-semibold hover:bg-soft coarse:min-h-11">
+        <Mark aria-hidden className="size-4 text-muted-foreground" />{name}<span className="font-normal text-muted-foreground tabular-nums">{rows.length}</span>
+      </button>
+      {open && <Group className="w-full">{rows.map((s) => <SettingRow key={s.key} host={host} setting={s} />)}</Group>}
+    </section>
+  )
+}
+
+function ItemRows({ host, item }: { host: HostRuntime; item: Item }) {
+  const [open, setOpen] = useState(false)
+  const { head, clis } = item
+  if (clis.length === 0 || (!head && clis.length === 1)) return <SettingRow host={host} setting={head ?? clis[0]![1]} />
+  const [cli, one] = clis[0]!
+  const name = head ? labelOf(head) : labelOf(one).replace(new RegExp(`[\\s:,(-]*${cliName(cli).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)?`, 'i'), '')
+  const toggle = <Btn icon={open ? ChevronDown : ChevronRight} aria-expanded={open} aria-label={`${name}, for each CLI`} onClick={() => setOpen(!open)}>Per CLI</Btn>
+  return (
+    <>
+      {head ? <SettingRow host={host} setting={head} more={toggle} /> : <Line name={name}>{toggle}</Line>}
+      {open && clis.map(([c, s]) => <SettingRow key={c} host={host} setting={s} name={cliName(c)} inner />)}
+    </>
+  )
+}
+
+/** The name of a line and its controls; those too wide for the name beside them go under it. */
+function Line({ name, about, inner, children, setting, below }: { name: string; about?: ReactNode; inner?: boolean; children: ReactNode; setting?: string; below?: ReactNode }) {
+  return (
+    <li data-setting={setting} className={cn('flex min-h-[52px] flex-wrap items-center gap-x-2.5 gap-y-1.5 py-2 pr-3 pl-4 text-[15px]', inner && 'pl-[38px]')}>
+      <span className="flex min-w-[min(220px,100%)] flex-1 items-center gap-1.5 max-md:min-w-[45%]"><span className="min-w-0">{name}</span>{about}</span>
+      <span className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1.5">{children}</span>
+      {below}
+    </li>
+  )
+}
+
+function SettingRow({ host, setting: s, name = labelOf(s), more, inner }: { host: HostRuntime; setting: Setting; name?: string; more?: ReactNode; inner?: boolean }) {
+  const app = useApp()
+  const second = useHostState(host, (st) => (s.key === 'app.keys.palette' ? st.settings[PALETTE_TOO] : undefined))
+  const readOnly = useReadOnly(host)
+  const [note, setNote] = useState('')
+  const reset = (of: Setting, as: string) => {
+    const run = () => resetSetting(host.client, of.key)
+    // A list or JSON the user wrote is gone for good once reset.
+    if (['lines', 'json'].includes(controlOf(of).kind)) ask({ title: `Reset ${as}?`, text: 'What you set is discarded.', action: 'Reset', danger: true, run })
+    else void tell(app, run)
+  }
+  const undo = (of: Setting, as: string) => of.isSet && !readOnly && <IconButton icon={Undo2} label={`Reset ${as}`} size={17} onClick={() => reset(of, as)} />
+  return (
+    <Line name={name} inner={inner} setting={s.key} about={<About setting={s} name={name} />} below={note && <p role="alert" className="w-full text-sm text-needtx">{note}</p>}>
+      {undo(s, name)}
+      {more}
+      {second && <>{undo(second, 'the second shortcut')}<ControlOf host={host} setting={second} name={`${name}, second`} say={setNote} disabled={readOnly} /></>}
+      <ControlOf host={host} setting={s} name={name} say={setNote} disabled={readOnly} />
+    </Line>
+  )
+}
+
+/** What a setting does, its key and its default, behind the "i". */
+function About({ setting: s, name }: { setting: Setting; name: string }) {
+  const text = s.schema?.summary ?? ''
+  const std = json(s.default)
+  return (
+    <Popover side="bottom" className="flex w-80 flex-col gap-2 p-3.5 text-sm" trigger={<button type="button" aria-label={`About ${name}`} className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-soft hover:text-foreground coarse:-my-2 coarse:size-11"><Info aria-hidden className="size-3.5" /></button>}>
+        {text && <p>{text.charAt(0).toUpperCase() + text.slice(1)}</p>}
+        <p className="font-mono text-xs break-all text-muted-foreground">{s.key}</p>
+        {s.isSet && std !== undefined && <p className="line-clamp-4 text-[13px] break-words text-muted-foreground">Default: {typeof std === 'string' ? std || 'none' : JSON.stringify(std)}</p>}
+        {!s.isSet && s.defaultSource?.startsWith('maintainers:') && <p className="text-[13px] text-muted-foreground">Kept current by agent-mesh’s maintainers until you set it.</p>}
+        {s.schema?.restart && <p className="text-[13px] text-needtx">Takes effect after agent-mesh restarts.</p>}
+    </Popover>
+  )
+}
+
+function ControlOf({ host, setting: s, name, say, disabled }: { host: HostRuntime; setting: Setting; name: string; say: (why: string) => void; disabled: boolean }) {
+  const app = useApp()
+  const control = controlOf(s)
+  const now = json(s.value)
+  const set = (v: JsonValue) => tell(app, () => setSetting(host.client, s.key, v))
+  switch (control.kind) {
+    case 'bool':
+      return <Toggle aria-label={name} on={now === true} disabled={disabled} onChange={(on) => void set(on)} />
+    case 'select':
+      return <Pick label={name} disabled={disabled} value={word(toText(control, now))} entries={control.choices.map((c) => ({ label: word(c), checked: c === now, onSelect: () => void set(c) }))} />
+    case 'multi': {
+      const on = Array.isArray(now) ? (now as string[]) : []
+      return (
+        <span role="group" aria-label={name} className="flex flex-wrap gap-1">
+          {control.choices.map((c) => <button key={c} type="button" aria-pressed={on.includes(c)} disabled={disabled} onClick={() => void set(control.choices.filter((x) => (x === c ? !on.includes(c) : on.includes(x))))} className={cn('cursor-pointer rounded-lg px-2.5 py-1 text-[13.5px] disabled:cursor-default disabled:opacity-50 coarse:min-h-10', on.includes(c) ? 'bg-primary text-primary-foreground' : 'bg-soft hover:bg-hover')}>{word(c)}</button>)}
+        </span>
+      )
+    }
+    case 'shortcut':
+      return <Chord host={host} id={s.key} name={name} value={typeof now === 'string' ? now : ''} bare={!!control.bare} save={(v) => void set(v)} say={say} disabled={disabled} />
+    default: {
+      const text = toText(control, now)
+      const shown = control.kind === 'json' ? 'Edit' : control.kind === 'lines' ? (Array.isArray(now) && now.length > 0 ? (now.length === 1 ? String(now[0]) : `${now.length} set`) : 'None') : text || 'Not set'
+      const edit = () => openForm({
+        title: name, about: s.schema?.summary, verb: 'Save',
+        fields: [control.kind === 'lines' ? { key: 'v', label: 'One on each line, the first one first', kind: 'text', rows: 6, value: text } : control.kind === 'json' ? { key: 'v', label: 'JSON', kind: 'text', rows: 8, value: text, mono: true } : { key: 'v', label: 'Value', kind: 'line', value: text, number: control.kind === 'number' && control.min >= 0 }],
+        run: async (v) => {
+          const p = fromText(s.schema?.type ?? 'json', control, v.raw('v'))
+          if (!p.ok) throw new Error(p.error.charAt(0).toUpperCase() + p.error.slice(1))
+          await setSetting(host.client, s.key, p.value)
+        },
+      })
+      return <Btn icon={Pencil} aria-label={`Edit ${name}: ${shown}`} disabled={disabled} onClick={edit} className="max-w-56"><span className="truncate">{shown}</span></Btn>
+    }
+  }
+}
+
+/** The keys a chat key may be alone (the daemon's `bareChatKeys`). */
+const BARE = ['Escape', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown']
+
+/** A shortcut: a click, then the keys. Escape leaves it, Backspace takes it away; one another command has is refused, since the second would be dead. */
+function Chord({ host, id, name, value, bare, save, say, disabled }: { host: HostRuntime; id: string; name: string; value: string; bare: boolean; save: (v: string) => void; say: (why: string) => void; disabled: boolean }) {
+  const settings = useHostState(host, (s) => s.settings)
+  const [recording, setRecording] = useState(false)
+  const other = (chord: string): string | undefined => {
+    const want = parseChord(chord)
+    return want && Object.values(settings).filter((s) => s.key !== id && s.key.startsWith(bare ? 'app.chat_keys.' : 'app.keys.')).find((s) => {
+      const has = json(s.value)
+      const have = typeof has === 'string' ? parseChord(has) : undefined
+      return have && sameChord(have, want)
+    })?.schema?.label
+  }
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (!recording) return
+    e.preventDefault()
+    e.stopPropagation()
+    const held = e.ctrlKey || e.altKey || e.metaKey || e.shiftKey
+    if (e.key === 'Escape' && !bare) return setRecording(false)
+    if (e.key === 'Backspace' && !held) return setRecording(false), save('')
+    const chord = chordFromEvent(e.nativeEvent)
+    if (!chord) return
+    if (bare && !chord.includes('+') && !BARE.includes(chord) && !/^F\d+$/.test(chord)) return say(`${displayChord(chord)} alone would fire while typing. Add Ctrl or Alt.`)
+    const taken = other(chord)
+    if (taken) return say(`${displayChord(chord)} is already “${taken}”.`)
+    say(takenByBrowser(chord) ? `Most browsers keep ${displayChord(chord)} for themselves, so it may not reach this page.` : '')
+    setRecording(false)
+    save(chord)
+  }
+  return (
+    <Btn data-shortcut-recorder="" aria-label={`${name}: ${value ? displayChord(value) : 'none'}. Change shortcut`} disabled={disabled} className={recording ? 'bg-secondary' : undefined} onClick={() => (say(''), setRecording(!recording))} onKeyDown={onKeyDown} onBlur={() => setRecording(false)}>
+      {recording ? 'Press keys…' : value ? displayChord(value) : 'None'}
+    </Btn>
+  )
+}
+
+/** The themes by their colours; the design's own is the default, so picking it resets the setting. */
+function Themes({ host, setting: s }: { host: HostRuntime; setting: Setting }) {
+  const app = useApp()
+  const readOnly = useReadOnly(host)
+  const at = s.isSet ? String(json(s.value) ?? '') : RAIL.name
+  const pick = (name: string) => void tell(app, () => (name === RAIL.name ? resetSetting(host.client, s.key) : setSetting(host.client, s.key, name)))
+  return (
+    <Section name="Theme">
+      <div role="radiogroup" aria-label="Theme" data-setting={s.key} className="flex flex-wrap gap-2.5 max-md:grid max-md:grid-cols-2">
+        {[RAIL, ...themes].map((t) => (
+          <button key={t.name} type="button" role="radio" aria-checked={t.name === at} disabled={readOnly} onClick={() => pick(t.name)} style={{ background: t.tokens.background, color: t.tokens.foreground }} className={cn('flex min-w-[152px] cursor-pointer flex-col items-start gap-2 rounded-xl border-2 p-2.5 text-[13.5px] max-md:min-w-0', t.name === at ? 'border-foreground' : 'border-border hover:border-input')}>
+            <span aria-hidden className="flex gap-[3px]">{[t === RAIL ? t.tokens['hue-1'] : t.tokens.primary, t.tokens['hue-4'], t.tokens['state-needs']].map((c, i) => <span key={i} className="size-3 rounded-full" style={{ background: c }} />)}</span>
+            {t.name}
+          </button>
+        ))}
+      </div>
+    </Section>
+  )
+}
+
+/** Where the lists kept for each project are set. */
+function PerProject({ host }: { host: HostRuntime }) {
+  const projects = useLists().find((h) => h.host === host)?.lists.projects.filter((p) => p.repo && !p.group) ?? []
+  return (
+    <Row
+      icon={FolderCog}
+      name="Merges, plan approval and free models"
+      lines={[projects.length > 0 ? 'Set for each project' : 'Set for each project, once there is one']}
+      actions={<MenuButton label="Project settings" disabled={projects.length === 0} entries={projects.map((p) => ({ label: p.name, onSelect: () => go({ at: 'page', page: 'project', sub: p.key }) }))} className="inline-flex h-[34px] cursor-pointer items-center gap-[7px] rounded-[10px] bg-soft px-[13px] text-[14.5px] font-medium hover:bg-hover disabled:opacity-45 coarse:h-11"><SlidersHorizontal aria-hidden className="size-4" />Project settings</MenuButton>}
+    />
+  )
+}

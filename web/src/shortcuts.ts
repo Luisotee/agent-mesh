@@ -1,8 +1,5 @@
-import { useEffect } from 'react'
-import { keyedCommands } from './commands'
-import { useApp } from './context'
-import { isRecorder, matches, parseChord, type Chord } from './keys'
-import { appKeys, type KeyedCommand } from './prefs'
+import { matches, parseChord, type Chord } from './keys'
+import type { KeyedCommand } from './prefs'
 import { FIELD_LETTERS } from './composer-keys'
 
 /** Whether the focus is in a terminal (xterm's input), where the shell owns Ctrl+letter keys. */
@@ -50,35 +47,4 @@ export function commandFor(e: KeyboardEvent, keys: Record<KeyedCommand, string>)
     return id
   }
   return undefined
-}
-
-/**
- * Runs the command a key chord is bound to. One listener on the window, in the capture phase, so a bound chord never
- * reaches the page or the terminal under it (but see `commandFor` for the terminal's own keys). The bindings are the
- * first host's `app.keys.*` settings (the keyboard is the app's, not one host's, as the tray is), read at each key, so
- * a rebinding by another device or an agent applies at once. `/` outside a text field opens the search.
- */
-export function useShortcuts(): void {
-  const app = useApp()
-  useEffect(() => {
-    const run = keyedCommands(app)
-    const onKey = (e: KeyboardEvent) => {
-      // A recorder is choosing a key; an input method is composing text.
-      if (e.isComposing || isRecorder(e.target)) return
-      const keys = appKeys(app.store.getState().hosts[0]?.store.getState().settings ?? {})
-      const id = commandFor(e, keys)
-      if (id) {
-        e.preventDefault()
-        e.stopPropagation()
-        run[id]()
-        return
-      }
-      if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !typing(e.target) && !app.store.getState().paletteOpen) {
-        e.preventDefault()
-        app.openPalette(true)
-      }
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [app])
 }

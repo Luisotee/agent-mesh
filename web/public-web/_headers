@@ -1,7 +1,7 @@
 # Response headers of the hosted page on Cloudflare Pages (docs/relay.md, "Browser clients"; docs/releases.md, "Publish
 # the page"). `vite build` copies this file from public-web/ into dist-hosted/ and Pages reads it from there. The policy
 # is the same as hosted.html's <meta> tag plus frame-ancestors, which only works as a header. Scripts may come from the
-# page's own origin alone: add no analytics or other beacon.
+# page's own origin alone. The web client has no analytics or other beacon: add none.
 
 /*
   Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; connect-src 'self' https: wss:; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
@@ -17,6 +17,10 @@
 /
   Cache-Control: no-cache
 /index.html
+  Cache-Control: no-cache
+/app/
+  Cache-Control: no-cache
+/app/index.html
   Cache-Control: no-cache
 /sw.js
   Cache-Control: no-cache

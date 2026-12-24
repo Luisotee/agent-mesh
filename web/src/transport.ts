@@ -1,13 +1,13 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { createConnectTransport } from '@connectrpc/connect-web'
-import type { BridgeErrorCode, BridgeEvent, DesktopApi } from '../shared/api'
+import type { BridgeErrorCode, BridgeEvent, PlatformApi } from '../shared/api'
 
 /**
  * A `fetch` that goes through the host bridge, so the generated ConnectRPC clients run unchanged in a
  * renderer that can't reach the host itself. Streaming works: the response body is a stream fed by the
  * bridge's chunks, and aborting the request closes the host connection.
  */
-export function bridgeFetch(api: Pick<DesktopApi, 'request'>, hostId: string): typeof fetch {
+export function bridgeFetch(api: Pick<PlatformApi, 'request'>, hostId: string): typeof fetch {
   return async (input, init) => {
     const req = new Request(input, init)
     const url = new URL(req.url)
@@ -81,7 +81,7 @@ export function bridgeError(code: BridgeErrorCode, message: string): ConnectErro
   }
 }
 
-export function hostTransport(api: Pick<DesktopApi, 'request'>, hostId: string) {
+export function hostTransport(api: Pick<PlatformApi, 'request'>, hostId: string) {
   return createConnectTransport({
     baseUrl: 'http://meshd',
     useBinaryFormat: true,

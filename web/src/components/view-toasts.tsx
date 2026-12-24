@@ -1,9 +1,11 @@
 import { Eye, X } from 'lucide-react'
+import { lazy, Suspense } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { useApp, useAppState } from '@/context'
 import type { ViewRequestRow } from '@/model'
-import { TerminalView } from './terminal-view'
+
+const TerminalView = lazy(() => import('./terminal-view').then((t) => ({ default: t.TerminalView })))
 
 /** What a request asks to show, in words: "Fix's chat", "the settings". */
 export function describeView(r: ViewRequestRow, agentName: (hostId: string, id: string) => string | undefined, runTitle: (hostId: string, id: string) => string | undefined): string {
@@ -73,7 +75,7 @@ export function LoginTerminalDialog() {
       >
         {host && loginView && (
           <div className="h-72 min-h-0">
-            <TerminalView key={loginView.terminalId} host={host} loginId={loginView.terminalId} active />
+            <Suspense><TerminalView key={loginView.terminalId} host={host} loginId={loginView.terminalId} active /></Suspense>
           </div>
         )}
       </DialogContent>
