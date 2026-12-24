@@ -1068,7 +1068,7 @@ func (d *Daemon) handOverStopped(ctx context.Context, a *v1.Agent, pick stuckPic
 	req := &v1.SpawnAgentRequest{Meta: &v1.RequestMeta{MutationId: mv.key + ":" + a.Id + ":" + pick.kind + "/" + pick.model},
 		Slug: slug, Kind: pick.kind, Tier: tier, Model: pick.model, Effort: pick.effort, Base: head,
 		Task: d.takeoverTask(r, a, intro), Why: mv.why, Reviews: a.ReviewBy, Risk: a.ReviewRisk,
-		Security: a.Security, Ui: a.Job == "build_ui", Plan: planning,
+		Security: a.Security, Plan: planning,
 		About: "takes over " + a.Name + "'s work"} // used when the predecessor has none
 	if planning {
 		req.ExecTier = a.ExecTier

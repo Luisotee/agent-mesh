@@ -232,11 +232,21 @@ public interface ApproveAgentRequestOrBuilder extends
 
   /**
    * <pre>
-   * Frontend or UI work (`mesh approve --ui`): the executed agent's job is `build_ui`, so its effort follows
-   * `models.efforts` for UI work.
+   * Whether the build is front-end work (`--ui`, `--ui=false`), over what the plan says. Unset: the spawn's `--ui`, else
+   * the plan's `Front-end:` line, else the files it names, decide; the answer's `note` says which.
    * </pre>
    *
-   * <code>bool ui = 14 [json_name = "ui"];</code>
+   * <code>optional bool ui = 14 [json_name = "ui"];</code>
+   * @return Whether the ui field is set.
+   */
+  boolean hasUi();
+  /**
+   * <pre>
+   * Whether the build is front-end work (`--ui`, `--ui=false`), over what the plan says. Unset: the spawn's `--ui`, else
+   * the plan's `Front-end:` line, else the files it names, decide; the answer's `note` says which.
+   * </pre>
+   *
+   * <code>optional bool ui = 14 [json_name = "ui"];</code>
    * @return The ui.
    */
   boolean getUi();

@@ -1363,4 +1363,45 @@ public interface AgentOrBuilder extends
    * @return The userTurnAt.
    */
   com.google.protobuf.Timestamp getUserTurnAt();
+
+  /**
+   * <pre>
+   * Whether a worker's build is front-end work (job `build_ui`), kept while it plans; unset when nobody has said.
+   * </pre>
+   *
+   * <code>optional bool ui = 75 [json_name = "ui"];</code>
+   * @return Whether the ui field is set.
+   */
+  boolean hasUi();
+  /**
+   * <pre>
+   * Whether a worker's build is front-end work (job `build_ui`), kept while it plans; unset when nobody has said.
+   * </pre>
+   *
+   * <code>optional bool ui = 75 [json_name = "ui"];</code>
+   * @return The ui.
+   */
+  boolean getUi();
+
+  /**
+   * <pre>
+   * What said so: `named` (`--ui`), `task` or `plan` (its `Front-end:` line), `files` (those the plan names), `earlier`
+   * (the work before a re-plan). Empty with `ui` unset.
+   * </pre>
+   *
+   * <code>string ui_by = 76 [json_name = "uiBy"];</code>
+   * @return The uiBy.
+   */
+  java.lang.String getUiBy();
+  /**
+   * <pre>
+   * What said so: `named` (`--ui`), `task` or `plan` (its `Front-end:` line), `files` (those the plan names), `earlier`
+   * (the work before a re-plan). Empty with `ui` unset.
+   * </pre>
+   *
+   * <code>string ui_by = 76 [json_name = "uiBy"];</code>
+   * @return The bytes for uiBy.
+   */
+  com.google.protobuf.ByteString
+      getUiByBytes();
 }

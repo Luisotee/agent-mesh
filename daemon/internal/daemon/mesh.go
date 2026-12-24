@@ -951,6 +951,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 				(self.Phase == v1.AgentPhase_AGENT_PHASE_UNSPECIFIED || self.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING) {
 				endExecution(self)
 				if !adapter.ReadOnly(self.Role) {
+					replanned(self)
 					self.Job = "plan" // it plans now: its effort and any limit move are a planner's, as at a `--plan` spawn
 				}
 				if err := setPhase(t, self, v1.AgentPhase_AGENT_PHASE_PLANNING, "plan sent"); err != nil {
