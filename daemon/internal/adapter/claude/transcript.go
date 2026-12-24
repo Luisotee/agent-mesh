@@ -89,7 +89,7 @@ type transcriptLine struct {
 	RowSource            string `json:"rowSource"`
 	// ToolDenialKind is on the line of a refused call's result, Claude Code's own word for why (DeniedCancelled).
 	ToolDenialKind string `json:"toolDenialKind"`
-	Message              struct {
+	Message        struct {
 		Content json.RawMessage `json:"content"`
 	} `json:"message"`
 }
