@@ -171,7 +171,7 @@ pub fn last_word(a: &Agent, prs: Option<&AgentPullRequests>, reported_failed: bo
         ("Failed", false)
     } else if a.state_detail.starts_with("retired at its usage limit") {
         ("At a limit", false)
-    } else if exit == Some(Exit::Stopped) || cut_short && !has("open") {
+    } else if exit == Some(Exit::Stopped) || cut_short {
         ("Stopped", false)
     } else if has("open") {
         ("Pull request open", true)
