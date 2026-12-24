@@ -47,7 +47,8 @@ Search tool (seconds to a minute), with its model picked for research, and the a
 site held, so the CLIs take the ask (a site has no cap of its own unless `webapps.parallel` sets one; the host's agent cap and
 memory floor bound its couriers with the rest). When a courier cannot start for want of room (the agent cap or the memory floor) or the site's own cap is full, a `patient` ask is queued for the app: it starts the courier when a slot frees (up to
 `pace.patient.max_wait`), and a `normal` ask waits up to `webapps.wait` (600 s) before a CLI takes it; `frugal` and `urgent` take a
-CLI at once. The queued ask says so in its notes. A queue is stored: a daemon restart gives each still-queued ask to a CLI. A courier's slot frees when its `done` or `failed` is sent, not when the retire
+CLI at once. A queued ask leaves the queue for a CLI as soon as a free or local model that fits would take it now, so nobody
+waits for a site while such a model is idle. The queued ask says so in its notes. A queue is stored: a daemon restart gives each still-queued ask to a CLI. A courier's slot frees when its `done` or `failed` is sent, not when the retire
 pass gets to it.
 
 **Who waits.** Only the setup and the submit need the courier's model. Once the prompt is submitted, the courier
