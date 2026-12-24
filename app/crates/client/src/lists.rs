@@ -658,7 +658,7 @@ fn report_of<'a>(s: &'a HostState, a: &Agent) -> Option<&'a Message> {
 
 /// A turn nothing was heard from for a while, not known to have ended. A mirror also reads as unknown when its host can't be
 /// reached, whatever it was doing, so none counts.
-fn is_quiet(a: &Agent) -> bool {
+pub fn is_quiet(a: &Agent) -> bool {
     a.state() == AgentState::Unknown && a.needs_input == 0 && a.remote_id.is_empty()
 }
 

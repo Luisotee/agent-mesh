@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=agent-mesh Next
-Exec=agent-mesh-app %u
-Icon=dev.agentmesh.app
-Terminal=false
-NoDisplay=true
-MimeType=x-scheme-handler/agentmesh;

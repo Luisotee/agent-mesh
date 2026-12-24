@@ -91,7 +91,14 @@ impl Shell {
     }
 
     fn look_at_bell(&mut self, cx: &mut Context<Self>) {
-        for slot in &self.hosts {
+        let marks = self.read_marks();
+        let Some(open) = &mut self.bell.open else { return };
+        // A host that connects while the panel is open shows its news before that is marked as read.
+        for (host, had) in marks {
+            open.since.entry(host).or_insert(had);
+        }
+        // Behind another window nobody sees it.
+        for slot in self.hosts.iter().filter(|_| self.front) {
             let newest = bell::newest(&slot.state);
             if slot.state.activity_read.is_some_and(|had| newest > had) {
                 slot.host.mark_read("", newest);

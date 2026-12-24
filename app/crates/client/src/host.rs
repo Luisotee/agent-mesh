@@ -222,12 +222,19 @@ impl Host {
     }
 
     /// Notes for all the user's devices that they have read up to `seq`: of a run, or, with `run` empty, of the notices.
-    /// It shows at once; a failed write shows again with the next snapshot.
+    /// It shows at once, so a write that fails is tried again: a stream that resumes would not correct what shows here.
     pub fn mark_read(&self, run: &str, seq: i64) {
-        let call = self.api().mark_read(MarkReadRequest { run_id: run.to_owned(), seq, ..Default::default() });
+        let (api, request) = (self.api().clone(), MarkReadRequest { run_id: run.to_owned(), seq, ..Default::default() });
         let run = run.to_owned();
         self.update(move |s| s.marked_read(&run, seq));
-        self.runtime().spawn(call);
+        self.runtime().spawn(async move {
+            for wait in [2, 15, 120] {
+                if api.mark_read(request.clone()).await.is_ok() {
+                    break;
+                }
+                sleep(Duration::from_secs(wait)).await;
+            }
+        });
     }
 
     /// Approves the plan of `agent`. A worker in its plan phase goes on to building (only `ApproveAgent` moves it on), on
