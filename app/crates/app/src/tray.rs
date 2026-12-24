@@ -28,7 +28,7 @@ const FILL: [u8; 3] = [0x8b, 0xe9, 0xfd];
 const DARK: [u8; 3] = [0x21, 0x22, 0x2c];
 const NEED: [u8; 3] = [0xff, 0xb8, 0x6c];
 
-/// The app's icon (app/packaging/linux/dev.agentmesh.app.svg) as RGBA, with a dot when agents wait.
+/// The app's icon (app/packaging/linux/agent-mesh-desktop.svg) as RGBA, with a dot when agents wait.
 fn icon(waiting: bool) -> Vec<u8> {
     const NODES: [(f32, f32); 3] = [(20., 40.), (44., 40.), (32., 18.)];
     let near = |x: f32, y: f32, (cx, cy): (f32, f32), r: f32| (x - cx).powi(2) + (y - cy).powi(2) <= r * r;

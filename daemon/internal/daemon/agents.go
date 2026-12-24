@@ -640,14 +640,15 @@ func (d *Daemon) runBackground(ctx context.Context) {
 	if d.rt.cfg.SeedOpenCodeDeps {
 		d.goBG(func() { d.seedOpenCodeTemplate(ctx) }) // the install every OpenCode launch is seeded with (opencodedeps.go)
 	}
-	d.sweepSecretsRun()                        // the scratch dirs of programs a stopped daemon left (broker.go)
-	d.dropInterruptedCalls(ctx)                // approved connector calls a stopped daemon was making: never sent twice (connector_requests.go)
-	d.goBG(func() { d.connectorLoop(ctx) })    // what the home has connected, and held calls nobody answered (connector_requests.go)
-	d.goBG(func() { d.watchKnowledge(ctx) })   // whether the home host lets this host use its knowledge store (knowledge_store.go)
-	d.goBG(func() { d.leaseLoop(ctx) })        // renewing the knowledge leases of workers placed here, ending dead ones (leases.go)
-	d.goBG(func() { d.goWatchLoop(ctx) })      // OpenCode Go's model catalog and the free models, daily and at start (gowatch.go)
-	d.goBG(func() { d.defaultsFeedLoop(ctx) }) // the maintainers' signed chains feed, at start and every defaults.check_every (defaults_feed.go)
-	d.goBG(func() { d.localProbeLoop(ctx) })   // the servers of the host's local models (localengines.go)
+	d.sweepSecretsRun()                          // the scratch dirs of programs a stopped daemon left (broker.go)
+	d.dropInterruptedCalls(ctx)                  // approved connector calls a stopped daemon was making: never sent twice (connector_requests.go)
+	d.goBG(func() { d.connectorLoop(ctx) })      // what the home has connected, and held calls nobody answered (connector_requests.go)
+	d.goBG(func() { d.watchKnowledge(ctx) })     // whether the home host lets this host use its knowledge store (knowledge_store.go)
+	d.goBG(func() { d.leaseLoop(ctx) })          // renewing the knowledge leases of workers placed here, ending dead ones (leases.go)
+	d.goBG(func() { d.goWatchLoop(ctx) })        // OpenCode Go's model catalog and the free models, daily and at start (gowatch.go)
+	d.goBG(func() { d.courierCollectLoop(ctx) }) // collecting a submitted courier's answer by script, off its model (webapp_collect.go)
+	d.goBG(func() { d.defaultsFeedLoop(ctx) })   // the maintainers' signed chains feed, at start and every defaults.check_every (defaults_feed.go)
+	d.goBG(func() { d.localProbeLoop(ctx) })     // the servers of the host's local models (localengines.go)
 	if d.rt.term != nil && !d.rt.cfg.NoTerminalWatch {
 		d.goBG(func() { d.watchTerminals(ctx) })
 	}

@@ -116,10 +116,13 @@ impl Hosts {
         Self { list: vec![host], foreign: Vec::new() }
     }
 
-    /// Reads the list.
+    /// Reads the list. A damaged file is left alone on disk and not used; the next add writes a fresh one.
     pub fn load(file: &Path) -> Self {
-        // A damaged file is left alone on disk and not used; the next add writes a fresh one.
-        let entries: Vec<Value> = std::fs::read(file).ok().and_then(|t| serde_json::from_slice(&t).ok()).unwrap_or_default();
+        Self::read(file).unwrap_or_default()
+    }
+
+    fn read(file: &Path) -> std::io::Result<Self> {
+        let entries: Vec<Value> = serde_json::from_slice(&std::fs::read(file)?)?;
         let mut hosts = Self::default();
         for entry in entries {
             match serde_json::from_value::<StoredHost>(entry.clone()) {
@@ -127,7 +130,7 @@ impl Hosts {
                 _ => hosts.foreign.push(entry),
             }
         }
-        hosts
+        Ok(hosts)
     }
 
     /// Adds the Electron app's hosts that this list lacks, once: a host removed here later stays removed. Its file is left as it is.
@@ -138,7 +141,8 @@ impl Hosts {
         if taken.exists() || emptied || !old.is_file() {
             return Ok(());
         }
-        let old = Self::load(old);
+        // One that can't be read now is tried again at the next start.
+        let old = Self::read(old).map_err(|e| Error::internal(format!("couldn't read the older app's hosts: {e}")))?;
         for host in old.list {
             if !self.list.iter().any(|h| h.id == host.id || h.same_target(&host)) {
                 self.list.push(host);

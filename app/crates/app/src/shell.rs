@@ -22,7 +22,7 @@ use crate::background::Left;
 use crate::bell::BellState;
 use crate::cards::Other;
 use crate::chat_view::OpenChat;
-use crate::composer::Composer;
+use crate::composer::{Composer, NEW_LEAD};
 use crate::defaults;
 use crate::files::{FileBox, Picture, Tile};
 use crate::find::Find;
@@ -32,6 +32,7 @@ use crate::more::More;
 use crate::pages::{Ctx, Screen};
 use crate::parts;
 use crate::picker::Picker;
+use crate::place::{Starts, WhereTo};
 use crate::projects;
 use crate::rail;
 use crate::rewind::Suggestion;
@@ -111,6 +112,16 @@ fn give(kept: &mut BTreeMap<String, usize>, wanted: Vec<(String, usize)>, mut us
     new
 }
 
+/// The drafts of an app that kept a new lead's for each project, with those as one.
+fn one_new_lead(mut drafts: HashMap<String, String>) -> HashMap<String, String> {
+    let old: Vec<String> = drafts.extract_if(|key, _| key.starts_with("new:")).map(|(_, text)| text).collect();
+    if !old.is_empty() {
+        let all: Vec<String> = drafts.remove(NEW_LEAD).into_iter().chain(old).collect();
+        drafts.insert(NEW_LEAD.to_owned(), all.join("\n\n"));
+    }
+    drafts
+}
+
 pub struct Shell {
     pub(crate) client: Client,
     colours: BTreeMap<String, usize>,
@@ -148,6 +159,9 @@ pub struct Shell {
     /// The runs and agents being deleted: their rows are gone already.
     pub(crate) deleting: HashSet<String>,
     pub(crate) composers: HashMap<String, Composer>,
+    /// Where the next lead works, and the places the hosts are making ready for one, by host.
+    pub(crate) whereto: WhereTo,
+    pub(crate) starts: BTreeMap<String, Starts>,
     /// The part the next screen opens on.
     pub(crate) section: Option<String>,
     _keys: Subscription,
@@ -158,7 +172,7 @@ pub struct Shell {
     pub(crate) slash: Slash,
     pub(crate) dictation: Dictation,
     pub(crate) local: Local,
-    /// The first start, or an import, while it asks.
+    /// The first start, while it asks.
     pub(crate) welcome: Option<Welcome>,
     pub(crate) suggestion: Suggestion,
     /// The view of the screen now open, kept while it is.
@@ -232,6 +246,8 @@ impl Shell {
             unfolded: HashMap::new(),
             deleting: HashSet::new(),
             composers: HashMap::new(),
+            whereto: WhereTo::default(),
+            starts: BTreeMap::new(),
             section: None,
             _keys: {
                 let me = cx.weak_entity();
@@ -241,7 +257,7 @@ impl Shell {
                     }
                 })
             },
-            drafts: left.drafts,
+            drafts: one_new_lead(left.drafts),
             bounds: Some(window.window_bounds()),
             slash: Slash::default(),
             dictation: Dictation::default(),
@@ -319,6 +335,7 @@ impl Shell {
             this.sync_side_terminal(window, cx);
             this.sync_suggestion(window, cx);
             this.sync_read(window);
+            this.sync_starts(window, cx);
         })
         .detach();
         shell
@@ -526,7 +543,6 @@ impl Shell {
     }
 
     pub(crate) fn open_operator(&mut self, _: &mut Window, cx: &mut Context<Self>) {
-        self.welcome.take_if(|w| w.is_over());
         self.nav = Nav { page: Page::Operator, host: self.nav.host.take(), run: self.state().lists.setup.as_ref().map(|l| l.run.id.clone()), ..Nav::default() };
         cx.notify();
     }
@@ -550,6 +566,8 @@ impl Shell {
         };
         let host = entry.host.to_owned();
         let run = self.ranked(entry, &entry.leads).first().map(|l| l.run.id.clone());
+        self.whereto.pick = None;
+        self.whereto.bare = false;
         self.nav = Nav { host: Some(host), page: if run.is_some() { Page::Chat } else { Page::NewLead }, project: Some(key.to_owned()), run, ..Nav::default() };
         cx.notify();
     }
@@ -598,7 +616,8 @@ impl Render for Shell {
         let card = if !matches!(self.nav.page, Page::Screen(_)) && (self.hosts.is_empty() || self.local.open) { self.render_first(window, cx) } else { self.render_card(window, cx) };
         self.focus_new_box(window, cx);
         let strip = self.has_strip();
-        let room = f32::from(window.viewport_size().width) - rail::WIDTH - sidebar::WIDTH - if strip { right::STRIP } else { 0. };
+        let aside = !self.whereto.bare || self.nav.all_projects || self.nav.page != Page::NewLead;
+        let room = f32::from(window.viewport_size().width) - rail::WIDTH - if aside { sidebar::WIDTH } else { 0. } - if strip { right::STRIP } else { 0. };
         let panel = if strip { self.render_panel(room, cx) } else { None };
         let (panel, over) = match panel {
             Some((panel, false)) => (Some(panel), None),
@@ -627,7 +646,7 @@ impl Render for Shell {
                             .bg(tone.tint)
                             .rounded_tl(px(24.))
                             .when(strip, |el| el.rounded_tr(px(24.)))
-                            .child(self.render_sidebar(cx))
+                            .when(aside, |el| el.child(self.render_sidebar(cx)))
                             .child(
                                 v_flex()
                                     .flex_1()
@@ -635,6 +654,7 @@ impl Render for Shell {
                                     .mt(px(12.))
                                     .mr(px(12.))
                                     .mb(px(12.))
+                                    .when(!aside, |el| el.ml(px(12.)))
                                     .bg(rail.bg)
                                     .rounded(px(20.))
                                     .overflow_hidden()
