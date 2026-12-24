@@ -1,6 +1,6 @@
 // The super project as the app shows it: a frame round both repos' tiles in the rail, and one lead in both their
 // colours with a worker in each. Sizes and colours follow app/crates/app/src/sidebar.rs and the coming rail design.
-import { ArrowUp, CalendarDays, ChevronUp, CloudSun, Newspaper, Plus, Smartphone, type LucideIcon } from "lucide-react"
+import { ArrowUp, CalendarDays, ChevronUp, Newspaper, Plus, Smartphone, type LucideIcon } from "lucide-react"
 import { AgentRow, LeadDisc, LeadRow, Mine, Said, Tree } from "@/app/parts"
 import { Mark } from "@/components/marks"
 import { LEAD_MODEL } from "@/facts"
@@ -19,8 +19,8 @@ function Tile({ icon: Icon, name, className }: { icon: LucideIcon; name: string;
 
 export function SuperProject() {
   return (
-    <div aria-label="The app with a super project of two repos open" role="img" className="overflow-hidden rounded-[1.75rem] bg-app-bg font-app text-app-fg lg:[zoom:1.05] xl:[zoom:1.2]">
-      <div aria-hidden className="grid grid-cols-[76px_minmax(0,1fr)] sm:grid-cols-[92px_280px] md:grid-cols-[92px_270px_minmax(0,1fr)]">
+    <div aria-label="The app with a super project of two repos open" role="img" className="overflow-hidden rounded-[1.75rem] bg-app-bg font-app text-app-fg max-[360px]:[zoom:0.82] lg:[zoom:1.05] xl:[zoom:1.2]">
+      <div aria-hidden className="grid grid-cols-[88px_minmax(0,1fr)] sm:grid-cols-[92px_280px] md:grid-cols-[92px_270px_minmax(0,1fr)]">
         <div className="grid content-start gap-4 px-1.5 py-4">
           <div className="grid justify-items-center gap-1">
             <span className="grid size-[46px] place-items-center rounded-full bg-app-soft">
@@ -29,7 +29,7 @@ export function SuperProject() {
             <span className="text-[11px] font-bold">New lead</span>
           </div>
           <div className="grid gap-3 rounded-2xl bg-app-soft pt-2 pb-2.5 outline-[1.5px] outline-app-tone/70">
-            <p className="flex items-center justify-between px-2 text-[11px] font-bold text-app-tone">
+            <p className="flex items-center justify-center gap-0.5 text-[11px] font-bold text-app-tone">
               courtside
               <ChevronUp size={13} />
             </p>
@@ -37,7 +37,6 @@ export function SuperProject() {
             <Tile icon={Smartphone} name="courtside-app" className="bg-app-web" />
           </div>
           <Tile icon={Newspaper} name="blog" className="bg-[#bd93f9]" />
-          <Tile icon={CloudSun} name="weather" className="bg-[#d7ff6b]" />
         </div>
 
         <div className="min-w-0 bg-app-tint px-3 py-4">
@@ -68,7 +67,7 @@ export function SuperProject() {
           </div>
           <div className="flex flex-1 flex-col justify-end gap-2 px-5 py-4">
             <Mine at="14:04">Let members cancel a booking from the phone app too.</Mine>
-            <Said at="14:06">
+            <Said at="14:06" duo>
               <p>courtside-web goes first, because the app needs its new call.</p>
               <p>Each repo has its own agent, and they agree the names between them. Both changes merge together.</p>
             </Said>

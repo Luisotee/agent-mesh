@@ -9,13 +9,11 @@ export interface Shown {
   part: ReactNode
 }
 
-export const cardGround = ({ side }: Shown) => (side ? "bg-app-tint" : "bg-app-bg")
-
 /** One part of the app on its own piece of the window. */
-export function Card(shown: Shown) {
+export function Card({ side, zoom = "lg:[zoom:1.2]", part }: Shown) {
   return (
-    <div className={cn("rounded-[1.75rem]", cardGround(shown))}>
-      <div className={cn("grid grid-cols-1 p-4 font-app text-app-fg sm:p-6", shown.zoom ?? "lg:[zoom:1.2]")}>{shown.part}</div>
+    <div className={cn("rounded-[1.75rem]", side ? "bg-app-tint" : "bg-app-bg")}>
+      <div className={cn("grid grid-cols-1 p-4 font-app text-app-fg sm:p-6", zoom)}>{part}</div>
     </div>
   )
 }

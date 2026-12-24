@@ -117,10 +117,10 @@ export function Mine({ at, children }: { at: string; children: ReactNode }) {
 }
 
 /** chat_view.rs, what an agent said. */
-export function Said({ at, children }: { at: string; children: ReactNode }) {
+export function Said({ at, duo, children }: { at: string; duo?: boolean; children: ReactNode }) {
   return (
     <div className="flex gap-[13px] py-1">
-      <LeadDisc size={32} />
+      <LeadDisc size={32} duo={duo} />
       <div className="min-w-0 flex-1">
         <p className="flex items-baseline gap-2">
           <span className="text-[13px] font-bold text-app-muted">Lead</span>

@@ -136,7 +136,7 @@ export function Page() {
         <Beside
           className="bg-[#f1f3f6]"
           title="It works on your servers"
-          text="An agent uses a key by its name and never sees it. Ask for a server audit and it ranks what to fix, and you approve each fix by number."
+          text="Your agents know your servers, and use a key by its name without ever seeing it. Ask for a server audit and it ranks what to fix; you approve each fix by number."
         >
           <Card
             part={

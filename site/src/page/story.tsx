@@ -21,7 +21,7 @@ const { charge, retry, calendar, cancel } = TASKS
 const ROADS: Job[] = [
   { title: charge.title, word: "Merged", doing: "#214 merged", at: 5 },
   { title: cancel.title, word: "Checks", doing: "#215, checks running", at: 3 },
-  { title: calendar.title, word: "Reviewing", doing: "Review of #88", at: 2 },
+  { title: calendar.title, word: "Reviewing", doing: "Review of #216", at: 2 },
   { title: retry.title, word: "Building", doing: "Sending the payment key with each try", at: 1 },
 ]
 
