@@ -73,6 +73,8 @@ pub const STRIP: f32 = 88.;
 const CHAT: f32 = 560.;
 const NARROWEST_CHAT: f32 = 360.;
 const NARROWEST_PANEL: f32 = 340.;
+/// What a chat and a terminal side by side need, whatever else is open.
+const SPLIT: f32 = 760.;
 
 /// What a panel is of: the host, the run and which one.
 pub(crate) type Of = (String, String, Panel);
@@ -148,6 +150,16 @@ impl Shell {
         self.panel = (self.panel != Some(panel)).then_some(panel);
         self.client.store().set(Panel::KEPT, &self.panel.map(Panel::word));
         cx.notify();
+    }
+
+    /// Whether the middle has room for the chat and the terminal side by side, with a panel beside them or without.
+    pub(crate) fn split_fits(&self, panel: bool) -> bool {
+        self.room - if panel { NARROWEST_PANEL } else { 0. } >= SPLIT
+    }
+
+    /// Whether the chat and the terminal show side by side: a panel opened where there is no room for all three takes the terminal's place.
+    pub(crate) fn splits(&self) -> bool {
+        self.nav.split && self.split_fits(self.panel.is_some() && self.has_strip())
     }
 
     /// Whether the window has its strip: beside a lead's chat, its own or its agents'.
@@ -258,7 +270,7 @@ impl Shell {
     /// The open panel and whether it lies over the chat, in a window with `room` for both.
     pub(crate) fn render_panel(&mut self, room: f32, cx: &mut Context<Self>) -> Option<(AnyElement, bool)> {
         let panel = self.side.as_ref()?.of.2;
-        let width = panel.width().min((room - CHAT).max(NARROWEST_PANEL));
+        let width = panel.width().min((room - if self.splits() { SPLIT } else { CHAT }).max(NARROWEST_PANEL));
         let over = room - width < NARROWEST_CHAT;
         // Lying over the middle it would cover the very terminal it speaks of, with nothing of its own to show.
         if over && panel == Panel::Terminal && self.picked_is_in_the_middle(cx) {

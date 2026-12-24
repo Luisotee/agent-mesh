@@ -43,8 +43,8 @@ const (
 	// checkpointMark starts the daemon's checkpoint line for a working agent with no progress; it is a [mesh ...]
 	// line, so it resets the episode it was sent in.
 	checkpointMark = "[mesh checkpoint]"
-	// checkpointReopenReason is the reason on the same-model reopen pushIntoTurn uses when a CLI has no send-now
-	// path: the reopen is part of the checkpoint, so the episode still starts at the checkpoint message.
+	// checkpointReopenReason is the reason on the same-model reopen noticeInTurn keeps for a CLI with no busy
+	// channel (Copilot): the reopen is part of the checkpoint, so the episode still starts at the checkpoint message.
 	checkpointReopenReason = "automatic: no progress checkpoint"
 
 	stuckEvery       = time.Minute
@@ -380,8 +380,8 @@ func workedCutoff(spans []workSpan, amount time.Duration, since time.Time) time.
 
 // latestUserPrompt is when the user last typed a prompt in the agent's own chat, from its transcript: the
 // newest USER entry not starting `[mesh `. Doorbell entries are kind MESH on every CLI, so they never count;
-// a daemon line typed into the turn by pushIntoTurn is USER text starting `[mesh `, excluded the same way.
-// Zero when there is none to read.
+// a daemon line that is USER text starting `[mesh ` (an older build's typed notice, or any such line) is
+// excluded the same way, so only a person's prompt counts. Zero when there is none to read.
 func (d *Daemon) latestUserPrompt(ctx context.Context, a *v1.Agent) time.Time {
 	ad, err := d.rt.adapters.Get(a.Kind)
 	if err != nil {

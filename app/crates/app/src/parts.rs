@@ -256,19 +256,6 @@ pub enum LeadAt {
     Idle,
 }
 
-impl LeadAt {
-    pub fn word(self) -> &'static str {
-        match self {
-            LeadAt::Asks => "asks you",
-            LeadAt::Failed => "failed",
-            LeadAt::Working => "working",
-            LeadAt::Held => "at a limit",
-            LeadAt::Waiting => "waiting",
-            LeadAt::Idle => "idle",
-        }
-    }
-}
-
 /// How many badges show before the rest are a number.
 pub const BADGES: usize = 3;
 const BADGE: f32 = 20.;

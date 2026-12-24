@@ -140,7 +140,7 @@ fun WhereField(runtime: HostRuntime, where: Where, known: List<KnownProject>, en
             }
             Column(Modifier.weight(1f)) {
                 val name = picked?.name ?: where.group.ifEmpty { where.repo.takeIf { it.isNotEmpty() }?.let(::repoName) } ?: place?.name?.ifEmpty { null } ?: ask?.let { it.name.ifEmpty { it.path.ifEmpty { it.url.ifEmpty { "New project" } } } }
-                Text(name ?: "Pick or add a project", style = MaterialTheme.typography.titleSmall, fontWeight = if (name == null) FontWeight.Normal else FontWeight.Bold, color = if (name == null) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(name ?: if (reposOnly) "Pick a project" else "Pick or add a project", style = MaterialTheme.typography.titleSmall, fontWeight = if (name == null) FontWeight.Normal else FontWeight.Bold, color = if (name == null) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val line = if (place != null) placeLine(place) else if (ask != null && where.error.isEmpty()) "Checking" else if (picked == null) where.repo else ""
                 if (line.isNotEmpty()) Text(line, Modifier.testTag("where-line"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

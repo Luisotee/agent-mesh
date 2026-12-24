@@ -175,9 +175,10 @@ func (d *Daemon) PromptAgent(ctx context.Context, req *connect.Request[v1.Prompt
 		// Send now goes ahead of what is queued. When it can't go ahead of the turn now (the CLI starts, waits at a
 		// prompt, has a draft in its box, is busy with a delivery, or has no key for it) the prompt is queued instead,
 		// saying what it waits for, as any prompt is: a refusal would leave Enter, which sends now by default in the
-		// apps, with an error where the prompt could simply wait.
+		// apps, with an error where the prompt could simply wait. A send from an agent (a lead's `mesh prompt
+		// --send-now`) goes in only where it joins the turn without cutting it; a person's is unchanged (planSendNow).
 		free := d.ringOf(a.Id) == nil && !d.promptInFlight(a) && a.PendingReopen == nil && a.PendingCompaction == nil && a.PendingReset == nil
-		fn, err := d.planSendNow(ctx, a, free)
+		fn, err := d.planSendNow(ctx, a, free, IsAgent(actor.Class))
 		switch {
 		case err == nil:
 			if fn != nil {
@@ -203,6 +204,12 @@ func (d *Daemon) PromptAgent(ctx context.Context, req *connect.Request[v1.Prompt
 	}
 	at := d.now()
 	if err := send(ctx, a, text); err != nil {
+		if errors.Is(err, errSteerNotSent) {
+			// The send-now surely did not go in (OpenCode's steer with no plugin ready or a refusal): the prompt
+			// waits like any other's, saying what it waits for, rather than going back to the caller and being
+			// lost (chat.go, sendSteerJoin).
+			return d.queuePrompt(ctx, actor, req.Msg.Meta, a, text, hold, heldText)
+		}
 		if connect.CodeOf(err) == connect.CodeFailedPrecondition {
 			return nil, err // a refusal the send already worded
 		}
@@ -245,7 +252,12 @@ func (d *Daemon) PromptAgent(ctx context.Context, req *connect.Request[v1.Prompt
 //   - a CLI with an interrupt key (agy, OpenCode without a ready channel) has its turn interrupted and, once it is at
 //     its prompt again, the text typed;
 //   - any other CLI (Copilot) has neither.
-func (d *Daemon) planSendNow(ctx context.Context, a *v1.Agent, free bool) (func(context.Context, *v1.Agent, string) error, error) {
+//
+// byAgent is set when the sender is an agent (a lead's `mesh prompt --send-now`), not a person. A key or interrupt
+// that stops a turn is pressed only for a person: an agent's send-now goes in only where it joins the turn without
+// cutting it — agy's Alt+M, or OpenCode's steer with no interrupt fallback — and is refused (queued) for anything
+// else, Claude's Ctrl+X Ctrl+S and an interrupt included. A person's send-now is unchanged.
+func (d *Daemon) planSendNow(ctx context.Context, a *v1.Agent, free bool, byAgent bool) (func(context.Context, *v1.Agent, string) error, error) {
 	precondition := func(format string, args ...any) error {
 		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(format, args...))
 	}
@@ -276,12 +288,23 @@ func (d *Daemon) planSendNow(ctx context.Context, a *v1.Agent, free bool) (func(
 		}
 		return nil, nil
 	}
+	// OpenCode with a ready plugin channel: the text is steered into the turn, joining it. An agent's steer has no
+	// interrupt fallback (an agent's send-now never cuts the turn); a person's falls back to interrupt-and-type.
 	if a.Kind == opencode.Kind {
 		if _, ok := opencode.ReadControlState(d.agentEnv(a, "")); ok {
+			if byAgent {
+				return d.sendSteerJoin, nil
+			}
 			return d.sendSteer, nil
 		}
 	}
 	chord := len(d.sendNowKeys(a.Kind)) > 0
+	// An agent's send-now goes in only where it joins the turn: agy's Alt+M. Claude's Ctrl+X Ctrl+S sends the
+	// running tools to the background and cuts the reply, and an interrupt stops the turn, so an agent is refused
+	// (and PromptAgent queues it) for those; a person's send-now is unchanged.
+	if byAgent && !(a.Kind == agy.Kind && chord) {
+		return nil, precondition("%s runs %s: an agent's send-now would cut its turn or has no key that joins it, so it is queued", a.Name, a.Kind)
+	}
 	if !chord && !d.canInterrupt(a.Kind) {
 		return nil, precondition("%s runs %s, which has no key to send a prompt now: queue it", a.Name, a.Kind)
 	}
@@ -314,6 +337,28 @@ func (d *Daemon) sendSteer(ctx context.Context, a *v1.Agent, text string) error 
 		return connect.NewError(connect.CodeUnavailable, fmt.Errorf("steering %s: %w", a.Name, err))
 	default:
 		return d.interruptThenType(ctx, a, text)
+	}
+}
+
+// errSteerNotSent marks a send-now that surely did not go in: OpenCode's steer with no plugin ready or a refusal,
+// where the command was never taken. The caller queues the prompt rather than losing it. It is not
+// opencode.ErrControlUnanswered, which may have run and must not be sent a second time.
+var errSteerNotSent = errors.New("the send-now did not go in")
+
+// sendSteerJoin steers the prompt into a working OpenCode agent's turn through its plugin, with no interrupt
+// fallback: an agent's send-now never cuts the turn, so a channel that is not ready or refuses leaves the prompt to
+// the caller (which queues it) rather than interrupting. Nothing is typed, so the box and any draft are untouched.
+// A steer that may have run (ErrControlUnanswered) comes back Unavailable, so it is not sent twice; one that surely
+// did not go in comes back errSteerNotSent, and the caller queues it.
+func (d *Daemon) sendSteerJoin(ctx context.Context, a *v1.Agent, text string) error {
+	_, err := opencode.SendControl(ctx, d.agentEnv(a, ""), opencode.ControlCommand{Op: "steer", Text: text})
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, opencode.ErrControlUnanswered):
+		return connect.NewError(connect.CodeUnavailable, fmt.Errorf("steering %s: %w", a.Name, err))
+	default:
+		return fmt.Errorf("%w: steering %s: %v", errSteerNotSent, a.Name, err)
 	}
 }
 

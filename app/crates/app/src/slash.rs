@@ -48,7 +48,7 @@ fn apply(input: &Entity<TextareaState>, edit: Edit, window: &mut Window, cx: &mu
 
 impl Shell {
     /// The commands matching what is typed, and whether the list is up.
-    fn matches(&mut self, agent: &str, input: &Entity<TextareaState>, cx: &mut Context<Self>) -> Vec<AgentCommand> {
+    pub(crate) fn matches(&mut self, agent: &str, input: &Entity<TextareaState>, cx: &mut Context<Self>) -> Vec<AgentCommand> {
         let state = input.read(cx);
         let text = state.value().to_string();
         let Some(typed) = compose::slash_query(&text, state.cursor()) else {

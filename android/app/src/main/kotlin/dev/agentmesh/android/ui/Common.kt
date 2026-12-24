@@ -1,6 +1,5 @@
 package dev.agentmesh.android.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -8,11 +7,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,7 +18,6 @@ import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.net.Route
 import dev.agentmesh.android.net.isTailnetUrl
 import dev.agentmesh.android.store.ConnState
-import dev.agentmesh.android.store.HostState
 import java.text.DateFormat
 import java.util.Date
 
@@ -58,22 +53,6 @@ fun ConnDot(c: ConnState, modifier: Modifier = Modifier) {
         is ConnState.Stopped -> colors.failed
     }
     androidx.compose.foundation.layout.Box(modifier.size(10.dp).clip(CircleShape).background(color))
-}
-
-/** The strip under the app bar while a host isn't connected: what's wrong and what to do. */
-@Composable
-fun ConnectionBanner(state: HostState, onRetry: () -> Unit, onLog: () -> Unit) {
-    val c = state.conn
-    val now = rememberNowMs(c is ConnState.Reconnecting)
-    if (c is ConnState.Ready && state.synced) return
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ConnDot(c)
-            Text(connSentence(c, now), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = onLog) { Text("Log") }
-            if (c !is ConnState.Connecting) Button(onClick = onRetry) { Text("Retry") }
-        }
-    }
 }
 
 @Composable

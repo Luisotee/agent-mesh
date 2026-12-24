@@ -151,7 +151,8 @@ impl Background {
         let options = WindowOptions {
             titlebar: Some(TitlebarOptions { title: Some(NAME.into()), ..TitleBar::title_bar_options() }),
             window_bounds: Some(self.left.bounds.unwrap_or_else(|| WindowBounds::centered(None, size(px(1440.), px(900.)), cx))),
-            window_min_size: Some(size(px(1120.), px(720.))),
+            // A small laptop at 125 % has about 1093 by 614 for the whole screen.
+            window_min_size: Some(size(px(940.), px(600.))),
             app_id: Some(APP_ID.into()),
             window_decorations: Some(WindowDecorations::Client),
             // A window in plain view moves at the screen's rate, whether or not it has the focus.

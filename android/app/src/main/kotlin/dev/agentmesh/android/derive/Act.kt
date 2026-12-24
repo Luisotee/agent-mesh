@@ -60,7 +60,7 @@ fun stepOf(a: Agent): Int? {
 
 /** A lead as its project's tile shows it, the most pressing first. */
 enum class LeadMark(private val one: String, private val many: String = one) {
-    Need("asks you", "ask you"), Failed("failed"), Working("working"), Held("held at a limit"), Idle("idle");
+    Need("needs you", "need you"), Failed("failed"), Working("working"), Held("at a limit"), Idle("idle");
 
     /** After "1 lead" or "3 leads". */
     fun said(n: Int): String = if (n == 1) one else many

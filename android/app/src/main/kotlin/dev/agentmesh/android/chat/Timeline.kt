@@ -75,9 +75,6 @@ fun unseenCount(entries: List<Entry>, seenLast: String?, stick: Boolean): Int {
 /** Whether the place the reader was at the end for is gone from the list, so the pill must count from the new tail. */
 fun reanchor(entries: List<Entry>, seenLast: String?): Boolean = seenLast != null && indexOfEntry(entries, seenLast) < 0
 
-/** When an entry happened, in ms; 0 when it has no time. */
-fun entryTime(e: Entry): Long = e.at
-
 /**
  * When a message was said, compact: the time of day ("14:32") for today, the day and time ("Nov 30, 14:32") for an earlier one,
  * with the year when it isn't this one; by [nowMs] and the zone's calendar.

@@ -62,9 +62,11 @@ import dev.agentmesh.android.derive.currentModel
 import dev.agentmesh.android.derive.defaultLine
 import dev.agentmesh.android.derive.effortLabel
 import dev.agentmesh.android.derive.effortsOf
-import dev.agentmesh.android.derive.modelLabel
+import dev.agentmesh.android.derive.keptEffort
+import dev.agentmesh.android.derive.modelName
 import dev.agentmesh.android.derive.pendingText
 import dev.agentmesh.android.derive.rowHint
+import dev.agentmesh.android.derive.shortName
 import dev.agentmesh.android.derive.vendorOfModel
 import dev.agentmesh.gen.agentmesh.v1.Account
 import dev.agentmesh.gen.agentmesh.v1.Agent
@@ -79,8 +81,8 @@ fun ModelChoice(runtime: HostRuntime, agent: Agent, canChange: Boolean, modifier
     var open by rememberSaveable { mutableStateOf(false) }
     val model = agent.model.ifEmpty { agent.observedModel }
     val pending = pendingText(agent)
-    val name = pending.ifEmpty { if (model.isEmpty()) cliName(agent.kind) else modelLabel(model).let { if (short) it.replace(VERSION, "") else it } }
-    ComposerChoice("Model", name, { open = true }, modifier.testTag("model-chip"), canChange) { VendorIcon(agent.kind, agent.model, size = 15.dp) }
+    val name = pending.ifEmpty { if (model.isEmpty()) cliName(agent.kind) else modelName(agent.kind, model, agent.effort.ifEmpty { agent.observedEffort }).let { if (short) it.replace(VERSION, "") else it } }
+    ComposerChoice("Model", name, { open = true }, modifier.testTag("model-chip"), canChange) { VendorIcon(agent.kind, model, size = 15.dp) }
     if (open) ChangeModelSheet(runtime, agent, onOpenAgent) { open = false }
 }
 
@@ -91,8 +93,8 @@ private val VERSION = Regex("(?<=[A-Za-z])[ -]\\d.*$")
 fun DraftModelChip(kind: String, model: String, effort: String, account: String = "", modifier: Modifier = Modifier, defaultModel: String = "", defaultEffort: String = "", onClick: () -> Unit) {
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier.clickable(onClick = onClick).testTag("draft-model")) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            VendorIcon(kind, model.ifEmpty { defaultModel }, size = 14.dp)
-            Text(listOf(if (model.isNotEmpty()) choiceLabel(model) else if (defaultModel.isNotEmpty()) choiceLabel(defaultModel) else "${cliName(kind)}'s own", effort.ifEmpty { if (model.isEmpty()) defaultEffort else "" }.let { if (it.isEmpty()) "" else effortLabel(it) }, account).filter { it.isNotEmpty() }.joinToString(", "), Modifier.testTag("draft-model-text"), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (kind.isNotEmpty()) VendorIcon(kind, model.ifEmpty { defaultModel }, size = 14.dp)
+            Text(listOf(if (model.isNotEmpty()) choiceLabel(model) else if (defaultModel.isNotEmpty()) choiceLabel(defaultModel) else if (kind.isEmpty()) "Automatic" else "${cliName(kind)}'s own", effort.ifEmpty { if (model.isEmpty()) defaultEffort else "" }.let { if (it.isEmpty()) "" else effortLabel(it) }, account).filter { it.isNotEmpty() }.joinToString(", "), Modifier.testTag("draft-model-text"), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Icon(Lucide.ChevronDown, null, Modifier.size(16.dp))
         }
     }
@@ -135,13 +137,14 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onOpenAgent: (S
             }
         }
     }
+    fun kept(cli: CliModels?, model: String) = keptEffort(cli, model, agent.effort.ifEmpty { agent.observedEffort })
     ModelSheet(
         title = "Model",
         note = "",
         clis = clis, kind = agent.kind, model = agent.model.ifEmpty { agent.observedModel }, effort = agent.effort, automatic = false,
         accounts = state.accounts, account = agent.account,
         enabled = connected && !busy, error = error, offline = !connected,
-        onModel = { k, m -> if (k != agent.kind) clis?.firstOrNull { it.kind == k }?.let { confirm = it to m } else pick(model = m) },
+        onModel = { k, m -> if (k != agent.kind) clis?.firstOrNull { it.kind == k }?.let { confirm = it to m } else pick(model = m, effort = kept(clis?.firstOrNull { it.kind == k }, m)) },
         // The effort or account already chosen is not sent again.
         onEffort = { e -> if (agent.effort != e) pick(effort = e) },
         onAccount = { a -> if (agent.account != a) pick(account = a) },
@@ -151,13 +154,13 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onOpenAgent: (S
     confirm?.let { (cli, model) ->
         AlertDialog(
             onDismissRequest = { confirm = null },
-            title = { Text("Move ${agent.name} to ${cliName(cli.kind)}") },
+            title = { Text("Move ${shortName(agent)} to ${cliName(cli.kind)}") },
             text = { Text(cli.moveNote) },
             confirmButton = {
                 TextButton(onClick = {
                     confirm = null
                     // A worker moves on a named model: the other CLI's default when none was picked.
-                    pick(kind = cli.kind, model = model.ifEmpty { cli.default.model }, effort = if (model.isEmpty()) cli.default.effort else "", now = cli.busy)
+                    pick(kind = cli.kind, model = model.ifEmpty { cli.default.model }, effort = if (model.isEmpty()) cli.default.effort else kept(cli, model), now = cli.busy)
                 }, modifier = Modifier.testTag("move-confirm")) { Text(if (cli.busy) "Move now" else "Move") }
             },
             dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } },

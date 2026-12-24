@@ -20,7 +20,7 @@ use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use crate::entries::{Act, Target, item};
+use crate::entries::{Target, row_menu};
 use crate::glyphs::Glyph;
 use crate::lights::{Spot, Spots};
 use crate::look::{self, Entry};
@@ -98,53 +98,26 @@ impl Shell {
             .gap(px(14.))
             .child(heading("agent-mesh", rail.fg))
             .children(self.render_host_picker(cx))
-            .child(
-                v_flex()
-                    .id("screens")
-                    .flex_1()
-                    .min_h_0()
-                    .gap(px(2.))
-                    .overflow_y_scroll()
+            .child(v_flex().id("screens").flex_1().min_h_0().gap(px(2.)).overflow_y_scroll().children(Screen::APP.map(|screen| {
+                let on = self.nav.page == Page::Screen(screen);
+                parts::plain(screen.id(), 11., on.then_some(rail.sel), cx)
+                    .accessibility_label(screen.name())
+                    .w_full()
+                    .flex_none()
+                    .on_click(cx.listener(move |this, _, window, cx| this.open_screen(screen, window, cx)))
                     .child(
-                        parts::plain("screens-bell", 11., None, cx)
-                            .accessibility_label("Notifications")
+                        h_flex()
                             .w_full()
-                            .flex_none()
-                            .on_click(cx.listener(|this, _, window, cx| this.open_bell(window, cx)))
-                            .child(
-                                h_flex()
-                                    .w_full()
-                                    .items_center()
-                                    .gap(px(11.))
-                                    .px(px(12.))
-                                    .py(px(9.))
-                                    .text_size(px(14.5))
-                                    .font_weight(FontWeight(550.))
-                                    .child(parts::icon(IconName::Bell, 18.).text_color(rail.muted))
-                                    .child("Notifications"),
-                            ),
+                            .items_center()
+                            .gap(px(11.))
+                            .px(px(12.))
+                            .py(px(9.))
+                            .text_size(px(14.5))
+                            .font_weight(FontWeight(if on { 700. } else { 550. }))
+                            .child(parts::icon(screen.icon(), 18.).text_color(if on { rail.fg } else { rail.muted }))
+                            .child(screen.name()),
                     )
-                    .children(Screen::APP.map(|screen| {
-                        let on = self.nav.page == Page::Screen(screen);
-                        parts::plain(screen.id(), 11., on.then_some(rail.sel), cx)
-                            .accessibility_label(screen.name())
-                            .w_full()
-                            .flex_none()
-                            .on_click(cx.listener(move |this, _, window, cx| this.open_screen(screen, window, cx)))
-                            .child(
-                                h_flex()
-                                    .w_full()
-                                    .items_center()
-                                    .gap(px(11.))
-                                    .px(px(12.))
-                                    .py(px(9.))
-                                    .text_size(px(14.5))
-                                    .font_weight(FontWeight(if on { 700. } else { 550. }))
-                                    .child(parts::icon(screen.icon(), 18.).text_color(if on { rail.fg } else { rail.muted }))
-                                    .child(screen.name()),
-                            )
-                    })),
-            )
+            })))
             .into_any_element()
     }
 
@@ -165,10 +138,32 @@ impl Shell {
             }
         }
         let key = entry.key.clone();
-        let none = (entry.group.is_some() && leads.is_empty()).then(|| {
-            let both = if entry.repos.len() == 2 { "both" } else { "them" };
-            let words = format!("No lead across {both} yet. The leads of each repo are in its own tile.");
-            div().px(px(12.)).text_size(px(14.)).line_height(px(21.)).text_color(rail.muted).child(words)
+        let none = (entry.group.is_some() && leads.is_empty())
+            .then(|| div().px(px(12.)).pb(px(10.)).text_size(px(14.)).line_height(px(21.)).text_color(rail.muted).child("No lead works across these projects yet."));
+        // Then the leads of each of its projects stand here, so that it doesn't look dead.
+        let members: Vec<AnyElement> = entry
+            .members
+            .iter()
+            .filter(|m| none.is_some() && !m.leads.is_empty())
+            .map(|m| {
+                let tone = self.tone_of(m);
+                v_flex()
+                    .flex_none()
+                    .gap(px(4.))
+                    .pb(px(10.))
+                    .child(line(m.name.to_owned(), 13.5, 700., tone.color).px(px(12.)))
+                    .child(self.render_trees(self.ranked(m, &m.leads).into_iter().filter(|l| !self.deleting.contains(&l.run.id)).collect(), tone, cx))
+                    .into_any_element()
+            })
+            .collect();
+        // With nobody at work, what was done here is the way on, so it stands here and not only in the menu.
+        let earlier = (leads.is_empty() && members.is_empty() && self.has_earlier(entry)).then(|| {
+            parts::plain("earlier-runs", 10., None, cx)
+                .accessibility_label("Earlier runs")
+                .flex_none()
+                .h(px(40.))
+                .on_click(cx.listener(|this, _, window, cx| this.open_screen(Screen::Earlier, window, cx)))
+                .child(h_flex().w_full().items_center().gap(px(9.)).px(px(12.)).child(parts::icon(IconName::Clock, 17.).text_color(rail.muted)).child(line("Earlier runs", 14.5, 600., rail.fg)))
         });
         let (menu, me) = (self.project_menu(entry, false), cx.weak_entity());
         v_flex()
@@ -217,12 +212,17 @@ impl Shell {
                             .child("New lead"),
                     ),
             )
-            .child(v_flex().id("leads").flex_1().min_h_0().overflow_y_scroll().children(none).child(self.render_trees(
+            .child(v_flex().id("leads").flex_1().min_h_0().overflow_y_scroll().children(none).children(members).children(earlier).child(self.render_trees(
                 leads.into_iter().filter(|l| !self.deleting.contains(&l.run.id)).collect(),
                 tone,
                 cx,
             )))
             .into_any_element()
+    }
+
+    /// Whether the project has runs that are over, as far as is known.
+    fn has_earlier(&self, entry: &Entry<'_>) -> bool {
+        !entry.earlier.is_empty() || self.state().closed.iter().flat_map(|c| c.iter()).any(|c| entry.is_home(c.repo()) && !self.state().runs.contains_key(&c.run.id))
     }
 
     /// The sliders button, with what a new lead of the project starts with behind it.
@@ -282,7 +282,7 @@ impl Shell {
             None if until.is_some() => format!("Continues {}", until.map_or_else(String::new, |at| short_time(at.duration_since(UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0))))),
             // At work, what the lead says it is doing.
             None if status.as_ref().is_some_and(|s| s.working) && !lead.run.headline.is_empty() => lead.run.headline.clone(),
-            None => word,
+            None => word.clone(),
         };
         let (now_color, now_weight) = match badge {
             Badge::Need => (rail.needtx, 620.),
@@ -305,7 +305,7 @@ impl Shell {
             .split(self.split_colors())
             .lead(true)
             .badge(badge)
-            .says(status.as_ref().map(|s| s.words.clone()).unwrap_or_default())
+            .says(word.clone())
             .acted(self.acted(&format!("disc-{}", target.agent), u64::from(lit), cx))
             .questions(look::questions_of(&self.state().lists, lead));
         let avatar = if lit { avatar } else { avatar.unlit(tone.color) };
@@ -434,12 +434,13 @@ impl Shell {
     pub(crate) fn disc(&self, agent: &Arc<Agent>, size: f32, tone: Tone, cx: &mut Context<Self>) -> (Avatar, bool) {
         let tone = self.repo_of(agent).map_or(tone, |r| r.tone);
         let status = look::status(agent, self.state().lists.agents.get(&agent.id).map(AsRef::as_ref), false);
-        let does = (agent.role() != AgentRole::Root).then(|| Glyph::of(&doing(self.state(), agent))).flatten();
+        let word = doing(self.state(), agent);
+        let does = (agent.role() != AgentRole::Root).then(|| Glyph::of(&word)).flatten();
         let lit = status.working;
         let shows = u64::from(lit) | does.map_or(0, |g| g as u64 + 1) << 1;
         let avatar = Avatar::new(size, look::role_icon(agent), tone.color, Rail::of(cx).ink)
             .badge(status.badge)
-            .says(status.words)
+            .says(word)
             .does(does)
             .acted(self.acted(&format!("disc-{}", agent.id), shows, cx))
             .ring(look::step(agent), tone.color);
@@ -542,18 +543,7 @@ impl Shell {
 fn with_menu(target: Target, pull_requests: bool, row: impl IntoElement, cx: &mut Context<Shell>) -> AnyElement {
     let me = cx.weak_entity();
     let id = SharedString::from(format!("menu-{}-{}", target.run, if target.lead { "" } else { &target.agent }));
-    div()
-        .id(id)
-        .w_full()
-        .child(row)
-        .context_menu(move |menu, _, cx| {
-            let entry = |act| item(&me, act, &target, cx);
-            let menu = if target.agent.is_empty() { menu } else { menu.item(entry(Act::Terminal)) };
-            let menu = if target.lead { menu.item(entry(Act::Rename)).item(entry(Act::AddAgent)) } else { menu.item(entry(Act::Details)) };
-            let menu = if pull_requests { menu.item(entry(Act::PullRequests)) } else { menu };
-            menu.separator().item(entry(Act::Delete))
-        })
-        .into_any_element()
+    div().id(id).w_full().child(row).context_menu(move |menu, _, cx| row_menu(menu, &me, &target, pull_requests, cx)).into_any_element()
 }
 
 /// A row of a lead's tree and the rows under it. `centre` is its icon's middle from the row's left, `at` from its top,

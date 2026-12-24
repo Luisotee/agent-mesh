@@ -1,7 +1,7 @@
 //! What an agent's page says of its work: its own list, its context, what its worktree holds (`get_agent_progress`,
 //! `get_agent_changes`).
 
-use crate::proto::{GetAgentChangesResponse, GetAgentProgressResponse, IgnoredEntry};
+use crate::proto::{Agent, AgentRole, GetAgentChangesResponse, GetAgentProgressResponse, IgnoredEntry};
 use crate::usage::{Tone, tokens};
 
 /// How far the agent's own list is.
@@ -81,6 +81,49 @@ impl GetAgentChangesResponse {
             true => "no changes yet".into(),
         }
     }
+}
+
+/// What stands against archiving an agent, by what its worktree holds.
+pub enum ArchiveAdvice {
+    Clear,
+    /// It loses nothing, but the user should agree to it.
+    Warn(String),
+    Blocked(String),
+}
+
+impl GetAgentChangesResponse {
+    pub fn archive_advice(&self) -> ArchiveAdvice {
+        if !self.available {
+            let why = if self.reason.is_empty() { "git would not say" } else { &self.reason };
+            return ArchiveAdvice::Blocked(format!("Its work can\u{2019}t be read ({why}), so nothing is archived on a guess."));
+        }
+        if self.uncommitted > 0 {
+            let (has, them) = if self.uncommitted == 1 { ("has", "it") } else { ("have", "them") };
+            return ArchiveAdvice::Blocked(format!("{} {has} uncommitted changes. Commit or discard {them} first: archiving never deletes uncommitted work.", count(self.uncommitted, "file")));
+        }
+        if self.unpushed > 0 {
+            let is = if self.unpushed == 1 { "is" } else { "are" };
+            return ArchiveAdvice::Warn(format!("{} on its branch {is} on no remote. The branch is kept, on this machine only: push it first if it matters.", count(self.unpushed, "commit")));
+        }
+        ArchiveAdvice::Clear
+    }
+
+    /// The git-ignored files that go with the worktree and how big each is; empty when none.
+    pub fn ignored_text(&self) -> String {
+        if self.ignored.is_empty() {
+            return String::new();
+        }
+        let mut lines: Vec<String> = self.ignored.iter().map(|e| format!("{} ({})", e.path, e.size())).collect();
+        if self.ignored_more > 0 {
+            lines.push(format!("and {} more", self.ignored_more));
+        }
+        format!("Ignored files that go with it, and that git has no copy of:\n{}", lines.join("\n"))
+    }
+}
+
+/// Whether the agent has a worktree of its own that archiving would remove.
+pub fn can_archive(a: &Agent) -> bool {
+    a.role() == AgentRole::Worker && !a.archived && a.remote_id.is_empty() && a.adopted_pid == 0 && !a.worktree.is_empty()
 }
 
 impl IgnoredEntry {

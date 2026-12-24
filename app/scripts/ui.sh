@@ -101,9 +101,10 @@ start() {
   fi
   env -i PATH="$d/bin:/usr/bin:/bin" HOME="$d/home" TMPDIR="$d/run" \
     "$d/bin/meshd" --state "$d/state" "${clis[@]}" \
-    --share "$d/share" --agent-env FAKECLAUDE_BOX=1 --agent-env FAKECLAUDE_TRANSCRIPT=1 \
+    --share "$d/share" --agent-env FAKECLAUDE_BOX=1 --agent-env FAKECLAUDE_TRANSCRIPT=1 --agent-env FAKECLAUDE_ESC=1 \
     ${AGENT_MESH_UI_LISTEN:+--listen "$AGENT_MESH_UI_LISTEN"} \
     --relay-url http://127.0.0.1:1 --relay-tcp 127.0.0.1:1 >"$d/meshd.log" 2>&1 &
+  echo $! >"$d/meshd.pid" # to end it by hand and see the app reconnect
 
   # AGENT_MESH_UI_FIRST=1: the app as on its first start, with no host given.
   fixed="AGENT_MESH_APP_STATE=$d/state"

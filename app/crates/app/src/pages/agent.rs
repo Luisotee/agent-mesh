@@ -2,14 +2,17 @@
 
 use std::time::Duration;
 
+use agent_mesh_client::lists::is_alive;
 use agent_mesh_client::proto::AgentRole;
-use agent_mesh_client::proto::{Agent, GetAgentChangesRequest, GetAgentChangesResponse, GetAgentProgressRequest, GetAgentProgressResponse};
-use agent_mesh_client::words::{repo_name, wait_sentence};
+use agent_mesh_client::proto::{Agent, AgentState, ArchiveAgentRequest, GetAgentChangesRequest, GetAgentChangesResponse, GetAgentProgressRequest, GetAgentProgressResponse, ResumeAgentRequest};
+use agent_mesh_client::words::{named, repo_name, short_name, wait_sentence};
+use agent_mesh_client::work::{ArchiveAdvice, can_archive};
 use gpui_kit::assets::IconName;
+use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
 
-use super::kit::{self, Load, Row};
-use super::{Ctx, Screen, empty, page, pull_requests, unavailable};
+use super::kit::{self, Field, FormSpec, Load, Row};
+use super::{Ctx, Screen, empty, page, page_of, pull_requests, unavailable};
 use crate::entries::Target;
 use crate::look;
 use crate::parts;
@@ -67,10 +70,65 @@ impl View {
                     .into_any_element(),
             );
         }
+        if !kit::read_only(&self.ctx) {
+            if agent.archived {
+                let of = agent.id.clone();
+                actions.push(
+                    kit::button("agent-restore", "Restore", Some(IconName::ArchiveRestore), cx)
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            let Some(host) = &this.ctx.host else { return };
+                            let call = host.api().resume_agent(ResumeAgentRequest { agent: of.clone(), ..Default::default() });
+                            kit::act(call, window, cx, |this, _, _, cx| this.load(cx));
+                        }))
+                        .into_any_element(),
+                );
+            } else if can_archive(agent) {
+                let of = agent.clone();
+                actions
+                    .push(kit::button("agent-archive", "Archive", Some(IconName::Archive), cx).on_click(cx.listener(move |this, _, window, cx| this.ask_archive(&of, window, cx))).into_any_element());
+            }
+        }
         actions.push(back);
         let target = Target { run: agent.run_id.clone(), agent: agent.id.clone(), lead };
         actions.push(super::lead::delete_button(&self.ctx, target, cx).into_any_element());
         actions
+    }
+
+    /// Reads what the worktree holds, then asks: archiving removes it from the disk and keeps the branch and the chat.
+    fn ask_archive(&mut self, agent: &Agent, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(host) = self.ctx.host.clone() else { return };
+        let (id, name, working) = (agent.id.clone(), short_name(agent), agent.state() == AgentState::Working);
+        let read = host.api().get_agent_changes(GetAgentChangesRequest { agent: id.clone(), with_ignored: true });
+        kit::act(read, window, cx, move |_, changes, window, cx| {
+            let warn = match changes.archive_advice() {
+                ArchiveAdvice::Blocked(why) => {
+                    window.open_alert_dialog(cx, move |dialog, _, _| dialog.title(format!("{name} can\u{2019}t be archived yet")).description(why.clone()));
+                    return;
+                }
+                ArchiveAdvice::Warn(why) => Some(why),
+                ArchiveAdvice::Clear => None,
+            };
+            let now = if working { "It is working now: archiving stops it. " } else { "" };
+            let notes = [format!("{now}In its worktree: {}.", changes.summary()), changes.ignored_text(), warn.clone().unwrap_or_default()];
+            let mut fields: Vec<Field> = notes.into_iter().filter(|n| !n.is_empty()).map(Field::note).collect();
+            if warn.is_some() {
+                fields.push(Field::switch("sure", "Archive anyway", false));
+            }
+            let form = FormSpec {
+                title: format!("Archive {name}?"),
+                about: "Stops it and removes its worktree from the disk. Its branch and its chat are kept, and a message to it, or Restore, makes the worktree again.",
+                verb: "Archive",
+                fields,
+            };
+            let force = warn.is_some();
+            let save = move |v: &kit::Values| {
+                if force && !v.on("sure") {
+                    return Err("Turn on Archive anyway, or push the branch first.".into());
+                }
+                kit::sent(host.api().archive_agent(ArchiveAgentRequest { agent: id.clone(), force, ..Default::default() }))
+            };
+            kit::open_form(form, window, cx, save, |_, _, _| {});
+        });
     }
 
     fn facts(&self, agent: &Agent, cx: &mut Context<Self>) -> AnyElement {
@@ -104,8 +162,10 @@ impl View {
         };
         let mut sections = Vec::new();
         let mut now = Vec::new();
-        if let Some(wait) = &progress.wait {
-            now.push(Row::new(IconName::Hourglass, wait_sentence(wait), cx).build(cx));
+        // One that has ended waits for nothing.
+        let alive = self.ctx.agent.as_ref().and_then(|id| self.ctx.state().agents.get(id).cloned()).is_some_and(|a| is_alive(&a));
+        if let Some(wait) = progress.wait.as_ref().filter(|_| alive) {
+            now.push(Row::new(IconName::Hourglass, named(&self.ctx.state(), &wait_sentence(wait)), cx).build(cx));
         }
         if let Some(context) = progress.context() {
             now.push(Row::new(IconName::Gauge, "Conversation", cx).line(context.text).build(cx));
@@ -173,10 +233,14 @@ impl Render for View {
             return page(Screen::Agent, [], empty(IconName::Bot, "Open an agent first", cx), cx);
         };
         let actions = self.actions(&agent, cx);
-        let mut sections = vec![self.facts(&agent, cx)];
+        let mut sections = Vec::new();
+        if agent.archived {
+            sections.push(kit::group(vec![Row::new(IconName::Archive, "Archived", cx).line(format!("Its worktree was removed and its branch {} kept", agent.branch)).build(cx)], cx));
+        }
+        sections.push(self.facts(&agent, cx));
         sections.extend(self.progress(cx));
         sections.extend(self.pull_requests(&agent, cx));
         sections.push(self.work(cx));
-        page(Screen::Agent, actions, kit::column(sections), cx)
+        page_of(Screen::Agent, short_name(&agent).into(), actions, kit::column(sections), cx)
     }
 }

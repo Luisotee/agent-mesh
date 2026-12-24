@@ -4,7 +4,6 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::lists::Stage;
-use crate::proto::{Agent, AgentRole};
 use crate::state::millis;
 use crate::{HostState, words};
 
@@ -43,12 +42,6 @@ impl Bell {
     }
 }
 
-/// What an agent is called here: its title, its run's when it leads one, else its short name.
-fn titled(state: &HostState, agent: &Agent) -> String {
-    let run = state.runs.get(&agent.run_id).filter(|r| agent.title.is_empty() && agent.role() == AgentRole::Root && !r.title.is_empty());
-    run.map_or_else(|| words::short_name(agent), |r| r.title.clone())
-}
-
 fn ago(state: &HostState, at: i64) -> i64 {
     let now = state.host_now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
     now.saturating_sub(at) / 60_000
@@ -65,8 +58,8 @@ pub fn bell<'a>(hosts: impl IntoIterator<Item = (&'a str, &'a HostState)>, read:
         ids.extend(state.lists.agents.iter().filter(|(_, v)| v.stage == Some(Stage::NeedsYou)).map(|(id, _)| id.as_str()));
         for agent in ids.iter().filter_map(|id| state.agents.get(*id)) {
             let at = millis(agent.last_activity);
-            let body = state.lists.agents.get(&agent.id).map(|v| v.note.clone()).unwrap_or_default();
-            out.waiting.push(Line { host: host.to_owned(), agent: agent.id.clone(), at, minutes: ago(state, at), seq: 0, kind: "needs".into(), title: titled(state, agent), body, count: 1 });
+            let body = state.lists.agents.get(&agent.id).map(|v| words::named(state, &v.note)).unwrap_or_default();
+            out.waiting.push(Line { host: host.to_owned(), agent: agent.id.clone(), at, minutes: ago(state, at), seq: 0, kind: "needs".into(), title: words::title_of(state, agent), body, count: 1 });
         }
         let Some(since) = read.get(host).copied() else { continue };
         for a in state.activity.iter().rev().take(TOLD).take_while(|a| a.seq > since) {
@@ -78,8 +71,8 @@ pub fn bell<'a>(hosts: impl IntoIterator<Item = (&'a str, &'a HostState)>, read:
             let at = millis(a.at);
             let agent = state.agents.get(&n.agent_id);
             // The host names an agent by its id: here it goes by its title.
-            let title = agent.map_or_else(|| n.title.clone(), |g| n.title.replacen(&g.name, &titled(state, g), 1));
-            let body = words::first_line(&n.body);
+            let title = agent.map_or_else(|| n.title.clone(), |g| n.title.replacen(&g.name, &words::title_of(state, g), 1));
+            let body = words::named(state, &words::first_line(&n.body));
             let line = Line { host: host.to_owned(), agent: agent.map(|g| g.id.clone()).unwrap_or_default(), at, minutes: ago(state, at), seq: a.seq, kind: n.kind.clone(), title, body, count: 1 };
             let of_run = agent.and_then(|g| state.runs.get(&g.run_id)).map_or(0, |r| r.read_seq);
             if a.seq > of_run {
