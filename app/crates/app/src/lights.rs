@@ -55,8 +55,8 @@ pub struct Lights {
 }
 
 impl Lights {
-    /// Takes up the messages a host's state newly tells of, between two agents of one run of which one is drawn. True
-    /// when a light starts.
+    /// Takes up the messages a host's state newly tells of, between two agents of one run with a way between them in the
+    /// tree. True when a light starts.
     pub fn hear(&mut self, host: &str, state: &HostState, drawn: &Drawn, now: Instant) -> bool {
         let had = self.seen.insert(host.to_owned(), state.sent_count);
         let new = had.map_or(0, |had| usize::try_from(state.sent_count.saturating_sub(had)).unwrap_or(usize::MAX));
@@ -67,8 +67,19 @@ impl Lights {
             let Some(from) = m.from.as_ref() else { continue };
             let (from, to) = (from.id.clone(), m.to_id.clone());
             let run = |id: &str| state.agents.get(id).map(|a| a.run_id.as_str());
-            let old = m.created_at.as_ref().is_some_and(|t| host_now - (t.seconds * 1000 + i64::from(t.nanos) / 1_000_000) > OLD_MS);
-            if old || from == to || run(&from).is_none() || run(&from) != run(&to) || !(drawn.rows.contains_key(&from) || drawn.rows.contains_key(&to)) {
+            let age = |t: &agent_mesh_client::Timestamp| host_now - (t.seconds * 1000 + i64::from(t.nanos) / 1_000_000);
+            if m.created_at.as_ref().is_some_and(|t| age(t) > OLD_MS) || from == to || run(&from).is_none() || run(&from) != run(&to) {
+                continue;
+            }
+            // An agent just started, with its first task: its row comes with the next picture.
+            let young = |id: &str| state.agents.get(id).and_then(|a| a.created_at.as_ref()).is_some_and(|t| age(t) <= OLD_MS);
+            let seen = match (drawn.rows.contains_key(&from), drawn.rows.contains_key(&to)) {
+                (true, true) => !way(&from, &to, &drawn.rows).is_empty(),
+                (true, false) => young(&to),
+                (false, true) => young(&from),
+                (false, false) => false,
+            };
+            if !seen {
                 continue;
             }
             if self.flying.len() >= AT_ONCE || self.flying.iter().any(|f| f.from == from && f.to == to) {
