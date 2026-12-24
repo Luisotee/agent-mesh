@@ -304,6 +304,8 @@ pub enum Badge {
     Need,
     Done,
     Pause,
+    /// Ended before its work did.
+    Stopped,
     /// Goes on by itself later.
     Later,
     Idle,
@@ -316,7 +318,7 @@ impl Badge {
             Badge::None => "",
             Badge::Need => "Needs you",
             Badge::Done => "Finished",
-            Badge::Pause => "Stopped",
+            Badge::Pause | Badge::Stopped => "Stopped",
             Badge::Later => "Waiting",
             Badge::Idle => "Idle",
         }
@@ -399,6 +401,7 @@ impl RenderOnce for Avatar {
             })
             .when(self.badge == Badge::Done, |el| el.child(badge_dot(rail.done, icon(IconName::Check, (badge * 0.68).round()).text_color(rail.ondone).into_any_element())))
             .when(self.badge == Badge::Pause, |el| el.child(badge_dot(rail.pause, icon(IconName::Pause, (badge * 0.6).round()).text_color(rail.bg).into_any_element())))
+            .when(self.badge == Badge::Stopped, |el| el.child(badge_dot(rail.muted, icon(IconName::Square, (badge * 0.5).round()).text_color(rail.bg).into_any_element())))
             .when(self.badge == Badge::Later, |el| el.child(badge_dot(rail.muted, icon(IconName::Clock, (badge * 0.68).round()).text_color(rail.bg).into_any_element())))
             .when(self.badge == Badge::Idle, |el| {
                 el.child(div().absolute().top_0().left_0().size(px(size)).rounded_full().border_2().border_dashed().border_color(rail.fg.opacity(0.55)))

@@ -107,6 +107,8 @@ pub struct AgentView {
     pub active: bool,
     /// The live reviewers, askers and researchers that work for it.
     pub helpers: Vec<String>,
+    /// A worker stopped or retired before it reported: its work ended, but it did not finish.
+    pub cut_short: bool,
 }
 
 /// A worker of a run, with its read-only agents folded into it and the workers it started under it.
@@ -611,7 +613,14 @@ fn views(s: &HostState, lists: &Lists) -> BTreeMap<String, Arc<AgentView>> {
             let workers = if is_lead(a) && a.state() == AgentState::Idle { in_run.union(led).filter(|x| **x != id).count() } else { 0 };
             let stage = stage_of(a, &f);
             let goes_on = goes_on(a, wait, workers > 0 || !f.helpers.is_empty());
+            // Without the run's messages nobody knows whether it reported.
+            let cut_short = a.role() == AgentRole::Worker
+                && (a.state() == AgentState::Retired || a.state() == AgentState::Exited && exit_of(a) == Exit::Stopped)
+                && s.messages.contains_key(&a.run_id)
+                && f.report.is_none()
+                && !prs.iter().any(|p| p.state == "merged");
             let view = AgentView {
+                cut_short,
                 short_name: words::short_name(a),
                 stage,
                 note: note(stage, a, &f),

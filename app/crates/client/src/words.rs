@@ -161,7 +161,7 @@ pub fn said_at(ms: i64) -> Option<(String, String)> {
 }
 
 /// A word on how a finished agent's work ended, and whether it ended well.
-pub fn last_word(a: &Agent, prs: Option<&AgentPullRequests>, reported_failed: bool) -> (&'static str, bool) {
+pub fn last_word(a: &Agent, prs: Option<&AgentPullRequests>, reported_failed: bool, cut_short: bool) -> (&'static str, bool) {
     let has = |state: &str| prs.is_some_and(|p| p.pull_requests.iter().any(|pr| pr.state == state));
     // A retire clears how the process ended: only an agent that exited still says it.
     let exit = (a.state() == AgentState::Exited).then(|| exit_of(a));
@@ -171,7 +171,7 @@ pub fn last_word(a: &Agent, prs: Option<&AgentPullRequests>, reported_failed: bo
         ("Failed", false)
     } else if a.state_detail.starts_with("retired at its usage limit") {
         ("At a limit", false)
-    } else if exit == Some(Exit::Stopped) {
+    } else if exit == Some(Exit::Stopped) || cut_short {
         ("Stopped", false)
     } else if has("open") {
         ("Pull request open", true)

@@ -27,6 +27,7 @@ pub mod lists;
 mod local;
 mod menu;
 pub mod models;
+pub mod pipeline;
 pub mod prompts;
 mod recorder;
 mod release;

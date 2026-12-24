@@ -425,6 +425,8 @@ pub struct PlanUse {
     pub plan: String,
     pub label: String,
     pub vendor: Vendor,
+    /// The tokens, to compare and add up.
+    pub count: i64,
     /// "4.2M tokens", with "≈" when the CLI records no exact count.
     pub tokens: String,
     pub tokens_note: String,
@@ -452,6 +454,7 @@ impl PlanUse {
             plan: p.plan.clone(),
             label: p.label.clone(),
             vendor: Vendor::of_cli(if p.plan.starts_with("opencode") { "opencode" } else { &p.plan }),
+            count: p.tokens,
             tokens: format!("{}{} tokens", about(&p.tokens_basis), tokens(p.tokens)),
             tokens_note: p.tokens_note.clone(),
             percent,

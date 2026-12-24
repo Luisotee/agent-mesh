@@ -1,5 +1,6 @@
 //! The pane beside the rail: the open project's leads with their agents under them.
 
+use crate::defaults;
 use crate::parts::Tip as _;
 use agent_mesh_client::lists::{Bucket, Exit, Stage, exit_of};
 use agent_mesh_client::proto::{AgentState, PermissionKind, RunStatus};
@@ -14,13 +15,14 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _};
+use gpui_kit::component::popover::Popover;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::entries::{Act, Target, item};
 use crate::look::{self, Entry};
-use crate::pages::Screen;
+use crate::pages::{Ctx, Screen};
 use crate::parts::{self, Avatar, Badge, Room};
 use crate::shell::{Page, Shell};
 use crate::theme::{Rail, Tone};
@@ -126,7 +128,7 @@ impl Shell {
         let leads = self.ranked(entry, &entry.leads);
         // Whether a stopped agent had reported is in its run's messages.
         for lead in leads.iter().filter(|l| !self.state().messages.contains_key(&l.run.id)) {
-            if lead.finished.iter().chain(lead.folded.values().flatten()).any(|a| a.state() == AgentState::Exited && exit_of(a) == Exit::Stopped)
+            if lead.finished.iter().chain(lead.folded.values().flatten()).any(|a| a.state() == AgentState::Retired || a.state() == AgentState::Exited && exit_of(a) == Exit::Stopped)
                 && let Some(slot) = self.slot()
             {
                 slot.host.load_messages(&lead.run.id, false);
@@ -148,10 +150,7 @@ impl Shell {
                             .child(
                                 header_button("project-shell", IconName::SquareTerminal, "Project shell", cx).on_click(cx.listener(|this, _, window, cx| this.open_screen(Screen::Shell, window, cx))),
                             )
-                            .child(
-                                header_button("project-settings", IconName::SlidersHorizontal, "Project settings", cx)
-                                    .on_click(cx.listener(|this, _, window, cx| this.open_screen(Screen::ProjectSettings, window, cx))),
-                            )
+                            .child(self.render_defaults(entry.name.to_owned(), cx))
                             .child(header_button("project-more", IconName::Ellipsis, "More for this project", cx).dropdown_menu(move |m, _, cx| menu(m, &me, &Rail::of(cx)))),
                     )
                     .when(entry.repos.len() > 1, |el| el.child(line(entry.repos.join(", "), 13., 400., rail.muted).px(px(10.)))),
@@ -188,6 +187,33 @@ impl Shell {
                     .overflow_y_scroll()
                     .children(leads.into_iter().filter(|l| !self.deleting.contains(&l.run.id)).map(|lead| self.render_lead(lead, tone, cx))),
             )
+            .into_any_element()
+    }
+
+    /// The sliders button, with what a new lead of the project starts with behind it.
+    fn render_defaults(&self, project: String, cx: &mut Context<Self>) -> AnyElement {
+        let me = cx.entity();
+        let card = self.defaults.clone();
+        Popover::new("project-defaults")
+            .anchor(Anchor::TopLeft)
+            .open(card.is_some())
+            .on_open_change(move |open, window, cx| {
+                me.update(cx, |this, cx| {
+                    let ctx = Ctx {
+                        client: this.client.clone(),
+                        host: this.slot().map(|s| s.host.clone()),
+                        project: this.nav.project.clone(),
+                        run: None,
+                        agent: None,
+                        section: None,
+                        shell: cx.weak_entity(),
+                    };
+                    this.defaults = open.then(|| cx.new(|cx| defaults::Card::new(ctx, project.clone(), window, cx)));
+                    cx.notify();
+                });
+            })
+            .trigger(header_button("project-defaults-button", IconName::SlidersHorizontal, "Defaults for new leads", cx))
+            .content(move |_, _, _| div().children(card.clone()))
             .into_any_element()
     }
 
@@ -326,7 +352,7 @@ impl Shell {
 
     /// Alive, and nothing left of its work: it reported done, or its pull request is over. The one open in the chat keeps
     /// its row.
-    fn is_done(&self, a: &Agent) -> bool {
+    pub(crate) fn is_done(&self, a: &Agent) -> bool {
         self.nav.agent.as_deref() != Some(&a.id)
             && self.state().lists.agents.get(&a.id).is_some_and(|v| match v.bucket {
                 Bucket::Done => true,
@@ -336,7 +362,7 @@ impl Shell {
     }
 
     /// Stopped with no `done` of it: not finished, so it keeps a row until it is retired or deleted.
-    fn stopped_unreported(&self, lead: &Lead, a: &Agent) -> bool {
+    pub(crate) fn stopped_unreported(&self, lead: &Lead, a: &Agent) -> bool {
         lead.run.status() != RunStatus::Closed
             && !a.archived
             && a.state() == AgentState::Exited
@@ -362,9 +388,15 @@ impl Shell {
 
     /// A finished agent's row, with how its work ended.
     fn over_node(&self, run: &str, a: &Arc<Agent>, size: f32, tone: Tone, cx: &mut Context<Self>) -> Node {
-        let failed = self.state().lists.agents.get(&a.id).is_some_and(|v| v.stage == Some(Stage::Failed));
-        let (word, well) = last_word(a, self.state().pull_requests.get(&a.id).map(|p| &**p), failed);
-        let avatar = Avatar::new(size, look::role_icon(a), Rail::of(cx).agent, tone.color).badge(if well { Badge::Done } else { Badge::Pause }).says(word);
+        let view = self.state().lists.agents.get(&a.id);
+        let failed = view.is_some_and(|v| v.stage == Some(Stage::Failed));
+        let (word, well) = last_word(a, self.state().pull_requests.get(&a.id).map(|p| &**p), failed, view.is_some_and(|v| v.cut_short));
+        let badge = match word {
+            _ if well => Badge::Done,
+            "Stopped" => Badge::Stopped,
+            _ => Badge::Pause,
+        };
+        let avatar = Avatar::new(size, look::role_icon(a), Rail::of(cx).agent, tone.color).badge(badge).says(word);
         self.agent_node(run, a, word.to_owned(), avatar, size, false, 2, Vec::new(), cx)
     }
 

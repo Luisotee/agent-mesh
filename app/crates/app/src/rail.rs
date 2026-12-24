@@ -14,7 +14,7 @@ use crate::parts::{self, Avatar, Light, Room, Tip as _};
 use crate::shell::{Page, Shell};
 use crate::theme::Rail;
 
-const WIDTH: f32 = 126.;
+pub const WIDTH: f32 = 126.;
 const PAD: f32 = 6.;
 /// The room of a tile and of the name under it.
 const TILE: f32 = WIDTH - 2. * PAD;
