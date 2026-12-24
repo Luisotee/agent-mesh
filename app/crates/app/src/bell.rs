@@ -60,12 +60,14 @@ impl Shell {
             self.bell.before = self.bell.before.take().or_else(|| window.focused(cx).filter(|f| *f != self.bell.focus));
             self.bell.open = Some(Open { since: self.read_marks(), at: None, scroll: ScrollHandle::new() });
             self.look_at_bell(cx);
+            self.toasts.update(cx, |toasts, cx| toasts.under_bell(true, cx));
             cx.notify();
         }
     }
 
     pub(crate) fn close_bell(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.bell.open.take().is_some() {
+            self.toasts.update(cx, |toasts, cx| toasts.under_bell(false, cx));
             // Back to where it was, unless a click has taken the focus elsewhere.
             if let Some(before) = self.bell.before.take()
                 && self.bell.focus.contains_focused(window, cx)

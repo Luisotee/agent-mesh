@@ -30,7 +30,7 @@ pub(crate) fn light(lists: &Lists, lead: &Lead) -> Light {
     let at = |id: &str, bucket| lists.agents.get(id).is_some_and(|v| v.bucket == bucket);
     if lead.needs > 0 {
         Light::Need
-    } else if lead.agents().any(|a| at(&a.id, Bucket::Working)) {
+    } else if lead.agents().any(|a| look::working(a, lists.agents.get(&a.id).map(|v| &**v))) {
         Light::Working
     } else if lead.agent.as_ref().is_some_and(|a| at(&a.id, Bucket::Later)) {
         Light::Later
