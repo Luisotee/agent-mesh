@@ -27,11 +27,11 @@ const NOT_READY: &str = "A file isn't ready: wait for it, try it again or take i
 const PICTURES: usize = 100;
 
 /// The widths of a sent file that isn't a picture and of a picture being read, the space between two, and how long a line
-/// of them gets: two pictures at their widest.
+/// of them gets: two files side by side, which the bubble has room for beside an open panel.
 const FACE: f32 = 220.;
 const READING: f32 = 160.;
 const GAP: f32 = 6.;
-const LINE: f32 = 606.;
+const LINE: f32 = 446.;
 
 /// A box that files go into.
 #[derive(Clone)]
