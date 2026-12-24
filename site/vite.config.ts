@@ -1,13 +1,19 @@
+import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
+import { extractPrompt } from "./scripts/install-doc.mjs"
 
 export default defineConfig({
   // Relative, so that the built folder runs from any path.
   base: "./",
   plugins: [react(), tailwindcss()],
   resolve: { alias: { "@": resolve(import.meta.dirname, "src") } },
+  // The landing page's prompt comes from docs/install.md at build time, so only the prompt ships in the page's code.
+  define: {
+    __INSTALL_PROMPT__: JSON.stringify(extractPrompt(readFileSync(resolve(import.meta.dirname, "../docs/install.md"), "utf8"))),
+  },
   // The browser client is served from the same address and has /assets/. No file is inlined: the page's security policy allows files only.
   build: {
     assetsDir: "site",

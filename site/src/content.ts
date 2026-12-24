@@ -1,6 +1,4 @@
 // The page's links and its honest notes. Every fact here stands in README.md or docs/.
-import install from "../../docs/install.md?raw"
-import { extractPrompt } from "../scripts/install-doc.mjs"
 
 export const REPO = "https://github.com/Luisotee/agent-mesh"
 /** The browser client, at the same address as this page. */
@@ -8,8 +6,8 @@ export const WEB_APP = "/app/"
 export const RELEASES = `${REPO}/releases/latest`
 export const doc = (path: string) => `${REPO}/blob/main/docs/${path}`
 
-/** The prompt for a coding agent, from the one block in docs/install.md (the page it fetches). */
-export const PROMPT = extractPrompt(install)
+/** The prompt for a coding agent, from the one block in docs/install.md, read at build time (vite.config.ts). */
+export const PROMPT: string = __INSTALL_PROMPT__
 export const INSTALL = `git clone ${REPO} && agent-mesh/install.sh`
 
 export const NEEDS = "You need git, Go, gh logged in for pull requests, and at least one agent CLI signed in."
