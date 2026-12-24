@@ -16,6 +16,7 @@ The English text is the key, so there is no file of ids to keep and no translati
 | Go (`internal/say`) | | `say.N(one, other, n)` | `say.Say("{agent} failed", name)` | |
 
 - **Placeholders are named**: `t!("Held until {day}", day = day)`, `t('Held until {day}', { day })`, `t("Held until {day}", "day" to day)`.
+- **A word with two meanings says which**, as a second text: `t!("Open", "state")`, `t('Open', 'state')`, `t("Open", "state")`; a marked one is drawn with it (`tr(word, 'state')`, Rust's `tr_in`). The English stays as it is. Short labels are where this matters ("Open", "Review", "Plan", "Stop", "Run").
 - **A sentence is written whole.** Never join translated pieces: another language orders them differently.
 - **A word that code compares stays English** (`en`), and is translated where it is drawn (`tr`).
 - **What the daemon sends** (a notice's title and body, a setting's label and group) is drawn through `tr`. The daemon writes it with `say`, which gives the same English as before.
@@ -32,4 +33,4 @@ Each part's `check.sh` runs `scripts/lang.py check <part>`: a visible text outsi
 
 ## Catalogs
 
-`shared/lang/<tag>.json`, one for all four: `texts` (English to translation, or to a plural's forms by category) and `patterns` (the same for `en` and `say` templates, which an app matches back against the text it was given; a template with no placeholder goes in `texts`, and a text the daemon cut short matches nothing and shows in English).
+`shared/lang/<tag>.json`, one for all four: `texts` (English, or `English|context`, to its translation, or to a plural's forms by category) and `patterns` (the same for `en` and `say` templates, which an app matches back against the text it was given; a template with no placeholder goes in `texts`, and a text the daemon cut short matches nothing and shows in English).

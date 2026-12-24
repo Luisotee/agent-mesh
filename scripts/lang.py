@@ -211,6 +211,8 @@ MARK = {
     ".go": re.compile(r"(?<![\w.])say\.(Say|N)\(\s*(?=(.?))"),
 }
 LITREF = re.compile(r"\s*§(\d+)§")
+# A literal that is a whole argument of its own: not the name in Kotlin's `"day" to day`.
+WHOLE_ARG = re.compile(r"\s*§(\d+)§\s*(?=[,)])")
 
 
 @dataclass
@@ -220,6 +222,7 @@ class Text:
     drawn_later: bool  # `en` / `say`: matched back to this template where it is shown
     path: str
     line: int
+    context: str | None = None  # which meaning, for a word with two
 
 
 def marked(src: Source, suffix: str, path: str) -> tuple[list[Text], set[int], list[str]]:
@@ -245,10 +248,14 @@ def marked(src: Source, suffix: str, path: str) -> tuple[list[Text], set[int], l
         if len(lits) < want or not all(x.plain for x in lits):
             wrong.append(f"{path}:{line}: `{name}` takes its text written out, with placeholders like {{name}}")
             continue
+        context = None
+        if name in ("t", "en") and (found := WHOLE_ARG.match(src.code, pos)):
+            context = src.lits[int(found.group(1))].value
+            covered.add(int(found.group(1)))
         if line not in src.ok and (missing := unfilled(src, name, lits, pos)):
             wrong.append(f"{path}:{line}: `{name}` gives no value for {missing}")
         later = name in ("en", "Say", "N")
-        texts.append(Text(lits[-1].value, lits[0].value if want == 2 else None, later, path, line))
+        texts.append(Text(lits[-1].value, lits[0].value if want == 2 else None, later, path, line, context))
     return texts, covered, wrong
 
 

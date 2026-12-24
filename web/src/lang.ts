@@ -2,7 +2,8 @@
  * The page's language: the catalog of `shared/lang` in use, and the texts drawn from it (docs/languages.md).
  *
  * `t('…')` translates where it stands; `tn` picks a plural; `en('…')` marks a text that code compares or hands on,
- * which stays English until `tr` draws it. A text with no translation shows in English.
+ * which stays English until `tr` draws it. A second text says which meaning, for a word with two (`t('Open', 'state')`).
+ * A text with no translation shows in English.
  */
 
 /** One translation, or a plural's translation per category. */
@@ -78,9 +79,16 @@ const literal = (template: string) => template.replace(/\{\w+\}/g, '').length
 const fill = (template: string, args?: Args) => (args ? template.replace(/\{(\w+)\}/g, (all, name: string) => (name in args ? String(args[name]) : all)) : template)
 const form = (value: Value | undefined, n: number) => (typeof value === 'object' ? (value[new Intl.PluralRules(language).select(n)] ?? value.other) : value)
 
-export function t(text: string, args?: Args): string {
-  const found = catalog.texts?.[text]
-  return fill(typeof found === 'string' ? found : text, args)
+/** The translation the catalog holds for `text`, in the meaning `context` names, else in its plain one. */
+function exact(text: string, context?: string): string | undefined {
+  const found = (context !== undefined && catalog.texts?.[`${text}|${context}`]) || catalog.texts?.[text]
+  return typeof found === 'string' ? found : undefined
+}
+
+/** `t('Open')`, `t('Open', 'state')`, `t('Held until {day}', { day })`. */
+export function t(text: string, second?: string | Args, third?: Args): string {
+  const [context, args] = typeof second === 'string' ? [second, third] : [undefined, second]
+  return fill(exact(text, context) ?? text, args)
 }
 
 /** A counted text: `tn('{n} agent stops', '{n} agents stop', count)`. */
@@ -89,16 +97,18 @@ export function tn(one: string, other: string, n: number, args?: Args): string {
 }
 
 /** An English text that is translated where it is drawn (`tr`): one that code compares. */
-export const en = (text: string, args?: Args): string => fill(text, args)
+export function en(text: string, second?: string | Args, third?: Args): string {
+  return fill(text, typeof second === 'string' ? third : second)
+}
 
 /** A text made elsewhere (an `en`, a notice or a label of the daemon) in the page's language. One that matches nothing shows as it came. */
-export function tr(text: string): string {
-  const exact = catalog.texts?.[text]
-  if (typeof exact === 'string') return exact
+export function tr(text: string, context?: string): string {
+  const found = exact(text, context)
+  if (found !== undefined) return found
   for (const { names, match, to } of patterns) {
-    const found = match.exec(text)
-    if (!found) continue
-    const args = Object.fromEntries(names.map((name, i) => [name, found[i + 1]!]))
+    const matched = match.exec(text)
+    if (!matched) continue
+    const args = Object.fromEntries(names.map((name, i) => [name, matched[i + 1]!]))
     const translated = form(to, Number(args.n ?? 0))
     if (translated) return fill(translated, args)
   }

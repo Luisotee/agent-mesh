@@ -1,7 +1,8 @@
 //! The interface's language: the catalog of `shared/lang` in use, and the texts drawn from it (docs/languages.md).
 //!
 //! `t!("…")` translates where it stands; `tn!` picks a plural; `en!("…")` marks a text that code compares or hands on,
-//! which stays English until [`tr`] draws it. A text with no translation shows in English.
+//! which stays English until [`tr`] draws it. A second text says which meaning, for a word with two
+//! (`t!("Open", "state")`). A text with no translation shows in English.
 
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -98,12 +99,23 @@ pub fn supported(locale: &str) -> Option<&'static str> {
     TAGS.into_iter().find(|t| t.split('-').next() == Some(language.as_str()))
 }
 
+/// The translation of the text a catalog holds under `key`.
+fn exact(key: &str) -> Option<&'static str> {
+    match current()?.file.texts.get(key)? {
+        Value::One(text) => Some(text),
+        Value::Forms(_) => None,
+    }
+}
+
 #[doc(hidden)]
 pub fn lookup(english: &'static str) -> &'static str {
-    match current().and_then(|c| c.file.texts.get(english)) {
-        Some(Value::One(text)) => text,
-        _ => english,
-    }
+    exact(english).unwrap_or(english)
+}
+
+/// `english` in the meaning `context` names.
+#[doc(hidden)]
+pub fn lookup_in(english: &'static str, context: &str) -> &'static str {
+    current().and_then(|_| exact(&format!("{english}|{context}"))).unwrap_or_else(|| lookup(english))
 }
 
 #[doc(hidden)]
@@ -158,11 +170,16 @@ pub fn plural(one: &str, other: &str, n: u64, args: &[(&str, &dyn Display)]) -> 
     fill(template, &all)
 }
 
+/// [`tr`] of a word marked with a context (`en!("Open", "state")`).
+pub fn tr_in<'a>(text: &'a str, context: &str) -> Cow<'a, str> {
+    current().and_then(|_| exact(&format!("{text}|{context}"))).map_or_else(|| tr(text), Cow::Borrowed)
+}
+
 /// A text made elsewhere (an `en!`, a notice or a label of the daemon) in the app's language. One that matches nothing,
 /// as what agents write, shows as it came.
 pub fn tr(text: &str) -> Cow<'_, str> {
     let Some(catalog) = current() else { return Cow::Borrowed(text) };
-    if let Some(Value::One(found)) = catalog.file.texts.get(text) {
+    if let Some(found) = exact(text) {
         return Cow::Borrowed(found);
     }
     for template in &catalog.order {
@@ -195,11 +212,17 @@ fn matched<'t, 'x>(template: &'t str, text: &'x str) -> Option<Vec<(&'t str, &'x
     }
 }
 
-/// A text in the app's language: `t!("Settings")`, or `t!("Held until {day}", day = day)`.
+/// A text in the app's language: `t!("Settings")`, `t!("Open", "state")`, or `t!("Held until {day}", day = day)`.
 #[macro_export]
 macro_rules! t {
     ($text:literal) => {
         $crate::lang::lookup($text)
+    };
+    ($text:literal, $context:literal) => {
+        $crate::lang::lookup_in($text, $context)
+    };
+    ($text:literal, $context:literal, $($name:ident = $value:expr),+ $(,)?) => {
+        $crate::lang::fill($crate::lang::lookup_in($text, $context), &[$((stringify!($name), &$value as &dyn ::std::fmt::Display)),+])
     };
     ($text:literal, $($name:ident = $value:expr),+ $(,)?) => {
         $crate::lang::fill($crate::lang::lookup($text), &[$((stringify!($name), &$value as &dyn ::std::fmt::Display)),+])
@@ -217,7 +240,7 @@ macro_rules! tn {
 /// An English text that is translated where it is drawn ([`lang::tr`](crate::lang::tr)): one that code compares.
 #[macro_export]
 macro_rules! en {
-    ($text:literal) => {
+    ($text:literal $(, $context:literal)?) => {
         $text
     };
     ($text:literal, $($name:ident = $value:expr),+ $(,)?) => {

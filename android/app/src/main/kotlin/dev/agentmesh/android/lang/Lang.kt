@@ -16,7 +16,8 @@ import kotlinx.serialization.json.jsonPrimitive
 /*
  * The app's language: the catalog of `shared/lang` in use (assets/lang/<tag>.json), and the texts drawn from it
  * (docs/languages.md). `t("…")` translates where it stands; `tn` picks a plural; `en("…")` marks a text that code
- * compares or hands on, which stays English until `tr` draws it. A text with no translation shows in English.
+ * compares or hands on, which stays English until `tr` draws it. A second text says which meaning, for a word with two
+ * (`t("Open", "state")`). A text with no translation shows in English.
  */
 
 /** A template of a text made elsewhere (`en`, the daemon's `say`), matched back where it is drawn. */
@@ -80,10 +81,16 @@ private fun Catalog.form(value: JsonElement?, n: Long): String? = when (value) {
     else -> value.jsonPrimitive.content
 }
 
-fun t(text: String, vararg args: Pair<String, Any?>): String {
-    val found = catalog?.texts?.get(text)
-    return fill(if (found == null || found is JsonObject) text else found.jsonPrimitive.content, args.toMap())
+/** The translation the catalog holds for `text`, in the meaning `context` names, else in its plain one. */
+private fun Catalog.exact(text: String, context: String?): String? {
+    val found = context?.let { texts["$text|$it"] } ?: texts[text]
+    return if (found == null || found is JsonObject) null else found.jsonPrimitive.content
 }
+
+fun t(text: String, vararg args: Pair<String, Any?>): String = fill(catalog?.exact(text, null) ?: text, args.toMap())
+
+/** `t` of a word with two meanings: `context` says which. */
+fun t(text: String, context: String, vararg args: Pair<String, Any?>): String = fill(catalog?.exact(text, context) ?: text, args.toMap())
 
 /** A counted text: `tn("{n} agent stops", "{n} agents stop", count)`. */
 fun tn(one: String, other: String, n: Number, vararg args: Pair<String, Any?>): String {
@@ -94,10 +101,12 @@ fun tn(one: String, other: String, n: Number, vararg args: Pair<String, Any?>): 
 /** An English text that is translated where it is drawn ([tr]): one that code compares. */
 fun en(text: String, vararg args: Pair<String, Any?>): String = fill(text, args.toMap())
 
+fun en(text: String, @Suppress("UNUSED_PARAMETER") context: String, vararg args: Pair<String, Any?>): String = fill(text, args.toMap())
+
 /** A text made elsewhere (an `en`, a notice or a label of the daemon) in the app's language. One that matches nothing shows as it came. */
-fun tr(text: String): String {
+fun tr(text: String, context: String? = null): String {
     val current = catalog ?: return text
-    current.texts[text]?.let { if (it !is JsonObject) return it.jsonPrimitive.content }
+    current.exact(text, context)?.let { return it }
     for (pattern in current.patterns) {
         val found = pattern.match.matchEntire(text) ?: continue
         val args = pattern.names.mapIndexed { i, name -> name to found.groupValues[i + 1] }.toMap()
