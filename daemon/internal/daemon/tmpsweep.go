@@ -30,9 +30,9 @@ import (
 // suffix (below; a bare prefix such as `ck.` is not enough) or it holds the `.shortdir` marker `shortdir.Make` writes, and
 // nothing in its tree was touched within the age.
 var tmpSweepNames = regexp.MustCompile(`^(` + strings.Join([]string{
-	`Test[A-Za-z0-9_]*[0-9]{5,}`,                    // t.TempDir of a Go test
-	`go-build[0-9]+`,                                // the go tool's build folder
-	`meshd-(e2e-)?bins-[0-9]+`,                      // the built fakes of the Go suites' TestMain
+	`Test[A-Za-z0-9_]*[0-9]{5,}`,            // t.TempDir of a Go test
+	`go-build[0-9]+`,                        // the go tool's build folder
+	`meshd-(e2e-)?bins-[0-9]+`,              // the built fakes of the Go suites' TestMain
 	`ck\.[A-Za-z0-9]{6}`,                    // an old check script's scratch folder
 	`(oc-guard|mesh-audit)\.[A-Za-z0-9]{6}`, // the live-check scripts and the server audit's collection folder
 	`capture(-agy)?-[A-Za-z0-9]{6}`,         // the hook-capture scripts
