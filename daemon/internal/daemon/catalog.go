@@ -456,7 +456,9 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 				// Not in OpenCode's listing (the launch adds its provider); its own limits are its server and slots.
 				// A patient pick waits for an engine that comes back by itself (busy, loading, GPU-held): it stays
 				// ranked, marked waiting, so the pick waits for it rather than take a paid route below it.
-				if why := d.localUnavailableAs(r, id, "", job.Pace == routing.PacePatient); why != "" {
+				// On frugal and normal pace an agent's pick does not lose the engine to a one-shot call in its slot.
+				calls := oneShotPick(ctx) || job.Pace == routing.PacePatient || job.Pace == routing.PaceUrgent
+				if why := d.localUnavailableBut(r, id, "", job.Pace == routing.PacePatient, calls); why != "" {
 					if job.Pace != routing.PacePatient || !d.localWaitable(id) {
 						note(fmt.Sprintf("%s skipped: %s", name, why))
 						continue

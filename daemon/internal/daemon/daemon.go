@@ -233,6 +233,8 @@ type Daemon struct {
 	places        placeCache    // what the search for a place to work found lately (places.go)
 	projectJobs   projectJobs   // the project starts at work in this process (project_start.go)
 	schedDeferred sync.Map      // schedule id|fire key -> "cli/model": a cron slot waiting out a peak window, remembered so each tick only rechecks that one peak (schedules.go)
+	roomTold      sync.Map      // queued round's ask id -> its caller was told it still waits for room (review_queue.go)
+	webTried      sync.Map      // queued round's ask id -> a web app could not take its slot: its next starts ask the CLIs only
 	peakUntil     sync.Map      // ask id -> time.Time: a queued review round waiting out a peak window (review_queue.go)
 	capFreed      sync.Map      // agent id -> time.Time: a switch stopped it with no successor; its resume takes the place it left (worker_stuck.go)
 	peakSkip      sync.Map      // agent id -> time.Time: peakPass does not look at it again before this (limits.go)

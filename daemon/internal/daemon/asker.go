@@ -67,7 +67,7 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 	// Every asker role takes the `models.efforts` research job for its effort and skip test (kept):
 	// ranking uses the role's true catalog kind, effort/skip use this job.
 	effortJob := roleEffortJob(role)
-	ln = d.leanOr(r, ln, runID, repo)
+	ln = d.leanNow(ctx, r, d.leanOr(r, ln, runID, repo))
 	mode := ln.mode
 	if !job.Strength {
 		job.Band = ln.band
@@ -103,7 +103,7 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 			why = append(why, k+": "+m+" is free: "+freeCause(repo, servicesListed))
 			return "", "", "", false
 		}
-		if ok, note := d.kindAvailableJob(r, k, "", repo, d.freeOffFor(r, k, repo), effortJob, ""); !ok {
+		if ok, note := d.kindAvailableModel(r, k, m, repo, d.freeOffFor(r, k, repo), effortJob); !ok {
 			if note == "" {
 				note = "not available"
 			}
@@ -215,12 +215,9 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 		}
 		d.warmOpenCodeModels(ctx, k)
 		freeOff := d.freeOffFor(r, k, repo)
-		if ok, note := d.kindAvailableJob(r, k, "", repo, freeOff, effortJob, ""); !ok {
-			if note == "" {
-				note = "not available"
-			}
-			lastWhy = append(lastWhy, k+": "+note)
-			continue
+		kindOK, kindNote := d.kindAvailableJob(r, k, "", repo, freeOff, effortJob, "")
+		if !kindOK && kindNote == "" {
+			kindNote = "not available"
 		}
 		models, roleEffort, efforts, serr := d.roleChain(ctx, r, role, k, repo, ln)
 		if serr != nil {
@@ -228,6 +225,18 @@ func (d *Daemon) askerWalk(ctx context.Context, r store.Reader, role, runID, rep
 			continue
 		}
 		models = d.expandChain(k, models)
+		if !kindOK {
+			// Its account is at its limit: the models free on their plan, a local one included, are outside that hold
+			// (kindAvailableModel) and stay in the walk.
+			lastWhy = append(lastWhy, k+": "+kindNote)
+			var free []string // a new list: the chain may be the settings' own
+			for _, m := range models {
+				if d.planFree(k, m) {
+					free = append(free, m)
+				}
+			}
+			models = free
+		}
 		models, skipped := d.filterChain(r, k, models)
 		for _, sk := range skipped {
 			lastWhy = append(lastWhy, k+": "+sk)

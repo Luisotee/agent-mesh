@@ -1433,7 +1433,24 @@ func spawnCLIJob(role v1.AgentRole, plan, ui bool) string {
 }
 
 // SpawnAgent starts an agent in a new worktree of a repo, in a terminal of the host.
-func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAgentRequest]) (_ *connect.Response[v1.SpawnAgentResponse], spawnErr error) {
+func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAgentRequest]) (*connect.Response[v1.SpawnAgentResponse], error) {
+	res, err := d.spawnAgentOnce(ctx, req)
+	var lw *localWakeErr
+	if err == nil || !errors.As(err, &lw) || ctx.Err() != nil || req.Msg.Model != "" {
+		return res, err
+	}
+	// The pick was the daemon's, and its local engine did not come up (a failed or stuck load): that engine is passed
+	// over now, so the same pick made again takes the next model. A model the caller named is its own to fail on.
+	res, rerr := d.spawnAgentOnce(ctx, req)
+	if rerr != nil {
+		return nil, rerr
+	}
+	res.Msg.Note = strings.TrimSpace(res.Msg.Note + " " + localPassedNote(lw, res.Msg.Agent))
+	return res, nil
+}
+
+// spawnAgentOnce is one try of SpawnAgent.
+func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.SpawnAgentRequest]) (_ *connect.Response[v1.SpawnAgentResponse], spawnErr error) {
 	actor := auth.ActorFrom(ctx)
 	m := req.Msg
 	m.Kind = settings.CanonicalKind(m.Kind) // "grok" is the cursor kind's CLI name, accepted as its alias
@@ -1789,7 +1806,7 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 			}
 		} else {
 			var pickedAcct string
-			spawnLean := d.leanFor(r, runID, modeRepo)
+			spawnLean := d.leanNow(ctx, r, d.leanFor(r, runID, modeRepo))
 			catKind := catKindOfJob(spawnJob, role == v1.AgentRole_AGENT_ROLE_REVIEWER)
 			if role == v1.AgentRole_AGENT_ROLE_ASKER {
 				catKind = roleCatalogKind(askerRole(m.AskerRole))
@@ -2037,6 +2054,9 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	agent.Title = capTitle(m.Title)
 	agent.Items = max(m.Items, 0)
 	workTold := ""
+	if pinBy == "" {
+		agent.LocalPassed = d.localPassedWhy(r, agent)
+	}
 	if role == v1.AgentRole_AGENT_ROLE_WORKER {
 		if agent.Ui = work.ui; work.ui != nil {
 			agent.UiBy = work.by
@@ -2303,7 +2323,7 @@ func (d *Daemon) planLaunch(ctx context.Context, ad adapter.Adapter, a *v1.Agent
 	if d.isLocal(a.Kind, a.Model) {
 		// Its engine may be asleep (stopped when idle): start it and wait for its model to load (about a minute).
 		if err := d.wakeLocal(ctx, a, a.Model); err != nil {
-			return nil, false, fmt.Errorf("launching %s on %s: %w", a.Name, a.Model, err)
+			return nil, false, fmt.Errorf("launching %s on %s: %w", a.Name, a.Model, &localWakeErr{err})
 		}
 		if err := d.localLaunchEnv(d.store.Read(ctx), a, a.Kind, a.Model, env, false); err != nil {
 			return nil, false, fmt.Errorf("launching %s on %s: %w", a.Name, a.Model, err)

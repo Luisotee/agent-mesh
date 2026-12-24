@@ -226,6 +226,28 @@ func (d *Daemon) execPick(ctx context.Context, a *v1.Agent, m *v1.ApproveAgentRe
 	seen, skipped := map[string]bool{}, []string(nil)
 	paidOnly := d.holdsPrivate(r, a)
 	now := d.now()
+	// settle is the approval's answer for the CLI that executes.
+	settle := func(cli, why string) (string, string, string, error) {
+		if paidOnly {
+			why += "; free models left out, as this plan's author holds private knowledge"
+		}
+		if len(skipped) > 0 {
+			why += "; skipped " + strings.Join(skipped, "; ")
+		}
+		if cli != a.Kind {
+			// An executor is one more agent: with no room for it, the planner still executes.
+			what := "an executor for " + a.Name
+			if err := d.capGuard(r, what, ""); err != nil {
+				return stay(err.Error())
+			}
+			if err := d.checkMemoryGuard(r, what); err != nil {
+				return stay(err.Error())
+			}
+		}
+		return cli, tier, why, nil
+	}
+	var waitKind, waitWhy string // the CLI whose held free model a patient approval waits for, if nothing free runs now
+	var waitErr error            // or the refusal that names a local slot it waits for
 	for _, c := range ranked {
 		if seen[c.CLI] || (paidOnly && c.CLI == opencode.Kind && c.Free) {
 			continue
@@ -259,7 +281,12 @@ func (d *Daemon) execPick(ctx context.Context, a *v1.Agent, m *v1.ApproveAgentRe
 			if ln.pace == routing.PacePatient {
 				var pw *patientWaitErr
 				if errors.As(pickErr, &pw) {
-					return "", "", "", pickErr
+					// A wait for this CLI's local slot or free model: kept as the answer unless another CLI has a
+					// free or local model that runs now.
+					if waitKind == "" && waitErr == nil {
+						waitErr = pickErr
+					}
+					continue
 				}
 			}
 			skip(pickErr.Error())
@@ -277,49 +304,42 @@ func (d *Daemon) execPick(ctx context.Context, a *v1.Agent, m *v1.ApproveAgentRe
 		if goModel(c.CLI, model) {
 			hold = d.goEntryHold
 		}
-		heldWait := false
 		if until, _, err := hold(r, c.CLI, account, model, d.now()); err == nil && !until.IsZero() {
-			if ln.pace == routing.PacePatient && d.planFree(c.CLI, model) {
+			if ln.pace == routing.PacePatient && d.planFree(c.CLI, model) && waitKind == "" && waitErr == nil {
 				maxWait := d.secondsLeaf(r, "pace.patient.max_wait")
 				if maxWait > 0 && until.Sub(d.now()) <= maxWait {
-					// A patient free pick held within the cap: wait for it, as a patient spawn does, instead of
-					// walking past it to a paid CLI.
-					heldWait = true
-					why = fmt.Sprintf("first runnable CLI of the %s ranking at tier %s (%s mode)", job.Kind, tier, ln.mode)
-					why += fmt.Sprintf("; patient pace: waits for a held free model (held until %s)", holdWhen(until, d.now()))
-				}
-			}
-			if !heldWait {
-				skip(heldPickNote(model, until, d.now()))
-				continue
-			}
-		}
-		if !heldWait {
-			if !d.planFree(c.CLI, model) {
-				if err := d.reserveCheck(r, a.RunId, c.CLI, account, model, effort, "approving "+a.Name, false); err != nil {
-					skip(err.Error())
+					// A patient free pick held within the cap is waited for, as a patient spawn does, instead of a
+					// paid CLI: but only when no other CLI has a free or local model that runs now, so the walk goes on.
+					waitKind = c.CLI
+					waitWhy = fmt.Sprintf("first runnable CLI of the %s ranking at tier %s (%s mode)", job.Kind, tier, ln.mode)
+					waitWhy += fmt.Sprintf("; patient pace: waits for a held free model (held until %s), as no other free or local model that fits runs now", holdWhen(until, d.now()))
 					continue
 				}
 			}
-			why = fmt.Sprintf("first runnable CLI of the %s ranking at tier %s (%s mode)", job.Kind, tier, ln.mode)
+			skip(heldPickNote(model, until, d.now()))
+			continue
 		}
-		if paidOnly {
-			why += "; free models left out, as this plan's author holds private knowledge"
-		}
-		if len(skipped) > 0 {
-			why += "; skipped " + strings.Join(skipped, "; ")
-		}
-		if c.CLI != a.Kind {
-			// An executor is one more agent: with no room for it, the planner still executes.
-			what := "an executor for " + a.Name
-			if err := d.capGuard(r, what, ""); err != nil {
-				return stay(err.Error())
+		if !d.planFree(c.CLI, model) {
+			if waitKind != "" || waitErr != nil {
+				break // the first that runs now is paid: the free or local model above it is waited for
 			}
-			if err := d.checkMemoryGuard(r, what); err != nil {
-				return stay(err.Error())
+			if err := d.reserveCheck(r, a.RunId, c.CLI, account, model, effort, "approving "+a.Name, false); err != nil {
+				skip(err.Error())
+				continue
 			}
 		}
-		return c.CLI, tier, why, nil
+		if waitKind != "" {
+			skipped = append(skipped, waitKind+": its free model is held, and a free model of "+c.CLI+" runs now")
+		} else if waitErr != nil {
+			skipped = append(skipped, lineOf(waitErr.Error()))
+		}
+		return settle(c.CLI, fmt.Sprintf("first runnable CLI of the %s ranking at tier %s (%s mode)", job.Kind, tier, ln.mode))
+	}
+	if waitErr != nil {
+		return "", "", "", waitErr
+	}
+	if waitKind != "" {
+		return settle(waitKind, waitWhy)
 	}
 	return stay("no CLI of the ranking can run tier " + tier + " now (" + strings.Join(skipped, "; ") + ")")
 }
