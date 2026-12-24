@@ -1,6 +1,7 @@
 package dev.agentmesh.android.ui
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -8,9 +9,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
 
-private fun icon(path: String, filled: Boolean = false): Lazy<ImageVector> = lazy(LazyThreadSafetyMode.PUBLICATION) {
+private fun icon(path: String, solid: Boolean = false): Lazy<ImageVector> = lazy(LazyThreadSafetyMode.PUBLICATION) {
     ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f).addPath(
-        PathParser().parsePathString(path).toNodes(), fill = if (filled) SolidColor(Color.Black) else null, stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
+        PathParser().parsePathString(path).toNodes(), pathFillType = PathFillType.EvenOdd, fill = if (solid) SolidColor(Color.Black) else null, stroke = SolidColor(Color.Black), strokeLineWidth = if (solid) 1f else 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
     ).build()
 }
 
@@ -115,5 +116,6 @@ object Lucide {
     val PencilLine by icon("M13 21h8$PENCIL")
     val MessageCircle by icon(BUBBLE)
     val Clock by icon("M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0M12 6v6l4 2")
-    val Bolt by icon("M13.6 2L4.6 13.4h6L9.4 22l10 -12.2h-6.2z", filled = true)
+    /** Not Lucide's: a solid gear, for the 14 dp of a lead's badge. */
+    val Gear by icon("M19.8 13.24L22.29 14.56L21.08 17.47L18.39 16.64L16.64 18.39L17.47 21.08L14.56 22.29L13.24 19.8L10.76 19.8L9.44 22.29L6.53 21.08L7.36 18.39L5.61 16.64L2.92 17.47L1.71 14.56L4.2 13.24L4.2 10.76L1.71 9.44L2.92 6.53L5.61 7.36L7.36 5.61L6.53 2.92L9.44 1.71L10.76 4.2L13.24 4.2L14.56 1.71L17.47 2.92L16.64 5.61L18.39 7.36L21.08 6.53L22.29 9.44L19.8 10.76zM8.7 12a3.3 3.3 0 1 0 6.6 0a3.3 3.3 0 1 0 -6.6 0z", solid = true)
 }

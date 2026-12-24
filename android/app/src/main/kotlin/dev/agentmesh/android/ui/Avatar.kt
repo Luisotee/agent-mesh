@@ -170,8 +170,9 @@ private fun Modifier.steps(step: Int, act: Act, tone: Tone): Modifier {
     }.semantics { contentDescription = if (step < STEPS.size) "Step ${step + 1} of ${STEPS.size}: ${STEPS[step]}" else "Every step done" }
 }
 
-/** What stands for work in a lead's badge: the one place to change it. */
-private val WORKING_MARK get() = Lucide.Bolt
+/** What stands for work in a lead's badge, and how far it turns, once, when the lead goes to work (two teeth of the gear): the one place to change it. */
+private val WORKING_MARK get() = Lucide.Gear
+private const val WORKING_TURN = 90f
 
 /** A project's leads under its tile, one badge each; more than three are the three most pressing and how many more there are. */
 @Composable
@@ -210,6 +211,6 @@ private fun LeadMarkBadge(m: LeadMark, tone: Color) {
     }
     Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
         Box(Modifier.size(20.dp).then(disc).background(ground, CircleShape))
-        Icon(when (m) { LeadMark.Need -> Lucide.MessageCircleQuestionMark; LeadMark.Held -> Lucide.Hourglass; LeadMark.Idle -> Lucide.Moon; else -> WORKING_MARK }, null, Modifier.size(14.dp).then(glyph), tint = ink)
+        Icon(when (m) { LeadMark.Need -> Lucide.MessageCircleQuestionMark; LeadMark.Held -> Lucide.Hourglass; LeadMark.Idle -> Lucide.Moon; else -> WORKING_MARK }, null, Modifier.size(14.dp).then(if (m == LeadMark.Working) Modifier.graphicsLayer { rotationZ = arrival(run.value, 0f, 900) * WORKING_TURN } else glyph), tint = ink)
     }
 }
