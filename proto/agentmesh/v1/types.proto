@@ -66,6 +66,11 @@ message Run {
   // The projects of the other leads this run has had (their repos' folders), "?" for one whose origin can't be said. The
   // run's agents send mail without asking only where all of these may too, whoever leads it now.
   repeated string lead_projects = 18;
+  // What is new for the user on this run's lead (`RunNews`): the number of the newest such event. New while it is above
+  // `read_seq`.
+  int64 news_seq = 19;
+  // The newest event of the run the user has read, on any of their devices (`MarkRead`).
+  int64 read_seq = 20;
 }
 
 // What a take-over waits for before the run changes lead.
@@ -413,7 +418,8 @@ enum AgentStage {
   AGENT_STAGE_BUILDING = 2;
   // A reviewer or asker works for it, or its pull request waits for review.
   AGENT_STAGE_REVIEW = 3;
-  // Its pull request's checks run: a background command or a declared wait, once it has a pull request (before one it is building).
+  // Its pull request's checks run: a background command or a declared wait, once it has a pull request (before one only a
+  // command is building).
   AGENT_STAGE_CHECKS = 4;
   // The user must answer: a plan, a question, or a tool prompt of the user's.
   AGENT_STAGE_NEEDS_YOU = 5;
@@ -574,7 +580,19 @@ message Event {
     AgentAtisChanged agent_atis_changed = 54;
     WorkerNoted worker_noted = 55;
     RunLeadChanged run_lead_changed = 56;
+    RunNews run_news = 57;
+    ReadMarked read_marked = 58;
   }
+}
+
+// The run has something new for the user (`Run.news_seq` is this event's number): its lead ended a turn the user's own
+// word started, an agent wrote to the user, or the run finished. What agents say to each other never does.
+message RunNews {}
+
+// The user has read up to `seq`: of the event's run (`Run.read_seq`), or, with no run, of the notices of every run
+// (`Snapshot.activity_read`).
+message ReadMarked {
+  int64 seq = 1;
 }
 
 // A prompt the user sent an agent's chat that waits to be typed into its terminal (`PromptAgent`, `ListPrompts`).

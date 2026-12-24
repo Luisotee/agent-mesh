@@ -274,9 +274,18 @@ impl Shell {
         let open_run = run.clone();
         let model = agent.map(|a| self.model_line(a, cx));
         let target = Target { run: run.clone(), agent: agent.map_or_else(String::new, |a| a.id.clone()), lead: true };
+        let unread = self.unread(lead);
+        // News not read yet: a heavier title and a dot at its line's end.
+        let heading = h_flex()
+            .w_full()
+            .items_start()
+            .gap(px(6.))
+            .child(title_line(title.clone(), 15., rail.fg).flex_1().min_w_0().font_weight(if unread { FontWeight::EXTRA_BOLD } else { FontWeight::SEMIBOLD }))
+            .when(unread, |el| el.child(div().flex_none().mt(px(6.)).size(px(8.)).rounded_full().bg(rail.fg)));
+        let new = if unread { ", new for you" } else { "" };
         let row = parts::tip_if_cut(
             parts::plain(SharedString::from(format!("lead-{run}")), 12., selected.then(|| picked(&rail)), cx)
-                .accessibility_label(SharedString::from(format!("Lead {title}, {now}")))
+                .accessibility_label(SharedString::from(format!("Lead {title}, {now}{new}")))
                 .w_full()
                 .on_click(cx.listener(move |this, _, _, cx| this.open_agent(&open_run, None, cx)))
                 .child(
@@ -291,11 +300,10 @@ impl Shell {
                                 .lead(true)
                                 .badge(badge)
                                 .says(status.as_ref().map(|s| s.words.clone()).unwrap_or_default())
-                                .working(status.as_ref().is_some_and(|s| s.working)),
+                                .working(status.as_ref().is_some_and(|s| s.working))
+                                .questions(look::questions_of(&self.state().lists, lead)),
                         )
-                        .child(
-                            v_flex().flex_1().min_w_0().items_start().gap(px(2.)).child(title_line(title.clone(), 15., rail.fg)).child(line(now.clone(), 13.5, now_weight, now_color)).children(model),
-                        ),
+                        .child(v_flex().flex_1().min_w_0().items_start().gap(px(2.)).child(heading).child(line(now.clone(), 13.5, now_weight, now_color)).children(model)),
                 ),
             rooms(title.clone(), 15., &now, now_weight, LEAD_TEXT),
         );

@@ -521,7 +521,7 @@ func (d *Daemon) runFinished(r store.Reader, st *runState, runID string, lead *v
 		}
 		body = fmt.Sprintf("%d %s merged. %s", merged, noun, body)
 	}
-	return &notice.Notice{Kind: notice.Finished, Title: name + " finished", Body: body, AgentID: lead.Id, Tab: notice.TabChat, ForUser: true, Tag: "run:" + runID}
+	return &notice.Notice{Kind: notice.Finished, Title: name + " finished", Body: body, AgentID: lead.Id, Tab: notice.TabChat, ForUser: true, Tag: "run:" + runID, NewsOn: lead.RunId}
 }
 
 // laterThan reports whether a came after b in the store's order: time to the nanosecond, then id.
@@ -542,7 +542,10 @@ func (d *Daemon) record(ctx context.Context, runID string, n *notice.Notice) (in
 		if ev != nil {
 			seq = ev.Seq
 		}
-		return err
+		if err != nil || n.NewsOn == "" {
+			return err
+		}
+		return noteNews(tx, n.NewsOn, n.AgentID)
 	})
 	return seq, err
 }
@@ -598,7 +601,7 @@ func (d *Daemon) sendToUser(ctx context.Context, req *connect.Request[v1.SendMes
 			return err
 		}
 		out.Message = msg
-		return nil
+		return noteNews(t, msg.RunId, self.Id)
 	}); err != nil {
 		return nil, err
 	}
