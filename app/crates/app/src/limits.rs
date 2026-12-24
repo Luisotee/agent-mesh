@@ -20,24 +20,11 @@ use crate::theme::Rail;
 
 const SPANS: [(Span, &str); 3] = [(Span::Hours, "5 hours"), (Span::Week, "Week"), (Span::Month, "Month")];
 
-pub(crate) fn mark(vendor: Vendor) -> &'static str {
-    match vendor {
-        Vendor::Claude => "claude",
-        Vendor::Gemini => "gemini",
-        Vendor::OpenCode => "opencode",
-        Vendor::Copilot => "copilot",
-        Vendor::Cursor => "cursor",
-        Vendor::Xai => "xai",
-        Vendor::Local => "local",
-        _ => "",
-    }
-}
-
 /// Red when used up, the warning colour from 90 % or a line of the host's, else the vendor's own.
 fn color(limit: &Limit, vendor: Vendor, rail: &Rail) -> Hsla {
     match warning(limit, rail) {
         Some(colour) => colour,
-        None => parts::vendor_color(mark(vendor)),
+        None => parts::vendor_color(vendor.mark()),
     }
 }
 
@@ -68,7 +55,7 @@ fn summary(group: &[Quota], narrow: bool, tip: bool, rail: &Rail) -> AnyElement 
             .size(px(size))
             .flex_none()
             .child(parts::usage_rings(size, rings, rail.track))
-            .child(div().absolute().inset_0().flex().items_center().justify_center().child(parts::vendor_mark(mark(q.vendor), size * 0.3)))
+            .child(div().absolute().inset_0().flex().items_center().justify_center().child(parts::vendor_mark(q.vendor.mark(), size * 0.3)))
     }));
     let figures = group.iter().filter_map(|q| q.worst()).map(|w| {
         let text = if several && narrow { format!("{:.0}%", w.used) } else { format!("{} {:.0}%", short(w.span), w.used) };
@@ -169,7 +156,7 @@ fn cell() -> Div {
 }
 
 fn cli_label(q: &Quota, name: String) -> Div {
-    h_flex().gap(px(8.)).items_center().child(parts::vendor_mark(mark(q.vendor), 14.)).child(div().text_size(px(13.5)).font_weight(FontWeight::BOLD).child(name))
+    h_flex().gap(px(8.)).items_center().child(parts::vendor_mark(q.vendor.mark(), 14.)).child(div().text_size(px(13.5)).font_weight(FontWeight::BOLD).child(name))
 }
 
 /// One account's windows under the table's columns, after what names it.
@@ -239,7 +226,7 @@ fn held(me: &Entity<Shell>, usage: &Usage, rail: &Rail, cx: &App) -> Div {
         let about = SharedString::from(line.lifts.iter().map(|h| h.about.as_str()).filter(|a| !a.is_empty()).collect::<Vec<_>>().join("\n"));
         let me = me.clone();
         let lifts = line.lifts;
-        h_flex().gap(px(8.)).items_center().child(parts::vendor_mark(mark(line.vendor), 13.)).child(div().flex_1().min_w_0().text_size(px(13.)).child(text)).child(
+        h_flex().gap(px(8.)).items_center().child(parts::vendor_mark(line.vendor.mark(), 13.)).child(div().flex_1().min_w_0().text_size(px(13.)).child(text)).child(
             parts::plain(SharedString::from(format!("lift-{i}")), 8., Some(rail.soft), cx)
                 .accessibility_label(SharedString::from(format!("Lift {what}")))
                 .when(!about.is_empty(), |el| el.tip(about.clone()))

@@ -7,7 +7,7 @@ import { ModelMove, type CliModels, type ModelChoice } from '@/gen/agentmesh/v1/
 import type { Account } from '@/gen/agentmesh/v1/types_pb'
 import type { HostRuntime } from '@/model'
 import { EFFORTS, currentModel, effortLabel, modelLabel } from '@/models'
-import { modelVendor, vendorOfModel } from '@/vendor'
+import { modelVendor } from '@/vendor'
 import { VendorIcon } from './vendor-icon'
 
 /**
@@ -153,7 +153,7 @@ export function modelMenuEntries(o: ModelMenuInput): MenuEntry[] {
     const listedAny = c.models.some((m) => m.listed)
     const row = (m: ModelChoice): MenuEntry => ({
       label: choiceLabel(m.id),
-      icon: <VendorIcon kind={c.kind} vendor={vendorOfModel(m.id) === 'other' ? undefined : vendorOfModel(m.id)} decorative />,
+      icon: <VendorIcon kind={c.kind} vendor={modelVendor(c.kind, m.id)} decorative />,
       hint: rowHint(c, m, listedAny),
       disabled: !!off || !!m.whyNot,
       checked: m.id === current,

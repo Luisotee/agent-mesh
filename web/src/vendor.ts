@@ -20,6 +20,8 @@ export type Vendor =
   | 'meituan'
   | 'nvidia'
   | 'stepfun'
+  | 'mistral'
+  | 'reflection'
   | 'local'
   | 'other'
 
@@ -30,7 +32,7 @@ export const vendorOfKind = (kind: string): Vendor => KIND[kind.trim().toLowerCa
 
 /**
  * A model's vendor by its provider prefix or family words (`deepseek`, `claude`/`opus`, `gpt`/`codex`, `gemini`/`neon`,
- * `kimi`, `glm`, `qwen`, `minimax`, `mimo`, `grok`, `hy*`/`hunyuan`, `longcat`, `nemotron`, `step-*`). A word like
+ * `kimi`, `glm`, `qwen`, `minimax`, `mimo`, `grok`, `hy*`/`hunyuan`, `longcat`, `nemotron`, `step-*`, `mistral`, `beam`). A word like
  * `flash` or `pro` names an effort, not a vendor, so it is never matched.
  */
 const MODEL_PROVIDERS: [RegExp, Vendor][] = [
@@ -52,6 +54,8 @@ const MODEL_PROVIDERS: [RegExp, Vendor][] = [
   [/longcat|meituan/, 'meituan'],
   [/nemotron|nvidia/, 'nvidia'],
   [/(^|[/_.-])step-\d|stepfun/, 'stepfun'],
+  [/mistral|ministral|devstral|codestral|magistral/, 'mistral'],
+  [/(^|[/_.-])beam([/_.-]|$)/, 'reflection'],
 ]
 
 /** The vendor of a model by its name or family (`claude-sonnet-5-5`, `opus`, `gemini-4-neon-high`, `gpt-5`), or `other`. */
@@ -80,6 +84,8 @@ export const VENDOR_NAME: Record<Vendor, string> = {
   meituan: 'Meituan',
   nvidia: 'NVIDIA',
   stepfun: 'StepFun',
+  mistral: 'Mistral AI',
+  reflection: 'Reflection AI',
   local: 'Local engine',
   other: 'Unknown vendor',
 }
@@ -99,8 +105,8 @@ export function vendorOf(kind: string, model = ''): Vendor {
   return byKind
 }
 
-/** The vendor of a model shown on its own (a model chip): the model's provider, else the CLI's own. */
+/** The vendor of a model shown on its own (a model chip): its maker, or its CLI's where the maker is unknown or has no mark we may show (Meta and OpenAI allow theirs only with permission). */
 export function modelVendor(kind: string, model = ''): Vendor {
   const byModel = vendorOfModel(model)
-  return byModel === 'other' ? vendorOfKind(kind) : byModel
+  return byModel === 'other' || byModel === 'openai' ? vendorOfKind(kind) : byModel
 }

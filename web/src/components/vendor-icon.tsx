@@ -21,6 +21,8 @@ const COLOR: Record<Vendor, string> = {
   meituan: 'text-vendor-meituan',
   nvidia: 'text-vendor-nvidia',
   stepfun: 'text-vendor-stepfun',
+  mistral: 'text-foreground',
+  reflection: 'text-foreground',
   local: 'text-vendor-local',
   other: 'text-muted-foreground',
 }
@@ -33,7 +35,8 @@ const COLOR: Record<Vendor, string> = {
  */
 export function VendorIcon({ kind = '', model = '', vendor, className, decorative }: { kind?: string; model?: string; vendor?: Vendor; className?: string; /** Beside text that already names it (a tab): no label of its own. */ decorative?: boolean }) {
   const v = vendor ?? vendorOf(kind, model)
-  const mark = v === 'other' || v === 'openai' || v === 'cursor' ? '' : MARKS[v]
+  // Grok Build (`cursor`) is xAI's.
+  const mark = v === 'other' || v === 'openai' ? '' : MARKS[v === 'cursor' ? 'xai' : v]
   const label = v === 'other' && kind ? kind : VENDOR_NAME[v]
   if (mark) {
     return (
