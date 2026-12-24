@@ -52,12 +52,13 @@ impl Installed {
 
     /// The release's file for this machine, as `SHA256SUMS` lists it (app/scripts/package.sh names them).
     fn file(&self, version: &str) -> String {
-        let arch = std::env::consts::ARCH;
+        let arm = std::env::consts::ARCH == "aarch64";
+        let arch = if arm { "-arm64" } else { "" };
         match self {
-            Self::Installer => format!("agent-mesh-app-Setup-{version}-{arch}.exe"),
-            Self::AppImage(_) => format!("agent-mesh-app-{version}-{arch}.AppImage"),
-            Self::ByHand if cfg!(windows) => format!("agent-mesh-app-{version}-windows-{arch}.zip"),
-            Self::ByHand => format!("agent-mesh-app_{version}_{}.deb", if arch == "aarch64" { "arm64" } else { "amd64" }),
+            Self::Installer => format!("agent-mesh-Setup-{version}.exe"),
+            Self::AppImage(_) => format!("agent-mesh-{version}{arch}.AppImage"),
+            Self::ByHand if cfg!(windows) => format!("agent-mesh-{version}{arch}-win.zip"),
+            Self::ByHand => format!("agent-mesh-desktop_{version}_{}.deb", if arm { "arm64" } else { "amd64" }),
         }
     }
 }
@@ -136,7 +137,7 @@ impl Updates {
         }
         let how = Installed::of_this_app();
         let name = how.file(&release.version);
-        // A release may come without this app, as long as it exists beside the older one: that is no update.
+        // A release without a file for this machine is no update.
         let Some(sum) = release.sum_of(&name).await? else { return Ok(()) };
         self.set(|s| {
             s.newer = Some(release.clone());

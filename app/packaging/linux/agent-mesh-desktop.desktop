@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=agent-mesh
+Comment=Hand a change to the agent inside another repo
+Exec=agent-mesh-desktop %u
+Icon=agent-mesh-desktop
+Terminal=false
+Categories=Development;
+MimeType=x-scheme-handler/agentmesh;
+StartupWMClass=agent-mesh-desktop
