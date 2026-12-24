@@ -156,7 +156,7 @@ class Stage:
         lines = []
 
         def line(kind, content):
-            at = (until or datetime.now(timezone.utc)) - timedelta(seconds=(30 - len(lines)) / 10)
+            at = (until or datetime.now(timezone.utc)) - timedelta(milliseconds=(30 - len(lines)) * 10)
             told = {'role': kind, 'content': content}
             if kind == 'assistant':
                 told |= {'id': f'msg_{session}_{len(lines)}', 'model': agent['model'], 'usage': {'input_tokens': 2_400, 'cache_creation_input_tokens': 31_000, 'cache_read_input_tokens': 96_000, 'output_tokens': 3_100}}
