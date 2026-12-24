@@ -77,6 +77,8 @@ pub struct Pick {
     /// Why a lead can't start there.
     pub(crate) problem: String,
     first_commit: Option<FirstCommit>,
+    /// The first commit's lists are open whole.
+    all_files: bool,
     /// A new project's name, and whether the user wrote it.
     name: Option<(Entity<InputState>, Subscription)>,
     pub(crate) named: bool,
@@ -319,7 +321,7 @@ impl Shell {
             });
             (name, typed)
         });
-        self.whereto.pick = Some(Pick { host, place, checking: false, problem: String::new(), first_commit: None, name, named, run, _check: None });
+        self.whereto.pick = Some(Pick { host, place, checking: false, problem: String::new(), first_commit: None, all_files: false, name, named, run, _check: None });
         self.check_place(Duration::ZERO, window, cx);
     }
 
@@ -691,12 +693,27 @@ impl Shell {
             1 => format!("First commit: 1 file, {}", size_words(first.size.unsigned_abs())),
             n => format!("First commit: {n} files, {}", size_words(first.size.unsigned_abs())),
         };
-        let mut names: String = first.files.iter().map(|f| f.path.as_str()).collect::<Vec<_>>().join("\n");
-        let more = first.count - i32::try_from(first.files.len()).unwrap_or(i32::MAX);
-        if more > 0 {
-            names.push_str(&format!("\nand {more} more"));
+        // Both lists say how much of them is not on show, and open whole.
+        let all = pick.all_files;
+        let shown = |of: usize, few: usize| if all || of <= few + 1 { of } else { few };
+        let more = |id: &'static str, n: i32, cx: &mut Context<Self>| {
+            let open = cx.listener(|this, _, _, cx| {
+                if let Some(pick) = &mut this.whereto.pick {
+                    pick.all_files = true;
+                }
+                cx.notify();
+            });
+            (n > 0 && !all).then(|| h_flex().child(kit::button(id, format!("{n} more"), None, cx).on_click(open)))
+        };
+        let count = |n: usize| i32::try_from(n).unwrap_or(i32::MAX);
+        let few = shown(first.files.len(), 8);
+        let mut names: String = first.files[..few].iter().map(|f| f.path.as_str()).collect::<Vec<_>>().join("\n");
+        let unlisted = first.count - count(first.files.len());
+        if all && unlisted > 0 {
+            names.push_str(&format!("\nand {unlisted} more"));
         }
-        let out = first.left_out.iter().map(|f| {
+        let few_out = shown(first.left_out.len(), 4);
+        let out = first.left_out[..few_out].iter().map(|f| {
             let why = match f.why.as_str() {
                 "secret" => "looks like a secret".to_owned(),
                 "large" => format!("too large for GitHub ({})", size_words(f.size.unsigned_abs())),
@@ -705,6 +722,8 @@ impl Shell {
             h_flex().w_full().gap(px(10.)).child(div().min_w_0().truncate().child(f.path.clone())).child(div().flex_none().text_color(rail.needtx).child(why))
         });
         let scrolled = |id: &'static str, height: f32| div().id(id).w_full().max_h(px(height)).overflow_y_scroll().text_size(px(13.5)).line_height(px(20.));
+        let more_files = more("more-files", first.count - count(few), cx);
+        let more_out = more("more-left-out", count(first.left_out.len() - few_out), cx);
         Some(
             v_flex()
                 .w_full()
@@ -714,9 +733,10 @@ impl Shell {
                 .rounded(px(14.))
                 .bg(rail.field)
                 .child(div().text_size(px(14.)).font_weight(FontWeight(650.)).child(files))
-                .when(!names.is_empty(), |el| el.child(scrolled("first-files", 160.).text_color(rail.muted).child(names)))
+                .when(!names.is_empty(), |el| el.child(scrolled("first-files", 320.).text_color(rail.muted).child(names)))
+                .children(more_files)
                 .when(!first.left_out.is_empty(), |el| {
-                    el.child(note(IconName::FileX, "Left out. They stay in the folder, and the lead does not see them:".to_owned())).child(scrolled("left-out", 100.).children(out))
+                    el.child(note(IconName::FileX, "Left out. They stay in the folder, and the lead does not see them:".to_owned())).child(scrolled("left-out", 160.).children(out)).children(more_out)
                 })
                 .into_any_element(),
         )
