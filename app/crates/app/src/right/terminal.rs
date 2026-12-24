@@ -16,6 +16,7 @@ use crate::pages::kit;
 use crate::shell::Shell;
 use crate::terminal_view::TerminalPane;
 use crate::theme::Rail;
+use crate::toast::Toasting as _;
 
 impl Shell {
     /// The lead, then the run's agents.
@@ -37,11 +38,16 @@ impl Shell {
         [&side.picked, &side.chat].into_iter().flatten().find_map(|id| agents.iter().find(|a| a.id == *id)).or_else(|| agents.first()).cloned()
     }
 
+    /// The middle already shows the terminal the panel is on.
+    pub(super) fn picked_is_in_the_middle(&self, cx: &App) -> bool {
+        let shown = self.terminal.as_ref().map(|t| t.read(cx).of.clone());
+        self.terminal_picked().is_some_and(|a| shown == Some(TerminalOf::Agent(a.id.clone())))
+    }
+
     /// Attaches the panel to its agent's terminal, unless the middle shows that one already.
     pub(crate) fn sync_side_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let wanted = self.side.as_ref().filter(|s| s.panel() == Panel::Terminal).and_then(|_| self.terminal_picked());
-        let in_middle = self.terminal.as_ref().map(|t| t.read(cx).of.clone());
-        let Some(agent) = wanted.filter(|a| in_middle != Some(TerminalOf::Agent(a.id.clone()))) else {
+        let Some(agent) = wanted.filter(|_| !self.picked_is_in_the_middle(cx)) else {
             self.side_terminal = None;
             return;
         };
@@ -63,7 +69,7 @@ impl Shell {
             Err(e) => {
                 self.side_terminal = None;
                 self.toggle_panel(Panel::Terminal, cx);
-                gpui_kit::component::WindowExt::push_notification(window, kit::failed(&format!("The terminal couldn't start: {e}")), cx);
+                window.toast(kit::failed(&format!("The terminal couldn't start: {e}")), cx);
             }
         }
     }

@@ -1,6 +1,7 @@
 //! What the user tells their agents: for every project, for one kind of job, for a super project or for one project.
 
 use crate::toast::Toast;
+use crate::toast::Toasting as _;
 use std::collections::BTreeMap;
 
 use agent_mesh_client::proto::{GetGuidanceRequest, GuidanceLogRequest, GuidanceNote, ListProjectsRequest, RevertGuidanceRequest, SetGuidanceRequest};
@@ -9,7 +10,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{InputEvent, Textarea, TextareaState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
-use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -116,7 +117,7 @@ impl Editor {
                         this.turn += 1;
                         (this.saved.value, this.newer) = (Some(body), false);
                     }
-                    Err(e) => window.push_notification(kit::failed(&e.message), cx),
+                    Err(e) => window.toast(kit::failed(&e.message), cx),
                 }
                 cx.notify();
             });
@@ -274,7 +275,7 @@ impl View {
         let call = host.api().get_guidance(GetGuidanceRequest { dir, part: "project".into(), ..Default::default() });
         kit::act(call, window, cx, |this, answer, window, cx| match project_scope(answer.scopes) {
             Some(scope) => this.add(scope, window, cx),
-            None => window.push_notification(Toast::said(NO_SCOPE), cx),
+            None => window.toast(Toast::said(NO_SCOPE), cx),
         });
     }
 
@@ -317,7 +318,7 @@ impl View {
                 kit::sent(async move { Ok(project_scope(call.await?.scopes)) })
             };
             kit::open_form(form, window, cx, save, move |scope: Option<String>, window, cx| {
-                let Some(scope) = scope else { return window.push_notification(Toast::said(NO_SCOPE), cx) };
+                let Some(scope) = scope else { return window.toast(Toast::said(NO_SCOPE), cx) };
                 let _ = me.update(cx, |this, cx| this.add(scope, window, cx));
             });
         });

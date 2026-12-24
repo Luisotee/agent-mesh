@@ -625,6 +625,17 @@ func (d *Daemon) courierSubmitCopy(promptFile, chat string, sent bool) (string, 
 	return path, nil
 }
 
+// courierTurnOf is a courier's turn record, false when there is none to read.
+func (d *Daemon) courierTurnOf(r store.Reader, agentID string) (courierTurn, bool) {
+	var t courierTurn
+	dir, err := r.Meta(courierSubmitKey(agentID))
+	if err != nil || dir == "" {
+		return t, false
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "turn.json"))
+	return t, err == nil && json.Unmarshal(b, &t) == nil
+}
+
 // courierTask is a courier's task text. It opens as a read-only question does (`isReadOnlyTask`), then names the card,
 // the file, the browser and the mode; the recipe's steps follow.
 func courierTask(w *webappRecipe, promptFile, submitFile, browser, group string, deep bool, picks []webappChoice, tl, resume string) string {

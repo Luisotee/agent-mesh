@@ -19,6 +19,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::background::Left;
+use crate::bell::BellState;
 use crate::cards::Other;
 use crate::chat_view::OpenChat;
 use crate::composer::Composer;
@@ -39,6 +40,7 @@ use crate::sidebar;
 use crate::slash::Slash;
 use crate::terminal_view::TerminalPane;
 use crate::theme::{self, Rail, Tone};
+use crate::toast::Toasts;
 use crate::voice::Dictation;
 use crate::welcome::Welcome;
 
@@ -165,6 +167,8 @@ pub struct Shell {
     pub(crate) limits_open: bool,
     /// Counts down to the rings standing still while the window is behind another.
     stilling: Option<Task<()>>,
+    toasts: Entity<Toasts>,
+    pub(crate) bell: BellState,
     /// The projects removed from this device's rail.
     pub(crate) hidden: Vec<String>,
     /// What the next new agent starts with beyond its first message.
@@ -240,6 +244,8 @@ impl Shell {
             screen: None,
             recording: cx.new(|cx| crate::pages::RecordingPill::new(&client, cx)),
             stilling: None,
+            toasts: cx.new(|cx| Toasts::new(window, cx)),
+            bell: BellState::new(client.store(), cx.focus_handle()),
             held_lists: Arc::default(),
             limits_open: false,
             hidden: client.store().get(projects::HIDDEN).unwrap_or_default(),
@@ -259,6 +265,8 @@ impl Shell {
         cx.observe_window_bounds(window, |this, window, _| this.bounds = Some(window.window_bounds())).detach();
         cx.observe_window_activation(window, |this, window, cx| {
             if window.is_window_active() {
+                // Windows says nothing when its "Animation effects" switch moves: it is read again here.
+                gpui_kit::base::apply_system_reduce_motion(cx);
                 this.stilling = None;
                 parts::set_still(false, cx);
             } else {
@@ -329,12 +337,14 @@ impl Shell {
                     if this.update(cx, |this, cx| this.set_state(&id, next, cx)).is_err() {
                         break;
                     }
-                    // A busy host publishes thirty times a second; the window draws the newest picture ten times at most.
+                    // A busy host publishes thirty times a second; its state is drawn ten times at most. A chat's text
+                    // comes on a watch of its own, and motion is drawn by frames: neither waits here.
                     cx.background_executor().timer(REDRAW).await;
                 }
             });
             self.hosts.push(HostSlot { host: host.clone(), state: host.state(), _watch: watch });
         }
+        self.mark_new_hosts();
         cx.notify();
     }
 
@@ -360,6 +370,7 @@ impl Shell {
             self.nav.run = self.state().lists.setup.as_ref().map(|l| l.run.id.clone());
         }
         self.remeasure_tail(cx);
+        self.follow_bell(cx);
         cx.notify();
     }
 
@@ -584,5 +595,6 @@ impl Render for Shell {
                     )
                     .when(strip, |el| el.child(self.render_strip(cx))),
             )
+            .child(self.toasts.clone())
     }
 }

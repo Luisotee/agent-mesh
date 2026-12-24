@@ -183,7 +183,11 @@ func (d *Daemon) replaceStuckReviewers(ctx context.Context) {
 				why, reason = "failed", orDash(m.Line)
 			case m.Type == "cut": // marked by settleReport: its prompt was missing code and the app read no repository
 				why, reason = "cut", "could not see all the code it reviewed"
-			case m.Type == "limited": // marked by settleLimitedMember: the limit outlasts the round
+			case m.Type == "limited": // marked by settleLimitedMember: its limit is too long to wait out
+				// One moved or resumed since answers for itself; a replacement that was not to be had is tried again later.
+				if !courierAtLimit(ag) || ag.PendingReopen != nil || !d.limitRetryDue(ag.Id) {
+					continue
+				}
 				why, reason = "limited", "was at its usage limit"
 			case m.Type == "exited": // marked by alertAsMember: its process ended with no answer
 				if !stopped(ag) {
@@ -243,6 +247,12 @@ func (d *Daemon) replaceStuckReviewers(ctx context.Context) {
 	}
 }
 
+// movedSince is whether a member picked for replacement at its limit was reopened or resumed since.
+func movedSince(tx *store.Tx, agentID string) bool {
+	a, err := tx.GetAgent(agentID)
+	return err == nil && (a.PendingReopen != nil || !courierAtLimit(a))
+}
+
 // replaceStuck replaces one member of an ask: the pick, the new reviewer, then in one write the settled member, the
 // new one and the fresh deadline.
 func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason string) {
@@ -254,6 +264,9 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason s
 	// A limited or exited member nothing can replace is settled as it was before (`limited`, `lost`): the round does not
 	// wait out its timeout.
 	giveUp := func() {
+		if why == "limited" && d.limitEndsInRound(r, a, stuckID) {
+			return // nothing can take its place now: it stays pending and answers within the round
+		}
 		if why != "limited" && why != "exited" && why != "silent" && why != "retired" && why != "failed" && why != "cut" && why != "import_failed" {
 			return
 		}
@@ -402,10 +415,17 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason s
 	}
 	var ring, told *v1.Message
 	var kept bool
+	// Under the stuck reviewer's lock, as settleLimit moves it: one moved meanwhile answers for itself, and the
+	// replacement just started is the one retired.
+	mu := d.agentLock(stuckID)
+	mu.Lock()
 	err = d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
 		cur, err := tx.GetAsk(a.Id)
 		if err != nil || cur.Status != v1.AskStatus_ASK_STATUS_OPEN {
 			return err
+		}
+		if why == "limited" && movedSince(tx, stuckID) {
+			return nil
 		}
 		for _, m := range cur.Members {
 			if m.AgentId == stuckID && m.Status == v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING {
@@ -429,6 +449,7 @@ func (d *Daemon) replaceStuck(ctx context.Context, askID, stuckID, why, reason s
 		}
 		return nil // it answered in the meantime: the replacement is not needed
 	})
+	mu.Unlock()
 	if err != nil {
 		d.log.Warn("replacing a stuck reviewer", "ask", a.Id, "err", err)
 	}

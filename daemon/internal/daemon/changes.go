@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"bytes"
 	"context"
 	"os"
 	"slices"
@@ -160,6 +161,7 @@ func readChanges(ctx context.Context, a *v1.Agent, shallow bool) *changes {
 		if err != nil {
 			return unreadable("git could not read its worktree's status")
 		}
+		var unknown []*v1.ChangedFile
 		for path, xy := range parseStatus(string(raw)) {
 			out.Uncommitted++
 			f := files[path]
@@ -168,9 +170,13 @@ func readChanges(ctx context.Context, a *v1.Agent, shallow bool) *changes {
 				// back (still uncommitted, and tracked).
 				f = &v1.ChangedFile{Path: path, Status: statusWord(xy)}
 				files[path] = f
+				if f.Status == "untracked" {
+					unknown = append(unknown, f)
+				}
 			}
 			f.Uncommitted = true
 		}
+		countNew(dir, unknown)
 	}
 	for _, f := range files {
 		if f.Status == "" {
@@ -178,6 +184,47 @@ func readChanges(ctx context.Context, a *v1.Agent, shallow bool) *changes {
 		}
 	}
 	return ch
+}
+
+// The files git doesn't know are read to be counted, on every look: each up to newFileCounted, all together up to
+// newFilesRead. One past either counts no line.
+const (
+	newFileCounted = 4 << 20
+	newFilesRead   = 16 << 20
+)
+
+// countNew gives the files git doesn't know their lines, which no diff of git's counts.
+func countNew(worktree string, files []*v1.ChangedFile) {
+	root, err := os.OpenRoot(worktree)
+	if err != nil {
+		return
+	}
+	defer root.Close()
+	// The same files are counted each time, whatever the order they came in.
+	slices.SortFunc(files, func(a, b *v1.ChangedFile) int { return strings.Compare(a.Path, b.Path) })
+	left := int64(newFilesRead)
+	for _, f := range files {
+		if left <= 0 {
+			return
+		}
+		most := min(left, newFileCounted)
+		// A binary file is known by its head: the rest of it is not read.
+		head := min(most+1, binaryLook)
+		_, body, err := readNew(root, f.Path, head)
+		binary := bytes.IndexByte(body, 0) >= 0
+		if err == nil && !binary && int64(len(body)) == head && head <= most {
+			_, body, err = readNew(root, f.Path, most+1)
+		}
+		left -= int64(len(body))
+		if err != nil || binary || int64(len(body)) > most {
+			continue
+		}
+		lines := bytes.Count(body, []byte("\n"))
+		if len(body) > 0 && body[len(body)-1] != '\n' {
+			lines++
+		}
+		f.Additions = int32Clamped(lines)
+	}
 }
 
 func countCommits(ctx context.Context, dir string, pin []string, args ...string) (int32, error) {

@@ -2,6 +2,7 @@
 
 use crate::parts::Tip as _;
 use crate::toast::Toast;
+use crate::toast::Toasting as _;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::pin::Pin;
@@ -111,6 +112,12 @@ pub fn every<V: 'static>(window: &mut Window, cx: &mut Context<V>, pause: fn(&V)
 
 /// An error as a sentence of its own: the client and the hosts write them to go after a colon.
 pub fn said(message: &str) -> String {
+    // A file's name, or a setting's key, keeps its own case: `chart.png: …`.
+    let head = message.split(": ").next().unwrap_or_default();
+    let dotted = |name: &str| name.rsplit_once('.').is_some_and(|(stem, end)| !stem.is_empty() && !end.is_empty() && end.len() <= 10 && end.bytes().all(|b| b.is_ascii_alphanumeric()));
+    if dotted(head) || head.split(' ').next().is_some_and(dotted) {
+        return message.to_owned();
+    }
     let mut rest = message.chars();
     rest.next().map(|first| first.to_uppercase().chain(rest).collect()).unwrap_or_default()
 }
@@ -142,7 +149,7 @@ pub fn act<V: 'static, T: 'static>(call: impl Future<Output = Answer<T>> + 'stat
         let answer = call.await;
         let _ = this.update_in(cx, |view, window, cx| match answer {
             Ok(value) => then(view, value, window, cx),
-            Err(e) => window.push_notification(failed(&e.message), cx),
+            Err(e) => window.toast(failed(&e.message), cx),
         });
     })
     .detach();
@@ -155,7 +162,7 @@ pub fn go<T: 'static>(call: impl Future<Output = Answer<T>> + 'static, window: &
             let answer = call.await;
             let _ = cx.update(|window, cx| match answer {
                 Ok(value) => then(value, window, cx),
-                Err(e) => window.push_notification(failed(&e.message), cx),
+                Err(e) => window.toast(failed(&e.message), cx),
             });
         })
         .detach();

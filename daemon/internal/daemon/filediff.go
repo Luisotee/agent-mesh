@@ -169,8 +169,51 @@ func (ch *changes) trackedDiff(ctx context.Context, path string) ([]byte, error)
 	return diff, nil
 }
 
-// untrackedDiff is a file git doesn't know as the diff that adds it, at most a little over maxFileDiff of it. It is read
-// through a handle on the worktree that nothing leads out of, and a symlink is shown as where it points, as git shows one.
+// readNew is git's mode and at most `limit` bytes of a file git doesn't know, read through a handle on the worktree that
+// nothing leads out of; a symlink reads as where it points.
+func readNew(root *os.Root, path string, limit int64) (string, []byte, error) {
+	name := filepath.FromSlash(path)
+	st, err := root.Lstat(name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil, errors.New("it is gone since")
+	}
+	if err != nil {
+		return "", nil, errors.New("it could not be read")
+	}
+	switch {
+	case st.Mode()&fs.ModeSymlink != 0:
+		to, err := root.Readlink(name)
+		if err != nil {
+			return "", nil, errors.New("it could not be read")
+		}
+		return "120000", []byte(to), nil
+	case st.Mode().IsRegular():
+		if st.Size() > maxCompared {
+			return "", nil, errBinary
+		}
+		// Not waiting: were it a pipe by now, opening it would hang.
+		f, err := root.OpenFile(name, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+		if err != nil {
+			return "", nil, errors.New("it could not be read")
+		}
+		defer f.Close()
+		if now, err := f.Stat(); err != nil || !os.SameFile(st, now) {
+			return "", nil, errors.New("it changed while it was read")
+		}
+		body, err := io.ReadAll(io.LimitReader(f, limit))
+		if err != nil {
+			return "", nil, errors.New("it could not be read")
+		}
+		if st.Mode()&0o111 != 0 {
+			return "100755", body, nil
+		}
+		return "100644", body, nil
+	}
+	return "", nil, errors.New("it is not a regular file")
+}
+
+// untrackedDiff is a file git doesn't know as the diff that adds it, at most a little over maxFileDiff of it. A symlink is
+// shown as where it points, as git shows one.
 func untrackedDiff(worktree, path string) ([]byte, error) {
 	if strings.HasSuffix(path, "/") {
 		return nil, errors.New("it is a folder with a git repository of its own")
@@ -180,43 +223,9 @@ func untrackedDiff(worktree, path string) ([]byte, error) {
 		return nil, errors.New("its worktree could not be opened")
 	}
 	defer root.Close()
-	name := filepath.FromSlash(path)
-	st, err := root.Lstat(name)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, errors.New("it is gone since")
-	}
+	mode, body, err := readNew(root, path, maxFileDiff+1)
 	if err != nil {
-		return nil, errors.New("it could not be read")
-	}
-	mode, body := "100644", []byte(nil)
-	switch {
-	case st.Mode()&fs.ModeSymlink != 0:
-		to, err := root.Readlink(name)
-		if err != nil {
-			return nil, errors.New("it could not be read")
-		}
-		mode, body = "120000", []byte(to)
-	case st.Mode().IsRegular():
-		if st.Mode()&0o111 != 0 {
-			mode = "100755"
-		}
-		if st.Size() > maxCompared {
-			return nil, errBinary
-		}
-		// Not waiting: were it a pipe by now, opening it would hang.
-		f, err := root.OpenFile(name, os.O_RDONLY|syscall.O_NONBLOCK, 0)
-		if err != nil {
-			return nil, errors.New("it could not be read")
-		}
-		defer f.Close()
-		if now, err := f.Stat(); err != nil || !os.SameFile(st, now) {
-			return nil, errors.New("it changed while it was read")
-		}
-		if body, err = io.ReadAll(io.LimitReader(f, maxFileDiff+1)); err != nil {
-			return nil, errors.New("it could not be read")
-		}
-	default:
-		return nil, errors.New("it is not a regular file")
+		return nil, err
 	}
 	if bytes.IndexByte(body[:min(len(body), binaryLook)], 0) >= 0 {
 		return nil, errBinary

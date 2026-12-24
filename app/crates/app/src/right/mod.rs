@@ -9,7 +9,8 @@ mod terminal;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use agent_mesh_client::proto::{Agent, AgentRole, AgentState, GetAgentChangesResponse};
+use agent_mesh_client::lists::is_alive;
+use agent_mesh_client::proto::{Agent, AgentRole, GetAgentChangesResponse};
 use agent_mesh_client::run::RunPage;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{h_flex, v_flex};
@@ -67,8 +68,11 @@ impl Panel {
 }
 
 pub const STRIP: f32 = 88.;
-/// What the chat keeps: a panel that would leave less lies over it.
+/// Beside a panel the chat keeps CHAT while the panel can give way to it, down to NARROWEST_PANEL; then the chat gives
+/// way, down to NARROWEST_CHAT (its Send button stays in reach); only then does the panel lie over it.
 const CHAT: f32 = 560.;
+const NARROWEST_CHAT: f32 = 360.;
+const NARROWEST_PANEL: f32 = 340.;
 
 /// The open panel: what it shows and what reads it.
 pub struct Side {
@@ -187,7 +191,7 @@ impl Shell {
         }
     }
 
-    /// The run's agents under its lead, each after the one that started it, finished ones left out.
+    /// The run's agents under its lead, each after the one that started it, finished and ended ones left out.
     pub(crate) fn run_agents(&self) -> Vec<Arc<Agent>> {
         let Some(lead) = self.open_lead() else { return Vec::new() };
         let state = self.state();
@@ -207,7 +211,8 @@ impl Shell {
             kids.sort_by_key(|a| std::cmp::Reverse(a.created_at.as_ref().map(|t| (t.seconds, t.nanos))));
             next.extend(kids.into_iter().map(|a| a.id.clone()));
         }
-        out.retain(|a| !self.deleting.contains(&a.id) && a.state() != AgentState::Retired && !self.is_done(a) && (a.state() != AgentState::Exited || self.stopped_unreported(lead, a)));
+        let waiting = state.lists.waiting_agents();
+        out.retain(|a| !self.deleting.contains(&a.id) && !self.is_done(a) && (is_alive(a) || a.pending_reopen.is_some() || waiting.contains(a.id.as_str())));
         out
     }
 
@@ -238,26 +243,21 @@ impl Shell {
     /// The open panel and whether it lies over the chat, in a window with `room` for both.
     pub(crate) fn render_panel(&mut self, room: f32, cx: &mut Context<Self>) -> Option<(AnyElement, bool)> {
         let panel = self.side.as_ref()?.of.2;
-        let width = panel.width();
-        let over = room - width < CHAT;
+        let width = panel.width().min((room - CHAT).max(NARROWEST_PANEL));
+        let over = room - width < NARROWEST_CHAT;
+        // Lying over the middle it would cover the very terminal it speaks of, with nothing of its own to show.
+        if over && panel == Panel::Terminal && self.picked_is_in_the_middle(cx) {
+            return None;
+        }
+        // Over the chat there is nothing to give way to.
+        let width = if over { panel.width().min(room - 12.) } else { width };
         let body = match panel {
             Panel::Overview => self.render_overview(cx),
             Panel::Agents => self.render_cards(cx),
             Panel::Changes => self.render_diffs(cx),
             Panel::Terminal => self.render_side_terminal(cx),
         };
-        let el = v_flex()
-            .id("right-panel")
-            .flex_none()
-            .min_h_0()
-            .h_full()
-            .w(px(if over { width.min(room - 12.) } else { width }))
-            .pt(px(24.))
-            .px(px(20.))
-            .pb(px(16.))
-            .gap(px(16.))
-            .when(!over, |el| el.pl(px(8.)))
-            .child(body);
+        let el = v_flex().id("right-panel").flex_none().min_h_0().h_full().w(px(width)).pt(px(24.)).px(px(20.)).pb(px(16.)).gap(px(16.)).when(!over, |el| el.pl(px(8.))).child(body);
         Some((el.into_any_element(), over))
     }
 }

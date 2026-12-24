@@ -418,6 +418,7 @@ func patientRankRefusal(w rankWait) error {
 // reads rem from it to remember the reminder.
 type patientWaitErr struct {
 	rem  patientReminder
+	why  string // what the slot waits for, with no advice: a queued ask's note
 	text string
 }
 
@@ -438,6 +439,7 @@ type patientReminder struct {
 func patientRefusal(w paceWait) error {
 	return connect.NewError(connect.CodeResourceExhausted, &patientWaitErr{
 		rem: patientReminder{local: w.local},
+		why: "patient pace: " + w.why,
 		text: fmt.Sprintf("patient pace: %s; waiting rather than going paid, and the slot is kept for this run for %d minutes, ahead of frugal and normal picks. "+
 			"Try again when it is back (spawn or approve again), name a model, or set the run's pace to normal (`mesh mode --pace normal`)", w.why, int(patientActiveWindow/time.Minute)),
 	})

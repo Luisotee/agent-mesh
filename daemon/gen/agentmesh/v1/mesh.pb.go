@@ -21541,7 +21541,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x0fMODEL_MOVE_SAME\x10\x01\x12\x17\n" +
 	"\x13MODEL_MOVE_HANDOVER\x10\x02\x12\x13\n" +
 	"\x0fMODEL_MOVE_LEAD\x10\x03\x12\x16\n" +
-	"\x12MODEL_MOVE_REFUSED\x10\x042\xf9\xa3\x02\n" +
+	"\x12MODEL_MOVE_REFUSED\x10\x042\x90\xa4\x02\n" +
 	"\vMeshService\x12\x98\x01\n" +
 	"\x05Hello\x12\x1a.agentmesh.v1.HelloRequest\x1a\x1b.agentmesh.v1.HelloResponse\"V\x8a\xb5\x18R\n" +
 	"\t\x01\x02\x03\x04\t\x05\x06\a\b\"EShow the daemon's id, version and capabilities, and who you are to it\x12a\n" +
@@ -21597,9 +21597,9 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\fSendCrossRun\x12!.agentmesh.v1.SendCrossRunRequest\x1a\".agentmesh.v1.SendCrossRunResponse\"_\x8a\xb5\x18[\n" +
 	"\x01\a\x10\x01\x1a\thost-send\"IDeliver a message into a run for the agent that wrote it on a paired host\x12\x8f\x01\n" +
 	"\rListHeldTasks\x12\".agentmesh.v1.ListHeldTasksRequest\x1a#.agentmesh.v1.ListHeldTasksResponse\"5\x8a\xb5\x181\n" +
-	"\x03\x01\x05\x06\x1a\x04held\"$List the tasks held for another task\x12\x97\x01\n" +
-	"\x0eCancelHeldTask\x12#.agentmesh.v1.CancelHeldTaskRequest\x1a$.agentmesh.v1.CancelHeldTaskResponse\":\x8a\xb5\x186\n" +
-	"\x02\x01\x05\x10\x01\x1a\vcancel-held\"!Drop a task held for another task\x12\xae\x01\n" +
+	"\x03\x01\x05\x06\x1a\x04held\"$List the tasks held for another task\x12\xae\x01\n" +
+	"\x0eCancelHeldTask\x12#.agentmesh.v1.CancelHeldTaskRequest\x1a$.agentmesh.v1.CancelHeldTaskResponse\"Q\x8a\xb5\x18M\n" +
+	"\x03\x01\x02\x05\x10\x01\x1a\vcancel-held\"7Drop a task held for another task, or a queued question\x12\xae\x01\n" +
 	"\fSendHeldTask\x12!.agentmesh.v1.SendHeldTaskRequest\x1a\".agentmesh.v1.SendHeldTaskResponse\"W\x8a\xb5\x18S\n" +
 	"\x02\x01\x05\x10\x01\x1a\tsend-held\"@Let a held task of the run's earlier lead be sent when it is due\x12\x94\x01\n" +
 	"\x0eAddBacklogItem\x12#.agentmesh.v1.AddBacklogItemRequest\x1a$.agentmesh.v1.AddBacklogItemResponse\"7\x8a\xb5\x183\n" +

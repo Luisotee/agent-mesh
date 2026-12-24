@@ -111,6 +111,9 @@ impl Shell {
             self.close_find(window, cx);
             return true;
         }
+        if self.bell_key(&chord, window, cx) {
+            return true;
+        }
         let settings = self.state().settings.clone();
         let set = |key: &str, default: &str| settings.get(key).map_or_else(|| default.to_owned(), |s| agent_mesh_client::settings::value(s).as_str().unwrap_or_default().to_owned());
         let in_terminal = window.context_stack().iter().any(|c| c.contains("Terminal"));
@@ -119,6 +122,8 @@ impl Shell {
             if set(key, default) != chord || (in_terminal && what != Do::Terminal) {
                 continue;
             }
+            // A shortcut leads elsewhere: the bell's panel does not stay over it.
+            self.close_bell(window, cx);
             match what {
                 Do::Palette => self.open_palette(window, cx),
                 Do::Settings => self.open_screen(Screen::Settings, window, cx),
@@ -195,6 +200,8 @@ enum Go {
     Lead(String, String),
     NewLead,
     Operator,
+    /// The panel of the bell.
+    Bell,
     Terminal,
     Screen(Screen),
     Delete(Target),
@@ -213,6 +220,7 @@ impl Shell {
                 cx.notify();
             }
             Go::Operator => self.open_operator(window, cx),
+            Go::Bell => self.open_bell(window, cx),
             Go::Screen(screen) => self.open_screen(screen, window, cx),
             Go::Delete(target) => self.ask_delete(target, window, cx),
             // The way out of a project's shell.
@@ -288,6 +296,8 @@ fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, height: Pixels, cx
     let action = |name: &'static str, icon: IconName| CommandItem::new().label(name).icon(icon);
     let mut actions = CommandGroup::new().label("Actions").item(action("New lead", IconName::Plus)).item(action("Operator", IconName::Waypoints)).item(action("Terminal", IconName::SquareTerminal));
     let mut action_goes = vec![Go::NewLead, Go::Operator, Go::Terminal];
+    actions = actions.item(action("Notifications", IconName::Bell));
+    action_goes.push(Go::Bell);
     // The open chat's, last and in red.
     let open_chat = this.chat_agent().filter(|_| this.nav.page == Page::Chat && this.can_delete());
     if let Some(agent) = open_chat {

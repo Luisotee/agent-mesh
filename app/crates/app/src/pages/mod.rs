@@ -3,7 +3,6 @@
 
 mod about;
 mod accounts;
-mod activity;
 mod agent;
 mod guidance;
 mod history;
@@ -47,7 +46,6 @@ pub enum Screen {
     Secrets,
     Guidance,
     Plugins,
-    Activity,
     Recording,
     About,
     ProjectSettings,
@@ -59,9 +57,8 @@ pub enum Screen {
 
 impl Screen {
     /// The screens of the app, in the order the side pane lists them.
-    pub const APP: [Self; 11] =
-        [Self::Settings, Self::Accounts, Self::Hosts, Self::Services, Self::Knowledge, Self::Secrets, Self::Guidance, Self::Plugins, Self::Activity, Self::Recording, Self::About];
-    pub const ALL: [Self; 16] = [
+    pub const APP: [Self; 10] = [Self::Settings, Self::Accounts, Self::Hosts, Self::Services, Self::Knowledge, Self::Secrets, Self::Guidance, Self::Plugins, Self::Recording, Self::About];
+    pub const ALL: [Self; 15] = [
         Self::Settings,
         Self::Accounts,
         Self::Hosts,
@@ -70,7 +67,6 @@ impl Screen {
         Self::Secrets,
         Self::Guidance,
         Self::Plugins,
-        Self::Activity,
         Self::Recording,
         Self::About,
         Self::ProjectSettings,
@@ -90,7 +86,6 @@ impl Screen {
             Self::Secrets => "Secrets",
             Self::Guidance => "Guidance",
             Self::Plugins => "Plugins",
-            Self::Activity => "Activity",
             Self::Recording => "Recording",
             Self::About => "About",
             Self::ProjectSettings => "Project settings",
@@ -111,7 +106,6 @@ impl Screen {
             Self::Secrets => IconName::KeyRound,
             Self::Guidance => IconName::Compass,
             Self::Plugins => IconName::Puzzle,
-            Self::Activity => IconName::Bell,
             Self::Recording => IconName::AudioLines,
             Self::About => IconName::Info,
             Self::ProjectSettings => IconName::SlidersHorizontal,
@@ -132,7 +126,6 @@ impl Screen {
             Self::Secrets => "screen-secrets",
             Self::Guidance => "screen-guidance",
             Self::Plugins => "screen-plugins",
-            Self::Activity => "screen-activity",
             Self::Recording => "screen-recording",
             Self::About => "screen-about",
             Self::ProjectSettings => "screen-project-settings",
@@ -158,7 +151,6 @@ impl Screen {
             Self::Secrets => cx.new(|cx| secrets::View::new(ctx, window, cx)).into(),
             Self::Guidance => cx.new(|cx| guidance::View::new(ctx, window, cx)).into(),
             Self::Plugins => cx.new(|cx| plugins::View::new(ctx, window, cx)).into(),
-            Self::Activity => cx.new(|cx| activity::View::new(ctx, window, cx)).into(),
             Self::Recording => cx.new(|cx| recording::View::new(ctx, window, cx)).into(),
             Self::About => cx.new(|cx| about::View::new(ctx, window, cx)).into(),
             Self::ProjectSettings => cx.new(|cx| project_settings::View::new(ctx, window, cx)).into(),

@@ -377,7 +377,8 @@ struct Tree<'a> {
 
 impl<'a> Tree<'a> {
     /// The workers and helpers among `agents` and what they started. An archived agent is left out and what it started
-    /// takes its place; an ended one waits in `ended`, unless it failed or something in it waits on the user.
+    /// takes its place; so is one whose process has ended, however it ended, which waits in `ended`, unless it waits on the
+    /// user or is on its way back.
     fn split(&mut self, agents: Vec<&'a Arc<Agent>>) -> (Vec<Arc<Agent>>, Vec<Worker>) {
         let (mut helpers, mut workers) = (Vec::new(), Vec::new());
         for a in agents {
@@ -388,7 +389,7 @@ impl<'a> Tree<'a> {
             let children = self.children.remove(a.id.as_str()).unwrap_or_default();
             let (under_helpers, under_workers) = self.split(children);
             let wanted = self.waiting.contains(a.id.as_str());
-            let shown = !a.archived && (is_alive(a) || wanted || (a.state() == AgentState::Exited && exit_of(a) == Exit::Failed));
+            let shown = !a.archived && (is_alive(a) || wanted || a.pending_reopen.is_some());
             if !shown {
                 if !a.archived && a.state() == AgentState::Exited {
                     self.ended.push(a.clone());
@@ -586,7 +587,7 @@ fn views(s: &HostState, lists: &Lists) -> BTreeMap<String, Arc<AgentView>> {
         if is_helper(a) && is_alive(a) && a.state() != AgentState::Idle {
             helpers.entry(a.parent_id.as_str()).or_default().push(a);
         }
-        let works = matches!(a.state(), AgentState::Working | AgentState::Starting) || (a.state() == AgentState::Idle && holds_on_its_own(s.agent_waits.get(&a.id).map(|w| &**w)));
+        let works = matches!(a.state(), AgentState::Working | AgentState::Starting) || is_quiet(a) || (a.state() == AgentState::Idle && holds_on_its_own(s.agent_waits.get(&a.id).map(|w| &**w)));
         if works {
             // The agents of another run it leads have the lead as their parent.
             busy.entry(a.run_id.as_str()).or_default().insert(&a.id);
@@ -651,18 +652,24 @@ fn report_of<'a>(s: &'a HostState, a: &Agent) -> Option<&'a Message> {
     None
 }
 
+/// A turn nothing was heard from for a while, and still waited on. A mirror also reads as unknown when its host can't be
+/// reached, whatever it was doing, so none counts.
+fn is_quiet(a: &Agent) -> bool {
+    a.state() == AgentState::Unknown && a.needs_input == 0 && a.remote_id.is_empty()
+}
+
 fn stage_of(a: &Agent, f: &Facts<'_>) -> Option<Stage> {
     let state = a.state();
     // A dialog only the terminal answers is the user's too.
     let dialog = f.wait.is_some_and(|w| w.kind() == AgentWaitKind::Dialog) && matches!(state, AgentState::Idle | AgentState::Starting);
-    if f.ask.is_some() || f.prompt.is_some() || dialog || (state == AgentState::NeedsInput && a.needs_input > 0) {
+    if f.ask.is_some() || f.prompt.is_some() || dialog || (matches!(state, AgentState::NeedsInput | AgentState::Unknown) && a.needs_input > 0) {
         return Some(Stage::NeedsYou);
     }
     let report = f.report.map(Message::r#type);
     if state == AgentState::Error || report == Some(MessageType::Failed) {
         return Some(Stage::Failed);
     }
-    if report == Some(MessageType::Done) && !matches!(state, AgentState::Working | AgentState::Starting) {
+    if report == Some(MessageType::Done) && !matches!(state, AgentState::Working | AgentState::Starting) && !is_quiet(a) {
         return Some(Stage::Done);
     }
     if !f.helpers.is_empty() {
@@ -684,9 +691,9 @@ fn note(stage: Option<Stage>, a: &Agent, f: &Facts<'_>) -> String {
     let or = |s: String, other: &str| if s.is_empty() { other.to_owned() } else { s };
     match stage {
         Some(Stage::NeedsYou) => match (f.prompt, f.ask.map(Waiting::kind)) {
-            (Some(p), _) => or(first(&p.summary), "prompt to answer"),
+            (Some(p), _) => or(first(p.questions.first().map_or(&p.summary, |q| &q.question)), "Asks you something"),
             (None, Some(WaitingKind::Plan)) => "plan to approve".into(),
-            (None, Some(WaitingKind::Question)) => "question for you".into(),
+            (None, Some(WaitingKind::Question)) => or(first(f.ask.and_then(|w| w.message.as_ref()).map_or("", |m| &m.body)), "Asks you something"),
             // A request the host holds for the user, not a prompt on the agent's screen.
             (None, Some(WaitingKind::Input)) if a.state() != AgentState::NeedsInput => first(f.ask.map_or("", |w| &w.detail)),
             (None, None) if f.wait.is_some_and(|w| w.kind() == AgentWaitKind::Dialog) => "dialog in terminal".into(),
@@ -734,7 +741,8 @@ fn bucket(a: &Agent, waits: bool, prs: &[crate::proto::PullRequest], goes_on: Op
     }
     match a.state() {
         AgentState::Error | AgentState::Limited => return Bucket::Failed,
-        AgentState::Exited if exit_of(a) == Exit::Failed => return Bucket::Failed,
+        // A lead is never folded away; a worker or helper that ended is history, and its lead is told how.
+        AgentState::Exited if a.role() == AgentRole::Root && exit_of(a) == Exit::Failed => return Bucket::Failed,
         // A worker at a tool prompt its lead answers is working, not the user's.
         AgentState::Working | AgentState::NeedsInput | AgentState::Starting | AgentState::Unknown => return Bucket::Working,
         _ => {}

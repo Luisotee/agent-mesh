@@ -4,27 +4,33 @@
 //! like any other host with a one-time link that `mesh pair` makes inside the distro, so the certificate's pin comes over
 //! the user's own machine.
 //!
-//! Only the fixed commands below run: the UI names a daemon the scan found and one of three fixes, never a command.
+//! Only the fixed commands below run: the UI names a daemon the scan found and one of three fixes, never a command. The one
+//! other thing run is the editor, on "Open in editor" for a host whose daemon is in a distro: the program the user set
+//! there (`editor.command`), with the path as an argument of its own.
 
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::Arc;
 use std::time::Duration;
 
 use serde::Deserialize;
-use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+use tokio::io::{AsyncBufReadExt as _, AsyncReadExt as _, AsyncWriteExt as _, BufReader};
 use tokio::process::Command;
+use tokio::sync::watch;
 use tokio::time::{sleep, timeout};
 
 use crate::client::Client;
 use crate::connection::hello;
 use crate::error::{Error, Result};
-use crate::host::Host;
+use crate::host::{Host, WeakHost};
 use crate::hosts::{At, StoredHost, redeem};
 use crate::http::{Endpoint, Link};
 use crate::link::PairingLink;
+use crate::proto::{Agent, ListSettingsRequest, OpenInEditorRequest};
 use crate::release::newest;
 use crate::route::{Address, Dialer, Route, parse_pin};
 use crate::rpc::{Call, Mesh, uuid};
+use crate::state::HostState;
 
 /// The logon task `mesh service install` registers on Windows.
 const TASK: &str = "agent-mesh";
@@ -214,6 +220,131 @@ pub(crate) fn is_here(at: &At) -> bool {
         At::StateDir { path } => state_dir().is_ok_and(|d| d == *path),
         At::Paired { route: Route { direct: Some(d), .. }, .. } => cfg!(windows) && matches!(d.host.as_str(), "127.0.0.1" | "localhost" | "::1"),
         _ => false,
+    }
+}
+
+/// The certificate to know a distro's daemon by: that of a host of this computer reached by a pairing.
+pub(crate) fn distro_pin(at: &At) -> Option<&str> {
+    match at {
+        At::Paired { route, .. } if is_here(at) => Some(&route.fingerprint),
+        _ => None,
+    }
+}
+
+/// Finds the running distro whose daemon holds that certificate, once the host has answered. The names are `wsl.exe`'s
+/// own: nothing the host says picks what the app runs a program in.
+pub(crate) async fn find_distro(host: WeakHost, mut state: watch::Receiver<Arc<HostState>>, fingerprint: String) {
+    if state.wait_for(|s| s.daemon.is_some()).await.is_err() {
+        return;
+    }
+    let Some(pin) = parse_pin(&fingerprint) else { return };
+    // WSL can be slow to answer just after a logon: asked again a few times.
+    for wait in [0, 30, 120] {
+        sleep(Duration::from_secs(wait)).await;
+        if host.upgrade().is_none() {
+            return;
+        }
+        // Where there is no `wsl.exe` to run, there is nothing to ask again.
+        let Ok(running) = run("wsl.exe", &["-l", "-q", "--running"], "", Duration::from_secs(15)).await else { if cfg!(windows) { continue } else { return } };
+        for distro in distros(&running.out) {
+            if parse_pin(&probe(&distro).await.fingerprint) == Some(pin) {
+                if let Some(host) = host.upgrade() {
+                    host.update(move |s| s.distro = Some(distro));
+                }
+                return;
+            }
+        }
+    }
+}
+
+/// Opens `$2` of the worktree `$1` with the program and arguments that follow, resolved through symlinks and held to the
+/// worktree as the daemon's `OpenInEditor` holds it. Every value arrives as an argument of its own.
+const EDIT: &str = r#"
+# The PATH of the user's own login shell, as the daemon resolves it.
+p=$("${SHELL:-/bin/sh}" -lc 'printf "\n@@P%s\n" "$(printenv PATH)"' </dev/null 2>/dev/null | sed -n 's/^@@P//p' | tail -n 1)
+PATH="${p:+$p:}$HOME/.local/bin:$PATH"
+root=$(readlink -f -- "$1") && [ -d "$root" ] || { echo "@@MESH err=its worktree isn't on disk (archived?)"; exit; }
+file=$(readlink -f -- "$2") && [ -e "$file" ] || { echo "@@MESH err=that file isn't there"; exit; }
+case "$file/" in "$root"/*) ;; *) echo "@@MESH err=that file is outside the agent's worktree"; exit ;; esac
+shift 2
+command -v -- "$1" >/dev/null || { printf '@@MESH err=the editor "%s" isn'\''t on the PATH there (editor.command)\n' "$1"; exit; }
+cd "$root" || exit
+echo "@@MESH ok=1"
+exec "$@" "$file" >/dev/null 2>&1 </dev/null
+"#;
+
+async fn open_in_distro(distro: &str, worktree: &str, path: &str, editor: &str) -> Result<()> {
+    let editor: Vec<&str> = editor.split_whitespace().collect();
+    if editor.first().is_none_or(|program| program.starts_with('-')) {
+        return Err(Error::refused("no editor is set: give `editor.command` a program such as `code`"));
+    }
+    if !worktree.starts_with('/') {
+        return Err(Error::refused("this agent has no worktree of its own to open"));
+    }
+    let file = match path {
+        "" => worktree.to_owned(),
+        absolute if absolute.starts_with('/') => absolute.to_owned(),
+        relative => format!("{worktree}/{relative}"),
+    };
+    let mut args = vec!["-d", distro, "-e", "sh", "-l", "-s", "--", worktree, &file];
+    args.extend(editor);
+    let mut command = Command::new("wsl.exe");
+    command.args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+    #[cfg(windows)]
+    command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    let mut child = command.spawn().map_err(|e| Error::unreachable(format!("wsl.exe can't be run: {e}")))?;
+    let (Some(mut stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else { return Err(Error::internal("the program has no output")) };
+    let mut lines = BufReader::new(stdout).lines();
+    let said = timeout(Duration::from_secs(30), async {
+        let _ = stdin.write_all(EDIT.as_bytes()).await;
+        drop(stdin);
+        while let Ok(Some(line)) = lines.next_line().await {
+            if let Some(said) = line.strip_prefix(MARK) {
+                return Some(said.to_owned());
+            }
+        }
+        None
+    })
+    .await;
+    // The editor may stay: it is waited for aside, and never ended from here.
+    tokio::spawn(async move {
+        while let Ok(Some(_)) = lines.next_line().await {}
+        let _ = child.wait().await;
+    });
+    match said {
+        Ok(Some(said)) if said == "ok=1" => Ok(()),
+        Ok(Some(said)) => Err(Error::refused(said.strip_prefix("err=").unwrap_or(&said))),
+        _ => Err(Error::unreachable(format!("the editor did not start in {distro}"))),
+    }
+}
+
+impl Host {
+    /// Whether "Open in editor" can work for an agent: the daemon opens it for its own computer's device alone, and in a
+    /// WSL distro of this PC the app opens it itself. A peer's checkout is never opened, as the daemon has it.
+    pub fn can_open_editor(&self, agent: &Agent) -> bool {
+        if agent.worktree.is_empty() || agent.peer {
+            return false;
+        }
+        let state = self.state();
+        let own = || state.daemon.as_ref().and_then(|d| d.actor.as_ref()).is_some_and(|a| a.id == "device-local");
+        state.distro.is_some() || self.info().here && own()
+    }
+
+    /// Opens a path of an agent's worktree (empty: the worktree) in the user's editor.
+    pub fn open_in_editor(&self, agent: &Agent, path: String) -> Call<()> {
+        let api = self.api().clone();
+        let (distro, id, worktree, peer) = (self.state().distro.clone(), agent.id.clone(), agent.worktree.clone(), agent.peer);
+        Call::spawn(self.runtime(), async move {
+            let Some(distro) = distro else {
+                return api.open_in_editor(OpenInEditorRequest { agent: id, path, ..Default::default() }).await.map(|_| ());
+            };
+            if peer {
+                return Err(Error::refused("a peer's checkout is not opened"));
+            }
+            let settings = api.list_settings(ListSettingsRequest { prefix: "editor.command".to_owned() }).await?.settings;
+            let editor = settings.iter().filter(|s| s.key == "editor.command").find_map(|s| crate::json::from_value(s.value.as_ref()?).as_str().map(str::to_owned)).unwrap_or_default();
+            open_in_distro(&distro, &worktree, &path, &editor).await
+        })
     }
 }
 

@@ -458,6 +458,13 @@ func (d *Daemon) ListHeldTasks(ctx context.Context, req *connect.Request[v1.List
 // CancelHeldTask drops a held task: it is never sent, and nobody is told (the caller knows).
 func (d *Daemon) CancelHeldTask(ctx context.Context, req *connect.Request[v1.CancelHeldTaskRequest]) (*connect.Response[v1.CancelHeldTaskResponse], error) {
 	out := &v1.CancelHeldTaskResponse{}
+	actor := auth.ActorFrom(ctx)
+	if a, err := d.store.Read(ctx).GetAsk(req.Msg.Id); err == nil && len(a.QueuedRequest) > 0 && isQuestionAsk(a) {
+		return d.cancelQueuedQuestion(ctx, actor, req.Msg, a)
+	}
+	if actor.Class == v1.ActorClass_ACTOR_CLASS_WORKER {
+		return nil, denied("a worker cancels only its own queued question (`mesh cancel-held <ask id>`): held tasks are the lead's")
+	}
 	if _, err := d.store.Read(ctx).GetHeldTask(req.Msg.Id); errors.Is(err, store.ErrNotFound) {
 		return nil, notFound("no held task %q (`mesh held`)", req.Msg.Id) // no lock made for an id that is none
 	}

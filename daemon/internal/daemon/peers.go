@@ -1175,6 +1175,9 @@ func (d *Daemon) replaceStuckPeer(ctx context.Context, askID, stuckID, why, reas
 		return
 	}
 	giveUp := func() {
+		if why == "limited" && d.limitEndsInRound(r, a, stuckID) {
+			return // nothing can take its place now: it stays pending and answers within the round
+		}
 		if why != "limited" && why != "exited" && why != "silent" {
 			return
 		}
@@ -1246,10 +1249,16 @@ func (d *Daemon) replaceStuckPeer(ctx context.Context, askID, stuckID, why, reas
 	actx := auth.WithActor(ctx, actor)
 	// Its place is kept open for the replacement before it starts, so the ask does not finish (and ring its caller)
 	// between the two: the placeholder is filled in once the new asker is up.
+	mu := d.agentLock(stuckID)
+	mu.Lock()
+	moved := false
 	err = d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
 		cur, err := tx.GetAsk(askID)
 		if err != nil || cur.Status != v1.AskStatus_ASK_STATUS_OPEN {
 			return err
+		}
+		if moved = why == "limited" && movedSince(tx, stuckID); moved {
+			return nil // reopened in its own conversation meanwhile: it answers for itself
 		}
 		for _, m := range cur.Members {
 			if m.AgentId != stuckID || m.Status != v1.AskMemberStatus_ASK_MEMBER_STATUS_PENDING {
@@ -1265,8 +1274,12 @@ func (d *Daemon) replaceStuckPeer(ctx context.Context, askID, stuckID, why, reas
 		}
 		return nil
 	})
+	mu.Unlock()
 	if err != nil {
 		d.log.Warn("making room for a peer asker's replacement", "ask", askID, "err", err)
+		return
+	}
+	if moved {
 		return
 	}
 	// Its process must be gone before its conversation can be resumed: one process per conversation.

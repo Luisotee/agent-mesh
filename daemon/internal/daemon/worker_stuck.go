@@ -320,7 +320,7 @@ func workedSpans(events []*v1.Event, a *v1.Agent, since, now time.Time) []workSp
 			continue
 		}
 		ch := e.GetAgentStateChanged()
-		if ch == nil {
+		if ch == nil || ch.To == v1.AgentState_AGENT_STATE_UNKNOWN { // quiet is how a turn is shown, not its end
 			continue
 		}
 		at := e.GetTime().AsTime()
