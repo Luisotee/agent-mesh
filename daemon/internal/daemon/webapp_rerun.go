@@ -104,6 +104,11 @@ func courierFailure(r store.Reader, a *v1.Agent) string {
 			return ""
 		}
 	}
+	// A courier the daemon collects by script needs no model any more (webapp_collect.go): its own limit is not
+	// a failure to replace. (A report above already judged a collected answer of its own.)
+	if rec, ok := courierCollectOf(r, a.Id); ok && rec.Phase == "waiting" {
+		return ""
+	}
 	// A courier at its CLI's usage limit is replaced, not waited for (limit_replace.go): the caller takes the
 	// replacement's answer instead, once.
 	if courierAtLimit(a) {

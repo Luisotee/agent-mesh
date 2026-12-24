@@ -2133,6 +2133,13 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 					if out.Message, err = storeMessage(tx, a, v1.MessageType_MESSAGE_TYPE_TASK, taskBody); err != nil {
 						return err
 					}
+					if isCourier(a) {
+						// A resume-with-task is a new task stored outside SendMessage: it ends any daemon
+						// collection of the courier's last one (webapp_collect.go).
+						if err := tx.PutMeta(courierCollectKey(a.Id), ""); err != nil {
+							return err
+						}
+					}
 					if out.AboutNote, err = taskAboutOn(tx, a, m.About, taskBody); err != nil {
 						return err
 					}

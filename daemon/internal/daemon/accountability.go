@@ -268,6 +268,9 @@ const (
 // unseen is how long a declared wait with no deadline of its own holds when nothing the daemon can see would wake
 // the agent from it (waitHold); it is asked only once the wait is older than that.
 func (d *Daemon) reportOwed(r store.Reader, a *v1.Agent, now time.Time, nudgeAfter, waitMax time.Duration, w waitHold) (owed, time.Time, error) {
+	if d.courierCollecting(r, a) {
+		return owesNothing, time.Time{}, nil // the daemon collects its answer by script (webapp_collect.go)
+	}
 	// An agent that asked for its own tools is idle on purpose until the daemon reopens it, for as long as a wait
 	// may last; any other pending reopen (a switch, an approval, a limit) is no reason to leave it unwatched.
 	if p := a.PendingReopen; p != nil && p.Why == toolsAddedWhy && now.Sub(p.RequestedAt.AsTime()) < waitMax {

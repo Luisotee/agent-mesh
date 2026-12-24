@@ -172,6 +172,9 @@ func (d *Daemon) stuckPass(ctx context.Context) {
 		if d.openOwnAsk(r, a, now) {
 			continue
 		}
+		if d.courierCollecting(r, a) {
+			continue // the daemon collects its answer by script (webapp_collect.go)
+		}
 		since, events := heardSince(r, a)
 		if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
 			// A prompt the user typed in the lead's own chat is something new to do, on every CLI (its
