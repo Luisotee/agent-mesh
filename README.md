@@ -36,7 +36,7 @@
 
 <img src="docs/media/feature-android.jpg" alt="The Android app: every lead with the ones that need you first, and a question to answer in a lead's chat" width="100%">
 
-<sub>Pictures of a made-up run on a throwaway daemon with a fake agent, never real data.</sub>
+<sub>Pictures of a made-up run on a throwaway daemon with fake agents, never real data.</sub>
 
 ## What you get
 
