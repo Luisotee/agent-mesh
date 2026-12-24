@@ -160,8 +160,8 @@ fun LimitsBody(model: HomeModel, limits: Limits) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 LimitRing(l, 34.dp, color, 3.2.dp)
                                 Column(Modifier.weight(1f)) {
-                                    Text(l.title.ifEmpty { l.label }, style = MaterialTheme.typography.bodyLarge)
-                                    val tip = quotaTip(l, now) { ms -> format.format(Date(ms)) }
+                                    Text(l.title.removePrefix(s.name).trim().replaceFirstChar { it.uppercase() }.ifEmpty { l.label }, style = MaterialTheme.typography.bodyLarge)
+                                    val tip = quotaTip(l, now) { ms -> format.format(Date(ms)) }.replaceFirstChar { it.uppercase() }
                                     Text(tip, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Text("${Math.round(l.used)}%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = if (l.tone == QuotaTone.Ok) MaterialTheme.colorScheme.onSurface else color)

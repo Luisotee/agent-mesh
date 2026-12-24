@@ -405,17 +405,13 @@ fun resetText(atMs: Long?, nowMs: Long, dayAndTime: (Long) -> String): String {
     }
 }
 
-/**
- * What a quota bar says to a screen reader: the window, how full, when it resets and where the host stops starting work
- * (the desktop's `lineTip`).
- */
+/** Under a limit's name: when it resets, and from where the host starts nothing new on it. */
 fun quotaTip(l: QuotaLine, nowMs: Long, dayAndTime: (Long) -> String): String {
     val reset = if (l.resetsAtMs != null) resetText(l.resetsAtMs, nowMs, dayAndTime) else resetWords(l.resetsIn, nowMs, dayAndTime)
     return listOfNotNull(
-        "${l.title}: ${Math.round(l.used)}% used",
         reset.ifEmpty { null },
         if (l.reviewsOnly) "only PR reviews start on it now" else null,
-        if (l.reserve < 100) "the host starts nothing new from ${l.reserve}%" else "no reserve set",
+        if (l.reserve < 100) "reserve from ${l.reserve}%" else "no reserve",
     ).joinToString(", ")
 }
 

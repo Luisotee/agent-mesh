@@ -836,7 +836,7 @@ private fun PromptComposer(
                     val room = maxWidth / androidx.compose.ui.platform.LocalDensity.current.fontScale
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         val change = agent.adoptedPid == 0
-                        ModelChoice(runtime, agent, change, Modifier.weight(1f, fill = false), short = room < 262.dp, onOpenAgent)
+                        ModelChoice(runtime, agent, change, Modifier.weight(1f, fill = false), short = room < 205.dp, onOpenAgent)
                         if (room >= 130.dp) EffortChoice(runtime, agent, change && connected, mark = room >= 262.dp, onError = { error = it })
                         if (isLead(agent) && room >= 170.dp) PaceChoice(runtime, agent.runId, runPace, connected, showValue = room >= 276.dp) { error = it }
                     }
