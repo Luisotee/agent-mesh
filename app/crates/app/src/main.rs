@@ -48,11 +48,16 @@ const VERSION: &str = match option_env!("AGENT_MESH_APP_VERSION") {
     None => env!("CARGO_PKG_VERSION"),
 };
 
-/// Its own while it is installed beside today's desktop app (app/packaging).
-const APP_ID: &str = "dev.agentmesh.app";
-const NAME: &str = "agent-mesh Next";
+/// The menu entry's name on Linux, and what Windows files the app's notifications under: the Electron app's, so the pins and
+/// settings a user made for it still hold.
+const APP_ID: &str = if cfg!(target_os = "linux") { "agent-mesh-desktop" } else { "dev.agentmesh.desktop" };
+const NAME: &str = "agent-mesh";
 
 fn main() {
+    // The Electron app's updater starts the AppImage it just put in its own place, and waits for it to end.
+    if std::env::var_os("APPIMAGE_EXIT_AFTER_INSTALL").is_some() {
+        return;
+    }
     let text = std::env::args().skip(1).rev().find(|a| PairingLink::parse(a).is_ok());
     let link = text.as_deref().and_then(|t| PairingLink::parse(t).ok());
     let started = Config::from_env(VERSION).and_then(|config| {
