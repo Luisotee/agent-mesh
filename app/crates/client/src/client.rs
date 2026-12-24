@@ -191,6 +191,11 @@ impl Client {
         self.0.hosts.borrow().iter().find(|h| h.id() == id).cloned()
     }
 
+    /// To wait on the client's work from a thread that is none of its own.
+    pub(crate) fn runtime(&self) -> &Handle {
+        &self.0.runtime
+    }
+
     /// Runs work on the client's threads.
     pub(crate) fn spawn<T: Send + 'static>(&self, work: impl Future<Output = Result<T>> + Send + 'static) -> Call<T> {
         Call::spawn(&self.0.runtime, work)
@@ -277,8 +282,10 @@ impl Client {
         self.0.updates.look();
     }
 
-    /// The app's last act, on a normal quit: keeps what this device remembers and installs an update that is ready.
+    /// The app's last act, on a normal quit: finishes a recording that runs, keeps what this device remembers and installs
+    /// an update that is ready.
     pub fn quit(&self) {
+        self.finish_recording(QUIT_WAIT);
         self.0.store.flush();
         if let Err(e) = self.0.updates.install() {
             eprintln!("agent-mesh: the update was not installed: {e}");
@@ -294,6 +301,9 @@ impl Client {
 fn already_there() -> Error {
     Error::refused("that host is already in the list")
 }
+
+/// How long a quit waits for a recording's last pieces to reach the host.
+const QUIT_WAIT: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// One redeeming per host at a time.
 struct Claim<'a>(&'a Inner, String);

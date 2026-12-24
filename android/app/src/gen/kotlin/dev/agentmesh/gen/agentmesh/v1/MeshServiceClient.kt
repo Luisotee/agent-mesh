@@ -413,7 +413,8 @@ public class MeshServiceClient(
 
 
   /**
-   *  Drop a held task: it is never sent.
+   *  Drop a held task (it is never sent) or a queued question (`id` its ask's, before it starts). A worker drops only
+   *  a question it asked itself.
    */
   override suspend fun cancelHeldTask(request: CancelHeldTaskRequest, headers: Headers): ResponseMessage<CancelHeldTaskResponse> = client.unary(
     request,

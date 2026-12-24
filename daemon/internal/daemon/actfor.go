@@ -218,6 +218,9 @@ func (d *Daemon) runNamed(r store.Reader, actor *v1.Actor, led []*v1.Run, name s
 		if h, err := r.GetHeldTask(field("id")); err == nil {
 			return leads(h.RunId), nil
 		}
+		if a, err := r.GetAsk(field("id")); name == "CancelHeldTask" && err == nil {
+			return leads(a.RunId), nil // a queued question's id
+		}
 	case "RemoveBacklogItem", "RequestBacklogStart":
 		if b, err := r.GetBacklogItem(field("id")); err == nil {
 			return leads(b.RunId), nil

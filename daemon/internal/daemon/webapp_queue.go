@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -90,6 +91,9 @@ func (d *Daemon) webappWaitQueued(q store.QueuedAsk, actor *v1.Actor, m *v1.AskR
 			continue // no room yet: the agent cap or the memory floor
 		}
 		if err == nil && res != nil {
+			if len(res.Msg.Agents) > 0 {
+				d.markRouted(res.Msg.Agents[0].Id) // only a routed ask is queued
+			}
 			d.dropWebappQueued(q.ID)
 			return
 		}
@@ -133,7 +137,15 @@ func (d *Daemon) webappStartQueued(ctx context.Context, actor *v1.Actor, m *v1.A
 func (d *Daemon) webappCLIFallback(ctx context.Context, m *v1.AskRequest, q store.QueuedAsk, actor *v1.Actor) {
 	m2 := proto.Clone(m).(*v1.AskRequest)
 	m2.Webapp = ""
-	if _, err := d.askFresh(withoutWebApp(ctx), m2, q.Body, q.Research); err != nil {
+	m2.Research = q.Research
+	ctx = withDaemonPick(ctx)
+	res, err := d.askFresh(withoutWebApp(ctx), m2, q.Body, q.Research)
+	if res, err = d.orQueue(withoutWebApp(ctx), actor, m2, q.Body, res, err); err == nil && res.Msg.Ask.GetStatus() == v1.AskStatus_ASK_STATUS_QUEUED {
+		if caller, gerr := d.store.Read(ctx).GetAgent(actor.GetId()); gerr == nil {
+			d.tellQueued(ctx, caller, fmt.Sprintf("the question queued for %s went to a CLI, which is %s", q.Label, strings.Join(res.Msg.Notes, " ")), nil)
+		}
+	}
+	if err != nil {
 		d.log.Warn("a queued web app ask fell back to a CLI", "site", q.Site, "err", err)
 		d.tellQueuedFailed(ctx, actor, q, err)
 	}

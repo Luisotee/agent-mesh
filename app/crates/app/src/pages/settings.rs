@@ -26,8 +26,10 @@ use crate::palette::{Recorder, shortcut_supported};
 use crate::parts;
 use crate::theme::{self, Rail};
 
-/// Of parts this app doesn't have (a live dock, a tray).
-const NOT_HERE: [&str; 2] = ["app.dock.new_agents", "app.tray.close_to_tray"];
+/// Of parts this app doesn't have (a live dock).
+const NOT_HERE: [&str; 1] = ["app.dock.new_agents"];
+/// The app's own, read from the first host: on another host's page it would do nothing.
+const FIRST_HOST_ONLY: &str = "app.tray.close_to_tray";
 /// The entry beside the schema's groups.
 const LOCAL: &str = "Local models";
 /// The palette's second shortcut: the same thing as `app.keys.palette`, so it has no row of its own.
@@ -541,8 +543,10 @@ impl Render for View {
         }
         let rail = Rail::of(cx);
         let search = self.search.read(cx).value().trim().to_owned();
+        let first = self.ctx.client.hosts().first().map(|h| h.id().to_owned()) == self.ctx.host.as_ref().map(|h| h.id().to_owned());
         let listed = state.settings.values().filter(|s| {
             !NOT_HERE.contains(&s.key.as_str())
+                && (first || s.key != FIRST_HOST_ONLY)
                 && s.key != "local.order"
                 && s.key != "local.off"
                 && (!s.key.starts_with("app.keys.") && !s.key.starts_with("app.chat_keys.") || shortcut_supported(&s.key))

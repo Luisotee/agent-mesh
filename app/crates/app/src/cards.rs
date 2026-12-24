@@ -2,6 +2,7 @@
 //! is doing.
 
 use crate::parts::Tip as _;
+use crate::toast::Toast;
 use crate::toast::Toasting as _;
 use std::sync::Arc;
 
@@ -62,6 +63,28 @@ impl Shell {
             if let Err(e) = call.await {
                 let _ = cx.update(|window, cx| window.toast(kit::failed(&e.message), cx));
             }
+        })
+        .detach();
+    }
+
+    /// Takes a queued prompt back into its agent's box, ahead of what is typed there, once the host has given it up.
+    pub(crate) fn take_back(&mut self, agent: String, prompt: String, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(slot) = self.slot() else { return };
+        let call = slot.host.withdraw_prompt(&agent, &prompt);
+        cx.spawn_in(window, async move |this, cx| {
+            let answer = call.await;
+            let _ = this.update_in(cx, |this, window, cx| match answer {
+                Ok(taken) => {
+                    // The agent got it between the card and the click.
+                    let Some(taken) = taken else { return window.toast(Toast::said("Already sent, so it can't be taken back."), cx) };
+                    let Some(input) = this.composers.get(&agent).map(|c| c.input.clone()) else { return };
+                    let typed = input.read(cx).value();
+                    let message = if typed.trim().is_empty() { taken.text } else { format!("{}\n\n{typed}", taken.text) };
+                    this.fill_box(&agent, &input, &message, window, cx);
+                    cx.notify();
+                }
+                Err(e) => window.toast(kit::failed(&e.message), cx),
+            });
         })
         .detach();
     }
@@ -147,11 +170,10 @@ impl Shell {
                                 let call = slot.host.send_prompt_anyway(&to, &send, "");
                                 this.run_call(call, window, cx);
                             })))
-                            .child(action(SharedString::from(format!("withdraw-{withdraw}")), "Take back", rail.soft, rail.fg, cx).on_click(cx.listener(move |this, _, window, cx| {
-                                let Some(slot) = this.slot() else { return };
-                                let call = slot.host.withdraw_prompt(&of, &withdraw);
-                                this.run_call(call, window, cx);
-                            }))),
+                            .child(
+                                action(SharedString::from(format!("withdraw-{withdraw}")), "Take back", rail.soft, rail.fg, cx)
+                                    .on_click(cx.listener(move |this, _, window, cx| this.take_back(of.clone(), withdraw.clone(), window, cx))),
+                            ),
                     )
                     .into_any_element(),
             );
@@ -169,7 +191,7 @@ impl Shell {
             rows.push(self.permission_card(p, window, cx));
         }
         for item in state.lists.waiting.iter().filter(|w| w.agent.id == agent.id) {
-            if let Some(card) = self.waiting_card(item, cx) {
+            if let Some(card) = self.waiting_card(item, window, cx) {
                 rows.push(card);
             }
         }
@@ -380,22 +402,39 @@ impl Shell {
         input
     }
 
-    fn waiting_card(&self, item: &WaitingItem, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn waiting_card(&mut self, item: &WaitingItem, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let rail = Rail::of(cx);
         let id = &item.agent.id;
         let card = match &item.what {
             Ask::Plan(Some(m)) | Ask::Question(Some(m)) => {
                 let plan = matches!(item.what, Ask::Plan(_));
+                let input = self.card_input((m.id.clone(), "reply".into()), if plan { "What should change?" } else { "Your answer" }, "", |_, _| {}, window, cx);
+                let typed = !input.read(cx).value().trim().is_empty();
+                let (of, agent) = (id.clone(), item.agent.clone());
+                let send = action(SharedString::from(format!("reply-{}", m.id)), if plan { "Request changes" } else { "Send" }, rail.soft, rail.fg, cx).disabled(!typed).on_click({
+                    let input = input.clone();
+                    cx.listener(move |this, _, window, cx| {
+                        let body = input.read(cx).value().trim().to_owned();
+                        let Some(slot) = this.slot() else { return };
+                        let input = input.clone();
+                        kit::go(slot.host.answer(&of, &body), window, cx, move |(), window, cx| input.update(cx, |input, cx| input.set_value("", window, cx)));
+                    })
+                });
+                // Typed changes are not an approval.
+                let approve = plan.then(|| {
+                    action(SharedString::from(format!("approve-{}", m.id)), "Approve", rail.need, rail.onneed, cx).disabled(typed).on_click(cx.listener(move |this, _, window, cx| {
+                        let Some(slot) = this.slot() else { return };
+                        kit::go(slot.host.approve_plan(&agent), window, cx, |note, window, cx| {
+                            if !note.is_empty() {
+                                window.toast(Toast::said(note), cx);
+                            }
+                        });
+                    }))
+                });
                 need_card(if plan { "Plan to approve" } else { "Question for you" }, &rail)
                     .child(div().text_size(px(15.)).child(parts::markdown(SharedString::from(format!("wait-{}", m.id)), m.body.clone())))
-                    .when(plan, |el| {
-                        el.child(h_flex().child(action(SharedString::from(format!("approve-{}", m.id)), "Approve", rail.need, rail.onneed, cx).on_click(cx.listener(|this, _, window, cx| {
-                            if let Some(c) = &this.open_chat {
-                                let call = c.chat.send("Approved.", false);
-                                this.run_call(call, window, cx);
-                            }
-                        }))))
-                    })
+                    .child(Input::new(&input))
+                    .child(h_flex().gap(px(8.)).children(approve).child(send))
             }
             Ask::Input(words) => need_card("Waiting in the terminal", &rail).child(div().text_size(px(15.)).child(words.clone())).child(h_flex().child(
                 action(SharedString::from(format!("input-{id}")), "Open terminal", rail.need, rail.onneed, cx).on_click(cx.listener(|this, _, _, cx| {
