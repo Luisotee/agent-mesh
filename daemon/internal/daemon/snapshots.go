@@ -86,16 +86,6 @@ func (d *Daemon) lockFiles(ctx context.Context, agentID string) (unlock func(), 
 	}
 }
 
-// recordFiles takes one snapshot of an agent's worktree under ctx.
-func (d *Daemon) recordFiles(ctx context.Context, rec recorded, agentID string, kind snapshot.Kind) (snapshot.Snapshot, error) {
-	unlock, err := d.lockFiles(ctx, agentID)
-	if err != nil {
-		return snapshot.Snapshot{}, err
-	}
-	defer unlock()
-	return rec.store.Take(ctx, agentID, rec.src, kind, d.now())
-}
-
 // turnOver reports whether an agent in this state is between turns, so what its folder holds is no turn's work under way.
 func turnOver(s v1.AgentState) bool {
 	return atPrompt(s) || s == v1.AgentState_AGENT_STATE_EXITED || s == v1.AgentState_AGENT_STATE_RETIRED
