@@ -11076,6 +11076,184 @@ pub struct ListProjectsResponse {
     pub projects: ::prost::alloc::vec::Vec<Project>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListPlacesRequest {
+    /// What was typed. Empty lists repos, the last used first. `/…` or `~…` completes a path of the host. Anything else
+    /// matches names. (A URL or `owner/repo` matches nothing here: give it to CheckPlace.)
+    #[prost(string, tag = "1")]
+    pub query: ::prost::alloc::string::String,
+    #[prost(enumeration = "PlaceSource", tag = "2")]
+    pub source: i32,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListPlacesResponse {
+    /// At most 50.
+    #[prost(message, repeated, tag = "1")]
+    pub places: ::prost::alloc::vec::Vec<Place>,
+    /// Why a source has nothing to say, in a line for the user (`gh` is not signed in); empty when it answered.
+    #[prost(string, tag = "2")]
+    pub problem: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct Place {
+    #[prost(enumeration = "PlaceKind", tag = "1")]
+    pub kind: i32,
+    /// The folder on the host: where it is, or for REMOTE and NEW where it would be made (set by CheckPlace).
+    #[prost(string, tag = "2")]
+    pub path: ::prost::alloc::string::String,
+    /// `path` with the home as `~`, to show.
+    #[prost(string, tag = "3")]
+    pub shown_path: ::prost::alloc::string::String,
+    #[prost(string, tag = "4")]
+    pub name: ::prost::alloc::string::String,
+    /// For REMOTE, what to give CheckPlace and StartProject.
+    #[prost(string, tag = "5")]
+    pub url: ::prost::alloc::string::String,
+    /// Whose repo a REMOTE is: the account on GitHub, "host/account" elsewhere.
+    #[prost(string, tag = "6")]
+    pub owner: ::prost::alloc::string::String,
+    /// The repo is the user's: their account's, or one their `gh` login may push to. False is also "can't tell": show the
+    /// owner before a start then.
+    #[prost(bool, tag = "7")]
+    pub yours: bool,
+    #[prost(bool, tag = "8")]
+    pub private: bool,
+    /// The repo's size as GitHub gives it, in bytes; 0 when unknown.
+    #[prost(int64, tag = "9")]
+    pub size: i64,
+    /// The host lists it already (`ListProjects`).
+    #[prost(bool, tag = "10")]
+    pub project: bool,
+    /// When it was last worked in or written to.
+    #[prost(message, optional, tag = "11")]
+    pub last_used: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct CheckPlaceRequest {
+    /// Exactly one of `path`, `url` or a new project (`path` and `url` empty).
+    /// A folder of the host, absolute or from `~`.
+    #[prost(string, tag = "1")]
+    pub path: ::prost::alloc::string::String,
+    /// A git URL (https, http, ssh or `user@host:path`), or `owner/repo` of GitHub.
+    #[prost(string, tag = "2")]
+    pub url: ::prost::alloc::string::String,
+    /// The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`.
+    #[prost(string, tag = "3")]
+    pub name: ::prost::alloc::string::String,
+    /// The first message as typed so far: names a new project when `name` is empty.
+    #[prost(string, tag = "4")]
+    pub task: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct CheckPlaceResponse {
+    /// A folder inside a repo gives the repo, and a URL already cloned here gives that clone.
+    #[prost(message, optional, tag = "1")]
+    pub place: ::core::option::Option<Place>,
+    /// Why a lead can't start there, in a line for the user; empty when it can.
+    #[prost(string, tag = "2")]
+    pub problem: ::prost::alloc::string::String,
+    /// For a FOLDER: what its first commit would hold. The user must see it before StartProject.
+    #[prost(message, optional, tag = "3")]
+    pub first_commit: ::core::option::Option<FirstCommit>,
+}
+/// The first commit of a folder without git. A lead works in a worktree, which has only what is committed.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct FirstCommit {
+    /// The files, by name, at most 1000.
+    #[prost(message, repeated, tag = "1")]
+    pub files: ::prost::alloc::vec::Vec<FirstCommitFile>,
+    /// How many there are in all, and their size in bytes.
+    #[prost(int32, tag = "2")]
+    pub count: i32,
+    #[prost(int64, tag = "3")]
+    pub size: i64,
+    /// Files that stay out: those that look like secrets, are too large for GitHub, or belong to a repo inside the folder.
+    /// What `.gitignore` names is in neither list. At most 1000. They stay in the folder; the lead does not see them.
+    #[prost(message, repeated, tag = "4")]
+    pub left_out: ::prost::alloc::vec::Vec<FirstCommitFile>,
+    /// Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files (their names, sizes and times).
+    #[prost(string, tag = "5")]
+    pub seen: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct FirstCommitFile {
+    /// From the folder.
+    #[prost(string, tag = "1")]
+    pub path: ::prost::alloc::string::String,
+    #[prost(int64, tag = "2")]
+    pub size: i64,
+    /// For one that stays out: "secret", "large" or "repo".
+    #[prost(string, tag = "3")]
+    pub why: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct StartProjectRequest {
+    #[prost(message, optional, tag = "1")]
+    pub meta: ::core::option::Option<RequestMeta>,
+    /// The place, as in CheckPlaceRequest.
+    #[prost(string, tag = "2")]
+    pub path: ::prost::alloc::string::String,
+    #[prost(string, tag = "3")]
+    pub url: ::prost::alloc::string::String,
+    #[prost(string, tag = "4")]
+    pub name: ::prost::alloc::string::String,
+    /// For a FOLDER: FirstCommit.seen of the list the user saw. Refused when the folder's files changed since.
+    #[prost(string, tag = "5")]
+    pub first_commit_seen: ::prost::alloc::string::String,
+    /// The lead to start: a SpawnAgentRequest without `repo`, `group`, `host` and `meta`, in an open run of the caller's
+    /// making (StartRun; files of the message are sent to that run first).
+    #[prost(message, optional, tag = "6")]
+    pub lead: ::core::option::Option<SpawnAgentRequest>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct StartProjectResponse {
+    #[prost(message, optional, tag = "1")]
+    pub start: ::core::option::Option<ProjectStart>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ProjectStart {
+    #[prost(string, tag = "1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag = "2")]
+    pub place: ::core::option::Option<Place>,
+    #[prost(enumeration = "ProjectStartState", tag = "3")]
+    pub state: i32,
+    /// How far a clone is, 0 to 100, never going back; and git's own words for it ("Receiving objects, 12.3 MiB").
+    #[prost(int32, tag = "4")]
+    pub percent: i32,
+    #[prost(string, tag = "5")]
+    pub detail: ::prost::alloc::string::String,
+    #[prost(string, tag = "6")]
+    pub error: ::prost::alloc::string::String,
+    #[prost(string, tag = "7")]
+    pub run_id: ::prost::alloc::string::String,
+    /// Once DONE.
+    #[prost(string, tag = "8")]
+    pub agent_id: ::prost::alloc::string::String,
+    /// As it was given, until DONE.
+    #[prost(message, optional, tag = "9")]
+    pub lead: ::core::option::Option<SpawnAgentRequest>,
+    #[prost(message, optional, tag = "10")]
+    pub created_at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListProjectStartsRequest {
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListProjectStartsResponse {
+    #[prost(message, repeated, tag = "1")]
+    pub starts: ::prost::alloc::vec::Vec<ProjectStart>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct EndProjectStartRequest {
+    #[prost(message, optional, tag = "1")]
+    pub meta: ::core::option::Option<RequestMeta>,
+    #[prost(string, tag = "2")]
+    pub id: ::prost::alloc::string::String,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct EndProjectStartResponse {
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 #[prost(skip_debug)]
 pub struct AddHostRequest {
     #[prost(message, optional, tag = "1")]
@@ -11650,6 +11828,115 @@ impl PermissionKind {
         }
     }
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum PlaceSource {
+    Unspecified = 0,
+    /// This host's disk (the default).
+    Host = 1,
+    /// The repos the host's `gh` login can push to or belongs to; none without `gh`.
+    Github = 2,
+}
+impl PlaceSource {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "PLACE_SOURCE_UNSPECIFIED",
+            Self::Host => "PLACE_SOURCE_HOST",
+            Self::Github => "PLACE_SOURCE_GITHUB",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "PLACE_SOURCE_UNSPECIFIED" => Some(Self::Unspecified),
+            "PLACE_SOURCE_HOST" => Some(Self::Host),
+            "PLACE_SOURCE_GITHUB" => Some(Self::Github),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum PlaceKind {
+    Unspecified = 0,
+    /// A git repo on this host. A lead can start in it as it is.
+    Repo = 1,
+    /// A folder of this host without git, or a repo with no commit: a lead starts in it after a first commit.
+    Folder = 2,
+    /// A repo that is not on this host: cloned first.
+    Remote = 3,
+    /// A project that does not exist yet: an empty folder is made.
+    New = 4,
+}
+impl PlaceKind {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "PLACE_KIND_UNSPECIFIED",
+            Self::Repo => "PLACE_KIND_REPO",
+            Self::Folder => "PLACE_KIND_FOLDER",
+            Self::Remote => "PLACE_KIND_REMOTE",
+            Self::New => "PLACE_KIND_NEW",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "PLACE_KIND_UNSPECIFIED" => Some(Self::Unspecified),
+            "PLACE_KIND_REPO" => Some(Self::Repo),
+            "PLACE_KIND_FOLDER" => Some(Self::Folder),
+            "PLACE_KIND_REMOTE" => Some(Self::Remote),
+            "PLACE_KIND_NEW" => Some(Self::New),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum ProjectStartState {
+    Unspecified = 0,
+    /// Cloning, or making the folder ready.
+    Preparing = 1,
+    /// The folder is there; the lead is being started.
+    Starting = 2,
+    Done = 3,
+    /// `error` says why. `lead` still holds the message, and `place` is a REPO once the folder is ready: start there with
+    /// SpawnAgent, or try again with StartProject.
+    Failed = 4,
+}
+impl ProjectStartState {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "PROJECT_START_STATE_UNSPECIFIED",
+            Self::Preparing => "PROJECT_START_STATE_PREPARING",
+            Self::Starting => "PROJECT_START_STATE_STARTING",
+            Self::Done => "PROJECT_START_STATE_DONE",
+            Self::Failed => "PROJECT_START_STATE_FAILED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "PROJECT_START_STATE_UNSPECIFIED" => Some(Self::Unspecified),
+            "PROJECT_START_STATE_PREPARING" => Some(Self::Preparing),
+            "PROJECT_START_STATE_STARTING" => Some(Self::Starting),
+            "PROJECT_START_STATE_DONE" => Some(Self::Done),
+            "PROJECT_START_STATE_FAILED" => Some(Self::Failed),
+            _ => None,
+        }
+    }
+}
 /// How an agent would move to a CLI.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
 #[repr(i32)]
@@ -11987,6 +12274,34 @@ impl crate::rpc::Mesh {
     /// pull requests (read from GitHub) too.
     pub fn list_projects(&self, request: ListProjectsRequest) -> crate::rpc::Call<ListProjectsResponse> {
         self.unary("ListProjects", &request)
+    }
+    /// Where a new lead could work, for one search box: the repos and folders of this host, or the user's repos on GitHub.
+    /// The apps ask for each source by itself, so a slow one holds back nothing. It shows the host's folders by name:
+    /// devices with full rights alone.
+    pub fn list_places(&self, request: ListPlacesRequest) -> crate::rpc::Call<ListPlacesResponse> {
+        self.unary("ListPlaces", &request)
+    }
+    /// What starting in a place would do, before anything is done: where a clone or a new project goes, whose repo it is,
+    /// whether this host can read it, and the files a folder without git would have in its first commit. Changes nothing.
+    pub fn check_place(&self, request: CheckPlaceRequest) -> crate::rpc::Call<CheckPlaceResponse> {
+        self.unary("CheckPlace", &request)
+    }
+    /// Make a place a project of this host (clone it, create it, or give a folder its first commit) and start a lead in it.
+    /// The daemon owns the work from here: it goes on when the app closes, and a failed one keeps the lead's message until
+    /// EndProjectStart. Poll ListProjectStarts to follow it. For a repo the host has, SpawnAgent alone does.
+    pub fn start_project(&self, mut request: StartProjectRequest) -> crate::rpc::Call<StartProjectResponse> {
+        request.meta.get_or_insert_with(crate::rpc::meta);
+        self.unary("StartProject", &request)
+    }
+    /// The project starts at work or failed, and those done in the last day, newest first.
+    pub fn list_project_starts(&self, request: ListProjectStartsRequest) -> crate::rpc::Call<ListProjectStartsResponse> {
+        self.unary("ListProjectStarts", &request)
+    }
+    /// Cancel a project start at work, or forget one that failed. A half-made clone is removed, a finished one stays, and
+    /// the run is stopped when no agent is in it.
+    pub fn end_project_start(&self, mut request: EndProjectStartRequest) -> crate::rpc::Call<EndProjectStartResponse> {
+        request.meta.get_or_insert_with(crate::rpc::meta);
+        self.unary("EndProjectStart", &request)
     }
     /// What a root (or any agent) needs to rebuild its picture of the run: the root card, notes, status, unread mail
     /// headers and the last reset. Marks nothing read.

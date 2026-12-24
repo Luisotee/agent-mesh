@@ -80,7 +80,7 @@ func (d *Daemon) closeIdleRunsPass(ctx context.Context) {
 }
 
 // runPending says whether something in an open run could still run or fire (busy: a process, a held task, a queued
-// prompt, an open or queued ask, an enabled schedule aimed at it), and whether something waits on the user (a plan or
+// prompt, an open or queued ask, a project start not done, an enabled schedule aimed at it), and whether something waits on the user (a plan or
 // question no answer followed). A read that fails counts as busy: nothing is closed on a guess.
 func (d *Daemon) runPending(r store.Reader, run *v1.Run) (busy, waiting bool) {
 	agents, err := r.ListAgents(run.Id)
@@ -131,6 +131,15 @@ func (d *Daemon) runPending(r store.Reader, run *v1.Run) (busy, waiting bool) {
 	for _, a := range asks {
 		if a.Status == v1.AskStatus_ASK_STATUS_OPEN || a.Status == v1.AskStatus_ASK_STATUS_QUEUED {
 			return true, false
+		}
+	}
+	starts, err := r.ListProjectStarts()
+	if err != nil {
+		return true, false
+	}
+	for _, s := range starts {
+		if s.RunId == run.Id && s.State != v1.ProjectStartState_PROJECT_START_STATE_DONE && !startIsOld(s, d.now()) {
+			return true, false // a clone on its way, or a failed start whose message waits to be tried again
 		}
 	}
 	scheds, err := r.ListSchedules()
