@@ -27,3 +27,15 @@
   --secondary-foreground: #14171f;
   --ring: #14171f;
 }
+
+/* The headline waits for its typing to start (story.tsx), and shows itself if the script never comes. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  [data-typed] {
+    animation: appear 0s 3s both;
+  }
+}
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+}
