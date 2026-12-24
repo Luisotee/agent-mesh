@@ -134,8 +134,9 @@ function Reload({ host }: { host: HostRuntime }) {
 }
 
 function Push({ host }: { host: HostRuntime }) {
+  const own = useApp().api.browserSignIn ? host.info.id : ''
   const key = useHostState(host, (s) => s.daemon?.vapidPublicKey ?? '')
-  useEffect(() => void syncPush(host.client, key), [host, key])
+  useEffect(() => void syncPush(host.client, key, own), [host, key, own])
   return null
 }
 

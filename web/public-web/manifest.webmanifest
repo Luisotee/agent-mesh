@@ -2,6 +2,7 @@
   "name": "agent-mesh",
   "short_name": "agent-mesh",
   "description": "Your agents, their runs and their terminals, from this browser.",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

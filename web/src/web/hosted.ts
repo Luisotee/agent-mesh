@@ -2,6 +2,7 @@ import type { DesktopApi, HostInfo } from '../../shared/api'
 import { createWebApi } from './api'
 import { codeOf } from './sign-in-link'
 import { deviceName } from './pairing'
+import { forgetPush } from './push'
 import { meshWasm } from './wasm'
 
 /**
@@ -47,7 +48,7 @@ const info = (h: RelayHost): HostInfo => ({ id: h.hostId, name: h.hostName || h.
 const defaultRelay = (import.meta.env.VITE_DEFAULT_RELAY as string | undefined) || location.origin
 
 export function createHostedApi(): DesktopApi {
-  const base = createWebApi()
+  const base = createWebApi(undefined, () => loadHosts()[0]?.hostId)
   const find = (id: string) => loadHosts().find((h) => h.hostId === id)
 
   async function redeem(link: string, name: string): Promise<HostInfo> {
@@ -106,6 +107,7 @@ export function createHostedApi(): DesktopApi {
           })
         })
         saveHosts(loadHosts().filter((x) => x.hostId !== id))
+        await forgetPush(id).catch(() => {})
         w.forget(JSON.stringify(h))
       },
     },

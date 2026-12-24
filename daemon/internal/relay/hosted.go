@@ -6,7 +6,7 @@ package relay
 // and this pair is not used.
 const (
 	// HostedWebURL is where the hosted web client is served.
-	HostedWebURL = "https://agent-mesh.luisotee.com"
+	HostedWebURL = "https://agent-mesh.luisotee.com/app"
 	// HostedRelayURL is the hosted relay's HTTP/WebSocket address (daemons) and HostedRelayTCP its raw TCP address
 	// (native apps). The relay is reached directly, not through the web client's proxy, so the two differ.
 	HostedRelayURL = "https://relay.agent-mesh.luisotee.com"

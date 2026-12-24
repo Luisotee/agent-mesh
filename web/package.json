@@ -9,7 +9,7 @@
     "typecheck:all": "tsc --noEmit",
     "test": "vitest run",
     "build:web": "vite build && node scripts/web-index.mjs",
-    "build:hosted": "vite build -c vite.hosted.config.ts && node scripts/web-index.mjs dist-hosted hosted.html"
+    "build:hosted": "vite build -c vite.hosted.config.ts && node scripts/web-index.mjs dist-hosted hosted.html /app/"
   },
   "devDependencies": {
     "@base-ui/react": "^1.9.0",

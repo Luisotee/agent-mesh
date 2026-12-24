@@ -9,24 +9,27 @@ import { pushActive } from './push'
  * `DesktopApi` for the page that meshd serves: it talks to meshd straight, same-origin, with its device token. Everything the
  * app asks of the browser is here.
  */
-export function createWebApi(host: WebHost = sameOriginHost()): DesktopApi {
+export function createWebApi(host: WebHost = sameOriginHost(), relayed?: () => string | undefined): DesktopApi {
   const clicks = new Set<(c: NoticeClick) => void>()
   // A click on a pushed notification (public-web/sw.js): it reaches an open page as a message, and starts a closed one at
-  // /?agent=…&tab=…, read once and taken out of the address. One that arrives before the app listens waits for it.
+  // ?agent=…&tab=…&daemon=…, read once and taken out of the address. One that arrives before the app listens waits for it.
   let waiting: NoticeClick | undefined
-  const clicked = (agentId: unknown, tab: unknown) => {
+  // The hosted page (`relayed`: its first host, for a push that names none) has many hosts, and the push names which.
+  const clicked = (agentId: unknown, tab: unknown, daemon: unknown) => {
     if (typeof agentId !== 'string' || !agentId) return
-    const c: NoticeClick = { hostId: host.id, agentId, tab: tab === 'terminal' ? 'terminal' : 'chat' }
+    const hostId = relayed ? (typeof daemon === 'string' && daemon ? daemon : relayed()) : host.id
+    if (!hostId) return
+    const c: NoticeClick = { hostId, agentId, tab: tab === 'terminal' ? 'terminal' : 'chat' }
     if (clicks.size === 0) waiting = c
     else clicks.forEach((cb) => cb(c))
   }
   const params = new URLSearchParams(location.search)
   if (params.has('agent')) {
-    clicked(params.get('agent'), params.get('tab'))
+    clicked(params.get('agent'), params.get('tab'), params.get('daemon'))
     history.replaceState(null, '', location.pathname + location.hash)
   }
   navigator.serviceWorker?.addEventListener('message', (e: MessageEvent) => {
-    if (e.data?.type === 'notice-click') clicked(e.data.agent, e.data.tab)
+    if (e.data?.type === 'notice-click') clicked(e.data.agent, e.data.tab, e.data.daemon)
   })
   const info = (): HostInfo => ({ id: host.id, name: host.name(), kind: 'tcp', target: new URL(host.origin).host })
   const wsOrigin = host.origin.replace(/^http/, 'ws')
@@ -117,7 +120,7 @@ export function createWebApi(host: WebHost = sameOriginHost()): DesktopApi {
         // Only when the user allowed it (Settings asks); a browser blocks the ask unless a click made it.
         if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
         // Subscribed to web push: the host pushes this notice too, and the service worker shows it.
-        if (pushActive()) return
+        if (pushActive(relayed ? n.hostId : '')) return
         const note = new Notification(n.title, { body: n.body, tag: n.tag, silent: !n.sound })
         note.onclick = () => {
           window.focus()

@@ -8,9 +8,53 @@ import { registerPush, testPush, unregisterPush, type MeshClient } from '@/actio
  * (the payload is encrypted for this browser's keys).
  */
 
-/** Whether this browser holds a push subscription now: the host pushes its notices, so the page raises none itself (that would be two). */
-let subscribed = false
-export const pushActive = (): boolean => subscribed
+/**
+ * A browser holds one push subscription per service worker registration, made with one host's key. So on the hosted page each
+ * host has a registration of its own (`own`: its id), under a scope nothing is served at; the page meshd serves has one host
+ * and uses the page's registration.
+ */
+const scopeOf = (own: string): string => `/app/push/${encodeURIComponent(own)}/`
+
+/** The hosts (by `own`, '' for the served page's) that push here now: the host pushes its notices, so the page raises none itself (that would be two). */
+const subscribed = new Set<string>()
+export const pushActive = (own = ''): boolean => subscribed.has(own)
+const mark = (own: string, on: boolean) => void (on ? subscribed.add(own) : subscribed.delete(own))
+
+const atScope = async (url: string | undefined, scope: string) => {
+  // `getRegistration` answers with whichever registration covers the address, so its scope is checked.
+  const reg = await navigator.serviceWorker.getRegistration(url)
+  return reg && new URL(reg.scope).pathname === scope ? reg : undefined
+}
+
+/** The host's subscription in this browser, made with `vapidKey` or not, and the registration that holds it. */
+async function held(vapidKey: string, own: string): Promise<{ reg?: ServiceWorkerRegistration; sub?: PushSubscription }> {
+  if (!own) {
+    const reg = await navigator.serviceWorker.getRegistration()
+    return { reg, sub: (await reg?.pushManager.getSubscription()) ?? undefined }
+  }
+  const reg = await atScope(scopeOf(own), scopeOf(own))
+  const sub = (await reg?.pushManager.getSubscription()) ?? undefined
+  if (sub) return { reg, sub }
+  // One made before each host had a registration: the page's, and it is this host's if it was made with its key.
+  const old = await atScope(undefined, '/')
+  const was = (await old?.pushManager.getSubscription()) ?? undefined
+  return was && madeWith(was, vapidKey) ? { reg: old, sub: was } : { reg }
+}
+
+/** The registration to subscribe on, made and running. */
+async function registration(own: string): Promise<ServiceWorkerRegistration> {
+  if (!own) return navigator.serviceWorker.ready
+  const reg = await navigator.serviceWorker.register('/sw.js', { scope: scopeOf(own) })
+  const worker = reg.active ? undefined : (reg.installing ?? reg.waiting)
+  if (worker) await new Promise<void>((done) => worker.addEventListener('statechange', () => (worker.state === 'activated' || worker.state === 'redundant') && done()))
+  return reg
+}
+
+/** Drops a host's registration, and with it its subscription: it was signed out of. */
+export async function forgetPush(own: string): Promise<void> {
+  subscribed.delete(own)
+  if ('serviceWorker' in navigator) await (await atScope(scopeOf(own), scopeOf(own)))?.unregister()
+}
 
 export type PushState = 'unsupported' | 'blocked' | 'off' | 'on'
 
@@ -33,16 +77,15 @@ export const pushSupported = (): boolean => 'serviceWorker' in navigator && 'Pus
 const madeWith = (sub: PushSubscription, vapidKey: string): boolean => !!vapidKey && b64url(sub.options.applicationServerKey) === vapidKey
 
 /** Where this browser stands: 'on' only for a subscription made with the host's key `vapidKey`, the permission given. */
-export async function pushState(vapidKey: string): Promise<PushState> {
+export async function pushState(vapidKey: string, own = ''): Promise<PushState> {
   let state: PushState = 'off'
   if (!pushSupported()) state = 'unsupported'
   else if (Notification.permission === 'denied') state = 'blocked'
   else if (Notification.permission === 'granted') {
-    const reg = await navigator.serviceWorker.getRegistration()
-    const sub = await reg?.pushManager.getSubscription()
+    const { sub } = await held(vapidKey, own)
     if (sub && madeWith(sub, vapidKey)) state = 'on'
   }
-  subscribed = state === 'on'
+  mark(own, state === 'on')
   return state
 }
 
@@ -52,21 +95,20 @@ export async function pushState(vapidKey: string): Promise<PushState> {
  * made with another key than the host's now is made again with it. The page raises no notice of its own only once the
  * host holds the subscription: when the host can't be told, the page stays the one that notifies.
  */
-export async function syncPush(client: MeshClient, vapidKey: string): Promise<void> {
-  subscribed = false
+export async function syncPush(client: MeshClient, vapidKey: string, own = ''): Promise<void> {
+  mark(own, false)
   try {
     if (!pushSupported() || Notification.permission !== 'granted' || !vapidKey) return
-    const reg = await navigator.serviceWorker.getRegistration()
-    let sub = await reg?.pushManager.getSubscription()
+    let { reg, sub } = await held(vapidKey, own)
     if (!reg || !sub) return
     if (!madeWith(sub, vapidKey)) {
       await sub.unsubscribe()
       sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromB64url(vapidKey) })
     }
     await registerPush(client, { endpoint: sub.endpoint, p256dh: b64url(sub.getKey('p256dh')), auth: b64url(sub.getKey('auth')) })
-    subscribed = true
+    mark(own, true)
   } catch {
-    subscribed = false
+    mark(own, false)
   }
 }
 
@@ -74,10 +116,10 @@ export async function syncPush(client: MeshClient, vapidKey: string): Promise<vo
  * Turns web push on: asks for the permission (this must run in a click), subscribes with the host's key and registers the
  * subscription. A subscription made with another key (the host's key was replaced) is dropped and made again.
  */
-export async function enablePush(client: MeshClient, vapidKey: string): Promise<void> {
+export async function enablePush(client: MeshClient, vapidKey: string, own = ''): Promise<void> {
   if (!vapidKey) throw new Error("This host has no push key, so it can't push to a browser (its log says why).")
   if ((await Notification.requestPermission()) !== 'granted') throw new Error('The browser did not allow notifications. Allow them for this site in its settings.')
-  const reg = await navigator.serviceWorker.ready
+  const reg = await registration(own)
   let sub = await reg.pushManager.getSubscription()
   const current = sub?.options.applicationServerKey
   if (sub && current && b64url(current) !== vapidKey) {
@@ -89,11 +131,11 @@ export async function enablePush(client: MeshClient, vapidKey: string): Promise<
 }
 
 /** Turns it off: the host forgets this browser, and the browser drops its subscription. */
-export async function disablePush(client: MeshClient): Promise<void> {
-  const reg = await navigator.serviceWorker.getRegistration()
-  const sub = await reg?.pushManager.getSubscription()
+export async function disablePush(client: MeshClient, vapidKey = '', own = ''): Promise<void> {
+  const { sub } = await held(vapidKey, own)
   await unregisterPush(client)
   await sub?.unsubscribe()
+  subscribed.delete(own)
 }
 
 /** A test notification through the whole road (host, push service, this browser). */

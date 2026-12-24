@@ -4,6 +4,8 @@
 // origin's registry paths) goes through it. scripts/web-index.mjs puts the build's hash in the cache's name below, which
 // makes a new build a new cache and drops the old one.
 const CACHE = 'agent-mesh-assets-__BUILD__'
+// Where the client is: `/` on the page meshd serves, `/app/` on the hosted one, whose `/` is another page.
+const BASE = '__BASE__'
 
 self.addEventListener('install', () => self.skipWaiting())
 
@@ -35,7 +37,7 @@ self.addEventListener('fetch', (event) => {
         return res
       })(),
     )
-  } else if (req.mode === 'navigate') {
+  } else if (req.mode === 'navigate' && url.pathname.startsWith(BASE)) {
     event.respondWith(fetch(req).catch(() => new Response(OFFLINE, { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } })))
   }
 })
@@ -56,7 +58,7 @@ self.addEventListener('push', (event) => {
       body: n.body || '',
       tag: n.agent || n.kind || 'agent-mesh',
       icon: '/icon-192.png',
-      data: { agent: n.agent || '', tab: n.tab || '' },
+      data: { agent: n.agent || '', tab: n.tab || '', daemon: n.daemon || '' },
     }),
   )
 })
@@ -73,23 +75,25 @@ self.addEventListener('pushsubscriptionchange', (event) => {
   )
 })
 
-// A click opens the agent the notice is about: the open page is told, and none open starts one at /?agent=…&tab=…
+// A click opens the agent the notice is about: the open page is told, and none open starts one at ?agent=…&tab=…&daemon=…
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const { agent, tab } = event.notification.data || {}
+  const { agent, tab, daemon } = event.notification.data || {}
   event.waitUntil(
     (async () => {
-      const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      const pages = windows.filter((c) => new URL(c.url).pathname.startsWith(BASE))
       const page = pages.find((c) => c.visibilityState === 'visible') || pages[0]
       if (page) {
         await page.focus()
-        page.postMessage({ type: 'notice-click', agent, tab })
+        page.postMessage({ type: 'notice-click', agent, tab, daemon })
         return
       }
       const q = new URLSearchParams()
       if (agent) q.set('agent', agent)
       if (tab) q.set('tab', tab)
-      await self.clients.openWindow(q.toString() ? '/?' + q : '/')
+      if (daemon) q.set('daemon', daemon)
+      await self.clients.openWindow(q.toString() ? BASE + '?' + q : BASE)
     })(),
   )
 })
