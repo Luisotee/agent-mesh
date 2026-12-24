@@ -976,7 +976,7 @@ func DefaultLeaves() []Leaf {
 		Leaf{Key: "delivery.socket", Label: "Use the inbox socket for doorbells", Group: GroupDelivery, Advanced: true, Type: Bool, Default: true,
 			Summary: "write a Claude agent's doorbell into its inbox socket (never into its input box) where it takes cross-session messages; false types every doorbell"},
 		Leaf{Key: "delivery.busy_notice", Label: "Tell a busy agent an answer is waiting", Group: GroupDelivery, Advanced: true, Type: Bool, Default: true,
-			Summary: "one line (sender and type only, never the body) into a working agent's next tool result when an answer, task, question, plan or failed waits in its inbox, so it need not finish its turn to learn of it; the line marks nothing delivered and the idle doorbell still rings unread mail; false waits for idle as before"},
+			Summary: "one line (sender and type only, never the body) into a working agent's next tool result when an answer, task, question, plan or failed waits in its inbox, or when one of the daemon's notices (an overlap note, a checkpoint, a nudge) reaches it through this channel instead of being typed in, so it need not finish its turn to learn of it; the line marks nothing delivered and the idle doorbell still rings unread mail; false waits for idle as before"},
 		Leaf{Key: "delivery.confirm_after", Label: "Ring again after", Group: GroupDelivery, Advanced: true, Type: Seconds, Default: 10.0,
 			Summary: "seconds a doorbell may go unconfirmed (no sign of life from the agent, its messages unread, its ref not above the input box) before it is rung again"},
 		Leaf{Key: "delivery.ring_tries", Label: "Doorbell tries", Group: GroupDelivery, Advanced: true, Type: Int, Default: 4.0,
