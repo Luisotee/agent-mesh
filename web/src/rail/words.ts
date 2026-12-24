@@ -133,3 +133,15 @@ export function toolsLine(calls: ToolCall[]): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 export const toolLine = (c: ToolCall): string => toolsLine([c])
+
+const VERB: Partial<Record<Deed, string>> = { run: 'Ran', read: 'Read', edit: 'Edited', search: 'Searched', web: 'Looked up', ask: 'Asked' }
+/** One use of a tool with what it was used on: "Ran go test ./...", "Edited lists.ts". */
+export function deedLine(tool: string, input: string): string {
+  const deed = deedOf(tool)
+  const once = DONE[deed][0].replace(/^./, (c) => c.toUpperCase())
+  const what = input.split('\n').map((l) => l.trim()).find(Boolean)?.slice(0, 160) ?? ''
+  const verb = VERB[deed]
+  if (!verb || !what || /^[{[]/.test(what)) return once
+  // A path is known by its end.
+  return `${verb} ${deed === 'read' || deed === 'edit' ? what.split(/[/\\]/).pop() : what}`
+}

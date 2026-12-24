@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { sendPromptAnyway, withdrawPrompt } from '@/actions'
 import { splitImages } from '@/attachments'
 import { RewindDialog } from '@/components/rewind-dialog'
-import { ActionMenu, type MenuEntry } from '@/components/ui/menu'
+import { ActionMenu } from '@/components/ui/menu'
 import { Skeleton, SkeletonLines } from '@/components/ui/skeleton'
 import { useApp } from '@/context'
 import { heldForLead, isLead } from '@/derive'
@@ -16,7 +16,7 @@ import { dropPrompt } from '@/store'
 import { ask } from '../ask'
 import { leadAgents, type Lead, type Lists, type Project } from '../lists'
 import { leadIcon, projectIcon, roleIcon, statusOf } from '../look'
-import { useAgentMenu, useLeadMenu } from '../menus'
+import { chatMenu } from '../entries'
 import { Action, IconButton, ModelLine } from '../parts/bits'
 import { Crown, Disc, Tile } from '../parts/disc'
 import { go, href, projectRoute } from '../router'
@@ -24,6 +24,7 @@ import type { HostLists } from '../use'
 import { doing, leadTitle, noteLine, roleName } from '../words'
 import { AskedCard, NeedCard, PromptCard } from './cards'
 import { Composer } from './composer'
+import { Find, finding } from './find'
 import { Bubble, ItemView, group } from './items'
 import { say, useChat, type Chat } from './state'
 
@@ -32,20 +33,14 @@ export interface Open { at: HostLists; project?: Project; lead?: Lead; agent: Ag
 const agentName = (o: Open) => (isLead(o.agent) && o.lead ? leadTitle(o.lead, o.at.lists) : (o.at.lists.views[o.agent.id]?.name ?? o.agent.name))
 const iconOf = (o: Open) => (isLead(o.agent) && o.lead ? leadIcon(o.lead, o.project) : roleIcon(o.agent))
 
-function useMenu(o: Open): MenuEntry[] {
-  const lead = useLeadMenu(o.at, o.lead ?? NO_LEAD(o))
-  const agent = useAgentMenu(o.at, o.agent)
-  return o.lead && isLead(o.agent) ? lead : agent
-}
-const NO_LEAD = (o: Open): Lead => ({ hostId: o.at.host.info.id, run: o.at.host.store.getState().runs[o.agent.runId]!, agent: o.agent, helpers: [], workers: [], finished: [], needs: 0, unread: false, last: 0, created: 0, earlier: false })
 
 /** The chat's top on a wide window: whose chat it is, of which project, and what it runs on. */
 export function ChatHead({ open: o, projects, terminal, onTerminal, extra }: { open: Open; projects: Project[]; terminal: boolean; onTerminal: () => void; extra?: React.ReactNode }) {
   const a = o.agent
   const lead = isLead(a)
-  const menu = useMenu(o)
+  const menu = chatMenu(useApp(), o.at, a, o.lead, true)
   return (
-    <header className="flex items-center gap-4 border-b px-7 py-4 max-lg:px-5">
+    <header className="@container flex items-center gap-4 border-b px-7 py-4 max-lg:px-5">
       <Disc icon={iconOf(o)} size={62} lead={lead} status={statusOf(a, o.at.lists.views[a.id], lead)} />
       <div className="min-w-0 flex-1">
         {o.project && <a href={href(projectRoute(o.project))} className="flex w-fit max-w-full items-center gap-2 rounded text-sm font-bold text-tone"><Tile icon={projectIcon(o.project, projects)} size={20} /><span className="truncate">{o.project.name}</span></a>}
@@ -67,7 +62,7 @@ export function ChatHead({ open: o, projects, terminal, onTerminal, extra }: { o
 export function PhoneHead({ open: o, onBack, terminal, onTerminal, extra }: { open: Open; onBack: () => void; terminal: boolean; onTerminal: () => void; extra?: React.ReactNode }) {
   const a = o.agent
   const lead = isLead(a)
-  const menu = useMenu(o)
+  const menu = chatMenu(useApp(), o.at, a, o.lead, false)
   const team = o.lead ? leadAgents(o.lead) : []
   if (!team.some((x) => x.id === a.id)) team.push(a)
   const views = o.at.lists.views
@@ -131,11 +126,13 @@ export function ChatBody({ open: o, active }: { open: Open; active: boolean }) {
     if (box && card && card.getBoundingClientRect().top < box.getBoundingClientRect().top + 12) box.scrollTop += card.getBoundingClientRect().top - box.getBoundingClientRect().top - 12
   }, [asks, c.scroller, c.loaded])
   const who = { name: o.lead?.run.setup && lead ? 'Operator' : roleName(a), mark: <Disc icon={iconOf(o)} size={38} lead={isLead(a)} className="-ml-1.5 self-start" /> }
+  const searched = finding((s) => s.agent === a.id)
   const canRewind = !c.readOnly && a.adoptedPid === 0
   return (
     <section aria-label="Chat" className="relative flex min-h-0 flex-1 flex-col" hidden={!active} {...c.drop}>
       {c.dragging && <div role="status" className="pointer-events-none absolute inset-3 z-10 grid place-items-center rounded-2xl border-2 border-dashed border-tone bg-background/85 text-lg font-bold">Drop files to attach</div>}
       <div className="relative flex min-h-0 flex-1 flex-col">
+        {searched && active && <Find items={c.items} scroller={c.scroller} more={c.loaded && !c.transcript.atStart} onMore={() => void c.loadEarlier()} reveal={c.reveal} />}
         <div ref={c.scroller} data-testid="chat" onScroll={(e) => c.onScroll(e.currentTarget)} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <div className="mx-auto flex min-h-full max-w-[836px] flex-col justify-end gap-5 px-4 py-5 md:justify-start md:px-7">
             {!c.transcript.supported && <NoRecord onOpen={toTerminal} />}
@@ -148,7 +145,7 @@ export function ChatBody({ open: o, active }: { open: Open; active: boolean }) {
             {rows.length > 0 && (
               <ol aria-label="Conversation" className="flex flex-col gap-5">
                 {rows.map((i) => (
-                  <li key={i.id}>
+                  <li key={i.id} data-row={i.kind === 'quiet' ? i.items.map((x) => x.id).join(' ') : i.id} className="rounded-xl data-found:outline-2 data-found:outline-offset-6 data-found:outline-tone">
                     <ItemView item={i} host={host} agentId={a.id} lists={lists} who={who} running={c.working && i.kind === 'quiet' && i.items.some((x) => x === c.lastTools)} waiting={i.kind === 'asked' && i.call.toolUseId !== '' && c.prompts.some((p) => p.toolUseId === i.call.toolUseId)} onRewind={canRewind ? () => app.openRewind({ hostId: host.info.id, agentId: a.id }) : undefined} />
                   </li>
                 ))}
@@ -266,7 +263,7 @@ export function NextWaiting({ all, open }: { all: HostLists[]; open?: string }) 
   if (!next) return null
   return (
     <a href={href({ at: 'agent', host: next.host, agent: next.agent })} title="Go to what waits for you next" className="flex h-[38px] shrink-0 items-center gap-1.5 rounded-full bg-state-needs px-3.5 max-md:px-2.5 text-sm font-bold text-onneed transition-[filter,scale] duration-150 hover:brightness-105 active:scale-[0.97] coarse:h-10">
-      <span className="max-md:sr-only">Next waiting</span>{next.count}<ArrowRight aria-hidden className="size-4 md:hidden" strokeWidth={2.6} />
+      <span className="max-md:sr-only @max-2xl:sr-only">Next waiting</span>{next.count}<ArrowRight aria-hidden className="size-4 md:hidden @max-2xl:block" strokeWidth={2.6} />
     </a>
   )
 }

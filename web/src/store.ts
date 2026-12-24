@@ -1,5 +1,7 @@
 import { createStore, type StoreApi } from 'zustand/vanilla'
-import type { Account, Agent, Cursor, Device, Event, Message, Profile, QueuedPrompt, Run, RunDecision, Setting, UserNotice } from './gen/agentmesh/v1/types_pb'
+import type { Account, Agent, Cursor, Device, Event, Message, Profile, QueuedPrompt, Run, RunDecision, Setting, SettingChanged, UserNotice } from './gen/agentmesh/v1/types_pb'
+import type { Timestamp } from '@bufbuild/protobuf/wkt'
+import { ActorClass } from './gen/agentmesh/v1/actor_pb'
 import { AgentState, RunStatus } from './gen/agentmesh/v1/types_pb'
 import { equals } from '@bufbuild/protobuf'
 import { AgentWaitSchema, type AgentWait, type AgentWaitRow, type HelloResponse, type Waiting as WaitingRow } from './gen/agentmesh/v1/mesh_pb'
@@ -70,6 +72,8 @@ export interface HostState {
   activity: ActivityItem[]
   /** The newest notice the user has read, on any of their devices; none from a host that doesn't keep it. */
   activityRead?: bigint
+  /** The settings the user or the Operator changed, oldest first, at most `MAX_CHANGES`. */
+  changes: SettingChange[]
   cursor?: Cursor
   log: LogLine[]
 }
@@ -83,6 +87,39 @@ export interface ActivityItem {
 }
 
 export const MAX_ACTIVITY = 200
+
+export interface SettingChange {
+  seq: bigint
+  at: number
+  set: SettingChanged
+}
+const MAX_CHANGES = 100
+
+const msOf = (t?: Timestamp) => (t ? Number(t.seconds) * 1000 + Math.floor(t.nanos / 1e6) : 0)
+
+/** A change of the user's own or of the Operator's: what other agents and the daemon set is their business. */
+function changeOf(s: HostState, e: Event, setups?: Set<string>): SettingChange | undefined {
+  if (e.payload.case !== 'settingChanged') return undefined
+  const { class: by, runId = '' } = e.actor ?? {}
+  const theirs = by === ActorClass.DEVICE || (by === ActorClass.ROOT && (setups?.has(runId) || !!s.runs[runId]?.setup))
+  return theirs ? { seq: e.seq, at: msOf(e.time), set: e.payload.value } : undefined
+}
+
+/** Puts what the host's log held among what was heard since: the notices, and the changes of settings. `setups`: the Operator's runs. */
+export function withHistory(s: HostState, events: Event[], setups: Set<string>): Partial<HostState> {
+  const merged = <T extends { seq: bigint }>(old: T[], now: T[], most: number) => [...new Map([...old, ...now].map((x) => [x.seq, x])).values()].sort((a, b) => (a.seq < b.seq ? -1 : 1)).slice(-most)
+  const told: ActivityItem[] = []
+  const changes: SettingChange[] = []
+  for (const e of events) {
+    const change = changeOf(s, e, setups)
+    if (change) changes.push(change)
+    if (e.payload.case === 'userNotice') told.push({ seq: e.seq, at: msOf(e.time), notice: e.payload.value })
+  }
+  const activity = merged(told, s.activity, Infinity)
+  // Of the notices with one tag only the last stands.
+  const last = new Map(activity.filter((i) => i.notice.tag).map((i) => [i.notice.tag, i.seq]))
+  return { activity: activity.filter((i) => !i.notice.tag || last.get(i.notice.tag) === i.seq).slice(-MAX_ACTIVITY), changes: merged(changes, s.changes, MAX_CHANGES) }
+}
 
 /** `loading` until the run's stored messages arrived once; `failed` when the last try did (a retry follows). */
 export type MessageLoad = 'loading' | 'loaded' | 'failed'
@@ -125,7 +162,7 @@ export function dropAgents(s: HostState, gone: Set<string>): HostState {
 }
 
 export function emptyHost(): HostState {
-  return { conn: { kind: 'connecting' }, synced: false, runs: {}, agents: {}, messages: {}, messageLoad: {}, settings: {}, profiles: [], accounts: [], waiting: [], waitingAll: [], agentWaits: {}, pullRequests: {}, githubProblem: '', permissions: [], decisions: {}, runEpoch: {}, modeEpoch: 0, devices: [], pairedVia: {}, prompts: {}, promptsDone: {}, promptTouch: {}, snapshots: 0, clockSkewMs: 0, activity: [], log: [] }
+  return { conn: { kind: 'connecting' }, synced: false, runs: {}, agents: {}, messages: {}, messageLoad: {}, settings: {}, profiles: [], accounts: [], waiting: [], waitingAll: [], agentWaits: {}, pullRequests: {}, githubProblem: '', permissions: [], decisions: {}, runEpoch: {}, modeEpoch: 0, devices: [], pairedVia: {}, prompts: {}, promptsDone: {}, promptTouch: {}, snapshots: 0, clockSkewMs: 0, activity: [], changes: [], log: [] }
 }
 
 const MAX_LOG = 200
@@ -180,7 +217,7 @@ function applyEvent(s: HostState, e: Event): HostState {
       return m ? { ...next, messages: { ...s.messages, [m.id]: m } } : next
     }
     case 'userNotice': {
-      const at = e.time ? Number(e.time.seconds) * 1000 + Math.floor(e.time.nanos / 1e6) : 0
+      const at = msOf(e.time)
       // A later notice with the same tag replaces the earlier one (a decision or expiry clears the pending ask).
       const tag = p.value.tag
       const kept = tag ? s.activity.filter((i) => i.notice.tag !== tag) : s.activity
@@ -195,7 +232,8 @@ function applyEvent(s: HostState, e: Event): HostState {
       if (!cur) return next
       // The event carries the effective value now; a reset means the default applies again.
       const changed: Setting = { ...cur, value: p.value.value ?? (p.value.toDefault ? cur.default : cur.value), isSet: !p.value.toDefault, updatedBy: e.actor ?? cur.updatedBy, updatedAt: e.time ?? cur.updatedAt }
-      return { ...next, settings: { ...s.settings, [cur.key]: changed } }
+      const change = changeOf(s, e)
+      return { ...next, settings: { ...s.settings, [cur.key]: changed }, changes: change ? [...s.changes, change].slice(-MAX_CHANGES) : s.changes }
     }
     case 'agentSpawned':
       if (p.value.agent) return { ...next, agents: { ...s.agents, [p.value.agent.id]: p.value.agent } }

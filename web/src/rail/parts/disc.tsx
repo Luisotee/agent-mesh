@@ -75,7 +75,7 @@ export function GroupTile({ project: p, projects, ...marks }: Marks & { project:
   return (
     <span className={cn('relative grid shrink-0 place-items-center', className)} style={{ width: size, height: size }}>
       {working && <Working size={Math.round(size * 1.34)} />}
-      <span className={cn('grid size-full place-content-center gap-[3px] bg-disc', few ? 'grid-cols-2' : 'grid-cols-3')} style={{ borderRadius: size * 0.29 }}>
+      <span className={cn('grid size-full place-content-center gap-[3px] bg-disc', few ? 'grid-cols-[auto_auto]' : 'grid-cols-[auto_auto_auto]')} style={{ borderRadius: size * 0.29 }}>
         {p.parts.slice(0, 9).map((x) => {
           const Icon = projectIcon(x, projects)
           const edge = size * (few ? 0.35 : 0.21)

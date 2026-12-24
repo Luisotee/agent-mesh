@@ -8,6 +8,7 @@ import { isUnread, needsOf, type Lists, type Project } from '../lists'
 import { isQuiet, projectIcon, statusOf, toneStyle } from '../look'
 import { hiddenKey, useProjectMenu } from '../menus'
 import { Count, GroupTile, Tile, Working } from '../parts/disc'
+import { useStarting } from '../new/starts'
 import { href, projectRoute } from '../router'
 import type { HostLists } from '../use'
 
@@ -40,6 +41,7 @@ export function Rail({ all, open, page }: { all: HostLists[]; /** The open proje
   const operator = all.find((h) => h.lists.operator?.agent)
   const lead = operator?.lists.operator
   const working = !!lead?.agent && statusOf(lead.agent, operator!.lists.views[lead.agent.id], true).working
+  const starting = useStarting()
   const [drag, setDrag] = useState<Drag>()
   const nav = useRef<HTMLElement>(null)
 
@@ -85,7 +87,7 @@ export function Rail({ all, open, page }: { all: HostLists[]; /** The open proje
         </span>
       </Fixed>
       <Fixed to={href({ at: 'new' })} label="New lead" on={page === 'new'}>
-        <span className="grid size-[46px] place-items-center rounded-[14px] bg-disc text-foreground"><Plus aria-hidden className="size-5" strokeWidth={2.4} /></span>
+        <span className="relative grid size-[46px] place-items-center rounded-[14px] bg-disc text-foreground">{starting && <Working size={62} />}<Plus aria-hidden className="size-5" strokeWidth={2.4} /></span>
       </Fixed>
       <span aria-hidden className="my-2 h-px w-16 shrink-0 bg-border" />
       <ul className="flex w-full flex-col gap-1">

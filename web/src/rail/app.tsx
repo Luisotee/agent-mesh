@@ -1,5 +1,5 @@
 import { AnimatePresence, LazyMotion, MotionConfig, domAnimation, m, useReducedMotion } from 'motion/react'
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { HandOverDialog } from '@/components/hand-over'
 import { HostedSignIn } from '@/components/hosted-sign-in'
 import { Notices } from '@/components/notices'
@@ -22,8 +22,18 @@ import { Picking } from './shell/picking'
 import { ChatBody, ChatHead, NextWaiting, PhoneHead, type Open } from './chat/chat'
 import type { Project } from './lists'
 import { useReading } from './chat/reading'
+import { useNextWaiting } from './chat/chat'
+import { History } from './history'
+import { useKeys } from './keys'
+import { AddAgent, NewLead } from './new/page'
+import { Starts } from './new/starts'
+import { OperatorPane, OperatorStart } from './operator'
+import { PanelBody, Strip, usePanel } from './right/side'
+import { panelWidth, showRight } from './right/state'
+import { Palette } from './shell/palette'
 import { toneStyle } from './look'
-import { Action, Empty } from './parts/bits'
+import { ArrowLeft } from 'lucide-react'
+import { Action, Empty, IconButton } from './parts/bits'
 import { cameFrom, go, href, projectRoute, routeNow, startedByClick, up, useRoute, type Route } from './router'
 import { AllProjects } from './shell/all'
 import { LeadsList, NewLeadButton, PhoneTabs } from './shell/phone'
@@ -75,6 +85,7 @@ function Shell({ opened, onOpenedDone }: { opened?: OpenedLink; onOpenedDone: ()
       <ThemeOf host={hosts[0]!} />
       {served && <Reload host={hosts[0]!} />}
       {app.api.platform === 'web' && hosts.map((h) => <Push key={h.info.id} host={h} />)}
+      {hosts.map((h) => <Fragment key={h.info.id}><Starts host={h} /><History host={h} /></Fragment>)}
       <Sync />
       <Frame layout={layout} />
       <ViewToasts />
@@ -179,7 +190,13 @@ function Frame({ layout }: { layout: ReturnType<typeof useViewportLayout> }) {
   const projects = everyProject(all)
   const project = place.project ?? (route.at === 'page' ? projects.find((p) => p.key === last.current) : undefined)
   const style = toneStyle(project, projects)
-  return layout === 'phone' ? <Phone {...{ all, route, place, open, projects }} style={style} /> : <Wide {...{ all, route, place, open, projects, project }} style={style} narrow={layout === 'tablet'} />
+  useKeys(all, useNextWaiting(all, open?.agent.id))
+  return (
+    <>
+      {layout === 'phone' ? <Phone {...{ all, route, place, open, projects }} style={style} /> : <Wide {...{ all, route, place, open, projects, project }} style={style} narrow={layout === 'tablet'} />}
+      <Palette route={route} place={{ ...place, project }} />
+    </>
+  )
 }
 
 interface Parts { all: HostLists[]; route: Route; place: ReturnType<typeof usePlace>; open?: Open; projects: ReturnType<typeof everyProject>; style: React.CSSProperties }
@@ -193,12 +210,26 @@ function Phone({ all, route, place, open, projects, style }: Parts) {
         {open && <PhoneHead open={open} onBack={() => (view ? up({ ...route, view: undefined }) : back(home))} terminal={view === 'terminal'} onTerminal={() => toggleTerminal(route)} extra={<NextWaiting all={all} open={open.agent.id} />} />}
         <main style={{ '--under': 'var(--background)' } as React.CSSProperties} className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[26px] bg-background pr-[env(safe-area-inset-right)] pb-[max(env(safe-area-inset-bottom),var(--keyboard-inset,0px))] pl-[env(safe-area-inset-left)]">
           <Notes all={all} at={place.at} />
-          <AgentArea open={open} place={place} route={route} />
+          {open && view && view !== 'terminal' ? <div className="flex min-h-0 flex-1 flex-col gap-4 px-4 pt-5 pb-3"><PanelBody panel={view} at={open.at} lead={open.lead} open={open.agent} route={route} /></div> : <AgentArea open={open} place={place} route={route} />}
         </main>
       </div>
     )
   }
   const project = place.project
+  const operator = route.at === 'page' && route.page === 'operator'
+  if (route.at === 'new' || operator)
+    return (
+      <div style={{ ...style, '--under': 'var(--background)' } as React.CSSProperties} className="flex h-dvh flex-col pt-[env(safe-area-inset-top)] pb-[max(env(safe-area-inset-bottom),var(--keyboard-inset,0px))]">
+        <header className="flex h-14 shrink-0 items-center gap-1 px-1.5">
+          <IconButton icon={ArrowLeft} label="Back" size={24} onClick={() => back(project ? projectRoute(project) : { at: 'home' })} />
+          <h1 className="truncate text-[19px] font-bold">{operator ? 'Operator' : route.at === 'new' && route.run ? 'Add an agent' : 'New lead'}</h1>
+        </header>
+        <main className="flex min-h-0 flex-1 flex-col">
+          <Notes all={all} at={place.at ?? all[0]} />
+          <Start {...{ all, route, place, projects }} phone />
+        </main>
+      </div>
+    )
   const under = project ? 'var(--rail-tint)' : 'var(--card)'
   return (
     <div style={{ ...style, '--under': under } as React.CSSProperties} className="flex h-dvh flex-col pt-[env(safe-area-inset-top)]">
@@ -234,8 +265,11 @@ function Wide({ all, route, place, open, projects, project, style, narrow }: Par
   const at = place.at ?? all.find((h) => h.lists.projects.some((p) => p === project))
   const setup = !!place.lead?.run.setup
   const operator = setup || (route.at === 'page' && route.page === 'operator')
-  const content = route.at === 'all' ? <AllProjects all={all} /> : at && project ? <ProjectPane at={at} project={project} projects={projects} open={picked} /> : undefined
+  const content = route.at === 'all' ? <AllProjects all={all} /> : at && project ? <ProjectPane at={at} project={project} projects={projects} open={picked} /> : operator && (setup ? place.at : all[0]) ? <OperatorPane at={(setup ? place.at : all[0])!} /> : undefined
   const terminal = route.at === 'agent' && route.view === 'terminal'
+  // What the chat and a panel beside it share.
+  const width = useWidth()
+  const room = width - 118 - 24 - (content && !narrow ? 292 : 0) - (narrow ? 60 : 88)
   return (
     <div className="flex h-dvh flex-col pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
       <TitleBar all={all} />
@@ -246,8 +280,9 @@ function Wide({ all, route, place, open, projects, project, style, narrow }: Par
           <main style={{ '--under': 'var(--background)' } as React.CSSProperties} className={cn('m-3 flex min-w-0 flex-1 flex-col overflow-hidden rounded-[20px] bg-background', content && !narrow && 'ml-0')}>
             <Notes all={all} at={at} />
             {open && <ChatHead open={open} projects={projects} terminal={terminal} onTerminal={() => toggleTerminal(route as Extract<Route, { at: 'agent' }>)} extra={<><NextWaiting all={all} open={open.agent.id} />{narrow && content && <Action onClick={() => setPane(true)}>Agents</Action>}</>} />}
-            {route.at === 'agent' ? <AgentArea open={open} place={place} route={route} /> : <Gone route={route} at={at} />}
+            {route.at === 'agent' ? <AgentArea open={open} place={place} route={route} /> : route.at === 'new' || (operator && !setup) ? <Start {...{ all, route, place, projects }} phone={false} /> : <Gone route={route} at={at} />}
           </main>
+          {open && route.at === 'agent' && <Side open={open} route={route} room={room} narrow={narrow} />}
           <AnimatePresence>
             {narrow && content && (pane || route.at === 'project' || route.at === 'all') && (
               <m.aside key="pane" initial={{ x: still ? 0 : '-100%', opacity: still ? 0 : 1 }} animate={{ x: 0, opacity: 1 }} exit={{ x: still ? 0 : '-100%', opacity: still ? 0 : 1 }} transition={{ duration: 0.22, ease: [0.32, 0.72, 0, 1] }} className="absolute inset-y-0 left-0 z-20 flex w-[320px] flex-col rounded-tl-3xl bg-tint shadow-2xl shadow-black/50">
@@ -259,6 +294,33 @@ function Wide({ all, route, place, open, projects, project, style, narrow }: Par
       </div>
     </div>
   )
+}
+
+/** The window's width, as it changes. */
+const useWidth = () => useSyncExternalStore((f) => (window.addEventListener('resize', f), () => window.removeEventListener('resize', f)), () => window.innerWidth)
+
+/** The strip at the page's edge and the panel it opened, beside the chat or, with no room for both, over it. */
+function Side({ open, route, room, narrow }: { open: Open; route: Extract<Route, { at: 'agent' }>; room: number; narrow: boolean }) {
+  const panel = usePanel(route)
+  const { width, over } = panel ? panelWidth(panel, room) : { width: 0, over: false }
+  return (
+    <>
+      {panel && (
+        <aside aria-label={panel} style={{ width, '--under': 'var(--rail-tint)' } as React.CSSProperties} className={cn('flex min-h-0 shrink-0 flex-col gap-4 pt-6 pb-4', over ? 'absolute inset-y-0 right-[60px] z-10 rounded-l-3xl bg-tint px-5 shadow-2xl shadow-black/50' : 'pr-5 pl-2')}>
+          {over && <button type="button" onClick={() => showRight(undefined)} className="absolute top-2 right-3 h-7 cursor-pointer px-2 text-[13px] font-semibold text-muted-foreground hover:text-foreground coarse:h-11">Close</button>}
+          <PanelBody panel={panel} at={open.at} lead={open.lead} open={open.agent} route={route} />
+        </aside>
+      )}
+      <Strip route={route} narrow={narrow} />
+    </>
+  )
+}
+
+/** The page that starts something: a lead, an agent of one, or the Operator. */
+function Start({ all, route, place, projects, phone }: { all: HostLists[]; route: Route; place: ReturnType<typeof usePlace>; projects: Project[]; phone: boolean }) {
+  if (route.at === 'page') return all[0] ? <OperatorStart at={all[0]} /> : null
+  if (route.at === 'new' && route.run) return <AddAgent place={place} phone={phone} />
+  return <NewLead all={all} projects={projects} place={place} phone={phone} />
 }
 
 /** The agent's chat, or its terminal in its place; the chat stays, so that what was read and written is there on the way back. */

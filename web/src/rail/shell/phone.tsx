@@ -4,7 +4,8 @@ import { cn } from '@/lib/utils'
 import { MANY } from '../groups'
 import { isAlive, isUnread, leadAgents, needsOf, type Lead, type Project } from '../lists'
 import { leadIcon, projectIcon, statusOf, toneStyle } from '../look'
-import { Count, Disc, GroupTile, NewDot, Tile } from '../parts/disc'
+import { Count, Disc, GroupTile, NewDot, Tile, Working } from '../parts/disc'
+import { useStarting } from '../new/starts'
 import { href, projectRoute, type Route } from '../router'
 import type { HostLists } from '../use'
 import { leadLine, leadTitle, shortTime } from '../words'
@@ -51,7 +52,7 @@ export function PhoneTabs({ all, route, open }: { all: HostLists[]; route: Route
         if (!p.group) return tile(p)
         if (!spread) return one(p, <GroupTile project={p} projects={projects} size={52} needs={needsOf(p)} working={anyWorks(p, at.lists)} unread={isUnread(p)} />)
         return (
-          <div key={p.key} role="group" aria-label={p.name} className="flex shrink-0 rounded-t-[22px] bg-card">
+          <div key={p.key} role="group" aria-label={p.name} className="flex shrink-0 rounded-t-[22px] bg-card/55">
             {one(p, <Tile hollow icon={LayoutGrid} size={52} needs={p.needs} working={projectWorks(p, at.lists)} unread={p.leads.some((l) => l.unread)} />)}
             {p.parts.map(tile)}
           </div>
@@ -67,9 +68,10 @@ export function PhoneTabs({ all, route, open }: { all: HostLists[]; route: Route
 
 /** Starts a lead: over the list's end, where a thumb is. */
 export function NewLeadButton({ route }: { route: Route }) {
+  const starting = useStarting()
   return (
     <a href={href(route)} className={`absolute right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-10 flex h-14 items-center gap-2.5 rounded-[20px] px-6 text-[17px] font-bold text-ink ${route.at === 'new' && route.project ? 'bg-tone' : 'bg-foreground'} shadow-lg shadow-black/40 transition-[scale] duration-150 active:scale-[0.97]`}>
-      <Plus aria-hidden className="size-5" strokeWidth={2.6} /> New lead
+      <span className="relative grid size-5 place-items-center">{starting && <Working size={32} className="stroke-ink" />}<Plus aria-hidden className="size-5" strokeWidth={2.6} /></span> New lead
     </a>
   )
 }

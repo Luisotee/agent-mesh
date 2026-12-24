@@ -375,13 +375,19 @@ export function useChat(host: HostRuntime, agentId: string, active: boolean) {
     if (atEnd) seenLast.current = items[items.length - 1]?.id
     setAway(!atEnd)
   }
+  /** Draws everything that is held, for a search. */
+  const reveal = useCallback(() => {
+    stick.current = false
+    win.current.all = true
+    setReveals((n) => n + 1)
+  }, [])
   const toEnd = () => {
     if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight
     follow()
   }
   return {
     agent, wait, readOnly, transcript, loaded, error, sync, loadEarlier, earlier, earlierBusy, hidden, working, lastTools, prompts, queued, sending, sentNow, afterSend,
-    items: [...above, ...items.slice(from)], open, messages: mine, blocks, messageLoad, heldPrompts, keepHeld, holdPrompt, online, scroller, onScroll, toEnd, away, unseen,
+    items: [...above, ...items.slice(from)], open, messages: mine, blocks, messageLoad, heldPrompts, keepHeld, holdPrompt, online, scroller, onScroll, toEnd, reveal, away, unseen,
     dropper, dragging: dragging && !!dropper.current?.allowed,
     drop: {
       onDragEnter: (e: React.DragEvent) => hasFiles(e) && (drag.current++, setDragging(true)),

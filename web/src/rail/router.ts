@@ -4,12 +4,13 @@ import { useSyncExternalStore } from 'react'
  * Every lead, agent, diff and terminal has an address, in the page's hash: neither the daemon nor the hosted site needs to
  * know of them, and none starts as a sign-in link (`#pair=`) does. `/?agent=` (a notification's) is the model's.
  */
-export type AgentView = 'changes' | 'terminal'
+export type AgentView = 'overview' | 'agents' | 'changes' | 'terminal'
+const VIEWS: readonly string[] = ['overview', 'agents', 'changes', 'terminal']
 export type Route =
   | { at: 'home' }
   | { at: 'all' }
   | { at: 'project'; host: string; /** A `Project.key` without its host. */ project: string }
-  | { at: 'agent'; host: string; agent: string; view?: AgentView }
+  | { at: 'agent'; host: string; agent: string; view?: AgentView; /** The changed file whose diff shows. */ file?: string }
   | { at: 'new'; host?: string; project?: string; /** A run to add an agent to. */ run?: string }
   | { at: 'page'; page: string; sub?: string }
 
@@ -20,7 +21,7 @@ export function href(r: Route): string {
     case 'home': return '#/'
     case 'all': return '#/all'
     case 'project': return `#/${enc(r.host)}/p/${enc(r.project)}`
-    case 'agent': return `#/${enc(r.host)}/a/${enc(r.agent)}${r.view ? `/${r.view}` : ''}`
+    case 'agent': return `#/${enc(r.host)}/a/${enc(r.agent)}${r.view ? `/${r.view}${r.file ? `/${enc(r.file)}` : ''}` : ''}`
     case 'new': return r.host ? `#/${enc(r.host)}/${r.run ? `add/${enc(r.run)}` : `new${r.project ? `/${enc(r.project)}` : ''}`}` : '#/new'
     case 'page': return `#/settings/${enc(r.page)}${r.sub ? `/${enc(r.sub)}` : ''}`
   }
@@ -36,13 +37,13 @@ export function parse(hash: string): Route {
   } catch {
     return { at: 'home' }
   }
-  const [a, b, c, d] = part
+  const [a, b, c, d, e] = part
   if (!hash.startsWith('#/') || !a) return { at: 'home' }
   if (a === 'all') return { at: 'all' }
   if (a === 'new') return { at: 'new' }
   if (a === 'settings') return { at: 'page', page: b || 'settings', sub: c }
   if (b === 'p' && c !== undefined) return { at: 'project', host: a, project: c }
-  if (b === 'a' && c) return { at: 'agent', host: a, agent: c, view: d === 'changes' || d === 'terminal' ? d : undefined }
+  if (b === 'a' && c) return { at: 'agent', host: a, agent: c, view: d && VIEWS.includes(d) ? (d as AgentView) : undefined, file: d === 'changes' && e ? e : undefined }
   if (b === 'new') return { at: 'new', host: a, project: c }
   if (b === 'add' && c) return { at: 'new', host: a, run: c }
   return { at: 'home' }

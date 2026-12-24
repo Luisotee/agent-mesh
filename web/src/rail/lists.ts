@@ -181,7 +181,7 @@ function viewsOf(s: HostState): Record<string, View> {
   const add = (key: string, id: string) => busy.set(key, (busy.get(key) ?? new Set()).add(id))
   for (const a of Object.values(s.agents)) {
     if (isHelper(a) && isAlive(a) && a.state !== AgentState.IDLE) helpers.set(a.parentId, (helpers.get(a.parentId) ?? 0) + 1)
-    if (a.state === AgentState.WORKING || a.state === AgentState.STARTING || isQuiet(a) || (a.state === AgentState.IDLE && holdsOnItsOwn(s.agentWaits[a.id]))) {
+    if (a.state === AgentState.WORKING || a.state === AgentState.STARTING || isQuiet(a) || (a.state === AgentState.IDLE && s.agentWaits[a.id]?.kind === AgentWaitKind.BACKGROUND)) {
       // The agents of another run it leads have the lead as their parent.
       add(a.runId, a.id)
       add(a.parentId, a.id)
