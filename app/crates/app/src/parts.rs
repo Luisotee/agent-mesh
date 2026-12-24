@@ -27,7 +27,7 @@ use crate::theme::{self, Rail};
 /// (60), 144 every second (72), 165 and 240 every second and third (82, 80). `AGENT_MESH_APP_FPS` sets another, to compare.
 pub(crate) static FPS: LazyLock<f32> = LazyLock::new(|| std::env::var("AGENT_MESH_APP_FPS").ok().and_then(|v| v.parse().ok()).filter(|fps: &f32| *fps >= 1.).unwrap_or(90.));
 
-fn paced(motion: TimedTransformation) -> TimedTransformation {
+pub(crate) fn paced(motion: TimedTransformation) -> TimedTransformation {
     motion.with_max_fps(*FPS)
 }
 
@@ -229,7 +229,7 @@ impl Light {
         match self {
             Light::Need => "needs you",
             Light::Working => "working",
-            Light::Later => "waiting for a time",
+            Light::Later => "waiting",
             Light::Idle => "idle",
         }
     }

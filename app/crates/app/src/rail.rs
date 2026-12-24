@@ -30,7 +30,7 @@ pub(crate) fn light(lists: &Lists, lead: &Lead) -> Light {
     let at = |id: &str, bucket| lists.agents.get(id).is_some_and(|v| v.bucket == bucket);
     if lead.needs > 0 {
         Light::Need
-    } else if lead.agents().any(|a| at(&a.id, Bucket::Working)) {
+    } else if lead.agents().any(|a| look::working(a, lists.agents.get(&a.id).map(|v| &**v))) {
         Light::Working
     } else if lead.agent.as_ref().is_some_and(|a| at(&a.id, Bucket::Later)) {
         Light::Later
@@ -129,7 +129,7 @@ impl Shell {
                 };
                 // Questions, not the agents that ask them, as the leads' rows count them; the number wins the corner.
                 let waits = e.leads.iter().map(|l| look::questions_of(e.lists, l)).sum::<usize>().max(e.needs);
-                let new = e.needs == 0 && e.leads.iter().any(|l| self.unread(l));
+                let new = waits == 0 && e.leads.iter().any(|l| self.unread(l));
                 let state = if new { parts::Badge::None } else { state };
                 let dot = new.then(|| div().absolute().top(px(-3.)).right(px(-3.)).size(px(12.)).rounded_full().bg(rail.fg));
                 let several = lights.len() > 1;

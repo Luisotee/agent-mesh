@@ -1,5 +1,5 @@
-//! What the bell shows, of every host together: what waits for the user now, what was told since they last looked, and
-//! what was told before.
+//! What the bell shows, of every host together: what waits for the user now and what was told since they last looked.
+//! What was told before is read, and not shown again.
 
 use std::collections::{HashMap, HashSet};
 
@@ -34,7 +34,6 @@ pub struct Bell {
     pub waiting: Vec<Line>,
     /// Told since the user last read.
     pub new: Vec<Line>,
-    pub earlier: Vec<Line>,
 }
 
 impl Bell {
@@ -69,8 +68,8 @@ pub fn bell<'a>(hosts: impl IntoIterator<Item = (&'a str, &'a HostState)>, read:
             let body = state.lists.agents.get(&agent.id).map(|v| v.note.clone()).unwrap_or_default();
             out.waiting.push(Line { host: host.to_owned(), agent: agent.id.clone(), at, minutes: ago(state, at), seq: 0, kind: "needs".into(), title: titled(state, agent), body, count: 1 });
         }
-        let since = read.get(host).copied();
-        for a in state.activity.iter().rev().take(TOLD) {
+        let Some(since) = read.get(host).copied() else { continue };
+        for a in state.activity.iter().rev().take(TOLD).take_while(|a| a.seq > since) {
             let n = &a.notice;
             // What waits says it already, at the top.
             if ids.contains(n.agent_id.as_str()) && matches!(n.kind.as_str(), "question" | "plan" | "permission" | "needs" | "input") {
@@ -83,17 +82,18 @@ pub fn bell<'a>(hosts: impl IntoIterator<Item = (&'a str, &'a HostState)>, read:
             let body = words::first_line(&n.body);
             let line = Line { host: host.to_owned(), agent: agent.map(|g| g.id.clone()).unwrap_or_default(), at, minutes: ago(state, at), seq: a.seq, kind: n.kind.clone(), title, body, count: 1 };
             let of_run = agent.and_then(|g| state.runs.get(&g.run_id)).map_or(0, |r| r.read_seq);
-            told.push((since.is_some_and(|since| a.seq > since.max(of_run)), line));
+            if a.seq > of_run {
+                told.push(line);
+            }
         }
     }
     out.waiting.sort_by(|a, b| b.at.cmp(&a.at).then_with(|| a.title.cmp(&b.title)));
-    told.sort_by(|(_, a), (_, b)| b.at.cmp(&a.at).then(b.seq.cmp(&a.seq)));
+    told.sort_by(|a, b| b.at.cmp(&a.at).then(b.seq.cmp(&a.seq)));
     told.truncate(TOLD);
-    for (new, line) in told {
-        let list = if new { &mut out.new } else { &mut out.earlier };
-        match list.last_mut().filter(|had| !line.agent.is_empty() && had.agent == line.agent && had.host == line.host) {
+    for line in told {
+        match out.new.last_mut().filter(|had| !line.agent.is_empty() && had.agent == line.agent && had.host == line.host) {
             Some(had) => had.count += 1,
-            None => list.push(line),
+            None => out.new.push(line),
         }
     }
     out

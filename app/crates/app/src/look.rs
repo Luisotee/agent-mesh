@@ -213,9 +213,12 @@ pub fn status(agent: &Agent, view: Option<&AgentView>, lead: bool) -> Status {
         Badge::Later | Badge::Idle => view.map(|v| v.status.as_str()).filter(|s| s.starts_with("Waiting on ") && s.len() <= 30).unwrap_or(badge.word()),
         _ => badge.word(),
     };
-    // A ring would claim work of an agent nothing was heard from.
-    let working = matches!(bucket, Some(Bucket::Working)) && agent.state() != AgentState::Unknown;
-    Status { badge, words: words.to_owned(), working }
+    Status { badge, words: words.to_owned(), working: working(agent, view) }
+}
+
+/// Whether something of the agent's runs, so a ring turns for it: a ring would claim work of one nothing was heard from.
+pub fn working(agent: &Agent, view: Option<&AgentView>) -> bool {
+    view.is_some_and(|v| v.bucket == Bucket::Working) && agent.state() != AgentState::Unknown
 }
 
 /// The order of the leads of a project: what needs the user, then what is idle, then the rest.

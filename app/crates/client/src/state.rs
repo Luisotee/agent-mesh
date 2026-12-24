@@ -422,7 +422,6 @@ impl HostState {
         }
     }
 
-    /// Keeps an event that is news to the user.
     /// The user has read up to `seq`: of a run, or, with none, of the notices.
     pub(crate) fn marked_read(&mut self, run: &str, seq: i64) {
         if run.is_empty() {
@@ -432,6 +431,7 @@ impl HostState {
         }
     }
 
+    /// Keeps an event that is news to the user.
     fn add_activity(&mut self, e: &Event) {
         let notice = match &e.payload {
             Some(Payload::UserNotice(p)) => p.clone(),

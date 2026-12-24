@@ -1,5 +1,5 @@
-//! The bell of the title bar and the panel that hangs from it, over what is open: what waits for the user, what they missed
-//! since they last looked, and what was told before.
+//! The bell of the title bar and the panel that hangs from it, over what is open: what waits for the user and what they
+//! missed since they last looked.
 
 use std::collections::{HashMap, HashSet};
 
@@ -46,7 +46,7 @@ impl BellState {
 
 /// The rows in the order they are shown.
 fn rows(bell: &Bell) -> impl Iterator<Item = &Line> {
-    bell.waiting.iter().chain(&bell.new).chain(&bell.earlier)
+    bell.waiting.iter().chain(&bell.new)
 }
 
 impl Shell {
@@ -60,12 +60,14 @@ impl Shell {
             self.bell.before = self.bell.before.take().or_else(|| window.focused(cx).filter(|f| *f != self.bell.focus));
             self.bell.open = Some(Open { since: self.read_marks(), at: None, scroll: ScrollHandle::new() });
             self.look_at_bell(cx);
+            self.toasts.update(cx, |toasts, cx| toasts.under_bell(true, cx));
             cx.notify();
         }
     }
 
     pub(crate) fn close_bell(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.bell.open.take().is_some() {
+            self.toasts.update(cx, |toasts, cx| toasts.under_bell(false, cx));
             // Back to where it was, unless a click has taken the focus elsewhere.
             if let Some(before) = self.bell.before.take()
                 && self.bell.focus.contains_focused(window, cx)
@@ -89,7 +91,14 @@ impl Shell {
     }
 
     fn look_at_bell(&mut self, cx: &mut Context<Self>) {
-        for slot in &self.hosts {
+        let marks = self.read_marks();
+        let Some(open) = &mut self.bell.open else { return };
+        // A host that connects while the panel is open shows its news before that is marked as read.
+        for (host, had) in marks {
+            open.since.entry(host).or_insert(had);
+        }
+        // Behind another window nobody sees it.
+        for slot in self.hosts.iter().filter(|_| self.front) {
             let newest = bell::newest(&slot.state);
             if slot.state.activity_read.is_some_and(|had| newest > had) {
                 slot.host.mark_read("", newest);
@@ -102,7 +111,8 @@ impl Shell {
     /// the same agent stays bare: what it answered with is no longer the last thing said.
     fn read_answers(&mut self, cx: &mut Context<Self>) {
         let mut seen = HashSet::new();
-        let shown = self.bell_lines(&HashMap::new());
+        let Some(open) = &self.bell.open else { return };
+        let shown = self.bell_lines(&open.since);
         for line in rows(&shown).filter(|l| l.kind == "answered" && l.body.is_empty() && !l.agent.is_empty()) {
             let key = (line.host.clone(), line.agent.clone());
             if !seen.insert(key.clone()) || self.bell.answers.get(&key).is_some_and(|(seq, _)| *seq >= line.seq) {
@@ -151,7 +161,7 @@ impl Shell {
                     open.at = step(open.at, by);
                     if let Some(at) = open.at {
                         // The headings are children of the list too: one before each part that has rows.
-                        let heads = [shown.waiting.len(), shown.new.len(), shown.earlier.len()]
+                        let heads = [shown.waiting.len(), shown.new.len()]
                             .into_iter()
                             .scan(0, |before, n| {
                                 let start = *before;
@@ -275,7 +285,7 @@ fn panel(me: &Entity<Shell>, window_height: Pixels, cx: &mut App) -> AnyElement 
     );
 
     let title = |words: &str, color: Hsla| div().px(px(8.)).pt(px(8.)).pb(px(2.)).text_size(px(12.)).font_weight(FontWeight::BOLD).text_color(color).child(words.to_owned()).into_any_element();
-    let parts_of: [(&[Line], &str, Hsla); 3] = [(&bell.waiting, "Waiting for you", rail.needtx), (&bell.new, "New", rail.fg), (&bell.earlier, "Earlier", rail.muted)];
+    let parts_of: [(&[Line], &str, Hsla); 2] = [(&bell.waiting, "Waiting for you", rail.needtx), (&bell.new, "New", rail.fg)];
     let mut children = Vec::new();
     let mut row = 0;
     for (part, (lines, words, color)) in parts_of.into_iter().enumerate() {
@@ -285,14 +295,7 @@ fn panel(me: &Entity<Shell>, window_height: Pixels, cx: &mut App) -> AnyElement 
         children.push(title(words, color));
         for line in lines {
             let (tone, icon, body) = looks[row].clone();
-            let (waits, earlier) = (part == 0, part == 2);
-            let text = if waits {
-                rail.needtx
-            } else if earlier {
-                rail.muted
-            } else {
-                rail.fg
-            };
+            let text = if part == 0 { rail.needtx } else { rail.fg };
             let go = me.clone();
             let (to, label) = (line.clone(), format!("{words}: {}. {}. {}", line.title, body.clone().unwrap_or_default(), minutes_ago(line.minutes)));
             let content = h_flex()
@@ -301,7 +304,7 @@ fn panel(me: &Entity<Shell>, window_height: Pixels, cx: &mut App) -> AnyElement 
                 .gap(px(10.))
                 .px(px(8.))
                 .py(px(6.))
-                .child(parts::tile(28., icon, tone, 0, Badge::Done, cx).when(earlier, |el| el.opacity(0.6)))
+                .child(parts::tile(28., icon, tone, 0, Badge::Done, cx))
                 .child(
                     v_flex()
                         .flex_1()
@@ -312,7 +315,7 @@ fn panel(me: &Entity<Shell>, window_height: Pixels, cx: &mut App) -> AnyElement 
                                 .w_full()
                                 .items_center()
                                 .gap(px(6.))
-                                .child(div().flex_1().min_w_0().truncate().text_size(px(13.)).font_weight(FontWeight(if earlier { 500. } else { 650. })).text_color(text).child(line.title.clone()))
+                                .child(div().flex_1().min_w_0().truncate().text_size(px(13.)).font_weight(FontWeight(650.)).text_color(text).child(line.title.clone()))
                                 .when(line.count > 1, |el| {
                                     el.child(div().flex_none().px(px(5.)).rounded_full().bg(rail.track).text_size(px(11.)).text_color(rail.muted).child(format!("×{}", line.count)))
                                 })

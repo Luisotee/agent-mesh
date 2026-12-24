@@ -3706,7 +3706,8 @@ export enum AgentStage {
   REVIEW = 3,
 
   /**
-   * Its pull request's checks run: a background command or a declared wait, once it has a pull request (before one it is building).
+   * Its pull request's checks run: a background command or a declared wait, once it has a pull request (before one only a
+   * command is building).
    *
    * @generated from enum value: AGENT_STAGE_CHECKS = 4;
    */
