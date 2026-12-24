@@ -3,7 +3,7 @@ import { useEffect, useState, type ComponentProps, type ReactNode } from 'react'
 import { setMode, setPace, switchAgent } from '@/actions'
 import { cliName } from '@/cli'
 import { ActionMenu } from '@/components/ui/menu'
-import { effortsOf, modelMenuEntries, useModelChoices } from '@/components/model-menu'
+import { effortsOf, keptEffort, modelMenuEntries, useModelChoices } from '@/components/model-menu'
 import { VendorIcon } from '@/components/vendor-icon'
 import { useApp, useHostState } from '@/context'
 import type { CliModels } from '@/gen/agentmesh/v1/mesh_pb'
@@ -94,7 +94,7 @@ export function AgentChips({ host, agent, disabled }: { host: HostRuntime; agent
       title: `Move to ${cliName(cli.kind)}?`,
       text: cli.moveNote,
       action: cli.busy ? 'Move now' : 'Move',
-      run: () => pick({ kind: cli.kind, model: model || cli.default?.model || '', effort: model ? undefined : cli.default?.effort, now: cli.busy || undefined }),
+      run: () => pick({ kind: cli.kind, model: model || cli.default?.model || '', effort: (model ? keptEffort(cli, model, shownEffort(agent)) : cli.default?.effort) || undefined, now: cli.busy || undefined }),
     })
   const model = shownModel(agent)
   const pending = pendingText(agent)
@@ -110,7 +110,7 @@ export function AgentChips({ host, agent, disabled }: { host: HostRuntime; agent
           onModel: (kind, m) => {
             const cli = clis.find((c) => c.kind === kind)
             if (cli && kind !== agent.kind) move(cli, m)
-            else tried({ model: m })
+            else tried({ model: m, effort: keptEffort(cli, m, shownEffort(agent)) || undefined })
           },
           onEffort: (effort) => agent.effort !== effort && tried({ effort }),
           onAccount: (account) => agent.account !== account && tried({ account }),

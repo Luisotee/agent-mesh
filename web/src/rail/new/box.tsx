@@ -1,4 +1,4 @@
-import { FileText, Paperclip, X } from 'lucide-react'
+import { Paperclip } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { attachName, attachProblem, imagesUnsupported, isImagePath, pastedFiles, thumbnail } from '@/attachments'
 import { MarkdownField } from '@/components/ui/markdown-field'
@@ -6,6 +6,7 @@ import { VoiceButton } from '@/components/voice-button'
 import { loadDraft, saveDraft } from '@/layout'
 import type { HostRuntime } from '@/model'
 import { cn } from '@/lib/utils'
+import { Attached } from '../parts/attached'
 import { IconButton } from '../parts/bits'
 
 /** A file for a message whose agent is not there yet: it goes up when the agent starts. */
@@ -66,16 +67,7 @@ export function MessageBox({ box, host, kind, label, placeholder, chips, send, o
         box.attach([...e.dataTransfer.files])
       }}
     >
-      {box.files.length > 0 && (
-        <ul aria-label="Attachments" className="flex shrink-0 gap-2 overflow-x-auto px-3 pt-3 pb-1">
-          {box.files.map((f) => (
-            <li key={f.key} className="relative shrink-0">
-              {f.url ? <img src={f.url} alt={f.name} className="size-12 rounded-lg object-cover" /> : <span title={f.name} className="flex h-12 max-w-44 items-center gap-1.5 rounded-lg bg-soft px-2.5 text-xs"><FileText className="size-4 shrink-0" /><span className="truncate">{f.name}</span></span>}
-              <button type="button" aria-label={`Remove ${f.name}`} onClick={() => box.setFiles((cur) => cur.filter((x) => x.key !== f.key))} className="absolute -top-2 -right-2 grid size-6 cursor-pointer place-items-center rounded-full bg-popover shadow after:absolute after:-inset-2"><X className="size-3.5" /></button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <Attached files={box.files.map((f) => ({ ...f, size: f.file.size }))} onRemove={(key) => box.setFiles((cur) => cur.filter((x) => x.key !== key))} />
       <MarkdownField
         ref={field}
         aria-label={label}

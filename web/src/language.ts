@@ -21,14 +21,8 @@ export const LANGUAGES: Array<{ code: string; label: string }> = [
 /** The language's name, or the code itself for one the list does not have (set with `mesh language`). */
 export const languageName = (code: string): string => LANGUAGES.find((l) => l.code === code)?.label ?? code.toUpperCase()
 
-/** What the chip shows: `EN`, `PT`, or `Auto`. */
-export const languageShort = (code: string): string => (code === 'auto' ? 'Auto' : code.slice(0, 2).toUpperCase())
-
 /** The host's dictation default: `transcribe.dictation_language`, English until the settings arrive. */
 export function dictationDefault(settings: Record<string, Setting>): string {
   const v = jsonOf(settings['transcribe.dictation_language'])
   return typeof v === 'string' && v.trim() ? v.trim().toLowerCase() : 'en'
 }
-
-/** The language in force for an agent: its own, else its run's, else the host's default. */
-export const effectiveLanguage = (agent: string | undefined, run: string | undefined, host: string): string => agent || run || host

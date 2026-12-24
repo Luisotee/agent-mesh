@@ -7,6 +7,9 @@ import { ask } from '../ask'
 import { InstallRow } from './install'
 import { Btn, Column, Group, Page, Row, Section, Tag, useReadOnly } from './kit'
 
+/** This page's own version and commit, stamped by the build (`vite.config.ts`). */
+declare const __BUILD__: string
+
 const REPO = 'https://github.com/Luisotee/agent-mesh'
 const LINKS = [['Documentation', `${REPO}/blob/main/docs/README.md`, BookOpen], ['Release notes', `${REPO}/releases`, FileText], ['Report a problem', `${REPO}/issues`, MessageCircle], ['Source code', REPO, Globe]] as const
 
@@ -29,7 +32,7 @@ export function AboutPage() {
       <Column>
         <Section name="This page">
           <Group>
-            <Row icon={Waypoints} name="agent-mesh" lines={[hosted ? 'In your browser, through a relay that can’t read what passes' : `Served by ${hosts[0]?.info.name}`]} actions={hosted && <a href="/?home" className="inline-flex h-[34px] items-center gap-[7px] rounded-[10px] bg-soft px-[13px] text-[14.5px] font-medium hover:bg-hover coarse:h-11"><House aria-hidden className="size-4" />Website</a>} />
+            <Row icon={Waypoints} name="agent-mesh" chips={__BUILD__ && <Tag>{__BUILD__}</Tag>} lines={[hosted ? 'In your browser, through a relay that can’t read what passes' : `Served by ${hosts[0]?.info.name}`]} actions={hosted && <a href="/?home" className="inline-flex h-[34px] items-center gap-[7px] rounded-[10px] bg-soft px-[13px] text-[14.5px] font-medium hover:bg-hover coarse:h-11"><House aria-hidden className="size-4" />Website</a>} />
             <InstallRow />
           </Group>
         </Section>

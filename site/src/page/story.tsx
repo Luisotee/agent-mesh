@@ -234,11 +234,15 @@ function Opening() {
   )
 }
 
-/** The sentence, typed once when the page opens. Its full size is held from the start, and it is whole without a script. */
+/** The sentence, typed once when the page opens. Its full size is held from the start. Until the typing starts it waits
+ * unseen (style.css, `data-typed`), so that it is never shown, wiped and typed again; without a script it is whole. */
 function Typed({ text }: { text: string }) {
   const [shown, setShown] = useState(text.length)
+  const [started, setStarted] = useState(false)
   useEffect(() => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches || scrollY > 0) return
+    setStarted(true)
+    // Past three seconds the sentence has shown itself: it stays.
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || scrollY > 0 || performance.now() > 3000) return
     let n = 0
     setShown(n)
     const timer = setInterval(() => {
@@ -250,11 +254,11 @@ function Typed({ text }: { text: string }) {
   return (
     <>
       <span className="sr-only">{text}</span>
-      <span aria-hidden>
+      <span aria-hidden data-typed={started ? undefined : ""}>
         {text.slice(0, shown)}
         <span className="relative">
           {"\u2060"}
-          <span className="absolute top-[0.08em] left-[0.06em] h-[0.95em] w-[0.09em] bg-foreground motion-safe:animate-caret-blink" />
+          <span className="absolute top-[0.08em] left-[0.06em] h-[0.95em] w-[0.09em] bg-foreground motion-safe:animate-caret-blink motion-reduce:hidden" />
         </span>
         <span className="opacity-0">{text.slice(shown)}</span>
       </span>
