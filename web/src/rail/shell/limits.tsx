@@ -5,7 +5,7 @@ import { Popover } from '@/components/ui/popover'
 import type { HostRuntime } from '@/model'
 import { cn } from '@/lib/utils'
 import { usePolled } from '@/polled'
-import { holdModel, holdText, holdsOf, quotaBars, quotaSections, quotaWorst, resetText, type HoldRow, type QuotaSection } from '@/usage'
+import { gapAt, holdModel, holdText, holdsOf, quotaBars, quotaSections, quotaWorst, resetText, type HoldRow, type QuotaGap, type QuotaSection } from '@/usage'
 import type { HostLists } from '../use'
 
 const used = (s: QuotaSection) => Math.round(quotaWorst(s.lines).used)
@@ -94,7 +94,7 @@ function LimitsTable({ rows, holds }: { rows: QuotaSection[]; holds: { host: Hos
                 const n = bar ? Math.round(bar.line.used) : 0
                 return (
                   <td key={i} className="py-1.5 pl-3">
-                    {bar && (
+                    {!bar ? <Gap {...gapAt(s, i)} /> : (
                       <span className="flex flex-col gap-1">
                         <span className={cn('font-semibold tabular-nums', tone(n))}>{n}%</span>
                         <span className="h-1 overflow-hidden rounded-full bg-track"><span className={cn('block h-full rounded-full bg-current', tone(n) || `text-vendor-${s.vendor}`)} style={{ width: `${Math.min(100, n)}%` }} /></span>
@@ -117,6 +117,9 @@ function LimitsTable({ rows, holds }: { rows: QuotaSection[]; holds: { host: Hos
     </div>
   )
 }
+
+/** Said, not left out: an empty cell would read as a figure that is missing. */
+const Gap = ({ word, about }: QuotaGap) => <span title={about} className="text-xs text-muted-foreground">{word}</span>
 
 function Hold({ host, hold }: { host: HostRuntime; hold: HoldRow }) {
   const [state, setState] = useState<'' | 'busy' | 'done' | string>('')

@@ -189,6 +189,8 @@ export function pipelineOf(o: RunOverview, repo: string, said?: (agentId: string
     const pr = p.pullRequest
     if (pr?.state !== 'merged') continue
     const row = byId.get(pr.agentId)
+    // An earlier one of a worker with an open row, or of one about to be brought back, doesn't make it done.
+    if (row ? row.tone !== 'merged' : rests?.(pr.agentId) === false) continue
     add(row?.agentId ?? '', row?.title ?? shortName({ name: p.agentName, repo }), pr)
   }
   // A merged pull request the overview's done list does not carry (the lists are separate reads of the same state).

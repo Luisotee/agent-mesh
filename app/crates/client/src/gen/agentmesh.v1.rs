@@ -10311,6 +10311,27 @@ pub struct GetUsageResponse {
     /// One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
     #[prost(message, repeated, tag = "21")]
     pub one_shot: ::prost::alloc::vec::Vec<OneShotUsage>,
+    /// Why a meter in this answer has no figure for its five-hour, weekly or monthly window, of every account. Empty from a
+    /// host that predates the field: a client then can't say why.
+    #[prost(message, repeated, tag = "22")]
+    pub gaps: ::prost::alloc::vec::Vec<UsageGap>,
+}
+/// UsageGap is a window an account's meter gives no figure for, and why.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UsageGap {
+    /// The CLI kind ("claude", "agy", "opencode" for OpenCode Go, "codex", "cursor"), and the account ("" the default login).
+    #[prost(string, tag = "1")]
+    pub cli: ::prost::alloc::string::String,
+    #[prost(string, tag = "2")]
+    pub account: ::prost::alloc::string::String,
+    /// "5h", "week" or "month".
+    #[prost(string, tag = "3")]
+    pub window: ::prost::alloc::string::String,
+    #[prost(enumeration = "UsageGapReason", tag = "4")]
+    pub reason: i32,
+    /// One sentence on it, for a person.
+    #[prost(string, tag = "5")]
+    pub about: ::prost::alloc::string::String,
 }
 /// OneShotUsage is what one-shot calls spent on one CLI and model.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -10347,7 +10368,7 @@ pub struct CliUsageWindow {
     /// The account's plan as its meter names it ("Free" for Grok Build's Free plan); "" when the meter names none.
     #[prost(string, tag = "2")]
     pub plan: ::prost::alloc::string::String,
-    /// "5h" or "week" (Codex), "week" (Grok Build's pool).
+    /// "5h", "week" or "month" (Codex; the month is a person's spend limit), "week" (Grok Build's pool).
     #[prost(string, tag = "3")]
     pub label: ::prost::alloc::string::String,
     #[prost(double, tag = "4")]
@@ -11914,6 +11935,41 @@ impl WaitingKind {
             "WAITING_KIND_INPUT" => Some(Self::Input),
             "WAITING_KIND_PR" => Some(Self::Pr),
             "WAITING_KIND_HAND_OVER" => Some(Self::HandOver),
+            _ => None,
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum UsageGapReason {
+    Unspecified = 0,
+    /// The CLI's plans have no such limit.
+    NoLimit = 1,
+    /// The CLI names the limit and says it is off now.
+    Off = 2,
+    /// The CLI didn't give it this time; the plan may have it or not.
+    NotReported = 3,
+}
+impl UsageGapReason {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "USAGE_GAP_REASON_UNSPECIFIED",
+            Self::NoLimit => "USAGE_GAP_REASON_NO_LIMIT",
+            Self::Off => "USAGE_GAP_REASON_OFF",
+            Self::NotReported => "USAGE_GAP_REASON_NOT_REPORTED",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "USAGE_GAP_REASON_UNSPECIFIED" => Some(Self::Unspecified),
+            "USAGE_GAP_REASON_NO_LIMIT" => Some(Self::NoLimit),
+            "USAGE_GAP_REASON_OFF" => Some(Self::Off),
+            "USAGE_GAP_REASON_NOT_REPORTED" => Some(Self::NotReported),
             _ => None,
         }
     }

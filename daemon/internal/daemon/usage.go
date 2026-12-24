@@ -1458,6 +1458,7 @@ func (d *Daemon) GetUsage(ctx context.Context, req *connect.Request[v1.GetUsageR
 			out.Accounts = append(out.Accounts, entry)
 		}
 	}
+	out.Gaps = d.usageGaps(out)
 
 	now := d.now()
 	for _, tier := range d.agyTierNames() {
@@ -2159,7 +2160,10 @@ func (d *Daemon) codexWindowProtos(r store.Reader, account string, cr *codexRate
 		if codexWindowStale(w.resets, d.now()) {
 			continue
 		}
-		out = append(out, cliWindowProto(codex.Kind, "", account, w.label, w.used, w.resets, w.weekly, lim.stopLine(w.weekly)))
+		out = append(out, cliWindowProto(codex.Kind, "", account, w.span, w.used, w.resets, w.span == usageWindowWeek, lim.stopLine(w.weekly)))
+	}
+	if l := cr.spend; l != nil && !codexWindowStale(codexResetTime(l.ResetsAt), d.now()) {
+		out = append(out, cliWindowProto(codex.Kind, "", account, usageWindowMonth, 100-l.RemainingPercent, codexResetTime(l.ResetsAt), false, 100))
 	}
 	return out
 }

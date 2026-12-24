@@ -1,4 +1,4 @@
-import type { AgyUsageRow, ClaudeUsage, CliUsageWindow, GetUsageResponse, GoUsageWindow, ModelHold } from './gen/agentmesh/v1/mesh_pb'
+import { UsageGapReason, type AgyUsageRow, type ClaudeUsage, type CliUsageWindow, type GetUsageResponse, type GoUsageWindow, type ModelHold } from './gen/agentmesh/v1/mesh_pb'
 import { vendorOfKind, type Vendor } from './vendor'
 
 /** What `mesh usage` shows, as the rows of the sidebar footer's quota bars. Nothing here asks the host for anything. */
@@ -305,7 +305,25 @@ export interface QuotaSection {
   /** The account the section measures: an added account's id, or "" for the default login. */
   account: string
   lines: QuotaLine[]
+  /** Why a column of `COLUMNS` has no line, as the host says it. */
+  gaps: (QuotaGap | undefined)[]
 }
+
+/** A window a plan's meter gives no figure for: in two words, and in a sentence. */
+export interface QuotaGap {
+  word: string
+  about: string
+}
+
+const GAP_WORDS: Record<UsageGapReason, string> = {
+  [UsageGapReason.UNSPECIFIED]: 'No figure',
+  [UsageGapReason.NO_LIMIT]: 'No limit',
+  [UsageGapReason.OFF]: 'Off now',
+  [UsageGapReason.NOT_REPORTED]: 'Not reported',
+}
+
+/** What stands in a column with no figure; an older host doesn't say why. */
+export const gapAt = (s: QuotaSection, column: number): QuotaGap => s.gaps[column] ?? { word: 'No figure', about: "This computer's agent-mesh is too old to say why" }
 
 /** "five_hour" and "seven-day window" read "5h" and "7d"; the model windows keep their model ("7d Opus"). */
 function windowLabel(key: string, label: string): string {
@@ -346,18 +364,22 @@ const isGeminiRow = (r: AgyRow) => /gemini/i.test(r.group)
  */
 export function quotaSections(u: GetUsageResponse): { reserve: number; sections: QuotaSection[] } {
   const v = usageView(u)
-  const sections = sectionsOf(v)
-  for (const a of v.accounts) sections.push(...sectionsOf({ claude: a.claude, agy: a.agy, go: a.go, tiers: [], cliWindows: a.cliWindows }, ` (${a.name})`, a.account))
+  const gaps = (cli: string, account: string) => ['5h', 'week', 'month'].map((window) => {
+    const g = u.gaps.find((x) => x.cli === cli && x.account === account && x.window === window)
+    return g && { word: GAP_WORDS[g.reason], about: g.about }
+  })
+  const sections = sectionsOf(v, gaps)
+  for (const a of v.accounts) sections.push(...sectionsOf({ claude: a.claude, agy: a.agy, go: a.go, tiers: [], cliWindows: a.cliWindows }, gaps, ` (${a.name})`, a.account))
   return { reserve: v.reserve, sections }
 }
 
 /** A provider's sections, from the default login's reading or an added account's (titled with the account's name). */
-function sectionsOf(v: Pick<UsageView, 'claude' | 'agy' | 'go' | 'tiers' | 'cliWindows'>, suffix = '', account = ''): QuotaSection[] {
+function sectionsOf(v: Pick<UsageView, 'claude' | 'agy' | 'go' | 'tiers' | 'cliWindows'>, gaps: (cli: string, account: string) => (QuotaGap | undefined)[], suffix = '', account = ''): QuotaSection[] {
   const sections: QuotaSection[] = []
   const claude: QuotaLine[] = v.claude
     .filter((w) => !minorWindow(w.key, w.label) || w.atReserve || w.reviewsOnly)
     .map((w) => ({ label: windowLabel(w.key, w.label), title: `Claude ${w.label}`, used: w.used, atReserve: w.atReserve, reserve: w.reserve, reviewsOnly: w.reviewsOnly, resetsAt: w.resetsAt, elapsed: w.elapsed, pace: w.pace, worth: w.worth }))
-  if (claude.length > 0) sections.push({ vendor: 'claude', name: `Claude${suffix}`, account, lines: claude })
+  if (claude.length > 0) sections.push({ vendor: 'claude', name: `Claude${suffix}`, account, lines: claude, gaps: gaps('claude', account) })
   const byLeft = [...v.agy].sort((x, y) => x.left - y.left)
   const inUse = new Set(v.tiers.some((t) => t.model) ? v.agy.filter((r) => rowIsUsed(r, v.tiers)).map((r) => r.group) : [])
   const gemini = v.agy.some(isGeminiRow)
@@ -368,9 +390,9 @@ function sectionsOf(v: Pick<UsageView, 'claude' | 'agy' | 'go' | 'tiers' | 'cliW
   // Two pools can share a label ("Weekly Limit Remaining"): the group then says which.
   const clash = (r: AgyRow) => chosen.filter((o) => (o.label || o.group) === (r.label || r.group)).length > 1
   const agy: QuotaLine[] = chosen.map((r) => ({ label: clash(r) ? `${r.group} ${r.label}`.trim() : r.label || r.group, title: `agy ${r.group} ${r.label}`.trim(), used: 100 - r.left, atReserve: r.atReserve, reserve: r.reserve, reviewsOnly: r.reviewsOnly, resetsIn: r.resets, elapsed: r.elapsed, pace: r.pace, worth: r.worth, minor: gemini && !isGeminiRow(r) }))
-  if (agy.length > 0) sections.push({ vendor: 'gemini', name: `agy${suffix}`, account, lines: agy })
+  if (agy.length > 0) sections.push({ vendor: 'gemini', name: `agy${suffix}`, account, lines: agy, gaps: gaps('agy', account) })
   const go: QuotaLine[] = v.go.map((w) => ({ label: w.label, title: `OpenCode Go ${w.label}`, used: w.used, atReserve: w.reserve < 100 && w.used >= w.reserve, reserve: w.reserve, reviewsOnly: false, resetsAt: w.resetsAt, elapsed: w.elapsed, pace: w.pace, worth: '' }))
-  if (go.length > 0) sections.push({ vendor: 'opencode', name: `OpenCode Go${suffix}`, account, lines: go })
+  if (go.length > 0) sections.push({ vendor: 'opencode', name: `OpenCode Go${suffix}`, account, lines: go, gaps: gaps('opencode', account) })
   // Codex and Grok Build: one section per CLI, its windows as lines (a weekly pool is the week column of the bar).
   for (const cli of [...new Set(v.cliWindows.map((w) => w.cli))]) {
     const name = cli === 'codex' ? 'Codex' : cli === 'cursor' ? 'Grok Build' : cli
@@ -386,7 +408,7 @@ function sectionsOf(v: Pick<UsageView, 'claude' | 'agy' | 'go' | 'tiers' | 'cliW
       pace: '',
       worth: w.plan ? `${w.plan} plan` : '',
     }))
-    if (lines.length > 0) sections.push({ vendor: vendorOfKind(cli), name: `${name}${suffix}`, account, lines })
+    if (lines.length > 0) sections.push({ vendor: vendorOfKind(cli), name: `${name}${suffix}`, account, lines, gaps: gaps(cli, account) })
   }
   return sections
 }

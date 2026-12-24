@@ -7,6 +7,7 @@ import dev.agentmesh.gen.agentmesh.v1.GetUsageResponse
 import dev.agentmesh.gen.agentmesh.v1.CliUsageWindow
 import dev.agentmesh.gen.agentmesh.v1.GoUsageWindow
 import dev.agentmesh.gen.agentmesh.v1.ModelHold
+import dev.agentmesh.gen.agentmesh.v1.UsageGapReason
 import java.util.Locale
 
 /**
@@ -264,7 +265,7 @@ class QuotaLine(
 )
 
 /** A provider's bars, under its mark, for the default login or an added account. */
-class QuotaSection(val vendor: String, val name: String, val lines: List<QuotaLine>, val account: String = "")
+class QuotaSection(val vendor: String, val name: String, val lines: List<QuotaLine>, val account: String = "", /** The windows its meter gives no figure for, and why: "5 hours: off now". */ val gaps: String = "")
 
 /** The tone of a quota line: ok on pace, warn when the host sees it running ahead of its window, over near the stop reserve (the desktop's `quotaTone`). */
 enum class QuotaTone { Ok, Warn, Over }
@@ -318,9 +319,25 @@ fun quotaWorst(lines: List<QuotaLine>): QuotaLine? =
  */
 fun quotaSections(u: GetUsageResponse): List<QuotaSection> {
     val v = usageView(u)
-    val sections = sectionsOf(v.claude, v.agy, v.tiers, v.go, v.cliWindows).toMutableList()
-    for (a in v.accounts) sections.addAll(sectionsOf(a.claude, a.agy, emptyList(), a.go, a.cliWindows, " (${a.name})", a.account))
+    val gaps = { cli: String, account: String, lines: List<QuotaLine> -> gapsOf(u, cli, account, lines) }
+    val sections = sectionsOf(v.claude, v.agy, v.tiers, v.go, v.cliWindows, gaps).toMutableList()
+    for (a in v.accounts) sections.addAll(sectionsOf(a.claude, a.agy, emptyList(), a.go, a.cliWindows, gaps, " (${a.name})", a.account))
     return sections
+}
+
+/** What an account's meter gives no figure for, in a line ("5 hours: off now · Month: no limit"). One that [lines] has is left out: another of agy's pools lacks it. */
+private fun gapsOf(u: GetUsageResponse, cli: String, account: String, lines: List<QuotaLine>): String = u.gapsList.filter { g ->
+    val named = when (g.window) { "5h" -> Regex("five|hour|\\b5h"); "week" -> Regex("week|seven"); else -> Regex("month") }
+    g.cli == cli && g.account == account && lines.none { !it.minor && named.containsMatchIn("${it.label} ${it.title}".lowercase()) }
+}.joinToString(" · ") {
+    val window = when (it.window) { "5h" -> "5 hours"; "week" -> "Week"; "month" -> "Month"; else -> it.window }
+    val why = when (it.reason) {
+        UsageGapReason.USAGE_GAP_REASON_NO_LIMIT -> "no limit"
+        UsageGapReason.USAGE_GAP_REASON_OFF -> "off now"
+        UsageGapReason.USAGE_GAP_REASON_NOT_REPORTED -> "not reported"
+        else -> "no figure"
+    }
+    "$window: $why"
 }
 
 /** A provider's sections, from the default login's reading or an added account's (titled with the account's name). */
@@ -330,6 +347,7 @@ private fun sectionsOf(
     tiers: List<AgyTier>,
     goReadings: List<GoWindow>,
     cliReadings: List<CliWindowView>,
+    gaps: (cli: String, account: String, lines: List<QuotaLine>) -> String,
     suffix: String = "",
     account: String = "",
 ): List<QuotaSection> {
@@ -337,7 +355,7 @@ private fun sectionsOf(
     val claude = claudeWindows
         .filter { !minorWindow(it.key, it.label) || it.atReserve || it.reviewsOnly }
         .map { QuotaLine(windowLabel(it.key, it.label), "Claude ${it.label}", it.used, it.atReserve, it.reserve, it.reviewsOnly, it.resetsAtMs, elapsed = it.elapsed, pace = it.pace) }
-    if (claude.isNotEmpty()) sections.add(QuotaSection("claude", "Claude$suffix", claude, account))
+    if (claude.isNotEmpty()) sections.add(QuotaSection("claude", "Claude$suffix", claude, account, gaps("claude", account, claude)))
     val byLeft = agyReadings.sortedBy { it.left }
     val inUse = if (tiers.any { it.model.isNotEmpty() }) agyReadings.filter { rowIsUsed(it, tiers) }.map { it.group }.toSet() else emptySet()
     val gemini = agyReadings.any { it.isGemini() }
@@ -353,9 +371,9 @@ private fun sectionsOf(
             minor = gemini && !it.isGemini(), elapsed = it.elapsed, pace = it.pace,
         )
     }
-    if (agy.isNotEmpty()) sections.add(QuotaSection("agy", "agy$suffix", agy, account))
+    if (agy.isNotEmpty()) sections.add(QuotaSection("agy", "agy$suffix", agy, account, gaps("agy", account, agy)))
     val go = goReadings.map { w -> QuotaLine(w.label, "Go ${w.label}", w.used, w.reserve < 100 && w.used >= w.reserve, w.reserve, resetsAtMs = w.resetsAtMs, elapsed = w.elapsed, pace = w.pace) }
-    if (go.isNotEmpty()) sections.add(QuotaSection("go", "OpenCode Go$suffix", go, account))
+    if (go.isNotEmpty()) sections.add(QuotaSection("go", "OpenCode Go$suffix", go, account, gaps("opencode", account, go)))
     // Codex and Grok Build: one section per CLI, its windows as lines (a weekly pool is the week column of the bar).
     for (cli in cliReadings.map { it.cli }.distinct()) {
         val name = when (cli) { "codex" -> "Codex"; "cursor" -> "Grok Build"; else -> cli }
@@ -365,7 +383,7 @@ private fun sectionsOf(
                 resetsAtMs = it.resetsAtMs,
             )
         }
-        if (lines.isNotEmpty()) sections.add(QuotaSection(cli, "$name$suffix", lines, account))
+        if (lines.isNotEmpty()) sections.add(QuotaSection(cli, "$name$suffix", lines, account, gaps(cli, account, lines)))
     }
     return sections
 }

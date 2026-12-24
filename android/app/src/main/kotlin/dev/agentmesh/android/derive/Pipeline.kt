@@ -182,6 +182,8 @@ fun pipelineOf(o: RunOverview, repo: String, named: (agentId: String) -> String?
         val pr = p.pullRequest
         if (pr.state != "merged") continue
         val row = byId[pr.agentId]
+        // An earlier one of a worker with an open row, or of one about to be brought back, doesn't make it done.
+        if (if (row != null) row.tone != Tone.Merged else !rests(pr.agentId)) continue
         add(row?.agentId.orEmpty(), row?.title ?: shortName(p.agentName, repo), pr)
     }
     // A merged pull request the overview's done list does not carry (the lists are separate reads of the same state).

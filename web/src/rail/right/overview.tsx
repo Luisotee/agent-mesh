@@ -96,8 +96,7 @@ function tasksOf(at: HostLists, lead: Lead, o: RunOverview): Job[] {
     return { ...r, over: r.kind === 'work' && r.tone === 'done' }
   })
   jobs.sort((a, b) => Number(a.over) - Number(b.over) || a.rank - b.rank)
-  // A worker's earlier merged pull request is not a second task beside its own row.
-  const merged = recent.filter((m) => !jobs.some((j) => j.agentId === m.agentId)).map((m): Job => ({ agentId: m.agentId, title: m.title, about: '', kind: 'change', steps: [], at: 5, tone: 'merged', word: 'Merged', doing: '', needs: false, rank: 5, over: true, pr: { number: m.number, url: m.url } as PipelineRow['pr'] }))
+  const merged = recent.map((m): Job => ({ agentId: m.agentId, title: m.title, about: '', kind: 'change', steps: [], at: 5, tone: 'merged', word: 'Merged', doing: '', needs: false, rank: 5, over: true, pr: { number: m.number, url: m.url } as PipelineRow['pr'] }))
   return [...jobs, ...merged]
 }
 

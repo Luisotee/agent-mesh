@@ -163,15 +163,23 @@ fn cli_label(q: &Quota, name: String) -> Div {
 fn table_row(label: Div, q: &Quota, rail: &Rail) -> Div {
     let bars = q.bars();
     h_flex().items_start().child(label.flex_1().min_w_0()).children(SPANS.map(|(span, _)| {
-        cell().children(bars.iter().find(|w| w.span == span).map(|w| {
-            // The CLI's own words ("1h") where it gives no time.
-            let resets = w.resets_at.map_or_else(|| w.resets.clone(), short_time);
+        let Some(w) = bars.iter().find(|w| w.span == span) else {
+            // Said, not left out: a hole would read as a figure that is missing.
+            let gap = q.gap(span);
+            let row = h_flex().h(px(20.)).gap(px(6.)).items_center().child(h_flex().w(px(20.)).justify_center().child(div().w(px(8.)).h(px(1.5)).rounded_full().bg(rail.muted)));
+            return cell().child(
+                row.id(SharedString::from(format!("gap-{}-{}-{span:?}", q.name, q.account))).tip(gap.about).child(div().text_size(px(11.)).text_color(rail.muted).whitespace_nowrap().child(gap.word)),
+            );
+        };
+        // The CLI's own words ("1h") where it gives no time.
+        let resets = w.resets_at.map_or_else(|| w.resets.clone(), short_time);
+        cell().child(
             h_flex().gap(px(6.)).items_center().child(parts::ring(20., (w.used / 100.) as f32, color(w, q.vendor, rail), rail.track)).child(
                 v_flex()
                     .child(div().text_size(px(13.)).text_color(warning(w, rail).unwrap_or(rail.fg)).child(format!("{:.0}%", w.used)))
                     .when(!resets.is_empty(), |el| el.child(div().text_size(px(11.)).text_color(rail.muted).whitespace_nowrap().child(resets))),
-            )
-        }))
+            ),
+        )
     }))
 }
 

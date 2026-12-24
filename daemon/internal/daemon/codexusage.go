@@ -19,22 +19,48 @@ import (
 // covered by hand-set holds. Every failure is a nil reading, never a guessed number.
 
 type codexRateWindow struct {
-	UsedPercent float64 `json:"usedPercent"`
-	ResetsAt    int64   `json:"resetsAt"`
+	UsedPercent        float64 `json:"usedPercent"`
+	WindowDurationMins int64   `json:"windowDurationMins"` // 0 (null) when the backend names no length
+	ResetsAt           int64   `json:"resetsAt"`
+}
+
+// span is the window's length as CliUsageWindow.label names it, by its duration, else by its place in the reading.
+func (w *codexRateWindow) span(byPlace string) string {
+	switch days := float64(w.WindowDurationMins) / (24 * 60); {
+	case days <= 0:
+		return byPlace
+	case days < 2:
+		return usageWindowShort
+	case days < 15:
+		return usageWindowWeek
+	default:
+		return usageWindowMonth
+	}
+}
+
+// codexSpendLimit is the monthly spend limit a workspace may set for a person; `limit` is "unlimited" for none.
+type codexSpendLimit struct {
+	Limit            string  `json:"limit"`
+	RemainingPercent float64 `json:"remainingPercent"`
+	ResetsAt         int64   `json:"resetsAt"`
 }
 
 type codexRateLimits struct {
-	Primary   *codexRateWindow `json:"primary"`
-	Secondary *codexRateWindow `json:"secondary"`
+	Primary         *codexRateWindow `json:"primary"`
+	Secondary       *codexRateWindow `json:"secondary"`
+	IndividualLimit *codexSpendLimit `json:"individualLimit"`
 }
 
 type codexRateReading struct {
 	windows []struct {
 		label  string
+		span   string // usageWindowShort, usageWindowWeek or usageWindowMonth
 		weekly bool
 		used   float64
 		resets time.Time
 	}
+	// spend is the person's monthly spend limit, shown only: it holds nothing back. nil when the account has none.
+	spend   *codexSpendLimit
 	credits int
 	at      time.Time
 	// seen counts the windows the response actually carried (primary and secondary): a partial response
@@ -132,23 +158,28 @@ func (d *Daemon) fetchCodexRateLimits(ctx context.Context, env map[string]string
 			if res.RateLimitResetCredits != nil {
 				reading.credits = res.RateLimitResetCredits.AvailableCount
 			}
+			if l := res.RateLimits.IndividualLimit; l != nil && l.Limit != "unlimited" {
+				reading.spend = l
+			}
 			if w := res.RateLimits.Primary; w != nil {
 				reading.seen++
 				reading.windows = append(reading.windows, struct {
 					label  string
+					span   string
 					weekly bool
 					used   float64
 					resets time.Time
-				}{label: "primary window", used: w.UsedPercent, resets: codexResetTime(w.ResetsAt)})
+				}{label: "primary window", span: w.span(usageWindowShort), weekly: w.span(usageWindowShort) != usageWindowShort, used: w.UsedPercent, resets: codexResetTime(w.ResetsAt)})
 			}
 			if w := res.RateLimits.Secondary; w != nil {
 				reading.seen++
 				reading.windows = append(reading.windows, struct {
 					label  string
+					span   string
 					weekly bool
 					used   float64
 					resets time.Time
-				}{label: "secondary (weekly) window", weekly: true, used: w.UsedPercent, resets: codexResetTime(w.ResetsAt)})
+				}{label: "secondary (weekly) window", span: w.span(usageWindowWeek), weekly: w.span(usageWindowWeek) != usageWindowShort, used: w.UsedPercent, resets: codexResetTime(w.ResetsAt)})
 			}
 			return reading
 		}
