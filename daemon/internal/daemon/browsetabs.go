@@ -516,6 +516,12 @@ func (d *Daemon) sweepBrowseTabs(ctx context.Context) {
 			if isCourier(a) && courierAtLimit(a) && courierIsFollowup(d.store.Read(ctx), a) {
 				continue
 			}
+			if d.courierCollecting(d.store.Read(ctx), a) {
+				continue // the daemon collects by script from this copy (webapp_collect.go)
+			}
+			if rec, ok := courierCollectOf(d.store.Read(ctx), a.Id); ok && rec.Phase == "waiting" {
+				continue // stopped mid-collection (a restart): its copy restarts the collection after its resume
+			}
 			if !hasProcess(a) {
 				d.removeCourierSubmit(ctx, a.Id)
 			}

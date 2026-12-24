@@ -50,6 +50,17 @@ memory floor bound its couriers with the rest). When a courier cannot start for 
 CLI at once. The queued ask says so in its notes. A queue is stored: a daemon restart gives each still-queued ask to a CLI. A courier's slot frees when its `done` or `failed` is sent, not when the retire
 pass gets to it.
 
+**Who waits.** Only the setup and the submit need the courier's model. Once the prompt is submitted, the courier
+sends its two-line `SUBMITTED:` info (the chat, and what the picker showed) and ends its turn, and the daemon runs
+the recipe's wait and extract scripts in its tab itself, sending the `done` in the courier's name: the courier
+holds no local slot while the app works (a Deep Research run's 25 to 40 minutes included), and the answer arrives
+once, soon after it is ready. A daemon restart, a closed tab or a lost prompt copy does not lose it (the stored
+record restarts the wait, in a reopened tab; the copy is rewritten as already sent), up to 100 minutes for Deep
+Research or 30 for a chat from submission, then a `failed` with the chat address. A page no script can read goes
+back to the courier's model by one message once its model has a free slot. In the apps such a courier shows as
+waiting on the app ("researching, 12 min"), with its latest end time. File tools (image, video, music) and sites
+without wait and extract scripts keep the old way: the courier waits in its turn and reports itself.
+
 **Guards.** A prompt the daemon's secret finder flags (the one the knowledge scan uses) never goes to a web app: the ask
 stays on the CLIs and the reason names the kind and line, never the value. A courier whose answer failed, exited with no
 answer, or says `NEEDS LOCAL ACCESS:` (the question needs this machine) has its question run once more on the CLIs, by
