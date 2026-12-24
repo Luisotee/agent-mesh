@@ -1,6 +1,6 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { createStore, type StoreApi } from 'zustand/vanilla'
-import type { DesktopApi, HostInfo, NewHost, SocketEvent, SocketHandle } from '../shared/api'
+import type { PlatformApi, HostInfo, NewHost, SocketEvent, SocketHandle } from '../shared/api'
 import { waitingCount } from './derive'
 import { createMeshClient, type MeshClient } from './actions'
 import { HostConnection } from './connection'
@@ -12,6 +12,7 @@ import { listAccounts, listProfiles, listSettings, startSetup } from './actions'
 import { applyFrame, createHostStore, setAccounts, setProfiles, setSettings, storeSink, type HostStore } from './store'
 import type { Frame } from './connection'
 import { hostTransport } from './transport'
+import { go } from './rail/router'
 import { ActorClass } from './gen/agentmesh/v1/actor_pb'
 import type { Agent } from './gen/agentmesh/v1/types_pb'
 import type { ShellChange, ViewRequest } from './gen/agentmesh/v1/mesh_pb'
@@ -58,7 +59,7 @@ export interface HostHooks {
   shell(hostId: string, change: ShellChange): void
 }
 
-export function connectHost(api: Pick<DesktopApi, 'request' | 'openSocket' | 'shell'>, info: HostInfo, hooks?: HostHooks): HostRuntime {
+export function connectHost(api: Pick<PlatformApi, 'request' | 'openSocket' | 'shell'>, info: HostInfo, hooks?: HostHooks): HostRuntime {
   const store = createHostStore()
   const client = createMeshClient(hostTransport(api, info.id))
   const sink = storeSink(store)
@@ -243,7 +244,7 @@ export type AgentTab = 'chat' | 'terminal'
 
 export interface AppModel {
   store: StoreApi<AppState>
-  api: DesktopApi
+  api: PlatformApi
   load(): Promise<void>
   addHost(h: NewHost): Promise<void>
   /** Opens the chat with the setup agent of a host, starting it if it isn't running. `kind` names its CLI (another CLI restarts setup on it); `tier` its model tier. */
@@ -414,7 +415,7 @@ export function showView(app: AppModel, hostId: string, v: ViewRequest): void {
     case 'pr':
       if (!s.agents[v.agentId]) return
       app.selectAgent(hostId, v.agentId)
-      app.setPanel(true)
+      go({ at: 'agent', host: hostId, agent: v.agentId, view: 'overview' })
       return
     case 'run': {
       const run = s.runs[v.target]
@@ -422,7 +423,7 @@ export function showView(app: AppModel, hostId: string, v: ViewRequest): void {
       // The run's summary is the side panel of its lead's chat (a run with no agent yet has none: the project shows).
       if (lead) {
         app.selectAgent(hostId, lead.id)
-        app.setPanel(true)
+        go({ at: 'agent', host: hostId, agent: lead.id, view: 'overview' })
       } else if (run) app.selectHost(hostId)
       return
     }
@@ -433,13 +434,6 @@ export function showView(app: AppModel, hostId: string, v: ViewRequest): void {
   }
 }
 
-/** Goes to where something waits for the user: a message's card in its agent's chat, an agent's chat or terminal, or a pull request (its owner, with the side panel). */
-export function jumpTo(app: AppModel, hostId: string, t: JumpTarget): void {
-  if (t.kind === 'message') app.focusOnMessage({ hostId, id: t.messageId })
-  app.selectAgent(hostId, t.agentId, t.kind === 'terminal' ? 'terminal' : t.kind === 'pr' ? undefined : 'chat')
-  if (t.kind === 'pr') app.setPanel(true)
-}
-
 /** What went wrong opening the setup agent, in words the user can act on. */
 export function setupMessage(e: unknown): string {
   const err = ConnectError.from(e)
@@ -448,7 +442,7 @@ export function setupMessage(e: unknown): string {
 }
 
 /** The app's own state: which hosts, and what is selected. Everything else lives on a host. */
-export function createAppModel(api: DesktopApi): AppModel {
+export function createAppModel(api: PlatformApi): AppModel {
   const store = createStore<AppState>(() => ({ loaded: false, hosts: [], tab: 'chat', settingsOpen: false, pairOpen: false, watchOpen: false, paletteOpen: false, findOpen: false, firstRun: false, sidebarCollapsed: false, layout: 'desktop', drawerOpen: false, sheetOpen: false, hidden: {}, closedTabs: [], panelOpen: true, drafts: {}, settingsQuery: '', pins: {}, viewRequests: [], notices: [], shells: {}, shellsError: {}, ...emptyWorkspace() }))
   const set = store.setState
   // What the page's title and badge show: how many things wait on the user across the hosts.

@@ -4,6 +4,8 @@
 // origin's registry paths) goes through it. scripts/web-index.mjs puts the build's hash in the cache's name below, which
 // makes a new build a new cache and drops the old one.
 const CACHE = 'agent-mesh-assets-__BUILD__'
+// Where the client is: `/` on the page meshd serves, `/app/` on the hosted one, whose `/` is another page.
+const BASE = '__BASE__'
 
 self.addEventListener('install', () => self.skipWaiting())
 
@@ -17,7 +19,7 @@ self.addEventListener('activate', (event) => {
 })
 
 const OFFLINE = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>agent-mesh</title>
-<style>body{margin:0;display:grid;place-items:center;min-height:100vh;background:#282a36;color:#f8f8f2;font:15px system-ui,sans-serif;text-align:center;padding:24px}p{max-width:28em;color:#bfc4d9}</style>
+<style>body{margin:0;display:grid;place-items:center;min-height:100vh;background:#19181d;color:#fbf9ff;font:15px system-ui,sans-serif;text-align:center;padding:24px}p{max-width:28em;color:#c0bccb}</style>
 <div><h1 style="font-size:18px">agent-mesh can't reach its daemon</h1><p>This page comes from the machine that runs meshd, and it isn't answering: it is off, asleep or out of reach. Reload once it is back.</p></div>`
 
 self.addEventListener('fetch', (event) => {
@@ -35,7 +37,7 @@ self.addEventListener('fetch', (event) => {
         return res
       })(),
     )
-  } else if (req.mode === 'navigate') {
+  } else if (req.mode === 'navigate' && url.pathname.startsWith(BASE)) {
     event.respondWith(fetch(req).catch(() => new Response(OFFLINE, { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } })))
   }
 })
@@ -56,7 +58,7 @@ self.addEventListener('push', (event) => {
       body: n.body || '',
       tag: n.agent || n.kind || 'agent-mesh',
       icon: '/icon-192.png',
-      data: { agent: n.agent || '', tab: n.tab || '' },
+      data: { agent: n.agent || '', tab: n.tab || '', daemon: n.daemon || '' },
     }),
   )
 })
@@ -73,23 +75,26 @@ self.addEventListener('pushsubscriptionchange', (event) => {
   )
 })
 
-// A click opens the agent the notice is about: the open page is told, and none open starts one at /?agent=…&tab=…
+// A click opens the agent the notice is about: the open page is told, and none open starts one at ?agent=…&tab=…&daemon=…
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const { agent, tab } = event.notification.data || {}
+  const { agent, tab, daemon } = event.notification.data || {}
   event.waitUntil(
     (async () => {
-      const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      const pages = windows.filter((c) => new URL(c.url).pathname.startsWith(BASE))
       const page = pages.find((c) => c.visibilityState === 'visible') || pages[0]
       if (page) {
+        // Told first: a browser may refuse the focus, and the agent still opens.
+        page.postMessage({ type: 'notice-click', agent, tab, daemon })
         await page.focus()
-        page.postMessage({ type: 'notice-click', agent, tab })
         return
       }
       const q = new URLSearchParams()
       if (agent) q.set('agent', agent)
       if (tab) q.set('tab', tab)
-      await self.clients.openWindow(q.toString() ? '/?' + q : '/')
+      if (daemon) q.set('daemon', daemon)
+      await self.clients.openWindow(q.toString() ? BASE + '?' + q : BASE)
     })(),
   )
 })

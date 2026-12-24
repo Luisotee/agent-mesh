@@ -74,13 +74,16 @@ pub fn leg(start: Instant, over: Duration, a: Pose, b: Pose, cx: &App) -> Option
 /// GPUI clips and orders a moving picture by where its period starts, so the period is one that starts just as the motion
 /// does: the motion's time on the clock cut into whole periods of at least [`SPAN`]. Before that start the picture is
 /// far past its end.
+///
+/// A motion that begins sooner after the clock than it lasts has no such period: it would run again. That is `None` too,
+/// in the first seconds of the app.
 pub fn line(start: Instant, over: Duration, a: Pose, b: Pose, cx: &App) -> Option<TimedTransformation> {
     if parts::still(cx) {
         return None;
     }
     let begins = start.saturating_duration_since(CLOCK.get()?);
     let period = begins / u32::try_from(begins.as_nanos() / SPAN.as_nanos()).unwrap_or(u32::MAX).max(1);
-    if period.is_zero() {
+    if period.is_zero() || period < over {
         return None;
     }
     let end = Pose::between(a, b, period.as_secs_f32() / over.as_secs_f32());

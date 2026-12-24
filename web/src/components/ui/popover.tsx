@@ -11,7 +11,7 @@ export function Popover({ trigger, children, side = 'top', align = 'start', onOp
         <Base.Positioner side={side} align={align} sideOffset={4} className="z-50">
           <Base.Popup
             className={cn(
-              'w-72 max-w-[calc(100vw-1rem)] origin-(--transform-origin) rounded-md border bg-popover p-2 text-[13px] text-foreground shadow-lg outline-none transition-[scale,opacity] duration-100 ease-out motion-reduce:transition-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0',
+              'w-72 max-w-[calc(100vw-1rem)] origin-(--transform-origin) rounded-2xl border bg-popover p-2 text-sm text-foreground shadow-2xl shadow-black/40 outline-none transition-[scale,opacity] duration-100 ease-out motion-reduce:transition-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0',
               className,
             )}
           >
