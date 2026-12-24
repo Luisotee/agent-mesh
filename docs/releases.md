@@ -89,7 +89,7 @@ They live on the maintainer's machine in `~/.config/agent-mesh-release/` (mode 0
 scripts/release.sh --verify dist --pubkey release/minisign.pub
 ```
 
-It checks every SHA-256, verifies the signature over `SHA256SUMS` against the **pinned** public key (the key must be in the repo or given by the user: a public key shipped beside the archive proves nothing), checks the artifact set and that the host-arch archive's `bin/mesh version` prints the archive's version. Do this before uploading, and tell users the same command.
+It checks every SHA-256, verifies the signature over `SHA256SUMS` against the **pinned** public key (the key must be in the repo or given by the user: a public key shipped beside the archive proves nothing), checks that no file is missing or left out of `SHA256SUMS` (with the apps: every desktop file, the `latest*.yml` files, the APK and the AAB) and that the host-arch archive's `bin/mesh version` prints the archive's version. Do this before uploading, and tell users the same command.
 
 The pinned key was generated once with `minisign -G -W -p release/minisign.pub -s ~/.config/agent-mesh-release/minisign.key`. Rotating it means a new commit of `release/minisign.pub` and a note in the release.
 
@@ -154,16 +154,16 @@ Up to v0.6.15 the desktop app was an Electron one. The Rust app has its file nam
 0. Run `scripts/stale-research.sh` and re-check any research doc it flags (it never runs from `scripts/check.sh`, so a calendar date cannot fail a check).
 1. Verify `dist` as above, on the machine that built it.
 2. Write the release notes from the PR titles since the last tag.
-3. Create the release with every file of the folder: `gh release create v0.2.0 --target <the commit on main> --draft --title v0.2.0 --notes-file notes.md <dir>/*` (add `--prerelease` for one), check the draft's assets, then publish it (`gh release edit v0.2.0 --draft=false`), which creates the tag. Publishing is public. An app of v0.1.2 or later looks at pre-releases too (`allowPrerelease`), so a pre-release updates it. An app of v0.1.1 or older asks GitHub for the latest release, which skips pre-releases, so only a full release (not `--prerelease`) updates it: `v0.1.2` is published as a full release (no `--prerelease`) so that installed v0.1.1 apps update to it, and once an installed app is v0.1.2 or later a release may be a pre-release again. The Android app has no updater: users install the new APK over the old one (same release key, higher `versionCode`).
+3. Create the release with every file of the folder: `gh release create v0.2.0 --target <the commit on main> --draft --title v0.2.0 --notes-file notes.md <dir>/*` (add `--prerelease` for one), check the draft's assets, then publish it (`gh release edit v0.2.0 --draft=false`), which creates the tag. Publishing is public. The desktop app looks at pre-releases too, so a pre-release updates it like a full one; an Electron app of v0.1.1 or older finds full releases only. The Android app has no updater: users install the new APK over the old one (same release key, higher `versionCode`).
 4. Run `./install.sh` (or the release install) once on the maintainer machine so the installed daemon and skills match the tag.
 5. Install the release on the knowledge home, when it is another host: run `scripts/install-release.sh <archive> --pubkey release/minisign.pub` with the release's linux amd64 archive and confirm `mesh version` and `systemctl --user is-active agent-mesh` there. Use a plain ssh key, never `mesh ssh`: restarting the home through the mesh cuts you off.
-6. Publish the hosted page (below), so [agent-mesh.luisotee.com](https://agent-mesh.luisotee.com) runs the released client. Run it from the main checkout after `git pull`, never from a worker's worktree: a grant names the program's path and directory, and a worktree's path is new each run.
+6. Publish the page (below), so the website and [the browser client](https://agent-mesh.luisotee.com/app/) are the released ones; pass `--posthog-key`. Run it from the main checkout after `git pull`, never from a worker's worktree: a grant names the program's path and directory, and a worktree's path is new each run.
 7. Update the relay with `daemon/packaging/relay/update.sh` ([relay.md](relay.md#deploying-the-mesh2-relay-root-after-merge)): it swaps the binary, restarts the unit and rolls back by itself when the relay does not answer.
 8. Open the issues that the release closes, if the repo tracks work in issues rather than `TODO.md` (see `CONTRIBUTING.md`).
 
 ## Publish the page
 
-The hosted web client (agent-mesh.luisotee.com) is a static build served by Cloudflare Pages, from Cloudflare's edge, on the free plan: no server of ours carries it, and the relay (`relay.agent-mesh.luisotee.com`) is separate. Each release publishes it from the released commit:
+The website (`site/`, at [agent-mesh.luisotee.com](https://agent-mesh.luisotee.com/)) and the hosted web client (`web/`, at [/app/](https://agent-mesh.luisotee.com/app/)) are one static build served by Cloudflare Pages, from Cloudflare's edge, on the free plan: no server of ours carries it, and the relay (`relay.agent-mesh.luisotee.com`) is separate. Each release publishes it from the released commit:
 
 ```bash
 mesh secret run --name cloudflare-pages-deploy -- <checkout>/scripts/deploy-pages.sh --account-id <id> --posthog-key <phc_…>
