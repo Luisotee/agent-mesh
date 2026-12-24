@@ -9,7 +9,7 @@ import { Count, Disc, GroupTile, NewDot, Tile, Working } from '../parts/disc'
 import { useStarting } from '../new/starts'
 import { href, projectRoute, type Route } from '../router'
 import type { HostLists } from '../use'
-import { leadLine, leadTitle, shortTime } from '../words'
+import { doing, leadLine, leadTitle, shortTime } from '../words'
 import { allLeads, everyProject, isNew, useRail } from './rail'
 import { Finished, atWork } from './tree'
 
@@ -123,7 +123,7 @@ function Row({ at, project, lead, projects }: { at: HostLists; project?: Project
   return (
     <li style={toneStyle(project, projects)}>
       <a href={href({ at: 'agent', host: lead.hostId, agent: a.id })} className="flex items-center gap-4 px-4 py-2.5 active:bg-soft">
-        <Disc icon={leadIcon(lead, project)} size={56} lead lit={teamWorks(lead, at.lists)} status={{ ...status, badge }} />
+        <Disc icon={leadIcon(lead, project)} size={56} lead lit={teamWorks(lead, at.lists)} status={{ ...status, badge }} says={doing(s, at.lists, a)} />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-2">
             <span className={cn('min-w-0 flex-1 truncate text-[16px]', lead.unread ? 'font-extrabold' : 'font-bold')}>{leadTitle(lead, at.lists)}</span>

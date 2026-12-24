@@ -175,8 +175,10 @@ function reports(messages: Record<string, Message>): Map<string, Message> {
 }
 
 function viewsOf(s: HostState): Record<string, View> {
-  const asks = new Map(s.waiting.filter((w) => w.forUser).map((w) => [w.agentId, w]))
-  const prompts = new Map(s.permissions.filter((p) => !heldForLead(p)).map((p) => [p.agentId, p]))
+  // Nothing of a closed run waits: the host ends some prompts with no event, so one may still be held here.
+  const over = (id: string) => s.runs[s.agents[id]?.runId ?? '']?.status === RunStatus.CLOSED
+  const asks = new Map(s.waiting.filter((w) => w.forUser && !over(w.agentId)).map((w) => [w.agentId, w]))
+  const prompts = new Map(s.permissions.filter((p) => !heldForLead(p) && !over(p.agentId)).map((p) => [p.agentId, p]))
   const reported = reports(s.messages)
   const helpers = new Map<string, number>()
   const busy = new Map<string, Set<string>>()
@@ -205,7 +207,7 @@ function viewsOf(s: HostState): Record<string, View> {
       bucket: bucketOf(a, !!f.ask || !!f.prompt, prs, goesOn),
       workers: mine.size,
       // Without the run's messages nobody knows whether it reported.
-      cutShort: a.role === AgentRole.WORKER && stopped && s.messageLoad[a.runId] === 'loaded' && !f.report && !prs.some((p) => p.state === 'merged'),
+      cutShort: a.role === AgentRole.WORKER && stopped && !a.executorId && s.messageLoad[a.runId] === 'loaded' && !f.report && !prs.some((p) => p.state === 'merged'),
     }
   }
   return out

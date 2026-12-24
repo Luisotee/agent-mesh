@@ -13,7 +13,7 @@ export const EarlierPage = ({ sub }: { sub?: string }) => <ProjectPage id="histo
 /** The project's runs that are over: each opens its lead's chat. */
 function Body({ at, project: p }: Of) {
   useEffect(() => at.host.readOlderRuns(), [at.host])
-  const more = at.older > 0 && !at.olderFailed
+  const more = !at.olderFailed && (at.reading || at.older > 0)
   if (p.earlier.length === 0 && !more && !at.olderFailed) return <Blank icon={History}>No earlier run here</Blank>
   return (
     <Column>

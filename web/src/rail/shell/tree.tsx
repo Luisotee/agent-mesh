@@ -90,11 +90,11 @@ function Slim({ label, children, closed = false, max = Infinity, onOpen }: { lab
   )
 }
 
-/** The leads that are over. The older runs are read when it is opened: until then there may be more than it counts. */
+/** The leads that are over. The older runs are read when it is opened; until then whose they are is unknown, so none are counted. */
 export function Finished({ older, onOpen, children }: { older: number; onOpen: () => void; children: React.ReactNode[] }) {
   const n = children.length
   if (n === 0 && older === 0) return null
-  return <Slim label={older === 0 ? `${n} finished` : n > 0 ? `${n}+ finished` : 'Older runs'} max={10} closed onOpen={onOpen}>{children}</Slim>
+  return <Slim label={older === 0 ? `${n} finished` : n > 0 ? 'Finished' : 'Older runs'} max={10} closed onOpen={onOpen}>{children}</Slim>
 }
 
 /** Where each row's line comes from: one step in for each level. */
@@ -164,7 +164,7 @@ function LeadRow({ at, project, lead, open }: { at: HostLists; project: Project;
   const picked = !!a && a.id === open
   const body = (
     <>
-      <Disc icon={leadIcon(lead, project)} size={52} lead lit={teamWorks(lead, at.lists)} status={status} questions={lead.needs} />
+      <Disc icon={leadIcon(lead, project)} size={52} lead lit={teamWorks(lead, at.lists)} status={status} questions={lead.needs} says={a && doing(s, at.lists, a)} />
       <span className="min-w-0 flex-1">
         <span className="flex items-start gap-1.5">
           <span className={cn('line-clamp-2 min-w-0 flex-1 text-[15px] leading-5', lead.unread ? 'font-extrabold' : 'font-semibold')}>{title}</span>
@@ -197,7 +197,7 @@ function AgentRow({ at, agent: a, repo, projects, level, last, through = false, 
       {through && <span aria-hidden className="absolute top-0 bottom-0 border-l-2 border-tone/32" style={{ left: 41 }} />}
       <RowContextMenu entries={menu}>
         <a href={href({ at: 'agent', host: at.host.info.id, agent: a.id })} data-agent={a.id} data-parent={parent} data-level={level} aria-current={picked ? 'page' : undefined} style={{ ...(repo && toneStyle(repo, projects ?? [])), marginLeft: STEP + 24 + level * STEP }} className={cn('flex min-h-[60px] items-center gap-2.5 rounded-xl py-1.5 pr-2.5 pl-2 transition-colors', picked ? 'bg-picked' : 'hover:bg-picked/50', ended && 'opacity-75')}>
-          <Disc icon={roleIcon(a)} size={42} status={status} does={a.role === AgentRole.ROOT ? undefined : glyphOf(word)} step={stepOf(a)} />
+          <Disc icon={roleIcon(a)} size={42} status={status} does={a.role === AgentRole.ROOT ? undefined : glyphOf(word)} says={word} step={stepOf(a)} />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15px] leading-5 font-semibold">{view?.name ?? a.name}</span>
             <span className="mt-0.5 flex min-w-0 items-center gap-2 text-[13px]">

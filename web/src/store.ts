@@ -440,6 +440,11 @@ export function dropPrompt(agentId: string, id: string): (s: HostState) => Parti
   }
 }
 
+/** `planner`'s plan is built by `executor` (`ApproveAgent`'s answer). */
+export function handedOver(planner: string, executor: string): (s: HostState) => HostState {
+  return (s) => withAgent(withAgent(s, planner, (a) => ({ ...a, executorId: executor })), executor, (a) => ({ ...a, plannerId: planner }))
+}
+
 function withRun(s: HostState, id: string, change: (r: Run) => Run): HostState {
   const r = s.runs[id]
   return r ? { ...s, runs: { ...s.runs, [id]: change(r) } } : s

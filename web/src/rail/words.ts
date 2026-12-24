@@ -1,10 +1,10 @@
-import { exitKind, isLead } from '@/derive'
+import { exitKind, isLead, isStandbyPlanner } from '@/derive'
 import { AgentWaitKind } from '@/gen/agentmesh/v1/mesh_pb'
 import { PermissionKind } from '@/gen/agentmesh/v1/mesh_pb'
 import { AgentPhase, AgentRole, AgentState, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import type { HostState } from '@/store'
 import type { ToolCall } from '@/transcript'
-import { shortName, waitUntil, type Lead, type Lists } from './lists'
+import { isAlive, shortName, waitUntil, type Lead, type Lists } from './lists'
 
 /** What the host's records are called (`app/crates/client/src/words.rs`, `chat.rs`). */
 
@@ -43,16 +43,18 @@ export function doing(s: HostState, lists: Lists, a: Agent): string {
     return o ? (isLead(o) ? 'Waiting on the lead' : `Waiting on ${shortName(o)}`) : who ? `Waiting on ${who}` : 'Waiting'
   }
   if (view?.stage === 'needs') return 'Needs you'
+  // Its builder carries the plan out; it is there for questions about it.
+  if (a.state === AgentState.IDLE && isStandbyPlanner(a, s.agents)) return 'Planned'
+  if (!isAlive(a) && !a.pendingReopen) return lastWord(s, lists, a)[0]
   if (view?.stage === 'failed') return 'Failed'
   if (a.state === AgentState.LIMITED) return 'At a limit'
   if (a.state === AgentState.STARTING) return 'Starting'
-  if (a.state === AgentState.EXITED && exitKind(a) !== 'finished') return exitKind(a) === 'failed' ? 'Failed' : 'Stopped'
-  if (view?.cutShort) return 'Stopped'
   if (view?.stage === 'done' || a.state === AgentState.EXITED || a.state === AgentState.RETIRED) return 'Finished'
   if (a.state === AgentState.UNKNOWN) return 'Quiet'
   if (a.state === AgentState.IDLE) {
     if (view && view.workers > 0) return `Waiting on ${view.workers} ${view.workers === 1 ? 'agent' : 'agents'}`
     switch (wait?.kind) {
+      case AgentWaitKind.DIALOG: return 'Needs you'
       case AgentWaitKind.BACKGROUND: return view?.stage === 'checks' ? 'Checks' : 'Waiting on a job'
       case AgentWaitKind.DECLARED: return waitUntil(wait) ? `Continues ${shortTime(waitUntil(wait)!)}` : on(wait.from)
       case AgentWaitKind.ANSWER: return on(wait.from)
@@ -90,6 +92,8 @@ export function lastWord(s: HostState, lists: Lists, a: Agent): [string, boolean
   if (prs.some((p) => p.state === 'merged')) return ['Merged', true]
   if (view?.stage === 'failed' || exit === 'failed') return ['Failed', false]
   if (a.stateDetail.startsWith('retired at its usage limit')) return ['At a limit', false]
+  // Its plan was handed to the agent that builds it.
+  if (a.phase === AgentPhase.PLANNING && a.executorId) return ['Planned', true]
   if (exit === 'stopped' || view?.cutShort) return ['Stopped', false]
   if (prs.some((p) => p.state === 'open')) return ['Pull request open', true]
   return [a.role === AgentRole.ASKER ? 'Answered' : a.role === AgentRole.REVIEWER ? 'Reviewed' : a.role === AgentRole.RESEARCHER ? 'Researched' : 'Finished', true]
