@@ -30,6 +30,8 @@ pub struct View {
     overview: Load<GetRunOverviewResponse>,
     cost: Load<GetCostResponse>,
     due: bool,
+    /// This visit has read once: the first reading waits for nothing.
+    read: bool,
 }
 
 fn tokens(n: i64) -> String {
@@ -93,9 +95,10 @@ pub(crate) fn hand_over(host: Host, state: &HostState, run: String, window: &mut
 impl View {
     pub fn new(ctx: Ctx, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let run = ctx.run.clone().unwrap_or_default();
+        let (overview, cost) = (kit::kept(&ctx, &format!("overview/{run}"), cx), kit::kept(&ctx, &format!("cost/{run}"), cx));
         // Only this run's events read it again.
         kit::keep(&ctx, window, cx, move |s| s.run_epoch.get(&run).copied().unwrap_or_default(), |this, _, cx| this.later(cx));
-        Self { ctx, overview: Load::default(), cost: Load::default(), due: false }
+        Self { ctx, overview, cost, due: false, read: false }
     }
 
     /// Reads again after a pause: a run in motion sends events far faster than the host should be asked for its cost.
@@ -104,7 +107,7 @@ impl View {
             return;
         }
         self.due = true;
-        let pause = if self.overview.value.is_some() { Duration::from_secs(2) } else { Duration::ZERO };
+        let pause = if self.read { Duration::from_secs(2) } else { Duration::ZERO };
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(pause).await;
             let _ = this.update(cx, |this, cx| {
@@ -117,6 +120,7 @@ impl View {
 
     fn load(&mut self, cx: &mut Context<Self>) {
         let (Some(host), Some(run)) = (&self.ctx.host, self.ctx.run.clone()) else { return };
+        self.read = true;
         host.load_messages(&run, false);
         let overview = host.api().get_run_overview(GetRunOverviewRequest { run_id: run.clone(), ..Default::default() });
         let cost = host.api().get_cost(GetCostRequest { run_id: run, ..Default::default() });

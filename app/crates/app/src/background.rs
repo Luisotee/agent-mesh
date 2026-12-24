@@ -25,6 +25,9 @@ const UPDATE: &str = "app-update";
 
 type Act = Box<dyn FnOnce(&mut Shell, &mut Window, &mut Context<Shell>)>;
 
+/// The device's key of the unsent text, by box.
+const DRAFTS: &str = "drafts";
+
 /// What a closed window leaves for the next one.
 #[derive(Default)]
 pub struct Left {
@@ -73,6 +76,14 @@ pub fn start(client: Client, events: Events, link: Option<PairingLink>, cx: &mut
 
 impl Background {
     fn new(client: Client, mut events: Events, cx: &mut Context<Self>) -> Self {
+        cx.on_app_quit(|this, cx| {
+            if let Some(shell) = this.window.as_ref().and_then(|(_, shell)| shell.upgrade()) {
+                this.left.drafts = shell.read(cx).typed(cx);
+            }
+            this.keep_drafts();
+            async {}
+        })
+        .detach();
         cx.spawn(async move |this, cx| {
             while let Some(event) = events.recv().await {
                 if this.update(cx, |this, cx| this.on_event(event, cx)).is_err() {
@@ -110,8 +121,9 @@ impl Background {
         cx.on_system_notification_response(move |response, cx| {
             let _ = me.update(cx, |this, cx| this.answered(&response.tag, cx));
         });
+        let left = Left { drafts: client.store().get(DRAFTS).unwrap_or_default(), ..Left::default() };
         Self::start_tray(cx);
-        Self { client, window: None, opening: false, then: Vec::new(), left: Left::default(), tray: None, waiting: 0, hosts: Vec::new(), targets: HashMap::new(), told: String::new() }
+        Self { client, window: None, opening: false, then: Vec::new(), left, tray: None, waiting: 0, hosts: Vec::new(), targets: HashMap::new(), told: String::new() }
     }
 
     // ── the window ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -172,10 +184,20 @@ impl Background {
 
     fn opened(&mut self, handle: AnyWindowHandle, shell: &Entity<Shell>, cx: &mut Context<Self>) {
         self.window = Some((handle, shell.downgrade()));
-        cx.observe_release(shell, |this, shell, cx| this.left = shell.leave(cx)).detach();
+        cx.observe_release(shell, |this, shell, cx| {
+            this.left = shell.leave(cx);
+            this.keep_drafts();
+        })
+        .detach();
         for act in take(&mut self.then) {
             let _ = handle.update(cx, |_, window, cx| shell.update(cx, |shell, cx| act(shell, window, cx)));
         }
+    }
+
+    /// The unsent text of the boxes is kept on this device, for the app's next start.
+    fn keep_drafts(&self) {
+        self.client.store().set(DRAFTS, &self.left.drafts);
+        self.client.store().flush();
     }
 
     fn window_closed(&mut self, cx: &mut Context<Self>) {

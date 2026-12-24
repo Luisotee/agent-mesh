@@ -185,6 +185,7 @@ ACTOR_CLASS_WORKER
   /agentmesh.v1.MeshService/ApproveAgent
   /agentmesh.v1.MeshService/Ask
   /agentmesh.v1.MeshService/CallConnector
+  /agentmesh.v1.MeshService/CancelHeldTask
   /agentmesh.v1.MeshService/CheckBreakGlass
   /agentmesh.v1.MeshService/CheckConflicts
   /agentmesh.v1.MeshService/Complete

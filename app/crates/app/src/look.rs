@@ -21,6 +21,8 @@ pub struct Entry<'a> {
     pub repo: &'a str,
     pub repos: Vec<&'a str>,
     pub leads: Vec<&'a Lead>,
+    /// Its ended ones.
+    pub earlier: Vec<&'a Lead>,
     /// How many of its leads wait for the user.
     pub needs: usize,
     /// The colour the user gave it, by name; empty when none.
@@ -39,6 +41,7 @@ impl<'a> Entry<'a> {
             repo: &p.repo,
             repos: vec![&p.name],
             leads: p.leads.iter().collect(),
+            earlier: p.earlier.iter().collect(),
             needs: p.needs + dialogs(lists, p.leads.iter()),
             colour: &p.colour,
             shown: p.shown,
@@ -55,10 +58,16 @@ impl<'a> Entry<'a> {
             repo: "",
             repos: g.projects.iter().map(|p| p.name.as_str()).collect(),
             leads: all().flat_map(|p| &p.leads).collect(),
+            earlier: all().flat_map(|p| &p.earlier).collect(),
             needs: g.needs + dialogs(lists, all().flat_map(|p| &p.leads)),
             colour: &g.colour,
             shown: g.projects.iter().any(|p| p.shown),
         }
+    }
+
+    /// The run is this project's, ended or not.
+    pub fn holds(&self, run: &str) -> bool {
+        self.leads.iter().chain(&self.earlier).any(|l| l.run.id == run)
     }
 
     /// The icon it starts with when no other project has it, from what does not change when the user names it.

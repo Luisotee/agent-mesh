@@ -1413,6 +1413,11 @@ func (d *Daemon) moveLimitedCrossCLI(ctx context.Context, agentID string) error 
 	pick, notes, ok := d.nextEntry(ctx, r, a, nil, false)
 	if !ok {
 		d.log.Debug("limit move", "agent", a.Name, "result", "waits for its reset", "notes", notes)
+		why := "no other model or CLI can take its work now"
+		if len(notes) > 0 {
+			why += " (" + strings.Join(notes, "; ") + ")"
+		}
+		d.tellBlocked(ctx, r, a, why)
 		return nil
 	}
 	_, err = d.handOverStopped(ctx, a, pick, stopMove{
@@ -1613,20 +1618,28 @@ func (d *Daemon) settleLimitTx(ctx context.Context, agentID, auto string) (cross
 
 // settleLimitedMember settles an agent stopped at a usage limit that lasts until `until` and that it is not
 // moved off (`reason` says why, in the member's line), when it is a pending member of its parent's collected
-// ask and `until` is past the ask's deadline (or `always`, when nothing will bring it back): the round would wait out `ask.timeout` for a reviewer that cannot answer. The member's own work is untouched
+// ask and `until` is past the ask's deadline (or `always`, when nothing will bring it back): the round would wait out
+// `ask.timeout` for a reviewer that cannot answer. A reviewer another can replace is marked for that once its limit
+// lasts past limitWait, deadline or not. The member's own work is untouched
 // (a later report still reaches its parent as an ordinary one). It returns the message that rings the caller when
 // this was the last member pending.
 func (d *Daemon) settleLimitedMember(tx *store.Tx, a *v1.Agent, until time.Time, reason string, always bool) (*v1.Message, error) {
 	ask, idx, err := collecting(tx.Reader, a.Id, a.ParentId)
-	if err != nil || ask == nil || !always && (ask.Deadline == nil || !until.After(ask.Deadline.AsTime())) {
+	if err != nil || ask == nil {
 		return nil, err
+	}
+	replaceable := (ask.Kind == v1.AskKind_ASK_KIND_REVIEW || ask.Kind == v1.AskKind_ASK_KIND_PEERS && len(ask.PeerRequest) > 0) &&
+		ask.Collected && replacedIn(ask) < stuckReplacements
+	past := always || ask.Deadline != nil && until.After(ask.Deadline.AsTime())
+	if !past && (!replaceable || until.Sub(tx.Now()) < d.limitWait(tx.Reader)) {
+		return nil, nil
 	}
 	line := "at its usage limit"
 	if !until.IsZero() {
 		line += " until " + until.UTC().Format(time.RFC3339)
 	}
 	line += ", and " + reason
-	if (ask.Kind == v1.AskKind_ASK_KIND_REVIEW || ask.Kind == v1.AskKind_ASK_KIND_PEERS && len(ask.PeerRequest) > 0) && ask.Collected && replacedIn(ask) < stuckReplacements {
+	if replaceable {
 		// Another CLI takes the place of a limited reviewer: marked here, done by replaceStuckReviewers once the round has
 		// finished starting (it skips a round that is still starting), which settles it as limited when none can. The
 		// member stays pending meanwhile, so the round is not finished under it, even while it is still starting: a

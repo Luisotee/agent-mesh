@@ -24,6 +24,7 @@ mod new_lead;
 mod operator;
 mod pages;
 mod palette;
+mod pan;
 mod parts;
 mod picker;
 mod projects;

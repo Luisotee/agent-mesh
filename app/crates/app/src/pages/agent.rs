@@ -29,7 +29,9 @@ impl View {
         kit::keep(&ctx, window, cx, |_| (), |this, _, cx| this.load(cx));
         // The list and the worktree move while the agent works.
         kit::every(window, cx, |_| Duration::from_secs(10), |this, _, cx| this.load(cx));
-        Self { ctx, progress: Load::default(), changes: Load::default() }
+        let agent = ctx.agent.clone().unwrap_or_default();
+        let (progress, changes) = (kit::kept(&ctx, &format!("progress/{agent}"), cx), kit::kept(&ctx, &format!("changes/{agent}"), cx));
+        Self { ctx, progress, changes }
     }
 
     fn load(&mut self, cx: &mut Context<Self>) {
