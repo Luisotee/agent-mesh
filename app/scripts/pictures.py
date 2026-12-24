@@ -30,8 +30,7 @@ os.environ['AGENT_MESH_UI_NAME'] = 'pictures'
 PLAN = """# Plan: return `restockedAt` on GET /products/:id
 
 ## Findings
-- `products.restocked_at` already exists (migration 0042) but `ProductDto` drops it (`src/products/dto.ts:18`).
-- The handler reads through `ProductRepo.find`, which selects every column.
+- `products.restocked_at` is there (migration 0042); `ProductDto` drops it.
 
 ## Steps
 1. Add `restockedAt: string | null` (ISO 8601) to `ProductDto` and its mapper.
@@ -232,6 +231,7 @@ class Stage:
         api, web = self.repo('shop-api', {}), self.repo('shop-web', {'src/components/ProductCard.tsx': CARD})
         weather = self.repo('weather-api', {})
         self.mesh('set', '--key', 'projects.looks', '--value', json.dumps({web: {'colour': 'teal'}, api: {'colour': 'violet'}, weather: {'colour': 'sky'}}))
+        self.mesh('set', '--key', 'projects.groups', '--value', json.dumps({'Shop': [web, api]}))
         self.mesh('set', '--key', 'repos.user_approves_plans', '--value', json.dumps([api]))
         self.mesh('set', '--key', 'projects.shown', '--value', json.dumps([web, api, weather]))
         lead, search, hourly = self.lead('Back-in-stock badge', web, 'lead'), self.lead('Fix the search filters', web, 'search'), self.lead('Add hourly forecasts', weather, 'lead')
@@ -327,7 +327,9 @@ class Clip:
     """Looks at the window as often as it can while the steps run, for scripts/clips.py."""
 
     def __init__(self, stage, folder):
-        self.folder, self.starts, self.poster, self.on = folder, [], 0, True
+        self.folder, self.starts, self.lasted, self.poster, self.on = folder, [], [], 0, True
+        self.showing = threading.Event()
+        self.showing.set()
         os.makedirs(folder, exist_ok=True)
         for old in glob.glob(f'{folder}/*.png'):
             os.remove(old)
@@ -339,10 +341,20 @@ class Clip:
 
     def run(self):
         while self.on:
+            self.showing.wait()
             self.starts.append(time.time())
             shot = f'{self.stage.dir}/frame.png'
             subprocess.run(['docker', 'exec', '-e', f'DISPLAY=:{self.display}', 'agent-mesh-ui-pictures', 'import', '-window', 'root', '-resize', '50%', shot], check=True)
             shutil.move(shot, f'{self.folder}/{len(self.starts) - 1:03d}.png')
+            self.lasted.append(time.time() - self.starts[-1])
+
+    def cut(self):
+        """Leaves out what happens until `go_on`."""
+        self.showing.clear()
+        time.sleep(1)  # the look under way
+
+    def go_on(self):
+        self.showing.set()
 
     def mark(self):
         self.poster = len(self.starts)
@@ -350,9 +362,8 @@ class Clip:
     def end(self):
         self.on = False
         self.thread.join()
-        ends = self.starts[1:] + [time.time()]
         with open(f'{self.folder}/clips.json', 'w') as f:
-            json.dump({'durations': [round((b - a) * 1000) for a, b in zip(self.starts, ends)], 'poster': min(self.poster, len(self.starts) - 1)}, f)
+            json.dump({'durations': [round(s * 1000) for s in self.lasted], 'poster': min(self.poster, len(self.starts) - 1)}, f)
         print(f'{self.folder}: {len(self.starts)} frames')
 
 
@@ -391,10 +402,14 @@ def pictures(stage, out):
     time.sleep(2.5)
     # The plan is built by the CLI that wrote it.
     stage.mesh('set', '--key', 'agents.kinds_off', '--value', '["agy","opencode"]')
+    # Without the pop-up, which says what the changed row does too, over the list of tasks.
+    hero.cut()
     cam.press('Approve', 900)
     cam.press(LEAD, 400)
     stage.idle('shop-api-restocked-at')
     stage.work('shop-api-restocked-at')
+    time.sleep(11)  # it goes by itself after ten seconds
+    hero.go_on()
     time.sleep(4)
     hero.end()
 
