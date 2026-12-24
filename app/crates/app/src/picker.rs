@@ -111,6 +111,11 @@ impl Shell {
         }
     }
 
+    /// Has the models read again: another host's are other ones.
+    pub(crate) fn forget_choices(&mut self) {
+        self.picker.asked = None;
+    }
+
     fn load_choices(&mut self, target: Target, cx: &mut Context<Self>) {
         self.picker.asked = Some(target.clone());
         let Some(slot) = self.slot() else { return };

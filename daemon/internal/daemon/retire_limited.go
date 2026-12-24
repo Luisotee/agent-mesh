@@ -91,6 +91,9 @@ func (d *Daemon) retireLimitedPass(ctx context.Context) {
 			now.Sub(a.LastActivity.AsTime()) < grace {
 			continue
 		}
+		if d.courierCollectWaiting(r, a) {
+			continue // collected by script: retiring it would strand its answer (webapp_collect.go)
+		}
 		until, err := d.limitEnd(r, a, now)
 		if err != nil || until.IsZero() || until.Sub(now) < far {
 			continue
@@ -137,6 +140,9 @@ func (d *Daemon) retireLimited(ctx context.Context, agentID string, grace, far t
 			now.Sub(a.LastActivity.AsTime()) < grace || a.TerminalId == "" || a.SessionId == "" ||
 			a.Role == v1.AgentRole_AGENT_ROLE_ROOT || a.Plain || a.RemoteId != "" {
 			return nil
+		}
+		if d.courierCollectWaiting(tx.Reader, a) {
+			return nil // collected by script (webapp_collect.go)
 		}
 		until, err := d.limitEnd(tx.Reader, a, now)
 		if err != nil || until.IsZero() || until.Sub(now) < far {

@@ -217,6 +217,8 @@ impl Shell {
                 self.open_project(&key, window, cx);
                 self.open_agent(&run, None, cx);
             }
+            // In the open project; with none open, the page asks.
+            Go::NewLead if self.nav.project.is_none() => self.open_new_lead(window, cx),
             Go::NewLead => {
                 self.nav.page = Page::NewLead;
                 cx.notify();

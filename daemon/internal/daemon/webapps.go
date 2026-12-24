@@ -641,7 +641,7 @@ func (d *Daemon) courierTurnOf(r store.Reader, agentID string) (courierTurn, boo
 func courierTask(w *webappRecipe, promptFile, submitFile, browser, group string, deep bool, picks []webappChoice, tl, resume string) string {
 	mode := "a chat answer"
 	if deep {
-		mode = "a Deep Research report (a plan to confirm, then about 25 to 40 minutes: wait in your turn with the recipe's wait script, COURIER.md)"
+		mode = "a Deep Research report (a plan to confirm, then about 25 to 40 minutes: after you submit, send `SUBMITTED:` and end your turn; the daemon waits, extracts and reports, COURIER.md)"
 	}
 	use := "browser: the preferred one (omit `--browser`)"
 	if browser != "" {
@@ -650,7 +650,7 @@ func courierTask(w *webappRecipe, promptFile, submitFile, browser, group string,
 	return "Research (read-only): you are the courier of the " + w.Label + " (your card is COURIER.md, named in your first doorbell: read it first). " +
 		"Carry the prompt in `" + promptFile + "` to " + w.URL + " and hand the answer back as your `done`. Wanted: " + mode + ". " +
 		"For the submit step, point the script at the private copy `" + submitFile + "` (the app's file sandbox can read that folder, not the run folder; the daemon made it and removes it when you end). " +
-		use + "; tab group: `" + group + "` (your browse tabs go in it: the recipe's `--group`); origins: " + strings.Join(w.Origins, ", ") + ". Change no repo file, make no commit, push nothing; send the prompt file's text and nothing else. If the question needs this machine (its files, commands or history), send only `NEEDS LOCAL ACCESS: <why>` as the answer.\n\n" +
+		use + "; tab group: `" + group + "` (your browse tabs go in it: the recipe's `--group`); origins: " + strings.Join(w.Origins, ", ") + ". Change no repo file, make no commit, push nothing; send the prompt file's text and nothing else. After the prompt is submitted, send the two-line `SUBMITTED:` info (COURIER.md) and end your turn: the daemon waits, extracts and reports from there (a file tool still needs you: COURIER.md says which). If the question needs this machine (its files, commands or history), send only `NEEDS LOCAL ACCESS: <why>` as the answer.\n\n" +
 		"## The " + w.Label + " recipe\n\nLimit words on the page: " + strings.Join(w.LimitText, "; ") + ". Default hold when the page names no reset: " + w.holdFor().String() + "." + webappPickText(w, picks) + tl + "\n\n" + w.Steps + resumeText(resume)
 }
 
@@ -663,8 +663,9 @@ func resumeText(resume string) string {
 	}
 	return "\n\n## Resume: the prompt was already submitted\n\nThe courier before you submitted this prompt in " + resume +
 		" and stopped at its usage limit. Open that chat in your tab (the recipe's steps say how to open a chat), do not submit " +
-		"the prompt again, and collect the answer there as the recipe's steps say for this mode: a Deep Research run still " +
-		"working is waited for in your turn, a finished one is extracted. If the chat cannot be opened, say so in the answer's " +
+		"the prompt again, and send the two-line `SUBMITTED:` info for that chat, then end your turn: the daemon waits and " +
+		"extracts there (a Deep Research run still working included) and sends the `done` in your name — except a file tool, " +
+		"which the daemon does not collect: that one you wait for and report yourself. If the chat cannot be opened, say so in the answer's " +
 		"header and submit the prompt file as usual."
 }
 
