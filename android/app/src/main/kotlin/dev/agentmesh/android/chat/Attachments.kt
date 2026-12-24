@@ -62,9 +62,6 @@ fun splitRefs(text: String): Pair<List<String>, String> {
     return paths to rest.joinToString("\n").trimStart()
 }
 
-/** What a prompt line names when it is an attachment line: its path, or null. */
-fun refPath(line: String): String? = REF.find(line.trim())?.groupValues?.get(1)
-
 private val STORED = Regex("^i[a-z0-9]{10}-")
 
 /**

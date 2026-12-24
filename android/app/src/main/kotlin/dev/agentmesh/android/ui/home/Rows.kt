@@ -62,10 +62,10 @@ import dev.agentmesh.android.derive.ActKind
 import dev.agentmesh.android.derive.actOf
 import dev.agentmesh.android.derive.isWorking
 import dev.agentmesh.android.derive.stepOf
-import dev.agentmesh.android.derive.modelLabel
+import dev.agentmesh.android.derive.leadWords
+import dev.agentmesh.android.derive.modelName
 import dev.agentmesh.android.derive.shortName
 import dev.agentmesh.android.derive.shortWhen
-import dev.agentmesh.android.derive.statusSentence
 import dev.agentmesh.android.notify.Tab
 import dev.agentmesh.android.theme.Tone
 import dev.agentmesh.android.ui.AgentAction
@@ -93,13 +93,14 @@ val LocalOpenAgent = compositionLocalOf<Pair<String, String>?> { null }
 /** "Opus 5.6 medium": what an agent runs on, for a row beside its vendor's mark. */
 fun modelWords(a: Agent): String {
     val model = a.model.ifEmpty { a.observedModel }
-    return listOf(if (model.isEmpty()) "${a.kind} default" else modelLabel(model), effortLabel(a.effort.ifEmpty { a.observedEffort }).lowercase()).filter { it.isNotEmpty() }.joinToString(" ")
+    val effort = a.effort.ifEmpty { a.observedEffort }
+    return listOf(modelName(a.kind, model, effort), effortLabel(effort).lowercase()).filter { it.isNotEmpty() }.joinToString(" ")
 }
 
 @Composable
 fun ModelMark(a: Agent, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        VendorIcon(a.kind, a.model, size = 12.dp)
+        VendorIcon(a.kind, a.model.ifEmpty { a.observedModel }, size = 12.dp)
         Text(modelWords(a), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -179,7 +180,7 @@ private fun busyWords(l: LeadItem): String {
     return when {
         l.busy > 0 -> "${l.busy} ${if (l.busy == 1) "agent" else "agents"} at work"
         waiting > 0 -> "$waiting ${if (waiting == 1) "agent" else "agents"} waiting"
-        l.row.ledBy != null -> "Led by ${l.row.ledBy.name}"
+        l.row.ledBy != null -> "Led by ${shortName(l.row.ledBy)}"
         l.row.withoutLead -> "No lead"
         else -> ""
     }
@@ -203,7 +204,7 @@ fun LeadCard(l: LeadItem, tone: Tone, canAct: Boolean, a: HomeActions, waits: Ma
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     val own = l.line.asks && l.line.who == "Lead"
                     Text(
-                        if (own) l.line.text else l.row.ledBy?.let { "Led by ${it.name}" } ?: if (l.row.withoutLead) "No lead" else lead?.let { statusSentence(it, waits[it.id], l.busy) } ?: "No agent yet",
+                        if (own) l.line.text else l.row.ledBy?.let { "Led by ${shortName(it)}" } ?: if (l.row.withoutLead) "No lead" else lead?.let { leadWords(it, waits[it.id], l.busy) } ?: "No agent yet",
                         style = MaterialTheme.typography.bodyMedium, color = if (own) r.needText else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                     if (lead != null) ModelMark(lead)
@@ -313,7 +314,7 @@ fun LeadMenu(l: LeadItem, canAct: Boolean, a: HomeActions, dismiss: () -> Unit) 
         MenuItem("Add an agent", Lucide.Plus, enabled = open, tag = "menu-add-agent") { dismiss(); a.addAgent(r.hostId, r.run.id) }
         MenuItem("Rename…", Lucide.Pencil, tag = "menu-rename-run") { act(AgentAction.RenameRun(r.run.id, r.run.title.ifEmpty { r.title })) }
         if (open && !r.run.setup && lead != null) {
-            if (r.ledBy != null) MenuItem("Give back to ${r.lead?.name ?: "its own lead"}…", Lucide.Users, tag = "menu-give-back") { act(AgentAction.GiveBack(r.run.id, r.title, r.lead?.name ?: "Its own lead")) }
+            if (r.ledBy != null) MenuItem("Give back to ${r.lead?.let(::shortName) ?: "its own lead"}…", Lucide.Users, tag = "menu-give-back") { act(AgentAction.GiveBack(r.run.id, r.title, r.lead?.let(::shortName) ?: "Its own lead")) }
             MenuItem("Hand over to…", Lucide.Users, tag = "menu-hand-over") { act(AgentAction.HandOver(r.run.id, r.title)) }
         }
         MenuItem("Stop the run…", Lucide.CircleStop, enabled = open, tag = "menu-stop-run") { act(AgentAction.StopRun(r.run.id, r.title)) }
@@ -333,9 +334,9 @@ fun AgentMenu(hostId: String, agent: Agent, canAct: Boolean, a: HomeActions, dis
     if (canAct) {
         MenuItem("Terminal", Lucide.SquareTerminal, enabled = live && agent.terminalId.isNotEmpty(), tag = "menu-terminal") { dismiss(); a.openAgent(hostId, agent.id, Tab.Terminal) }
         if (live) {
-            if (agent.adoptedPid == 0) MenuItem("Shut down…", Lucide.Square, tag = "menu-stop-agent") { act(AgentAction.StopAgent(agent.id, agent.name)) }
-            MenuItem("Retire…", Lucide.Moon, tag = "menu-retire-agent") { act(AgentAction.RetireAgent(agent.id, agent.name)) }
-        } else MenuItem("Resume…", Lucide.Play, tag = "menu-resume-agent") { act(AgentAction.ResumeAgent(agent.id, agent.name)) }
+            if (agent.adoptedPid == 0) MenuItem("Shut down…", Lucide.Square, tag = "menu-stop-agent") { act(AgentAction.StopAgent(agent.id, shortName(agent))) }
+            MenuItem("Retire…", Lucide.Moon, tag = "menu-retire-agent") { act(AgentAction.RetireAgent(agent.id, shortName(agent))) }
+        } else MenuItem("Resume…", Lucide.Play, tag = "menu-resume-agent") { act(AgentAction.ResumeAgent(agent.id, shortName(agent))) }
     }
     if (agent.worktree.isNotEmpty()) MenuItem("Copy the worktree path", Lucide.Copy, tag = "menu-copy-worktree") { dismiss(); copyToClipboard(context, agent.worktree, "path") }
 }

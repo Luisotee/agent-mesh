@@ -195,7 +195,8 @@ fun statusSentence(a: Agent, wait: AgentWait? = null, workers: Int = 0): String 
         if (a.needsInput > 1) "Needs you (${a.needsInput})$why" else "Needs you$why"
     }
     AgentState.AGENT_STATE_EXITED -> when (exitKind(a)) {
-        ExitKind.Stopped -> "Stopped"
+        // A planner whose plan another agent carries out is stopped by the host: its part is done.
+        ExitKind.Stopped -> if (a.executorId.isEmpty()) "Stopped" else "Planned"
         ExitKind.Finished -> "Finished"
         // The host says why when it can (`reopen failed: …`, `launch failed: …`); exit code -1 with nothing said is a lost terminal.
         ExitKind.Failed -> when {
@@ -205,7 +206,7 @@ fun statusSentence(a: Agent, wait: AgentWait? = null, workers: Int = 0): String 
         }
     }
     AgentState.AGENT_STATE_UNKNOWN -> "Quiet for a while: state unknown"
-    AgentState.AGENT_STATE_RETIRED -> "Retired: stopped on purpose, a message wakes it"
+    AgentState.AGENT_STATE_RETIRED -> if (a.executorId.isEmpty()) "Retired: stopped on purpose, a message wakes it" else "Planned: another agent carries it out"
     AgentState.AGENT_STATE_LIMITED -> "Hit a usage limit${if (a.stateDetail.isNotEmpty()) ": ${a.stateDetail}" else ""}; switch it to another model to go on"
     AgentState.AGENT_STATE_ERROR -> "Its last turn ended in an error${if (a.stateDetail.isNotEmpty()) ": ${a.stateDetail}" else ""}"
     else -> "Unknown"

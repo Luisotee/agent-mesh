@@ -143,9 +143,6 @@ class HostRepository(private val file: File, private val secrets: SecretBox) {
         commit(stash.copy(hosts = stash.hosts.map { if (it.host.id == id) it.copy(host = it.host.copy(routes = routes)) else it }))
     }
 
-    /** Old entry point kept for callers that name only the address: keeps the stored token. */
-    fun setRelayTcp(id: String, relayTcp: String) = setRelay(id, relayTcp)
-
     fun remove(id: String) = synchronized(lock) {
         commit(stash.copy(hosts = stash.hosts.filterNot { it.host.id == id }))
     }

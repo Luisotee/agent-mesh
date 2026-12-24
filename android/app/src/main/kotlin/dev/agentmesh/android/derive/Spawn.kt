@@ -67,9 +67,6 @@ fun cliUnavailable(state: CliStateInfo): String? = when {
     else -> null
 }
 
-/** The chosen label for a CLI in a picker: its name, with the reason when it cannot start here. */
-fun cliChoiceLabel(state: CliStateInfo): String = cliUnavailable(state)?.let { "${cliName(state.kind)} ($it)" } ?: cliName(state.kind)
-
 /**
  * Every CLI a picker offers, with its detected state: all six known CLIs, then any other the host defines. A daemon with
  * `cli_info` says each one's state (a missing or logged-out CLI stays listed, greyed with its reason); an older daemon's

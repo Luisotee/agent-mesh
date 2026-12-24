@@ -79,6 +79,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.chat.say
+import dev.agentmesh.android.derive.cliUnavailable
+import dev.agentmesh.android.derive.cliName
+import dev.agentmesh.android.derive.cliChoices
 import dev.agentmesh.android.derive.LeadItem
 import dev.agentmesh.android.derive.Mode
 import dev.agentmesh.android.derive.Pace
@@ -328,6 +331,11 @@ private fun NewLead(container: Color, ink: Color, onClick: () -> Unit) {
 private fun LeadsPage(model: HomeModel, a: HomeActions, firstOpen: Boolean, onRecord: (String) -> Unit) {
     val now = rememberNowMs(false)
     val leads = model.tabs.leads
+    val earlier = remember(model.tabs) { model.tabs.earlier }
+    var open by rememberSaveable { mutableStateOf(false) }
+    val unread = model.hosts.sumOf { it.unread }
+    val unreadable = model.hosts.sumOf { it.unreadable }
+    OlderRuns(model, open)
     val starts = model.hosts.flatMap { h -> h.starts.map { h to it } }
     Page(
         rail.page, squareStart = firstOpen,
@@ -348,6 +356,10 @@ private fun LeadsPage(model: HomeModel, a: HomeActions, firstOpen: Boolean, onRe
         else if (leads.isEmpty() && starts.isEmpty() && model.hosts.any { it.up }) item(key = "empty") { Text("No lead is running.", Modifier.padding(horizontal = 24.dp, vertical = 18.dp).testTag("home-empty"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(starts, key = { "start:${it.second.id}" }, contentType = { "start" }) { (h, s) -> Box(motionItem()) { StartRow(s, if (model.many) h.name else "") { a.openStart(h.hostId, s.id) } } }
         items(leads, key = { it.second.key }, contentType = { "lead" }) { (tab, l) -> Box(motionItem()) { LeadLineRow(l, tab, model.many, model.canAct(l.row.hostId), now, a) } }
+        // The leads that are over, of every project: one with nothing else has no tab of its own.
+        if (earlier.size + unread + unreadable > 0) item(key = "earlier", contentType = "fold") { FoldRow("Earlier (${earlier.size + unread})", open, { open = !open }, Modifier.padding(horizontal = 12.dp).testTag("leads-earlier")) }
+        if (open) items(earlier, key = { "e:${it.second.key}" }, contentType = { "lead" }) { (tab, l) -> Box(motionItem()) { LeadLineRow(l, tab, model.many, model.canAct(l.row.hostId), now, a) } }
+        if (open && unreadable > 0) item(key = "unreadable") { Text(if (unreadable == 1) "One more could not be read." else "$unreadable more could not be read.", Modifier.padding(horizontal = 24.dp, vertical = 12.dp).testTag("leads-unreadable"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
@@ -372,15 +384,24 @@ private fun StartRow(s: ProjectStart, host: String, onClick: () -> Unit) {
 /** What belongs to a host and no project: the Operator, a recording, a plain agent, a super project. */
 @Composable
 private fun LeadsMenu(model: HomeModel, a: HomeActions, onRecord: (String) -> Unit, dismiss: () -> Unit) {
+    val runtimes by LocalContainer.current.runtimes.collectAsStateWithLifecycleCompat()
     if (model.writable.isEmpty()) MenuItem("This device is read-only", enabled = false) {}
     model.writable.forEachIndexed { i, h ->
         if (i > 0) HorizontalDivider()
         if (model.many) Text(h.name, Modifier.padding(horizontal = 14.dp, vertical = 8.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val operator = model.tabs.operators[h.hostId]
         val lead = operator?.row?.lead
+        val clis = remember(h.hostId) { runtimes[h.hostId]?.state?.value?.let { cliChoices(it.settings.keys, it.daemon) }.orEmpty() }
+        var choosing by remember(h.hostId) { mutableStateOf(false) }
         MenuItem("Operator", Lucide.Sparkles, enabled = h.up || lead != null, tag = "operator-${h.name}", note = if ((operator?.asks ?: 0) > 0) "Needs you" else "") {
+            if (lead == null && clis.count { cliUnavailable(it) == null } > 1) { choosing = !choosing; return@MenuItem }
             dismiss()
-            if (lead != null) a.openAgent(h.hostId, lead.id, Tab.Chat) else a.startOperator(h.hostId)
+            if (lead != null) a.openAgent(h.hostId, lead.id, Tab.Chat) else a.startOperator(h.hostId, "")
+        }
+        // None runs yet: the CLI it starts on, a missing or logged-out one with its reason. One that runs is moved from its chat.
+        if (choosing) clis.forEach { c ->
+            val why = cliUnavailable(c)
+            MenuItem("On ${cliName(c.kind)}", enabled = h.up && why == null, tag = "operator-on-${c.kind}", note = why.orEmpty()) { dismiss(); a.startOperator(h.hostId, c.kind) }
         }
         HorizontalDivider()
         MenuItem("Record", Lucide.Mic, enabled = h.up, tag = "record-${h.name}") { dismiss(); onRecord(h.hostId) }
@@ -399,6 +420,7 @@ private fun ProjectPage(tab: ProjectTab, model: HomeModel, a: HomeActions) {
     var opened by rememberSaveable(stateSaver = stringSet) { mutableStateOf(emptySet<String>()) }
     fun flip(k: String) { opened = if (k in opened) opened - k else opened + k }
     var options by remember { mutableStateOf(false) }
+    OlderRuns(model, "earlier" in opened)
     val list = rememberLazyListState()
     Page(tone.tint, squareStart = false, foot = { Box(Modifier.weight(1f)); if (canAct) NewLead(tone.color, rail.ink) { a.newLead(tab.hostId, tab.repo, tab.group) } }, list, over = { m -> runtimes[tab.hostId]?.let { MessageLights(it.sent, tab.leads, list, m) } }) {
         item(key = "title", contentType = "title") {
@@ -413,8 +435,10 @@ private fun ProjectPage(tab: ProjectTab, model: HomeModel, a: HomeActions) {
                 WithMenu({ d -> ProjectMenu(tab, model, canAct, a, d) }) { open -> IconButton(onClick = open, Modifier.size(48.dp).testTag("project-more")) { Icon(Lucide.Ellipsis, "More", Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) } }
             }
         }
-        val titled = tab.sections.size > 1
-        tab.sections.forEach { s ->
+        if (tab.sections.all { it.leads.isEmpty() && it.project.shells.isEmpty() && it.also.isEmpty() }) item(key = "none") { Text(if (tab.group.isNotEmpty() && tab.inside.isEmpty()) "No lead works across these projects yet." else "No lead is running here.", Modifier.padding(horizontal = 26.dp, vertical = 14.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        val sections = tab.sections + tab.below
+        val titled = sections.size > 1
+        sections.forEach { s ->
             val p = s.project
             if (titled && (s.leads.isNotEmpty() || p.shells.isNotEmpty() || s.also.any { it.across.isEmpty() })) item(key = "s:${p.key}", contentType = "section") {
                 Text(if (p.repo.endsWith("/groups/${tab.group}")) tab.name else p.name, Modifier.padding(start = 28.dp, top = 14.dp, bottom = 6.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -434,8 +458,7 @@ private fun ProjectPage(tab: ProjectTab, model: HomeModel, a: HomeActions) {
                 if (k in opened) also.forEach { l -> leadBlock(l, "also:${p.key}:", p.repo, tone, canAct, a, waits, opened, ::flip) }
             }
         }
-        if (tab.sections.all { it.leads.isEmpty() && it.project.shells.isEmpty() && it.also.isEmpty() }) item(key = "none") { Text("No lead is running here.", Modifier.padding(horizontal = 26.dp, vertical = 14.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        val earlier = tab.sections.flatMap { it.earlier }
+        val earlier = sections.flatMap { it.earlier }.distinctBy { it.key }
         if (earlier.isNotEmpty()) {
             item(key = "earlier", contentType = "fold") { FoldRow("Earlier (${earlier.size})", "earlier" in opened, { flip("earlier") }, Modifier.padding(horizontal = 12.dp)) }
             if ("earlier" in opened) items(earlier, key = { "e:${it.key}" }, contentType = { "lead" }) { l -> Box(motionItem().padding(horizontal = 12.dp)) { LeadCard(l, tone, canAct, a, waits) } }

@@ -227,10 +227,10 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
         addAgent = { h, run -> openDraft(DraftSpec(h, DraftRole.Worker, runId = run)) },
         openStart = { h, start -> openDraft(DraftSpec(h, DraftRole.Lead, start = start)) },
         group = { h, ask -> grouping = h to ask },
-        startOperator = { h ->
+        startOperator = { h, kind ->
             scope.launch {
                 try {
-                    val agent = runtimes[h]?.startSetup() ?: return@launch
+                    val agent = runtimes[h]?.startSetup(kind) ?: return@launch
                     openAgent(h, agent.id, Tab.Chat)
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
