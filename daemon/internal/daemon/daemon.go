@@ -146,7 +146,7 @@ type Daemon struct {
 	followupMu sync.Mutex // one courier follow-up (check to store) at a time, so two asks cannot both pass (webapp_followup.go)
 	rerunTried map[string]bool
 	// waitsOver holds the closed runs with no event wait left to end (eventWaitPass alone uses it: one pass at a time).
-	waitsOver map[string]bool
+	waitsOver  map[string]bool
 	heldAgedMu sync.Mutex        // guards heldAged
 	heldAged   map[string]string // held group -> the oldest row it was hinted about by the age pass (backlog.go; this life only)
 
