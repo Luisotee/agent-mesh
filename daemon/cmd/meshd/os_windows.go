@@ -14,7 +14,7 @@ import (
 // exeSuffix is what an executable's name ends with.
 const exeSuffix = ".exe"
 
-// defaultTCP is the loopback address meshd listens on besides its socket by default: the desktop app's Node has no
+// defaultTCP is the loopback address meshd listens on besides its socket by default: the desktop app has no
 // unix sockets on Windows, so it reaches meshd here, with the same token (meshd.json names the port).
 const defaultTCP = "127.0.0.1:0"
 

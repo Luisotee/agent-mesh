@@ -1,4 +1,4 @@
-//! Vendor marks: the path of each 24x24 icon, copied from `desktop/src/vendor-marks.ts` (simple-icons 16.38.1,
+//! Vendor marks: the path of each 24x24 icon, copied from `web/src/vendor-marks.ts` (simple-icons 16.38.1,
 //! CC0 1.0; xAI and StepFun from lobe-icons 6.20.0, MIT; `local` is our own). Trademarks stay their owners'.
 
 pub const MARKS: &[(&str, &str)] = &[

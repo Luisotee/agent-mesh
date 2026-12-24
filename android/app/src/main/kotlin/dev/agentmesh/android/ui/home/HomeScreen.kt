@@ -261,13 +261,13 @@ private fun LeadsTab(model: HomeModel, selected: Boolean, onClick: () -> Unit) {
     val r = rail
     TabTile(
         "Leads", selected, Lucide.Crown, tile = if (selected) r.drawn else r.agent, ink = if (selected) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurface, ground = r.page,
-        label = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, asks = model.tabs.tabs.sumOf { it.asks } + model.tabs.operators.values.sumOf { it.asks }, fresh = model.tabs.tabs.any { it.fresh }, marks = null, up = true, host = "", onClick = onClick,
+        label = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, asks = model.tabs.tabs.sumOf { it.asks } + model.tabs.operators.values.sumOf { it.asks }, fresh = model.tabs.tabs.any { it.fresh }, marks = null, beside = model.tabs.tabs.isNotEmpty(), up = true, host = "", onClick = onClick,
     )
 }
 
 @Composable
 private fun TabTile(
-    name: String, selected: Boolean, icon: ImageVector, tile: Color, ink: Color, ground: Color, label: Color, asks: Int, fresh: Boolean, /** Its leads, one badge each; null for the tab that is no project's. */ marks: List<Pair<String, LeadMark>>?, up: Boolean, host: String,
+    name: String, selected: Boolean, icon: ImageVector, tile: Color, ink: Color, ground: Color, label: Color, asks: Int, fresh: Boolean, /** Its leads, one badge each; null for the tab that is no project's. */ marks: List<Pair<String, LeadMark>>?, /** Projects stand beside it. */ beside: Boolean = true, up: Boolean, host: String,
     modifier: Modifier = Modifier, /** A folded super project's repos, as small tiles in one. */ parts: List<Color> = emptyList(), /** An open super project: its tile is only drawn round. */ open: Boolean = false,
     /** The frame it stands in with others of its super project. */ frame: RoundedCornerShape? = null, onHold: (() -> Unit)? = null, onClick: () -> Unit,
 ) {
@@ -294,7 +294,8 @@ private fun TabTile(
                 if (marks == null) NeedCount(asks, Modifier.align(Alignment.TopEnd).offset(8.dp, (-8).dp))
                 if (fresh && (marks != null || asks == 0)) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp).size(12.dp).background(rail.drawn, CircleShape))
             }
-            LeadMarks(marks.orEmpty(), tile)
+            // The Leads tab keeps the row empty, so its name stands level with the projects'.
+            if (marks != null || beside) LeadMarks(marks.orEmpty(), tile)
             Text(name, style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold, color = label, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -344,7 +345,8 @@ private fun LeadsPage(model: HomeModel, a: HomeActions, firstOpen: Boolean, onRe
         },
     ) {
         if (model.loading) item(key = "loading") { SkeletonRows("Loading the leads", Modifier.padding(horizontal = 18.dp, vertical = 12.dp), rows = 6) }
-        else if (leads.isEmpty() && starts.isEmpty()) item(key = "empty") { Text("No lead is running.", Modifier.padding(horizontal = 24.dp, vertical = 18.dp).testTag("home-empty"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        // With every host away the line above says so, and what runs there is not known.
+        else if (leads.isEmpty() && starts.isEmpty() && model.hosts.any { it.up }) item(key = "empty") { Text("No lead is running.", Modifier.padding(horizontal = 24.dp, vertical = 18.dp).testTag("home-empty"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(starts, key = { "start:${it.second.id}" }, contentType = { "start" }) { (h, s) -> Box(motionItem()) { StartRow(s, if (model.many) h.name else "") { a.openStart(h.hostId, s.id) } } }
         items(leads, key = { it.second.key }, contentType = { "lead" }) { (tab, l) -> Box(motionItem()) { LeadLineRow(l, tab, model.many, model.canAct(l.row.hostId), now, a) } }
     }

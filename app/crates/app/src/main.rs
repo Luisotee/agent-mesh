@@ -60,11 +60,12 @@ const APP_ID: &str = if cfg!(target_os = "linux") { "agent-mesh-desktop" } else 
 const NAME: &str = "agent-mesh";
 
 /// On a machine without a GPU (or a virtual one, whose card may do no 3D), GPUI takes Mesa's software Vulkan before its software OpenGL, and the older ones (Debian 12's) leave
-/// the window black. The app starts itself again there with Vulkan's drivers out of sight, so OpenGL draws.
+/// the window black. The app starts itself again there with Vulkan's drivers out of sight, so OpenGL draws, if Mesa's is installed.
 #[cfg(target_os = "linux")]
 fn without_software_vulkan() {
     use std::os::unix::process::CommandExt as _;
     const DRIVERS: &str = "VK_DRIVER_FILES";
+    const MESA: &[u8] = b"libEGL_mesa.so";
     const VIRTUAL: [&str; 6] = ["virtio_gpu", "virtio-pci", "vmwgfx", "vboxvideo", "vgem", "vkms"];
     let is_real = |node: &std::ffi::OsStr| {
         let driver = std::fs::read_link(std::path::Path::new("/sys/class/drm").join(node).join("device/driver"));
@@ -73,7 +74,8 @@ fn without_software_vulkan() {
     let nodes = || std::fs::read_dir("/dev/dri").into_iter().flatten().flatten().map(|e| e.file_name());
     let render_node = || nodes().any(|n| n.to_string_lossy().starts_with("renderD") && is_real(&n));
     let gpu = || render_node() || ["/dev/nvidiactl", "/dev/dxg"].iter().any(|d| std::path::Path::new(d).exists());
-    if std::env::var_os(DRIVERS).is_some() || gpu() {
+    let opengl = || std::fs::read("/etc/ld.so.cache").is_ok_and(|libraries| libraries.windows(MESA.len()).any(|part| part == MESA));
+    if std::env::var_os(DRIVERS).is_some() || gpu() || !opengl() {
         return;
     }
     if let Ok(program) = std::env::current_exe() {

@@ -175,11 +175,11 @@ out="$(cd "$out" && pwd)"
 commit="$(git -C "$repo" rev-parse --short=12 HEAD 2>/dev/null || true)"
 ctime="$(git -C "$repo" log -1 --format=%cI HEAD 2>/dev/null || true)"
 ldflags="-s -w -X ${module}/internal/version.Version=${version} -X ${module}/internal/version.Commit=${commit} -X ${module}/internal/version.CommitTime=${ctime}"
-# The web client (desktop/dist-web) goes beside bin/ and share/ in every archive: meshd serves it from <lib>/web.
+# The web client (web/dist-web) goes beside bin/ and share/ in every archive: meshd serves it from <lib>/web.
 # A --remote build gets the archives, the desktop app and the unsigned Android files from the build host.
 targets=(linux_amd64 linux_arm64 darwin_amd64 darwin_arm64) win_archs=(amd64 arm64)
 [[ -z "$remote" ]] || { targets=() win_archs=(); }
-[[ -n "$remote" ]] || web="$("$repo/desktop/scripts/build-web.sh")"
+[[ -n "$remote" ]] || web="$("$repo/web/scripts/build-web.sh")"
 for target in ${targets[@]+"${targets[@]}"}; do
   goos="${target%_*}" arch="${target#*_}"
   name="agent-mesh_${version}_${target}"
