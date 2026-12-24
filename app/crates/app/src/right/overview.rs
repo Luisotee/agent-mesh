@@ -15,7 +15,7 @@ use crate::entries::link_items;
 use crate::limits::mark;
 use crate::pages::kit;
 use crate::parts::{self, Tip as _};
-use crate::shell::Shell;
+use crate::shell::{OtherRepo, Shell};
 use crate::theme::Rail;
 
 /// How many of a folded list show at first, and how many more each step brings.
@@ -130,6 +130,11 @@ impl Shell {
         }))
     }
 
+    /// The repo of an agent the overview names, when it is not the lead's.
+    fn repo_named(&self, agent: &str) -> Option<OtherRepo> {
+        self.repo_of(self.state().agents.get(agent)?)
+    }
+
     fn render_tasks(&self, o: &RunOverview, cx: &mut Context<Self>) -> AnyElement {
         let repo = self.open_lead().and_then(|l| l.agent.as_ref()).map(|a| a.repo.clone()).unwrap_or_default();
         let (over, open): (Vec<Job>, Vec<Job>) = pipeline::tasks(o, self.state(), &repo).into_iter().partition(|t| t.over);
@@ -147,7 +152,7 @@ impl Shell {
                     let pr = if t.pr > 0 { format!("#{}", t.pr) } else { String::new() };
                     // One that did not end well says so.
                     let at = if matches!(t.word.as_str(), "Failed" | "Stopped" | "At a limit") { [pr, t.word.clone()].join(" ").trim_start().to_owned() } else { pr };
-                    old_row(format!("task-{}", t.agent_id), &t.title, at, cx)
+                    old_row(format!("task-{}", t.agent_id), &t.title, self.repo_named(&t.agent_id), at, cx)
                 },
                 cx,
             );
@@ -194,6 +199,7 @@ impl Shell {
                         h_flex()
                             .gap(px(9.))
                             .child(div().flex_1().min_w_0().truncate().text_size(px(14.5)).font_weight(FontWeight(650.)).child(t.title.clone()))
+                            .children(self.repo_named(&t.agent_id).map(super::repo_name))
                             .child(div().flex_none().text_size(px(13.)).font_weight(FontWeight(650.)).text_color(hot.unwrap_or(rail.fg)).child(t.word.clone())),
                     )
                     .children(road)
@@ -225,7 +231,7 @@ impl Shell {
                 |p, cx| {
                     let pr = p.pull_request.clone().unwrap_or_default();
                     let title = if p.about.is_empty() { p.agent_name.clone() } else { p.about.clone() };
-                    with_link(format!("done-pr-{}", pr.url), &pr.url, old_row(format!("pr-{}", pr.url), &title, format!("#{}", pr.number), cx))
+                    with_link(format!("done-pr-{}", pr.url), &pr.url, old_row(format!("pr-{}", pr.url), &title, self.repo_named(&pr.agent_id), format!("#{}", pr.number), cx))
                 },
                 cx,
             );
@@ -236,7 +242,7 @@ impl Shell {
             .gap(px(12.))
             .child(section("Pull requests", note, cx))
             .when(open.is_empty(), |el| el.child(super::nothing(if over.is_empty() { "None yet" } else { "None open" }, cx)))
-            .children(open.iter().map(|p| pr_row(p, cx)))
+            .children(open.iter().map(|p| pr_row(p, p.pull_request.as_ref().and_then(|pr| self.repo_named(&pr.agent_id)), cx)))
             .children(done)
             .into_any_element()
     }
@@ -313,7 +319,7 @@ impl Shell {
 }
 
 /// A line of a folded list.
-fn old_row(id: String, title: &str, at: String, cx: &App) -> AnyElement {
+fn old_row(id: String, title: &str, repo: Option<OtherRepo>, at: String, cx: &App) -> AnyElement {
     let rail = Rail::of(cx);
     h_flex()
         .id(SharedString::from(id))
@@ -322,6 +328,7 @@ fn old_row(id: String, title: &str, at: String, cx: &App) -> AnyElement {
         .gap(px(8.))
         .items_center()
         .child(div().flex_1().min_w_0().truncate().text_size(px(13.)).child(title.to_owned()))
+        .children(repo.map(super::repo_name))
         .child(div().flex_none().text_size(px(12.5)).text_color(rail.muted).child(at))
         .into_any_element()
 }
@@ -342,7 +349,7 @@ fn with_link(id: String, url: &str, row: AnyElement) -> AnyElement {
         .into_any_element()
 }
 
-fn pr_row(p: &OverviewPr, cx: &App) -> AnyElement {
+fn pr_row(p: &OverviewPr, repo: Option<OtherRepo>, cx: &App) -> AnyElement {
     let rail = Rail::of(cx);
     let pr = p.pull_request.clone().unwrap_or_default();
     let (word, color) = match (pr.draft, pr.checks.as_str()) {
@@ -360,7 +367,7 @@ fn pr_row(p: &OverviewPr, cx: &App) -> AnyElement {
             .flex_1()
             .min_w_0()
             .child(div().truncate().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).child(title.clone()))
-            .child(div().text_size(px(12.5)).text_color(rail.muted).child(line.clone())),
+            .child(h_flex().w_full().gap(px(6.)).children(repo.map(super::repo_name)).child(div().flex_1().min_w_0().truncate().text_size(px(12.5)).text_color(rail.muted).child(line.clone()))),
     );
     if !is_web_link(&pr.url) {
         return row.into_any_element();

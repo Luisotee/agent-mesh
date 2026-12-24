@@ -38,13 +38,9 @@ pub struct Task {
     rank: u8,
 }
 
-fn first_line(text: &str) -> &str {
-    text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default()
-}
-
 /// The first of these that says something.
 fn line(parts: &[&str]) -> String {
-    parts.iter().map(|p| first_line(p)).find(|p| !p.is_empty()).unwrap_or_default().to_owned()
+    parts.iter().map(|p| words::plain_line(p)).find(|p| !p.is_empty()).unwrap_or_default()
 }
 
 /// An open pull request, else (only when it works on nothing new) the merged one; a closed one is not on the road.
@@ -188,12 +184,15 @@ fn without_road(said: &str) -> bool {
 /// the user waits for them, though the overview may not say so.
 pub fn tasks(o: &RunOverview, s: &HostState, repo: &str) -> Vec<Task> {
     let mut out: Vec<Task> = Vec::new();
+    // A worker's own repo's name is what its short name leaves out, and that may not be the lead's.
+    let own = |agent: &str| s.agents.get(agent).map_or(repo, |a| a.repo.as_str());
     for a in o.trouble.iter().chain(&o.working).chain(&o.idle) {
         if a.role() != AgentRole::Worker || out.iter().any(|t| t.agent_id == a.agent_id) {
             continue;
         }
         let prompt = s.permissions.iter().find(|p| p.agent_id == a.agent_id && !held_for_lead(p));
         let said = s.agents.get(&a.agent_id).map(|agent| words::doing(s, agent));
+        let repo = own(&a.agent_id);
         let mut t = match prompt {
             Some(_) => task(&OverviewAgent { stage: AgentStage::NeedsYou as i32, ..a.clone() }, said.as_deref(), repo),
             None => task(a, said.as_deref(), repo),
@@ -222,7 +221,7 @@ pub fn tasks(o: &RunOverview, s: &HostState, repo: &str) -> Vec<Task> {
         }
         out.push(Task {
             agent_id: pr.agent_id.clone(),
-            title: short_name_of("", &p.agent_name, repo),
+            title: short_name_of("", &p.agent_name, own(&pr.agent_id)),
             about: String::new(),
             at: Some(STEPS.len()),
             word: "Merged".into(),

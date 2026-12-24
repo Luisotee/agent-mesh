@@ -26,6 +26,7 @@ use crate::lights::{Spot, Spots};
 use crate::look::{self, Entry};
 use crate::pages::{Ctx, Screen};
 use crate::parts::{self, Avatar, Badge, Room};
+use crate::shelf;
 use crate::shell::{Page, Shell};
 use crate::theme::{Rail, Tone};
 
@@ -164,7 +165,12 @@ impl Shell {
             }
         }
         let key = entry.key.clone();
-        let (menu, me) = (self.project_menu(entry), cx.weak_entity());
+        let none = (entry.group.is_some() && leads.is_empty()).then(|| {
+            let both = if entry.repos.len() == 2 { "both" } else { "them" };
+            let words = format!("No lead across {both} yet. The leads of each repo are in its own tile.");
+            div().px(px(12.)).text_size(px(14.)).line_height(px(21.)).text_color(rail.muted).child(words)
+        });
+        let (menu, me) = (self.project_menu(entry, false), cx.weak_entity());
         v_flex()
             .size_full()
             .min_h_0()
@@ -182,7 +188,10 @@ impl Shell {
                             .child(self.render_defaults(entry.name.to_owned(), cx))
                             .child(header_button("project-more", IconName::Ellipsis, "More for this project", cx).dropdown_menu(move |m, _, cx| menu(m, &me, &Rail::of(cx)))),
                     )
-                    .when(entry.repos.len() > 1, |el| el.child(line(entry.repos.join(", "), 13., 400., rail.muted).px(px(10.)))),
+                    .when(entry.group.is_some(), |el| {
+                        let words = format!("Leads across {}", shelf::across(entry.repos.len()));
+                        el.child(line(words, 13., 400., rail.muted).id("across").px(px(10.)).tip(entry.repos.join("\n")))
+                    }),
             )
             .child(
                 parts::plain("new-lead", 13., Some(tone.color), cx)
@@ -208,7 +217,11 @@ impl Shell {
                             .child("New lead"),
                     ),
             )
-            .child(v_flex().id("leads").flex_1().min_h_0().overflow_y_scroll().child(self.render_trees(leads.into_iter().filter(|l| !self.deleting.contains(&l.run.id)).collect(), tone, cx)))
+            .child(v_flex().id("leads").flex_1().min_h_0().overflow_y_scroll().children(none).child(self.render_trees(
+                leads.into_iter().filter(|l| !self.deleting.contains(&l.run.id)).collect(),
+                tone,
+                cx,
+            )))
             .into_any_element()
     }
 
@@ -289,6 +302,7 @@ impl Shell {
         let new = if unread { ", new for you" } else { "" };
         let lit = look::at_work(&self.state().lists, lead);
         let avatar = Avatar::new(LEAD_ICON, self.lead_icon(&run), tone.color, rail.ink)
+            .split(self.split_colors())
             .lead(true)
             .badge(badge)
             .says(status.as_ref().map(|s| s.words.clone()).unwrap_or_default())
@@ -346,6 +360,7 @@ impl Shell {
         let prs = self.state().pull_requests.get(&agent.id).is_some_and(|p| !p.pull_requests.is_empty());
         let (run, id) = (run.to_owned(), agent.id.clone());
         let big = size >= WORKER_ICON;
+        let repo = self.repo_of(agent);
         let title = if big { 14.5 } else { 13.5 };
         let row = parts::plain(SharedString::from(format!("agent-{id}")), 12., selected.then(|| picked(&rail)), cx)
             .accessibility_label(SharedString::from(format!("{} {name}, {word}", look::role_name(agent))))
@@ -358,8 +373,10 @@ impl Shell {
                             .w_full()
                             .items_center()
                             .gap(px(8.))
+                            // In another repo than its lead's, the repo says more than the model.
+                            .children(repo.as_ref().map(|r| line(r.name.clone(), if big { 13. } else { 12.5 }, 650., r.tone.color).w_auto().max_w(relative(0.6))))
                             .child(line(word.clone(), if big { 13. } else { 12.5 }, 450., rail.muted).w_auto().flex_none().max_w(relative(0.7)))
-                            .child(self.model_line(agent, cx).flex_1().min_w_0()),
+                            .child(if repo.is_some() { div() } else { self.model_line(agent, cx) }.flex_1().min_w_0()),
                     ),
                 ),
             );
@@ -415,6 +432,7 @@ impl Shell {
     /// An agent's disc: lit while it works, with what it does as its glyph and, a worker's, the ring of its task. With it,
     /// whether it works.
     pub(crate) fn disc(&self, agent: &Arc<Agent>, size: f32, tone: Tone, cx: &mut Context<Self>) -> (Avatar, bool) {
+        let tone = self.repo_of(agent).map_or(tone, |r| r.tone);
         let status = look::status(agent, self.state().lists.agents.get(&agent.id).map(AsRef::as_ref), false);
         let does = (agent.role() != AgentRole::Root).then(|| Glyph::of(&doing(self.state(), agent))).flatten();
         let lit = status.working;
@@ -485,7 +503,7 @@ impl Shell {
         let rail = Rail::of(cx);
         let entries = self.entries();
         let typed = self.filter.read(cx).value().trim().to_lowercase();
-        let on_rail: Vec<&str> = self.on_rail(&entries).iter().map(|e| e.key.as_str()).collect();
+        let on_rail: Vec<&str> = self.on_rail(&entries).into_iter().flat_map(Entry::all).map(|e| e.key.as_str()).collect();
         let found: Vec<&Entry<'_>> = entries
             .iter()
             .filter(|e| if typed.is_empty() { !on_rail.contains(&e.key.as_str()) } else { e.name.to_lowercase().contains(&typed) || e.repos.iter().any(|r| r.to_lowercase().contains(&typed)) })
@@ -497,23 +515,15 @@ impl Shell {
             .map(|e| {
                 let key = e.key.clone();
                 let name = SharedString::from(e.name.to_owned());
-                let (menu, me) = (self.project_menu(e), me.clone());
-                let color = if e.is_quiet() { crate::theme::quiet_tone().color } else { self.tone_of(e).color };
+                let (menu, me) = (self.project_menu(e, false), me.clone());
+                let mark = parts::mark(28., &self.marks_of(e), cx);
+                let within = e.within.map(|g| line(format!("in {}", g.title), 12.5, 450., rail.muted).w_auto().flex_none());
                 let row = parts::plain(SharedString::from(format!("all-{key}")), 10., None, cx)
                     .accessibility_label(name.clone())
                     .w_full()
                     .h(px(40.))
                     .on_click(cx.listener(move |this, _, window, cx| this.open_project(&key, window, cx)))
-                    .child(
-                        h_flex()
-                            .w_full()
-                            .items_center()
-                            .gap(px(11.))
-                            .px(px(10.))
-                            .child(parts::tile(28., self.icon_of(e), color, cx))
-                            .child(line(name, 14.5, 600., rail.fg).flex_1().min_w_0())
-                            .child(self.badges(e, cx)),
-                    );
+                    .child(h_flex().w_full().items_center().gap(px(11.)).px(px(10.)).child(mark).child(line(name, 14.5, 600., rail.fg).flex_1().min_w_0()).children(within).child(self.badges(e, cx)));
                 div().id(SharedString::from(format!("all-menu-{}", e.key))).flex_none().child(row).context_menu(move |m, _, cx| menu(m, &me, &Rail::of(cx))).into_any_element()
             })
             .collect();

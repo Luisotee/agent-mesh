@@ -22,7 +22,7 @@ import (
 // A folder is refused after its links are resolved: `/`, the home folder itself or one that holds
 // it, the state folder or one that holds it or sits inside it, a hidden folder of the home
 // (~/.ssh, ~/.config: logins and keys live there) and anything touching the host's secret files.
-// A folder inside the home is fine, which is the usual case (~/career-data beside ~/career).
+// A folder inside the home is fine, which is the usual case (~/shop-data beside ~/shop).
 
 // writeDirsPath is one `projects.write_dirs` entry, expanded (`~` is the daemon's home) and
 // resolved where its links lead, or why it may not be an agent's write folder.

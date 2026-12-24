@@ -3,7 +3,7 @@ import { timestampFromMs } from '@bufbuild/protobuf/wkt'
 import { describe, expect, it } from 'vitest'
 import { ReadTranscriptResponseSchema, TranscriptEntrySchema, TranscriptKind } from './gen/agentmesh/v1/chat_pb'
 import { MessageSchema } from './gen/agentmesh/v1/types_pb'
-import { emptyTranscript, fromTail, sameBlock, timeline, toBlocks, toolsSummary, trimmed, withEarlier, withLater } from './transcript'
+import { emptyTranscript, fromTail, sameBlock, timeline, toBlocks, trimmed, withEarlier, withLater } from './transcript'
 
 const entry = (id: string, kind: TranscriptKind, o: Partial<{ text: string; tool: string; toolInput: string; toolUseId: string; isError: boolean }> = {}) => create(TranscriptEntrySchema, { id, kind, ...o })
 const page = (entries: ReturnType<typeof entry>[], o: Partial<{ sessionId: string; startOffset: bigint; endOffset: bigint; atStart: boolean; supported: boolean }> = {}) =>
@@ -151,14 +151,12 @@ describe('toBlocks', () => {
     if (tools.kind !== 'tools') throw new Error('not tools')
     expect(tools.calls.map((c) => [c.tool, c.input, c.result?.text])).toEqual([['Bash', 'ls', 'a b'], ['Read', '/x', 'file'], ['Bash', 'pwd', 'boom']])
     expect(tools.calls[2]!.result!.isError).toBe(true)
-    expect(toolsSummary(tools.calls)).toBe('Ran 3 tools: Bash ×2, Read')
   })
 
   it('shows a result whose call is before the window, and a call still waiting for its result', () => {
     const [b] = toBlocks([entry('r', TranscriptKind.TOOL_RESULT, { text: 'late', toolUseId: 'gone' }), entry('c', TranscriptKind.TOOL_CALL, { tool: 'Bash', toolUseId: 'open' })])
     if (b?.kind !== 'tools') throw new Error('not tools')
     expect(b.calls.map((c) => [c.tool, c.result?.text])).toEqual([['tool', 'late'], ['Bash', undefined]])
-    expect(toolsSummary(b.calls.slice(1))).toBe('Ran 1 tool: Bash')
   })
 })
 

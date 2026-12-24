@@ -18,7 +18,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::parts;
-use crate::shell::{Page, Shell};
+use crate::shell::{OtherRepo, Page, Shell};
 use crate::theme::{Rail, Tone};
 
 /// What the strip opens.
@@ -130,6 +130,11 @@ fn pill(id: impl Into<ElementId>, words: &str, icon: Option<IconName>, on: Optio
     parts::plain(id, 10., Some(fill), cx).accessibility_label(SharedString::from(words.to_owned())).flex_none().h(px(30.)).px(px(13.)).child(
         h_flex().gap(px(7.)).items_center().text_size(px(13.5)).font_weight(FontWeight(650.)).text_color(ink).children(icon.map(|i| parts::icon(i, 15.).text_color(ink))).child(words.to_owned()),
     )
+}
+
+/// The name of a repo that is not the lead's, in its colour.
+fn repo_name(repo: OtherRepo) -> Div {
+    div().flex_none().max_w(relative(0.5)).truncate().text_size(px(12.5)).font_weight(FontWeight(650.)).text_color(repo.tone.color).child(repo.name)
 }
 
 /// What a panel says when it has nothing.

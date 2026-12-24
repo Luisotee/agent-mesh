@@ -477,7 +477,7 @@ impl View {
                 .build(cx)
             })
             .collect();
-        let groups = state.lists.groups.iter().filter(|g| !order.contains(&g.name)).map(|g| (g.name.clone(), g.name.clone()));
+        let groups = state.lists.groups.iter().filter(|g| !order.contains(&g.name)).map(|g| (g.name.clone(), g.title.clone()));
         let projects = state.lists.projects.iter().filter(|p| !p.repo.is_empty() && !order.iter().any(|at| is(p, at))).map(|p| (p.repo.clone(), p.name.clone()));
         let free: Vec<(String, String)> = groups.chain(projects).collect();
         let me = cx.entity();

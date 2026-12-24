@@ -22,9 +22,13 @@ export function CopyCommand({ command, className }: { command: string; className
           </Fragment>
         ))}
       </code>
-      <Button data-count="copy" variant="ghost" size="icon-lg" onClick={copy} aria-label={copied ? "Copied" : "Copy the command"} className="hover:bg-current/10 hover:text-inherit">
+      <Button data-count="copy" variant="ghost" size="icon-lg" onClick={copy} aria-label="Copy the command" className="hover:bg-current/10 hover:text-inherit">
         {copied ? <Check /> : <Copy />}
       </Button>
+      {/* Said aloud: the icon changing says it to the eye alone. */}
+      <span role="status" className="sr-only">
+        {copied ? "Copied" : ""}
+      </span>
     </div>
   )
 }
