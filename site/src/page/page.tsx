@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import { COUNTED } from "@/analytics"
 import { Card } from "@/app/card"
 import { AgentRow, Limits, Ran, Said, Tree } from "@/app/parts"
 import { CopyCommand } from "@/components/copy-command"
@@ -68,7 +69,9 @@ export function Page() {
       <header className="absolute inset-x-0 top-0 z-10 mx-auto flex max-w-[84rem] items-center justify-between px-5 py-5 sm:px-8">
         <Logo className="text-lg" />
         <Button asChild variant="ghost" className="text-base">
-          <a href={REPO}>GitHub</a>
+          <a href={REPO} data-count="github">
+            GitHub
+          </a>
         </Button>
       </header>
       <main>
@@ -175,6 +178,7 @@ export function Page() {
             </ul>
             <p className="mt-14 flex flex-wrap gap-x-8 gap-y-3 text-lg">
               <span>Free under the Apache License 2.0</span>
+              {COUNTED && <span>Visits to this page are counted without cookies.</span>}
               <Link href={doc("guide.md")}>User guide</Link>
               <Link href={doc("compare.md")}>How it compares</Link>
             </p>

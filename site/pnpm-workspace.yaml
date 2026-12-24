@@ -1,0 +1,3 @@
+# core-js (a dependency of posthog-js) has an install script that only prints a note: it is not run.
+allowBuilds:
+  core-js: false

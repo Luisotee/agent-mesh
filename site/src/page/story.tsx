@@ -221,10 +221,14 @@ function Opening() {
       <p className="mt-3 text-lg leading-relaxed sm:text-xl">agent-mesh runs the coding agents you already pay for as one team: it picks the model for each task, and has the work built and reviewed.</p>
       <div className="mt-8 flex flex-wrap gap-2.5">
         <Button asChild size="lg" className="h-12 rounded-full px-6 text-lg">
-          <a href="#install">Install</a>
+          <a href="#install" data-count="install">
+            Install
+          </a>
         </Button>
         <Button asChild size="lg" variant="secondary" className="h-12 rounded-full bg-muted px-6 text-lg">
-          <a href={WEB_APP}>Open in the browser</a>
+          <a href={WEB_APP} data-count="open in the browser">
+            Open in the browser
+          </a>
         </Button>
       </div>
     </div>

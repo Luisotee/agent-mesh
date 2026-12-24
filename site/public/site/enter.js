@@ -14,5 +14,8 @@
   }
   const uses = () => matchMedia("(display-mode: standalone)").matches || paired()
   // The client links back to this page with "?home".
-  if (link || (!query.has("home") && uses())) location.replace(`/app/${search}${hash}`)
+  if (!link && (query.has("home") || !uses())) return
+  // The page counts no visit for someone who is only passing through (src/analytics.ts).
+  document.documentElement.dataset.forwarding = ""
+  location.replace(`/app/${search}${hash}`)
 })()
