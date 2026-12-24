@@ -206,6 +206,12 @@ impl Shell {
             parts::next_frame(window);
         }
         let me = cx.entity();
+        // Once the card has taken its room: scrolled before that, the list counts itself at its end and stays there.
+        let card = self.going_back.as_ref().filter(|c| c.scroll.take());
+        if let Some(item) = card.and_then(|c| open.state.items.iter().position(|i| matches!(&i.kind, ItemKind::User(e) if e.id == c.entry))) {
+            let me = me.clone();
+            window.on_next_frame(move |_, cx| me.update(cx, |this, cx| this.show_item(item, cx)));
+        }
         let load = open.chat.watch();
         MessageScroller::new(SharedString::from(format!("chat-{}", open.agent)), open.scroller.clone(), move |ix, window, cx| {
             let _ = &load;

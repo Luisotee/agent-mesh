@@ -1,6 +1,7 @@
 //! Going back to before one of the user's messages, from inside the chat: the card in the message box's place, what it
 //! marks in the chat, and the line left behind with "Put it back".
 
+use std::cell::Cell;
 use std::time::{Duration, Instant};
 
 use agent_mesh_client::chat::ItemKind;
@@ -43,6 +44,8 @@ pub struct GoBack {
     failed: Option<String>,
     /// When what goes began to fade; none at once (from the keyboard).
     faded: Option<Instant>,
+    /// The card changed its size: its message is brought into view again, once the list knows its own room.
+    pub(crate) scroll: Cell<bool>,
     focus: FocusHandle,
     _ask: Task<()>,
 }
@@ -59,7 +62,6 @@ pub struct Rewinds {
 struct Prompt {
     entry: String,
     at: Option<agent_mesh_client::Timestamp>,
-    item: usize,
 }
 
 impl GoBack {
@@ -111,9 +113,8 @@ impl Shell {
         open.state
             .items
             .iter()
-            .enumerate()
-            .filter_map(|(item, i)| match &i.kind {
-                ItemKind::User(e) => Some(Prompt { entry: e.id.clone(), at: e.time, item }),
+            .filter_map(|i| match &i.kind {
+                ItemKind::User(e) => Some(Prompt { entry: e.id.clone(), at: e.time }),
                 _ => None,
             })
             .collect()
@@ -157,6 +158,7 @@ impl Shell {
             busy: false,
             failed: None,
             faded: (!keyboard && !cx.reduce_motion()).then(Instant::now),
+            scroll: Cell::default(),
             focus,
             _ask: Task::ready(()),
         });
@@ -183,11 +185,12 @@ impl Shell {
                 if !card.allowed(card.what) {
                     card.what = if card.allowed(RewindWhat::Files) { RewindWhat::Files } else { RewindWhat::Conversation };
                 }
+                card.scroll.set(true);
                 this.remeasure_all(cx);
                 cx.notify();
             });
         });
-        self.show_item(prompt.item, cx);
+        card.scroll.set(true);
         self.remeasure_all(cx);
         cx.notify();
     }
@@ -202,6 +205,7 @@ impl Shell {
     fn choose(&mut self, what: RewindWhat, cx: &mut Context<Self>) {
         if let Some(card) = self.going_back.as_mut().filter(|c| !c.busy && c.allowed(what)) {
             card.what = what;
+            card.scroll.set(true);
             self.remeasure_all(cx);
             cx.notify();
         }
@@ -550,7 +554,7 @@ impl Shell {
             out.push(
                 parts::plain("go-back-list", 8., None, cx)
                     .accessibility_label(SharedString::from(says.clone()))
-                    .justify_start()
+                    .self_start()
                     .child(
                         h_flex()
                             .gap(px(10.))
@@ -562,6 +566,7 @@ impl Shell {
                     .on_click(cx.listener(|this, _, _, cx| {
                         if let Some(card) = &mut this.going_back {
                             card.listed = !card.listed;
+                            card.scroll.set(true);
                             cx.notify();
                         }
                     }))
@@ -594,6 +599,7 @@ impl Shell {
             let include = Switch::new("go-back-include").label("Include").checked(card.include).disabled(card.busy).on_change(cx.listener(|this, on: &bool, _, cx| {
                 if let Some(card) = &mut this.going_back {
                     card.include = *on;
+                    card.scroll.set(true);
                     cx.notify();
                 }
             }));
