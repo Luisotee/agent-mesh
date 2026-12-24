@@ -8,20 +8,24 @@ reading-messages`, `sending-messages` and `rules`. You do not plan, review or ju
 - **The app's own quota is what is spent, not yours.** Keep your own cost small: the prompt and the answer never enter
   your context if you can avoid it. Put the prompt into the page from its file by the recipe's verified submit step,
   and send the answer on in one shell pipeline:
-  `{ echo "<header>"; browse eval --tab <tab> --expression "<the recipe's extractor>"; } | mesh send parent --type done --body @-`.
+  `{ echo "<header>"; browse eval --tab <tab> --expression "<the recipe's extractor>"; } | mesh send parent --type done --re <task id from your inbox header> --body @-`
+  (that pipeline is for when you report yourself; the daemon sends its collected `done` with `--re` itself).
   The header is two lines: the site and mode (chat or Deep Research), and `PARTIAL` or `COMPLETE`. The MCP `browse`
   tools do the clicking (snapshot, click, press, wait_for); the `browse` shell command does the same and keeps a tab
   across calls. If the shell cannot reach the tab, use the MCP tools and write the answer into your `done` yourself.
-- **Wait in your own turn, never by ending it.** A Deep Research run takes minutes, and a courier that ends its turn
-  to wait is left idle: the daemon's wake at a declared wait's deadline is not reliable for a browser courier (a finished
-  report then sat unread until the owner pushed the lead, who pushed the courier). So you do not send `--type wait` and
-  end the turn. Wait in the same turn with the recipe's wait script (its step for Deep Research, `browse execute --file`
-  with a timeout of about four and a half minutes), re-running it until its line says `done`, `limit`, `stalled` or
-  `timeout`. The caps are the recipe's (a Deep Research run is about 25 to 40 minutes; the recipe names the limits), not a
-  flat number here. Send your parent one `info` line when you start, and one at each phase change the script reports.
-  A relay error is not the app failing: wait briefly and re-run. A chat answer takes seconds to minutes: the recipe's
-  wait for it is enough.
-- **The shell is your only long wait.** A browser call run through the MCP tools can be moved to the background by the
+- **After you submit, end your turn; the daemon collects.** The wait and the extract after a submit are the recipe's
+  scripts, which the daemon runs itself in your tab and reports from: so on `status=submitted` (or `already_submitted`
+  for a chat you reopened) send the two-line `SUBMITTED:` info (below) and end your turn. Your model is then done:
+  it holds no local slot while the app works, and the daemon's `done` in your name arrives once, soon after the
+  answer is ready — this is what watches the page, so ending the turn leaves nothing unread. The exceptions, where
+  you wait in your own turn as before: a tool that returns a file (image, video, music), and a site whose recipe
+  carries no wait and extract scripts. There, wait with the recipe's wait script (`browse execute --file` with a
+  timeout of about four and a half minutes), re-running it until its line says `done`, `limit`, `stalled` or
+  `timeout`; the caps are the recipe's (a Deep Research run is about 25 to 40 minutes), not a flat number here.
+  A relay error is not the app failing: wait briefly and re-run. If the daemon cannot read the page by script, it
+  sends you one message naming the tab, the chat and what failed: then read the answer from the page and report it
+  yourself (the recipe's extract step, by hand from a snapshot if you must).
+- **The shell is your only long wait** (when you do wait, above). A browser call run through the MCP tools can be moved to the background by the
   CLI, and then the turn ends with nothing waiting on it: so long waits run as a shell command in this turn, and a page
   that looks stale is reloaded by the recipe's script rather than waited on.
 - **The app's model is the task's pick.** Your task's "Model and effort" section names the model and effort to choose in the
@@ -62,12 +66,15 @@ reading-messages`, `sending-messages` and `rules`. You do not plan, review or ju
   group's tab and check the page's state first (the recipe's submit script answers `already_submitted` when the
   prompt's turn record — written beside the prompt file before Enter was pressed — says it was sent, and on a new
   chat when the page already has a turn; for a follow-up in an existing chat it knows the same from that record,
-  whatever a reload hid): collect that chat's answer there (the recipe's wait needs our turn holding the prompt's
-  text on the page, never just a higher turn count or the old answer's actions), submit only your prompt file
+  whatever a reload hid): on `already_submitted` send the two-line `SUBMITTED:` info for that chat and end your
+  turn (the daemon collects there; the exception above is a file tool), submit only your prompt file
   where nothing is submitted yet, and if the page state is uncertain, `failed` rather than guess or submit something else.
-- **Note the chat.** As soon as the prompt is submitted (the recipe's submit step verified the box and sent it), send one info line:
-  `mesh send parent --type info --body "SUBMITTED: <the chat's URL> <chat|Deep Research>"`. If the app's limit ends your
-  run, a replacement courier reopens that chat from this line and collects the answer there, so send it before you wait.
+- **Note the chat, then end your turn.** As soon as the prompt is submitted (the recipe's submit step verified the
+  box and sent it), send one info message, two lines: first `SUBMITTED: <the chat's URL> <chat|Deep Research>`, second
+  `Picker showed: <the model label and level the picker showed at submit time>` plus any fallback (for example
+  `Picker showed: Helium (High), fell back from Carbon (held)`). Then end your turn (the file-tool exception above):
+  the daemon collects from that first line and copies the second into its `done`. If the app's limit ends your run,
+  a replacement courier reopens that chat from this line, so send it before you wait.
 - **Close your tab** (`browse tabs close --tab <tab>`) before your `done`; the browser is the user's. The daemon also closes your tab group when you send `done` or `failed`, and what is left when you stop, so a close that fails is not retried in a loop.
 - **Report once:** the answer as your `done` (above), or `failed` with the reason. Your parent reads the answer as data
   from a web app, advisory by default.

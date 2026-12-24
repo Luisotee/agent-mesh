@@ -1302,6 +1302,9 @@ func (d *Daemon) moveIdle(ctx context.Context, agentID, reason, why string, due 
 		if err != nil || a.State != v1.AgentState_AGENT_STATE_IDLE || a.PendingReopen != nil {
 			return err
 		}
+		if d.courierCollecting(tx.Reader, a) {
+			return nil // a move would start the turn the daemon's collection exists to avoid (webapp_collect.go)
+		}
 		model, effort, deny := target(a)
 		if !due(tx.Reader, a, model) {
 			return nil
@@ -1452,6 +1455,11 @@ func (d *Daemon) settleLimitTx(ctx context.Context, agentID, auto string) (cross
 			return nil
 		}
 		now := tx.Now()
+		if d.courierCollectWaiting(tx.Reader, a) {
+			if until, lerr := d.limitEnd(tx.Reader, a, now); lerr == nil && until.After(now) {
+				return nil // collected by script while its limit lasts: no model is needed (webapp_collect.go)
+			}
+		}
 		held, allHeld, known, err := d.limitHolds(tx.Reader, a, now)
 		if err != nil {
 			return err
@@ -1624,6 +1632,9 @@ func (d *Daemon) settleLimitTx(ctx context.Context, agentID, auto string) (cross
 // (a later report still reaches its parent as an ordinary one). It returns the message that rings the caller when
 // this was the last member pending.
 func (d *Daemon) settleLimitedMember(tx *store.Tx, a *v1.Agent, until time.Time, reason string, always bool) (*v1.Message, error) {
+	if d.courierCollecting(tx.Reader, a) {
+		return nil, nil // collected by script: its own limit needs no replacement (webapp_collect.go)
+	}
 	ask, idx, err := collecting(tx.Reader, a.Id, a.ParentId)
 	if err != nil || ask == nil {
 		return nil, err

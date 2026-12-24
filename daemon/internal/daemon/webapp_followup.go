@@ -125,10 +125,10 @@ func (d *Daemon) courierFollowupTask(w *webappRecipe, promptFile, submitFile, ch
 		"This is a follow-up question in the existing chat `" + chat + "`: carry the prompt in `" + promptFile + "` into that chat and hand the answer back as your `done`. " +
 		"Open that chat in your tab (the recipe's step 1: that address, never the bare landing page); " +
 		"for the submit step, point the script at the private copy `" + submitFile + "` (the app's file sandbox can read that folder, not the run folder; the daemon made it and removes it when you end). " +
-		use + "; tab group: `" + group + "` (your browse tabs go in it: the recipe's `--group`); origins: " + strings.Join(w.Origins, ", ") + ". Change no repo file, make no commit, push nothing; send the prompt file's text and nothing else.\n\n" +
+		use + "; tab group: `" + group + "` (your browse tabs go in it: the recipe's `--group`); origins: " + strings.Join(w.Origins, ", ") + ". Change no repo file, make no commit, push nothing; send the prompt file's text and nothing else. After it is submitted, send the two-line `SUBMITTED:` info and end your turn (COURIER.md: the daemon collects there); on `already_submitted` send it for this chat and end your turn too.\n\n" +
 		"## This follow-up\n\n" +
 		"It is a chat answer: switch Deep Research **off** in the tools menu and check it is off before you submit (the existing chat may still have it on). " +
-		"The submit script's turn record knows whether this follow-up was already sent: on `already_submitted` collect the answer after our turn (the recipe's step 6 wait needs our turn holding this prompt's text, never just a higher turn count); it sends only where the record says not sent, in this chat, once.\n\n" +
+		"The submit script's turn record knows whether this follow-up was already sent: on `already_submitted` send the two-line `SUBMITTED:` info for this chat and end your turn (the daemon collects the answer after our turn there); it sends only where the record says not sent, in this chat, once.\n\n" +
 		"## The " + w.Label + " recipe\n\nLimit words on the page: " + strings.Join(w.LimitText, "; ") + ". Default hold when the page names no reset: " + w.holdFor().String() + "." + webappPickText(w, picks) + "\n\n" + w.Steps +
 		"\n\n" + followupMark + " " + ref + "\n"
 }
