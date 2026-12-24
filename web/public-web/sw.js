@@ -85,8 +85,9 @@ self.addEventListener('notificationclick', (event) => {
       const pages = windows.filter((c) => new URL(c.url).pathname.startsWith(BASE))
       const page = pages.find((c) => c.visibilityState === 'visible') || pages[0]
       if (page) {
-        await page.focus()
+        // Told first: a browser may refuse the focus, and the agent still opens.
         page.postMessage({ type: 'notice-click', agent, tab, daemon })
+        await page.focus()
         return
       }
       const q = new URLSearchParams()
