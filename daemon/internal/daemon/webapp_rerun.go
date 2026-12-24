@@ -188,7 +188,8 @@ func (d *Daemon) rerunFailedCouriers(ctx context.Context) {
 				continue
 			}
 			if !fallback {
-				continue // a start that failed is retried on a later pass, not sent to a CLI now
+				// Not sent to a CLI now: a failed start is retried on a later pass; a sent prompt that can't be reopened waits.
+				continue
 			}
 			if !routed {
 				d.rerunUntry(a.Id)
@@ -197,7 +198,7 @@ func (d *Daemon) rerunFailedCouriers(ctx context.Context) {
 			}
 		}
 		actor := askerActor(caller, ask)
-		actx := auth.WithActor(withoutWebApp(ctx), actor)
+		actx := withDaemonPick(auth.WithActor(withoutWebApp(ctx), actor))
 		m := &v1.AskRequest{Repo: ask.Repo, Slug: rerunSlug(a)}
 		res, err := d.askFresh(actx, m, ask.Body, true)
 		if err != nil {

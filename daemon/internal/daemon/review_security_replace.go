@@ -7,7 +7,7 @@ package daemon
 // outlasts limitWait is replaced by the next usable entry of `review.security.chain` (the pick sees the hold the
 // limit left), in the same ask, and its asker is told. An ask has at most stuckReplacements replacements; with none
 // usable the member is settled as limited and the PR's line says the security review was not run; one whose limit ends
-// within `ask.timeout` waits for it instead.
+// within `ask.timeout` of the ask waits for it instead.
 
 import (
 	"context"
@@ -72,7 +72,7 @@ func (d *Daemon) replaceSingleReviewer(ctx context.Context, askID string, old *v
 		what = "security review"
 	}
 	giveUp := func(why string) {
-		if until.Sub(d.now()) < d.askTimeoutOf(r) {
+		if until.Before(a.CreatedAt.AsTime().Add(d.askTimeoutOf(r))) {
 			// Its reviewer answers within the wait: nothing is settled, and a later pass looks again.
 			d.tellBlocked(ctx, r, old, why)
 			return
@@ -106,7 +106,7 @@ func (d *Daemon) replaceSingleReviewer(ctx context.Context, askID string, old *v
 		giveUp("the ask's replacements are used up")
 		return
 	}
-	if old.Pinned {
+	if namedByCaller(old) {
 		giveUp("its model was named by the user, so it is not moved to another one")
 		return
 	}
@@ -143,7 +143,7 @@ func (d *Daemon) replaceSingleReviewer(ctx context.Context, askID string, old *v
 		return
 	}
 	tier := orDefault(pick.Tier, a.Tier)
-	member, agent, _ := d.startReviewer(auth.WithActor(ctx, actor), actor, reviewJob{kind: pick.Kind, model: pick.Model, family: pick.Family,
+	member, agent, _ := d.startReviewer(withDaemonPick(auth.WithActor(ctx, actor)), actor, reviewJob{kind: pick.Kind, model: pick.Model, family: pick.Family,
 		pin: pick.pinned, fromChain: pick.fromChain, tag: tag, pr: pr, top: a.Repo, tier: tier, fallback: pick.Effort,
 		job: reviewJobOf(a.Size, tier, false, a.Security), profile: pick.Profile, body: a.Body, class: d.classifyPR(ctx, r, a.Repo, pr),
 		security: a.Security, meta: &v1.RequestMeta{MutationId: "single-limited:" + a.Id + ":" + old.Id}})

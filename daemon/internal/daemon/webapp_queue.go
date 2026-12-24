@@ -138,6 +138,7 @@ func (d *Daemon) webappCLIFallback(ctx context.Context, m *v1.AskRequest, q stor
 	m2 := proto.Clone(m).(*v1.AskRequest)
 	m2.Webapp = ""
 	m2.Research = q.Research
+	ctx = withDaemonPick(ctx)
 	res, err := d.askFresh(withoutWebApp(ctx), m2, q.Body, q.Research)
 	if res, err = d.orQueue(withoutWebApp(ctx), actor, m2, q.Body, res, err); err == nil && res.Msg.Ask.GetStatus() == v1.AskStatus_ASK_STATUS_QUEUED {
 		if caller, gerr := d.store.Read(ctx).GetAgent(actor.GetId()); gerr == nil {

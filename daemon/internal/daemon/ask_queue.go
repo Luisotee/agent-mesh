@@ -96,8 +96,8 @@ func (d *Daemon) orQueue(ctx context.Context, actor *v1.Actor, m *v1.AskRequest,
 		return nil, serr
 	}
 	// The run's own reminder of this wait would tell its root to ask again: the queue does that.
-	if m.Tier != "" {
-		d.patientWait.Delete(actor.RunId) // the spawn's refusal stored one
+	if v, ok := d.patientWait.Load(actor.RunId); ok && m.Tier != "" && v.(patientReminder).local == pw.rem.local {
+		d.patientWait.CompareAndDelete(actor.RunId, v) // the spawn's refusal stored one
 	}
 	d.keepQueuedSlot(ask, pw.rem.local)
 	return connect.NewResponse(&v1.AskResponse{Ask: ask, Notes: []string{fmt.Sprintf(

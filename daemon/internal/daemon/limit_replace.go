@@ -188,7 +188,7 @@ func (d *Daemon) replaceLimitedAskers(ctx context.Context) {
 		if !d.limitOutlasts(r, a) || d.movesInPlace(r, a) {
 			continue // its own reopen takes it: the limit ends in a moment, or another model of its chain is free
 		}
-		if a.Pinned {
+		if namedByCaller(a) {
 			d.tellOnce(ctx, r, a, limitPinnedKey(a.Id), fmt.Sprintf("%s hit its usage limit on a model its caller named: it is not moved to another model or CLI, so it waits for its reset.", a.Name))
 			continue
 		}
@@ -211,7 +211,7 @@ func (d *Daemon) replaceLimitedAskers(ctx context.Context) {
 			continue // its answer would reach nobody
 		}
 		actor := askerActor(caller, ask)
-		actx := auth.WithActor(withoutWebApp(ctx), actor)
+		actx := withDaemonPick(auth.WithActor(withoutWebApp(ctx), actor)) // routing's pick, not the caller's
 		research := a.Role == v1.AgentRole_AGENT_ROLE_RESEARCHER
 		actx, services := d.stillConnected(actx, r, a)
 		res, err := d.askFresh(actx, &v1.AskRequest{Repo: ask.Repo, Slug: rerunSlug(a), Question: questionOf(a), Profile: a.Profile,
@@ -253,6 +253,7 @@ func (d *Daemon) replaceLimitedCourier(ctx context.Context, r store.Reader, a *v
 	}
 	msgs, err := r.RunMessages(a.RunId, "", -1)
 	if err != nil {
+		d.rerunUntry(a.Id)
 		return false, false
 	}
 	url, mode := submittedChatOf(msgs, a)
@@ -420,6 +421,10 @@ func questionOf(a *v1.Agent) string {
 	}
 	return ""
 }
+
+// namedByCaller is whether the caller named an agent's CLI or model, so it is not moved off it. `Pinned` is not
+// that: it is set for every spawn carrying a model, the daemon's own picks too.
+func namedByCaller(a *v1.Agent) bool { return a.PinBy != "" }
 
 // limitWaitMax is the longest an agent that something else can take over waits for its own limit to end.
 const limitWaitMax = 2 * time.Minute
