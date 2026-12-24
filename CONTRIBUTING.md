@@ -1,6 +1,6 @@
 # Contributing
 
-agent-mesh is a Go daemon, a generated CLI, an Electron desktop app and an Android app in one repo. Each part's rules file (`daemon/CLAUDE.md`, `proto/CLAUDE.md`, `web/CLAUDE.md`, `android/CLAUDE.md`) has the details for working there.
+agent-mesh is a Go daemon, a generated CLI, a desktop app in Rust, a browser client and an Android app in one repo. Each part's rules file (`daemon/CLAUDE.md`, `proto/CLAUDE.md`, `app/CLAUDE.md`, `web/CLAUDE.md`, `android/CLAUDE.md`) has the details for working there.
 
 ## Build and check
 
@@ -15,12 +15,13 @@ agent-mesh is a Go daemon, a generated CLI, an Electron desktop app and an Andro
 ./install.sh                   # build and install the daemon from the checkout (--uninstall reverses it)
 scripts/check.sh               # the checks of your branch: each touched part's check.sh, about a minute in total (--all: every part)
 daemon/scripts/check.sh        # buf lint/breaking, generated code current, gofmt, go build, go vet (no test files)
-web/scripts/check.sh       # locked install, generated code current, typecheck, build
+app/scripts/check.sh           # rustfmt, generated code current, clippy
+web/scripts/check.sh           # locked install, generated code current, typecheck, build
 android/scripts/check.sh       # generated code current, Kotlin compile
 uvx pytest -q tests            # install.sh, the plugin, the rules files, the release scripts (temp HOMEs, stubs)
 ```
 
-**CI runs the `check.sh` scripts, and they hold no test suite:** `.github/workflows/ci.yml` runs the same scripts as below on every PR (lint, format, generated code current and compile, nothing else: the user's rule, 2026-12-02), `security.yml` scans for secrets and vulnerable dependencies, and Dependabot keeps the pinned actions current. The lint and scan tools (golangci-lint, govulncheck, shellcheck, actionlint, gitleaks) install with `scripts/install-lint-tools.sh`; without them your local check skips those steps with a notice, and CI runs them. Run `scripts/check.sh` (a part your diff cannot break is skipped; a schema change runs all three) and paste its real output in the PR. The old test suites are deprecated: they stay in the tree and run by hand (`cd daemon && go test ./...`, `cd desktop && pnpm test` and `pnpm e2e`, `cd android && ./gradlew testDebugUnitTest`, `uvx pytest -q tests`), and nothing keeps them passing.
+**CI runs the `check.sh` scripts, and they hold no test suite:** `.github/workflows/ci.yml` runs the same scripts as below on every PR (lint, format, generated code current and compile, nothing else: the user's rule, 2026-12-02), `security.yml` scans for secrets and vulnerable dependencies, and Dependabot keeps the pinned actions current. The lint and scan tools (golangci-lint, govulncheck, shellcheck, actionlint, gitleaks) install with `scripts/install-lint-tools.sh`; without them your local check skips those steps with a notice, and CI runs them. Run `scripts/check.sh` (a part your diff cannot break is skipped; a schema change runs all three) and paste its real output in the PR. The old test suites are deprecated: they stay in the tree and run by hand (`cd daemon && go test ./...`, `cd web && pnpm test`, `cd android && ./gradlew testDebugUnitTest`, `uvx pytest -q tests`), and nothing keeps them passing.
 
 Do not run a real `claude`, `agy`, Copilot or OpenCode from a test: the suites use the fakes under `daemon/internal/testutil/`. Tests and dev runs never touch the live mesh: their own state dir, socket, port and fake CLIs.
 

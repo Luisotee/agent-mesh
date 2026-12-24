@@ -1,4 +1,4 @@
-//! A run's workers as a pipeline, read from the host's `RunOverview` with the rules of the Electron app
+//! A run's workers as a pipeline, read from the host's `RunOverview` with the rules of the browser client
 //! (`web/src/pipeline.ts`): for each worker that changes code, where it is on the road to a merged pull request, in
 //! five steps, and what it does there. A smooth percentage would be invented; the steps are not.
 

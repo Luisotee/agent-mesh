@@ -1,6 +1,6 @@
 # app/: rules for agents
 
-The desktop app, in Rust (GPUI with GPUI Kit), a client of the daemon. It took the place of the Electron app in `desktop/`, which stays the web client. Two crates that matter: `crates/client` is everything that is not a pixel (transport, state, actions, the machine) and never depends on GPUI; `crates/app` is the window and never talks to a host itself. The contract between them is the client crate's public types over the protobuf API.
+The desktop app, in Rust (GPUI with GPUI Kit), a client of the daemon. Two crates that matter: `crates/client` is everything that is not a pixel (transport, state, actions, the machine) and never depends on GPUI; `crates/app` is the window and never talks to a host itself. The contract between them is the client crate's public types over the protobuf API.
 
 ## Commands
 
@@ -20,7 +20,7 @@ Rust and cargo are off PATH (`~/.cargo/bin`); the target dir is `~/.cache/agent-
 ## The client crate
 
 - `Client` (`client.rs`) is the app's one object: it owns a runtime of two threads, the hosts, the device's store, the updates and the recorder. `Call<T>` starts at once and can be awaited on any executor, GPUI's too; dropping it does not cancel it.
-- **State** (`host.rs`, `state.rs`): each `Host` has one task that connects, reads the snapshot, applies the events and publishes an `Arc<HostState>` on a `watch`, at most 30 times a second and only when something changed. Collections are `Arc`s, so a view compares pointers. What the host derives is asked of the host (waiting items, agents' waits, usage, model choices), at the paces named in `host.rs`: nothing polls faster than the Electron app.
+- **State** (`host.rs`, `state.rs`): each `Host` has one task that connects, reads the snapshot, applies the events and publishes an `Arc<HostState>` on a `watch`, at most 30 times a second and only when something changed. Collections are `Arc`s, so a view compares pointers. What the host derives is asked of the host (waiting items, agents' waits, usage, model choices), at the paces named in `host.rs`: nothing polls faster.
 - **Views' data:** `lists.rs` (projects, leads, workers, what waits), `words.rs` (an agent's state in words), `usage.rs`, `models.rs`, `autonomy.rs`, `launch.rs` (starting agents, attachments), `chat.rs`, `run.rs`, `terminal.rs`, `settings.rs` (the settings form from the host's schema), `compose.rs` (a message box: `/` commands, Markdown keys), `prompts.rs`, `work.rs`.
 - **Any other call** is `host.api().<action>(request)`: every action of `MeshService` that a device may call, typed and generated, with the `RequestMeta` filled in.
 - **The machine:** `local.rs` (finding, starting and installing this computer's daemon, WSL's too), `instance.rs` (one running app; a second start hands over its pairing link), `updates.rs` and `release.rs` (signed releases), `menu.rs` (an AppImage's menu entry), `web.rs`, `audio.rs` and `recorder.rs`, `chime.rs` (a notification's sound), `store.rs` (what this device remembers).
