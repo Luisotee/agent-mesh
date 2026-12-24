@@ -231,7 +231,7 @@ pub fn tasks(o: &RunOverview, s: &HostState, repo: &str) -> Vec<Task> {
     for p in &o.done_prs {
         let Some(pr) = p.pull_request.as_ref().filter(|pr| pr.state == "merged") else { continue };
         // Nor of one that is about to be brought back: it isn't over.
-        if out.iter().any(|t| t.agent_id == pr.agent_id) || s.lists.agents.get(&pr.agent_id).is_some_and(|v| !v.rests) {
+        if out.iter().any(|t| t.agent_id == pr.agent_id) || s.agents.get(&pr.agent_id).is_some_and(|a| a.pending_reopen.is_some()) {
             continue;
         }
         out.push(Task {

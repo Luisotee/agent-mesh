@@ -1,5 +1,5 @@
 //! Vendor marks: the path of each 24x24 icon, copied from `web/src/vendor-marks.ts` (simple-icons 16.38.1,
-//! CC0 1.0; xAI, StepFun and Reflection from lobe-icons, MIT; `local` is our own). Trademarks stay their owners'.
+//! CC0 1.0; xAI, StepFun and Reflection from lobe-icons, MIT; `codex` and `local` are our own). Trademarks stay their owners'.
 
 pub const MARKS: &[(&str, &str)] = &[
     (
@@ -61,5 +61,6 @@ pub const MARKS: &[(&str, &str)] = &[
         "reflection",
         "M24 12a5.718 5.718 0 1 1-11.437 0A5.718 5.718 0 0 1 24 12M5.718 6.282a5.718 5.718 0 1 0 0 11.436 5.718 5.718 0 0 0 0-11.436M10.31 12a4.591 4.591 0 1 1-9.182 0 4.591 4.591 0 0 1 9.182 0",
     ),
+    ("codex", "M4 2h16a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM4 4v16h16V4zM7.4 6.6 11.8 11 7.4 15.4 6 14 9 11 6 8zM12 15h6v2h-6z"),
     ("local", "M12 2.1 1 11.3h3V22h6v-6.5h4V22h6V11.3h3z"),
 ];

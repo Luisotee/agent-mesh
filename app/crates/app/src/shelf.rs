@@ -11,7 +11,7 @@ use agent_mesh_client::lists::{GROUPS, LOOKS};
 use agent_mesh_client::proto::{ListProjectsRequest, ListSettingsRequest, SetSettingRequest};
 use agent_mesh_client::settings::value;
 use agent_mesh_client::words::{at_path, repo_name};
-use agent_mesh_client::{Error, Host};
+use agent_mesh_client::{Error, Host, Store};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Enter, Escape, Input, InputEvent, InputState, MoveDown, MoveUp};
 use gpui_kit::component::{Sizable as _, h_flex, v_flex};
@@ -29,7 +29,19 @@ use crate::theme::Rail;
 use crate::toast::{Toast, Toasting as _};
 
 /// Where this device keeps which super projects are folded, by [`Entry::key`].
-pub const FOLDED: &str = "app.rail.folded";
+const FOLDED: &str = "app.rail.shelves";
+
+/// What the user folded and unfolded by hand. Under the older key a mere click stored a project as unfolded too, so each one there starts
+/// folded, once.
+pub fn stored_folds(store: &Store) -> HashMap<String, bool> {
+    store.get(FOLDED).unwrap_or_else(|| {
+        let mut old: HashMap<String, bool> = store.get("app.rail.folded").unwrap_or_default();
+        old.values_mut().for_each(|folded| *folded = true);
+        store.set(FOLDED, &old);
+        old
+    })
+}
+
 /// With more repos than this a super project starts folded, and its open frame is a grid of smaller tiles.
 pub const FEW: usize = 4;
 const PANEL: f32 = 360.;

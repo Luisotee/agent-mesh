@@ -321,7 +321,7 @@ impl Shell {
             held_lists: Arc::default(),
             limits_open: false,
             hidden: client.store().get(projects::HIDDEN).unwrap_or_default(),
-            folded: client.store().get(shelf::FOLDED).unwrap_or_default(),
+            folded: shelf::stored_folds(client.store()),
             visited: left.visited,
             on_rail: false,
             naming: None,

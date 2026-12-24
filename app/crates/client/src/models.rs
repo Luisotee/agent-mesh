@@ -150,12 +150,12 @@ impl Vendor {
     /// OpenAI allow theirs only with permission).
     pub fn of_model_on(kind: &str, model: &str) -> Self {
         match Self::of_model(model) {
-            v if v.mark().is_empty() => Self::of_cli(kind),
+            Self::OpenAi | Self::Other => Self::of_cli(kind),
             v => v,
         }
     }
 
-    /// The name of its mark in the app's set; empty for one without. Grok Build (`cursor`) is xAI's.
+    /// The name of its mark in the app's set; empty for one without. Grok Build (`cursor`) is xAI's; OpenAI's is a terminal of ours, for Codex.
     pub fn mark(self) -> &'static str {
         match self {
             Self::Claude => "claude",
@@ -176,7 +176,8 @@ impl Vendor {
             Self::Mistral => "mistral",
             Self::Reflection => "reflection",
             Self::Local => "local",
-            Self::OpenAi | Self::Other => "",
+            Self::OpenAi => "codex",
+            Self::Other => "",
         }
     }
 }
