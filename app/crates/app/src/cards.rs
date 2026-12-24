@@ -130,15 +130,19 @@ impl Shell {
             let bubble = self.sent_bubble(&held.id, &held.text, held.at, cx);
             rows.push(
                 v_flex()
+                    .w_full()
                     .items_end()
                     .child(bubble.opacity(0.6))
                     .child(
                         h_flex()
+                            .w_full()
+                            .flex_wrap()
+                            .justify_end()
                             .gap(px(8.))
                             .items_center()
                             .text_size(px(13.))
                             .text_color(rail.muted)
-                            .child(held.error.clone().unwrap_or_else(|| "Sent when the host is back".to_owned()))
+                            .child(div().max_w_full().child(held.error.clone().unwrap_or_else(|| "Sent when the host is back".to_owned())))
                             .child(action(SharedString::from(format!("retry-{retry}")), "Retry", rail.soft, rail.fg, cx).on_click(cx.listener(move |this, _, _, _| {
                                 if let Some(c) = &this.open_chat {
                                     c.chat.retry_held(&retry);
@@ -172,7 +176,7 @@ impl Shell {
                     });
                 }))
             });
-            let look = there.then(|| {
+            let look = (there && !self.splits()).then(|| {
                 action(SharedString::from(format!("look-{}", q.id)), "Open terminal", rail.soft, rail.fg, cx).on_click(cx.listener(|this, _, _, cx| {
                     this.nav.terminal = true;
                     cx.notify();
@@ -181,13 +185,25 @@ impl Shell {
             let bubble = self.sent_bubble(&q.id, &q.text, millis(q.created_at), cx);
             rows.push(
                 v_flex()
+                    .w_full()
                     .items_end()
                     .child(bubble.opacity(0.6))
                     .child(
-                        h_flex().gap(px(8.)).items_center().text_size(px(13.)).text_color(rail.muted).child(why).children(look).children(over).child(
-                            action(SharedString::from(format!("withdraw-{withdraw}")), "Take back", rail.soft, rail.fg, cx)
-                                .on_click(cx.listener(move |this, _, window, cx| this.take_back(of.clone(), withdraw.clone(), window, cx))),
-                        ),
+                        h_flex()
+                            .w_full()
+                            .flex_wrap()
+                            .justify_end()
+                            .gap(px(8.))
+                            .items_center()
+                            .text_size(px(13.))
+                            .text_color(rail.muted)
+                            .child(div().max_w_full().child(why))
+                            .children(look)
+                            .children(over)
+                            .child(
+                                action(SharedString::from(format!("withdraw-{withdraw}")), "Take back", rail.soft, rail.fg, cx)
+                                    .on_click(cx.listener(move |this, _, window, cx| this.take_back(of.clone(), withdraw.clone(), window, cx))),
+                            ),
                     )
                     .into_any_element(),
             );

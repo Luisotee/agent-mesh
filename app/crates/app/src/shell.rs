@@ -77,6 +77,7 @@ pub struct Nav {
     pub all_projects: bool,
     pub terminal: bool,
     /// The chat and the terminal side by side.
+    /// Asked for; whether it shows is [`Shell::splits`].
     pub split: bool,
 }
 
@@ -167,6 +168,8 @@ pub struct Shell {
     pub(crate) terminal: Option<Entity<TerminalPane>>,
     /// The right sidebar: which panel this device has open, what it reads while open, and its terminal.
     pub(crate) panel: Option<Panel>,
+    /// The width the middle and an open panel share, as last drawn.
+    pub(crate) room: f32,
     pub(crate) side: Option<Side>,
     /// Those closed, with what they last read.
     pub(crate) sides: HashMap<crate::right::Of, crate::right::Side>,
@@ -273,6 +276,7 @@ impl Shell {
             forms: HashMap::new(),
             picker: Picker::default(),
             terminal: None,
+            room: 0.,
             panel: client.store().get::<Option<String>>(Panel::KEPT).flatten().and_then(|p| Panel::of(&p)),
             side: None,
             sides: HashMap::new(),
@@ -742,11 +746,15 @@ impl Render for Shell {
         let banner = self.render_unreachable(cx);
         // The box drawn below says where a drop goes.
         self.drop_to = None;
-        let card = if !matches!(self.nav.page, Page::Screen(_)) && (self.hosts.is_empty() || self.local.open) { self.render_first(window, cx) } else { self.render_card(window, cx) };
-        self.focus_new_box(window, cx);
         let strip = self.has_strip();
         let aside = !self.whereto.bare || self.nav.all_projects || self.nav.page != Page::NewLead;
         let room = f32::from(window.viewport_size().width) - rail::WIDTH - if aside { sidebar::WIDTH } else { 0. } - if strip { right::STRIP } else { 0. };
+        if std::mem::replace(&mut self.room, room) != room {
+            // What the split shows, and so what is attached, may be another now.
+            cx.notify();
+        }
+        let card = if !matches!(self.nav.page, Page::Screen(_)) && (self.hosts.is_empty() || self.local.open) { self.render_first(window, cx) } else { self.render_card(window, cx) };
+        self.focus_new_box(window, cx);
         let panel = if strip { self.render_panel(room, cx) } else { None };
         let (panel, over) = match panel {
             Some((panel, false)) => (Some(panel), None),

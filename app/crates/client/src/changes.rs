@@ -15,8 +15,9 @@ use crate::words::{capitalized, cut, repo_name};
 const SHORT: usize = 40;
 const FULL: usize = 400;
 
+/// Whether a name is a project's: a repo's folder, or a super project's key.
 fn is_path(s: &str) -> bool {
-    s.starts_with('/') || s.starts_with('~') || s.get(1..3) == Some(":\\")
+    s.starts_with("group:") || s.starts_with('/') || s.starts_with('~') || s.get(1..3) == Some(":\\")
 }
 
 /// A line that says what `set` made of its setting, and its full before and after. `None` for a change of nothing to
@@ -28,7 +29,9 @@ pub fn said(state: &HostState, set: &SettingChanged) -> Option<(String, String)>
     let (now, was): (Value, Value) = (read(&set.value), read(&set.previous));
     let choices = setting.schema.as_ref().map_or(&[][..], |s| &s.choices);
     let looks = state.setting(LOOKS).unwrap_or_default();
-    let project = |repo: &str| looks[repo]["name"].as_str().filter(|n| !n.is_empty()).unwrap_or_else(|| repo_name(repo)).to_owned();
+    // Its own name: a repo's folder, a super project's key.
+    let own = |repo: &str| repo.strip_prefix("group:").unwrap_or_else(|| repo_name(repo)).to_owned();
+    let project = |repo: &str| looks[repo]["name"].as_str().filter(|n| !n.is_empty()).map_or_else(|| own(repo), str::to_owned);
     let item = |v: &str| if is_path(v) { project(v) } else { v.to_owned() };
     let list = |v: &Value| v.as_array().and_then(|a| a.iter().map(|x| x.as_str().map(str::to_owned)).collect::<Option<Vec<_>>>());
     // A value of a few words; `None` for one that needs more.
@@ -72,8 +75,8 @@ pub fn said(state: &HostState, set: &SettingChanged) -> Option<(String, String)>
             if of(was, "name") == of(now, "name") {
                 format!("Colour of {}: {}", project(repo), Some(of(now, "colour")).filter(|c| !c.is_empty()).map_or_else(|| "its own".into(), |c| capitalized(&c)))
             } else {
-                let name = Some(of(now, "name")).filter(|n| !n.is_empty()).unwrap_or_else(|| repo_name(repo).to_owned());
-                format!("{} renamed to {name}", repo_name(repo))
+                let name = Some(of(now, "name")).filter(|n| !n.is_empty()).unwrap_or_else(|| own(repo));
+                format!("{} renamed to {name}", own(repo))
             }
         }
         _ if set.to_default => match word(&now) {

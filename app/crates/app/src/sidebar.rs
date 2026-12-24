@@ -98,53 +98,26 @@ impl Shell {
             .gap(px(14.))
             .child(heading("agent-mesh", rail.fg))
             .children(self.render_host_picker(cx))
-            .child(
-                v_flex()
-                    .id("screens")
-                    .flex_1()
-                    .min_h_0()
-                    .gap(px(2.))
-                    .overflow_y_scroll()
+            .child(v_flex().id("screens").flex_1().min_h_0().gap(px(2.)).overflow_y_scroll().children(Screen::APP.map(|screen| {
+                let on = self.nav.page == Page::Screen(screen);
+                parts::plain(screen.id(), 11., on.then_some(rail.sel), cx)
+                    .accessibility_label(screen.name())
+                    .w_full()
+                    .flex_none()
+                    .on_click(cx.listener(move |this, _, window, cx| this.open_screen(screen, window, cx)))
                     .child(
-                        parts::plain("screens-bell", 11., None, cx)
-                            .accessibility_label("Notifications")
+                        h_flex()
                             .w_full()
-                            .flex_none()
-                            .on_click(cx.listener(|this, _, window, cx| this.open_bell(window, cx)))
-                            .child(
-                                h_flex()
-                                    .w_full()
-                                    .items_center()
-                                    .gap(px(11.))
-                                    .px(px(12.))
-                                    .py(px(9.))
-                                    .text_size(px(14.5))
-                                    .font_weight(FontWeight(550.))
-                                    .child(parts::icon(IconName::Bell, 18.).text_color(rail.muted))
-                                    .child("Notifications"),
-                            ),
+                            .items_center()
+                            .gap(px(11.))
+                            .px(px(12.))
+                            .py(px(9.))
+                            .text_size(px(14.5))
+                            .font_weight(FontWeight(if on { 700. } else { 550. }))
+                            .child(parts::icon(screen.icon(), 18.).text_color(if on { rail.fg } else { rail.muted }))
+                            .child(screen.name()),
                     )
-                    .children(Screen::APP.map(|screen| {
-                        let on = self.nav.page == Page::Screen(screen);
-                        parts::plain(screen.id(), 11., on.then_some(rail.sel), cx)
-                            .accessibility_label(screen.name())
-                            .w_full()
-                            .flex_none()
-                            .on_click(cx.listener(move |this, _, window, cx| this.open_screen(screen, window, cx)))
-                            .child(
-                                h_flex()
-                                    .w_full()
-                                    .items_center()
-                                    .gap(px(11.))
-                                    .px(px(12.))
-                                    .py(px(9.))
-                                    .text_size(px(14.5))
-                                    .font_weight(FontWeight(if on { 700. } else { 550. }))
-                                    .child(parts::icon(screen.icon(), 18.).text_color(if on { rail.fg } else { rail.muted }))
-                                    .child(screen.name()),
-                            )
-                    })),
-            )
+            })))
             .into_any_element()
     }
 

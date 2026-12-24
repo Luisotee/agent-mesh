@@ -161,8 +161,17 @@ impl Shell {
                 self.run_call(call, window, cx);
             }
             Act::Split => {
-                self.nav.split = !self.nav.split;
-                self.nav.terminal = false;
+                if self.splits() {
+                    self.nav.split = false;
+                } else if self.split_fits(false) {
+                    (self.nav.split, self.nav.terminal) = (true, false);
+                    if let Some(panel) = self.panel.filter(|_| !self.splits()) {
+                        // No room for the panel as well.
+                        self.toggle_panel(panel, cx);
+                    }
+                } else {
+                    window.toast(Toast::said("The window is too narrow for a split view"), cx);
+                }
                 cx.notify();
             }
             Act::Rewind => self.ask_rewind(window, cx),

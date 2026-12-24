@@ -13,7 +13,9 @@ import { GROUPS, LOOKS, SHOWN } from './lists'
 const SHORT = 40
 const FULL = 400
 type Obj = { [key: string]: JsonValue | undefined }
-const isPath = (s: string) => /^[/~]|^.:\\/.test(s)
+/** A project's name: a repo's folder, or a super project's key. */
+const isPath = (s: string) => /^[/~]|^.:\\|^group:/.test(s)
+const ownName = (key: string) => (key.startsWith('group:') ? key.slice(6) : repoName(key))
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const objOf = (v: JsonValue | undefined): Obj => (v && typeof v === 'object' && !Array.isArray(v) ? v : {})
 const words = (v: JsonValue | undefined): string[] | undefined => (Array.isArray(v) && v.every((x) => typeof x === 'string') ? (v as string[]) : undefined)
@@ -26,7 +28,7 @@ export function said(s: HostState, set: SettingChanged): { line: string; full: s
   const label = labelOf(setting)
   const [now, was] = [read(set.value), read(set.previous)]
   const looks = objOf(jsonOf(s.settings[LOOKS]) as JsonValue)
-  const project = (repo: string) => (objOf(looks[repo]).name as string) || repoName(repo)
+  const project = (repo: string) => (objOf(looks[repo]).name as string) || ownName(repo)
   const item = (v: string) => (isPath(v) ? project(v) : v)
   /** A value of a few words; nothing for one that needs more. */
   const word = (v: JsonValue | undefined): string | undefined => {
@@ -52,7 +54,7 @@ export function said(s: HostState, set: SettingChanged): { line: string; full: s
     if (set.key === LOOKS) {
       if (key === undefined) return undefined
       const [x, y] = [objOf(a[key]), objOf(b[key])]
-      return (x.name || '') === (y.name || '') ? `Colour of ${project(key)}: ${y.colour ? capital(y.colour as string) : 'its own'}` : `${repoName(key)} renamed to ${(y.name as string) || repoName(key)}`
+      return (x.name || '') === (y.name || '') ? `Colour of ${project(key)}: ${y.colour ? capital(y.colour as string) : 'its own'}` : `${ownName(key)} renamed to ${(y.name as string) || ownName(key)}`
     }
     if (set.toDefault) return word(now) === undefined ? `${label}: back to default` : `${label}: ${word(now)} (default)`
     if (was !== null && typeof was === 'object' && !lw || now !== null && typeof now === 'object' && !ln) {

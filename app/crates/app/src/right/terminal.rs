@@ -51,7 +51,7 @@ impl Shell {
             self.side_terminal = None;
             return;
         };
-        if self.side_terminal.as_ref().is_some_and(|t| t.read(cx).of == TerminalOf::Agent(agent.id.clone())) {
+        if self.side_terminal.as_ref().is_some_and(|t| t.read(cx).of == TerminalOf::Agent(agent.id.clone()) && !t.read(cx).is_behind(&agent)) {
             return;
         }
         let Some(host) = self.slot().map(|s| s.host.clone()) else { return };

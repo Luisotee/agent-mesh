@@ -28,7 +28,7 @@ impl Shell {
         let target = Target { run: agent.run_id.clone(), agent: agent.id.clone(), lead };
         let language = agent.language.clone();
         let editor = self.slot().is_some_and(|s| s.host.can_open_editor(agent));
-        let split = self.nav.split;
+        let split = self.splits();
         let (adopted, stopped, limited) = (agent.adopted_pid != 0, has_stopped(agent), agent.state() == AgentState::Limited);
         parts::plain("more", 10., Some(rail.soft), cx)
             .accessibility_label("More")

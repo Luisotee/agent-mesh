@@ -255,13 +255,19 @@ pub fn heading(text: impl Into<SharedString>, count: Option<usize>, cx: &App) ->
         .min_w_0()
         .items_center()
         .gap(px(8.))
-        .child(div().text_size(px(17.)).font_weight(FontWeight(700.)).child(text.into()))
+        .child(div().min_w_0().text_size(px(17.)).font_weight(FontWeight(700.)).child(text.into()))
         .children(count.map(|n| div().text_size(px(14.)).text_color(rail.muted).child(n.to_string())))
 }
 
 /// A group of rows under its name, with what adds to it at the right.
 pub fn section(name: impl Into<SharedString>, count: Option<usize>, action: Option<AnyElement>, rows: Vec<AnyElement>, cx: &App) -> AnyElement {
-    v_flex().w_full().flex_none().gap(px(10.)).child(h_flex().w_full().min_h(px(34.)).items_center().child(heading(name, count, cx)).children(action)).child(group(rows, cx)).into_any_element()
+    v_flex()
+        .w_full()
+        .flex_none()
+        .gap(px(10.))
+        .child(h_flex().w_full().min_h(px(34.)).items_center().gap(px(10.)).child(heading(name, count, cx)).children(action.map(|a| div().flex_none().child(a))))
+        .child(group(rows, cx))
+        .into_any_element()
 }
 
 /// Rows on one surface, a hairline between them.

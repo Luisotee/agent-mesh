@@ -80,7 +80,7 @@ impl Shell {
         let Some(slot) = self.slot() else { return };
         let host_id = slot.host.id().to_owned();
         // Behind the terminal it reads nothing.
-        let visible = !self.nav.terminal || self.nav.split;
+        let visible = !self.nav.terminal || self.splits();
         if let Some(open) = self.open_chat.as_ref().filter(|c| c.host == host_id && c.agent == agent.id) {
             open.chat.set_visible(visible);
             return;
