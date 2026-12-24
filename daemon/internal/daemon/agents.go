@@ -1146,10 +1146,12 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 	if out.State == v1.AgentState_AGENT_STATE_IDLE {
 		if cur, err := d.store.Read(ctx).GetAgent(a.Id); err == nil {
 			// A worker that made its next branch itself: read with git, so after the reply, not before it.
+			// And a Claude agent that went idle on a refusal with no human input known is told about (refusal.go).
 			d.goBG(func() {
 				bg, cancel := d.stopCtx()
 				defer cancel()
 				d.followBranch(bg, cur)
+				d.checkRefusal(bg, cur)
 			})
 		}
 	}

@@ -243,11 +243,33 @@ func eventEntry(text string, interrupt bool) *agentmeshv1.TranscriptEntry {
 	}
 	switch text {
 	case "[Request interrupted by user]":
-		return &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_EVENT, Text: "The user interrupted the turn."}
+		return &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_EVENT, Text: InterruptedTurnText}
 	case "[Request interrupted by user for tool use]":
-		return &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_EVENT, Text: "The user interrupted the tool call."}
+		return &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_EVENT, Text: InterruptedToolText}
 	}
 	return nil
+}
+
+// What an interrupted turn leaves as an event (eventEntry): a person's Esc, in the terminal or from an app. The
+// refusal check (daemon/refusal.go) reads them as a person's sign.
+const (
+	InterruptedTurnText = "The user interrupted the turn."
+	InterruptedToolText = "The user interrupted the tool call."
+)
+
+// The two words Claude Code writes as an error tool result when a call is refused: the user declined it, or the
+// call was cancelled before it ran (a send-now key, an Esc, the CLI's own stop).
+const (
+	refusalRejected  = "The user doesn't want to proceed with this tool use."
+	refusalCancelled = "The user doesn't want to take this action right now."
+)
+
+// Refusal reports whether a tool result's text is Claude Code's refusal of a call: the words above, whatever
+// follows them (a delivery once corrected one in place). An agent that stops on one with no sign of a person is
+// what daemon/refusal.go tells the parent and the user about.
+func Refusal(text string) bool {
+	t := strings.TrimSpace(text)
+	return strings.HasPrefix(t, refusalRejected) || strings.HasPrefix(t, refusalCancelled)
 }
 
 // taskEntry is the event a background task's notification shows, carrying the tool call it answers when the record
