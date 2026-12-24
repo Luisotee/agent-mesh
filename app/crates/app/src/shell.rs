@@ -137,7 +137,7 @@ pub struct Shell {
     /// Those closed, with what they last read.
     pub(crate) sides: HashMap<crate::right::Of, crate::right::Side>,
     /// The window is the one in front.
-    front: bool,
+    pub(crate) front: bool,
     pub(crate) side_terminal: Option<Entity<TerminalPane>>,
     /// The card behind the sidebar's sliders button, while it shows.
     pub(crate) defaults: Option<Entity<defaults::Card>>,
@@ -275,6 +275,7 @@ impl Shell {
             this.front = window.is_window_active();
             if this.front {
                 this.sync_read(window);
+                this.follow_bell(cx);
                 // Windows says nothing when its "Animation effects" switch moves: it is read again here.
                 gpui_kit::base::apply_system_reduce_motion(cx);
                 this.stilling = None;

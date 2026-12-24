@@ -42,17 +42,24 @@ pub struct Toast {
     error: bool,
     /// Something waits for the user's answer: the line takes the colour of that.
     needs: bool,
+    /// The bell lists what it says.
+    told: bool,
     /// The button's word, and what it and a click on the card do.
     act: Option<(&'static str, Act)>,
 }
 
 impl Toast {
     pub fn said(body: impl Into<SharedString>) -> Self {
-        Self { name: None, title: None, body: body.into(), error: false, needs: false, act: None }
+        Self { name: None, title: None, body: body.into(), error: false, needs: false, told: false, act: None }
     }
 
     pub fn failed(body: impl Into<SharedString>) -> Self {
         Self { error: true, ..Self::said(body) }
+    }
+
+    pub fn told(mut self) -> Self {
+        self.told = true;
+        self
     }
 
     pub fn needs_user(mut self, needs: bool) -> Self {
@@ -170,18 +177,17 @@ impl Toasts {
         self.counted = now;
     }
 
-    /// The bell's panel lies where the cards do and lists what they say: they leave, and only an error, which is nowhere
-    /// else, still shows.
+    /// The bell's panel lies where the cards do: those that say what it lists leave, and no new one of them comes.
     pub fn under_bell(&mut self, open: bool, cx: &mut Context<Self>) {
         self.under_bell = open;
         if open {
-            self.cards.retain(|c| c.toast.error);
+            self.cards.retain(|c| !c.toast.told);
             cx.notify();
         }
     }
 
     fn push(&mut self, toast: Toast, cx: &mut Context<Self>) {
-        if self.under_bell && !toast.error {
+        if self.under_bell && toast.told {
             return;
         }
         self.next += 1;

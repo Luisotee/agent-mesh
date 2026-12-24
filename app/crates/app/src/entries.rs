@@ -2,7 +2,7 @@
 //! the right-click menus and the "…" menu alike; and the one way anything here ends, which is Delete.
 
 use agent_mesh_client::HostState;
-use agent_mesh_client::lists::is_alive;
+use agent_mesh_client::lists::{is_alive, is_quiet};
 use agent_mesh_client::proto::{Agent, DeleteAgentRequest, DeleteRunRequest, RetireAgentRequest, RunStatus, StopRunRequest, WorktreeOutcome};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::ButtonVariant;
@@ -171,7 +171,8 @@ impl Shell {
         // A lead's Delete is its whole run's; an agent's takes what it started.
         let members: Vec<&Agent> = state.agents.values().map(|a| &**a).filter(|a| a.run_id == target.run && (target.lead || under(state, a, &target.agent))).collect();
         let running: Vec<String> = members.iter().filter(|a| is_alive(a)).map(|a| a.id.clone()).collect();
-        let working = members.iter().filter(|a| is_alive(a) && look::working(a, state.lists.agents.get(&a.id).map(|v| &**v))).count();
+        // A quiet one may be in a long turn: Delete ends it all the same.
+        let working = members.iter().filter(|a| is_alive(a) && (is_quiet(a) || look::working(a, state.lists.agents.get(&a.id).map(|v| &**v)))).count();
         let name = if target.lead {
             state.runs.get(&target.run).map(|r| r.title.clone()).filter(|t| !t.is_empty()).unwrap_or_else(|| "New run".to_owned())
         } else {

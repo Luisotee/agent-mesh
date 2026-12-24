@@ -521,7 +521,7 @@ func (d *Daemon) runFinished(r store.Reader, st *runState, runID string, lead *v
 		}
 		body = fmt.Sprintf("%d %s merged. %s", merged, noun, body)
 	}
-	return &notice.Notice{Kind: notice.Finished, Title: name + " finished", Body: body, AgentID: lead.Id, Tab: notice.TabChat, ForUser: true, Tag: "run:" + runID, NewsOn: runID}
+	return &notice.Notice{Kind: notice.Finished, Title: name + " finished", Body: body, AgentID: lead.Id, Tab: notice.TabChat, ForUser: true, Tag: "run:" + runID, NewsOn: lead.RunId}
 }
 
 // laterThan reports whether a came after b in the store's order: time to the nanosecond, then id.
