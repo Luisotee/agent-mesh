@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Builds the hosted web client (web/dist-hosted: index.html, its assets and the WebAssembly relay client): the page
-# a public site serves, which reaches hosts only through their relay (docs/relay.md, "Browser clients"). Needs Go (the
+# Builds the hosted site (web/dist-hosted): the web client at app/index.html, its assets and the WebAssembly relay
+# client, which reaches hosts only through their relay (docs/relay.md, "Browser clients"), and at / the landing page
+# (site/dist, when the repo has one; else a page that only forwards to /app/). Needs Go (the
 # WebAssembly build of daemon/cmd/mesh-web, and Go's own wasm_exec.js) and pnpm: GO in the environment names the Go
 # binary, else it is found on PATH or at ~/.local/go/bin/go under the real home (not $HOME, a scratch dir under
 # `mesh secret run`). VITE_DEFAULT_RELAY in the environment names the relay the sign-in screen offers first
@@ -47,5 +48,16 @@ cd "$web"
 # enough here: confirmModulesPurge is unset by default, so pnpm 11 still prompts (pnpm 12 ignores the flag harmlessly).
 pnpm install --frozen-lockfile --ignore-scripts --config.confirmModulesPurge=false >&2
 pnpm build:hosted >&2
-[[ -f dist-hosted/index.html ]] || { echo "build-hosted.sh: the build left no dist-hosted/index.html" >&2; exit 1; }
+[[ -f dist-hosted/app/index.html ]] || { echo "build-hosted.sh: the build left no dist-hosted/app/index.html" >&2; exit 1; }
+if [[ -d "$repo/site" ]]; then
+  (cd "$repo/site" && pnpm install --frozen-lockfile --ignore-scripts --config.confirmModulesPurge=false && pnpm build) >&2
+  # Both are served from one address: the landing page must not replace any file of the client's.
+  (cd "$repo/site/dist" && find . -type f) | while read -r f; do
+    [[ ! -e "dist-hosted/$f" ]] || { echo "build-hosted.sh: site/dist/$f would overwrite the web client's" >&2; exit 1; }
+  done
+  cp -R "$repo/site/dist/." dist-hosted/
+else
+  printf '%s\n' '<!doctype html><meta charset="utf-8"><title>agent-mesh</title><script src="/forward.js"></script><a href="/app/">agent-mesh</a>' >dist-hosted/index.html
+  printf '%s\n' "location.replace('/app/' + location.search + location.hash)" >dist-hosted/forward.js
+fi
 echo "$web/dist-hosted"

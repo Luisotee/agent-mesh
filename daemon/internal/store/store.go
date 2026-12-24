@@ -294,6 +294,7 @@ type Tx struct {
 	Actor      *v1.Actor
 	MutationID string
 	events     []*v1.Event
+	steps      map[string]v1.AgentStep
 	after      []func()
 }
 
@@ -315,6 +316,9 @@ func (s *Store) Write(ctx context.Context, actor *v1.Actor, mutationID string, f
 	defer sqlTx.Rollback()
 	t := &Tx{Reader: Reader{q: sqlTx, ctx: ctx}, tx: sqlTx, s: s, now: s.now(), Actor: actor, MutationID: mutationID}
 	if err := fn(t); err != nil {
+		return err
+	}
+	if err := t.moveSteps(); err != nil {
 		return err
 	}
 	if err := sqlTx.Commit(); err != nil {
@@ -645,6 +649,12 @@ func (t *Tx) PutMessage(m *v1.Message) error {
 		m.Id, m.RunId, m.ToId, m.CreatedAt.AsTime().UnixNano(), delivered, read, b)
 	if err != nil || exists > 0 {
 		return err // a re-put (read, delivered) changes no waiting item
+	}
+	switch m.Type {
+	case v1.MessageType_MESSAGE_TYPE_TASK:
+		t.step(m.ToId, v1.AgentStep_AGENT_STEP_UNSPECIFIED)
+	case v1.MessageType_MESSAGE_TYPE_DONE:
+		t.step(m.From.GetId(), v1.AgentStep_AGENT_STEP_DONE)
 	}
 	return t.trackWaiting(m)
 }
@@ -1616,11 +1626,29 @@ func (t *Tx) PutAsk(a *v1.Ask) error {
 	if err != nil {
 		return err
 	}
+	if a.Kind == v1.AskKind_ASK_KIND_REVIEW {
+		// Only what this write brings: an old round written again says nothing of the caller's next task.
+		had, err := t.GetAsk(a.Id)
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return err
+		}
+		if err != nil {
+			t.step(a.CallerId, v1.AgentStep_AGENT_STEP_REVIEW)
+		}
+		if judged(a) && !judged(had) {
+			t.step(a.CallerId, v1.AgentStep_AGENT_STEP_CHECKS)
+		}
+	}
 	_, err = t.tx.ExecContext(t.ctx, `INSERT INTO asks (id, run_id, caller_id, pr, pr_number, status, created_at, data)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (id) DO UPDATE SET status = excluded.status, data = excluded.data`,
 		a.Id, a.RunId, a.CallerId, a.Pr, a.PrNumber, int32(a.Status), a.CreatedAt.AsTime().UnixNano(), b)
 	return err
+}
+
+// judged says whether every reviewer of a round has its verdict.
+func judged(a *v1.Ask) bool {
+	return len(a.GetMembers()) > 0 && len(a.GetVerdicts()) >= len(a.GetMembers())
 }
 
 // ReaddressAsk moves an open ask to another caller (a run's lead switched to a successor, so its members' answers
@@ -1796,6 +1824,14 @@ func (t *Tx) PutAgentPR(p *v1.PullRequest) error {
 	b, err := proto.Marshal(p)
 	if err != nil {
 		return err
+	}
+	// A pull request seen for the first time: one read again says nothing of where the task has got.
+	var known int
+	if err := t.tx.QueryRowContext(t.ctx, `SELECT COUNT(*) FROM agent_prs WHERE agent_id = ? AND url = ?`, p.AgentId, p.Url).Scan(&known); err != nil {
+		return err
+	}
+	if known == 0 && p.State == "open" {
+		t.step(p.AgentId, v1.AgentStep_AGENT_STEP_REVIEW)
 	}
 	_, err = t.tx.ExecContext(t.ctx, `INSERT INTO agent_prs (agent_id, url, key, data) VALUES (?, ?, ?, ?)
 		ON CONFLICT (agent_id, url) DO UPDATE SET key = excluded.key, data = excluded.data`,

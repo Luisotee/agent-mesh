@@ -36,11 +36,11 @@ A device's relay token is bound to the address of the relay it was paired on, on
 
 ## The web client
 
-The web client is a static build served over **HTTPS** from an origin your relay allows; the daemon itself only serves it on loopback (`meshd --web`). Build the public page with `web/scripts/build-hosted.sh` (it prints `web/dist-hosted`, and `VITE_DEFAULT_RELAY` names the relay it offers first), or the loopback page with `pnpm build:web`. The build includes `_headers` (the page's Content-Security-Policy and cache rules, in Cloudflare Pages' format: another host needs the same headers set its own way, [relay.md](relay.md#browser-clients)). Give the relay the page's origin, and the host the page's address so a browser sign-in code can open it:
+The web client is a static build served over **HTTPS** from an origin your relay allows; the daemon itself only serves it on loopback (`meshd --web`). Build the public page with `web/scripts/build-hosted.sh` (it prints `web/dist-hosted`, and `VITE_DEFAULT_RELAY` names the relay it offers first; the client is at `/app/`, and `/` forwards to it, links included, unless the checkout has a landing page in `site/`), or the loopback page with `pnpm build:web`. The build includes `_headers` (the page's Content-Security-Policy and cache rules, in Cloudflare Pages' format: another host needs the same headers set its own way, [relay.md](relay.md#browser-clients)). Give the relay the page's origin, and the host the page's address so a browser sign-in code can open it:
 
 ```bash
 mesh-relay --web-origin web.example.com --listen :8080 --client-listen :8443
-mesh set --key web.public_url --value https://web.example.com
+mesh set --key web.public_url --value https://web.example.com/app
 ```
 
 HTTPS is not optional: the page needs a secure context for the end-to-end encryption in the browser (`crypto.subtle`), for the service worker and installability, and for web push (on iPhone and iPad only in an installed app; Safari sends no push to a plain tab). A phone opening `http://192.168.1.5` gets none of them.

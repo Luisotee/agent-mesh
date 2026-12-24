@@ -184,7 +184,16 @@ pub fn role_name(a: &Agent) -> &'static str {
     }
 }
 
-/// What an agent's disc shows: its badge and whether its ring turns.
+/// The part of its task a worker is at: plan, build, review, checks, or five for all done. Only a worker's task has parts.
+pub fn step(a: &Agent) -> Option<u8> {
+    (a.role() == AgentRole::Worker).then(|| {
+        // The host says it from the review on; before that the phase does.
+        let early = if a.phase() == agent_mesh_client::proto::AgentPhase::Planning { 1 } else { 2 };
+        u8::try_from(a.step).unwrap_or_default().max(early)
+    })
+}
+
+/// What an agent's disc shows: its badge and whether it is lit.
 pub struct Status {
     pub badge: Badge,
     /// The badge in a word or two.
@@ -216,9 +225,14 @@ pub fn status(agent: &Agent, view: Option<&AgentView>, lead: bool) -> Status {
     Status { badge, words: words.to_owned(), working: working(agent, view) }
 }
 
-/// Whether something of the agent's runs, so a ring turns for it: a ring would claim work of one nothing was heard from.
+/// Whether something of the agent's runs, so it is shown lit: that would claim work of one nothing was heard from.
 pub fn working(agent: &Agent, view: Option<&AgentView>) -> bool {
     view.is_some_and(|v| v.bucket == Bucket::Working) && agent.state() != AgentState::Unknown
+}
+
+/// Whether a lead or anyone of its team works.
+pub fn at_work(lists: &Lists, lead: &Lead) -> bool {
+    lead.agents().any(|a| working(a, lists.agents.get(&a.id).map(AsRef::as_ref)))
 }
 
 /// The order of the leads of a project: what needs the user, then what is idle, then the rest.
