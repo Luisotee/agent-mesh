@@ -1,4 +1,4 @@
-/* The Rust app's own palette and faces: app/crates/app/src/theme.rs, `Rail::dark`; the project is teal. */
+/* The Rust app's own palette and faces: app/crates/app/src/theme.rs, `Rail::dark`. The API is teal, the site is sky. */
 @import "@fontsource-variable/onest";
 @import "@fontsource-variable/jetbrains-mono";
 
@@ -10,8 +10,6 @@
   --color-app-line: #3a3841;
   --color-app-soft: rgb(255 255 255 / 0.11);
   --color-app-track: rgb(255 255 255 / 0.17);
-  --color-app-field: #26242c;
-  --color-app-fieldline: #4b4855;
   --color-app-mine: #3e3a49;
   --color-app-ink: #17141c;
   --color-app-need: #ffc93d;
@@ -21,5 +19,6 @@
   --color-app-done: #d7ff6b;
   --color-app-ondone: #1d2b00;
   --color-app-tone: #54dcc4;
+  --color-app-web: #6fd3ff;
   --color-app-tint: #113d3a;
 }

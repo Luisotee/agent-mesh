@@ -3,16 +3,11 @@ import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
 
-const root = import.meta.dirname
-const page = (path: string) => resolve(root, path, "index.html")
-
-export default defineConfig(({ isSsrBuild }) => ({
+export default defineConfig({
   // Relative, so that the built folder runs from any path.
   base: "./",
   plugins: [react(), tailwindcss()],
-  server: { fs: { allow: [resolve(root, "..")] } },
-  resolve: { alias: { "@": resolve(root, "src") } },
-  build: isSsrBuild
-    ? {}
-    : { rollupOptions: { input: { index: page("."), rail: page("rail"), task: page("task") } } },
-}))
+  resolve: { alias: { "@": resolve(import.meta.dirname, "src") } },
+  // The browser client is served from the same address and has /assets/.
+  build: { assetsDir: "site" },
+})

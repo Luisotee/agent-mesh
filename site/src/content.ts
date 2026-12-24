@@ -1,4 +1,4 @@
-// What the pages say in common. Every fact here stands in README.md or docs/.
+// The page's links and its honest notes. Every fact here stands in README.md or docs/.
 
 export const REPO = "https://github.com/Luisotee/agent-mesh"
 export const WEB_APP = "https://agent-mesh.luisotee.com"

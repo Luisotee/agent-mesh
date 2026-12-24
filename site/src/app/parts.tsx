@@ -1,27 +1,41 @@
 // Parts of the real app, one at a time. Sizes, weights, colours and words are those of app/crates/app/src
 // (the file is named at each part); the page scales a part as a whole with `zoom`.
-import { ArrowUp, Brain, Check, ChevronDown, Crown, Gauge, Hammer, type LucideIcon, Mic, Paperclip, Scale, ScanEye, Volleyball } from "lucide-react"
+import { Check, ChevronDown, Clock, Crown, Hammer, ListChecks, type LucideIcon, Pencil, ScanEye, Volleyball, Wrench } from "lucide-react"
 import type { ReactNode } from "react"
 import { Mark, type Vendor } from "@/components/marks"
 import { cn } from "@/lib/utils"
-import { LEAD, LEAD_MODEL, type Model } from "@/story"
+import { LEAD, LEAD_MODEL, type Model, type Repo } from "@/facts"
 
-/** parts.rs, `Avatar`. */
-export function Avatar({ size, icon: Icon, lead, done, working }: { size: number; icon: LucideIcon; lead?: boolean; done?: boolean; working?: boolean }) {
-  const dot = Math.max(16, Math.round(size * 0.36))
-  const crown = Math.max(14, Math.round(size * 0.44))
+/** What an agent does now. The word and the icon belong together. */
+export type Doing = "Planning" | "Building" | "Reviewing" | "Checks" | "Waiting" | "Reviewed" | "Finished"
+
+const ICONS: Record<Doing, LucideIcon> = { Planning: Pencil, Building: Hammer, Reviewing: ScanEye, Checks: ListChecks, Waiting: Clock, Reviewed: ScanEye, Finished: Hammer }
+const RESTS: Doing[] = ["Waiting", "Reviewed", "Finished"]
+
+const REPO_TEXT: Record<Repo, string> = { "courtside-api": "text-app-tone", "courtside-web": "text-app-web" }
+const REPO_DISC: Record<Repo, string> = { "courtside-api": "bg-app-tone", "courtside-web": "bg-app-web" }
+
+/** The round picture of an agent: filled in its repo's colour while it works, an outline while it rests. */
+function Disc({ size, icon: Icon, fill, text, rests, done }: { size: number; icon: LucideIcon; fill: string; text: string; rests?: boolean; done?: boolean }) {
   return (
-    <span aria-hidden className="relative block shrink-0" style={{ width: size, height: size }}>
-      <span className={cn("absolute inset-1 grid place-items-center rounded-full", lead ? "bg-app-tone text-app-ink" : "bg-white/15 text-app-tone")}>
-        <Icon size={Math.round(size * 0.4)} />
-      </span>
-      {working && <span className="absolute inset-0 rounded-full border-2 border-transparent border-t-app-fg motion-safe:animate-[spin_1.6s_linear_infinite]" />}
+    <span aria-hidden className={cn("relative grid shrink-0 place-items-center rounded-full", rests ? cn("border-[1.5px] border-current/55", text) : cn("text-app-ink", fill))} style={{ width: size, height: size }}>
+      <Icon size={Math.round(size * 0.5)} />
       {done && (
-        <span className="absolute -right-0.5 -bottom-0.5 grid place-items-center rounded-full bg-app-done text-app-ondone" style={{ width: dot, height: dot }}>
-          <Check size={Math.round(dot * 0.68)} strokeWidth={3} />
+        <span className="absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full bg-app-done text-app-ondone">
+          <Check size={11} strokeWidth={3} />
         </span>
       )}
-      {lead && <Crown size={crown} className="absolute -rotate-20 fill-app-fg text-app-fg" style={{ left: -Math.round(crown * 0.3), top: -Math.round(crown * 0.42) }} />}
+    </span>
+  )
+}
+
+/** The lead's picture: a crown, and both repos' colours, since it leads across them. */
+function LeadDisc({ size }: { size: number }) {
+  const crown = Math.max(14, Math.round(size * 0.44))
+  return (
+    <span aria-hidden className="relative grid shrink-0 place-items-center rounded-full bg-[linear-gradient(90deg,var(--color-app-tone)_50%,var(--color-app-web)_50%)] text-app-ink" style={{ width: size, height: size }}>
+      <Volleyball size={Math.round(size * 0.46)} />
+      <Crown size={crown} className="absolute -rotate-20 fill-app-fg text-app-fg" style={{ left: -Math.round(crown * 0.35), top: -Math.round(crown * 0.5) }} />
     </span>
   )
 }
@@ -38,8 +52,8 @@ function RunsOn({ model, className }: { model: Model; className?: string }) {
 /** sidebar.rs, `render_lead`. */
 export function LeadRow({ now }: { now: string }) {
   return (
-    <div className="flex items-start gap-2.5 rounded-xl bg-black/28 px-1.5 py-[9px]">
-      <Avatar size={46} icon={Volleyball} lead working />
+    <div className="flex items-start gap-3 rounded-xl bg-black/28 px-2.5 py-[11px]">
+      <LeadDisc size={42} />
       <div className="grid min-w-0 gap-0.5 leading-tight">
         <span className="text-[15px] font-[650]">{LEAD}</span>
         <span className="text-[13.5px] text-app-muted">{now}</span>
@@ -49,20 +63,30 @@ export function LeadRow({ now }: { now: string }) {
   )
 }
 
-/** sidebar.rs, `agent_node`: a worker, or a reviewer under it (`small`). */
-export function AgentRow({ name, word, model, small, done, working, children }: { name: string; word: string; model: Model; small?: boolean; done?: boolean; working?: boolean; children?: ReactNode }) {
+/** sidebar.rs, `agent_node`: a worker, or a reviewer under it (`small`). The second line has its repo or its model. */
+export function AgentRow({ name, doing, repo, model, small, children }: { name: string; doing: Doing; repo: Repo; model?: Model; small?: boolean; children?: ReactNode }) {
+  const rests = RESTS.includes(doing)
   return (
     <li className="relative pl-9">
       {/* The tree's line: down from the row above, and round to this one. */}
-      <span aria-hidden className={cn("absolute top-0 w-3 rounded-bl-lg border-b border-l border-app-tone/32", small ? "left-[23px] h-[19px]" : "left-[29px] h-[22px]")} />
-      <span aria-hidden className={cn("tree-stem absolute top-0 bottom-0 w-px bg-app-tone/32", small ? "left-[23px]" : "left-[29px]")} />
-      <div className="flex items-start gap-[9px] px-1.5 py-[5px]">
-        <Avatar size={small ? 28 : 34} icon={small ? ScanEye : Hammer} done={done} working={working} />
+      <span aria-hidden className={cn("absolute top-0 w-3 rounded-bl-lg border-b border-l border-app-fg/25", small ? "left-[23px] h-[21px]" : "left-[29px] h-[23px]")} />
+      <span aria-hidden className={cn("tree-stem absolute top-0 bottom-0 w-px bg-app-fg/25", small ? "left-[23px]" : "left-[29px]")} />
+      <div className="flex items-start gap-[11px] px-2 py-1.5">
+        <Disc size={small ? 30 : 34} icon={ICONS[doing]} fill={REPO_DISC[repo]} text={REPO_TEXT[repo]} rests={rests} done={doing === "Reviewed" || doing === "Finished"} />
         <div className="min-w-0 flex-1 leading-tight">
           <div className={cn("truncate font-[650]", small ? "text-[13.5px]" : "text-[14.5px]")}>{name}</div>
-          <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2">
-            <span className={cn("shrink-0 text-app-muted", small ? "text-[12.5px]" : "text-[13px]")}>{word}</span>
-            <RunsOn model={model} />
+          <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 text-[13px]">
+            {model ? (
+              <>
+                <span className={cn("shrink-0", rests ? "text-app-muted" : "font-semibold")}>{doing}</span>
+                <RunsOn model={model} />
+              </>
+            ) : (
+              <>
+                <span className={cn("font-semibold", REPO_TEXT[repo])}>{repo}</span>
+                <span className="text-app-muted">{doing.toLowerCase()}</span>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -90,7 +114,7 @@ export function Mine({ at, children }: { at: string; children: ReactNode }) {
 export function Said({ at, children }: { at: string; children: ReactNode }) {
   return (
     <div className="flex gap-[13px] py-1">
-      <Avatar size={32} icon={Volleyball} lead />
+      <LeadDisc size={32} />
       <div className="min-w-0 flex-1">
         <p className="flex items-baseline gap-2">
           <span className="text-[13px] font-bold text-app-muted">Lead</span>
@@ -102,43 +126,28 @@ export function Said({ at, children }: { at: string; children: ReactNode }) {
   )
 }
 
-function Chip({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+/** chat_view.rs, `tools_chip` and under it `tool_calls`, opened: what the agent ran. */
+export function Ran({ summary, commands }: { summary: string; commands: string[] }) {
   return (
-    <span className="flex h-8 items-center gap-[7px] px-[9px] text-[13.5px] font-medium">
-      {icon}
-      {children}
-      <ChevronDown size={13} className="text-app-muted" />
-    </span>
-  )
-}
-
-/** composer.rs. A picture of the box: nothing in it can be used. */
-export function Composer({ children }: { children: ReactNode }) {
-  return (
-    <div className="grid gap-1.5 rounded-[14px] border-[1.5px] border-app-fieldline bg-app-field p-2">
-      <p className="px-2.5 pt-1.5 pb-3 text-[15px] leading-[23px]">{children}</p>
-      <div aria-hidden className="flex flex-wrap items-center gap-0.5">
-        <Chip icon={<Mark cli="claude" colored className="size-3.5" />}>Opus 5.6</Chip>
-        <Chip icon={<Brain size={15} />}>Medium</Chip>
-        <span className="flex max-sm:hidden">
-          <Chip icon={<Scale size={15} />}>Balanced</Chip>
-          <Chip icon={<Gauge size={15} />}>Normal</Chip>
-        </span>
-        <span className="ml-auto flex items-center gap-0.5 text-app-muted">
-          <Mic size={17} className="m-2" />
-          <Paperclip size={17} className="m-2 max-sm:hidden" />
-          <span className="grid size-[34px] place-items-center rounded-[10px] bg-app-fg text-app-bg">
-            <ArrowUp size={18} />
-          </span>
-        </span>
-      </div>
+    <div className="pl-[45px] text-app-muted">
+      <p className="flex items-center gap-[7px] py-[3px] text-[13px]">
+        <Wrench aria-hidden size={14} />
+        {summary}
+        <ChevronDown aria-hidden size={14} />
+      </p>
+      {commands.map((c) => (
+        <p key={c} className="flex gap-[9px] py-[3px] font-mono text-[12.5px] leading-[19px]">
+          <span className="font-bold text-app-fg">Bash</span>
+          <span className="min-w-0 [overflow-wrap:anywhere]">{c}</span>
+        </p>
+      ))}
     </div>
   )
 }
 
 /** cards.rs, `need_card` with a plan. */
-export function PlanCard({ why, steps, onApprove }: { why: string; steps: string[]; onApprove?: () => void }) {
-  const button = "h-9 rounded-[10px] px-4 text-sm font-bold"
+export function PlanCard({ why, steps }: { why: string; steps: string[] }) {
+  const button = "grid h-9 place-items-center rounded-[10px] px-4 text-sm font-bold"
   return (
     <div className="grid gap-2.5 rounded-2xl border-[1.5px] border-app-need bg-app-needbg p-4">
       <p className="text-[17px] font-bold text-app-needtx">Plan to approve</p>
@@ -151,14 +160,8 @@ export function PlanCard({ why, steps, onApprove }: { why: string; steps: string
         ))}
       </ol>
       <div className="mt-1 flex gap-2">
-        {onApprove ? (
-          <button type="button" onClick={onApprove} className={cn(button, "cursor-pointer bg-app-need text-app-onneed outline-offset-2 focus-visible:outline-2 focus-visible:outline-app-fg")}>
-            Approve
-          </button>
-        ) : (
-          <span className={cn(button, "grid place-items-center bg-app-need text-app-onneed")}>Approve</span>
-        )}
-        <span className={cn(button, "grid place-items-center bg-app-soft")}>Keep planning</span>
+        <span className={cn(button, "bg-app-need text-app-onneed")}>Approve</span>
+        <span className={cn(button, "bg-app-soft")}>Keep planning</span>
       </div>
     </div>
   )
@@ -182,7 +185,6 @@ export interface Job {
   doing: string
   /** The step it is at, of Plan, Build, Review, Checks, Merged; 5 when merged. */
   at: number
-  needs?: boolean
 }
 
 /** right/overview.rs, `render_tasks`. */
@@ -193,11 +195,11 @@ export function Tasks({ jobs }: { jobs: Job[] }) {
         <div key={j.title} className="grid gap-[7px]">
           <p className="flex gap-2">
             <span className="min-w-0 flex-1 truncate text-[14.5px] font-[650]">{j.title}</span>
-            <span className={cn("text-[13px] font-[650]", j.needs && "text-app-needtx")}>{j.word}</span>
+            <span className="text-[13px] font-[650]">{j.word}</span>
           </p>
           <span aria-hidden className="grid grid-cols-5 gap-1">
             {[0, 1, 2, 3, 4].map((i) => (
-              <span key={i} className={cn("h-[5px] rounded-full transition-colors duration-300", i < j.at ? "bg-app-done" : i > j.at ? "bg-app-track" : j.needs ? "bg-app-needtx" : "bg-app-fg")} />
+              <span key={i} className={cn("h-[5px] rounded-full", i < j.at ? "bg-app-done" : i > j.at ? "bg-app-track" : "bg-app-fg")} />
             ))}
           </span>
           <span className="truncate text-[12.5px] text-app-muted">{j.doing}</span>
@@ -231,7 +233,7 @@ function Ring({ size, used, color }: { size: number; used: number; color: string
 }
 
 /** limits.rs, `limits_table`: the table behind the rings of the title bar. */
-export function Limits({ plans, held }: { plans: Plan[]; held?: { model: Model; until: string } }) {
+export function Limits({ plans, held }: { plans: Plan[]; held: { model: Model; until: string } }) {
   return (
     <div className="grid gap-3">
       <table className="w-full table-fixed text-left">
@@ -271,18 +273,16 @@ export function Limits({ plans, held }: { plans: Plan[]; held?: { model: Model; 
           ))}
         </tbody>
       </table>
-      {held && (
-        <div className="grid gap-2 border-t border-app-line pt-3">
-          <p className="text-[12.5px] font-bold">Held at a limit</p>
-          <p className="flex items-center gap-2 text-[13px]">
-            <Mark cli={held.model.vendor} colored className="size-[13px] shrink-0" />
-            <span className="flex-1">
-              {held.model.name.replace(/ high$/, "")}, until {held.until}
-            </span>
-            <span className="rounded-lg bg-app-soft px-3 py-[5px]">Lift</span>
-          </p>
-        </div>
-      )}
+      <div className="grid gap-2 border-t border-app-line pt-3">
+        <p className="text-[12.5px] font-bold">Held at a limit</p>
+        <p className="flex items-center gap-2 text-[13px]">
+          <Mark cli={held.model.vendor} colored className="size-[13px] shrink-0" />
+          <span className="flex-1">
+            {held.model.name.replace(/ \w+$/, "")}, until {held.until}
+          </span>
+          <span className="rounded-lg bg-app-soft px-3 py-[5px]">Lift</span>
+        </p>
+      </div>
     </div>
   )
 }
