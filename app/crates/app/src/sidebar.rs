@@ -103,18 +103,23 @@ impl Shell {
                     .gap(px(2.))
                     .overflow_y_scroll()
                     .child(
-                        parts::plain("screens-bell", 11., None, cx).accessibility_label("Notifications").w_full().flex_none().on_click(cx.listener(|this, _, _, cx| this.open_bell(cx))).child(
-                            h_flex()
-                                .w_full()
-                                .items_center()
-                                .gap(px(11.))
-                                .px(px(12.))
-                                .py(px(9.))
-                                .text_size(px(14.5))
-                                .font_weight(FontWeight(550.))
-                                .child(parts::icon(IconName::Bell, 18.).text_color(rail.muted))
-                                .child("Notifications"),
-                        ),
+                        parts::plain("screens-bell", 11., None, cx)
+                            .accessibility_label("Notifications")
+                            .w_full()
+                            .flex_none()
+                            .on_click(cx.listener(|this, _, window, cx| this.open_bell(window, cx)))
+                            .child(
+                                h_flex()
+                                    .w_full()
+                                    .items_center()
+                                    .gap(px(11.))
+                                    .px(px(12.))
+                                    .py(px(9.))
+                                    .text_size(px(14.5))
+                                    .font_weight(FontWeight(550.))
+                                    .child(parts::icon(IconName::Bell, 18.).text_color(rail.muted))
+                                    .child("Notifications"),
+                            ),
                     )
                     .children(Screen::APP.map(|screen| {
                         let on = self.nav.page == Page::Screen(screen);

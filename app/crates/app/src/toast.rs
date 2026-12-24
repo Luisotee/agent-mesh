@@ -20,8 +20,12 @@ const NEEDS_STAYS: Duration = Duration::from_secs(20);
 /// How long a card takes to come in and to leave.
 const MOVE: Duration = Duration::from_millis(200);
 const WIDTH: f32 = 382.;
-/// The height a card is counted as, to tell how many fit.
+/// The height a card is counted as, to tell how many fit, and the lines of text it shows at most (the bell has a notice
+/// whole). An error is nowhere else: it has more of both.
 const ROOM: f32 = 130.;
+const LINES: usize = 2;
+const ERROR_ROOM: f32 = 170.;
+const ERROR_LINES: usize = 6;
 
 type Act = Rc<dyn Fn(&mut Window, &mut App)>;
 
@@ -111,8 +115,13 @@ impl Toasting for Window {
 impl Toasts {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         cx.set_global(Here(cx.weak_entity()));
-        // The lines stand still while the window is behind: it is drawn again as it comes back.
-        cx.observe_window_activation(window, |_, _, cx| cx.notify()).detach();
+        // The lines stand still while the window is behind, and no time of an absence counts: a minimised window draws no
+        // frame that would say so.
+        cx.observe_window_activation(window, |this, _, cx| {
+            this.drawn = None;
+            cx.notify();
+        })
+        .detach();
         Self { cards: Vec::new(), next: 0, drawn: None }
     }
 
@@ -213,8 +222,8 @@ impl Toasts {
                             .flex_1()
                             .min_w_0()
                             .text_size(px(13.5))
-                            .children(title.clone().map(|title| div().font_weight(FontWeight::BOLD).child(title)))
-                            .children((!body.is_empty()).then(|| body.clone()))
+                            .children(title.clone().map(|title| div().truncate().font_weight(FontWeight::BOLD).child(title)))
+                            .children((!body.is_empty()).then(|| div().line_clamp(if *error { ERROR_LINES } else { LINES }).text_ellipsis().child(body.clone())))
                             .children(button),
                     ),
             )
@@ -228,9 +237,18 @@ impl Render for Toasts {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let now = Instant::now();
         let passed = self.drawn.map_or(Duration::ZERO, |at| now - at);
-        let (front, still) = (window.is_window_active(), cx.reduce_motion());
+        let (front, still) = (window.is_window_active(), parts::still(cx));
         let margins = cx.theme().notification.margins.clone();
-        let fits = (((window.viewport_size().height - margins.top) / px(ROOM)) as usize).max(1);
+        let mut left = window.viewport_size().height - margins.top;
+        let fits = self
+            .cards
+            .iter()
+            .take_while(|c| {
+                left -= px(if c.toast.error { ERROR_ROOM } else { ROOM });
+                left >= px(0.)
+            })
+            .count()
+            .max(1);
         let share = |since: Instant| if still { 1. } else { ((now - since).as_secs_f32() / MOVE.as_secs_f32()).min(1.) };
         self.cards.retain(|c| c.gone.is_none_or(|at| share(at) < 1.));
         let (mut counting, mut moving) = (false, false);

@@ -108,17 +108,17 @@ impl Shell {
             _ => ("Open", false),
         };
         let (me, target) = (cx.weak_entity(), target.clone());
-        let note = Toast::said(notice.body.clone()).title(notice.title.clone()).name(tag.to_owned()).needs_user(needs).action(word, move |_, cx| {
-            let _ = me.update(cx, |this, cx| this.follow(&target, cx));
+        let note = Toast::said(notice.body.clone()).title(notice.title.clone()).name(tag.to_owned()).needs_user(needs).action(word, move |window, cx| {
+            let _ = me.update(cx, |this, cx| this.follow(&target, window, cx));
         });
         window.toast(note, cx);
         true
     }
 
     /// Where a notification leads: its agent, or the bell for one about no agent.
-    pub(crate) fn follow(&mut self, target: &Target, cx: &mut Context<Self>) {
+    pub(crate) fn follow(&mut self, target: &Target, window: &mut Window, cx: &mut Context<Self>) {
         if target.agent.is_empty() {
-            self.open_bell(cx);
+            self.open_bell(window, cx);
         } else {
             self.go_to(target, cx);
         }

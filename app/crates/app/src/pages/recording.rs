@@ -159,7 +159,7 @@ impl Meters {
 
 impl Render for Meters {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let still = cx.reduce_motion();
+        let still = crate::parts::still(cx);
         let (levels, moving) = if still { (self.levels, false) } else { self.now() };
         if moving {
             crate::parts::next_frame(window);

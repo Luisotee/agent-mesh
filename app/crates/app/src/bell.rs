@@ -27,6 +27,9 @@ pub struct BellState {
     seen: HashMap<String, i64>,
     /// The panel while it is open.
     open: Option<Open>,
+    /// The panel's focus, and what had it before the panel opened.
+    focus: FocusHandle,
+    before: Option<FocusHandle>,
     /// The first line of each agent's last answer, by host and agent: the notice of an ended turn has no text of its own.
     answers: HashMap<(String, String), (i64, String)>,
 }
@@ -40,8 +43,8 @@ struct Open {
 }
 
 impl BellState {
-    pub fn new(store: &Store) -> Self {
-        Self { seen: store.get(SEEN).unwrap_or_default(), open: None, answers: HashMap::new() }
+    pub fn new(store: &Store, focus: FocusHandle) -> Self {
+        Self { seen: store.get(SEEN).unwrap_or_default(), open: None, focus, before: None, answers: HashMap::new() }
     }
 }
 
@@ -55,23 +58,40 @@ impl Shell {
         bell::bell(self.hosts.iter().map(|s| (s.host.id(), &*s.state)), seen)
     }
 
-    pub(crate) fn open_bell(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn open_bell(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.bell.open.is_none() {
+            // The popover moves the focus to the panel. A click on the bell has already noted what had it.
+            self.bell.before = self.bell.before.take().or_else(|| window.focused(cx).filter(|f| *f != self.bell.focus));
+            // Before `since` is taken: a host not marked yet has nothing new.
+            self.mark_new_hosts();
             self.bell.open = Some(Open { since: self.bell.seen.clone(), at: None, scroll: ScrollHandle::new() });
             self.look_at_bell(cx);
             cx.notify();
         }
     }
 
-    pub(crate) fn close_bell(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn close_bell(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.bell.open.take().is_some() {
+            // Back to where it was, unless a click has taken the focus elsewhere.
+            if let Some(before) = self.bell.before.take()
+                && self.bell.focus.contains_focused(window, cx)
+            {
+                before.focus(window, cx);
+            }
             cx.notify();
         }
     }
 
-    /// Called for each new picture of the hosts. A host seen for the first time counts only what it tells from then on;
-    /// what arrives while the panel is open is seen.
+    /// Called for each new picture of the hosts: what arrives while the panel is open is seen.
     pub(crate) fn follow_bell(&mut self, cx: &mut Context<Self>) {
+        self.mark_new_hosts();
+        if self.bell.open.is_some() {
+            self.look_at_bell(cx);
+        }
+    }
+
+    /// A host seen for the first time counts only what it tells from then on.
+    pub(crate) fn mark_new_hosts(&mut self) {
         let mut changed = false;
         for slot in &self.hosts {
             if slot.state.synced && !self.bell.seen.contains_key(slot.host.id()) {
@@ -82,9 +102,6 @@ impl Shell {
         }
         if changed {
             self.client.store().set(SEEN, &self.bell.seen);
-        }
-        if self.bell.open.is_some() {
-            self.look_at_bell(cx);
         }
     }
 
@@ -132,13 +149,25 @@ impl Shell {
     }
 
     /// The keys of the open panel; `false` leaves the stroke to whoever has the focus.
-    pub(crate) fn bell_key(&mut self, chord: &str, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn bell_key(&mut self, chord: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(open) = &self.bell.open else { return false };
+        // A message box or a terminal that has the focus keeps its keys.
+        let ours = |key: &str| {
+            match key {
+                "ArrowDown" | "ArrowUp" => self.bell.focus.contains_focused(window, cx),
+                // A button of the panel that has the focus takes its own Enter.
+                "Enter" => self.bell.focus.is_focused(window),
+                _ => true,
+            }
+        };
+        if !ours(chord) {
+            return false;
+        }
         let shown = self.bell_lines(&open.since);
         let count = rows(&shown).count();
         let step = |at: Option<usize>, by: isize| count.checked_sub(1).map(|last| at.map_or(0, |at| at.saturating_add_signed(by).min(last)));
         match chord {
-            "Escape" => self.close_bell(cx),
+            "Escape" => self.close_bell(window, cx),
             "ArrowDown" | "ArrowUp" => {
                 let by = if chord == "ArrowDown" { 1 } else { -1 };
                 if let Some(open) = &mut self.bell.open {
@@ -161,18 +190,18 @@ impl Shell {
             }
             "Enter" => {
                 let Some(line) = open.at.and_then(|at| rows(&shown).nth(at)) else { return false };
-                self.go_to_line(line, cx);
+                self.go_to_line(line, window, cx);
             }
             _ => return false,
         }
         true
     }
 
-    fn go_to_line(&mut self, line: &Line, cx: &mut Context<Self>) {
+    fn go_to_line(&mut self, line: &Line, window: &mut Window, cx: &mut Context<Self>) {
         if line.agent.is_empty() {
             return;
         }
-        self.close_bell(cx);
+        self.close_bell(window, cx);
         self.go_to(&Target { host: line.host.clone(), agent: line.agent.clone(), terminal: false }, cx);
     }
 
@@ -209,14 +238,23 @@ impl Shell {
                 )
             });
         let (me, content) = (cx.entity(), cx.entity());
-        Popover::new("bell-panel")
+        let popover = Popover::new("bell-panel")
+            .track_focus(&self.bell.focus)
             .anchor(Anchor::TopRight)
             .open(on)
-            .on_open_change(move |open, _, cx| {
-                me.update(cx, |this, cx| if *open { this.open_bell(cx) } else { this.close_bell(cx) });
+            .on_open_change(move |open, window, cx| {
+                me.update(cx, |this, cx| if *open { this.open_bell(window, cx) } else { this.close_bell(window, cx) });
             })
             .trigger(trigger)
-            .content(move |_, window, cx| panel(&content, window.viewport_size().height, cx))
+            .content(move |_, window, cx| panel(&content, window.viewport_size().height, cx));
+        // Before the bell's button takes the focus itself.
+        div()
+            .capture_any_mouse_down(cx.listener(|this, _, window, cx| {
+                if this.bell.open.is_none() {
+                    this.bell.before = window.focused(cx);
+                }
+            }))
+            .child(popover)
             .into_any_element()
     }
 }
@@ -252,7 +290,7 @@ fn panel(me: &Entity<Shell>, window_height: Pixels, cx: &mut App) -> AnyElement 
             .child(parts::icon(IconName::Settings, 16.).text_color(rail.muted))
             .on_click(move |_, window, cx| {
                 settings.update(cx, |shell, cx| {
-                    shell.close_bell(cx);
+                    shell.close_bell(window, cx);
                     shell.section = Some("Notifications".to_owned());
                     shell.open_screen(Screen::Settings, window, cx);
                 });
@@ -280,49 +318,45 @@ fn panel(me: &Entity<Shell>, window_height: Pixels, cx: &mut App) -> AnyElement 
             };
             let go = me.clone();
             let (to, label) = (line.clone(), format!("{words}: {}. {}. {}", line.title, body.clone().unwrap_or_default(), minutes_ago(line.minutes)));
-            let button = parts::plain(SharedString::from(format!("bell-{row}")), 8., (at == Some(row)).then_some(rail.soft), cx)
-                .accessibility_label(SharedString::from(label))
+            let content = h_flex()
                 .w_full()
-                .flex_none()
-                .on_click(move |_, _, cx| go.update(cx, |shell, cx| shell.go_to_line(&to, cx)))
+                .items_start()
+                .gap(px(10.))
+                .px(px(8.))
+                .py(px(6.))
+                .child(parts::tile(28., icon, tone, 0, Badge::Done, cx).when(earlier, |el| el.opacity(0.6)))
                 .child(
-                    h_flex()
-                        .w_full()
+                    v_flex()
+                        .flex_1()
+                        .min_w_0()
                         .items_start()
-                        .gap(px(10.))
-                        .px(px(8.))
-                        .py(px(6.))
-                        .child(parts::tile(28., icon, tone, 0, Badge::Done, cx).when(earlier, |el| el.opacity(0.6)))
                         .child(
-                            v_flex()
-                                .flex_1()
-                                .min_w_0()
-                                .items_start()
-                                .child(
-                                    h_flex()
-                                        .w_full()
-                                        .items_center()
-                                        .gap(px(6.))
-                                        .child(
-                                            div()
-                                                .flex_1()
-                                                .min_w_0()
-                                                .truncate()
-                                                .text_size(px(13.))
-                                                .font_weight(FontWeight(if earlier { 500. } else { 650. }))
-                                                .text_color(text)
-                                                .child(line.title.clone()),
-                                        )
-                                        .when(line.count > 1, |el| {
-                                            el.child(div().flex_none().px(px(5.)).rounded_full().bg(rail.track).text_size(px(11.)).text_color(rail.muted).child(format!("×{}", line.count)))
-                                        })
-                                        .child(div().flex_none().text_size(px(11.5)).text_color(rail.muted).child(minutes_ago(line.minutes))),
-                                )
-                                .children(body.map(|body| div().w_full().truncate().text_size(px(12.5)).text_color(rail.muted).child(body))),
+                            h_flex()
+                                .w_full()
+                                .items_center()
+                                .gap(px(6.))
+                                .child(div().flex_1().min_w_0().truncate().text_size(px(13.)).font_weight(FontWeight(if earlier { 500. } else { 650. })).text_color(text).child(line.title.clone()))
+                                .when(line.count > 1, |el| {
+                                    el.child(div().flex_none().px(px(5.)).rounded_full().bg(rail.track).text_size(px(11.)).text_color(rail.muted).child(format!("×{}", line.count)))
+                                })
+                                .child(div().flex_none().text_size(px(11.5)).text_color(rail.muted).child(minutes_ago(line.minutes))),
                         )
-                        .when(part == 1, |el| el.child(div().flex_none().mt(px(5.)).size(px(7.)).rounded_full().bg(rail.need))),
-                );
-            children.push(button.into_any_element());
+                        .children(body.map(|body| div().w_full().truncate().text_size(px(12.5)).text_color(rail.muted).child(body))),
+                )
+                .when(part == 1, |el| el.child(div().flex_none().mt(px(5.)).size(px(7.)).rounded_full().bg(rail.need)));
+            let chosen = (at == Some(row)).then_some(rail.soft);
+            // One about no agent the host still has leads nowhere: a line, not a button.
+            children.push(if line.agent.is_empty() {
+                div().w_full().flex_none().rounded(px(8.)).when_some(chosen, |el, fill| el.bg(fill)).child(content).into_any_element()
+            } else {
+                parts::plain(SharedString::from(format!("bell-{row}")), 8., chosen, cx)
+                    .accessibility_label(SharedString::from(label))
+                    .w_full()
+                    .flex_none()
+                    .on_click(move |_, window, cx| go.update(cx, |shell, cx| shell.go_to_line(&to, window, cx)))
+                    .child(content)
+                    .into_any_element()
+            });
             row += 1;
         }
     }
@@ -331,7 +365,7 @@ fn panel(me: &Entity<Shell>, window_height: Pixels, cx: &mut App) -> AnyElement 
         .max_h(window_height * 0.7)
         .gap(px(4.))
         .child(head)
-        .when(bell.count() == 0, |el| el.child(div().px(px(8.)).py(px(10.)).text_size(px(13.)).text_color(rail.muted).child("Nothing new")))
+        .when(rows(&bell).next().is_none(), |el| el.child(div().px(px(8.)).py(px(10.)).text_size(px(13.)).text_color(rail.muted).child("Nothing new")))
         .child(v_flex().id("bell-rows").flex_1().min_h_0().overflow_y_scroll().track_scroll(&scroll).gap(px(1.)).children(children))
         .into_any_element()
 }

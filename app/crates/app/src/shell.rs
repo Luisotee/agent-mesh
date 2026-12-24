@@ -81,6 +81,8 @@ pub struct HostSlot {
     _watch: Task<()>,
 }
 
+/// The least time between two pictures of a host.
+const REDRAW: Duration = Duration::from_millis(100);
 /// How long the window is behind another before its rings stand still.
 const STILL_AFTER: Duration = Duration::from_secs(20);
 
@@ -243,7 +245,7 @@ impl Shell {
             recording: cx.new(|cx| crate::pages::RecordingPill::new(&client, cx)),
             stilling: None,
             toasts: cx.new(|cx| Toasts::new(window, cx)),
-            bell: BellState::new(client.store()),
+            bell: BellState::new(client.store(), cx.focus_handle()),
             held_lists: Arc::default(),
             limits_open: false,
             hidden: client.store().get(projects::HIDDEN).unwrap_or_default(),
@@ -335,10 +337,14 @@ impl Shell {
                     if this.update(cx, |this, cx| this.set_state(&id, next, cx)).is_err() {
                         break;
                     }
+                    // A busy host publishes thirty times a second; its state is drawn ten times at most. A chat's text
+                    // comes on a watch of its own, and motion is drawn by frames: neither waits here.
+                    cx.background_executor().timer(REDRAW).await;
                 }
             });
             self.hosts.push(HostSlot { host: host.clone(), state: host.state(), _watch: watch });
         }
+        self.mark_new_hosts();
         cx.notify();
     }
 

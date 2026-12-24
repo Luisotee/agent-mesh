@@ -111,7 +111,7 @@ impl Shell {
             self.close_find(window, cx);
             return true;
         }
-        if self.bell_key(&chord, cx) {
+        if self.bell_key(&chord, window, cx) {
             return true;
         }
         let settings = self.state().settings.clone();
@@ -123,7 +123,7 @@ impl Shell {
                 continue;
             }
             // A shortcut leads elsewhere: the bell's panel does not stay over it.
-            self.close_bell(cx);
+            self.close_bell(window, cx);
             match what {
                 Do::Palette => self.open_palette(window, cx),
                 Do::Settings => self.open_screen(Screen::Settings, window, cx),
@@ -220,7 +220,7 @@ impl Shell {
                 cx.notify();
             }
             Go::Operator => self.open_operator(window, cx),
-            Go::Bell => self.open_bell(cx),
+            Go::Bell => self.open_bell(window, cx),
             Go::Screen(screen) => self.open_screen(screen, window, cx),
             Go::Delete(target) => self.ask_delete(target, window, cx),
             // The way out of a project's shell.
@@ -296,6 +296,8 @@ fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, height: Pixels, cx
     let action = |name: &'static str, icon: IconName| CommandItem::new().label(name).icon(icon);
     let mut actions = CommandGroup::new().label("Actions").item(action("New lead", IconName::Plus)).item(action("Operator", IconName::Waypoints)).item(action("Terminal", IconName::SquareTerminal));
     let mut action_goes = vec![Go::NewLead, Go::Operator, Go::Terminal];
+    actions = actions.item(action("Notifications", IconName::Bell));
+    action_goes.push(Go::Bell);
     // The open chat's, last and in red.
     let open_chat = this.chat_agent().filter(|_| this.nav.page == Page::Chat && this.can_delete());
     if let Some(agent) = open_chat {
@@ -314,8 +316,6 @@ fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, height: Pixels, cx
         _ => true,
     };
     let screens: Vec<Screen> = Screen::ALL.into_iter().filter(open).collect();
-    actions = actions.item(CommandItem::new().label("Notifications").icon(IconName::Bell));
-    action_goes.push(Go::Bell);
     let group = screens.iter().fold(CommandGroup::new().label("Screens"), |group, s| group.item(CommandItem::new().label(s.name()).icon(s.icon())));
     let list = Command::new(search).placeholder("Go to or run").aria_label("Command palette").max_h(height).group(projects).group(leads).group(actions).group(group);
     (list, vec![project_goes, lead_goes, action_goes, screens.into_iter().map(Go::Screen).collect()])

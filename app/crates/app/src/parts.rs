@@ -147,7 +147,8 @@ struct Still(bool);
 
 impl Global for Still {}
 
-fn still(cx: &App) -> bool {
+/// Whether nothing moves: the system asks for less motion, or the window has long been behind another.
+pub(crate) fn still(cx: &App) -> bool {
     cx.reduce_motion() || stilled(cx)
 }
 
