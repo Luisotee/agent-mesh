@@ -169,6 +169,11 @@ impl Shell {
         let picked = self.whereto.pick.is_some();
         self.nav = Nav { page: Page::NewLead, host: self.nav.host.take(), ..Nav::default() };
         self.whereto.bare = true;
+        // Another device may have begun a start since.
+        let ready: Vec<Host> = self.hosts.iter().filter(|s| self.starts.contains_key(s.host.id())).map(|s| s.host.clone()).collect();
+        for host in ready {
+            self.follow_starts(host, window, cx);
+        }
         if !picked {
             self.open_places(window, cx);
         }
@@ -270,9 +275,7 @@ impl Shell {
         let limit = if typed.is_empty() { UNTYPED } else { usize::MAX };
         let listed = |p: &&Place| !entries.iter().any(|e| e.host == id && e.repo == p.path);
         out.extend(self.whereto.here.places.iter().filter(listed).take(limit).cloned().map(Choice::Place));
-        // One that is here already is started where it is.
-        let cloned = |p: &&Place| !self.whereto.here.places.iter().any(|h| h.kind() == PlaceKind::Repo && h.name == p.name) && !entries.iter().any(|e| e.host == id && e.name == p.name);
-        out.extend(self.whereto.github.places.iter().filter(cloned).take(limit).cloned().map(Choice::Place));
+        out.extend(self.whereto.github.places.iter().take(limit).cloned().map(Choice::Place));
         if !is_path(&typed) {
             out.push(Choice::New(typed));
         }
@@ -280,7 +283,6 @@ impl Shell {
     }
 
     fn choose_place(&mut self, choice: Choice, window: &mut Window, cx: &mut Context<Self>) {
-        let run = self.whereto.pick.as_ref().and_then(|p| p.run.clone());
         self.close_places(cx);
         let host = match &choice {
             Choice::Known { host, .. } => host.clone(),
@@ -294,7 +296,8 @@ impl Shell {
             self.forget_choices();
         }
         self.nav.project = None;
-        self.whereto.pick = None;
+        // The run of a failed start is its host's.
+        let run = self.whereto.pick.take().filter(|p| p.host == host).and_then(|p| p.run);
         let (place, named) = match choice {
             Choice::Known { key, .. } => {
                 self.nav.project = Some(key);

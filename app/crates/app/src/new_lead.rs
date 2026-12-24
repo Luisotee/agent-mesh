@@ -23,6 +23,14 @@ use crate::theme::Rail;
 /// What the empty box of a new lead says.
 pub const ASK: &str = "Describe the task";
 
+/// Puts a message that was not sent back in its box, over what was typed meanwhile.
+fn put_back(input: &Entity<TextareaState>, text: String, window: &mut Window, cx: &mut App) {
+    input.update(cx, |input, cx| {
+        let typed = input.value().trim().to_owned();
+        input.set_value(if typed.is_empty() { text } else { format!("{text}\n\n{typed}") }, window, cx);
+    });
+}
+
 /// The key of the draft of one more agent of a run.
 fn add_agent_key(run: &str) -> String {
     format!("add:{run}")
@@ -145,7 +153,7 @@ impl Shell {
                     cx.notify();
                 }
                 Err(e) => {
-                    input.update(cx, |input, cx| input.set_value(text, window, cx));
+                    put_back(&input, text, window, cx);
                     this.give_back(&draft_key, tiles);
                     let what = if worker.is_some() { "The agent" } else { "The lead" };
                     this.failed.insert(draft_key, format!("{what} didn't start. {}", kit::reason(&e.message)));
@@ -207,6 +215,7 @@ impl Shell {
         };
         let call = host.start_project(new, place);
         let pick = self.whereto.pick.take();
+        let place = pick.as_ref().map(|p| p.place.name.clone()).filter(|n| !n.is_empty()).map(|n| format!(" in {n}")).unwrap_or_default();
         input.update(cx, |input, cx| input.set_value("", window, cx));
         let input = input.clone();
         cx.spawn_in(window, async move |this, cx| {
@@ -218,9 +227,9 @@ impl Shell {
                         this.start_begun(host, start, window, cx);
                     }
                     Err(e) => {
-                        input.update(cx, |input, cx| input.set_value(text, window, cx));
+                        put_back(&input, text, window, cx);
                         this.give_back(NEW_LEAD, tiles);
-                        this.failed.insert(NEW_LEAD.to_owned(), format!("The lead didn't start. {}", kit::reason(&e.message)));
+                        this.failed.insert(NEW_LEAD.to_owned(), format!("The lead{place} didn't start. {}", kit::reason(&e.message)));
                         if this.whereto.pick.is_none() && this.nav.project.is_none() {
                             // As it is now: a folder's files may have changed.
                             this.whereto.pick = pick;
@@ -238,10 +247,6 @@ impl Shell {
     pub(crate) fn render_new_lead(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let worker = self.adding_to();
-        // Its project went away, or none was opened yet: the page asks where.
-        if worker.is_none() && self.whereto.pick.is_none() && self.entry(&self.entries()).is_none() {
-            self.nav.project = None;
-        }
         let entries = self.entries();
         let current = self.entry(&entries);
         let (key, name) = current.map(|e| (e.key.clone(), e.name.to_owned())).unwrap_or_default();
@@ -282,7 +287,7 @@ impl Shell {
         let more = self.render_more_button(target, repo, cx);
         let tone = self.tone();
         // In its project's colour; with none yet, as the app's own main button.
-        let (go, go_ink) = if self.nav.project.is_some() { (tone.color, rail.ink) } else { (rail.accent, rail.bg) };
+        let (go, go_ink) = if !key.is_empty() { (tone.color, rail.ink) } else { (rail.accent, rail.bg) };
         let start = input.clone();
         let files = FileBox { key: draft_key.clone(), agent: None, kind: self.draft_kind(&target_of) };
         let paperclip =

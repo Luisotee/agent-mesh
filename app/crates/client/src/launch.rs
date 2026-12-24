@@ -174,6 +174,9 @@ impl Host {
             if place.path.is_empty() && place.url.is_empty() && place.name.is_empty() {
                 // From the whole message: it may have grown since a name was last shown.
                 let named = api.check_place(CheckPlaceRequest { task: typed.to_owned(), ..Default::default() }).await?;
+                if !named.problem.is_empty() {
+                    return Err(Error::invalid(named.problem));
+                }
                 place.name = named.place.map(|p| p.name).unwrap_or_default();
             }
             let mut lead = root_request(&new, &with_attachments(&paths, typed), run.clone());
