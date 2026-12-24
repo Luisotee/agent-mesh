@@ -19,6 +19,8 @@ export interface Choice {
   effort?: string
 }
 export const CHOICE_KEY = 'agent-mesh.draft-choice.v1'
+/** Where a project's choice is kept: by its folder, or its super project. */
+export const choiceKey = (p: { hostId: string; repo: string; group?: string }) => `${p.hostId}\n${p.group ? `group:${p.group}` : p.repo}`
 
 export function loadChoice(project: string, store: Pick<Storage, 'getItem'> = localStorage): Choice {
   try {

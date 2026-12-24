@@ -109,7 +109,15 @@ export async function pushState(vapidKey: string, own = ''): Promise<PushState> 
 export async function syncPush(client: MeshClient, vapidKey: string, own = ''): Promise<void> {
   mark(own, false)
   try {
-    if (own && vapidKey) localStorage.setItem(keyOf(own), vapidKey)
+    if (own && vapidKey) {
+      // The host's key was replaced: a subscription of its old one, on the page's registration, gets no more pushes.
+      const was = localStorage.getItem(keyOf(own))
+      if (was && was !== vapidKey && 'serviceWorker' in navigator) {
+        const old = await (await atScope(undefined, '/'))?.pushManager?.getSubscription()
+        if (old && madeWith(old, was)) await old.unsubscribe()
+      }
+      localStorage.setItem(keyOf(own), vapidKey)
+    }
     if (!pushSupported() || Notification.permission !== 'granted' || !vapidKey) return
     let { reg, sub } = await held(vapidKey, own)
     if (!reg || !sub) return
