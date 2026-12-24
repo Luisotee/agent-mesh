@@ -62,7 +62,7 @@ import dev.agentmesh.android.derive.currentModel
 import dev.agentmesh.android.derive.defaultLine
 import dev.agentmesh.android.derive.effortLabel
 import dev.agentmesh.android.derive.effortsOf
-import dev.agentmesh.android.derive.modelLabel
+import dev.agentmesh.android.derive.modelName
 import dev.agentmesh.android.derive.pendingText
 import dev.agentmesh.android.derive.rowHint
 import dev.agentmesh.android.derive.vendorOfModel
@@ -79,8 +79,8 @@ fun ModelChoice(runtime: HostRuntime, agent: Agent, canChange: Boolean, modifier
     var open by rememberSaveable { mutableStateOf(false) }
     val model = agent.model.ifEmpty { agent.observedModel }
     val pending = pendingText(agent)
-    val name = pending.ifEmpty { if (model.isEmpty()) cliName(agent.kind) else modelLabel(model).let { if (short) it.replace(VERSION, "") else it } }
-    ComposerChoice("Model", name, { open = true }, modifier.testTag("model-chip"), canChange) { VendorIcon(agent.kind, agent.model, size = 15.dp) }
+    val name = pending.ifEmpty { if (model.isEmpty()) cliName(agent.kind) else modelName(agent.kind, model, agent.effort.ifEmpty { agent.observedEffort }).let { if (short) it.replace(VERSION, "") else it } }
+    ComposerChoice("Model", name, { open = true }, modifier.testTag("model-chip"), canChange) { VendorIcon(agent.kind, model, size = 15.dp) }
     if (open) ChangeModelSheet(runtime, agent, onOpenAgent) { open = false }
 }
 

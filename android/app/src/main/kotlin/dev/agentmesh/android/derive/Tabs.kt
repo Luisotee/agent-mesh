@@ -5,6 +5,7 @@ import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentState
 import dev.agentmesh.gen.agentmesh.v1.AgentWait
+import dev.agentmesh.gen.agentmesh.v1.AgentWaitKind
 import dev.agentmesh.gen.agentmesh.v1.Run
 
 /** One host's part of what the home screen is built from. */
@@ -91,13 +92,21 @@ fun agentWords(a: Agent, wait: AgentWait?, asks: Boolean): String = when {
         Act.Check -> "Checks"
         else -> "Building"
     }
-    a.state == AgentState.AGENT_STATE_IDLE && wait == null -> "Idle"
     a.state == AgentState.AGENT_STATE_LIMITED -> "At a limit"
     a.state == AgentState.AGENT_STATE_ERROR -> "Failed"
     a.state == AgentState.AGENT_STATE_UNKNOWN -> "Quiet for a while"
     a.state == AgentState.AGENT_STATE_RETIRED -> "Retired"
     a.state == AgentState.AGENT_STATE_NEEDS_INPUT -> "Waiting for its lead"
-    else -> statusSentence(a, wait)
+    // Idle: the few words of the desktop's `doing`; its chat's head has the whole sentence.
+    a.state == AgentState.AGENT_STATE_IDLE -> when (wait?.kind) {
+        AgentWaitKind.AGENT_WAIT_KIND_DIALOG -> "Needs you"
+        AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND -> "Waiting on a job"
+        AgentWaitKind.AGENT_WAIT_KIND_DECLARED -> "Waiting"
+        AgentWaitKind.AGENT_WAIT_KIND_ANSWER -> if (wait.from == "user") "Waiting on you" else "Waiting for an answer"
+        AgentWaitKind.AGENT_WAIT_KIND_REPORTED -> "Finished"
+        else -> "Idle"
+    }
+    else -> statusSentence(a)
 }
 
 /** What an ask says, on one line. */

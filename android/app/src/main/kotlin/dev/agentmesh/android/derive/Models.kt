@@ -58,15 +58,19 @@ fun modelLabel(model: String): String {
     }
 }
 
+/** The model an agent runs on, by name. Antigravity's ids end in their effort, which is left out where [effort] is said beside it. */
+fun modelName(kind: String, model: String, effort: String): String =
+    if (model.isEmpty()) "$kind default" else modelLabel(if (kind == "agy" && effort.isNotEmpty()) model.removeSuffix("-${effort.lowercase()}") else model)
+
 /**
- * "Opus 5.5 · high" for a card: the model's label and the effort: the model and effort are the ones the agent names, else the ones its CLI said it
+ * "Opus 5.5 high" for a card: the model's label and the effort: the model and effort are the ones the agent names, else the ones its CLI said it
  * runs on (`observed_model`, `observed_effort`, for an agent on "the CLI's default"); "claude default" when neither has
  * said which model.
  */
 fun modelLine(a: Agent): String {
     val model = a.model.ifEmpty { a.observedModel }
     val effort = a.effort.ifEmpty { a.observedEffort }
-    return listOf(if (model.isEmpty()) "${a.kind} default" else modelLabel(model), effort).filter { it.isNotEmpty() }.joinToString(" ")
+    return listOf(modelName(a.kind, model, effort), effort).filter { it.isNotEmpty() }.joinToString(" ")
 }
 
 /** The listed model an agent runs on: the longest name its model contains (`gpt-5-codex` is not also `gpt-5`). */

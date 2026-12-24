@@ -62,7 +62,7 @@ import dev.agentmesh.android.derive.ActKind
 import dev.agentmesh.android.derive.actOf
 import dev.agentmesh.android.derive.isWorking
 import dev.agentmesh.android.derive.stepOf
-import dev.agentmesh.android.derive.modelLabel
+import dev.agentmesh.android.derive.modelName
 import dev.agentmesh.android.derive.shortName
 import dev.agentmesh.android.derive.shortWhen
 import dev.agentmesh.android.derive.statusSentence
@@ -93,13 +93,14 @@ val LocalOpenAgent = compositionLocalOf<Pair<String, String>?> { null }
 /** "Opus 5.6 medium": what an agent runs on, for a row beside its vendor's mark. */
 fun modelWords(a: Agent): String {
     val model = a.model.ifEmpty { a.observedModel }
-    return listOf(if (model.isEmpty()) "${a.kind} default" else modelLabel(model), effortLabel(a.effort.ifEmpty { a.observedEffort }).lowercase()).filter { it.isNotEmpty() }.joinToString(" ")
+    val effort = a.effort.ifEmpty { a.observedEffort }
+    return listOf(modelName(a.kind, model, effort), effortLabel(effort).lowercase()).filter { it.isNotEmpty() }.joinToString(" ")
 }
 
 @Composable
 fun ModelMark(a: Agent, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        VendorIcon(a.kind, a.model, size = 12.dp)
+        VendorIcon(a.kind, a.model.ifEmpty { a.observedModel }, size = 12.dp)
         Text(modelWords(a), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
