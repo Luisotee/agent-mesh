@@ -404,7 +404,15 @@ impl Shell {
         }
     }
 
-    pub(crate) fn follow_starts(&mut self, host: Host, window: &mut Window, cx: &mut Context<Self>) {
+    /// Follows a start just begun, which may be over before the first look at it.
+    pub(crate) fn start_begun(&mut self, host: Host, start: ProjectStart, window: &mut Window, cx: &mut Context<Self>) {
+        let list = &mut self.starts.entry(host.id().to_owned()).or_default().list;
+        list.retain(|s| s.id != start.id);
+        list.push(start);
+        self.follow_starts(host, window, cx);
+    }
+
+    fn follow_starts(&mut self, host: Host, window: &mut Window, cx: &mut Context<Self>) {
         let id = host.id().to_owned();
         let looks = cx.spawn_in(window, async move |this, cx| {
             loop {

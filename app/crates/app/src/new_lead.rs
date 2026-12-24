@@ -213,9 +213,9 @@ impl Shell {
             let answer = call.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 match answer {
-                    Ok(_) => {
+                    Ok(start) => {
                         this.used_more(PLACE);
-                        this.follow_starts(host, window, cx);
+                        this.start_begun(host, start, window, cx);
                     }
                     Err(e) => {
                         input.update(cx, |input, cx| input.set_value(text, window, cx));
