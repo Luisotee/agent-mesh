@@ -287,8 +287,7 @@ impl Shell {
             .child(title_line(title.clone(), 15., rail.fg).flex_1().min_w_0().font_weight(if unread { FontWeight::EXTRA_BOLD } else { FontWeight::SEMIBOLD }))
             .when(unread, |el| el.child(div().flex_none().mt(px(6.)).size(px(8.)).rounded_full().bg(rail.fg)));
         let new = if unread { ", new for you" } else { "" };
-        // Lit while it or anyone of its team works.
-        let lit = lead.agents().any(|a| look::working(a, self.state().lists.agents.get(&a.id).map(AsRef::as_ref)));
+        let lit = look::at_work(&self.state().lists, lead);
         let avatar = Avatar::new(LEAD_ICON, self.lead_icon(&run), tone.color, rail.ink)
             .lead(true)
             .badge(badge)

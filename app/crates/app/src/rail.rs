@@ -30,13 +30,15 @@ fn caption(text: impl Into<SharedString>, color: Hsla, weight: f32) -> Div {
 fn lead_at(lists: &Lists, lead: &Lead) -> LeadAt {
     let view = lead.agent.as_ref().and_then(|a| lists.agents.get(&a.id));
     let at = |bucket| view.is_some_and(|v| v.bucket == bucket);
+    // The lists put a lead at a limit with the failed ones; it goes on by itself.
+    let held = lead.agent.as_ref().is_some_and(|a| a.state() == AgentState::Limited);
     if lead.needs > 0 || view.is_some_and(|v| v.stage == Some(Stage::NeedsYou)) {
         LeadAt::Asks
-    } else if at(Bucket::Failed) {
+    } else if at(Bucket::Failed) && !held {
         LeadAt::Failed
-    } else if lead.agents().any(|a| look::working(a, lists.agents.get(&a.id).map(|v| &**v))) {
+    } else if look::at_work(lists, lead) {
         LeadAt::Working
-    } else if lead.agent.as_ref().is_some_and(|a| a.state() == AgentState::Limited) {
+    } else if held {
         LeadAt::Held
     } else if at(Bucket::Later) {
         LeadAt::Waiting

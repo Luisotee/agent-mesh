@@ -230,6 +230,11 @@ pub fn working(agent: &Agent, view: Option<&AgentView>) -> bool {
     view.is_some_and(|v| v.bucket == Bucket::Working) && agent.state() != AgentState::Unknown
 }
 
+/// Whether a lead or anyone of its team works.
+pub fn at_work(lists: &Lists, lead: &Lead) -> bool {
+    lead.agents().any(|a| working(a, lists.agents.get(&a.id).map(AsRef::as_ref)))
+}
+
 /// The order of the leads of a project: what needs the user, then what is idle, then the rest.
 pub fn lead_rank(agent: Option<&Agent>, view: Option<&AgentView>, needs: usize) -> u8 {
     if needs > 0 {
