@@ -1488,7 +1488,7 @@ func (d *Daemon) moveLimitedCrossCLI(ctx context.Context, agentID string) error 
 const parkedMoveRetry = 10 * time.Minute
 
 // limitedMoveOK is whether a worker at its usage limit may move to another CLI: a worker on a routed tier, or one
-// started on a named model whose level the catalog knows (workTier: it moves at that level, never below it) unless
+// started on a named model whose level the catalog knows (workTier: it moves as a new agent of that level would) unless
 // the user themself named the model for a reason (userPinnedForReason: lead and user are told once, tellPinnedWait), that a
 // successor can start from (`stuckSameKindOnly` keeps the rest). The
 // other roles are not moved but replaced at their limit (limit_replace.go): an asker, a researcher and a courier take

@@ -650,8 +650,9 @@ func leftEntry(tried []string, kind string, names ...string) bool {
 func modelOf(a *v1.Agent) string { return orDefault(a.Model, a.ObservedModel) }
 
 // workTier is the tier an agent's work is at: its phase's own, else, for a worker started on a named model (it has no
-// tier), the level the catalog rates that model at for its job. A move reads it, so the work never lands on a weaker
-// model than the one it was given. "" when neither is known.
+// tier), the level the catalog rates that model at for its job. A move reads it and picks as a new agent of that level
+// would at the run's pace (nextEntry: the same ranking, no stricter and no looser): models that fit the level first,
+// a weaker one only as that ranking's own fallback when nothing at the level can run. "" when neither is known.
 func (d *Daemon) workTier(r store.Reader, a *v1.Agent) string {
 	tier := a.Tier
 	if a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING && a.ExecTier != "" {
