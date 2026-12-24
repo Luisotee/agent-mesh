@@ -124,7 +124,7 @@ fn picture_of(image: &Image) -> Upload {
     Upload::Data { name: format!("image.{extension}"), data: data.into() }
 }
 
-fn size_words(bytes: u64) -> String {
+pub(crate) fn size_words(bytes: u64) -> String {
     match bytes {
         0 => String::new(),
         b if b < 1024 => format!("{b} B"),

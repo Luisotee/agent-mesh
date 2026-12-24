@@ -9,7 +9,8 @@ use tokio::io::AsyncReadExt as _;
 use crate::error::{Code, Error, Result};
 use crate::host::Host;
 use crate::proto::{
-    AddAttachmentRequest, Agent, AgentRole, LaunchArgs, ListModelChoicesRequest, PromptAgentRequest, RunAutonomy, SetLanguageRequest, SpawnAgentRequest, StartRunRequest, StopRunRequest,
+    AddAttachmentRequest, Agent, AgentRole, CheckPlaceRequest, LaunchArgs, ListModelChoicesRequest, ProjectStart, PromptAgentRequest, Run, RunAutonomy, SetLanguageRequest, SetModeRequest,
+    SpawnAgentRequest, StartProjectRequest, StartRunRequest, StopRunRequest,
 };
 use crate::rpc::Call;
 use crate::words::repo_name;
@@ -55,6 +56,23 @@ pub struct NewAgent {
     pub autonomy: Option<RunAutonomy>,
 }
 
+/// A place that is no project of the host yet, as `check_place` answered for it: one of a folder, a URL to clone or a new
+/// project's name.
+#[derive(Clone, Debug, Default)]
+pub struct NewPlace {
+    pub path: String,
+    pub url: String,
+    /// Empty for a new project: it is named from the first message.
+    pub name: String,
+    /// The first commit's files the user saw, for a folder without git.
+    pub first_commit_seen: String,
+    /// The lead's, where the user picked them.
+    pub mode: String,
+    pub pace: String,
+    /// The run of a start that failed, to try it again.
+    pub run: Option<String>,
+}
+
 /// An agent that was started, and what of it did not go as asked.
 #[derive(Clone, Debug)]
 pub struct Started {
@@ -80,35 +98,23 @@ impl Host {
         if !new.files.is_empty() && !new.host.is_empty() {
             return Err(Error::invalid("files can't be sent to a worker on another host: start it without them"));
         }
-        let titled = if typed.is_empty() { new.files.iter().map(Upload::name).collect::<Vec<_>>().join(", ") } else { typed.to_owned() };
         let run = match &new.role {
             NewRole::Worker { .. } => None,
-            // The host gives it a better title once it has read the message.
-            _ => Some(
-                api.start_run(StartRunRequest { title: title_of(&titled), auto_title: true, autonomy: new.autonomy.clone(), ..Default::default() })
-                    .await?
-                    .run
-                    .ok_or_else(|| Error::internal("the host started no run"))?,
-            ),
+            _ => Some(self.start_run_of(&new).await?),
         };
         let into = match &new.role {
             NewRole::Worker { run } => run.clone(),
             _ => run.as_ref().map(|r| r.id.clone()).unwrap_or_default(),
         };
-        let mut paths = Vec::new();
-        for file in &new.files {
-            match self.upload_now(into.clone(), file.clone()).await {
-                Ok(path) => paths.push(path),
-                Err(e) => {
-                    if let Some(run) = run {
-                        let _ = api.stop_run(StopRunRequest { run_id: run.id, ..Default::default() }).await;
-                    }
-                    // A host of before knows no files for an agent that isn't there yet.
-                    let why = if e.code == Code::NotFound { "update the host to send files with a first message".to_owned() } else { e.message };
-                    return Err(Error::invalid(format!("{}: {why}", file.name())));
+        let paths = match self.upload_all(&into, &new.files).await {
+            Ok(paths) => paths,
+            Err(e) => {
+                if let Some(run) = run {
+                    let _ = api.stop_run(StopRunRequest { run_id: run.id, ..Default::default() }).await;
                 }
+                return Err(e);
             }
-        }
+        };
         let text = with_attachments(&paths, typed);
         let text = text.as_str();
         let agent = match self.spawn(&new, text, run.as_ref().map(|r| r.id.clone())).await {
@@ -142,21 +148,71 @@ impl Host {
         Ok(Started { agent, unsent })
     }
 
-    async fn spawn(&self, new: &NewAgent, text: &str, run: Option<String>) -> Result<Agent> {
-        let mut request = SpawnAgentRequest {
-            repo: new.repo.clone(),
-            group: new.group.clone(),
-            role: AgentRole::Root.into(),
-            kind: new.kind.clone(),
-            model: new.model.clone(),
-            effort: new.effort.clone(),
-            account: new.account.clone(),
-            task: text.to_owned(),
-            base: new.base.clone(),
-            launch: new.launch.clone().map(|args| LaunchArgs { args }),
-            run_id: run.unwrap_or_default(),
-            ..Default::default()
+    /// Starts a lead in a place that is no project yet. The host does the work, for as long as a clone takes, whether or
+    /// not this app stays open: `list_project_starts` says how far it is. After an error nothing was begun.
+    pub fn start_project(&self, new: NewAgent, place: NewPlace) -> Call<ProjectStart> {
+        let host = self.clone();
+        Call::spawn(self.runtime(), async move { host.start_project_now(new, place).await })
+    }
+
+    async fn start_project_now(&self, new: NewAgent, mut place: NewPlace) -> Result<ProjectStart> {
+        let api = self.api();
+        let typed = new.text.trim();
+        if typed.is_empty() && new.files.is_empty() {
+            return Err(Error::invalid("write the first message"));
+        }
+        let again = place.run.is_some();
+        let run = match place.run.take() {
+            Some(run) => run,
+            None => self.start_run_of(&new).await?.id,
         };
+        let started = async {
+            if !place.mode.is_empty() || !place.pace.is_empty() {
+                api.set_mode(SetModeRequest { run_id: run.clone(), mode: place.mode, pace: place.pace, ..Default::default() }).await?;
+            }
+            let paths = self.upload_all(&run, &new.files).await?;
+            if place.path.is_empty() && place.url.is_empty() && place.name.is_empty() {
+                // From the whole message: it may have grown since a name was last shown.
+                let named = api.check_place(CheckPlaceRequest { task: typed.to_owned(), ..Default::default() }).await?;
+                place.name = named.place.map(|p| p.name).unwrap_or_default();
+            }
+            let mut lead = root_request(&new, &with_attachments(&paths, typed), run.clone());
+            lead.slug = "lead".into();
+            let request = StartProjectRequest { path: place.path, url: place.url, name: place.name, first_commit_seen: place.first_commit_seen, lead: Some(lead), ..Default::default() };
+            api.start_project(request).await?.start.ok_or_else(|| Error::internal("the host started nothing"))
+        }
+        .await;
+        if started.is_err() && !again {
+            let _ = api.stop_run(StopRunRequest { run_id: run, ..Default::default() }).await;
+        }
+        started
+    }
+
+    /// The run of a new lead.
+    async fn start_run_of(&self, new: &NewAgent) -> Result<Run> {
+        let typed = new.text.trim();
+        let titled = if typed.is_empty() { new.files.iter().map(Upload::name).collect::<Vec<_>>().join(", ") } else { typed.to_owned() };
+        // The host gives it a better title once it has read the message.
+        let request = StartRunRequest { title: title_of(&titled), auto_title: true, autonomy: new.autonomy.clone(), ..Default::default() };
+        self.api().start_run(request).await?.run.ok_or_else(|| Error::internal("the host started no run"))
+    }
+
+    /// Stores a first message's files on the host; their paths there.
+    async fn upload_all(&self, into: &str, files: &[Upload]) -> Result<Vec<String>> {
+        let mut paths = Vec::new();
+        for file in files {
+            let path = self.upload_now(into.to_owned(), file.clone()).await.map_err(|e| {
+                // A host of before knows no files for an agent that isn't there yet.
+                let why = if e.code == Code::NotFound { "update the host to send files with a first message".to_owned() } else { e.message };
+                Error::invalid(format!("{}: {why}", file.name()))
+            })?;
+            paths.push(path);
+        }
+        Ok(paths)
+    }
+
+    async fn spawn(&self, new: &NewAgent, text: &str, run: Option<String>) -> Result<Agent> {
+        let mut request = SpawnAgentRequest { repo: new.repo.clone(), group: new.group.clone(), ..root_request(new, text, run.unwrap_or_default()) };
         match &new.role {
             NewRole::Lead => request.slug = "lead".into(),
             NewRole::Plain => {
@@ -192,6 +248,22 @@ impl Host {
             }
         }
         self.api().spawn_agent(request).await?.agent.ok_or_else(|| Error::internal("the host started no agent"))
+    }
+}
+
+/// A lead as `new` asks for it, without where it works.
+fn root_request(new: &NewAgent, text: &str, run: String) -> SpawnAgentRequest {
+    SpawnAgentRequest {
+        role: AgentRole::Root.into(),
+        kind: new.kind.clone(),
+        model: new.model.clone(),
+        effort: new.effort.clone(),
+        account: new.account.clone(),
+        task: text.to_owned(),
+        base: new.base.clone(),
+        launch: new.launch.clone().map(|args| LaunchArgs { args }),
+        run_id: run,
+        ..Default::default()
     }
 }
 

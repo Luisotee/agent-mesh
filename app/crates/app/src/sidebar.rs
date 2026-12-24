@@ -191,6 +191,7 @@ impl Shell {
                     .mr(px(6.))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.nav.page = Page::NewLead;
+                        this.whereto.pick = None;
                         this.nav.project = Some(key.clone());
                         cx.notify();
                     }))
