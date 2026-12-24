@@ -114,7 +114,7 @@ pub struct Closed {
 impl Closed {
     /// The folder its lead works in, which is what places the run; empty when it has no lead left.
     pub fn repo(&self) -> &str {
-        self.agents.iter().find(|a| a.role() == AgentRole::Root && !a.archived).map_or("", |a| &a.repo)
+        self.agents.iter().filter(|a| a.role() == AgentRole::Root).min_by_key(|a| a.archived).map_or("", |a| &a.repo)
     }
 }
 

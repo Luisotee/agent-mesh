@@ -39,27 +39,15 @@ pub fn title_of(s: &HostState, a: &Agent) -> String {
 
 /// A text of the mesh with what each agent is called where it has the agent's id or name.
 pub fn named(s: &HostState, text: &str) -> String {
+    // A short name is a word that other words may hold, and a long one may be part of a path or of another's name.
+    let title = |word: &str| (word.len() >= 10).then(|| s.agents.get(word).or_else(|| s.agents.values().find(|a| a.name == word)))?.map(|a| title_of(s, a));
     let part = |c: char| c.is_alphanumeric() || matches!(c, '-' | '_' | '/');
-    let mut out = text.to_owned();
-    for a in s.agents.values() {
-        for long in [&a.id, &a.name] {
-            // A short name is a word that other words may hold, and a long one may be part of a path or of another's name.
-            if long.len() < 10 || !out.contains(long.as_str()) {
-                continue;
-            }
-            let title = title_of(s, a);
-            let (mut said, mut rest) = (String::new(), out.as_str());
-            while let Some((before, after)) = rest.split_once(long.as_str()) {
-                let whole = !before.chars().next_back().is_some_and(part) && !after.chars().next().is_some_and(part);
-                said.push_str(before);
-                said.push_str(if whole { &title } else { long });
-                rest = after;
-            }
-            said.push_str(rest);
-            out = said;
-        }
-    }
-    out
+    text.split_inclusive(|c| !part(c))
+        .map(|piece| {
+            let word = piece.trim_end_matches(|c| !part(c));
+            title(word).map_or_else(|| piece.to_owned(), |t| t + &piece[word.len()..])
+        })
+        .collect()
 }
 
 pub(crate) fn short_name_of(title: &str, name: &str, repo: &str) -> String {

@@ -445,7 +445,7 @@ fn tree_ids<'a>(rows: &'a [Worker], out: &mut HashSet<&'a str>) {
     }
 }
 
-/// The runs as lead rows, newest first. A run whose every agent is archived is left out.
+/// The runs as lead rows, newest first.
 fn leads(s: &HostState, waiting: &HashSet<&str>) -> Vec<Lead> {
     let mut by_run: HashMap<&str, Vec<&Arc<Agent>>> = HashMap::new();
     for a in s.agents.values() {
@@ -454,11 +454,9 @@ fn leads(s: &HostState, waiting: &HashSet<&str>) -> Vec<Lead> {
     let mut out = Vec::new();
     for run in s.runs.values() {
         let mut members = by_run.remove(run.id.as_str()).unwrap_or_default();
-        if !members.is_empty() && members.iter().all(|a| a.archived) {
-            continue;
-        }
         members.sort_by(|a, b| order(a, b));
-        let lead = members.iter().find(|a| a.role() == AgentRole::Root && !a.archived).copied();
+        // The host archives a stopped lead by itself after a while: it still says where the run belongs.
+        let lead = members.iter().filter(|a| a.role() == AgentRole::Root).min_by_key(|a| a.archived).copied();
         let known: HashSet<&str> = members.iter().map(|a| a.id.as_str()).collect();
         let mut children: HashMap<&str, Vec<&Arc<Agent>>> = HashMap::new();
         let mut tops = Vec::new();
