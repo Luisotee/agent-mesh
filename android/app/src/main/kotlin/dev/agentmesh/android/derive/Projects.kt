@@ -170,7 +170,7 @@ private fun split(nodes: List<TreeNode>, leadRepo: String, shown: (Agent) -> Boo
     for (n in unarchived(nodes)) {
         val under = split(n.children, leadRepo, shown, gone, agents)
         ended.addAll(under.ended)
-        // An agent the drawer keeps out goes to the fold (an exited one) or nowhere (a retired one: the palette's twin on the desktop, Live and Resume here), and what it started stays in its place.
+        // An agent the drawer keeps out goes to the fold or nowhere (a retired helper or planner), and what it started stays in its place.
         if (!shown(n.agent)) {
             if (!gone(n.agent)) ended.add(n.agent)
             helpers.addAll(under.helpers)
@@ -201,8 +201,8 @@ fun allWorkers(rows: List<WorkerRow>): List<WorkerRow> = rows.flatMap { listOf(i
 /**
  * The runs of one host as lead rows (archived agents but its lead left out, their children lifted). With [hideEnded], an ended agent stays in the tree only while it is about to be brought back or needs attention (something waits on the
  * user from it, or it exited by failing: a crash, a lost terminal); one stopped or retired on purpose, or that finished,
- * folds into [LeadRow.ended]. A retired agent is not listed at all; a run of nothing else waits under Earlier, where it is
- * deleted, or its lead brought back.
+ * folds into [LeadRow.ended], but a retired helper or planner is not listed at all. A run of nothing else waits under Earlier,
+ * where it is deleted, or its lead brought back.
  */
 fun leadRows(h: SidebarHost, hideEnded: Boolean = false): List<LeadRow> {
     val out = ArrayList<LeadRow>()
@@ -214,7 +214,7 @@ fun leadRows(h: SidebarHost, hideEnded: Boolean = false): List<LeadRow> {
         fun List<TreeNode>.root() = firstOrNull { it.agent.role == AgentRole.AGENT_ROLE_ROOT }
         val lead = roots.root() ?: t.roots.root() ?: roots.firstOrNull() ?: t.roots.firstOrNull()
         val rest = (if (lead?.agent?.archived == true) unarchived(t.roots.filter { it !== lead }) else roots).filter { it !== lead }
-        val parts = split(lead?.children.orEmpty() + rest, lead?.agent?.repo.orEmpty(), shown, if (hideEnded) { a -> retired(a) && a.id !in h.waiting } else { _ -> false }, h.agents)
+        val parts = split(lead?.children.orEmpty() + rest, lead?.agent?.repo.orEmpty(), shown, if (hideEnded) { a -> retired(a) && (helper(a) || a.executorId.isNotEmpty()) } else { _ -> false }, h.agents)
         val base = LeadRow(h.hostId, t.run, lead?.agent, parts.helpers, parts.workers, parts.ended, emptySet(), 0, 0, 0, false)
         val all = base.agents()
         val ledBy = if (t.run.leadId.isEmpty()) null else h.agents[t.run.leadId]

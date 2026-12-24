@@ -3,6 +3,7 @@ package dev.agentmesh.android.ui.home
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.FlowRow
 import dev.agentmesh.android.ui.Menu
+import dev.agentmesh.android.derive.hasFailed
 import dev.agentmesh.android.derive.projectKey
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -181,6 +182,7 @@ private fun busyWords(l: LeadItem): String {
         l.busy > 0 -> "${l.busy} ${if (l.busy == 1) "agent" else "agents"} at work"
         waiting > 0 -> "$waiting ${if (waiting == 1) "agent" else "agents"} waiting"
         l.row.ledBy != null -> "Led by ${shortName(l.row.ledBy)}"
+        l.row.leader?.let(::hasFailed) == true -> "Failed"
         l.row.withoutLead -> "No lead"
         else -> ""
     }
@@ -204,7 +206,7 @@ fun LeadCard(l: LeadItem, tone: Tone, canAct: Boolean, a: HomeActions, waits: Ma
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     val own = l.line.asks && l.line.who == "Lead"
                     Text(
-                        if (own) l.line.text else l.row.ledBy?.let { "Led by ${shortName(it)}" } ?: if (l.row.withoutLead) "No lead" else lead?.let { leadWords(it, waits[it.id], l.busy) } ?: "No agent yet",
+                        if (own) l.line.text else l.row.ledBy?.let { "Led by ${shortName(it)}" } ?: if (l.row.withoutLead && lead?.let(::hasFailed) != true) "No lead" else lead?.let { leadWords(it, waits[it.id], l.busy) } ?: "No agent yet",
                         style = MaterialTheme.typography.bodyMedium, color = if (own) r.needText else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                     if (lead != null) ModelMark(lead)
