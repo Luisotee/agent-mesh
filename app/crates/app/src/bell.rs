@@ -182,8 +182,9 @@ impl Shell {
         let on = self.bell.open.is_some();
         let trigger = parts::plain("bell", 10., on.then_some(rail.soft), cx)
             .accessibility_label(SharedString::from(if count == 0 { "Notifications".to_owned() } else { format!("Notifications, {count} new or waiting") }))
-            .tip("Notifications")
             .size(px(34.))
+            // The tooltip would lie over the open panel.
+            .when(!on, |b| b.tip("Notifications"))
             .child(parts::icon(IconName::Bell, 18.).text_color(if on { rail.fg } else { rail.muted }))
             .when(count > 0, |b| {
                 let words = if count > 99 { "99+".to_owned() } else { count.to_string() };

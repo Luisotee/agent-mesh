@@ -405,6 +405,7 @@ impl Shell {
         let badge = match word {
             _ if well => Badge::Done,
             "Stopped" => Badge::Stopped,
+            "Failed" => Badge::Failed,
             _ => Badge::Pause,
         };
         let avatar = Avatar::new(size, look::role_icon(a), Rail::of(cx).agent, tone.color).badge(badge).says(word);

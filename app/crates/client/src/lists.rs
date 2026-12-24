@@ -691,9 +691,9 @@ fn note(stage: Option<Stage>, a: &Agent, f: &Facts<'_>) -> String {
     let or = |s: String, other: &str| if s.is_empty() { other.to_owned() } else { s };
     match stage {
         Some(Stage::NeedsYou) => match (f.prompt, f.ask.map(Waiting::kind)) {
-            (Some(p), _) => or(first(&p.summary), "prompt to answer"),
+            (Some(p), _) => or(first(p.questions.first().map_or(&p.summary, |q| &q.question)), "Asks you something"),
             (None, Some(WaitingKind::Plan)) => "plan to approve".into(),
-            (None, Some(WaitingKind::Question)) => "question for you".into(),
+            (None, Some(WaitingKind::Question)) => or(first(f.ask.and_then(|w| w.message.as_ref()).map_or("", |m| &m.body)), "Asks you something"),
             // A request the host holds for the user, not a prompt on the agent's screen.
             (None, Some(WaitingKind::Input)) if a.state() != AgentState::NeedsInput => first(f.ask.map_or("", |w| &w.detail)),
             (None, None) if f.wait.is_some_and(|w| w.kind() == AgentWaitKind::Dialog) => "dialog in terminal".into(),

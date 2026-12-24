@@ -184,7 +184,8 @@ pub fn status(agent: &Agent, view: Option<&AgentView>, lead: bool) -> Status {
         _ if view.is_some_and(|v| v.stage == Some(Stage::NeedsYou)) => Badge::Need,
         (Some(Bucket::NeedsYou), _) => Badge::Need,
         _ if view.is_some_and(|v| v.cut_short) => Badge::Stopped,
-        (Some(Bucket::Failed), _) | (_, AgentState::Limited) => Badge::Pause,
+        (_, AgentState::Limited) => Badge::Pause,
+        (Some(Bucket::Failed), _) => Badge::Failed,
         (Some(Bucket::Done), _) => Badge::Done,
         (Some(Bucket::Later), _) => Badge::Later,
         // A lead that is idle is never tucked away: it asks to be given the next thing or retired.
@@ -192,8 +193,7 @@ pub fn status(agent: &Agent, view: Option<&AgentView>, lead: bool) -> Status {
         _ => Badge::None,
     };
     let words = match badge {
-        Badge::Pause if agent.state() == AgentState::Limited => "At a limit",
-        Badge::Pause => "Failed",
+        Badge::Pause => "At a limit",
         // Whom it waits on, when it is that and short enough to be a word or two.
         Badge::Later | Badge::Idle => view.map(|v| v.status.as_str()).filter(|s| s.starts_with("Waiting on ") && s.len() <= 30).unwrap_or(badge.word()),
         _ => badge.word(),
