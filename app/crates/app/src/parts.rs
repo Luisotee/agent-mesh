@@ -254,7 +254,15 @@ pub fn lead_badge(at: LeadAt, color: Hsla, since: Option<Instant>, cx: &App) -> 
     let layer = || div().absolute().top_0().left_0().size(px(BADGE)).flex().items_center().justify_center();
     let badge = div().relative().size(px(BADGE)).flex_none();
     if at == LeadAt::Failed {
-        return badge.child(layer().child(glyphs::mark(glyphs::TRIANGLE, BADGE, 1.5, cx.theme().danger, 0., since, cx))).child(layer().child(glyphs::mark(glyphs::BANG, BADGE, 2.6, white(), 0., since, cx)));
+        return badge.child(layer().child(glyphs::mark(glyphs::TRIANGLE, BADGE, 1.5, cx.theme().danger, 0., since, cx))).child(layer().child(glyphs::mark(
+            glyphs::BANG,
+            BADGE,
+            2.6,
+            white(),
+            0.,
+            since,
+            cx,
+        )));
     }
     let (fill, ink, symbol, stroke, turns) = match at {
         LeadAt::Asks => (rail.need, rail.onneed, glyphs::ASKS, 2.6, 0.),
