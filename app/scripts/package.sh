@@ -105,7 +105,7 @@ CONTROL
 pack_windows() { # the two zips and the installer, with the daemon
   local arch daemon suffix target name program setup="agent-mesh-Setup-$version.exe" stamp=github.com/Luisotee/agent-mesh/daemon/internal/version
   DAEMON_LDFLAGS="-X $stamp.Version=v$version -X $stamp.Commit=$(git -C "$repo" rev-parse --short=12 HEAD) -X $stamp.CommitTime=$(git -C "$repo" log -1 --format=%cI)" \
-    "$repo/desktop/scripts/daemon-resources.sh" "$work/daemons" >&2
+    "$repo/app/packaging/daemon-resources.sh" "$work/daemons" >&2
   for arch in x86_64 aarch64; do
     case "$arch" in
       x86_64) daemon=x64 suffix="" target=x86_64-pc-windows-gnu ;;

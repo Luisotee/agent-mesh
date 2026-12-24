@@ -87,7 +87,6 @@ export function createHostedApi(): DesktopApi {
         return loadHosts().map(info)
       },
       async add(h) {
-        if (h.kind !== 'pair') throw new Error('a browser signs in with a code or a pairing link')
         return redeem(h.link.trim(), h.deviceName || deviceName())
       },
       async remove(id) {
@@ -109,7 +108,6 @@ export function createHostedApi(): DesktopApi {
         saveHosts(loadHosts().filter((x) => x.hostId !== id))
         w.forget(JSON.stringify(h))
       },
-      fixed: false,
     },
     request(hostId, req, onEvent) {
       const h = find(hostId)
@@ -159,13 +157,10 @@ export function createHostedApi(): DesktopApi {
         },
       }
     },
-    links: {
-      async take() {
-        const link = opened
-        opened = undefined
-        return link ? { link, hostName: '' } : undefined
-      },
-      onOpen: () => () => {},
+    takeLink() {
+      const link = opened
+      opened = undefined
+      return link ? { link, hostName: '' } : undefined
     },
     browserSignIn: {
       defaultRelay,

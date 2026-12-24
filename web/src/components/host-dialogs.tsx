@@ -10,100 +10,21 @@ import { useApp, useHostState } from '@/context'
 import type { HostRuntime } from '@/model'
 import { HostedSignIn } from './hosted-sign-in'
 import { holdModel, holdText, type HoldRow } from '@/usage'
-import { LocalSetup } from './local-setup'
-
-/** The form for a host: the state dir of a daemon on this machine, or a pairing link from another host's "Pair a device" screen. */
-export function AddHostForm({ onDone, opened }: { onDone?: () => void; opened?: OpenedLink }) {
-  const app = useApp()
-  // A link the operating system opened the app with fills the form in; adding the host stays the user's click.
-  const [kind, setKind] = useState<'state-dir' | 'pair'>(opened ? 'pair' : 'state-dir')
-  const [name, setName] = useState(opened?.hostName ?? '')
-  const [path, setPath] = useState('')
-  const [link, setLink] = useState(opened?.link ?? '')
-  const [deviceName, setDeviceName] = useState('Desktop')
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-  async function submit(e: React.FormEvent) {
-    e.preventDefault()
-    setBusy(true)
-    setError('')
-    try {
-      await app.addHost(kind === 'state-dir' ? { name, kind, path: path.trim() } : { name, kind, link: link.trim(), deviceName })
-      onDone?.()
-    } catch (err) {
-      setError(err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '') : String(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <form onSubmit={submit} className="flex flex-col gap-3">
-      {opened && (
-        <p role="note" className="rounded-md border border-state-needs p-2 text-xs">
-          The app was opened by a pairing link{opened.hostName ? ` for ${opened.hostName}` : ''}. It comes from outside the app (a web page, a message, a QR scanner): add the host only if you made the link or trust who did.
-        </p>
-      )}
-      <Field label="Name">
-        <Input autoFocus required={kind === 'state-dir'} value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === 'pair' ? "the host's own name" : 'home'} />
-      </Field>
-      <Field label="How to reach it">
-        <Select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
-          <option value="state-dir">A daemon on this machine (its state dir)</option>
-          <option value="pair">Another machine, by a pairing link</option>
-        </Select>
-      </Field>
-      {kind === 'state-dir' ? (
-        <Field label="State directory" hint="The dir meshd was started with (--state). The app reads its socket and device token.">
-          <Input required value={path} onChange={(e) => setPath(e.target.value)} placeholder="/home/you/.local/state/meshd" />
-        </Field>
-      ) : (
-        <>
-          <Field label="Pairing link" hint="From the other host's Pair a device screen (or mesh pair). It works once, for a few minutes. A link over a tailnet needs the Tailscale app on this device.">
-            <Textarea required value={link} onChange={(e) => setLink(e.target.value)} placeholder="agentmesh://pair?v=1&h=…" spellCheck={false} />
-          </Field>
-          <Field label="This device's name" hint="What the host calls this app in its list of paired devices.">
-            <Input required value={deviceName} onChange={(e) => setDeviceName(e.target.value)} />
-          </Field>
-        </>
-      )}
-      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
-      <Button type="submit" disabled={busy}>Add host</Button>
-    </form>
-  )
-}
 
 /**
- * The add-a-host dialog, opened by the sidebar's + menu (`open`); a link opened from outside (`opened`) opens it filled
+ * The add-a-host dialog, opened by the sidebar's + menu (`open`); a link the page was opened with (`opened`) opens it filled
  * in, and `onClose` tells the app it was dealt with.
  */
 export function AddHostDialog({ open: asked, onOpenChange, opened, onClose }: { open: boolean; onOpenChange: (open: boolean) => void; opened?: OpenedLink; onClose?: () => void }) {
-  const app = useApp()
-  const [looking, setLooking] = useState(false)
   const open = asked || !!opened
   const setOpen = (o: boolean) => {
     onOpenChange(o)
-    if (!o) {
-      setLooking(false)
-      onClose?.()
-    }
+    if (!o) onClose?.()
   }
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent title="Add a host" description="A host is a machine running meshd, the agent-mesh daemon.">
-        {app.api.browserSignIn ? (
-          // The hosted web client signs in to another host with a code, through its relay.
-          <HostedSignIn opened={opened} onDone={() => setOpen(false)} />
-        ) : (
-          <>
-            {!opened &&
-              (looking ? (
-                <LocalSetup onConnected={() => setOpen(false)} />
-              ) : (
-                <Button variant="outline" onClick={() => setLooking(true)}>Look for a daemon on this machine</Button>
-              ))}
-            <AddHostForm key={opened?.link} opened={opened} onDone={() => setOpen(false)} />
-          </>
-        )}
+        <HostedSignIn opened={opened} onDone={() => setOpen(false)} />
       </DialogContent>
     </Dialog>
   )

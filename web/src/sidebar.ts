@@ -6,7 +6,6 @@ export interface SidebarHost {
   hostId: string
   hostName: string
   /** The host is this machine's own daemon: its projects carry no host mark. */
-  here: boolean
   /** Its connection is up (a host that is down greys its projects out). */
   up: boolean
   /** Why it is down, for the tooltip. */
@@ -57,7 +56,6 @@ export interface ProjectRow {
   key: string
   hostId: string
   hostName: string
-  here: boolean
   up: boolean
   down?: string
   repo: string
@@ -92,7 +90,6 @@ export interface GroupRow {
 export interface HostSection {
   hostId: string
   hostName: string
-  here: boolean
   up: boolean
   down?: string
   loading: boolean
@@ -112,7 +109,7 @@ export const sameLead = (a: LeadRow, b: LeadRow): boolean =>
 /** The same for a project's. */
 export const sameProject = (a: ProjectRow, b: ProjectRow): boolean =>
   a === b ||
-  (a.key === b.key && a.hostName === b.hostName && a.here === b.here && a.up === b.up && a.down === b.down && a.repo === b.repo && a.name === b.name && a.needs === b.needs && a.last === b.last && a.newest === b.newest && a.pinned === b.pinned &&
+  (a.key === b.key && a.hostName === b.hostName && a.up === b.up && a.down === b.down && a.repo === b.repo && a.name === b.name && a.needs === b.needs && a.last === b.last && a.newest === b.newest && a.pinned === b.pinned &&
     sameList(a.runs, b.runs, sameLead) && sameList(a.earlier, b.earlier, sameLead) && sameList(a.also, b.also, sameLead))
 
 export const sameAgents = (a: readonly Agent[], b: readonly Agent[]) => sameList(a, b)
@@ -219,7 +216,7 @@ export function buildProjects(hosts: SidebarHost[], pins: Record<string, string[
     let p = by.get(key)
     if (!p) {
       const pinned = (pins[h.hostId] ?? []).includes(repo)
-      p = { key, hostId: h.hostId, hostName: h.hostName, here: h.here, up: h.up, down: h.down, repo, name: repoName(repo) || 'No project', runs: [], earlier: [], also: [], needs: 0, last: 0, newest: 0, pinned }
+      p = { key, hostId: h.hostId, hostName: h.hostName, up: h.up, down: h.down, repo, name: repoName(repo) || 'No project', runs: [], earlier: [], also: [], needs: 0, last: 0, newest: 0, pinned }
       by.set(key, p)
     }
     return p
@@ -283,12 +280,12 @@ export function buildHosts(hosts: SidebarHost[], pins: Record<string, string[]>)
       })
       .sort((a, b) => b.newest - a.newest || a.name.localeCompare(b.name))
     const setup = leadRows(h, { hideEnded: true }).find((r) => r.run.setup)
-    return { hostId: h.hostId, hostName: h.hostName, here: h.here, up: h.up, down: h.down, loading: h.loading, setup, groups, projects: mine.filter((p) => !held.has(p.repo)) }
+    return { hostId: h.hostId, hostName: h.hostName, up: h.up, down: h.down, loading: h.loading, setup, groups, projects: mine.filter((p) => !held.has(p.repo)) }
   })
 }
 
 const emptyProject = (h: SidebarHost, repo: string, pins: Record<string, string[]>): ProjectRow => ({
-  key: projectKey(h.hostId, repo), hostId: h.hostId, hostName: h.hostName, here: h.here, up: h.up, down: h.down, repo, name: repoName(repo) || 'No project',
+  key: projectKey(h.hostId, repo), hostId: h.hostId, hostName: h.hostName, up: h.up, down: h.down, repo, name: repoName(repo) || 'No project',
   runs: [], earlier: [], also: [], needs: 0, last: 0, newest: 0, pinned: (pins[h.hostId] ?? []).includes(repo),
 })
 

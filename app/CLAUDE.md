@@ -13,7 +13,7 @@ app/scripts/package.sh [windows …]                 # release builds and packag
 
 Rust and cargo are off PATH (`~/.cargo/bin`); the target dir is `~/.cache/agent-mesh-app-target`, outside the worktree. No test is written and no check runs one (root `CLAUDE.md`, "The bar"). `unsafe` is denied (`app/Cargo.toml`), and lines may be 200 long (`rustfmt.toml`).
 
-**Trying it by hand:** a throwaway meshd (`desktop/README.md`, "Trying it by hand"; keep the state dir's path short, a socket path holds about 107 bytes) and `AGENT_MESH_APP_DATA=<dir>` for the app's own files, with `AGENT_MESH_APP_STATE=<state dir>` to make that daemon the only host. Never the user's real state dir, never `DISPLAY=:0`.
+**Trying it by hand:** a throwaway meshd (`web/README.md`, "Trying it by hand"; keep the state dir's path short, a socket path holds about 107 bytes) and `AGENT_MESH_APP_DATA=<dir>` for the app's own files, with `AGENT_MESH_APP_STATE=<state dir>` to make that daemon the only host. Never the user's real state dir, never `DISPLAY=:0`.
 
 **Checking Windows from Linux:** `cfg(windows)` code is not compiled by the checks: `app/packaging/build.sh windows x86_64` builds the real program on Linux (release profile, its own target dir).
 

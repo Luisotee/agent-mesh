@@ -6,10 +6,8 @@ import { pairingToken, signIn } from './pairing'
 import { pushActive } from './push'
 
 /**
- * `DesktopApi` for a browser, the second implementation beside Electron's bridge (`electron/preload.cts`): the page that
- * meshd serves talks to meshd straight, same-origin, with its device token. Everything the renderer asks of its
- * platform is here, so the rest of the app is the same code in both. What a browser can't do is a no-op or says so:
- * a tray, an auto-update and a local-daemon scan are Electron's.
+ * `DesktopApi` for the page that meshd serves: it talks to meshd straight, same-origin, with its device token. Everything the
+ * app asks of the browser is here.
  */
 export function createWebApi(host: WebHost = sameOriginHost()): DesktopApi {
   const clicks = new Set<(c: NoticeClick) => void>()
@@ -36,21 +34,18 @@ export function createWebApi(host: WebHost = sameOriginHost()): DesktopApi {
   const pairing = createConnectTransport({ baseUrl: host.origin, useBinaryFormat: true })
 
   return {
-    platform: 'web',
     hosts: {
       async list() {
         await redeemFragment(host, pairing)
         return host.token() ? [info()] : []
       },
       async add(h) {
-        if (h.kind !== 'pair') throw new Error('a browser signs in with a pairing link')
         await signIn(host, pairing, h.link, h.deviceName)
         return info()
       },
       async remove() {
         host.signOut()
       },
-      fixed: false,
     },
     request(_hostId, req, onEvent) {
       const token = host.token()
@@ -109,24 +104,8 @@ export function createWebApi(host: WebHost = sameOriginHost()): DesktopApi {
         close: () => ws.close(),
       }
     },
-    links: { take: async () => undefined, onOpen: () => () => {} },
-    local: {
-      detect: async () => [],
-      connect: () => Promise.reject(new Error('a browser has no daemon of its own to look for')),
-      fix: () => Promise.reject(new Error('a browser has no daemon of its own to look for')),
-    },
+    takeLink: () => undefined,
     openExternal: (url) => void window.open(url, '_blank', 'noopener,noreferrer'),
-    // A browser has no updater of its own: no check to run, no install to restart into. The version stays empty:
-    // the UI shows it only when it knows it.
-    update: {
-      status: async () => ({ version: '', canSelfUpdate: false, canCheck: false, checking: false }),
-      check: async () => ({ version: '', canSelfUpdate: false, canCheck: false, checking: false }),
-      restart: async () => {
-        throw new Error('a browser has no update to install')
-      },
-    },
-    // The browser keeps its own zoom and shortcuts.
-    terminalFocus: () => {},
     find: {
       // `window.find` selects the next match and scrolls to it; it has no count, so the bar shows none.
       start: (text, forward) => void (window as unknown as { find(s: string, c: boolean, back: boolean, wrap: boolean): boolean }).find(text, false, !forward, true),
@@ -151,7 +130,6 @@ export function createWebApi(host: WebHost = sameOriginHost()): DesktopApi {
         const nav = navigator as Navigator & { setAppBadge?: (n: number) => Promise<void>; clearAppBadge?: () => Promise<void> }
         void (count > 0 ? nav.setAppBadge?.(count) : nav.clearAppBadge?.())?.catch(() => {})
       },
-      configure: () => {},
       onNotificationClick(cb) {
         clicks.add(cb)
         if (waiting) {
@@ -162,11 +140,6 @@ export function createWebApi(host: WebHost = sameOriginHost()): DesktopApi {
         }
         return () => clicks.delete(cb)
       },
-    },
-    recorder: {
-      systemAudio: async () => ({ method: 'none', reason: "A browser can't record this computer's own audio: the recording has your microphone only." }),
-      state: () => {},
-      onStopRequest: () => () => {},
     },
   }
 }

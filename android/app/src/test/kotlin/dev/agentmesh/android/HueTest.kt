@@ -9,7 +9,7 @@ import org.junit.Test
 import java.io.File
 
 class HueTest {
-    /** Vectors computed with the desktop's `hueOf` (`desktop/src/hue.ts`, run under node): the same project is the same colour on both apps. */
+    /** Vectors computed with the desktop's `hueOf` (`web/src/hue.ts`, run under node): the same project is the same colour on both apps. */
     @Test fun `a project's hue is the desktop's`() {
         val want = mapOf(
             "/home/u/projects/agent-mesh" to 5, "/home/u/web" to 1, "C:\\src\\api" to 7, "/a" to 6, "/b" to 5, "" to 1,

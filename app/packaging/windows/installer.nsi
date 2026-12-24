@@ -116,7 +116,7 @@ Section
     !insertmacro WaitFor "$NextFolder\agent-mesh-app.exe"
   ${EndIf}
 
-  StrCpy $New "$INSTDIR.new"
+  StrCpy $New "$INSTDIR.agent-mesh-setup" ; emptied below, so a name nobody else gives a folder
   RMDir /r "$New" ; what a setup that was stopped left
   SetOutPath "$New"
   ${If} ${IsNativeARM64}

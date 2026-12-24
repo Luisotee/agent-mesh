@@ -18,8 +18,7 @@ import { WatchAll } from '@/components/watch-all'
 import { TabBar } from '@/components/tab-bar'
 import { LoginTerminalDialog, ViewToasts } from '@/components/view-toasts'
 import { Notices } from '@/components/notices'
-import { AddHostDialog, AddHostForm } from '@/components/host-dialogs'
-import { LocalSetup } from '@/components/local-setup'
+import { AddHostDialog } from '@/components/host-dialogs'
 import { HostedSignIn } from '@/components/hosted-sign-in'
 import { WebSignIn } from '@/components/web-sign-in'
 import { EmptyPane } from '@/components/empty-pane'
@@ -47,21 +46,12 @@ export function App({ api }: { api: DesktopApi }) {
   useEffect(() => {
     void model.load()
   }, [model])
-  // A pairing link the operating system opened the app with: shown in the add-a-host form, never acted on. With the
-  // host list fixed by the environment no host can be added, so there is nothing to show it in.
+  // The sign-in link the hosted page was opened with: shown in the sign-in form, never acted on.
   const [opened, setOpened] = useState<OpenedLink>()
-  // Whether the link that may have started the app was looked for yet: the first-run screen waits for it, so it doesn't go
-  // and connect to a daemon here while the user came to add the host a link names.
-  const [linkChecked, setLinkChecked] = useState(api.hosts.fixed)
   useEffect(() => {
-    if (api.hosts.fixed) return
-    // The link is handed over once: a result is kept even if this effect ran again meanwhile (React's strict mode runs it twice).
-    void api.links
-      .take()
-      .then((l) => l && setOpened(l))
-      .catch(() => {})
-      .finally(() => setLinkChecked(true))
-    return api.links.onOpen(setOpened)
+    // Handed over once: a result is kept even if this effect ran again (React's strict mode runs it twice).
+    const link = api.takeLink()
+    if (link) setOpened(link)
   }, [api])
   return (
     <AppContext.Provider value={model}>
@@ -69,7 +59,7 @@ export function App({ api }: { api: DesktopApi }) {
       <MotionConfig reducedMotion="user">
         <LazyMotion features={domAnimation} strict>
           <TooltipProvider delay={400}>
-            <Shell opened={opened} linkChecked={linkChecked} onOpenedDone={() => setOpened(undefined)} />
+            <Shell opened={opened} onOpenedDone={() => setOpened(undefined)} />
           </TooltipProvider>
         </LazyMotion>
       </MotionConfig>
@@ -77,22 +67,20 @@ export function App({ api }: { api: DesktopApi }) {
   )
 }
 
-function Shell({ opened, linkChecked, onOpenedDone }: { opened?: OpenedLink; linkChecked: boolean; onOpenedDone: () => void }) {
+function Shell({ opened, onOpenedDone }: { opened?: OpenedLink; onOpenedDone: () => void }) {
   const loaded = useAppState((s) => s.loaded)
   const error = useAppState((s) => s.error)
   const hosts = useAppState((s) => s.hosts)
   const host = useSelectedHost()
-  const fixed = useApp().api.hosts.fixed
   const api = useApp().api
-  const web = api.platform === 'web'
   // The page meshd serves reloads when its daemon changes version; the hosted page is no daemon's.
-  const ownDaemon = web && !api.browserSignIn
+  const ownDaemon = !api.browserSignIn
   useShortcuts()
   useLayoutSync()
   useKeyboardInset()
   if (!loaded) return <ShellSkeleton />
   if (error) return <div role="alert" className="grid h-dvh place-items-center text-destructive">{error}</div>
-  if (hosts.length === 0) return <Welcome opened={opened} linkChecked={linkChecked} onDone={onOpenedDone} />
+  if (hosts.length === 0) return <Welcome opened={opened} onDone={onOpenedDone} />
   return (
     <div className="flex h-dvh pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
       <SidebarSlot />
@@ -100,7 +88,7 @@ function Shell({ opened, linkChecked, onOpenedDone }: { opened?: OpenedLink; lin
         <>
           <ThemeSync host={host} />
           {ownDaemon && <VersionWatch host={host} />}
-          {web && <PushWatch host={host} />}
+          <PushWatch host={host} />
           <main className="flex min-w-0 flex-1 flex-col pb-[max(env(safe-area-inset-bottom),var(--keyboard-inset,0px))]">
             <ConnectionBanner host={host} />
             <UpdateBanner host={host} />
@@ -126,7 +114,7 @@ function Shell({ opened, linkChecked, onOpenedDone }: { opened?: OpenedLink; lin
         </>
       )}
       {/* A pairing link the operating system opened the app with: the add-a-host form, filled in. */}
-      {opened && !fixed && <AddHostDialog open={false} onOpenChange={() => {}} opened={opened} onClose={onOpenedDone} />}
+      {opened && <AddHostDialog open={false} onOpenChange={() => {}} opened={opened} onClose={onOpenedDone} />}
     </div>
   )
 }
@@ -190,48 +178,18 @@ function ThemeSync({ host }: { host: HostRuntime }) {
   return null
 }
 
-function Welcome({ opened, linkChecked, onDone }: { opened?: OpenedLink; linkChecked: boolean; onDone: () => void }) {
+function Welcome({ opened, onDone }: { opened?: OpenedLink; onDone: () => void }) {
   const app = useApp()
-  const web = app.api.platform === 'web'
-  // A pairing link that opened the app is what the user came to do: its form first. Otherwise the app looks for a daemon here.
-  const [manual, setManual] = useState(!!opened)
-  // A link that arrives while this screen shows (the app was already running) opens the form too.
-  useEffect(() => {
-    if (opened) setManual(true)
-  }, [opened])
   return (
     <div className="grid h-dvh grid-cols-1 place-items-center overflow-y-auto p-4 sm:p-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       <div className="flex w-full max-w-[34rem] min-w-0 flex-col gap-4 rounded-lg border bg-card p-4 sm:p-6">
         <div>
           <h1 className="text-lg font-semibold">Connect to agent-mesh</h1>
           <p className="text-[13px] text-muted-foreground">
-            {app.api.browserSignIn ? 'agent-mesh runs as a daemon on your computers and servers; this page reaches them through their relay.' : web ? 'agent-mesh runs as a daemon on a computer or a server; this page is served by it.' : 'agent-mesh runs as a daemon on your computer (on Windows, inside WSL) or on a server. The app looks for one on this computer first.'}
+            {app.api.browserSignIn ? 'agent-mesh runs as a daemon on your computers and servers; this page reaches them through their relay.' : 'agent-mesh runs as a daemon on a computer or a server; this page is served by it.'}
           </p>
         </div>
-        {app.api.browserSignIn ? (
-          <HostedSignIn opened={opened} onDone={onDone} />
-        ) : web ? (
-          <WebSignIn />
-        ) : app.api.hosts.fixed ? (
-          <p role="alert" className="text-xs text-destructive">The host is set by the environment but isn't available.</p>
-        ) : (
-          <>
-            {!opened && linkChecked && <LocalSetup auto />}
-            {manual ? (
-              <div className="flex flex-col gap-2 border-t pt-4">
-                <h2 className="text-sm font-medium">Connect another way</h2>
-                <p className="text-xs text-muted-foreground">
-                  A daemon on another machine: make a pairing link there (its "Pair a device" screen, or <code className="font-mono">mesh pair</code>). A daemon here whose state folder isn't the usual one: give that folder.
-                </p>
-                <AddHostForm key={opened?.link} opened={opened} onDone={onDone} />
-              </div>
-            ) : (
-              <div>
-                <Button variant="outline" size="sm" onClick={() => setManual(true)}>Connect another way</Button>
-              </div>
-            )}
-          </>
-        )}
+        {app.api.browserSignIn ? <HostedSignIn opened={opened} onDone={onDone} /> : <WebSignIn />}
       </div>
     </div>
   )
@@ -296,7 +254,7 @@ function PushWatch({ host }: { host: HostRuntime }) {
   return null
 }
 
-/** What the window's width makes of the app (`viewport.ts`): the layout is told to the model, in the browser and in Electron alike. */
+/** What the window's width makes of the app (`viewport.ts`): the layout is told to the model. */
 function useLayoutSync(): void {
   const app = useApp()
   const layout = useViewportLayout()

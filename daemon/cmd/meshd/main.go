@@ -46,7 +46,7 @@ func main() {
 	checkDefaults := flag.Bool("check-defaults", false, "validate the embedded maintainers' chains (defaults/chains.json) against the settings schema and exit (used by check.sh)")
 	tcp := flag.String("tcp", defaultTCP, "also listen (plain HTTP) on this loopback address, e.g. 127.0.0.1:0 (the default on Windows)")
 	web := flag.String("web", "127.0.0.1:47600", "serve the web client on this loopback address (plain HTTP; empty turns it off; a busy address is skipped, not fatal). Needs the build in --web-dir")
-	webDir := flag.String("web-dir", filepath.Join(here, "..", "web"), "the web client's build (an index.html and its assets): <lib>/web installed, desktop/dist-web in a checkout; without it meshd serves no page")
+	webDir := flag.String("web-dir", filepath.Join(here, "..", "web"), "the web client's build (an index.html and its assets): <lib>/web installed, web/dist-web in a checkout; without it meshd serves no page")
 	superviseFlag := flag.Bool("supervise", false, "run meshd as a child and start it again when it exits 75 (a restart asked for) or crashes: the service manager where there is no systemd (the Windows logon task)")
 	logFile := flag.String("log-file", "", "with --supervise, write meshd's output to this file, size-capped with one older file kept (default <state>/meshd.log on Windows, stderr elsewhere)")
 	listen := flag.String("listen", os.Getenv("AGENT_MESH_LISTEN"), "opt-in TLS listen address for direct remote clients, e.g. :9443 (off by default)")

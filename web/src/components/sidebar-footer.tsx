@@ -33,10 +33,9 @@ export function SidebarFooter() {
   const maySignIn = useHostState(host ?? hosts[0]!, (s) => !!host && canSignInBrowser(s))
   const [adding, setAdding] = useState(false)
   const [removing, setRemoving] = useState<HostRuntime>()
-  const fixed = app.api.hosts.fixed
   // The page meshd serves has that one host: nothing to connect, only to sign out of (Remove). The hosted page signs in
   // to more through their relay (browserSignIn).
-  const noAdd = fixed || (app.api.platform === 'web' && !app.api.browserSignIn)
+  const noAdd = !app.api.browserSignIn
   const many = hosts.length > 1
   // One way to each thing: the gear opens the settings; a new lead starts from a tab's
   // + or a project's menu. The Hosts menu is for the hosts themselves (and each one's settings when there are several).
@@ -48,7 +47,7 @@ export function SidebarFooter() {
       ? { label: 'Pair a device', onSelect: () => app.openPairing(true), disabled: !ready }
       : { label: 'Pair a device with the assistant', onSelect: () => void app.openSetup((host ?? hosts[0]!).info.id), disabled: !ready },
     ...(!mayPair && maySignIn ? [{ label: 'Sign in a browser', onSelect: () => app.openPairing(true) }] : []),
-    ...(fixed ? [] : (['separator', ...hosts.map((h) => ({ label: `Remove ${h.info.name}…`, onSelect: () => setRemoving(h), destructive: true }))] as MenuEntry[])),
+    ...(['separator', ...hosts.map((h) => ({ label: `Remove ${h.info.name}…`, onSelect: () => setRemoving(h), destructive: true }))] as MenuEntry[]),
   ]
   return (
     <footer className="border-t px-2 pt-2 pb-2.5">

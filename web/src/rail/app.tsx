@@ -51,8 +51,9 @@ export function RailApp({ api }: { api: DesktopApi }) {
   const [opened, setOpened] = useState<OpenedLink>()
   useEffect(() => {
     void model.load()
-    void api.links.take().then((l) => l && setOpened(l), () => {})
-    return api.links.onOpen(setOpened)
+    // Handed over once: a result is kept even if this effect ran again.
+    const link = api.takeLink()
+    if (link) setOpened(link)
   }, [api, model])
   return (
     <AppContext.Provider value={model}>
@@ -79,12 +80,12 @@ function Shell({ opened, onOpenedDone }: { opened?: OpenedLink; onOpenedDone: ()
   if (!loaded) return <Loading />
   if (error) return <div role="alert" className="grid h-dvh place-items-center p-6 text-destructive">{error}</div>
   if (hosts.length === 0 || opened) return <SignIn opened={opened} onDone={onOpenedDone} />
-  const served = app.api.platform === 'web' && !app.api.browserSignIn
+  const served = !app.api.browserSignIn
   return (
     <>
       <ThemeOf host={hosts[0]!} />
       {served && <Reload host={hosts[0]!} />}
-      {app.api.platform === 'web' && hosts.map((h) => <Push key={h.info.id} host={h} />)}
+      {hosts.map((h) => <Push key={h.info.id} host={h} />)}
       {hosts.map((h) => <Fragment key={h.info.id}><Starts host={h} /><History host={h} /></Fragment>)}
       <Sync />
       <Frame layout={layout} />
