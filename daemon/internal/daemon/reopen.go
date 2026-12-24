@@ -2074,6 +2074,7 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 		if perr != nil {
 			return failedPrecondition("preparing worktree for %s: %v", a0.Name, perr)
 		}
+		d.lastRefusal(ctx, a0) // a person's that nothing has read yet is kept, and goes with the conversation
 		_, werr := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceResumeAgentProcedure, out, func(tx *store.Tx) error {
 			a, err := find(tx.Reader, tx.Actor, a0.Id)
 			if err != nil {
@@ -2652,6 +2653,7 @@ func (d *Daemon) reopenAs(ctx context.Context, a *v1.Agent, cut bool) error {
 				return err
 			}
 		}
+		d.lastRefusal(ctx, a) // a person's that nothing has read yet is kept
 		if err := d.stopTerminal(ctx, a.TerminalId); err != nil {
 			return fmt.Errorf("stopping %s for its reopen: %w", a.Name, err)
 		}

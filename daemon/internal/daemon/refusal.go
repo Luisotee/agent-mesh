@@ -265,7 +265,18 @@ func (d *Daemon) tellRefusalStands(ctx context.Context, a *v1.Agent, k keptRefus
 	if to != "" {
 		text += " " + to + " has its work now and was told the same."
 	} else {
-		text += " A new worker you start in that repo from now on is told the same; tell one that already runs there yourself."
+		text += " A new worker you start in that repo is told the same."
+		var running []string
+		if agents, err := d.store.Read(ctx).ListAgents(a.RunId); err == nil {
+			for _, x := range agents {
+				if x.Role == v1.AgentRole_AGENT_ROLE_WORKER && x.Repo == a.Repo && !stopped(x) {
+					running = append(running, x.Name)
+				}
+			}
+		}
+		if len(running) > 0 {
+			text += " Already at work there, and not told: " + strings.Join(running, ", ") + ". Tell whoever takes this work over."
+		}
 	}
 	var ring *v1.Message
 	if err := d.store.Write(context.WithoutCancel(ctx), meshActor, "", func(tx *store.Tx) error {

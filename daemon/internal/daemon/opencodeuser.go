@@ -58,10 +58,13 @@ func (d *Daemon) syncUserOpenCode(ctx context.Context, r store.Reader) {
 		}
 	}
 	for _, path := range paths {
-		wrote := userOpenCodeWrote(r, path)
+		wrote, known := userOpenCodeWrote(r, path)
+		if !known {
+			wrote = d.provenUserOpenCode(path)
+		}
 		kept, err := patchUserOpenCode(path, want, wrote)
 		if err == nil {
-			err = d.keepUserOpenCodeWrote(ctx, path, wrote, want, kept)
+			err = d.keepUserOpenCodeWrote(ctx, path, wrote, known, want, kept)
 		}
 		if err != nil {
 			ok = false
@@ -81,16 +84,59 @@ func (d *Daemon) syncUserOpenCode(ctx context.Context, r store.Reader) {
 // userOpenCodeKeys (meta, per file) is the provider keys this daemon has in a user's OpenCode config.
 const userOpenCodeKeys = "user_opencode:"
 
-func userOpenCodeWrote(r store.Reader, path string) []string {
+func userOpenCodeWrote(r store.Reader, path string) (keys []string, known bool) {
 	v, err := r.Meta(userOpenCodeKeys + path)
+	if err != nil {
+		return nil, false
+	}
+	return strings.Fields(v), true
+}
+
+// provenUserOpenCode is, for a file this daemon has no list for yet (written before it kept one), the marked entries it
+// can prove are its own: they point at an engine of its settings, turned off ones included. Any other stays, whoever wrote
+// it, and is named once in the log.
+func (d *Daemon) provenUserOpenCode(path string) []string {
+	raw, err := os.ReadFile(path) //nolint:gosec // G304: the user's own OpenCode config path
 	if err != nil {
 		return nil
 	}
-	return strings.Fields(v)
+	std, err := hujson.Standardize(raw)
+	if err != nil {
+		return nil
+	}
+	var cur struct {
+		Provider map[string]struct {
+			Name    string `json:"name"`
+			Options struct {
+				BaseURL string `json:"baseURL"`
+			} `json:"options"`
+		} `json:"provider"`
+	}
+	if json.Unmarshal(std, &cur) != nil {
+		return nil
+	}
+	urls := map[string]bool{}
+	for _, v := range d.localViews() {
+		urls[v.spec.URL] = true
+	}
+	var mine []string
+	for k, p := range cur.Provider {
+		if !strings.HasSuffix(p.Name, userOpenCodeMark) {
+			continue
+		}
+		if urls[p.Options.BaseURL] {
+			mine = append(mine, k)
+			continue
+		}
+		d.log.Info("left a local model provider in the user's OpenCode config: another agent-mesh may have written it (remove it by hand if none did)",
+			"file", path, "provider", k, "url", p.Options.BaseURL)
+	}
+	sort.Strings(mine)
+	return mine
 }
 
 // keepUserOpenCodeWrote stores the keys that are this daemon's now: what it wants there, but for those the user wrote.
-func (d *Daemon) keepUserOpenCodeWrote(ctx context.Context, path string, before []string, want map[string]any, kept []string) error {
+func (d *Daemon) keepUserOpenCodeWrote(ctx context.Context, path string, before []string, known bool, want map[string]any, kept []string) error {
 	var now []string
 	for k := range want {
 		if !slices.Contains(kept, k) {
@@ -98,7 +144,7 @@ func (d *Daemon) keepUserOpenCodeWrote(ctx context.Context, path string, before 
 		}
 	}
 	sort.Strings(now)
-	if slices.Equal(now, before) {
+	if known && slices.Equal(now, before) {
 		return nil
 	}
 	return d.store.Write(ctx, nil, "", func(tx *store.Tx) error {

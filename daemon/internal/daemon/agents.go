@@ -501,6 +501,7 @@ func (d *Daemon) recordExit(ctx context.Context, terminalID, agentID, reopenID s
 	claimed, replaced, realExit, owner := false, false, false, ""
 	var alert *v1.Message
 	exiting := d.agentOfExit(ctx, terminalID, agentID, reopenID)
+	d.lastRefusal(ctx, exiting)        // a person's that nothing has read yet is kept, while its terminal is known
 	words := d.exitWords(ctx, exiting) // read before the write that records the exit
 	printed := ""
 	if exiting != nil && !stopped(exiting) && !exiting.HadTurn && code > 0 && signal == 0 && reason == "exited" {
