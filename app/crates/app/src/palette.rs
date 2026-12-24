@@ -182,14 +182,13 @@ impl Shell {
 
     /// Takes the prompt that still waits back into the empty box.
     fn recall_key(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let Some(input) = self.empty_focused_composer(window, cx) else { return false };
+        if self.empty_focused_composer(window, cx).is_none() {
+            return false;
+        }
         let state = self.state().clone();
         let Some(agent) = self.open_chat.as_ref().map(|o| o.agent.clone()) else { return false };
         let Some(prompt) = state.prompts.get(&agent).and_then(|l| l.last()) else { return false };
-        let Some(slot) = self.slot() else { return false };
-        let call = slot.host.withdraw_prompt(&agent, &prompt.id);
-        self.run_call(call, window, cx);
-        self.fill_box(&agent, &input, &prompt.text, window, cx);
+        self.take_back(agent, prompt.id.clone(), window, cx);
         true
     }
 }

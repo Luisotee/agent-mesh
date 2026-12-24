@@ -313,11 +313,17 @@ impl Shell {
         shell
     }
 
-    /// What the next window needs to go on where this one stops.
-    pub(crate) fn leave(&mut self, cx: &App) -> Left {
-        let mut drafts = std::mem::take(&mut self.drafts);
+    /// The unsent text of each box, by its key.
+    pub(crate) fn typed(&self, cx: &App) -> HashMap<String, String> {
+        let mut drafts = self.drafts.clone();
         drafts.extend(self.composers.iter().map(|(key, c)| (key.clone(), c.input.read(cx).value().to_string())));
         drafts.retain(|_, text| !text.trim().is_empty());
+        drafts
+    }
+
+    /// What the next window needs to go on where this one stops.
+    pub(crate) fn leave(&mut self, cx: &App) -> Left {
+        let drafts = self.typed(cx);
         let mut files = std::mem::take(&mut self.files);
         files.values_mut().flatten().for_each(Tile::left_behind);
         Left { nav: std::mem::take(&mut self.nav), drafts, files, bounds: self.bounds }
