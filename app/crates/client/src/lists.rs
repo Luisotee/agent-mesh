@@ -263,9 +263,10 @@ pub fn exit_of(a: &Agent) -> Exit {
     }
 }
 
-/// An idle agent on its own background job, or a wait it declared, goes on without anyone's message.
-pub fn holds_on_its_own(wait: Option<&AgentWait>) -> bool {
-    wait.is_some_and(|w| matches!(w.kind(), AgentWaitKind::Background | AgentWaitKind::Declared))
+/// Something of an idle agent's runs: a job of its own. A wait it declared, or for an answer, is waiting and no more: what
+/// it waits for may be a person's or its lead's message, and two agents may each wait for the other.
+fn runs_a_job(wait: Option<&AgentWait>) -> bool {
+    wait.is_some_and(|w| w.kind() == AgentWaitKind::Background)
 }
 
 /// The agent that leads a run now: another run's lead when the run was handed to it, else its own.
@@ -590,7 +591,7 @@ fn views(s: &HostState, lists: &Lists) -> BTreeMap<String, Arc<AgentView>> {
         if is_helper(a) && is_alive(a) && a.state() != AgentState::Idle {
             helpers.entry(a.parent_id.as_str()).or_default().push(a);
         }
-        let works = matches!(a.state(), AgentState::Working | AgentState::Starting) || is_quiet(a) || (a.state() == AgentState::Idle && holds_on_its_own(s.agent_waits.get(&a.id).map(|w| &**w)));
+        let works = matches!(a.state(), AgentState::Working | AgentState::Starting) || is_quiet(a) || (a.state() == AgentState::Idle && runs_a_job(s.agent_waits.get(&a.id).map(|w| &**w)));
         if works {
             // The agents of another run it leads have the lead as their parent.
             busy.entry(a.run_id.as_str()).or_default().insert(&a.id);
@@ -678,15 +679,14 @@ fn stage_of(a: &Agent, f: &Facts<'_>) -> Option<Stage> {
     if !f.helpers.is_empty() {
         return Some(Stage::Review);
     }
-    // Only with an open pull request is a background command its checks.
-    let waiting = holds_on_its_own(f.wait);
-    if waiting && f.open_pr {
+    // Only with an open pull request is a command, or a wait it declared, its checks.
+    if f.open_pr && matches!(f.wait.map(AgentWait::kind), Some(AgentWaitKind::Background | AgentWaitKind::Declared)) {
         return Some(Stage::Checks);
     }
     if a.phase() == AgentPhase::Planning && is_alive(a) {
         return Some(Stage::Planning);
     }
-    (waiting || state == AgentState::Working).then_some(Stage::Building)
+    (runs_a_job(f.wait) || state == AgentState::Working).then_some(Stage::Building)
 }
 
 fn note(stage: Option<Stage>, a: &Agent, f: &Facts<'_>) -> String {
@@ -712,7 +712,6 @@ fn note(stage: Option<Stage>, a: &Agent, f: &Facts<'_>) -> String {
         Some(Stage::Planning) => "writing its plan".into(),
         Some(Stage::Building) => match f.wait {
             Some(w) if w.kind() == AgentWaitKind::Background => "running checks".into(),
-            Some(w) if holds_on_its_own(f.wait) => or(first(&w.detail), "running checks"),
             // The host's detail is the tool it is in.
             _ if a.state_detail.is_empty() => String::new(),
             _ => Deed::of(&a.state_detail).now().to_owned(),
@@ -721,7 +720,7 @@ fn note(stage: Option<Stage>, a: &Agent, f: &Facts<'_>) -> String {
     }
 }
 
-/// How an idle agent goes on without the user: its own agents or job wake it, or the time it named does. `None`: it doesn't.
+/// Whether an idle agent is at work (its agents or its own job run), or waits for something later. `None`: neither.
 fn goes_on(a: &Agent, wait: Option<&AgentWait>, has_agents: bool) -> Option<Bucket> {
     if a.state() != AgentState::Idle {
         return None;
@@ -731,9 +730,9 @@ fn goes_on(a: &Agent, wait: Option<&AgentWait>, has_agents: bool) -> Option<Buck
     }
     let w = wait?;
     match w.kind() {
-        AgentWaitKind::Declared if words::wait_until(w).is_some() => Some(Bucket::Later),
-        AgentWaitKind::Background | AgentWaitKind::Declared => Some(Bucket::Working),
-        AgentWaitKind::Answer if w.from != "user" => Some(Bucket::Working),
+        AgentWaitKind::Background => Some(Bucket::Working),
+        AgentWaitKind::Declared => Some(Bucket::Later),
+        AgentWaitKind::Answer if w.from != "user" => Some(Bucket::Later),
         _ => None,
     }
 }

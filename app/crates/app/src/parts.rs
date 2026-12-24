@@ -229,7 +229,7 @@ impl Light {
         match self {
             Light::Need => "needs you",
             Light::Working => "working",
-            Light::Later => "waiting for a time",
+            Light::Later => "waiting",
             Light::Idle => "idle",
         }
     }
