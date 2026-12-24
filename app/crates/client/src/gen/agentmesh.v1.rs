@@ -1060,6 +1060,10 @@ pub struct Message {
     pub default: ::prost::alloc::string::String,
     #[prost(string, tag = "27")]
     pub meanwhile: ::prost::alloc::string::String,
+    /// With person_record: a person's refusal stands at the sender. A lead on another host reads it here, since that
+    /// host's record of the person is not in its own daemon.
+    #[prost(bool, tag = "28")]
+    pub person_refused: bool,
 }
 /// Cursor is a position in the host's event log. A cursor from another generation (the log was recreated) can't
 /// be resumed: the stream starts over from a snapshot.

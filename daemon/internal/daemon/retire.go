@@ -358,6 +358,9 @@ func (d *Daemon) RetireAgent(ctx context.Context, req *connect.Request[v1.Retire
 	if err != nil {
 		return nil, err
 	}
+	if k, stands := keptRefusalOf(d.store.Read(ctx), cur.Id); stands && cur.Role == v1.AgentRole_AGENT_ROLE_WORKER && IsAgent(actor.GetClass()) {
+		d.tellRefusalStands(ctx, cur, k, "")
+	}
 	out.Agent = cur
 	return connect.NewResponse(out), nil
 }

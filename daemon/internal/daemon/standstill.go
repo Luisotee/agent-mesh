@@ -10,9 +10,9 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
-	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -64,35 +64,35 @@ func (d *Daemon) standingAfter(r store.Reader) time.Duration {
 // toParentRecord is what the daemon knows of a person at an agent that sends its parent a question or a wait, and has
 // the agent's hook look for a refusal nobody made. It refuses a wait that doesn't say what it is on where the daemon
 // can't see a job of that CLI: taken for a wait on a person, it would ring the lead for a job that runs.
-func (d *Daemon) toParentRecord(ctx context.Context, actor *v1.Actor, m *v1.SendMessageRequest) (string, error) {
+func (d *Daemon) toParentRecord(ctx context.Context, actor *v1.Actor, m *v1.SendMessageRequest) (record string, refused bool, err error) {
 	wait := m.Type == v1.MessageType_MESSAGE_TYPE_WAIT
 	if !IsAgent(actor.GetClass()) || !wait && m.Type != v1.MessageType_MESSAGE_TYPE_QUESTION {
-		return "", nil
+		return "", false, nil
 	}
 	r := d.store.Read(ctx)
 	self, err := r.GetAgent(actor.Id)
 	if err != nil || self.ParentId == "" {
-		return "", nil // the send itself says what is wrong
+		return "", false, nil // the send itself says what is wrong
 	}
 	if m.To != "parent" && m.To != self.ParentId {
 		if p, err := r.GetAgent(self.ParentId); err != nil || p.Name != m.To {
-			return "", nil
+			return "", false, nil
 		}
 	}
 	if wait && m.On == "" && m.OnPr == "" && !hasBackgroundShape(self.Kind) && !d.openOwnAsk(r, self, d.now()) && !d.helperRunning(ctx, self) {
-		return "", invalid("say what you wait on, since agent-mesh can't see a %s agent's jobs: `--on job --until <when it should be over>` for something "+
+		return "", false, invalid("say what you wait on, since agent-mesh can't see a %s agent's jobs: `--on job --until <when it should be over>` for something "+
 			"that runs and ends by itself, `--on person` for a word from your lead or the user (your lead is rung to settle it)", cliLabel(self.Kind))
 	}
 	if wait && (m.On == waitOnJob || m.OnPr != "") {
-		return "", nil
+		return "", false, nil
 	}
 	d.expectRefusal(self)
-	record, _ := d.refusalRecord(ctx, self, m.On == waitOnPerson)
-	return record, nil
+	record, ref := d.refusalRecord(ctx, self, m.On == waitOnPerson)
+	return record, ref.verdict == refusalPerson, nil
 }
 
 // personWait is an agent's wait that may be on a person: its newest one with no report, task or answer since, and how
-// often its parent was told of the standstill since the agent's last task or finished work.
+// often its parent was told of the standstill since the agent's last finished work (a task sets the count back to one).
 type personWait struct {
 	wait     *v1.Message
 	told     int
@@ -111,7 +111,9 @@ func personWaitOf(msgs []*v1.Message, a *v1.Agent) personWait {
 		mine := m.From.GetId() == a.Id && m.ToId == a.ParentId
 		switch {
 		case m.ToId == a.Id && m.Type == v1.MessageType_MESSAGE_TYPE_TASK:
-			w = personWait{}
+			// The next wait rings again, but at the first step's distance: a worker that answers every task with another wait
+			// would else ring its lead without end.
+			w.wait, w.told = nil, min(w.told, 1)
 		case m.ToId == a.Id && m.Type == v1.MessageType_MESSAGE_TYPE_ANSWER:
 			w.wait = nil
 		case mine && m.Type == v1.MessageType_MESSAGE_TYPE_QUESTION:
@@ -188,8 +190,11 @@ func (d *Daemon) checkStanding(ctx context.Context, r store.Reader, a *v1.Agent,
 		return nil
 	}
 	record, ref := d.refusalRecord(ctx, a, true)
-	if a.RemoteId != "" {
-		record = orDefault(w.wait.PersonRecord, "its host sent none") // what its own host's daemon knew when it sent the wait
+	if a.RemoteId != "" { // what its own host's daemon knew when it sent the wait
+		record = orDefault(w.wait.PersonRecord, "its host sent none")
+		if w.wait.PersonRefused {
+			ref.verdict = refusalPerson
+		}
 	}
 	if ref.verdict == refusalPerson && w.told > 0 {
 		d.standQuiet.Store(w.wait.Id, true)
@@ -254,6 +259,8 @@ func (d *Daemon) noticeStopped(ctx context.Context, a *v1.Agent) {
 		d.log.Warn("recording a turn stopped in the terminal", "agent", a.Name, "err", err)
 		return
 	}
+	last, _ := d.personSeen(ctx, a, d.now())
+	d.keepRefusal(ctx, a.Id, keptRefusal{At: last.UnixMilli(), What: "they stopped its turn in the terminal"})
 	d.log.Info("a person stopped the turn in the terminal", "agent", a.Name)
 	d.deliverSoon(a.Id)
 }
@@ -315,7 +322,7 @@ func (d *Daemon) leadAsked(ctx context.Context, r store.Reader, run *v1.Run, lea
 		}
 		text := fmt.Sprintf("the user hasn't answered your %s of %s ago (%q); %s. ", enumShort(m.Type.String(), "MESSAGE_TYPE_"), ago(age), firstLineOf(m.Body, 160), d.lastSign(ctx, lead))
 		switch {
-		case m.Default != "":
+		case m.Only == onlyChoice && m.Default != "":
 			text += "Take your default now and tell them (`mesh send user --type notify`): " + m.Default
 		case m.Meanwhile != "":
 			text += "Don't wait on it: go on with what you said goes on meanwhile (" + m.Meanwhile + ") and with everything else that doesn't need the answer."
@@ -384,9 +391,17 @@ func (d *Daemon) leadStill(ctx context.Context, r store.Reader, run *v1.Run, lea
 			if err != nil {
 				return err
 			}
+			if rep := lastReportOf(msgs, a); rep == nil || rep.Type != v1.MessageType_MESSAGE_TYPE_DONE {
+				continue // not finished by its own word
+			}
 			for _, pr := range prs {
-				if readyToMerge(pr) && !pr.Held {
-					what = append(what, fmt.Sprintf("%s's PR #%d is open with passing checks, and yours to merge", a.Name, pr.Number))
+				if !readyToMerge(pr) || pr.Held {
+					continue
+				}
+				if open, err := roundOpen(r, pr.Url); err != nil {
+					return err
+				} else if !open {
+					what = append(what, fmt.Sprintf("%s reported its PR #%d done and its checks pass: check it, and merge it only if the user's request covers merging", a.Name, pr.Number))
 				}
 			}
 		}
@@ -407,8 +422,16 @@ func (d *Daemon) leadStill(ctx context.Context, r store.Reader, run *v1.Run, lea
 	if due, err := leadTellDue(r, run, lead, head, len(standingSteps), since, now, after); err != nil || !due || d.visibleWork(ctx, lead) {
 		return err
 	}
-	return d.tellLeadOnce(ctx, run, lead, head, strings.Join(what, "; ")+". This waits on you, not on the user ("+d.lastSign(ctx, lead)+
-		"): settle it now, or say in `mesh send user --type question --only …` why only they can.", len(standingSteps), since, after)
+	return d.tellLeadOnce(ctx, run, lead, head, strings.Join(what, "; ")+". Nothing in the run goes on until you look ("+d.lastSign(ctx, lead)+
+		"): settle what is yours now; for what only the user can, `mesh send user --type question --only …`. This is no leave to do what their request doesn't cover.", len(standingSteps), since, after)
+}
+
+// roundOpen reports whether a review round of a pull request is asked or queued and not over.
+func roundOpen(r store.Reader, url string) (bool, error) {
+	asks, err := r.PRAsks(url)
+	return slices.ContainsFunc(asks, func(a *v1.Ask) bool {
+		return a.Status == v1.AskStatus_ASK_STATUS_OPEN || a.Status == v1.AskStatus_ASK_STATUS_QUEUED
+	}), err
 }
 
 // leadTellDue reports whether a lead may be told something under head now: fewer than limit times since that time, spaced
@@ -456,6 +479,9 @@ func (d *Daemon) checkAskUser(ctx context.Context, m *v1.SendMessageRequest) err
 		}
 		return nil
 	}
+	if m.Default != "" && m.Only != "" && m.Only != onlyChoice {
+		return invalid("--default goes with --only choice alone: what is refused, held, irreversible or needs their hands is never done because they didn't answer")
+	}
 	switch m.Only {
 	case onlyChoice:
 		if m.Default == "" {
@@ -474,39 +500,35 @@ func (d *Daemon) checkAskUser(ctx context.Context, m *v1.SendMessageRequest) err
 	if m.Only != onlyRefusal {
 		return nil
 	}
-	actor := auth.ActorFrom(ctx)
-	agents, err := d.store.Read(ctx).ListAgents(actor.GetRunId())
+	// Only for the agents the question names, and only where each one's record says nobody: a "no" may have been said rather
+	// than pressed, or to an agent whose CLI keeps no record, so anything less certain goes to the user.
+	agents, err := d.store.Read(ctx).ListAgents(auth.ActorFrom(ctx).GetRunId())
 	if err != nil {
 		return err
 	}
 	var nobody []string
-	var first, person time.Time // the earliest such call, and a person's newest act at any of them
 	for _, a := range agents {
-		if stopped(a) || adapter.ReadOnly(a.Role) || a.Id != actor.GetId() && a.ParentId != actor.GetId() {
+		if !names(m.Body, a.Name) && !names(m.Body, a.Id) {
 			continue
 		}
 		ref := d.lastRefusal(ctx, a)
-		switch ref.verdict {
-		case refusalPerson, refusalUnknown:
+		if last, _ := d.personSeen(ctx, a, d.now()); ref.verdict != refusalNobody || last.After(ref.at) {
 			return nil
-		case refusalNobody:
-			nobody = append(nobody, fmt.Sprintf("%s's call at %s was cancelled by a line agent-mesh typed", a.Name, ref.at.Local().Format("15:04:05")))
-			if first.IsZero() || ref.at.Before(first) {
-				first = ref.at
-			}
 		}
-		if last, _ := d.personSeen(ctx, a, d.now()); last.After(person) {
-			person = last
-		}
-	}
-	if person.After(first) {
-		return nil // they were here since, and may have said no in words, or to an agent whose CLI keeps no record
+		nobody = append(nobody, fmt.Sprintf("%s's call at %s was cancelled by a line agent-mesh typed", a.Name, ref.at.Local().Format("15:04:05")))
 	}
 	if len(nobody) > 0 {
 		return failedPrecondition("no person refused anything: %s. Release it yourself, in your own words: `mesh send <agent> --type task --body \"Go ahead: …\"`; "+
 			"if it won't go on, `mesh switch <agent> --fresh --why \"…\"`", strings.Join(nobody, "; "))
 	}
 	return nil
+}
+
+// names reports whether a text holds name as a word of its own: `web-fix` is not in `web-fix-2`.
+func names(text, name string) bool {
+	return slices.Contains(strings.FieldsFunc(text, func(r rune) bool {
+		return r != '-' && r != '_' && !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	}), name)
 }
 
 // ── a fresh conversation ──

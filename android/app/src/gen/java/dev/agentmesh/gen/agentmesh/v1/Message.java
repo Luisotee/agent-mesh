@@ -1544,6 +1544,47 @@ public  final class Message extends
 
   }
 
+  public static final int PERSON_REFUSED_FIELD_NUMBER = 28;
+  private boolean personRefused_;
+  /**
+   * <pre>
+   * With person_record: a person's refusal stands at the sender. A lead on another host reads it here, since that
+   * host's record of the person is not in its own daemon.
+   * </pre>
+   *
+   * <code>bool person_refused = 28 [json_name = "personRefused"];</code>
+   * @return The personRefused.
+   */
+  @java.lang.Override
+  public boolean getPersonRefused() {
+    return personRefused_;
+  }
+  /**
+   * <pre>
+   * With person_record: a person's refusal stands at the sender. A lead on another host reads it here, since that
+   * host's record of the person is not in its own daemon.
+   * </pre>
+   *
+   * <code>bool person_refused = 28 [json_name = "personRefused"];</code>
+   * @param value The personRefused to set.
+   */
+  private void setPersonRefused(boolean value) {
+    
+    personRefused_ = value;
+  }
+  /**
+   * <pre>
+   * With person_record: a person's refusal stands at the sender. A lead on another host reads it here, since that
+   * host's record of the person is not in its own daemon.
+   * </pre>
+   *
+   * <code>bool person_refused = 28 [json_name = "personRefused"];</code>
+   */
+  private void clearPersonRefused() {
+
+    personRefused_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.Message parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -3209,6 +3250,49 @@ public  final class Message extends
       return this;
     }
 
+    /**
+     * <pre>
+     * With person_record: a person's refusal stands at the sender. A lead on another host reads it here, since that
+     * host's record of the person is not in its own daemon.
+     * </pre>
+     *
+     * <code>bool person_refused = 28 [json_name = "personRefused"];</code>
+     * @return The personRefused.
+     */
+    @java.lang.Override
+    public boolean getPersonRefused() {
+      return instance.getPersonRefused();
+    }
+    /**
+     * <pre>
+     * With person_record: a person's refusal stands at the sender. A lead on another host reads it here, since that
+     * host's record of the person is not in its own daemon.
+     * </pre>
+     *
+     * <code>bool person_refused = 28 [json_name = "personRefused"];</code>
+     * @param value The personRefused to set.
+     * @return This builder for chaining.
+     */
+    public Builder setPersonRefused(boolean value) {
+      copyOnWrite();
+      instance.setPersonRefused(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * With person_record: a person's refusal stands at the sender. A lead on another host reads it here, since that
+     * host's record of the person is not in its own daemon.
+     * </pre>
+     *
+     * <code>bool person_refused = 28 [json_name = "personRefused"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearPersonRefused() {
+      copyOnWrite();
+      instance.clearPersonRefused();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Message)
   }
   @java.lang.Override
@@ -3253,13 +3337,14 @@ public  final class Message extends
             "only_",
             "default_",
             "meanwhile_",
+            "personRefused_",
           };
           java.lang.String info =
-              "\u0000\u001b\u0000\u0001\u0001\u001b\u001b\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u001c\u0000\u0001\u0001\u001c\u001c\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\u1009\u0000\u0004\u0208\u0005\u0208\u0006\f\u0007\u0208\b\u1009\u0001\t\u1009" +
               "\u0002\n\u1009\u0003\u000b\u1009\u0004\f\u0208\r\u0208\u000e\u0007\u000f\u0208\u0010" +
               "\u0208\u0011\u0208\u0012\u0007\u0013\u0007\u0014\u0208\u0015\u0208\u0016\u0208\u0017" +
-              "\u0007\u0018\u0208\u0019\u0208\u001a\u0208\u001b\u0208";
+              "\u0007\u0018\u0208\u0019\u0208\u001a\u0208\u001b\u0208\u001c\u0007";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

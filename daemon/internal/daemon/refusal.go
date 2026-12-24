@@ -5,7 +5,8 @@ package daemon
 // knows better: every key and prompt of a person passes through it. So a refusal gets one of three verdicts, and the
 // agent and its lead are told it as the daemon's record:
 //
-//   - person: a person acted at the agent around the refusal. It stands.
+//   - person: a person acted at the agent around the refusal. It is stored when it is seen (standingRefusal) and stands
+//     until that person writes to that agent again: no later call, task, restart or new conversation ends it.
 //   - nobody: the call was cancelled by a line the daemon typed, and there is no sign of a person since.
 //   - unknown: anything else, a person who only came by later included. The lead looks and judges.
 //
@@ -13,10 +14,11 @@ package daemon
 // in the output of a command it ran were argued away three times of three, in a hook's reply they released it every time.
 // No other supported CLI writes such a refusal, so theirs is only the record of when a person last acted.
 //
-// Nothing here holds mail or keeps a mark that needs releasing: a person who types or writes is simply a newer sign.
+// Nothing here holds mail.
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -52,6 +54,12 @@ const (
 	// refusalTold (meta, per agent) holds the refusal its agent was told about and how often: at most refusalTellMax times.
 	refusalTold    = "refusal_told:"
 	refusalTellMax = 2
+	// standingRefusal (meta, per agent) is a person's refusal that they haven't lifted, as JSON; personWord when a person
+	// last wrote to the agent (milliseconds), which lifts what was refused before.
+	standingRefusal = "refusal_standing:"
+	personWord      = "person_word:"
+	// promptTypedFor is how long after the daemon typed a prompt a turn that begins is taken for that prompt's.
+	promptTypedFor = 10 * time.Second
 )
 
 type refusalVerdict int
@@ -68,6 +76,14 @@ type refusedOne struct {
 	verdict refusalVerdict
 	id      string
 	at      time.Time
+	what    string // a person's: what they refused, "" when it isn't known
+}
+
+// keptRefusal is a person's refusal as standingRefusal keeps it.
+type keptRefusal struct {
+	ID   string `json:"id,omitempty"`
+	At   int64  `json:"at"` // milliseconds
+	What string `json:"what,omitempty"`
 }
 
 // ── the person's record ──
@@ -124,6 +140,155 @@ func actsOf(r store.Reader, agentID string) []time.Time {
 	return out
 }
 
+// ── a person's refusal, kept ──
+
+// noteWord records that a person wrote to an agent (a prompt, a message): it is an act of theirs, and it lifts what they
+// refused there before.
+func (d *Daemon) noteWord(ctx context.Context, by *v1.Actor, agentID string) {
+	if !isUser(d.store.Read(ctx), by) {
+		return
+	}
+	d.putWord(ctx, agentID, d.now())
+}
+
+func (d *Daemon) putWord(ctx context.Context, agentID string, at time.Time) {
+	if err := d.store.Write(context.WithoutCancel(ctx), nil, "", func(tx *store.Tx) error {
+		return personWordTx(tx, agentID, at)
+	}); err != nil {
+		d.log.Warn("noting a person's word", "agent", agentID, "err", err)
+	}
+}
+
+func personWordTx(tx *store.Tx, agentID string, at time.Time) error {
+	if err := personAtTx(tx, agentID, at); err != nil {
+		return err
+	}
+	if err := tx.PutMeta(personWord+agentID, strconv.FormatInt(at.UnixMilli(), 10)); err != nil {
+		return err
+	}
+	if _, stands := keptRefusalOf(tx.Reader, agentID); !stands {
+		return nil
+	}
+	return tx.PutMeta(standingRefusal+agentID, "")
+}
+
+// lastWord is when a person last wrote to an agent, zero when never.
+func lastWord(r store.Reader, agentID string) time.Time {
+	v, err := r.Meta(personWord + agentID)
+	if err != nil {
+		return time.Time{}
+	}
+	ms, err := strconv.ParseInt(v, 10, 64)
+	if err != nil {
+		return time.Time{}
+	}
+	return time.UnixMilli(ms)
+}
+
+// keptRefusalOf is the refusal of a person that stands at an agent.
+func keptRefusalOf(r store.Reader, agentID string) (keptRefusal, bool) {
+	v, err := r.Meta(standingRefusal + agentID)
+	if err != nil || v == "" {
+		return keptRefusal{}, false
+	}
+	var k keptRefusal
+	if json.Unmarshal([]byte(v), &k) != nil {
+		return keptRefusal{}, false
+	}
+	return k, true
+}
+
+// keepRefusalTx stores a person's refusal, unless an earlier one stands already or they have written to the agent since.
+func keepRefusalTx(tx *store.Tx, agentID string, k keptRefusal) error {
+	if _, stands := keptRefusalOf(tx.Reader, agentID); stands || lastWord(tx.Reader, agentID).UnixMilli() > k.At {
+		return nil
+	}
+	v, err := json.Marshal(k)
+	if err != nil {
+		return err
+	}
+	return tx.PutMeta(standingRefusal+agentID, string(v))
+}
+
+func (d *Daemon) keepRefusal(ctx context.Context, agentID string, k keptRefusal) {
+	if err := d.store.Write(context.WithoutCancel(ctx), nil, "", func(tx *store.Tx) error {
+		return keepRefusalTx(tx, agentID, k)
+	}); err != nil {
+		d.log.Warn("keeping a person's refusal", "agent", agentID, "err", err)
+	}
+}
+
+// noteRefused keeps a refusal a person gave from a device: a denied permission, a stopped turn. It is known for every CLI.
+func (d *Daemon) noteRefused(ctx context.Context, by *v1.Actor, agentID, what string) {
+	if isUser(d.store.Read(ctx), by) {
+		d.keepRefusal(ctx, agentID, keptRefusal{At: d.now().UnixMilli(), What: what})
+	}
+}
+
+// noteTyped takes a turn that begins for a person's word when they typed its prompt in the terminal: a key of theirs just
+// before it, and no prompt of the daemon's own typing it could be (an agent's `mesh prompt`).
+func (d *Daemon) noteTyped(ctx context.Context, a *v1.Agent, fired time.Time) {
+	if at, ok := d.typedPrompt.Load(a.Id); ok && fired.Sub(at.(time.Time)) < promptTypedFor {
+		return
+	}
+	d.personSeen(ctx, a, d.now())
+	if actedIn(actsOf(d.store.Read(ctx), a.Id), fired.Add(-personSame), fired.Add(personSame)) {
+		d.putWord(ctx, a.Id, fired)
+	}
+}
+
+// refusalPassedOn is what whoever takes over an agent's work reads of a person's refusal that stands there.
+func refusalPassedOn(name string, k keptRefusal) string {
+	what := ""
+	if k.What != "" {
+		what = " (" + k.What + ")"
+	}
+	return fmt.Sprintf("agent-mesh's record, from the daemon: a person refused something at %s at %s%s, and has not taken it back. "+
+		"It stands for this work too: don't do it, and don't work around it. Go on with the rest, and name it in your report.",
+		name, time.UnixMilli(k.At).Local().Format("2006-01-02 15:04:05"), what)
+}
+
+// refusalsLeft is refusalPassedOn for a new worker of a run and repo: what stands at its retired workers there.
+func (d *Daemon) refusalsLeft(r store.Reader, runID, repo string) string {
+	agents, err := r.ListAgents(runID)
+	if err != nil {
+		return ""
+	}
+	var out []string
+	for _, a := range agents {
+		if a.Role != v1.AgentRole_AGENT_ROLE_WORKER || a.Repo != repo || !stopped(a) || a.ExecutorId != "" {
+			continue
+		}
+		if k, stands := keptRefusalOf(r, a.Id); stands {
+			out = append(out, refusalPassedOn(a.Name, k))
+		}
+	}
+	return strings.Join(out, "\n\n")
+}
+
+// tellRefusalStands tells an agent's lead that a person's refusal outlives the agent. to is who has the work now, if known.
+func (d *Daemon) tellRefusalStands(ctx context.Context, a *v1.Agent, k keptRefusal, to string) {
+	parent, err := d.store.Read(ctx).GetAgent(a.ParentId)
+	if err != nil || stopped(parent) {
+		return
+	}
+	text := alertHead("refusal", a.Id) + " " + refusalPassedOn(a.Name, k)
+	if to != "" {
+		text += " " + to + " has its work now and was told the same."
+	} else {
+		text += " A new worker you start in that repo is told the same."
+	}
+	var ring *v1.Message
+	if err := d.store.Write(context.WithoutCancel(ctx), meshActor, "", func(tx *store.Tx) error {
+		ring, err = tellTx(tx, inRun(parent, a.RunId), text)
+		return err
+	}); err != nil {
+		d.log.Warn("telling a lead of a standing refusal", "agent", a.Name, "err", err)
+		return
+	}
+	d.ringMsg(ring)
+}
+
 // actedIn reports whether a person acted from from to to.
 func actedIn(acts []time.Time, from, to time.Time) bool {
 	return slices.ContainsFunc(acts, func(t time.Time) bool { return !t.Before(from) && !t.After(to) })
@@ -154,52 +319,54 @@ func (d *Daemon) personSeen(ctx context.Context, a *v1.Agent, since time.Time) (
 
 // ── the verdict ──
 
-// lastRefusal finds the newest refused call of the agent's conversation and says who refused it. A person's stands until
-// they speak to the agent again: a later task of its lead doesn't end it, or an agent could end it by sending one. Any
-// other is over with the agent's next task.
+// lastRefusal says what stands refused at an agent: a person's refusal that was kept, else the newest one its conversation
+// shows that they have not lifted by writing since (kept from then on), else its newest refused call that nobody or
+// someone unknown refused, which is over with the agent's next task.
 func (d *Daemon) lastRefusal(ctx context.Context, a *v1.Agent) refusedOne {
-	if a == nil || a.Kind != claude.Kind || a.SessionId == "" || a.RemoteId != "" || isAdopted(a) {
+	if a == nil || a.RemoteId != "" {
+		return refusedOne{}
+	}
+	if k, stands := keptRefusalOf(d.store.Read(ctx), a.Id); stands {
+		return refusedOne{verdict: refusalPerson, id: k.ID, at: time.UnixMilli(k.At), what: k.What}
+	}
+	if a.Kind != claude.Kind || a.SessionId == "" || isAdopted(a) {
 		return refusedOne{}
 	}
 	d.personSeen(ctx, a, d.now()) // records the newest key
-	e, next, spoke, ok := d.refusedCall(ctx, a, actsOf(d.store.Read(ctx), a.Id))
-	if !ok {
+	calls := d.refusedCalls(ctx, a, actsOf(d.store.Read(ctx), a.Id))
+	if len(calls) == 0 {
 		return refusedOne{}
 	}
-	out := refusedOne{verdict: refusalUnknown, id: e.Id, at: e.Time.AsTime()}
-	last, known := d.personSeen(ctx, a, out.at) // again: a key may have come while the conversation was read
-	acts := actsOf(d.store.Read(ctx), a.Id)
-	until := out.at.Add(personAfter)
-	if e.Denied == claude.DeniedCancelled {
-		until = out.at.Add(personSame) // a line cut it: who came after it did not
+	newest := calls[0]
+	last, known := d.personSeen(ctx, a, newest.at) // again: a key may have come while the conversation was read
+	r := d.store.Read(ctx)
+	acts, word := actsOf(r, a.Id), lastWord(r, a.Id)
+	for _, c := range calls {
+		until := c.at.Add(personAfter)
+		over := word.After(c.at)
+		if c.denied == claude.DeniedCancelled {
+			until = c.at.Add(personSame)             // a line cut it: who came after it did not
+			over = word.After(c.at.Add(-personSame)) // their own prompt cut it: it says what they want, and refused nothing
+		}
+		if over {
+			break // and so is everything before it
+		}
+		if actedIn(acts, c.at.Add(-personBefore), until) {
+			d.keepRefusal(ctx, a.Id, keptRefusal{ID: c.id, At: c.at.UnixMilli()})
+			return refusedOne{verdict: refusalPerson, id: c.id, at: c.at}
+		}
 	}
-	near := actedIn(acts, out.at.Add(-personBefore), until)
-	if spoke.After(out.at.Add(personSame)) || d.personWrote(ctx, a, out.at) {
-		return refusedOne{} // a person has written to it since
-	}
-	if e.Denied == claude.DeniedCancelled && next != nil && !meshTyped(next) && next.Time != nil &&
-		actedIn(acts, next.Time.AsTime().Add(-personSame), next.Time.AsTime().Add(personSame)) {
-		return refusedOne{} // their own prompt cut the call: it says what they want, and refused nothing
-	}
-	if m := lastTask(d.store.Read(ctx), a); m != nil && m.CreatedAt.AsTime().After(out.at) && !near {
+	if word.After(newest.at.Add(-personSame)) {
 		return refusedOne{}
 	}
-	switch {
-	case near:
-		out.verdict = refusalPerson
-	case known && last.Before(out.at) && e.Denied == claude.DeniedCancelled && next != nil && meshTyped(next) && !d.personsMail(ctx, a, out.at):
+	if m := lastTask(r, a); m != nil && m.CreatedAt.AsTime().After(newest.at) {
+		return refusedOne{}
+	}
+	out := refusedOne{verdict: refusalUnknown, id: newest.id, at: newest.at}
+	if known && last.Before(out.at) && newest.denied == claude.DeniedCancelled && newest.next != nil && meshTyped(newest.next) && !d.personsMail(ctx, a, out.at) {
 		out.verdict = refusalNobody
 	}
 	return out
-}
-
-// personWrote reports whether a person sent the agent a message after that time.
-func (d *Daemon) personWrote(ctx context.Context, a *v1.Agent, at time.Time) bool {
-	r := d.store.Read(ctx)
-	msgs, err := r.RunMessages(a.RunId, "", -1)
-	return err == nil && slices.ContainsFunc(msgs, func(m *v1.Message) bool {
-		return m.ToId == a.Id && m.CreatedAt.AsTime().After(at) && isUser(r, m.From)
-	})
 }
 
 // personsMail reports whether a message from a person waited for the agent at that time: the daemon's line that cut the
@@ -222,41 +389,49 @@ func meshTyped(e *v1.TranscriptEntry) bool {
 		strings.HasPrefix(e.Text, "[mesh ") || strings.HasPrefix(e.Text, "📬 [mesh]")
 }
 
-// refusedCall reads the conversation back from its end to the newest refused call that reads as the user's (not a
-// permission rule's or a classifier's, unless a person acted right then: a denial they gave in an app is written as a
-// rule's). acts is when a person acted. next is the prompt that followed it, spoke when a person last wrote a prompt
-// (a prompt as they acted: an agent's `mesh prompt` is none).
-func (d *Daemon) refusedCall(ctx context.Context, a *v1.Agent, acts []time.Time) (call, next *v1.TranscriptEntry, spoke time.Time, ok bool) {
+// refusedCall is a refused call of a conversation, with the prompt that followed it.
+type refusedCall struct {
+	id, denied string
+	at         time.Time
+	next       *v1.TranscriptEntry
+}
+
+// refusedCalls reads the conversation back from its end for the refused calls that read as the user's (not a permission
+// rule's or a classifier's, unless a person acted right then: a denial they gave in an app is written as a rule's), newest
+// first, up to the last prompt a person wrote (one as they acted: an agent's `mesh prompt` is none).
+func (d *Daemon) refusedCalls(ctx context.Context, a *v1.Agent, acts []time.Time) []refusedCall {
 	ad, err := d.rt.adapters.Get(a.Kind)
 	if err != nil {
-		return nil, nil, spoke, false
+		return nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, refusalRead)
 	defer cancel()
+	var out []refusedCall
+	var next *v1.TranscriptEntry
 	off := int64(-1)
 	for range refusalPages {
 		res, err := ad.ReadTranscript(ctx, connect.NewRequest(&adapterv1.ReadTranscriptRequest{
 			SessionId: a.SessionId, Cwd: d.agentCwd(a), Env: d.agentEnv(a, ""), Offset: off, Backward: true, MaxBytes: refusalPage}))
 		if err != nil {
-			return nil, nil, spoke, false
+			return out
 		}
 		es := res.Msg.Entries
 		for i := len(es) - 1; i >= 0; i-- {
 			e := es[i]
+			if e.Time == nil {
+				continue
+			}
+			at := e.Time.AsTime()
 			switch e.Kind {
 			case v1.TranscriptKind_TRANSCRIPT_KIND_USER, v1.TranscriptKind_TRANSCRIPT_KIND_MESH:
 				next = e
-				if at := e.Time.AsTime(); spoke.IsZero() && e.Time != nil && !meshTyped(e) && actedIn(acts, at.Add(-personSame), at.Add(personSame)) {
-					spoke = at
+				if !meshTyped(e) && actedIn(acts, at.Add(-personSame), at.Add(personSame)) {
+					return out // what they refused before it, they have written since
 				}
 			case v1.TranscriptKind_TRANSCRIPT_KIND_TOOL_RESULT:
-				if e.Time == nil || e.Denied == "" {
-					continue
-				}
-				at := e.Time.AsTime()
 				if e.Denied == claude.DeniedCancelled || e.Denied == "user-rejected" ||
-					actedIn(acts, at.Add(-personBefore), at.Add(personSame)) {
-					return e, next, spoke, true
+					e.Denied != "" && actedIn(acts, at.Add(-personBefore), at.Add(personSame)) {
+					out = append(out, refusedCall{id: e.Id, denied: e.Denied, at: at, next: next})
 				}
 			}
 		}
@@ -265,7 +440,7 @@ func (d *Daemon) refusedCall(ctx context.Context, a *v1.Agent, acts []time.Time)
 		}
 		off = res.Msg.StartOffset
 	}
-	return nil, nil, spoke, false
+	return out
 }
 
 // ── what is said ──
@@ -279,7 +454,11 @@ func (d *Daemon) refusalRecord(ctx context.Context, a *v1.Agent, always bool) (s
 	case refusalNobody:
 		return fmt.Sprintf("no person refused %s's call at %s: a line agent-mesh typed cancelled it. Nothing here waits for the user.", a.Name, when), ref
 	case refusalPerson:
-		return fmt.Sprintf("a person acted at %s when its call was refused (%s): that refusal stands until they say otherwise there.", a.Name, when), ref
+		what := ""
+		if ref.what != "" {
+			what = ", " + ref.what
+		}
+		return fmt.Sprintf("a person refused something at %s (%s%s): that stands until they write to it themselves.", a.Name, when, what), ref
 	case refusalUnknown:
 		return fmt.Sprintf("a call of %s was refused at %s and it can't be told by whom (%s): read what was said there since, and decide.", a.Name, when, d.lastSign(ctx, a)), ref
 	}

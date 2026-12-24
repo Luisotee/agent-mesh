@@ -773,7 +773,7 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 			}
 		}
 	}
-	record, err := d.toParentRecord(ctx, actor, req.Msg)
+	record, refused, err := d.toParentRecord(ctx, actor, req.Msg)
 	if err != nil {
 		return nil, err
 	}
@@ -1195,10 +1195,10 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 			}
 		}
 		if self, serr := t.GetAgent(actor.Id); record != "" && serr == nil && to.Id == self.ParentId {
-			msg.PersonRecord, out.PersonRecord = record, record
+			msg.PersonRecord, msg.PersonRefused, out.PersonRecord = record, refused, record
 		}
 		if !IsAgent(actor.Class) && isUser(t.Reader, actor) {
-			if err := personAtTx(t, to.Id, t.Now()); err != nil {
+			if err := personWordTx(t, to.Id, t.Now()); err != nil {
 				return err
 			}
 		}

@@ -9,6 +9,7 @@ import (
 	"os/user"
 	"path/filepath"
 	goruntime "runtime"
+	"slices"
 	"sort"
 	"strings"
 
@@ -21,7 +22,8 @@ import (
 // OpenCode config, the WSL one and, under WSL, the Windows one, so `local/<id>` means the same model there as in the
 // mesh. Only those keys change: the file is edited as HuJSON (its comments and the rest kept), a copy of it is left
 // as `<file>.bak-agent-mesh` before the first edit, and a key is removed only when its `name` carries the daemon's
-// mark (an engine removed or turned off). OpenCode 2 reads the V1 `provider` shape unchanged.
+// mark (an engine removed or turned off) and this daemon wrote it: under WSL the Windows user's file is written by the
+// daemon here and by one installed on Windows, and each took out the other's. OpenCode 2 reads the V1 `provider` shape unchanged.
 
 // userOpenCodeMark ends the name of every provider the daemon writes, so it never removes one of the user's.
 const userOpenCodeMark = " (agent-mesh)"
@@ -56,7 +58,11 @@ func (d *Daemon) syncUserOpenCode(ctx context.Context, r store.Reader) {
 		}
 	}
 	for _, path := range paths {
-		kept, err := patchUserOpenCode(path, want)
+		wrote := userOpenCodeWrote(r, path)
+		kept, err := patchUserOpenCode(path, want, wrote)
+		if err == nil {
+			err = d.keepUserOpenCodeWrote(ctx, path, wrote, want, kept)
+		}
 		if err != nil {
 			ok = false
 			d.log.Warn("writing the local models into the user's OpenCode config", "file", path, "err", err)
@@ -70,6 +76,34 @@ func (d *Daemon) syncUserOpenCode(ctx context.Context, r store.Reader) {
 		lr.userConfigSig = string(sig)
 		lr.mu.Unlock()
 	}
+}
+
+// userOpenCodeKeys (meta, per file) is the provider keys this daemon has in a user's OpenCode config.
+const userOpenCodeKeys = "user_opencode:"
+
+func userOpenCodeWrote(r store.Reader, path string) []string {
+	v, err := r.Meta(userOpenCodeKeys + path)
+	if err != nil {
+		return nil
+	}
+	return strings.Fields(v)
+}
+
+// keepUserOpenCodeWrote stores the keys that are this daemon's now: what it wants there, but for those the user wrote.
+func (d *Daemon) keepUserOpenCodeWrote(ctx context.Context, path string, before []string, want map[string]any, kept []string) error {
+	var now []string
+	for k := range want {
+		if !slices.Contains(kept, k) {
+			now = append(now, k)
+		}
+	}
+	sort.Strings(now)
+	if slices.Equal(now, before) {
+		return nil
+	}
+	return d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+		return tx.PutMeta(userOpenCodeKeys+path, strings.Join(now, " "))
+	})
 }
 
 // ownsUserFiles reports whether this daemon may write files of the user's own (their rules files, their OpenCode
@@ -185,7 +219,7 @@ func openCodeConfigIn(dir string) string {
 // patchUserOpenCode sets want's providers in the config at path and removes the daemon's others, keeping the rest of
 // the file. A provider of the same key the user wrote (its name lacks userOpenCodeMark) is left alone and returned.
 // A file with nothing to change is not written; a missing one is created only when there is a provider.
-func patchUserOpenCode(path string, want map[string]any) (kept []string, err error) {
+func patchUserOpenCode(path string, want map[string]any, wrote []string) (kept []string, err error) {
 	raw, err := os.ReadFile(path) //nolint:gosec // G304: the user's own OpenCode config path
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
@@ -248,7 +282,7 @@ func patchUserOpenCode(path string, want map[string]any) (kept []string, err err
 		if _, keep := want[k]; keep || (k != "local" && !strings.HasPrefix(k, "local-")) {
 			continue
 		}
-		if ours(old) {
+		if ours(old) && slices.Contains(wrote, k) {
 			ops = append(ops, op{Op: "remove", Path: "/provider/" + k})
 		}
 	}

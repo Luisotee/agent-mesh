@@ -239,6 +239,7 @@ type Daemon struct {
 	capFreed      sync.Map      // agent id -> time.Time: a switch stopped it with no successor; its resume takes the place it left (worker_stuck.go)
 	peakSkip      sync.Map      // agent id -> time.Time: peakPass does not look at it again before this (limits.go)
 	refusalDue    sync.Map      // agent id -> true: its next hook reply looks for a refused call nobody refused (refusal.go)
+	typedPrompt   sync.Map      // agent id -> time.Time: when the daemon last typed a prompt there (refusal.go)
 	standQuiet    sync.Map      // wait message id -> true: a person's refusal its lead was told of once (standstill.go)
 	limitTried    sync.Map      // agent id -> when a limited reviewer's replacement was last tried
 	localWaits    sync.Map      // queued ask id -> localWait

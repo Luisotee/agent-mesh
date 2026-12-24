@@ -438,9 +438,18 @@ func (d *Daemon) spawnSuccessor(ctx context.Context, pred *v1.Agent, req *v1.Spa
 	req.Ui = workFrom(ctx).ui
 	ctx, services := d.stillConnected(ctx, d.store.Read(ctx), pred)
 	req.Mcp = append(req.Mcp, services...) // the user's services it was given
+	d.lastRefusal(ctx, pred)               // keeps one nobody has read yet
+	kept, stands := keptRefusalOf(d.store.Read(ctx), pred.Id)
+	if stands {
+		req.Task += "\n\n" + refusalPassedOn(pred.Name, kept)
+	}
 	res, err := d.SpawnAgent(context.WithValue(ctx, successorCtxKey{}, true), connect.NewRequest(req))
 	if err != nil {
 		return nil, err
+	}
+	if stands { // it stands at whoever has the work now, and its lead knows
+		d.keepRefusal(ctx, res.Msg.Agent.Id, kept)
+		d.tellRefusalStands(ctx, pred, kept, res.Msg.Agent.Name)
 	}
 	return res.Msg.Agent, nil
 }

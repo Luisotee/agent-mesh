@@ -542,6 +542,9 @@ message Message {
   string only = 25;
   string default = 26;
   string meanwhile = 27;
+  // With person_record: a person's refusal stands at the sender. A lead on another host reads it here, since that
+  // host's record of the person is not in its own daemon.
+  bool person_refused = 28;
 }
 
 // Cursor is a position in the host's event log. A cursor from another generation (the log was recreated) can't

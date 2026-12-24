@@ -156,7 +156,7 @@ func (d *Daemon) PromptAgent(ctx context.Context, req *connect.Request[v1.Prompt
 		return nil, precondition("%s is %s: its terminal is gone (a message or ResumeAgent brings it back)", a.Name, strings.ToLower(strings.TrimPrefix(a.State.String(), "AGENT_STATE_")))
 	}
 	if isAdopted(a) {
-		d.notePerson(ctx, actor, a.Id)
+		d.noteWord(ctx, actor, a.Id)
 		return d.promptAdopted(ctx, a, text, req.Msg.Meta)
 	}
 	// Typed now only when nothing waits before it and the agent can take it; otherwise it joins the queue.
@@ -204,7 +204,7 @@ func (d *Daemon) PromptAgent(ctx context.Context, req *connect.Request[v1.Prompt
 		}
 	}
 	at := d.now()
-	d.notePerson(ctx, actor, a.Id) // before it is typed: a send-now cuts a call the moment it goes in (refusal.go)
+	d.noteWord(ctx, actor, a.Id) // before it is typed: a send-now cuts a call the moment it goes in (refusal.go)
 	if err := send(ctx, a, text); err != nil {
 		if errors.Is(err, errSteerNotSent) {
 			// The send-now surely did not go in (OpenCode's steer with no plugin ready or a refusal): the prompt
@@ -463,6 +463,7 @@ func agyPathCommand(text string) bool {
 // completion or a mode toggle, not text), is one bracketed paste where the CLI takes one; otherwise newlines and
 // tabs become spaces (a typed newline would submit the first line alone).
 func (d *Daemon) typePrompt(ctx context.Context, a *v1.Agent, text string) error {
+	d.typedPrompt.Store(a.Id, d.now()) // its turn is not one a person typed in the terminal (noteTyped)
 	if !strings.ContainsAny(text, "\n\t") {
 		if a.Kind == agy.Kind && agyPathCommand(text) {
 			if _, err := d.rt.term.API.WriteTerminal(ctx, connect.NewRequest(&termv1.WriteTerminalRequest{Id: a.TerminalId, Data: []byte(text)})); err != nil {

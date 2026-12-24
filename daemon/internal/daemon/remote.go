@@ -896,7 +896,7 @@ func (d *Daemon) importRemoteMessage(ctx context.Context, r store.Reader, h *v1.
 		}
 		local := &v1.Message{Id: ids.New("m", 10), RunId: runID, From: from, ToId: toID, ToName: toName,
 			Type: msg.Type, Body: msg.Body, CreatedAt: msg.CreatedAt, Re: re, RemoteId: msg.Id,
-			WaitOn: msg.WaitOn, WaitOnPr: msg.WaitOnPr, PersonRecord: msg.PersonRecord}
+			WaitOn: msg.WaitOn, WaitOnPr: msg.WaitOnPr, PersonRecord: msg.PersonRecord, PersonRefused: msg.PersonRefused}
 		if local.CreatedAt == nil {
 			local.CreatedAt = tsOf(tx.Now())
 		}

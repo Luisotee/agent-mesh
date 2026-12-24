@@ -1077,8 +1077,10 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 	if a.State == v1.AgentState_AGENT_STATE_WORKING && slices.ContainsFunc(dec.Msg.Events, func(ev *adapterv1.AgentEvent) bool { return ev.GetTurnStarted() != nil }) {
 		d.expectRefusal(a) // a prompt went into a running turn: it may have cut a call
 	}
-	if typed {
-		d.goBG(func() { d.personSeen(context.WithoutCancel(ctx), a, d.now()) }) // the Enter's time, before a later key hides it
+	if slices.ContainsFunc(dec.Msg.Events, func(ev *adapterv1.AgentEvent) bool {
+		return ev.GetTurnStarted() != nil && !ev.GetTurnStarted().ByMesh
+	}) {
+		d.goBG(func() { d.noteTyped(context.WithoutCancel(ctx), a, fired.AsTime()) }) // now: a later key would hide the Enter's time
 	}
 	_, err = d.write(ctx, req.Meta, agentmeshv1connect.MeshServiceReportHookProcedure, out, func(tx *store.Tx) error {
 		a, err := tx.GetAgent(actor.Id)
@@ -2141,6 +2143,11 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 			task := withOpenCodeBodyNote(kind, m.Task)
 			if workTold != "" {
 				task += "\n\n" + workTold
+			}
+			if role == v1.AgentRole_AGENT_ROLE_WORKER && IsAgent(actor.GetClass()) && ctx.Value(successorCtxKey{}) == nil {
+				if left := d.refusalsLeft(tx.Reader, runID, top); left != "" {
+					task += "\n\n" + left
+				}
 			}
 			msg := &v1.Message{Id: ids.New("m", 10), RunId: runID, From: tx.Actor, ToId: agent.Id, ToName: name,
 				Type: v1.MessageType_MESSAGE_TYPE_TASK, Body: task, CreatedAt: timestamppb.New(tx.Now())}

@@ -431,4 +431,15 @@ public interface MessageOrBuilder extends
    */
   com.google.protobuf.ByteString
       getMeanwhileBytes();
+
+  /**
+   * <pre>
+   * With person_record: a person's refusal stands at the sender. A lead on another host reads it here, since that
+   * host's record of the person is not in its own daemon.
+   * </pre>
+   *
+   * <code>bool person_refused = 28 [json_name = "personRefused"];</code>
+   * @return The personRefused.
+   */
+  boolean getPersonRefused();
 }
