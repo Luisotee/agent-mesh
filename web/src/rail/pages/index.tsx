@@ -9,6 +9,7 @@ import { KnowledgePage } from './knowledge'
 import { PluginsPage } from './plugins'
 import { ProjectSettingsPage } from './project'
 import { PullRequestsPage } from './pulls'
+import { RecordingPage } from './recording'
 import { SecretsPage } from './secrets'
 import { ServicesPage } from './services'
 import { SettingsPage } from './settings'
@@ -31,6 +32,7 @@ export function PageAt({ page, sub }: { page: string; sub?: string }): ReactNode
       case 'shell': return <ShellPage sub={sub} />
       case 'history': return <EarlierPage sub={sub} />
       case 'details': return <DetailsPage sub={sub} />
+      case 'recording': return <RecordingPage />
       case 'about': return <AboutPage />
       default: return null
     }
