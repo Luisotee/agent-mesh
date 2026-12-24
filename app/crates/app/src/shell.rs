@@ -526,7 +526,7 @@ impl Render for Shell {
         self.focus_new_box(window, cx);
         let strip = self.has_strip();
         let room = f32::from(window.viewport_size().width) - rail::WIDTH - sidebar::WIDTH - if strip { right::STRIP } else { 0. };
-        let panel = if strip { self.render_panel(room, window, cx) } else { None };
+        let panel = if strip { self.render_panel(room, cx) } else { None };
         let (panel, over) = match panel {
             Some((panel, false)) => (Some(panel), None),
             Some((panel, true)) => (None, Some(panel)),

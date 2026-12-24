@@ -81,9 +81,7 @@ impl Shell {
             .h(px(26.))
             .on_click(cx.listener(move |this, _, _, cx| {
                 if let Some(side) = &mut this.side {
-                    if !side.open.remove(key) {
-                        side.open.insert(key.to_owned());
-                    }
+                    side.flip(key);
                     side.shown.remove(key);
                     cx.notify();
                 }
@@ -260,9 +258,7 @@ impl Shell {
                     .h(px(30.))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(side) = &mut this.side {
-                            if !side.open.remove(&toggled) {
-                                side.open.insert(toggled.clone());
-                            }
+                            side.flip(&toggled);
                             cx.notify();
                         }
                     }))

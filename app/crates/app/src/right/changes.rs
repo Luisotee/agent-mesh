@@ -79,7 +79,10 @@ impl Shell {
                 let asked: Vec<_> = ids.into_iter().map(|id| (id.clone(), api.get_agent_changes(GetAgentChangesRequest { agent: id, with_ignored: false }))).collect();
                 let mut failed = String::new();
                 for (id, call) in asked {
-                    let answer = call.await.map_err(|e| failed = kit::reason(&e.message));
+                    let answer = call.await;
+                    if let Err(e) = &answer {
+                        failed = kit::reason(&e.message);
+                    }
                     let kept = this.update(cx, |this, cx| {
                         if let (Some(side), Ok(answer)) = (&mut this.side, answer) {
                             side.changes.insert(id, answer);
@@ -147,7 +150,7 @@ impl Shell {
         }
         let read = self.read_changes(cx);
         if let Some(side) = &mut self.side {
-            side.restart(read);
+            side.reading = read;
         }
         cx.notify();
     }
@@ -164,7 +167,7 @@ impl Shell {
         });
     }
 
-    pub(super) fn render_diffs(&mut self, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_diffs(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let tone = self.tone();
         let Some(Picked { agents, agent, file }) = self.changes_picked() else {

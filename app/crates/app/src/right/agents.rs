@@ -36,7 +36,8 @@ fn said(e: &TranscriptEntry) -> Option<String> {
     match e.kind() {
         TranscriptKind::ToolCall => {
             let what = first(&e.tool_input).unwrap_or_default();
-            let deed = match Deed::of(&e.tool) {
+            let kind = Deed::of(&e.tool);
+            let deed = match kind {
                 Deed::Run => "Ran",
                 Deed::Read => "Read",
                 Deed::Edit => "Edited",
@@ -47,7 +48,7 @@ fn said(e: &TranscriptEntry) -> Option<String> {
             };
             // An input the host could not put in words is the tool's raw data: the tool's name says enough. A path is
             // known by its end.
-            let what = match Deed::of(&e.tool) {
+            let what = match kind {
                 _ if what.starts_with(['{', '[']) => String::new(),
                 Deed::Read | Deed::Edit => what.rsplit(['/', '\\']).next().unwrap_or_default().to_owned(),
                 _ => what,

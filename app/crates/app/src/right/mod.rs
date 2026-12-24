@@ -98,8 +98,11 @@ impl Side {
         self.of.2
     }
 
-    fn restart(&mut self, reading: Task<()>) {
-        self.reading = reading;
+    /// Opens a fold, or closes it.
+    fn flip(&mut self, key: &str) {
+        if !self.open.remove(key) {
+            self.open.insert(key.to_owned());
+        }
     }
 }
 
@@ -230,14 +233,14 @@ impl Shell {
     }
 
     /// The open panel and whether it lies over the chat, in a window with `room` for both.
-    pub(crate) fn render_panel(&mut self, room: f32, window: &mut Window, cx: &mut Context<Self>) -> Option<(AnyElement, bool)> {
+    pub(crate) fn render_panel(&mut self, room: f32, cx: &mut Context<Self>) -> Option<(AnyElement, bool)> {
         let panel = self.side.as_ref()?.of.2;
         let width = panel.width();
         let over = room - width < CHAT;
         let body = match panel {
             Panel::Overview => self.render_overview(cx),
             Panel::Agents => self.render_cards(cx),
-            Panel::Changes => self.render_diffs(window, cx),
+            Panel::Changes => self.render_diffs(cx),
             Panel::Terminal => self.render_side_terminal(cx),
         };
         let el = v_flex()
