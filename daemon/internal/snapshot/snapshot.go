@@ -82,8 +82,8 @@ func At(dir string) *Store { return &Store{dir: dir} }
 
 func (s *Store) index(agent string) string { return filepath.Join(s.dir, "index-"+agent) }
 
-// Primed reports whether an agent has taken a snapshot here: its next one reads only what changed.
-func (s *Store) Primed(agent string) bool {
+// primed reports whether an agent has taken a snapshot here: its next one reads only what changed.
+func (s *Store) primed(agent string) bool {
 	_, err := os.Stat(s.index(agent))
 	return err == nil
 }
@@ -206,7 +206,7 @@ func (s *Store) Take(ctx context.Context, agent string, src Source, kind Kind, a
 	}
 
 	// What their index tracks is recorded although a pattern may ignore it.
-	first := !s.Primed(agent)
+	first := !s.primed(agent)
 	var tracked []byte
 	if first {
 		tracked, err = theirs(ctx, src, "ls-files", "-z", "--cached")

@@ -638,58 +638,27 @@ var errRecordGone = errors.New("the record of them was removed")
 
 // planUndo is planFiles for putting a rewind back: the files it changed, to what they were just before it.
 func (d *Daemon) planUndo(ctx context.Context, a *v1.Agent, rw store.Rewind, include []string) (*fileRewind, error) {
-	ctx, cancel := context.WithTimeout(ctx, snapshotLong)
-	defer cancel()
-	r := d.store.Read(ctx)
-	rec, err := d.recordedFiles(ctx, r, a)
-	if err != nil {
-		return nil, err
-	}
-	if err := d.filesBusy(ctx, r, a, rec); err != nil {
-		return nil, err
-	}
-	unlock, err := d.lockFiles(ctx, a.Id)
-	if err != nil {
-		return nil, err
-	}
-	plan := &fileRewind{rec: rec, unlock: unlock}
-	err = func() error {
-		snaps, err := rec.store.List(ctx, a.Id)
-		if err != nil {
-			return err
-		}
+	return d.holdFiles(ctx, a, func(ctx context.Context, f *fileRewind, snaps []snapshot.Snapshot) error {
 		saved := slices.IndexFunc(snaps, func(s snapshot.Snapshot) bool { return s.ID == rw.Saved })
 		done := slices.IndexFunc(snaps, func(s snapshot.Snapshot) bool { return s.ID == rw.Restored })
 		if saved < 0 || done < 0 {
 			return errRecordGone
 		}
-		plan.target = snaps[saved]
-		changes, err := rec.store.Diff(ctx, rw.Saved, rw.Restored)
+		f.target = snaps[saved]
+		changes, err := f.rec.store.Diff(ctx, rw.Saved, rw.Restored)
 		if err != nil {
 			return err
 		}
-		if plan.now, err = rec.store.Take(ctx, a.Id, rec.src, snapshot.Saved, d.now()); err != nil {
+		if f.now, err = f.rec.store.Take(ctx, a.Id, f.rec.src, snapshot.Saved, d.now()); err != nil {
 			return err
 		}
-		others, err := rec.store.Touched(ctx, betweenTurns(append(snaps[done:], plan.now), false))
+		others, err := f.rec.store.Touched(ctx, betweenTurns(append(snaps[done:], f.now), false))
 		if err != nil {
 			return err
 		}
-		for _, c := range changes {
-			f := &v1.RewindFile{Path: c.Path}
-			if others[c.Path] && !slices.Contains(include, c.Path) {
-				plan.kept = append(plan.kept, f)
-			} else {
-				plan.files = append(plan.files, f)
-			}
-		}
+		f.split(changes, others, include)
 		return nil
-	}()
-	if err != nil {
-		unlock()
-		return nil, err
-	}
-	return plan, nil
+	})
 }
 
 // undoOpenCode types `/undo` once per user message to take the conversation back. Each one reverts the latest user

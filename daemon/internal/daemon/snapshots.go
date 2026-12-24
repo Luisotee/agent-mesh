@@ -240,10 +240,9 @@ func (d *Daemon) filesBusy(ctx context.Context, r store.Reader, a *v1.Agent, rec
 	return nil
 }
 
-// planFiles works out what taking an agent's files back to before the prompt sent at `at` would change, from a snapshot
-// of the worktree taken now. include names files to take back although they changed between turns too. The error says why
-// files can't go back, in words for the user.
-func (d *Daemon) planFiles(ctx context.Context, a *v1.Agent, at time.Time, include []string) (*fileRewind, error) {
+// holdFiles holds an agent's snapshots to write its files, and has plan work out what would change from those it has.
+// The error says why files can't go back, in words for the user.
+func (d *Daemon) holdFiles(ctx context.Context, a *v1.Agent, plan func(context.Context, *fileRewind, []snapshot.Snapshot) error) (*fileRewind, error) {
 	ctx, cancel := context.WithTimeout(ctx, snapshotLong)
 	defer cancel()
 	r := d.store.Read(ctx)
@@ -258,44 +257,55 @@ func (d *Daemon) planFiles(ctx context.Context, a *v1.Agent, at time.Time, inclu
 	if err != nil {
 		return nil, err
 	}
-	plan := &fileRewind{rec: rec, unlock: unlock}
-	err = func() error {
-		snaps, err := rec.store.List(ctx, a.Id)
-		if err != nil {
-			return err
-		}
-		i, approximate, ok := targetSnapshot(snaps, at)
-		if !ok {
-			return errors.New("its files were not recorded that far back")
-		}
-		plan.target, plan.approximate = snaps[i], approximate
-		if plan.now, err = rec.store.Take(ctx, a.Id, rec.src, snapshot.Saved, d.now()); err != nil {
-			return err
-		}
-		others, err := rec.store.Touched(ctx, betweenTurns(append(snaps[i:], plan.now), !stopped(a) && !atPrompt(a.State)))
-		if err != nil {
-			return err
-		}
-		changes, err := rec.store.Diff(ctx, plan.target.ID, plan.now.ID)
-		if err != nil {
-			return err
-		}
-		for _, c := range changes {
-			f := &v1.RewindFile{Path: c.Path, Added: int32(c.Added), Removed: int32(c.Removed), //nolint:gosec // G115: line counts of files of at most 10 MB
-				Binary: c.Binary, Created: c.Status == 'A', Deleted: c.Status == 'D'}
-			if others[c.Path] && !slices.Contains(include, c.Path) {
-				plan.kept = append(plan.kept, f)
-			} else {
-				plan.files = append(plan.files, f)
-			}
-		}
-		return nil
-	}()
+	f := &fileRewind{rec: rec, unlock: unlock}
+	snaps, err := rec.store.List(ctx, a.Id)
+	if err == nil {
+		err = plan(ctx, f, snaps)
+	}
 	if err != nil {
 		unlock()
 		return nil, err
 	}
-	return plan, nil
+	return f, nil
+}
+
+// planFiles works out what taking an agent's files back to before the prompt sent at `at` would change, from a snapshot
+// of the worktree taken now. include names files to take back although they changed between turns too.
+func (d *Daemon) planFiles(ctx context.Context, a *v1.Agent, at time.Time, include []string) (*fileRewind, error) {
+	return d.holdFiles(ctx, a, func(ctx context.Context, f *fileRewind, snaps []snapshot.Snapshot) error {
+		i, approximate, ok := targetSnapshot(snaps, at)
+		if !ok {
+			return errors.New("its files were not recorded that far back")
+		}
+		f.target, f.approximate = snaps[i], approximate
+		var err error
+		if f.now, err = f.rec.store.Take(ctx, a.Id, f.rec.src, snapshot.Saved, d.now()); err != nil {
+			return err
+		}
+		others, err := f.rec.store.Touched(ctx, betweenTurns(append(snaps[i:], f.now), !stopped(a) && !atPrompt(a.State)))
+		if err != nil {
+			return err
+		}
+		changes, err := f.rec.store.Diff(ctx, f.target.ID, f.now.ID)
+		if err != nil {
+			return err
+		}
+		f.split(changes, others, include)
+		return nil
+	})
+}
+
+// split sorts changed files into those that go back and those kept for having changed between turns.
+func (f *fileRewind) split(changes []snapshot.Change, others map[string]bool, include []string) {
+	for _, c := range changes {
+		file := &v1.RewindFile{Path: c.Path, Added: int32(c.Added), Removed: int32(c.Removed), //nolint:gosec // G115: line counts of files of at most 10 MB
+			Binary: c.Binary, Created: c.Status == 'A', Deleted: c.Status == 'D'}
+		if others[c.Path] && !slices.Contains(include, c.Path) {
+			f.kept = append(f.kept, file)
+		} else {
+			f.files = append(f.files, file)
+		}
+	}
 }
 
 // commitsSince counts the branch's commits made since head, and those of them a remote has.
