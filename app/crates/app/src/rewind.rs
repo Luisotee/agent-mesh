@@ -173,6 +173,8 @@ impl Shell {
         card.at = prompt.at;
         card.preview = None;
         card.failed = None;
+        // Including what was changed elsewhere is chosen for each point.
+        card.include = false;
         let request = PreviewRewindRequest { agent: card.agent.clone(), entry_id: prompt.entry.clone(), at: prompt.at };
         card._ask = cx.spawn(async move |this, cx| {
             // The arrows pass over messages faster than each is worth asking about.

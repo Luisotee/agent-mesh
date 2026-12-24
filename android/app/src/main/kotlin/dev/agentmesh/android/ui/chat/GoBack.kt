@@ -52,6 +52,7 @@ import dev.agentmesh.android.chat.say
 import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.android.ui.LocalTone
 import dev.agentmesh.android.ui.Lucide
+import dev.agentmesh.android.ui.SkeletonLines
 import dev.agentmesh.android.ui.rail
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentState
@@ -145,7 +146,8 @@ fun GoBackCard(
 ) {
     var include by remember(chosen.id) { mutableStateOf(false) }
     var listed by remember(chosen.id) { mutableStateOf(false) }
-    var busy by remember(chosen.id) { mutableStateOf(false) }
+    // One go-back at a time, whichever message the card moved to meanwhile.
+    var busy by remember { mutableStateOf(false) }
     var failed by remember(chosen.id) { mutableStateOf("") }
     val entry = chosen.entry
     val at = if (entry.hasTime()) entry.time else null
@@ -215,41 +217,41 @@ fun GoBackCard(
     ) {
         // The choice scrolls where it is taller than its share of the screen; the buttons stay.
         Column(Modifier.heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.55f).dp).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                CHOICES.forEachIndexed { i, (w, label) ->
-                    SegmentedButton(
-                        selected = w == what, onClick = { onWhat(w) }, enabled = !busy && preview?.allows(w) == true,
-                        shape = SegmentedButtonDefaults.itemShape(i, CHOICES.size), modifier = Modifier.testTag("go-back-${label.lowercase()}"), icon = {},
-                        colors = SegmentedButtonDefaults.colors(activeContainerColor = MaterialTheme.colorScheme.onSurface, activeContentColor = MaterialTheme.colorScheme.surface),
-                    ) { Text(label, maxLines = 1) }
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    CHOICES.forEachIndexed { i, (w, label) ->
+                        SegmentedButton(
+                            selected = w == what, onClick = { onWhat(w) }, enabled = !busy && preview?.allows(w) == true,
+                            shape = SegmentedButtonDefaults.itemShape(i, CHOICES.size), modifier = Modifier.testTag("go-back-${label.lowercase()}"), icon = {},
+                            colors = SegmentedButtonDefaults.colors(activeContainerColor = MaterialTheme.colorScheme.onSurface, activeContentColor = MaterialTheme.colorScheme.surface),
+                        ) { Text(label, maxLines = 1) }
+                    }
                 }
-            }
-            if (time.isNotEmpty()) Text("Back to before your $time message", style = MaterialTheme.typography.labelMedium, color = muted)
-            if (preview == null) SkeletonLine()
-            if (preview?.error?.isNotEmpty() == true) Amber("What would change can't be shown: ${preview.error}")
-            if (p != null && p.conversationUnavailable.isNotEmpty()) {
-                Text("Conversation: ${p.conversationUnavailable}.", style = body, color = muted)
-                TextButton(onClick = { onClose(); openTerminal() }) {
-                    Icon(Lucide.SquareTerminal, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Open its terminal")
+                if (time.isNotEmpty()) Text("Back to before your $time message", style = MaterialTheme.typography.labelMedium, color = muted)
+                if (preview == null) SkeletonLines("Looking at what would change", Modifier.fillMaxWidth(), lines = 2)
+                if (preview?.error?.isNotEmpty() == true) Amber("What would change can't be shown: ${preview.error}")
+                if (p != null && p.conversationUnavailable.isNotEmpty()) {
+                    Text("Conversation: ${p.conversationUnavailable}.", style = body, color = muted)
+                    TextButton(onClick = { onClose(); openTerminal() }) {
+                        Icon(Lucide.SquareTerminal, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Open its terminal")
+                    }
                 }
+                if (p != null && p.filesUnavailable.isNotEmpty()) Amber("Files stay as they are: ${p.filesUnavailable}.")
+                if (p != null && talks) {
+                    Said(
+                        if (gone <= 1) "Your message and the replies to it go." else "$gone of your messages and the replies go.",
+                        if (gone <= 1 || time.isEmpty()) "It returns to the box." else "The $time one returns to the box.",
+                    )
+                }
+                if (p != null && files && p.filesUnavailable.isEmpty()) {
+                    Files(p, include, { include = it }, listed, { listed = !listed }, role, !busy)
+                }
+                val stays = p?.let { stays(it, files) }.orEmpty()
+                if (stays.isNotEmpty()) Said("Stays:", stays)
+                if (working) Said("This $role is working.", "Going back ends its turn first.")
             }
-            if (p != null && p.filesUnavailable.isNotEmpty()) Amber("Files stay as they are: ${p.filesUnavailable}.")
-            if (p != null && talks) {
-                Said(
-                    if (gone <= 1) "Your message and the replies to it go." else "$gone of your messages and the replies go.",
-                    if (gone <= 1 || time.isEmpty()) "It returns to the box." else "The $time one returns to the box.",
-                )
-            }
-            if (p != null && files && p.filesUnavailable.isEmpty()) {
-                Files(p, include, { include = it }, listed, { listed = !listed }, role, !busy)
-            }
-            val stays = p?.let { stays(it, files) }.orEmpty()
-            if (stays.isNotEmpty()) Said("Stays:", stays)
-            if (working) Said("This $role is working.", "Going back ends its turn first.")
-        }
             if (failed.isNotEmpty()) Amber(failed)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Lucide.History, null, Modifier.size(16.dp), tint = muted)
@@ -267,9 +269,6 @@ fun GoBackCard(
         }
     }
 }
-
-@Composable
-private fun SkeletonLine() = dev.agentmesh.android.ui.SkeletonLines("Looking at what would change", Modifier.fillMaxWidth(), lines = 2)
 
 @Composable
 private fun Said(what: String, rest: String) {

@@ -142,6 +142,8 @@ export function GoBackCard({ host, agent, prompts, chosen, what, onWhat, onMove,
   const at = chosen.entry.time
   useEffect(() => {
     setFailed('')
+    // Including what was changed elsewhere is chosen for each point.
+    setInclude(false)
     let live = true
     // The arrows pass over messages faster than each is worth asking about.
     const wait = setTimeout(() => {

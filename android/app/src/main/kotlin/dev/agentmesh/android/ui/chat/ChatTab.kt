@@ -392,9 +392,9 @@ fun ChatTab(
         try { rewinds = runtime.connectedApi().listRewinds(agentId) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) {}
     }
     val went = rewinds.lastOrNull { !it.undone }
-    // The line stands before what was said after it went back, else under the last of it.
-    val wentAt = went?.let { w -> entries.indexOfFirst { ((it as? Entry.Chat)?.block?.at ?: 0L) > w.time.toMillis() }.takeIf { it >= 0 } ?: entries.lastIndex }
-    val wentBefore = went != null && entries.getOrNull(wentAt ?: -1).let { ((it as? Entry.Chat)?.block?.at ?: 0L) > went.time.toMillis() }
+    // The line stands before the first thing said after it went back, else under the last of it (or alone, where nothing is left).
+    val wentBefore = went?.let { w -> entries.indexOfFirst { ((it as? Entry.Chat)?.block?.at ?: 0L) > w.time.toMillis() } } ?: -1
+    val wentUnder = if (went != null && wentBefore < 0) entries.lastIndex else -1
     fun afterRewind() { rewound++; sync.sync() }
     val wentLine: @Composable () -> Unit = { went?.let { w -> WentBack(runtime, w, screen.clockSkewMs, now, scope, note = { queueNote = it }, onDone = ::afterRewind) } }
     Column(modifier.fillMaxSize().imePadding()) {
@@ -435,7 +435,7 @@ fun ChatTab(
                 // What going back would take is all but gone already.
                 val seen by animateFloatAsState(if (talks && chosenAt >= 0 && i > chosenAt) 0.28f else 1f, if (reduced) snap() else tween(200), label = "goes")
                 Column(motionItem(glide = false).alpha(seen)) {
-                    if (went != null && wentBefore && i == wentAt) wentLine()
+                    if (i == wentBefore) wentLine()
                     if (i == chosenAt) MarkedLine { Text(if (talks) "You\u2019ll be back here" else "Files go back to here", style = MaterialTheme.typography.labelMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = LocalTone.current.color) }
                     // The agent's disc, name and time head what it says and does, up to the user's next word.
                     val head = speaks(e) && (i == 0 || !speaks(entries[i - 1]) || (e as? Entry.Chat)?.block is Block.Assistant && ((entries[i - 1] as? Entry.Chat)?.block !is Block.Assistant))
@@ -448,9 +448,10 @@ fun ChatTab(
                             is Entry.Card -> MessageCard(runtime, e.message, agentId, open = e.message.id in waitingOn, skewMs = screen.clockSkewMs, canAnswer = !readOnly)
                         }
                     }
-                    if (went != null && !wentBefore && i == wentAt) wentLine()
+                    if (i == wentUnder) wentLine()
                 }
             }
+            if (went != null && entries.isEmpty()) item(key = "went") { wentLine() }
             if (prompts.isNotEmpty()) item(key = "prompts", contentType = "prompts") { PromptCards(runtime, prompts, canAct = !readOnly) }
             // What the lead's agents wait for, answered here as well.
             items(asks, key = { "ask:${it.first.kind}:${it.first.key}" }, contentType = { "ask" }) { (w, held) -> Box(motionItem(glide = false)) { RunAsk(runtime, w, held, canAct = !readOnly) { a, tab -> onOpenAgent(a.id, tab) } } }
