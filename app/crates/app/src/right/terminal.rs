@@ -16,6 +16,7 @@ use crate::pages::kit;
 use crate::shell::Shell;
 use crate::terminal_view::TerminalPane;
 use crate::theme::Rail;
+use crate::toast::Toasting as _;
 
 impl Shell {
     /// The lead, then the run's agents.
@@ -68,7 +69,7 @@ impl Shell {
             Err(e) => {
                 self.side_terminal = None;
                 self.toggle_panel(Panel::Terminal, cx);
-                gpui_kit::component::WindowExt::push_notification(window, kit::failed(&format!("The terminal couldn't start: {e}")), cx);
+                window.toast(kit::failed(&format!("The terminal couldn't start: {e}")), cx);
             }
         }
     }

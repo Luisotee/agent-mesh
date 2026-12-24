@@ -2,6 +2,7 @@
 //! is doing.
 
 use crate::parts::Tip as _;
+use crate::toast::Toasting as _;
 use std::sync::Arc;
 
 use agent_mesh_client::lists::{Ask, Stage, WaitingItem};
@@ -12,7 +13,7 @@ use agent_mesh_client::{Call, is_web_link};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::{Disableable as _, Selectable as _, WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Selectable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -59,7 +60,7 @@ impl Shell {
     pub(crate) fn run_call<T: Send + 'static>(&self, call: Call<T>, window: &mut Window, cx: &mut Context<Self>) {
         cx.spawn_in(window, async move |_, cx| {
             if let Err(e) = call.await {
-                let _ = cx.update(|window, cx| window.push_notification(kit::failed(&e.message), cx));
+                let _ = cx.update(|window, cx| window.toast(kit::failed(&e.message), cx));
             }
         })
         .detach();

@@ -3,10 +3,10 @@
 
 use crate::entries::link_items;
 use crate::toast::Toast;
+use crate::toast::Toasting as _;
 use agent_mesh_client::proto::{HoldPullRequestRequest, MessageType, PullRequest, SendMessageRequest};
 use agent_mesh_client::{Host, is_web_link};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::*;
 
@@ -154,5 +154,5 @@ fn comment_form(host: Host, to: String, who: &str, about: String, window: &mut W
         let request = SendMessageRequest { to: to.clone(), r#type: MessageType::Task.into(), body: format!("Comment on {about}:\n\n{body}"), ..Default::default() };
         kit::sent(host.api().send_message(request))
     };
-    kit::open_form(form, window, cx, save, |_, window, cx| window.push_notification(Toast::said("Comment sent"), cx));
+    kit::open_form(form, window, cx, save, |_, window, cx| window.toast(Toast::said("Comment sent"), cx));
 }

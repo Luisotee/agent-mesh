@@ -3,8 +3,9 @@
 
 use crate::parts::Tip as _;
 use crate::toast::Toast;
+use crate::toast::Toasting as _;
 use std::path::PathBuf;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use agent_mesh_client::proto::{
     DiscardRecordingRequest, FinishRecordingRequest, ListProjectsRequest, ListRecordingsRequest, NameRecordingSpeakersRequest, Recording, RecordingState, ReopenRecordingRequest,
@@ -55,7 +56,7 @@ fn stop(client: &Client, window: &mut Window, cx: &mut App) {
             0 => "Recording sent. An agent opens on its transcript shortly.".to_owned(),
             n => format!("Recording sent, but {n} of its parts could not be: the transcript has a gap there. {}", ended.error),
         };
-        window.push_notification(if ended.failed == 0 { Toast::said(words) } else { Toast::failed(words) }, cx);
+        window.toast(if ended.failed == 0 { Toast::said(words) } else { Toast::failed(words) }, cx);
     });
 }
 
@@ -131,8 +132,14 @@ impl Render for Pill {
 
 // ── the levels ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
+/// How often the recorder says how loud it was.
+const HEARD: Duration = Duration::from_millis(100);
+
 struct Meters {
     levels: Levels,
+    /// What the bars showed when the last level came, and when that was.
+    from: Levels,
+    since: Instant,
     machine: bool,
 }
 
@@ -141,8 +148,21 @@ fn share(peak: f32) -> f32 {
     (1. + peak.max(1e-4).log10() * 20. / 54.).clamp(0., 1.)
 }
 
+impl Meters {
+    /// The bars as they are now, on the way to the last level heard.
+    fn now(&self) -> (Levels, bool) {
+        let part = (self.since.elapsed().as_secs_f32() / HEARD.as_secs_f32()).min(1.);
+        let between = |from: f32, to: f32| from + (to - from) * part;
+        (Levels { microphone: between(self.from.microphone, self.levels.microphone), machine: between(self.from.machine, self.levels.machine) }, part < 1.)
+    }
+}
+
 impl Render for Meters {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (levels, moving) = self.now();
+        if moving && !cx.reduce_motion() {
+            crate::parts::next_frame(window);
+        }
         let rail = Rail::of(cx);
         let bar = |icon: IconName, name: &'static str, peak: f32| {
             h_flex()
@@ -154,7 +174,7 @@ impl Render for Meters {
                 .child(div().w(px(120.)).flex_none().child(name))
                 .child(div().flex_1().h(px(8.)).rounded(px(4.)).bg(rail.track).overflow_hidden().child(div().h_full().rounded(px(4.)).w(relative(share(peak))).bg(rail.done)))
         };
-        v_flex().w_full().gap(px(12.)).child(bar(IconName::Mic, "Microphone", self.levels.microphone)).when(self.machine, |el| el.child(bar(IconName::Monitor, "This computer", self.levels.machine)))
+        v_flex().w_full().gap(px(12.)).child(bar(IconName::Mic, "Microphone", levels.microphone)).when(self.machine, |el| el.child(bar(IconName::Monitor, "This computer", levels.machine)))
     }
 }
 
@@ -197,10 +217,10 @@ impl View {
         });
         let meters = cx.new(|cx| {
             watch(ctx.client.recording_levels(), cx, |this: &mut Meters, levels, cx| {
-                this.levels = levels;
+                (this.from, this.levels, this.since) = (this.now().0, levels, Instant::now());
                 cx.notify();
             });
-            Meters { levels: Levels::default(), machine: false }
+            Meters { levels: Levels::default(), from: Levels::default(), since: Instant::now(), machine: false }
         });
         let title = cx.new(|cx| InputState::new(window, cx).placeholder("What it is about (optional)"));
         let clock = cx.new(|cx| Clock::new(&ctx.client, 34., cx));
@@ -229,7 +249,7 @@ impl View {
         kit::act(call, window, cx, |this, warning, window, cx| {
             this.title.update(cx, |t, cx| t.set_value("", window, cx));
             if let Some(warning) = warning {
-                window.push_notification(Toast::said(warning), cx);
+                window.toast(Toast::said(warning), cx);
             }
         });
     }
@@ -263,9 +283,9 @@ impl View {
                 match answer {
                     Ok(()) => {
                         this.title.update(cx, |t, cx| t.set_value("", window, cx));
-                        window.push_notification(Toast::said("File sent. An agent opens on its transcript shortly."), cx);
+                        window.toast(Toast::said("File sent. An agent opens on its transcript shortly."), cx);
                     }
-                    Err(e) => window.push_notification(kit::failed(&e.message), cx),
+                    Err(e) => window.toast(kit::failed(&e.message), cx),
                 }
                 this.load(cx);
                 cx.notify();
@@ -432,7 +452,7 @@ impl View {
         kit::go(call, window, cx, move |answer, window, cx| {
             let labels = answer.recordings.first().map(|r| speakers_of(&r.transcript)).unwrap_or_default();
             if labels.is_empty() {
-                return window.push_notification(Toast::said("The transcript names no speaker."), cx);
+                return window.toast(Toast::said("The transcript names no speaker."), cx);
             }
             let fields = labels.iter().map(|label| Field::line(label.clone(), label.clone(), "").placeholder("Name")).collect();
             let save = move |v: &kit::Values| {

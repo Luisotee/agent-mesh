@@ -2,6 +2,7 @@
 //! starting the Operator over.
 
 use crate::parts::Tip as _;
+use crate::toast::Toasting as _;
 use agent_mesh_client::proto::{Agent, RenameRunRequest, RetireAgentRequest, SetLanguageRequest, StartSetupRequest};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Input, InputState};
@@ -97,7 +98,7 @@ impl Shell {
                 this.operator_starting = false;
                 match answer {
                     Ok(started) => this.adopt_setup(started.run.map(|r| r.id)),
-                    Err(e) => window.push_notification(kit::failed(&e.message), cx),
+                    Err(e) => window.toast(kit::failed(&e.message), cx),
                 }
                 cx.notify();
             });

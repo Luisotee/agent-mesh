@@ -14,6 +14,7 @@ use crate::pages::Screen;
 use crate::shell::{Page, Shell};
 use crate::theme::Rail;
 use crate::toast::Toast;
+use crate::toast::Toasting as _;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Act {
@@ -214,7 +215,7 @@ impl Shell {
                 Err(e) => {
                     this.deleting.remove(&key);
                     let what = if stopped { "Stopped, but not deleted" } else { "Not deleted" };
-                    window.push_notification(Toast::failed(format!("{what}: {}", e.message)), cx);
+                    window.toast(Toast::failed(format!("{what}: {}", e.message)), cx);
                     cx.notify();
                 }
             });

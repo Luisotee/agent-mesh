@@ -3,6 +3,7 @@
 
 use crate::parts::Tip as _;
 use crate::toast::Toast;
+use crate::toast::Toasting as _;
 use std::collections::BTreeMap;
 
 use agent_mesh_client::json::to_value;
@@ -13,7 +14,7 @@ use agent_mesh_client::words::repo_name;
 use agent_mesh_client::{Host, HostState};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use serde_json::{Value, json};
@@ -241,7 +242,7 @@ impl Shell {
                 w.busy = false;
                 match done {
                     Ok(_) => this.say_next(mine, answer, next, cx),
-                    Err(e) => window.push_notification(Toast::failed(kit::said(&e.message)), cx),
+                    Err(e) => window.toast(Toast::failed(kit::said(&e.message)), cx),
                 }
                 cx.notify();
             });

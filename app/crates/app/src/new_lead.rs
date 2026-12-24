@@ -2,11 +2,12 @@
 
 use crate::parts::Tip as _;
 use crate::toast::Toast;
+use crate::toast::Toasting as _;
 use agent_mesh_client::launch::{NewAgent, NewRole};
 use agent_mesh_client::proto::SetModeRequest;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::TextareaState;
-use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 
 use crate::composer::{frame, new_lead_key};
@@ -103,7 +104,7 @@ impl Shell {
                 Ok(started) => {
                     if let Some(unsent) = started.unsent {
                         input.update(cx, |input, cx| input.set_value(unsent, window, cx));
-                        window.push_notification(Toast::said("It started, but refused its first message"), cx);
+                        window.toast(Toast::said("It started, but refused its first message"), cx);
                     }
                     if let Some(args) = &remember {
                         this.remember_args(&host, &repo, &started.agent.kind, args, window, cx);

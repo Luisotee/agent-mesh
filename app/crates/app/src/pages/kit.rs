@@ -2,6 +2,7 @@
 
 use crate::parts::Tip as _;
 use crate::toast::Toast;
+use crate::toast::Toasting as _;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::pin::Pin;
@@ -148,7 +149,7 @@ pub fn act<V: 'static, T: 'static>(call: impl Future<Output = Answer<T>> + 'stat
         let answer = call.await;
         let _ = this.update_in(cx, |view, window, cx| match answer {
             Ok(value) => then(view, value, window, cx),
-            Err(e) => window.push_notification(failed(&e.message), cx),
+            Err(e) => window.toast(failed(&e.message), cx),
         });
     })
     .detach();
@@ -161,7 +162,7 @@ pub fn go<T: 'static>(call: impl Future<Output = Answer<T>> + 'static, window: &
             let answer = call.await;
             let _ = cx.update(|window, cx| match answer {
                 Ok(value) => then(value, window, cx),
-                Err(e) => window.push_notification(failed(&e.message), cx),
+                Err(e) => window.toast(failed(&e.message), cx),
             });
         })
         .detach();

@@ -39,6 +39,7 @@ use crate::sidebar;
 use crate::slash::Slash;
 use crate::terminal_view::TerminalPane;
 use crate::theme::{self, Rail, Tone};
+use crate::toast::Toasts;
 use crate::voice::Dictation;
 use crate::welcome::Welcome;
 
@@ -79,8 +80,6 @@ pub struct HostSlot {
     _watch: Task<()>,
 }
 
-/// The least time between two pictures of a host.
-const REDRAW: Duration = Duration::from_millis(100);
 /// How long the window is behind another before its rings stand still.
 const STILL_AFTER: Duration = Duration::from_secs(20);
 
@@ -165,6 +164,7 @@ pub struct Shell {
     pub(crate) limits_open: bool,
     /// Counts down to the rings standing still while the window is behind another.
     stilling: Option<Task<()>>,
+    toasts: Entity<Toasts>,
     /// The projects removed from this device's rail.
     pub(crate) hidden: Vec<String>,
     /// What the next new agent starts with beyond its first message.
@@ -240,6 +240,7 @@ impl Shell {
             screen: None,
             recording: cx.new(|cx| crate::pages::RecordingPill::new(&client, cx)),
             stilling: None,
+            toasts: cx.new(|cx| Toasts::new(window, cx)),
             held_lists: Arc::default(),
             limits_open: false,
             hidden: client.store().get(projects::HIDDEN).unwrap_or_default(),
@@ -259,6 +260,8 @@ impl Shell {
         cx.observe_window_bounds(window, |this, window, _| this.bounds = Some(window.window_bounds())).detach();
         cx.observe_window_activation(window, |this, window, cx| {
             if window.is_window_active() {
+                // Windows says nothing when its "Animation effects" switch moves: it is read again here.
+                gpui_kit::base::apply_system_reduce_motion(cx);
                 this.stilling = None;
                 parts::set_still(false, cx);
             } else {
@@ -329,8 +332,6 @@ impl Shell {
                     if this.update(cx, |this, cx| this.set_state(&id, next, cx)).is_err() {
                         break;
                     }
-                    // A busy host publishes thirty times a second; the window draws the newest picture ten times at most.
-                    cx.background_executor().timer(REDRAW).await;
                 }
             });
             self.hosts.push(HostSlot { host: host.clone(), state: host.state(), _watch: watch });
@@ -584,5 +585,6 @@ impl Render for Shell {
                     )
                     .when(strip, |el| el.child(self.render_strip(cx))),
             )
+            .child(self.toasts.clone())
     }
 }
