@@ -789,9 +789,10 @@ func (d *Daemon) pickReviewers(r store.Reader, mode, size, tier string, author r
 					patientWaitOn(p.Kind, p.Model) // a bare kind resolved to a model it waits for
 					continue
 				}
-				// Patient pace: a paid pick never takes the slot from a free or local one waited for above it.
+				// Patient pace: a paid pick never takes the slot from a free or local one waited for above it. The walk
+				// goes on past it: a free or local entry further down that starts now takes the slot before the wait.
 				if ok && patientPick != nil && !d.costFreeRoute(r, p.Kind, p.Model) {
-					break
+					continue
 				}
 				// Patient pace is cost-first: a deferred free (or local) pick of the author's own family beats a paid
 				// pick of another family, however strong — the slot takes the deferred free pick below rather than go

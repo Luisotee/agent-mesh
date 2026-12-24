@@ -947,7 +947,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	peak := d.roundPeak(d.store.Read(ctx), m.Reviewers, picks, running, relay != nil, lean)
 	stored, err := d.store.Read(ctx).GetAsk(askIDFor(actor, m.Meta))
 	if peak.ok() && queuedRun(ctx) && err == nil && stored.Status == v1.AskStatus_ASK_STATUS_QUEUED {
-		d.peakUntil.Store(stored.Id, peak.releaseAt)
+		d.peakUntil.Store(stored.Id, d.nextLook(peak, relay != nil))
 		return nil, errPeakWait
 	}
 	if errors.Is(err, store.ErrNotFound) {
@@ -994,7 +994,7 @@ func (d *Daemon) reviewRoundOf(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 				m.Meta = &v1.RequestMeta{MutationId: ids.New("q", 16)}
 				ask.Id = askIDFor(actor, m.Meta)
 			}
-			d.peakUntil.Store(ask.Id, peak.releaseAt)
+			d.peakUntil.Store(ask.Id, d.nextLook(peak, relay != nil))
 		}
 		return d.queueRound(ctx, actor, m, ask, func(r store.Reader) error {
 			return d.workerCeiling(r, actor, m.Meta, pr, top, ask.Size, relay != nil, false)

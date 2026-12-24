@@ -64,6 +64,16 @@ func (d *Daemon) roundPeak(r store.Reader, reviewers string, picks []reviewerPic
 	return out
 }
 
+// nextLook is when a queued round is looked at again: at the end of what it waits for, and after patientRoundPoll at
+// the latest, since another model that fits may be free before then (a peak window's own model is not started early:
+// the round only picks again). A relay's step keeps its own time.
+func (d *Daemon) nextLook(wait peakChoice, relay bool) time.Time {
+	if relay {
+		return wait.releaseAt
+	}
+	return soonerOf(wait.releaseAt, d.now().Add(patientRoundPoll))
+}
+
 // peakWait is when the peak window a queued ask waits for ends, false when it waits for none now.
 func (d *Daemon) peakWait(askID string) (time.Time, bool) {
 	v, ok := d.peakUntil.Load(askID)
