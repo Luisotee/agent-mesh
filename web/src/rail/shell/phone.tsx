@@ -11,7 +11,7 @@ import { href, projectRoute, type Route } from '../router'
 import type { HostLists } from '../use'
 import { leadLine, leadTitle, shortTime } from '../words'
 import { allLeads, everyProject, isNew, useRail } from './rail'
-import { atWork } from './tree'
+import { Finished, atWork } from './tree'
 
 const DAY = 86_400_000
 /** When something last happened in a list: the clock today, then the day. */
@@ -86,11 +86,14 @@ export function LeadsList({ all }: { all: HostLists[] }) {
   ])
   rows.sort((a, b) => Number(b.lead.needs > 0) - Number(a.lead.needs > 0) || Number(b.lead.unread) - Number(a.lead.unread) || b.lead.last - a.lead.last)
   const setup = all.find((h) => h.up && !h.lists.operator?.agent)
+  // The leads that are over, of every project: a project with nothing running has no tab of its own.
+  const earlier = all.flatMap((at) => at.lists.projects.flatMap((project) => project.earlier.map((lead) => ({ at, project, lead })))).sort((a, b) => b.lead.last - a.lead.last)
   return (
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-3 pb-28">
       <ul aria-label="Leads">
         {rows.map((r) => <Row key={r.lead.run.id} {...r} projects={projects} />)}
       </ul>
+      <Finished older={all.reduce((n, at) => n + at.older, 0)} onOpen={() => all.forEach((at) => at.host.readOlderRuns())}>{earlier.map((r) => <Row key={r.lead.run.id} {...r} projects={projects} />)}</Finished>
       {setup && (
         <a href={href({ at: 'page', page: 'operator' })} className="flex items-center gap-4 px-4 py-3">
           <span className="grid size-[50px] place-items-center rounded-full bg-foreground text-background"><Waypoints aria-hidden className="size-6" /></span>

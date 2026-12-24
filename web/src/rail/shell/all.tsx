@@ -1,5 +1,5 @@
 import { Search } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { Project } from '../lists'
 import { projectIcon, toneStyle } from '../look'
@@ -13,6 +13,8 @@ import { everyProject, allLeads } from './rail'
 /** Every project, with a filter: by computer when there are several. */
 export function AllProjects({ all }: { all: HostLists[] }) {
   const [filter, setFilter] = useState('')
+  // A project may show here by its finished runs alone.
+  useEffect(() => all.forEach((at) => at.host.readOlderRuns()), [all.length])
   const projects = everyProject(all)
   const words = filter.toLowerCase().split(/\s+/).filter(Boolean)
   const fits = (p: Project) => words.every((w) => `${p.name} ${p.repo} ${p.parts.map((x) => x.name).join(' ')}`.toLowerCase().includes(w))
