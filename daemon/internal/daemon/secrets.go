@@ -782,7 +782,7 @@ func secretChangeTexts(agent, what, name string) (title, body string) {
 		return say.Say("{agent} deleted a secret you may want to check", agent),
 			say.Say("deleted the secret {secret} at your agent's request on this host; the Knowledge panel shows its policy", name)
 	}
-	return say.Say("{agent} revoked an approved pair of a secret you may want to check", agent),
+	return say.Say("{agent} revoked an approved pair for a secret you may want to check", agent),
 		say.Say("revoked an approved pair for the secret {secret} at your agent's request on this host; the Knowledge panel shows its policy", name)
 }
 

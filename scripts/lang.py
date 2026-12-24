@@ -3,6 +3,7 @@
 
     scripts/lang.py check <part> [--file <path>]   # the part's check.sh: web, site, app, android, daemon
     scripts/lang.py texts [<part>]                  # every marked text, as JSON
+    scripts/lang.py mark <file>...                  # wrap the plain cases in web, app and android files; the rest is left
     scripts/lang.py todo                            # rewrite shared/lang/todo.txt: the files not converted yet
 
 A text is marked where it is written: `t!("…")` (Rust), `t('…')` / `t("…")` (TypeScript, Kotlin); `tn` for plurals;
@@ -387,6 +388,65 @@ def check_file(part: str, path: Path) -> tuple[list[str], list[str]]:
     return wrong, loose
 
 
+# Where a literal is drawn as it is written, so that wrapping it changes nothing else.
+PLAIN_PLACE = {
+    ".tsx": re.compile(r"(?<![\w-])(title|placeholder|aria-label|label|alt|about|heading)=$"),
+    ".rs": re.compile(r"\.(child|label|tooltip|tip|placeholder|title|description|accessibility_label)\($"),
+    ".kt": re.compile(r"(\bText\(|\b(contentDescription|label|title|placeholder|text)\s*=\s*)$"),
+}
+JSX_PLAIN = re.compile(r"(?<![=\-\s])>\s*([^<>{}]*[A-Za-z]{2}[^<>{}]*?)\s*(?=</)")
+
+
+def quoted(text: str) -> str:
+    return f'"{text}"' if "'" in text else f"'{text}'"
+
+
+def import_line(path: Path) -> str:
+    if path.suffix == ".tsx":
+        return "import { t } from '@/lang'"
+    if path.suffix == ".kt":
+        return "import dev.agentmesh.android.lang.t"
+    return "use crate::t;" if path.relative_to(ROOT).as_posix().startswith("app/crates/client/") else "use agent_mesh_client::t;"
+
+
+def with_import(text: str, line: str) -> str:
+    if re.search(rf"^{re.escape(line)}$", text, re.M):
+        return text
+    imports = list(re.finditer(r"^(import|use) [^\n{]*(\{[^}]*\})?[^\n]*\n", text, re.M))
+    at = imports[-1].end() if imports else 0
+    return text[:at] + line + "\n" + text[at:]
+
+
+def mark(path: Path) -> int:
+    """Wrap the plain cases of a file; the number wrapped. The site has no `t` yet."""
+    place = PLAIN_PLACE.get(path.suffix)
+    text = path.read_text(encoding="utf-8")
+    if not place or path.relative_to(ROOT).parts[0] == "site" or "lang:file-ok" in text:
+        return 0
+    src = read(path)
+    covered = marked(src, path.suffix, "")[1]
+    edits = []
+    for index, lit in enumerate(src.lits):
+        quote = text[lit.start:lit.start + 1]
+        if index in covered or not lit.plain or lit.line in src.ok or quote not in ('"', "'") or not looks_like_text(lit.value):
+            continue
+        literal = re.compile(rf"{quote}(\\.|[^{quote}\\\n])*{quote}").match(text, lit.start)
+        if not literal or not place.search(text[max(0, lit.start - 60):lit.start]):
+            continue
+        new = {".rs": "t!({})", ".kt": "t({})", ".tsx": "{{t({})}}"}[path.suffix].format(literal.group(0))
+        edits.append((lit.start, literal.end(), new))
+    if path.suffix == ".tsx":
+        for m in JSX_PLAIN.finditer(text):
+            words = " ".join(m.group(1).split())
+            if looks_like_text(words) and src.line_of(m.start(1)) not in src.ok and not re.search(r"[&;=\\]", words):
+                edits.append((m.start(1), m.end(1), f"{{t({quoted(words)})}}"))
+    for start, end, new in sorted(edits, reverse=True):
+        text = text[:start] + new + text[end:]
+    if edits:
+        path.write_text(with_import(text, import_line(path)), encoding="utf-8")
+    return len(edits)
+
+
 def listed() -> set[str]:
     if not TODO.exists():
         return set()
@@ -492,6 +552,10 @@ def main(argv: list[str]) -> int:
             return check(part, path)
         case ["texts", *rest] if all(p in PARTS for p in rest):
             print(json.dumps([t.__dict__ for t in all_texts(rest or list(PARTS))], ensure_ascii=False, indent=1))
+            return 0
+        case ["mark", *paths] if paths:
+            for path in paths:
+                print(f"{path}: {mark((ROOT / path).resolve())} wrapped")
             return 0
         case ["todo"]:
             write_todo()
