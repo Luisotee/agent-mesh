@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use crate::chat::Deed;
 use crate::proto::{Agent, AgentPhase, AgentRole, AgentState, AgentWait, AgentWaitKind, Message, MessageType, PendingPermission, Run, RunStatus, Waiting, WaitingKind};
-use crate::state::{HostState, millis};
+use crate::state::{HostState, Load, millis};
 use crate::words;
 
 /// What waits on the user, one entry per thing to do: its length is the count every badge shows.
@@ -109,7 +109,8 @@ pub struct AgentView {
     pub helpers: Vec<String>,
     /// A worker stopped or retired before it reported: its work ended, but it did not finish.
     pub cut_short: bool,
-    /// Nothing of it runs, it waits for nothing and has no task it hasn't reported on: what it did before is all there is.
+    /// Nothing of it runs or is about to, it waits for nothing and has no task it hasn't reported on: what it did before is
+    /// all there is. Only then is it done, or merged.
     pub rests: bool,
 }
 
@@ -525,7 +526,7 @@ fn leads(s: &HostState, waiting: &HashSet<&str>) -> Vec<Lead> {
         row.last = row.agents().map(|a| millis(a.last_activity).max(millis(a.created_at))).max().unwrap_or_default().max(row.created);
         // An open run of nothing but retired agents is over too: its lead is brought back, or the run handed on, from its row.
         let any = !members.is_empty();
-        let alive = members.iter().any(|a| is_alive(a)) || row.led_by.as_deref().is_some_and(is_alive);
+        let alive = members.iter().any(|a| !has_stopped(a)) || row.led_by.as_deref().is_some_and(|l| !has_stopped(l));
         row.earlier = run.status() == RunStatus::Closed || (any && !alive);
         out.push(row);
     }
@@ -661,16 +662,16 @@ fn views(s: &HostState, lists: &Lists) -> BTreeMap<String, Arc<AgentView>> {
             let none = HashSet::new();
             let (in_run, led) = (busy.get(a.run_id.as_str()).unwrap_or(&none), busy.get(id).unwrap_or(&none));
             let workers = if is_lead(a) && a.state() == AgentState::Idle { in_run.union(led).filter(|x| **x != id).count() } else { 0 };
-            let stage = stage_of(a, &f);
             let goes_on = goes_on(a, wait, workers > 0 || f.helpers.iter().any(|h| !is_quiet(h)));
-            let owes = match (wait.map(AgentWait::kind), last) {
-                _ if a.pending_reopen.is_some() => true,
-                (Some(AgentWaitKind::Dialog | AgentWaitKind::Answer), _) => true,
-                (_, Some(m)) => m.r#type() == MessageType::Task,
-                // Its run's messages are not here: the host says "reported" of one that owes nothing.
-                (kind, None) => kind == Some(AgentWaitKind::Message) && !s.messages.contains_key(&a.run_id),
-            };
-            let rests = goes_on.is_none() && !owes;
+            let owes = last.is_some_and(|m| m.r#type() == MessageType::Task)
+                || match wait.map(AgentWait::kind) {
+                    Some(AgentWaitKind::Dialog | AgentWaitKind::Answer) => true,
+                    // The host says "reported" of one that owes nothing; with all its run's messages here, they say it.
+                    Some(AgentWaitKind::Message) => s.messages.get(&a.run_id).is_none_or(|r| r.load != Load::Loaded),
+                    _ => false,
+                };
+            let rests = (a.state() == AgentState::Idle || has_stopped(a)) && goes_on.is_none() && !owes;
+            let stage = stage_of(a, &f, rests);
             // Without the run's messages nobody knows whether it reported.
             let cut_short = a.role() == AgentRole::Worker
                 && (a.state() == AgentState::Retired || a.state() == AgentState::Exited && exit_of(a) == Exit::Stopped)
@@ -688,7 +689,7 @@ fn views(s: &HostState, lists: &Lists) -> BTreeMap<String, Arc<AgentView>> {
                 bucket: bucket(a, waiting.contains(id), prs, goes_on, rests),
                 active: match a.state() {
                     AgentState::Idle => waiting.contains(id) || goes_on.is_some(),
-                    _ => is_alive(a),
+                    _ => !has_stopped(a),
                 },
                 helpers: f.helpers.iter().map(|h| h.id.clone()).collect(),
             };
@@ -713,7 +714,7 @@ pub fn is_quiet(a: &Agent) -> bool {
     a.state() == AgentState::Unknown && a.needs_input == 0 && a.remote_id.is_empty()
 }
 
-fn stage_of(a: &Agent, f: &Facts<'_>) -> Option<Stage> {
+fn stage_of(a: &Agent, f: &Facts<'_>, rests: bool) -> Option<Stage> {
     let state = a.state();
     // A dialog only the terminal answers is the user's too.
     let dialog = f.wait.is_some_and(|w| w.kind() == AgentWaitKind::Dialog) && matches!(state, AgentState::Idle | AgentState::Starting);
@@ -724,7 +725,7 @@ fn stage_of(a: &Agent, f: &Facts<'_>) -> Option<Stage> {
     if state == AgentState::Error || report == Some(MessageType::Failed) {
         return Some(Stage::Failed);
     }
-    if report == Some(MessageType::Done) && !matches!(state, AgentState::Working | AgentState::Starting) && !is_quiet(a) {
+    if rests && report == Some(MessageType::Done) {
         return Some(Stage::Done);
     }
     if !f.helpers.is_empty() {
@@ -792,14 +793,16 @@ fn bucket(a: &Agent, waits: bool, prs: &[crate::proto::PullRequest], goes_on: Op
     if waits {
         return Bucket::NeedsYou;
     }
+    // It has ended and is about to be brought back.
+    if !is_alive(a) && !has_stopped(a) {
+        return Bucket::Working;
+    }
     match a.state() {
         AgentState::Error | AgentState::Limited => return Bucket::Failed,
         // A lead is never folded away; a worker or helper that ended is history, and its lead is told how.
         AgentState::Exited if a.role() == AgentRole::Root && exit_of(a) == Exit::Failed => return Bucket::Failed,
         // A worker at a tool prompt its lead answers is working, not the user's.
         AgentState::Working | AgentState::NeedsInput | AgentState::Starting | AgentState::Unknown => return Bucket::Working,
-        // It has ended and is about to be brought back.
-        _ if !is_alive(a) && a.pending_reopen.is_some() => return Bucket::Working,
         _ => {}
     }
     // What it does now comes before what became of its earlier pull requests.

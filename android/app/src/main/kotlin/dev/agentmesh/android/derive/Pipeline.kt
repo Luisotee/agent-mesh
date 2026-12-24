@@ -97,9 +97,9 @@ private fun firstLineOf(s: String) = s.lineSequence().firstOrNull { it.isNotBlan
 private fun line(vararg parts: String) = parts.map(::firstLineOf).firstOrNull { it.isNotEmpty() }.orEmpty()
 
 /** A worker's pull request for the road: an open one, else (only when it works on nothing new) the merged one; closed ones are not on it. */
-private fun prOf(a: OverviewAgent, stage: Stage?, rests: (agentId: String) -> Boolean): PullRequest? {
+private fun prOf(a: OverviewAgent, stage: Stage?, rests: Boolean): PullRequest? {
     a.pullRequestsList.firstOrNull { it.state == "open" || it.state == "unknown" }?.let { return it }
-    return if (stage == null || stage == Stage.Done) a.pullRequestsList.firstOrNull { it.state == "merged" && rests(a.agentId) } else null
+    return if (rests && (stage == null || stage == Stage.Done)) a.pullRequestsList.firstOrNull { it.state == "merged" } else null
 }
 
 /** The step a worker with no signal of its own stands at: the checks of an open pull request, else ready to merge. */
@@ -109,7 +109,7 @@ private fun afterBuild(pr: PullRequest): Pair<Int, String> = when {
     else -> MERGE to if (pr.held) "Held by you" else "Ready to merge"
 }
 
-private fun rowOf(a: OverviewAgent, title: String, said: String?, rests: (agentId: String) -> Boolean): PipelineRow {
+private fun rowOf(a: OverviewAgent, title: String, said: String?, rests: Boolean): PipelineRow {
     val stage = stageOfOverview(a.stage)
     val pr = prOf(a, stage, rests)
     fun row(change: Boolean, steps: List<String>, at: Int, tone: Tone, word: String, doing: String, rank: Int) =
@@ -117,7 +117,7 @@ private fun rowOf(a: OverviewAgent, title: String, said: String?, rests: (agentI
     if (pr?.state == "merged") return row(true, CHANGE_STEPS, CHANGE_STEPS.size, Tone.Merged, "Merged", "#${pr.number} merged", 5)
     // No pull request: a worker that reported has done its job (the short road); an idle one waits for a task.
     if (pr == null && (stage == Stage.Done || stage == null)) {
-        if (stage == Stage.Done || a.report.isNotEmpty()) return row(false, WORK_STEPS, WORK_STEPS.size, Tone.Done, said ?: "Done", line(a.report, a.stageDetail, a.about), Stage.Done.rank)
+        if (rests && (stage == Stage.Done || a.report.isNotEmpty())) return row(false, WORK_STEPS, WORK_STEPS.size, Tone.Done, said ?: "Done", line(a.report, a.stageDetail, a.about), Stage.Done.rank)
         val word = said ?: if (a.state == AgentState.AGENT_STATE_STARTING) "Starting" else "Idle"
         val doing = if (said != null) line(a.about) else line(a.now, a.about)
         // The word already says it: a line that only repeats it is left out.
@@ -168,7 +168,7 @@ fun pipelineOf(o: RunOverview, repo: String, named: (agentId: String) -> String?
     val rows = ArrayList<PipelineRow>()
     for (a in o.troubleList + o.workingList + o.idleList) {
         if (a.role != AgentRole.AGENT_ROLE_WORKER || !seen.add(a.agentId)) continue
-        rows.add(rowOf(a, named(a.agentId) ?: shortName(a.name, repo, a.title), said(a.agentId), rests))
+        rows.add(rowOf(a, named(a.agentId) ?: shortName(a.name, repo, a.title), said(a.agentId), rests(a.agentId)))
     }
     val byId = rows.associateBy { it.agentId }
     val recent = ArrayList<MergedRow>()

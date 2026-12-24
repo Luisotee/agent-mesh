@@ -79,7 +79,7 @@ fn task(a: &OverviewAgent, said: Option<&str>, rests: bool, repo: &str) -> Task 
     }
     // No pull request: a worker that reported has done its job; an idle one waits for a task.
     if pr.is_none() && matches!(stage, AgentStage::Done | AgentStage::Unspecified) {
-        if stage == AgentStage::Done || !a.report.is_empty() {
+        if rests && (stage == AgentStage::Done || !a.report.is_empty()) {
             (out.word, out.doing, out.over, out.rank) = ("Finished".into(), line(&[&a.report, &a.stage_detail, &a.about]), true, 4);
         } else {
             out.word = said.map_or_else(|| if a.state() == AgentState::Starting { "Starting".into() } else { "Idle".into() }, str::to_owned);

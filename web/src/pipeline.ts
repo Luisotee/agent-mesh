@@ -111,7 +111,7 @@ function rowOf(a: OverviewAgent, repo: string, said?: string, rests = true): Pip
   }
   // No pull request: a worker that reported has done its job (the short road); an idle one waits for a task.
   if (!pr && (stage === 'done' || stage === undefined)) {
-    if (stage === 'done' || a.report) {
+    if (rests && (stage === 'done' || a.report)) {
       return { ...base, kind: 'work', steps: NO_STEPS, at: 0, tone: 'done', word: 'Finished', doing: line(a.report, a.stageDetail, a.about), rank: STAGE_RANK.done }
     }
     const word = said ?? (a.state === AgentState.STARTING ? 'Starting' : 'Idle')

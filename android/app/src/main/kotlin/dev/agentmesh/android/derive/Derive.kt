@@ -144,15 +144,29 @@ fun holdsOnItsOwn(w: AgentWait?): Boolean =
 /** Idle in its chat while a command of its own still runs: it is at work, unlike one that waits for somebody. */
 fun worksInBackground(a: Agent, w: AgentWait?): Boolean = a.state == AgentState.AGENT_STATE_IDLE && w?.kind == AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND
 
-/** Nothing of [a] goes on, it waits for nothing and has no task it hasn't reported on: what it did before is all there is (the desktop's `rests`). */
+/** An ended agent that is about to be brought back: at work already, for every list. */
+fun comesBack(a: Agent): Boolean = !aliveByState(a) && a.hasPendingReopen()
+
+/**
+ * Nothing of [a] runs or is about to, it waits for nothing and has no task it hasn't reported on: what it did before is
+ * all there is (the desktop's `rests`). Only then is it done, or merged.
+ */
 fun rests(s: HostState, a: Agent): Boolean {
     val wait = s.agentWaits[a.id]?.kind
-    if (a.hasPendingReopen() || a.state == AgentState.AGENT_STATE_IDLE && wait in GOING_ON) return false
+    when {
+        a.state == AgentState.AGENT_STATE_IDLE -> if (wait in GOING_ON || s.agents.values.any { helpsNow(it, a) }) return false
+        aliveByState(a) || comesBack(a) -> return false
+    }
     val last = s.messages.values.filter { it.runId == a.runId && (if (it.type == MessageType.MESSAGE_TYPE_TASK) it.toId == a.id else it.type in REPORTS && it.from.id == a.id) }.maxWithOrNull(MessageOrder)
-    // Without its run's messages the host's word counts: it says "reported" of one that owes nothing.
-    return if (last != null) last.type != MessageType.MESSAGE_TYPE_TASK else wait != AgentWaitKind.AGENT_WAIT_KIND_MESSAGE || a.runId in s.messagesLoaded
+    if (last?.type == MessageType.MESSAGE_TYPE_TASK) return false
+    // The host says "reported" of one that owes nothing; with all its run's messages here, they say it.
+    return wait != AgentWaitKind.AGENT_WAIT_KIND_MESSAGE || a.runId in s.messagesLoaded
 }
 
+/** Whether [h] is a read-only agent at work for [a]. */
+private fun helpsNow(h: Agent, a: Agent) = h.parentId == a.id && h.role in HELPERS && aliveByState(h) && h.state != AgentState.AGENT_STATE_IDLE && h.state != AgentState.AGENT_STATE_UNKNOWN
+
+private val HELPERS = setOf(AgentRole.AGENT_ROLE_REVIEWER, AgentRole.AGENT_ROLE_ASKER, AgentRole.AGENT_ROLE_RESEARCHER)
 private val GOING_ON = setOf(AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND, AgentWaitKind.AGENT_WAIT_KIND_DECLARED, AgentWaitKind.AGENT_WAIT_KIND_DIALOG, AgentWaitKind.AGENT_WAIT_KIND_ANSWER)
 private val REPORTS = setOf(MessageType.MESSAGE_TYPE_DONE, MessageType.MESSAGE_TYPE_FAILED)
 
@@ -192,7 +206,7 @@ fun isActive(a: Agent, waiting: Boolean, wait: AgentWait?, keep: Boolean): Boole
     if (keep || a.role == AgentRole.AGENT_ROLE_ROOT) return true
     return when (a.state) {
         AgentState.AGENT_STATE_IDLE -> waiting || holdsOnItsOwn(wait)
-        AgentState.AGENT_STATE_EXITED, AgentState.AGENT_STATE_RETIRED -> false
+        AgentState.AGENT_STATE_EXITED, AgentState.AGENT_STATE_RETIRED -> comesBack(a)
         else -> true
     }
 }

@@ -206,7 +206,7 @@ fun allWorkers(rows: List<WorkerRow>): List<WorkerRow> = rows.flatMap { listOf(i
  */
 fun leadRows(h: SidebarHost, hideEnded: Boolean = false): List<LeadRow> {
     val out = ArrayList<LeadRow>()
-    val shown: (Agent) -> Boolean = { a -> !hideEnded || alive(a) || a.hasPendingReopen() || a.id in h.waiting || (a.state == AgentState.AGENT_STATE_EXITED && exitKind(a) == ExitKind.Failed) }
+    val shown: (Agent) -> Boolean = { a -> !hideEnded || alive(a) || comesBack(a) || a.id in h.waiting || (a.state == AgentState.AGENT_STATE_EXITED && exitKind(a) == ExitKind.Failed) }
     for (t in buildTrees(h.runs, h.agents)) {
         val roots = unarchived(t.roots)
         // The lead is the run's root agent; any other top-level agent (its parent unknown) shows as one of its workers. The host
@@ -225,8 +225,8 @@ fun leadRows(h: SidebarHost, hideEnded: Boolean = false): List<LeadRow> {
                 needs = all.count { it.id in h.waiting },
                 last = maxOf(t.run.createdMs(), all.maxOfOrNull(::activity) ?: 0L),
                 created = t.run.createdMs(),
-                earlier = t.run.status == RunStatus.RUN_STATUS_CLOSED || (all.isNotEmpty() && all.none(::alive) && ledBy?.let(::alive) != true),
-                working = all.count { it.state == AgentState.AGENT_STATE_WORKING || it.state == AgentState.AGENT_STATE_STARTING },
+                earlier = t.run.status == RunStatus.RUN_STATUS_CLOSED || (all.isNotEmpty() && all.none { alive(it) || comesBack(it) } && ledBy?.let { alive(it) || comesBack(it) } != true),
+                working = all.count { it.state == AgentState.AGENT_STATE_WORKING || it.state == AgentState.AGENT_STATE_STARTING || comesBack(it) },
                 merged = all.sumOf { a -> h.pullRequests[a.id]?.pullRequestsList?.count { it.state == "merged" } ?: 0 },
                 trouble = all.count(::inTrouble),
                 ledBy = ledBy,
