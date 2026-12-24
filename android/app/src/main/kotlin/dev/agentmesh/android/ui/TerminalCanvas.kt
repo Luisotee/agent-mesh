@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.runtime.getValue
@@ -94,6 +95,7 @@ private const val MIN_COLS = 20
 private const val MAX_COLS = 500
 private const val MIN_ROWS = 5
 private const val MAX_ROWS = 300
+private const val SETTLE_MS = 300L
 
 /**
  * Draws a [TermScreen]: each row of the emulator's buffer, cell by cell, in the theme's 16 colours plus the 256 and
@@ -140,7 +142,9 @@ fun TerminalCanvas(
         if (viewPx.width <= 0 || viewPx.height <= 0) return@LaunchedEffect
         if (!phoneSized) {
             val pxPerSp = dens.density * dens.fontScale
-            snapshotFlow { screen.version; screen.cols }.distinctUntilChanged().collect { cols ->
+            snapshotFlow { screen.version; screen.cols }.distinctUntilChanged().collectLatest { cols ->
+                // The host narrows a terminal by a column for a moment to have it redrawn: only a width that stays counts.
+                delay(SETTLE_MS)
                 if (cols > 0) currentOnViewport(cols, (viewPx.height / cellAt(fitWidthSp(viewPx.width.toFloat(), cols, pxPerSp) * pxPerSp).h).toInt().coerceAtMost(MAX_ROWS))
             }
         }
