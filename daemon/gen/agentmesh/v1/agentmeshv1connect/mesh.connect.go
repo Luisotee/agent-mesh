@@ -175,6 +175,19 @@ const (
 	// MeshServiceListProjectsProcedure is the fully-qualified name of the MeshService's ListProjects
 	// RPC.
 	MeshServiceListProjectsProcedure = "/agentmesh.v1.MeshService/ListProjects"
+	// MeshServiceListPlacesProcedure is the fully-qualified name of the MeshService's ListPlaces RPC.
+	MeshServiceListPlacesProcedure = "/agentmesh.v1.MeshService/ListPlaces"
+	// MeshServiceCheckPlaceProcedure is the fully-qualified name of the MeshService's CheckPlace RPC.
+	MeshServiceCheckPlaceProcedure = "/agentmesh.v1.MeshService/CheckPlace"
+	// MeshServiceStartProjectProcedure is the fully-qualified name of the MeshService's StartProject
+	// RPC.
+	MeshServiceStartProjectProcedure = "/agentmesh.v1.MeshService/StartProject"
+	// MeshServiceListProjectStartsProcedure is the fully-qualified name of the MeshService's
+	// ListProjectStarts RPC.
+	MeshServiceListProjectStartsProcedure = "/agentmesh.v1.MeshService/ListProjectStarts"
+	// MeshServiceEndProjectStartProcedure is the fully-qualified name of the MeshService's
+	// EndProjectStart RPC.
+	MeshServiceEndProjectStartProcedure = "/agentmesh.v1.MeshService/EndProjectStart"
 	// MeshServiceGetBriefProcedure is the fully-qualified name of the MeshService's GetBrief RPC.
 	MeshServiceGetBriefProcedure = "/agentmesh.v1.MeshService/GetBrief"
 	// MeshServiceReportHookProcedure is the fully-qualified name of the MeshService's ReportHook RPC.
@@ -775,6 +788,22 @@ type MeshServiceClient interface {
 	// `projects.shown` and every repo an agent has worked in, each with its default branch and branches; with `repo` set, that one with its open
 	// pull requests (read from GitHub) too.
 	ListProjects(context.Context, *connect.Request[v1.ListProjectsRequest]) (*connect.Response[v1.ListProjectsResponse], error)
+	// Where a new lead could work, for one search box: the repos and folders of this host, or the user's repos on GitHub.
+	// The apps ask for each source by itself, so a slow one holds back nothing. It shows the host's folders by name:
+	// devices with full rights alone.
+	ListPlaces(context.Context, *connect.Request[v1.ListPlacesRequest]) (*connect.Response[v1.ListPlacesResponse], error)
+	// What starting in a place would do, before anything is done: where a clone or a new project goes, whose repo it is,
+	// whether this host can read it, and the files a folder without git would have in its first commit. Changes nothing.
+	CheckPlace(context.Context, *connect.Request[v1.CheckPlaceRequest]) (*connect.Response[v1.CheckPlaceResponse], error)
+	// Make a place a project of this host (clone it, create it, or give a folder its first commit) and start a lead in it.
+	// The daemon owns the work from here: it goes on when the app closes, and a failed one keeps the lead's message until
+	// EndProjectStart. Poll ListProjectStarts to follow it. For a repo the host has, SpawnAgent alone does.
+	StartProject(context.Context, *connect.Request[v1.StartProjectRequest]) (*connect.Response[v1.StartProjectResponse], error)
+	// The project starts at work or failed, and those done in the last day, newest first.
+	ListProjectStarts(context.Context, *connect.Request[v1.ListProjectStartsRequest]) (*connect.Response[v1.ListProjectStartsResponse], error)
+	// Cancel a project start at work, or forget one that failed. A half-made clone is removed, a finished one stays, and
+	// the run is stopped when no agent is in it.
+	EndProjectStart(context.Context, *connect.Request[v1.EndProjectStartRequest]) (*connect.Response[v1.EndProjectStartResponse], error)
 	// What a root (or any agent) needs to rebuild its picture of the run: the root card, notes, status, unread mail
 	// headers and the last reset. Marks nothing read.
 	GetBrief(context.Context, *connect.Request[v1.GetBriefRequest]) (*connect.Response[v1.GetBriefResponse], error)
@@ -1589,6 +1618,36 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+MeshServiceListProjectsProcedure,
 			connect.WithSchema(meshServiceMethods.ByName("ListProjects")),
+			connect.WithClientOptions(opts...),
+		),
+		listPlaces: connect.NewClient[v1.ListPlacesRequest, v1.ListPlacesResponse](
+			httpClient,
+			baseURL+MeshServiceListPlacesProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ListPlaces")),
+			connect.WithClientOptions(opts...),
+		),
+		checkPlace: connect.NewClient[v1.CheckPlaceRequest, v1.CheckPlaceResponse](
+			httpClient,
+			baseURL+MeshServiceCheckPlaceProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("CheckPlace")),
+			connect.WithClientOptions(opts...),
+		),
+		startProject: connect.NewClient[v1.StartProjectRequest, v1.StartProjectResponse](
+			httpClient,
+			baseURL+MeshServiceStartProjectProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("StartProject")),
+			connect.WithClientOptions(opts...),
+		),
+		listProjectStarts: connect.NewClient[v1.ListProjectStartsRequest, v1.ListProjectStartsResponse](
+			httpClient,
+			baseURL+MeshServiceListProjectStartsProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("ListProjectStarts")),
+			connect.WithClientOptions(opts...),
+		),
+		endProjectStart: connect.NewClient[v1.EndProjectStartRequest, v1.EndProjectStartResponse](
+			httpClient,
+			baseURL+MeshServiceEndProjectStartProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("EndProjectStart")),
 			connect.WithClientOptions(opts...),
 		),
 		getBrief: connect.NewClient[v1.GetBriefRequest, v1.GetBriefResponse](
@@ -2618,6 +2677,11 @@ type meshServiceClient struct {
 	setPullRequestClass    *connect.Client[v1.SetPullRequestClassRequest, v1.SetPullRequestClassResponse]
 	listPullRequestClasses *connect.Client[v1.ListPullRequestClassesRequest, v1.ListPullRequestClassesResponse]
 	listProjects           *connect.Client[v1.ListProjectsRequest, v1.ListProjectsResponse]
+	listPlaces             *connect.Client[v1.ListPlacesRequest, v1.ListPlacesResponse]
+	checkPlace             *connect.Client[v1.CheckPlaceRequest, v1.CheckPlaceResponse]
+	startProject           *connect.Client[v1.StartProjectRequest, v1.StartProjectResponse]
+	listProjectStarts      *connect.Client[v1.ListProjectStartsRequest, v1.ListProjectStartsResponse]
+	endProjectStart        *connect.Client[v1.EndProjectStartRequest, v1.EndProjectStartResponse]
 	getBrief               *connect.Client[v1.GetBriefRequest, v1.GetBriefResponse]
 	reportHook             *connect.Client[v1.ReportHookRequest, v1.ReportHookResponse]
 	openTerminal           *connect.Client[v1.OpenTerminalRequest, v1.OpenTerminalResponse]
@@ -3059,6 +3123,31 @@ func (c *meshServiceClient) ListPullRequestClasses(ctx context.Context, req *con
 // ListProjects calls agentmesh.v1.MeshService.ListProjects.
 func (c *meshServiceClient) ListProjects(ctx context.Context, req *connect.Request[v1.ListProjectsRequest]) (*connect.Response[v1.ListProjectsResponse], error) {
 	return c.listProjects.CallUnary(ctx, req)
+}
+
+// ListPlaces calls agentmesh.v1.MeshService.ListPlaces.
+func (c *meshServiceClient) ListPlaces(ctx context.Context, req *connect.Request[v1.ListPlacesRequest]) (*connect.Response[v1.ListPlacesResponse], error) {
+	return c.listPlaces.CallUnary(ctx, req)
+}
+
+// CheckPlace calls agentmesh.v1.MeshService.CheckPlace.
+func (c *meshServiceClient) CheckPlace(ctx context.Context, req *connect.Request[v1.CheckPlaceRequest]) (*connect.Response[v1.CheckPlaceResponse], error) {
+	return c.checkPlace.CallUnary(ctx, req)
+}
+
+// StartProject calls agentmesh.v1.MeshService.StartProject.
+func (c *meshServiceClient) StartProject(ctx context.Context, req *connect.Request[v1.StartProjectRequest]) (*connect.Response[v1.StartProjectResponse], error) {
+	return c.startProject.CallUnary(ctx, req)
+}
+
+// ListProjectStarts calls agentmesh.v1.MeshService.ListProjectStarts.
+func (c *meshServiceClient) ListProjectStarts(ctx context.Context, req *connect.Request[v1.ListProjectStartsRequest]) (*connect.Response[v1.ListProjectStartsResponse], error) {
+	return c.listProjectStarts.CallUnary(ctx, req)
+}
+
+// EndProjectStart calls agentmesh.v1.MeshService.EndProjectStart.
+func (c *meshServiceClient) EndProjectStart(ctx context.Context, req *connect.Request[v1.EndProjectStartRequest]) (*connect.Response[v1.EndProjectStartResponse], error) {
+	return c.endProjectStart.CallUnary(ctx, req)
 }
 
 // GetBrief calls agentmesh.v1.MeshService.GetBrief.
@@ -4043,6 +4132,22 @@ type MeshServiceHandler interface {
 	// `projects.shown` and every repo an agent has worked in, each with its default branch and branches; with `repo` set, that one with its open
 	// pull requests (read from GitHub) too.
 	ListProjects(context.Context, *connect.Request[v1.ListProjectsRequest]) (*connect.Response[v1.ListProjectsResponse], error)
+	// Where a new lead could work, for one search box: the repos and folders of this host, or the user's repos on GitHub.
+	// The apps ask for each source by itself, so a slow one holds back nothing. It shows the host's folders by name:
+	// devices with full rights alone.
+	ListPlaces(context.Context, *connect.Request[v1.ListPlacesRequest]) (*connect.Response[v1.ListPlacesResponse], error)
+	// What starting in a place would do, before anything is done: where a clone or a new project goes, whose repo it is,
+	// whether this host can read it, and the files a folder without git would have in its first commit. Changes nothing.
+	CheckPlace(context.Context, *connect.Request[v1.CheckPlaceRequest]) (*connect.Response[v1.CheckPlaceResponse], error)
+	// Make a place a project of this host (clone it, create it, or give a folder its first commit) and start a lead in it.
+	// The daemon owns the work from here: it goes on when the app closes, and a failed one keeps the lead's message until
+	// EndProjectStart. Poll ListProjectStarts to follow it. For a repo the host has, SpawnAgent alone does.
+	StartProject(context.Context, *connect.Request[v1.StartProjectRequest]) (*connect.Response[v1.StartProjectResponse], error)
+	// The project starts at work or failed, and those done in the last day, newest first.
+	ListProjectStarts(context.Context, *connect.Request[v1.ListProjectStartsRequest]) (*connect.Response[v1.ListProjectStartsResponse], error)
+	// Cancel a project start at work, or forget one that failed. A half-made clone is removed, a finished one stays, and
+	// the run is stopped when no agent is in it.
+	EndProjectStart(context.Context, *connect.Request[v1.EndProjectStartRequest]) (*connect.Response[v1.EndProjectStartResponse], error)
 	// What a root (or any agent) needs to rebuild its picture of the run: the root card, notes, status, unread mail
 	// headers and the last reset. Marks nothing read.
 	GetBrief(context.Context, *connect.Request[v1.GetBriefRequest]) (*connect.Response[v1.GetBriefResponse], error)
@@ -4853,6 +4958,36 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		MeshServiceListProjectsProcedure,
 		svc.ListProjects,
 		connect.WithSchema(meshServiceMethods.ByName("ListProjects")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceListPlacesHandler := connect.NewUnaryHandler(
+		MeshServiceListPlacesProcedure,
+		svc.ListPlaces,
+		connect.WithSchema(meshServiceMethods.ByName("ListPlaces")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceCheckPlaceHandler := connect.NewUnaryHandler(
+		MeshServiceCheckPlaceProcedure,
+		svc.CheckPlace,
+		connect.WithSchema(meshServiceMethods.ByName("CheckPlace")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceStartProjectHandler := connect.NewUnaryHandler(
+		MeshServiceStartProjectProcedure,
+		svc.StartProject,
+		connect.WithSchema(meshServiceMethods.ByName("StartProject")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceListProjectStartsHandler := connect.NewUnaryHandler(
+		MeshServiceListProjectStartsProcedure,
+		svc.ListProjectStarts,
+		connect.WithSchema(meshServiceMethods.ByName("ListProjectStarts")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceEndProjectStartHandler := connect.NewUnaryHandler(
+		MeshServiceEndProjectStartProcedure,
+		svc.EndProjectStart,
+		connect.WithSchema(meshServiceMethods.ByName("EndProjectStart")),
 		connect.WithHandlerOptions(opts...),
 	)
 	meshServiceGetBriefHandler := connect.NewUnaryHandler(
@@ -5935,6 +6070,16 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceListPullRequestClassesHandler.ServeHTTP(w, r)
 		case MeshServiceListProjectsProcedure:
 			meshServiceListProjectsHandler.ServeHTTP(w, r)
+		case MeshServiceListPlacesProcedure:
+			meshServiceListPlacesHandler.ServeHTTP(w, r)
+		case MeshServiceCheckPlaceProcedure:
+			meshServiceCheckPlaceHandler.ServeHTTP(w, r)
+		case MeshServiceStartProjectProcedure:
+			meshServiceStartProjectHandler.ServeHTTP(w, r)
+		case MeshServiceListProjectStartsProcedure:
+			meshServiceListProjectStartsHandler.ServeHTTP(w, r)
+		case MeshServiceEndProjectStartProcedure:
+			meshServiceEndProjectStartHandler.ServeHTTP(w, r)
 		case MeshServiceGetBriefProcedure:
 			meshServiceGetBriefHandler.ServeHTTP(w, r)
 		case MeshServiceReportHookProcedure:
@@ -6488,6 +6633,26 @@ func (UnimplementedMeshServiceHandler) ListPullRequestClasses(context.Context, *
 
 func (UnimplementedMeshServiceHandler) ListProjects(context.Context, *connect.Request[v1.ListProjectsRequest]) (*connect.Response[v1.ListProjectsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ListProjects is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) ListPlaces(context.Context, *connect.Request[v1.ListPlacesRequest]) (*connect.Response[v1.ListPlacesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ListPlaces is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) CheckPlace(context.Context, *connect.Request[v1.CheckPlaceRequest]) (*connect.Response[v1.CheckPlaceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.CheckPlace is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) StartProject(context.Context, *connect.Request[v1.StartProjectRequest]) (*connect.Response[v1.StartProjectResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.StartProject is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) ListProjectStarts(context.Context, *connect.Request[v1.ListProjectStartsRequest]) (*connect.Response[v1.ListProjectStartsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.ListProjectStarts is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) EndProjectStart(context.Context, *connect.Request[v1.EndProjectStartRequest]) (*connect.Response[v1.EndProjectStartResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.EndProjectStart is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) GetBrief(context.Context, *connect.Request[v1.GetBriefRequest]) (*connect.Response[v1.GetBriefResponse], error) {

@@ -340,6 +340,175 @@ func (PermissionKind) EnumDescriptor() ([]byte, []int) {
 	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{4}
 }
 
+type PlaceSource int32
+
+const (
+	PlaceSource_PLACE_SOURCE_UNSPECIFIED PlaceSource = 0
+	// This host's disk (the default).
+	PlaceSource_PLACE_SOURCE_HOST PlaceSource = 1
+	// The repos the host's `gh` login can push to or belongs to; none without `gh`.
+	PlaceSource_PLACE_SOURCE_GITHUB PlaceSource = 2
+)
+
+// Enum value maps for PlaceSource.
+var (
+	PlaceSource_name = map[int32]string{
+		0: "PLACE_SOURCE_UNSPECIFIED",
+		1: "PLACE_SOURCE_HOST",
+		2: "PLACE_SOURCE_GITHUB",
+	}
+	PlaceSource_value = map[string]int32{
+		"PLACE_SOURCE_UNSPECIFIED": 0,
+		"PLACE_SOURCE_HOST":        1,
+		"PLACE_SOURCE_GITHUB":      2,
+	}
+)
+
+func (x PlaceSource) Enum() *PlaceSource {
+	p := new(PlaceSource)
+	*p = x
+	return p
+}
+
+func (x PlaceSource) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (PlaceSource) Descriptor() protoreflect.EnumDescriptor {
+	return file_agentmesh_v1_mesh_proto_enumTypes[5].Descriptor()
+}
+
+func (PlaceSource) Type() protoreflect.EnumType {
+	return &file_agentmesh_v1_mesh_proto_enumTypes[5]
+}
+
+func (x PlaceSource) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use PlaceSource.Descriptor instead.
+func (PlaceSource) EnumDescriptor() ([]byte, []int) {
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{5}
+}
+
+type PlaceKind int32
+
+const (
+	PlaceKind_PLACE_KIND_UNSPECIFIED PlaceKind = 0
+	// A git repo on this host. A lead can start in it as it is.
+	PlaceKind_PLACE_KIND_REPO PlaceKind = 1
+	// A folder of this host without git, or a repo with no commit: a lead starts in it after a first commit.
+	PlaceKind_PLACE_KIND_FOLDER PlaceKind = 2
+	// A repo that is not on this host: cloned first.
+	PlaceKind_PLACE_KIND_REMOTE PlaceKind = 3
+	// A project that does not exist yet: an empty folder is made.
+	PlaceKind_PLACE_KIND_NEW PlaceKind = 4
+)
+
+// Enum value maps for PlaceKind.
+var (
+	PlaceKind_name = map[int32]string{
+		0: "PLACE_KIND_UNSPECIFIED",
+		1: "PLACE_KIND_REPO",
+		2: "PLACE_KIND_FOLDER",
+		3: "PLACE_KIND_REMOTE",
+		4: "PLACE_KIND_NEW",
+	}
+	PlaceKind_value = map[string]int32{
+		"PLACE_KIND_UNSPECIFIED": 0,
+		"PLACE_KIND_REPO":        1,
+		"PLACE_KIND_FOLDER":      2,
+		"PLACE_KIND_REMOTE":      3,
+		"PLACE_KIND_NEW":         4,
+	}
+)
+
+func (x PlaceKind) Enum() *PlaceKind {
+	p := new(PlaceKind)
+	*p = x
+	return p
+}
+
+func (x PlaceKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (PlaceKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_agentmesh_v1_mesh_proto_enumTypes[6].Descriptor()
+}
+
+func (PlaceKind) Type() protoreflect.EnumType {
+	return &file_agentmesh_v1_mesh_proto_enumTypes[6]
+}
+
+func (x PlaceKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use PlaceKind.Descriptor instead.
+func (PlaceKind) EnumDescriptor() ([]byte, []int) {
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{6}
+}
+
+type ProjectStartState int32
+
+const (
+	ProjectStartState_PROJECT_START_STATE_UNSPECIFIED ProjectStartState = 0
+	// Cloning, or making the folder ready.
+	ProjectStartState_PROJECT_START_STATE_PREPARING ProjectStartState = 1
+	// The folder is there; the lead is being started.
+	ProjectStartState_PROJECT_START_STATE_STARTING ProjectStartState = 2
+	ProjectStartState_PROJECT_START_STATE_DONE     ProjectStartState = 3
+	// `error` says why. `lead` still holds the message, and `place` is a REPO once the folder is ready: start there with
+	// SpawnAgent, or try again with StartProject.
+	ProjectStartState_PROJECT_START_STATE_FAILED ProjectStartState = 4
+)
+
+// Enum value maps for ProjectStartState.
+var (
+	ProjectStartState_name = map[int32]string{
+		0: "PROJECT_START_STATE_UNSPECIFIED",
+		1: "PROJECT_START_STATE_PREPARING",
+		2: "PROJECT_START_STATE_STARTING",
+		3: "PROJECT_START_STATE_DONE",
+		4: "PROJECT_START_STATE_FAILED",
+	}
+	ProjectStartState_value = map[string]int32{
+		"PROJECT_START_STATE_UNSPECIFIED": 0,
+		"PROJECT_START_STATE_PREPARING":   1,
+		"PROJECT_START_STATE_STARTING":    2,
+		"PROJECT_START_STATE_DONE":        3,
+		"PROJECT_START_STATE_FAILED":      4,
+	}
+)
+
+func (x ProjectStartState) Enum() *ProjectStartState {
+	p := new(ProjectStartState)
+	*p = x
+	return p
+}
+
+func (x ProjectStartState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ProjectStartState) Descriptor() protoreflect.EnumDescriptor {
+	return file_agentmesh_v1_mesh_proto_enumTypes[7].Descriptor()
+}
+
+func (ProjectStartState) Type() protoreflect.EnumType {
+	return &file_agentmesh_v1_mesh_proto_enumTypes[7]
+}
+
+func (x ProjectStartState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ProjectStartState.Descriptor instead.
+func (ProjectStartState) EnumDescriptor() ([]byte, []int) {
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{7}
+}
+
 // How an agent would move to a CLI.
 type ModelMove int32
 
@@ -384,11 +553,11 @@ func (x ModelMove) String() string {
 }
 
 func (ModelMove) Descriptor() protoreflect.EnumDescriptor {
-	return file_agentmesh_v1_mesh_proto_enumTypes[5].Descriptor()
+	return file_agentmesh_v1_mesh_proto_enumTypes[8].Descriptor()
 }
 
 func (ModelMove) Type() protoreflect.EnumType {
-	return &file_agentmesh_v1_mesh_proto_enumTypes[5]
+	return &file_agentmesh_v1_mesh_proto_enumTypes[8]
 }
 
 func (x ModelMove) Number() protoreflect.EnumNumber {
@@ -397,7 +566,7 @@ func (x ModelMove) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ModelMove.Descriptor instead.
 func (ModelMove) EnumDescriptor() ([]byte, []int) {
-	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{5}
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{8}
 }
 
 type HelloRequest struct {
@@ -18408,6 +18577,946 @@ func (x *ListProjectsResponse) GetProjects() []*Project {
 	return nil
 }
 
+type ListPlacesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// What was typed. Empty lists repos, the last used first. `/…` or `~…` completes a path of the host. Anything else
+	// matches names. (A URL or `owner/repo` matches nothing here: give it to CheckPlace.)
+	Query         string      `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
+	Source        PlaceSource `protobuf:"varint,2,opt,name=source,proto3,enum=agentmesh.v1.PlaceSource" json:"source,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPlacesRequest) Reset() {
+	*x = ListPlacesRequest{}
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[253]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPlacesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPlacesRequest) ProtoMessage() {}
+
+func (x *ListPlacesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[253]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPlacesRequest.ProtoReflect.Descriptor instead.
+func (*ListPlacesRequest) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{253}
+}
+
+func (x *ListPlacesRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+func (x *ListPlacesRequest) GetSource() PlaceSource {
+	if x != nil {
+		return x.Source
+	}
+	return PlaceSource_PLACE_SOURCE_UNSPECIFIED
+}
+
+type ListPlacesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// At most 50.
+	Places []*Place `protobuf:"bytes,1,rep,name=places,proto3" json:"places,omitempty"`
+	// Why a source has nothing to say, in a line for the user (`gh` is not signed in); empty when it answered.
+	Problem       string `protobuf:"bytes,2,opt,name=problem,proto3" json:"problem,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPlacesResponse) Reset() {
+	*x = ListPlacesResponse{}
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[254]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPlacesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPlacesResponse) ProtoMessage() {}
+
+func (x *ListPlacesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[254]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPlacesResponse.ProtoReflect.Descriptor instead.
+func (*ListPlacesResponse) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{254}
+}
+
+func (x *ListPlacesResponse) GetPlaces() []*Place {
+	if x != nil {
+		return x.Places
+	}
+	return nil
+}
+
+func (x *ListPlacesResponse) GetProblem() string {
+	if x != nil {
+		return x.Problem
+	}
+	return ""
+}
+
+type Place struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Kind  PlaceKind              `protobuf:"varint,1,opt,name=kind,proto3,enum=agentmesh.v1.PlaceKind" json:"kind,omitempty"`
+	// The folder on the host: where it is, or for REMOTE and NEW where it would be made (set by CheckPlace).
+	Path string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	// `path` with the home as `~`, to show.
+	ShownPath string `protobuf:"bytes,3,opt,name=shown_path,json=shownPath,proto3" json:"shown_path,omitempty"`
+	Name      string `protobuf:"bytes,4,opt,name=name,proto3" json:"name,omitempty"`
+	// For REMOTE, what to give CheckPlace and StartProject.
+	Url string `protobuf:"bytes,5,opt,name=url,proto3" json:"url,omitempty"`
+	// Whose repo a REMOTE is: the account on GitHub, "host/account" elsewhere.
+	Owner string `protobuf:"bytes,6,opt,name=owner,proto3" json:"owner,omitempty"`
+	// The repo is the user's: their account's, or one their `gh` login may push to. False is also "can't tell": show the
+	// owner before a start then.
+	Yours   bool `protobuf:"varint,7,opt,name=yours,proto3" json:"yours,omitempty"`
+	Private bool `protobuf:"varint,8,opt,name=private,proto3" json:"private,omitempty"`
+	// The repo's size as GitHub gives it, in bytes; 0 when unknown.
+	Size int64 `protobuf:"varint,9,opt,name=size,proto3" json:"size,omitempty"`
+	// The host lists it already (`ListProjects`).
+	Project bool `protobuf:"varint,10,opt,name=project,proto3" json:"project,omitempty"`
+	// When it was last worked in or written to.
+	LastUsed      *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=last_used,json=lastUsed,proto3" json:"last_used,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Place) Reset() {
+	*x = Place{}
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[255]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Place) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Place) ProtoMessage() {}
+
+func (x *Place) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[255]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Place.ProtoReflect.Descriptor instead.
+func (*Place) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{255}
+}
+
+func (x *Place) GetKind() PlaceKind {
+	if x != nil {
+		return x.Kind
+	}
+	return PlaceKind_PLACE_KIND_UNSPECIFIED
+}
+
+func (x *Place) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *Place) GetShownPath() string {
+	if x != nil {
+		return x.ShownPath
+	}
+	return ""
+}
+
+func (x *Place) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Place) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *Place) GetOwner() string {
+	if x != nil {
+		return x.Owner
+	}
+	return ""
+}
+
+func (x *Place) GetYours() bool {
+	if x != nil {
+		return x.Yours
+	}
+	return false
+}
+
+func (x *Place) GetPrivate() bool {
+	if x != nil {
+		return x.Private
+	}
+	return false
+}
+
+func (x *Place) GetSize() int64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
+func (x *Place) GetProject() bool {
+	if x != nil {
+		return x.Project
+	}
+	return false
+}
+
+func (x *Place) GetLastUsed() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastUsed
+	}
+	return nil
+}
+
+type CheckPlaceRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Exactly one of `path`, `url` or a new project (`path` and `url` empty).
+	// A folder of the host, absolute or from `~`.
+	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	// A git URL (https, http, ssh or `user@host:path`), or `owner/repo` of GitHub.
+	Url string `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
+	// The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`.
+	Name string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	// The first message as typed so far: names a new project when `name` is empty.
+	Task          string `protobuf:"bytes,4,opt,name=task,proto3" json:"task,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckPlaceRequest) Reset() {
+	*x = CheckPlaceRequest{}
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[256]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckPlaceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckPlaceRequest) ProtoMessage() {}
+
+func (x *CheckPlaceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[256]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckPlaceRequest.ProtoReflect.Descriptor instead.
+func (*CheckPlaceRequest) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{256}
+}
+
+func (x *CheckPlaceRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *CheckPlaceRequest) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *CheckPlaceRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CheckPlaceRequest) GetTask() string {
+	if x != nil {
+		return x.Task
+	}
+	return ""
+}
+
+type CheckPlaceResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A folder inside a repo gives the repo, and a URL already cloned here gives that clone.
+	Place *Place `protobuf:"bytes,1,opt,name=place,proto3" json:"place,omitempty"`
+	// Why a lead can't start there, in a line for the user; empty when it can.
+	Problem string `protobuf:"bytes,2,opt,name=problem,proto3" json:"problem,omitempty"`
+	// For a FOLDER: what its first commit would hold. The user must see it before StartProject.
+	FirstCommit   *FirstCommit `protobuf:"bytes,3,opt,name=first_commit,json=firstCommit,proto3" json:"first_commit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckPlaceResponse) Reset() {
+	*x = CheckPlaceResponse{}
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[257]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckPlaceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckPlaceResponse) ProtoMessage() {}
+
+func (x *CheckPlaceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[257]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckPlaceResponse.ProtoReflect.Descriptor instead.
+func (*CheckPlaceResponse) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{257}
+}
+
+func (x *CheckPlaceResponse) GetPlace() *Place {
+	if x != nil {
+		return x.Place
+	}
+	return nil
+}
+
+func (x *CheckPlaceResponse) GetProblem() string {
+	if x != nil {
+		return x.Problem
+	}
+	return ""
+}
+
+func (x *CheckPlaceResponse) GetFirstCommit() *FirstCommit {
+	if x != nil {
+		return x.FirstCommit
+	}
+	return nil
+}
+
+// The first commit of a folder without git. A lead works in a worktree, which has only what is committed.
+type FirstCommit struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The files, by name, at most 1000.
+	Files []*FirstCommitFile `protobuf:"bytes,1,rep,name=files,proto3" json:"files,omitempty"`
+	// How many there are in all, and their size in bytes.
+	Count int32 `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	Size  int64 `protobuf:"varint,3,opt,name=size,proto3" json:"size,omitempty"`
+	// Files that stay out: those that look like secrets, are too large for GitHub, or belong to a repo inside the folder.
+	// What `.gitignore` names is in neither list. At most 1000. They stay in the folder; the lead does not see them.
+	LeftOut []*FirstCommitFile `protobuf:"bytes,4,rep,name=left_out,json=leftOut,proto3" json:"left_out,omitempty"`
+	// Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files (their names, sizes and times).
+	Seen          string `protobuf:"bytes,5,opt,name=seen,proto3" json:"seen,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FirstCommit) Reset() {
+	*x = FirstCommit{}
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[258]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FirstCommit) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FirstCommit) ProtoMessage() {}
+
+func (x *FirstCommit) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[258]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FirstCommit.ProtoReflect.Descriptor instead.
+func (*FirstCommit) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{258}
+}
+
+func (x *FirstCommit) GetFiles() []*FirstCommitFile {
+	if x != nil {
+		return x.Files
+	}
+	return nil
+}
+
+func (x *FirstCommit) GetCount() int32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+func (x *FirstCommit) GetSize() int64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
+func (x *FirstCommit) GetLeftOut() []*FirstCommitFile {
+	if x != nil {
+		return x.LeftOut
+	}
+	return nil
+}
+
+func (x *FirstCommit) GetSeen() string {
+	if x != nil {
+		return x.Seen
+	}
+	return ""
+}
+
+type FirstCommitFile struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// From the folder.
+	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	Size int64  `protobuf:"varint,2,opt,name=size,proto3" json:"size,omitempty"`
+	// For one that stays out: "secret", "large" or "repo".
+	Why           string `protobuf:"bytes,3,opt,name=why,proto3" json:"why,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FirstCommitFile) Reset() {
+	*x = FirstCommitFile{}
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[259]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FirstCommitFile) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FirstCommitFile) ProtoMessage() {}
+
+func (x *FirstCommitFile) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[259]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FirstCommitFile.ProtoReflect.Descriptor instead.
+func (*FirstCommitFile) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{259}
+}
+
+func (x *FirstCommitFile) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *FirstCommitFile) GetSize() int64 {
+	if x != nil {
+		return x.Size
+	}
+	return 0
+}
+
+func (x *FirstCommitFile) GetWhy() string {
+	if x != nil {
+		return x.Why
+	}
+	return ""
+}
+
+type StartProjectRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	// The place, as in CheckPlaceRequest.
+	Path string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	Url  string `protobuf:"bytes,3,opt,name=url,proto3" json:"url,omitempty"`
+	Name string `protobuf:"bytes,4,opt,name=name,proto3" json:"name,omitempty"`
+	// For a FOLDER: FirstCommit.seen of the list the user saw. Refused when the folder's files changed since.
+	FirstCommitSeen string `protobuf:"bytes,5,opt,name=first_commit_seen,json=firstCommitSeen,proto3" json:"first_commit_seen,omitempty"`
+	// The lead to start: a SpawnAgentRequest without `repo`, `group`, `host` and `meta`, in an open run of the caller's
+	// making (StartRun; files of the message are sent to that run first).
+	Lead          *SpawnAgentRequest `protobuf:"bytes,6,opt,name=lead,proto3" json:"lead,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartProjectRequest) Reset() {
+	*x = StartProjectRequest{}
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[260]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartProjectRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartProjectRequest) ProtoMessage() {}
+
+func (x *StartProjectRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[260]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartProjectRequest.ProtoReflect.Descriptor instead.
+func (*StartProjectRequest) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{260}
+}
+
+func (x *StartProjectRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *StartProjectRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *StartProjectRequest) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *StartProjectRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *StartProjectRequest) GetFirstCommitSeen() string {
+	if x != nil {
+		return x.FirstCommitSeen
+	}
+	return ""
+}
+
+func (x *StartProjectRequest) GetLead() *SpawnAgentRequest {
+	if x != nil {
+		return x.Lead
+	}
+	return nil
+}
+
+type StartProjectResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Start         *ProjectStart          `protobuf:"bytes,1,opt,name=start,proto3" json:"start,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartProjectResponse) Reset() {
+	*x = StartProjectResponse{}
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[261]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartProjectResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartProjectResponse) ProtoMessage() {}
+
+func (x *StartProjectResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[261]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartProjectResponse.ProtoReflect.Descriptor instead.
+func (*StartProjectResponse) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{261}
+}
+
+func (x *StartProjectResponse) GetStart() *ProjectStart {
+	if x != nil {
+		return x.Start
+	}
+	return nil
+}
+
+type ProjectStart struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Place *Place                 `protobuf:"bytes,2,opt,name=place,proto3" json:"place,omitempty"`
+	State ProjectStartState      `protobuf:"varint,3,opt,name=state,proto3,enum=agentmesh.v1.ProjectStartState" json:"state,omitempty"`
+	// How far a clone is, 0 to 100, never going back; and git's own words for it ("Receiving objects, 12.3 MiB").
+	Percent int32  `protobuf:"varint,4,opt,name=percent,proto3" json:"percent,omitempty"`
+	Detail  string `protobuf:"bytes,5,opt,name=detail,proto3" json:"detail,omitempty"`
+	Error   string `protobuf:"bytes,6,opt,name=error,proto3" json:"error,omitempty"`
+	RunId   string `protobuf:"bytes,7,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	// Once DONE.
+	AgentId string `protobuf:"bytes,8,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	// As it was given, until DONE.
+	Lead          *SpawnAgentRequest     `protobuf:"bytes,9,opt,name=lead,proto3" json:"lead,omitempty"`
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProjectStart) Reset() {
+	*x = ProjectStart{}
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[262]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProjectStart) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProjectStart) ProtoMessage() {}
+
+func (x *ProjectStart) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[262]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProjectStart.ProtoReflect.Descriptor instead.
+func (*ProjectStart) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{262}
+}
+
+func (x *ProjectStart) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ProjectStart) GetPlace() *Place {
+	if x != nil {
+		return x.Place
+	}
+	return nil
+}
+
+func (x *ProjectStart) GetState() ProjectStartState {
+	if x != nil {
+		return x.State
+	}
+	return ProjectStartState_PROJECT_START_STATE_UNSPECIFIED
+}
+
+func (x *ProjectStart) GetPercent() int32 {
+	if x != nil {
+		return x.Percent
+	}
+	return 0
+}
+
+func (x *ProjectStart) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+func (x *ProjectStart) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+func (x *ProjectStart) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *ProjectStart) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+func (x *ProjectStart) GetLead() *SpawnAgentRequest {
+	if x != nil {
+		return x.Lead
+	}
+	return nil
+}
+
+func (x *ProjectStart) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+type ListProjectStartsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListProjectStartsRequest) Reset() {
+	*x = ListProjectStartsRequest{}
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[263]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListProjectStartsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListProjectStartsRequest) ProtoMessage() {}
+
+func (x *ListProjectStartsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[263]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListProjectStartsRequest.ProtoReflect.Descriptor instead.
+func (*ListProjectStartsRequest) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{263}
+}
+
+type ListProjectStartsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Starts        []*ProjectStart        `protobuf:"bytes,1,rep,name=starts,proto3" json:"starts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListProjectStartsResponse) Reset() {
+	*x = ListProjectStartsResponse{}
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[264]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListProjectStartsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListProjectStartsResponse) ProtoMessage() {}
+
+func (x *ListProjectStartsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[264]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListProjectStartsResponse.ProtoReflect.Descriptor instead.
+func (*ListProjectStartsResponse) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{264}
+}
+
+func (x *ListProjectStartsResponse) GetStarts() []*ProjectStart {
+	if x != nil {
+		return x.Starts
+	}
+	return nil
+}
+
+type EndProjectStartRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Meta          *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EndProjectStartRequest) Reset() {
+	*x = EndProjectStartRequest{}
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[265]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EndProjectStartRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EndProjectStartRequest) ProtoMessage() {}
+
+func (x *EndProjectStartRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[265]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EndProjectStartRequest.ProtoReflect.Descriptor instead.
+func (*EndProjectStartRequest) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{265}
+}
+
+func (x *EndProjectStartRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *EndProjectStartRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type EndProjectStartResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EndProjectStartResponse) Reset() {
+	*x = EndProjectStartResponse{}
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[266]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EndProjectStartResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EndProjectStartResponse) ProtoMessage() {}
+
+func (x *EndProjectStartResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[266]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EndProjectStartResponse.ProtoReflect.Descriptor instead.
+func (*EndProjectStartResponse) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{266}
+}
+
 type AddHostRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
@@ -18424,7 +19533,7 @@ type AddHostRequest struct {
 
 func (x *AddHostRequest) Reset() {
 	*x = AddHostRequest{}
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[253]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[267]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18436,7 +19545,7 @@ func (x *AddHostRequest) String() string {
 func (*AddHostRequest) ProtoMessage() {}
 
 func (x *AddHostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[253]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[267]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18449,7 +19558,7 @@ func (x *AddHostRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddHostRequest.ProtoReflect.Descriptor instead.
 func (*AddHostRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{253}
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{267}
 }
 
 func (x *AddHostRequest) GetMeta() *RequestMeta {
@@ -18493,7 +19602,7 @@ type AddHostResponse struct {
 
 func (x *AddHostResponse) Reset() {
 	*x = AddHostResponse{}
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[254]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[268]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18505,7 +19614,7 @@ func (x *AddHostResponse) String() string {
 func (*AddHostResponse) ProtoMessage() {}
 
 func (x *AddHostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[254]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[268]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18518,7 +19627,7 @@ func (x *AddHostResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddHostResponse.ProtoReflect.Descriptor instead.
 func (*AddHostResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{254}
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{268}
 }
 
 func (x *AddHostResponse) GetHost() *Host {
@@ -18543,7 +19652,7 @@ type ListHostsRequest struct {
 
 func (x *ListHostsRequest) Reset() {
 	*x = ListHostsRequest{}
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[255]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[269]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18555,7 +19664,7 @@ func (x *ListHostsRequest) String() string {
 func (*ListHostsRequest) ProtoMessage() {}
 
 func (x *ListHostsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[255]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[269]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18568,7 +19677,7 @@ func (x *ListHostsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListHostsRequest.ProtoReflect.Descriptor instead.
 func (*ListHostsRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{255}
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{269}
 }
 
 type ListHostsResponse struct {
@@ -18580,7 +19689,7 @@ type ListHostsResponse struct {
 
 func (x *ListHostsResponse) Reset() {
 	*x = ListHostsResponse{}
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[256]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[270]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18592,7 +19701,7 @@ func (x *ListHostsResponse) String() string {
 func (*ListHostsResponse) ProtoMessage() {}
 
 func (x *ListHostsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[256]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[270]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18605,7 +19714,7 @@ func (x *ListHostsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListHostsResponse.ProtoReflect.Descriptor instead.
 func (*ListHostsResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{256}
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{270}
 }
 
 func (x *ListHostsResponse) GetHosts() []*Host {
@@ -18626,7 +19735,7 @@ type RemoveHostRequest struct {
 
 func (x *RemoveHostRequest) Reset() {
 	*x = RemoveHostRequest{}
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[257]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[271]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18638,7 +19747,7 @@ func (x *RemoveHostRequest) String() string {
 func (*RemoveHostRequest) ProtoMessage() {}
 
 func (x *RemoveHostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[257]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[271]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18651,7 +19760,7 @@ func (x *RemoveHostRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveHostRequest.ProtoReflect.Descriptor instead.
 func (*RemoveHostRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{257}
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{271}
 }
 
 func (x *RemoveHostRequest) GetMeta() *RequestMeta {
@@ -18677,7 +19786,7 @@ type RemoveHostResponse struct {
 
 func (x *RemoveHostResponse) Reset() {
 	*x = RemoveHostResponse{}
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[258]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[272]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18689,7 +19798,7 @@ func (x *RemoveHostResponse) String() string {
 func (*RemoveHostResponse) ProtoMessage() {}
 
 func (x *RemoveHostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[258]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[272]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18702,7 +19811,7 @@ func (x *RemoveHostResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveHostResponse.ProtoReflect.Descriptor instead.
 func (*RemoveHostResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{258}
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{272}
 }
 
 func (x *RemoveHostResponse) GetHostId() string {
@@ -18723,7 +19832,7 @@ type PingHostRequest struct {
 
 func (x *PingHostRequest) Reset() {
 	*x = PingHostRequest{}
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[259]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[273]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18735,7 +19844,7 @@ func (x *PingHostRequest) String() string {
 func (*PingHostRequest) ProtoMessage() {}
 
 func (x *PingHostRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[259]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[273]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18748,7 +19857,7 @@ func (x *PingHostRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PingHostRequest.ProtoReflect.Descriptor instead.
 func (*PingHostRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{259}
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{273}
 }
 
 func (x *PingHostRequest) GetMeta() *RequestMeta {
@@ -18778,7 +19887,7 @@ type PingHostResponse struct {
 
 func (x *PingHostResponse) Reset() {
 	*x = PingHostResponse{}
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[260]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[274]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18790,7 +19899,7 @@ func (x *PingHostResponse) String() string {
 func (*PingHostResponse) ProtoMessage() {}
 
 func (x *PingHostResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[260]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[274]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18803,7 +19912,7 @@ func (x *PingHostResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PingHostResponse.ProtoReflect.Descriptor instead.
 func (*PingHostResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{260}
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{274}
 }
 
 func (x *PingHostResponse) GetHost() *Host {
@@ -18851,7 +19960,7 @@ type CreateGuestRunRequest struct {
 
 func (x *CreateGuestRunRequest) Reset() {
 	*x = CreateGuestRunRequest{}
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[261]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[275]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18863,7 +19972,7 @@ func (x *CreateGuestRunRequest) String() string {
 func (*CreateGuestRunRequest) ProtoMessage() {}
 
 func (x *CreateGuestRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[261]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[275]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18876,7 +19985,7 @@ func (x *CreateGuestRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateGuestRunRequest.ProtoReflect.Descriptor instead.
 func (*CreateGuestRunRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{261}
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{275}
 }
 
 func (x *CreateGuestRunRequest) GetMeta() *RequestMeta {
@@ -18929,7 +20038,7 @@ type CreateGuestRunResponse struct {
 
 func (x *CreateGuestRunResponse) Reset() {
 	*x = CreateGuestRunResponse{}
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[262]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[276]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -18941,7 +20050,7 @@ func (x *CreateGuestRunResponse) String() string {
 func (*CreateGuestRunResponse) ProtoMessage() {}
 
 func (x *CreateGuestRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[262]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[276]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -18954,7 +20063,7 @@ func (x *CreateGuestRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateGuestRunResponse.ProtoReflect.Descriptor instead.
 func (*CreateGuestRunResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{262}
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{276}
 }
 
 func (x *CreateGuestRunResponse) GetRun() *Run {
@@ -19002,7 +20111,7 @@ type CloseGuestRunRequest struct {
 
 func (x *CloseGuestRunRequest) Reset() {
 	*x = CloseGuestRunRequest{}
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[263]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[277]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19014,7 +20123,7 @@ func (x *CloseGuestRunRequest) String() string {
 func (*CloseGuestRunRequest) ProtoMessage() {}
 
 func (x *CloseGuestRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[263]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[277]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19027,7 +20136,7 @@ func (x *CloseGuestRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseGuestRunRequest.ProtoReflect.Descriptor instead.
 func (*CloseGuestRunRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{263}
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{277}
 }
 
 func (x *CloseGuestRunRequest) GetMeta() *RequestMeta {
@@ -19053,7 +20162,7 @@ type CloseGuestRunResponse struct {
 
 func (x *CloseGuestRunResponse) Reset() {
 	*x = CloseGuestRunResponse{}
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[264]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[278]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19065,7 +20174,7 @@ func (x *CloseGuestRunResponse) String() string {
 func (*CloseGuestRunResponse) ProtoMessage() {}
 
 func (x *CloseGuestRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[264]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[278]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19078,7 +20187,7 @@ func (x *CloseGuestRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseGuestRunResponse.ProtoReflect.Descriptor instead.
 func (*CloseGuestRunResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{264}
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{278}
 }
 
 func (x *CloseGuestRunResponse) GetRun() *Run {
@@ -19107,7 +20216,7 @@ type ListModelChoicesRequest struct {
 
 func (x *ListModelChoicesRequest) Reset() {
 	*x = ListModelChoicesRequest{}
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[265]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[279]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19119,7 +20228,7 @@ func (x *ListModelChoicesRequest) String() string {
 func (*ListModelChoicesRequest) ProtoMessage() {}
 
 func (x *ListModelChoicesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[265]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[279]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19132,7 +20241,7 @@ func (x *ListModelChoicesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListModelChoicesRequest.ProtoReflect.Descriptor instead.
 func (*ListModelChoicesRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{265}
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{279}
 }
 
 func (x *ListModelChoicesRequest) GetAgent() string {
@@ -19187,7 +20296,7 @@ type ModelDefault struct {
 
 func (x *ModelDefault) Reset() {
 	*x = ModelDefault{}
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[266]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[280]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19199,7 +20308,7 @@ func (x *ModelDefault) String() string {
 func (*ModelDefault) ProtoMessage() {}
 
 func (x *ModelDefault) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[266]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[280]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19212,7 +20321,7 @@ func (x *ModelDefault) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelDefault.ProtoReflect.Descriptor instead.
 func (*ModelDefault) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{266}
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{280}
 }
 
 func (x *ModelDefault) GetModel() string {
@@ -19265,7 +20374,7 @@ type ModelChoice struct {
 
 func (x *ModelChoice) Reset() {
 	*x = ModelChoice{}
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[267]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[281]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19277,7 +20386,7 @@ func (x *ModelChoice) String() string {
 func (*ModelChoice) ProtoMessage() {}
 
 func (x *ModelChoice) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[267]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[281]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19290,7 +20399,7 @@ func (x *ModelChoice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelChoice.ProtoReflect.Descriptor instead.
 func (*ModelChoice) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{267}
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{281}
 }
 
 func (x *ModelChoice) GetId() string {
@@ -19354,7 +20463,7 @@ type CliModels struct {
 
 func (x *CliModels) Reset() {
 	*x = CliModels{}
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[268]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[282]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19366,7 +20475,7 @@ func (x *CliModels) String() string {
 func (*CliModels) ProtoMessage() {}
 
 func (x *CliModels) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[268]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[282]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19379,7 +20488,7 @@ func (x *CliModels) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CliModels.ProtoReflect.Descriptor instead.
 func (*CliModels) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{268}
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{282}
 }
 
 func (x *CliModels) GetKind() string {
@@ -19440,7 +20549,7 @@ type ListModelChoicesResponse struct {
 
 func (x *ListModelChoicesResponse) Reset() {
 	*x = ListModelChoicesResponse{}
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[269]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[283]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19452,7 +20561,7 @@ func (x *ListModelChoicesResponse) String() string {
 func (*ListModelChoicesResponse) ProtoMessage() {}
 
 func (x *ListModelChoicesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[269]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[283]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19465,7 +20574,7 @@ func (x *ListModelChoicesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListModelChoicesResponse.ProtoReflect.Descriptor instead.
 func (*ListModelChoicesResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{269}
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{283}
 }
 
 func (x *ListModelChoicesResponse) GetClis() []*CliModels {
@@ -19517,7 +20626,7 @@ type CompleteRequest struct {
 
 func (x *CompleteRequest) Reset() {
 	*x = CompleteRequest{}
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[270]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[284]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19529,7 +20638,7 @@ func (x *CompleteRequest) String() string {
 func (*CompleteRequest) ProtoMessage() {}
 
 func (x *CompleteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[270]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[284]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19542,7 +20651,7 @@ func (x *CompleteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteRequest.ProtoReflect.Descriptor instead.
 func (*CompleteRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{270}
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{284}
 }
 
 func (x *CompleteRequest) GetMeta() *RequestMeta {
@@ -19684,7 +20793,7 @@ type CompleteResponse struct {
 
 func (x *CompleteResponse) Reset() {
 	*x = CompleteResponse{}
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[271]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[285]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19696,7 +20805,7 @@ func (x *CompleteResponse) String() string {
 func (*CompleteResponse) ProtoMessage() {}
 
 func (x *CompleteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[271]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[285]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19709,7 +20818,7 @@ func (x *CompleteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteResponse.ProtoReflect.Descriptor instead.
 func (*CompleteResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{271}
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{285}
 }
 
 func (x *CompleteResponse) GetText() string {
@@ -19831,7 +20940,7 @@ type HoldLocalEngineRequest struct {
 
 func (x *HoldLocalEngineRequest) Reset() {
 	*x = HoldLocalEngineRequest{}
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[272]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[286]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19843,7 +20952,7 @@ func (x *HoldLocalEngineRequest) String() string {
 func (*HoldLocalEngineRequest) ProtoMessage() {}
 
 func (x *HoldLocalEngineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[272]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[286]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19856,7 +20965,7 @@ func (x *HoldLocalEngineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HoldLocalEngineRequest.ProtoReflect.Descriptor instead.
 func (*HoldLocalEngineRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{272}
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{286}
 }
 
 func (x *HoldLocalEngineRequest) GetMeta() *RequestMeta {
@@ -19967,7 +21076,7 @@ type HoldLocalEngineResponse struct {
 
 func (x *HoldLocalEngineResponse) Reset() {
 	*x = HoldLocalEngineResponse{}
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[273]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[287]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19979,7 +21088,7 @@ func (x *HoldLocalEngineResponse) String() string {
 func (*HoldLocalEngineResponse) ProtoMessage() {}
 
 func (x *HoldLocalEngineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[273]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[287]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19992,7 +21101,7 @@ func (x *HoldLocalEngineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HoldLocalEngineResponse.ProtoReflect.Descriptor instead.
 func (*HoldLocalEngineResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{273}
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{287}
 }
 
 func (x *HoldLocalEngineResponse) GetEngine() *LocalEngine {
@@ -20040,7 +21149,7 @@ type ReleaseLocalEngineRequest struct {
 
 func (x *ReleaseLocalEngineRequest) Reset() {
 	*x = ReleaseLocalEngineRequest{}
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[274]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[288]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20052,7 +21161,7 @@ func (x *ReleaseLocalEngineRequest) String() string {
 func (*ReleaseLocalEngineRequest) ProtoMessage() {}
 
 func (x *ReleaseLocalEngineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[274]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[288]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20065,7 +21174,7 @@ func (x *ReleaseLocalEngineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseLocalEngineRequest.ProtoReflect.Descriptor instead.
 func (*ReleaseLocalEngineRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{274}
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{288}
 }
 
 func (x *ReleaseLocalEngineRequest) GetMeta() *RequestMeta {
@@ -20093,7 +21202,7 @@ type ReleaseLocalEngineResponse struct {
 
 func (x *ReleaseLocalEngineResponse) Reset() {
 	*x = ReleaseLocalEngineResponse{}
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[275]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[289]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20105,7 +21214,7 @@ func (x *ReleaseLocalEngineResponse) String() string {
 func (*ReleaseLocalEngineResponse) ProtoMessage() {}
 
 func (x *ReleaseLocalEngineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_mesh_proto_msgTypes[275]
+	mi := &file_agentmesh_v1_mesh_proto_msgTypes[289]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20118,7 +21227,7 @@ func (x *ReleaseLocalEngineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseLocalEngineResponse.ProtoReflect.Descriptor instead.
 func (*ReleaseLocalEngineResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{275}
+	return file_agentmesh_v1_mesh_proto_rawDescGZIP(), []int{289}
 }
 
 func (x *ReleaseLocalEngineResponse) GetHold() *LocalHold {
@@ -21492,7 +22601,75 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x04mode\x18\b \x01(\tR\x04mode\x12\x12\n" +
 	"\x04pace\x18\t \x01(\tR\x04pace\"I\n" +
 	"\x14ListProjectsResponse\x121\n" +
-	"\bprojects\x18\x01 \x03(\v2\x15.agentmesh.v1.ProjectR\bprojects\"\x8c\x01\n" +
+	"\bprojects\x18\x01 \x03(\v2\x15.agentmesh.v1.ProjectR\bprojects\"\\\n" +
+	"\x11ListPlacesRequest\x12\x14\n" +
+	"\x05query\x18\x01 \x01(\tR\x05query\x121\n" +
+	"\x06source\x18\x02 \x01(\x0e2\x19.agentmesh.v1.PlaceSourceR\x06source\"[\n" +
+	"\x12ListPlacesResponse\x12+\n" +
+	"\x06places\x18\x01 \x03(\v2\x13.agentmesh.v1.PlaceR\x06places\x12\x18\n" +
+	"\aproblem\x18\x02 \x01(\tR\aproblem\"\xba\x02\n" +
+	"\x05Place\x12+\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\x17.agentmesh.v1.PlaceKindR\x04kind\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1d\n" +
+	"\n" +
+	"shown_path\x18\x03 \x01(\tR\tshownPath\x12\x12\n" +
+	"\x04name\x18\x04 \x01(\tR\x04name\x12\x10\n" +
+	"\x03url\x18\x05 \x01(\tR\x03url\x12\x14\n" +
+	"\x05owner\x18\x06 \x01(\tR\x05owner\x12\x14\n" +
+	"\x05yours\x18\a \x01(\bR\x05yours\x12\x18\n" +
+	"\aprivate\x18\b \x01(\bR\aprivate\x12\x12\n" +
+	"\x04size\x18\t \x01(\x03R\x04size\x12\x18\n" +
+	"\aproject\x18\n" +
+	" \x01(\bR\aproject\x127\n" +
+	"\tlast_used\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\blastUsed\"g\n" +
+	"\x11CheckPlaceRequest\x12\x18\n" +
+	"\x04path\x18\x01 \x01(\tB\x04\x98\xb5\x18\x01R\x04path\x12\x10\n" +
+	"\x03url\x18\x02 \x01(\tR\x03url\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12\x12\n" +
+	"\x04task\x18\x04 \x01(\tR\x04task\"\x97\x01\n" +
+	"\x12CheckPlaceResponse\x12)\n" +
+	"\x05place\x18\x01 \x01(\v2\x13.agentmesh.v1.PlaceR\x05place\x12\x18\n" +
+	"\aproblem\x18\x02 \x01(\tR\aproblem\x12<\n" +
+	"\ffirst_commit\x18\x03 \x01(\v2\x19.agentmesh.v1.FirstCommitR\vfirstCommit\"\xba\x01\n" +
+	"\vFirstCommit\x123\n" +
+	"\x05files\x18\x01 \x03(\v2\x1d.agentmesh.v1.FirstCommitFileR\x05files\x12\x14\n" +
+	"\x05count\x18\x02 \x01(\x05R\x05count\x12\x12\n" +
+	"\x04size\x18\x03 \x01(\x03R\x04size\x128\n" +
+	"\bleft_out\x18\x04 \x03(\v2\x1d.agentmesh.v1.FirstCommitFileR\aleftOut\x12\x12\n" +
+	"\x04seen\x18\x05 \x01(\tR\x04seen\"K\n" +
+	"\x0fFirstCommitFile\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
+	"\x04size\x18\x02 \x01(\x03R\x04size\x12\x10\n" +
+	"\x03why\x18\x03 \x01(\tR\x03why\"\xe5\x01\n" +
+	"\x13StartProjectRequest\x12-\n" +
+	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x18\n" +
+	"\x04path\x18\x02 \x01(\tB\x04\x98\xb5\x18\x01R\x04path\x12\x10\n" +
+	"\x03url\x18\x03 \x01(\tR\x03url\x12\x12\n" +
+	"\x04name\x18\x04 \x01(\tR\x04name\x12*\n" +
+	"\x11first_commit_seen\x18\x05 \x01(\tR\x0ffirstCommitSeen\x123\n" +
+	"\x04lead\x18\x06 \x01(\v2\x1f.agentmesh.v1.SpawnAgentRequestR\x04lead\"H\n" +
+	"\x14StartProjectResponse\x120\n" +
+	"\x05start\x18\x01 \x01(\v2\x1a.agentmesh.v1.ProjectStartR\x05start\"\xea\x02\n" +
+	"\fProjectStart\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12)\n" +
+	"\x05place\x18\x02 \x01(\v2\x13.agentmesh.v1.PlaceR\x05place\x125\n" +
+	"\x05state\x18\x03 \x01(\x0e2\x1f.agentmesh.v1.ProjectStartStateR\x05state\x12\x18\n" +
+	"\apercent\x18\x04 \x01(\x05R\apercent\x12\x16\n" +
+	"\x06detail\x18\x05 \x01(\tR\x06detail\x12\x14\n" +
+	"\x05error\x18\x06 \x01(\tR\x05error\x12\x15\n" +
+	"\x06run_id\x18\a \x01(\tR\x05runId\x12\x19\n" +
+	"\bagent_id\x18\b \x01(\tR\aagentId\x123\n" +
+	"\x04lead\x18\t \x01(\v2\x1f.agentmesh.v1.SpawnAgentRequestR\x04lead\x129\n" +
+	"\n" +
+	"created_at\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\x1a\n" +
+	"\x18ListProjectStartsRequest\"O\n" +
+	"\x19ListProjectStartsResponse\x122\n" +
+	"\x06starts\x18\x01 \x03(\v2\x1a.agentmesh.v1.ProjectStartR\x06starts\"W\n" +
+	"\x16EndProjectStartRequest\x12-\n" +
+	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\"\x19\n" +
+	"\x17EndProjectStartResponse\"\x8c\x01\n" +
 	"\x0eAddHostRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x10\n" +
 	"\x03uri\x18\x02 \x01(\tR\x03uri\x12\x12\n" +
@@ -21658,13 +22835,29 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x14PERMISSION_KIND_TOOL\x10\x01\x12\x1c\n" +
 	"\x18PERMISSION_KIND_QUESTION\x10\x02\x12\x18\n" +
 	"\x14PERMISSION_KIND_PLAN\x10\x03\x12\x1f\n" +
-	"\x1bPERMISSION_KIND_ELICITATION\x10\x04*\x82\x01\n" +
+	"\x1bPERMISSION_KIND_ELICITATION\x10\x04*[\n" +
+	"\vPlaceSource\x12\x1c\n" +
+	"\x18PLACE_SOURCE_UNSPECIFIED\x10\x00\x12\x15\n" +
+	"\x11PLACE_SOURCE_HOST\x10\x01\x12\x17\n" +
+	"\x13PLACE_SOURCE_GITHUB\x10\x02*~\n" +
+	"\tPlaceKind\x12\x1a\n" +
+	"\x16PLACE_KIND_UNSPECIFIED\x10\x00\x12\x13\n" +
+	"\x0fPLACE_KIND_REPO\x10\x01\x12\x15\n" +
+	"\x11PLACE_KIND_FOLDER\x10\x02\x12\x15\n" +
+	"\x11PLACE_KIND_REMOTE\x10\x03\x12\x12\n" +
+	"\x0ePLACE_KIND_NEW\x10\x04*\xbb\x01\n" +
+	"\x11ProjectStartState\x12#\n" +
+	"\x1fPROJECT_START_STATE_UNSPECIFIED\x10\x00\x12!\n" +
+	"\x1dPROJECT_START_STATE_PREPARING\x10\x01\x12 \n" +
+	"\x1cPROJECT_START_STATE_STARTING\x10\x02\x12\x1c\n" +
+	"\x18PROJECT_START_STATE_DONE\x10\x03\x12\x1e\n" +
+	"\x1aPROJECT_START_STATE_FAILED\x10\x04*\x82\x01\n" +
 	"\tModelMove\x12\x1a\n" +
 	"\x16MODEL_MOVE_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fMODEL_MOVE_SAME\x10\x01\x12\x17\n" +
 	"\x13MODEL_MOVE_HANDOVER\x10\x02\x12\x13\n" +
 	"\x0fMODEL_MOVE_LEAD\x10\x03\x12\x16\n" +
-	"\x12MODEL_MOVE_REFUSED\x10\x042\xaf\xa5\x02\n" +
+	"\x12MODEL_MOVE_REFUSED\x10\x042Ȭ\x02\n" +
 	"\vMeshService\x12\x98\x01\n" +
 	"\x05Hello\x12\x1a.agentmesh.v1.HelloRequest\x1a\x1b.agentmesh.v1.HelloResponse\"V\x8a\xb5\x18R\n" +
 	"\t\x01\x02\x03\x04\t\x05\x06\a\b\"EShow the daemon's id, version and capabilities, and who you are to it\x12a\n" +
@@ -21788,7 +22981,19 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x04\x01\x02\x05\x06\x1a\n" +
 	"pr-classes\"]List the review classes proposed and decided for pull requests, with their reasons and totals\x12\xc8\x01\n" +
 	"\fListProjects\x12!.agentmesh.v1.ListProjectsRequest\x1a\".agentmesh.v1.ListProjectsResponse\"q\x8a\xb5\x18m\n" +
-	"\x03\x01\x05\x06\x1a\bprojects\"\\List the repos this host can start work in, with their default branch and open pull requests\x12\xac\x01\n" +
+	"\x03\x01\x05\x06\x1a\bprojects\"\\List the repos this host can start work in, with their default branch and open pull requests\x12\xb3\x01\n" +
+	"\n" +
+	"ListPlaces\x12\x1f.agentmesh.v1.ListPlacesRequest\x1a .agentmesh.v1.ListPlacesResponse\"b\x8a\xb5\x18^\n" +
+	"\x01\x05\x1a\x06places\"QFind a place to work: a repo or folder of this host, or a repo of yours on GitHub\x12\xbd\x01\n" +
+	"\n" +
+	"CheckPlace\x12\x1f.agentmesh.v1.CheckPlaceRequest\x1a .agentmesh.v1.CheckPlaceResponse\"l\x8a\xb5\x18h\n" +
+	"\x01\x05\x1a\vcheck-place\"VSay what starting in a folder, a repo's URL or a new project would do; changes nothing\x12\xa6\x01\n" +
+	"\fStartProject\x12!.agentmesh.v1.StartProjectRequest\x1a\".agentmesh.v1.StartProjectResponse\"O\x8a\xb5\x18K\n" +
+	"\x01\x05\x10\x01\x1a\rstart-project\"5Clone, create or add a project and start a lead in it\x12\xc8\x01\n" +
+	"\x11ListProjectStarts\x12&.agentmesh.v1.ListProjectStartsRequest\x1a'.agentmesh.v1.ListProjectStartsResponse\"b\x8a\xb5\x18^\n" +
+	"\x01\x05\x1a\x0eproject-starts\"IList the project starts at work, failed or just done, with their progress\x12\xac\x01\n" +
+	"\x0fEndProjectStart\x12$.agentmesh.v1.EndProjectStartRequest\x1a%.agentmesh.v1.EndProjectStartResponse\"L\x8a\xb5\x18H\n" +
+	"\x01\x05\x10\x01\x1a\x11end-project-start\".Cancel a project start, or forget a failed one\x12\xac\x01\n" +
 	"\bGetBrief\x12\x1d.agentmesh.v1.GetBriefRequest\x1a\x1e.agentmesh.v1.GetBriefResponse\"a\x8a\xb5\x18]\n" +
 	"\a\x01\x02\x03\x04\t\x05\x06\x1a\x05brief\"KPrint the run's brief: the root card, notes, status and unread mail headers\x12\x8c\x01\n" +
 	"\n" +
@@ -22154,1292 +23359,1336 @@ func file_agentmesh_v1_mesh_proto_rawDescGZIP() []byte {
 	return file_agentmesh_v1_mesh_proto_rawDescData
 }
 
-var file_agentmesh_v1_mesh_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_agentmesh_v1_mesh_proto_msgTypes = make([]protoimpl.MessageInfo, 278)
+var file_agentmesh_v1_mesh_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
+var file_agentmesh_v1_mesh_proto_msgTypes = make([]protoimpl.MessageInfo, 292)
 var file_agentmesh_v1_mesh_proto_goTypes = []any{
 	(CliLogin)(0),                          // 0: agentmesh.v1.CliLogin
 	(LocalEngineState)(0),                  // 1: agentmesh.v1.LocalEngineState
 	(AgentWaitKind)(0),                     // 2: agentmesh.v1.AgentWaitKind
 	(WaitingKind)(0),                       // 3: agentmesh.v1.WaitingKind
 	(PermissionKind)(0),                    // 4: agentmesh.v1.PermissionKind
-	(ModelMove)(0),                         // 5: agentmesh.v1.ModelMove
-	(*HelloRequest)(nil),                   // 6: agentmesh.v1.HelloRequest
-	(*CliInfo)(nil),                        // 7: agentmesh.v1.CliInfo
-	(*HelloResponse)(nil),                  // 8: agentmesh.v1.HelloResponse
-	(*LocalEngineModel)(nil),               // 9: agentmesh.v1.LocalEngineModel
-	(*LocalEngine)(nil),                    // 10: agentmesh.v1.LocalEngine
-	(*LocalHold)(nil),                      // 11: agentmesh.v1.LocalHold
-	(*UpdateDaemonRequest)(nil),            // 12: agentmesh.v1.UpdateDaemonRequest
-	(*UpdateDaemonResponse)(nil),           // 13: agentmesh.v1.UpdateDaemonResponse
-	(*StartRunRequest)(nil),                // 14: agentmesh.v1.StartRunRequest
-	(*RenameRunRequest)(nil),               // 15: agentmesh.v1.RenameRunRequest
-	(*RenameRunResponse)(nil),              // 16: agentmesh.v1.RenameRunResponse
-	(*NoteWorkerRequest)(nil),              // 17: agentmesh.v1.NoteWorkerRequest
-	(*NoteWorkerResponse)(nil),             // 18: agentmesh.v1.NoteWorkerResponse
-	(*SetAgentAboutRequest)(nil),           // 19: agentmesh.v1.SetAgentAboutRequest
-	(*SetAgentAboutResponse)(nil),          // 20: agentmesh.v1.SetAgentAboutResponse
-	(*SetLanguageRequest)(nil),             // 21: agentmesh.v1.SetLanguageRequest
-	(*SetLanguageResponse)(nil),            // 22: agentmesh.v1.SetLanguageResponse
-	(*SetRunHeadlineRequest)(nil),          // 23: agentmesh.v1.SetRunHeadlineRequest
-	(*SetRunHeadlineResponse)(nil),         // 24: agentmesh.v1.SetRunHeadlineResponse
-	(*RecordDecisionRequest)(nil),          // 25: agentmesh.v1.RecordDecisionRequest
-	(*RecordDecisionResponse)(nil),         // 26: agentmesh.v1.RecordDecisionResponse
-	(*GetRunOverviewRequest)(nil),          // 27: agentmesh.v1.GetRunOverviewRequest
-	(*GetRunOverviewResponse)(nil),         // 28: agentmesh.v1.GetRunOverviewResponse
-	(*RunOverview)(nil),                    // 29: agentmesh.v1.RunOverview
-	(*OverviewAgent)(nil),                  // 30: agentmesh.v1.OverviewAgent
-	(*OverviewPR)(nil),                     // 31: agentmesh.v1.OverviewPR
-	(*OverviewSince)(nil),                  // 32: agentmesh.v1.OverviewSince
-	(*OpenViewRequest)(nil),                // 33: agentmesh.v1.OpenViewRequest
-	(*OpenViewResponse)(nil),               // 34: agentmesh.v1.OpenViewResponse
-	(*ViewRequest)(nil),                    // 35: agentmesh.v1.ViewRequest
-	(*StartRunResponse)(nil),               // 36: agentmesh.v1.StartRunResponse
-	(*StartSetupRequest)(nil),              // 37: agentmesh.v1.StartSetupRequest
-	(*StartSetupResponse)(nil),             // 38: agentmesh.v1.StartSetupResponse
-	(*ListRunsRequest)(nil),                // 39: agentmesh.v1.ListRunsRequest
-	(*ListRunsResponse)(nil),               // 40: agentmesh.v1.ListRunsResponse
-	(*MarkReadRequest)(nil),                // 41: agentmesh.v1.MarkReadRequest
-	(*MarkReadResponse)(nil),               // 42: agentmesh.v1.MarkReadResponse
-	(*SpawnAgentRequest)(nil),              // 43: agentmesh.v1.SpawnAgentRequest
-	(*LaunchArgs)(nil),                     // 44: agentmesh.v1.LaunchArgs
-	(*SpawnAgentResponse)(nil),             // 45: agentmesh.v1.SpawnAgentResponse
-	(*ListAgentsRequest)(nil),              // 46: agentmesh.v1.ListAgentsRequest
-	(*ListAgentsResponse)(nil),             // 47: agentmesh.v1.ListAgentsResponse
-	(*GetAgentRequest)(nil),                // 48: agentmesh.v1.GetAgentRequest
-	(*GetAgentResponse)(nil),               // 49: agentmesh.v1.GetAgentResponse
-	(*ChangedFile)(nil),                    // 50: agentmesh.v1.ChangedFile
-	(*GetAgentChangesRequest)(nil),         // 51: agentmesh.v1.GetAgentChangesRequest
-	(*IgnoredEntry)(nil),                   // 52: agentmesh.v1.IgnoredEntry
-	(*GetAgentChangesResponse)(nil),        // 53: agentmesh.v1.GetAgentChangesResponse
-	(*GetAgentFileDiffRequest)(nil),        // 54: agentmesh.v1.GetAgentFileDiffRequest
-	(*GetAgentFileDiffResponse)(nil),       // 55: agentmesh.v1.GetAgentFileDiffResponse
-	(*PlanItem)(nil),                       // 56: agentmesh.v1.PlanItem
-	(*GetAgentProgressRequest)(nil),        // 57: agentmesh.v1.GetAgentProgressRequest
-	(*GetAgentProgressResponse)(nil),       // 58: agentmesh.v1.GetAgentProgressResponse
-	(*ListAgentWaitsRequest)(nil),          // 59: agentmesh.v1.ListAgentWaitsRequest
-	(*ListAgentWaitsResponse)(nil),         // 60: agentmesh.v1.ListAgentWaitsResponse
-	(*AgentWaitRow)(nil),                   // 61: agentmesh.v1.AgentWaitRow
-	(*AgentWait)(nil),                      // 62: agentmesh.v1.AgentWait
-	(*ContextMark)(nil),                    // 63: agentmesh.v1.ContextMark
-	(*ArchiveAgentRequest)(nil),            // 64: agentmesh.v1.ArchiveAgentRequest
-	(*ArchiveAgentResponse)(nil),           // 65: agentmesh.v1.ArchiveAgentResponse
-	(*OpenInEditorRequest)(nil),            // 66: agentmesh.v1.OpenInEditorRequest
-	(*OpenInEditorResponse)(nil),           // 67: agentmesh.v1.OpenInEditorResponse
-	(*SetTailnetRequest)(nil),              // 68: agentmesh.v1.SetTailnetRequest
-	(*SetTailnetResponse)(nil),             // 69: agentmesh.v1.SetTailnetResponse
-	(*ModelSwap)(nil),                      // 70: agentmesh.v1.ModelSwap
-	(*StopAgentRequest)(nil),               // 71: agentmesh.v1.StopAgentRequest
-	(*StopAgentResponse)(nil),              // 72: agentmesh.v1.StopAgentResponse
-	(*Vouch)(nil),                          // 73: agentmesh.v1.Vouch
-	(*SendCrossRunRequest)(nil),            // 74: agentmesh.v1.SendCrossRunRequest
-	(*SendCrossRunResponse)(nil),           // 75: agentmesh.v1.SendCrossRunResponse
-	(*SendMessageRequest)(nil),             // 76: agentmesh.v1.SendMessageRequest
-	(*SendMessageResponse)(nil),            // 77: agentmesh.v1.SendMessageResponse
-	(*HeldTask)(nil),                       // 78: agentmesh.v1.HeldTask
-	(*ListHeldTasksRequest)(nil),           // 79: agentmesh.v1.ListHeldTasksRequest
-	(*ListHeldTasksResponse)(nil),          // 80: agentmesh.v1.ListHeldTasksResponse
-	(*CancelHeldTaskRequest)(nil),          // 81: agentmesh.v1.CancelHeldTaskRequest
-	(*CancelHeldTaskResponse)(nil),         // 82: agentmesh.v1.CancelHeldTaskResponse
-	(*SendHeldTaskRequest)(nil),            // 83: agentmesh.v1.SendHeldTaskRequest
-	(*SendHeldTaskResponse)(nil),           // 84: agentmesh.v1.SendHeldTaskResponse
-	(*BacklogItem)(nil),                    // 85: agentmesh.v1.BacklogItem
-	(*AddBacklogItemRequest)(nil),          // 86: agentmesh.v1.AddBacklogItemRequest
-	(*AddBacklogItemResponse)(nil),         // 87: agentmesh.v1.AddBacklogItemResponse
-	(*ListBacklogRequest)(nil),             // 88: agentmesh.v1.ListBacklogRequest
-	(*ListBacklogResponse)(nil),            // 89: agentmesh.v1.ListBacklogResponse
-	(*RemoveBacklogItemRequest)(nil),       // 90: agentmesh.v1.RemoveBacklogItemRequest
-	(*RemoveBacklogItemResponse)(nil),      // 91: agentmesh.v1.RemoveBacklogItemResponse
-	(*RequestBacklogStartRequest)(nil),     // 92: agentmesh.v1.RequestBacklogStartRequest
-	(*RequestBacklogStartResponse)(nil),    // 93: agentmesh.v1.RequestBacklogStartResponse
-	(*ReadInboxRequest)(nil),               // 94: agentmesh.v1.ReadInboxRequest
-	(*ReadInboxResponse)(nil),              // 95: agentmesh.v1.ReadInboxResponse
-	(*AdoptSessionRequest)(nil),            // 96: agentmesh.v1.AdoptSessionRequest
-	(*AdoptSessionResponse)(nil),           // 97: agentmesh.v1.AdoptSessionResponse
-	(*CheckAgentRequest)(nil),              // 98: agentmesh.v1.CheckAgentRequest
-	(*CheckAgentResponse)(nil),             // 99: agentmesh.v1.CheckAgentResponse
-	(*ListMessagesRequest)(nil),            // 100: agentmesh.v1.ListMessagesRequest
-	(*ListMessagesResponse)(nil),           // 101: agentmesh.v1.ListMessagesResponse
-	(*ListWaitingRequest)(nil),             // 102: agentmesh.v1.ListWaitingRequest
-	(*ListWaitingResponse)(nil),            // 103: agentmesh.v1.ListWaitingResponse
-	(*Waiting)(nil),                        // 104: agentmesh.v1.Waiting
-	(*SubscribeEventsRequest)(nil),         // 105: agentmesh.v1.SubscribeEventsRequest
-	(*SubscribeEventsResponse)(nil),        // 106: agentmesh.v1.SubscribeEventsResponse
-	(*ShellChange)(nil),                    // 107: agentmesh.v1.ShellChange
-	(*AgentActivity)(nil),                  // 108: agentmesh.v1.AgentActivity
-	(*Snapshot)(nil),                       // 109: agentmesh.v1.Snapshot
-	(*Resumed)(nil),                        // 110: agentmesh.v1.Resumed
-	(*End)(nil),                            // 111: agentmesh.v1.End
-	(*ReportHookRequest)(nil),              // 112: agentmesh.v1.ReportHookRequest
-	(*ReportHookResponse)(nil),             // 113: agentmesh.v1.ReportHookResponse
-	(*ResetRootRequest)(nil),               // 114: agentmesh.v1.ResetRootRequest
-	(*ResetRootResponse)(nil),              // 115: agentmesh.v1.ResetRootResponse
-	(*GetBriefRequest)(nil),                // 116: agentmesh.v1.GetBriefRequest
-	(*GetBriefResponse)(nil),               // 117: agentmesh.v1.GetBriefResponse
-	(*OpenTerminalRequest)(nil),            // 118: agentmesh.v1.OpenTerminalRequest
-	(*OpenShellRequest)(nil),               // 119: agentmesh.v1.OpenShellRequest
-	(*OpenShellResponse)(nil),              // 120: agentmesh.v1.OpenShellResponse
-	(*ListShellsRequest)(nil),              // 121: agentmesh.v1.ListShellsRequest
-	(*ListShellsResponse)(nil),             // 122: agentmesh.v1.ListShellsResponse
-	(*CloseShellRequest)(nil),              // 123: agentmesh.v1.CloseShellRequest
-	(*CloseShellResponse)(nil),             // 124: agentmesh.v1.CloseShellResponse
-	(*Shell)(nil),                          // 125: agentmesh.v1.Shell
-	(*OpenTerminalResponse)(nil),           // 126: agentmesh.v1.OpenTerminalResponse
-	(*ListSettingsRequest)(nil),            // 127: agentmesh.v1.ListSettingsRequest
-	(*ListSettingsResponse)(nil),           // 128: agentmesh.v1.ListSettingsResponse
-	(*SetSettingRequest)(nil),              // 129: agentmesh.v1.SetSettingRequest
-	(*SetSettingResponse)(nil),             // 130: agentmesh.v1.SetSettingResponse
-	(*ResetSettingRequest)(nil),            // 131: agentmesh.v1.ResetSettingRequest
-	(*ResetSettingResponse)(nil),           // 132: agentmesh.v1.ResetSettingResponse
-	(*SetHomeSettingRequest)(nil),          // 133: agentmesh.v1.SetHomeSettingRequest
-	(*SetHomeSettingResponse)(nil),         // 134: agentmesh.v1.SetHomeSettingResponse
-	(*ListHomeSettingsRequest)(nil),        // 135: agentmesh.v1.ListHomeSettingsRequest
-	(*ListHomeSettingsResponse)(nil),       // 136: agentmesh.v1.ListHomeSettingsResponse
-	(*GetDefaultsFeedRequest)(nil),         // 137: agentmesh.v1.GetDefaultsFeedRequest
-	(*GetDefaultsFeedResponse)(nil),        // 138: agentmesh.v1.GetDefaultsFeedResponse
-	(*CheckDefaultsFeedRequest)(nil),       // 139: agentmesh.v1.CheckDefaultsFeedRequest
-	(*CheckDefaultsFeedResponse)(nil),      // 140: agentmesh.v1.CheckDefaultsFeedResponse
-	(*ProposeDefaultsRequest)(nil),         // 141: agentmesh.v1.ProposeDefaultsRequest
-	(*ProposeDefaultsResponse)(nil),        // 142: agentmesh.v1.ProposeDefaultsResponse
-	(*DefaultsFeed)(nil),                   // 143: agentmesh.v1.DefaultsFeed
-	(*ListProfilesRequest)(nil),            // 144: agentmesh.v1.ListProfilesRequest
-	(*ListProfilesResponse)(nil),           // 145: agentmesh.v1.ListProfilesResponse
-	(*SetProfileRequest)(nil),              // 146: agentmesh.v1.SetProfileRequest
-	(*SetProfileResponse)(nil),             // 147: agentmesh.v1.SetProfileResponse
-	(*DeleteProfileRequest)(nil),           // 148: agentmesh.v1.DeleteProfileRequest
-	(*DeleteProfileResponse)(nil),          // 149: agentmesh.v1.DeleteProfileResponse
-	(*ImportSettingsRequest)(nil),          // 150: agentmesh.v1.ImportSettingsRequest
-	(*ImportedSetting)(nil),                // 151: agentmesh.v1.ImportedSetting
-	(*ImportSettingsResponse)(nil),         // 152: agentmesh.v1.ImportSettingsResponse
-	(*ApproveAgentRequest)(nil),            // 153: agentmesh.v1.ApproveAgentRequest
-	(*ApproveAgentResponse)(nil),           // 154: agentmesh.v1.ApproveAgentResponse
-	(*SwitchAgentRequest)(nil),             // 155: agentmesh.v1.SwitchAgentRequest
-	(*SwitchAgentResponse)(nil),            // 156: agentmesh.v1.SwitchAgentResponse
-	(*ResumeAgentRequest)(nil),             // 157: agentmesh.v1.ResumeAgentRequest
-	(*ResumeAgentResponse)(nil),            // 158: agentmesh.v1.ResumeAgentResponse
-	(*CreatePairingRequest)(nil),           // 159: agentmesh.v1.CreatePairingRequest
-	(*CreatePairingResponse)(nil),          // 160: agentmesh.v1.CreatePairingResponse
-	(*PairBrowserRequest)(nil),             // 161: agentmesh.v1.PairBrowserRequest
-	(*PairBrowserResponse)(nil),            // 162: agentmesh.v1.PairBrowserResponse
-	(*ListDevicesRequest)(nil),             // 163: agentmesh.v1.ListDevicesRequest
-	(*ListDevicesResponse)(nil),            // 164: agentmesh.v1.ListDevicesResponse
-	(*RevokeDeviceRequest)(nil),            // 165: agentmesh.v1.RevokeDeviceRequest
-	(*RevokeDeviceResponse)(nil),           // 166: agentmesh.v1.RevokeDeviceResponse
-	(*RevokeSelfRequest)(nil),              // 167: agentmesh.v1.RevokeSelfRequest
-	(*RevokeSelfResponse)(nil),             // 168: agentmesh.v1.RevokeSelfResponse
-	(*RegisterPushRequest)(nil),            // 169: agentmesh.v1.RegisterPushRequest
-	(*RegisterPushResponse)(nil),           // 170: agentmesh.v1.RegisterPushResponse
-	(*UnregisterPushRequest)(nil),          // 171: agentmesh.v1.UnregisterPushRequest
-	(*UnregisterPushResponse)(nil),         // 172: agentmesh.v1.UnregisterPushResponse
-	(*TestPushRequest)(nil),                // 173: agentmesh.v1.TestPushRequest
-	(*TestPushResponse)(nil),               // 174: agentmesh.v1.TestPushResponse
-	(*TailnetStatusRequest)(nil),           // 175: agentmesh.v1.TailnetStatusRequest
-	(*TailnetStatusResponse)(nil),          // 176: agentmesh.v1.TailnetStatusResponse
-	(*RetireAgentRequest)(nil),             // 177: agentmesh.v1.RetireAgentRequest
-	(*RetireAgentResponse)(nil),            // 178: agentmesh.v1.RetireAgentResponse
-	(*HandOverRunRequest)(nil),             // 179: agentmesh.v1.HandOverRunRequest
-	(*HandOverRunResponse)(nil),            // 180: agentmesh.v1.HandOverRunResponse
-	(*StopRunRequest)(nil),                 // 181: agentmesh.v1.StopRunRequest
-	(*StopRunResponse)(nil),                // 182: agentmesh.v1.StopRunResponse
-	(*DeleteRunRequest)(nil),               // 183: agentmesh.v1.DeleteRunRequest
-	(*DeleteRunResponse)(nil),              // 184: agentmesh.v1.DeleteRunResponse
-	(*DeleteAgentRequest)(nil),             // 185: agentmesh.v1.DeleteAgentRequest
-	(*DeleteAgentResponse)(nil),            // 186: agentmesh.v1.DeleteAgentResponse
-	(*WorktreeOutcome)(nil),                // 187: agentmesh.v1.WorktreeOutcome
-	(*DiskRequest)(nil),                    // 188: agentmesh.v1.DiskRequest
-	(*DiskPart)(nil),                       // 189: agentmesh.v1.DiskPart
-	(*DiskRun)(nil),                        // 190: agentmesh.v1.DiskRun
-	(*HousekeepingItem)(nil),               // 191: agentmesh.v1.HousekeepingItem
-	(*DiskResponse)(nil),                   // 192: agentmesh.v1.DiskResponse
-	(*RunHousekeepingRequest)(nil),         // 193: agentmesh.v1.RunHousekeepingRequest
-	(*RunHousekeepingResponse)(nil),        // 194: agentmesh.v1.RunHousekeepingResponse
-	(*GetUsageRequest)(nil),                // 195: agentmesh.v1.GetUsageRequest
-	(*ClaudeUsageWindow)(nil),              // 196: agentmesh.v1.ClaudeUsageWindow
-	(*ClaudeUsage)(nil),                    // 197: agentmesh.v1.ClaudeUsage
-	(*AgyUsageRow)(nil),                    // 198: agentmesh.v1.AgyUsageRow
-	(*AgyTierPick)(nil),                    // 199: agentmesh.v1.AgyTierPick
-	(*GetUsageResponse)(nil),               // 200: agentmesh.v1.GetUsageResponse
-	(*OneShotUsage)(nil),                   // 201: agentmesh.v1.OneShotUsage
-	(*CliUsageWindow)(nil),                 // 202: agentmesh.v1.CliUsageWindow
-	(*AccountUsage)(nil),                   // 203: agentmesh.v1.AccountUsage
-	(*ListAccountsRequest)(nil),            // 204: agentmesh.v1.ListAccountsRequest
-	(*ListAccountsResponse)(nil),           // 205: agentmesh.v1.ListAccountsResponse
-	(*AddAccountRequest)(nil),              // 206: agentmesh.v1.AddAccountRequest
-	(*AddAccountResponse)(nil),             // 207: agentmesh.v1.AddAccountResponse
-	(*UpdateAccountRequest)(nil),           // 208: agentmesh.v1.UpdateAccountRequest
-	(*UpdateAccountResponse)(nil),          // 209: agentmesh.v1.UpdateAccountResponse
-	(*RemoveAccountRequest)(nil),           // 210: agentmesh.v1.RemoveAccountRequest
-	(*RemoveAccountResponse)(nil),          // 211: agentmesh.v1.RemoveAccountResponse
-	(*LoginAccountRequest)(nil),            // 212: agentmesh.v1.LoginAccountRequest
-	(*LoginAccountResponse)(nil),           // 213: agentmesh.v1.LoginAccountResponse
-	(*SetAccountKeyRequest)(nil),           // 214: agentmesh.v1.SetAccountKeyRequest
-	(*SetAccountKeyResponse)(nil),          // 215: agentmesh.v1.SetAccountKeyResponse
-	(*GoUsageWindow)(nil),                  // 216: agentmesh.v1.GoUsageWindow
-	(*FreeModelLimit)(nil),                 // 217: agentmesh.v1.FreeModelLimit
-	(*PoolSize)(nil),                       // 218: agentmesh.v1.PoolSize
-	(*SetReserveRequest)(nil),              // 219: agentmesh.v1.SetReserveRequest
-	(*SetReserveResponse)(nil),             // 220: agentmesh.v1.SetReserveResponse
-	(*ModelHold)(nil),                      // 221: agentmesh.v1.ModelHold
-	(*ClearModelHoldRequest)(nil),          // 222: agentmesh.v1.ClearModelHoldRequest
-	(*ClearModelHoldResponse)(nil),         // 223: agentmesh.v1.ClearModelHoldResponse
-	(*SetModelHoldRequest)(nil),            // 224: agentmesh.v1.SetModelHoldRequest
-	(*SetModelHoldResponse)(nil),           // 225: agentmesh.v1.SetModelHoldResponse
-	(*HoldWebappRequest)(nil),              // 226: agentmesh.v1.HoldWebappRequest
-	(*HoldWebappResponse)(nil),             // 227: agentmesh.v1.HoldWebappResponse
-	(*ListWebappsRequest)(nil),             // 228: agentmesh.v1.ListWebappsRequest
-	(*ListWebappsResponse)(nil),            // 229: agentmesh.v1.ListWebappsResponse
-	(*Webapp)(nil),                         // 230: agentmesh.v1.Webapp
-	(*WebappWindow)(nil),                   // 231: agentmesh.v1.WebappWindow
-	(*WebappOutcomes)(nil),                 // 232: agentmesh.v1.WebappOutcomes
-	(*WebappTool)(nil),                     // 233: agentmesh.v1.WebappTool
-	(*WebappHold)(nil),                     // 234: agentmesh.v1.WebappHold
-	(*SetModeRequest)(nil),                 // 235: agentmesh.v1.SetModeRequest
-	(*SetModeResponse)(nil),                // 236: agentmesh.v1.SetModeResponse
-	(*RequestPermissionRequest)(nil),       // 237: agentmesh.v1.RequestPermissionRequest
-	(*RequestPermissionResponse)(nil),      // 238: agentmesh.v1.RequestPermissionResponse
-	(*DecidePermissionRequest)(nil),        // 239: agentmesh.v1.DecidePermissionRequest
-	(*ElicitationValue)(nil),               // 240: agentmesh.v1.ElicitationValue
-	(*PromptAnswer)(nil),                   // 241: agentmesh.v1.PromptAnswer
-	(*DecidePermissionResponse)(nil),       // 242: agentmesh.v1.DecidePermissionResponse
-	(*ListPermissionsRequest)(nil),         // 243: agentmesh.v1.ListPermissionsRequest
-	(*ListPermissionsResponse)(nil),        // 244: agentmesh.v1.ListPermissionsResponse
-	(*PendingPermission)(nil),              // 245: agentmesh.v1.PendingPermission
-	(*ElicitationRequest)(nil),             // 246: agentmesh.v1.ElicitationRequest
-	(*ElicitationField)(nil),               // 247: agentmesh.v1.ElicitationField
-	(*ElicitationOption)(nil),              // 248: agentmesh.v1.ElicitationOption
-	(*HoldPullRequestRequest)(nil),         // 249: agentmesh.v1.HoldPullRequestRequest
-	(*HoldPullRequestResponse)(nil),        // 250: agentmesh.v1.HoldPullRequestResponse
-	(*SetPullRequestClassRequest)(nil),     // 251: agentmesh.v1.SetPullRequestClassRequest
-	(*SetPullRequestClassResponse)(nil),    // 252: agentmesh.v1.SetPullRequestClassResponse
-	(*ListPullRequestClassesRequest)(nil),  // 253: agentmesh.v1.ListPullRequestClassesRequest
-	(*ListPullRequestClassesResponse)(nil), // 254: agentmesh.v1.ListPullRequestClassesResponse
-	(*ListProjectsRequest)(nil),            // 255: agentmesh.v1.ListProjectsRequest
-	(*ProjectPullRequest)(nil),             // 256: agentmesh.v1.ProjectPullRequest
-	(*Project)(nil),                        // 257: agentmesh.v1.Project
-	(*ListProjectsResponse)(nil),           // 258: agentmesh.v1.ListProjectsResponse
-	(*AddHostRequest)(nil),                 // 259: agentmesh.v1.AddHostRequest
-	(*AddHostResponse)(nil),                // 260: agentmesh.v1.AddHostResponse
-	(*ListHostsRequest)(nil),               // 261: agentmesh.v1.ListHostsRequest
-	(*ListHostsResponse)(nil),              // 262: agentmesh.v1.ListHostsResponse
-	(*RemoveHostRequest)(nil),              // 263: agentmesh.v1.RemoveHostRequest
-	(*RemoveHostResponse)(nil),             // 264: agentmesh.v1.RemoveHostResponse
-	(*PingHostRequest)(nil),                // 265: agentmesh.v1.PingHostRequest
-	(*PingHostResponse)(nil),               // 266: agentmesh.v1.PingHostResponse
-	(*CreateGuestRunRequest)(nil),          // 267: agentmesh.v1.CreateGuestRunRequest
-	(*CreateGuestRunResponse)(nil),         // 268: agentmesh.v1.CreateGuestRunResponse
-	(*CloseGuestRunRequest)(nil),           // 269: agentmesh.v1.CloseGuestRunRequest
-	(*CloseGuestRunResponse)(nil),          // 270: agentmesh.v1.CloseGuestRunResponse
-	(*ListModelChoicesRequest)(nil),        // 271: agentmesh.v1.ListModelChoicesRequest
-	(*ModelDefault)(nil),                   // 272: agentmesh.v1.ModelDefault
-	(*ModelChoice)(nil),                    // 273: agentmesh.v1.ModelChoice
-	(*CliModels)(nil),                      // 274: agentmesh.v1.CliModels
-	(*ListModelChoicesResponse)(nil),       // 275: agentmesh.v1.ListModelChoicesResponse
-	(*CompleteRequest)(nil),                // 276: agentmesh.v1.CompleteRequest
-	(*CompleteResponse)(nil),               // 277: agentmesh.v1.CompleteResponse
-	(*HoldLocalEngineRequest)(nil),         // 278: agentmesh.v1.HoldLocalEngineRequest
-	(*HoldLocalEngineResponse)(nil),        // 279: agentmesh.v1.HoldLocalEngineResponse
-	(*ReleaseLocalEngineRequest)(nil),      // 280: agentmesh.v1.ReleaseLocalEngineRequest
-	(*ReleaseLocalEngineResponse)(nil),     // 281: agentmesh.v1.ReleaseLocalEngineResponse
-	nil,                                    // 282: agentmesh.v1.RunHousekeepingResponse.FreedEntry
-	nil,                                    // 283: agentmesh.v1.RequestPermissionResponse.AnswersEntry
-	(*timestamppb.Timestamp)(nil),          // 284: google.protobuf.Timestamp
-	(*Actor)(nil),                          // 285: agentmesh.v1.Actor
-	(*RequestMeta)(nil),                    // 286: agentmesh.v1.RequestMeta
-	(*RunAutonomy)(nil),                    // 287: agentmesh.v1.RunAutonomy
-	(*Run)(nil),                            // 288: agentmesh.v1.Run
-	(*Agent)(nil),                          // 289: agentmesh.v1.Agent
-	(*RunDecision)(nil),                    // 290: agentmesh.v1.RunDecision
-	(RunStatus)(0),                         // 291: agentmesh.v1.RunStatus
-	(AgentRole)(0),                         // 292: agentmesh.v1.AgentRole
-	(AgentState)(0),                        // 293: agentmesh.v1.AgentState
-	(*PullRequest)(nil),                    // 294: agentmesh.v1.PullRequest
-	(MessageType)(0),                       // 295: agentmesh.v1.MessageType
-	(AgentStage)(0),                        // 296: agentmesh.v1.AgentStage
-	(*Message)(nil),                        // 297: agentmesh.v1.Message
-	(*Reopen)(nil),                         // 298: agentmesh.v1.Reopen
-	(*Cursor)(nil),                         // 299: agentmesh.v1.Cursor
-	(*Event)(nil),                          // 300: agentmesh.v1.Event
-	(*ReadMarked)(nil),                     // 301: agentmesh.v1.ReadMarked
-	(*RootReset)(nil),                      // 302: agentmesh.v1.RootReset
-	(*Setting)(nil),                        // 303: agentmesh.v1.Setting
-	(*structpb.Value)(nil),                 // 304: google.protobuf.Value
-	(*Profile)(nil),                        // 305: agentmesh.v1.Profile
-	(*Device)(nil),                         // 306: agentmesh.v1.Device
-	(*PushRegistration)(nil),               // 307: agentmesh.v1.PushRegistration
-	(*Account)(nil),                        // 308: agentmesh.v1.Account
-	(AccountPlan)(0),                       // 309: agentmesh.v1.AccountPlan
-	(*PromptQuestion)(nil),                 // 310: agentmesh.v1.PromptQuestion
-	(*PullRequestClass)(nil),               // 311: agentmesh.v1.PullRequestClass
-	(*Host)(nil),                           // 312: agentmesh.v1.Host
-	(*ListPullRequestsRequest)(nil),        // 313: agentmesh.v1.ListPullRequestsRequest
-	(*ReadTranscriptRequest)(nil),          // 314: agentmesh.v1.ReadTranscriptRequest
-	(*ListAgentCommandsRequest)(nil),       // 315: agentmesh.v1.ListAgentCommandsRequest
-	(*GetPromptSuggestionRequest)(nil),     // 316: agentmesh.v1.GetPromptSuggestionRequest
-	(*PromptAgentRequest)(nil),             // 317: agentmesh.v1.PromptAgentRequest
-	(*ListPromptsRequest)(nil),             // 318: agentmesh.v1.ListPromptsRequest
-	(*WithdrawPromptRequest)(nil),          // 319: agentmesh.v1.WithdrawPromptRequest
-	(*SendPromptAnywayRequest)(nil),        // 320: agentmesh.v1.SendPromptAnywayRequest
-	(*InterruptAgentRequest)(nil),          // 321: agentmesh.v1.InterruptAgentRequest
-	(*RewindAgentRequest)(nil),             // 322: agentmesh.v1.RewindAgentRequest
-	(*AddAttachmentRequest)(nil),           // 323: agentmesh.v1.AddAttachmentRequest
-	(*GetAttachmentRequest)(nil),           // 324: agentmesh.v1.GetAttachmentRequest
-	(*TranscribeAudioRequest)(nil),         // 325: agentmesh.v1.TranscribeAudioRequest
-	(*StartRecordingRequest)(nil),          // 326: agentmesh.v1.StartRecordingRequest
-	(*AddRecordingSegmentRequest)(nil),     // 327: agentmesh.v1.AddRecordingSegmentRequest
-	(*FinishRecordingRequest)(nil),         // 328: agentmesh.v1.FinishRecordingRequest
-	(*DiscardRecordingRequest)(nil),        // 329: agentmesh.v1.DiscardRecordingRequest
-	(*ListRecordingsRequest)(nil),          // 330: agentmesh.v1.ListRecordingsRequest
-	(*ReopenRecordingRequest)(nil),         // 331: agentmesh.v1.ReopenRecordingRequest
-	(*AddRecordingFileRequest)(nil),        // 332: agentmesh.v1.AddRecordingFileRequest
-	(*NameRecordingSpeakersRequest)(nil),   // 333: agentmesh.v1.NameRecordingSpeakersRequest
-	(*AskRequest)(nil),                     // 334: agentmesh.v1.AskRequest
-	(*RecordVerdictRequest)(nil),           // 335: agentmesh.v1.RecordVerdictRequest
-	(*ListAsksRequest)(nil),                // 336: agentmesh.v1.ListAsksRequest
-	(*ListPeersRequest)(nil),               // 337: agentmesh.v1.ListPeersRequest
-	(*ListPluginsRequest)(nil),             // 338: agentmesh.v1.ListPluginsRequest
-	(*InstallPluginRequest)(nil),           // 339: agentmesh.v1.InstallPluginRequest
-	(*RemovePluginRequest)(nil),            // 340: agentmesh.v1.RemovePluginRequest
-	(*AddPeerRequest)(nil),                 // 341: agentmesh.v1.AddPeerRequest
-	(*EditPeerRequest)(nil),                // 342: agentmesh.v1.EditPeerRequest
-	(*RemovePeerRequest)(nil),              // 343: agentmesh.v1.RemovePeerRequest
-	(*ImportPeersRequest)(nil),             // 344: agentmesh.v1.ImportPeersRequest
-	(*CreateScheduleRequest)(nil),          // 345: agentmesh.v1.CreateScheduleRequest
-	(*UpdateScheduleRequest)(nil),          // 346: agentmesh.v1.UpdateScheduleRequest
-	(*ListSchedulesRequest)(nil),           // 347: agentmesh.v1.ListSchedulesRequest
-	(*GetScheduleRequest)(nil),             // 348: agentmesh.v1.GetScheduleRequest
-	(*RecordDeployRequest)(nil),            // 349: agentmesh.v1.RecordDeployRequest
-	(*EnableScheduleRequest)(nil),          // 350: agentmesh.v1.EnableScheduleRequest
-	(*DisableScheduleRequest)(nil),         // 351: agentmesh.v1.DisableScheduleRequest
-	(*DeleteScheduleRequest)(nil),          // 352: agentmesh.v1.DeleteScheduleRequest
-	(*ListScheduleRunsRequest)(nil),        // 353: agentmesh.v1.ListScheduleRunsRequest
-	(*ListKnowledgeRequest)(nil),           // 354: agentmesh.v1.ListKnowledgeRequest
-	(*KnowledgeStatusRequest)(nil),         // 355: agentmesh.v1.KnowledgeStatusRequest
-	(*SetKnowledgeHostRequest)(nil),        // 356: agentmesh.v1.SetKnowledgeHostRequest
-	(*SetKnowledgeHostOwnerRequest)(nil),   // 357: agentmesh.v1.SetKnowledgeHostOwnerRequest
-	(*DeleteKnowledgeHostRequest)(nil),     // 358: agentmesh.v1.DeleteKnowledgeHostRequest
-	(*SetKnowledgeNoteRequest)(nil),        // 359: agentmesh.v1.SetKnowledgeNoteRequest
-	(*DeleteKnowledgeNoteRequest)(nil),     // 360: agentmesh.v1.DeleteKnowledgeNoteRequest
-	(*KnowledgeLogRequest)(nil),            // 361: agentmesh.v1.KnowledgeLogRequest
-	(*RevertKnowledgeRequest)(nil),         // 362: agentmesh.v1.RevertKnowledgeRequest
-	(*GetGuidanceRequest)(nil),             // 363: agentmesh.v1.GetGuidanceRequest
-	(*SetGuidanceRequest)(nil),             // 364: agentmesh.v1.SetGuidanceRequest
-	(*GuidanceLogRequest)(nil),             // 365: agentmesh.v1.GuidanceLogRequest
-	(*RevertGuidanceRequest)(nil),          // 366: agentmesh.v1.RevertGuidanceRequest
-	(*ScanKnowledgeFileRequest)(nil),       // 367: agentmesh.v1.ScanKnowledgeFileRequest
-	(*SearchBugsRequest)(nil),              // 368: agentmesh.v1.SearchBugsRequest
-	(*ReportBugRequest)(nil),               // 369: agentmesh.v1.ReportBugRequest
-	(*SearchFeaturesRequest)(nil),          // 370: agentmesh.v1.SearchFeaturesRequest
-	(*RequestFeatureRequest)(nil),          // 371: agentmesh.v1.RequestFeatureRequest
-	(*SetHostOwnedRequest)(nil),            // 372: agentmesh.v1.SetHostOwnedRequest
-	(*ListSecretsRequest)(nil),             // 373: agentmesh.v1.ListSecretsRequest
-	(*SetSecretRequest)(nil),               // 374: agentmesh.v1.SetSecretRequest
-	(*DeleteSecretRequest)(nil),            // 375: agentmesh.v1.DeleteSecretRequest
-	(*SetSecretPolicyRequest)(nil),         // 376: agentmesh.v1.SetSecretPolicyRequest
-	(*SSHPublicKeyRequest)(nil),            // 377: agentmesh.v1.SSHPublicKeyRequest
-	(*SSHSignRequest)(nil),                 // 378: agentmesh.v1.SSHSignRequest
-	(*RunWithSecretRequest)(nil),           // 379: agentmesh.v1.RunWithSecretRequest
-	(*ReleaseSecretRequest)(nil),           // 380: agentmesh.v1.ReleaseSecretRequest
-	(*RequestSecretUseRequest)(nil),        // 381: agentmesh.v1.RequestSecretUseRequest
-	(*DecideSecretUseRequest)(nil),         // 382: agentmesh.v1.DecideSecretUseRequest
-	(*RevokeSecretGrantRequest)(nil),       // 383: agentmesh.v1.RevokeSecretGrantRequest
-	(*ListConnectorsRequest)(nil),          // 384: agentmesh.v1.ListConnectorsRequest
-	(*ConnectConnectorRequest)(nil),        // 385: agentmesh.v1.ConnectConnectorRequest
-	(*FinishConnectorRequest)(nil),         // 386: agentmesh.v1.FinishConnectorRequest
-	(*DisconnectConnectorRequest)(nil),     // 387: agentmesh.v1.DisconnectConnectorRequest
-	(*RenameConnectorAccountRequest)(nil),  // 388: agentmesh.v1.RenameConnectorAccountRequest
-	(*SetConnectorAccessRequest)(nil),      // 389: agentmesh.v1.SetConnectorAccessRequest
-	(*ListConnectorToolsRequest)(nil),      // 390: agentmesh.v1.ListConnectorToolsRequest
-	(*CallConnectorRequest)(nil),           // 391: agentmesh.v1.CallConnectorRequest
-	(*ListConnectorRequestsRequest)(nil),   // 392: agentmesh.v1.ListConnectorRequestsRequest
-	(*DecideConnectorRequestRequest)(nil),  // 393: agentmesh.v1.DecideConnectorRequestRequest
-	(*AddBreakGlassRequest)(nil),           // 394: agentmesh.v1.AddBreakGlassRequest
-	(*ListBreakGlassRequest)(nil),          // 395: agentmesh.v1.ListBreakGlassRequest
-	(*CheckBreakGlassRequest)(nil),         // 396: agentmesh.v1.CheckBreakGlassRequest
-	(*RemoveBreakGlassRequest)(nil),        // 397: agentmesh.v1.RemoveBreakGlassRequest
-	(*SetBreakGlassKeyRequest)(nil),        // 398: agentmesh.v1.SetBreakGlassKeyRequest
-	(*SSHSudoRequest)(nil),                 // 399: agentmesh.v1.SSHSudoRequest
-	(*MintLeaseRequest)(nil),               // 400: agentmesh.v1.MintLeaseRequest
-	(*RenewLeaseRequest)(nil),              // 401: agentmesh.v1.RenewLeaseRequest
-	(*RevokeLeaseRequest)(nil),             // 402: agentmesh.v1.RevokeLeaseRequest
-	(*ListLeasesRequest)(nil),              // 403: agentmesh.v1.ListLeasesRequest
-	(*LeaseLogRequest)(nil),                // 404: agentmesh.v1.LeaseLogRequest
-	(*HoldLeaseRequest)(nil),               // 405: agentmesh.v1.HoldLeaseRequest
-	(*LeaseHeldRequest)(nil),               // 406: agentmesh.v1.LeaseHeldRequest
-	(*DropLeaseRequest)(nil),               // 407: agentmesh.v1.DropLeaseRequest
-	(*GetCostRequest)(nil),                 // 408: agentmesh.v1.GetCostRequest
-	(*GetRatingsRequest)(nil),              // 409: agentmesh.v1.GetRatingsRequest
-	(*ShareRatingsRequest)(nil),            // 410: agentmesh.v1.ShareRatingsRequest
-	(*CheckModelsRequest)(nil),             // 411: agentmesh.v1.CheckModelsRequest
-	(*ResolveModelRequest)(nil),            // 412: agentmesh.v1.ResolveModelRequest
-	(*RouteModelRequest)(nil),              // 413: agentmesh.v1.RouteModelRequest
-	(*CheckConflictsRequest)(nil),          // 414: agentmesh.v1.CheckConflictsRequest
-	(*ListToolsRequest)(nil),               // 415: agentmesh.v1.ListToolsRequest
-	(*AddToolsRequest)(nil),                // 416: agentmesh.v1.AddToolsRequest
-	(*ListMCPServersRequest)(nil),          // 417: agentmesh.v1.ListMCPServersRequest
-	(*CreateWorktreeRequest)(nil),          // 418: agentmesh.v1.CreateWorktreeRequest
-	(*StreamLogRequest)(nil),               // 419: agentmesh.v1.StreamLogRequest
-	(*RingAgentRequest)(nil),               // 420: agentmesh.v1.RingAgentRequest
-	(*OpenAgentRequest)(nil),               // 421: agentmesh.v1.OpenAgentRequest
-	(*ListPullRequestsResponse)(nil),       // 422: agentmesh.v1.ListPullRequestsResponse
-	(*ReadTranscriptResponse)(nil),         // 423: agentmesh.v1.ReadTranscriptResponse
-	(*ListAgentCommandsResponse)(nil),      // 424: agentmesh.v1.ListAgentCommandsResponse
-	(*GetPromptSuggestionResponse)(nil),    // 425: agentmesh.v1.GetPromptSuggestionResponse
-	(*PromptAgentResponse)(nil),            // 426: agentmesh.v1.PromptAgentResponse
-	(*ListPromptsResponse)(nil),            // 427: agentmesh.v1.ListPromptsResponse
-	(*WithdrawPromptResponse)(nil),         // 428: agentmesh.v1.WithdrawPromptResponse
-	(*SendPromptAnywayResponse)(nil),       // 429: agentmesh.v1.SendPromptAnywayResponse
-	(*InterruptAgentResponse)(nil),         // 430: agentmesh.v1.InterruptAgentResponse
-	(*RewindAgentResponse)(nil),            // 431: agentmesh.v1.RewindAgentResponse
-	(*AddAttachmentResponse)(nil),          // 432: agentmesh.v1.AddAttachmentResponse
-	(*GetAttachmentResponse)(nil),          // 433: agentmesh.v1.GetAttachmentResponse
-	(*TranscribeAudioResponse)(nil),        // 434: agentmesh.v1.TranscribeAudioResponse
-	(*StartRecordingResponse)(nil),         // 435: agentmesh.v1.StartRecordingResponse
-	(*AddRecordingSegmentResponse)(nil),    // 436: agentmesh.v1.AddRecordingSegmentResponse
-	(*FinishRecordingResponse)(nil),        // 437: agentmesh.v1.FinishRecordingResponse
-	(*DiscardRecordingResponse)(nil),       // 438: agentmesh.v1.DiscardRecordingResponse
-	(*ListRecordingsResponse)(nil),         // 439: agentmesh.v1.ListRecordingsResponse
-	(*ReopenRecordingResponse)(nil),        // 440: agentmesh.v1.ReopenRecordingResponse
-	(*AddRecordingFileResponse)(nil),       // 441: agentmesh.v1.AddRecordingFileResponse
-	(*NameRecordingSpeakersResponse)(nil),  // 442: agentmesh.v1.NameRecordingSpeakersResponse
-	(*AskResponse)(nil),                    // 443: agentmesh.v1.AskResponse
-	(*RecordVerdictResponse)(nil),          // 444: agentmesh.v1.RecordVerdictResponse
-	(*ListAsksResponse)(nil),               // 445: agentmesh.v1.ListAsksResponse
-	(*ListPeersResponse)(nil),              // 446: agentmesh.v1.ListPeersResponse
-	(*ListPluginsResponse)(nil),            // 447: agentmesh.v1.ListPluginsResponse
-	(*InstallPluginResponse)(nil),          // 448: agentmesh.v1.InstallPluginResponse
-	(*RemovePluginResponse)(nil),           // 449: agentmesh.v1.RemovePluginResponse
-	(*AddPeerResponse)(nil),                // 450: agentmesh.v1.AddPeerResponse
-	(*EditPeerResponse)(nil),               // 451: agentmesh.v1.EditPeerResponse
-	(*RemovePeerResponse)(nil),             // 452: agentmesh.v1.RemovePeerResponse
-	(*ImportPeersResponse)(nil),            // 453: agentmesh.v1.ImportPeersResponse
-	(*CreateScheduleResponse)(nil),         // 454: agentmesh.v1.CreateScheduleResponse
-	(*UpdateScheduleResponse)(nil),         // 455: agentmesh.v1.UpdateScheduleResponse
-	(*ListSchedulesResponse)(nil),          // 456: agentmesh.v1.ListSchedulesResponse
-	(*GetScheduleResponse)(nil),            // 457: agentmesh.v1.GetScheduleResponse
-	(*RecordDeployResponse)(nil),           // 458: agentmesh.v1.RecordDeployResponse
-	(*EnableScheduleResponse)(nil),         // 459: agentmesh.v1.EnableScheduleResponse
-	(*DisableScheduleResponse)(nil),        // 460: agentmesh.v1.DisableScheduleResponse
-	(*DeleteScheduleResponse)(nil),         // 461: agentmesh.v1.DeleteScheduleResponse
-	(*ListScheduleRunsResponse)(nil),       // 462: agentmesh.v1.ListScheduleRunsResponse
-	(*ListKnowledgeResponse)(nil),          // 463: agentmesh.v1.ListKnowledgeResponse
-	(*KnowledgeStatusResponse)(nil),        // 464: agentmesh.v1.KnowledgeStatusResponse
-	(*SetKnowledgeHostResponse)(nil),       // 465: agentmesh.v1.SetKnowledgeHostResponse
-	(*SetKnowledgeHostOwnerResponse)(nil),  // 466: agentmesh.v1.SetKnowledgeHostOwnerResponse
-	(*DeleteKnowledgeHostResponse)(nil),    // 467: agentmesh.v1.DeleteKnowledgeHostResponse
-	(*SetKnowledgeNoteResponse)(nil),       // 468: agentmesh.v1.SetKnowledgeNoteResponse
-	(*DeleteKnowledgeNoteResponse)(nil),    // 469: agentmesh.v1.DeleteKnowledgeNoteResponse
-	(*KnowledgeLogResponse)(nil),           // 470: agentmesh.v1.KnowledgeLogResponse
-	(*RevertKnowledgeResponse)(nil),        // 471: agentmesh.v1.RevertKnowledgeResponse
-	(*GetGuidanceResponse)(nil),            // 472: agentmesh.v1.GetGuidanceResponse
-	(*SetGuidanceResponse)(nil),            // 473: agentmesh.v1.SetGuidanceResponse
-	(*GuidanceLogResponse)(nil),            // 474: agentmesh.v1.GuidanceLogResponse
-	(*RevertGuidanceResponse)(nil),         // 475: agentmesh.v1.RevertGuidanceResponse
-	(*ScanKnowledgeFileResponse)(nil),      // 476: agentmesh.v1.ScanKnowledgeFileResponse
-	(*SearchBugsResponse)(nil),             // 477: agentmesh.v1.SearchBugsResponse
-	(*ReportBugResponse)(nil),              // 478: agentmesh.v1.ReportBugResponse
-	(*SearchFeaturesResponse)(nil),         // 479: agentmesh.v1.SearchFeaturesResponse
-	(*RequestFeatureResponse)(nil),         // 480: agentmesh.v1.RequestFeatureResponse
-	(*SetHostOwnedResponse)(nil),           // 481: agentmesh.v1.SetHostOwnedResponse
-	(*ListSecretsResponse)(nil),            // 482: agentmesh.v1.ListSecretsResponse
-	(*SetSecretResponse)(nil),              // 483: agentmesh.v1.SetSecretResponse
-	(*DeleteSecretResponse)(nil),           // 484: agentmesh.v1.DeleteSecretResponse
-	(*SetSecretPolicyResponse)(nil),        // 485: agentmesh.v1.SetSecretPolicyResponse
-	(*SSHPublicKeyResponse)(nil),           // 486: agentmesh.v1.SSHPublicKeyResponse
-	(*SSHSignResponse)(nil),                // 487: agentmesh.v1.SSHSignResponse
-	(*RunWithSecretResponse)(nil),          // 488: agentmesh.v1.RunWithSecretResponse
-	(*ReleaseSecretResponse)(nil),          // 489: agentmesh.v1.ReleaseSecretResponse
-	(*RequestSecretUseResponse)(nil),       // 490: agentmesh.v1.RequestSecretUseResponse
-	(*DecideSecretUseResponse)(nil),        // 491: agentmesh.v1.DecideSecretUseResponse
-	(*RevokeSecretGrantResponse)(nil),      // 492: agentmesh.v1.RevokeSecretGrantResponse
-	(*ListConnectorsResponse)(nil),         // 493: agentmesh.v1.ListConnectorsResponse
-	(*ConnectConnectorResponse)(nil),       // 494: agentmesh.v1.ConnectConnectorResponse
-	(*FinishConnectorResponse)(nil),        // 495: agentmesh.v1.FinishConnectorResponse
-	(*DisconnectConnectorResponse)(nil),    // 496: agentmesh.v1.DisconnectConnectorResponse
-	(*RenameConnectorAccountResponse)(nil), // 497: agentmesh.v1.RenameConnectorAccountResponse
-	(*SetConnectorAccessResponse)(nil),     // 498: agentmesh.v1.SetConnectorAccessResponse
-	(*ListConnectorToolsResponse)(nil),     // 499: agentmesh.v1.ListConnectorToolsResponse
-	(*CallConnectorResponse)(nil),          // 500: agentmesh.v1.CallConnectorResponse
-	(*ListConnectorRequestsResponse)(nil),  // 501: agentmesh.v1.ListConnectorRequestsResponse
-	(*DecideConnectorRequestResponse)(nil), // 502: agentmesh.v1.DecideConnectorRequestResponse
-	(*AddBreakGlassResponse)(nil),          // 503: agentmesh.v1.AddBreakGlassResponse
-	(*ListBreakGlassResponse)(nil),         // 504: agentmesh.v1.ListBreakGlassResponse
-	(*CheckBreakGlassResponse)(nil),        // 505: agentmesh.v1.CheckBreakGlassResponse
-	(*RemoveBreakGlassResponse)(nil),       // 506: agentmesh.v1.RemoveBreakGlassResponse
-	(*SetBreakGlassKeyResponse)(nil),       // 507: agentmesh.v1.SetBreakGlassKeyResponse
-	(*SSHSudoResponse)(nil),                // 508: agentmesh.v1.SSHSudoResponse
-	(*MintLeaseResponse)(nil),              // 509: agentmesh.v1.MintLeaseResponse
-	(*RenewLeaseResponse)(nil),             // 510: agentmesh.v1.RenewLeaseResponse
-	(*RevokeLeaseResponse)(nil),            // 511: agentmesh.v1.RevokeLeaseResponse
-	(*ListLeasesResponse)(nil),             // 512: agentmesh.v1.ListLeasesResponse
-	(*LeaseLogResponse)(nil),               // 513: agentmesh.v1.LeaseLogResponse
-	(*HoldLeaseResponse)(nil),              // 514: agentmesh.v1.HoldLeaseResponse
-	(*LeaseHeldResponse)(nil),              // 515: agentmesh.v1.LeaseHeldResponse
-	(*DropLeaseResponse)(nil),              // 516: agentmesh.v1.DropLeaseResponse
-	(*GetCostResponse)(nil),                // 517: agentmesh.v1.GetCostResponse
-	(*GetRatingsResponse)(nil),             // 518: agentmesh.v1.GetRatingsResponse
-	(*ShareRatingsResponse)(nil),           // 519: agentmesh.v1.ShareRatingsResponse
-	(*CheckModelsResponse)(nil),            // 520: agentmesh.v1.CheckModelsResponse
-	(*ResolveModelResponse)(nil),           // 521: agentmesh.v1.ResolveModelResponse
-	(*RouteModelResponse)(nil),             // 522: agentmesh.v1.RouteModelResponse
-	(*CheckConflictsResponse)(nil),         // 523: agentmesh.v1.CheckConflictsResponse
-	(*ListToolsResponse)(nil),              // 524: agentmesh.v1.ListToolsResponse
-	(*AddToolsResponse)(nil),               // 525: agentmesh.v1.AddToolsResponse
-	(*ListMCPServersResponse)(nil),         // 526: agentmesh.v1.ListMCPServersResponse
-	(*CreateWorktreeResponse)(nil),         // 527: agentmesh.v1.CreateWorktreeResponse
-	(*StreamLogResponse)(nil),              // 528: agentmesh.v1.StreamLogResponse
-	(*RingAgentResponse)(nil),              // 529: agentmesh.v1.RingAgentResponse
-	(*OpenAgentResponse)(nil),              // 530: agentmesh.v1.OpenAgentResponse
+	(PlaceSource)(0),                       // 5: agentmesh.v1.PlaceSource
+	(PlaceKind)(0),                         // 6: agentmesh.v1.PlaceKind
+	(ProjectStartState)(0),                 // 7: agentmesh.v1.ProjectStartState
+	(ModelMove)(0),                         // 8: agentmesh.v1.ModelMove
+	(*HelloRequest)(nil),                   // 9: agentmesh.v1.HelloRequest
+	(*CliInfo)(nil),                        // 10: agentmesh.v1.CliInfo
+	(*HelloResponse)(nil),                  // 11: agentmesh.v1.HelloResponse
+	(*LocalEngineModel)(nil),               // 12: agentmesh.v1.LocalEngineModel
+	(*LocalEngine)(nil),                    // 13: agentmesh.v1.LocalEngine
+	(*LocalHold)(nil),                      // 14: agentmesh.v1.LocalHold
+	(*UpdateDaemonRequest)(nil),            // 15: agentmesh.v1.UpdateDaemonRequest
+	(*UpdateDaemonResponse)(nil),           // 16: agentmesh.v1.UpdateDaemonResponse
+	(*StartRunRequest)(nil),                // 17: agentmesh.v1.StartRunRequest
+	(*RenameRunRequest)(nil),               // 18: agentmesh.v1.RenameRunRequest
+	(*RenameRunResponse)(nil),              // 19: agentmesh.v1.RenameRunResponse
+	(*NoteWorkerRequest)(nil),              // 20: agentmesh.v1.NoteWorkerRequest
+	(*NoteWorkerResponse)(nil),             // 21: agentmesh.v1.NoteWorkerResponse
+	(*SetAgentAboutRequest)(nil),           // 22: agentmesh.v1.SetAgentAboutRequest
+	(*SetAgentAboutResponse)(nil),          // 23: agentmesh.v1.SetAgentAboutResponse
+	(*SetLanguageRequest)(nil),             // 24: agentmesh.v1.SetLanguageRequest
+	(*SetLanguageResponse)(nil),            // 25: agentmesh.v1.SetLanguageResponse
+	(*SetRunHeadlineRequest)(nil),          // 26: agentmesh.v1.SetRunHeadlineRequest
+	(*SetRunHeadlineResponse)(nil),         // 27: agentmesh.v1.SetRunHeadlineResponse
+	(*RecordDecisionRequest)(nil),          // 28: agentmesh.v1.RecordDecisionRequest
+	(*RecordDecisionResponse)(nil),         // 29: agentmesh.v1.RecordDecisionResponse
+	(*GetRunOverviewRequest)(nil),          // 30: agentmesh.v1.GetRunOverviewRequest
+	(*GetRunOverviewResponse)(nil),         // 31: agentmesh.v1.GetRunOverviewResponse
+	(*RunOverview)(nil),                    // 32: agentmesh.v1.RunOverview
+	(*OverviewAgent)(nil),                  // 33: agentmesh.v1.OverviewAgent
+	(*OverviewPR)(nil),                     // 34: agentmesh.v1.OverviewPR
+	(*OverviewSince)(nil),                  // 35: agentmesh.v1.OverviewSince
+	(*OpenViewRequest)(nil),                // 36: agentmesh.v1.OpenViewRequest
+	(*OpenViewResponse)(nil),               // 37: agentmesh.v1.OpenViewResponse
+	(*ViewRequest)(nil),                    // 38: agentmesh.v1.ViewRequest
+	(*StartRunResponse)(nil),               // 39: agentmesh.v1.StartRunResponse
+	(*StartSetupRequest)(nil),              // 40: agentmesh.v1.StartSetupRequest
+	(*StartSetupResponse)(nil),             // 41: agentmesh.v1.StartSetupResponse
+	(*ListRunsRequest)(nil),                // 42: agentmesh.v1.ListRunsRequest
+	(*ListRunsResponse)(nil),               // 43: agentmesh.v1.ListRunsResponse
+	(*MarkReadRequest)(nil),                // 44: agentmesh.v1.MarkReadRequest
+	(*MarkReadResponse)(nil),               // 45: agentmesh.v1.MarkReadResponse
+	(*SpawnAgentRequest)(nil),              // 46: agentmesh.v1.SpawnAgentRequest
+	(*LaunchArgs)(nil),                     // 47: agentmesh.v1.LaunchArgs
+	(*SpawnAgentResponse)(nil),             // 48: agentmesh.v1.SpawnAgentResponse
+	(*ListAgentsRequest)(nil),              // 49: agentmesh.v1.ListAgentsRequest
+	(*ListAgentsResponse)(nil),             // 50: agentmesh.v1.ListAgentsResponse
+	(*GetAgentRequest)(nil),                // 51: agentmesh.v1.GetAgentRequest
+	(*GetAgentResponse)(nil),               // 52: agentmesh.v1.GetAgentResponse
+	(*ChangedFile)(nil),                    // 53: agentmesh.v1.ChangedFile
+	(*GetAgentChangesRequest)(nil),         // 54: agentmesh.v1.GetAgentChangesRequest
+	(*IgnoredEntry)(nil),                   // 55: agentmesh.v1.IgnoredEntry
+	(*GetAgentChangesResponse)(nil),        // 56: agentmesh.v1.GetAgentChangesResponse
+	(*GetAgentFileDiffRequest)(nil),        // 57: agentmesh.v1.GetAgentFileDiffRequest
+	(*GetAgentFileDiffResponse)(nil),       // 58: agentmesh.v1.GetAgentFileDiffResponse
+	(*PlanItem)(nil),                       // 59: agentmesh.v1.PlanItem
+	(*GetAgentProgressRequest)(nil),        // 60: agentmesh.v1.GetAgentProgressRequest
+	(*GetAgentProgressResponse)(nil),       // 61: agentmesh.v1.GetAgentProgressResponse
+	(*ListAgentWaitsRequest)(nil),          // 62: agentmesh.v1.ListAgentWaitsRequest
+	(*ListAgentWaitsResponse)(nil),         // 63: agentmesh.v1.ListAgentWaitsResponse
+	(*AgentWaitRow)(nil),                   // 64: agentmesh.v1.AgentWaitRow
+	(*AgentWait)(nil),                      // 65: agentmesh.v1.AgentWait
+	(*ContextMark)(nil),                    // 66: agentmesh.v1.ContextMark
+	(*ArchiveAgentRequest)(nil),            // 67: agentmesh.v1.ArchiveAgentRequest
+	(*ArchiveAgentResponse)(nil),           // 68: agentmesh.v1.ArchiveAgentResponse
+	(*OpenInEditorRequest)(nil),            // 69: agentmesh.v1.OpenInEditorRequest
+	(*OpenInEditorResponse)(nil),           // 70: agentmesh.v1.OpenInEditorResponse
+	(*SetTailnetRequest)(nil),              // 71: agentmesh.v1.SetTailnetRequest
+	(*SetTailnetResponse)(nil),             // 72: agentmesh.v1.SetTailnetResponse
+	(*ModelSwap)(nil),                      // 73: agentmesh.v1.ModelSwap
+	(*StopAgentRequest)(nil),               // 74: agentmesh.v1.StopAgentRequest
+	(*StopAgentResponse)(nil),              // 75: agentmesh.v1.StopAgentResponse
+	(*Vouch)(nil),                          // 76: agentmesh.v1.Vouch
+	(*SendCrossRunRequest)(nil),            // 77: agentmesh.v1.SendCrossRunRequest
+	(*SendCrossRunResponse)(nil),           // 78: agentmesh.v1.SendCrossRunResponse
+	(*SendMessageRequest)(nil),             // 79: agentmesh.v1.SendMessageRequest
+	(*SendMessageResponse)(nil),            // 80: agentmesh.v1.SendMessageResponse
+	(*HeldTask)(nil),                       // 81: agentmesh.v1.HeldTask
+	(*ListHeldTasksRequest)(nil),           // 82: agentmesh.v1.ListHeldTasksRequest
+	(*ListHeldTasksResponse)(nil),          // 83: agentmesh.v1.ListHeldTasksResponse
+	(*CancelHeldTaskRequest)(nil),          // 84: agentmesh.v1.CancelHeldTaskRequest
+	(*CancelHeldTaskResponse)(nil),         // 85: agentmesh.v1.CancelHeldTaskResponse
+	(*SendHeldTaskRequest)(nil),            // 86: agentmesh.v1.SendHeldTaskRequest
+	(*SendHeldTaskResponse)(nil),           // 87: agentmesh.v1.SendHeldTaskResponse
+	(*BacklogItem)(nil),                    // 88: agentmesh.v1.BacklogItem
+	(*AddBacklogItemRequest)(nil),          // 89: agentmesh.v1.AddBacklogItemRequest
+	(*AddBacklogItemResponse)(nil),         // 90: agentmesh.v1.AddBacklogItemResponse
+	(*ListBacklogRequest)(nil),             // 91: agentmesh.v1.ListBacklogRequest
+	(*ListBacklogResponse)(nil),            // 92: agentmesh.v1.ListBacklogResponse
+	(*RemoveBacklogItemRequest)(nil),       // 93: agentmesh.v1.RemoveBacklogItemRequest
+	(*RemoveBacklogItemResponse)(nil),      // 94: agentmesh.v1.RemoveBacklogItemResponse
+	(*RequestBacklogStartRequest)(nil),     // 95: agentmesh.v1.RequestBacklogStartRequest
+	(*RequestBacklogStartResponse)(nil),    // 96: agentmesh.v1.RequestBacklogStartResponse
+	(*ReadInboxRequest)(nil),               // 97: agentmesh.v1.ReadInboxRequest
+	(*ReadInboxResponse)(nil),              // 98: agentmesh.v1.ReadInboxResponse
+	(*AdoptSessionRequest)(nil),            // 99: agentmesh.v1.AdoptSessionRequest
+	(*AdoptSessionResponse)(nil),           // 100: agentmesh.v1.AdoptSessionResponse
+	(*CheckAgentRequest)(nil),              // 101: agentmesh.v1.CheckAgentRequest
+	(*CheckAgentResponse)(nil),             // 102: agentmesh.v1.CheckAgentResponse
+	(*ListMessagesRequest)(nil),            // 103: agentmesh.v1.ListMessagesRequest
+	(*ListMessagesResponse)(nil),           // 104: agentmesh.v1.ListMessagesResponse
+	(*ListWaitingRequest)(nil),             // 105: agentmesh.v1.ListWaitingRequest
+	(*ListWaitingResponse)(nil),            // 106: agentmesh.v1.ListWaitingResponse
+	(*Waiting)(nil),                        // 107: agentmesh.v1.Waiting
+	(*SubscribeEventsRequest)(nil),         // 108: agentmesh.v1.SubscribeEventsRequest
+	(*SubscribeEventsResponse)(nil),        // 109: agentmesh.v1.SubscribeEventsResponse
+	(*ShellChange)(nil),                    // 110: agentmesh.v1.ShellChange
+	(*AgentActivity)(nil),                  // 111: agentmesh.v1.AgentActivity
+	(*Snapshot)(nil),                       // 112: agentmesh.v1.Snapshot
+	(*Resumed)(nil),                        // 113: agentmesh.v1.Resumed
+	(*End)(nil),                            // 114: agentmesh.v1.End
+	(*ReportHookRequest)(nil),              // 115: agentmesh.v1.ReportHookRequest
+	(*ReportHookResponse)(nil),             // 116: agentmesh.v1.ReportHookResponse
+	(*ResetRootRequest)(nil),               // 117: agentmesh.v1.ResetRootRequest
+	(*ResetRootResponse)(nil),              // 118: agentmesh.v1.ResetRootResponse
+	(*GetBriefRequest)(nil),                // 119: agentmesh.v1.GetBriefRequest
+	(*GetBriefResponse)(nil),               // 120: agentmesh.v1.GetBriefResponse
+	(*OpenTerminalRequest)(nil),            // 121: agentmesh.v1.OpenTerminalRequest
+	(*OpenShellRequest)(nil),               // 122: agentmesh.v1.OpenShellRequest
+	(*OpenShellResponse)(nil),              // 123: agentmesh.v1.OpenShellResponse
+	(*ListShellsRequest)(nil),              // 124: agentmesh.v1.ListShellsRequest
+	(*ListShellsResponse)(nil),             // 125: agentmesh.v1.ListShellsResponse
+	(*CloseShellRequest)(nil),              // 126: agentmesh.v1.CloseShellRequest
+	(*CloseShellResponse)(nil),             // 127: agentmesh.v1.CloseShellResponse
+	(*Shell)(nil),                          // 128: agentmesh.v1.Shell
+	(*OpenTerminalResponse)(nil),           // 129: agentmesh.v1.OpenTerminalResponse
+	(*ListSettingsRequest)(nil),            // 130: agentmesh.v1.ListSettingsRequest
+	(*ListSettingsResponse)(nil),           // 131: agentmesh.v1.ListSettingsResponse
+	(*SetSettingRequest)(nil),              // 132: agentmesh.v1.SetSettingRequest
+	(*SetSettingResponse)(nil),             // 133: agentmesh.v1.SetSettingResponse
+	(*ResetSettingRequest)(nil),            // 134: agentmesh.v1.ResetSettingRequest
+	(*ResetSettingResponse)(nil),           // 135: agentmesh.v1.ResetSettingResponse
+	(*SetHomeSettingRequest)(nil),          // 136: agentmesh.v1.SetHomeSettingRequest
+	(*SetHomeSettingResponse)(nil),         // 137: agentmesh.v1.SetHomeSettingResponse
+	(*ListHomeSettingsRequest)(nil),        // 138: agentmesh.v1.ListHomeSettingsRequest
+	(*ListHomeSettingsResponse)(nil),       // 139: agentmesh.v1.ListHomeSettingsResponse
+	(*GetDefaultsFeedRequest)(nil),         // 140: agentmesh.v1.GetDefaultsFeedRequest
+	(*GetDefaultsFeedResponse)(nil),        // 141: agentmesh.v1.GetDefaultsFeedResponse
+	(*CheckDefaultsFeedRequest)(nil),       // 142: agentmesh.v1.CheckDefaultsFeedRequest
+	(*CheckDefaultsFeedResponse)(nil),      // 143: agentmesh.v1.CheckDefaultsFeedResponse
+	(*ProposeDefaultsRequest)(nil),         // 144: agentmesh.v1.ProposeDefaultsRequest
+	(*ProposeDefaultsResponse)(nil),        // 145: agentmesh.v1.ProposeDefaultsResponse
+	(*DefaultsFeed)(nil),                   // 146: agentmesh.v1.DefaultsFeed
+	(*ListProfilesRequest)(nil),            // 147: agentmesh.v1.ListProfilesRequest
+	(*ListProfilesResponse)(nil),           // 148: agentmesh.v1.ListProfilesResponse
+	(*SetProfileRequest)(nil),              // 149: agentmesh.v1.SetProfileRequest
+	(*SetProfileResponse)(nil),             // 150: agentmesh.v1.SetProfileResponse
+	(*DeleteProfileRequest)(nil),           // 151: agentmesh.v1.DeleteProfileRequest
+	(*DeleteProfileResponse)(nil),          // 152: agentmesh.v1.DeleteProfileResponse
+	(*ImportSettingsRequest)(nil),          // 153: agentmesh.v1.ImportSettingsRequest
+	(*ImportedSetting)(nil),                // 154: agentmesh.v1.ImportedSetting
+	(*ImportSettingsResponse)(nil),         // 155: agentmesh.v1.ImportSettingsResponse
+	(*ApproveAgentRequest)(nil),            // 156: agentmesh.v1.ApproveAgentRequest
+	(*ApproveAgentResponse)(nil),           // 157: agentmesh.v1.ApproveAgentResponse
+	(*SwitchAgentRequest)(nil),             // 158: agentmesh.v1.SwitchAgentRequest
+	(*SwitchAgentResponse)(nil),            // 159: agentmesh.v1.SwitchAgentResponse
+	(*ResumeAgentRequest)(nil),             // 160: agentmesh.v1.ResumeAgentRequest
+	(*ResumeAgentResponse)(nil),            // 161: agentmesh.v1.ResumeAgentResponse
+	(*CreatePairingRequest)(nil),           // 162: agentmesh.v1.CreatePairingRequest
+	(*CreatePairingResponse)(nil),          // 163: agentmesh.v1.CreatePairingResponse
+	(*PairBrowserRequest)(nil),             // 164: agentmesh.v1.PairBrowserRequest
+	(*PairBrowserResponse)(nil),            // 165: agentmesh.v1.PairBrowserResponse
+	(*ListDevicesRequest)(nil),             // 166: agentmesh.v1.ListDevicesRequest
+	(*ListDevicesResponse)(nil),            // 167: agentmesh.v1.ListDevicesResponse
+	(*RevokeDeviceRequest)(nil),            // 168: agentmesh.v1.RevokeDeviceRequest
+	(*RevokeDeviceResponse)(nil),           // 169: agentmesh.v1.RevokeDeviceResponse
+	(*RevokeSelfRequest)(nil),              // 170: agentmesh.v1.RevokeSelfRequest
+	(*RevokeSelfResponse)(nil),             // 171: agentmesh.v1.RevokeSelfResponse
+	(*RegisterPushRequest)(nil),            // 172: agentmesh.v1.RegisterPushRequest
+	(*RegisterPushResponse)(nil),           // 173: agentmesh.v1.RegisterPushResponse
+	(*UnregisterPushRequest)(nil),          // 174: agentmesh.v1.UnregisterPushRequest
+	(*UnregisterPushResponse)(nil),         // 175: agentmesh.v1.UnregisterPushResponse
+	(*TestPushRequest)(nil),                // 176: agentmesh.v1.TestPushRequest
+	(*TestPushResponse)(nil),               // 177: agentmesh.v1.TestPushResponse
+	(*TailnetStatusRequest)(nil),           // 178: agentmesh.v1.TailnetStatusRequest
+	(*TailnetStatusResponse)(nil),          // 179: agentmesh.v1.TailnetStatusResponse
+	(*RetireAgentRequest)(nil),             // 180: agentmesh.v1.RetireAgentRequest
+	(*RetireAgentResponse)(nil),            // 181: agentmesh.v1.RetireAgentResponse
+	(*HandOverRunRequest)(nil),             // 182: agentmesh.v1.HandOverRunRequest
+	(*HandOverRunResponse)(nil),            // 183: agentmesh.v1.HandOverRunResponse
+	(*StopRunRequest)(nil),                 // 184: agentmesh.v1.StopRunRequest
+	(*StopRunResponse)(nil),                // 185: agentmesh.v1.StopRunResponse
+	(*DeleteRunRequest)(nil),               // 186: agentmesh.v1.DeleteRunRequest
+	(*DeleteRunResponse)(nil),              // 187: agentmesh.v1.DeleteRunResponse
+	(*DeleteAgentRequest)(nil),             // 188: agentmesh.v1.DeleteAgentRequest
+	(*DeleteAgentResponse)(nil),            // 189: agentmesh.v1.DeleteAgentResponse
+	(*WorktreeOutcome)(nil),                // 190: agentmesh.v1.WorktreeOutcome
+	(*DiskRequest)(nil),                    // 191: agentmesh.v1.DiskRequest
+	(*DiskPart)(nil),                       // 192: agentmesh.v1.DiskPart
+	(*DiskRun)(nil),                        // 193: agentmesh.v1.DiskRun
+	(*HousekeepingItem)(nil),               // 194: agentmesh.v1.HousekeepingItem
+	(*DiskResponse)(nil),                   // 195: agentmesh.v1.DiskResponse
+	(*RunHousekeepingRequest)(nil),         // 196: agentmesh.v1.RunHousekeepingRequest
+	(*RunHousekeepingResponse)(nil),        // 197: agentmesh.v1.RunHousekeepingResponse
+	(*GetUsageRequest)(nil),                // 198: agentmesh.v1.GetUsageRequest
+	(*ClaudeUsageWindow)(nil),              // 199: agentmesh.v1.ClaudeUsageWindow
+	(*ClaudeUsage)(nil),                    // 200: agentmesh.v1.ClaudeUsage
+	(*AgyUsageRow)(nil),                    // 201: agentmesh.v1.AgyUsageRow
+	(*AgyTierPick)(nil),                    // 202: agentmesh.v1.AgyTierPick
+	(*GetUsageResponse)(nil),               // 203: agentmesh.v1.GetUsageResponse
+	(*OneShotUsage)(nil),                   // 204: agentmesh.v1.OneShotUsage
+	(*CliUsageWindow)(nil),                 // 205: agentmesh.v1.CliUsageWindow
+	(*AccountUsage)(nil),                   // 206: agentmesh.v1.AccountUsage
+	(*ListAccountsRequest)(nil),            // 207: agentmesh.v1.ListAccountsRequest
+	(*ListAccountsResponse)(nil),           // 208: agentmesh.v1.ListAccountsResponse
+	(*AddAccountRequest)(nil),              // 209: agentmesh.v1.AddAccountRequest
+	(*AddAccountResponse)(nil),             // 210: agentmesh.v1.AddAccountResponse
+	(*UpdateAccountRequest)(nil),           // 211: agentmesh.v1.UpdateAccountRequest
+	(*UpdateAccountResponse)(nil),          // 212: agentmesh.v1.UpdateAccountResponse
+	(*RemoveAccountRequest)(nil),           // 213: agentmesh.v1.RemoveAccountRequest
+	(*RemoveAccountResponse)(nil),          // 214: agentmesh.v1.RemoveAccountResponse
+	(*LoginAccountRequest)(nil),            // 215: agentmesh.v1.LoginAccountRequest
+	(*LoginAccountResponse)(nil),           // 216: agentmesh.v1.LoginAccountResponse
+	(*SetAccountKeyRequest)(nil),           // 217: agentmesh.v1.SetAccountKeyRequest
+	(*SetAccountKeyResponse)(nil),          // 218: agentmesh.v1.SetAccountKeyResponse
+	(*GoUsageWindow)(nil),                  // 219: agentmesh.v1.GoUsageWindow
+	(*FreeModelLimit)(nil),                 // 220: agentmesh.v1.FreeModelLimit
+	(*PoolSize)(nil),                       // 221: agentmesh.v1.PoolSize
+	(*SetReserveRequest)(nil),              // 222: agentmesh.v1.SetReserveRequest
+	(*SetReserveResponse)(nil),             // 223: agentmesh.v1.SetReserveResponse
+	(*ModelHold)(nil),                      // 224: agentmesh.v1.ModelHold
+	(*ClearModelHoldRequest)(nil),          // 225: agentmesh.v1.ClearModelHoldRequest
+	(*ClearModelHoldResponse)(nil),         // 226: agentmesh.v1.ClearModelHoldResponse
+	(*SetModelHoldRequest)(nil),            // 227: agentmesh.v1.SetModelHoldRequest
+	(*SetModelHoldResponse)(nil),           // 228: agentmesh.v1.SetModelHoldResponse
+	(*HoldWebappRequest)(nil),              // 229: agentmesh.v1.HoldWebappRequest
+	(*HoldWebappResponse)(nil),             // 230: agentmesh.v1.HoldWebappResponse
+	(*ListWebappsRequest)(nil),             // 231: agentmesh.v1.ListWebappsRequest
+	(*ListWebappsResponse)(nil),            // 232: agentmesh.v1.ListWebappsResponse
+	(*Webapp)(nil),                         // 233: agentmesh.v1.Webapp
+	(*WebappWindow)(nil),                   // 234: agentmesh.v1.WebappWindow
+	(*WebappOutcomes)(nil),                 // 235: agentmesh.v1.WebappOutcomes
+	(*WebappTool)(nil),                     // 236: agentmesh.v1.WebappTool
+	(*WebappHold)(nil),                     // 237: agentmesh.v1.WebappHold
+	(*SetModeRequest)(nil),                 // 238: agentmesh.v1.SetModeRequest
+	(*SetModeResponse)(nil),                // 239: agentmesh.v1.SetModeResponse
+	(*RequestPermissionRequest)(nil),       // 240: agentmesh.v1.RequestPermissionRequest
+	(*RequestPermissionResponse)(nil),      // 241: agentmesh.v1.RequestPermissionResponse
+	(*DecidePermissionRequest)(nil),        // 242: agentmesh.v1.DecidePermissionRequest
+	(*ElicitationValue)(nil),               // 243: agentmesh.v1.ElicitationValue
+	(*PromptAnswer)(nil),                   // 244: agentmesh.v1.PromptAnswer
+	(*DecidePermissionResponse)(nil),       // 245: agentmesh.v1.DecidePermissionResponse
+	(*ListPermissionsRequest)(nil),         // 246: agentmesh.v1.ListPermissionsRequest
+	(*ListPermissionsResponse)(nil),        // 247: agentmesh.v1.ListPermissionsResponse
+	(*PendingPermission)(nil),              // 248: agentmesh.v1.PendingPermission
+	(*ElicitationRequest)(nil),             // 249: agentmesh.v1.ElicitationRequest
+	(*ElicitationField)(nil),               // 250: agentmesh.v1.ElicitationField
+	(*ElicitationOption)(nil),              // 251: agentmesh.v1.ElicitationOption
+	(*HoldPullRequestRequest)(nil),         // 252: agentmesh.v1.HoldPullRequestRequest
+	(*HoldPullRequestResponse)(nil),        // 253: agentmesh.v1.HoldPullRequestResponse
+	(*SetPullRequestClassRequest)(nil),     // 254: agentmesh.v1.SetPullRequestClassRequest
+	(*SetPullRequestClassResponse)(nil),    // 255: agentmesh.v1.SetPullRequestClassResponse
+	(*ListPullRequestClassesRequest)(nil),  // 256: agentmesh.v1.ListPullRequestClassesRequest
+	(*ListPullRequestClassesResponse)(nil), // 257: agentmesh.v1.ListPullRequestClassesResponse
+	(*ListProjectsRequest)(nil),            // 258: agentmesh.v1.ListProjectsRequest
+	(*ProjectPullRequest)(nil),             // 259: agentmesh.v1.ProjectPullRequest
+	(*Project)(nil),                        // 260: agentmesh.v1.Project
+	(*ListProjectsResponse)(nil),           // 261: agentmesh.v1.ListProjectsResponse
+	(*ListPlacesRequest)(nil),              // 262: agentmesh.v1.ListPlacesRequest
+	(*ListPlacesResponse)(nil),             // 263: agentmesh.v1.ListPlacesResponse
+	(*Place)(nil),                          // 264: agentmesh.v1.Place
+	(*CheckPlaceRequest)(nil),              // 265: agentmesh.v1.CheckPlaceRequest
+	(*CheckPlaceResponse)(nil),             // 266: agentmesh.v1.CheckPlaceResponse
+	(*FirstCommit)(nil),                    // 267: agentmesh.v1.FirstCommit
+	(*FirstCommitFile)(nil),                // 268: agentmesh.v1.FirstCommitFile
+	(*StartProjectRequest)(nil),            // 269: agentmesh.v1.StartProjectRequest
+	(*StartProjectResponse)(nil),           // 270: agentmesh.v1.StartProjectResponse
+	(*ProjectStart)(nil),                   // 271: agentmesh.v1.ProjectStart
+	(*ListProjectStartsRequest)(nil),       // 272: agentmesh.v1.ListProjectStartsRequest
+	(*ListProjectStartsResponse)(nil),      // 273: agentmesh.v1.ListProjectStartsResponse
+	(*EndProjectStartRequest)(nil),         // 274: agentmesh.v1.EndProjectStartRequest
+	(*EndProjectStartResponse)(nil),        // 275: agentmesh.v1.EndProjectStartResponse
+	(*AddHostRequest)(nil),                 // 276: agentmesh.v1.AddHostRequest
+	(*AddHostResponse)(nil),                // 277: agentmesh.v1.AddHostResponse
+	(*ListHostsRequest)(nil),               // 278: agentmesh.v1.ListHostsRequest
+	(*ListHostsResponse)(nil),              // 279: agentmesh.v1.ListHostsResponse
+	(*RemoveHostRequest)(nil),              // 280: agentmesh.v1.RemoveHostRequest
+	(*RemoveHostResponse)(nil),             // 281: agentmesh.v1.RemoveHostResponse
+	(*PingHostRequest)(nil),                // 282: agentmesh.v1.PingHostRequest
+	(*PingHostResponse)(nil),               // 283: agentmesh.v1.PingHostResponse
+	(*CreateGuestRunRequest)(nil),          // 284: agentmesh.v1.CreateGuestRunRequest
+	(*CreateGuestRunResponse)(nil),         // 285: agentmesh.v1.CreateGuestRunResponse
+	(*CloseGuestRunRequest)(nil),           // 286: agentmesh.v1.CloseGuestRunRequest
+	(*CloseGuestRunResponse)(nil),          // 287: agentmesh.v1.CloseGuestRunResponse
+	(*ListModelChoicesRequest)(nil),        // 288: agentmesh.v1.ListModelChoicesRequest
+	(*ModelDefault)(nil),                   // 289: agentmesh.v1.ModelDefault
+	(*ModelChoice)(nil),                    // 290: agentmesh.v1.ModelChoice
+	(*CliModels)(nil),                      // 291: agentmesh.v1.CliModels
+	(*ListModelChoicesResponse)(nil),       // 292: agentmesh.v1.ListModelChoicesResponse
+	(*CompleteRequest)(nil),                // 293: agentmesh.v1.CompleteRequest
+	(*CompleteResponse)(nil),               // 294: agentmesh.v1.CompleteResponse
+	(*HoldLocalEngineRequest)(nil),         // 295: agentmesh.v1.HoldLocalEngineRequest
+	(*HoldLocalEngineResponse)(nil),        // 296: agentmesh.v1.HoldLocalEngineResponse
+	(*ReleaseLocalEngineRequest)(nil),      // 297: agentmesh.v1.ReleaseLocalEngineRequest
+	(*ReleaseLocalEngineResponse)(nil),     // 298: agentmesh.v1.ReleaseLocalEngineResponse
+	nil,                                    // 299: agentmesh.v1.RunHousekeepingResponse.FreedEntry
+	nil,                                    // 300: agentmesh.v1.RequestPermissionResponse.AnswersEntry
+	(*timestamppb.Timestamp)(nil),          // 301: google.protobuf.Timestamp
+	(*Actor)(nil),                          // 302: agentmesh.v1.Actor
+	(*RequestMeta)(nil),                    // 303: agentmesh.v1.RequestMeta
+	(*RunAutonomy)(nil),                    // 304: agentmesh.v1.RunAutonomy
+	(*Run)(nil),                            // 305: agentmesh.v1.Run
+	(*Agent)(nil),                          // 306: agentmesh.v1.Agent
+	(*RunDecision)(nil),                    // 307: agentmesh.v1.RunDecision
+	(RunStatus)(0),                         // 308: agentmesh.v1.RunStatus
+	(AgentRole)(0),                         // 309: agentmesh.v1.AgentRole
+	(AgentState)(0),                        // 310: agentmesh.v1.AgentState
+	(*PullRequest)(nil),                    // 311: agentmesh.v1.PullRequest
+	(MessageType)(0),                       // 312: agentmesh.v1.MessageType
+	(AgentStage)(0),                        // 313: agentmesh.v1.AgentStage
+	(*Message)(nil),                        // 314: agentmesh.v1.Message
+	(*Reopen)(nil),                         // 315: agentmesh.v1.Reopen
+	(*Cursor)(nil),                         // 316: agentmesh.v1.Cursor
+	(*Event)(nil),                          // 317: agentmesh.v1.Event
+	(*ReadMarked)(nil),                     // 318: agentmesh.v1.ReadMarked
+	(*RootReset)(nil),                      // 319: agentmesh.v1.RootReset
+	(*Setting)(nil),                        // 320: agentmesh.v1.Setting
+	(*structpb.Value)(nil),                 // 321: google.protobuf.Value
+	(*Profile)(nil),                        // 322: agentmesh.v1.Profile
+	(*Device)(nil),                         // 323: agentmesh.v1.Device
+	(*PushRegistration)(nil),               // 324: agentmesh.v1.PushRegistration
+	(*Account)(nil),                        // 325: agentmesh.v1.Account
+	(AccountPlan)(0),                       // 326: agentmesh.v1.AccountPlan
+	(*PromptQuestion)(nil),                 // 327: agentmesh.v1.PromptQuestion
+	(*PullRequestClass)(nil),               // 328: agentmesh.v1.PullRequestClass
+	(*Host)(nil),                           // 329: agentmesh.v1.Host
+	(*ListPullRequestsRequest)(nil),        // 330: agentmesh.v1.ListPullRequestsRequest
+	(*ReadTranscriptRequest)(nil),          // 331: agentmesh.v1.ReadTranscriptRequest
+	(*ListAgentCommandsRequest)(nil),       // 332: agentmesh.v1.ListAgentCommandsRequest
+	(*GetPromptSuggestionRequest)(nil),     // 333: agentmesh.v1.GetPromptSuggestionRequest
+	(*PromptAgentRequest)(nil),             // 334: agentmesh.v1.PromptAgentRequest
+	(*ListPromptsRequest)(nil),             // 335: agentmesh.v1.ListPromptsRequest
+	(*WithdrawPromptRequest)(nil),          // 336: agentmesh.v1.WithdrawPromptRequest
+	(*SendPromptAnywayRequest)(nil),        // 337: agentmesh.v1.SendPromptAnywayRequest
+	(*InterruptAgentRequest)(nil),          // 338: agentmesh.v1.InterruptAgentRequest
+	(*RewindAgentRequest)(nil),             // 339: agentmesh.v1.RewindAgentRequest
+	(*AddAttachmentRequest)(nil),           // 340: agentmesh.v1.AddAttachmentRequest
+	(*GetAttachmentRequest)(nil),           // 341: agentmesh.v1.GetAttachmentRequest
+	(*TranscribeAudioRequest)(nil),         // 342: agentmesh.v1.TranscribeAudioRequest
+	(*StartRecordingRequest)(nil),          // 343: agentmesh.v1.StartRecordingRequest
+	(*AddRecordingSegmentRequest)(nil),     // 344: agentmesh.v1.AddRecordingSegmentRequest
+	(*FinishRecordingRequest)(nil),         // 345: agentmesh.v1.FinishRecordingRequest
+	(*DiscardRecordingRequest)(nil),        // 346: agentmesh.v1.DiscardRecordingRequest
+	(*ListRecordingsRequest)(nil),          // 347: agentmesh.v1.ListRecordingsRequest
+	(*ReopenRecordingRequest)(nil),         // 348: agentmesh.v1.ReopenRecordingRequest
+	(*AddRecordingFileRequest)(nil),        // 349: agentmesh.v1.AddRecordingFileRequest
+	(*NameRecordingSpeakersRequest)(nil),   // 350: agentmesh.v1.NameRecordingSpeakersRequest
+	(*AskRequest)(nil),                     // 351: agentmesh.v1.AskRequest
+	(*RecordVerdictRequest)(nil),           // 352: agentmesh.v1.RecordVerdictRequest
+	(*ListAsksRequest)(nil),                // 353: agentmesh.v1.ListAsksRequest
+	(*ListPeersRequest)(nil),               // 354: agentmesh.v1.ListPeersRequest
+	(*ListPluginsRequest)(nil),             // 355: agentmesh.v1.ListPluginsRequest
+	(*InstallPluginRequest)(nil),           // 356: agentmesh.v1.InstallPluginRequest
+	(*RemovePluginRequest)(nil),            // 357: agentmesh.v1.RemovePluginRequest
+	(*AddPeerRequest)(nil),                 // 358: agentmesh.v1.AddPeerRequest
+	(*EditPeerRequest)(nil),                // 359: agentmesh.v1.EditPeerRequest
+	(*RemovePeerRequest)(nil),              // 360: agentmesh.v1.RemovePeerRequest
+	(*ImportPeersRequest)(nil),             // 361: agentmesh.v1.ImportPeersRequest
+	(*CreateScheduleRequest)(nil),          // 362: agentmesh.v1.CreateScheduleRequest
+	(*UpdateScheduleRequest)(nil),          // 363: agentmesh.v1.UpdateScheduleRequest
+	(*ListSchedulesRequest)(nil),           // 364: agentmesh.v1.ListSchedulesRequest
+	(*GetScheduleRequest)(nil),             // 365: agentmesh.v1.GetScheduleRequest
+	(*RecordDeployRequest)(nil),            // 366: agentmesh.v1.RecordDeployRequest
+	(*EnableScheduleRequest)(nil),          // 367: agentmesh.v1.EnableScheduleRequest
+	(*DisableScheduleRequest)(nil),         // 368: agentmesh.v1.DisableScheduleRequest
+	(*DeleteScheduleRequest)(nil),          // 369: agentmesh.v1.DeleteScheduleRequest
+	(*ListScheduleRunsRequest)(nil),        // 370: agentmesh.v1.ListScheduleRunsRequest
+	(*ListKnowledgeRequest)(nil),           // 371: agentmesh.v1.ListKnowledgeRequest
+	(*KnowledgeStatusRequest)(nil),         // 372: agentmesh.v1.KnowledgeStatusRequest
+	(*SetKnowledgeHostRequest)(nil),        // 373: agentmesh.v1.SetKnowledgeHostRequest
+	(*SetKnowledgeHostOwnerRequest)(nil),   // 374: agentmesh.v1.SetKnowledgeHostOwnerRequest
+	(*DeleteKnowledgeHostRequest)(nil),     // 375: agentmesh.v1.DeleteKnowledgeHostRequest
+	(*SetKnowledgeNoteRequest)(nil),        // 376: agentmesh.v1.SetKnowledgeNoteRequest
+	(*DeleteKnowledgeNoteRequest)(nil),     // 377: agentmesh.v1.DeleteKnowledgeNoteRequest
+	(*KnowledgeLogRequest)(nil),            // 378: agentmesh.v1.KnowledgeLogRequest
+	(*RevertKnowledgeRequest)(nil),         // 379: agentmesh.v1.RevertKnowledgeRequest
+	(*GetGuidanceRequest)(nil),             // 380: agentmesh.v1.GetGuidanceRequest
+	(*SetGuidanceRequest)(nil),             // 381: agentmesh.v1.SetGuidanceRequest
+	(*GuidanceLogRequest)(nil),             // 382: agentmesh.v1.GuidanceLogRequest
+	(*RevertGuidanceRequest)(nil),          // 383: agentmesh.v1.RevertGuidanceRequest
+	(*ScanKnowledgeFileRequest)(nil),       // 384: agentmesh.v1.ScanKnowledgeFileRequest
+	(*SearchBugsRequest)(nil),              // 385: agentmesh.v1.SearchBugsRequest
+	(*ReportBugRequest)(nil),               // 386: agentmesh.v1.ReportBugRequest
+	(*SearchFeaturesRequest)(nil),          // 387: agentmesh.v1.SearchFeaturesRequest
+	(*RequestFeatureRequest)(nil),          // 388: agentmesh.v1.RequestFeatureRequest
+	(*SetHostOwnedRequest)(nil),            // 389: agentmesh.v1.SetHostOwnedRequest
+	(*ListSecretsRequest)(nil),             // 390: agentmesh.v1.ListSecretsRequest
+	(*SetSecretRequest)(nil),               // 391: agentmesh.v1.SetSecretRequest
+	(*DeleteSecretRequest)(nil),            // 392: agentmesh.v1.DeleteSecretRequest
+	(*SetSecretPolicyRequest)(nil),         // 393: agentmesh.v1.SetSecretPolicyRequest
+	(*SSHPublicKeyRequest)(nil),            // 394: agentmesh.v1.SSHPublicKeyRequest
+	(*SSHSignRequest)(nil),                 // 395: agentmesh.v1.SSHSignRequest
+	(*RunWithSecretRequest)(nil),           // 396: agentmesh.v1.RunWithSecretRequest
+	(*ReleaseSecretRequest)(nil),           // 397: agentmesh.v1.ReleaseSecretRequest
+	(*RequestSecretUseRequest)(nil),        // 398: agentmesh.v1.RequestSecretUseRequest
+	(*DecideSecretUseRequest)(nil),         // 399: agentmesh.v1.DecideSecretUseRequest
+	(*RevokeSecretGrantRequest)(nil),       // 400: agentmesh.v1.RevokeSecretGrantRequest
+	(*ListConnectorsRequest)(nil),          // 401: agentmesh.v1.ListConnectorsRequest
+	(*ConnectConnectorRequest)(nil),        // 402: agentmesh.v1.ConnectConnectorRequest
+	(*FinishConnectorRequest)(nil),         // 403: agentmesh.v1.FinishConnectorRequest
+	(*DisconnectConnectorRequest)(nil),     // 404: agentmesh.v1.DisconnectConnectorRequest
+	(*RenameConnectorAccountRequest)(nil),  // 405: agentmesh.v1.RenameConnectorAccountRequest
+	(*SetConnectorAccessRequest)(nil),      // 406: agentmesh.v1.SetConnectorAccessRequest
+	(*ListConnectorToolsRequest)(nil),      // 407: agentmesh.v1.ListConnectorToolsRequest
+	(*CallConnectorRequest)(nil),           // 408: agentmesh.v1.CallConnectorRequest
+	(*ListConnectorRequestsRequest)(nil),   // 409: agentmesh.v1.ListConnectorRequestsRequest
+	(*DecideConnectorRequestRequest)(nil),  // 410: agentmesh.v1.DecideConnectorRequestRequest
+	(*AddBreakGlassRequest)(nil),           // 411: agentmesh.v1.AddBreakGlassRequest
+	(*ListBreakGlassRequest)(nil),          // 412: agentmesh.v1.ListBreakGlassRequest
+	(*CheckBreakGlassRequest)(nil),         // 413: agentmesh.v1.CheckBreakGlassRequest
+	(*RemoveBreakGlassRequest)(nil),        // 414: agentmesh.v1.RemoveBreakGlassRequest
+	(*SetBreakGlassKeyRequest)(nil),        // 415: agentmesh.v1.SetBreakGlassKeyRequest
+	(*SSHSudoRequest)(nil),                 // 416: agentmesh.v1.SSHSudoRequest
+	(*MintLeaseRequest)(nil),               // 417: agentmesh.v1.MintLeaseRequest
+	(*RenewLeaseRequest)(nil),              // 418: agentmesh.v1.RenewLeaseRequest
+	(*RevokeLeaseRequest)(nil),             // 419: agentmesh.v1.RevokeLeaseRequest
+	(*ListLeasesRequest)(nil),              // 420: agentmesh.v1.ListLeasesRequest
+	(*LeaseLogRequest)(nil),                // 421: agentmesh.v1.LeaseLogRequest
+	(*HoldLeaseRequest)(nil),               // 422: agentmesh.v1.HoldLeaseRequest
+	(*LeaseHeldRequest)(nil),               // 423: agentmesh.v1.LeaseHeldRequest
+	(*DropLeaseRequest)(nil),               // 424: agentmesh.v1.DropLeaseRequest
+	(*GetCostRequest)(nil),                 // 425: agentmesh.v1.GetCostRequest
+	(*GetRatingsRequest)(nil),              // 426: agentmesh.v1.GetRatingsRequest
+	(*ShareRatingsRequest)(nil),            // 427: agentmesh.v1.ShareRatingsRequest
+	(*CheckModelsRequest)(nil),             // 428: agentmesh.v1.CheckModelsRequest
+	(*ResolveModelRequest)(nil),            // 429: agentmesh.v1.ResolveModelRequest
+	(*RouteModelRequest)(nil),              // 430: agentmesh.v1.RouteModelRequest
+	(*CheckConflictsRequest)(nil),          // 431: agentmesh.v1.CheckConflictsRequest
+	(*ListToolsRequest)(nil),               // 432: agentmesh.v1.ListToolsRequest
+	(*AddToolsRequest)(nil),                // 433: agentmesh.v1.AddToolsRequest
+	(*ListMCPServersRequest)(nil),          // 434: agentmesh.v1.ListMCPServersRequest
+	(*CreateWorktreeRequest)(nil),          // 435: agentmesh.v1.CreateWorktreeRequest
+	(*StreamLogRequest)(nil),               // 436: agentmesh.v1.StreamLogRequest
+	(*RingAgentRequest)(nil),               // 437: agentmesh.v1.RingAgentRequest
+	(*OpenAgentRequest)(nil),               // 438: agentmesh.v1.OpenAgentRequest
+	(*ListPullRequestsResponse)(nil),       // 439: agentmesh.v1.ListPullRequestsResponse
+	(*ReadTranscriptResponse)(nil),         // 440: agentmesh.v1.ReadTranscriptResponse
+	(*ListAgentCommandsResponse)(nil),      // 441: agentmesh.v1.ListAgentCommandsResponse
+	(*GetPromptSuggestionResponse)(nil),    // 442: agentmesh.v1.GetPromptSuggestionResponse
+	(*PromptAgentResponse)(nil),            // 443: agentmesh.v1.PromptAgentResponse
+	(*ListPromptsResponse)(nil),            // 444: agentmesh.v1.ListPromptsResponse
+	(*WithdrawPromptResponse)(nil),         // 445: agentmesh.v1.WithdrawPromptResponse
+	(*SendPromptAnywayResponse)(nil),       // 446: agentmesh.v1.SendPromptAnywayResponse
+	(*InterruptAgentResponse)(nil),         // 447: agentmesh.v1.InterruptAgentResponse
+	(*RewindAgentResponse)(nil),            // 448: agentmesh.v1.RewindAgentResponse
+	(*AddAttachmentResponse)(nil),          // 449: agentmesh.v1.AddAttachmentResponse
+	(*GetAttachmentResponse)(nil),          // 450: agentmesh.v1.GetAttachmentResponse
+	(*TranscribeAudioResponse)(nil),        // 451: agentmesh.v1.TranscribeAudioResponse
+	(*StartRecordingResponse)(nil),         // 452: agentmesh.v1.StartRecordingResponse
+	(*AddRecordingSegmentResponse)(nil),    // 453: agentmesh.v1.AddRecordingSegmentResponse
+	(*FinishRecordingResponse)(nil),        // 454: agentmesh.v1.FinishRecordingResponse
+	(*DiscardRecordingResponse)(nil),       // 455: agentmesh.v1.DiscardRecordingResponse
+	(*ListRecordingsResponse)(nil),         // 456: agentmesh.v1.ListRecordingsResponse
+	(*ReopenRecordingResponse)(nil),        // 457: agentmesh.v1.ReopenRecordingResponse
+	(*AddRecordingFileResponse)(nil),       // 458: agentmesh.v1.AddRecordingFileResponse
+	(*NameRecordingSpeakersResponse)(nil),  // 459: agentmesh.v1.NameRecordingSpeakersResponse
+	(*AskResponse)(nil),                    // 460: agentmesh.v1.AskResponse
+	(*RecordVerdictResponse)(nil),          // 461: agentmesh.v1.RecordVerdictResponse
+	(*ListAsksResponse)(nil),               // 462: agentmesh.v1.ListAsksResponse
+	(*ListPeersResponse)(nil),              // 463: agentmesh.v1.ListPeersResponse
+	(*ListPluginsResponse)(nil),            // 464: agentmesh.v1.ListPluginsResponse
+	(*InstallPluginResponse)(nil),          // 465: agentmesh.v1.InstallPluginResponse
+	(*RemovePluginResponse)(nil),           // 466: agentmesh.v1.RemovePluginResponse
+	(*AddPeerResponse)(nil),                // 467: agentmesh.v1.AddPeerResponse
+	(*EditPeerResponse)(nil),               // 468: agentmesh.v1.EditPeerResponse
+	(*RemovePeerResponse)(nil),             // 469: agentmesh.v1.RemovePeerResponse
+	(*ImportPeersResponse)(nil),            // 470: agentmesh.v1.ImportPeersResponse
+	(*CreateScheduleResponse)(nil),         // 471: agentmesh.v1.CreateScheduleResponse
+	(*UpdateScheduleResponse)(nil),         // 472: agentmesh.v1.UpdateScheduleResponse
+	(*ListSchedulesResponse)(nil),          // 473: agentmesh.v1.ListSchedulesResponse
+	(*GetScheduleResponse)(nil),            // 474: agentmesh.v1.GetScheduleResponse
+	(*RecordDeployResponse)(nil),           // 475: agentmesh.v1.RecordDeployResponse
+	(*EnableScheduleResponse)(nil),         // 476: agentmesh.v1.EnableScheduleResponse
+	(*DisableScheduleResponse)(nil),        // 477: agentmesh.v1.DisableScheduleResponse
+	(*DeleteScheduleResponse)(nil),         // 478: agentmesh.v1.DeleteScheduleResponse
+	(*ListScheduleRunsResponse)(nil),       // 479: agentmesh.v1.ListScheduleRunsResponse
+	(*ListKnowledgeResponse)(nil),          // 480: agentmesh.v1.ListKnowledgeResponse
+	(*KnowledgeStatusResponse)(nil),        // 481: agentmesh.v1.KnowledgeStatusResponse
+	(*SetKnowledgeHostResponse)(nil),       // 482: agentmesh.v1.SetKnowledgeHostResponse
+	(*SetKnowledgeHostOwnerResponse)(nil),  // 483: agentmesh.v1.SetKnowledgeHostOwnerResponse
+	(*DeleteKnowledgeHostResponse)(nil),    // 484: agentmesh.v1.DeleteKnowledgeHostResponse
+	(*SetKnowledgeNoteResponse)(nil),       // 485: agentmesh.v1.SetKnowledgeNoteResponse
+	(*DeleteKnowledgeNoteResponse)(nil),    // 486: agentmesh.v1.DeleteKnowledgeNoteResponse
+	(*KnowledgeLogResponse)(nil),           // 487: agentmesh.v1.KnowledgeLogResponse
+	(*RevertKnowledgeResponse)(nil),        // 488: agentmesh.v1.RevertKnowledgeResponse
+	(*GetGuidanceResponse)(nil),            // 489: agentmesh.v1.GetGuidanceResponse
+	(*SetGuidanceResponse)(nil),            // 490: agentmesh.v1.SetGuidanceResponse
+	(*GuidanceLogResponse)(nil),            // 491: agentmesh.v1.GuidanceLogResponse
+	(*RevertGuidanceResponse)(nil),         // 492: agentmesh.v1.RevertGuidanceResponse
+	(*ScanKnowledgeFileResponse)(nil),      // 493: agentmesh.v1.ScanKnowledgeFileResponse
+	(*SearchBugsResponse)(nil),             // 494: agentmesh.v1.SearchBugsResponse
+	(*ReportBugResponse)(nil),              // 495: agentmesh.v1.ReportBugResponse
+	(*SearchFeaturesResponse)(nil),         // 496: agentmesh.v1.SearchFeaturesResponse
+	(*RequestFeatureResponse)(nil),         // 497: agentmesh.v1.RequestFeatureResponse
+	(*SetHostOwnedResponse)(nil),           // 498: agentmesh.v1.SetHostOwnedResponse
+	(*ListSecretsResponse)(nil),            // 499: agentmesh.v1.ListSecretsResponse
+	(*SetSecretResponse)(nil),              // 500: agentmesh.v1.SetSecretResponse
+	(*DeleteSecretResponse)(nil),           // 501: agentmesh.v1.DeleteSecretResponse
+	(*SetSecretPolicyResponse)(nil),        // 502: agentmesh.v1.SetSecretPolicyResponse
+	(*SSHPublicKeyResponse)(nil),           // 503: agentmesh.v1.SSHPublicKeyResponse
+	(*SSHSignResponse)(nil),                // 504: agentmesh.v1.SSHSignResponse
+	(*RunWithSecretResponse)(nil),          // 505: agentmesh.v1.RunWithSecretResponse
+	(*ReleaseSecretResponse)(nil),          // 506: agentmesh.v1.ReleaseSecretResponse
+	(*RequestSecretUseResponse)(nil),       // 507: agentmesh.v1.RequestSecretUseResponse
+	(*DecideSecretUseResponse)(nil),        // 508: agentmesh.v1.DecideSecretUseResponse
+	(*RevokeSecretGrantResponse)(nil),      // 509: agentmesh.v1.RevokeSecretGrantResponse
+	(*ListConnectorsResponse)(nil),         // 510: agentmesh.v1.ListConnectorsResponse
+	(*ConnectConnectorResponse)(nil),       // 511: agentmesh.v1.ConnectConnectorResponse
+	(*FinishConnectorResponse)(nil),        // 512: agentmesh.v1.FinishConnectorResponse
+	(*DisconnectConnectorResponse)(nil),    // 513: agentmesh.v1.DisconnectConnectorResponse
+	(*RenameConnectorAccountResponse)(nil), // 514: agentmesh.v1.RenameConnectorAccountResponse
+	(*SetConnectorAccessResponse)(nil),     // 515: agentmesh.v1.SetConnectorAccessResponse
+	(*ListConnectorToolsResponse)(nil),     // 516: agentmesh.v1.ListConnectorToolsResponse
+	(*CallConnectorResponse)(nil),          // 517: agentmesh.v1.CallConnectorResponse
+	(*ListConnectorRequestsResponse)(nil),  // 518: agentmesh.v1.ListConnectorRequestsResponse
+	(*DecideConnectorRequestResponse)(nil), // 519: agentmesh.v1.DecideConnectorRequestResponse
+	(*AddBreakGlassResponse)(nil),          // 520: agentmesh.v1.AddBreakGlassResponse
+	(*ListBreakGlassResponse)(nil),         // 521: agentmesh.v1.ListBreakGlassResponse
+	(*CheckBreakGlassResponse)(nil),        // 522: agentmesh.v1.CheckBreakGlassResponse
+	(*RemoveBreakGlassResponse)(nil),       // 523: agentmesh.v1.RemoveBreakGlassResponse
+	(*SetBreakGlassKeyResponse)(nil),       // 524: agentmesh.v1.SetBreakGlassKeyResponse
+	(*SSHSudoResponse)(nil),                // 525: agentmesh.v1.SSHSudoResponse
+	(*MintLeaseResponse)(nil),              // 526: agentmesh.v1.MintLeaseResponse
+	(*RenewLeaseResponse)(nil),             // 527: agentmesh.v1.RenewLeaseResponse
+	(*RevokeLeaseResponse)(nil),            // 528: agentmesh.v1.RevokeLeaseResponse
+	(*ListLeasesResponse)(nil),             // 529: agentmesh.v1.ListLeasesResponse
+	(*LeaseLogResponse)(nil),               // 530: agentmesh.v1.LeaseLogResponse
+	(*HoldLeaseResponse)(nil),              // 531: agentmesh.v1.HoldLeaseResponse
+	(*LeaseHeldResponse)(nil),              // 532: agentmesh.v1.LeaseHeldResponse
+	(*DropLeaseResponse)(nil),              // 533: agentmesh.v1.DropLeaseResponse
+	(*GetCostResponse)(nil),                // 534: agentmesh.v1.GetCostResponse
+	(*GetRatingsResponse)(nil),             // 535: agentmesh.v1.GetRatingsResponse
+	(*ShareRatingsResponse)(nil),           // 536: agentmesh.v1.ShareRatingsResponse
+	(*CheckModelsResponse)(nil),            // 537: agentmesh.v1.CheckModelsResponse
+	(*ResolveModelResponse)(nil),           // 538: agentmesh.v1.ResolveModelResponse
+	(*RouteModelResponse)(nil),             // 539: agentmesh.v1.RouteModelResponse
+	(*CheckConflictsResponse)(nil),         // 540: agentmesh.v1.CheckConflictsResponse
+	(*ListToolsResponse)(nil),              // 541: agentmesh.v1.ListToolsResponse
+	(*AddToolsResponse)(nil),               // 542: agentmesh.v1.AddToolsResponse
+	(*ListMCPServersResponse)(nil),         // 543: agentmesh.v1.ListMCPServersResponse
+	(*CreateWorktreeResponse)(nil),         // 544: agentmesh.v1.CreateWorktreeResponse
+	(*StreamLogResponse)(nil),              // 545: agentmesh.v1.StreamLogResponse
+	(*RingAgentResponse)(nil),              // 546: agentmesh.v1.RingAgentResponse
+	(*OpenAgentResponse)(nil),              // 547: agentmesh.v1.OpenAgentResponse
 }
 var file_agentmesh_v1_mesh_proto_depIdxs = []int32{
 	0,   // 0: agentmesh.v1.CliInfo.login:type_name -> agentmesh.v1.CliLogin
-	284, // 1: agentmesh.v1.HelloResponse.started_at:type_name -> google.protobuf.Timestamp
-	285, // 2: agentmesh.v1.HelloResponse.actor:type_name -> agentmesh.v1.Actor
-	284, // 3: agentmesh.v1.HelloResponse.server_time:type_name -> google.protobuf.Timestamp
-	7,   // 4: agentmesh.v1.HelloResponse.cli_info:type_name -> agentmesh.v1.CliInfo
-	10,  // 5: agentmesh.v1.HelloResponse.local_engines:type_name -> agentmesh.v1.LocalEngine
+	301, // 1: agentmesh.v1.HelloResponse.started_at:type_name -> google.protobuf.Timestamp
+	302, // 2: agentmesh.v1.HelloResponse.actor:type_name -> agentmesh.v1.Actor
+	301, // 3: agentmesh.v1.HelloResponse.server_time:type_name -> google.protobuf.Timestamp
+	10,  // 4: agentmesh.v1.HelloResponse.cli_info:type_name -> agentmesh.v1.CliInfo
+	13,  // 5: agentmesh.v1.HelloResponse.local_engines:type_name -> agentmesh.v1.LocalEngine
 	1,   // 6: agentmesh.v1.LocalEngine.state:type_name -> agentmesh.v1.LocalEngineState
-	9,   // 7: agentmesh.v1.LocalEngine.models:type_name -> agentmesh.v1.LocalEngineModel
-	11,  // 8: agentmesh.v1.LocalEngine.holds:type_name -> agentmesh.v1.LocalHold
-	284, // 9: agentmesh.v1.LocalHold.since:type_name -> google.protobuf.Timestamp
-	284, // 10: agentmesh.v1.LocalHold.until:type_name -> google.protobuf.Timestamp
-	284, // 11: agentmesh.v1.LocalHold.quiet_since:type_name -> google.protobuf.Timestamp
-	284, // 12: agentmesh.v1.LocalHold.ended_at:type_name -> google.protobuf.Timestamp
-	286, // 13: agentmesh.v1.UpdateDaemonRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	284, // 14: agentmesh.v1.UpdateDaemonResponse.checked_at:type_name -> google.protobuf.Timestamp
-	286, // 15: agentmesh.v1.StartRunRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	287, // 16: agentmesh.v1.StartRunRequest.autonomy:type_name -> agentmesh.v1.RunAutonomy
-	286, // 17: agentmesh.v1.RenameRunRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	288, // 18: agentmesh.v1.RenameRunResponse.run:type_name -> agentmesh.v1.Run
-	286, // 19: agentmesh.v1.NoteWorkerRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	289, // 20: agentmesh.v1.NoteWorkerResponse.agent:type_name -> agentmesh.v1.Agent
-	286, // 21: agentmesh.v1.SetAgentAboutRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	289, // 22: agentmesh.v1.SetAgentAboutResponse.agent:type_name -> agentmesh.v1.Agent
-	286, // 23: agentmesh.v1.SetLanguageRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	288, // 24: agentmesh.v1.SetLanguageResponse.run:type_name -> agentmesh.v1.Run
-	289, // 25: agentmesh.v1.SetLanguageResponse.agent:type_name -> agentmesh.v1.Agent
-	286, // 26: agentmesh.v1.SetRunHeadlineRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	288, // 27: agentmesh.v1.SetRunHeadlineResponse.run:type_name -> agentmesh.v1.Run
-	286, // 28: agentmesh.v1.RecordDecisionRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	290, // 29: agentmesh.v1.RecordDecisionResponse.decision:type_name -> agentmesh.v1.RunDecision
-	29,  // 30: agentmesh.v1.GetRunOverviewResponse.overview:type_name -> agentmesh.v1.RunOverview
-	291, // 31: agentmesh.v1.RunOverview.status:type_name -> agentmesh.v1.RunStatus
-	284, // 32: agentmesh.v1.RunOverview.headline_at:type_name -> google.protobuf.Timestamp
-	104, // 33: agentmesh.v1.RunOverview.needs_you:type_name -> agentmesh.v1.Waiting
-	30,  // 34: agentmesh.v1.RunOverview.trouble:type_name -> agentmesh.v1.OverviewAgent
-	30,  // 35: agentmesh.v1.RunOverview.working:type_name -> agentmesh.v1.OverviewAgent
-	30,  // 36: agentmesh.v1.RunOverview.idle:type_name -> agentmesh.v1.OverviewAgent
-	31,  // 37: agentmesh.v1.RunOverview.done_prs:type_name -> agentmesh.v1.OverviewPR
-	30,  // 38: agentmesh.v1.RunOverview.done_reports:type_name -> agentmesh.v1.OverviewAgent
-	31,  // 39: agentmesh.v1.RunOverview.open_prs:type_name -> agentmesh.v1.OverviewPR
-	78,  // 40: agentmesh.v1.RunOverview.held:type_name -> agentmesh.v1.HeldTask
-	85,  // 41: agentmesh.v1.RunOverview.backlog:type_name -> agentmesh.v1.BacklogItem
-	290, // 42: agentmesh.v1.RunOverview.decisions:type_name -> agentmesh.v1.RunDecision
-	32,  // 43: agentmesh.v1.RunOverview.since:type_name -> agentmesh.v1.OverviewSince
-	292, // 44: agentmesh.v1.OverviewAgent.role:type_name -> agentmesh.v1.AgentRole
-	293, // 45: agentmesh.v1.OverviewAgent.state:type_name -> agentmesh.v1.AgentState
-	294, // 46: agentmesh.v1.OverviewAgent.pull_requests:type_name -> agentmesh.v1.PullRequest
-	295, // 47: agentmesh.v1.OverviewAgent.report_type:type_name -> agentmesh.v1.MessageType
-	284, // 48: agentmesh.v1.OverviewAgent.last_activity:type_name -> google.protobuf.Timestamp
-	296, // 49: agentmesh.v1.OverviewAgent.stage:type_name -> agentmesh.v1.AgentStage
-	294, // 50: agentmesh.v1.OverviewPR.pull_request:type_name -> agentmesh.v1.PullRequest
-	286, // 51: agentmesh.v1.OpenViewRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	288, // 52: agentmesh.v1.StartRunResponse.run:type_name -> agentmesh.v1.Run
-	286, // 53: agentmesh.v1.StartSetupRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	289, // 54: agentmesh.v1.StartSetupResponse.agent:type_name -> agentmesh.v1.Agent
-	288, // 55: agentmesh.v1.StartSetupResponse.run:type_name -> agentmesh.v1.Run
-	288, // 56: agentmesh.v1.ListRunsResponse.runs:type_name -> agentmesh.v1.Run
-	286, // 57: agentmesh.v1.MarkReadRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	286, // 58: agentmesh.v1.SpawnAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	292, // 59: agentmesh.v1.SpawnAgentRequest.role:type_name -> agentmesh.v1.AgentRole
-	44,  // 60: agentmesh.v1.SpawnAgentRequest.launch:type_name -> agentmesh.v1.LaunchArgs
-	289, // 61: agentmesh.v1.SpawnAgentResponse.agent:type_name -> agentmesh.v1.Agent
-	289, // 62: agentmesh.v1.ListAgentsResponse.agents:type_name -> agentmesh.v1.Agent
-	289, // 63: agentmesh.v1.GetAgentResponse.agent:type_name -> agentmesh.v1.Agent
-	70,  // 64: agentmesh.v1.GetAgentResponse.model_history:type_name -> agentmesh.v1.ModelSwap
-	50,  // 65: agentmesh.v1.GetAgentChangesResponse.files:type_name -> agentmesh.v1.ChangedFile
-	52,  // 66: agentmesh.v1.GetAgentChangesResponse.ignored:type_name -> agentmesh.v1.IgnoredEntry
-	50,  // 67: agentmesh.v1.GetAgentFileDiffResponse.file:type_name -> agentmesh.v1.ChangedFile
-	56,  // 68: agentmesh.v1.GetAgentProgressResponse.plan:type_name -> agentmesh.v1.PlanItem
-	62,  // 69: agentmesh.v1.GetAgentProgressResponse.wait:type_name -> agentmesh.v1.AgentWait
-	63,  // 70: agentmesh.v1.GetAgentProgressResponse.marks:type_name -> agentmesh.v1.ContextMark
-	61,  // 71: agentmesh.v1.ListAgentWaitsResponse.waits:type_name -> agentmesh.v1.AgentWaitRow
-	62,  // 72: agentmesh.v1.AgentWaitRow.wait:type_name -> agentmesh.v1.AgentWait
+	12,  // 7: agentmesh.v1.LocalEngine.models:type_name -> agentmesh.v1.LocalEngineModel
+	14,  // 8: agentmesh.v1.LocalEngine.holds:type_name -> agentmesh.v1.LocalHold
+	301, // 9: agentmesh.v1.LocalHold.since:type_name -> google.protobuf.Timestamp
+	301, // 10: agentmesh.v1.LocalHold.until:type_name -> google.protobuf.Timestamp
+	301, // 11: agentmesh.v1.LocalHold.quiet_since:type_name -> google.protobuf.Timestamp
+	301, // 12: agentmesh.v1.LocalHold.ended_at:type_name -> google.protobuf.Timestamp
+	303, // 13: agentmesh.v1.UpdateDaemonRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	301, // 14: agentmesh.v1.UpdateDaemonResponse.checked_at:type_name -> google.protobuf.Timestamp
+	303, // 15: agentmesh.v1.StartRunRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	304, // 16: agentmesh.v1.StartRunRequest.autonomy:type_name -> agentmesh.v1.RunAutonomy
+	303, // 17: agentmesh.v1.RenameRunRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	305, // 18: agentmesh.v1.RenameRunResponse.run:type_name -> agentmesh.v1.Run
+	303, // 19: agentmesh.v1.NoteWorkerRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	306, // 20: agentmesh.v1.NoteWorkerResponse.agent:type_name -> agentmesh.v1.Agent
+	303, // 21: agentmesh.v1.SetAgentAboutRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	306, // 22: agentmesh.v1.SetAgentAboutResponse.agent:type_name -> agentmesh.v1.Agent
+	303, // 23: agentmesh.v1.SetLanguageRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	305, // 24: agentmesh.v1.SetLanguageResponse.run:type_name -> agentmesh.v1.Run
+	306, // 25: agentmesh.v1.SetLanguageResponse.agent:type_name -> agentmesh.v1.Agent
+	303, // 26: agentmesh.v1.SetRunHeadlineRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	305, // 27: agentmesh.v1.SetRunHeadlineResponse.run:type_name -> agentmesh.v1.Run
+	303, // 28: agentmesh.v1.RecordDecisionRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	307, // 29: agentmesh.v1.RecordDecisionResponse.decision:type_name -> agentmesh.v1.RunDecision
+	32,  // 30: agentmesh.v1.GetRunOverviewResponse.overview:type_name -> agentmesh.v1.RunOverview
+	308, // 31: agentmesh.v1.RunOverview.status:type_name -> agentmesh.v1.RunStatus
+	301, // 32: agentmesh.v1.RunOverview.headline_at:type_name -> google.protobuf.Timestamp
+	107, // 33: agentmesh.v1.RunOverview.needs_you:type_name -> agentmesh.v1.Waiting
+	33,  // 34: agentmesh.v1.RunOverview.trouble:type_name -> agentmesh.v1.OverviewAgent
+	33,  // 35: agentmesh.v1.RunOverview.working:type_name -> agentmesh.v1.OverviewAgent
+	33,  // 36: agentmesh.v1.RunOverview.idle:type_name -> agentmesh.v1.OverviewAgent
+	34,  // 37: agentmesh.v1.RunOverview.done_prs:type_name -> agentmesh.v1.OverviewPR
+	33,  // 38: agentmesh.v1.RunOverview.done_reports:type_name -> agentmesh.v1.OverviewAgent
+	34,  // 39: agentmesh.v1.RunOverview.open_prs:type_name -> agentmesh.v1.OverviewPR
+	81,  // 40: agentmesh.v1.RunOverview.held:type_name -> agentmesh.v1.HeldTask
+	88,  // 41: agentmesh.v1.RunOverview.backlog:type_name -> agentmesh.v1.BacklogItem
+	307, // 42: agentmesh.v1.RunOverview.decisions:type_name -> agentmesh.v1.RunDecision
+	35,  // 43: agentmesh.v1.RunOverview.since:type_name -> agentmesh.v1.OverviewSince
+	309, // 44: agentmesh.v1.OverviewAgent.role:type_name -> agentmesh.v1.AgentRole
+	310, // 45: agentmesh.v1.OverviewAgent.state:type_name -> agentmesh.v1.AgentState
+	311, // 46: agentmesh.v1.OverviewAgent.pull_requests:type_name -> agentmesh.v1.PullRequest
+	312, // 47: agentmesh.v1.OverviewAgent.report_type:type_name -> agentmesh.v1.MessageType
+	301, // 48: agentmesh.v1.OverviewAgent.last_activity:type_name -> google.protobuf.Timestamp
+	313, // 49: agentmesh.v1.OverviewAgent.stage:type_name -> agentmesh.v1.AgentStage
+	311, // 50: agentmesh.v1.OverviewPR.pull_request:type_name -> agentmesh.v1.PullRequest
+	303, // 51: agentmesh.v1.OpenViewRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	305, // 52: agentmesh.v1.StartRunResponse.run:type_name -> agentmesh.v1.Run
+	303, // 53: agentmesh.v1.StartSetupRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	306, // 54: agentmesh.v1.StartSetupResponse.agent:type_name -> agentmesh.v1.Agent
+	305, // 55: agentmesh.v1.StartSetupResponse.run:type_name -> agentmesh.v1.Run
+	305, // 56: agentmesh.v1.ListRunsResponse.runs:type_name -> agentmesh.v1.Run
+	303, // 57: agentmesh.v1.MarkReadRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	303, // 58: agentmesh.v1.SpawnAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	309, // 59: agentmesh.v1.SpawnAgentRequest.role:type_name -> agentmesh.v1.AgentRole
+	47,  // 60: agentmesh.v1.SpawnAgentRequest.launch:type_name -> agentmesh.v1.LaunchArgs
+	306, // 61: agentmesh.v1.SpawnAgentResponse.agent:type_name -> agentmesh.v1.Agent
+	306, // 62: agentmesh.v1.ListAgentsResponse.agents:type_name -> agentmesh.v1.Agent
+	306, // 63: agentmesh.v1.GetAgentResponse.agent:type_name -> agentmesh.v1.Agent
+	73,  // 64: agentmesh.v1.GetAgentResponse.model_history:type_name -> agentmesh.v1.ModelSwap
+	53,  // 65: agentmesh.v1.GetAgentChangesResponse.files:type_name -> agentmesh.v1.ChangedFile
+	55,  // 66: agentmesh.v1.GetAgentChangesResponse.ignored:type_name -> agentmesh.v1.IgnoredEntry
+	53,  // 67: agentmesh.v1.GetAgentFileDiffResponse.file:type_name -> agentmesh.v1.ChangedFile
+	59,  // 68: agentmesh.v1.GetAgentProgressResponse.plan:type_name -> agentmesh.v1.PlanItem
+	65,  // 69: agentmesh.v1.GetAgentProgressResponse.wait:type_name -> agentmesh.v1.AgentWait
+	66,  // 70: agentmesh.v1.GetAgentProgressResponse.marks:type_name -> agentmesh.v1.ContextMark
+	64,  // 71: agentmesh.v1.ListAgentWaitsResponse.waits:type_name -> agentmesh.v1.AgentWaitRow
+	65,  // 72: agentmesh.v1.AgentWaitRow.wait:type_name -> agentmesh.v1.AgentWait
 	2,   // 73: agentmesh.v1.AgentWait.kind:type_name -> agentmesh.v1.AgentWaitKind
-	284, // 74: agentmesh.v1.AgentWait.until:type_name -> google.protobuf.Timestamp
-	286, // 75: agentmesh.v1.ArchiveAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	289, // 76: agentmesh.v1.ArchiveAgentResponse.agent:type_name -> agentmesh.v1.Agent
-	286, // 77: agentmesh.v1.OpenInEditorRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	286, // 78: agentmesh.v1.SetTailnetRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	284, // 79: agentmesh.v1.ModelSwap.time:type_name -> google.protobuf.Timestamp
-	286, // 80: agentmesh.v1.StopAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	289, // 81: agentmesh.v1.StopAgentResponse.agent:type_name -> agentmesh.v1.Agent
-	292, // 82: agentmesh.v1.Vouch.sender_role:type_name -> agentmesh.v1.AgentRole
-	286, // 83: agentmesh.v1.SendCrossRunRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	295, // 84: agentmesh.v1.SendCrossRunRequest.type:type_name -> agentmesh.v1.MessageType
-	73,  // 85: agentmesh.v1.SendCrossRunRequest.vouch:type_name -> agentmesh.v1.Vouch
-	297, // 86: agentmesh.v1.SendCrossRunResponse.message:type_name -> agentmesh.v1.Message
-	286, // 87: agentmesh.v1.SendMessageRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	295, // 88: agentmesh.v1.SendMessageRequest.type:type_name -> agentmesh.v1.MessageType
-	297, // 89: agentmesh.v1.SendMessageResponse.message:type_name -> agentmesh.v1.Message
-	298, // 90: agentmesh.v1.SendMessageResponse.resumed:type_name -> agentmesh.v1.Reopen
-	285, // 91: agentmesh.v1.HeldTask.from:type_name -> agentmesh.v1.Actor
-	284, // 92: agentmesh.v1.HeldTask.created_at:type_name -> google.protobuf.Timestamp
-	78,  // 93: agentmesh.v1.ListHeldTasksResponse.held:type_name -> agentmesh.v1.HeldTask
-	286, // 94: agentmesh.v1.CancelHeldTaskRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	286, // 95: agentmesh.v1.SendHeldTaskRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	285, // 96: agentmesh.v1.BacklogItem.from:type_name -> agentmesh.v1.Actor
-	284, // 97: agentmesh.v1.BacklogItem.created_at:type_name -> google.protobuf.Timestamp
-	284, // 98: agentmesh.v1.BacklogItem.requested_at:type_name -> google.protobuf.Timestamp
-	286, // 99: agentmesh.v1.AddBacklogItemRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	85,  // 100: agentmesh.v1.AddBacklogItemResponse.item:type_name -> agentmesh.v1.BacklogItem
-	85,  // 101: agentmesh.v1.ListBacklogResponse.items:type_name -> agentmesh.v1.BacklogItem
-	286, // 102: agentmesh.v1.RemoveBacklogItemRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	286, // 103: agentmesh.v1.RequestBacklogStartRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	85,  // 104: agentmesh.v1.RequestBacklogStartResponse.item:type_name -> agentmesh.v1.BacklogItem
-	286, // 105: agentmesh.v1.ReadInboxRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	297, // 106: agentmesh.v1.ReadInboxResponse.messages:type_name -> agentmesh.v1.Message
-	286, // 107: agentmesh.v1.AdoptSessionRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	289, // 108: agentmesh.v1.AdoptSessionResponse.agent:type_name -> agentmesh.v1.Agent
-	297, // 109: agentmesh.v1.ListMessagesResponse.messages:type_name -> agentmesh.v1.Message
-	104, // 110: agentmesh.v1.ListWaitingResponse.waiting:type_name -> agentmesh.v1.Waiting
+	301, // 74: agentmesh.v1.AgentWait.until:type_name -> google.protobuf.Timestamp
+	303, // 75: agentmesh.v1.ArchiveAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	306, // 76: agentmesh.v1.ArchiveAgentResponse.agent:type_name -> agentmesh.v1.Agent
+	303, // 77: agentmesh.v1.OpenInEditorRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	303, // 78: agentmesh.v1.SetTailnetRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	301, // 79: agentmesh.v1.ModelSwap.time:type_name -> google.protobuf.Timestamp
+	303, // 80: agentmesh.v1.StopAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	306, // 81: agentmesh.v1.StopAgentResponse.agent:type_name -> agentmesh.v1.Agent
+	309, // 82: agentmesh.v1.Vouch.sender_role:type_name -> agentmesh.v1.AgentRole
+	303, // 83: agentmesh.v1.SendCrossRunRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	312, // 84: agentmesh.v1.SendCrossRunRequest.type:type_name -> agentmesh.v1.MessageType
+	76,  // 85: agentmesh.v1.SendCrossRunRequest.vouch:type_name -> agentmesh.v1.Vouch
+	314, // 86: agentmesh.v1.SendCrossRunResponse.message:type_name -> agentmesh.v1.Message
+	303, // 87: agentmesh.v1.SendMessageRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	312, // 88: agentmesh.v1.SendMessageRequest.type:type_name -> agentmesh.v1.MessageType
+	314, // 89: agentmesh.v1.SendMessageResponse.message:type_name -> agentmesh.v1.Message
+	315, // 90: agentmesh.v1.SendMessageResponse.resumed:type_name -> agentmesh.v1.Reopen
+	302, // 91: agentmesh.v1.HeldTask.from:type_name -> agentmesh.v1.Actor
+	301, // 92: agentmesh.v1.HeldTask.created_at:type_name -> google.protobuf.Timestamp
+	81,  // 93: agentmesh.v1.ListHeldTasksResponse.held:type_name -> agentmesh.v1.HeldTask
+	303, // 94: agentmesh.v1.CancelHeldTaskRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	303, // 95: agentmesh.v1.SendHeldTaskRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	302, // 96: agentmesh.v1.BacklogItem.from:type_name -> agentmesh.v1.Actor
+	301, // 97: agentmesh.v1.BacklogItem.created_at:type_name -> google.protobuf.Timestamp
+	301, // 98: agentmesh.v1.BacklogItem.requested_at:type_name -> google.protobuf.Timestamp
+	303, // 99: agentmesh.v1.AddBacklogItemRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	88,  // 100: agentmesh.v1.AddBacklogItemResponse.item:type_name -> agentmesh.v1.BacklogItem
+	88,  // 101: agentmesh.v1.ListBacklogResponse.items:type_name -> agentmesh.v1.BacklogItem
+	303, // 102: agentmesh.v1.RemoveBacklogItemRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	303, // 103: agentmesh.v1.RequestBacklogStartRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	88,  // 104: agentmesh.v1.RequestBacklogStartResponse.item:type_name -> agentmesh.v1.BacklogItem
+	303, // 105: agentmesh.v1.ReadInboxRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	314, // 106: agentmesh.v1.ReadInboxResponse.messages:type_name -> agentmesh.v1.Message
+	303, // 107: agentmesh.v1.AdoptSessionRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	306, // 108: agentmesh.v1.AdoptSessionResponse.agent:type_name -> agentmesh.v1.Agent
+	314, // 109: agentmesh.v1.ListMessagesResponse.messages:type_name -> agentmesh.v1.Message
+	107, // 110: agentmesh.v1.ListWaitingResponse.waiting:type_name -> agentmesh.v1.Waiting
 	3,   // 111: agentmesh.v1.Waiting.kind:type_name -> agentmesh.v1.WaitingKind
-	297, // 112: agentmesh.v1.Waiting.message:type_name -> agentmesh.v1.Message
-	299, // 113: agentmesh.v1.SubscribeEventsRequest.cursor:type_name -> agentmesh.v1.Cursor
-	109, // 114: agentmesh.v1.SubscribeEventsResponse.snapshot:type_name -> agentmesh.v1.Snapshot
-	110, // 115: agentmesh.v1.SubscribeEventsResponse.resumed:type_name -> agentmesh.v1.Resumed
-	300, // 116: agentmesh.v1.SubscribeEventsResponse.event:type_name -> agentmesh.v1.Event
-	111, // 117: agentmesh.v1.SubscribeEventsResponse.end:type_name -> agentmesh.v1.End
-	108, // 118: agentmesh.v1.SubscribeEventsResponse.activity:type_name -> agentmesh.v1.AgentActivity
-	35,  // 119: agentmesh.v1.SubscribeEventsResponse.view:type_name -> agentmesh.v1.ViewRequest
-	107, // 120: agentmesh.v1.SubscribeEventsResponse.shell:type_name -> agentmesh.v1.ShellChange
-	125, // 121: agentmesh.v1.ShellChange.shell:type_name -> agentmesh.v1.Shell
-	284, // 122: agentmesh.v1.AgentActivity.time:type_name -> google.protobuf.Timestamp
-	299, // 123: agentmesh.v1.Snapshot.cursor:type_name -> agentmesh.v1.Cursor
-	288, // 124: agentmesh.v1.Snapshot.runs:type_name -> agentmesh.v1.Run
-	289, // 125: agentmesh.v1.Snapshot.agents:type_name -> agentmesh.v1.Agent
-	301, // 126: agentmesh.v1.Snapshot.activity_read:type_name -> agentmesh.v1.ReadMarked
-	299, // 127: agentmesh.v1.Resumed.from:type_name -> agentmesh.v1.Cursor
-	286, // 128: agentmesh.v1.ReportHookRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	284, // 129: agentmesh.v1.ReportHookRequest.fired_at:type_name -> google.protobuf.Timestamp
-	293, // 130: agentmesh.v1.ReportHookResponse.state:type_name -> agentmesh.v1.AgentState
-	286, // 131: agentmesh.v1.ResetRootRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	302, // 132: agentmesh.v1.ResetRootResponse.root_reset:type_name -> agentmesh.v1.RootReset
-	286, // 133: agentmesh.v1.OpenShellRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	125, // 134: agentmesh.v1.OpenShellResponse.shell:type_name -> agentmesh.v1.Shell
-	125, // 135: agentmesh.v1.ListShellsResponse.shells:type_name -> agentmesh.v1.Shell
-	286, // 136: agentmesh.v1.CloseShellRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	284, // 137: agentmesh.v1.Shell.started_at:type_name -> google.protobuf.Timestamp
-	284, // 138: agentmesh.v1.OpenTerminalResponse.expires_at:type_name -> google.protobuf.Timestamp
-	303, // 139: agentmesh.v1.ListSettingsResponse.settings:type_name -> agentmesh.v1.Setting
-	286, // 140: agentmesh.v1.SetSettingRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	304, // 141: agentmesh.v1.SetSettingRequest.value:type_name -> google.protobuf.Value
-	303, // 142: agentmesh.v1.SetSettingResponse.setting:type_name -> agentmesh.v1.Setting
-	286, // 143: agentmesh.v1.ResetSettingRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	303, // 144: agentmesh.v1.ResetSettingResponse.setting:type_name -> agentmesh.v1.Setting
-	286, // 145: agentmesh.v1.SetHomeSettingRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	304, // 146: agentmesh.v1.SetHomeSettingRequest.value:type_name -> google.protobuf.Value
-	303, // 147: agentmesh.v1.SetHomeSettingResponse.setting:type_name -> agentmesh.v1.Setting
-	303, // 148: agentmesh.v1.ListHomeSettingsResponse.settings:type_name -> agentmesh.v1.Setting
-	143, // 149: agentmesh.v1.GetDefaultsFeedResponse.feed:type_name -> agentmesh.v1.DefaultsFeed
-	286, // 150: agentmesh.v1.CheckDefaultsFeedRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	143, // 151: agentmesh.v1.CheckDefaultsFeedResponse.feed:type_name -> agentmesh.v1.DefaultsFeed
-	286, // 152: agentmesh.v1.ProposeDefaultsRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	284, // 153: agentmesh.v1.DefaultsFeed.fetched_at:type_name -> google.protobuf.Timestamp
-	305, // 154: agentmesh.v1.ListProfilesResponse.profiles:type_name -> agentmesh.v1.Profile
-	286, // 155: agentmesh.v1.SetProfileRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	305, // 156: agentmesh.v1.SetProfileResponse.profile:type_name -> agentmesh.v1.Profile
-	286, // 157: agentmesh.v1.DeleteProfileRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	286, // 158: agentmesh.v1.ImportSettingsRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	304, // 159: agentmesh.v1.ImportedSetting.value:type_name -> google.protobuf.Value
-	151, // 160: agentmesh.v1.ImportSettingsResponse.imported:type_name -> agentmesh.v1.ImportedSetting
-	286, // 161: agentmesh.v1.ApproveAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	289, // 162: agentmesh.v1.ApproveAgentResponse.agent:type_name -> agentmesh.v1.Agent
-	297, // 163: agentmesh.v1.ApproveAgentResponse.message:type_name -> agentmesh.v1.Message
-	298, // 164: agentmesh.v1.ApproveAgentResponse.reopen:type_name -> agentmesh.v1.Reopen
-	289, // 165: agentmesh.v1.ApproveAgentResponse.executor:type_name -> agentmesh.v1.Agent
-	286, // 166: agentmesh.v1.SwitchAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	44,  // 167: agentmesh.v1.SwitchAgentRequest.launch:type_name -> agentmesh.v1.LaunchArgs
-	289, // 168: agentmesh.v1.SwitchAgentResponse.agent:type_name -> agentmesh.v1.Agent
-	297, // 169: agentmesh.v1.SwitchAgentResponse.message:type_name -> agentmesh.v1.Message
-	298, // 170: agentmesh.v1.SwitchAgentResponse.reopen:type_name -> agentmesh.v1.Reopen
-	289, // 171: agentmesh.v1.SwitchAgentResponse.executor:type_name -> agentmesh.v1.Agent
-	286, // 172: agentmesh.v1.ResumeAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	44,  // 173: agentmesh.v1.ResumeAgentRequest.launch:type_name -> agentmesh.v1.LaunchArgs
-	289, // 174: agentmesh.v1.ResumeAgentResponse.agent:type_name -> agentmesh.v1.Agent
-	297, // 175: agentmesh.v1.ResumeAgentResponse.message:type_name -> agentmesh.v1.Message
-	298, // 176: agentmesh.v1.ResumeAgentResponse.reopen:type_name -> agentmesh.v1.Reopen
-	286, // 177: agentmesh.v1.CreatePairingRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	284, // 178: agentmesh.v1.CreatePairingResponse.expires_at:type_name -> google.protobuf.Timestamp
-	286, // 179: agentmesh.v1.PairBrowserRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	284, // 180: agentmesh.v1.PairBrowserResponse.expires_at:type_name -> google.protobuf.Timestamp
-	306, // 181: agentmesh.v1.ListDevicesResponse.devices:type_name -> agentmesh.v1.Device
-	286, // 182: agentmesh.v1.RevokeDeviceRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	306, // 183: agentmesh.v1.RevokeDeviceResponse.device:type_name -> agentmesh.v1.Device
-	286, // 184: agentmesh.v1.RevokeSelfRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	306, // 185: agentmesh.v1.RevokeSelfResponse.device:type_name -> agentmesh.v1.Device
-	286, // 186: agentmesh.v1.RegisterPushRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	307, // 187: agentmesh.v1.RegisterPushResponse.registration:type_name -> agentmesh.v1.PushRegistration
-	286, // 188: agentmesh.v1.UnregisterPushRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	286, // 189: agentmesh.v1.TestPushRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	307, // 190: agentmesh.v1.TestPushResponse.registration:type_name -> agentmesh.v1.PushRegistration
-	286, // 191: agentmesh.v1.RetireAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	289, // 192: agentmesh.v1.RetireAgentResponse.agent:type_name -> agentmesh.v1.Agent
-	286, // 193: agentmesh.v1.HandOverRunRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	288, // 194: agentmesh.v1.HandOverRunResponse.run:type_name -> agentmesh.v1.Run
-	289, // 195: agentmesh.v1.HandOverRunResponse.lead:type_name -> agentmesh.v1.Agent
-	286, // 196: agentmesh.v1.StopRunRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	288, // 197: agentmesh.v1.StopRunResponse.run:type_name -> agentmesh.v1.Run
-	187, // 198: agentmesh.v1.StopRunResponse.worktrees:type_name -> agentmesh.v1.WorktreeOutcome
-	286, // 199: agentmesh.v1.DeleteRunRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	187, // 200: agentmesh.v1.DeleteRunResponse.worktrees:type_name -> agentmesh.v1.WorktreeOutcome
-	286, // 201: agentmesh.v1.DeleteAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	187, // 202: agentmesh.v1.DeleteAgentResponse.worktrees:type_name -> agentmesh.v1.WorktreeOutcome
-	189, // 203: agentmesh.v1.DiskResponse.parts:type_name -> agentmesh.v1.DiskPart
-	190, // 204: agentmesh.v1.DiskResponse.runs:type_name -> agentmesh.v1.DiskRun
-	191, // 205: agentmesh.v1.DiskResponse.items:type_name -> agentmesh.v1.HousekeepingItem
-	286, // 206: agentmesh.v1.RunHousekeepingRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	191, // 207: agentmesh.v1.RunHousekeepingResponse.items:type_name -> agentmesh.v1.HousekeepingItem
-	282, // 208: agentmesh.v1.RunHousekeepingResponse.freed:type_name -> agentmesh.v1.RunHousekeepingResponse.FreedEntry
-	284, // 209: agentmesh.v1.ClaudeUsageWindow.resets_at:type_name -> google.protobuf.Timestamp
-	196, // 210: agentmesh.v1.ClaudeUsage.windows:type_name -> agentmesh.v1.ClaudeUsageWindow
-	284, // 211: agentmesh.v1.ClaudeUsage.fetched_at:type_name -> google.protobuf.Timestamp
-	197, // 212: agentmesh.v1.GetUsageResponse.claude:type_name -> agentmesh.v1.ClaudeUsage
-	198, // 213: agentmesh.v1.GetUsageResponse.agy_rows:type_name -> agentmesh.v1.AgyUsageRow
-	199, // 214: agentmesh.v1.GetUsageResponse.agy_tiers:type_name -> agentmesh.v1.AgyTierPick
-	218, // 215: agentmesh.v1.GetUsageResponse.pools:type_name -> agentmesh.v1.PoolSize
-	216, // 216: agentmesh.v1.GetUsageResponse.go:type_name -> agentmesh.v1.GoUsageWindow
-	217, // 217: agentmesh.v1.GetUsageResponse.free_limits:type_name -> agentmesh.v1.FreeModelLimit
-	284, // 218: agentmesh.v1.GetUsageResponse.go_fetched_at:type_name -> google.protobuf.Timestamp
-	221, // 219: agentmesh.v1.GetUsageResponse.holds:type_name -> agentmesh.v1.ModelHold
-	203, // 220: agentmesh.v1.GetUsageResponse.accounts:type_name -> agentmesh.v1.AccountUsage
-	202, // 221: agentmesh.v1.GetUsageResponse.cli_windows:type_name -> agentmesh.v1.CliUsageWindow
-	201, // 222: agentmesh.v1.GetUsageResponse.one_shot:type_name -> agentmesh.v1.OneShotUsage
-	284, // 223: agentmesh.v1.CliUsageWindow.resets_at:type_name -> google.protobuf.Timestamp
-	197, // 224: agentmesh.v1.AccountUsage.claude:type_name -> agentmesh.v1.ClaudeUsage
-	198, // 225: agentmesh.v1.AccountUsage.agy_rows:type_name -> agentmesh.v1.AgyUsageRow
-	216, // 226: agentmesh.v1.AccountUsage.go:type_name -> agentmesh.v1.GoUsageWindow
-	221, // 227: agentmesh.v1.AccountUsage.holds:type_name -> agentmesh.v1.ModelHold
-	202, // 228: agentmesh.v1.AccountUsage.cli_windows:type_name -> agentmesh.v1.CliUsageWindow
-	308, // 229: agentmesh.v1.ListAccountsResponse.accounts:type_name -> agentmesh.v1.Account
-	286, // 230: agentmesh.v1.AddAccountRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	308, // 231: agentmesh.v1.AddAccountResponse.account:type_name -> agentmesh.v1.Account
-	286, // 232: agentmesh.v1.UpdateAccountRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	309, // 233: agentmesh.v1.UpdateAccountRequest.plan:type_name -> agentmesh.v1.AccountPlan
-	308, // 234: agentmesh.v1.UpdateAccountResponse.account:type_name -> agentmesh.v1.Account
-	286, // 235: agentmesh.v1.RemoveAccountRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	289, // 236: agentmesh.v1.RemoveAccountResponse.in_use:type_name -> agentmesh.v1.Agent
-	286, // 237: agentmesh.v1.LoginAccountRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	308, // 238: agentmesh.v1.LoginAccountResponse.account:type_name -> agentmesh.v1.Account
-	286, // 239: agentmesh.v1.SetAccountKeyRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	308, // 240: agentmesh.v1.SetAccountKeyResponse.account:type_name -> agentmesh.v1.Account
-	284, // 241: agentmesh.v1.GoUsageWindow.resets_at:type_name -> google.protobuf.Timestamp
-	284, // 242: agentmesh.v1.FreeModelLimit.last_hit:type_name -> google.protobuf.Timestamp
-	284, // 243: agentmesh.v1.FreeModelLimit.resets_at:type_name -> google.protobuf.Timestamp
-	284, // 244: agentmesh.v1.PoolSize.measured_at:type_name -> google.protobuf.Timestamp
-	286, // 245: agentmesh.v1.SetReserveRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	288, // 246: agentmesh.v1.SetReserveResponse.run:type_name -> agentmesh.v1.Run
-	284, // 247: agentmesh.v1.ModelHold.until:type_name -> google.protobuf.Timestamp
-	286, // 248: agentmesh.v1.ClearModelHoldRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	221, // 249: agentmesh.v1.ClearModelHoldResponse.released:type_name -> agentmesh.v1.ModelHold
-	221, // 250: agentmesh.v1.ClearModelHoldResponse.holds:type_name -> agentmesh.v1.ModelHold
-	286, // 251: agentmesh.v1.SetModelHoldRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	284, // 252: agentmesh.v1.SetModelHoldRequest.until:type_name -> google.protobuf.Timestamp
-	221, // 253: agentmesh.v1.SetModelHoldResponse.hold:type_name -> agentmesh.v1.ModelHold
-	221, // 254: agentmesh.v1.SetModelHoldResponse.holds:type_name -> agentmesh.v1.ModelHold
-	286, // 255: agentmesh.v1.HoldWebappRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	284, // 256: agentmesh.v1.HoldWebappRequest.until:type_name -> google.protobuf.Timestamp
-	230, // 257: agentmesh.v1.HoldWebappResponse.webapp:type_name -> agentmesh.v1.Webapp
-	230, // 258: agentmesh.v1.ListWebappsResponse.webapps:type_name -> agentmesh.v1.Webapp
-	284, // 259: agentmesh.v1.Webapp.held_until:type_name -> google.protobuf.Timestamp
-	233, // 260: agentmesh.v1.Webapp.tools:type_name -> agentmesh.v1.WebappTool
-	234, // 261: agentmesh.v1.Webapp.holds:type_name -> agentmesh.v1.WebappHold
-	231, // 262: agentmesh.v1.Webapp.quota:type_name -> agentmesh.v1.WebappWindow
-	232, // 263: agentmesh.v1.Webapp.outcomes:type_name -> agentmesh.v1.WebappOutcomes
-	284, // 264: agentmesh.v1.WebappWindow.resets_at:type_name -> google.protobuf.Timestamp
-	284, // 265: agentmesh.v1.WebappWindow.read_at:type_name -> google.protobuf.Timestamp
-	284, // 266: agentmesh.v1.WebappHold.until:type_name -> google.protobuf.Timestamp
-	286, // 267: agentmesh.v1.SetModeRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	288, // 268: agentmesh.v1.SetModeResponse.run:type_name -> agentmesh.v1.Run
-	283, // 269: agentmesh.v1.RequestPermissionResponse.answers:type_name -> agentmesh.v1.RequestPermissionResponse.AnswersEntry
-	286, // 270: agentmesh.v1.DecidePermissionRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	241, // 271: agentmesh.v1.DecidePermissionRequest.answers:type_name -> agentmesh.v1.PromptAnswer
-	240, // 272: agentmesh.v1.DecidePermissionRequest.values:type_name -> agentmesh.v1.ElicitationValue
-	245, // 273: agentmesh.v1.DecidePermissionResponse.permission:type_name -> agentmesh.v1.PendingPermission
-	245, // 274: agentmesh.v1.ListPermissionsResponse.permissions:type_name -> agentmesh.v1.PendingPermission
-	284, // 275: agentmesh.v1.PendingPermission.since:type_name -> google.protobuf.Timestamp
+	314, // 112: agentmesh.v1.Waiting.message:type_name -> agentmesh.v1.Message
+	316, // 113: agentmesh.v1.SubscribeEventsRequest.cursor:type_name -> agentmesh.v1.Cursor
+	112, // 114: agentmesh.v1.SubscribeEventsResponse.snapshot:type_name -> agentmesh.v1.Snapshot
+	113, // 115: agentmesh.v1.SubscribeEventsResponse.resumed:type_name -> agentmesh.v1.Resumed
+	317, // 116: agentmesh.v1.SubscribeEventsResponse.event:type_name -> agentmesh.v1.Event
+	114, // 117: agentmesh.v1.SubscribeEventsResponse.end:type_name -> agentmesh.v1.End
+	111, // 118: agentmesh.v1.SubscribeEventsResponse.activity:type_name -> agentmesh.v1.AgentActivity
+	38,  // 119: agentmesh.v1.SubscribeEventsResponse.view:type_name -> agentmesh.v1.ViewRequest
+	110, // 120: agentmesh.v1.SubscribeEventsResponse.shell:type_name -> agentmesh.v1.ShellChange
+	128, // 121: agentmesh.v1.ShellChange.shell:type_name -> agentmesh.v1.Shell
+	301, // 122: agentmesh.v1.AgentActivity.time:type_name -> google.protobuf.Timestamp
+	316, // 123: agentmesh.v1.Snapshot.cursor:type_name -> agentmesh.v1.Cursor
+	305, // 124: agentmesh.v1.Snapshot.runs:type_name -> agentmesh.v1.Run
+	306, // 125: agentmesh.v1.Snapshot.agents:type_name -> agentmesh.v1.Agent
+	318, // 126: agentmesh.v1.Snapshot.activity_read:type_name -> agentmesh.v1.ReadMarked
+	316, // 127: agentmesh.v1.Resumed.from:type_name -> agentmesh.v1.Cursor
+	303, // 128: agentmesh.v1.ReportHookRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	301, // 129: agentmesh.v1.ReportHookRequest.fired_at:type_name -> google.protobuf.Timestamp
+	310, // 130: agentmesh.v1.ReportHookResponse.state:type_name -> agentmesh.v1.AgentState
+	303, // 131: agentmesh.v1.ResetRootRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	319, // 132: agentmesh.v1.ResetRootResponse.root_reset:type_name -> agentmesh.v1.RootReset
+	303, // 133: agentmesh.v1.OpenShellRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	128, // 134: agentmesh.v1.OpenShellResponse.shell:type_name -> agentmesh.v1.Shell
+	128, // 135: agentmesh.v1.ListShellsResponse.shells:type_name -> agentmesh.v1.Shell
+	303, // 136: agentmesh.v1.CloseShellRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	301, // 137: agentmesh.v1.Shell.started_at:type_name -> google.protobuf.Timestamp
+	301, // 138: agentmesh.v1.OpenTerminalResponse.expires_at:type_name -> google.protobuf.Timestamp
+	320, // 139: agentmesh.v1.ListSettingsResponse.settings:type_name -> agentmesh.v1.Setting
+	303, // 140: agentmesh.v1.SetSettingRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	321, // 141: agentmesh.v1.SetSettingRequest.value:type_name -> google.protobuf.Value
+	320, // 142: agentmesh.v1.SetSettingResponse.setting:type_name -> agentmesh.v1.Setting
+	303, // 143: agentmesh.v1.ResetSettingRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	320, // 144: agentmesh.v1.ResetSettingResponse.setting:type_name -> agentmesh.v1.Setting
+	303, // 145: agentmesh.v1.SetHomeSettingRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	321, // 146: agentmesh.v1.SetHomeSettingRequest.value:type_name -> google.protobuf.Value
+	320, // 147: agentmesh.v1.SetHomeSettingResponse.setting:type_name -> agentmesh.v1.Setting
+	320, // 148: agentmesh.v1.ListHomeSettingsResponse.settings:type_name -> agentmesh.v1.Setting
+	146, // 149: agentmesh.v1.GetDefaultsFeedResponse.feed:type_name -> agentmesh.v1.DefaultsFeed
+	303, // 150: agentmesh.v1.CheckDefaultsFeedRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	146, // 151: agentmesh.v1.CheckDefaultsFeedResponse.feed:type_name -> agentmesh.v1.DefaultsFeed
+	303, // 152: agentmesh.v1.ProposeDefaultsRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	301, // 153: agentmesh.v1.DefaultsFeed.fetched_at:type_name -> google.protobuf.Timestamp
+	322, // 154: agentmesh.v1.ListProfilesResponse.profiles:type_name -> agentmesh.v1.Profile
+	303, // 155: agentmesh.v1.SetProfileRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	322, // 156: agentmesh.v1.SetProfileResponse.profile:type_name -> agentmesh.v1.Profile
+	303, // 157: agentmesh.v1.DeleteProfileRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	303, // 158: agentmesh.v1.ImportSettingsRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	321, // 159: agentmesh.v1.ImportedSetting.value:type_name -> google.protobuf.Value
+	154, // 160: agentmesh.v1.ImportSettingsResponse.imported:type_name -> agentmesh.v1.ImportedSetting
+	303, // 161: agentmesh.v1.ApproveAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	306, // 162: agentmesh.v1.ApproveAgentResponse.agent:type_name -> agentmesh.v1.Agent
+	314, // 163: agentmesh.v1.ApproveAgentResponse.message:type_name -> agentmesh.v1.Message
+	315, // 164: agentmesh.v1.ApproveAgentResponse.reopen:type_name -> agentmesh.v1.Reopen
+	306, // 165: agentmesh.v1.ApproveAgentResponse.executor:type_name -> agentmesh.v1.Agent
+	303, // 166: agentmesh.v1.SwitchAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	47,  // 167: agentmesh.v1.SwitchAgentRequest.launch:type_name -> agentmesh.v1.LaunchArgs
+	306, // 168: agentmesh.v1.SwitchAgentResponse.agent:type_name -> agentmesh.v1.Agent
+	314, // 169: agentmesh.v1.SwitchAgentResponse.message:type_name -> agentmesh.v1.Message
+	315, // 170: agentmesh.v1.SwitchAgentResponse.reopen:type_name -> agentmesh.v1.Reopen
+	306, // 171: agentmesh.v1.SwitchAgentResponse.executor:type_name -> agentmesh.v1.Agent
+	303, // 172: agentmesh.v1.ResumeAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	47,  // 173: agentmesh.v1.ResumeAgentRequest.launch:type_name -> agentmesh.v1.LaunchArgs
+	306, // 174: agentmesh.v1.ResumeAgentResponse.agent:type_name -> agentmesh.v1.Agent
+	314, // 175: agentmesh.v1.ResumeAgentResponse.message:type_name -> agentmesh.v1.Message
+	315, // 176: agentmesh.v1.ResumeAgentResponse.reopen:type_name -> agentmesh.v1.Reopen
+	303, // 177: agentmesh.v1.CreatePairingRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	301, // 178: agentmesh.v1.CreatePairingResponse.expires_at:type_name -> google.protobuf.Timestamp
+	303, // 179: agentmesh.v1.PairBrowserRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	301, // 180: agentmesh.v1.PairBrowserResponse.expires_at:type_name -> google.protobuf.Timestamp
+	323, // 181: agentmesh.v1.ListDevicesResponse.devices:type_name -> agentmesh.v1.Device
+	303, // 182: agentmesh.v1.RevokeDeviceRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	323, // 183: agentmesh.v1.RevokeDeviceResponse.device:type_name -> agentmesh.v1.Device
+	303, // 184: agentmesh.v1.RevokeSelfRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	323, // 185: agentmesh.v1.RevokeSelfResponse.device:type_name -> agentmesh.v1.Device
+	303, // 186: agentmesh.v1.RegisterPushRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	324, // 187: agentmesh.v1.RegisterPushResponse.registration:type_name -> agentmesh.v1.PushRegistration
+	303, // 188: agentmesh.v1.UnregisterPushRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	303, // 189: agentmesh.v1.TestPushRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	324, // 190: agentmesh.v1.TestPushResponse.registration:type_name -> agentmesh.v1.PushRegistration
+	303, // 191: agentmesh.v1.RetireAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	306, // 192: agentmesh.v1.RetireAgentResponse.agent:type_name -> agentmesh.v1.Agent
+	303, // 193: agentmesh.v1.HandOverRunRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	305, // 194: agentmesh.v1.HandOverRunResponse.run:type_name -> agentmesh.v1.Run
+	306, // 195: agentmesh.v1.HandOverRunResponse.lead:type_name -> agentmesh.v1.Agent
+	303, // 196: agentmesh.v1.StopRunRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	305, // 197: agentmesh.v1.StopRunResponse.run:type_name -> agentmesh.v1.Run
+	190, // 198: agentmesh.v1.StopRunResponse.worktrees:type_name -> agentmesh.v1.WorktreeOutcome
+	303, // 199: agentmesh.v1.DeleteRunRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	190, // 200: agentmesh.v1.DeleteRunResponse.worktrees:type_name -> agentmesh.v1.WorktreeOutcome
+	303, // 201: agentmesh.v1.DeleteAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	190, // 202: agentmesh.v1.DeleteAgentResponse.worktrees:type_name -> agentmesh.v1.WorktreeOutcome
+	192, // 203: agentmesh.v1.DiskResponse.parts:type_name -> agentmesh.v1.DiskPart
+	193, // 204: agentmesh.v1.DiskResponse.runs:type_name -> agentmesh.v1.DiskRun
+	194, // 205: agentmesh.v1.DiskResponse.items:type_name -> agentmesh.v1.HousekeepingItem
+	303, // 206: agentmesh.v1.RunHousekeepingRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	194, // 207: agentmesh.v1.RunHousekeepingResponse.items:type_name -> agentmesh.v1.HousekeepingItem
+	299, // 208: agentmesh.v1.RunHousekeepingResponse.freed:type_name -> agentmesh.v1.RunHousekeepingResponse.FreedEntry
+	301, // 209: agentmesh.v1.ClaudeUsageWindow.resets_at:type_name -> google.protobuf.Timestamp
+	199, // 210: agentmesh.v1.ClaudeUsage.windows:type_name -> agentmesh.v1.ClaudeUsageWindow
+	301, // 211: agentmesh.v1.ClaudeUsage.fetched_at:type_name -> google.protobuf.Timestamp
+	200, // 212: agentmesh.v1.GetUsageResponse.claude:type_name -> agentmesh.v1.ClaudeUsage
+	201, // 213: agentmesh.v1.GetUsageResponse.agy_rows:type_name -> agentmesh.v1.AgyUsageRow
+	202, // 214: agentmesh.v1.GetUsageResponse.agy_tiers:type_name -> agentmesh.v1.AgyTierPick
+	221, // 215: agentmesh.v1.GetUsageResponse.pools:type_name -> agentmesh.v1.PoolSize
+	219, // 216: agentmesh.v1.GetUsageResponse.go:type_name -> agentmesh.v1.GoUsageWindow
+	220, // 217: agentmesh.v1.GetUsageResponse.free_limits:type_name -> agentmesh.v1.FreeModelLimit
+	301, // 218: agentmesh.v1.GetUsageResponse.go_fetched_at:type_name -> google.protobuf.Timestamp
+	224, // 219: agentmesh.v1.GetUsageResponse.holds:type_name -> agentmesh.v1.ModelHold
+	206, // 220: agentmesh.v1.GetUsageResponse.accounts:type_name -> agentmesh.v1.AccountUsage
+	205, // 221: agentmesh.v1.GetUsageResponse.cli_windows:type_name -> agentmesh.v1.CliUsageWindow
+	204, // 222: agentmesh.v1.GetUsageResponse.one_shot:type_name -> agentmesh.v1.OneShotUsage
+	301, // 223: agentmesh.v1.CliUsageWindow.resets_at:type_name -> google.protobuf.Timestamp
+	200, // 224: agentmesh.v1.AccountUsage.claude:type_name -> agentmesh.v1.ClaudeUsage
+	201, // 225: agentmesh.v1.AccountUsage.agy_rows:type_name -> agentmesh.v1.AgyUsageRow
+	219, // 226: agentmesh.v1.AccountUsage.go:type_name -> agentmesh.v1.GoUsageWindow
+	224, // 227: agentmesh.v1.AccountUsage.holds:type_name -> agentmesh.v1.ModelHold
+	205, // 228: agentmesh.v1.AccountUsage.cli_windows:type_name -> agentmesh.v1.CliUsageWindow
+	325, // 229: agentmesh.v1.ListAccountsResponse.accounts:type_name -> agentmesh.v1.Account
+	303, // 230: agentmesh.v1.AddAccountRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	325, // 231: agentmesh.v1.AddAccountResponse.account:type_name -> agentmesh.v1.Account
+	303, // 232: agentmesh.v1.UpdateAccountRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	326, // 233: agentmesh.v1.UpdateAccountRequest.plan:type_name -> agentmesh.v1.AccountPlan
+	325, // 234: agentmesh.v1.UpdateAccountResponse.account:type_name -> agentmesh.v1.Account
+	303, // 235: agentmesh.v1.RemoveAccountRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	306, // 236: agentmesh.v1.RemoveAccountResponse.in_use:type_name -> agentmesh.v1.Agent
+	303, // 237: agentmesh.v1.LoginAccountRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	325, // 238: agentmesh.v1.LoginAccountResponse.account:type_name -> agentmesh.v1.Account
+	303, // 239: agentmesh.v1.SetAccountKeyRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	325, // 240: agentmesh.v1.SetAccountKeyResponse.account:type_name -> agentmesh.v1.Account
+	301, // 241: agentmesh.v1.GoUsageWindow.resets_at:type_name -> google.protobuf.Timestamp
+	301, // 242: agentmesh.v1.FreeModelLimit.last_hit:type_name -> google.protobuf.Timestamp
+	301, // 243: agentmesh.v1.FreeModelLimit.resets_at:type_name -> google.protobuf.Timestamp
+	301, // 244: agentmesh.v1.PoolSize.measured_at:type_name -> google.protobuf.Timestamp
+	303, // 245: agentmesh.v1.SetReserveRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	305, // 246: agentmesh.v1.SetReserveResponse.run:type_name -> agentmesh.v1.Run
+	301, // 247: agentmesh.v1.ModelHold.until:type_name -> google.protobuf.Timestamp
+	303, // 248: agentmesh.v1.ClearModelHoldRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	224, // 249: agentmesh.v1.ClearModelHoldResponse.released:type_name -> agentmesh.v1.ModelHold
+	224, // 250: agentmesh.v1.ClearModelHoldResponse.holds:type_name -> agentmesh.v1.ModelHold
+	303, // 251: agentmesh.v1.SetModelHoldRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	301, // 252: agentmesh.v1.SetModelHoldRequest.until:type_name -> google.protobuf.Timestamp
+	224, // 253: agentmesh.v1.SetModelHoldResponse.hold:type_name -> agentmesh.v1.ModelHold
+	224, // 254: agentmesh.v1.SetModelHoldResponse.holds:type_name -> agentmesh.v1.ModelHold
+	303, // 255: agentmesh.v1.HoldWebappRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	301, // 256: agentmesh.v1.HoldWebappRequest.until:type_name -> google.protobuf.Timestamp
+	233, // 257: agentmesh.v1.HoldWebappResponse.webapp:type_name -> agentmesh.v1.Webapp
+	233, // 258: agentmesh.v1.ListWebappsResponse.webapps:type_name -> agentmesh.v1.Webapp
+	301, // 259: agentmesh.v1.Webapp.held_until:type_name -> google.protobuf.Timestamp
+	236, // 260: agentmesh.v1.Webapp.tools:type_name -> agentmesh.v1.WebappTool
+	237, // 261: agentmesh.v1.Webapp.holds:type_name -> agentmesh.v1.WebappHold
+	234, // 262: agentmesh.v1.Webapp.quota:type_name -> agentmesh.v1.WebappWindow
+	235, // 263: agentmesh.v1.Webapp.outcomes:type_name -> agentmesh.v1.WebappOutcomes
+	301, // 264: agentmesh.v1.WebappWindow.resets_at:type_name -> google.protobuf.Timestamp
+	301, // 265: agentmesh.v1.WebappWindow.read_at:type_name -> google.protobuf.Timestamp
+	301, // 266: agentmesh.v1.WebappHold.until:type_name -> google.protobuf.Timestamp
+	303, // 267: agentmesh.v1.SetModeRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	305, // 268: agentmesh.v1.SetModeResponse.run:type_name -> agentmesh.v1.Run
+	300, // 269: agentmesh.v1.RequestPermissionResponse.answers:type_name -> agentmesh.v1.RequestPermissionResponse.AnswersEntry
+	303, // 270: agentmesh.v1.DecidePermissionRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	244, // 271: agentmesh.v1.DecidePermissionRequest.answers:type_name -> agentmesh.v1.PromptAnswer
+	243, // 272: agentmesh.v1.DecidePermissionRequest.values:type_name -> agentmesh.v1.ElicitationValue
+	248, // 273: agentmesh.v1.DecidePermissionResponse.permission:type_name -> agentmesh.v1.PendingPermission
+	248, // 274: agentmesh.v1.ListPermissionsResponse.permissions:type_name -> agentmesh.v1.PendingPermission
+	301, // 275: agentmesh.v1.PendingPermission.since:type_name -> google.protobuf.Timestamp
 	4,   // 276: agentmesh.v1.PendingPermission.kind:type_name -> agentmesh.v1.PermissionKind
-	310, // 277: agentmesh.v1.PendingPermission.questions:type_name -> agentmesh.v1.PromptQuestion
-	246, // 278: agentmesh.v1.PendingPermission.elicitation:type_name -> agentmesh.v1.ElicitationRequest
-	247, // 279: agentmesh.v1.ElicitationRequest.fields:type_name -> agentmesh.v1.ElicitationField
-	248, // 280: agentmesh.v1.ElicitationField.options:type_name -> agentmesh.v1.ElicitationOption
-	286, // 281: agentmesh.v1.HoldPullRequestRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	294, // 282: agentmesh.v1.HoldPullRequestResponse.pull_requests:type_name -> agentmesh.v1.PullRequest
-	286, // 283: agentmesh.v1.SetPullRequestClassRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	311, // 284: agentmesh.v1.SetPullRequestClassResponse.record:type_name -> agentmesh.v1.PullRequestClass
-	311, // 285: agentmesh.v1.ListPullRequestClassesResponse.records:type_name -> agentmesh.v1.PullRequestClass
-	256, // 286: agentmesh.v1.Project.pull_requests:type_name -> agentmesh.v1.ProjectPullRequest
-	284, // 287: agentmesh.v1.Project.last_used:type_name -> google.protobuf.Timestamp
-	257, // 288: agentmesh.v1.ListProjectsResponse.projects:type_name -> agentmesh.v1.Project
-	286, // 289: agentmesh.v1.AddHostRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	312, // 290: agentmesh.v1.AddHostResponse.host:type_name -> agentmesh.v1.Host
-	312, // 291: agentmesh.v1.ListHostsResponse.hosts:type_name -> agentmesh.v1.Host
-	286, // 292: agentmesh.v1.RemoveHostRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	286, // 293: agentmesh.v1.PingHostRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	312, // 294: agentmesh.v1.PingHostResponse.host:type_name -> agentmesh.v1.Host
-	284, // 295: agentmesh.v1.PingHostResponse.server_time:type_name -> google.protobuf.Timestamp
-	286, // 296: agentmesh.v1.CreateGuestRunRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	288, // 297: agentmesh.v1.CreateGuestRunResponse.run:type_name -> agentmesh.v1.Run
-	289, // 298: agentmesh.v1.CreateGuestRunResponse.agent:type_name -> agentmesh.v1.Agent
-	286, // 299: agentmesh.v1.CloseGuestRunRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	288, // 300: agentmesh.v1.CloseGuestRunResponse.run:type_name -> agentmesh.v1.Run
-	5,   // 301: agentmesh.v1.CliModels.move:type_name -> agentmesh.v1.ModelMove
-	272, // 302: agentmesh.v1.CliModels.default:type_name -> agentmesh.v1.ModelDefault
-	273, // 303: agentmesh.v1.CliModels.models:type_name -> agentmesh.v1.ModelChoice
-	274, // 304: agentmesh.v1.ListModelChoicesResponse.clis:type_name -> agentmesh.v1.CliModels
-	286, // 305: agentmesh.v1.CompleteRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	286, // 306: agentmesh.v1.HoldLocalEngineRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	10,  // 307: agentmesh.v1.HoldLocalEngineResponse.engine:type_name -> agentmesh.v1.LocalEngine
-	11,  // 308: agentmesh.v1.HoldLocalEngineResponse.hold:type_name -> agentmesh.v1.LocalHold
-	286, // 309: agentmesh.v1.ReleaseLocalEngineRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	11,  // 310: agentmesh.v1.ReleaseLocalEngineResponse.hold:type_name -> agentmesh.v1.LocalHold
-	6,   // 311: agentmesh.v1.MeshService.Hello:input_type -> agentmesh.v1.HelloRequest
-	14,  // 312: agentmesh.v1.MeshService.StartRun:input_type -> agentmesh.v1.StartRunRequest
-	39,  // 313: agentmesh.v1.MeshService.ListRuns:input_type -> agentmesh.v1.ListRunsRequest
-	43,  // 314: agentmesh.v1.MeshService.SpawnAgent:input_type -> agentmesh.v1.SpawnAgentRequest
-	46,  // 315: agentmesh.v1.MeshService.ListAgents:input_type -> agentmesh.v1.ListAgentsRequest
-	48,  // 316: agentmesh.v1.MeshService.GetAgent:input_type -> agentmesh.v1.GetAgentRequest
-	71,  // 317: agentmesh.v1.MeshService.StopAgent:input_type -> agentmesh.v1.StopAgentRequest
-	153, // 318: agentmesh.v1.MeshService.ApproveAgent:input_type -> agentmesh.v1.ApproveAgentRequest
-	155, // 319: agentmesh.v1.MeshService.SwitchAgent:input_type -> agentmesh.v1.SwitchAgentRequest
-	157, // 320: agentmesh.v1.MeshService.ResumeAgent:input_type -> agentmesh.v1.ResumeAgentRequest
-	177, // 321: agentmesh.v1.MeshService.RetireAgent:input_type -> agentmesh.v1.RetireAgentRequest
-	15,  // 322: agentmesh.v1.MeshService.RenameRun:input_type -> agentmesh.v1.RenameRunRequest
-	19,  // 323: agentmesh.v1.MeshService.SetAgentAbout:input_type -> agentmesh.v1.SetAgentAboutRequest
-	17,  // 324: agentmesh.v1.MeshService.NoteWorker:input_type -> agentmesh.v1.NoteWorkerRequest
-	23,  // 325: agentmesh.v1.MeshService.SetRunHeadline:input_type -> agentmesh.v1.SetRunHeadlineRequest
-	41,  // 326: agentmesh.v1.MeshService.MarkRead:input_type -> agentmesh.v1.MarkReadRequest
-	25,  // 327: agentmesh.v1.MeshService.RecordDecision:input_type -> agentmesh.v1.RecordDecisionRequest
-	27,  // 328: agentmesh.v1.MeshService.GetRunOverview:input_type -> agentmesh.v1.GetRunOverviewRequest
-	33,  // 329: agentmesh.v1.MeshService.OpenView:input_type -> agentmesh.v1.OpenViewRequest
-	179, // 330: agentmesh.v1.MeshService.HandOverRun:input_type -> agentmesh.v1.HandOverRunRequest
-	181, // 331: agentmesh.v1.MeshService.StopRun:input_type -> agentmesh.v1.StopRunRequest
-	183, // 332: agentmesh.v1.MeshService.DeleteRun:input_type -> agentmesh.v1.DeleteRunRequest
-	185, // 333: agentmesh.v1.MeshService.DeleteAgent:input_type -> agentmesh.v1.DeleteAgentRequest
-	76,  // 334: agentmesh.v1.MeshService.SendMessage:input_type -> agentmesh.v1.SendMessageRequest
-	74,  // 335: agentmesh.v1.MeshService.SendCrossRun:input_type -> agentmesh.v1.SendCrossRunRequest
-	79,  // 336: agentmesh.v1.MeshService.ListHeldTasks:input_type -> agentmesh.v1.ListHeldTasksRequest
-	81,  // 337: agentmesh.v1.MeshService.CancelHeldTask:input_type -> agentmesh.v1.CancelHeldTaskRequest
-	83,  // 338: agentmesh.v1.MeshService.SendHeldTask:input_type -> agentmesh.v1.SendHeldTaskRequest
-	86,  // 339: agentmesh.v1.MeshService.AddBacklogItem:input_type -> agentmesh.v1.AddBacklogItemRequest
-	88,  // 340: agentmesh.v1.MeshService.ListBacklog:input_type -> agentmesh.v1.ListBacklogRequest
-	90,  // 341: agentmesh.v1.MeshService.RemoveBacklogItem:input_type -> agentmesh.v1.RemoveBacklogItemRequest
-	92,  // 342: agentmesh.v1.MeshService.RequestBacklogStart:input_type -> agentmesh.v1.RequestBacklogStartRequest
-	94,  // 343: agentmesh.v1.MeshService.ReadInbox:input_type -> agentmesh.v1.ReadInboxRequest
-	96,  // 344: agentmesh.v1.MeshService.AdoptSession:input_type -> agentmesh.v1.AdoptSessionRequest
-	98,  // 345: agentmesh.v1.MeshService.CheckAgent:input_type -> agentmesh.v1.CheckAgentRequest
-	100, // 346: agentmesh.v1.MeshService.ListMessages:input_type -> agentmesh.v1.ListMessagesRequest
-	102, // 347: agentmesh.v1.MeshService.ListWaiting:input_type -> agentmesh.v1.ListWaitingRequest
-	105, // 348: agentmesh.v1.MeshService.SubscribeEvents:input_type -> agentmesh.v1.SubscribeEventsRequest
-	127, // 349: agentmesh.v1.MeshService.ListSettings:input_type -> agentmesh.v1.ListSettingsRequest
-	129, // 350: agentmesh.v1.MeshService.SetSetting:input_type -> agentmesh.v1.SetSettingRequest
-	150, // 351: agentmesh.v1.MeshService.ImportSettings:input_type -> agentmesh.v1.ImportSettingsRequest
-	137, // 352: agentmesh.v1.MeshService.GetDefaultsFeed:input_type -> agentmesh.v1.GetDefaultsFeedRequest
-	139, // 353: agentmesh.v1.MeshService.CheckDefaultsFeed:input_type -> agentmesh.v1.CheckDefaultsFeedRequest
-	141, // 354: agentmesh.v1.MeshService.ProposeDefaults:input_type -> agentmesh.v1.ProposeDefaultsRequest
-	131, // 355: agentmesh.v1.MeshService.ResetSetting:input_type -> agentmesh.v1.ResetSettingRequest
-	133, // 356: agentmesh.v1.MeshService.SetHomeSetting:input_type -> agentmesh.v1.SetHomeSettingRequest
-	135, // 357: agentmesh.v1.MeshService.ListHomeSettings:input_type -> agentmesh.v1.ListHomeSettingsRequest
-	144, // 358: agentmesh.v1.MeshService.ListProfiles:input_type -> agentmesh.v1.ListProfilesRequest
-	146, // 359: agentmesh.v1.MeshService.SetProfile:input_type -> agentmesh.v1.SetProfileRequest
-	148, // 360: agentmesh.v1.MeshService.DeleteProfile:input_type -> agentmesh.v1.DeleteProfileRequest
-	114, // 361: agentmesh.v1.MeshService.ResetRoot:input_type -> agentmesh.v1.ResetRootRequest
-	313, // 362: agentmesh.v1.MeshService.ListPullRequests:input_type -> agentmesh.v1.ListPullRequestsRequest
-	249, // 363: agentmesh.v1.MeshService.HoldPullRequest:input_type -> agentmesh.v1.HoldPullRequestRequest
-	251, // 364: agentmesh.v1.MeshService.SetPullRequestClass:input_type -> agentmesh.v1.SetPullRequestClassRequest
-	253, // 365: agentmesh.v1.MeshService.ListPullRequestClasses:input_type -> agentmesh.v1.ListPullRequestClassesRequest
-	255, // 366: agentmesh.v1.MeshService.ListProjects:input_type -> agentmesh.v1.ListProjectsRequest
-	116, // 367: agentmesh.v1.MeshService.GetBrief:input_type -> agentmesh.v1.GetBriefRequest
-	112, // 368: agentmesh.v1.MeshService.ReportHook:input_type -> agentmesh.v1.ReportHookRequest
-	118, // 369: agentmesh.v1.MeshService.OpenTerminal:input_type -> agentmesh.v1.OpenTerminalRequest
-	119, // 370: agentmesh.v1.MeshService.OpenShell:input_type -> agentmesh.v1.OpenShellRequest
-	121, // 371: agentmesh.v1.MeshService.ListShells:input_type -> agentmesh.v1.ListShellsRequest
-	123, // 372: agentmesh.v1.MeshService.CloseShell:input_type -> agentmesh.v1.CloseShellRequest
-	314, // 373: agentmesh.v1.MeshService.ReadTranscript:input_type -> agentmesh.v1.ReadTranscriptRequest
-	315, // 374: agentmesh.v1.MeshService.ListAgentCommands:input_type -> agentmesh.v1.ListAgentCommandsRequest
-	316, // 375: agentmesh.v1.MeshService.GetPromptSuggestion:input_type -> agentmesh.v1.GetPromptSuggestionRequest
-	317, // 376: agentmesh.v1.MeshService.PromptAgent:input_type -> agentmesh.v1.PromptAgentRequest
-	318, // 377: agentmesh.v1.MeshService.ListPrompts:input_type -> agentmesh.v1.ListPromptsRequest
-	319, // 378: agentmesh.v1.MeshService.WithdrawPrompt:input_type -> agentmesh.v1.WithdrawPromptRequest
-	320, // 379: agentmesh.v1.MeshService.SendPromptAnyway:input_type -> agentmesh.v1.SendPromptAnywayRequest
-	321, // 380: agentmesh.v1.MeshService.InterruptAgent:input_type -> agentmesh.v1.InterruptAgentRequest
-	322, // 381: agentmesh.v1.MeshService.RewindAgent:input_type -> agentmesh.v1.RewindAgentRequest
-	323, // 382: agentmesh.v1.MeshService.AddAttachment:input_type -> agentmesh.v1.AddAttachmentRequest
-	324, // 383: agentmesh.v1.MeshService.GetAttachment:input_type -> agentmesh.v1.GetAttachmentRequest
-	325, // 384: agentmesh.v1.MeshService.TranscribeAudio:input_type -> agentmesh.v1.TranscribeAudioRequest
-	326, // 385: agentmesh.v1.MeshService.StartRecording:input_type -> agentmesh.v1.StartRecordingRequest
-	327, // 386: agentmesh.v1.MeshService.AddRecordingSegment:input_type -> agentmesh.v1.AddRecordingSegmentRequest
-	328, // 387: agentmesh.v1.MeshService.FinishRecording:input_type -> agentmesh.v1.FinishRecordingRequest
-	329, // 388: agentmesh.v1.MeshService.DiscardRecording:input_type -> agentmesh.v1.DiscardRecordingRequest
-	330, // 389: agentmesh.v1.MeshService.ListRecordings:input_type -> agentmesh.v1.ListRecordingsRequest
-	331, // 390: agentmesh.v1.MeshService.ReopenRecording:input_type -> agentmesh.v1.ReopenRecordingRequest
-	332, // 391: agentmesh.v1.MeshService.AddRecordingFile:input_type -> agentmesh.v1.AddRecordingFileRequest
-	333, // 392: agentmesh.v1.MeshService.NameRecordingSpeakers:input_type -> agentmesh.v1.NameRecordingSpeakersRequest
-	21,  // 393: agentmesh.v1.MeshService.SetLanguage:input_type -> agentmesh.v1.SetLanguageRequest
-	159, // 394: agentmesh.v1.MeshService.CreatePairing:input_type -> agentmesh.v1.CreatePairingRequest
-	161, // 395: agentmesh.v1.MeshService.PairBrowser:input_type -> agentmesh.v1.PairBrowserRequest
-	163, // 396: agentmesh.v1.MeshService.ListDevices:input_type -> agentmesh.v1.ListDevicesRequest
-	165, // 397: agentmesh.v1.MeshService.RevokeDevice:input_type -> agentmesh.v1.RevokeDeviceRequest
-	167, // 398: agentmesh.v1.MeshService.RevokeSelf:input_type -> agentmesh.v1.RevokeSelfRequest
-	169, // 399: agentmesh.v1.MeshService.RegisterPush:input_type -> agentmesh.v1.RegisterPushRequest
-	171, // 400: agentmesh.v1.MeshService.UnregisterPush:input_type -> agentmesh.v1.UnregisterPushRequest
-	173, // 401: agentmesh.v1.MeshService.TestPush:input_type -> agentmesh.v1.TestPushRequest
-	37,  // 402: agentmesh.v1.MeshService.StartSetup:input_type -> agentmesh.v1.StartSetupRequest
-	175, // 403: agentmesh.v1.MeshService.TailnetStatus:input_type -> agentmesh.v1.TailnetStatusRequest
-	195, // 404: agentmesh.v1.MeshService.GetUsage:input_type -> agentmesh.v1.GetUsageRequest
-	204, // 405: agentmesh.v1.MeshService.ListAccounts:input_type -> agentmesh.v1.ListAccountsRequest
-	206, // 406: agentmesh.v1.MeshService.AddAccount:input_type -> agentmesh.v1.AddAccountRequest
-	208, // 407: agentmesh.v1.MeshService.UpdateAccount:input_type -> agentmesh.v1.UpdateAccountRequest
-	210, // 408: agentmesh.v1.MeshService.RemoveAccount:input_type -> agentmesh.v1.RemoveAccountRequest
-	212, // 409: agentmesh.v1.MeshService.LoginAccount:input_type -> agentmesh.v1.LoginAccountRequest
-	214, // 410: agentmesh.v1.MeshService.SetAccountKey:input_type -> agentmesh.v1.SetAccountKeyRequest
-	188, // 411: agentmesh.v1.MeshService.Disk:input_type -> agentmesh.v1.DiskRequest
-	193, // 412: agentmesh.v1.MeshService.RunHousekeeping:input_type -> agentmesh.v1.RunHousekeepingRequest
-	219, // 413: agentmesh.v1.MeshService.SetReserve:input_type -> agentmesh.v1.SetReserveRequest
-	222, // 414: agentmesh.v1.MeshService.ClearModelHold:input_type -> agentmesh.v1.ClearModelHoldRequest
-	224, // 415: agentmesh.v1.MeshService.SetModelHold:input_type -> agentmesh.v1.SetModelHoldRequest
-	226, // 416: agentmesh.v1.MeshService.HoldWebapp:input_type -> agentmesh.v1.HoldWebappRequest
-	228, // 417: agentmesh.v1.MeshService.ListWebapps:input_type -> agentmesh.v1.ListWebappsRequest
-	235, // 418: agentmesh.v1.MeshService.SetMode:input_type -> agentmesh.v1.SetModeRequest
-	334, // 419: agentmesh.v1.MeshService.Ask:input_type -> agentmesh.v1.AskRequest
-	335, // 420: agentmesh.v1.MeshService.RecordVerdict:input_type -> agentmesh.v1.RecordVerdictRequest
-	336, // 421: agentmesh.v1.MeshService.ListAsks:input_type -> agentmesh.v1.ListAsksRequest
-	337, // 422: agentmesh.v1.MeshService.ListPeers:input_type -> agentmesh.v1.ListPeersRequest
-	338, // 423: agentmesh.v1.MeshService.ListPlugins:input_type -> agentmesh.v1.ListPluginsRequest
-	339, // 424: agentmesh.v1.MeshService.InstallPlugin:input_type -> agentmesh.v1.InstallPluginRequest
-	340, // 425: agentmesh.v1.MeshService.RemovePlugin:input_type -> agentmesh.v1.RemovePluginRequest
-	341, // 426: agentmesh.v1.MeshService.AddPeer:input_type -> agentmesh.v1.AddPeerRequest
-	342, // 427: agentmesh.v1.MeshService.EditPeer:input_type -> agentmesh.v1.EditPeerRequest
-	343, // 428: agentmesh.v1.MeshService.RemovePeer:input_type -> agentmesh.v1.RemovePeerRequest
-	344, // 429: agentmesh.v1.MeshService.ImportPeers:input_type -> agentmesh.v1.ImportPeersRequest
-	345, // 430: agentmesh.v1.MeshService.CreateSchedule:input_type -> agentmesh.v1.CreateScheduleRequest
-	346, // 431: agentmesh.v1.MeshService.UpdateSchedule:input_type -> agentmesh.v1.UpdateScheduleRequest
-	347, // 432: agentmesh.v1.MeshService.ListSchedules:input_type -> agentmesh.v1.ListSchedulesRequest
-	348, // 433: agentmesh.v1.MeshService.GetSchedule:input_type -> agentmesh.v1.GetScheduleRequest
-	349, // 434: agentmesh.v1.MeshService.RecordDeploy:input_type -> agentmesh.v1.RecordDeployRequest
-	350, // 435: agentmesh.v1.MeshService.EnableSchedule:input_type -> agentmesh.v1.EnableScheduleRequest
-	351, // 436: agentmesh.v1.MeshService.DisableSchedule:input_type -> agentmesh.v1.DisableScheduleRequest
-	352, // 437: agentmesh.v1.MeshService.DeleteSchedule:input_type -> agentmesh.v1.DeleteScheduleRequest
-	353, // 438: agentmesh.v1.MeshService.ListScheduleRuns:input_type -> agentmesh.v1.ListScheduleRunsRequest
-	259, // 439: agentmesh.v1.MeshService.AddHost:input_type -> agentmesh.v1.AddHostRequest
-	261, // 440: agentmesh.v1.MeshService.ListHosts:input_type -> agentmesh.v1.ListHostsRequest
-	263, // 441: agentmesh.v1.MeshService.RemoveHost:input_type -> agentmesh.v1.RemoveHostRequest
-	265, // 442: agentmesh.v1.MeshService.PingHost:input_type -> agentmesh.v1.PingHostRequest
-	354, // 443: agentmesh.v1.MeshService.ListKnowledge:input_type -> agentmesh.v1.ListKnowledgeRequest
-	355, // 444: agentmesh.v1.MeshService.KnowledgeStatus:input_type -> agentmesh.v1.KnowledgeStatusRequest
-	356, // 445: agentmesh.v1.MeshService.SetKnowledgeHost:input_type -> agentmesh.v1.SetKnowledgeHostRequest
-	357, // 446: agentmesh.v1.MeshService.SetKnowledgeHostOwner:input_type -> agentmesh.v1.SetKnowledgeHostOwnerRequest
-	358, // 447: agentmesh.v1.MeshService.DeleteKnowledgeHost:input_type -> agentmesh.v1.DeleteKnowledgeHostRequest
-	359, // 448: agentmesh.v1.MeshService.SetKnowledgeNote:input_type -> agentmesh.v1.SetKnowledgeNoteRequest
-	360, // 449: agentmesh.v1.MeshService.DeleteKnowledgeNote:input_type -> agentmesh.v1.DeleteKnowledgeNoteRequest
-	361, // 450: agentmesh.v1.MeshService.KnowledgeLog:input_type -> agentmesh.v1.KnowledgeLogRequest
-	362, // 451: agentmesh.v1.MeshService.RevertKnowledge:input_type -> agentmesh.v1.RevertKnowledgeRequest
-	363, // 452: agentmesh.v1.MeshService.GetGuidance:input_type -> agentmesh.v1.GetGuidanceRequest
-	364, // 453: agentmesh.v1.MeshService.SetGuidance:input_type -> agentmesh.v1.SetGuidanceRequest
-	365, // 454: agentmesh.v1.MeshService.GuidanceLog:input_type -> agentmesh.v1.GuidanceLogRequest
-	366, // 455: agentmesh.v1.MeshService.RevertGuidance:input_type -> agentmesh.v1.RevertGuidanceRequest
-	367, // 456: agentmesh.v1.MeshService.ScanKnowledgeFile:input_type -> agentmesh.v1.ScanKnowledgeFileRequest
-	368, // 457: agentmesh.v1.MeshService.SearchBugs:input_type -> agentmesh.v1.SearchBugsRequest
-	369, // 458: agentmesh.v1.MeshService.ReportBug:input_type -> agentmesh.v1.ReportBugRequest
-	370, // 459: agentmesh.v1.MeshService.SearchFeatures:input_type -> agentmesh.v1.SearchFeaturesRequest
-	371, // 460: agentmesh.v1.MeshService.RequestFeature:input_type -> agentmesh.v1.RequestFeatureRequest
-	372, // 461: agentmesh.v1.MeshService.SetHostOwned:input_type -> agentmesh.v1.SetHostOwnedRequest
-	373, // 462: agentmesh.v1.MeshService.ListSecrets:input_type -> agentmesh.v1.ListSecretsRequest
-	374, // 463: agentmesh.v1.MeshService.SetSecret:input_type -> agentmesh.v1.SetSecretRequest
-	375, // 464: agentmesh.v1.MeshService.DeleteSecret:input_type -> agentmesh.v1.DeleteSecretRequest
-	376, // 465: agentmesh.v1.MeshService.SetSecretPolicy:input_type -> agentmesh.v1.SetSecretPolicyRequest
-	377, // 466: agentmesh.v1.MeshService.SSHPublicKey:input_type -> agentmesh.v1.SSHPublicKeyRequest
-	378, // 467: agentmesh.v1.MeshService.SSHSign:input_type -> agentmesh.v1.SSHSignRequest
-	379, // 468: agentmesh.v1.MeshService.RunWithSecret:input_type -> agentmesh.v1.RunWithSecretRequest
-	380, // 469: agentmesh.v1.MeshService.ReleaseSecret:input_type -> agentmesh.v1.ReleaseSecretRequest
-	381, // 470: agentmesh.v1.MeshService.RequestSecretUse:input_type -> agentmesh.v1.RequestSecretUseRequest
-	382, // 471: agentmesh.v1.MeshService.DecideSecretUse:input_type -> agentmesh.v1.DecideSecretUseRequest
-	383, // 472: agentmesh.v1.MeshService.RevokeSecretGrant:input_type -> agentmesh.v1.RevokeSecretGrantRequest
-	384, // 473: agentmesh.v1.MeshService.ListConnectors:input_type -> agentmesh.v1.ListConnectorsRequest
-	385, // 474: agentmesh.v1.MeshService.ConnectConnector:input_type -> agentmesh.v1.ConnectConnectorRequest
-	386, // 475: agentmesh.v1.MeshService.FinishConnector:input_type -> agentmesh.v1.FinishConnectorRequest
-	387, // 476: agentmesh.v1.MeshService.DisconnectConnector:input_type -> agentmesh.v1.DisconnectConnectorRequest
-	388, // 477: agentmesh.v1.MeshService.RenameConnectorAccount:input_type -> agentmesh.v1.RenameConnectorAccountRequest
-	389, // 478: agentmesh.v1.MeshService.SetConnectorAccess:input_type -> agentmesh.v1.SetConnectorAccessRequest
-	390, // 479: agentmesh.v1.MeshService.ListConnectorTools:input_type -> agentmesh.v1.ListConnectorToolsRequest
-	391, // 480: agentmesh.v1.MeshService.CallConnector:input_type -> agentmesh.v1.CallConnectorRequest
-	392, // 481: agentmesh.v1.MeshService.ListConnectorRequests:input_type -> agentmesh.v1.ListConnectorRequestsRequest
-	393, // 482: agentmesh.v1.MeshService.DecideConnectorRequest:input_type -> agentmesh.v1.DecideConnectorRequestRequest
-	394, // 483: agentmesh.v1.MeshService.AddBreakGlass:input_type -> agentmesh.v1.AddBreakGlassRequest
-	395, // 484: agentmesh.v1.MeshService.ListBreakGlass:input_type -> agentmesh.v1.ListBreakGlassRequest
-	396, // 485: agentmesh.v1.MeshService.CheckBreakGlass:input_type -> agentmesh.v1.CheckBreakGlassRequest
-	397, // 486: agentmesh.v1.MeshService.RemoveBreakGlass:input_type -> agentmesh.v1.RemoveBreakGlassRequest
-	398, // 487: agentmesh.v1.MeshService.SetBreakGlassKey:input_type -> agentmesh.v1.SetBreakGlassKeyRequest
-	399, // 488: agentmesh.v1.MeshService.SSHSudo:input_type -> agentmesh.v1.SSHSudoRequest
-	267, // 489: agentmesh.v1.MeshService.CreateGuestRun:input_type -> agentmesh.v1.CreateGuestRunRequest
-	269, // 490: agentmesh.v1.MeshService.CloseGuestRun:input_type -> agentmesh.v1.CloseGuestRunRequest
-	400, // 491: agentmesh.v1.MeshService.MintLease:input_type -> agentmesh.v1.MintLeaseRequest
-	401, // 492: agentmesh.v1.MeshService.RenewLease:input_type -> agentmesh.v1.RenewLeaseRequest
-	402, // 493: agentmesh.v1.MeshService.RevokeLease:input_type -> agentmesh.v1.RevokeLeaseRequest
-	403, // 494: agentmesh.v1.MeshService.ListLeases:input_type -> agentmesh.v1.ListLeasesRequest
-	404, // 495: agentmesh.v1.MeshService.LeaseLog:input_type -> agentmesh.v1.LeaseLogRequest
-	405, // 496: agentmesh.v1.MeshService.HoldLease:input_type -> agentmesh.v1.HoldLeaseRequest
-	406, // 497: agentmesh.v1.MeshService.LeaseHeld:input_type -> agentmesh.v1.LeaseHeldRequest
-	407, // 498: agentmesh.v1.MeshService.DropLease:input_type -> agentmesh.v1.DropLeaseRequest
-	408, // 499: agentmesh.v1.MeshService.GetCost:input_type -> agentmesh.v1.GetCostRequest
-	409, // 500: agentmesh.v1.MeshService.GetRatings:input_type -> agentmesh.v1.GetRatingsRequest
-	410, // 501: agentmesh.v1.MeshService.ShareRatings:input_type -> agentmesh.v1.ShareRatingsRequest
-	411, // 502: agentmesh.v1.MeshService.CheckModels:input_type -> agentmesh.v1.CheckModelsRequest
-	412, // 503: agentmesh.v1.MeshService.ResolveModel:input_type -> agentmesh.v1.ResolveModelRequest
-	413, // 504: agentmesh.v1.MeshService.RouteModel:input_type -> agentmesh.v1.RouteModelRequest
-	276, // 505: agentmesh.v1.MeshService.Complete:input_type -> agentmesh.v1.CompleteRequest
-	278, // 506: agentmesh.v1.MeshService.HoldLocalEngine:input_type -> agentmesh.v1.HoldLocalEngineRequest
-	280, // 507: agentmesh.v1.MeshService.ReleaseLocalEngine:input_type -> agentmesh.v1.ReleaseLocalEngineRequest
-	271, // 508: agentmesh.v1.MeshService.ListModelChoices:input_type -> agentmesh.v1.ListModelChoicesRequest
-	414, // 509: agentmesh.v1.MeshService.CheckConflicts:input_type -> agentmesh.v1.CheckConflictsRequest
-	415, // 510: agentmesh.v1.MeshService.ListTools:input_type -> agentmesh.v1.ListToolsRequest
-	416, // 511: agentmesh.v1.MeshService.AddTools:input_type -> agentmesh.v1.AddToolsRequest
-	237, // 512: agentmesh.v1.MeshService.RequestPermission:input_type -> agentmesh.v1.RequestPermissionRequest
-	239, // 513: agentmesh.v1.MeshService.DecidePermission:input_type -> agentmesh.v1.DecidePermissionRequest
-	243, // 514: agentmesh.v1.MeshService.ListPermissions:input_type -> agentmesh.v1.ListPermissionsRequest
-	417, // 515: agentmesh.v1.MeshService.ListMCPServers:input_type -> agentmesh.v1.ListMCPServersRequest
-	418, // 516: agentmesh.v1.MeshService.CreateWorktree:input_type -> agentmesh.v1.CreateWorktreeRequest
-	419, // 517: agentmesh.v1.MeshService.StreamLog:input_type -> agentmesh.v1.StreamLogRequest
-	51,  // 518: agentmesh.v1.MeshService.GetAgentChanges:input_type -> agentmesh.v1.GetAgentChangesRequest
-	54,  // 519: agentmesh.v1.MeshService.GetAgentFileDiff:input_type -> agentmesh.v1.GetAgentFileDiffRequest
-	57,  // 520: agentmesh.v1.MeshService.GetAgentProgress:input_type -> agentmesh.v1.GetAgentProgressRequest
-	59,  // 521: agentmesh.v1.MeshService.ListAgentWaits:input_type -> agentmesh.v1.ListAgentWaitsRequest
-	64,  // 522: agentmesh.v1.MeshService.ArchiveAgent:input_type -> agentmesh.v1.ArchiveAgentRequest
-	66,  // 523: agentmesh.v1.MeshService.OpenInEditor:input_type -> agentmesh.v1.OpenInEditorRequest
-	68,  // 524: agentmesh.v1.MeshService.SetTailnet:input_type -> agentmesh.v1.SetTailnetRequest
-	420, // 525: agentmesh.v1.MeshService.RingAgent:input_type -> agentmesh.v1.RingAgentRequest
-	421, // 526: agentmesh.v1.MeshService.OpenAgent:input_type -> agentmesh.v1.OpenAgentRequest
-	12,  // 527: agentmesh.v1.MeshService.UpdateDaemon:input_type -> agentmesh.v1.UpdateDaemonRequest
-	8,   // 528: agentmesh.v1.MeshService.Hello:output_type -> agentmesh.v1.HelloResponse
-	36,  // 529: agentmesh.v1.MeshService.StartRun:output_type -> agentmesh.v1.StartRunResponse
-	40,  // 530: agentmesh.v1.MeshService.ListRuns:output_type -> agentmesh.v1.ListRunsResponse
-	45,  // 531: agentmesh.v1.MeshService.SpawnAgent:output_type -> agentmesh.v1.SpawnAgentResponse
-	47,  // 532: agentmesh.v1.MeshService.ListAgents:output_type -> agentmesh.v1.ListAgentsResponse
-	49,  // 533: agentmesh.v1.MeshService.GetAgent:output_type -> agentmesh.v1.GetAgentResponse
-	72,  // 534: agentmesh.v1.MeshService.StopAgent:output_type -> agentmesh.v1.StopAgentResponse
-	154, // 535: agentmesh.v1.MeshService.ApproveAgent:output_type -> agentmesh.v1.ApproveAgentResponse
-	156, // 536: agentmesh.v1.MeshService.SwitchAgent:output_type -> agentmesh.v1.SwitchAgentResponse
-	158, // 537: agentmesh.v1.MeshService.ResumeAgent:output_type -> agentmesh.v1.ResumeAgentResponse
-	178, // 538: agentmesh.v1.MeshService.RetireAgent:output_type -> agentmesh.v1.RetireAgentResponse
-	16,  // 539: agentmesh.v1.MeshService.RenameRun:output_type -> agentmesh.v1.RenameRunResponse
-	20,  // 540: agentmesh.v1.MeshService.SetAgentAbout:output_type -> agentmesh.v1.SetAgentAboutResponse
-	18,  // 541: agentmesh.v1.MeshService.NoteWorker:output_type -> agentmesh.v1.NoteWorkerResponse
-	24,  // 542: agentmesh.v1.MeshService.SetRunHeadline:output_type -> agentmesh.v1.SetRunHeadlineResponse
-	42,  // 543: agentmesh.v1.MeshService.MarkRead:output_type -> agentmesh.v1.MarkReadResponse
-	26,  // 544: agentmesh.v1.MeshService.RecordDecision:output_type -> agentmesh.v1.RecordDecisionResponse
-	28,  // 545: agentmesh.v1.MeshService.GetRunOverview:output_type -> agentmesh.v1.GetRunOverviewResponse
-	34,  // 546: agentmesh.v1.MeshService.OpenView:output_type -> agentmesh.v1.OpenViewResponse
-	180, // 547: agentmesh.v1.MeshService.HandOverRun:output_type -> agentmesh.v1.HandOverRunResponse
-	182, // 548: agentmesh.v1.MeshService.StopRun:output_type -> agentmesh.v1.StopRunResponse
-	184, // 549: agentmesh.v1.MeshService.DeleteRun:output_type -> agentmesh.v1.DeleteRunResponse
-	186, // 550: agentmesh.v1.MeshService.DeleteAgent:output_type -> agentmesh.v1.DeleteAgentResponse
-	77,  // 551: agentmesh.v1.MeshService.SendMessage:output_type -> agentmesh.v1.SendMessageResponse
-	75,  // 552: agentmesh.v1.MeshService.SendCrossRun:output_type -> agentmesh.v1.SendCrossRunResponse
-	80,  // 553: agentmesh.v1.MeshService.ListHeldTasks:output_type -> agentmesh.v1.ListHeldTasksResponse
-	82,  // 554: agentmesh.v1.MeshService.CancelHeldTask:output_type -> agentmesh.v1.CancelHeldTaskResponse
-	84,  // 555: agentmesh.v1.MeshService.SendHeldTask:output_type -> agentmesh.v1.SendHeldTaskResponse
-	87,  // 556: agentmesh.v1.MeshService.AddBacklogItem:output_type -> agentmesh.v1.AddBacklogItemResponse
-	89,  // 557: agentmesh.v1.MeshService.ListBacklog:output_type -> agentmesh.v1.ListBacklogResponse
-	91,  // 558: agentmesh.v1.MeshService.RemoveBacklogItem:output_type -> agentmesh.v1.RemoveBacklogItemResponse
-	93,  // 559: agentmesh.v1.MeshService.RequestBacklogStart:output_type -> agentmesh.v1.RequestBacklogStartResponse
-	95,  // 560: agentmesh.v1.MeshService.ReadInbox:output_type -> agentmesh.v1.ReadInboxResponse
-	97,  // 561: agentmesh.v1.MeshService.AdoptSession:output_type -> agentmesh.v1.AdoptSessionResponse
-	99,  // 562: agentmesh.v1.MeshService.CheckAgent:output_type -> agentmesh.v1.CheckAgentResponse
-	101, // 563: agentmesh.v1.MeshService.ListMessages:output_type -> agentmesh.v1.ListMessagesResponse
-	103, // 564: agentmesh.v1.MeshService.ListWaiting:output_type -> agentmesh.v1.ListWaitingResponse
-	106, // 565: agentmesh.v1.MeshService.SubscribeEvents:output_type -> agentmesh.v1.SubscribeEventsResponse
-	128, // 566: agentmesh.v1.MeshService.ListSettings:output_type -> agentmesh.v1.ListSettingsResponse
-	130, // 567: agentmesh.v1.MeshService.SetSetting:output_type -> agentmesh.v1.SetSettingResponse
-	152, // 568: agentmesh.v1.MeshService.ImportSettings:output_type -> agentmesh.v1.ImportSettingsResponse
-	138, // 569: agentmesh.v1.MeshService.GetDefaultsFeed:output_type -> agentmesh.v1.GetDefaultsFeedResponse
-	140, // 570: agentmesh.v1.MeshService.CheckDefaultsFeed:output_type -> agentmesh.v1.CheckDefaultsFeedResponse
-	142, // 571: agentmesh.v1.MeshService.ProposeDefaults:output_type -> agentmesh.v1.ProposeDefaultsResponse
-	132, // 572: agentmesh.v1.MeshService.ResetSetting:output_type -> agentmesh.v1.ResetSettingResponse
-	134, // 573: agentmesh.v1.MeshService.SetHomeSetting:output_type -> agentmesh.v1.SetHomeSettingResponse
-	136, // 574: agentmesh.v1.MeshService.ListHomeSettings:output_type -> agentmesh.v1.ListHomeSettingsResponse
-	145, // 575: agentmesh.v1.MeshService.ListProfiles:output_type -> agentmesh.v1.ListProfilesResponse
-	147, // 576: agentmesh.v1.MeshService.SetProfile:output_type -> agentmesh.v1.SetProfileResponse
-	149, // 577: agentmesh.v1.MeshService.DeleteProfile:output_type -> agentmesh.v1.DeleteProfileResponse
-	115, // 578: agentmesh.v1.MeshService.ResetRoot:output_type -> agentmesh.v1.ResetRootResponse
-	422, // 579: agentmesh.v1.MeshService.ListPullRequests:output_type -> agentmesh.v1.ListPullRequestsResponse
-	250, // 580: agentmesh.v1.MeshService.HoldPullRequest:output_type -> agentmesh.v1.HoldPullRequestResponse
-	252, // 581: agentmesh.v1.MeshService.SetPullRequestClass:output_type -> agentmesh.v1.SetPullRequestClassResponse
-	254, // 582: agentmesh.v1.MeshService.ListPullRequestClasses:output_type -> agentmesh.v1.ListPullRequestClassesResponse
-	258, // 583: agentmesh.v1.MeshService.ListProjects:output_type -> agentmesh.v1.ListProjectsResponse
-	117, // 584: agentmesh.v1.MeshService.GetBrief:output_type -> agentmesh.v1.GetBriefResponse
-	113, // 585: agentmesh.v1.MeshService.ReportHook:output_type -> agentmesh.v1.ReportHookResponse
-	126, // 586: agentmesh.v1.MeshService.OpenTerminal:output_type -> agentmesh.v1.OpenTerminalResponse
-	120, // 587: agentmesh.v1.MeshService.OpenShell:output_type -> agentmesh.v1.OpenShellResponse
-	122, // 588: agentmesh.v1.MeshService.ListShells:output_type -> agentmesh.v1.ListShellsResponse
-	124, // 589: agentmesh.v1.MeshService.CloseShell:output_type -> agentmesh.v1.CloseShellResponse
-	423, // 590: agentmesh.v1.MeshService.ReadTranscript:output_type -> agentmesh.v1.ReadTranscriptResponse
-	424, // 591: agentmesh.v1.MeshService.ListAgentCommands:output_type -> agentmesh.v1.ListAgentCommandsResponse
-	425, // 592: agentmesh.v1.MeshService.GetPromptSuggestion:output_type -> agentmesh.v1.GetPromptSuggestionResponse
-	426, // 593: agentmesh.v1.MeshService.PromptAgent:output_type -> agentmesh.v1.PromptAgentResponse
-	427, // 594: agentmesh.v1.MeshService.ListPrompts:output_type -> agentmesh.v1.ListPromptsResponse
-	428, // 595: agentmesh.v1.MeshService.WithdrawPrompt:output_type -> agentmesh.v1.WithdrawPromptResponse
-	429, // 596: agentmesh.v1.MeshService.SendPromptAnyway:output_type -> agentmesh.v1.SendPromptAnywayResponse
-	430, // 597: agentmesh.v1.MeshService.InterruptAgent:output_type -> agentmesh.v1.InterruptAgentResponse
-	431, // 598: agentmesh.v1.MeshService.RewindAgent:output_type -> agentmesh.v1.RewindAgentResponse
-	432, // 599: agentmesh.v1.MeshService.AddAttachment:output_type -> agentmesh.v1.AddAttachmentResponse
-	433, // 600: agentmesh.v1.MeshService.GetAttachment:output_type -> agentmesh.v1.GetAttachmentResponse
-	434, // 601: agentmesh.v1.MeshService.TranscribeAudio:output_type -> agentmesh.v1.TranscribeAudioResponse
-	435, // 602: agentmesh.v1.MeshService.StartRecording:output_type -> agentmesh.v1.StartRecordingResponse
-	436, // 603: agentmesh.v1.MeshService.AddRecordingSegment:output_type -> agentmesh.v1.AddRecordingSegmentResponse
-	437, // 604: agentmesh.v1.MeshService.FinishRecording:output_type -> agentmesh.v1.FinishRecordingResponse
-	438, // 605: agentmesh.v1.MeshService.DiscardRecording:output_type -> agentmesh.v1.DiscardRecordingResponse
-	439, // 606: agentmesh.v1.MeshService.ListRecordings:output_type -> agentmesh.v1.ListRecordingsResponse
-	440, // 607: agentmesh.v1.MeshService.ReopenRecording:output_type -> agentmesh.v1.ReopenRecordingResponse
-	441, // 608: agentmesh.v1.MeshService.AddRecordingFile:output_type -> agentmesh.v1.AddRecordingFileResponse
-	442, // 609: agentmesh.v1.MeshService.NameRecordingSpeakers:output_type -> agentmesh.v1.NameRecordingSpeakersResponse
-	22,  // 610: agentmesh.v1.MeshService.SetLanguage:output_type -> agentmesh.v1.SetLanguageResponse
-	160, // 611: agentmesh.v1.MeshService.CreatePairing:output_type -> agentmesh.v1.CreatePairingResponse
-	162, // 612: agentmesh.v1.MeshService.PairBrowser:output_type -> agentmesh.v1.PairBrowserResponse
-	164, // 613: agentmesh.v1.MeshService.ListDevices:output_type -> agentmesh.v1.ListDevicesResponse
-	166, // 614: agentmesh.v1.MeshService.RevokeDevice:output_type -> agentmesh.v1.RevokeDeviceResponse
-	168, // 615: agentmesh.v1.MeshService.RevokeSelf:output_type -> agentmesh.v1.RevokeSelfResponse
-	170, // 616: agentmesh.v1.MeshService.RegisterPush:output_type -> agentmesh.v1.RegisterPushResponse
-	172, // 617: agentmesh.v1.MeshService.UnregisterPush:output_type -> agentmesh.v1.UnregisterPushResponse
-	174, // 618: agentmesh.v1.MeshService.TestPush:output_type -> agentmesh.v1.TestPushResponse
-	38,  // 619: agentmesh.v1.MeshService.StartSetup:output_type -> agentmesh.v1.StartSetupResponse
-	176, // 620: agentmesh.v1.MeshService.TailnetStatus:output_type -> agentmesh.v1.TailnetStatusResponse
-	200, // 621: agentmesh.v1.MeshService.GetUsage:output_type -> agentmesh.v1.GetUsageResponse
-	205, // 622: agentmesh.v1.MeshService.ListAccounts:output_type -> agentmesh.v1.ListAccountsResponse
-	207, // 623: agentmesh.v1.MeshService.AddAccount:output_type -> agentmesh.v1.AddAccountResponse
-	209, // 624: agentmesh.v1.MeshService.UpdateAccount:output_type -> agentmesh.v1.UpdateAccountResponse
-	211, // 625: agentmesh.v1.MeshService.RemoveAccount:output_type -> agentmesh.v1.RemoveAccountResponse
-	213, // 626: agentmesh.v1.MeshService.LoginAccount:output_type -> agentmesh.v1.LoginAccountResponse
-	215, // 627: agentmesh.v1.MeshService.SetAccountKey:output_type -> agentmesh.v1.SetAccountKeyResponse
-	192, // 628: agentmesh.v1.MeshService.Disk:output_type -> agentmesh.v1.DiskResponse
-	194, // 629: agentmesh.v1.MeshService.RunHousekeeping:output_type -> agentmesh.v1.RunHousekeepingResponse
-	220, // 630: agentmesh.v1.MeshService.SetReserve:output_type -> agentmesh.v1.SetReserveResponse
-	223, // 631: agentmesh.v1.MeshService.ClearModelHold:output_type -> agentmesh.v1.ClearModelHoldResponse
-	225, // 632: agentmesh.v1.MeshService.SetModelHold:output_type -> agentmesh.v1.SetModelHoldResponse
-	227, // 633: agentmesh.v1.MeshService.HoldWebapp:output_type -> agentmesh.v1.HoldWebappResponse
-	229, // 634: agentmesh.v1.MeshService.ListWebapps:output_type -> agentmesh.v1.ListWebappsResponse
-	236, // 635: agentmesh.v1.MeshService.SetMode:output_type -> agentmesh.v1.SetModeResponse
-	443, // 636: agentmesh.v1.MeshService.Ask:output_type -> agentmesh.v1.AskResponse
-	444, // 637: agentmesh.v1.MeshService.RecordVerdict:output_type -> agentmesh.v1.RecordVerdictResponse
-	445, // 638: agentmesh.v1.MeshService.ListAsks:output_type -> agentmesh.v1.ListAsksResponse
-	446, // 639: agentmesh.v1.MeshService.ListPeers:output_type -> agentmesh.v1.ListPeersResponse
-	447, // 640: agentmesh.v1.MeshService.ListPlugins:output_type -> agentmesh.v1.ListPluginsResponse
-	448, // 641: agentmesh.v1.MeshService.InstallPlugin:output_type -> agentmesh.v1.InstallPluginResponse
-	449, // 642: agentmesh.v1.MeshService.RemovePlugin:output_type -> agentmesh.v1.RemovePluginResponse
-	450, // 643: agentmesh.v1.MeshService.AddPeer:output_type -> agentmesh.v1.AddPeerResponse
-	451, // 644: agentmesh.v1.MeshService.EditPeer:output_type -> agentmesh.v1.EditPeerResponse
-	452, // 645: agentmesh.v1.MeshService.RemovePeer:output_type -> agentmesh.v1.RemovePeerResponse
-	453, // 646: agentmesh.v1.MeshService.ImportPeers:output_type -> agentmesh.v1.ImportPeersResponse
-	454, // 647: agentmesh.v1.MeshService.CreateSchedule:output_type -> agentmesh.v1.CreateScheduleResponse
-	455, // 648: agentmesh.v1.MeshService.UpdateSchedule:output_type -> agentmesh.v1.UpdateScheduleResponse
-	456, // 649: agentmesh.v1.MeshService.ListSchedules:output_type -> agentmesh.v1.ListSchedulesResponse
-	457, // 650: agentmesh.v1.MeshService.GetSchedule:output_type -> agentmesh.v1.GetScheduleResponse
-	458, // 651: agentmesh.v1.MeshService.RecordDeploy:output_type -> agentmesh.v1.RecordDeployResponse
-	459, // 652: agentmesh.v1.MeshService.EnableSchedule:output_type -> agentmesh.v1.EnableScheduleResponse
-	460, // 653: agentmesh.v1.MeshService.DisableSchedule:output_type -> agentmesh.v1.DisableScheduleResponse
-	461, // 654: agentmesh.v1.MeshService.DeleteSchedule:output_type -> agentmesh.v1.DeleteScheduleResponse
-	462, // 655: agentmesh.v1.MeshService.ListScheduleRuns:output_type -> agentmesh.v1.ListScheduleRunsResponse
-	260, // 656: agentmesh.v1.MeshService.AddHost:output_type -> agentmesh.v1.AddHostResponse
-	262, // 657: agentmesh.v1.MeshService.ListHosts:output_type -> agentmesh.v1.ListHostsResponse
-	264, // 658: agentmesh.v1.MeshService.RemoveHost:output_type -> agentmesh.v1.RemoveHostResponse
-	266, // 659: agentmesh.v1.MeshService.PingHost:output_type -> agentmesh.v1.PingHostResponse
-	463, // 660: agentmesh.v1.MeshService.ListKnowledge:output_type -> agentmesh.v1.ListKnowledgeResponse
-	464, // 661: agentmesh.v1.MeshService.KnowledgeStatus:output_type -> agentmesh.v1.KnowledgeStatusResponse
-	465, // 662: agentmesh.v1.MeshService.SetKnowledgeHost:output_type -> agentmesh.v1.SetKnowledgeHostResponse
-	466, // 663: agentmesh.v1.MeshService.SetKnowledgeHostOwner:output_type -> agentmesh.v1.SetKnowledgeHostOwnerResponse
-	467, // 664: agentmesh.v1.MeshService.DeleteKnowledgeHost:output_type -> agentmesh.v1.DeleteKnowledgeHostResponse
-	468, // 665: agentmesh.v1.MeshService.SetKnowledgeNote:output_type -> agentmesh.v1.SetKnowledgeNoteResponse
-	469, // 666: agentmesh.v1.MeshService.DeleteKnowledgeNote:output_type -> agentmesh.v1.DeleteKnowledgeNoteResponse
-	470, // 667: agentmesh.v1.MeshService.KnowledgeLog:output_type -> agentmesh.v1.KnowledgeLogResponse
-	471, // 668: agentmesh.v1.MeshService.RevertKnowledge:output_type -> agentmesh.v1.RevertKnowledgeResponse
-	472, // 669: agentmesh.v1.MeshService.GetGuidance:output_type -> agentmesh.v1.GetGuidanceResponse
-	473, // 670: agentmesh.v1.MeshService.SetGuidance:output_type -> agentmesh.v1.SetGuidanceResponse
-	474, // 671: agentmesh.v1.MeshService.GuidanceLog:output_type -> agentmesh.v1.GuidanceLogResponse
-	475, // 672: agentmesh.v1.MeshService.RevertGuidance:output_type -> agentmesh.v1.RevertGuidanceResponse
-	476, // 673: agentmesh.v1.MeshService.ScanKnowledgeFile:output_type -> agentmesh.v1.ScanKnowledgeFileResponse
-	477, // 674: agentmesh.v1.MeshService.SearchBugs:output_type -> agentmesh.v1.SearchBugsResponse
-	478, // 675: agentmesh.v1.MeshService.ReportBug:output_type -> agentmesh.v1.ReportBugResponse
-	479, // 676: agentmesh.v1.MeshService.SearchFeatures:output_type -> agentmesh.v1.SearchFeaturesResponse
-	480, // 677: agentmesh.v1.MeshService.RequestFeature:output_type -> agentmesh.v1.RequestFeatureResponse
-	481, // 678: agentmesh.v1.MeshService.SetHostOwned:output_type -> agentmesh.v1.SetHostOwnedResponse
-	482, // 679: agentmesh.v1.MeshService.ListSecrets:output_type -> agentmesh.v1.ListSecretsResponse
-	483, // 680: agentmesh.v1.MeshService.SetSecret:output_type -> agentmesh.v1.SetSecretResponse
-	484, // 681: agentmesh.v1.MeshService.DeleteSecret:output_type -> agentmesh.v1.DeleteSecretResponse
-	485, // 682: agentmesh.v1.MeshService.SetSecretPolicy:output_type -> agentmesh.v1.SetSecretPolicyResponse
-	486, // 683: agentmesh.v1.MeshService.SSHPublicKey:output_type -> agentmesh.v1.SSHPublicKeyResponse
-	487, // 684: agentmesh.v1.MeshService.SSHSign:output_type -> agentmesh.v1.SSHSignResponse
-	488, // 685: agentmesh.v1.MeshService.RunWithSecret:output_type -> agentmesh.v1.RunWithSecretResponse
-	489, // 686: agentmesh.v1.MeshService.ReleaseSecret:output_type -> agentmesh.v1.ReleaseSecretResponse
-	490, // 687: agentmesh.v1.MeshService.RequestSecretUse:output_type -> agentmesh.v1.RequestSecretUseResponse
-	491, // 688: agentmesh.v1.MeshService.DecideSecretUse:output_type -> agentmesh.v1.DecideSecretUseResponse
-	492, // 689: agentmesh.v1.MeshService.RevokeSecretGrant:output_type -> agentmesh.v1.RevokeSecretGrantResponse
-	493, // 690: agentmesh.v1.MeshService.ListConnectors:output_type -> agentmesh.v1.ListConnectorsResponse
-	494, // 691: agentmesh.v1.MeshService.ConnectConnector:output_type -> agentmesh.v1.ConnectConnectorResponse
-	495, // 692: agentmesh.v1.MeshService.FinishConnector:output_type -> agentmesh.v1.FinishConnectorResponse
-	496, // 693: agentmesh.v1.MeshService.DisconnectConnector:output_type -> agentmesh.v1.DisconnectConnectorResponse
-	497, // 694: agentmesh.v1.MeshService.RenameConnectorAccount:output_type -> agentmesh.v1.RenameConnectorAccountResponse
-	498, // 695: agentmesh.v1.MeshService.SetConnectorAccess:output_type -> agentmesh.v1.SetConnectorAccessResponse
-	499, // 696: agentmesh.v1.MeshService.ListConnectorTools:output_type -> agentmesh.v1.ListConnectorToolsResponse
-	500, // 697: agentmesh.v1.MeshService.CallConnector:output_type -> agentmesh.v1.CallConnectorResponse
-	501, // 698: agentmesh.v1.MeshService.ListConnectorRequests:output_type -> agentmesh.v1.ListConnectorRequestsResponse
-	502, // 699: agentmesh.v1.MeshService.DecideConnectorRequest:output_type -> agentmesh.v1.DecideConnectorRequestResponse
-	503, // 700: agentmesh.v1.MeshService.AddBreakGlass:output_type -> agentmesh.v1.AddBreakGlassResponse
-	504, // 701: agentmesh.v1.MeshService.ListBreakGlass:output_type -> agentmesh.v1.ListBreakGlassResponse
-	505, // 702: agentmesh.v1.MeshService.CheckBreakGlass:output_type -> agentmesh.v1.CheckBreakGlassResponse
-	506, // 703: agentmesh.v1.MeshService.RemoveBreakGlass:output_type -> agentmesh.v1.RemoveBreakGlassResponse
-	507, // 704: agentmesh.v1.MeshService.SetBreakGlassKey:output_type -> agentmesh.v1.SetBreakGlassKeyResponse
-	508, // 705: agentmesh.v1.MeshService.SSHSudo:output_type -> agentmesh.v1.SSHSudoResponse
-	268, // 706: agentmesh.v1.MeshService.CreateGuestRun:output_type -> agentmesh.v1.CreateGuestRunResponse
-	270, // 707: agentmesh.v1.MeshService.CloseGuestRun:output_type -> agentmesh.v1.CloseGuestRunResponse
-	509, // 708: agentmesh.v1.MeshService.MintLease:output_type -> agentmesh.v1.MintLeaseResponse
-	510, // 709: agentmesh.v1.MeshService.RenewLease:output_type -> agentmesh.v1.RenewLeaseResponse
-	511, // 710: agentmesh.v1.MeshService.RevokeLease:output_type -> agentmesh.v1.RevokeLeaseResponse
-	512, // 711: agentmesh.v1.MeshService.ListLeases:output_type -> agentmesh.v1.ListLeasesResponse
-	513, // 712: agentmesh.v1.MeshService.LeaseLog:output_type -> agentmesh.v1.LeaseLogResponse
-	514, // 713: agentmesh.v1.MeshService.HoldLease:output_type -> agentmesh.v1.HoldLeaseResponse
-	515, // 714: agentmesh.v1.MeshService.LeaseHeld:output_type -> agentmesh.v1.LeaseHeldResponse
-	516, // 715: agentmesh.v1.MeshService.DropLease:output_type -> agentmesh.v1.DropLeaseResponse
-	517, // 716: agentmesh.v1.MeshService.GetCost:output_type -> agentmesh.v1.GetCostResponse
-	518, // 717: agentmesh.v1.MeshService.GetRatings:output_type -> agentmesh.v1.GetRatingsResponse
-	519, // 718: agentmesh.v1.MeshService.ShareRatings:output_type -> agentmesh.v1.ShareRatingsResponse
-	520, // 719: agentmesh.v1.MeshService.CheckModels:output_type -> agentmesh.v1.CheckModelsResponse
-	521, // 720: agentmesh.v1.MeshService.ResolveModel:output_type -> agentmesh.v1.ResolveModelResponse
-	522, // 721: agentmesh.v1.MeshService.RouteModel:output_type -> agentmesh.v1.RouteModelResponse
-	277, // 722: agentmesh.v1.MeshService.Complete:output_type -> agentmesh.v1.CompleteResponse
-	279, // 723: agentmesh.v1.MeshService.HoldLocalEngine:output_type -> agentmesh.v1.HoldLocalEngineResponse
-	281, // 724: agentmesh.v1.MeshService.ReleaseLocalEngine:output_type -> agentmesh.v1.ReleaseLocalEngineResponse
-	275, // 725: agentmesh.v1.MeshService.ListModelChoices:output_type -> agentmesh.v1.ListModelChoicesResponse
-	523, // 726: agentmesh.v1.MeshService.CheckConflicts:output_type -> agentmesh.v1.CheckConflictsResponse
-	524, // 727: agentmesh.v1.MeshService.ListTools:output_type -> agentmesh.v1.ListToolsResponse
-	525, // 728: agentmesh.v1.MeshService.AddTools:output_type -> agentmesh.v1.AddToolsResponse
-	238, // 729: agentmesh.v1.MeshService.RequestPermission:output_type -> agentmesh.v1.RequestPermissionResponse
-	242, // 730: agentmesh.v1.MeshService.DecidePermission:output_type -> agentmesh.v1.DecidePermissionResponse
-	244, // 731: agentmesh.v1.MeshService.ListPermissions:output_type -> agentmesh.v1.ListPermissionsResponse
-	526, // 732: agentmesh.v1.MeshService.ListMCPServers:output_type -> agentmesh.v1.ListMCPServersResponse
-	527, // 733: agentmesh.v1.MeshService.CreateWorktree:output_type -> agentmesh.v1.CreateWorktreeResponse
-	528, // 734: agentmesh.v1.MeshService.StreamLog:output_type -> agentmesh.v1.StreamLogResponse
-	53,  // 735: agentmesh.v1.MeshService.GetAgentChanges:output_type -> agentmesh.v1.GetAgentChangesResponse
-	55,  // 736: agentmesh.v1.MeshService.GetAgentFileDiff:output_type -> agentmesh.v1.GetAgentFileDiffResponse
-	58,  // 737: agentmesh.v1.MeshService.GetAgentProgress:output_type -> agentmesh.v1.GetAgentProgressResponse
-	60,  // 738: agentmesh.v1.MeshService.ListAgentWaits:output_type -> agentmesh.v1.ListAgentWaitsResponse
-	65,  // 739: agentmesh.v1.MeshService.ArchiveAgent:output_type -> agentmesh.v1.ArchiveAgentResponse
-	67,  // 740: agentmesh.v1.MeshService.OpenInEditor:output_type -> agentmesh.v1.OpenInEditorResponse
-	69,  // 741: agentmesh.v1.MeshService.SetTailnet:output_type -> agentmesh.v1.SetTailnetResponse
-	529, // 742: agentmesh.v1.MeshService.RingAgent:output_type -> agentmesh.v1.RingAgentResponse
-	530, // 743: agentmesh.v1.MeshService.OpenAgent:output_type -> agentmesh.v1.OpenAgentResponse
-	13,  // 744: agentmesh.v1.MeshService.UpdateDaemon:output_type -> agentmesh.v1.UpdateDaemonResponse
-	528, // [528:745] is the sub-list for method output_type
-	311, // [311:528] is the sub-list for method input_type
-	311, // [311:311] is the sub-list for extension type_name
-	311, // [311:311] is the sub-list for extension extendee
-	0,   // [0:311] is the sub-list for field type_name
+	327, // 277: agentmesh.v1.PendingPermission.questions:type_name -> agentmesh.v1.PromptQuestion
+	249, // 278: agentmesh.v1.PendingPermission.elicitation:type_name -> agentmesh.v1.ElicitationRequest
+	250, // 279: agentmesh.v1.ElicitationRequest.fields:type_name -> agentmesh.v1.ElicitationField
+	251, // 280: agentmesh.v1.ElicitationField.options:type_name -> agentmesh.v1.ElicitationOption
+	303, // 281: agentmesh.v1.HoldPullRequestRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	311, // 282: agentmesh.v1.HoldPullRequestResponse.pull_requests:type_name -> agentmesh.v1.PullRequest
+	303, // 283: agentmesh.v1.SetPullRequestClassRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	328, // 284: agentmesh.v1.SetPullRequestClassResponse.record:type_name -> agentmesh.v1.PullRequestClass
+	328, // 285: agentmesh.v1.ListPullRequestClassesResponse.records:type_name -> agentmesh.v1.PullRequestClass
+	259, // 286: agentmesh.v1.Project.pull_requests:type_name -> agentmesh.v1.ProjectPullRequest
+	301, // 287: agentmesh.v1.Project.last_used:type_name -> google.protobuf.Timestamp
+	260, // 288: agentmesh.v1.ListProjectsResponse.projects:type_name -> agentmesh.v1.Project
+	5,   // 289: agentmesh.v1.ListPlacesRequest.source:type_name -> agentmesh.v1.PlaceSource
+	264, // 290: agentmesh.v1.ListPlacesResponse.places:type_name -> agentmesh.v1.Place
+	6,   // 291: agentmesh.v1.Place.kind:type_name -> agentmesh.v1.PlaceKind
+	301, // 292: agentmesh.v1.Place.last_used:type_name -> google.protobuf.Timestamp
+	264, // 293: agentmesh.v1.CheckPlaceResponse.place:type_name -> agentmesh.v1.Place
+	267, // 294: agentmesh.v1.CheckPlaceResponse.first_commit:type_name -> agentmesh.v1.FirstCommit
+	268, // 295: agentmesh.v1.FirstCommit.files:type_name -> agentmesh.v1.FirstCommitFile
+	268, // 296: agentmesh.v1.FirstCommit.left_out:type_name -> agentmesh.v1.FirstCommitFile
+	303, // 297: agentmesh.v1.StartProjectRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	46,  // 298: agentmesh.v1.StartProjectRequest.lead:type_name -> agentmesh.v1.SpawnAgentRequest
+	271, // 299: agentmesh.v1.StartProjectResponse.start:type_name -> agentmesh.v1.ProjectStart
+	264, // 300: agentmesh.v1.ProjectStart.place:type_name -> agentmesh.v1.Place
+	7,   // 301: agentmesh.v1.ProjectStart.state:type_name -> agentmesh.v1.ProjectStartState
+	46,  // 302: agentmesh.v1.ProjectStart.lead:type_name -> agentmesh.v1.SpawnAgentRequest
+	301, // 303: agentmesh.v1.ProjectStart.created_at:type_name -> google.protobuf.Timestamp
+	271, // 304: agentmesh.v1.ListProjectStartsResponse.starts:type_name -> agentmesh.v1.ProjectStart
+	303, // 305: agentmesh.v1.EndProjectStartRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	303, // 306: agentmesh.v1.AddHostRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	329, // 307: agentmesh.v1.AddHostResponse.host:type_name -> agentmesh.v1.Host
+	329, // 308: agentmesh.v1.ListHostsResponse.hosts:type_name -> agentmesh.v1.Host
+	303, // 309: agentmesh.v1.RemoveHostRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	303, // 310: agentmesh.v1.PingHostRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	329, // 311: agentmesh.v1.PingHostResponse.host:type_name -> agentmesh.v1.Host
+	301, // 312: agentmesh.v1.PingHostResponse.server_time:type_name -> google.protobuf.Timestamp
+	303, // 313: agentmesh.v1.CreateGuestRunRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	305, // 314: agentmesh.v1.CreateGuestRunResponse.run:type_name -> agentmesh.v1.Run
+	306, // 315: agentmesh.v1.CreateGuestRunResponse.agent:type_name -> agentmesh.v1.Agent
+	303, // 316: agentmesh.v1.CloseGuestRunRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	305, // 317: agentmesh.v1.CloseGuestRunResponse.run:type_name -> agentmesh.v1.Run
+	8,   // 318: agentmesh.v1.CliModels.move:type_name -> agentmesh.v1.ModelMove
+	289, // 319: agentmesh.v1.CliModels.default:type_name -> agentmesh.v1.ModelDefault
+	290, // 320: agentmesh.v1.CliModels.models:type_name -> agentmesh.v1.ModelChoice
+	291, // 321: agentmesh.v1.ListModelChoicesResponse.clis:type_name -> agentmesh.v1.CliModels
+	303, // 322: agentmesh.v1.CompleteRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	303, // 323: agentmesh.v1.HoldLocalEngineRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	13,  // 324: agentmesh.v1.HoldLocalEngineResponse.engine:type_name -> agentmesh.v1.LocalEngine
+	14,  // 325: agentmesh.v1.HoldLocalEngineResponse.hold:type_name -> agentmesh.v1.LocalHold
+	303, // 326: agentmesh.v1.ReleaseLocalEngineRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	14,  // 327: agentmesh.v1.ReleaseLocalEngineResponse.hold:type_name -> agentmesh.v1.LocalHold
+	9,   // 328: agentmesh.v1.MeshService.Hello:input_type -> agentmesh.v1.HelloRequest
+	17,  // 329: agentmesh.v1.MeshService.StartRun:input_type -> agentmesh.v1.StartRunRequest
+	42,  // 330: agentmesh.v1.MeshService.ListRuns:input_type -> agentmesh.v1.ListRunsRequest
+	46,  // 331: agentmesh.v1.MeshService.SpawnAgent:input_type -> agentmesh.v1.SpawnAgentRequest
+	49,  // 332: agentmesh.v1.MeshService.ListAgents:input_type -> agentmesh.v1.ListAgentsRequest
+	51,  // 333: agentmesh.v1.MeshService.GetAgent:input_type -> agentmesh.v1.GetAgentRequest
+	74,  // 334: agentmesh.v1.MeshService.StopAgent:input_type -> agentmesh.v1.StopAgentRequest
+	156, // 335: agentmesh.v1.MeshService.ApproveAgent:input_type -> agentmesh.v1.ApproveAgentRequest
+	158, // 336: agentmesh.v1.MeshService.SwitchAgent:input_type -> agentmesh.v1.SwitchAgentRequest
+	160, // 337: agentmesh.v1.MeshService.ResumeAgent:input_type -> agentmesh.v1.ResumeAgentRequest
+	180, // 338: agentmesh.v1.MeshService.RetireAgent:input_type -> agentmesh.v1.RetireAgentRequest
+	18,  // 339: agentmesh.v1.MeshService.RenameRun:input_type -> agentmesh.v1.RenameRunRequest
+	22,  // 340: agentmesh.v1.MeshService.SetAgentAbout:input_type -> agentmesh.v1.SetAgentAboutRequest
+	20,  // 341: agentmesh.v1.MeshService.NoteWorker:input_type -> agentmesh.v1.NoteWorkerRequest
+	26,  // 342: agentmesh.v1.MeshService.SetRunHeadline:input_type -> agentmesh.v1.SetRunHeadlineRequest
+	44,  // 343: agentmesh.v1.MeshService.MarkRead:input_type -> agentmesh.v1.MarkReadRequest
+	28,  // 344: agentmesh.v1.MeshService.RecordDecision:input_type -> agentmesh.v1.RecordDecisionRequest
+	30,  // 345: agentmesh.v1.MeshService.GetRunOverview:input_type -> agentmesh.v1.GetRunOverviewRequest
+	36,  // 346: agentmesh.v1.MeshService.OpenView:input_type -> agentmesh.v1.OpenViewRequest
+	182, // 347: agentmesh.v1.MeshService.HandOverRun:input_type -> agentmesh.v1.HandOverRunRequest
+	184, // 348: agentmesh.v1.MeshService.StopRun:input_type -> agentmesh.v1.StopRunRequest
+	186, // 349: agentmesh.v1.MeshService.DeleteRun:input_type -> agentmesh.v1.DeleteRunRequest
+	188, // 350: agentmesh.v1.MeshService.DeleteAgent:input_type -> agentmesh.v1.DeleteAgentRequest
+	79,  // 351: agentmesh.v1.MeshService.SendMessage:input_type -> agentmesh.v1.SendMessageRequest
+	77,  // 352: agentmesh.v1.MeshService.SendCrossRun:input_type -> agentmesh.v1.SendCrossRunRequest
+	82,  // 353: agentmesh.v1.MeshService.ListHeldTasks:input_type -> agentmesh.v1.ListHeldTasksRequest
+	84,  // 354: agentmesh.v1.MeshService.CancelHeldTask:input_type -> agentmesh.v1.CancelHeldTaskRequest
+	86,  // 355: agentmesh.v1.MeshService.SendHeldTask:input_type -> agentmesh.v1.SendHeldTaskRequest
+	89,  // 356: agentmesh.v1.MeshService.AddBacklogItem:input_type -> agentmesh.v1.AddBacklogItemRequest
+	91,  // 357: agentmesh.v1.MeshService.ListBacklog:input_type -> agentmesh.v1.ListBacklogRequest
+	93,  // 358: agentmesh.v1.MeshService.RemoveBacklogItem:input_type -> agentmesh.v1.RemoveBacklogItemRequest
+	95,  // 359: agentmesh.v1.MeshService.RequestBacklogStart:input_type -> agentmesh.v1.RequestBacklogStartRequest
+	97,  // 360: agentmesh.v1.MeshService.ReadInbox:input_type -> agentmesh.v1.ReadInboxRequest
+	99,  // 361: agentmesh.v1.MeshService.AdoptSession:input_type -> agentmesh.v1.AdoptSessionRequest
+	101, // 362: agentmesh.v1.MeshService.CheckAgent:input_type -> agentmesh.v1.CheckAgentRequest
+	103, // 363: agentmesh.v1.MeshService.ListMessages:input_type -> agentmesh.v1.ListMessagesRequest
+	105, // 364: agentmesh.v1.MeshService.ListWaiting:input_type -> agentmesh.v1.ListWaitingRequest
+	108, // 365: agentmesh.v1.MeshService.SubscribeEvents:input_type -> agentmesh.v1.SubscribeEventsRequest
+	130, // 366: agentmesh.v1.MeshService.ListSettings:input_type -> agentmesh.v1.ListSettingsRequest
+	132, // 367: agentmesh.v1.MeshService.SetSetting:input_type -> agentmesh.v1.SetSettingRequest
+	153, // 368: agentmesh.v1.MeshService.ImportSettings:input_type -> agentmesh.v1.ImportSettingsRequest
+	140, // 369: agentmesh.v1.MeshService.GetDefaultsFeed:input_type -> agentmesh.v1.GetDefaultsFeedRequest
+	142, // 370: agentmesh.v1.MeshService.CheckDefaultsFeed:input_type -> agentmesh.v1.CheckDefaultsFeedRequest
+	144, // 371: agentmesh.v1.MeshService.ProposeDefaults:input_type -> agentmesh.v1.ProposeDefaultsRequest
+	134, // 372: agentmesh.v1.MeshService.ResetSetting:input_type -> agentmesh.v1.ResetSettingRequest
+	136, // 373: agentmesh.v1.MeshService.SetHomeSetting:input_type -> agentmesh.v1.SetHomeSettingRequest
+	138, // 374: agentmesh.v1.MeshService.ListHomeSettings:input_type -> agentmesh.v1.ListHomeSettingsRequest
+	147, // 375: agentmesh.v1.MeshService.ListProfiles:input_type -> agentmesh.v1.ListProfilesRequest
+	149, // 376: agentmesh.v1.MeshService.SetProfile:input_type -> agentmesh.v1.SetProfileRequest
+	151, // 377: agentmesh.v1.MeshService.DeleteProfile:input_type -> agentmesh.v1.DeleteProfileRequest
+	117, // 378: agentmesh.v1.MeshService.ResetRoot:input_type -> agentmesh.v1.ResetRootRequest
+	330, // 379: agentmesh.v1.MeshService.ListPullRequests:input_type -> agentmesh.v1.ListPullRequestsRequest
+	252, // 380: agentmesh.v1.MeshService.HoldPullRequest:input_type -> agentmesh.v1.HoldPullRequestRequest
+	254, // 381: agentmesh.v1.MeshService.SetPullRequestClass:input_type -> agentmesh.v1.SetPullRequestClassRequest
+	256, // 382: agentmesh.v1.MeshService.ListPullRequestClasses:input_type -> agentmesh.v1.ListPullRequestClassesRequest
+	258, // 383: agentmesh.v1.MeshService.ListProjects:input_type -> agentmesh.v1.ListProjectsRequest
+	262, // 384: agentmesh.v1.MeshService.ListPlaces:input_type -> agentmesh.v1.ListPlacesRequest
+	265, // 385: agentmesh.v1.MeshService.CheckPlace:input_type -> agentmesh.v1.CheckPlaceRequest
+	269, // 386: agentmesh.v1.MeshService.StartProject:input_type -> agentmesh.v1.StartProjectRequest
+	272, // 387: agentmesh.v1.MeshService.ListProjectStarts:input_type -> agentmesh.v1.ListProjectStartsRequest
+	274, // 388: agentmesh.v1.MeshService.EndProjectStart:input_type -> agentmesh.v1.EndProjectStartRequest
+	119, // 389: agentmesh.v1.MeshService.GetBrief:input_type -> agentmesh.v1.GetBriefRequest
+	115, // 390: agentmesh.v1.MeshService.ReportHook:input_type -> agentmesh.v1.ReportHookRequest
+	121, // 391: agentmesh.v1.MeshService.OpenTerminal:input_type -> agentmesh.v1.OpenTerminalRequest
+	122, // 392: agentmesh.v1.MeshService.OpenShell:input_type -> agentmesh.v1.OpenShellRequest
+	124, // 393: agentmesh.v1.MeshService.ListShells:input_type -> agentmesh.v1.ListShellsRequest
+	126, // 394: agentmesh.v1.MeshService.CloseShell:input_type -> agentmesh.v1.CloseShellRequest
+	331, // 395: agentmesh.v1.MeshService.ReadTranscript:input_type -> agentmesh.v1.ReadTranscriptRequest
+	332, // 396: agentmesh.v1.MeshService.ListAgentCommands:input_type -> agentmesh.v1.ListAgentCommandsRequest
+	333, // 397: agentmesh.v1.MeshService.GetPromptSuggestion:input_type -> agentmesh.v1.GetPromptSuggestionRequest
+	334, // 398: agentmesh.v1.MeshService.PromptAgent:input_type -> agentmesh.v1.PromptAgentRequest
+	335, // 399: agentmesh.v1.MeshService.ListPrompts:input_type -> agentmesh.v1.ListPromptsRequest
+	336, // 400: agentmesh.v1.MeshService.WithdrawPrompt:input_type -> agentmesh.v1.WithdrawPromptRequest
+	337, // 401: agentmesh.v1.MeshService.SendPromptAnyway:input_type -> agentmesh.v1.SendPromptAnywayRequest
+	338, // 402: agentmesh.v1.MeshService.InterruptAgent:input_type -> agentmesh.v1.InterruptAgentRequest
+	339, // 403: agentmesh.v1.MeshService.RewindAgent:input_type -> agentmesh.v1.RewindAgentRequest
+	340, // 404: agentmesh.v1.MeshService.AddAttachment:input_type -> agentmesh.v1.AddAttachmentRequest
+	341, // 405: agentmesh.v1.MeshService.GetAttachment:input_type -> agentmesh.v1.GetAttachmentRequest
+	342, // 406: agentmesh.v1.MeshService.TranscribeAudio:input_type -> agentmesh.v1.TranscribeAudioRequest
+	343, // 407: agentmesh.v1.MeshService.StartRecording:input_type -> agentmesh.v1.StartRecordingRequest
+	344, // 408: agentmesh.v1.MeshService.AddRecordingSegment:input_type -> agentmesh.v1.AddRecordingSegmentRequest
+	345, // 409: agentmesh.v1.MeshService.FinishRecording:input_type -> agentmesh.v1.FinishRecordingRequest
+	346, // 410: agentmesh.v1.MeshService.DiscardRecording:input_type -> agentmesh.v1.DiscardRecordingRequest
+	347, // 411: agentmesh.v1.MeshService.ListRecordings:input_type -> agentmesh.v1.ListRecordingsRequest
+	348, // 412: agentmesh.v1.MeshService.ReopenRecording:input_type -> agentmesh.v1.ReopenRecordingRequest
+	349, // 413: agentmesh.v1.MeshService.AddRecordingFile:input_type -> agentmesh.v1.AddRecordingFileRequest
+	350, // 414: agentmesh.v1.MeshService.NameRecordingSpeakers:input_type -> agentmesh.v1.NameRecordingSpeakersRequest
+	24,  // 415: agentmesh.v1.MeshService.SetLanguage:input_type -> agentmesh.v1.SetLanguageRequest
+	162, // 416: agentmesh.v1.MeshService.CreatePairing:input_type -> agentmesh.v1.CreatePairingRequest
+	164, // 417: agentmesh.v1.MeshService.PairBrowser:input_type -> agentmesh.v1.PairBrowserRequest
+	166, // 418: agentmesh.v1.MeshService.ListDevices:input_type -> agentmesh.v1.ListDevicesRequest
+	168, // 419: agentmesh.v1.MeshService.RevokeDevice:input_type -> agentmesh.v1.RevokeDeviceRequest
+	170, // 420: agentmesh.v1.MeshService.RevokeSelf:input_type -> agentmesh.v1.RevokeSelfRequest
+	172, // 421: agentmesh.v1.MeshService.RegisterPush:input_type -> agentmesh.v1.RegisterPushRequest
+	174, // 422: agentmesh.v1.MeshService.UnregisterPush:input_type -> agentmesh.v1.UnregisterPushRequest
+	176, // 423: agentmesh.v1.MeshService.TestPush:input_type -> agentmesh.v1.TestPushRequest
+	40,  // 424: agentmesh.v1.MeshService.StartSetup:input_type -> agentmesh.v1.StartSetupRequest
+	178, // 425: agentmesh.v1.MeshService.TailnetStatus:input_type -> agentmesh.v1.TailnetStatusRequest
+	198, // 426: agentmesh.v1.MeshService.GetUsage:input_type -> agentmesh.v1.GetUsageRequest
+	207, // 427: agentmesh.v1.MeshService.ListAccounts:input_type -> agentmesh.v1.ListAccountsRequest
+	209, // 428: agentmesh.v1.MeshService.AddAccount:input_type -> agentmesh.v1.AddAccountRequest
+	211, // 429: agentmesh.v1.MeshService.UpdateAccount:input_type -> agentmesh.v1.UpdateAccountRequest
+	213, // 430: agentmesh.v1.MeshService.RemoveAccount:input_type -> agentmesh.v1.RemoveAccountRequest
+	215, // 431: agentmesh.v1.MeshService.LoginAccount:input_type -> agentmesh.v1.LoginAccountRequest
+	217, // 432: agentmesh.v1.MeshService.SetAccountKey:input_type -> agentmesh.v1.SetAccountKeyRequest
+	191, // 433: agentmesh.v1.MeshService.Disk:input_type -> agentmesh.v1.DiskRequest
+	196, // 434: agentmesh.v1.MeshService.RunHousekeeping:input_type -> agentmesh.v1.RunHousekeepingRequest
+	222, // 435: agentmesh.v1.MeshService.SetReserve:input_type -> agentmesh.v1.SetReserveRequest
+	225, // 436: agentmesh.v1.MeshService.ClearModelHold:input_type -> agentmesh.v1.ClearModelHoldRequest
+	227, // 437: agentmesh.v1.MeshService.SetModelHold:input_type -> agentmesh.v1.SetModelHoldRequest
+	229, // 438: agentmesh.v1.MeshService.HoldWebapp:input_type -> agentmesh.v1.HoldWebappRequest
+	231, // 439: agentmesh.v1.MeshService.ListWebapps:input_type -> agentmesh.v1.ListWebappsRequest
+	238, // 440: agentmesh.v1.MeshService.SetMode:input_type -> agentmesh.v1.SetModeRequest
+	351, // 441: agentmesh.v1.MeshService.Ask:input_type -> agentmesh.v1.AskRequest
+	352, // 442: agentmesh.v1.MeshService.RecordVerdict:input_type -> agentmesh.v1.RecordVerdictRequest
+	353, // 443: agentmesh.v1.MeshService.ListAsks:input_type -> agentmesh.v1.ListAsksRequest
+	354, // 444: agentmesh.v1.MeshService.ListPeers:input_type -> agentmesh.v1.ListPeersRequest
+	355, // 445: agentmesh.v1.MeshService.ListPlugins:input_type -> agentmesh.v1.ListPluginsRequest
+	356, // 446: agentmesh.v1.MeshService.InstallPlugin:input_type -> agentmesh.v1.InstallPluginRequest
+	357, // 447: agentmesh.v1.MeshService.RemovePlugin:input_type -> agentmesh.v1.RemovePluginRequest
+	358, // 448: agentmesh.v1.MeshService.AddPeer:input_type -> agentmesh.v1.AddPeerRequest
+	359, // 449: agentmesh.v1.MeshService.EditPeer:input_type -> agentmesh.v1.EditPeerRequest
+	360, // 450: agentmesh.v1.MeshService.RemovePeer:input_type -> agentmesh.v1.RemovePeerRequest
+	361, // 451: agentmesh.v1.MeshService.ImportPeers:input_type -> agentmesh.v1.ImportPeersRequest
+	362, // 452: agentmesh.v1.MeshService.CreateSchedule:input_type -> agentmesh.v1.CreateScheduleRequest
+	363, // 453: agentmesh.v1.MeshService.UpdateSchedule:input_type -> agentmesh.v1.UpdateScheduleRequest
+	364, // 454: agentmesh.v1.MeshService.ListSchedules:input_type -> agentmesh.v1.ListSchedulesRequest
+	365, // 455: agentmesh.v1.MeshService.GetSchedule:input_type -> agentmesh.v1.GetScheduleRequest
+	366, // 456: agentmesh.v1.MeshService.RecordDeploy:input_type -> agentmesh.v1.RecordDeployRequest
+	367, // 457: agentmesh.v1.MeshService.EnableSchedule:input_type -> agentmesh.v1.EnableScheduleRequest
+	368, // 458: agentmesh.v1.MeshService.DisableSchedule:input_type -> agentmesh.v1.DisableScheduleRequest
+	369, // 459: agentmesh.v1.MeshService.DeleteSchedule:input_type -> agentmesh.v1.DeleteScheduleRequest
+	370, // 460: agentmesh.v1.MeshService.ListScheduleRuns:input_type -> agentmesh.v1.ListScheduleRunsRequest
+	276, // 461: agentmesh.v1.MeshService.AddHost:input_type -> agentmesh.v1.AddHostRequest
+	278, // 462: agentmesh.v1.MeshService.ListHosts:input_type -> agentmesh.v1.ListHostsRequest
+	280, // 463: agentmesh.v1.MeshService.RemoveHost:input_type -> agentmesh.v1.RemoveHostRequest
+	282, // 464: agentmesh.v1.MeshService.PingHost:input_type -> agentmesh.v1.PingHostRequest
+	371, // 465: agentmesh.v1.MeshService.ListKnowledge:input_type -> agentmesh.v1.ListKnowledgeRequest
+	372, // 466: agentmesh.v1.MeshService.KnowledgeStatus:input_type -> agentmesh.v1.KnowledgeStatusRequest
+	373, // 467: agentmesh.v1.MeshService.SetKnowledgeHost:input_type -> agentmesh.v1.SetKnowledgeHostRequest
+	374, // 468: agentmesh.v1.MeshService.SetKnowledgeHostOwner:input_type -> agentmesh.v1.SetKnowledgeHostOwnerRequest
+	375, // 469: agentmesh.v1.MeshService.DeleteKnowledgeHost:input_type -> agentmesh.v1.DeleteKnowledgeHostRequest
+	376, // 470: agentmesh.v1.MeshService.SetKnowledgeNote:input_type -> agentmesh.v1.SetKnowledgeNoteRequest
+	377, // 471: agentmesh.v1.MeshService.DeleteKnowledgeNote:input_type -> agentmesh.v1.DeleteKnowledgeNoteRequest
+	378, // 472: agentmesh.v1.MeshService.KnowledgeLog:input_type -> agentmesh.v1.KnowledgeLogRequest
+	379, // 473: agentmesh.v1.MeshService.RevertKnowledge:input_type -> agentmesh.v1.RevertKnowledgeRequest
+	380, // 474: agentmesh.v1.MeshService.GetGuidance:input_type -> agentmesh.v1.GetGuidanceRequest
+	381, // 475: agentmesh.v1.MeshService.SetGuidance:input_type -> agentmesh.v1.SetGuidanceRequest
+	382, // 476: agentmesh.v1.MeshService.GuidanceLog:input_type -> agentmesh.v1.GuidanceLogRequest
+	383, // 477: agentmesh.v1.MeshService.RevertGuidance:input_type -> agentmesh.v1.RevertGuidanceRequest
+	384, // 478: agentmesh.v1.MeshService.ScanKnowledgeFile:input_type -> agentmesh.v1.ScanKnowledgeFileRequest
+	385, // 479: agentmesh.v1.MeshService.SearchBugs:input_type -> agentmesh.v1.SearchBugsRequest
+	386, // 480: agentmesh.v1.MeshService.ReportBug:input_type -> agentmesh.v1.ReportBugRequest
+	387, // 481: agentmesh.v1.MeshService.SearchFeatures:input_type -> agentmesh.v1.SearchFeaturesRequest
+	388, // 482: agentmesh.v1.MeshService.RequestFeature:input_type -> agentmesh.v1.RequestFeatureRequest
+	389, // 483: agentmesh.v1.MeshService.SetHostOwned:input_type -> agentmesh.v1.SetHostOwnedRequest
+	390, // 484: agentmesh.v1.MeshService.ListSecrets:input_type -> agentmesh.v1.ListSecretsRequest
+	391, // 485: agentmesh.v1.MeshService.SetSecret:input_type -> agentmesh.v1.SetSecretRequest
+	392, // 486: agentmesh.v1.MeshService.DeleteSecret:input_type -> agentmesh.v1.DeleteSecretRequest
+	393, // 487: agentmesh.v1.MeshService.SetSecretPolicy:input_type -> agentmesh.v1.SetSecretPolicyRequest
+	394, // 488: agentmesh.v1.MeshService.SSHPublicKey:input_type -> agentmesh.v1.SSHPublicKeyRequest
+	395, // 489: agentmesh.v1.MeshService.SSHSign:input_type -> agentmesh.v1.SSHSignRequest
+	396, // 490: agentmesh.v1.MeshService.RunWithSecret:input_type -> agentmesh.v1.RunWithSecretRequest
+	397, // 491: agentmesh.v1.MeshService.ReleaseSecret:input_type -> agentmesh.v1.ReleaseSecretRequest
+	398, // 492: agentmesh.v1.MeshService.RequestSecretUse:input_type -> agentmesh.v1.RequestSecretUseRequest
+	399, // 493: agentmesh.v1.MeshService.DecideSecretUse:input_type -> agentmesh.v1.DecideSecretUseRequest
+	400, // 494: agentmesh.v1.MeshService.RevokeSecretGrant:input_type -> agentmesh.v1.RevokeSecretGrantRequest
+	401, // 495: agentmesh.v1.MeshService.ListConnectors:input_type -> agentmesh.v1.ListConnectorsRequest
+	402, // 496: agentmesh.v1.MeshService.ConnectConnector:input_type -> agentmesh.v1.ConnectConnectorRequest
+	403, // 497: agentmesh.v1.MeshService.FinishConnector:input_type -> agentmesh.v1.FinishConnectorRequest
+	404, // 498: agentmesh.v1.MeshService.DisconnectConnector:input_type -> agentmesh.v1.DisconnectConnectorRequest
+	405, // 499: agentmesh.v1.MeshService.RenameConnectorAccount:input_type -> agentmesh.v1.RenameConnectorAccountRequest
+	406, // 500: agentmesh.v1.MeshService.SetConnectorAccess:input_type -> agentmesh.v1.SetConnectorAccessRequest
+	407, // 501: agentmesh.v1.MeshService.ListConnectorTools:input_type -> agentmesh.v1.ListConnectorToolsRequest
+	408, // 502: agentmesh.v1.MeshService.CallConnector:input_type -> agentmesh.v1.CallConnectorRequest
+	409, // 503: agentmesh.v1.MeshService.ListConnectorRequests:input_type -> agentmesh.v1.ListConnectorRequestsRequest
+	410, // 504: agentmesh.v1.MeshService.DecideConnectorRequest:input_type -> agentmesh.v1.DecideConnectorRequestRequest
+	411, // 505: agentmesh.v1.MeshService.AddBreakGlass:input_type -> agentmesh.v1.AddBreakGlassRequest
+	412, // 506: agentmesh.v1.MeshService.ListBreakGlass:input_type -> agentmesh.v1.ListBreakGlassRequest
+	413, // 507: agentmesh.v1.MeshService.CheckBreakGlass:input_type -> agentmesh.v1.CheckBreakGlassRequest
+	414, // 508: agentmesh.v1.MeshService.RemoveBreakGlass:input_type -> agentmesh.v1.RemoveBreakGlassRequest
+	415, // 509: agentmesh.v1.MeshService.SetBreakGlassKey:input_type -> agentmesh.v1.SetBreakGlassKeyRequest
+	416, // 510: agentmesh.v1.MeshService.SSHSudo:input_type -> agentmesh.v1.SSHSudoRequest
+	284, // 511: agentmesh.v1.MeshService.CreateGuestRun:input_type -> agentmesh.v1.CreateGuestRunRequest
+	286, // 512: agentmesh.v1.MeshService.CloseGuestRun:input_type -> agentmesh.v1.CloseGuestRunRequest
+	417, // 513: agentmesh.v1.MeshService.MintLease:input_type -> agentmesh.v1.MintLeaseRequest
+	418, // 514: agentmesh.v1.MeshService.RenewLease:input_type -> agentmesh.v1.RenewLeaseRequest
+	419, // 515: agentmesh.v1.MeshService.RevokeLease:input_type -> agentmesh.v1.RevokeLeaseRequest
+	420, // 516: agentmesh.v1.MeshService.ListLeases:input_type -> agentmesh.v1.ListLeasesRequest
+	421, // 517: agentmesh.v1.MeshService.LeaseLog:input_type -> agentmesh.v1.LeaseLogRequest
+	422, // 518: agentmesh.v1.MeshService.HoldLease:input_type -> agentmesh.v1.HoldLeaseRequest
+	423, // 519: agentmesh.v1.MeshService.LeaseHeld:input_type -> agentmesh.v1.LeaseHeldRequest
+	424, // 520: agentmesh.v1.MeshService.DropLease:input_type -> agentmesh.v1.DropLeaseRequest
+	425, // 521: agentmesh.v1.MeshService.GetCost:input_type -> agentmesh.v1.GetCostRequest
+	426, // 522: agentmesh.v1.MeshService.GetRatings:input_type -> agentmesh.v1.GetRatingsRequest
+	427, // 523: agentmesh.v1.MeshService.ShareRatings:input_type -> agentmesh.v1.ShareRatingsRequest
+	428, // 524: agentmesh.v1.MeshService.CheckModels:input_type -> agentmesh.v1.CheckModelsRequest
+	429, // 525: agentmesh.v1.MeshService.ResolveModel:input_type -> agentmesh.v1.ResolveModelRequest
+	430, // 526: agentmesh.v1.MeshService.RouteModel:input_type -> agentmesh.v1.RouteModelRequest
+	293, // 527: agentmesh.v1.MeshService.Complete:input_type -> agentmesh.v1.CompleteRequest
+	295, // 528: agentmesh.v1.MeshService.HoldLocalEngine:input_type -> agentmesh.v1.HoldLocalEngineRequest
+	297, // 529: agentmesh.v1.MeshService.ReleaseLocalEngine:input_type -> agentmesh.v1.ReleaseLocalEngineRequest
+	288, // 530: agentmesh.v1.MeshService.ListModelChoices:input_type -> agentmesh.v1.ListModelChoicesRequest
+	431, // 531: agentmesh.v1.MeshService.CheckConflicts:input_type -> agentmesh.v1.CheckConflictsRequest
+	432, // 532: agentmesh.v1.MeshService.ListTools:input_type -> agentmesh.v1.ListToolsRequest
+	433, // 533: agentmesh.v1.MeshService.AddTools:input_type -> agentmesh.v1.AddToolsRequest
+	240, // 534: agentmesh.v1.MeshService.RequestPermission:input_type -> agentmesh.v1.RequestPermissionRequest
+	242, // 535: agentmesh.v1.MeshService.DecidePermission:input_type -> agentmesh.v1.DecidePermissionRequest
+	246, // 536: agentmesh.v1.MeshService.ListPermissions:input_type -> agentmesh.v1.ListPermissionsRequest
+	434, // 537: agentmesh.v1.MeshService.ListMCPServers:input_type -> agentmesh.v1.ListMCPServersRequest
+	435, // 538: agentmesh.v1.MeshService.CreateWorktree:input_type -> agentmesh.v1.CreateWorktreeRequest
+	436, // 539: agentmesh.v1.MeshService.StreamLog:input_type -> agentmesh.v1.StreamLogRequest
+	54,  // 540: agentmesh.v1.MeshService.GetAgentChanges:input_type -> agentmesh.v1.GetAgentChangesRequest
+	57,  // 541: agentmesh.v1.MeshService.GetAgentFileDiff:input_type -> agentmesh.v1.GetAgentFileDiffRequest
+	60,  // 542: agentmesh.v1.MeshService.GetAgentProgress:input_type -> agentmesh.v1.GetAgentProgressRequest
+	62,  // 543: agentmesh.v1.MeshService.ListAgentWaits:input_type -> agentmesh.v1.ListAgentWaitsRequest
+	67,  // 544: agentmesh.v1.MeshService.ArchiveAgent:input_type -> agentmesh.v1.ArchiveAgentRequest
+	69,  // 545: agentmesh.v1.MeshService.OpenInEditor:input_type -> agentmesh.v1.OpenInEditorRequest
+	71,  // 546: agentmesh.v1.MeshService.SetTailnet:input_type -> agentmesh.v1.SetTailnetRequest
+	437, // 547: agentmesh.v1.MeshService.RingAgent:input_type -> agentmesh.v1.RingAgentRequest
+	438, // 548: agentmesh.v1.MeshService.OpenAgent:input_type -> agentmesh.v1.OpenAgentRequest
+	15,  // 549: agentmesh.v1.MeshService.UpdateDaemon:input_type -> agentmesh.v1.UpdateDaemonRequest
+	11,  // 550: agentmesh.v1.MeshService.Hello:output_type -> agentmesh.v1.HelloResponse
+	39,  // 551: agentmesh.v1.MeshService.StartRun:output_type -> agentmesh.v1.StartRunResponse
+	43,  // 552: agentmesh.v1.MeshService.ListRuns:output_type -> agentmesh.v1.ListRunsResponse
+	48,  // 553: agentmesh.v1.MeshService.SpawnAgent:output_type -> agentmesh.v1.SpawnAgentResponse
+	50,  // 554: agentmesh.v1.MeshService.ListAgents:output_type -> agentmesh.v1.ListAgentsResponse
+	52,  // 555: agentmesh.v1.MeshService.GetAgent:output_type -> agentmesh.v1.GetAgentResponse
+	75,  // 556: agentmesh.v1.MeshService.StopAgent:output_type -> agentmesh.v1.StopAgentResponse
+	157, // 557: agentmesh.v1.MeshService.ApproveAgent:output_type -> agentmesh.v1.ApproveAgentResponse
+	159, // 558: agentmesh.v1.MeshService.SwitchAgent:output_type -> agentmesh.v1.SwitchAgentResponse
+	161, // 559: agentmesh.v1.MeshService.ResumeAgent:output_type -> agentmesh.v1.ResumeAgentResponse
+	181, // 560: agentmesh.v1.MeshService.RetireAgent:output_type -> agentmesh.v1.RetireAgentResponse
+	19,  // 561: agentmesh.v1.MeshService.RenameRun:output_type -> agentmesh.v1.RenameRunResponse
+	23,  // 562: agentmesh.v1.MeshService.SetAgentAbout:output_type -> agentmesh.v1.SetAgentAboutResponse
+	21,  // 563: agentmesh.v1.MeshService.NoteWorker:output_type -> agentmesh.v1.NoteWorkerResponse
+	27,  // 564: agentmesh.v1.MeshService.SetRunHeadline:output_type -> agentmesh.v1.SetRunHeadlineResponse
+	45,  // 565: agentmesh.v1.MeshService.MarkRead:output_type -> agentmesh.v1.MarkReadResponse
+	29,  // 566: agentmesh.v1.MeshService.RecordDecision:output_type -> agentmesh.v1.RecordDecisionResponse
+	31,  // 567: agentmesh.v1.MeshService.GetRunOverview:output_type -> agentmesh.v1.GetRunOverviewResponse
+	37,  // 568: agentmesh.v1.MeshService.OpenView:output_type -> agentmesh.v1.OpenViewResponse
+	183, // 569: agentmesh.v1.MeshService.HandOverRun:output_type -> agentmesh.v1.HandOverRunResponse
+	185, // 570: agentmesh.v1.MeshService.StopRun:output_type -> agentmesh.v1.StopRunResponse
+	187, // 571: agentmesh.v1.MeshService.DeleteRun:output_type -> agentmesh.v1.DeleteRunResponse
+	189, // 572: agentmesh.v1.MeshService.DeleteAgent:output_type -> agentmesh.v1.DeleteAgentResponse
+	80,  // 573: agentmesh.v1.MeshService.SendMessage:output_type -> agentmesh.v1.SendMessageResponse
+	78,  // 574: agentmesh.v1.MeshService.SendCrossRun:output_type -> agentmesh.v1.SendCrossRunResponse
+	83,  // 575: agentmesh.v1.MeshService.ListHeldTasks:output_type -> agentmesh.v1.ListHeldTasksResponse
+	85,  // 576: agentmesh.v1.MeshService.CancelHeldTask:output_type -> agentmesh.v1.CancelHeldTaskResponse
+	87,  // 577: agentmesh.v1.MeshService.SendHeldTask:output_type -> agentmesh.v1.SendHeldTaskResponse
+	90,  // 578: agentmesh.v1.MeshService.AddBacklogItem:output_type -> agentmesh.v1.AddBacklogItemResponse
+	92,  // 579: agentmesh.v1.MeshService.ListBacklog:output_type -> agentmesh.v1.ListBacklogResponse
+	94,  // 580: agentmesh.v1.MeshService.RemoveBacklogItem:output_type -> agentmesh.v1.RemoveBacklogItemResponse
+	96,  // 581: agentmesh.v1.MeshService.RequestBacklogStart:output_type -> agentmesh.v1.RequestBacklogStartResponse
+	98,  // 582: agentmesh.v1.MeshService.ReadInbox:output_type -> agentmesh.v1.ReadInboxResponse
+	100, // 583: agentmesh.v1.MeshService.AdoptSession:output_type -> agentmesh.v1.AdoptSessionResponse
+	102, // 584: agentmesh.v1.MeshService.CheckAgent:output_type -> agentmesh.v1.CheckAgentResponse
+	104, // 585: agentmesh.v1.MeshService.ListMessages:output_type -> agentmesh.v1.ListMessagesResponse
+	106, // 586: agentmesh.v1.MeshService.ListWaiting:output_type -> agentmesh.v1.ListWaitingResponse
+	109, // 587: agentmesh.v1.MeshService.SubscribeEvents:output_type -> agentmesh.v1.SubscribeEventsResponse
+	131, // 588: agentmesh.v1.MeshService.ListSettings:output_type -> agentmesh.v1.ListSettingsResponse
+	133, // 589: agentmesh.v1.MeshService.SetSetting:output_type -> agentmesh.v1.SetSettingResponse
+	155, // 590: agentmesh.v1.MeshService.ImportSettings:output_type -> agentmesh.v1.ImportSettingsResponse
+	141, // 591: agentmesh.v1.MeshService.GetDefaultsFeed:output_type -> agentmesh.v1.GetDefaultsFeedResponse
+	143, // 592: agentmesh.v1.MeshService.CheckDefaultsFeed:output_type -> agentmesh.v1.CheckDefaultsFeedResponse
+	145, // 593: agentmesh.v1.MeshService.ProposeDefaults:output_type -> agentmesh.v1.ProposeDefaultsResponse
+	135, // 594: agentmesh.v1.MeshService.ResetSetting:output_type -> agentmesh.v1.ResetSettingResponse
+	137, // 595: agentmesh.v1.MeshService.SetHomeSetting:output_type -> agentmesh.v1.SetHomeSettingResponse
+	139, // 596: agentmesh.v1.MeshService.ListHomeSettings:output_type -> agentmesh.v1.ListHomeSettingsResponse
+	148, // 597: agentmesh.v1.MeshService.ListProfiles:output_type -> agentmesh.v1.ListProfilesResponse
+	150, // 598: agentmesh.v1.MeshService.SetProfile:output_type -> agentmesh.v1.SetProfileResponse
+	152, // 599: agentmesh.v1.MeshService.DeleteProfile:output_type -> agentmesh.v1.DeleteProfileResponse
+	118, // 600: agentmesh.v1.MeshService.ResetRoot:output_type -> agentmesh.v1.ResetRootResponse
+	439, // 601: agentmesh.v1.MeshService.ListPullRequests:output_type -> agentmesh.v1.ListPullRequestsResponse
+	253, // 602: agentmesh.v1.MeshService.HoldPullRequest:output_type -> agentmesh.v1.HoldPullRequestResponse
+	255, // 603: agentmesh.v1.MeshService.SetPullRequestClass:output_type -> agentmesh.v1.SetPullRequestClassResponse
+	257, // 604: agentmesh.v1.MeshService.ListPullRequestClasses:output_type -> agentmesh.v1.ListPullRequestClassesResponse
+	261, // 605: agentmesh.v1.MeshService.ListProjects:output_type -> agentmesh.v1.ListProjectsResponse
+	263, // 606: agentmesh.v1.MeshService.ListPlaces:output_type -> agentmesh.v1.ListPlacesResponse
+	266, // 607: agentmesh.v1.MeshService.CheckPlace:output_type -> agentmesh.v1.CheckPlaceResponse
+	270, // 608: agentmesh.v1.MeshService.StartProject:output_type -> agentmesh.v1.StartProjectResponse
+	273, // 609: agentmesh.v1.MeshService.ListProjectStarts:output_type -> agentmesh.v1.ListProjectStartsResponse
+	275, // 610: agentmesh.v1.MeshService.EndProjectStart:output_type -> agentmesh.v1.EndProjectStartResponse
+	120, // 611: agentmesh.v1.MeshService.GetBrief:output_type -> agentmesh.v1.GetBriefResponse
+	116, // 612: agentmesh.v1.MeshService.ReportHook:output_type -> agentmesh.v1.ReportHookResponse
+	129, // 613: agentmesh.v1.MeshService.OpenTerminal:output_type -> agentmesh.v1.OpenTerminalResponse
+	123, // 614: agentmesh.v1.MeshService.OpenShell:output_type -> agentmesh.v1.OpenShellResponse
+	125, // 615: agentmesh.v1.MeshService.ListShells:output_type -> agentmesh.v1.ListShellsResponse
+	127, // 616: agentmesh.v1.MeshService.CloseShell:output_type -> agentmesh.v1.CloseShellResponse
+	440, // 617: agentmesh.v1.MeshService.ReadTranscript:output_type -> agentmesh.v1.ReadTranscriptResponse
+	441, // 618: agentmesh.v1.MeshService.ListAgentCommands:output_type -> agentmesh.v1.ListAgentCommandsResponse
+	442, // 619: agentmesh.v1.MeshService.GetPromptSuggestion:output_type -> agentmesh.v1.GetPromptSuggestionResponse
+	443, // 620: agentmesh.v1.MeshService.PromptAgent:output_type -> agentmesh.v1.PromptAgentResponse
+	444, // 621: agentmesh.v1.MeshService.ListPrompts:output_type -> agentmesh.v1.ListPromptsResponse
+	445, // 622: agentmesh.v1.MeshService.WithdrawPrompt:output_type -> agentmesh.v1.WithdrawPromptResponse
+	446, // 623: agentmesh.v1.MeshService.SendPromptAnyway:output_type -> agentmesh.v1.SendPromptAnywayResponse
+	447, // 624: agentmesh.v1.MeshService.InterruptAgent:output_type -> agentmesh.v1.InterruptAgentResponse
+	448, // 625: agentmesh.v1.MeshService.RewindAgent:output_type -> agentmesh.v1.RewindAgentResponse
+	449, // 626: agentmesh.v1.MeshService.AddAttachment:output_type -> agentmesh.v1.AddAttachmentResponse
+	450, // 627: agentmesh.v1.MeshService.GetAttachment:output_type -> agentmesh.v1.GetAttachmentResponse
+	451, // 628: agentmesh.v1.MeshService.TranscribeAudio:output_type -> agentmesh.v1.TranscribeAudioResponse
+	452, // 629: agentmesh.v1.MeshService.StartRecording:output_type -> agentmesh.v1.StartRecordingResponse
+	453, // 630: agentmesh.v1.MeshService.AddRecordingSegment:output_type -> agentmesh.v1.AddRecordingSegmentResponse
+	454, // 631: agentmesh.v1.MeshService.FinishRecording:output_type -> agentmesh.v1.FinishRecordingResponse
+	455, // 632: agentmesh.v1.MeshService.DiscardRecording:output_type -> agentmesh.v1.DiscardRecordingResponse
+	456, // 633: agentmesh.v1.MeshService.ListRecordings:output_type -> agentmesh.v1.ListRecordingsResponse
+	457, // 634: agentmesh.v1.MeshService.ReopenRecording:output_type -> agentmesh.v1.ReopenRecordingResponse
+	458, // 635: agentmesh.v1.MeshService.AddRecordingFile:output_type -> agentmesh.v1.AddRecordingFileResponse
+	459, // 636: agentmesh.v1.MeshService.NameRecordingSpeakers:output_type -> agentmesh.v1.NameRecordingSpeakersResponse
+	25,  // 637: agentmesh.v1.MeshService.SetLanguage:output_type -> agentmesh.v1.SetLanguageResponse
+	163, // 638: agentmesh.v1.MeshService.CreatePairing:output_type -> agentmesh.v1.CreatePairingResponse
+	165, // 639: agentmesh.v1.MeshService.PairBrowser:output_type -> agentmesh.v1.PairBrowserResponse
+	167, // 640: agentmesh.v1.MeshService.ListDevices:output_type -> agentmesh.v1.ListDevicesResponse
+	169, // 641: agentmesh.v1.MeshService.RevokeDevice:output_type -> agentmesh.v1.RevokeDeviceResponse
+	171, // 642: agentmesh.v1.MeshService.RevokeSelf:output_type -> agentmesh.v1.RevokeSelfResponse
+	173, // 643: agentmesh.v1.MeshService.RegisterPush:output_type -> agentmesh.v1.RegisterPushResponse
+	175, // 644: agentmesh.v1.MeshService.UnregisterPush:output_type -> agentmesh.v1.UnregisterPushResponse
+	177, // 645: agentmesh.v1.MeshService.TestPush:output_type -> agentmesh.v1.TestPushResponse
+	41,  // 646: agentmesh.v1.MeshService.StartSetup:output_type -> agentmesh.v1.StartSetupResponse
+	179, // 647: agentmesh.v1.MeshService.TailnetStatus:output_type -> agentmesh.v1.TailnetStatusResponse
+	203, // 648: agentmesh.v1.MeshService.GetUsage:output_type -> agentmesh.v1.GetUsageResponse
+	208, // 649: agentmesh.v1.MeshService.ListAccounts:output_type -> agentmesh.v1.ListAccountsResponse
+	210, // 650: agentmesh.v1.MeshService.AddAccount:output_type -> agentmesh.v1.AddAccountResponse
+	212, // 651: agentmesh.v1.MeshService.UpdateAccount:output_type -> agentmesh.v1.UpdateAccountResponse
+	214, // 652: agentmesh.v1.MeshService.RemoveAccount:output_type -> agentmesh.v1.RemoveAccountResponse
+	216, // 653: agentmesh.v1.MeshService.LoginAccount:output_type -> agentmesh.v1.LoginAccountResponse
+	218, // 654: agentmesh.v1.MeshService.SetAccountKey:output_type -> agentmesh.v1.SetAccountKeyResponse
+	195, // 655: agentmesh.v1.MeshService.Disk:output_type -> agentmesh.v1.DiskResponse
+	197, // 656: agentmesh.v1.MeshService.RunHousekeeping:output_type -> agentmesh.v1.RunHousekeepingResponse
+	223, // 657: agentmesh.v1.MeshService.SetReserve:output_type -> agentmesh.v1.SetReserveResponse
+	226, // 658: agentmesh.v1.MeshService.ClearModelHold:output_type -> agentmesh.v1.ClearModelHoldResponse
+	228, // 659: agentmesh.v1.MeshService.SetModelHold:output_type -> agentmesh.v1.SetModelHoldResponse
+	230, // 660: agentmesh.v1.MeshService.HoldWebapp:output_type -> agentmesh.v1.HoldWebappResponse
+	232, // 661: agentmesh.v1.MeshService.ListWebapps:output_type -> agentmesh.v1.ListWebappsResponse
+	239, // 662: agentmesh.v1.MeshService.SetMode:output_type -> agentmesh.v1.SetModeResponse
+	460, // 663: agentmesh.v1.MeshService.Ask:output_type -> agentmesh.v1.AskResponse
+	461, // 664: agentmesh.v1.MeshService.RecordVerdict:output_type -> agentmesh.v1.RecordVerdictResponse
+	462, // 665: agentmesh.v1.MeshService.ListAsks:output_type -> agentmesh.v1.ListAsksResponse
+	463, // 666: agentmesh.v1.MeshService.ListPeers:output_type -> agentmesh.v1.ListPeersResponse
+	464, // 667: agentmesh.v1.MeshService.ListPlugins:output_type -> agentmesh.v1.ListPluginsResponse
+	465, // 668: agentmesh.v1.MeshService.InstallPlugin:output_type -> agentmesh.v1.InstallPluginResponse
+	466, // 669: agentmesh.v1.MeshService.RemovePlugin:output_type -> agentmesh.v1.RemovePluginResponse
+	467, // 670: agentmesh.v1.MeshService.AddPeer:output_type -> agentmesh.v1.AddPeerResponse
+	468, // 671: agentmesh.v1.MeshService.EditPeer:output_type -> agentmesh.v1.EditPeerResponse
+	469, // 672: agentmesh.v1.MeshService.RemovePeer:output_type -> agentmesh.v1.RemovePeerResponse
+	470, // 673: agentmesh.v1.MeshService.ImportPeers:output_type -> agentmesh.v1.ImportPeersResponse
+	471, // 674: agentmesh.v1.MeshService.CreateSchedule:output_type -> agentmesh.v1.CreateScheduleResponse
+	472, // 675: agentmesh.v1.MeshService.UpdateSchedule:output_type -> agentmesh.v1.UpdateScheduleResponse
+	473, // 676: agentmesh.v1.MeshService.ListSchedules:output_type -> agentmesh.v1.ListSchedulesResponse
+	474, // 677: agentmesh.v1.MeshService.GetSchedule:output_type -> agentmesh.v1.GetScheduleResponse
+	475, // 678: agentmesh.v1.MeshService.RecordDeploy:output_type -> agentmesh.v1.RecordDeployResponse
+	476, // 679: agentmesh.v1.MeshService.EnableSchedule:output_type -> agentmesh.v1.EnableScheduleResponse
+	477, // 680: agentmesh.v1.MeshService.DisableSchedule:output_type -> agentmesh.v1.DisableScheduleResponse
+	478, // 681: agentmesh.v1.MeshService.DeleteSchedule:output_type -> agentmesh.v1.DeleteScheduleResponse
+	479, // 682: agentmesh.v1.MeshService.ListScheduleRuns:output_type -> agentmesh.v1.ListScheduleRunsResponse
+	277, // 683: agentmesh.v1.MeshService.AddHost:output_type -> agentmesh.v1.AddHostResponse
+	279, // 684: agentmesh.v1.MeshService.ListHosts:output_type -> agentmesh.v1.ListHostsResponse
+	281, // 685: agentmesh.v1.MeshService.RemoveHost:output_type -> agentmesh.v1.RemoveHostResponse
+	283, // 686: agentmesh.v1.MeshService.PingHost:output_type -> agentmesh.v1.PingHostResponse
+	480, // 687: agentmesh.v1.MeshService.ListKnowledge:output_type -> agentmesh.v1.ListKnowledgeResponse
+	481, // 688: agentmesh.v1.MeshService.KnowledgeStatus:output_type -> agentmesh.v1.KnowledgeStatusResponse
+	482, // 689: agentmesh.v1.MeshService.SetKnowledgeHost:output_type -> agentmesh.v1.SetKnowledgeHostResponse
+	483, // 690: agentmesh.v1.MeshService.SetKnowledgeHostOwner:output_type -> agentmesh.v1.SetKnowledgeHostOwnerResponse
+	484, // 691: agentmesh.v1.MeshService.DeleteKnowledgeHost:output_type -> agentmesh.v1.DeleteKnowledgeHostResponse
+	485, // 692: agentmesh.v1.MeshService.SetKnowledgeNote:output_type -> agentmesh.v1.SetKnowledgeNoteResponse
+	486, // 693: agentmesh.v1.MeshService.DeleteKnowledgeNote:output_type -> agentmesh.v1.DeleteKnowledgeNoteResponse
+	487, // 694: agentmesh.v1.MeshService.KnowledgeLog:output_type -> agentmesh.v1.KnowledgeLogResponse
+	488, // 695: agentmesh.v1.MeshService.RevertKnowledge:output_type -> agentmesh.v1.RevertKnowledgeResponse
+	489, // 696: agentmesh.v1.MeshService.GetGuidance:output_type -> agentmesh.v1.GetGuidanceResponse
+	490, // 697: agentmesh.v1.MeshService.SetGuidance:output_type -> agentmesh.v1.SetGuidanceResponse
+	491, // 698: agentmesh.v1.MeshService.GuidanceLog:output_type -> agentmesh.v1.GuidanceLogResponse
+	492, // 699: agentmesh.v1.MeshService.RevertGuidance:output_type -> agentmesh.v1.RevertGuidanceResponse
+	493, // 700: agentmesh.v1.MeshService.ScanKnowledgeFile:output_type -> agentmesh.v1.ScanKnowledgeFileResponse
+	494, // 701: agentmesh.v1.MeshService.SearchBugs:output_type -> agentmesh.v1.SearchBugsResponse
+	495, // 702: agentmesh.v1.MeshService.ReportBug:output_type -> agentmesh.v1.ReportBugResponse
+	496, // 703: agentmesh.v1.MeshService.SearchFeatures:output_type -> agentmesh.v1.SearchFeaturesResponse
+	497, // 704: agentmesh.v1.MeshService.RequestFeature:output_type -> agentmesh.v1.RequestFeatureResponse
+	498, // 705: agentmesh.v1.MeshService.SetHostOwned:output_type -> agentmesh.v1.SetHostOwnedResponse
+	499, // 706: agentmesh.v1.MeshService.ListSecrets:output_type -> agentmesh.v1.ListSecretsResponse
+	500, // 707: agentmesh.v1.MeshService.SetSecret:output_type -> agentmesh.v1.SetSecretResponse
+	501, // 708: agentmesh.v1.MeshService.DeleteSecret:output_type -> agentmesh.v1.DeleteSecretResponse
+	502, // 709: agentmesh.v1.MeshService.SetSecretPolicy:output_type -> agentmesh.v1.SetSecretPolicyResponse
+	503, // 710: agentmesh.v1.MeshService.SSHPublicKey:output_type -> agentmesh.v1.SSHPublicKeyResponse
+	504, // 711: agentmesh.v1.MeshService.SSHSign:output_type -> agentmesh.v1.SSHSignResponse
+	505, // 712: agentmesh.v1.MeshService.RunWithSecret:output_type -> agentmesh.v1.RunWithSecretResponse
+	506, // 713: agentmesh.v1.MeshService.ReleaseSecret:output_type -> agentmesh.v1.ReleaseSecretResponse
+	507, // 714: agentmesh.v1.MeshService.RequestSecretUse:output_type -> agentmesh.v1.RequestSecretUseResponse
+	508, // 715: agentmesh.v1.MeshService.DecideSecretUse:output_type -> agentmesh.v1.DecideSecretUseResponse
+	509, // 716: agentmesh.v1.MeshService.RevokeSecretGrant:output_type -> agentmesh.v1.RevokeSecretGrantResponse
+	510, // 717: agentmesh.v1.MeshService.ListConnectors:output_type -> agentmesh.v1.ListConnectorsResponse
+	511, // 718: agentmesh.v1.MeshService.ConnectConnector:output_type -> agentmesh.v1.ConnectConnectorResponse
+	512, // 719: agentmesh.v1.MeshService.FinishConnector:output_type -> agentmesh.v1.FinishConnectorResponse
+	513, // 720: agentmesh.v1.MeshService.DisconnectConnector:output_type -> agentmesh.v1.DisconnectConnectorResponse
+	514, // 721: agentmesh.v1.MeshService.RenameConnectorAccount:output_type -> agentmesh.v1.RenameConnectorAccountResponse
+	515, // 722: agentmesh.v1.MeshService.SetConnectorAccess:output_type -> agentmesh.v1.SetConnectorAccessResponse
+	516, // 723: agentmesh.v1.MeshService.ListConnectorTools:output_type -> agentmesh.v1.ListConnectorToolsResponse
+	517, // 724: agentmesh.v1.MeshService.CallConnector:output_type -> agentmesh.v1.CallConnectorResponse
+	518, // 725: agentmesh.v1.MeshService.ListConnectorRequests:output_type -> agentmesh.v1.ListConnectorRequestsResponse
+	519, // 726: agentmesh.v1.MeshService.DecideConnectorRequest:output_type -> agentmesh.v1.DecideConnectorRequestResponse
+	520, // 727: agentmesh.v1.MeshService.AddBreakGlass:output_type -> agentmesh.v1.AddBreakGlassResponse
+	521, // 728: agentmesh.v1.MeshService.ListBreakGlass:output_type -> agentmesh.v1.ListBreakGlassResponse
+	522, // 729: agentmesh.v1.MeshService.CheckBreakGlass:output_type -> agentmesh.v1.CheckBreakGlassResponse
+	523, // 730: agentmesh.v1.MeshService.RemoveBreakGlass:output_type -> agentmesh.v1.RemoveBreakGlassResponse
+	524, // 731: agentmesh.v1.MeshService.SetBreakGlassKey:output_type -> agentmesh.v1.SetBreakGlassKeyResponse
+	525, // 732: agentmesh.v1.MeshService.SSHSudo:output_type -> agentmesh.v1.SSHSudoResponse
+	285, // 733: agentmesh.v1.MeshService.CreateGuestRun:output_type -> agentmesh.v1.CreateGuestRunResponse
+	287, // 734: agentmesh.v1.MeshService.CloseGuestRun:output_type -> agentmesh.v1.CloseGuestRunResponse
+	526, // 735: agentmesh.v1.MeshService.MintLease:output_type -> agentmesh.v1.MintLeaseResponse
+	527, // 736: agentmesh.v1.MeshService.RenewLease:output_type -> agentmesh.v1.RenewLeaseResponse
+	528, // 737: agentmesh.v1.MeshService.RevokeLease:output_type -> agentmesh.v1.RevokeLeaseResponse
+	529, // 738: agentmesh.v1.MeshService.ListLeases:output_type -> agentmesh.v1.ListLeasesResponse
+	530, // 739: agentmesh.v1.MeshService.LeaseLog:output_type -> agentmesh.v1.LeaseLogResponse
+	531, // 740: agentmesh.v1.MeshService.HoldLease:output_type -> agentmesh.v1.HoldLeaseResponse
+	532, // 741: agentmesh.v1.MeshService.LeaseHeld:output_type -> agentmesh.v1.LeaseHeldResponse
+	533, // 742: agentmesh.v1.MeshService.DropLease:output_type -> agentmesh.v1.DropLeaseResponse
+	534, // 743: agentmesh.v1.MeshService.GetCost:output_type -> agentmesh.v1.GetCostResponse
+	535, // 744: agentmesh.v1.MeshService.GetRatings:output_type -> agentmesh.v1.GetRatingsResponse
+	536, // 745: agentmesh.v1.MeshService.ShareRatings:output_type -> agentmesh.v1.ShareRatingsResponse
+	537, // 746: agentmesh.v1.MeshService.CheckModels:output_type -> agentmesh.v1.CheckModelsResponse
+	538, // 747: agentmesh.v1.MeshService.ResolveModel:output_type -> agentmesh.v1.ResolveModelResponse
+	539, // 748: agentmesh.v1.MeshService.RouteModel:output_type -> agentmesh.v1.RouteModelResponse
+	294, // 749: agentmesh.v1.MeshService.Complete:output_type -> agentmesh.v1.CompleteResponse
+	296, // 750: agentmesh.v1.MeshService.HoldLocalEngine:output_type -> agentmesh.v1.HoldLocalEngineResponse
+	298, // 751: agentmesh.v1.MeshService.ReleaseLocalEngine:output_type -> agentmesh.v1.ReleaseLocalEngineResponse
+	292, // 752: agentmesh.v1.MeshService.ListModelChoices:output_type -> agentmesh.v1.ListModelChoicesResponse
+	540, // 753: agentmesh.v1.MeshService.CheckConflicts:output_type -> agentmesh.v1.CheckConflictsResponse
+	541, // 754: agentmesh.v1.MeshService.ListTools:output_type -> agentmesh.v1.ListToolsResponse
+	542, // 755: agentmesh.v1.MeshService.AddTools:output_type -> agentmesh.v1.AddToolsResponse
+	241, // 756: agentmesh.v1.MeshService.RequestPermission:output_type -> agentmesh.v1.RequestPermissionResponse
+	245, // 757: agentmesh.v1.MeshService.DecidePermission:output_type -> agentmesh.v1.DecidePermissionResponse
+	247, // 758: agentmesh.v1.MeshService.ListPermissions:output_type -> agentmesh.v1.ListPermissionsResponse
+	543, // 759: agentmesh.v1.MeshService.ListMCPServers:output_type -> agentmesh.v1.ListMCPServersResponse
+	544, // 760: agentmesh.v1.MeshService.CreateWorktree:output_type -> agentmesh.v1.CreateWorktreeResponse
+	545, // 761: agentmesh.v1.MeshService.StreamLog:output_type -> agentmesh.v1.StreamLogResponse
+	56,  // 762: agentmesh.v1.MeshService.GetAgentChanges:output_type -> agentmesh.v1.GetAgentChangesResponse
+	58,  // 763: agentmesh.v1.MeshService.GetAgentFileDiff:output_type -> agentmesh.v1.GetAgentFileDiffResponse
+	61,  // 764: agentmesh.v1.MeshService.GetAgentProgress:output_type -> agentmesh.v1.GetAgentProgressResponse
+	63,  // 765: agentmesh.v1.MeshService.ListAgentWaits:output_type -> agentmesh.v1.ListAgentWaitsResponse
+	68,  // 766: agentmesh.v1.MeshService.ArchiveAgent:output_type -> agentmesh.v1.ArchiveAgentResponse
+	70,  // 767: agentmesh.v1.MeshService.OpenInEditor:output_type -> agentmesh.v1.OpenInEditorResponse
+	72,  // 768: agentmesh.v1.MeshService.SetTailnet:output_type -> agentmesh.v1.SetTailnetResponse
+	546, // 769: agentmesh.v1.MeshService.RingAgent:output_type -> agentmesh.v1.RingAgentResponse
+	547, // 770: agentmesh.v1.MeshService.OpenAgent:output_type -> agentmesh.v1.OpenAgentResponse
+	16,  // 771: agentmesh.v1.MeshService.UpdateDaemon:output_type -> agentmesh.v1.UpdateDaemonResponse
+	550, // [550:772] is the sub-list for method output_type
+	328, // [328:550] is the sub-list for method input_type
+	328, // [328:328] is the sub-list for extension type_name
+	328, // [328:328] is the sub-list for extension extendee
+	0,   // [0:328] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_v1_mesh_proto_init() }
@@ -23480,8 +24729,8 @@ func file_agentmesh_v1_mesh_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentmesh_v1_mesh_proto_rawDesc), len(file_agentmesh_v1_mesh_proto_rawDesc)),
-			NumEnums:      6,
-			NumMessages:   278,
+			NumEnums:      9,
+			NumMessages:   292,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
