@@ -11831,7 +11831,8 @@ impl crate::rpc::Mesh {
     pub fn list_held_tasks(&self, request: ListHeldTasksRequest) -> crate::rpc::Call<ListHeldTasksResponse> {
         self.unary("ListHeldTasks", &request)
     }
-    /// Drop a held task: it is never sent.
+    /// Drop a held task (it is never sent) or a queued question (`id` its ask's, before it starts). A worker drops only
+    /// a question it asked itself.
     pub fn cancel_held_task(&self, mut request: CancelHeldTaskRequest) -> crate::rpc::Call<CancelHeldTaskResponse> {
         request.meta.get_or_insert_with(crate::rpc::meta);
         self.unary("CancelHeldTask", &request)
