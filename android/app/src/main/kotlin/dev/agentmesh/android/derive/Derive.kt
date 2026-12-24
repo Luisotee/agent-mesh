@@ -151,7 +151,9 @@ fun workersBusy(lead: Agent, agents: Collection<Agent>, waits: Map<String, Agent
     return agents.count { a ->
         // The agents of another run it leads have it as their parent.
         a.id != lead.id && (a.runId == lead.runId || a.parentId == lead.id) &&
-            (a.state == AgentState.AGENT_STATE_WORKING || a.state == AgentState.AGENT_STATE_STARTING || (a.state == AgentState.AGENT_STATE_IDLE && holdsOnItsOwn(waits[a.id])))
+            // A quiet one is still waited on.
+            (a.state == AgentState.AGENT_STATE_WORKING || a.state == AgentState.AGENT_STATE_UNKNOWN || a.state == AgentState.AGENT_STATE_STARTING ||
+                (a.state == AgentState.AGENT_STATE_IDLE && holdsOnItsOwn(waits[a.id])))
     }
 }
 

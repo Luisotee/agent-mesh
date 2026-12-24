@@ -88,7 +88,8 @@ export function workersBusy(lead: Pick<Agent, 'id' | 'runId' | 'role' | 'plain' 
   for (const a of Object.values(agents)) {
     // The agents of another run it leads have it as their parent.
     if (a.id === lead.id || (a.runId !== lead.runId && a.parentId !== lead.id)) continue
-    if (a.state === AgentState.WORKING || a.state === AgentState.STARTING || (a.state === AgentState.IDLE && holdsOnItsOwn(waits[a.id]))) n++
+    // A quiet one is still waited on.
+    if (a.state === AgentState.WORKING || a.state === AgentState.UNKNOWN || a.state === AgentState.STARTING || (a.state === AgentState.IDLE && holdsOnItsOwn(waits[a.id]))) n++
   }
   return n
 }

@@ -223,7 +223,7 @@ func (st *speedState) apply(ev *v1.Event, agent func(id string) *v1.Agent) {
 			if ag.since.IsZero() {
 				ag.since = at
 			}
-		} else {
+		} else if p.AgentStateChanged.To != v1.AgentState_AGENT_STATE_UNKNOWN { // gone quiet, the turn goes on
 			ag.close(at, false)
 		}
 	case *v1.Event_MessageSent:

@@ -347,11 +347,12 @@ fn stored_name(name: &str, data: &[u8]) -> String {
     format!("{}.{extension}", if stem.is_empty() { "image" } else { stem })
 }
 
-/// What a stored file is called: the host keeps the file's own name behind an id (`i<10>-name.ext`).
+/// What a stored file is called: the host keeps the file's own name behind an id (`i<10>-name.ext`), its spaces and
+/// parentheses as `+`, `=` and `,` so that the path is one word.
 pub fn attachment_name(path: &str) -> String {
     let stored = path.rsplit(['/', '\\']).next().unwrap_or(path);
     match stored.split_once('-') {
-        Some((id, name)) if id.len() == 11 && id.starts_with('i') && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()) => name.to_owned(),
+        Some((id, name)) if id.len() == 11 && id.starts_with('i') && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()) => name.replace('+', " ").replace('=', "(").replace(',', ")"),
         _ => stored.rsplit_once('.').map_or_else(|| "File".to_owned(), |(_, ext)| format!("{}.{ext}", if is_image(stored) { "Image" } else { "File" })),
     }
 }

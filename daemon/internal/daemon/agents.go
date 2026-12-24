@@ -292,14 +292,11 @@ func (d *Daemon) view(a *v1.Agent) *v1.Agent {
 	return a
 }
 
-// quietPass tells the clients when a turn goes quiet, and when it is heard again: `view` derives unknown from the time,
+// tellQuiet tells the clients when a turn goes quiet, and when it is heard again: `view` derives unknown from the time,
 // which no event marks, so a list would keep the last word it was told. Nothing is stored, and only a turn is told of: a
-// prompt that waits stays one. Only the spool loop calls it.
-func (d *Daemon) quietPass(ctx context.Context) {
-	agents, err := d.store.Read(ctx).ListAgents("")
-	if err != nil {
-		return
-	}
+// prompt that waits stays one. It reads nothing of its own, and does nothing while no agent works; only the accountability
+// pass calls it.
+func (d *Daemon) tellQuiet(ctx context.Context, agents []*v1.Agent) {
 	for _, a := range agents {
 		if a.State != v1.AgentState_AGENT_STATE_WORKING || a.RemoteId != "" {
 			delete(d.rt.toldQuiet, a.Id) // its own change was told
@@ -720,7 +717,6 @@ func (d *Daemon) runBackground(ctx context.Context) {
 			if now := d.now(); now.Sub(accounted) >= accountEvery {
 				accounted = now
 				d.accountability(ctx)
-				d.quietPass(ctx)
 				d.adoptedPass(ctx)
 				d.backlogAgePass(ctx)
 				if leading.CompareAndSwap(false, true) {
