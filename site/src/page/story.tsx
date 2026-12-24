@@ -1,23 +1,19 @@
-import { AnimatePresence, LazyMotion, domMax, useInView, useReducedMotion } from "motion/react"
-import * as m from "motion/react-m"
-import { type ReactNode, useEffect, useRef, useState } from "react"
-import { AgentRow, type Job, LeadRow, Limits, Mine, PlanCard, Ran, Said, Tasks, Tree } from "@/app/parts"
+import { Map, Reply } from "lucide-react"
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react"
+import { Card, type Shown } from "@/app/card"
+import { AgentRow, type Job, LeadRow, Mine, Note, Said, Tasks, Tree } from "@/app/parts"
+import { Link } from "@/components/link"
 import { Button } from "@/components/ui/button"
-import { WEB_APP } from "@/content"
+import { WEB_APP, doc } from "@/content"
+import { LEAD, PLAN, TASKS, ember, opus, sonnet } from "@/facts"
 import { cn } from "@/lib/utils"
-import { PLAN, TASKS, ember, opus, sonnet } from "@/facts"
 
-interface Stage {
+interface Stage extends Shown {
   id: string
   ground: string
   /** The first stage has none: the headline stands there. */
   title?: string
-  text?: string
-  /** The chat is near black in the app; the lists beside it take the project's colour. */
-  side?: boolean
-  /** How much larger than in the app, where the card has room for it. */
-  zoom?: string
-  part: ReactNode
+  text?: ReactNode
 }
 
 const { charge, retry, calendar, cancel } = TASKS
@@ -41,52 +37,54 @@ const STAGES: Stage[] = [
           email.
         </Mine>
         <Said at="09:13">
-          <p>This touches two repos: the site sends the booking and the API takes the payment.</p>
-          <p>I'll look at the server's log first, then split the work.</p>
+          <p>I'll split this into four tasks.</p>
+          <p>The double charge goes first: it's about money.</p>
         </Said>
       </>
     ),
-  },
-  {
-    id: "server",
-    ground: "#ffd84d",
-    title: "It looks on your server itself",
-    text: "Your servers, notes and keys are in one store, shared by the machines you own. An agent uses a key by its name and never sees it.",
-    zoom: "lg:[zoom:1.25]",
-    part: (
-      <>
-        <Ran summary="Ran 2 commands" commands={["mesh ssh --host courtside -- journalctl -u api --since -7d", "mesh secret run payments-read -- /usr/local/bin/charges --twice"]} />
-        <Said at="09:16">
-          <p>Found it. When the connection drops, the site sends the booking again and the API charges again.</p>
-          <p>It happened to 14 members this week.</p>
-        </Said>
-      </>
-    ),
-  },
-  {
-    id: "team",
-    ground: "#cfe2ff",
-    title: "One lead, every repo it takes",
-    text: "Put your repos in a super project, and one lead splits the work between them. Each agent works inside its own repo, by that repo's rules.",
-    side: true,
-    zoom: "lg:[zoom:1.5]",
-    part: <Team />,
   },
   {
     id: "pick",
     ground: "#b9ec93",
     title: "Hard work gets a strong model, easy work a cheaper one",
-    text: "Each task goes to a model rated good enough for it, on the plans you already pay for. You only choose economy, balanced or quality.",
+    text: (
+      <>
+        Each task goes to a model rated good enough for it, on your own machine or on the plans you already pay for. The ratings come from published tests, user reports and our own reviews.{" "}
+        <Link href={doc("model-routing.md")}>Why these models</Link>
+      </>
+    ),
     side: true,
     zoom: "lg:[zoom:1.5]",
-    part: <Team models />,
+    part: (
+      <>
+        <LeadRow name={LEAD} now="Waiting on 4 agents" />
+        <Tree>
+          {[charge, retry, calendar, cancel].map((t) => (
+            <AgentRow key={t.title} name={t.title} doing={t === charge ? "Planning" : "Building"} model={t.model} />
+          ))}
+        </Tree>
+      </>
+    ),
   },
   {
     id: "plan",
     ground: "#ffb199",
-    title: "The risky part shows you a plan first",
-    text: "Nothing is edited until the plan gets a yes, from the lead or from you: you choose per project. Small tasks go straight to work.",
-    part: <PlanCard why="A booking that is sent twice is paid twice, because the API can't tell a second try from a new booking." steps={PLAN} />,
+    title: "The risky part is planned first",
+    text: "The lead reads the plan and approves it before anything is edited, so nothing waits for you. You can ask to see plans first.",
+    part: (
+      <div className="grid grid-cols-1 gap-2">
+        <Note icon={Map} name={charge.title} verb="plan" />
+        <ol className="ml-[45px] grid list-decimal gap-1 pr-1 pb-1 pl-5 text-[14px] leading-[21px] text-app-muted">
+          {PLAN.map((s) => (
+            <li key={s}>{s}</li>
+          ))}
+        </ol>
+        <Said at="09:31">
+          <p>That's the cause and the right fix. Approved.</p>
+        </Said>
+        <Note icon={Reply} name={`To ${charge.title}`} verb="answer" />
+      </div>
+    ),
   },
   {
     id: "review",
@@ -97,39 +95,14 @@ const STAGES: Stage[] = [
     zoom: "lg:[zoom:1.45]",
     part: (
       <Tree>
-        <AgentRow name={charge.title} doing="Waiting" repo={charge.repo} model={opus}>
-          <AgentRow small name="First review" doing="Reviewed" repo={charge.repo} model={ember} />
-          <AgentRow small name="Second review" doing="Reviewing" repo={charge.repo} model={sonnet} />
+        <AgentRow name={charge.title} doing="Waiting" model={opus}>
+          <AgentRow small name="First review" doing="Reviewed" model={ember} />
+          <AgentRow small name="Second review" doing="Reviewing" model={sonnet} />
         </AgentRow>
-        <AgentRow name={cancel.title} doing="Waiting" repo={cancel.repo} model={cancel.model}>
-          <AgentRow small name="Security review" doing="Reviewing" repo={cancel.repo} model={sonnet} />
+        <AgentRow name={cancel.title} doing="Waiting" model={cancel.model}>
+          <AgentRow small name="Security review" doing="Reviewing" model={sonnet} />
         </AgentRow>
       </Tree>
-    ),
-  },
-  {
-    id: "limit",
-    ground: "#ffc2dd",
-    title: "One plan runs out and the work goes on",
-    text: "OpenCode Go hit its five-hour limit, so an agent on Claude took over the booking retry from its last commit. You decide how much of each plan stays free for you.",
-    side: true,
-    part: (
-      <>
-        <Limits
-          plans={[
-            { cli: "claude", name: "Claude", windows: [[42, "13:10"], [31, "29 Dec"], null] },
-            { cli: "antigravity", name: "agy", windows: [null, [64, "28 Dec"], null] },
-            { cli: "opencode", name: "OpenCode Go", windows: [[100, "13:40"], [58, "28 Dec"], [38, "10 Jan"]] },
-            { cli: "xai", name: "Grok Build", windows: [null, [22, "29 Dec"], null] },
-          ]}
-          held={{ model: ember, until: "13:40" }}
-        />
-        <div className="mt-4 rounded-xl bg-black/28 py-1 [&_.absolute.border-b]:hidden [&_li]:pl-1">
-          <Tree>
-            <AgentRow name={retry.title} doing="Building" repo={retry.repo} model={sonnet} />
-          </Tree>
-        </div>
-      </>
     ),
   },
   {
@@ -149,71 +122,73 @@ const STAGES: Stage[] = [
     zoom: "lg:[zoom:1.25]",
     part: (
       <Said at="11:48">
-        <p>All four are merged, the API first.</p>
+        <p>All four are merged.</p>
         <p>A booking that is sent twice is now paid once.</p>
         <p>The second reviewer saw that closing the tab lost the payment key. That is fixed too.</p>
         <p>
-          <strong>For you:</strong> 14 members were charged twice. The list is in #214, and the refunds are yours to make.
+          <strong>For you:</strong> the members already charged twice are listed in #214. The refunds are yours to make.
         </p>
       </Said>
     ),
   },
 ]
 
-/** The lead and its four agents, with each one's repo or its model. */
-function Team({ models }: { models?: boolean }) {
-  return (
-    <>
-      <LeadRow now="Waiting on 4 agents" />
-      <Tree>
-        {[charge, retry, calendar, cancel].map((t) => (
-          <AgentRow key={t.title} name={t.title} doing={t === charge ? "Planning" : "Building"} repo={t.repo} model={models ? t.model : undefined} />
-        ))}
-      </Tree>
-    </>
-  )
+/** The stage under the middle of the window, read from where the page is now: nothing of the way there is remembered. */
+function useStage(story: RefObject<HTMLDivElement | null>) {
+  const [at, setAt] = useState(0)
+  useEffect(() => {
+    const steps = story.current!.querySelectorAll("[data-step]")
+    const read = () => {
+      let i = 0
+      while (i + 1 < steps.length && steps[i + 1].getBoundingClientRect().top <= innerHeight / 2) i++
+      setAt(i)
+    }
+    read()
+    addEventListener("scroll", read, { passive: true })
+    addEventListener("resize", read)
+    return () => {
+      removeEventListener("scroll", read)
+      removeEventListener("resize", read)
+    }
+  }, [story])
+  return at
 }
 
-/** One part of the app on its own piece of the window. `moving` is the pinned one, which changes with the stage. */
-function Card({ stage, moving }: { stage: Stage; moving?: boolean }) {
-  const ground = cn("rounded-[1.75rem] transition-colors duration-350 ease-out", stage.side ? "bg-app-tint" : "bg-app-bg")
-  const part = cn("grid grid-cols-1 p-4 font-app text-app-fg sm:p-6", stage.zoom ?? "lg:[zoom:1.2]")
-  if (!moving) {
-    return (
-      <div className={ground}>
-        <div className={part}>{stage.part}</div>
-      </div>
-    )
-  }
+/** One message followed to its report. The card stays in place and shows the part of the app the text is about. */
+export function Story() {
+  const story = useRef<HTMLDivElement>(null)
+  const at = useStage(story)
   return (
-    <div className="relative w-full">
-      <m.div layout transition={{ duration: 0.35, ease: [0.23, 1, 0.32, 1] }} style={{ borderRadius: 28 }} className={cn("absolute inset-0", ground)} />
-      <AnimatePresence mode="popLayout" initial={false}>
-        <m.div
-          key={stage.id}
-          initial={{ opacity: 0, transform: "translateY(20px)" }}
-          animate={{ opacity: 1, transform: "translateY(0px)" }}
-          exit={{ opacity: 0, transform: "translateY(-12px)", transition: { duration: 0.12 } }}
-          transition={{ duration: 0.35, ease: [0.23, 1, 0.32, 1] }}
-          className="relative"
-        >
-          <div className={part}>{stage.part}</div>
-        </m.div>
-      </AnimatePresence>
+    <div ref={story} className="relative transition-[background-color] duration-500 ease-out lg:motion-safe:bg-(--ground)" style={{ "--ground": STAGES[at].ground } as React.CSSProperties}>
+      <div aria-hidden className="pointer-events-none absolute inset-y-0 right-[max(4rem,calc(50vw-40rem))] hidden w-[min(42vw,37rem)] lg:motion-safe:block">
+        {/* Every stage's card is there, one on the other, and only the current one shows. */}
+        <div className="sticky top-0 grid h-svh items-center">
+          {STAGES.map((s, i) => (
+            <div
+              key={s.id}
+              data-card={s.id}
+              className={cn(
+                "transition-[opacity,translate,visibility] ease-out [grid-area:1/1]",
+                i === at ? "delay-100 duration-300" : "invisible translate-y-4 opacity-0 duration-150",
+              )}
+            >
+              <Card {...s} />
+            </div>
+          ))}
+        </div>
+      </div>
+      {STAGES.map((s) => (
+        <Step key={s.id} stage={s} />
+      ))}
     </div>
   )
 }
 
-function Step({ stage, onEnter }: { stage: Stage; onEnter: () => void }) {
-  const ref = useRef<HTMLElement>(null)
-  const here = useInView(ref, { margin: "-50% 0px -50% 0px" })
-  useEffect(() => {
-    if (here) onEnter()
-  }, [here])
+function Step({ stage }: { stage: Stage }) {
   return (
     // Without the pinned card (narrow, or reduced motion) each stage has its own colour and its own card.
     <section
-      ref={ref}
+      data-step
       style={{ "--ground": stage.ground } as React.CSSProperties}
       className={cn(
         "flex flex-col justify-center gap-9 px-4 py-16 max-lg:bg-(--ground) motion-reduce:bg-(--ground) sm:px-10 lg:min-h-svh lg:pl-[max(4rem,calc(50vw-40rem))] lg:motion-safe:w-[50vw]",
@@ -229,7 +204,7 @@ function Step({ stage, onEnter }: { stage: Stage; onEnter: () => void }) {
         <Opening />
       )}
       <div className="max-w-xl lg:motion-safe:hidden">
-        <Card stage={stage} />
+        <Card {...stage} />
       </div>
     </section>
   )
@@ -255,31 +230,11 @@ function Opening() {
   )
 }
 
-/** One message followed to its report. The card stays in place and shows the part of the app the text is about. */
-export function Story() {
-  const [at, setAt] = useState(0)
-  return (
-    <LazyMotion features={domMax} strict>
-      <div className="relative transition-[background-color] duration-500 ease-out lg:motion-safe:bg-(--ground)" style={{ "--ground": STAGES[at].ground } as React.CSSProperties}>
-        <div aria-hidden className="pointer-events-none absolute inset-y-0 right-[max(4rem,calc(50vw-40rem))] hidden w-[min(42vw,37rem)] lg:motion-safe:block">
-          <div className="sticky top-0 flex h-svh items-center">
-            <Card stage={STAGES[at]} moving />
-          </div>
-        </div>
-        {STAGES.map((s, i) => (
-          <Step key={s.id} stage={s} onEnter={() => setAt(i)} />
-        ))}
-      </div>
-    </LazyMotion>
-  )
-}
-
 /** The sentence, typed once when the page opens. Its full size is held from the start, and it is whole without a script. */
 function Typed({ text }: { text: string }) {
   const [shown, setShown] = useState(text.length)
-  const still = useReducedMotion()
   useEffect(() => {
-    if (still || scrollY > 0) return
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || scrollY > 0) return
     let n = 0
     setShown(n)
     const timer = setInterval(() => {
@@ -287,7 +242,7 @@ function Typed({ text }: { text: string }) {
       if (n >= text.length) clearInterval(timer)
     }, 28)
     return () => clearInterval(timer)
-  }, [text, still])
+  }, [text])
   return (
     <>
       <span className="sr-only">{text}</span>

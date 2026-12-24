@@ -4,7 +4,7 @@ import { Check, ChevronDown, Clock, Crown, Hammer, ListChecks, type LucideIcon, 
 import type { ReactNode } from "react"
 import { Mark, type Vendor } from "@/components/marks"
 import { cn } from "@/lib/utils"
-import { LEAD, LEAD_MODEL, type Model, type Repo } from "@/facts"
+import { LEAD_MODEL, type Model } from "@/facts"
 
 /** What an agent does now. The word and the icon belong together. */
 export type Doing = "Planning" | "Building" | "Reviewing" | "Checks" | "Waiting" | "Reviewed" | "Finished"
@@ -12,8 +12,10 @@ export type Doing = "Planning" | "Building" | "Reviewing" | "Checks" | "Waiting"
 const ICONS: Record<Doing, LucideIcon> = { Planning: Pencil, Building: Hammer, Reviewing: ScanEye, Checks: ListChecks, Waiting: Clock, Reviewed: ScanEye, Finished: Hammer }
 const RESTS: Doing[] = ["Waiting", "Reviewed", "Finished"]
 
-const REPO_TEXT: Record<Repo, string> = { "courtside-api": "text-app-tone", "courtside-web": "text-app-web" }
-const REPO_DISC: Record<Repo, string> = { "courtside-api": "bg-app-tone", "courtside-web": "bg-app-web" }
+/** The two repos of the super project, each with its colour. The story's one project takes the first. */
+export type Repo = "courtside-web" | "courtside-app"
+const REPO_TEXT: Record<Repo, string> = { "courtside-web": "text-app-tone", "courtside-app": "text-app-web" }
+const REPO_DISC: Record<Repo, string> = { "courtside-web": "bg-app-tone", "courtside-app": "bg-app-web" }
 
 /** The round picture of an agent: filled in its repo's colour while it works, an outline while it rests. */
 function Disc({ size, icon: Icon, fill, text, rests, done }: { size: number; icon: LucideIcon; fill: string; text: string; rests?: boolean; done?: boolean }) {
@@ -29,11 +31,15 @@ function Disc({ size, icon: Icon, fill, text, rests, done }: { size: number; ico
   )
 }
 
-/** The lead's picture: a crown, and both repos' colours, since it leads across them. */
-function LeadDisc({ size }: { size: number }) {
+/** The lead's picture: a crown, in the project's colour, or in both repos' colours when it leads across two. */
+export function LeadDisc({ size, duo }: { size: number; duo?: boolean }) {
   const crown = Math.max(14, Math.round(size * 0.44))
   return (
-    <span aria-hidden className="relative grid shrink-0 place-items-center rounded-full bg-[linear-gradient(90deg,var(--color-app-tone)_50%,var(--color-app-web)_50%)] text-app-ink" style={{ width: size, height: size }}>
+    <span
+      aria-hidden
+      className={cn("relative grid shrink-0 place-items-center rounded-full text-app-ink", duo ? "bg-[linear-gradient(90deg,var(--color-app-tone)_50%,var(--color-app-web)_50%)]" : "bg-app-tone")}
+      style={{ width: size, height: size }}
+    >
       <Volleyball size={Math.round(size * 0.46)} />
       <Crown size={crown} className="absolute -rotate-20 fill-app-fg text-app-fg" style={{ left: -Math.round(crown * 0.35), top: -Math.round(crown * 0.5) }} />
     </span>
@@ -50,12 +56,12 @@ function RunsOn({ model, className }: { model: Model; className?: string }) {
 }
 
 /** sidebar.rs, `render_lead`. */
-export function LeadRow({ now }: { now: string }) {
+export function LeadRow({ name, now, duo }: { name: string; now: string; duo?: boolean }) {
   return (
     <div className="flex items-start gap-3 rounded-xl bg-black/28 px-2.5 py-[11px]">
-      <LeadDisc size={42} />
+      <LeadDisc size={42} duo={duo} />
       <div className="grid min-w-0 gap-0.5 leading-tight">
-        <span className="text-[15px] font-[650]">{LEAD}</span>
+        <span className="text-[15px] font-[650]">{name}</span>
         <span className="text-[13.5px] text-app-muted">{now}</span>
         <RunsOn model={LEAD_MODEL} />
       </div>
@@ -64,7 +70,7 @@ export function LeadRow({ now }: { now: string }) {
 }
 
 /** sidebar.rs, `agent_node`: a worker, or a reviewer under it (`small`). The second line has its repo or its model. */
-export function AgentRow({ name, doing, repo, model, small, children }: { name: string; doing: Doing; repo: Repo; model?: Model; small?: boolean; children?: ReactNode }) {
+export function AgentRow({ name, doing, repo = "courtside-web", model, small, children }: { name: string; doing: Doing; repo?: Repo; model?: Model; small?: boolean; children?: ReactNode }) {
   const rests = RESTS.includes(doing)
   return (
     <li className="relative pl-9">
@@ -145,25 +151,14 @@ export function Ran({ summary, commands }: { summary: string; commands: string[]
   )
 }
 
-/** cards.rs, `need_card` with a plan. */
-export function PlanCard({ why, steps }: { why: string; steps: string[] }) {
-  const button = "grid h-9 place-items-center rounded-[10px] px-4 text-sm font-bold"
+/** chat_view.rs, `message_chip`: a message between agents, named and not spelled out. */
+export function Note({ icon: Icon, name, verb }: { icon: LucideIcon; name: string; verb: string }) {
   return (
-    <div className="grid gap-2.5 rounded-2xl border-[1.5px] border-app-need bg-app-needbg p-4">
-      <p className="text-[17px] font-bold text-app-needtx">Plan to approve</p>
-      <p className="text-[15px] leading-[23px]">{why}</p>
-      <ol className="grid list-decimal gap-1.5 pl-5 text-[15px] leading-[23px] marker:text-app-muted">
-        {steps.map((s) => (
-          <li key={s} className="pl-1">
-            {s}
-          </li>
-        ))}
-      </ol>
-      <div className="mt-1 flex gap-2">
-        <span className={cn(button, "bg-app-need text-app-onneed")}>Approve</span>
-        <span className={cn(button, "bg-app-soft")}>Keep planning</span>
-      </div>
-    </div>
+    <p className="ml-[45px] flex w-fit items-center gap-[7px] rounded-lg border border-app-line px-2.5 py-0.5 text-[13px]">
+      <Icon aria-hidden size={14} className="text-app-muted" />
+      <span className="font-bold">{name}</span>
+      <span className="text-app-muted">{verb}</span>
+    </p>
   )
 }
 

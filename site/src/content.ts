@@ -9,7 +9,7 @@ export const doc = (path: string) => `${REPO}/blob/main/docs/${path}`
 export const INSTALL = `git clone ${REPO} && agent-mesh/install.sh`
 
 export const NEEDS = "You need git, Go, gh logged in for pull requests, and at least one agent CLI signed in."
-export const SYSTEMS = "The daemon runs on Linux, macOS (not run on a Mac yet) and Windows, WSL included. The desktop app is for Linux and Windows; there is an Android app, and the browser client needs no install."
+export const SYSTEMS = "The daemon runs on Linux, macOS and Windows, WSL included. The desktop app is for Linux and Windows; there is an Android app, and the browser client needs no install."
 export const PERMISSIONS =
   "Workers run with --dangerously-skip-permissions: they can run any command on your machine without asking. They are held by their own worktree and branch, and by a rule never to merge or deploy. You can turn this off."
 export const COST = "It spends your subscription: every worker and reviewer is a full agent session."
