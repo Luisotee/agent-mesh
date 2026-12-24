@@ -199,6 +199,12 @@ func (d *Daemon) ListPlaces(ctx context.Context, req *connect.Request[v1.ListPla
 			return connect.NewResponse(&v1.ListPlacesResponse{}), nil
 		}
 		repos, problem := d.githubPlaces(ctx)
+		// One that is cloned here is listed as the folder it is.
+		here := d.clonedFrom(ctx)
+		repos = slices.DeleteFunc(slices.Clone(repos), func(p *v1.Place) bool {
+			_, host, path, err := cloneSource(p.Url)
+			return err == nil && here[cloneKey(host, path)] != nil
+		})
 		return connect.NewResponse(&v1.ListPlacesResponse{Places: firstPlaces(matchPlaces(repos, q)), Problem: problem}), nil
 	}
 	if isPathQuery(q) {
@@ -450,21 +456,24 @@ func cloneSource(typed string) (source, host, path string, err error) {
 // originRE finds origin's URL in a .git/config: a submodule's or a fork's upstream is another repo.
 var originRE = regexp.MustCompile(`(?m)^\s*\[remote "origin"\][^\[]*?^\s*url\s*=\s*"?([^"\s]+)`)
 
-// clonedHere is the repo of this host cloned from there, nil for none.
-func (d *Daemon) clonedHere(ctx context.Context, host, path string) *v1.Place {
+// clonedFrom are this host's repos by where they were cloned from (cloneKey).
+func (d *Daemon) clonedFrom(ctx context.Context) map[string]*v1.Place {
 	repos, err := d.hostRepos(ctx)
 	if err != nil {
 		return nil
 	}
+	out := map[string]*v1.Place{}
 	for _, p := range repos {
 		if m := originRE.FindStringSubmatch(smallFile(filepath.Join(p.Path, ".git", "config"))); m != nil {
-			if _, h, at, err := cloneSource(m[1]); err == nil && h == host && strings.EqualFold(at, path) {
-				return p
+			if _, host, path, err := cloneSource(m[1]); err == nil && out[cloneKey(host, path)] == nil {
+				out[cloneKey(host, path)] = p
 			}
 		}
 	}
-	return nil
+	return out
 }
+
+func cloneKey(host, path string) string { return host + "/" + strings.ToLower(path) }
 
 func (d *Daemon) resolveRemote(ctx context.Context, typed, name string) (*v1.Place, error) {
 	place := &v1.Place{Kind: v1.PlaceKind_PLACE_KIND_REMOTE}
@@ -480,7 +489,7 @@ func (d *Daemon) resolveRemote(ctx context.Context, typed, name string) (*v1.Pla
 		place.Owner = host + "/" + owner // an account of the same name elsewhere may be anybody's
 	}
 	if name == "" {
-		if here := d.clonedHere(ctx, host, path); here != nil {
+		if here := d.clonedFrom(ctx)[cloneKey(host, path)]; here != nil {
 			return here, nil
 		}
 	}
