@@ -1376,7 +1376,12 @@ type Agent struct {
 	Ui *bool `protobuf:"varint,75,opt,name=ui,proto3,oneof" json:"ui,omitempty"`
 	// What said so: `named` (`--ui`), `task` or `plan` (its `Front-end:` line), `files` (those the plan names), `earlier`
 	// (the work before a re-plan). Empty with `ui` unset.
-	UiBy          string `protobuf:"bytes,76,opt,name=ui_by,json=uiBy,proto3" json:"ui_by,omitempty"`
+	UiBy string `protobuf:"bytes,76,opt,name=ui_by,json=uiBy,proto3" json:"ui_by,omitempty"`
+	// Why the daemon's pick gave this agent another model than a local one rated for its work, per local model: its
+	// engine's own reason at the pick (busy with whom, loading, its last start failed, held, off), or that it could run
+	// and ranked below the pick. Empty when it runs on a local model, none is rated for its work, or its caller named
+	// the CLI or model.
+	LocalPassed   string `protobuf:"bytes,78,opt,name=local_passed,json=localPassed,proto3" json:"local_passed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1932,6 +1937,13 @@ func (x *Agent) GetUi() bool {
 func (x *Agent) GetUiBy() string {
 	if x != nil {
 		return x.UiBy
+	}
+	return ""
+}
+
+func (x *Agent) GetLocalPassed() string {
+	if x != nil {
+		return x.LocalPassed
 	}
 	return ""
 }
@@ -6987,7 +6999,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"userMerges\x12\x1d\n" +
 	"\n" +
 	"ask_before\x18\x03 \x03(\tR\taskBefore\x12&\n" +
-	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xe0\x13\n" +
+	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\x83\x14\n" +
 	"\x05Agent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x12\n" +
@@ -7083,7 +7095,8 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\fuser_turn_at\x18J \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"userTurnAt\x12\x13\n" +
 	"\x02ui\x18K \x01(\bH\x00R\x02ui\x88\x01\x01\x12\x13\n" +
-	"\x05ui_by\x18L \x01(\tR\x04uiByB\x05\n" +
+	"\x05ui_by\x18L \x01(\tR\x04uiBy\x12!\n" +
+	"\flocal_passed\x18N \x01(\tR\vlocalPassedB\x05\n" +
 	"\x03_uiJ\x04\b=\x10>R\x06trials\"\xa8\x03\n" +
 	"\aProfile\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +

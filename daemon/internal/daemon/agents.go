@@ -2054,6 +2054,9 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 	agent.Title = capTitle(m.Title)
 	agent.Items = max(m.Items, 0)
 	workTold := ""
+	if pinBy == "" {
+		agent.LocalPassed = d.localPassedWhy(r, agent)
+	}
 	if role == v1.AgentRole_AGENT_ROLE_WORKER {
 		if agent.Ui = work.ui; work.ui != nil {
 			agent.UiBy = work.by

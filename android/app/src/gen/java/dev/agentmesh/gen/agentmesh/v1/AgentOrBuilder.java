@@ -1404,4 +1404,30 @@ public interface AgentOrBuilder extends
    */
   com.google.protobuf.ByteString
       getUiByBytes();
+
+  /**
+   * <pre>
+   * Why the daemon's pick gave this agent another model than a local one rated for its work, per local model: its
+   * engine's own reason at the pick (busy with whom, loading, its last start failed, held, off), or that it could run
+   * and ranked below the pick. Empty when it runs on a local model, none is rated for its work, or its caller named
+   * the CLI or model.
+   * </pre>
+   *
+   * <code>string local_passed = 78 [json_name = "localPassed"];</code>
+   * @return The localPassed.
+   */
+  java.lang.String getLocalPassed();
+  /**
+   * <pre>
+   * Why the daemon's pick gave this agent another model than a local one rated for its work, per local model: its
+   * engine's own reason at the pick (busy with whom, loading, its last start failed, held, off), or that it could run
+   * and ranked below the pick. Empty when it runs on a local model, none is rated for its work, or its caller named
+   * the CLI or model.
+   * </pre>
+   *
+   * <code>string local_passed = 78 [json_name = "localPassed"];</code>
+   * @return The bytes for localPassed.
+   */
+  com.google.protobuf.ByteString
+      getLocalPassedBytes();
 }

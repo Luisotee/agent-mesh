@@ -863,6 +863,12 @@ pub struct Agent {
     /// (the work before a re-plan). Empty with `ui` unset.
     #[prost(string, tag = "76")]
     pub ui_by: ::prost::alloc::string::String,
+    /// Why the daemon's pick gave this agent another model than a local one rated for its work, per local model: its
+    /// engine's own reason at the pick (busy with whom, loading, its last start failed, held, off), or that it could run
+    /// and ranked below the pick. Empty when it runs on a local model, none is rated for its work, or its caller named
+    /// the CLI or model.
+    #[prost(string, tag = "78")]
+    pub local_passed: ::prost::alloc::string::String,
 }
 /// Profile is a named pick beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and
 /// tools, with a note on when to use it. Its fields are the resolved ones, inheritance from its base tier applied.

@@ -61,6 +61,7 @@ public  final class Agent extends
     pinBy_ = "";
     connectors_ = emptyProtobufList();
     uiBy_ = "";
+    localPassed_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -4798,6 +4799,88 @@ public  final class Agent extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     uiBy_ = value.toStringUtf8();
+
+  }
+
+  public static final int LOCAL_PASSED_FIELD_NUMBER = 78;
+  private java.lang.String localPassed_;
+  /**
+   * <pre>
+   * Why the daemon's pick gave this agent another model than a local one rated for its work, per local model: its
+   * engine's own reason at the pick (busy with whom, loading, its last start failed, held, off), or that it could run
+   * and ranked below the pick. Empty when it runs on a local model, none is rated for its work, or its caller named
+   * the CLI or model.
+   * </pre>
+   *
+   * <code>string local_passed = 78 [json_name = "localPassed"];</code>
+   * @return The localPassed.
+   */
+  @java.lang.Override
+  public java.lang.String getLocalPassed() {
+    return localPassed_;
+  }
+  /**
+   * <pre>
+   * Why the daemon's pick gave this agent another model than a local one rated for its work, per local model: its
+   * engine's own reason at the pick (busy with whom, loading, its last start failed, held, off), or that it could run
+   * and ranked below the pick. Empty when it runs on a local model, none is rated for its work, or its caller named
+   * the CLI or model.
+   * </pre>
+   *
+   * <code>string local_passed = 78 [json_name = "localPassed"];</code>
+   * @return The bytes for localPassed.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getLocalPassedBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(localPassed_);
+  }
+  /**
+   * <pre>
+   * Why the daemon's pick gave this agent another model than a local one rated for its work, per local model: its
+   * engine's own reason at the pick (busy with whom, loading, its last start failed, held, off), or that it could run
+   * and ranked below the pick. Empty when it runs on a local model, none is rated for its work, or its caller named
+   * the CLI or model.
+   * </pre>
+   *
+   * <code>string local_passed = 78 [json_name = "localPassed"];</code>
+   * @param value The localPassed to set.
+   */
+  private void setLocalPassed(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    localPassed_ = value;
+  }
+  /**
+   * <pre>
+   * Why the daemon's pick gave this agent another model than a local one rated for its work, per local model: its
+   * engine's own reason at the pick (busy with whom, loading, its last start failed, held, off), or that it could run
+   * and ranked below the pick. Empty when it runs on a local model, none is rated for its work, or its caller named
+   * the CLI or model.
+   * </pre>
+   *
+   * <code>string local_passed = 78 [json_name = "localPassed"];</code>
+   */
+  private void clearLocalPassed() {
+
+    localPassed_ = getDefaultInstance().getLocalPassed();
+  }
+  /**
+   * <pre>
+   * Why the daemon's pick gave this agent another model than a local one rated for its work, per local model: its
+   * engine's own reason at the pick (busy with whom, loading, its last start failed, held, off), or that it could run
+   * and ranked below the pick. Empty when it runs on a local model, none is rated for its work, or its caller named
+   * the CLI or model.
+   * </pre>
+   *
+   * <code>string local_passed = 78 [json_name = "localPassed"];</code>
+   * @param value The bytes for localPassed to set.
+   */
+  private void setLocalPassedBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    localPassed_ = value.toStringUtf8();
 
   }
 
@@ -9782,6 +9865,90 @@ public  final class Agent extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Why the daemon's pick gave this agent another model than a local one rated for its work, per local model: its
+     * engine's own reason at the pick (busy with whom, loading, its last start failed, held, off), or that it could run
+     * and ranked below the pick. Empty when it runs on a local model, none is rated for its work, or its caller named
+     * the CLI or model.
+     * </pre>
+     *
+     * <code>string local_passed = 78 [json_name = "localPassed"];</code>
+     * @return The localPassed.
+     */
+    @java.lang.Override
+    public java.lang.String getLocalPassed() {
+      return instance.getLocalPassed();
+    }
+    /**
+     * <pre>
+     * Why the daemon's pick gave this agent another model than a local one rated for its work, per local model: its
+     * engine's own reason at the pick (busy with whom, loading, its last start failed, held, off), or that it could run
+     * and ranked below the pick. Empty when it runs on a local model, none is rated for its work, or its caller named
+     * the CLI or model.
+     * </pre>
+     *
+     * <code>string local_passed = 78 [json_name = "localPassed"];</code>
+     * @return The bytes for localPassed.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getLocalPassedBytes() {
+      return instance.getLocalPassedBytes();
+    }
+    /**
+     * <pre>
+     * Why the daemon's pick gave this agent another model than a local one rated for its work, per local model: its
+     * engine's own reason at the pick (busy with whom, loading, its last start failed, held, off), or that it could run
+     * and ranked below the pick. Empty when it runs on a local model, none is rated for its work, or its caller named
+     * the CLI or model.
+     * </pre>
+     *
+     * <code>string local_passed = 78 [json_name = "localPassed"];</code>
+     * @param value The localPassed to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLocalPassed(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setLocalPassed(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Why the daemon's pick gave this agent another model than a local one rated for its work, per local model: its
+     * engine's own reason at the pick (busy with whom, loading, its last start failed, held, off), or that it could run
+     * and ranked below the pick. Empty when it runs on a local model, none is rated for its work, or its caller named
+     * the CLI or model.
+     * </pre>
+     *
+     * <code>string local_passed = 78 [json_name = "localPassed"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearLocalPassed() {
+      copyOnWrite();
+      instance.clearLocalPassed();
+      return this;
+    }
+    /**
+     * <pre>
+     * Why the daemon's pick gave this agent another model than a local one rated for its work, per local model: its
+     * engine's own reason at the pick (busy with whom, loading, its last start failed, held, off), or that it could run
+     * and ranked below the pick. Empty when it runs on a local model, none is rated for its work, or its caller named
+     * the CLI or model.
+     * </pre>
+     *
+     * <code>string local_passed = 78 [json_name = "localPassed"];</code>
+     * @param value The bytes for localPassed to set.
+     * @return This builder for chaining.
+     */
+    public Builder setLocalPassedBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setLocalPassedBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Agent)
   }
   @java.lang.Override
@@ -9874,9 +10041,10 @@ public  final class Agent extends
             "userTurnAt_",
             "ui_",
             "uiBy_",
+            "localPassed_",
           };
           java.lang.String info =
-              "\u0000K\u0000\u0001\u0001LK\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0000L\u0000\u0001\u0001NL\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
               "\u0004\f\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b\u0208" +
               "\f\u0208\r\u0208\u000e\f\u000f\u0004\u0010\u0208\u0011\u1009\u0000\u0012\u1009\u0001" +
               "\u0013\u0004\u0014\f\u0015\u0208\u0016\u0208\u0017\f\u0018\u0007\u0019\u0007\u001a" +
@@ -9884,7 +10052,8 @@ public  final class Agent extends
               "!\u1009\u0004\"\u1009\u0005#\u0007$\u021a%\u0007&\u0007\'\u0208(\u0004)\u0003*\u0007" +
               "+\u0007,\u0007-\u0208.\u0208/\u02080\u02081\u02082\u02083\u00074\u02085\u02086\u021a" +
               "7\u00078\u02089\u0208:\u0208;\u0208<\u021a>\u0208?\u0004@\u0208A\u0208B\u0208C\u0208" +
-              "D\u0208E\u0007F\u0208G\u0208H\u0208I\u021aJ\u1009\u0006K\u1007\u0007L\u0208";
+              "D\u0208E\u0007F\u0208G\u0208H\u0208I\u021aJ\u1009\u0006K\u1007\u0007L\u0208N\u0208" +
+              "";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
