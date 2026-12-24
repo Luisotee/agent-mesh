@@ -107,6 +107,8 @@ pub struct HostState {
     pub connection: Connection,
     /// What the host last said about itself, kept while it can't be reached. Its relay token is taken out.
     pub daemon: Option<Arc<HelloResponse>>,
+    /// The WSL distro of this PC that runs this host's daemon, as the app itself found it; none anywhere else.
+    pub distro: Option<String>,
     /// How far the host's clock is ahead of this one's, in ms.
     pub clock_skew_ms: i64,
     /// A snapshot or a resume arrived on the current connection.

@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use agent_mesh_client::proto::AgentRole;
-use agent_mesh_client::proto::{Agent, GetAgentChangesRequest, GetAgentChangesResponse, GetAgentProgressRequest, GetAgentProgressResponse, OpenInEditorRequest};
+use agent_mesh_client::proto::{Agent, GetAgentChangesRequest, GetAgentChangesResponse, GetAgentProgressRequest, GetAgentProgressResponse};
 use agent_mesh_client::words::{repo_name, wait_sentence};
 use gpui_kit::assets::IconName;
 use gpui_kit::*;
@@ -41,7 +41,7 @@ impl View {
     }
 
     fn actions(&self, agent: &Agent, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let here = self.ctx.host.as_ref().is_some_and(|h| h.info().here);
+        let editor = self.ctx.host.as_ref().is_some_and(|h| h.can_open_editor());
         let (shell, run, id) = (self.ctx.shell.clone(), agent.run_id.clone(), agent.id.clone());
         let lead = agent.role() == AgentRole::Root;
         let back = kit::button("agent-chat", "Chat", Some(IconName::ArrowLeft), cx)
@@ -53,13 +53,13 @@ impl View {
             })
             .into_any_element();
         let mut actions = Vec::new();
-        if here && !agent.worktree.is_empty() {
-            let id = agent.id.clone();
+        if editor && !agent.worktree.is_empty() {
+            let of = agent.clone();
             actions.push(
                 kit::button("agent-editor", "Open in editor", Some(IconName::SquarePen), cx)
                     .on_click(cx.listener(move |this, _, window, cx| {
                         let Some(host) = &this.ctx.host else { return };
-                        let call = host.api().open_in_editor(OpenInEditorRequest { agent: id.clone(), ..Default::default() });
+                        let call = host.open_in_editor(&of, String::new());
                         kit::act(call, window, cx, |_, _, _, _| {});
                     }))
                     .into_any_element(),

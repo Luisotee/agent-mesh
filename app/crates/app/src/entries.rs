@@ -3,7 +3,7 @@
 
 use agent_mesh_client::HostState;
 use agent_mesh_client::lists::{Bucket, is_alive};
-use agent_mesh_client::proto::{Agent, DeleteAgentRequest, DeleteRunRequest, OpenInEditorRequest, RetireAgentRequest, RunStatus, StopRunRequest, WorktreeOutcome};
+use agent_mesh_client::proto::{Agent, DeleteAgentRequest, DeleteRunRequest, RetireAgentRequest, RunStatus, StopRunRequest, WorktreeOutcome};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::ButtonVariant;
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
@@ -137,8 +137,8 @@ impl Shell {
                 self.open_find(window, cx);
             }
             Act::Editor => {
-                let Some(slot) = self.slot() else { return };
-                let call = slot.host.api().open_in_editor(OpenInEditorRequest { agent: target.agent.clone(), ..Default::default() });
+                let (Some(slot), Some(agent)) = (self.slot(), self.state().agents.get(&target.agent)) else { return };
+                let call = slot.host.open_in_editor(agent, String::new());
                 self.run_call(call, window, cx);
             }
             Act::Split => {

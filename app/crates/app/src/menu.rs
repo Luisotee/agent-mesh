@@ -24,7 +24,7 @@ impl Shell {
         let me = cx.weak_entity();
         let target = Target { run: agent.run_id.clone(), agent: agent.id.clone(), lead };
         let language = agent.language.clone();
-        let here = self.slot().is_some_and(|s| s.host.info().here);
+        let editor = !agent.worktree.is_empty() && self.slot().is_some_and(|s| s.host.can_open_editor());
         let split = self.nav.split;
         let adopted = agent.adopted_pid != 0;
         parts::plain("more", 10., Some(rail.soft), cx)
@@ -35,12 +35,9 @@ impl Shell {
             .dropdown_menu(move |menu, window, cx| {
                 let entry = |act, cx: &App| item(&me, act, &target, cx);
                 let (languages_me, languages_id, current) = (me.clone(), target.agent.clone(), language.clone());
+                let menu = menu.item(entry(Act::Details, cx)).item(entry(Act::Find, cx)).item(entry(Act::Shell, cx)).item(entry(Act::PullRequests, cx));
+                let menu = if editor { menu.item(entry(Act::Editor, cx)) } else { menu };
                 let menu = menu
-                    .item(entry(Act::Details, cx))
-                    .item(entry(Act::Find, cx))
-                    .item(entry(Act::Shell, cx))
-                    .item(entry(Act::PullRequests, cx))
-                    .item(entry(Act::Editor, cx).disabled(!here))
                     .separator()
                     .item(entry(Act::Split, cx).checked(split))
                     .submenu_with_icon(Some(Icon::new(IconName::Languages).text_color(Rail::of(cx).muted)), "Message language", window, cx, move |menu, _, _| {
