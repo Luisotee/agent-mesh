@@ -32,7 +32,7 @@ pub struct Line {
 #[derive(Default)]
 pub struct Bell {
     pub waiting: Vec<Line>,
-    /// Told since `seen`.
+    /// Told since the user last read.
     pub new: Vec<Line>,
     pub earlier: Vec<Line>,
 }
@@ -55,8 +55,9 @@ fn ago(state: &HostState, at: i64) -> i64 {
     now.saturating_sub(at) / 60_000
 }
 
-/// `seen`: by host, the time of the newest notice the user had seen when they last looked.
-pub fn bell<'a>(hosts: impl IntoIterator<Item = (&'a str, &'a HostState)>, seen: &HashMap<String, i64>) -> Bell {
+/// `read`: by host, the newest notice the user had read when they looked. A host not in it has nothing new, and neither
+/// has a run whose news was read since.
+pub fn bell<'a>(hosts: impl IntoIterator<Item = (&'a str, &'a HostState)>, read: &HashMap<String, i64>) -> Bell {
     let mut out = Bell::default();
     let mut told = Vec::new();
     for (host, state) in hosts {
@@ -68,7 +69,7 @@ pub fn bell<'a>(hosts: impl IntoIterator<Item = (&'a str, &'a HostState)>, seen:
             let body = state.lists.agents.get(&agent.id).map(|v| v.note.clone()).unwrap_or_default();
             out.waiting.push(Line { host: host.to_owned(), agent: agent.id.clone(), at, minutes: ago(state, at), seq: 0, kind: "needs".into(), title: titled(state, agent), body, count: 1 });
         }
-        let since = seen.get(host).copied().unwrap_or_default();
+        let since = read.get(host).copied();
         for a in state.activity.iter().rev().take(TOLD) {
             let n = &a.notice;
             // What waits says it already, at the top.
@@ -81,7 +82,8 @@ pub fn bell<'a>(hosts: impl IntoIterator<Item = (&'a str, &'a HostState)>, seen:
             let title = agent.map_or_else(|| n.title.clone(), |g| n.title.replacen(&g.name, &titled(state, g), 1));
             let body = words::first_line(&n.body);
             let line = Line { host: host.to_owned(), agent: agent.map(|g| g.id.clone()).unwrap_or_default(), at, minutes: ago(state, at), seq: a.seq, kind: n.kind.clone(), title, body, count: 1 };
-            told.push((at > since, line));
+            let of_run = agent.and_then(|g| state.runs.get(&g.run_id)).map_or(0, |r| r.read_seq);
+            told.push((since.is_some_and(|since| a.seq > since.max(of_run)), line));
         }
     }
     out.waiting.sort_by(|a, b| b.at.cmp(&a.at).then_with(|| a.title.cmp(&b.title)));
@@ -97,7 +99,7 @@ pub fn bell<'a>(hosts: impl IntoIterator<Item = (&'a str, &'a HostState)>, seen:
     out
 }
 
-/// The time of the newest notice of a host: what looking at the bell has seen.
+/// The newest notice of a host: what looking at the bell has read.
 pub fn newest(state: &HostState) -> i64 {
-    state.activity.iter().map(|a| millis(a.at)).max().unwrap_or_default()
+    state.activity.iter().map(|a| a.seq).max().unwrap_or_default()
 }

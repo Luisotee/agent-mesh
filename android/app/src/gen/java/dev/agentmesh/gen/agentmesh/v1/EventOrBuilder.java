@@ -619,5 +619,27 @@ public interface EventOrBuilder extends
    */
   dev.agentmesh.gen.agentmesh.v1.RunLeadChanged getRunLeadChanged();
 
+  /**
+   * <code>.agentmesh.v1.RunNews run_news = 57 [json_name = "runNews"];</code>
+   * @return Whether the runNews field is set.
+   */
+  boolean hasRunNews();
+  /**
+   * <code>.agentmesh.v1.RunNews run_news = 57 [json_name = "runNews"];</code>
+   * @return The runNews.
+   */
+  dev.agentmesh.gen.agentmesh.v1.RunNews getRunNews();
+
+  /**
+   * <code>.agentmesh.v1.ReadMarked read_marked = 58 [json_name = "readMarked"];</code>
+   * @return Whether the readMarked field is set.
+   */
+  boolean hasReadMarked();
+  /**
+   * <code>.agentmesh.v1.ReadMarked read_marked = 58 [json_name = "readMarked"];</code>
+   * @return The readMarked.
+   */
+  dev.agentmesh.gen.agentmesh.v1.ReadMarked getReadMarked();
+
   public dev.agentmesh.gen.agentmesh.v1.Event.PayloadCase getPayloadCase();
 }

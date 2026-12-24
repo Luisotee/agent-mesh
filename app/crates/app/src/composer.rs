@@ -5,7 +5,6 @@ use crate::parts::Tip as _;
 use agent_mesh_client::launch::attachments_refused;
 use agent_mesh_client::proto::AgentRole;
 use agent_mesh_client::proto::AgentState;
-use agent_mesh_client::usage::Tone;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{InputEvent, TextareaState};
@@ -193,14 +192,7 @@ impl Shell {
         let mic = self.render_mic(&agent.id, &agent.id, &input, cx);
         // The chips wrap in a narrow box (the split view); the tools stay at the right.
         // How full its context is; no ring rather than a guess, where the host can't say.
-        let filled = self.open_chat.as_ref().and_then(|c| c.context.as_ref()).map(|c| {
-            let colour = match c.tone {
-                Tone::Fine => rail.muted,
-                Tone::Ahead => rail.need,
-                Tone::Stop => rail.del,
-            };
-            div().id("context").size(px(34.)).flex().items_center().justify_center().tip(c.tip.clone()).child(parts::ring(20., c.share, colour, rail.track))
-        });
+        let filled = self.open_chat.as_ref().and_then(|c| c.context.as_ref()).map(|c| parts::context("context", c, cx).h(px(34.)).px(px(6.)));
         let tools = h_flex()
             .ml_auto()
             .gap(px(2.))

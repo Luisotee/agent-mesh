@@ -59,6 +59,8 @@ type Notice struct {
 	Tag string
 	// Notify: ForUser, and its Class is one the host's app.notify.events lists with app.notify.enabled on. Set when it is recorded.
 	Notify bool
+	// NewsOn is the run this is new for the user on; empty for none.
+	NewsOn string
 }
 
 // Class is the choice of app.notify.events a kind belongs to: a prompt, plan, question, failure or error is `stuck`

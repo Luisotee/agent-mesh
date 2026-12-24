@@ -2,7 +2,7 @@
 //! the icon and colour each thing keeps, and what an agent's state shows as.
 
 use agent_mesh_client::HostState;
-use agent_mesh_client::lists::{AgentView, Bucket, Group, Lead, Lists, Project, Stage};
+use agent_mesh_client::lists::{AgentView, Ask, Bucket, Group, Lead, Lists, Project, Stage};
 use agent_mesh_client::models::{choice_label, cli_name};
 use agent_mesh_client::proto::{Agent, AgentRole, AgentState};
 use agent_mesh_client::words::repo_name;
@@ -21,6 +21,8 @@ pub struct Entry<'a> {
     pub repo: &'a str,
     pub repos: Vec<&'a str>,
     pub leads: Vec<&'a Lead>,
+    /// Its ended ones.
+    pub earlier: Vec<&'a Lead>,
     /// How many of its leads wait for the user.
     pub needs: usize,
     /// The colour the user gave it, by name; empty when none.
@@ -39,6 +41,7 @@ impl<'a> Entry<'a> {
             repo: &p.repo,
             repos: vec![&p.name],
             leads: p.leads.iter().collect(),
+            earlier: p.earlier.iter().collect(),
             needs: p.needs + dialogs(lists, p.leads.iter()),
             colour: &p.colour,
             shown: p.shown,
@@ -55,10 +58,16 @@ impl<'a> Entry<'a> {
             repo: "",
             repos: g.projects.iter().map(|p| p.name.as_str()).collect(),
             leads: all().flat_map(|p| &p.leads).collect(),
+            earlier: all().flat_map(|p| &p.earlier).collect(),
             needs: g.needs + dialogs(lists, all().flat_map(|p| &p.leads)),
             colour: &g.colour,
             shown: g.projects.iter().any(|p| p.shown),
         }
+    }
+
+    /// The run is this project's, ended or not.
+    pub fn holds(&self, run: &str) -> bool {
+        self.leads.iter().chain(&self.earlier).any(|l| l.run.id == run)
     }
 
     /// The icon it starts with when no other project has it, from what does not change when the user names it.
@@ -77,6 +86,12 @@ fn dialogs<'a>(lists: &Lists, leads: impl Iterator<Item = &'a Lead>) -> usize {
     let waiting = lists.waiting_agents();
     let at_dialog = |a: &&std::sync::Arc<Agent>| !waiting.contains(a.id.as_str()) && lists.agents.get(&a.id).is_some_and(|v| v.stage == Some(Stage::NeedsYou));
     leads.map(|l| l.agents().filter(at_dialog).count()).sum()
+}
+
+/// How many questions of a lead and its agents wait for the user: plans, permissions and prompts too.
+pub fn questions_of(lists: &Lists, lead: &Lead) -> usize {
+    let asked = lists.waiting.iter().filter(|w| !matches!(w.what, Ask::PullRequest { .. } | Ask::HandOver) && lead.agents().any(|a| a.id == w.agent.id));
+    asked.count() + dialogs(lists, std::iter::once(lead))
 }
 
 /// How many of a host's agents wait for the user, at a dialog too.

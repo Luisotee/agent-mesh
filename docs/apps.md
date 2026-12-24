@@ -261,6 +261,8 @@ From the peers' inventories (2026-11-25, run m93a9; ask `paseo-research` or `orc
 - An activity feed (O).
 - Mutes per host, workspace or agent; custom sounds (O).
 
+**New for you** (2026-12-24). The host keeps what is new on a lead and what the user has read, so what is read on one device is read on all (`Run.news_seq`, `Run.read_seq`, `MarkRead`). News is: a turn of the lead that the user's own word started (`Agent.user_turn_at`: a prompt from an app, keys in its terminal, their message) ending; any agent's message to `user` in its run; the run finishing. A turn that agents' mail started is not news, and neither is what they say to each other, progress or tool use. Everything told before the update counts as read. The desktop app in Rust shows it; Android uses the same API; the Electron and web clients don't show it.
+
 ### Files, editor and browser
 
 - A file tree with file operations (P, O).

@@ -1,6 +1,8 @@
 //! What the design draws on top of the components: project tiles, agent discs with their crown,
 //! ring and badge, vendor marks and usage rings.
 
+use agent_mesh_client::usage::Tone as Full;
+use agent_mesh_client::work;
 use std::f32::consts::TAU;
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
@@ -23,7 +25,7 @@ use crate::theme::{self, Rail};
 /// The most pictures a second of motion that goes on: 60 to the eye, in even steps. A picture goes to the screen only on
 /// its own ticks, so this is a ceiling a little over 60: a 60, 75 or 90 Hz screen shows each tick, 120 every second one
 /// (60), 144 every second (72), 165 and 240 every second and third (82, 80). `AGENT_MESH_APP_FPS` sets another, to compare.
-static FPS: LazyLock<f32> = LazyLock::new(|| std::env::var("AGENT_MESH_APP_FPS").ok().and_then(|v| v.parse().ok()).filter(|fps: &f32| *fps >= 1.).unwrap_or(90.));
+pub(crate) static FPS: LazyLock<f32> = LazyLock::new(|| std::env::var("AGENT_MESH_APP_FPS").ok().and_then(|v| v.parse().ok()).filter(|fps: &f32| *fps >= 1.).unwrap_or(90.));
 
 fn paced(motion: TimedTransformation) -> TimedTransformation {
     motion.with_max_fps(*FPS)
@@ -123,6 +125,25 @@ pub fn usage_rings(size: f32, rings: Vec<(f32, Hsla)>, track: Hsla) -> impl Into
     )
     .size(px(size))
     .flex_none()
+}
+
+/// How full a conversation's context is: the ring, and the percentage beside it.
+pub fn context(id: impl Into<ElementId>, c: &work::Context, cx: &App) -> Stateful<Div> {
+    let rail = Rail::of(cx);
+    let color = match c.tone {
+        Full::Stop => rail.del,
+        Full::Ahead => rail.needtx,
+        Full::Fine => rail.fg,
+    };
+    div()
+        .id(id)
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(px(6.))
+        .child(ring(20., c.share, color, rail.track))
+        .child(div().text_size(px(12.5)).font_weight(FontWeight::SEMIBOLD).text_color(rail.muted).child(format!("{:.0}%", c.share * 100.)))
+        .tip(c.tip.clone())
 }
 
 /// One ring of a single fraction.
@@ -371,11 +392,12 @@ pub struct Avatar {
     said: Option<SharedString>,
     working: bool,
     lead: bool,
+    questions: usize,
 }
 
 impl Avatar {
     pub fn new(size: f32, glyph: IconName, fill: Hsla, ink: Hsla) -> Self {
-        Self { size, glyph, fill, ink, badge: Badge::None, said: None, working: false, lead: false }
+        Self { size, glyph, fill, ink, badge: Badge::None, said: None, working: false, lead: false, questions: 0 }
     }
 
     pub fn badge(mut self, badge: Badge) -> Self {
@@ -398,6 +420,12 @@ impl Avatar {
         self.lead = lead;
         self
     }
+
+    /// How many wait for the user behind it: from two on the badge says the number.
+    pub fn questions(mut self, questions: usize) -> Self {
+        self.questions = questions;
+        self
+    }
 }
 
 impl RenderOnce for Avatar {
@@ -406,7 +434,10 @@ impl RenderOnce for Avatar {
         let size = self.size;
         let disc = size - 8.;
         let badge = (size * 0.36).round().max(16.);
-        let words = self.said.unwrap_or_else(|| self.badge.word().into());
+        let several = (self.questions > 1).then_some(self.questions);
+        let state = if several.is_some() { Badge::Need } else { self.badge };
+        let words = several.map_or_else(|| self.said.unwrap_or_else(|| state.word().into()), |n| format!("{n} need you").into());
+        let mark = several.map_or_else(|| "!".to_owned(), |n| n.to_string());
         let badge_dot = |fill: Hsla, child: AnyElement| {
             div().id("badge").absolute().right(px(-2.)).bottom(px(-2.)).size(px(badge)).rounded_full().bg(fill).flex().items_center().justify_center().child(child).tip(words.clone())
         };
@@ -428,18 +459,18 @@ impl RenderOnce for Avatar {
                     .child(icon(self.glyph, (size * 0.4).round()).text_color(self.ink)),
             )
             .when(self.working, |el| el.child(div().absolute().top_0().left_0().child(spinner(size, theme::drawn()))))
-            .when(self.badge == Badge::Need, |el| {
+            .when(state == Badge::Need, |el| {
                 el.child(div().absolute().top_0().left_0().size(px(size)).rounded_full().border_2().border_color(rail.need.opacity(0.35))).child(badge_dot(
                     rail.need,
-                    div().text_size(px((badge * 0.72).round())).font_weight(FontWeight::EXTRA_BOLD).text_color(rail.onneed).line_height(px(badge)).child("!").into_any_element(),
+                    div().text_size(px((badge * 0.72).round())).font_weight(FontWeight::EXTRA_BOLD).text_color(rail.onneed).line_height(px(badge)).child(mark.clone()).into_any_element(),
                 ))
             })
-            .when(self.badge == Badge::Done, |el| el.child(badge_dot(rail.done, icon(IconName::Check, (badge * 0.68).round()).text_color(rail.ondone).into_any_element())))
-            .when(self.badge == Badge::Pause, |el| el.child(badge_dot(rail.pause, icon(IconName::Pause, (badge * 0.6).round()).text_color(rail.bg).into_any_element())))
-            .when(self.badge == Badge::Failed, |el| el.child(badge_dot(rail.muted, icon(IconName::Close, (badge * 0.68).round()).text_color(rail.bg).into_any_element())))
-            .when(self.badge == Badge::Stopped, |el| el.child(badge_dot(rail.muted, icon(IconName::Square, (badge * 0.5).round()).text_color(rail.bg).into_any_element())))
-            .when(self.badge == Badge::Later, |el| el.child(badge_dot(rail.muted, icon(IconName::Clock, (badge * 0.68).round()).text_color(rail.bg).into_any_element())))
-            .when(self.badge == Badge::Idle, |el| {
+            .when(state == Badge::Done, |el| el.child(badge_dot(rail.done, icon(IconName::Check, (badge * 0.68).round()).text_color(rail.ondone).into_any_element())))
+            .when(state == Badge::Pause, |el| el.child(badge_dot(rail.pause, icon(IconName::Pause, (badge * 0.6).round()).text_color(rail.bg).into_any_element())))
+            .when(state == Badge::Failed, |el| el.child(badge_dot(rail.muted, icon(IconName::Close, (badge * 0.68).round()).text_color(rail.bg).into_any_element())))
+            .when(state == Badge::Stopped, |el| el.child(badge_dot(rail.muted, icon(IconName::Square, (badge * 0.5).round()).text_color(rail.bg).into_any_element())))
+            .when(state == Badge::Later, |el| el.child(badge_dot(rail.muted, icon(IconName::Clock, (badge * 0.68).round()).text_color(rail.bg).into_any_element())))
+            .when(state == Badge::Idle, |el| {
                 el.child(div().absolute().top_0().left_0().size(px(size)).rounded_full().border_2().border_dashed().border_color(rail.fg.opacity(0.55)))
                     .child(badge_dot(rail.fg, icon(IconName::Moon, (badge * 0.68).round()).text_color(rail.bg).into_any_element()))
             })

@@ -30,9 +30,9 @@ pub struct RunPage {
 }
 
 impl Host {
-    /// Follows a run while its page shows. Dropping every receiver ends it and notes how far the user has seen.
-    pub fn follow_run(&self, store: &Store, run: &str) -> watch::Receiver<Arc<RunPage>> {
-        let (publish, page) = watch::channel(Arc::<RunPage>::default());
+    /// Follows a run while its page shows, starting from `from`, what an earlier look read. Dropping every receiver ends it and notes how far the user has seen.
+    pub fn follow_run(&self, store: &Store, run: &str, from: Arc<RunPage>) -> watch::Receiver<Arc<RunPage>> {
+        let (publish, page) = watch::channel(from);
         let (host, store, run) = (self.clone(), store.clone(), run.to_owned());
         self.runtime().spawn(async move {
             let key = format!("overview/{}/{run}", host.id());

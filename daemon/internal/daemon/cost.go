@@ -12,9 +12,11 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -328,105 +330,142 @@ func extractPromptText(raw json.RawMessage) (string, bool) {
 	return strings.Join(texts, " "), true
 }
 
+// claudeRead is what was parsed of one transcript. A transcript only grows, so a reading again parses what was appended
+// and no more: a long run's are hundreds of MB together, and `GetCost` is asked after every change of the run.
+type claudeRead struct {
+	mu       sync.Mutex
+	stat     os.FileInfo
+	at       int64 // parsed up to here, at a line's end
+	calls    []costCall
+	info     claudeSessionInfo
+	seen     map[string]bool
+	prompted bool
+}
+
+var claudeReads sync.Map // path -> *claudeRead
+
 func readClaudeCalls(path string) ([]costCall, claudeSessionInfo) {
-	var info claudeSessionInfo
+	kept, _ := claudeReads.LoadOrStore(path, &claudeRead{})
+	r := kept.(*claudeRead)
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	f, err := os.Open(path)
 	if err != nil {
-		return nil, info
+		claudeReads.Delete(path)
+		return nil, claudeSessionInfo{}
 	}
 	defer f.Close()
-
-	var calls []costCall
-	seen := map[string]bool{}
-	prompted := false
+	stat, err := f.Stat()
+	if err != nil {
+		return nil, claudeSessionInfo{}
+	}
+	// Another file under the name, a shorter one or one rewritten in place is read from its start.
+	grown := r.stat != nil && os.SameFile(r.stat, stat) &&
+		(stat.Size() > r.stat.Size() || stat.Size() == r.stat.Size() && stat.ModTime().Equal(r.stat.ModTime()))
+	if !grown {
+		r.at, r.calls, r.info, r.seen, r.prompted = 0, nil, claudeSessionInfo{}, map[string]bool{}, false
+	}
+	if _, err := f.Seek(r.at, io.SeekStart); err != nil {
+		return nil, claudeSessionInfo{}
+	}
+	before := len(r.calls)
 	reader := bufio.NewReaderSize(f, 64*1024)
 	for {
 		line, err := reader.ReadBytes('\n')
-		if len(line) > 0 {
-			hasUsage := bytes.Contains(line, []byte(`"usage"`)) && bytes.Contains(line, []byte(`"assistant"`))
-			if hasUsage || (!prompted && bytes.Contains(line, []byte(`"user"`))) ||
-				(info.entrypoint == "" && bytes.Contains(line, []byte(`"entrypoint"`))) ||
-				(info.cwd == "" && bytes.Contains(line, []byte(`"cwd"`))) ||
-				(!info.rootCommands && bytes.Contains(line, []byte(`"Bash"`))) {
-				var rec rawClaudeRecord
-				if json.Unmarshal(line, &rec) == nil {
-					if info.entrypoint == "" && rec.Entrypoint != "" {
-						info.entrypoint = rec.Entrypoint
+		// A last line without its end is taken once it is whole.
+		if len(line) > 0 && (err == nil || json.Valid(line)) {
+			r.line(line)
+			r.at += int64(len(line))
+		}
+		if err != nil {
+			if !errors.Is(err, io.EOF) {
+				stat = nil // read again from the start
+			}
+			break
+		}
+	}
+	r.stat = stat
+	if len(r.calls) > before {
+		sort.SliceStable(r.calls, func(i, j int) bool { return r.calls[i].t.Before(r.calls[j].t) })
+	}
+	return slices.Clone(r.calls), r.info
+}
+
+func (r *claudeRead) line(line []byte) {
+	hasUsage := bytes.Contains(line, []byte(`"usage"`)) && bytes.Contains(line, []byte(`"assistant"`))
+	if hasUsage || (!r.prompted && bytes.Contains(line, []byte(`"user"`))) ||
+		(r.info.entrypoint == "" && bytes.Contains(line, []byte(`"entrypoint"`))) ||
+		(r.info.cwd == "" && bytes.Contains(line, []byte(`"cwd"`))) ||
+		(!r.info.rootCommands && bytes.Contains(line, []byte(`"Bash"`))) {
+		var rec rawClaudeRecord
+		if json.Unmarshal(line, &rec) == nil {
+			if r.info.entrypoint == "" && rec.Entrypoint != "" {
+				r.info.entrypoint = rec.Entrypoint
+			}
+			if r.info.cwd == "" && rec.Cwd != "" {
+				r.info.cwd = rec.Cwd
+			}
+			if rec.Message != nil {
+				switch rec.Type {
+				case "user":
+					if !r.prompted && !rec.IsMeta {
+						if text, ok := extractPromptText(rec.Message.Content); ok {
+							r.prompted = true
+							r.info.doorbell = strings.HasPrefix(strings.TrimLeft(text, " \t\r\n"), "📬 [mesh]")
+						}
 					}
-					if info.cwd == "" && rec.Cwd != "" {
-						info.cwd = rec.Cwd
+				case "assistant":
+					if !r.info.rootCommands && len(rec.Message.Content) > 0 && bytes.Contains(rec.Message.Content, []byte(`"Bash"`)) {
+						var blocks []struct {
+							Name  string `json:"name"`
+							Input struct {
+								Command string `json:"command"`
+							} `json:"input"`
+						}
+						if json.Unmarshal(rec.Message.Content, &blocks) == nil {
+							for _, b := range blocks {
+								if b.Name == "Bash" && rootCommandRE.MatchString(b.Input.Command) {
+									r.info.rootCommands = true
+									break
+								}
+							}
+						}
 					}
-					if rec.Message != nil {
-						switch rec.Type {
-						case "user":
-							if !prompted && !rec.IsMeta {
-								if text, ok := extractPromptText(rec.Message.Content); ok {
-									prompted = true
-									info.doorbell = strings.HasPrefix(strings.TrimLeft(text, " \t\r\n"), "📬 [mesh]")
-								}
+					if rec.Message.Usage != nil && rec.Message.Model != "<synthetic>" {
+						key := rec.Message.ID
+						if key == "" {
+							key = rec.RequestID
+						}
+						t, terr := parseClaudeTimestamp(rec.Timestamp)
+						if terr == nil && (key == "" || !r.seen[key]) {
+							if key != "" {
+								r.seen[key] = true
 							}
-						case "assistant":
-							if !info.rootCommands && len(rec.Message.Content) > 0 && bytes.Contains(rec.Message.Content, []byte(`"Bash"`)) {
-								var blocks []struct {
-									Name  string `json:"name"`
-									Input struct {
-										Command string `json:"command"`
-									} `json:"input"`
-								}
-								if json.Unmarshal(rec.Message.Content, &blocks) == nil {
-									for _, b := range blocks {
-										if b.Name == "Bash" && rootCommandRE.MatchString(b.Input.Command) {
-											info.rootCommands = true
-											break
-										}
-									}
-								}
+							u := rec.Message.Usage
+							var w5, w1 int64
+							if u.CacheCreation != nil {
+								w5 = u.CacheCreation.Ephemeral5mInputTokens
+								w1 = u.CacheCreation.Ephemeral1hInputTokens
 							}
-							if rec.Message.Usage != nil && rec.Message.Model != "<synthetic>" {
-								key := rec.Message.ID
-								if key == "" {
-									key = rec.RequestID
-								}
-								t, terr := parseClaudeTimestamp(rec.Timestamp)
-								if terr == nil && (key == "" || !seen[key]) {
-									if key != "" {
-										seen[key] = true
-									}
-									u := rec.Message.Usage
-									var w5, w1 int64
-									if u.CacheCreation != nil {
-										w5 = u.CacheCreation.Ephemeral5mInputTokens
-										w1 = u.CacheCreation.Ephemeral1hInputTokens
-									}
-									if extra := u.CacheCreationInputTokens - w5 - w1; extra > 0 {
-										w1 += extra
-									}
-									calls = append(calls, costCall{
-										id:     key,
-										t:      t,
-										model:  rec.Message.Model,
-										input:  u.InputTokens,
-										w5:     w5,
-										w1:     w1,
-										read:   u.CacheReadInputTokens,
-										output: u.OutputTokens,
-									})
-								}
+							if extra := u.CacheCreationInputTokens - w5 - w1; extra > 0 {
+								w1 += extra
 							}
+							r.calls = append(r.calls, costCall{
+								id:     key,
+								t:      t,
+								model:  rec.Message.Model,
+								input:  u.InputTokens,
+								w5:     w5,
+								w1:     w1,
+								read:   u.CacheReadInputTokens,
+								output: u.OutputTokens,
+							})
 						}
 					}
 				}
 			}
 		}
-		if err != nil {
-			if errors.Is(err, io.EOF) {
-				break
-			}
-			return calls, info
-		}
 	}
-	sort.SliceStable(calls, func(i, j int) bool { return calls[i].t.Before(calls[j].t) })
-	return calls, info
 }
 
 // claudeFileCwd is the directory a Claude transcript ran in, read from its first line that names one: run scope probes
