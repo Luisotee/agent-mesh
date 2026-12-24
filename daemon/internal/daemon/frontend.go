@@ -393,19 +393,14 @@ func spawnWork(ctx context.Context, role v1.AgentRole, m *v1.SpawnAgentRequest) 
 	if w := workFrom(ctx); w != nil {
 		return w
 	}
-	w := &buildWork{ui: m.Ui, by: uiNamed}
-	if m.Ui != nil || role != v1.AgentRole_AGENT_ROLE_WORKER || ctx.Value(successorCtxKey{}) != nil {
-		if m.Ui == nil {
-			w.by = ""
-		}
-		return w
+	if m.Ui != nil {
+		return &buildWork{ui: m.Ui, by: uiNamed}
 	}
 	said := frontEndSaid(m.Task)
-	if said == "" {
-		w.by = ""
-		return w
+	if said == "" || role != v1.AgentRole_AGENT_ROLE_WORKER || ctx.Value(successorCtxKey{}) != nil {
+		return &buildWork{}
 	}
-	w.ui, w.by = proto.Bool(said != "no"), uiTask
+	w := &buildWork{ui: proto.Bool(said != "no"), by: uiTask}
 	m.Ui = w.ui
 	if said == "design" && !m.Plan && !isDirectTask(m.Task) && !isReadOnlyTask(m.Task) {
 		m.Task = "Direct task (no plan): a design, with no product code.\n\n" + m.Task
