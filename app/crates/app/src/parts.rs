@@ -283,7 +283,7 @@ pub fn lead_badge(at: LeadAt, color: Hsla, since: Option<Instant>, cx: &App) -> 
             glyphs::BANG,
             BADGE,
             2.6,
-            white(),
+            rail.bg,
             0.,
             since,
             cx,
