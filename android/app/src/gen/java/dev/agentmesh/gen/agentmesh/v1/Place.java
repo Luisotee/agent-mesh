@@ -317,7 +317,7 @@ public  final class Place extends
   private java.lang.String owner_;
   /**
    * <pre>
-   * Whose repo a REMOTE is: the account in its URL, or the host's name when it names no account.
+   * Whose repo a REMOTE is: the account on GitHub, "host/account" elsewhere.
    * </pre>
    *
    * <code>string owner = 6 [json_name = "owner"];</code>
@@ -329,7 +329,7 @@ public  final class Place extends
   }
   /**
    * <pre>
-   * Whose repo a REMOTE is: the account in its URL, or the host's name when it names no account.
+   * Whose repo a REMOTE is: the account on GitHub, "host/account" elsewhere.
    * </pre>
    *
    * <code>string owner = 6 [json_name = "owner"];</code>
@@ -342,7 +342,7 @@ public  final class Place extends
   }
   /**
    * <pre>
-   * Whose repo a REMOTE is: the account in its URL, or the host's name when it names no account.
+   * Whose repo a REMOTE is: the account on GitHub, "host/account" elsewhere.
    * </pre>
    *
    * <code>string owner = 6 [json_name = "owner"];</code>
@@ -356,7 +356,7 @@ public  final class Place extends
   }
   /**
    * <pre>
-   * Whose repo a REMOTE is: the account in its URL, or the host's name when it names no account.
+   * Whose repo a REMOTE is: the account on GitHub, "host/account" elsewhere.
    * </pre>
    *
    * <code>string owner = 6 [json_name = "owner"];</code>
@@ -367,7 +367,7 @@ public  final class Place extends
   }
   /**
    * <pre>
-   * Whose repo a REMOTE is: the account in its URL, or the host's name when it names no account.
+   * Whose repo a REMOTE is: the account on GitHub, "host/account" elsewhere.
    * </pre>
    *
    * <code>string owner = 6 [json_name = "owner"];</code>
@@ -992,7 +992,7 @@ public  final class Place extends
 
     /**
      * <pre>
-     * Whose repo a REMOTE is: the account in its URL, or the host's name when it names no account.
+     * Whose repo a REMOTE is: the account on GitHub, "host/account" elsewhere.
      * </pre>
      *
      * <code>string owner = 6 [json_name = "owner"];</code>
@@ -1004,7 +1004,7 @@ public  final class Place extends
     }
     /**
      * <pre>
-     * Whose repo a REMOTE is: the account in its URL, or the host's name when it names no account.
+     * Whose repo a REMOTE is: the account on GitHub, "host/account" elsewhere.
      * </pre>
      *
      * <code>string owner = 6 [json_name = "owner"];</code>
@@ -1017,7 +1017,7 @@ public  final class Place extends
     }
     /**
      * <pre>
-     * Whose repo a REMOTE is: the account in its URL, or the host's name when it names no account.
+     * Whose repo a REMOTE is: the account on GitHub, "host/account" elsewhere.
      * </pre>
      *
      * <code>string owner = 6 [json_name = "owner"];</code>
@@ -1032,7 +1032,7 @@ public  final class Place extends
     }
     /**
      * <pre>
-     * Whose repo a REMOTE is: the account in its URL, or the host's name when it names no account.
+     * Whose repo a REMOTE is: the account on GitHub, "host/account" elsewhere.
      * </pre>
      *
      * <code>string owner = 6 [json_name = "owner"];</code>
@@ -1045,7 +1045,7 @@ public  final class Place extends
     }
     /**
      * <pre>
-     * Whose repo a REMOTE is: the account in its URL, or the host's name when it names no account.
+     * Whose repo a REMOTE is: the account on GitHub, "host/account" elsewhere.
      * </pre>
      *
      * <code>string owner = 6 [json_name = "owner"];</code>

@@ -18579,7 +18579,7 @@ type Place struct {
 	Name      string `protobuf:"bytes,4,opt,name=name,proto3" json:"name,omitempty"`
 	// For REMOTE, what to give CheckPlace and StartProject.
 	Url string `protobuf:"bytes,5,opt,name=url,proto3" json:"url,omitempty"`
-	// Whose repo a REMOTE is: the account in its URL, or the host's name when it names no account.
+	// Whose repo a REMOTE is: the account on GitHub, "host/account" elsewhere.
 	Owner string `protobuf:"bytes,6,opt,name=owner,proto3" json:"owner,omitempty"`
 	// The repo is the user's: their account's, or one their `gh` login may push to. False is also "can't tell": show the
 	// owner before a start then.
@@ -18849,7 +18849,7 @@ type FirstCommit struct {
 	// Files that stay out: those that look like secrets, are too large for GitHub, or belong to a repo inside the folder.
 	// What `.gitignore` names is in neither list. At most 1000. They stay in the folder; the lead does not see them.
 	LeftOut []*FirstCommitFile `protobuf:"bytes,4,rep,name=left_out,json=leftOut,proto3" json:"left_out,omitempty"`
-	// Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files.
+	// Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files (their names, sizes and times).
 	Seen          string `protobuf:"bytes,5,opt,name=seen,proto3" json:"seen,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

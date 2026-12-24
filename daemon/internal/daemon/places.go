@@ -42,6 +42,7 @@ type placeCache struct {
 	foundAt  time.Time
 	github   []*v1.Place
 	githubAt time.Time
+	loginAt  time.Time
 	login    string
 }
 
@@ -446,16 +447,17 @@ func cloneSource(typed string) (source, host, path string, err error) {
 	return s, host, path, nil
 }
 
-var configURLRE = regexp.MustCompile(`(?m)^\s*url\s*=\s*"?([^"\s]+)`)
+// originRE finds origin's URL in a .git/config: a submodule's or a fork's upstream is another repo.
+var originRE = regexp.MustCompile(`(?m)^\s*\[remote "origin"\][^\[]*?^\s*url\s*=\s*"?([^"\s]+)`)
 
-// clonedHere is the repo of this host that has the remote, "" for none.
+// clonedHere is the repo of this host cloned from there, nil for none.
 func (d *Daemon) clonedHere(ctx context.Context, host, path string) *v1.Place {
 	repos, err := d.hostRepos(ctx)
 	if err != nil {
 		return nil
 	}
 	for _, p := range repos {
-		for _, m := range configURLRE.FindAllStringSubmatch(smallFile(filepath.Join(p.Path, ".git", "config")), -1) {
+		if m := originRE.FindStringSubmatch(smallFile(filepath.Join(p.Path, ".git", "config"))); m != nil {
 			if _, h, at, err := cloneSource(m[1]); err == nil && h == host && strings.EqualFold(at, path) {
 				return p
 			}
@@ -472,8 +474,10 @@ func (d *Daemon) resolveRemote(ctx context.Context, typed, name string) (*v1.Pla
 	}
 	place.Url = source
 	place.Owner = host
-	if owner, _, more := strings.Cut(path, "/"); more {
+	if owner, _, more := strings.Cut(path, "/"); more && host == "github.com" {
 		place.Owner = owner
+	} else if more {
+		place.Owner = host + "/" + owner // an account of the same name elsewhere may be anybody's
 	}
 	if name == "" {
 		if here := d.clonedHere(ctx, host, path); here != nil {
@@ -568,9 +572,9 @@ func (d *Daemon) githubPlaces(ctx context.Context) ([]*v1.Place, string) {
 // githubLogin is the account `gh` is signed in to, "" when it can't be told.
 func (d *Daemon) githubLogin(ctx context.Context) string {
 	d.places.mu.Lock()
-	login := d.places.login
+	login, at := d.places.login, d.places.loginAt
 	d.places.mu.Unlock()
-	if login != "" {
+	if login != "" && d.now().Sub(at) < githubListFor {
 		return login
 	}
 	var me struct {
@@ -580,7 +584,7 @@ func (d *Daemon) githubLogin(ctx context.Context) string {
 		return ""
 	}
 	d.places.mu.Lock()
-	d.places.login = me.Login
+	d.places.login, d.places.loginAt = me.Login, d.now()
 	d.places.mu.Unlock()
 	return me.Login
 }

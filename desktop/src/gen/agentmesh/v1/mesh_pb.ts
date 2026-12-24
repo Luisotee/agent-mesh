@@ -9600,7 +9600,7 @@ export type Place = Message<"agentmesh.v1.Place"> & {
   url: string;
 
   /**
-   * Whose repo a REMOTE is: the account in its URL, or the host's name when it names no account.
+   * Whose repo a REMOTE is: the account on GitHub, "host/account" elsewhere.
    *
    * @generated from field: string owner = 6;
    */
@@ -9756,7 +9756,7 @@ export type FirstCommit = Message<"agentmesh.v1.FirstCommit"> & {
   leftOut: FirstCommitFile[];
 
   /**
-   * Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files.
+   * Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files (their names, sizes and times).
    *
    * @generated from field: string seen = 5;
    */
