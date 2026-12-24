@@ -135,6 +135,12 @@ class TermClient(
         if (_state.value == TermState.Live && wantsRows()) { refit = true; socket?.close() }
     }
 
+    /** The user touched the screen: asks once more. The host doesn't say that the window which made the terminal shorter has left. */
+    fun fillAgain() {
+        asked = null
+        view?.let { (cols, rows) -> fillHeight(cols, rows) }
+    }
+
     /** Asks at the next attach, which follows at once: what is known of the host's size is of this moment. */
     private fun wantsRows(): Boolean {
         val v = view
@@ -161,6 +167,9 @@ class TermClient(
 
     fun start() {
         if (job?.isActive == true) return
+        // An ask left over from an attach that failed was for the host's size of then.
+        grow = null
+        asked = null
         job = scope.launch { loop() }
     }
 
@@ -205,8 +214,8 @@ class TermClient(
             }
             // It closed the stream itself, to ask for the height its view has: no drop.
             if (refit && outcome is Outcome.Retry) outcome = Outcome.Now
-            // After a real drop the host's size may be another one: nothing is asked for on the old one.
-            if (outcome is Outcome.Retry) grow = null
+            // After a real drop the host's size may be another one: nothing is asked for on the old one, and it may be asked again.
+            if (outcome is Outcome.Retry) { grow = null; asked = null }
             when (outcome) {
                 is Outcome.Done -> return
                 is Outcome.Failed -> { _state.value = TermState.Failed(outcome.message); return }
@@ -299,6 +308,7 @@ class TermClient(
                 // that doesn't send this frame is found out by the epoch of its next output, below.)
                 val r = f.resized
                 epoch = r.epoch
+                if (r.rows.toInt() < screen.rows) asked = null // shorter than it was: the view's next change may ask again
                 screen.resize(r.cols.toInt(), r.rows.toInt())
             }
             TermFrame.FrameCase.OUTPUT -> {

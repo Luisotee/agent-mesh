@@ -154,7 +154,7 @@ fun TerminalTab(runtime: HostRuntime, agentId: String, modifier: Modifier = Modi
         }
         Box(Modifier.weight(1f).fillMaxWidth().background(LocalMeshTheme.current.terminal.background).padding(horizontal = 6.dp)) {
             TerminalCanvas(
-                screen, LocalMeshTheme.current.terminal, selection = selection, onSelection = { selection = it }, onTap = { if (typingOn) showKeyboard++ },
+                screen, LocalMeshTheme.current.terminal, selection = selection, onSelection = { selection = it }, onTap = { if (typingOn) showKeyboard++ else if (!phoneSized) client.fillAgain() },
                 phoneSized = phoneSized, onViewport = { c, r -> if (phoneSized) viewport = c to r else client.fillHeight(c, r) },
             )
             if (state is TermState.Failed) {
