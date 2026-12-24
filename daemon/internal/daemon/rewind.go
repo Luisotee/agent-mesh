@@ -643,6 +643,7 @@ func (d *Daemon) UndoRewind(ctx context.Context, req *connect.Request[v1.UndoRew
 	}
 	if plan != nil {
 		kept := rw // the record stays the rewind's own: its count and its snapshots
+		kept.Rewind = proto.CloneOf(rw.Rewind)
 		left, err := d.applyFiles(ctx, a, plan, &kept)
 		out.Files, out.Left = int32(max(len(plan.files)-len(left), 0)), append(out.Left, left...) //nolint:gosec // G115: a count of files
 		if err != nil {

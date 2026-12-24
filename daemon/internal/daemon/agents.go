@@ -1007,7 +1007,10 @@ func (d *Daemon) applyEvents(tx *store.Tx, a *v1.Agent, evs []*adapterv1.AgentEv
 	if turnMayStart(before.State) {
 		for _, ev := range evs {
 			if ev.GetTurnStarted() != nil {
-				id, at := a.Id, ev.Time.AsTime()
+				id, at := a.Id, tx.Now()
+				if ev.Time != nil { // when the CLI began it, where its adapter says
+					at = ev.Time.AsTime()
+				}
 				tx.AfterCommit(func() { d.markTurn(id, at) })
 				break
 			}
