@@ -590,7 +590,8 @@ public  final class SpawnAgentResponse extends
   private java.lang.String note_;
   /**
    * <pre>
-   * Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), "" when it is.
+   * Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), and which kind of
+   * work a worker's build was taken as.
    * </pre>
    *
    * <code>string note = 10 [json_name = "note"];</code>
@@ -602,7 +603,8 @@ public  final class SpawnAgentResponse extends
   }
   /**
    * <pre>
-   * Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), "" when it is.
+   * Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), and which kind of
+   * work a worker's build was taken as.
    * </pre>
    *
    * <code>string note = 10 [json_name = "note"];</code>
@@ -615,7 +617,8 @@ public  final class SpawnAgentResponse extends
   }
   /**
    * <pre>
-   * Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), "" when it is.
+   * Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), and which kind of
+   * work a worker's build was taken as.
    * </pre>
    *
    * <code>string note = 10 [json_name = "note"];</code>
@@ -629,7 +632,8 @@ public  final class SpawnAgentResponse extends
   }
   /**
    * <pre>
-   * Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), "" when it is.
+   * Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), and which kind of
+   * work a worker's build was taken as.
    * </pre>
    *
    * <code>string note = 10 [json_name = "note"];</code>
@@ -640,7 +644,8 @@ public  final class SpawnAgentResponse extends
   }
   /**
    * <pre>
-   * Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), "" when it is.
+   * Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), and which kind of
+   * work a worker's build was taken as.
    * </pre>
    *
    * <code>string note = 10 [json_name = "note"];</code>
@@ -1460,7 +1465,8 @@ public  final class SpawnAgentResponse extends
 
     /**
      * <pre>
-     * Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), "" when it is.
+     * Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), and which kind of
+     * work a worker's build was taken as.
      * </pre>
      *
      * <code>string note = 10 [json_name = "note"];</code>
@@ -1472,7 +1478,8 @@ public  final class SpawnAgentResponse extends
     }
     /**
      * <pre>
-     * Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), "" when it is.
+     * Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), and which kind of
+     * work a worker's build was taken as.
      * </pre>
      *
      * <code>string note = 10 [json_name = "note"];</code>
@@ -1485,7 +1492,8 @@ public  final class SpawnAgentResponse extends
     }
     /**
      * <pre>
-     * Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), "" when it is.
+     * Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), and which kind of
+     * work a worker's build was taken as.
      * </pre>
      *
      * <code>string note = 10 [json_name = "note"];</code>
@@ -1500,7 +1508,8 @@ public  final class SpawnAgentResponse extends
     }
     /**
      * <pre>
-     * Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), "" when it is.
+     * Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), and which kind of
+     * work a worker's build was taken as.
      * </pre>
      *
      * <code>string note = 10 [json_name = "note"];</code>
@@ -1513,7 +1522,8 @@ public  final class SpawnAgentResponse extends
     }
     /**
      * <pre>
-     * Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), "" when it is.
+     * Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), and which kind of
+     * work a worker's build was taken as.
      * </pre>
      *
      * <code>string note = 10 [json_name = "note"];</code>
