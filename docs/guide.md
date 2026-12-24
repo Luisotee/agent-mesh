@@ -185,9 +185,9 @@ The **desktop app** (`app/`, Windows and Linux) and the **Android app** (`androi
 - **Knowledge:** Settings › Knowledge lists your hosts, notes and secrets (a secret's value is typed into a password field and never shown again).
 - **Chat or CLI:** every agent has both, on the same process, and a project shell next to them.
 
-![The desktop app's chat view: a worker's conversation, with the run's pipeline beside it](media/desktop-chat.png)
+![The desktop app's chat view: a worker's conversation, with the files it changed beside it](media/desktop-chat.png)
 
-![Settings, Knowledge: the hosts, notes and secrets agents are told about, on made-up entries](media/desktop-knowledge.png)
+![Knowledge: the servers and notes agents are told about, on made-up entries](media/desktop-knowledge.png)
 
 The Android app opens on your leads, those that need you first, with a tab for each project and its agents under each lead. Prompts (a plan, a question, a permission) are cards you answer in place, an agent's in its lead's chat too, and the plan limits are rings at the top.
 

@@ -2,8 +2,9 @@
 """Takes the README's pictures of the desktop app: a made-up run on a throwaway daemon with fake agents, on a hidden
 screen (ui.sh), never the user's own daemon, runs or repos.
 
-    app/scripts/pictures.py [--out docs/media]     # the pictures and the hero clip's frames (<out>/frames/hero)
-    app/scripts/pictures.py --hold DIR             # stages the run and keeps it up for the phone's clip and the shell's
+    uv run --no-project --with pillow python app/scripts/pictures.py [--out docs/media]
+                                                   # the pictures and the hero clip's frames (<out>/frames/hero)
+    … pictures.py --hold DIR                       # stages the run and keeps it up for the phone's clip and the shell's
                                                    # (android/README.md, scripts/termclip.py) until DIR/release exists
 
 Then `scripts/clips.py` makes the clip and `scripts/promo.py` the framed ones. Needs what ui.sh needs. Look at every picture
@@ -13,10 +14,14 @@ import argparse
 import glob
 import json
 import os
+import shutil
 import subprocess
 import sys
+import threading
 import time
 from datetime import datetime, timedelta, timezone
+
+from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 os.environ['AGENT_MESH_UI_NAME'] = 'pictures'
@@ -162,6 +167,7 @@ class Stage:
         self.mesh('set', '--key', 'titles.model', '--value', 'off')
         api, web = self.repo('shop-api', {}), self.repo('shop-web', {'src/components/ProductCard.tsx': CARD})
         weather = self.repo('weather-api', {})
+        self.mesh('set', '--key', 'projects.looks', '--value', json.dumps({web: {'colour': 'teal'}, api: {'colour': 'violet'}, weather: {'colour': 'sky'}}))
         self.mesh('set', '--key', 'repos.user_approves_plans', '--value', json.dumps([api]))
         self.mesh('set', '--key', 'projects.shown', '--value', json.dumps([web, api, weather]))
         lead, search, hourly = self.lead('Back-in-stock badge', web, 'lead'), self.lead('Fix the search filters', web, 'search'), self.lead('Add hourly forecasts', weather, 'lead')
@@ -197,18 +203,155 @@ class Stage:
         self.mesh('secret', 'set', '--name', 'registry-token', '--kind', 'env', '--about', 'token for the shop container registry', '--from-file', made_up)
 
 
+class Camera:
+    """Drives the window and takes its pictures. Places are in points of the 1440x900 window, which is drawn at double size."""
+
+    def __init__(self, stage, out):
+        self.out, self.raw = out, f'{stage.dir}/raw.png'
+        os.makedirs(out, exist_ok=True)
+
+    def do(self, *steps):
+        for line in ui('do', *steps).splitlines():
+            if not json.loads(line)['ok']:
+                sys.exit(f'{steps}: {line}')
+
+    def press(self, label, wait=1500):
+        self.do(f'click "label:{label}"', f'wait {wait}')
+
+    def labels(self):
+        return [e['label'] for e in json.loads(ui('do', 'find role:button'))['elements']]
+
+    def rest(self):
+        """The pointer off every control, and no notification card over the corner."""
+        self.do('move 720 890', 'wait 600')
+        for _ in range(30):
+            if 'Close' not in self.labels():
+                return
+            time.sleep(1)
+        sys.exit('a notification card stays')
+
+    def take(self, *made):
+        """One look at the window, as (file, box in points or None, width in pixels)."""
+        ui('shot', self.raw)
+        whole = Image.open(self.raw).convert('RGB')
+        for name, box, width in made:
+            im = whole.crop([2 * v for v in box]) if box else whole
+            im = im.resize((width, round(im.height * width / im.width)), Image.Resampling.LANCZOS)
+            path = f'{self.out}/{name}'
+            if name.endswith('.png'):
+                im.save(path, optimize=True)
+            else:
+                im.save(path, 'JPEG', quality=86, optimize=True, progressive=True)
+            print(f'{path}: {im.width}x{im.height}, {os.path.getsize(path) // 1024} KB')
+
+
+class Clip:
+    """Looks at the window as often as it can while the steps run, for scripts/clips.py."""
+
+    def __init__(self, stage, folder):
+        self.folder, self.starts, self.poster, self.on = folder, [], 0, True
+        os.makedirs(folder, exist_ok=True)
+        for old in glob.glob(f'{folder}/*.png'):
+            os.remove(old)
+        with open(f'{stage.dir}/screen.sh') as f:
+            self.display = f.read().split('DISPLAY=:')[1].split()[0]
+        self.stage = stage
+        self.thread = threading.Thread(target=self.run)
+        self.thread.start()
+
+    def run(self):
+        while self.on:
+            self.starts.append(time.time())
+            shot = f'{self.stage.dir}/frame.png'
+            subprocess.run(['docker', 'exec', '-e', f'DISPLAY=:{self.display}', 'agent-mesh-ui-pictures', 'import', '-window', 'root', '-resize', '50%', shot], check=True)
+            shutil.move(shot, f'{self.folder}/{len(self.starts) - 1:03d}.png')
+
+    def mark(self):
+        self.poster = len(self.starts)
+
+    def end(self):
+        self.on = False
+        self.thread.join()
+        ends = self.starts[1:] + [time.time()]
+        with open(f'{self.folder}/clips.json', 'w') as f:
+            json.dump({'durations': [round((b - a) * 1000) for a, b in zip(self.starts, ends)], 'poster': min(self.poster, len(self.starts) - 1)}, f)
+        print(f'{self.folder}: {len(self.starts)} frames')
+
+
+LEAD, PLANNER, BADGE = 'Lead Back-in-stock badge, Waiting on 1 worker', 'Planner Restocked at, Needs you', 'Builder Badge, Building'
+
+
+def pictures(stage, out):
+    cam = Camera(stage, out)
+    cam.press('shop-web', 2500)
+    cam.press(BADGE, 2500)
+    cam.press('Changes panel', 2500)
+    cam.rest()
+    cam.take(('desktop-chat.png', None, 1440))
+    cam.press('Changes panel, open')
+    cam.press(PLANNER, 2500)
+    cam.rest()
+    cam.take(('desktop-run.png', None, 1440), ('feature-plan.jpg', (430, 60, 1340, 890), 1600))
+    cam.press(LEAD, 2000)
+    cam.press('Overview panel')
+    cam.rest()
+    cam.take(('feature-watch.jpg', (0, 50, 1440, 720), 1800))
+    cam.press('Settings')
+    cam.press('Knowledge', 2000)
+    cam.press('web-1')
+    cam.rest()
+    cam.take(('desktop-knowledge.png', None, 1440), ('feature-knowledge.jpg', (430, 60, 1430, 640), 1600))
+
+    # The clip: the plan waits, is opened and approved, and its worker goes on. Last, as it answers the plan.
+    cam.press('shop-web', 1000)
+    cam.press(LEAD, 1000)
+    cam.do('move 720 890', 'wait 600')
+    hero = Clip(stage, f'{out}/frames/hero')
+    time.sleep(1.8)
+    cam.press(PLANNER, 1500)
+    hero.mark()
+    time.sleep(2.5)
+    cam.press('Approve', 900)
+    cam.press(LEAD, 400)
+    stage.idle('shop-api-restocked-at')
+    stage.work('shop-api-restocked-at')
+    time.sleep(4)
+    hero.end()
+
+
+def hold(stage, folder):
+    """Keeps the run up for the phone (its pairing link) and the shell (its environment)."""
+    os.makedirs(folder, exist_ok=True)
+    pairing = json.loads(stage.mesh('pair', '--name', 'phone', '--ttl-seconds', '7200', '--direct-url', f'https://{os.environ["AGENT_MESH_UI_LISTEN"]}', '--format', 'json'))
+    with open(f'{folder}/pair.uri', 'w') as f:
+        f.write(pairing['uri'])
+    with open(f'{folder}/env.sh', 'w') as f:
+        f.write(f"export PATH='{stage.dir}/bin':\"$PATH\"\nexport MESH_STATE='{stage.dir}/state'\n")
+    print(f'up until {folder}/release exists', flush=True)
+    while not os.path.exists(f'{folder}/release'):
+        time.sleep(1)
+
+
 def main():
     args = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     args.add_argument('--out', default=os.path.join(HERE, '../../docs/media'))
     args.add_argument('--hold', metavar='DIR')
     args = args.parse_args()
     if args.hold:
-        os.environ.setdefault('AGENT_MESH_UI_LISTEN', '127.0.0.1:47831')
+        os.environ.setdefault('AGENT_MESH_UI_LISTEN', '127.0.0.1:47931')
     os.environ['AGENT_MESH_UI_SCALE'] = '2'
     ui('start', '1440x900')
-    stage = Stage()
-    stage.play()
-    stage.servers()
+    try:
+        stage = Stage()
+        stage.play()
+        stage.servers()
+        if args.hold:
+            hold(stage, args.hold)
+        else:
+            pictures(stage, os.path.abspath(args.out))
+    finally:
+        if not os.environ.get('PICTURES_KEEP'):
+            ui('stop')
 
 
 if __name__ == '__main__':

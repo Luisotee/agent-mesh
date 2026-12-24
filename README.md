@@ -16,7 +16,7 @@
 <p align="center">
   <picture>
     <source srcset="docs/media/hero.webp" type="image/webp">
-    <img src="docs/media/hero.poster.jpg" alt="The desktop app: a worker's plan in shop-api, with Approve and Request changes" width="100%">
+    <img src="docs/media/hero.poster.jpg" alt="The desktop app: a worker's plan for shop-api waits, is opened and approved, and the worker goes on to build it" width="100%">
   </picture>
 </p>
 
@@ -24,13 +24,13 @@
 
 <img src="docs/media/feature-plan.jpg" alt="A plan with findings, steps and done-when, Approve and Request changes" width="100%">
 
-**Every agent in one view.** A tile for each live agent with its last lines, what needs you at the top, one click into its terminal or chat.
+**Every agent in one view.** A lead with its agents under it, each task's road to a merged PR beside the chat, and a yellow mark on what needs you.
 
-<img src="docs/media/feature-watch.jpg" alt="Watch all: a tile for each live agent, with what needs you at the top" width="100%">
+<img src="docs/media/feature-watch.jpg" alt="A lead's chat with its agents in the sidebar and the overview of its tasks, one of them waiting for you" width="100%">
 
 **Your servers, known to every agent.** Hosts, notes and secrets live in one knowledge store; agents use a secret and never read it.
 
-<img src="docs/media/feature-knowledge.jpg" alt="Settings, Knowledge: guidance, hosts and notes" width="100%">
+<img src="docs/media/feature-knowledge.jpg" alt="Knowledge: a server with its address, its login and what runs on it" width="100%">
 
 **Keep working from your phone.** Answer what needs you, read an agent and send it a message from the Android app.
 

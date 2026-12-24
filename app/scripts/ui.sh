@@ -17,7 +17,7 @@
 # AGENT_MESH_UI_PROFILE=release runs a release build (to measure CPU and memory).
 # AGENT_MESH_APP_FPS sets the rate of the app's motion, to compare CPU.
 # AGENT_MESH_UI_SCALE=2 draws every point as 2x2 pixels, for sharp pictures.
-# AGENT_MESH_UI_LISTEN=127.0.0.1:47831 lets a phone pair with the throwaway daemon (`adb reverse`).
+# AGENT_MESH_UI_LISTEN=127.0.0.1:47931 lets a phone pair with the throwaway daemon (`adb reverse`).
 # AGENT_MESH_UI_NAME separates two sessions on one machine. The user's own state is never touched.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -88,12 +88,14 @@ start() {
   d="$(mktemp -d /tmp/amui.XXXXXX)"
   echo "$d" >"$session"
   mkdir -p "$d/bin" "$d/state" "$d/home" "$d/run"
+  # Agents are told where their protocol is, and a picture may show it: a path that names nobody.
+  cp -R "$root/daemon/share" "$d/share"
   chmod 700 "$d" "$d/run"
   (cd "$root/daemon" && go build -o "$d/bin/" ./cmd/meshd ./cmd/mesh ./cmd/mesh-term &&
     go build -o "$d/bin/claude" ./internal/testutil/fakeclaude)
   env -i PATH="$d/bin:/usr/bin:/bin" HOME="$d/home" TMPDIR="$d/run" \
     "$d/bin/meshd" --state "$d/state" --cli "claude=$d/bin/claude" \
-    --share "$root/daemon/share" --agent-env FAKECLAUDE_BOX=1 --agent-env FAKECLAUDE_TRANSCRIPT=1 \
+    --share "$d/share" --agent-env FAKECLAUDE_BOX=1 --agent-env FAKECLAUDE_TRANSCRIPT=1 \
     ${AGENT_MESH_UI_LISTEN:+--listen "$AGENT_MESH_UI_LISTEN"} \
     --relay-url http://127.0.0.1:1 --relay-tcp 127.0.0.1:1 >"$d/meshd.log" 2>&1 &
 

@@ -7,7 +7,8 @@ agent-mesh is a Go daemon, a generated CLI, a desktop app in Rust, a browser cli
 | Part | Needs |
 |---|---|
 | daemon, `mesh` CLI, relay | Go (see `daemon/go.mod`), [buf](https://buf.build), and a C compiler for `go test -race` (the check scripts also find user-local installs under `~/.local/go`, `~/.local/opt/buf`, `~/.local/opt/zigcc`) |
-| desktop | Node and pnpm 11 |
+| desktop app | Rust and Zig 0.15.2; Docker on a machine without a C compiler (`app/CLAUDE.md`) |
+| browser client | Node and pnpm 11 |
 | Android | JDK 17+ and the Android SDK (Gradle downloads the rest) |
 | docs, install, tests | Python 3.12+ and `uv` (`uvx pytest`) |
 
@@ -33,9 +34,9 @@ Do not run a real `claude`, `agy`, Copilot or OpenCode from a test: the suites u
 - Branch off `main`, one topic per branch. A PR that depends on another says so and is stacked on it.
 - Keep a PR reviewable: hand-written files over lines, one plan step per PR; generated code, lockfiles and fixtures are not counted in its size.
 - Write the PR body for someone who has not read the code: the result first, why this shape, what you ran (the real gate output), and any decision you made. Never merge or deploy; the maintainer merges.
-- **Generated code is never edited by hand.** Change the `.proto` (or the generator's input) and regenerate: `cd proto && buf generate`, `cd desktop && pnpm gen`, `android/scripts/gen.sh`; commit all three clients and run all three checks. The same for the `packages` the scripts generate.
+- **Generated code is never edited by hand.** Change the `.proto` (or the generator's input) and regenerate: `cd proto && buf generate`, `cd web && pnpm gen`, `android/scripts/gen.sh`, `app/scripts/gen.sh`; commit all four clients and run their checks. The same for the `packages` the scripts generate.
 - Docs describe behaviour: a behaviour change updates `daemon/README.md`, the relevant part's rules file, and `README.md`/`docs/apps.md` when they describe it, in the same PR. Keep each rules file under 24,000 bytes (agy truncates past that).
-- The README's desktop pictures and clips (`docs/media`, `docs/media/tour`) are made by `cd desktop && pnpm build && pnpm shots` (a fake run on a throwaway daemon, never real data); re-take them when the UI they show changes. Keep each clip under 1.5 MB. Long reference text goes in `docs/` (the README stays a short front page: `docs/README.md` indexes it).
+- The README's desktop pictures and its first clip (`docs/media`) are made by `uv run --no-project --with pillow python app/scripts/pictures.py`, then `scripts/clips.py` and `scripts/promo.py` (a fake run on a throwaway daemon, never real data); re-take them when the UI they show changes, and look at each one before you commit it. Keep each clip under 1.5 MB. Long reference text goes in `docs/` (the README stays a short front page: `docs/README.md` indexes it).
 
 ## Where a change goes
 
