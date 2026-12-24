@@ -45,6 +45,7 @@ import dev.agentmesh.android.store.applyFrame
 import dev.agentmesh.android.store.applyShell
 import dev.agentmesh.android.store.markedRead
 import dev.agentmesh.android.store.withSettings
+import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.gen.agentmesh.v1.Cursor
 import dev.agentmesh.gen.agentmesh.v1.HelloResponse
 import dev.agentmesh.gen.agentmesh.v1.Setting
