@@ -16,6 +16,7 @@
 #
 # AGENT_MESH_UI_PROFILE=release runs a release build (to measure CPU and memory).
 # AGENT_MESH_APP_FPS sets the rate of the app's motion, to compare CPU.
+# AGENT_MESH_UI_LISTEN=127.0.0.1:47831 lets a phone pair with the throwaway daemon (`adb reverse`).
 # AGENT_MESH_UI_NAME separates two sessions on one machine. The user's own state is never touched.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -92,6 +93,7 @@ start() {
   env -i PATH="$d/bin:/usr/bin:/bin" HOME="$d/home" TMPDIR="$d/run" \
     "$d/bin/meshd" --state "$d/state" --cli "claude=$d/bin/claude" \
     --share "$root/daemon/share" --agent-env FAKECLAUDE_BOX=1 --agent-env FAKECLAUDE_TRANSCRIPT=1 \
+    ${AGENT_MESH_UI_LISTEN:+--listen "$AGENT_MESH_UI_LISTEN"} \
     --relay-url http://127.0.0.1:1 --relay-tcp 127.0.0.1:1 >"$d/meshd.log" 2>&1 &
 
   # AGENT_MESH_UI_FIRST=1: the app as on its first start, with no host given.
