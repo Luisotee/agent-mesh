@@ -245,8 +245,10 @@ function leadsOf(hostId: string, s: HostState, asking: ReadonlySet<string>): Lea
   const out: Lead[] = []
   for (const run of Object.values(s.runs)) {
     const members = (byRun.get(run.id) ?? []).sort(order)
-    if (members.length > 0 && members.every((a) => a.archived)) continue
-    const lead = members.find((a) => a.role === AgentRole.ROOT && !a.archived)
+    // The host archives a stopped lead by itself: its run is still one of the finished ones, opened at that lead.
+    const archived = members.length > 0 && members.every((a) => a.archived)
+    const roots = members.filter((a) => a.role === AgentRole.ROOT)
+    const lead = roots.find((a) => !a.archived) ?? (run.leadId ? undefined : roots[0])
     const known = new Set(members.map((a) => a.id))
     const children = new Map<string, Agent[]>()
     const tops: Agent[] = []
@@ -270,7 +272,7 @@ function leadsOf(hostId: string, s: HostState, asking: ReadonlySet<string>): Lea
     row.finished = members.filter((a) => a.role !== AgentRole.ROOT && !isAlive(a) && !inTree.has(a.id)).sort((a, b) => seenAt(b) - seenAt(a))
     row.needs = shown.filter((a) => asking.has(a.id)).length
     row.last = Math.max(row.created, ...members.map(seenAt))
-    row.earlier = run.status === RunStatus.CLOSED || (members.length > 0 && !members.some(isAlive) && !(row.ledBy && isAlive(row.ledBy)))
+    row.earlier = archived || run.status === RunStatus.CLOSED || (members.length > 0 && !members.some(isAlive) && !(row.ledBy && isAlive(row.ledBy)))
     out.push(row)
   }
   return out.sort((a, b) => b.created - a.created || a.run.id.localeCompare(b.run.id))
