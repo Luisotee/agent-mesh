@@ -12,9 +12,18 @@ pub fn repo_name(repo: &str) -> &str {
     trimmed.rsplit(['/', '\\']).next().filter(|n| !n.is_empty()).unwrap_or(repo)
 }
 
-/// The first line with words in it, at most 80 characters.
+/// The first line with words in it, without the marks Markdown puts round them ("# Plan: return `id`").
+pub fn plain_line(text: &str) -> String {
+    let line = text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default();
+    // A heading's marks have a space after them; `#12` is a pull request.
+    let rest = line.trim_start_matches('#');
+    let line = if rest.starts_with(' ') { rest.trim_start() } else { line };
+    line.replace("**", "").replace('`', "")
+}
+
+/// That line, at most 80 characters.
 pub fn first_line(text: &str) -> String {
-    text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default().chars().take(80).collect()
+    plain_line(text).chars().take(80).collect()
 }
 
 /// A short name for an agent, two to four words: the one its starter wrote, else its name without its repo's, in words.
@@ -199,4 +208,16 @@ pub fn wait_until(w: &AgentWait) -> Option<SystemTime> {
 
 pub(crate) fn cut(text: &str, most: usize) -> String {
     if text.chars().count() <= most { text.to_owned() } else { text.chars().take(most - 1).chain(['…']).collect() }
+}
+
+/// An entry that is the repo's folder. The host's `~` is a user's home, which only the shape of the repo's path tells: a
+/// home of another shape is not recognised.
+pub fn at_path(entry: &str, repo: &str) -> bool {
+    let (entry, repo) = (entry.trim().trim_end_matches(['/', '\\']).replace('\\', "/"), repo.trim_end_matches(['/', '\\']).replace('\\', "/"));
+    let Some(rest) = entry.strip_prefix("~/") else { return entry == repo };
+    let Some(home) = repo.strip_suffix(rest).and_then(|r| r.strip_suffix('/')) else { return false };
+    // A Windows home has its drive first.
+    let home = home.split_once(':').map_or(home, |(_, path)| path);
+    let users = ["/home/", "/var/home/", "/Users/"];
+    matches!(home, "/root" | "/var/root") || users.iter().any(|p| home.strip_prefix(p).is_some_and(|user| !user.contains('/')))
 }

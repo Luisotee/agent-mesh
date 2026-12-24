@@ -333,7 +333,7 @@ impl View {
 
     fn add_button(&self, cx: &mut Context<Self>) -> AnyElement {
         let me = cx.weak_entity();
-        let groups: Vec<String> = self.ctx.state().lists.groups.iter().map(|g| g.name.clone()).collect();
+        let groups: Vec<(String, String)> = self.ctx.state().lists.groups.iter().map(|g| (g.name.clone(), g.title.clone())).collect();
         let button: Button = kit::button("add-guidance", "Add", Some(IconName::Plus), cx);
         button
             .dropdown_menu(move |menu, _, _| {
@@ -345,9 +345,9 @@ impl View {
                     .item(PopupMenuItem::new("For a kind of job…").on_click(move |_, window, cx| {
                         let _ = topic.update(cx, |this, cx| this.add_topic(window, cx));
                     }));
-                groups.iter().fold(menu, |menu, group| {
+                groups.iter().fold(menu, |menu, (group, title)| {
                     let (me, scope) = (me.clone(), format!("group:{group}"));
-                    menu.item(PopupMenuItem::new(format!("For {group}")).on_click(move |_, window, cx| {
+                    menu.item(PopupMenuItem::new(format!("For {title}")).on_click(move |_, window, cx| {
                         let _ = me.update(cx, |this, cx| this.add(scope.clone(), window, cx));
                     }))
                 })

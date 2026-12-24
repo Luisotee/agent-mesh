@@ -5,7 +5,8 @@ The public landing page: a prerendered page, and `/privacy`. It follows one mess
 `pnpm install && pnpm build` writes a static folder to `dist/`: `index.html`, and everything else under `site/`, since the browser client shares the address. It runs from any path of a web server (not from `file://`: browsers refuse its scripts there).
 
 - `src/facts.ts` holds the example the page tells and the list of CLIs. The project in it is made up. The models are what `mesh route` picked for the plans named there, so check them again when the catalog changes.
-- `src/page/story.tsx` is the scroll story, `src/page/super.tsx` the app with a super project open, `src/page/page.tsx` the rest of the page. The pinned card shows the stage under the middle of the window, computed from the scroll position alone.
+- `src/page/story.tsx` is the scroll story, `src/page/super.tsx` the app with a super project open, `src/page/page.tsx` the rest of the page. `src/page/back-to-install.tsx` is the Install button that comes back when one scrolls up past the first screen. The pinned card shows the stage under the middle of the window, computed from the scroll position alone.
+- `public/404.html` answers an unknown address. Without it Cloudflare Pages answers with the front page and 200, which under `/assets/` would be kept for a year as a script.
 - `public/site/enter.js` sends old links of the browser client, and people who use it, on to `/app/`.
 - `src/analytics.ts` counts visits with PostHog (EU) without cookies and without their library (it posts the few events itself), and `public/_worker.js` passes them on from `/ingest/`, so the browser talks to this site alone. It counts only on agent-mesh.luisotee.com, only in a build given `VITE_POSTHOG_KEY`, and sends addresses without their query and fragment. A click is counted when the element has `data-count`.
 - `privacy.html` and `src/page/privacy.tsx` are `/privacy`, built from `docs/privacy.md`, with no script.

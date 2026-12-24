@@ -13,7 +13,7 @@ export const STAGE_WORD: Record<Stage, string> = {
   review: 'Review',
   checks: 'Checks',
   needs: 'Needs you',
-  done: 'Done',
+  done: 'Finished',
   failed: 'Failed',
 }
 

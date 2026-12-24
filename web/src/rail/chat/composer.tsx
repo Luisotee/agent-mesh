@@ -140,8 +140,9 @@ export function Composer({ host, agentId, readOnly, onSent, openTerminal, active
   const atPrompt = agent.state === AgentState.NEEDS_INPUT
   // Quiet for a while, a working agent shows as unknown: it may still be at work, so Stop stays.
   const working = agent.state === AgentState.WORKING || agent.state === AgentState.UNKNOWN || atPrompt
-  // Only Claude Code's interrupt key is known to the host (`interrupt-esc`, TODO.md for the other CLIs).
-  const canStop = agent.kind === 'claude' && !adopted
+  // Every CLI: whether a turn can be ended is the host's to say, and its refusal shows under the box. A session the user
+  // adopted has no terminal of the daemon's to stop it in.
+  const canStop = !adopted && !!agent.terminalId
   // Send now: ahead of a running turn, for the CLIs the host can do it for (all but Copilot); never at a prompt the agent waits at.
   const canSendNow = working && !atPrompt && agent.kind !== 'copilot' && !adopted
   // For the CLIs the host lists (`app.send_now`) Enter sends now and Ctrl+Enter queues; for the others it is the other way round.
@@ -252,7 +253,7 @@ export function Composer({ host, agentId, readOnly, onSent, openTerminal, active
     }
   }
   async function stop() {
-    // One at a time: a second Esc at an agent that already stopped would open Claude's rewind menu.
+    // One at a time: a second Esc at an agent that already stopped would open its CLI's rewind menu.
     if (stopRef.current) return
     stopRef.current = true
     setStopping(true)
@@ -403,7 +404,7 @@ export function Composer({ host, agentId, readOnly, onSent, openTerminal, active
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm text-muted-foreground">{why}</p>
           {!readOnly && replacedBy && run && <Action disabled={busy} onClick={() => { setBusy(true); void giveBack(app, host, run).finally(() => setBusy(false)) }}>Take it back</Action>}
-          {!readOnly && !replacedBy && stopped(agent) && !agent.archived && <Action disabled={busy} onClick={() => { setBusy(true); void resume(app, host.info.id, agent).finally(() => setBusy(false)) }}>Resume</Action>}
+          {!readOnly && !replacedBy && stopped(agent) && <Action disabled={busy} onClick={() => { setBusy(true); void resume(app, host.info.id, agent).finally(() => setBusy(false)) }}>Resume</Action>}
         </div>
       )}
       {unstopped && <p role="alert" className="text-sm text-needtx">{unstopped}</p>}

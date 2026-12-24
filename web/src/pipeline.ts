@@ -34,7 +34,7 @@ export interface PipelineRow {
   /** The step the ring is on; `steps.length` when every step is passed. */
   at: number
   tone: RowTone
-  /** The word beside the title: the stage's, or "Ready to merge", "Held by you", "Fixing". */
+  /** The word beside the title: the agent's own (`said`), else the stage's, "Ready to merge", "Held by you" or "Fixing". */
   word: string
   /** What it is doing, one line, from live facts (never prose the worker wrote about itself). */
   doing: string
@@ -96,9 +96,9 @@ function afterBuild(pr: PullRequest): { at: number; word?: string } {
 }
 
 /** Words that say more of an agent than the step of the road it is at. */
-const withoutRoad = (said?: string) => said === 'Stopped' || said === 'Quiet'
+const withoutRoad = (said?: string) => said === 'Stopped' || said === 'Quiet' || said === 'At a limit'
 
-/** `said`: what the agent's own row says it does; the task says the same where it has no stage to add (`app/`'s `pipeline.rs`). */
+/** `said`: what the agent's own row says it does, which the task says too unless it needs the user or failed (`app/`'s `pipeline.rs`). */
 function rowOf(a: OverviewAgent, repo: string, said?: string): PipelineRow {
   const stage = STAGES[a.stage]
   const pr = prOf(a, stage)
@@ -112,7 +112,7 @@ function rowOf(a: OverviewAgent, repo: string, said?: string): PipelineRow {
   // No pull request: a worker that reported has done its job (the short road); an idle one waits for a task.
   if (!pr && (stage === 'done' || stage === undefined)) {
     if (stage === 'done' || a.report) {
-      return { ...base, kind: 'work', steps: NO_STEPS, at: 0, tone: 'done', word: 'Done', doing: line(a.report, a.stageDetail, a.about), rank: STAGE_RANK.done }
+      return { ...base, kind: 'work', steps: NO_STEPS, at: 0, tone: 'done', word: 'Finished', doing: line(a.report, a.stageDetail, a.about), rank: STAGE_RANK.done }
     }
     const word = said ?? (a.state === AgentState.STARTING ? 'Starting' : 'Idle')
     const doing = line(withoutRoad(said) ? '' : a.now, a.about)
@@ -150,20 +150,19 @@ function rowOf(a: OverviewAgent, repo: string, said?: string): PipelineRow {
       const next = afterBuild(pr!)
       at = next.at
       word = next.word ?? word
-      doing = [`#${pr!.number}`, pr!.checks && `checks ${pr!.checks}`].filter(Boolean).join(' · ')
+      // The agent's own word stands beside its title, so what its pull request waits for goes in the line.
+      const waits = !a.reviewed ? 'not reviewed' : at !== MERGE ? '' : pr!.held ? 'held by you' : 'ready to merge'
+      doing = [`#${pr!.number}`, pr!.checks && `checks ${pr!.checks}`, waits].filter(Boolean).join(' · ')
     }
   }
   // Review is ticked only once a review round ran: an open pull request nobody reviewed stays at the Review step.
   const atMerge = at === MERGE
-  if (pr && !a.reviewed && at > REVIEW) {
-    at = REVIEW
-    if (word === 'Ready to merge' || word === 'Checks') word = 'Not reviewed'
-  }
+  if (pr && !a.reviewed && at > REVIEW) at = REVIEW
   const resting = stage === 'done' || !stage
   // At rest, failing checks are a failure for the eye and the order; otherwise the step says it (ready to merge, or at its checks).
   const failing = resting && pr?.checks === 'failing'
   const tone: RowTone = failing ? 'failed' : resting ? (atMerge ? 'review' : 'checks') : stage
-  if (said && withoutRoad(said) && !base.needs && stage !== 'failed') word = said
+  if (said && !base.needs && stage !== 'failed') word = said
   return { ...base, kind: 'change', steps: CHANGE_STEPS, at, tone, word, doing, rank: failing ? STAGE_RANK.failed : resting ? 1 : rank }
 }
 

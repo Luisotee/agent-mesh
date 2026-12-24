@@ -3,9 +3,9 @@ import { useEffect, useRef, type CSSProperties } from 'react'
 import { AgentStep } from '@/gen/agentmesh/v1/types_pb'
 import { cn } from '@/lib/utils'
 import type { Lead } from '../lists'
-import { LEAD_AT_WORD, leadAt, type LeadAt } from '../look'
+import { leadAt, type LeadAt } from '../look'
 import type { HostLists } from '../use'
-import { leadTitle } from '../words'
+import { doing, leadTitle } from '../words'
 
 /**
  * What shows activity, as the desktop app draws it (`app/crates/app/src/{glyphs,motion,lights}.rs`): each acts once as
@@ -102,7 +102,9 @@ const ORDER: LeadAt[] = ['asks', 'failed', 'working', 'held', 'waiting', 'idle']
 export function LeadBadges({ at, leads, className }: { at: HostLists; leads: Lead[]; className?: string }) {
   if (leads.length === 0) return null
   const rows = leads.map((lead) => ({ lead, is: leadAt(lead, at.lists) })).sort((a, b) => ORDER.indexOf(a.is) - ORDER.indexOf(b.is))
-  const said = rows.map((r) => `${leadTitle(r.lead, at.lists)}: ${LEAD_AT_WORD[r.is]}`).join('\n')
+  // Each in its row's word, unless anyone of its team needs the user.
+  const word = (r: (typeof rows)[number]) => (r.is === 'asks' ? 'Needs you' : r.lead.agent ? doing(at.host.store.getState(), at.lists, r.lead.agent) : 'Idle')
+  const said = rows.map((r) => `${leadTitle(r.lead, at.lists)}: ${word(r)}`).join('\n')
   return (
     <span role="img" aria-label={said} title={said} className={cn('flex shrink-0 items-center justify-center gap-0.5', className)}>
       {rows.slice(0, BADGES).map((r) => <LeadBadge key={r.lead.run.id} at={r.is} />)}

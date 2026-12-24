@@ -32,12 +32,12 @@ export const PLAN = [
   "List the members who were charged twice. Refunds stay with you.",
 ]
 
-/** Every CLI the daemon has an adapter for (daemon/internal/adapter; `cursor` there is Grok Build). */
+/** Every CLI the daemon has an adapter for (daemon/internal/adapter; `cursor` there is Grok Build, and drives `grok`). */
 export const CLIS: { mark: Vendor; name: string; plan: string }[] = [
   { mark: "claude", name: "Claude Code", plan: "Your Claude plan" },
   { mark: "codex", name: "Codex", plan: "Your ChatGPT plan" },
   { mark: "antigravity", name: "Antigravity", plan: "Your Google AI plan" },
   { mark: "opencode", name: "OpenCode", plan: "OpenCode Go, or models on your own machine" },
-  { mark: "xai", name: "Grok Build", plan: "Your Grok plan" },
+  { mark: "xai", name: "Grok Build", plan: "Your Grok plan. The successor of Cursor's CLI" },
   { mark: "copilot", name: "GitHub Copilot", plan: "Your Copilot plan" },
 ]

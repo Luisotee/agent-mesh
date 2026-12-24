@@ -5,6 +5,7 @@ import { waitingCount } from './derive'
 import { createMeshClient, type MeshClient } from './actions'
 import { HostConnection } from './connection'
 import { messageLoader } from './messages'
+import { closedRunsReader } from './closed'
 import { hostRefresher } from './refresh'
 import { noticeFor } from './notify'
 import { appPrefs } from './prefs'
@@ -29,6 +30,8 @@ export interface HostRuntime {
   loadMessages(runId: string, retry?: boolean): void
   /** Reads the host's accounts again: they emit no event, so the Accounts screen calls this when it opens and after every write. */
   reloadAccounts(): Promise<void>
+  /** Reads the agents of the older closed runs too (`closed.ts`). */
+  readOlderRuns(): void
   /** A terminal's stream, by the path `OpenTerminal` gave. */
   openSocket(path: string, onEvent: (e: SocketEvent) => void): SocketHandle
 }
@@ -47,6 +50,7 @@ export function connectHost(api: Pick<PlatformApi, 'request' | 'openSocket' | 's
   const sink = storeSink(store)
   const loader = messageLoader(client, store, sink.log)
   const refresher = hostRefresher(client, store, sink.log)
+  const closedRuns = closedRunsReader(client, store, sink.log)
   // Setting changes that arrive while the list is on its way are applied on top of it, not lost to it (and a late
   // list of an older connection is dropped).
   let settingsLoad = 0
@@ -92,7 +96,9 @@ export function connectHost(api: Pick<PlatformApi, 'request' | 'openSocket' | 's
         }
       }
       if (f.case === 'snapshot') {
-        void loader.resync(f.value.runs)
+        // The closed runs held are topped up too: one may have said more before it closed.
+        void loader.resync(Object.values(store.getState().runs))
+        closedRuns.load()
         const mine = ++settingsLoad
         pendingSettings = []
         void listProfiles(client)
@@ -123,8 +129,10 @@ export function connectHost(api: Pick<PlatformApi, 'request' | 'openSocket' | 's
       if (settingsReload) clearTimeout(settingsReload)
       refresher.stop()
       loader.stop()
+      closedRuns.stop()
     },
     loadMessages: (runId, retry) => void (retry ? loader.retry(runId) : loader.ensure(runId)),
+    readOlderRuns: closedRuns.older,
     reloadAccounts: () =>
       listAccounts(client)
         .then((r) => {

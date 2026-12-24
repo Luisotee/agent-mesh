@@ -81,10 +81,25 @@ verify() {
   local dir="$1" arch
   [[ -f "$dir/SHA256SUMS" ]] || { echo "release.sh: $dir/SHA256SUMS is missing" >&2; exit 1; }
   check_sums "$dir" || { echo "release.sh: a checksum does not match (corrupted or tampered archive)" >&2; exit 1; }
-  local n os
+  local n os v f
   for os in linux darwin; do
     n=$(find "$dir" -maxdepth 1 -name "agent-mesh_*_${os}_*.tar.gz" | wc -l)
     [[ "$n" == 2 ]] || { echo "release.sh: expected two $os archives, found $n" >&2; exit 1; }
+  done
+  # A release with the apps has all of them: without a latest*.yml the Electron apps up to v0.6.15 never find this one.
+  if [[ -n "$(find "$dir" -maxdepth 1 \( -name 'agent-mesh-*' -o -name 'agent-mesh_*_android*' -o -name 'latest*.yml' \) -print -quit)" ]]; then
+    v="$(basename "$(find "$dir" -maxdepth 1 -name 'agent-mesh_*_linux_amd64.tar.gz' | head -1)" _linux_amd64.tar.gz)"; v="${v#agent-mesh_v}"
+    for f in "agent-mesh-desktop_${v}_amd64.deb" "agent-mesh-desktop_${v}_arm64.deb" "agent-mesh-$v.AppImage" "agent-mesh-$v-arm64.AppImage" \
+      "agent-mesh-Setup-$v.exe" "agent-mesh-$v-win.zip" "agent-mesh-$v-arm64-win.zip" latest.yml latest-linux.yml latest-linux-arm64.yml \
+      "agent-mesh_v${v}_android.apk" "agent-mesh_v${v}_android.aab"; do
+      [[ -f "$dir/$f" ]] || { echo "release.sh: the release has apps, but no $f" >&2; exit 1; }
+    done
+  fi
+  # Every file is under the signature: what the list leaves out is not part of the release.
+  for f in "$dir"/*; do
+    f="${f##*/}"
+    [[ "$f" == SHA256SUMS* ]] || awk -v f="$f" '{ sub(/^\*/, "", $2) } $2 == f { found = 1 } END { exit !found }' "$dir/SHA256SUMS" \
+      || { echo "release.sh: $f is not in SHA256SUMS" >&2; exit 1; }
   done
   if [[ -f "$dir/SHA256SUMS.minisig" ]]; then
     [[ -n "$pubkey" ]] || { echo "release.sh: SHA256SUMS.minisig is there but no pinned public key: pass --pubkey (a .pub beside the archive is not a pin)" >&2; exit 1; }

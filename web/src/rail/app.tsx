@@ -42,7 +42,7 @@ import { Rail, everyProject } from './shell/rail'
 import { PhoneTop, TitleBar } from './shell/title-bar'
 import { ProjectPane, ranked } from './shell/tree'
 import { lookByName, wear, RAIL } from './theme'
-import { useLists, usePlace, type HostLists } from './use'
+import { useLists, useOlderRuns, usePlace, type HostLists } from './use'
 
 const TerminalView = lazy(() => import('@/components/terminal-view').then((t) => ({ default: t.TerminalView })))
 
@@ -111,6 +111,8 @@ function SignIn({ opened, onDone, back }: { opened?: OpenedLink; onDone: () => v
     <div className="grid h-dvh place-items-center overflow-y-auto p-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom),var(--keyboard-inset,0px))]">
       <main className="flex w-full max-w-[30rem] flex-col gap-5">
         <h1 className="text-[28px] leading-tight font-bold tracking-tight">Sign in to agent-mesh</h1>
+        {/* For someone who only has the address: the hosted page's `/` is the front page. */}
+        {app.api.browserSignIn && !back && <p className="text-muted-foreground">You need a computer that runs agent-mesh: <a href="/#install" className="text-foreground underline underline-offset-2">install it</a>.</p>}
         {app.api.browserSignIn ? <HostedSignIn opened={opened} onDone={onDone} /> : <ServedSignIn />}
         {back && <Action onClick={onDone} className="self-start">Back to agent-mesh</Action>}
       </main>
@@ -381,11 +383,14 @@ function Offline({ host }: { host: HostRuntime }) {
 function Gone({ route, at }: { route: Route; at?: HostLists }) {
   const known = useAppState((s) => s.hosts)
   const retry = useCallback(() => at?.host.connection.retryNow(), [at])
+  const here = route.at === 'project' && !!at?.lists.projects.some((p) => projectRoute(p).project === route.project)
+  const older = useOlderRuns(at, !!at?.up && (route.at === 'agent' || route.at === 'project') && !here)
   if (route.at === 'agent' || route.at === 'project') {
     if (!known.some((h) => h.info.id === route.host)) return <Empty title="Not signed in to this computer">This address belongs to a computer this browser does not know.</Empty>
-    if (at?.loading) return <div role="status" aria-label="Loading" className="flex flex-col gap-4 p-7"><Skeleton className="h-12 rounded-2xl" /><Skeleton className="h-24 rounded-2xl" /></div>
+    if (at?.loading || older) return <div role="status" aria-label="Loading" className="flex flex-col gap-4 p-7"><Skeleton className="h-12 rounded-2xl" /><Skeleton className="h-24 rounded-2xl" /></div>
     if (at && !at.up) return <Empty title={`${at.host.info.name} can’t be reached`} action={<Action onClick={retry}>Try again</Action>} />
-    if (route.at === 'project' && at?.lists.projects.some((p) => projectRoute(p).project === route.project)) return <PickOne />
+    if (here) return <PickOne />
+    if (at?.olderFailed) return <Empty title="Couldn’t read the finished runs" action={<Action onClick={at.host.readOlderRuns}>Try again</Action>} />
     return <Empty title={route.at === 'agent' ? 'This agent is gone' : 'This project is gone'} action={<Action onClick={() => go({ at: 'all' })}>All projects</Action>}>It was deleted, or its lead was.</Empty>
   }
   return <PickOne />

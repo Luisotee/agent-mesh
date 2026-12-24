@@ -13,7 +13,7 @@ use gpui_kit::*;
 
 use crate::motion::{self, Pose};
 
-use crate::parts;
+use crate::parts::{self, Tip as _};
 use crate::theme::Rail;
 
 const STAYS: Duration = Duration::from_secs(10);
@@ -39,6 +39,8 @@ pub struct Toast {
     name: Option<SharedString>,
     title: Option<SharedString>,
     body: SharedString,
+    /// More on it, shown while it is pointed at.
+    details: SharedString,
     error: bool,
     /// Something waits for the user's answer: the line takes the colour of that.
     needs: bool,
@@ -50,7 +52,7 @@ pub struct Toast {
 
 impl Toast {
     pub fn said(body: impl Into<SharedString>) -> Self {
-        Self { name: None, title: None, body: body.into(), error: false, needs: false, told: false, act: None }
+        Self { name: None, title: None, body: body.into(), details: SharedString::default(), error: false, needs: false, told: false, act: None }
     }
 
     pub fn failed(body: impl Into<SharedString>) -> Self {
@@ -59,6 +61,11 @@ impl Toast {
 
     pub fn told(mut self) -> Self {
         self.told = true;
+        self
+    }
+
+    pub fn details(mut self, details: impl Into<SharedString>) -> Self {
+        self.details = details.into();
         self
     }
 
@@ -208,7 +215,7 @@ impl Toasts {
     fn render_card(card: &Card, came: f32, gone: f32, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let id = card.id;
-        let Toast { title, body, error, needs, act, .. } = &card.toast;
+        let Toast { title, body, details, error, needs, act, .. } = &card.toast;
         let tint = match (error, needs) {
             (true, _) => rail.del,
             (false, true) => rail.need,
@@ -261,6 +268,7 @@ impl Toasts {
                     this.dismiss(id, cx);
                 }
             }))
+            .when(!details.is_empty(), |el| el.tip(details.clone()))
             .when_some(click, |el, click| el.on_click(cx.listener(move |this, _, window, cx| this.take(id, click.clone(), window, cx))))
             .child(
                 h_flex()
