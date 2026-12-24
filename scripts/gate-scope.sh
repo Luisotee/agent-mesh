@@ -51,7 +51,8 @@ gate_part_needed() {
   gate_scope_full && return 0
   changed=$(gate_changed_files "${2:-}")
   [ -n "$changed" ] || return 0
-  printf '%s\n' "$changed" | gate_touches "$part"
+  # Not through a pipe: gate_touches stops at its first match, and pipefail would read the broken pipe as "not needed".
+  gate_touches "$part" <<<"$changed"
 }
 
 # gate_skip_unless_needed PART: for a check script, first thing.
