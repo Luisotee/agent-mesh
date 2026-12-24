@@ -348,6 +348,9 @@ impl HostState {
             Payload::UserNotice(_) | Payload::PermissionChanged(_) => self.add_activity(e),
             Payload::SettingChanged(p) => {
                 self.add_change(e);
+                if matches!(p.key.as_str(), "mode" | "mode.projects" | "pace" | "pace.projects") {
+                    self.mode_epoch += 1;
+                }
                 edit(&mut self.settings, &p.key, |s| {
                     // The event carries the effective value now; a reset means the default applies again.
                     if p.value.is_some() {

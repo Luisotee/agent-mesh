@@ -148,6 +148,8 @@ impl Shell {
         let repos: Vec<(String, String)> = current
             .filter(|_| worker.is_some() && key.contains(":group:"))
             .map_or_else(Vec::new, |e| e.lists.groups.iter().filter(|g| g.name == e.name).flat_map(|g| &g.projects).map(|p| (p.name.clone(), p.repo.clone())).collect());
+        // Where a new lead would work, for its mode and pace: a super project's works in its scratch folder, once it has one.
+        let runs_in = folder(&key).map(str::to_owned).or_else(|| current.and_then(|e| e.lists.groups.iter().find(|g| g.name == e.name)?.own.as_ref()).map(|p| p.repo.clone())).unwrap_or_default();
         // The project shown is the one a start goes to.
         self.nav.host = Some(host);
         self.nav.project = Some(key.clone());
@@ -181,7 +183,7 @@ impl Shell {
         let target_of = target.clone();
         let model = self.render_model_chip(&target, window, cx);
         let effort = self.render_effort_chip(&target, cx);
-        let run = if worker.is_some() { Vec::new() } else { self.render_run_chips(None, cx) };
+        let run = if worker.is_some() { Vec::new() } else { self.render_run_chips(None, &runs_in, cx) };
         let more = self.render_more_button(target, repo, cx);
         let tone = self.tone();
         let start = input.clone();
