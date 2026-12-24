@@ -186,7 +186,7 @@ impl Shell {
         let target = Target::Agent(agent.id.clone());
         let model = self.render_model_chip(&target, window, cx);
         let effort = self.render_effort_chip(&target, cx);
-        let run = if lead { self.render_run_chips(Some(agent.run_id.clone()), cx) } else { Vec::new() };
+        let run = if lead { self.render_run_chips(Some(agent.run_id.clone()), "", cx) } else { Vec::new() };
         let attachable = attachments_refused(&agent.kind).is_none();
         let send = input.clone();
         let files = FileBox { key: agent.id.clone(), agent: Some(agent.id.clone()), kind: agent.kind.clone() };

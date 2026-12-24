@@ -210,7 +210,8 @@ private fun applyEvent(s: HostState, e: Event): HostState {
             val a = s.agents[e.agentId] ?: return next
             val ch = e.agentStateChanged
             val b = a.toBuilder().setState(ch.to).setStateDetail(ch.detail).setNeedsInput(ch.needsInput)
-            if (e.hasTime()) b.setLastActivity(e.time)
+            // Gone quiet is no activity.
+            if (e.hasTime() && ch.to != AgentState.AGENT_STATE_UNKNOWN) b.setLastActivity(e.time)
             next.copy(agents = s.agents + (a.id to b.build()))
         }
         Event.PayloadCase.AGENT_EXITED -> {

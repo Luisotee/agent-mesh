@@ -2,6 +2,7 @@
 
 use crate::parts::Tip as _;
 use crate::toast::Toast;
+use crate::toast::Toasting as _;
 use std::time::{Duration, Instant};
 
 use agent_mesh_client::proto::UpdateDaemonRequest;
@@ -136,7 +137,7 @@ impl View {
                         return;
                     }
                     let why = if answer.last_error.is_empty() { answer.message } else { answer.last_error };
-                    window.push_notification(Toast::failed(if why.is_empty() { "The host did not start the update.".to_owned() } else { why }), cx);
+                    window.toast(Toast::failed(if why.is_empty() { "The host did not start the update.".to_owned() } else { why }), cx);
                 });
                 true
             })

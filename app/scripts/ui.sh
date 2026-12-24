@@ -15,6 +15,7 @@
 #   ui.sh stop
 #
 # AGENT_MESH_UI_PROFILE=release runs a release build (to measure CPU and memory).
+# AGENT_MESH_APP_FPS sets the rate of the app's motion, to compare CPU.
 # AGENT_MESH_UI_NAME separates two sessions on one machine. The user's own state is never touched.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -107,7 +108,7 @@ i=0; while ! xdotool getactivewindow >/dev/null 2>&1 && [ \$i -lt 20 ]; do sleep
 # At a known place, so that a tray or a notification service can be run on it from outside.
 dbus-daemon --session --fork --address=unix:path=$d/run/bus >$d/dbus.log 2>&1
 exec env DBUS_SESSION_BUS_ADDRESS=unix:path=$d/run/bus GPUI_KIT_DRIVER=socket:$d/driver.sock GPUI_KIT_DRIVER_SIZE=$size \
-  GPUI_KIT_DRIVER_FOREGROUND=1 $fixed AGENT_MESH_APP_DATA=$d/home/app \
+  GPUI_KIT_DRIVER_FOREGROUND=1 $fixed AGENT_MESH_APP_DATA=$d/home/app ${AGENT_MESH_APP_FPS:+AGENT_MESH_APP_FPS=$AGENT_MESH_APP_FPS} \
   $target/$profile/agent-mesh-app >$d/app.log 2>&1
 EOF
   chmod +x "$d/screen.sh"

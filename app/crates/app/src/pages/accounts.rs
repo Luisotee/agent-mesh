@@ -17,6 +17,7 @@ use crate::look;
 use crate::parts;
 use crate::terminal_view::TerminalPane;
 use crate::theme::Rail;
+use crate::toast::Toasting as _;
 
 /// A sign-in under way: whose, its link, and its terminal.
 struct Login {
@@ -150,7 +151,7 @@ impl View {
                 this.login = Some(Login { name, url: answer.url, terminal });
                 cx.notify();
             }
-            Err(e) => window.push_notification(kit::failed(&format!("No terminal: {e}")), cx),
+            Err(e) => window.toast(kit::failed(&format!("No terminal: {e}")), cx),
         });
     }
 

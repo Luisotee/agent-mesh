@@ -1,11 +1,12 @@
 //! A voice message: recorded here, turned into text by the host, and put where the caret is.
 
 use crate::parts::Tip as _;
+use crate::toast::Toasting as _;
 use agent_mesh_client::{Host, LONGEST_VOICE, Voice};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
+use gpui_kit::component::h_flex;
 use gpui_kit::component::input::TextareaState;
-use gpui_kit::component::{WindowExt as _, h_flex};
 use gpui_kit::*;
 
 use crate::pages::kit;
@@ -97,7 +98,7 @@ impl Shell {
                     }
                     Err(e) => {
                         this.dictation = Dictation::Off;
-                        window.push_notification(kit::failed(&e.message), cx);
+                        window.toast(kit::failed(&e.message), cx);
                     }
                 }
                 cx.notify();
@@ -123,7 +124,7 @@ impl Shell {
                 this.dictation = Dictation::Off;
                 match text {
                     Ok(text) => input.update(cx, |input, cx| input.insert(text, window, cx)),
-                    Err(e) => window.push_notification(kit::failed(&e.message), cx),
+                    Err(e) => window.toast(kit::failed(&e.message), cx),
                 }
                 cx.notify();
             });

@@ -20,6 +20,7 @@ use crate::pages::kit::{self, Row};
 use crate::parts;
 use crate::shell::{Nav, Page, Shell};
 use crate::theme::{MONO, Rail};
+use crate::toast::Toasting as _;
 use crate::welcome;
 
 /// How long a new host's settings are waited for.
@@ -124,7 +125,7 @@ impl Shell {
                 this.operator_starting = false;
                 match answer {
                     Ok(started) => this.adopt_setup(started.run.map(|r| r.id)),
-                    Err(e) => window.push_notification(kit::failed(&e.message), cx),
+                    Err(e) => window.toast(kit::failed(&e.message), cx),
                 }
                 cx.notify();
             });

@@ -107,6 +107,8 @@ pub struct HostState {
     pub connection: Connection,
     /// What the host last said about itself, kept while it can't be reached. Its relay token is taken out.
     pub daemon: Option<Arc<HelloResponse>>,
+    /// The WSL distro of this PC that runs this host's daemon, as the app itself found it; none anywhere else.
+    pub distro: Option<String>,
     /// How far the host's clock is ahead of this one's, in ms.
     pub clock_skew_ms: i64,
     /// A snapshot or a resume arrived on the current connection.
@@ -291,7 +293,10 @@ impl HostState {
                 a.state = p.to;
                 a.state_detail.clone_from(&p.detail);
                 a.needs_input = p.needs_input;
-                a.last_activity = e.time.or(a.last_activity);
+                // Gone quiet is no activity.
+                if p.to() != AgentState::Unknown {
+                    a.last_activity = e.time.or(a.last_activity);
+                }
             }),
             Payload::AgentExited(p) => agent(self, &|a| {
                 a.set_state(AgentState::Exited);
@@ -346,6 +351,9 @@ impl HostState {
             Payload::UserNotice(_) | Payload::PermissionChanged(_) => self.add_activity(e),
             Payload::SettingChanged(p) => {
                 self.add_change(e);
+                if matches!(p.key.as_str(), "mode" | "mode.projects" | "pace" | "pace.projects") {
+                    self.mode_epoch += 1;
+                }
                 edit(&mut self.settings, &p.key, |s| {
                     // The event carries the effective value now; a reset means the default applies again.
                     if p.value.is_some() {

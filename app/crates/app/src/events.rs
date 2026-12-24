@@ -1,6 +1,7 @@
 //! What the background hands the window beyond a host's state: pairing links, views to show, where a click leads.
 
 use crate::toast::Toast;
+use crate::toast::Toasting as _;
 use agent_mesh_client::proto::AgentRole;
 use agent_mesh_client::proto::ViewRequest;
 use agent_mesh_client::{Notice, PairingLink, TerminalOf};
@@ -50,8 +51,8 @@ impl Shell {
                     .spawn(cx, async move |cx| {
                         let answer = call.await;
                         let _ = cx.update(|window, cx| match answer {
-                            Ok(_) => window.push_notification(Toast::said("Paired"), cx),
-                            Err(e) => window.push_notification(kit::failed(&e.message), cx),
+                            Ok(_) => window.toast(Toast::said("Paired"), cx),
+                            Err(e) => window.toast(kit::failed(&e.message), cx),
                         });
                     })
                     .detach();
@@ -91,7 +92,7 @@ impl Shell {
         let note = Toast::said("").title(format!("{who} wants to show you {}", self.describe(&show))).action("Show", move |window, cx| {
             let _ = me.update(cx, |this, cx| this.show(show.clone(), window, cx));
         });
-        window.push_notification(note, cx);
+        window.toast(note, cx);
     }
 
     /// Says what a host notifies of while the window is in front; not of the agent already on screen, whose chat and
@@ -110,18 +111,14 @@ impl Shell {
         let note = Toast::said(notice.body.clone()).title(notice.title.clone()).name(tag.to_owned()).needs_user(needs).action(word, move |window, cx| {
             let _ = me.update(cx, |this, cx| this.follow(&target, window, cx));
         });
-        window.push_notification(note, cx);
+        window.toast(note, cx);
         true
     }
 
-    /// Where a notification leads: its agent, or Activity for one about no agent.
+    /// Where a notification leads: its agent, or the bell for one about no agent.
     pub(crate) fn follow(&mut self, target: &Target, window: &mut Window, cx: &mut Context<Self>) {
         if target.agent.is_empty() {
-            // The Activity of the host that said it.
-            if self.slot().is_none_or(|s| s.host.id() != target.host) {
-                self.nav = Nav { host: Some(target.host.clone()), ..Nav::default() };
-            }
-            self.open_screen(Screen::Activity, window, cx);
+            self.open_bell(window, cx);
         } else {
             self.go_to(target, cx);
         }
@@ -156,7 +153,7 @@ impl Shell {
                     Ok(pane) => {
                         window.open_dialog(cx, move |dialog, _, _| dialog.title("Sign in").w(px(760.)).child(div().w_full().h(px(360.)).child(pane.clone())));
                     }
-                    Err(e) => window.push_notification(kit::failed(&format!("The terminal couldn't start: {e}")), cx),
+                    Err(e) => window.toast(kit::failed(&format!("The terminal couldn't start: {e}")), cx),
                 }
             }
         }

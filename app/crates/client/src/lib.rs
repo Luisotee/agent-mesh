@@ -8,6 +8,7 @@
 
 mod audio;
 pub mod autonomy;
+pub mod bell;
 pub mod changes;
 pub mod chat;
 mod chime;
