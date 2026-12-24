@@ -4,14 +4,15 @@ import { contextMeter, planSummary } from '@/agent-work'
 import type { GetAgentProgressResponse } from '@/gen/agentmesh/v1/mesh_pb'
 import { TranscriptKind, type TranscriptEntry } from '@/gen/agentmesh/v1/chat_pb'
 import { AgentRole, AgentState, type Agent } from '@/gen/agentmesh/v1/types_pb'
-import { leadAgents, type Lead } from '../lists'
-import { roleIcon, statusOf, stepOf } from '../look'
+import { leadAgents, otherRepo, type Lead, type Project } from '../lists'
+import { roleIcon, statusOf, stepOf, toneStyle } from '../look'
 import { glyphOf } from '../parts/activity'
 import { ModelLine } from '../parts/bits'
 import { Disc } from '../parts/disc'
 import { href } from '../router'
 import { Ring } from '../shell/limits'
-import type { HostLists } from '../use'
+import { everyProject } from '../shell/rail'
+import { useLists, type HostLists } from '../use'
 import { deedLine, doing, roleName } from '../words'
 import { Head, Nothing, Steps } from './parts'
 
@@ -51,6 +52,7 @@ function useReads(at: HostLists, agents: Agent[]): Record<string, Read> {
 
 /** The lead's agents as they work: what each does, how far its plan is, and the last it did. */
 export function Agents({ at, lead }: { at: HostLists; lead: Lead }) {
+  const projects = everyProject(useLists())
   const views = at.lists.views
   const status = (a: Agent) => statusOf(a, views[a.id], false)
   const rank = (a: Agent) => (status(a).badge === 'need' ? 0 : status(a).working ? 1 : 2)
@@ -62,23 +64,23 @@ export function Agents({ at, lead }: { at: HostLists; lead: Lead }) {
       <Head title="Agents" note={working > 0 ? `${working} working` : ''} />
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain">
         {agents.length === 0 && <Nothing>No agent at work</Nothing>}
-        {agents.map((a) => <Card key={a.id} at={at} agent={a} read={reads[a.id]} />)}
+        {agents.map((a) => <Card key={a.id} at={at} agent={a} repo={otherRepo(at.lists, a, lead)} projects={projects} read={reads[a.id]} />)}
       </div>
     </>
   )
 }
 
-function Card({ at, agent: a, read }: { at: HostLists; agent: Agent; read?: Read }) {
+function Card({ at, agent: a, repo, projects, read }: { at: HostLists; agent: Agent; /** Its repo, when that is not its lead's. */ repo?: Project; projects: Project[]; read?: Read }) {
   const s = at.host.store.getState()
   const v = at.lists.views[a.id]
   const p = read?.progress
   const context = p && contextMeter(p.contextTokens, p.contextWindow)
   const plan = p && planSummary(p.plan)
   return (
-    <a href={href({ at: 'agent', host: at.host.info.id, agent: a.id })} aria-label={`${v?.name ?? a.name}, ${roleName(a)}, ${doing(s, at.lists, a)}`} className="flex shrink-0 flex-col gap-[11px] rounded-2xl bg-background/50 max-md:bg-card px-4 py-[15px] transition-colors hover:bg-background">
+    <a href={href({ at: 'agent', host: at.host.info.id, agent: a.id })} aria-label={`${v?.name ?? a.name}, ${roleName(a)}, ${doing(s, at.lists, a)}`} style={repo && toneStyle(repo, projects)} className="flex shrink-0 flex-col gap-[11px] rounded-2xl bg-background/50 max-md:bg-card px-4 py-[15px] transition-colors hover:bg-background">
       <span className="flex items-center gap-3">
         <Disc icon={roleIcon(a)} size={46} status={statusOf(a, v, false)} does={a.role === AgentRole.ROOT ? undefined : glyphOf(doing(at.host.store.getState(), at.lists, a))} step={stepOf(a)} />
-        <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-bold">{v?.name ?? a.name}</span><ModelLine agent={a} className="mt-0.5 text-[12.5px]" /></span>
+        <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-bold">{v?.name ?? a.name}</span><span className="mt-0.5 flex min-w-0 items-center gap-2 text-[12.5px]">{repo && <span className="shrink-0 font-semibold text-tone">{repo.name}</span>}<ModelLine agent={a} className="shrink text-[12.5px]" /></span></span>
         {context && <span title={`Context: ${context.text}`} className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground tabular-nums"><Ring percent={context.pct} size={18} />{context.pct}%</span>}
       </span>
       <span className="line-clamp-3 text-sm"><b>{doing(s, at.lists, a)}</b> {plan?.current}</span>

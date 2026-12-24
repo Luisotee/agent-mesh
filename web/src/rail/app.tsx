@@ -204,7 +204,7 @@ function Phone({ all, route, place, open, projects, style }: Parts) {
     const home: Route = place.project ? projectRoute(place.project) : { at: 'home' }
     return (
       <div style={style} className="flex h-dvh flex-col bg-tint pt-[env(safe-area-inset-top)]">
-        {open && <PhoneHead open={open} onBack={() => (view ? up({ ...route, view: undefined }) : back(home))} terminal={view === 'terminal'} onTerminal={() => toggleTerminal(route)} extra={<NextWaiting all={all} open={open.agent.id} />} />}
+        {open && <PhoneHead open={open} projects={projects} onBack={() => (view ? up({ ...route, view: undefined }) : back(home))} terminal={view === 'terminal'} onTerminal={() => toggleTerminal(route)} extra={<NextWaiting all={all} open={open.agent.id} />} />}
         <main style={{ '--under': 'var(--background)' } as React.CSSProperties} className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[26px] bg-background pr-[env(safe-area-inset-right)] pb-[max(env(safe-area-inset-bottom),var(--keyboard-inset,0px))] pl-[env(safe-area-inset-left)]">
           <Notes all={all} at={place.at} />
           {open && view && view !== 'terminal' ? <div className="flex min-h-0 flex-1 flex-col gap-4 px-4 pt-5 pb-3"><PanelBody panel={view} at={open.at} lead={open.lead} open={open.agent} route={route} /></div> : <AgentArea open={open} place={place} route={route} />}

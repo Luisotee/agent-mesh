@@ -230,6 +230,10 @@ function split(agents: Agent[], children: Map<string, Agent[]>, seen: Set<string
   return { helpers, workers }
 }
 
+/** The repo an agent under a lead wears, in colour and name: its own, when that is not its lead's. */
+export const otherRepo = (lists: Lists, a: Agent, lead?: Lead): Project | undefined =>
+  lead?.agent && a.repo !== lead.agent.repo ? lists.projects.find((p) => p.repo !== '' && p.repo === a.repo) : undefined
+
 export const leadAgents = (l: Lead): Agent[] => {
   const flat = (rows: Worker[]): Agent[] => rows.flatMap((w) => [w.agent, ...w.helpers, ...flat(w.workers)])
   return [...(l.agent ? [l.agent] : []), ...l.helpers, ...flat(l.workers)]

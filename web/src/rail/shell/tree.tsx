@@ -5,7 +5,7 @@ import { AgentRole, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import { ActionMenu, RowContextMenu } from '@/components/ui/menu'
 import { cn } from '@/lib/utils'
 import { useLeadMenu, useAgentMenu, useProjectMenu } from '../menus'
-import { leadAgents, type Lead, type Project, type Worker } from '../lists'
+import { leadAgents, otherRepo, type Lead, type Project, type Worker } from '../lists'
 import { leadIcon, rank, roleIcon, statusOf, stepOf, teamWorks, toneStyle } from '../look'
 import { Lights, glyphOf } from '../parts/activity'
 import { Disc, NewDot } from '../parts/disc'
@@ -110,7 +110,7 @@ function LeadRows({ at, project, projects, lead, open }: { at: HostLists; projec
       <LeadRow at={at} project={project} lead={lead} open={open} />
       {(under.length > 0 || done.length > 0) && (
         <ul aria-label={`Agents under ${leadTitle(lead, at.lists)}`}>
-          {under.map((u, i) => <AgentRow key={u.agent.id} at={at} agent={u.agent} repo={project.group ? project.parts.find((p) => p.repo === u.agent.repo) : undefined} projects={projects} level={u.level} parent={u.parent} open={open} elsewhere={u.elsewhere} last={u.level > 0 ? u.last : done.length === 0 && !under.slice(i + 1).some((x) => x.level === 0)} through={u.level > 0 && (done.length > 0 || under.slice(i + 1).some((x) => x.level === 0))} />)}
+          {under.map((u, i) => <AgentRow key={u.agent.id} at={at} agent={u.agent} repo={otherRepo(at.lists, u.agent, lead)} projects={projects} level={u.level} parent={u.parent} open={open} elsewhere={u.elsewhere} last={u.level > 0 ? u.last : done.length === 0 && !under.slice(i + 1).some((x) => x.level === 0)} through={u.level > 0 && (done.length > 0 || under.slice(i + 1).some((x) => x.level === 0))} />)}
           {done.length > 0 && (
             <li className="relative">
               <Elbow level={0} last={rows.length === 0} half={20} />
@@ -120,7 +120,7 @@ function LeadRows({ at, project, projects, lead, open }: { at: HostLists; projec
               </button>
             </li>
           )}
-          {rows.map((a, i) => <AgentRow key={a.id} at={at} agent={a} level={0} open={open} last={i === rows.length - 1 && done.length <= more} ended />)}
+          {rows.map((a, i) => <AgentRow key={a.id} at={at} agent={a} repo={otherRepo(at.lists, a, lead)} projects={projects} level={0} open={open} last={i === rows.length - 1 && done.length <= more} ended />)}
           {rows.length > 0 && done.length > more && (
             <li className="relative"><Elbow level={0} last half={20} /><button type="button" onClick={() => setMore(more + 10)} style={{ marginLeft: STEP + 34 }} className="h-10 cursor-pointer text-sm text-muted-foreground hover:text-foreground coarse:h-11">{done.length - more} more</button></li>
           )}
@@ -172,7 +172,7 @@ function LeadRow({ at, project, lead, open }: { at: HostLists; project: Project;
   )
 }
 
-function AgentRow({ at, agent: a, repo, projects, level, last, through = false, open, elsewhere = false, ended = false, parent }: { at: HostLists; agent: Agent; parent?: string; /** Its repo, under a lead across several. */ repo?: Project; projects?: Project[]; level: number; last: boolean; /** The line of the level above goes on past it. */ through?: boolean; open?: string; elsewhere?: boolean; ended?: boolean }) {
+function AgentRow({ at, agent: a, repo, projects, level, last, through = false, open, elsewhere = false, ended = false, parent }: { at: HostLists; agent: Agent; parent?: string; /** Its repo, when that is not its lead's. */ repo?: Project; projects?: Project[]; level: number; last: boolean; /** The line of the level above goes on past it. */ through?: boolean; open?: string; elsewhere?: boolean; ended?: boolean }) {
   const menu = useAgentMenu(at, a)
   const s = at.host.store.getState()
   const view = at.lists.views[a.id]
