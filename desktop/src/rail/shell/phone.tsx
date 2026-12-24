@@ -1,0 +1,120 @@
+import { Crown, LayoutGrid, Plus, Waypoints } from 'lucide-react'
+import { useEffect, useRef } from 'react'
+import { cn } from '@/lib/utils'
+import { isAlive, leadAgents, type Lead, type Project } from '../lists'
+import { leadIcon, projectIcon, statusOf, toneStyle } from '../look'
+import { Count, Disc, Tile } from '../parts/disc'
+import { href, projectRoute, type Route } from '../router'
+import type { HostLists } from '../use'
+import { leadLine, leadTitle, shortTime } from '../words'
+import { everyProject, projectWorks, useRail } from './rail'
+import { atWork } from './tree'
+
+const DAY = 86_400_000
+/** When something last happened in a list: the clock today, then the day. */
+function listTime(ms: number): string {
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(ms).setHours(0, 0, 0, 0)) / DAY)
+  if (days <= 0) return new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+  return days === 1 ? 'Yesterday' : days < 7 ? new Date(ms).toLocaleDateString('en-GB', { weekday: 'short' }) : shortTime(ms)
+}
+
+/** The projects across the top, all leads first; the open one's tab stands on the page under it. */
+export function PhoneTabs({ all, route, open }: { all: HostLists[]; route: Route; open?: string }) {
+  const { tiles, others } = useRail(all)
+  const projects = everyProject(all)
+  const needs = all.reduce((n, h) => n + h.lists.asking.size, 0)
+  const here = useRef<HTMLAnchorElement>(null)
+  useEffect(() => here.current?.scrollIntoView({ block: 'nearest', inline: 'center' }), [open])
+  const tab = (picked: boolean) => cn('flex w-[88px] shrink-0 flex-col items-center gap-2.5 rounded-t-[22px] px-1 pt-3.5 pb-3.5', picked && 'bg-(--under)')
+  const name = 'max-w-full truncate text-[12.5px] font-semibold'
+  return (
+    <nav aria-label="Projects" className="flex shrink-0 overflow-x-auto overscroll-x-contain px-3.5 [scrollbar-width:none]">
+      <a href="#/" ref={route.at === 'home' ? here : undefined} aria-current={route.at === 'home' ? 'page' : undefined} className={tab(route.at === 'home')}>
+        <span className={cn('relative grid size-[52px] place-items-center rounded-[15px]', route.at === 'home' ? 'bg-foreground text-background' : 'bg-accent')}><Crown aria-hidden className="size-6" /><Count n={needs} className="absolute -top-2 -right-2" /></span>
+        <span className={cn(name, route.at !== 'home' && 'text-muted-foreground')}>Leads</span>
+      </a>
+      {tiles.map(({ at, project: p }) => {
+        const picked = p.key === open
+        return (
+          <a key={p.key} href={href(projectRoute(p))} ref={picked ? here : undefined} style={toneStyle(p, projects)} aria-current={picked ? 'page' : undefined} className={tab(picked)}>
+            <Tile icon={projectIcon(p, projects)} size={52} needs={p.needs} working={projectWorks(p, at.lists)} />
+            <span className={cn(name, picked ? 'text-tone' : 'text-muted-foreground')}>{p.name}</span>
+          </a>
+        )
+      })}
+      <a href={href({ at: 'all' })} aria-current={route.at === 'all' ? 'page' : undefined} className={tab(route.at === 'all')}>
+        <span className="grid size-[52px] place-items-center rounded-[15px] bg-soft text-muted-foreground"><LayoutGrid aria-hidden className="size-6" /></span>
+        <span className={cn(name, 'text-muted-foreground')}>{others.length > 0 ? `${others.length} more` : 'All'}</span>
+      </a>
+    </nav>
+  )
+}
+
+/** Starts a lead: over the list's end, where a thumb is. */
+export function NewLeadButton({ route }: { route: Route }) {
+  return (
+    <a href={href(route)} className={`absolute right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-10 flex h-14 items-center gap-2.5 rounded-[20px] px-6 text-[17px] font-bold text-ink ${route.at === 'new' && route.project ? 'bg-tone' : 'bg-foreground'} shadow-lg shadow-black/40 transition-[scale] duration-150 active:scale-[0.97]`}>
+      <Plus aria-hidden className="size-5" strokeWidth={2.6} /> New lead
+    </a>
+  )
+}
+
+/** Every lead of every project, what waits for the user first, then the newest. */
+export function LeadsList({ all }: { all: HostLists[] }) {
+  const projects = everyProject(all)
+  const rows = all.flatMap((at) => [
+    ...at.lists.projects.flatMap((project) => project.leads.map((lead) => ({ at, project: project as Project | undefined, lead }))),
+    ...(at.lists.operator?.agent && !at.lists.operator.earlier ? [{ at, project: undefined, lead: at.lists.operator }] : []),
+  ])
+  rows.sort((a, b) => Number(b.lead.needs > 0) - Number(a.lead.needs > 0) || b.lead.last - a.lead.last)
+  const setup = all.find((h) => h.up && !h.lists.operator?.agent)
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-3 pb-28">
+      <ul aria-label="Leads">
+        {rows.map((r) => <Row key={r.lead.run.id} {...r} projects={projects} />)}
+      </ul>
+      {setup && (
+        <a href={href({ at: 'page', page: 'operator' })} className="flex items-center gap-4 px-4 py-3">
+          <span className="grid size-[50px] place-items-center rounded-full bg-foreground text-background"><Waypoints aria-hidden className="size-6" /></span>
+          <span><span className="block font-semibold">Operator</span><span className="block text-sm text-muted-foreground">Sets up projects, computers and accounts</span></span>
+        </a>
+      )}
+    </div>
+  )
+}
+
+function Row({ at, project, lead, projects }: { at: HostLists; project?: Project; lead: Lead; projects: Project[] }) {
+  const s = at.host.store.getState()
+  const a = lead.agent
+  if (!a) return null
+  const view = at.lists.views[a.id]
+  const need = lead.needs > 0
+  // The agent that asks: the lead's own question first, then one of an agent under it.
+  const asker = at.lists.asking.has(a.id) ? a : leadAgents(lead).find((x) => at.lists.asking.has(x.id))
+  const question = asker && s.permissions.find((p) => p.agentId === asker.id && p.forUser)?.questions[0]?.question
+  const who = asker && asker !== a ? (at.lists.views[asker.id]?.name ?? asker.name) : 'Lead'
+  const line = asker && asker !== a ? question || 'Needs you' : question || leadLine(s, at.lists, lead)
+  const { working, waiting } = atWork(at, lead)
+  const agents = waiting > 0 ? `${waiting} ${waiting === 1 ? 'agent' : 'agents'} waiting` : working > 0 ? `${working} ${working === 1 ? 'agent' : 'agents'} at work` : ''
+  return (
+    <li style={toneStyle(project, projects)}>
+      <a href={href({ at: 'agent', host: lead.hostId, agent: a.id })} className="flex items-center gap-4 px-4 py-2.5 active:bg-soft">
+        <Disc icon={leadIcon(lead, project)} size={56} lead status={{ ...statusOf(a, view, true), badge: need ? undefined : statusOf(a, view, true).badge }} />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline gap-2">
+            <span className="min-w-0 flex-1 truncate text-[16px] font-bold">{leadTitle(lead, at.lists)}</span>
+            <time dateTime={new Date(lead.last).toISOString()} className={cn('shrink-0 text-[13px]', need ? 'text-needtx' : 'text-muted-foreground')}>{listTime(lead.last)}</time>
+          </span>
+          <span className="mt-0.5 flex items-center gap-2">
+            <span className={cn('min-w-0 flex-1 truncate text-[14.5px]', !need && 'text-muted-foreground')}><span className={cn('font-semibold', need && 'text-needtx')}>{who}:</span> {line}</span>
+            <Count n={lead.needs} />
+          </span>
+          <span className="mt-0.5 flex min-w-0 gap-2 text-[13px]">
+            <span className="truncate font-semibold text-tone">{project?.name ?? at.host.info.name}</span>
+            {agents && isAlive(a) && <span className="shrink-0 text-muted-foreground">{agents}</span>}
+          </span>
+        </span>
+      </a>
+    </li>
+  )
+}

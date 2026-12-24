@@ -1,0 +1,314 @@
+import { AnimatePresence, LazyMotion, MotionConfig, domAnimation, m, useReducedMotion } from 'motion/react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { HandOverDialog } from '@/components/hand-over'
+import { HostedSignIn } from '@/components/hosted-sign-in'
+import { Notices } from '@/components/notices'
+import { UpdateBanner } from '@/components/update-banner'
+import { LoginTerminalDialog, ViewToasts } from '@/components/view-toasts'
+import { WebSignIn } from '@/components/web-sign-in'
+import { Skeleton } from '@/components/ui/skeleton'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { AppContext, useApp, useAppState, useHostState } from '@/context'
+import { useKeyboardInset } from '@/keyboard'
+import { cn } from '@/lib/utils'
+import { createAppModel, type HostRuntime } from '@/model'
+import { appPrefs } from '@/prefs'
+import { useViewportLayout } from '@/viewport'
+import { useReloadOnNewDaemon } from '@/web/version'
+import { syncPush } from '@/web/push'
+import type { DesktopApi, OpenedLink } from '../../shared/api'
+import { Asked } from './ask'
+import { ChatBody, ChatHead, NextWaiting, PhoneHead, type Open } from './chat/chat'
+import { toneStyle } from './look'
+import { Action, Empty } from './parts/bits'
+import { cameFrom, go, href, projectRoute, routeNow, startedByClick, up, useRoute, type Route } from './router'
+import { AllProjects } from './shell/all'
+import { LeadsList, NewLeadButton, PhoneTabs } from './shell/phone'
+import { Rail, everyProject } from './shell/rail'
+import { PhoneTop, TitleBar } from './shell/title-bar'
+import { ProjectPane } from './shell/tree'
+import { lookByName, wear, RAIL } from './theme'
+import { useLists, usePlace, type HostLists } from './use'
+
+const TerminalView = lazy(() => import('@/components/terminal-view').then((t) => ({ default: t.TerminalView })))
+
+export function RailApp({ api }: { api: DesktopApi }) {
+  const model = useMemo(() => createAppModel(api), [api])
+  // A sign-in link the page was opened with: it goes into the form, never straight to the host.
+  const [opened, setOpened] = useState<OpenedLink>()
+  useEffect(() => {
+    void model.load()
+    void api.links.take().then((l) => l && setOpened(l), () => {})
+    return api.links.onOpen(setOpened)
+  }, [api, model])
+  return (
+    <AppContext.Provider value={model}>
+      <MotionConfig reducedMotion="user">
+        <LazyMotion features={domAnimation} strict>
+          <TooltipProvider delay={400}>
+            <Shell opened={opened} onOpenedDone={() => setOpened(undefined)} />
+            <Asked />
+            <Notices />
+          </TooltipProvider>
+        </LazyMotion>
+      </MotionConfig>
+    </AppContext.Provider>
+  )
+}
+
+function Shell({ opened, onOpenedDone }: { opened?: OpenedLink; onOpenedDone: () => void }) {
+  const app = useApp()
+  const { loaded, error, hosts } = useAppState((s) => s)
+  useKeyboardInset()
+  const layout = useViewportLayout()
+  useEffect(() => app.setLayout(layout), [app, layout])
+  if (!loaded) return <Loading />
+  if (error) return <div role="alert" className="grid h-dvh place-items-center p-6 text-destructive">{error}</div>
+  if (hosts.length === 0 || opened) return <SignIn opened={opened} onDone={onOpenedDone} />
+  const served = app.api.platform === 'web' && !app.api.browserSignIn
+  return (
+    <>
+      <ThemeOf host={hosts[0]!} />
+      {served && <Reload host={hosts[0]!} />}
+      {app.api.platform === 'web' && hosts.map((h) => <Push key={h.info.id} host={h} />)}
+      <Sync />
+      <Frame layout={layout} />
+      <ViewToasts />
+      <LoginTerminalDialog />
+      <HandOverDialog />
+    </>
+  )
+}
+
+/** The page's outline while the saved computers are read. */
+const Loading = () => (
+  <div role="status" aria-label="Loading" className="flex h-dvh gap-4 p-5">
+    <div className="flex w-20 flex-col items-center gap-5 pt-12 max-md:hidden">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="size-13 rounded-2xl" />)}</div>
+    <div className="flex flex-1 flex-col gap-4 pt-12">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-14 rounded-2xl" />)}</div>
+  </div>
+)
+
+function SignIn({ opened, onDone }: { opened?: OpenedLink; onDone: () => void }) {
+  const app = useApp()
+  return (
+    <div className="grid h-dvh place-items-center overflow-y-auto p-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom),var(--keyboard-inset,0px))]">
+      <main className="flex w-full max-w-[30rem] flex-col gap-5">
+        <h1 className="text-[28px] leading-tight font-bold tracking-tight">Sign in to agent-mesh</h1>
+        {app.api.browserSignIn ? <HostedSignIn opened={opened} onDone={onDone} /> : <WebSignIn />}
+      </main>
+    </div>
+  )
+}
+
+/** The first computer's theme, when its user chose one; else the design's own. */
+function ThemeOf({ host }: { host: HostRuntime }) {
+  const name = useHostState(host, (s) => (Object.keys(s.settings).length === 0 ? undefined : s.settings['app.theme']?.isSet ? appPrefs(s.settings).theme : RAIL.name))
+  useEffect(() => {
+    if (name !== undefined) wear(lookByName(name))
+  }, [name])
+  return null
+}
+
+/** The page a daemon serves loads again when that daemon comes back as another version. */
+function Reload({ host }: { host: HostRuntime }) {
+  useReloadOnNewDaemon(host)
+  return null
+}
+
+function Push({ host }: { host: HostRuntime }) {
+  const key = useHostState(host, (s) => s.daemon?.vapidPublicKey ?? '')
+  useEffect(() => void syncPush(host.client, key), [host, key])
+  return null
+}
+
+/** Keeps the address and the model on the same agent: the address is what the user moves through, the model what the rest acts on. */
+function Sync() {
+  const app = useApp()
+  const route = useRoute()
+  const hosts = useAppState((s) => s.hosts)
+  useEffect(() => {
+    // The page opened by a notification: the model went to its agent already.
+    if (startedByClick && routeNow().at === 'home') {
+      const { hostId, agentId, tab } = app.store.getState()
+      if (hostId && agentId) go({ at: 'agent', host: hostId, agent: agentId, view: tab === 'terminal' ? 'terminal' : undefined }, true)
+    }
+    return app.store.subscribe((s, was) => {
+      if (s.settingsOpen && !was.settingsOpen) {
+        const sub = s.settingsKey
+        app.openSettings(false)
+        go({ at: 'page', page: 'settings', sub })
+      } else if (s.pairOpen && !was.pairOpen) {
+        app.openPairing(false)
+        go({ at: 'page', page: 'hosts' })
+      } else if (s.agentId && s.hostId && (s.agentId !== was.agentId || s.hostId !== was.hostId || s.tab !== was.tab)) {
+        const r = routeNow()
+        const view = s.tab === 'terminal' ? 'terminal' : undefined
+        if (r.at !== 'agent' || r.agent !== s.agentId || r.host !== s.hostId || (r.view === 'terminal') !== (view === 'terminal')) go({ at: 'agent', host: s.hostId, agent: s.agentId, view })
+      }
+    })
+  }, [app])
+  useEffect(() => {
+    const host = 'host' in route ? route.host : undefined
+    const s = app.store.getState()
+    if (route.at === 'agent') app.selectAgent(route.host, route.agent, route.view === 'terminal' ? 'terminal' : 'chat')
+    else if (s.agentId || (host && host !== s.hostId)) app.selectAgent(host && hosts.some((h) => h.info.id === host) ? host : (s.hostId ?? hosts[0]!.info.id), undefined)
+  }, [app, route, hosts])
+  return null
+}
+
+/** The open chat, when the address names an agent its host has. */
+function openOf(route: Route, place: ReturnType<typeof usePlace>): Open | undefined {
+  if (route.at !== 'agent' || !place.at) return undefined
+  const agent = place.at.host.store.getState().agents[route.agent]
+  return agent && { at: place.at, project: place.project, lead: place.lead, agent }
+}
+
+function Frame({ layout }: { layout: ReturnType<typeof useViewportLayout> }) {
+  const all = useLists()
+  const route = useRoute()
+  const place = usePlace(all, route)
+  const open = openOf(route, place)
+  // The project stays open while one of the pages shows over it.
+  const last = useRef<string>(undefined)
+  if (place.project) last.current = place.project.key
+  else if (route.at === 'agent' && place.lead?.run.setup) last.current = undefined
+  const projects = everyProject(all)
+  const project = place.project ?? (route.at === 'page' ? projects.find((p) => p.key === last.current) : undefined)
+  const style = toneStyle(project, projects)
+  return layout === 'phone' ? <Phone {...{ all, route, place, open, projects }} style={style} /> : <Wide {...{ all, route, place, open, projects, project }} style={style} narrow={layout === 'tablet'} />
+}
+
+interface Parts { all: HostLists[]; route: Route; place: ReturnType<typeof usePlace>; open?: Open; projects: ReturnType<typeof everyProject>; style: React.CSSProperties }
+
+function Phone({ all, route, place, open, projects, style }: Parts) {
+  const view = route.at === 'agent' ? route.view : undefined
+  if (route.at === 'agent') {
+    const home: Route = place.project ? projectRoute(place.project) : { at: 'home' }
+    return (
+      <div style={style} className="flex h-dvh flex-col bg-tint pt-[env(safe-area-inset-top)]">
+        {open && <PhoneHead open={open} onBack={() => (view ? up({ ...route, view: undefined }) : back(home))} terminal={view === 'terminal'} onTerminal={() => toggleTerminal(route)} extra={<NextWaiting all={all} open={open.agent.id} />} />}
+        <main style={{ '--under': 'var(--background)' } as React.CSSProperties} className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[26px] bg-background pr-[env(safe-area-inset-right)] pb-[max(env(safe-area-inset-bottom),var(--keyboard-inset,0px))] pl-[env(safe-area-inset-left)]">
+          <Notes all={all} at={place.at} />
+          <AgentArea open={open} place={place} route={route} />
+        </main>
+      </div>
+    )
+  }
+  const project = place.project
+  const under = project ? 'var(--rail-tint)' : 'var(--card)'
+  return (
+    <div style={{ ...style, '--under': under } as React.CSSProperties} className="flex h-dvh flex-col pt-[env(safe-area-inset-top)]">
+      <PhoneTop all={all} />
+      {route.at !== 'page' && <PhoneTabs all={all} route={route} open={project?.key} />}
+      <main className={cn('relative flex min-h-0 flex-1 flex-col bg-(--under)', route.at !== 'page' && 'rounded-t-[26px]', route.at === 'home' && 'rounded-tl-none')}>
+        <Notes all={all} at={place.at ?? all[0]} />
+        {route.at === 'home' ? <LeadsList all={all} /> : project && place.at ? <ProjectPane phone at={place.at} project={project} /> : route.at === 'all' ? <AllProjects all={all} /> : <Gone route={route} at={place.at} />}
+        {(route.at === 'home' || project) && <NewLeadButton route={project ? { at: 'new', ...strip(projectRoute(project)) } : { at: 'new' }} />}
+      </main>
+    </div>
+  )
+}
+
+const strip = (r: Route) => (r.at === 'project' ? { host: r.host, project: r.project } : {})
+const toggleTerminal = (r: Extract<Route, { at: 'agent' }>) => (r.view === 'terminal' ? up({ ...r, view: undefined }) : go({ ...r, view: 'terminal' }))
+/** Back to the list the chat was opened from: the leads or its project. */
+const back = (home: Route) => {
+  const from = [href({ at: 'home' }), href(home)]
+  for (const f of from) if (cameFrom(f)) return history.back()
+  go(home)
+}
+function Wide({ all, route, place, open, projects, project, style, narrow }: Parts & { project?: ReturnType<typeof everyProject>[number]; narrow: boolean }) {
+  const still = useReducedMotion()
+  // With less room the project's leads lie over the chat, and close on a pick.
+  const [pane, setPane] = useState(false)
+  const picked = route.at === 'agent' ? route.agent : ''
+  useEffect(() => setPane(route.at === 'project'), [picked, route.at])
+  const at = place.at ?? all.find((h) => h.lists.projects.some((p) => p === project))
+  const setup = !!place.lead?.run.setup
+  const operator = setup || (route.at === 'page' && route.page === 'operator')
+  const content = route.at === 'all' ? <AllProjects all={all} /> : at && project ? <ProjectPane at={at} project={project} open={picked} /> : undefined
+  const terminal = route.at === 'agent' && route.view === 'terminal'
+  return (
+    <div className="flex h-dvh flex-col pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
+      <TitleBar all={all} />
+      <div className="flex min-h-0 flex-1">
+        <Rail all={all} open={project?.key} page={operator ? 'operator' : route.at === 'all' ? 'all' : undefined} />
+        <div style={style} className="relative flex min-w-0 flex-1 rounded-tl-3xl bg-tint">
+          {content && !narrow && <aside className="flex w-[304px] shrink-0 flex-col">{content}</aside>}
+          <main style={{ '--under': 'var(--background)' } as React.CSSProperties} className={cn('m-3 flex min-w-0 flex-1 flex-col overflow-hidden rounded-[20px] bg-background', content && !narrow && 'ml-0')}>
+            <Notes all={all} at={at} />
+            {open && <ChatHead open={open} projects={projects} terminal={terminal} onTerminal={() => toggleTerminal(route as Extract<Route, { at: 'agent' }>)} extra={<><NextWaiting all={all} open={open.agent.id} />{narrow && content && <Action onClick={() => setPane(true)}>Agents</Action>}</>} />}
+            {route.at === 'agent' ? <AgentArea open={open} place={place} route={route} /> : <Gone route={route} at={at} />}
+          </main>
+          <AnimatePresence>
+            {narrow && content && (pane || route.at === 'project' || route.at === 'all') && (
+              <m.aside key="pane" initial={{ x: still ? 0 : '-100%', opacity: still ? 0 : 1 }} animate={{ x: 0, opacity: 1 }} exit={{ x: still ? 0 : '-100%', opacity: still ? 0 : 1 }} transition={{ duration: 0.22, ease: [0.32, 0.72, 0, 1] }} className="absolute inset-y-0 left-0 z-20 flex w-[320px] flex-col rounded-tl-3xl bg-tint shadow-2xl shadow-black/50">
+                {content}
+              </m.aside>
+            )}
+          </AnimatePresence>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** The agent's chat, or its terminal in its place; the chat stays, so that what was read and written is there on the way back. */
+function AgentArea({ open, place, route }: { open?: Open; place: ReturnType<typeof usePlace>; route: Extract<Route, { at: 'agent' }> }) {
+  if (!open) return <Gone route={route} at={place.at} />
+  const terminal = route.view === 'terminal'
+  return (
+    <>
+      <ChatBody key={`${open.at.host.info.id}/${open.agent.id}`} open={open} active={!terminal} />
+      {terminal && (
+        <div className="flex min-h-0 flex-1 flex-col bg-term p-2">
+          <Suspense fallback={<Skeleton className="m-2 h-40 rounded-xl" />}><TerminalView key={open.agent.id} host={open.at.host} agentId={open.agent.id} active /></Suspense>
+        </div>
+      )}
+    </>
+  )
+}
+
+/** What the page says of its computer, when there is something to say: not reached, only reading, or an update. */
+function Notes({ all, at }: { all: HostLists[]; at?: HostLists }) {
+  const off = all.filter((h) => !h.up)
+  return (
+    <>
+      {off.map((h) => <Offline key={h.host.info.id} host={h.host} />)}
+      {at?.up && <UpdateBanner host={at.host} />}
+    </>
+  )
+}
+
+function Offline({ host }: { host: HostRuntime }) {
+  const conn = useHostState(host, (s) => s.conn)
+  // The first moments of a connection are not worth a word.
+  const [late, setLate] = useState(false)
+  useEffect(() => {
+    const t = setTimeout(() => setLate(true), 1500)
+    return () => clearTimeout(t)
+  }, [])
+  if (conn.kind === 'ready' || !late) return null
+  const text = conn.kind === 'connecting' ? `Connecting to ${host.info.name}` : conn.kind === 'reconnecting' ? `${host.info.name} can’t be reached. Trying again.` : `${host.info.name}: ${conn.message}`
+  return (
+    <p role="status" title={conn.kind === 'reconnecting' ? conn.error : undefined} className="flex shrink-0 items-center gap-3 border-b bg-soft px-4 py-2 text-[13px]">
+      <span className="min-w-0 flex-1 truncate">{text}</span>
+      <button type="button" className="cursor-pointer font-semibold hover:underline coarse:min-h-9" onClick={() => host.connection.retryNow()}>Try now</button>
+    </p>
+  )
+}
+
+/** The place with nothing open in it, or an address of something that is gone. */
+function Gone({ route, at }: { route: Route; at?: HostLists }) {
+  const known = useAppState((s) => s.hosts)
+  const retry = useCallback(() => at?.host.connection.retryNow(), [at])
+  if (route.at === 'agent' || route.at === 'project') {
+    if (!known.some((h) => h.info.id === route.host)) return <Empty title="Not signed in to this computer">This address belongs to a computer this browser does not know.</Empty>
+    if (at?.loading) return <div role="status" aria-label="Loading" className="flex flex-col gap-4 p-7"><Skeleton className="h-12 rounded-2xl" /><Skeleton className="h-24 rounded-2xl" /></div>
+    if (at && !at.up) return <Empty title={`${at.host.info.name} can’t be reached`} action={<Action onClick={retry}>Try again</Action>} />
+    if (route.at === 'project' && at?.lists.projects.some((p) => (projectRoute(p) as { project: string }).project === route.project)) return <PickOne />
+    return <Empty title={route.at === 'agent' ? 'This agent is gone' : 'This project is gone'} action={<Action onClick={() => go({ at: 'home' })}>All leads</Action>}>It was deleted, or its lead was.</Empty>
+  }
+  return <PickOne />
+}
+const PickOne = () => <Empty title="Pick a lead" />

@@ -1,0 +1,263 @@
+import { Code, ConnectError } from '@connectrpc/connect'
+import { useId, useState, type ReactNode } from 'react'
+import { answer, approveAgent, decidePermission, listModelChoices } from '@/actions'
+import { Checkbox } from '@/components/ui/choice'
+import { Input, Select } from '@/components/ui/input'
+import { MarkdownField } from '@/components/ui/markdown-field'
+import { Markdown } from '@/components/markdown'
+import type { PromptQuestion } from '@/gen/agentmesh/v1/chat_pb'
+import { PermissionKind, type ElicitationField, type PendingPermission } from '@/gen/agentmesh/v1/mesh_pb'
+import { MessageType, type Agent, type Message } from '@/gen/agentmesh/v1/types_pb'
+import { cn } from '@/lib/utils'
+import type { HostRuntime } from '@/model'
+import { refusal } from '@/models'
+import { answersOf, defaultValues, hasPreviews, isComplete, isFilled, pickOption, previewOf, valuesOf, writeOther, type FormValues, type Picks } from '@/prompts'
+import { roleIcon, statusOf } from '../look'
+import type { Lists } from '../lists'
+import { Action } from '../parts/bits'
+import { Disc } from '../parts/disc'
+
+/** What waits for the user at the end of a chat: a question, a plan, a tool or a form, answered in place. */
+
+const READ_ONLY = 'This browser can only read. Answer from another device.'
+
+export function NeedCard({ title, from, children, className }: { title: string; /** Another agent than the chat's own. */ from?: { agent: Agent; lists: Lists }; children: ReactNode; className?: string }) {
+  return (
+    <article data-need aria-label={title} className={cn('flex flex-col gap-3 rounded-[20px] border-[1.5px] border-state-needs/60 bg-needbg p-4 md:ml-[45px] md:rounded-2xl', className)}>
+      <h3 className="flex items-center gap-2.5 text-[16px] font-bold text-needtx">
+        {from && <Disc icon={roleIcon(from.agent)} size={36} status={statusOf(from.agent, from.lists.views[from.agent.id], false)} />}
+        {title}
+      </h3>
+      {children}
+    </article>
+  )
+}
+
+function useDecide(host: HostRuntime, p: PendingPermission) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [gone, setGone] = useState(false)
+  async function decide(decision: 'allow' | 'deny', why = '', extra: Parameters<typeof decidePermission>[4] = {}) {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await decidePermission(host.client, p.id, decision, why.trim(), extra)
+      host.store.setState((s) => ({ permissions: s.permissions.filter((x) => x.id !== p.id) }))
+    } catch (e) {
+      const err = ConnectError.from(e)
+      // Someone answered first, at the terminal or from another device: not an error.
+      setGone(err.code === Code.NotFound)
+      setError(err.code === Code.NotFound ? 'Already answered elsewhere.' : err.rawMessage)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return { busy, error, off: busy || gone, decide }
+}
+
+const Foot = ({ error, readOnly }: { error: string; readOnly: boolean }) => (error || readOnly ? <p role={error ? 'alert' : undefined} className={cn('text-sm', error ? 'text-destructive' : 'text-muted-foreground')}>{error || READ_ONLY}</p> : null)
+const Buttons = ({ children }: { children: ReactNode }) => <div className="flex flex-wrap gap-2 max-md:[&>button]:h-12 max-md:[&>button]:flex-1 max-md:[&>button]:rounded-full">{children}</div>
+const name = (from: { agent: Agent; lists: Lists } | undefined, own: string, theirs: string) => (from ? `${from.lists.views[from.agent.id]?.name ?? from.agent.name} ${theirs}` : own)
+
+export function PromptCard({ host, prompt: p, from, readOnly }: { host: HostRuntime; prompt: PendingPermission; from?: { agent: Agent; lists: Lists }; readOnly: boolean }) {
+  switch (p.kind) {
+    case PermissionKind.QUESTION: return <QuestionCard host={host} prompt={p} from={from} readOnly={readOnly} />
+    case PermissionKind.PLAN: return <PlanCard host={host} prompt={p} from={from} readOnly={readOnly} />
+    case PermissionKind.ELICITATION: if (p.elicitation) return <FormCard host={host} prompt={p} from={from} readOnly={readOnly} />
+  }
+  return <ToolCard host={host} prompt={p} from={from} readOnly={readOnly} />
+}
+
+type Card = Parameters<typeof PromptCard>[0]
+
+function QuestionCard({ host, prompt: p, from, readOnly }: Card) {
+  const [picks, setPicks] = useState<Picks>({})
+  const { off, error, decide } = useDecide(host, p)
+  const send = (all: Picks) => void decide('allow', '', { answers: answersOf(p.questions, all) })
+  // One question with one answer: the button is the answer.
+  const only = p.questions.length === 1 && !p.questions[0]!.multiSelect && !hasPreviews(p.questions[0]!) ? p.questions[0] : undefined
+  const complete = isComplete(p.questions, picks)
+  return (
+    <NeedCard title={name(from, 'Question for you', 'asks')} from={from}>
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (complete && !readOnly) send(picks)
+        }}
+      >
+        {p.questions.map((q) => <Question key={q.question} q={q} picks={picks} onPicks={setPicks} onOne={only ? (label) => send(pickOption({}, q, label)) : undefined} disabled={readOnly || off} />)}
+        <Buttons>
+          {(!only || complete) && <Action type="submit" fill="need" disabled={!complete || readOnly || off}>Send answer</Action>}
+          <Action disabled={readOnly || off} onClick={() => void decide('deny', 'The user dismissed the question without answering. Carry on without it, or ask in your reply instead.')}>Dismiss</Action>
+        </Buttons>
+      </form>
+      <Foot error={error} readOnly={readOnly} />
+    </NeedCard>
+  )
+}
+
+function Question({ q, picks, onPicks, onOne, disabled }: { q: PromptQuestion; picks: Picks; onPicks: (f: (cur: Picks) => Picks) => void; onOne?: (label: string) => void; disabled: boolean }) {
+  const [peek, setPeek] = useState<string>()
+  const chosen = picks[q.question]?.labels ?? []
+  const preview = hasPreviews(q) ? previewOf(q, picks, peek) : undefined
+  return (
+    <fieldset className="flex min-w-0 flex-col gap-2">
+      <legend className="mb-2 text-[16px] leading-6 font-semibold">{q.question}</legend>
+      <div className={cn('gap-3', hasPreviews(q) && 'grid md:grid-cols-2')}>
+        <div className="flex flex-col gap-1.5">
+          {q.options.map((o) => {
+            const on = chosen.includes(o.label)
+            return (
+              <button
+                key={o.label}
+                type="button"
+                role={onOne ? undefined : q.multiSelect ? 'checkbox' : 'radio'}
+                aria-checked={onOne ? undefined : on}
+                disabled={disabled}
+                onMouseEnter={() => setPeek(o.label)}
+                onMouseLeave={() => setPeek(undefined)}
+                onClick={() => (onOne ? onOne(o.label) : onPicks((cur) => pickOption(cur, q, o.label)))}
+                className={cn('min-h-11 cursor-pointer rounded-xl px-3.5 py-2.5 text-left transition-colors disabled:cursor-default disabled:opacity-60', on ? 'bg-state-needs text-onneed' : 'bg-soft hover:bg-hover')}
+              >
+                <span className="block text-[14.5px] font-semibold">{o.label}</span>
+                {o.description && <span className={cn('block text-[13px]', on ? 'opacity-80' : 'text-muted-foreground')}>{o.description}</span>}
+              </button>
+            )
+          })}
+        </div>
+        {hasPreviews(q) && <div aria-label="Preview" className="max-h-80 min-h-24 overflow-auto rounded-xl bg-background p-3">{preview && <Markdown>{preview}</Markdown>}</div>}
+      </div>
+      <Input aria-label={`Other answer to ${q.question}`} disabled={disabled} value={picks[q.question]?.other ?? ''} onChange={(e) => onPicks((cur) => writeOther(cur, q, e.target.value))} placeholder="Another answer" className="h-11 rounded-xl border-0 bg-background/60 px-3.5" />
+    </fieldset>
+  )
+}
+
+function PlanCard({ host, prompt: p, from, readOnly }: Card) {
+  const [why, setWhy] = useState('')
+  const { off, error, decide } = useDecide(host, p)
+  return (
+    <NeedCard title={name(from, 'Plan to approve', 'has a plan')} from={from}>
+      <Markdown className="text-[15px] leading-[23px]">{p.plan}</Markdown>
+      <MarkdownField aria-label="What to change" value={why} disabled={readOnly || off} onValueChange={setWhy} placeholder="What to change" className="min-h-11 rounded-xl border-0 bg-background/60 px-3.5 py-2.5" />
+      <Buttons>
+        <Action fill="need" disabled={readOnly || off || !!why.trim()} onClick={() => void decide('allow')}>Approve</Action>
+        <Action disabled={readOnly || off || !why.trim()} onClick={() => void decide('deny', why)}>Keep planning</Action>
+      </Buttons>
+      <Foot error={error} readOnly={readOnly} />
+    </NeedCard>
+  )
+}
+
+function ToolCard({ host, prompt: p, from, readOnly }: Card) {
+  const [why, setWhy] = useState('')
+  const { off, error, decide } = useDecide(host, p)
+  return (
+    <NeedCard title={from ? name(from, '', `asks to use ${p.tool}`) : `Allow ${p.tool}?`} from={from}>
+      {p.summary && <pre className="max-h-48 overflow-auto rounded-xl bg-background/60 px-3.5 py-2.5 font-mono text-[13px] break-all whitespace-pre-wrap">{p.summary}</pre>}
+      <Input aria-label="What to do instead" value={why} disabled={readOnly || off} onChange={(e) => setWhy(e.target.value)} placeholder="What to do instead" className="h-11 rounded-xl border-0 bg-background/60 px-3.5" />
+      <Buttons>
+        <Action fill="need" disabled={readOnly || off} onClick={() => void decide('allow')}>Allow</Action>
+        <Action disabled={readOnly || off} onClick={() => void decide('deny', why.trim() || 'The user said no.')}>Deny</Action>
+      </Buttons>
+      <Foot error={error} readOnly={readOnly} />
+    </NeedCard>
+  )
+}
+
+/** What an MCP server asks for: a form, or a link to open. */
+function FormCard({ host, prompt: p, from, readOnly }: Card) {
+  const e = p.elicitation!
+  const [values, setValues] = useState<FormValues>(() => defaultValues(e.fields))
+  const { off, error, decide } = useDecide(host, p)
+  const link = e.mode === 'url'
+  return (
+    <NeedCard title={`${e.server} asks`} from={from}>
+      {e.message && <p className="whitespace-pre-wrap">{e.message}</p>}
+      {link ? <code className="max-h-24 overflow-auto rounded-xl bg-background/60 px-3.5 py-2.5 font-mono text-[13px] break-all">{e.url}</code> : e.fields.map((f) => <FormField key={f.name} f={f} value={values[f.name] ?? []} onValue={(v) => setValues((cur) => ({ ...cur, [f.name]: v }))} disabled={readOnly || off} />)}
+      <Buttons>
+        {link && <Action onClick={() => window.desktop?.openExternal(e.url)}>Open link</Action>}
+        <Action fill="need" disabled={readOnly || off || (!link && !isFilled(e.fields, values))} onClick={() => void decide('allow', '', link ? {} : { values: valuesOf(e.fields, values) })}>{link ? 'Done' : 'Send'}</Action>
+        <Action disabled={readOnly || off} onClick={() => void decide('deny')}>Decline</Action>
+      </Buttons>
+      <Foot error={error} readOnly={readOnly} />
+    </NeedCard>
+  )
+}
+
+const INPUT_TYPE: Record<string, string> = { email: 'email', uri: 'url', date: 'date' }
+
+function FormField({ f, value, onValue, disabled }: { f: ElicitationField; value: string[]; onValue: (v: string[]) => void; disabled: boolean }) {
+  const id = useId()
+  const one = value[0] ?? ''
+  const look = 'h-11 rounded-xl border-0 bg-background/60 px-3.5'
+  const title = <>{f.title}{f.required && <span className="text-destructive"> *</span>}</>
+  const hint = f.description && <span id={`${id}-hint`} className="block text-[13px] text-muted-foreground">{f.description}</span>
+  const common = { id, disabled, value: one, 'aria-describedby': f.description ? `${id}-hint` : undefined }
+  if (f.type === 'boolean' || f.type === 'multi_enum') {
+    const options = f.type === 'boolean' ? [{ value: 'true', label: f.title }] : f.options
+    return (
+      <fieldset className="flex flex-col gap-1">
+        {f.type === 'multi_enum' && <legend className="mb-1 text-sm font-semibold">{title}</legend>}
+        {options.map((o) => (
+          <label key={o.value} className="flex min-h-9 cursor-pointer items-center gap-2.5 text-[15px] coarse:min-h-11">
+            <Checkbox disabled={disabled} checked={value.includes(o.value)} onCheckedChange={(on) => onValue(f.type === 'boolean' ? [on ? 'true' : 'false'] : on ? [...value, o.value] : value.filter((v) => v !== o.value))} />
+            {o.label}
+          </label>
+        ))}
+        {hint}
+      </fieldset>
+    )
+  }
+  return (
+    <label htmlFor={id} className="flex flex-col gap-1.5 text-sm font-semibold">
+      <span>{title}</span>
+      {f.type === 'enum' ? (
+        <Select {...common} onChange={(e) => onValue([e.target.value])} className={look}>
+          <option value="">{f.required ? 'Choose' : 'None'}</option>
+          {f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </Select>
+      ) : f.type === 'number' || f.type === 'integer' ? (
+        <Input {...common} type="number" step={f.type === 'integer' ? 1 : 'any'} min={f.minimum || undefined} max={f.maximum || undefined} onChange={(e) => onValue([e.target.value])} className={look} />
+      ) : (
+        <Input {...common} type={INPUT_TYPE[f.format] ?? 'text'} placeholder={f.format === 'date-time' ? '2026-12-31T09:00:00Z' : undefined} minLength={f.minLength || undefined} maxLength={f.maxLength || undefined} onChange={(e) => onValue([e.target.value])} className={look} />
+      )}
+      {hint}
+    </label>
+  )
+}
+
+/** Approves a plan with the pick the host makes on its own: what the planner was given for the work, else the CLI's usual choice. */
+async function approve(host: HostRuntime, planner: Agent) {
+  if (planner.execTier || planner.execProfile || planner.remoteId) return approveAgent(host.client, planner.id)
+  const { clis } = await listModelChoices(host.client, { agent: planner.id })
+  const usual = clis.find((c) => c.kind === planner.kind)?.default
+  return approveAgent(host.client, planner.id, '', usual?.tier ? { tier: usual.tier } : usual?.model ? { model: usual.model, effort: usual.effort || undefined } : { keepModel: true })
+}
+
+/** A plan or a question an agent sent as a message to the user. */
+export function AskedCard({ host, message: m, planner, readOnly }: { host: HostRuntime; message: Message; /** The agent whose plan the host approves; none when the sender goes on by an answer. */ planner?: Agent; readOnly: boolean }) {
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const from = m.from?.id ?? ''
+  const plan = m.type === MessageType.PLAN
+  const send = (call: () => Promise<unknown>) => {
+    setBusy(true)
+    setError('')
+    call().then(() => setText(''), (e: unknown) => setError(refusal(e))).finally(() => setBusy(false))
+  }
+  const off = readOnly || busy
+  return (
+    <NeedCard title={plan ? 'Plan to approve' : 'Question for you'}>
+      <Markdown className="text-[15px] leading-[23px]">{m.body}</Markdown>
+      <MarkdownField aria-label={plan ? 'What to change' : 'Your answer'} value={text} disabled={off} onValueChange={setText} placeholder={plan ? 'What to change' : 'Your answer'} className="min-h-11 rounded-xl border-0 bg-background/60 px-3.5 py-2.5" />
+      <Buttons>
+        {plan && <Action fill="need" disabled={off || !!text.trim()} onClick={() => send(() => (planner ? approve(host, planner) : answer(host.client, from, 'approved')))}>Approve</Action>}
+        <Action fill={plan ? 'soft' : 'need'} disabled={off || !text.trim()} onClick={() => send(() => answer(host.client, from, text.trim()))}>{plan ? 'Keep planning' : 'Send answer'}</Action>
+      </Buttons>
+      <Foot error={error} readOnly={readOnly} />
+    </NeedCard>
+  )
+}
