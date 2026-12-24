@@ -28,8 +28,8 @@ const (
 )
 
 // secretFileRE are names of files that hold keys or logins. A guess by name alone: the user sees the list.
-var secretFileRE = regexp.MustCompile(`(?i)(^|/)(\.env(\.[^/]*)?|\.envrc|\.netrc|\.npmrc|\.pypirc|\.pgpass|\.htpasswd|\.git-credentials|\.dockercfg|id_(rsa|dsa|ecdsa|ed25519)[^/]*|` +
-	`client_secret[^/]*\.json|(secrets?|credentials?)(\.(json|ya?ml|toml|ini|txt|env))?|service[-_]?account[^/]*\.json|[^/]*\.(pem|key|p12|pfx|jks|keystore|kdbx|ppk|ovpn|tfstate|tfvars))$`)
+var secretFileRE = regexp.MustCompile(`(?i)(^|/)([^/]*\.env(\.[^/]*)?|\.envrc|\.netrc|\.npmrc|\.pypirc|\.pgpass|\.htpasswd|\.git-credentials|\.dockercfg|id_(rsa|dsa|ecdsa|ed25519)[^/]*|` +
+	`client_secret[^/]*\.json|(secrets?|credentials?)(\.(json|ya?ml|toml|ini|txt|env))?|service[-_]?account[^/]*\.json|[^/]*\.(pem|key|p12|pfx|jks|keystore|kdbx|ppk|p8|ovpn|tfvars|tfstate(\.backup)?))$`)
 
 // exampleFileRE are the files of those names that are there to be shared.
 var exampleFileRE = regexp.MustCompile(`(?i)\.(example|sample|template|dist)$`)
@@ -53,7 +53,11 @@ func firstCommitOf(ctx context.Context, dir string) (*v1.FirstCommit, []string, 
 	ctx, cancel := context.WithTimeout(ctx, firstCommitTime)
 	defer cancel()
 	args := []string{"ls-files", "-z", "--cached", "--others", "--exclude-standard"}
-	if !hasGit(dir) {
+	if hasGit(dir) {
+		if ownFilters(ctx, dir) {
+			return nil, nil, problem("%s sets commands for git to run on its files (filters in its .git/config): make its first commit yourself", shownPath(dir))
+		}
+	} else {
 		// git reads the folder's .gitignore files only for a repo: one elsewhere, with this folder as its files.
 		tmp, err := os.MkdirTemp("", "mesh-first-commit-")
 		if err != nil {
@@ -156,7 +160,8 @@ func makeFirstCommit(ctx context.Context, dir, seen string) (err error) {
 	return commitAll(ctx, dir, add)
 }
 
-// commitAll is the first commit of dir with these files (none: an empty one).
+// commitAll is the first commit of dir with these files (none: an empty one). It is made in an index of its own, so
+// nothing that was staged before comes along, and a failure leaves the repo's own index as it was.
 func commitAll(ctx context.Context, dir string, files []string) (err error) {
 	if !hasGit(dir) {
 		defer func() {
@@ -168,13 +173,19 @@ func commitAll(ctx context.Context, dir string, files []string) (err error) {
 			return err
 		}
 	}
+	tmp, err := os.MkdirTemp("", "mesh-first-commit-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(tmp)
+	own := func(args ...string) *exec.Cmd {
+		cmd := firstCommitGit(ctx, dir, args...)
+		cmd.Env = append(cmd.Env, "GIT_INDEX_FILE="+filepath.Join(tmp, "index"))
+		return cmd
+	}
 	if len(files) > 0 {
-		// What was staged before was not in the list as it was staged.
-		if err := firstCommitRun(firstCommitGit(ctx, dir, "read-tree", "--empty")); err != nil {
-			return err
-		}
 		// By force: one staged before counts although a .gitignore names it now.
-		cmd := firstCommitGit(ctx, dir, "add", "--force", "--pathspec-from-file=-", "--pathspec-file-nul")
+		cmd := own("add", "--force", "--pathspec-from-file=-", "--pathspec-file-nul")
 		cmd.Stdin = strings.NewReader(strings.Join(files, "\x00"))
 		if err := firstCommitRun(cmd); err != nil {
 			return err
@@ -184,5 +195,15 @@ func commitAll(ctx context.Context, dir string, files []string) (err error) {
 	if out, err := firstCommitGit(ctx, dir, "config", "user.email").Output(); err != nil || strings.TrimSpace(string(out)) == "" {
 		args = append([]string{"-c", "user.name=agent-mesh", "-c", "user.email=meshd@localhost"}, args...)
 	}
-	return firstCommitRun(firstCommitGit(ctx, dir, args...))
+	if err := firstCommitRun(own(args...)); err != nil {
+		return err
+	}
+	return firstCommitRun(firstCommitGit(ctx, dir, "read-tree", "HEAD"))
+}
+
+// ownFilters reports whether a repo's own config sets a filter: `git add` would run its command, and the repo may have
+// come out of somebody's archive. The user's global ones (git-lfs) are theirs.
+func ownFilters(ctx context.Context, dir string) bool {
+	out, _ := firstCommitGit(ctx, dir, "config", "--show-scope", "--includes", "--name-only", "--get-regexp", `^filter\.`).Output()
+	return strings.Contains(string(out), "local\t") || strings.Contains(string(out), "worktree\t")
 }
