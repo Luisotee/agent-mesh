@@ -748,7 +748,8 @@ func (d *Daemon) exclusiveHolders(r store.Reader, skipID string) (map[string]*v1
 	holders := map[string]*v1.Agent{}
 	cache := map[string]map[string]any{} // ~/.claude.json, read once for all the agents asked about
 	hold := func(n string, a *v1.Agent) {
-		if _, ok := holders[n]; !ok {
+		// A live holder is the one named, not a stopped agent whose leftover tabs also keep the lease.
+		if cur, ok := holders[n]; !ok || !hasProcess(cur) && hasProcess(a) {
 			holders[n] = a
 		}
 	}

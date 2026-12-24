@@ -15,6 +15,7 @@ import dev.agentmesh.android.ui.chat.ComposerChoice
 import dev.agentmesh.android.ui.chat.ComposerBox
 import dev.agentmesh.android.ui.chat.ChoiceIcon
 import dev.agentmesh.android.ui.chat.CheckItem
+import dev.agentmesh.android.derive.keptEffort
 import dev.agentmesh.android.derive.effortsOf
 import dev.agentmesh.android.derive.effortLabel
 import dev.agentmesh.android.derive.choiceLabel
@@ -259,8 +260,8 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
         title = "Model", note = "", clis = clis, kind = kind, model = model, effort = effort, automatic = true,
         accounts = state.accounts, account = account,
         enabled = true, error = "", offline = false,
-        // A model of another CLI changes the CLI too, and what belonged to the old one (its effort, its account, its launch options) goes.
-        onModel = { k, m -> if (k != kind) { kind = k; effort = ""; account = ""; launch = null }; model = m; picking = false },
+        // A model of another CLI changes the CLI too, and what belonged to the old one (its account, its launch options) goes; the effort stays where the new model takes it.
+        onModel = { k, m -> effort = keptEffort(clis?.firstOrNull { it.kind == k }, m, effort); if (k != kind) { kind = k; account = ""; launch = null }; model = m; picking = false },
         onEffort = { e -> effort = e; picking = false },
         onAccount = { a -> account = a; picking = false },
         onDismiss = { picking = false },
@@ -305,8 +306,10 @@ private fun RunModeChoice(runtime: HostRuntime, repo: String, mode: String, pace
     Box {
         ComposerChoice("Mode", m.label, { open = true }, Modifier.testTag("draft-mode"), enabled) { ChoiceIcon(paceIcon(p)) }
         Menu(open, { open = false }) {
+            MenuTitle("Mode")
             Mode.entries.forEach { x -> CheckItem(x.label, x == m, "draft-mode-${x.id}") { open = false; onMode(x.id) } }
             HorizontalDivider()
+            MenuTitle("Pace")
             Pace.entries.forEach { x -> CheckItem(x.label, x == p, "draft-pace-${x.id}", paceIcon(x)) { open = false; onPace(x.id) } }
         }
     }

@@ -131,7 +131,6 @@ export const teamWorks = (l: Lead, lists: Lists): boolean => leadAgents(l).some(
 
 /** What a lead is at, as its badge says it; its team's work counts as its own. */
 export type LeadAt = 'asks' | 'failed' | 'working' | 'held' | 'waiting' | 'idle'
-export const LEAD_AT_WORD: Record<LeadAt, string> = { asks: 'asks you', failed: 'failed', working: 'working', held: 'at a limit', waiting: 'waiting', idle: 'idle' }
 
 export function leadAt(l: Lead, lists: Lists): LeadAt {
   const v = l.agent && lists.views[l.agent.id]

@@ -140,9 +140,7 @@ func (d *Daemon) nudgeReviewer(ctx context.Context, askID, agentID string, soft 
 	}
 	d.ringMsg(told)
 	if stored != nil && reviewer != nil {
-		if err := d.pushIntoTurn(ctx, reviewer, stored, true); err != nil && ctx.Err() == nil {
-			d.log.Warn("pushing a slow-reviewer nudge into its turn", "agent", reviewer.Name, "err", err)
-		}
+		d.noticeInTurn(ctx, reviewer, stored, false)
 	}
 	return true
 }

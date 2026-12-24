@@ -891,6 +891,9 @@ func (d *Daemon) releaseInput(ctx context.Context, agentID string) {
 	}
 }
 
+// endedPermissions tells the apps that held prompts are over (a `PermissionChanged` "ended" each), so none goes on
+// showing a question nobody waits on. Every endFor, endCall and endElicitation goes through it. It writes the event
+// itself: call it after a store write, never inside one.
 func (d *Daemon) endedPermissions(ended []*pendingPermission) {
 	for _, p := range ended {
 		d.permissionEvent(context.Background(), &p.PendingPermission, "ended")

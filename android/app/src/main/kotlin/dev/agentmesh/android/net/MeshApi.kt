@@ -36,6 +36,7 @@ import dev.agentmesh.gen.agentmesh.v1.ListAgentCommandsRequest
 import dev.agentmesh.gen.agentmesh.v1.ListAgentCommandsResponse
 import dev.agentmesh.gen.agentmesh.v1.InterruptAgentRequest
 import dev.agentmesh.gen.agentmesh.v1.ListBacklogRequest
+import dev.agentmesh.gen.agentmesh.v1.ListRunsRequest
 import dev.agentmesh.gen.agentmesh.v1.ListPermissionsRequest
 import dev.agentmesh.gen.agentmesh.v1.DeleteKnowledgeHostRequest
 import dev.agentmesh.gen.agentmesh.v1.DeleteKnowledgeNoteRequest
@@ -150,6 +151,7 @@ import dev.agentmesh.gen.agentmesh.v1.RegisterPushRequest
 import dev.agentmesh.gen.agentmesh.v1.TestPushRequest
 import dev.agentmesh.gen.agentmesh.v1.UnregisterPushRequest
 import dev.agentmesh.gen.agentmesh.v1.ApproveAgentRequest
+import dev.agentmesh.gen.agentmesh.v1.ApproveAgentResponse
 import dev.agentmesh.gen.agentmesh.term.v1.TermFrame
 import dev.agentmesh.gen.agentmesh.v1.Cursor
 import dev.agentmesh.gen.agentmesh.v1.CloseShellRequest
@@ -206,7 +208,7 @@ class ApiException(val code: Code, message: String, cause: Throwable? = null) : 
 val UI_ACTIONS = listOf(
     "hello", "subscribeEvents", "listSettings", "listProfiles", "listHosts", "setSetting", "resetSetting", "listMessages", "sendMessage", "approveAgent", "openTerminal",
     "registerPush", "unregisterPush", "testPush", "revokeSelf", "pairBrowser", "updateDaemon",
-    "readTranscript", "promptAgent", "switchAgent", "listModelChoices", "listAgents", "listWaiting", "listAgentWaits", "listPullRequests", "holdPullRequest", "clearModelHold", "getUsage", "getCost", "getRunOverview",
+    "readTranscript", "promptAgent", "switchAgent", "listModelChoices", "listAgents", "listRuns", "listWaiting", "listAgentWaits", "listPullRequests", "holdPullRequest", "clearModelHold", "getUsage", "getCost", "getRunOverview",
     "transcribeAudio", "setLanguage", "addRecordingFile", "startRecording", "addRecordingSegment", "finishRecording", "discardRecording", "listRecordings",
     "listPermissions", "decidePermission", "getAgentProgress", "listAgentCommands", "getPromptSuggestion", "addAttachment", "getAttachment",
     "startRun", "spawnAgent", "startSetup", "listProjects", "listPlaces", "checkPlace", "startProject", "listProjectStarts", "endProjectStart", "markRead", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
@@ -264,7 +266,7 @@ interface MeshApi {
      * named, or keeps its planning model with [keepModel]; another [kind] hands the plan to a successor there. Returns the
      * stored answer.
      */
-    suspend fun approveAgent(agent: String, tier: String = "", kind: String = "", model: String = "", effort: String = "", keepModel: Boolean = false): Message
+    suspend fun approveAgent(agent: String, tier: String = "", kind: String = "", model: String = "", effort: String = "", keepModel: Boolean = false): ApproveAgentResponse
 
     /**
      * A one-time ticket for an agent's terminal stream: the path to open on the host. With [input] it asks for the input right
@@ -393,6 +395,9 @@ interface MeshApi {
     /** Every agent as the host derives it now (a quiet agent shows as unknown only here). */
     suspend fun listAgents(): List<Agent>
 
+    /** The agents of one run, a closed one too (a fake that doesn't need it answers none). */
+    suspend fun listRunAgents(runId: String): List<Agent> = emptyList()
+
     /** What waits on the user, as the host says (`mesh waiting`). */
     suspend fun listWaiting(): List<Waiting>
 
@@ -481,6 +486,9 @@ interface MeshApi {
      * `inherit` (a run follows its project again), or empty to read/leave as is; [runId] or [repo] says whose.
      */
     suspend fun setMode(mode: String = "", runId: String = "", repo: String = "", pace: String = ""): SetModeResponse
+
+    /** Every run the host keeps, the closed ones too: a snapshot has only the open ones. */
+    suspend fun listRuns(): List<Run> = emptyList()
 
     /** The work the run's lead holds for later (a fake that doesn't need it answers none). */
     suspend fun listBacklog(runId: String): List<BacklogItem> = emptyList()
@@ -710,8 +718,8 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     override suspend fun sendMessage(to: String, type: MessageType, body: String, plan: Boolean, tier: String): SendMessageResponse =
         service.sendMessage(SendMessageRequest.newBuilder().setMeta(newMeta()).setTo(to).setType(type).setBody(body).setPlan(plan).setTier(tier).build()).ok()
 
-    override suspend fun approveAgent(agent: String, tier: String, kind: String, model: String, effort: String, keepModel: Boolean): Message =
-        service.approveAgent(ApproveAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).setTier(tier).setKind(kind).setModel(model).setEffort(effort).setKeepModel(keepModel).build()).ok().message
+    override suspend fun approveAgent(agent: String, tier: String, kind: String, model: String, effort: String, keepModel: Boolean): ApproveAgentResponse =
+        service.approveAgent(ApproveAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).setTier(tier).setKind(kind).setModel(model).setEffort(effort).setKeepModel(keepModel).build()).ok()
 
     override suspend fun openTerminal(agent: String, input: Boolean): String =
         service.openTerminal(OpenTerminalRequest.newBuilder().setAgent(agent).setInput(input).build()).ok().path
@@ -796,6 +804,8 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
         service.listModelChoices(ListModelChoicesRequest.newBuilder().setAgent(agent).setRole(role).setRepo(repo).build()).ok()
 
     override suspend fun listAgents(): List<Agent> = service.listAgents(ListAgentsRequest.getDefaultInstance()).ok().agentsList
+
+    override suspend fun listRunAgents(runId: String): List<Agent> = service.listAgents(ListAgentsRequest.newBuilder().setRunId(runId).build()).ok().agentsList
 
     override suspend fun listWaiting(): List<Waiting> = service.listWaiting(ListWaitingRequest.getDefaultInstance()).ok().waitingList
 
@@ -956,6 +966,8 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     override suspend fun stopAgent(agent: String) {
         service.stopAgent(StopAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).build()).ok()
     }
+
+    override suspend fun listRuns(): List<Run> = service.listRuns(ListRunsRequest.newBuilder().setAll(true).build()).ok().runsList
 
     override suspend fun listBacklog(runId: String): List<BacklogItem> =
         service.listBacklog(ListBacklogRequest.newBuilder().setRunId(runId).build()).ok().itemsList

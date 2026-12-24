@@ -1438,7 +1438,12 @@ type Agent struct {
 	UiBy string `protobuf:"bytes,76,opt,name=ui_by,json=uiBy,proto3" json:"ui_by,omitempty"`
 	// How far a worker's task has got past building, for the ring round its icon. It only goes forward, until the
 	// next task. An app shows the later of it and what the phase says (planning, else building).
-	Step          AgentStep `protobuf:"varint,77,opt,name=step,proto3,enum=agentmesh.v1.AgentStep" json:"step,omitempty"`
+	Step AgentStep `protobuf:"varint,77,opt,name=step,proto3,enum=agentmesh.v1.AgentStep" json:"step,omitempty"`
+	// Why the daemon's pick gave this agent another model than a local one rated for its work, per local model: its
+	// engine's own reason at the pick (busy with whom, loading, its last start failed, held, off), or that it could run
+	// and ranked below the pick. Empty when it runs on a local model, none is rated for its work, or its caller named
+	// the CLI or model.
+	LocalPassed   string `protobuf:"bytes,78,opt,name=local_passed,json=localPassed,proto3" json:"local_passed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2003,6 +2008,13 @@ func (x *Agent) GetStep() AgentStep {
 		return x.Step
 	}
 	return AgentStep_AGENT_STEP_UNSPECIFIED
+}
+
+func (x *Agent) GetLocalPassed() string {
+	if x != nil {
+		return x.LocalPassed
+	}
+	return ""
 }
 
 // Profile is a named pick beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and
@@ -7116,7 +7128,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"userMerges\x12\x1d\n" +
 	"\n" +
 	"ask_before\x18\x03 \x03(\tR\taskBefore\x12&\n" +
-	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\x8d\x14\n" +
+	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xb0\x14\n" +
 	"\x05Agent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x12\n" +
@@ -7213,7 +7225,8 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"userTurnAt\x12\x13\n" +
 	"\x02ui\x18K \x01(\bH\x00R\x02ui\x88\x01\x01\x12\x13\n" +
 	"\x05ui_by\x18L \x01(\tR\x04uiBy\x12+\n" +
-	"\x04step\x18M \x01(\x0e2\x17.agentmesh.v1.AgentStepR\x04stepB\x05\n" +
+	"\x04step\x18M \x01(\x0e2\x17.agentmesh.v1.AgentStepR\x04step\x12!\n" +
+	"\flocal_passed\x18N \x01(\tR\vlocalPassedB\x05\n" +
 	"\x03_uiJ\x04\b=\x10>R\x06trials\"\xa8\x03\n" +
 	"\aProfile\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +

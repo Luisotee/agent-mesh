@@ -42,7 +42,7 @@ import { Rail, everyProject } from './shell/rail'
 import { PhoneTop, TitleBar } from './shell/title-bar'
 import { ProjectPane, ranked } from './shell/tree'
 import { lookByName, wear, RAIL } from './theme'
-import { useLists, usePlace, type HostLists } from './use'
+import { useLists, useOlderRuns, usePlace, type HostLists } from './use'
 
 const TerminalView = lazy(() => import('@/components/terminal-view').then((t) => ({ default: t.TerminalView })))
 
@@ -383,11 +383,14 @@ function Offline({ host }: { host: HostRuntime }) {
 function Gone({ route, at }: { route: Route; at?: HostLists }) {
   const known = useAppState((s) => s.hosts)
   const retry = useCallback(() => at?.host.connection.retryNow(), [at])
+  const here = route.at === 'project' && !!at?.lists.projects.some((p) => projectRoute(p).project === route.project)
+  const older = useOlderRuns(at, !!at?.up && (route.at === 'agent' || route.at === 'project') && !here)
   if (route.at === 'agent' || route.at === 'project') {
     if (!known.some((h) => h.info.id === route.host)) return <Empty title="Not signed in to this computer">This address belongs to a computer this browser does not know.</Empty>
-    if (at?.loading) return <div role="status" aria-label="Loading" className="flex flex-col gap-4 p-7"><Skeleton className="h-12 rounded-2xl" /><Skeleton className="h-24 rounded-2xl" /></div>
+    if (at?.loading || older) return <div role="status" aria-label="Loading" className="flex flex-col gap-4 p-7"><Skeleton className="h-12 rounded-2xl" /><Skeleton className="h-24 rounded-2xl" /></div>
     if (at && !at.up) return <Empty title={`${at.host.info.name} can’t be reached`} action={<Action onClick={retry}>Try again</Action>} />
-    if (route.at === 'project' && at?.lists.projects.some((p) => projectRoute(p).project === route.project)) return <PickOne />
+    if (here) return <PickOne />
+    if (at?.olderFailed) return <Empty title="Couldn’t read the finished runs" action={<Action onClick={at.host.readOlderRuns}>Try again</Action>} />
     return <Empty title={route.at === 'agent' ? 'This agent is gone' : 'This project is gone'} action={<Action onClick={() => go({ at: 'all' })}>All projects</Action>}>It was deleted, or its lead was.</Empty>
   }
   return <PickOne />

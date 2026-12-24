@@ -255,7 +255,7 @@ fun ChatTab(
 
     val blocks = remember(chat.transcript.entries) { toBlocks(chat.transcript.entries) }
     // The mesh's messages stand in the chat at their time, once any are held or the run's history has loaded: the CLI's own
-    // doorbell lines stay until then (and for a closed run, whose messages are not loaded), and a reconnect, which keeps what
+    // doorbell lines stay until then, and a reconnect, which keeps what
     // is held, does not flash them back.
     val runId = agent.runId
     val messages = screen.messages
@@ -268,6 +268,7 @@ fun ChatTab(
     // Cards stand in for the doorbell lines only once the run's history has loaded, and stay so over a reconnect (which
     // keeps what is held): a live message before the load must not hide the older lines, nor a failed load all of them.
     val loaded = screen.loaded
+    LaunchedEffect(runId, loaded, messagesFailed, screen.connected, screen.snapshots) { if (screen.connected && !loaded && !messagesFailed) runtime.needMessages(runId) }
     var loadedOnce by remember(runId) { mutableStateOf(false) }
     LaunchedEffect(loaded) { if (loaded) loadedOnce = true }
     val known = loaded || loadedOnce
@@ -291,13 +292,15 @@ fun ChatTab(
     val list = rememberLazyListState()
     // Follow the end while the reader is at it; keep the place when earlier entries come in above (items are keyed).
     var stick by remember { mutableStateOf(true) }
+    // The app's own way to the end passes places that are not it: only the reader's hand lets go of the end.
+    var following by remember { mutableStateOf(false) }
     LaunchedEffect(list) {
         androidx.compose.runtime.snapshotFlow { list.isScrollInProgress to !list.canScrollForward }.collect { (scrolling, atEnd) ->
-            if (scrolling || atEnd) stick = atEnd
+            if (atEnd) stick = true else if (scrolling && !following) stick = false
         }
     }
-    // The end follows new entries (the last one changed, or its tool calls grew), not earlier ones coming in above: the
-    // header is item 0, so the last entry is item `entries.size`.
+    // The end follows new entries (the last one changed, or its tool calls grew, or the run's messages took their places among
+    // the replies); "Load earlier" lets go of it first. The header is item 0, so the last entry is item `entries.size`.
     val last = entries.lastOrNull()
     val queued = screen.queued
     // What a take-back said (the host refused, or the prompt was already typed): here, not in the queue, which may be gone by then.
@@ -307,8 +310,11 @@ fun ChatTab(
     val lastChat = entries.lastOrNull { it is Entry.Chat }
     // A tool block above a trailing card grows too: follow that as well.
     val lastTools = (lastChat as? Entry.Chat)?.block as? Block.Tools
-    LaunchedEffect(last?.id, ((last as? Entry.Chat)?.block as? Block.Tools)?.calls?.size, lastTools?.calls?.size, queued.size, outgoing.size, prompts.size, asks.size) {
-        if (stick && tail > 0) list.scrollToItem(tail)
+    LaunchedEffect(last?.id, entries.size, ((last as? Entry.Chat)?.block as? Block.Tools)?.calls?.size, lastTools?.calls?.size, queued.size, outgoing.size, prompts.size, asks.size) {
+        if (!stick || tail == 0) return@LaunchedEffect
+        following = true
+        // An item is scrolled to by its top: a tall last card (a plan) still has its end, with the buttons, below.
+        try { list.scrollToItem(tail); list.scrollBy(1_000_000f) } finally { following = false }
     }
     // A card or a block that grows after it was placed (Markdown parsed off the main thread, an answer form) keeps the end in
     // view, and so does the keyboard opening over it.
@@ -407,7 +413,7 @@ fun ChatTab(
             exit = if (reduced) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.fadeOut(),
         ) {
             androidx.compose.material3.ExtendedFloatingActionButton(
-                onClick = { stick = true; scope.launch { if (reduced) list.scrollToItem(tail) else list.animateScrollToItem(tail) } },
+                onClick = { stick = true; scope.launch { if (reduced) list.scrollToItem(tail) else list.animateScrollToItem(tail); list.scrollBy(1_000_000f) } },
                 modifier = Modifier.testTag("jump-to-latest"),
                 icon = { Icon(Lucide.ArrowDown, null, Modifier.size(18.dp)) }, containerColor = rail.drawn, contentColor = MaterialTheme.colorScheme.background,
                 text = { Text(if (unseen == 1) "1 new" else "$unseen new") },
@@ -584,10 +590,12 @@ private fun PromptComposer(
     var error by remember { mutableStateOf("") }
     val why = promptRefusal(agent, readOnly)
     val atPrompt = agent.state == AgentState.AGENT_STATE_NEEDS_INPUT
-    // Quiet for a while, a working agent shows as unknown: it may still be at work, so Stop stays. Only Claude Code's
-    // interrupt key is known to the host (the desktop's Stop shows for it alone as well).
+    // Quiet for a while, a working agent shows as unknown: it may still be at work, so Stop stays. It shows for
+    // every CLI: the host knows whose interrupt key it has, and its refusal of another's is shown.
     val working = agent.state == AgentState.AGENT_STATE_WORKING || agent.state == AgentState.AGENT_STATE_UNKNOWN || atPrompt
-    val canStop = agent.kind == "claude" && agent.adoptedPid == 0
+    // It stopped after all, or had by the time the host answered.
+    LaunchedEffect(working, error) { if (!working && error == NOT_STOPPED) error = "" }
+    val canStop = agent.adoptedPid == 0
     // Files the prompt names (uploaded at the pick, so Send is quick); the box may be empty when one is attached. The
     // screen holds them beside the draft, so the chat↔terminal toggle doesn't lose them.
     val attachments = attachmentsState.value
@@ -777,7 +785,7 @@ private fun PromptComposer(
         error = ""
         scope.launch {
             try {
-                if (!runtime.connectedApi().interruptAgent(agent.id)) error = "Sent Esc, but it hasn't stopped yet: look at its terminal."
+                if (!runtime.connectedApi().interruptAgent(agent.id)) error = NOT_STOPPED
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -791,7 +799,7 @@ private fun PromptComposer(
         AlertDialog(
             onDismissRequest = { confirming = null },
             title = { Text("End the session?") },
-            text = { Text("${body.trim()} ends ${agent.name}'s CLI (or signs it out). A message to it later brings it back, in a new conversation.", Modifier.testTag("end-session-why")) },
+            text = { Text("${body.trim()} ends ${shortName(agent)}'s CLI (or signs it out). A message to it later brings it back, in a new conversation.", Modifier.testTag("end-session-why")) },
             confirmButton = { TextButton(onClick = { confirming = null; commit(body, confirmingNow) }, Modifier.testTag("end-session-confirm")) { Text("End it") } },
             dismissButton = { TextButton(onClick = { confirming = null }) { Text("Cancel") } },
         )
@@ -1064,6 +1072,7 @@ private fun ToolsBlock(block: Block.Tools, running: Boolean) {
 
 /** The lines of a tool's answer shown before Show all. */
 private const val TOOL_RESULT_LINES = 8
+private const val NOT_STOPPED = "It was told to stop, but hasn't yet: look at its terminal."
 
 @Composable
 private fun ChatStatusLine(runtime: HostRuntime, agentId: String, modifier: Modifier = Modifier) {

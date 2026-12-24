@@ -86,7 +86,7 @@ const message = (app: AppModel, at: HostLists, a: Agent): MenuEntry => ({
       fields: [
         { kind: 'segments', key: 'type', label: 'Kind', options: [[String(MessageType.TASK), 'Task'], [String(MessageType.ANSWER), 'Answer'], [String(MessageType.INFO), 'Info']] },
         { kind: 'switch', key: 'plan', label: 'Plan first', when: (v) => task(v.raw('type')) },
-        { kind: 'pick', key: 'tier', label: 'Planning tier', options: [['', 'The tier it planned on'], ...tiers.map((t) => [t, t] as const)], when: (v) => task(v.raw('type')) && v.on('plan') },
+        { kind: 'pick', key: 'tier', label: 'Planning tier', value: tiers.includes(a.tier) ? a.tier : 'strong', options: tiers.map((t) => [t, t] as const), when: (v) => task(v.raw('type')) && v.on('plan') },
         { kind: 'text', key: 'body', label: 'Message' },
       ],
       run: async (v) => {

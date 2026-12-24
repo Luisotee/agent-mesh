@@ -197,6 +197,14 @@ func (d *Daemon) wakeLimitedPass(ctx context.Context) {
 			r = d.store.Read(ctx)
 		}
 		if w := d.limitWake(r, a, now, auto); w.err != nil || !w.ok && w.kept == nil {
+			// Its own CLI has nothing for it yet: another CLI's model that fits takes its work, as for a worker still
+			// LIMITED (settleLimit), instead of the wait for its reset.
+			if w.err == nil && auto == "switch" && limitedCandidate(a) && d.limitedMoveOK(r, a) {
+				if err := d.moveLimitedCrossCLI(ctx, a.Id); err != nil && ctx.Err() == nil {
+					d.log.Debug("move at a usage limit", "agent", a.Name, "err", err)
+				}
+				r = d.store.Read(ctx)
+			}
 			continue
 		}
 		if err := d.wakeLimited(ctx, a.Id, auto); err != nil && ctx.Err() == nil {

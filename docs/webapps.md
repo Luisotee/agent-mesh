@@ -33,7 +33,7 @@ report in about 25 to 40 minutes, its charts as image files beside the text. It 
 `mesh ask --review <PR> --webapp gemini` asks for a courier's review alone. A review round gives the app a slot when it ranks
 first for one (its review rating, ties to the app, which has its own quota): the courier takes the weakest CLI reviewer's
 place (`webapps.review`, on). A single reviewer's first look at a PR, or a round where no app wins a slot, adds the courier
-as an extra reviewer (`webapps.review`): a Gemini review of the diff, the changed files and the definitions they touch in its prompt (up to about 400 KB; the app's Import Code is not used, as a live probe showed it gives the model only a truncated listing and no file contents), as a separate message. A prompt that had to leave code out marks the review not full, and the router replaces the courier under the run's pace. In a round, or on a single reviewer's
+as an extra reviewer (`webapps.review`): a Gemini review of the diff, the changed files and the definitions they touch in its prompt (up to about 400 KB; the app's Import Code is not used, as a live probe showed it gives the model only a truncated listing and no file contents), as a separate message. A changed file with a line that looks like a secret is left out of the prompt and named there (its diff stays), a definition with one is skipped, and the finished prompt is checked again: one that still holds such a line never goes to the app. A prompt that had to leave code out marks the review not full, and the router replaces the courier under the run's pace. In a round, or on a single reviewer's
 first look, the courier is a pending member of that review, so its author records a verdict on its findings like any
 reviewer's (`mesh verdict --reviewer <courier>`); a solely asked courier (`--review --webapp`) keeps no record to judge.
 
@@ -47,7 +47,8 @@ Search tool (seconds to a minute), with its model picked for research, and the a
 site held, so the CLIs take the ask (a site has no cap of its own unless `webapps.parallel` sets one; the host's agent cap and
 memory floor bound its couriers with the rest). When a courier cannot start for want of room (the agent cap or the memory floor) or the site's own cap is full, a `patient` ask is queued for the app: it starts the courier when a slot frees (up to
 `pace.patient.max_wait`), and a `normal` ask waits up to `webapps.wait` (600 s) before a CLI takes it; `frugal` and `urgent` take a
-CLI at once. The queued ask says so in its notes. A queue is stored: a daemon restart gives each still-queued ask to a CLI. A courier's slot frees when its `done` or `failed` is sent, not when the retire
+CLI at once. A queued ask leaves the queue for a CLI as soon as a free or local model that fits would take it now, so nobody
+waits for a site while such a model is idle. The queued ask says so in its notes. A queue is stored: a daemon restart gives each still-queued ask to a CLI. A courier's slot frees when its `done` or `failed` is sent, not when the retire
 pass gets to it.
 
 **Who waits.** Only the setup and the submit need the courier's model. Once the prompt is submitted, the courier

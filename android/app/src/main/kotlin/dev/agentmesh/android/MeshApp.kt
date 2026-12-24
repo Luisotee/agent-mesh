@@ -7,6 +7,7 @@ import android.net.Network
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import dev.agentmesh.android.derive.shownTitle
 import dev.agentmesh.android.hosts.HostRepository
 import dev.agentmesh.android.hosts.KeystoreSecretBox
 import dev.agentmesh.android.net.ConnectMeshApi
@@ -159,7 +160,9 @@ class AppContainer(
     private fun show(hostId: String, n: Notice) {
         if (viewing.value == (hostId to n.agentId)) return
         val many = hosts.hosts.value.size > 1
-        notifier.post(hostId, if (many) hosts.get(hostId)?.name else null, n)
+        val s = _runtimes.value[hostId]?.state?.value
+        val a = s?.agents?.get(n.agentId)
+        notifier.post(hostId, if (many) hosts.get(hostId)?.name else null, Notice(n.kind, shownTitle(n.title, a, s?.runs?.get(a?.runId)), n.body, n.agentId, n.tab, n.seq))
     }
 
     /**

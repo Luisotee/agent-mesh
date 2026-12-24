@@ -15,6 +15,7 @@ import { MessageType, type Agent, type Message } from '@/gen/agentmesh/v1/types_
 import { cn } from '@/lib/utils'
 import type { HostRuntime } from '@/model'
 import { effortLabel, refusal } from '@/models'
+import { handedOver } from '@/store'
 import { modelVendor } from '@/vendor'
 import { answersOf, defaultValues, hasPreviews, isComplete, isFilled, pickOption, previewOf, valuesOf, writeOther, type FormValues, type Picks } from '@/prompts'
 import { roleIcon, statusOf } from '../look'
@@ -239,6 +240,12 @@ interface Onto { kind: string; model: string; effort: string }
 
 /** Approves a plan on what was picked; with nothing picked, on what the planner was given for the work, else the CLI's usual choice. */
 async function approve(host: HostRuntime, planner: Agent, to: Onto) {
+  const { executor } = await approveOn(host, planner, to)
+  // No event tells of the link: without it the planner stands beside its builder until the agents are read again.
+  if (executor) host.store.setState(handedOver(planner.id, executor.id))
+}
+
+async function approveOn(host: HostRuntime, planner: Agent, to: Onto) {
   const kind = to.kind || planner.kind
   const moved = kind !== planner.kind
   // Another CLI hands the work to a successor there. A CLI picked by hand is named even when it is the planner's own and no
