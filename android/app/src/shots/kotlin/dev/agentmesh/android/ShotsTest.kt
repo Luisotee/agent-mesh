@@ -171,6 +171,7 @@ class ShotsTest {
         while (c.runtimes.value[h.id] == null && System.currentTimeMillis() < until) Thread.sleep(20)
         val rt = c.runtimes.value.getValue(h.id)
         started += rt
+        rt.connection.stop() // no host answers here: what the test sends is the connection
         rt.onState(ConnState.Ready(HelloResponse.newBuilder().addAllCapabilities(listOf("clis", "project_start")).addAllClis(listOf("claude", "codex", "agy", "opencode")).build()))
         rt.onFrame(snapshot(
             listOf(run("r1", "Faster checkout", at = now - 3_000_000), run("r2", "Dark theme", at = now - 9_000_000), run("r3", "Same-day delivery", at = now - 6_000_000), run("r4", "Move to Postgres 18", at = now - 90_000_000)),

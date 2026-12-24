@@ -82,8 +82,6 @@ import dev.agentmesh.android.derive.Mode
 import dev.agentmesh.android.derive.Pace
 import dev.agentmesh.android.derive.ProjectTab
 import dev.agentmesh.android.derive.ShellRow
-import dev.agentmesh.android.derive.cliName
-import dev.agentmesh.android.derive.cliUnavailable
 import dev.agentmesh.android.derive.projectModeValue
 import dev.agentmesh.android.derive.projectPaceValue
 import dev.agentmesh.android.derive.repoName
@@ -91,7 +89,6 @@ import dev.agentmesh.android.notify.Tab
 import dev.agentmesh.android.theme.Tone
 import dev.agentmesh.android.ui.AgentAction
 import dev.agentmesh.android.ui.AgentActionDialog
-import dev.agentmesh.android.ui.ConfirmDialog
 import dev.agentmesh.android.ui.EmptyHosts
 import dev.agentmesh.android.ui.LocalContainer
 import dev.agentmesh.android.ui.LocalReducedMotion
@@ -279,7 +276,7 @@ private fun TabTile(
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            Modifier.widthIn(min = 88.dp, max = 128.dp).heightIn(min = 104.dp).padding(start = 10.dp, end = 10.dp, top = 14.dp, bottom = 11.dp).clearAndSetSemantics {},
+            Modifier.widthIn(min = 88.dp, max = (128 * LocalDensity.current.fontScale.coerceIn(1f, 1.8f)).dp).heightIn(min = 104.dp).padding(start = 10.dp, end = 10.dp, top = 14.dp, bottom = 11.dp).clearAndSetSemantics {},
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
@@ -366,7 +363,6 @@ private fun StartRow(s: ProjectStart, host: String, onClick: () -> Unit) {
 /** What belongs to a host and no project: the Operator, a recording, a plain agent, a super project. */
 @Composable
 private fun LeadsMenu(model: HomeModel, a: HomeActions, onRecord: (String) -> Unit, dismiss: () -> Unit) {
-    var restart by remember { mutableStateOf<Pair<HostStatus, String>?>(null) }
     if (model.writable.isEmpty()) MenuItem("This device is read-only", enabled = false) {}
     model.writable.forEachIndexed { i, h ->
         if (i > 0) HorizontalDivider()
@@ -375,22 +371,12 @@ private fun LeadsMenu(model: HomeModel, a: HomeActions, onRecord: (String) -> Un
         val lead = operator?.row?.lead
         MenuItem("Operator", Lucide.Sparkles, enabled = h.up || lead != null, tag = "operator-${h.name}", note = if ((operator?.asks ?: 0) > 0) "Needs you" else "") {
             dismiss()
-            if (lead != null) a.openAgent(h.hostId, lead.id, Tab.Chat) else a.startOperator(h.hostId, "")
-        }
-        h.choices.forEach { c ->
-            val why = cliUnavailable(c)
-            if (lead?.kind != c.kind) MenuItem("Operator on ${cliName(c.kind)}", enabled = why == null && h.up, tag = "operator-on-${c.kind}", note = why.orEmpty()) { if (lead != null) restart = h to c.kind else { dismiss(); a.startOperator(h.hostId, c.kind) } }
+            if (lead != null) a.openAgent(h.hostId, lead.id, Tab.Chat) else a.startOperator(h.hostId)
         }
         HorizontalDivider()
         MenuItem("Record", Lucide.Mic, enabled = h.up, tag = "record-${h.name}") { dismiss(); onRecord(h.hostId) }
-        h.choices.forEach { c ->
-            val why = cliUnavailable(c)
-            MenuItem("New ${cliName(c.kind)} agent", Lucide.Terminal, enabled = why == null && h.up, tag = "new-agent-${c.kind}", note = why.orEmpty()) { dismiss(); a.newAgent(h.hostId, "", "", c.kind) }
-        }
+        MenuItem("New plain agent", Lucide.Terminal, enabled = h.up, tag = "new-agent") { dismiss(); a.newAgent(h.hostId, "", "") }
         MenuItem("Group projects…", Lucide.LayoutGrid, enabled = h.up, tag = "new-super") { dismiss(); a.group(h.hostId, GroupAsk.New()) }
-    }
-    restart?.let { (h, kind) ->
-        ConfirmDialog("Restart the Operator on ${cliName(kind)}?", "Its current chat ends.", "Restart", onConfirm = { restart = null; dismiss(); a.startOperator(h.hostId, kind) }) { restart = null }
     }
 }
 
@@ -484,10 +470,7 @@ private fun ProjectMenu(tab: ProjectTab, model: HomeModel, canAct: Boolean, a: H
     val pins by prefs.pins.collectAsStateWithLifecycleCompat()
     if (canAct) {
         MenuItem("New terminal", Lucide.SquareTerminal, enabled = tab.up, tag = "new-shell") { dismiss(); a.newShell(tab.hostId, tab.repo, tab.group) }
-        model.host(tab.hostId)?.choices.orEmpty().forEach { c ->
-            val why = cliUnavailable(c)
-            MenuItem("New ${cliName(c.kind)} agent", Lucide.Terminal, enabled = why == null && tab.up, tag = "new-agent-${c.kind}", note = why.orEmpty()) { dismiss(); a.newAgent(tab.hostId, tab.repo, tab.group, c.kind) }
-        }
+        MenuItem("New plain agent", Lucide.Terminal, enabled = tab.up, tag = "new-agent") { dismiss(); a.newAgent(tab.hostId, tab.repo, tab.group) }
     }
     if (tab.group.isNotEmpty()) {
         val folded = tab.inside.isNotEmpty()

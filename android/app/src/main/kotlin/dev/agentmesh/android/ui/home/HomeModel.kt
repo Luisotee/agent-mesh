@@ -117,14 +117,14 @@ class HomeActions(
     /** A draft lead: in the project at [repo], in the super project [group], or nowhere yet when both are empty. */
     val newLead: (hostId: String, repo: String, group: String) -> Unit = { _, _, _ -> },
     /** A plain agent on [kind]: a CLI like in a terminal, no task and no mesh. */
-    val newAgent: (hostId: String, repo: String, group: String, kind: String) -> Unit = { _, _, _, _ -> },
+    val newAgent: (hostId: String, repo: String, group: String) -> Unit = { _, _, _ -> },
     val addAgent: (hostId: String, runId: String) -> Unit = { _, _ -> },
     /** Opens a project start again: its progress, or its message after it failed. */
     val openStart: (hostId: String, startId: String) -> Unit = { _, _ -> },
     /** Makes, changes or takes apart a super project. */
     val group: (hostId: String, ask: GroupAsk) -> Unit = { _, _ -> },
     /** Starts the Operator on [kind], or finds the one that runs, and opens its chat. */
-    val startOperator: (hostId: String, kind: String) -> Unit = { _, _ -> },
+    val startOperator: (hostId: String) -> Unit = { _ -> },
     val openShell: (hostId: String, shellId: String) -> Unit = { _, _ -> },
     /** [group] (a super project's name) instead of [repo]: the shell opens in the group's own folder. */
     val newShell: (hostId: String, repo: String, group: String) -> Unit = { _, _, _ -> },

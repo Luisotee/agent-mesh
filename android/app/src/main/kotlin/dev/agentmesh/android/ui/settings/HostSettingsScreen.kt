@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui.settings
 
+import dev.agentmesh.android.ui.Menu
 import dev.agentmesh.android.ui.Lucide
 import dev.agentmesh.android.ui.home.FoldRow
 import androidx.compose.foundation.layout.Arrangement
@@ -17,7 +18,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -203,7 +203,7 @@ private fun SettingDialog(runtime: HostRuntime, s: Setting, all: Collection<Sett
                     is Control.Select -> {
                         var open by remember { mutableStateOf(false) }
                         OutlinedButton(onClick = { open = true }, Modifier.padding(top = 12.dp)) { Text(text.ifEmpty { "choose" }) }
-                        DropdownMenu(open, { open = false }) {
+                        Menu(open, { open = false }) {
                             control.choices.forEach { c -> DropdownMenuItem(text = { Text(c) }, onClick = { text = c; open = false }) }
                         }
                     }

@@ -38,7 +38,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -243,7 +242,7 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
                             var levels by remember { mutableStateOf(false) }
                             Box {
                                 ComposerChoice("Effort", if (level.isEmpty()) "Default" else effortLabel(level), { levels = true }, Modifier.testTag("draft-effort"), !busy) { ChoiceIcon(Lucide.Brain) }
-                                DropdownMenu(levels, { levels = false }) {
+                                Menu(levels, { levels = false }) {
                                     CheckItem("Default", effort.isEmpty(), "effort-default") { levels = false; effort = "" }
                                     effortsOf(clis?.firstOrNull { it.kind == kind }, model).forEach { e -> CheckItem(effortLabel(e), effort == e, "effort-$e") { levels = false; effort = e } }
                                 }
@@ -257,7 +256,7 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
         }
     }
     if (picking) ModelSheet(
-        title = "Model", note = "", clis = clis, only = if (spec.role == DraftRole.Agent) kind else null, kind = kind, model = model, effort = effort, automatic = true,
+        title = "Model", note = "", clis = clis, kind = kind, model = model, effort = effort, automatic = true,
         accounts = state.accounts, account = account,
         enabled = true, error = "", offline = false,
         // A model of another CLI changes the CLI too, and what belonged to the old one (its effort, its account, its launch options) goes.
@@ -284,7 +283,7 @@ private fun HostChip(own: String, hosts: List<Pair<String, Boolean>>, enabled: B
     var open by remember { mutableStateOf(false) }
     Box {
         AssistChip(onClick = { open = true }, enabled = enabled, label = { Text(own.ifEmpty { "This host" }) }, leadingIcon = { Icon(Lucide.Server, null, Modifier.size(16.dp)) }, modifier = Modifier.testTag("draft-host"))
-        DropdownMenu(open, { open = false }) {
+        Menu(open, { open = false }) {
             CheckItem("This host", own.isEmpty(), "draft-host-local") { open = false; onPick("") }
             hosts.forEach { (name, unreachable) -> CheckItem(if (unreachable) "$name (unreachable)" else name, own == name, "draft-host-$name", enabled = !unreachable) { open = false; onPick(name) } }
         }
@@ -305,7 +304,7 @@ private fun RunModeChoice(runtime: HostRuntime, repo: String, mode: String, pace
     val p = paceOf(pace.ifEmpty { follows?.pace ?: host("pace") }) ?: Pace.Normal
     Box {
         ComposerChoice("Mode", m.label, { open = true }, Modifier.testTag("draft-mode"), enabled) { ChoiceIcon(paceIcon(p)) }
-        DropdownMenu(open, { open = false }) {
+        Menu(open, { open = false }) {
             Mode.entries.forEach { x -> CheckItem(x.label, x == m, "draft-mode-${x.id}") { open = false; onMode(x.id) } }
             HorizontalDivider()
             Pace.entries.forEach { x -> CheckItem(x.label, x == p, "draft-pace-${x.id}", paceIcon(x)) { open = false; onPace(x.id) } }

@@ -1,11 +1,11 @@
 package dev.agentmesh.android.ui.chat
 
+import dev.agentmesh.android.ui.Menu
 import dev.agentmesh.android.ui.Lucide
 import androidx.compose.material3.Icon
 import androidx.compose.material3.AssistChip
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,7 +43,7 @@ fun LanguageChip(own: String, inherited: String, enabled: Boolean, onPick: (Stri
             onClick = { open = true }, enabled = enabled, label = { Text(languageShort(shown)) }, leadingIcon = { Icon(Lucide.Mic, null, Modifier.size(16.dp)) },
             modifier = Modifier.testTag("dictation-language").semantics { contentDescription = "Dictation language: ${languageName(shown)}" },
         )
-        DropdownMenu(open, { open = false }) {
+        Menu(open, { open = false }) {
             CheckItem("Default (${languageName(inherited)})", own.isEmpty(), "language-default") { open = false; onPick("") }
             LANGUAGES.forEach { (code, name) -> CheckItem(name, own == code, "language-$code") { open = false; onPick(code) } }
         }

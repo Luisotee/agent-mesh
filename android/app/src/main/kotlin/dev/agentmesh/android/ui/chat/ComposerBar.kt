@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui.chat
 
+import dev.agentmesh.android.ui.Menu
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -113,7 +113,7 @@ fun EffortChoice(runtime: HostRuntime, agent: Agent, enabled: Boolean, onError: 
     val scope = rememberCoroutineScope()
     Box(modifier) {
         ComposerChoice("Effort", if (now.isEmpty()) "Default" else effortLabel(now), { open = true }, Modifier.testTag("effort"), enabled) { ChoiceIcon(Lucide.Brain) }
-        DropdownMenu(open, { open = false }) {
+        Menu(open, { open = false }) {
             val clis = rememberModelChoices(runtime, agent = agent.id)
             val efforts = effortsOf(clis?.firstOrNull { it.kind == agent.kind }, agent.model.ifEmpty { agent.observedModel })
             efforts.forEach { e ->
@@ -138,7 +138,7 @@ fun PaceChoice(runtime: HostRuntime, runId: String, runPace: String, enabled: Bo
     val pace = paceOf(now?.pace ?: runPace) ?: Pace.Normal
     Box {
         ComposerChoice("Pace", pace.label, { open = true }, Modifier.testTag("pace"), enabled, showValue) { ChoiceIcon(paceIcon(pace)) }
-        DropdownMenu(open, { open = false }) {
+        Menu(open, { open = false }) {
             val own = now?.paceSource == "run"
             Pace.entries.forEach { p -> CheckItem(p.label, p == pace, "pace-${p.id}", paceIcon(p)) { open = false; set(p.id) } }
             if (own) CheckItem("Follow the project", false, "pace-inherit") { open = false; set("inherit") }

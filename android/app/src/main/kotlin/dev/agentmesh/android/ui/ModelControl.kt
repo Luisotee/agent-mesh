@@ -181,7 +181,7 @@ internal fun rememberModelChoices(runtime: HostRuntime, agent: String = "", role
  * The model changer, one for every place a model, effort or CLI is chosen (a live agent, a draft, a plan's approval; the
  * desktop's `modelMenuEntries`), as a bottom sheet of two pages: the first lists the CLIs (each greyed with the host's
  * reason when it can't be picked), then Effort (only the levels the chosen model takes, in words), Account and another
- * model id; a tap on a CLI slides to its models under the pool they draw from. One CLI ([only], or the host's only one)
+ * model id; a tap on a CLI slides to its models under the pool they draw from. A host's only CLI
  * has its models on the first page. [automatic] (a draft, an approval) adds "Automatic" (nothing named: the host's pick,
  * which it names) to each CLI's models and a "Default" effort.
  */
@@ -192,7 +192,6 @@ internal fun ModelSheet(
     enabled: Boolean, error: String, offline: Boolean,
     onModel: (kind: String, model: String) -> Unit, onEffort: (String) -> Unit, onOther: ((String) -> Unit)? = null, onDismiss: () -> Unit,
     /** Only this CLI's models (a draft locked to its CLI): no CLI page. */
-    only: String? = null,
     /** The host's accounts: a CLI with more than one gets an Account choice, which picks the one an agent runs on. */
     accounts: List<Account> = emptyList(),
     /** The account chosen now ("" is the implicit default, the user's own login). */
@@ -204,7 +203,7 @@ internal fun ModelSheet(
     var typing by remember { mutableStateOf(false) }
     var other by remember { mutableStateOf("") }
     val reduced = LocalReducedMotion.current
-    val shown = clis?.let { list -> if (only != null) list.filter { it.kind == only } else list }
+    val shown = clis
     val open = shown?.firstOrNull { it.kind == page }?.takeIf { shown.size > 1 }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().testTag("model-sheet"), verticalArrangement = Arrangement.spacedBy(4.dp)) {

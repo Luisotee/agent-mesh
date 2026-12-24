@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui.chat
 
+import dev.agentmesh.android.ui.Menu
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Color
@@ -838,7 +838,7 @@ private fun PromptComposer(
                 }
                 Box {
                     IconButton(onClick = { attachMenu = true }, enabled = canAttach && !attaching, modifier = Modifier.size(48.dp).testTag("attach")) { Icon(Lucide.Paperclip, attachmentsUnsupported(agent.kind).ifEmpty { "Attach a photo or a file" }, Modifier.size(20.dp)) }
-                    DropdownMenu(attachMenu, { attachMenu = false }) {
+                    Menu(attachMenu, { attachMenu = false }) {
                         CheckItem("Photo", false, "attach-photo", Lucide.Image) { attachMenu = false; photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
                         CheckItem("File", false, "attach-file", Lucide.File) { attachMenu = false; files.launch(arrayOf("*/*")) }
                     }
@@ -940,7 +940,7 @@ private fun CommandPopup(items: List<AgentCommand>, active: Int, onPick: (AgentC
 @Composable
 private fun MessageMenu(open: Boolean, onDismiss: () -> Unit, text: String, quote: ((String) -> Unit)?, whenSaid: String?, onSelect: () -> Unit) {
     val context = LocalContext.current
-    DropdownMenu(open, onDismiss) {
+    Menu(open, onDismiss) {
         if (whenSaid != null) Text(whenSaid, Modifier.padding(horizontal = 12.dp, vertical = 6.dp).testTag("msg-when"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         DropdownMenuItem(text = { Text("Copy") }, onClick = { onDismiss(); copyToClipboard(context, text, "message") }, modifier = Modifier.testTag("msg-copy"))
         if (quote != null) DropdownMenuItem(text = { Text("Quote in reply") }, onClick = { onDismiss(); quote(text) }, modifier = Modifier.testTag("msg-quote"))

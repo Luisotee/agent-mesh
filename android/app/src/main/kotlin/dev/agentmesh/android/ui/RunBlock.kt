@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -291,7 +290,7 @@ private fun ProjectMode(name: String, value: String, canAct: Boolean, pace: Bool
         }
         Box {
             TextButton(onClick = { open = true }, enabled = canAct, modifier = Modifier.testTag("project-$what")) { Text(options.first { it.first == value }.second) }
-            DropdownMenu(open, onDismissRequest = { open = false }) {
+            Menu(open, { open = false }) {
                 options.forEach { (id, label) -> DropdownMenuItem(text = { Text(label) }, onClick = { open = false; onPick(id) }, modifier = Modifier.testTag("project-$what-$id")) }
             }
         }

@@ -59,5 +59,5 @@ fun draftSlug(text: String): String = slugOf(titleOf(text)).take(24).trim('-').i
 fun DraftSpec.label(): String = when (role) {
     DraftRole.Worker -> "Add an agent"
     DraftRole.Lead -> if (group.isNotEmpty()) "New lead on $group" else "New lead"
-    DraftRole.Agent -> "New ${cliName(kind)} agent"
+    DraftRole.Agent -> "New plain agent"
 }

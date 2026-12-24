@@ -220,14 +220,14 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
         activity = { nav.navigate(Routes.ACTIVITY) { launchSingleTop = true } },
         search = { nav.navigate(Routes.SEARCH) { launchSingleTop = true } },
         newLead = { h, repo, group -> openDraft(DraftSpec(h, DraftRole.Lead, repo = if (group.isEmpty()) repo else "", group = group)) },
-        newAgent = { h, repo, group, kind -> openDraft(DraftSpec(h, DraftRole.Agent, kind = kind, repo = if (group.isEmpty()) repo else "", group = group)) },
+        newAgent = { h, repo, group -> openDraft(DraftSpec(h, DraftRole.Agent, repo = if (group.isEmpty()) repo else "", group = group)) },
         addAgent = { h, run -> openDraft(DraftSpec(h, DraftRole.Worker, runId = run)) },
         openStart = { h, start -> openDraft(DraftSpec(h, DraftRole.Lead, start = start)) },
         group = { h, ask -> grouping = h to ask },
-        startOperator = { h, kind ->
+        startOperator = { h ->
             scope.launch {
                 try {
-                    val agent = runtimes[h]?.startSetup(kind) ?: return@launch
+                    val agent = runtimes[h]?.startSetup() ?: return@launch
                     openAgent(h, agent.id, Tab.Chat)
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e

@@ -1,5 +1,8 @@
 package dev.agentmesh.android.ui.home
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.FlowRow
+import dev.agentmesh.android.ui.Menu
 import dev.agentmesh.android.derive.projectKey
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -14,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -144,7 +146,7 @@ fun LeadLineRow(l: LeadItem, tab: ProjectTab, many: Boolean, canAct: Boolean, no
             },
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(l.row.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = if (loud || l.busy > 0 || isWorking(l.row.leader)) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(l.row.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = if (loud || l.busy > 0 || isWorking(l.row.leader)) FontWeight.Bold else FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(shortWhen(l.line.atMs, now), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = if (l.asks > 0) r.needText else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
         }
@@ -162,7 +164,7 @@ private fun LineText(l: LeadItem, modifier: Modifier) {
             if (l.line.who.isNotEmpty()) withStyle(SpanStyle(color = who, fontWeight = FontWeight.SemiBold)) { append("${l.line.who}: ") }
             append(l.line.text)
         },
-        modifier, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.5.sp), color = if (loud) strong else quiet, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.5.sp), color = if (loud) strong else quiet, maxLines = if (LocalDensity.current.fontScale > 1.3f) 2 else 1, overflow = TextOverflow.Ellipsis,
     )
 }
 
@@ -207,7 +209,7 @@ fun LeadCard(l: LeadItem, tone: Tone, canAct: Boolean, a: HomeActions, waits: Ma
 
 /** The line of the tree down the left of a lead's agents, with a bend to each. */
 @Composable
-private fun Modifier.branch(tone: Tone, last: Boolean): Modifier {
+private fun Modifier.branch(tone: Tone, last: Boolean, depth: Int = 0): Modifier {
     val color = tone.color.copy(alpha = 0.55f).compositeOver(tone.tint)
     return drawBehind {
         val w = 2.dp.toPx()
@@ -219,7 +221,7 @@ private fun Modifier.branch(tone: Tone, last: Boolean): Modifier {
             moveTo(x, 0f)
             lineTo(x, mid - turn)
             arcTo(Rect(Offset(x, mid - 2 * turn), Size(2 * turn, 2 * turn)), 180f, -90f, false)
-            lineTo(x + 21.dp.toPx(), mid)
+            lineTo(x + (21 + 24 * depth).dp.toPx(), mid)
         }
         drawPath(path, color, style = Stroke(w, cap = StrokeCap.Round))
     }
@@ -233,7 +235,7 @@ fun AgentTreeRow(hostId: String, item: AgentItem, tone: Tone, last: Boolean, can
     val open = LocalOpenAgent.current == hostId to agent.id
     val project = if (inProject) LocalProjects.current[projectKey(hostId, agent.repo)] else null
     val own = project?.let { toneOf(it.colour) } ?: tone
-    Box(if (tree) Modifier.branch(tone, last) else Modifier) {
+    Box(if (tree) Modifier.branch(tone, last, item.depth.coerceAtMost(3)) else Modifier) {
         WithMenu({ d -> AgentMenu(hostId, agent, canAct, a, d) }) { openMenu ->
             ListItem(
                 onClick = { a.openAgent(hostId, agent.id, Tab.Chat) }, onLongClick = openMenu, onLongClickLabel = "Menu",
@@ -242,9 +244,10 @@ fun AgentTreeRow(hostId: String, item: AgentItem, tone: Tone, last: Boolean, can
                 contentPadding = PaddingValues(start = if (tree) 10.dp else 16.dp, top = 9.dp, end = 10.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically,
                 leadingContent = { AgentAvatar(roleIcon(agent), own, lead = false, size = 40.dp, working = item.working, badge = badgeOf(agent, item.asks, busy = false)) },
                 supportingContent = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // Large text puts the model on a line of its own.
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                         if (project != null) Text(project.name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = own.color, maxLines = 1)
-                        Text(item.words, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall, color = if (item.asks) r.needText else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(item.words, style = MaterialTheme.typography.bodySmall, color = if (item.asks) r.needText else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         ModelMark(agent)
                     }
                 },
@@ -274,7 +277,7 @@ fun WithMenu(menu: @Composable (dismiss: () -> Unit) -> Unit, modifier: Modifier
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         content { open = true }
-        DropdownMenu(open, { open = false }) { menu { open = false } }
+        Menu(open, { open = false }) { menu { open = false } }
     }
 }
 

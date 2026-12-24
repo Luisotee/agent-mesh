@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui
 
+import androidx.compose.material3.LocalContentColor
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -22,7 +23,7 @@ val stateColors: StateColors @Composable get() = LocalMeshTheme.current.states
 @Composable
 fun AgentMeshTheme(theme: MeshTheme, content: @Composable () -> Unit) {
     MatchWindow(theme)
-    CompositionLocalProvider(LocalMeshTheme provides theme, LocalReducedMotion provides rememberReducedMotion()) {
+    CompositionLocalProvider(LocalMeshTheme provides theme, LocalReducedMotion provides rememberReducedMotion(), LocalContentColor provides theme.scheme.onBackground) {
         // Springs for what answers a touch (sheets, menus, chips); the scheme is the expressive one.
         MaterialTheme(colorScheme = theme.scheme, typography = MeshTypography, motionScheme = androidx.compose.material3.MotionScheme.expressive()) { RingClock(content) }
     }

@@ -36,8 +36,8 @@ fun preferredColour(key: String): Int = (hash(key) % COLOUR_NAMES.size.toULong()
 fun preferredIcon(name: String): Int = (hash(name) % PROJECT_ICONS.toULong()).toInt()
 fun leadIcon(runId: String): Int = (hash(runId) % LEAD_ICONS.toULong()).toInt()
 
-/** What a tab needs to pick its look: [key] is the same on every start, [name] what its icon follows, [colour] the user's. */
-data class LookSeed(val key: String, val name: String, val colour: String)
+/** What a tab needs to pick its look: [key] tells it from the others, [place] (its folder) is what its colour starts from on every device, [name] what its icon follows, [colour] the user's. */
+data class LookSeed(val key: String, val place: String, val name: String, val colour: String)
 
 /**
  * A colour and an icon (as places in their lists) for each project, no two alike while there are enough: what the user
@@ -48,8 +48,8 @@ fun placeLooks(seeds: List<LookSeed>): Map<String, Pair<Int, Int>> {
         val used = IntArray(size)
         val out = HashMap<String, Int>()
         for (s in seeds) fixed(s)?.let { out[s.key] = it; used[it]++ }
-        // By key, so a project keeps its place whatever order the list is in.
-        for (s in seeds.sortedBy { it.key }) if (s.key !in out) {
+        // By folder, so a project keeps its place whatever order the list is in.
+        for (s in seeds.sortedWith(compareBy({ it.place }, { it.key }))) if (s.key !in out) {
             val least = used.min()
             val at = (0 until size).map { (preferred(s) + it) % size }.first { used[it] == least }
             out[s.key] = at
@@ -57,7 +57,7 @@ fun placeLooks(seeds: List<LookSeed>): Map<String, Pair<Int, Int>> {
         }
         return out
     }
-    val colours = give(COLOUR_NAMES.size, { s -> COLOUR_NAMES.indexOf(s.colour).takeIf { it >= 0 } }) { preferredColour(it.key) }
+    val colours = give(COLOUR_NAMES.size, { s -> COLOUR_NAMES.indexOf(s.colour).takeIf { it >= 0 } }) { preferredColour(it.place) }
     val icons = give(PROJECT_ICONS, { null }) { preferredIcon(it.name) }
     return seeds.associate { it.key to (colours.getValue(it.key) to icons.getValue(it.key)) }
 }
