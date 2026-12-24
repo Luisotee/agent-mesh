@@ -194,7 +194,10 @@ pub struct Project {
 /// A super project (`projects.groups`): several repos shown as one tree.
 #[derive(Clone, Debug)]
 pub struct Group {
+    /// Its key in the setting, which its own leads' folder is named after: never changed.
     pub name: String,
+    /// What the user calls it (`projects.looks`); its key until they do.
+    pub title: String,
     pub colour: String,
     /// Its own agents' runs, which work in the group's scratch folder.
     pub own: Option<Project>,
@@ -217,18 +220,21 @@ pub struct Lists {
 }
 
 impl Lists {
-    /// An agent as the sidebar has it: its project, then its lead's title or its own line. None for one it doesn't list.
+    /// An agent as the sidebar has it: its project, or its own repo when that is not its lead's, then its lead's title or
+    /// its own line. None for one it doesn't list.
     pub(crate) fn called(&self, agent: &Agent) -> Option<String> {
         if self.setup.as_ref().is_some_and(|l| l.run.id == agent.run_id) {
             return Some("Operator".into());
         }
-        let projects = self.projects.iter().chain(self.groups.iter().flat_map(|g| g.own.iter().chain(&g.projects)));
-        let (project, lead) = projects.flat_map(|p| p.leads.iter().chain(&p.earlier).map(move |l| (p, l))).find(|(_, l)| l.run.id == agent.run_id)?;
+        let projects = || self.projects.iter().chain(self.groups.iter().flat_map(|g| g.own.iter().chain(&g.projects)));
+        let (project, lead) = projects().flat_map(|p| p.leads.iter().chain(&p.earlier).map(move |l| (p, l))).find(|(_, l)| l.run.id == agent.run_id)?;
         let line = match &lead.agent {
             Some(a) if a.id == agent.id && !lead.run.title.is_empty() => lead.run.title.clone(),
             _ => self.agents.get(&agent.id)?.short_name.clone(),
         };
-        Some(if project.name.is_empty() { line } else { format!("{} · {line}", project.name) })
+        let elsewhere = !agent.repo.is_empty() && lead.agent.as_ref().is_some_and(|l| l.repo != agent.repo);
+        let place = if elsewhere { projects().find(|p| p.repo == agent.repo).map_or_else(|| words::repo_name(&agent.repo), |p| &p.name) } else { &project.name };
+        Some(if place.is_empty() { line } else { format!("{place} · {line}") })
     }
 }
 
@@ -341,7 +347,7 @@ impl Lists {
 }
 
 /// The setting that names the super projects and the repos each holds.
-const GROUPS: &str = "projects.groups";
+pub const GROUPS: &str = "projects.groups";
 /// The repos kept in the list with no run in them.
 pub const SHOWN: &str = "projects.shown";
 /// The names and colours the user gave projects, by repo or `group:<name>`.
@@ -549,20 +555,28 @@ fn projects(s: &HostState, leads: Vec<Lead>) -> (Vec<Group>, Vec<Project>) {
     let mut held = HashSet::new();
     if let Some(serde_json::Value::Object(setting)) = s.setting(GROUPS) {
         for (name, repos) in setting {
-            let repos: Vec<String> = repos.as_array().into_iter().flatten().filter_map(|r| r.as_str()).filter(|r| !r.is_empty()).map(str::to_owned).collect();
+            let repos: Vec<String> = repos
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|r| r.as_str())
+                .filter(|r| !r.is_empty())
+                .map(|r| by.keys().find(|k| words::at_path(r, k)).cloned().unwrap_or_else(|| r.to_owned()))
+                .collect();
             if repos.is_empty() {
                 continue;
             }
             // The group's own agents run in its scratch folder (`<state>/groups/<name>`).
             let scratch = format!("/groups/{name}");
-            let own = by.values().find(|p| p.repo.ends_with(&scratch)).cloned().map(|p| Project { name: name.clone(), ..p });
+            let own = by.values().find(|p| p.repo.ends_with(&scratch)).cloned();
             let projects: Vec<Project> = repos.iter().map(|r| by.get(r).cloned().unwrap_or_else(|| empty(r))).collect();
             let needs = own.iter().chain(&projects).map(|p| p.needs).sum();
             let newest = own.iter().chain(&projects).map(|p| p.newest).max().unwrap_or_default();
             held.extend(repos);
             held.extend(own.iter().map(|p| p.repo.clone()));
-            let colour = look(&format!("group:{name}"), "colour");
-            groups.push(Group { name, colour, own, projects, needs, newest });
+            let key = format!("group:{name}");
+            let title = Some(look(&key, "name")).filter(|n| !n.is_empty()).unwrap_or_else(|| name.clone());
+            groups.push(Group { colour: look(&key, "colour"), name, title, own, projects, needs, newest });
         }
     }
     groups.sort_by(|a, b| b.newest.cmp(&a.newest).then_with(|| a.name.cmp(&b.name)));

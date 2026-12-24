@@ -261,7 +261,7 @@ impl Shell {
             let text = format!("{} {}", e.name, e.repos.join(" ")).to_lowercase();
             words.iter().all(|w| text.contains(w.as_str()))
         };
-        // Those of the rail first, in its order.
+        // Those of the rail first, in its order, then the repos of the super projects.
         let rail = self.on_rail(&entries);
         let rest = entries.iter().filter(|e| !rail.iter().any(|r| r.key == e.key));
         let known = rail.iter().copied().chain(rest).filter(|e| has(e) || (is_path(&typed) && e.repo == typed));
@@ -602,12 +602,12 @@ impl Shell {
         } else if let Some(entry) = known {
             let does = if self.hidden.contains(&entry.key) {
                 "Comes back to the rail, then starts".to_owned()
-            } else if entry.repo.is_empty() {
+            } else if entry.group.is_some() {
                 format!("Works in all of it: {}", entry.repos.join(", "))
             } else {
                 "Starts right away".to_owned()
             };
-            (parts::tile(38., self.icon_of(entry), self.tone_of(entry).color, cx).into_any_element(), Some(entry.name.to_owned()), does)
+            (parts::mark(38., &self.marks_of(entry), cx).into_any_element(), Some(entry.name.to_owned()), does)
         } else {
             (mark(38., IconName::FolderSearch, false, &rail).into_any_element(), None, String::new())
         };
@@ -664,7 +664,7 @@ impl Shell {
     }
 
     /// A computer's name, while there are several.
-    fn computer_name(&self, host: Option<&str>) -> Option<String> {
+    pub(crate) fn computer_name(&self, host: Option<&str>) -> Option<String> {
         self.hosts.iter().filter(|_| self.hosts.len() > 1).find(|s| Some(s.host.id()) == host).map(|s| s.host.info().name.clone())
     }
 
@@ -759,7 +759,7 @@ impl Shell {
         let on = self.computer_name(Some(&here)).map_or_else(|| "on this computer".to_owned(), |name| format!("on {name}"));
         // A new project stays in sight under a long list.
         let ends_new = matches!(choices.last(), Some(Choice::New(_)));
-        let mut rows = self.place_rows(choices, at, &on, &here, cx);
+        let mut rows = self.place_rows(choices, at, &on, cx);
         let new = if ends_new { rows.pop() } else { None };
         let computers: Vec<(SharedString, SharedString)> = self.hosts.iter().filter(|_| self.hosts.len() > 1).map(|s| (s.host.id().to_owned().into(), s.host.info().name.clone().into())).collect();
         let me = cx.weak_entity();
@@ -833,12 +833,10 @@ impl Shell {
         cx.notify();
     }
 
-    fn place_rows(&self, choices: Vec<Choice>, at: usize, on: &str, here: &str, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    fn place_rows(&self, choices: Vec<Choice>, at: usize, on: &str, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let rail = Rail::of(cx);
         let entries = self.entries();
         let by_key: HashMap<&str, &Entry<'_>> = entries.iter().map(|e| (e.key.as_str(), e)).collect();
-        // A repo of a super project is no tile of its own.
-        let group_of = |path: &str| entries.iter().filter(|e| e.host == here).find_map(|e| e.lists.groups.iter().find(|g| g.projects.iter().any(|p| p.repo == path)).map(|g| g.name.clone()));
         let section = |c: &Choice| match c {
             Choice::Known { .. } => 0,
             Choice::Place(_) | Choice::Url(_) => 1,
@@ -852,7 +850,10 @@ impl Shell {
                 Choice::Known { key, host } => {
                     let Some(entry) = by_key.get(key.as_str()) else { continue };
                     let mut notes = Vec::new();
-                    if entry.repo.is_empty() {
+                    if let Some(group) = entry.within {
+                        notes.push(format!("in {}", group.title));
+                    }
+                    if entry.group.is_some() {
                         notes.push(format!("{} repos", entry.repos.len()));
                     }
                     match entry.leads.len() {
@@ -862,13 +863,13 @@ impl Shell {
                         n => notes.push(format!("{n} leads")),
                     }
                     notes.extend(self.computer_name(Some(host)));
-                    let tile = parts::tile(34., self.icon_of(entry), self.tone_of(entry).color, cx);
+                    let tile = parts::mark(34., &self.marks_of(entry), cx);
                     (tile.into_any_element(), entry.name.to_owned(), notes.join(" · "))
                 }
                 Choice::Place(place) => {
                     let note = match place.kind() {
                         PlaceKind::Remote => if place.private { "GitHub, private" } else { "GitHub" }.to_owned(),
-                        _ => group_of(&place.path).map_or_else(|| on.to_owned(), |group| format!("in {group}")),
+                        _ => on.to_owned(),
                     };
                     (mark(34., icon_of(place), false, &rail).into_any_element(), title_of(place), note)
                 }

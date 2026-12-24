@@ -420,9 +420,9 @@ impl View {
     /// Opens the transcript where it belongs, when the pick was wrong.
     fn reopen(&self, host: &Host, r: &Recording, window: &mut Window, cx: &mut Context<Self>) {
         let (host, run_id, title) = (host.clone(), r.run_id.clone(), r.title.clone());
-        let groups: Vec<String> = self.ctx.state().lists.groups.iter().map(|g| g.name.clone()).collect();
+        let groups: Vec<(String, String)> = self.ctx.state().lists.groups.iter().map(|g| (g.name.clone(), g.title.clone())).collect();
         kit::act(host.api().list_projects(ListProjectsRequest::default()), window, cx, move |this, answer, window, cx| {
-            let groups = groups.into_iter().map(|g| (format!("group:{g}"), format!("{g} (super project)")));
+            let groups = groups.into_iter().map(|(g, title)| (format!("group:{g}"), format!("{title} (super project)")));
             let options: Vec<_> = groups.chain(answer.projects.into_iter().map(|p| (p.path, p.name))).collect();
             let form = FormSpec {
                 title: format!("Open “{title}” elsewhere"),

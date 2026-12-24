@@ -91,7 +91,7 @@ impl Shell {
             let name = if root { "Lead".to_owned() } else { self.state().lists.agents.get(&a.id).map_or_else(|| a.name.clone(), |v| v.short_name.clone()) };
             let on = picked.as_ref().is_some_and(|p| p.id == a.id);
             let id = a.id.clone();
-            super::pill(SharedString::from(format!("terminal-{id}")), &name, None, on.then_some(tone), cx)
+            super::pill(SharedString::from(format!("terminal-{id}")), &name, None, on.then(|| self.repo_of(&a).filter(|_| !root).map_or(tone, |r| r.tone)), cx)
                 .accessibility_label(SharedString::from(format!("Terminal of {name}{}", if on { ", picked" } else { "" })))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if let Some(side) = &mut this.side {

@@ -35,6 +35,7 @@ mod projects;
 mod rail;
 mod rewind;
 mod right;
+mod shelf;
 mod shell;
 mod sidebar;
 mod slash;
