@@ -4,7 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 AGY_RULE_LIMIT = 24_000  # bytes; agy truncates a rule file past this
-PARTS = ("daemon", "proto", "desktop", "android", "app")  # each has its own CLAUDE.md, pointed at by the root's
+PARTS = ("daemon", "proto", "web", "android", "app")  # each has its own CLAUDE.md, pointed at by the root's
 
 
 def rules_files(*patterns: str) -> list[Path]:

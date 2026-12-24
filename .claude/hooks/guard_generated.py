@@ -13,10 +13,9 @@ ROOT = Path(__file__).resolve().parent.parent.parent  # the checkout (or worktre
 
 GENERATED = {  # folder under ROOT -> how to regenerate it
     "daemon/gen": "change the .proto under proto/, then run `cd proto && buf generate` (see proto/CLAUDE.md)",
-    "desktop/src/gen": "change the .proto under proto/, then run `cd desktop && pnpm gen` (see proto/CLAUDE.md)",
+    "web/src/gen": "change the .proto under proto/, then run `cd web && pnpm gen` (see proto/CLAUDE.md)",
     "android/app/src/gen": "change the .proto under proto/, then run `android/scripts/gen.sh` (see proto/CLAUDE.md)",
     "app/crates/client/src/gen": "change the .proto under proto/, then run `app/scripts/gen.sh` (see proto/CLAUDE.md)",
-    "desktop/electron/icons.ts": "change desktop/scripts/make-icons.mjs, then run `node scripts/make-icons.mjs` in desktop/",
 }
 
 

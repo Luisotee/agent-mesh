@@ -3,6 +3,10 @@ package dev.agentmesh.android.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import dev.agentmesh.android.HostRuntime
+import dev.agentmesh.android.derive.waitingFor
+import dev.agentmesh.android.derive.isLead
+import dev.agentmesh.android.derive.WaitingKind
+import dev.agentmesh.android.derive.Waiting
 import dev.agentmesh.android.derive.LeadRow
 import dev.agentmesh.android.derive.SidebarHost
 import dev.agentmesh.android.derive.leadRowOf
@@ -13,7 +17,6 @@ import dev.agentmesh.android.store.ConnState
 import dev.agentmesh.android.store.HostState
 import dev.agentmesh.android.ui.chat.isReadOnlyDevice
 import dev.agentmesh.gen.agentmesh.v1.Agent
-import dev.agentmesh.gen.agentmesh.v1.Account
 import dev.agentmesh.gen.agentmesh.v1.AgentState
 import dev.agentmesh.gen.agentmesh.v1.AgentWait
 import dev.agentmesh.gen.agentmesh.v1.Message
@@ -44,8 +47,8 @@ data class ChatScreenState(
     val snapshots: Int,
     val clockSkewMs: Long,
     val readOnly: Boolean,
-    /** The host's accounts, so the model chip can name the added one an agent is bound to. */
-    val accounts: List<Account>,
+    /** In a lead's chat, what its agents (and another lead that would take over) wait on the user for, each with its held prompts. */
+    val asks: List<Pair<Waiting, List<PendingPermission>>> = emptyList(),
 )
 
 fun HostState.chatScreenState(agentId: String): ChatScreenState {
@@ -63,8 +66,17 @@ fun HostState.chatScreenState(agentId: String): ChatScreenState {
         snapshots = snapshots,
         clockSkewMs = clockSkewMs,
         readOnly = isReadOnlyDevice(this),
-        accounts = accounts,
+        asks = if (agent == null) emptyList() else runAsks(agent),
     )
+}
+
+/** An agent's own messages and prompts are in its chat already; what is left is its pull requests, a take-over, and, for a lead, all that its agents ask. */
+private fun HostState.runAsks(agent: Agent): List<Pair<Waiting, List<PendingPermission>>> {
+    val leads = isLead(agent)
+    return waitingFor(this).filter { w ->
+        if (w.agent.id == agent.id) w.kind == WaitingKind.Pr || w.kind == WaitingKind.Lead
+        else leads && (w.run?.id ?: w.agent.runId).let { r -> r == agent.runId || runs[r]?.leadId == agent.id }
+    }.map { w -> w.copy(agent = w.agent.forScreen()) to if (w.kind == WaitingKind.Input) promptsFor(permissions, w.agent.id) else emptyList() }.distinctBy { it.first.kind to it.first.key }
 }
 
 /** What the agent screen reads: its agent and run, the tree strip's row, and the two values its controls need. */

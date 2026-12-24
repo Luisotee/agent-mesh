@@ -73,7 +73,7 @@ public  final class ReportBugRequest extends
   private java.lang.String part_;
   /**
    * <pre>
-   * The part that misbehaves: daemon, cli, protocol, skill, desktop, android, installer or relay.
+   * The part that misbehaves: daemon, cli, protocol, skill, desktop, web, android, installer or relay.
    * </pre>
    *
    * <code>string part = 2 [json_name = "part"];</code>
@@ -85,7 +85,7 @@ public  final class ReportBugRequest extends
   }
   /**
    * <pre>
-   * The part that misbehaves: daemon, cli, protocol, skill, desktop, android, installer or relay.
+   * The part that misbehaves: daemon, cli, protocol, skill, desktop, web, android, installer or relay.
    * </pre>
    *
    * <code>string part = 2 [json_name = "part"];</code>
@@ -98,7 +98,7 @@ public  final class ReportBugRequest extends
   }
   /**
    * <pre>
-   * The part that misbehaves: daemon, cli, protocol, skill, desktop, android, installer or relay.
+   * The part that misbehaves: daemon, cli, protocol, skill, desktop, web, android, installer or relay.
    * </pre>
    *
    * <code>string part = 2 [json_name = "part"];</code>
@@ -112,7 +112,7 @@ public  final class ReportBugRequest extends
   }
   /**
    * <pre>
-   * The part that misbehaves: daemon, cli, protocol, skill, desktop, android, installer or relay.
+   * The part that misbehaves: daemon, cli, protocol, skill, desktop, web, android, installer or relay.
    * </pre>
    *
    * <code>string part = 2 [json_name = "part"];</code>
@@ -123,7 +123,7 @@ public  final class ReportBugRequest extends
   }
   /**
    * <pre>
-   * The part that misbehaves: daemon, cli, protocol, skill, desktop, android, installer or relay.
+   * The part that misbehaves: daemon, cli, protocol, skill, desktop, web, android, installer or relay.
    * </pre>
    *
    * <code>string part = 2 [json_name = "part"];</code>
@@ -629,7 +629,7 @@ public  final class ReportBugRequest extends
 
     /**
      * <pre>
-     * The part that misbehaves: daemon, cli, protocol, skill, desktop, android, installer or relay.
+     * The part that misbehaves: daemon, cli, protocol, skill, desktop, web, android, installer or relay.
      * </pre>
      *
      * <code>string part = 2 [json_name = "part"];</code>
@@ -641,7 +641,7 @@ public  final class ReportBugRequest extends
     }
     /**
      * <pre>
-     * The part that misbehaves: daemon, cli, protocol, skill, desktop, android, installer or relay.
+     * The part that misbehaves: daemon, cli, protocol, skill, desktop, web, android, installer or relay.
      * </pre>
      *
      * <code>string part = 2 [json_name = "part"];</code>
@@ -654,7 +654,7 @@ public  final class ReportBugRequest extends
     }
     /**
      * <pre>
-     * The part that misbehaves: daemon, cli, protocol, skill, desktop, android, installer or relay.
+     * The part that misbehaves: daemon, cli, protocol, skill, desktop, web, android, installer or relay.
      * </pre>
      *
      * <code>string part = 2 [json_name = "part"];</code>
@@ -669,7 +669,7 @@ public  final class ReportBugRequest extends
     }
     /**
      * <pre>
-     * The part that misbehaves: daemon, cli, protocol, skill, desktop, android, installer or relay.
+     * The part that misbehaves: daemon, cli, protocol, skill, desktop, web, android, installer or relay.
      * </pre>
      *
      * <code>string part = 2 [json_name = "part"];</code>
@@ -682,7 +682,7 @@ public  final class ReportBugRequest extends
     }
     /**
      * <pre>
-     * The part that misbehaves: daemon, cli, protocol, skill, desktop, android, installer or relay.
+     * The part that misbehaves: daemon, cli, protocol, skill, desktop, web, android, installer or relay.
      * </pre>
      *
      * <code>string part = 2 [json_name = "part"];</code>

@@ -97,7 +97,7 @@ class VendorTest {
 
     /** The marks are the desktop's strings, so an icon is the same on both apps; a new or changed mark there fails here until `VendorMarks.kt` follows. */
     @Test fun `the marks are the desktop's`() {
-        val ts = File("../../desktop/src/vendor-marks.ts").readText()
+        val ts = File("../../web/src/vendor-marks.ts").readText()
         val theirs = Regex("""(?m)^\s*(\w+): '([^']+)',?$""").findAll(ts).associate { it.groupValues[1] to it.groupValues[2] }
         assertEquals(theirs, VENDOR_MARKS)
     }

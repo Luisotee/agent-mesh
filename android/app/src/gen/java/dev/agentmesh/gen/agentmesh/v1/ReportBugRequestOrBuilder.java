@@ -23,7 +23,7 @@ public interface ReportBugRequestOrBuilder extends
 
   /**
    * <pre>
-   * The part that misbehaves: daemon, cli, protocol, skill, desktop, android, installer or relay.
+   * The part that misbehaves: daemon, cli, protocol, skill, desktop, web, android, installer or relay.
    * </pre>
    *
    * <code>string part = 2 [json_name = "part"];</code>
@@ -32,7 +32,7 @@ public interface ReportBugRequestOrBuilder extends
   java.lang.String getPart();
   /**
    * <pre>
-   * The part that misbehaves: daemon, cli, protocol, skill, desktop, android, installer or relay.
+   * The part that misbehaves: daemon, cli, protocol, skill, desktop, web, android, installer or relay.
    * </pre>
    *
    * <code>string part = 2 [json_name = "part"];</code>

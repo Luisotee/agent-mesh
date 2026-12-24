@@ -18,7 +18,7 @@ import (
 )
 
 // The folders the daemon's own tests, checks and builds leave under the temp dirs when they are killed before their cleanup
-// ran (a `go test` that was killed, a desktop e2e run, an old check script). Each can hold tens of MB (the built fakes, 54 MB
+// ran (a `go test` that was killed, an old check script). Each can hold tens of MB (the built fakes, 54 MB
 // each), and /tmp is memory on some hosts. Once old, the daemon removes them (`housekeeping.tmp_sweep_hours`), and the
 // transient folders a tool recreates (go-build, .pnpm-store, Claude Code's) sooner (`housekeeping.tmp_sweep_short_hours`),
 // when no process of the user has anything open in one; a Claude Code session folder is kept while a running CLI's
@@ -27,15 +27,12 @@ import (
 //
 // What is removed is told by the name those tools give it, never by being old and in /tmp: a folder is only taken when it
 // is a real directory (not a symlink) owned by the user the daemon runs as, its name is exactly a tool's prefix and random
-// suffix (below; a bare prefix such as `amd-` is not enough) or it holds the `.shortdir` marker `shortdir.Make` writes, and
+// suffix (below; a bare prefix such as `ck.` is not enough) or it holds the `.shortdir` marker `shortdir.Make` writes, and
 // nothing in its tree was touched within the age.
 var tmpSweepNames = regexp.MustCompile(`^(` + strings.Join([]string{
-	`Test[A-Za-z0-9_]*[0-9]{5,}`,                    // t.TempDir of a Go test
-	`go-build[0-9]+`,                                // the go tool's build folder
-	`meshd-(e2e-)?bins-[0-9]+`,                      // the built fakes of the Go suites' TestMain
-	`amd-(bins|projects|w|r|h[0-9])-[A-Za-z0-9]{6}`, // the desktop's e2e runs (desktop/e2e)
-	`amd-[A-Za-z0-9]{6}`,
-	`amh-(local-)?[A-Za-z0-9]{6}`,           // the desktop's unit tests (desktop/electron)
+	`Test[A-Za-z0-9_]*[0-9]{5,}`,            // t.TempDir of a Go test
+	`go-build[0-9]+`,                        // the go tool's build folder
+	`meshd-(e2e-)?bins-[0-9]+`,              // the built fakes of the Go suites' TestMain
 	`ck\.[A-Za-z0-9]{6}`,                    // an old check script's scratch folder
 	`(oc-guard|mesh-audit)\.[A-Za-z0-9]{6}`, // the live-check scripts and the server audit's collection folder
 	`capture(-agy)?-[A-Za-z0-9]{6}`,         // the hook-capture scripts

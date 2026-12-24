@@ -63,20 +63,20 @@ fun BacklogSection(runtime: HostRuntime, runId: String, canAct: Boolean) {
     val list = items
     if (list.isNullOrEmpty() && error.isEmpty()) return
     SectionHeader("Held for later")
-    Column(Modifier.padding(horizontal = 16.dp).testTag("run-backlog"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.padding(horizontal = 20.dp).testTag("run-backlog"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (list.isNullOrEmpty()) Text("Couldn't read the held work: $error", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         val groupAt = state.settings["backlog.group_at"]?.value?.takeIf { it.hasNumberValue() }?.numberValue?.toInt() ?: 3
         if (groupAt > 0) list.orEmpty().groupBy { it.repo to it.area }.filterValues { it.size >= groupAt }.forEach { (key, rows) ->
-            val where = if (key.second.isNotEmpty()) "${repoName(key.first)} · ${key.second}" else repoName(key.first)
+            val where = if (key.second.isNotEmpty()) "${repoName(key.first)}, ${key.second}" else repoName(key.first)
             Text("${rows.size} held in $where: a worker's worth.", Modifier.testTag("backlog-group-$where"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         }
         list?.forEach { it ->
             val asked = if (it.hasRequestedAt()) it.requestedAt.toMillis() - state.clockSkewMs else 0L
             Column(Modifier.fillMaxWidth().testTag("backlog-${it.id}"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(it.body, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                val where = if (it.area.isNotEmpty()) "${repoName(it.repo)} · ${it.area}" else repoName(it.repo)
+                val where = if (it.area.isNotEmpty()) "${repoName(it.repo)}, ${it.area}" else repoName(it.repo)
                 Text(
-                    if (asked > 0) "$where · asked to start ${ago(asked, now)} ago" else where,
+                    if (asked > 0) "$where, asked to start ${ago(asked, now)} ago" else where,
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (it.why.isNotEmpty()) Text(it.why, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -95,9 +95,9 @@ fun BacklogSection(runtime: HostRuntime, runId: String, canAct: Boolean) {
                                 }
                             }
                         },
-                        enabled = asked <= 0, modifier = Modifier.heightIn(min = 44.dp).testTag("backlog-start-${it.id}"),
+                        enabled = asked <= 0, modifier = Modifier.heightIn(min = 48.dp).testTag("backlog-start-${it.id}"),
                     ) { Text("Start now") }
-                    TextButton(onClick = { dropping = AgentAction.RemoveBacklogItem(it.id, it.body) }, Modifier.heightIn(min = 44.dp).testTag("backlog-remove-${it.id}")) { Text("Remove…") }
+                    TextButton(onClick = { dropping = AgentAction.RemoveBacklogItem(it.id, it.body) }, Modifier.heightIn(min = 48.dp).testTag("backlog-remove-${it.id}")) { Text("Remove…") }
                 }
             }
         }
@@ -113,11 +113,11 @@ fun DecisionsSection(decisions: List<RunDecision>, skewMs: Long) {
     var open by remember { mutableStateOf(false) }
     val now = rememberNowMs(open)
     Column(Modifier.testTag("run-decisions")) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { open = !open }.padding(horizontal = 16.dp).testTag("decisions-toggle"), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { open = !open }.padding(horizontal = 20.dp).testTag("decisions-toggle"), verticalAlignment = Alignment.CenterVertically) {
             Text("Decisions", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(if (open) "Hide" else "${decisions.size}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (open) Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (open) Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             decisions.forEach { d ->
                 Column(Modifier.testTag("decision-${d.id}")) {
                     Text(d.text, style = MaterialTheme.typography.bodyMedium)

@@ -11,9 +11,6 @@ val EFFORTS = listOf("low", "medium", "high", "xhigh", "max")
 /** An effort in words ("Extra high"), as the desktop's `effortLabel` writes it. */
 fun effortLabel(effort: String): String = if (effort == "xhigh") "Extra high" else effort.replaceFirstChar { it.uppercase() }
 
-/** "claude · sonnet · high": the CLI, model and effort an agent runs on, as far as the host says. */
-fun runsOn(a: Agent): String = listOf(a.kind, a.model, a.effort).filter { it.isNotEmpty() }.joinToString(" · ")
-
 /** What a reopen under way will run on, for "Switching to …" (the host fills the model and effort it resolved). */
 fun pendingText(a: Agent): String {
     if (!a.hasPendingReopen()) return ""
@@ -69,7 +66,7 @@ fun modelLabel(model: String): String {
 fun modelLine(a: Agent): String {
     val model = a.model.ifEmpty { a.observedModel }
     val effort = a.effort.ifEmpty { a.observedEffort }
-    return listOf(if (model.isEmpty()) "${a.kind} default" else modelLabel(model), effort).filter { it.isNotEmpty() }.joinToString(" · ")
+    return listOf(if (model.isEmpty()) "${a.kind} default" else modelLabel(model), effort).filter { it.isNotEmpty() }.joinToString(" ")
 }
 
 /** The listed model an agent runs on: the longest name its model contains (`gpt-5-codex` is not also `gpt-5`). */
@@ -84,8 +81,8 @@ fun choiceLabel(id: String): String = if (id == "auto") "Auto" else modelLabel(i
 /** "Opus 5.5 · High": what a pick naming no model runs on (`ListModelChoices`), or "Automatic" when the host can't say. */
 fun defaultLine(c: CliModels?): String {
     val d = c?.default
-    if (d == null || d.model.isEmpty()) return if (d != null && d.effort.isNotEmpty()) "Automatic · ${effortLabel(d.effort)}" else "Automatic"
-    return listOf(choiceLabel(d.model), if (d.effort.isNotEmpty()) effortLabel(d.effort) else "").filter { it.isNotEmpty() }.joinToString(" · ")
+    if (d == null || d.model.isEmpty()) return if (d != null && d.effort.isNotEmpty()) "Automatic, ${effortLabel(d.effort)}" else "Automatic"
+    return listOf(choiceLabel(d.model), if (d.effort.isNotEmpty()) effortLabel(d.effort) else "").filter { it.isNotEmpty() }.joinToString(" ")
 }
 
 /** The efforts a model takes on a CLI, as the host lists them; every level for a model it doesn't list. */

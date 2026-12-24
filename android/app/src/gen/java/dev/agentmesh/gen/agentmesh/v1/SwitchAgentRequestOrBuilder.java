@@ -267,4 +267,25 @@ public interface SwitchAgentRequestOrBuilder extends
    * @return The now.
    */
   boolean getNow();
+
+  /**
+   * <pre>
+   * Mark a worker's build as front-end work, or not (`--ui`, `--ui=false`). Alone it picks the model again on its tier
+   * and CLI; a planner keeps its model and builds as marked once approved. It may go with a tier, model, effort or kind.
+   * </pre>
+   *
+   * <code>optional bool ui = 15 [json_name = "ui"];</code>
+   * @return Whether the ui field is set.
+   */
+  boolean hasUi();
+  /**
+   * <pre>
+   * Mark a worker's build as front-end work, or not (`--ui`, `--ui=false`). Alone it picks the model again on its tier
+   * and CLI; a planner keeps its model and builds as marked once approved. It may go with a tier, model, effort or kind.
+   * </pre>
+   *
+   * <code>optional bool ui = 15 [json_name = "ui"];</code>
+   * @return The ui.
+   */
+  boolean getUi();
 }

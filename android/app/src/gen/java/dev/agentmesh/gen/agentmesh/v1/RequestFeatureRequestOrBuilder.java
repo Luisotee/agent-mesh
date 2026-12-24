@@ -23,7 +23,7 @@ public interface RequestFeatureRequestOrBuilder extends
 
   /**
    * <pre>
-   * The part the feature belongs to: daemon, cli, protocol, skill, desktop, android, installer or relay.
+   * The part the feature belongs to: daemon, cli, protocol, skill, desktop, web, android, installer or relay.
    * </pre>
    *
    * <code>string part = 2 [json_name = "part"];</code>
@@ -32,7 +32,7 @@ public interface RequestFeatureRequestOrBuilder extends
   java.lang.String getPart();
   /**
    * <pre>
-   * The part the feature belongs to: daemon, cli, protocol, skill, desktop, android, installer or relay.
+   * The part the feature belongs to: daemon, cli, protocol, skill, desktop, web, android, installer or relay.
    * </pre>
    *
    * <code>string part = 2 [json_name = "part"];</code>

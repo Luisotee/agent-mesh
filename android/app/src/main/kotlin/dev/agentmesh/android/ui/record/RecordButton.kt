@@ -16,10 +16,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -53,17 +52,16 @@ import dev.agentmesh.android.ui.collectAsStateWithLifecycleCompat
 import kotlinx.coroutines.delay
 
 /**
- * Record, on a host's row: a meeting, an interview or a note, by the microphone (Android lets an app record only the
- * microphone: put a call on speaker to record both sides). It is a "Record" pill with a waveform; while it runs it is a red
- * pill with a pulsing dot and the time (tap to stop) and a notification with a Stop button shows it; the host transcribes as it goes, and the finished recording opens an agent on the
- * transcript. The audio is deleted once it is transcribed.
+ * Recording on a host: a meeting, an interview or a note, by the microphone (Android lets an app record only the
+ * microphone: put a call on speaker to record both sides). [asking] shows its dialog; while it runs this is a red pill
+ * with the time (tap to stop) and a notification with a Stop button shows it, and nothing when no recording runs. The host
+ * transcribes as it goes, and the finished recording opens an agent on the transcript. The audio is deleted once it is transcribed.
  */
 @Composable
-fun RecordButton(hostId: String, hostName: String, enabled: Boolean) {
+fun RecordControl(hostId: String, hostName: String, asking: Boolean, onDone: () -> Unit) {
     val context = LocalContext.current
     val rec by RecordingHub.state.collectAsStateWithLifecycleCompat()
     val voice by RecordingHub.voice.collectAsStateWithLifecycleCompat()
-    var asking by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf("") }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val mine = rec.hostId == hostId
@@ -76,10 +74,10 @@ fun RecordButton(hostId: String, hostName: String, enabled: Boolean) {
     fun start() {
         RecordingService.start(context, hostId, title)
         title = ""
-        asking = false
+        onDone()
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        asking = false
+        onDone()
         if (uri != null) {
             if (!AudioImport.start(context, hostId, uri, title)) RecordingHub.update { it.copy(error = "Something else is using the recorder: try again in a moment.") }
             title = ""
@@ -88,7 +86,7 @@ fun RecordButton(hostId: String, hostName: String, enabled: Boolean) {
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
         // The microphone is needed; the notification (the indicator) is asked for with it, and a refusal of it only hides the indicator.
         // The map holds only what was asked: the microphone may have been granted before (the composer's mic), so read it, and start whatever the notification answer was.
-        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) start() else asking = false
+        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) start() else onDone()
     }
     when {
         rec.phase == RecState.Phase.Recording && mine -> RecordPill(
@@ -100,21 +98,11 @@ fun RecordButton(hostId: String, hostName: String, enabled: Boolean) {
         }
         rec.phase == RecState.Phase.Finishing && mine ->
             Text(if (rec.importPercent >= 0) "Sending the file ${rec.importPercent}%" else "Sending…", Modifier.padding(horizontal = 8.dp).testTag("record-sending"), style = MaterialTheme.typography.labelMedium)
-        else -> {
-            val on = enabled && !RecordingHub.busy && !voice
-            val tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (on) 1f else 0.38f)
-            RecordPill(
-                onClick = { asking = true }, enabled = on,
-                tag = "record-$hostName", description = "Record a meeting or a note on $hostName", color = MaterialTheme.colorScheme.outline,
-            ) {
-                Waveform(tint)
-                Text("Record", style = MaterialTheme.typography.labelLarge, color = tint)
-            }
-        }
+        else -> Unit
     }
     if (asking) {
         AlertDialog(
-            onDismissRequest = { asking = false },
+            onDismissRequest = { onDone() },
             title = { Text("Record on $hostName") },
             text = {
                 Column {
@@ -133,7 +121,7 @@ fun RecordButton(hostId: String, hostName: String, enabled: Boolean) {
             dismissButton = {
                 Row {
                     TextButton(onClick = { picker.launch(arrayOf("audio/*", "video/mp4", "application/ogg")) }, Modifier.testTag("record-import")) { Text("Import a file") }
-                    TextButton(onClick = { asking = false }) { Text("Cancel") }
+                    TextButton(onClick = { onDone() }) { Text("Cancel") }
                 }
             },
         )
@@ -156,18 +144,9 @@ private fun RecordPill(onClick: () -> Unit, tag: String, description: String, co
     Surface(
         onClick = onClick, enabled = enabled, shape = CircleShape, color = Color.Transparent,
         border = BorderStroke(1.dp, color.copy(alpha = if (enabled) 1f else 0.38f)),
-        modifier = Modifier.height(32.dp).testTag(tag).semantics { contentDescription = description },
+        modifier = Modifier.padding(horizontal = 20.dp).heightIn(min = 48.dp).testTag(tag).semantics { contentDescription = description },
     ) {
         Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { content() }
-    }
-}
-
-/** A small waveform of five bars (the icon core of Material Icons has no audio icon), drawn with boxes so it needs no new dependency. */
-@Composable
-private fun Waveform(color: Color) {
-    val heights = listOf(6, 12, 16, 10, 6)
-    Row(Modifier.height(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        heights.forEach { Box(Modifier.width(2.dp).height(it.dp).background(color, CircleShape)) }
     }
 }
 

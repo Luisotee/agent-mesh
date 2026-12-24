@@ -14,7 +14,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 )
 
-// The composer's helpers (desktop/CLAUDE.md): the commands an agent's CLI accepts at its prompt, for the `/`
+// The composer's helpers (web/CLAUDE.md): the commands an agent's CLI accepts at its prompt, for the `/`
 // completion, and the prompt Claude Code suggests next. Both read; neither types anything.
 
 // ListAgentCommands asks the agent's adapter for the commands its CLI accepts here (the worktree decides which

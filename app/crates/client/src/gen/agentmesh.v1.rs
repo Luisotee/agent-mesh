@@ -856,6 +856,13 @@ pub struct Agent {
     /// that followed runs. Cleared when the turn ends: what the agent does in between, the user may have asked for.
     #[prost(message, optional, tag = "74")]
     pub user_turn_at: ::core::option::Option<::prost_types::Timestamp>,
+    /// Whether a worker's build is front-end work (job `build_ui`), kept while it plans; unset when nobody has said.
+    #[prost(bool, optional, tag = "75")]
+    pub ui: ::core::option::Option<bool>,
+    /// What said so: `named` (`--ui`), `task` or `plan` (its `Front-end:` line), `files` (those the plan names), `earlier`
+    /// (the work before a re-plan). Empty with `ui` unset.
+    #[prost(string, tag = "76")]
+    pub ui_by: ::prost::alloc::string::String,
 }
 /// Profile is a named pick beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and
 /// tools, with a note on when to use it. Its fields are the resolved ones, inheritance from its base tier applied.
@@ -2952,7 +2959,7 @@ pub struct SearchBugsResponse {
 pub struct ReportBugRequest {
     #[prost(message, optional, tag = "1")]
     pub meta: ::core::option::Option<RequestMeta>,
-    /// The part that misbehaves: daemon, cli, protocol, skill, desktop, android, installer or relay.
+    /// The part that misbehaves: daemon, cli, protocol, skill, desktop, web, android, installer or relay.
     #[prost(string, tag = "2")]
     pub part: ::prost::alloc::string::String,
     /// The `mesh` subcommand involved, for example `send` or `bug search`.
@@ -3014,7 +3021,7 @@ pub struct SearchFeaturesResponse {
 pub struct RequestFeatureRequest {
     #[prost(message, optional, tag = "1")]
     pub meta: ::core::option::Option<RequestMeta>,
-    /// The part the feature belongs to: daemon, cli, protocol, skill, desktop, android, installer or relay.
+    /// The part the feature belongs to: daemon, cli, protocol, skill, desktop, web, android, installer or relay.
     #[prost(string, tag = "2")]
     pub part: ::prost::alloc::string::String,
     /// The `mesh` subcommand involved, for example `apply` or `bug search`.
@@ -8196,10 +8203,11 @@ pub struct SpawnAgentRequest {
     /// deploy or security. Required with `--reviews relay`; shown on the agent as `review_risk`.
     #[prost(string, tag = "28")]
     pub risk: ::prost::alloc::string::String,
-    /// Frontend or UI work (`mesh spawn --ui`): the agent's job is `build_ui`, so `models.efforts` and the
-    /// execution tier's pick use the UI effort for its model.
-    #[prost(bool, tag = "29")]
-    pub ui: bool,
+    /// Whether its build is front-end work (`--ui`, `--ui=false`): job `build_ui` picks the CLI, model and effort of the
+    /// build, and the design skills come with it. Kept for the approve of a planner. Unset: a `Front-end: yes|no|design`
+    /// line at the head of the task says (`design`: drawings only, no plan phase), else the plan does at the approve.
+    #[prost(bool, optional, tag = "29")]
+    pub ui: ::core::option::Option<bool>,
     /// The `models.efforts` job this agent is for (plan, build, build_ui, trivial, review_small, review_large,
     /// review_risky, research), set by the daemon's own spawns (its reviewers); empty derives it from the role,
     /// the plan phase and the tier.
@@ -8249,7 +8257,8 @@ pub struct SpawnAgentResponse {
     /// Empty with `mode`.
     #[prost(string, tag = "9")]
     pub mode_source: ::prost::alloc::string::String,
-    /// Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), "" when it is.
+    /// Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), and which kind of
+    /// work a worker's build was taken as.
     #[prost(string, tag = "10")]
     pub note: ::prost::alloc::string::String,
     /// The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
@@ -9455,10 +9464,10 @@ pub struct ApproveAgentRequest {
     /// relay`; with no `reviews`, updates the stored risk of a worker already on relay.
     #[prost(string, tag = "13")]
     pub risk: ::prost::alloc::string::String,
-    /// Frontend or UI work (`mesh approve --ui`): the executed agent's job is `build_ui`, so its effort follows
-    /// `models.efforts` for UI work.
-    #[prost(bool, tag = "14")]
-    pub ui: bool,
+    /// Whether the build is front-end work (`--ui`, `--ui=false`), over what the plan says. Unset: the spawn's `--ui`, else
+    /// the plan's `Front-end:` line, else the files it names, decide; the answer's `note` says which.
+    #[prost(bool, optional, tag = "14")]
+    pub ui: ::core::option::Option<bool>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ApproveAgentResponse {
@@ -9474,7 +9483,8 @@ pub struct ApproveAgentResponse {
     #[prost(message, optional, tag = "4")]
     pub executor: ::core::option::Option<Agent>,
     /// When the approval named no kind or model: the CLI, model and effort the build ranking picked to execute, and why
-    /// (or why the planner's CLI was kept). Empty when the caller named them.
+    /// (or why the planner's CLI was kept). Then whether the build was taken as front-end work and why, and the skills and
+    /// MCP servers given for it or for the plan's `Needs:` line, with the names that could not be.
     #[prost(string, tag = "5")]
     pub note: ::prost::alloc::string::String,
 }
@@ -9547,6 +9557,10 @@ pub struct SwitchAgentRequest {
     /// hand over.
     #[prost(bool, tag = "14")]
     pub now: bool,
+    /// Mark a worker's build as front-end work, or not (`--ui`, `--ui=false`). Alone it picks the model again on its tier
+    /// and CLI; a planner keeps its model and builds as marked once approved. It may go with a tier, model, effort or kind.
+    #[prost(bool, optional, tag = "15")]
+    pub ui: ::core::option::Option<bool>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SwitchAgentResponse {
@@ -9570,6 +9584,9 @@ pub struct SwitchAgentResponse {
     /// so the response names the hand-over's asker; unset on every other switch.
     #[prost(string, tag = "6")]
     pub asked_by: ::prost::alloc::string::String,
+    /// With `ui`: what the agent's build is marked as now, the skills it was given, and another CLI that ranks first for it.
+    #[prost(string, tag = "7")]
+    pub note: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct ResumeAgentRequest {

@@ -561,6 +561,10 @@ func (d *Daemon) replanTask(tx *store.Tx, a *v1.Agent, tier, effort string) erro
 		return err
 	}
 	a.Tier, a.Profile, a.ExecTier, a.ExecProfile, a.Pinned = tier, prof, backT, backP, false
+	replanned(a)
+	if a.Role == v1.AgentRole_AGENT_ROLE_WORKER {
+		a.Job = "plan" // as a stopped worker's re-plan (reviveAs): its effort and limit moves are a planner's
+	}
 	if err := setPhase(tx, a, v1.AgentPhase_AGENT_PHASE_PLANNING, "re-plan"); err != nil {
 		return err
 	}
@@ -621,13 +625,14 @@ func (d *Daemon) takeChange(tx *store.Tx, a *v1.Agent, body string, planned bool
 	}
 	a.Role = v1.AgentRole_AGENT_ROLE_WORKER
 	if planned {
+		replanned(a)
 		a.Job = "plan" // a planned change task plans first, as a spawn in the plan phase does
 	} else {
 		tier := a.Tier
 		if a.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING {
 			tier = a.ExecTier
 		}
-		a.Job = effortJobOf("worker", false, tier, false, "")
+		a.Job = buildJob(a, tier)
 	}
 	a.DenyEdits = true // it was launched under the read-only list: until it is lifted, the list is its own
 	if err := tx.SetTokenClass(a.Id, ClassOf(a.Role)); err != nil {
@@ -668,7 +673,7 @@ func (d *Daemon) directTask(tx *store.Tx, a *v1.Agent) error {
 		return err
 	}
 	if wasPlanning && !adapter.ReadOnly(a.Role) {
-		a.Job = effortJobOf("worker", false, a.Tier, false, "") // the plan phase is over: it executes now
+		a.Job = buildJob(a, a.Tier) // the plan phase is over: it executes now
 	}
 	if lift {
 		switch {
@@ -902,6 +907,13 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		}
 		return d.approveRemote(ctx, a, m)
 	}
+	// What kind of work the build is, decided once, from the plan as it is now: the CLI, the model and what the
+	// builder is given all follow it.
+	work := &buildWork{}
+	if a, err := d.FindAgent(d.store.Read(ctx), actor, m.Agent); err == nil && a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING {
+		work = d.workOf(ctx, d.store.Read(ctx), a, m.Ui)
+		ctx = withWork(ctx, work)
+	}
 	if m.Kind != "" {
 		r := d.store.Read(ctx)
 		a, err := d.FindAgent(r, actor, m.Agent)
@@ -949,7 +961,7 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 					return nil, err
 				}
 				e := res.Msg.Executor
-				res.Msg.Note = executesNote(e.Kind, e.Model, e.Effort, why)
+				res.Msg.Note = withNote(executesNote(e.Kind, e.Model, e.Effort, why), res.Msg.Note)
 				return res, nil
 			}
 		}
@@ -1019,7 +1031,7 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 				return err
 			}
 			execTier, execProfile = a.Tier, a.Profile
-			execJob = effortJobOf("worker", false, a.Tier, m.Ui, "")
+			execJob = effortJobOf("worker", false, a.Tier, work.isUI(), "")
 		default:
 			tier, prof := m.Tier, ""
 			var profRow profileRow
@@ -1051,7 +1063,7 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 			}
 			// A tier picked with no effort executes at its own execution effort (Opus after a plan at medium): a
 			// fallback, not a named effort, so the model's entry for the execution job sits above it.
-			execJob = effortJobOf("worker", false, tier, m.Ui, "")
+			execJob = effortJobOf("worker", false, tier, work.isUI(), "")
 			fallback := ""
 			if m.Effort == "" && m.Model == "" {
 				if fallback, err = d.execEffort(tx.Reader, a.Kind, routeKey(tier, prof)); err != nil {
@@ -1094,6 +1106,15 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		}
 		if extra := strings.TrimSpace(m.Body); extra != "" {
 			body += "\n\n" + extra
+		}
+		if executes {
+			a.Ui, a.UiBy = work.ui, work.by
+			had := len(a.AddedTools) + len(a.Mcp)
+			if told := d.giveWork(ctx, tx.Reader, a, work); told != "" {
+				body += "\n\n" + told
+			}
+			// What it was given loads at a launch, which a CLI with no plan mode of its own may not need otherwise.
+			reopen = reopen || a.SessionId != "" && len(a.AddedTools)+len(a.Mcp) != had
 		}
 		if out.Message, err = storeMessage(tx, a, v1.MessageType_MESSAGE_TYPE_ANSWER, body); err != nil {
 			return err
@@ -1157,6 +1178,11 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		if picked != "" && executes {
 			out.Note = executesNote(a.Kind, model, effort, picked)
 		}
+		if executes {
+			out.Note = withNote(out.Note, work.note(a.Name))
+		} else if m.Ui != nil {
+			out.Note = withNote(out.Note, "--ui changed nothing: "+a.Name+" builds already; `mesh switch "+a.Name+" --ui` moves it")
+		}
 		if pinNote != "" {
 			if out.Note != "" {
 				out.Note += "; "
@@ -1196,7 +1222,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 	if m.Kind != "" && (m.Profile != "" || m.Next || m.Launch != nil) {
 		return nil, invalid("a --kind switch takes a tier, a model or an effort, not a profile, next or launch arguments")
 	}
-	if m.Chain && (picks > 0 || m.Kind != "" || m.Effort != "" || m.Account != "" || m.Launch != nil) {
+	if m.Chain && (m.Ui != nil || picks > 0 || m.Kind != "" || m.Effort != "" || m.Account != "" || m.Launch != nil) {
 		return nil, invalid("--chain takes no tier, model, effort, account, kind, profile, next or launch arguments: it puts a run's root onto `leads.chain` as picked")
 	}
 	if m.Now && (m.Chain || m.Launch != nil || m.Account != "" || m.Profile != "") {
@@ -1205,8 +1231,8 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 	if m.RunId != "" && !m.Chain {
 		return nil, invalid("--run-id goes with --chain only: it names the run whose root to put on `leads.chain`")
 	}
-	if picks == 0 && m.Effort == "" && m.Launch == nil && m.Kind == "" && m.Account == "" && !m.Chain {
-		return nil, invalid("give a tier, a model, an effort, an account, launch arguments, a kind, or next (the next model of its chain)")
+	if picks == 0 && m.Effort == "" && m.Launch == nil && m.Kind == "" && m.Account == "" && !m.Chain && m.Ui == nil {
+		return nil, invalid("give a tier, a model, an effort, an account, launch arguments, a kind, --ui, or next (the next model of its chain)")
 	}
 	if m.Effort != "" && !validEffort(m.Effort) {
 		return nil, invalid("effort %q: one of %s", m.Effort, strings.Join(settings.Efforts, ", "))
@@ -1258,7 +1284,10 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 			if cross && m.Launch != nil {
 				return nil, invalid("a switch to another CLI takes no launch arguments: they are %s flags and do not carry to %s (the successor starts with its own)", a.Kind, target)
 			}
-			if !cross && m.Kind != "" && m.Tier == "" && m.Model == "" && m.Effort == "" {
+			if m.Ui != nil && a.Role != v1.AgentRole_AGENT_ROLE_WORKER {
+				return nil, invalid("%s is not a worker: --ui says what kind of work a worker's build is", a.Name)
+			}
+			if !cross && m.Kind != "" && m.Tier == "" && m.Model == "" && m.Effort == "" && m.Ui == nil {
 				return nil, invalid("%s is already on %s: give a tier, a model or an effort with --kind %s", a.Name, a.Kind, m.Kind)
 			}
 			if a.RemoteId != "" {
@@ -1279,6 +1308,14 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 				if err := switchKindRefusal(a); err != nil {
 					return nil, err
 				}
+				if m.Ui != nil {
+					w := builtWork(r, a)
+					w.ui, w.by = m.Ui, uiNamed
+					if a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING {
+						w = d.workOf(ctx, r, a, m.Ui) // with what its plan needs
+					}
+					ctx = withWork(ctx, w)
+				}
 				if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
 					// A root has no branch or worker task to hand over: a new root in the same run takes the lead
 					// and rebuilds its picture (switchRoot).
@@ -1287,8 +1324,14 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 					}
 					return d.switchRoot(ctx, actor, a, target, m)
 				}
+				noted := func(res *connect.Response[v1.SwitchAgentResponse], err error) (*connect.Response[v1.SwitchAgentResponse], error) {
+					if err == nil && m.Ui != nil {
+						res.Msg.Note = workFrom(ctx).note(res.Msg.Executor.GetName())
+					}
+					return res, err
+				}
 				if m.Now {
-					return d.switchNow(ctx, actor, a, target, m)
+					return noted(d.switchNow(ctx, actor, a, target, m))
 				}
 				if a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING {
 					// A planning agent with a plan is handed over exactly as an approve is (it stays read-only
@@ -1301,16 +1344,17 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 						return nil, err
 					}
 					return connect.NewResponse(&v1.SwitchAgentResponse{
-						Agent: res.Msg.Agent, Message: res.Msg.Message, Executor: res.Msg.Executor, CacheLost: true,
+						Agent: res.Msg.Agent, Message: res.Msg.Message, Executor: res.Msg.Executor, CacheLost: true, Note: res.Msg.Note,
 					}), nil
 				}
-				return d.switchExecuting(ctx, actor, a, target, m)
+				return noted(d.switchExecuting(ctx, actor, a, target, m))
 			}
 			d.warmUsage(ctx, r, a.Kind, a.Account, agyResolveKey{model: m.Model, effort: m.Effort})
 			d.warmOpenCodeModels(ctx, a.Kind)
 		}
 	}
 	d.learnSession(ctx, actor, m.Agent, func(a *v1.Agent) bool { return mayMove(actor, a, "switch") == nil && !stopped(a) })
+	var work *buildWork // what `--ui` says
 	_, err := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceSwitchAgentProcedure, out, func(tx *store.Tx) error {
 		a, err := d.FindAgent(tx.Reader, tx.Actor, m.Agent)
 		if err != nil {
@@ -1360,6 +1404,17 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 			wasProfile = a.ExecProfile
 		}
 		phaseTier := phaseRoute(a)
+		toolsChanged, workTold := false, ""
+		if m.Ui != nil {
+			work = &buildWork{ui: m.Ui, by: uiNamed}
+			a.Ui, a.UiBy = m.Ui, uiNamed
+			if a.Phase != v1.AgentPhase_AGENT_PHASE_PLANNING {
+				a.Job = buildJob(a, orDefault(a.ExecTier, a.Tier))
+			}
+			had := len(a.AddedTools)
+			workTold = d.giveWork(ctx, tx.Reader, a, work)
+			toolsChanged = len(a.AddedTools) != had
+		}
 		switch {
 		case m.Tier != "":
 			revFb := ""
@@ -1527,6 +1582,15 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 				return failedPrecondition("%s is the last model of the %s %s chain (%s): nothing to move %s to",
 					was, a.Kind, phaseTier, strings.Join(chain, ", "), a.Name)
 			}
+		case m.Ui != nil && m.Effort == "" && m.Launch == nil && m.Account == "":
+			// The mark alone: a build picks again on the tier it is on. A planner's applies at its approval, and a
+			// named model stays.
+			if a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING || phaseTier == "" {
+				break
+			}
+			if model, effort, account, err = d.pickForJobOn(tx.Reader, a, phaseTier, "", "", "", a.Name, a.Job, pickPin); err != nil {
+				return err
+			}
 		default:
 			if m.Effort != "" || m.Launch == nil {
 				effort = m.Effort
@@ -1559,7 +1623,16 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 			launchChanged = !slices.Equal(a.LaunchArgs, next)
 			a.LaunchArgs = next
 		}
-		if model == was && effort == wasEffort && account == wasAccount && nowProfile == wasProfile && !launchChanged {
+		if workTold != "" {
+			if _, err := tellTx(tx, a, workTold); err != nil {
+				return err
+			}
+		}
+		if model == was && effort == wasEffort && account == wasAccount && nowProfile == wasProfile && !launchChanged && !toolsChanged {
+			if m.Ui != nil && (!m.Now || a.PendingReopen == nil) {
+				out.Agent = a // it runs on what the work asks for already: only the mark changes
+				return tx.PutAgent(a)
+			}
 			if m.Launch != nil {
 				return failedPrecondition("%s already starts with these launch arguments", a.Name)
 			}
@@ -1579,7 +1652,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 		if m.Next {
 			why = "quota"
 		}
-		if launchChanged && model == was && effort == wasEffort {
+		if (launchChanged || toolsChanged) && model == was && effort == wasEffort {
 			why = "launch"
 		}
 		if m.Now {
@@ -1616,6 +1689,9 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 		return nil, err
 	}
 	d.deliverSoon(out.Agent.Id)
+	if work != nil {
+		out.Note = d.switchNote(ctx, out.Agent, work)
+	}
 	out.Agent = d.view(out.Agent)
 	return connect.NewResponse(out), nil
 }
@@ -1744,7 +1820,9 @@ func (d *Daemon) previewReviveTarget(r store.Reader, a *v1.Agent, spec reviveSpe
 					tierForJob = t
 				}
 			}
-			return d.pickForJob(r, a, spec.tier, spec.model, spec.effort, "", a.Name, effortJobOf("worker", false, tierForJob, false, ""))
+			as := proto.Clone(a).(*v1.Agent)
+			taskSaid(as, spec.taskText)
+			return d.pickForJob(r, a, spec.tier, spec.model, spec.effort, "", a.Name, buildJob(as, tierForJob))
 		}
 		if spec.effort != "" {
 			effort = spec.effort
@@ -2120,6 +2198,8 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 				Tier:               a.Tier,
 				ExecTier:           a.ExecTier,
 				Job:                a.Job,
+				Ui:                 a.Ui,
+				UiBy:               a.UiBy,
 				Phase:              a.Phase,
 				Peer:               a.Peer, // a peer stays a peer in the new run: read-only, its worktree kept
 				Pinned:             a.Pinned,
@@ -2153,7 +2233,10 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 				if created.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING {
 					tier = created.ExecTier
 				}
-				created.Job = effortJobOf("worker", created.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING, tier, false, "")
+				created.Job = buildJob(created, tier)
+				if created.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING {
+					created.Job = "plan"
+				}
 			}
 			if m.Launch != nil {
 				created.LaunchArgs = d.keepGroupDirs(a, m.Launch.Args)
@@ -2335,6 +2418,7 @@ func (d *Daemon) revive(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reopen,
 func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reopen, error) {
 	model, effort, deny := target(a)
 	wasModel := model
+	said := false // the task says what kind of work it is
 	var err error
 	// A resume that names no tier or model keeps the model the agent had (a task, or an effort, on it): checked first,
 	// before the phase changes below write anything, so a refusal leaves the agent exactly as it was. A tier or a
@@ -2361,6 +2445,8 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 			return nil, perr
 		}
 		a.Tier, a.Profile, a.ExecTier, a.ExecProfile, a.Pinned, deny = tier, prof, backT, backP, false, true
+		replanned(a)
+		said = taskSaid(a, spec.taskText)
 		a.Job = "plan" // going back to planning: the effort job follows the phase, as approve rewrites it
 		if a.Role != v1.AgentRole_AGENT_ROLE_ROOT {
 			if err := d.reserveCheck(tx.Reader, a.RunId, a.Kind, a.Account, model, effort, "resuming "+a.Name, isReviewer(a)); err != nil {
@@ -2374,12 +2460,13 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 		// The phase ends: the chain `next` walks is the one of the tier it runs on (the execution tier, if it
 		// was executing), or none when the model is named.
 		endExecution(a)
+		said = taskSaid(a, spec.taskText)
 		if spec.tier != "" || spec.model != "" {
 			tier, prof, perr := d.splitRoute(tx.Reader, a.Kind, spec.tier)
 			if perr != nil {
 				return nil, perr
 			}
-			job := effortJobOf("worker", false, tier, false, "")
+			job := buildJob(a, tier)
 			if model, effort, err = d.pickForJob(tx.Reader, a, routeKey(tier, prof), spec.model, spec.effort, "", a.Name, job); err != nil {
 				return nil, err
 			}
@@ -2388,8 +2475,13 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 			if spec.model != "" {
 				a.Tier, a.Profile = "", ""
 			}
-		} else if spec.effort != "" {
-			effort, _ = d.fitEffort(context.Background(), tx.Reader, a.Kind, model, spec.effort)
+		} else {
+			if a.Role == v1.AgentRole_AGENT_ROLE_WORKER {
+				a.Job = buildJob(a, a.Tier) // it builds on the model it has; a limit move walks the build's chain
+			}
+			if spec.effort != "" {
+				effort, _ = d.fitEffort(context.Background(), tx.Reader, a.Kind, model, spec.effort)
+			}
 		}
 		a.Pinned, deny = spec.model != "" || spec.effort != "", adapter.ReadOnly(a.Role)
 		if a.Role != v1.AgentRole_AGENT_ROLE_ROOT {
@@ -2441,6 +2533,13 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 	if model != wasModel {
 		if err := d.ledRefusal(tx.Reader, a, model); err != nil {
 			return nil, err
+		}
+	}
+	if said {
+		if told := d.giveWork(context.Background(), tx.Reader, a, &buildWork{ui: a.Ui, by: uiTask}); told != "" {
+			if _, err := tellTx(tx, a, told); err != nil {
+				return nil, err
+			}
 		}
 	}
 	rv, err := requestReopen(tx, a, model, effort, deny, "resumed", spec.why)
@@ -2991,7 +3090,7 @@ func switchJob(a *v1.Agent, tier string) string {
 	if a.Role != v1.AgentRole_AGENT_ROLE_WORKER || (a.Job != "build" && a.Job != "trivial") {
 		return a.Job
 	}
-	return effortJobOf("worker", false, tier, false, "")
+	return buildJob(a, tier)
 }
 
 // agentTierChain is the chain an agent walks on a tier: ranked for its own job (agentCatKind) and its run's mode

@@ -121,17 +121,17 @@ internal fun ServicesSection(runtime: HostRuntime, canAct: Boolean) {
         SectionHeader("Connected services")
         Text(
             "Agents on any CLI may read them and draft in them. Sending, sharing, inviting and deleting wait for you here.",
-            Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = dim,
+            Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = dim,
         )
-        if (note.isNotEmpty()) Text(note, Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("services-note"), style = MaterialTheme.typography.bodySmall)
-        if (error.isNotEmpty()) Text(error, Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("services-error"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        if (note.isNotEmpty()) Text(note, Modifier.padding(horizontal = 20.dp, vertical = 4.dp).testTag("services-note"), style = MaterialTheme.typography.bodySmall)
+        if (error.isNotEmpty()) Text(error, Modifier.padding(horizontal = 20.dp, vertical = 4.dp).testTag("services-error"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         if (list == null && error.isEmpty()) SkeletonLines("Reading the services", Modifier.padding(16.dp), lines = 2)
         services.groupBy { it.provider }.forEach { (provider, mine) ->
             val signed = accounts.filter { it.provider == provider }
             if (signed.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp).testTag("service-account-$provider"), verticalAlignment = Alignment.CenterVertically) {
                     Text(accountName(provider), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                    if (canAct) TextButton(onClick = { note = ""; connecting = Connecting(provider, another = true) }, Modifier.heightIn(min = 44.dp).testTag("service-add-$provider")) { Text("Add another account") }
+                    if (canAct) TextButton(onClick = { note = ""; connecting = Connecting(provider, another = true) }, Modifier.heightIn(min = 48.dp).testTag("service-add-$provider")) { Text("Add another account") }
                 }
                 signed.forEach { a ->
                     val rules = access.filter { it.accountId == a.id }
@@ -145,7 +145,7 @@ internal fun ServicesSection(runtime: HostRuntime, canAct: Boolean) {
                             rules.forEach { Text("${projectLabel(it)}: ${accessWords(it, services)}", style = MaterialTheme.typography.bodySmall, color = dim) }
                             if (rules.isEmpty() && canAct) Text("No project may use it yet.", style = MaterialTheme.typography.bodySmall)
                         }
-                        if (canAct) TextButton(onClick = { note = ""; open = a.id }, Modifier.heightIn(min = 44.dp).testTag("service-manage-${a.id}")) { Text("Manage") }
+                        if (canAct) TextButton(onClick = { note = ""; open = a.id }, Modifier.heightIn(min = 48.dp).testTag("service-manage-${a.id}")) { Text("Manage") }
                     }
                 }
                 return@forEach
@@ -164,9 +164,9 @@ internal fun ServicesSection(runtime: HostRuntime, canAct: Boolean) {
                     )
                 }
                 if (canAct && (on.size < mine.size || broken.isNotEmpty())) {
-                    TextButton(onClick = { note = ""; connecting = Connecting(provider) }, Modifier.heightIn(min = 44.dp).testTag("service-connect-$provider")) { Text(if (on.isEmpty()) "Connect" else "Connect again") }
+                    TextButton(onClick = { note = ""; connecting = Connecting(provider) }, Modifier.heightIn(min = 48.dp).testTag("service-connect-$provider")) { Text(if (on.isEmpty()) "Connect" else "Connect again") }
                 }
-                if (canAct && on.isNotEmpty()) TextButton(onClick = { leaving = provider }, Modifier.heightIn(min = 44.dp).testTag("service-disconnect-$provider")) { Text("Disconnect") }
+                if (canAct && on.isNotEmpty()) TextButton(onClick = { leaving = provider }, Modifier.heightIn(min = 48.dp).testTag("service-disconnect-$provider")) { Text("Disconnect") }
             }
         }
         if (canAct && accounts.isNotEmpty()) {
@@ -216,7 +216,7 @@ private fun WaitingCall(runtime: HostRuntime, q: ConnectorRequest, title: String
     fun decide(decline: Boolean = false, forAgent: Boolean = false) {
         scope.act({ busy = it }, { error = it }) { onDone(runtime.awaitApi().decideConnectorRequest(q.id, decline, forAgent)) }
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("service-request-${q.id}")) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).testTag("service-request-${q.id}")) {
         Text("$title: ${q.tool.replace('_', ' ').replace('-', ' ')}", style = MaterialTheme.typography.bodyMedium)
         Text("${q.agentName}: ${q.why}", style = MaterialTheme.typography.bodySmall, color = dim)
         Text("It waits since ${q.reason}.", style = MaterialTheme.typography.bodySmall, color = dim)
@@ -225,9 +225,9 @@ private fun WaitingCall(runtime: HostRuntime, q: ConnectorRequest, title: String
         }
         if (error.isNotEmpty()) Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { decide() }, Modifier.heightIn(min = 44.dp).testTag("service-approve-${q.id}"), enabled = !busy) { Text("Approve once") }
-            if (q.oneFile) OutlinedButton(onClick = { decide(forAgent = true) }, Modifier.heightIn(min = 44.dp).testTag("service-approve-file-${q.id}"), enabled = !busy) { Text("Approve, and let it keep editing this file") }
-            TextButton(onClick = { decide(decline = true) }, Modifier.heightIn(min = 44.dp).testTag("service-decline-${q.id}"), enabled = !busy) { Text("Decline") }
+            OutlinedButton(onClick = { decide() }, Modifier.heightIn(min = 48.dp).testTag("service-approve-${q.id}"), enabled = !busy) { Text("Approve once") }
+            if (q.oneFile) OutlinedButton(onClick = { decide(forAgent = true) }, Modifier.heightIn(min = 48.dp).testTag("service-approve-file-${q.id}"), enabled = !busy) { Text("Approve, and let it keep editing this file") }
+            TextButton(onClick = { decide(decline = true) }, Modifier.heightIn(min = 48.dp).testTag("service-decline-${q.id}"), enabled = !busy) { Text("Decline") }
         }
     }
 }
@@ -247,9 +247,9 @@ private fun DisconnectServiceDialog(runtime: HostRuntime, provider: String, onCl
             }
         },
         confirmButton = {
-            TextButton(onClick = { scope.act({ busy = it }, { error = it }) { onDone(runtime.awaitApi().disconnectConnector(provider)) } }, Modifier.heightIn(min = 44.dp).testTag("service-disconnect-confirm"), enabled = !busy) { Text("Disconnect") }
+            TextButton(onClick = { scope.act({ busy = it }, { error = it }) { onDone(runtime.awaitApi().disconnectConnector(provider)) } }, Modifier.heightIn(min = 48.dp).testTag("service-disconnect-confirm"), enabled = !busy) { Text("Disconnect") }
         },
-        dismissButton = { TextButton(onClick = onClose, Modifier.heightIn(min = 44.dp), enabled = !busy) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onClose, Modifier.heightIn(min = 48.dp), enabled = !busy) { Text("Cancel") } },
     )
 }
 
@@ -287,13 +287,13 @@ private fun ConnectServiceDialog(runtime: HostRuntime, what: Connecting, onDone:
                                 if (what.another) "It works only for the account that made it, so this account needs its own." else if (what.signedOut) "Signing out dropped the one you gave before." else "Leave both empty to use the one you gave before.",
                             style = small,
                         )
-                        TextButton(onClick = { uri.openUri(HOW_TO) }, Modifier.heightIn(min = 44.dp)) { Text("How to make one") }
+                        TextButton(onClick = { uri.openUri(HOW_TO) }, Modifier.heightIn(min = 48.dp)) { Text("How to make one") }
                         Input("Client ID", clientId, "service-client-id") { clientId = it }
                         Input("Client secret", secret, "service-client-secret", password = true) { secret = it }
                     }
                 } else {
                     Text("Sign in within ten minutes in the page that opened. It ends on a page that does not load: copy that page's whole address and paste it here.", style = small)
-                    TextButton(onClick = { uri.openUri(started.second) }, Modifier.heightIn(min = 44.dp)) { Text("Open the page again") }
+                    TextButton(onClick = { uri.openUri(started.second) }, Modifier.heightIn(min = 48.dp)) { Text("Open the page again") }
                     Input("Address of the last page", back, "service-back") { back = it }
                 }
                 if (error.isNotEmpty()) Text(error, Modifier.testTag("service-connect-error"), color = MaterialTheme.colorScheme.error, style = small)
@@ -310,16 +310,16 @@ private fun ConnectServiceDialog(runtime: HostRuntime, what: Connecting, onDone:
                             uri.openUri(r.second)
                         }
                     },
-                    Modifier.heightIn(min = 44.dp).testTag("service-sign-in"), enabled = !busy && clientId.isBlank() == secret.isBlank() && (!what.another || called.isNotBlank()) && (!(what.another || what.signedOut) || provider != "google" || clientId.isNotBlank()),
+                    Modifier.heightIn(min = 48.dp).testTag("service-sign-in"), enabled = !busy && clientId.isBlank() == secret.isBlank() && (!what.another || called.isNotBlank()) && (!(what.another || what.signedOut) || provider != "google" || clientId.isNotBlank()),
                 ) { Text("Sign in") }
             } else {
                 OutlinedButton(
                     onClick = { scope.act({ busy = it }, { error = it }) { val r = runtime.awaitApi().finishConnector(started.first, back.trim()); onDone(r.account.id, r.note) } },
-                    Modifier.heightIn(min = 44.dp).testTag("service-finish"), enabled = !busy && back.isNotBlank(),
+                    Modifier.heightIn(min = 48.dp).testTag("service-finish"), enabled = !busy && back.isNotBlank(),
                 ) { Text("Finish") }
             }
         },
-        dismissButton = { TextButton(onClick = onClose, Modifier.heightIn(min = 44.dp), enabled = !busy) { Text(if (started == null) "Cancel" else "Close") } },
+        dismissButton = { TextButton(onClick = onClose, Modifier.heightIn(min = 48.dp), enabled = !busy) { Text(if (started == null) "Cancel" else "Close") } },
     )
 }
 
