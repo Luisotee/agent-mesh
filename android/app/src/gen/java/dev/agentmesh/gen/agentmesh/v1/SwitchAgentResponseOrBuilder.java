@@ -99,4 +99,24 @@ public interface SwitchAgentResponseOrBuilder extends
    */
   com.google.protobuf.ByteString
       getAskedByBytes();
+
+  /**
+   * <pre>
+   * With `ui`: what the agent's build is marked as now, the skills it was given, and another CLI that ranks first for it.
+   * </pre>
+   *
+   * <code>string note = 7 [json_name = "note"];</code>
+   * @return The note.
+   */
+  java.lang.String getNote();
+  /**
+   * <pre>
+   * With `ui`: what the agent's build is marked as now, the skills it was given, and another CLI that ranks first for it.
+   * </pre>
+   *
+   * <code>string note = 7 [json_name = "note"];</code>
+   * @return The bytes for note.
+   */
+  com.google.protobuf.ByteString
+      getNoteBytes();
 }
