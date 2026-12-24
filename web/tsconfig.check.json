@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["src", "shared", "vite.config.ts", "vite.hosted.config.ts"],
+  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/**/*-fixture.tsx", "src/test-setup.ts"]
+}

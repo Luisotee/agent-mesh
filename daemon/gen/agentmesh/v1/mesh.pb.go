@@ -3487,9 +3487,10 @@ type SpawnAgentRequest struct {
 	// The one risk this worker's relay reviews for (ORCHESTRATE.md, "Risky"): money, data-loss, exposure,
 	// deploy or security. Required with `--reviews relay`; shown on the agent as `review_risk`.
 	Risk string `protobuf:"bytes,28,opt,name=risk,proto3" json:"risk,omitempty"`
-	// Frontend or UI work (`mesh spawn --ui`): the agent's job is `build_ui`, so `models.efforts` and the
-	// execution tier's pick use the UI effort for its model.
-	Ui bool `protobuf:"varint,29,opt,name=ui,proto3" json:"ui,omitempty"`
+	// Whether its build is front-end work (`--ui`, `--ui=false`): job `build_ui` picks the CLI, model and effort of the
+	// build, and the design skills come with it. Kept for the approve of a planner. Unset: a `Front-end: yes|no|design`
+	// line at the head of the task says (`design`: drawings only, no plan phase), else the plan does at the approve.
+	Ui *bool `protobuf:"varint,29,opt,name=ui,proto3,oneof" json:"ui,omitempty"`
 	// The `models.efforts` job this agent is for (plan, build, build_ui, trivial, review_small, review_large,
 	// review_risky, research), set by the daemon's own spawns (its reviewers); empty derives it from the role,
 	// the plan phase and the tier.
@@ -3729,8 +3730,8 @@ func (x *SpawnAgentRequest) GetRisk() string {
 }
 
 func (x *SpawnAgentRequest) GetUi() bool {
-	if x != nil {
-		return x.Ui
+	if x != nil && x.Ui != nil {
+		return *x.Ui
 	}
 	return false
 }
@@ -3817,7 +3818,8 @@ type SpawnAgentResponse struct {
 	// Where the mode comes from: `run`, `project <repo>` or `host` (the same words as `SetModeResponse.source`).
 	// Empty with `mode`.
 	ModeSource string `protobuf:"bytes,9,opt,name=mode_source,json=modeSource,proto3" json:"mode_source,omitempty"`
-	// Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), "" when it is.
+	// Why the effort the agent runs at is not the one that was asked for (fitted to the model's levels), and which kind of
+	// work a worker's build was taken as.
 	Note string `protobuf:"bytes,10,opt,name=note,proto3" json:"note,omitempty"`
 	// The effective pace (`patient`, `frugal`, `normal` or `urgent`) of the run and repo the spawn ran in, at pick time.
 	Pace string `protobuf:"bytes,11,opt,name=pace,proto3" json:"pace,omitempty"`
@@ -10486,9 +10488,9 @@ type ApproveAgentRequest struct {
 	// The one risk this worker's relay reviews for (see SpawnAgentRequest.risk): required with `--reviews
 	// relay`; with no `reviews`, updates the stored risk of a worker already on relay.
 	Risk string `protobuf:"bytes,13,opt,name=risk,proto3" json:"risk,omitempty"`
-	// Frontend or UI work (`mesh approve --ui`): the executed agent's job is `build_ui`, so its effort follows
-	// `models.efforts` for UI work.
-	Ui            bool `protobuf:"varint,14,opt,name=ui,proto3" json:"ui,omitempty"`
+	// Whether the build is front-end work (`--ui`, `--ui=false`), over what the plan says. Unset: the spawn's `--ui`, else
+	// the plan's `Front-end:` line, else the files it names, decide; the answer's `note` says which.
+	Ui            *bool `protobuf:"varint,14,opt,name=ui,proto3,oneof" json:"ui,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -10615,8 +10617,8 @@ func (x *ApproveAgentRequest) GetRisk() string {
 }
 
 func (x *ApproveAgentRequest) GetUi() bool {
-	if x != nil {
-		return x.Ui
+	if x != nil && x.Ui != nil {
+		return *x.Ui
 	}
 	return false
 }
@@ -10631,7 +10633,8 @@ type ApproveAgentResponse struct {
 	// an approval of the planner itself.
 	Executor *Agent `protobuf:"bytes,4,opt,name=executor,proto3" json:"executor,omitempty"`
 	// When the approval named no kind or model: the CLI, model and effort the build ranking picked to execute, and why
-	// (or why the planner's CLI was kept). Empty when the caller named them.
+	// (or why the planner's CLI was kept). Then whether the build was taken as front-end work and why, and the skills and
+	// MCP servers given for it or for the plan's `Needs:` line, with the names that could not be.
 	Note          string `protobuf:"bytes,5,opt,name=note,proto3" json:"note,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -10754,7 +10757,10 @@ type SwitchAgentRequest struct {
 	// and the successor starts from that commit, so nothing races it; untracked files stay in the old worktree and
 	// are named to the successor. That move is for a worker or planner without an executor running its plan: a run's
 	// root has its own hand-over (`kind`), and a reviewer, asker or researcher has no work to hand over.
-	Now           bool `protobuf:"varint,14,opt,name=now,proto3" json:"now,omitempty"`
+	Now bool `protobuf:"varint,14,opt,name=now,proto3" json:"now,omitempty"`
+	// Mark a worker's build as front-end work, or not (`--ui`, `--ui=false`). Alone it picks the model again on its tier
+	// and CLI; a planner keeps its model and builds as marked once approved. It may go with a tier, model, effort or kind.
+	Ui            *bool `protobuf:"varint,15,opt,name=ui,proto3,oneof" json:"ui,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -10887,6 +10893,13 @@ func (x *SwitchAgentRequest) GetNow() bool {
 	return false
 }
 
+func (x *SwitchAgentRequest) GetUi() bool {
+	if x != nil && x.Ui != nil {
+		return *x.Ui
+	}
+	return false
+}
+
 type SwitchAgentResponse struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Agent   *Agent                 `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
@@ -10902,7 +10915,9 @@ type SwitchAgentResponse struct {
 	Executor *Agent `protobuf:"bytes,5,opt,name=executor,proto3" json:"executor,omitempty"`
 	// Who asked for a `--chain` switch (the asking lead's name, with its run when it is another run's), said
 	// so the response names the hand-over's asker; unset on every other switch.
-	AskedBy       string `protobuf:"bytes,6,opt,name=asked_by,json=askedBy,proto3" json:"asked_by,omitempty"`
+	AskedBy string `protobuf:"bytes,6,opt,name=asked_by,json=askedBy,proto3" json:"asked_by,omitempty"`
+	// With `ui`: what the agent's build is marked as now, the skills it was given, and another CLI that ranks first for it.
+	Note          string `protobuf:"bytes,7,opt,name=note,proto3" json:"note,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -10975,6 +10990,13 @@ func (x *SwitchAgentResponse) GetExecutor() *Agent {
 func (x *SwitchAgentResponse) GetAskedBy() string {
 	if x != nil {
 		return x.AskedBy
+	}
+	return ""
+}
+
+func (x *SwitchAgentResponse) GetNote() string {
+	if x != nil {
+		return x.Note
 	}
 	return ""
 }
@@ -21480,7 +21502,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x10\n" +
 	"\x03seq\x18\x03 \x01(\x03R\x03seq\"-\n" +
 	"\x10MarkReadResponse\x12\x19\n" +
-	"\bread_seq\x18\x01 \x01(\x03R\areadSeq\"\xa1\x06\n" +
+	"\bread_seq\x18\x01 \x01(\x03R\areadSeq\"\xad\x06\n" +
 	"\x11SpawnAgentRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x1c\n" +
@@ -21511,10 +21533,11 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\n" +
 	"asker_role\x18\x1a \x01(\tR\taskerRole\x12\x14\n" +
 	"\x05items\x18\x1b \x01(\x05R\x05items\x12\x12\n" +
-	"\x04risk\x18\x1c \x01(\tR\x04risk\x12\x0e\n" +
-	"\x02ui\x18\x1d \x01(\bR\x02ui\x12\x10\n" +
+	"\x04risk\x18\x1c \x01(\tR\x04risk\x12\x13\n" +
+	"\x02ui\x18\x1d \x01(\bH\x00R\x02ui\x88\x01\x01\x12\x10\n" +
 	"\x03job\x18\x1e \x01(\tR\x03job\x12\x18\n" +
-	"\aaccount\x18\x1f \x01(\tR\aaccount\" \n" +
+	"\aaccount\x18\x1f \x01(\tR\aaccountB\x05\n" +
+	"\x03_ui\" \n" +
 	"\n" +
 	"LaunchArgs\x12\x12\n" +
 	"\x04args\x18\x01 \x03(\tR\x04args\"\x85\x03\n" +
@@ -21953,7 +21976,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x04file\x18\x01 \x01(\tR\x04file\x129\n" +
 	"\bimported\x18\x02 \x03(\v2\x1d.agentmesh.v1.ImportedSettingR\bimported\x12\x18\n" +
 	"\askipped\x18\x03 \x03(\tR\askipped\x12\x17\n" +
-	"\adry_run\x18\x04 \x01(\bR\x06dryRun\"\xe9\x02\n" +
+	"\adry_run\x18\x04 \x01(\bR\x06dryRun\"\xf5\x02\n" +
 	"\x13ApproveAgentRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
 	"\x05agent\x18\x02 \x01(\tR\x05agent\x12\x12\n" +
@@ -21969,14 +21992,15 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	" \x01(\tR\x04kind\x12\x18\n" +
 	"\aprofile\x18\v \x01(\tR\aprofile\x12\x1a\n" +
 	"\bsecurity\x18\f \x01(\bR\bsecurity\x12\x12\n" +
-	"\x04risk\x18\r \x01(\tR\x04risk\x12\x0e\n" +
-	"\x02ui\x18\x0e \x01(\bR\x02ui\"\xe5\x01\n" +
+	"\x04risk\x18\r \x01(\tR\x04risk\x12\x13\n" +
+	"\x02ui\x18\x0e \x01(\bH\x00R\x02ui\x88\x01\x01B\x05\n" +
+	"\x03_ui\"\xe5\x01\n" +
 	"\x14ApproveAgentResponse\x12)\n" +
 	"\x05agent\x18\x01 \x01(\v2\x13.agentmesh.v1.AgentR\x05agent\x12/\n" +
 	"\amessage\x18\x02 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\x12,\n" +
 	"\x06reopen\x18\x03 \x01(\v2\x14.agentmesh.v1.ReopenR\x06reopen\x12/\n" +
 	"\bexecutor\x18\x04 \x01(\v2\x13.agentmesh.v1.AgentR\bexecutor\x12\x12\n" +
-	"\x04note\x18\x05 \x01(\tR\x04note\"\xfa\x02\n" +
+	"\x04note\x18\x05 \x01(\tR\x04note\"\x96\x03\n" +
 	"\x12SwitchAgentRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
 	"\x05agent\x18\x02 \x01(\tR\x05agent\x12\x12\n" +
@@ -21992,7 +22016,9 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\aaccount\x18\v \x01(\tR\aaccount\x12\x14\n" +
 	"\x05chain\x18\f \x01(\bR\x05chain\x12\x15\n" +
 	"\x06run_id\x18\r \x01(\tR\x05runId\x12\x10\n" +
-	"\x03now\x18\x0e \x01(\bR\x03now\"\x8a\x02\n" +
+	"\x03now\x18\x0e \x01(\bR\x03now\x12\x13\n" +
+	"\x02ui\x18\x0f \x01(\bH\x00R\x02ui\x88\x01\x01B\x05\n" +
+	"\x03_ui\"\x9e\x02\n" +
 	"\x13SwitchAgentResponse\x12)\n" +
 	"\x05agent\x18\x01 \x01(\v2\x13.agentmesh.v1.AgentR\x05agent\x12/\n" +
 	"\amessage\x18\x02 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\x12,\n" +
@@ -22000,7 +22026,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\n" +
 	"cache_lost\x18\x04 \x01(\bR\tcacheLost\x12/\n" +
 	"\bexecutor\x18\x05 \x01(\v2\x13.agentmesh.v1.AgentR\bexecutor\x12\x19\n" +
-	"\basked_by\x18\x06 \x01(\tR\aaskedBy\"\xf6\x02\n" +
+	"\basked_by\x18\x06 \x01(\tR\aaskedBy\x12\x12\n" +
+	"\x04note\x18\a \x01(\tR\x04note\"\xf6\x02\n" +
 	"\x12ResumeAgentRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
 	"\x05agent\x18\x02 \x01(\tR\x05agent\x12\x12\n" +
@@ -24715,6 +24742,7 @@ func file_agentmesh_v1_mesh_proto_init() {
 	file_agentmesh_v1_tools_proto_init()
 	file_agentmesh_v1_types_proto_init()
 	file_agentmesh_v1_voice_proto_init()
+	file_agentmesh_v1_mesh_proto_msgTypes[37].OneofWrappers = []any{}
 	file_agentmesh_v1_mesh_proto_msgTypes[100].OneofWrappers = []any{
 		(*SubscribeEventsResponse_Snapshot)(nil),
 		(*SubscribeEventsResponse_Resumed)(nil),
@@ -24724,6 +24752,8 @@ func file_agentmesh_v1_mesh_proto_init() {
 		(*SubscribeEventsResponse_View)(nil),
 		(*SubscribeEventsResponse_Shell)(nil),
 	}
+	file_agentmesh_v1_mesh_proto_msgTypes[147].OneofWrappers = []any{}
+	file_agentmesh_v1_mesh_proto_msgTypes[149].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

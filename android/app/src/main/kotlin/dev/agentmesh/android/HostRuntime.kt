@@ -24,6 +24,7 @@ import dev.agentmesh.gen.agentmesh.v1.SendMessageResponse
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import dev.agentmesh.android.derive.startAtWork
 import dev.agentmesh.android.hosts.Host
 import dev.agentmesh.android.hosts.HostRepository
 import dev.agentmesh.android.net.ApiException
@@ -42,6 +43,7 @@ import dev.agentmesh.android.store.LogLine
 import dev.agentmesh.android.store.MAX_LOG
 import dev.agentmesh.android.store.applyFrame
 import dev.agentmesh.android.store.applyShell
+import dev.agentmesh.android.store.markedRead
 import dev.agentmesh.android.store.withSettings
 import dev.agentmesh.gen.agentmesh.v1.Cursor
 import dev.agentmesh.gen.agentmesh.v1.HelloResponse
@@ -116,7 +118,8 @@ class HostRuntime(
 
     // One per snapshot or resume: what is loaded for a connection is loaded for each one, however quickly a drop and a
     // return follow each other (a state flow of "synced" would fold them into "still synced").
-    private val _synced = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    // The replay is for a connection that is there before the first reader is.
+    private val _synced = MutableSharedFlow<Unit>(replay = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     private val loader = MessageLoader(scope, { current }, { _state.value }, { f -> _state.update(f) }, ::log, messageRetryMs)
 
@@ -226,6 +229,83 @@ class HostRuntime(
         connectedApi().closeShell(id)
         // Counted as a change: a list that was out meanwhile may still hold it, and is asked for again.
         _state.update { s -> s.copy(shells = s.shells?.filter { it.id != id }, shellTouch = s.shellTouch + 1) }
+    }
+
+    /**
+     * The user reads up to [seq] of a run (or, with none, of the notices): at once here, then on their other devices. A write
+     * that fails is tried again: a stream that resumes would not correct what shows here.
+     */
+    fun markRead(runId: String, seq: Long) {
+        val s = _state.value
+        val had = (if (runId.isEmpty()) s.activityRead else s.runs[runId]?.readSeq) ?: return
+        if (seq <= had || s.daemon?.actor?.class_ == dev.agentmesh.gen.agentmesh.v1.ActorClass.ACTOR_CLASS_READ_ONLY_DEVICE) return
+        _state.update { it.markedRead(runId, seq) }
+        scope.launch {
+            for (wait in listOf(2_000L, 15_000L, 120_000L)) {
+                try { awaitApi().markRead(runId, seq); return@launch } catch (e: CancellationException) { throw e } catch (e: Exception) { log("couldn't mark it read: ${e.message ?: e.javaClass.simpleName}") }
+                delay(wait)
+            }
+        }
+    }
+
+    /** Whether the host can clone, create or adopt a project for a lead (an older one starts leads only in the projects it knows). */
+    val startsProjects: Boolean get() = "project_start" in _state.value.daemon?.capabilitiesList.orEmpty()
+
+    private var startsJob: Job? = null
+
+    /** Reads the project starts, then each second while one is at work: a start made before the app was closed shows again too. */
+    @Synchronized
+    private fun followStarts() {
+        if (!startsProjects) return
+        startsJob?.cancel()
+        startsJob = scope.launch {
+            while (true) {
+                val list = try { awaitApi().listProjectStarts() } catch (e: CancellationException) { throw e } catch (e: Exception) { log("couldn't read the project starts: ${e.message ?: e.javaClass.simpleName}"); null }
+                if (list != null) _state.update { it.copy(starts = list) }
+                if ((list ?: _state.value.starts).none(::startAtWork)) return@launch
+                delay(1_000)
+            }
+        }
+    }
+
+    /**
+     * Starts a lead in a place that is no project yet ([place], as `CheckPlace` answered; [name] when the user gave the folder
+     * one). The host does the work and keeps the message, so it goes on when the app closes. A refusal stops the run made for it.
+     */
+    suspend fun startProject(text: String, c: dev.agentmesh.android.derive.DraftChoice, place: dev.agentmesh.gen.agentmesh.v1.CheckPlaceResponse, name: String): String {
+        val api = connectedApi()
+        val msg = text.trim()
+        require(msg.isNotEmpty()) { "Write the first message." }
+        val run = api.startRun(dev.agentmesh.android.derive.titleOf(msg), autoTitle = true)
+        try {
+            prepareRun(api, run.id, c)
+            val p = place.place
+            val new = p.kind == dev.agentmesh.gen.agentmesh.v1.PlaceKind.PLACE_KIND_NEW
+            val remote = p.kind == dev.agentmesh.gen.agentmesh.v1.PlaceKind.PLACE_KIND_REMOTE
+            val start = api.startProject(
+                if (new || remote) "" else p.path, if (remote) p.url else "", if (new) p.name else if (remote) name else "", place.firstCommit.seen,
+                dev.agentmesh.android.net.SpawnSpec(run.id, "", "lead", dev.agentmesh.gen.agentmesh.v1.AgentRole.AGENT_ROLE_ROOT, c.kind, c.tier, c.model, c.effort, msg, launch = c.launch, account = c.account),
+            )
+            _state.update { s -> s.copy(starts = listOf(start) + s.starts.filter { it.id != start.id }) }
+            followStarts()
+            return start.id
+        } catch (e: Exception) {
+            runCatching { api.stopRun(run.id) }
+            throw e
+        }
+    }
+
+    /** Cancels a project start or forgets a failed one; its empty run is stopped with it. */
+    suspend fun endStart(id: String) {
+        connectedApi().endProjectStart(id)
+        _state.update { s -> s.copy(starts = s.starts.filter { it.id != id }) }
+        followStarts()
+    }
+
+    /** What a draft's run keeps of its own before its lead starts: the mode, the pace and the language the user picked. */
+    private suspend fun prepareRun(api: MeshApi, runId: String, c: dev.agentmesh.android.derive.DraftChoice) {
+        if (c.mode.isNotEmpty() || c.pace.isNotEmpty()) api.setMode(runId = runId, mode = c.mode, pace = c.pace)
+        if (c.language.isNotEmpty()) api.setLanguage(runId = runId, language = c.language)
     }
 
     /**
@@ -475,6 +555,7 @@ class HostRuntime(
         val runId = if (worker) d.runId else run?.id.orEmpty()
         var started = false
         try {
+            if (run != null) prepareRun(api, run.id, c.copy(language = ""))
             val role = if (worker) dev.agentmesh.gen.agentmesh.v1.AgentRole.AGENT_ROLE_WORKER else dev.agentmesh.gen.agentmesh.v1.AgentRole.AGENT_ROLE_ROOT
             val slug = if (plain) kind else if (worker) dev.agentmesh.android.derive.draftSlug(msg) else "lead"
             // A paired host resolves a bare name in its own repos.dir; our absolute path is this host's.
@@ -673,6 +754,7 @@ class HostRuntime(
             _synced.tryEmit(Unit)
             // The shells are the host's to list (a frame for one is never replayed).
             scope.launch { refreshShells() }
+            followStarts()
         }
     }
 

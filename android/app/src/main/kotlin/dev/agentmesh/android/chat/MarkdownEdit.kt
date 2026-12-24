@@ -3,7 +3,7 @@ package dev.agentmesh.android.chat
 /**
  * The Markdown edits of a multi-line field (the chat's composer, a message, an answer): pure, over the text and the
  * selection, so each is checked without a screen. The rules for Enter, Tab and the wrapping keys are the desktop's
- * (`desktop/src/composer-keys.ts`) and are pinned by one shared file, `shared/markdown-edit/cases.json`, that this app's
+ * (`web/src/composer-keys.ts`) and are pinned by one shared file, `shared/markdown-edit/cases.json`, that this app's
  * test reads (the desktop's can read it too, `TODO.md`); the list and checklist buttons are the phone's own.
  */
 data class Field(val value: String, val start: Int, val end: Int)

@@ -1,5 +1,7 @@
 package dev.agentmesh.android.ui.chat
 
+import dev.agentmesh.android.chat.Deed
+import dev.agentmesh.android.ui.Menu
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -21,17 +23,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.input.KeyboardType
 import dev.agentmesh.android.chat.Entry
 import dev.agentmesh.android.chat.messageDateTime
 import dev.agentmesh.android.chat.messageTime
@@ -45,7 +42,6 @@ import dev.agentmesh.android.ui.messages.MessageCard
 import dev.agentmesh.android.ui.messages.PromptCards
 import dev.agentmesh.android.ui.messages.AskedRow
 import dev.agentmesh.android.ui.LocalReducedMotion
-import dev.agentmesh.android.ui.stateColors
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeOut
@@ -55,12 +51,9 @@ import androidx.compose.animation.EnterTransition
 import dev.agentmesh.android.ui.motionItem
 import dev.agentmesh.android.ui.SkeletonLines
 import dev.agentmesh.android.ui.Skeleton
-import dev.agentmesh.android.ui.LocalMeshTheme
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import dev.agentmesh.android.derive.hueOf
-import dev.agentmesh.android.derive.accountName
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -70,7 +63,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -80,22 +72,33 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.graphics.compositeOver
+import dev.agentmesh.android.derive.cliName
+import dev.agentmesh.android.derive.isLead
+import dev.agentmesh.android.derive.shortName
+import dev.agentmesh.android.notify.Tab
+import dev.agentmesh.android.ui.AgentAvatar
+import dev.agentmesh.android.ui.LocalTone
+import dev.agentmesh.android.ui.Lucide
+import dev.agentmesh.android.ui.ModelChoice
+import dev.agentmesh.android.ui.leadIconOf
+import dev.agentmesh.android.ui.messages.ChatLine
+import dev.agentmesh.android.ui.messages.RunAsk
+import dev.agentmesh.android.ui.rail
+import dev.agentmesh.android.ui.roleIcon
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import dev.agentmesh.gen.agentmesh.v1.QueuedPrompt
@@ -121,8 +124,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.lifecycle.repeatOnLifecycle
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.chat.Block
 import dev.agentmesh.android.chat.OutState
@@ -132,7 +133,6 @@ import dev.agentmesh.android.chat.ChatSync
 import dev.agentmesh.android.chat.POLL_MS
 import dev.agentmesh.android.chat.SETTLE_MS
 import dev.agentmesh.android.chat.ToolCall
-import dev.agentmesh.android.chat.indexOfBlock
 import dev.agentmesh.android.chat.Attached
 import dev.agentmesh.android.chat.attachName
 import dev.agentmesh.android.chat.attachProblem
@@ -152,13 +152,7 @@ import dev.agentmesh.android.chat.slashQuery
 import dev.agentmesh.android.chat.splitRefs
 import dev.agentmesh.android.chat.toBlocks
 import dev.agentmesh.android.chat.toolsSummary
-import dev.agentmesh.android.derive.ContextMeter
-import dev.agentmesh.android.derive.contextMeter
 import dev.agentmesh.android.derive.tidyDoorbell
-import dev.agentmesh.android.derive.contextTone
-import dev.agentmesh.android.derive.markPct
-import dev.agentmesh.android.derive.sizeText
-import dev.agentmesh.android.derive.statusSentence
 import dev.agentmesh.android.store.HostState
 import dev.agentmesh.android.net.toJson
 import kotlinx.serialization.json.JsonArray
@@ -171,13 +165,10 @@ import dev.agentmesh.android.ui.statusLine
 import dev.agentmesh.android.ui.messages.MarkdownText
 import dev.agentmesh.android.ui.messages.isLong
 import dev.agentmesh.android.ui.messages.preview
-import dev.agentmesh.android.ui.ModelChip
 import dev.agentmesh.gen.agentmesh.v1.ActorClass
-import dev.agentmesh.gen.agentmesh.v1.Account
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentCommand
 import dev.agentmesh.gen.agentmesh.v1.AgentState
-import dev.agentmesh.gen.agentmesh.v1.GetAgentProgressResponse
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -230,8 +221,8 @@ fun ChatTab(
     actionScope: kotlinx.coroutines.CoroutineScope? = null,
     /** The files staged for this chat: held by the screen beside the draft, so the terminal toggle doesn't lose them. */
     attachments: androidx.compose.runtime.MutableState<List<Attached>> = remember { mutableStateOf(emptyList()) },
-    /** Opens another agent on this screen: a run's lead that moved to another CLI hands the screen to its successor. */
-    onOpenAgent: (String) -> Unit = {},
+    /** Opens another agent on this screen, on the view an ask of it needs: a run's lead that moved to another CLI hands the screen to its successor. */
+    onOpenAgent: (String, Tab) -> Unit = { _, _ -> },
 ) {
     val ownScope = rememberCoroutineScope()
     val scope = actionScope ?: ownScope
@@ -295,10 +286,9 @@ fun ChatTab(
     LaunchedEffect(messages) { MarkdownCache.warm(messages.takeLast(30).reversed().map { if (isLong(it.body)) preview(it.body) else it.body }) }
     val readOnly = screen.readOnly
     val now by produceState(System.currentTimeMillis()) { while (true) { delay(60_000); value = System.currentTimeMillis() } }
-    // The user's own words are tinted with the project's identity hue (the same colour on the desktop).
-    val s = MaterialTheme.colorScheme
-    val hue = LocalMeshTheme.current.hues[hueOf(agent.repo) - 1]
-    val bubble = remember(s, hue) { androidx.compose.ui.graphics.lerp(s.surfaceContainerHigh, hue, 0.22f) }
+    val tone = LocalTone.current
+    val bubble = remember(tone) { tone.color.copy(alpha = 0.13f).compositeOver(tone.tint) }
+    val asks = screen.asks
     val list = rememberLazyListState()
     // Follow the end while the reader is at it; keep the place when earlier entries come in above (items are keyed).
     var stick by remember { mutableStateOf(true) }
@@ -314,18 +304,22 @@ fun ChatTab(
     // What a take-back said (the host refused, or the prompt was already typed): here, not in the queue, which may be gone by then.
     var queueNote by remember { mutableStateOf("") }
     // The queue stands under the conversation as one more item: the end is that, when there is a queue.
-    val tail = entries.size + (if (prompts.isNotEmpty()) 1 else 0) + if (queued.isNotEmpty() || outgoing.isNotEmpty()) 1 else 0
+    val tail = entries.size + (if (prompts.isNotEmpty()) 1 else 0) + asks.size + if (queued.isNotEmpty() || outgoing.isNotEmpty()) 1 else 0
     val lastChat = entries.lastOrNull { it is Entry.Chat }
     // A tool block above a trailing card grows too: follow that as well.
     val lastTools = (lastChat as? Entry.Chat)?.block as? Block.Tools
-    LaunchedEffect(last?.id, ((last as? Entry.Chat)?.block as? Block.Tools)?.calls?.size, lastTools?.calls?.size, queued.size, outgoing.size, prompts.size) {
+    LaunchedEffect(last?.id, ((last as? Entry.Chat)?.block as? Block.Tools)?.calls?.size, lastTools?.calls?.size, queued.size, outgoing.size, prompts.size, asks.size) {
         if (stick && tail > 0) list.scrollToItem(tail)
     }
-    // A card or a block that grows after it was placed (Markdown parsed off the main thread, an answer form) keeps the end in view.
+    // A card or a block that grows after it was placed (Markdown parsed off the main thread, an answer form) keeps the end in
+    // view, and so does the keyboard opening over it.
     LaunchedEffect(list) {
+        var height = 0
         // Only the last entry's own growth counts: a list scrolled elsewhere is left where it is.
-        androidx.compose.runtime.snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull()?.takeIf { it.index == list.layoutInfo.totalItemsCount - 1 }?.size }.collect { size ->
-            if (size != null && stick && !list.isScrollInProgress && list.layoutInfo.totalItemsCount > 1) list.scrollBy(1_000_000f)
+        androidx.compose.runtime.snapshotFlow { list.layoutInfo.let { l -> l.viewportSize.height to l.visibleItemsInfo.lastOrNull()?.takeIf { it.index == l.totalItemsCount - 1 }?.size } }.collect { (room, size) ->
+            val moved = room != height
+            height = room
+            if ((size != null || moved) && stick && !list.isScrollInProgress && list.layoutInfo.totalItemsCount > 1) list.scrollBy(1_000_000f)
         }
     }
     // "Load earlier" keeps the place: the entry that was first on screen stays where it was, whatever came in above it.
@@ -358,12 +352,12 @@ fun ChatTab(
     val reduced = LocalReducedMotion.current
     Column(modifier.fillMaxSize().imePadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
-        LazyColumn(Modifier.fillMaxSize().testTag("chat"), state = list, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        LazyColumn(Modifier.fillMaxSize().testTag("chat"), state = list, contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 22.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item(key = "head") {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (!chat.transcript.supported) {
                         Text(
-                            "The chat view reads Claude Code's record of a conversation; ${agent.kind} has none we read yet. Its terminal shows the whole of it, and what you send here is typed into it.",
+                            "${cliName(agent.kind)} keeps no record the app can read. Its terminal shows the conversation.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("chat-unsupported"),
                         )
                         TextButton(onClick = openTerminal) { Text("Open the terminal") }
@@ -386,21 +380,25 @@ fun ChatTab(
                         TextButton(onClick = ::loadEarlier, enabled = !chat.earlierBusy, modifier = Modifier.testTag("load-earlier")) { Text(if (chat.earlierBusy) "Loading…" else "Load earlier") }
                     }
                     if (chat.loaded && chat.transcript.supported && entries.isEmpty()) {
-                        Text("Nothing said yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 24.dp))
+                        Text("Nothing said yet.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 24.dp))
                     }
                 }
             }
-            items(entries, key = { it.id }, contentType = { if (it is Entry.Card) "card" else "chat" }) { e ->
+            itemsIndexed(entries, key = { _, e -> e.id }, contentType = { _, e -> if (e is Entry.Card) "card" else "chat" }) { i, e ->
                 Box(motionItem(glide = false)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // The agent's disc, name and time head what it says and does, up to the user's next word.
+                    val head = speaks(e) && (i == 0 || !speaks(entries[i - 1]) || (e as? Entry.Chat)?.block is Block.Assistant && ((entries[i - 1] as? Entry.Chat)?.block !is Block.Assistant))
+                    AgentSide(agent, head = head, speaks = speaks(e), atMs = (e as? Entry.Chat)?.block?.at?.takeIf { it > 0 }?.minus(screen.clockSkewMs) ?: 0L, now = now) {
                         when (e) {
-                            is Entry.Chat -> ChatBlock(e.block, bubble, quote, running = working && e === lastChat, waitingTools = waitingTools, skewMs = screen.clockSkewMs, now = now, agentKey = "${runtime.hostId}:$agentId", fetchThumb = if (connected) ({ p -> runtime.api()?.getAttachment(agentId, p) }) else null)
+                            is Entry.Chat -> ChatBlock(e.block, bubble, quote, running = working && e === lastChat, waitingTools = waitingTools, skewMs = screen.clockSkewMs, agentKey = "${runtime.hostId}:$agentId", fetchThumb = if (connected) ({ p -> runtime.api()?.getAttachment(agentId, p) }) else null)
                             is Entry.Card -> MessageCard(runtime, e.message, agentId, open = e.message.id in waitingOn, skewMs = screen.clockSkewMs, canAnswer = !readOnly)
                         }
                     }
                 }
             }
             if (prompts.isNotEmpty()) item(key = "prompts", contentType = "prompts") { PromptCards(runtime, prompts, canAct = !readOnly) }
+            // What the lead's agents wait for, answered here as well.
+            items(asks, key = { "ask:${it.first.kind}:${it.first.key}" }, contentType = { "ask" }) { (w, held) -> Box(motionItem(glide = false)) { RunAsk(runtime, w, held, canAct = !readOnly) { a, tab -> onOpenAgent(a.id, tab) } } }
             if (queued.isNotEmpty() || outgoing.isNotEmpty()) item(key = "queued", contentType = "queued") { QueuedList(runtime, agentId, queued, outgoing, bubble, canTake = !readOnly, canFill = promptRefusal(agent, readOnly).isEmpty(), connected = connected, scope, draftState, attachments) { queueNote = it } }
         }
         // The reader is up in the history and the chat has moved on below: one tap goes to the end (and follows it again).
@@ -412,7 +410,7 @@ fun ChatTab(
             androidx.compose.material3.ExtendedFloatingActionButton(
                 onClick = { stick = true; scope.launch { if (reduced) list.scrollToItem(tail) else list.animateScrollToItem(tail) } },
                 modifier = Modifier.testTag("jump-to-latest"),
-                icon = { Icon(Icons.Default.KeyboardArrowDown, null) },
+                icon = { Icon(Lucide.ArrowDown, null, Modifier.size(18.dp)) }, containerColor = rail.drawn, contentColor = MaterialTheme.colorScheme.background,
                 text = { Text(if (unseen == 1) "1 new" else "$unseen new") },
             )
         }
@@ -425,7 +423,7 @@ fun ChatTab(
         }
         if (queueNote.isNotEmpty()) Text(queueNote, Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("queued-error"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         // Sending is following the end again, as on the desktop: the bubble just sent is in view (the tail effect scrolls to it).
-        PromptComposer(runtime, agent, screen.accounts, readOnly, connected, draftState, hue, scope, attachments, onSending = { stick = true }, openTerminal = openTerminal, onOpenAgent = onOpenAgent)
+        PromptComposer(runtime, agent, readOnly, connected, draftState, scope, attachments, onSending = { stick = true }, openTerminal = openTerminal, onOpenAgent = { onOpenAgent(it, Tab.Chat) })
     }
 }
 
@@ -518,16 +516,16 @@ private fun QueuedList(runtime: HostRuntime, agentId: String, prompts: List<Queu
                 val (refs, words) = remember(p.text) { splitRefs(p.text) }
                 if (refs.isNotEmpty()) RefChips(refs, Modifier.alpha(0.8f), agentKey = "${runtime.hostId}:$agentId", fetchThumb = if (connected) ({ path -> runtime.api()?.getAttachment(agentId, path) }) else null)
                 if (words.isNotEmpty() || refs.isEmpty()) Text(
-                    words, Modifier.clip(RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp)).border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f), RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f)).padding(horizontal = 14.dp, vertical = 10.dp).alpha(0.8f),
+                    words, Modifier.clip(BUBBLE).border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f), BUBBLE)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f)).padding(horizontal = 16.dp, vertical = 11.dp).alpha(0.8f),
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(heldText(p.held), Modifier.weight(1f, fill = false).testTag("queued-held"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (canTake) {
                         if (p.held == "draft" && p.heldText.isNotEmpty()) TextButton(onClick = { over = p }, Modifier.testTag("queued-anyway-${p.id}")) { Text("Send anyway", style = MaterialTheme.typography.labelSmall) }
-                        if (canFill) IconButton(onClick = { take(p, edit = true) }, Modifier.size(32.dp).testTag("queued-edit-${p.id}")) { Icon(Icons.Default.Edit, "Take it back to edit", Modifier.size(16.dp)) }
-                        IconButton(onClick = { take(p, edit = false) }, Modifier.size(32.dp).testTag("queued-drop-${p.id}")) { Icon(Icons.Default.Close, "Take it back", Modifier.size(16.dp)) }
+                        if (canFill) IconButton(onClick = { take(p, edit = true) }, Modifier.size(48.dp).testTag("queued-edit-${p.id}")) { Icon(Lucide.Pencil, "Take it back to edit", Modifier.size(16.dp)) }
+                        IconButton(onClick = { take(p, edit = false) }, Modifier.size(48.dp).testTag("queued-drop-${p.id}")) { Icon(Lucide.X, "Take it back", Modifier.size(16.dp)) }
                     }
                 }
             }
@@ -543,7 +541,7 @@ private fun QueuedList(runtime: HostRuntime, agentId: String, prompts: List<Queu
  */
 @Composable
 private fun OutgoingBubble(o: Outgoing, bubble: Color, canTake: Boolean, canFill: Boolean, agentKey: String, fetchThumb: (suspend (String) -> ByteArray?)?, onRetry: () -> Unit, onEdit: () -> Unit, onDrop: () -> Unit) {
-    val shape = RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp)
+    val shape = BUBBLE
     val failed = o.state == OutState.Failed
     val waiting = o.state == OutState.Waiting
     Column(Modifier.widthIn(max = 320.dp).testTag("outgoing-${o.state.name.lowercase()}"), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -552,7 +550,7 @@ private fun OutgoingBubble(o: Outgoing, bubble: Color, canTake: Boolean, canFill
         if (words.isNotEmpty() || refs.isEmpty()) Text(
             words,
             (if (waiting || failed) Modifier.clip(shape).border(1.dp, (if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline).copy(alpha = 0.7f), shape).background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f))
-            else Modifier.clip(shape).background(bubble)).padding(horizontal = 14.dp, vertical = 10.dp).alpha(if (o.state == OutState.Sent) 1f else 0.85f).testTag("outgoing-text"),
+            else Modifier.clip(shape).background(bubble)).padding(horizontal = 16.dp, vertical = 11.dp).alpha(if (o.state == OutState.Sent) 1f else 0.85f).testTag("outgoing-text"),
             style = MaterialTheme.typography.bodyLarge,
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -568,8 +566,8 @@ private fun OutgoingBubble(o: Outgoing, bubble: Color, canTake: Boolean, canFill
             )
             if (canTake && (failed || waiting)) {
                 if (failed) TextButton(onClick = onRetry, Modifier.testTag("outgoing-retry")) { Text("Retry", style = MaterialTheme.typography.labelSmall) }
-                if (canFill) IconButton(onClick = onEdit, Modifier.size(32.dp).testTag("outgoing-edit")) { Icon(Icons.Default.Edit, "Take it back to edit", Modifier.size(16.dp)) }
-                IconButton(onClick = onDrop, Modifier.size(32.dp).testTag("outgoing-drop")) { Icon(Icons.Default.Close, "Drop it", Modifier.size(16.dp)) }
+                if (canFill) IconButton(onClick = onEdit, Modifier.size(48.dp).testTag("outgoing-edit")) { Icon(Lucide.Pencil, "Take it back to edit", Modifier.size(16.dp)) }
+                IconButton(onClick = onDrop, Modifier.size(48.dp).testTag("outgoing-drop")) { Icon(Lucide.X, "Drop it", Modifier.size(16.dp)) }
             }
         }
     }
@@ -578,10 +576,11 @@ private fun OutgoingBubble(o: Outgoing, bubble: Color, canTake: Boolean, canFill
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
 private fun PromptComposer(
-    runtime: HostRuntime, agent: Agent, accounts: List<Account>, readOnly: Boolean, connected: Boolean, draft: TextFieldState, hue: Color,
+    runtime: HostRuntime, agent: Agent, readOnly: Boolean, connected: Boolean, draft: TextFieldState,
     scope: kotlinx.coroutines.CoroutineScope, attachmentsState: androidx.compose.runtime.MutableState<List<Attached>>,
     onSending: () -> Unit, openTerminal: () -> Unit, onOpenAgent: (String) -> Unit,
 ) {
+    val runPace by remember(runtime, agent.runId) { runtime.state.map { it.runs[agent.runId]?.pace.orEmpty() }.distinctUntilChanged() }.collectAsStateWithLifecycleCompat(runtime.state.value.runs[agent.runId]?.pace.orEmpty())
     var stopping by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     val why = promptRefusal(agent, readOnly)
@@ -607,8 +606,6 @@ private fun PromptComposer(
     val listed by remember(runtime, agent.kind) { runtime.state.map { sendsNow(it, agent.kind) }.distinctUntilChanged() }
         .collectAsStateWithLifecycleCompat(sendsNow(runtime.state.value, agent.kind))
     val nowFirst = canSendNow && listed
-    // The hint in the empty box says what the send does, so it can't wait for text (nowFirst needs some).
-    val nowFirstKind = working && !atPrompt && agent.kind != "copilot" && listed
     val asStop = working && !atPrompt && canStop && blank && !justSent && why.isEmpty()
 
     // ── Files the prompt names ──
@@ -800,85 +797,70 @@ private fun PromptComposer(
             dismissButton = { TextButton(onClick = { confirming = null }) { Text("Cancel") } },
         )
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (atPrompt && why.isEmpty()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("It is waiting at a prompt in its terminal: answer it there. What you send now waits until then.", Modifier.weight(1f).testTag("prompt-at-prompt"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
-                if (agent.adoptedPid == 0) OutlinedButton(onClick = openTerminal) { Text("Open the terminal") }
-            }
-        }
-        // The composer's bar: attach, the model it runs on, and how full its context is.
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box {
-                IconButton(onClick = { attachMenu = true }, enabled = canAttach && !attaching, modifier = Modifier.testTag("attach")) {
-                    Icon(Icons.Default.Add, "Attach a photo or a file")
-                }
-                DropdownMenu(attachMenu, { attachMenu = false }) {
-                    DropdownMenuItem(text = { Text("Photo") }, modifier = Modifier.testTag("attach-photo"), onClick = {
-                        attachMenu = false
-                        photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    })
-                    DropdownMenuItem(text = { Text("File") }, modifier = Modifier.testTag("attach-file"), onClick = { attachMenu = false; files.launch(arrayOf("*/*")) })
-                }
-            }
-            ModelChip(runtime, agent, canChange = why.isEmpty() && agent.adoptedPid == 0, account = accountName(accounts, agent.kind, agent.account), modifier = Modifier.widthIn(max = 190.dp), onOpenAgent = onOpenAgent)
-            DictationLanguage(runtime, agent, enabled = why.isEmpty() && connected)
-            Box(Modifier.weight(1f))
-            ContextMeterBar(runtime, agent)
-        }
-        if (attaching) Text("Uploading the file…", Modifier.testTag("attaching"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (why.isEmpty() && attachmentsUnsupported(agent.kind).isNotEmpty()) Text(attachmentsUnsupported(agent.kind), Modifier.testTag("attach-unsupported"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (attachments.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("attachments"), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                attachments.forEach { a ->
-                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                        Row(Modifier.padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Thumbnail(a.path, Modifier.padding(end = 6.dp), agentKey = "${runtime.hostId}:${agent.id}", fetch = if (connected) ({ p -> runtime.api()?.getAttachment(agent.id, p) }) else null)
-                            // The name it was picked by; the host's own path is an id (the sent bubble can only show that basename).
-                            Text(a.name, style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                            IconButton(onClick = { attachmentsState.value = attachmentsState.value.filter { it.path != a.path } }, Modifier.size(32.dp).testTag("detach")) { Icon(Icons.Default.Close, "Remove the file", Modifier.size(16.dp)) }
-                        }
-                    }
-                }
-            }
-        }
-        if (suggested) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = ::takeSuggestion, Modifier.weight(1f, fill = false).testTag("use-suggestion")) {
-                    Text("Use: $suggestion", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                IconButton(onClick = { dismissed = suggestion }, Modifier.size(32.dp).testTag("dismiss-suggestion")) { Icon(Icons.Default.Close, "Drop the suggestion", Modifier.size(16.dp)) }
-            }
-        }
-        if (popupOpen) CommandPopup(items, active, onPick = ::pick, loading = loadingCommands)
-        // The line round the box takes the project's colour while it is focused. A box that is empty while the agent
-        // works has Stop where Send is; typing turns it back into Send, which queues.
-        MarkdownField(
-            draft, modifier = if (canAttach) Modifier.contentReceiver(receiver) else Modifier, tag = "prompt", enabled = why.isEmpty(), accent = hue, shape = RoundedCornerShape(24.dp), onKey = onKey,
-            placeholder = when { why.isNotEmpty() -> ""; working -> (if (nowFirstKind) "Write to the agent: it is sent now; Later waits for its turn." else "Write to the agent: it is sent when it finishes its turn.") + if (canStop && !atPrompt) " The square stops it." else ""; else -> "Write to the agent" },
-            trailing = {
-                // Send (or Stop) first and the mic after it, always there: typing moves nothing.
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (asStop) IconButton(onClick = ::stop, enabled = !stopping && connected, modifier = Modifier.testTag("stop")) { Box(Modifier.size(16.dp).background(androidx.compose.material3.LocalContentColor.current, RoundedCornerShape(3.dp)).semantics { contentDescription = "Stop the agent" }) }
-                else Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (nowFirst) TextButton(onClick = { send(now = false) }, Modifier.testTag("queue").semantics { contentDescription = "Queue: send when its turn ends" }) { Text("Later") }
-                    else if (canSendNow) TextButton(onClick = { send(now = true) }, Modifier.testTag("send-now").semantics { contentDescription = "Send now" }) { Text("Now") }
-                    if (!blank) IconButton(onClick = { send(now = nowFirst, byButton = true) }, enabled = why.isEmpty(), modifier = Modifier.testTag("send")) { Icon(Icons.AutoMirrored.Filled.Send, if (nowFirst) "Send now" else if (working) "Queue" else "Send") }
-                }
-                    VoiceButton(runtime, enabled = why.isEmpty() && connected, agentId = agent.id, runId = agent.runId, onText = { t -> draft.edit { if (length > 0 && !asCharSequence().last().isWhitespace()) append(" "); append(t) } }, onError = { error = it })
-                }
-            },
-        )
-        if (commandNote.isNotEmpty()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(commandNote, Modifier.weight(1f).testTag("command-note"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("It waits at a prompt in its terminal.", Modifier.weight(1f).testTag("prompt-at-prompt"), style = MaterialTheme.typography.bodyMedium, color = rail.needText)
                 if (agent.adoptedPid == 0) TextButton(onClick = openTerminal) { Text("Open the terminal") }
             }
         }
+        if (suggested) Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.SuggestionChip(onClick = ::takeSuggestion, label = { Text(suggestion, maxLines = 2, overflow = TextOverflow.Ellipsis) }, modifier = Modifier.weight(1f, fill = false).testTag("use-suggestion"))
+            IconButton(onClick = { dismissed = suggestion }, Modifier.size(48.dp).testTag("dismiss-suggestion")) { Icon(Lucide.X, "Drop the suggestion", Modifier.size(16.dp), tint = quiet) }
+        }
+        if (popupOpen) CommandPopup(items, active, onPick = ::pick, loading = loadingCommands)
+        if (why.isNotEmpty()) Text(why, Modifier.padding(horizontal = 12.dp, vertical = 14.dp).testTag("prompt-why"), style = MaterialTheme.typography.bodyMedium, color = quiet)
+        else ComposerBox {
+            ContextLine(rememberProgress(runtime, agent), Modifier.padding(horizontal = 24.dp))
+            if (attachments.isNotEmpty() || attaching) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, top = 10.dp).testTag("attachments"), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                attachments.forEach { a ->
+                    androidx.compose.material3.InputChip(
+                        selected = false, onClick = { attachmentsState.value = attachmentsState.value.filter { it.path != a.path } }, modifier = Modifier.testTag("detach"),
+                        // The name it was picked by; the host's own path is an id.
+                        label = { Text(a.name, Modifier.widthIn(max = 160.dp), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        leadingIcon = { Thumbnail(a.path, Modifier, agentKey = "${runtime.hostId}:${agent.id}", fetch = if (connected) ({ p -> runtime.api()?.getAttachment(agent.id, p) }) else null) },
+                        trailingIcon = { Icon(Lucide.X, "Remove the file", Modifier.size(16.dp)) },
+                    )
+                }
+                if (attaching) Skeleton(Modifier.width(96.dp).semantics { contentDescription = "Uploading the file" }.testTag("attaching"), height = 32.dp, radius = 12.dp)
+            }
+            MarkdownField(
+                draft, Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp).then(if (canAttach) Modifier.contentReceiver(receiver) else Modifier), tag = "prompt", accent = LocalTone.current.color, onKey = onKey, framed = false, formatting = false,
+                placeholder = if (isLead(agent)) "Message the lead" else "Message ${shortName(agent)}",
+            )
+            // While it works, what is typed goes now or waits for the turn to end; the round button does the first of the two the host prefers.
+            if (canSendNow) TextButton(onClick = { send(now = !nowFirst) }, Modifier.padding(start = 6.dp).testTag(if (nowFirst) "queue" else "send-now")) { Text(if (nowFirst) "Send when its turn ends" else "Send now") }
+            Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                BoxWithConstraints(Modifier.weight(1f)) {
+                    val room = maxWidth / androidx.compose.ui.platform.LocalDensity.current.fontScale
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val change = agent.adoptedPid == 0
+                        ModelChoice(runtime, agent, change, Modifier.weight(1f, fill = false), short = room < 205.dp, onOpenAgent)
+                        if (room >= 130.dp) EffortChoice(runtime, agent, change && connected, mark = room >= 262.dp, onError = { error = it })
+                        if (isLead(agent) && room >= 170.dp) PaceChoice(runtime, agent.runId, runPace, connected, showValue = room >= 276.dp) { error = it }
+                    }
+                }
+                Box {
+                    IconButton(onClick = { attachMenu = true }, enabled = canAttach && !attaching, modifier = Modifier.size(48.dp).testTag("attach")) { Icon(Lucide.Paperclip, attachmentsUnsupported(agent.kind).ifEmpty { "Attach a photo or a file" }, Modifier.size(20.dp)) }
+                    Menu(attachMenu, { attachMenu = false }) {
+                        CheckItem("Photo", false, "attach-photo", Lucide.Image) { attachMenu = false; photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                        CheckItem("File", false, "attach-file", Lucide.File) { attachMenu = false; files.launch(arrayOf("*/*")) }
+                    }
+                }
+                VoiceButton(runtime, enabled = connected, agentId = agent.id, runId = agent.runId, onText = { t -> draft.edit { if (length > 0 && !asCharSequence().last().isWhitespace()) append(" "); append(t) } }, onError = { error = it })
+                // A box that is empty while the agent works has Stop where Send is; typing turns it back into Send.
+                if (asStop) SendButton(true, "Stop the agent", ::stop, !stopping && connected, "stop")
+                else SendButton(false, if (nowFirst) "Send now" else if (working) "Send when its turn ends" else "Send", { send(now = nowFirst, byButton = true) }, !blank, "send")
+            }
+        }
+        if (commandNote.isNotEmpty()) Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(commandNote, Modifier.weight(1f).testTag("command-note"), style = MaterialTheme.typography.bodySmall, color = quiet)
+            if (agent.adoptedPid == 0) TextButton(onClick = openTerminal) { Text("Open the terminal") }
+        }
         // Offline a prompt is still sent: it is a bubble that waits, and goes when the connection is back.
-        if (why.isEmpty() && !connected) Text("Not connected to the host: what you send waits here and goes when it is back.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("prompt-offline"))
-        if (why.isNotEmpty()) Text(why, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("prompt-why"))
-        if (error.isNotEmpty()) Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("prompt-error"))
+        if (why.isEmpty() && !connected) Text("Not connected. What you send goes when it is back.", Modifier.padding(horizontal = 12.dp).testTag("prompt-offline"), style = MaterialTheme.typography.bodySmall, color = quiet)
+        if (error.isNotEmpty()) Text(error, Modifier.padding(horizontal = 12.dp).testTag("prompt-error"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     }
 }
 
@@ -926,69 +908,20 @@ private fun RefChips(paths: List<String>, modifier: Modifier = Modifier, agentKe
 }
 
 /**
- * How much of the agent's context window its conversation fills, by the composer: "84k / 200k", a bar with a tick where the
- * daemon acts on it (a lead's reset, a compaction), amber from the first tick and red from 90%. A tap says what the ticks are.
- */
-@Composable
-private fun ContextMeterBar(runtime: HostRuntime, agent: Agent) {
-    var progress by remember(agent.id) { mutableStateOf<GetAgentProgressResponse?>(null) }
-    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(runtime, agent.id, agent.state) {
-        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
-            while (true) {
-                try { progress = runtime.awaitApi().getAgentProgress(agent.id) } catch (e: CancellationException) { throw e } catch (e: Exception) { }
-                delay(30_000)
-            }
-        }
-    }
-    val p = progress ?: return
-    val meter: ContextMeter = contextMeter(p.contextTokens, p.contextWindow) ?: return
-    val marks = p.marksList.filter { markPct(it.tokens, p.contextWindow) != null }
-    val tone = contextTone(p.contextTokens, p.contextWindow, marks.map { it.tokens })
-    var open by remember { mutableStateOf(false) }
-    val color = when (tone) { dev.agentmesh.android.derive.QuotaTone.Over -> MaterialTheme.colorScheme.error; dev.agentmesh.android.derive.QuotaTone.Warn -> stateColors.needs; dev.agentmesh.android.derive.QuotaTone.Ok -> MaterialTheme.colorScheme.primary }
-    Row(
-        Modifier.clickable { open = true }.padding(horizontal = 4.dp, vertical = 4.dp).testTag("context-meter"),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        BoxWithConstraints(Modifier.size(54.dp, 6.dp).clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth((meter.pct / 100f).coerceIn(0f, 1f)).background(color))
-            marks.forEach { m ->
-                val at = markPct(m.tokens, p.contextWindow) ?: return@forEach
-                Box(Modifier.offset(x = maxWidth * (at / 100f).toFloat()).width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)))
-            }
-        }
-        Text("${sizeText(p.contextTokens)} / ${sizeText(p.contextWindow)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-    }
-    if (open) AlertDialog(
-        onDismissRequest = { open = false },
-        title = { Text("Context") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(meter.text, Modifier.testTag("context-text"))
-                marks.forEach { m -> Text("${m.label} at ${sizeText(m.tokens)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("context-mark-${m.setting}")) }
-                Text("The CLI also compacts on its own when it nears full.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        },
-        confirmButton = { TextButton(onClick = { open = false }) { Text("Close") } },
-    )
-}
-
-/**
  * The `/` popup above the composer: the commands that match what is typed, each with its argument hint and description, the
  * highlighted one taken by a tap or by Tab/Enter on a keyboard. What the host lists, nothing of the app's own.
  */
 @Composable
 private fun CommandPopup(items: List<AgentCommand>, active: Int, onPick: (AgentCommand) -> Unit, loading: Boolean) {
-    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().testTag("command-popup")) {
+    Surface(shape = RoundedCornerShape(22.dp), color = rail.field, modifier = Modifier.fillMaxWidth().testTag("command-popup")) {
         if (loading && items.isEmpty()) {
             SkeletonLines("Loading the commands", Modifier.padding(12.dp), lines = 2)
         } else {
             LazyColumn(Modifier.heightIn(max = 220.dp).padding(vertical = 4.dp)) {
-                items(items.size, key = { i -> "cmd-${items[i].name}" }) { i ->
+                items(items.size, key = { i -> "cmd-$i-${items[i].name}" }) { i ->
                     val c = items[i]
                     Row(
-                        Modifier.fillMaxWidth().clickable { onPick(c) }.then(if (i == active) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier)
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { onPick(c) }.then(if (i == active) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier)
                             .padding(horizontal = 12.dp, vertical = 8.dp).testTag("command-${c.name}"),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -1012,7 +945,7 @@ private fun CommandPopup(items: List<AgentCommand>, active: Int, onPick: (AgentC
 @Composable
 private fun MessageMenu(open: Boolean, onDismiss: () -> Unit, text: String, quote: ((String) -> Unit)?, whenSaid: String?, onSelect: () -> Unit) {
     val context = LocalContext.current
-    DropdownMenu(open, onDismiss) {
+    Menu(open, onDismiss) {
         if (whenSaid != null) Text(whenSaid, Modifier.padding(horizontal = 12.dp, vertical = 6.dp).testTag("msg-when"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         DropdownMenuItem(text = { Text("Copy") }, onClick = { onDismiss(); copyToClipboard(context, text, "message") }, modifier = Modifier.testTag("msg-copy"))
         if (quote != null) DropdownMenuItem(text = { Text("Quote in reply") }, onClick = { onDismiss(); quote(text) }, modifier = Modifier.testTag("msg-quote"))
@@ -1020,32 +953,52 @@ private fun MessageMenu(open: Boolean, onDismiss: () -> Unit, text: String, quot
     }
 }
 
+private val BUBBLE = RoundedCornerShape(22.dp, 22.dp, 6.dp, 22.dp)
+
+/** Whether an entry is the agent's own: what it said, did, or sent. */
+private fun speaks(e: Entry): Boolean = when (e) {
+    is Entry.Card -> true
+    is Entry.Chat -> e.block is Block.Assistant || e.block is Block.Tools || e.block is Block.Asked
+}
+
+/** What the agent says and does stands beside its disc; the first of it has the disc, its name and the time. */
+@Composable
+private fun AgentSide(agent: Agent, head: Boolean, speaks: Boolean, atMs: Long, now: Long, content: @Composable () -> Unit) {
+    if (!speaks) return content()
+    val lead = isLead(agent)
+    Row(Modifier.fillMaxWidth().padding(top = if (head) 6.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.width(32.dp)) { if (head) AgentAvatar(if (lead) leadIconOf(agent.runId) else roleIcon(agent), LocalTone.current, lead, size = 32.dp) }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (head) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (lead) "Lead" else shortName(agent), style = MaterialTheme.typography.bodyMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (atMs > 0) Text(messageTime(atMs, now), Modifier.testTag("chat-time"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+            content()
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ChatBlock(block: Block, bubble: Color, quote: ((String) -> Unit)?, running: Boolean, waitingTools: Set<String>, skewMs: Long, now: Long, agentKey: String = "", fetchThumb: (suspend (String) -> ByteArray?)? = null) {
+private fun ChatBlock(block: Block, bubble: Color, quote: ((String) -> Unit)?, running: Boolean, waitingTools: Set<String>, skewMs: Long, agentKey: String = "", fetchThumb: (suspend (String) -> ByteArray?)? = null) {
     var menu by remember { mutableStateOf(false) }
     var select by remember { mutableStateOf(false) }
     // When it was said, by this device's clock (the host's differs by `skewMs`); a long press shows it in full. Nothing for a block with no time.
     val said = block.at.takeIf { it > 0 }?.let { it - skewMs }
-    val whenShort = said?.let { messageTime(it, now) }
     val whenFull = said?.let { messageDateTime(it) }
-    val whenStyle = MaterialTheme.typography.labelSmall
-    val whenColor = MaterialTheme.colorScheme.onSurfaceVariant
     when (block) {
         // The user's words: a bubble on the right in the project's colour, its corner toward the reader squared off.
-        // Its time stands to the left of the bubble's foot, in the room the bubble leaves, so it takes no line of its own.
         is Block.User -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
             val (paths, rest) = remember(block.entry.text) { splitRefs(block.entry.text) }
-            Row(Modifier.padding(start = 8.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (whenShort != null) Text(whenShort, Modifier.padding(bottom = 6.dp).testTag("chat-time"), style = whenStyle, color = whenColor, maxLines = 1)
-                Box(Modifier.weight(1f, fill = false)) {
+            Row(Modifier.fillMaxWidth(0.86f), horizontalArrangement = Arrangement.End) {
+                Box {
                     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (paths.isNotEmpty()) RefChips(paths, agentKey = agentKey, fetchThumb = fetchThumb)
                         if (rest.isNotEmpty()) Surface(
-                            shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 4.dp), color = bubble,
+                            shape = BUBBLE, color = bubble,
                             modifier = Modifier.combinedClickable(onClick = {}, onLongClick = { menu = true }).testTag("chat-user"),
                         ) {
-                            Maybe(select) { Text(rest, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyLarge) }
+                            Maybe(select) { Text(rest, Modifier.padding(horizontal = 16.dp, vertical = 11.dp), style = MaterialTheme.typography.bodyLarge) }
                         }
                         if (block.entry.truncated) Text("… cut here", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -1065,14 +1018,13 @@ private fun ChatBlock(block: Block, bubble: Color, quote: ((String) -> Unit)?, r
             Modifier.fillMaxWidth().testTag("chat-event"), style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
         )
-        // The reply: prose, no bubble and no avatar; its time stands at the top right, beside the first line.
+        // The reply: prose, no bubble.
         is Block.Assistant -> Box(Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth()) {
                 Column(Modifier.weight(1f).combinedClickable(onClick = {}, onLongClick = { menu = true }).testTag("chat-assistant")) {
                     Maybe(select) { MarkdownText(block.entry.text) }
                     if (block.entry.truncated) Text("… cut here", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (whenShort != null) Text(whenShort, Modifier.padding(top = 4.dp).testTag("chat-time"), style = whenStyle, color = whenColor, maxLines = 1)
             }
             MessageMenu(menu, { menu = false }, block.entry.text, quote, whenFull) { select = true }
         }
@@ -1103,14 +1055,10 @@ private fun ToolsBlock(block: Block.Tools, running: Boolean) {
     var open by rememberSaveable(block.id) { mutableStateOf(false) }
     // A call that has not answered yet, in the last block while the agent works, is still running.
     val busy = running && block.calls.any { it.result == null }
-    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth().testTag("chat-tools")) {
-        Column {
-            Row(Modifier.fillMaxWidth().clickable { open = !open }.heightIn(min = 44.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, if (open) "Fold the tool calls" else "Open the tool calls", Modifier.padding(end = 8.dp).size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(toolsSummary(block.calls), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (busy) Skeleton(Modifier.padding(start = 12.dp).width(40.dp).semantics { contentDescription = "Running" }.testTag("tools-running"), height = 8.dp, radius = 4.dp)
-            }
-            AnimatedVisibility(open, enter = if (reduced) EnterTransition.None else fadeIn() + expandVertically(), exit = if (reduced) ExitTransition.None else fadeOut() + shrinkVertically()) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { block.calls.forEach { ToolCallRow(it) } } }
+    Column(Modifier.fillMaxWidth().testTag("chat-tools")) {
+        ChatLine(Lucide.Wrench, toolsSummary(block.calls, busy), open, { open = !open }) { if (busy) Skeleton(Modifier.width(40.dp).semantics { contentDescription = "Running" }.testTag("tools-running"), height = 8.dp, radius = 4.dp) }
+        AnimatedVisibility(open, enter = if (reduced) EnterTransition.None else fadeIn() + expandVertically(), exit = if (reduced) ExitTransition.None else fadeOut() + shrinkVertically()) {
+            Column(Modifier.fillMaxWidth().background(rail.field, RoundedCornerShape(18.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { block.calls.forEach { ToolCallRow(it) } }
         }
     }
 }
@@ -1126,7 +1074,7 @@ private fun ChatStatusLine(runtime: HostRuntime, agentId: String, modifier: Modi
     if (!line.working) return
     if (line.detail.isNotEmpty()) {
         Text(
-            "Working: ${tidyDoorbell(line.detail)}", modifier.fillMaxWidth().testTag("chat-status"),
+            Deed.saying(tidyDoorbell(line.detail)), modifier.fillMaxWidth().testTag("chat-status"),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     } else {

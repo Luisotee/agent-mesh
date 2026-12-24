@@ -127,8 +127,8 @@ func (i *Interceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) co
 // the policy refuses it with a 403 unless it is the daemon's own web client: made from the page meshd served
 // (Sec-Fetch-Site same-origin or none, and an Origin that is exactly this request's scheme and Host) to a Host that
 // AllowHost names. A cross-site page, a page on another port, and a DNS-rebound name (its Host is not one AllowHost
-// names) all stay refused. A request with neither header is no browser's (the CLI, the apps, Electron's main
-// process) and passes: the bearer token is still required by the interceptor, and it, kept in storage tied to the
+// names) all stay refused. A request with neither header is no browser's (the CLI, the
+// apps) and passes: the bearer token is still required by the interceptor, and it, kept in storage tied to the
 // page's origin, is what keeps another origin out.
 type BrowserPolicy struct {
 	// AllowHost says whether a Host header (`127.0.0.1:47600`) names an address of this daemon's web client. Nil

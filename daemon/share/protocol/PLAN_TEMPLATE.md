@@ -1,6 +1,8 @@
 # Plan: <short title>
 
 Repo: <path> · Branch: mesh/<run>/<slug> · Agent: <your name> (<model>/<effort>)
+Front-end: <yes or no: yes when most of the change is what a user sees (screens, layout, styling, design)>
+Needs: <skills or MCP servers the build needs, by name, or none>
 
 A group's plan covers all its tasks: Goal, Findings, Files and Steps get a subsection per task, and a "Maybe" task says do or decline, with the evidence. Write it briefly: lead with what matters, keep every fact, reason and caveat the reviewer needs, and don't restate the task or narrate your research.
 

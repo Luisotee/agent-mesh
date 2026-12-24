@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui
 
+import androidx.compose.foundation.background
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
@@ -141,7 +142,7 @@ fun TerminalTab(runtime: HostRuntime, agentId: String, modifier: Modifier = Modi
             Text(
                 when {
                     typingOn && state == TermState.Live && !typing -> "The host didn't let this device type"
-                    typingOn && typing -> "Live · typing"
+                    typingOn && typing -> "Live, typing"
                     else -> termSentence(state)
                 },
                 Modifier.weight(1f).testTag("terminal-state"), style = MaterialTheme.typography.bodySmall,
@@ -151,7 +152,7 @@ fun TerminalTab(runtime: HostRuntime, agentId: String, modifier: Modifier = Modi
                 TextButton(onClick = { copy(context, screen.selectedText(sel)); selection = null }, modifier = Modifier.testTag("copy")) { Text("Copy") }
             }
         }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        Box(Modifier.weight(1f).fillMaxWidth().background(LocalMeshTheme.current.terminal.background).padding(horizontal = 6.dp)) {
             TerminalCanvas(
                 screen, LocalMeshTheme.current.terminal, selection = selection, onSelection = { selection = it }, onTap = { if (typingOn) showKeyboard++ },
                 phoneSized = phoneSized, onViewport = { c, r -> viewport = c to r },

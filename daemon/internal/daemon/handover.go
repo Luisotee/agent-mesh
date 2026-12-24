@@ -101,13 +101,14 @@ func (d *Daemon) handOver(ctx context.Context, actor *v1.Actor, planner *v1.Agen
 	if extra := strings.TrimSpace(m.Body); extra != "" {
 		task += "\n\n" + extra
 	}
-	exec, err := d.spawnSuccessor(ctx, planner, &v1.SpawnAgentRequest{Meta: m.Meta, Slug: slug, Kind: m.Kind, Tier: m.Tier,
+	work := d.workOf(ctx, r, planner, m.Ui)
+	exec, err := d.spawnSuccessor(withWork(ctx, work), planner, &v1.SpawnAgentRequest{Meta: m.Meta, Slug: slug, Kind: m.Kind, Tier: m.Tier,
 		Model: m.Model, Effort: m.Effort, Base: planner.BaseCommit, Task: task, Why: m.Why, Reviews: m.Reviews, Risk: risk,
-		Security: m.Security || planner.Security, Ui: m.Ui}, false)
+		Security: m.Security || planner.Security}, false)
 	if err != nil {
 		return nil, err
 	}
-	out := &v1.ApproveAgentResponse{Executor: exec}
+	out := &v1.ApproveAgentResponse{Executor: exec, Note: work.note(exec.Name)}
 	// Link the two and tell the planner, in one write. A device's spawn has no parent: the executor reports to the
 	// planner's parent, as the plan says.
 	err = d.store.Write(ctx, actor, "", func(tx *store.Tx) error {
@@ -210,9 +211,10 @@ func (d *Daemon) execPick(ctx context.Context, a *v1.Agent, m *v1.ApproveAgentRe
 	if len(files) > 0 || head != a.BaseCommit {
 		return stay("its worktree holds work of its own (a re-plan), which an executor would not get")
 	}
+	ui := d.workOf(ctx, r, a, m.Ui).isUI()
 	job := routing.Job{Kind: routing.Build, Level: levelOfTier(tier), NamedOnly: tier == "top"}
-	effJob := effortJobOf("worker", false, tier, m.Ui, "")
-	if m.Ui {
+	effJob := effortJobOf("worker", false, tier, ui, "")
+	if ui {
 		job.Kind = routing.BuildUI
 	}
 	ln := d.leanFor(r, a.RunId, a.Repo)
@@ -405,6 +407,10 @@ func (d *Daemon) spawnSuccessor(ctx context.Context, pred *v1.Agent, req *v1.Spa
 	if d.carryToSuccessor(ctx, d.store.Read(ctx), pred, req) && inheritTabs {
 		req.Task += d.inheritedTabsNote(d.store.Read(ctx), pred)
 	}
+	if workFrom(ctx) == nil {
+		ctx = withWork(ctx, builtWork(d.store.Read(ctx), pred))
+	}
+	req.Ui = workFrom(ctx).ui
 	ctx, services := d.stillConnected(ctx, d.store.Read(ctx), pred)
 	req.Mcp = append(req.Mcp, services...) // the user's services it was given
 	res, err := d.SpawnAgent(context.WithValue(ctx, successorCtxKey{}, true), connect.NewRequest(req))

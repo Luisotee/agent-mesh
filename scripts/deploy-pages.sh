@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Publishes the hosted web client to Cloudflare Pages (Direct Upload: no Git integration, no remote build): builds the
-# page from this checkout with desktop/scripts/build-hosted.sh (which needs Go and pnpm) and uploads desktop/dist-hosted
-# with `wrangler pages deploy`. desktop/public-web/_headers carries the page's response headers. Run it per release from
+# page from this checkout with web/scripts/build-hosted.sh (which needs Go and pnpm) and uploads web/dist-hosted
+# with `wrangler pages deploy`. web/public-web/_headers carries the page's response headers. Run it per release from
 # the commit on main that was released (docs/releases.md, "Publish the page"); a deploy is atomic, and the previous one
 # stays in the Pages project's history for a rollback.
 #
@@ -70,7 +70,7 @@ export WRANGLER_SEND_METRICS=false
 # (read from the real HOME) cannot block a deploy whose HOME is a scratch dir (`mesh secret run`).
 [[ -z "$(git -C "$repo" status --porcelain --untracked-files=no)" ]] || { echo "deploy-pages.sh: the working tree is dirty: deploy a clean, released commit" >&2; exit 1; }
 # The build runs code from node_modules: it never gets the token.
-page="$(env -u CLOUDFLARE_API_TOKEN -u CLOUDFLARE_ACCOUNT_ID "$repo/desktop/scripts/build-hosted.sh")"
+page="$(env -u CLOUDFLARE_API_TOKEN -u CLOUDFLARE_ACCOUNT_ID "$repo/web/scripts/build-hosted.sh")"
 [[ -f "$page/_headers" ]] || { echo "deploy-pages.sh: $page/_headers is missing: the page would go out without its CSP" >&2; exit 1; }
 commit="$(git -C "$repo" rev-parse HEAD)"
 # wrangler writes a cache and logs into its working directory: a scratch one, never the checkout.

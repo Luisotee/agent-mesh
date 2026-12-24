@@ -49,7 +49,7 @@ fun prNotes(p: PullRequest): String = listOfNotNull(
     if (p.draft && p.state == "open") "draft" else null,
     if (p.stale) "not read lately" else null,
     if (p.held) "merge held" else null,
-).joinToString(" · ")
+).joinToString(", ")
 
 /**
  * The pull requests of a change worker, with what the user can do about each: look at it on GitHub, and hold its merge (or
@@ -98,7 +98,7 @@ private fun PrRow(runtime: HostRuntime, pr: PullRequest, canAct: Boolean, connec
             }
         }
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).testTag("pr-row")) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp).testTag("pr-row")) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

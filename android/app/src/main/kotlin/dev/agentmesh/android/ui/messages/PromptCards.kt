@@ -1,7 +1,6 @@
 package dev.agentmesh.android.ui.messages
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,34 +8,35 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.connectrpc.Code
 import dev.agentmesh.android.HostRuntime
+import dev.agentmesh.android.chat.Deed
 import dev.agentmesh.android.chat.ToolCall
 import dev.agentmesh.android.chat.say
 import dev.agentmesh.android.derive.FormValues
@@ -47,12 +47,15 @@ import dev.agentmesh.android.derive.defaultValues
 import dev.agentmesh.android.derive.hasPreviews
 import dev.agentmesh.android.derive.isComplete
 import dev.agentmesh.android.derive.isFilled
+import dev.agentmesh.android.derive.isLead
 import dev.agentmesh.android.derive.pickOption
+import dev.agentmesh.android.derive.shortName
 import dev.agentmesh.android.derive.previewOf
 import dev.agentmesh.android.derive.valuesOf
 import dev.agentmesh.android.derive.writeOther
 import dev.agentmesh.android.ui.MonoSmall
-import dev.agentmesh.android.ui.stateColors
+import dev.agentmesh.android.ui.LocalTone
+import dev.agentmesh.android.ui.rail
 import dev.agentmesh.gen.agentmesh.v1.ElicitationField
 import dev.agentmesh.gen.agentmesh.v1.ElicitationValue
 import dev.agentmesh.gen.agentmesh.v1.PendingPermission
@@ -102,23 +105,12 @@ private fun rememberDecide(runtime: HostRuntime, p: PendingPermission): Decide {
     return Decide(busy, error, gone, send)
 }
 
-/** The shell of a card: who is asking, what, and that it waits for the user. */
+/** The shell of a card: who is asking, and what. */
 @Composable
-private fun Card(p: PendingPermission, title: String, children: @Composable () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth().border(1.dp, stateColors.needs, RoundedCornerShape(12.dp)).testTag("prompt-card"),
-    ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                // The title and "waiting for you" keep one line each; the agent's name takes the rest and is cut with an ellipsis.
-                Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
-                Text(p.agentName, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("waiting for you", style = MaterialTheme.typography.labelSmall, color = stateColors.needs, maxLines = 1, softWrap = false)
-            }
-            children()
-        }
-    }
+private fun Card(runtime: HostRuntime, p: PendingPermission, what: String, children: @Composable () -> Unit) {
+    val agent = remember(p.agentId) { runtime.state.value.agents[p.agentId] }
+    val name = agent?.let { if (isLead(it)) "Lead" else shortName(it) } ?: p.agentName
+    AskShell(agent, "$name $what", "prompt-card", children)
 }
 
 /**
@@ -141,23 +133,38 @@ fun PromptCards(runtime: HostRuntime, prompts: List<PendingPermission>, canAct: 
     }
 }
 
-private const val READ_ONLY = "This device is read-only: answer it from another device, or at the agent's terminal."
-
 @Composable
 private fun QuestionCard(runtime: HostRuntime, p: PendingPermission, canAct: Boolean) {
     var picks by remember(p.id) { mutableStateOf<Picks>(emptyMap()) }
     val d = rememberDecide(runtime, p)
     val complete = isComplete(p.questionsList, picks)
     val off = !canAct || d.busy || d.gone
-    Card(p, if (p.questionsList.size == 1) "Question" else "${p.questionsList.size} questions") {
+    // One question with a few plain options is answered by tapping one of them.
+    val quick = p.questionsList.singleOrNull()?.takeIf { !it.multiSelect && it.optionsList.size in 1..4 && !hasPreviews(it) }
+    var own by rememberSaveable(p.id) { mutableStateOf(false) }
+    fun send(picks: Picks) = d.send("allow", "", answersOf(p.questionsList, picks), "")
+    Card(runtime, p, if (p.questionsList.size == 1) "asks" else "asks ${p.questionsList.size} questions") {
         Column(Modifier.testTag("question-card"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            p.questionsList.forEachIndexed { i, q -> Question(q, i, picks, { picks = it }, off) }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { d.send("allow", "", answersOf(p.questionsList, picks), "") }, enabled = complete && !off, modifier = Modifier.testTag("prompt-answer")) { Text("Send answers") }
+            if (quick != null) {
+                AskText(quick.question)
+                val short = quick.optionsList.size == 2 && quick.optionsList.all { it.label.length <= 14 && it.description.isEmpty() } && LocalDensity.current.fontScale <= 1.3f
+                @Composable
+                fun option(i: Int, modifier: Modifier) = quick.optionsList[i].let { o -> AskButton(o.label, i == 0, { send(pickOption(emptyMap(), quick, o.label)) }, modifier.testTag("option-0-${o.label}"), !off, o.description) }
+                if (short) AskButtons { option(0, Modifier.weight(1f)); option(1, Modifier.weight(1f)) }
+                else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { quick.optionsList.indices.forEach { option(it, Modifier.fillMaxWidth()) } }
+                if (own) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(picks[quick.question]?.other.orEmpty(), { picks = writeOther(picks, quick, it) }, Modifier.weight(1f).testTag("other-0"), enabled = !off, placeholder = { Text("Your answer") }, shape = RoundedCornerShape(24.dp))
+                    AskButton("Send", true, { send(picks) }, Modifier.testTag("prompt-answer"), complete && !off)
+                }
+            } else {
+                p.questionsList.forEachIndexed { i, q -> Question(q, i, picks, { picks = it }, off) }
+                AskButtons { AskButton("Send answers", true, { send(picks) }, Modifier.weight(1f).testTag("prompt-answer"), complete && !off) }
+            }
+            Row {
+                if (quick != null && !own) TextButton(onClick = { own = true }, enabled = !off, modifier = Modifier.testTag("answer-own")) { Text("Write an answer") }
                 TextButton(onClick = { d.send("deny", "The user dismissed the question without answering. Carry on without it, or ask in your reply instead.", emptyList(), "") }, enabled = !off, modifier = Modifier.testTag("prompt-dismiss")) { Text("Dismiss") }
             }
-            if (!canAct) Text(READ_ONLY, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (d.error.isNotEmpty()) Text(d.error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            AskNotes(canAct, d.error)
         }
     }
 }
@@ -174,12 +181,12 @@ private fun Question(q: PromptQuestion, index: Int, picks: Picks, onPicks: (Pick
             if (q.header.isNotEmpty()) Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Text(q.header, Modifier.padding(horizontal = 6.dp, vertical = 1.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text(q.question, style = MaterialTheme.typography.bodyMedium)
+            AskText(q.question)
         }
         q.optionsList.forEach { o ->
             Row(
-                Modifier.fillMaxWidth().clickable(enabled = !disabled) { onPicks(pickOption(picks, q, o.label)) }.padding(vertical = 2.dp).testTag("option-$index-${o.label}"),
-                verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = !disabled) { onPicks(pickOption(picks, q, o.label)) }.padding(vertical = 6.dp).testTag("option-$index-${o.label}"),
+                verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (q.multiSelect) Checkbox(chosen.contains(o.label), null, enabled = !disabled)
                 else RadioButton(chosen.contains(o.label), null, enabled = !disabled)
@@ -191,10 +198,10 @@ private fun Question(q: PromptQuestion, index: Int, picks: Picks, onPicks: (Pick
         }
         OutlinedTextField(
             pick?.other.orEmpty(), { onPicks(writeOther(picks, q, it)) }, Modifier.fillMaxWidth().testTag("other-$index"),
-            enabled = !disabled, singleLine = true, label = { Text("Other: write your own") },
+            enabled = !disabled, singleLine = true, placeholder = { Text("Another answer") }, shape = RoundedCornerShape(24.dp),
         )
         if (hasPreviews(q)) {
-            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(8.dp)).padding(8.dp).testTag("preview-$index")) {
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(14.dp)).padding(12.dp).testTag("preview-$index")) {
                 if (preview.isNotEmpty()) MarkdownText(preview) else Text("No preview for this option.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -211,27 +218,26 @@ private fun ElicitationCard(runtime: HostRuntime, p: PendingPermission, canAct: 
     val off = !canAct || d.busy || d.gone
     val link = e.mode == "url"
     val uri = LocalUriHandler.current
-    Card(p, if (link) "Link" else "Input") {
+    Card(runtime, p, if (link) "wants you to open a link" else "needs something from you") {
         Column(Modifier.testTag("elicitation-card"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("${e.server} asks" + if (link) " you to open a link" else " for input", style = MaterialTheme.typography.bodyMedium)
+            AskText(e.server)
             if (e.message.isNotEmpty()) Text(e.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (link) {
                 Text(e.url, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(6.dp)).padding(8.dp), style = MonoSmall)
                 @OptIn(ExperimentalLayoutApi::class)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(onClick = { if (e.url.startsWith("https://") || e.url.startsWith("http://")) uri.openUri(e.url) }, enabled = !off, modifier = Modifier.testTag("elicitation-open")) { Text("Open link") }
-                    Button(onClick = { d.send("allow", "", emptyList(), "") }, enabled = !off, modifier = Modifier.testTag("elicitation-done")) { Text("Done") }
+                    AskButton("Open the link", true, { if (e.url.startsWith("https://") || e.url.startsWith("http://")) uri.openUri(e.url) }, Modifier.testTag("elicitation-open"), !off)
+                    AskButton("Done", false, { d.send("allow", "", emptyList(), "") }, Modifier.testTag("elicitation-done"), !off)
                     TextButton(onClick = { d.send("deny", "", emptyList(), "") }, enabled = !off, modifier = Modifier.testTag("elicitation-decline")) { Text("Decline") }
                 }
             } else {
                 fields.forEach { f -> FormField(f, values[f.name].orEmpty(), { v -> values = values + (f.name to v) }, off) }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { d.send("allow", "", emptyList(), "", valuesOf(fields, values)) }, enabled = isFilled(fields, values) && !off, modifier = Modifier.testTag("elicitation-accept")) { Text("Accept") }
+                    AskButton("Accept", true, { d.send("allow", "", emptyList(), "", valuesOf(fields, values)) }, Modifier.testTag("elicitation-accept"), isFilled(fields, values) && !off)
                     TextButton(onClick = { d.send("deny", "", emptyList(), "") }, enabled = !off, modifier = Modifier.testTag("elicitation-decline")) { Text("Decline") }
                 }
             }
-            if (!canAct) Text(READ_ONLY, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (d.error.isNotEmpty()) Text(d.error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            AskNotes(canAct, d.error)
         }
     }
 }
@@ -292,32 +298,29 @@ private fun PlanCard(runtime: HostRuntime, p: PendingPermission, canAct: Boolean
     var why by remember(p.id) { mutableStateOf("") }
     val d = rememberDecide(runtime, p)
     val off = !canAct || d.busy || d.gone
-    Card(p, "Plan") {
-        Column(Modifier.testTag("plan-card"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Card(runtime, p, "has a plan") {
+        Column(Modifier.testTag("plan-card"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // No scroll of its own inside the chat's list (a drag that began on it would be taken from the list): the
             // card grows and the conversation scrolls.
-            Column(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp)).padding(10.dp).testTag("plan-text")) {
-                MarkdownText(p.plan)
-            }
+            Column(Modifier.fillMaxWidth().testTag("plan-text")) { MarkdownText(p.plan) }
             if (changing) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(why, { why = it }, Modifier.weight(1f).testTag("plan-why"), singleLine = true, placeholder = { Text("What to change in the plan") })
-                    Button(onClick = { d.send("deny", why, emptyList(), "") }, enabled = !off && why.isNotBlank(), modifier = Modifier.testTag("plan-send-back")) { Text("Send back") }
-                    TextButton(onClick = { changing = false }) { Text("Cancel") }
+                OutlinedTextField(why, { why = it }, Modifier.fillMaxWidth().testTag("plan-why"), placeholder = { Text("What should change?") }, shape = RoundedCornerShape(24.dp))
+                AskButtons {
+                    AskButton("Send back", true, { d.send("deny", why, emptyList(), "") }, Modifier.weight(1f).testTag("plan-send-back"), !off && why.isNotBlank())
+                    AskButton("Cancel", false, { changing = false }, Modifier.weight(1f))
                 }
             } else {
+                AskButtons {
+                    AskButton("Approve", true, { d.send("allow", "", emptyList(), mode) }, Modifier.weight(1f).testTag("plan-approve"), !off)
+                    AskButton("Change it", false, { changing = true }, Modifier.weight(1f).testTag("plan-changes"), !off)
+                }
                 @OptIn(ExperimentalLayoutApi::class)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = { d.send("allow", "", emptyList(), mode) }, enabled = !off, modifier = Modifier.testTag("plan-approve")) { Text("Approve") }
-                    FilterChip(mode == "", { mode = "" }, label = { Text("keep the mode") }, enabled = !off)
-                    FilterChip(mode == "default", { mode = "default" }, label = { Text("then ask before each edit") }, enabled = !off)
-                    FilterChip(mode == "acceptEdits", { mode = "acceptEdits" }, label = { Text("then accept edits") }, enabled = !off, modifier = Modifier.testTag("plan-mode-accept"))
-                    FilterChip(mode == "auto", { mode = "auto" }, label = { Text("then use auto mode") }, enabled = !off)
-                    OutlinedButton(onClick = { changing = true }, enabled = !off, modifier = Modifier.testTag("plan-changes")) { Text("Ask for changes…") }
+                    for ((id, label) in listOf("" to "Same mode", "default" to "Ask before edits", "acceptEdits" to "Accept edits", "auto" to "Auto"))
+                        FilterChip(mode == id, { mode = id }, label = { Text(label) }, enabled = !off, modifier = Modifier.testTag("plan-mode-${id.ifEmpty { "same" }}"))
                 }
             }
-            if (!canAct) Text(READ_ONLY, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (d.error.isNotEmpty()) Text(d.error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            AskNotes(canAct, d.error)
         }
     }
 }
@@ -328,24 +331,21 @@ private fun ToolCard(runtime: HostRuntime, p: PendingPermission, canAct: Boolean
     var why by remember(p.id) { mutableStateOf("") }
     val d = rememberDecide(runtime, p)
     val off = !canAct || d.busy || d.gone
-    Card(p, "Permission") {
-        Column(Modifier.testTag("tool-card"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("wants to use ${p.tool}", style = MaterialTheme.typography.bodyMedium)
-            if (p.summary.isNotEmpty()) Text(p.summary, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(6.dp)).padding(8.dp), style = MonoSmall)
+    val deed = Deed.of(p.tool)
+    Card(runtime, p, if (deed == Deed.Other) "wants to use ${p.tool}" else deed.wants) {
+        Column(Modifier.testTag("tool-card"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (p.summary.isNotEmpty()) Text(p.summary, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(14.dp)).padding(12.dp), style = MonoSmall)
             if (denying) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(why, { why = it }, Modifier.weight(1f).testTag("tool-why"), singleLine = true, placeholder = { Text("Why, and what to do instead") })
-                    Button(onClick = { d.send("deny", why, emptyList(), "") }, enabled = !off && why.isNotBlank(), modifier = Modifier.testTag("tool-deny-send")) { Text("Deny") }
-                    TextButton(onClick = { denying = false }) { Text("Cancel") }
+                OutlinedTextField(why, { why = it }, Modifier.fillMaxWidth().testTag("tool-why"), placeholder = { Text("Why, and what to do instead") }, shape = RoundedCornerShape(24.dp))
+                AskButtons {
+                    AskButton("Deny", true, { d.send("deny", why, emptyList(), "") }, Modifier.weight(1f).testTag("tool-deny-send"), !off && why.isNotBlank())
+                    AskButton("Cancel", false, { denying = false }, Modifier.weight(1f))
                 }
-            } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = { d.send("allow", "", emptyList(), "") }, enabled = !off, modifier = Modifier.testTag("tool-allow")) { Text("Allow") }
-                    OutlinedButton(onClick = { denying = true }, enabled = !off, modifier = Modifier.testTag("tool-deny")) { Text("Deny…") }
-                }
+            } else AskButtons {
+                AskButton("Allow", true, { d.send("allow", "", emptyList(), "") }, Modifier.weight(1f).testTag("tool-allow"), !off)
+                AskButton("Deny…", false, { denying = true }, Modifier.weight(1f).testTag("tool-deny"), !off)
             }
-            if (!canAct) Text(READ_ONLY, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (d.error.isNotEmpty()) Text(d.error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            AskNotes(canAct, d.error)
         }
     }
 }
@@ -355,19 +355,12 @@ private fun ToolCard(runtime: HostRuntime, p: PendingPermission, canAct: Boolean
 fun AskedRow(call: ToolCall, waiting: Boolean) {
     val result = call.result
     val answers = remember(result, call.questions) { result?.let { answersFromResult(it.text, call.questions) }.orEmpty() }
-    Column(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp)).padding(10.dp).testTag("asked-row"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            (if (call.questions.size == 1) "Asked a question" else "Asked ${call.questions.size} questions") + when {
-                call.result == null && waiting -> " · waiting for you"
-                call.result == null -> " · no answer yet"
-                else -> ""
-            },
-            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).testTag("asked-row"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         call.questions.forEach { q ->
-            Text(q.question, style = MaterialTheme.typography.bodySmall)
-            answers[q.question]?.let { Text("→ $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text(q.question, style = MaterialTheme.typography.bodyLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+            answers[q.question]?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = LocalTone.current.color) }
         }
-        if (result != null && answers.isEmpty()) Text(result.text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (result != null && answers.isEmpty()) Text(result.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (result == null) Text(if (waiting) "Waiting for you" else "No answer yet", style = MaterialTheme.typography.bodySmall, color = if (waiting) rail.needText else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

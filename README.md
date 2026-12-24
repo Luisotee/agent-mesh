@@ -34,7 +34,7 @@
 
 **Keep working from your phone.** Answer what needs you, read an agent and send it a message from the Android app.
 
-<img src="docs/media/feature-android.jpg" alt="The Android app: the runs that need you, and a plan with Approve" width="100%">
+<img src="docs/media/feature-android.jpg" alt="The Android app: every lead with the ones that need you first, and a question to answer in a lead's chat" width="100%">
 
 <sub>Pictures of a made-up run on a throwaway daemon with a fake agent, never real data.</sub>
 
@@ -62,7 +62,7 @@ Each line links to its doc.
 - **Spend and usage trackers.** `mesh usage` and `mesh cost`: quota windows with pace, a reserve per vendor, tokens and API-equivalent cost, per account: [what it costs](docs/configuration.md#what-it-costs).
 
 **Watch and steer**
-- **Desktop, browser, Android and CLI** on the same daemon: pipeline per worker, live dock, Watch all, chat or raw terminal, notifications: [the apps](docs/guide.md#the-apps).
+- **Desktop, browser, Android and CLI** on the same daemon: pipeline per worker, chat or raw terminal, notifications: [the apps](docs/guide.md#the-apps).
 - **A browser, nothing to install.** [agent-mesh.luisotee.com](https://agent-mesh.luisotee.com), signed in with a code from the app or `mesh pair-browser`, through the encrypted hosted relay: [web client](docs/guide.md#in-a-browser).
 - **Meeting and voice recording.** Record a meeting or call, transcribed as it goes; an agent summarises it with decisions and tasks; dictate to any agent: [recordings](docs/guide.md#voice-and-recordings).
 - **Preferences said once** reach every agent on every CLI, free models included: [guidance](docs/guide.md#say-it-once-your-preferences-reach-every-agent).

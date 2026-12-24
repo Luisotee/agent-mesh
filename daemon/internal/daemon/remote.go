@@ -382,7 +382,7 @@ func forwardWhyText(ctx context.Context, why, fallback string) string {
 func mirrorOf(runID string, h *v1.Host, actor *v1.Actor, a *v1.Agent, now time.Time) *v1.Agent {
 	m := &v1.Agent{Id: ids.New("a", 10), RunId: runID, Name: a.Name, Role: a.Role, Kind: a.Kind,
 		Repo: a.Repo, Branch: a.Branch, Model: a.Model, Effort: a.Effort, Tier: a.Tier, ExecTier: a.ExecTier,
-		Phase: a.Phase, State: a.State, DenyEdits: a.DenyEdits, Pinned: a.Pinned, PinWhy: a.PinWhy, PinBy: a.PinBy, Plain: a.Plain, Job: a.Job,
+		Phase: a.Phase, State: a.State, DenyEdits: a.DenyEdits, Pinned: a.Pinned, PinWhy: a.PinWhy, PinBy: a.PinBy, Plain: a.Plain, Job: a.Job, Ui: a.Ui, UiBy: a.UiBy,
 		Mcp: a.Mcp, McpAll: a.McpAll, McpConnectors: slices.Clone(a.McpConnectors), Connectors: slices.Clone(a.Connectors),
 		About: a.About, AboutSource: a.AboutSource, Title: a.Title, HostId: h.Id, HostName: h.Name,
 		RemoteId: a.Id, Security: a.Security, Items: a.Items, ReviewBy: a.ReviewBy, ReviewRisk: a.ReviewRisk,
@@ -1064,12 +1064,12 @@ func (d *Daemon) switchRemote(ctx context.Context, a *v1.Agent, m *v1.SwitchAgen
 	defer c.HTTP.CloseIdleConnections()
 	res, err := c.Mesh.SwitchAgent(ctx, connect.NewRequest(&v1.SwitchAgentRequest{
 		Agent: a.RemoteId, Tier: m.Tier, Model: m.Model, Effort: m.Effort, Profile: m.Profile, Next: m.Next,
-		Kind: m.Kind, Launch: m.Launch, Why: forwardWhyText(ctx, m.Why, "forwarded switch from its lead host"), Now: m.Now, Meta: m.Meta,
+		Kind: m.Kind, Launch: m.Launch, Why: forwardWhyText(ctx, m.Why, "forwarded switch from its lead host"), Now: m.Now, Ui: m.Ui, Meta: m.Meta,
 	}))
 	if err != nil {
 		return nil, err
 	}
-	out := &v1.SwitchAgentResponse{Agent: a, CacheLost: res.Msg.CacheLost, Reopen: res.Msg.Reopen}
+	out := &v1.SwitchAgentResponse{Agent: a, CacheLost: res.Msg.CacheLost, Reopen: res.Msg.Reopen, Note: res.Msg.Note}
 	if res.Msg.Agent != nil {
 		out.Agent = mirrorView(a, res.Msg.Agent)
 	}
@@ -1085,6 +1085,7 @@ func mirrorView(mirror, ra *v1.Agent) *v1.Agent {
 	m := proto.Clone(mirror).(*v1.Agent)
 	m.Model, m.Effort, m.Tier, m.ExecTier = ra.Model, ra.Effort, ra.Tier, ra.ExecTier
 	m.PinWhy, m.PinBy = ra.PinWhy, ra.PinBy
+	m.Job, m.Ui, m.UiBy = ra.Job, ra.Ui, ra.UiBy
 	m.Phase, m.State, m.StateDetail, m.NeedsInput = ra.Phase, ra.State, ra.StateDetail, ra.NeedsInput
 	m.ReviewBy, m.ReviewRisk = ra.ReviewBy, ra.ReviewRisk
 	m.LastActivity = ra.LastActivity

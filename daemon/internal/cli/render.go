@@ -1165,6 +1165,9 @@ func renderSwitch(m proto.Message, w io.Writer) {
 		}
 		fmt.Fprintf(w, "%s switched to another CLI (%s): successor %s (%s/%s) took its work over; %s%s\n",
 			name, r.Executor.Kind, r.Executor.Name, r.Executor.Kind, dash(r.Executor.Model), cache, asked)
+		if r.Note != "" {
+			fmt.Fprintln(w, r.Note)
+		}
 		return
 	}
 	model, effort := r.Agent.GetModel(), r.Agent.GetEffort()
@@ -1175,7 +1178,14 @@ func renderSwitch(m proto.Message, w io.Writer) {
 	if effort != "" {
 		where += " at " + effort + " effort"
 	}
+	if r.Reopen == nil && r.Note != "" {
+		fmt.Fprintf(w, "%s stays on %s: %s\n", name, where, r.Note)
+		return
+	}
 	fmt.Fprintf(w, "%s switched to %s: %s%s\n", name, where, cache, asked)
+	if r.Note != "" {
+		fmt.Fprintln(w, r.Note)
+	}
 }
 
 // renderHandOver prints who leads the run now, or what the change waits for.

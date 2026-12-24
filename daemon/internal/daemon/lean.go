@@ -259,7 +259,7 @@ func (d *Daemon) leanPolicy(ctx context.Context, a *v1.Agent, env map[string]str
 				}
 				deny = append(deny, more...)
 			}
-			lean.HiddenSkills = dedupe(hidden)
+			lean.HiddenSkills = filterAdded(dedupe(hidden), a.AddedTools, true)
 			lean.DenyTools = dedupe(deny)
 		}
 		return lean, nil

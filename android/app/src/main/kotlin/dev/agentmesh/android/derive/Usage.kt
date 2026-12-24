@@ -272,40 +272,6 @@ enum class QuotaTone { Ok, Warn, Over }
 val QuotaLine.tone: QuotaTone
     get() = if (used >= 100 || atReserve || reviewsOnly || (reserve < 100 && used >= reserve - 5)) QuotaTone.Over else if (pace.isNotEmpty()) QuotaTone.Warn else QuotaTone.Ok
 
-/** One thin bar of a provider's footer row: its column's label ("5h", "wk", "mo", else the window's own) and its line (the desktop's `FooterBar`). */
-class FooterBar(val label: String, val line: QuotaLine)
-
-/** The footer's columns, one per window length. */
-val quotaColumns = listOf("5h", "wk", "mo")
-
-private val shortWindow = Regex("five|\\b5\\s?h|hour", RegexOption.IGNORE_CASE)
-private val weekWindow = Regex("week|\\b7\\s?d|\\bwk\\b", RegexOption.IGNORE_CASE)
-private val monthWindow = Regex("month", RegexOption.IGNORE_CASE)
-private val modelWindow = Regex("\\b(opus|sonnet)\\b", RegexOption.IGNORE_CASE)
-
-/**
- * The bars of a provider's footer row (the desktop's `quotaBars`): one per column of [quotaColumns] (null where it has no
- * such window), the worst of the windows of that length (minor ones are left to the description), then any window of
- * another length that is near its stop, or the fullest one when it has no column at all.
- */
-fun quotaBars(lines: List<QuotaLine>): List<FooterBar?> {
-    val shown = lines.filter { !it.minor }.ifEmpty { lines }
-    fun column(l: QuotaLine): Int {
-        // A label that says both ("5h and weekly") counts as the short one; a model's window is never the five-hour one.
-        val text = "${l.label} ${l.title}"
-        return when {
-            shortWindow.containsMatchIn(text) && !modelWindow.containsMatchIn(l.label) -> 0
-            weekWindow.containsMatchIn(text) -> 1
-            monthWindow.containsMatchIn(text) -> 2
-            else -> -1
-        }
-    }
-    val cells = quotaColumns.mapIndexed { i, label -> quotaWorst(shown.filter { column(it) == i })?.let { FooterBar(label, it) } }
-    val others = shown.filter { column(it) < 0 }
-    val extra = if (cells.any { it != null }) others.filter { it.tone == QuotaTone.Over } else listOfNotNull(quotaWorst(others))
-    return cells + extra.map { FooterBar(it.label, it) }
-}
-
 /** "five_hour" and "seven-day window" read "5h" and "7d"; the model windows keep their model ("7d Opus"). */
 private fun windowLabel(key: String, label: String): String {
     val k = "$key $label".lowercase()
@@ -439,17 +405,13 @@ fun resetText(atMs: Long?, nowMs: Long, dayAndTime: (Long) -> String): String {
     }
 }
 
-/**
- * What a quota bar says to a screen reader: the window, how full, when it resets and where the host stops starting work
- * (the desktop's `lineTip`).
- */
+/** Under a limit's name: when it resets, and from where the host starts nothing new on it. */
 fun quotaTip(l: QuotaLine, nowMs: Long, dayAndTime: (Long) -> String): String {
     val reset = if (l.resetsAtMs != null) resetText(l.resetsAtMs, nowMs, dayAndTime) else resetWords(l.resetsIn, nowMs, dayAndTime)
     return listOfNotNull(
-        "${l.title}: ${Math.round(l.used)}% used",
         reset.ifEmpty { null },
         if (l.reviewsOnly) "only PR reviews start on it now" else null,
-        if (l.reserve < 100) "the host starts nothing new from ${l.reserve}%" else "no reserve set",
+        if (l.reserve < 100) "reserve from ${l.reserve}%" else "no reserve",
     ).joinToString(", ")
 }
 

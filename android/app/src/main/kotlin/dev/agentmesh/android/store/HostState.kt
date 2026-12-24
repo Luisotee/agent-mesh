@@ -105,6 +105,10 @@ data class HostState(
     val shells: List<dev.agentmesh.gen.agentmesh.v1.Shell>? = null,
     /** The last read of the shells failed (an older host, a bad answer): a screen that waits for the list says so instead of waiting. */
     val shellsFailed: Boolean = false,
+    /** The newest notice the user has read on any device (`Snapshot.activity_read`, `ReadMarked`); null from a host that keeps no marks. */
+    val activityRead: Long? = null,
+    /** The projects the host is making ready for a lead, or could not (`ListProjectStarts`): read after a snapshot and while one is at work. */
+    val starts: List<dev.agentmesh.gen.agentmesh.v1.ProjectStart> = emptyList(),
     /** How many `ShellChange` frames arrived: a listing asked before one is older than what we hold. */
     val shellTouch: Int = 0,
     /** How many snapshots arrived: what an event carries can have been missed across one, so a screen reads again. */
@@ -138,6 +142,7 @@ fun applyFrame(s: HostState, frame: Frame): HostState = when (frame.frameCase) {
             synced = true, runs = runs, agents = agents, messages = s.messages.filterValues { it.runId in runs },
             messagesLoaded = s.messagesLoaded.filterTo(HashSet()) { it in runs }, messagesFailed = s.messagesFailed.filterTo(HashSet()) { it in runs },
             earlyDeliveries = emptyMap(), cursor = snap.cursor, prompts = s.prompts.filterKeys { it in agents }, snapshots = s.snapshots + 1,
+            activityRead = if (snap.hasActivityRead()) snap.activityRead.seq else null,
             // What was typed or taken back before the snapshot may have been requeued since, so the ids are forgotten, and a
             // listing asked before it is stale (the screens list again after a snapshot).
             promptsDone = emptySet(), promptTouch = s.promptTouch.filterKeys { it in agents }.mapValues { it.value + 1 },
@@ -170,12 +175,20 @@ fun applyShell(s: HostState, c: dev.agentmesh.gen.agentmesh.v1.ShellChange): Hos
     return touched.copy(shells = next)
 }
 
+/** The user has read up to [seq]: of a run, or, with none, of the notices. It only moves forward. */
+fun HostState.markedRead(runId: String, seq: Long): HostState {
+    if (runId.isEmpty()) return copy(activityRead = activityRead?.coerceAtLeast(seq))
+    val run = runs[runId]?.takeIf { it.readSeq < seq } ?: return this
+    return copy(runs = runs + (runId to run.toBuilder().setReadSeq(seq).build()))
+}
+
 private fun applyEvent(s: HostState, e: Event): HostState {
     // Every event of a run may change its overview (an agent's state, a plan, a report, a pull request): a screen showing
     // it reads again, debounced, when this moves (never on a timer).
     val next = s.copy(
         cursor = Cursor.newBuilder().setGeneration(e.generation).setSeq(e.seq).build(),
-        runEpoch = if (e.runId.isNotEmpty()) s.runEpoch + (e.runId to ((s.runEpoch[e.runId] ?: 0) + 1)) else s.runEpoch,
+        // What is new and what was read change nothing a screen reads again.
+        runEpoch = if (e.runId.isNotEmpty() && !e.hasRunNews() && !e.hasReadMarked()) s.runEpoch + (e.runId to ((s.runEpoch[e.runId] ?: 0) + 1)) else s.runEpoch,
     )
     return when (e.payloadCase) {
         // A run that starts while we listen has no history before this event: everything said in it comes as events,

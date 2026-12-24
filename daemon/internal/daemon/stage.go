@@ -17,7 +17,7 @@ type stageFacts struct {
 }
 
 // stageOf is where an agent is in its work, and a short phrase beside it (see `AgentStage`). First match wins, as the
-// enum says; the apps derive the same stage from what they already hold (`desktop/src/stage.ts`, `android/.../derive/Stage.kt`).
+// enum says; the apps derive the same stage from what they already hold (`web/src/stage.ts`, `android/.../derive/Stage.kt`).
 func stageOf(a *v1.Agent, f stageFacts) (v1.AgentStage, string) {
 	switch {
 	case f.user != nil:

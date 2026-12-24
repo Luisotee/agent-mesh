@@ -70,16 +70,16 @@ internal fun LeadPicker(runtime: HostRuntime, runId: String, title: String, onDo
     }
     ModalBottomSheet(onDismissRequest = { if (!busy) onDone(false) }) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().testTag("lead-picker")) {
-            Text("Hand over $title", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleMedium)
+            Text("Hand over $title", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleMedium)
             Text(
                 "The lead you pick takes the run's agents and open work, and they keep running. You can give it back from the run's menu.",
-                Modifier.padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("lead-search"), singleLine = true, placeholder = { Text("Find a lead") })
+            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).testTag("lead-search"), singleLine = true, placeholder = { Text("Find a lead") })
             LazyColumn(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
                 items(shown, key = { it.id }) { a ->
                     Row(
-                        Modifier.fillMaxWidth().clickable(enabled = !busy) { pick(a) }.padding(horizontal = 16.dp, vertical = 10.dp).testTag("lead-pick-${a.id}"),
+                        Modifier.fillMaxWidth().clickable(enabled = !busy) { pick(a) }.padding(horizontal = 20.dp, vertical = 10.dp).testTag("lead-pick-${a.id}"),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         StateIcon(a.state, a.exitCode, a.stateDetail, statusSentence(a, state.agentWaits[a.id], 0))

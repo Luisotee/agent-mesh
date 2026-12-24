@@ -16,6 +16,7 @@ public  final class SwitchAgentResponse extends
     SwitchAgentResponseOrBuilder {
   private SwitchAgentResponse() {
     askedBy_ = "";
+    note_ = "";
   }
   private int bitField0_;
   public static final int AGENT_FIELD_NUMBER = 1;
@@ -349,6 +350,73 @@ public  final class SwitchAgentResponse extends
       com.google.protobuf.ByteString value) {
     checkByteStringIsUtf8(value);
     askedBy_ = value.toStringUtf8();
+
+  }
+
+  public static final int NOTE_FIELD_NUMBER = 7;
+  private java.lang.String note_;
+  /**
+   * <pre>
+   * With `ui`: what the agent's build is marked as now, the skills it was given, and another CLI that ranks first for it.
+   * </pre>
+   *
+   * <code>string note = 7 [json_name = "note"];</code>
+   * @return The note.
+   */
+  @java.lang.Override
+  public java.lang.String getNote() {
+    return note_;
+  }
+  /**
+   * <pre>
+   * With `ui`: what the agent's build is marked as now, the skills it was given, and another CLI that ranks first for it.
+   * </pre>
+   *
+   * <code>string note = 7 [json_name = "note"];</code>
+   * @return The bytes for note.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getNoteBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(note_);
+  }
+  /**
+   * <pre>
+   * With `ui`: what the agent's build is marked as now, the skills it was given, and another CLI that ranks first for it.
+   * </pre>
+   *
+   * <code>string note = 7 [json_name = "note"];</code>
+   * @param value The note to set.
+   */
+  private void setNote(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    note_ = value;
+  }
+  /**
+   * <pre>
+   * With `ui`: what the agent's build is marked as now, the skills it was given, and another CLI that ranks first for it.
+   * </pre>
+   *
+   * <code>string note = 7 [json_name = "note"];</code>
+   */
+  private void clearNote() {
+
+    note_ = getDefaultInstance().getNote();
+  }
+  /**
+   * <pre>
+   * With `ui`: what the agent's build is marked as now, the skills it was given, and another CLI that ranks first for it.
+   * </pre>
+   *
+   * <code>string note = 7 [json_name = "note"];</code>
+   * @param value The bytes for note to set.
+   */
+  private void setNoteBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    note_ = value.toStringUtf8();
 
   }
 
@@ -793,6 +861,75 @@ public  final class SwitchAgentResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * With `ui`: what the agent's build is marked as now, the skills it was given, and another CLI that ranks first for it.
+     * </pre>
+     *
+     * <code>string note = 7 [json_name = "note"];</code>
+     * @return The note.
+     */
+    @java.lang.Override
+    public java.lang.String getNote() {
+      return instance.getNote();
+    }
+    /**
+     * <pre>
+     * With `ui`: what the agent's build is marked as now, the skills it was given, and another CLI that ranks first for it.
+     * </pre>
+     *
+     * <code>string note = 7 [json_name = "note"];</code>
+     * @return The bytes for note.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getNoteBytes() {
+      return instance.getNoteBytes();
+    }
+    /**
+     * <pre>
+     * With `ui`: what the agent's build is marked as now, the skills it was given, and another CLI that ranks first for it.
+     * </pre>
+     *
+     * <code>string note = 7 [json_name = "note"];</code>
+     * @param value The note to set.
+     * @return This builder for chaining.
+     */
+    public Builder setNote(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setNote(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * With `ui`: what the agent's build is marked as now, the skills it was given, and another CLI that ranks first for it.
+     * </pre>
+     *
+     * <code>string note = 7 [json_name = "note"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearNote() {
+      copyOnWrite();
+      instance.clearNote();
+      return this;
+    }
+    /**
+     * <pre>
+     * With `ui`: what the agent's build is marked as now, the skills it was given, and another CLI that ranks first for it.
+     * </pre>
+     *
+     * <code>string note = 7 [json_name = "note"];</code>
+     * @param value The bytes for note to set.
+     * @return This builder for chaining.
+     */
+    public Builder setNoteBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setNoteBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SwitchAgentResponse)
   }
   @java.lang.Override
@@ -816,10 +953,12 @@ public  final class SwitchAgentResponse extends
             "cacheLost_",
             "executor_",
             "askedBy_",
+            "note_",
           };
           java.lang.String info =
-              "\u0000\u0006\u0000\u0001\u0001\u0006\u0006\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u1009\u0001\u0003\u1009\u0002\u0004\u0007\u0005\u1009\u0003\u0006\u0208";
+              "\u0000\u0007\u0000\u0001\u0001\u0007\u0007\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u1009\u0001\u0003\u1009\u0002\u0004\u0007\u0005\u1009\u0003\u0006\u0208\u0007\u0208" +
+              "";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

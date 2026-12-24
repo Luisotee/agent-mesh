@@ -847,10 +847,11 @@ func (d *Daemon) scheduledPeak(ctx context.Context, r store.Reader, t *v1.Schedu
 	if t.Tier == "" {
 		return peakChoice{} // a worker with no tier or model is refused whatever the hour
 	}
+	ui := spawnWork(ctx, role, &v1.SpawnAgentRequest{Task: t.Task, Plan: t.Plan}).isUI()
 	kind := t.GetCli()
 	if kind == "" {
 		var err error
-		if kind, err = d.defaultKindForJob(r, t.RunId, t.Repo, "", spawnJobOf(roleEnvName(role), t.Plan), t.Tier, t.ExecTier); err != nil {
+		if kind, err = d.defaultKindForJob(r, t.RunId, t.Repo, "", spawnCLIJob(role, t.Plan, ui), t.Tier, t.ExecTier); err != nil {
 			return peakChoice{}
 		}
 	}
@@ -863,7 +864,7 @@ func (d *Daemon) scheduledPeak(ctx context.Context, r store.Reader, t *v1.Schedu
 	}
 	ln := d.leanFor(r, t.RunId, freeRepo)
 	model, _, _, _, err := d.pickInJobNote(r, freeRepo, freeOff, kind, t.Tier, "", t.Effort, "", "the scheduled agent", false,
-		effortJobOf(roleEnvName(role), t.Plan, t.Tier, false, ""), "", ln)
+		effortJobOf(roleEnvName(role), t.Plan, t.Tier, ui, ""), "", ln)
 	if err != nil {
 		return peakChoice{}
 	}
