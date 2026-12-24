@@ -66,6 +66,16 @@ func (d *Daemon) llmFreed() <-chan struct{} {
 	return l.freed
 }
 
+// oneShotPickKey marks the ranking of a one-shot call: another call in an engine's slot counts against it, as it does
+// not against an agent's pick (localUnavailableBut).
+type oneShotPickKey struct{}
+
+func withOneShotPick(ctx context.Context) context.Context {
+	return context.WithValue(ctx, oneShotPickKey{}, true)
+}
+
+func oneShotPick(ctx context.Context) bool { return ctx.Value(oneShotPickKey{}) != nil }
+
 // localCalls is how many one-shot calls run on an engine now.
 func (d *Daemon) localCalls(engine string) int {
 	d.rt.llm.mu.Lock()
@@ -427,7 +437,7 @@ func (d *Daemon) llmCandidates(ctx context.Context, r store.Reader, c *llmCall) 
 		narrow = ""
 	}
 	effJob := catalogEffortJob(kind, level) // the job a spawn of this work runs as (build_ui, review_risky, …)
-	ranked, notes := d.rankedCandidates(ctx, r, job, narrow, c.repo, c.ln)
+	ranked, notes := d.rankedCandidates(withOneShotPick(ctx), r, job, narrow, c.repo, c.ln)
 	why = append(why, notes...)
 	var out []llmCandidate
 	seenLocal := map[string]bool{}

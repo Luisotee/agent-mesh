@@ -56,6 +56,13 @@ func (d *Daemon) askOnce(ctx context.Context, actor *v1.Actor, m *v1.AskRequest,
 // by itself. A CLI or model the caller named is refused at its limit, as it asked for that one; it still waits for a local
 // slot and for room.
 func (d *Daemon) orQueue(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, body string, res *connect.Response[v1.AskResponse], err error) (*connect.Response[v1.AskResponse], error) {
+	// A default pick whose local engine did not come up is made once more: that engine is passed over now, so the next
+	// model takes the ask (a patient one may queue for it instead, below).
+	if lw := (*localWakeErr)(nil); errors.As(err, &lw) && ctx.Err() == nil && m.Model == "" {
+		if res, err = d.askOnce(ctx, actor, m, body); err == nil && len(res.Msg.Agents) > 0 {
+			res.Msg.Notes = append(res.Msg.Notes, localPassedNote(lw, res.Msg.Agents[0]))
+		}
+	}
 	var pw *patientWaitErr
 	local, why := "", ""
 	switch {
@@ -178,6 +185,10 @@ func (d *Daemon) startQueuedQuestion(ctx context.Context, a *v1.Ask, caller *v1.
 		return // the daemon is stopping: the next one takes it up
 	}
 	var pw *patientWaitErr
+	if lw := (*localWakeErr)(nil); errors.As(err, &lw) && req.Model == "" {
+		d.keepQueuedSlot(a, "")
+		return // its local engine did not come up: tried again in a moment, when that engine is passed over
+	}
 	if connect.CodeOf(err) == connect.CodeResourceExhausted && !over {
 		local := ""
 		if errors.As(err, &pw) && pw.rem.local != "" {

@@ -576,11 +576,18 @@ func (d *Daemon) localPrivate(kind, model string) bool {
 // patient pick) a patient run gets the slot before any other pace, so an idle agent of another pace does not hold
 // one against it (localBusyAs).
 func (d *Daemon) localUnavailableAs(r store.Reader, model, except string, patient bool) string {
+	return d.localUnavailableBut(r, model, except, patient, true)
+}
+
+// localUnavailableBut is localUnavailableAs; with calls unset the one-shot calls on an engine take no slot from the
+// pick. An agent's pick on frugal or normal pace asks it so (candidates): a call ends in seconds and the engine serves
+// the agent after it, and once the agent holds the slot the next call goes behind it (claimLocalCall counts agents).
+func (d *Daemon) localUnavailableBut(r store.Reader, model, except string, patient, calls bool) string {
 	if !isLocalModel(model) {
 		return ""
 	}
 	why := d.localReason(model, func(v localView) string {
-		users, slots := d.localUsers(r, v, except, patient), engineSlots(v)
+		users, slots := d.localUsers(r, v, except, patient, calls), engineSlots(v)
 		if len(users) < slots {
 			return ""
 		}
@@ -609,17 +616,19 @@ func (d *Daemon) localBusy(r store.Reader, v localView, except string) int {
 // localBusyAs is localBusy; for a patient asker an idle agent of a run that is not on the patient pace does not count
 // (its slot is free for the patient run, and `slotPass` moves that agent off when the engine is over its slots).
 func (d *Daemon) localBusyAs(r store.Reader, v localView, except string, patient bool) int {
-	return len(d.localUsers(r, v, except, patient))
+	return len(d.localUsers(r, v, except, patient, true))
 }
 
 // localUsers names what takes a slot of the engine now, one entry each: agents, one-shot calls, an outside program.
-func (d *Daemon) localUsers(r store.Reader, v localView, except string, patient bool) []string {
+func (d *Daemon) localUsers(r store.Reader, v localView, except string, patient, calls bool) []string {
 	var out []string
 	for _, a := range d.localAgentsOn(r, v, except, patient) {
 		out = append(out, a.Name+" (run "+a.RunId+")")
 	}
 	for _, who := range d.localCallers(v.name) {
-		out = append(out, "a one-shot call of "+who)
+		if calls {
+			out = append(out, "a one-shot call of "+who)
+		}
 	}
 	if outsideBusy(v) > 0 {
 		out = append(out, "a program outside agent-mesh")
@@ -1471,6 +1480,18 @@ func (d *Daemon) wakeLocal(ctx context.Context, a *v1.Agent, model string) error
 		return stateErr()
 	}
 	return nil
+}
+
+// localWakeErr is a launch that failed because the engine of its local model did not come up: a default pick is then
+// made again, without that engine (SpawnAgent, orQueue).
+type localWakeErr struct{ err error }
+
+func (e *localWakeErr) Error() string { return e.err.Error() }
+func (e *localWakeErr) Unwrap() error { return e.err }
+
+// localPassedNote tells the caller of a pick made again what took the work, and why the local model did not.
+func localPassedNote(lw *localWakeErr, a *v1.Agent) string {
+	return fmt.Sprintf("The local model it was first given did not load (%s), so %s took it.", lineOf(lw.Error()), routePickName(a.GetKind(), orDefaultModel(a.GetModel())))
 }
 
 // localWakeStep holds a doorbell for an agent whose local engine does not answer, as it waits for a reset or a
