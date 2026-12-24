@@ -29,7 +29,7 @@ The prompt names no CLI, and the address it fetches is this file as the latest r
 
    Say all of it and wait. A no means nothing is changed. To undo an install later: [Uninstall](#uninstall).
 3. **Install by the section for this system**: [From a release](#from-a-release) on Linux, WSL and macOS, with the [macOS](#macos) and [Windows (WSL)](#windows-wsl) notes, or [Windows](#windows). Never pass `--yes`; never skip the signature check. Use no `sudo`: where a step needs it, give the person the command to run themselves, or use the way without it ([minisign](#minisign)). Sign in nowhere for them; if a CLI needs a login, tell them the command.
-4. **Check it, then apply what they turned off.** `mesh hello` answers and `systemctl --user is-active agent-mesh` says `active` (macOS: `launchctl print gui/$(id -u)/dev.agentmesh.meshd`). For each setting they turned off in step 2, run its `mesh set` command. `relay.hosted` takes effect after `systemctl --user restart agent-mesh` (macOS: `launchctl kickstart -k gui/$(id -u)/dev.agentmesh.meshd`); the daemon is on the relay for that moment, with nothing paired. Check `mesh hello` again.
+4. **Check it, then apply what they turned off.** Give the daemon a moment to start, then `mesh hello` answers and `systemctl --user is-active agent-mesh` says `active` (macOS: `launchctl print gui/$(id -u)/dev.agentmesh.meshd`). If `mesh hello` says to give `--state`, the daemon is still starting: wait a second and run it again. For each setting they turned off in step 2, run its `mesh set` command. `relay.hosted` takes effect after `systemctl --user restart agent-mesh` (macOS: `launchctl kickstart -k gui/$(id -u)/dev.agentmesh.meshd`); the daemon is on the relay for that moment, with nothing paired. Check `mesh hello` again.
 5. **Hand over.** An app (the desktop or Android app, or the web client with `mesh pair-browser`; the apps are on the [Releases](https://github.com/Luisotee/agent-mesh/releases) page) starts the [setup agent](#first-run-the-setup-agent) that adapts the settings to the person: that is where settings are set, so don't set them here. Without an app, `mesh setup` starts it and `mesh open <agent>` attaches the terminal; `mesh pair` pairs a phone. The setup agent takes it from there.
 6. **A step that fails: stop.** Show the person the command, its error, and the address of the section for it in this file (for example `https://agent-mesh.luisotee.com/install.md#from-a-release`). Don't improvise a workaround.
 
@@ -103,7 +103,7 @@ mesh hello                          # the daemon answers with its version and ca
 systemctl --user is-active agent-mesh   # active
 ```
 
-These need no desktop app. If `mesh` is not found, open a new terminal, and make sure `~/.local/bin` is on your `PATH`. If the service is not `active`, `systemctl --user status agent-mesh` and `journalctl --user -u agent-mesh -e` say why; on WSL the usual cause is systemd being off (below).
+These need no desktop app. If `mesh` is not found, open a new terminal, and make sure `~/.local/bin` is on your `PATH`. If the service is not `active`, `systemctl --user status agent-mesh` and `journalctl --user -u agent-mesh -e` say why; on WSL the usual cause is systemd being off (below). Right after an install, give the daemon a second to open its socket before `mesh hello`; if it asks for `--state`, wait and run it again.
 
 ### Uninstall
 
