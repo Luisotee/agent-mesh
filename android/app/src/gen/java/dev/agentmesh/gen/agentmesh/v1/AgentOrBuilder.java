@@ -1363,4 +1363,25 @@ public interface AgentOrBuilder extends
    * @return The userTurnAt.
    */
   com.google.protobuf.Timestamp getUserTurnAt();
+
+  /**
+   * <pre>
+   * How far a worker's task has got past building, for the ring round its icon. It only goes forward, until the
+   * next task. An app shows the later of it and what the phase says (planning, else building).
+   * </pre>
+   *
+   * <code>.agentmesh.v1.AgentStep step = 75 [json_name = "step"];</code>
+   * @return The enum numeric value on the wire for step.
+   */
+  int getStepValue();
+  /**
+   * <pre>
+   * How far a worker's task has got past building, for the ring round its icon. It only goes forward, until the
+   * next task. An app shows the later of it and what the phase says (planning, else building).
+   * </pre>
+   *
+   * <code>.agentmesh.v1.AgentStep step = 75 [json_name = "step"];</code>
+   * @return The step.
+   */
+  dev.agentmesh.gen.agentmesh.v1.AgentStep getStep();
 }
