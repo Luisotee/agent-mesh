@@ -108,16 +108,24 @@ For the others, ✅ was found in the project's repo and ❌ was not (December 20
 
 ## Install
 
-The **daemon** runs the agents (Linux, macOS, Windows or WSL); the **apps** show and steer it. On a Mac, use the daemon with the web client: there is no desktop app for it. Downloads for the daemon, desktop (Linux, Windows) and Android apps are on the [latest release](https://github.com/Luisotee/agent-mesh/releases/latest) ([every file](docs/releases.md)). You need `git`, [`gh`](https://cli.github.com) logged in (for PRs: [why](docs/install.md#what-gh-is-for)) and at least one [agent CLI](#supported-agent-clis), signed in.
+Paste this into any coding agent that runs commands:
+
+```text
+Install agent-mesh on this computer and set it up with me.
+Fetch https://agent-mesh.luisotee.com/install.md with curl, read all of it (not a summary) and follow "For the agent installing this".
+Before you change anything, tell me what you will install and change, and wait for my yes.
+```
+
+It tells you what it will change and waits for your yes. Or by hand: the [install guide](docs/install.md) has the commands and what an install changes. You need `git`, [`gh`](https://cli.github.com) logged in (for PRs: [why](docs/install.md#what-gh-is-for)) and at least one [agent CLI](#supported-agent-clis), signed in.
 
 > [!WARNING]
 > Workers run with `--dangerously-skip-permissions`: they can run any command on your machine without asking, held by their worktree and branch, a deny list for read-only agents, and a rule never to merge or deploy. Turn it off with `mesh set --key skip_permissions --value false`. [Details](docs/install.md#requirements).
 
-**1. Install the daemon** — the verified release install (needs [minisign](docs/install.md#minisign) and systemd user services; [WSL](docs/install.md#windows-wsl), [Windows](docs/install.md#windows) and [macOS](docs/install.md#macos) have their own notes): [commands and checks](docs/install.md#from-a-release). From a checkout instead: `git clone https://github.com/Luisotee/agent-mesh && agent-mesh/install.sh` ([Go](https://go.dev) needed). Check it with `mesh hello` ([if not](docs/install.md#check-that-it-works)).
+The **daemon** runs the agents (Linux, macOS, Windows or WSL); the **apps** show and steer it. On a Mac, use the daemon with the web client: there is no desktop app for it. Downloads are on the [latest release](https://github.com/Luisotee/agent-mesh/releases/latest) ([every file](docs/releases.md)).
 
-**2. Open the desktop app or the web client** (optional; the CLI works alone). A [setup agent](docs/install.md#first-run-the-setup-agent) adapts settings to your CLIs. Phone: `mesh pair`, then scan the code; without the app, `mesh set --key repos.dir --value '["~/projects"]'`.
-
-**3. Delegate once.** From a Claude Code, Antigravity or OpenCode session in one repo, ask another: `/delegate how does shop-api compute restockedAt, and is it ever null?` A read-only agent answers. [First delegate](docs/install.md#your-first-delegate).
+- **Check it:** `mesh hello` ([if not](docs/install.md#check-that-it-works)).
+- **Open the desktop app or web client** (optional; the CLI works alone): a [setup agent](docs/install.md#first-run-the-setup-agent) adapts settings to your CLIs. Phone: `mesh pair`; without the app, `mesh set --key repos.dir --value '["~/projects"]'`.
+- **Delegate once:** `/delegate how does shop-api compute restockedAt, and is it ever null?` from a Claude Code, Antigravity or OpenCode session; a read-only agent answers ([first delegate](docs/install.md#your-first-delegate)).
 
 ## Supported agent CLIs
 

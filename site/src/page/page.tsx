@@ -7,7 +7,7 @@ import { Link } from "@/components/link"
 import { Logo } from "@/components/logo"
 import { Mark } from "@/components/marks"
 import { buttonVariants } from "@/components/ui/button"
-import { COST, INSTALL, NEEDS, PERMISSIONS, RELAY, RELEASES, REPO, SYSTEMS, doc } from "@/content"
+import { COST, INSTALL, NEEDS, PERMISSIONS, PROMPT, RELAY, RELEASES, REPO, SYSTEMS, doc } from "@/content"
 import { CLIS, TASKS, ember, sonnet } from "@/facts"
 import { cn } from "@/lib/utils"
 import { BackToInstall } from "./back-to-install"
@@ -169,7 +169,18 @@ export function Page() {
         <section id="install" className="bg-foreground text-white [--ring:#fff]">
           <div className={cn(WIDTH, "py-20 sm:py-28")}>
             <h2 className="text-4xl font-bold tracking-tight sm:text-6xl">Install <span className="whitespace-nowrap">agent-mesh</span></h2>
-            <CopyCommand command={INSTALL} className="mt-9 max-w-3xl bg-white/12" />
+            {/* The prompt as a message you send, right-aligned like the story's: the same block as docs/install.md. */}
+            <div className="mt-9 flex justify-end">
+              <CopyCommand
+                command={PROMPT}
+                label="Copy the prompt"
+                prose
+                className="w-full max-w-2xl rounded-2xl rounded-br-[5px] bg-white/12 py-4 pr-4 pl-5 sm:pr-4 sm:pl-6"
+              />
+            </div>
+            <p className="mt-4 ml-auto max-w-2xl text-right text-lg leading-relaxed text-white/85">It tells you what it will change and waits for your yes.</p>
+            <h3 className="mt-16 border-t border-white/25 pt-10 text-2xl font-bold tracking-tight">Or by hand</h3>
+            <CopyCommand command={INSTALL} className="mt-6 max-w-3xl bg-white/12" />
             <p className="mt-5 max-w-[60ch] text-lg leading-relaxed">
               {NEEDS} Without Go, take a signed build from the <Link href={RELEASES}>latest release</Link>.
             </p>
