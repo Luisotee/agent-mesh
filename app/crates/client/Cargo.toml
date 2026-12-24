@@ -35,6 +35,6 @@ url = "2"
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 cpal = "0.18"
 
-# Opus finds out at run time whether an ARM processor has NEON, and knows no way to with this compiler. Every arm64 one has it.
+# With this compiler Opus knows no way to ask an ARM processor for NEON, and does not build when told to assume it: plain C then.
 [target.'cfg(all(windows, target_arch = "aarch64"))'.dependencies]
-opusic-sys = { version = "0.7", features = ["no-runtime-feature-detection"] }
+opusic-sys = { version = "0.7", features = ["no-simd"] }
