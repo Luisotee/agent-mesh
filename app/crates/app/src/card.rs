@@ -106,12 +106,12 @@ impl Shell {
                         // A worker's own repo, where that is not its lead's.
                         let (key, name, marks, color) = match self.repo_of(agent).filter(|_| !is_lead) {
                             Some(r) => (r.key.unwrap_or_else(|| e.key.clone()), r.name, vec![(r.icon, r.tone.color)], r.tone.color),
-                            None => (e.key.clone(), e.name.to_owned(), self.marks_of(e), tone.color),
+                            None => (e.key.clone(), SharedString::from(e.name.to_owned()), self.marks_of(e), tone.color),
                         };
                         el.child(
                             h_flex().child(
                                 parts::plain("head-project", 6., None, cx)
-                                    .accessibility_label(SharedString::from(name.clone()))
+                                    .accessibility_label(name.clone())
                                     .on_click(cx.listener(move |this, _, window, cx| this.open_project(&key, window, cx)))
                                     .child(h_flex().gap(px(7.)).items_center().text_size(px(14.)).font_weight(FontWeight::BOLD).text_color(color).child(parts::mark(20., &marks, cx)).child(name)),
                             ),

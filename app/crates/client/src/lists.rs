@@ -220,18 +220,21 @@ pub struct Lists {
 }
 
 impl Lists {
-    /// An agent as the sidebar has it: its project, then its lead's title or its own line. None for one it doesn't list.
+    /// An agent as the sidebar has it: its project, or its own repo when that is not its lead's, then its lead's title or
+    /// its own line. None for one it doesn't list.
     pub(crate) fn called(&self, agent: &Agent) -> Option<String> {
         if self.setup.as_ref().is_some_and(|l| l.run.id == agent.run_id) {
             return Some("Operator".into());
         }
-        let projects = self.projects.iter().chain(self.groups.iter().flat_map(|g| g.own.iter().chain(&g.projects)));
-        let (project, lead) = projects.flat_map(|p| p.leads.iter().chain(&p.earlier).map(move |l| (p, l))).find(|(_, l)| l.run.id == agent.run_id)?;
+        let projects = || self.projects.iter().chain(self.groups.iter().flat_map(|g| g.own.iter().chain(&g.projects)));
+        let (project, lead) = projects().flat_map(|p| p.leads.iter().chain(&p.earlier).map(move |l| (p, l))).find(|(_, l)| l.run.id == agent.run_id)?;
         let line = match &lead.agent {
             Some(a) if a.id == agent.id && !lead.run.title.is_empty() => lead.run.title.clone(),
             _ => self.agents.get(&agent.id)?.short_name.clone(),
         };
-        Some(if project.name.is_empty() { line } else { format!("{} · {line}", project.name) })
+        let elsewhere = !agent.repo.is_empty() && lead.agent.as_ref().is_some_and(|l| l.repo != agent.repo);
+        let place = if elsewhere { projects().find(|p| p.repo == agent.repo).map_or_else(|| words::repo_name(&agent.repo), |p| &p.name) } else { &project.name };
+        Some(if place.is_empty() { line } else { format!("{place} · {line}") })
     }
 }
 
