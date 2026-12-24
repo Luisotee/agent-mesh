@@ -124,7 +124,7 @@ class ShotsTest {
     }.build()
 
     /** Two shop projects and two smaller ones: a question, a held tool, work under way, work done. */
-    private fun app(agents: List<Agent>? = null, groups: String = "{}"): AppContainer {
+    private fun app(agents: List<Agent>? = null, groups: String = "{}", more: List<Run> = emptyList()): AppContainer {
         val ctx = ApplicationProvider.getApplicationContext<Application>()
         File(ctx.filesDir, "hosts.json").delete()
         answers["readTranscript"] = { talk() }
@@ -171,7 +171,7 @@ class ShotsTest {
         answers["hello"] = { HelloResponse.newBuilder().setProtocolVersion(PROTOCOL_VERSION).setDaemonId("d1").addAllCapabilities(listOf("clis", "project_start")).addAllClis(listOf("claude", "codex", "agy", "opencode")).build() }
         frames = listOf(
             snapshot(
-            listOf(run("r1", "Faster checkout", at = now - 3_000_000), run("r2", "Dark theme", at = now - 9_000_000).toBuilder().setNewsSeq(12).build(), run("r3", "Same-day delivery", at = now - 6_000_000), run("r4", "Move to Postgres 18", at = now - 90_000_000)),
+            listOf(run("r1", "Faster checkout", at = now - 3_000_000), run("r2", "Dark theme", at = now - 9_000_000).toBuilder().setNewsSeq(12).build(), run("r3", "Same-day delivery", at = now - 6_000_000), run("r4", "Move to Postgres 18", at = now - 90_000_000)) + more,
             agents ?: listOf(
                 a("lead", "shop-api-lead", working, "r1", "shop-api", role = root, detail = "Bash"),
                 a("w1", "shop-api-cart", AgentState.AGENT_STATE_NEEDS_INPUT, "r1", "shop-api", "lead", needs = 1),
@@ -253,6 +253,46 @@ class ShotsTest {
         if (i == 0) a("lead", "shop-api-lead", working, "r1", "shop-api", role = root) else a("w$i", "shop-api-part-$i", if (i % 4 == 0) idle else working, "r1", "shop-api", if (i % 5 == 0) "w${i - 1}" else "lead")
     })) { tap("tab-shop-api") }
     private val shop = """{"shop":["/home/dev/shop-api","/home/dev/shop-web"]}"""
+    /** An agent in each state, a worker in each step, and more leads than a tile has badges for. */
+    private fun busy(): AppContainer {
+        val limited = AgentState.AGENT_STATE_LIMITED
+        fun at(step: AgentStep, a: Agent) = a.toBuilder().setStep(step).build()
+        return app(listOf(
+            a("lead", "shop-api-lead", idle, "r1", "shop-api", role = root),
+            a("p1", "shop-api-search", working, "r1", "shop-api", "lead").toBuilder().setPhase(AgentPhase.AGENT_PHASE_PLANNING).build(),
+            a("p2", "shop-api-stock", working, "r1", "shop-api", "lead"),
+            a("w1", "shop-api-cart", AgentState.AGENT_STATE_NEEDS_INPUT, "r1", "shop-api", "lead", needs = 1),
+            at(AgentStep.AGENT_STEP_REVIEW, a("p3", "shop-web-checkout", working, "r1", "shop-web", "lead", kind = "codex", model = "gpt-5.6")),
+            a("p4", "checkout-review", working, "r1", "shop-web", "p3", role = AgentRole.AGENT_ROLE_REVIEWER, kind = "agy", model = "gemini-3-pro"),
+            a("p5", "city-survey", working, "r1", "shop-web", "lead", role = AgentRole.AGENT_ROLE_RESEARCHER, kind = "agy", model = "gemini-3-pro"),
+            at(AgentStep.AGENT_STEP_CHECKS, a("p6", "shop-api-prices", working, "r1", "shop-api", "lead")),
+            at(AgentStep.AGENT_STEP_DONE, a("p7", "shop-api-refunds", idle, "r1", "shop-api", "lead")),
+            at(AgentStep.AGENT_STEP_REVIEW, a("p8", "shop-api-mail", limited, "r1", "shop-api", "lead")),
+            a("p9", "shop-api-load-test", AgentState.AGENT_STATE_ERROR, "r1", "shop-api", "lead"),
+            a("lead2", "shop-api-theme", working, "r2", "shop-api", role = root), a("lead3", "shop-api-delivery", AgentState.AGENT_STATE_ERROR, "r3", "shop-api", role = root), a("lead4", "shop-api-db", limited, "r4", "shop-api", role = root),
+            a("lead5", "shop-web-lead", working, "r5", "shop-web", role = root), a("lead6", "shop-web-lead-2", idle, "r6", "shop-web", role = root),
+            a("lead7", "delivery-lead", limited, "r7", "delivery", role = root), a("lead8", "shop-db-lead", AgentState.AGENT_STATE_ERROR, "r8", "shop-db", role = root),
+        ), more = listOf("Gift cards", "Night prices", "Depot map", "Backups").mapIndexed { i, t -> run("r${i + 5}", t, at = now - 7_000_000 - i) })
+    }
+    @Test fun acts() = shots("acts", busy(), listOf("rail", "latte")) { tap("tab-shop-api") }
+    @Test fun actsBig() = one("acts-font2", c = busy(), scale = 2f) { tap("tab-shop-api") }
+
+    /** A message on its way down, up and between two workers, and an icon in its act. */
+    @Test fun lights() {
+        val c = busy()
+        one("lights-0", c = c) { tap("tab-shop-api") }
+        val run = c.runtimes.value.values.first()
+        compose.mainClock.autoAdvance = false
+        fun send(n: Long, from: String, to: String) = run.onFrame(messageSent(100 + n, message("m$n", "r1", from, to, MessageType.MESSAGE_TYPE_INFO, "Hello", System.currentTimeMillis())))
+        listOf("lead" to "p3", "p2" to "lead", "p1" to "p3").forEachIndexed { i, (from, to) ->
+            send(i.toLong(), from, to)
+            repeat(3) { step -> Thread.sleep(60); compose.mainClock.advanceTimeBy(250); shot("lights-${i + 1}$step") }
+            compose.mainClock.advanceTimeBy(2_000)
+        }
+        run.onFrame(ev(200, agentId = "p1", runId = "r1") { setAgentPhaseChanged(AgentPhaseChanged.newBuilder().setTo(AgentPhase.AGENT_PHASE_EXECUTING)) })
+        repeat(3) { Thread.sleep(60); compose.mainClock.advanceTimeBy(250); shot("lights-act$it") }
+    }
+
     private fun grouped(groups: String) = app(listOf(
         a("lead", "shop-api-lead", idle, "r1", "shop-api", role = root),
         a("lead2", "shop-lead", working, "r2", "groups/shop", role = root), a("g1", "sell-gift-cards", working, "r2", "shop-api", "lead2"), a("g2", "gift-card-page", idle, "r2", "shop-web", "lead2"),

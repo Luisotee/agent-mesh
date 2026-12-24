@@ -4,6 +4,7 @@ import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentPhase
 import dev.agentmesh.gen.agentmesh.v1.AgentRole
 import dev.agentmesh.gen.agentmesh.v1.AgentState
+import dev.agentmesh.gen.agentmesh.v1.AgentStep
 import dev.agentmesh.gen.agentmesh.v1.AgentWait
 
 /** How an agent's disc is drawn: lit while it works, yellow when it asks, only drawn round while it rests, dim when it is over or stuck. */
@@ -25,6 +26,8 @@ fun workOf(a: Agent): Act = when {
     a.role == AgentRole.AGENT_ROLE_RESEARCHER -> Act.Research
     a.role == AgentRole.AGENT_ROLE_ASKER -> Act.Answer
     a.phase == AgentPhase.AGENT_PHASE_PLANNING -> Act.Plan
+    a.step == AgentStep.AGENT_STEP_REVIEW -> Act.Fix
+    a.step == AgentStep.AGENT_STEP_CHECKS -> Act.Check
     else -> Act.Build
 }
 
@@ -43,11 +46,16 @@ fun actOf(a: Agent, wait: AgentWait?, asks: Boolean, busy: Boolean = false): Act
 /** The parts of a worker's task, as the ring round its disc counts them. */
 val STEPS = listOf("plan", "build", "review", "checks")
 
-/** Which of [STEPS] a worker is in; null for any other agent, which has no such task. */
-fun stepOf(a: Agent): Int? = when {
-    a.role != AgentRole.AGENT_ROLE_WORKER || a.plain -> null
-    a.phase == AgentPhase.AGENT_PHASE_PLANNING -> 0
-    else -> 1
+/** Which of [STEPS] a worker's task is in, all of them behind it once it is done; null for any other agent, which has no such task. */
+fun stepOf(a: Agent): Int? {
+    if (a.role != AgentRole.AGENT_ROLE_WORKER || a.plain) return null
+    val said = when (a.step) {
+        AgentStep.AGENT_STEP_REVIEW -> 2
+        AgentStep.AGENT_STEP_CHECKS -> 3
+        AgentStep.AGENT_STEP_DONE -> 4
+        else -> 0
+    }
+    return maxOf(said, if (a.phase == AgentPhase.AGENT_PHASE_PLANNING) 0 else 1)
 }
 
 /** A lead as its project's tile shows it, the most pressing first. */
