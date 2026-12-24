@@ -1,6 +1,9 @@
 package dev.agentmesh.android.ui.settings
 
-import androidx.compose.foundation.clickable
+import dev.agentmesh.android.ui.HostsGroup
+import dev.agentmesh.android.ui.HostActions
+import androidx.compose.material3.TextButton
+import dev.agentmesh.android.ui.PageBar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,19 +20,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -41,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.theme.ThemeStore
 import dev.agentmesh.android.theme.Themes
 import dev.agentmesh.android.ui.LocalContainer
-import dev.agentmesh.android.ui.SectionHeader
 import dev.agentmesh.android.ui.collectAsStateWithLifecycleCompat
 import kotlinx.coroutines.launch
 
@@ -49,31 +43,22 @@ import kotlinx.coroutines.launch
  * This device's own preferences, in groups with a line each on what they are for. They aren't on a host: a theme chosen
  * here overrides the host's `app.theme` on this phone only.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DeviceSettingsScreen(onBack: () -> Unit, onHosts: () -> Unit = {}) {
+fun DeviceSettingsScreen(onBack: () -> Unit, hosts: HostActions) {
     val themes = LocalContainer.current.themes
-    val hostCount by LocalContainer.current.hosts.hosts.collectAsStateWithLifecycleCompat()
     val choice by themes.choice.collectAsStateWithLifecycleCompat()
     Scaffold(topBar = {
-        TopAppBar(title = { Text("Settings") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } })
+        PageBar("Settings", onBack)
     }) { pad ->
-        Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-            SettingsGroup("Hosts", "The machines this phone works with.") {
-                SettingRow(
-                    "Paired hosts",
-                    if (hostCount.isEmpty()) "None yet: pair with a host to begin." else hostCount.joinToString(", ") { it.name },
-                    Modifier.clickable(onClick = onHosts).testTag("settings-hosts"),
-                ) { Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            }
-            SettingsGroup("Notifications", "What reaches you, and how, while you are not looking at the app.") { NotificationSettings() }
-            SettingsGroup("Appearance", "Colours for this phone only. A theme chosen here wins over the host's app.theme.") {
+        Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp).testTag("settings"), horizontalAlignment = Alignment.CenterHorizontally) {
+            HostsGroup(hosts)
+            SettingsGroup("Notifications") { NotificationSettings() }
+            SettingsGroup("Theme") {
                 ThemeRow(ThemeStore.HOST, choice == ThemeStore.HOST) { themes.choose(ThemeStore.HOST) }
-                SettingDivider()
                 ThemeRow(ThemeStore.SYSTEM, choice == ThemeStore.SYSTEM) { themes.choose(ThemeStore.SYSTEM) }
-                SettingDivider()
                 ThemeCards(themes.available.map { it.name to Themes.resolve(it) }, choice) { themes.choose(it) }
             }
+            HiddenProjects()
         }
     }
 }
@@ -82,7 +67,7 @@ fun DeviceSettingsScreen(onBack: () -> Unit, onHosts: () -> Unit = {}) {
 private fun ThemeRow(name: String, selected: Boolean, onClick: () -> Unit) {
     SettingRow(
         if (name == ThemeStore.HOST) "Follow the host" else "Follow the system",
-        if (name == ThemeStore.HOST) "Use the theme the host sets (its app.theme setting)." else "${Themes.DEFAULT} in the dark, Alucard in the light.",
+        if (name == ThemeStore.HOST) "" else "${Themes.DEFAULT} in the dark, ${Themes.LIGHT} in the light.",
         Modifier.selectable(selected, onClick = onClick, role = Role.RadioButton).testTag("theme-$name"),
     ) { RadioButton(selected, onClick = null) }
 }
@@ -96,8 +81,8 @@ private fun ThemeCards(themes: List<Pair<String, dev.agentmesh.android.theme.Mes
                 row.forEach { (name, t) ->
                     val on = choice == name
                     Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(t.scheme.background)
-                            .border(if (on) 2.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+                        Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(t.scheme.background)
+                            .border(if (on) 2.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(18.dp))
                             .selectable(on, onClick = { onChoose(name) }, role = Role.RadioButton).padding(12.dp).testTag("theme-$name"),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -124,18 +109,14 @@ private fun NotificationSettings() {
     val allowed = allowedState.value
     SettingRow(
         "Stay connected in the background",
-        "Keeps your hosts connected so plans, questions and reports notify you with the app closed. Shows a quiet notification while it does.",
     ) {
         androidx.compose.material3.Switch(background, { container.prefs.setBackground(it); if (it && container.hosts.hosts.value.isNotEmpty()) dev.agentmesh.android.notify.ConnectionService.start(context) })
     }
-    SettingDivider()
     PushSettings()
-    SettingDivider()
     if (!allowed) {
-        SettingDivider()
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Notifications are blocked for this app.", Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
-            androidx.compose.material3.TextButton(onClick = {
+            TextButton(onClick = {
                 context.startActivity(
                     android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                         .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -165,9 +146,9 @@ private fun PushSettings() {
     SettingRow(
         "Notifications with the app closed",
         when {
-            installed.value.isEmpty() -> "Needs a UnifiedPush distributor: install ntfy (F-Droid or Play) and point it at your own ntfy server or ntfy.sh."
-            on && via != null -> "Through $via. What a push carries is encrypted for this phone."
-            else -> "Your hosts push plans, questions and reports through a UnifiedPush distributor (ntfy), end-to-end encrypted, with no connection kept open."
+            installed.value.isEmpty() -> "Install ntfy (F-Droid or Play) first."
+            on && via != null -> "Encrypted, through $via"
+            else -> "Encrypted, through a UnifiedPush app such as ntfy"
         },
     ) {
         androidx.compose.material3.Switch(
@@ -188,12 +169,12 @@ private fun PushSettings() {
             val st = status[h.id]
             Text(
                 "${h.name}: ${st?.text ?: "Waiting for the distributor"}",
-                Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = if (st?.ok == true) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
             )
         }
-        if (hosts.isNotEmpty()) androidx.compose.material3.TextButton(
+        if (hosts.isNotEmpty()) TextButton(
             onClick = {
                 note = "Sending…"
                 scope.launch {
@@ -204,5 +185,16 @@ private fun PushSettings() {
             modifier = Modifier.padding(horizontal = 8.dp),
         ) { Text("Send a test notification") }
     }
-    note?.let { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 2.dp), style = MaterialTheme.typography.bodySmall) }
+    note?.let { Text(it, Modifier.padding(horizontal = 18.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall) }
+}
+
+/** The projects taken off the tabs on this phone, each one tap from coming back. */
+@Composable
+private fun HiddenProjects() {
+    val prefs = LocalContainer.current.prefs
+    val hidden by prefs.hidden.collectAsStateWithLifecycleCompat()
+    if (hidden.isEmpty()) return
+    SettingsGroup("Hidden projects") {
+        hidden.sorted().forEach { key -> SettingRow(key.substringAfter('\n').trimEnd('/').substringAfterLast('/').ifEmpty { key }) { TextButton(onClick = { prefs.unhide(key) }) { Text("Show") } } }
+    }
 }

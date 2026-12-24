@@ -73,6 +73,8 @@ fun MarkdownField(
     minLines: Int = 1,
     shape: Shape = RoundedCornerShape(20.dp),
     formatting: Boolean = true,
+    /** False inside a composer's box, which has the frame. */
+    framed: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
     onKey: ((androidx.compose.ui.input.key.KeyEvent) -> Boolean)? = null,
 ) {
@@ -81,10 +83,10 @@ fun MarkdownField(
     val s = MaterialTheme.colorScheme
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
-            Box(Modifier.weight(1f).clip(shape).border(BorderStroke(if (focused) 2.dp else 1.dp, if (focused) accent else s.outlineVariant), shape)) {
+            Box(Modifier.weight(1f).then(if (framed) Modifier.clip(shape).border(BorderStroke(if (focused) 2.dp else 1.dp, if (focused) accent else s.outline), shape) else Modifier)) {
                 BasicTextField(
                     state,
-                    Modifier.fillMaxWidth().heightIn(max = maxHeight).padding(horizontal = 16.dp, vertical = 10.dp)
+                    Modifier.fillMaxWidth().heightIn(max = maxHeight).padding(horizontal = 16.dp, vertical = 12.dp)
                         .onFocusChanged { focused = it.isFocused }
                         .onPreviewKeyEvent { (onKey?.invoke(it) == true) || hardwareKey(state, it) }
                         .then(if (tag != null) Modifier.testTag(tag) else Modifier),

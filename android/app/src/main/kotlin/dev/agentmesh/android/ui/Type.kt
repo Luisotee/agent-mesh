@@ -11,26 +11,25 @@ import androidx.compose.ui.unit.sp
 import dev.agentmesh.android.R
 
 /**
- * The two bundled variable fonts, the desktop's pair (OFL 1.1, `android/licenses/`): Geist for the interface and
- * JetBrains Mono for code, the terminal and ids. The weights in use are 400, 500 and 600: the system's 700 is too
- * heavy at phone sizes (happy clamps its weights for the same reason).
+ * The bundled fonts, the desktop app's pair (OFL 1.1, `android/licenses/`): Onest for the interface, in static weights, and
+ * JetBrains Mono for code, the terminal and ids.
  */
-val Geist = FontFamily(listOf(400, 500, 600).map { w -> Font(R.font.geist, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w))) })
+val Onest = FontFamily(
+    Font(R.font.onest_400, FontWeight(400)), Font(R.font.onest_500, FontWeight(500)), Font(R.font.onest_600, FontWeight(600)),
+    Font(R.font.onest_700, FontWeight(700)), Font(R.font.onest_800, FontWeight(800)),
+)
 val JetBrainsMono = FontFamily(listOf(400, 500).map { w -> Font(R.font.jetbrains_mono, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w))) })
 
-private fun style(size: Int, line: Int, weight: Int = 400, family: FontFamily = Geist, tracking: TextUnit = 0.sp) =
+private fun style(size: Int, line: Int, weight: Int = 400, family: FontFamily = Onest, tracking: TextUnit = 0.sp) =
     TextStyle(fontFamily = family, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight(weight), letterSpacing = tracking)
 
-/**
- * The type scale. A phone is read closer and in motion, so the chat's prose is 16 (the desktop's 15), the lists' rows
- * 15, their meta 13, and nothing is under 12. Titles are sentence case at 500 or 600, never tracked capitals.
- */
+/** The type scale of the design: a row's title 16 bold, its line 14.5, its meta 13, the chat's prose 16. Sentence case, never capitals. */
 val MeshTypography = Typography(
-    displayLarge = style(32, 40, 600), displayMedium = style(28, 36, 600), displaySmall = style(24, 32, 600),
-    headlineLarge = style(24, 32, 600), headlineMedium = style(22, 28, 600), headlineSmall = style(20, 28, 600),
-    titleLarge = style(20, 28, 600), titleMedium = style(16, 24, 500), titleSmall = style(15, 20, 500),
-    bodyLarge = style(16, 24), bodyMedium = style(15, 22), bodySmall = style(13, 18),
-    labelLarge = style(14, 20, 500), labelMedium = style(13, 16, 500), labelSmall = style(12, 16, 500),
+    displayLarge = style(34, 42, 800), displayMedium = style(32, 40, 800), displaySmall = style(30, 36, 800),
+    headlineLarge = style(30, 36, 800), headlineMedium = style(24, 30, 700), headlineSmall = style(20, 26, 700),
+    titleLarge = style(18, 24, 700), titleMedium = style(16, 21, 700), titleSmall = style(15, 20, 600),
+    bodyLarge = style(16, 24), bodyMedium = style(14, 20), bodySmall = style(13, 18),
+    labelLarge = style(15, 20, 600), labelMedium = style(13, 17, 500), labelSmall = style(12, 16, 500),
 )
 
 val Mono = JetBrainsMono

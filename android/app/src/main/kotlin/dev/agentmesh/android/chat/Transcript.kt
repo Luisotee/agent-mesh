@@ -21,9 +21,9 @@ data class Transcript(
     val atStart: Boolean = false,
 )
 
-/** The first read: the tail of the record. It replaces whatever was held. */
+/** The first read: the tail of the record. It replaces whatever was held. A record can hold a line twice (a resumed conversation), and a list needs unique keys. */
 fun fromTail(res: ReadTranscriptResponse) =
-    Transcript(res.supported, res.sessionId, res.entriesList, res.startOffset, res.endOffset, res.atStart)
+    Transcript(res.supported, res.sessionId, res.entriesList.distinctBy { it.id }, res.startOffset, res.endOffset, res.atStart)
 
 /** The entries of a page that aren't held already: an entry shows once (a list needs unique keys), however a record is re-read. */
 private fun fresh(t: Transcript, res: ReadTranscriptResponse): List<TranscriptEntry> {
@@ -132,12 +132,45 @@ fun toBlocks(entries: List<TranscriptEntry>): List<Block> {
     return blocks
 }
 
-/** "Ran 3 tools: Bash ×2, Read", for the folded block. */
-fun toolsSummary(calls: List<ToolCall>): String {
-    val counts = LinkedHashMap<String, Int>()
-    for (c in calls) counts[c.tool] = (counts[c.tool] ?: 0) + 1
-    val names = counts.entries.joinToString(", ") { (t, n) -> if (n > 1) "$t ×$n" else t }
-    return "Ran ${calls.size} ${if (calls.size == 1) "tool" else "tools"}: $names"
+/** What a tool does, whatever a CLI calls it (the desktop's `Deed`): the chat says this, and the tool's own name only where it is opened. */
+enum class Deed(val now: String, private val one: String, private val many: String, /** What an agent that asks for it wants. */ val wants: String) {
+    Run("Running a command", "ran a command", "ran %d commands", "wants to run a command"),
+    Read("Reading files", "read a file", "read %d files", "wants to read a file"),
+    Edit("Editing files", "made an edit", "made %d edits", "wants to change a file"),
+    Search("Searching the code", "searched the code", "searched the code %d times", "wants to search the code"),
+    Web("Looking online", "looked online", "looked online %d times", "wants to look online"),
+    Ask("Working with agents", "asked an agent", "asked agents %d times", "wants to ask an agent"),
+    Plan("Updating the plan", "updated the plan", "updated the plan %d times", "wants to change the plan"),
+    Question("Asking you", "asked you a question", "asked you %d questions", "asks"),
+    Other("Using a tool", "used a tool", "used %d tools", "wants to use a tool");
+
+    fun done(n: Int): String = if (n == 1) one else many.format(java.util.Locale.ROOT, n)
+
+    companion object {
+        private val BY_TOOL = buildMap {
+            fun put(deed: Deed, vararg tools: String) = tools.forEach { put(it, deed) }
+            put(Run, "bash", "bashoutput", "shell", "exec_command", "run_command", "run_terminal_command", "write_stdin")
+            put(Read, "read", "view_file", "read_file", "view_image", "list", "list_dir")
+            put(Edit, "edit", "write", "multiedit", "notebookedit", "apply_patch", "patch", "strreplace", "write_to_file", "replace_file_content", "multi_replace_file_content")
+            put(Search, "grep", "glob", "grep_search", "find_by_name", "codebase_search")
+            put(Web, "webfetch", "websearch", "web_search", "read_url_content", "search_web")
+            put(Ask, "task", "agent", "sendmessage")
+            put(Plan, "todowrite", "todo_write", "updatetodos", "update_todo", "taskcreate", "taskupdate", "update_plan", "exitplanmode")
+            put(Question, "askuserquestion", "question", "ask_question", "request_user_input")
+        }
+        fun of(tool: String): Deed = BY_TOOL[tool.lowercase()] ?: Other
+
+        /** What a working agent's detail says: the bare name of a tool as what it does with it, anything else as it is. */
+        fun saying(detail: String): String = if (detail.isEmpty() || detail.any { it.isWhitespace() }) detail else of(detail).now
+    }
+}
+
+/** "Ran 2 commands, read a file"; while one runs ([running]), what it does now. */
+fun toolsSummary(calls: List<ToolCall>, running: Boolean = false): String {
+    if (running) calls.lastOrNull { it.result == null }?.let { return Deed.of(it.tool).now }
+    val counts = LinkedHashMap<Deed, Int>()
+    for (c in calls) counts.merge(Deed.of(c.tool), 1, Int::plus)
+    return counts.entries.joinToString(", ") { (d, n) -> d.done(n) }.replaceFirstChar { it.uppercase() }
 }
 
 /**

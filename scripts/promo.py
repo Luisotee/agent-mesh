@@ -3,7 +3,7 @@
 
     promo.py <media dir>
 
-Reads <media dir>/desktop-{run,chat,knowledge}.png and android-{live,plan,chat}.png (the pictures of a made-up run: `desktop/scripts/shots.sh`,
+Reads <media dir>/desktop-{run,chat,knowledge}.png and android-{leads,project,chat}.png (the pictures of a made-up run: `desktop/scripts/shots.sh`,
 `android/README.md` "Pictures for the README") and writes <media dir>/promo/*.jpg: each picture in a window or a phone, on a
 Dracula gradient, with a headline; and <media dir>/social-preview.png (1280x640, GitHub's social preview, from hero.poster.jpg). Pillow only; nothing is read but those pictures.
 """
@@ -145,9 +145,9 @@ def main(media):
         p = os.path.join(media, src)
         if os.path.exists(p):
             window(Image.open(p), os.path.join(out, dst), title, sub)
-    android = [p for p in (os.path.join(media, f'android-{n}.png') for n in ('live', 'plan', 'chat')) if os.path.exists(p)]
+    android = [p for p in (os.path.join(media, f'android-{n}.png') for n in ('leads', 'project', 'chat')) if os.path.exists(p)]
     if android:
-        phones([Image.open(p) for p in android[:3]], os.path.join(out, 'promo-android.jpg'), 'The same run, in your pocket.', 'Answer a plan, read a chat or watch an agent from your phone.')
+        phones([Image.open(p) for p in android[:3]], os.path.join(out, 'promo-android.jpg'), 'The same run, in your pocket.', 'Every lead, the ones that need you first. Answer from your phone.')
 
 
 if __name__ == '__main__':

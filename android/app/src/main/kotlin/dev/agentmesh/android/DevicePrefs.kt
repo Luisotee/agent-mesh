@@ -142,6 +142,7 @@ class DevicePrefs(context: Context) : dev.agentmesh.android.chat.OutboxStore {
         val keepSeen = _overviewSeen.value.filterKeys { !it.startsWith("$hostId/") }
         if (keepSeen.size != _overviewSeen.value.size) { _overviewSeen.value = keepSeen; prefs.edit().putString(OVERVIEW_SEEN, seenJson(keepSeen)).apply() }
         val keep = _hidden.value.filterTo(HashSet()) { !it.startsWith("$hostId\n") }
+        _folds.value.filterKeys { !it.startsWith("$hostId\n") }.let { if (it.size != _folds.value.size) setFolds(it) }
         if (keep.size != _hidden.value.size) { prefs.edit().putStringSet(HIDDEN, keep).apply(); _hidden.value = keep }
     }
 
@@ -160,6 +161,18 @@ class DevicePrefs(context: Context) : dev.agentmesh.android.chat.OutboxStore {
         _hidden.value = next
     }
 
+    private val _folds = MutableStateFlow(prefs.getStringSet(FOLDS, null).orEmpty().associate { it.drop(1) to (it[0] == '1') })
+
+    /** The super projects the user folded into one tab or opened again, by `projectKey(host, "group:<name>")`; one not here is as its size says. */
+    val folds: StateFlow<Map<String, Boolean>> get() = _folds
+
+    fun fold(key: String, on: Boolean) = setFolds(_folds.value + (key to on))
+
+    private fun setFolds(next: Map<String, Boolean>) {
+        prefs.edit().putStringSet(FOLDS, next.mapTo(HashSet()) { (k, on) -> (if (on) "1" else "0") + k }).apply()
+        _folds.value = next
+    }
+
     /** Whether the notification permission was already asked for: it is asked once, then left to Settings. */
     var askedForNotifications: Boolean
         get() = prefs.getBoolean(ASKED, false)
@@ -171,6 +184,7 @@ class DevicePrefs(context: Context) : dev.agentmesh.android.chat.OutboxStore {
         const val PUSH = "push"
         const val PINS = "pins"
         const val HIDDEN = "hidden_projects"
+        const val FOLDS = "folded_groups"
         const val SEEN = "activity_seen"
         const val OVERVIEW_SEEN = "overview_seen"
         const val PHONE_SHELLS = "phone_shell_marks"

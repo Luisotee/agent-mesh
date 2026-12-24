@@ -145,7 +145,7 @@ private fun rowOf(a: OverviewAgent, repo: String): PipelineRow {
             val next = afterBuild(pr!!)
             at = next.first
             word = next.second
-            doing = listOf("#${pr.number}", if (pr.checks.isNotEmpty()) "checks ${pr.checks}" else "").filter { it.isNotEmpty() }.joinToString(" · ")
+            doing = listOf("#${pr.number}", if (pr.checks.isNotEmpty()) "checks ${pr.checks}" else "").filter { it.isNotEmpty() }.joinToString(", ")
         }
     }
     // Review is ticked only once a review round ran: an open pull request nobody reviewed stays at the Review step.
