@@ -108,7 +108,7 @@ impl Shell {
             _ => ("Open", false),
         };
         let (me, target) = (cx.weak_entity(), target.clone());
-        let note = Toast::said(notice.body.clone()).title(notice.title.clone()).name(tag.to_owned()).needs_user(needs).action(word, move |window, cx| {
+        let note = Toast::said(notice.body.clone()).told().title(notice.title.clone()).name(tag.to_owned()).needs_user(needs).action(word, move |window, cx| {
             let _ = me.update(cx, |this, cx| this.follow(&target, window, cx));
         });
         window.toast(note, cx);

@@ -22,8 +22,8 @@ use crate::proto::subscribe_events_response::Frame;
 use crate::proto::{
     ActorClass, Agent, AgentPhase, AgentPullRequests, AgentRole, ApproveAgentRequest, ClearModelHoldRequest, Cursor, GetUsageRequest, GetUsageResponse, HelloResponse, ListAccountsRequest,
     ListAgentWaitsRequest, ListAgentsRequest, ListDevicesRequest, ListMessagesRequest, ListModelChoicesRequest, ListPermissionsRequest, ListProfilesRequest, ListPromptsRequest,
-    ListPullRequestsRequest, ListRunsRequest, ListSettingsRequest, ListShellsRequest, ListWaitingRequest, MessageType, QueuedPrompt, RunStatus, SendMessageRequest, SendPromptAnywayRequest,
-    SubscribeEventsRequest, WithdrawPromptRequest,
+    ListPullRequestsRequest, ListRunsRequest, ListSettingsRequest, ListShellsRequest, ListWaitingRequest, MarkReadRequest, MessageType, QueuedPrompt, RunStatus, SendMessageRequest,
+    SendPromptAnywayRequest, SubscribeEventsRequest, WithdrawPromptRequest,
 };
 use crate::rpc::{Call, Mesh};
 use crate::state::{Connection, HostState, Load, MessageKey, millis};
@@ -219,6 +219,22 @@ impl Host {
             host.update(move |s| s.drop_prompt(&agent, &prompt_id));
             Ok(prompt)
         })
+    }
+
+    /// Notes for all the user's devices that they have read up to `seq`: of a run, or, with `run` empty, of the notices.
+    /// It shows at once, so a write that fails is tried again: a stream that resumes would not correct what shows here.
+    pub fn mark_read(&self, run: &str, seq: i64) {
+        let (api, request) = (self.api().clone(), MarkReadRequest { run_id: run.to_owned(), seq, ..Default::default() });
+        let run = run.to_owned();
+        self.update(move |s| s.marked_read(&run, seq));
+        self.runtime().spawn(async move {
+            for wait in [2, 15, 120] {
+                if api.mark_read(request.clone()).await.is_ok() {
+                    break;
+                }
+                sleep(Duration::from_secs(wait)).await;
+            }
+        });
     }
 
     /// Approves the plan of `agent`. A worker in its plan phase goes on to building (only `ApproveAgent` moves it on), on

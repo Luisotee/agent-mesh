@@ -48,4 +48,23 @@ public interface SnapshotOrBuilder extends
    * <code>repeated .agentmesh.v1.Agent agents = 3 [json_name = "agents"];</code>
    */
   int getAgentsCount();
+
+  /**
+   * <pre>
+   * The newest notice the user has read (`MarkRead` with no run). Unset by a host that doesn't keep it.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ReadMarked activity_read = 4 [json_name = "activityRead"];</code>
+   * @return Whether the activityRead field is set.
+   */
+  boolean hasActivityRead();
+  /**
+   * <pre>
+   * The newest notice the user has read (`MarkRead` with no run). Unset by a host that doesn't keep it.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.ReadMarked activity_read = 4 [json_name = "activityRead"];</code>
+   * @return The activityRead.
+   */
+  dev.agentmesh.gen.agentmesh.v1.ReadMarked getActivityRead();
 }

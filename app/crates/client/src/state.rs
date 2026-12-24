@@ -160,6 +160,8 @@ pub struct HostState {
     pub changes: Arc<VecDeque<Change>>,
     /// What the host told the user, oldest first: what its log held when the app connected, then what came since.
     pub activity: Arc<VecDeque<Activity>>,
+    /// The newest notice the user has read, on any device; none from a host that doesn't keep it.
+    pub activity_read: Option<i64>,
     /// The connection's log, oldest first.
     pub log: Arc<VecDeque<LogLine>>,
     /// The lists the app shows, made from all of the above.
@@ -228,6 +230,7 @@ impl HostState {
                 self.snapshots += 1;
                 replace_map(&mut self.runs, s.runs.iter().map(|r| (r.id.clone(), r.clone())));
                 replace_map(&mut self.agents, s.agents.iter().map(|a| (a.id.clone(), a.clone())));
+                self.activity_read = s.activity_read.as_ref().map(|m| m.seq);
                 retain(&mut self.messages, |run, _| self.runs.contains_key(run));
                 retain(&mut self.prompts, |agent, _| self.agents.contains_key(agent));
             }
@@ -245,7 +248,8 @@ impl HostState {
     }
 
     fn event(&mut self, e: &Event) {
-        if !e.run_id.is_empty() {
+        // What is new and what was read change nothing a view reads again.
+        if !e.run_id.is_empty() && !matches!(e.payload, Some(Payload::RunNews(_) | Payload::ReadMarked(_))) {
             *Arc::make_mut(&mut self.run_epoch).entry(e.run_id.clone()).or_default() += 1;
         }
         let Some(payload) = &e.payload else { return };
@@ -253,6 +257,8 @@ impl HostState {
         let run = |s: &mut Self, change: &dyn Fn(&mut Run)| edit(&mut s.runs, &e.run_id, |r| change(r));
         match payload {
             Payload::RunStarted(p) => self.put_run(p.run.as_ref()),
+            Payload::RunNews(_) => run(self, &|r| r.news_seq = e.seq),
+            Payload::ReadMarked(p) => self.marked_read(&e.run_id, p.seq),
             // Another lead took the run, gave it back, or asks to.
             Payload::RunLeadChanged(p) => self.put_run(p.run.as_ref()),
             Payload::RunRenamed(p) => run(self, &|r| r.title.clone_from(&p.title)),
@@ -413,6 +419,15 @@ impl HostState {
                 }
             }
             _ => {}
+        }
+    }
+
+    /// The user has read up to `seq`: of a run, or, with none, of the notices.
+    pub(crate) fn marked_read(&mut self, run: &str, seq: i64) {
+        if run.is_empty() {
+            self.activity_read = self.activity_read.map(|had| had.max(seq));
+        } else if self.runs.get(run).is_some_and(|r| r.read_seq < seq) {
+            edit(&mut self.runs, run, |r| r.read_seq = seq);
         }
     }
 

@@ -1148,6 +1148,85 @@ public  final class Run extends
     leadProjects_.add(value.toStringUtf8());
   }
 
+  public static final int NEWS_SEQ_FIELD_NUMBER = 19;
+  private long newsSeq_;
+  /**
+   * <pre>
+   * What is new for the user on this run's lead (`RunNews`): the number of the newest such event. New while it is above
+   * `read_seq`.
+   * </pre>
+   *
+   * <code>int64 news_seq = 19 [json_name = "newsSeq"];</code>
+   * @return The newsSeq.
+   */
+  @java.lang.Override
+  public long getNewsSeq() {
+    return newsSeq_;
+  }
+  /**
+   * <pre>
+   * What is new for the user on this run's lead (`RunNews`): the number of the newest such event. New while it is above
+   * `read_seq`.
+   * </pre>
+   *
+   * <code>int64 news_seq = 19 [json_name = "newsSeq"];</code>
+   * @param value The newsSeq to set.
+   */
+  private void setNewsSeq(long value) {
+    
+    newsSeq_ = value;
+  }
+  /**
+   * <pre>
+   * What is new for the user on this run's lead (`RunNews`): the number of the newest such event. New while it is above
+   * `read_seq`.
+   * </pre>
+   *
+   * <code>int64 news_seq = 19 [json_name = "newsSeq"];</code>
+   */
+  private void clearNewsSeq() {
+
+    newsSeq_ = 0L;
+  }
+
+  public static final int READ_SEQ_FIELD_NUMBER = 20;
+  private long readSeq_;
+  /**
+   * <pre>
+   * The newest event of the run the user has read, on any of their devices (`MarkRead`).
+   * </pre>
+   *
+   * <code>int64 read_seq = 20 [json_name = "readSeq"];</code>
+   * @return The readSeq.
+   */
+  @java.lang.Override
+  public long getReadSeq() {
+    return readSeq_;
+  }
+  /**
+   * <pre>
+   * The newest event of the run the user has read, on any of their devices (`MarkRead`).
+   * </pre>
+   *
+   * <code>int64 read_seq = 20 [json_name = "readSeq"];</code>
+   * @param value The readSeq to set.
+   */
+  private void setReadSeq(long value) {
+    
+    readSeq_ = value;
+  }
+  /**
+   * <pre>
+   * The newest event of the run the user has read, on any of their devices (`MarkRead`).
+   * </pre>
+   *
+   * <code>int64 read_seq = 20 [json_name = "readSeq"];</code>
+   */
+  private void clearReadSeq() {
+
+    readSeq_ = 0L;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.Run parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -2406,6 +2485,89 @@ public  final class Run extends
       return this;
     }
 
+    /**
+     * <pre>
+     * What is new for the user on this run's lead (`RunNews`): the number of the newest such event. New while it is above
+     * `read_seq`.
+     * </pre>
+     *
+     * <code>int64 news_seq = 19 [json_name = "newsSeq"];</code>
+     * @return The newsSeq.
+     */
+    @java.lang.Override
+    public long getNewsSeq() {
+      return instance.getNewsSeq();
+    }
+    /**
+     * <pre>
+     * What is new for the user on this run's lead (`RunNews`): the number of the newest such event. New while it is above
+     * `read_seq`.
+     * </pre>
+     *
+     * <code>int64 news_seq = 19 [json_name = "newsSeq"];</code>
+     * @param value The newsSeq to set.
+     * @return This builder for chaining.
+     */
+    public Builder setNewsSeq(long value) {
+      copyOnWrite();
+      instance.setNewsSeq(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What is new for the user on this run's lead (`RunNews`): the number of the newest such event. New while it is above
+     * `read_seq`.
+     * </pre>
+     *
+     * <code>int64 news_seq = 19 [json_name = "newsSeq"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearNewsSeq() {
+      copyOnWrite();
+      instance.clearNewsSeq();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * The newest event of the run the user has read, on any of their devices (`MarkRead`).
+     * </pre>
+     *
+     * <code>int64 read_seq = 20 [json_name = "readSeq"];</code>
+     * @return The readSeq.
+     */
+    @java.lang.Override
+    public long getReadSeq() {
+      return instance.getReadSeq();
+    }
+    /**
+     * <pre>
+     * The newest event of the run the user has read, on any of their devices (`MarkRead`).
+     * </pre>
+     *
+     * <code>int64 read_seq = 20 [json_name = "readSeq"];</code>
+     * @param value The readSeq to set.
+     * @return This builder for chaining.
+     */
+    public Builder setReadSeq(long value) {
+      copyOnWrite();
+      instance.setReadSeq(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The newest event of the run the user has read, on any of their devices (`MarkRead`).
+     * </pre>
+     *
+     * <code>int64 read_seq = 20 [json_name = "readSeq"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearReadSeq() {
+      copyOnWrite();
+      instance.clearReadSeq();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Run)
   }
   @java.lang.Override
@@ -2441,12 +2603,14 @@ public  final class Run extends
             "leadId_",
             "leadRequest_",
             "leadProjects_",
+            "newsSeq_",
+            "readSeq_",
           };
           java.lang.String info =
-              "\u0000\u0012\u0000\u0001\u0001\u0012\u0012\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0014\u0000\u0001\u0001\u0014\u0014\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\f\u0004\u1009\u0000\u0005\u1009\u0001\u0006\u0007\u0007\u0007\b\u1009\u0002" +
               "\t\u0208\n\u1009\u0003\u000b\u0002\f\u0208\r\u0208\u000e\u0208\u000f\u0208\u0010" +
-              "\u0208\u0011\u1009\u0004\u0012\u021a";
+              "\u0208\u0011\u1009\u0004\u0012\u021a\u0013\u0002\u0014\u0002";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -944,6 +944,7 @@ func (d *Daemon) drainSpool(ctx context.Context) {
 func (d *Daemon) applyEvents(tx *store.Tx, a *v1.Agent, evs []*adapterv1.AgentEvent, served ...turnServed) error {
 	before := reducer.Of(a)
 	s := before
+	answered := false
 	for _, ev := range evs {
 		if ev.GetProcessExited() != nil {
 			if err := undeliverLost(tx, a.Id); err != nil {
@@ -976,6 +977,8 @@ func (d *Daemon) applyEvents(tx *store.Tx, a *v1.Agent, evs []*adapterv1.AgentEv
 			if err := d.clearFreeHold(tx, a, served...); err != nil {
 				return err
 			}
+			// A lead's reply to the user's own word is new for them; a turn agents' mail started is not.
+			answered = answered || a.Role == v1.AgentRole_AGENT_ROLE_ROOT && a.UserTurnAt != nil
 		}
 		if prevID != "" && s.SessionID != prevID {
 			a.HadTurn = false // a new conversation (a /clear, a reset) has had no turn yet
@@ -993,6 +996,11 @@ func (d *Daemon) applyEvents(tx *store.Tx, a *v1.Agent, evs []*adapterv1.AgentEv
 	}
 	if err := tx.PutAgent(a); err != nil {
 		return err
+	}
+	if answered {
+		if err := noteNews(tx, a.RunId, a.Id); err != nil {
+			return err
+		}
 	}
 	// The server-side experiment this session latched appeared or changed (watch-only): one committed event
 	// in the same transaction, before the no-state-change return below, so the user is told once and the

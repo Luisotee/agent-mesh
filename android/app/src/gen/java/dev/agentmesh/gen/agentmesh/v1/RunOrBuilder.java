@@ -333,4 +333,25 @@ public interface RunOrBuilder extends
    */
   com.google.protobuf.ByteString
       getLeadProjectsBytes(int index);
+
+  /**
+   * <pre>
+   * What is new for the user on this run's lead (`RunNews`): the number of the newest such event. New while it is above
+   * `read_seq`.
+   * </pre>
+   *
+   * <code>int64 news_seq = 19 [json_name = "newsSeq"];</code>
+   * @return The newsSeq.
+   */
+  long getNewsSeq();
+
+  /**
+   * <pre>
+   * The newest event of the run the user has read, on any of their devices (`MarkRead`).
+   * </pre>
+   *
+   * <code>int64 read_seq = 20 [json_name = "readSeq"];</code>
+   * @return The readSeq.
+   */
+  long getReadSeq();
 }
