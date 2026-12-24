@@ -231,10 +231,10 @@ function Ring({ size, used, color }: { size: number; used: number; color: string
 export function Limits({ plans, held }: { plans: Plan[]; held: { model: Model; until: string } }) {
   return (
     <div className="grid gap-3">
-      <table className="w-full table-fixed text-left">
+      <table className="w-full text-left">
         <thead className="text-[12px] text-app-muted">
           <tr>
-            <td className="w-[34%]" />
+            <td />
             {["5 hours", "Week", "Month"].map((h) => (
               <th key={h} className="pb-2 font-normal">
                 {h}
@@ -246,7 +246,7 @@ export function Limits({ plans, held }: { plans: Plan[]; held: { model: Model; u
           {plans.map((p) => (
             <tr key={p.name} className="align-top">
               <th className="py-1.5 text-[13.5px] font-bold">
-                <span className="flex items-center gap-2">
+                <span className="flex items-center gap-2 whitespace-nowrap">
                   <Mark cli={p.cli} colored className="size-3.5 shrink-0" />
                   {p.name}
                 </span>
@@ -255,7 +255,9 @@ export function Limits({ plans, held }: { plans: Plan[]; held: { model: Model; u
                 <td key={i} className="py-1.5">
                   {w && (
                     <span className="flex items-center gap-1.5">
-                      <Ring size={20} used={w[0]} color={usedColor(p.cli, w[0])} />
+                      <span className="max-[380px]:hidden">
+                        <Ring size={20} used={w[0]} color={usedColor(p.cli, w[0])} />
+                      </span>
                       <span className="grid text-[13px] leading-tight">
                         <span className={cn(w[0] >= 90 && "text-app-need")}>{w[0]}%</span>
                         <span className="text-[11px] whitespace-nowrap text-app-muted">{w[1]}</span>

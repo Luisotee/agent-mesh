@@ -10,6 +10,7 @@ import { buttonVariants } from "@/components/ui/button"
 import { COST, INSTALL, NEEDS, PERMISSIONS, RELAY, RELEASES, REPO, SYSTEMS, doc } from "@/content"
 import { CLIS, TASKS, ember, sonnet } from "@/facts"
 import { cn } from "@/lib/utils"
+import { BackToInstall } from "./back-to-install"
 import { Story } from "./story"
 import { SuperProject } from "./super"
 
@@ -66,13 +67,17 @@ function Notes({ of }: { of: { title: string; text: ReactNode }[] }) {
 export function Page() {
   return (
     <>
+      <a href="#content" className="sr-only z-30 rounded-full bg-foreground px-5 py-3 text-base text-white focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
+        Skip to content
+      </a>
       <header className="absolute inset-x-0 top-0 z-10 mx-auto flex max-w-[84rem] items-center justify-between px-5 py-5 sm:px-8">
         <Logo className="text-2xl" />
         <a href={REPO} data-count="github" className={buttonVariants({ variant: "ghost", className: "text-base" })}>
           GitHub
         </a>
       </header>
-      <main>
+      <BackToInstall />
+      <main id="content" tabIndex={-1} className="outline-none">
         <Story />
 
         <Part className="bg-[#f1f3f6]" title="One lead, every repo it takes" text="Put your repos in a super project, a group you work on together, and one lead splits the work between them. Each agent works inside its own repo, by that repo's rules.">
