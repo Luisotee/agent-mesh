@@ -246,8 +246,6 @@ export interface AppModel {
   api: DesktopApi
   load(): Promise<void>
   addHost(h: NewHost): Promise<void>
-  /** Connects to the daemon found on this machine (`api.local`) and saves it as a host; `setup`: opens the setup chat on it. */
-  connectLocal(id: string, setup?: boolean): Promise<void>
   /** Opens the chat with the setup agent of a host, starting it if it isn't running. `kind` names its CLI (another CLI restarts setup on it); `tier` its model tier. */
   openSetup(hostId: string, kind?: string, tier?: string): Promise<void>
   removeHost(id: string): Promise<void>
@@ -453,8 +451,7 @@ export function setupMessage(e: unknown): string {
 export function createAppModel(api: DesktopApi): AppModel {
   const store = createStore<AppState>(() => ({ loaded: false, hosts: [], tab: 'chat', settingsOpen: false, pairOpen: false, watchOpen: false, paletteOpen: false, findOpen: false, firstRun: false, sidebarCollapsed: false, layout: 'desktop', drawerOpen: false, sheetOpen: false, hidden: {}, closedTabs: [], panelOpen: true, drafts: {}, settingsQuery: '', pins: {}, viewRequests: [], notices: [], shells: {}, shellsError: {}, ...emptyWorkspace() }))
   const set = store.setState
-  // What the tray shows: how many things wait on the user across the hosts, and what closing the window does
-  // (the first host's `app.tray.close_to_tray`: the tray is the app's, not one host's).
+  // What the page's title and badge show: how many things wait on the user across the hosts.
   let waiting = -1
   const recount = () => {
     const n = store.getState().hosts.reduce((sum, h) => sum + waitingCount(h.store.getState().waiting, h.store.getState().permissions, h.store.getState().runs, h.store.getState().agents), 0)
@@ -462,10 +459,6 @@ export function createAppModel(api: DesktopApi): AppModel {
       waiting = n
       api.shell.setWaiting(n)
     }
-  }
-  const configure = () => {
-    const first = store.getState().hosts[0]
-    api.shell.configure({ closeToTray: appPrefs(first?.store.getState().settings ?? {}).closeToTray })
   }
   const shellFrames: Record<string, number> = {} // per host: the shell frames seen, to notice one that came while ListShells was on its way
   const hooks: HostHooks = {
@@ -521,7 +514,6 @@ export function createAppModel(api: DesktopApi): AppModel {
           const kept = pruneDismissed(held, rt.info.id, s.agents)
           if (kept !== held) set({ dismissed: kept })
         }
-        if (s.settings !== prev.settings && store.getState().hosts[0] === rt) configure()
       }),
     )
   /** A click that started the app (the web client opened from a pushed notification) waits for the host list. */
@@ -540,7 +532,6 @@ export function createAppModel(api: DesktopApi): AppModel {
     watch(rt)
     set((s) => ({ hosts: [...s.hosts, rt], hostId: info.id, agentId: undefined, firstRun: false }))
     recount()
-    configure()
     // The first run's connection is a new install: the first thing the user sees is the assistant. A host added any
     // other way (by hand, or through the add dialog's "Look for a daemon") may have weeks of runs: starting an agent
     // there is the user's call (the empty pane offers it).
@@ -560,10 +551,9 @@ export function createAppModel(api: DesktopApi): AppModel {
       }
       const back = layout ? restoreOf(layout, new Set(hosts.map((h) => h.info.id))) : {}
       saved = layout ? JSON.stringify(layout) : ''
-      set({ ...back, loaded: true, hosts, hostId: back.hostId ?? hosts[0]?.info.id, error: undefined, firstRun: hosts.length === 0 && !api.hosts.fixed })
+      set({ ...back, loaded: true, hosts, hostId: back.hostId ?? hosts[0]?.info.id, error: undefined, firstRun: hosts.length === 0 })
       restored = true
       recount()
-      configure()
     } catch (e) {
       set({ loaded: true, error: String(e) })
     }
@@ -578,9 +568,6 @@ export function createAppModel(api: DesktopApi): AppModel {
     load: () => (loading ??= loadHosts()),
     async addHost(h) {
       await adopt(await api.hosts.add(h))
-    },
-    async connectLocal(id, setup = false) {
-      await adopt(await api.local.connect(id), setup)
     },
     async openSetup(hostId, kind, tier) {
       const host = store.getState().hosts.find((h) => h.info.id === hostId)
@@ -612,7 +599,6 @@ export function createAppModel(api: DesktopApi): AppModel {
         return { ...forgetHost(s, id), shells, shellsError, pins, hidden, closedTabs: s.closedTabs.filter((t) => t.hostId !== id), viewRequests: s.viewRequests.filter((r) => r.hostId !== id), hosts, hostId: s.hostId === id ? hosts[0]?.info.id : s.hostId, agentId: s.hostId === id ? undefined : s.agentId }
       })
       recount()
-      configure()
     },
     selectHost: (id) =>
       set((s) => ({ hostId: id, agentId: undefined, settingsOpen: false, pairOpen: false, watchOpen: false, views: s.hostId && s.agentId ? { ...s.views, [tabKey({ hostId: s.hostId, agentId: s.agentId })]: s.tab } : s.views })),

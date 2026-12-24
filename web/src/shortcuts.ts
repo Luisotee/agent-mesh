@@ -78,21 +78,7 @@ export function useShortcuts(): void {
         app.openPalette(true)
       }
     }
-    // Main zooms on Ctrl+-/=/0 before the page sees the key: it is told when a terminal has the focus, to leave them.
-    let term = false
-    const tell = (t: EventTarget | null) => {
-      const now = inTerminal(t)
-      if (now !== term) app.api.terminalFocus?.((term = now))
-    }
-    const onIn = (e: FocusEvent) => tell(e.target)
-    const onOut = (e: FocusEvent) => tell(e.relatedTarget)
     window.addEventListener('keydown', onKey, true)
-    window.addEventListener('focusin', onIn)
-    window.addEventListener('focusout', onOut)
-    return () => {
-      window.removeEventListener('keydown', onKey, true)
-      window.removeEventListener('focusin', onIn)
-      window.removeEventListener('focusout', onOut)
-    }
+    return () => window.removeEventListener('keydown', onKey, true)
   }, [app])
 }

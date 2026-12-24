@@ -1,6 +1,6 @@
-// After `vite build -c vite.web.config.ts`: the web build's page is index.html, which is what meshd serves (`--web-dir`);
+// After `vite build`: the web build's page is index.html, which is what meshd serves (`--web-dir`);
 // the service worker's cache is named for this build (its hash replaces __BUILD__ in sw.js: a new build, a new cache);
-// and the icons are drawn into the build (scripts/make-icons.mjs --web).
+// and the icons are drawn into the build (scripts/make-icons.mjs).
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync, renameSync, writeFileSync } from 'node:fs'
@@ -15,4 +15,4 @@ const sw = path.join(dir, 'sw.js')
 const stamped = readFileSync(sw, 'utf8').replace('__BUILD__', build)
 if (stamped.includes('__BUILD__')) throw new Error('sw.js has no build stamp to fill in')
 writeFileSync(sw, stamped)
-execFileSync(process.execPath, [path.join(import.meta.dirname, 'make-icons.mjs'), '--web', dir], { stdio: 'inherit' })
+execFileSync(process.execPath, [path.join(import.meta.dirname, 'make-icons.mjs'), dir], { stdio: 'inherit' })

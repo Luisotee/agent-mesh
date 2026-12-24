@@ -87,12 +87,10 @@ function sidebarHost(h: HostRuntime, s: HostState, prev?: { from: HostState; out
   const up = s.conn.kind === 'ready'
   const down = up ? undefined : `${h.info.name} is ${CONN_WORD[s.conn.kind] ?? s.conn.kind}${s.conn.kind === 'reconnecting' || s.conn.kind === 'stopped' ? `: ${'error' in s.conn ? s.conn.error : s.conn.message}` : ''}`
   const loading = !s.synced && (s.conn.kind === 'connecting' || s.conn.kind === 'ready')
-  const here = h.info.kind === 'state-dir' || !!h.info.here
-  if (prev && f && prev.out.here === here && prev.out.loading === loading && f.runs === s.runs && f.agents === s.agents && f.waiting === s.waiting && f.settings === s.settings && prev.out.up === up && prev.out.down === down && prev.out.hostName === h.info.name) return prev.out
+  if (prev && f && prev.out.loading === loading && f.runs === s.runs && f.agents === s.agents && f.waiting === s.waiting && f.settings === s.settings && prev.out.up === up && prev.out.down === down && prev.out.hostName === h.info.name) return prev.out
   return {
     hostId: h.info.id,
     hostName: h.info.name,
-    here,
     up,
     down,
     loading,

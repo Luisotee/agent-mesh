@@ -1,9 +1,4 @@
 node_modules/
-dist/
 dist-web/
 dist-hosted/
 src/web/wasm/
-dist-electron/
-test-results/
-build/
-release/

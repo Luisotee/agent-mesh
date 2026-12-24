@@ -250,11 +250,9 @@ function LocalPairPanel({ host }: { host: HostRuntime }) {
  * browser opens the page from the host itself. The token is in the link's fragment, which a browser never sends anywhere.
  */
 /**
- * Whether the host runs on the machine this window is on: a state dir, an address at loopback, or the daemon the app
- * scans for. A browser link opens at the host's own loopback address, which is only this machine's for such a host.
+ * Whether the host runs on the machine this window is on: its address is at loopback. A browser link opens at the host's own loopback address, which is only this machine's for such a host.
  */
 function onThisMachine(info: HostRuntime['info']): boolean {
-  if (info.here === true || info.kind === 'state-dir') return true
   if (info.kind !== 'tcp') return false
   const name = info.target.replace(/:\d+$/, '').replace(/^\[|\]$/g, '')
   return name === 'localhost' || name === '::1' || /^127\./.test(name)

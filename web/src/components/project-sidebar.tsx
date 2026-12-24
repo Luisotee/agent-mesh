@@ -209,7 +209,7 @@ function HostSectionView({ section: h, many, hidden, filtering, onAdd }: { secti
     <section aria-label={`Host ${h.hostName}`}>
       <div className="flex items-center justify-between gap-1 pr-2 pl-3">
         <h2 className="flex min-w-0 items-center gap-1.5 pt-2 pb-0.5 text-xs font-semibold text-muted-foreground">
-          {!h.here && <Server className="size-3.5 shrink-0" aria-hidden />}
+          <Server className="size-3.5 shrink-0" aria-hidden />
           <span className="truncate">{h.hostName}</span>
           {!h.up && <Tip label={h.down ?? ''}><Chip tabIndex={0}>offline</Chip></Tip>}
         </h2>

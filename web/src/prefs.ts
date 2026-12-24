@@ -8,7 +8,6 @@ import type { Setting } from './gen/agentmesh/v1/types_pb'
  */
 export interface AppPrefs {
   notifySound: boolean
-  closeToTray: boolean
   /** What a worker that starts while the app is open does (`app.dock.new_agents`). */
   dockNewAgents: DockNewAgents
   /** The host's choice of theme (a name from `shared/themes`; an unknown one falls back to the default). */
@@ -30,7 +29,6 @@ export function jsonOf(s: Setting | undefined): unknown {
  */
 export const DEFAULT_PREFS: AppPrefs = {
   notifySound: true,
-  closeToTray: false,
   dockNewAgents: 'dock',
   theme: 'Dracula',
   openViews: false,
@@ -44,7 +42,6 @@ export function appPrefs(settings: Record<string, Setting>): AppPrefs {
   const dock = jsonOf(settings['app.dock.new_agents'])
   return {
     notifySound: bool('app.notify.sound', DEFAULT_PREFS.notifySound),
-    closeToTray: bool('app.tray.close_to_tray', DEFAULT_PREFS.closeToTray),
     dockNewAgents: DOCK_MODES.includes(dock as string) ? (dock as DockNewAgents) : DEFAULT_PREFS.dockNewAgents,
     openViews: bool('app.open_views', DEFAULT_PREFS.openViews),
     theme: typeof jsonOf(settings['app.theme']) === 'string' ? (jsonOf(settings['app.theme']) as string) : DEFAULT_PREFS.theme,

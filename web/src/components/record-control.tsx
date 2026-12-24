@@ -9,7 +9,6 @@ import { useApp, useSelectedHost } from '@/context'
 import { RecordingState, type Recording } from '@/gen/agentmesh/v1/voice_pb'
 import { refusal } from '@/models'
 import { captureProblem, clock, importAudio, recordingSnapshot, startMeeting, stopMeeting, subscribeRecording } from '@/recorder'
-import type { SystemAudio } from '../../shared/api'
 
 const STILL_MS = 25 * 60_000
 
@@ -25,9 +24,6 @@ export function RecordControl({ compact }: { compact?: boolean }) {
   const snap = useSyncExternalStore(subscribeRecording, recordingSnapshot)
   const [now, setNow] = useState(Date.now())
   const [title, setTitle] = useState('')
-  // How this computer's own audio can be recorded (main knows: Windows, macOS 14.2+, Linux with pactl); nothing until it answers.
-  const [sys, setSys] = useState<SystemAudio>({ method: 'none' })
-  const [system, setSystem] = useState(true)
   const [importing, setImporting] = useState<{ sent: number; total: number }>()
   const fileInput = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -39,9 +35,6 @@ export function RecordControl({ compact }: { compact?: boolean }) {
     const id = setInterval(() => setNow(Date.now()), 500)
     return () => clearInterval(id)
   }, [running])
-  useEffect(() => {
-    void app.api.recorder.systemAudio().then(setSys, () => {})
-  }, [app.api.recorder])
   useEffect(() => {
     if (!open || !host) return
     let live = true
@@ -57,10 +50,9 @@ export function RecordControl({ compact }: { compact?: boolean }) {
     if (!host || busy) return
     setBusy(true)
     try {
-      const r = await startMeeting({ client: host.client, hostId: host.info.id, api: app.api.recorder, title, system: system && sys.method !== 'none', systemAudio: sys })
+      await startMeeting({ client: host.client, hostId: host.info.id, title })
       setTitle('')
       setOpen(false)
-      if (r.warning) app.notify(r.warning, 'info')
     } catch (e) {
       app.notify(e instanceof DOMException ? captureProblem(e) : refusal(e), 'error')
     } finally {
@@ -132,13 +124,7 @@ export function RecordControl({ compact }: { compact?: boolean }) {
       >
         <p className="text-xs text-muted-foreground">Record a meeting, an interview or a note. An agent reads the transcript afterwards; the audio is deleted once it is transcribed.</p>
         <Input aria-label="Title (optional)" placeholder="Title (optional hint: what it is about)" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} />
-        {sys.method !== 'none' ? (
-          <label className="flex items-center gap-2 text-xs">
-            <input type="checkbox" checked={system} onChange={(e) => setSystem(e.target.checked)} /> Also record this computer's audio (the other side of a call)
-          </label>
-        ) : (
-          sys.reason && <p className="text-xs text-muted-foreground">{sys.reason}</p>
-        )}
+        <p className="text-xs text-muted-foreground">A browser can't record this computer's own audio: the recording has your microphone only. The desktop app records both.</p>
         <Button type="submit" size="sm" disabled={busy || !!importing}>
           <AudioLines /> {busy ? 'Starting…' : 'Start recording'}
         </Button>

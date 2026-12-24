@@ -31,7 +31,7 @@ export function HostedSignIn({ onDone, opened }: { onDone?: () => void; opened?:
     setBusy(true)
     setError('')
     try {
-      await app.addHost({ name: '', kind: 'pair', link, deviceName: deviceName() })
+      await app.addHost({ link, deviceName: deviceName() })
       onDone?.()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))

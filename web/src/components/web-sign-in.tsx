@@ -21,7 +21,7 @@ export function WebSignIn() {
     setBusy(true)
     setError('')
     try {
-      await app.addHost({ name: '', kind: 'pair', link: link.trim(), deviceName: deviceName() })
+      await app.addHost({ link: link.trim(), deviceName: deviceName() })
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {

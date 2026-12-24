@@ -1,7 +1,6 @@
 import path from 'node:path'
-import react from '@vitejs/plugin-react'
-import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
+import { common } from './vite.config'
 
 /**
  * The hosted web client's build (`pnpm build:hosted` → `dist-hosted/`, by scripts/build-hosted.sh, which first builds
@@ -10,10 +9,7 @@ import { defineConfig } from 'vite'
  * (the doc gives it). `VITE_DEFAULT_RELAY` names the relay the sign-in screen offers first.
  */
 export default defineConfig({
-  base: '/',
-  publicDir: 'public-web',
-  plugins: [react(), tailwindcss()],
-  resolve: { alias: { '@': path.resolve(import.meta.dirname, 'src') } },
+  ...common,
   build: {
     outDir: 'dist-hosted',
     emptyOutDir: true,
