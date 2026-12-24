@@ -97,7 +97,7 @@ export const DetailHead = ({ name, titled, children }: { name: string; titled?: 
 // ── groups and rows ──
 
 /** Rows under a name, with what adds to them at the right. */
-export function Section({ name, count, action, children, id }: { name?: string; count?: number; action?: ReactNode; children: ReactNode; id?: string }) {
+export function Section({ name, count, action, children, id }: { name?: string; count?: number | string; action?: ReactNode; children: ReactNode; id?: string }) {
   return (
     <section aria-label={name} id={id} className="flex flex-col gap-2.5">
       {(name || action) && (
@@ -125,7 +125,7 @@ export function Row({ icon: Icon, mark, name, chips, lines = [], wrong, actions,
           {wrong && <p title={wrong} className="line-clamp-3 text-sm text-needtx">{wrong}</p>}
           {children}
         </div>
-        {actions && <div className="ml-auto flex shrink-0 items-center gap-1.5">{actions}</div>}
+        {actions && <div className="ml-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-1.5">{actions}</div>}
       </div>
     </li>
   )
