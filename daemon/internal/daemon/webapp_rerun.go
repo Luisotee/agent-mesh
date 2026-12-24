@@ -118,7 +118,8 @@ func courierFailure(r store.Reader, a *v1.Agent) string {
 // rerunFailedCouriers is the periodic pass beside the review passes: a routed courier whose answer failed, never came,
 // or said the question needs this machine has its ask run again on the CLIs (the app is not a candidate for the re-run),
 // once. A courier at its CLI's usage limit, routed or asked for by name, is replaced by another of the same app; only a
-// routed one falls to a CLI when the app can't take it. The caller gets the re-run's answer in the ask it already made; nothing is sent twice for the same courier.
+// routed one falls to a CLI when the app can't take it. The caller gets the re-run's answer in the ask it already made;
+// nothing is sent twice for the same courier.
 func (d *Daemon) rerunFailedCouriers(ctx context.Context) {
 	r := d.store.Read(ctx)
 	all, err := r.AllAgents()
