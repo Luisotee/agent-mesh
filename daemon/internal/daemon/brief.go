@@ -202,6 +202,9 @@ func (d *Daemon) renderBrief(ctx context.Context, r store.Reader, run *v1.Run, a
 	}
 	if isRoot { // the user's brakes: repos they merge or approve plans in, and what to ask before
 		out = append(out, d.autonomyBrief(r, run)...)
+		if me != nil && run != nil {
+			out = append(out, d.lastSign(ctx, me))
+		}
 	}
 	if isRoot { // what the user reads first when they come back: the headline and the decisions the lead recorded
 		out = append(out, d.overviewBrief(r, run)...)

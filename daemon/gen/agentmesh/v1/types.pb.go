@@ -1443,7 +1443,11 @@ type Agent struct {
 	// engine's own reason at the pick (busy with whom, loading, its last start failed, held, off), or that it could run
 	// and ranked below the pick. Empty when it runs on a local model, none is rated for its work, or its caller named
 	// the CLI or model.
-	LocalPassed   string `protobuf:"bytes,78,opt,name=local_passed,json=localPassed,proto3" json:"local_passed,omitempty"`
+	LocalPassed string `protobuf:"bytes,78,opt,name=local_passed,json=localPassed,proto3" json:"local_passed,omitempty"`
+	// When a person last did something at this agent: a prompt, a message, an interrupt or a denied permission from a
+	// paired device, or keys in its terminal from an attached client. Written by the daemon alone, never by what an
+	// agent sends or says; unset when it knows of none.
+	PersonAt      *timestamppb.Timestamp `protobuf:"bytes,79,opt,name=person_at,json=personAt,proto3" json:"person_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2017,6 +2021,13 @@ func (x *Agent) GetLocalPassed() string {
 	return ""
 }
 
+func (x *Agent) GetPersonAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PersonAt
+	}
+	return nil
+}
+
 // Profile is a named pick beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and
 // tools, with a note on when to use it. Its fields are the resolved ones, inheritance from its base tier applied.
 type Profile struct {
@@ -2458,13 +2469,25 @@ type Message struct {
 	// by the rules that read a run's own instructions.
 	Lateral bool `protobuf:"varint,19,opt,name=lateral,proto3" json:"lateral,omitempty"`
 	// A wait on a pull request (SendMessageRequest.on_pr): the PR's URL and what ends it ("merge" or "checks"). Empty
-	// for any other wait.
+	// for any other wait: `wait_on` is then `job` (something running) or `person`, or empty when the sender didn't say.
 	WaitOnPr string `protobuf:"bytes,20,opt,name=wait_on_pr,json=waitOnPr,proto3" json:"wait_on_pr,omitempty"`
 	WaitOn   string `protobuf:"bytes,21,opt,name=wait_on,json=waitOn,proto3" json:"wait_on,omitempty"`
 	// Set once the wait has ended: "merged", "closed", "checks passed @<head>", or "expired". Empty while it waits.
 	WaitEnded string `protobuf:"bytes,22,opt,name=wait_ended,json=waitEnded,proto3" json:"wait_ended,omitempty"`
 	// A task that sends the worker's work back (SendMessageRequest.redo): counted as a send-back in `mesh ratings`.
-	Redo          bool `protobuf:"varint,23,opt,name=redo,proto3" json:"redo,omitempty"`
+	Redo bool `protobuf:"varint,23,opt,name=redo,proto3" json:"redo,omitempty"`
+	// On a question or wait to the sender's parent: what the daemon itself knows of a person at the sender (who refused
+	// its last call, when a person last acted there). Written by the daemon, never by the sender; empty when there is
+	// nothing to say.
+	PersonRecord string `protobuf:"bytes,24,opt,name=person_record,json=personRecord,proto3" json:"person_record,omitempty"`
+	// On a lead's question to the user (SendMessageRequest.only, default, meanwhile): why only the user can answer it
+	// (`hands`, `brake`, `outward`, `refusal`, `choice`), what the lead does without an answer, and what goes on until then.
+	Only      string `protobuf:"bytes,25,opt,name=only,proto3" json:"only,omitempty"`
+	Default   string `protobuf:"bytes,26,opt,name=default,proto3" json:"default,omitempty"`
+	Meanwhile string `protobuf:"bytes,27,opt,name=meanwhile,proto3" json:"meanwhile,omitempty"`
+	// With person_record: a person's refusal stands at the sender. A lead on another host reads it here, since that
+	// host's record of the person is not in its own daemon.
+	PersonRefused bool `protobuf:"varint,28,opt,name=person_refused,json=personRefused,proto3" json:"person_refused,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2656,6 +2679,41 @@ func (x *Message) GetWaitEnded() string {
 func (x *Message) GetRedo() bool {
 	if x != nil {
 		return x.Redo
+	}
+	return false
+}
+
+func (x *Message) GetPersonRecord() string {
+	if x != nil {
+		return x.PersonRecord
+	}
+	return ""
+}
+
+func (x *Message) GetOnly() string {
+	if x != nil {
+		return x.Only
+	}
+	return ""
+}
+
+func (x *Message) GetDefault() string {
+	if x != nil {
+		return x.Default
+	}
+	return ""
+}
+
+func (x *Message) GetMeanwhile() string {
+	if x != nil {
+		return x.Meanwhile
+	}
+	return ""
+}
+
+func (x *Message) GetPersonRefused() bool {
+	if x != nil {
+		return x.PersonRefused
 	}
 	return false
 }
@@ -7128,7 +7186,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"userMerges\x12\x1d\n" +
 	"\n" +
 	"ask_before\x18\x03 \x03(\tR\taskBefore\x12&\n" +
-	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xb0\x14\n" +
+	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xe9\x14\n" +
 	"\x05Agent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x12\n" +
@@ -7226,7 +7284,8 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\x02ui\x18K \x01(\bH\x00R\x02ui\x88\x01\x01\x12\x13\n" +
 	"\x05ui_by\x18L \x01(\tR\x04uiBy\x12+\n" +
 	"\x04step\x18M \x01(\x0e2\x17.agentmesh.v1.AgentStepR\x04step\x12!\n" +
-	"\flocal_passed\x18N \x01(\tR\vlocalPassedB\x05\n" +
+	"\flocal_passed\x18N \x01(\tR\vlocalPassed\x127\n" +
+	"\tperson_at\x18O \x01(\v2\x1a.google.protobuf.TimestampR\bpersonAtB\x05\n" +
 	"\x03_uiJ\x04\b=\x10>R\x06trials\"\xa8\x03\n" +
 	"\aProfile\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
@@ -7270,7 +7329,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\frequested_by\x18\b \x01(\v2\x13.agentmesh.v1.ActorR\vrequestedBy\x12\x14\n" +
 	"\x05fresh\x18\t \x01(\bR\x05fresh\x12\x18\n" +
 	"\aaccount\x18\n" +
-	" \x01(\tR\aaccount\"\x80\x06\n" +
+	" \x01(\tR\aaccount\"\x98\a\n" +
 	"\aMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12'\n" +
@@ -7300,7 +7359,12 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"\await_on\x18\x15 \x01(\tR\x06waitOn\x12\x1d\n" +
 	"\n" +
 	"wait_ended\x18\x16 \x01(\tR\twaitEnded\x12\x12\n" +
-	"\x04redo\x18\x17 \x01(\bR\x04redo\":\n" +
+	"\x04redo\x18\x17 \x01(\bR\x04redo\x12#\n" +
+	"\rperson_record\x18\x18 \x01(\tR\fpersonRecord\x12\x12\n" +
+	"\x04only\x18\x19 \x01(\tR\x04only\x12\x18\n" +
+	"\adefault\x18\x1a \x01(\tR\adefault\x12\x1c\n" +
+	"\tmeanwhile\x18\x1b \x01(\tR\tmeanwhile\x12%\n" +
+	"\x0eperson_refused\x18\x1c \x01(\bR\rpersonRefused\":\n" +
 	"\x06Cursor\x12\x1e\n" +
 	"\n" +
 	"generation\x18\x01 \x01(\tR\n" +
@@ -7830,111 +7894,112 @@ var file_agentmesh_v1_types_proto_depIdxs = []int32{
 	80,  // 21: agentmesh.v1.Agent.last_reset:type_name -> agentmesh.v1.RootReset
 	77,  // 22: agentmesh.v1.Agent.user_turn_at:type_name -> google.protobuf.Timestamp
 	4,   // 23: agentmesh.v1.Agent.step:type_name -> agentmesh.v1.AgentStep
-	18,  // 24: agentmesh.v1.Profile.stats:type_name -> agentmesh.v1.ProfileStats
-	77,  // 25: agentmesh.v1.Reopen.requested_at:type_name -> google.protobuf.Timestamp
-	78,  // 26: agentmesh.v1.Reopen.requested_by:type_name -> agentmesh.v1.Actor
-	78,  // 27: agentmesh.v1.Message.from:type_name -> agentmesh.v1.Actor
-	7,   // 28: agentmesh.v1.Message.type:type_name -> agentmesh.v1.MessageType
-	77,  // 29: agentmesh.v1.Message.created_at:type_name -> google.protobuf.Timestamp
-	77,  // 30: agentmesh.v1.Message.delivered_at:type_name -> google.protobuf.Timestamp
-	77,  // 31: agentmesh.v1.Message.read_at:type_name -> google.protobuf.Timestamp
-	77,  // 32: agentmesh.v1.Message.wait_until:type_name -> google.protobuf.Timestamp
-	77,  // 33: agentmesh.v1.Event.time:type_name -> google.protobuf.Timestamp
-	78,  // 34: agentmesh.v1.Event.actor:type_name -> agentmesh.v1.Actor
-	42,  // 35: agentmesh.v1.Event.run_started:type_name -> agentmesh.v1.RunStarted
-	43,  // 36: agentmesh.v1.Event.agent_spawned:type_name -> agentmesh.v1.AgentSpawned
-	44,  // 37: agentmesh.v1.Event.agent_state_changed:type_name -> agentmesh.v1.AgentStateChanged
-	45,  // 38: agentmesh.v1.Event.message_sent:type_name -> agentmesh.v1.MessageSent
-	46,  // 39: agentmesh.v1.Event.message_delivered:type_name -> agentmesh.v1.MessageDelivered
-	49,  // 40: agentmesh.v1.Event.agent_exited:type_name -> agentmesh.v1.AgentExited
-	50,  // 41: agentmesh.v1.Event.agent_adopted:type_name -> agentmesh.v1.AgentAdopted
-	62,  // 42: agentmesh.v1.Event.hook_decode_failed:type_name -> agentmesh.v1.HookDecodeFailed
-	63,  // 43: agentmesh.v1.Event.setting_changed:type_name -> agentmesh.v1.SettingChanged
-	51,  // 44: agentmesh.v1.Event.agent_reopen_requested:type_name -> agentmesh.v1.AgentReopenRequested
-	52,  // 45: agentmesh.v1.Event.agent_reopened:type_name -> agentmesh.v1.AgentReopened
-	59,  // 46: agentmesh.v1.Event.agent_phase_changed:type_name -> agentmesh.v1.AgentPhaseChanged
-	53,  // 47: agentmesh.v1.Event.agent_reopen_dropped:type_name -> agentmesh.v1.AgentReopenDropped
-	68,  // 48: agentmesh.v1.Event.device_paired:type_name -> agentmesh.v1.DevicePaired
-	69,  // 49: agentmesh.v1.Event.device_revoked:type_name -> agentmesh.v1.DeviceRevoked
-	54,  // 50: agentmesh.v1.Event.agent_retired:type_name -> agentmesh.v1.AgentRetired
-	55,  // 51: agentmesh.v1.Event.run_stopped:type_name -> agentmesh.v1.RunStopped
-	58,  // 52: agentmesh.v1.Event.reserve_changed:type_name -> agentmesh.v1.ReserveChanged
-	61,  // 53: agentmesh.v1.Event.agent_role_changed:type_name -> agentmesh.v1.AgentRoleChanged
-	81,  // 54: agentmesh.v1.Event.agent_compacted:type_name -> agentmesh.v1.AgentCompacted
-	82,  // 55: agentmesh.v1.Event.root_reset_requested:type_name -> agentmesh.v1.RootResetRequested
-	83,  // 56: agentmesh.v1.Event.root_reset_finished:type_name -> agentmesh.v1.RootResetFinished
-	47,  // 57: agentmesh.v1.Event.doorbell_failed:type_name -> agentmesh.v1.DoorbellFailed
-	48,  // 58: agentmesh.v1.Event.doorbell_held:type_name -> agentmesh.v1.DoorbellHeld
-	31,  // 59: agentmesh.v1.Event.worktree_created:type_name -> agentmesh.v1.WorktreeCreated
-	84,  // 60: agentmesh.v1.Event.pull_request_changed:type_name -> agentmesh.v1.PullRequestChanged
-	27,  // 61: agentmesh.v1.Event.prompt_queued:type_name -> agentmesh.v1.PromptQueued
-	28,  // 62: agentmesh.v1.Event.prompt_typed:type_name -> agentmesh.v1.PromptTyped
-	29,  // 63: agentmesh.v1.Event.prompt_withdrawn:type_name -> agentmesh.v1.PromptWithdrawn
-	38,  // 64: agentmesh.v1.Event.run_renamed:type_name -> agentmesh.v1.RunRenamed
-	39,  // 65: agentmesh.v1.Event.permission_changed:type_name -> agentmesh.v1.PermissionChanged
-	41,  // 66: agentmesh.v1.Event.agent_archived:type_name -> agentmesh.v1.AgentArchived
-	40,  // 67: agentmesh.v1.Event.user_notice:type_name -> agentmesh.v1.UserNotice
-	56,  // 68: agentmesh.v1.Event.run_deleted:type_name -> agentmesh.v1.RunDeleted
-	32,  // 69: agentmesh.v1.Event.run_headline_changed:type_name -> agentmesh.v1.RunHeadlineChanged
-	33,  // 70: agentmesh.v1.Event.agent_about_changed:type_name -> agentmesh.v1.AgentAboutChanged
-	36,  // 71: agentmesh.v1.Event.decision_recorded:type_name -> agentmesh.v1.DecisionRecorded
-	37,  // 72: agentmesh.v1.Event.mode_changed:type_name -> agentmesh.v1.ModeChanged
-	72,  // 73: agentmesh.v1.Event.knowledge_changed:type_name -> agentmesh.v1.KnowledgeChanged
-	73,  // 74: agentmesh.v1.Event.host_owned_changed:type_name -> agentmesh.v1.HostOwnedChanged
-	75,  // 75: agentmesh.v1.Event.secret_changed:type_name -> agentmesh.v1.SecretChanged
-	74,  // 76: agentmesh.v1.Event.deployed:type_name -> agentmesh.v1.Deployed
-	57,  // 77: agentmesh.v1.Event.agents_deleted:type_name -> agentmesh.v1.AgentsDeleted
-	35,  // 78: agentmesh.v1.Event.language_changed:type_name -> agentmesh.v1.LanguageChanged
-	60,  // 79: agentmesh.v1.Event.agent_atis_changed:type_name -> agentmesh.v1.AgentAtisChanged
-	34,  // 80: agentmesh.v1.Event.worker_noted:type_name -> agentmesh.v1.WorkerNoted
-	13,  // 81: agentmesh.v1.Event.run_lead_changed:type_name -> agentmesh.v1.RunLeadChanged
-	23,  // 82: agentmesh.v1.Event.run_news:type_name -> agentmesh.v1.RunNews
-	24,  // 83: agentmesh.v1.Event.read_marked:type_name -> agentmesh.v1.ReadMarked
-	25,  // 84: agentmesh.v1.Event.agent_step_changed:type_name -> agentmesh.v1.AgentStepChanged
-	4,   // 85: agentmesh.v1.AgentStepChanged.to:type_name -> agentmesh.v1.AgentStep
-	77,  // 86: agentmesh.v1.QueuedPrompt.created_at:type_name -> google.protobuf.Timestamp
-	78,  // 87: agentmesh.v1.QueuedPrompt.from:type_name -> agentmesh.v1.Actor
-	26,  // 88: agentmesh.v1.PromptQueued.prompt:type_name -> agentmesh.v1.QueuedPrompt
-	77,  // 89: agentmesh.v1.Worktree.created_at:type_name -> google.protobuf.Timestamp
-	30,  // 90: agentmesh.v1.WorktreeCreated.worktree:type_name -> agentmesh.v1.Worktree
-	14,  // 91: agentmesh.v1.DecisionRecorded.decision:type_name -> agentmesh.v1.RunDecision
-	11,  // 92: agentmesh.v1.RunStarted.run:type_name -> agentmesh.v1.Run
-	16,  // 93: agentmesh.v1.AgentSpawned.agent:type_name -> agentmesh.v1.Agent
-	3,   // 94: agentmesh.v1.AgentStateChanged.from:type_name -> agentmesh.v1.AgentState
-	3,   // 95: agentmesh.v1.AgentStateChanged.to:type_name -> agentmesh.v1.AgentState
-	20,  // 96: agentmesh.v1.MessageSent.message:type_name -> agentmesh.v1.Message
-	19,  // 97: agentmesh.v1.AgentReopenRequested.reopen:type_name -> agentmesh.v1.Reopen
-	19,  // 98: agentmesh.v1.AgentReopened.reopen:type_name -> agentmesh.v1.Reopen
-	19,  // 99: agentmesh.v1.AgentReopenDropped.reopen:type_name -> agentmesh.v1.Reopen
-	5,   // 100: agentmesh.v1.AgentPhaseChanged.from:type_name -> agentmesh.v1.AgentPhase
-	5,   // 101: agentmesh.v1.AgentPhaseChanged.to:type_name -> agentmesh.v1.AgentPhase
-	2,   // 102: agentmesh.v1.AgentRoleChanged.from:type_name -> agentmesh.v1.AgentRole
-	2,   // 103: agentmesh.v1.AgentRoleChanged.to:type_name -> agentmesh.v1.AgentRole
-	85,  // 104: agentmesh.v1.SettingChanged.value:type_name -> google.protobuf.Value
-	85,  // 105: agentmesh.v1.SettingChanged.previous:type_name -> google.protobuf.Value
-	85,  // 106: agentmesh.v1.Setting.value:type_name -> google.protobuf.Value
-	85,  // 107: agentmesh.v1.Setting.default:type_name -> google.protobuf.Value
-	64,  // 108: agentmesh.v1.Setting.schema:type_name -> agentmesh.v1.SettingSchema
-	77,  // 109: agentmesh.v1.Setting.updated_at:type_name -> google.protobuf.Timestamp
-	78,  // 110: agentmesh.v1.Setting.updated_by:type_name -> agentmesh.v1.Actor
-	86,  // 111: agentmesh.v1.Device.class:type_name -> agentmesh.v1.ActorClass
-	77,  // 112: agentmesh.v1.Device.created_at:type_name -> google.protobuf.Timestamp
-	77,  // 113: agentmesh.v1.Device.revoked_at:type_name -> google.protobuf.Timestamp
-	67,  // 114: agentmesh.v1.Device.push:type_name -> agentmesh.v1.PushRegistration
-	77,  // 115: agentmesh.v1.PushRegistration.registered_at:type_name -> google.protobuf.Timestamp
-	77,  // 116: agentmesh.v1.PushRegistration.last_ok_at:type_name -> google.protobuf.Timestamp
-	77,  // 117: agentmesh.v1.PushRegistration.failing_since:type_name -> google.protobuf.Timestamp
-	66,  // 118: agentmesh.v1.DevicePaired.device:type_name -> agentmesh.v1.Device
-	77,  // 119: agentmesh.v1.Host.added_at:type_name -> google.protobuf.Timestamp
-	77,  // 120: agentmesh.v1.Host.last_seen_at:type_name -> google.protobuf.Timestamp
-	77,  // 121: agentmesh.v1.RemoteRun.created_at:type_name -> google.protobuf.Timestamp
-	8,   // 122: agentmesh.v1.Account.auth:type_name -> agentmesh.v1.AccountAuth
-	77,  // 123: agentmesh.v1.Account.created_at:type_name -> google.protobuf.Timestamp
-	124, // [124:124] is the sub-list for method output_type
-	124, // [124:124] is the sub-list for method input_type
-	124, // [124:124] is the sub-list for extension type_name
-	124, // [124:124] is the sub-list for extension extendee
-	0,   // [0:124] is the sub-list for field type_name
+	77,  // 24: agentmesh.v1.Agent.person_at:type_name -> google.protobuf.Timestamp
+	18,  // 25: agentmesh.v1.Profile.stats:type_name -> agentmesh.v1.ProfileStats
+	77,  // 26: agentmesh.v1.Reopen.requested_at:type_name -> google.protobuf.Timestamp
+	78,  // 27: agentmesh.v1.Reopen.requested_by:type_name -> agentmesh.v1.Actor
+	78,  // 28: agentmesh.v1.Message.from:type_name -> agentmesh.v1.Actor
+	7,   // 29: agentmesh.v1.Message.type:type_name -> agentmesh.v1.MessageType
+	77,  // 30: agentmesh.v1.Message.created_at:type_name -> google.protobuf.Timestamp
+	77,  // 31: agentmesh.v1.Message.delivered_at:type_name -> google.protobuf.Timestamp
+	77,  // 32: agentmesh.v1.Message.read_at:type_name -> google.protobuf.Timestamp
+	77,  // 33: agentmesh.v1.Message.wait_until:type_name -> google.protobuf.Timestamp
+	77,  // 34: agentmesh.v1.Event.time:type_name -> google.protobuf.Timestamp
+	78,  // 35: agentmesh.v1.Event.actor:type_name -> agentmesh.v1.Actor
+	42,  // 36: agentmesh.v1.Event.run_started:type_name -> agentmesh.v1.RunStarted
+	43,  // 37: agentmesh.v1.Event.agent_spawned:type_name -> agentmesh.v1.AgentSpawned
+	44,  // 38: agentmesh.v1.Event.agent_state_changed:type_name -> agentmesh.v1.AgentStateChanged
+	45,  // 39: agentmesh.v1.Event.message_sent:type_name -> agentmesh.v1.MessageSent
+	46,  // 40: agentmesh.v1.Event.message_delivered:type_name -> agentmesh.v1.MessageDelivered
+	49,  // 41: agentmesh.v1.Event.agent_exited:type_name -> agentmesh.v1.AgentExited
+	50,  // 42: agentmesh.v1.Event.agent_adopted:type_name -> agentmesh.v1.AgentAdopted
+	62,  // 43: agentmesh.v1.Event.hook_decode_failed:type_name -> agentmesh.v1.HookDecodeFailed
+	63,  // 44: agentmesh.v1.Event.setting_changed:type_name -> agentmesh.v1.SettingChanged
+	51,  // 45: agentmesh.v1.Event.agent_reopen_requested:type_name -> agentmesh.v1.AgentReopenRequested
+	52,  // 46: agentmesh.v1.Event.agent_reopened:type_name -> agentmesh.v1.AgentReopened
+	59,  // 47: agentmesh.v1.Event.agent_phase_changed:type_name -> agentmesh.v1.AgentPhaseChanged
+	53,  // 48: agentmesh.v1.Event.agent_reopen_dropped:type_name -> agentmesh.v1.AgentReopenDropped
+	68,  // 49: agentmesh.v1.Event.device_paired:type_name -> agentmesh.v1.DevicePaired
+	69,  // 50: agentmesh.v1.Event.device_revoked:type_name -> agentmesh.v1.DeviceRevoked
+	54,  // 51: agentmesh.v1.Event.agent_retired:type_name -> agentmesh.v1.AgentRetired
+	55,  // 52: agentmesh.v1.Event.run_stopped:type_name -> agentmesh.v1.RunStopped
+	58,  // 53: agentmesh.v1.Event.reserve_changed:type_name -> agentmesh.v1.ReserveChanged
+	61,  // 54: agentmesh.v1.Event.agent_role_changed:type_name -> agentmesh.v1.AgentRoleChanged
+	81,  // 55: agentmesh.v1.Event.agent_compacted:type_name -> agentmesh.v1.AgentCompacted
+	82,  // 56: agentmesh.v1.Event.root_reset_requested:type_name -> agentmesh.v1.RootResetRequested
+	83,  // 57: agentmesh.v1.Event.root_reset_finished:type_name -> agentmesh.v1.RootResetFinished
+	47,  // 58: agentmesh.v1.Event.doorbell_failed:type_name -> agentmesh.v1.DoorbellFailed
+	48,  // 59: agentmesh.v1.Event.doorbell_held:type_name -> agentmesh.v1.DoorbellHeld
+	31,  // 60: agentmesh.v1.Event.worktree_created:type_name -> agentmesh.v1.WorktreeCreated
+	84,  // 61: agentmesh.v1.Event.pull_request_changed:type_name -> agentmesh.v1.PullRequestChanged
+	27,  // 62: agentmesh.v1.Event.prompt_queued:type_name -> agentmesh.v1.PromptQueued
+	28,  // 63: agentmesh.v1.Event.prompt_typed:type_name -> agentmesh.v1.PromptTyped
+	29,  // 64: agentmesh.v1.Event.prompt_withdrawn:type_name -> agentmesh.v1.PromptWithdrawn
+	38,  // 65: agentmesh.v1.Event.run_renamed:type_name -> agentmesh.v1.RunRenamed
+	39,  // 66: agentmesh.v1.Event.permission_changed:type_name -> agentmesh.v1.PermissionChanged
+	41,  // 67: agentmesh.v1.Event.agent_archived:type_name -> agentmesh.v1.AgentArchived
+	40,  // 68: agentmesh.v1.Event.user_notice:type_name -> agentmesh.v1.UserNotice
+	56,  // 69: agentmesh.v1.Event.run_deleted:type_name -> agentmesh.v1.RunDeleted
+	32,  // 70: agentmesh.v1.Event.run_headline_changed:type_name -> agentmesh.v1.RunHeadlineChanged
+	33,  // 71: agentmesh.v1.Event.agent_about_changed:type_name -> agentmesh.v1.AgentAboutChanged
+	36,  // 72: agentmesh.v1.Event.decision_recorded:type_name -> agentmesh.v1.DecisionRecorded
+	37,  // 73: agentmesh.v1.Event.mode_changed:type_name -> agentmesh.v1.ModeChanged
+	72,  // 74: agentmesh.v1.Event.knowledge_changed:type_name -> agentmesh.v1.KnowledgeChanged
+	73,  // 75: agentmesh.v1.Event.host_owned_changed:type_name -> agentmesh.v1.HostOwnedChanged
+	75,  // 76: agentmesh.v1.Event.secret_changed:type_name -> agentmesh.v1.SecretChanged
+	74,  // 77: agentmesh.v1.Event.deployed:type_name -> agentmesh.v1.Deployed
+	57,  // 78: agentmesh.v1.Event.agents_deleted:type_name -> agentmesh.v1.AgentsDeleted
+	35,  // 79: agentmesh.v1.Event.language_changed:type_name -> agentmesh.v1.LanguageChanged
+	60,  // 80: agentmesh.v1.Event.agent_atis_changed:type_name -> agentmesh.v1.AgentAtisChanged
+	34,  // 81: agentmesh.v1.Event.worker_noted:type_name -> agentmesh.v1.WorkerNoted
+	13,  // 82: agentmesh.v1.Event.run_lead_changed:type_name -> agentmesh.v1.RunLeadChanged
+	23,  // 83: agentmesh.v1.Event.run_news:type_name -> agentmesh.v1.RunNews
+	24,  // 84: agentmesh.v1.Event.read_marked:type_name -> agentmesh.v1.ReadMarked
+	25,  // 85: agentmesh.v1.Event.agent_step_changed:type_name -> agentmesh.v1.AgentStepChanged
+	4,   // 86: agentmesh.v1.AgentStepChanged.to:type_name -> agentmesh.v1.AgentStep
+	77,  // 87: agentmesh.v1.QueuedPrompt.created_at:type_name -> google.protobuf.Timestamp
+	78,  // 88: agentmesh.v1.QueuedPrompt.from:type_name -> agentmesh.v1.Actor
+	26,  // 89: agentmesh.v1.PromptQueued.prompt:type_name -> agentmesh.v1.QueuedPrompt
+	77,  // 90: agentmesh.v1.Worktree.created_at:type_name -> google.protobuf.Timestamp
+	30,  // 91: agentmesh.v1.WorktreeCreated.worktree:type_name -> agentmesh.v1.Worktree
+	14,  // 92: agentmesh.v1.DecisionRecorded.decision:type_name -> agentmesh.v1.RunDecision
+	11,  // 93: agentmesh.v1.RunStarted.run:type_name -> agentmesh.v1.Run
+	16,  // 94: agentmesh.v1.AgentSpawned.agent:type_name -> agentmesh.v1.Agent
+	3,   // 95: agentmesh.v1.AgentStateChanged.from:type_name -> agentmesh.v1.AgentState
+	3,   // 96: agentmesh.v1.AgentStateChanged.to:type_name -> agentmesh.v1.AgentState
+	20,  // 97: agentmesh.v1.MessageSent.message:type_name -> agentmesh.v1.Message
+	19,  // 98: agentmesh.v1.AgentReopenRequested.reopen:type_name -> agentmesh.v1.Reopen
+	19,  // 99: agentmesh.v1.AgentReopened.reopen:type_name -> agentmesh.v1.Reopen
+	19,  // 100: agentmesh.v1.AgentReopenDropped.reopen:type_name -> agentmesh.v1.Reopen
+	5,   // 101: agentmesh.v1.AgentPhaseChanged.from:type_name -> agentmesh.v1.AgentPhase
+	5,   // 102: agentmesh.v1.AgentPhaseChanged.to:type_name -> agentmesh.v1.AgentPhase
+	2,   // 103: agentmesh.v1.AgentRoleChanged.from:type_name -> agentmesh.v1.AgentRole
+	2,   // 104: agentmesh.v1.AgentRoleChanged.to:type_name -> agentmesh.v1.AgentRole
+	85,  // 105: agentmesh.v1.SettingChanged.value:type_name -> google.protobuf.Value
+	85,  // 106: agentmesh.v1.SettingChanged.previous:type_name -> google.protobuf.Value
+	85,  // 107: agentmesh.v1.Setting.value:type_name -> google.protobuf.Value
+	85,  // 108: agentmesh.v1.Setting.default:type_name -> google.protobuf.Value
+	64,  // 109: agentmesh.v1.Setting.schema:type_name -> agentmesh.v1.SettingSchema
+	77,  // 110: agentmesh.v1.Setting.updated_at:type_name -> google.protobuf.Timestamp
+	78,  // 111: agentmesh.v1.Setting.updated_by:type_name -> agentmesh.v1.Actor
+	86,  // 112: agentmesh.v1.Device.class:type_name -> agentmesh.v1.ActorClass
+	77,  // 113: agentmesh.v1.Device.created_at:type_name -> google.protobuf.Timestamp
+	77,  // 114: agentmesh.v1.Device.revoked_at:type_name -> google.protobuf.Timestamp
+	67,  // 115: agentmesh.v1.Device.push:type_name -> agentmesh.v1.PushRegistration
+	77,  // 116: agentmesh.v1.PushRegistration.registered_at:type_name -> google.protobuf.Timestamp
+	77,  // 117: agentmesh.v1.PushRegistration.last_ok_at:type_name -> google.protobuf.Timestamp
+	77,  // 118: agentmesh.v1.PushRegistration.failing_since:type_name -> google.protobuf.Timestamp
+	66,  // 119: agentmesh.v1.DevicePaired.device:type_name -> agentmesh.v1.Device
+	77,  // 120: agentmesh.v1.Host.added_at:type_name -> google.protobuf.Timestamp
+	77,  // 121: agentmesh.v1.Host.last_seen_at:type_name -> google.protobuf.Timestamp
+	77,  // 122: agentmesh.v1.RemoteRun.created_at:type_name -> google.protobuf.Timestamp
+	8,   // 123: agentmesh.v1.Account.auth:type_name -> agentmesh.v1.AccountAuth
+	77,  // 124: agentmesh.v1.Account.created_at:type_name -> google.protobuf.Timestamp
+	125, // [125:125] is the sub-list for method output_type
+	125, // [125:125] is the sub-list for method input_type
+	125, // [125:125] is the sub-list for extension type_name
+	125, // [125:125] is the sub-list for extension extendee
+	0,   // [0:125] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_v1_types_proto_init() }

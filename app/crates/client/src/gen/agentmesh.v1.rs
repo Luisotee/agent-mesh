@@ -873,6 +873,11 @@ pub struct Agent {
     /// the CLI or model.
     #[prost(string, tag = "78")]
     pub local_passed: ::prost::alloc::string::String,
+    /// When a person last did something at this agent: a prompt, a message, an interrupt or a denied permission from a
+    /// paired device, or keys in its terminal from an attached client. Written by the daemon alone, never by what an
+    /// agent sends or says; unset when it knows of none.
+    #[prost(message, optional, tag = "79")]
+    pub person_at: ::core::option::Option<::prost_types::Timestamp>,
 }
 /// Profile is a named pick beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and
 /// tools, with a note on when to use it. Its fields are the resolved ones, inheritance from its base tier applied.
@@ -1031,7 +1036,7 @@ pub struct Message {
     #[prost(bool, tag = "19")]
     pub lateral: bool,
     /// A wait on a pull request (SendMessageRequest.on_pr): the PR's URL and what ends it ("merge" or "checks"). Empty
-    /// for any other wait.
+    /// for any other wait: `wait_on` is then `job` (something running) or `person`, or empty when the sender didn't say.
     #[prost(string, tag = "20")]
     pub wait_on_pr: ::prost::alloc::string::String,
     #[prost(string, tag = "21")]
@@ -1042,6 +1047,23 @@ pub struct Message {
     /// A task that sends the worker's work back (SendMessageRequest.redo): counted as a send-back in `mesh ratings`.
     #[prost(bool, tag = "23")]
     pub redo: bool,
+    /// On a question or wait to the sender's parent: what the daemon itself knows of a person at the sender (who refused
+    /// its last call, when a person last acted there). Written by the daemon, never by the sender; empty when there is
+    /// nothing to say.
+    #[prost(string, tag = "24")]
+    pub person_record: ::prost::alloc::string::String,
+    /// On a lead's question to the user (SendMessageRequest.only, default, meanwhile): why only the user can answer it
+    /// (`hands`, `brake`, `outward`, `refusal`, `choice`), what the lead does without an answer, and what goes on until then.
+    #[prost(string, tag = "25")]
+    pub only: ::prost::alloc::string::String,
+    #[prost(string, tag = "26")]
+    pub default: ::prost::alloc::string::String,
+    #[prost(string, tag = "27")]
+    pub meanwhile: ::prost::alloc::string::String,
+    /// With person_record: a person's refusal stands at the sender. A lead on another host reads it here, since that
+    /// host's record of the person is not in its own daemon.
+    #[prost(bool, tag = "28")]
+    pub person_refused: bool,
 }
 /// Cursor is a position in the host's event log. A cursor from another generation (the log was recreated) can't
 /// be resumed: the stream starts over from a snapshot.
@@ -3161,6 +3183,10 @@ pub struct TranscriptEntry {
     /// it after it was answered. `tool_input` is its one-line summary.
     #[prost(message, repeated, tag = "11")]
     pub questions: ::prost::alloc::vec::Vec<PromptQuestion>,
+    /// For a tool result the CLI marks as a refused call, its own word for why: Claude Code's `cancelled` (a prompt cut the
+    /// call before it ran), `user-rejected`, `permission-rule` and others. Empty when the CLI says nothing.
+    #[prost(string, tag = "12")]
+    pub denied: ::prost::alloc::string::String,
 }
 /// One question of an `AskUserQuestion`.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -8715,6 +8741,9 @@ pub struct SendMessageRequest {
     /// wait ends at 7 days in any case.
     #[prost(string, tag = "13")]
     pub on_pr: ::prost::alloc::string::String,
+    /// With `on_pr`: "merge" or "checks", above. Without it, for a wait to your own parent: what you wait for, "job"
+    /// (something running that ends by itself; give `until` when the daemon can't see it) or "person" (a word from your lead
+    /// or the user: your lead is rung to settle it). Not given, a wait with nothing of yours running counts as "person".
     #[prost(string, tag = "14")]
     pub on: ::prost::alloc::string::String,
     /// Only for a task from a worker's parent or a device, to a worker (`mesh send --type task --redo`): the work it
@@ -8726,6 +8755,19 @@ pub struct SendMessageRequest {
     /// (its answer goes to whoever leads that run). Empty: the recipient's run, or the lead's own for `user`.
     #[prost(string, tag = "16")]
     pub run_id: ::prost::alloc::string::String,
+    /// Required for a question to `user`: why only the user can answer it. "hands": something only they can do (a login, a
+    /// captcha, pairing, their device, a payment); "brake": a brake they set (a held PR, `repos.user_merges`,
+    /// `repos.user_approves_plans`, `autonomy.ask_before`); "outward": irreversible or public, and not covered by their
+    /// request; "refusal": a person refused it (rejected when the daemon's record shows nobody did); "choice": a product,
+    /// legal or taste choice with no safe answer. Anything else the lead decides itself.
+    #[prost(string, tag = "17")]
+    pub only: ::prost::alloc::string::String,
+    /// For a question to `user` that is a "choice", required: what you do if they don't answer.
+    #[prost(string, tag = "18")]
+    pub default: ::prost::alloc::string::String,
+    /// For any other question to `user`, required: what goes on while it waits.
+    #[prost(string, tag = "19")]
+    pub meanwhile: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SendMessageResponse {
@@ -8745,6 +8787,9 @@ pub struct SendMessageResponse {
     /// For a task sent without `about` to a worker or lead that already has one: `about kept: "<the line>"`, so the sender can change it.
     #[prost(string, tag = "5")]
     pub about_note: ::prost::alloc::string::String,
+    /// For a question or wait to your parent: what the daemon knows of a person at you (`Message.person_record`).
+    #[prost(string, tag = "6")]
+    pub person_record: ::prost::alloc::string::String,
 }
 /// A task held until another task is reported done (`SendMessageRequest.after`).
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -9623,6 +9668,11 @@ pub struct SwitchAgentRequest {
     /// and CLI; a planner keeps its model and builds as marked once approved. It may go with a tier, model, effort or kind.
     #[prost(bool, optional, tag = "15")]
     pub ui: ::core::option::Option<bool>,
+    /// Move a worker's work to a new conversation on its own CLI and model, as `now` does to another CLI: for one that will
+    /// not go on after a refusal nobody made. Alone, with `why` (required from an agent). Refused for an agent when a person
+    /// acted at the worker after its last task: what they said there stands.
+    #[prost(bool, tag = "16")]
+    pub fresh: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SwitchAgentResponse {

@@ -3891,6 +3891,9 @@ message SendMessageRequest {
   // ends at the first pass, not per head). The daemon wakes the worker with `body` as its next task when it ends; a
   // wait ends at 7 days in any case.
   string on_pr = 13;
+  // With `on_pr`: "merge" or "checks", above. Without it, for a wait to your own parent: what you wait for, "job"
+  // (something running that ends by itself; give `until` when the daemon can't see it) or "person" (a word from your lead
+  // or the user: your lead is rung to settle it). Not given, a wait with nothing of yours running counts as "person".
   string on = 14;
   // Only for a task from a worker's parent or a device, to a worker (`mesh send --type task --redo`): the work it
   // reported, or is doing, is not done or not right, so this task sends it back. `mesh ratings` counts it as a
@@ -3899,6 +3902,16 @@ message SendMessageRequest {
   // Only for a lead that leads another's run too: the run a message is about, where a question to `user` is then kept
   // (its answer goes to whoever leads that run). Empty: the recipient's run, or the lead's own for `user`.
   string run_id = 16;
+  // Required for a question to `user`: why only the user can answer it. "hands": something only they can do (a login, a
+  // captcha, pairing, their device, a payment); "brake": a brake they set (a held PR, `repos.user_merges`,
+  // `repos.user_approves_plans`, `autonomy.ask_before`); "outward": irreversible or public, and not covered by their
+  // request; "refusal": a person refused it (rejected when the daemon's record shows nobody did); "choice": a product,
+  // legal or taste choice with no safe answer. Anything else the lead decides itself.
+  string only = 17;
+  // For a question to `user` that is a "choice", required: what you do if they don't answer.
+  string default = 18;
+  // For any other question to `user`, required: what goes on while it waits.
+  string meanwhile = 19;
 }
 
 message SendMessageResponse {
@@ -3913,6 +3926,8 @@ message SendMessageResponse {
   string held = 4;
   // For a task sent without `about` to a worker or lead that already has one: `about kept: "<the line>"`, so the sender can change it.
   string about_note = 5;
+  // For a question or wait to your parent: what the daemon knows of a person at you (`Message.person_record`).
+  string person_record = 6;
 }
 
 // A task held until another task is reported done (`SendMessageRequest.after`).
@@ -4571,6 +4586,10 @@ message SwitchAgentRequest {
   // Mark a worker's build as front-end work, or not (`--ui`, `--ui=false`). Alone it picks the model again on its tier
   // and CLI; a planner keeps its model and builds as marked once approved. It may go with a tier, model, effort or kind.
   optional bool ui = 15;
+  // Move a worker's work to a new conversation on its own CLI and model, as `now` does to another CLI: for one that will
+  // not go on after a refusal nobody made. Alone, with `why` (required from an agent). Refused for an agent when a person
+  // acted at the worker after its last task: what they said there stands.
+  bool fresh = 16;
 }
 
 message SwitchAgentResponse {

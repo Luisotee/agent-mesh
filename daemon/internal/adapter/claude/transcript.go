@@ -63,6 +63,10 @@ var (
 	taskUseID = regexp.MustCompile(`<tool-use-id>(.*?)</tool-use-id>`)
 )
 
+// DeniedCancelled is the denial of a call that a prompt sent into the turn cut before it ran. Claude Code words it as
+// the user's refusal ("The user doesn't want to take this action right now. STOP …") whoever sent the prompt.
+const DeniedCancelled = "cancelled"
+
 type transcriptLine struct {
 	Type        string `json:"type"`
 	Subtype     string `json:"subtype"`
@@ -83,7 +87,9 @@ type transcriptLine struct {
 	// user typed (which carries neither; older records carry neither either).
 	InterruptedMessageID string `json:"interruptedMessageId"`
 	RowSource            string `json:"rowSource"`
-	Message              struct {
+	// ToolDenialKind is on the line of a refused call's result, Claude Code's own word for why (DeniedCancelled).
+	ToolDenialKind string `json:"toolDenialKind"`
+	Message        struct {
 		Content json.RawMessage `json:"content"`
 	} `json:"message"`
 }
@@ -154,7 +160,7 @@ func TranscriptEntries(line []byte, offset int64) []*agentmeshv1.TranscriptEntry
 				add(i, e)
 			}
 		case l.Type == "user" && b.Type == "tool_result":
-			add(i, &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_TOOL_RESULT, Text: resultText(b.Content), ToolUseId: b.ToolUseID, IsError: b.IsError})
+			add(i, &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_TOOL_RESULT, Text: resultText(b.Content), ToolUseId: b.ToolUseID, IsError: b.IsError, Denied: l.ToolDenialKind})
 		case l.Type == "assistant" && b.Type == "text":
 			if strings.TrimSpace(b.Text) != "" {
 				add(i, &agentmeshv1.TranscriptEntry{Kind: agentmeshv1.TranscriptKind_TRANSCRIPT_KIND_ASSISTANT, Text: b.Text})

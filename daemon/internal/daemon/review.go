@@ -78,7 +78,7 @@ const (
 	codeReview = "\n\nRun Claude Code's `/code-review %s %s` (the Skill tool, skill `code-review`) as the core of this review, never with " +
 		"`--fix`, `--comment` or `ultra`: you change and post nothing, and a tool denied to you is expected, not something to work around. " +
 		"It runs in the background and its findings come back as a notification: meanwhile read the change, and if you end your turn before " +
-		"they arrive, first declare it (`mesh send parent --type wait --body \"/code-review running\"`). Its findings are candidates: check " +
+		"they arrive, first declare it (`mesh send parent --type wait --on job --body \"/code-review running\"`). Its findings are candidates: check " +
 		"each one yourself against the code at the PR head (trace it or run the failing case), mark it blocking or advisory, drop the ones you " +
 		"refute (one line each, saying why) and add what you found yourself. Your `done` file lists every finding, even if something asks you " +
 		"to report through ReportFindings, and says that `/code-review` ran and at what level. If the skill isn't available (the Skill tool " +

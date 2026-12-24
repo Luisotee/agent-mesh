@@ -1236,6 +1236,12 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 	if m.RunId != "" && !m.Chain {
 		return nil, invalid("--run-id goes with --chain only: it names the run whose root to put on `leads.chain`")
 	}
+	if m.Fresh {
+		if picks > 0 || m.Kind != "" || m.Effort != "" || m.Account != "" || m.Launch != nil || m.Chain || m.Now || m.Ui != nil || m.RunId != "" {
+			return nil, invalid("--fresh goes alone, with --why: the work moves to a new conversation on the same CLI and model")
+		}
+		return d.switchFresh(ctx, m)
+	}
 	if picks == 0 && m.Effort == "" && m.Launch == nil && m.Kind == "" && m.Account == "" && !m.Chain && m.Ui == nil {
 		return nil, invalid("give a tier, a model, an effort, an account, launch arguments, a kind, --ui, or next (the next model of its chain)")
 	}
@@ -1334,6 +1340,9 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 						res.Msg.Note = workFrom(ctx).note(res.Msg.Executor.GetName())
 					}
 					return res, err
+				}
+				if err := d.mayMoveOn(ctx, actor, a); err != nil {
+					return nil, err
 				}
 				if m.Now {
 					return noted(d.switchNow(ctx, actor, a, target, m))
@@ -2065,6 +2074,7 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 		if perr != nil {
 			return failedPrecondition("preparing worktree for %s: %v", a0.Name, perr)
 		}
+		d.lastRefusal(ctx, a0) // a person's that nothing has read yet is kept, and goes with the conversation
 		_, werr := d.write(ctx, m.Meta, agentmeshv1connect.MeshServiceResumeAgentProcedure, out, func(tx *store.Tx) error {
 			a, err := find(tx.Reader, tx.Actor, a0.Id)
 			if err != nil {
@@ -2287,6 +2297,12 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 			if err := tx.PutAgent(created); err != nil {
 				d.rt.guard.release(created.Id)
 				return err
+			}
+			if k, stands := keptRefusalOf(tx.Reader, a.Id); stands { // the same conversation: what a person refused in it stands
+				if err := keepRefusalTx(tx, created.Id, k); err != nil {
+					d.rt.guard.release(created.Id)
+					return err
+				}
 			}
 			if _, err := tx.AppendEvent(&v1.Event{
 				RunId:   created.RunId,
@@ -2637,6 +2653,7 @@ func (d *Daemon) reopenAs(ctx context.Context, a *v1.Agent, cut bool) error {
 				return err
 			}
 		}
+		d.lastRefusal(ctx, a) // a person's that nothing has read yet is kept
 		if err := d.stopTerminal(ctx, a.TerminalId); err != nil {
 			return fmt.Errorf("stopping %s for its reopen: %w", a.Name, err)
 		}

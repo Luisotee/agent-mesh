@@ -639,7 +639,7 @@ func ruleFileOf(home, kind string) string {
 // effort: a failure is logged, never fails the change that called it.
 func (d *Daemon) syncRulesBlocks(ctx context.Context) {
 	home := d.userHome()
-	if home == "" {
+	if home == "" || !d.ownsUserFiles() {
 		return
 	}
 	r := d.store.Read(ctx)

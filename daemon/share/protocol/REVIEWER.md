@@ -18,6 +18,6 @@ card is how to do it cheaply and well. Read the messaging core once — `mesh pr
   confirmed, and mark the rest unverified. If nothing holds, say so plainly.
 - **How to report.** Write the report with your `write` tool to `$(mesh dir)/reports/<your-name>.md` (on Copilot, the shell: that CLI denies its `write` tool everywhere; the one place you may write; `mkdir` and a shell redirect are refused, and `reports/` exists), then `mesh send parent --type done --re <task id> --body @<that path>`. Keep it short (at most 10 findings, a few lines each): a very long report is the likeliest to be lost. If you end a turn with no `done`, the daemon nudges you once, then asks another reviewer in your place.
 - **Declare a wait.** If Claude's `/code-review` is still running when you end your turn, `mesh send parent --type
-  wait --body "/code-review running"` first; your `done` comes when it returns.
+  wait --on job --body "/code-review running"` first; your `done` comes when it returns.
 - **Change nothing.** No edits, commits, pushes or PR comments; those tools are denied and a denial is expected.
   Your parent checks every finding against the code itself.

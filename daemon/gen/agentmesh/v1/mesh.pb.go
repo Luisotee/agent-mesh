@@ -5894,14 +5894,27 @@ type SendMessageRequest struct {
 	// ends at the first pass, not per head). The daemon wakes the worker with `body` as its next task when it ends; a
 	// wait ends at 7 days in any case.
 	OnPr string `protobuf:"bytes,13,opt,name=on_pr,json=onPr,proto3" json:"on_pr,omitempty"`
-	On   string `protobuf:"bytes,14,opt,name=on,proto3" json:"on,omitempty"`
+	// With `on_pr`: "merge" or "checks", above. Without it, for a wait to your own parent: what you wait for, "job"
+	// (something running that ends by itself; give `until` when the daemon can't see it) or "person" (a word from your lead
+	// or the user: your lead is rung to settle it). Not given, a wait with nothing of yours running counts as "person".
+	On string `protobuf:"bytes,14,opt,name=on,proto3" json:"on,omitempty"`
 	// Only for a task from a worker's parent or a device, to a worker (`mesh send --type task --redo`): the work it
 	// reported, or is doing, is not done or not right, so this task sends it back. `mesh ratings` counts it as a
 	// send-back against the model that did the work; a task without it is a follow-up. Not with `after`.
 	Redo bool `protobuf:"varint,15,opt,name=redo,proto3" json:"redo,omitempty"`
 	// Only for a lead that leads another's run too: the run a message is about, where a question to `user` is then kept
 	// (its answer goes to whoever leads that run). Empty: the recipient's run, or the lead's own for `user`.
-	RunId         string `protobuf:"bytes,16,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	RunId string `protobuf:"bytes,16,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	// Required for a question to `user`: why only the user can answer it. "hands": something only they can do (a login, a
+	// captcha, pairing, their device, a payment); "brake": a brake they set (a held PR, `repos.user_merges`,
+	// `repos.user_approves_plans`, `autonomy.ask_before`); "outward": irreversible or public, and not covered by their
+	// request; "refusal": a person refused it (rejected when the daemon's record shows nobody did); "choice": a product,
+	// legal or taste choice with no safe answer. Anything else the lead decides itself.
+	Only string `protobuf:"bytes,17,opt,name=only,proto3" json:"only,omitempty"`
+	// For a question to `user` that is a "choice", required: what you do if they don't answer.
+	Default string `protobuf:"bytes,18,opt,name=default,proto3" json:"default,omitempty"`
+	// For any other question to `user`, required: what goes on while it waits.
+	Meanwhile     string `protobuf:"bytes,19,opt,name=meanwhile,proto3" json:"meanwhile,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6048,6 +6061,27 @@ func (x *SendMessageRequest) GetRunId() string {
 	return ""
 }
 
+func (x *SendMessageRequest) GetOnly() string {
+	if x != nil {
+		return x.Only
+	}
+	return ""
+}
+
+func (x *SendMessageRequest) GetDefault() string {
+	if x != nil {
+		return x.Default
+	}
+	return ""
+}
+
+func (x *SendMessageRequest) GetMeanwhile() string {
+	if x != nil {
+		return x.Meanwhile
+	}
+	return ""
+}
+
 type SendMessageResponse struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Message *Message               `protobuf:"bytes,1,opt,name=message,proto3" json:"message,omitempty"`
@@ -6060,7 +6094,9 @@ type SendMessageResponse struct {
 	// Set instead of `message` when the task was held for `after`: the held task's id (`mesh held`).
 	Held string `protobuf:"bytes,4,opt,name=held,proto3" json:"held,omitempty"`
 	// For a task sent without `about` to a worker or lead that already has one: `about kept: "<the line>"`, so the sender can change it.
-	AboutNote     string `protobuf:"bytes,5,opt,name=about_note,json=aboutNote,proto3" json:"about_note,omitempty"`
+	AboutNote string `protobuf:"bytes,5,opt,name=about_note,json=aboutNote,proto3" json:"about_note,omitempty"`
+	// For a question or wait to your parent: what the daemon knows of a person at you (`Message.person_record`).
+	PersonRecord  string `protobuf:"bytes,6,opt,name=person_record,json=personRecord,proto3" json:"person_record,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6126,6 +6162,13 @@ func (x *SendMessageResponse) GetHeld() string {
 func (x *SendMessageResponse) GetAboutNote() string {
 	if x != nil {
 		return x.AboutNote
+	}
+	return ""
+}
+
+func (x *SendMessageResponse) GetPersonRecord() string {
+	if x != nil {
+		return x.PersonRecord
 	}
 	return ""
 }
@@ -10817,7 +10860,11 @@ type SwitchAgentRequest struct {
 	Now bool `protobuf:"varint,14,opt,name=now,proto3" json:"now,omitempty"`
 	// Mark a worker's build as front-end work, or not (`--ui`, `--ui=false`). Alone it picks the model again on its tier
 	// and CLI; a planner keeps its model and builds as marked once approved. It may go with a tier, model, effort or kind.
-	Ui            *bool `protobuf:"varint,15,opt,name=ui,proto3,oneof" json:"ui,omitempty"`
+	Ui *bool `protobuf:"varint,15,opt,name=ui,proto3,oneof" json:"ui,omitempty"`
+	// Move a worker's work to a new conversation on its own CLI and model, as `now` does to another CLI: for one that will
+	// not go on after a refusal nobody made. Alone, with `why` (required from an agent). Refused for an agent when a person
+	// acted at the worker after its last task: what they said there stands.
+	Fresh         bool `protobuf:"varint,16,opt,name=fresh,proto3" json:"fresh,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -10953,6 +11000,13 @@ func (x *SwitchAgentRequest) GetNow() bool {
 func (x *SwitchAgentRequest) GetUi() bool {
 	if x != nil && x.Ui != nil {
 		return *x.Ui
+	}
+	return false
+}
+
+func (x *SwitchAgentRequest) GetFresh() bool {
+	if x != nil {
+		return x.Fresh
 	}
 	return false
 }
@@ -21826,7 +21880,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x05vouch\x18\x05 \x01(\v2\x13.agentmesh.v1.VouchR\x05vouch\x12\x0e\n" +
 	"\x02id\x18\x06 \x01(\tR\x02id\"G\n" +
 	"\x14SendCrossRunResponse\x12/\n" +
-	"\amessage\x18\x01 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\"\x88\x03\n" +
+	"\amessage\x18\x01 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\"\xd4\x03\n" +
 	"\x12SendMessageRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x0e\n" +
 	"\x02to\x18\x02 \x01(\tR\x02to\x12-\n" +
@@ -21844,14 +21898,18 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x05on_pr\x18\r \x01(\tR\x04onPr\x12\x0e\n" +
 	"\x02on\x18\x0e \x01(\tR\x02on\x12\x12\n" +
 	"\x04redo\x18\x0f \x01(\bR\x04redo\x12\x15\n" +
-	"\x06run_id\x18\x10 \x01(\tR\x05runId\"\xcc\x01\n" +
+	"\x06run_id\x18\x10 \x01(\tR\x05runId\x12\x12\n" +
+	"\x04only\x18\x11 \x01(\tR\x04only\x12\x18\n" +
+	"\adefault\x18\x12 \x01(\tR\adefault\x12\x1c\n" +
+	"\tmeanwhile\x18\x13 \x01(\tR\tmeanwhile\"\xf1\x01\n" +
 	"\x13SendMessageResponse\x12/\n" +
 	"\amessage\x18\x01 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\x12.\n" +
 	"\aresumed\x18\x02 \x01(\v2\x14.agentmesh.v1.ReopenR\aresumed\x12!\n" +
 	"\fresume_error\x18\x03 \x01(\tR\vresumeError\x12\x12\n" +
 	"\x04held\x18\x04 \x01(\tR\x04held\x12\x1d\n" +
 	"\n" +
-	"about_note\x18\x05 \x01(\tR\taboutNote\"\xbd\x02\n" +
+	"about_note\x18\x05 \x01(\tR\taboutNote\x12#\n" +
+	"\rperson_record\x18\x06 \x01(\tR\fpersonRecord\"\xbd\x02\n" +
 	"\bHeldTask\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x14\n" +
@@ -22147,7 +22205,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\amessage\x18\x02 \x01(\v2\x15.agentmesh.v1.MessageR\amessage\x12,\n" +
 	"\x06reopen\x18\x03 \x01(\v2\x14.agentmesh.v1.ReopenR\x06reopen\x12/\n" +
 	"\bexecutor\x18\x04 \x01(\v2\x13.agentmesh.v1.AgentR\bexecutor\x12\x12\n" +
-	"\x04note\x18\x05 \x01(\tR\x04note\"\x96\x03\n" +
+	"\x04note\x18\x05 \x01(\tR\x04note\"\xac\x03\n" +
 	"\x12SwitchAgentRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
 	"\x05agent\x18\x02 \x01(\tR\x05agent\x12\x12\n" +
@@ -22164,7 +22222,8 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x05chain\x18\f \x01(\bR\x05chain\x12\x15\n" +
 	"\x06run_id\x18\r \x01(\tR\x05runId\x12\x10\n" +
 	"\x03now\x18\x0e \x01(\bR\x03now\x12\x13\n" +
-	"\x02ui\x18\x0f \x01(\bH\x00R\x02ui\x88\x01\x01B\x05\n" +
+	"\x02ui\x18\x0f \x01(\bH\x00R\x02ui\x88\x01\x01\x12\x14\n" +
+	"\x05fresh\x18\x10 \x01(\bR\x05freshB\x05\n" +
 	"\x03_ui\"\x9e\x02\n" +
 	"\x13SwitchAgentResponse\x12)\n" +
 	"\x05agent\x18\x01 \x01(\v2\x13.agentmesh.v1.AgentR\x05agent\x12/\n" +

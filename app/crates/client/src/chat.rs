@@ -102,7 +102,7 @@ pub enum ItemKind {
     /// Consecutive tool calls, each with its answer.
     Tools(Vec<ToolCall>),
     /// A question the agent asked the user.
-    Asked(ToolCall),
+    Asked(Box<ToolCall>),
     /// A mesh message to or from the agent.
     Message(Arc<Message>),
 }
@@ -827,7 +827,7 @@ fn blocks<'a>(entries: impl Iterator<Item = &'a TranscriptEntry>) -> Vec<Item> {
         let kind = match e.kind() {
             TranscriptKind::ToolCall if !e.questions.is_empty() => {
                 calls.insert(&e.tool_use_id, (out.len(), 0));
-                ItemKind::Asked(ToolCall { call: e.clone(), result: None })
+                ItemKind::Asked(Box::new(ToolCall { call: e.clone(), result: None }))
             }
             TranscriptKind::ToolCall => {
                 let call = ToolCall { call: e.clone(), result: None };

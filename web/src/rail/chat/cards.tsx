@@ -9,6 +9,7 @@ import { choiceLabel, keptEffort, modelMenuEntries, useModelChoices } from '@/co
 import { ActionMenu } from '@/components/ui/menu'
 import { VendorIcon } from '@/components/vendor-icon'
 import { cliName } from '@/cli'
+import { askedWhy } from '@/derive'
 import type { PromptQuestion } from '@/gen/agentmesh/v1/chat_pb'
 import { PermissionKind, type ElicitationField, type PendingPermission } from '@/gen/agentmesh/v1/mesh_pb'
 import { MessageType, type Agent, type Message } from '@/gen/agentmesh/v1/types_pb'
@@ -284,6 +285,7 @@ export function AskedCard({ host, message: m, planner, readOnly }: { host: HostR
   const [to, setTo] = useState<Onto>({ kind: '', model: '', effort: '' })
   const from = m.from?.id ?? ''
   const plan = m.type === MessageType.PLAN
+  const why = askedWhy(m)
   const send = (call: () => Promise<unknown>) => {
     setBusy(true)
     setError('')
@@ -293,6 +295,7 @@ export function AskedCard({ host, message: m, planner, readOnly }: { host: HostR
   return (
     <NeedCard title={plan ? 'Plan to approve' : 'Question for you'}>
       <Markdown className="text-[15px] leading-[23px]">{m.body}</Markdown>
+      {why && <p className="text-[13.5px] text-muted-foreground">{why}</p>}
       <MarkdownField aria-label={plan ? 'What to change' : 'Your answer'} value={text} disabled={off} onValueChange={setText} placeholder={plan ? 'What to change' : 'Your answer'} className="min-h-11 rounded-xl border-0 bg-background/60 px-3.5 py-2.5" />
       {plan && planner && !readOnly && <BuildOn host={host} planner={planner} to={to} onTo={setTo} disabled={busy} />}
       <Buttons>

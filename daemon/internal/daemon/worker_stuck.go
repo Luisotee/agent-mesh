@@ -958,7 +958,7 @@ func untrackedNote(worktree string, files []string) string {
 	return fmt.Sprintf(" Untracked files were not committed and are still in %s: %s%s.", worktree, strings.Join(files, ", "), more)
 }
 
-// stopMove is why an agent is stopped for a successor on another CLI and how the texts about it name that.
+// stopMove is why an agent is stopped for a successor (on another CLI, or a fresh conversation on its own) and how the texts about it name that.
 type stopMove struct {
 	what, detail string   // "was <what> on kind/model (<detail>)"; no detail, no parentheses
 	report       string   // what the successor is told about it
@@ -1308,7 +1308,7 @@ func (d *Daemon) bringBack(ctx context.Context, a *v1.Agent, pick stuckPick, hea
 		if err != nil {
 			return err
 		}
-		if _, err := storeMessage(tx, cur, v1.MessageType_MESSAGE_TYPE_INFO, fmt.Sprintf("meshd stopped you to move your work to %s, "+
+		if _, err := storeMessage(tx, cur, v1.MessageType_MESSAGE_TYPE_INFO, fmt.Sprintf("meshd stopped you to move your work to a successor on %s, "+
 			"but the successor could not start (%v), so the work is still yours: carry on from where you were stopped. Your "+
 			"uncommitted changes to tracked files are in the last commit of your branch (%s), and commands you had running ended.%s",
 			pick.kind, cause, orDash(head), lost)); err != nil {

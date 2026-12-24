@@ -526,6 +526,8 @@ type Terminal struct {
 	exitedAt   time.Time
 	lastOutput time.Time
 	lastInput  time.Time // newest input frame from a client with input rights
+	lastSubmit time.Time // newest line one of them typed and submitted
+	typed      typedLine
 	lastMark   time.Time
 	growTimer  *time.Timer // set while a leave's growth is waiting out the grace period
 	growGen    uint64      // moves whenever that wait is cancelled or ends, so a timer that fires late knows it is stale
@@ -552,6 +554,9 @@ func (t *Terminal) proto() *termv1.Terminal {
 	}
 	if !t.lastInput.IsZero() {
 		p.LastClientInput = timestamppb.New(t.lastInput)
+	}
+	if !t.lastSubmit.IsZero() {
+		p.LastClientSubmit = timestamppb.New(t.lastSubmit)
 	}
 	return p
 }

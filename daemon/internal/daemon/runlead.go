@@ -398,6 +398,14 @@ type leftOver struct {
 // (leftOver), which it returns. handOver is a move between two leads that both go on: what it was told of the take-over itself stays with it. No
 // event carries a parent: the apps list the agents again.
 func (d *Daemon) moveDutiesTx(tx *store.Tx, runID string, from, to *v1.Agent, handOver bool) (left leftOver, err error) {
+	if k, stands := keptRefusalOf(tx.Reader, from.Id); stands { // what a person refused the old lead stands for the new one
+		if err := keepRefusalTx(tx, to.Id, k); err != nil {
+			return left, err
+		}
+		if _, err := tellTx(tx, inRun(to, runID), alertHead("refusal", from.Id)+" "+refusalPassedOn(from.Name, k)); err != nil {
+			return left, err
+		}
+	}
 	agents, err := tx.ListAgents(runID)
 	if err != nil {
 		return left, err
@@ -1456,7 +1464,7 @@ func (d *Daemon) revivesLead(r store.Reader, actor *v1.Actor, a *v1.Agent, m *v1
 		return false, denied("another run's lead comes back as it was: no task, model or launch arguments. `mesh hand-over --run-id %s` takes the run instead", a.RunId)
 	}
 	if !d.userSpoke(me) {
-		return false, denied("bringing another run's lead back is the user's to ask for: `mesh send user --type question`, and do it once they answer. `mesh hand-over --run-id %s --why \"…\"` takes the run", a.RunId)
+		return false, denied("bringing another run's lead back is the user's to ask for: `mesh send user --type question --only outward --meanwhile \"…\"`, and do it once they answer. `mesh hand-over --run-id %s --why \"…\"` takes the run", a.RunId)
 	}
 	return true, nil
 }
