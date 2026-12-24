@@ -77,7 +77,10 @@ async function version(name, phone) {
     if (await page.getByRole("button", { name: "Approve plan" }).filter({ visible: true }).count()) throw new Error("the plan is still there")
   })
   await step("worker", async () => {
-    if (name === "rail" && phone) await see(page.getByRole("link", { name: "Back to the project" }).or(page.getByRole("button", { name: "Back to the project" }))).click()
+    if (name === "rail" && phone) {
+      await see(page.getByRole("link", { name: "Back to the project" }).or(page.getByRole("button", { name: "Back to the project" }))).click()
+      await see(page.getByRole("heading", { name: "shop", exact: true })).waitFor()
+    }
     await see(page.getByRole("link", { name: /Product page badge/ })).click()
     await see(page.getByText("Lint and type check pass")).waitFor()
   })
