@@ -4802,6 +4802,74 @@ public  final class Agent extends
 
   }
 
+  public static final int STEP_FIELD_NUMBER = 77;
+  private int step_;
+  /**
+   * <pre>
+   * How far a worker's task has got past building, for the ring round its icon. It only goes forward, until the
+   * next task. An app shows the later of it and what the phase says (planning, else building).
+   * </pre>
+   *
+   * <code>.agentmesh.v1.AgentStep step = 77 [json_name = "step"];</code>
+   * @return The enum numeric value on the wire for step.
+   */
+  @java.lang.Override
+  public int getStepValue() {
+    return step_;
+  }
+  /**
+   * <pre>
+   * How far a worker's task has got past building, for the ring round its icon. It only goes forward, until the
+   * next task. An app shows the later of it and what the phase says (planning, else building).
+   * </pre>
+   *
+   * <code>.agentmesh.v1.AgentStep step = 77 [json_name = "step"];</code>
+   * @return The step.
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.AgentStep getStep() {
+    dev.agentmesh.gen.agentmesh.v1.AgentStep result = dev.agentmesh.gen.agentmesh.v1.AgentStep.forNumber(step_);
+    return result == null ? dev.agentmesh.gen.agentmesh.v1.AgentStep.UNRECOGNIZED : result;
+  }
+  /**
+   * <pre>
+   * How far a worker's task has got past building, for the ring round its icon. It only goes forward, until the
+   * next task. An app shows the later of it and what the phase says (planning, else building).
+   * </pre>
+   *
+   * <code>.agentmesh.v1.AgentStep step = 77 [json_name = "step"];</code>
+   * @param value The enum numeric value on the wire for step to set.
+   */
+  private void setStepValue(int value) {
+      step_ = value;
+  }
+  /**
+   * <pre>
+   * How far a worker's task has got past building, for the ring round its icon. It only goes forward, until the
+   * next task. An app shows the later of it and what the phase says (planning, else building).
+   * </pre>
+   *
+   * <code>.agentmesh.v1.AgentStep step = 77 [json_name = "step"];</code>
+   * @param value The step to set.
+   * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+   */
+  private void setStep(dev.agentmesh.gen.agentmesh.v1.AgentStep value) {
+    step_ = value.getNumber();
+
+  }
+  /**
+   * <pre>
+   * How far a worker's task has got past building, for the ring round its icon. It only goes forward, until the
+   * next task. An app shows the later of it and what the phase says (planning, else building).
+   * </pre>
+   *
+   * <code>.agentmesh.v1.AgentStep step = 77 [json_name = "step"];</code>
+   */
+  private void clearStep() {
+
+    step_ = 0;
+  }
+
   public static final int LOCAL_PASSED_FIELD_NUMBER = 78;
   private java.lang.String localPassed_;
   /**
@@ -9867,6 +9935,78 @@ public  final class Agent extends
 
     /**
      * <pre>
+     * How far a worker's task has got past building, for the ring round its icon. It only goes forward, until the
+     * next task. An app shows the later of it and what the phase says (planning, else building).
+     * </pre>
+     *
+     * <code>.agentmesh.v1.AgentStep step = 77 [json_name = "step"];</code>
+     * @return The enum numeric value on the wire for step.
+     */
+    @java.lang.Override
+    public int getStepValue() {
+      return instance.getStepValue();
+    }
+    /**
+     * <pre>
+     * How far a worker's task has got past building, for the ring round its icon. It only goes forward, until the
+     * next task. An app shows the later of it and what the phase says (planning, else building).
+     * </pre>
+     *
+     * <code>.agentmesh.v1.AgentStep step = 77 [json_name = "step"];</code>
+     * @param value The step to set.
+     * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+     * @return This builder for chaining.
+     */
+    public Builder setStepValue(int value) {
+      copyOnWrite();
+      instance.setStepValue(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * How far a worker's task has got past building, for the ring round its icon. It only goes forward, until the
+     * next task. An app shows the later of it and what the phase says (planning, else building).
+     * </pre>
+     *
+     * <code>.agentmesh.v1.AgentStep step = 77 [json_name = "step"];</code>
+     * @return The step.
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.AgentStep getStep() {
+      return instance.getStep();
+    }
+    /**
+     * <pre>
+     * How far a worker's task has got past building, for the ring round its icon. It only goes forward, until the
+     * next task. An app shows the later of it and what the phase says (planning, else building).
+     * </pre>
+     *
+     * <code>.agentmesh.v1.AgentStep step = 77 [json_name = "step"];</code>
+     * @param value The enum numeric value on the wire for step to set.
+     * @return This builder for chaining.
+     */
+    public Builder setStep(dev.agentmesh.gen.agentmesh.v1.AgentStep value) {
+      copyOnWrite();
+      instance.setStep(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * How far a worker's task has got past building, for the ring round its icon. It only goes forward, until the
+     * next task. An app shows the later of it and what the phase says (planning, else building).
+     * </pre>
+     *
+     * <code>.agentmesh.v1.AgentStep step = 77 [json_name = "step"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearStep() {
+      copyOnWrite();
+      instance.clearStep();
+      return this;
+    }
+
+    /**
+     * <pre>
      * Why the daemon's pick gave this agent another model than a local one rated for its work, per local model: its
      * engine's own reason at the pick (busy with whom, loading, its last start failed, held, off), or that it could run
      * and ranked below the pick. Empty when it runs on a local model, none is rated for its work, or its caller named
@@ -10041,10 +10181,11 @@ public  final class Agent extends
             "userTurnAt_",
             "ui_",
             "uiBy_",
+            "step_",
             "localPassed_",
           };
           java.lang.String info =
-              "\u0000L\u0000\u0001\u0001NL\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0000M\u0000\u0001\u0001NM\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
               "\u0004\f\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b\u0208" +
               "\f\u0208\r\u0208\u000e\f\u000f\u0004\u0010\u0208\u0011\u1009\u0000\u0012\u1009\u0001" +
               "\u0013\u0004\u0014\f\u0015\u0208\u0016\u0208\u0017\f\u0018\u0007\u0019\u0007\u001a" +
@@ -10052,7 +10193,7 @@ public  final class Agent extends
               "!\u1009\u0004\"\u1009\u0005#\u0007$\u021a%\u0007&\u0007\'\u0208(\u0004)\u0003*\u0007" +
               "+\u0007,\u0007-\u0208.\u0208/\u02080\u02081\u02082\u02083\u00074\u02085\u02086\u021a" +
               "7\u00078\u02089\u0208:\u0208;\u0208<\u021a>\u0208?\u0004@\u0208A\u0208B\u0208C\u0208" +
-              "D\u0208E\u0007F\u0208G\u0208H\u0208I\u021aJ\u1009\u0006K\u1007\u0007L\u0208N\u0208" +
+              "D\u0208E\u0007F\u0208G\u0208H\u0208I\u021aJ\u1009\u0006K\u1007\u0007L\u0208M\fN\u0208" +
               "";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }

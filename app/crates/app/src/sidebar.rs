@@ -3,7 +3,7 @@
 use crate::defaults;
 use crate::parts::Tip as _;
 use agent_mesh_client::lists::{Bucket, Exit, Stage, exit_of};
-use agent_mesh_client::proto::{AgentState, PermissionKind};
+use agent_mesh_client::proto::{AgentRole, AgentState, PermissionKind};
 use agent_mesh_client::words::{doing, last_word};
 use agent_mesh_client::words::{short_time, wait_until};
 use std::sync::Arc;
@@ -21,6 +21,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::entries::{Act, Target, item};
+use crate::glyphs::Glyph;
+use crate::lights::{Spot, Spots};
 use crate::look::{self, Entry};
 use crate::pages::{Ctx, Screen};
 use crate::parts::{self, Avatar, Badge, Room};
@@ -206,15 +208,7 @@ impl Shell {
                             .child("New lead"),
                     ),
             )
-            .child(
-                v_flex()
-                    .id("leads")
-                    .flex_1()
-                    .min_h_0()
-                    .gap(px(3.))
-                    .overflow_y_scroll()
-                    .children(leads.into_iter().filter(|l| !self.deleting.contains(&l.run.id)).map(|lead| self.render_lead(lead, tone, cx))),
-            )
+            .child(v_flex().id("leads").flex_1().min_h_0().overflow_y_scroll().child(self.render_trees(leads.into_iter().filter(|l| !self.deleting.contains(&l.run.id)).collect(), tone, cx)))
             .into_any_element()
     }
 
@@ -243,6 +237,16 @@ impl Shell {
             .trigger(header_button("project-defaults-button", IconName::SlidersHorizontal, "Defaults for new leads", cx))
             .content(move |_, _, _| div().children(card.clone()))
             .into_any_element()
+    }
+
+    /// The leads' trees, with the light of each message just sent running over them.
+    fn render_trees(&self, leads: Vec<&Lead>, tone: Tone, cx: &mut Context<Self>) -> Div {
+        let drawn = std::mem::take(&mut *self.spots.borrow_mut());
+        let lights = self.lights.draw(&drawn, Rail::of(cx).fg, cx);
+        let spots = self.spots.clone();
+        let origin = canvas(move |bounds, _, _| spots.borrow_mut().origin = bounds.origin, |_, (), _, _| ());
+        let trees: Vec<AnyElement> = leads.into_iter().map(|lead| self.render_lead(lead, tone, cx)).collect();
+        div().relative().flex_none().child(origin.absolute().top_0().left_0().size_full()).child(v_flex().gap(px(3.)).children(trees)).children(lights)
     }
 
     fn render_lead(&self, lead: &Lead, tone: Tone, cx: &mut Context<Self>) -> AnyElement {
@@ -283,6 +287,14 @@ impl Shell {
             .child(title_line(title.clone(), 15., rail.fg).flex_1().min_w_0().font_weight(if unread { FontWeight::EXTRA_BOLD } else { FontWeight::SEMIBOLD }))
             .when(unread, |el| el.child(div().flex_none().mt(px(6.)).size(px(8.)).rounded_full().bg(rail.fg)));
         let new = if unread { ", new for you" } else { "" };
+        let lit = look::at_work(&self.state().lists, lead);
+        let avatar = Avatar::new(LEAD_ICON, self.lead_icon(&run), tone.color, rail.ink)
+            .lead(true)
+            .badge(badge)
+            .says(status.as_ref().map(|s| s.words.clone()).unwrap_or_default())
+            .acted(self.acted(&format!("disc-{}", target.agent), u64::from(lit), cx))
+            .questions(look::questions_of(&self.state().lists, lead));
+        let avatar = if lit { avatar } else { avatar.unlit(tone.color) };
         let row = parts::tip_if_cut(
             parts::plain(SharedString::from(format!("lead-{run}")), 12., selected.then(|| picked(&rail)), cx)
                 .accessibility_label(SharedString::from(format!("Lead {title}, {now}{new}")))
@@ -295,14 +307,7 @@ impl Shell {
                         .gap(px(10.))
                         .py(px(LEAD_TOP))
                         .px(px(PAD))
-                        .child(
-                            Avatar::new(LEAD_ICON, self.lead_icon(&run), tone.color, rail.ink)
-                                .lead(true)
-                                .badge(badge)
-                                .says(status.as_ref().map(|s| s.words.clone()).unwrap_or_default())
-                                .working(status.as_ref().is_some_and(|s| s.working))
-                                .questions(look::questions_of(&self.state().lists, lead)),
-                        )
+                        .child(avatar)
                         .child(v_flex().flex_1().min_w_0().items_start().gap(px(2.)).child(heading).child(line(now.clone(), 13.5, now_weight, now_color)).children(model)),
                 ),
             rooms(title.clone(), 15., &now, now_weight, LEAD_TEXT),
@@ -320,8 +325,8 @@ impl Shell {
             }
         }
         kids.extend(self.done_nodes(&run, done, tone, cx));
-        let node = Node { row, centre: PAD + LEAD_ICON / 2., at: LEAD_TOP + LEAD_ICON / 2., below: LEAD_TOP + LEAD_ICON, bright: false, kids };
-        div().mb(px(8.)).flex_none().child(grown(node, tone.color)).into_any_element()
+        let node = Node { id: agent.map(|a| a.id.clone()), row, centre: PAD + LEAD_ICON / 2., at: LEAD_TOP + LEAD_ICON / 2., below: LEAD_TOP + LEAD_ICON, bright: false, kids };
+        div().mb(px(8.)).flex_none().child(grown(node, tone.color, None, &self.spots)).into_any_element()
     }
 
     /// The model and effort under a row's words.
@@ -360,7 +365,7 @@ impl Shell {
             );
         let width = WORKER_TEXT - STEP * depth.saturating_sub(1) as f32;
         let row = with_menu(target, prs, parts::tip_if_cut(row, rooms(name, title, &word, 450., width)), cx);
-        Node { row, centre: PAD + size / 2., at: ROW_TOP + size / 2., below: ROW_TOP + size, bright, kids }
+        Node { id: Some(agent.id.clone()), row, centre: PAD + size / 2., at: ROW_TOP + size / 2., below: ROW_TOP + size, bright, kids }
     }
 
     /// The rows of the workers and helpers that run, wait or need the user; a finished one goes to `done`.
@@ -398,17 +403,29 @@ impl Shell {
     }
 
     fn worker_node(&self, run: &str, agent: &Arc<Agent>, depth: usize, tone: Tone, kids: Vec<Node>, cx: &mut Context<Self>) -> Node {
-        let status = look::status(agent, self.state().lists.agents.get(&agent.id).map(AsRef::as_ref), false);
-        let working = status.working;
-        let avatar = Avatar::new(WORKER_ICON, look::role_icon(agent), Rail::of(cx).agent, tone.color).badge(status.badge).says(status.words).working(working);
+        let (avatar, working) = self.disc(agent, WORKER_ICON, tone, cx);
         self.agent_node(run, agent, doing(self.state(), agent), avatar, WORKER_ICON, working, depth, kids, cx)
     }
 
     fn helper_node(&self, run: &str, agent: &Arc<Agent>, tone: Tone, cx: &mut Context<Self>) -> Node {
-        let status = look::status(agent, self.state().lists.agents.get(&agent.id).map(AsRef::as_ref), false);
-        let working = status.working;
-        let avatar = Avatar::new(HELPER_ICON, look::role_icon(agent), Rail::of(cx).agent, tone.color).badge(status.badge).says(status.words).working(working);
+        let (avatar, working) = self.disc(agent, HELPER_ICON, tone, cx);
         self.agent_node(run, agent, doing(self.state(), agent), avatar, HELPER_ICON, working, 2, Vec::new(), cx)
+    }
+
+    /// An agent's disc: lit while it works, with what it does as its glyph and, a worker's, the ring of its task. With it,
+    /// whether it works.
+    pub(crate) fn disc(&self, agent: &Arc<Agent>, size: f32, tone: Tone, cx: &mut Context<Self>) -> (Avatar, bool) {
+        let status = look::status(agent, self.state().lists.agents.get(&agent.id).map(AsRef::as_ref), false);
+        let does = (agent.role() != AgentRole::Root).then(|| Glyph::of(&doing(self.state(), agent))).flatten();
+        let lit = status.working;
+        let shows = u64::from(lit) | does.map_or(0, |g| g as u64 + 1) << 1;
+        let avatar = Avatar::new(size, look::role_icon(agent), tone.color, Rail::of(cx).ink)
+            .badge(status.badge)
+            .says(status.words)
+            .does(does)
+            .acted(self.acted(&format!("disc-{}", agent.id), shows, cx))
+            .ring(look::step(agent), tone.color);
+        (if lit { avatar } else { avatar.unlit(tone.color) }, lit)
     }
 
     /// A finished agent's row, with how its work ended.
@@ -422,7 +439,7 @@ impl Shell {
             "Failed" => Badge::Failed,
             _ => Badge::Pause,
         };
-        let avatar = Avatar::new(size, look::role_icon(a), Rail::of(cx).agent, tone.color).badge(badge).says(word);
+        let avatar = self.disc(a, size, tone, cx).0.badge(badge).says(word);
         self.agent_node(run, a, word.to_owned(), avatar, size, false, 2, Vec::new(), cx)
     }
 
@@ -461,7 +478,7 @@ impl Shell {
                 cx.notify();
             }))
             .child(h_flex().w_full().h(px(FOLD)).items_center().gap(px(5.)).px(px(PAD)).text_size(px(12.5)).text_color(rail.muted).children(icon.map(|i| parts::icon(i, 14.))).child(label));
-        Node { row: row.into_any_element(), centre: PAD, at: FOLD / 2., below: FOLD, bright: false, kids: Vec::new() }
+        Node { id: None, row: row.into_any_element(), centre: PAD, at: FOLD / 2., below: FOLD, bright: false, kids: Vec::new() }
     }
 
     fn render_all_projects(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -493,16 +510,9 @@ impl Shell {
                             .items_center()
                             .gap(px(11.))
                             .px(px(10.))
-                            .child(
-                                div()
-                                    .relative()
-                                    .children((e.leads.len() > 1).then(|| {
-                                        let lights: Vec<_> = self.ranked(e, &e.leads).iter().map(|l| crate::rail::light(e.lists, l)).collect();
-                                        div().absolute().top(px(-5.)).left(px(-5.)).child(parts::lead_ring(38., &lights, cx))
-                                    }))
-                                    .child(parts::tile(28., self.icon_of(e), color, e.needs, parts::Badge::None, cx)),
-                            )
-                            .child(line(name, 14.5, 600., rail.fg)),
+                            .child(parts::tile(28., self.icon_of(e), color, cx))
+                            .child(line(name, 14.5, 600., rail.fg).flex_1().min_w_0())
+                            .child(self.badges(e, cx)),
                     );
                 div().id(SharedString::from(format!("all-menu-{}", e.key))).flex_none().child(row).context_menu(move |m, _, cx| menu(m, &me, &Rail::of(cx))).into_any_element()
             })
@@ -539,6 +549,8 @@ fn with_menu(target: Target, pull_requests: bool, row: impl IntoElement, cx: &mu
 /// A row of a lead's tree and the rows under it. `centre` is its icon's middle from the row's left, `at` from its top,
 /// `below` the icon's foot.
 struct Node {
+    /// The agent whose icon it is, for the light of its messages.
+    id: Option<String>,
     row: AnyElement,
     centre: f32,
     at: f32,
@@ -549,12 +561,28 @@ struct Node {
 }
 
 /// The row with its tree under it: a line leaves the foot of its icon, runs down and turns into each child's, ending at
-/// the last.
-fn grown(node: Node, color: Hsla) -> Div {
+/// the last. Where each icon is drawn is noted in `spots`, under `parent`.
+fn grown(node: Node, color: Hsla, parent: Option<String>, spots: &Spots) -> Div {
     let dim = color.opacity(0.32);
     let x = node.centre;
+    let (row, id) = match node.id {
+        Some(id) => {
+            let (spots, agent, at, below) = (spots.clone(), id.clone(), node.at, node.below);
+            let note = canvas(
+                move |bounds, _, _| {
+                    let o = bounds.origin;
+                    let spot = Spot { x: o.x + px(x), y: o.y + px(at), foot: o.y + px(below), left: o.x + px(PAD), parent: parent.clone() };
+                    spots.borrow_mut().rows.insert(agent.clone(), spot);
+                },
+                |_, (), _, _| (),
+            );
+            (div().relative().w_full().child(node.row).child(note.absolute().top_0().left_0().size_full()).into_any_element(), Some(id))
+        }
+        None => (node.row, None),
+    };
     let count = node.kids.len();
     let stem = (count > 0).then(|| div().absolute().left(px(x)).top(px(node.below)).bottom_0().w(px(1.)).bg(dim));
+    let spots = spots.clone();
     let kids = node.kids.into_iter().enumerate().map(move |(i, kid)| {
         let (at, centre, bright) = (kid.at, kid.centre, kid.bright);
         // To the foot of the child's disc, or to where a row without one starts.
@@ -562,9 +590,9 @@ fn grown(node: Node, color: Hsla) -> Div {
         div()
             .relative()
             .w_full()
-            .child(div().w_full().pl(px(STEP)).child(grown(kid, color)))
+            .child(div().w_full().pl(px(STEP)).child(grown(kid, color, id.clone(), &spots)))
             .child(div().absolute().left(px(x)).top_0().h(px(at)).w(px(reach.max(ELBOW))).border_l_1().border_b_1().rounded_bl(px(8.)).border_color(if bright { color } else { dim }))
             .when(i + 1 < count, |el| el.child(div().absolute().left(px(x)).top(px(at - 8.)).bottom_0().w(px(1.)).bg(dim)))
     });
-    v_flex().w_full().child(div().relative().w_full().child(node.row).children(stem)).children(kids)
+    v_flex().w_full().child(div().relative().w_full().child(row).children(stem)).children(kids)
 }

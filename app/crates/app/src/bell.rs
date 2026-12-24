@@ -16,7 +16,7 @@ use crate::events::Target;
 use crate::look;
 use crate::pages::Screen;
 use crate::pages::kit::minutes_ago;
-use crate::parts::{self, Badge, Tip as _};
+use crate::parts::{self, Tip as _};
 use crate::shell::Shell;
 use crate::theme::{self, Rail};
 
@@ -304,7 +304,7 @@ fn panel(me: &Entity<Shell>, window_height: Pixels, cx: &mut App) -> AnyElement 
                 .gap(px(10.))
                 .px(px(8.))
                 .py(px(6.))
-                .child(parts::tile(28., icon, tone, 0, Badge::Done, cx))
+                .child(parts::tile(28., icon, tone, cx))
                 .child(
                     v_flex()
                         .flex_1()

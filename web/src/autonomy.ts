@@ -11,12 +11,6 @@ export type Level = 'default' | 'merges' | 'plans'
 export const MERGES_KEY = 'repos.user_merges'
 export const PLANS_KEY = 'repos.user_approves_plans'
 
-export const LEVEL_LABEL: Record<Level, string> = {
-  default: 'Handled as before',
-  merges: 'I merge its PRs',
-  plans: 'I approve plans and merge',
-}
-
 export const listOf = (settings: Record<string, Setting>, key: string): string[] => list(settings, key)
 
 const list = (settings: Record<string, Setting>, key: string): string[] => {
@@ -108,9 +102,3 @@ export function runAutonomyOf(level: RunLevel, askText: string): { userApprovesP
 
 /** The host's "always ask me before" list. */
 export const askBeforeOf = (settings: Record<string, Setting>): string[] => list(settings, ASK_KEY)
-
-/** What a run started with autonomy of its own says, for the side panel: the level it replaced the repo lists with, or nothing when the repo lists still apply. */
-export function runLevelOf(a: { userApprovesPlans: boolean; userMerges: boolean; keepRepoLists: boolean } | undefined): RunLevel | undefined {
-  if (!a || a.keepRepoLists) return undefined
-  return a.userApprovesPlans ? 'plans' : a.userMerges ? 'merges' : 'free'
-}

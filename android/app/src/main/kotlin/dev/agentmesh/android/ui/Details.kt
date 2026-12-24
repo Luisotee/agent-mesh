@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
+import dev.agentmesh.android.derive.actOf
 import dev.agentmesh.android.derive.LeadRow
 import dev.agentmesh.android.derive.isLead
 import dev.agentmesh.android.derive.modelLine
@@ -81,8 +82,7 @@ fun DetailsSheet(
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp).testTag("details")) {
             Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 val busy = workersBusy(agent, state.agents.values, waits)
-                val lead = isLead(agent)
-                AgentAvatar(if (lead) leadIconOf(agent.runId) else roleIcon(agent), LocalTone.current, lead, size = 44.dp, badge = badgeOf(agent, asks = false, busy = busy > 0))
+                AgentAvatar(agent, actOf(agent, waits[agent.id], asks = false, busy = busy > 0), LocalTone.current, 44.dp)
                 Column(Modifier.weight(1f)) {
                     Text(agent.name, style = MaterialTheme.typography.titleMedium)
                     Text("${roleLabel(agent.role)}. ${statusSentence(agent, waits[agent.id], busy)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

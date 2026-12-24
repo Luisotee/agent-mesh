@@ -1407,6 +1407,27 @@ public interface AgentOrBuilder extends
 
   /**
    * <pre>
+   * How far a worker's task has got past building, for the ring round its icon. It only goes forward, until the
+   * next task. An app shows the later of it and what the phase says (planning, else building).
+   * </pre>
+   *
+   * <code>.agentmesh.v1.AgentStep step = 77 [json_name = "step"];</code>
+   * @return The enum numeric value on the wire for step.
+   */
+  int getStepValue();
+  /**
+   * <pre>
+   * How far a worker's task has got past building, for the ring round its icon. It only goes forward, until the
+   * next task. An app shows the later of it and what the phase says (planning, else building).
+   * </pre>
+   *
+   * <code>.agentmesh.v1.AgentStep step = 77 [json_name = "step"];</code>
+   * @return The step.
+   */
+  dev.agentmesh.gen.agentmesh.v1.AgentStep getStep();
+
+  /**
+   * <pre>
    * Why the daemon's pick gave this agent another model than a local one rated for its work, per local model: its
    * engine's own reason at the pick (busy with whom, loading, its last start failed, held, off), or that it could run
    * and ranked below the pick. Empty when it runs on a local model, none is rated for its work, or its caller named

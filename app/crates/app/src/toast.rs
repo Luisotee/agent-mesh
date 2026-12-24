@@ -11,6 +11,8 @@ use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use crate::motion::{self, Pose};
+
 use crate::parts;
 use crate::theme::Rail;
 
@@ -23,8 +25,6 @@ const WIDTH: f32 = 382.;
 /// The line at a card's foot: the card less its border and the line's margins.
 const LINE: f32 = WIDTH - 2. - 2. * 12.;
 const LINE_SHAPE: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 356 3"><rect width="356" height="3" rx="1.5"/></svg>"#;
-/// The period of the motion that shortens a line: long, so it hardly ever starts again under a card.
-const PERIOD: Duration = Duration::from_secs(3600);
 /// The height a card is counted as, to tell how many fit, and the lines of text it shows at most (the bell has a notice
 /// whole). An error is nowhere else: it has more of both.
 const ROOM: f32 = 130.;
@@ -113,27 +113,11 @@ pub struct Toasts {
     due: Option<Task<()>>,
 }
 
-/// The GPU's motions all start on one clock, at the app's start: noted so a line can be told where on it it is.
-struct Started(Instant);
-
-impl Global for Started {}
-
-pub fn note_start(cx: &mut App) {
-    cx.set_global(Started(cx.background_executor().now()));
-}
-
-/// The motion that shortens a line from its right end, `share` of it full now, over the rest of `whole`. `None` when
-/// the motion would start again before the line is out.
+/// The motion that shortens a line from its right end, `share` of it full now, over the rest of `whole`.
 fn run_out(share: f32, whole: Duration, cx: &App) -> Option<TimedTransformation> {
-    let at = (cx.background_executor().now() - cx.try_global::<Started>()?.0).as_nanos() % PERIOD.as_nanos();
-    let at = Duration::from_nanos(at as u64);
-    if at + whole.mul_f32(share) >= PERIOD {
-        return None;
-    }
-    // The pose at the start of the period, and a period later: the motion between them is a straight one.
-    let pose = |full: f32| Transformation::scale(size(full, 1.)).with_translation(point(px((full - 1.) * LINE / 2.), px(0.)));
-    let from = share + at.as_secs_f32() / whole.as_secs_f32();
-    Some(TimedTransformation::new(PERIOD).from(pose(from)).to(pose(from - PERIOD.as_secs_f32() / whole.as_secs_f32())))
+    let start = motion::now(cx).checked_sub(whole.mul_f32(1. - share))?;
+    let pose = |full: f32| Pose { scale: (full, 1.), shift: ((full - 1.) * LINE / 2., 0.), ..Pose::REST };
+    motion::leg(start, whole, pose(1.), pose(0.), cx)
 }
 
 struct Here(WeakEntity<Toasts>);
@@ -239,8 +223,8 @@ impl Toasts {
         });
         let share = card.left.as_secs_f32() / card.stays().as_secs_f32();
         let fill = div().h_full().rounded_full().bg(tint);
-        let line = match (card.running && !parts::still(cx)).then(|| run_out(share, card.stays(), cx)).flatten() {
-            Some(motion) => svg().data(LINE_SHAPE).w(px(LINE)).h_full().text_color(tint).with_timed_transformation(parts::paced(motion)).into_any_element(),
+        let line = match card.running.then(|| run_out(share, card.stays(), cx)).flatten() {
+            Some(motion) => svg().data(LINE_SHAPE).w(px(LINE)).h_full().text_color(tint).with_timed_transformation(motion).into_any_element(),
             None => fill.w(relative(share)).into_any_element(),
         };
         let click = act.as_ref().map(|(_, act)| act.clone());

@@ -26,6 +26,7 @@ self.addEventListener('fetch', (event) => {
   const req = event.request
   const url = new URL(req.url)
   if (req.method !== 'GET' || url.origin !== self.location.origin) return
+  // A navigation to `/` too: an app installed before the client moved opens there.
   if (url.pathname.startsWith('/assets/')) {
     event.respondWith(
       (async () => {
@@ -37,7 +38,7 @@ self.addEventListener('fetch', (event) => {
         return res
       })(),
     )
-  } else if (req.mode === 'navigate' && url.pathname.startsWith(BASE)) {
+  } else if (req.mode === 'navigate' && (url.pathname.startsWith(BASE) || url.pathname === '/')) {
     event.respondWith(fetch(req).catch(() => new Response(OFFLINE, { status: 503, headers: { 'content-type': 'text/html; charset=utf-8' } })))
   }
 })

@@ -113,6 +113,7 @@ var FieldDocs = map[string]string{
 	"agentmesh.v1.Agent.session_id":                               "The CLI's conversation id.",
 	"agentmesh.v1.Agent.state_before_compact":                     "What state the agent was in when a compaction began (a compaction has no turn of its own): restored when the compacted session starts. UNSPECIFIED when none is under way.",
 	"agentmesh.v1.Agent.state_detail":                             "A short reason for the state, such as the permission prompt's tool.",
+	"agentmesh.v1.Agent.step":                                     "How far a worker's task has got past building, for the ring round its icon. It only goes forward, until the next task. An app shows the later of it and what the phase says (planning, else building).",
 	"agentmesh.v1.Agent.terminal_id":                              "The terminal host's id for its PTY.",
 	"agentmesh.v1.Agent.tier":                                     "The tier its model came from (`tiers.<kind>.<tier>`), for its planning or only phase; empty for a named model.",
 	"agentmesh.v1.Agent.title":                                    "A short name for its card, two to four words, written by whoever started it (`mesh spawn --title`, at most 32 characters). Empty: the apps make one from the name.",

@@ -17,6 +17,7 @@ scripts/check.sh               # the checks of your branch: each touched part's 
 daemon/scripts/check.sh        # buf lint/breaking, generated code current, gofmt, go build, go vet (no test files)
 app/scripts/check.sh           # rustfmt, generated code current, clippy
 web/scripts/check.sh           # locked install, generated code current, typecheck, build
+site/scripts/check.sh          # the landing page: locked install, typecheck, build
 android/scripts/check.sh       # generated code current, Kotlin compile
 uvx pytest -q tests            # install.sh, the plugin, the rules files, the release scripts (temp HOMEs, stubs)
 ```

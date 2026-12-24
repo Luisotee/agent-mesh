@@ -353,11 +353,24 @@ message Agent {
   // What said so: `named` (`--ui`), `task` or `plan` (its `Front-end:` line), `files` (those the plan names), `earlier`
   // (the work before a re-plan). Empty with `ui` unset.
   string ui_by = 76;
+  // How far a worker's task has got past building, for the ring round its icon. It only goes forward, until the
+  // next task. An app shows the later of it and what the phase says (planning, else building).
+  AgentStep step = 77;
   // Why the daemon's pick gave this agent another model than a local one rated for its work, per local model: its
   // engine's own reason at the pick (busy with whom, loading, its last start failed, held, off), or that it could run
   // and ranked below the pick. Empty when it runs on a local model, none is rated for its work, or its caller named
   // the CLI or model.
   string local_passed = 78;
+}
+
+// The parts of a worker's task, in order.
+enum AgentStep {
+  AGENT_STEP_UNSPECIFIED = 0; // no further than the phase says
+  AGENT_STEP_PLAN = 1;        // never sent: the phase says it
+  AGENT_STEP_BUILD = 2;       // never sent: the phase says it
+  AGENT_STEP_REVIEW = 3;      // its pull request is open, or it asked a review round
+  AGENT_STEP_CHECKS = 4;      // every reviewer of its round is judged
+  AGENT_STEP_DONE = 5;        // it reported done
 }
 
 // Profile is a named pick beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and
@@ -587,6 +600,7 @@ message Event {
     RunLeadChanged run_lead_changed = 56;
     RunNews run_news = 57;
     ReadMarked read_marked = 58;
+    AgentStepChanged agent_step_changed = 59;
   }
 }
 
@@ -598,6 +612,10 @@ message RunNews {}
 // (`Snapshot.activity_read`).
 message ReadMarked {
   int64 seq = 1;
+}
+
+message AgentStepChanged {
+  AgentStep to = 1;
 }
 
 // A prompt the user sent an agent's chat that waits to be typed into its terminal (`PromptAgent`, `ListPrompts`).
