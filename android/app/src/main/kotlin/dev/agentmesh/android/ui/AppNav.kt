@@ -209,7 +209,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
     val beside = layout.listBeside && (route == null || route == Routes.HOME || route == Routes.AGENT || route == Routes.SHELL || route == Routes.DRAFT)
     val scope = rememberCoroutineScope()
     val model = rememberHome()
-    var grouping by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var grouping by remember { mutableStateOf<Pair<String, GroupAsk>?>(null) }
     var shellProblem by remember { mutableStateOf<String?>(null) }
     var startProblem by remember { mutableStateOf<String?>(null) }
     // A draft chat: nothing exists on the host until its first message (DraftScreen).
@@ -223,7 +223,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
         newAgent = { h, repo, group, kind -> openDraft(DraftSpec(h, DraftRole.Agent, kind = kind, repo = if (group.isEmpty()) repo else "", group = group)) },
         addAgent = { h, run -> openDraft(DraftSpec(h, DraftRole.Worker, runId = run)) },
         openStart = { h, start -> openDraft(DraftSpec(h, DraftRole.Lead, start = start)) },
-        superProject = { h, group -> grouping = h to group },
+        group = { h, ask -> grouping = h to ask },
         startOperator = { h, kind ->
             scope.launch {
                 try {
@@ -253,7 +253,7 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
         if (beside) Box(Modifier.width(layout.listWidth).fillMaxHeight()) { HomeScreen(model, actions, open = open) }
         Box(Modifier.weight(1f).fillMaxHeight()) { Routed(nav, runtimes, model, actions, ::openAgent, beside) { startProblem = it } }
     }
-    grouping?.let { (host, group) -> runtimes[host]?.let { SuperProjectSheet(it, group) { grouping = null } } }
+    grouping?.let { (host, ask) -> runtimes[host]?.let { GroupAskView(it, ask, model.tabs.known(host, emptySet())) { grouping = null } } }
     startProblem?.let { why ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { startProblem = null }, title = { Text("Couldn't start the agent") }, text = { Text(why, Modifier.testTag("new-agent-problem")) },
@@ -383,7 +383,7 @@ private fun Routed(
 
 /** The colour of the project a terminal or a draft is in: its tab's, else the host's. */
 private fun colourOf(model: HomeModel, host: String, repo: String, group: String = ""): Int =
-    (model.tabs.tabs + model.tabs.quiet).firstOrNull { t -> t.hostId == host && (if (group.isNotEmpty()) t.group == group else repo.isNotEmpty() && t.sections.any { it.project.repo == repo }) }?.colour ?: preferredColour(host)
+    model.tabs.all.firstOrNull { t -> t.hostId == host && (if (group.isNotEmpty()) t.group == group else repo.isNotEmpty() && t.sections.any { it.project.repo == repo }) }?.colour ?: preferredColour(host)
 
 @Composable
 private fun Gone(onBack: () -> Unit) {

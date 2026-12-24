@@ -54,7 +54,7 @@ private fun find(model: HomeModel, query: String): Found {
     val words = query.lowercase().split(' ').filter { it.isNotEmpty() }
     if (words.isEmpty()) return Found(emptyList(), emptyList())
     fun hit(text: String) = text.lowercase().let { t -> words.all { it in t } }
-    val leads = (model.tabs.tabs + model.tabs.quiet).flatMap { t -> t.sections.flatMap { s -> (s.leads + s.earlier).map { t to it } } }.distinctBy { it.second.key }
+    val leads = model.tabs.all.flatMap { t -> t.sections.flatMap { s -> (s.leads + s.earlier).map { t to it } } }.distinctBy { it.second.key }
     return Found(
         leads.filter { (t, l) -> hit("${t.name} ${t.repo} ${l.row.title} ${l.row.leader?.let { "${it.name} ${it.kind} ${it.model}" }.orEmpty()}") }.sortedBy { it.second.row.earlier },
         leads.flatMap { (t, l) -> (l.agents + l.done).filter { x -> hit("${x.agent.name} ${x.agent.name.replace('-', ' ')} ${x.agent.kind} ${x.agent.model}") }.map { Triple(t, l, it) } }.take(60),

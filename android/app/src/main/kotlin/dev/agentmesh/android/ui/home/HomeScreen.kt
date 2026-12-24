@@ -1,5 +1,10 @@
 package dev.agentmesh.android.ui.home
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import dev.agentmesh.android.ui.GroupAsk
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,7 +44,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.PrimaryScrollableTabRow
-import androidx.compose.material3.Tab as MaterialTab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -138,7 +142,8 @@ fun HomeScreen(model: HomeModel, a: HomeActions, modifier: Modifier = Modifier, 
     val reduced = LocalReducedMotion.current
     fun go(i: Int) { scope.launch { if (reduced) pager.scrollToPage(i) else pager.animateScrollToPage(i) } }
     BackHandler(enabled = pager.currentPage > 0) { go(0) }
-    CompositionLocalProvider(LocalAsk provides { host, action -> asking = host to action }, LocalOpenAgent provides open) {
+    val projects = remember(model.tabs) { model.tabs.all.associateBy { it.key } }
+    CompositionLocalProvider(LocalAsk provides { host, action -> asking = host to action }, LocalOpenAgent provides open, LocalProjects provides projects) {
         Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().testTag("home")) {
             TopRow(model, limits, a) { showLimits = true }
             model.hosts.forEach { h -> key(h.hostId) { RecordControl(h.hostId, h.name, asking = recordOn == h.hostId) { recordOn = "" } } }
@@ -153,7 +158,7 @@ fun HomeScreen(model: HomeModel, a: HomeActions, modifier: Modifier = Modifier, 
                 EmptyHosts(Modifier.weight(1f), container.hosts.recoveredFrom != null, a.addHost, a.pair)
                 return@Column
             }
-            ProjectTabs(model, pager.currentPage, ::go)
+            ProjectTabs(model, a, pager.currentPage, ::go)
             HorizontalPager(pager, Modifier.weight(1f), key = { i -> if (i == 0) "leads" else tabs.getOrNull(i - 1)?.key ?: "gone-$i" }) { i ->
                 val tab = tabs.getOrNull(i - 1)
                 if (i == 0) LeadsPage(model, a, firstOpen = pager.currentPage == 0) { recordOn = it }
@@ -189,7 +194,7 @@ private val TAB = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
  * its tab scrolls into view, and while it is past an edge that edge says how many wait there.
  */
 @Composable
-private fun ProjectTabs(model: HomeModel, selected: Int, onSelect: (Int) -> Unit) {
+private fun ProjectTabs(model: HomeModel, a: HomeActions, selected: Int, onSelect: (Int) -> Unit) {
     val tabs = model.tabs.tabs
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
@@ -217,11 +222,17 @@ private fun ProjectTabs(model: HomeModel, selected: Int, onSelect: (Int) -> Unit
             tabs.forEachIndexed { i, t ->
                 key(t.key) {
                     val tone = toneOf(t.colour)
-                    TabTile(
+                    val framed = t.group.isNotEmpty() && t.inside.isEmpty() || t.within.isNotEmpty()
+                    val last = framed && tabs.getOrNull(i + 1)?.let { it.hostId == t.hostId && it.within.isNotEmpty() } != true
+                    val canAct = model.canAct(t.hostId)
+                    WithMenu({ d -> ProjectMenu(t, model, canAct, a, d) }, Modifier.onPlaced { c -> places[t.key] = c.positionInParent().x.toInt().let { x -> x..x + c.size.width } }) { menu -> TabTile(
                         t.name, selected == i + 1, projectIcon(t.icon), tile = tone.color, ink = rail.ink, ground = tone.tint, label = if (selected == i + 1) tone.color else MaterialTheme.colorScheme.onSurfaceVariant,
                         asks = t.asks, fresh = t.fresh, working = t.working, up = t.up, host = if (model.many) t.hostName else "",
-                        modifier = Modifier.onPlaced { c -> places[t.key] = c.positionInParent().x.toInt().let { x -> x..x + c.size.width } },
-                    ) { onSelect(i + 1) }
+                        parts = t.inside.map { toneOf(it.colour).color }, open = t.group.isNotEmpty() && t.inside.isEmpty(),
+                        frame = if (framed) RoundedCornerShape(topStart = if (t.group.isNotEmpty()) 24.dp else 0.dp, topEnd = if (last) 24.dp else 0.dp) else null,
+                        // Holding a project groups it with others; a super project and what is in one show what else there is.
+                        onHold = { if (canAct && t.group.isEmpty() && t.within.isEmpty()) a.group(t.hostId, GroupAsk.New(t.repo)) else menu() },
+                    ) { onSelect(i + 1) } }
                 }
             }
         }
@@ -257,16 +268,29 @@ private fun LeadsTab(model: HomeModel, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun TabTile(
     name: String, selected: Boolean, icon: ImageVector, tile: Color, ink: Color, ground: Color, label: Color, asks: Int, fresh: Boolean, working: Boolean, up: Boolean, host: String,
-    modifier: Modifier = Modifier, onClick: () -> Unit,
+    modifier: Modifier = Modifier, /** A folded super project's repos, as small tiles in one. */ parts: List<Color> = emptyList(), /** An open super project: its tile is only drawn round. */ open: Boolean = false,
+    /** The frame it stands in with others of its super project. */ frame: RoundedCornerShape? = null, onHold: (() -> Unit)? = null, onClick: () -> Unit,
 ) {
     val words = listOfNotNull(name, host.ifEmpty { null }, if (asks > 0) "$asks waiting for you" else null, if (working) "working" else null, if (!up) "offline" else null).joinToString()
-    MaterialTab(selected, onClick, modifier.clip(TAB).background(if (selected) ground else Color.Transparent).semantics { contentDescription = words }.testTag("tab-$name")) {
+    Box(
+        modifier.then(if (frame != null) Modifier.background(rail.field, frame) else Modifier).clip(TAB).background(if (selected) ground else Color.Transparent)
+            .combinedClickable(role = Role.Tab, onLongClickLabel = if (onHold != null) "Group it or change it" else null, onLongClick = onHold, onClick = onClick)
+            .semantics { contentDescription = words; this.selected = selected }.testTag("tab-$name"),
+        contentAlignment = Alignment.Center,
+    ) {
         Column(
             Modifier.widthIn(min = 88.dp, max = 128.dp).heightIn(min = 104.dp).padding(start = 10.dp, end = 10.dp, top = 14.dp, bottom = 11.dp).clearAndSetSemantics {},
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(52.dp).background(if (up) tile else tile.copy(alpha = 0.4f), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(26.dp), tint = ink) }
+                val shape = RoundedCornerShape(16.dp)
+                if (parts.isNotEmpty()) Column(Modifier.size(52.dp).background(rail.agent, shape), Arrangement.spacedBy(3.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+                    val across = if (parts.size > 4) 3 else 2
+                    val side = if (across == 3) 11.dp else 16.dp
+                    parts.take(9).chunked(across).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { repeat(across) { i -> Box(Modifier.size(side).background(row.getOrNull(i) ?: Color.Transparent, RoundedCornerShape(side * 0.28f))) } } }
+                }
+                else if (open) Box(Modifier.size(52.dp).border(2.dp, tile, shape), contentAlignment = Alignment.Center) { Icon(Lucide.LayoutGrid, null, Modifier.size(23.dp), tint = tile) }
+                else Box(Modifier.size(52.dp).background(if (up) tile else tile.copy(alpha = 0.4f), shape), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(26.dp), tint = ink) }
                 if (working) WorkingRing(64.dp)
                 if (asks > 0) NeedCount(asks, Modifier.align(Alignment.TopEnd).offset(8.dp, (-8).dp))
                 else if (fresh) Box(Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp).size(12.dp).background(rail.drawn, CircleShape))
@@ -363,7 +387,7 @@ private fun LeadsMenu(model: HomeModel, a: HomeActions, onRecord: (String) -> Un
             val why = cliUnavailable(c)
             MenuItem("New ${cliName(c.kind)} agent", Lucide.Terminal, enabled = why == null && h.up, tag = "new-agent-${c.kind}", note = why.orEmpty()) { dismiss(); a.newAgent(h.hostId, "", "", c.kind) }
         }
-        MenuItem("New super project…", Lucide.Puzzle, enabled = h.up, tag = "new-super") { dismiss(); a.superProject(h.hostId, "") }
+        MenuItem("Group projects…", Lucide.LayoutGrid, enabled = h.up, tag = "new-super") { dismiss(); a.group(h.hostId, GroupAsk.New()) }
     }
     restart?.let { (h, kind) ->
         ConfirmDialog("Restart the Operator on ${cliName(kind)}?", "Its current chat ends.", "Restart", onConfirm = { restart = null; dismiss(); a.startOperator(h.hostId, kind) }) { restart = null }
@@ -385,24 +409,33 @@ private fun ProjectPage(tab: ProjectTab, model: HomeModel, a: HomeActions) {
             Row(Modifier.fillMaxWidth().padding(start = 26.dp, end = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(tab.name, style = MaterialTheme.typography.headlineLarge, color = tone.color, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (tab.group.isNotEmpty()) Text(if (tab.inside.isEmpty()) "Leads across its projects" else tab.inside.joinToString { it.name }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (model.many) Text(tab.hostName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (canAct && tab.repo.isNotEmpty()) IconButton(onClick = { options = true }, Modifier.size(48.dp).testTag("project-options")) { Icon(Lucide.SlidersHorizontal, "Mode and pace", Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                if (tab.group.isNotEmpty()) { val prefs = LocalContainer.current.prefs; val folded = tab.inside.isNotEmpty(); IconButton(onClick = { prefs.fold(tab.key, !folded) }, Modifier.size(48.dp).testTag("group-fold")) { Icon(if (folded) Lucide.Unfold else Lucide.Fold, if (folded) "Show a tab for each project" else "Fold into one tab", Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) } }
                 WithMenu({ d -> ProjectMenu(tab, model, canAct, a, d) }) { open -> IconButton(onClick = open, Modifier.size(48.dp).testTag("project-more")) { Icon(Lucide.Ellipsis, "More", Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) } }
             }
         }
         val titled = tab.sections.size > 1
         tab.sections.forEach { s ->
             val p = s.project
-            if (titled && (s.leads.isNotEmpty() || p.shells.isNotEmpty() || s.also.isNotEmpty())) item(key = "s:${p.key}", contentType = "section") {
+            if (titled && (s.leads.isNotEmpty() || p.shells.isNotEmpty() || s.also.any { it.across.isEmpty() })) item(key = "s:${p.key}", contentType = "section") {
                 Text(if (p.repo.endsWith("/groups/${tab.group}")) tab.name else p.name, Modifier.padding(start = 28.dp, top = 14.dp, bottom = 6.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             s.leads.forEach { l -> leadBlock(l, "", tone, canAct, a, waits, opened, ::flip) }
             itemsIndexed(p.shells, key = { _, sh -> "sh:${sh.id}" }, contentType = { _, _ -> "shell" }) { i, sh -> Box(motionItem()) { ShellLine(tab.hostId, sh, p.shells.size > 1, i, canAct, a) } }
-            if (s.also.isNotEmpty()) {
+            // On a folded page the super project's own leads are at its top already.
+            val across = if (tab.within.isEmpty()) emptyList() else s.also.filter { it.across.isNotEmpty() }
+            val also = s.also.filter { it.across.isEmpty() }
+            if (across.isNotEmpty()) {
+                item(key = "across:${p.key}", contentType = "section") { Text("Works here from ${tab.within}", Modifier.padding(start = 28.dp, top = 18.dp, bottom = 6.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                items(across, key = { "across:${it.key}" }, contentType = { "lead" }) { l -> Box(motionItem().padding(horizontal = 12.dp)) { LeadCard(l, tone, canAct, a, waits) } }
+            }
+            if (also.isNotEmpty()) {
                 val k = "also:${p.key}"
-                item(key = k, contentType = "fold") { FoldRow("Also working here (${s.also.size})", k in opened, { flip(k) }, Modifier.padding(horizontal = 12.dp)) }
-                if (k in opened) s.also.forEach { l -> leadBlock(l, "also:${p.key}:", tone, canAct, a, waits, opened, ::flip) }
+                item(key = k, contentType = "fold") { FoldRow("Also working here (${also.size})", k in opened, { flip(k) }, Modifier.padding(horizontal = 12.dp)) }
+                if (k in opened) also.forEach { l -> leadBlock(l, "also:${p.key}:", tone, canAct, a, waits, opened, ::flip) }
             }
         }
         if (tab.sections.all { it.leads.isEmpty() && it.project.shells.isEmpty() && it.also.isEmpty() }) item(key = "none") { Text("No lead is running here.", Modifier.padding(horizontal = 26.dp, vertical = 14.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -420,7 +453,7 @@ private fun LazyListScope.leadBlock(l: LeadItem, prefix: String, tone: Tone, can
     val k = prefix + l.key
     item(key = "l:$k", contentType = "card") { Box(motionItem().padding(horizontal = 12.dp).padding(top = 4.dp)) { LeadCard(l, tone, canAct, a, waits) } }
     itemsIndexed(l.agents, key = { _, x -> "a:$k:${x.agent.id}" }, contentType = { _, _ -> "agent" }) { i, x ->
-        Box(motionItem().padding(horizontal = 12.dp)) { AgentTreeRow(l.row.hostId, x, tone, last = i == l.agents.lastIndex && l.done.isEmpty(), canAct, a) }
+        Box(motionItem().padding(horizontal = 12.dp)) { AgentTreeRow(l.row.hostId, x, tone, last = i == l.agents.lastIndex && l.done.isEmpty(), canAct, a, inProject = l.across.isNotEmpty()) }
     }
     if (l.done.isEmpty()) return
     val open = "done:$k" in opened
@@ -456,8 +489,21 @@ private fun ProjectMenu(tab: ProjectTab, model: HomeModel, canAct: Boolean, a: H
             MenuItem("New ${cliName(c.kind)} agent", Lucide.Terminal, enabled = why == null && tab.up, tag = "new-agent-${c.kind}", note = why.orEmpty()) { dismiss(); a.newAgent(tab.hostId, tab.repo, tab.group, c.kind) }
         }
     }
-    if (tab.group.isNotEmpty() && canAct) MenuItem("Change its projects…", Lucide.Puzzle, enabled = tab.up, tag = "change-super") { dismiss(); a.superProject(tab.hostId, tab.group) }
-    if (tab.repo.isNotEmpty()) {
+    if (tab.group.isNotEmpty()) {
+        val folded = tab.inside.isNotEmpty()
+        if (canAct) {
+            MenuItem("Change its projects…", Lucide.LayoutGrid, enabled = tab.up, tag = "group-change") { dismiss(); a.group(tab.hostId, GroupAsk.Edit(tab.group, tab.name)) }
+            MenuItem("Rename…", Lucide.Pencil, enabled = tab.up, tag = "group-rename") { dismiss(); a.group(tab.hostId, GroupAsk.Rename(tab.group, tab.name)) }
+        }
+        MenuItem(if (folded) "Show a tab for each project" else "Fold into one tab", if (folded) Lucide.Unfold else Lucide.Fold, tag = "group-fold-menu") { dismiss(); prefs.fold(tab.key, !folded) }
+        if (canAct) MenuItem("Split up…", Lucide.Scissors, enabled = tab.up, tag = "group-split") { dismiss(); a.group(tab.hostId, GroupAsk.Split(tab.group, tab.name)) }
+    } else if (canAct && tab.within.isEmpty()) MenuItem("Group with…", Lucide.LayoutGrid, enabled = tab.up, tag = "group-with") { dismiss(); a.group(tab.hostId, GroupAsk.New(tab.repo)) }
+    else if (canAct) {
+        val holder = model.tabs.tabs.firstOrNull { it.hostId == tab.hostId && it.group.isNotEmpty() && it.name == tab.within }
+        if (holder != null) MenuItem("Take out of ${tab.within}…", Lucide.Scissors, enabled = tab.up, tag = "group-out") { dismiss(); a.group(tab.hostId, GroupAsk.TakeOut(holder.group, holder.name, tab.repo)) }
+    }
+    if (tab.repo.isNotEmpty() && tab.within.isNotEmpty()) MenuItem("Copy the path", Lucide.Copy, tag = "project-copy") { dismiss(); copyToClipboard(context, tab.repo, "path") }
+    else if (tab.repo.isNotEmpty()) {
         val pinned = tab.repo in pins[tab.hostId].orEmpty()
         MenuItem(if (pinned) "Unpin" else "Pin", if (pinned) Lucide.PinOff else Lucide.Pin, tag = "project-pin") { dismiss(); if (pinned) prefs.unpin(tab.hostId, tab.repo) else prefs.pin(tab.hostId, tab.repo) }
         val key = dev.agentmesh.android.derive.projectKey(tab.hostId, tab.repo)

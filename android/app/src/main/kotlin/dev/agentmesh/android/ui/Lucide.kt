@@ -54,6 +54,10 @@ object Lucide {
     val ArrowLeft by icon("M12 19l-7 -7l7 -7M19 12H5")
     val ArrowUp by icon("M5 12l7 -7l7 7M12 19V5")
     val ArrowDown by icon("M12 5v14M19 12l-7 7l-7 -7")
+    val LayoutGrid by icon("M4 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-5a1 1 0 0 1 1 -1zM15 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-5a1 1 0 0 1 1 -1zM15 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-5a1 1 0 0 1 1 -1zM4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-5a1 1 0 0 1 1 -1z")
+    /** Two arrows towards each other, and apart. */
+    val Fold by icon("M3 6l6 6l-6 6M21 6l-6 6l6 6")
+    val Unfold by icon("M8 6l-6 6l6 6M16 6l6 6l-6 6")
     val ChevronRight by icon("M9 18l6 -6l-6 -6")
     val ChevronDown by icon("M6 9l6 6l6 -6")
     val ChevronUp by icon("M18 15l-6 -6l-6 6")

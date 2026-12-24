@@ -19,6 +19,7 @@ import androidx.test.core.app.ApplicationProvider
 import dev.agentmesh.android.derive.DraftRole
 import dev.agentmesh.android.derive.DraftSpec
 import dev.agentmesh.android.hosts.SecretBox
+import dev.agentmesh.android.net.toValue
 import dev.agentmesh.android.net.ApiException
 import dev.agentmesh.android.net.MeshApi
 import dev.agentmesh.android.net.Route
@@ -59,13 +60,16 @@ class ShotsTest {
 
     private val out = File(System.getenv("SHOTS_DIR") ?: "build/shots").also { it.mkdirs() }
     private fun theme(file: String): MeshTheme = Themes.resolve(Themes.parse(File("../../shared/themes/$file.json").readText()))
-    private val themes = listOf("rail" to Themes.Rail, "dracula" to theme("dracula"), "latte" to theme("catppuccin-latte"))
+    private val themes = listOf("rail" to Themes.resolve(Themes.Rail), "dracula" to theme("dracula"), "latte" to theme("catppuccin-latte"))
     private val now = System.currentTimeMillis()
 
     private object Clear : SecretBox {
         override fun seal(plain: String) = plain
         override fun open(sealed: String) = sealed
     }
+
+    /** The JDK's, which Android's class library doesn't have to compile against. */
+    private val invokeDefault = InvocationHandler::class.java.getMethod("invokeDefault", Any::class.java, java.lang.reflect.Method::class.java, Array<Any?>::class.java)
 
     /** What the host answers, by the name of the call; any other call is a host that can't be reached. */
     private val answers = HashMap<String, (Array<Any?>) -> Any?>()
@@ -76,7 +80,7 @@ class ShotsTest {
             m.name == "subscribe" -> emptyFlow<SubscribeEventsResponse>()
             m.name == "hello" -> COROUTINE_SUSPENDED
             answers.containsKey(m.name) -> answers.getValue(m.name)(a)
-            m.isDefault -> try { InvocationHandler.invokeDefault(proxy, m, *a) } catch (e: InvocationTargetException) { throw e.targetException }
+            m.isDefault -> try { invokeDefault.invoke(null, proxy, m, a) } catch (e: InvocationTargetException) { throw e.targetException }
             m.returnType == Void.TYPE -> null
             else -> throw ApiException(com.connectrpc.Code.UNAVAILABLE, "not answered in a picture")
         }
@@ -117,14 +121,15 @@ class ShotsTest {
     }.build()
 
     /** Two shop projects and two smaller ones: a question, a held tool, work under way, work done. */
-    private fun app(agents: List<Agent>? = null): AppContainer {
+    private fun app(agents: List<Agent>? = null, groups: String = "{}"): AppContainer {
         val ctx = ApplicationProvider.getApplicationContext<Application>()
         File(ctx.filesDir, "hosts.json").delete()
         answers["readTranscript"] = { talk() }
         answers["listModelChoices"] = { choices() }
         answers["listPrompts"] = { emptyList<QueuedPrompt>() }
         answers["listShells"] = { listOf(Shell.newBuilder().setId("sh1").setRepo("/home/dev/shop-api").build()) }
-        answers["listSettings"] = { emptyList<Setting>() }
+        val groupsSetting = Setting.newBuilder().setKey("projects.groups").setIsSet(true).setValue(kotlinx.serialization.json.Json.parseToJsonElement(groups).toValue()).build()
+        answers["listSettings"] = { listOf(groupsSetting) }
         answers["listProjects"] = { listOf("shop-api", "shop-web").map { Project.newBuilder().setPath("/home/dev/$it").setName(it).build() } }
         answers["setMode"] = { SetModeResponse.newBuilder().setMode("balanced").setSource("host").setPace("normal").setPaceSource("host").build() }
         fun place(kind: PlaceKind, name: String, owner: String = "") = Place.newBuilder().setKind(kind).setName(name).setPath("/home/dev/$name").setShownPath("~/$name").setOwner(owner).setUrl(if (owner.isEmpty()) "" else "https://github.com/$owner/$name")
@@ -241,6 +246,17 @@ class ShotsTest {
     @Test fun many() = one("many", c = app(List(31) { i ->
         if (i == 0) a("lead", "shop-api-lead", working, "r1", "shop-api", role = root) else a("w$i", "shop-api-part-$i", if (i % 4 == 0) idle else working, "r1", "shop-api", if (i % 5 == 0) "w${i - 1}" else "lead")
     })) { tap("tab-shop-api") }
+    private val shop = """{"shop":["/home/dev/shop-api","/home/dev/shop-web"]}"""
+    private fun grouped(groups: String) = app(listOf(
+        a("lead", "shop-api-lead", idle, "r1", "shop-api", role = root),
+        a("lead2", "shop-lead", working, "r2", "groups/shop", role = root), a("g1", "sell-gift-cards", working, "r2", "shop-api", "lead2"), a("g2", "gift-card-page", idle, "r2", "shop-web", "lead2"),
+        a("lead3", "delivery-lead", AgentState.AGENT_STATE_NEEDS_INPUT, "r3", "delivery", role = root, needs = 1),
+        a("lead4", "shop-db-lead", idle, "r4", "shop-db", role = root),
+    ), groups)
+    @Test fun group() = shots("group", grouped(shop), listOf("rail", "latte")) { tap("tab-shop") }
+    @Test fun groupRepo() = one("group-repo", c = grouped(shop)) { tap("tab-shop-api") }
+    @Test fun groupFolded() = one("group-folded", c = grouped("""{"platform":["/home/dev/shop-api","/home/dev/shop-web","/home/dev/shop-db","/home/dev/mail","/home/dev/search","/home/dev/stats"]}""")) { tap("tab-platform") }
+    @Test fun groupMake() = one("group-make") { tap("tab-shop-api"); tap("project-more"); tap("group-with") }
     @Test @Config(sdk = [36], qualifiers = "w900dp-h700dp-land-xhdpi") fun wide() = one("wide") { lead() }
     @Test fun first() {
         val ctx = ApplicationProvider.getApplicationContext<Application>()

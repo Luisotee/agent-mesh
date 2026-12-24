@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui.home
 
+import dev.agentmesh.android.ui.GroupAsk
 import dev.agentmesh.gen.agentmesh.v1.ProjectStart
 import dev.agentmesh.gen.agentmesh.v1.ProjectStartState
 import androidx.compose.runtime.Composable
@@ -80,10 +81,11 @@ fun rememberHome(): HomeModel {
     val runtimes by container.runtimes.collectAsStateWithLifecycleCompat()
     val pins by container.prefs.pins.collectAsStateWithLifecycleCompat()
     val hidden by container.prefs.hidden.collectAsStateWithLifecycleCompat()
+    val folds by container.prefs.folds.collectAsStateWithLifecycleCompat()
     val seen by container.prefs.activitySeen.collectAsStateWithLifecycleCompat()
     // Until the first model is built, the paired hosts are loading (not "no hosts").
     val loading = remember(hosts) { HomeModel(hosts.map { HostStatus(it.id, it.name, up = false, loading = true, readOnly = false, note = "") }) }
-    val flow = remember(hosts, runtimes, pins, hidden, seen) {
+    val flow = remember(hosts, runtimes, pins, hidden, seen, folds) {
         val rts: List<HostRuntime> = hosts.mapNotNull { runtimes[it.id] }
         if (rts.isEmpty()) flowOf(loading)
         else combine(rts.map { it.state }) { states ->
@@ -92,7 +94,7 @@ fun rememberHome(): HomeModel {
                 HostStatus(rt.hostId, rt.host?.name ?: rt.hostId, s.conn is ConnState.Ready, loadingOf(s), isReadOnlyDevice(s), noteOf(s.conn), cliChoices(s.settings.keys, s.daemon), s.starts.filter { it.state != ProjectStartState.PROJECT_START_STATE_DONE })
             }
             HomeModel(
-                status, buildTabs(rts.mapIndexed { i, rt -> homeHost(rt.hostId, status[i].name, states[i]) }, pins, hidden),
+                status, buildTabs(rts.mapIndexed { i, rt -> homeHost(rt.hostId, status[i].name, states[i]) }, pins, hidden, folds),
                 // Only what is for the user counts: the rest is in the list, but is no news.
                 rts.withIndex().sumOf { (i, rt) -> states[i].activity.count { it.notice.forUser && it.seq > (seen[rt.hostId] ?: 0L) } },
             )
@@ -114,8 +116,8 @@ class HomeActions(
     val addAgent: (hostId: String, runId: String) -> Unit = { _, _ -> },
     /** Opens a project start again: its progress, or its message after it failed. */
     val openStart: (hostId: String, startId: String) -> Unit = { _, _ -> },
-    /** Changes the repos of the super project [group], or makes one when it is empty. */
-    val superProject: (hostId: String, group: String) -> Unit = { _, _ -> },
+    /** Makes, changes or takes apart a super project. */
+    val group: (hostId: String, ask: GroupAsk) -> Unit = { _, _ -> },
     /** Starts the Operator on [kind], or finds the one that runs, and opens its chat. */
     val startOperator: (hostId: String, kind: String) -> Unit = { _, _ -> },
     val openShell: (hostId: String, shellId: String) -> Unit = { _, _ -> },

@@ -1,5 +1,7 @@
 package dev.agentmesh.android.ui
 
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -163,6 +165,12 @@ fun NeedCount(n: Int, modifier: Modifier = Modifier) {
     ) { BadgeText(if (n > 99) "99+" else "$n", rail.onNeed) }
 }
 
+/** Equal slices of [colors], the first at the left. */
+private fun Modifier.cut(colors: List<Color>): Modifier = drawBehind {
+    val sweep = 360f / colors.size
+    colors.forEachIndexed { i, c -> drawArc(c, 90f + i * sweep, sweep, useCenter = true) }
+}
+
 /**
  * An agent's disc: a lead's in its project's colour with a crown, any other agent's quiet with the icon of what it does. A
  * ring turns round it while it works, and a badge says what else there is to say; [description] says all of it in words.
@@ -170,11 +178,11 @@ fun NeedCount(n: Int, modifier: Modifier = Modifier) {
 @Composable
 fun AgentAvatar(
     icon: ImageVector, tone: Tone, lead: Boolean, modifier: Modifier = Modifier, size: Dp = 50.dp, working: Boolean = false, badge: Badge = Badge.None,
-    crown: Boolean = lead, description: String? = null,
+    crown: Boolean = lead, description: String? = null, /** The colours of the repos a super project's lead works in: its disc is cut in as many parts. */ parts: List<Color> = emptyList(),
 ) {
     val r = rail
     Box(modifier.size(size).then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(size).background(if (lead) tone.color else r.agent, CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(size).then(if (parts.size > 1) Modifier.clip(CircleShape).cut(parts) else Modifier.background(if (lead) tone.color else r.agent, CircleShape)), contentAlignment = Alignment.Center) {
             Icon(icon, null, Modifier.size(size * 0.44f), tint = if (lead) r.ink else tone.color)
         }
         if (working) WorkingRing(size + 8.dp)

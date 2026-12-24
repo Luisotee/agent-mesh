@@ -1,5 +1,16 @@
 package dev.agentmesh.android.ui
 
+import dev.agentmesh.android.derive.groupName
+import dev.agentmesh.android.derive.KnownProject
+import androidx.compose.material3.Icon
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,46 +53,95 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/**
- * Makes a super project ([group] empty) or changes the repos of one: the host's `projects.groups`, at least two repos each.
- * Its name is its key on the host (its guidance and leads go by it), so it is given once.
- */
+/** What the user wants of a super project: one of [New.repo] and others, another set of repos, another name, or none any more. */
+sealed interface GroupAsk {
+    /** Grouping starts from [repo]; from none, every repo is there to tick. */
+    data class New(val repo: String = "") : GroupAsk
+    data class Edit(val group: String, val name: String) : GroupAsk
+    data class Rename(val group: String, val name: String) : GroupAsk
+    data class TakeOut(val group: String, val name: String, val repo: String) : GroupAsk
+    data class Split(val group: String, val name: String) : GroupAsk
+}
+
+/** Changes the host's super projects, over what it has now and not what this screen last saw: another device may have changed them. */
+private suspend fun changeGroups(runtime: HostRuntime, change: (Map<String, List<String>>) -> Map<String, List<String>>) {
+    val now = groupsOf(runtime.connectedApi().listSettings("projects.groups").firstOrNull()?.value?.toJson())
+    runtime.setSetting("projects.groups", JsonObject(change(now).mapValues { (_, r) -> JsonArray(r.map(::JsonPrimitive)) }).toValue())
+}
+
+/** The shown name alone (`projects.looks`): the group's key stays, it names the folder of its own leads. */
+private suspend fun renameGroup(runtime: HostRuntime, group: String, name: String) {
+    val looks = runtime.connectedApi().listSettings("projects.looks").firstOrNull()?.value?.toJson() as? JsonObject ?: JsonObject(emptyMap())
+    val key = "group:$group"
+    val look = (looks[key] as? JsonObject ?: JsonObject(emptyMap())) + ("name" to JsonPrimitive(name))
+    runtime.setSetting("projects.looks", JsonObject(looks + (key to JsonObject(look))).toValue())
+}
+
+@Composable
+fun GroupAskView(runtime: HostRuntime, ask: GroupAsk, known: List<KnownProject>, onDismiss: () -> Unit) {
+    var error by remember(ask) { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    fun run(change: suspend () -> Unit) {
+        scope.launch { try { change(); onDismiss() } catch (e: CancellationException) { throw e } catch (e: Exception) { error = say(e) } }
+    }
+    val foot = if (error.isEmpty()) "" else "\n\n$error"
+    when (ask) {
+        is GroupAsk.New -> GroupSheet(runtime, "", "", ask.repo, known, onDismiss)
+        is GroupAsk.Edit -> GroupSheet(runtime, ask.group, ask.name, "", known, onDismiss)
+        is GroupAsk.Rename -> {
+            var name by remember { mutableStateOf(ask.name) }
+            AlertDialog(
+                onDismissRequest = onDismiss, title = { Text("Rename ${ask.name}") },
+                text = {
+                    Column {
+                        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("super-name"), label = { Text("Name") }, singleLine = true)
+                        if (error.isNotEmpty()) Text(error, Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.error)
+                    }
+                },
+                confirmButton = { TextButton({ run { renameGroup(runtime, ask.group, name.trim()) } }, enabled = name.isNotBlank()) { Text("Rename") } },
+                dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+            )
+        }
+        is GroupAsk.TakeOut -> {
+            val left = groupsOf(runtime.state.value.settings["projects.groups"]?.value?.toJson())[ask.group].orEmpty().count { it != ask.repo }
+            ConfirmDialog("Take ${repoName(ask.repo)} out of ${ask.name}?", (if (left < 2) "One project is left, so ${ask.name} is split up. " else "") + "Leads that run already keep it.$foot", "Take out", onConfirm = {
+                run { changeGroups(runtime) { now -> now[ask.group].orEmpty().filter { it != ask.repo }.let { if (it.size < 2) now - ask.group else now + (ask.group to it) } } }
+            }, onDismiss)
+        }
+        is GroupAsk.Split -> ConfirmDialog("Split up ${ask.name}?", "Its projects and their leads stay.$foot", "Split up", onConfirm = { run { changeGroups(runtime) { it - ask.group } } }, onDismiss)
+    }
+}
+
+/** Ticks the repos of a super project: a new one with [base] in it, or [group]'s. Another group's repos are not offered: a repo is in one. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SuperProjectSheet(runtime: HostRuntime, group: String, onDismiss: () -> Unit) {
-    val groups = groupsOf(runtime.state.value.settings["projects.groups"]?.value?.toJson())
+private fun GroupSheet(runtime: HostRuntime, group: String, name: String, base: String, known: List<KnownProject>, onDismiss: () -> Unit) {
+    val groups = remember { groupsOf(runtime.state.value.settings["projects.groups"]?.value?.toJson()) }
     val mine = remember { groups[group].orEmpty() }
-    var name by remember { mutableStateOf(group) }
     var picked by remember { mutableStateOf(mine.toSet()) }
-    var projects by remember { mutableStateOf<List<String>?>(null) }
+    var listed by remember { mutableStateOf<List<String>?>(null) }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var removing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(runtime) {
-        try {
-            projects = (mine + runtime.awaitApi().listProjects().map { it.path }).distinct().sortedWith(compareBy({ it !in mine }, { repoName(it).lowercase() }))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            projects = mine
-            error = say(e)
-        }
+        listed = try { runtime.awaitApi().listProjects().map { it.path } } catch (e: CancellationException) { throw e } catch (e: Exception) { error = say(e); emptyList() }
     }
-    /** Writes the groups with this one changed ([repos] null takes it off), over what the host has now, not what this sheet opened with. */
-    fun save(repos: List<String>?) {
+    val looks = known.filter { it.repo.isNotEmpty() }.associateBy { it.repo }
+    val others = groups.filterKeys { it != group }.values.flatten().toSet()
+    val list = (mine + looks.keys + listed.orEmpty()).distinct().filter { it != base && it !in others }
+    // The repos it had keep their order; the new ones follow.
+    val chosen = listOf(base).filter { it.isNotEmpty() } + mine.filter { it in picked } + picked.filter { it !in mine }
+    fun save() {
         busy = true
         error = ""
         scope.launch {
             try {
-                val now = groupsOf(runtime.connectedApi().listSettings("projects.groups").firstOrNull()?.value?.toJson())
-                val key = name.trim()
-                if (group.isEmpty() && key in now) error = "There is a super project called $key already."
-                else {
-                    val next = if (repos == null) now - key else now + (key to repos)
-                    runtime.setSetting("projects.groups", JsonObject(next.mapValues { (_, r) -> JsonArray(r.map(::JsonPrimitive)) }).toValue())
-                    onDismiss()
+                changeGroups(runtime) { now ->
+                    // One device's change must not undo another's: only what was ticked here is added, only what was unticked goes.
+                    if (group.isEmpty()) now + (groupName(chosen.map(::repoName), now.keys) to chosen)
+                    else now + (group to (now[group].orEmpty().filter { it !in mine || it in picked } + chosen).distinct())
                 }
+                onDismiss()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -91,35 +151,33 @@ fun SuperProjectSheet(runtime: HostRuntime, group: String, onDismiss: () -> Unit
             }
         }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).navigationBarsPadding().padding(bottom = 12.dp).testTag("super-project")) {
-            SheetTitle(group.ifEmpty { "New super project" }, Modifier.padding(bottom = 12.dp))
-            if (group.isEmpty()) OutlinedTextField(name, { name = it.filter { c -> c != '/' && c != '\\' } }, Modifier.fillMaxWidth().testTag("super-name"), label = { Text("Name") }, singleLine = true)
-            val list = projects
-            if (list == null) SkeletonLines("Reading the projects", Modifier.padding(vertical = 16.dp), lines = 4)
-            else LazyColumn(Modifier.weight(1f, fill = false).padding(vertical = 8.dp)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = rail.field) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).navigationBarsPadding().padding(bottom = 12.dp).testTag("super-project")) {
+            SheetTitle(if (group.isNotEmpty()) "Projects of $name" else if (base.isNotEmpty()) "Group ${looks[base]?.name ?: repoName(base)} with" else "Group projects", Modifier.padding(start = 4.dp, bottom = 8.dp))
+            LazyColumn(Modifier.weight(1f, fill = false)) {
                 items(list, key = { it }) { path ->
                     val on = path in picked
+                    val look = looks[path]
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(on, enabled = !busy, role = Role.Checkbox) { picked = if (it) picked + path else picked - path }.testTag("super-repo-${repoName(path)}"),
-                        verticalAlignment = Alignment.CenterVertically,
+                        Modifier.fillMaxWidth().heightIn(min = 52.dp).toggleable(on, enabled = !busy, role = Role.Checkbox) { picked = if (it) picked + path else picked - path }.padding(horizontal = 4.dp).testTag("super-repo-${repoName(path)}"),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(repoName(path), style = MaterialTheme.typography.bodyLarge)
-                            Text(path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+                        Checkbox(on, onCheckedChange = null, colors = CheckboxDefaults.colors(checkedColor = rail.drawn, checkmarkColor = MaterialTheme.colorScheme.background))
+                        Box(Modifier.size(36.dp).background(look?.let { toneOf(it.colour).color } ?: rail.agent, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
+                            Icon(look?.let { projectIcon(it.icon) } ?: Lucide.Folder, null, Modifier.size(18.dp), tint = if (look != null) rail.ink else MaterialTheme.colorScheme.onSurface)
                         }
-                        Checkbox(on, onCheckedChange = null)
+                        Text(look?.name ?: repoName(path), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(if (look == null) "" else if (look.hidden) "hidden" else if (look.leads == 0) "idle" else if (look.leads == 1) "1 lead" else "${look.leads} leads", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
+                if (listed == null) item(key = "waits") { SkeletonLines("Reading the projects", Modifier.padding(vertical = 16.dp), lines = 2) }
             }
-            if (error.isNotEmpty()) Text(error, Modifier.padding(vertical = 8.dp).testTag("super-error"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (group.isNotEmpty()) TextButton(onClick = { removing = true }, Modifier.testTag("super-remove"), enabled = !busy) { Text("Remove…") }
-                Text(if (picked.size < 2) "Pick at least two" else "", Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                // The repos it had keep their order; the new ones follow.
-                Button(onClick = { save(mine.filter { it in picked } + picked.filter { it !in mine }) }, Modifier.heightIn(min = 48.dp).testTag("super-save"), enabled = !busy && picked.size >= 2 && name.isNotBlank()) { Text(if (group.isEmpty()) "Create" else "Save") }
-            }
+            if (picked.any { it !in mine } && group.isNotEmpty()) Text("New leads of $name work in the added projects too. Those that run already don't.", Modifier.padding(horizontal = 4.dp, vertical = 8.dp).testTag("super-late"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (error.isNotEmpty()) Text(error, Modifier.padding(horizontal = 4.dp, vertical = 8.dp).testTag("super-error"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            Button(
+                ::save, Modifier.padding(top = 10.dp).fillMaxWidth().heightIn(min = 54.dp).testTag("super-save"), enabled = !busy && chosen.size >= 2, shape = RoundedCornerShape(18.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = rail.drawn, contentColor = MaterialTheme.colorScheme.background),
+            ) { Text(if (chosen.size < 2) "Tick ${if (base.isEmpty()) "two or more" else "one or more"}" else if (group.isEmpty()) "Group ${chosen.size} projects" else "Save", style = MaterialTheme.typography.titleSmall) }
         }
     }
-    if (removing) ConfirmDialog("Remove $group?", "Its projects and their leads stay.", "Remove", onConfirm = { removing = false; save(null) }) { removing = false }
 }

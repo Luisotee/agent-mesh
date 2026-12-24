@@ -9,7 +9,7 @@ import dev.agentmesh.gen.agentmesh.v1.ProjectStartState
 data class KnownProject(val repo: String, val group: String, val name: String, val colour: Int, val icon: Int, val leads: Int, val hidden: Boolean)
 
 /** The projects of [hostId], those in sight first; the ones the user hid say so. */
-fun HomeTabs.known(hostId: String, hidden: Set<String>): List<KnownProject> = (tabs + quiet).filter { it.hostId == hostId }.map { t ->
+fun HomeTabs.known(hostId: String, hidden: Set<String>): List<KnownProject> = all.filter { it.hostId == hostId }.sortedBy { t -> quiet.any { it.key == t.key } }.map { t ->
     KnownProject(t.repo, t.group, t.name, t.colour, t.icon, t.leads.size, t.key in hidden)
 }
 
@@ -37,4 +37,14 @@ fun placeLine(p: Place): String = when (p.kind) {
     PlaceKind.PLACE_KIND_REMOTE -> "Clones to ${p.shownPath}"
     PlaceKind.PLACE_KIND_NEW -> "Creates ${p.shownPath}"
     else -> p.shownPath
+}
+
+/** A name for a super project of these repos: what their names start with alike ("shop" of shop-api and shop-web), else the first two. */
+fun groupName(names: List<String>, taken: Set<String>): String {
+    val same = names.reduceOrNull { a, b -> a.commonPrefixWith(b, ignoreCase = true) }.orEmpty()
+    // Whole words only: "shop" and "shopping" share no name.
+    val whole = names.all { it.length == same.length || it[same.length] in "-_. " }
+    val stem = (if (whole) same else same.substring(0, same.indexOfLast { it in "-_. " }.coerceAtLeast(0))).trim('-', '_', '.', ' ')
+    val name = if (stem.length >= 2) stem else names.take(2).joinToString("-")
+    return generateSequence(1) { it + 1 }.map { if (it == 1) name else "$name-$it" }.first { it !in taken }
 }

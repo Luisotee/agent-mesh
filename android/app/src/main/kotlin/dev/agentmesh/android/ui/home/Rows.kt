@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui.home
 
+import dev.agentmesh.android.derive.projectKey
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -79,6 +80,9 @@ import dev.agentmesh.gen.agentmesh.v1.RunStatus
 /** Asks the root to confirm an action on the host it is given. */
 val LocalAsk = compositionLocalOf<(String, AgentAction) -> Unit> { { _, _ -> } }
 
+/** Every project's tab by `projectKey`: what a super project's lead and agents are coloured by. */
+val LocalProjects = compositionLocalOf<Map<String, ProjectTab>> { emptyMap() }
+
 /** The agent on screen, `host to agent`: its row is marked on a wide window. */
 val LocalOpenAgent = compositionLocalOf<Pair<String, String>?> { null }
 
@@ -104,9 +108,11 @@ private fun rowColors(ground: Color = Color.Transparent) = ListItemDefaults.colo
 @Composable
 fun LeadAvatar(l: LeadItem, tone: Tone, modifier: Modifier = Modifier) {
     val a = l.row.leader
+    val projects = LocalProjects.current
+    val parts = if (l.across.isEmpty()) emptyList() else l.agents.mapNotNull { projects[projectKey(l.row.hostId, it.agent.repo)]?.colour }.distinct().map { toneOf(it).color }
     AgentAvatar(
         leadIconOf(l.row.run.id), tone, lead = true, modifier, size = 50.dp, working = isWorking(a) || l.busy > 0,
-        badge = if (a == null) dev.agentmesh.android.ui.Badge.Done else badgeOf(a, asks = false, busy = l.busy > 0),
+        badge = if (a == null) dev.agentmesh.android.ui.Badge.Done else badgeOf(a, asks = false, busy = l.busy > 0), parts = parts,
     )
 }
 
@@ -221,10 +227,12 @@ private fun Modifier.branch(tone: Tone, last: Boolean): Modifier {
 
 /** An agent under its lead. */
 @Composable
-fun AgentTreeRow(hostId: String, item: AgentItem, tone: Tone, last: Boolean, canAct: Boolean, a: HomeActions, tree: Boolean = true) {
+fun AgentTreeRow(hostId: String, item: AgentItem, tone: Tone, last: Boolean, canAct: Boolean, a: HomeActions, tree: Boolean = true, /** Says which project it works in: the lead is a super project's. */ inProject: Boolean = false) {
     val agent = item.agent
     val r = rail
     val open = LocalOpenAgent.current == hostId to agent.id
+    val project = if (inProject) LocalProjects.current[projectKey(hostId, agent.repo)] else null
+    val own = project?.let { toneOf(it.colour) } ?: tone
     Box(if (tree) Modifier.branch(tone, last) else Modifier) {
         WithMenu({ d -> AgentMenu(hostId, agent, canAct, a, d) }) { openMenu ->
             ListItem(
@@ -232,9 +240,10 @@ fun AgentTreeRow(hostId: String, item: AgentItem, tone: Tone, last: Boolean, can
                 modifier = Modifier.padding(start = ((if (tree) 64 else 0) + 24 * item.depth.coerceAtMost(3)).dp).fillMaxWidth().testTag("agent-row"),
                 shapes = ListItemDefaults.shapes(shape = ROW), colors = rowColors(if (open) r.sunk else Color.Transparent),
                 contentPadding = PaddingValues(start = if (tree) 10.dp else 16.dp, top = 9.dp, end = 10.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically,
-                leadingContent = { AgentAvatar(roleIcon(agent), tone, lead = false, size = 40.dp, working = item.working, badge = badgeOf(agent, item.asks, busy = false)) },
+                leadingContent = { AgentAvatar(roleIcon(agent), own, lead = false, size = 40.dp, working = item.working, badge = badgeOf(agent, item.asks, busy = false)) },
                 supportingContent = {
                     Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (project != null) Text(project.name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = own.color, maxLines = 1)
                         Text(item.words, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall, color = if (item.asks) r.needText else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         ModelMark(agent)
                     }
@@ -261,9 +270,9 @@ fun FoldRow(text: String, open: Boolean, onToggle: () -> Unit, modifier: Modifie
 
 /** [content] with a menu that a long press (or the row's own button) opens. */
 @Composable
-fun WithMenu(menu: @Composable (dismiss: () -> Unit) -> Unit, content: @Composable (open: () -> Unit) -> Unit) {
+fun WithMenu(menu: @Composable (dismiss: () -> Unit) -> Unit, modifier: Modifier = Modifier, content: @Composable (open: () -> Unit) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    Box {
+    Box(modifier) {
         content { open = true }
         DropdownMenu(open, { open = false }) { menu { open = false } }
     }
