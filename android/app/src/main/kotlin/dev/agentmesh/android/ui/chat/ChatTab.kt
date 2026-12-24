@@ -82,11 +82,9 @@ import dev.agentmesh.android.ui.AgentAvatar
 import dev.agentmesh.android.ui.LocalTone
 import dev.agentmesh.android.ui.Lucide
 import dev.agentmesh.android.ui.ModelChoice
-import dev.agentmesh.android.ui.leadIconOf
 import dev.agentmesh.android.ui.messages.ChatLine
 import dev.agentmesh.android.ui.messages.RunAsk
 import dev.agentmesh.android.ui.rail
-import dev.agentmesh.android.ui.roleIcon
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -152,6 +150,7 @@ import dev.agentmesh.android.chat.slashQuery
 import dev.agentmesh.android.chat.splitRefs
 import dev.agentmesh.android.chat.toBlocks
 import dev.agentmesh.android.chat.toolsSummary
+import dev.agentmesh.android.derive.workOf
 import dev.agentmesh.android.derive.tidyDoorbell
 import dev.agentmesh.android.store.HostState
 import dev.agentmesh.android.net.toJson
@@ -967,7 +966,7 @@ private fun AgentSide(agent: Agent, head: Boolean, speaks: Boolean, atMs: Long, 
     if (!speaks) return content()
     val lead = isLead(agent)
     Row(Modifier.fillMaxWidth().padding(top = if (head) 6.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.width(32.dp)) { if (head) AgentAvatar(if (lead) leadIconOf(agent.runId) else roleIcon(agent), LocalTone.current, lead, size = 32.dp) }
+        Box(Modifier.width(32.dp)) { if (head) AgentAvatar(agent, workOf(agent), LocalTone.current, 32.dp) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (head) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (lead) "Lead" else shortName(agent), style = MaterialTheme.typography.bodyMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
