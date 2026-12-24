@@ -31,7 +31,7 @@ func (d *Daemon) settleStartingAgents(ctx context.Context) {
 	if d.rt.term == nil {
 		return
 	}
-	agents, err := d.store.Read(ctx).ListAgents("")
+	agents, err := d.store.Read(ctx).OpenAgentsWithTerminals()
 	if err != nil {
 		return
 	}

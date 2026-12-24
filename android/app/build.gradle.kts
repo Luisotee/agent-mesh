@@ -12,7 +12,7 @@ android {
         applicationId = "dev.agentmesh.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 37
+        versionCode = 45
         versionName = "0.6.15"
     }
 

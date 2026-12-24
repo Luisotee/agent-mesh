@@ -25,7 +25,7 @@ fun AgentMeshTheme(theme: MeshTheme, content: @Composable () -> Unit) {
     MatchWindow(theme)
     CompositionLocalProvider(LocalMeshTheme provides theme, LocalReducedMotion provides rememberReducedMotion(), LocalContentColor provides theme.scheme.onBackground) {
         // Springs for what answers a touch (sheets, menus, chips); the scheme is the expressive one.
-        MaterialTheme(colorScheme = theme.scheme, typography = MeshTypography, motionScheme = androidx.compose.material3.MotionScheme.expressive()) { RingClock(content) }
+        MaterialTheme(colorScheme = theme.scheme, typography = MeshTypography, motionScheme = androidx.compose.material3.MotionScheme.expressive()) { content() }
     }
 }
 

@@ -256,18 +256,19 @@ type Reader struct {
 	msgs *runMessages // set by WithMessageCache
 }
 
-// runMessages memoizes whole-run message lists for the Readers made from one WithMessageCache.
+// runMessages memoizes whole-run message and ask lists for the Readers made from one WithMessageCache.
 type runMessages struct {
 	mu    sync.Mutex
 	byRun map[string][]*v1.Message
+	asks  map[string][]*v1.Ask
 }
 
 // WithMessageCache returns a Reader that reads a run's whole message list (RunMessages with no `after` and no
-// limit) from the database once and serves later reads of it from memory: a periodic pass that judges many agents
-// of one run reads the run once, not once per agent. It is a snapshot from the first read, for decisions that are
-// re-checked in a write (a Tx's own Reader never caches); the returned lists must not be modified.
+// limit) and its asks (RunAsks) from the database once and serves later reads of them from memory: a periodic pass
+// that judges many agents of one run reads the run once, not once per agent. It is a snapshot from the first read, for
+// decisions that are re-checked in a write (a Tx's own Reader never caches); the returned lists must not be modified.
 func (r Reader) WithMessageCache() Reader {
-	r.msgs = &runMessages{byRun: map[string][]*v1.Message{}}
+	r.msgs = &runMessages{byRun: map[string][]*v1.Message{}, asks: map[string][]*v1.Ask{}}
 	return r
 }
 
@@ -617,9 +618,17 @@ func (r Reader) AgentsWithPendingReopen() ([]*v1.Agent, error) {
 		func() *v1.Agent { return &v1.Agent{} })
 }
 
+// OpenAgentsWithTerminals returns the agents of the open runs that have a terminal id, oldest first: what a loop that
+// follows terminals needs, and few beside the agents the runs ever had.
+func (r Reader) OpenAgentsWithTerminals() ([]*v1.Agent, error) {
+	return scanAll(r, `SELECT a.data FROM agents a JOIN runs r ON r.id = a.run_id WHERE a.terminal_id > '' AND r.status = ?
+		ORDER BY a.created_at, a.id`, []any{int32(v1.RunStatus_RUN_STATUS_OPEN)},
+		func() *v1.Agent { return &v1.Agent{} })
+}
+
 // AgentsWithTerminals returns every agent that has a terminal id, in any run.
 func (r Reader) AgentsWithTerminals() ([]*v1.Agent, error) {
-	return scanAll(r, `SELECT data FROM agents WHERE terminal_id != '' ORDER BY created_at, id`, nil,
+	return scanAll(r, `SELECT data FROM agents WHERE terminal_id > '' ORDER BY created_at, id`, nil,
 		func() *v1.Agent { return &v1.Agent{} })
 }
 
@@ -1691,8 +1700,19 @@ func (r Reader) RunAsks(runID string) ([]*v1.Ask, error) {
 	if runID == "" {
 		return scanAll(r, `SELECT data FROM asks ORDER BY created_at, id`, nil, func() *v1.Ask { return &v1.Ask{} })
 	}
-	return scanAll(r, `SELECT data FROM asks WHERE run_id = ? ORDER BY created_at, id`, []any{runID},
+	if r.msgs != nil {
+		r.msgs.mu.Lock()
+		defer r.msgs.mu.Unlock()
+		if asks, ok := r.msgs.asks[runID]; ok {
+			return asks, nil
+		}
+	}
+	asks, err := scanAll(r, `SELECT data FROM asks WHERE run_id = ? ORDER BY created_at, id`, []any{runID},
 		func() *v1.Ask { return &v1.Ask{} })
+	if err == nil && r.msgs != nil {
+		r.msgs.asks[runID] = asks
+	}
+	return asks, err
 }
 
 // AsksSince lists the asks made at or after since, every run's, oldest first.
