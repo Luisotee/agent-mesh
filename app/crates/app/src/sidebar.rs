@@ -373,8 +373,8 @@ impl Shell {
                             .w_full()
                             .items_center()
                             .gap(px(8.))
-                            // Under a lead of several repos the repo says more than the model.
-                            .children(repo.as_ref().map(|(name, tone)| line(name.clone(), if big { 13. } else { 12.5 }, 650., tone.color).w_auto().max_w(relative(0.6))))
+                            // In another repo than its lead's, the repo says more than the model.
+                            .children(repo.as_ref().map(|r| line(r.name.clone(), if big { 13. } else { 12.5 }, 650., r.tone.color).w_auto().max_w(relative(0.6))))
                             .child(line(word.clone(), if big { 13. } else { 12.5 }, 450., rail.muted).w_auto().flex_none().max_w(relative(0.7)))
                             .child(if repo.is_some() { div() } else { self.model_line(agent, cx) }.flex_1().min_w_0()),
                     ),
@@ -432,7 +432,7 @@ impl Shell {
     /// An agent's disc: lit while it works, with what it does as its glyph and, a worker's, the ring of its task. With it,
     /// whether it works.
     pub(crate) fn disc(&self, agent: &Arc<Agent>, size: f32, tone: Tone, cx: &mut Context<Self>) -> (Avatar, bool) {
-        let tone = self.repo_of(agent).map_or(tone, |(_, tone)| tone);
+        let tone = self.repo_of(agent).map_or(tone, |r| r.tone);
         let status = look::status(agent, self.state().lists.agents.get(&agent.id).map(AsRef::as_ref), false);
         let does = (agent.role() != AgentRole::Root).then(|| Glyph::of(&doing(self.state(), agent))).flatten();
         let lit = status.working;

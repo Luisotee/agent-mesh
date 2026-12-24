@@ -9,9 +9,10 @@ use std::time::{Duration, Instant};
 use crate::lights::{self, Lights, Spots};
 use crate::motion::{self, Acts};
 use agent_mesh_client::launch::Upload;
-use agent_mesh_client::lists::Lead;
+use agent_mesh_client::lists::{LOOKS, Lead};
 use agent_mesh_client::prompts::{Answers, Form};
 use agent_mesh_client::proto::{Agent, CliModels};
+use agent_mesh_client::words::repo_name;
 use agent_mesh_client::{Client, Host, HostState};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme as _;
@@ -95,6 +96,15 @@ const STILL_AFTER: Duration = Duration::from_secs(20);
 const COLOURS: &str = "app.colours";
 const ICONS: &str = "app.icons";
 const LEAD_ICONS: &str = "app.lead_icons";
+
+/// A repo an agent works in that is not its lead's.
+pub struct OtherRepo {
+    pub name: String,
+    pub icon: IconName,
+    pub tone: Tone,
+    /// Its project's, while the lists have it.
+    pub key: Option<String>,
+}
 
 /// Gives each key without one its preferred place, or the next of those used least; whether any was new.
 fn give(kept: &mut BTreeMap<String, usize>, wanted: Vec<(String, usize)>, mut used: Vec<usize>) -> bool {
@@ -545,10 +555,30 @@ impl Shell {
         self.entry(&self.entries()).map_or_else(Vec::new, |e| e.members.iter().map(|m| self.tone_of(m).color).collect())
     }
 
-    /// Under a super project's lead: the repo an agent works in, and its colour.
-    pub(crate) fn repo_of(&self, agent: &Agent) -> Option<(String, Tone)> {
+    /// The repo an agent works in, when that is not the open project: a worker of a lead that works across repos.
+    pub(crate) fn repo_of(&self, agent: &Agent) -> Option<OtherRepo> {
+        let open = self.nav.project.as_deref()?;
+        let own = crate::projects::folder(open);
+        if agent.repo.is_empty() || own == Some(agent.repo.as_str()) {
+            return None;
+        }
+        let key = format!("{}:{}", open.split_once(':')?.0, agent.repo);
         let entries = self.entries();
-        self.entry(&entries)?.members.iter().find(|m| m.repo == agent.repo).map(|m| (m.name.to_owned(), self.tone_of(m)))
+        if let Some(e) = entries.iter().find(|e| e.key == key) {
+            // Not its tile's tone: that is grey while no lead of its own runs.
+            return Some(OtherRepo { name: e.name.to_owned(), icon: self.icon_of(e), tone: theme::tone(self.colour_of(e)), key: Some(key) });
+        }
+        // The lists forget a repo once nothing is at work there. What is not among a super project's repos is the folder of
+        // its own leads, and one of the same name is the open project on another computer.
+        let name = repo_name(&agent.repo);
+        if own.is_none_or(|own| repo_name(own) == name) {
+            return None;
+        }
+        let looks = self.state().setting(LOOKS).unwrap_or_default();
+        let look = |what: &str| looks[&agent.repo][what].as_str().filter(|v| !v.is_empty());
+        let colour = look("colour").and_then(theme::colour_at).or_else(|| self.colours.get(&key).copied()).unwrap_or_else(|| theme::preferred(&key));
+        let icon = self.icons.get(&key).copied().unwrap_or_else(|| look::project_place(name));
+        Some(OtherRepo { name: look("name").unwrap_or(name).to_owned(), icon: look::icon_at(icon), tone: theme::tone(colour), key: None })
     }
 
     pub(crate) fn lead_icon(&self, run_id: &str) -> IconName {
@@ -563,7 +593,7 @@ impl Shell {
     /// taken.
     fn assign_looks(&mut self, _: &mut Context<Self>) {
         let entries = self.entries();
-        let shown: Vec<&Entry<'_>> = entries.iter().filter(|e| e.group.is_none() && !e.is_quiet()).collect();
+        let shown: Vec<&Entry<'_>> = entries.iter().filter(|e| e.group.is_none() && (!e.is_quiet() || e.visited)).collect();
         // A colour the user gave is taken before any is picked.
         let mut used = vec![0; theme::COLOURS];
         for at in shown.iter().filter_map(|e| theme::colour_at(e.colour)) {

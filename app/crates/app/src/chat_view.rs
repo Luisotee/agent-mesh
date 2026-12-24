@@ -337,7 +337,7 @@ impl Shell {
         let (who, icon, fill, ink) = match &agent {
             _ if self.nav.page == Page::Operator => ("Operator".to_owned(), IconName::Waypoints, rail.fg, rail.bg),
             Some(a) if lead => ("Lead".to_owned(), self.lead_icon(&a.run_id), self.tone().color, rail.ink),
-            Some(a) => (look::role_name(a).to_string(), look::role_icon(a), rail.agent, self.tone().color),
+            Some(a) => (look::role_name(a).to_string(), look::role_icon(a), rail.agent, self.repo_of(a).map_or_else(|| self.tone(), |r| r.tone).color),
             None => (String::new(), IconName::Bot, rail.agent, rail.fg),
         };
         h_flex()
