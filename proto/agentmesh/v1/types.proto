@@ -348,6 +348,11 @@ message Agent {
   // When the user last wrote to this agent (a prompt from an app, keys in its terminal, a message it read), while the turn
   // that followed runs. Cleared when the turn ends: what the agent does in between, the user may have asked for.
   google.protobuf.Timestamp user_turn_at = 74;
+  // Whether a worker's build is front-end work (job `build_ui`), kept while it plans; unset when nobody has said.
+  optional bool ui = 75;
+  // What said so: `named` (`--ui`), `task` or `plan` (its `Front-end:` line), `files` (those the plan names), `earlier`
+  // (the work before a re-plan). Empty with `ui` unset.
+  string ui_by = 76;
 }
 
 // Profile is a named pick beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and

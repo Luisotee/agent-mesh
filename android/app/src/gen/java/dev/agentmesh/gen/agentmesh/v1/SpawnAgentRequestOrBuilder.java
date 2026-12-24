@@ -596,11 +596,23 @@ public interface SpawnAgentRequestOrBuilder extends
 
   /**
    * <pre>
-   * Frontend or UI work (`mesh spawn --ui`): the agent's job is `build_ui`, so `models.efforts` and the
-   * execution tier's pick use the UI effort for its model.
+   * Whether its build is front-end work (`--ui`, `--ui=false`): job `build_ui` picks the CLI, model and effort of the
+   * build, and the design skills come with it. Kept for the approve of a planner. Unset: a `Front-end: yes|no|design`
+   * line at the head of the task says (`design`: drawings only, no plan phase), else the plan does at the approve.
    * </pre>
    *
-   * <code>bool ui = 29 [json_name = "ui"];</code>
+   * <code>optional bool ui = 29 [json_name = "ui"];</code>
+   * @return Whether the ui field is set.
+   */
+  boolean hasUi();
+  /**
+   * <pre>
+   * Whether its build is front-end work (`--ui`, `--ui=false`): job `build_ui` picks the CLI, model and effort of the
+   * build, and the design skills come with it. Kept for the approve of a planner. Unset: a `Front-end: yes|no|design`
+   * line at the head of the task says (`design`: drawings only, no plan phase), else the plan does at the approve.
+   * </pre>
+   *
+   * <code>optional bool ui = 29 [json_name = "ui"];</code>
    * @return The ui.
    */
   boolean getUi();

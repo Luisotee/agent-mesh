@@ -1371,7 +1371,12 @@ type Agent struct {
 	Connectors []string `protobuf:"bytes,73,rep,name=connectors,proto3" json:"connectors,omitempty"`
 	// When the user last wrote to this agent (a prompt from an app, keys in its terminal, a message it read), while the turn
 	// that followed runs. Cleared when the turn ends: what the agent does in between, the user may have asked for.
-	UserTurnAt    *timestamppb.Timestamp `protobuf:"bytes,74,opt,name=user_turn_at,json=userTurnAt,proto3" json:"user_turn_at,omitempty"`
+	UserTurnAt *timestamppb.Timestamp `protobuf:"bytes,74,opt,name=user_turn_at,json=userTurnAt,proto3" json:"user_turn_at,omitempty"`
+	// Whether a worker's build is front-end work (job `build_ui`), kept while it plans; unset when nobody has said.
+	Ui *bool `protobuf:"varint,75,opt,name=ui,proto3,oneof" json:"ui,omitempty"`
+	// What said so: `named` (`--ui`), `task` or `plan` (its `Front-end:` line), `files` (those the plan names), `earlier`
+	// (the work before a re-plan). Empty with `ui` unset.
+	UiBy          string `protobuf:"bytes,76,opt,name=ui_by,json=uiBy,proto3" json:"ui_by,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1915,6 +1920,20 @@ func (x *Agent) GetUserTurnAt() *timestamppb.Timestamp {
 		return x.UserTurnAt
 	}
 	return nil
+}
+
+func (x *Agent) GetUi() bool {
+	if x != nil && x.Ui != nil {
+		return *x.Ui
+	}
+	return false
+}
+
+func (x *Agent) GetUiBy() string {
+	if x != nil {
+		return x.UiBy
+	}
+	return ""
 }
 
 // Profile is a named pick beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and
@@ -6968,7 +6987,7 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"userMerges\x12\x1d\n" +
 	"\n" +
 	"ask_before\x18\x03 \x03(\tR\taskBefore\x12&\n" +
-	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xaf\x13\n" +
+	"\x0fkeep_repo_lists\x18\x04 \x01(\bR\rkeepRepoLists\"\xe0\x13\n" +
 	"\x05Agent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x12\n" +
@@ -7062,7 +7081,10 @@ const file_agentmesh_v1_types_proto_rawDesc = "" +
 	"connectors\x18I \x03(\tR\n" +
 	"connectors\x12<\n" +
 	"\fuser_turn_at\x18J \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"userTurnAtJ\x04\b=\x10>R\x06trials\"\xa8\x03\n" +
+	"userTurnAt\x12\x13\n" +
+	"\x02ui\x18K \x01(\bH\x00R\x02ui\x88\x01\x01\x12\x13\n" +
+	"\x05ui_by\x18L \x01(\tR\x04uiByB\x05\n" +
+	"\x03_uiJ\x04\b=\x10>R\x06trials\"\xa8\x03\n" +
 	"\aProfile\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04note\x18\x02 \x01(\tR\x04note\x12\x12\n" +
@@ -7765,6 +7787,7 @@ func file_agentmesh_v1_types_proto_init() {
 	file_agentmesh_v1_actor_proto_init()
 	file_agentmesh_v1_context_proto_init()
 	file_agentmesh_v1_pr_proto_init()
+	file_agentmesh_v1_types_proto_msgTypes[6].OneofWrappers = []any{}
 	file_agentmesh_v1_types_proto_msgTypes[12].OneofWrappers = []any{
 		(*Event_RunStarted)(nil),
 		(*Event_AgentSpawned)(nil),
