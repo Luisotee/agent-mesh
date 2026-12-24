@@ -2,11 +2,12 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/schibsted-grotesk";
-@import "@fontsource-variable/jetbrains-mono";
+@import "../app/app.css";
 @import "../base.css";
 
 @source ".";
 @source "../components";
+@source "../app";
 
 @theme {
   --font-sans: "Schibsted Grotesk Variable", sans-serif;

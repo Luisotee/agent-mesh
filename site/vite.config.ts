@@ -14,5 +14,5 @@ export default defineConfig(({ isSsrBuild }) => ({
   resolve: { alias: { "@": resolve(root, "src") } },
   build: isSsrBuild
     ? {}
-    : { rollupOptions: { input: { index: page("."), rail: page("rail"), task: page("task"), manual: page("manual"), mesh: page("mesh") } } },
+    : { rollupOptions: { input: { index: page("."), rail: page("rail"), task: page("task") } } },
 }))

@@ -1,180 +1,185 @@
-import { Check, CornerDownRight, GitMerge, GitPullRequest } from "lucide-react"
-import { AnimatePresence, LazyMotion, domAnimation, useInView } from "motion/react"
+import { AnimatePresence, LazyMotion, domMax, useInView, useReducedMotion } from "motion/react"
 import * as m from "motion/react-m"
 import { type ReactNode, useEffect, useRef, useState } from "react"
+import { AgentRow, type Job, LeadRow, Limits, Mine, PlanCard, Said, Tasks, Tree } from "@/app/parts"
 import { CopyCommand } from "@/components/copy-command"
 import { Logo } from "@/components/logo"
-import { type Cli, Mark } from "@/components/marks"
 import { Button } from "@/components/ui/button"
 import { COST, INSTALL, NEEDS, PERMISSIONS, RELAY, RELEASES, REPO, SYSTEMS, WEB_APP, doc } from "@/content"
 import { cn } from "@/lib/utils"
+import { EFFORTS_SOURCE, PLAN, TASKS, deepseekFree, deepseekGo } from "@/story"
 
 interface Stage {
   id: string
   ground: string
   title: string
   text: string
-  status: string
-  cli: Cli
-  who: string
-  body: ReactNode
+  /** The chat is near black in the app; the lists beside it take the project's colour. */
+  side?: boolean
+  /** How much larger than in the app, where the card has room for it. */
+  zoom?: string
+  part: ReactNode
 }
 
-function Code({ children }: { children: ReactNode }) {
-  return <code className="font-mono text-[0.9em]">{children}</code>
-}
+const [charge, cancel, calendar, help] = TASKS
 
-const DIFF = [
-  [" ", "  id: product.id,"],
-  [" ", "  name: product.name,"],
-  [" ", "  stock: product.stock,"],
-  ["+", "  restockedAt: nextDelivery(product),"],
-] as const
-
-const PLAN = ["Read the next delivery date from the stock table.", "Add restockedAt to GET /products/:id, null when no delivery is planned.", "Describe the field in the API docs."]
-
-function Plan({ approved }: { approved?: boolean }) {
-  return (
-    <>
-      <ol className="grid list-decimal gap-3 pl-6 text-lg leading-snug marker:text-muted-foreground">
-        {PLAN.map((p) => (
-          <li key={p} className="pl-1">
-            {p}
-          </li>
-        ))}
-      </ol>
-      <p className={cn("mt-8 inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-lg font-semibold", approved ? "bg-foreground text-white" : "bg-muted")}>
-        {approved && <Check aria-hidden className="size-5" strokeWidth={3} />}
-        {approved ? "Approved" : "Waiting for a yes"}
-      </p>
-    </>
-  )
-}
+const ROADS: Job[] = [
+  { title: charge.title, word: "Building", doing: "Keeping one payment key across retries", at: 1 },
+  { title: cancel.title, word: "Reviewing", doing: "Security review of #215", at: 2 },
+  { title: calendar.title, word: "Checks", doing: "#216, checks running", at: 3 },
+  { title: help.title, word: "Merged", doing: "#217 merged", at: 5 },
+]
 
 const STAGES: Stage[] = [
   {
-    id: "plan",
-    ground: "#cfe2ff",
-    title: "An agent starts inside shop-api and writes a plan",
-    text: "It gets its own worktree and loads that repo's rules, skills and hooks. It reads the code first. Until the plan is approved, it edits nothing.",
-    status: "Planning",
-    cli: "claude",
-    who: "Claude Code, in shop-api",
-    body: <Plan />,
-  },
-  {
-    id: "approve",
+    id: "ask",
     ground: "#ffd84d",
-    title: "The plan gets a yes",
-    text: "Your lead agent reads it and approves, or sends it back. If you would rather decide yourself, plans wait for you on the desktop, in the browser or on your phone. Small tasks skip this step.",
-    status: "Plan approved",
-    cli: "claude",
-    who: "Claude Code, in shop-api",
-    body: <Plan approved />,
+    title: "Say it like you would to a colleague",
+    text: "Type it or dictate it. A lead agent reads your code, turns your message into separate tasks and asks before it starts.",
+    part: (
+      <>
+        <Mine at="09:12">Some members get charged twice when their connection drops while booking. Find out why and fix it. The calendar is also hard to use on a phone, and people should be able to cancel from their email.</Mine>
+        <Said at="09:14">
+          <p>I'd make four tasks of this:</p>
+          <ol className="grid list-decimal gap-1 pl-5 marker:text-app-muted">
+            <li>Find and fix the double charge</li>
+            <li>Let people cancel from their email</li>
+            <li>Make the calendar work on phones</li>
+            <li>Explain cancelling on the help page</li>
+          </ol>
+          <p>Shall I start?</p>
+        </Said>
+        <Mine at="09:15">Yes, go.</Mine>
+      </>
+    ),
   },
   {
-    id: "build",
-    ground: "#ffb199",
-    title: "It builds, and you carry on",
-    text: "The same conversation does the work, so what it learned while planning is kept. It runs the repo's checks and opens a pull request. You can open its terminal at any moment and type.",
-    status: "Building",
-    cli: "claude",
-    who: "Claude Code, in shop-api",
-    body: (
-      <pre className="-mx-2 overflow-x-auto font-mono text-[0.9375rem] leading-8">
-        {DIFF.map(([sign, line]) => (
-          <span key={line} className={cn("block rounded-md px-2", sign === "+" && "bg-[#d9f5c5]")}>
-            {sign}
-            {line}
-          </span>
-        ))}
-      </pre>
+    id: "pick",
+    ground: "#cfe2ff",
+    title: "Hard work gets a strong model, easy work a free one",
+    text: "You don't choose. Each task goes to the cheapest model that is good enough for it, across the Claude Code, Antigravity and OpenCode plans you already have.",
+    side: true,
+    zoom: "lg:[zoom:1.45]",
+    part: (
+      <>
+        <LeadRow now="Waiting on 4 workers" />
+        <Tree>
+          <AgentRow name={charge.title} word="Planning" model={charge.model} working />
+          <AgentRow name={cancel.title} word="Building" model={cancel.model} working />
+          <AgentRow name={calendar.title} word="Building" model={calendar.model} working />
+          <AgentRow name={help.title} word="Building" model={help.model} working />
+        </Tree>
+      </>
     ),
+  },
+  {
+    id: "plan",
+    ground: "#ffb199",
+    title: "The risky part shows you a plan first",
+    text: "Nothing is edited until the plan gets a yes, from the lead or from you: you choose per project. Small tasks go straight to work.",
+    part: <PlanCard why="The app sends the booking again when the connection drops, and each try counts as a new payment." steps={PLAN} />,
+  },
+  {
+    id: "road",
+    ground: "#c9f0e6",
+    title: "Every task takes the same road to merged",
+    text: "Plan, build, review, checks, merge. The tasks run side by side, each in its own copy of the repo, and you see where each one is.",
+    side: true,
+    zoom: "lg:[zoom:1.4]",
+    part: <Tasks jobs={ROADS} />,
   },
   {
     id: "review",
     ground: "#d5c8ff",
-    title: "Another vendor's agent reads the pull request",
-    text: "Claude wrote it, so here Antigravity reviews it. The author checks each finding, fixes what holds up and says what it declined. A risky change goes through several model families.",
-    status: "In review",
-    cli: "antigravity",
-    who: "Antigravity, reviewing",
-    body: (
-      <div className="grid gap-5 text-lg leading-snug">
-        <p>
-          <Code>nextDelivery</Code> also returns deliveries that were cancelled. Leave those out.
-        </p>
-        <p className="flex gap-3 text-muted-foreground">
-          <CornerDownRight aria-hidden className="mt-0.5 size-5 shrink-0" />
-          <span>Right. Fixed in the same pull request.</span>
-        </p>
-      </div>
+    title: "The bigger the risk, the more eyes on it",
+    text: "Money gets two reviewers in turn, a link that skips the login a security review, new help text none. They come from another vendor when one is at least as good at it.",
+    side: true,
+    zoom: "lg:[zoom:1.3]",
+    part: (
+      <Tree>
+        <AgentRow name={charge.title} word="Reviewing" model={charge.model} working>
+          <AgentRow small name={charge.reviews[0].name} word="Reviewed" model={charge.reviews[0].model} done />
+          <AgentRow small name={charge.reviews[1].name} word="Reviewing" model={charge.reviews[1].model} working />
+        </AgentRow>
+        <AgentRow name={cancel.title} word="Reviewing" model={cancel.model} working>
+          <AgentRow small name={cancel.reviews[0].name} word="Reviewing" model={cancel.reviews[0].model} working />
+          <AgentRow small name={cancel.reviews[1].name} word="Reviewed" model={cancel.reviews[1].model} done />
+        </AgentRow>
+        <AgentRow name={calendar.title} word="Reviewing" model={calendar.model} working>
+          <AgentRow small name={calendar.reviews[0].name} word="Reviewing" model={calendar.reviews[0].model} working />
+        </AgentRow>
+        <AgentRow name={help.title} word="Finished" model={help.model} done />
+      </Tree>
     ),
   },
   {
-    id: "merged",
+    id: "limit",
+    ground: "#ffc2dd",
+    title: "One plan runs out and the work goes on",
+    text: "The free model hit its daily limit, so the calendar moved to the next one and kept its conversation. Nothing new starts on a plan that is 90% used, and quota about to expire is spent first.",
+    side: true,
+    part: (
+      <>
+        <Limits
+          plans={[
+            { cli: "claude", name: "Claude", windows: [[42, "13:10"], [31, "29 Dec"], null] },
+            { cli: "antigravity", name: "agy", windows: [null, [64, "28 Dec"], null] },
+            { cli: "opencode", name: "OpenCode Go", windows: [[12, "14:30"], [27, "28 Dec"], [38, "10 Jan"]] },
+          ]}
+          held={{ model: deepseekFree, until: "21:00" }}
+        />
+        <div className="mt-4 rounded-xl bg-black/28 py-1 [&_.absolute.border-b]:hidden [&_li]:pl-1">
+          <Tree>
+            <AgentRow name={calendar.title} word="Building" model={deepseekGo} working />
+          </Tree>
+        </div>
+      </>
+    ),
+  },
+  {
+    id: "report",
     ground: "#b9ec93",
-    title: "Merged, and you read one report",
-    text: "It has the link, what changed and which checks passed. Per project you choose who merges: the lead once everything passes, or you.",
-    status: "Merged",
-    cli: "claude",
-    who: "Claude Code, in shop-api",
-    body: (
-      <ul className="grid gap-3.5 text-lg leading-snug">
-        {["GET /products/:id sends restockedAt", "The repo's checks passed", "One finding, fixed"].map((t) => (
-          <li key={t} className="flex gap-3">
-            <Check aria-hidden className="mt-0.5 size-5 shrink-0" strokeWidth={3} />
-            {t}
-          </li>
-        ))}
-      </ul>
+    title: "You read one report",
+    text: "What was wrong, what changed, what the reviews caught, and what is left for you.",
+    part: (
+      <Said at="11:48">
+        <p>All four are merged.</p>
+        <p>A dropped connection made the app pay again. Each booking now pays once, however often it retries.</p>
+        <p>The second reviewer saw that closing the app lost the payment key. That is fixed too.</p>
+        <p>
+          <strong>For you:</strong> 14 members were charged twice. The list is in #214, and the refunds are yours to make.
+        </p>
+      </Said>
     ),
   },
 ]
 
+/** One part of the app on its own piece of the window. `moving` is the pinned one, which changes with the stage. */
 function Card({ stage, moving }: { stage: Stage; moving?: boolean }) {
-  const at = STAGES.indexOf(stage)
-  const Icon = stage.id === "merged" ? GitMerge : GitPullRequest
-  const inside = (
-    <>
-      <p className="flex items-center gap-2.5 font-semibold">
-        <Mark cli={stage.cli} className="size-5" />
-        {stage.who}
-      </p>
-      <div className="mt-6">{stage.body}</div>
-    </>
-  )
+  const ground = cn("rounded-[1.75rem] transition-colors duration-350 ease-out", stage.side ? "bg-app-tint" : "bg-app-bg")
+  const part = cn("grid grid-cols-1 p-4 font-app text-app-fg sm:p-6", stage.zoom ?? "lg:[zoom:1.2]")
+  if (!moving) {
+    return (
+      <div className={ground}>
+        <div className={part}>{stage.part}</div>
+      </div>
+    )
+  }
   return (
-    <div className="flex w-full flex-col rounded-[1.75rem] bg-white p-6 sm:p-9">
-      <div className="flex items-start gap-3">
-        <Icon aria-hidden className="mt-1 size-6 shrink-0" />
-        <p className="text-xl leading-snug font-bold sm:text-2xl">Add restockedAt to the product endpoint</p>
-      </div>
-      <div aria-hidden className="mt-6 grid grid-cols-5 gap-1.5">
-        {STAGES.map((s, i) => (
-          <span key={s.id} className="h-2 overflow-hidden rounded-full bg-muted">
-            <span className={cn("block h-full origin-left rounded-full bg-foreground transition-transform duration-500 ease-out", i <= at ? "scale-x-100" : "scale-x-0")} />
-          </span>
-        ))}
-      </div>
-      <p className="mt-3 text-lg">{stage.status}</p>
-      <div className={cn("mt-8", moving && "min-h-72")}>
-        {moving ? (
-          <AnimatePresence mode="wait" initial={false}>
-            <m.div
-              key={stage.id}
-              initial={{ opacity: 0, transform: "translateY(16px)" }}
-              animate={{ opacity: 1, transform: "translateY(0px)" }}
-              exit={{ opacity: 0, transform: "translateY(-10px)", transition: { duration: 0.14 } }}
-              transition={{ duration: 0.35, ease: [0.23, 1, 0.32, 1] }}
-            >
-              {inside}
-            </m.div>
-          </AnimatePresence>
-        ) : (
-          inside
-        )}
-      </div>
+    <div className="relative w-full">
+      <m.div layout transition={{ duration: 0.35, ease: [0.23, 1, 0.32, 1] }} style={{ borderRadius: 28 }} className={cn("absolute inset-0", ground)} />
+      <AnimatePresence mode="popLayout" initial={false}>
+        <m.div
+          key={stage.id}
+          initial={{ opacity: 0, transform: "translateY(20px)" }}
+          animate={{ opacity: 1, transform: "translateY(0px)" }}
+          exit={{ opacity: 0, transform: "translateY(-12px)", transition: { duration: 0.12 } }}
+          transition={{ duration: 0.35, ease: [0.23, 1, 0.32, 1] }}
+          className="relative"
+        >
+          <div className={part}>{stage.part}</div>
+        </m.div>
+      </AnimatePresence>
     </div>
   )
 }
@@ -190,9 +195,9 @@ function Step({ stage, onEnter }: { stage: Stage; onEnter: () => void }) {
     <section
       ref={ref}
       style={{ "--ground": stage.ground } as React.CSSProperties}
-      className="flex flex-col justify-center gap-9 px-5 py-16 max-lg:bg-(--ground) motion-reduce:bg-(--ground) sm:px-10 lg:min-h-svh lg:pl-[max(4rem,calc(50vw-40rem))] lg:motion-safe:w-[46vw]"
+      className="flex flex-col justify-center gap-9 px-4 py-16 max-lg:bg-(--ground) motion-reduce:bg-(--ground) sm:px-10 lg:min-h-svh lg:pl-[max(4rem,calc(50vw-40rem))] lg:motion-safe:w-[46vw]"
     >
-      <div className="max-w-[34rem]">
+      <div className="max-w-[32rem] max-sm:px-1">
         <h2 className="text-[2rem] leading-[1.1] font-bold tracking-tight text-balance sm:text-5xl">{stage.title}</h2>
         <p className="mt-5 text-lg leading-relaxed sm:text-xl">{stage.text}</p>
       </div>
@@ -203,10 +208,12 @@ function Step({ stage, onEnter }: { stage: Stage; onEnter: () => void }) {
   )
 }
 
+const link = "rounded-xs underline underline-offset-4 outline-offset-4 focus-visible:outline-2"
+
 export function TaskPage() {
   const [at, setAt] = useState(0)
   return (
-    <LazyMotion features={domAnimation} strict>
+    <LazyMotion features={domMax} strict>
       <div className="flex min-h-svh flex-col">
         <header className="mx-auto flex w-full max-w-[84rem] items-center justify-between px-5 py-5 sm:px-10">
           <Logo className="text-lg" />
@@ -215,13 +222,14 @@ export function TaskPage() {
           </Button>
         </header>
         <div className="mx-auto flex w-full max-w-[84rem] flex-1 flex-col justify-center gap-9 px-5 pt-6 pb-12 sm:px-10 lg:gap-12">
-          <h1 className="text-[2.6rem] leading-[1.04] font-bold tracking-[-0.035em] text-balance sm:text-7xl xl:text-[6.25rem]">
-            <Typed text="/delegate add a restockedAt field to the products endpoint in shop-api" />
+          <h1 className="max-w-[15ch] text-[2.75rem] leading-[1.04] font-bold tracking-[-0.035em] sm:text-7xl xl:text-[6.25rem]">
+            <Typed text="Some members get charged twice. Find out why and fix it." />
           </h1>
           <div className="flex flex-col justify-between gap-7 lg:flex-row lg:items-end">
-            <p className="max-w-[60ch] text-lg leading-relaxed sm:text-xl">
-              Type that in the Claude Code, Antigravity or OpenCode session you already have open. agent-mesh starts an agent inside the other repo, sees it through a plan, a
-              build and a review by another vendor's agent, and hands you the pull request.
+            <p className="max-w-[56ch] text-lg leading-relaxed sm:text-xl">
+              <strong className="mb-3 block text-2xl font-bold tracking-tight sm:text-3xl">Write that, and get back a reviewed fix.</strong>
+              agent-mesh picks the right model for each part, has the work planned, built and reviewed, and comes back with one report. It runs on the
+              coding plans you already pay for.
             </p>
             <div className="flex shrink-0 flex-wrap gap-2.5">
               <Button asChild size="lg" className="h-12 rounded-full px-6 text-lg">
@@ -237,7 +245,7 @@ export function TaskPage() {
 
       <main>
         <div className="relative transition-[background-color] duration-500 ease-out lg:motion-safe:bg-(--ground)" style={{ "--ground": STAGES[at].ground } as React.CSSProperties}>
-          <div aria-hidden className="pointer-events-none absolute inset-y-0 right-[max(4rem,calc(50vw-40rem))] hidden w-[min(40vw,36rem)] lg:motion-safe:block">
+          <div aria-hidden className="pointer-events-none absolute inset-y-0 right-[max(4rem,calc(50vw-40rem))] hidden w-[min(42vw,37rem)] lg:motion-safe:block">
             <div className="sticky top-0 flex h-svh items-center">
               <Card stage={STAGES[at]} moving />
             </div>
@@ -248,16 +256,27 @@ export function TaskPage() {
         </div>
 
         <section className="mx-auto max-w-[84rem] px-5 py-20 sm:px-10 sm:py-32">
-          <h2 className="max-w-[18ch] text-4xl leading-[1.05] font-bold tracking-tight sm:text-6xl">Now hand over the whole list</h2>
-          <div className="mt-10 grid gap-10 text-lg leading-relaxed sm:text-xl lg:grid-cols-2 lg:gap-20">
-            <p>
-              <Code>/delegate work through TODO.md</Code> sorts a backlog into groups, shows you which worker takes what in which repo and on which model, and waits for one
-              go. The groups run side by side, each with its own reviewed pull request.
-            </p>
-            <p>
-              Each task gets a model and effort that fit it. agent-mesh reads the quota of the plans you pay for, starts nothing new on one that is 90% used, and moves a
-              worker that hits a limit to the next model.
-            </p>
+          <h2 className="max-w-[20ch] text-4xl leading-[1.05] font-bold tracking-tight text-balance sm:text-6xl">The choice of model rests on evidence</h2>
+          <div className="mt-12 grid gap-12 lg:grid-cols-2 lg:gap-20">
+            <div>
+              <h3 className="text-3xl font-bold tracking-tight sm:text-4xl">A quarter cheaper, same result</h3>
+              <p className="mt-5 max-w-[48ch] text-lg leading-relaxed sm:text-xl">
+                Opus 5.6 solves 56% of FrontierCode 2.0 at medium effort and at high effort, but medium costs $1.35 a task and high costs $1.82. So it plans at medium.{" "}
+                <a href={EFFORTS_SOURCE} className={link}>
+                  Anthropic's figures
+                </a>
+              </p>
+            </div>
+            <div>
+              <h3 className="text-3xl font-bold tracking-tight sm:text-4xl">Reasons you can check</h3>
+              <p className="mt-5 max-w-[48ch] text-lg leading-relaxed sm:text-xl">
+                agent-mesh keeps ratings for 39 models and 12 kinds of work. Each rating says what it rests on: a benchmark, reports from people who use the model, our own
+                reviews, or a judgement drawn from those. You can read the list, and overrule it.{" "}
+                <a href={doc("model-routing.md")} className={link}>
+                  See the reasons
+                </a>
+              </p>
+            </div>
           </div>
         </section>
 
@@ -267,7 +286,7 @@ export function TaskPage() {
             <CopyCommand command={INSTALL} className="mt-9 max-w-3xl bg-white/12" />
             <p className="mt-5 max-w-[60ch] text-lg leading-relaxed">
               {NEEDS} Without Go, take a signed build from the{" "}
-              <a href={RELEASES} className="rounded-xs underline underline-offset-4 outline-offset-4 focus-visible:outline-2">
+              <a href={RELEASES} className={link}>
                 latest release
               </a>
               .
@@ -279,14 +298,12 @@ export function TaskPage() {
             </div>
             <p className="mt-14 flex flex-wrap gap-x-8 gap-y-3">
               <span>Free under the Apache License 2.0</span>
-              {[
-                ["User guide", doc("guide.md")],
-                ["How it compares", doc("compare.md")],
-              ].map(([t, href]) => (
-                <a key={t} href={href} className="rounded-xs underline underline-offset-4 outline-offset-4 focus-visible:outline-2">
-                  {t}
-                </a>
-              ))}
+              <a href={doc("guide.md")} className={link}>
+                User guide
+              </a>
+              <a href={doc("compare.md")} className={link}>
+                How it compares
+              </a>
             </p>
           </div>
         </section>
@@ -298,16 +315,17 @@ export function TaskPage() {
 /** The sentence, typed once when the page opens. Its full size is held from the start, and it is whole without a script. */
 function Typed({ text }: { text: string }) {
   const [shown, setShown] = useState(text.length)
+  const still = useReducedMotion()
   useEffect(() => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches || scrollY > 0) return
-    let n = "/delegate".length
+    if (still || scrollY > 0) return
+    let n = 0
     setShown(n)
     const timer = setInterval(() => {
       setShown(++n)
       if (n >= text.length) clearInterval(timer)
     }, 28)
     return () => clearInterval(timer)
-  }, [text])
+  }, [text, still])
   return (
     <>
       <span className="sr-only">{text}</span>

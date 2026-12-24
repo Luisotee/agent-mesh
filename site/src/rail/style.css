@@ -1,12 +1,12 @@
 @import "tailwindcss" source(none);
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/onest";
-@import "@fontsource-variable/jetbrains-mono";
+@import "../app/app.css";
 @import "../base.css";
 
 @source ".";
 @source "../components";
+@source "../app";
 
 @theme {
   --font-sans: "Onest Variable", sans-serif;
@@ -15,16 +15,9 @@
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
-/* The app's own palette: app/crates/app/src/theme.rs. */
+/* The colour of the room that is open. */
 @theme inline {
-  --color-need: #ffc93d;
-  --color-need-ink: #2a1f00;
-  --color-need-text: #ffd76e;
-  --color-done: #d7ff6b;
-  --color-done-ink: #1d2b00;
   --color-ink: #17141c;
-  --color-field: #26242c;
-  --color-mine: #3e3a49;
   --color-tone: var(--tone);
   --color-tint: var(--tint);
 }

@@ -6,8 +6,6 @@ export const RELEASES = `${REPO}/releases/latest`
 export const doc = (path: string) => `${REPO}/blob/main/docs/${path}`
 
 export const INSTALL = `git clone ${REPO} && agent-mesh/install.sh`
-export const ASK = "/delegate how does shop-api compute restockedAt, and is it ever null?"
-export const CHANGE = "/delegate add a restockedAt field to GET /products/:id in shop-api"
 
 export const NEEDS = "You need git, Go, gh logged in for pull requests, and at least one agent CLI signed in."
 export const SYSTEMS = "The daemon runs on Linux, macOS (not run on a Mac yet) and Windows, WSL included. The desktop app is for Linux and Windows; there is an Android app, and the browser client needs no install."
