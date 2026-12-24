@@ -149,8 +149,3 @@ export function composerKey(f: Field, k: KeyPress, sends: boolean): Outcome {
   if (k.key === 'Tab') return indent(f, k.shift)
   return undefined
 }
-
-/** The field after an edit, for tests and for a field that can't apply an edit natively. */
-export function applyEdit(f: Field, e: Edit): Field {
-  return { value: f.value.slice(0, e.from) + e.text + f.value.slice(e.to), start: e.selStart, end: e.selEnd }
-}

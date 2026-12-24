@@ -11,11 +11,6 @@ export const leaderOf = (run: Run, agents: Record<string, Agent>): Agent | undef
 /** The other runs an agent leads besides its own. */
 export const ledRuns = (agentId: string, runs: Record<string, Run>): Run[] => Object.values(runs).filter((r) => r.leadId === agentId)
 
-/** An open run nobody leads: its lead was retired, stopped or crashed, and isn't on its way back. */
-export function withoutLead(run: Run, leader: Agent | undefined): boolean {
-  return run.status === RunStatus.OPEN && !!leader && !live(leader) && !leader.pendingReopen
-}
-
 /** The leads a run can be handed to: the live ones of this host's open runs, by name. */
 export function leadChoices(s: Held, runId: string): Agent[] {
   const run = s.runs[runId]

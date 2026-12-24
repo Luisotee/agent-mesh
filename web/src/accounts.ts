@@ -1,4 +1,4 @@
-import { AccountAuth, AccountPlan, type Account } from './gen/agentmesh/v1/types_pb'
+import { AccountPlan, type Account } from './gen/agentmesh/v1/types_pb'
 
 /**
  * Accounts (`ListAccounts`), read the way the screens need them: each CLI's rows in pick order with the implicit
@@ -20,30 +20,6 @@ export function addedAccounts(accounts: Account[], kind: string): Account[] {
 export function accountName(accounts: Account[], kind: string, id: string): string {
   if (!id) return ''
   return accountsOf(accounts, kind).find((a) => a.id === id)?.name ?? id
-}
-
-/** What an added account's binding is called in the app: a home login or a key kept on this host. */
-export function methodLabel(method: string): string {
-  if (method === 'key') return 'API key'
-  if (method === 'home') return 'Login'
-  return method
-}
-
-/** Whether the account is signed in, as the CLI's own state says. */
-export function signedIn(a: Account): boolean {
-  return a.auth === AccountAuth.IN
-}
-
-/** "signed in", "not signed in", or unknown for a host that doesn't read it. */
-export function authLabel(a: Account): string {
-  if (a.auth === AccountAuth.IN) return 'signed in'
-  if (a.auth === AccountAuth.OUT) return 'not signed in'
-  return ''
-}
-
-/** How the account is marked: paid or free. */
-export function planLabel(paid: boolean): string {
-  return paid ? 'paid' : 'free'
 }
 
 /** The plan an account is marked with, as `UpdateAccount` takes it. */

@@ -25,12 +25,6 @@ export function cliUnavailable(state: CliStateInfo): string | undefined {
   return undefined
 }
 
-/** The chosen label for a CLI in a picker: its name, with the reason when it cannot start here. */
-export const cliChoiceLabel = (state: CliStateInfo): string => {
-  const why = cliUnavailable(state)
-  return why ? `${cliName(state.kind)} (${why})` : cliName(state.kind)
-}
-
 /** The CLIs a host says it can launch (`HelloResponse.clis`), or undefined from a daemon that does not say (no `clis` capability). */
 export function hostClis(daemon: { capabilities: readonly string[]; clis: readonly string[] } | undefined): readonly string[] | undefined {
   return daemon?.capabilities.includes('clis') ? daemon.clis : undefined

@@ -1,4 +1,5 @@
-import { readdirSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -19,10 +20,25 @@ const themeFiles = (): import('vite').Plugin => ({
   },
 })
 
+/** What the page calls itself in About: the release the checkout carries (`release/VERSION`) and its commit, where git can say. */
+function build(): string {
+  const said = (read: () => string) => {
+    try {
+      return read().trim()
+    } catch {
+      return ''
+    }
+  }
+  const version = said(() => readFileSync(path.resolve(import.meta.dirname, '../release/VERSION'), 'utf8'))
+  const commit = said(() => execFileSync('git', ['rev-parse', '--short=12', 'HEAD'], { cwd: import.meta.dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
+  return [version, commit && `(${commit})`].filter(Boolean).join(' ')
+}
+
 /** What both builds share. The manifest and the service worker are plain files at the root of a build (scripts/web-index.mjs finishes them). */
 export const common = {
   base: '/',
   publicDir: 'public-web',
+  define: { __BUILD__: JSON.stringify(build()) },
   plugins: [react(), tailwindcss(), themeFiles()],
   resolve: { alias: { '@': path.resolve(import.meta.dirname, 'src') } },
 }

@@ -4,18 +4,19 @@ import { useApp, useAppState } from '@/context'
 import { RowContextMenu } from '@/components/ui/menu'
 import { cn } from '@/lib/utils'
 import { MANY, addToGroup, fold, groupAndName, setLook, shelf, takeOut, tell, useFolded } from '../groups'
-import { isUnread, needsOf, type Lists, type Project } from '../lists'
-import { isQuiet, projectIcon, statusOf, toneStyle } from '../look'
+import { isUnread, needsOf, type Project } from '../lists'
+import { isQuiet, projectIcon, toneStyle } from '../look'
 import { hiddenKey, useProjectMenu } from '../menus'
+import { LeadBadges } from '../parts/activity'
 import { Count, GroupTile, Tile, Working } from '../parts/disc'
 import { useStarting } from '../new/starts'
 import { href, projectRoute } from '../router'
 import type { HostLists } from '../use'
 
-/** A lead of it is at work. */
-export const projectWorks = (p: Project, lists: Lists) => p.leads.some((l) => l.agent && statusOf(l.agent, lists.views[l.agent.id], true).working)
-/** One of it or of its repos is. */
-export const anyWorks = (p: Project, lists: Lists) => projectWorks(p, lists) || p.parts.some((x) => projectWorks(x, lists))
+/** Every lead of a super project's tile: those across it and those of its repos. */
+export const allLeads = (p: Project) => [...p.leads, ...p.parts.flatMap((x) => x.leads)]
+/** New for the user, with no lead of it asking: the badge says that. */
+export const isNew = (p: Project) => needsOf(p) === 0 && isUnread(p)
 
 export interface OnRail { at: HostLists; project: Project }
 
@@ -40,7 +41,6 @@ export function Rail({ all, open, page }: { all: HostLists[]; /** The open proje
   const projects = everyProject(all)
   const operator = all.find((h) => h.lists.operator?.agent)
   const lead = operator?.lists.operator
-  const working = !!lead?.agent && statusOf(lead.agent, operator!.lists.views[lead.agent.id], true).working
   const starting = useStarting()
   const [drag, setDrag] = useState<Drag>()
   const nav = useRef<HTMLElement>(null)
@@ -81,7 +81,6 @@ export function Rail({ all, open, page }: { all: HostLists[]; /** The open proje
     >
       <Fixed to={lead?.agent ? href({ at: 'agent', host: lead.hostId, agent: lead.agent.id }) : href({ at: 'page', page: 'operator' })} label="Operator" on={page === 'operator'}>
         <span className="relative grid size-[46px] place-items-center rounded-full bg-disc text-foreground">
-          {working && <Working size={58} />}
           <Waypoints aria-hidden className="size-5" />
           <Count n={lead?.needs ?? 0} className="absolute -top-1 -right-1.5" />
         </span>
@@ -170,7 +169,8 @@ function ProjectTile({ at, project: p, projects, picked, dnd, small = false, inF
           onDragEnd={dnd.end}
           className={cn('flex flex-col items-center rounded-2xl px-1 transition-colors', small ? 'gap-1 pt-2 pb-1.5' : 'gap-2 pt-3 pb-2', picked ? 'bg-tint' : 'hover:bg-soft', over && 'ring-2 ring-foreground', lifted && 'opacity-35')}
         >
-          <Tile icon={projectIcon(p, projects)} size={size} needs={p.needs} working={projectWorks(p, at.lists)} unread={isUnread(p)} />
+          <Tile icon={projectIcon(p, projects)} size={size} unread={isNew(p)} />
+          <LeadBadges at={at} leads={p.leads} />
           <span className={cn('max-w-full text-center', small ? 'truncate text-[11.5px]' : 'line-clamp-2 text-[12.5px] leading-4 break-words', picked ? 'font-bold text-tone' : inFrame ? 'text-muted-foreground' : 'font-semibold')}>{p.name}</span>
         </a>
       </RowContextMenu>
@@ -194,7 +194,8 @@ function Shelf({ at, project: p, projects, open, dnd }: OnRail & { projects: Pro
         <RowContextMenu entries={entries}>
           <div className={cn('group relative rounded-2xl transition-colors', picked || inside ? 'bg-tint' : 'hover:bg-soft', over && 'ring-2 ring-foreground')}>
             <a href={href(projectRoute(p))} title={p.name} aria-current={picked ? 'page' : undefined} onKeyDown={keys} className="flex flex-col items-center gap-2 rounded-2xl px-1 pt-3 pb-1">
-              <GroupTile project={p} projects={projects} size={52} needs={needsOf(p)} working={anyWorks(p, at.lists)} unread={isUnread(p)} />
+              <GroupTile project={p} projects={projects} size={52} unread={isNew(p)} />
+              <LeadBadges at={at} leads={allLeads(p)} />
               <span className={cn('line-clamp-2 max-w-full text-center text-[12.5px] leading-4 break-words', picked || inside ? 'font-bold text-tone' : 'font-semibold')}>{p.name}</span>
             </a>
             <button type="button" aria-label={`Show the projects of ${p.name}`} onClick={() => fold(p, false)} className="mx-auto grid h-5 w-full cursor-pointer place-items-center rounded-b-2xl text-muted-foreground hover:text-foreground coarse:h-8"><ChevronDown aria-hidden className="size-4" /></button>
@@ -214,7 +215,8 @@ function Shelf({ at, project: p, projects, open, dnd }: OnRail & { projects: Pro
           ) : (
             <a href={href(projectRoute(p))} title={p.name} aria-current={picked ? 'page' : undefined} aria-label={`${p.name}, leads across its projects`} onKeyDown={keys} className="flex h-9 min-w-0 flex-1 items-center gap-1.5 rounded-2xl pl-2.5 text-[12.5px] font-bold text-tone">
               <span className="truncate">{p.name}</span>
-              {p.needs > 0 ? <Count n={p.needs} className="h-[18px] min-w-[18px] px-1 text-[11px]" /> : unread ? <span className="size-2 shrink-0 rounded-full bg-foreground" /> : projectWorks(p, at.lists) && <span className="relative size-3 shrink-0"><Working size={12} /></span>}
+              {p.needs === 0 && unread && <span className="size-2 shrink-0 rounded-full bg-foreground" />}
+              <LeadBadges at={at} leads={p.leads} />
             </a>
           )}
           <button type="button" aria-label={`Fold ${p.name}`} onClick={() => fold(p, true)} className="grid h-9 w-7 shrink-0 cursor-pointer place-items-center rounded-xl text-muted-foreground hover:text-foreground coarse:w-9"><ChevronUp aria-hidden className="size-4" /></button>

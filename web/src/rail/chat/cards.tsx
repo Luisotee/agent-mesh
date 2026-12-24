@@ -5,7 +5,7 @@ import { Checkbox } from '@/components/ui/choice'
 import { Input, Select } from '@/components/ui/input'
 import { MarkdownField } from '@/components/ui/markdown-field'
 import { Markdown } from '@/components/markdown'
-import { choiceLabel, modelMenuEntries, useModelChoices } from '@/components/model-menu'
+import { choiceLabel, keptEffort, modelMenuEntries, useModelChoices } from '@/components/model-menu'
 import { ActionMenu } from '@/components/ui/menu'
 import { VendorIcon } from '@/components/vendor-icon'
 import { cliName } from '@/cli'
@@ -260,7 +260,7 @@ function BuildOn({ host, planner, to, onTo, disabled }: { host: HostRuntime; pla
     <ActionMenu
       side="top"
       onOpenChange={(o) => o && load()}
-      entries={modelMenuEntries({ clis, loading, kind, model: to.model, effort: to.effort, automatic: true, onModel: (k, model) => onTo({ kind: k, model, effort: k === kind ? to.effort : '' }), onEffort: (effort) => onTo({ ...to, kind, effort }) })}
+      entries={modelMenuEntries({ clis, loading, kind, model: to.model, effort: to.effort, automatic: true, onModel: (k, model) => onTo({ kind: k, model, effort: keptEffort(clis.find((c) => c.kind === k), model, to.effort) }), onEffort: (effort) => onTo({ ...to, kind, effort }) })}
       trigger={<Chip label={`Build with: ${cliName(kind)}, ${name}`} disabled={disabled} onPointerEnter={load} className="self-start bg-soft" icon={<VendorIcon decorative kind={kind} vendor={modelVendor(kind, to.model)} className="size-4" />}>{name}</Chip>}
     />
   )
