@@ -1,9 +1,9 @@
-import { archiveAgent, deleteAgent, deleteRun, openInEditor, renameRun, retireAgent, startSetup, stopRun } from '@/actions'
+import { archiveAgent, deleteAgent, deleteRun, openInEditor, renameRun, retireAgent, ringAgent, startSetup, stopRun, switchToNextModel } from '@/actions'
 import type { MenuEntry } from '@/components/ui/menu'
 import { leadEntries, resume, stopped } from '@/components/hand-over'
 import { rewindUnsupported } from '@/attachments'
 import { isLead, repoName } from '@/derive'
-import { RunStatus, type Agent } from '@/gen/agentmesh/v1/types_pb'
+import { AgentState, RunStatus, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import type { WorktreeOutcome } from '@/gen/agentmesh/v1/mesh_pb'
 import type { AppModel } from '@/model'
 import { refusal } from '@/models'
@@ -107,18 +107,21 @@ export function chatMenu(app: AppModel, at: HostLists, a: Agent, lead: Lead | un
   const mine = lead && isLead(a) ? lead : undefined
   const key = projectOf(at, a.runId)?.key ?? (a.repo ? `${info.id}:${a.repo}` : undefined)
   const operator = mine?.run.setup
+  const say = (e: unknown) => app.notify(refusal(e), 'error')
   return [
     ...(wide ? [] : (['overview', 'agents', 'changes'] as const).filter((v) => lead || v === 'changes').map((view) => ({ label: PANELS.find((p) => p.id === view)!.name, onSelect: () => go({ ...agentRoute(info.id, a), view } as Route) }))),
     { label: 'Details', onSelect: page('details', `${info.id}:${a.id}`) },
     { label: 'Find in chat', onSelect: () => finding.setState({ agent: a.id }) },
     ...(key && !operator ? [{ label: 'Project shell', hint: a.repo ? repoName(a.repo) : undefined, onSelect: page('shell', key) }] : []),
     ...(!operator ? [pulls(at, a.runId)] : []),
-    ...(s.daemon?.capabilities.includes('editor') && a.worktree ? [{ label: 'Open in editor', onSelect: () => void openInEditor(client, a.id).catch((e: unknown) => app.notify(refusal(e), 'error')) }] : []),
+    ...(s.daemon?.capabilities.includes('editor') && a.worktree ? [{ label: 'Open in editor', onSelect: () => void openInEditor(client, a.id).catch(say) }] : []),
     ...(wide && a.terminalId ? [{ label: 'Split view', onSelect: () => showRight('terminal') }] : []),
     'separator',
     { label: 'Rewind', disabled: a.adoptedPid > 0 || !!rewindUnsupported(a.kind) || !isAlive(a), onSelect: () => app.openRewind({ hostId: info.id, agentId: a.id }) },
     ...(mine && !operator ? [addTo(at, mine), ...leadEntries(app, info.id, mine.run).map((e) => ({ ...e, label: e.label.replace(/ to…$|…$/, '') })), rename(at, mine)] : []),
-    ...(stopped(a) && !a.archived ? [{ label: 'Resume', onSelect: () => void resume(app, info.id, a) }, { label: 'Archive', onSelect: () => void archiveAgent(client, a.id).catch((e: unknown) => app.notify(refusal(e), 'error')) }] : []),
+    ...(stopped(a) && !a.archived ? [{ label: 'Resume', onSelect: () => void resume(app, info.id, a) }, { label: 'Archive', onSelect: () => void archiveAgent(client, a.id).catch(say) }] : []),
+    // At a model's limit, the next one of its chain; else its doorbell again, for unread mail it has not picked up.
+    ...(a.state === AgentState.LIMITED ? [{ label: 'Switch to next model', onSelect: () => void switchToNextModel(client, a.id).catch(say) }] : isAlive(a) && !operator ? [{ label: 'Ring', onSelect: () => void ringAgent(client, a.id).catch(say) }] : []),
     'separator',
     operator ? startOver(at, a) : remove(app, at, a),
   ]

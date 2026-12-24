@@ -1,8 +1,9 @@
-import { Bot, Circle, CircleCheck, CircleDot, Crown, Gauge, Gavel, GitBranch, Hourglass, Mail, MessageSquare, SquarePen, Trash2 } from 'lucide-react'
-import { cancelHeldTask, getAgentChanges, getAgentProgress, getCost, getRunOverview, openInEditor, renameRun, sendHeldTask } from '@/actions'
-import { contextMeter } from '@/agent-work'
+import { Archive, ArchiveRestore, Bot, Circle, CircleCheck, CircleDot, Crown, Gauge, Gavel, GitBranch, Hourglass, Mail, MessageSquare, SquarePen, Trash2 } from 'lucide-react'
+import { cancelHeldTask, getAgentChanges, getAgentProgress, getCost, getRunOverview, openInEditor, renameRun, resumeAgent, sendHeldTask } from '@/actions'
+import { canArchive, contextMeter } from '@/agent-work'
+import { ArchiveDialog } from '@/components/agent-work'
 import { leadEntries } from '@/components/hand-over'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useApp, useHostState } from '@/context'
 import { repoName, waitSentence } from '@/derive'
 import { AgentRole, type Agent } from '@/gen/agentmesh/v1/types_pb'
@@ -42,9 +43,12 @@ function Of({ at, agentId }: { at: HostLists; agentId: string }) {
   const canDelete = useHostState(host, (s) => !!s.daemon?.capabilities.includes('delete_run'))
   const locked = useReadOnly(host)
   const { act } = useAct()
+  const [archiving, setArchiving] = useState(false)
   const actions = agent && <>
     <Btn icon={MessageSquare} onClick={() => go({ at: 'agent', host: host.info.id, agent: agent.id })}>Chat</Btn>
     {!locked && editor && agent.worktree && <Btn icon={SquarePen} className="max-md:hidden" onClick={() => act(() => openInEditor(host.client, agent.id))}>Open in editor</Btn>}
+    {!locked && agent.archived && <Btn icon={ArchiveRestore} onClick={() => act(() => resumeAgent(host.client, agent.id))}>Restore</Btn>}
+    {!locked && !agent.archived && canArchive(agent) && <Btn icon={Archive} onClick={() => setArchiving(true)}>Archive</Btn>}
     {!locked && canDelete && <Btn icon={Trash2} aria-label="Delete" className="text-destructive" onClick={() => deleteOne(app, at, agent)} />}
   </>
   return (
@@ -52,6 +56,8 @@ function Of({ at, agentId }: { at: HostLists; agentId: string }) {
       {unreached ?? (!agent ? <Gone /> : (
         <Column>
           {agent.role === AgentRole.ROOT && <Run host={host} runId={agent.runId} />}
+          {agent.archived && <Group><Row icon={Archive} name="Archived" lines={[`Its worktree was removed and its branch ${agent.branch} kept`]} /></Group>}
+          <ArchiveDialog host={host} agent={agent} open={archiving} onOpenChange={setArchiving} />
           <Facts host={host} agent={agent} />
           <Progress host={host} agent={agent} />
           <Work host={host} agent={agent} />

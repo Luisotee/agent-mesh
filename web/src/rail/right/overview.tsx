@@ -1,11 +1,11 @@
 import { ChevronDown, ChevronRight, GitPullRequest, GitPullRequestDraft } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { getCost } from '@/actions'
+import { getCost, listBacklog, removeBacklogItem, requestBacklogStart } from '@/actions'
 import { Skeleton } from '@/components/ui/skeleton'
 import { VendorIcon } from '@/components/vendor-icon'
-import { heldForLead } from '@/derive'
+import { heldForLead, repoName } from '@/derive'
 import type { GetCostResponse } from '@/gen/agentmesh/v1/report_pb'
-import type { OverviewPR, RunOverview } from '@/gen/agentmesh/v1/mesh_pb'
+import type { BacklogItem, OverviewPR, RunOverview } from '@/gen/agentmesh/v1/mesh_pb'
 import { cn } from '@/lib/utils'
 import type { HostRuntime } from '@/model'
 import { pipelineOf, type PipelineRow } from '@/pipeline'
@@ -13,8 +13,10 @@ import { planLines, ROLE_NAME } from '@/run-summary'
 import { tokens } from '@/usage'
 import { vendorOfKind } from '@/vendor'
 import { useRunOverview } from '@/use-run-overview'
+import { ask } from '../ask'
 import { say } from '../chat/state'
 import { isAlive, type Lead } from '../lists'
+import { useReadOnly } from '../pages/kit'
 import { href } from '../router'
 import { useHost, type HostLists } from '../use'
 import { lastWord } from '../words'
@@ -31,6 +33,7 @@ export function Overview({ at, lead }: { at: HostLists; lead: Lead }) {
     <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain">
       {error && <p role="alert" className="text-[13px] text-state-needs">{error}</p>}
       <Tasks at={at} lead={lead} o={o} />
+      <Backlog host={at.host} runId={lead.run.id} />
       <hr className="border-foreground/15" />
       <Pulls o={o} />
       <hr className="border-foreground/15" />
@@ -193,5 +196,45 @@ function Used({ host, runId }: { host: HostRuntime; runId: string }) {
         </div>
       ))}
     </Part>
+  )
+}
+
+/** What the lead keeps for later: each piece can be asked for now (the lead is told, and starts it or not) or dropped. Nothing shows while nothing is held. */
+function Backlog({ host, runId }: { host: HostRuntime; runId: string }) {
+  const locked = useReadOnly(host)
+  // The host has no event for the backlog: it is read again when the run's events move, and after a change made here.
+  const epoch = useHost(host, (s) => s.runEpoch[runId] ?? 0)
+  const [again, setAgain] = useState(0)
+  const [items, setItems] = useState<BacklogItem[]>([])
+  const [error, setError] = useState('')
+  useEffect(() => {
+    let alive = true
+    listBacklog(host.client, runId).then((r) => alive && (setItems(r.items), setError('')), (e: unknown) => alive && setError(say(e)))
+    return () => {
+      alive = false
+    }
+  }, [host, runId, epoch, again])
+  const reload = () => setAgain((n) => n + 1)
+  if (items.length === 0 && !error) return null
+  const button = 'cursor-pointer text-[13px] font-semibold text-muted-foreground hover:text-foreground disabled:cursor-default disabled:opacity-60 coarse:h-11'
+  return (
+    <>
+      <hr className="border-foreground/15" />
+      <Part title="Held for later" note={String(items.length || '')}>
+        {error && <p role="alert" className="text-[13px] text-state-needs">The held work couldn’t be read or changed: {error}</p>}
+        {items.map((i) => (
+          <div key={i.id}>
+            <p className="line-clamp-3 text-sm whitespace-pre-line">{i.body}</p>
+            <p className="text-[12.5px] text-muted-foreground">{[i.area ? `${repoName(i.repo)}, ${i.area}` : repoName(i.repo), i.why].filter(Boolean).join(': ')}</p>
+            {!locked && (
+              <div className="mt-1 flex gap-4">
+                <button type="button" disabled={!!i.requestedAt} onClick={() => requestBacklogStart(host.client, i.id).then(reload, (e: unknown) => setError(say(e)))} className={button}>{i.requestedAt ? 'Asked to start' : 'Start now'}</button>
+                <button type="button" onClick={() => ask({ title: 'Remove held work?', text: 'The lead won’t start it, and it can’t be brought back.', action: 'Remove', danger: true, run: () => removeBacklogItem(host.client, i.id).then(reload) })} className={button}>Remove</button>
+              </div>
+            )}
+          </div>
+        ))}
+      </Part>
+    </>
   )
 }
