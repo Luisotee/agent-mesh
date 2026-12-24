@@ -67,7 +67,7 @@ export function Page() {
   return (
     <>
       <header className="absolute inset-x-0 top-0 z-10 mx-auto flex max-w-[84rem] items-center justify-between px-5 py-5 sm:px-8">
-        <Logo className="text-lg" />
+        <Logo className="text-2xl" />
         <Button asChild variant="ghost" className="text-base">
           <a href={REPO} data-count="github">
             GitHub
@@ -77,7 +77,7 @@ export function Page() {
       <main>
         <Story />
 
-        <Part className="bg-[#f1f3f6]" title="One lead, every repo it takes" text="Put your repos in a super project, and one lead splits the work between them. Each agent works inside its own repo, by that repo's rules.">
+        <Part className="bg-[#f1f3f6]" title="One lead, every repo it takes" text="Put your repos in a super project, a group you work on together, and one lead splits the work between them. Each agent works inside its own repo, by that repo's rules.">
           <SuperProject />
         </Part>
 
@@ -110,7 +110,7 @@ export function Page() {
                 <Limits
                   plans={[
                     { cli: "claude", name: "Claude", windows: [[42, "13:10"], [31, "29 Dec"], null] },
-                    { cli: "antigravity", name: "agy", windows: [null, [64, "28 Dec"], null] },
+                    { cli: "antigravity", name: "Antigravity", windows: [null, [64, "28 Dec"], null] },
                     { cli: "opencode", name: "OpenCode Go", windows: [[100, "13:40"], [58, "28 Dec"], [38, "10 Jan"]] },
                     { cli: "xai", name: "Grok Build", windows: [null, [22, "29 Dec"], null] },
                   ]}
@@ -165,12 +165,12 @@ export function Page() {
 
         <section id="install" className="bg-foreground text-white [--ring:#fff]">
           <div className={cn(WIDTH, "py-20 sm:py-28")}>
-            <h2 className="text-4xl font-bold tracking-tight sm:text-6xl">Install agent-mesh</h2>
+            <h2 className="text-4xl font-bold tracking-tight sm:text-6xl">Install <span className="whitespace-nowrap">agent-mesh</span></h2>
             <CopyCommand command={INSTALL} className="mt-9 max-w-3xl bg-white/12" />
             <p className="mt-5 max-w-[60ch] text-lg leading-relaxed">
               {NEEDS} Without Go, take a signed build from the <Link href={RELEASES}>latest release</Link>.
             </p>
-            <h3 className="mt-16 border-t border-white/25 pt-10 text-2xl font-bold tracking-tight">Know this first</h3>
+            <h3 id="know-first" className="mt-16 scroll-mt-6 border-t border-white/25 pt-10 text-2xl font-bold tracking-tight">Know this first</h3>
             <ul className="mt-6 grid gap-x-20 gap-y-6 text-lg leading-relaxed text-white/85 lg:grid-cols-2">
               {[PERMISSIONS, COST, RELAY, SYSTEMS].map((t) => (
                 <li key={t}>{t}</li>

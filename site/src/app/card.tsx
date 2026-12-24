@@ -12,7 +12,7 @@ export interface Shown {
 /** One part of the app on its own piece of the window. */
 export function Card({ side, zoom = "lg:[zoom:1.2]", part }: Shown) {
   return (
-    <div className={cn("rounded-[1.75rem]", side ? "bg-app-tint" : "bg-app-bg")}>
+    <div className={cn("rounded-[1.75rem] big:[zoom:1.1]", side ? "bg-app-tint" : "bg-app-bg")}>
       <div className={cn("grid grid-cols-1 p-4 font-app text-app-fg sm:p-6", zoom)}>{part}</div>
     </div>
   )

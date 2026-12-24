@@ -34,6 +34,8 @@ export function countVisits() {
         disable_external_dependency_loading: true,
         advanced_disable_flags: true,
         save_campaign_params: false,
+        // The words searched for, which the SDK reads out of a search engine's referrer.
+        property_denylist: ["ph_keyword"],
         before_send: (event) => event && (bare(event) as typeof event),
       })
       // What is clicked: only what the page names with data-count.

@@ -35,7 +35,7 @@ export const PLAN = [
 /** Every CLI the daemon has an adapter for (daemon/internal/adapter; `cursor` there is Grok Build). */
 export const CLIS: { mark: Vendor; name: string; plan: string }[] = [
   { mark: "claude", name: "Claude Code", plan: "Your Claude plan" },
-  { mark: "other", name: "Codex", plan: "Your ChatGPT plan" },
+  { mark: "codex", name: "Codex", plan: "Your ChatGPT plan" },
   { mark: "antigravity", name: "Antigravity", plan: "Your Google AI plan" },
   { mark: "opencode", name: "OpenCode", plan: "OpenCode Go, or models on your own machine" },
   { mark: "xai", name: "Grok Build", plan: "Your Grok plan" },

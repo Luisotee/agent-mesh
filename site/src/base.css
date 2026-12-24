@@ -1,6 +1,13 @@
 /* shadcn/ui's tokens, as its CLI wrote them. Each page sets its own fonts and colours over them in its style.css. */
 
 @custom-variant dark (&:is(.dark *));
+/* A large screen shows the same page a little larger: at its own size it is mostly flat colour there. */
+@custom-variant big (@media (min-width: 1700px) and (min-height: 900px));
+@media (min-width: 1700px) and (min-height: 900px) {
+  html {
+    font-size: 112.5%;
+  }
+}
 
 @theme inline {
     --font-heading: var(--font-sans);

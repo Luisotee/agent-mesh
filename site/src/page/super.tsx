@@ -19,7 +19,7 @@ function Tile({ icon: Icon, name, className }: { icon: LucideIcon; name: string;
 
 export function SuperProject() {
   return (
-    <div aria-label="The app with a super project of two repos open" role="img" className="overflow-hidden rounded-[1.75rem] bg-app-bg font-app text-app-fg max-[360px]:[zoom:0.82] lg:[zoom:1.05] xl:[zoom:1.2]">
+    <div aria-label="The app with a super project of two repos open" role="img" className="overflow-hidden rounded-[1.75rem] bg-app-bg font-app text-app-fg max-[360px]:[zoom:0.82] lg:[zoom:1.05] xl:[zoom:1.2] big:[zoom:1.3]">
       <div aria-hidden className="grid grid-cols-[88px_minmax(0,1fr)] sm:grid-cols-[92px_280px] md:grid-cols-[92px_270px_minmax(0,1fr)]">
         <div className="grid content-start gap-4 px-1.5 py-4">
           <div className="grid justify-items-center gap-1">
@@ -53,8 +53,8 @@ export function SuperProject() {
           </Tree>
         </div>
 
-        <div className="flex min-w-0 flex-col max-md:hidden">
-          <div className="flex items-center gap-3 border-b border-app-line px-5 py-3">
+        <div className="flex min-w-0 flex-col max-md:col-span-2 max-md:border-t max-md:border-app-line">
+          <div className="flex items-center gap-3 border-b border-app-line px-5 py-3 max-md:hidden">
             <LeadDisc size={38} duo />
             <div className="leading-tight">
               <p className="text-[17px] font-bold">Cancel from the app</p>
@@ -65,13 +65,13 @@ export function SuperProject() {
               </p>
             </div>
           </div>
-          <div className="flex flex-1 flex-col justify-end gap-2 px-5 py-4">
+          <div className="flex flex-1 flex-col justify-end gap-2 px-4 py-4 md:px-5">
             <Mine at="14:04">Let members cancel a booking from the phone app too.</Mine>
             <Said at="14:06" duo>
               <p>courtside-web goes first, because the app needs its new call.</p>
               <p>Each repo has its own agent, and they agree the names between them. Both changes merge together.</p>
             </Said>
-            <div className="mt-2 flex items-center gap-3 rounded-2xl border border-app-line bg-white/4 py-2 pr-2 pl-4">
+            <div className="mt-2 flex items-center gap-3 rounded-2xl max-md:hidden border border-app-line bg-white/4 py-2 pr-2 pl-4">
               <span className="flex-1 text-[14px] text-app-muted">Message the lead</span>
               <span className="grid size-9 place-items-center rounded-[11px] bg-app-soft">
                 <ArrowUp size={17} />
