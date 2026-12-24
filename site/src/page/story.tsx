@@ -203,7 +203,8 @@ function Step({ stage }: { stage: Stage }) {
       ) : (
         <Opening />
       )}
-      <div className="max-w-xl lg:motion-safe:hidden">
+      {/* Where the card is pinned this copy stays for screen readers, which the pinned one is hidden from. */}
+      <div className="max-w-xl lg:motion-safe:sr-only">
         <Card {...stage} />
       </div>
     </section>
