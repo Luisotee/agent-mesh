@@ -27,6 +27,7 @@ mod palette;
 mod pan;
 mod parts;
 mod picker;
+mod place;
 mod projects;
 mod rail;
 mod rewind;
