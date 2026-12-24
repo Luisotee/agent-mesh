@@ -66,6 +66,8 @@ const (
 	// MeshServiceSetRunHeadlineProcedure is the fully-qualified name of the MeshService's
 	// SetRunHeadline RPC.
 	MeshServiceSetRunHeadlineProcedure = "/agentmesh.v1.MeshService/SetRunHeadline"
+	// MeshServiceMarkReadProcedure is the fully-qualified name of the MeshService's MarkRead RPC.
+	MeshServiceMarkReadProcedure = "/agentmesh.v1.MeshService/MarkRead"
 	// MeshServiceRecordDecisionProcedure is the fully-qualified name of the MeshService's
 	// RecordDecision RPC.
 	MeshServiceRecordDecisionProcedure = "/agentmesh.v1.MeshService/RecordDecision"
@@ -632,6 +634,9 @@ type MeshServiceClient interface {
 	NoteWorker(context.Context, *connect.Request[v1.NoteWorkerRequest]) (*connect.Response[v1.NoteWorkerResponse], error)
 	// Write the run's headline: where it is and what comes next, one to three lines for the user who comes back to it.
 	SetRunHeadline(context.Context, *connect.Request[v1.SetRunHeadlineRequest]) (*connect.Response[v1.SetRunHeadlineResponse], error)
+	// Note how far the user has read, for all their devices: a run's news (`run_id`), or the notices of every run. It only
+	// ever moves forward.
+	MarkRead(context.Context, *connect.Request[v1.MarkReadRequest]) (*connect.Response[v1.MarkReadResponse], error)
 	// Record a decision the user may want to revisit (a declined finding, a design pick, a scope cut). `mesh brief` and
 	// the run's overview list them, so they need no entry in the notes.
 	RecordDecision(context.Context, *connect.Request[v1.RecordDecisionRequest]) (*connect.Response[v1.RecordDecisionResponse], error)
@@ -1338,6 +1343,12 @@ func NewMeshServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+MeshServiceSetRunHeadlineProcedure,
 			connect.WithSchema(meshServiceMethods.ByName("SetRunHeadline")),
+			connect.WithClientOptions(opts...),
+		),
+		markRead: connect.NewClient[v1.MarkReadRequest, v1.MarkReadResponse](
+			httpClient,
+			baseURL+MeshServiceMarkReadProcedure,
+			connect.WithSchema(meshServiceMethods.ByName("MarkRead")),
 			connect.WithClientOptions(opts...),
 		),
 		recordDecision: connect.NewClient[v1.RecordDecisionRequest, v1.RecordDecisionResponse](
@@ -2566,6 +2577,7 @@ type meshServiceClient struct {
 	setAgentAbout          *connect.Client[v1.SetAgentAboutRequest, v1.SetAgentAboutResponse]
 	noteWorker             *connect.Client[v1.NoteWorkerRequest, v1.NoteWorkerResponse]
 	setRunHeadline         *connect.Client[v1.SetRunHeadlineRequest, v1.SetRunHeadlineResponse]
+	markRead               *connect.Client[v1.MarkReadRequest, v1.MarkReadResponse]
 	recordDecision         *connect.Client[v1.RecordDecisionRequest, v1.RecordDecisionResponse]
 	getRunOverview         *connect.Client[v1.GetRunOverviewRequest, v1.GetRunOverviewResponse]
 	openView               *connect.Client[v1.OpenViewRequest, v1.OpenViewResponse]
@@ -2842,6 +2854,11 @@ func (c *meshServiceClient) NoteWorker(ctx context.Context, req *connect.Request
 // SetRunHeadline calls agentmesh.v1.MeshService.SetRunHeadline.
 func (c *meshServiceClient) SetRunHeadline(ctx context.Context, req *connect.Request[v1.SetRunHeadlineRequest]) (*connect.Response[v1.SetRunHeadlineResponse], error) {
 	return c.setRunHeadline.CallUnary(ctx, req)
+}
+
+// MarkRead calls agentmesh.v1.MeshService.MarkRead.
+func (c *meshServiceClient) MarkRead(ctx context.Context, req *connect.Request[v1.MarkReadRequest]) (*connect.Response[v1.MarkReadResponse], error) {
+	return c.markRead.CallUnary(ctx, req)
 }
 
 // RecordDecision calls agentmesh.v1.MeshService.RecordDecision.
@@ -3885,6 +3902,9 @@ type MeshServiceHandler interface {
 	NoteWorker(context.Context, *connect.Request[v1.NoteWorkerRequest]) (*connect.Response[v1.NoteWorkerResponse], error)
 	// Write the run's headline: where it is and what comes next, one to three lines for the user who comes back to it.
 	SetRunHeadline(context.Context, *connect.Request[v1.SetRunHeadlineRequest]) (*connect.Response[v1.SetRunHeadlineResponse], error)
+	// Note how far the user has read, for all their devices: a run's news (`run_id`), or the notices of every run. It only
+	// ever moves forward.
+	MarkRead(context.Context, *connect.Request[v1.MarkReadRequest]) (*connect.Response[v1.MarkReadResponse], error)
 	// Record a decision the user may want to revisit (a declined finding, a design pick, a scope cut). `mesh brief` and
 	// the run's overview list them, so they need no entry in the notes.
 	RecordDecision(context.Context, *connect.Request[v1.RecordDecisionRequest]) (*connect.Response[v1.RecordDecisionResponse], error)
@@ -4587,6 +4607,12 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 		MeshServiceSetRunHeadlineProcedure,
 		svc.SetRunHeadline,
 		connect.WithSchema(meshServiceMethods.ByName("SetRunHeadline")),
+		connect.WithHandlerOptions(opts...),
+	)
+	meshServiceMarkReadHandler := connect.NewUnaryHandler(
+		MeshServiceMarkReadProcedure,
+		svc.MarkRead,
+		connect.WithSchema(meshServiceMethods.ByName("MarkRead")),
 		connect.WithHandlerOptions(opts...),
 	)
 	meshServiceRecordDecisionHandler := connect.NewUnaryHandler(
@@ -5827,6 +5853,8 @@ func NewMeshServiceHandler(svc MeshServiceHandler, opts ...connect.HandlerOption
 			meshServiceNoteWorkerHandler.ServeHTTP(w, r)
 		case MeshServiceSetRunHeadlineProcedure:
 			meshServiceSetRunHeadlineHandler.ServeHTTP(w, r)
+		case MeshServiceMarkReadProcedure:
+			meshServiceMarkReadHandler.ServeHTTP(w, r)
 		case MeshServiceRecordDecisionProcedure:
 			meshServiceRecordDecisionHandler.ServeHTTP(w, r)
 		case MeshServiceGetRunOverviewProcedure:
@@ -6296,6 +6324,10 @@ func (UnimplementedMeshServiceHandler) NoteWorker(context.Context, *connect.Requ
 
 func (UnimplementedMeshServiceHandler) SetRunHeadline(context.Context, *connect.Request[v1.SetRunHeadlineRequest]) (*connect.Response[v1.SetRunHeadlineResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.SetRunHeadline is not implemented"))
+}
+
+func (UnimplementedMeshServiceHandler) MarkRead(context.Context, *connect.Request[v1.MarkReadRequest]) (*connect.Response[v1.MarkReadResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("agentmesh.v1.MeshService.MarkRead is not implemented"))
 }
 
 func (UnimplementedMeshServiceHandler) RecordDecision(context.Context, *connect.Request[v1.RecordDecisionRequest]) (*connect.Response[v1.RecordDecisionResponse], error) {

@@ -2,7 +2,7 @@
 //! the icon and colour each thing keeps, and what an agent's state shows as.
 
 use agent_mesh_client::HostState;
-use agent_mesh_client::lists::{AgentView, Bucket, Group, Lead, Lists, Project, Stage};
+use agent_mesh_client::lists::{AgentView, Ask, Bucket, Group, Lead, Lists, Project, Stage};
 use agent_mesh_client::models::{choice_label, cli_name};
 use agent_mesh_client::proto::{Agent, AgentRole, AgentState};
 use agent_mesh_client::words::repo_name;
@@ -86,6 +86,12 @@ fn dialogs<'a>(lists: &Lists, leads: impl Iterator<Item = &'a Lead>) -> usize {
     let waiting = lists.waiting_agents();
     let at_dialog = |a: &&std::sync::Arc<Agent>| !waiting.contains(a.id.as_str()) && lists.agents.get(&a.id).is_some_and(|v| v.stage == Some(Stage::NeedsYou));
     leads.map(|l| l.agents().filter(at_dialog).count()).sum()
+}
+
+/// How many questions of a lead and its agents wait for the user: plans, permissions and prompts too.
+pub fn questions_of(lists: &Lists, lead: &Lead) -> usize {
+    let asked = lists.waiting.iter().filter(|w| !matches!(w.what, Ask::PullRequest { .. } | Ask::HandOver) && lead.agents().any(|a| a.id == w.agent.id));
+    asked.count() + dialogs(lists, std::iter::once(lead))
 }
 
 /// How many of a host's agents wait for the user, at a dialog too.

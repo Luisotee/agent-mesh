@@ -136,6 +136,8 @@ pub struct Shell {
     pub(crate) side: Option<Side>,
     /// Those closed, with what they last read.
     pub(crate) sides: HashMap<crate::right::Of, crate::right::Side>,
+    /// The window is the one in front.
+    front: bool,
     pub(crate) side_terminal: Option<Entity<TerminalPane>>,
     /// The card behind the sidebar's sliders button, while it shows.
     pub(crate) defaults: Option<Entity<defaults::Card>>,
@@ -223,6 +225,7 @@ impl Shell {
             panel: client.store().get::<Option<String>>(Panel::KEPT).flatten().and_then(|p| Panel::of(&p)),
             side: None,
             sides: HashMap::new(),
+            front: window.is_window_active(),
             side_terminal: None,
             defaults: None,
             operator_starting: false,
@@ -250,7 +253,7 @@ impl Shell {
             stilling: None,
             toasts: cx.new(|cx| Toasts::new(window, cx)),
             pan: cx.new(|_| crate::pan::Pan::default()),
-            bell: BellState::new(client.store(), cx.focus_handle()),
+            bell: BellState::new(cx.focus_handle()),
             held_lists: Arc::default(),
             limits_open: false,
             hidden: client.store().get(projects::HIDDEN).unwrap_or_default(),
@@ -269,7 +272,9 @@ impl Shell {
         };
         cx.observe_window_bounds(window, |this, window, _| this.bounds = Some(window.window_bounds())).detach();
         cx.observe_window_activation(window, |this, window, cx| {
-            if window.is_window_active() {
+            this.front = window.is_window_active();
+            if this.front {
+                this.sync_read(window);
                 // Windows says nothing when its "Animation effects" switch moves: it is read again here.
                 gpui_kit::base::apply_system_reduce_motion(cx);
                 this.stilling = None;
@@ -313,9 +318,41 @@ impl Shell {
             this.sync_side(cx);
             this.sync_side_terminal(window, cx);
             this.sync_suggestion(window, cx);
+            this.sync_read(window);
         })
         .detach();
         shell
+    }
+
+    /// The lead has news the user has not read. Its chat open in the window in front is being read.
+    pub(crate) fn unread(&self, lead: &Lead) -> bool {
+        lead.unread && !(self.front && self.chat_of_lead() == Some(&lead.run.id))
+    }
+
+    /// The run whose lead's chat shows in the window.
+    pub(crate) fn chat_of_lead(&self) -> Option<&str> {
+        match self.nav.page {
+            Page::Chat if self.nav.agent.is_none() => self.nav.run.as_deref(),
+            Page::Operator => self.state().lists.setup.as_ref().map(|l| l.run.id.as_str()),
+            _ => None,
+        }
+    }
+
+    /// The lead's chat in the window in front is read, for all the user's devices: its news and its notices.
+    fn sync_read(&mut self, window: &mut Window) {
+        if !window.is_window_active() {
+            return;
+        }
+        let Some((slot, run)) = self.slot().zip(self.chat_of_lead()) else { return };
+        let state = &slot.state;
+        let Some(had) = state.runs.get(run) else { return };
+        let of_run = |agent: &str| state.agents.get(agent).is_some_and(|a| a.run_id == run);
+        let told = state.activity.iter().rev().find(|a| of_run(&a.notice.agent_id)).map_or(0, |a| a.seq);
+        let newest = had.news_seq.max(told);
+        // A host that keeps no marks has no news to move them by.
+        if state.activity_read.is_some() && newest > had.read_seq {
+            slot.host.mark_read(run, newest);
+        }
     }
 
     /// The unsent text of each box, by its key.
@@ -355,7 +392,6 @@ impl Shell {
             });
             self.hosts.push(HostSlot { host: host.clone(), state: host.state(), _watch: watch });
         }
-        self.mark_new_hosts();
         cx.notify();
     }
 

@@ -85,7 +85,8 @@ impl Shell {
         }
         .badge(if operator && status.badge != Badge::Need { Badge::None } else { status.badge })
         .says(status.words)
-        .working(status.working);
+        .working(status.working)
+        .questions(lead.filter(|_| is_lead).map_or(0, |l| look::questions_of(&self.state().lists, l)));
 
         h_flex()
             .flex_none()

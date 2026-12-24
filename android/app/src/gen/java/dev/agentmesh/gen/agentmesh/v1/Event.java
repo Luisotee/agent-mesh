@@ -77,6 +77,8 @@ public  final class Event extends
     AGENT_ATIS_CHANGED(54),
     WORKER_NOTED(55),
     RUN_LEAD_CHANGED(56),
+    RUN_NEWS(57),
+    READ_MARKED(58),
     PAYLOAD_NOT_SET(0);
     private final int value;
     private PayloadCase(int value) {
@@ -139,6 +141,8 @@ public  final class Event extends
         case 54: return AGENT_ATIS_CHANGED;
         case 55: return WORKER_NOTED;
         case 56: return RUN_LEAD_CHANGED;
+        case 57: return RUN_NEWS;
+        case 58: return READ_MARKED;
         case 0: return PAYLOAD_NOT_SET;
         default: return null;
       }
@@ -2853,6 +2857,106 @@ public  final class Event extends
    */
   private void clearRunLeadChanged() {
     if (payloadCase_ == 56) {
+      payloadCase_ = 0;
+      payload_ = null;
+    }
+  }
+
+  public static final int RUN_NEWS_FIELD_NUMBER = 57;
+  /**
+   * <code>.agentmesh.v1.RunNews run_news = 57 [json_name = "runNews"];</code>
+   */
+  @java.lang.Override
+  public boolean hasRunNews() {
+    return payloadCase_ == 57;
+  }
+  /**
+   * <code>.agentmesh.v1.RunNews run_news = 57 [json_name = "runNews"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.RunNews getRunNews() {
+    if (payloadCase_ == 57) {
+       return (dev.agentmesh.gen.agentmesh.v1.RunNews) payload_;
+    }
+    return dev.agentmesh.gen.agentmesh.v1.RunNews.getDefaultInstance();
+  }
+  /**
+   * <code>.agentmesh.v1.RunNews run_news = 57 [json_name = "runNews"];</code>
+   */
+  private void setRunNews(dev.agentmesh.gen.agentmesh.v1.RunNews value) {
+    java.util.Objects.requireNonNull(value);
+    payload_ = value;
+    payloadCase_ = 57;
+  }
+  /**
+   * <code>.agentmesh.v1.RunNews run_news = 57 [json_name = "runNews"];</code>
+   */
+  private void mergeRunNews(dev.agentmesh.gen.agentmesh.v1.RunNews value) {
+    java.util.Objects.requireNonNull(value);
+    if (payloadCase_ == 57 &&
+        payload_ != dev.agentmesh.gen.agentmesh.v1.RunNews.getDefaultInstance()) {
+      payload_ = dev.agentmesh.gen.agentmesh.v1.RunNews.newBuilder((dev.agentmesh.gen.agentmesh.v1.RunNews) payload_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      payload_ = value;
+    }
+    payloadCase_ = 57;
+  }
+  /**
+   * <code>.agentmesh.v1.RunNews run_news = 57 [json_name = "runNews"];</code>
+   */
+  private void clearRunNews() {
+    if (payloadCase_ == 57) {
+      payloadCase_ = 0;
+      payload_ = null;
+    }
+  }
+
+  public static final int READ_MARKED_FIELD_NUMBER = 58;
+  /**
+   * <code>.agentmesh.v1.ReadMarked read_marked = 58 [json_name = "readMarked"];</code>
+   */
+  @java.lang.Override
+  public boolean hasReadMarked() {
+    return payloadCase_ == 58;
+  }
+  /**
+   * <code>.agentmesh.v1.ReadMarked read_marked = 58 [json_name = "readMarked"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.ReadMarked getReadMarked() {
+    if (payloadCase_ == 58) {
+       return (dev.agentmesh.gen.agentmesh.v1.ReadMarked) payload_;
+    }
+    return dev.agentmesh.gen.agentmesh.v1.ReadMarked.getDefaultInstance();
+  }
+  /**
+   * <code>.agentmesh.v1.ReadMarked read_marked = 58 [json_name = "readMarked"];</code>
+   */
+  private void setReadMarked(dev.agentmesh.gen.agentmesh.v1.ReadMarked value) {
+    java.util.Objects.requireNonNull(value);
+    payload_ = value;
+    payloadCase_ = 58;
+  }
+  /**
+   * <code>.agentmesh.v1.ReadMarked read_marked = 58 [json_name = "readMarked"];</code>
+   */
+  private void mergeReadMarked(dev.agentmesh.gen.agentmesh.v1.ReadMarked value) {
+    java.util.Objects.requireNonNull(value);
+    if (payloadCase_ == 58 &&
+        payload_ != dev.agentmesh.gen.agentmesh.v1.ReadMarked.getDefaultInstance()) {
+      payload_ = dev.agentmesh.gen.agentmesh.v1.ReadMarked.newBuilder((dev.agentmesh.gen.agentmesh.v1.ReadMarked) payload_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      payload_ = value;
+    }
+    payloadCase_ = 58;
+  }
+  /**
+   * <code>.agentmesh.v1.ReadMarked read_marked = 58 [json_name = "readMarked"];</code>
+   */
+  private void clearReadMarked() {
+    if (payloadCase_ == 58) {
       payloadCase_ = 0;
       payload_ = null;
     }
@@ -5590,6 +5694,102 @@ public  final class Event extends
       return this;
     }
 
+    /**
+     * <code>.agentmesh.v1.RunNews run_news = 57 [json_name = "runNews"];</code>
+     */
+    @java.lang.Override
+    public boolean hasRunNews() {
+      return instance.hasRunNews();
+    }
+    /**
+     * <code>.agentmesh.v1.RunNews run_news = 57 [json_name = "runNews"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.RunNews getRunNews() {
+      return instance.getRunNews();
+    }
+    /**
+     * <code>.agentmesh.v1.RunNews run_news = 57 [json_name = "runNews"];</code>
+     */
+    public Builder setRunNews(dev.agentmesh.gen.agentmesh.v1.RunNews value) {
+      copyOnWrite();
+      instance.setRunNews(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.RunNews run_news = 57 [json_name = "runNews"];</code>
+     */
+    public Builder setRunNews(
+        dev.agentmesh.gen.agentmesh.v1.RunNews.Builder builderForValue) {
+      copyOnWrite();
+      instance.setRunNews(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.RunNews run_news = 57 [json_name = "runNews"];</code>
+     */
+    public Builder mergeRunNews(dev.agentmesh.gen.agentmesh.v1.RunNews value) {
+      copyOnWrite();
+      instance.mergeRunNews(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.RunNews run_news = 57 [json_name = "runNews"];</code>
+     */
+    public Builder clearRunNews() {
+      copyOnWrite();
+      instance.clearRunNews();
+      return this;
+    }
+
+    /**
+     * <code>.agentmesh.v1.ReadMarked read_marked = 58 [json_name = "readMarked"];</code>
+     */
+    @java.lang.Override
+    public boolean hasReadMarked() {
+      return instance.hasReadMarked();
+    }
+    /**
+     * <code>.agentmesh.v1.ReadMarked read_marked = 58 [json_name = "readMarked"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.ReadMarked getReadMarked() {
+      return instance.getReadMarked();
+    }
+    /**
+     * <code>.agentmesh.v1.ReadMarked read_marked = 58 [json_name = "readMarked"];</code>
+     */
+    public Builder setReadMarked(dev.agentmesh.gen.agentmesh.v1.ReadMarked value) {
+      copyOnWrite();
+      instance.setReadMarked(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.ReadMarked read_marked = 58 [json_name = "readMarked"];</code>
+     */
+    public Builder setReadMarked(
+        dev.agentmesh.gen.agentmesh.v1.ReadMarked.Builder builderForValue) {
+      copyOnWrite();
+      instance.setReadMarked(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.ReadMarked read_marked = 58 [json_name = "readMarked"];</code>
+     */
+    public Builder mergeReadMarked(dev.agentmesh.gen.agentmesh.v1.ReadMarked value) {
+      copyOnWrite();
+      instance.mergeReadMarked(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.ReadMarked read_marked = 58 [json_name = "readMarked"];</code>
+     */
+    public Builder clearReadMarked() {
+      copyOnWrite();
+      instance.clearReadMarked();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Event)
   }
   @java.lang.Override
@@ -5663,16 +5863,18 @@ public  final class Event extends
             dev.agentmesh.gen.agentmesh.v1.AgentAtisChanged.class,
             dev.agentmesh.gen.agentmesh.v1.WorkerNoted.class,
             dev.agentmesh.gen.agentmesh.v1.RunLeadChanged.class,
+            dev.agentmesh.gen.agentmesh.v1.RunNews.class,
+            dev.agentmesh.gen.agentmesh.v1.ReadMarked.class,
           };
           java.lang.String info =
-              "\u00006\u0001\u0001\u000186\u0000\u0000\u0000\u0001\u0002\u0002\u0208\u0003\u1009" +
+              "\u00008\u0001\u0001\u0001:8\u0000\u0000\u0000\u0001\u0002\u0002\u0208\u0003\u1009" +
               "\u0000\u0004\u0208\u0005\u0208\u0006\u1009\u0001\u0007\u0208\n<\u0000\u000b<\u0000" +
               "\f<\u0000\r<\u0000\u000e<\u0000\u000f<\u0000\u0010<\u0000\u0011<\u0000\u0012<\u0000" +
               "\u0013<\u0000\u0014<\u0000\u0015<\u0000\u0016<\u0000\u0017<\u0000\u0018<\u0000\u0019" +
               "<\u0000\u001a<\u0000\u001b<\u0000\u001c<\u0000\u001d<\u0000\u001e<\u0000\u001f<\u0000" +
               " <\u0000!<\u0000\"<\u0000#<\u0000$<\u0000%<\u0000&<\u0000\'<\u0000(<\u0000)<\u0000" +
               "*<\u0000+<\u0000,<\u0000-<\u0000.<\u0000/<\u00000<\u00001<\u00002<\u00003<\u0000" +
-              "4<\u00005<\u00006<\u00007<\u00008<\u0000";
+              "4<\u00005<\u00006<\u00007<\u00008<\u00009<\u0000:<\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
