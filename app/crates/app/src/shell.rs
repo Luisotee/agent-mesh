@@ -514,11 +514,24 @@ impl Shell {
     }
 
     pub(crate) fn open_agent(&mut self, run: &str, agent: Option<&str>, cx: &mut Context<Self>) {
-        self.nav.page = Page::Chat;
+        let setup = self.state().lists.setup.as_ref().is_some_and(|l| l.run.id == run);
+        self.nav.page = if setup { Page::Operator } else { Page::Chat };
         self.nav.run = Some(run.to_owned());
         self.nav.agent = agent.map(str::to_owned);
         self.nav.all_projects = false;
+        self.follow_run();
         cx.notify();
+    }
+
+    /// A chat is shown under its own project, whoever set the run: the rail, sidebar, title and colour are never another
+    /// project's, and are nobody's while the host's picture lacks the run.
+    pub(crate) fn follow_run(&mut self) {
+        if !matches!(self.nav.page, Page::Chat | Page::AddAgent) {
+            return;
+        }
+        let (Some(run), Some(host)) = (self.nav.run.as_deref(), self.slot().map(|s| s.host.id())) else { return };
+        let project = self.entries().into_iter().find(|e| e.host == host && e.holds(run)).map(|e| e.key);
+        self.nav.project = project;
     }
 
     /// The leads in the design's order: what needs the user, what is idle, then the rest.
@@ -535,6 +548,8 @@ impl Shell {
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let rail = Rail::of(cx);
+        // The sidebar's New lead and the chips change the project alone, and some paths come back to the chat.
+        self.follow_run();
         let tone = self.tone();
         let banner = self.render_unreachable(cx);
         // The box drawn below says where a drop goes.
