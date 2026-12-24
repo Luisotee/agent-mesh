@@ -2,11 +2,12 @@
 
 use crate::parts::Tip as _;
 use crate::toast::Toast;
+use crate::toast::Toasting as _;
 use agent_mesh_client::launch::{NewAgent, NewRole};
 use agent_mesh_client::proto::SetModeRequest;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::TextareaState;
-use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 
 use crate::composer::{frame, new_lead_key};
@@ -103,7 +104,7 @@ impl Shell {
                 Ok(started) => {
                     if let Some(unsent) = started.unsent {
                         input.update(cx, |input, cx| input.set_value(unsent, window, cx));
-                        window.push_notification(Toast::said("It started, but refused its first message"), cx);
+                        window.toast(Toast::said("It started, but refused its first message"), cx);
                     }
                     if let Some(args) = &remember {
                         this.remember_args(&host, &repo, &started.agent.kind, args, window, cx);
@@ -148,6 +149,8 @@ impl Shell {
         let repos: Vec<(String, String)> = current
             .filter(|_| worker.is_some() && key.contains(":group:"))
             .map_or_else(Vec::new, |e| e.lists.groups.iter().filter(|g| g.name == e.name).flat_map(|g| &g.projects).map(|p| (p.name.clone(), p.repo.clone())).collect());
+        // Where a new lead would work, for its mode and pace: a super project's works in its scratch folder, once it has one.
+        let runs_in = folder(&key).map(str::to_owned).or_else(|| current.and_then(|e| e.lists.groups.iter().find(|g| g.name == e.name)?.own.as_ref()).map(|p| p.repo.clone())).unwrap_or_default();
         // The project shown is the one a start goes to.
         self.nav.host = Some(host);
         self.nav.project = Some(key.clone());
@@ -181,7 +184,7 @@ impl Shell {
         let target_of = target.clone();
         let model = self.render_model_chip(&target, window, cx);
         let effort = self.render_effort_chip(&target, cx);
-        let run = if worker.is_some() { Vec::new() } else { self.render_run_chips(None, cx) };
+        let run = if worker.is_some() { Vec::new() } else { self.render_run_chips(None, &runs_in, cx) };
         let more = self.render_more_button(target, repo, cx);
         let tone = self.tone();
         let start = input.clone();

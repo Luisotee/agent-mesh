@@ -4,9 +4,10 @@ package daemon
 // collects it and settleLimitedMember has nothing to mark: its asker would wait for a `done` that a limit keeps for
 // hours (the incident of 2026-12-20: three agy passes retired at their limit, each started by hand again on another
 // CLI). replaceLimitedReviewers is the pass beside replaceStuckReviewers: a pending reviewer asked alone (security or not) whose limit
-// outlasts `ask.timeout` is replaced by the next usable entry of `review.security.chain` (the pick sees the hold the
+// outlasts limitWait is replaced by the next usable entry of `review.security.chain` (the pick sees the hold the
 // limit left), in the same ask, and its asker is told. An ask has at most stuckReplacements replacements; with none
-// usable the member is settled as limited and the PR's line says the security review was not run.
+// usable the member is settled as limited and the PR's line says the security review was not run; one whose limit ends
+// within `ask.timeout` of the ask waits for it instead.
 
 import (
 	"context"
@@ -23,29 +24,11 @@ import (
 // securityReplaceWindow is how far back the pass looks for a security ask whose reviewer was limited.
 const securityReplaceWindow = 6 * time.Hour
 
-// securityLimitEnd is when the usage limit of a security reviewer ends, and whether it is stopped at one: limited with
-// no move pending (settleLimit found no other model for it), or retired at the limit to be resumed when it is over.
-func (d *Daemon) securityLimitEnd(r store.Reader, a *v1.Agent, now time.Time) (time.Time, bool) {
-	if until, ok := limitRetiredUntil(a); ok {
-		return until, true
-	}
-	if a.State != v1.AgentState_AGENT_STATE_LIMITED || a.PendingReopen != nil {
-		return time.Time{}, false
-	}
-	until, err := d.limitEnd(r, a, now)
-	return until, err == nil && !until.IsZero()
-}
-
 // replaceLimitedReviewers is the pass for a reviewer asked alone (a security review, or any single review of a PR that no
 // round collects): one at its usage limit is replaced in its ask (replaceSingleReviewer). A round's members are
 // replaceStuckReviewers'; a relay step has its own path.
 func (d *Daemon) replaceLimitedReviewers(ctx context.Context) {
 	r := d.store.Read(ctx)
-	wait, err := d.Setting(r, "ask.timeout")
-	if err != nil {
-		return
-	}
-	timeout := time.Duration(wait.(float64) * float64(time.Second))
 	now := d.now()
 	asks, err := r.AsksSince(now.Add(-securityReplaceWindow))
 	if err != nil {
@@ -64,8 +47,11 @@ func (d *Daemon) replaceLimitedReviewers(ctx context.Context) {
 		if err != nil {
 			continue
 		}
-		// A limit that ends within the wait is the agent's own: settleLimit wakes it.
-		if until, limited := d.securityLimitEnd(r, ag, now); limited && until.Sub(now) >= timeout {
+		// One that ends in a moment, or with another model of its chain free, is the agent's own: settleLimit moves it.
+		if !courierAtLimit(ag) || ag.PendingReopen != nil || !d.limitOutlasts(r, ag) || d.movesInPlace(r, ag) {
+			continue
+		}
+		if until, ok := d.stoppedLimitEnd(r, ag); ok && d.limitRetryDue(ag.Id) {
 			d.replaceSingleReviewer(ctx, a.Id, ag, until)
 		}
 	}
@@ -86,6 +72,11 @@ func (d *Daemon) replaceSingleReviewer(ctx context.Context, askID string, old *v
 		what = "security review"
 	}
 	giveUp := func(why string) {
+		if until.Before(a.CreatedAt.AsTime().Add(d.askTimeoutOf(r))) {
+			// Its reviewer answers within the wait: nothing is settled, and a later pass looks again.
+			d.tellBlocked(ctx, r, old, why)
+			return
+		}
 		var ring *v1.Message
 		err := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
 			cur, err := tx.GetAsk(askID)
@@ -115,7 +106,7 @@ func (d *Daemon) replaceSingleReviewer(ctx context.Context, askID string, old *v
 		giveUp("the ask's replacements are used up")
 		return
 	}
-	if old.Pinned {
+	if namedByCaller(old) {
 		giveUp("its model was named by the user, so it is not moved to another one")
 		return
 	}
@@ -148,11 +139,11 @@ func (d *Daemon) replaceSingleReviewer(ctx context.Context, askID string, old *v
 	}
 	if !ok || d.peakOf(r, pick.Kind, pick.Model).ok() || sameModel(old.Model, pick.Model) || sameModel(old.ObservedModel, pick.Model) {
 		giveUp("no other reviewer can take it now")
-		d.log.Info("no replacement for a limited reviewer", "ask", askID, "notes", notes)
+		d.log.Debug("no replacement for a limited reviewer", "ask", askID, "notes", notes)
 		return
 	}
 	tier := orDefault(pick.Tier, a.Tier)
-	member, agent, _ := d.startReviewer(auth.WithActor(ctx, actor), actor, reviewJob{kind: pick.Kind, model: pick.Model, family: pick.Family,
+	member, agent, _ := d.startReviewer(withDaemonPick(auth.WithActor(ctx, actor)), actor, reviewJob{kind: pick.Kind, model: pick.Model, family: pick.Family,
 		pin: pick.pinned, fromChain: pick.fromChain, tag: tag, pr: pr, top: a.Repo, tier: tier, fallback: pick.Effort,
 		job: reviewJobOf(a.Size, tier, false, a.Security), profile: pick.Profile, body: a.Body, class: d.classifyPR(ctx, r, a.Repo, pr),
 		security: a.Security, meta: &v1.RequestMeta{MutationId: "single-limited:" + a.Id + ":" + old.Id}})

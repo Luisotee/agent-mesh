@@ -221,6 +221,7 @@ type runtime struct {
 	boxless       map[string]boxlessScreen         // terminal id → what its input box read last, for the dialog wait (dialog.go)
 	deliverQueued map[string]bool                  // agent id → a delivery is queued for it (deliverSoon)
 	stuckNoticed  map[string]time.Time             // agent id → the progress time its loop notice was sent for (stuckPass)
+	toldQuiet     map[string]bool                  // agent id → the clients were told its turn is quiet (quietPass)
 	promptHeld    map[string]string                // agent id → why its next queued prompt wasn't typed at the last try (prompts.go)
 	promptTyped   map[string]time.Time             // agent id → when a queued prompt was typed and no activity has followed yet (prompts.go)
 	lastEsc       map[string]time.Time             // agent id → when InterruptAgent last sent it Esc (prompts.go)
@@ -289,6 +290,47 @@ func (d *Daemon) view(a *v1.Agent) *v1.Agent {
 		a.Branch = moved // the branch it is on now, not the one it was spawned on (branch.go)
 	}
 	return a
+}
+
+// tellQuiet tells the clients when a turn goes quiet, and when it is heard again: `view` derives unknown from the time,
+// which no event marks, so a list would keep the last word it was told. Nothing is stored, and only a turn is told of: a
+// prompt that waits stays one. It reads nothing of its own, and does nothing while no agent works; only the accountability
+// pass calls it.
+func (d *Daemon) tellQuiet(ctx context.Context, agents []*v1.Agent) {
+	// What the clients were told before a restart is gone: the first pass tells every working agent as it is.
+	first := d.rt.toldQuiet == nil
+	if first {
+		d.rt.toldQuiet = map[string]bool{}
+	}
+	for _, a := range agents {
+		if a.State != v1.AgentState_AGENT_STATE_WORKING || a.RemoteId != "" {
+			delete(d.rt.toldQuiet, a.Id) // its own change was told
+			continue
+		}
+		quiet := d.view(a).State == v1.AgentState_AGENT_STATE_UNKNOWN
+		if !first && quiet == d.rt.toldQuiet[a.Id] {
+			continue
+		}
+		if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+			// Read again under the writer: a turn that ended meanwhile has told it, and must not be told over.
+			cur, err := tx.GetAgent(a.Id)
+			if err != nil || cur.State != v1.AgentState_AGENT_STATE_WORKING {
+				return err
+			}
+			shown := d.view(cur)
+			from := cur.State
+			if shown.State == cur.State {
+				from = v1.AgentState_AGENT_STATE_UNKNOWN
+			}
+			_, err = tx.AppendEvent(&v1.Event{RunId: cur.RunId, AgentId: cur.Id, Payload: &v1.Event_AgentStateChanged{
+				AgentStateChanged: &v1.AgentStateChanged{From: from, To: shown.State, Detail: shown.StateDetail, NeedsInput: cur.NeedsInput}}})
+			return err
+		}); err != nil {
+			d.log.Debug("quiet state event", "agent", a.Name, "err", err)
+			continue
+		}
+		d.rt.toldQuiet[a.Id] = quiet
+	}
 }
 
 // ── terminal host ──
@@ -582,6 +624,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 	d.goBG(func() { d.resumeAfterRestart(ctx) })  // the agents a machine restart lost (restart.go)
 	d.goBG(func() { d.restartAliveLoop(ctx) })    // the last-alive stamp those resumes are measured from (restart.go)
 	d.goBG(func() { d.reviewQueueLoop(ctx) })     // review rounds that wait for room (review_queue.go)
+	d.goBG(func() { d.settleStarts(ctx) })        // project starts the last daemon died in (project_start.go)
 	d.goBG(func() { d.scheduleLoop(ctx) })        // schedules: due cron slots and the host's events (schedules.go)
 	d.goBG(func() { d.sizeLoop(ctx) })            // each pool's tokens per percent, from the readings kept (usage_pace.go)
 	d.goBG(func() { d.sweepHeld(ctx) })           // tasks held for a done that came while the daemon was down, and the ones a busy host left

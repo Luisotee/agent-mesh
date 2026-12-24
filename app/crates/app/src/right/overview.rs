@@ -127,7 +127,7 @@ impl Shell {
 
     fn render_tasks(&self, o: &RunOverview, cx: &mut Context<Self>) -> AnyElement {
         let repo = self.open_lead().and_then(|l| l.agent.as_ref()).map(|a| a.repo.clone()).unwrap_or_default();
-        let (over, open): (Vec<Job>, Vec<Job>) = pipeline::tasks(o, self.slot().map(|s| s.state.permissions.clone()).unwrap_or_default().as_slice(), &repo).into_iter().partition(|t| t.over);
+        let (over, open): (Vec<Job>, Vec<Job>) = pipeline::tasks(o, self.state(), &repo).into_iter().partition(|t| t.over);
         let note = match (open.len(), over.len()) {
             (0, 0) => String::new(),
             (open, over) => format!("{open} of {} open", open + over),
@@ -135,7 +135,17 @@ impl Shell {
         let done = (!over.is_empty()).then(|| {
             let words = format!("{} done", over.len());
             let fold = self.fold("tasks-done", words, cx);
-            let rows = self.folded("tasks-done", &over, |t, cx| old_row(format!("task-{}", t.agent_id), &t.title, if t.pr > 0 { format!("#{}", t.pr) } else { String::new() }, cx), cx);
+            let rows = self.folded(
+                "tasks-done",
+                &over,
+                |t, cx| {
+                    let pr = if t.pr > 0 { format!("#{}", t.pr) } else { String::new() };
+                    // One that did not end well says so.
+                    let at = if matches!(t.word.as_str(), "Failed" | "Stopped" | "At a limit") { [pr, t.word.clone()].join(" ").trim_start().to_owned() } else { pr };
+                    old_row(format!("task-{}", t.agent_id), &t.title, at, cx)
+                },
+                cx,
+            );
             v_flex().gap(px(2.)).child(fold).children(rows)
         });
         v_flex()
@@ -276,8 +286,9 @@ impl Shell {
                 let tip = if p.percent == "n/a" { p.percent_note.clone() } else { format!("{} of its week. {}", p.percent, p.percent_note) };
                 v_flex()
                     .flex_none()
-                    .child(row.tip(tip))
-                    .when(open, |el| el.child(v_flex().pl(px(25.)).pb(px(6.)).text_size(px(13.)).text_color(rail.muted).child(kinds.join(", ")).children(note.map(|n| div().child(n)))))
+                    // Open, the row says under itself what the tooltip would, which lay over it.
+                    .child(if open { row } else { row.tip(tip.clone()) })
+                    .when(open, |el| el.child(v_flex().pl(px(25.)).pb(px(6.)).text_size(px(13.)).text_color(rail.muted).child(kinds.join(", ")).child(tip).children(note.map(|n| div().child(n)))))
                     .into_any_element()
             })
             .collect();

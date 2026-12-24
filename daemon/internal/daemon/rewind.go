@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
@@ -288,16 +289,34 @@ var attachmentExt = regexp.MustCompile(`^\.[A-Za-z0-9]{1,10}$`)
 // attachmentLines are the lines of a prompt that name its files, as the apps write them.
 var attachmentLines = regexp.MustCompile(`(?m)^\[(image|file): [^\n]*\]$`)
 
-// attachmentOdd is what a stored name leaves out of the client's: the path is typed into terminals as it is.
-var attachmentOdd = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
+// attachmentOdd is what a stored name leaves out of the client's: the path is typed into terminals as it is, so no control
+// character and nothing that quotes, expands or separates there. Letters with their accents and digits stay, spaces and
+// parentheses as their stand-ins: the name is shown as the user had it.
+var attachmentOdd = regexp.MustCompile(`[^\p{L}\p{M}\p{N}\p{Zs}._()-]+`)
+
+// attachmentStandIn keeps the stored path one word for a shell: a space (of any width) is stored as `+` and parentheses as
+// `=` and `,`, none of which a name keeps otherwise, and the apps turn them back.
+func attachmentStandIn(r rune) rune {
+	switch {
+	case unicode.Is(unicode.Zs, r):
+		return '+'
+	case r == '(':
+		return '='
+	case r == ')':
+		return ','
+	}
+	return r
+}
 
 // attachmentName is `<id>[-<the file's own name>]<ext>`: the id keeps two files apart, the name is what the chat shows.
 func attachmentName(name, ext string) string {
-	stem := strings.Trim(attachmentOdd.ReplaceAllString(strings.TrimSuffix(filepath.Base(name), filepath.Ext(name)), "_"), "._")
+	stem := strings.Trim(attachmentOdd.ReplaceAllString(strings.TrimSuffix(filepath.Base(name), filepath.Ext(name)), "_"), "._ ")
 	if stem == "" {
 		return ids.New("i", 10) + ext
 	}
-	return ids.New("i", 10) + "-" + stem[:min(len(stem), 40)] + ext
+	stem = strings.Map(attachmentStandIn, stem)
+	stem = strings.ToValidUTF8(stem[:min(len(stem), 120)], "") // a letter cut in half goes whole
+	return ids.New("i", 10) + "-" + stem + ext
 }
 
 // attachmentsOf is the run and the folder name of `who`'s attachments: an agent's, or for a run's id (the files of a
@@ -340,8 +359,8 @@ func (d *Daemon) AddAttachment(ctx context.Context, req *connect.Request[v1.AddA
 	case isImage && http.DetectContentType(req.Msg.Data) != want:
 		return nil, invalid("the file is not the " + strings.TrimPrefix(want, "image/") + " image its name says")
 	}
-	if ext == ".jpeg" {
-		ext = ".jpg"
+	if ext != "" {
+		ext = filepath.Ext(req.Msg.Name) // stored as written, `.JPG` included
 	}
 	out := &v1.AddAttachmentResponse{}
 	if _, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceAddAttachmentProcedure, out, func(tx *store.Tx) error {

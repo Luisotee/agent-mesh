@@ -142,12 +142,11 @@ type Daemon struct {
 	agentmeshv1connect.UnimplementedPairingServiceHandler
 
 	// rerunMu guards rerunTried: the couriers whose question the periodic pass already re-ran (webapp_rerun.go).
-	rerunMu     sync.Mutex
-	followupMu  sync.Mutex // one courier follow-up (check to store) at a time, so two asks cannot both pass (webapp_followup.go)
-	rerunTried  map[string]bool
-	routedCours map[string]bool   // couriers this daemon started for a routed research ask (this life only)
-	heldAgedMu  sync.Mutex        // guards heldAged
-	heldAged    map[string]string // held group -> the oldest row it was hinted about by the age pass (backlog.go; this life only)
+	rerunMu    sync.Mutex
+	followupMu sync.Mutex // one courier follow-up (check to store) at a time, so two asks cannot both pass (webapp_followup.go)
+	rerunTried map[string]bool
+	heldAgedMu sync.Mutex        // guards heldAged
+	heldAged   map[string]string // held group -> the oldest row it was hinted about by the age pass (backlog.go; this life only)
 
 	crossRun        rateLimiter // an agent's messages to other runs, counted (crossrun.go)
 	webappWhysMu    sync.Mutex  // serialises the web app tool and model hold reasons file (webapps.go)
@@ -228,9 +227,13 @@ type Daemon struct {
 	archiveTold   sync.Map      // agent id -> true: a retired worker the TTL could not archive, logged once
 	idleClosed    sync.Map      // run id -> true: a run closeIdleRunsPass closed and nobody reopened: its stop is no `run_finished`
 	archiveRetry  sync.Map      // agent id -> time.Time: a retired asker or reviewer whose archive was refused, not tried again before then
+	places        placeCache    // what the search for a place to work found lately (places.go)
+	projectJobs   projectJobs   // the project starts at work in this process (project_start.go)
 	schedDeferred sync.Map      // schedule id|fire key -> "cli/model": a cron slot waiting out a peak window, remembered so each tick only rechecks that one peak (schedules.go)
 	peakUntil     sync.Map      // ask id -> time.Time: a queued review round waiting out a peak window (review_queue.go)
 	peakSkip      sync.Map      // agent id -> time.Time: peakPass does not look at it again before this (limits.go)
+	limitTried    sync.Map      // agent id -> when a limited reviewer's replacement was last tried
+	localWaits    sync.Map      // queued ask id -> localWait
 	patientWait   sync.Map      // run id -> patientReminder: a patient spawn was refused for a local slot; the root is told once it is free (pace.go)
 	orderMu       sync.Mutex    // guards orderCache
 	orderCache    orderCached   // the last orderSnapshot, kept orderCacheFor (order.go)
@@ -301,7 +304,7 @@ func New(cfg Config) (*Daemon, error) {
 	d := &Daemon{cfg: cfg, paths: Paths{Dir: dir}, log: cfg.Logger, now: cfg.Now, stopping: make(chan struct{}),
 		outboxWake: make(chan struct{}, 1),
 		instanceID: ids.New("i", 10), mux: http.NewServeMux(),
-		capabilities: []string{"events.resume", "mutations", "pairing", "push", "clis", "cli_info", "delete_run", "hand_over", "schedules", "local_engines"},
+		capabilities: []string{"events.resume", "mutations", "pairing", "push", "clis", "cli_info", "delete_run", "hand_over", "schedules", "local_engines", "project_start"},
 		streams:      map[string]map[uint64]context.CancelFunc{}}
 	if d.lock, err = fsutil.TryLock(d.paths.Lock()); err != nil {
 		if errors.Is(err, fsutil.ErrLocked) {

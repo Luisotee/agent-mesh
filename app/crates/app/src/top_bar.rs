@@ -3,7 +3,6 @@
 use crate::parts::Tip as _;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{TitleBar, h_flex};
-use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::pages::Screen;
@@ -12,7 +11,7 @@ use crate::shell::{Page, Shell};
 use crate::theme::Rail;
 
 /// The screens the bar leads to; the side pane lists the others once one is open.
-const TOOLS: [Screen; 4] = [Screen::Recording, Screen::Activity, Screen::Hosts, Screen::Settings];
+const TOOLS: [Screen; 2] = [Screen::Hosts, Screen::Settings];
 
 /// What is clickable in the title bar sits in one. The kit makes all of the bar the window's drag area, and Windows takes a
 /// press there for a move of the window and swallows the release, unless something above it blocks the mouse.
@@ -23,7 +22,6 @@ fn in_bar(control: impl IntoElement) -> Div {
 impl Shell {
     pub(crate) fn render_top_bar(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let rail = Rail::of(cx);
-        let waiting = self.entries().iter().map(|e| e.needs).sum::<usize>();
         TitleBar::new().h(px(50.)).pl(px(16.)).border_b_0().child(
             h_flex()
                 .size_full()
@@ -42,17 +40,21 @@ impl Shell {
                         .size(px(34.))
                         .child(parts::icon(IconName::Search, 18.).text_color(rail.muted)),
                 ))
-                .children(TOOLS.map(|screen| {
-                    let on = self.nav.page == Page::Screen(screen);
-                    let button = parts::plain(screen.id(), 10., on.then_some(rail.soft), cx)
-                        .accessibility_label(screen.name())
-                        .tip(screen.name())
-                        .size(px(34.))
-                        .on_click(cx.listener(move |this, _, window, cx| this.open_screen(screen, window, cx)))
-                        .child(parts::icon(screen.icon(), 18.).text_color(if on { rail.fg } else { rail.muted }))
-                        .when(screen == Screen::Activity && waiting > 0, |b| b.child(div().absolute().top(px(3.)).right(px(3.)).size(px(8.)).rounded_full().bg(rail.need)));
-                    in_bar(button)
-                })),
+                .child(in_bar(self.tool(Screen::Recording, cx)))
+                .child(in_bar(self.render_bell(cx)))
+                .children(TOOLS.map(|screen| in_bar(self.tool(screen, cx)))),
         )
+    }
+
+    /// The bar's button to a screen.
+    fn tool(&self, screen: Screen, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let rail = Rail::of(cx);
+        let on = self.nav.page == Page::Screen(screen);
+        parts::plain(screen.id(), 10., on.then_some(rail.soft), cx)
+            .accessibility_label(screen.name())
+            .tip(screen.name())
+            .size(px(34.))
+            .on_click(cx.listener(move |this, _, window, cx| this.open_screen(screen, window, cx)))
+            .child(parts::icon(screen.icon(), 18.).text_color(if on { rail.fg } else { rail.muted }))
     }
 }

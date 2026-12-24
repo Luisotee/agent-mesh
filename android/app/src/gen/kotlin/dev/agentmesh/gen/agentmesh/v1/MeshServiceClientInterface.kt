@@ -158,7 +158,8 @@ public interface MeshServiceClientInterface {
   public suspend fun listHeldTasks(request: ListHeldTasksRequest, headers: Headers = emptyMap()): ResponseMessage<ListHeldTasksResponse>
 
   /**
-   *  Drop a held task: it is never sent.
+   *  Drop a held task (it is never sent) or a queued question (`id` its ask's, before it starts). A worker drops only
+   *  a question it asked itself.
    */
   public suspend fun cancelHeldTask(request: CancelHeldTaskRequest, headers: Headers = emptyMap()): ResponseMessage<CancelHeldTaskResponse>
 
@@ -340,6 +341,37 @@ public interface MeshServiceClientInterface {
    *  pull requests (read from GitHub) too.
    */
   public suspend fun listProjects(request: ListProjectsRequest, headers: Headers = emptyMap()): ResponseMessage<ListProjectsResponse>
+
+  /**
+   *  Where a new lead could work, for one search box: the repos and folders of this host, or the user's repos on GitHub.
+   *  The apps ask for each source by itself, so a slow one holds back nothing. It shows the host's folders by name:
+   *  devices with full rights alone.
+   */
+  public suspend fun listPlaces(request: ListPlacesRequest, headers: Headers = emptyMap()): ResponseMessage<ListPlacesResponse>
+
+  /**
+   *  What starting in a place would do, before anything is done: where a clone or a new project goes, whose repo it is,
+   *  whether this host can read it, and the files a folder without git would have in its first commit. Changes nothing.
+   */
+  public suspend fun checkPlace(request: CheckPlaceRequest, headers: Headers = emptyMap()): ResponseMessage<CheckPlaceResponse>
+
+  /**
+   *  Make a place a project of this host (clone it, create it, or give a folder its first commit) and start a lead in it.
+   *  The daemon owns the work from here: it goes on when the app closes, and a failed one keeps the lead's message until
+   *  EndProjectStart. Poll ListProjectStarts to follow it. For a repo the host has, SpawnAgent alone does.
+   */
+  public suspend fun startProject(request: StartProjectRequest, headers: Headers = emptyMap()): ResponseMessage<StartProjectResponse>
+
+  /**
+   *  The project starts at work or failed, and those done in the last day, newest first.
+   */
+  public suspend fun listProjectStarts(request: ListProjectStartsRequest, headers: Headers = emptyMap()): ResponseMessage<ListProjectStartsResponse>
+
+  /**
+   *  Cancel a project start at work, or forget one that failed. A half-made clone is removed, a finished one stays, and
+   *  the run is stopped when no agent is in it.
+   */
+  public suspend fun endProjectStart(request: EndProjectStartRequest, headers: Headers = emptyMap()): ResponseMessage<EndProjectStartResponse>
 
   /**
    *  What a root (or any agent) needs to rebuild its picture of the run: the root card, notes, status, unread mail

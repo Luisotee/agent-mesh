@@ -5,7 +5,7 @@ import { ledRuns } from '@/leads'
 import { giveBack, resume, stopped } from './hand-over'
 import { addAttachment, interruptAgent, listPrompts, promptAgent, readTranscript, sendPromptAnyway, switchAgent, withdrawPrompt } from '@/actions'
 import { ConfirmDialog } from '@/components/ui/confirm'
-import { attachName, attachProblem, attachRef, fetchThumb, imagesUnsupported, isImagePath, keepThumb, pastedFiles, rewindUnsupported, splitImages, thumbnail, thumbs } from '@/attachments'
+import { attachName, attachProblem, attachRef, fetchThumb, imagesUnsupported, isImagePath, keepThumb, pastedFiles, rewindUnsupported, shownName, splitImages, thumbnail, thumbs } from '@/attachments'
 import { Button } from '@/components/ui/button'
 import { Skeleton, SkeletonLines } from '@/components/ui/skeleton'
 import { MarkdownField } from '@/components/ui/markdown-field'
@@ -757,7 +757,7 @@ function Composer({ host, agentId, readOnly, onSent, openTerminal, active, dropp
       setText((cur) => (cur.trim() ? `${cur.replace(/\s+$/, '')}\n\n${fill.text}` : fill.text))
       const back = fill.images ?? []
       if (back.length > 0) {
-        const added = back.map((p) => ({ key: `back-${p}-${Math.random()}`, name: p.split(/[\\/]/).pop() ?? p, url: thumbs.get(p) ?? '', path: p }))
+        const added = back.map((p) => ({ key: `back-${p}-${Math.random()}`, name: shownName(p), url: thumbs.get(p) ?? '', path: p }))
         setImages((cur) => [...cur, ...added])
         for (const item of added) {
           if (!item.url && isImagePath(item.path)) {
@@ -1155,7 +1155,7 @@ function UserBody({ body, host, agentId }: { body: string; host: HostRuntime; ag
       {paths.length > 0 && (
         <ul aria-label="Attachments" className="mb-1 flex flex-wrap justify-end gap-1.5">
           {paths.map((p, n) => {
-            const name = p.split(/[\\/]/).pop() ?? p
+            const name = shownName(p)
             const url = thumbs.get(p) || loaded[p]
             return (
               <li key={`${n}-${p}`} title={p}>

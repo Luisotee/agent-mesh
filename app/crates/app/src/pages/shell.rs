@@ -6,12 +6,13 @@ use agent_mesh_client::TerminalOf;
 use agent_mesh_client::proto::{CloseShellRequest, OpenShellRequest, Shell as HostShell};
 use agent_mesh_client::words::repo_name;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{Disableable as _, WindowExt as _, v_flex};
+use gpui_kit::component::{Disableable as _, v_flex};
 use gpui_kit::*;
 
 use super::kit;
 use super::{Ctx, Screen, empty, loading, page, unavailable};
 use crate::terminal_view::TerminalPane;
+use crate::toast::Toasting as _;
 
 pub struct View {
     ctx: Ctx,
@@ -72,7 +73,7 @@ impl View {
                 self.listed = self.ctx.state().shells.as_ref().is_some_and(|all| all.iter().any(|s| s.id == id));
                 self.open = Some((id, pane));
             }
-            Err(e) => window.push_notification(kit::failed(&format!("The terminal couldn't start: {e}")), cx),
+            Err(e) => window.toast(kit::failed(&format!("The terminal couldn't start: {e}")), cx),
         }
         cx.notify();
     }
@@ -92,7 +93,7 @@ impl View {
                         }
                         host.load_shells();
                     }
-                    Err(e) => window.push_notification(kit::failed(&e.message), cx),
+                    Err(e) => window.toast(kit::failed(&e.message), cx),
                 }
                 cx.notify();
             });

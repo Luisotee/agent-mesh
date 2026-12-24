@@ -250,6 +250,7 @@ func gitROEnv() []string {
 // pinWorktree is git's options that hold it to a worktree of repo, whatever the files an agent may write there say: core.worktree
 // may name another folder, and the worktree's `.git` file a git dir of the agent's making, whose config has git run a program
 // that hands back any file of the host as one of the worktree's. The repo's own config counts, git-lfs's filter in it included.
+// The git dir must name the worktree back, or the `.git` file could lead to another worktree's HEAD and index.
 func pinWorktree(ctx context.Context, repo, worktree string) ([]string, error) {
 	tree := "--work-tree=" + worktree
 	if sameDir(repo, worktree) {
@@ -267,6 +268,9 @@ func pinWorktree(ctx context.Context, repo, worktree string) ([]string, error) {
 	gitDir, err := filepath.EvalSymlinks(under(worktree, link))
 	if err != nil || !sameDir(filepath.Dir(gitDir), filepath.Join(common, "worktrees")) ||
 		!sameDir(under(gitDir, smallFile(filepath.Join(gitDir, "commondir"))), common) {
+		return nil, foreign
+	}
+	if back := under(gitDir, smallFile(filepath.Join(gitDir, "gitdir"))); filepath.Base(back) != ".git" || !sameDir(filepath.Dir(back), worktree) {
 		return nil, foreign
 	}
 	return []string{"--git-dir=" + gitDir, tree}, nil

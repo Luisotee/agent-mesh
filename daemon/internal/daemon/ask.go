@@ -77,7 +77,8 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 		return nil, invalid("deep-research is for a web app: `mesh ask --webapp <site> --deep-research --body …` (a plain `--research` is a researcher)")
 	}
 	if m.Webapp != "" {
-		return d.askWebapp(ctx, actor, m, body)
+		res, err := d.askWebapp(ctx, actor, m, body)
+		return d.orQueue(ctx, actor, m, body, res, err)
 	}
 	if m.Tool != "" {
 		return nil, invalid("tool %q: a web app's tool is asked with --webapp <site> (`mesh webapps` lists each site's tools)", m.Tool)
@@ -104,7 +105,8 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 		if body == "" {
 			return nil, invalid("no research question given (--body)")
 		}
-		return d.askFresh(ctx, m, body, true)
+		res, err := d.askFresh(ctx, m, body, true)
+		return d.orQueue(ctx, actor, m, body, res, err)
 	}
 	if m.Review != "" && m.Agent == "" && m.Peers == "" {
 		// A review's defaults: a worker naming no repo means its own (a root must name one), and a review with no
@@ -177,7 +179,8 @@ func (d *Daemon) Ask(ctx context.Context, req *connect.Request[v1.AskRequest]) (
 		if body == "" {
 			return nil, invalid("no question given (--body)")
 		}
-		return d.askFresh(ctx, m, body, false)
+		res, err := d.askFresh(ctx, m, body, false)
+		return d.orQueue(ctx, actor, m, body, res, err)
 	}
 	if m.Security {
 		return d.reviewSecurity(ctx, actor, m, body)
@@ -349,11 +352,7 @@ func (d *Daemon) askFresh(ctx context.Context, m *v1.AskRequest, body string, re
 				critique: critique}
 			pick, err := d.askerWalk(ctx, r, roleForPick, actor.RunId, top, only, m.Effort, roleLabel, nil, ln, family)
 			if err != nil {
-				var pw *patientWaitErr
-				if errors.As(err, &pw) {
-					d.patientRemind(actor.RunId, pw.rem) // a local slot waited for: kept for the run, its root told when free
-				}
-				return nil, err
+				return nil, err // a wait for a local slot is queued by orQueue
 			}
 			kind, model, effort, account = pick.Kind, pick.Model, pick.Effort, pick.Account
 			if kind == webappPickCLI {
@@ -1792,6 +1791,10 @@ func (d *Daemon) webappPickAsk(ctx context.Context, actor *v1.Actor, m *v1.AskRe
 	}
 	res, cerr := d.courierAsk(ctx, actor, m, cbody, top, w, deep, pk, toolNote)
 	if cerr != nil {
+		var pw *patientWaitErr
+		if errors.As(cerr, &pw) && pw.rem.local != "" {
+			return nil, cerr // the local engine is busy, not the site: orQueue holds it
+		}
 		if limit > 0 && connect.CodeOf(cerr) == connect.CodeResourceExhausted && d.webappQueue(actor, m, body, top, w, pk, cbody, research, limit) {
 			return queuedResponse(w, limit), nil
 		}

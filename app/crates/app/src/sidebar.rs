@@ -3,7 +3,7 @@
 use crate::defaults;
 use crate::parts::Tip as _;
 use agent_mesh_client::lists::{Bucket, Exit, Stage, exit_of};
-use agent_mesh_client::proto::{AgentState, PermissionKind, RunStatus};
+use agent_mesh_client::proto::{AgentState, PermissionKind};
 use agent_mesh_client::words::{doing, last_word};
 use agent_mesh_client::words::{short_time, wait_until};
 use std::sync::Arc;
@@ -95,26 +95,53 @@ impl Shell {
             .gap(px(14.))
             .child(heading("agent-mesh", rail.fg))
             .children(self.render_host_picker(cx))
-            .child(v_flex().id("screens").flex_1().min_h_0().gap(px(2.)).overflow_y_scroll().children(Screen::APP.map(|screen| {
-                let on = self.nav.page == Page::Screen(screen);
-                parts::plain(screen.id(), 11., on.then_some(rail.sel), cx)
-                    .accessibility_label(screen.name())
-                    .w_full()
-                    .flex_none()
-                    .on_click(cx.listener(move |this, _, window, cx| this.open_screen(screen, window, cx)))
+            .child(
+                v_flex()
+                    .id("screens")
+                    .flex_1()
+                    .min_h_0()
+                    .gap(px(2.))
+                    .overflow_y_scroll()
                     .child(
-                        h_flex()
+                        parts::plain("screens-bell", 11., None, cx)
+                            .accessibility_label("Notifications")
                             .w_full()
-                            .items_center()
-                            .gap(px(11.))
-                            .px(px(12.))
-                            .py(px(9.))
-                            .text_size(px(14.5))
-                            .font_weight(FontWeight(if on { 700. } else { 550. }))
-                            .child(parts::icon(screen.icon(), 18.).text_color(if on { rail.fg } else { rail.muted }))
-                            .child(screen.name()),
+                            .flex_none()
+                            .on_click(cx.listener(|this, _, window, cx| this.open_bell(window, cx)))
+                            .child(
+                                h_flex()
+                                    .w_full()
+                                    .items_center()
+                                    .gap(px(11.))
+                                    .px(px(12.))
+                                    .py(px(9.))
+                                    .text_size(px(14.5))
+                                    .font_weight(FontWeight(550.))
+                                    .child(parts::icon(IconName::Bell, 18.).text_color(rail.muted))
+                                    .child("Notifications"),
+                            ),
                     )
-            })))
+                    .children(Screen::APP.map(|screen| {
+                        let on = self.nav.page == Page::Screen(screen);
+                        parts::plain(screen.id(), 11., on.then_some(rail.sel), cx)
+                            .accessibility_label(screen.name())
+                            .w_full()
+                            .flex_none()
+                            .on_click(cx.listener(move |this, _, window, cx| this.open_screen(screen, window, cx)))
+                            .child(
+                                h_flex()
+                                    .w_full()
+                                    .items_center()
+                                    .gap(px(11.))
+                                    .px(px(12.))
+                                    .py(px(9.))
+                                    .text_size(px(14.5))
+                                    .font_weight(FontWeight(if on { 700. } else { 550. }))
+                                    .child(parts::icon(screen.icon(), 18.).text_color(if on { rail.fg } else { rail.muted }))
+                                    .child(screen.name()),
+                            )
+                    })),
+            )
             .into_any_element()
     }
 
@@ -275,9 +302,9 @@ impl Shell {
 
         let mut done: Vec<Arc<Agent>> = Vec::new();
         let mut kids = self.tree_nodes(&run, &lead.workers, &lead.helpers, 1, tone, &mut done, cx);
-        // The ones the lists keep out of the tree: finished, or stopped before they reported.
+        // The ones the lists keep out of the tree: finished, or ended in any way. The one open in the chat keeps a row.
         for a in lead.finished.iter().chain(lead.folded.values().flatten()).filter(|a| !self.deleting.contains(&a.id)) {
-            if self.nav.agent.as_deref() == Some(&a.id) || self.stopped_unreported(lead, a) {
+            if self.nav.agent.as_deref() == Some(&a.id) {
                 kids.push(self.over_node(&run, a, WORKER_ICON, tone, cx));
             } else {
                 done.push(a.clone());
@@ -361,17 +388,6 @@ impl Shell {
             })
     }
 
-    /// Stopped with no `done` of it: not finished, so it keeps a row until it is retired or deleted.
-    pub(crate) fn stopped_unreported(&self, lead: &Lead, a: &Agent) -> bool {
-        lead.run.status() != RunStatus::Closed
-            && !a.archived
-            && a.state() == AgentState::Exited
-            && exit_of(a) == Exit::Stopped
-            && !self.state().pull_requests.get(&a.id).is_some_and(|p| p.pull_requests.iter().any(|pr| pr.state == "merged"))
-            && self.state().messages.contains_key(&lead.run.id)
-            && self.state().lists.agents.get(&a.id).is_some_and(|v| v.stage != Some(Stage::Done))
-    }
-
     fn worker_node(&self, run: &str, agent: &Arc<Agent>, depth: usize, tone: Tone, kids: Vec<Node>, cx: &mut Context<Self>) -> Node {
         let status = look::status(agent, self.state().lists.agents.get(&agent.id).map(AsRef::as_ref), false);
         let working = status.working;
@@ -394,6 +410,7 @@ impl Shell {
         let badge = match word {
             _ if well => Badge::Done,
             "Stopped" => Badge::Stopped,
+            "Failed" => Badge::Failed,
             _ => Badge::Pause,
         };
         let avatar = Avatar::new(size, look::role_icon(a), Rail::of(cx).agent, tone.color).badge(badge).says(word);

@@ -8,7 +8,7 @@ use agent_mesh_client::proto::{PromptAgentRequest, ResetSettingRequest, SetSetti
 use agent_mesh_client::words::short_time;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::TextareaState;
-use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -20,6 +20,7 @@ use crate::pages::kit;
 use crate::parts::{self, Avatar, Tip as _};
 use crate::shell::Shell;
 use crate::theme::Rail;
+use crate::toast::Toasting as _;
 use crate::welcome;
 
 const ACTIONS: [(&str, &str, IconName); 3] =
@@ -162,7 +163,7 @@ impl Shell {
                             let into = FileBox { key: key.clone(), agent: Some(key), kind: String::new() };
                             ids.into_iter().for_each(|id| this.send_up(&into, id, cx));
                         }
-                        window.push_notification(kit::failed(&e.message), cx);
+                        window.toast(kit::failed(&e.message), cx);
                     }
                 }
                 cx.notify();

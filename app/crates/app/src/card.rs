@@ -1,6 +1,7 @@
 //! The main card: the open agent's header and conversation.
 
 use crate::parts::Tip as _;
+use crate::toast::Toasting as _;
 use agent_mesh_client::TerminalOf;
 use std::sync::Arc;
 
@@ -8,7 +9,6 @@ use crate::pages::kit;
 use crate::terminal_view::TerminalPane;
 use agent_mesh_client::proto::Agent;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::{Selectable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -171,7 +171,7 @@ impl Shell {
             Err(e) => {
                 self.terminal = None;
                 self.nav.terminal = false;
-                window.push_notification(kit::failed(&format!("The terminal couldn't start: {e}")), cx);
+                window.toast(kit::failed(&format!("The terminal couldn't start: {e}")), cx);
             }
         }
     }

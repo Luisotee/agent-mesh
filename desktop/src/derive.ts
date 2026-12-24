@@ -88,7 +88,9 @@ export function workersBusy(lead: Pick<Agent, 'id' | 'runId' | 'role' | 'plain' 
   for (const a of Object.values(agents)) {
     // The agents of another run it leads have it as their parent.
     if (a.id === lead.id || (a.runId !== lead.runId && a.parentId !== lead.id)) continue
-    if (a.state === AgentState.WORKING || a.state === AgentState.STARTING || (a.state === AgentState.IDLE && holdsOnItsOwn(waits[a.id]))) n++
+    // A quiet one is still waited on; a mirror also reads as unknown when its host can't be reached, so none counts.
+    const quiet = a.state === AgentState.UNKNOWN && !a.needsInput && !a.remoteId
+    if (a.state === AgentState.WORKING || quiet || a.state === AgentState.STARTING || (a.state === AgentState.IDLE && holdsOnItsOwn(waits[a.id]))) n++
   }
   return n
 }

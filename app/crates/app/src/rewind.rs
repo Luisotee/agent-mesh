@@ -1,6 +1,7 @@
 //! Taking a conversation back to before one of its prompts, and the prompt the CLI suggests next.
 
 use crate::toast::Toast;
+use crate::toast::Toasting as _;
 use std::time::Duration;
 
 use agent_mesh_client::chat::ItemKind;
@@ -91,7 +92,7 @@ impl Shell {
             })
             .collect();
         if prompts.is_empty() {
-            window.push_notification(Toast::said("There is no prompt to go back to"), cx);
+            window.toast(Toast::said("There is no prompt to go back to"), cx);
             return;
         }
         let agent = open.agent.clone();
@@ -142,7 +143,7 @@ impl Shell {
                         open.chat.reload();
                     }
                 }
-                Err(e) => window.push_notification(kit::failed(&e.message), cx),
+                Err(e) => window.toast(kit::failed(&e.message), cx),
             });
         })
         .detach();
