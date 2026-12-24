@@ -302,9 +302,11 @@ private fun TabTile(
 
 /** A tab's page: its ground meets the tab's, and the buttons float at its foot. */
 @Composable
-private fun Page(ground: Color, squareStart: Boolean, foot: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit, list: LazyListState = rememberLazyListState(), over: Modifier = Modifier, content: LazyListScope.() -> Unit) {
+private fun Page(ground: Color, squareStart: Boolean, foot: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit, list: LazyListState = rememberLazyListState(), over: @Composable (Modifier) -> Unit = {}, content: LazyListScope.() -> Unit) {
     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(topStart = if (squareStart) 0.dp else 32.dp, topEnd = 32.dp)).background(ground), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(Modifier.widthIn(max = ReadingWidth).fillMaxSize().then(over), list, contentPadding = PaddingValues(top = 14.dp, bottom = FOOT), content = content)
+        val place = Modifier.widthIn(max = ReadingWidth).fillMaxSize()
+        LazyColumn(place, list, contentPadding = PaddingValues(top = 14.dp, bottom = FOOT), content = content)
+        over(place)
         Row(Modifier.align(Alignment.BottomCenter).widthIn(max = ReadingWidth).fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { foot() }
     }
 }
@@ -397,8 +399,7 @@ private fun ProjectPage(tab: ProjectTab, model: HomeModel, a: HomeActions) {
     fun flip(k: String) { opened = if (k in opened) opened - k else opened + k }
     var options by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
-    val lights = runtimes[tab.hostId]?.let { Modifier.messageLights(it.sent, tab.leads, list) } ?: Modifier
-    Page(tone.tint, squareStart = false, foot = { Box(Modifier.weight(1f)); if (canAct) NewLead(tone.color, rail.ink) { a.newLead(tab.hostId, tab.repo, tab.group) } }, list, lights) {
+    Page(tone.tint, squareStart = false, foot = { Box(Modifier.weight(1f)); if (canAct) NewLead(tone.color, rail.ink) { a.newLead(tab.hostId, tab.repo, tab.group) } }, list, over = { m -> runtimes[tab.hostId]?.let { MessageLights(it.sent, tab.leads, list, m) } }) {
         item(key = "title", contentType = "title") {
             Row(Modifier.fillMaxWidth().padding(start = 26.dp, end = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

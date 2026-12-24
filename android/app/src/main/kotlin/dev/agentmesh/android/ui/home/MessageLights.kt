@@ -3,6 +3,7 @@ package dev.agentmesh.android.ui.home
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
@@ -12,13 +13,12 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -45,12 +45,12 @@ private class Light(val lead: String, val from: String?, val to: String?) { val 
 
 /**
  * A light that runs once along the tree's lines for each message between a lead and its agents, from who sent it to who
- * gets it. It is drawn over the list, so nothing under it recomposes or draws again but while one runs; none runs under
- * reduced motion, and a way that has one already gets no second.
+ * gets it. It is a layer of its own over the list, so while one runs only this draws again; none runs under reduced motion,
+ * and a way that has one already gets no second.
  */
 @Composable
-fun Modifier.messageLights(sent: Flow<Message>, leads: List<LeadItem>, list: LazyListState): Modifier {
-    if (LocalReducedMotion.current) return this
+fun MessageLights(sent: Flow<Message>, leads: List<LeadItem>, list: LazyListState, modifier: Modifier = Modifier) {
+    if (LocalReducedMotion.current) return
     val now by rememberUpdatedState(leads)
     val lights = remember { mutableStateListOf<Light>() }
     val owner = LocalLifecycleOwner.current
@@ -67,8 +67,7 @@ fun Modifier.messageLights(sent: Flow<Message>, leads: List<LeadItem>, list: Laz
         }
     }
     val color = rail.drawn
-    return this.clipToBounds().drawWithContent {
-        drawContent()
+    Canvas(modifier.graphicsLayer { clip = true }) {
         for (light in lights) {
             val way = now.firstOrNull { it.key == light.lead }?.let { way(light, it, list) } ?: continue
             val line = PathMeasure().apply { setPath(way, false) }
