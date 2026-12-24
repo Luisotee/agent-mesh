@@ -394,6 +394,9 @@ interface MeshApi {
     /** Every agent as the host derives it now (a quiet agent shows as unknown only here). */
     suspend fun listAgents(): List<Agent>
 
+    /** The agents of one run, a closed one too (a fake that doesn't need it answers none). */
+    suspend fun listRunAgents(runId: String): List<Agent> = emptyList()
+
     /** What waits on the user, as the host says (`mesh waiting`). */
     suspend fun listWaiting(): List<Waiting>
 
@@ -800,6 +803,8 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
         service.listModelChoices(ListModelChoicesRequest.newBuilder().setAgent(agent).setRole(role).setRepo(repo).build()).ok()
 
     override suspend fun listAgents(): List<Agent> = service.listAgents(ListAgentsRequest.getDefaultInstance()).ok().agentsList
+
+    override suspend fun listRunAgents(runId: String): List<Agent> = service.listAgents(ListAgentsRequest.newBuilder().setRunId(runId).build()).ok().agentsList
 
     override suspend fun listWaiting(): List<Waiting> = service.listWaiting(ListWaitingRequest.getDefaultInstance()).ok().waitingList
 

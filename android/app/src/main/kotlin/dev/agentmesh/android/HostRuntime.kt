@@ -4,6 +4,7 @@ import com.google.protobuf.Value
 import dev.agentmesh.android.notify.Notice
 import dev.agentmesh.android.notify.noticeFor
 import dev.agentmesh.android.store.withClosedRuns
+import dev.agentmesh.android.store.withRunAgents
 import dev.agentmesh.android.store.MessageLoader
 import dev.agentmesh.android.store.mergeMessages
 import dev.agentmesh.android.store.withPermissions
@@ -17,6 +18,7 @@ import dev.agentmesh.gen.agentmesh.v1.RunStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import dev.agentmesh.gen.agentmesh.v1.Message
@@ -63,6 +65,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicInteger
+
+/** How many of the runs that are over are read by themselves, and how many at a time. */
+private const val CLOSED_AT_ONCE = 30
+private const val CLOSED_BESIDE = 6
 
 /** The plan or question the action is about was answered meanwhile (by the lead or on another device). */
 class AlreadyAnswered(message: String = "This was already answered") : Exception(message)
@@ -192,9 +198,31 @@ class HostRuntime(
     /** The messages of the run a chat is open on, when they are not here: a closed run's are read only then. */
     fun needMessages(runId: String) { if (runId.isNotEmpty()) loader.ensure(runId) }
 
+    /**
+     * The runs that are over, which no snapshot has: a closed run changes no more, so after a reconnect only those not held (or with
+     * another record) are read, the newest [CLOSED_AT_ONCE] now and the older ones with [loadOlderRuns].
+     */
     private suspend fun loadClosedRuns() {
         val all = try { awaitApi().listRuns() } catch (e: CancellationException) { throw e } catch (e: Exception) { return log("couldn't read the runs that are over: ${e.message ?: e.javaClass.simpleName}") }
         _state.update { withClosedRuns(it, all) }
+        readClosed(CLOSED_AT_ONCE)
+    }
+
+    /** Reads the runs that are over and not read yet: somebody opened the list of them, searches, or came by the address of one. */
+    fun loadOlderRuns() { if (_state.value.unreadRuns.isNotEmpty()) scope.launch { readClosed(Int.MAX_VALUE) } }
+
+    private val closedReads = kotlinx.coroutines.sync.Mutex()
+
+    private suspend fun readClosed(most: Int) = closedReads.withLock {
+        for (some in _state.value.unreadRuns.take(most).chunked(CLOSED_BESIDE)) {
+            val read = kotlinx.coroutines.coroutineScope {
+                some.map { run ->
+                    async { try { run to awaitApi().listRunAgents(run.id) } catch (e: CancellationException) { throw e } catch (e: Exception) { log("couldn't read a run that is over: ${e.message ?: e.javaClass.simpleName}"); null } }
+                }.awaitAll()
+            }.filterNotNull()
+            if (read.isEmpty()) return@withLock
+            _state.update { withRunAgents(it, read) }
+        }
     }
 
     /** Try again the runs whose load gave up; the others are left as they are. */

@@ -6,6 +6,7 @@ import dev.agentmesh.android.ui.GroupAsk
 import dev.agentmesh.gen.agentmesh.v1.ProjectStart
 import dev.agentmesh.gen.agentmesh.v1.ProjectStartState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.derive.HomeHost
@@ -37,6 +38,8 @@ data class HostStatus(
     val hostId: String, val name: String, val up: Boolean, val loading: Boolean, val readOnly: Boolean, val note: String,
     /** The projects it is making ready for a lead, or could not. */
     val starts: List<ProjectStart> = emptyList(),
+    /** How many runs that are over are not read yet ([HostRuntime.loadOlderRuns]). */
+    val unread: Int = 0,
 )
 
 /** Everything the home screen draws, across hosts: equal when nothing a row shows changed. */
@@ -88,7 +91,7 @@ fun rememberHome(): HomeModel {
         else combine(rts.map { it.state }) { states ->
             val status = rts.mapIndexed { i, rt ->
                 val s = states[i]
-                HostStatus(rt.hostId, rt.host?.name ?: rt.hostId, s.conn is ConnState.Ready, loadingOf(s), isReadOnlyDevice(s), noteOf(s.conn), s.starts.filter { it.state != ProjectStartState.PROJECT_START_STATE_DONE })
+                HostStatus(rt.hostId, rt.host?.name ?: rt.hostId, s.conn is ConnState.Ready, loadingOf(s), isReadOnlyDevice(s), noteOf(s.conn), s.starts.filter { it.state != ProjectStartState.PROJECT_START_STATE_DONE }, s.unreadRuns.size)
             }
             HomeModel(
                 status, buildTabs(rts.mapIndexed { i, rt -> homeHost(rt.hostId, status[i].name, states[i]) }, pins, hidden, folds),
@@ -98,6 +101,14 @@ fun rememberHome(): HomeModel {
         }.flowOn(Dispatchers.Default).distinctUntilChanged()
     }
     return flow.collectAsStateWithLifecycleCompat(loading).value
+}
+
+/** Reads every host's runs that are over and not here yet, while [wanted]. */
+@Composable
+fun OlderRuns(model: HomeModel, wanted: Boolean) {
+    val runtimes by LocalContainer.current.runtimes.collectAsStateWithLifecycleCompat()
+    val missing = model.hosts.filter { it.up && it.unread > 0 }.map { it.hostId }
+    LaunchedEffect(wanted, missing) { if (wanted) missing.forEach { runtimes[it]?.loadOlderRuns() } }
 }
 
 /** What the home screen can do: each is a navigation or a sheet the app's root owns. */

@@ -333,6 +333,8 @@ private fun LeadsPage(model: HomeModel, a: HomeActions, firstOpen: Boolean, onRe
     val leads = model.tabs.leads
     val earlier = remember(model.tabs) { model.tabs.earlier }
     var open by rememberSaveable { mutableStateOf(false) }
+    val unread = model.hosts.sumOf { it.unread }
+    OlderRuns(model, open)
     val starts = model.hosts.flatMap { h -> h.starts.map { h to it } }
     Page(
         rail.page, squareStart = firstOpen,
@@ -354,7 +356,7 @@ private fun LeadsPage(model: HomeModel, a: HomeActions, firstOpen: Boolean, onRe
         items(starts, key = { "start:${it.second.id}" }, contentType = { "start" }) { (h, s) -> Box(motionItem()) { StartRow(s, if (model.many) h.name else "") { a.openStart(h.hostId, s.id) } } }
         items(leads, key = { it.second.key }, contentType = { "lead" }) { (tab, l) -> Box(motionItem()) { LeadLineRow(l, tab, model.many, model.canAct(l.row.hostId), now, a) } }
         // The leads that are over, of every project: one with nothing else has no tab of its own.
-        if (earlier.isNotEmpty()) item(key = "earlier", contentType = "fold") { FoldRow("Earlier (${earlier.size})", open, { open = !open }, Modifier.padding(horizontal = 12.dp).testTag("leads-earlier")) }
+        if (earlier.size + unread > 0) item(key = "earlier", contentType = "fold") { FoldRow("Earlier (${earlier.size + unread})", open, { open = !open }, Modifier.padding(horizontal = 12.dp).testTag("leads-earlier")) }
         if (open) items(earlier, key = { "e:${it.second.key}" }, contentType = { "lead" }) { (tab, l) -> Box(motionItem()) { LeadLineRow(l, tab, model.many, model.canAct(l.row.hostId), now, a) } }
     }
 }
@@ -416,6 +418,7 @@ private fun ProjectPage(tab: ProjectTab, model: HomeModel, a: HomeActions) {
     var opened by rememberSaveable(stateSaver = stringSet) { mutableStateOf(emptySet<String>()) }
     fun flip(k: String) { opened = if (k in opened) opened - k else opened + k }
     var options by remember { mutableStateOf(false) }
+    OlderRuns(model, "earlier" in opened)
     val list = rememberLazyListState()
     Page(tone.tint, squareStart = false, foot = { Box(Modifier.weight(1f)); if (canAct) NewLead(tone.color, rail.ink) { a.newLead(tab.hostId, tab.repo, tab.group) } }, list, over = { m -> runtimes[tab.hostId]?.let { MessageLights(it.sent, tab.leads, list, m) } }) {
         item(key = "title", contentType = "title") {
