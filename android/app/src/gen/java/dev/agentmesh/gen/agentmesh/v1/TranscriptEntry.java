@@ -26,6 +26,7 @@ public  final class TranscriptEntry extends
     toolInput_ = "";
     toolUseId_ = "";
     questions_ = emptyProtobufList();
+    denied_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -687,6 +688,78 @@ public  final class TranscriptEntry extends
   private void removeQuestions(int index) {
     ensureQuestionsIsMutable();
     questions_.remove(index);
+  }
+
+  public static final int DENIED_FIELD_NUMBER = 12;
+  private java.lang.String denied_;
+  /**
+   * <pre>
+   * For a tool result the CLI marks as a refused call, its own word for why: Claude Code's `cancelled` (a prompt cut the
+   * call before it ran), `user-rejected`, `permission-rule` and others. Empty when the CLI says nothing.
+   * </pre>
+   *
+   * <code>string denied = 12 [json_name = "denied"];</code>
+   * @return The denied.
+   */
+  @java.lang.Override
+  public java.lang.String getDenied() {
+    return denied_;
+  }
+  /**
+   * <pre>
+   * For a tool result the CLI marks as a refused call, its own word for why: Claude Code's `cancelled` (a prompt cut the
+   * call before it ran), `user-rejected`, `permission-rule` and others. Empty when the CLI says nothing.
+   * </pre>
+   *
+   * <code>string denied = 12 [json_name = "denied"];</code>
+   * @return The bytes for denied.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getDeniedBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(denied_);
+  }
+  /**
+   * <pre>
+   * For a tool result the CLI marks as a refused call, its own word for why: Claude Code's `cancelled` (a prompt cut the
+   * call before it ran), `user-rejected`, `permission-rule` and others. Empty when the CLI says nothing.
+   * </pre>
+   *
+   * <code>string denied = 12 [json_name = "denied"];</code>
+   * @param value The denied to set.
+   */
+  private void setDenied(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    denied_ = value;
+  }
+  /**
+   * <pre>
+   * For a tool result the CLI marks as a refused call, its own word for why: Claude Code's `cancelled` (a prompt cut the
+   * call before it ran), `user-rejected`, `permission-rule` and others. Empty when the CLI says nothing.
+   * </pre>
+   *
+   * <code>string denied = 12 [json_name = "denied"];</code>
+   */
+  private void clearDenied() {
+
+    denied_ = getDefaultInstance().getDenied();
+  }
+  /**
+   * <pre>
+   * For a tool result the CLI marks as a refused call, its own word for why: Claude Code's `cancelled` (a prompt cut the
+   * call before it ran), `user-rejected`, `permission-rule` and others. Empty when the CLI says nothing.
+   * </pre>
+   *
+   * <code>string denied = 12 [json_name = "denied"];</code>
+   * @param value The bytes for denied to set.
+   */
+  private void setDeniedBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    denied_ = value.toStringUtf8();
+
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.TranscriptEntry parseFrom(
@@ -1485,6 +1558,80 @@ public  final class TranscriptEntry extends
       return this;
     }
 
+    /**
+     * <pre>
+     * For a tool result the CLI marks as a refused call, its own word for why: Claude Code's `cancelled` (a prompt cut the
+     * call before it ran), `user-rejected`, `permission-rule` and others. Empty when the CLI says nothing.
+     * </pre>
+     *
+     * <code>string denied = 12 [json_name = "denied"];</code>
+     * @return The denied.
+     */
+    @java.lang.Override
+    public java.lang.String getDenied() {
+      return instance.getDenied();
+    }
+    /**
+     * <pre>
+     * For a tool result the CLI marks as a refused call, its own word for why: Claude Code's `cancelled` (a prompt cut the
+     * call before it ran), `user-rejected`, `permission-rule` and others. Empty when the CLI says nothing.
+     * </pre>
+     *
+     * <code>string denied = 12 [json_name = "denied"];</code>
+     * @return The bytes for denied.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getDeniedBytes() {
+      return instance.getDeniedBytes();
+    }
+    /**
+     * <pre>
+     * For a tool result the CLI marks as a refused call, its own word for why: Claude Code's `cancelled` (a prompt cut the
+     * call before it ran), `user-rejected`, `permission-rule` and others. Empty when the CLI says nothing.
+     * </pre>
+     *
+     * <code>string denied = 12 [json_name = "denied"];</code>
+     * @param value The denied to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDenied(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setDenied(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * For a tool result the CLI marks as a refused call, its own word for why: Claude Code's `cancelled` (a prompt cut the
+     * call before it ran), `user-rejected`, `permission-rule` and others. Empty when the CLI says nothing.
+     * </pre>
+     *
+     * <code>string denied = 12 [json_name = "denied"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearDenied() {
+      copyOnWrite();
+      instance.clearDenied();
+      return this;
+    }
+    /**
+     * <pre>
+     * For a tool result the CLI marks as a refused call, its own word for why: Claude Code's `cancelled` (a prompt cut the
+     * call before it ran), `user-rejected`, `permission-rule` and others. Empty when the CLI says nothing.
+     * </pre>
+     *
+     * <code>string denied = 12 [json_name = "denied"];</code>
+     * @param value The bytes for denied to set.
+     * @return This builder for chaining.
+     */
+    public Builder setDeniedBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setDeniedBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.TranscriptEntry)
   }
   @java.lang.Override
@@ -1514,11 +1661,12 @@ public  final class TranscriptEntry extends
             "offset_",
             "questions_",
             dev.agentmesh.gen.agentmesh.v1.PromptQuestion.class,
+            "denied_",
           };
           java.lang.String info =
-              "\u0000\u000b\u0000\u0001\u0001\u000b\u000b\u0000\u0001\u0000\u0001\u0208\u0002\u1009" +
-              "\u0000\u0003\f\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0007\t\u0007\n" +
-              "\u0002\u000b\u001b";
+              "\u0000\f\u0000\u0001\u0001\f\f\u0000\u0001\u0000\u0001\u0208\u0002\u1009\u0000\u0003" +
+              "\f\u0004\u0208\u0005\u0208\u0006\u0208\u0007\u0208\b\u0007\t\u0007\n\u0002\u000b" +
+              "\u001b\f\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

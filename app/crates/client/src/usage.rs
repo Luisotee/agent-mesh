@@ -1,7 +1,7 @@
 //! What each plan has left, as the bars and holds the app shows (`mesh usage`).
 
 use crate::models::{Vendor, cli_name};
-use crate::proto::{AgyTierPick, AgyUsageRow, ClaudeUsage, CliModels, CliUsageWindow, GetUsageResponse, GoUsageWindow, ModelHold, PlanCost};
+use crate::proto::{AgyTierPick, AgyUsageRow, ClaudeUsage, CliModels, CliUsageWindow, GetUsageResponse, GoUsageWindow, ModelHold, PlanCost, UsageGap, UsageGapReason};
 use crate::state::millis;
 
 /// The usage of a host's plans, as last read.
@@ -29,6 +29,30 @@ pub struct Quota {
     /// The CLI's id, as a hold names it.
     cli: String,
     pub windows: Vec<Window>,
+    /// Why a span has no window here, as the host says it.
+    gaps: Vec<Gap>,
+}
+
+/// A span a plan's meter gives no figure for.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Gap {
+    span: Span,
+    /// In two words: "No limit", "Off now", "Not reported".
+    pub word: &'static str,
+    /// One sentence on it.
+    pub about: String,
+}
+
+impl Gap {
+    fn of(g: &UsageGap) -> Self {
+        let word = match g.reason() {
+            UsageGapReason::NoLimit => "No limit",
+            UsageGapReason::Off => "Off now",
+            UsageGapReason::NotReported => "Not reported",
+            UsageGapReason::Unspecified => "No figure",
+        };
+        Self { span: span_of(&g.window), word, about: g.about.clone() }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -105,6 +129,11 @@ impl Quota {
         if self.account.is_empty() { self.name.clone() } else { format!("{} ({})", self.name, self.account_name) }
     }
 
+    /// Why there is no window of a span; an older host doesn't say.
+    pub fn gap(&self, span: Span) -> Gap {
+        self.gaps.iter().find(|g| g.span == span).cloned().unwrap_or(Gap { span, word: "No figure", about: "This computer's agent-mesh is too old to say why".into() })
+    }
+
     fn shown(&self) -> impl Iterator<Item = &Window> {
         let all_minor = self.windows.iter().all(|w| w.minor);
         self.windows.iter().filter(move |w| all_minor || !w.minor)
@@ -170,6 +199,9 @@ impl Usage {
         for a in &u.accounts {
             quotas.extend(self::quotas(a.claude.as_ref(), &a.agy_rows, &[], &a.go, &a.cli_windows, Some((&a.account, &a.name))));
         }
+        for q in &mut quotas {
+            q.gaps = u.gaps.iter().filter(|g| g.cli == q.cli && g.account == q.account).map(Gap::of).collect();
+        }
         // Stable: each CLI keeps the place its first reading has, and its accounts the host's order.
         let names: Vec<String> = quotas.iter().map(|q| q.name.clone()).collect();
         quotas.sort_by_key(|q| names.iter().position(|n| *n == q.name));
@@ -189,7 +221,7 @@ fn quotas(claude: Option<&ClaudeUsage>, agy: &[AgyUsageRow], tiers: &[AgyTierPic
     let mut add = |vendor: Vendor, cli: &str, name: &str, windows: Vec<Window>| {
         if !windows.is_empty() {
             let (account, account_name) = account.map_or_else(Default::default, |(id, n)| (id.to_owned(), n.to_owned()));
-            out.push(Quota { vendor, name: name.to_owned(), account, account_name, cli: cli.to_owned(), windows });
+            out.push(Quota { vendor, name: name.to_owned(), account, account_name, cli: cli.to_owned(), windows, gaps: Vec::new() });
         }
     };
     add(Vendor::Claude, "claude", "Claude", claude.map(claude_windows).unwrap_or_default());

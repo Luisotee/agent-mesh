@@ -4,7 +4,7 @@ use crate::defaults;
 use crate::parts::Tip as _;
 use agent_mesh_client::lists::{Bucket, Exit, Stage, exit_of};
 use agent_mesh_client::proto::{AgentRole, AgentState, PermissionKind};
-use agent_mesh_client::words::{doing, last_word};
+use agent_mesh_client::words::{doing, ended_words, last_word};
 use agent_mesh_client::words::{short_time, wait_until};
 use std::sync::Arc;
 use std::time::UNIX_EPOCH;
@@ -128,7 +128,9 @@ impl Shell {
             return v_flex().size_full().into_any_element();
         };
         let tone = self.tone_of(entry);
-        let leads = self.ranked(entry, &entry.leads);
+        // One that is over keeps its row while its chat is open.
+        let open = entry.earlier.iter().filter(|l| self.nav.run.as_deref() == Some(&l.run.id));
+        let leads = self.ranked(entry, &entry.leads.iter().chain(open).copied().collect::<Vec<_>>());
         // Whether a stopped agent had reported is in its run's messages.
         for lead in leads.iter().filter(|l| !self.state().messages.contains_key(&l.run.id)) {
             if lead.finished.iter().chain(lead.folded.values().flatten()).any(|a| a.state() == AgentState::Retired || a.state() == AgentState::Exited && exit_of(a) == Exit::Stopped)
@@ -447,11 +449,16 @@ impl Shell {
         (if lit { avatar } else { avatar.unlit(tone.color) }, lit)
     }
 
-    /// A finished agent's row, with how its work ended.
-    fn over_node(&self, run: &str, a: &Arc<Agent>, size: f32, tone: Tone, cx: &mut Context<Self>) -> Node {
+    /// How a finished agent's work ended, and whether it ended well.
+    fn ended_as(&self, a: &Agent) -> (&'static str, bool) {
         let view = self.state().lists.agents.get(&a.id);
         let failed = view.is_some_and(|v| v.stage == Some(Stage::Failed));
-        let (word, well) = last_word(a, self.state().pull_requests.get(&a.id).map(|p| &**p), failed, view.is_some_and(|v| v.cut_short));
+        last_word(a, self.state().pull_requests.get(&a.id).map(|p| &**p), failed, view.is_some_and(|v| v.cut_short))
+    }
+
+    /// A finished agent's row, with how its work ended.
+    fn over_node(&self, run: &str, a: &Arc<Agent>, size: f32, tone: Tone, cx: &mut Context<Self>) -> Node {
+        let (word, well) = self.ended_as(a);
         let badge = match word {
             _ if well => Badge::Done,
             "Stopped" => Badge::Stopped,
@@ -468,9 +475,10 @@ impl Shell {
             return Vec::new();
         }
         let count = done.len();
+        let words = ended_words(count, done.iter().filter(|a| self.ended_as(a).0 == "Failed").count());
         let shown = self.unfolded.get(run).copied();
         let chevron = if shown.is_some() { IconName::ChevronDown } else { IconName::ChevronRight };
-        let mut nodes = vec![self.slim_node(run, format!("done-{run}"), Some(chevron), format!("{count} done"), if shown.is_some() { 0 } else { DONE_STEP }, cx)];
+        let mut nodes = vec![self.slim_node(run, format!("done-{run}"), Some(chevron), words, if shown.is_some() { 0 } else { DONE_STEP }, cx)];
         if let Some(shown) = shown {
             done.sort_by_key(|a| std::cmp::Reverse(a.last_activity.as_ref().or(a.created_at.as_ref()).map(|t| (t.seconds, t.nanos))));
             nodes.extend(done.iter().take(shown).map(|a| self.over_node(run, a, HELPER_ICON, tone, cx)));

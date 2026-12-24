@@ -76,8 +76,8 @@ data class ProjectTab(
 
 fun isWorking(a: Agent?): Boolean = a?.state == AgentState.AGENT_STATE_WORKING || a?.state == AgentState.AGENT_STATE_STARTING
 
-/** Folded under "N done": it ended, not by failing, isn't about to be brought back, and asks nothing. */
-fun isDone(a: Agent, asks: Boolean): Boolean = ended(a) && !comesBack(a) && !asks && exitKind(a) != ExitKind.Failed
+/** Folded under "N done, N failed": it ended, isn't about to be brought back, and asks nothing. */
+fun isDone(a: Agent, asks: Boolean): Boolean = ended(a) && !comesBack(a) && !asks
 
 private fun ended(a: Agent) = a.state == AgentState.AGENT_STATE_EXITED || a.state == AgentState.AGENT_STATE_RETIRED
 

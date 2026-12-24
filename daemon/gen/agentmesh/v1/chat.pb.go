@@ -223,7 +223,10 @@ type TranscriptEntry struct {
 	Offset int64 `protobuf:"varint,10,opt,name=offset,proto3" json:"offset,omitempty"`
 	// For a tool call that is a question to the user (Claude's `AskUserQuestion`): what it asks, so the chat can show
 	// it after it was answered. `tool_input` is its one-line summary.
-	Questions     []*PromptQuestion `protobuf:"bytes,11,rep,name=questions,proto3" json:"questions,omitempty"`
+	Questions []*PromptQuestion `protobuf:"bytes,11,rep,name=questions,proto3" json:"questions,omitempty"`
+	// For a tool result the CLI marks as a refused call, its own word for why: Claude Code's `cancelled` (a prompt cut the
+	// call before it ran), `user-rejected`, `permission-rule` and others. Empty when the CLI says nothing.
+	Denied        string `protobuf:"bytes,12,opt,name=denied,proto3" json:"denied,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -333,6 +336,13 @@ func (x *TranscriptEntry) GetQuestions() []*PromptQuestion {
 		return x.Questions
 	}
 	return nil
+}
+
+func (x *TranscriptEntry) GetDenied() string {
+	if x != nil {
+		return x.Denied
+	}
+	return ""
 }
 
 // One question of an `AskUserQuestion`.
@@ -2464,7 +2474,7 @@ var File_agentmesh_v1_chat_proto protoreflect.FileDescriptor
 
 const file_agentmesh_v1_chat_proto_rawDesc = "" +
 	"\n" +
-	"\x17agentmesh/v1/chat.proto\x12\fagentmesh.v1\x1a\x1aagentmesh/v1/options.proto\x1a\x18agentmesh/v1/types.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf7\x02\n" +
+	"\x17agentmesh/v1/chat.proto\x12\fagentmesh.v1\x1a\x1aagentmesh/v1/options.proto\x1a\x18agentmesh/v1/types.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8f\x03\n" +
 	"\x0fTranscriptEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12.\n" +
 	"\x04time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\x120\n" +
@@ -2478,7 +2488,8 @@ const file_agentmesh_v1_chat_proto_rawDesc = "" +
 	"\ttruncated\x18\t \x01(\bR\ttruncated\x12\x16\n" +
 	"\x06offset\x18\n" +
 	" \x01(\x03R\x06offset\x12:\n" +
-	"\tquestions\x18\v \x03(\v2\x1c.agentmesh.v1.PromptQuestionR\tquestions\"\x9d\x01\n" +
+	"\tquestions\x18\v \x03(\v2\x1c.agentmesh.v1.PromptQuestionR\tquestions\x12\x16\n" +
+	"\x06denied\x18\f \x01(\tR\x06denied\"\x9d\x01\n" +
 	"\x0ePromptQuestion\x12\x1a\n" +
 	"\bquestion\x18\x01 \x01(\tR\bquestion\x12\x16\n" +
 	"\x06header\x18\x02 \x01(\tR\x06header\x12!\n" +

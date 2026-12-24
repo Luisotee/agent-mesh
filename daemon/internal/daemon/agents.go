@@ -501,6 +501,7 @@ func (d *Daemon) recordExit(ctx context.Context, terminalID, agentID, reopenID s
 	claimed, replaced, realExit, owner := false, false, false, ""
 	var alert *v1.Message
 	exiting := d.agentOfExit(ctx, terminalID, agentID, reopenID)
+	d.lastRefusal(ctx, exiting)        // a person's that nothing has read yet is kept, while its terminal is known
 	words := d.exitWords(ctx, exiting) // read before the write that records the exit
 	printed := ""
 	if exiting != nil && !stopped(exiting) && !exiting.HadTurn && code > 0 && signal == 0 && reason == "exited" {
@@ -1093,6 +1094,14 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 	typed := slices.ContainsFunc(dec.Msg.Events, func(ev *adapterv1.AgentEvent) bool {
 		return ev.GetTurnStarted() != nil && !ev.GetTurnStarted().ByMesh
 	}) && d.typedTurn(ctx, a)
+	if a.State == v1.AgentState_AGENT_STATE_WORKING && slices.ContainsFunc(dec.Msg.Events, func(ev *adapterv1.AgentEvent) bool { return ev.GetTurnStarted() != nil }) {
+		d.expectRefusal(a) // a prompt went into a running turn: it may have cut a call
+	}
+	if slices.ContainsFunc(dec.Msg.Events, func(ev *adapterv1.AgentEvent) bool {
+		return ev.GetTurnStarted() != nil && !ev.GetTurnStarted().ByMesh
+	}) {
+		d.goBG(func() { d.personSeen(context.WithoutCancel(ctx), a, d.now()) }) // it may be a line they typed: only the terminal host says so
+	}
 	turnStarted := slices.ContainsFunc(dec.Msg.Events, func(ev *adapterv1.AgentEvent) bool { return ev.GetTurnStarted() != nil })
 	// The files as the turn finds them, before the CLI goes on (it waits for this hook). OpenCode and Copilot report a
 	// typed prompt after the turn is under way, so theirs is the end of the turn before.
@@ -1169,7 +1178,8 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 		// A busy agent learns within this tool call that an answer it waits on is waiting (busynotice.go): the hook
 		// prints the line in its CLI's shape. It marks nothing delivered or read. No decoded events means the hook
 		// was a foreign session's (agy/Grok decode those to nothing), whose model is not this agent's.
-		out.Context = d.busyNoticeFromHook(ctx, a, req.Payload, fired.AsTime())
+		// First what frees it: that nobody refused the call it may be waiting on (refusal.go).
+		out.Context = hookText(strings.TrimSpace(d.refusalFromHook(ctx, a, req.Payload, fired.AsTime()) + "\n" + d.busyNoticeFromHook(ctx, a, req.Payload, fired.AsTime())))
 	}
 	if out.State == v1.AgentState_AGENT_STATE_IDLE {
 		if cur, err := d.store.Read(ctx).GetAgent(a.Id); err == nil {
@@ -2162,6 +2172,11 @@ func (d *Daemon) spawnAgentOnce(ctx context.Context, req *connect.Request[v1.Spa
 			task := withOpenCodeBodyNote(kind, m.Task)
 			if workTold != "" {
 				task += "\n\n" + workTold
+			}
+			if role == v1.AgentRole_AGENT_ROLE_WORKER && IsAgent(actor.GetClass()) && ctx.Value(successorCtxKey{}) == nil {
+				if left := d.refusalsLeft(tx.Reader, runID, top); left != "" {
+					task += "\n\n" + left
+				}
 			}
 			msg := &v1.Message{Id: ids.New("m", 10), RunId: runID, From: tx.Actor, ToId: agent.Id, ToName: name,
 				Type: v1.MessageType_MESSAGE_TYPE_TASK, Body: task, CreatedAt: timestamppb.New(tx.Now())}

@@ -13,8 +13,8 @@ import { placeOf, type HostLists } from './use'
 const inTerminal = (t: EventTarget | null) => t instanceof Element && !!t.closest('.xterm')
 
 /** The shortcuts, with the keys the first computer's settings give them (`app.keys.*`); from inside a terminal only the one that leaves it. */
-export function useKeys(all: HostLists[], next: { host: string; agent: string } | undefined): void {
-  const { tiles } = useRail(all)
+export function useKeys(all: HostLists[], next: { host: string; agent: string } | undefined, /** The open project's key. */ open: string | undefined): void {
+  const { tiles } = useRail(all, open)
   const now = useRef({ all, next, tiles })
   now.current = { all, next, tiles }
   useEffect(() => {

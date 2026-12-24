@@ -3920,6 +3920,9 @@ message SendMessageRequest {
   // ends at the first pass, not per head). The daemon wakes the worker with `body` as its next task when it ends; a
   // wait ends at 7 days in any case.
   string on_pr = 13;
+  // With `on_pr`: "merge" or "checks", above. Without it, for a wait to your own parent: what you wait for, "job"
+  // (something running that ends by itself; give `until` when the daemon can't see it) or "person" (a word from your lead
+  // or the user: your lead is rung to settle it). Not given, a wait with nothing of yours running counts as "person".
   string on = 14;
   // Only for a task from a worker's parent or a device, to a worker (`mesh send --type task --redo`): the work it
   // reported, or is doing, is not done or not right, so this task sends it back. `mesh ratings` counts it as a
@@ -3928,6 +3931,16 @@ message SendMessageRequest {
   // Only for a lead that leads another's run too: the run a message is about, where a question to `user` is then kept
   // (its answer goes to whoever leads that run). Empty: the recipient's run, or the lead's own for `user`.
   string run_id = 16;
+  // Required for a question to `user`: why only the user can answer it. "hands": something only they can do (a login, a
+  // captcha, pairing, their device, a payment); "brake": a brake they set (a held PR, `repos.user_merges`,
+  // `repos.user_approves_plans`, `autonomy.ask_before`); "outward": irreversible or public, and not covered by their
+  // request; "refusal": a person refused it (rejected when the daemon's record shows nobody did); "choice": a product,
+  // legal or taste choice with no safe answer. Anything else the lead decides itself.
+  string only = 17;
+  // For a question to `user` that is a "choice", required: what you do if they don't answer.
+  string default = 18;
+  // For any other question to `user`, required: what goes on while it waits.
+  string meanwhile = 19;
 }
 
 message SendMessageResponse {
@@ -3942,6 +3955,8 @@ message SendMessageResponse {
   string held = 4;
   // For a task sent without `about` to a worker or lead that already has one: `about kept: "<the line>"`, so the sender can change it.
   string about_note = 5;
+  // For a question or wait to your parent: what the daemon knows of a person at you (`Message.person_record`).
+  string person_record = 6;
 }
 
 // A task held until another task is reported done (`SendMessageRequest.after`).
@@ -4600,6 +4615,10 @@ message SwitchAgentRequest {
   // Mark a worker's build as front-end work, or not (`--ui`, `--ui=false`). Alone it picks the model again on its tier
   // and CLI; a planner keeps its model and builds as marked once approved. It may go with a tier, model, effort or kind.
   optional bool ui = 15;
+  // Move a worker's work to a new conversation on its own CLI and model, as `now` does to another CLI: for one that will
+  // not go on after a refusal nobody made. Alone, with `why` (required from an agent). Refused for an agent when a person
+  // acted at the worker after its last task: what they said there stands.
+  bool fresh = 16;
 }
 
 message SwitchAgentResponse {
@@ -5086,6 +5105,31 @@ message GetUsageResponse {
   repeated CliUsageWindow cli_windows = 20;
   // One-shot calls (`mesh llm`) by CLI and model over the last 24 hours and 7 days.
   repeated OneShotUsage one_shot = 21;
+  // Why a meter in this answer has no figure for its five-hour, weekly or monthly window, of every account. Empty from a
+  // host that predates the field: a client then can't say why.
+  repeated UsageGap gaps = 22;
+}
+
+// UsageGap is a window an account's meter gives no figure for, and why.
+message UsageGap {
+  // The CLI kind ("claude", "agy", "opencode" for OpenCode Go, "codex", "cursor"), and the account ("" the default login).
+  string cli = 1;
+  string account = 2;
+  // "5h", "week" or "month".
+  string window = 3;
+  UsageGapReason reason = 4;
+  // One sentence on it, for a person.
+  string about = 5;
+}
+
+enum UsageGapReason {
+  USAGE_GAP_REASON_UNSPECIFIED = 0;
+  // The CLI's plans have no such limit.
+  USAGE_GAP_REASON_NO_LIMIT = 1;
+  // The CLI names the limit and says it is off now.
+  USAGE_GAP_REASON_OFF = 2;
+  // The CLI didn't give it this time; the plan may have it or not.
+  USAGE_GAP_REASON_NOT_REPORTED = 3;
 }
 
 // OneShotUsage is what one-shot calls spent on one CLI and model.
@@ -5110,7 +5154,7 @@ message CliUsageWindow {
   string cli = 1;
   // The account's plan as its meter names it ("Free" for Grok Build's Free plan); "" when the meter names none.
   string plan = 2;
-  // "5h" or "week" (Codex), "week" (Grok Build's pool).
+  // "5h", "week" or "month" (Codex; the month is a person's spend limit), "week" (Grok Build's pool).
   string label = 3;
   double used = 4;
   google.protobuf.Timestamp resets_at = 5;

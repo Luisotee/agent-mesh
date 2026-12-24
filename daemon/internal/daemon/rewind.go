@@ -110,6 +110,9 @@ func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.Rewind
 	if talk && (a.SessionId == "" || a.Kind == claude.Kind && a.Worktree == "") {
 		return nil, failedPrecondition("%s has no conversation the daemon knows of to rewind", a.Name)
 	}
+	if talk {
+		d.lastRefusal(ctx, a) // a person's in the part it leaves is kept
+	}
 	rw := store.Rewind{Rewind: &v1.Rewind{Id: ids.New("w", 10), AgentId: a.Id, Time: timestamppb.New(d.now()), What: what, At: req.Msg.At}}
 	out := &v1.RewindAgentResponse{SessionId: a.SessionId, RewindId: rw.Id}
 	var plan *fileRewind
@@ -612,6 +615,9 @@ func (d *Daemon) UndoRewind(ctx context.Context, req *connect.Request[v1.UndoRew
 	meta := proto.CloneOf(req.Msg.Meta)
 	if meta != nil {
 		meta.ExpiresAt = nil
+	}
+	if rw.OldSession != "" {
+		d.lastRefusal(ctx, a) // a person's in the conversation it leaves is kept
 	}
 	var revived bool
 	rw.Note = ""

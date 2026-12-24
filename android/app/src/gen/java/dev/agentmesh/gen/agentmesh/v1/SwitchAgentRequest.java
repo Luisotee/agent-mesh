@@ -964,6 +964,50 @@ public  final class SwitchAgentRequest extends
     ui_ = false;
   }
 
+  public static final int FRESH_FIELD_NUMBER = 16;
+  private boolean fresh_;
+  /**
+   * <pre>
+   * Move a worker's work to a new conversation on its own CLI and model, as `now` does to another CLI: for one that will
+   * not go on after a refusal nobody made. Alone, with `why` (required from an agent). Refused for an agent when a person
+   * acted at the worker after its last task: what they said there stands.
+   * </pre>
+   *
+   * <code>bool fresh = 16 [json_name = "fresh"];</code>
+   * @return The fresh.
+   */
+  @java.lang.Override
+  public boolean getFresh() {
+    return fresh_;
+  }
+  /**
+   * <pre>
+   * Move a worker's work to a new conversation on its own CLI and model, as `now` does to another CLI: for one that will
+   * not go on after a refusal nobody made. Alone, with `why` (required from an agent). Refused for an agent when a person
+   * acted at the worker after its last task: what they said there stands.
+   * </pre>
+   *
+   * <code>bool fresh = 16 [json_name = "fresh"];</code>
+   * @param value The fresh to set.
+   */
+  private void setFresh(boolean value) {
+    
+    fresh_ = value;
+  }
+  /**
+   * <pre>
+   * Move a worker's work to a new conversation on its own CLI and model, as `now` does to another CLI: for one that will
+   * not go on after a refusal nobody made. Alone, with `why` (required from an agent). Refused for an agent when a person
+   * acted at the worker after its last task: what they said there stands.
+   * </pre>
+   *
+   * <code>bool fresh = 16 [json_name = "fresh"];</code>
+   */
+  private void clearFresh() {
+
+    fresh_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.SwitchAgentRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -2030,6 +2074,52 @@ public  final class SwitchAgentRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Move a worker's work to a new conversation on its own CLI and model, as `now` does to another CLI: for one that will
+     * not go on after a refusal nobody made. Alone, with `why` (required from an agent). Refused for an agent when a person
+     * acted at the worker after its last task: what they said there stands.
+     * </pre>
+     *
+     * <code>bool fresh = 16 [json_name = "fresh"];</code>
+     * @return The fresh.
+     */
+    @java.lang.Override
+    public boolean getFresh() {
+      return instance.getFresh();
+    }
+    /**
+     * <pre>
+     * Move a worker's work to a new conversation on its own CLI and model, as `now` does to another CLI: for one that will
+     * not go on after a refusal nobody made. Alone, with `why` (required from an agent). Refused for an agent when a person
+     * acted at the worker after its last task: what they said there stands.
+     * </pre>
+     *
+     * <code>bool fresh = 16 [json_name = "fresh"];</code>
+     * @param value The fresh to set.
+     * @return This builder for chaining.
+     */
+    public Builder setFresh(boolean value) {
+      copyOnWrite();
+      instance.setFresh(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Move a worker's work to a new conversation on its own CLI and model, as `now` does to another CLI: for one that will
+     * not go on after a refusal nobody made. Alone, with `why` (required from an agent). Refused for an agent when a person
+     * acted at the worker after its last task: what they said there stands.
+     * </pre>
+     *
+     * <code>bool fresh = 16 [json_name = "fresh"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearFresh() {
+      copyOnWrite();
+      instance.clearFresh();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SwitchAgentRequest)
   }
   @java.lang.Override
@@ -2062,11 +2152,13 @@ public  final class SwitchAgentRequest extends
             "runId_",
             "now_",
             "ui_",
+            "fresh_",
           };
           java.lang.String info =
-              "\u0000\u000f\u0000\u0001\u0001\u000f\u000f\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u0010\u0000\u0001\u0001\u0010\u0010\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
               "\u0208\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0007\u0007\u0208\b\u0208\t\u1009" +
-              "\u0001\n\u0208\u000b\u0208\f\u0007\r\u0208\u000e\u0007\u000f\u1007\u0002";
+              "\u0001\n\u0208\u000b\u0208\f\u0007\r\u0208\u000e\u0007\u000f\u1007\u0002\u0010\u0007" +
+              "";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

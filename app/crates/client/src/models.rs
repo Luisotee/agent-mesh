@@ -43,6 +43,8 @@ pub enum Vendor {
     Meituan,
     Nvidia,
     StepFun,
+    Mistral,
+    Reflection,
     /// A local engine's model: it runs on the host, whoever made it.
     Local,
     Other,
@@ -68,6 +70,8 @@ impl Vendor {
             Self::Meituan => "Meituan",
             Self::Nvidia => "NVIDIA",
             Self::StepFun => "StepFun",
+            Self::Mistral => "Mistral AI",
+            Self::Reflection => "Reflection AI",
             Self::Local => "Local engine",
             Self::Other => "Unknown vendor",
         }
@@ -123,6 +127,10 @@ impl Vendor {
             Self::Nvidia
         } else if has(&["stepfun"]) || parts.windows(2).any(|w| w[0] == "step" && digit(w[1])) {
             Self::StepFun
+        } else if has(&["mistral", "ministral", "devstral", "codestral", "magistral"]) {
+            Self::Mistral
+        } else if parts.contains(&"beam") {
+            Self::Reflection
         } else {
             Self::Other
         }
@@ -138,11 +146,38 @@ impl Vendor {
         }
     }
 
-    /// Of a model shown on its own: its maker, else the CLI's.
+    /// Of a model shown on its own: its maker, or its CLI's where the maker is unknown or has no mark we may show (Meta and
+    /// OpenAI allow theirs only with permission).
     pub fn of_model_on(kind: &str, model: &str) -> Self {
         match Self::of_model(model) {
-            Self::Other => Self::of_cli(kind),
+            Self::OpenAi | Self::Other => Self::of_cli(kind),
             v => v,
+        }
+    }
+
+    /// The name of its mark in the app's set; empty for one without. Grok Build (`cursor`) is xAI's; OpenAI's is a terminal of ours, for Codex.
+    pub fn mark(self) -> &'static str {
+        match self {
+            Self::Claude => "claude",
+            Self::Gemini => "gemini",
+            Self::OpenCode => "opencode",
+            Self::Copilot => "copilot",
+            Self::DeepSeek => "deepseek",
+            Self::Moonshot => "moonshot",
+            Self::Zai => "zai",
+            Self::Qwen => "qwen",
+            Self::MiniMax => "minimax",
+            Self::Xiaomi => "xiaomi",
+            Self::Xai | Self::Cursor => "xai",
+            Self::Tencent => "tencent",
+            Self::Meituan => "meituan",
+            Self::Nvidia => "nvidia",
+            Self::StepFun => "stepfun",
+            Self::Mistral => "mistral",
+            Self::Reflection => "reflection",
+            Self::Local => "local",
+            Self::OpenAi => "codex",
+            Self::Other => "",
         }
     }
 }

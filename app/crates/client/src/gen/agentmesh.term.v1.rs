@@ -58,6 +58,10 @@ pub struct Terminal {
     /// When a client with input rights last sent input. The daemon's own writes don't count.
     #[prost(message, optional, tag = "18")]
     pub last_client_input: ::core::option::Option<::prost_types::Timestamp>,
+    /// When such a client last submitted a line it had typed or pasted: an Enter with text of its own before it. The
+    /// daemon's own writes don't count, nor an Enter that answers a dialog.
+    #[prost(message, optional, tag = "19")]
+    pub last_client_submit: ::core::option::Option<::prost_types::Timestamp>,
 }
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct CreateTerminalRequest {
