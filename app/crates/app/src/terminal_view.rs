@@ -524,6 +524,7 @@ impl Render for TerminalPane {
             .cursor_text()
             .on_key_down(cx.listener(Self::key_down))
             .on_scroll(cx.listener(Self::scroll))
+            .capture_any_mouse_down(crate::pan::keeps_middle)
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, e: &MouseDownEvent, window, cx| {
