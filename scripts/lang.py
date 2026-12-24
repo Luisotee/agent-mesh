@@ -255,6 +255,8 @@ def marked(src: Source, suffix: str, path: str) -> tuple[list[Text], set[int], l
         if line not in src.ok and (missing := unfilled(src, name, lits, pos)):
             wrong.append(f"{path}:{line}: `{name}` gives no value for {missing}")
         later = name in ("en", "Say", "N")
+        if later and line not in src.ok and any(ADJACENT.search(x.value) for x in lits):
+            wrong.append(f"{path}:{line}: `{name}` is matched back where it is shown: put text between two placeholders")
         texts.append(Text(lits[-1].value, lits[0].value if want == 2 else None, later, path, line, context))
     return texts, covered, wrong
 
@@ -509,6 +511,7 @@ def grown() -> list[str]:
 
 
 PLACEHOLDER = re.compile(r"\{\w+\}")
+ADJACENT = re.compile(r"\{\w+\}\{\w+\}")
 
 
 def bad_translation(english: str, translated: str) -> str | None:
@@ -535,6 +538,9 @@ def catalog_faults() -> list[str]:
                 # A plural's forms: the singular of a language may leave the number out.
                 forms = value.values() if isinstance(value, dict) else [value]
                 for form in forms:
+                    if not isinstance(form, str):
+                        faults.append(f"{path.relative_to(ROOT).as_posix()}: {english!r} is not a text")
+                        continue
                     why = bad_translation(english, form)
                     # A plural's form may say "one agent" for `{n}`.
                     if why and why.startswith("lost") and isinstance(value, dict):

@@ -243,6 +243,9 @@ macro_rules! en {
     ($text:literal $(, $context:literal)?) => {
         $text
     };
+    ($text:literal, $context:literal, $($name:ident = $value:expr),+ $(,)?) => {
+        $crate::lang::fill($text, &[$((stringify!($name), &$value as &dyn ::std::fmt::Display)),+])
+    };
     ($text:literal, $($name:ident = $value:expr),+ $(,)?) => {
         $crate::lang::fill($text, &[$((stringify!($name), &$value as &dyn ::std::fmt::Display)),+])
     };

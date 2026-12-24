@@ -10,6 +10,7 @@ import java.util.Locale
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -67,9 +68,18 @@ fun loadLanguage(context: Context) {
 
 private fun read(context: Context, tag: String): Catalog? = try {
     val file = Json.parseToJsonElement(context.assets.open("lang/$tag.json").bufferedReader().use { it.readText() }).jsonObject
-    Catalog(Locale.forLanguageTag(tag), file["texts"]?.jsonObject ?: JsonObject(emptyMap()), file["patterns"]?.jsonObject ?: JsonObject(emptyMap()))
+    Catalog(Locale.forLanguageTag(tag), section(file["texts"]), section(file["patterns"]))
 } catch (_: Exception) {
     null // not carried yet, or unreadable: English
+}
+
+private fun JsonElement.isText() = this is JsonPrimitive && isString
+
+/** A catalog's `texts` or `patterns`; one that holds anything but texts and plural forms is unreadable. */
+private fun section(found: JsonElement?): JsonObject {
+    val entries = found?.jsonObject ?: return JsonObject(emptyMap())
+    require(entries.values.all { v -> if (v is JsonObject) v.values.all { it.isText() } else v.isText() })
+    return entries
 }
 
 private fun fill(template: String, args: Map<String, Any?>): String =
