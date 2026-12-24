@@ -217,6 +217,8 @@ pub struct Lists {
     pub setup: Option<Arc<Lead>>,
     /// What each agent is doing, by id.
     pub agents: Arc<BTreeMap<String, Arc<AgentView>>>,
+    /// Each agent's id by its name; of two with one name, the one still there.
+    pub(crate) names: Arc<HashMap<String, String>>,
 }
 
 impl Lists {
@@ -331,6 +333,16 @@ impl Lists {
             return s.lists.clone();
         }
         let mut lists = (*s.lists).clone();
+        // The names change far less often than what the agents do.
+        if !same_agents && !(s.agents.len() == before.agents.len() && s.agents.iter().zip(before.agents.iter()).all(|((a, x), (b, y))| a == b && x.name == y.name)) {
+            let mut names = HashMap::with_capacity(s.agents.len());
+            for a in s.agents.values() {
+                if is_alive(a) || !names.contains_key(&a.name) {
+                    names.insert(a.name.clone(), a.id.clone());
+                }
+            }
+            lists.names = Arc::new(names);
+        }
         if !same_waiting {
             lists.waiting = Arc::new(waiting(s));
         }

@@ -40,7 +40,7 @@ pub fn title_of(s: &HostState, a: &Agent) -> String {
 /// A text of the mesh with what each agent is called where it has the agent's id or name.
 pub fn named(s: &HostState, text: &str) -> String {
     // A short name is a word that other words may hold, and a long one may be part of a path or of another's name.
-    let title = |word: &str| (word.len() >= 10).then(|| s.agents.get(word).or_else(|| s.agents.values().find(|a| a.name == word)))?.map(|a| title_of(s, a));
+    let title = |word: &str| (word.len() >= 10).then(|| s.agents.get(word).or_else(|| s.agents.get(s.lists.names.get(word)?)))?.map(|a| title_of(s, a));
     let part = |c: char| c.is_alphanumeric() || matches!(c, '-' | '_' | '/');
     text.split_inclusive(|c| !part(c))
         .map(|piece| {
