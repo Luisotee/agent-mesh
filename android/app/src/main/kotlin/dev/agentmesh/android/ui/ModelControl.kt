@@ -92,8 +92,8 @@ private val VERSION = Regex("(?<=[A-Za-z])[ -]\\d.*$")
 fun DraftModelChip(kind: String, model: String, effort: String, account: String = "", modifier: Modifier = Modifier, defaultModel: String = "", defaultEffort: String = "", onClick: () -> Unit) {
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier.clickable(onClick = onClick).testTag("draft-model")) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            VendorIcon(kind, model.ifEmpty { defaultModel }, size = 14.dp)
-            Text(listOf(if (model.isNotEmpty()) choiceLabel(model) else if (defaultModel.isNotEmpty()) choiceLabel(defaultModel) else "${cliName(kind)}'s own", effort.ifEmpty { if (model.isEmpty()) defaultEffort else "" }.let { if (it.isEmpty()) "" else effortLabel(it) }, account).filter { it.isNotEmpty() }.joinToString(", "), Modifier.testTag("draft-model-text"), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (kind.isNotEmpty()) VendorIcon(kind, model.ifEmpty { defaultModel }, size = 14.dp)
+            Text(listOf(if (model.isNotEmpty()) choiceLabel(model) else if (defaultModel.isNotEmpty()) choiceLabel(defaultModel) else if (kind.isEmpty()) "Automatic" else "${cliName(kind)}'s own", effort.ifEmpty { if (model.isEmpty()) defaultEffort else "" }.let { if (it.isEmpty()) "" else effortLabel(it) }, account).filter { it.isNotEmpty() }.joinToString(", "), Modifier.testTag("draft-model-text"), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Icon(Lucide.ChevronDown, null, Modifier.size(16.dp))
         }
     }
