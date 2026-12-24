@@ -545,21 +545,23 @@ def write_todo() -> None:
 
 
 def main(argv: list[str]) -> int:
-    match argv:
-        case ["check", part] if part in PARTS:
-            return check(part, None)
-        case ["check", part, "--file", path] if part in PARTS:
-            return check(part, path)
-        case ["texts", *rest] if all(p in PARTS for p in rest):
-            print(json.dumps([t.__dict__ for t in all_texts(rest or list(PARTS))], ensure_ascii=False, indent=1))
-            return 0
-        case ["mark", *paths] if paths:
-            for path in paths:
-                print(f"{path}: {mark((ROOT / path).resolve())} wrapped")
-            return 0
-        case ["todo"]:
-            write_todo()
-            return 0
+    # No `match` statement: macOS still ships a Python without it.
+    command, rest = (argv[0], argv[1:]) if argv else ("", [])
+    if command == "check" and rest and rest[0] in PARTS:
+        if len(rest) == 1:
+            return check(rest[0], None)
+        if len(rest) == 3 and rest[1] == "--file":
+            return check(rest[0], rest[2])
+    elif command == "texts" and all(p in PARTS for p in rest):
+        print(json.dumps([t.__dict__ for t in all_texts(rest or list(PARTS))], ensure_ascii=False, indent=1))
+        return 0
+    elif command == "mark" and rest:
+        for path in rest:
+            print(f"{path}: {mark((ROOT / path).resolve())} wrapped")
+        return 0
+    elif command == "todo" and not rest:
+        write_todo()
+        return 0
     print(__doc__, file=sys.stderr)
     return 2
 
