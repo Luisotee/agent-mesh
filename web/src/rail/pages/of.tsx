@@ -1,7 +1,7 @@
 import { Folder } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { go } from '../router'
-import { useLists, type HostLists } from '../use'
+import { useLists, useOlderRuns, type HostLists } from '../use'
 import type { Project } from '../lists'
 import { Blank, Btn, Column, Page, RowsSkeleton } from './kit'
 
@@ -13,10 +13,11 @@ export function ProjectPage({ id, sub, actions, children }: { id: string; sub?: 
   const at = lists.find((h) => sub?.startsWith(`${h.host.info.id}:`))
   const project = at?.lists.projects.find((p) => p.key === sub)
   const of = at && project ? { at, project } : undefined
+  const older = useOlderRuns(at, !!at?.up && !project)
   return (
     <Page id={id} note={project?.name} actions={of && actions?.(of)}>
       {of ? children(of)
-        : at?.loading ?? lists.some((h) => h.loading) ? <Column><RowsSkeleton /></Column>
+        : older || (at?.loading ?? lists.some((h) => h.loading)) ? <Column><RowsSkeleton /></Column>
         : <Blank icon={Folder} action={<Btn onClick={() => go({ at: 'all' })}>See the projects</Btn>}>This project isn’t there any more, or its computer was removed</Blank>}
     </Page>
   )

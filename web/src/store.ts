@@ -74,6 +74,11 @@ export interface HostState {
   activity: ActivityItem[]
   /** The message an event just told of: what a light runs for, without a walk through all of them. */
   sent?: Message
+  /** The runs that are over were read since the last snapshot (`closed.ts`): until then an unknown agent may be one of theirs. */
+  closedRead?: boolean
+  /** How many closed runs' agents are not read (the older ones), and whether the last try to read them failed. */
+  olderRuns?: number
+  olderFailed?: boolean
   /** The newest notice the user has read, on any of their devices; none from a host that doesn't keep it. */
   activityRead?: bigint
   /** The settings the user or the Operator changed, oldest first, at most `MAX_CHANGES`. */
@@ -178,16 +183,20 @@ const MAX_LOG = 200
 export function applyFrame(s: HostState, frame: Frame): HostState {
   switch (frame.case) {
     case 'snapshot': {
+      // A run leaves the snapshot by closing (or being deleted): one held stays, as closed and with its agents, until the
+      // runs that are over are read again (`closed.ts`).
+      const open = new Set(frame.value.runs.map((r) => r.id))
       const runs: Record<string, Run> = {}
+      for (const r of Object.values(s.runs)) if (!open.has(r.id)) runs[r.id] = r.status === RunStatus.CLOSED ? r : { ...r, status: RunStatus.CLOSED }
       for (const r of frame.value.runs) runs[r.id] = r
-      const agents: Record<string, Agent> = {}
+      const agents = Object.fromEntries(Object.entries(s.agents).filter(([, a]) => a.runId in runs && !open.has(a.runId)))
       for (const a of frame.value.agents) agents[a.id] = a
       // Messages of runs the host no longer lists go; those of the others stay (and are topped up by the loader).
       const messages = Object.fromEntries(Object.entries(s.messages).filter(([, m]) => m.runId in runs))
       const messageLoad = Object.fromEntries(Object.entries(s.messageLoad).filter(([id]) => id in runs))
       // The queues of agents the host no longer has go; the others are listed again by the views that show them.
       const prompts = Object.fromEntries(Object.entries(s.prompts).filter(([id]) => id in agents))
-      return { ...s, synced: true, runs, agents, messages, messageLoad, prompts, snapshots: s.snapshots + 1, activityRead: frame.value.activityRead?.seq, cursor: frame.value.cursor }
+      return { ...s, synced: true, runs, agents, messages, messageLoad, prompts, snapshots: s.snapshots + 1, closedRead: false, activityRead: frame.value.activityRead?.seq, cursor: frame.value.cursor }
     }
     case 'resumed':
       return { ...s, synced: true }
@@ -431,6 +440,11 @@ export function dropPrompt(agentId: string, id: string): (s: HostState) => Parti
   }
 }
 
+/** `planner`'s plan is built by `executor` (`ApproveAgent`'s answer). */
+export function handedOver(planner: string, executor: string): (s: HostState) => HostState {
+  return (s) => withAgent(withAgent(s, planner, (a) => ({ ...a, executorId: executor })), executor, (a) => ({ ...a, plannerId: planner }))
+}
+
 function withRun(s: HostState, id: string, change: (r: Run) => Run): HostState {
   const r = s.runs[id]
   return r ? { ...s, runs: { ...s.runs, [id]: change(r) } } : s
@@ -445,6 +459,25 @@ export function markedRead(s: HostState, runId: string, seq: bigint): HostState 
 function withAgent(s: HostState, id: string, change: (a: Agent) => Agent): HostState {
   const a = s.agents[id]
   return a ? { ...s, agents: { ...s.agents, [id]: change(a) } } : s
+}
+
+/** The host's runs that are over, as `ListRuns` says them; `held` (closed before it was asked) and not listed were deleted. */
+export function withClosedRuns(s: HostState, all: Run[], held: string[]): HostState {
+  const listed = new Set(all.map((r) => r.id))
+  const next = held.filter((id) => !listed.has(id)).reduce(dropRun, s)
+  const runs = { ...next.runs }
+  // One the store has as open was reopened or closed since the list was made: its event says which.
+  for (const r of all) if (r.status === RunStatus.CLOSED && runs[r.id]?.status !== RunStatus.OPEN) runs[r.id] = r
+  return { ...next, runs }
+}
+
+/** The agents of runs that are over, in place of what was held for them. */
+export function withRunAgents(s: HostState, read: Array<{ runId: string; agents: Agent[] }>): Partial<HostState> {
+  const closed = read.filter((x) => s.runs[x.runId]?.status === RunStatus.CLOSED)
+  const ids = new Set(closed.map((x) => x.runId))
+  const agents = Object.fromEntries(Object.entries(s.agents).filter(([, a]) => !ids.has(a.runId)))
+  for (const x of closed) for (const a of x.agents) agents[a.id] = a
+  return { agents }
 }
 
 /** Adds messages (a loaded page) to the ones we have; one we already have, which events may have updated, is kept. */

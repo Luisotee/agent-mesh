@@ -12,9 +12,10 @@ import type { HostRuntime } from '@/model'
 import { modelLabel } from '@/models'
 import { tokens } from '@/usage'
 import { ask } from '../ask'
+import { titled } from '../bell'
 import { deleteOne } from '../entries'
 import { go } from '../router'
-import { useLists, type HostLists } from '../use'
+import { useLists, useOlderRuns, type HostLists } from '../use'
 import { roleName } from '../words'
 import { ago, Blank, Btn, Column, Fact, Group, Nothing, Page, Problem, Row, RowsSkeleton, Section, Tag, useAct, useRead, useReadOnly, useUnreached } from './kit'
 import { PullRow } from './pulls'
@@ -39,6 +40,9 @@ function Of({ at, agentId }: { at: HostLists; agentId: string }) {
   const { host } = at
   const unreached = useUnreached(host)
   const agent = useHostState(host, (s) => s.agents[agentId])
+  // A lead goes by its run's title: drawn again when that changes.
+  useHostState(host, (s) => s.runs[agent?.runId ?? '']?.title)
+  const older = useOlderRuns(at, at.up && !agent)
   const editor = useHostState(host, (s) => !!s.daemon?.capabilities.includes('editor'))
   const canDelete = useHostState(host, (s) => !!s.daemon?.capabilities.includes('delete_run'))
   const locked = useReadOnly(host)
@@ -52,8 +56,8 @@ function Of({ at, agentId }: { at: HostLists; agentId: string }) {
     {!locked && canDelete && <Btn icon={Trash2} aria-label="Delete" className="text-destructive" onClick={() => deleteOne(app, at, agent)} />}
   </>
   return (
-    <Page id="details" note={agent?.name} actions={actions}>
-      {unreached ?? (!agent ? <Gone /> : (
+    <Page id="details" note={agent && titled(host.store.getState(), agent)} actions={actions}>
+      {unreached ?? (!agent ? (older ? <Column><RowsSkeleton /></Column> : <Gone />) : (
         <Column>
           {agent.role === AgentRole.ROOT && <Run host={host} runId={agent.runId} />}
           {agent.archived && <Group><Row icon={Archive} name="Archived" lines={[`Its worktree was removed and its branch ${agent.branch} kept`]} /></Group>}
@@ -80,6 +84,8 @@ function Run({ host, runId }: { host: HostRuntime; runId: string }) {
   const said = useMemo(() => Object.values(messages).filter((m) => m.runId === runId).sort((a, b) => Number((b.createdAt?.seconds ?? 0n) - (a.createdAt?.seconds ?? 0n))), [messages, runId])
   const overview = useRead(host, `overview/${runId}`, () => getRunOverview(host.client, runId), epoch)
   const cost = useRead(host, `cost/${runId}`, () => getCost(host.client, { runId }), '', 30_000)
+  /** The name an agent is known by everywhere else; `name` is for one no longer here. */
+  const known = (id: string | undefined, name: string) => (id && agents[id] ? titled(host.store.getState(), agents[id]) : name)
   const o = overview.value?.overview
   if (!o) return overview.error ? <Problem why={overview.error} onRetry={overview.again} /> : <RowsSkeleton />
   const borrowed = run?.leadId ? agents[run.leadId] : undefined
@@ -90,14 +96,14 @@ function Run({ host, runId }: { host: HostRuntime; runId: string }) {
     <>
       <Group>
         <Row icon={Crown} name={o.title || 'New run'} lines={[o.headline]} actions={!locked && <Btn onClick={rename}>Rename</Btn>} />
-        <Row icon={Bot} name={borrowed && borrowed.runId !== runId ? `Led by ${borrowed.name}` : 'Led by its own lead'} actions={entries.map((e) => <Btn key={e.label} disabled={e.disabled} onClick={e.onSelect}>{e.label.replace(/ to…$|…$/, '')}</Btn>)} />
+        <Row icon={Bot} name={borrowed && borrowed.runId !== runId ? `Led by ${known(borrowed.id, borrowed.name)}` : 'Led by its own lead'} actions={entries.map((e) => <Btn key={e.label} disabled={e.disabled} onClick={e.onSelect}>{e.label.replace(/ to…$|…$/, '')}</Btn>)} />
         {!!used && <Row icon={Gauge} name="Tokens used" lines={[tokens(used)]} />}
       </Group>
       {o.held.length > 0 && <Section name="Held work" count={o.held.length}><Group>{o.held.map((h) => <Held key={h.id} host={host} h={h} locked={locked} onDone={overview.again} />)}</Group></Section>}
       {o.decisions.length > 0 && <Section name="Decided" count={o.decisions.length}><Group>{o.decisions.slice(-SHOWN).reverse().map((d, i) => <Row key={i} icon={Gavel} name={<span className="font-normal">{d.text}</span>} chips={<Tag>{stamp(d.at)}</Tag>} />)}</Group></Section>}
       {said.length > 0 && (
         <Section name="Messages" count={said.length}>
-          <Group>{said.slice(0, SHOWN).map((m) => <Row key={m.id} icon={Mail} name={`${m.from?.name || 'you'} → ${m.toName}`} chips={<Tag>{stamp(m.createdAt)}</Tag>} lines={[m.body.split('\n').find((l) => l.trim())?.slice(0, 150)]} />)}</Group>
+          <Group>{said.slice(0, SHOWN).map((m) => <Row key={m.id} icon={Mail} name={`${known(m.from?.id, m.from?.name || 'you')} → ${known(m.toId, m.toName)}`} chips={<Tag>{stamp(m.createdAt)}</Tag>} lines={[m.body.split('\n').find((l) => l.trim())?.slice(0, 150)]} />)}</Group>
         </Section>
       )}
     </>

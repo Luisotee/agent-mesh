@@ -84,6 +84,9 @@ func (d *Daemon) webappWaitQueued(q store.QueuedAsk, actor *v1.Actor, m *v1.AskR
 			break // the site was held or refused while the ask waited: a CLI takes it now
 		}
 		if d.webappCapFull(r, w) {
+			if d.freeCLINow(ctx, r, actor, m, q) {
+				break // a free or local model that fits can take it now: nobody waits for the site's slot
+			}
 			continue
 		}
 		res, err := d.webappStartQueued(ctx, actor, m, q, w, pk)
@@ -100,6 +103,17 @@ func (d *Daemon) webappWaitQueued(q store.QueuedAsk, actor *v1.Actor, m *v1.AskR
 		break
 	}
 	d.webappCLIFallback(ctx, m, q, actor)
+}
+
+// freeCLINow is whether the ask a full site holds back would start now on a CLI model that costs nothing (a local
+// one, or one free on its plan) and fits it: the walk a fresh ask makes, without the web apps, asked and not started.
+func (d *Daemon) freeCLINow(ctx context.Context, r store.Reader, actor *v1.Actor, m *v1.AskRequest, q store.QueuedAsk) bool {
+	role := "asker"
+	if q.Research {
+		role = "researcher"
+	}
+	pick, err := d.askerWalk(withoutWebApp(ctx), r, role, actor.RunId, q.Top, "", m.Effort, "a queued ask", nil, lean{tier: m.Tier}, "")
+	return err == nil && pick.Kind != "" && pick.Kind != webappPickCLI && d.costFreeRoute(r, pick.Kind, pick.Model)
 }
 
 // webappStartQueued starts a courier for a queued ask. A queued Deep Research ask whose tool is held or gone as of now falls

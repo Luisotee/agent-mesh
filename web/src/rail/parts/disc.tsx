@@ -38,12 +38,13 @@ export function Crown({ size }: { size: number }) {
  * An agent as a round mark: lit in the project's colour while it works, else an outline. A lead wears a crown, a worker
  * the ring of its task.
  */
-export function Disc({ icon, size, lead = false, status, questions = 0, className, lit = status?.working ?? true, does, step }: { icon: LucideIcon; size: number; lead?: boolean; status?: Status; /** How many of its questions wait: from two on its mark counts them. */ questions?: number; className?: string; /** A lead is lit while anyone of its team works. */ lit?: boolean; /** The word for what it does, which gives it its icon. */ does?: string; step?: AgentStep }) {
+export function Disc({ icon, size, lead = false, status, questions = 0, className, lit = status?.working ?? true, does, says, step }: { icon: LucideIcon; size: number; lead?: boolean; status?: Status; /** How many of its questions wait: from two on its mark counts them. */ questions?: number; className?: string; /** A lead is lit while anyone of its team works. */ lit?: boolean; /** The word for what it does, which gives it its icon. */ does?: string; /** The word its row says, which its badge says too. */ says?: string; step?: AgentStep }) {
   const badge = status?.badge
   const inner = size - 6
   const mark = Math.max(16, Math.round(size * 0.36))
   const B = badge && BADGE[badge].icon
   const acted = useActs(`${lit} ${does}`)
+  const word = badge && (badge === 'need' ? BADGE_WORD.need : (says ?? BADGE_WORD[badge]))
   return (
     <span data-disc className={cn('relative grid shrink-0 place-items-center', className)} style={{ width: size, height: size }}>
       <span
@@ -56,7 +57,7 @@ export function Disc({ icon, size, lead = false, status, questions = 0, classNam
       {step !== undefined && <StepRing step={step} size={size} need={badge === 'need'} />}
       {lead && <Crown size={Math.round(size * 0.44)} />}
       {badge && (
-        <span role="img" aria-label={BADGE_WORD[badge]} title={BADGE_WORD[badge]} className={cn('absolute -right-px -bottom-px grid place-items-center rounded-full text-[0.7em] font-extrabold ring-2 ring-(--under,var(--rail-tint))', BADGE[badge].className)} style={{ width: mark, height: mark, fontSize: mark * 0.68 }}>
+        <span role="img" aria-label={word} title={word} className={cn('absolute -right-px -bottom-px grid place-items-center rounded-full text-[0.7em] font-extrabold ring-2 ring-(--under,var(--rail-tint))', BADGE[badge].className)} style={{ width: mark, height: mark, fontSize: mark * 0.68 }}>
           {B ? <B aria-hidden strokeWidth={3} style={{ width: mark * 0.6, height: mark * 0.6 }} /> : questions > 1 ? questions : '!'}
         </span>
       )}

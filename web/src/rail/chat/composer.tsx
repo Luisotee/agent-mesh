@@ -404,7 +404,7 @@ export function Composer({ host, agentId, readOnly, onSent, openTerminal, active
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm text-muted-foreground">{why}</p>
           {!readOnly && replacedBy && run && <Action disabled={busy} onClick={() => { setBusy(true); void giveBack(app, host, run).finally(() => setBusy(false)) }}>Take it back</Action>}
-          {!readOnly && !replacedBy && stopped(agent) && !agent.archived && <Action disabled={busy} onClick={() => { setBusy(true); void resume(app, host.info.id, agent).finally(() => setBusy(false)) }}>Resume</Action>}
+          {!readOnly && !replacedBy && stopped(agent) && <Action disabled={busy} onClick={() => { setBusy(true); void resume(app, host.info.id, agent).finally(() => setBusy(false)) }}>Resume</Action>}
         </div>
       )}
       {unstopped && <p role="alert" className="text-sm text-needtx">{unstopped}</p>}

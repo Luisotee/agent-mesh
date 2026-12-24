@@ -175,8 +175,10 @@ function reports(messages: Record<string, Message>): Map<string, Message> {
 }
 
 function viewsOf(s: HostState): Record<string, View> {
-  const asks = new Map(s.waiting.filter((w) => w.forUser).map((w) => [w.agentId, w]))
-  const prompts = new Map(s.permissions.filter((p) => !heldForLead(p)).map((p) => [p.agentId, p]))
+  // Nothing of a closed run waits: the host ends some prompts with no event, so one may still be held here.
+  const over = (id: string) => s.runs[s.agents[id]?.runId ?? '']?.status === RunStatus.CLOSED
+  const asks = new Map(s.waiting.filter((w) => w.forUser && !over(w.agentId)).map((w) => [w.agentId, w]))
+  const prompts = new Map(s.permissions.filter((p) => !heldForLead(p) && !over(p.agentId)).map((p) => [p.agentId, p]))
   const reported = reports(s.messages)
   const helpers = new Map<string, number>()
   const busy = new Map<string, Set<string>>()
@@ -205,7 +207,7 @@ function viewsOf(s: HostState): Record<string, View> {
       bucket: bucketOf(a, !!f.ask || !!f.prompt, prs, goesOn),
       workers: mine.size,
       // Without the run's messages nobody knows whether it reported.
-      cutShort: a.role === AgentRole.WORKER && stopped && s.messageLoad[a.runId] === 'loaded' && !f.report && !prs.some((p) => p.state === 'merged'),
+      cutShort: a.role === AgentRole.WORKER && stopped && !a.executorId && s.messageLoad[a.runId] === 'loaded' && !f.report && !prs.some((p) => p.state === 'merged'),
     }
   }
   return out
@@ -245,8 +247,10 @@ function leadsOf(hostId: string, s: HostState, asking: ReadonlySet<string>): Lea
   const out: Lead[] = []
   for (const run of Object.values(s.runs)) {
     const members = (byRun.get(run.id) ?? []).sort(order)
-    if (members.length > 0 && members.every((a) => a.archived)) continue
-    const lead = members.find((a) => a.role === AgentRole.ROOT && !a.archived)
+    // The host archives a stopped lead by itself: its run is still one of the finished ones, opened at that lead.
+    const archived = members.length > 0 && members.every((a) => a.archived)
+    const roots = members.filter((a) => a.role === AgentRole.ROOT)
+    const lead = roots.find((a) => !a.archived) ?? (run.leadId ? undefined : roots[0])
     const known = new Set(members.map((a) => a.id))
     const children = new Map<string, Agent[]>()
     const tops: Agent[] = []
@@ -270,7 +274,7 @@ function leadsOf(hostId: string, s: HostState, asking: ReadonlySet<string>): Lea
     row.finished = members.filter((a) => a.role !== AgentRole.ROOT && !isAlive(a) && !inTree.has(a.id)).sort((a, b) => seenAt(b) - seenAt(a))
     row.needs = shown.filter((a) => asking.has(a.id)).length
     row.last = Math.max(row.created, ...members.map(seenAt))
-    row.earlier = run.status === RunStatus.CLOSED || (members.length > 0 && !members.some(isAlive) && !(row.ledBy && isAlive(row.ledBy)))
+    row.earlier = archived || run.status === RunStatus.CLOSED || (members.length > 0 && !members.some(isAlive) && !(row.ledBy && isAlive(row.ledBy)))
     out.push(row)
   }
   return out.sort((a, b) => b.created - a.created || a.run.id.localeCompare(b.run.id))
@@ -360,7 +364,7 @@ export function listsOf(hostId: string, s: HostState, pinned: string[] = NO_PINS
   const views = viewsOf(s)
   const asking = new Set(Object.keys(views).filter((id) => views[id]!.bucket === 'needs' || views[id]!.stage === 'needs'))
   const leads = leadsOf(hostId, s, asking)
-  const lists: Lists = { views, asking, operator: leads.find((l) => l.run.setup), projects: projectsOf(hostId, s, leads.filter((l) => !l.run.setup), pinned) }
+  const lists: Lists = { views, asking, operator: leads.find((l) => l.run.setup && l.run.status !== RunStatus.CLOSED), projects: projectsOf(hostId, s, leads.filter((l) => !l.run.setup), pinned) }
   cache.set(hostId, { of, lists, until: Math.min(...Object.values(s.agentWaits).map((w) => waitUntil(w) ?? Infinity)) })
   return lists
 }

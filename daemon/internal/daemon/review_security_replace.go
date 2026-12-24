@@ -6,8 +6,10 @@ package daemon
 // CLI). replaceLimitedReviewers is the pass beside replaceStuckReviewers: a pending reviewer asked alone (security or not) whose limit
 // outlasts limitWait is replaced by the next usable entry of `review.security.chain` (the pick sees the hold the
 // limit left), in the same ask, and its asker is told. An ask has at most stuckReplacements replacements; with none
-// usable the member is settled as limited and the PR's line says the security review was not run; one whose limit ends
-// within `ask.timeout` of the ask waits for it instead.
+// usable the reviewer waits for its reset and is continued then (its limit notice says so, and it is the one message:
+// issue #833, where the member was settled as "not run" five seconds before that notice and nothing ran for hours),
+// while each pass looks again for a free or local model that can take the review sooner. Only a review nobody reads
+// any more (its asker gone, its PR moved on) is settled as not run.
 
 import (
 	"context"
@@ -58,8 +60,8 @@ func (d *Daemon) replaceLimitedReviewers(ctx context.Context) {
 }
 
 // replaceSingleReviewer takes the place of a limited reviewer asked alone: a security reviewer with the pick of
-// `review.security.chain`, any other with the round's own pick for the ask's size and tier. It settles the member as
-// limited when nothing else can review or the ask's replacements are used up (stuckReplacements, as a round's).
+// `review.security.chain`, any other with the round's own pick for the ask's size and tier. With nothing else to
+// review, or the ask's replacements used up (stuckReplacements, as a round's), the reviewer waits for its reset.
 func (d *Daemon) replaceSingleReviewer(ctx context.Context, askID string, old *v1.Agent, until time.Time) {
 	r := d.store.Read(ctx)
 	a, err := r.GetAsk(askID)
@@ -71,12 +73,16 @@ func (d *Daemon) replaceSingleReviewer(ctx context.Context, askID string, old *v
 	if a.Security {
 		what = "security review"
 	}
-	giveUp := func(why string) {
-		if until.Before(a.CreatedAt.AsTime().Add(d.askTimeoutOf(r))) {
-			// Its reviewer answers within the wait: nothing is settled, and a later pass looks again.
+	// wait leaves the reviewer to its reset: nothing is settled, so meshd continues it then (settleLimit, or
+	// wakeLimitedPass for one parked meanwhile) and its `done` still comes, and a later pass looks again for a model that
+	// can take the review sooner. Its limit notice already says so: with no other reason to give, nothing more is told.
+	wait := func(why string) {
+		if why != "" {
 			d.tellBlocked(ctx, r, old, why)
-			return
 		}
+	}
+	// giveUp settles a review nobody will read (its asker is gone, its PR moved on) as not run.
+	giveUp := func(why string) {
 		var ring *v1.Message
 		err := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
 			cur, err := tx.GetAsk(askID)
@@ -103,11 +109,11 @@ func (d *Daemon) replaceSingleReviewer(ctx context.Context, askID string, old *v
 		d.ringMsg(ring)
 	}
 	if replacedIn(a) >= stuckReplacements {
-		giveUp("the ask's replacements are used up")
+		wait("the ask's replacements are used up")
 		return
 	}
 	if namedByCaller(old) {
-		giveUp("its model was named by the user, so it is not moved to another one")
+		wait("its model was named by the user, so it is not moved to another one")
 		return
 	}
 	caller, err := d.getAgent(r, a.CallerId)
@@ -137,8 +143,8 @@ func (d *Daemon) replaceSingleReviewer(ctx context.Context, askID string, old *v
 			pick = picks[0]
 		}
 	}
-	if !ok || d.peakOf(r, pick.Kind, pick.Model).ok() || sameModel(old.Model, pick.Model) || sameModel(old.ObservedModel, pick.Model) {
-		giveUp("no other reviewer can take it now")
+	if !ok || pick.wait.ok() || d.peakOf(r, pick.Kind, pick.Model).ok() || sameModel(old.Model, pick.Model) || sameModel(old.ObservedModel, pick.Model) {
+		wait("") // no other reviewer can take it now
 		d.log.Debug("no replacement for a limited reviewer", "ask", askID, "notes", notes)
 		return
 	}
@@ -148,7 +154,7 @@ func (d *Daemon) replaceSingleReviewer(ctx context.Context, askID string, old *v
 		job: reviewJobOf(a.Size, tier, false, a.Security), profile: pick.Profile, body: a.Body, class: d.classifyPR(ctx, r, a.Repo, pr),
 		security: a.Security, meta: &v1.RequestMeta{MutationId: "single-limited:" + a.Id + ":" + old.Id}})
 	if agent == nil {
-		giveUp("the next reviewer could not start: " + firstLine(member.Line))
+		wait("the next reviewer could not start: " + firstLine(member.Line))
 		return
 	}
 	member.Line = "asked alone: its `done` comes to you directly"

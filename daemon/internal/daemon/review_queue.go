@@ -51,6 +51,9 @@ func (d *Daemon) roundPeak(r store.Reader, reviewers string, picks []reviewerPic
 			continue
 		}
 		pk := d.peakOf(r, p.Kind, p.Model)
+		if !pk.ok() {
+			pk = p.wait
+		}
 		if !pk.ok() && !relay {
 			pk = d.patientPickWait(r, ln, p.Kind, p.Model)
 		}
@@ -59,6 +62,16 @@ func (d *Daemon) roundPeak(r store.Reader, reviewers string, picks []reviewerPic
 		}
 	}
 	return out
+}
+
+// nextLook is when a queued round is looked at again: at the end of what it waits for, and after patientRoundPoll at
+// the latest, since another model that fits may be free before then (a peak window's own model is not started early:
+// the round only picks again). A relay's step keeps its own time.
+func (d *Daemon) nextLook(wait peakChoice, relay bool) time.Time {
+	if relay {
+		return wait.releaseAt
+	}
+	return soonerOf(wait.releaseAt, d.now().Add(patientRoundPoll))
 }
 
 // peakWait is when the peak window a queued ask waits for ends, false when it waits for none now.
@@ -74,7 +87,7 @@ func (d *Daemon) peakWait(askID string) (time.Time, bool) {
 // queuedNoteOf is the note a queued ask's answer carries: what it waits for. A relay step waits for a held model.
 func (d *Daemon) queuedNoteOf(a *v1.Ask) string {
 	if until, ok := d.peakWait(a.Id); ok {
-		return fmt.Sprintf("queued: a reviewer's model is in a peak window, or a patient round waits for its free or local model; it is looked at again at %s, the %s starts once it can, and its answers come as usual. Do not ask it again",
+		return fmt.Sprintf("queued: a reviewer's model is in a peak window or at its limit, or a patient round waits for its free or local model; it is looked at again at %s, the %s starts by itself once it can, and its answers come as usual. Do not ask it again",
 			holdWhen(until, d.nowTime()), queuedWhat(a))
 	}
 	if a.RelayStep > 0 {
@@ -140,7 +153,8 @@ func (d *Daemon) queueable(ctx context.Context, actor *v1.Actor, running []strin
 }
 
 // queueRound stores a round as QUEUED. m has its defaults filled in; its mutation id names the ask the round becomes.
-func (d *Daemon) queueRound(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, ask *v1.Ask, admit func(store.Reader) error) (*connect.Response[v1.AskResponse], error) {
+// why goes into the answer: what the round waits for.
+func (d *Daemon) queueRound(ctx context.Context, actor *v1.Actor, m *v1.AskRequest, ask *v1.Ask, admit func(store.Reader) error, why ...string) (*connect.Response[v1.AskResponse], error) {
 	m = proto.Clone(m).(*v1.AskRequest)
 	if m.Meta.GetMutationId() == "" {
 		m.Meta = &v1.RequestMeta{MutationId: ids.New("q", 16)}
@@ -168,7 +182,7 @@ func (d *Daemon) queueRound(ctx context.Context, actor *v1.Actor, m *v1.AskReque
 	}); err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1.AskResponse{Ask: ask, Notes: []string{d.queuedNoteOf(ask)}}), nil
+	return connect.NewResponse(&v1.AskResponse{Ask: ask, Notes: append([]string{d.queuedNoteOf(ask)}, why...)}), nil
 }
 
 // reviewQueueLoop starts queued rounds, looking every roomPoll.
@@ -255,8 +269,15 @@ func (d *Daemon) startQueuedRounds(ctx context.Context) {
 			if d.nowTime().Before(peakEnd) {
 				continue // it holds no round behind it
 			}
-			if !expired && !d.roomFor(r, "a review round", nil) {
+			// Past `review.wait_room` a round with no room is not given up: its caller hears once that it waits on, up to
+			// the longest wait of a queued ask (waitedOut).
+			if (!expired || maxWait > 0 && d.secondsLeaf(r, "pace.patient.max_wait") > 0 && !d.waitedOut(r, a)) && !d.roomFor(r, "a review round", nil) {
 				full = true
+				if _, told := d.roomTold.LoadOrStore(a.Id, true); expired && !told {
+					d.tellQueued(ctx, caller, fmt.Sprintf("[mesh asks %s] your queued %s still waits for room (caps.agents or the memory floor). It starts by itself: do not ask again.", a.Id, queuedWhat(a)), nil)
+				} else if !expired {
+					d.roomTold.Delete(a.Id)
+				}
 				continue
 			}
 		}
@@ -287,6 +308,10 @@ func (d *Daemon) startQueued(ctx context.Context, a *v1.Ask, caller *v1.Agent) {
 	}
 	actor := askerActor(caller, a)
 	actx := withDaemonPick(context.WithValue(auth.WithActor(ctx, actor), queuedRunKey{}, true)) // checked as asked; the slots below are the daemon's picks
+	over := !req.Relay && d.waitedOut(d.store.Read(ctx), a)
+	if over {
+		actx = withWaitOver(actx)
+	}
 	var res *connect.Response[v1.AskResponse]
 	var err error
 	if req.Relay {
@@ -313,10 +338,13 @@ func (d *Daemon) startQueued(ctx context.Context, a *v1.Ask, caller *v1.Agent) {
 	var names []string
 	for _, mem := range res.Msg.Ask.Members {
 		if mem.Status != v1.AskMemberStatus_ASK_MEMBER_STATUS_NOT_ASKED {
-			names = append(names, mem.Name)
+			names = append(names, mem.Name+" on "+routePickName(mem.Kind, orDefaultModel(mem.Model)))
 		}
 	}
 	text := fmt.Sprintf("[mesh asks %s] your queued %s started (%s): its answers come in one message.", a.Id, queuedWhat(a), strings.Join(names, ", "))
+	if over {
+		text += "\n" + d.waitedNote(a)
+	}
 	if len(res.Msg.Notes) > 0 {
 		text += "\n" + strings.Join(res.Msg.Notes, "\n")
 	}
@@ -326,6 +354,10 @@ func (d *Daemon) startQueued(ctx context.Context, a *v1.Ask, caller *v1.Agent) {
 // queuedWhat names a queued ask for the caller's messages: a relay step, or a review round of the PR.
 func queuedWhat(a *v1.Ask) string {
 	if isQuestionAsk(a) {
+		req := &v1.AskRequest{}
+		if err := proto.Unmarshal(a.QueuedRequest, req); err == nil && req.Review != "" {
+			return "review of " + req.Review
+		}
 		return "question"
 	}
 	if a.RelayStep > 0 {
@@ -338,6 +370,8 @@ func queuedWhat(a *v1.Ask) string {
 // told why.
 func (d *Daemon) dropQueued(ctx context.Context, a *v1.Ask, caller *v1.Agent, why string) {
 	d.forgetQueuedSlot(a.Id)
+	d.roomTold.Delete(a.Id)
+	d.webTried.Delete(a.Id)
 	text := fmt.Sprintf("[mesh asks %s] your queued %s did not start: %s.", a.Id, queuedWhat(a), strings.TrimRight(why, "."))
 	d.tellQueued(ctx, caller, text, func(tx *store.Tx) error {
 		cur, err := tx.GetAsk(a.Id)
