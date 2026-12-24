@@ -3,10 +3,10 @@ import { setMode, setPace } from '@/actions'
 import { cliChoices, cliName, cliUnavailable, firstUsableCli } from '@/cli'
 import { accountName } from '@/accounts'
 import { ActionMenu } from '@/components/ui/menu'
-import { choiceLabel, effortsOf, modelMenuEntries, useModelChoices } from '@/components/model-menu'
+import { choiceLabel, effortsOf, keptEffort, modelMenuEntries, useModelChoices } from '@/components/model-menu'
 import { VendorIcon } from '@/components/vendor-icon'
 import { useApp, useHostState } from '@/context'
-import { loadChoice } from '@/drafts'
+import { choiceKey, loadChoice } from '@/drafts'
 import type { HostRuntime } from '@/model'
 import { effortLabel, refusal } from '@/models'
 import { jsonOf } from '@/prefs'
@@ -16,12 +16,12 @@ import { ask } from '../ask'
 import type { Project } from '../lists'
 import { Action, Empty } from '../parts/bits'
 import { Chip, EffortChip, RuleChip } from '../parts/chips'
-import { go, projectRoute, type Route } from '../router'
+import { go, newRoute } from '../router'
 import type { HostLists, Place } from '../use'
 import { leadTitle } from '../words'
 import { MessageBox, useBox } from './box'
 import { MoreButton } from './more'
-import { AUTOMATIC, NO_MORE, choiceKey, startLead, startWorker, type Pick } from './start'
+import { AUTOMATIC, NO_MORE, startLead, startWorker, type Pick } from './start'
 import { StartCard, starts } from './starts'
 import { PlaceNotes, Where, useChecked, type Picked } from './where'
 
@@ -47,7 +47,7 @@ function useStartOn(host: HostRuntime, role: 'lead' | 'worker', repo: string, pi
         onOpenChange={(o) => o && load()}
         entries={modelMenuEntries({
           clis, loading, kind, model: pick.model, effort: pick.effort, automatic: true, accounts, account: pick.account,
-          onModel: (k, m) => setPick(k === kind ? { ...pick, kind: k, model: m, effort: '' } : { ...AUTOMATIC, kind: k, model: m }),
+          onModel: (k, m) => setPick({ ...(k === kind ? pick : AUTOMATIC), kind: k, model: m, effort: keptEffort(clis.find((c) => c.kind === k), m, pick.effort) }),
           onEffort: (effort) => setPick({ ...pick, effort }),
           onAccount: (a) => setPick({ ...pick, kind, account: a }),
           onOther: () => ask({ title: 'Other model', text: `A model id of ${cliName(kind)} that is not in the list.`, action: 'Use', line: { label: 'Model id', value: pick.model }, run: async (m) => setPick({ ...pick, kind, model: m }) }),
@@ -143,12 +143,12 @@ export function NewLead({ all, projects, place, phone }: { all: HostLists[]; pro
   const pickWhere = (p: Picked) => {
     setError('')
     setOther('ask' in p ? p : undefined)
-    go('project' in p ? { at: 'new', ...(projectRoute(p.project) as { host: string; project: string }) } as Route : { at: 'new' }, true)
+    go(newRoute('project' in p ? p.project : undefined), true)
   }
   const message = (
     <MessageBox
       box={box} host={host} kind={on.kind} field={field} language={more.language || undefined}
-      label="Task" placeholder={phone ? 'What should the lead do?' : 'Describe the task'}
+      label="Task" placeholder="Describe the task"
       onSend={() => void start()}
       chips={<>{on.chips}{!more.plain && rules.chips}<MoreButton host={host} more={more} onMore={setMore} kind={on.kind} repo={repo} /></>}
       send={<Action type="button" fill={project ? 'tone' : 'accent'} disabled={!ready} onClick={() => void start()} title="Enter starts it" className="ml-1 h-[38px] rounded-[11px] px-[18px] text-[15px] max-md:rounded-full">{busy ? 'Starting…' : 'Start'}</Action>}
@@ -179,7 +179,7 @@ export function NewLead({ all, projects, place, phone }: { all: HostLists[]; pro
 /** One more agent for a run that is there. */
 export function AddAgent({ place, phone }: { place: Place; phone: boolean }) {
   const { at, lead } = place
-  if (!at || !lead) return <Empty title="This run is gone" action={<Action onClick={() => go({ at: 'home' })}>All leads</Action>}>It was deleted.</Empty>
+  if (!at || !lead) return <Empty title="This run is gone" action={<Action onClick={() => go({ at: 'all' })}>All projects</Action>}>It was deleted.</Empty>
   return <Add key={lead.run.id} at={at} lead={lead} project={place.project} phone={phone} />
 }
 

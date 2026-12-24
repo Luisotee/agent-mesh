@@ -11,18 +11,6 @@ export const shownModel = (a: Pick<Agent, 'model'> & Partial<Pick<Agent, 'observ
 /** The effort an agent runs at: the one it names, else the one its CLI said it runs at. */
 export const shownEffort = (a: Pick<Agent, 'effort'> & Partial<Pick<Agent, 'observedEffort'>>): string => a.effort || a.observedEffort || ''
 
-/** "claude · Sonnet · high": the CLI, model and effort an agent runs on, as far as the host says. */
-export function runsOn(a: Pick<Agent, 'kind' | 'model' | 'effort'> & Partial<Pick<Agent, 'observedModel' | 'observedEffort'>>): string {
-  const model = shownModel(a)
-  return [a.kind, model && modelLabel(model), shownEffort(a)].filter(Boolean).join(' · ')
-}
-
-/** "Opus 5.5 · high": the model as a label (or "claude default" when neither the agent nor its CLI has said which) and the effort when it has one, as one line of text. Android's `modelLine`. */
-export function modelLine(a: Pick<Agent, 'kind' | 'model' | 'effort'> & Partial<Pick<Agent, 'observedModel' | 'observedEffort'>>): string {
-  const model = shownModel(a)
-  return [model ? modelLabel(model) : `${a.kind || 'CLI'} default`, shownEffort(a)].filter(Boolean).join(' · ')
-}
-
 /** What a reopen under way will run on, for "switching to …" (the host fills the model and effort it resolved). */
 export function pendingText(a: Pick<Agent, 'pendingReopen' | 'model' | 'effort'>): string {
   const r = a.pendingReopen

@@ -166,8 +166,10 @@ Up to v0.6.15 the desktop app was an Electron one. The Rust app has its file nam
 The hosted web client (agent-mesh.luisotee.com) is a static build served by Cloudflare Pages, from Cloudflare's edge, on the free plan: no server of ours carries it, and the relay (`relay.agent-mesh.luisotee.com`) is separate. Each release publishes it from the released commit:
 
 ```bash
-mesh secret run --name cloudflare-pages-deploy -- <checkout>/scripts/deploy-pages.sh --account-id <id>
+mesh secret run --name cloudflare-pages-deploy -- <checkout>/scripts/deploy-pages.sh --account-id <id> --posthog-key <phc_…>
 ```
+
+`--posthog-key` is the public key of the PostHog project that counts the landing page's visits; without it the page counts nothing, so a fork's deploy reports to nobody. Never put it in the repo. The PostHog project needs Settings › Web analytics › "Enable cookieless tracking" on: without it PostHog answers 200 and drops every event.
 
 That is the way per release: the token is stored once as an `env` secret named `cloudflare-pages-deploy`, injected as `CLOUDFLARE_API_TOKEN`, and the script is approved once as released code: `mesh secret request --released --name cloudflare-pages-deploy --program <checkout>/scripts/deploy-pages.sh --inject-as CLOUDFLARE_API_TOKEN --why "publish the hosted page"` from a clean checkout of a commit on `main`. That one approval covers every later deploy from any clean checkout on that host at a commit on `main` (pushed and fetched), a worker's worktree included; a lead may give it itself once the user marks the secret "Leads may approve released code" (or turns on `secrets.leads_approve`), and the user is told. Run it from the checkout: on this host the program runs in the caller's directory. An older grant of one exact path and directory (a plain `mesh secret request`, or the program allowed in the policy with this host in `run_on`) still works for that path. The account id is the `--account-id` argument because `mesh secret run` gives the program only the secret's variable: the caller's environment is dropped and `HOME` is a per-run directory, while arguments pass through. Never put the account id in the repo.
 

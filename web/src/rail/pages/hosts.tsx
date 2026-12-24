@@ -97,7 +97,7 @@ function Detail({ host, titled }: { host: HostRuntime; titled?: boolean }) {
       {conn.kind !== 'ready' && (conn.kind === 'connecting' ? <p role="status" className="text-muted-foreground">Connecting</p> : <Problem why={`Can’t be reached: ${conn.kind === 'reconnecting' ? conn.error : conn.message}`} onRetry={() => host.connection.retryNow()} />)}
       <Group>
         <Fact name="Address" value={host.info.target} />
-        {daemon && <Fact name="Version" value={daemon.version} />}
+        {daemon && <Fact name="Host version" value={daemon.version} />}
         {daemon?.relayUrl && <Fact name="Relay" value={daemon.relayUrl} />}
       </Group>
       {full && (relay || (own && daemon?.capabilities.includes('web'))) && <Browsers host={host} own={own} relay={relay} known={known} onMade={setMade} />}

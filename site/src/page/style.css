@@ -1,0 +1,29 @@
+@import "tailwindcss" source(none);
+@import "tw-animate-css";
+@import "@fontsource-variable/schibsted-grotesk";
+@import "../app/app.css";
+@import "../base.css";
+
+@source ".";
+@source "../components";
+@source "../app";
+
+@theme {
+  --font-sans: "Schibsted Grotesk Variable", sans-serif;
+  --font-mono: "JetBrains Mono Variable", monospace;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+:root {
+  --background: #ffffff;
+  --foreground: #14171f;
+  --muted: #eef0f3;
+  --muted-foreground: #4b5160;
+  --border: #d9dce2;
+  --primary: #14171f;
+  --primary-foreground: #ffffff;
+  --secondary: #ffffff;
+  --secondary-foreground: #14171f;
+  --ring: #14171f;
+}

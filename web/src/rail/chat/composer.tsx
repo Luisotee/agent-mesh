@@ -1,4 +1,4 @@
-import { ArrowUp, Clock, FileText, Paperclip, Square, X, Zap } from 'lucide-react'
+import { ArrowUp, Clock, Paperclip, Square, Zap } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { addAttachment, getAgentProgress, interruptAgent, promptAgent, withdrawPrompt } from '@/actions'
 import { contextMeter, contextTone, markPct, sizeText } from '@/agent-work'
@@ -21,6 +21,7 @@ import { usePolled } from '@/polled'
 import { chatKeys, sendNowEffect, sendNowKinds } from '@/prefs'
 import { promptsFor } from '@/prompts'
 import { addPrompt, dropPrompt } from '@/store'
+import { Attached } from '../parts/attached'
 import { AgentChips, RunRules } from '../parts/chips'
 import { Action, IconButton } from '../parts/bits'
 import { Ring } from '../shell/limits'
@@ -85,12 +86,14 @@ export function Composer({ host, agentId, readOnly, onSent, openTerminal, active
   }, [host, agentId])
   const [busy, setBusy] = useState(false)
   const [stopping, setStopping] = useState(false)
+  /** What came of a Stop that did not stop it; gone once the agent's state shows it has. */
+  const [unstopped, setUnstopped] = useState('')
   // Refs, not state: a second key press before the first's re-render must see the call in flight.
   const stopRef = useRef(false)
   const recallRef = useRef(false)
   const [error, setError] = useState('')
   // The files going with the next prompt: stored on the host as they are added, named in the prompt when it is sent.
-  const [images, setImages] = useState<{ key: string; name: string; url: string; path?: string }[]>([])
+  const [images, setImages] = useState<{ key: string; name: string; size?: number; url: string; path?: string }[]>([])
   const fileInput = useRef<HTMLInputElement>(null)
   // When the interrupt key last went in at an idle agent: a second one soon after opens Rewind (Esc Esc).
   const lastEsc = useRef(0)
@@ -143,6 +146,7 @@ export function Composer({ host, agentId, readOnly, onSent, openTerminal, active
   const canSendNow = working && !atPrompt && agent.kind !== 'copilot' && !adopted
   // For the CLIs the host lists (`app.send_now`) Enter sends now and Ctrl+Enter queues; for the others it is the other way round.
   const nowFirst = canSendNow && sendNowFor.includes(agent.kind)
+  useEffect(() => void (working || setUnstopped('')), [working])
   const mod = isMac ? 'Cmd' : 'Ctrl'
   const noImages = imagesUnsupported(agent.kind)
   const uploading = images.some((i) => !i.path)
@@ -169,7 +173,7 @@ export function Composer({ host, agentId, readOnly, onSent, openTerminal, active
       // Only an image has a thumbnail to read.
       const url = isImagePath(stored) ? await thumbnail(f) : ''
       if (forAgent.current !== owner) return
-      setImages((cur) => [...cur, { key, name: f.name || stored, url }])
+      setImages((cur) => [...cur, { key, name: f.name || stored, size: f.size, url }])
       try {
         const bytes = new Uint8Array(await f.arrayBuffer())
         if (forAgent.current !== owner) return
@@ -252,12 +256,12 @@ export function Composer({ host, agentId, readOnly, onSent, openTerminal, active
     if (stopRef.current) return
     stopRef.current = true
     setStopping(true)
-    setError('')
+    setUnstopped('')
     try {
       const res = await interruptAgent(host.client, agentId)
-      if (!res.stopped) setError("Sent Esc, but it hasn't stopped yet: look at its terminal.")
+      if (!res.stopped) setUnstopped('Esc is sent, but it hasn’t stopped yet: see its terminal.')
     } catch (e) {
-      setError(say(e))
+      setUnstopped(`Not stopped: ${say(e)}`)
     } finally {
       stopRef.current = false
       setStopping(false)
@@ -302,18 +306,7 @@ export function Composer({ host, agentId, readOnly, onSent, openTerminal, active
         </p>
       )}
       <div className={cn('flex flex-col rounded-[22px] border-[1.5px] border-input bg-card transition-colors md:rounded-[14px]', !why && 'focus-within:border-muted-foreground/60')}>
-        {images.length > 0 && (
-          <ul aria-label="Attachments" className="flex shrink-0 gap-2 overflow-x-auto px-3 pt-3 pb-1">
-            {images.map((i) => (
-              <li key={i.key} className="relative shrink-0">
-                {i.url ? <img src={i.url} alt={i.name} className={cn('size-12 rounded-lg object-cover', !i.path && 'opacity-50')} /> : <span title={i.name} className={cn('flex h-12 max-w-44 items-center gap-1.5 rounded-lg bg-soft px-2.5 text-xs', !i.path && 'opacity-50')}><FileText className="size-4 shrink-0" /><span className="truncate">{i.name}</span></span>}
-                <button type="button" aria-label={`Remove ${i.name}`} onClick={() => setImages((cur) => cur.filter((x) => x.key !== i.key))} className="absolute -top-2 -right-2 grid size-6 cursor-pointer place-items-center rounded-full bg-popover shadow after:absolute after:-inset-2">
-                  <X className="size-3.5" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <Attached files={images.map((i) => ({ ...i, pending: !i.path }))} onRemove={(key) => setImages((cur) => cur.filter((x) => x.key !== key))} />
         <MarkdownField
           aria-label={`Message ${whom}`}
           data-composer=""
@@ -413,6 +406,7 @@ export function Composer({ host, agentId, readOnly, onSent, openTerminal, active
           {!readOnly && !replacedBy && stopped(agent) && !agent.archived && <Action disabled={busy} onClick={() => { setBusy(true); void resume(app, host.info.id, agent).finally(() => setBusy(false)) }}>Resume</Action>}
         </div>
       )}
+      {unstopped && <p role="alert" className="text-sm text-needtx">{unstopped}</p>}
       {error && <p role="alert" className="text-sm text-destructive">Not sent: {error}</p>}
     </form>
   )

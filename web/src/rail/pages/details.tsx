@@ -32,7 +32,7 @@ export function DetailsPage({ sub }: { sub?: string }) {
   return <Of key={sub} at={at} agentId={sub!.slice(at.host.info.id.length + 1)} />
 }
 
-const Gone = () => <Blank icon={Bot} action={<Btn onClick={() => go({ at: 'home' })}>See the projects</Btn>}>This agent isn’t there any more</Blank>
+const Gone = () => <Blank icon={Bot} action={<Btn onClick={() => go({ at: 'all' })}>See the projects</Btn>}>This agent isn’t there any more</Blank>
 
 function Of({ at, agentId }: { at: HostLists; agentId: string }) {
   const app = useApp()

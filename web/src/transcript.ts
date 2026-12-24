@@ -162,14 +162,6 @@ export function toBlocks(entries: TranscriptEntry[]): Block[] {
   return blocks
 }
 
-/** "Ran 3 tools: Bash ×2, Read", for the folded block. */
-export function toolsSummary(calls: ToolCall[]): string {
-  const counts = new Map<string, number>()
-  for (const c of calls) counts.set(c.tool, (counts.get(c.tool) ?? 0) + 1)
-  const names = [...counts].map(([t, n]) => (n > 1 ? `${t} ×${n}` : t))
-  return `Ran ${calls.length} ${calls.length === 1 ? 'tool' : 'tools'}: ${names.join(', ')}`
-}
-
 /**
  * A doorbell the host typed for stored messages (`delivery.go` `Doorbell`: "📬 [mesh] task from x (ref t): run `mesh
  * inbox`"), which a card stands for. Other mesh lines (a root's `mesh reset` prompt) announce no message and stay.
@@ -177,7 +169,7 @@ export function toolsSummary(calls: ToolCall[]): string {
 const DOORBELL = /^📬 \[mesh\] (\S+ from \S+|\d+ messages) \(ref /
 export const isDoorbell = (text: string) => DOORBELL.test(text.trim())
 
-/** A doorbell as a short system line for the chat and Watch all ("Plan from restocked-at", "3 messages"), never its envelope; undefined for any other mesh line. */
+/** A doorbell as a short system line for the chat ("Plan from restocked-at", "3 messages"), never its envelope; undefined for any other mesh line. */
 export function doorbellLine(text: string): string | undefined {
   const m = /^📬 \[mesh\] (?:(\S+) from (\S+)|(\d+) messages) \(ref /.exec(text.trim())
   if (!m) return undefined
