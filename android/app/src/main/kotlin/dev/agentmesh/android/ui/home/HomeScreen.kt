@@ -261,7 +261,7 @@ private fun LeadsTab(model: HomeModel, selected: Boolean, onClick: () -> Unit) {
     val r = rail
     TabTile(
         "Leads", selected, Lucide.Crown, tile = if (selected) r.drawn else r.agent, ink = if (selected) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurface, ground = r.page,
-        label = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, asks = model.tabs.tabs.sumOf { it.asks }, fresh = false, working = false, up = true, host = "", onClick = onClick,
+        label = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, asks = model.tabs.tabs.sumOf { it.asks }, fresh = model.tabs.tabs.any { it.fresh }, working = false, up = true, host = "", onClick = onClick,
     )
 }
 
@@ -271,7 +271,7 @@ private fun TabTile(
     modifier: Modifier = Modifier, /** A folded super project's repos, as small tiles in one. */ parts: List<Color> = emptyList(), /** An open super project: its tile is only drawn round. */ open: Boolean = false,
     /** The frame it stands in with others of its super project. */ frame: RoundedCornerShape? = null, onHold: (() -> Unit)? = null, onClick: () -> Unit,
 ) {
-    val words = listOfNotNull(name, host.ifEmpty { null }, if (asks > 0) "$asks waiting for you" else null, if (working) "working" else null, if (!up) "offline" else null).joinToString()
+    val words = listOfNotNull(name, host.ifEmpty { null }, if (asks > 0) "$asks waiting for you" else if (fresh) "new for you" else null, if (working) "working" else null, if (!up) "offline" else null).joinToString()
     Box(
         modifier.then(if (frame != null) Modifier.background(rail.field, frame) else Modifier).clip(TAB).background(if (selected) ground else Color.Transparent)
             .combinedClickable(role = Role.Tab, onLongClickLabel = if (onHold != null) "Group it or change it" else null, onLongClick = onHold, onClick = onClick)

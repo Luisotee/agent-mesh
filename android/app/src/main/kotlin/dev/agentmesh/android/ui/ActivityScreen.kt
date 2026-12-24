@@ -59,7 +59,7 @@ fun ActivityScreen(onBack: () -> Unit, onOpen: (hostId: String, agentId: String,
         }
     }.collectAsStateWithLifecycleCompat(emptyList())
     // Open, everything shown counts as read.
-    LaunchedEffect(rows) { rows.groupBy { it.hostId }.forEach { (h, r) -> container.prefs.markActivitySeen(h, r.maxOf { it.item.seq }) } }
+    LaunchedEffect(rows) { rows.groupBy { it.hostId }.forEach { (h, r) -> val newest = r.maxOf { it.item.seq }; container.prefs.markActivitySeen(h, newest); container.runtimes.value[h]?.markRead("", newest) } }
     val shown = remember(rows) { activityRows(rows) }
     val many = hosts.size > 1
     val now = rememberNowMs(false)

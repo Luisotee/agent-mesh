@@ -1,5 +1,8 @@
 package dev.agentmesh.android.ui
 
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
@@ -112,6 +115,19 @@ fun AgentScreen(
         container.viewing.value = me
         container.notifier.cancel(runtime.hostId, agentId)
         onPauseOrDispose { container.viewing.compareAndSet(me, null) }
+    }
+    // A lead's chat in front of the user is read, for all their devices: its run's news and its notices.
+    val lifecycle = LocalLifecycleOwner.current
+    val reads = agent != null && isLead(agent) && !terminal
+    LaunchedEffect(runtime, agent?.runId, reads) {
+        val runId = agent?.runId?.takeIf { reads } ?: return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            runtime.state.map { s ->
+                val run = s.runs[runId]
+                if (run == null || run.newsSeq == 0L && s.activity.isEmpty()) 0L
+                else maxOf(run.newsSeq, s.activity.lastOrNull { s.agents[it.notice.agentId]?.runId == runId }?.seq ?: 0L)
+            }.distinctUntilChanged().collect { if (it > 0) runtime.markRead(runId, it) }
+        }
     }
     // Back from the terminal is the chat.
     BackHandler(enabled = terminal) { terminal = false }

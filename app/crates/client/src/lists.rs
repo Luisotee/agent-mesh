@@ -139,6 +139,8 @@ pub struct Lead {
     pub folded: BTreeMap<String, Vec<Arc<Agent>>>,
     /// Agents of the run that wait on the user.
     pub needs: usize,
+    /// The run has something new for the user that no device of theirs has read.
+    pub unread: bool,
     /// The run's latest activity and when it was made (ms). The order is by `created`: a row does not move as its agents work.
     pub last: i64,
     pub created: i64,
@@ -470,6 +472,7 @@ fn leads(s: &HostState, waiting: &HashSet<&str>) -> Vec<Lead> {
             finished: Vec::new(),
             folded: BTreeMap::new(),
             needs: 0,
+            unread: run.news_seq > run.read_seq,
             last: 0,
             created: millis(run.created_at),
             earlier: false,

@@ -43,6 +43,7 @@ import dev.agentmesh.android.store.LogLine
 import dev.agentmesh.android.store.MAX_LOG
 import dev.agentmesh.android.store.applyFrame
 import dev.agentmesh.android.store.applyShell
+import dev.agentmesh.android.store.markedRead
 import dev.agentmesh.android.store.withSettings
 import dev.agentmesh.gen.agentmesh.v1.Cursor
 import dev.agentmesh.gen.agentmesh.v1.HelloResponse
@@ -227,6 +228,15 @@ class HostRuntime(
         connectedApi().closeShell(id)
         // Counted as a change: a list that was out meanwhile may still hold it, and is asked for again.
         _state.update { s -> s.copy(shells = s.shells?.filter { it.id != id }, shellTouch = s.shellTouch + 1) }
+    }
+
+    /** The user reads up to [seq] of a run (or, with none, of the notices): at once here, then on their other devices. */
+    fun markRead(runId: String, seq: Long) {
+        val s = _state.value
+        val had = (if (runId.isEmpty()) s.activityRead else s.runs[runId]?.readSeq) ?: return
+        if (s.activityRead == null || seq <= had || s.daemon?.actor?.class_ == dev.agentmesh.gen.agentmesh.v1.ActorClass.ACTOR_CLASS_READ_ONLY_DEVICE) return
+        _state.update { it.markedRead(runId, seq) }
+        scope.launch { try { connectedApi().markRead(runId, seq) } catch (e: CancellationException) { throw e } catch (e: Exception) { log("couldn't mark it read: ${e.message ?: e.javaClass.simpleName}") } }
     }
 
     /** Whether the host can clone, create or adopt a project for a lead (an older one starts leads only in the projects it knows). */

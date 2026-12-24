@@ -30,7 +30,7 @@ data class LeadItem(
     val line: LeadLine,
     /** Questions, plans and prompts of the lead or its agents that only the user answers. */
     val asks: Int,
-    /** Something new to the user: the host's to say (its read marks), so never derived here. */
+    /** Something new to the user that none of their devices has read: the host's to say (`Run.news_seq` over `read_seq`). */
     val fresh: Boolean,
     /** Agents of the run at work, its lead left out. */
     val busy: Int,
@@ -135,7 +135,7 @@ private fun leadItem(r: LeadRow, h: HomeHost, asksByRun: Map<String, List<Waitin
         // A working lead with nothing told: no time, its frames would change it several times a second.
         else -> LeadLine("", leader?.let { statusSentence(it, waits[it.id], busy) } ?: "No agent yet", false, if (isWorking(leader)) 0L else r.last - h.skewMs)
     }
-    return LeadItem(r, line, asks.size, fresh = false, busy = live.count { it.working }, agents = live, done = done)
+    return LeadItem(r, line, asks.size, fresh = r.run.newsSeq > r.run.readSeq, busy = live.count { it.working }, agents = live, done = done)
 }
 
 /** What needs the user first, the oldest ask first of those; then the latest word. */

@@ -84,6 +84,7 @@ import dev.agentmesh.gen.agentmesh.v1.CheckPlaceRequest
 import dev.agentmesh.gen.agentmesh.v1.CheckPlaceResponse
 import dev.agentmesh.gen.agentmesh.v1.EndProjectStartRequest
 import dev.agentmesh.gen.agentmesh.v1.ListPlacesRequest
+import dev.agentmesh.gen.agentmesh.v1.MarkReadRequest
 import dev.agentmesh.gen.agentmesh.v1.ListPlacesResponse
 import dev.agentmesh.gen.agentmesh.v1.ListProjectStartsRequest
 import dev.agentmesh.gen.agentmesh.v1.PlaceSource
@@ -208,7 +209,7 @@ val UI_ACTIONS = listOf(
     "readTranscript", "promptAgent", "switchAgent", "listModelChoices", "listAgents", "listWaiting", "listAgentWaits", "listPullRequests", "holdPullRequest", "clearModelHold", "getUsage", "getCost", "getRunOverview",
     "transcribeAudio", "setLanguage", "addRecordingFile", "startRecording", "addRecordingSegment", "finishRecording", "discardRecording", "listRecordings",
     "listPermissions", "decidePermission", "getAgentProgress", "listAgentCommands", "getPromptSuggestion", "addAttachment", "getAttachment",
-    "startRun", "spawnAgent", "startSetup", "listProjects", "listPlaces", "checkPlace", "startProject", "listProjectStarts", "endProjectStart", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
+    "startRun", "spawnAgent", "startSetup", "listProjects", "listPlaces", "checkPlace", "startProject", "listProjectStarts", "endProjectStart", "markRead", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
     "listPrompts", "withdrawPrompt", "sendPromptAnyway", "interruptAgent", "openShell", "listShells", "closeShell",
     "listAccounts", "addAccount", "updateAccount", "removeAccount", "loginAccount", "setAccountKey",
     "setMode", "listBacklog", "removeBacklogItem", "requestBacklogStart", "listPlugins", "installPlugin", "removePlugin", "resumeAgent", "handOverRun",
@@ -619,6 +620,9 @@ interface MeshApi {
     /** Cancels a start at work or forgets a failed one, and stops its empty run. */
     suspend fun endProjectStart(id: String) { error("not supported") }
 
+    /** Notes how far the user has read, for all their devices: a run's news, or (no run) the notices. */
+    suspend fun markRead(runId: String, seq: Long) {}
+
     /** What `mesh cost` prints: for a run, or (with [since], a span back from now such as `7d`) a window. */
     suspend fun getCost(runId: String = "", since: String = "", agents: Boolean = false): GetCostResponse
 
@@ -929,6 +933,10 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
         service.startProject(StartProjectRequest.newBuilder().setMeta(newMeta()).setPath(path).setUrl(url).setName(name).setFirstCommitSeen(seen).setLead(spawnRequest(lead)).build()).ok().start
 
     override suspend fun listProjectStarts(): List<ProjectStart> = service.listProjectStarts(ListProjectStartsRequest.getDefaultInstance()).ok().startsList
+
+    override suspend fun markRead(runId: String, seq: Long) {
+        service.markRead(MarkReadRequest.newBuilder().setMeta(newMeta()).setRunId(runId).setSeq(seq).build()).ok()
+    }
 
     override suspend fun endProjectStart(id: String) {
         service.endProjectStart(EndProjectStartRequest.newBuilder().setMeta(newMeta()).setId(id).build()).ok()
