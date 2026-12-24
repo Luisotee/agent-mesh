@@ -240,16 +240,18 @@ interface Onto { kind: string; model: string; effort: string }
 /** Approves a plan on what was picked; with nothing picked, on what the planner was given for the work, else the CLI's usual choice. */
 async function approve(host: HostRuntime, planner: Agent, to: Onto) {
   const kind = to.kind || planner.kind
-  // Another CLI hands the work to a successor there.
-  const other = kind === planner.kind ? '' : kind
+  const moved = kind !== planner.kind
+  // Another CLI hands the work to a successor there. A CLI picked by hand is named even when it is the planner's own and no
+  // model is: with neither, the host's ranking may build on another one.
+  const named = moved || (to.kind && !to.model) ? kind : ''
   const effort = to.effort || undefined
-  if (to.model) return approveAgent(host.client, planner.id, other, !other && !effort && to.model === planner.model ? { keepModel: true } : { model: to.model, effort })
-  if (!other && (planner.execTier || planner.execProfile || planner.remoteId)) return approveAgent(host.client, planner.id, '', effort ? { effort } : {})
+  if (to.model) return approveAgent(host.client, planner.id, named, !moved && !effort && to.model === planner.model ? { keepModel: true } : { model: to.model, effort })
+  if (!moved && (planner.execTier || planner.execProfile || planner.remoteId)) return approveAgent(host.client, planner.id, named, effort ? { effort } : {})
   const { clis } = await listModelChoices(host.client, { agent: planner.id })
   const usual = clis.find((c) => c.kind === kind)?.default
-  if (usual?.tier) return approveAgent(host.client, planner.id, other, { tier: usual.tier, effort })
-  if (usual?.model) return approveAgent(host.client, planner.id, other, { model: usual.model, effort: effort ?? (usual.effort || undefined) })
-  return approveAgent(host.client, planner.id, other, other || effort ? { effort } : { keepModel: true })
+  if (usual?.tier) return approveAgent(host.client, planner.id, named, { tier: usual.tier, effort })
+  if (usual?.model) return approveAgent(host.client, planner.id, named, { model: usual.model, effort: effort ?? (usual.effort || undefined) })
+  return approveAgent(host.client, planner.id, named, moved || effort ? { effort } : { keepModel: true })
 }
 
 function BuildOn({ host, planner, to, onTo, disabled }: { host: HostRuntime; planner: Agent; to: Onto; onTo: (to: Onto) => void; disabled: boolean }) {
@@ -261,7 +263,8 @@ function BuildOn({ host, planner, to, onTo, disabled }: { host: HostRuntime; pla
       side="top"
       onOpenChange={(o) => o && load()}
       entries={modelMenuEntries({ clis, loading, kind, model: to.model, effort: to.effort, automatic: true, onModel: (k, model) => onTo({ kind: k, model, effort: keptEffort(clis.find((c) => c.kind === k), model, to.effort) }), onEffort: (effort) => onTo({ ...to, kind, effort }) })}
-      trigger={<Chip label={`Build with: ${cliName(kind)}, ${name}`} disabled={disabled} onPointerEnter={load} className="self-start bg-soft" icon={<VendorIcon decorative kind={kind} vendor={modelVendor(kind, to.model)} className="size-4" />}>{name}</Chip>}
+      // With nothing picked the host may choose the CLI, so none is named.
+      trigger={<Chip label={`Build with: ${to.kind ? `${cliName(kind)}, ` : ''}${name}`} disabled={disabled} onPointerEnter={load} className="self-start bg-soft" icon={to.kind ? <VendorIcon decorative kind={kind} vendor={modelVendor(kind, to.model)} className="size-4" /> : undefined}>{name}</Chip>}
     />
   )
 }

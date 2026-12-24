@@ -72,6 +72,8 @@ export interface HostState {
   snapshots: number
   /** What the host decided to tell the user (`UserNotice` events), newest last, at most `MAX_ACTIVITY`: kept as they arrive on this connection. */
   activity: ActivityItem[]
+  /** The message an event just told of: what a light runs for, without a walk through all of them. */
+  sent?: Message
   /** The newest notice the user has read, on any of their devices; none from a host that doesn't keep it. */
   activityRead?: bigint
   /** The settings the user or the Operator changed, oldest first, at most `MAX_CHANGES`. */
@@ -216,7 +218,7 @@ function applyEvent(s: HostState, e: Event): HostState {
       return next
     case 'messageSent': {
       const m = p.value.message
-      return m ? { ...next, messages: { ...s.messages, [m.id]: m } } : next
+      return m ? { ...next, messages: { ...s.messages, [m.id]: m }, sent: m } : next
     }
     case 'userNotice': {
       const at = msOf(e.time)

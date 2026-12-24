@@ -135,7 +135,9 @@ func redeem(_ js.Value, a []js.Value) any {
 // forget(hostJSON): drop the host's connection (signed out).
 func forget(_ js.Value, a []js.Value) any {
 	if h, err := hostOf(a[0]); err == nil {
-		webdial.Forget(h)
+		// Off the event loop: closing the WebSocket waits for its close event, which a callback holding the loop never
+		// gets (the whole client then exits with "all goroutines are asleep").
+		go webdial.Forget(h)
 	}
 	return nil
 }

@@ -165,28 +165,26 @@ export function Lights({ at }: { at: HostLists }) {
   useEffect(() => {
     const flying = new Set<string>()
     return at.host.store.subscribe((s, was) => {
-      if (s.messages === was.messages || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+      const m = s.sent
+      if (m === was.sent || !m?.from || !m.createdAt || was.messages[m.id] || flying.size >= AT_ONCE || matchMedia('(prefers-reduced-motion: reduce)').matches) return
       const root = box.current?.parentElement
       if (!root) return
-      for (const [id, m] of Object.entries(s.messages)) {
-        if (was.messages[id] || !m.from || !m.createdAt || flying.size >= AT_ONCE) continue
-        const age = Date.now() + s.clockSkewMs - Number(m.createdAt.seconds) * 1000
-        const pair = `${m.from.id} ${m.toId}`
-        if (age > OLD_MS || m.from.id === m.toId || flying.has(pair) || s.agents[m.from.id]?.runId !== s.agents[m.toId]?.runId) continue
-        const legs = way(root, m.from.id, m.toId)?.filter(([a, b]) => a![0] !== b![0] || a![1] !== b![1])
-        if (!legs?.length) continue
-        const length = legs.reduce((n, [a, b]) => n + Math.abs(b![0] - a![0]) + Math.abs(b![1] - a![1]), 0)
-        const light = document.createElement('span')
-        light.className = 'absolute top-0 left-0 h-2 w-[34px] [offset-anchor:30px_4px] [offset-rotate:auto]'
-        light.innerHTML = '<span class="absolute top-[2.5px] left-0 h-[3px] w-[30px] rounded-full bg-linear-to-r from-transparent to-foreground/60"></span><span class="absolute top-0 right-0 size-2 rounded-full bg-foreground"></span>'
-        light.style.offsetPath = `path('${legs.map(([a, b]) => `M ${a![0]} ${a![1]} L ${b![0]} ${b![1]}`).join(' ')}')`
-        box.current!.append(light)
-        flying.add(pair)
-        const run = light.animate([{ offsetDistance: '0%' }, { offsetDistance: '100%' }], { duration: Math.min(1500, Math.max(700, (length / 360) * 1000)), easing: 'linear' })
-        run.onfinish = run.oncancel = () => {
-          light.remove()
-          flying.delete(pair)
-        }
+      const age = Date.now() + s.clockSkewMs - Number(m.createdAt.seconds) * 1000
+      const pair = `${m.from.id} ${m.toId}`
+      if (age > OLD_MS || m.from.id === m.toId || flying.has(pair) || s.agents[m.from.id]?.runId !== s.agents[m.toId]?.runId) return
+      const legs = way(root, m.from.id, m.toId)?.filter(([a, b]) => a![0] !== b![0] || a![1] !== b![1])
+      if (!legs?.length) return
+      const length = legs.reduce((n, [a, b]) => n + Math.abs(b![0] - a![0]) + Math.abs(b![1] - a![1]), 0)
+      const light = document.createElement('span')
+      light.className = 'absolute top-0 left-0 h-2 w-[34px] [offset-anchor:30px_4px] [offset-rotate:auto]'
+      light.innerHTML = '<span class="absolute top-[2.5px] left-0 h-[3px] w-[30px] rounded-full bg-linear-to-r from-transparent to-foreground/60"></span><span class="absolute top-0 right-0 size-2 rounded-full bg-foreground"></span>'
+      light.style.offsetPath = `path('${legs.map(([a, b]) => `M ${a![0]} ${a![1]} L ${b![0]} ${b![1]}`).join(' ')}')`
+      box.current!.append(light)
+      flying.add(pair)
+      const run = light.animate([{ offsetDistance: '0%' }, { offsetDistance: '100%' }], { duration: Math.min(1500, Math.max(700, (length / 360) * 1000)), easing: 'linear' })
+      run.onfinish = run.oncancel = () => {
+        light.remove()
+        flying.delete(pair)
       }
     })
   }, [at.host])

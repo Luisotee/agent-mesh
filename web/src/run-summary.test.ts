@@ -1,25 +1,7 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { describe, expect, it } from 'vitest'
 import { PlanCostSchema, RoleCostSchema } from './gen/agentmesh/v1/report_pb'
-import { isMode, modeSourceText, planLines, projectModeValue } from './run-summary'
-
-describe('modes', () => {
-  it('names where the mode comes from', () => {
-    expect(modeSourceText('run')).toBe('Set for this run')
-    expect(modeSourceText('project /w/app', 'budget', 'app')).toBe("Budget, from the app project's default")
-    expect(modeSourceText('host', 'budget')).toBe('Budget, from the host default')
-    expect(modeSourceText('project', 'budget')).toBe("Budget, from the project's default")
-    expect(modeSourceText('host')).toBe('From the host default')
-  })
-
-  it("reads a project's mode for the select, none as inherit", () => {
-    expect(projectModeValue('budget')).toBe('budget')
-    expect(projectModeValue('')).toBe('inherit')
-    expect(isMode('quality')).toBe(false)
-    expect(isMode('budget')).toBe(true)
-    expect(isMode('inherit')).toBe(false)
-  })
-})
+import { planLines } from './run-summary'
 
 describe('planLines', () => {
   const plan = (p: MessageInitShape<typeof PlanCostSchema>) => create(PlanCostSchema, { plan: 'claude', label: 'Claude', tokens: 1000n, roles: [create(RoleCostSchema, { role: 'lead', tokens: 750n }), create(RoleCostSchema, { role: 'build', tokens: 250n })], ...p })

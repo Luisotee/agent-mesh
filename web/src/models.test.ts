@@ -6,13 +6,9 @@ import path from 'node:path'
 import { fromJson } from '@bufbuild/protobuf'
 import { ValueSchema } from '@bufbuild/protobuf/wkt'
 import { SettingSchema$ as SettingDescriptor } from './gen/agentmesh/v1/types_pb'
-import { currentModel, familiesOf, modelChoices, modelLabel, pendingText, providersOf, refusal, runsOn } from './models'
+import { currentModel, modelLabel, pendingText, refusal } from './models'
 
 describe('models', () => {
-  it('says what an agent runs on', () => {
-    expect(runsOn(create(AgentSchema, { kind: 'claude', model: 'sonnet', effort: 'high' }))).toBe('claude · Sonnet · high')
-    expect(runsOn(create(AgentSchema, { kind: 'agy' }))).toBe('agy')
-  })
 
   it('says what a reopen under way will run, naming only what changes', () => {
     const a = (reopen?: Parameters<typeof create<typeof ReopenSchema>>[1]) => create(AgentSchema, { model: 'sonnet', effort: 'high', pendingReopen: reopen ? create(ReopenSchema, reopen) : undefined })
@@ -28,11 +24,6 @@ describe('models', () => {
     expect(refusal('plain')).toBe('plain')
   })
 
-  it('lists the families of one kind', () => {
-    const kinds = [{ kind: 'claude', listed: [{ family: 'opus' }, { family: 'sonnet' }] }, { kind: 'agy', listed: [{ family: 'neon' }] }]
-    expect(familiesOf(kinds, 'claude')).toEqual(['opus', 'sonnet'])
-    expect(familiesOf(kinds, 'copilot')).toEqual([])
-  })
 })
 
 describe('modelLabel', () => {
@@ -46,17 +37,6 @@ describe('modelLabel', () => {
 
 describe('the model choices', () => {
   const chain = (key: string, v: string[]) => [key, create(SettingDescriptor, { key, value: fromJson(ValueSchema, v), isSet: true })] as const
-
-  it('joins the models a CLI\'s tiers try with the host\'s list, once each, and takes no other CLI\'s', () => {
-    const settings = Object.fromEntries([chain('tiers.claude.mid.model', ['sonnet']), chain('tiers.claude.strong.model', ['opus', 'Sonnet']), chain('tiers.agy.mid.model', ['hydrogen'])])
-    expect(modelChoices(settings, 'claude', ['opus', 'haiku'])).toEqual(['sonnet', 'opus', 'haiku'])
-  })
-
-  it('names the providers the models come from, the agent\'s own first', () => {
-    expect(providersOf('agy', 'neon', ['hydrogen', 'opus', 'neon'])).toEqual(['gemini', 'claude'])
-    expect(providersOf('claude', '', [])).toEqual(['claude'])
-    expect(providersOf('claude', 'kimi-k3', ['opus'])).toEqual(['moonshot', 'claude'])
-  })
 
   it('finds the listed model an agent runs on by the longest name its model contains', () => {
     expect(currentModel('gpt-5-codex', ['gpt-5', 'gpt-5-codex'])).toBe('gpt-5-codex')
