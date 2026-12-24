@@ -38,6 +38,8 @@ func (w *codexRateWindow) span(byPlace string) string {
 	}
 }
 
+var codexWindowNames = map[string]string{usageWindowShort: "five-hour window", usageWindowWeek: "weekly window", usageWindowMonth: "monthly window"}
+
 // codexSpendLimit is the monthly spend limit a workspace may set for a person; `limit` is "unlimited" for none.
 type codexSpendLimit struct {
 	Limit            string  `json:"limit"`
@@ -169,7 +171,7 @@ func (d *Daemon) fetchCodexRateLimits(ctx context.Context, env map[string]string
 					weekly bool
 					used   float64
 					resets time.Time
-				}{label: "primary window", span: w.span(usageWindowShort), weekly: w.span(usageWindowShort) != usageWindowShort, used: w.UsedPercent, resets: codexResetTime(w.ResetsAt)})
+				}{label: codexWindowNames[w.span(usageWindowShort)], span: w.span(usageWindowShort), weekly: w.span(usageWindowShort) != usageWindowShort, used: w.UsedPercent, resets: codexResetTime(w.ResetsAt)})
 			}
 			if w := res.RateLimits.Secondary; w != nil {
 				reading.seen++
@@ -179,7 +181,7 @@ func (d *Daemon) fetchCodexRateLimits(ctx context.Context, env map[string]string
 					weekly bool
 					used   float64
 					resets time.Time
-				}{label: "secondary (weekly) window", span: w.span(usageWindowWeek), weekly: w.span(usageWindowWeek) != usageWindowShort, used: w.UsedPercent, resets: codexResetTime(w.ResetsAt)})
+				}{label: codexWindowNames[w.span(usageWindowWeek)], span: w.span(usageWindowWeek), weekly: w.span(usageWindowWeek) != usageWindowShort, used: w.UsedPercent, resets: codexResetTime(w.ResetsAt)})
 			}
 			return reading
 		}

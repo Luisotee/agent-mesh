@@ -152,7 +152,7 @@ impl Shell {
 }
 
 fn cell() -> Div {
-    div().w(px(96.)).flex_none()
+    div().w(px(104.)).flex_none()
 }
 
 fn cli_label(q: &Quota, name: String) -> Div {
@@ -192,7 +192,7 @@ fn limits_table(me: &Entity<Shell>, cx: &mut App) -> AnyElement {
     let head = h_flex().text_size(px(12.)).text_color(rail.muted).child(div().flex_1()).children(SPANS.map(|(_, name)| cell().child(name)));
     v_flex()
         .id("limits-table")
-        .w(px(480.))
+        .w(px(500.))
         .max_h(px(560.))
         .overflow_y_scroll()
         .gap(px(10.))
