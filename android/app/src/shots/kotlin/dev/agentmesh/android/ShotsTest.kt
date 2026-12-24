@@ -1,5 +1,8 @@
 package dev.agentmesh.android
 
+import dev.agentmesh.android.net.PROTOCOL_VERSION
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.awaitCancellation
 import android.app.Application
 import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
@@ -31,7 +34,6 @@ import dev.agentmesh.android.ui.AppNav
 import dev.agentmesh.android.ui.LocalContainer
 import com.google.protobuf.Timestamp
 import dev.agentmesh.gen.agentmesh.v1.*
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
@@ -44,7 +46,6 @@ import java.io.File
 import java.lang.reflect.InvocationHandler
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Proxy
-import kotlin.coroutines.intrinsics.COROUTINE_SUSPENDED
 
 /**
  * The app as pictures, for whoever changes the UI (nobody here has an emulator: `android/CLAUDE.md`). Each test opens the
@@ -74,11 +75,13 @@ class ShotsTest {
     /** What the host answers, by the name of the call; any other call is a host that can't be reached. */
     private val answers = HashMap<String, (Array<Any?>) -> Any?>()
 
+    /** What the event stream says, once. */
+    private var frames = emptyList<SubscribeEventsResponse>()
+
     private fun api(): MeshApi = Proxy.newProxyInstance(MeshApi::class.java.classLoader, arrayOf(MeshApi::class.java), InvocationHandler { proxy, m, args ->
         val a: Array<Any?> = args ?: emptyArray()
         when {
-            m.name == "subscribe" -> emptyFlow<SubscribeEventsResponse>()
-            m.name == "hello" -> COROUTINE_SUSPENDED
+            m.name == "subscribe" -> flow { frames.forEach { emit(it) }; awaitCancellation() }
             answers.containsKey(m.name) -> answers.getValue(m.name)(a)
             m.isDefault -> try { invokeDefault.invoke(null, proxy, m, a) } catch (e: InvocationTargetException) { throw e.targetException }
             m.returnType == Void.TYPE -> null
@@ -165,16 +168,10 @@ class ShotsTest {
             .addQuestions(PromptQuestion.newBuilder().setQuestion("Which cities get same-day delivery first?").setHeader("Cities")
                 .addOptions(PromptOption.newBuilder().setLabel("The three with a depot")).addOptions(PromptOption.newBuilder().setLabel("All of them"))).build()
         answers["listPermissions"] = { listOf(held) }
-        val c = AppContainer(ctx, Clear, newApi = { _, _ -> api() })
-        val h = c.hosts.add("studio", listOf(Route.Direct("http://127.0.0.1:1")), "t")
-        val until = System.currentTimeMillis() + 5_000
-        while (c.runtimes.value[h.id] == null && System.currentTimeMillis() < until) Thread.sleep(20)
-        val rt = c.runtimes.value.getValue(h.id)
-        started += rt
-        rt.connection.stop() // no host answers here: what the test sends is the connection
-        rt.onState(ConnState.Ready(HelloResponse.newBuilder().addAllCapabilities(listOf("clis", "project_start")).addAllClis(listOf("claude", "codex", "agy", "opencode")).build()))
-        rt.onFrame(snapshot(
-            listOf(run("r1", "Faster checkout", at = now - 3_000_000), run("r2", "Dark theme", at = now - 9_000_000), run("r3", "Same-day delivery", at = now - 6_000_000), run("r4", "Move to Postgres 18", at = now - 90_000_000)),
+        answers["hello"] = { HelloResponse.newBuilder().setProtocolVersion(PROTOCOL_VERSION).setDaemonId("d1").addAllCapabilities(listOf("clis", "project_start")).addAllClis(listOf("claude", "codex", "agy", "opencode")).build() }
+        frames = listOf(
+            snapshot(
+            listOf(run("r1", "Faster checkout", at = now - 3_000_000), run("r2", "Dark theme", at = now - 9_000_000).toBuilder().setNewsSeq(12).build(), run("r3", "Same-day delivery", at = now - 6_000_000), run("r4", "Move to Postgres 18", at = now - 90_000_000)),
             agents ?: listOf(
                 a("lead", "shop-api-lead", working, "r1", "shop-api", role = root, detail = "Bash"),
                 a("w1", "shop-api-cart", AgentState.AGENT_STATE_NEEDS_INPUT, "r1", "shop-api", "lead", needs = 1),
@@ -186,11 +183,18 @@ class ShotsTest {
                 a("lead3", "delivery-lead", AgentState.AGENT_STATE_NEEDS_INPUT, "r3", "delivery", role = root, needs = 1, kind = "codex", model = "gpt-5.6"),
                 a("lead4", "shop-db-lead", idle, "r4", "shop-db", role = root, ago = 1500),
             ),
-        ))
-        rt.onFrame(messageSent(1, ask, now - 240_000))
-        rt.onFrame(userNotice(11, "question", agentId = "w1", title = "Cart asks", body = "Should an empty cart answer 200 or 404?", at = now - 240_000))
-        rt.onFrame(userNotice(12, "report", agentId = "lead2", title = "Dark theme is done", body = "Every page follows the system's theme now", at = now - 7_200_000))
-        rt.onFrame(userNotice(13, "ready", agentId = "lead4", title = "Ready to merge", body = "Postgres 18 passed its checks", at = now - 80_000_000))
+            ),
+            messageSent(1, ask, now - 240_000),
+            userNotice(11, "question", agentId = "w1", title = "Cart asks", body = "Should an empty cart answer 200 or 404?", at = now - 240_000),
+            userNotice(12, "report", agentId = "lead2", title = "Dark theme is done", body = "Every page follows the system's theme now", at = now - 7_200_000),
+            userNotice(13, "ready", agentId = "lead4", title = "Ready to merge", body = "Postgres 18 passed its checks", at = now - 80_000_000),
+        )
+        val c = AppContainer(ctx, Clear, newApi = { _, _ -> api() })
+        val h = c.hosts.add("studio", listOf(Route.Direct("http://127.0.0.1:1")), "t")
+        val until = System.currentTimeMillis() + 5_000
+        fun runtime() = c.runtimes.value[h.id]
+        while (runtime()?.state?.value?.let { it.synced && it.settings.isNotEmpty() } != true && System.currentTimeMillis() < until) Thread.sleep(20)
+        started += c.runtimes.value.getValue(h.id)
         return c
     }
 

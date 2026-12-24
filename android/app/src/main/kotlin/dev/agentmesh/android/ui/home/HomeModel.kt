@@ -1,19 +1,17 @@
 package dev.agentmesh.android.ui.home
 
+import androidx.compose.runtime.getValue
 import dev.agentmesh.android.ui.GroupAsk
 import dev.agentmesh.gen.agentmesh.v1.ProjectStart
 import dev.agentmesh.gen.agentmesh.v1.ProjectStartState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import dev.agentmesh.android.HostRuntime
-import dev.agentmesh.android.derive.CliStateInfo
 import dev.agentmesh.android.derive.HomeHost
 import dev.agentmesh.android.derive.HomeTabs
 import dev.agentmesh.android.derive.ShellRow
 import dev.agentmesh.android.derive.SidebarHost
 import dev.agentmesh.android.derive.buildTabs
-import dev.agentmesh.android.derive.cliChoices
 import dev.agentmesh.android.derive.groupsOf
 import dev.agentmesh.android.derive.looks
 import dev.agentmesh.android.derive.shownRepos
@@ -36,8 +34,6 @@ import kotlinx.coroutines.flow.flowOn
 /** A host as the home screen shows it: [note] says why it is down, empty while it is up. */
 data class HostStatus(
     val hostId: String, val name: String, val up: Boolean, val loading: Boolean, val readOnly: Boolean, val note: String,
-    /** The CLIs it can launch a plain agent on, each with its detected state. */
-    val choices: List<CliStateInfo> = emptyList(),
     /** The projects it is making ready for a lead, or could not. */
     val starts: List<ProjectStart> = emptyList(),
 )
@@ -96,7 +92,7 @@ fun rememberHome(): HomeModel {
         else combine(rts.map { it.state }) { states ->
             val status = rts.mapIndexed { i, rt ->
                 val s = states[i]
-                HostStatus(rt.hostId, rt.host?.name ?: rt.hostId, s.conn is ConnState.Ready, loadingOf(s), isReadOnlyDevice(s), noteOf(s.conn), cliChoices(s.settings.keys, s.daemon), s.starts.filter { it.state != ProjectStartState.PROJECT_START_STATE_DONE })
+                HostStatus(rt.hostId, rt.host?.name ?: rt.hostId, s.conn is ConnState.Ready, loadingOf(s), isReadOnlyDevice(s), noteOf(s.conn), s.starts.filter { it.state != ProjectStartState.PROJECT_START_STATE_DONE })
             }
             HomeModel(
                 status, buildTabs(rts.mapIndexed { i, rt -> homeHost(rt.hostId, status[i].name, states[i]) }, pins, hidden, folds),
