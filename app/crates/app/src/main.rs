@@ -53,11 +53,30 @@ const VERSION: &str = match option_env!("AGENT_MESH_APP_VERSION") {
 const APP_ID: &str = if cfg!(target_os = "linux") { "agent-mesh-desktop" } else { "dev.agentmesh.desktop" };
 const NAME: &str = "agent-mesh";
 
+/// On a machine without a GPU, GPUI takes Mesa's software Vulkan before its software OpenGL, and the older ones (Debian 12's) leave
+/// the window black. The app starts itself again there with Vulkan's drivers out of sight, so OpenGL draws.
+#[cfg(target_os = "linux")]
+fn without_software_vulkan() {
+    use std::os::unix::process::CommandExt as _;
+    const DRIVERS: &str = "VK_DRIVER_FILES";
+    let render_node = || std::fs::read_dir("/dev/dri").into_iter().flatten().flatten().any(|e| e.file_name().to_string_lossy().starts_with("renderD"));
+    let gpu = || render_node() || ["/dev/nvidiactl", "/dev/dxg"].iter().any(|d| std::path::Path::new(d).exists());
+    if std::env::var_os(DRIVERS).is_some() || gpu() {
+        return;
+    }
+    if let Ok(program) = std::env::current_exe() {
+        let error = std::process::Command::new(program).args(std::env::args_os().skip(1)).env(DRIVERS, "/none").exec();
+        eprintln!("agent-mesh: couldn't start again to draw with OpenGL: {error}");
+    }
+}
+
 fn main() {
     // The Electron app's updater starts the AppImage it just put in its own place, and waits for it to end.
     if std::env::var_os("APPIMAGE_EXIT_AFTER_INSTALL").is_some() {
         return;
     }
+    #[cfg(target_os = "linux")]
+    without_software_vulkan();
     let text = std::env::args().skip(1).rev().find(|a| PairingLink::parse(a).is_ok());
     let link = text.as_deref().and_then(|t| PairingLink::parse(t).ok());
     let started = Config::from_env(VERSION).and_then(|config| {
