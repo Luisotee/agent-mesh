@@ -12,9 +12,18 @@ pub fn repo_name(repo: &str) -> &str {
     trimmed.rsplit(['/', '\\']).next().filter(|n| !n.is_empty()).unwrap_or(repo)
 }
 
-/// The first line with words in it, at most 80 characters.
+/// The first line with words in it, without the marks Markdown puts round them ("# Plan: return `id`").
+pub fn plain_line(text: &str) -> String {
+    let line = text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default();
+    // A heading's marks have a space after them; `#12` is a pull request.
+    let rest = line.trim_start_matches('#');
+    let line = if rest.starts_with(' ') { rest.trim_start() } else { line };
+    line.replace("**", "").replace('`', "")
+}
+
+/// That line, at most 80 characters.
 pub fn first_line(text: &str) -> String {
-    text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or_default().chars().take(80).collect()
+    plain_line(text).chars().take(80).collect()
 }
 
 /// A short name for an agent, two to four words: the one its starter wrote, else its name without its repo's, in words.
