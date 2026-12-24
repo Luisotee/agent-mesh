@@ -183,10 +183,23 @@ func (d *Daemon) lastRefusal(ctx context.Context, a *v1.Agent) refusedOne {
 	switch {
 	case near:
 		out.verdict = refusalPerson
-	case known && last.Before(out.at) && e.Denied == claude.DeniedCancelled && next != nil && meshTyped(next):
+	case known && last.Before(out.at) && e.Denied == claude.DeniedCancelled && next != nil && meshTyped(next) && !d.personsMail(ctx, a, out.at):
 		out.verdict = refusalNobody
 	}
 	return out
+}
+
+// personsMail reports whether a message from a person waited for the agent at that time: the daemon's line that cut the
+// call may have been its doorbell, so the call may be theirs to refuse.
+func (d *Daemon) personsMail(ctx context.Context, a *v1.Agent, at time.Time) bool {
+	r := d.store.Read(ctx)
+	msgs, err := r.RunMessages(a.RunId, "", -1)
+	if err != nil {
+		return true
+	}
+	return slices.ContainsFunc(msgs, func(m *v1.Message) bool {
+		return m.ToId == a.Id && !m.CreatedAt.AsTime().After(at) && (m.ReadAt == nil || m.ReadAt.AsTime().After(at)) && isUser(r, m.From)
+	})
 }
 
 // meshTyped reports whether the prompt that cut a call is the daemon's own line. A prompt of any other text came from

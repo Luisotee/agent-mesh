@@ -184,8 +184,13 @@ func renderInbox(m proto.Message, w io.Writer) {
 			fmt.Fprintln(w, "── agent-mesh's own record, not the sender's words: "+msg.PersonRecord+" ──")
 		}
 		// A body line that looks like one of the lines above is marked as the body's, so a sender can't write a record.
-		body := "\n" + strings.TrimRight(msg.Body, "\n")
-		fmt.Fprintln(w, strings.ReplaceAll(body, "\n──", "\n> ──")[1:])
+		lines := strings.Split(strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(strings.TrimRight(msg.Body, "\r\n")), "\n")
+		for i, l := range lines {
+			if strings.HasPrefix(strings.TrimSpace(l), "──") {
+				lines[i] = "> " + l
+			}
+		}
+		fmt.Fprintln(w, strings.Join(lines, "\n"))
 	}
 }
 

@@ -789,6 +789,9 @@ func (d *Daemon) checkOwed(ctx context.Context, r store.Reader, a *v1.Agent, nud
 	extras := ""
 	if verdict == owesAlert { // read before the write: it runs git and gh and reads the screen
 		extras = d.silentExtras(ctx, a)
+		if record, _ := d.refusalRecord(ctx, a, false); record != "" {
+			extras = " agent-mesh's record: " + record + extras
+		}
 	}
 	var ring *v1.Message
 	err = d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
