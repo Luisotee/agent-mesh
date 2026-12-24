@@ -22,7 +22,8 @@ fn count(n: usize, one: &str) -> Option<String> {
 impl View {
     pub fn new(ctx: Ctx, window: &mut Window, cx: &mut Context<Self>) -> Self {
         kit::keep(&ctx, window, cx, |_| 0, |this, _, cx| this.load(cx));
-        Self { ctx, plugins: Load::default() }
+        let plugins = kit::kept(&ctx, "plugins", cx);
+        Self { ctx, plugins }
     }
 
     fn load(&mut self, cx: &mut Context<Self>) {

@@ -16,6 +16,7 @@ use super::kit::{self, Field, FormSpec, Load, Row};
 use super::{Ctx, Screen, empty, page, unavailable};
 use crate::theme::Rail;
 
+#[derive(Clone)]
 struct Store {
     status: KnowledgeStatusInfo,
     list: ListSecretsResponse,
@@ -60,7 +61,8 @@ impl View {
     pub fn new(ctx: Ctx, window: &mut Window, cx: &mut Context<Self>) -> Self {
         // A use that waits is among the host's waiting items.
         kit::keep(&ctx, window, cx, |s| (s.store_epoch, s.waiting.clone()), |this, _, cx| this.load(cx));
-        Self { ctx, store: Load::default() }
+        let store = kit::kept(&ctx, "secrets", cx);
+        Self { ctx, store }
     }
 
     fn load(&mut self, cx: &mut Context<Self>) {
