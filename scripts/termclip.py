@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Records a real shell session as frames for the README's `cli` clip (`uv run --no-project --with pillow --with pyte python scripts/termclip.py <media dir> <hold dir>`).
 
-`pnpm shots` with SHOTS_HOLD=<hold dir> keeps its throwaway host up and writes <hold dir>/env.sh (the built `mesh` on PATH and
+`app/scripts/pictures.py --hold <hold dir>` keeps its throwaway host up and writes <hold dir>/env.sh (the built `mesh` on PATH and
 the host's state dir). This runs a real bash in a pty against that host, types the commands below at a human pace, and renders
 the pty's screen (pyte) to PNG frames in <media dir>/frames/cli/, which `scripts/clips.py` turns into <media dir>/cli.webp.
 The output on screen is whatever the real `mesh` printed for the made-up run: nothing is typed into the clip but the

@@ -64,7 +64,7 @@ def change(repo, path):
 @pytest.mark.parametrize(
     "path, parts",
     [
-        ("README.md", ["daemon"]),
+        ("README.md", ["daemon", "site"]),
         ("docs/design.md", ["daemon"]),
         ("tests/test_x.py", ["daemon"]),
         ("daemon/internal/a/a.go", ["daemon"]),
@@ -73,6 +73,7 @@ def change(repo, path):
         ("web/src/x.ts", ["web"]),
         ("site/src/x.ts", ["site"]),
         ("docs/privacy.md", ["daemon", "site"]),
+        ("docs/install.md", ["daemon", "site"]),
         ("app/crates/app/src/main.rs", ["app"]),
         ("android/app/x.kt", ["android"]),
         ("proto/mesh.proto", ["daemon", "web", "android", "app"]),
