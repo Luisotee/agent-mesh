@@ -276,8 +276,9 @@ impl Shell {
                 let tip = if p.percent == "n/a" { p.percent_note.clone() } else { format!("{} of its week. {}", p.percent, p.percent_note) };
                 v_flex()
                     .flex_none()
-                    .child(row.tip(tip))
-                    .when(open, |el| el.child(v_flex().pl(px(25.)).pb(px(6.)).text_size(px(13.)).text_color(rail.muted).child(kinds.join(", ")).children(note.map(|n| div().child(n)))))
+                    // Open, the row says under itself what the tooltip would, which lay over it.
+                    .child(if open { row } else { row.tip(tip.clone()) })
+                    .when(open, |el| el.child(v_flex().pl(px(25.)).pb(px(6.)).text_size(px(13.)).text_color(rail.muted).child(kinds.join(", ")).child(tip).children(note.map(|n| div().child(n)))))
                     .into_any_element()
             })
             .collect();
