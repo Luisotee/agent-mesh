@@ -13,14 +13,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -28,7 +23,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,7 +37,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.pair.BrowserCode
 import dev.agentmesh.android.pair.QrScanner
 import dev.agentmesh.android.store.ConnState
@@ -67,7 +60,6 @@ private fun normRelay(r: String) = r.trim().trimEnd('/').lowercase()
  * that browser this phone's access to the host, which is what device-code phishing abuses: the screen says so, and a
  * dialog asks again before anything is sent. With [hostId] null (a link opened from outside) the user picks the host.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BrowserSignInScreen(hostId: String?, onBack: () -> Unit) {
     val container = LocalContainer.current
@@ -116,7 +108,7 @@ fun BrowserSignInScreen(hostId: String?, onBack: () -> Unit) {
     }
 
     Scaffold(topBar = {
-        TopAppBar(title = { Text("Sign in a browser") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } })
+        PageBar("Sign in a browser", onBack)
     }) { pad ->
         if (scanning) {
             Column(Modifier.inScaffold(pad).fillMaxSize()) {

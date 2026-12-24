@@ -11,11 +11,11 @@ import androidx.compose.ui.unit.dp
 enum class WidthClass { Compact, Medium, Expanded }
 
 /**
- * What the window's size changes about the layout: the drawer (the project list) stays open beside the chat from the
- * medium class on, as long as the window is tall enough for it (a phone in landscape is only about 360 to 410 dp tall,
- * so it keeps the sliding drawer), and an expanded one gives it a little more room.
+ * What the window's size changes about the layout: the home screen stays beside the chat from the medium
+ * class on, as long as the window is tall enough for it (a phone in landscape is only about 360 to 410 dp tall, so it
+ * shows one at a time), and an expanded one gives it a little more room.
  */
-data class WindowLayout(val width: WidthClass, val landscape: Boolean, val listBeside: Boolean, val drawerWidth: Dp)
+data class WindowLayout(val width: WidthClass, val landscape: Boolean, val listBeside: Boolean, val listWidth: Dp)
 
 /** The breakpoints in one place, pure so the rules are readable (the Compose-less [windowLayoutOf]). */
 fun windowLayoutOf(widthDp: Float, heightDp: Float): WindowLayout {
@@ -26,7 +26,7 @@ fun windowLayoutOf(widthDp: Float, heightDp: Float): WindowLayout {
     }
     // A phone in landscape can be expanded wide (900 dp) and still only 400 dp tall: the height decides for every class but compact.
     val beside = width != WidthClass.Compact && heightDp >= 480f
-    return WindowLayout(width, landscape = widthDp > heightDp, listBeside = beside, drawerWidth = if (width == WidthClass.Expanded) 320.dp else 280.dp)
+    return WindowLayout(width, landscape = widthDp > heightDp, listBeside = beside, listWidth = if (width == WidthClass.Expanded) 380.dp else 320.dp)
 }
 
 @Composable
@@ -39,6 +39,6 @@ fun rememberWindowLayout(): WindowLayout {
 /** The widest a chat or a list reads well: beyond it the column is centred, not stretched across a tablet. */
 val ReadingWidth = 860.dp
 
-/** Details stays a bottom sheet below this width of what is left beside the drawer, and is a panel beside the chat from it. */
+/** Details stays a bottom sheet below this width of what is left beside the home screen, and is a panel beside the chat from it. */
 val SidePanelMinWidth = 800.dp
 val SidePanelWidth = 360.dp

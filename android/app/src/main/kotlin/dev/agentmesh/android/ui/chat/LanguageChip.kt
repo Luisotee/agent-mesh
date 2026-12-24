@@ -1,13 +1,11 @@
 package dev.agentmesh.android.ui.chat
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import dev.agentmesh.android.ui.Menu
+import dev.agentmesh.android.ui.Lucide
+import androidx.compose.material3.Icon
+import androidx.compose.material3.AssistChip
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,22 +38,14 @@ import kotlinx.coroutines.launch
 fun LanguageChip(own: String, inherited: String, enabled: Boolean, onPick: (String) -> Unit, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
     val shown = own.ifEmpty { inherited }
-    Surface(
-        shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = modifier.then(if (enabled) Modifier.clickable { open = true } else Modifier).testTag("dictation-language")
-            .semantics { contentDescription = "Dictation language: ${languageName(shown)}${if (own.isEmpty()) " (the default)" else ""}. Tap to change." },
-    ) {
-        Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-            Text(languageShort(shown), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
-        }
-        DropdownMenu(open, { open = false }) {
-            DropdownMenuItem(
-                text = { Text("Default (${languageName(inherited)})" + if (own.isEmpty()) "  ✓" else "") },
-                onClick = { open = false; onPick("") }, modifier = Modifier.testTag("language-default"),
-            )
-            LANGUAGES.forEach { (code, name) ->
-                DropdownMenuItem(text = { Text(name + if (own == code) "  ✓" else "") }, onClick = { open = false; onPick(code) }, modifier = Modifier.testTag("language-$code"))
-            }
+    Box(modifier) {
+        AssistChip(
+            onClick = { open = true }, enabled = enabled, label = { Text(languageShort(shown)) }, leadingIcon = { Icon(Lucide.Mic, null, Modifier.size(16.dp)) },
+            modifier = Modifier.testTag("dictation-language").semantics { contentDescription = "Dictation language: ${languageName(shown)}" },
+        )
+        Menu(open, { open = false }) {
+            CheckItem("Default (${languageName(inherited)})", own.isEmpty(), "language-default") { open = false; onPick("") }
+            LANGUAGES.forEach { (code, name) -> CheckItem(name, own == code, "language-$code") { open = false; onPick(code) } }
         }
     }
 }
