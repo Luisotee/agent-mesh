@@ -119,7 +119,7 @@ export function TerminalView({ host, agentId = '', shellId = '', loginId = '', a
     const s = new SearchAddon()
     t.loadAddon(f)
     t.loadAddon(s)
-    t.loadAddon(new WebLinksAddon((_e, url) => window.desktop.openExternal(url)))
+    t.loadAddon(new WebLinksAddon((_e, url) => window.platform.openExternal(url)))
     t.open(el)
     term.current = t
     // Paste and copy keys: xterm would send Ctrl+V and Ctrl+C to the program. Returning false leaves the key to the browser, whose paste

@@ -1,0 +1,128 @@
+import { Brain, ChevronDown, Coins, Flame, Gauge, Gem, Hourglass, Leaf, Scale, type LucideIcon } from 'lucide-react'
+import { useEffect, useState, type ComponentProps, type ReactNode } from 'react'
+import { setMode, setPace, switchAgent } from '@/actions'
+import { cliName } from '@/cli'
+import { ActionMenu } from '@/components/ui/menu'
+import { effortsOf, modelMenuEntries, useModelChoices } from '@/components/model-menu'
+import { VendorIcon } from '@/components/vendor-icon'
+import { useApp, useHostState } from '@/context'
+import type { CliModels } from '@/gen/agentmesh/v1/mesh_pb'
+import { AgentState, type Agent } from '@/gen/agentmesh/v1/types_pb'
+import { cn } from '@/lib/utils'
+import type { HostRuntime } from '@/model'
+import { effortLabel, modelLabel, pendingText, refusal, shownEffort, shownModel } from '@/models'
+import { modelVendor } from '@/vendor'
+import { ask } from '../ask'
+import { go } from '../router'
+
+/** One of the choices under a message box: its mark, what is chosen, and a menu of the others. */
+export function Chip({ icon, children, label, bare = false, className, ...rest }: { icon?: ReactNode; label: string; /** Only its mark, where there is no room. */ bare?: boolean } & Omit<ComponentProps<'button'>, 'aria-label'>) {
+  return (
+    <button type="button" aria-label={label} title={label} {...rest} className={cn('flex h-8 max-w-56 shrink-0 cursor-pointer items-center gap-1.5 rounded-[9px] px-2 text-[13.5px] font-medium whitespace-nowrap transition-colors hover:bg-soft disabled:pointer-events-none disabled:opacity-60 data-popup-open:bg-soft max-md:px-1.5 coarse:h-11 [&_svg]:shrink-0', className)}>
+      {icon}
+      {!bare && <span className="truncate">{children}</span>}
+      <ChevronDown aria-hidden className={cn('size-[13px] text-muted-foreground max-md:hidden', bare && 'hidden')} />
+    </button>
+  )
+}
+
+export const MODES: [string, string, LucideIcon][] = [['economy', 'Economy', Leaf], ['balanced', 'Balanced', Scale], ['quality', 'Quality', Gem]]
+export const PACES: [string, string, LucideIcon][] = [['patient', 'Patient', Hourglass], ['frugal', 'Frugal', Coins], ['normal', 'Normal', Gauge], ['urgent', 'Urgent', Flame]]
+
+/** The mode (which models its agents get) or the pace (how it spends the limits) of a lead. */
+export function RuleChip({ of, value, onPick, disabled, bare }: { of: 'mode' | 'pace'; value: string; onPick: (v: string) => void; disabled?: boolean; bare?: boolean }) {
+  const list = of === 'mode' ? MODES : PACES
+  const [, name, Icon] = list.find(([v]) => v === value) ?? list[of === 'mode' ? 1 : 2]!
+  return (
+    <ActionMenu
+      side="top"
+      entries={[{ heading: of === 'mode' ? 'Mode' : 'Pace' }, ...list.map(([v, label, I]) => ({ label, icon: <I aria-hidden className="size-4" />, checked: v === value, onSelect: () => onPick(v) }))]}
+      trigger={<Chip label={`${of === 'mode' ? 'Mode' : 'Pace'}: ${name}`} bare={bare} disabled={disabled} icon={<Icon aria-hidden className="size-4 text-muted-foreground" />}><span className="max-md:sr-only">{name}</span></Chip>}
+    />
+  )
+}
+
+/** The mode and pace in force for a lead that is there: its own, its project's or the host's. */
+export function RunRules({ host, runId, disabled }: { host: HostRuntime; runId: string; disabled?: boolean }) {
+  const app = useApp()
+  const run = useHostState(host, (s) => s.runs[runId])
+  const [now, setNow] = useState({ mode: '', pace: '' })
+  const own = `${run?.mode ?? ''} ${run?.pace ?? ''}`
+  useEffect(() => {
+    let live = true
+    // With neither named it changes nothing and says what applies.
+    setMode(host.client, { runId }).then((r) => live && setNow({ mode: r.mode, pace: r.pace }), () => {})
+    return () => void (live = false)
+  }, [host, runId, own])
+  if (!now.mode) return null
+  const pick = (of: 'mode' | 'pace') => (v: string) =>
+    (of === 'mode' ? setMode : setPace)(host.client, { runId }, v).then((r) => setNow({ mode: r.mode, pace: r.pace }), (e: unknown) => app.notify(refusal(e), 'error'))
+  return (
+    <>
+      <RuleChip of="mode" value={now.mode} onPick={pick('mode')} disabled={disabled} />
+      <span className="max-md:hidden"><RuleChip of="pace" value={now.pace} onPick={pick('pace')} disabled={disabled} /></span>
+    </>
+  )
+}
+
+export function EffortChip({ value, efforts, shown, onPick, onOpen, disabled }: { value: string; /** What the button says when nothing is picked. */ shown?: string; efforts: readonly string[]; onPick: (v: string) => void; onOpen?: () => void; disabled?: boolean }) {
+  if (efforts.length === 0) return null
+  const name = value ? effortLabel(value) : shown ? effortLabel(shown) : 'Default'
+  return (
+    <ActionMenu
+      side="top"
+      onOpenChange={(o) => o && onOpen?.()}
+      entries={[{ heading: 'Effort' }, ...efforts.map((e) => ({ label: effortLabel(e), checked: e === (value || shown), onSelect: () => onPick(e) }))]}
+      trigger={<Chip label={`Effort: ${name}`} disabled={disabled} onPointerEnter={onOpen} icon={<Brain aria-hidden className="size-4 text-muted-foreground" />}>{name}</Chip>}
+    />
+  )
+}
+
+/** The model, effort and account of an agent that is there. A pick on its own CLI reopens the same conversation; another CLI asks first. */
+export function AgentChips({ host, agent, disabled }: { host: HostRuntime; agent: Agent; disabled?: boolean }) {
+  const app = useApp()
+  const accounts = useHostState(host, (s) => s.accounts)
+  const { clis, loading, load } = useModelChoices(host, { agent: agent.id }, agent.state)
+  const pick = async (to: { kind?: string; model?: string; effort?: string; account?: string; now?: boolean }) => {
+    const { executor } = await switchAgent(host.client, agent.id, to)
+    // The work moved to another agent: its chat, not the one of an agent that just ended.
+    if (executor?.id && executor.id !== agent.id && app.store.getState().agentId === agent.id) go({ at: 'agent', host: host.info.id, agent: executor.id })
+  }
+  const tried = (to: Parameters<typeof pick>[0]) => void pick(to).catch((e: unknown) => app.notify(refusal(e), 'error'))
+  const move = (cli: CliModels, model: string) =>
+    ask({
+      title: `Move to ${cliName(cli.kind)}?`,
+      text: cli.moveNote,
+      action: cli.busy ? 'Move now' : 'Move',
+      run: () => pick({ kind: cli.kind, model: model || cli.default?.model || '', effort: model ? undefined : cli.default?.effort, now: cli.busy || undefined }),
+    })
+  const model = shownModel(agent)
+  const pending = pendingText(agent)
+  const next = agent.pendingReopen?.model || model
+  const efforts = effortsOf(clis.find((c) => c.kind === agent.kind), model)
+  return (
+    <>
+      <ActionMenu
+        side="top"
+        onOpenChange={(o) => o && load()}
+        entries={modelMenuEntries({
+          clis, loading, accounts, kind: agent.kind, model, effort: agent.effort, account: agent.account,
+          onModel: (kind, m) => {
+            const cli = clis.find((c) => c.kind === kind)
+            if (cli && kind !== agent.kind) move(cli, m)
+            else tried({ model: m })
+          },
+          onEffort: (effort) => agent.effort !== effort && tried({ effort }),
+          onAccount: (account) => agent.account !== account && tried({ account }),
+          onOther: () => ask({ title: 'Other model', text: `A model id of ${cliName(agent.kind)} that is not in the list.`, action: 'Switch', line: { label: 'Model id', value: '' }, run: (m) => pick({ model: m }) }),
+        })}
+        trigger={
+          <Chip label={pending || `Model: ${model ? modelLabel(model) : cliName(agent.kind)}`} disabled={disabled} onPointerEnter={load} className={cn(pending && 'text-needtx')} icon={<VendorIcon decorative kind={agent.kind} vendor={modelVendor(agent.kind, next)} className="size-4" />}>
+            {next ? <><span className="max-md:hidden">{modelLabel(next)}</span><span className="md:hidden">{modelLabel(next).split(' ')[0]}</span></> : cliName(agent.kind)}
+          </Chip>
+        }
+      />
+      <EffortChip value={agent.pendingReopen?.effort || agent.effort} shown={shownEffort(agent)} efforts={efforts} onOpen={load} onPick={(effort) => tried({ effort })} disabled={disabled || agent.state === AgentState.STARTING} />
+    </>
+  )
+}

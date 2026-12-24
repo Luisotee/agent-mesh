@@ -119,9 +119,22 @@ func capShared(ctx context.Context) []string {
 	return ids
 }
 
+// capReplaces among the agents a launch shares its place with says that it takes the place of an agent that stops for it
+// (a switch's successor, a worker brought back after a failed one): it adds none, so the cap does not refuse it even on a
+// host already over it. The memory floor still counts.
+const capReplaces = "*"
+
+// withCapReplacing marks ctx for a launch that takes another agent's place in `caps.agents` (capReplaces).
+func withCapReplacing(ctx context.Context) context.Context {
+	return withCapShared(ctx, []string{capReplaces})
+}
+
 // capGuard refuses a launch that would add an agent process past the cap (`caps.agents`; agents still starting
 // count, so a burst of spawns can't all pass).
 func (d *Daemon) capGuard(r store.Reader, what, except string, shared ...string) error {
+	if slices.Contains(shared, capReplaces) {
+		return nil
+	}
 	c, err := d.capacity(r)
 	if err != nil {
 		return err

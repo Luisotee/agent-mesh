@@ -1986,6 +1986,12 @@ func (d *Daemon) SpawnAgent(ctx context.Context, req *connect.Request[v1.SpawnAg
 	if strings.HasPrefix(base, "-") {
 		return nil, invalid("base %q looks like an option", base)
 	}
+	if ctx.Value(spawnCheckCtxKey{}) != nil {
+		if why := d.localDownReason(model); d.isLocal(kind, model) && why != "" {
+			return nil, failedPrecondition("%s can't start on %s: %s", name, model, why)
+		}
+		return connect.NewResponse(&v1.SpawnAgentResponse{}), nil // everything that refuses a spawn has passed
+	}
 	if err := d.ensureRunDir(runID); err != nil {
 		return nil, err
 	}

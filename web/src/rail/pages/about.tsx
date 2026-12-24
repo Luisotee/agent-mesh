@@ -1,0 +1,58 @@
+import { BookOpen, Download, ExternalLink, FileText, Globe, House, MessageCircle, Server, Waypoints } from 'lucide-react'
+import { useState } from 'react'
+import { updateDaemon } from '@/actions'
+import { useApp, useAppState, useHostState } from '@/context'
+import type { HostRuntime } from '@/model'
+import { ask } from '../ask'
+import { InstallRow } from './install'
+import { Btn, Column, Group, Page, Row, Section, Tag, useReadOnly } from './kit'
+
+const REPO = 'https://github.com/Luisotee/agent-mesh'
+const LINKS = [['Documentation', `${REPO}/blob/main/docs/README.md`, BookOpen], ['Release notes', `${REPO}/releases`, FileText], ['Report a problem', `${REPO}/issues`, MessageCircle], ['Source code', REPO, Globe]] as const
+
+/** Brings a computer to a newer version; the agents on it keep running. */
+export const askUpdate = (host: HostRuntime, version: string, onStarted?: () => void) => ask({
+  title: `Update ${host.info.name} to ${version}?`, text: 'Its daemon restarts and this page reconnects. Agents keep running.', action: 'Update',
+  run: async () => {
+    const r = await updateDaemon(host.client, { force: true })
+    if (!r.installing) throw new Error(r.lastError || r.message || 'The host did not start the update.')
+    onStarted?.()
+  },
+})
+
+export function AboutPage() {
+  const app = useApp()
+  const hosts = useAppState((s) => s.hosts)
+  const hosted = !!app.api.browserSignIn
+  return (
+    <Page id="about">
+      <Column>
+        <Section name="This page">
+          <Group>
+            <Row icon={Waypoints} name="agent-mesh" lines={[hosted ? 'In your browser, through a relay that can’t read what passes' : `Served by ${hosts[0]?.info.name}`]} actions={hosted && <a href="/?home" className="inline-flex h-[34px] items-center gap-[7px] rounded-[10px] bg-soft px-[13px] text-[14.5px] font-medium hover:bg-hover coarse:h-11"><House aria-hidden className="size-4" />Website</a>} />
+            <InstallRow />
+          </Group>
+        </Section>
+        <Section name="Hosts" count={hosts.length}><Group>{hosts.map((h) => <HostRow key={h.info.id} host={h} />)}</Group></Section>
+        <Section name="More"><Group>{LINKS.map(([name, url, icon]) => <Row key={name} icon={icon} name={<a href={url} target="_blank" rel="noreferrer" className="hover:underline">{name}</a>} actions={<ExternalLink aria-hidden className="mr-2 size-4 text-muted-foreground" />} />)}</Group></Section>
+      </Column>
+    </Page>
+  )
+}
+
+function HostRow({ host }: { host: HostRuntime }) {
+  const conn = useHostState(host, (s) => s.conn.kind)
+  const running = useHostState(host, (s) => s.daemon?.version ?? '')
+  const latest = useHostState(host, (s) => (s.daemon?.updateAvailable ? s.daemon.latestVersion : ''))
+  const readOnly = useReadOnly(host)
+  const [to, setTo] = useState('')
+  const at = to && to !== running
+  return (
+    <Row
+      icon={Server} name={host.info.name} chips={running && <Tag>{running}</Tag>}
+      lines={[at ? `Updating to ${to}` : conn === 'connecting' ? 'Connecting' : conn !== 'ready' ? '' : latest ? `${latest} is out` : 'Up to date']}
+      wrong={!at && conn !== 'ready' && conn !== 'connecting' ? 'Can’t be reached' : undefined}
+      actions={!at && latest && conn === 'ready' && !readOnly && <Btn icon={Download} onClick={() => askUpdate(host, latest, () => setTo(latest))}>Update</Btn>}
+    />
+  )
+}

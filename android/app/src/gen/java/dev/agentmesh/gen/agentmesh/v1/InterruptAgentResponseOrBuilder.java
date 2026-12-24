@@ -20,4 +20,53 @@ public interface InterruptAgentResponseOrBuilder extends
    * @return The stopped.
    */
   boolean getStopped();
+
+  /**
+   * <pre>
+   * The commands that ran under the agent, in the foreground or the background, and ended with its process: a lead's
+   * interrupt of a Claude, Codex, Cursor or Copilot agent stops the process and resumes the conversation. A command
+   * still needed has to be started again.
+   * </pre>
+   *
+   * <code>repeated string ended_commands = 2 [json_name = "endedCommands"];</code>
+   * @return A list containing the endedCommands.
+   */
+  java.util.List<java.lang.String>
+      getEndedCommandsList();
+  /**
+   * <pre>
+   * The commands that ran under the agent, in the foreground or the background, and ended with its process: a lead's
+   * interrupt of a Claude, Codex, Cursor or Copilot agent stops the process and resumes the conversation. A command
+   * still needed has to be started again.
+   * </pre>
+   *
+   * <code>repeated string ended_commands = 2 [json_name = "endedCommands"];</code>
+   * @return The count of endedCommands.
+   */
+  int getEndedCommandsCount();
+  /**
+   * <pre>
+   * The commands that ran under the agent, in the foreground or the background, and ended with its process: a lead's
+   * interrupt of a Claude, Codex, Cursor or Copilot agent stops the process and resumes the conversation. A command
+   * still needed has to be started again.
+   * </pre>
+   *
+   * <code>repeated string ended_commands = 2 [json_name = "endedCommands"];</code>
+   * @param index The index of the element to return.
+   * @return The endedCommands at the given index.
+   */
+  java.lang.String getEndedCommands(int index);
+  /**
+   * <pre>
+   * The commands that ran under the agent, in the foreground or the background, and ended with its process: a lead's
+   * interrupt of a Claude, Codex, Cursor or Copilot agent stops the process and resumes the conversation. A command
+   * still needed has to be started again.
+   * </pre>
+   *
+   * <code>repeated string ended_commands = 2 [json_name = "endedCommands"];</code>
+   * @param index The index of the element to return.
+   * @return The endedCommands at the given index.
+   */
+  com.google.protobuf.ByteString
+      getEndedCommandsBytes(int index);
 }

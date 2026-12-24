@@ -1,0 +1,23 @@
+import { History } from 'lucide-react'
+import { useApp } from '@/context'
+import { rowMenu } from '../entries'
+import type { Lead } from '../lists'
+import { href } from '../router'
+import { leadTitle } from '../words'
+import { ago, Blank, Column, Group, More, Row } from './kit'
+import { ProjectPage, type Of } from './of'
+
+export const EarlierPage = ({ sub }: { sub?: string }) => <ProjectPage id="history" sub={sub}>{(of) => <Body {...of} />}</ProjectPage>
+
+/** The project's runs that are over: each opens its lead's chat. */
+function Body({ at, project: p }: Of) {
+  if (p.earlier.length === 0) return <Blank icon={History}>No earlier run here</Blank>
+  return <Column><Group>{p.earlier.map((l) => <RunRow key={l.run.id} at={at} l={l} />)}</Group></Column>
+}
+
+function RunRow({ at, l }: { at: Of['at']; l: Lead }) {
+  const app = useApp()
+  const title = leadTitle(l, at.lists)
+  const to = l.agent && href({ at: 'agent', host: at.host.info.id, agent: l.agent.id })
+  return <Row icon={History} name={to ? <a href={to} className="hover:underline">{title}</a> : title} lines={[ago(l.last || l.created)]} actions={l.agent && <More of={title} entries={rowMenu(app, at, l.agent, l)} />} />
+}

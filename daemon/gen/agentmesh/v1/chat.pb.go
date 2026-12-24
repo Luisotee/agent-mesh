@@ -1065,7 +1065,11 @@ type InterruptAgentResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// True once the agent was seen back at its prompt; false when the key was sent but it hadn't stopped yet when the
 	// daemon stopped looking (its state follows when it does).
-	Stopped       bool `protobuf:"varint,1,opt,name=stopped,proto3" json:"stopped,omitempty"`
+	Stopped bool `protobuf:"varint,1,opt,name=stopped,proto3" json:"stopped,omitempty"`
+	// The commands that ran under the agent, in the foreground or the background, and ended with its process: a lead's
+	// interrupt of a Claude, Codex, Cursor or Copilot agent stops the process and resumes the conversation. A command
+	// still needed has to be started again.
+	EndedCommands []string `protobuf:"bytes,2,rep,name=ended_commands,json=endedCommands,proto3" json:"ended_commands,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1105,6 +1109,13 @@ func (x *InterruptAgentResponse) GetStopped() bool {
 		return x.Stopped
 	}
 	return false
+}
+
+func (x *InterruptAgentResponse) GetEndedCommands() []string {
+	if x != nil {
+		return x.EndedCommands
+	}
+	return nil
 }
 
 // One command an agent's CLI accepts when it is typed at its prompt.
@@ -1802,9 +1813,10 @@ const file_agentmesh_v1_chat_proto_rawDesc = "" +
 	"\tdiscarded\x18\x01 \x01(\tR\tdiscarded\"\\\n" +
 	"\x15InterruptAgentRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
-	"\x05agent\x18\x02 \x01(\tR\x05agent\"2\n" +
+	"\x05agent\x18\x02 \x01(\tR\x05agent\"Y\n" +
 	"\x16InterruptAgentResponse\x12\x18\n" +
-	"\astopped\x18\x01 \x01(\bR\astopped\"\xe8\x01\n" +
+	"\astopped\x18\x01 \x01(\bR\astopped\x12%\n" +
+	"\x0eended_commands\x18\x02 \x03(\tR\rendedCommands\"\xe8\x01\n" +
 	"\fAgentCommand\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\aaliases\x18\x02 \x03(\tR\aaliases\x12 \n" +
