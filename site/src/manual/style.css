@@ -1,0 +1,28 @@
+@import "tailwindcss" source(none);
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/atkinson-hyperlegible-next";
+@import "@fontsource-variable/atkinson-hyperlegible-mono";
+@import "../base.css";
+
+@source ".";
+@source "../components";
+
+@theme {
+  --font-sans: "Atkinson Hyperlegible Next Variable", sans-serif;
+  --font-mono: "Atkinson Hyperlegible Mono Variable", monospace;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+:root {
+  --background: #ffffff;
+  --foreground: #1a1a1a;
+  --muted: #f3f4f4;
+  --muted-foreground: #565b5c;
+  --border: #d5d8d8;
+  --primary: #00594c;
+  --primary-foreground: #ffffff;
+  --ring: #00594c;
+  --radius: 0.25rem;
+}

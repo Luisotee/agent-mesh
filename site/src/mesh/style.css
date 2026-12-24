@@ -1,0 +1,36 @@
+@import "tailwindcss" source(none);
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource-variable/jetbrains-mono";
+@import "../base.css";
+
+@source ".";
+@source "../components";
+
+@theme {
+  --font-sans: "Archivo Variable", sans-serif;
+  --font-mono: "JetBrains Mono Variable", monospace;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+@theme inline {
+  --color-cobalt: #1b36e0;
+  --color-deep: #1428ab;
+  --color-signal: #ffe14a;
+  --color-ink: #0b1550;
+}
+
+:root {
+  --background: #1b36e0;
+  --foreground: #ffffff;
+  --muted: #1428ab;
+  --muted-foreground: #dfe4ff;
+  --border: #4a61ee;
+  --primary: #ffe14a;
+  --primary-foreground: #0b1550;
+  --secondary: #1428ab;
+  --secondary-foreground: #ffffff;
+  --ring: #ffffff;
+}
