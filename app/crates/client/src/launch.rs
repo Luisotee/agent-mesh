@@ -339,7 +339,11 @@ fn stored_name(name: &str, data: &[u8]) -> String {
         _ if name.is_empty() => return "file".into(),
         _ => return name.to_owned(),
     };
-    let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
+    let (stem, own) = name.rsplit_once('.').unwrap_or((name, ""));
+    let own = own.to_ascii_lowercase();
+    if !stem.is_empty() && (own == extension || extension == "jpg" && own == "jpeg") {
+        return name.to_owned();
+    }
     format!("{}.{extension}", if stem.is_empty() { "image" } else { stem })
 }
 
