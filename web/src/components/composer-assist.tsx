@@ -54,9 +54,6 @@ export function useAgentCommands(host: HostRuntime, agentId: string): { commands
 /** When to look for a suggestion after a turn ended: the CLI makes it a moment later, so a few reads, the first soon (a test shortens them). */
 export const suggestionTiming = { readsMs: [800, 2_500, 6_000, 12_000] }
 
-/** Forgets the commands kept per agent (tests). */
-export const forgetCommands = () => cache.clear()
-
 /** Claude Code's suggested next prompt: read from the agent's screen when it is at its prompt with nothing typed, and shown as the box's grey text. */
 export function usePromptSuggestion(host: HostRuntime, agentId: string, state: AgentState | undefined, boxEmpty: boolean, enabled: boolean): { suggestion: string; dismiss: () => void } {
   const [found, setFound] = useState<{ agentId: string; text: string }>()

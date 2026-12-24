@@ -1,15 +1,16 @@
 import { ChevronRight, Ellipsis, Plus, SlidersHorizontal } from 'lucide-react'
 import { useState } from 'react'
 import { repoName } from '@/derive'
-import type { Agent } from '@/gen/agentmesh/v1/types_pb'
+import { AgentRole, type Agent } from '@/gen/agentmesh/v1/types_pb'
 import { ActionMenu, RowContextMenu } from '@/components/ui/menu'
 import { cn } from '@/lib/utils'
 import { useLeadMenu, useAgentMenu, useProjectMenu } from '../menus'
-import { leadAgents, type Lead, type Project, type Worker } from '../lists'
-import { leadIcon, rank, roleIcon, statusOf, toneStyle } from '../look'
+import { leadAgents, otherRepo, type Lead, type Project, type Worker } from '../lists'
+import { leadIcon, rank, roleIcon, statusOf, stepOf, teamWorks, toneStyle } from '../look'
+import { Lights, glyphOf } from '../parts/activity'
 import { Disc, NewDot } from '../parts/disc'
 import { IconButton, ModelLine } from '../parts/bits'
-import { href, projectRoute } from '../router'
+import { href, newRoute } from '../router'
 import type { HostLists } from '../use'
 import { doing, lastWord, leadLine, leadTitle } from '../words'
 
@@ -26,7 +27,6 @@ export function ProjectPane({ at, project, projects, open, phone = false }: { at
     const p = at.lists.projects.find((x) => x.leads.includes(l))
     from.set(p, [...(from.get(p) ?? []), l])
   }
-  const own = projectRoute(project) as { host: string; project: string }
   return (
     <section aria-label={project.name} className={cn('flex min-h-0 flex-1 flex-col', phone ? 'px-3 pt-4' : 'px-3 pt-4 pl-3.5')}>
       <header className="flex items-start gap-1 pb-2 pl-3">
@@ -39,13 +39,16 @@ export function ProjectPane({ at, project, projects, open, phone = false }: { at
       </header>
       <div className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain', phone ? '-mx-1 px-1 pb-28' : '-mr-2 pr-2 pb-4')}>
         {!phone && (
-          <a href={href({ at: 'new', ...own })} className="mb-3 flex h-[42px] items-center justify-center gap-2 rounded-[13px] bg-tone text-[15px] font-bold text-ink transition-[filter,scale] duration-150 hover:brightness-105 active:scale-[0.98]">
+          <a href={href(newRoute(project))} className="mb-3 flex h-[42px] items-center justify-center gap-2 rounded-[13px] bg-tone text-[15px] font-bold text-ink transition-[filter,scale] duration-150 hover:brightness-105 active:scale-[0.98]">
             <Plus aria-hidden className="size-[18px]" strokeWidth={2.6} /> New lead
           </a>
         )}
-        <ul className="flex flex-col gap-2">
-          {leads.map((l) => <LeadRows key={l.run.id} at={at} project={project} projects={projects} lead={l} open={open} />)}
-        </ul>
+        <div className="relative">
+          <ul className="flex flex-col gap-2">
+            {leads.map((l) => <LeadRows key={l.run.id} at={at} project={project} projects={projects} lead={l} open={open} />)}
+          </ul>
+          <Lights at={at} />
+        </div>
         {leads.length === 0 && <p className="px-3 py-4 text-sm leading-relaxed text-muted-foreground">{nothing(project)}</p>}
         {[...from].map(([p, rows]) => (
           <Slim key={p?.key ?? ''} label={p ? `Works here from ${p.name}` : 'Also working here'}>
@@ -71,8 +74,8 @@ function Slim({ label, children, closed = false, max = Infinity }: { label: stri
   const [shown, setShown] = useState(closed ? 0 : max)
   return (
     <div className="mt-3">
-      <button type="button" aria-expanded={shown > 0} disabled={!closed} onClick={() => setShown(shown > 0 ? 0 : max)} className="flex h-9 w-full items-center gap-2 rounded-lg px-3 text-left text-sm text-muted-foreground enabled:cursor-pointer enabled:hover:text-foreground coarse:h-11">
-        {closed && <ChevronRight aria-hidden className={cn('size-4 transition-transform duration-150 motion-reduce:transition-none', shown > 0 && 'rotate-90')} />}
+      <button type="button" aria-expanded={shown > 0} onClick={() => setShown(shown > 0 ? 0 : max)} className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg px-3 text-left text-sm text-muted-foreground hover:text-foreground coarse:h-11">
+        <ChevronRight aria-hidden className={cn('size-4 transition-transform duration-150 motion-reduce:transition-none', shown > 0 && 'rotate-90')} />
         {label}
       </button>
       <ul className="flex flex-col gap-1">{children.slice(0, shown)}</ul>
@@ -85,16 +88,16 @@ function Slim({ label, children, closed = false, max = Infinity }: { label: stri
 const STEP = 36
 
 function LeadRows({ at, project, projects, lead, open }: { at: HostLists; project: Project; projects: Project[]; lead: Lead; open?: string }) {
-  const under: { agent: Agent; level: number; last: boolean; elsewhere?: boolean }[] = []
-  const add = (workers: Worker[], helpers: Agent[], level: number) => {
+  const under: { agent: Agent; level: number; last: boolean; elsewhere?: boolean; /** The row it hangs under, for the lights. */ parent?: string }[] = []
+  const add = (workers: Worker[], helpers: Agent[], level: number, parent?: string) => {
     const n = workers.length + helpers.length
-    helpers.forEach((agent, i) => under.push({ agent, level, last: i === n - 1 }))
+    helpers.forEach((agent, i) => under.push({ agent, level, last: i === n - 1, parent }))
     workers.forEach((w, i) => {
-      under.push({ agent: w.agent, level, last: helpers.length + i === n - 1, elsewhere: w.elsewhere })
-      add(w.workers, w.helpers, level + 1)
+      under.push({ agent: w.agent, level, last: helpers.length + i === n - 1, elsewhere: w.elsewhere, parent })
+      add(w.workers, w.helpers, level + 1, w.agent.id)
     })
   }
-  add(lead.workers, lead.helpers, 0)
+  add(lead.workers, lead.helpers, 0, lead.agent?.id)
   // One that ended keeps its row while its chat is open.
   const kept = lead.finished.find((a) => a.id === open)
   if (kept) under.push({ agent: kept, level: 0, last: true })
@@ -102,11 +105,11 @@ function LeadRows({ at, project, projects, lead, open }: { at: HostLists; projec
   const [more, setMore] = useState(0)
   const rows = done.slice(0, more)
   return (
-    <li>
+    <li data-tree>
       <LeadRow at={at} project={project} lead={lead} open={open} />
       {(under.length > 0 || done.length > 0) && (
         <ul aria-label={`Agents under ${leadTitle(lead, at.lists)}`}>
-          {under.map((u, i) => <AgentRow key={u.agent.id} at={at} agent={u.agent} repo={project.group ? project.parts.find((p) => p.repo === u.agent.repo) : undefined} projects={projects} level={u.level} open={open} elsewhere={u.elsewhere} last={u.level > 0 ? u.last : done.length === 0 && !under.slice(i + 1).some((x) => x.level === 0)} through={u.level > 0 && (done.length > 0 || under.slice(i + 1).some((x) => x.level === 0))} />)}
+          {under.map((u, i) => <AgentRow key={u.agent.id} at={at} agent={u.agent} repo={otherRepo(at.lists, u.agent, lead)} projects={projects} level={u.level} parent={u.parent} open={open} elsewhere={u.elsewhere} last={u.level > 0 ? u.last : done.length === 0 && !under.slice(i + 1).some((x) => x.level === 0)} through={u.level > 0 && (done.length > 0 || under.slice(i + 1).some((x) => x.level === 0))} />)}
           {done.length > 0 && (
             <li className="relative">
               <Elbow level={0} last={rows.length === 0} half={20} />
@@ -116,7 +119,7 @@ function LeadRows({ at, project, projects, lead, open }: { at: HostLists; projec
               </button>
             </li>
           )}
-          {rows.map((a, i) => <AgentRow key={a.id} at={at} agent={a} level={0} open={open} last={i === rows.length - 1 && done.length <= more} ended />)}
+          {rows.map((a, i) => <AgentRow key={a.id} at={at} agent={a} repo={otherRepo(at.lists, a, lead)} projects={projects} level={0} open={open} last={i === rows.length - 1 && done.length <= more} ended />)}
           {rows.length > 0 && done.length > more && (
             <li className="relative"><Elbow level={0} last half={20} /><button type="button" onClick={() => setMore(more + 10)} style={{ marginLeft: STEP + 34 }} className="h-10 cursor-pointer text-sm text-muted-foreground hover:text-foreground coarse:h-11">{done.length - more} more</button></li>
           )}
@@ -148,7 +151,7 @@ function LeadRow({ at, project, lead, open }: { at: HostLists; project: Project;
   const picked = !!a && a.id === open
   const body = (
     <>
-      <Disc icon={leadIcon(lead, project)} size={52} lead status={status} questions={lead.needs} />
+      <Disc icon={leadIcon(lead, project)} size={52} lead lit={teamWorks(lead, at.lists)} status={status} questions={lead.needs} />
       <span className="min-w-0 flex-1">
         <span className="flex items-start gap-1.5">
           <span className={cn('line-clamp-2 min-w-0 flex-1 text-[15px] leading-5', lead.unread ? 'font-extrabold' : 'font-semibold')}>{title}</span>
@@ -163,12 +166,12 @@ function LeadRow({ at, project, lead, open }: { at: HostLists; project: Project;
   if (!a) return <div className={look}>{body}</div>
   return (
     <RowContextMenu entries={menu}>
-      <a href={href({ at: 'agent', host: lead.hostId, agent: a.id })} aria-current={picked ? 'page' : undefined} className={look}>{body}</a>
+      <a href={href({ at: 'agent', host: lead.hostId, agent: a.id })} data-agent={a.id} aria-current={picked ? 'page' : undefined} className={look}>{body}</a>
     </RowContextMenu>
   )
 }
 
-function AgentRow({ at, agent: a, repo, projects, level, last, through = false, open, elsewhere = false, ended = false }: { at: HostLists; agent: Agent; /** Its repo, under a lead across several. */ repo?: Project; projects?: Project[]; level: number; last: boolean; /** The line of the level above goes on past it. */ through?: boolean; open?: string; elsewhere?: boolean; ended?: boolean }) {
+function AgentRow({ at, agent: a, repo, projects, level, last, through = false, open, elsewhere = false, ended = false, parent }: { at: HostLists; agent: Agent; parent?: string; /** Its repo, when that is not its lead's. */ repo?: Project; projects?: Project[]; level: number; last: boolean; /** The line of the level above goes on past it. */ through?: boolean; open?: string; elsewhere?: boolean; ended?: boolean }) {
   const menu = useAgentMenu(at, a)
   const s = at.host.store.getState()
   const view = at.lists.views[a.id]
@@ -180,8 +183,8 @@ function AgentRow({ at, agent: a, repo, projects, level, last, through = false, 
       <Elbow level={level} last={last} half={30} bright={status.working} />
       {through && <span aria-hidden className="absolute top-0 bottom-0 border-l-2 border-tone/32" style={{ left: 41 }} />}
       <RowContextMenu entries={menu}>
-        <a href={href({ at: 'agent', host: at.host.info.id, agent: a.id })} aria-current={picked ? 'page' : undefined} style={{ ...(repo && toneStyle(repo, projects ?? [])), marginLeft: STEP + 24 + level * STEP }} className={cn('flex min-h-[60px] items-center gap-2.5 rounded-xl py-1.5 pr-2.5 pl-2 transition-colors', picked ? 'bg-picked' : 'hover:bg-picked/50', ended && 'opacity-75')}>
-          <Disc icon={roleIcon(a)} size={42} status={status} />
+        <a href={href({ at: 'agent', host: at.host.info.id, agent: a.id })} data-agent={a.id} data-parent={parent} data-level={level} aria-current={picked ? 'page' : undefined} style={{ ...(repo && toneStyle(repo, projects ?? [])), marginLeft: STEP + 24 + level * STEP }} className={cn('flex min-h-[60px] items-center gap-2.5 rounded-xl py-1.5 pr-2.5 pl-2 transition-colors', picked ? 'bg-picked' : 'hover:bg-picked/50', ended && 'opacity-75')}>
+          <Disc icon={roleIcon(a)} size={42} status={status} does={a.role === AgentRole.ROOT ? undefined : glyphOf(word)} step={stepOf(a)} />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15px] leading-5 font-semibold">{view?.name ?? a.name}</span>
             <span className="mt-0.5 flex min-w-0 items-center gap-2 text-[13px]">

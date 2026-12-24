@@ -19,5 +19,4 @@ export const PAGES: PageOf[] = [
   { id: 'history', name: 'Earlier runs', icon: History, of: 'project' },
   { id: 'details', name: 'Details', icon: Crown, of: 'agent' },
 ]
-export const APP_PAGES = PAGES.filter((p) => !p.of)
 export const pageOf = (id: string) => PAGES.find((p) => p.id === id)

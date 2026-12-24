@@ -3,7 +3,7 @@ import { PlaceKind, type FirstCommit, type Place } from '@/gen/agentmesh/v1/mesh
 import { addAttachment, listModelChoices, promptAgent, setLanguage, setMode, setPace, setSetting, spawnAgent, startProject, startRun, stopRun } from '@/actions'
 import { attachRef } from '@/attachments'
 import { askLines, runAutonomyOf, type RunLevel } from '@/autonomy'
-import { saveChoice, slugOf, titleOf } from '@/drafts'
+import { choiceKey, saveChoice, slugOf, titleOf } from '@/drafts'
 import { withProjectLaunch } from '@/launch-flags'
 import type { AppModel, HostRuntime } from '@/model'
 import { refusal } from '@/models'
@@ -71,9 +71,6 @@ const launchOf = ({ more, kind }: Start) => (more.launch?.kind === kind ? more.l
 /** Arguments chosen for a CLI, or a conversation with it, start the agent on it, also when the pick was the host's to make. */
 const kindOf = (s: Start) => s.pick.kind || (launchOf(s) || s.more.plain ? s.kind : '')
 
-/** What the last lead of a project started with is where its next one starts. */
-export const choiceKey = (p: Project) => `${p.hostId}\n${p.group ? `group:${p.group}` : p.repo}`
-
 /** Starts a lead, or the user's own agent. Answers with the agent, or with nothing when its project has to be made first (`starts.tsx` follows that). */
 export async function startLead(app: AppModel, host: HostRuntime, where: Where, s: Start): Promise<Agent | undefined> {
   const { client } = host
@@ -85,13 +82,15 @@ export async function startLead(app: AppModel, host: HostRuntime, where: Where, 
     if (s.mode) await setMode(client, { runId: run.id }, s.mode)
     if (s.pace) await setPace(client, { runId: run.id }, s.pace)
     const task = withFiles(await upload(host, run.id, s.files), s.text)
+    // What the last lead of a project started with is where its next one starts.
+    const choice = { kind: s.pick.kind, model: s.pick.model, effort: s.pick.effort }
     const lead = { runId: run.id, slug: s.more.plain ? s.kind : 'lead', role: AgentRole.ROOT, kind: kindOf(s), tier: '', model: s.pick.model, effort: s.pick.effort, account: s.pick.account, task: s.more.plain ? '' : task, plain: s.more.plain, base: s.more.base || undefined }
     if (!project) {
       const { place, firstCommit, name } = where as Exclude<Where, { project: Project }>
       const launch = launchOf(s)
       const at = place.kind === PlaceKind.REMOTE ? { url: place.url, name } : place.kind === PlaceKind.NEW ? { name: name || place.name } : { path: place.path }
       const { start } = await startProject(client, { ...at, firstCommitSeen: firstCommit?.seen, lead: { ...lead, launch: launch && { args: launch } } })
-      if (start) followStarts(host, start, s.more.language)
+      if (start) followStarts(host, start, { language: s.more.language, choice })
       return undefined
     }
     const made = await spawnAgent(client, { ...lead, repo: project.group ? '' : project.repo, group: project.group, launch: launchOf(s) })
@@ -102,7 +101,7 @@ export async function startLead(app: AppModel, host: HostRuntime, where: Where, 
     if (s.more.language) agent = await setLanguage(client, { agent: agent.id }, s.more.language).then((r) => r.agent ?? agent!, () => agent!)
     keep(host, agent, run)
     if (s.more.plain && task) await promptAgent(client, agent.id, task).catch((e: unknown) => app.notify(`It started, but its first message was not sent: ${refusal(e)}`, 'error'))
-    saveChoice(choiceKey(project), { kind: s.pick.kind, model: s.pick.model, effort: s.pick.effort })
+    saveChoice(choiceKey(project), choice)
     app.toggleHidden(project.hostId, hiddenKey(project), false)
     await remember(host, project.repo, s).catch(() => {})
     return agent

@@ -2,13 +2,13 @@ package dev.agentmesh.android.ui
 
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
@@ -19,11 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.State
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -32,6 +28,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
@@ -43,13 +41,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.agentmesh.android.derive.Act
+import dev.agentmesh.android.derive.ActKind
+import dev.agentmesh.android.derive.LeadMark
 import dev.agentmesh.android.derive.PROJECT_ICONS
+import dev.agentmesh.android.derive.STEPS
+import dev.agentmesh.android.derive.isLead
 import dev.agentmesh.android.derive.leadIcon
 import dev.agentmesh.android.theme.Tone
 import dev.agentmesh.gen.agentmesh.v1.Agent
-import dev.agentmesh.gen.agentmesh.v1.AgentPhase
-import dev.agentmesh.gen.agentmesh.v1.AgentRole
-import dev.agentmesh.gen.agentmesh.v1.AgentState
 
 private val ProjectIcons = listOf(
     Lucide.Waypoints, Lucide.Clapperboard, Lucide.ShoppingBag, Lucide.MapPinned, Lucide.Sprout, Lucide.Briefcase, Lucide.Flame, Lucide.Truck,
@@ -62,16 +62,6 @@ private val LeadIcons = listOf(
 fun projectIcon(place: Int): ImageVector = ProjectIcons[place % PROJECT_ICONS]
 fun leadIconOf(runId: String): ImageVector = LeadIcons[leadIcon(runId)]
 
-/** What an agent that is not a lead is, as its disc's icon (the desktop's `role_icon`). */
-fun roleIcon(a: Agent): ImageVector = when {
-    a.role == AgentRole.AGENT_ROLE_RESEARCHER -> Lucide.Search
-    a.role == AgentRole.AGENT_ROLE_REVIEWER -> Lucide.ScanEye
-    a.role == AgentRole.AGENT_ROLE_ASKER -> Lucide.MessageCircleQuestionMark
-    a.role == AgentRole.AGENT_ROLE_ROOT -> Lucide.Terminal
-    a.phase == AgentPhase.AGENT_PHASE_PLANNING -> Lucide.ListChecks
-    else -> Lucide.Hammer
-}
-
 val rail @Composable get() = LocalMeshTheme.current.rail
 
 /** The colour of a project's place in the theme in use. */
@@ -80,30 +70,6 @@ fun toneOf(colour: Int): Tone = LocalMeshTheme.current.tones.let { it[colour % i
 
 /** The project's colour of the screen in use: a chat's answers, its sends and its agents' icons are drawn in it. */
 val LocalTone = androidx.compose.runtime.compositionLocalOf { Tone(Color.White, Color.Black) }
-
-/** The turn of every working ring, one clock for the whole window: read in the draw phase only, so a turning ring recomposes nothing. */
-private val LocalTurn = staticCompositionLocalOf<State<Float>> { mutableFloatStateOf(0f) }
-
-@Composable
-fun RingClock(content: @Composable () -> Unit) {
-    val turn = if (LocalReducedMotion.current) remember { mutableFloatStateOf(0f) }
-    else rememberInfiniteTransition(label = "rings").animateFloat(0f, 360f, infiniteRepeatable(tween(1600, easing = LinearEasing)), label = "turn")
-    CompositionLocalProvider(LocalTurn provides turn, content = content)
-}
-
-/** A third of a circle that turns while something works; it stands still under reduced motion. */
-@Composable
-fun WorkingRing(size: Dp, modifier: Modifier = Modifier, color: Color = rail.drawn) {
-    val turn = LocalTurn.current
-    Box(
-        modifier.requiredSize(size).drawWithCache {
-            val stroke = Stroke(this.size.minDimension * 0.045f, cap = StrokeCap.Round)
-            val inset = stroke.width / 2
-            val box = Size(this.size.width - stroke.width, this.size.height - stroke.width)
-            onDrawBehind { rotate(turn.value) { drawArc(color, 0f, 106f, false, Offset(inset, inset), box, style = stroke) } }
-        },
-    )
-}
 
 private val CROWN: Path by lazy { PathParser().parsePathString("M2 17V3L8 9L12 1L16 9L22 3V17z").toPath() }
 
@@ -117,33 +83,14 @@ private fun Crown(modifier: Modifier = Modifier) {
     })
 }
 
-/** The small mark at a disc's lower right. */
-enum class Badge(val words: String) { None(""), Need("Needs you"), Idle("Idle"), Stopped("Failed"), Limit("At a limit"), Done("Done") }
-
-fun badgeOf(a: Agent, asks: Boolean, busy: Boolean): Badge = when {
-    asks -> Badge.Need
-    a.state == AgentState.AGENT_STATE_LIMITED -> Badge.Limit
-    a.state == AgentState.AGENT_STATE_ERROR || a.state == AgentState.AGENT_STATE_EXITED && dev.agentmesh.android.derive.exitKind(a) == dev.agentmesh.android.derive.ExitKind.Failed -> Badge.Stopped
-    a.state == AgentState.AGENT_STATE_EXITED || a.state == AgentState.AGENT_STATE_RETIRED -> Badge.Done
-    a.state == AgentState.AGENT_STATE_IDLE && !busy -> Badge.Idle
-    else -> Badge.None
-}
-
+/** What a lead's disc says at its lower right besides the lead's own picture: "!" when it asks, else why it does not work. */
 @Composable
-private fun BadgeMark(badge: Badge, modifier: Modifier = Modifier) {
-    if (badge == Badge.None) return
+private fun LeadBadge(act: Act, modifier: Modifier = Modifier) {
+    if (act.kind == ActKind.Work) return
     val r = rail
-    val states = stateColors
-    val (ground, icon) = when (badge) {
-        Badge.Need -> r.need to null
-        Badge.Idle -> r.drawn to Lucide.Moon
-        Badge.Done -> states.done to Lucide.Check
-        Badge.Limit -> r.need to Lucide.Hourglass
-        else -> states.failed to Lucide.X
-    }
-    val on = if (badge == Badge.Need || badge == Badge.Limit) r.onNeed else MaterialTheme.colorScheme.background
+    val ground = when (act) { Act.Need -> r.need; Act.Idle -> r.drawn; Act.Failed -> stateColors.failed; else -> MaterialTheme.colorScheme.onSurfaceVariant }
     Box(modifier.requiredSize(18.dp).background(ground, CircleShape), contentAlignment = Alignment.Center) {
-        if (icon != null) Icon(icon, null, Modifier.size(12.dp), tint = on) else BadgeText("!", on)
+        if (act == Act.Need) BadgeText("!", r.onNeed) else Icon(actIcon(act), null, Modifier.size(12.dp), tint = MaterialTheme.colorScheme.background)
     }
 }
 
@@ -172,21 +119,96 @@ private fun Modifier.cut(colors: List<Color>): Modifier = drawBehind {
 }
 
 /**
- * An agent's disc: a lead's in its project's colour with a crown, any other agent's quiet with the icon of what it does. A
- * ring turns round it while it works, and a badge says what else there is to say; [description] says all of it in words.
+ * An agent's disc. It is lit in its project's colour while the agent works, yellow when it asks, only drawn round while it
+ * rests. A lead ([lead]: its own picture) wears a crown and says what it does in a badge; any other agent's picture is what
+ * it does, and acts once when that changes. [step] draws how far a worker's task has got as a still ring of four parts.
  */
 @Composable
 fun AgentAvatar(
-    icon: ImageVector, tone: Tone, lead: Boolean, modifier: Modifier = Modifier, size: Dp = 50.dp, working: Boolean = false, badge: Badge = Badge.None,
-    crown: Boolean = lead, description: String? = null, /** The colours of the repos a super project's lead works in: its disc is cut in as many parts. */ parts: List<Color> = emptyList(),
+    act: Act, tone: Tone, modifier: Modifier = Modifier, size: Dp = 50.dp, lead: ImageVector? = null, crown: Boolean = lead != null, step: Int? = null,
+    /** The colours of the repos a super project's lead works in: its disc is cut in as many parts. */ parts: List<Color> = emptyList(),
 ) {
     val r = rail
-    Box(modifier.size(size).then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(size).then(if (parts.size > 1) Modifier.clip(CircleShape).cut(parts) else Modifier.background(if (lead) tone.color else r.agent, CircleShape)), contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(size * 0.44f), tint = if (lead) r.ink else tone.color)
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val lit = act.kind == ActKind.Work || lead != null && act.kind == ActKind.Need
+    val asks = act.kind == ActKind.Need && lead == null
+    val run = rememberAct(act)
+    val ground = if (lit) tone.color else if (asks) r.need else if (act.kind == ActKind.Over) r.soft else Color.Transparent
+    val ink = if (lit) r.ink else if (asks) r.onNeed else if (act == Act.Failed && lead == null) stateColors.failed else if (lead != null && act.kind == ActKind.Rest) tone.color else quiet
+    Box(modifier.size(size).then(if (step != null) Modifier.steps(step, act, tone) else Modifier), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(size).graphicsLayer { arrival(run.value, .8f, 280).let { scaleX = it; scaleY = it } }.then(
+                if (lit && parts.size > 1) Modifier.clip(CircleShape).cut(parts) else if (act.kind == ActKind.Rest) Modifier.border(1.5.dp, tone.color.copy(alpha = .55f), CircleShape) else Modifier.background(ground, CircleShape),
+            ),
+        )
+        Box(Modifier.graphicsLayer { arrival(run.value, .6f, 240).let { scaleX = it; scaleY = it } }) {
+            if (lead != null) Icon(lead, null, Modifier.size(size * 0.46f), tint = ink) else ActIcon(act, size * 0.5f, ink, run)
         }
-        if (working) WorkingRing(size + 8.dp)
         if (crown) Crown(Modifier.align(Alignment.TopStart).offset((-7).dp, (-9).dp))
-        BadgeMark(badge, Modifier.align(Alignment.BottomEnd).offset(4.dp, 3.dp))
+        if (lead != null) LeadBadge(act, Modifier.align(Alignment.BottomEnd).offset(4.dp, 3.dp))
+    }
+}
+
+/** An agent of a run as every screen draws it: a lead by its own picture, any other by what it does. */
+@Composable
+fun AgentAvatar(a: Agent, act: Act, tone: Tone, size: Dp, modifier: Modifier = Modifier, crown: Boolean = true) {
+    val lead = isLead(a)
+    AgentAvatar(act, tone, modifier, size, lead = if (lead) leadIconOf(a.runId) else null, crown = lead && crown)
+}
+
+/** Plan, build, review, checks round a worker's disc: what is behind it in the project's colour, where it is now, and what is to come. */
+@Composable
+private fun Modifier.steps(step: Int, act: Act, tone: Tone): Modifier {
+    val r = rail
+    val now = if (act.kind == ActKind.Need) r.need else if (act.kind == ActKind.Work) r.drawn else MaterialTheme.colorScheme.onSurfaceVariant
+    val to = r.track
+    return drawWithCache {
+        val stroke = Stroke(2.dp.toPx(), cap = StrokeCap.Round)
+        val out = 3.dp.toPx()
+        val box = Size(size.width + 2 * out, size.height + 2 * out)
+        onDrawBehind { for (i in STEPS.indices) drawArc(if (i < step) tone.color else if (i == step) now else to, 90f * i - 90f + 8f, 74f, false, Offset(-out, -out), box, style = stroke) }
+    }.semantics { contentDescription = if (step < STEPS.size) "Step ${step + 1} of ${STEPS.size}: ${STEPS[step]}" else "Every step done" }
+}
+
+/** What stands for work in a lead's badge, and how far it turns, once, when the lead goes to work (two teeth of the gear): the one place to change it. */
+private val WORKING_MARK get() = Lucide.Gear
+private const val WORKING_TURN = 90f
+
+/** A project's leads under its tile, one badge each; more than three are the three most pressing and how many more there are. */
+@Composable
+fun LeadMarks(marks: List<Pair<String, LeadMark>>, tone: Color, modifier: Modifier = Modifier) {
+    Row(modifier.heightIn(min = 20.dp), Arrangement.spacedBy(3.dp), Alignment.CenterVertically) {
+        marks.take(3).forEach { (lead, m) -> key(lead) { LeadMarkBadge(m, tone) } }
+        if (marks.size > 3) Box(Modifier.heightIn(min = 20.dp).widthIn(min = 20.dp).background(rail.soft, CircleShape).padding(horizontal = 4.dp), Alignment.Center) { BadgeText("+${marks.size - 3}", MaterialTheme.colorScheme.onSurface) }
+    }
+}
+
+@Composable
+private fun LeadMarkBadge(m: LeadMark, tone: Color) {
+    val r = rail
+    val run = rememberAct(m)
+    val disc = Modifier.graphicsLayer { arrival(run.value, .8f, 280).let { scaleX = it; scaleY = it } }
+    val glyph = Modifier.graphicsLayer { arrival(run.value, .6f, 240).let { scaleX = it; scaleY = it } }
+    val (failed, on) = stateColors.failed to MaterialTheme.colorScheme.background
+    // A shape of its own as well as a colour and a sign.
+    if (m == LeadMark.Failed) return Box(Modifier.size(20.dp).then(glyph).drawWithCache {
+        val k = size.width / 24f
+        val body = PathParser().parsePathString("M12 3.5L22 20.5H2z").toPath()
+        onDrawBehind {
+            scale(k, k, Offset.Zero) {
+                drawPath(body, failed); drawPath(body, failed, style = Stroke(4f, join = StrokeJoin.Round))
+                drawLine(on, Offset(12f, 8.5f), Offset(12f, 14f), 3.2f, StrokeCap.Round); drawCircle(on, 1.9f, Offset(12f, 18.6f))
+            }
+        }
+    })
+    val (ground, ink) = when (m) {
+        LeadMark.Need -> r.need to r.onNeed
+        LeadMark.Held -> MaterialTheme.colorScheme.onSurfaceVariant to on
+        LeadMark.Idle -> r.drawn to on
+        else -> tone to r.ink
+    }
+    Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(20.dp).then(disc).background(ground, CircleShape))
+        Icon(when (m) { LeadMark.Need -> Lucide.MessageCircleQuestionMark; LeadMark.Held -> Lucide.Hourglass; LeadMark.Idle -> Lucide.Moon; else -> WORKING_MARK }, null, Modifier.size(14.dp).then(if (m == LeadMark.Working) Modifier.graphicsLayer { rotationZ = arrival(run.value, 0f, 900) * WORKING_TURN } else glyph), tint = ink)
     }
 }

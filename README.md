@@ -132,7 +132,7 @@ agent-mesh runs the CLIs you already pay for, as real sessions: chat or raw term
 | `/delegate` from your own session | ✅ | ✅ | ✅ |
 | `mesh adopt`: your session becomes the lead in place | ✅ | ✅ | ✅ |
 
-Copilot and Codex adapters exist but stay out of automatic picks until verified (Codex: no `mesh adopt`, attachments or quota read beyond ChatGPT auth yet). Grok Build (Cursor's successor; the `cursor` kind, `grok` accepted as its alias) is verified live on grok 2.0.21, quota read included. Each worker's CLI is picked by the task, or by you (`/delegate with agy: …`): [how](docs/guide.md#let-a-root-direct-cheaper-models-on-your-other-subscriptions).
+Copilot runs only when you name it. Codex is picked like any other once it is installed and logged in, but it is built from its published docs and not yet run live (no `mesh adopt`, attachments or quota read beyond ChatGPT auth yet). Grok Build (Cursor's successor; the `cursor` kind, `grok` accepted as its alias) is verified live on grok 2.0.21, quota read included. Each worker's CLI is picked by the task, or by you (`/delegate with agy: …`): [how](docs/guide.md#let-a-root-direct-cheaper-models-on-your-other-subscriptions).
 
 ## Before you try it
 

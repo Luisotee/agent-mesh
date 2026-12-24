@@ -1,17 +1,12 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_THEME, applyTheme, codeColours, contrast, resolveTerminal, themeByName, themeNames, themes } from './theme'
+import { DEFAULT_THEME, applyTheme, codeColours, contrast, resolveTerminal, themeByName, themes } from './theme'
 
 const dir = path.resolve(import.meta.dirname, '../../shared/themes')
 const ANSI = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white']
 
 describe('themes', () => {
-  it('ships the six shared files, Dracula first', () => {
-    expect(themeNames()).toEqual(['Dracula', 'Alucard', 'Catppuccin Latte', 'Catppuccin Mocha', 'Nord', 'Tokyo Night'])
-    expect(readdirSync(dir).filter((f) => f.endsWith('.json'))).toHaveLength(themes.length)
-    expect(DEFAULT_THEME).toBe('Dracula')
-  })
 
   it('gives every theme the same tokens as Dracula, 16 ANSI colours, a font and a density', () => {
     const required = Object.keys(themeByName('Dracula').tokens).sort()

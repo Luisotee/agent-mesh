@@ -126,18 +126,30 @@ func courierFailure(r store.Reader, a *v1.Agent) string {
 // routed one falls to a CLI when the app can't take it. The caller gets the re-run's answer in the ask it already made;
 // nothing is sent twice for the same courier.
 func (d *Daemon) rerunFailedCouriers(ctx context.Context) {
-	r := d.store.Read(ctx)
+	r := d.store.Read(ctx).WithMessageCache() // every courier ever started is judged at each pass: a run's messages are read once
 	all, err := r.AllAgents()
 	if err != nil {
 		return
 	}
 	for _, a := range all {
-		why := courierFailure(r, a)
-		if why == "" {
+		if !isCourier(a) {
 			continue
 		}
 		routed := routedCourier(r, limitChainOrigin(r, a)) // a replacement is as routed as its chain's first
-		if why != limitWhy && !routed {
+		if !routed && !courierAtLimit(a) {
+			continue // nothing below acts on it, so its run's messages are not read
+		}
+		if courierFailure(r, a) == "" {
+			continue
+		}
+		// It looks failed in the pass's snapshot, which an earlier courier's re-run may have left behind: judged again, and
+		// acted on, by what the store says now.
+		r := d.store.Read(ctx)
+		if a, err = d.getAgent(r, a.Id); err != nil {
+			continue
+		}
+		why := courierFailure(r, a)
+		if why == "" || why != limitWhy && !routed {
 			continue
 		}
 		if why == limitWhy {

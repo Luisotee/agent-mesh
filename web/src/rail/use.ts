@@ -19,6 +19,7 @@ const same = (a: HostLists, b: HostLists) => a.host === b.host && a.lists === b.
 /** Every host's lists, drawn again only when one of them changed. */
 export function useLists(): HostLists[] {
   const hosts = useAppState((s) => s.hosts)
+  const pins = useAppState((s) => s.pins)
   const last = useRef<HostLists[]>([])
   return useSyncExternalStore(
     useCallback((f) => {
@@ -33,7 +34,7 @@ export function useLists(): HostLists[] {
     () => {
       const next = hosts.map((host): HostLists => {
         const s = host.store.getState()
-        return { host, lists: listsOf(host.info.id, s), up: s.conn.kind === 'ready', loading: !s.synced && (s.conn.kind === 'connecting' || s.conn.kind === 'ready') }
+        return { host, lists: listsOf(host.info.id, s, pins[host.info.id]), up: s.conn.kind === 'ready', loading: !s.synced && (s.conn.kind === 'connecting' || s.conn.kind === 'ready') }
       })
       if (next.length !== last.current.length || next.some((n, i) => !same(n, last.current[i]!))) last.current = next
       return last.current
@@ -77,7 +78,7 @@ export function usePlace(all: HostLists[], route: Route): Place {
     if (route.at === 'project' || (route.at === 'new' && route.host)) {
       const at = all.find((h) => h.host.info.id === route.host)
       const lead = route.at === 'new' && route.run ? at?.lists.projects.flatMap((p) => p.leads).find((l) => l.run.id === route.run) : undefined
-      const project = at?.lists.projects.find((p) => (lead ? p.leads.includes(lead) : (projectRoute(p) as { project: string }).project === route.project))
+      const project = at?.lists.projects.find((p) => (lead ? p.leads.includes(lead) : projectRoute(p).project === route.project))
       return { at, project, lead }
     }
     return {}

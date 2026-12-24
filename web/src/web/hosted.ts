@@ -129,7 +129,10 @@ export function createHostedApi(): PlatformApi {
               saveHosts(loadHosts().filter((x) => x.hostId !== hostId))
               location.reload()
             }
-            onEvent(e)
+            // The relay drops a revoked device's token, so the host never answers its 401: say what to do. Not a sign-out:
+            // that would take the relay's word for it.
+            const refused = e.type === 'error' && e.message.includes('relay rejected client token')
+            onEvent(refused ? { ...e, message: 'this browser’s sign-in is refused (revoked there?): remove the host under Hosts and sign in again' } : e)
           })
         },
         (err: unknown) => live && onEvent({ type: 'error', code: 'unreachable', message: err instanceof Error ? err.message : String(err) }),

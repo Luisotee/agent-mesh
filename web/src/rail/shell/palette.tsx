@@ -11,7 +11,7 @@ import { shortName } from '../lists'
 import { leadIcon, projectIcon, roleIcon, toneStyle } from '../look'
 import { PAGES } from '../pages/list'
 import { GroupTile, Tile } from '../parts/disc'
-import { go, projectRoute, type Route } from '../router'
+import { go, newRoute, projectRoute, type Route } from '../router'
 import { useLists, type HostLists, type Place } from '../use'
 import { leadTitle } from '../words'
 import { bellOpen } from './bell'
@@ -77,7 +77,7 @@ function List({ route, place }: { route: Route; place: Place }) {
           })))}
         </Command.Group>
         <Command.Group heading="Actions" className={GROUP}>
-          <Item value="act new lead" words={['New lead']} mark={<Plus />} name="New lead" onSelect={to(project ? { at: 'new', ...(projectRoute(project) as object) } as Route : { at: 'new' })} />
+          <Item value="act new lead" words={['New lead']} mark={<Plus />} name="New lead" onSelect={to(newRoute(project))} />
           <Item value="act operator" words={['Operator']} mark={<Waypoints />} name="Operator" onSelect={to(operatorRoute(all))} />
           {agent?.terminalId && route.at === 'agent' && <Item value="act terminal" words={['Terminal']} mark={<SquareTerminal />} name={route.view === 'terminal' ? 'Chat' : 'Terminal'} onSelect={to({ ...route, view: route.view === 'terminal' ? undefined : 'terminal' })} />}
           <Item value="act notifications" words={['Notifications']} mark={<Bell />} name="Notifications" onSelect={run(() => bellOpen.setState({ open: true }))} />

@@ -13,7 +13,7 @@ The Go daemon that replaces herdr and the old `bin/mesh` script, the mesh every 
 - `internal/tailnet`: the built-in Tailscale node over tsnet (`meshd --tailscale`, `docs/relay.md` "Built-in Tailscale"); only it and `cmd/meshd` import tsnet, so the daemon's tests never compile it, and its own test runs Tailscale's test control server on 127.0.0.1.
 - `internal/registry`: the action registry read from the descriptors; `testdata/actors.golden` pins what each actor class may call.
 - `internal/auth`: tokens (stored as SHA-256), the interceptor that takes the actor from the token, and the browser refusal.
-- `internal/store`: SQLite (pure Go, WAL), embedded numbered migrations, backed up before migrating.
+- `internal/store`: SQLite (pure Go, WAL), embedded numbered migrations, backed up before migrating. Whole-run message reads (`RunMessages`, and `lastReport` over it) decode every body of the run: a pass or a listing that judges many agents reads through `Reader.WithMessageCache`, so each run is read once.
 - `internal/settings`: the host's settings table (`schema.go`): each leaf's key, type, default, summary and choices, and the check a value must pass.
 - `internal/repoarg`: what a `--repo` argument is (a path, a bare name looked up in `repos.dir`, or an `owner/repo` shape matched against their remotes), shared by the CLI and the daemon.
 - `internal/events`: the resumable event stream.
