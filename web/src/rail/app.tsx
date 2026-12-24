@@ -28,7 +28,7 @@ import { Starts } from './new/starts'
 import { OperatorPane, OperatorStart } from './operator'
 import { PanelBody, Strip, usePanel } from './right/side'
 import { panelWidth, showRight } from './right/state'
-import { Palette } from './shell/palette'
+import { Palette, operatorRoute } from './shell/palette'
 import { toneStyle } from './look'
 import { ArrowLeft } from 'lucide-react'
 import { Action, Empty, IconButton } from './parts/bits'
@@ -270,8 +270,9 @@ function Wide({ all, route, place, open, projects, project, style, narrow }: Par
   const [pane, setPane] = useState(false)
   const picked = route.at === 'agent' ? route.agent : ''
   useEffect(() => setPane(route.at === 'project'), [picked, route.at])
-  // A project opens at its first lead, or at a new one: its leads are beside the chat.
-  const first = !narrow && route.at === 'project' && place.at && place.project ? firstOf(place.at, place.project) : undefined
+  // The client opens at the Operator, as the app does; a project at its first lead, or at a new one: its leads are beside the chat.
+  const first = route.at === 'home' && !all.some((h) => h.loading) ? operatorRoute(all)
+    : !narrow && route.at === 'project' && place.at && place.project ? firstOf(place.at, place.project) : undefined
   const firstTo = first && href(first)
   useEffect(() => void (first && go(first, true)), [firstTo])
   const at = place.at ?? all.find((h) => h.lists.projects.some((p) => p === project))
@@ -394,7 +395,7 @@ function Gone({ route, at }: { route: Route; at?: HostLists }) {
     if (at?.loading) return <div role="status" aria-label="Loading" className="flex flex-col gap-4 p-7"><Skeleton className="h-12 rounded-2xl" /><Skeleton className="h-24 rounded-2xl" /></div>
     if (at && !at.up) return <Empty title={`${at.host.info.name} can’t be reached`} action={<Action onClick={retry}>Try again</Action>} />
     if (route.at === 'project' && at?.lists.projects.some((p) => (projectRoute(p) as { project: string }).project === route.project)) return <PickOne />
-    return <Empty title={route.at === 'agent' ? 'This agent is gone' : 'This project is gone'} action={<Action onClick={() => go({ at: 'home' })}>All leads</Action>}>It was deleted, or its lead was.</Empty>
+    return <Empty title={route.at === 'agent' ? 'This agent is gone' : 'This project is gone'} action={<Action onClick={() => go({ at: 'all' })}>All projects</Action>}>It was deleted, or its lead was.</Empty>
   }
   return <PickOne />
 }
