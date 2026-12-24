@@ -117,8 +117,8 @@ fun LimitRings(limits: Limits, max: Int, onClick: () -> Unit, modifier: Modifier
     val rings = limits.byHost.values.flatten().mapNotNull { s -> quotaWorst(s.lines)?.let { s to it } }.groupBy { it.first.vendor to it.first.name }.map { (_, same) -> same.maxBy { it.second.used } }
     if (rings.isEmpty() && !limits.reading) return
     Row(
-        modifier.heightIn(min = 48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick)
-            .clearAndSetSemantics { contentDescription = "Plan limits: " + rings.joinToString { (s, l) -> "${s.name} ${Math.round(l.used)}%" } }.testTag("limits"),
+        modifier.testTag("limits").heightIn(min = 48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick)
+            .clearAndSetSemantics { contentDescription = "Plan limits: " + rings.joinToString { (s, l) -> "${s.name} ${Math.round(l.used)}%" } },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         if (rings.isEmpty()) repeat(2) { Skeleton(Modifier.size(34.dp), height = 34.dp, radius = 17.dp) }
