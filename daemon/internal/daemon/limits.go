@@ -1423,10 +1423,18 @@ func (d *Daemon) moveLimitedCrossCLI(ctx context.Context, agentID string) error 
 		d.tellBlocked(ctx, r, a, why)
 		return nil
 	}
+	if !d.limitRetryDue(a.Id) {
+		return nil // refused a moment ago (the cap, memory): not asked again on every pass
+	}
 	_, err = d.handOverStopped(ctx, a, pick, stopMove{
 		what: "at its usage limit", report: limitReport(a),
 		why: "automatic: its predecessor hit its usage limit", key: "limit", limited: true,
 	})
+	if err != nil {
+		if cur, gerr := d.store.Read(ctx).GetAgent(agentID); gerr == nil && !stopped(cur) {
+			d.tellBlocked(ctx, r, a, lineOf(err.Error())) // refused before the stop: it waits for its reset
+		}
+	}
 	return err
 }
 

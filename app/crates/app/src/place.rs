@@ -607,7 +607,7 @@ impl Shell {
             } else {
                 "Starts right away".to_owned()
             };
-            (parts::tile(38., self.icon_of(entry), self.tone_of(entry).color, 0, parts::Badge::None, cx).into_any_element(), Some(entry.name.to_owned()), does)
+            (parts::tile(38., self.icon_of(entry), self.tone_of(entry).color, cx).into_any_element(), Some(entry.name.to_owned()), does)
         } else {
             (mark(38., IconName::FolderSearch, false, &rail).into_any_element(), None, String::new())
         };
@@ -862,7 +862,7 @@ impl Shell {
                         n => notes.push(format!("{n} leads")),
                     }
                     notes.extend(self.computer_name(Some(host)));
-                    let tile = parts::tile(34., self.icon_of(entry), self.tone_of(entry).color, 0, parts::Badge::None, cx);
+                    let tile = parts::tile(34., self.icon_of(entry), self.tone_of(entry).color, cx);
                     (tile.into_any_element(), entry.name.to_owned(), notes.join(" · "))
                 }
                 Choice::Place(place) => {

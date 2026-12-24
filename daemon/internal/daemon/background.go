@@ -62,6 +62,15 @@ func hasBackgroundCommand(table []proc.Info, pid int) bool {
 // would read it (`make test`), and whether there is one. A command whose line can't be told apart from the snapshot
 // plumbing comes back empty with true.
 func backgroundCommand(table []proc.Info, pid int) (string, bool) {
+	if cmds := claudeCommands(table, pid); len(cmds) > 0 {
+		return cmds[0], true
+	}
+	return "", false
+}
+
+// claudeCommands is every command Claude Code runs in the process tree under pid, in the foreground or not.
+func claudeCommands(table []proc.Info, pid int) []string {
+	var out []string
 	byPID := map[int]proc.Info{}
 	for _, p := range table {
 		byPID[p.PID] = p
@@ -74,11 +83,11 @@ func backgroundCommand(table []proc.Info, pid int) (string, bool) {
 		switch shellmatch.CommandName(p.Argv[0]) { // `bash`, and on Windows `C:\Program Files\Git\usr\bin\bash.exe`
 		case "bash", "sh", "zsh", "dash":
 			if p.Argv[1] == "-c" && strings.Contains(p.Argv[2], "/shell-snapshots/") {
-				return evalLine(p.Argv[2]), true
+				out = append(out, evalLine(p.Argv[2]))
 			}
 		}
 	}
-	return "", false
+	return out
 }
 
 // shellCommand is the command line of an OpenCode command shell (`<shell> -c <command>`, a login or interactive shell
@@ -243,6 +252,35 @@ func (d *Daemon) backgroundCommandOf(ctx context.Context, a *v1.Agent) (string, 
 	}
 	return snap.backgroundCommand(a)
 }
+
+// commandsUnder is what runs under an agent's process now, foreground or background, as far as the process table tells: every
+// command of a Claude agent, and the first command shell of another CLI's. Each is cut to a line's length.
+func (d *Daemon) commandsUnder(ctx context.Context, a *v1.Agent) []string {
+	snap, ok := d.readProcs(ctx)
+	if !ok {
+		return nil
+	}
+	pid := snap.pids[a.TerminalId]
+	if pid <= 0 {
+		return nil
+	}
+	var cmds []string
+	if a.Kind == claude.Kind {
+		cmds = claudeCommands(snap.table, pid)
+	} else if cmd, ok := shellCommand(snap.table, pid); ok {
+		cmds = []string{cmd}
+	}
+	for i, cmd := range cmds {
+		if r := []rune(cmd); len(r) > commandShown {
+			cmd = string(r[:commandShown]) + "…"
+		}
+		cmds[i] = orDefault(cmd, "a command")
+	}
+	return cmds
+}
+
+// commandShown is how much of a command's line commandsUnder keeps.
+const commandShown = 200
 
 // shownBackgroundCommand is backgroundCommandOf for what an app shows (GetAgentProgress): the apps poll it for every
 // open chat, so it reuses a read of the terminals and the process table up to waitReadTTL old.

@@ -15,6 +15,7 @@ public  final class InterruptAgentResponse extends
     // @@protoc_insertion_point(message_implements:agentmesh.v1.InterruptAgentResponse)
     InterruptAgentResponseOrBuilder {
   private InterruptAgentResponse() {
+    endedCommands_ = emptyProtobufList();
   }
   public static final int STOPPED_FIELD_NUMBER = 1;
   private boolean stopped_;
@@ -55,6 +56,153 @@ public  final class InterruptAgentResponse extends
   private void clearStopped() {
 
     stopped_ = false;
+  }
+
+  public static final int ENDED_COMMANDS_FIELD_NUMBER = 2;
+  private com.google.protobuf.Internal.ProtobufList<java.lang.String> endedCommands_;
+  /**
+   * <pre>
+   * The commands that ran under the agent, in the foreground or the background, and ended with its process: a lead's
+   * interrupt of a Claude, Codex, Cursor or Copilot agent stops the process and resumes the conversation. A command
+   * still needed has to be started again.
+   * </pre>
+   *
+   * <code>repeated string ended_commands = 2 [json_name = "endedCommands"];</code>
+   * @return A list containing the endedCommands.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.String> getEndedCommandsList() {
+    return endedCommands_;
+  }
+  /**
+   * <pre>
+   * The commands that ran under the agent, in the foreground or the background, and ended with its process: a lead's
+   * interrupt of a Claude, Codex, Cursor or Copilot agent stops the process and resumes the conversation. A command
+   * still needed has to be started again.
+   * </pre>
+   *
+   * <code>repeated string ended_commands = 2 [json_name = "endedCommands"];</code>
+   * @return The count of endedCommands.
+   */
+  @java.lang.Override
+  public int getEndedCommandsCount() {
+    return endedCommands_.size();
+  }
+  /**
+   * <pre>
+   * The commands that ran under the agent, in the foreground or the background, and ended with its process: a lead's
+   * interrupt of a Claude, Codex, Cursor or Copilot agent stops the process and resumes the conversation. A command
+   * still needed has to be started again.
+   * </pre>
+   *
+   * <code>repeated string ended_commands = 2 [json_name = "endedCommands"];</code>
+   * @param index The index of the element to return.
+   * @return The endedCommands at the given index.
+   */
+  @java.lang.Override
+  public java.lang.String getEndedCommands(int index) {
+    return endedCommands_.get(index);
+  }
+  /**
+   * <pre>
+   * The commands that ran under the agent, in the foreground or the background, and ended with its process: a lead's
+   * interrupt of a Claude, Codex, Cursor or Copilot agent stops the process and resumes the conversation. A command
+   * still needed has to be started again.
+   * </pre>
+   *
+   * <code>repeated string ended_commands = 2 [json_name = "endedCommands"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the endedCommands at the given index.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getEndedCommandsBytes(int index) {
+    return com.google.protobuf.ByteString.copyFromUtf8(
+        endedCommands_.get(index));
+  }
+  private void ensureEndedCommandsIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<java.lang.String> tmp =
+        endedCommands_;  if (!tmp.isModifiable()) {
+      endedCommands_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <pre>
+   * The commands that ran under the agent, in the foreground or the background, and ended with its process: a lead's
+   * interrupt of a Claude, Codex, Cursor or Copilot agent stops the process and resumes the conversation. A command
+   * still needed has to be started again.
+   * </pre>
+   *
+   * <code>repeated string ended_commands = 2 [json_name = "endedCommands"];</code>
+   * @param index The index to set the value at.
+   * @param value The endedCommands to set.
+   */
+  private void setEndedCommands(
+      int index, java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureEndedCommandsIsMutable();
+    endedCommands_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The commands that ran under the agent, in the foreground or the background, and ended with its process: a lead's
+   * interrupt of a Claude, Codex, Cursor or Copilot agent stops the process and resumes the conversation. A command
+   * still needed has to be started again.
+   * </pre>
+   *
+   * <code>repeated string ended_commands = 2 [json_name = "endedCommands"];</code>
+   * @param value The endedCommands to add.
+   */
+  private void addEndedCommands(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureEndedCommandsIsMutable();
+    endedCommands_.add(value);
+  }
+  /**
+   * <pre>
+   * The commands that ran under the agent, in the foreground or the background, and ended with its process: a lead's
+   * interrupt of a Claude, Codex, Cursor or Copilot agent stops the process and resumes the conversation. A command
+   * still needed has to be started again.
+   * </pre>
+   *
+   * <code>repeated string ended_commands = 2 [json_name = "endedCommands"];</code>
+   * @param values The endedCommands to add.
+   */
+  private void addAllEndedCommands(
+      java.lang.Iterable<java.lang.String> values) {
+    ensureEndedCommandsIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, endedCommands_);
+  }
+  /**
+   * <pre>
+   * The commands that ran under the agent, in the foreground or the background, and ended with its process: a lead's
+   * interrupt of a Claude, Codex, Cursor or Copilot agent stops the process and resumes the conversation. A command
+   * still needed has to be started again.
+   * </pre>
+   *
+   * <code>repeated string ended_commands = 2 [json_name = "endedCommands"];</code>
+   */
+  private void clearEndedCommands() {
+    endedCommands_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The commands that ran under the agent, in the foreground or the background, and ended with its process: a lead's
+   * interrupt of a Claude, Codex, Cursor or Copilot agent stops the process and resumes the conversation. A command
+   * still needed has to be started again.
+   * </pre>
+   *
+   * <code>repeated string ended_commands = 2 [json_name = "endedCommands"];</code>
+   * @param value The bytes of the endedCommands to add.
+   */
+  private void addEndedCommandsBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    ensureEndedCommandsIsMutable();
+    endedCommands_.add(value.toStringUtf8());
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.InterruptAgentResponse parseFrom(
@@ -197,6 +345,152 @@ public  final class InterruptAgentResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The commands that ran under the agent, in the foreground or the background, and ended with its process: a lead's
+     * interrupt of a Claude, Codex, Cursor or Copilot agent stops the process and resumes the conversation. A command
+     * still needed has to be started again.
+     * </pre>
+     *
+     * <code>repeated string ended_commands = 2 [json_name = "endedCommands"];</code>
+     * @return A list containing the endedCommands.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.String>
+        getEndedCommandsList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getEndedCommandsList());
+    }
+    /**
+     * <pre>
+     * The commands that ran under the agent, in the foreground or the background, and ended with its process: a lead's
+     * interrupt of a Claude, Codex, Cursor or Copilot agent stops the process and resumes the conversation. A command
+     * still needed has to be started again.
+     * </pre>
+     *
+     * <code>repeated string ended_commands = 2 [json_name = "endedCommands"];</code>
+     * @return The count of endedCommands.
+     */
+    @java.lang.Override
+    public int getEndedCommandsCount() {
+      return instance.getEndedCommandsCount();
+    }
+    /**
+     * <pre>
+     * The commands that ran under the agent, in the foreground or the background, and ended with its process: a lead's
+     * interrupt of a Claude, Codex, Cursor or Copilot agent stops the process and resumes the conversation. A command
+     * still needed has to be started again.
+     * </pre>
+     *
+     * <code>repeated string ended_commands = 2 [json_name = "endedCommands"];</code>
+     * @param index The index of the element to return.
+     * @return The endedCommands at the given index.
+     */
+    @java.lang.Override
+    public java.lang.String getEndedCommands(int index) {
+      return instance.getEndedCommands(index);
+    }
+    /**
+     * <pre>
+     * The commands that ran under the agent, in the foreground or the background, and ended with its process: a lead's
+     * interrupt of a Claude, Codex, Cursor or Copilot agent stops the process and resumes the conversation. A command
+     * still needed has to be started again.
+     * </pre>
+     *
+     * <code>repeated string ended_commands = 2 [json_name = "endedCommands"];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the endedCommands at the given index.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getEndedCommandsBytes(int index) {
+      return instance.getEndedCommandsBytes(index);
+    }
+    /**
+     * <pre>
+     * The commands that ran under the agent, in the foreground or the background, and ended with its process: a lead's
+     * interrupt of a Claude, Codex, Cursor or Copilot agent stops the process and resumes the conversation. A command
+     * still needed has to be started again.
+     * </pre>
+     *
+     * <code>repeated string ended_commands = 2 [json_name = "endedCommands"];</code>
+     * @param index The index to set the value at.
+     * @param value The endedCommands to set.
+     * @return This builder for chaining.
+     */
+    public Builder setEndedCommands(
+        int index, java.lang.String value) {
+      copyOnWrite();
+      instance.setEndedCommands(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The commands that ran under the agent, in the foreground or the background, and ended with its process: a lead's
+     * interrupt of a Claude, Codex, Cursor or Copilot agent stops the process and resumes the conversation. A command
+     * still needed has to be started again.
+     * </pre>
+     *
+     * <code>repeated string ended_commands = 2 [json_name = "endedCommands"];</code>
+     * @param value The endedCommands to add.
+     * @return This builder for chaining.
+     */
+    public Builder addEndedCommands(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.addEndedCommands(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The commands that ran under the agent, in the foreground or the background, and ended with its process: a lead's
+     * interrupt of a Claude, Codex, Cursor or Copilot agent stops the process and resumes the conversation. A command
+     * still needed has to be started again.
+     * </pre>
+     *
+     * <code>repeated string ended_commands = 2 [json_name = "endedCommands"];</code>
+     * @param values The endedCommands to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllEndedCommands(
+        java.lang.Iterable<java.lang.String> values) {
+      copyOnWrite();
+      instance.addAllEndedCommands(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The commands that ran under the agent, in the foreground or the background, and ended with its process: a lead's
+     * interrupt of a Claude, Codex, Cursor or Copilot agent stops the process and resumes the conversation. A command
+     * still needed has to be started again.
+     * </pre>
+     *
+     * <code>repeated string ended_commands = 2 [json_name = "endedCommands"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearEndedCommands() {
+      copyOnWrite();
+      instance.clearEndedCommands();
+      return this;
+    }
+    /**
+     * <pre>
+     * The commands that ran under the agent, in the foreground or the background, and ended with its process: a lead's
+     * interrupt of a Claude, Codex, Cursor or Copilot agent stops the process and resumes the conversation. A command
+     * still needed has to be started again.
+     * </pre>
+     *
+     * <code>repeated string ended_commands = 2 [json_name = "endedCommands"];</code>
+     * @param value The bytes of the endedCommands to add.
+     * @return This builder for chaining.
+     */
+    public Builder addEndedCommandsBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.addEndedCommandsBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.InterruptAgentResponse)
   }
   @java.lang.Override
@@ -214,9 +508,11 @@ public  final class InterruptAgentResponse extends
       case BUILD_MESSAGE_INFO: {
           java.lang.Object[] objects = new java.lang.Object[] {
             "stopped_",
+            "endedCommands_",
           };
           java.lang.String info =
-              "\u0000\u0001\u0000\u0000\u0001\u0001\u0001\u0000\u0000\u0000\u0001\u0007";
+              "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0001\u0000\u0001\u0007\u0002\u021a" +
+              "";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
