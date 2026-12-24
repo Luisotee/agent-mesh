@@ -1,0 +1,36 @@
+@import "tailwindcss" source(none);
+@import "@fontsource-variable/onest";
+@import "../shared.css";
+@source ".";
+
+@theme {
+  --font-sans: "Onest Variable", sans-serif;
+  --color-chrome: var(--chrome);
+}
+
+/* The app's own look: app/crates/app/src/theme.rs. */
+:root {
+  --background: #ffffff;
+  --foreground: #1b1922;
+  --chrome: #eceaf1;
+  --field: #f3f1f7;
+  --mine: #e6e2ee;
+  --secondary: #e6e2ee;
+  --muted-foreground: #5d5869;
+}
+.dark {
+  --background: #19181d;
+  --foreground: #fbf9ff;
+  --chrome: #19181d;
+  --field: #26242c;
+  --mine: #3e3a49;
+  --popover: #2b2932;
+  --secondary: rgb(255 255 255 / 0.11);
+  --muted: rgb(255 255 255 / 0.11);
+  --muted-foreground: #c0bccb;
+  --border: #3a3841;
+  --input: #4b4855;
+  --primary: #fbf9ff;
+  --primary-foreground: #19181d;
+  --ring: #fbf9ff;
+}

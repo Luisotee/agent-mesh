@@ -1,0 +1,36 @@
+@import "tailwindcss" source(none);
+@import "@fontsource-variable/mona-sans/wdth.css";
+@import "../shared.css";
+@source ".";
+
+@theme {
+  --font-sans: "Mona Sans Variable", sans-serif;
+}
+
+/* A neutral page, so that it sits in the browser like any other; the project's colour is the top of its own pages. */
+:root {
+  --background: #ffffff;
+  --foreground: #1a1a1c;
+  --field: #f2f2f4;
+  --mine: #e8e8ec;
+  --muted-foreground: #5c5c63;
+}
+.dark {
+  --background: #1e1e20;
+  --foreground: #f4f4f6;
+  --field: #2a2a2d;
+  --mine: #3a3a3f;
+  --popover: #2c2c30;
+  --secondary: #3a3a3f;
+  --muted: #333337;
+  --muted-foreground: #b3b3bb;
+  --border: #38383c;
+  --input: #4a4a50;
+  --primary: #f4f4f6;
+  --primary-foreground: #1e1e20;
+  --ring: #f4f4f6;
+}
+
+h1 {
+  font-stretch: 112%;
+}

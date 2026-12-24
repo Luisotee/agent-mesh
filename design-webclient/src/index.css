@@ -1,0 +1,5 @@
+@import "tailwindcss";
+@import "@fontsource-variable/onest";
+@theme {
+  --font-sans: "Onest Variable", sans-serif;
+}

@@ -1,0 +1,35 @@
+@import "tailwindcss" source(none);
+@import "@fontsource-variable/instrument-sans";
+@import "../shared.css";
+@source ".";
+
+@theme {
+  --font-sans: "Instrument Sans Variable", sans-serif;
+  --color-list: var(--list);
+}
+
+/* Slate blue, one flat surface per pane; the only strong colour is what waits. */
+:root {
+  --background: #ffffff;
+  --foreground: #14202b;
+  --list: #eef2f6;
+  --field: #f1f5f9;
+  --mine: #dde6ee;
+  --muted-foreground: #526270;
+}
+.dark {
+  --background: #1b2733;
+  --foreground: #eff5fa;
+  --list: #141e28;
+  --field: #263544;
+  --mine: #34475a;
+  --popover: #263544;
+  --secondary: #34475a;
+  --muted: #2c3c4c;
+  --muted-foreground: #a9b9c8;
+  --border: #30414f;
+  --input: #43576a;
+  --primary: #eff5fa;
+  --primary-foreground: #141e28;
+  --ring: #eff5fa;
+}

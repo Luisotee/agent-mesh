@@ -1,0 +1,76 @@
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/jetbrains-mono";
+@import "./base.css";
+
+@source "./parts";
+@source "./components";
+
+@theme {
+  --font-mono: "JetBrains Mono Variable", monospace;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* The app's status colours: app/crates/app/src/theme.rs. */
+@theme inline {
+  --color-need: #ffc93d;
+  --color-need-ink: #2a1f00;
+  --color-need-text: var(--need-text);
+  --color-done: var(--done);
+  --color-done-ink: #1d2b00;
+  --color-ink: #17141c;
+  --color-field: var(--field);
+  --color-mine: var(--mine);
+  --color-disc: var(--disc);
+  --color-tone: var(--tone);
+  --color-tint: var(--tint);
+  --color-tone-text: var(--tone-text);
+}
+
+:root {
+  color-scheme: light;
+  --need-text: #7a5600;
+  --done: #7fae00;
+  --disc: rgb(0 0 0 / 0.09);
+}
+.dark {
+  color-scheme: dark;
+  --need-text: #ffd76e;
+  --done: #d7ff6b;
+  --disc: rgb(255 255 255 / 0.15);
+}
+
+/* A project's colours, from the --tone and --tint-dark its element sets. */
+.tone {
+  --tint: color-mix(in oklab, var(--tone) 24%, white);
+  --tone-text: color-mix(in oklab, var(--tone) 45%, black);
+}
+.dark .tone {
+  --tint: var(--tint-dark);
+  --tone-text: var(--tone);
+}
+
+/* 44 px targets where the pointer is a finger; the libraries' sizes stay for a mouse. */
+@utility touch {
+  @media (pointer: coarse) {
+    min-height: 2.75rem;
+  }
+}
+@utility touch-square {
+  @media (pointer: coarse) {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  a:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+}
