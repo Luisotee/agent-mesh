@@ -344,18 +344,18 @@ export const needsOf = (p: Project): number => p.needs + p.parts.reduce((n, x) =
 /** A lead of it, or of a repo of it, has something new. */
 export const isUnread = (p: Project): boolean => p.leads.some((l) => l.unread) || p.parts.some(isUnread)
 
-const cache = new Map<string, { of: unknown[]; lists: Lists }>()
+const cache = new Map<string, { of: unknown[]; lists: Lists; until: number }>()
 
 /** A host's lists, made again only when something they read changed. */
 export function listsOf(hostId: string, s: HostState): Lists {
   const of = [s.agents, s.runs, s.waiting, s.permissions, s.agentWaits, s.pullRequests, s.messages, s.messageLoad, s.settings]
   const hit = cache.get(hostId)
-  if (hit && hit.of.every((x, i) => x === of[i])) return hit.lists
+  if (hit && Date.now() < hit.until && hit.of.every((x, i) => x === of[i])) return hit.lists
   const views = viewsOf(s)
   const asking = new Set(Object.keys(views).filter((id) => views[id]!.bucket === 'needs' || views[id]!.stage === 'needs'))
   const leads = leadsOf(hostId, s, asking)
   const lists: Lists = { views, asking, operator: leads.find((l) => l.run.setup), projects: projectsOf(hostId, s, leads.filter((l) => !l.run.setup)) }
-  cache.set(hostId, { of, lists })
+  cache.set(hostId, { of, lists, until: Math.min(...Object.values(s.agentWaits).map((w) => waitUntil(w) ?? Infinity)) })
   return lists
 }
 

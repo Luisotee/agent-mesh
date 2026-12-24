@@ -1,7 +1,7 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { Popover } from '@base-ui/react/popover'
 import { ArrowRight, Bell as BellIcon, Settings } from 'lucide-react'
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import { create } from 'zustand'
 import { markRead, readTranscript } from '@/actions'
 import { TranscriptKind } from '@/gen/agentmesh/v1/chat_pb'
@@ -19,8 +19,18 @@ import { everyProject } from './rail'
 
 export const bellOpen = create<{ open: boolean }>(() => ({ open: false }))
 
-/** The badge: what waits and what is new. Read again with every change of the lists, which every notice brings. */
+/** The badge: what waits and what is new. The lists carry neither notices nor read marks, so it follows those itself. */
 function useBadge(all: HostLists[]): number {
+  useSyncExternalStore(
+    useCallback((f: () => void) => {
+      const offs = all.map(({ host }) => host.store.subscribe(f))
+      return () => offs.forEach((off) => off())
+    }, [all]),
+    () => all.map(({ host }) => {
+      const s = host.store.getState()
+      return `${newest(s)}.${s.activity.length}.${s.activityRead}`
+    }).join(),
+  )
   const b = bellOf(all, readMarks(all))
   return b.waiting.length + b.fresh.length
 }

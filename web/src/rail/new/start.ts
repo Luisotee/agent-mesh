@@ -91,7 +91,7 @@ export async function startLead(app: AppModel, host: HostRuntime, where: Where, 
       const launch = launchOf(s)
       const at = place.kind === PlaceKind.REMOTE ? { url: place.url, name } : place.kind === PlaceKind.NEW ? { name: name || place.name } : { path: place.path }
       const { start } = await startProject(client, { ...at, firstCommitSeen: firstCommit?.seen, lead: { ...lead, launch: launch && { args: launch } } })
-      if (start) followStarts(host, start)
+      if (start) followStarts(host, start, s.more.language)
       return undefined
     }
     const made = await spawnAgent(client, { ...lead, repo: project.group ? '' : project.repo, group: project.group, launch: launchOf(s) })

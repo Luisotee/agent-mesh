@@ -1,7 +1,7 @@
 import { X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
-import { endProjectStart, listProjectStarts, startProject } from '@/actions'
+import { endProjectStart, listProjectStarts, setLanguage, startProject } from '@/actions'
 import { useApp, useHostState } from '@/context'
 import { PlaceKind, ProjectStartState, type ProjectStart } from '@/gen/agentmesh/v1/mesh_pb'
 import { splitImages } from '@/attachments'
@@ -16,8 +16,8 @@ import { go, routeNow } from '../router'
  * loses nothing: they are read once when a computer is reached, then each second while one is at work.
  */
 export const starts = create<{ by: Record<string, ProjectStart[]> }>(() => ({ by: {} }))
-/** Those begun on this page: their lead opens by itself. */
-const mine = new Set<string>()
+/** Those begun on this page, with the dictation language picked for each: their lead opens by itself and takes it. */
+const mine = new Map<string, string>()
 const NONE: ProjectStart[] = []
 
 /** Whether a project is being cloned or made for a lead now, on any computer. */
@@ -26,8 +26,8 @@ export const atWork = (s: ProjectStart) => s.state === ProjectStartState.PREPARI
 const put = (hostId: string, list: ProjectStart[]) => starts.setState((s) => ({ by: { ...s.by, [hostId]: list } }))
 const of = (hostId: string) => starts.getState().by[hostId] ?? NONE
 
-export function followStarts(host: HostRuntime, start: ProjectStart) {
-  mine.add(start.id)
+export function followStarts(host: HostRuntime, start: ProjectStart, language = '') {
+  mine.set(start.id, language)
   put(host.info.id, [...of(host.info.id).filter((s) => s.id !== start.id && s.runId !== start.runId), start])
 }
 
@@ -44,7 +44,13 @@ export function Starts({ host }: { host: HostRuntime }) {
     const read = async () => {
       const { starts: list } = await listProjectStarts(host.client)
       if (!live) return
-      for (const s of list) if (s.state === ProjectStartState.DONE && mine.delete(s.id)) opened(app, host, s)
+      for (const s of list) {
+        const language = mine.get(s.id)
+        if (s.state !== ProjectStartState.DONE || language === undefined) continue
+        mine.delete(s.id)
+        if (language) void setLanguage(host.client, { agent: s.agentId }, language).catch(() => {})
+        opened(app, host, s)
+      }
       put(host.info.id, list.filter((s) => s.state !== ProjectStartState.DONE))
     }
     void read().catch(() => {})
@@ -90,7 +96,7 @@ export function StartCard({ host, start: s, onBack }: { host: HostRuntime; start
     const p = s.place!
     const at = p.kind === PlaceKind.REMOTE ? { url: p.url, name: p.name } : p.kind === PlaceKind.NEW ? { name: p.name } : { path: p.path }
     const { start } = await startProject(host.client, { ...at, lead: s.lead! })
-    if (start) followStarts(host, start)
+    if (start) followStarts(host, start, mine.get(s.id))
   })
   const said = s.lead ? splitImages(s.lead.task).text : ''
   return (

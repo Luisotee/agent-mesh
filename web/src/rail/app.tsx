@@ -81,7 +81,7 @@ function Shell({ opened, onOpenedDone }: { opened?: OpenedLink; onOpenedDone: ()
   useEffect(() => app.setLayout(layout), [app, layout])
   if (!loaded) return <Loading />
   if (error) return <div role="alert" className="grid h-dvh place-items-center p-6 text-destructive">{error}</div>
-  if (hosts.length === 0 || opened) return <SignIn opened={opened} onDone={onOpenedDone} />
+  if (hosts.length === 0 || opened) return <SignIn opened={opened} onDone={onOpenedDone} back={hosts.length > 0} />
   const served = !app.api.browserSignIn
   return (
     <>
@@ -106,13 +106,14 @@ const Loading = () => (
   </div>
 )
 
-function SignIn({ opened, onDone }: { opened?: OpenedLink; onDone: () => void }) {
+function SignIn({ opened, onDone, back }: { opened?: OpenedLink; onDone: () => void; /** A computer is signed in already: the link can be left. */ back: boolean }) {
   const app = useApp()
   return (
     <div className="grid h-dvh place-items-center overflow-y-auto p-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom),var(--keyboard-inset,0px))]">
       <main className="flex w-full max-w-[30rem] flex-col gap-5">
         <h1 className="text-[28px] leading-tight font-bold tracking-tight">Sign in to agent-mesh</h1>
         {app.api.browserSignIn ? <HostedSignIn opened={opened} onDone={onDone} /> : <ServedSignIn />}
+        {back && <Action onClick={onDone} className="self-start">Back to agent-mesh</Action>}
       </main>
     </div>
   )

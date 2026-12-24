@@ -23,7 +23,12 @@ export function useLists(): HostLists[] {
   return useSyncExternalStore(
     useCallback((f) => {
       const offs = hosts.map((h) => h.store.subscribe(f))
-      return () => offs.forEach((off) => off())
+      // A timed wait ends on a quiet host too: the lists are asked for again, and are new only if one did.
+      const tick = setInterval(f, 15_000)
+      return () => {
+        offs.forEach((off) => off())
+        clearInterval(tick)
+      }
     }, [hosts]),
     () => {
       const next = hosts.map((host): HostLists => {

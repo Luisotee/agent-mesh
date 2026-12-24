@@ -5,7 +5,7 @@ import { commandFor } from '@/shortcuts'
 import { finding } from './chat/find'
 import { right, showRight } from './right/state'
 import { go, projectRoute, routeNow, type Route } from './router'
-import { operatorRoute, palette } from './shell/palette'
+import { palette } from './shell/palette'
 import { useRail } from './shell/rail'
 import { ranked } from './shell/tree'
 import { placeOf, type HostLists } from './use'
@@ -67,9 +67,6 @@ export function useKeys(all: HostLists[], next: { host: string; agent: string } 
         e.preventDefault()
         e.stopPropagation()
         act()
-      } else if (!id && e.key === '0' && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && !inTerminal(e.target)) {
-        e.preventDefault()
-        go(operatorRoute(now.current.all) as Route)
       }
     }
     window.addEventListener('keydown', onKey, true)

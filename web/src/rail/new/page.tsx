@@ -124,8 +124,9 @@ export function NewLead({ all, projects, place, phone }: { all: HostLists[]; pro
     setError('')
     try {
       const where = project ? { project } : { place: checked.place!, firstCommit: checked.firstCommit, name: asked!.name }
+      const sent = box.text
       const agent = await startLead(app, host, where, { text: box.text.trim(), files: box.files, kind: on.kind, pick, more, ...rules.picked })
-      box.setText('')
+      box.setText((cur) => (cur === sent ? '' : cur))
       box.setFiles([])
       setOther(undefined)
       setMore(NO_MORE)
@@ -201,8 +202,9 @@ function Add({ at, lead, project, phone }: { at: HostLists; lead: NonNullable<Pl
     setBusy(true)
     setError('')
     try {
+      const sent = box.text
       const agent = await startWorker(host, lead.run.id, repo, { text: box.text.trim(), files: box.files, kind: on.kind, pick, more, mode: '', pace: '' })
-      box.setText('')
+      box.setText((cur) => (cur === sent ? '' : cur))
       go({ at: 'agent', host: host.info.id, agent: agent.id })
     } catch (e) {
       setError(refusal(e))

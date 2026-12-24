@@ -12,6 +12,7 @@ import { listAccounts, listProfiles, listSettings, startSetup } from './actions'
 import { applyFrame, createHostStore, setAccounts, setProfiles, setSettings, storeSink, type HostStore } from './store'
 import type { Frame } from './connection'
 import { hostTransport } from './transport'
+import { go } from './rail/router'
 import { ActorClass } from './gen/agentmesh/v1/actor_pb'
 import type { Agent } from './gen/agentmesh/v1/types_pb'
 import type { ShellChange, ViewRequest } from './gen/agentmesh/v1/mesh_pb'
@@ -414,7 +415,7 @@ export function showView(app: AppModel, hostId: string, v: ViewRequest): void {
     case 'pr':
       if (!s.agents[v.agentId]) return
       app.selectAgent(hostId, v.agentId)
-      app.setPanel(true)
+      go({ at: 'agent', host: hostId, agent: v.agentId, view: 'overview' })
       return
     case 'run': {
       const run = s.runs[v.target]
@@ -422,7 +423,7 @@ export function showView(app: AppModel, hostId: string, v: ViewRequest): void {
       // The run's summary is the side panel of its lead's chat (a run with no agent yet has none: the project shows).
       if (lead) {
         app.selectAgent(hostId, lead.id)
-        app.setPanel(true)
+        go({ at: 'agent', host: hostId, agent: lead.id, view: 'overview' })
       } else if (run) app.selectHost(hostId)
       return
     }
