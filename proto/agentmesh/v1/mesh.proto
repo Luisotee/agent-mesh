@@ -829,6 +829,59 @@ service MeshService {
     };
   }
 
+  // Where a new lead could work, for one search box: the repos and folders of this host, or the user's repos on GitHub.
+  // The apps ask for each source by itself, so a slow one holds back nothing. It shows the host's folders by name:
+  // devices with full rights alone.
+  rpc ListPlaces(ListPlacesRequest) returns (ListPlacesResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      cli: "places"
+      summary: "Find a place to work: a repo or folder of this host, or a repo of yours on GitHub"
+    };
+  }
+
+  // What starting in a place would do, before anything is done: where a clone or a new project goes, whose repo it is,
+  // whether this host can read it, and the files a folder without git would have in its first commit. Changes nothing.
+  rpc CheckPlace(CheckPlaceRequest) returns (CheckPlaceResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      cli: "check-place"
+      summary: "Say what starting in a folder, a repo's URL or a new project would do; changes nothing"
+    };
+  }
+
+  // Make a place a project of this host (clone it, create it, or give a folder its first commit) and start a lead in it.
+  // The daemon owns the work from here: it goes on when the app closes, and a failed one keeps the lead's message until
+  // EndProjectStart. Poll ListProjectStarts to follow it. For a repo the host has, SpawnAgent alone does.
+  rpc StartProject(StartProjectRequest) returns (StartProjectResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "start-project"
+      summary: "Clone, create or add a project and start a lead in it"
+    };
+  }
+
+  // The project starts at work or failed, and those done in the last day, newest first.
+  rpc ListProjectStarts(ListProjectStartsRequest) returns (ListProjectStartsResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      cli: "project-starts"
+      summary: "List the project starts at work, failed or just done, with their progress"
+    };
+  }
+
+  // Cancel a project start at work, or forget one that failed. A half-made clone is removed, a finished one stays, and
+  // the run is stopped when no agent is in it.
+  rpc EndProjectStart(EndProjectStartRequest) returns (EndProjectStartResponse) {
+    option (action) = {
+      actors: [ACTOR_CLASS_DEVICE]
+      write: true
+      cli: "end-project-start"
+      summary: "Cancel a project start, or forget a failed one"
+    };
+  }
+
   // What a root (or any agent) needs to rebuild its picture of the run: the root card, notes, status, unread mail
   // headers and the last reset. Marks nothing read.
   rpc GetBrief(GetBriefRequest) returns (GetBriefResponse) {
@@ -5613,6 +5666,164 @@ message Project {
 message ListProjectsResponse {
   repeated Project projects = 1;
 }
+
+enum PlaceSource {
+  PLACE_SOURCE_UNSPECIFIED = 0;
+  // This host's disk (the default).
+  PLACE_SOURCE_HOST = 1;
+  // The repos the host's `gh` login can push to or belongs to; none without `gh`.
+  PLACE_SOURCE_GITHUB = 2;
+}
+
+message ListPlacesRequest {
+  // What was typed. Empty lists repos, the last used first. `/…` or `~…` completes a path of the host. Anything else
+  // matches names. (A URL or `owner/repo` matches nothing here: give it to CheckPlace.)
+  string query = 1;
+  PlaceSource source = 2;
+}
+
+message ListPlacesResponse {
+  // At most 50.
+  repeated Place places = 1;
+  // Why a source has nothing to say, in a line for the user (`gh` is not signed in); empty when it answered.
+  string problem = 2;
+}
+
+enum PlaceKind {
+  PLACE_KIND_UNSPECIFIED = 0;
+  // A git repo on this host. A lead can start in it as it is.
+  PLACE_KIND_REPO = 1;
+  // A folder of this host without git, or a repo with no commit: a lead starts in it after a first commit.
+  PLACE_KIND_FOLDER = 2;
+  // A repo that is not on this host: cloned first.
+  PLACE_KIND_REMOTE = 3;
+  // A project that does not exist yet: an empty folder is made.
+  PLACE_KIND_NEW = 4;
+}
+
+message Place {
+  PlaceKind kind = 1;
+  // The folder on the host: where it is, or for REMOTE and NEW where it would be made (set by CheckPlace).
+  string path = 2;
+  // `path` with the home as `~`, to show.
+  string shown_path = 3;
+  string name = 4;
+  // For REMOTE, what to give CheckPlace and StartProject.
+  string url = 5;
+  // Whose repo a REMOTE is: the account in its URL, or the host's name when it names no account.
+  string owner = 6;
+  // The repo is the user's: their account's, or one their `gh` login may push to. False is also "can't tell": show the
+  // owner before a start then.
+  bool yours = 7;
+  bool private = 8;
+  // The repo's size as GitHub gives it, in bytes; 0 when unknown.
+  int64 size = 9;
+  // The host lists it already (`ListProjects`).
+  bool project = 10;
+  // When it was last worked in or written to.
+  google.protobuf.Timestamp last_used = 11;
+}
+
+message CheckPlaceRequest {
+  // Exactly one of `path`, `url` or a new project (`path` and `url` empty).
+  // A folder of the host, absolute or from `~`.
+  string path = 1 [(agentmesh.v1.path) = true];
+  // A git URL (https, http, ssh or `user@host:path`), or `owner/repo` of GitHub.
+  string url = 2;
+  // The folder's name for a clone or a new project; empty means the repo's own, or one made from `task`.
+  string name = 3;
+  // The first message as typed so far: names a new project when `name` is empty.
+  string task = 4;
+}
+
+message CheckPlaceResponse {
+  // A folder inside a repo gives the repo, and a URL already cloned here gives that clone.
+  Place place = 1;
+  // Why a lead can't start there, in a line for the user; empty when it can.
+  string problem = 2;
+  // For a FOLDER: what its first commit would hold. The user must see it before StartProject.
+  FirstCommit first_commit = 3;
+}
+
+// The first commit of a folder without git. A lead works in a worktree, which has only what is committed.
+message FirstCommit {
+  // The files, by name, at most 1000.
+  repeated FirstCommitFile files = 1;
+  // How many there are in all, and their size in bytes.
+  int32 count = 2;
+  int64 size = 3;
+  // Files that stay out: those that look like secrets, are too large for GitHub, or belong to a repo inside the folder.
+  // What `.gitignore` names is in neither list. At most 1000. They stay in the folder; the lead does not see them.
+  repeated FirstCommitFile left_out = 4;
+  // Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files.
+  string seen = 5;
+}
+
+message FirstCommitFile {
+  // From the folder.
+  string path = 1;
+  int64 size = 2;
+  // For one that stays out: "secret", "large" or "repo".
+  string why = 3;
+}
+
+message StartProjectRequest {
+  RequestMeta meta = 1;
+  // The place, as in CheckPlaceRequest.
+  string path = 2 [(agentmesh.v1.path) = true];
+  string url = 3;
+  string name = 4;
+  // For a FOLDER: FirstCommit.seen of the list the user saw. Refused when the folder's files changed since.
+  string first_commit_seen = 5;
+  // The lead to start: a SpawnAgentRequest without `repo`, `group`, `host` and `meta`, in an open run of the caller's
+  // making (StartRun; files of the message are sent to that run first).
+  SpawnAgentRequest lead = 6;
+}
+
+message StartProjectResponse {
+  ProjectStart start = 1;
+}
+
+enum ProjectStartState {
+  PROJECT_START_STATE_UNSPECIFIED = 0;
+  // Cloning, or making the folder ready.
+  PROJECT_START_STATE_PREPARING = 1;
+  // The folder is there; the lead is being started.
+  PROJECT_START_STATE_STARTING = 2;
+  PROJECT_START_STATE_DONE = 3;
+  // `error` says why. `lead` still holds the message, and `place` is a REPO once the folder is ready: start there with
+  // SpawnAgent, or try again with StartProject.
+  PROJECT_START_STATE_FAILED = 4;
+}
+
+message ProjectStart {
+  string id = 1;
+  Place place = 2;
+  ProjectStartState state = 3;
+  // How far a clone is, 0 to 100, never going back; and git's own words for it ("Receiving objects, 12.3 MiB").
+  int32 percent = 4;
+  string detail = 5;
+  string error = 6;
+  string run_id = 7;
+  // Once DONE.
+  string agent_id = 8;
+  // As it was given, until DONE.
+  SpawnAgentRequest lead = 9;
+  google.protobuf.Timestamp created_at = 10;
+}
+
+message ListProjectStartsRequest {}
+
+message ListProjectStartsResponse {
+  repeated ProjectStart starts = 1;
+}
+
+message EndProjectStartRequest {
+  RequestMeta meta = 1;
+  string id = 2;
+}
+
+message EndProjectStartResponse {}
 
 message AddHostRequest {
   RequestMeta meta = 1;
