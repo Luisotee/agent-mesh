@@ -1397,8 +1397,33 @@ func (d *Daemon) settleLimit(ctx context.Context, agentID, auto string) error {
 	if err == nil && cross {
 		// Its own CLI's chain is spent: the next candidate routing picks across CLIs, else it waits for the reset.
 		err = d.moveLimitedCrossCLI(ctx, agentID)
+	} else if err == nil && auto == "switch" {
+		d.tellPinnedWait(ctx, agentID)
 	}
 	return err
+}
+
+// pinnedForReason is whether an agent runs on a CLI or model its caller named with a reason (`--why`): one that
+// perhaps only that model meets, so meshd does not give its work to another model by itself.
+func pinnedForReason(a *v1.Agent) bool {
+	return namedByCaller(a) && strings.TrimSpace(a.PinWhy) != ""
+}
+
+// tellPinnedWait tells the lead, once, of a worker that stays at its limit only because its model was named for a
+// reason: the move meshd would make otherwise is the lead's to make or to leave.
+func (d *Daemon) tellPinnedWait(ctx context.Context, agentID string) {
+	r := d.store.Read(ctx)
+	if _, err := r.Meta(limitPinnedKey(agentID)); err == nil {
+		return
+	}
+	a, err := r.GetAgent(agentID)
+	if err != nil || a.State != v1.AgentState_AGENT_STATE_LIMITED || a.Role != v1.AgentRole_AGENT_ROLE_WORKER || a.PendingReopen != nil ||
+		phaseRoute(a) != "" || !pinnedForReason(a) || d.workTier(r, a) == "" || stuckSameKindOnly(r, a) {
+		return
+	}
+	d.tellOnce(ctx, r, a, limitPinnedKey(a.Id), fmt.Sprintf("%s hit its usage limit on %s, which %s named for a reason (%s): meshd does not move it "+
+		"to another model by itself, so it waits for its reset. `mesh switch %s --next` moves it now.",
+		a.Name, routePickName(a.Kind, orDefaultModel(a.Model)), a.PinBy, lineOf(a.PinWhy), a.Name))
 }
 
 // moveLimitedCrossCLI moves a worker at its usage limit to the first entry routing would pick across CLIs
@@ -1437,8 +1462,12 @@ func (d *Daemon) moveLimitedCrossCLI(ctx context.Context, agentID string) error 
 	if !parked && !d.limitRetryDue(a.Id) {
 		return nil // refused a moment ago (the cap, memory): not asked again on every pass
 	}
+	what := "at its usage limit"
+	if namedByCaller(a) {
+		what += " (on a model " + a.PinBy + " named)" // the move of a named model shows in the one line its lead gets
+	}
 	_, err = d.handOverStopped(ctx, a, pick, stopMove{
-		what: "at its usage limit", report: limitReport(a),
+		what: what, report: limitReport(a),
 		why: "automatic: its predecessor hit its usage limit", key: "limit", limited: true,
 	})
 	if err != nil {
@@ -1455,12 +1484,13 @@ func (d *Daemon) moveLimitedCrossCLI(ctx context.Context, agentID string) error 
 const parkedMoveRetry = 10 * time.Minute
 
 // limitedMoveOK is whether a worker at its usage limit may move to another CLI: a worker on a routed tier, or one
-// started on a named model whose level the catalog knows (workTier: it moves at that level, never below it), that a
+// started on a named model whose level the catalog knows (workTier: it moves at that level, never below it) unless
+// the model was named for a reason (pinnedForReason: its lead is told once and decides, tellPinnedWait), that a
 // successor can start from (`stuckSameKindOnly` keeps the rest). The
 // other roles are not moved but replaced at their limit (limit_replace.go): an asker, a researcher and a courier take
 // their question to another CLI, a round's member is replaced by its round, and a root moves by `switchLead`.
 func (d *Daemon) limitedMoveOK(r store.Reader, a *v1.Agent) bool {
-	return a.Role == v1.AgentRole_AGENT_ROLE_WORKER && (phaseRoute(a) != "" || d.workTier(r, a) != "") && !stuckSameKindOnly(r, a)
+	return a.Role == v1.AgentRole_AGENT_ROLE_WORKER && (phaseRoute(a) != "" || d.workTier(r, a) != "" && !pinnedForReason(a)) && !stuckSameKindOnly(r, a)
 }
 
 // settleLimitTx is settleLimit's store write. cross reports that the worker's own chain is spent and it may move
