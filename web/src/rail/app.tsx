@@ -78,7 +78,6 @@ function Shell({ opened, onOpenedDone }: { opened?: OpenedLink; onOpenedDone: ()
   const { loaded, error, hosts } = useAppState((s) => s)
   useKeyboardInset()
   const layout = useViewportLayout()
-  useEffect(() => app.setLayout(layout), [app, layout])
   if (!loaded) return <Loading />
   if (error) return <div role="alert" className="grid h-dvh place-items-center p-6 text-destructive">{error}</div>
   if (hosts.length === 0 || opened) return <SignIn opened={opened} onDone={onOpenedDone} back={hosts.length > 0} />
@@ -153,14 +152,7 @@ function Sync() {
       if (hostId && agentId) go({ at: 'agent', host: hostId, agent: agentId, view: tab === 'terminal' ? 'terminal' : undefined }, true)
     }
     return app.store.subscribe((s, was) => {
-      if (s.settingsOpen && !was.settingsOpen) {
-        const sub = s.settingsKey
-        app.openSettings(false)
-        go({ at: 'page', page: 'settings', sub })
-      } else if (s.pairOpen && !was.pairOpen) {
-        app.openPairing(false)
-        go({ at: 'page', page: 'hosts' })
-      } else if (s.agentId && s.hostId && (s.agentId !== was.agentId || s.hostId !== was.hostId || s.tab !== was.tab)) {
+      if (s.agentId && s.hostId && (s.agentId !== was.agentId || s.hostId !== was.hostId || s.tab !== was.tab)) {
         const r = routeNow()
         const view = s.tab === 'terminal' ? 'terminal' : undefined
         if (r.at !== 'agent' || r.agent !== s.agentId || r.host !== s.hostId || (r.view === 'terminal') !== (view === 'terminal')) go({ at: 'agent', host: s.hostId, agent: s.agentId, view })

@@ -1,20 +1,11 @@
 import { holdsOnItsOwn } from './active'
 import { compareMessages } from './order'
-import { AgentPhase, AgentRole, AgentState, MessageType, RunStatus, type Agent, type Message, type Run } from './gen/agentmesh/v1/types_pb'
+import { AgentPhase, AgentRole, AgentState, MessageType, type Agent, type Message, type Run } from './gen/agentmesh/v1/types_pb'
 import { AgentWaitKind, WaitingKind, type AgentWait, type Waiting as WaitingRow } from './gen/agentmesh/v1/mesh_pb'
 
 export interface TreeNode {
   agent: Agent
   children: TreeNode[]
-}
-
-export interface RunTree {
-  run: Run
-  roots: TreeNode[]
-  /** Agents of the run that need the user: asking for input. */
-  needsInput: number
-  /** Agents still alive. */
-  live: number
 }
 
 const ts = (a: Agent) => Number(a.createdAt?.seconds ?? 0n) * 1000 + Math.floor((a.createdAt?.nanos ?? 0) / 1e6)
@@ -30,52 +21,6 @@ function order(a: Agent, b: Agent): number {
 
 /** A run's own lead among the agents of the run: a root that is not retired when there is one, else the newest root (the last to lead it). Who leads the run now is `leaderOf` (leads.ts). */
 export const leadOf = (agents: Iterable<Agent>): Agent | undefined => [...agents].filter((a) => a.role === AgentRole.ROOT).sort(order)[0]
-
-/**
- * Each run as a tree: the lead (an agent with no parent in the run) on top, its workers under it, their read-only
- * agents under those. A run's agents whose parent isn't known are roots too, so nothing disappears.
- */
-export function buildTrees(runs: Record<string, Run>, agents: Record<string, Agent>): RunTree[] {
-  const byRun = new Map<string, Agent[]>()
-  for (const a of Object.values(agents)) byRun.set(a.runId, [...(byRun.get(a.runId) ?? []), a])
-  const trees: RunTree[] = []
-  for (const run of Object.values(runs)) {
-    const members = byRun.get(run.id) ?? []
-    const known = new Set(members.map((a) => a.id))
-    const kids = new Map<string, Agent[]>()
-    const roots: Agent[] = []
-    for (const a of members) {
-      // A standby planner hangs under its executor, so `split` folds it into the executor's helpers.
-      const parent = isStandbyPlanner(a, agents) && known.has(a.executorId) ? a.executorId : a.parentId
-      if (parent && known.has(parent)) kids.set(parent, [...(kids.get(parent) ?? []), a])
-      else roots.push(a)
-    }
-    // Built once per agent, so a parent loop in corrupt data can't recurse forever.
-    const seen = new Set<string>()
-    const node = (a: Agent): TreeNode => {
-      seen.add(a.id)
-      return { agent: a, children: (kids.get(a.id) ?? []).filter((c) => !seen.has(c.id)).sort(order).map(node) }
-    }
-    const nodes = roots.sort(order).map(node)
-    // Agents in a parent loop are reached from no root: show each such group under its first agent.
-    for (const a of [...members].sort(order)) if (!seen.has(a.id)) nodes.push(node(a))
-    trees.push({
-      run,
-      roots: nodes,
-      needsInput: members.filter((a) => a.state === AgentState.NEEDS_INPUT).length,
-      live: members.filter((a) => a.state !== AgentState.EXITED && a.state !== AgentState.RETIRED).length,
-    })
-  }
-  // Runs needing the user first, then open before closed, then the newest.
-  return trees.sort(
-    (a, b) =>
-      Number(b.needsInput > 0) - Number(a.needsInput > 0) ||
-      Number(a.run.status === RunStatus.CLOSED) - Number(b.run.status === RunStatus.CLOSED) ||
-      runTime(b.run) - runTime(a.run),
-  )
-}
-
-const runTime = (r: Run) => Number(r.createdAt?.seconds ?? 0n)
 
 /**
  * How many agents of a lead's run it is waiting on: 0 unless the lead itself is idle. An agent counts while it works or
@@ -109,47 +54,6 @@ export function isStandbyPlanner(a: Pick<Agent, 'phase' | 'state' | 'executorId'
 
 /** A run's lead: a root that is not a plain agent (a plain agent is the user's own conversation, with no run to lead). */
 export const isLead = (a: Pick<Agent, 'role' | 'plain'>) => a.role === AgentRole.ROOT && !a.plain
-
-/** A background agent: everything of a run that is neither its lead nor a change worker (an asker, a reviewer, any other role). */
-export const isBackground = (a: Pick<Agent, 'role' | 'plain'>) => !a.plain && a.role !== AgentRole.ROOT && a.role !== AgentRole.WORKER
-
-/**
- * What a background agent is, in words: Planner, Asker, Researcher, Reviewer, Security review or Relay step N. The daemon writes the fixed opening of
- * a reviewer's `about` ("Security review of #N", "Relay step K of #N": `reviewAbout` in `about.go`), so the label reads that
- * opening only, never free text.
- */
-export function backgroundLabel(a: Pick<Agent, 'role' | 'plain' | 'about' | 'phase' | 'executorId' | 'state'>): string {
-  if (a.phase === AgentPhase.PLANNING && a.executorId && a.state !== AgentState.NEEDS_INPUT && a.state !== AgentState.ERROR) return 'Planner'
-  if (a.role === AgentRole.REVIEWER) {
-    if (a.about.startsWith('Security review of #')) return 'Security review'
-    const relay = /^Relay step (\d+) of #/.exec(a.about)
-    return relay ? `Relay step ${relay[1]}` : 'Reviewer'
-  }
-  if (a.role === AgentRole.RESEARCHER) return 'Researcher'
-  return a.role === AgentRole.ASKER ? 'Asker' : 'Agent'
-}
-
-/** What a background agent works on, where its `about` says: "PR #522" for a reviewer, the question for an asker, the research topic for a researcher. */
-export function backgroundSubject(a: Pick<Agent, 'role' | 'about'>): string {
-  const about = a.about.trim()
-  if (a.role === AgentRole.REVIEWER) {
-    const pr = /^(?:Security review|Relay step \d+|Review) of (#\d+)(, a later round)?/.exec(about)
-    return pr ? `PR ${pr[1]}${pr[2] ?? ''}` : about
-  }
-  return about.replace(/^Question: /, '').replace(/^Research: /, '')
-}
-
-export const ROLE_LABEL: Record<AgentRole, string> = {
-  [AgentRole.UNSPECIFIED]: 'agent',
-  [AgentRole.ROOT]: 'lead',
-  [AgentRole.WORKER]: 'worker',
-  [AgentRole.ASKER]: 'asker',
-  [AgentRole.REVIEWER]: 'reviewer',
-  [AgentRole.RESEARCHER]: 'researcher',
-}
-
-/** What an agent is, in a word: a plain agent is an "agent", not a "lead". */
-export const roleLabel = (a: Pick<Agent, 'role' | 'plain'>): string => (a.plain ? 'agent' : (ROLE_LABEL[a.role] ?? 'agent'))
 
 /** A plain sentence for what an agent is doing, for the tree row. */
 export type ExitKind = 'finished' | 'stopped' | 'failed'
@@ -195,57 +99,10 @@ export function waitSentence(w: AgentWait): string {
   }
 }
 
-/** One plain sentence for an agent's state; an idle one says what it waits on when the host's `wait` is known. */
-export function statusSentence(a: Agent, wait?: AgentWait, workers = 0): string {
-  // A dialog says more than "starting up" or whom it waits for: nothing goes on until someone answers it.
-  if (wait?.kind === AgentWaitKind.DIALOG && (a.state === AgentState.IDLE || a.state === AgentState.STARTING)) return waitSentence(wait)
-  switch (a.state) {
-    case AgentState.STARTING:
-      return 'Starting up'
-    case AgentState.IDLE:
-      if (workers > 0) return `Waiting on ${workers} ${workers === 1 ? 'worker' : 'workers'}`
-      return wait ? waitSentence(wait) : 'Idle, waiting for a message'
-    case AgentState.WORKING:
-      return 'Working'
-    case AgentState.NEEDS_INPUT: {
-      const why = a.stateDetail ? `: ${a.stateDetail}` : ''
-      return a.needsInput > 1 ? `Needs you (${a.needsInput})${why}` : `Needs you${why}`
-    }
-    case AgentState.EXITED:
-      switch (exitKind(a)) {
-        case 'stopped':
-          return 'Stopped'
-        case 'finished':
-          return 'Finished'
-        default:
-          // The host says why when it can (`reopen failed: …`, `launch failed: …`); exit code -1 with nothing said is a lost terminal.
-          if (a.stateDetail && a.stateDetail !== 'lost' && a.stateDetail !== 'exited') return `Exited: ${a.stateDetail}`
-          return a.stateDetail === 'lost' || a.exitCode < 0 ? 'Lost: its terminal is gone' : `Exited with code ${a.exitCode}`
-      }
-    case AgentState.UNKNOWN:
-      return 'Quiet for a while: state unknown'
-    case AgentState.RETIRED:
-      return 'Retired: stopped on purpose, a message wakes it'
-    case AgentState.LIMITED:
-      return `Hit a usage limit${a.stateDetail ? `: ${a.stateDetail}` : ''}; switch it to another model to go on`
-    case AgentState.ERROR:
-      return `Its last turn ended in an error${a.stateDetail ? `: ${a.stateDetail}` : ''}`
-    default:
-      return 'Unknown'
-  }
-}
-
 /** Shows `a/b` as the repo's folder name. */
 export function repoName(repo: string): string {
   const parts = repo.replace(/[/\\]+$/, '').split(/[/\\]/)
   return parts[parts.length - 1] || repo
-}
-
-/** The repos agents on this host work in, most recent first: what the spawn form offers. */
-export function knownRepos(agents: Record<string, Agent>): string[] {
-  const seen = new Map<string, number>()
-  for (const a of Object.values(agents)) seen.set(a.repo, Math.max(seen.get(a.repo) ?? 0, ts(a)))
-  return [...seen.entries()].filter(([r]) => r).sort((a, b) => b[1] - a[1]).map(([r]) => r)
 }
 
 /** A folder as one spelling: no repeated or trailing slashes ("/" stays "/"). */
@@ -283,11 +140,6 @@ export interface Waiting {
   /** A pull request to merge: its link and "#12". */
   pr?: { url: string; detail: string }
 }
-
-/** Where a button that jumps to a thing the user is wanted at goes: one place for the list's rows, the Activity list and the like. */
-export type JumpTarget =
-  | { kind: 'message'; agentId: string; messageId: string }
-  | { kind: 'chat' | 'terminal' | 'pr'; agentId: string }
 
 const KIND: Partial<Record<WaitingKind, Waiting['kind']>> = {
   [WaitingKind.PLAN]: 'plan',
@@ -344,17 +196,4 @@ export function waitingCount(rows: WaitingRow[], permissions: Array<{ agentId: s
   const held = new Set(permissions.map((p) => p.agentId))
   const items = joinWaiting(rows, runs, agents).filter((w) => !(w.kind === 'input' && held.has(w.agent.id)))
   return items.length + permissions.filter((p) => agents[p.agentId] && !heldForLead(p)).length
-}
-
-/**
- * When a message was said, compact for the chat: the time of day ("14:32") for today, the day and time ("Nov 30, 14:32") for an
- * earlier day, with the year when it is not this one. Local time, in the system's own format; the full date and time is the
- * element's title.
- */
-export function messageTime(at: number, now: number): string {
-  const d = new Date(at)
-  const n = new Date(now)
-  const time: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' }
-  if (d.toDateString() === n.toDateString()) return d.toLocaleTimeString([], time)
-  return d.toLocaleString([], { month: 'short', day: 'numeric', ...(d.getFullYear() !== n.getFullYear() && { year: 'numeric' }), ...time })
 }

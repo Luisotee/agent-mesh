@@ -84,8 +84,6 @@ export const themes: Theme[] = Object.values(files)
   .map(resolveTheme)
   .sort((a, b) => (a.name === DEFAULT_THEME ? -1 : b.name === DEFAULT_THEME ? 1 : a.name.localeCompare(b.name)))
 
-export const themeNames = (): string[] => themes.map((t) => t.name)
-
 /** The theme called `name`, or Dracula for an unknown or empty name (a host may name a theme this build lacks). */
 export function themeByName(name: string | undefined): Theme {
   return themes.find((t) => t.name === name) ?? themes.find((t) => t.name === DEFAULT_THEME) ?? themes[0]!

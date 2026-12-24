@@ -42,7 +42,7 @@ export interface PipelineRow {
   pr?: PullRequest
   /** Needs the user: an overlay on whichever step it stopped at, not a step. */
   needs: boolean
-  /** Its urgency for the user, 0 first (the dock's order). */
+  /** Its urgency for the user, 0 first (`STAGE_RANK`). */
   rank: number
 }
 
@@ -201,9 +201,4 @@ export function pipelineOf(o: RunOverview, repo: string): Pipeline {
     segments: [...recent.map((): RowTone => 'merged'), ...changes.map((r) => r.tone)],
     backlog: o.backlog.length,
   }
-}
-
-/** "2 of 6 merged", empty when no change worker is in the run. */
-export function mergedText(p: Pick<Pipeline, 'merged' | 'total'>): string {
-  return p.total > 0 ? `${p.merged} of ${p.total} merged` : ''
 }

@@ -47,7 +47,7 @@ export function useProjectMenu(at: HostLists, p: Project): { entries: MenuEntry[
     ...(repos.length > 0 && !within
       ? [
           p.shown
-            ? { label: 'Unpin', onSelect: () => void save(pinsOf(store.getState()).filter((r) => !repos.includes(r))) }
+            ? { label: 'Unpin', onSelect: () => (app.unpin(p.hostId, repos), void save(pinsOf(store.getState()).filter((r) => !repos.includes(r)))) }
             : { label: 'Pin to the top', onSelect: () => (app.toggleHidden(p.hostId, key, false), void save([...pinsOf(store.getState()), ...repos])) },
         ]
       : []),

@@ -1,6 +1,6 @@
 import { Folder } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { go, projectRoute } from '../router'
+import { go } from '../router'
 import { useLists, type HostLists } from '../use'
 import type { Project } from '../lists'
 import { Blank, Btn, Column, Page, RowsSkeleton } from './kit'
@@ -21,5 +21,3 @@ export function ProjectPage({ id, sub, actions, children }: { id: string; sub?: 
     </Page>
   )
 }
-
-export const openProject = (p: Project) => go(projectRoute(p))

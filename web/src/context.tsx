@@ -18,7 +18,3 @@ export function useAppState<T>(select: (s: AppState) => T): T {
 export function useHostState<T>(rt: HostRuntime, select: (s: HostState) => T): T {
   return useStore(rt.store, select)
 }
-
-export function useSelectedHost(): HostRuntime | undefined {
-  return useAppState((s) => s.hosts.find((h) => h.info.id === s.hostId))
-}

@@ -19,6 +19,7 @@ const same = (a: HostLists, b: HostLists) => a.host === b.host && a.lists === b.
 /** Every host's lists, drawn again only when one of them changed. */
 export function useLists(): HostLists[] {
   const hosts = useAppState((s) => s.hosts)
+  const pins = useAppState((s) => s.pins)
   const last = useRef<HostLists[]>([])
   return useSyncExternalStore(
     useCallback((f) => {
@@ -33,7 +34,7 @@ export function useLists(): HostLists[] {
     () => {
       const next = hosts.map((host): HostLists => {
         const s = host.store.getState()
-        return { host, lists: listsOf(host.info.id, s), up: s.conn.kind === 'ready', loading: !s.synced && (s.conn.kind === 'connecting' || s.conn.kind === 'ready') }
+        return { host, lists: listsOf(host.info.id, s, pins[host.info.id]), up: s.conn.kind === 'ready', loading: !s.synced && (s.conn.kind === 'connecting' || s.conn.kind === 'ready') }
       })
       if (next.length !== last.current.length || next.some((n, i) => !same(n, last.current[i]!))) last.current = next
       return last.current

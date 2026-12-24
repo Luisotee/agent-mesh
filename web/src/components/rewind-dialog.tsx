@@ -7,9 +7,19 @@ import { useApp, useAppState, useHostState } from '@/context'
 import { MESSAGE_LABEL } from '@/derive'
 import type { Message } from '@/gen/agentmesh/v1/types_pb'
 import type { HostRuntime } from '@/model'
-import { ago } from '@/dock'
 import { useNow } from '@/hooks'
 import type { Block } from '@/transcript'
+
+/** How long ago, short: "now", "12 s", "4 min", "3 h", "2 d". */
+function ago(ms: number, now: number): string {
+  if (ms <= 0) return ''
+  const s = Math.max(0, Math.round((now - ms) / 1000))
+  if (s < 5) return 'now'
+  if (s < 60) return `${s} s`
+  if (s < 3600) return `${Math.floor(s / 60)} min`
+  if (s < 86_400) return `${Math.floor(s / 3600)} h`
+  return `${Math.floor(s / 86_400)} d`
+}
 
 const say = (e: unknown) => (e instanceof Error ? e.message.replace(/^\[[a-z_]+\]\s*/, '') : String(e))
 const ms = (t: Message['createdAt']) => (t ? Number(t.seconds) * 1000 + Math.floor(t.nanos / 1e6) : 0)
