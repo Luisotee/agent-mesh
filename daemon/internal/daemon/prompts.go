@@ -98,6 +98,7 @@ func (d *Daemon) typeQueuedPrompt(ctx context.Context, a *v1.Agent) (typed bool,
 		}
 		d.setPromptHeld(a.Id, "")
 		at := d.now()
+		d.notePerson(ctx, p.From, a.Id) // their word goes in now: it may end a refusal of theirs (refusal.go)
 		if err := d.typePrompt(ctx, a, p.Text); err != nil {
 			if writeDidNotHappen(err) {
 				// Nothing reached the terminal: back in its place, typed at a later pass.
@@ -782,6 +783,7 @@ func (d *Daemon) SendPromptAnyway(ctx context.Context, req *connect.Request[v1.S
 		return nil, put(connect.NewError(connect.CodeUnavailable, fmt.Errorf("could not clear the draft in %s's box (part of it may remain: clear it in the terminal)", a.Name)))
 	}
 	at := d.now()
+	d.notePerson(ctx, actor, a.Id)
 	if err := d.typePrompt(ctx, a, prompt.Text); err != nil {
 		if writeDidNotHappen(err) {
 			return nil, put(connect.NewError(connect.CodeUnavailable, fmt.Errorf("typing into %s's terminal: %w", a.Name, err)))

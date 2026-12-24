@@ -34,6 +34,8 @@ import (
 const (
 	// personBefore is how long before a refusal a person's act still counts as what caused it.
 	personBefore = 10 * time.Second
+	// personSame is how close a prompt in the conversation and a person's act are to be one thing.
+	personSame = 2 * time.Second
 	// refusalRead, refusalPage and refusalPages bound the read of the conversation's end.
 	refusalRead  = 2 * time.Second
 	refusalPage  = 1 << 20
@@ -112,21 +114,26 @@ func (d *Daemon) personSeen(ctx context.Context, a *v1.Agent, since time.Time) (
 
 // ── the verdict ──
 
-// lastRefusal finds the newest refused call of the agent's current task and says who refused it.
+// lastRefusal finds the newest refused call of the agent's conversation and says who refused it. A person's stands until
+// they speak to the agent again: a later task of its lead doesn't end it, or an agent could end it by sending one. Any
+// other is over with the agent's next task.
 func (d *Daemon) lastRefusal(ctx context.Context, a *v1.Agent) refusedOne {
 	if a == nil || a.Kind != claude.Kind || a.SessionId == "" || a.RemoteId != "" || isAdopted(a) {
 		return refusedOne{}
 	}
-	var since time.Time
-	if m := lastTask(d.store.Read(ctx), a); m != nil {
-		since = m.CreatedAt.AsTime()
-	}
-	e, next, ok := d.refusedCall(ctx, a, since)
+	last, _ := d.personSeen(ctx, a, d.now())
+	e, next, spoke, ok := d.refusedCall(ctx, a, last)
 	if !ok {
 		return refusedOne{}
 	}
 	out := refusedOne{verdict: refusalUnknown, id: e.Id, at: e.Time.AsTime()}
-	last, known := d.personSeen(ctx, a, out.at)
+	last, known := d.personSeen(ctx, a, out.at) // again: a key may have come while the conversation was read
+	if spoke.After(out.at.Add(personSame)) && !last.Before(spoke.Add(-personSame)) {
+		return refusedOne{} // a person has written to it since
+	}
+	if m := lastTask(d.store.Read(ctx), a); m != nil && m.CreatedAt.AsTime().After(out.at) && last.Before(out.at.Add(-personBefore)) {
+		return refusedOne{}
+	}
 	switch {
 	case !last.IsZero() && !last.Before(out.at.Add(-personBefore)):
 		out.verdict = refusalPerson
@@ -144,11 +151,13 @@ func meshTyped(e *v1.TranscriptEntry) bool {
 }
 
 // refusedCall reads the conversation back from its end to the newest refused call that reads as the user's (not a
-// permission rule's or a classifier's), no older than since. next is the prompt that followed it.
-func (d *Daemon) refusedCall(ctx context.Context, a *v1.Agent, since time.Time) (call, next *v1.TranscriptEntry, ok bool) {
+// permission rule's or a classifier's, unless a person acted right then: a denial they gave in an app is written as a
+// rule's). acted is their last act. next is the prompt that followed it, spoke when the newest prompt that is not the
+// daemon's own came.
+func (d *Daemon) refusedCall(ctx context.Context, a *v1.Agent, acted time.Time) (call, next *v1.TranscriptEntry, spoke time.Time, ok bool) {
 	ad, err := d.rt.adapters.Get(a.Kind)
 	if err != nil {
-		return nil, nil, false
+		return nil, nil, spoke, false
 	}
 	ctx, cancel := context.WithTimeout(ctx, refusalRead)
 	defer cancel()
@@ -157,20 +166,25 @@ func (d *Daemon) refusedCall(ctx context.Context, a *v1.Agent, since time.Time) 
 		res, err := ad.ReadTranscript(ctx, connect.NewRequest(&adapterv1.ReadTranscriptRequest{
 			SessionId: a.SessionId, Cwd: d.agentCwd(a), Env: d.agentEnv(a, ""), Offset: off, Backward: true, MaxBytes: refusalPage}))
 		if err != nil {
-			return nil, nil, false
+			return nil, nil, spoke, false
 		}
 		es := res.Msg.Entries
 		for i := len(es) - 1; i >= 0; i-- {
 			e := es[i]
-			if e.Time != nil && e.Time.AsTime().Before(since) {
-				return nil, nil, false
-			}
 			switch e.Kind {
 			case v1.TranscriptKind_TRANSCRIPT_KIND_USER, v1.TranscriptKind_TRANSCRIPT_KIND_MESH:
 				next = e
+				if spoke.IsZero() && e.Time != nil && !meshTyped(e) {
+					spoke = e.Time.AsTime()
+				}
 			case v1.TranscriptKind_TRANSCRIPT_KIND_TOOL_RESULT:
-				if e.Time != nil && (e.Denied == claude.DeniedCancelled || e.Denied == "user-rejected") {
-					return e, next, true
+				if e.Time == nil || e.Denied == "" {
+					continue
+				}
+				at := e.Time.AsTime()
+				if e.Denied == claude.DeniedCancelled || e.Denied == "user-rejected" ||
+					!acted.Before(at.Add(-personBefore)) && !acted.After(at.Add(personSame)) {
+					return e, next, spoke, true
 				}
 			}
 		}
@@ -179,7 +193,7 @@ func (d *Daemon) refusedCall(ctx context.Context, a *v1.Agent, since time.Time) 
 		}
 		off = res.Msg.StartOffset
 	}
-	return nil, nil, false
+	return nil, nil, spoke, false
 }
 
 // ── what is said ──
@@ -205,14 +219,14 @@ func (d *Daemon) refusalRecord(ctx context.Context, a *v1.Agent, always bool) (s
 
 // lastSign words when a person last acted at an agent.
 func (d *Daemon) lastSign(ctx context.Context, a *v1.Agent) string {
-	last, known := d.personSeen(ctx, a, a.CreatedAt.AsTime())
+	last, known := d.personSeen(ctx, a, d.now())
 	switch {
 	case !last.IsZero():
 		return "last sign of a person at " + a.Name + ": " + d.clockAgo(last)
 	case known:
-		return "no person has acted at " + a.Name + " since it started"
+		return "no person has acted at " + a.Name + " since its terminal started"
 	}
-	return "agent-mesh knows of no person's act at " + a.Name
+	return "no person's act at " + a.Name + " is known"
 }
 
 // clockAgo is a time as the user's clock shows it, with its age.

@@ -534,6 +534,9 @@ func (d *Daemon) accountability(ctx context.Context) {
 		inputAfter = time.Duration(v.(float64) * float64(time.Second))
 	}
 	for _, a := range agents {
+		if ctx.Err() == nil {
+			d.noticeStopped(ctx, a)
+		}
 		// A mirror has no process or terminal here: its state and activity come from its host, and a nudge would go
 		// nowhere. Telling the lead when a host is unreachable is not implemented yet (TODO.md).
 		if owesParent(a) && a.RemoteId != "" && ctx.Err() == nil { // but its wait on a person is this lead's to settle
@@ -549,9 +552,13 @@ func (d *Daemon) accountability(ctx context.Context) {
 		switch {
 		case shown.State == v1.AgentState_AGENT_STATE_UNKNOWN:
 			err = d.alertOnce(ctx, r, a, "unknown", func(ctx context.Context) (string, bool) {
+				who := ""
+				if record, _ := d.refusalRecord(ctx, a, false); record != "" { // stopped by Esc, a turn ends with no event
+					who = " agent-mesh's record: " + record
+				}
 				return fmt.Sprintf("%s has gone quiet: nothing has been heard from it for %s (state %s). "+
 					"It may be hung or waiting at a prompt; look at its terminal.", a.Name, d.rt.cfg.UnknownAfter.Round(time.Minute),
-					strings.ToLower(strings.TrimPrefix(a.State.String(), "AGENT_STATE_"))) + d.afterwards(ctx, a), false
+					strings.ToLower(strings.TrimPrefix(a.State.String(), "AGENT_STATE_"))) + who + d.afterwards(ctx, a), false
 			})
 		case a.State == v1.AgentState_AGENT_STATE_LIMITED:
 			err = d.alertOnce(ctx, r, a, "limited", func(ctx context.Context) (string, bool) { return d.limitedText(ctx, a) })
@@ -758,6 +765,15 @@ func (d *Daemon) alertOnceSince(ctx context.Context, r store.Reader, a *v1.Agent
 // checkOwed nudges or reports on an agent at its prompt that owes a report, re-checking inside the write that
 // a report or a message didn't arrive since the pass looked.
 func (d *Daemon) checkOwed(ctx context.Context, r store.Reader, a *v1.Agent, nudge, waitMax, waitUnseen time.Duration) error {
+	if d.standingAfter(r) > 0 {
+		msgs, err := r.RunMessages(a.RunId, "", -1)
+		if err != nil {
+			return err
+		}
+		if w := personWaitOf(msgs, a); w.wait != nil && w.wait.WaitOn == waitOnPerson {
+			return nil // it said what it waits for, and its lead is rung (checkStanding): a nudge would only have it say so again
+		}
+	}
 	hold := d.waitHoldFor(ctx, a, waitUnseen)
 	verdict, _, err := d.reportOwed(r, a, d.now(), nudge, waitMax, hold)
 	if err != nil || verdict == owesNothing {

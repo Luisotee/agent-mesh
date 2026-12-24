@@ -1168,8 +1168,12 @@ func renderSwitch(m proto.Message, w io.Writer) {
 				r.Executor.Kind, r.Executor.Name, r.Executor.Kind, dash(r.Executor.Model), cache, asked)
 			return
 		}
-		fmt.Fprintf(w, "%s switched to another CLI (%s): successor %s (%s/%s) took its work over; %s%s\n",
-			name, r.Executor.Kind, r.Executor.Name, r.Executor.Kind, dash(r.Executor.Model), cache, asked)
+		to := "another CLI (" + r.Executor.Kind + ")"
+		if r.Executor.Kind == r.Agent.GetKind() {
+			to = "a new conversation"
+		}
+		fmt.Fprintf(w, "%s switched to %s: successor %s (%s/%s) took its work over; %s%s\n",
+			name, to, r.Executor.Name, r.Executor.Kind, dash(r.Executor.Model), cache, asked)
 		if r.Note != "" {
 			fmt.Fprintln(w, r.Note)
 		}

@@ -1341,6 +1341,9 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 					}
 					return res, err
 				}
+				if err := d.mayMoveOn(ctx, actor, a); err != nil {
+					return nil, err
+				}
 				if m.Now {
 					return noted(d.switchNow(ctx, actor, a, target, m))
 				}

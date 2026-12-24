@@ -213,6 +213,39 @@ func standingText(a *v1.Agent, wait, record string, v refusalVerdict, age time.D
 	return text
 }
 
+// ── a turn a person stopped in the terminal ──
+
+// escSettled is how long an agent must have been still before its screen is asked whether its turn was stopped.
+const escSettled = 10 * time.Second
+
+// noticeStopped ends the turn of an agent that a person stopped with Esc in its terminal. No CLI reports that, so the
+// agent stayed at work for the daemon, and all that waits for its prompt (its lead's task, the user's own prompt from an
+// app) waited for ever. Looked at only when a person's keys are the last thing that happened there.
+func (d *Daemon) noticeStopped(ctx context.Context, a *v1.Agent) {
+	if a.State != v1.AgentState_AGENT_STATE_WORKING || a.RemoteId != "" || isAdopted(a) || a.LastActivity == nil ||
+		d.now().Sub(a.LastActivity.AsTime()) < escSettled || !d.canInterrupt(a.Kind) {
+		return
+	}
+	if last, _ := d.personSeen(ctx, a, d.now()); last.Before(a.LastActivity.AsTime().Add(-personSame)) || d.now().Sub(last) < escSettled {
+		return
+	}
+	mu := d.agentLock(a.Id)
+	if !mu.TryLock() {
+		return // something is being typed there: the next pass looks again
+	}
+	defer mu.Unlock()
+	cur, err := d.store.Read(ctx).GetAgent(a.Id)
+	if err != nil || cur.State != v1.AgentState_AGENT_STATE_WORKING || cur.LastActivity.AsTime().After(a.LastActivity.AsTime()) || !d.atIdleScreen(ctx, cur) {
+		return
+	}
+	if err := d.recordInterrupted(ctx, a.Id); err != nil {
+		d.log.Warn("recording a turn stopped in the terminal", "agent", a.Name, "err", err)
+		return
+	}
+	d.log.Info("a person stopped the turn in the terminal", "agent", a.Name)
+	d.deliverSoon(a.Id)
+}
+
 // ── a lead that waits on the user ──
 
 // leadsStandstill rings the idle lead of each open run that waits on the user, or on nothing.
@@ -428,19 +461,31 @@ func (d *Daemon) checkAskUser(ctx context.Context, m *v1.SendMessageRequest) err
 
 // ── a fresh conversation ──
 
-// mayFresh refuses an agent's `mesh switch --fresh` where a person acted at the worker after its last task: a new
-// conversation would not know what they said there. A device is the user, who may.
-func (d *Daemon) mayFresh(ctx context.Context, actor *v1.Actor, a *v1.Agent) error {
+// mayMoveOn refuses an agent's move of a worker's work to a new conversation where a person refused the worker something:
+// the successor would not know it. A device is the user, who may.
+func (d *Daemon) mayMoveOn(ctx context.Context, actor *v1.Actor, a *v1.Agent) error {
 	if !IsAgent(actor.GetClass()) {
 		return nil
+	}
+	if ref := d.lastRefusal(ctx, a); ref.verdict == refusalPerson {
+		return failedPrecondition("a person refused %s's call at %s, and that stands until they write to it: a new conversation would not know it. "+
+			"Ask them (`mesh send user --type question --only refusal --meanwhile \"…\"`) and go on with the rest", a.Name, d.clockAgo(ref.at))
+	}
+	return nil
+}
+
+// mayFresh is mayMoveOn for `mesh switch --fresh`, which nothing but the conversation itself is a reason for: refused too
+// when a person did anything at the worker after its last task.
+func (d *Daemon) mayFresh(ctx context.Context, actor *v1.Actor, a *v1.Agent) error {
+	if err := d.mayMoveOn(ctx, actor, a); err != nil || !IsAgent(actor.GetClass()) {
+		return err
 	}
 	var since time.Time
 	if m := lastTask(d.store.Read(ctx), a); m != nil {
 		since = m.CreatedAt.AsTime()
 	}
 	if last, _ := d.personSeen(ctx, a, since); last.After(since) {
-		return failedPrecondition("a person acted at %s at %s, after its last task: what they said or refused there stands, and a new conversation would not know it. "+
-			"Send it a task instead, or ask the user (`mesh send user --type question --only refusal --meanwhile \"…\"`)", a.Name, d.clockAgo(last))
+		return failedPrecondition("a person acted at %s at %s, after its last task, and a new conversation would not know what they said there: send it a task instead", a.Name, d.clockAgo(last))
 	}
 	return nil
 }
