@@ -199,6 +199,23 @@ impl Client {
         })
     }
 
+    /// At quit: a recording is stopped, sent and finished first, and one already on its way is waited for, as far as that
+    /// takes no more than `within`.
+    pub(crate) fn finish_recording(&self, within: Duration) {
+        let mut state = self.recorder_handle().state.subscribe();
+        if state.borrow().phase == Phase::Idle {
+            return;
+        }
+        let _ = self.runtime().block_on(async {
+            tokio::time::timeout(within, async {
+                let _ = state.wait_for(|s| s.phase != Phase::Starting).await;
+                let _ = self.stop_recording().await;
+                let _ = state.wait_for(|s| s.phase == Phase::Idle).await;
+            })
+            .await
+        });
+    }
+
     /// Ends the recording: sends what is left, and has the host put it together and open an agent on it. `None`: none ran.
     pub fn stop_recording(&self) -> Call<Option<Finished>> {
         let recorder = self.recorder_handle().clone();

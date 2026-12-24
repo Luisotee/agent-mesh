@@ -134,6 +134,8 @@ pub struct Shell {
     /// The right sidebar: which panel this device has open, what it reads while open, and its terminal.
     pub(crate) panel: Option<Panel>,
     pub(crate) side: Option<Side>,
+    /// Those closed, with what they last read.
+    pub(crate) sides: HashMap<crate::right::Of, crate::right::Side>,
     pub(crate) side_terminal: Option<Entity<TerminalPane>>,
     /// The card behind the sidebar's sliders button, while it shows.
     pub(crate) defaults: Option<Entity<defaults::Card>>,
@@ -168,6 +170,7 @@ pub struct Shell {
     /// Counts down to the rings standing still while the window is behind another.
     stilling: Option<Task<()>>,
     toasts: Entity<Toasts>,
+    pub(crate) pan: Entity<crate::pan::Pan>,
     pub(crate) bell: BellState,
     /// The projects removed from this device's rail.
     pub(crate) hidden: Vec<String>,
@@ -219,6 +222,7 @@ impl Shell {
             terminal: None,
             panel: client.store().get::<Option<String>>(Panel::KEPT).flatten().and_then(|p| Panel::of(&p)),
             side: None,
+            sides: HashMap::new(),
             side_terminal: None,
             defaults: None,
             operator_starting: false,
@@ -245,6 +249,7 @@ impl Shell {
             recording: cx.new(|cx| crate::pages::RecordingPill::new(&client, cx)),
             stilling: None,
             toasts: cx.new(|cx| Toasts::new(window, cx)),
+            pan: cx.new(|_| crate::pan::Pan::default()),
             bell: BellState::new(client.store(), cx.focus_handle()),
             held_lists: Arc::default(),
             limits_open: false,
@@ -313,11 +318,17 @@ impl Shell {
         shell
     }
 
-    /// What the next window needs to go on where this one stops.
-    pub(crate) fn leave(&mut self, cx: &App) -> Left {
-        let mut drafts = std::mem::take(&mut self.drafts);
+    /// The unsent text of each box, by its key.
+    pub(crate) fn typed(&self, cx: &App) -> HashMap<String, String> {
+        let mut drafts = self.drafts.clone();
         drafts.extend(self.composers.iter().map(|(key, c)| (key.clone(), c.input.read(cx).value().to_string())));
         drafts.retain(|_, text| !text.trim().is_empty());
+        drafts
+    }
+
+    /// What the next window needs to go on where this one stops.
+    pub(crate) fn leave(&mut self, cx: &App) -> Left {
+        let drafts = self.typed(cx);
         let mut files = std::mem::take(&mut self.files);
         files.values_mut().flatten().for_each(Tile::left_behind);
         Left { nav: std::mem::take(&mut self.nav), drafts, files, bounds: self.bounds }
@@ -508,11 +519,24 @@ impl Shell {
     }
 
     pub(crate) fn open_agent(&mut self, run: &str, agent: Option<&str>, cx: &mut Context<Self>) {
-        self.nav.page = Page::Chat;
+        let setup = self.state().lists.setup.as_ref().is_some_and(|l| l.run.id == run);
+        self.nav.page = if setup { Page::Operator } else { Page::Chat };
         self.nav.run = Some(run.to_owned());
         self.nav.agent = agent.map(str::to_owned);
         self.nav.all_projects = false;
+        self.follow_run();
         cx.notify();
+    }
+
+    /// A chat is shown under its own project, whoever set the run: the rail, sidebar, title and colour are never another
+    /// project's, and are nobody's while the host's picture lacks the run.
+    pub(crate) fn follow_run(&mut self) {
+        if !matches!(self.nav.page, Page::Chat | Page::AddAgent) {
+            return;
+        }
+        let (Some(run), Some(host)) = (self.nav.run.as_deref(), self.slot().map(|s| s.host.id())) else { return };
+        let project = self.entries().into_iter().find(|e| e.host == host && e.holds(run)).map(|e| e.key);
+        self.nav.project = project;
     }
 
     /// The leads in the design's order: what needs the user, what is idle, then the rest.
@@ -529,6 +553,8 @@ impl Shell {
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let rail = Rail::of(cx);
+        // The sidebar's New lead and the chips change the project alone, and some paths come back to the chat.
+        self.follow_run();
         let tone = self.tone();
         let banner = self.render_unreachable(cx);
         // The box drawn below says where a drop goes.
@@ -596,5 +622,6 @@ impl Render for Shell {
                     .when(strip, |el| el.child(self.render_strip(cx))),
             )
             .child(self.toasts.clone())
+            .child(self.pan.clone())
     }
 }

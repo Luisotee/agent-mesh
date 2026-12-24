@@ -13,6 +13,7 @@ use gpui_kit::*;
 use super::kit::{self, Load};
 use crate::theme::{MONO, Rail};
 
+#[derive(Clone)]
 pub struct Version {
     pub id: i64,
     pub by: String,

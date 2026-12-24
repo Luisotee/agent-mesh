@@ -202,6 +202,7 @@ impl Toasts {
                     cx.notify();
                 }
             }))
+            .capture_any_mouse_down(crate::pan::keeps_middle)
             .on_aux_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
                 if event.is_middle_click() {
                     this.dismiss(id, cx);

@@ -3,12 +3,14 @@
 use crate::parts::Tip as _;
 use crate::toast::Toast;
 use crate::toast::Toasting as _;
+use std::any::Any;
 use std::borrow::Cow;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::pin::Pin;
 use std::rc::Rc;
 use std::time::{Duration, SystemTime};
 
+use agent_mesh_client::Host;
 use agent_mesh_client::proto::ActorClass;
 use agent_mesh_client::state::{Connection, millis};
 use agent_mesh_client::{HostState, Result as Answer, Timestamp};
@@ -34,11 +36,37 @@ const COLUMN: f32 = 980.;
 
 // ── reading and changing ────────────────────────────────────────────────────────────────────────────────────────────
 
+/// What screens last read, for as long as the app runs.
+#[derive(Default)]
+struct Kept(HashMap<String, Box<dyn Any>>);
+
+impl Global for Kept {}
+
+/// A load that starts from what was last read of `what` on this host, and keeps there what it reads: a screen visited
+/// again shows it at once, and reads it anew behind.
+pub fn kept<T: Clone + 'static>(ctx: &Ctx, what: &str, cx: &App) -> Load<T> {
+    let key = format!("{}/{what}", ctx.host.as_ref().map(Host::id).unwrap_or_default());
+    let value = cx.try_global::<Kept>().and_then(|kept| kept.0.get(&key)?.downcast_ref::<T>().cloned());
+    Load { value, key, ..Load::default() }
+}
+
 /// What a screen reads from the host. It keeps what it had while it reads again.
 pub struct Load<T> {
     pub value: Option<T>,
     pub error: String,
     turn: u64,
+    /// Where it is kept for the next visit; empty for nowhere.
+    key: String,
+}
+
+impl<T: Clone + 'static> Load<T> {
+    /// Takes an answer.
+    pub fn answered(&mut self, value: T, cx: &mut App) {
+        if !self.key.is_empty() {
+            cx.default_global::<Kept>().0.insert(self.key.clone(), Box::new(value.clone()));
+        }
+        (self.value, self.error) = (Some(value), String::new());
+    }
 }
 
 impl<T> Load<T> {
@@ -51,12 +79,12 @@ impl<T> Load<T> {
 
 impl<T> Default for Load<T> {
     fn default() -> Self {
-        Self { value: None, error: String::new(), turn: 0 }
+        Self { value: None, error: String::new(), turn: 0, key: String::new() }
     }
 }
 
 /// Reads into a field of the view; the newest read wins.
-pub fn read<V: 'static, T: 'static>(view: &mut V, field: fn(&mut V) -> &mut Load<T>, call: impl Future<Output = Answer<T>> + 'static, cx: &mut Context<V>) {
+pub fn read<V: 'static, T: Clone + 'static>(view: &mut V, field: fn(&mut V) -> &mut Load<T>, call: impl Future<Output = Answer<T>> + 'static, cx: &mut Context<V>) {
     let load = field(view);
     load.turn += 1;
     let turn = load.turn;
@@ -68,7 +96,7 @@ pub fn read<V: 'static, T: 'static>(view: &mut V, field: fn(&mut V) -> &mut Load
                 return;
             }
             match answer {
-                Ok(value) => (load.value, load.error) = (Some(value), String::new()),
+                Ok(value) => load.answered(value, cx),
                 Err(e) => load.error = said(&e.message),
             }
             cx.notify();
