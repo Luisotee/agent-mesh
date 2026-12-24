@@ -264,9 +264,9 @@ type runMessages struct {
 }
 
 // WithMessageCache returns a Reader that reads a run's whole message list (RunMessages with no `after` and no
-// limit) and its asks (RunAsks) from the database once and serves later reads of it from memory: a periodic pass that judges many agents
-// of one run reads the run once, not once per agent. It is a snapshot from the first read, for decisions that are
-// re-checked in a write (a Tx's own Reader never caches); the returned lists must not be modified.
+// limit) and its asks (RunAsks) from the database once and serves later reads of them from memory: a periodic pass
+// that judges many agents of one run reads the run once, not once per agent. It is a snapshot from the first read, for
+// decisions that are re-checked in a write (a Tx's own Reader never caches); the returned lists must not be modified.
 func (r Reader) WithMessageCache() Reader {
 	r.msgs = &runMessages{byRun: map[string][]*v1.Message{}, asks: map[string][]*v1.Ask{}}
 	return r
