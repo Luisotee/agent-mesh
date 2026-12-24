@@ -292,13 +292,15 @@ fun ChatTab(
     val list = rememberLazyListState()
     // Follow the end while the reader is at it; keep the place when earlier entries come in above (items are keyed).
     var stick by remember { mutableStateOf(true) }
+    // The app's own way to the end passes places that are not it: only the reader's hand lets go of the end.
+    var following by remember { mutableStateOf(false) }
     LaunchedEffect(list) {
         androidx.compose.runtime.snapshotFlow { list.isScrollInProgress to !list.canScrollForward }.collect { (scrolling, atEnd) ->
-            if (scrolling || atEnd) stick = atEnd
+            if (atEnd) stick = true else if (scrolling && !following) stick = false
         }
     }
-    // The end follows new entries (the last one changed, or its tool calls grew), not earlier ones coming in above: the
-    // header is item 0, so the last entry is item `entries.size`.
+    // The end follows new entries (the last one changed, or its tool calls grew, or the run's messages took their places among
+    // the replies); "Load earlier" lets go of it first. The header is item 0, so the last entry is item `entries.size`.
     val last = entries.lastOrNull()
     val queued = screen.queued
     // What a take-back said (the host refused, or the prompt was already typed): here, not in the queue, which may be gone by then.
@@ -308,8 +310,10 @@ fun ChatTab(
     val lastChat = entries.lastOrNull { it is Entry.Chat }
     // A tool block above a trailing card grows too: follow that as well.
     val lastTools = (lastChat as? Entry.Chat)?.block as? Block.Tools
-    LaunchedEffect(last?.id, ((last as? Entry.Chat)?.block as? Block.Tools)?.calls?.size, lastTools?.calls?.size, queued.size, outgoing.size, prompts.size, asks.size) {
-        if (stick && tail > 0) list.scrollToItem(tail)
+    LaunchedEffect(last?.id, entries.size, ((last as? Entry.Chat)?.block as? Block.Tools)?.calls?.size, lastTools?.calls?.size, queued.size, outgoing.size, prompts.size, asks.size) {
+        if (!stick || tail == 0) return@LaunchedEffect
+        following = true
+        try { list.scrollToItem(tail) } finally { following = false }
     }
     // A card or a block that grows after it was placed (Markdown parsed off the main thread, an answer form) keeps the end in
     // view, and so does the keyboard opening over it.
