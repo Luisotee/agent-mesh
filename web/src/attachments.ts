@@ -203,8 +203,3 @@ export function terminalAttachText(kind: string, path: string): string {
   return (kind === 'claude' ? p : `@${p}`) + ' '
 }
 
-/** Why an agent's conversation can't be rewound from the app, or '' when it can (`RewindAgent`: Claude Code and agy
- * cut a copy of the session DB/file; OpenCode types `/undo` once per prompt). */
-export function rewindUnsupported(kind: string): string {
-  return kind === 'claude' || kind === 'agy' || kind === 'opencode' ? '' : `Rewind isn't available for ${kind}: use its terminal.`
-}

@@ -1,5 +1,5 @@
 import { create, fromJson, type JsonValue, type MessageInitShape } from '@bufbuild/protobuf'
-import { ValueSchema, timestampFromMs } from '@bufbuild/protobuf/wkt'
+import { ValueSchema, timestampFromMs, type Timestamp } from '@bufbuild/protobuf/wkt'
 import { createClient, type Client } from '@connectrpc/connect'
 import type { Transport } from '@connectrpc/connect'
 import type { KnowledgeOwner, SetKnowledgeHostRequestSchema, SetKnowledgeNoteRequestSchema } from './gen/agentmesh/v1/knowledge_pb'
@@ -10,6 +10,7 @@ import type { DecideSecretUseRequestSchema, RevokeSecretGrantRequestSchema, SetS
 import type { SetConnectorAccessRequestSchema } from './gen/agentmesh/v1/connectors_pb'
 import type { RecordingTrack } from './gen/agentmesh/v1/voice_pb'
 import { RequestMetaSchema, MessageType as MT, type AgentRole, type MessageType, type RunAutonomy } from './gen/agentmesh/v1/types_pb'
+import type { RewindWhat } from './gen/agentmesh/v1/chat_pb'
 
 export type MeshClient = Client<typeof MeshService>
 
@@ -21,7 +22,7 @@ export function createMeshClient(transport: Transport): MeshClient {
  * Every call the UI makes to a host, by registry method name. A test checks each is an action a device may call:
  * the UI can do nothing an agent can't do through the same registry.
  */
-export const UI_ACTIONS = ['hello', 'transcribeAudio', 'setLanguage', 'addRecordingFile', 'nameRecordingSpeakers', 'startRecording', 'addRecordingSegment', 'finishRecording', 'discardRecording', 'listRecordings', 'reopenRecording', 'startRun', 'listRuns', 'spawnAgent', 'listAgents', 'getAgent', 'stopAgent', 'retireAgent', 'stopRun', 'handOverRun', 'deleteRun', 'ringAgent', 'approveAgent', 'switchAgent', 'sendMessage', 'subscribeEvents', 'openTerminal', 'listMessages', 'readTranscript', 'listAgentCommands', 'getPromptSuggestion', 'promptAgent', 'listPrompts', 'withdrawPrompt', 'sendPromptAnyway', 'interruptAgent', 'rewindAgent', 'addAttachment', 'listWaiting', 'listAgentWaits', 'listSettings', 'listProfiles', 'listHosts', 'setSetting', 'resetSetting', 'createPairing', 'listDevices', 'revokeDevice', 'listPullRequests', 'getUsage', 'getCost', 'listProjects', 'holdPullRequest', 'clearModelHold', 'listModelChoices', 'tailnetStatus', 'startSetup', 'renameRun', 'openView', 'listPermissions', 'decidePermission', 'getAgentChanges', 'getAgentProgress', 'getAttachment', 'pairBrowser', 'archiveAgent', 'resumeAgent', 'openInEditor', 'setTailnet', 'openShell', 'listShells', 'closeShell', 'getRunOverview', 'setMode', 'listBacklog', 'removeBacklogItem', 'requestBacklogStart', 'listPlugins', 'installPlugin', 'removePlugin', 'listKnowledge', 'registerPush', 'unregisterPush', 'testPush', 'setKnowledgeHost', 'setKnowledgeHostOwner', 'deleteKnowledgeHost', 'setKnowledgeNote', 'deleteKnowledgeNote', 'setHostOwned', 'listSecrets', 'setSecret', 'deleteSecret', 'setSecretPolicy', 'decideSecretUse', 'revokeSecretGrant', 'listConnectors', 'connectConnector', 'finishConnector', 'disconnectConnector', 'renameConnectorAccount', 'setConnectorAccess', 'listConnectorRequests', 'decideConnectorRequest', 'getGuidance', 'knowledgeLog', 'revertKnowledge', 'guidanceLog', 'setGuidance', 'revertGuidance', 'updateDaemon', 'listAccounts', 'addAccount', 'updateAccount', 'removeAccount', 'setAccountKey', 'loginAccount', 'markRead', 'listPlaces', 'checkPlace', 'startProject', 'listProjectStarts', 'endProjectStart', 'getAgentFileDiff', 'deleteAgent', 'sendHeldTask', 'cancelHeldTask'] as const
+export const UI_ACTIONS = ['hello', 'transcribeAudio', 'setLanguage', 'addRecordingFile', 'nameRecordingSpeakers', 'startRecording', 'addRecordingSegment', 'finishRecording', 'discardRecording', 'listRecordings', 'reopenRecording', 'startRun', 'listRuns', 'spawnAgent', 'listAgents', 'getAgent', 'stopAgent', 'retireAgent', 'stopRun', 'handOverRun', 'deleteRun', 'ringAgent', 'approveAgent', 'switchAgent', 'sendMessage', 'subscribeEvents', 'openTerminal', 'listMessages', 'readTranscript', 'listAgentCommands', 'getPromptSuggestion', 'promptAgent', 'listPrompts', 'withdrawPrompt', 'sendPromptAnyway', 'interruptAgent', 'rewindAgent', 'previewRewind', 'listRewinds', 'undoRewind', 'addAttachment', 'listWaiting', 'listAgentWaits', 'listSettings', 'listProfiles', 'listHosts', 'setSetting', 'resetSetting', 'createPairing', 'listDevices', 'revokeDevice', 'listPullRequests', 'getUsage', 'getCost', 'listProjects', 'holdPullRequest', 'clearModelHold', 'listModelChoices', 'tailnetStatus', 'startSetup', 'renameRun', 'openView', 'listPermissions', 'decidePermission', 'getAgentChanges', 'getAgentProgress', 'getAttachment', 'pairBrowser', 'archiveAgent', 'resumeAgent', 'openInEditor', 'setTailnet', 'openShell', 'listShells', 'closeShell', 'getRunOverview', 'setMode', 'listBacklog', 'removeBacklogItem', 'requestBacklogStart', 'listPlugins', 'installPlugin', 'removePlugin', 'listKnowledge', 'registerPush', 'unregisterPush', 'testPush', 'setKnowledgeHost', 'setKnowledgeHostOwner', 'deleteKnowledgeHost', 'setKnowledgeNote', 'deleteKnowledgeNote', 'setHostOwned', 'listSecrets', 'setSecret', 'deleteSecret', 'setSecretPolicy', 'decideSecretUse', 'revokeSecretGrant', 'listConnectors', 'connectConnector', 'finishConnector', 'disconnectConnector', 'renameConnectorAccount', 'setConnectorAccess', 'listConnectorRequests', 'decideConnectorRequest', 'getGuidance', 'knowledgeLog', 'revertKnowledge', 'guidanceLog', 'setGuidance', 'revertGuidance', 'updateDaemon', 'listAccounts', 'addAccount', 'updateAccount', 'removeAccount', 'setAccountKey', 'loginAccount', 'markRead', 'listPlaces', 'checkPlace', 'startProject', 'listProjectStarts', 'endProjectStart', 'getAgentFileDiff', 'deleteAgent', 'sendHeldTask', 'cancelHeldTask'] as const
 
 /** A write's idempotency and expiry: a retried or delayed call neither runs twice nor runs late. */
 export function meta(now = Date.now()) {
@@ -188,8 +189,17 @@ export const sendPromptAnyway = (c: MeshClient, agent: string, promptId: string,
 /** Interrupts an agent's turn, as Esc does in its terminal. */
 export const interruptAgent = (c: MeshClient, agent: string) => c.interruptAgent({ meta: meta(), agent })
 
-/** Takes an agent's conversation back to before one of its prompts (a transcript entry's id); its text comes back. */
-export const rewindAgent = (c: MeshClient, agent: string, entryId: string) => c.rewindAgent({ meta: meta(), agent, entryId })
+/** Takes an agent back to before one of its prompts (a transcript entry's id and time): its conversation, whose text comes back, its files, or both. */
+export const rewindAgent = (c: MeshClient, agent: string, entryId: string, what: RewindWhat, at: Timestamp | undefined, include: string[]) => c.rewindAgent({ meta: meta(), agent, entryId, what, at, include })
+
+/** What going back to before a prompt would change. Changes nothing. */
+export const previewRewind = (c: MeshClient, agent: string, entryId: string, at: Timestamp | undefined) => c.previewRewind({ agent, entryId, at })
+
+/** The times an agent was taken back, oldest first. */
+export const listRewinds = (c: MeshClient, agent: string) => c.listRewinds({ agent })
+
+/** Puts back what a rewind took. */
+export const undoRewind = (c: MeshClient, agent: string, rewindId: string) => c.undoRewind({ meta: meta(), agent, rewindId })
 
 /** Stores an image on the agent's host for a prompt; the path it returns goes in the prompt. Its expiry is long: the host checks it after the whole image arrived. */
 export const addAttachment = (c: MeshClient, agent: string, name: string, data: Uint8Array) => c.addAttachment({ meta: meta(Date.now() + 9 * 60_000), agent, name, data })

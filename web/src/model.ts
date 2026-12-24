@@ -17,6 +17,7 @@ import { go } from './rail/router'
 import { LAYOUT_KEY, readKept } from './layout'
 import { leaderOf } from './leads'
 import type { Shell, ShellChange, ViewRequest } from './gen/agentmesh/v1/mesh_pb'
+import type { RewindWhat } from '@/gen/agentmesh/v1/chat_pb'
 
 /** A host the app is connected to (or trying to be): its state, its client, its connection. */
 export interface HostRuntime {
@@ -158,8 +159,8 @@ export interface AppState {
   pins: Record<string, string[]>
   /** The dialog that picks another lead for this run. */
   handOver?: { hostId: string; runId: string }
-  /** The Rewind dialog, for this agent (its chat shows it: the prompts are the chat's). */
-  rewindFor?: { hostId: string; agentId: string }
+  /** Going back, open in this agent's chat: the message it is on ('' is the user's last) and what goes. From the keyboard nothing fades. */
+  goBack?: { hostId: string; agentId: string; entry: string; what: RewindWhat; keyboard: boolean }
   /** An account-login terminal an agent brought the user to (`OpenView --view terminal` naming it): shown in its own dialog, already started on the host. */
   loginView?: { hostId: string; terminalId: string }
   /** A queued prompt taken back to edit, for its agent's composer to take (and clear). */
@@ -190,8 +191,8 @@ export interface AppModel {
   /** Reads a host's project shells (on connect, and when the Project shell page opens). */
   loadShells(hostId: string): Promise<void>
   openHandOver(run: { hostId: string; runId: string } | undefined): void
-  /** Opens (or, undefined, closes) the Rewind dialog of an agent. */
-  openRewind(of: { hostId: string; agentId: string } | undefined): void
+  /** Opens, changes or (undefined) closes going back. */
+  setGoBack(goBack: AppState['goBack']): void
   /** Takes a project off the rail or puts it back: `on` sets it (an explicit hide or show), else it flips. */
   toggleHidden(hostId: string, repo: string, on?: boolean): void
   /** Forgets this device's own pins of these projects. */
@@ -417,7 +418,7 @@ export function createAppModel(api: PlatformApi): AppModel {
       }
     },
     openHandOver: (handOver) => set({ handOver }),
-    openRewind: (rewindFor) => set({ rewindFor }),
+    setGoBack: (goBack) => set({ goBack }),
     toggleHidden: (hostId, repo, on) =>
       set((s) => {
         const cur = s.hidden[hostId] ?? []

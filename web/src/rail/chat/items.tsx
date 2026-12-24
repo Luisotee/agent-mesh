@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowUpRight, ChevronRight, Copy, FileText, MessageCircleQuestionMark, Paperclip, RotateCcw, Wrench } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, ChevronRight, Copy, FileText, MessageCircleQuestionMark, Paperclip, Undo2, Wrench } from 'lucide-react'
 import { Fragment, memo, useEffect, useState, type ReactNode } from 'react'
 import { fetchThumb, isImagePath, shownName, splitImages, thumbs } from '@/attachments'
 import { Markdown } from '@/components/markdown'
@@ -37,7 +37,7 @@ export function group(items: Item[]): (Item | { kind: 'quiet'; id: string; items
 }
 
 /** The user's words: a bubble at the right, with its pictures above it. */
-export function Bubble({ host, agentId, body, at = 0, faint = false, foot }: { host: HostRuntime; agentId: string; body: string; at?: number; faint?: boolean; foot?: ReactNode }) {
+export function Bubble({ host, agentId, body, at = 0, faint = false, foot, onBack, chosen = false }: { host: HostRuntime; agentId: string; body: string; at?: number; faint?: boolean; foot?: ReactNode; /** For a message the user typed: go back to before it. */ onBack?: () => void; /** It is the one gone back to before. */ chosen?: boolean }) {
   const { paths, text } = splitImages(body)
   const [loaded, setLoaded] = useState<Record<string, string>>({})
   const key = paths.join('\0')
@@ -56,7 +56,17 @@ export function Bubble({ host, agentId, body, at = 0, faint = false, foot }: { h
           })}
         </ul>
       )}
-      {text && <div title={saidAt(at)} className={cn('min-w-0 max-w-full rounded-2xl rounded-br-[5px] bg-tone/22 px-[15px] py-2 md:bg-accent', faint && 'opacity-60')}><Markdown breaks className="text-[15px] leading-[23px]">{text}</Markdown></div>}
+      <div className="flex max-w-full items-end gap-2">
+        {onBack && (
+          <>
+            <button type="button" aria-label="Go back to before this message" title="Go back to before this" aria-pressed={chosen} onClick={onBack} className="grid size-[30px] shrink-0 cursor-pointer place-items-center rounded-[9px] text-muted-foreground outline-none transition-colors hover:bg-soft hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-tone aria-pressed:text-ink coarse:size-11">
+              <Undo2 aria-hidden className="size-4" />
+            </button>
+            {at > 0 && <time dateTime={new Date(at).toISOString()} className="shrink-0 pb-1.5 text-[11.5px] text-muted-foreground tabular-nums">{saidAt(at)}</time>}
+          </>
+        )}
+        {text && <div title={saidAt(at)} className={cn('min-w-0 max-w-full rounded-2xl rounded-br-[5px] bg-tone/22 px-[15px] py-2 md:bg-accent', chosen && 'ring-2 ring-tone', faint && 'opacity-60')}><Markdown breaks className="text-[15px] leading-[23px]">{text}</Markdown></div>}
+      </div>
       {foot}
     </div>
   )
@@ -65,17 +75,19 @@ export function Bubble({ host, agentId, body, at = 0, faint = false, foot }: { h
 interface Shared { host: HostRuntime; agentId: string; lists: Lists; /** The mark and the name beside what the agent says. */ who: { mark: ReactNode; name: string } }
 
 export const ItemView = memo(
-  function ItemView({ item, running, waiting, onRewind, ...x }: Shared & { item: ReturnType<typeof group>[number]; /** The agent is in its last tool. */ running: boolean; /** What it asked waits for its answer. */ waiting: boolean; onRewind?: () => void }) {
+  function ItemView({ item, running, waiting, onBack, chosen, ...x }: Shared & { item: ReturnType<typeof group>[number]; /** The agent is in its last tool. */ running: boolean; /** What it asked waits for its answer. */ waiting: boolean; /** Opens going back to before a message the user typed. */ onBack?: (entry: string) => void; /** It is the one gone back to before. */ chosen?: boolean }) {
     const app = useApp()
-    const menu = (text: string, rewind: boolean) => [{ label: 'Copy', icon: <Copy aria-hidden className="size-4" />, onSelect: () => void app.copyText(text, 'message') }, ...(rewind && onRewind ? [{ label: 'Rewind to here', icon: <RotateCcw aria-hidden className="size-4" />, onSelect: onRewind }] : [])]
+    const menu = (text: string, back?: () => void) => [{ label: 'Copy', icon: <Copy aria-hidden className="size-4" />, onSelect: () => void app.copyText(text, 'message') }, ...(back ? [{ label: 'Go back to here', icon: <Undo2 aria-hidden className="size-4" />, onSelect: back }] : [])]
     switch (item.kind) {
-      case 'user':
-        return <RowContextMenu entries={menu(item.entry.text, true)}><Bubble {...x} body={item.entry.text} at={item.at} />{item.entry.truncated && <Cut />}</RowContextMenu>
+      case 'user': {
+        const back = onBack && (() => onBack(item.entry.id))
+        return <RowContextMenu entries={menu(item.entry.text, back)}><Bubble {...x} body={item.entry.text} at={item.at} onBack={back} chosen={chosen} />{item.entry.truncated && <Cut />}</RowContextMenu>
+      }
       case 'message':
-        return <RowContextMenu entries={menu(item.message.body, false)}><Bubble {...x} body={item.message.body} at={item.at} /></RowContextMenu>
+        return <RowContextMenu entries={menu(item.message.body)}><Bubble {...x} body={item.message.body} at={item.at} /></RowContextMenu>
       case 'assistant':
         return (
-          <RowContextMenu entries={menu(item.entry.text, false)} className="flex gap-[13px]">
+          <RowContextMenu entries={menu(item.entry.text)} className="flex gap-[13px]">
             {x.who.mark}
             <div className="min-w-0 flex-1">
               <p className="mb-0.5 flex items-baseline gap-2"><span className="text-[13px] font-bold md:text-muted-foreground">{x.who.name}</span><time dateTime={new Date(item.at).toISOString()} className="text-[11.5px] text-muted-foreground tabular-nums">{saidAt(item.at)}</time></p>
@@ -94,7 +106,7 @@ export const ItemView = memo(
         return null
     }
   },
-  (a, b) => a.host === b.host && a.agentId === b.agentId && a.running === b.running && a.waiting === b.waiting && a.lists === b.lists && a.who.name === b.who.name && sameItem(a.item, b.item),
+  (a, b) => a.host === b.host && a.agentId === b.agentId && a.chosen === b.chosen && !a.onBack === !b.onBack && a.running === b.running && a.waiting === b.waiting && a.lists === b.lists && a.who.name === b.who.name && sameItem(a.item, b.item),
 )
 
 function sameItem(a: ReturnType<typeof group>[number], b: ReturnType<typeof group>[number]): boolean {
