@@ -5,7 +5,7 @@ import { Popover } from '@/components/ui/popover'
 import type { HostRuntime } from '@/model'
 import { cn } from '@/lib/utils'
 import { usePolled } from '@/polled'
-import { gapAt, holdModel, holdText, holdsOf, quotaBars, quotaSections, quotaWorst, resetText, type HoldRow, type QuotaGap, type QuotaSection } from '@/usage'
+import { COLUMNS, gapAt, holdModel, holdText, holdsOf, quotaBars, quotaSections, quotaWorst, resetText, type HoldRow, type QuotaGap, type QuotaSection } from '@/usage'
 import type { HostLists } from '../use'
 
 const used = (s: QuotaSection) => Math.round(quotaWorst(s.lines).used)
@@ -56,7 +56,7 @@ export function Limits({ all, compact = false }: { all: HostLists[]; compact?: b
                 {!compact && (
                   <span className="hidden min-w-0 flex-col text-left leading-tight lg:flex">
                     <span className="truncate text-[12.5px] font-bold">{s.name}</span>
-                    <span className={cn('text-[11.5px] text-muted-foreground tabular-nums', tone(n))}>{line.label} {n}%</span>
+                    <span className={cn('text-[11.5px] text-muted-foreground tabular-nums', tone(n))}>{COLUMNS[quotaBars(s.lines).findIndex((b) => b?.line === line)] ?? line.label} {n}%</span>
                   </span>
                 )}
               </span>
@@ -74,7 +74,6 @@ export function Limits({ all, compact = false }: { all: HostLists[]; compact?: b
 const HEADS = ['5 hours', 'Week', 'Month']
 
 function LimitsTable({ rows, holds }: { rows: QuotaSection[]; holds: { host: HostRuntime; hold: HoldRow }[] }) {
-  const columns = [0, 1, 2].filter((i) => rows.some((s) => quotaBars(s.lines)[i]))
   return (
     <div className="flex flex-col gap-3">
       <h2 className="text-[15px] font-bold">Limits</h2>
@@ -82,14 +81,14 @@ function LimitsTable({ rows, holds }: { rows: QuotaSection[]; holds: { host: Hos
         <thead>
           <tr className="text-left text-xs text-muted-foreground">
             <th className="font-medium"><span className="sr-only">Subscription</span></th>
-            {columns.map((i) => <th key={i} className="pb-1 pl-3 font-medium">{HEADS[i]}</th>)}
+            {HEADS.map((name) => <th key={name} className="pb-1 pl-3 font-medium">{name}</th>)}
           </tr>
         </thead>
         <tbody>
           {rows.map((s) => (
             <tr key={s.name} className="align-top">
               <th className="py-1.5 pr-1 text-left font-semibold"><span className="flex items-center gap-2"><VendorIcon decorative vendor={s.vendor} />{s.name}</span></th>
-              {columns.map((i) => {
+              {HEADS.map((_, i) => {
                 const bar = quotaBars(s.lines)[i]
                 const n = bar ? Math.round(bar.line.used) : 0
                 return (

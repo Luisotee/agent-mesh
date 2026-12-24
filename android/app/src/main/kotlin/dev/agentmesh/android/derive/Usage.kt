@@ -325,6 +325,9 @@ fun quotaSections(u: GetUsageResponse): List<QuotaSection> {
     return sections
 }
 
+/** agy names a row by what remains ("Weekly Limit Remaining"); here the percent is what is used. */
+private fun ofUse(label: String) = label.replace(Regex(" remaining$", RegexOption.IGNORE_CASE), "")
+
 /** What an account's meter gives no figure for, in a line ("5 hours: off now · Month: no limit"). One that [lines] has is left out: another of agy's pools lacks it. */
 private fun gapsOf(u: GetUsageResponse, cli: String, account: String, lines: List<QuotaLine>): String = u.gapsList.filter { g ->
     val named = when (g.window) { "5h" -> Regex("five|hour|\\b5h"); "week" -> Regex("week|seven"); else -> Regex("month") }
@@ -366,8 +369,8 @@ private fun sectionsOf(
     fun clash(r: AgyRow) = chosen.count { (it.label.ifEmpty { it.group }) == (r.label.ifEmpty { r.group }) } > 1
     val agy = chosen.map {
         QuotaLine(
-            if (clash(it)) "${it.group} ${it.label}".trim() else it.label.ifEmpty { it.group },
-            "agy ${it.group} ${it.label}".trim(), 100.0 - it.left, it.atReserve, it.reserve, it.reviewsOnly, resetsIn = it.resets,
+            if (clash(it)) "${it.group} ${ofUse(it.label)}".trim() else ofUse(it.label).ifEmpty { it.group },
+            "agy ${it.group} ${ofUse(it.label)}".trim(), 100.0 - it.left, it.atReserve, it.reserve, it.reviewsOnly, resetsIn = it.resets,
             minor = gemini && !it.isGemini(), elapsed = it.elapsed, pace = it.pace,
         )
     }

@@ -349,6 +349,12 @@ function rowIsUsed(r: AgyRow, tiers: AgyTier[]): boolean {
   })
 }
 
+/** agy gives a time for some windows, a span in words ("1h") for others. */
+const agyReset = (resets: string) => (/^\d{4}-\d\d-\d\dT/.test(resets) ? { resetsAt: new Date(resets) } : { resetsIn: resets })
+
+/** agy names a row by what remains ("Weekly Limit Remaining"); here the percent is what is used. */
+const ofUse = (label: string) => label.replace(/ remaining$/i, '')
+
 /** agy's Gemini pool, by its group name as the host reports it: the pool agy's own models run on. */
 const isGeminiRow = (r: AgyRow) => /gemini/i.test(r.group)
 
@@ -389,7 +395,7 @@ function sectionsOf(v: Pick<UsageView, 'claude' | 'agy' | 'go' | 'tiers' | 'cliW
   const chosen = [...main, ...byLeft.filter((r) => !main.includes(r) && (r.atReserve || r.reviewsOnly || inUse.has(r.group)))]
   // Two pools can share a label ("Weekly Limit Remaining"): the group then says which.
   const clash = (r: AgyRow) => chosen.filter((o) => (o.label || o.group) === (r.label || r.group)).length > 1
-  const agy: QuotaLine[] = chosen.map((r) => ({ label: clash(r) ? `${r.group} ${r.label}`.trim() : r.label || r.group, title: `agy ${r.group} ${r.label}`.trim(), used: 100 - r.left, atReserve: r.atReserve, reserve: r.reserve, reviewsOnly: r.reviewsOnly, resetsIn: r.resets, elapsed: r.elapsed, pace: r.pace, worth: r.worth, minor: gemini && !isGeminiRow(r) }))
+  const agy: QuotaLine[] = chosen.map((r) => ({ label: clash(r) ? `${r.group} ${ofUse(r.label)}`.trim() : ofUse(r.label) || r.group, title: `agy ${r.group} ${ofUse(r.label)}`.trim(), used: 100 - r.left, atReserve: r.atReserve, reserve: r.reserve, reviewsOnly: r.reviewsOnly, ...agyReset(r.resets), elapsed: r.elapsed, pace: r.pace, worth: r.worth, minor: gemini && !isGeminiRow(r) }))
   if (agy.length > 0) sections.push({ vendor: 'gemini', name: `agy${suffix}`, account, lines: agy, gaps: gaps('agy', account) })
   const go: QuotaLine[] = v.go.map((w) => ({ label: w.label, title: `OpenCode Go ${w.label}`, used: w.used, atReserve: w.reserve < 100 && w.used >= w.reserve, reserve: w.reserve, reviewsOnly: false, resetsAt: w.resetsAt, elapsed: w.elapsed, pace: w.pace, worth: '' }))
   if (go.length > 0) sections.push({ vendor: 'opencode', name: `OpenCode Go${suffix}`, account, lines: go, gaps: gaps('opencode', account) })
