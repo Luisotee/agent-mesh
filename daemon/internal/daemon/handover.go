@@ -408,7 +408,7 @@ func (d *Daemon) spawnSuccessor(ctx context.Context, pred *v1.Agent, req *v1.Spa
 		req.Task += d.inheritedTabsNote(d.store.Read(ctx), pred)
 	}
 	if workFrom(ctx) == nil {
-		ctx = withWork(ctx, &buildWork{ui: uiOf(pred), by: orDefault(pred.UiBy, uiEarlier)})
+		ctx = withWork(ctx, builtWork(d.store.Read(ctx), pred))
 	}
 	req.Ui = workFrom(ctx).ui
 	ctx, services := d.stillConnected(ctx, d.store.Read(ctx), pred)

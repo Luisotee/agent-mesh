@@ -1109,9 +1109,12 @@ func (d *Daemon) ApproveAgent(ctx context.Context, req *connect.Request[v1.Appro
 		}
 		if executes {
 			a.Ui, a.UiBy = work.ui, work.by
+			had := len(a.AddedTools) + len(a.Mcp)
 			if told := d.giveWork(ctx, tx.Reader, a, work); told != "" {
 				body += "\n\n" + told
 			}
+			// What it was given loads at a launch, which a CLI with no plan mode of its own may not need otherwise.
+			reopen = reopen || a.SessionId != "" && len(a.AddedTools)+len(a.Mcp) != had
 		}
 		if out.Message, err = storeMessage(tx, a, v1.MessageType_MESSAGE_TYPE_ANSWER, body); err != nil {
 			return err
@@ -1306,7 +1309,8 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 					return nil, err
 				}
 				if m.Ui != nil {
-					w := &buildWork{ui: m.Ui, by: uiNamed}
+					w := builtWork(r, a)
+					w.ui, w.by = m.Ui, uiNamed
 					if a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING {
 						w = d.workOf(ctx, r, a, m.Ui) // with what its plan needs
 					}
@@ -2464,8 +2468,13 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 			if spec.model != "" {
 				a.Tier, a.Profile = "", ""
 			}
-		} else if spec.effort != "" {
-			effort, _ = d.fitEffort(context.Background(), tx.Reader, a.Kind, model, spec.effort)
+		} else {
+			if a.Role == v1.AgentRole_AGENT_ROLE_WORKER {
+				a.Job = buildJob(a, a.Tier) // it builds on the model it has; a limit move walks the build's chain
+			}
+			if spec.effort != "" {
+				effort, _ = d.fitEffort(context.Background(), tx.Reader, a.Kind, model, spec.effort)
+			}
 		}
 		a.Pinned, deny = spec.model != "" || spec.effort != "", adapter.ReadOnly(a.Role)
 		if a.Role != v1.AgentRole_AGENT_ROLE_ROOT {

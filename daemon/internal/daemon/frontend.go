@@ -231,6 +231,24 @@ func (d *Daemon) workOf(ctx context.Context, r store.Reader, a *v1.Agent, asked 
 	return w
 }
 
+// builtWork is what an executing agent builds, for its successor: its mark, and what its plan needed. The MCP servers it
+// has go to the successor anyway (carryToSuccessor).
+func builtWork(r store.Reader, a *v1.Agent) *buildWork {
+	w := &buildWork{ui: uiOf(a), by: orDefault(a.UiBy, uiEarlier)}
+	msgs, err := r.RunMessages(a.RunId, "", -1) // -1: no limit
+	if err != nil {
+		return w // its successor can add them itself
+	}
+	for _, m := range slices.Backward(msgs) {
+		if m.From.GetId() == a.Id && m.Type == v1.MessageType_MESSAGE_TYPE_PLAN {
+			names, _ := needsSaid(m.Body)
+			w.needs = slices.DeleteFunc(names, func(n string) bool { return slices.Contains(a.Mcp, n) })
+			break
+		}
+	}
+	return w
+}
+
 // note is the line a lead reads of what the build of the agent was taken as, and why.
 func (w *buildWork) note(name string) string {
 	why := map[string]string{uiNamed: "`--ui`", uiTask: "its task says so", uiPlan: "its plan says so",
@@ -251,9 +269,10 @@ func (w *buildWork) note(name string) string {
 }
 
 // giveWork gives a worker what its build needs and its launch would leave out: the design skills for front-end work,
-// and the skills and MCP servers its plan names. Never more than the agent could add to itself (`mesh tools add`), and
-// never the user's browser, a connected service or a claude.ai connector: a lead gives those by name. What can't be
-// given is said in w.given, never a refusal. It returns what to tell the worker, "" for nothing.
+// and the skills and MCP servers its plan names. No server the agent could not add to itself (`mesh tools add`), no
+// hidden skill to one barred from that (elsewhere the hidden lists only cut cost, so a plan's word is enough), and never
+// the user's browser, a connected service or a claude.ai connector: a lead gives those by name. What can't be given is
+// said in w.given, never a refusal. It returns what to tell the worker, "" for nothing.
 func (d *Daemon) giveWork(ctx context.Context, r store.Reader, a *v1.Agent, w *buildWork) string {
 	w.given = ""
 	if a.Role != v1.AgentRole_AGENT_ROLE_WORKER || !w.isUI() && len(w.needs) == 0 && w.unread == 0 {
@@ -295,9 +314,23 @@ func (d *Daemon) giveWork(ctx context.Context, r store.Reader, a *v1.Agent, w *b
 			loaded, cut = ownMCPServers(a, env), nil
 		}
 	}
+	barred := d.barredSelfTools(r, self, a)
+	byList := hidden // what its launch hides
+	if a.Kind == opencode.Kind && d.opencodeLeanOn(r) {
+		for _, key := range []string{"opencode.skills_hidden", "opencode.worker_skills_hidden"} {
+			names, _ := d.settingStrings(r, key)
+			byList = append(byList, names...)
+		}
+	}
+	isHidden := func(n string) bool {
+		return slices.ContainsFunc(byList, func(h string) bool { return strings.TrimPrefix(h, pluginSkillPrefix) == n })
+	}
 	for _, n := range w.needs {
 		switch {
-		case slices.Contains(skills, n) || giveSkill(n) || slices.Contains(loaded, n):
+		case slices.Contains(skills, n):
+		case barred && isHidden(n):
+			not = append(not, n+" (it may not add skills)")
+		case giveSkill(n) || slices.Contains(loaded, n):
 		case n == browserServer:
 			not = append(not, n+" (the user's browser: `mesh tools add` gives it)")
 		case ownMCP:
@@ -306,7 +339,7 @@ func (d *Daemon) giveWork(ctx context.Context, r store.Reader, a *v1.Agent, w *b
 			not = append(not, n+" (no skill or MCP server of that name for it here)")
 		case a.Kind == claude.Kind && !lean:
 			// Everything loads already.
-		case d.barredSelfTools(r, self, a):
+		case barred:
 			not = append(not, n+" (it may not add MCP servers)")
 		case d.checkMCPLease(r, []string{n}, a.Id, self) != nil:
 			not = append(not, n+" (another agent holds it)")
