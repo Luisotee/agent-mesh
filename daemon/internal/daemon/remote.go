@@ -438,7 +438,7 @@ func (d *Daemon) remoteSend(ctx context.Context, c *remote.Client, link remoteRu
 			}
 			local := &v1.Message{Id: ids.New("m", 10), RunId: localRunID, From: actor, ToId: to.Id, ToName: to.Name,
 				Type: m.Type, Body: m.Body, CreatedAt: res.Msg.Message.CreatedAt,
-				WaitUntil: res.Msg.Message.WaitUntil, RemoteId: res.Msg.Message.Id}
+				WaitUntil: res.Msg.Message.WaitUntil, WaitOn: res.Msg.Message.WaitOn, RemoteId: res.Msg.Message.Id}
 			if local.CreatedAt == nil {
 				local.CreatedAt = tsOf(tx.Now())
 			}
@@ -895,7 +895,8 @@ func (d *Daemon) importRemoteMessage(ctx context.Context, r store.Reader, h *v1.
 			return nil
 		}
 		local := &v1.Message{Id: ids.New("m", 10), RunId: runID, From: from, ToId: toID, ToName: toName,
-			Type: msg.Type, Body: msg.Body, CreatedAt: msg.CreatedAt, Re: re, RemoteId: msg.Id}
+			Type: msg.Type, Body: msg.Body, CreatedAt: msg.CreatedAt, Re: re, RemoteId: msg.Id,
+			WaitOn: msg.WaitOn, WaitOnPr: msg.WaitOnPr, PersonRecord: msg.PersonRecord}
 		if local.CreatedAt == nil {
 			local.CreatedAt = tsOf(tx.Now())
 		}

@@ -536,6 +536,11 @@ func (d *Daemon) accountability(ctx context.Context) {
 	for _, a := range agents {
 		// A mirror has no process or terminal here: its state and activity come from its host, and a nudge would go
 		// nowhere. Telling the lead when a host is unreachable is not implemented yet (TODO.md).
+		if owesParent(a) && a.RemoteId != "" && ctx.Err() == nil { // but its wait on a person is this lead's to settle
+			if err := d.checkStanding(ctx, r, a, nudge); err != nil {
+				d.log.Warn("a remote worker's wait", "agent", a.Name, "err", err)
+			}
+		}
 		if !owesParent(a) || a.RemoteId != "" || a.Bridge || ctx.Err() != nil {
 			continue
 		}
@@ -573,11 +578,15 @@ func (d *Daemon) accountability(ctx context.Context) {
 			if err == nil && !skipNudge && atPrompt(a.State) && nudge > 0 {
 				err = d.checkOwed(ctx, r, a, nudge, waitMax, waitUnseen)
 			}
+			if err == nil {
+				err = d.checkStanding(ctx, r, a, nudge)
+			}
 		}
 		if err != nil && ctx.Err() == nil {
 			d.log.Warn("accountability", "agent", a.Name, "err", err)
 		}
 	}
+	d.leadsStandstill(ctx, r)
 }
 
 // authError reads a failed turn's error as an expired login.
@@ -790,7 +799,7 @@ func (d *Daemon) checkOwed(ctx context.Context, r store.Reader, a *v1.Agent, nud
 			ring, err = tellTx(tx, cur, nudgeTag+" Your turn ended without a report to your parent. If the task is finished, "+
 				"run `mesh inbox`, then report it now: `mesh send parent --type done --body @$(mesh dir)/reports/"+cur.Name+".md` "+
 				"(or `plan`, `question`, `failed`). If you are waiting on something on purpose, declare it first: "+
-				"`mesh send parent --type wait --body \"<what>\"`. A wait ends when something wakes you (a background job's notification, "+
+				"`mesh send parent --type wait --on job --body \"<what>\"` (`--on person` for a word from your lead or the user: it rings your lead). A wait ends when something wakes you (a background job's notification, "+
 				"a monitor event): if you end that turn still waiting, declare a fresh wait first.")
 		case owesAlert:
 			ring, err = d.alertParentTx(tx, cur, "silent", fmt.Sprintf("%s ended a turn without reporting to you, and again after a nudge. "+
@@ -799,6 +808,7 @@ func (d *Daemon) checkOwed(ctx context.Context, r store.Reader, a *v1.Agent, nud
 		return err
 	})
 	if err == nil {
+		d.expectRefusal(a) // it may have stopped on a refusal nobody made: its next tool call is told
 		d.ringMsg(ring)
 	}
 	return err

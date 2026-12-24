@@ -1074,6 +1074,9 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 	typed := slices.ContainsFunc(dec.Msg.Events, func(ev *adapterv1.AgentEvent) bool {
 		return ev.GetTurnStarted() != nil && !ev.GetTurnStarted().ByMesh
 	}) && d.typedTurn(ctx, a)
+	if a.State == v1.AgentState_AGENT_STATE_WORKING && slices.ContainsFunc(dec.Msg.Events, func(ev *adapterv1.AgentEvent) bool { return ev.GetTurnStarted() != nil }) {
+		d.expectRefusal(a) // a prompt went into a running turn: it may have cut a call
+	}
 	_, err = d.write(ctx, req.Meta, agentmeshv1connect.MeshServiceReportHookProcedure, out, func(tx *store.Tx) error {
 		a, err := tx.GetAgent(actor.Id)
 		if err != nil {
@@ -1141,7 +1144,8 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 		// A busy agent learns within this tool call that an answer it waits on is waiting (busynotice.go): the hook
 		// prints the line in its CLI's shape. It marks nothing delivered or read. No decoded events means the hook
 		// was a foreign session's (agy/Grok decode those to nothing), whose model is not this agent's.
-		out.Context = d.busyNoticeFromHook(ctx, a, req.Payload, fired.AsTime())
+		// First what frees it: that nobody refused the call it may be waiting on (refusal.go).
+		out.Context = hookText(strings.TrimSpace(d.refusalFromHook(ctx, a, req.Payload, fired.AsTime()) + "\n" + d.busyNoticeFromHook(ctx, a, req.Payload, fired.AsTime())))
 	}
 	if out.State == v1.AgentState_AGENT_STATE_IDLE {
 		if cur, err := d.store.Read(ctx).GetAgent(a.Id); err == nil {

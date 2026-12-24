@@ -6,7 +6,9 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"os/user"
 	"path/filepath"
+	goruntime "runtime"
 	"sort"
 	"strings"
 
@@ -33,7 +35,7 @@ func (d *Daemon) syncUserOpenCode(ctx context.Context, r store.Reader) {
 			on = b
 		}
 	}
-	if !on {
+	if !on || !d.ownsUserFiles() {
 		return
 	}
 	want := d.userOpenCodeProviders()
@@ -46,7 +48,14 @@ func (d *Daemon) syncUserOpenCode(ctx context.Context, r store.Reader) {
 		return
 	}
 	ok := true
-	for _, path := range userOpenCodeConfigs(ctx) {
+	paths, err := userOpenCodeConfigs(ctx)
+	if err != nil {
+		ok = false // the other files are written; this one is tried again at the next sync
+		if !lr.userConfigTold.Swap(true) {
+			d.log.Warn("finding the Windows user's OpenCode config", "err", err)
+		}
+	}
+	for _, path := range paths {
 		kept, err := patchUserOpenCode(path, want)
 		if err != nil {
 			ok = false
@@ -61,6 +70,42 @@ func (d *Daemon) syncUserOpenCode(ctx context.Context, r store.Reader) {
 		lr.userConfigSig = string(sig)
 		lr.mu.Unlock()
 	}
+}
+
+// ownsUserFiles reports whether this daemon may write files of the user's own (their rules files, their OpenCode
+// config). A second daemon, for development or a test, holds an empty store and would take out what the installed one
+// put there. So where the home has an installed daemon's state, only that daemon writes; a user whose only daemon keeps
+// its state elsewhere has none there, and theirs writes.
+func (d *Daemon) ownsUserFiles() bool {
+	installed := installedState(d.userHome())
+	return installed == "" || sameDir(installed, d.paths.Dir) || !fileExists(Paths{Dir: installed}.DB())
+}
+
+// installedState is where the installed daemon of that home keeps its state (cli.InstalledState reads the same places).
+func installedState(home string) string {
+	if goruntime.GOOS == "windows" {
+		if base := os.Getenv("LOCALAPPDATA"); base != "" {
+			return filepath.Join(base, "agent-mesh", "state")
+		}
+		return ""
+	}
+	if home == "" {
+		return ""
+	}
+	base := filepath.Join(home, ".local", "state")
+	if x := os.Getenv("XDG_STATE_HOME"); x != "" && accountHome() == filepath.Clean(home) {
+		base = x
+	}
+	return filepath.Join(base, "agent-mesh-daemon")
+}
+
+// accountHome is the home of the account this process runs as, whatever $HOME says; "" when it can't be read.
+func accountHome() string {
+	u, err := user.Current()
+	if err != nil || u.HomeDir == "" {
+		return ""
+	}
+	return filepath.Clean(u.HomeDir)
 }
 
 // userOpenCodeProviders is the providers the user's config should hold: one per engine not turned off, `local` for
@@ -115,7 +160,7 @@ func (d *Daemon) userOpenCodeProviders() map[string]any {
 
 // userOpenCodeConfigs is the user's global OpenCode config files: the native one (`opencode.jsonc` when it exists,
 // else `opencode.json`) and, by OS, any other the user's OpenCode reads (userOpenCodeOther).
-func userOpenCodeConfigs(ctx context.Context) []string {
+func userOpenCodeConfigs(ctx context.Context) ([]string, error) {
 	var out []string
 	dir := os.Getenv("XDG_CONFIG_HOME")
 	if dir == "" {
@@ -126,7 +171,8 @@ func userOpenCodeConfigs(ctx context.Context) []string {
 	if dir != "" {
 		out = append(out, openCodeConfigIn(filepath.Join(dir, "opencode")))
 	}
-	return append(out, userOpenCodeOther(ctx)...)
+	other, err := userOpenCodeOther(ctx)
+	return append(out, other...), err
 }
 
 func openCodeConfigIn(dir string) string {

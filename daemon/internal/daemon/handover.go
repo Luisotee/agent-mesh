@@ -17,6 +17,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
+	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -852,6 +853,38 @@ func (d *Daemon) switchNow(ctx context.Context, actor *v1.Actor, pred *v1.Agent,
 		return nil, err
 	}
 	return connect.NewResponse(&v1.SwitchAgentResponse{Agent: d.view(p), Executor: d.view(succ), CacheLost: true}), nil
+}
+
+// switchFresh is `mesh switch --fresh`: a worker's work goes to a new conversation on its own CLI and model, as switchNow
+// moves it to another CLI. It is for a worker that will not go on after a refusal nobody made. Its successor hears the
+// daemon's record of that, since it is also handed the old conversation's last words ("waiting for the user").
+func (d *Daemon) switchFresh(ctx context.Context, m *v1.SwitchAgentRequest) (*connect.Response[v1.SwitchAgentResponse], error) {
+	actor := auth.ActorFrom(ctx)
+	if IsAgent(actor.GetClass()) && strings.TrimSpace(m.Why) == "" {
+		return nil, invalid("say why its conversation can't go on (--why)")
+	}
+	a, err := d.FindAgent(d.store.Read(ctx), actor, m.Agent)
+	if err != nil {
+		return nil, err
+	}
+	if err := mayMove(actor, a, "switch"); err != nil {
+		return nil, err
+	}
+	switch {
+	case a.RemoteId != "":
+		return nil, failedPrecondition("%s runs on another host: give its work a fresh conversation in that host's own run", a.Name)
+	case a.Plain || a.Peer || isAdopted(a) || a.Role != v1.AgentRole_AGENT_ROLE_WORKER:
+		return nil, failedPrecondition("%s is not a worker of this run: only a worker's work moves to a fresh conversation", a.Name)
+	}
+	if err := d.mayFresh(ctx, actor, a); err != nil {
+		return nil, err
+	}
+	record, _ := d.refusalRecord(ctx, a, true)
+	if a.PinBy != "" {
+		ctx = withPinCarry(ctx, a.PinWhy, a.PinBy) // the same model: it stays named by whoever named it
+	}
+	return d.switchNow(ctx, actor, a, a.Kind, &v1.SwitchAgentRequest{Meta: m.Meta, Agent: m.Agent, Model: a.Model, Effort: a.Effort,
+		Why: strings.TrimRight(orDefault(strings.TrimSpace(m.Why), "a fresh conversation"), ".") + ". agent-mesh's record: " + strings.TrimRight(record, ".")})
 }
 
 func fileExists(path string) bool {

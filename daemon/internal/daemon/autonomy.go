@@ -10,7 +10,7 @@ import (
 )
 
 // The user's autonomy settings (docs/apps.md, "Autonomy per project"), as lines of the root's brief. A repo in no list is
-// handled as before, so with all three settings empty the brief has no autonomy line at all.
+// handled as before. The brief always says where the user stands: with no brake set, that nothing is held for them.
 
 func (d *Daemon) strings(r store.Reader, key string) []string {
 	v, err := d.Setting(r, key)
@@ -33,7 +33,7 @@ func runAutonomyBrief(a *v1.RunAutonomy, ask []string) []string {
 	var out []string
 	switch {
 	case a.UserApprovesPlans:
-		out = append(out, "this run: the user approves its plans and merges its PRs: don't `mesh approve` a plan (the user sees each worker's plan in their app and approves it there: leave it waiting, don't relay it; for a decision of your own put it to them with `mesh send user --type question --body \"…\"`, then wait for their answer), and never merge a PR")
+		out = append(out, "this run: the user approves its plans and merges its PRs: don't `mesh approve` a plan (the user sees each worker's plan in their app and approves it there: leave it waiting, don't relay it; go on with the rest of the run meanwhile), and never merge a PR")
 	case a.UserMerges:
 		out = append(out, "this run: the user merges its PRs: never merge one; tell the user when it is ready")
 	default:
@@ -45,9 +45,33 @@ func runAutonomyBrief(a *v1.RunAutonomy, ask []string) []string {
 	return append([]string{"the user's autonomy for this run (set when it started; it replaces `repos.user_approves_plans` and `repos.user_merges` here, and `autonomy.ask_before` still applies):"}, out...)
 }
 
-// autonomyBrief says, for each repo the user listed, what the root may not do, and what to ask before. A run started
-// with its own autonomy (run.Autonomy) gets that for all its repos instead of the repo lists.
+// noBrakes is the brief's line for a run on which the user set no brake.
+const noBrakes = "the user set no brakes: their request is the go, and every decision that is not one of the user's five (`mesh protocol whats-the-users`) is yours. " +
+	"A line in a note of this run that says you wait for them is out of date"
+
+// proposeFirst reports whether the lead proposes the work and waits for the user's go before it starts any
+// (`autonomy.propose_first`).
+func (d *Daemon) proposeFirst(r store.Reader) bool {
+	v, err := d.Setting(r, "autonomy.propose_first")
+	on, _ := v.(bool)
+	return err == nil && on
+}
+
+// autonomyBrief is autonomyLines, with what holds for the start of work, or the line that nothing is held.
 func (d *Daemon) autonomyBrief(r store.Reader, run *v1.Run) []string {
+	out := d.autonomyLines(r, run)
+	if d.proposeFirst(r) {
+		return append(out, "`autonomy.propose_first` is on: propose the work first and wait for the user's go before you start any")
+	}
+	if len(out) == 0 {
+		out = append(out, noBrakes)
+	}
+	return out
+}
+
+// autonomyLines says, for each repo the user listed, what the root may not do, and what to ask before. A run started
+// with its own autonomy (run.Autonomy) gets that for all its repos instead of the repo lists.
+func (d *Daemon) autonomyLines(r store.Reader, run *v1.Run) []string {
 	approves := d.strings(r, "repos.user_approves_plans")
 	merges := d.strings(r, "repos.user_merges")
 	ask := d.strings(r, "autonomy.ask_before")
@@ -69,7 +93,7 @@ func (d *Daemon) autonomyBrief(r store.Reader, run *v1.Run) []string {
 	listed := map[string]bool{}
 	for _, repo := range approves {
 		listed[filepath.Clean(repo)] = true
-		out = append(out, fmt.Sprintf("repo %s: the user approves its plans and merges its PRs: don't `mesh approve` a plan there (the user sees each worker's plan in their app and approves it there: leave it waiting, don't relay it; for a decision of your own put it to them with `mesh send user --type question --body \"…\"`, then wait for their answer), and never merge its PRs", repo))
+		out = append(out, fmt.Sprintf("repo %s: the user approves its plans and merges its PRs: don't `mesh approve` a plan there (the user sees each worker's plan in their app and approves it there: leave it waiting, don't relay it; go on with the rest of the run meanwhile), and never merge its PRs", repo))
 	}
 	for _, repo := range merges {
 		if !listed[filepath.Clean(repo)] {

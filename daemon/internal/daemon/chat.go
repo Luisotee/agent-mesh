@@ -203,6 +203,7 @@ func (d *Daemon) PromptAgent(ctx context.Context, req *connect.Request[v1.Prompt
 		}
 	}
 	at := d.now()
+	d.notePerson(ctx, actor, a.Id) // before it is typed: a send-now cuts a call the moment it goes in (refusal.go)
 	if err := send(ctx, a, text); err != nil {
 		if errors.Is(err, errSteerNotSent) {
 			// The send-now surely did not go in (OpenCode's steer with no plugin ready or a refusal): the prompt

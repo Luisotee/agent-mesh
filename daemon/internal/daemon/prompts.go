@@ -64,6 +64,7 @@ func (d *Daemon) queuePrompt(ctx context.Context, actor *v1.Actor, meta *v1.Requ
 	}
 	out := &v1.PromptAgentResponse{Queued: shown}
 	// It may be due already (the agent went idle meanwhile): the delivery takes the lock once it is free.
+	d.notePerson(ctx, actor, a.Id)
 	d.deliverSoon(a.Id)
 	return connect.NewResponse(out), nil
 }
@@ -379,6 +380,7 @@ func (d *Daemon) InterruptAgent(ctx context.Context, req *connect.Request[v1.Int
 	if stopped(a) || a.TerminalId == "" || d.rt.term == nil {
 		return nil, precondition("%s has no running process to interrupt", a.Name)
 	}
+	d.notePerson(ctx, actor, a.Id)
 	out := &v1.InterruptAgentResponse{}
 	// Silent for long (UNKNOWN) is not stopped: its state is not known and it may still work, so it gets the key too,
 	// and the answer is what was seen after it.

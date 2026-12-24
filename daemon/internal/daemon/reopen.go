@@ -1236,6 +1236,12 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 	if m.RunId != "" && !m.Chain {
 		return nil, invalid("--run-id goes with --chain only: it names the run whose root to put on `leads.chain`")
 	}
+	if m.Fresh {
+		if picks > 0 || m.Kind != "" || m.Effort != "" || m.Account != "" || m.Launch != nil || m.Chain || m.Now || m.Ui != nil || m.RunId != "" {
+			return nil, invalid("--fresh goes alone, with --why: the work moves to a new conversation on the same CLI and model")
+		}
+		return d.switchFresh(ctx, m)
+	}
 	if picks == 0 && m.Effort == "" && m.Launch == nil && m.Kind == "" && m.Account == "" && !m.Chain && m.Ui == nil {
 		return nil, invalid("give a tier, a model, an effort, an account, launch arguments, a kind, --ui, or next (the next model of its chain)")
 	}
