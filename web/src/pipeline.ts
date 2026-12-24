@@ -81,10 +81,10 @@ const STAGES: Partial<Record<AgentStage, Stage>> = {
 const firstLine = (s: string) => (s.split('\n').find((l) => l.trim()) ?? '').trim()
 
 /** A worker's pull request for the road: an open one, else (only when it works on nothing new) the merged one; closed ones are not on the road. */
-function prOf(a: OverviewAgent, stage: Stage | undefined): PullRequest | undefined {
+function prOf(a: OverviewAgent, stage: Stage | undefined, rests: boolean): PullRequest | undefined {
   const open = a.pullRequests.find((p) => p.state === 'open' || p.state === 'unknown')
   if (open) return open
-  const atRest = stage === undefined || stage === 'done'
+  const atRest = rests && (stage === undefined || stage === 'done')
   return atRest ? a.pullRequests.find((p) => p.state === 'merged') : undefined
 }
 
@@ -98,10 +98,10 @@ function afterBuild(pr: PullRequest): { at: number; word?: string } {
 /** Words that say more of an agent than the step of the road it is at. */
 const withoutRoad = (said?: string) => said === 'Stopped' || said === 'Quiet' || said === 'At a limit'
 
-/** `said`: what the agent's own row says it does, which the task says too unless it needs the user or failed (`app/`'s `pipeline.rs`). */
-function rowOf(a: OverviewAgent, repo: string, said?: string): PipelineRow {
+/** `said`: what the agent's own row says it does, which the task says too unless it needs the user or failed (`app/`'s `pipeline.rs`); `rests`: whether nothing of it goes on or is owed. */
+function rowOf(a: OverviewAgent, repo: string, said?: string, rests = true): PipelineRow {
   const stage = STAGES[a.stage]
-  const pr = prOf(a, stage)
+  const pr = prOf(a, stage, rests)
   const title = shortName({ name: a.name, repo, title: a.title })
   const base = { agentId: a.agentId, title, about: a.about, pr, needs: stage === 'needs' }
   const rank = STAGE_RANK[stage ?? 'none']
@@ -111,7 +111,7 @@ function rowOf(a: OverviewAgent, repo: string, said?: string): PipelineRow {
   }
   // No pull request: a worker that reported has done its job (the short road); an idle one waits for a task.
   if (!pr && (stage === 'done' || stage === undefined)) {
-    if (stage === 'done' || a.report) {
+    if (rests && (stage === 'done' || a.report)) {
       return { ...base, kind: 'work', steps: NO_STEPS, at: 0, tone: 'done', word: 'Finished', doing: line(a.report, a.stageDetail, a.about), rank: STAGE_RANK.done }
     }
     const word = said ?? (a.state === AgentState.STARTING ? 'Starting' : 'Idle')
@@ -167,13 +167,13 @@ function rowOf(a: OverviewAgent, repo: string, said?: string): PipelineRow {
 }
 
 /** The pipeline of a run from its overview; `repo` is the run's project, which short names drop from a worker's name. */
-export function pipelineOf(o: RunOverview, repo: string, said?: (agentId: string) => string | undefined): Pipeline {
+export function pipelineOf(o: RunOverview, repo: string, said?: (agentId: string) => string | undefined, rests?: (agentId: string) => boolean | undefined): Pipeline {
   const seen = new Set<string>()
   const rows: PipelineRow[] = []
   for (const a of [...o.trouble, ...o.working, ...o.idle]) {
     if (a.role !== AgentRole.WORKER || seen.has(a.agentId)) continue
     seen.add(a.agentId)
-    rows.push(rowOf(a, repo, said?.(a.agentId)))
+    rows.push(rowOf(a, repo, said?.(a.agentId), rests?.(a.agentId)))
   }
   const byId = new Map(rows.map((r) => [r.agentId, r]))
   const recent: MergedRow[] = []
