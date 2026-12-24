@@ -1,0 +1,372 @@
+package daemon
+
+import (
+	"cmp"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/snapshot"
+	"github.com/Luisotee/agent-mesh/daemon/internal/store"
+)
+
+// Snapshots of agents' worktrees (internal/snapshot), taken around each turn so their files can be taken back.
+
+const (
+	// snapshotWait is how long a turn waits for the snapshot before it; snapshotLong is what one behind it gets (a
+	// project's first reads every file).
+	snapshotWait = 2 * time.Second
+	snapshotLong = 2 * time.Minute
+	// snapshotsKept is how many of an agent's snapshots are kept.
+	snapshotsKept = 500
+	// entrySlack is how much later than its prompt a turn's first snapshot may be: the prompt's time is when it was sent.
+	entrySlack = snapshotWait + time.Second
+)
+
+// recorded is where one agent's files are recorded, and the worktree they are read from.
+type recorded struct {
+	store *snapshot.Store
+	src   snapshot.Source
+}
+
+func (d *Daemon) snapshotDir() string { return filepath.Join(d.paths.Dir, "snapshots") }
+
+// recordedFiles is where an agent's files are recorded; the error says why they are not, in words for the user.
+func (d *Daemon) recordedFiles(ctx context.Context, r store.Reader, a *v1.Agent) (recorded, error) {
+	var none recorded
+	switch {
+	case !d.settingOn(r, "rewind.files", true):
+		return none, errors.New("recording files is turned off (the rewind.files setting)")
+	case isAdopted(a):
+		return none, errors.New("the files of your own session are not recorded")
+	case a.Worktree == "":
+		return none, errors.New("it has no folder")
+	}
+	if home, err := os.UserHomeDir(); err == nil && sameDir(home, a.Worktree) {
+		return none, errors.New("its folder is your home folder, which is not recorded")
+	}
+	notGit := errors.New("its folder is not the top of a git repository")
+	if top, err := gitRO(ctx, a.Worktree, "rev-parse", "--show-toplevel"); err != nil || !sameDir(top, a.Worktree) {
+		return none, notGit
+	}
+	repo := cmp.Or(a.Repo, a.Worktree)
+	pin, err := pinWorktree(ctx, repo, a.Worktree)
+	if err != nil {
+		return none, err
+	}
+	common, err := gitRO(ctx, repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	if err != nil {
+		return none, notGit
+	}
+	sum := sha256.Sum256([]byte(common))
+	return recorded{
+		store: snapshot.At(filepath.Join(d.snapshotDir(), hex.EncodeToString(sum[:8])+".git")),
+		src:   snapshot.Source{Dir: a.Worktree, Pin: pin, Exclude: filepath.Join(common, "info", "exclude")},
+	}, nil
+}
+
+// lockFiles holds an agent's snapshots: one git at its index at a time.
+func (d *Daemon) lockFiles(ctx context.Context, agentID string) (unlock func(), err error) {
+	v, _ := d.snapLocks.LoadOrStore(agentID, make(chan struct{}, 1))
+	ch := v.(chan struct{})
+	select {
+	case ch <- struct{}{}:
+		return func() { <-ch }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+// recordFiles takes one snapshot of an agent's worktree under ctx.
+func (d *Daemon) recordFiles(ctx context.Context, rec recorded, agentID string, kind snapshot.Kind) (snapshot.Snapshot, error) {
+	unlock, err := d.lockFiles(ctx, agentID)
+	if err != nil {
+		return snapshot.Snapshot{}, err
+	}
+	defer unlock()
+	return rec.store.Take(ctx, agentID, rec.src, kind, d.now())
+}
+
+// turnOver reports whether an agent in this state is between turns, so what its folder holds is no turn's work under way.
+func turnOver(s v1.AgentState) bool {
+	return atPrompt(s) || s == v1.AgentState_AGENT_STATE_EXITED || s == v1.AgentState_AGENT_STATE_RETIRED
+}
+
+// turnMayStart reports whether a turn can begin from this state.
+func turnMayStart(s v1.AgentState) bool {
+	return turnOver(s) || s == v1.AgentState_AGENT_STATE_STARTING
+}
+
+// recordFilesLater takes one behind the caller: an agent's start and its turns' ends.
+func (d *Daemon) recordFilesLater(agentID string) {
+	d.goBG(func() {
+		stop, cancelStop := d.stopCtx()
+		defer cancelStop()
+		ctx, cancel := context.WithTimeout(stop, snapshotLong)
+		defer cancel()
+		unlock, err := d.lockFiles(ctx, agentID)
+		if err != nil {
+			return
+		}
+		defer unlock()
+		r := d.store.Read(ctx)
+		a, err := r.GetAgent(agentID)
+		if err != nil || !turnMayStart(a.State) {
+			return // its next turn began: what is here now is no turn's end
+		}
+		rec, err := d.recordedFiles(ctx, r, a)
+		if err != nil {
+			return
+		}
+		if _, err := rec.store.Take(ctx, a.Id, rec.src, snapshot.End, d.now()); err != nil && stop.Err() == nil {
+			d.log.Warn("recording an agent's files", "agent", a.Name, "err", err)
+		}
+	})
+}
+
+// recordTurnStart takes the snapshot before a turn. The turn waits for it snapshotWait at most and goes on without one.
+// An agent's first reads every file: one still under way, or not yet made, leaves this turn without.
+func (d *Daemon) recordTurnStart(ctx context.Context, a *v1.Agent) {
+	ctx, cancel := context.WithTimeout(ctx, snapshotWait)
+	defer cancel()
+	rec, err := d.recordedFiles(ctx, d.store.Read(ctx), a)
+	if err != nil {
+		return
+	}
+	unlock, err := d.lockFiles(ctx, a.Id)
+	if err != nil {
+		return
+	}
+	defer unlock()
+	if !rec.store.Primed(a.Id) {
+		return
+	}
+	if _, err := rec.store.Take(ctx, a.Id, rec.src, snapshot.Start, d.now()); err != nil {
+		d.log.Warn("recording an agent's files before a turn", "agent", a.Name, "err", err)
+	}
+}
+
+// targetSnapshot is the snapshot of what the files held as the prompt sent at `at` began; approximate when none was taken
+// then, and it is the last one before.
+func targetSnapshot(snaps []snapshot.Snapshot, at time.Time) (i int, approximate, ok bool) {
+	start, end := -1, -1
+	for i, s := range snaps {
+		if s.Kind == snapshot.Start && !s.At.After(at.Add(entrySlack)) {
+			start = i
+		}
+		if s.Kind == snapshot.End && s.At.Before(at) {
+			end = i
+		}
+	}
+	if start > end {
+		// The daemon records before it types a prompt and the CLI's hook records again: the first of the two.
+		for start > end+1 && snaps[start-1].Kind == snapshot.Start && snaps[start].At.Sub(snaps[start-1].At) <= time.Minute {
+			start--
+		}
+		return start, at.Sub(snaps[start].At) > entrySlack, true
+	}
+	return max(end, 0), true, end >= 0
+}
+
+// betweenTurns is the stretches from one snapshot to the next in which no turn of the agent's ran: what changed in them
+// is someone else's. snaps ends with the state now.
+func betweenTurns(snaps []snapshot.Snapshot, working bool) [][2]snapshot.Snapshot {
+	var out [][2]snapshot.Snapshot
+	open := false
+	for i, s := range snaps {
+		if i > 0 {
+			prev := snaps[i-1]
+			// Two starts far apart are a turn whose end was missed, and so is one still open on an agent at rest.
+			turn := open && (s.Kind != snapshot.Start || prev.Kind != snapshot.Start || s.At.Sub(prev.At) <= time.Minute) &&
+				(i < len(snaps)-1 || working)
+			restore := prev.Kind == snapshot.Saved && s.Kind == snapshot.Restored // the daemon's own doing
+			if !turn && !restore {
+				out = append(out, [2]snapshot.Snapshot{prev, s})
+			}
+		}
+		switch s.Kind {
+		case snapshot.Start:
+			open = true
+		case snapshot.End:
+			open = false
+		}
+	}
+	return out
+}
+
+// fileRewind is what taking an agent's files back would change. It holds the agent's snapshots until unlock.
+type fileRewind struct {
+	rec         recorded
+	target, now snapshot.Snapshot
+	// files would go back; kept also changed between the agent's turns, and stay unless included.
+	files, kept []*v1.RewindFile
+	approximate bool
+	unlock      func()
+}
+
+// paths is the files that go back.
+func (f *fileRewind) paths() []string {
+	paths := make([]string, len(f.files))
+	for i, file := range f.files {
+		paths[i] = file.Path
+	}
+	return paths
+}
+
+// filesBusy is why an agent's files can't be written now, or nil.
+func (d *Daemon) filesBusy(ctx context.Context, r store.Reader, a *v1.Agent, rec recorded) error {
+	gitDir, err := gitRO(ctx, rec.src.Dir, slices.Concat(rec.src.Pin, []string{"rev-parse", "--absolute-git-dir"})...)
+	if err != nil {
+		return err
+	}
+	for _, name := range []string{"MERGE_HEAD", "rebase-merge", "rebase-apply", "CHERRY_PICK_HEAD", "REVERT_HEAD"} {
+		if _, err := os.Lstat(filepath.Join(gitDir, name)); err == nil {
+			return errors.New("a merge or rebase is under way in its folder")
+		}
+	}
+	all, err := r.AllAgents()
+	if err != nil {
+		return err
+	}
+	for _, o := range all {
+		if o.Id != a.Id && o.Worktree != "" && !stopped(o) && !atPrompt(o.State) && sameDir(o.Worktree, a.Worktree) {
+			return fmt.Errorf("%s is working in the same folder", o.Name)
+		}
+	}
+	return nil
+}
+
+// planFiles works out what taking an agent's files back to before the prompt sent at `at` would change, from a snapshot
+// of the worktree taken now. include names files to take back although they changed between turns too. The error says why
+// files can't go back, in words for the user.
+func (d *Daemon) planFiles(ctx context.Context, a *v1.Agent, at time.Time, include []string) (*fileRewind, error) {
+	ctx, cancel := context.WithTimeout(ctx, snapshotLong)
+	defer cancel()
+	r := d.store.Read(ctx)
+	rec, err := d.recordedFiles(ctx, r, a)
+	if err != nil {
+		return nil, err
+	}
+	if err := d.filesBusy(ctx, r, a, rec); err != nil {
+		return nil, err
+	}
+	unlock, err := d.lockFiles(ctx, a.Id)
+	if err != nil {
+		return nil, err
+	}
+	plan := &fileRewind{rec: rec, unlock: unlock}
+	err = func() error {
+		snaps, err := rec.store.List(ctx, a.Id)
+		if err != nil {
+			return err
+		}
+		i, approximate, ok := targetSnapshot(snaps, at)
+		if !ok {
+			return errors.New("its files were not recorded that far back")
+		}
+		plan.target, plan.approximate = snaps[i], approximate
+		if plan.now, err = rec.store.Take(ctx, a.Id, rec.src, snapshot.Saved, d.now()); err != nil {
+			return err
+		}
+		others, err := rec.store.Touched(ctx, betweenTurns(append(snaps[i:], plan.now), !stopped(a) && !atPrompt(a.State)))
+		if err != nil {
+			return err
+		}
+		changes, err := rec.store.Diff(ctx, plan.target.ID, plan.now.ID)
+		if err != nil {
+			return err
+		}
+		for _, c := range changes {
+			f := &v1.RewindFile{Path: c.Path, Added: int32(c.Added), Removed: int32(c.Removed), //nolint:gosec // G115: line counts of files of at most 10 MB
+				Binary: c.Binary, Created: c.Status == 'A', Deleted: c.Status == 'D'}
+			if others[c.Path] && !slices.Contains(include, c.Path) {
+				plan.kept = append(plan.kept, f)
+			} else {
+				plan.files = append(plan.files, f)
+			}
+		}
+		return nil
+	}()
+	if err != nil {
+		unlock()
+		return nil, err
+	}
+	return plan, nil
+}
+
+// commitsSince counts the branch's commits made since head, and those of them a remote has.
+func commitsSince(ctx context.Context, rec recorded, head string) (all, pushed int32) {
+	if head == "" {
+		return 0, 0
+	}
+	count := func(extra ...string) int32 {
+		out, err := gitRO(ctx, rec.src.Dir, slices.Concat(rec.src.Pin, []string{"rev-list", "--count", head + "..HEAD"}, extra)...)
+		n, perr := strconv.ParseInt(strings.TrimSpace(out), 10, 32)
+		if err != nil || perr != nil {
+			return 0
+		}
+		return int32(n)
+	}
+	all = count()
+	return all, max(all-count("--not", "--remotes"), 0)
+}
+
+// forgetSnapshots drops the snapshots of agents that are gone and those past rewind.keep_days.
+func (d *Daemon) forgetSnapshots(ctx context.Context, apply bool) []*v1.HousekeepingItem {
+	r := d.store.Read(ctx)
+	days, err := d.settingInt(r, "rewind.keep_days")
+	if err != nil || !apply {
+		return nil // what is left is counted by no one: it goes with the next pass
+	}
+	cutoff := d.now().AddDate(0, 0, -max(days, 1))
+	stores, _ := filepath.Glob(filepath.Join(d.snapshotDir(), "*.git"))
+	var out []*v1.HousekeepingItem
+	for _, dir := range stores {
+		st := snapshot.At(dir)
+		agents, err := st.Agents(ctx)
+		if err != nil {
+			d.log.Warn("reading a snapshot store", "dir", dir, "err", err)
+			continue
+		}
+		left := 0
+		for _, id := range agents {
+			unlock, err := d.lockFiles(ctx, id)
+			if err != nil {
+				return out
+			}
+			a, err := r.GetAgent(id)
+			switch {
+			case errors.Is(err, store.ErrNotFound):
+				err = st.Forget(ctx, id)
+			case err != nil:
+				left++
+			case stopped(a) && a.LastActivity.AsTime().Before(cutoff):
+				err = st.Forget(ctx, id)
+			default:
+				left++
+				err = st.Prune(ctx, id, cutoff, snapshotsKept)
+			}
+			unlock()
+			if err != nil && !errors.Is(err, store.ErrNotFound) {
+				d.log.Warn("dropping snapshots", "agent", id, "err", err)
+			}
+		}
+		if left == 0 {
+			if err := os.RemoveAll(dir); err == nil {
+				out = append(out, removeItem("snapshots", dir, 0))
+			}
+		} else if err := st.Compact(ctx); err != nil {
+			d.log.Warn("compacting a snapshot store", "dir", dir, "err", err)
+		}
+	}
+	return out
+}

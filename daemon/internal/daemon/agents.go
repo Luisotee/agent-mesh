@@ -997,6 +997,13 @@ func (d *Daemon) applyEvents(tx *store.Tx, a *v1.Agent, evs []*adapterv1.AgentEv
 	if err := tx.PutAgent(a); err != nil {
 		return err
 	}
+	// A turn's end is recorded once it is stored, behind this write; a session that started is read ahead of its first
+	// turn.
+	if (before.State == v1.AgentState_AGENT_STATE_WORKING || before.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT) && turnOver(a.State) ||
+		slices.ContainsFunc(evs, func(ev *adapterv1.AgentEvent) bool { return ev.GetSessionStarted() != nil }) {
+		id := a.Id
+		tx.AfterCommit(func() { d.recordFilesLater(id) })
+	}
 	if answered {
 		if err := noteNews(tx, a.RunId, a.Id); err != nil {
 			return err
@@ -1074,6 +1081,12 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 	typed := slices.ContainsFunc(dec.Msg.Events, func(ev *adapterv1.AgentEvent) bool {
 		return ev.GetTurnStarted() != nil && !ev.GetTurnStarted().ByMesh
 	}) && d.typedTurn(ctx, a)
+	turnStarted := slices.ContainsFunc(dec.Msg.Events, func(ev *adapterv1.AgentEvent) bool { return ev.GetTurnStarted() != nil })
+	// The files as the turn finds them, before the CLI goes on (it waits for this hook). OpenCode and Copilot report a
+	// typed prompt after the turn is under way, so theirs is the end of the turn before.
+	if turnStarted && a.Kind != opencode.Kind && a.Kind != copilot.Kind && turnMayStart(a.State) && d.now().Sub(fired.AsTime()) < 10*time.Second {
+		d.recordTurnStart(ctx, a)
+	}
 	_, err = d.write(ctx, req.Meta, agentmeshv1connect.MeshServiceReportHookProcedure, out, func(tx *store.Tx) error {
 		a, err := tx.GetAgent(actor.Id)
 		if err != nil {
@@ -1136,6 +1149,9 @@ func (d *Daemon) reportHook(ctx context.Context, req *v1.ReportHookRequest) (*v1
 		if cur, err := d.store.Read(ctx).GetAgent(a.Id); err == nil {
 			out.Context = hookText(d.reminderText(ctx, cur, "compact"))
 		}
+	}
+	if out.Context == "" && turnStarted && rewindNoteInHook(a.Kind) && d.now().Sub(fired.AsTime()) < 10*time.Second { // a spooled hook's reply is read by no one
+		out.Context = d.takeRewindNote(ctx, a.Id)
 	}
 	if out.Context == "" && busyHookEvent(a.Kind, req.EventName) && len(dec.Msg.Events) > 0 && busyNoticeState(out.State) {
 		// A busy agent learns within this tool call that an answer it waits on is waiting (busynotice.go): the hook

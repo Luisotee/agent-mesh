@@ -1,13 +1,16 @@
 package daemon
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -15,6 +18,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1/agentmeshv1connect"
@@ -27,17 +31,16 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
+	"github.com/Luisotee/agent-mesh/daemon/internal/snapshot"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
-// RewindAgent takes an agent's conversation back to before one of its prompts: Claude Code's Esc Esc, agy's SQLite
-// session copy (`agy.CutSession`), Codex's rollout copy (`codex.CutSession`, from docs, unverified live), or OpenCode's
-// `/undo` typed once per prompt from the chosen one on. Claude, agy and Codex
-// sessions are cut before the prompt and the agent reopened on the copy (or revived on it); its files, commits and the
-// mesh messages sent since stay as they are, and the old session is kept on disk. OpenCode keeps its session: each
-// `/undo` reverts the latest user message and may revert the files it changed (its own documentation; a live check saw
-// a written file stay), and the prompt text comes back to the composer; a stopped OpenCode agent is not rewound (resume
-// it first).
+// RewindAgent takes an agent back to before one of its prompts: its conversation, its files, or both (snapshots.go).
+//
+// The conversation: Claude Code, agy and Codex (from docs, unverified live) sessions are copied up to the prompt and the
+// agent reopened on the copy (or revived on it), OpenCode 2 forks its session there, and OpenCode 1 types `/undo` once
+// per prompt, whose own file changes are written back. Before the first prompt the agent starts a new conversation. The
+// old one stays on disk, so `UndoRewind` can go back to it.
 func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.RewindAgentRequest]) (*connect.Response[v1.RewindAgentResponse], error) {
 	if err := d.requireTrustedRoot(ctx); err != nil {
 		return nil, err
@@ -47,15 +50,22 @@ func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.Rewind
 	if err != nil {
 		return nil, err
 	}
-	if !d.rt.adapters.HasCapability(found.Kind, adapter.CapRewind) {
-		if found.Kind == cursor.Kind {
-			return nil, failedPrecondition("rewind isn't available for a Cursor agent from the daemon: type /rewind in its terminal (%s)", found.Name)
+	what := cmp.Or(req.Msg.What, v1.RewindWhat_REWIND_WHAT_CONVERSATION)
+	talk := what != v1.RewindWhat_REWIND_WHAT_FILES
+	files := what != v1.RewindWhat_REWIND_WHAT_CONVERSATION
+	if talk {
+		if !d.rt.adapters.HasCapability(found.Kind, adapter.CapRewind) {
+			if found.Kind == cursor.Kind {
+				return nil, failedPrecondition("rewind isn't available for a Cursor agent from the daemon: type /rewind in its terminal (%s)", found.Name)
+			}
+			return nil, failedPrecondition("rewind isn't available for %s: use its terminal (%s)", found.Kind, found.Name)
 		}
-		return nil, failedPrecondition("rewind isn't available for %s: use its terminal (%s)", found.Kind, found.Name)
+		if uid, _, ok := strings.Cut(req.Msg.EntryId, ":"); !ok || uid == "" {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("entry_id is a transcript entry's id (`<uuid>:<block>`)"))
+		}
 	}
-	uid, _, ok := strings.Cut(req.Msg.EntryId, ":")
-	if !ok || uid == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("entry_id is a transcript entry's id (`<uuid>:<block>`)"))
+	if files && req.Msg.At == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("at, the entry's time, says which files go back"))
 	}
 	mid := req.Msg.Meta.GetMutationId()
 	rewound := func() (*connect.Response[v1.RewindAgentResponse], error) {
@@ -94,139 +104,581 @@ func (d *Daemon) RewindAgent(ctx context.Context, req *connect.Request[v1.Rewind
 	if err != nil {
 		return nil, err
 	}
-	if isAdopted(a) {
-		return nil, failedPrecondition("%s is your own %s session: rewind it in its terminal", a.Name, cliLabel(a.Kind))
+	if err := rewindable(a); err != nil {
+		return nil, err
 	}
-	if a.SessionId == "" {
+	if talk && (a.SessionId == "" || a.Kind == claude.Kind && a.Worktree == "") {
 		return nil, failedPrecondition("%s has no conversation the daemon knows of to rewind", a.Name)
 	}
-	if a.Kind == opencode.Kind {
-		return d.rewindOpenCode(ctx, req, a)
-	}
-	if a.Kind == claude.Kind && a.Worktree == "" {
-		return nil, failedPrecondition("%s has no conversation the daemon knows of to rewind", a.Name)
-	}
-	out := &v1.RewindAgentResponse{}
-	// The copy cut in a transaction that then fails (a revive refused at the host's cap) is removed again.
-	var cutFrom, cutID, cutKind, cutOld string
-	var revived bool
-	if _, err := d.write(ctx, req.Msg.Meta, agentmeshv1connect.MeshServiceRewindAgentProcedure, out, func(tx *store.Tx) error {
-		a, err := tx.GetAgent(found.Id)
-		if err != nil {
-			return err
+	rw := store.Rewind{Rewind: &v1.Rewind{Id: ids.New("w", 10), AgentId: a.Id, Time: timestamppb.New(d.now()), What: what, At: req.Msg.At}}
+	out := &v1.RewindAgentResponse{SessionId: a.SessionId, RewindId: rw.Id}
+	var plan *fileRewind
+	if files {
+		if plan, err = d.planFiles(ctx, a, req.Msg.At.AsTime(), req.Msg.Include); err != nil {
+			return nil, failedPrecondition("%s's files can't go back: %v", a.Name, err)
 		}
-		if !stopped(a) && !atPrompt(a.State) {
-			return failedPrecondition("%s is at work or waiting at a prompt in its terminal: interrupt it first, then rewind", a.Name)
-		}
-		if a.PendingCompaction != nil || a.PendingReset != nil {
-			// Its compaction or reset still to type would run in the old process and put the old session id back.
-			return failedPrecondition("%s has a compaction or reset waiting: rewind once it is done", a.Name)
-		}
-		next := uuid.NewString()
-		var text, from string
-		if a.Kind == agy.Kind {
-			convDir := agy.ConversationsDir(d.agentEnvR(tx.Reader, a, ""))
-			text, err = agy.CutSession(convDir, a.SessionId, uid, next)
-			from = convDir
-		} else if a.Kind == codex.Kind {
-			path := codex.SessionFile(d.agentEnvR(tx.Reader, a, ""), a.SessionId)
-			if path == "" {
-				return failedPrecondition("%s's conversation file is not on this host", a.Name)
-			}
-			text, err = codex.CutSession(path, uid, a.SessionId, next)
-			from = path
-		} else {
-			path := claude.TranscriptPath(d.agentEnvR(tx.Reader, a, ""), a.Worktree, a.SessionId)
-			text, err = claude.CutSession(path, uid, next)
-			from = path
-		}
-		switch {
-		case errors.Is(err, claude.ErrNotAPrompt) || errors.Is(err, agy.ErrNotAPrompt) || errors.Is(err, codex.ErrNotAPrompt):
-			return failedPrecondition("that entry is not one of %s's prompts in its current conversation (or it was typed while the agent worked, which can't be rewound to)", a.Name)
-		case errors.Is(err, claude.ErrFirstPrompt) || errors.Is(err, agy.ErrFirstPrompt) || errors.Is(err, codex.ErrFirstPrompt):
-			return failedPrecondition("no answered turn comes before that prompt in %s's conversation, so there is nothing to go back to: pick a later prompt, or start a new conversation", a.Name)
-		case errors.Is(err, os.ErrNotExist):
-			return failedPrecondition("%s's conversation file is not on this host (%s)", a.Name, from)
-		case err != nil:
-			return err
-		}
-		cutFrom, cutID, cutKind, cutOld = from, next, a.Kind, a.SessionId
-		a.SessionId = next
-		if stopped(a) {
-			if _, err := d.revive(tx, a, reviveSpec{why: "rewound", compact: "no"}); err != nil {
-				return err
-			}
-			revived = true
-		} else {
-			model, effort, deny := target(a)
-			if _, err := requestReopen(tx, a, model, effort, deny, "rewound", "its conversation taken back to before a prompt"); err != nil {
-				return err
-			}
-		}
-		out.Text, out.SessionId = text, next
-		return tx.PutAgent(a)
-	}); err != nil {
-		if cutID != "" {
-			switch cutKind {
-			case agy.Kind:
-				agy.RemoveCut(cutFrom, cutID)
-			case codex.Kind:
-				codex.RemoveCut(cutFrom, cutOld, cutID)
-			default:
-				claude.RemoveCut(cutFrom, cutID)
-			}
-		}
-		if revived {
-			d.rt.guard.release(found.Id) // the write failed after the host's cap let the revive through
-		}
-		return nil, err
+		defer plan.unlock()
+		rw.Saved, rw.Files, out.Files = plan.now.ID, int32(len(plan.files)), int32(len(plan.files)) //nolint:gosec // G115: a count of files
 	}
-	d.deliverSoon(found.Id)
-	return connect.NewResponse(out), nil
-}
-
-// rewindOpenCode takes an OpenCode agent's conversation back to before a prompt by typing its own `/undo` once per user
-// message from that one on. OpenCode keeps the session id: each undo reverts the latest user message and puts it (or
-// nothing, for an injected message) back in the composer, which is cleared after it so the next undo starts from an empty
-// box and a queued doorbell or prompt isn't held for a draft. A stopped agent is refused: its terminal would have to be
-// resumed first.
-func (d *Daemon) rewindOpenCode(ctx context.Context, req *connect.Request[v1.RewindAgentRequest], a *v1.Agent) (*connect.Response[v1.RewindAgentResponse], error) {
-	if stopped(a) {
-		return nil, failedPrecondition("%s has stopped: resume it, then rewind", a.Name)
+	var cut conversationCut
+	if talk {
+		if cut, err = d.cutConversation(ctx, a, req.Msg.EntryId, plan); err != nil {
+			return nil, err
+		}
+		rw.Text, out.Text, out.SessionId = cut.text, cut.text, cut.next
+		if cut.next != a.SessionId {
+			rw.OldSession = a.SessionId
+		} else if !files {
+			rw.UndoUnavailable = "OpenCode 1 can't bring the conversation back from here: type /redo in its terminal"
+		}
 	}
-	if !atPrompt(a.State) {
-		return nil, failedPrecondition("%s is at work or waiting at a prompt in its terminal: interrupt it first, then rewind", a.Name)
-	}
-	if a.PendingCompaction != nil || a.PendingReset != nil {
-		return nil, failedPrecondition("%s has a compaction or reset waiting: rewind once it is done", a.Name)
-	}
-	dbPath := opencode.DBPath(d.agentEnvR(d.readOrZero(ctx), a, ""))
-	undo, text, err := opencode.UndoPrompts(dbPath, a.SessionId, req.Msg.EntryId)
-	switch {
-	case errors.Is(err, opencode.ErrNotAPrompt):
-		return nil, failedPrecondition("that entry is not one of %s's prompts in its current conversation", a.Name)
-	case errors.Is(err, opencode.ErrReverted):
-		return nil, failedPrecondition("%s has messages already undone in OpenCode: type a prompt to keep them, then rewind", a.Name)
-	case errors.Is(err, os.ErrNotExist):
-		return nil, failedPrecondition("%s's conversation is not on this host: rewind it in its terminal", a.Name)
-	case err != nil:
-		return nil, err
-	}
-	out := &v1.RewindAgentResponse{Text: text, SessionId: a.SessionId}
-	if err := d.undoOpenCode(ctx, a, dbPath, undo); err != nil {
-		return nil, err
-	}
-	// Recorded once every undo ran, so a retry after a lost answer replays it. A failure partway is not recorded: the
-	// undos typed already staged OpenCode's undo, so a fresh count is refused rather than undoing further.
+	// Planning and cutting can outlast the request's own time, and what they did is not undone by giving up now.
+	ctx = context.WithoutCancel(ctx)
 	meta := proto.CloneOf(req.Msg.Meta)
 	if meta != nil {
 		meta.ExpiresAt = nil
 	}
-	if _, err := d.write(context.WithoutCancel(ctx), meta, agentmeshv1connect.MeshServiceRewindAgentProcedure, out, func(*store.Tx) error { return nil }); err != nil {
-		d.log.Warn("recording a rewind", "agent", a.Name, "err", err)
+	var revived bool
+	if _, err := d.write(ctx, meta, agentmeshv1connect.MeshServiceRewindAgentProcedure, out, func(tx *store.Tx) error {
+		if talk && cut.next != a.SessionId {
+			var err error
+			if revived, err = d.moveConversation(tx, a.Id, cut.next, "its conversation taken back to before a prompt"); err != nil {
+				return err
+			}
+		}
+		return tx.PutRewind(rw)
+	}); err != nil {
+		if cut.remove != nil {
+			cut.remove()
+		}
+		if revived {
+			d.rt.guard.release(a.Id) // the write failed after the host's cap let the revive through
+		}
+		return nil, err
 	}
+	if files {
+		left, err := d.applyFiles(ctx, a, plan, &rw)
+		out.Files, out.Left = rw.Files, left
+		if err != nil {
+			return nil, fmt.Errorf("%s: putting its files back stopped partway (put it back to have them as they were): %w", a.Name, err)
+		}
+	}
+	d.noteRewind(ctx, a, rw, rewindNote(a, talk, int(rw.Files), req.Msg.At.AsTime()))
 	d.deliverSoon(a.Id)
 	return connect.NewResponse(out), nil
+}
+
+// rewindable is why nothing of an agent can be taken back right now, or nil.
+func rewindable(a *v1.Agent) error {
+	switch {
+	case isAdopted(a):
+		return failedPrecondition("%s is your own %s session: rewind it in its terminal", a.Name, cliLabel(a.Kind))
+	case !stopped(a) && !atPrompt(a.State):
+		return failedPrecondition("%s is at work or waiting at a prompt in its terminal: interrupt it first, then rewind", a.Name)
+	case a.PendingCompaction != nil || a.PendingReset != nil:
+		// Its compaction or reset still to type would run in the old process and put the old session id back.
+		return failedPrecondition("%s has a compaction or reset waiting: rewind once it is done", a.Name)
+	}
+	return nil
+}
+
+// applyFiles puts back the files of a plan and records what the worktree holds afterwards, as the daemon's own doing.
+func (d *Daemon) applyFiles(ctx context.Context, a *v1.Agent, plan *fileRewind, rw *store.Rewind) ([]string, error) {
+	left, err := plan.rec.store.Restore(ctx, plan.rec.src, plan.target, plan.now, plan.paths())
+	rw.Files = int32(max(len(plan.files)-len(left), 0)) //nolint:gosec // G115: a count of files
+	after, terr := plan.rec.store.Take(ctx, a.Id, plan.rec.src, snapshot.Restored, d.now())
+	rw.Restored = after.ID
+	return left, errors.Join(err, terr)
+}
+
+// noteRewind stores how a rewind ended and leaves its agent the word of it: with its next turn's hook where the CLI
+// takes text there, else in a message that rings nothing.
+func (d *Daemon) noteRewind(ctx context.Context, a *v1.Agent, rw store.Rewind, note string) {
+	if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+		cur, err := tx.GetAgent(a.Id)
+		if err != nil {
+			return err
+		}
+		switch {
+		case rewindNoteInHook(cur.Kind):
+			rw.Note = note
+		case !cur.Plain:
+			if _, err := tellMsgTx(tx, cur, note, true); err != nil {
+				return err
+			}
+		}
+		return tx.PutRewind(rw)
+	}); err != nil {
+		d.log.Warn("recording a rewind", "agent", a.Name, "err", err)
+	}
+}
+
+// rewindNoteInHook reports whether a CLI's turn-start hook hands its agent text (`mesh hook` prints it).
+func rewindNoteInHook(kind string) bool {
+	return kind == claude.Kind || kind == codex.Kind || kind == agy.Kind
+}
+
+// takeRewindNote is what an agent is still to be told of its rewinds.
+func (d *Daemon) takeRewindNote(ctx context.Context, agentID string) string {
+	rows, err := d.store.Read(ctx).Rewinds(agentID)
+	if err != nil || !slices.ContainsFunc(rows, func(r store.Rewind) bool { return r.Note != "" }) {
+		return ""
+	}
+	var note string
+	if err := d.store.Write(ctx, nil, "", func(tx *store.Tx) error {
+		note, err = tx.TakeRewindNote(agentID)
+		return err
+	}); err != nil {
+		d.log.Warn("telling an agent of its rewind", "agent", agentID, "err", err)
+		return ""
+	}
+	return note
+}
+
+func rewindNote(a *v1.Agent, talk bool, files int, at time.Time) string {
+	when := at.Local().Format("15:04")
+	var b strings.Builder
+	switch {
+	case talk:
+		fmt.Fprintf(&b, "The user took you back to before their message of %s: your conversation ends just before it, and what you did after it you no longer remember", when)
+		if !a.Plain {
+			b.WriteString(", mail you read since included (`mesh inbox --all` lists it)")
+		}
+		b.WriteString(".")
+		if files > 0 {
+			fmt.Fprintf(&b, " Files in your folder were put back as they were then (%d).", files)
+		}
+	default:
+		fmt.Fprintf(&b, "The user put files in your folder (%d) back as they were before their message of %s. Your conversation was not changed: read a file again before you rely on what you know of it.", files, when)
+	}
+	b.WriteString(" Commits, pushes and messages already sent stay.")
+	return b.String()
+}
+
+// conversationCut is a conversation made ready to be gone back to.
+type conversationCut struct {
+	text   string // the prompt's
+	next   string // the session to go on with: "" for a new one, the present one where the CLI undid in place
+	remove func() // drops the copy, when it is not used after all
+}
+
+// cutConversation copies or takes back an agent's conversation to before the prompt entryID names. plan is the files
+// about to go back, nil when none are.
+func (d *Daemon) cutConversation(ctx context.Context, a *v1.Agent, entryID string, plan *fileRewind) (conversationCut, error) {
+	var none conversationCut
+	if a.Kind == opencode.Kind {
+		return d.cutOpenCode(ctx, a, entryID, plan)
+	}
+	uid, _, _ := strings.Cut(entryID, ":")
+	env := d.agentEnvR(d.readOrZero(ctx), a, "")
+	next := uuid.NewString()
+	var cut conversationCut
+	var from string
+	var err error
+	switch a.Kind {
+	case agy.Kind:
+		from = agy.ConversationsDir(env)
+		cut.text, err = agy.CutSession(from, a.SessionId, uid, next)
+		cut.remove = func() { agy.RemoveCut(from, next) }
+	case codex.Kind:
+		if from = codex.SessionFile(env, a.SessionId); from == "" {
+			return none, failedPrecondition("%s's conversation file is not on this host", a.Name)
+		}
+		cut.text, err = codex.CutSession(from, uid, a.SessionId, next)
+		cut.remove = func() { codex.RemoveCut(from, a.SessionId, next) }
+	default:
+		from = claude.TranscriptPath(env, a.Worktree, a.SessionId)
+		cut.text, err = claude.CutSession(from, uid, next)
+		cut.remove = func() { claude.RemoveCut(from, next) }
+	}
+	switch {
+	case errors.Is(err, claude.ErrNotAPrompt) || errors.Is(err, agy.ErrNotAPrompt) || errors.Is(err, codex.ErrNotAPrompt):
+		return none, failedPrecondition("that entry is not one of %s's prompts in its current conversation (or it was typed while the agent worked, which can't be rewound to)", a.Name)
+	case errors.Is(err, claude.ErrFirstPrompt) || errors.Is(err, agy.ErrFirstPrompt) || errors.Is(err, codex.ErrFirstPrompt):
+		// No CLI here resumes a conversation with no answer in it: a new one is that conversation.
+		if stopped(a) {
+			return none, failedPrecondition("that is %s's first prompt, so it would start a new conversation: resume it first", a.Name)
+		}
+		return conversationCut{text: cut.text}, nil
+	case errors.Is(err, os.ErrNotExist):
+		return none, failedPrecondition("%s's conversation file is not on this host (%s)", a.Name, from)
+	case err != nil:
+		return none, err
+	}
+	cut.next = next
+	return cut, nil
+}
+
+// cutOpenCode forks an OpenCode 2 session before the prompt, and takes a 1.x one back with its own `/undo` typed once
+// per user message from that one on. 1.x keeps the session id and reverts the files its steps changed, so those are
+// written back as they were: which files go back is the daemon's to do. A stopped 1.x agent is refused.
+func (d *Daemon) cutOpenCode(ctx context.Context, a *v1.Agent, entryID string, plan *fileRewind) (conversationCut, error) {
+	var none conversationCut
+	env := d.agentEnvR(d.readOrZero(ctx), a, "")
+	dbPath := opencode.DBPath(env)
+	undo, text, err := opencode.UndoPrompts(dbPath, a.SessionId, entryID)
+	switch {
+	case errors.Is(err, opencode.ErrNotAPrompt):
+		return none, failedPrecondition("that entry is not one of %s's prompts in its current conversation", a.Name)
+	case errors.Is(err, opencode.ErrReverted):
+		return none, failedPrecondition("%s has messages already undone in OpenCode: type a prompt to keep them, then rewind", a.Name)
+	case errors.Is(err, os.ErrNotExist):
+		return none, failedPrecondition("%s's conversation is not on this host: rewind it in its terminal", a.Name)
+	case err != nil:
+		return none, err
+	}
+	if opencode.IsV2Session(dbPath, a.SessionId) {
+		bin, ok := d.opencodeBinary()
+		if !ok {
+			return none, failedPrecondition("opencode is not on this host: rewind %s in its terminal", a.Name)
+		}
+		full := d.opencodeBaseEnv()
+		maps.Copy(full, env)
+		var list []string
+		for k, v := range full {
+			list = append(list, k+"="+v)
+		}
+		dir := cmp.Or(a.Worktree, a.Repo)
+		next, err := opencode.ForkBefore(ctx, bin, dir, list, a.SessionId, entryID)
+		if err != nil {
+			return none, err
+		}
+		return conversationCut{text: text, next: next, remove: func() {
+			if err := opencode.RemoveSession(context.WithoutCancel(ctx), bin, dir, list, next); err != nil {
+				d.log.Warn("removing an unused fork", "agent", a.Name, "session", next, "err", err)
+			}
+		}}, nil
+	}
+	if stopped(a) {
+		return none, failedPrecondition("%s has stopped: resume it, then rewind", a.Name)
+	}
+	keep, unlock := d.keepFiles(ctx, a, plan)
+	defer unlock()
+	err = d.undoOpenCode(ctx, a, dbPath, undo)
+	if keep != nil {
+		if rerr := d.writeBack(context.WithoutCancel(ctx), a, *keep); rerr != nil {
+			d.log.Warn("writing back what OpenCode's undo changed", "agent", a.Name, "err", rerr)
+		}
+	}
+	return conversationCut{text: text, next: a.SessionId}, err
+}
+
+// keptFiles is a worktree as it was, to be written back.
+type keptFiles struct {
+	rec  recorded
+	snap snapshot.Snapshot
+}
+
+// keepFiles records the worktree before a CLI's own undo changes it: the plan's snapshot where there is one, else one of
+// its own. Nil when the agent's files are not recorded, so that undo's changes stay.
+func (d *Daemon) keepFiles(ctx context.Context, a *v1.Agent, plan *fileRewind) (keep *keptFiles, unlock func()) {
+	none := func() {}
+	if plan != nil {
+		return &keptFiles{rec: plan.rec, snap: plan.now}, none // the plan already holds the agent's snapshots
+	}
+	ctx, cancel := context.WithTimeout(ctx, snapshotLong)
+	defer cancel()
+	rec, err := d.recordedFiles(ctx, d.store.Read(ctx), a)
+	if err != nil {
+		return nil, none
+	}
+	release, err := d.lockFiles(ctx, a.Id)
+	if err != nil {
+		return nil, none
+	}
+	snap, err := rec.store.Take(ctx, a.Id, rec.src, snapshot.Saved, d.now())
+	if err != nil {
+		d.log.Warn("recording an agent's files before its undo", "agent", a.Name, "err", err)
+		release()
+		return nil, none
+	}
+	return &keptFiles{rec: rec, snap: snap}, release
+}
+
+// writeBack makes every file that differs from keep what it was then.
+func (d *Daemon) writeBack(ctx context.Context, a *v1.Agent, keep keptFiles) error {
+	now, err := keep.rec.store.Take(ctx, a.Id, keep.rec.src, snapshot.Saved, d.now())
+	if err != nil {
+		return err
+	}
+	changes, err := keep.rec.store.Diff(ctx, keep.snap.ID, now.ID)
+	if err != nil {
+		return err
+	}
+	paths := make([]string, len(changes))
+	for i, c := range changes {
+		paths[i] = c.Path
+	}
+	if _, err := keep.rec.store.Restore(ctx, keep.rec.src, keep.snap, now, paths); err != nil {
+		return err
+	}
+	return keep.rec.store.Drop(ctx, a.Id, now)
+}
+
+// moveConversation has an agent go on with another session, a new one for "", and reports whether it was revived for it.
+func (d *Daemon) moveConversation(tx *store.Tx, agentID, session, how string) (revived bool, err error) {
+	a, err := tx.GetAgent(agentID)
+	if err != nil {
+		return false, err
+	}
+	if err := rewindable(a); err != nil {
+		return false, err
+	}
+	model, effort, deny := target(a)
+	switch {
+	case session == "":
+		if _, err := requestReopenWith(tx, a, model, effort, deny, "rewound", how, true); err != nil {
+			return false, err
+		}
+	case stopped(a):
+		a.SessionId = session
+		if _, err := d.revive(tx, a, reviveSpec{why: "rewound", compact: "no"}); err != nil {
+			return false, err
+		}
+		revived = true
+	default:
+		a.SessionId = session
+		if _, err := requestReopen(tx, a, model, effort, deny, "rewound", how); err != nil {
+			return false, err
+		}
+	}
+	return revived, tx.PutAgent(a)
+}
+
+// conversationUnavailable is why an agent's conversation can't go back, or "".
+func (d *Daemon) conversationUnavailable(ctx context.Context, a *v1.Agent) string {
+	switch {
+	case isAdopted(a):
+		return "this is your own session: rewind it in its terminal"
+	case a.Kind == cursor.Kind:
+		return "only in its terminal: type /rewind there"
+	case !d.rt.adapters.HasCapability(a.Kind, adapter.CapRewind):
+		return "only in its terminal"
+	case a.SessionId == "" || a.Kind == claude.Kind && a.Worktree == "":
+		return "the daemon knows of no conversation of it"
+	case a.Kind == opencode.Kind && stopped(a) && !opencode.IsV2Session(opencode.DBPath(d.agentEnvR(d.readOrZero(ctx), a, "")), a.SessionId):
+		return "it has stopped: resume it first"
+	}
+	return ""
+}
+
+// PreviewRewind says what going back to before a prompt would change, writing nothing to the agent's folder.
+func (d *Daemon) PreviewRewind(ctx context.Context, req *connect.Request[v1.PreviewRewindRequest]) (*connect.Response[v1.PreviewRewindResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
+	r := d.store.Read(ctx)
+	a, err := d.FindAgent(r, auth.ActorFrom(ctx), req.Msg.Agent)
+	if err != nil {
+		return nil, err
+	}
+	if req.Msg.At == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("at, the entry's time, says which point is meant"))
+	}
+	at := req.Msg.At.AsTime()
+	out := &v1.PreviewRewindResponse{ConversationUnavailable: d.conversationUnavailable(ctx, a), Working: !stopped(a) && !atPrompt(a.State)}
+	plan, err := d.planFiles(ctx, a, at, nil)
+	switch {
+	case ctx.Err() != nil:
+		return nil, ctx.Err()
+	case err != nil:
+		out.FilesUnavailable = err.Error()
+	default:
+		defer plan.unlock()
+		out.Files, out.Kept, out.Approximate = plan.files, plan.kept, plan.approximate
+		out.Commits, out.CommitsPushed = commitsSince(ctx, plan.rec, plan.target.Head)
+		if err := plan.rec.store.Drop(ctx, a.Id, plan.now); err != nil {
+			d.log.Warn("dropping a preview's snapshot", "agent", a.Name, "err", err)
+		}
+	}
+	msgs, err := r.RunMessages(a.RunId, "", -1)
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range msgs {
+		if m.From.GetId() == a.Id && m.CreatedAt.AsTime().After(at) && !slices.Contains(out.SentTo, m.ToName) {
+			out.SentTo = append(out.SentTo, m.ToName)
+		}
+	}
+	agents, err := r.ListAgents(a.RunId)
+	if err != nil {
+		return nil, err
+	}
+	for _, o := range agents {
+		if o.ParentId == a.Id && o.CreatedAt.AsTime().After(at) {
+			out.Workers = append(out.Workers, o.Name)
+		}
+	}
+	return connect.NewResponse(out), nil
+}
+
+// ListRewinds is the times an agent was taken back, oldest first.
+func (d *Daemon) ListRewinds(ctx context.Context, req *connect.Request[v1.ListRewindsRequest]) (*connect.Response[v1.ListRewindsResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
+	r := d.store.Read(ctx)
+	a, err := d.FindAgent(r, auth.ActorFrom(ctx), req.Msg.Agent)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.Rewinds(a.Id)
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.ListRewindsResponse{}
+	for _, rw := range rows {
+		out.Rewinds = append(out.Rewinds, rw.Rewind)
+	}
+	return connect.NewResponse(out), nil
+}
+
+// UndoRewind puts back what a rewind took: the old conversation, and the files as they were just before. A file changed
+// since outside the agent's turns stays as it is unless included.
+func (d *Daemon) UndoRewind(ctx context.Context, req *connect.Request[v1.UndoRewindRequest]) (*connect.Response[v1.UndoRewindResponse], error) {
+	if err := d.requireTrustedRoot(ctx); err != nil {
+		return nil, err
+	}
+	found, err := d.FindAgent(d.store.Read(ctx), auth.ActorFrom(ctx), req.Msg.Agent)
+	if err != nil {
+		return nil, err
+	}
+	if err := expired(req.Msg.Meta, d.now()); err != nil {
+		return nil, err
+	}
+	mu := d.agentLock(found.Id)
+	mu.Lock()
+	defer mu.Unlock()
+	r := d.store.Read(ctx)
+	a, err := r.GetAgent(found.Id)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.Rewinds(a.Id)
+	if err != nil {
+		return nil, err
+	}
+	i := slices.IndexFunc(rows, func(rw store.Rewind) bool { return rw.Id == req.Msg.RewindId })
+	if i < 0 {
+		return nil, notFound("%s has no rewind %s", a.Name, req.Msg.RewindId)
+	}
+	rw := rows[i]
+	out := &v1.UndoRewindResponse{SessionId: a.SessionId}
+	if rw.Undone {
+		// The answer of a retry, and of a second press: it is done.
+		return connect.NewResponse(out), nil
+	}
+	if err := rewindable(a); err != nil {
+		return nil, err
+	}
+	var plan *fileRewind
+	if rw.Saved != "" && rw.Restored != "" {
+		plan, err = d.planUndo(ctx, a, rw, req.Msg.Include)
+		switch {
+		case err != nil && rw.OldSession == "":
+			return nil, failedPrecondition("%s's files can't be put back: %v", a.Name, err)
+		case err != nil:
+			return nil, failedPrecondition("%s's files can't be put back, so nothing was: %v", a.Name, err)
+		}
+		defer plan.unlock()
+		for _, f := range plan.kept {
+			out.Left = append(out.Left, f.Path)
+		}
+	}
+	if rw.OldSession == "" && plan == nil {
+		return nil, failedPrecondition("%s", cmp.Or(rw.UndoUnavailable, "nothing of that rewind can be put back"))
+	}
+	ctx = context.WithoutCancel(ctx)
+	meta := proto.CloneOf(req.Msg.Meta)
+	if meta != nil {
+		meta.ExpiresAt = nil
+	}
+	var revived bool
+	rw.Undone, rw.Note = true, ""
+	if _, err := d.write(ctx, meta, agentmeshv1connect.MeshServiceUndoRewindProcedure, out, func(tx *store.Tx) error {
+		if rw.OldSession != "" && (rw.OldSession != a.SessionId || a.PendingReopen.GetFresh()) {
+			var err error
+			if revived, err = d.moveConversation(tx, a.Id, rw.OldSession, "its conversation put back"); err != nil {
+				return err
+			}
+			out.SessionId = rw.OldSession
+		}
+		return tx.PutRewind(rw)
+	}); err != nil {
+		if revived {
+			d.rt.guard.release(a.Id)
+		}
+		return nil, err
+	}
+	note := "The user put back what they had taken you back from."
+	if plan != nil {
+		kept := rw // the record stays the rewind's own: its count and its snapshots
+		left, err := d.applyFiles(ctx, a, plan, &kept)
+		out.Files, out.Left = int32(max(len(plan.files)-len(left), 0)), append(out.Left, left...) //nolint:gosec // G115: a count of files
+		if err != nil {
+			return nil, fmt.Errorf("%s: putting its files back stopped partway: %w", a.Name, err)
+		}
+		note += fmt.Sprintf(" Files in your folder changed again (%d): read a file again before you rely on what you know of it.", out.Files)
+	}
+	d.noteRewind(ctx, a, rw, note)
+	d.deliverSoon(a.Id)
+	return connect.NewResponse(out), nil
+}
+
+// planUndo is planFiles for putting a rewind back: the files it changed, to what they were just before it.
+func (d *Daemon) planUndo(ctx context.Context, a *v1.Agent, rw store.Rewind, include []string) (*fileRewind, error) {
+	ctx, cancel := context.WithTimeout(ctx, snapshotLong)
+	defer cancel()
+	r := d.store.Read(ctx)
+	rec, err := d.recordedFiles(ctx, r, a)
+	if err != nil {
+		return nil, err
+	}
+	if err := d.filesBusy(ctx, r, a, rec); err != nil {
+		return nil, err
+	}
+	unlock, err := d.lockFiles(ctx, a.Id)
+	if err != nil {
+		return nil, err
+	}
+	plan := &fileRewind{rec: rec, unlock: unlock}
+	err = func() error {
+		snaps, err := rec.store.List(ctx, a.Id)
+		if err != nil {
+			return err
+		}
+		saved := slices.IndexFunc(snaps, func(s snapshot.Snapshot) bool { return s.ID == rw.Saved })
+		done := slices.IndexFunc(snaps, func(s snapshot.Snapshot) bool { return s.ID == rw.Restored })
+		if saved < 0 || done < 0 {
+			return errors.New("the record of them was removed")
+		}
+		plan.target = snaps[saved]
+		changes, err := rec.store.Diff(ctx, rw.Saved, rw.Restored)
+		if err != nil {
+			return err
+		}
+		if plan.now, err = rec.store.Take(ctx, a.Id, rec.src, snapshot.Saved, d.now()); err != nil {
+			return err
+		}
+		others, err := rec.store.Touched(ctx, betweenTurns(append(snaps[done:], plan.now), false))
+		if err != nil {
+			return err
+		}
+		for _, c := range changes {
+			f := &v1.RewindFile{Path: c.Path}
+			if others[c.Path] && !slices.Contains(include, c.Path) {
+				plan.kept = append(plan.kept, f)
+			} else {
+				plan.files = append(plan.files, f)
+			}
+		}
+		return nil
+	}()
+	if err != nil {
+		unlock()
+		return nil, err
+	}
+	return plan, nil
 }
 
 // undoOpenCode types `/undo` once per user message to take the conversation back. Each one reverts the latest user

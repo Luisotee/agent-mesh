@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file agentmesh/v1/chat.proto.
  */
 export const file_agentmesh_v1_chat: GenFile = /*@__PURE__*/
-  fileDesc("ChdhZ2VudG1lc2gvdjEvY2hhdC5wcm90bxIMYWdlbnRtZXNoLnYxIp4CCg9UcmFuc2NyaXB0RW50cnkSCgoCaWQYASABKAkSKAoEdGltZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKgoEa2luZBgDIAEoDjIcLmFnZW50bWVzaC52MS5UcmFuc2NyaXB0S2luZBIMCgR0ZXh0GAQgASgJEgwKBHRvb2wYBSABKAkSEgoKdG9vbF9pbnB1dBgGIAEoCRITCgt0b29sX3VzZV9pZBgHIAEoCRIQCghpc19lcnJvchgIIAEoCBIRCgl0cnVuY2F0ZWQYCSABKAgSDgoGb2Zmc2V0GAogASgDEi8KCXF1ZXN0aW9ucxgLIAMoCzIcLmFnZW50bWVzaC52MS5Qcm9tcHRRdWVzdGlvbiJ1Cg5Qcm9tcHRRdWVzdGlvbhIQCghxdWVzdGlvbhgBIAEoCRIOCgZoZWFkZXIYAiABKAkSFAoMbXVsdGlfc2VsZWN0GAMgASgIEisKB29wdGlvbnMYBCADKAsyGi5hZ2VudG1lc2gudjEuUHJvbXB0T3B0aW9uIkMKDFByb21wdE9wdGlvbhINCgVsYWJlbBgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRIPCgdwcmV2aWV3GAMgASgJIlsKFVJlYWRUcmFuc2NyaXB0UmVxdWVzdBINCgVhZ2VudBgBIAEoCRIOCgZvZmZzZXQYAiABKAMSEAoIYmFja3dhcmQYAyABKAgSEQoJbWF4X2J5dGVzGAQgASgDIqsBChZSZWFkVHJhbnNjcmlwdFJlc3BvbnNlEhEKCXN1cHBvcnRlZBgBIAEoCBISCgpzZXNzaW9uX2lkGAIgASgJEi4KB2VudHJpZXMYAyADKAsyHS5hZ2VudG1lc2gudjEuVHJhbnNjcmlwdEVudHJ5EhQKDHN0YXJ0X29mZnNldBgEIAEoAxISCgplbmRfb2Zmc2V0GAUgASgDEhAKCGF0X3N0YXJ0GAYgASgIImwKElByb21wdEFnZW50UmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEg0KBWFnZW50GAIgASgJEgwKBHRleHQYAyABKAkSEAoIc2VuZF9ub3cYBCABKAgiQQoTUHJvbXB0QWdlbnRSZXNwb25zZRIqCgZxdWV1ZWQYASABKAsyGi5hZ2VudG1lc2gudjEuUXVldWVkUHJvbXB0IiMKEkxpc3RQcm9tcHRzUmVxdWVzdBINCgVhZ2VudBgBIAEoCSJCChNMaXN0UHJvbXB0c1Jlc3BvbnNlEisKB3Byb21wdHMYASADKAsyGi5hZ2VudG1lc2gudjEuUXVldWVkUHJvbXB0ImIKFVdpdGhkcmF3UHJvbXB0UmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEg0KBWFnZW50GAIgASgJEhEKCXByb21wdF9pZBgDIAEoCSJEChZXaXRoZHJhd1Byb21wdFJlc3BvbnNlEioKBnByb21wdBgBIAEoCzIaLmFnZW50bWVzaC52MS5RdWV1ZWRQcm9tcHQicwoXU2VuZFByb21wdEFueXdheVJlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRINCgVhZ2VudBgCIAEoCRIRCglwcm9tcHRfaWQYAyABKAkSDQoFZHJhZnQYBCABKAkiLQoYU2VuZFByb21wdEFueXdheVJlc3BvbnNlEhEKCWRpc2NhcmRlZBgBIAEoCSJPChVJbnRlcnJ1cHRBZ2VudFJlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRINCgVhZ2VudBgCIAEoCSJBChZJbnRlcnJ1cHRBZ2VudFJlc3BvbnNlEg8KB3N0b3BwZWQYASABKAgSFgoOZW5kZWRfY29tbWFuZHMYAiADKAkipgEKDEFnZW50Q29tbWFuZBIMCgRuYW1lGAEgASgJEg8KB2FsaWFzZXMYAiADKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSFQoNYXJndW1lbnRfaGludBgEIAEoCRIOCgZzb3VyY2UYBSABKAkSKwoGZGlhbG9nGAYgASgOMhsuYWdlbnRtZXNoLnYxLkNvbW1hbmREaWFsb2cSDgoGZGFuZ2VyGAcgASgIIikKGExpc3RBZ2VudENvbW1hbmRzUmVxdWVzdBINCgVhZ2VudBgBIAEoCSJcChlMaXN0QWdlbnRDb21tYW5kc1Jlc3BvbnNlEhEKCXN1cHBvcnRlZBgBIAEoCBIsCghjb21tYW5kcxgCIAMoCzIaLmFnZW50bWVzaC52MS5BZ2VudENvbW1hbmQiKwoaR2V0UHJvbXB0U3VnZ2VzdGlvblJlcXVlc3QSDQoFYWdlbnQYASABKAkiKwobR2V0UHJvbXB0U3VnZ2VzdGlvblJlc3BvbnNlEgwKBHRleHQYASABKAkiXgoSUmV3aW5kQWdlbnRSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDQoFYWdlbnQYAiABKAkSEAoIZW50cnlfaWQYAyABKAkiNwoTUmV3aW5kQWdlbnRSZXNwb25zZRIMCgR0ZXh0GAEgASgJEhIKCnNlc3Npb25faWQYAiABKAkiagoUQWRkQXR0YWNobWVudFJlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRINCgVhZ2VudBgCIAEoCRIMCgRuYW1lGAMgASgJEgwKBGRhdGEYBCABKAwiJQoVQWRkQXR0YWNobWVudFJlc3BvbnNlEgwKBHBhdGgYASABKAkiOQoUR2V0QXR0YWNobWVudFJlcXVlc3QSDQoFYWdlbnQYASABKAkSEgoEcGF0aBgCIAEoCUIEmLUYASI4ChVHZXRBdHRhY2htZW50UmVzcG9uc2USDAoEZGF0YRgBIAEoDBIRCgltaW1lX3R5cGUYAiABKAkqgwIKDlRyYW5zY3JpcHRLaW5kEh8KG1RSQU5TQ1JJUFRfS0lORF9VTlNQRUNJRklFRBAAEhgKFFRSQU5TQ1JJUFRfS0lORF9VU0VSEAESHQoZVFJBTlNDUklQVF9LSU5EX0FTU0lTVEFOVBACEh0KGVRSQU5TQ1JJUFRfS0lORF9UT09MX0NBTEwQAxIfChtUUkFOU0NSSVBUX0tJTkRfVE9PTF9SRVNVTFQQBBIYChRUUkFOU0NSSVBUX0tJTkRfTUVTSBAFEiIKHlRSQU5TQ1JJUFRfS0lORF9DT01NQU5EX09VVFBVVBAGEhkKFVRSQU5TQ1JJUFRfS0lORF9FVkVOVBAHKmMKDUNvbW1hbmREaWFsb2cSHgoaQ09NTUFORF9ESUFMT0dfVU5TUEVDSUZJRUQQABIXChNDT01NQU5EX0RJQUxPR19CQVJFEAESGQoVQ09NTUFORF9ESUFMT0dfQUxXQVlTEAJiBnByb3RvMw", [file_agentmesh_v1_options, file_agentmesh_v1_types, file_google_protobuf_timestamp]);
+  fileDesc("ChdhZ2VudG1lc2gvdjEvY2hhdC5wcm90bxIMYWdlbnRtZXNoLnYxIp4CCg9UcmFuc2NyaXB0RW50cnkSCgoCaWQYASABKAkSKAoEdGltZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKgoEa2luZBgDIAEoDjIcLmFnZW50bWVzaC52MS5UcmFuc2NyaXB0S2luZBIMCgR0ZXh0GAQgASgJEgwKBHRvb2wYBSABKAkSEgoKdG9vbF9pbnB1dBgGIAEoCRITCgt0b29sX3VzZV9pZBgHIAEoCRIQCghpc19lcnJvchgIIAEoCBIRCgl0cnVuY2F0ZWQYCSABKAgSDgoGb2Zmc2V0GAogASgDEi8KCXF1ZXN0aW9ucxgLIAMoCzIcLmFnZW50bWVzaC52MS5Qcm9tcHRRdWVzdGlvbiJ1Cg5Qcm9tcHRRdWVzdGlvbhIQCghxdWVzdGlvbhgBIAEoCRIOCgZoZWFkZXIYAiABKAkSFAoMbXVsdGlfc2VsZWN0GAMgASgIEisKB29wdGlvbnMYBCADKAsyGi5hZ2VudG1lc2gudjEuUHJvbXB0T3B0aW9uIkMKDFByb21wdE9wdGlvbhINCgVsYWJlbBgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRIPCgdwcmV2aWV3GAMgASgJIlsKFVJlYWRUcmFuc2NyaXB0UmVxdWVzdBINCgVhZ2VudBgBIAEoCRIOCgZvZmZzZXQYAiABKAMSEAoIYmFja3dhcmQYAyABKAgSEQoJbWF4X2J5dGVzGAQgASgDIqsBChZSZWFkVHJhbnNjcmlwdFJlc3BvbnNlEhEKCXN1cHBvcnRlZBgBIAEoCBISCgpzZXNzaW9uX2lkGAIgASgJEi4KB2VudHJpZXMYAyADKAsyHS5hZ2VudG1lc2gudjEuVHJhbnNjcmlwdEVudHJ5EhQKDHN0YXJ0X29mZnNldBgEIAEoAxISCgplbmRfb2Zmc2V0GAUgASgDEhAKCGF0X3N0YXJ0GAYgASgIImwKElByb21wdEFnZW50UmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEg0KBWFnZW50GAIgASgJEgwKBHRleHQYAyABKAkSEAoIc2VuZF9ub3cYBCABKAgiQQoTUHJvbXB0QWdlbnRSZXNwb25zZRIqCgZxdWV1ZWQYASABKAsyGi5hZ2VudG1lc2gudjEuUXVldWVkUHJvbXB0IiMKEkxpc3RQcm9tcHRzUmVxdWVzdBINCgVhZ2VudBgBIAEoCSJCChNMaXN0UHJvbXB0c1Jlc3BvbnNlEisKB3Byb21wdHMYASADKAsyGi5hZ2VudG1lc2gudjEuUXVldWVkUHJvbXB0ImIKFVdpdGhkcmF3UHJvbXB0UmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEg0KBWFnZW50GAIgASgJEhEKCXByb21wdF9pZBgDIAEoCSJEChZXaXRoZHJhd1Byb21wdFJlc3BvbnNlEioKBnByb21wdBgBIAEoCzIaLmFnZW50bWVzaC52MS5RdWV1ZWRQcm9tcHQicwoXU2VuZFByb21wdEFueXdheVJlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRINCgVhZ2VudBgCIAEoCRIRCglwcm9tcHRfaWQYAyABKAkSDQoFZHJhZnQYBCABKAkiLQoYU2VuZFByb21wdEFueXdheVJlc3BvbnNlEhEKCWRpc2NhcmRlZBgBIAEoCSJPChVJbnRlcnJ1cHRBZ2VudFJlcXVlc3QSJwoEbWV0YRgBIAEoCzIZLmFnZW50bWVzaC52MS5SZXF1ZXN0TWV0YRINCgVhZ2VudBgCIAEoCSJBChZJbnRlcnJ1cHRBZ2VudFJlc3BvbnNlEg8KB3N0b3BwZWQYASABKAgSFgoOZW5kZWRfY29tbWFuZHMYAiADKAkipgEKDEFnZW50Q29tbWFuZBIMCgRuYW1lGAEgASgJEg8KB2FsaWFzZXMYAiADKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSFQoNYXJndW1lbnRfaGludBgEIAEoCRIOCgZzb3VyY2UYBSABKAkSKwoGZGlhbG9nGAYgASgOMhsuYWdlbnRtZXNoLnYxLkNvbW1hbmREaWFsb2cSDgoGZGFuZ2VyGAcgASgIIikKGExpc3RBZ2VudENvbW1hbmRzUmVxdWVzdBINCgVhZ2VudBgBIAEoCSJcChlMaXN0QWdlbnRDb21tYW5kc1Jlc3BvbnNlEhEKCXN1cHBvcnRlZBgBIAEoCBIsCghjb21tYW5kcxgCIAMoCzIaLmFnZW50bWVzaC52MS5BZ2VudENvbW1hbmQiKwoaR2V0UHJvbXB0U3VnZ2VzdGlvblJlcXVlc3QSDQoFYWdlbnQYASABKAkiKwobR2V0UHJvbXB0U3VnZ2VzdGlvblJlc3BvbnNlEgwKBHRleHQYASABKAkivwEKElJld2luZEFnZW50UmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEg0KBWFnZW50GAIgASgJEhAKCGVudHJ5X2lkGAMgASgJEiYKBHdoYXQYBCABKA4yGC5hZ2VudG1lc2gudjEuUmV3aW5kV2hhdBImCgJhdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHaW5jbHVkZRgGIAMoCSJnChNSZXdpbmRBZ2VudFJlc3BvbnNlEgwKBHRleHQYASABKAkSEgoKc2Vzc2lvbl9pZBgCIAEoCRINCgVmaWxlcxgDIAEoBRIMCgRsZWZ0GAQgAygJEhEKCXJld2luZF9pZBgFIAEoCSJsCgpSZXdpbmRGaWxlEgwKBHBhdGgYASABKAkSDQoFYWRkZWQYAiABKAUSDwoHcmVtb3ZlZBgDIAEoBRIOCgZiaW5hcnkYBCABKAgSDwoHY3JlYXRlZBgFIAEoCBIPCgdkZWxldGVkGAYgASgIIl8KFFByZXZpZXdSZXdpbmRSZXF1ZXN0Eg0KBWFnZW50GAEgASgJEhAKCGVudHJ5X2lkGAIgASgJEiYKAmF0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKWAgoVUHJldmlld1Jld2luZFJlc3BvbnNlEicKBWZpbGVzGAEgAygLMhguYWdlbnRtZXNoLnYxLlJld2luZEZpbGUSJgoEa2VwdBgCIAMoCzIYLmFnZW50bWVzaC52MS5SZXdpbmRGaWxlEhkKEWZpbGVzX3VuYXZhaWxhYmxlGAMgASgJEiAKGGNvbnZlcnNhdGlvbl91bmF2YWlsYWJsZRgEIAEoCRIPCgdjb21taXRzGAUgASgFEhYKDmNvbW1pdHNfcHVzaGVkGAYgASgFEg8KB3NlbnRfdG8YByADKAkSDwoHd29ya2VycxgIIAMoCRIPCgd3b3JraW5nGAkgASgIEhMKC2FwcHJveGltYXRlGAogASgIIucBCgZSZXdpbmQSCgoCaWQYASABKAkSEAoIYWdlbnRfaWQYAiABKAkSKAoEdGltZRgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJgoEd2hhdBgEIAEoDjIYLmFnZW50bWVzaC52MS5SZXdpbmRXaGF0EiYKAmF0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgR0ZXh0GAYgASgJEg0KBWZpbGVzGAcgASgFEg4KBnVuZG9uZRgIIAEoCBIYChB1bmRvX3VuYXZhaWxhYmxlGAkgASgJIiMKEkxpc3RSZXdpbmRzUmVxdWVzdBINCgVhZ2VudBgBIAEoCSI8ChNMaXN0UmV3aW5kc1Jlc3BvbnNlEiUKB3Jld2luZHMYASADKAsyFC5hZ2VudG1lc2gudjEuUmV3aW5kIm8KEVVuZG9SZXdpbmRSZXF1ZXN0EicKBG1ldGEYASABKAsyGS5hZ2VudG1lc2gudjEuUmVxdWVzdE1ldGESDQoFYWdlbnQYAiABKAkSEQoJcmV3aW5kX2lkGAMgASgJEg8KB2luY2x1ZGUYBCADKAkiRQoSVW5kb1Jld2luZFJlc3BvbnNlEg0KBWZpbGVzGAEgASgFEgwKBGxlZnQYAiADKAkSEgoKc2Vzc2lvbl9pZBgDIAEoCSJqChRBZGRBdHRhY2htZW50UmVxdWVzdBInCgRtZXRhGAEgASgLMhkuYWdlbnRtZXNoLnYxLlJlcXVlc3RNZXRhEg0KBWFnZW50GAIgASgJEgwKBG5hbWUYAyABKAkSDAoEZGF0YRgEIAEoDCIlChVBZGRBdHRhY2htZW50UmVzcG9uc2USDAoEcGF0aBgBIAEoCSI5ChRHZXRBdHRhY2htZW50UmVxdWVzdBINCgVhZ2VudBgBIAEoCRISCgRwYXRoGAIgASgJQgSYtRgBIjgKFUdldEF0dGFjaG1lbnRSZXNwb25zZRIMCgRkYXRhGAEgASgMEhEKCW1pbWVfdHlwZRgCIAEoCSqDAgoOVHJhbnNjcmlwdEtpbmQSHwobVFJBTlNDUklQVF9LSU5EX1VOU1BFQ0lGSUVEEAASGAoUVFJBTlNDUklQVF9LSU5EX1VTRVIQARIdChlUUkFOU0NSSVBUX0tJTkRfQVNTSVNUQU5UEAISHQoZVFJBTlNDUklQVF9LSU5EX1RPT0xfQ0FMTBADEh8KG1RSQU5TQ1JJUFRfS0lORF9UT09MX1JFU1VMVBAEEhgKFFRSQU5TQ1JJUFRfS0lORF9NRVNIEAUSIgoeVFJBTlNDUklQVF9LSU5EX0NPTU1BTkRfT1VUUFVUEAYSGQoVVFJBTlNDUklQVF9LSU5EX0VWRU5UEAcqYwoNQ29tbWFuZERpYWxvZxIeChpDT01NQU5EX0RJQUxPR19VTlNQRUNJRklFRBAAEhcKE0NPTU1BTkRfRElBTE9HX0JBUkUQARIZChVDT01NQU5EX0RJQUxPR19BTFdBWVMQAip0CgpSZXdpbmRXaGF0EhsKF1JFV0lORF9XSEFUX1VOU1BFQ0lGSUVEEAASHAoYUkVXSU5EX1dIQVRfQ09OVkVSU0FUSU9OEAESFQoRUkVXSU5EX1dIQVRfRklMRVMQAhIUChBSRVdJTkRfV0hBVF9CT1RIEANiBnByb3RvMw", [file_agentmesh_v1_options, file_agentmesh_v1_types, file_google_protobuf_timestamp]);
 
 /**
  * One line of the conversation, in the order the CLI wrote it. Thinking, subagents' own turns and the CLI's
@@ -679,6 +679,25 @@ export type RewindAgentRequest = Message<"agentmesh.v1.RewindAgentRequest"> & {
    * @generated from field: string entry_id = 3;
    */
   entryId: string;
+
+  /**
+   * @generated from field: agentmesh.v1.RewindWhat what = 4;
+   */
+  what: RewindWhat;
+
+  /**
+   * That entry's `time`, as `ReadTranscript` gave it. Needed for files.
+   *
+   * @generated from field: google.protobuf.Timestamp at = 5;
+   */
+  at?: Timestamp | undefined;
+
+  /**
+   * Files to take back although they also changed outside the agent's turns (`PreviewRewind`'s `kept`).
+   *
+   * @generated from field: repeated string include = 6;
+   */
+  include: string[];
 };
 
 /**
@@ -693,18 +712,39 @@ export const RewindAgentRequestSchema: GenMessage<RewindAgentRequest> = /*@__PUR
  */
 export type RewindAgentResponse = Message<"agentmesh.v1.RewindAgentResponse"> & {
   /**
-   * The prompt's text, to edit and send again.
+   * The prompt's text, to edit and send again (empty when only files went back).
    *
    * @generated from field: string text = 1;
    */
   text: string;
 
   /**
-   * The conversation the agent reopens on (OpenCode keeps the one it had).
+   * The conversation the agent goes on with.
    *
    * @generated from field: string session_id = 2;
    */
   sessionId: string;
+
+  /**
+   * The files written back or deleted.
+   *
+   * @generated from field: int32 files = 3;
+   */
+  files: number;
+
+  /**
+   * Files that were to go back and were left alone (ignored or too large now, or in the way).
+   *
+   * @generated from field: repeated string left = 4;
+   */
+  left: string[];
+
+  /**
+   * For `UndoRewind`.
+   *
+   * @generated from field: string rewind_id = 5;
+   */
+  rewindId: string;
 };
 
 /**
@@ -713,6 +753,336 @@ export type RewindAgentResponse = Message<"agentmesh.v1.RewindAgentResponse"> & 
  */
 export const RewindAgentResponseSchema: GenMessage<RewindAgentResponse> = /*@__PURE__*/
   messageDesc(file_agentmesh_v1_chat, 21);
+
+/**
+ * A file that going back would change.
+ *
+ * @generated from message agentmesh.v1.RewindFile
+ */
+export type RewindFile = Message<"agentmesh.v1.RewindFile"> & {
+  /**
+   * @generated from field: string path = 1;
+   */
+  path: string;
+
+  /**
+   * Lines added and removed since that point.
+   *
+   * @generated from field: int32 added = 2;
+   */
+  added: number;
+
+  /**
+   * @generated from field: int32 removed = 3;
+   */
+  removed: number;
+
+  /**
+   * @generated from field: bool binary = 4;
+   */
+  binary: boolean;
+
+  /**
+   * It was not there then: going back deletes it.
+   *
+   * @generated from field: bool created = 5;
+   */
+  created: boolean;
+
+  /**
+   * It was deleted since: going back brings it back.
+   *
+   * @generated from field: bool deleted = 6;
+   */
+  deleted: boolean;
+};
+
+/**
+ * Describes the message agentmesh.v1.RewindFile.
+ * Use `create(RewindFileSchema)` to create a new message.
+ */
+export const RewindFileSchema: GenMessage<RewindFile> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_chat, 22);
+
+/**
+ * @generated from message agentmesh.v1.PreviewRewindRequest
+ */
+export type PreviewRewindRequest = Message<"agentmesh.v1.PreviewRewindRequest"> & {
+  /**
+   * Agent id or name.
+   *
+   * @generated from field: string agent = 1;
+   */
+  agent: string;
+
+  /**
+   * The prompt's transcript entry and its `time`, as `ReadTranscript` gave them.
+   *
+   * @generated from field: string entry_id = 2;
+   */
+  entryId: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp at = 3;
+   */
+  at?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message agentmesh.v1.PreviewRewindRequest.
+ * Use `create(PreviewRewindRequestSchema)` to create a new message.
+ */
+export const PreviewRewindRequestSchema: GenMessage<PreviewRewindRequest> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_chat, 23);
+
+/**
+ * @generated from message agentmesh.v1.PreviewRewindResponse
+ */
+export type PreviewRewindResponse = Message<"agentmesh.v1.PreviewRewindResponse"> & {
+  /**
+   * The files that would go back: changed during the agent's turns since that point.
+   *
+   * @generated from field: repeated agentmesh.v1.RewindFile files = 1;
+   */
+  files: RewindFile[];
+
+  /**
+   * Of those, the ones also changed between its turns (by you, or another agent): kept unless included.
+   *
+   * @generated from field: repeated agentmesh.v1.RewindFile kept = 2;
+   */
+  kept: RewindFile[];
+
+  /**
+   * Why files can't go back here; empty when they can.
+   *
+   * @generated from field: string files_unavailable = 3;
+   */
+  filesUnavailable: string;
+
+  /**
+   * Why the conversation can't go back here; empty when it can.
+   *
+   * @generated from field: string conversation_unavailable = 4;
+   */
+  conversationUnavailable: string;
+
+  /**
+   * Commits made on the branch since, and how many of them a remote has. They stay.
+   *
+   * @generated from field: int32 commits = 5;
+   */
+  commits: number;
+
+  /**
+   * @generated from field: int32 commits_pushed = 6;
+   */
+  commitsPushed: number;
+
+  /**
+   * Agents this one has sent messages to since. The messages stay sent.
+   *
+   * @generated from field: repeated string sent_to = 7;
+   */
+  sentTo: string[];
+
+  /**
+   * A lead's workers started since. They go on.
+   *
+   * @generated from field: repeated string workers = 8;
+   */
+  workers: string[];
+
+  /**
+   * The agent is in a turn: interrupt it first.
+   *
+   * @generated from field: bool working = 9;
+   */
+  working: boolean;
+
+  /**
+   * No snapshot was taken as that prompt was sent (its CLI reports a typed prompt late, or it was sent mid-turn): files
+   * go back to the last one before it.
+   *
+   * @generated from field: bool approximate = 10;
+   */
+  approximate: boolean;
+};
+
+/**
+ * Describes the message agentmesh.v1.PreviewRewindResponse.
+ * Use `create(PreviewRewindResponseSchema)` to create a new message.
+ */
+export const PreviewRewindResponseSchema: GenMessage<PreviewRewindResponse> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_chat, 24);
+
+/**
+ * One time an agent was taken back.
+ *
+ * @generated from message agentmesh.v1.Rewind
+ */
+export type Rewind = Message<"agentmesh.v1.Rewind"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string agent_id = 2;
+   */
+  agentId: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp time = 3;
+   */
+  time?: Timestamp | undefined;
+
+  /**
+   * @generated from field: agentmesh.v1.RewindWhat what = 4;
+   */
+  what: RewindWhat;
+
+  /**
+   * The time of the prompt it went back to before.
+   *
+   * @generated from field: google.protobuf.Timestamp at = 5;
+   */
+  at?: Timestamp | undefined;
+
+  /**
+   * That prompt's text, when the conversation went back.
+   *
+   * @generated from field: string text = 6;
+   */
+  text: string;
+
+  /**
+   * @generated from field: int32 files = 7;
+   */
+  files: number;
+
+  /**
+   * It has been put back.
+   *
+   * @generated from field: bool undone = 8;
+   */
+  undone: boolean;
+
+  /**
+   * Why it can't be put back; empty when it can.
+   *
+   * @generated from field: string undo_unavailable = 9;
+   */
+  undoUnavailable: string;
+};
+
+/**
+ * Describes the message agentmesh.v1.Rewind.
+ * Use `create(RewindSchema)` to create a new message.
+ */
+export const RewindSchema: GenMessage<Rewind> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_chat, 25);
+
+/**
+ * @generated from message agentmesh.v1.ListRewindsRequest
+ */
+export type ListRewindsRequest = Message<"agentmesh.v1.ListRewindsRequest"> & {
+  /**
+   * Agent id or name.
+   *
+   * @generated from field: string agent = 1;
+   */
+  agent: string;
+};
+
+/**
+ * Describes the message agentmesh.v1.ListRewindsRequest.
+ * Use `create(ListRewindsRequestSchema)` to create a new message.
+ */
+export const ListRewindsRequestSchema: GenMessage<ListRewindsRequest> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_chat, 26);
+
+/**
+ * @generated from message agentmesh.v1.ListRewindsResponse
+ */
+export type ListRewindsResponse = Message<"agentmesh.v1.ListRewindsResponse"> & {
+  /**
+   * @generated from field: repeated agentmesh.v1.Rewind rewinds = 1;
+   */
+  rewinds: Rewind[];
+};
+
+/**
+ * Describes the message agentmesh.v1.ListRewindsResponse.
+ * Use `create(ListRewindsResponseSchema)` to create a new message.
+ */
+export const ListRewindsResponseSchema: GenMessage<ListRewindsResponse> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_chat, 27);
+
+/**
+ * @generated from message agentmesh.v1.UndoRewindRequest
+ */
+export type UndoRewindRequest = Message<"agentmesh.v1.UndoRewindRequest"> & {
+  /**
+   * @generated from field: agentmesh.v1.RequestMeta meta = 1;
+   */
+  meta?: RequestMeta | undefined;
+
+  /**
+   * Agent id or name.
+   *
+   * @generated from field: string agent = 2;
+   */
+  agent: string;
+
+  /**
+   * The `Rewind.id`.
+   *
+   * @generated from field: string rewind_id = 3;
+   */
+  rewindId: string;
+
+  /**
+   * Files to put back although they changed since, outside the agent's turns.
+   *
+   * @generated from field: repeated string include = 4;
+   */
+  include: string[];
+};
+
+/**
+ * Describes the message agentmesh.v1.UndoRewindRequest.
+ * Use `create(UndoRewindRequestSchema)` to create a new message.
+ */
+export const UndoRewindRequestSchema: GenMessage<UndoRewindRequest> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_chat, 28);
+
+/**
+ * @generated from message agentmesh.v1.UndoRewindResponse
+ */
+export type UndoRewindResponse = Message<"agentmesh.v1.UndoRewindResponse"> & {
+  /**
+   * @generated from field: int32 files = 1;
+   */
+  files: number;
+
+  /**
+   * @generated from field: repeated string left = 2;
+   */
+  left: string[];
+
+  /**
+   * @generated from field: string session_id = 3;
+   */
+  sessionId: string;
+};
+
+/**
+ * Describes the message agentmesh.v1.UndoRewindResponse.
+ * Use `create(UndoRewindResponseSchema)` to create a new message.
+ */
+export const UndoRewindResponseSchema: GenMessage<UndoRewindResponse> = /*@__PURE__*/
+  messageDesc(file_agentmesh_v1_chat, 29);
 
 /**
  * @generated from message agentmesh.v1.AddAttachmentRequest
@@ -751,7 +1121,7 @@ export type AddAttachmentRequest = Message<"agentmesh.v1.AddAttachmentRequest"> 
  * Use `create(AddAttachmentRequestSchema)` to create a new message.
  */
 export const AddAttachmentRequestSchema: GenMessage<AddAttachmentRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_chat, 22);
+  messageDesc(file_agentmesh_v1_chat, 30);
 
 /**
  * @generated from message agentmesh.v1.AddAttachmentResponse
@@ -770,7 +1140,7 @@ export type AddAttachmentResponse = Message<"agentmesh.v1.AddAttachmentResponse"
  * Use `create(AddAttachmentResponseSchema)` to create a new message.
  */
 export const AddAttachmentResponseSchema: GenMessage<AddAttachmentResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_chat, 23);
+  messageDesc(file_agentmesh_v1_chat, 31);
 
 /**
  * @generated from message agentmesh.v1.GetAttachmentRequest
@@ -796,7 +1166,7 @@ export type GetAttachmentRequest = Message<"agentmesh.v1.GetAttachmentRequest"> 
  * Use `create(GetAttachmentRequestSchema)` to create a new message.
  */
 export const GetAttachmentRequestSchema: GenMessage<GetAttachmentRequest> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_chat, 24);
+  messageDesc(file_agentmesh_v1_chat, 32);
 
 /**
  * @generated from message agentmesh.v1.GetAttachmentResponse
@@ -822,7 +1192,7 @@ export type GetAttachmentResponse = Message<"agentmesh.v1.GetAttachmentResponse"
  * Use `create(GetAttachmentResponseSchema)` to create a new message.
  */
 export const GetAttachmentResponseSchema: GenMessage<GetAttachmentResponse> = /*@__PURE__*/
-  messageDesc(file_agentmesh_v1_chat, 25);
+  messageDesc(file_agentmesh_v1_chat, 33);
 
 /**
  * @generated from enum agentmesh.v1.TranscriptKind
@@ -923,4 +1293,39 @@ export enum CommandDialog {
  */
 export const CommandDialogSchema: GenEnum<CommandDialog> = /*@__PURE__*/
   enumDesc(file_agentmesh_v1_chat, 1);
+
+/**
+ * What `RewindAgent` takes back.
+ *
+ * @generated from enum agentmesh.v1.RewindWhat
+ */
+export enum RewindWhat {
+  /**
+   * the conversation
+   *
+   * @generated from enum value: REWIND_WHAT_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: REWIND_WHAT_CONVERSATION = 1;
+   */
+  CONVERSATION = 1,
+
+  /**
+   * @generated from enum value: REWIND_WHAT_FILES = 2;
+   */
+  FILES = 2,
+
+  /**
+   * @generated from enum value: REWIND_WHAT_BOTH = 3;
+   */
+  BOTH = 3,
+}
+
+/**
+ * Describes the enum agentmesh.v1.RewindWhat.
+ */
+export const RewindWhatSchema: GenEnum<RewindWhat> = /*@__PURE__*/
+  enumDesc(file_agentmesh_v1_chat, 2);
 

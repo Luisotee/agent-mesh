@@ -17,6 +17,7 @@ public  final class RewindAgentRequest extends
   private RewindAgentRequest() {
     agent_ = "";
     entryId_ = "";
+    include_ = emptyProtobufList();
   }
   private int bitField0_;
   public static final int META_FIELD_NUMBER = 1;
@@ -198,6 +199,245 @@ public  final class RewindAgentRequest extends
     checkByteStringIsUtf8(value);
     entryId_ = value.toStringUtf8();
 
+  }
+
+  public static final int WHAT_FIELD_NUMBER = 4;
+  private int what_;
+  /**
+   * <code>.agentmesh.v1.RewindWhat what = 4 [json_name = "what"];</code>
+   * @return The enum numeric value on the wire for what.
+   */
+  @java.lang.Override
+  public int getWhatValue() {
+    return what_;
+  }
+  /**
+   * <code>.agentmesh.v1.RewindWhat what = 4 [json_name = "what"];</code>
+   * @return The what.
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.RewindWhat getWhat() {
+    dev.agentmesh.gen.agentmesh.v1.RewindWhat result = dev.agentmesh.gen.agentmesh.v1.RewindWhat.forNumber(what_);
+    return result == null ? dev.agentmesh.gen.agentmesh.v1.RewindWhat.UNRECOGNIZED : result;
+  }
+  /**
+   * <code>.agentmesh.v1.RewindWhat what = 4 [json_name = "what"];</code>
+   * @param value The enum numeric value on the wire for what to set.
+   */
+  private void setWhatValue(int value) {
+      what_ = value;
+  }
+  /**
+   * <code>.agentmesh.v1.RewindWhat what = 4 [json_name = "what"];</code>
+   * @param value The what to set.
+   * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+   */
+  private void setWhat(dev.agentmesh.gen.agentmesh.v1.RewindWhat value) {
+    what_ = value.getNumber();
+
+  }
+  /**
+   * <code>.agentmesh.v1.RewindWhat what = 4 [json_name = "what"];</code>
+   */
+  private void clearWhat() {
+
+    what_ = 0;
+  }
+
+  public static final int AT_FIELD_NUMBER = 5;
+  private com.google.protobuf.Timestamp at_;
+  /**
+   * <pre>
+   * That entry's `time`, as `ReadTranscript` gave it. Needed for files.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp at = 5 [json_name = "at"];</code>
+   */
+  @java.lang.Override
+  public boolean hasAt() {
+    return ((bitField0_ & 0x00000002) != 0);
+  }
+  /**
+   * <pre>
+   * That entry's `time`, as `ReadTranscript` gave it. Needed for files.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp at = 5 [json_name = "at"];</code>
+   */
+  @java.lang.Override
+  public com.google.protobuf.Timestamp getAt() {
+    return at_ == null ? com.google.protobuf.Timestamp.getDefaultInstance() : at_;
+  }
+  /**
+   * <pre>
+   * That entry's `time`, as `ReadTranscript` gave it. Needed for files.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp at = 5 [json_name = "at"];</code>
+   */
+  private void setAt(com.google.protobuf.Timestamp value) {
+    java.util.Objects.requireNonNull(value);
+    at_ = value;
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * That entry's `time`, as `ReadTranscript` gave it. Needed for files.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp at = 5 [json_name = "at"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeAt(com.google.protobuf.Timestamp value) {
+    java.util.Objects.requireNonNull(value);
+    if (at_ != null &&
+        at_ != com.google.protobuf.Timestamp.getDefaultInstance()) {
+      at_ =
+        com.google.protobuf.Timestamp.newBuilder(at_).mergeFrom(value).buildPartial();
+    } else {
+      at_ = value;
+    }
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * That entry's `time`, as `ReadTranscript` gave it. Needed for files.
+   * </pre>
+   *
+   * <code>.google.protobuf.Timestamp at = 5 [json_name = "at"];</code>
+   */
+  private void clearAt() {
+    at_ = null;
+    bitField0_ = (bitField0_ & ~0x00000002);
+  }
+
+  public static final int INCLUDE_FIELD_NUMBER = 6;
+  private com.google.protobuf.Internal.ProtobufList<java.lang.String> include_;
+  /**
+   * <pre>
+   * Files to take back although they also changed outside the agent's turns (`PreviewRewind`'s `kept`).
+   * </pre>
+   *
+   * <code>repeated string include = 6 [json_name = "include"];</code>
+   * @return A list containing the include.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.String> getIncludeList() {
+    return include_;
+  }
+  /**
+   * <pre>
+   * Files to take back although they also changed outside the agent's turns (`PreviewRewind`'s `kept`).
+   * </pre>
+   *
+   * <code>repeated string include = 6 [json_name = "include"];</code>
+   * @return The count of include.
+   */
+  @java.lang.Override
+  public int getIncludeCount() {
+    return include_.size();
+  }
+  /**
+   * <pre>
+   * Files to take back although they also changed outside the agent's turns (`PreviewRewind`'s `kept`).
+   * </pre>
+   *
+   * <code>repeated string include = 6 [json_name = "include"];</code>
+   * @param index The index of the element to return.
+   * @return The include at the given index.
+   */
+  @java.lang.Override
+  public java.lang.String getInclude(int index) {
+    return include_.get(index);
+  }
+  /**
+   * <pre>
+   * Files to take back although they also changed outside the agent's turns (`PreviewRewind`'s `kept`).
+   * </pre>
+   *
+   * <code>repeated string include = 6 [json_name = "include"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the include at the given index.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getIncludeBytes(int index) {
+    return com.google.protobuf.ByteString.copyFromUtf8(
+        include_.get(index));
+  }
+  private void ensureIncludeIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<java.lang.String> tmp =
+        include_;  if (!tmp.isModifiable()) {
+      include_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <pre>
+   * Files to take back although they also changed outside the agent's turns (`PreviewRewind`'s `kept`).
+   * </pre>
+   *
+   * <code>repeated string include = 6 [json_name = "include"];</code>
+   * @param index The index to set the value at.
+   * @param value The include to set.
+   */
+  private void setInclude(
+      int index, java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureIncludeIsMutable();
+    include_.set(index, value);
+  }
+  /**
+   * <pre>
+   * Files to take back although they also changed outside the agent's turns (`PreviewRewind`'s `kept`).
+   * </pre>
+   *
+   * <code>repeated string include = 6 [json_name = "include"];</code>
+   * @param value The include to add.
+   */
+  private void addInclude(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureIncludeIsMutable();
+    include_.add(value);
+  }
+  /**
+   * <pre>
+   * Files to take back although they also changed outside the agent's turns (`PreviewRewind`'s `kept`).
+   * </pre>
+   *
+   * <code>repeated string include = 6 [json_name = "include"];</code>
+   * @param values The include to add.
+   */
+  private void addAllInclude(
+      java.lang.Iterable<java.lang.String> values) {
+    ensureIncludeIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, include_);
+  }
+  /**
+   * <pre>
+   * Files to take back although they also changed outside the agent's turns (`PreviewRewind`'s `kept`).
+   * </pre>
+   *
+   * <code>repeated string include = 6 [json_name = "include"];</code>
+   */
+  private void clearInclude() {
+    include_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * Files to take back although they also changed outside the agent's turns (`PreviewRewind`'s `kept`).
+   * </pre>
+   *
+   * <code>repeated string include = 6 [json_name = "include"];</code>
+   * @param value The bytes of the include to add.
+   */
+  private void addIncludeBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    ensureIncludeIsMutable();
+    include_.add(value.toStringUtf8());
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.RewindAgentRequest parseFrom(
@@ -482,6 +722,252 @@ public  final class RewindAgentRequest extends
       return this;
     }
 
+    /**
+     * <code>.agentmesh.v1.RewindWhat what = 4 [json_name = "what"];</code>
+     * @return The enum numeric value on the wire for what.
+     */
+    @java.lang.Override
+    public int getWhatValue() {
+      return instance.getWhatValue();
+    }
+    /**
+     * <code>.agentmesh.v1.RewindWhat what = 4 [json_name = "what"];</code>
+     * @param value The what to set.
+     * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+     * @return This builder for chaining.
+     */
+    public Builder setWhatValue(int value) {
+      copyOnWrite();
+      instance.setWhatValue(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.RewindWhat what = 4 [json_name = "what"];</code>
+     * @return The what.
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.RewindWhat getWhat() {
+      return instance.getWhat();
+    }
+    /**
+     * <code>.agentmesh.v1.RewindWhat what = 4 [json_name = "what"];</code>
+     * @param value The enum numeric value on the wire for what to set.
+     * @return This builder for chaining.
+     */
+    public Builder setWhat(dev.agentmesh.gen.agentmesh.v1.RewindWhat value) {
+      copyOnWrite();
+      instance.setWhat(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.RewindWhat what = 4 [json_name = "what"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearWhat() {
+      copyOnWrite();
+      instance.clearWhat();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * That entry's `time`, as `ReadTranscript` gave it. Needed for files.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp at = 5 [json_name = "at"];</code>
+     */
+    @java.lang.Override
+    public boolean hasAt() {
+      return instance.hasAt();
+    }
+    /**
+     * <pre>
+     * That entry's `time`, as `ReadTranscript` gave it. Needed for files.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp at = 5 [json_name = "at"];</code>
+     */
+    @java.lang.Override
+    public com.google.protobuf.Timestamp getAt() {
+      return instance.getAt();
+    }
+    /**
+     * <pre>
+     * That entry's `time`, as `ReadTranscript` gave it. Needed for files.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp at = 5 [json_name = "at"];</code>
+     */
+    public Builder setAt(com.google.protobuf.Timestamp value) {
+      copyOnWrite();
+      instance.setAt(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * That entry's `time`, as `ReadTranscript` gave it. Needed for files.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp at = 5 [json_name = "at"];</code>
+     */
+    public Builder setAt(
+        com.google.protobuf.Timestamp.Builder builderForValue) {
+      copyOnWrite();
+      instance.setAt(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * That entry's `time`, as `ReadTranscript` gave it. Needed for files.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp at = 5 [json_name = "at"];</code>
+     */
+    public Builder mergeAt(com.google.protobuf.Timestamp value) {
+      copyOnWrite();
+      instance.mergeAt(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * That entry's `time`, as `ReadTranscript` gave it. Needed for files.
+     * </pre>
+     *
+     * <code>.google.protobuf.Timestamp at = 5 [json_name = "at"];</code>
+     */
+    public Builder clearAt() {  copyOnWrite();
+      instance.clearAt();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Files to take back although they also changed outside the agent's turns (`PreviewRewind`'s `kept`).
+     * </pre>
+     *
+     * <code>repeated string include = 6 [json_name = "include"];</code>
+     * @return A list containing the include.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.String>
+        getIncludeList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getIncludeList());
+    }
+    /**
+     * <pre>
+     * Files to take back although they also changed outside the agent's turns (`PreviewRewind`'s `kept`).
+     * </pre>
+     *
+     * <code>repeated string include = 6 [json_name = "include"];</code>
+     * @return The count of include.
+     */
+    @java.lang.Override
+    public int getIncludeCount() {
+      return instance.getIncludeCount();
+    }
+    /**
+     * <pre>
+     * Files to take back although they also changed outside the agent's turns (`PreviewRewind`'s `kept`).
+     * </pre>
+     *
+     * <code>repeated string include = 6 [json_name = "include"];</code>
+     * @param index The index of the element to return.
+     * @return The include at the given index.
+     */
+    @java.lang.Override
+    public java.lang.String getInclude(int index) {
+      return instance.getInclude(index);
+    }
+    /**
+     * <pre>
+     * Files to take back although they also changed outside the agent's turns (`PreviewRewind`'s `kept`).
+     * </pre>
+     *
+     * <code>repeated string include = 6 [json_name = "include"];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the include at the given index.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getIncludeBytes(int index) {
+      return instance.getIncludeBytes(index);
+    }
+    /**
+     * <pre>
+     * Files to take back although they also changed outside the agent's turns (`PreviewRewind`'s `kept`).
+     * </pre>
+     *
+     * <code>repeated string include = 6 [json_name = "include"];</code>
+     * @param index The index to set the value at.
+     * @param value The include to set.
+     * @return This builder for chaining.
+     */
+    public Builder setInclude(
+        int index, java.lang.String value) {
+      copyOnWrite();
+      instance.setInclude(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Files to take back although they also changed outside the agent's turns (`PreviewRewind`'s `kept`).
+     * </pre>
+     *
+     * <code>repeated string include = 6 [json_name = "include"];</code>
+     * @param value The include to add.
+     * @return This builder for chaining.
+     */
+    public Builder addInclude(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.addInclude(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Files to take back although they also changed outside the agent's turns (`PreviewRewind`'s `kept`).
+     * </pre>
+     *
+     * <code>repeated string include = 6 [json_name = "include"];</code>
+     * @param values The include to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllInclude(
+        java.lang.Iterable<java.lang.String> values) {
+      copyOnWrite();
+      instance.addAllInclude(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * Files to take back although they also changed outside the agent's turns (`PreviewRewind`'s `kept`).
+     * </pre>
+     *
+     * <code>repeated string include = 6 [json_name = "include"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearInclude() {
+      copyOnWrite();
+      instance.clearInclude();
+      return this;
+    }
+    /**
+     * <pre>
+     * Files to take back although they also changed outside the agent's turns (`PreviewRewind`'s `kept`).
+     * </pre>
+     *
+     * <code>repeated string include = 6 [json_name = "include"];</code>
+     * @param value The bytes of the include to add.
+     * @return This builder for chaining.
+     */
+    public Builder addIncludeBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.addIncludeBytes(value);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.RewindAgentRequest)
   }
   @java.lang.Override
@@ -502,10 +988,13 @@ public  final class RewindAgentRequest extends
             "meta_",
             "agent_",
             "entryId_",
+            "what_",
+            "at_",
+            "include_",
           };
           java.lang.String info =
-              "\u0000\u0003\u0000\u0001\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
-              "\u0208\u0003\u0208";
+              "\u0000\u0006\u0000\u0001\u0001\u0006\u0006\u0000\u0001\u0000\u0001\u1009\u0000\u0002" +
+              "\u0208\u0003\u0208\u0004\f\u0005\u1009\u0001\u0006\u021a";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

@@ -633,6 +633,9 @@ func (d *Daemon) ringAgent(ctx context.Context, a *v1.Agent, msgs []*v1.Message,
 	d.rt.mu.Lock()
 	rg.first = !d.rt.introduced[a.TerminalId]
 	d.rt.mu.Unlock()
+	if atPrompt(a.State) {
+		d.recordTurnStart(ctx, a) // before the doorbell's turn can change a file
+	}
 	line := Doorbell(msgs, rg.token)
 	if rg.first {
 		line += d.protocolPointer(a)

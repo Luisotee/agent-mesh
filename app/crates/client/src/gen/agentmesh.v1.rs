@@ -3373,14 +3373,154 @@ pub struct RewindAgentRequest {
     /// The transcript entry of the prompt to go back to before (`ReadTranscript`'s `id` of a USER entry).
     #[prost(string, tag = "3")]
     pub entry_id: ::prost::alloc::string::String,
+    #[prost(enumeration = "RewindWhat", tag = "4")]
+    pub what: i32,
+    /// That entry's `time`, as `ReadTranscript` gave it. Needed for files.
+    #[prost(message, optional, tag = "5")]
+    pub at: ::core::option::Option<::prost_types::Timestamp>,
+    /// Files to take back although they also changed outside the agent's turns (`PreviewRewind`'s `kept`).
+    #[prost(string, repeated, tag = "6")]
+    pub include: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct RewindAgentResponse {
-    /// The prompt's text, to edit and send again.
+    /// The prompt's text, to edit and send again (empty when only files went back).
     #[prost(string, tag = "1")]
     pub text: ::prost::alloc::string::String,
-    /// The conversation the agent reopens on (OpenCode keeps the one it had).
+    /// The conversation the agent goes on with.
     #[prost(string, tag = "2")]
+    pub session_id: ::prost::alloc::string::String,
+    /// The files written back or deleted.
+    #[prost(int32, tag = "3")]
+    pub files: i32,
+    /// Files that were to go back and were left alone (ignored or too large now, or in the way).
+    #[prost(string, repeated, tag = "4")]
+    pub left: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// For `UndoRewind`.
+    #[prost(string, tag = "5")]
+    pub rewind_id: ::prost::alloc::string::String,
+}
+/// A file that going back would change.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RewindFile {
+    #[prost(string, tag = "1")]
+    pub path: ::prost::alloc::string::String,
+    /// Lines added and removed since that point.
+    #[prost(int32, tag = "2")]
+    pub added: i32,
+    #[prost(int32, tag = "3")]
+    pub removed: i32,
+    #[prost(bool, tag = "4")]
+    pub binary: bool,
+    /// It was not there then: going back deletes it.
+    #[prost(bool, tag = "5")]
+    pub created: bool,
+    /// It was deleted since: going back brings it back.
+    #[prost(bool, tag = "6")]
+    pub deleted: bool,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct PreviewRewindRequest {
+    /// Agent id or name.
+    #[prost(string, tag = "1")]
+    pub agent: ::prost::alloc::string::String,
+    /// The prompt's transcript entry and its `time`, as `ReadTranscript` gave them.
+    #[prost(string, tag = "2")]
+    pub entry_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag = "3")]
+    pub at: ::core::option::Option<::prost_types::Timestamp>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct PreviewRewindResponse {
+    /// The files that would go back: changed during the agent's turns since that point.
+    #[prost(message, repeated, tag = "1")]
+    pub files: ::prost::alloc::vec::Vec<RewindFile>,
+    /// Of those, the ones also changed between its turns (by you, or another agent): kept unless included.
+    #[prost(message, repeated, tag = "2")]
+    pub kept: ::prost::alloc::vec::Vec<RewindFile>,
+    /// Why files can't go back here; empty when they can.
+    #[prost(string, tag = "3")]
+    pub files_unavailable: ::prost::alloc::string::String,
+    /// Why the conversation can't go back here; empty when it can.
+    #[prost(string, tag = "4")]
+    pub conversation_unavailable: ::prost::alloc::string::String,
+    /// Commits made on the branch since, and how many of them a remote has. They stay.
+    #[prost(int32, tag = "5")]
+    pub commits: i32,
+    #[prost(int32, tag = "6")]
+    pub commits_pushed: i32,
+    /// Agents this one has sent messages to since. The messages stay sent.
+    #[prost(string, repeated, tag = "7")]
+    pub sent_to: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// A lead's workers started since. They go on.
+    #[prost(string, repeated, tag = "8")]
+    pub workers: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// The agent is in a turn: interrupt it first.
+    #[prost(bool, tag = "9")]
+    pub working: bool,
+    /// No snapshot was taken as that prompt was sent (its CLI reports a typed prompt late, or it was sent mid-turn): files
+    /// go back to the last one before it.
+    #[prost(bool, tag = "10")]
+    pub approximate: bool,
+}
+/// One time an agent was taken back.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct Rewind {
+    #[prost(string, tag = "1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(string, tag = "2")]
+    pub agent_id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag = "3")]
+    pub time: ::core::option::Option<::prost_types::Timestamp>,
+    #[prost(enumeration = "RewindWhat", tag = "4")]
+    pub what: i32,
+    /// The time of the prompt it went back to before.
+    #[prost(message, optional, tag = "5")]
+    pub at: ::core::option::Option<::prost_types::Timestamp>,
+    /// That prompt's text, when the conversation went back.
+    #[prost(string, tag = "6")]
+    pub text: ::prost::alloc::string::String,
+    #[prost(int32, tag = "7")]
+    pub files: i32,
+    /// It has been put back.
+    #[prost(bool, tag = "8")]
+    pub undone: bool,
+    /// Why it can't be put back; empty when it can.
+    #[prost(string, tag = "9")]
+    pub undo_unavailable: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ListRewindsRequest {
+    /// Agent id or name.
+    #[prost(string, tag = "1")]
+    pub agent: ::prost::alloc::string::String,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct ListRewindsResponse {
+    #[prost(message, repeated, tag = "1")]
+    pub rewinds: ::prost::alloc::vec::Vec<Rewind>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UndoRewindRequest {
+    #[prost(message, optional, tag = "1")]
+    pub meta: ::core::option::Option<RequestMeta>,
+    /// Agent id or name.
+    #[prost(string, tag = "2")]
+    pub agent: ::prost::alloc::string::String,
+    /// The `Rewind.id`.
+    #[prost(string, tag = "3")]
+    pub rewind_id: ::prost::alloc::string::String,
+    /// Files to put back although they changed since, outside the agent's turns.
+    #[prost(string, repeated, tag = "4")]
+    pub include: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct UndoRewindResponse {
+    #[prost(int32, tag = "1")]
+    pub files: i32,
+    #[prost(string, repeated, tag = "2")]
+    pub left: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    #[prost(string, tag = "3")]
     pub session_id: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -3506,6 +3646,40 @@ impl CommandDialog {
             "COMMAND_DIALOG_UNSPECIFIED" => Some(Self::Unspecified),
             "COMMAND_DIALOG_BARE" => Some(Self::Bare),
             "COMMAND_DIALOG_ALWAYS" => Some(Self::Always),
+            _ => None,
+        }
+    }
+}
+/// What `RewindAgent` takes back.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum RewindWhat {
+    /// the conversation
+    Unspecified = 0,
+    Conversation = 1,
+    Files = 2,
+    Both = 3,
+}
+impl RewindWhat {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "REWIND_WHAT_UNSPECIFIED",
+            Self::Conversation => "REWIND_WHAT_CONVERSATION",
+            Self::Files => "REWIND_WHAT_FILES",
+            Self::Both => "REWIND_WHAT_BOTH",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "REWIND_WHAT_UNSPECIFIED" => Some(Self::Unspecified),
+            "REWIND_WHAT_CONVERSATION" => Some(Self::Conversation),
+            "REWIND_WHAT_FILES" => Some(Self::Files),
+            "REWIND_WHAT_BOTH" => Some(Self::Both),
             _ => None,
         }
     }
@@ -12515,15 +12689,29 @@ impl crate::rpc::Mesh {
         request.meta.get_or_insert_with(crate::rpc::meta);
         self.unary("InterruptAgent", &request)
     }
-    /// Take an agent's conversation back to before one of its prompts (Claude Code's Esc Esc, or OpenCode's `/undo`
-    /// typed once per prompt back to it). Claude: a copy cut before that prompt, under a new session id, and the agent
-    /// reopened on it, files and commits untouched. OpenCode: its own undo, which may revert files too; the session id
-    /// stays, and the reverted messages are hidden from the chat until a new prompt commits the undo. Sent mesh messages
-    /// stay sent either way. Refused while the agent works (interrupt it first), for a stopped OpenCode agent (resume it
-    /// first) and for a CLI whose conversation the daemon can't rewind. The prompt's text is returned, to edit and send again.
+    /// Go back to before one of an agent's prompts: its conversation, its files, or both. Conversation: a copy of the
+    /// session cut there (Claude Code, agy, Codex) or a fork before it (OpenCode 2), under a new session id, and the agent
+    /// reopened on it; OpenCode 1 types its own `/undo`. Files: those the agent's turns changed since are written back from
+    /// the daemon's snapshots; one also changed between its turns is kept unless `include` names it. The branch never
+    /// moves: commits, pushes and sent messages stay. Refused while the agent works (interrupt it first) and for what
+    /// `PreviewRewind` says is unavailable. What was there is saved first, so `UndoRewind` can put it back.
     pub fn rewind_agent(&self, mut request: RewindAgentRequest) -> crate::rpc::Call<RewindAgentResponse> {
         request.meta.get_or_insert_with(crate::rpc::meta);
         self.unary("RewindAgent", &request)
+    }
+    /// What going back to before a prompt would change and what would stay. Changes nothing.
+    pub fn preview_rewind(&self, request: PreviewRewindRequest) -> crate::rpc::Call<PreviewRewindResponse> {
+        self.unary("PreviewRewind", &request)
+    }
+    /// The times an agent was taken back, oldest first.
+    pub fn list_rewinds(&self, request: ListRewindsRequest) -> crate::rpc::Call<ListRewindsResponse> {
+        self.unary("ListRewinds", &request)
+    }
+    /// Put back what a `RewindAgent` took: the conversation it left and the files as they were just before. A file changed
+    /// since, outside the agent's turns, is kept unless `include` names it.
+    pub fn undo_rewind(&self, mut request: UndoRewindRequest) -> crate::rpc::Call<UndoRewindResponse> {
+        request.meta.get_or_insert_with(crate::rpc::meta);
+        self.unary("UndoRewind", &request)
     }
     /// Store a file for a prompt to an agent (the chat's paste, drop or file button, or a paste into its terminal) in
     /// its run's folder on the host, which may be another machine: the path returned goes in the prompt, and the CLI

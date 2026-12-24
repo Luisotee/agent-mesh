@@ -147,6 +147,59 @@ func (CommandDialog) EnumDescriptor() ([]byte, []int) {
 	return file_agentmesh_v1_chat_proto_rawDescGZIP(), []int{1}
 }
 
+// What `RewindAgent` takes back.
+type RewindWhat int32
+
+const (
+	RewindWhat_REWIND_WHAT_UNSPECIFIED  RewindWhat = 0 // the conversation
+	RewindWhat_REWIND_WHAT_CONVERSATION RewindWhat = 1
+	RewindWhat_REWIND_WHAT_FILES        RewindWhat = 2
+	RewindWhat_REWIND_WHAT_BOTH         RewindWhat = 3
+)
+
+// Enum value maps for RewindWhat.
+var (
+	RewindWhat_name = map[int32]string{
+		0: "REWIND_WHAT_UNSPECIFIED",
+		1: "REWIND_WHAT_CONVERSATION",
+		2: "REWIND_WHAT_FILES",
+		3: "REWIND_WHAT_BOTH",
+	}
+	RewindWhat_value = map[string]int32{
+		"REWIND_WHAT_UNSPECIFIED":  0,
+		"REWIND_WHAT_CONVERSATION": 1,
+		"REWIND_WHAT_FILES":        2,
+		"REWIND_WHAT_BOTH":         3,
+	}
+)
+
+func (x RewindWhat) Enum() *RewindWhat {
+	p := new(RewindWhat)
+	*p = x
+	return p
+}
+
+func (x RewindWhat) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (RewindWhat) Descriptor() protoreflect.EnumDescriptor {
+	return file_agentmesh_v1_chat_proto_enumTypes[2].Descriptor()
+}
+
+func (RewindWhat) Type() protoreflect.EnumType {
+	return &file_agentmesh_v1_chat_proto_enumTypes[2]
+}
+
+func (x RewindWhat) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use RewindWhat.Descriptor instead.
+func (RewindWhat) EnumDescriptor() ([]byte, []int) {
+	return file_agentmesh_v1_chat_proto_rawDescGZIP(), []int{2}
+}
+
 // One line of the conversation, in the order the CLI wrote it. Thinking, subagents' own turns and the CLI's
 // bookkeeping are left out.
 type TranscriptEntry struct {
@@ -1410,7 +1463,12 @@ type RewindAgentRequest struct {
 	// Agent id or name.
 	Agent string `protobuf:"bytes,2,opt,name=agent,proto3" json:"agent,omitempty"`
 	// The transcript entry of the prompt to go back to before (`ReadTranscript`'s `id` of a USER entry).
-	EntryId       string `protobuf:"bytes,3,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
+	EntryId string     `protobuf:"bytes,3,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
+	What    RewindWhat `protobuf:"varint,4,opt,name=what,proto3,enum=agentmesh.v1.RewindWhat" json:"what,omitempty"`
+	// That entry's `time`, as `ReadTranscript` gave it. Needed for files.
+	At *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=at,proto3" json:"at,omitempty"`
+	// Files to take back although they also changed outside the agent's turns (`PreviewRewind`'s `kept`).
+	Include       []string `protobuf:"bytes,6,rep,name=include,proto3" json:"include,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1466,12 +1524,39 @@ func (x *RewindAgentRequest) GetEntryId() string {
 	return ""
 }
 
+func (x *RewindAgentRequest) GetWhat() RewindWhat {
+	if x != nil {
+		return x.What
+	}
+	return RewindWhat_REWIND_WHAT_UNSPECIFIED
+}
+
+func (x *RewindAgentRequest) GetAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.At
+	}
+	return nil
+}
+
+func (x *RewindAgentRequest) GetInclude() []string {
+	if x != nil {
+		return x.Include
+	}
+	return nil
+}
+
 type RewindAgentResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The prompt's text, to edit and send again.
+	// The prompt's text, to edit and send again (empty when only files went back).
 	Text string `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
-	// The conversation the agent reopens on (OpenCode keeps the one it had).
-	SessionId     string `protobuf:"bytes,2,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	// The conversation the agent goes on with.
+	SessionId string `protobuf:"bytes,2,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	// The files written back or deleted.
+	Files int32 `protobuf:"varint,3,opt,name=files,proto3" json:"files,omitempty"`
+	// Files that were to go back and were left alone (ignored or too large now, or in the way).
+	Left []string `protobuf:"bytes,4,rep,name=left,proto3" json:"left,omitempty"`
+	// For `UndoRewind`.
+	RewindId      string `protobuf:"bytes,5,opt,name=rewind_id,json=rewindId,proto3" json:"rewind_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1520,6 +1605,636 @@ func (x *RewindAgentResponse) GetSessionId() string {
 	return ""
 }
 
+func (x *RewindAgentResponse) GetFiles() int32 {
+	if x != nil {
+		return x.Files
+	}
+	return 0
+}
+
+func (x *RewindAgentResponse) GetLeft() []string {
+	if x != nil {
+		return x.Left
+	}
+	return nil
+}
+
+func (x *RewindAgentResponse) GetRewindId() string {
+	if x != nil {
+		return x.RewindId
+	}
+	return ""
+}
+
+// A file that going back would change.
+type RewindFile struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Path  string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	// Lines added and removed since that point.
+	Added   int32 `protobuf:"varint,2,opt,name=added,proto3" json:"added,omitempty"`
+	Removed int32 `protobuf:"varint,3,opt,name=removed,proto3" json:"removed,omitempty"`
+	Binary  bool  `protobuf:"varint,4,opt,name=binary,proto3" json:"binary,omitempty"`
+	// It was not there then: going back deletes it.
+	Created bool `protobuf:"varint,5,opt,name=created,proto3" json:"created,omitempty"`
+	// It was deleted since: going back brings it back.
+	Deleted       bool `protobuf:"varint,6,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RewindFile) Reset() {
+	*x = RewindFile{}
+	mi := &file_agentmesh_v1_chat_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RewindFile) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RewindFile) ProtoMessage() {}
+
+func (x *RewindFile) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_chat_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RewindFile.ProtoReflect.Descriptor instead.
+func (*RewindFile) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_chat_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *RewindFile) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *RewindFile) GetAdded() int32 {
+	if x != nil {
+		return x.Added
+	}
+	return 0
+}
+
+func (x *RewindFile) GetRemoved() int32 {
+	if x != nil {
+		return x.Removed
+	}
+	return 0
+}
+
+func (x *RewindFile) GetBinary() bool {
+	if x != nil {
+		return x.Binary
+	}
+	return false
+}
+
+func (x *RewindFile) GetCreated() bool {
+	if x != nil {
+		return x.Created
+	}
+	return false
+}
+
+func (x *RewindFile) GetDeleted() bool {
+	if x != nil {
+		return x.Deleted
+	}
+	return false
+}
+
+type PreviewRewindRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Agent id or name.
+	Agent string `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
+	// The prompt's transcript entry and its `time`, as `ReadTranscript` gave them.
+	EntryId       string                 `protobuf:"bytes,2,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
+	At            *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=at,proto3" json:"at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreviewRewindRequest) Reset() {
+	*x = PreviewRewindRequest{}
+	mi := &file_agentmesh_v1_chat_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewRewindRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewRewindRequest) ProtoMessage() {}
+
+func (x *PreviewRewindRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_chat_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewRewindRequest.ProtoReflect.Descriptor instead.
+func (*PreviewRewindRequest) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_chat_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *PreviewRewindRequest) GetAgent() string {
+	if x != nil {
+		return x.Agent
+	}
+	return ""
+}
+
+func (x *PreviewRewindRequest) GetEntryId() string {
+	if x != nil {
+		return x.EntryId
+	}
+	return ""
+}
+
+func (x *PreviewRewindRequest) GetAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.At
+	}
+	return nil
+}
+
+type PreviewRewindResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The files that would go back: changed during the agent's turns since that point.
+	Files []*RewindFile `protobuf:"bytes,1,rep,name=files,proto3" json:"files,omitempty"`
+	// Of those, the ones also changed between its turns (by you, or another agent): kept unless included.
+	Kept []*RewindFile `protobuf:"bytes,2,rep,name=kept,proto3" json:"kept,omitempty"`
+	// Why files can't go back here; empty when they can.
+	FilesUnavailable string `protobuf:"bytes,3,opt,name=files_unavailable,json=filesUnavailable,proto3" json:"files_unavailable,omitempty"`
+	// Why the conversation can't go back here; empty when it can.
+	ConversationUnavailable string `protobuf:"bytes,4,opt,name=conversation_unavailable,json=conversationUnavailable,proto3" json:"conversation_unavailable,omitempty"`
+	// Commits made on the branch since, and how many of them a remote has. They stay.
+	Commits       int32 `protobuf:"varint,5,opt,name=commits,proto3" json:"commits,omitempty"`
+	CommitsPushed int32 `protobuf:"varint,6,opt,name=commits_pushed,json=commitsPushed,proto3" json:"commits_pushed,omitempty"`
+	// Agents this one has sent messages to since. The messages stay sent.
+	SentTo []string `protobuf:"bytes,7,rep,name=sent_to,json=sentTo,proto3" json:"sent_to,omitempty"`
+	// A lead's workers started since. They go on.
+	Workers []string `protobuf:"bytes,8,rep,name=workers,proto3" json:"workers,omitempty"`
+	// The agent is in a turn: interrupt it first.
+	Working bool `protobuf:"varint,9,opt,name=working,proto3" json:"working,omitempty"`
+	// No snapshot was taken as that prompt was sent (its CLI reports a typed prompt late, or it was sent mid-turn): files
+	// go back to the last one before it.
+	Approximate   bool `protobuf:"varint,10,opt,name=approximate,proto3" json:"approximate,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreviewRewindResponse) Reset() {
+	*x = PreviewRewindResponse{}
+	mi := &file_agentmesh_v1_chat_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewRewindResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewRewindResponse) ProtoMessage() {}
+
+func (x *PreviewRewindResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_chat_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewRewindResponse.ProtoReflect.Descriptor instead.
+func (*PreviewRewindResponse) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_chat_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *PreviewRewindResponse) GetFiles() []*RewindFile {
+	if x != nil {
+		return x.Files
+	}
+	return nil
+}
+
+func (x *PreviewRewindResponse) GetKept() []*RewindFile {
+	if x != nil {
+		return x.Kept
+	}
+	return nil
+}
+
+func (x *PreviewRewindResponse) GetFilesUnavailable() string {
+	if x != nil {
+		return x.FilesUnavailable
+	}
+	return ""
+}
+
+func (x *PreviewRewindResponse) GetConversationUnavailable() string {
+	if x != nil {
+		return x.ConversationUnavailable
+	}
+	return ""
+}
+
+func (x *PreviewRewindResponse) GetCommits() int32 {
+	if x != nil {
+		return x.Commits
+	}
+	return 0
+}
+
+func (x *PreviewRewindResponse) GetCommitsPushed() int32 {
+	if x != nil {
+		return x.CommitsPushed
+	}
+	return 0
+}
+
+func (x *PreviewRewindResponse) GetSentTo() []string {
+	if x != nil {
+		return x.SentTo
+	}
+	return nil
+}
+
+func (x *PreviewRewindResponse) GetWorkers() []string {
+	if x != nil {
+		return x.Workers
+	}
+	return nil
+}
+
+func (x *PreviewRewindResponse) GetWorking() bool {
+	if x != nil {
+		return x.Working
+	}
+	return false
+}
+
+func (x *PreviewRewindResponse) GetApproximate() bool {
+	if x != nil {
+		return x.Approximate
+	}
+	return false
+}
+
+// One time an agent was taken back.
+type Rewind struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Id      string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	AgentId string                 `protobuf:"bytes,2,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	Time    *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=time,proto3" json:"time,omitempty"`
+	What    RewindWhat             `protobuf:"varint,4,opt,name=what,proto3,enum=agentmesh.v1.RewindWhat" json:"what,omitempty"`
+	// The time of the prompt it went back to before.
+	At *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=at,proto3" json:"at,omitempty"`
+	// That prompt's text, when the conversation went back.
+	Text  string `protobuf:"bytes,6,opt,name=text,proto3" json:"text,omitempty"`
+	Files int32  `protobuf:"varint,7,opt,name=files,proto3" json:"files,omitempty"`
+	// It has been put back.
+	Undone bool `protobuf:"varint,8,opt,name=undone,proto3" json:"undone,omitempty"`
+	// Why it can't be put back; empty when it can.
+	UndoUnavailable string `protobuf:"bytes,9,opt,name=undo_unavailable,json=undoUnavailable,proto3" json:"undo_unavailable,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *Rewind) Reset() {
+	*x = Rewind{}
+	mi := &file_agentmesh_v1_chat_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Rewind) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Rewind) ProtoMessage() {}
+
+func (x *Rewind) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_chat_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Rewind.ProtoReflect.Descriptor instead.
+func (*Rewind) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_chat_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *Rewind) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Rewind) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+func (x *Rewind) GetTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Time
+	}
+	return nil
+}
+
+func (x *Rewind) GetWhat() RewindWhat {
+	if x != nil {
+		return x.What
+	}
+	return RewindWhat_REWIND_WHAT_UNSPECIFIED
+}
+
+func (x *Rewind) GetAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.At
+	}
+	return nil
+}
+
+func (x *Rewind) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *Rewind) GetFiles() int32 {
+	if x != nil {
+		return x.Files
+	}
+	return 0
+}
+
+func (x *Rewind) GetUndone() bool {
+	if x != nil {
+		return x.Undone
+	}
+	return false
+}
+
+func (x *Rewind) GetUndoUnavailable() string {
+	if x != nil {
+		return x.UndoUnavailable
+	}
+	return ""
+}
+
+type ListRewindsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Agent id or name.
+	Agent         string `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListRewindsRequest) Reset() {
+	*x = ListRewindsRequest{}
+	mi := &file_agentmesh_v1_chat_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListRewindsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListRewindsRequest) ProtoMessage() {}
+
+func (x *ListRewindsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_chat_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListRewindsRequest.ProtoReflect.Descriptor instead.
+func (*ListRewindsRequest) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_chat_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *ListRewindsRequest) GetAgent() string {
+	if x != nil {
+		return x.Agent
+	}
+	return ""
+}
+
+type ListRewindsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Rewinds       []*Rewind              `protobuf:"bytes,1,rep,name=rewinds,proto3" json:"rewinds,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListRewindsResponse) Reset() {
+	*x = ListRewindsResponse{}
+	mi := &file_agentmesh_v1_chat_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListRewindsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListRewindsResponse) ProtoMessage() {}
+
+func (x *ListRewindsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_chat_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListRewindsResponse.ProtoReflect.Descriptor instead.
+func (*ListRewindsResponse) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_chat_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *ListRewindsResponse) GetRewinds() []*Rewind {
+	if x != nil {
+		return x.Rewinds
+	}
+	return nil
+}
+
+type UndoRewindRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
+	// Agent id or name.
+	Agent string `protobuf:"bytes,2,opt,name=agent,proto3" json:"agent,omitempty"`
+	// The `Rewind.id`.
+	RewindId string `protobuf:"bytes,3,opt,name=rewind_id,json=rewindId,proto3" json:"rewind_id,omitempty"`
+	// Files to put back although they changed since, outside the agent's turns.
+	Include       []string `protobuf:"bytes,4,rep,name=include,proto3" json:"include,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UndoRewindRequest) Reset() {
+	*x = UndoRewindRequest{}
+	mi := &file_agentmesh_v1_chat_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UndoRewindRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UndoRewindRequest) ProtoMessage() {}
+
+func (x *UndoRewindRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_chat_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UndoRewindRequest.ProtoReflect.Descriptor instead.
+func (*UndoRewindRequest) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_chat_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *UndoRewindRequest) GetMeta() *RequestMeta {
+	if x != nil {
+		return x.Meta
+	}
+	return nil
+}
+
+func (x *UndoRewindRequest) GetAgent() string {
+	if x != nil {
+		return x.Agent
+	}
+	return ""
+}
+
+func (x *UndoRewindRequest) GetRewindId() string {
+	if x != nil {
+		return x.RewindId
+	}
+	return ""
+}
+
+func (x *UndoRewindRequest) GetInclude() []string {
+	if x != nil {
+		return x.Include
+	}
+	return nil
+}
+
+type UndoRewindResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Files         int32                  `protobuf:"varint,1,opt,name=files,proto3" json:"files,omitempty"`
+	Left          []string               `protobuf:"bytes,2,rep,name=left,proto3" json:"left,omitempty"`
+	SessionId     string                 `protobuf:"bytes,3,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UndoRewindResponse) Reset() {
+	*x = UndoRewindResponse{}
+	mi := &file_agentmesh_v1_chat_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UndoRewindResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UndoRewindResponse) ProtoMessage() {}
+
+func (x *UndoRewindResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_agentmesh_v1_chat_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UndoRewindResponse.ProtoReflect.Descriptor instead.
+func (*UndoRewindResponse) Descriptor() ([]byte, []int) {
+	return file_agentmesh_v1_chat_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *UndoRewindResponse) GetFiles() int32 {
+	if x != nil {
+		return x.Files
+	}
+	return 0
+}
+
+func (x *UndoRewindResponse) GetLeft() []string {
+	if x != nil {
+		return x.Left
+	}
+	return nil
+}
+
+func (x *UndoRewindResponse) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
 type AddAttachmentRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Meta  *RequestMeta           `protobuf:"bytes,1,opt,name=meta,proto3" json:"meta,omitempty"`
@@ -1536,7 +2251,7 @@ type AddAttachmentRequest struct {
 
 func (x *AddAttachmentRequest) Reset() {
 	*x = AddAttachmentRequest{}
-	mi := &file_agentmesh_v1_chat_proto_msgTypes[22]
+	mi := &file_agentmesh_v1_chat_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1548,7 +2263,7 @@ func (x *AddAttachmentRequest) String() string {
 func (*AddAttachmentRequest) ProtoMessage() {}
 
 func (x *AddAttachmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_chat_proto_msgTypes[22]
+	mi := &file_agentmesh_v1_chat_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1561,7 +2276,7 @@ func (x *AddAttachmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddAttachmentRequest.ProtoReflect.Descriptor instead.
 func (*AddAttachmentRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_chat_proto_rawDescGZIP(), []int{22}
+	return file_agentmesh_v1_chat_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *AddAttachmentRequest) GetMeta() *RequestMeta {
@@ -1602,7 +2317,7 @@ type AddAttachmentResponse struct {
 
 func (x *AddAttachmentResponse) Reset() {
 	*x = AddAttachmentResponse{}
-	mi := &file_agentmesh_v1_chat_proto_msgTypes[23]
+	mi := &file_agentmesh_v1_chat_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1614,7 +2329,7 @@ func (x *AddAttachmentResponse) String() string {
 func (*AddAttachmentResponse) ProtoMessage() {}
 
 func (x *AddAttachmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_chat_proto_msgTypes[23]
+	mi := &file_agentmesh_v1_chat_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1627,7 +2342,7 @@ func (x *AddAttachmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddAttachmentResponse.ProtoReflect.Descriptor instead.
 func (*AddAttachmentResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_chat_proto_rawDescGZIP(), []int{23}
+	return file_agentmesh_v1_chat_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *AddAttachmentResponse) GetPath() string {
@@ -1649,7 +2364,7 @@ type GetAttachmentRequest struct {
 
 func (x *GetAttachmentRequest) Reset() {
 	*x = GetAttachmentRequest{}
-	mi := &file_agentmesh_v1_chat_proto_msgTypes[24]
+	mi := &file_agentmesh_v1_chat_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1661,7 +2376,7 @@ func (x *GetAttachmentRequest) String() string {
 func (*GetAttachmentRequest) ProtoMessage() {}
 
 func (x *GetAttachmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_chat_proto_msgTypes[24]
+	mi := &file_agentmesh_v1_chat_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1674,7 +2389,7 @@ func (x *GetAttachmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAttachmentRequest.ProtoReflect.Descriptor instead.
 func (*GetAttachmentRequest) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_chat_proto_rawDescGZIP(), []int{24}
+	return file_agentmesh_v1_chat_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *GetAttachmentRequest) GetAgent() string {
@@ -1703,7 +2418,7 @@ type GetAttachmentResponse struct {
 
 func (x *GetAttachmentResponse) Reset() {
 	*x = GetAttachmentResponse{}
-	mi := &file_agentmesh_v1_chat_proto_msgTypes[25]
+	mi := &file_agentmesh_v1_chat_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1715,7 +2430,7 @@ func (x *GetAttachmentResponse) String() string {
 func (*GetAttachmentResponse) ProtoMessage() {}
 
 func (x *GetAttachmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_agentmesh_v1_chat_proto_msgTypes[25]
+	mi := &file_agentmesh_v1_chat_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1728,7 +2443,7 @@ func (x *GetAttachmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAttachmentResponse.ProtoReflect.Descriptor instead.
 func (*GetAttachmentResponse) Descriptor() ([]byte, []int) {
-	return file_agentmesh_v1_chat_proto_rawDescGZIP(), []int{25}
+	return file_agentmesh_v1_chat_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *GetAttachmentResponse) GetData() []byte {
@@ -1833,15 +2548,69 @@ const file_agentmesh_v1_chat_proto_rawDesc = "" +
 	"\x1aGetPromptSuggestionRequest\x12\x14\n" +
 	"\x05agent\x18\x01 \x01(\tR\x05agent\"1\n" +
 	"\x1bGetPromptSuggestionResponse\x12\x12\n" +
-	"\x04text\x18\x01 \x01(\tR\x04text\"t\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\"\xe8\x01\n" +
 	"\x12RewindAgentRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
 	"\x05agent\x18\x02 \x01(\tR\x05agent\x12\x19\n" +
-	"\bentry_id\x18\x03 \x01(\tR\aentryId\"H\n" +
+	"\bentry_id\x18\x03 \x01(\tR\aentryId\x12,\n" +
+	"\x04what\x18\x04 \x01(\x0e2\x18.agentmesh.v1.RewindWhatR\x04what\x12*\n" +
+	"\x02at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x18\n" +
+	"\ainclude\x18\x06 \x03(\tR\ainclude\"\x8f\x01\n" +
 	"\x13RewindAgentResponse\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x1d\n" +
 	"\n" +
-	"session_id\x18\x02 \x01(\tR\tsessionId\"\x83\x01\n" +
+	"session_id\x18\x02 \x01(\tR\tsessionId\x12\x14\n" +
+	"\x05files\x18\x03 \x01(\x05R\x05files\x12\x12\n" +
+	"\x04left\x18\x04 \x03(\tR\x04left\x12\x1b\n" +
+	"\trewind_id\x18\x05 \x01(\tR\brewindId\"\x9c\x01\n" +
+	"\n" +
+	"RewindFile\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x14\n" +
+	"\x05added\x18\x02 \x01(\x05R\x05added\x12\x18\n" +
+	"\aremoved\x18\x03 \x01(\x05R\aremoved\x12\x16\n" +
+	"\x06binary\x18\x04 \x01(\bR\x06binary\x12\x18\n" +
+	"\acreated\x18\x05 \x01(\bR\acreated\x12\x18\n" +
+	"\adeleted\x18\x06 \x01(\bR\adeleted\"s\n" +
+	"\x14PreviewRewindRequest\x12\x14\n" +
+	"\x05agent\x18\x01 \x01(\tR\x05agent\x12\x19\n" +
+	"\bentry_id\x18\x02 \x01(\tR\aentryId\x12*\n" +
+	"\x02at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"\x8d\x03\n" +
+	"\x15PreviewRewindResponse\x12.\n" +
+	"\x05files\x18\x01 \x03(\v2\x18.agentmesh.v1.RewindFileR\x05files\x12,\n" +
+	"\x04kept\x18\x02 \x03(\v2\x18.agentmesh.v1.RewindFileR\x04kept\x12+\n" +
+	"\x11files_unavailable\x18\x03 \x01(\tR\x10filesUnavailable\x129\n" +
+	"\x18conversation_unavailable\x18\x04 \x01(\tR\x17conversationUnavailable\x12\x18\n" +
+	"\acommits\x18\x05 \x01(\x05R\acommits\x12%\n" +
+	"\x0ecommits_pushed\x18\x06 \x01(\x05R\rcommitsPushed\x12\x17\n" +
+	"\asent_to\x18\a \x03(\tR\x06sentTo\x12\x18\n" +
+	"\aworkers\x18\b \x03(\tR\aworkers\x12\x18\n" +
+	"\aworking\x18\t \x01(\bR\aworking\x12 \n" +
+	"\vapproximate\x18\n" +
+	" \x01(\bR\vapproximate\"\xaa\x02\n" +
+	"\x06Rewind\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
+	"\bagent_id\x18\x02 \x01(\tR\aagentId\x12.\n" +
+	"\x04time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\x12,\n" +
+	"\x04what\x18\x04 \x01(\x0e2\x18.agentmesh.v1.RewindWhatR\x04what\x12*\n" +
+	"\x02at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x12\n" +
+	"\x04text\x18\x06 \x01(\tR\x04text\x12\x14\n" +
+	"\x05files\x18\a \x01(\x05R\x05files\x12\x16\n" +
+	"\x06undone\x18\b \x01(\bR\x06undone\x12)\n" +
+	"\x10undo_unavailable\x18\t \x01(\tR\x0fundoUnavailable\"*\n" +
+	"\x12ListRewindsRequest\x12\x14\n" +
+	"\x05agent\x18\x01 \x01(\tR\x05agent\"E\n" +
+	"\x13ListRewindsResponse\x12.\n" +
+	"\arewinds\x18\x01 \x03(\v2\x14.agentmesh.v1.RewindR\arewinds\"\x8f\x01\n" +
+	"\x11UndoRewindRequest\x12-\n" +
+	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
+	"\x05agent\x18\x02 \x01(\tR\x05agent\x12\x1b\n" +
+	"\trewind_id\x18\x03 \x01(\tR\brewindId\x12\x18\n" +
+	"\ainclude\x18\x04 \x03(\tR\ainclude\"]\n" +
+	"\x12UndoRewindResponse\x12\x14\n" +
+	"\x05files\x18\x01 \x01(\x05R\x05files\x12\x12\n" +
+	"\x04left\x18\x02 \x03(\tR\x04left\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x03 \x01(\tR\tsessionId\"\x83\x01\n" +
 	"\x14AddAttachmentRequest\x12-\n" +
 	"\x04meta\x18\x01 \x01(\v2\x19.agentmesh.v1.RequestMetaR\x04meta\x12\x14\n" +
 	"\x05agent\x18\x02 \x01(\tR\x05agent\x12\x12\n" +
@@ -1867,7 +2636,13 @@ const file_agentmesh_v1_chat_proto_rawDesc = "" +
 	"\rCommandDialog\x12\x1e\n" +
 	"\x1aCOMMAND_DIALOG_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13COMMAND_DIALOG_BARE\x10\x01\x12\x19\n" +
-	"\x15COMMAND_DIALOG_ALWAYS\x10\x02B\xb2\x01\n" +
+	"\x15COMMAND_DIALOG_ALWAYS\x10\x02*t\n" +
+	"\n" +
+	"RewindWhat\x12\x1b\n" +
+	"\x17REWIND_WHAT_UNSPECIFIED\x10\x00\x12\x1c\n" +
+	"\x18REWIND_WHAT_CONVERSATION\x10\x01\x12\x15\n" +
+	"\x11REWIND_WHAT_FILES\x10\x02\x12\x14\n" +
+	"\x10REWIND_WHAT_BOTH\x10\x03B\xb2\x01\n" +
 	"\x10com.agentmesh.v1B\tChatProtoP\x01ZBgithub.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1;agentmeshv1\xa2\x02\x03AXX\xaa\x02\fAgentmesh.V1\xca\x02\fAgentmesh\\V1\xe2\x02\x18Agentmesh\\V1\\GPBMetadata\xea\x02\rAgentmesh::V1b\x06proto3"
 
 var (
@@ -1882,63 +2657,82 @@ func file_agentmesh_v1_chat_proto_rawDescGZIP() []byte {
 	return file_agentmesh_v1_chat_proto_rawDescData
 }
 
-var file_agentmesh_v1_chat_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_agentmesh_v1_chat_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_agentmesh_v1_chat_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_agentmesh_v1_chat_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
 var file_agentmesh_v1_chat_proto_goTypes = []any{
 	(TranscriptKind)(0),                 // 0: agentmesh.v1.TranscriptKind
 	(CommandDialog)(0),                  // 1: agentmesh.v1.CommandDialog
-	(*TranscriptEntry)(nil),             // 2: agentmesh.v1.TranscriptEntry
-	(*PromptQuestion)(nil),              // 3: agentmesh.v1.PromptQuestion
-	(*PromptOption)(nil),                // 4: agentmesh.v1.PromptOption
-	(*ReadTranscriptRequest)(nil),       // 5: agentmesh.v1.ReadTranscriptRequest
-	(*ReadTranscriptResponse)(nil),      // 6: agentmesh.v1.ReadTranscriptResponse
-	(*PromptAgentRequest)(nil),          // 7: agentmesh.v1.PromptAgentRequest
-	(*PromptAgentResponse)(nil),         // 8: agentmesh.v1.PromptAgentResponse
-	(*ListPromptsRequest)(nil),          // 9: agentmesh.v1.ListPromptsRequest
-	(*ListPromptsResponse)(nil),         // 10: agentmesh.v1.ListPromptsResponse
-	(*WithdrawPromptRequest)(nil),       // 11: agentmesh.v1.WithdrawPromptRequest
-	(*WithdrawPromptResponse)(nil),      // 12: agentmesh.v1.WithdrawPromptResponse
-	(*SendPromptAnywayRequest)(nil),     // 13: agentmesh.v1.SendPromptAnywayRequest
-	(*SendPromptAnywayResponse)(nil),    // 14: agentmesh.v1.SendPromptAnywayResponse
-	(*InterruptAgentRequest)(nil),       // 15: agentmesh.v1.InterruptAgentRequest
-	(*InterruptAgentResponse)(nil),      // 16: agentmesh.v1.InterruptAgentResponse
-	(*AgentCommand)(nil),                // 17: agentmesh.v1.AgentCommand
-	(*ListAgentCommandsRequest)(nil),    // 18: agentmesh.v1.ListAgentCommandsRequest
-	(*ListAgentCommandsResponse)(nil),   // 19: agentmesh.v1.ListAgentCommandsResponse
-	(*GetPromptSuggestionRequest)(nil),  // 20: agentmesh.v1.GetPromptSuggestionRequest
-	(*GetPromptSuggestionResponse)(nil), // 21: agentmesh.v1.GetPromptSuggestionResponse
-	(*RewindAgentRequest)(nil),          // 22: agentmesh.v1.RewindAgentRequest
-	(*RewindAgentResponse)(nil),         // 23: agentmesh.v1.RewindAgentResponse
-	(*AddAttachmentRequest)(nil),        // 24: agentmesh.v1.AddAttachmentRequest
-	(*AddAttachmentResponse)(nil),       // 25: agentmesh.v1.AddAttachmentResponse
-	(*GetAttachmentRequest)(nil),        // 26: agentmesh.v1.GetAttachmentRequest
-	(*GetAttachmentResponse)(nil),       // 27: agentmesh.v1.GetAttachmentResponse
-	(*timestamppb.Timestamp)(nil),       // 28: google.protobuf.Timestamp
-	(*RequestMeta)(nil),                 // 29: agentmesh.v1.RequestMeta
-	(*QueuedPrompt)(nil),                // 30: agentmesh.v1.QueuedPrompt
+	(RewindWhat)(0),                     // 2: agentmesh.v1.RewindWhat
+	(*TranscriptEntry)(nil),             // 3: agentmesh.v1.TranscriptEntry
+	(*PromptQuestion)(nil),              // 4: agentmesh.v1.PromptQuestion
+	(*PromptOption)(nil),                // 5: agentmesh.v1.PromptOption
+	(*ReadTranscriptRequest)(nil),       // 6: agentmesh.v1.ReadTranscriptRequest
+	(*ReadTranscriptResponse)(nil),      // 7: agentmesh.v1.ReadTranscriptResponse
+	(*PromptAgentRequest)(nil),          // 8: agentmesh.v1.PromptAgentRequest
+	(*PromptAgentResponse)(nil),         // 9: agentmesh.v1.PromptAgentResponse
+	(*ListPromptsRequest)(nil),          // 10: agentmesh.v1.ListPromptsRequest
+	(*ListPromptsResponse)(nil),         // 11: agentmesh.v1.ListPromptsResponse
+	(*WithdrawPromptRequest)(nil),       // 12: agentmesh.v1.WithdrawPromptRequest
+	(*WithdrawPromptResponse)(nil),      // 13: agentmesh.v1.WithdrawPromptResponse
+	(*SendPromptAnywayRequest)(nil),     // 14: agentmesh.v1.SendPromptAnywayRequest
+	(*SendPromptAnywayResponse)(nil),    // 15: agentmesh.v1.SendPromptAnywayResponse
+	(*InterruptAgentRequest)(nil),       // 16: agentmesh.v1.InterruptAgentRequest
+	(*InterruptAgentResponse)(nil),      // 17: agentmesh.v1.InterruptAgentResponse
+	(*AgentCommand)(nil),                // 18: agentmesh.v1.AgentCommand
+	(*ListAgentCommandsRequest)(nil),    // 19: agentmesh.v1.ListAgentCommandsRequest
+	(*ListAgentCommandsResponse)(nil),   // 20: agentmesh.v1.ListAgentCommandsResponse
+	(*GetPromptSuggestionRequest)(nil),  // 21: agentmesh.v1.GetPromptSuggestionRequest
+	(*GetPromptSuggestionResponse)(nil), // 22: agentmesh.v1.GetPromptSuggestionResponse
+	(*RewindAgentRequest)(nil),          // 23: agentmesh.v1.RewindAgentRequest
+	(*RewindAgentResponse)(nil),         // 24: agentmesh.v1.RewindAgentResponse
+	(*RewindFile)(nil),                  // 25: agentmesh.v1.RewindFile
+	(*PreviewRewindRequest)(nil),        // 26: agentmesh.v1.PreviewRewindRequest
+	(*PreviewRewindResponse)(nil),       // 27: agentmesh.v1.PreviewRewindResponse
+	(*Rewind)(nil),                      // 28: agentmesh.v1.Rewind
+	(*ListRewindsRequest)(nil),          // 29: agentmesh.v1.ListRewindsRequest
+	(*ListRewindsResponse)(nil),         // 30: agentmesh.v1.ListRewindsResponse
+	(*UndoRewindRequest)(nil),           // 31: agentmesh.v1.UndoRewindRequest
+	(*UndoRewindResponse)(nil),          // 32: agentmesh.v1.UndoRewindResponse
+	(*AddAttachmentRequest)(nil),        // 33: agentmesh.v1.AddAttachmentRequest
+	(*AddAttachmentResponse)(nil),       // 34: agentmesh.v1.AddAttachmentResponse
+	(*GetAttachmentRequest)(nil),        // 35: agentmesh.v1.GetAttachmentRequest
+	(*GetAttachmentResponse)(nil),       // 36: agentmesh.v1.GetAttachmentResponse
+	(*timestamppb.Timestamp)(nil),       // 37: google.protobuf.Timestamp
+	(*RequestMeta)(nil),                 // 38: agentmesh.v1.RequestMeta
+	(*QueuedPrompt)(nil),                // 39: agentmesh.v1.QueuedPrompt
 }
 var file_agentmesh_v1_chat_proto_depIdxs = []int32{
-	28, // 0: agentmesh.v1.TranscriptEntry.time:type_name -> google.protobuf.Timestamp
+	37, // 0: agentmesh.v1.TranscriptEntry.time:type_name -> google.protobuf.Timestamp
 	0,  // 1: agentmesh.v1.TranscriptEntry.kind:type_name -> agentmesh.v1.TranscriptKind
-	3,  // 2: agentmesh.v1.TranscriptEntry.questions:type_name -> agentmesh.v1.PromptQuestion
-	4,  // 3: agentmesh.v1.PromptQuestion.options:type_name -> agentmesh.v1.PromptOption
-	2,  // 4: agentmesh.v1.ReadTranscriptResponse.entries:type_name -> agentmesh.v1.TranscriptEntry
-	29, // 5: agentmesh.v1.PromptAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	30, // 6: agentmesh.v1.PromptAgentResponse.queued:type_name -> agentmesh.v1.QueuedPrompt
-	30, // 7: agentmesh.v1.ListPromptsResponse.prompts:type_name -> agentmesh.v1.QueuedPrompt
-	29, // 8: agentmesh.v1.WithdrawPromptRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	30, // 9: agentmesh.v1.WithdrawPromptResponse.prompt:type_name -> agentmesh.v1.QueuedPrompt
-	29, // 10: agentmesh.v1.SendPromptAnywayRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	29, // 11: agentmesh.v1.InterruptAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	4,  // 2: agentmesh.v1.TranscriptEntry.questions:type_name -> agentmesh.v1.PromptQuestion
+	5,  // 3: agentmesh.v1.PromptQuestion.options:type_name -> agentmesh.v1.PromptOption
+	3,  // 4: agentmesh.v1.ReadTranscriptResponse.entries:type_name -> agentmesh.v1.TranscriptEntry
+	38, // 5: agentmesh.v1.PromptAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	39, // 6: agentmesh.v1.PromptAgentResponse.queued:type_name -> agentmesh.v1.QueuedPrompt
+	39, // 7: agentmesh.v1.ListPromptsResponse.prompts:type_name -> agentmesh.v1.QueuedPrompt
+	38, // 8: agentmesh.v1.WithdrawPromptRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	39, // 9: agentmesh.v1.WithdrawPromptResponse.prompt:type_name -> agentmesh.v1.QueuedPrompt
+	38, // 10: agentmesh.v1.SendPromptAnywayRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	38, // 11: agentmesh.v1.InterruptAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
 	1,  // 12: agentmesh.v1.AgentCommand.dialog:type_name -> agentmesh.v1.CommandDialog
-	17, // 13: agentmesh.v1.ListAgentCommandsResponse.commands:type_name -> agentmesh.v1.AgentCommand
-	29, // 14: agentmesh.v1.RewindAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	29, // 15: agentmesh.v1.AddAttachmentRequest.meta:type_name -> agentmesh.v1.RequestMeta
-	16, // [16:16] is the sub-list for method output_type
-	16, // [16:16] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	18, // 13: agentmesh.v1.ListAgentCommandsResponse.commands:type_name -> agentmesh.v1.AgentCommand
+	38, // 14: agentmesh.v1.RewindAgentRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	2,  // 15: agentmesh.v1.RewindAgentRequest.what:type_name -> agentmesh.v1.RewindWhat
+	37, // 16: agentmesh.v1.RewindAgentRequest.at:type_name -> google.protobuf.Timestamp
+	37, // 17: agentmesh.v1.PreviewRewindRequest.at:type_name -> google.protobuf.Timestamp
+	25, // 18: agentmesh.v1.PreviewRewindResponse.files:type_name -> agentmesh.v1.RewindFile
+	25, // 19: agentmesh.v1.PreviewRewindResponse.kept:type_name -> agentmesh.v1.RewindFile
+	37, // 20: agentmesh.v1.Rewind.time:type_name -> google.protobuf.Timestamp
+	2,  // 21: agentmesh.v1.Rewind.what:type_name -> agentmesh.v1.RewindWhat
+	37, // 22: agentmesh.v1.Rewind.at:type_name -> google.protobuf.Timestamp
+	28, // 23: agentmesh.v1.ListRewindsResponse.rewinds:type_name -> agentmesh.v1.Rewind
+	38, // 24: agentmesh.v1.UndoRewindRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	38, // 25: agentmesh.v1.AddAttachmentRequest.meta:type_name -> agentmesh.v1.RequestMeta
+	26, // [26:26] is the sub-list for method output_type
+	26, // [26:26] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_agentmesh_v1_chat_proto_init() }
@@ -1953,8 +2747,8 @@ func file_agentmesh_v1_chat_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agentmesh_v1_chat_proto_rawDesc), len(file_agentmesh_v1_chat_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   26,
+			NumEnums:      3,
+			NumMessages:   34,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
