@@ -28,8 +28,8 @@ The English text is the key, so there is no file of ids to keep and no translati
 
 Each part's `check.sh` runs `scripts/lang.py check <part>`: a visible text outside these calls, a call whose text is not written out, a `t` stored once, or a translation that lost a placeholder or gained markup, fails. Files listed in `shared/lang/todo.txt` are only checked for the second and third; the list may only shrink. The check reads text, not meaning: it misses a short lower-case text such as `'checks failing'`, so whoever converts a file reads all of it.
 
-`scripts/lang.py texts [<part>]` prints every marked text.
+`scripts/lang.py texts [<part>]` prints every marked text. `scripts/lang.py mark <file>…` wraps the plain cases of a web, app or Android file (JSX text and attributes, a `.child("…")`, a `Text("…")`), about one in five; run the part's check and read the rest of the file by hand.
 
 ## Catalogs
 
-`shared/lang/<tag>.json`, one for all four: `texts` (English to translation, or to a plural's forms by category) and `patterns` (the same for `en` and `say` templates, which an app matches back against the text it was given; a text cut short by the daemon matches nothing and shows in English).
+`shared/lang/<tag>.json`, one for all four: `texts` (English to translation, or to a plural's forms by category) and `patterns` (the same for `en` and `say` templates, which an app matches back against the text it was given; a template with no placeholder goes in `texts`, and a text the daemon cut short matches nothing and shows in English).
