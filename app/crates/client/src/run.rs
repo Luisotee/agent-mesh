@@ -6,8 +6,9 @@ use std::time::{Duration, SystemTime};
 use tokio::sync::watch;
 use tokio::time::{sleep, timeout};
 
+use crate::Call;
 use crate::host::Host;
-use crate::proto::{GetCostRequest, GetRunOverviewRequest, OverviewSince, RunOverview};
+use crate::proto::{BacklogItem, GetCostRequest, GetRunOverviewRequest, ListBacklogRequest, OverviewSince, RemoveBacklogItemRequest, RequestBacklogStartRequest, RunOverview};
 use crate::state::{HostState, millis};
 use crate::store::Store;
 use crate::usage::PlanUse;
@@ -27,6 +28,9 @@ pub struct RunPage {
     /// The plans the run used, the most used first.
     pub plans: Option<Arc<Vec<PlanUse>>>,
     pub plans_error: Option<String>,
+    /// What the lead keeps for later, the oldest first.
+    pub backlog: Arc<Vec<BacklogItem>>,
+    pub backlog_error: Option<String>,
 }
 
 impl Host {
@@ -41,6 +45,7 @@ impl Host {
             tokio::select! {
                 () = read_overview(&host, &run, looked, &mut seen, &publish) => {}
                 () = read_cost(&host, &run, &publish) => {}
+                () = read_backlog(&host, &run, &publish) => {}
                 () = publish.closed() => {}
             }
             if seen > 0 {
@@ -48,6 +53,26 @@ impl Host {
             }
         });
         page
+    }
+
+    /// Asks a run's lead to start a piece of work it keeps for later.
+    pub fn start_backlog(&self, id: &str) -> Call<()> {
+        let (host, id) = (self.clone(), id.to_owned());
+        Call::spawn(self.runtime(), async move {
+            let answer = host.api().request_backlog_start(RequestBacklogStartRequest { id, ..Default::default() }).await;
+            host.backlog_moved().notify_one();
+            answer.map(drop)
+        })
+    }
+
+    /// Drops a piece of work kept for later.
+    pub fn drop_backlog(&self, id: &str) -> Call<()> {
+        let (host, id) = (self.clone(), id.to_owned());
+        Call::spawn(self.runtime(), async move {
+            let answer = host.api().remove_backlog_item(RemoveBacklogItemRequest { id, ..Default::default() }).await;
+            host.backlog_moved().notify_one();
+            answer.map(drop)
+        })
     }
 }
 
@@ -83,6 +108,28 @@ async fn read_cost(host: &Host, run: &str, page: &Page) {
             p.plans_error = answer.as_ref().err().map(|e| e.message.clone());
             if let Ok(r) = answer {
                 p.plans = Some(Arc::new(r.plans.iter().map(PlanUse::of).collect()));
+            }
+        });
+    }
+}
+
+/// The host has no event for the backlog: it is read as the run's events move, and after a change made here.
+async fn read_backlog(host: &Host, run: &str, page: &Page) {
+    let mut moves = Moves::of(host, run, OVERVIEW_PAUSE);
+    loop {
+        tokio::select! {
+            on = moves.next() => if !on { return },
+            () = host.backlog_moved().notified() => {}
+        }
+        let answer = host.api().list_backlog(ListBacklogRequest { run_id: run.to_owned() }).await;
+        // An older host has none.
+        let known = !answer.as_ref().is_err_and(|e| e.is_unimplemented());
+        moves.failed = known && answer.is_err();
+        page.send_modify(|p| {
+            let p = Arc::make_mut(p);
+            p.backlog_error = answer.as_ref().err().filter(|_| known).map(|e| e.message.clone());
+            if let Ok(r) = answer {
+                p.backlog = Arc::new(r.items);
             }
         });
     }

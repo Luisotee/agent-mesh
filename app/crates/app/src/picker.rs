@@ -40,6 +40,8 @@ pub enum Target {
     New,
     /// One more worker of this run.
     Worker(String),
+    /// What carries out this agent's plan, picked beside Approve.
+    Plan(String),
 }
 
 #[derive(Default)]
@@ -47,10 +49,14 @@ pub struct Picker {
     pub draft: Draft,
     /// Of one more worker: its own, so that choosing it leaves the new lead's alone.
     pub worker: Draft,
+    /// Of the plans that wait, by their agent.
+    pub(crate) plans: HashMap<String, Draft>,
+    no_plan: Draft,
     /// The host's models, what they were read for, and its pick for one more worker.
     choices: Option<(Target, Arc<Vec<CliModels>>, Option<String>)>,
     asked: Option<Target>,
-    pub(crate) open: bool,
+    /// Whose list of models is open.
+    pub(crate) open: Option<Target>,
     pub(crate) search: Option<(Entity<InputState>, Subscription)>,
     /// The CLI picked in a source's heading, and the account, by source.
     pub(crate) via: HashMap<String, String>,
@@ -92,14 +98,29 @@ fn chip(id: &'static str, icon: AnyElement, label: impl Into<SharedString>, name
     )
 }
 
+impl Target {
+    /// Whose choices these are: a plan's are its agent's, which the box under the same chat has read already.
+    fn read_as(&self) -> Self {
+        if let Self::Plan(agent) = self { Self::Agent(agent.clone()) } else { self.clone() }
+    }
+}
+
 impl Picker {
     /// The draft a target that is no live agent is chosen in.
     pub fn draft_of(&self, target: &Target) -> &Draft {
-        if matches!(target, Target::Worker(_)) { &self.worker } else { &self.draft }
+        match target {
+            Target::Worker(_) => &self.worker,
+            Target::Plan(agent) => self.plans.get(agent).unwrap_or(&self.no_plan),
+            _ => &self.draft,
+        }
     }
 
     fn draft_mut(&mut self, target: &Target) -> &mut Draft {
-        if matches!(target, Target::Worker(_)) { &mut self.worker } else { &mut self.draft }
+        match target {
+            Target::Worker(_) => &mut self.worker,
+            Target::Plan(agent) => self.plans.entry(agent.clone()).or_default(),
+            _ => &mut self.draft,
+        }
     }
 }
 
@@ -117,11 +138,12 @@ impl Shell {
     }
 
     fn load_choices(&mut self, target: Target, cx: &mut Context<Self>) {
+        let target = target.read_as();
         self.picker.asked = Some(target.clone());
         let Some(slot) = self.slot() else { return };
         let mut route = None;
         let request = match &target {
-            Target::Agent(id) => ListModelChoicesRequest { agent: id.clone(), ..Default::default() },
+            Target::Agent(id) | Target::Plan(id) => ListModelChoicesRequest { agent: id.clone(), ..Default::default() },
             Target::New => ListModelChoicesRequest { role: "lead".to_owned(), ..Default::default() },
             Target::Worker(run) => {
                 let repo = self.state().agents.values().find(|a| a.run_id == *run && a.role() == AgentRole::Root).map(|a| a.repo.clone()).unwrap_or_default();
@@ -147,14 +169,14 @@ impl Shell {
     }
 
     pub(crate) fn clis(&self, target: &Target) -> Arc<Vec<CliModels>> {
-        self.picker.choices.as_ref().filter(|c| c.0 == *target).map(|c| c.1.clone()).unwrap_or_default()
+        self.picker.choices.as_ref().filter(|c| c.0 == target.read_as()).map(|c| c.1.clone()).unwrap_or_default()
     }
 
     /// The CLI and model the target is on; empty for a draft that leaves them to the host.
     pub(crate) fn on(&self, target: &Target) -> (String, String, String) {
         match target {
             Target::Agent(id) => self.state().agents.get(id).map_or_else(Default::default, |a: &Arc<Agent>| (a.kind.clone(), shown_model(a).to_owned(), shown_effort(a).to_owned())),
-            Target::New | Target::Worker(_) => {
+            Target::New | Target::Worker(_) | Target::Plan(_) => {
                 let d = self.picker.draft_of(target);
                 (d.kind.clone(), d.model.clone(), d.effort.clone())
             }
@@ -201,7 +223,7 @@ impl Shell {
                 });
                 self.run_call(call, window, cx);
             }
-            Target::New | Target::Worker(_) => {
+            Target::New | Target::Worker(_) | Target::Plan(_) => {
                 let d = self.picker.draft_mut(target);
                 d.kind = kind.unwrap_or_else(|| d.kind.clone());
                 d.model = model.unwrap_or_else(|| d.model.clone());
@@ -254,10 +276,11 @@ impl Shell {
         };
         let mark = parts::vendor_mark(look::vendor(&cli, &runs), 14.);
         // No tooltip over the open list.
-        let trigger = chip("model-chip", mark, label, "Model", cx).when(!self.picker.open, |c| c.tip("Model"));
+        let trigger = chip("model-chip", mark, label, "Model", cx).when(self.picker.open.is_none(), |c| c.tip("Model"));
         let me = cx.entity();
         let (of, open_for) = (target.clone(), target.clone());
-        if self.picker.open {
+        let shown = self.picker.open.as_ref() == Some(target);
+        if shown {
             let total: usize = model_count(self.state(), &self.clis(target), &kind, &model);
             // None yet while the choices are read.
             if total > 0
@@ -268,12 +291,12 @@ impl Shell {
                 search.update(cx, |s, cx| s.set_placeholder(format!("Search {total} models"), window, cx));
             }
         }
-        Popover::new("model-picker")
+        Popover::new(if matches!(target, Target::Plan(_)) { "plan-model-picker" } else { "model-picker" })
             .anchor(Anchor::BottomLeft)
             .p_0()
-            .open(self.picker.open)
+            .open(shown)
             .on_open_change(cx.listener(move |this, open: &bool, window, cx| {
-                this.picker.open = *open;
+                this.picker.open = open.then(|| open_for.clone());
                 if *open {
                     this.load_choices(open_for.clone(), cx);
                     this.picker.at = 0;
@@ -294,15 +317,27 @@ impl Shell {
     }
 
     pub(crate) fn pick_model(&mut self, target: &Target, kind: &str, model: &str, account: &str, window: &mut Window, cx: &mut Context<Self>) {
-        self.picker.open = false;
-        if !matches!(target, Target::Agent(_)) {
-            self.picker.draft_mut(target).account = account.to_owned();
-        }
-        self.switch(target, Some(kind.to_owned()), Some(model.to_owned()), None, account, window, cx);
+        self.picker.open = None;
+        // The effort stays as it is where the new model has it; else the host picks one.
+        let had = match target {
+            Target::Agent(_) => self.on(target).2,
+            Target::New | Target::Worker(_) | Target::Plan(_) => {
+                let draft = self.picker.draft_mut(target);
+                draft.account = account.to_owned();
+                draft.effort.clone()
+            }
+        };
+        let effort = Some(had).filter(|e| efforts_of(&self.clis(target), kind, model).contains(e)).unwrap_or_default();
+        self.switch(target, Some(kind.to_owned()), Some(model.to_owned()), Some(effort), account, window, cx);
     }
 
     pub(crate) fn render_effort_chip(&self, target: &Target, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let (kind, model, effort) = self.runs_on(target);
+        let (mut kind, model, effort) = self.runs_on(target);
+        if let Target::Plan(agent) = target
+            && kind.is_empty()
+        {
+            kind = self.state().agents.get(agent).map(|a| a.kind.clone()).unwrap_or_default();
+        }
         let efforts = efforts_of(&self.clis(target), &kind, &model);
         let label = if effort.is_empty() { "Automatic".to_owned() } else { effort_label(&effort) };
         if effort.is_empty() && efforts.is_empty() {
@@ -312,14 +347,15 @@ impl Shell {
         let me = cx.entity();
         let of = target.clone();
         Some(
-            chip("effort-chip", icon, label, "Effort", cx)
+            chip(if matches!(target, Target::Plan(_)) { "plan-effort-chip" } else { "effort-chip" }, icon, label, "Effort", cx)
                 .tip("Effort")
                 .dropdown_menu(move |mut menu, _, cx| {
                     let efforts = efforts_of(&me.read(cx).clis(&of), &kind, &model);
                     for e in efforts {
+                        let named = matches!(of, Target::Plan(_)).then(|| kind.clone());
                         let (me, of, value) = (me.clone(), of.clone(), e.clone());
                         menu = menu.item(PopupMenuItem::new(effort_label(&e)).checked(e == effort).on_click(move |_, window, cx| {
-                            me.update(cx, |this, cx| this.switch(&of, None, None, Some(value.clone()), "", window, cx));
+                            me.update(cx, |this, cx| this.switch(&of, named.clone(), None, Some(value.clone()), "", window, cx));
                         }));
                     }
                     menu

@@ -4,6 +4,7 @@
 mod about;
 mod accounts;
 mod agent;
+mod earlier;
 mod guidance;
 mod history;
 mod hosts;
@@ -50,6 +51,7 @@ pub enum Screen {
     About,
     ProjectSettings,
     PullRequests,
+    Earlier,
     Lead,
     Agent,
     Shell,
@@ -58,7 +60,7 @@ pub enum Screen {
 impl Screen {
     /// The screens of the app, in the order the side pane lists them.
     pub const APP: [Self; 10] = [Self::Settings, Self::Accounts, Self::Hosts, Self::Services, Self::Knowledge, Self::Secrets, Self::Guidance, Self::Plugins, Self::Recording, Self::About];
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 16] = [
         Self::Settings,
         Self::Accounts,
         Self::Hosts,
@@ -71,6 +73,7 @@ impl Screen {
         Self::About,
         Self::ProjectSettings,
         Self::PullRequests,
+        Self::Earlier,
         Self::Lead,
         Self::Agent,
         Self::Shell,
@@ -90,6 +93,7 @@ impl Screen {
             Self::About => "About",
             Self::ProjectSettings => "Project settings",
             Self::PullRequests => "Pull requests",
+            Self::Earlier => "Earlier runs",
             Self::Lead => "Run details",
             Self::Agent => "Agent details",
             Self::Shell => "Project shell",
@@ -110,6 +114,7 @@ impl Screen {
             Self::About => IconName::Info,
             Self::ProjectSettings => IconName::SlidersHorizontal,
             Self::PullRequests => IconName::GitPullRequest,
+            Self::Earlier => IconName::Clock,
             Self::Lead => IconName::Crown,
             Self::Agent => IconName::Bot,
             Self::Shell => IconName::SquareTerminal,
@@ -130,6 +135,7 @@ impl Screen {
             Self::About => "screen-about",
             Self::ProjectSettings => "screen-project-settings",
             Self::PullRequests => "screen-pull-requests",
+            Self::Earlier => "screen-earlier",
             Self::Lead => "screen-lead",
             Self::Agent => "screen-agent",
             Self::Shell => "screen-shell",
@@ -138,7 +144,7 @@ impl Screen {
 
     /// Belongs to the open project: the side pane keeps its leads.
     pub fn of_project(self) -> bool {
-        matches!(self, Self::ProjectSettings | Self::PullRequests | Self::Lead | Self::Agent | Self::Shell)
+        matches!(self, Self::ProjectSettings | Self::PullRequests | Self::Earlier | Self::Lead | Self::Agent | Self::Shell)
     }
 
     pub fn build(self, ctx: Ctx, window: &mut Window, cx: &mut App) -> AnyView {
@@ -155,6 +161,7 @@ impl Screen {
             Self::About => cx.new(|cx| about::View::new(ctx, window, cx)).into(),
             Self::ProjectSettings => cx.new(|cx| project_settings::View::new(ctx, window, cx)).into(),
             Self::PullRequests => cx.new(|cx| pull_requests::View::new(ctx, window, cx)).into(),
+            Self::Earlier => cx.new(|cx| earlier::View::new(ctx, window, cx)).into(),
             Self::Lead => cx.new(|cx| lead::View::new(ctx, window, cx)).into(),
             Self::Agent => cx.new(|cx| agent::View::new(ctx, window, cx)).into(),
             Self::Shell => cx.new(|cx| shell::View::new(ctx, window, cx)).into(),
@@ -196,6 +203,11 @@ impl Ctx {
 
 /// A screen's frame: its header with `actions`, then `body`, which scrolls itself.
 pub fn page(screen: Screen, actions: impl IntoIterator<Item = AnyElement>, body: impl IntoElement, cx: &App) -> AnyElement {
+    page_of(screen, screen.name().into(), actions, body, cx)
+}
+
+/// [`page`] under the name of what it is about.
+pub fn page_of(screen: Screen, name: SharedString, actions: impl IntoIterator<Item = AnyElement>, body: impl IntoElement, cx: &App) -> AnyElement {
     let rail = Rail::of(cx);
     v_flex()
         .size_full()
@@ -210,7 +222,7 @@ pub fn page(screen: Screen, actions: impl IntoIterator<Item = AnyElement>, body:
                 .pb(px(12.))
                 .pl(px(28.))
                 .child(parts::icon(screen.icon(), 24.).text_color(rail.muted))
-                .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().text_size(px(23.)).font_weight(FontWeight(720.)).child(screen.name()))
+                .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().text_size(px(23.)).font_weight(FontWeight(720.)).child(name))
                 .children(actions),
         )
         .child(v_flex().flex_1().min_h_0().child(body))

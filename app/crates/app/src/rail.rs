@@ -3,6 +3,7 @@
 
 use agent_mesh_client::lists::{Bucket, Lead, Lists, Stage};
 use agent_mesh_client::proto::AgentState;
+use agent_mesh_client::words::doing;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{h_flex, v_flex};
@@ -102,13 +103,20 @@ impl Shell {
         })
     }
 
-    /// Each lead and what it is at, one a line.
+    /// Each lead and what it is at, one a line, in its sidebar row's word unless anyone of its team needs the user.
     fn said(&self, of: &[&Entry<'_>]) -> Option<SharedString> {
-        let lines: Vec<String> = of
-            .iter()
-            .flat_map(|e| self.ranked(e, &e.leads).into_iter().map(|l| format!("{}: {}", if l.run.title.is_empty() { "New run" } else { &l.run.title }, lead_at(e.lists, l).word())))
-            .collect();
+        let lines: Vec<String> =
+            of.iter().flat_map(|e| self.ranked(e, &e.leads).into_iter().map(|l| format!("{}: {}", if l.run.title.is_empty() { "New run" } else { &l.run.title }, self.lead_word(e, l)))).collect();
         (!lines.is_empty()).then(|| SharedString::from(format!("{}\n{}", of[0].name, lines.join("\n"))))
+    }
+
+    fn lead_word(&self, e: &Entry<'_>, l: &Lead) -> String {
+        let state = self.hosts.iter().find(|s| s.host.id() == e.host).map(|s| &s.state);
+        match (lead_at(e.lists, l), state, &l.agent) {
+            (LeadAt::Asks, ..) => "Needs you".to_owned(),
+            (_, Some(state), Some(agent)) => doing(state, agent),
+            _ => "Idle".to_owned(),
+        }
     }
 
     /// One of the leads has news and none asks.
@@ -247,9 +255,7 @@ impl Shell {
                     .gap(px(4.))
                     .py(px(8.))
                     .child(
-                        Avatar::new(56., IconName::Waypoints, rail.fg, rail.bg)
-                            .badge(status.as_ref().map_or(parts::Badge::None, |s| s.badge))
-                            .says(status.as_ref().map(|s| s.words.clone()).unwrap_or_default()),
+                        Avatar::new(56., IconName::Waypoints, rail.fg, rail.bg).badge(status.as_ref().map_or(parts::Badge::None, |s| s.badge)).says(setup.map(|a| doing(state, a)).unwrap_or_default()),
                     )
                     .child(caption("Operator", CAPTION, if operator_open { rail.fg } else { rail.muted }, 650.)),
             );
@@ -306,6 +312,10 @@ impl Shell {
                         .accessibility_label(label.clone())
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.nav.all_projects = !this.nav.all_projects;
+                            // A project whose runs are all over is known only from those.
+                            if let Some(slot) = this.slot().filter(|_| this.nav.all_projects) {
+                                slot.host.load_closed();
+                            }
                             this.filter.update(cx, |f, cx| f.set_value("", window, cx));
                             cx.notify();
                         }))

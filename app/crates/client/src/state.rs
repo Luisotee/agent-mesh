@@ -12,8 +12,8 @@ use crate::lists::Lists;
 use crate::proto::event::Payload;
 use crate::proto::subscribe_events_response::Frame;
 use crate::proto::{
-    Account, ActorClass, Agent, AgentPullRequests, AgentState, AgentWait, AgentWaitRow, Device, Event, GetUsageResponse, HelloResponse, Message, PendingPermission, Profile, QueuedPrompt, Run,
-    RunDecision, RunStatus, Setting, SettingChanged, Shell, ShellChange, UserNotice, Waiting,
+    Account, ActorClass, Agent, AgentPullRequests, AgentRole, AgentState, AgentWait, AgentWaitRow, Device, Event, GetUsageResponse, HelloResponse, Message, PendingPermission, Profile, QueuedPrompt,
+    Run, RunDecision, RunStatus, Setting, SettingChanged, Shell, ShellChange, UserNotice, Waiting,
 };
 use crate::usage::Usage;
 
@@ -104,6 +104,20 @@ pub struct Activity {
     pub notice: UserNotice,
 }
 
+/// A run that is over, as the host lists it: a snapshot has only the open ones.
+#[derive(Clone, Debug)]
+pub struct Closed {
+    pub run: Arc<Run>,
+    pub agents: Arc<Vec<Agent>>,
+}
+
+impl Closed {
+    /// The folder its lead works in, which is what places the run; empty when it has no lead left.
+    pub fn repo(&self) -> &str {
+        self.agents.iter().filter(|a| a.role() == AgentRole::Root).min_by_key(|a| a.archived).map_or("", |a| &a.repo)
+    }
+}
+
 /// Everything known of one host.
 #[derive(Clone, Default)]
 pub struct HostState {
@@ -118,6 +132,13 @@ pub struct HostState {
     pub synced: bool,
     pub runs: Map<Run>,
     pub agents: Map<Agent>,
+    /// The runs that are over, newest first: the newest few, or all once asked for ([`crate::Host::load_closed`]). Kept beside the live ones, so
+    /// that they cost the lists nothing; [`crate::Host::show_closed`] brings some in.
+    pub closed: Option<Arc<Vec<Closed>>>,
+    /// More of them are on their way.
+    pub closed_reading: bool,
+    /// Why some of them could not be read the last time.
+    pub closed_error: Option<Arc<str>>,
     /// The messages seen, by run id.
     pub messages: Map<RunMessages>,
     /// The last messages the host's events told of as sent, oldest first, and how many there were in all.
@@ -234,8 +255,14 @@ impl HostState {
             Frame::Snapshot(s) => {
                 self.synced = true;
                 self.snapshots += 1;
-                replace_map(&mut self.runs, s.runs.iter().map(|r| (r.id.clone(), r.clone())));
-                replace_map(&mut self.agents, s.agents.iter().map(|a| (a.id.clone(), a.clone())));
+                // Only the open ones are listed: one that is missing was closed, or deleted, which the reading of the closed
+                // ones tells.
+                let open: BTreeSet<&str> = s.runs.iter().map(|r| r.id.as_str()).collect();
+                let over: Vec<Run> = self.runs.values().filter(|r| !open.contains(r.id.as_str())).map(|r| Run { status: RunStatus::Closed.into(), ..(**r).clone() }).collect();
+                let listed: BTreeSet<&str> = s.agents.iter().map(|a| a.id.as_str()).collect();
+                let theirs: Vec<Agent> = self.agents.values().filter(|a| !listed.contains(a.id.as_str()) && over.iter().any(|r| r.id == a.run_id)).map(|a| (**a).clone()).collect();
+                replace_map(&mut self.runs, over.into_iter().chain(s.runs.iter().cloned()).map(|r| (r.id.clone(), r)));
+                replace_map(&mut self.agents, theirs.into_iter().chain(s.agents.iter().cloned()).map(|a| (a.id.clone(), a)));
                 self.activity_read = s.activity_read.as_ref().map(|m| m.seq);
                 retain(&mut self.messages, |run, _| self.runs.contains_key(run));
                 retain(&mut self.prompts, |agent, _| self.agents.contains_key(agent));
@@ -513,11 +540,36 @@ impl HostState {
         for a in all {
             self.push_activity(a);
         }
+        self.show_told();
+    }
+
+    /// Brings in the closed runs that news not read yet is about, so that it can say their agents' titles and open them.
+    pub(crate) fn show_told(&mut self) {
+        let (Some(closed), Some(read)) = (self.closed.clone(), self.activity_read) else { return };
+        let told: BTreeSet<String> = self.activity.iter().filter(|a| a.seq > read && !self.agents.contains_key(&a.notice.agent_id)).map(|a| a.notice.agent_id.clone()).collect();
+        for c in closed.iter().filter(|c| c.agents.iter().any(|a| told.contains(&a.id))) {
+            self.show_closed(c);
+        }
+    }
+
+    pub(crate) fn show_closed(&mut self, c: &Closed) {
+        if !self.runs.contains_key(&c.run.id) {
+            self.put_run(Some(&c.run));
+            self.merge_agents((*c.agents).clone());
+        }
     }
 
     pub(crate) fn put_run(&mut self, run: Option<&Run>) {
         if let Some(r) = run {
             put(&mut self.runs, &r.id, r.clone());
+        }
+    }
+
+    /// The host's whole list of runs: those it no longer has are gone here too.
+    pub(crate) fn keep_runs(&mut self, listed: &BTreeSet<&str>) {
+        let gone: Vec<String> = self.runs.values().filter(|r| r.status() == RunStatus::Closed && !listed.contains(r.id.as_str())).map(|r| r.id.clone()).collect();
+        for run in gone {
+            self.drop_run(&run);
         }
     }
 
@@ -527,11 +579,20 @@ impl HostState {
         }
     }
 
+    /// `planner`'s plan is built by `executor`.
+    pub(crate) fn handed_over(&mut self, planner: &str, executor: &str) {
+        edit(&mut self.agents, planner, |a| executor.clone_into(&mut a.executor_id));
+        edit(&mut self.agents, executor, |a| planner.clone_into(&mut a.planner_id));
+    }
+
     /// The host forgot a run: it and everything held for it or its agents goes.
     fn drop_run(&mut self, run: &str) {
         let gone: Vec<Arc<Agent>> = self.agents.values().filter(|a| a.run_id == run).cloned().collect();
         self.drop_agents(&gone.iter().map(|a| a.id.as_str()).collect());
         retain(&mut self.runs, |id, _| id != run);
+        if let Some(closed) = &mut self.closed {
+            retain_vec(closed, |c| c.run.id != run);
+        }
         retain(&mut self.messages, |id, _| id != run);
         retain(&mut self.decisions, |id, _| id != run);
         retain_vec(&mut self.waiting, |w| w.run_id != run);
@@ -611,7 +672,9 @@ impl HostState {
 
     /// A prompt the host answered as queued, before its event arrives.
     pub(crate) fn add_prompt(&mut self, q: &QueuedPrompt) {
-        if !self.prompts_done.contains(&q.id) && !self.prompts.get(&q.agent_id).is_some_and(|l| l.iter().any(|x| x.id == q.id)) {
+        // The event may be here already, and only the answer has the draft the prompt waits behind.
+        let known = self.prompts.get(&q.agent_id).is_some_and(|l| l.iter().any(|x| x.id == q.id));
+        if !self.prompts_done.contains(&q.id) && (!known || !q.held_text.is_empty()) {
             self.put_prompt(q);
         }
     }
@@ -628,8 +691,10 @@ impl HostState {
     /// An agent's queue as the host listed it, unless it changed here since the listing was asked for.
     pub(crate) fn set_prompts(&mut self, agent: &str, list: Vec<QueuedPrompt>, touched: u64) {
         if self.prompt_touches(agent) == touched {
-            let list = list.into_iter().filter(|q| !self.prompts_done.contains(&q.id)).collect();
-            put(&mut self.prompts, agent, list);
+            let list: Vec<QueuedPrompt> = list.into_iter().filter(|q| !self.prompts_done.contains(&q.id)).collect();
+            if self.prompts.get(agent).map_or(&[][..], |l| l.as_slice()) != list {
+                put(&mut self.prompts, agent, list);
+            }
         }
     }
 

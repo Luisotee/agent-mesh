@@ -8,9 +8,11 @@ use std::sync::Arc;
 
 use agent_mesh_client::lists::{Ask, Stage, WaitingItem};
 use agent_mesh_client::prompts::Form;
-use agent_mesh_client::proto::{Agent, AgentState, AgentWaitKind, DecidePermissionRequest, ElicitationField, ElicitationRequest, PendingPermission, PermissionKind, PromptQuestion};
+use agent_mesh_client::proto::{
+    Agent, AgentPhase, AgentRole, AgentState, AgentWaitKind, DecidePermissionRequest, ElicitationField, ElicitationRequest, PendingPermission, PermissionKind, PromptQuestion,
+};
 use agent_mesh_client::state::millis;
-use agent_mesh_client::{Call, is_web_link};
+use agent_mesh_client::{BuildOn, Call, is_web_link};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -21,6 +23,7 @@ use gpui_kit::*;
 use crate::look;
 use crate::pages::kit;
 use crate::parts::{self, Badge};
+use crate::picker;
 use crate::shell::Shell;
 use crate::theme::Rail;
 
@@ -59,9 +62,9 @@ fn need_card(title: impl Into<SharedString>, rail: &Rail) -> Div {
 impl Shell {
     /// Says why a call failed; a success shows through the host's events.
     pub(crate) fn run_call<T: Send + 'static>(&self, call: Call<T>, window: &mut Window, cx: &mut Context<Self>) {
-        cx.spawn_in(window, async move |_, cx| {
+        cx.spawn_in(window, async move |this, cx| {
             if let Err(e) = call.await {
-                let _ = cx.update(|window, cx| window.toast(kit::failed(&e.message), cx));
+                let _ = this.update_in(cx, |this, window, cx| window.toast(kit::failed(&agent_mesh_client::words::named(this.state(), &e.message)), cx));
             }
         })
         .detach();
@@ -127,15 +130,19 @@ impl Shell {
             let bubble = self.sent_bubble(&held.id, &held.text, held.at, cx);
             rows.push(
                 v_flex()
+                    .w_full()
                     .items_end()
                     .child(bubble.opacity(0.6))
                     .child(
                         h_flex()
+                            .w_full()
+                            .flex_wrap()
+                            .justify_end()
                             .gap(px(8.))
                             .items_center()
                             .text_size(px(13.))
                             .text_color(rail.muted)
-                            .child(held.error.clone().unwrap_or_else(|| "Sent when the host is back".to_owned()))
+                            .child(div().max_w_full().child(held.error.clone().unwrap_or_else(|| "Sent when the host is back".to_owned())))
                             .child(action(SharedString::from(format!("retry-{retry}")), "Retry", rail.soft, rail.fg, cx).on_click(cx.listener(move |this, _, _, _| {
                                 if let Some(c) = &this.open_chat {
                                     c.chat.retry_held(&retry);
@@ -151,25 +158,48 @@ impl Shell {
             );
         }
         for q in state.prompts.get(&agent.id).into_iter().flat_map(|l| l.iter()) {
-            let (withdraw, send) = (q.id.clone(), q.id.clone());
-            let (of, to) = (agent.id.clone(), agent.id.clone());
+            let withdraw = q.id.clone();
+            let of = agent.id.clone();
+            let (why, there) = agent_mesh_client::words::held(&q.held);
+            // The host sends over a draft only when it is told which: the one the user was shown.
+            let over = (q.held == "draft" && !q.held_text.is_empty()).then(|| {
+                let (to, send, draft) = (agent.id.clone(), q.id.clone(), q.held_text.clone());
+                action(SharedString::from(format!("now-{send}")), "Send anyway", rail.soft, rail.fg, cx).on_click(cx.listener(move |_, _, window, cx| {
+                    let (me, to, send, draft) = (cx.weak_entity(), to.clone(), send.clone(), draft.clone());
+                    let what = format!("Its terminal holds this draft, which is cleared:\n\n{}", kit::exact(&draft));
+                    kit::confirm("Send over the draft?".to_owned(), what, "Send anyway", window, cx, move |window, cx| {
+                        let _ = me.update(cx, |this, cx| {
+                            let Some(slot) = this.slot() else { return };
+                            let call = slot.host.send_prompt_anyway(&to, &send, &draft);
+                            this.run_call(call, window, cx);
+                        });
+                    });
+                }))
+            });
+            let look = (there && !self.splits()).then(|| {
+                action(SharedString::from(format!("look-{}", q.id)), "Open terminal", rail.soft, rail.fg, cx).on_click(cx.listener(|this, _, _, cx| {
+                    this.nav.terminal = true;
+                    cx.notify();
+                }))
+            });
             let bubble = self.sent_bubble(&q.id, &q.text, millis(q.created_at), cx);
             rows.push(
                 v_flex()
+                    .w_full()
                     .items_end()
                     .child(bubble.opacity(0.6))
                     .child(
                         h_flex()
+                            .w_full()
+                            .flex_wrap()
+                            .justify_end()
                             .gap(px(8.))
                             .items_center()
                             .text_size(px(13.))
                             .text_color(rail.muted)
-                            .child(if q.held.is_empty() { "Queued".to_owned() } else { format!("Held: {}", q.held) })
-                            .child(action(SharedString::from(format!("now-{send}")), "Send now", rail.soft, rail.fg, cx).on_click(cx.listener(move |this, _, window, cx| {
-                                let Some(slot) = this.slot() else { return };
-                                let call = slot.host.send_prompt_anyway(&to, &send, "");
-                                this.run_call(call, window, cx);
-                            })))
+                            .child(div().max_w_full().child(why))
+                            .children(look)
+                            .children(over)
                             .child(
                                 action(SharedString::from(format!("withdraw-{withdraw}")), "Take back", rail.soft, rail.fg, cx)
                                     .on_click(cx.listener(move |this, _, window, cx| this.take_back(of.clone(), withdraw.clone(), window, cx))),
@@ -402,6 +432,29 @@ impl Shell {
         input
     }
 
+    /// The model and effort that carry `agent`'s plan out: the host's choice until one is picked.
+    fn build_on(&mut self, agent: &str, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let rail = Rail::of(cx);
+        let target = picker::Target::Plan(agent.to_owned());
+        let picked = self.picker.plans.contains_key(agent);
+        let of = agent.to_owned();
+        let back = picked.then(|| {
+            kit::icon_button("plan-automatic", IconName::RotateCcw, "Automatic", cx).on_click(cx.listener(move |this, _, _, cx| {
+                this.picker.plans.remove(&of);
+                cx.notify();
+            }))
+        });
+        h_flex()
+            .flex_wrap()
+            .items_center()
+            .gap(px(4.))
+            .child(div().text_size(px(13.5)).text_color(rail.muted).child("Build with"))
+            .child(self.render_model_chip(&target, window, cx))
+            .children(self.render_effort_chip(&target, cx))
+            .children(back)
+            .into_any_element()
+    }
+
     fn waiting_card(&mut self, item: &WaitingItem, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let rail = Rail::of(cx);
         let id = &item.agent.id;
@@ -420,13 +473,18 @@ impl Shell {
                         kit::go(slot.host.answer(&of, &body), window, cx, move |(), window, cx| input.update(cx, |input, cx| input.set_value("", window, cx)));
                     })
                 });
+                // What builds it, for a plan the host itself approves: the lead's own go on by an answer.
+                let build = (plan && item.agent.role() == AgentRole::Worker && item.agent.phase() == AgentPhase::Planning).then(|| self.build_on(id, window, cx));
                 // Typed changes are not an approval.
                 let approve = plan.then(|| {
                     action(SharedString::from(format!("approve-{}", m.id)), "Approve", rail.need, rail.onneed, cx).disabled(typed).on_click(cx.listener(move |this, _, window, cx| {
                         let Some(slot) = this.slot() else { return };
                         let state = slot.host.state();
                         let who = agent_mesh_client::words::short_name(&agent);
-                        kit::go(slot.host.approve_plan(&agent), window, cx, move |on, window, cx| {
+                        let to = this.picker.draft_of(&picker::Target::Plan(agent.id.clone())).clone();
+                        let (me, id) = (cx.weak_entity(), agent.id.clone());
+                        kit::go(slot.host.approve_plan(&agent, BuildOn { kind: to.kind, model: to.model, effort: to.effort }), window, cx, move |on, window, cx| {
+                            let _ = me.update(cx, |this, _| this.picker.plans.remove(&id));
                             if let Some(on) = on {
                                 let with = if on.model.is_empty() { agent_mesh_client::models::cli_name(&on.kind).to_owned() } else { look::model_name(&state, &on.kind, &on.model) };
                                 window.toast(Toast::said(format!("{who} now builds with {}", format!("{with} {}", on.effort).trim_end())).details(on.why), cx);
@@ -434,9 +492,11 @@ impl Shell {
                         });
                     }))
                 });
+                let body = if plan { m.body.clone() } else { agent_mesh_client::words::named(self.state(), &m.body) };
                 need_card(if plan { "Plan to approve" } else { "Question for you" }, &rail)
-                    .child(div().text_size(px(15.)).child(parts::markdown(SharedString::from(format!("wait-{}", m.id)), m.body.clone())))
+                    .child(div().text_size(px(15.)).child(parts::markdown(SharedString::from(format!("wait-{}", m.id)), body)))
                     .child(Input::new(&input))
+                    .children(build)
                     .child(h_flex().gap(px(8.)).children(approve).child(send))
             }
             Ask::Input(words) => need_card("Waiting in the terminal", &rail).child(div().text_size(px(15.)).child(words.clone())).child(h_flex().child(
@@ -483,6 +543,8 @@ impl Shell {
         if !quiet && (status.badge != Badge::Idle || lead) {
             return None;
         }
+        // The sidebar's word for it.
+        let doing = agent_mesh_client::words::doing(self.state(), agent);
         Some(
             h_flex()
                 .ml(px(45.))
@@ -496,7 +558,7 @@ impl Shell {
                 .border_dashed()
                 .border_color(rail.line)
                 .child(parts::icon(IconName::Moon, 16.).text_color(rail.pause))
-                .child(div().flex_1().text_color(rail.muted).child(if quiet { "Quiet" } else { "Idle" }))
+                .child(div().flex_1().text_color(rail.muted).child(doing))
                 .into_any_element(),
         )
     }

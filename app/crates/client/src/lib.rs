@@ -60,7 +60,7 @@ pub(crate) mod term_proto {
 pub use client::{Client, Config, Events};
 pub use error::{Code, Error, Result};
 pub use events::{Event, Notice};
-pub use host::Host;
+pub use host::{BuildOn, Host};
 pub use hosts::{HostInfo, HostKind};
 pub use link::{PairingLink, SCHEME, is_web_link};
 pub use local::{LocalDaemon, LocalFix, LocalState};
