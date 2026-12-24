@@ -44,15 +44,15 @@ fn line(parts: &[&str]) -> String {
 }
 
 /// An open pull request, else (only when it works on nothing new) the merged one; a closed one is not on the road.
-fn pr_of(a: &OverviewAgent) -> Option<&PullRequest> {
-    let at_rest = matches!(a.stage(), AgentStage::Unspecified | AgentStage::Done);
+fn pr_of(a: &OverviewAgent, rests: bool) -> Option<&PullRequest> {
+    let at_rest = rests && matches!(a.stage(), AgentStage::Unspecified | AgentStage::Done);
     a.pull_requests.iter().find(|p| p.state == "open" || p.state == "unknown").or_else(|| a.pull_requests.iter().find(|p| p.state == "merged").filter(|_| at_rest))
 }
 
-/// `said` is the word the lists have for the agent, so that one state reads as one word everywhere.
-fn task(a: &OverviewAgent, said: Option<&str>, repo: &str) -> Task {
+/// `said` is the word the lists have for the agent, so that one state reads as one word everywhere; `rests` is theirs too.
+fn task(a: &OverviewAgent, said: Option<&str>, rests: bool, repo: &str) -> Task {
     let stage = a.stage();
-    let pr = pr_of(a);
+    let pr = pr_of(a, rests);
     let number = pr.map_or(0, |p| p.number);
     let mut out = Task {
         agent_id: a.agent_id.clone(),
@@ -205,10 +205,11 @@ pub fn tasks(o: &RunOverview, s: &HostState, repo: &str) -> Vec<Task> {
             continue;
         }
         let said = s.agents.get(&a.agent_id).map(|agent| words::doing(s, agent));
+        let rests = s.lists.agents.get(&a.agent_id).is_none_or(|v| v.rests);
         let repo = own(&a.agent_id);
         let mut t = match prompt {
-            Some(_) => task(&OverviewAgent { stage: AgentStage::NeedsYou as i32, ..a.clone() }, said.as_deref(), repo),
-            None => task(a, said.as_deref(), repo),
+            Some(_) => task(&OverviewAgent { stage: AgentStage::NeedsYou as i32, ..a.clone() }, said.as_deref(), rests, repo),
+            None => task(a, said.as_deref(), rests, repo),
         };
         // One whose process has ended is history, whatever way it ended, unless it waits on the user.
         if let Some(agent) = s.agents.get(&a.agent_id).filter(|g| !is_alive(g) && g.pending_reopen.is_none() && !t.needs) {

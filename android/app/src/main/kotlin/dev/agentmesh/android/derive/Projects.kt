@@ -199,14 +199,14 @@ fun LeadRow.workersBusy(waits: Map<String, AgentWait>): Int = leader?.let { work
 fun allWorkers(rows: List<WorkerRow>): List<WorkerRow> = rows.flatMap { listOf(it) + allWorkers(it.workers) }
 
 /**
- * The runs of one host as lead rows (archived agents but its lead left out, their children lifted). With [hideEnded], an ended agent stays in the tree only while it needs attention (something waits on the
+ * The runs of one host as lead rows (archived agents but its lead left out, their children lifted). With [hideEnded], an ended agent stays in the tree only while it is about to be brought back or needs attention (something waits on the
  * user from it, or it exited by failing: a crash, a lost terminal); one stopped or retired on purpose, or that finished,
  * folds into [LeadRow.ended]. A retired agent is not listed at all; a run of nothing else waits under Earlier, where it is
  * deleted, or its lead brought back.
  */
 fun leadRows(h: SidebarHost, hideEnded: Boolean = false): List<LeadRow> {
     val out = ArrayList<LeadRow>()
-    val shown: (Agent) -> Boolean = { a -> !hideEnded || alive(a) || a.id in h.waiting || (a.state == AgentState.AGENT_STATE_EXITED && exitKind(a) == ExitKind.Failed) }
+    val shown: (Agent) -> Boolean = { a -> !hideEnded || alive(a) || a.hasPendingReopen() || a.id in h.waiting || (a.state == AgentState.AGENT_STATE_EXITED && exitKind(a) == ExitKind.Failed) }
     for (t in buildTrees(h.runs, h.agents)) {
         val roots = unarchived(t.roots)
         // The lead is the run's root agent; any other top-level agent (its parent unknown) shows as one of its workers. The host

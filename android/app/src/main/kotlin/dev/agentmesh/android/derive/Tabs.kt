@@ -76,15 +76,15 @@ data class ProjectTab(
 
 fun isWorking(a: Agent?): Boolean = a?.state == AgentState.AGENT_STATE_WORKING || a?.state == AgentState.AGENT_STATE_STARTING
 
-/** Folded under "N done": it ended, not by failing, and asks nothing. */
-fun isDone(a: Agent, asks: Boolean): Boolean = ended(a) && !asks && exitKind(a) != ExitKind.Failed
+/** Folded under "N done": it ended, not by failing, isn't about to be brought back, and asks nothing. */
+fun isDone(a: Agent, asks: Boolean): Boolean = ended(a) && !a.hasPendingReopen() && !asks && exitKind(a) != ExitKind.Failed
 
 private fun ended(a: Agent) = a.state == AgentState.AGENT_STATE_EXITED || a.state == AgentState.AGENT_STATE_RETIRED
 
 /** What an agent does, in a word or two, for its row. */
 fun agentWords(a: Agent, wait: AgentWait?, asks: Boolean): String = when {
     asks || a.state == AgentState.AGENT_STATE_NEEDS_INPUT && a.parentId.isEmpty() -> "Needs you"
-    a.state == AgentState.AGENT_STATE_STARTING -> "Starting"
+    a.state == AgentState.AGENT_STATE_STARTING || ended(a) && a.hasPendingReopen() -> "Starting"
     a.state == AgentState.AGENT_STATE_WORKING -> when (workOf(a)) {
         Act.Review -> "Reviewing"
         Act.Research -> "Researching"

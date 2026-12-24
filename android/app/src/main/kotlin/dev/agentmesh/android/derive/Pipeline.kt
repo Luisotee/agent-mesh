@@ -97,9 +97,9 @@ private fun firstLineOf(s: String) = s.lineSequence().firstOrNull { it.isNotBlan
 private fun line(vararg parts: String) = parts.map(::firstLineOf).firstOrNull { it.isNotEmpty() }.orEmpty()
 
 /** A worker's pull request for the road: an open one, else (only when it works on nothing new) the merged one; closed ones are not on it. */
-private fun prOf(a: OverviewAgent, stage: Stage?): PullRequest? {
+private fun prOf(a: OverviewAgent, stage: Stage?, rests: (agentId: String) -> Boolean): PullRequest? {
     a.pullRequestsList.firstOrNull { it.state == "open" || it.state == "unknown" }?.let { return it }
-    return if (stage == null || stage == Stage.Done) a.pullRequestsList.firstOrNull { it.state == "merged" } else null
+    return if (stage == null || stage == Stage.Done) a.pullRequestsList.firstOrNull { it.state == "merged" && rests(a.agentId) } else null
 }
 
 /** The step a worker with no signal of its own stands at: the checks of an open pull request, else ready to merge. */
@@ -109,9 +109,9 @@ private fun afterBuild(pr: PullRequest): Pair<Int, String> = when {
     else -> MERGE to if (pr.held) "Held by you" else "Ready to merge"
 }
 
-private fun rowOf(a: OverviewAgent, title: String, said: String?): PipelineRow {
+private fun rowOf(a: OverviewAgent, title: String, said: String?, rests: (agentId: String) -> Boolean): PipelineRow {
     val stage = stageOfOverview(a.stage)
-    val pr = prOf(a, stage)
+    val pr = prOf(a, stage, rests)
     fun row(change: Boolean, steps: List<String>, at: Int, tone: Tone, word: String, doing: String, rank: Int) =
         PipelineRow(a.agentId, title, a.about, change, steps, at, tone, word, if (doing.equals(title, ignoreCase = true)) "" else doing, pr, stage == Stage.Needs, rank)
     if (pr?.state == "merged") return row(true, CHANGE_STEPS, CHANGE_STEPS.size, Tone.Merged, "Merged", "#${pr.number} merged", 5)
@@ -162,13 +162,13 @@ private fun rowOf(a: OverviewAgent, title: String, said: String?): PipelineRow {
     return row(true, CHANGE_STEPS, at, tone, said ?: word, doing, if (failing) Stage.Failed.rank else if (resting) 1 else stage!!.rank)
 }
 
-/** The pipeline of a run from its overview; [repo] is the run's project, which short names drop from a worker's name. [said]: the word an agent's row has for it, so one state reads as one word everywhere; [named]: its name there, which knows the agent's own repo. */
-fun pipelineOf(o: RunOverview, repo: String, named: (agentId: String) -> String? = { null }, said: (agentId: String) -> String? = { null }): Pipeline {
+/** The pipeline of a run from its overview; [repo] is the run's project, which short names drop from a worker's name. [said]: the word an agent's row has for it, so one state reads as one word everywhere; [named]: its name there, which knows the agent's own repo; [rests]: whether nothing of it goes on or is owed. */
+fun pipelineOf(o: RunOverview, repo: String, named: (agentId: String) -> String? = { null }, rests: (agentId: String) -> Boolean = { true }, said: (agentId: String) -> String? = { null }): Pipeline {
     val seen = HashSet<String>()
     val rows = ArrayList<PipelineRow>()
     for (a in o.troubleList + o.workingList + o.idleList) {
         if (a.role != AgentRole.AGENT_ROLE_WORKER || !seen.add(a.agentId)) continue
-        rows.add(rowOf(a, named(a.agentId) ?: shortName(a.name, repo, a.title), said(a.agentId)))
+        rows.add(rowOf(a, named(a.agentId) ?: shortName(a.name, repo, a.title), said(a.agentId), rests))
     }
     val byId = rows.associateBy { it.agentId }
     val recent = ArrayList<MergedRow>()

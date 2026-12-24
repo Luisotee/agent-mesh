@@ -144,6 +144,18 @@ fun holdsOnItsOwn(w: AgentWait?): Boolean =
 /** Idle in its chat while a command of its own still runs: it is at work, unlike one that waits for somebody. */
 fun worksInBackground(a: Agent, w: AgentWait?): Boolean = a.state == AgentState.AGENT_STATE_IDLE && w?.kind == AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND
 
+/** Nothing of [a] goes on, it waits for nothing and has no task it hasn't reported on: what it did before is all there is (the desktop's `rests`). */
+fun rests(s: HostState, a: Agent): Boolean {
+    val wait = s.agentWaits[a.id]?.kind
+    if (a.hasPendingReopen() || a.state == AgentState.AGENT_STATE_IDLE && wait in GOING_ON) return false
+    val last = s.messages.values.filter { it.runId == a.runId && (if (it.type == MessageType.MESSAGE_TYPE_TASK) it.toId == a.id else it.type in REPORTS && it.from.id == a.id) }.maxWithOrNull(MessageOrder)
+    // Without its run's messages the host's word counts: it says "reported" of one that owes nothing.
+    return if (last != null) last.type != MessageType.MESSAGE_TYPE_TASK else wait != AgentWaitKind.AGENT_WAIT_KIND_MESSAGE || a.runId in s.messagesLoaded
+}
+
+private val GOING_ON = setOf(AgentWaitKind.AGENT_WAIT_KIND_BACKGROUND, AgentWaitKind.AGENT_WAIT_KIND_DECLARED, AgentWaitKind.AGENT_WAIT_KIND_DIALOG, AgentWaitKind.AGENT_WAIT_KIND_ANSWER)
+private val REPORTS = setOf(MessageType.MESSAGE_TYPE_DONE, MessageType.MESSAGE_TYPE_FAILED)
+
 /**
  * How many of [agents] (a run's) a lead is waiting on: 0 unless [lead] is a run's lead and idle. One counts while it works
  * or starts, or is idle on a background command (a gate); a quiet one, or one that waits, for its lead, a person, a time, a message or an
