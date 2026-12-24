@@ -52,7 +52,7 @@ const (
 )
 
 // bugParts are the parts a report may name.
-var bugParts = []string{"daemon", "cli", "protocol", "skill", "desktop", "android", "installer", "relay"}
+var bugParts = []string{"daemon", "cli", "protocol", "skill", "desktop", "web", "android", "installer", "relay"}
 
 // bugsOn reports `bugs.report`, off too under DO_NOT_TRACK (any value but empty, 0 or false).
 func (d *Daemon) bugsOn(ctx context.Context) bool {

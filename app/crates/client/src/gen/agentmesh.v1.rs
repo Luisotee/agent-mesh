@@ -2952,7 +2952,7 @@ pub struct SearchBugsResponse {
 pub struct ReportBugRequest {
     #[prost(message, optional, tag = "1")]
     pub meta: ::core::option::Option<RequestMeta>,
-    /// The part that misbehaves: daemon, cli, protocol, skill, desktop, android, installer or relay.
+    /// The part that misbehaves: daemon, cli, protocol, skill, desktop, web, android, installer or relay.
     #[prost(string, tag = "2")]
     pub part: ::prost::alloc::string::String,
     /// The `mesh` subcommand involved, for example `send` or `bug search`.
@@ -3014,7 +3014,7 @@ pub struct SearchFeaturesResponse {
 pub struct RequestFeatureRequest {
     #[prost(message, optional, tag = "1")]
     pub meta: ::core::option::Option<RequestMeta>,
-    /// The part the feature belongs to: daemon, cli, protocol, skill, desktop, android, installer or relay.
+    /// The part the feature belongs to: daemon, cli, protocol, skill, desktop, web, android, installer or relay.
     #[prost(string, tag = "2")]
     pub part: ::prost::alloc::string::String,
     /// The `mesh` subcommand involved, for example `apply` or `bug search`.

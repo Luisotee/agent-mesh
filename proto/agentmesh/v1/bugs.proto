@@ -35,7 +35,7 @@ message SearchBugsResponse {
 
 message ReportBugRequest {
   RequestMeta meta = 1;
-  // The part that misbehaves: daemon, cli, protocol, skill, desktop, android, installer or relay.
+  // The part that misbehaves: daemon, cli, protocol, skill, desktop, web, android, installer or relay.
   string part = 2;
   // The `mesh` subcommand involved, for example `send` or `bug search`.
   string command = 3;
@@ -80,7 +80,7 @@ message SearchFeaturesResponse {
 
 message RequestFeatureRequest {
   RequestMeta meta = 1;
-  // The part the feature belongs to: daemon, cli, protocol, skill, desktop, android, installer or relay.
+  // The part the feature belongs to: daemon, cli, protocol, skill, desktop, web, android, installer or relay.
   string part = 2;
   // The `mesh` subcommand involved, for example `apply` or `bug search`.
   string command = 3;
