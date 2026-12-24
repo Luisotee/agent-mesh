@@ -11108,7 +11108,7 @@ pub struct Place {
     /// For REMOTE, what to give CheckPlace and StartProject.
     #[prost(string, tag = "5")]
     pub url: ::prost::alloc::string::String,
-    /// Whose repo a REMOTE is: the account in its URL, or the host's name when it names no account.
+    /// Whose repo a REMOTE is: the account on GitHub, "host/account" elsewhere.
     #[prost(string, tag = "6")]
     pub owner: ::prost::alloc::string::String,
     /// The repo is the user's: their account's, or one their `gh` login may push to. False is also "can't tell": show the
@@ -11170,7 +11170,7 @@ pub struct FirstCommit {
     /// What `.gitignore` names is in neither list. At most 1000. They stay in the folder; the lead does not see them.
     #[prost(message, repeated, tag = "4")]
     pub left_out: ::prost::alloc::vec::Vec<FirstCommitFile>,
-    /// Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files.
+    /// Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files (their names, sizes and times).
     #[prost(string, tag = "5")]
     pub seen: ::prost::alloc::string::String,
 }

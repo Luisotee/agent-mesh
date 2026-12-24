@@ -378,7 +378,7 @@ public  final class FirstCommit extends
   private java.lang.String seen_;
   /**
    * <pre>
-   * Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files.
+   * Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files (their names, sizes and times).
    * </pre>
    *
    * <code>string seen = 5 [json_name = "seen"];</code>
@@ -390,7 +390,7 @@ public  final class FirstCommit extends
   }
   /**
    * <pre>
-   * Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files.
+   * Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files (their names, sizes and times).
    * </pre>
    *
    * <code>string seen = 5 [json_name = "seen"];</code>
@@ -403,7 +403,7 @@ public  final class FirstCommit extends
   }
   /**
    * <pre>
-   * Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files.
+   * Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files (their names, sizes and times).
    * </pre>
    *
    * <code>string seen = 5 [json_name = "seen"];</code>
@@ -417,7 +417,7 @@ public  final class FirstCommit extends
   }
   /**
    * <pre>
-   * Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files.
+   * Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files (their names, sizes and times).
    * </pre>
    *
    * <code>string seen = 5 [json_name = "seen"];</code>
@@ -428,7 +428,7 @@ public  final class FirstCommit extends
   }
   /**
    * <pre>
-   * Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files.
+   * Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files (their names, sizes and times).
    * </pre>
    *
    * <code>string seen = 5 [json_name = "seen"];</code>
@@ -924,7 +924,7 @@ public  final class FirstCommit extends
 
     /**
      * <pre>
-     * Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files.
+     * Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files (their names, sizes and times).
      * </pre>
      *
      * <code>string seen = 5 [json_name = "seen"];</code>
@@ -936,7 +936,7 @@ public  final class FirstCommit extends
     }
     /**
      * <pre>
-     * Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files.
+     * Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files (their names, sizes and times).
      * </pre>
      *
      * <code>string seen = 5 [json_name = "seen"];</code>
@@ -949,7 +949,7 @@ public  final class FirstCommit extends
     }
     /**
      * <pre>
-     * Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files.
+     * Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files (their names, sizes and times).
      * </pre>
      *
      * <code>string seen = 5 [json_name = "seen"];</code>
@@ -964,7 +964,7 @@ public  final class FirstCommit extends
     }
     /**
      * <pre>
-     * Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files.
+     * Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files (their names, sizes and times).
      * </pre>
      *
      * <code>string seen = 5 [json_name = "seen"];</code>
@@ -977,7 +977,7 @@ public  final class FirstCommit extends
     }
     /**
      * <pre>
-     * Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files.
+     * Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files (their names, sizes and times).
      * </pre>
      *
      * <code>string seen = 5 [json_name = "seen"];</code>
