@@ -783,12 +783,16 @@ impl Keeper {
         if !self.state.synced || std::mem::replace(&mut self.state.closed_reading, true) {
             return;
         }
+        self.state.closed_error = None;
         let runs = self.api.list_runs(ListRunsRequest { all: true });
         self.then(runs, |k, r| {
             k.state.closed_reading = false;
             match r {
                 Ok(r) => k.took_closed(r.runs),
-                Err(e) => k.state.note(format!("couldn't read the runs that are over: {e}")),
+                Err(e) => {
+                    k.state.note(format!("couldn't read the runs that are over: {e}"));
+                    k.state.closed_error = Some(e.to_string().into());
+                }
             }
         });
     }
@@ -798,6 +802,7 @@ impl Keeper {
         if std::mem::replace(&mut self.state.closed_reading, true) {
             return;
         }
+        self.state.closed_error = None;
         let mut runs: Vec<Run> = listed.into_iter().filter(|r| r.status() == RunStatus::Closed && !r.setup).collect();
         runs.sort_by_key(|r| std::cmp::Reverse(millis(r.created_at)));
         let had = self.state.closed.clone().unwrap_or_default();
@@ -825,7 +830,12 @@ impl Keeper {
         let asked = futures_util::future::join_all(asked.collect::<Vec<_>>());
         self.then(async move { Ok(asked.await) }, move |k, r| {
             // One that failed is asked for again the next time.
-            read.extend(r.into_iter().flatten().flatten());
+            for one in r.into_iter().flatten() {
+                match one {
+                    Ok(one) => read.push(one),
+                    Err(e) => k.state.closed_error = Some(e.to_string().into()),
+                }
+            }
             k.read_closed_agents(rest, read);
         });
     }

@@ -2,7 +2,7 @@
 //! (`web/src/pipeline.ts`): for each worker that changes code, where it is on the road to a merged pull request, in
 //! five steps, and what it does there. A smooth percentage would be invented; the steps are not.
 
-use crate::lists::{Stage, held_for_lead, is_alive};
+use crate::lists::{Stage, has_stopped, held_for_lead, is_alive};
 use crate::proto::{AgentPhase, AgentRole, AgentStage, AgentState, OverviewAgent, PendingPermission, PullRequest, RunOverview};
 use crate::state::HostState;
 use crate::words::{self, short_name_of};
@@ -193,11 +193,17 @@ pub fn tasks(o: &RunOverview, s: &HostState, repo: &str) -> Vec<Task> {
         if a.role() != AgentRole::Worker || out.iter().any(|t| t.agent_id == a.agent_id) {
             continue;
         }
-        // Its plan is carried out by another, whose task this is.
-        if s.agents.get(&a.agent_id).is_some_and(|g| g.phase() == AgentPhase::Planning && s.agents.contains_key(&g.executor_id)) {
+        let prompt = s.permissions.iter().find(|p| p.agent_id == a.agent_id && !held_for_lead(p));
+        // Its plan is carried out by another, whose task this is, unless it waits for the user or works on without its builder.
+        if let Some(g) = s.agents.get(&a.agent_id).filter(|g| g.phase() == AgentPhase::Planning)
+            && let Some(builder) = s.agents.get(&g.executor_id)
+            && prompt.is_none()
+            && a.stage() != AgentStage::NeedsYou
+            && !matches!(g.state(), AgentState::NeedsInput | AgentState::Error)
+            && (is_alive(builder) || g.state() == AgentState::Idle || has_stopped(g))
+        {
             continue;
         }
-        let prompt = s.permissions.iter().find(|p| p.agent_id == a.agent_id && !held_for_lead(p));
         let said = s.agents.get(&a.agent_id).map(|agent| words::doing(s, agent));
         let repo = own(&a.agent_id);
         let mut t = match prompt {

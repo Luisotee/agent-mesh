@@ -125,7 +125,15 @@ impl Render for View {
             return page(Screen::Earlier, [], loading(), cx);
         }
         let (runs, more) = self.runs(cx);
+        let state = self.ctx.state();
+        let failed = state.closed_error.as_ref().filter(|_| !state.closed_reading).zip(self.ctx.host.clone()).map(|(why, host)| {
+            let why = format!("Some earlier runs couldn't be read: {}", kit::reason(why));
+            kit::problem("closed-again", &why, move |_, _, _| host.load_closed(), cx)
+        });
         if runs.is_empty() {
+            if let Some(failed) = failed {
+                return page(Screen::Earlier, [], kit::column([failed]), cx);
+            }
             // The host is still being asked, or what it said is on its way in.
             if more > 0 || self.ctx.state().closed.is_none() || self.ctx.state().closed_reading {
                 return page(Screen::Earlier, [], kit::column([kit::skeleton(3, cx)]), cx);
@@ -143,6 +151,6 @@ impl Render for View {
                 })))
                 .into_any_element()
         });
-        page(Screen::Earlier, [], kit::column([kit::group(rows, cx)].into_iter().chain(next)), cx)
+        page(Screen::Earlier, [], kit::column(failed.into_iter().chain([kit::group(rows, cx)]).chain(next)), cx)
     }
 }

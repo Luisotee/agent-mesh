@@ -137,6 +137,8 @@ pub struct HostState {
     pub closed: Option<Arc<Vec<Closed>>>,
     /// More of them are on their way.
     pub closed_reading: bool,
+    /// Why some of them could not be read the last time.
+    pub closed_error: Option<Arc<str>>,
     /// The messages seen, by run id.
     pub messages: Map<RunMessages>,
     /// The last messages the host's events told of as sent, oldest first, and how many there were in all.

@@ -76,6 +76,8 @@ pub fn status(a: &Agent, wait: Option<&AgentWait>, workers: usize) -> String {
         // Nothing goes on until someone answers a dialog: that says more than "starting up".
         (AgentState::Idle | AgentState::Starting, Some(w)) if w.kind() == AgentWaitKind::Dialog => wait_sentence(w),
         (AgentState::Starting, _) => "Starting up".into(),
+        // About to be brought back.
+        (AgentState::Exited | AgentState::Retired, _) if a.pending_reopen.is_some() => "Starting up".into(),
         (AgentState::Idle, _) if workers > 0 => format!("Waiting on {workers} {}", if workers == 1 { "worker" } else { "workers" }),
         (AgentState::Idle, Some(w)) => wait_sentence(w),
         (AgentState::Idle, None) => "Idle".into(),
@@ -119,10 +121,12 @@ pub fn doing(s: &HostState, a: &Agent) -> String {
             let cut_short = s.lists.agents.get(&a.id).is_some_and(|v| v.cut_short);
             last_word(a, s.pull_requests.get(&a.id).map(|p| &**p), stage == Some(Stage::Failed), cut_short).0
         }
+        // It has ended and is about to be brought back.
+        _ if !is_alive(a) => "Starting",
         (Some(Stage::Failed), _) => "Failed",
         (_, AgentState::Limited) => "At a limit",
         (_, AgentState::Starting) => "Starting",
-        (Some(Stage::Done), _) | (_, AgentState::Exited | AgentState::Retired) => "Finished",
+        (Some(Stage::Done), _) => "Finished",
         // Nothing was heard from it for a while: it may be at work or not.
         (_, AgentState::Unknown) => "Quiet",
         (_, AgentState::Idle) => {
