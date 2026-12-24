@@ -5736,7 +5736,7 @@ message Place {
   string name = 4;
   // For REMOTE, what to give CheckPlace and StartProject.
   string url = 5;
-  // Whose repo a REMOTE is: the account in its URL, or the host's name when it names no account.
+  // Whose repo a REMOTE is: the account on GitHub, "host/account" elsewhere.
   string owner = 6;
   // The repo is the user's: their account's, or one their `gh` login may push to. False is also "can't tell": show the
   // owner before a start then.
@@ -5781,7 +5781,7 @@ message FirstCommit {
   // Files that stay out: those that look like secrets, are too large for GitHub, or belong to a repo inside the folder.
   // What `.gitignore` names is in neither list. At most 1000. They stay in the folder; the lead does not see them.
   repeated FirstCommitFile left_out = 4;
-  // Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files.
+  // Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files (their names, sizes and times).
   string seen = 5;
 }
 

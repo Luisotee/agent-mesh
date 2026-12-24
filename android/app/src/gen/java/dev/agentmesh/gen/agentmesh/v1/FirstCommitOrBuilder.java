@@ -83,7 +83,7 @@ public interface FirstCommitOrBuilder extends
 
   /**
    * <pre>
-   * Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files.
+   * Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files (their names, sizes and times).
    * </pre>
    *
    * <code>string seen = 5 [json_name = "seen"];</code>
@@ -92,7 +92,7 @@ public interface FirstCommitOrBuilder extends
   java.lang.String getSeen();
   /**
    * <pre>
-   * Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files.
+   * Give it back in StartProjectRequest.first_commit_seen: it stands for exactly these files (their names, sizes and times).
    * </pre>
    *
    * <code>string seen = 5 [json_name = "seen"];</code>

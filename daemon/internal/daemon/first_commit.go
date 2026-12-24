@@ -28,15 +28,16 @@ const (
 )
 
 // secretFileRE are names of files that hold keys or logins. A guess by name alone: the user sees the list.
-var secretFileRE = regexp.MustCompile(`(?i)(^|/)(\.env(\.[^/]*)?|\.envrc|\.netrc|\.npmrc|\.pypirc|\.pgpass|\.htpasswd|\.git-credentials|\.dockercfg|id_(rsa|dsa|ecdsa|ed25519)[^/]*|` +
-	`client_secret[^/]*\.json|(secrets?|credentials?)(\.(json|ya?ml|toml|ini|txt|env))?|service[-_]?account[^/]*\.json|[^/]*\.(pem|key|p12|pfx|jks|keystore|kdbx|ppk|ovpn|tfstate|tfvars))$`)
+var secretFileRE = regexp.MustCompile(`(?i)(^|/)([^/]*\.env(\.[^/]*)?|\.envrc|\.netrc|\.npmrc|\.pypirc|\.pgpass|\.htpasswd|\.git-credentials|\.dockercfg|id_(rsa|dsa|ecdsa|ed25519)[^/]*|` +
+	`client_secret[^/]*\.json|(secrets?|credentials?)(\.(json|ya?ml|toml|ini|txt|env))?|service[-_]?account[^/]*\.json|[^/]*\.(pem|key|p12|pfx|jks|keystore|kdbx|ppk|p8|ovpn|tfvars|tfstate(\.backup)?))$`)
 
 // exampleFileRE are the files of those names that are there to be shared.
 var exampleFileRE = regexp.MustCompile(`(?i)\.(example|sample|template|dist)$`)
 
-// firstCommitGit is a git command in a folder that runs nothing of the folder's: no hook, no file monitor.
+// firstCommitGit is a git command in a folder that runs nothing of the folder's: no hook, no file monitor, no clean-up
+// (which has a hook of its own). ownConfig refuses what flags can't turn off.
 func firstCommitGit(ctx context.Context, dir string, args ...string) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir, "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "commit.gpgsign=false"}, args...)...) //nolint:gosec // G204: the daemon's own argv, never through a shell
+	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir, "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "commit.gpgsign=false", "-c", "gc.auto=0", "-c", "maintenance.auto=false"}, args...)...) //nolint:gosec // G204: the daemon's own argv, never through a shell
 	cmd.Env = append(os.Environ(), "GIT_LITERAL_PATHSPECS=1", "GIT_TERMINAL_PROMPT=0", "LC_ALL=C")
 	return cmd
 }
@@ -53,7 +54,15 @@ func firstCommitOf(ctx context.Context, dir string) (*v1.FirstCommit, []string, 
 	ctx, cancel := context.WithTimeout(ctx, firstCommitTime)
 	defer cancel()
 	args := []string{"ls-files", "-z", "--cached", "--others", "--exclude-standard"}
-	if !hasGit(dir) {
+	if hasGit(dir) {
+		key, err := ownConfig(ctx, dir)
+		if err != nil {
+			return nil, nil, problem("git could not read the .git/config of %s: make its first commit yourself", shownPath(dir))
+		}
+		if key != "" {
+			return nil, nil, problem("the .git/config of %s sets %s, which could make git run something: make its first commit yourself", shownPath(dir), key)
+		}
+	} else {
 		// git reads the folder's .gitignore files only for a repo: one elsewhere, with this folder as its files.
 		tmp, err := os.MkdirTemp("", "mesh-first-commit-")
 		if err != nil {
@@ -156,7 +165,8 @@ func makeFirstCommit(ctx context.Context, dir, seen string) (err error) {
 	return commitAll(ctx, dir, add)
 }
 
-// commitAll is the first commit of dir with these files (none: an empty one).
+// commitAll is the first commit of dir with these files (none: an empty one). It is made in an index of its own, so
+// nothing that was staged before comes along, and a failure leaves the repo's own index as it was.
 func commitAll(ctx context.Context, dir string, files []string) (err error) {
 	if !hasGit(dir) {
 		defer func() {
@@ -168,13 +178,19 @@ func commitAll(ctx context.Context, dir string, files []string) (err error) {
 			return err
 		}
 	}
+	tmp, err := os.MkdirTemp("", "mesh-first-commit-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(tmp)
+	own := func(args ...string) *exec.Cmd {
+		cmd := firstCommitGit(ctx, dir, args...)
+		cmd.Env = append(cmd.Env, "GIT_INDEX_FILE="+filepath.Join(tmp, "index"))
+		return cmd
+	}
 	if len(files) > 0 {
-		// What was staged before was not in the list as it was staged.
-		if err := firstCommitRun(firstCommitGit(ctx, dir, "read-tree", "--empty")); err != nil {
-			return err
-		}
 		// By force: one staged before counts although a .gitignore names it now.
-		cmd := firstCommitGit(ctx, dir, "add", "--force", "--pathspec-from-file=-", "--pathspec-file-nul")
+		cmd := own("add", "--force", "--pathspec-from-file=-", "--pathspec-file-nul")
 		cmd.Stdin = strings.NewReader(strings.Join(files, "\x00"))
 		if err := firstCommitRun(cmd); err != nil {
 			return err
@@ -184,5 +200,30 @@ func commitAll(ctx context.Context, dir string, files []string) (err error) {
 	if out, err := firstCommitGit(ctx, dir, "config", "user.email").Output(); err != nil || strings.TrimSpace(string(out)) == "" {
 		args = append([]string{"-c", "user.name=agent-mesh", "-c", "user.email=meshd@localhost"}, args...)
 	}
-	return firstCommitRun(firstCommitGit(ctx, dir, args...))
+	if err := firstCommitRun(own(args...)); err != nil {
+		return err
+	}
+	return firstCommitRun(firstCommitGit(ctx, dir, "read-tree", "HEAD"))
+}
+
+// plainConfigRE are the settings of a repo's own config that only say how and where it keeps things: what `git init`, a
+// remote and a name leave there.
+var plainConfigRE = regexp.MustCompile(`^(core\.(repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode|symlinks|autocrlf|eol|safecrlf|quotepath|longpaths|protectntfs|protecthfs)|` +
+	`extensions\.(objectformat|refstorage)|remote\..*\.(url|pushurl|fetch)|branch\..*|user\.(name|email)|init\.defaultbranch|pull\.(rebase|ff)|push\.(default|autosetupremote)|lfs\.repositoryformatversion)$`)
+
+// ownConfig names a setting of a repo's own config that is not a plain one. Git runs commands from many of them (filters,
+// hooks, a clean-up's), more with each version, and the repo may have come out of somebody's archive. The user's global
+// ones (git-lfs) are theirs.
+func ownConfig(ctx context.Context, dir string) (string, error) {
+	out, err := firstCommitGit(ctx, dir, "config", "--show-scope", "--includes", "--name-only", "--list").Output()
+	if err != nil {
+		return "", err
+	}
+	for line := range strings.Lines(string(out)) {
+		scope, key, _ := strings.Cut(strings.TrimSuffix(line, "\n"), "\t")
+		if (scope == "local" || scope == "worktree") && !plainConfigRE.MatchString(key) {
+			return key, nil
+		}
+	}
+	return "", nil
 }

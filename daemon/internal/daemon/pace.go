@@ -605,6 +605,9 @@ func (d *Daemon) slotPass(ctx context.Context, auto string) {
 			if !d.isLocal(a.Kind, a.Model) || stopped(a) || a.State == v1.AgentState_AGENT_STATE_LIMITED {
 				continue
 			}
+			if d.courierCollecting(r, a) {
+				continue // collected by script: it holds no slot to take (webapp_collect.go)
+			}
 			if _, ok := v.models[localServedID(a.Model)]; !ok {
 				continue
 			}

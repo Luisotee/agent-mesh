@@ -116,12 +116,12 @@ func (d *Daemon) courierResumeNote(r store.Reader, a *v1.Agent) string {
 		if chat == "" {
 			chat = url
 		}
-		fmt.Fprintf(&b, "Your latest task is a follow-up in %s: open that chat in your group and run the recipe's submit script for your prompt file, which knows from its turn record whether this follow-up was already sent — collect its answer after our turn if so, send it there if not; never click a suggestion chip or starter prompt. ", chat)
+		fmt.Fprintf(&b, "Your latest task is a follow-up in %s: open that chat in your group and run the recipe's submit script for your prompt file, which knows from its turn record whether this follow-up was already sent — if so, send the two-line `SUBMITTED:` info for this chat and end your turn (the daemon collects the answer after our turn there), else send it there; never click a suggestion chip or starter prompt. ", chat)
 	} else if url != "" {
 		if mode == "" {
 			mode = "chat"
 		}
-		fmt.Fprintf(&b, "Your prompt was already submitted in %s (%s): reopen that chat in your group and collect its answer there; do not submit again and never click a suggestion chip or starter prompt. ", url, mode)
+		fmt.Fprintf(&b, "Your prompt was already submitted in %s (%s): reopen that chat in your group, send the two-line `SUBMITTED:` info for it and end your turn (the daemon collects there — except a file tool, which you wait for and report yourself); do not submit again and never click a suggestion chip or starter prompt. ", url, mode)
 	} else {
 		b.WriteString("Nothing was submitted yet: submit only your prompt file by the recipe's verified submit step, and never click a suggestion chip or starter prompt. ")
 	}

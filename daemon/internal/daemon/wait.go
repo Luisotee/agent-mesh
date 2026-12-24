@@ -30,6 +30,13 @@ func (d *Daemon) agentWait(ctx context.Context, a *v1.Agent) *v1.AgentWait {
 // messageWait is agentWait past the background command: what the run's messages say it waits on. `msgs` is the run's
 // messages when the caller has read them already (a list of agents reads them once per run), else nil and read here.
 func (d *Daemon) messageWait(ctx context.Context, r store.Reader, a *v1.Agent, msgs []*v1.Message) *v1.AgentWait {
+	if isCourier(a) {
+		if w := d.collectWaitOf(r, a); w != nil {
+			// A courier the daemon collects by script waits on the app, with the collection's latest end
+			// (webapp_collect.go): shown as a declared wait, so no app change is needed.
+			return w
+		}
+	}
 	parent := "user"
 	if a.ParentId != "" {
 		parent = a.ParentId

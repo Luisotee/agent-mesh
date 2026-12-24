@@ -136,7 +136,20 @@ func (d *Daemon) StartProject(ctx context.Context, req *connect.Request[v1.Start
 	case lead.Role != v1.AgentRole_AGENT_ROLE_ROOT:
 		return nil, invalid("a new project starts with a lead (role root)")
 	}
+	all, err := d.store.Read(ctx).ListProjectStarts()
+	if err != nil {
+		return nil, err
+	}
 	place, err := d.resolvePlace(ctx, m.Path, m.Url, m.Name)
+	if err != nil && place != nil {
+		// Tried again after its lead did not start: the folder that is in the way is the one it made, of the same repo.
+		for _, s := range all {
+			if s.RunId == lead.RunId && s.State == v1.ProjectStartState_PROJECT_START_STATE_FAILED && s.Place.Kind == v1.PlaceKind_PLACE_KIND_REPO && s.Place.Path == place.Path && s.Place.Url == place.Url {
+				place, err = s.Place, nil
+				break
+			}
+		}
+	}
 	if err == nil && place.Kind == v1.PlaceKind_PLACE_KIND_FOLDER {
 		var fc *v1.FirstCommit
 		if fc, _, err = firstCommitOf(ctx, place.Path); err == nil {
@@ -178,6 +191,11 @@ func (d *Daemon) StartProject(ctx context.Context, req *connect.Request[v1.Start
 		}
 		for _, s := range all {
 			if s.RunId != lead.RunId {
+				if startIsOld(s, t.Now()) {
+					if err := t.DeleteProjectStart(s.Id); err != nil {
+						return err
+					}
+				}
 				continue
 			}
 			if s.State != v1.ProjectStartState_PROJECT_START_STATE_FAILED {
@@ -253,7 +271,7 @@ func (d *Daemon) runProjectStart(ctx context.Context, job *projectJob, s *v1.Pro
 		return
 	}
 	s.Place.Kind, s.Place.Project = v1.PlaceKind_PLACE_KIND_REPO, true
-	s.State = v1.ProjectStartState_PROJECT_START_STATE_STARTING
+	s.State, s.Percent = v1.ProjectStartState_PROJECT_START_STATE_STARTING, 100
 	err = d.putStart(ctx, s, func(t *store.Tx) error {
 		if ok, err := t.HasActiveToken(actor.Id); err != nil {
 			return err
@@ -415,6 +433,18 @@ func (d *Daemon) followClone(job *projectJob, said io.Reader) string {
 	}
 }
 
+// startIsOld reports whether a start that is over has been kept long enough.
+func startIsOld(s *v1.ProjectStart, now time.Time) bool {
+	age := now.Sub(s.CreatedAt.AsTime())
+	switch s.State {
+	case v1.ProjectStartState_PROJECT_START_STATE_DONE:
+		return age > startDoneKept
+	case v1.ProjectStartState_PROJECT_START_STATE_FAILED:
+		return age > startFailsKept
+	}
+	return false
+}
+
 // ListProjectStarts lists the starts, those at work with how far they are.
 func (d *Daemon) ListProjectStarts(ctx context.Context, _ *connect.Request[v1.ListProjectStartsRequest]) (*connect.Response[v1.ListProjectStartsResponse], error) {
 	all, err := d.store.Read(ctx).ListProjectStarts()
@@ -423,7 +453,7 @@ func (d *Daemon) ListProjectStarts(ctx context.Context, _ *connect.Request[v1.Li
 	}
 	out := &v1.ListProjectStartsResponse{}
 	for _, s := range all {
-		if s.State == v1.ProjectStartState_PROJECT_START_STATE_DONE && d.now().Sub(s.CreatedAt.AsTime()) > startDoneKept {
+		if startIsOld(s, d.now()) {
 			continue
 		}
 		if job := d.projectJobs.get(s.Id); job != nil && s.State == v1.ProjectStartState_PROJECT_START_STATE_PREPARING {
@@ -483,14 +513,9 @@ func (d *Daemon) settleStarts(ctx context.Context) {
 			return err
 		}
 		for _, s := range all {
-			age := t.Now().Sub(s.CreatedAt.AsTime())
 			switch s.State {
-			case v1.ProjectStartState_PROJECT_START_STATE_DONE:
-				if age > startDoneKept {
-					err = t.DeleteProjectStart(s.Id)
-				}
-			case v1.ProjectStartState_PROJECT_START_STATE_FAILED:
-				if age > startFailsKept {
+			case v1.ProjectStartState_PROJECT_START_STATE_DONE, v1.ProjectStartState_PROJECT_START_STATE_FAILED:
+				if startIsOld(s, t.Now()) {
 					err = t.DeleteProjectStart(s.Id)
 				}
 			default:
@@ -504,8 +529,8 @@ func (d *Daemon) settleStarts(ctx context.Context) {
 				if aerr != nil {
 					return aerr
 				}
-				if len(agents) > 0 {
-					s.State, s.AgentId, s.Lead = v1.ProjectStartState_PROJECT_START_STATE_DONE, agents[0].Id, nil
+				if at := slices.IndexFunc(agents, func(a *v1.Agent) bool { return a.Role == v1.AgentRole_AGENT_ROLE_ROOT }); at >= 0 {
+					s.State, s.AgentId, s.Lead = v1.ProjectStartState_PROJECT_START_STATE_DONE, agents[at].Id, nil
 				} else {
 					s.State, s.Error = v1.ProjectStartState_PROJECT_START_STATE_FAILED, "agent-mesh was stopped meanwhile: start it again"
 				}

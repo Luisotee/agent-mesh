@@ -670,6 +670,9 @@ func (d *Daemon) localAgentsOn(r store.Reader, v localView, except string, patie
 		if a.Id == except || !d.isLocal(a.Kind, a.Model) || stopped(a) || a.State == v1.AgentState_AGENT_STATE_LIMITED {
 			continue
 		}
+		if d.courierCollecting(r, a) {
+			continue // the daemon collects its answer by script: no model, no slot (webapp_collect.go)
+		}
 		if patient && a.State == v1.AgentState_AGENT_STATE_IDLE && !d.agentPatient(r, a) {
 			continue
 		}
