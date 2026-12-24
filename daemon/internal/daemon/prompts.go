@@ -474,7 +474,7 @@ func (d *Daemon) interruptByReopen(ctx context.Context, a *v1.Agent) ([]string, 
 	case cur.PendingReopen.GetId() == asked:
 		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("%s was not stopped yet: its reopen still waits, and runs when its turn ends", a.Name))
 	}
-	d.perms.endFor(a.Id, "", "", "") // a permission prompt of the process that went is over
+	d.endedPermissions(d.perms.endFor(a.Id, "", "", "")) // a permission prompt of the process that went is over, and the apps are told
 	return ended, nil
 }
 
@@ -595,7 +595,7 @@ func (d *Daemon) recordDismissedPrompt(ctx context.Context, want *v1.Agent) (boo
 		return false, err
 	}
 	if done {
-		d.perms.endFor(want.Id, "", "", "")
+		d.endedPermissions(d.perms.endFor(want.Id, "", "", "")) // after the write: the apps drop the question
 	}
 	return done, nil
 }
@@ -650,7 +650,7 @@ func (d *Daemon) recordInterrupted(ctx context.Context, agentID string) error {
 			Kind: &adapterv1.AgentEvent_TurnEnded{TurnEnded: &adapterv1.TurnEnded{}}}})
 	})
 	if err == nil {
-		d.perms.endFor(agentID, "", "", "") // a permission prompt the Esc dismissed is over, as a Stop hook would say
+		d.endedPermissions(d.perms.endFor(agentID, "", "", "")) // a permission prompt the Esc dismissed is over, as a Stop hook would say
 	}
 	return err
 }
