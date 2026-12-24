@@ -191,6 +191,7 @@ class ShotsTest {
         )
         val c = AppContainer(ctx, Clear, newApi = { _, _ -> api() })
         val h = c.hosts.add("studio", listOf(Route.Direct("http://127.0.0.1:1")), "t")
+        c.connect(h.id)
         val until = System.currentTimeMillis() + 5_000
         fun runtime() = c.runtimes.value[h.id]
         while (runtime()?.state?.value?.let { it.synced && it.settings.isNotEmpty() } != true && System.currentTimeMillis() < until) Thread.sleep(20)

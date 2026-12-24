@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui.home
 
+import dev.agentmesh.android.ui.unreadNotices
 import androidx.compose.runtime.getValue
 import dev.agentmesh.android.ui.GroupAsk
 import dev.agentmesh.gen.agentmesh.v1.ProjectStart
@@ -56,11 +57,6 @@ private fun noteOf(c: ConnState): String = when (c) {
 
 private fun loadingOf(s: HostState) = !s.synced && s.conn !is ConnState.Stopped && s.conn !is ConnState.Reconnecting
 
-/** The notices for the user that none of their devices has read, in the list or in their run's chat; from a host that keeps no marks, those since [seen] here. */
-private fun unreadNotices(s: HostState, seen: Long): Int = s.activity.count { n ->
-    n.notice.forUser && n.seq > maxOf(s.activityRead ?: seen, s.runs[s.agents[n.notice.agentId]?.runId]?.readSeq ?: 0L)
-}
-
 /** One host's state as [buildTabs] takes it. A working agent's live detail is left out ([forScreen]), so its frames redraw nothing here. */
 fun homeHost(hostId: String, name: String, s: HostState): HomeHost {
     val waiting = waitingFor(s)
@@ -97,7 +93,7 @@ fun rememberHome(): HomeModel {
             HomeModel(
                 status, buildTabs(rts.mapIndexed { i, rt -> homeHost(rt.hostId, status[i].name, states[i]) }, pins, hidden, folds),
                 // Only what is for the user counts: the rest is in the list, but is no news.
-                rts.withIndex().sumOf { (i, rt) -> unreadNotices(states[i], seen[rt.hostId] ?: 0L) },
+                rts.withIndex().sumOf { (i, rt) -> unreadNotices(states[i], seen[rt.hostId] ?: 0L).size },
             )
         }.flowOn(Dispatchers.Default).distinctUntilChanged()
     }

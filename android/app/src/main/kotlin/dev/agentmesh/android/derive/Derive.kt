@@ -146,17 +146,15 @@ fun worksInBackground(a: Agent, w: AgentWait?): Boolean = a.state == AgentState.
 
 /**
  * How many of [agents] (a run's) a lead is waiting on: 0 unless [lead] is a run's lead and idle. One counts while it works
- * or starts, or is idle on a background command (a gate); one that waits, for its lead, a person, a time, a message or an
+ * or starts, or is idle on a background command (a gate); a quiet one, or one that waits, for its lead, a person, a time, a message or an
  * answer, is not at work. An idle lead with this above 0 is not paused: it waits on its workers (the desktop's `workersBusy`).
  */
 fun workersBusy(lead: Agent, agents: Collection<Agent>, waits: Map<String, AgentWait>): Int {
     if (lead.role != AgentRole.AGENT_ROLE_ROOT || lead.plain || lead.state != AgentState.AGENT_STATE_IDLE) return 0
     return agents.count { a ->
-        // A quiet one is still waited on; a mirror also reads as unknown when its host can't be reached, so none counts.
-        val quiet = a.state == AgentState.AGENT_STATE_UNKNOWN && a.needsInput == 0 && a.remoteId.isEmpty()
         // The agents of another run it leads have it as their parent.
         a.id != lead.id && (a.runId == lead.runId || a.parentId == lead.id) &&
-            (a.state == AgentState.AGENT_STATE_WORKING || quiet || a.state == AgentState.AGENT_STATE_STARTING || worksInBackground(a, waits[a.id]))
+            (a.state == AgentState.AGENT_STATE_WORKING || a.state == AgentState.AGENT_STATE_STARTING || worksInBackground(a, waits[a.id]))
     }
 }
 
