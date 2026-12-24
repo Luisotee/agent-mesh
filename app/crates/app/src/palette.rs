@@ -122,6 +122,8 @@ impl Shell {
             if set(key, default) != chord || (in_terminal && what != Do::Terminal) {
                 continue;
             }
+            // A shortcut leads elsewhere: the bell's panel does not stay over it.
+            self.close_bell(cx);
             match what {
                 Do::Palette => self.open_palette(window, cx),
                 Do::Settings => self.open_screen(Screen::Settings, window, cx),

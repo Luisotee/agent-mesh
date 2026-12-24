@@ -63,7 +63,7 @@ impl Shell {
         }
     }
 
-    fn close_bell(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn close_bell(&mut self, cx: &mut Context<Self>) {
         if self.bell.open.take().is_some() {
             cx.notify();
         }
@@ -90,7 +90,8 @@ impl Shell {
 
     fn look_at_bell(&mut self, cx: &mut Context<Self>) {
         let mut changed = false;
-        for slot in &self.hosts {
+        // One not read yet has no mark to move: it is given its first one as it is read.
+        for slot in self.hosts.iter().filter(|s| s.state.synced) {
             let newest = bell::newest(&slot.state);
             let had = self.bell.seen.entry(slot.host.id().to_owned()).or_default();
             if newest > *had {
