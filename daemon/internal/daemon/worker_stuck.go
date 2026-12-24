@@ -972,6 +972,27 @@ func (d *Daemon) handOverStuck(ctx context.Context, a *v1.Agent, pick stuckPick,
 	return err
 }
 
+// handedOver is the refusal of a move for a stopped agent whose work a successor already has, or is being given (the
+// heir mark every handOverStopped leaves, browsetabs.go): a planner's move links no executor, so the mark is the only
+// record of it. Nil when its work is still its own: never moved, a move that failed, or a successor since deleted.
+func (d *Daemon) handedOver(r store.Reader, a *v1.Agent) error {
+	if !stopped(a) {
+		return nil
+	}
+	next, moving := d.browseHeirOf(r, a.Id)
+	if moving {
+		return failedPrecondition("%s is being moved to a successor right now: wait for it (`mesh agents`)", a.Name)
+	}
+	if next == "" {
+		return nil
+	}
+	succ, err := r.GetAgent(next)
+	if err != nil {
+		return nil
+	}
+	return failedPrecondition("%s has handed its work over already, to %s (`mesh agents`): switch the agent that has it now", a.Name, succ.Name)
+}
+
 // handOverStopped stops an agent and hands its work to a successor on another CLI: the agent is retired first (with
 // its helpers), so it cannot start a turn meanwhile, its tracked changes are committed, and the successor starts from
 // that commit. It returns the successor. Everything that can refuse the successor is checked before the stop, so a
@@ -1000,6 +1021,7 @@ func (d *Daemon) handOverStopped(ctx context.Context, a *v1.Agent, pick stuckPic
 	retired := false
 	head := ""
 	var untracked, helpers []string
+	var taken error
 	err := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
 		cur, err := tx.GetAgent(a.Id)
 		if err != nil {
@@ -1010,6 +1032,11 @@ func (d *Daemon) handOverStopped(ctx context.Context, a *v1.Agent, pick stuckPic
 			candidate = limitedCandidate(cur)
 		}
 		if cur.Model != a.Model || (mv.manual && stopped(cur) != wasStopped) || (!mv.manual && !candidate) {
+			return nil
+		}
+		// A stopped agent that was moved before has its work with that successor: a second move of it would start
+		// a second one beside the first. Checked here, under its lock, so two moves at once can't both pass.
+		if taken = d.handedOver(tx.Reader, cur); taken != nil {
 			return nil
 		}
 		// Its reviewers and askers go with it, but not a planner waiting on questions (retireWithHelpersTx): the
@@ -1049,6 +1076,9 @@ func (d *Daemon) handOverStopped(ctx context.Context, a *v1.Agent, pick stuckPic
 	}
 	mu.Unlock()
 	if !retired {
+		if err == nil {
+			err = taken
+		}
 		if err == nil && mv.manual {
 			err = failedPrecondition("%s changed while it was being stopped: not moved; look at it and switch it again", a.Name)
 		}

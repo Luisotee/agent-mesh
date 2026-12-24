@@ -802,6 +802,9 @@ func (d *Daemon) switchNow(ctx context.Context, actor *v1.Actor, pred *v1.Agent,
 	if pred.ExecutorId != "" {
 		return nil, failedPrecondition("%s has an executor running its plan, which asks it about the plan: let that finish, or retire the executor, before moving it", pred.Name)
 	}
+	if err := d.handedOver(d.store.Read(ctx), pred); err != nil {
+		return nil, err // a planner meshd moved names no executor: asked here too, before anything is looked up for the move
+	}
 	who := orDefault(actor.Name, "its lead")
 	report := "meshd stopped it at the request of " + who
 	if stopped(pred) {
