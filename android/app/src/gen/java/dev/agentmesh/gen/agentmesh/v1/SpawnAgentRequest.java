@@ -1974,11 +1974,26 @@ public  final class SpawnAgentRequest extends
   private boolean ui_;
   /**
    * <pre>
-   * Frontend or UI work (`mesh spawn --ui`): the agent's job is `build_ui`, so `models.efforts` and the
-   * execution tier's pick use the UI effort for its model.
+   * Whether its build is front-end work (`--ui`, `--ui=false`): job `build_ui` picks the CLI, model and effort of the
+   * build, and the design skills come with it. Kept for the approve of a planner. Unset: a `Front-end: yes|no|design`
+   * line at the head of the task says (`design`: drawings only, no plan phase), else the plan does at the approve.
    * </pre>
    *
-   * <code>bool ui = 29 [json_name = "ui"];</code>
+   * <code>optional bool ui = 29 [json_name = "ui"];</code>
+   * @return Whether the ui field is set.
+   */
+  @java.lang.Override
+  public boolean hasUi() {
+    return ((bitField0_ & 0x00000004) != 0);
+  }
+  /**
+   * <pre>
+   * Whether its build is front-end work (`--ui`, `--ui=false`): job `build_ui` picks the CLI, model and effort of the
+   * build, and the design skills come with it. Kept for the approve of a planner. Unset: a `Front-end: yes|no|design`
+   * line at the head of the task says (`design`: drawings only, no plan phase), else the plan does at the approve.
+   * </pre>
+   *
+   * <code>optional bool ui = 29 [json_name = "ui"];</code>
    * @return The ui.
    */
   @java.lang.Override
@@ -1987,27 +2002,29 @@ public  final class SpawnAgentRequest extends
   }
   /**
    * <pre>
-   * Frontend or UI work (`mesh spawn --ui`): the agent's job is `build_ui`, so `models.efforts` and the
-   * execution tier's pick use the UI effort for its model.
+   * Whether its build is front-end work (`--ui`, `--ui=false`): job `build_ui` picks the CLI, model and effort of the
+   * build, and the design skills come with it. Kept for the approve of a planner. Unset: a `Front-end: yes|no|design`
+   * line at the head of the task says (`design`: drawings only, no plan phase), else the plan does at the approve.
    * </pre>
    *
-   * <code>bool ui = 29 [json_name = "ui"];</code>
+   * <code>optional bool ui = 29 [json_name = "ui"];</code>
    * @param value The ui to set.
    */
   private void setUi(boolean value) {
-    
+    bitField0_ |= 0x00000004;
     ui_ = value;
   }
   /**
    * <pre>
-   * Frontend or UI work (`mesh spawn --ui`): the agent's job is `build_ui`, so `models.efforts` and the
-   * execution tier's pick use the UI effort for its model.
+   * Whether its build is front-end work (`--ui`, `--ui=false`): job `build_ui` picks the CLI, model and effort of the
+   * build, and the design skills come with it. Kept for the approve of a planner. Unset: a `Front-end: yes|no|design`
+   * line at the head of the task says (`design`: drawings only, no plan phase), else the plan does at the approve.
    * </pre>
    *
-   * <code>bool ui = 29 [json_name = "ui"];</code>
+   * <code>optional bool ui = 29 [json_name = "ui"];</code>
    */
   private void clearUi() {
-
+    bitField0_ = (bitField0_ & ~0x00000004);
     ui_ = false;
   }
 
@@ -4252,11 +4269,26 @@ public  final class SpawnAgentRequest extends
 
     /**
      * <pre>
-     * Frontend or UI work (`mesh spawn --ui`): the agent's job is `build_ui`, so `models.efforts` and the
-     * execution tier's pick use the UI effort for its model.
+     * Whether its build is front-end work (`--ui`, `--ui=false`): job `build_ui` picks the CLI, model and effort of the
+     * build, and the design skills come with it. Kept for the approve of a planner. Unset: a `Front-end: yes|no|design`
+     * line at the head of the task says (`design`: drawings only, no plan phase), else the plan does at the approve.
      * </pre>
      *
-     * <code>bool ui = 29 [json_name = "ui"];</code>
+     * <code>optional bool ui = 29 [json_name = "ui"];</code>
+     * @return Whether the ui field is set.
+     */
+    @java.lang.Override
+    public boolean hasUi() {
+      return instance.hasUi();
+    }
+    /**
+     * <pre>
+     * Whether its build is front-end work (`--ui`, `--ui=false`): job `build_ui` picks the CLI, model and effort of the
+     * build, and the design skills come with it. Kept for the approve of a planner. Unset: a `Front-end: yes|no|design`
+     * line at the head of the task says (`design`: drawings only, no plan phase), else the plan does at the approve.
+     * </pre>
+     *
+     * <code>optional bool ui = 29 [json_name = "ui"];</code>
      * @return The ui.
      */
     @java.lang.Override
@@ -4265,11 +4297,12 @@ public  final class SpawnAgentRequest extends
     }
     /**
      * <pre>
-     * Frontend or UI work (`mesh spawn --ui`): the agent's job is `build_ui`, so `models.efforts` and the
-     * execution tier's pick use the UI effort for its model.
+     * Whether its build is front-end work (`--ui`, `--ui=false`): job `build_ui` picks the CLI, model and effort of the
+     * build, and the design skills come with it. Kept for the approve of a planner. Unset: a `Front-end: yes|no|design`
+     * line at the head of the task says (`design`: drawings only, no plan phase), else the plan does at the approve.
      * </pre>
      *
-     * <code>bool ui = 29 [json_name = "ui"];</code>
+     * <code>optional bool ui = 29 [json_name = "ui"];</code>
      * @param value The ui to set.
      * @return This builder for chaining.
      */
@@ -4280,11 +4313,12 @@ public  final class SpawnAgentRequest extends
     }
     /**
      * <pre>
-     * Frontend or UI work (`mesh spawn --ui`): the agent's job is `build_ui`, so `models.efforts` and the
-     * execution tier's pick use the UI effort for its model.
+     * Whether its build is front-end work (`--ui`, `--ui=false`): job `build_ui` picks the CLI, model and effort of the
+     * build, and the design skills come with it. Kept for the approve of a planner. Unset: a `Front-end: yes|no|design`
+     * line at the head of the task says (`design`: drawings only, no plan phase), else the plan does at the approve.
      * </pre>
      *
-     * <code>bool ui = 29 [json_name = "ui"];</code>
+     * <code>optional bool ui = 29 [json_name = "ui"];</code>
      * @return This builder for chaining.
      */
     public Builder clearUi() {
@@ -4505,8 +4539,8 @@ public  final class SpawnAgentRequest extends
               "\u0208\u0003\u0208\u0004\u0208\u0005\f\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n" +
               "\u0208\u000b\u0208\f\u0007\r\u0208\u000e\u021a\u000f\u0208\u0010\u0007\u0011\u0208" +
               "\u0012\u0208\u0013\u0208\u0014\u0208\u0015\u1009\u0001\u0016\u0208\u0017\u0007\u0018" +
-              "\u0208\u0019\u0208\u001a\u0208\u001b\u0004\u001c\u0208\u001d\u0007\u001e\u0208\u001f" +
-              "\u0208";
+              "\u0208\u0019\u0208\u001a\u0208\u001b\u0004\u001c\u0208\u001d\u1007\u0002\u001e\u0208" +
+              "\u001f\u0208";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
