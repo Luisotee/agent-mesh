@@ -525,6 +525,7 @@ func (d *Daemon) accountability(ctx context.Context) {
 	if err != nil {
 		return
 	}
+	d.tellQuiet(ctx, agents)
 	inputAfter := time.Duration(0)
 	if v, err := d.Setting(r, "accountability.input_after"); err == nil {
 		inputAfter = time.Duration(v.(float64) * float64(time.Second))

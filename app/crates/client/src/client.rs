@@ -15,6 +15,7 @@ use crate::hosts::{At, HostInfo, Hosts, StoredHost, redeem};
 use crate::http::Link;
 use crate::instance::{hand_over, listen};
 use crate::link::{PairingLink, host_port};
+use crate::local::{distro_pin, find_distro};
 use crate::menu;
 use crate::recorder::Recorder;
 use crate::rpc::{Call, Mesh, uuid};
@@ -152,6 +153,9 @@ impl Client {
         let api = Mesh { link: Link::new(h.endpoint()?), runtime: self.0.runtime.clone() };
         let host = Host::connect(h.info(), api, self.0.events.clone(), self.0.relays.clone(), self.0.store.clone());
         self.0.runtime.spawn(send_held(host.downgrade(), host.watch(), self.0.store.clone()));
+        if let Some(pin) = distro_pin(&h.at) {
+            self.0.runtime.spawn(find_distro(host.downgrade(), host.watch(), pin.to_owned()));
+        }
         Ok(host)
     }
 

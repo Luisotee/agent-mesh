@@ -527,8 +527,11 @@ func tellSilentTx(tx *store.Tx, to *v1.Agent, body string) error {
 	return err
 }
 
-// runAxes is a run's effective mode and pace.
-type runAxes struct{ mode, pace string }
+// runAxes is a run's effective mode and pace, and where each comes from.
+type runAxes struct{ mode, pace, modeSource, paceSource string }
+
+// fromProject reports whether a value comes from a repo's entry in `<axis>.projects`.
+func fromProject(source string) bool { return strings.HasPrefix(source, "project ") }
 
 // snapshotEffectiveModes records the effective mode and pace of every open run, so a mode or pace change can tell
 // only the runs whose choice really changed.
@@ -539,16 +542,45 @@ func (d *Daemon) snapshotEffectiveModes(r store.Reader) (map[string]runAxes, err
 	}
 	out := make(map[string]runAxes, len(runs))
 	for _, run := range runs {
-		mode, _ := d.modeFor(r, run.Id, "")
-		pace, _ := d.paceFor(r, run.Id, "")
-		out[run.Id] = runAxes{mode: mode, pace: pace}
+		var was runAxes
+		was.mode, was.modeSource = d.modeFor(r, run.Id, "")
+		was.pace, was.paceSource = d.paceFor(r, run.Id, "")
+		out[run.Id] = was
 	}
 	return out, nil
 }
 
+// keepOpenRun holds an open run to what it had when a repo's own value changes: that value is what new runs start with,
+// so the old one becomes the run's own. A change of the run's own value, to one or back to inheriting, is the user's word
+// about this run and stands.
+func (d *Daemon) keepOpenRun(tx *store.Tx, run *v1.Run, old runAxes) error {
+	mode, modeSource := d.modeFor(tx.Reader, run.Id, "")
+	pace, paceSource := d.paceFor(tx.Reader, run.Id, "")
+	moved := func(value, was, source, wasSource string) bool {
+		return value != was && source != "run" && wasSource != "run" && (fromProject(source) || fromProject(wasSource))
+	}
+	keepMode := moved(mode, old.mode, modeSource, old.modeSource)
+	keepPace := moved(pace, old.pace, paceSource, old.paceSource)
+	if !keepMode && !keepPace {
+		return nil
+	}
+	if keepMode {
+		run.Mode = old.mode
+	}
+	if keepPace {
+		run.Pace = old.pace
+	}
+	if err := tx.UpdateRun(run); err != nil {
+		return err
+	}
+	_, err := tx.AppendEvent(&v1.Event{RunId: run.Id, Payload: &v1.Event_ModeChanged{ModeChanged: &v1.ModeChanged{Mode: run.Mode, Pace: run.Pace}}})
+	return err
+}
+
 // fanoutModeChange tells every live agent of each run whose effective mode or pace changed from before, silently
 // (never rung on its own), skipping the actor. Live is a process here (hasProcess, no bridge): roots, workers, and
-// live askers or reviewers. A plain agent is skipped: the note would be its first doorbell.
+// live askers or reviewers. A plain agent is skipped: the note would be its first doorbell. A repo's own value changes
+// no open run (keepOpenRun), so only the host's default, or a run's own, is ever told.
 func (d *Daemon) fanoutModeChange(tx *store.Tx, before map[string]runAxes) error {
 	runs, err := tx.Reader.ListRuns(false)
 	if err != nil {
@@ -562,6 +594,9 @@ func (d *Daemon) fanoutModeChange(tx *store.Tx, before map[string]runAxes) error
 		old, ok := before[run.Id]
 		if !ok {
 			continue
+		}
+		if err := d.keepOpenRun(tx, run, old); err != nil {
+			return err
 		}
 		mode, modeSource := d.modeFor(tx.Reader, run.Id, "")
 		pace, paceSource := d.paceFor(tx.Reader, run.Id, "")

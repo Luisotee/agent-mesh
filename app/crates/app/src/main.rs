@@ -3,6 +3,7 @@
 
 mod assets;
 mod background;
+mod bell;
 mod card;
 mod cards;
 mod chat_view;

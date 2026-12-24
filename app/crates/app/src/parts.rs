@@ -2,9 +2,10 @@
 //! ring and badge, vendor marks and usage rings.
 
 use std::f32::consts::TAU;
-use std::time::Duration;
+use std::sync::LazyLock;
+use std::time::{Duration, Instant};
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use agent_mesh_client::is_web_link;
 use gpui_kit::assets::IconName;
@@ -19,8 +20,36 @@ use gpui_kit::*;
 use crate::assets::{CROWN_PATH, mark_path};
 use crate::theme::{self, Rail};
 
-/// How often a second the turning rings move.
-const RING_FPS: f32 = 15.;
+/// The most pictures a second of motion that goes on: 60 to the eye, in even steps. A picture goes to the screen only on
+/// its own ticks, so this is a ceiling a little over 60: a 60, 75 or 90 Hz screen shows each tick, 120 every second one
+/// (60), 144 every second (72), 165 and 240 every second and third (82, 80). `AGENT_MESH_APP_FPS` sets another, to compare.
+static FPS: LazyLock<f32> = LazyLock::new(|| std::env::var("AGENT_MESH_APP_FPS").ok().and_then(|v| v.parse().ok()).filter(|fps: &f32| *fps >= 1.).unwrap_or(90.));
+
+fn paced(motion: TimedTransformation) -> TimedTransformation {
+    motion.with_max_fps(*FPS)
+}
+
+/// Draws the view being drawn again for the next step of its motion: on the first tick of the screen that is a step after
+/// the last, one clock for all that moves so.
+pub fn next_frame(window: &mut Window) {
+    thread_local!(static STEPPED: Cell<Option<Instant>> = const { Cell::new(None) });
+    fn wait(window: &mut Window, view: EntityId) {
+        window.on_next_frame(move |window, cx| {
+            let since = STEPPED.get().map(|at| at.elapsed());
+            // A little under the step, as a tick comes early by as much as the last one was late. Under the least time
+            // between two ticks, it is this tick that another view has just stepped on.
+            if since.is_none_or(|since| since.as_secs_f32() >= 0.82 / *FPS || since < Duration::from_millis(2)) {
+                if since.is_none_or(|since| since >= Duration::from_millis(2)) {
+                    STEPPED.set(Some(Instant::now()));
+                }
+                cx.notify(view);
+            } else {
+                wait(window, view);
+            }
+        });
+    }
+    wait(window, window.current_view());
+}
 
 pub fn icon(name: IconName, size: f32) -> Icon {
     Icon::new(name).size(px(size)).flex_none()
@@ -112,24 +141,30 @@ pub fn ring(size: f32, used: f32, color: Hsla, track: Hsla) -> impl IntoElement 
     .flex_none()
 }
 
-/// Set while the window has not been the active one for a while: the rings then stand still.
+/// Set while the window has not been the active one for a while: the rings then stand still, as they do when the system
+/// asks for less motion.
 struct Still(bool);
 
 impl Global for Still {}
 
-fn still(cx: &App) -> bool {
+/// Whether nothing moves: the system asks for less motion, or the window has long been behind another.
+pub(crate) fn still(cx: &App) -> bool {
+    cx.reduce_motion() || stilled(cx)
+}
+
+fn stilled(cx: &App) -> bool {
     cx.try_global::<Still>().is_some_and(|s| s.0)
 }
 
 pub fn set_still(on: bool, cx: &mut App) {
-    if still(cx) != on {
+    if stilled(cx) != on {
         cx.set_global(Still(on));
         cx.refresh_windows();
     }
 }
 
 /// The ring that turns round a working agent or project. The GPU turns the drawn arc, so a turn renders no view again; all
-/// rings share the window's one clock, at a rate low enough to cost little, and one scrolled out of sight asks for no frame.
+/// rings share the window's one clock, and one scrolled out of sight asks for no frame.
 #[derive(IntoElement)]
 pub struct Spinner {
     size: f32,
@@ -155,7 +190,7 @@ impl RenderOnce for Spinner {
         if still(cx) {
             return ring;
         }
-        ring.with_timed_transformation(TimedTransformation::rotation(Duration::from_millis(1800), Transformation::default()).with_max_fps(RING_FPS))
+        ring.with_timed_transformation(paced(TimedTransformation::rotation(Duration::from_millis(1800), Transformation::default())))
     }
 }
 
@@ -227,9 +262,7 @@ pub fn lead_ring(size: f32, lights: &[Light], cx: &App) -> Div {
             // The light runs along this arc alone: a shorter one that the GPU turns from its start to its end.
             let comet = sweep * 0.4;
             let run = Transformation::rotate(radians((sweep - comet) * TAU));
-            ring = ring.child(
-                arc_svg(size, start, comet, width * thin, "none").text_color(rail.fg).with_timed_transformation(TimedTransformation::new(Duration::from_millis(1400)).to(run).with_max_fps(RING_FPS)),
-            );
+            ring = ring.child(arc_svg(size, start, comet, width * thin, "none").text_color(rail.fg).with_timed_transformation(paced(TimedTransformation::new(Duration::from_millis(1400)).to(run))));
         }
     }
     ring
@@ -304,6 +337,7 @@ pub enum Badge {
     Need,
     Done,
     Pause,
+    Failed,
     /// Ended before its work did.
     Stopped,
     /// Goes on by itself later.
@@ -319,6 +353,7 @@ impl Badge {
             Badge::Need => "Needs you",
             Badge::Done => "Finished",
             Badge::Pause | Badge::Stopped => "Stopped",
+            Badge::Failed => "Failed",
             Badge::Later => "Waiting",
             Badge::Idle => "Idle",
         }
@@ -401,6 +436,7 @@ impl RenderOnce for Avatar {
             })
             .when(self.badge == Badge::Done, |el| el.child(badge_dot(rail.done, icon(IconName::Check, (badge * 0.68).round()).text_color(rail.ondone).into_any_element())))
             .when(self.badge == Badge::Pause, |el| el.child(badge_dot(rail.pause, icon(IconName::Pause, (badge * 0.6).round()).text_color(rail.bg).into_any_element())))
+            .when(self.badge == Badge::Failed, |el| el.child(badge_dot(rail.muted, icon(IconName::Close, (badge * 0.68).round()).text_color(rail.bg).into_any_element())))
             .when(self.badge == Badge::Stopped, |el| el.child(badge_dot(rail.muted, icon(IconName::Square, (badge * 0.5).round()).text_color(rail.bg).into_any_element())))
             .when(self.badge == Badge::Later, |el| el.child(badge_dot(rail.muted, icon(IconName::Clock, (badge * 0.68).round()).text_color(rail.bg).into_any_element())))
             .when(self.badge == Badge::Idle, |el| {

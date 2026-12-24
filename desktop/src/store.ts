@@ -203,7 +203,8 @@ function applyEvent(s: HostState, e: Event): HostState {
         state: p.value.to,
         stateDetail: p.value.detail,
         needsInput: p.value.needsInput,
-        lastActivity: e.time ?? a.lastActivity,
+        // Gone quiet is no activity.
+        lastActivity: p.value.to === AgentState.UNKNOWN ? a.lastActivity : (e.time ?? a.lastActivity),
       }
       return { ...next, agents: { ...s.agents, [a.id]: changed } }
     }

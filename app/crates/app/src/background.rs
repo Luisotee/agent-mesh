@@ -142,6 +142,8 @@ impl Background {
             window_min_size: Some(size(px(1120.), px(720.))),
             app_id: Some(APP_ID.into()),
             window_decorations: Some(WindowDecorations::Client),
+            // A window in plain view moves at the screen's rate, whether or not it has the focus.
+            inactive_frame_interval: None,
             ..TitleBar::window_options()
         };
         let (client, left) = (self.client.clone(), take(&mut self.left));

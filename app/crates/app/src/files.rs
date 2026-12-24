@@ -20,6 +20,7 @@ use crate::parts::{self, Tip as _};
 use crate::shell::Shell;
 use crate::theme::Rail;
 use crate::toast::Toast;
+use crate::toast::Toasting as _;
 
 const NOT_READY: &str = "A file isn't ready: wait for it, try it again or take it off.";
 
@@ -194,7 +195,7 @@ impl Shell {
         if !into.kind.is_empty()
             && let Some(why) = attachments_refused(&into.kind)
         {
-            window.push_notification(Toast::said(why), cx);
+            window.toast(Toast::said(why), cx);
             return;
         }
         for upload in files {
@@ -203,7 +204,7 @@ impl Shell {
                 Upload::File(path) => std::fs::metadata(path).map_or((0, false), |m| (m.len(), m.is_dir())),
             };
             if folder {
-                window.push_notification(Toast::said("A folder can't be attached"), cx);
+                window.toast(Toast::said("A folder can't be attached"), cx);
                 continue;
             }
             let name = upload.name();
@@ -513,7 +514,7 @@ impl Shell {
             };
             let _ = cx.update(|window, cx| match saved {
                 Ok(to) => cx.reveal_path(&to),
-                Err(why) => window.push_notification(Toast::failed(why), cx),
+                Err(why) => window.toast(Toast::failed(why), cx),
             });
         })
         .detach();

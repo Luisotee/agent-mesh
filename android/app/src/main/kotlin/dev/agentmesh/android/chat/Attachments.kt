@@ -65,8 +65,16 @@ fun splitRefs(text: String): Pair<List<String>, String> {
 /** What a prompt line names when it is an attachment line: its path, or null. */
 fun refPath(line: String): String? = REF.find(line.trim())?.groupValues?.get(1)
 
-/** The name a chip shows for a host path: its last part, split on `/` and `\\` (a Windows host's path). */
-fun attachBase(path: String): String = path.substringAfterLast('/').substringAfterLast('\\').ifEmpty { path }
+private val STORED = Regex("^i[a-z0-9]{10}-")
+
+/**
+ * The name a chip shows for a host path: its last part, split on `/` and `\\` (a Windows host's path). A stored one
+ * (`i<10>-name`) has its spaces and parentheses back.
+ */
+fun attachBase(path: String): String {
+    val base = path.substringAfterLast('/').substringAfterLast('\\').ifEmpty { path }
+    return if (STORED.containsMatchIn(base)) base.replace('+', ' ').replace('=', '(').replace(',', ')') else base
+}
 
 /** A prompt taken back: its attachment paths as the chips of the next prompt (the name a chip shows is the path's last part). */
 fun attachedOf(paths: List<String>): List<Attached> = paths.map { Attached(it, attachBase(it)) }

@@ -62,7 +62,13 @@ pub struct Picker {
     pub(crate) jumped: Option<String>,
     /// How many models the search box says there are.
     counted: usize,
+    /// The mode and pace in force where nothing was picked: whose were asked for, and what they are.
+    in_force: Option<(InForce, (String, String))>,
 }
+
+/// A host's run, or a new lead's repo, with the run's own values, as of a change of the modes (`HostState::mode_epoch`)
+/// and of a resync: a read that failed while the host was away is made again.
+type InForce = (String, Option<String>, String, (String, String), (u64, u64));
 
 const MODES: [(&str, &str, IconName); 3] = [("economy", "Economy", IconName::Leaf), ("balanced", "Balanced", IconName::Scale), ("quality", "Quality", IconName::Gem)];
 const PACES: [(&str, &str, IconName); 4] =
@@ -317,12 +323,54 @@ impl Shell {
         )
     }
 
-    /// Mode and pace belong to a run; `run` is `None` for the draft of a new one.
-    pub(crate) fn render_run_chips(&self, run: Option<String>, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let (mode, pace) = match &run {
+    /// The mode and pace that a run, or a new lead in `repo`, goes by where it sets none: the project's, else the host's,
+    /// as the host says. Read once per change, the last answer shown meanwhile; empty until the first.
+    fn in_force(&mut self, run: Option<&str>, repo: &str, own: (&str, &str), cx: &mut Context<Self>) -> (String, String) {
+        let Some(slot) = self.slot() else { return Default::default() };
+        // A new lead with nowhere to work yet goes by the host's.
+        if run.is_none() && repo.is_empty() {
+            let host = |key| self.state().setting(key).and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_default();
+            return (host("mode"), host("pace"));
+        }
+        let state = self.state();
+        let of: InForce = (slot.host.id().to_owned(), run.map(str::to_owned), repo.to_owned(), (own.0.to_owned(), own.1.to_owned()), (state.mode_epoch, state.snapshots));
+        let same = |k: &InForce| (&k.0, &k.1, &k.2) == (&of.0, &of.1, &of.2);
+        let last = self.picker.in_force.as_ref().filter(|(k, _)| same(k)).map(|(_, v)| v.clone()).unwrap_or_default();
+        if self.picker.in_force.as_ref().is_none_or(|(k, _)| *k != of) {
+            // Naming neither a mode nor a pace reads them.
+            let call = slot.host.api().set_mode(SetModeRequest { run_id: run.unwrap_or_default().to_owned(), repo: repo.to_owned(), ..Default::default() });
+            self.picker.in_force = Some((of.clone(), last.clone()));
+            cx.spawn(async move |this, cx| {
+                let Ok(said) = call.await else { return };
+                let _ = this.update(cx, |this, cx| {
+                    if let Some((k, value)) = &mut this.picker.in_force
+                        && *k == of
+                    {
+                        *value = (said.mode, said.pace);
+                        cx.notify();
+                    }
+                });
+            })
+            .detach();
+        }
+        last
+    }
+
+    /// Mode and pace belong to a run; `run` is `None` for the draft of a new one in `repo`.
+    pub(crate) fn render_run_chips(&mut self, run: Option<String>, repo: &str, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let (mut mode, mut pace) = match &run {
             Some(id) => self.state().runs.get(id).map_or_else(Default::default, |r| (r.mode.clone(), r.pace.clone())),
             None => (self.picker.draft.mode.clone(), self.picker.draft.pace.clone()),
         };
+        if mode.is_empty() || pace.is_empty() {
+            let (all_mode, all_pace) = self.in_force(run.as_deref(), repo, (&mode, &pace), cx);
+            if mode.is_empty() {
+                mode = all_mode;
+            }
+            if pace.is_empty() {
+                pace = all_pace;
+            }
+        }
         [("mode-chip", "Mode", &MODES[..], mode, "Balanced"), ("pace-chip", "Pace", &PACES[..], pace, "Normal")]
             .into_iter()
             .map(|(id, name, options, value, fallback)| {
