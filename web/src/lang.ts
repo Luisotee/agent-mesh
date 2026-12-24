@@ -1,0 +1,103 @@
+/**
+ * The page's language: the catalog of `shared/lang` in use, and the texts drawn from it (docs/languages.md).
+ *
+ * `t('…')` translates where it stands; `tn` picks a plural; `en('…')` marks a text that code compares or hands on,
+ * which stays English until `tr` draws it. A text with no translation shows in English.
+ */
+
+/** One translation, or a plural's translation per category. */
+type Value = string | Partial<Record<Intl.LDMLPluralRule, string>>
+export type Args = Record<string, string | number>
+
+interface Catalog {
+  texts?: Record<string, Value>
+  /** Templates of texts made elsewhere (`en`, the daemon's `say`), matched back where they are drawn. */
+  patterns?: Record<string, Value>
+}
+
+// One language is fetched, when it is used.
+const files = import.meta.glob<Catalog>(['../../shared/lang/*.json', '!../../shared/lang/glossary.json'], { import: 'default' })
+
+let language = 'en'
+let catalog: Catalog = {}
+/** The patterns as expressions, those with the most words first: the closest one answers. */
+let patterns: { names: string[]; match: RegExp; to: Value }[] = []
+
+/** The language in use, for `Intl` and `<html lang>`. */
+export const currentLanguage = () => language
+
+/** The app's language for a browser's (`pt-PT`, `zh-TW`, `de-AT`), when the app carries it. */
+function supported(tag: string, carried: string[]): string | undefined {
+  const [first = '', ...rest] = tag.split('-')
+  const base = first.toLowerCase()
+  if (base === 'zh') return rest.some((p) => /^(hant|tw|hk|mo)$/i.test(p)) ? 'zh-Hant' : 'zh-Hans'
+  // The old code for Indonesian, which some browsers still send.
+  return carried.find((c) => c.split('-')[0] === (base === 'in' ? 'id' : base))
+}
+
+/** Load the browser's language, else stay English. Called before the page is drawn. */
+export async function loadLanguage(): Promise<void> {
+  const carried = new Map(Object.keys(files).map((path) => [path.slice(path.lastIndexOf('/') + 1, -'.json'.length), files[path]!]))
+  const tags = [...carried.keys()]
+  let found: string | undefined
+  for (const wanted of navigator.languages) {
+    // A browser that reads English before anything else wants English.
+    if (/^en\b/i.test(wanted)) break
+    found = supported(wanted, tags)
+    if (found) break
+  }
+  const load = found === undefined ? undefined : carried.get(found)
+  if (!found || !load) return
+  try {
+    use(found, await load())
+  } catch {
+    // The file of an older build is gone after an update: English until the next load.
+  }
+}
+
+function use(tag: string, next: Catalog) {
+  language = tag
+  catalog = next
+  patterns = Object.entries(next.patterns ?? {})
+    .sort(([a], [b]) => literal(b) - literal(a))
+    .map(([template, to]) => {
+      const names: string[] = []
+      const source = template
+        .split(/\{(\w+)\}/)
+        .map((part, i) => (i % 2 ? (names.push(part), '([\\s\\S]+?)') : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+        .join('')
+      return { names, match: new RegExp(`^${source}$`), to }
+    })
+  document.documentElement.lang = tag
+}
+
+const literal = (template: string) => template.replace(/\{\w+\}/g, '').length
+const fill = (template: string, args?: Args) => (args ? template.replace(/\{(\w+)\}/g, (all, name: string) => (name in args ? String(args[name]) : all)) : template)
+const form = (value: Value | undefined, n: number) => (typeof value === 'object' ? (value[new Intl.PluralRules(language).select(n)] ?? value.other) : value)
+
+export function t(text: string, args?: Args): string {
+  const found = catalog.texts?.[text]
+  return fill(typeof found === 'string' ? found : text, args)
+}
+
+/** A counted text: `tn('{n} agent stops', '{n} agents stop', count)`. */
+export function tn(one: string, other: string, n: number, args?: Args): string {
+  return fill(form(catalog.texts?.[other], n) ?? (n === 1 ? one : other), { n, ...args })
+}
+
+/** An English text that is translated where it is drawn (`tr`): one that code compares. */
+export const en = (text: string, args?: Args): string => fill(text, args)
+
+/** A text made elsewhere (an `en`, a notice or a label of the daemon) in the page's language. One that matches nothing shows as it came. */
+export function tr(text: string): string {
+  const exact = catalog.texts?.[text]
+  if (typeof exact === 'string') return exact
+  for (const { names, match, to } of patterns) {
+    const found = match.exec(text)
+    if (!found) continue
+    const args = Object.fromEntries(names.map((name, i) => [name, found[i + 1]!]))
+    const translated = form(to, Number(args.n ?? 0))
+    if (translated) return fill(translated, args)
+  }
+  return text
+}

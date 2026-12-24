@@ -29,6 +29,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/remote"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -771,6 +772,20 @@ func (d *Daemon) homeDeviceOrTrusted(ctx context.Context, what string) error {
 	return nil
 }
 
+// secretChangeTexts is what the user reads of a change to a secret, each in a sentence of its own for its translation.
+func secretChangeTexts(agent, what, name string) (title, body string) {
+	switch what {
+	case "stored":
+		return say.Say("{agent} stored a secret you may want to check", agent),
+			say.Say("stored the secret {secret} at your agent's request on this host; the Knowledge panel shows its policy", name)
+	case "deleted":
+		return say.Say("{agent} deleted a secret you may want to check", agent),
+			say.Say("deleted the secret {secret} at your agent's request on this host; the Knowledge panel shows its policy", name)
+	}
+	return say.Say("{agent} revoked an approved pair of a secret you may want to check", agent),
+		say.Say("revoked an approved pair for the secret {secret} at your agent's request on this host; the Knowledge panel shows its policy", name)
+}
+
 // tellSecretChange announces an agent's store or delete of a secret, so lifting it for the trusted tier never
 // makes it silent. The secret's value is never in the notice.
 func (d *Daemon) tellSecretChange(ctx context.Context, what, name string) {
@@ -782,9 +797,10 @@ func (d *Daemon) tellSecretChange(ctx context.Context, what, name string) {
 	if _, err := d.store.Read(ctx).GetRun(runID); err != nil {
 		runID = ""
 	}
+	title, body := secretChangeTexts(a.Name, what, name)
 	d.push.announce(ctx, &v1.Event{RunId: runID, Time: tsOf(d.now())}, &notice.Notice{
-		Kind: notice.Notify, Title: a.Name + " " + what + " a secret you may want to check",
-		Body:    what + " the secret " + name + " at your agent's request on this host; the Knowledge panel shows its policy",
+		Kind: notice.Notify, Title: title,
+		Body:    body,
 		Tab:     notice.TabOverview,
 		ForUser: true, Tag: "secret:" + what + ":" + name})
 }

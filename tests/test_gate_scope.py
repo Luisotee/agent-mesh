@@ -77,6 +77,7 @@ def change(repo, path):
         ("android/app/x.kt", ["android"]),
         ("proto/mesh.proto", ["daemon", "web", "android", "app"]),
         ("shared/themes/x.json", ["web", "android", "app"]),
+        ("shared/lang/pt-BR.json", ["web", "android", "app", "site"]),
         ("scripts/check.sh", ["daemon", "web", "android", "app", "site"]),
     ],
 )

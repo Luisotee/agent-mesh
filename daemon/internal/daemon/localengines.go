@@ -29,6 +29,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -967,8 +968,8 @@ func (d *Daemon) noteEngineProbe(ctx context.Context, name string, p engineProbe
 				d.deliverLocal(ctx, name) // the doorbells that waited for it (localWakeStep)
 			}
 			if wasDown && wasTold {
-				d.announceLocal(ctx, name, notice.Notify, "The local engine "+name+" is back",
-					"It answers again at "+spec.HealthURL()+": new work may pick its models, and agents that waited for it go back to it.")
+				d.announceLocal(ctx, name, notice.Notify, say.Say("The local engine {engine} is back", name),
+					say.Say("It answers again at {url}: new work may pick its models, and agents that waited for it go back to it.", spec.HealthURL()))
 			}
 		}
 		return
@@ -992,13 +993,16 @@ func (d *Daemon) noteEngineProbe(ctx context.Context, name string, p engineProbe
 	if !tell {
 		return
 	}
-	title, body := "The local engine "+name+" is not answering", "Its server at "+spec.HealthURL()+" gives: "+why+"."
+	title := say.Say("The local engine {engine} is not answering", name)
+	body := say.Say("Its server at {url} gives: {why}. Picks skip its models and agents on them move to the next model of their chain (`limits.auto`) until it answers again; check the server on the machine that runs it.",
+		spec.HealthURL(), why)
 	if v.fails > 0 {
 		_, state := v.state(now)
-		title, body = "The local engine "+name+" does not start", fmt.Sprintf("It %s, and at most every %d min after that.", state, int(localRetryMax.Minutes()))
+		title = say.Say("The local engine {engine} does not start", name)
+		body = say.Say("It {state}, and at most every {minutes} min after that. Picks skip its models and agents on them move to the next model of their chain (`limits.auto`) until it answers again; check the server on the machine that runs it.",
+			state, int(localRetryMax.Minutes()))
 	}
-	d.announceLocal(ctx, name, notice.Error, title, body+" Picks skip its models and agents on them move to the next model of their "+
-		"chain (`limits.auto`) until it answers again; check the server on the machine that runs it.")
+	d.announceLocal(ctx, name, notice.Error, title, body)
 }
 
 // localProbeClient follows no redirect: a probe stays on the address the setting names (settings.privateURL).
@@ -1626,8 +1630,8 @@ func (d *Daemon) stopEngine(name, why string, idleFor time.Duration) {
 		close(done)
 		if err != nil {
 			d.log.Warn("stopping a local engine", "engine", name, "err", err)
-			d.announceLocal(ctx, name, notice.Error, "The local engine "+name+" did not stop",
-				"Its stop command failed: "+firstLineOf(err.Error(), 300)+". It may still hold the GPU; the apps show its state from the probe.")
+			d.announceLocal(ctx, name, notice.Error, say.Say("The local engine {engine} did not stop", name),
+				say.Say("Its stop command failed: {error}. It may still hold the GPU; the apps show its state from the probe.", firstLineOf(err.Error(), 300)))
 		}
 		d.pokeLocal()
 	})

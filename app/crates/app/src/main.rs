@@ -47,7 +47,7 @@ mod tray;
 mod voice;
 mod welcome;
 
-use agent_mesh_client::{Client, Config, PairingLink};
+use agent_mesh_client::{Client, Config, PairingLink, lang};
 
 /// app/scripts/package.sh stamps the release's version, which the updates compare with.
 const VERSION: &str = match option_env!("AGENT_MESH_APP_VERSION") {
@@ -92,6 +92,7 @@ fn main() {
     }
     #[cfg(target_os = "linux")]
     without_software_vulkan();
+    lang::init();
     let text = std::env::args().skip(1).rev().find(|a| PairingLink::parse(a).is_ok());
     let link = text.as_deref().and_then(|t| PairingLink::parse(t).ok());
     let started = Config::from_env(VERSION).and_then(|config| {
@@ -113,6 +114,8 @@ fn main() {
         if let Err(e) = assets::add_fonts(cx) {
             eprintln!("agent-mesh: the built-in fonts did not load: {e}");
         }
+        // The kit mirrors itself on an Arabic or Hebrew system; our layout does not yet.
+        gpui_kit::base::LayoutDirection::Ltr.set_global(cx);
         gpui_kit::init(cx);
         // Windows drops the notifications of a program without a name.
         cx.set_app_identity(APP_ID, NAME);

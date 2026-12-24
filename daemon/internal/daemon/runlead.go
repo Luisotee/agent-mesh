@@ -25,6 +25,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -686,7 +687,7 @@ func (d *Daemon) tellUserMove(ctx context.Context, run *v1.Run, from, to *v1.Age
 		body = strings.Join(lost, " ") + " " + body
 	}
 	d.push.announce(context.WithoutCancel(ctx), &v1.Event{RunId: run.Id, AgentId: to.Id}, &notice.Notice{Kind: notice.Notify,
-		Title: to.Name + " leads " + orDefault(run.Title, "run "+run.Id), Body: notice.Brief(body), AgentID: to.Id, Tab: notice.TabChat,
+		Title: say.Say("{agent} leads {run}", to.Name, orDefault(run.Title, "run "+run.Id)), Body: notice.Brief(body), AgentID: to.Id, Tab: notice.TabChat,
 		ForUser: true, Tag: "lead-change:" + run.Id})
 }
 
@@ -955,7 +956,7 @@ func (d *Daemon) changeLead(ctx context.Context, c leadChange) (*connect.Respons
 		d.deliverSoon(to.Id)
 	case newWait && out.Run.LeadRequest.WaitsFor == v1.LeadWait_LEAD_WAIT_USER && d.push != nil:
 		d.push.announce(ctx, &v1.Event{RunId: c.run, AgentId: to.Id}, &notice.Notice{Kind: notice.Question,
-			Title: to.Name + " asks to lead " + orDefault(out.Run.Title, "run "+c.run), Body: notice.Brief(c.why + " (you are asked because " + waitsWhy + ")"),
+			Title: say.Say("{agent} asks to lead {run}", to.Name, orDefault(out.Run.Title, "run "+c.run)), Body: notice.Brief(say.Say("{why} (you are asked because {reason})", c.why, waitsWhy)),
 			AgentID: from.Id, Tab: notice.TabChat, ForUser: true, Tag: "lead-change:" + c.run})
 	}
 	return connect.NewResponse(out), nil
@@ -1304,12 +1305,12 @@ func (d *Daemon) releaseTx(tx *store.Tx, run *v1.Run, from *v1.Agent, why string
 		if d.push == nil {
 			return
 		}
-		title := own.Name + " leads " + orDefault(run.Title, "run "+run.Id) + " again"
+		title := say.Say("{agent} leads {run} again", own.Name, orDefault(run.Title, "run "+run.Id))
 		if stopped(own) {
-			title = orDefault(run.Title, "run "+run.Id) + " has no lead"
+			title = say.Say("{run} has no lead", orDefault(run.Title, "run "+run.Id))
 		}
 		n := &notice.Notice{Kind: notice.Notify, Title: title,
-			Body: notice.Brief(why + ". Resume its own lead, or hand it over, in the run's menu."), AgentID: own.Id, Tab: notice.TabChat,
+			Body: notice.Brief(say.Say("{why}. Resume its own lead, or hand it over, in the run's menu.", why)), AgentID: own.Id, Tab: notice.TabChat,
 			ForUser: true, Tag: "lead-change:" + run.Id}
 		// Not here: a notice is recorded in the store, whose write lock this still holds.
 		d.goBG(func() {

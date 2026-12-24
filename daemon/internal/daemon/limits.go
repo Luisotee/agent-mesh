@@ -33,6 +33,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/settings"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -1429,7 +1430,7 @@ func (d *Daemon) tellPinnedWait(ctx context.Context, agentID string) {
 	d.tellOnce(ctx, r, a, limitPinnedKey(a.Id), text)
 	if d.push != nil {
 		d.push.announce(context.WithoutCancel(ctx), &v1.Event{RunId: a.RunId, AgentId: a.Id}, &notice.Notice{Kind: notice.Notify,
-			Title: a.Name + " waits at its usage limit", Body: notice.Brief(text), AgentID: a.Id, Tab: notice.TabChat,
+			Title: say.Say("{agent} waits at its usage limit", a.Name), Body: notice.Brief(text), AgentID: a.Id, Tab: notice.TabChat,
 			ForUser: true, Tag: "limit-pinned:" + a.Id})
 	}
 }

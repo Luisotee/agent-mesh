@@ -37,6 +37,7 @@ Rust and cargo are off PATH (`~/.cargo/bin`); the target dir is `~/.cache/agent-
 - Only what `is_web_link` allows (`http`, `https`, under 2048 characters) is opened in the browser.
 - Never edit `crates/client/src/gen` by hand: `app/scripts/gen.sh`.
 - Licences: this repo is Apache-2.0. Zed's own app crates (its terminal, markdown and ui crates) are GPL: don't copy from or depend on them.
+- **A text the user sees** goes through `t!`, `tn!` or `en!`/`lang::tr` (`crates/client/src/lang.rs`), written as a whole sentence (`docs/languages.md`).
 - A change to these commands, the layout or the conventions updates this file in the same PR.
 
 ## The window (`crates/app`)

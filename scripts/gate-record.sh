@@ -51,7 +51,7 @@ gate_touches() {
       web) case $path in web/* | proto/* | shared/* | scripts/*) return 0 ;; esac ;;
       app) case $path in app/* | proto/* | shared/* | scripts/*) return 0 ;; esac ;;
       android) case $path in android/* | proto/* | shared/* | scripts/*) return 0 ;; esac ;;
-      site) case $path in site/* | docs/privacy.md | scripts/*) return 0 ;; esac ;;
+      site) case $path in site/* | docs/privacy.md | shared/lang/* | scripts/*) return 0 ;; esac ;;
       *) case $path in web/* | android/* | shared/* | app/* | site/*) ;; *) return 0 ;; esac ;;
     esac
   done

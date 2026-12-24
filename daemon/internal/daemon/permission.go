@@ -28,6 +28,7 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/shellmatch"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -313,7 +314,7 @@ func (d *Daemon) announcePermissionExpired(ctx context.Context, p *v1.PendingPer
 		return
 	}
 	d.push.announce(context.WithoutCancel(ctx), &v1.Event{RunId: p.RunId, AgentId: p.AgentId}, &notice.Notice{Kind: notice.Input,
-		Title: p.AgentName + " waits for your permission", Body: notice.Brief(p.Tool + " " + p.Summary),
+		Title: say.Say("{agent} waits for your permission", p.AgentName), Body: notice.Brief(p.Tool + " " + p.Summary),
 		AgentID: p.AgentId, Tab: notice.TabTerminal, ForUser: true, Tag: "perm:" + p.Id})
 }
 
