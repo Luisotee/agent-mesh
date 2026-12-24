@@ -291,6 +291,8 @@ message PreviewRewindResponse {
   // No snapshot was taken as that prompt was sent (its CLI reports a typed prompt late, or it was sent mid-turn): files
   // go back to the last one before it.
   bool approximate = 10;
+  // Once taken back, the conversation can't be put back from here (OpenCode 1).
+  bool conversation_for_good = 11;
 }
 
 // One time an agent was taken back.

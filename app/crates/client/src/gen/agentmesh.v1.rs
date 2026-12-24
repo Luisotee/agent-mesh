@@ -3462,6 +3462,9 @@ pub struct PreviewRewindResponse {
     /// go back to the last one before it.
     #[prost(bool, tag = "10")]
     pub approximate: bool,
+    /// Once taken back, the conversation can't be put back from here (OpenCode 1).
+    #[prost(bool, tag = "11")]
+    pub conversation_for_good: bool,
 }
 /// One time an agent was taken back.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]

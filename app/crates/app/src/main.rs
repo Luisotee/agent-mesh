@@ -39,6 +39,7 @@ mod shelf;
 mod shell;
 mod sidebar;
 mod slash;
+mod suggestion;
 mod terminal_view;
 mod theme;
 mod toast;

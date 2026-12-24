@@ -49,7 +49,7 @@ impl Act {
             Act::Shell => ("Project shell", IconName::SquareTerminal, rail.accent),
             Act::Editor => ("Open in editor", IconName::SquarePen, rail.accent),
             Act::Split => ("Split view", IconName::Columns2, rail.muted),
-            Act::Rewind => ("Rewind", IconName::Undo2, rail.need),
+            Act::Rewind => ("Go back", IconName::Undo2, rail.need),
             Act::Resume => ("Resume", IconName::Play, rail.done),
             Act::NextModel => ("Switch to next model", IconName::SkipForward, rail.need),
             Act::Message => ("Send a message", IconName::Mail, rail.accent),
@@ -174,7 +174,7 @@ impl Shell {
                 }
                 cx.notify();
             }
-            Act::Rewind => self.ask_rewind(window, cx),
+            Act::Rewind => self.go_back(None, false, window, cx),
             Act::Resume => self.resume(&target.agent, window, cx),
             Act::NextModel => {
                 let Some(slot) = self.slot() else { return };

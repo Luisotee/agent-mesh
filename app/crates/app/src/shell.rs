@@ -39,11 +39,12 @@ use crate::picker::Picker;
 use crate::place::{Starts, WhereTo};
 use crate::projects;
 use crate::rail;
-use crate::rewind::Suggestion;
+use crate::rewind::{GoBack, Rewinds};
 use crate::right::{self, Panel, Side};
 use crate::shelf::{self, Grouping, Naming};
 use crate::sidebar;
 use crate::slash::Slash;
+use crate::suggestion::Suggestion;
 use crate::terminal_view::TerminalPane;
 use crate::theme::{self, Rail, Tone};
 use crate::toast::Toasts;
@@ -201,6 +202,9 @@ pub struct Shell {
     /// The first start, while it asks.
     pub(crate) welcome: Option<Welcome>,
     pub(crate) suggestion: Suggestion,
+    /// The card that takes the message box's place, and the times the open agent was taken back.
+    pub(crate) going_back: Option<GoBack>,
+    pub(crate) rewinds: Rewinds,
     /// The view of the screen now open, kept while it is.
     pub(crate) screen: Option<AnyView>,
     /// The running recording's place in the title bar.
@@ -305,6 +309,8 @@ impl Shell {
             local: Local::default(),
             welcome: None,
             suggestion: Suggestion::default(),
+            going_back: None,
+            rewinds: Rewinds::default(),
             screen: None,
             recording: cx.new(|cx| crate::pages::RecordingPill::new(&client, cx)),
             stilling: None,

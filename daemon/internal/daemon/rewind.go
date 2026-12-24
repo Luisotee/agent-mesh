@@ -494,6 +494,8 @@ func (d *Daemon) PreviewRewind(ctx context.Context, req *connect.Request[v1.Prev
 	}
 	at := req.Msg.At.AsTime()
 	out := &v1.PreviewRewindResponse{ConversationUnavailable: d.conversationUnavailable(ctx, a), Working: !stopped(a) && !atPrompt(a.State)}
+	out.ConversationForGood = out.ConversationUnavailable == "" && a.Kind == opencode.Kind &&
+		!opencode.IsV2Session(opencode.DBPath(d.agentEnvR(d.readOrZero(ctx), a, "")), a.SessionId)
 	plan, err := d.planFiles(ctx, a, at, nil)
 	switch {
 	case ctx.Err() != nil:
