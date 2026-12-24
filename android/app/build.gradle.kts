@@ -132,3 +132,8 @@ configurations.configureEach {
         substitute(module("com.google.crypto.tink:tink")).using(module("com.google.crypto.tink:tink-android:${libs.versions.tink.get()}"))
     }
 }
+
+// The pictures (SHOTS=1) need none of the old tests, which nothing keeps compiling.
+if (providers.environmentVariable("SHOTS").orElse("").get().isNotEmpty()) tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+    if (name.contains("UnitTest")) include("**/ShotsTest.kt", "**/TestData.kt")
+}

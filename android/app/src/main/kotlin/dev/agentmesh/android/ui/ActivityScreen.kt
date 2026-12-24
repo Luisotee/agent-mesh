@@ -1,5 +1,9 @@
 package dev.agentmesh.android.ui
 
+import dev.agentmesh.android.derive.shortWhen
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,32 +13,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.notify.Tab
 import dev.agentmesh.android.store.ActivityItem
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
-import java.text.DateFormat
-import java.util.Date
 
 /** One row of the Activity list, on the host it came from. */
 data class ActivityRow(val hostId: String, val hostName: String, val item: ActivityItem)
@@ -52,9 +45,8 @@ fun activityRows(rows: List<ActivityRow>): List<ActivityRow> = rows.sortedWith(c
 /**
  * Activity: what the hosts decided to tell the user (`UserNotice` events since the app connected), the ones that were for
  * them and the ones that only informed (a worker's plan to a lead that decides it). The desktop's Activity list. A tap opens
- * the agent; looking at the list counts everything on it as read (the drawer's count).
+ * the agent; looking at the list counts everything on it as read (the bell's mark).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ActivityScreen(onBack: () -> Unit, onOpen: (hostId: String, agentId: String, tab: Tab) -> Unit) {
     val container = LocalContainer.current
@@ -70,29 +62,35 @@ fun ActivityScreen(onBack: () -> Unit, onOpen: (hostId: String, agentId: String,
     LaunchedEffect(rows) { rows.groupBy { it.hostId }.forEach { (h, r) -> container.prefs.markActivitySeen(h, r.maxOf { it.item.seq }) } }
     val shown = remember(rows) { activityRows(rows) }
     val many = hosts.size > 1
-    Scaffold(topBar = { TopAppBar(title = { Text("Activity") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }) }) { pad ->
+    val now = rememberNowMs(false)
+    Scaffold(topBar = { PageBar("Activity", onBack) }) { pad ->
         if (shown.isEmpty()) {
-            Text("Nothing yet: what the hosts tell you about appears here.", Modifier.inScaffold(pad).padding(16.dp).testTag("activity-empty"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Nothing yet.", Modifier.inScaffold(pad).padding(16.dp).testTag("activity-empty"), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else LazyColumn(Modifier.inScaffold(pad).fillMaxSize().testTag("activity")) {
             items(shown, key = { "${it.hostId}:${it.item.seq}" }) { r ->
                 val n = r.item.notice
-                Column(Modifier.fillMaxWidth().clickable(enabled = n.agentId.isNotEmpty()) { onOpen(r.hostId, n.agentId, if (n.kind == "ready") Tab.Details else if (n.tab == "terminal") Tab.Terminal else Tab.Chat) }.padding(horizontal = 16.dp, vertical = 10.dp).testTag("activity-row")) {
-                    Text(n.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (n.body.isNotEmpty()) Text(n.body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            buildString {
-                                append(ACTIVITY_KINDS[n.kind] ?: n.kind)
-                                if (n.forUser) append(" · for you")
-                                if (r.item.atMs > 0) append(" · ").append(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(r.item.atMs)))
-                                if (many) append(" · ").append(r.hostName)
-                            },
-                            style = MaterialTheme.typography.labelMedium, color = if (n.forUser) stateColors.needs else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                val open = { onOpen(r.hostId, n.agentId, if (n.kind == "ready") Tab.Details else if (n.tab == "terminal") Tab.Terminal else Tab.Chat) }
+                Row(Modifier.fillMaxWidth().clickable(enabled = n.agentId.isNotEmpty(), onClick = open).padding(horizontal = 20.dp, vertical = 12.dp).testTag("activity-row"), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Icon(kindIcon(n.kind), ACTIVITY_KINDS[n.kind] ?: n.kind, Modifier.padding(top = 2.dp).size(20.dp), tint = if (n.forUser) rail.needText else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(n.title, style = MaterialTheme.typography.titleSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        if (n.body.isNotEmpty()) Text(n.body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (many) Text(r.hostName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    if (r.item.atMs > 0) Text(shortWhen(r.item.atMs, now), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                HorizontalDivider()
             }
         }
     }
+}
+
+private fun kindIcon(kind: String): ImageVector = when (kind) {
+    "input", "question" -> Lucide.MessageCircleQuestionMark
+    "plan" -> Lucide.ListChecks
+    "ready" -> Lucide.GitPullRequest
+    "failed", "error", "limited" -> Lucide.TriangleAlert
+    "exited" -> Lucide.CircleX
+    "guidance" -> Lucide.BookOpen
+    "experiments" -> Lucide.FlaskConical
+    else -> Lucide.CircleCheck
 }

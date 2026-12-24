@@ -77,7 +77,7 @@ fun LaunchOptionsSheet(
     }
 
     ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() }) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp).navigationBarsPadding().testTag("launch-options"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 16.dp).navigationBarsPadding().testTag("launch-options"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Launch options for ${cliName(kind)}", style = MaterialTheme.typography.titleMedium)
             if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             flags.forEach { f ->

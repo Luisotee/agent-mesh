@@ -1,5 +1,10 @@
 package dev.agentmesh.android.ui.settings
 
+import dev.agentmesh.android.ui.Lucide
+import dev.agentmesh.android.ui.home.FoldRow
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
+import dev.agentmesh.android.ui.PageBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -10,15 +15,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -26,7 +26,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,7 +55,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 
 /** The host's settings, the same from every device: a list generated from the schemas the host sends. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HostSettingsScreen(runtime: HostRuntime, onAccounts: () -> Unit = {}, onLocal: () -> Unit = {}, onPlugins: () -> Unit = {}, onKnowledge: () -> Unit = {}, focusKey: String = "", focusGroup: String = "", onBack: () -> Unit) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
@@ -105,56 +103,31 @@ fun HostSettingsScreen(runtime: HostRuntime, onAccounts: () -> Unit = {}, onLoca
     }
     var editing by remember { mutableStateOf<String?>(null) }
     Scaffold(topBar = {
-        TopAppBar(title = { Text("${runtime.host?.name ?: "Host"} settings") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } })
+        PageBar(runtime.host?.name ?: "Host", onBack)
     }) { pad ->
         if (sections.isEmpty()) {
             Text("The host's settings load once it is connected.", Modifier.padding(pad).padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             LazyColumn(state = listState, modifier = Modifier.inScaffold(pad).fillMaxSize()) {
                 if (state.daemon?.updateAvailable == true) item(key = "update") { UpdateRow(runtime) }
-                item(key = "accounts") {
-                    Column(Modifier.fillMaxWidth().clickable(onClick = onAccounts).padding(horizontal = 16.dp, vertical = 10.dp).testTag("open-accounts")) {
-                        Text("Accounts", style = MaterialTheme.typography.bodyMedium)
-                        Text("The subscriptions agents may run on, beside your own login: add, rename, order, log in, remove.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                if (hasLocal) item(key = "local") {
-                    Column(Modifier.fillMaxWidth().clickable(onClick = onLocal).padding(horizontal = 16.dp, vertical = 10.dp).testTag("open-local")) {
-                        Text("Local engines", style = MaterialTheme.typography.bodyMedium)
-                        Text("Model servers on this host: what each serves, turn one off to free the GPU, add one found here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                item(key = "plugins") {
-                    Column(Modifier.fillMaxWidth().clickable(onClick = onPlugins).padding(horizontal = 16.dp, vertical = 10.dp).testTag("open-plugins")) {
-                        Text("Plugins", style = MaterialTheme.typography.bodyMedium)
-                        Text("Skills and profiles the host loads into its agents: list, install, remove.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                item(key = "knowledge") {
-                    Column(Modifier.fillMaxWidth().clickable(onClick = onKnowledge).padding(horizontal = 16.dp, vertical = 10.dp).testTag("open-knowledge")) {
-                        Text("Knowledge", style = MaterialTheme.typography.bodyMedium)
-                        Text("Your servers and notes agents are told of, and the secrets they may use but never read.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
+                item(key = "accounts") { PageRow(Lucide.Users, "Accounts", Modifier.testTag("open-accounts"), onClick = onAccounts) }
+                if (hasLocal) item(key = "local") { PageRow(Lucide.Cpu, "Local engines", Modifier.testTag("open-local"), onClick = onLocal) }
+                item(key = "plugins") { PageRow(Lucide.Puzzle, "Plugins", Modifier.testTag("open-plugins"), onClick = onPlugins) }
+                item(key = "knowledge") { PageRow(Lucide.BookOpen, "Knowledge and secrets", Modifier.testTag("open-knowledge"), onClick = onKnowledge) }
                 sections.forEach { (group, listed, advanced) ->
                     item(key = "g:$group") { SectionHeader(group) }
                     items(listed, key = { it.key }) { s -> SettingRow(s, motionItem(), focused = s.key == keyAsk) { editing = s.key } }
                     if (advanced.isNotEmpty()) {
                         val open = group in unfolded
                         item(key = "a:$group") {
-                            Text(
-                                "Advanced (${advanced.size}) ${if (open) "▾" else "▸"}",
-                                motionItem().fillMaxWidth().clickable { unfolded = if (open) unfolded - group else unfolded + group }
-                                    .padding(horizontal = 16.dp, vertical = 12.dp).testTag("advanced-$group"),
-                                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            FoldRow("Advanced", open, { unfolded = if (open) unfolded - group else unfolded + group }, motionItem().padding(horizontal = 8.dp).testTag("advanced-$group"))
                         }
                         if (open) items(advanced, key = { it.key }) { s -> SettingRow(s, motionItem(), focused = s.key == keyAsk) { editing = s.key } }
                     }
                 }
                 if (hidden > 0) item(key = "hidden-keys") {
                     Text(
-                        "$hidden keyboard shortcuts (the desktop's) are not shown here: a phone has no keyboard to press them on. Attach one, or set them in the desktop app.",
+                        "$hidden keyboard shortcuts show with a keyboard attached.",
                         Modifier.padding(16.dp).testTag("hidden-shortcuts"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -186,16 +159,12 @@ private fun valueText(s: Setting): String {
 private fun SettingRow(s: Setting, modifier: Modifier = Modifier, focused: Boolean = false, onClick: () -> Unit) {
     // A row an agent brought the user to (`--key`) is marked with the selected tint, as the desktop rings it.
     val bg = if (focused) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier
-    Column(bg.then(modifier).fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp)) {
-        Text(labelOf(s), style = MaterialTheme.typography.bodyMedium)
-        Text(s.schema.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(bg.then(modifier).fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
+        Text(labelOf(s), style = MaterialTheme.typography.bodyLarge)
+        // A value the user set stands out; the maintainers' default says whose it is.
         Text(
-            valueText(s) + when {
-                s.isSet -> "  · Yours"
-                s.defaultSource.startsWith("maintainers:") -> "  · Maintainers' · serial " + s.defaultSource.removePrefix("maintainers:")
-                else -> "  (default)"
-            },
-            style = MaterialTheme.typography.labelMedium, color = if (s.isSet) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            valueText(s) + if (!s.isSet && s.defaultSource.startsWith("maintainers:")) " (maintainers' default)" else "",
+            style = MaterialTheme.typography.bodyMedium, color = if (s.isSet) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -290,7 +259,7 @@ private fun UpdateRow(runtime: HostRuntime) {
     var started by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf("") }
     var failed by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("agent-mesh ${daemon.latestVersion} is available", style = MaterialTheme.typography.bodyMedium)
             Text(

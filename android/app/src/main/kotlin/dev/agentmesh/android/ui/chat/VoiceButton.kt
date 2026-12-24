@@ -4,9 +4,8 @@ import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -126,11 +125,11 @@ fun VoiceButton(
             TextButton(onClick = ::finish, Modifier.testTag("voice-stop").semantics { contentDescription = "Stop the voice message" }) {
                 Text("■ " + clock(now - startedAt), color = MaterialTheme.colorScheme.error)
             }
-            IconButton(onClick = ::cancel, Modifier.size(32.dp).testTag("voice-cancel")) {
-                Icon(Icons.Default.Close, "Throw the voice message away", Modifier.size(16.dp))
+            IconButton(onClick = ::cancel, Modifier.size(48.dp).testTag("voice-cancel")) {
+                Icon(dev.agentmesh.android.ui.Lucide.X, "Throw the voice message away", Modifier.size(16.dp))
             }
         }
-        VoicePhase.Sending -> CircularProgressIndicator(modifier.size(20.dp).testTag("voice-sending"), strokeWidth = 2.dp)
+        VoicePhase.Sending -> CircularProgressIndicator(modifier.padding(14.dp).size(20.dp).testTag("voice-sending"), strokeWidth = 2.dp)
         // At the composer's right, beside Send: always there, with text in the box or not.
         VoicePhase.Idle -> IconButton(
             onClick = {
@@ -143,7 +142,7 @@ fun VoiceButton(
             enabled = enabled,
             modifier = modifier.testTag("voice"),
         ) {
-            Text("🎤", Modifier.semantics { contentDescription = "Record a voice message" })
+            Icon(dev.agentmesh.android.ui.Lucide.Mic, "Dictate", Modifier.size(20.dp))
         }
     }
 }

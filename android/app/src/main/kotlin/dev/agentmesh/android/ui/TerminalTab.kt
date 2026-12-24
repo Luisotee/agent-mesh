@@ -141,7 +141,7 @@ fun TerminalTab(runtime: HostRuntime, agentId: String, modifier: Modifier = Modi
             Text(
                 when {
                     typingOn && state == TermState.Live && !typing -> "The host didn't let this device type"
-                    typingOn && typing -> "Live · typing"
+                    typingOn && typing -> "Live, typing"
                     else -> termSentence(state)
                 },
                 Modifier.weight(1f).testTag("terminal-state"), style = MaterialTheme.typography.bodySmall,

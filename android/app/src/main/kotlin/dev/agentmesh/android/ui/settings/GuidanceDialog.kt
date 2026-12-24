@@ -120,7 +120,7 @@ fun GuidanceDialog(runtime: HostRuntime, scope: String, canEdit: Boolean, onClos
                         if (note.isNotEmpty()) Text(note, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         OutlinedButton(
                             onClick = { write({ runtime.awaitApi().setGuidance(scope, text.trim()) }, "Saved.") },
-                            enabled = !busy && !loadFailed && text.trim() != current.trim(), modifier = Modifier.heightIn(min = 44.dp).testTag("guidance-save"),
+                            enabled = !busy && !loadFailed && text.trim() != current.trim(), modifier = Modifier.heightIn(min = 48.dp).testTag("guidance-save"),
                         ) { Text("Save") }
                     }
                     if (error.isNotEmpty()) Text(error, Modifier.testTag("guidance-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -136,7 +136,7 @@ fun GuidanceDialog(runtime: HostRuntime, scope: String, canEdit: Boolean, onClos
                                     )
                                     if (canEdit && i > 0) TextButton(
                                         onClick = { write({ runtime.awaitApi().revertGuidance(scope, v.id) }, "Reverted to #${v.id}.") },
-                                        enabled = !busy, modifier = Modifier.heightIn(min = 44.dp).testTag("guidance-revert-${v.id}"),
+                                        enabled = !busy, modifier = Modifier.heightIn(min = 48.dp).testTag("guidance-revert-${v.id}"),
                                     ) { Text("Revert to this") }
                                 }
                                 if (v.diff.isNotEmpty()) Text(v.diff, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, fontSize = 12.sp))
@@ -146,6 +146,6 @@ fun GuidanceDialog(runtime: HostRuntime, scope: String, canEdit: Boolean, onClos
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { if (!busy) onClose() }, Modifier.heightIn(min = 44.dp)) { Text("Done") } },
+        confirmButton = { TextButton(onClick = { if (!busy) onClose() }, Modifier.heightIn(min = 48.dp)) { Text("Done") } },
     )
 }

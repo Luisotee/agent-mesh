@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.width
@@ -117,11 +116,11 @@ private fun BackgroundSection(runtime: HostRuntime, runId: String, openAgent: St
         backgroundOfRun(runId, state.agents, state.agentWaits, waitingFor(state).map { it.agent.id }.toSet(), openAgent)
     }
     if (list.isEmpty()) return
-    BlockHeader("Background · ${list.size}")
+    BlockHeader("Background (${list.size})")
     Column(Modifier.testTag("run-background"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         list.forEach { a ->
             Row(
-                Modifier.fillMaxWidth().clickable { onOpen(a.id) }.padding(horizontal = 16.dp, vertical = 6.dp).testTag("background-${a.id}"),
+                Modifier.fillMaxWidth().clickable { onOpen(a.id) }.padding(horizontal = 20.dp, vertical = 6.dp).testTag("background-${a.id}"),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 StateIcon(a.state, a.exitCode, a.stateDetail, statusSentence(a, state.agentWaits[a.id], 0), size = 18.dp)
@@ -135,7 +134,7 @@ private fun BackgroundSection(runtime: HostRuntime, runId: String, openAgent: St
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         VendorIcon(a.kind, a.model.ifEmpty { a.observedModel }, size = 14.dp)
                         Text(modelLine(a), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("· ${statusSentence(a, state.agentWaits[a.id], 0)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${statusSentence(a, state.agentWaits[a.id], 0)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -185,8 +184,8 @@ private fun PipelineSection(runtime: HostRuntime, runId: String, repo: String, o
     val o = overview
     Column(Modifier.testTag("run-now"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (o == null) {
-            if (error.isNotEmpty()) Text("Couldn't read the run: $error", Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            else SkeletonLines("Reading the run", Modifier.padding(horizontal = 16.dp), lines = 3)
+            if (error.isNotEmpty()) Text("Couldn't read the run: $error", Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            else SkeletonLines("Reading the run", Modifier.padding(horizontal = 20.dp), lines = 3)
             return@Column
         }
         val p = pipelineOf(o, repo)
@@ -236,7 +235,7 @@ private fun ModeSection(runtime: HostRuntime, runId: String, repo: String, canAc
         }
     }
     BlockHeader("Mode")
-    Column(Modifier.padding(horizontal = 16.dp).testTag("run-mode"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.padding(horizontal = 20.dp).testTag("run-mode"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val r = run
         if (r == null) {
             if (error.isNotEmpty()) Text("Couldn't read the mode: $error", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -343,7 +342,7 @@ private fun UsageSection(runtime: HostRuntime, runId: String) {
         }
     }
     BlockHeader("Usage")
-    Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp).testTag("run-usage"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp).testTag("run-usage"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val c = cost
         when {
             c == null && error.isNotEmpty() -> Text("Couldn't read the usage: $error", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -368,7 +367,7 @@ private fun HeldModels(holds: List<HoldRow>, accounts: List<Account>, lifting: S
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        holdModel(h) + if (h.account.isNotEmpty()) " · ${accountName(accounts, h.kind, h.account)}" else "",
+                        holdModel(h) + if (h.account.isNotEmpty()) ", ${accountName(accounts, h.kind, h.account)}" else "",
                         style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     Text(holdText(h, System.currentTimeMillis()) { ms -> holdDayAndTime.format(Date(ms)) }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -1,5 +1,13 @@
 package dev.agentmesh.android.ui
 
+import dev.agentmesh.android.ui.settings.SettingsGroup
+import dev.agentmesh.android.ui.settings.PageRow
+import dev.agentmesh.android.ui.home.WithMenu
+import dev.agentmesh.android.ui.home.MenuItem
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Button
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -7,26 +15,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,50 +33,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
-import dev.agentmesh.android.derive.waitingFor
 import dev.agentmesh.android.hosts.Host
 import dev.agentmesh.android.hosts.UnpairResult
 import dev.agentmesh.android.hosts.unpairFromHost
 import dev.agentmesh.android.store.ConnState
-import dev.agentmesh.gen.agentmesh.v1.RunStatus
 import kotlinx.coroutines.launch
 
-/** Settings › Hosts: the paired hosts, each with its own settings and log; pairing and adding one. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** What a host's row in Settings opens. */
+class HostActions(val add: () -> Unit, val pair: () -> Unit, val edit: (String) -> Unit, val settings: (String) -> Unit, val log: (String) -> Unit, val browser: (String) -> Unit)
+
+/** Settings' first group: the paired hosts, each with its settings and log, and the ways to one more. */
 @Composable
-fun HostsScreen(
-    onBack: () -> Unit, onAdd: () -> Unit, onPair: () -> Unit, onEdit: (String) -> Unit, onHostSettings: (String) -> Unit,
-    onLog: (String) -> Unit = {}, onBrowser: (String) -> Unit = {},
-) {
+fun HostsGroup(a: HostActions) {
     val container = LocalContainer.current
     val hosts by container.hosts.hosts.collectAsStateWithLifecycleCompat()
     val runtimes by container.runtimes.collectAsStateWithLifecycleCompat()
     var removing by remember { mutableStateOf<Host?>(null) }
-    Scaffold(
-        topBar = {
-            TopAppBar(title = { Text("Hosts") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } })
-        },
-        floatingActionButton = {
-            var addMenu by remember { mutableStateOf(false) }
-            Column {
-                FloatingActionButton(onClick = { addMenu = true }) { Icon(Icons.Default.Add, "Add a host") }
-                DropdownMenu(addMenu, { addMenu = false }) {
-                    DropdownMenuItem(text = { Text("Pair with a code") }, onClick = { addMenu = false; onPair() })
-                    DropdownMenuItem(text = { Text("Add by address") }, onClick = { addMenu = false; onAdd() })
-                }
-            }
-        },
-    ) { pad ->
-        if (hosts.isEmpty()) {
-            EmptyHosts(Modifier.padding(pad), container.hosts.recoveredFrom != null, onAdd, onPair)
-        } else {
-            LazyColumn(Modifier.padding(pad).fillMaxSize()) {
-                items(hosts, key = { it.id }) { h ->
-                    HostRow(h, runtimes[h.id], onOpen = { onHostSettings(h.id) }, onEdit = { onEdit(h.id) }, onLog = { onLog(h.id) }, onRemove = { removing = h }, onBrowser = { onBrowser(h.id) })
-                    HorizontalDivider()
-                }
-            }
-        }
+    SettingsGroup("Hosts") {
+        hosts.forEach { h -> HostRow(h, runtimes[h.id], a) { removing = h } }
+        PageRow(Lucide.QrCode, "Pair with a host", Modifier.testTag("pair-host"), onClick = a.pair)
+        PageRow(Lucide.Plus, "Add a host by its address", Modifier.testTag("add-host"), onClick = a.add)
     }
     removing?.let { h ->
         val runtime = runtimes[h.id]
@@ -160,44 +131,36 @@ fun RemoveHostDialog(hostName: String, canUnpair: Boolean, unpair: suspend (afte
 @Composable
 internal fun EmptyHosts(modifier: Modifier, recovered: Boolean, onAdd: () -> Unit, onPair: () -> Unit) {
     Column(modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("No hosts yet", style = MaterialTheme.typography.titleMedium)
+        Text("Pair with your computer", style = MaterialTheme.typography.headlineSmall)
         Text(
-            "A host is a machine running meshd. Pair with it using the code from mesh pair (a QR code or a link), or add it by hand with its address and a device token.",
+            "Run mesh pair on the machine your agents work on, then scan its code.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp),
         )
         if (recovered) Text("The saved host list couldn't be read, so it was set aside (hosts.json.bad in the app's files). Add your hosts again.", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 12.dp))
-        androidx.compose.material3.Button(onClick = onPair, modifier = Modifier.testTag("pair-host")) { Text("Pair with a host") }
-        androidx.compose.material3.TextButton(onClick = onAdd) { Text("Add by address") }
+        Button(onClick = onPair, modifier = Modifier.testTag("pair-host")) { Text("Pair") }
+        TextButton(onClick = onAdd) { Text("Add by address") }
     }
 }
 
 @Composable
-private fun HostRow(host: Host, runtime: HostRuntime?, onOpen: () -> Unit, onEdit: () -> Unit, onLog: () -> Unit, onRemove: () -> Unit, onBrowser: () -> Unit) {
+private fun HostRow(host: Host, runtime: HostRuntime?, a: HostActions, onRemove: () -> Unit) {
     val state by (runtime?.state ?: remember { kotlinx.coroutines.flow.MutableStateFlow(dev.agentmesh.android.store.HostState()) }).collectAsStateWithLifecycleCompat()
-    val waiting = remember(state.waiting, state.runs, state.agents, state.messages) { waitingFor(state).size }
-    val open = state.runs.values.count { it.status == RunStatus.RUN_STATUS_OPEN }
-    var menu by remember { mutableStateOf(false) }
     val now = rememberNowMs(state.conn is ConnState.Reconnecting)
-    Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        ConnDot(state.conn)
-        Column(Modifier.weight(1f).padding(start = 16.dp)) {
-            Text(host.name, style = MaterialTheme.typography.titleMedium)
-            Text(host.routes.firstOrNull()?.let(::routeLabel).orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            val sentence = when (val c = state.conn) {
-                is ConnState.Ready -> if (state.synced) "$open open runs" + if (waiting > 0) ", $waiting waiting on you" else "" else "Syncing…"
-                else -> connSentence(c, now)
-            }
-            Text(sentence, style = MaterialTheme.typography.bodySmall, color = if (waiting > 0) stateColors.needs else MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable { a.settings(host.id) }.padding(start = 18.dp, end = 4.dp, top = 8.dp, bottom = 8.dp).testTag("host-${host.name}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Icon(Lucide.Server, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f)) {
+            Text(host.name, style = MaterialTheme.typography.bodyLarge)
+            val ready = state.conn is ConnState.Ready
+            Text(
+                if (!ready) connSentence(state.conn, now) else if (!state.synced) "Syncing" else host.routes.firstOrNull()?.let(::routeLabel).orEmpty(),
+                style = MaterialTheme.typography.bodyMedium, color = if (ready || state.conn is ConnState.Connecting) MaterialTheme.colorScheme.onSurfaceVariant else stateColors.failed,
+            )
         }
-        Column {
-            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Host menu") }
-            DropdownMenu(menu, { menu = false }) {
-                DropdownMenuItem(text = { Text("Host settings") }, onClick = { menu = false; onOpen() })
-                if (canSignInBrowser(state.conn)) DropdownMenuItem(text = { Text("Sign in a browser") }, onClick = { menu = false; onBrowser() })
-                DropdownMenuItem(text = { Text("Connection log") }, onClick = { menu = false; onLog() })
-                DropdownMenuItem(text = { Text("Edit address") }, onClick = { menu = false; onEdit() })
-                DropdownMenuItem(text = { Text("Remove") }, onClick = { menu = false; onRemove() })
-            }
-        }
+        WithMenu({ d ->
+            if (canSignInBrowser(state.conn)) MenuItem("Sign in a browser", Lucide.Globe) { d(); a.browser(host.id) }
+            MenuItem("Connection log", Lucide.List) { d(); a.log(host.id) }
+            MenuItem("Edit the address", Lucide.Pencil) { d(); a.edit(host.id) }
+            MenuItem("Remove…", Lucide.Trash) { d(); onRemove() }
+        }) { open -> IconButton(open, Modifier.size(48.dp).testTag("host-menu")) { Icon(Lucide.Ellipsis, "More for ${host.name}", Modifier.size(20.dp)) } }
     }
 }

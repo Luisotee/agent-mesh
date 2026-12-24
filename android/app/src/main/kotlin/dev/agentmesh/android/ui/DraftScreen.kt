@@ -1,6 +1,23 @@
 package dev.agentmesh.android.ui
 
-import androidx.compose.foundation.clickable
+import dev.agentmesh.android.ui.chat.VoiceButton
+import dev.agentmesh.android.ui.chat.SendButton
+import dev.agentmesh.android.ui.chat.ComposerChoice
+import dev.agentmesh.android.ui.chat.ComposerBox
+import dev.agentmesh.android.ui.chat.ChoiceIcon
+import dev.agentmesh.android.ui.chat.CheckItem
+import dev.agentmesh.android.derive.effortsOf
+import dev.agentmesh.android.derive.effortLabel
+import dev.agentmesh.android.derive.choiceLabel
+import dev.agentmesh.android.theme.Tone
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
@@ -9,24 +26,13 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,8 +44,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.chat.say
@@ -67,12 +71,16 @@ import kotlinx.coroutines.launch
  * A chat that is not started yet (the desktop's draft tab): "New lead", "New agent" and a run's "Add an agent" open it, with no
  * form. Nothing is created on the host until the first message is sent (`HostRuntime.startDraft`); the CLI, model, effort
  * and launch options are chosen under the field. The host's refusal (the agent cap, the quota reserve, a repo that isn't one)
- * shows under the field and keeps the draft. A device that may not act has no such screen: the drawer doesn't offer it.
+ * shows under the field and keeps the draft. A device that may not act has no such screen: the home screen doesn't offer it.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onStarted: (agentId: String, promptProblem: String?) -> Unit) {
+fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone: Tone = toneOf(0), beside: Boolean = false, onStarted: (agentId: String, promptProblem: String?) -> Unit) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
+    // Opened from no project, it asks for one: the host starts nothing without.
+    val asksProject = asked.role != DraftRole.Worker && asked.repo.isEmpty() && asked.group.isEmpty()
+    var repo by rememberSaveable { mutableStateOf(asked.repo) }
+    val spec = asked.copy(repo = repo)
     val text = rememberTextFieldState()
     val choices = remember(state.settings.keys, state.daemon) { cliChoices(state.settings.keys, state.daemon) }
     val kinds = choices.map { it.kind }
@@ -112,7 +120,7 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
     // The one send path: the button and any key reach it.
     fun send() {
         val msg = text.text.toString()
-        if (busy || msg.isBlank()) return
+        if (busy || msg.isBlank() || asksProject && repo.isEmpty()) return
         if (kind.isEmpty() || kind in unavailable) {
             error = unavailable[kind]?.let { "${cliName(kind)} cannot start here: it is $it. Pick another CLI in the model sheet." }
                 ?: "No agent CLI can start on this host yet: install one (Claude Code, agy, OpenCode, Copilot, Codex or Grok Build) and log in to it, then send again."
@@ -138,38 +146,55 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
         }
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text(spec.label(), Modifier.testTag("draft-title")) }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }) }) { pad ->
-        Column(Modifier.inScaffoldWithKeyboard(pad).fillMaxSize().padding(horizontal = 16.dp).testTag("draft"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    when (spec.role) {
-                        DraftRole.Worker -> "The agent joins the run with this as its task."
-                        DraftRole.Agent -> "Your own conversation with ${cliName(kind)}, in a worktree of its own. Nothing starts until you send."
-                        DraftRole.Lead -> "The lead plans and hands work to agents. Nothing starts until you send."
-                    } + if (spec.group.isNotEmpty()) " It works at the super project ${spec.group}." else if (spec.repo.isNotEmpty()) " In ${dev.agentmesh.android.derive.repoName(spec.repo)}." else "",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                // The CLI, model and effort are one chip that opens the two-page sheet; a plain agent's CLI is fixed.
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DraftModelChip(kind, model, effort, accountName(state.accounts, kind, account), defaultModel = auto?.model.orEmpty(), defaultEffort = auto?.effort.orEmpty()) { picking = true }
-                    AssistChip(onClick = { options = true }, label = { Text(if (launch == null) "Launch options" else "Launch options (${launch!!.size})") }, modifier = Modifier.testTag("launch-open"))
+    val where = listOf(spec.group.ifEmpty { dev.agentmesh.android.derive.repoName(spec.repo) }.ifEmpty { if (spec.role == DraftRole.Worker) state.runs[spec.runId]?.title.orEmpty() else "" }, runtime.host?.name.orEmpty()).filter { it.isNotEmpty() }.joinToString(" on ")
+    CompositionLocalProvider(LocalTone provides tone) {
+        SheetFrame(tone.tint, head = {
+            HeadRow(beside, onBack) {
+                Box(Modifier.size(44.dp).background(if (spec.role == DraftRole.Lead) tone.color else rail.agent, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(when (spec.role) { DraftRole.Lead -> Lucide.Crown; DraftRole.Worker -> Lucide.Hammer; DraftRole.Agent -> Lucide.Terminal }, null, Modifier.size(20.dp), tint = if (spec.role == DraftRole.Lead) rail.ink else tone.color)
+                }
+                Column(Modifier.padding(start = 14.dp).weight(1f)) {
+                    Text(spec.label(), Modifier.testTag("draft-title"), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (where.isNotEmpty()) Text(where, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }) {
+            Column(Modifier.widthIn(max = ReadingWidth).fillMaxSize().imePadding().padding(horizontal = 12.dp).padding(bottom = 10.dp).testTag("draft"), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom)) {
+                if (!connected) Text("Not connected.", Modifier.padding(horizontal = 12.dp).testTag("draft-offline"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (error.isNotEmpty()) Text(error, Modifier.padding(horizontal = 12.dp).testTag("draft-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (asksProject) ProjectField(runtime, repo, !busy) { repo = it; launch = null }
+                    AssistChip(onClick = { options = true }, label = { Text(if (launch == null) "Launch options" else "Launch options (${launch!!.size})") }, modifier = Modifier.testTag("launch-open"), leadingIcon = { Icon(Lucide.SlidersHorizontal, null, Modifier.size(16.dp)) })
                     LanguageChip(own = language, inherited = (if (spec.role == DraftRole.Worker) state.runs[spec.runId]?.language.orEmpty() else "").ifEmpty { dictationDefault(state.settings) }, enabled = !busy, onPick = { language = it })
                     if (spec.role == DraftRole.Worker && hosts.isNotEmpty()) HostChip(host, hosts.map { it.name to it.unreachable }, !busy) { host = it }
                 }
-            }
-            if (!connected) Text("Not connected to the host: reconnect to start.", Modifier.testTag("draft-offline"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (error.isNotEmpty()) Text(error, Modifier.testTag("draft-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            MarkdownField(
-                text, Modifier.fillMaxWidth().padding(bottom = 8.dp), tag = "draft-text", enabled = !busy,
-                placeholder = if (spec.role == DraftRole.Agent) "Message ${cliName(kind)}" else "What should it do?", minLines = 2,
-                trailing = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        // Send shows once there is text, with the mic always after it: typing moves nothing.
-                        if (text.text.isNotBlank()) IconButton(onClick = ::send, enabled = connected && !busy && kind.isNotEmpty() && kind !in unavailable, modifier = Modifier.testTag("draft-send")) { Icon(Icons.AutoMirrored.Filled.Send, "Send") }
-                        dev.agentmesh.android.ui.chat.VoiceButton(runtime, enabled = connected && !busy, runId = if (spec.role == DraftRole.Worker) spec.runId else "", language = language, onText = { t -> text.edit { if (length > 0 && !asCharSequence().last().isWhitespace()) append(" "); append(t) } }, onError = { error = it })
+                ComposerBox {
+                    MarkdownField(
+                        text, Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp), tag = "draft-text", enabled = !busy, accent = tone.color, framed = false, formatting = false, minLines = 3,
+                        placeholder = if (spec.role == DraftRole.Agent) "Message ${cliName(kind)}" else "What should it do?",
+                    )
+                    Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                            val shown = model.ifEmpty { auto?.model.orEmpty() }
+                            val level = effort.ifEmpty { if (model.isEmpty()) auto?.effort.orEmpty() else "" }
+                            val who = accountName(state.accounts, kind, account)
+                            val name = if (kind.isEmpty()) "No CLI" else if (shown.isEmpty()) cliName(kind) else choiceLabel(shown)
+                            ComposerChoice("Model", if (who.isEmpty()) name else "$name, $who", { picking = true }, Modifier.weight(1f, fill = false).testTag("draft-model"), !busy) { VendorIcon(kind, shown, size = 15.dp) }
+                            // The levels the model takes; empty is the model's own.
+                            var levels by remember { mutableStateOf(false) }
+                            Box {
+                                ComposerChoice("Effort", if (level.isEmpty()) "Default" else effortLabel(level), { levels = true }, Modifier.testTag("draft-effort"), !busy) { ChoiceIcon(Lucide.Brain) }
+                                DropdownMenu(levels, { levels = false }) {
+                                    CheckItem("Default", effort.isEmpty(), "effort-default") { levels = false; effort = "" }
+                                    effortsOf(clis?.firstOrNull { it.kind == kind }, model).forEach { e -> CheckItem(effortLabel(e), effort == e, "effort-$e") { levels = false; effort = e } }
+                                }
+                            }
+                        }
+                        VoiceButton(runtime, enabled = connected && !busy, runId = if (spec.role == DraftRole.Worker) spec.runId else "", language = language, onText = { t -> text.edit { if (length > 0 && !asCharSequence().last().isWhitespace()) append(" "); append(t) } }, onError = { error = it })
+                        SendButton(false, "Send", ::send, text.text.isNotBlank() && connected && !busy && kind.isNotEmpty() && kind !in unavailable && (!asksProject || repo.isNotEmpty()), "draft-send")
                     }
-                },
-            )
+                }
+            }
         }
     }
     if (picking) ModelSheet(
@@ -198,24 +223,11 @@ fun DraftScreen(runtime: HostRuntime, spec: DraftSpec, onBack: () -> Unit, onSta
 @Composable
 private fun HostChip(own: String, hosts: List<Pair<String, Boolean>>, enabled: Boolean, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    Surface(
-        shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.then(if (enabled) Modifier.clickable { open = true } else Modifier).testTag("draft-host")
-            .semantics { contentDescription = "Runs on: ${own.ifEmpty { "this host" }}. Tap to change." },
-    ) {
-        Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-            Text(own.ifEmpty { "This host" }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
-        }
+    Box {
+        AssistChip(onClick = { open = true }, enabled = enabled, label = { Text(own.ifEmpty { "This host" }) }, leadingIcon = { Icon(Lucide.Server, null, Modifier.size(16.dp)) }, modifier = Modifier.testTag("draft-host"))
         DropdownMenu(open, { open = false }) {
-            DropdownMenuItem(text = { Text("This host" + if (own.isEmpty()) "  ✓" else "") }, onClick = { open = false; onPick("") }, modifier = Modifier.testTag("draft-host-local"))
-            hosts.forEach { (name, unreachable) ->
-                DropdownMenuItem(
-                    text = { Text(name + (if (unreachable) " (unreachable)" else "") + (if (own == name) "  ✓" else "")) },
-                    enabled = !unreachable,
-                    onClick = { open = false; onPick(name) },
-                    modifier = Modifier.testTag("draft-host-$name"),
-                )
-            }
+            CheckItem("This host", own.isEmpty(), "draft-host-local") { open = false; onPick("") }
+            hosts.forEach { (name, unreachable) -> CheckItem(if (unreachable) "$name (unreachable)" else name, own == name, "draft-host-$name", enabled = !unreachable) { open = false; onPick(name) } }
         }
     }
 }

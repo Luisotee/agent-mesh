@@ -1,5 +1,13 @@
 package dev.agentmesh.android.ui.settings
 
+import dev.agentmesh.android.ui.home.WithMenu
+import dev.agentmesh.android.ui.home.MenuItem
+import dev.agentmesh.android.ui.Lucide
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
+import dev.agentmesh.android.ui.PageBar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,21 +20,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,7 +71,7 @@ private val slug = Regex("^[a-z0-9-]+$")
 /** A host's owner as its row shows it: `personal`, `work · TEIA`, or `owner unknown` when none is set. */
 private fun ownerLabel(h: KnowledgeHost): String = when (h.owner) {
     KnowledgeOwner.KNOWLEDGE_OWNER_PERSONAL -> "personal"
-    KnowledgeOwner.KNOWLEDGE_OWNER_WORK -> if (h.org.isNotEmpty()) "work · ${h.org}" else "work"
+    KnowledgeOwner.KNOWLEDGE_OWNER_WORK -> if (h.org.isNotEmpty()) "work, ${h.org}" else "work"
     else -> "owner unknown"
 }
 
@@ -114,7 +116,6 @@ private sealed interface Editing {
  * (`mesh secret policy`, or here when this is the home). On a host that is not the store's home the calls go through to the
  * home, and the screen says so.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
@@ -183,19 +184,16 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
     // An empty store is still one to fill: only a home that does not answer (its reason shows) can't be edited.
     val usable = canAct && status?.reachable == true
     Scaffold(topBar = {
-        TopAppBar(title = { Text("Knowledge") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } })
+        PageBar("Knowledge and secrets", onBack)
     }) { pad ->
         LazyColumn(Modifier.inScaffold(pad).fillMaxSize().testTag("knowledge")) {
             item(key = "intro") {
                 val st = status
-                val where = if (st != null && !st.isHome && st.home.isNotEmpty()) " Stored on ${st.home}; edits go there." else ""
-                Text(
-                    "What your agents are told of your servers, the services they may use for you, and the secrets they may use but never read.$where",
-                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                val where = if (st != null && !st.isHome && st.home.isNotEmpty()) "Stored on ${st.home}" else ""
+                if (where.isNotEmpty()) Text(where, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             status?.reason?.takeIf { it.isNotEmpty() }?.let { r ->
-                item(key = "reason") { Text(r, Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("knowledge-reason"), style = MaterialTheme.typography.bodySmall) }
+                item(key = "reason") { Text(r, Modifier.padding(horizontal = 20.dp, vertical = 4.dp).testTag("knowledge-reason"), style = MaterialTheme.typography.bodySmall) }
             }
             if (error.isNotEmpty()) item(key = "error") {
                 Text(error, Modifier.padding(16.dp).testTag("knowledge-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -237,7 +235,7 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
                 }
                 item(key = "secrets-head") { Header("Secrets (${secrets.size})", usable && secretsError.isEmpty(), "knowledge-add-secret") { editing = Editing.Secret(null) } }
                 if (secretsError.isNotEmpty()) item(key = "secrets-error") {
-                    Text(secretsError, Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("knowledge-secrets-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    Text(secretsError, Modifier.padding(horizontal = 20.dp, vertical = 4.dp).testTag("knowledge-secrets-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 } else if (secrets.isEmpty()) item(key = "secrets-empty") { Empty("No secret yet.") }
                 if (status?.isHome == true && requests.isNotEmpty()) {
                     item(key = "secretreq-head") { Header("Waiting for your approval (${requests.size})", false, "") {} }
@@ -301,24 +299,31 @@ fun KnowledgeScreen(runtime: HostRuntime, onBack: () -> Unit) {
 private fun Header(title: String, canAdd: Boolean, tag: String, onAdd: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) { SectionHeader(title) }
-        if (canAdd) TextButton(onClick = onAdd, Modifier.heightIn(min = 44.dp).testTag(tag)) { Text("Add") }
+        if (canAdd) TextButton(onClick = onAdd, Modifier.heightIn(min = 48.dp).testTag(tag)) { Text("Add") }
     }
 }
 
 @Composable
-private fun Empty(text: String) = Text(text, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Empty(text: String) = Text(text, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
 private fun Entry(tag: String, name: String, about: String, bits: List<String>, canAct: Boolean, onEdit: (() -> Unit)?, onDelete: (() -> Unit)?, editLabel: String = "Edit", editAlways: Boolean = false, onPolicy: (() -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-            Text(name, style = MaterialTheme.typography.bodyMedium)
-            if (about.isNotEmpty()) Text(about, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (bits.isNotEmpty()) Text(bits.joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val edit = onEdit?.takeIf { canAct || editAlways }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).then(if (edit != null) Modifier.clickable(onClickLabel = editLabel, onClick = edit) else Modifier).padding(start = 20.dp, end = 4.dp).testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(name, style = MaterialTheme.typography.bodyLarge)
+            if (about.isNotEmpty()) Text(about, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (bits.isNotEmpty()) Text(bits.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (onEdit != null && (canAct || editAlways)) TextButton(onClick = onEdit, Modifier.heightIn(min = 44.dp).testTag("$tag-edit")) { Text(editLabel) }
-        if (onPolicy != null) TextButton(onClick = onPolicy, Modifier.heightIn(min = 44.dp).testTag("$tag-policy")) { Text("Policy") }
-        if (canAct && onDelete != null) TextButton(onClick = onDelete, Modifier.heightIn(min = 44.dp).testTag("$tag-delete")) { Text("Delete") }
+        val delete = onDelete?.takeIf { canAct }
+        if (delete != null || onPolicy != null) WithMenu({ d ->
+            if (edit != null) MenuItem(editLabel, Lucide.Pencil, tag = "$tag-edit") { d(); edit() }
+            if (onPolicy != null) MenuItem("What may use it", Lucide.Shield, tag = "$tag-policy") { d(); onPolicy() }
+            if (delete != null) MenuItem("Delete…", Lucide.Trash, tag = "$tag-delete") { d(); delete() }
+        }) { open -> IconButton(open, Modifier.size(48.dp).testTag("$tag-more")) { Icon(Lucide.Ellipsis, "More for $name", Modifier.size(20.dp)) } }
     }
 }
 
@@ -329,7 +334,7 @@ private fun grantLabel(g: SecretGrant): String =
 
 @Composable
 private fun RequestEntry(tag: String, q: SecretUseRequest, onApprove: () -> Unit, onDecline: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
             Text("${q.name}: ${q.program}", style = MaterialTheme.typography.bodyMedium)
             val dir = when {
@@ -338,10 +343,10 @@ private fun RequestEntry(tag: String, q: SecretUseRequest, onApprove: () -> Unit
                 else -> " in a scratch directory"
             }
             val where = (q.by + (if (q.hostName.isNotEmpty()) " on ${q.hostName}" else "") + dir + (if (q.injectAs.isNotEmpty()) " as ${q.injectAs}" else "")).trim()
-            Text(listOf(where, q.why).filter { it.isNotEmpty() }.joinToString(" — "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(listOf(where, q.why).filter { it.isNotEmpty() }.joinToString(". "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        TextButton(onClick = onApprove, Modifier.heightIn(min = 44.dp).testTag("$tag-approve")) { Text("Approve") }
-        TextButton(onClick = onDecline, Modifier.heightIn(min = 44.dp).testTag("$tag-decline")) { Text("Decline") }
+        TextButton(onClick = onApprove, Modifier.heightIn(min = 48.dp).testTag("$tag-approve")) { Text("Approve") }
+        TextButton(onClick = onDecline, Modifier.heightIn(min = 48.dp).testTag("$tag-decline")) { Text("Decline") }
     }
 }
 
@@ -350,7 +355,7 @@ private fun RequestEntry(tag: String, q: SecretUseRequest, onApprove: () -> Unit
 private fun GrantRow(tag: String, label: String, onRevoke: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 32.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
         Text("Approved: $label", Modifier.weight(1f).padding(vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        TextButton(onClick = onRevoke, Modifier.heightIn(min = 44.dp).testTag("$tag-revoke")) { Text("Revoke") }
+        TextButton(onClick = onRevoke, Modifier.heightIn(min = 48.dp).testTag("$tag-revoke")) { Text("Revoke") }
     }
 }
 
@@ -386,10 +391,10 @@ private fun FormDialog(title: String, hint: String, valid: Boolean, onClose: () 
                         }
                     }
                 },
-                enabled = valid && !busy, modifier = Modifier.heightIn(min = 44.dp).testTag("knowledge-save"),
+                enabled = valid && !busy, modifier = Modifier.heightIn(min = 48.dp).testTag("knowledge-save"),
             ) { Text("Save") }
         },
-        dismissButton = { TextButton(onClick = { if (!busy) onClose() }, Modifier.heightIn(min = 44.dp)) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = { if (!busy) onClose() }, Modifier.heightIn(min = 48.dp)) { Text("Cancel") } },
     )
 }
 
@@ -490,7 +495,7 @@ private fun SecretDialog(runtime: HostRuntime, initial: SecretInfo?, onClose: ()
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Kind", style = MaterialTheme.typography.bodySmall)
             listOf("env", "file", "sudo").forEach { k ->
-                OutlinedButton(onClick = { kind = k }, enabled = initial == null && kind != k, modifier = Modifier.heightIn(min = 44.dp).testTag("knowledge-kind-$k")) { Text(k) }
+                OutlinedButton(onClick = { kind = k }, enabled = initial == null && kind != k, modifier = Modifier.heightIn(min = 48.dp).testTag("knowledge-kind-$k")) { Text(k) }
             }
         }
         Field(if (initial != null) "About (empty keeps the current one)" else "About", about, { about = it }, "knowledge-about")

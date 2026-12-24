@@ -6,16 +6,22 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.EnterTransition
 import androidx.compose.material3.Text
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Alignment
+import dev.agentmesh.android.derive.preferredColour
+import dev.agentmesh.android.ui.home.HomeActions
+import dev.agentmesh.android.ui.home.HomeModel
+import dev.agentmesh.android.ui.home.HomeScreen
+import dev.agentmesh.android.ui.home.SearchScreen
+import dev.agentmesh.android.ui.home.rememberHome
 import androidx.compose.foundation.layout.width
-import androidx.activity.compose.BackHandler
-import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.PermanentDrawerSheet
-import androidx.compose.material3.PermanentNavigationDrawer
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.testTag
@@ -52,10 +58,9 @@ import dev.agentmesh.android.ui.settings.PluginsScreen
 import dev.agentmesh.android.ui.settings.asBool
 
 object Routes {
-    /** Home: what waits on the user and the live runs. The drawer holds the projects. */
+    /** Home: the leads, and a page for each project. */
     const val HOME = "home"
     /** Settings › Hosts. */
-    const val HOSTS = "hosts"
     const val ADD = "host/new"
     const val PAIR = "pair"
     /** Sign in a browser (the hosted web client); with no host, a link from outside: the screen asks which one. */
@@ -72,7 +77,8 @@ object Routes {
     const val ACCOUNTS = "host/{id}/accounts"
     /** An account's login terminal, started by `LoginAccount` (`LoginScreen`). */
     const val LOGIN = "host/{id}/login/{login}?url={url}"
-    const val DOCK_ALL = "live"
+    /** Every project, lead and agent by name. */
+    const val SEARCH = "search"
     const val AGENT = "host/{id}/agent/{agent}?tab={tab}"
     const val SETTINGS = "settings"
     const val ACTIVITY = "activity"
@@ -99,11 +105,10 @@ object Routes {
 }
 
 /**
- * The app's screens, inside one drawer (the projects, what waits on the user, the quota): it slides over home and the
- * agent at a phone's width and stays open beside them from the medium width class on (`WindowClass.kt`). Opening an agent replaces the one on screen
- * (`popUpTo` home), so Back from any agent goes home; a notification's agent opens the same way.
+ * The app's screens over the home screen: a phone shows one at a time, a window from the medium width class on
+ * (`WindowClass.kt`) keeps home on the left and shows an agent, a terminal or a draft beside it. Opening an agent replaces
+ * the one on screen (`popUpTo` home), so Back from any agent goes home; a notification's agent opens the same way.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppNav(nav: NavHostController = rememberNavController()) {
     val container = LocalContainer.current
@@ -195,40 +200,35 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
     }
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
-    val current = when (route) {
+    val open = when (route) {
         Routes.AGENT -> entry?.arguments?.let { it.getString("id").orEmpty() to it.getString("agent").orEmpty() }
-        Routes.SHELL -> entry?.arguments?.let { it.getString("id").orEmpty() to shellScreenId(it.getString("shell").orEmpty()) }
         else -> null
     }
-    // The drawer is on the screens that are about the work; settings and forms use the whole window.
-    val hasDrawer = route == Routes.HOME || route == Routes.AGENT || route == Routes.SHELL || route == Routes.DOCK_ALL
     val layout = rememberWindowLayout()
-    val wide = layout.listBeside
-    val drawer = rememberDrawerState(DrawerValue.Closed)
+    val beside = layout.listBeside && (route == null || route == Routes.HOME || route == Routes.AGENT || route == Routes.SHELL || route == Routes.DRAFT)
     val scope = rememberCoroutineScope()
-    val model = rememberSidebar()
+    val model = rememberHome()
     var adding by rememberSaveable { mutableStateOf<String?>(null) }
+    var grouping by remember { mutableStateOf<Pair<String, String>?>(null) }
     var shellProblem by remember { mutableStateOf<String?>(null) }
     var startProblem by remember { mutableStateOf<String?>(null) }
     // A draft chat: nothing exists on the host until its first message (DraftScreen).
-    fun openDraft(d: DraftSpec) { nav.navigate(Routes.draft(d)) { launchSingleTop = true } }
-    val reduced = LocalReducedMotion.current
-    // The slide stands still under reduced motion.
-    fun closeDrawer(then: () -> Unit) { scope.launch { if (reduced) drawer.snapTo(DrawerValue.Closed) else drawer.close() }; then() }
-    val actions = SidebarActions(
-        openAgent = { h, a, t -> closeDrawer { openAgent(h, a, t) } },
-        home = { closeDrawer { nav.popBackStack(Routes.HOME, inclusive = false) } },
-        settings = { closeDrawer { nav.navigate(Routes.SETTINGS) } },
-        live = { closeDrawer { nav.navigate(Routes.DOCK_ALL) { launchSingleTop = true } } },
-        newLead = { h, repo -> closeDrawer { openDraft(DraftSpec(h, DraftRole.Lead, repo = repo)) } },
-        addAgent = { h, run -> closeDrawer { openDraft(DraftSpec(h, DraftRole.Worker, runId = run)) } },
-        newAgent = { h, repo, kind -> closeDrawer { openDraft(DraftSpec(h, DraftRole.Agent, kind = kind, repo = repo)) } },
-        newInGroup = { h, group, kind -> closeDrawer { openDraft(DraftSpec(h, if (kind.isEmpty()) DraftRole.Lead else DraftRole.Agent, kind = kind, group = group)) } },
-        startSetup = { h, kind ->
+    fun openDraft(d: DraftSpec) { nav.navigate(Routes.draft(d)) { launchSingleTop = true; if (layout.listBeside) popUpTo(Routes.HOME) } }
+    val actions = HomeActions(
+        openAgent = ::openAgent,
+        settings = { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } },
+        activity = { nav.navigate(Routes.ACTIVITY) { launchSingleTop = true } },
+        search = { nav.navigate(Routes.SEARCH) { launchSingleTop = true } },
+        newLead = { h, repo, group -> openDraft(DraftSpec(h, DraftRole.Lead, repo = if (group.isEmpty()) repo else "", group = group)) },
+        newAgent = { h, repo, group, kind -> openDraft(DraftSpec(h, DraftRole.Agent, kind = kind, repo = if (group.isEmpty()) repo else "", group = group)) },
+        addAgent = { h, run -> openDraft(DraftSpec(h, DraftRole.Worker, runId = run)) },
+        addProject = { h -> adding = h },
+        superProject = { h, group -> grouping = h to group },
+        startOperator = { h, kind ->
             scope.launch {
                 try {
                     val agent = runtimes[h]?.startSetup(kind) ?: return@launch
-                    closeDrawer { openAgent(h, agent.id, Tab.Chat) }
+                    openAgent(h, agent.id, Tab.Chat)
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -236,35 +236,24 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
                 }
             }
         },
-        addProject = { h -> closeDrawer { adding = h } },
-        activity = { closeDrawer { nav.navigate(Routes.ACTIVITY) { launchSingleTop = true } } },
-        openShell = { h, s -> closeDrawer { openShell(h, s) } },
+        openShell = ::openShell,
         // A terminal in the project's folder: started on the host, then its screen. A refusal (an unknown folder, a device that may not) is said.
         newShell = { h, repo, group ->
             scope.launch {
                 try {
                     val sh = runtimes[h]?.openShell(repo, group) ?: return@launch
                     container.prefs.markPhoneShell(h, sh.id)
-                    closeDrawer { openShell(h, sh.id) }
+                    openShell(h, sh.id)
                 } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { shellProblem = dev.agentmesh.android.chat.say(e) }
             }
         },
+        pair = { nav.navigate(Routes.PAIR) }, addHost = { nav.navigate(Routes.ADD) },
     )
-    val sheet: @Composable () -> Unit = { SidebarContent(model, current, actions, Modifier.statusBarsPadding(), active = wide || drawer.isOpen) }
-    // One scrim dim and a slide; no alpha over the window. The menu button of a screen opens it.
-    val openDrawer: (() -> Unit)? = if (wide || !hasDrawer) null else ({ scope.launch { if (reduced) drawer.snapTo(DrawerValue.Open) else drawer.open() }; Unit })
-    val content: @Composable () -> Unit = {
-        Routed(nav, runtimes, model, openDrawer, ::openAgent, wide, onAddAgent = { h, r -> openDraft(DraftSpec(h, DraftRole.Worker, runId = r)) }, onNewLead = { h -> openDraft(DraftSpec(h, DraftRole.Lead)) }, onProblem = { startProblem = it })
-        // System Back closes an open (or opening) drawer first. Registered after the NavHost's own callback, so it wins over
-        // popping the agent; the scrim tap still animates under reduced motion (the drawer's own dismissal).
-        BackHandler(enabled = !wide && (drawer.targetValue == DrawerValue.Open || drawer.currentValue == DrawerValue.Open)) { closeDrawer {} }
+    Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        if (beside) Box(Modifier.width(layout.listWidth).fillMaxHeight()) { HomeScreen(model, actions, open = open) }
+        Box(Modifier.weight(1f).fillMaxHeight()) { Routed(nav, runtimes, model, actions, ::openAgent, beside) { startProblem = it } }
     }
-    if (wide) {
-        PermanentNavigationDrawer(drawerContent = { if (hasDrawer) PermanentDrawerSheet(Modifier.width(layout.drawerWidth)) { sheet() } }, content = content)
-    } else {
-        // Swipe opens it from home only: elsewhere a horizontal drag belongs to the screen (a terminal, a code block).
-        ModalNavigationDrawer(drawerContent = { ModalDrawerSheet { sheet() } }, drawerState = drawer, gesturesEnabled = route == Routes.HOME || drawer.isOpen, content = content)
-    }
+    grouping?.let { (host, group) -> runtimes[host]?.let { SuperProjectSheet(it, group) { grouping = null } } }
     adding?.let { host -> runtimes[host]?.let { rt -> AddProjectSheet(rt) { adding = null } } }
     startProblem?.let { why ->
         androidx.compose.material3.AlertDialog(
@@ -282,8 +271,8 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
 
 @Composable
 private fun Routed(
-    nav: NavHostController, runtimes: Map<String, dev.agentmesh.android.HostRuntime>, model: SidebarModel, openDrawer: (() -> Unit)?,
-    openAgent: (String, String, Tab) -> Unit, wide: Boolean, onAddAgent: (String, String) -> Unit, onNewLead: (String) -> Unit, onProblem: (String) -> Unit,
+    nav: NavHostController, runtimes: Map<String, dev.agentmesh.android.HostRuntime>, model: HomeModel, actions: HomeActions,
+    openAgent: (String, String, Tab) -> Unit, beside: Boolean, onProblem: (String) -> Unit,
 ) {
     val container = LocalContainer.current
     // One short slide (the old page gives way by a quarter of the width), no crossfade: an alpha over the whole window costs
@@ -302,17 +291,8 @@ private fun Routed(
         popExitTransition = { if (reduced || agentToAgent()) ExitTransition.None else slideOutHorizontally(tween(ms, easing = ease)) { it } },
     ) {
         composable(Routes.HOME) {
-            HomeScreen(
-                model, openDrawer, onAgent = openAgent, onAddAgent = onAddAgent, onLive = { nav.navigate(Routes.DOCK_ALL) }, onNewLead = onNewLead,
-                onPair = { nav.navigate(Routes.PAIR) }, onAdd = { nav.navigate(Routes.ADD) },
-            )
-        }
-        composable(Routes.HOSTS) {
-            HostsScreen(
-                onBack = { nav.popBackStack() }, onAdd = { nav.navigate(Routes.ADD) }, onPair = { nav.navigate(Routes.PAIR) }, onEdit = { nav.navigate(Routes.edit(it)) },
-                onHostSettings = { nav.navigate(Routes.hostSettings(it)) }, onLog = { nav.navigate(Routes.log(it)) },
-                onBrowser = { nav.navigate(Routes.browser(it)) },
-            )
+            if (beside) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Lucide.Waypoints, null, Modifier.size(48.dp), tint = rail.track) }
+            else HomeScreen(model, actions)
         }
         composable(Routes.BROWSER, arguments = listOf(navArgument("host") { type = NavType.StringType; defaultValue = "" })) { e ->
             BrowserSignInScreen(e.arguments?.getString("host")?.ifEmpty { null }, onBack = { nav.popBackStack() })
@@ -321,8 +301,8 @@ private fun Routed(
             // The screen takes a waiting link (and any that arrives while it is up) itself, once.
             PairScreen(
                 null, onBack = { nav.popBackStack() },
-                // A fresh install's first host: go straight to its setup chat, once the new connection has answered. The
-                // pairing can be slow to reach a host, so give up quietly to Home (the drawer's Setup row is still there).
+                // A fresh install's first host: go straight to its chat with the Operator, once the new connection has answered. The
+                // pairing can be slow to reach a host, so give up quietly to Home (the Operator is still in the leads' menu).
                 // Suspend into PairScreen's own coroutine so its spinner stays up, and leaving the screen cancels the wait.
                 onPaired = { hostId ->
                     if (container.hosts.hosts.value.size != 1) {
@@ -350,9 +330,15 @@ private fun Routed(
         composable(Routes.ADD) { HostFormScreen(null) { nav.popBackStack() } }
         composable(Routes.EDIT) { HostFormScreen(it.arguments?.getString("id")) { nav.popBackStack() } }
         composable(Routes.ACTIVITY) { ActivityScreen(onBack = { nav.popBackStack() }, onOpen = { h, a, t -> openAgent(h, a, t) }) }
-        composable(Routes.SETTINGS) { DeviceSettingsScreen(onBack = { nav.popBackStack() }, onHosts = { nav.navigate(Routes.HOSTS) }) }
+        composable(Routes.SETTINGS) { DeviceSettingsScreen(
+            onBack = { nav.popBackStack() },
+            HostActions(
+                add = { nav.navigate(Routes.ADD) }, pair = { nav.navigate(Routes.PAIR) }, edit = { nav.navigate(Routes.edit(it)) },
+                settings = { nav.navigate(Routes.hostSettings(it)) }, log = { nav.navigate(Routes.log(it)) }, browser = { nav.navigate(Routes.browser(it)) },
+            ),
+        ) }
         composable(Routes.LOG) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { LogScreen(it) { nav.popBackStack() } } }
-        composable(Routes.DOCK_ALL) { AllHostsDockScreen({ nav.popBackStack() }) { host, agent, tab -> nav.navigate(Routes.agent(host, agent, tab)) } }
+        composable(Routes.SEARCH) { SearchScreen(model, actions) { nav.popBackStack() } }
         composable(Routes.HOST_SETTINGS, arguments = listOf(navArgument("key") { type = NavType.StringType; defaultValue = "" }, navArgument("group") { type = NavType.StringType; defaultValue = "" })) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { rt -> HostSettingsScreen(rt, onPlugins = { nav.navigate(Routes.plugins(rt.hostId)) }, onLocal = { nav.navigate(Routes.localEngines(rt.hostId)) }, onKnowledge = { nav.navigate(Routes.knowledge(rt.hostId)) }, onAccounts = { nav.navigate(Routes.accounts(rt.hostId)) }, focusKey = e.arguments?.getString("key").orEmpty(), focusGroup = e.arguments?.getString("group").orEmpty()) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
         composable(Routes.KNOWLEDGE) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { KnowledgeScreen(it) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
         composable(Routes.LOCAL_ENGINES) { e -> runtimes[e.arguments!!.getString("id")!!]?.let { LocalEnginesScreen(it) { nav.popBackStack() } } ?: Gone { nav.popBackStack() } }
@@ -370,11 +356,11 @@ private fun Routed(
             val a = e.arguments!!
             val role = runCatching { DraftRole.valueOf(a.getString("role").orEmpty()) }.getOrDefault(DraftRole.Lead)
             val spec = DraftSpec(host, role, a.getString("kind").orEmpty(), a.getString("repo").orEmpty(), a.getString("group").orEmpty(), a.getString("run").orEmpty())
-            runtimes[host]?.let { rt -> DraftScreen(rt, spec, { nav.popBackStack() }) { id, why -> openAgent(host, id, Tab.Chat); why?.let(onProblem) } } ?: Gone { nav.popBackStack() }
+            runtimes[host]?.let { rt -> DraftScreen(rt, spec, { nav.popBackStack() }, tone = toneOf(model.tabs.tabOf(host, rt.state.value.runs[spec.runId])?.colour ?: colourOf(model, host, spec.repo, spec.group)), beside = beside) { id, why -> openAgent(host, id, Tab.Chat); why?.let(onProblem) } } ?: Gone { nav.popBackStack() }
         }
         composable(Routes.SHELL) { e ->
             val host = e.arguments!!.getString("id")!!
-            runtimes[host]?.let { ShellScreen(it, e.arguments!!.getString("shell")!!, { nav.popBackStack() }, onMenu = openDrawer.takeIf { nav.previousBackStackEntry?.destination?.route == Routes.HOME }) } ?: Gone { nav.popBackStack() }
+            runtimes[host]?.let { ShellScreen(it, e.arguments!!.getString("shell")!!, { nav.popBackStack() }, tone = toneOf(colourOf(model, host, it.state.value.shells?.firstOrNull { sh -> sh.id == e.arguments!!.getString("shell") }?.repo.orEmpty())), beside = beside) } ?: Gone { nav.popBackStack() }
         }
         composable(
             Routes.AGENT,
@@ -385,11 +371,19 @@ private fun Routed(
             val tab = runCatching { Tab.valueOf(e.arguments?.getString("tab").orEmpty()) }.getOrDefault(Tab.Chat)
             // A host removed while this was open (or a tile that was tapped as it went) has nothing to show.
             val host = e.arguments!!.getString("id")!!
-            runtimes[host]?.let { AgentScreen(it, e.arguments!!.getString("agent")!!, { nav.popBackStack() }, tab, // Opened from Live, the agent keeps its Back arrow to it: the menu is for an agent opened from home or the drawer.
-                onMenu = openDrawer.takeIf { nav.previousBackStackEntry?.destination?.route == Routes.HOME }, onAgent = { id -> openAgent(host, id, Tab.Chat) }) } ?: Gone { nav.popBackStack() }
+            val agent = e.arguments!!.getString("agent")!!
+            runtimes[host]?.let { rt ->
+                val run = remember(model, agent) { rt.state.value.let { st -> st.agents[agent]?.let { st.runs[it.runId] } } }
+                val look = remember(model, run) { model.tabs.tabOf(host, run) }
+                AgentScreen(rt, agent, { nav.popBackStack() }, tab, tone = toneOf(look?.colour ?: preferredColour(host)), beside = beside, onAgent = { id, t -> openAgent(host, id, t) })
+            } ?: Gone { nav.popBackStack() }
         }
     }
 }
+
+/** The colour of the project a terminal or a draft is in: its tab's, else the host's. */
+private fun colourOf(model: HomeModel, host: String, repo: String, group: String = ""): Int =
+    (model.tabs.tabs + model.tabs.quiet).firstOrNull { t -> t.hostId == host && (if (group.isNotEmpty()) t.group == group else repo.isNotEmpty() && t.sections.any { it.project.repo == repo }) }?.colour ?: preferredColour(host)
 
 @Composable
 private fun Gone(onBack: () -> Unit) {

@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui.settings
 
+import dev.agentmesh.android.ui.PageBar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,17 +10,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,7 +53,6 @@ import kotlinx.serialization.json.jsonPrimitive
  * switch (`local.off`: off stops it now and keeps any pick from starting it, for a game that needs the GPU), and Add for a
  * server found on the machine that is not routed yet. Start and stop commands are set from the host (`mesh set`), not here.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LocalEnginesScreen(runtime: HostRuntime, onBack: () -> Unit) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
@@ -95,49 +89,43 @@ fun LocalEnginesScreen(runtime: HostRuntime, onBack: () -> Unit) {
         write(e.name, "local.engines", JsonObject(cur.orEmpty() + (e.name to JsonObject(mapOf("url" to JsonPrimitive(e.url))))))
     }
     Scaffold(topBar = {
-        TopAppBar(title = { Text("Local engines") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } })
+        PageBar("Local engines", onBack)
     }) { pad ->
         LazyColumn(Modifier.inScaffold(pad).fillMaxSize().testTag("local-engines")) {
-            item(key = "intro") {
-                Text(
-                    "Model servers on this host. Their models run on OpenCode, Claude Code and Codex, and are started when a pick needs them. Turn one off to free the GPU: it stops now and nothing starts it until it is on again.",
-                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
             if (error.isNotEmpty()) item(key = "error") {
-                Text(error, Modifier.padding(16.dp).testTag("local-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                Text(error, Modifier.padding(16.dp).testTag("local-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
             if (engines.isEmpty()) item(key = "none") {
-                Text("No engine is set up or found on this host.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("No engine is set up or found on this host.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (added.isNotEmpty()) item(key = "head") { SectionHeader("Engines (${added.size})") }
             items(added, key = { it.name }) { e ->
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("engine-${e.name}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).testTag("engine-${e.name}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     VendorIcon(vendor = Vendor.Local, size = 18.dp)
                     Column(Modifier.weight(1f)) {
-                        Text(e.name, style = MaterialTheme.typography.bodyMedium)
+                        Text(e.name, style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            engineStateLabel(e), style = MaterialTheme.typography.labelMedium,
+                            engineStateLabel(e), style = MaterialTheme.typography.bodyMedium,
                             color = if (e.state == LocalEngineState.LOCAL_ENGINE_STATE_DOWN) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        if (e.reason.isNotEmpty() && e.state != LocalEngineState.LOCAL_ENGINE_STATE_UP) Text(e.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (e.keptFor.isNotEmpty()) Text("Kept for ${e.keptFor}: other runs use local engines after that run (local.order).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        val bits = e.modelsList.map { m -> listOfNotNull(m.id, m.context.takeIf { it > 0 }?.let(::contextWords), "images".takeIf { m.images }).joinToString(" · ") } +
+                        if (e.reason.isNotEmpty() && e.state != LocalEngineState.LOCAL_ENGINE_STATE_UP) Text(e.reason, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (e.keptFor.isNotEmpty()) Text("Kept for ${e.keptFor}: other runs use local engines after that run (local.order).", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val bits = e.modelsList.map { m -> listOfNotNull(m.id, m.context.takeIf { it > 0 }?.let(::contextWords), "images".takeIf { m.images }).joinToString(", ") } +
                             listOfNotNull(if (e.slots > 0) "${e.busy} of ${e.slots} agents" else null, e.url)
-                        Text(bits.joinToString("\n"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(bits.joinToString("\n"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(e.name !in off, { setOn(e.name, it) }, Modifier.testTag("engine-on-${e.name}"), enabled = canAct && busy.isEmpty())
                 }
             }
             if (found.isNotEmpty()) item(key = "found") { SectionHeader("Found on this host") }
             items(found, key = { "found-${it.name}" }) { e ->
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("engine-found-${e.name}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).testTag("engine-found-${e.name}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     VendorIcon(vendor = Vendor.Local, size = 18.dp)
                     Column(Modifier.weight(1f)) {
-                        Text(e.name, style = MaterialTheme.typography.bodyMedium)
-                        Text(listOf(e.url, *e.modelsList.map { it.id }.toTypedArray()).joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(e.name, style = MaterialTheme.typography.bodyLarge)
+                        Text(listOf(e.url, *e.modelsList.map { it.id }.toTypedArray()).joinToString(", "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (canAct) OutlinedButton(onClick = { add(e) }, enabled = busy.isEmpty(), modifier = Modifier.heightIn(min = 44.dp).testTag("engine-add-${e.name}")) { Text("Add") }
+                    if (canAct) OutlinedButton(onClick = { add(e) }, enabled = busy.isEmpty(), modifier = Modifier.heightIn(min = 48.dp).testTag("engine-add-${e.name}")) { Text("Add") }
                 }
             }
         }

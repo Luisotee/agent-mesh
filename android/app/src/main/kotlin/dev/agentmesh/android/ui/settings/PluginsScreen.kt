@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui.settings
 
+import dev.agentmesh.android.ui.PageBar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,18 +10,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,7 +45,6 @@ import kotlinx.coroutines.launch
  * ones (a built-in one stays, asked first), and an install from a git URL. A folder path is the host's own to name, so the phone
  * takes URLs only.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PluginsScreen(runtime: HostRuntime, onBack: () -> Unit) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
@@ -93,24 +87,18 @@ fun PluginsScreen(runtime: HostRuntime, onBack: () -> Unit) {
         }
     }
     Scaffold(topBar = {
-        TopAppBar(title = { Text("Plugins") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } })
+        PageBar("Plugins", onBack)
     }) { pad ->
         LazyColumn(Modifier.inScaffold(pad).fillMaxSize().testTag("plugins")) {
-            item(key = "intro") {
-                Text(
-                    "Skills and profiles the host loads into every agent it launches.",
-                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
             if (canAct) item(key = "install") {
-                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(source, { source = it }, Modifier.fillMaxWidth().testTag("plugin-source"), label = { Text("Git URL") }, singleLine = true)
                     OutlinedTextField(ref, { ref = it }, Modifier.fillMaxWidth().testTag("plugin-ref"), label = { Text("Branch, tag or commit (optional)") }, singleLine = true)
-                    OutlinedButton(onClick = ::install, enabled = !installing && source.isNotBlank(), modifier = Modifier.heightIn(min = 44.dp).testTag("plugin-install")) { Text("Install") }
+                    OutlinedButton(onClick = ::install, enabled = !installing && source.isNotBlank(), modifier = Modifier.heightIn(min = 48.dp).testTag("plugin-install")) { Text("Install") }
                 }
             }
             if (error.isNotEmpty()) item(key = "error") {
-                Text(error, Modifier.padding(16.dp).testTag("plugins-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                Text(error, Modifier.padding(16.dp).testTag("plugins-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
             val list = plugins
             if (list == null) {
@@ -118,10 +106,10 @@ fun PluginsScreen(runtime: HostRuntime, onBack: () -> Unit) {
             } else {
                 item(key = "head") { SectionHeader("Installed (${list.size})") }
                 items(list, key = { it.name }) { p ->
-                    Row(Modifier.fillMaxWidth().padding(start = 16.dp).testTag("plugin-${p.name}"), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(start = 20.dp).testTag("plugin-${p.name}"), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-                            Text(p.name, style = MaterialTheme.typography.bodyMedium)
-                            if (p.description.isNotEmpty()) Text(p.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(p.name, style = MaterialTheme.typography.bodyLarge)
+                            if (p.description.isNotEmpty()) Text(p.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             val bits = buildList {
                                 if (p.builtin) add("Built in")
                                 if (p.skillsCount > 0) add("${p.skillsCount} ${if (p.skillsCount == 1) "skill" else "skills"}")
@@ -129,10 +117,10 @@ fun PluginsScreen(runtime: HostRuntime, onBack: () -> Unit) {
                                 if (p.source.isNotEmpty()) add(p.source)
                                 if (p.commit.isNotEmpty()) add(p.commit.take(7))
                             }
-                            if (bits.isNotEmpty()) Text(bits.joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (p.error.isNotEmpty()) Text("Not loaded: ${p.error}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                            if (bits.isNotEmpty()) Text(bits.joinToString(", "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (p.error.isNotEmpty()) Text("Not loaded: ${p.error}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                         }
-                        if (canAct && !p.builtin) TextButton(onClick = { removing = AgentAction.RemovePlugin(p.name) }, Modifier.heightIn(min = 44.dp).testTag("plugin-remove-${p.name}")) { Text("Remove…") }
+                        if (canAct && !p.builtin) TextButton(onClick = { removing = AgentAction.RemovePlugin(p.name) }, Modifier.heightIn(min = 48.dp).testTag("plugin-remove-${p.name}")) { Text("Remove…") }
                     }
                 }
             }

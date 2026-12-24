@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,15 +49,14 @@ fun AddProjectSheet(runtime: HostRuntime, onDismiss: () -> Unit) {
     val typed = normalPath(query.trim()).takeIf { it.startsWith("/") || Regex("^[A-Za-z]:[\\\\/].*").matches(it) }
     fun add(path: String) { prefs.pin(runtime.hostId, path); prefs.unhide(dev.agentmesh.android.derive.projectKey(runtime.hostId, path)); onDismiss() }
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).navigationBarsPadding().testTag("add-project")) {
-            Text("Add a project on ${runtime.host?.name ?: "the host"}", style = MaterialTheme.typography.titleMedium)
-            Text("It stays in the drawer, pinned, before any run works in it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).navigationBarsPadding().testTag("add-project")) {
+            SheetTitle("Add a project on ${runtime.host?.name ?: "the host"}", Modifier.padding(bottom = 12.dp))
             OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().testTag("project-query"), singleLine = true, label = { Text("A name, or an absolute path on the host") })
             if (error.isNotEmpty() && projects.isEmpty()) Text("Couldn't list the host's projects: $error", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
             if (typed != null && typed !in pinned) Text("Add $typed", Modifier.fillMaxWidth().clickable { add(typed) }.padding(vertical = 12.dp).testTag("add-typed-path"), color = MaterialTheme.colorScheme.primary)
             LazyColumn(Modifier.padding(top = 8.dp)) {
                 items(shown, key = { it.first }) { (path, name) ->
-                    Column(Modifier.fillMaxWidth().clickable { add(path) }.padding(vertical = 8.dp).testTag("project-option")) {
+                    Column(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { add(path) }.padding(vertical = 8.dp).testTag("project-option")) {
                         Text(name)
                         Text(path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }

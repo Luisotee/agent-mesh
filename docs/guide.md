@@ -190,7 +190,7 @@ The **desktop app** (`desktop/`, Electron) and the **Android app** (`android/`) 
 
 ![Settings, Knowledge: the hosts, notes and secrets agents are told about, on made-up entries](media/desktop-knowledge.png)
 
-The Android app shows the same run: what waits on you, the plan to approve, the chat and the drawer with the quota footer. Prompts (a plan, a question, a permission) arrive as cards you answer in place, and the drawer carries the quota bars.
+The Android app opens on your leads, those that need you first, with a tab for each project and its agents under each lead. Prompts (a plan, a question, a permission) are cards you answer in place, an agent's in its lead's chat too, and the plan limits are rings at the top.
 
 <p align="center">
 <img src="media/android-live.png" width="230" alt="Android: the live runs, with a plan waiting on you">
