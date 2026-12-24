@@ -140,7 +140,7 @@ func (d *Daemon) noteCourierCollectMessage(ctx context.Context, actor *v1.Actor,
 	ctx = context.WithoutCancel(ctx)
 	r := d.store.Read(ctx)
 	switch m.Type {
-	case v1.MessageType_MESSAGE_TYPE_TASK:
+	case v1.MessageType_MESSAGE_TYPE_TASK, v1.MessageType_MESSAGE_TYPE_ANSWER:
 		if m.ToId == "" {
 			return
 		}
@@ -407,6 +407,16 @@ func (d *Daemon) collectSubmittedCourier(ctx context.Context, agentID string) {
 			return
 		}
 		if stopped(a) && !courierAtLimit(a) {
+			// A boot resume still outstanding (a restart lost its terminal; the resume is spaced and may be
+			// retried, `bootHeld`) or a reopen already asked for: keep the record (and, via the sweep's
+			// waiting-record skip, the prompt copy) until it is back — clearing now would lose the collection,
+			// and the recreated copy plus this record restart it after the resume.
+			if a.PendingReopen != nil || d.bootHeld(a.Id) {
+				if !collectSleep(ctx, courierCollectRetry) {
+					return
+				}
+				continue
+			}
 			d.clearCourierCollect(ctx, agentID)
 			return
 		}
@@ -681,6 +691,15 @@ func (d *Daemon) finishCourierCollect(ctx context.Context, w *webappRecipe, bin 
 		}
 		body := reportBody(string(b))
 		if strings.TrimSpace(body) == "" {
+			// A header-only PARTIAL (our turn hidden by a reload, the recipe's step 7): re-run the extract
+			// like any PARTIAL — the turn comes back on its own. Empty with no PARTIAL verdict is a failure.
+			if strings.HasPrefix(strings.ToUpper(reportVerdict(string(b))), "PARTIAL") && attempt < 2 {
+				attempt++
+				if !collectSleep(ctx, courierCollectRetry) {
+					return
+				}
+				continue
+			}
 			why = "the extract read an empty report"
 			break
 		}
@@ -703,22 +722,33 @@ func (d *Daemon) finishCourierCollect(ctx context.Context, w *webappRecipe, bin 
 		d.handBackCourier(ctx, a, rec, why)
 		return
 	}
-	// The report's charts (and the browsed-sources file) go to the run's out folder, their paths fixed in the text.
-	outDir := filepath.Join(d.paths.RunDir(a.RunId), "webapps", courierSlugOf(a), "out")
+	// The report's charts (and the browsed-sources file) go to this collection's own folder under the run's
+	// out folder (a folder per task: a follow-up's chart-1.png must not overwrite the first answer's, and its
+	// `done` lists only what this collection moved), their paths fixed in the text.
+	outDir := filepath.Join(d.paths.RunDir(a.RunId), "webapps", courierSlugOf(a), "out", rec.TaskID)
+	var saved []string
 	if err := os.MkdirAll(outDir, 0o700); err == nil {
 		if charts, cerr := filepath.Glob(filepath.Join(dir, "chart-*.png")); cerr == nil {
 			slices.Sort(charts)
 			for _, c := range charts {
-				moveFile(c, filepath.Join(outDir, filepath.Base(c)))
+				dst := filepath.Join(outDir, filepath.Base(c))
+				moveFile(c, dst)
+				if _, serr := os.Stat(dst); serr == nil {
+					saved = append(saved, dst)
+				}
 			}
 		}
 		if _, serr := os.Stat(filepath.Join(dir, "sources-browsed.md")); serr == nil {
-			moveFile(filepath.Join(dir, "sources-browsed.md"), filepath.Join(outDir, "sources-browsed.md"))
+			dst := filepath.Join(outDir, "sources-browsed.md")
+			moveFile(filepath.Join(dir, "sources-browsed.md"), dst)
+			if _, serr := os.Stat(dst); serr == nil {
+				saved = append(saved, dst)
+			}
 		}
 		text = strings.ReplaceAll(text, dir, outDir)
 	}
 	complete := phase == "done" && strings.HasPrefix(strings.ToUpper(verdict), "COMPLETE")
-	body := d.collectDoneBody(w, rec, text, complete, phase, signal, dir, outDir)
+	body := d.collectDoneBody(w, rec, text, complete, phase, signal, saved)
 	if err := d.sendCollectReport(ctx, a, rec, v1.MessageType_MESSAGE_TYPE_DONE, body); err != nil {
 		d.log.Warn("sending a collected courier's done", "agent", a.Name, "error", err)
 	}
@@ -726,7 +756,7 @@ func (d *Daemon) finishCourierCollect(ctx context.Context, w *webappRecipe, bin 
 
 // collectDoneBody is a collected answer's `done`: today's header (site and mode, COMPLETE or PARTIAL), the
 // picker's line from the courier's SUBMITTED message, the report, and every saved file's absolute path.
-func (d *Daemon) collectDoneBody(w *webappRecipe, rec courierCollect, text string, complete bool, phase, signal, dir, outDir string) string {
+func (d *Daemon) collectDoneBody(w *webappRecipe, rec courierCollect, text string, complete bool, phase, signal string, saved []string) string {
 	mode := "chat answer"
 	if rec.Deep {
 		mode = "Deep Research report"
@@ -750,14 +780,6 @@ func (d *Daemon) collectDoneBody(w *webappRecipe, rec courierCollect, text strin
 	b.WriteString(text)
 	if !strings.HasSuffix(text, "\n") {
 		b.WriteString("\n")
-	}
-	var saved []string
-	if charts, err := filepath.Glob(filepath.Join(outDir, "chart-*.png")); err == nil {
-		slices.Sort(charts)
-		saved = append(saved, charts...)
-	}
-	if _, err := os.Stat(filepath.Join(outDir, "sources-browsed.md")); err == nil {
-		saved = append(saved, filepath.Join(outDir, "sources-browsed.md"))
 	}
 	if len(saved) > 0 {
 		b.WriteString("\nFiles:\n")

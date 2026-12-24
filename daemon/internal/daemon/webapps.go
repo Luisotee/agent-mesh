@@ -664,7 +664,8 @@ func resumeText(resume string) string {
 	return "\n\n## Resume: the prompt was already submitted\n\nThe courier before you submitted this prompt in " + resume +
 		" and stopped at its usage limit. Open that chat in your tab (the recipe's steps say how to open a chat), do not submit " +
 		"the prompt again, and send the two-line `SUBMITTED:` info for that chat, then end your turn: the daemon waits and " +
-		"extracts there (a Deep Research run still working included) and sends the `done` in your name. If the chat cannot be opened, say so in the answer's " +
+		"extracts there (a Deep Research run still working included) and sends the `done` in your name — except a file tool, " +
+		"which the daemon does not collect: that one you wait for and report yourself. If the chat cannot be opened, say so in the answer's " +
 		"header and submit the prompt file as usual."
 }
 
