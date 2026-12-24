@@ -12,7 +12,7 @@
 - [Self-hosting](self-hosting.md): running your own relay and web client, and the HTTPS a browser needs.
 - [Releases](releases.md): building, signing and verifying a release.
 - [Google Play](play.md): the Android listing, Play App Signing, data safety, and the console steps.
-- [Privacy policy](privacy.md): the draft the Play listing links to, served on a luisotee.com subdomain.
+- [Privacy policy](privacy.md): what the website serves at `/privacy`, the page the Play listing links to.
 
 **How it works and why**
 

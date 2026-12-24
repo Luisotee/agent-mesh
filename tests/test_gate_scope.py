@@ -32,7 +32,7 @@ def repo(tmp_path):
         (r / "scripts" / f.name).chmod(0o755)
     write(r, "daemon/internal/a/a.go", "package a\n")
     write(r, "daemon/share/protocol/PROTOCOL.md", "p\n")
-    for d in ("web", "android", "app", "proto", "shared", "tests", "docs"):
+    for d in ("web", "android", "app", "site", "proto", "shared", "tests", "docs"):
         write(r, f"{d}/f.txt", "1\n")
     write(r, "README.md", "r\n")
     git(r, "init", "-q", "-b", "main")
@@ -71,11 +71,13 @@ def change(repo, path):
         ("daemon/share/protocol/PROTOCOL.md", ["daemon"]),
         ("install.sh", ["daemon"]),
         ("web/src/x.ts", ["web"]),
+        ("site/src/x.ts", ["site"]),
+        ("docs/privacy.md", ["daemon", "site"]),
         ("app/crates/app/src/main.rs", ["app"]),
         ("android/app/x.kt", ["android"]),
         ("proto/mesh.proto", ["daemon", "web", "android", "app"]),
         ("shared/themes/x.json", ["web", "android", "app"]),
-        ("scripts/check.sh", ["daemon", "web", "android", "app"]),
+        ("scripts/check.sh", ["daemon", "web", "android", "app", "site"]),
     ],
 )
 def test_the_parts_a_path_needs(repo, path, parts):
@@ -85,12 +87,12 @@ def test_the_parts_a_path_needs(repo, path, parts):
 
 def test_gates_scope_full_widens_to_everything(repo):
     change(repo, "README.md")
-    assert scope(repo, "parts", full=True) == ["daemon", "web", "android", "app"]
-    assert scope(repo, "parts", "--full") == ["daemon", "web", "android", "app"]
+    assert scope(repo, "parts", full=True) == ["daemon", "web", "android", "app", "site"]
+    assert scope(repo, "parts", "--full") == ["daemon", "web", "android", "app", "site"]
 
 
 def test_a_branch_with_nothing_against_main_is_not_narrowed(repo):
-    assert scope(repo, "parts") == ["daemon", "web", "android", "app"]
+    assert scope(repo, "parts") == ["daemon", "web", "android", "app", "site"]
 
 
 def test_uncommitted_and_untracked_files_count(repo):
@@ -109,7 +111,7 @@ def test_main_moving_is_not_this_changes_work(repo):
 
 
 def test_every_check_script_asks_the_scope_first_and_a_skip_stores_no_pass(repo):
-    for part in ("daemon", "web", "android", "app"):
+    for part in ("daemon", "web", "android", "app", "site"):
         text = (REPO / part / "scripts" / "check.sh").read_text()
         assert f"gate_skip_unless_needed {part}" in text
         # before anything slow: before the done marker, the install and the toolchain
