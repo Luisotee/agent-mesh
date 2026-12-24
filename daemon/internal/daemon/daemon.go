@@ -234,6 +234,7 @@ type Daemon struct {
 	roomTold      sync.Map      // queued round's ask id -> its caller was told it still waits for room (review_queue.go)
 	webTried      sync.Map      // queued round's ask id -> a web app could not take its slot: its next starts ask the CLIs only
 	peakUntil     sync.Map      // ask id -> time.Time: a queued review round waiting out a peak window (review_queue.go)
+	capFreed      sync.Map      // agent id -> time.Time: a switch stopped it with no successor; its resume takes the place it left (worker_stuck.go)
 	peakSkip      sync.Map      // agent id -> time.Time: peakPass does not look at it again before this (limits.go)
 	limitTried    sync.Map      // agent id -> when a limited reviewer's replacement was last tried
 	localWaits    sync.Map      // queued ask id -> localWait

@@ -316,6 +316,11 @@ func (d *Daemon) escSettling(a *v1.Agent) bool {
 // records the turn's end itself once it has seen the empty box. Only a CLI whose adapter names its interrupt key may
 // be interrupted; a second Esc at an empty box opens Claude Code's rewind menu, so the request's mutation id is
 // honoured and an agent not at work gets no key at all.
+//
+// Esc is the user's key: Claude Code writes "interrupted by user" into the conversation and from then on tells the
+// agent, at every turn no person typed (a doorbell's among them, after a resume too), not to go on until the user
+// writes. That is right for the user's own stop and nothing here lifts it. A lead's interrupt is not the user's, so on
+// such a CLI, and on one with no known key, the turn is ended by reopening the conversation (interruptByReopen).
 func (d *Daemon) InterruptAgent(ctx context.Context, req *connect.Request[v1.InterruptAgentRequest]) (*connect.Response[v1.InterruptAgentResponse], error) {
 	actor := auth.ActorFrom(ctx)
 	found, err := d.FindAgent(d.store.Read(ctx), actor, req.Msg.Agent)
@@ -331,7 +336,8 @@ func (d *Daemon) InterruptAgent(ctx context.Context, req *connect.Request[v1.Int
 	precondition := func(format string, args ...any) error {
 		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(format, args...))
 	}
-	if !d.canInterrupt(found.Kind) {
+	byReopen := IsAgent(actor.Class) && (found.Kind == claude.Kind || !d.canInterrupt(found.Kind))
+	if !byReopen && !d.canInterrupt(found.Kind) {
 		return nil, precondition("%s runs %s, whose interrupt key the daemon doesn't know: stop it in its terminal", found.Name, found.Kind)
 	}
 	mid := req.Msg.Meta.GetMutationId()
@@ -374,8 +380,14 @@ func (d *Daemon) InterruptAgent(ctx context.Context, req *connect.Request[v1.Int
 		return nil, precondition("%s has no running process to interrupt", a.Name)
 	}
 	out := &v1.InterruptAgentResponse{}
-	switch a.State {
-	case v1.AgentState_AGENT_STATE_WORKING, v1.AgentState_AGENT_STATE_NEEDS_INPUT:
+	atWork := a.State == v1.AgentState_AGENT_STATE_WORKING || a.State == v1.AgentState_AGENT_STATE_NEEDS_INPUT
+	switch {
+	case byReopen && (atWork || a.State == v1.AgentState_AGENT_STATE_UNKNOWN): // silent for long: it may still work
+		if out.EndedCommands, err = d.interruptByReopen(ctx, a); err != nil {
+			return nil, err
+		}
+		out.Stopped = true
+	case atWork:
 		if d.escSettling(a) {
 			// An Esc went in moments ago and nothing has happened since: it may still be stopping the turn, and a
 			// second Esc at the prompt it leaves would open Claude's rewind menu. Look again instead of sending one.
@@ -412,6 +424,55 @@ func (d *Daemon) InterruptAgent(ctx context.Context, req *connect.Request[v1.Int
 	// Its queued prompts and doorbells are due now, as Claude Code sends its own queue after an Esc.
 	defer d.deliverSoon(a.Id)
 	return connect.NewResponse(out), nil
+}
+
+// interruptedWhy marks the reopen that carries out a lead's interrupt.
+const interruptedWhy = "interrupted"
+
+// interruptByReopen ends an agent's turn for its lead by stopping its process and resuming the same conversation, on
+// the target of a reopen already waiting for its idle, if there is one. A stop the user made in its terminal is in the
+// conversation, so it holds after the resume; one being typed now is waited for (userTyping), not cut off. It returns the
+// commands that ran under the agent and ended with its process. The caller holds the agent's lock.
+func (d *Daemon) interruptByReopen(ctx context.Context, a *v1.Agent) ([]string, error) {
+	if a.SessionId == "" {
+		return nil, failedPrecondition("%s's conversation id is not known yet, so its turn can't be stopped and the conversation kept: try again in a moment, or retire it", a.Name)
+	}
+	if typing, err := d.userTyping(ctx, a.TerminalId); err != nil {
+		return nil, err
+	} else if typing {
+		return nil, failedPrecondition("someone is typing in %s's terminal: not interrupted; try again once they stop", a.Name)
+	}
+	// Past here its process goes: a caller that hangs up must not leave it stopped halfway.
+	ctx = context.WithoutCancel(ctx)
+	ended := d.commandsUnder(ctx, a)
+	var cur *v1.Agent
+	if err := d.store.Write(ctx, auth.ActorFrom(ctx), "", func(tx *store.Tx) error {
+		var err error
+		if cur, err = tx.GetAgent(a.Id); err != nil || cur.PendingReopen != nil {
+			return err
+		}
+		if _, err := requestReopen(tx, cur, modelOf(cur), cur.Effort, cur.DenyEdits, interruptedWhy, ""); err != nil {
+			return err
+		}
+		return tx.PutAgent(cur)
+	}); err != nil {
+		return nil, err
+	}
+	asked := cur.PendingReopen.Id
+	if err := d.reopenNow(ctx, cur); err != nil {
+		return nil, err
+	}
+	cur, err := d.store.Read(ctx).GetAgent(a.Id)
+	switch {
+	case err != nil:
+		return nil, err
+	case stopped(cur):
+		return nil, failedPrecondition("%s's turn was stopped, but it did not start again (%s): `mesh resume %s`", a.Name, orDefault(cur.StateDetail, "no reason given"), a.Name)
+	case cur.PendingReopen.GetId() == asked:
+		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("%s was not stopped yet: its reopen still waits, and runs when its turn ends", a.Name))
+	}
+	d.perms.endFor(a.Id, "", "", "") // a permission prompt of the process that went is over
+	return ended, nil
 }
 
 // canInterrupt reports whether a CLI's adapter names an interrupt key (one Esc, or two for OpenCode).

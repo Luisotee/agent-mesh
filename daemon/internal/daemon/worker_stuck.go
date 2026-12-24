@@ -27,6 +27,7 @@ import (
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/ids"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/routing"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
@@ -819,6 +820,15 @@ func (d *Daemon) moveStuck(ctx context.Context, agentID string, loop loopRead, q
 	}
 	if err != nil && ctx.Err() == nil {
 		d.log.Warn("moving a looping agent", "agent", a.Name, "err", err)
+		if cur, gerr := d.store.Read(ctx).GetAgent(a.Id); gerr == nil && !stopped(cur) {
+			// Refused before the stop: it still loops, and its lead hears it once per task.
+			since := a.CreatedAt.AsTime()
+			if task := lastTask(r, a); task != nil {
+				since = task.CreatedAt.AsTime()
+			}
+			d.alertStuck(ctx, a, loop, since, fmt.Sprintf("%s has been %s for %s of work on %s/%s (%s) and could not be moved: %v. "+
+				"Look at its terminal.", a.Name, loopWhat(loop), quiet, a.Kind, orDefaultModel(a.Model), loop, err))
+		}
 	}
 }
 
@@ -886,7 +896,7 @@ func commitWIP(ctx context.Context, a *v1.Agent, msg string) (head string, untra
 	if a.Worktree == "" {
 		return a.BaseCommit, nil, nil
 	}
-	files, head, err := worktreeState(ctx, a.Worktree)
+	head, files, err := workHead(ctx, a)
 	if err != nil || len(files) == 0 {
 		return head, nil, err
 	}
@@ -964,15 +974,32 @@ func (d *Daemon) handOverStuck(ctx context.Context, a *v1.Agent, pick stuckPick,
 
 // handOverStopped stops an agent and hands its work to a successor on another CLI: the agent is retired first (with
 // its helpers), so it cannot start a turn meanwhile, its tracked changes are committed, and the successor starts from
-// that commit. It returns the successor. Past the stop, a failure alerts the lead (automatic) or is the caller's
-// error (manual), naming where the work is.
+// that commit. It returns the successor. Everything that can refuse the successor is checked before the stop, so a
+// refusal leaves the agent at work. Past the stop only the launch can fail: a manual move brings the agent back
+// (bringBack) and returns the error, an automatic one (the agent was looping or limited) alerts the lead, naming where
+// the work is. An agent that had stopped already is moved by hand only, and stays as it is on a failure.
 func (d *Daemon) handOverStopped(ctx context.Context, a *v1.Agent, pick stuckPick, mv stopMove) (*v1.Agent, error) {
+	wasStopped := stopped(a)
+	if at, _, err := workHead(ctx, a); err != nil {
+		return nil, fmt.Errorf("%s was not moved, its work can't be read: %w", a.Name, err)
+	} else if at == "" {
+		return nil, failedPrecondition("%s was not moved: it has no commit to start a successor from", a.Name)
+	} else if _, err := d.stoppedSuccessor(context.WithValue(ctx, spawnCheckCtxKey{}, true), a, pick, mv, at, nil, ""); err != nil {
+		if wasStopped {
+			return nil, err
+		}
+		code := connect.CodeOf(err)
+		if ce := new(connect.Error); errors.As(err, &ce) {
+			err = ce.Unwrap() // its text without the code in front
+		}
+		return nil, connect.NewError(code, fmt.Errorf("%s was not stopped, as its successor on %s can't start: %w", a.Name, pick.kind, err))
+	}
 	words := d.partialAnswer(ctx, a)
 	mu := d.agentLock(a.Id)
 	mu.Lock()
 	retired := false
 	head := ""
-	var untracked []string
+	var untracked, helpers []string
 	err := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
 		cur, err := tx.GetAgent(a.Id)
 		if err != nil {
@@ -982,7 +1009,7 @@ func (d *Daemon) handOverStopped(ctx context.Context, a *v1.Agent, pick stuckPic
 		if mv.limited {
 			candidate = limitedCandidate(cur)
 		}
-		if cur.Model != a.Model || (mv.manual && stopped(cur)) || (!mv.manual && !candidate) {
+		if cur.Model != a.Model || (mv.manual && stopped(cur) != wasStopped) || (!mv.manual && !candidate) {
 			return nil
 		}
 		// Its reviewers and askers go with it, but not a planner waiting on questions (retireWithHelpersTx): the
@@ -991,10 +1018,20 @@ func (d *Daemon) handOverStopped(ctx context.Context, a *v1.Agent, pick stuckPic
 		if err != nil {
 			return err
 		}
-		for _, x := range append(hs, cur) {
-			if _, err := d.retireTx(tx, x, a.Name+" was "+mv.what+" on "+orDefaultModel(a.Model)); err != nil {
+		reason := a.Name + " was " + mv.what + " on " + orDefaultModel(a.Model)
+		for _, x := range hs {
+			helpers = append(helpers, x.Name)
+			if _, err := d.retireTx(tx, x, reason); err != nil {
 				return err
 			}
+		}
+		if cur.State == v1.AgentState_AGENT_STATE_EXITED {
+			err = d.retireStoppedTx(tx, cur, reason) // its work is another's: no exit left to resume from
+		} else {
+			_, err = d.retireTx(tx, cur, reason)
+		}
+		if err != nil {
+			return err
 		}
 		// Its browser tabs pass to its successor (browsetabs.go): marked now, while it is retired, so a pass in
 		// between does not close them; linked to the successor below.
@@ -1017,12 +1054,27 @@ func (d *Daemon) handOverStopped(ctx context.Context, a *v1.Agent, pick stuckPic
 		}
 		return nil, err
 	}
-	// Past here the agent is gone: whatever fails, its lead hears where its work is.
+	// Past here the agent is gone: whatever fails, it comes back or its lead hears where its work is.
 	stoppedWith := func(err error) error {
 		d.putBrowseMeta(ctx, a.Id, browseHeirKey(a.Id), "") // no successor: its tabs close like any ended agent's
+		lost := ""
+		if len(helpers) > 0 {
+			lost = " Its helpers were retired: " + strings.Join(helpers, ", ") + "."
+		}
+		if mv.manual && !wasStopped {
+			berr := d.bringBack(ctx, a, pick, head, lost, err)
+			if berr == nil {
+				return failedPrecondition("%s was not moved: its successor on %s could not start (%v). It is back on %s/%s in its own conversation and told to carry on.%s",
+					a.Name, pick.kind, err, a.Kind, orDefaultModel(a.Model), lost)
+			}
+			lost += fmt.Sprintf(" It could not be brought back either (%v).", berr)
+		}
+		if !wasStopped {
+			d.capFreed.Store(a.Id, d.nowTime()) // its place is still free for `mesh resume`, though the host may be over its cap
+		}
 		text := fmt.Sprintf("%s was %s on %s/%s and is stopped, with no successor (%v). Its work is on %s "+
-			"(%s) and in %s: `mesh resume %s`.%s", a.Name, mv.what, a.Kind, orDefaultModel(a.Model), err, a.Branch, orDash(head),
-			a.Worktree, a.Name, untrackedNote(a.Worktree, untracked))
+			"(%s) and in %s: `mesh resume %s`.%s%s", a.Name, mv.what, a.Kind, orDefaultModel(a.Model), err, a.Branch, orDash(head),
+			a.Worktree, a.Name, untrackedNote(a.Worktree, untracked), lost)
 		if mv.manual {
 			return failedPrecondition("%s", text)
 		}
@@ -1035,64 +1087,14 @@ func (d *Daemon) handOverStopped(ctx context.Context, a *v1.Agent, pick stuckPic
 	if err != nil {
 		return nil, stoppedWith(err)
 	}
-	r := d.store.Read(ctx)
-	slug, err := execSlug(r, a)
+	succ, err := d.stoppedSuccessor(ctx, a, pick, mv, head, untracked, words)
 	if err != nil {
 		return nil, stoppedWith(err)
 	}
+	r := d.store.Read(ctx)
 	parentID := executorParent(r, a)
 	planning := a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING
-	prefix := "Direct task (no plan): "
-	tier := a.Tier
-	if planning {
-		prefix = ""
-	} else if a.ExecTier != "" {
-		tier = a.ExecTier
-	}
-	if mv.tier != "" {
-		tier = mv.tier
-	}
-	intro := fmt.Sprintf("%syou take over from %s (%s/%s), which meshd stopped because it was %s. Start from its "+
-		"committed work at %s on its branch %s (the last commit may be its unfinished work; a PR it opened is on that branch); "+
-		"its transcript and messages stay readable in this run. Report to your parent as usual.\n\n%s", prefix, a.Name, a.Kind,
-		orDefaultModel(a.Model), mv.what, head, a.Branch, mv.report)
-	if note := untrackedNote(a.Worktree, untracked); note != "" {
-		intro += "\n\n" + strings.TrimSpace(note) + " Copy over what the work needs, never a secret."
-	}
-	for _, e := range mv.tried { // carried on, so the next move leaves these out too
-		intro += "\n" + stuckLeft + e
-	}
-	if words != "" {
-		if w := []rune(words); len(w) > stuckWords {
-			words = "…" + string(w[len(w)-stuckWords:])
-		}
-		intro += "\n\nIts last words:\n\n" + words
-	}
-	req := &v1.SpawnAgentRequest{Meta: &v1.RequestMeta{MutationId: mv.key + ":" + a.Id + ":" + pick.kind + "/" + pick.model},
-		Slug: slug, Kind: pick.kind, Tier: tier, Model: pick.model, Effort: pick.effort, Base: head,
-		Task: d.takeoverTask(r, a, intro), Why: mv.why, Reviews: a.ReviewBy, Risk: a.ReviewRisk,
-		Security: a.Security, Ui: a.Job == "build_ui", Plan: planning,
-		About: "takes over " + a.Name + "'s work"} // used when the predecessor has none
-	if planning {
-		req.ExecTier = a.ExecTier
-	}
-	if a.AccountPinned {
-		req.Account = pick.account
-	}
-	// With no parent to act as (a device's spawn in a run with no lead), meshd spawns as the lead chain does.
-	actor := &v1.Actor{Id: meshdActor.Id, Name: meshdActor.Name, Class: v1.ActorClass_ACTOR_CLASS_DEVICE, RunId: a.RunId}
-	if p, perr := r.GetAgent(parentID); perr == nil {
-		actor = &v1.Actor{Class: ClassOf(p.Role), Id: p.Id, Name: p.Name, RunId: a.RunId} // its parent may lead this run from another
-	}
-	sctx := withDaemonPick(auth.WithActor(ctx, actor)) // the takeover pick above is routing's, not the parent's hand pick: it records no pin
 	paidOnly := d.holdsPrivate(r, a)
-	if paidOnly {
-		sctx = context.WithValue(sctx, paidOnlyCtxKey{}, true)
-	}
-	succ, err := d.spawnSuccessor(sctx, a, req, true)
-	if err != nil {
-		return nil, stoppedWith(err)
-	}
 	var told *v1.Message
 	err = d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
 		p, err := tx.GetAgent(a.Id)
@@ -1148,6 +1150,107 @@ func (d *Daemon) handOverStopped(ctx context.Context, a *v1.Agent, pick stuckPic
 		d.deliverSoon(told.ToId)
 	}
 	return succ, nil
+}
+
+// stoppedSuccessor spawns the successor of an agent handOverStopped stopped, from its commit head, or under
+// spawnCheckCtxKey only checks that it could. A running agent's successor takes its place in the cap; one that had
+// stopped has none to give.
+func (d *Daemon) stoppedSuccessor(ctx context.Context, a *v1.Agent, pick stuckPick, mv stopMove, head string, untracked []string, words string) (*v1.Agent, error) {
+	r := d.store.Read(ctx)
+	slug, err := execSlug(r, a)
+	if err != nil {
+		return nil, err
+	}
+	parentID := executorParent(r, a)
+	planning := a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING
+	prefix := "Direct task (no plan): "
+	tier := a.Tier
+	if planning {
+		prefix = ""
+	} else if a.ExecTier != "" {
+		tier = a.ExecTier
+	}
+	if mv.tier != "" {
+		tier = mv.tier
+	}
+	intro := fmt.Sprintf("%syou take over from %s (%s/%s), which meshd stopped because it was %s. Start from its "+
+		"committed work at %s on its branch %s (the last commit may be its unfinished work; a PR it opened is on that branch); "+
+		"its transcript and messages stay readable in this run. Report to your parent as usual.\n\n%s", prefix, a.Name, a.Kind,
+		orDefaultModel(a.Model), mv.what, head, a.Branch, mv.report)
+	if note := untrackedNote(a.Worktree, untracked); note != "" {
+		intro += "\n\n" + strings.TrimSpace(note) + " Copy over what the work needs, never a secret."
+	}
+	for _, e := range mv.tried { // carried on, so the next move leaves these out too
+		intro += "\n" + stuckLeft + e
+	}
+	if words != "" {
+		if w := []rune(words); len(w) > stuckWords {
+			words = "…" + string(w[len(w)-stuckWords:])
+		}
+		intro += "\n\nIts last words:\n\n" + words
+	}
+	req := &v1.SpawnAgentRequest{Meta: &v1.RequestMeta{MutationId: mv.key + ":" + a.Id + ":" + ids.New("s", 8)},
+		Slug: slug, Kind: pick.kind, Tier: tier, Model: pick.model, Effort: pick.effort, Base: head,
+		Task: d.takeoverTask(r, a, intro), Why: mv.why, Reviews: a.ReviewBy, Risk: a.ReviewRisk,
+		Security: a.Security, Ui: a.Job == "build_ui", Plan: planning,
+		About: "takes over " + a.Name + "'s work"} // used when the predecessor has none
+	if planning {
+		req.ExecTier = a.ExecTier
+	}
+	if a.AccountPinned {
+		req.Account = pick.account
+	}
+	// With no parent to act as (a device's spawn in a run with no lead), meshd spawns as the lead chain does.
+	actor := &v1.Actor{Id: meshdActor.Id, Name: meshdActor.Name, Class: v1.ActorClass_ACTOR_CLASS_DEVICE, RunId: a.RunId}
+	if p, perr := r.GetAgent(parentID); perr == nil {
+		actor = &v1.Actor{Class: ClassOf(p.Role), Id: p.Id, Name: p.Name, RunId: a.RunId} // its parent may lead this run from another
+	}
+	sctx := withDaemonPick(auth.WithActor(ctx, actor)) // the takeover pick above is routing's, not the parent's hand pick: it records no pin
+	if d.holdsPrivate(r, a) {
+		sctx = context.WithValue(sctx, paidOnlyCtxKey{}, true)
+	}
+	if !stopped(a) {
+		sctx = withCapReplacing(sctx)
+	}
+	return d.spawnSuccessor(sctx, a, req, true)
+}
+
+// workHead is the commit an agent's work is at: its worktree's HEAD, or its branch's once the worktree was removed.
+func workHead(ctx context.Context, a *v1.Agent) (head string, files []string, err error) {
+	if a.Worktree == "" {
+		return a.BaseCommit, nil, nil
+	}
+	if _, err := os.Stat(a.Worktree); errors.Is(err, os.ErrNotExist) {
+		head, err := gitRO(ctx, a.Repo, "rev-parse", "--verify", "refs/heads/"+a.Branch)
+		return strings.TrimSpace(head), nil, err
+	}
+	files, head, err = worktreeState(ctx, a.Worktree)
+	return head, files, err
+}
+
+// bringBack resumes an agent a switch stopped and could not replace: on its own model, in its conversation, with a
+// message that says so and starts its next turn. It takes the place it just left, so the cap does not refuse it.
+func (d *Daemon) bringBack(ctx context.Context, a *v1.Agent, pick stuckPick, head, lost string, cause error) error {
+	err := d.store.Write(ctx, meshActor, "", func(tx *store.Tx) error {
+		cur, err := tx.GetAgent(a.Id)
+		if err != nil {
+			return err
+		}
+		if _, err := storeMessage(tx, cur, v1.MessageType_MESSAGE_TYPE_INFO, fmt.Sprintf("meshd stopped you to move your work to %s, "+
+			"but the successor could not start (%v), so the work is still yours: carry on from where you were stopped. Your "+
+			"uncommitted changes to tracked files are in the last commit of your branch (%s), and commands you had running ended.%s",
+			pick.kind, cause, orDash(head), lost)); err != nil {
+			return err
+		}
+		if _, err := d.revive(tx, cur, reviveSpec{why: "its switch to " + pick.kind + " failed", compact: "no", capShared: []string{capReplaces}}); err != nil {
+			return err
+		}
+		return tx.PutAgent(cur)
+	})
+	if err == nil {
+		d.deliverSoon(a.Id)
+	}
+	return err
 }
 
 // alertStuck tells a looping or stalled agent's lead what meshd could not do, once since `since`; the user when it

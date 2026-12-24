@@ -471,7 +471,8 @@ func (d *Daemon) limitEndsInRound(r store.Reader, a *v1.Ask, agentID string) boo
 // limitRetry is how often a limited reviewer that nothing could replace is looked at again: a look reads its PR.
 const limitRetry = time.Minute
 
-// limitRetryDue is whether a limited reviewer's replacement may be tried now, and records the try.
+// limitRetryDue is whether a limited agent's replacement (a reviewer's, or a worker's move to another CLI) may be tried
+// now, and records the try.
 func (d *Daemon) limitRetryDue(agentID string) bool {
 	now := d.now()
 	if at, ok := d.limitTried.Load(agentID); ok && now.Sub(at.(time.Time)) < limitRetry {

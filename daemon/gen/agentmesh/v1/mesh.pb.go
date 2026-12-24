@@ -10752,8 +10752,10 @@ type SwitchAgentRequest struct {
 	// a turn that does not end. On the same CLI the reopen stops the turn in progress. On another CLI the agent is
 	// stopped and retired first, its changes to tracked files are committed as a WIP commit (the repo's hooks run),
 	// and the successor starts from that commit, so nothing races it; untracked files stay in the old worktree and
-	// are named to the successor. That move is for a worker or planner without an executor running its plan: a run's
-	// root has its own hand-over (`kind`), and a reviewer, asker or researcher has no work to hand over.
+	// are named to the successor. What would refuse the successor is checked before the stop, and a worker whose
+	// successor then fails to launch is resumed where it was. That move is for a worker or planner without an executor
+	// running its plan: a run's root has its own hand-over (`kind`), and a reviewer, asker or researcher has no work to
+	// hand over.
 	Now           bool `protobuf:"varint,14,opt,name=now,proto3" json:"now,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -22857,7 +22859,7 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x0fMODEL_MOVE_SAME\x10\x01\x12\x17\n" +
 	"\x13MODEL_MOVE_HANDOVER\x10\x02\x12\x13\n" +
 	"\x0fMODEL_MOVE_LEAD\x10\x03\x12\x16\n" +
-	"\x12MODEL_MOVE_REFUSED\x10\x042Ȭ\x02\n" +
+	"\x12MODEL_MOVE_REFUSED\x10\x042\xab\xac\x02\n" +
 	"\vMeshService\x12\x98\x01\n" +
 	"\x05Hello\x12\x1a.agentmesh.v1.HelloRequest\x1a\x1b.agentmesh.v1.HelloResponse\"V\x8a\xb5\x18R\n" +
 	"\t\x01\x02\x03\x04\t\x05\x06\a\b\"EShow the daemon's id, version and capabilities, and who you are to it\x12a\n" +
@@ -23025,9 +23027,9 @@ const file_agentmesh_v1_mesh_proto_rawDesc = "" +
 	"\x0eWithdrawPrompt\x12#.agentmesh.v1.WithdrawPromptRequest\x1a$.agentmesh.v1.WithdrawPromptResponse\"T\x8a\xb5\x18P\n" +
 	"\x02\x01\x05\x10\x01\x1a\x0fwithdraw-prompt\"7Take back a prompt that waits to be typed into an agent\x12\xc6\x01\n" +
 	"\x10SendPromptAnyway\x12%.agentmesh.v1.SendPromptAnywayRequest\x1a&.agentmesh.v1.SendPromptAnywayResponse\"c\x8a\xb5\x18_\n" +
-	"\x02\x01\x05\x10\x01\x1a\x12send-prompt-anyway\"CType a held prompt now, clearing the draft in the agent's input box\x12\xaa\x01\n" +
-	"\x0eInterruptAgent\x12#.agentmesh.v1.InterruptAgentRequest\x1a$.agentmesh.v1.InterruptAgentResponse\"M\x8a\xb5\x18I\n" +
-	"\x02\x01\x05\x10\x01\x1a\tinterrupt\"6Interrupt an agent's turn, as Esc does in its terminal\x12\xa6\x01\n" +
+	"\x02\x01\x05\x10\x01\x1a\x12send-prompt-anyway\"CType a held prompt now, clearing the draft in the agent's input box\x12\x8d\x01\n" +
+	"\x0eInterruptAgent\x12#.agentmesh.v1.InterruptAgentRequest\x1a$.agentmesh.v1.InterruptAgentResponse\"0\x8a\xb5\x18,\n" +
+	"\x02\x01\x05\x10\x01\x1a\tinterrupt\"\x19Interrupt an agent's turn\x12\xa6\x01\n" +
 	"\vRewindAgent\x12 .agentmesh.v1.RewindAgentRequest\x1a!.agentmesh.v1.RewindAgentResponse\"R\x8a\xb5\x18N\n" +
 	"\x02\x01\x05\x10\x01\x1a\x06rewind\">Take an agent's conversation back to before one of its prompts\x12\xb7\x01\n" +
 	"\rAddAttachment\x12\".agentmesh.v1.AddAttachmentRequest\x1a#.agentmesh.v1.AddAttachmentResponse\"]\x8a\xb5\x18Y\n" +

@@ -1758,6 +1758,9 @@ func (d *Daemon) previewReviveTarget(r store.Reader, a *v1.Agent, spec reviveSpe
 	return kept()
 }
 
+// capFreedFor is how long an agent a failed switch left stopped may be resumed into the place it had in the cap.
+const capFreedFor = time.Hour
+
 // ResumeAgent brings an exited or retired agent back, in its own conversation. A task gives it new work (under
 // the planning deny list when `plan`, else direct); a tier, model or effort moves it without changing phase.
 // A root may resume a stopped non-root worker from an earlier run into its own open run.
@@ -1930,6 +1933,9 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 	}
 	if err := d.hasProcessOnSessionOrWorktree(r1, a0); err != nil {
 		return nil, err
+	}
+	if at, ok := d.capFreed.Load(a0.Id); ok && d.nowTime().Sub(at.(time.Time)) < capFreedFor {
+		ctx = withCapReplacing(ctx)
 	}
 	spec := reviveSpec{task: task != "", plan: m.Plan, tier: m.Tier, model: m.Model, effort: m.Effort, why: m.Why,
 		compact: m.Compact, focus: strings.TrimSpace(m.Focus), taskText: task, capShared: capShared(ctx)}
@@ -2225,6 +2231,7 @@ func (d *Daemon) resumeAgent(ctx context.Context, req *connect.Request[v1.Resume
 		}
 		return nil, err
 	}
+	d.capFreed.Delete(a0.Id) // the freed place is taken: once
 	d.deliverSoon(out.Agent.Id)
 	out.Agent = d.view(out.Agent)
 	return connect.NewResponse(out), nil
@@ -2450,12 +2457,20 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 // relaunched with --resume in a new terminal labelled with the reopen's id. The agent keeps its id, name,
 // worktree and session.
 func (d *Daemon) reopen(ctx context.Context, a *v1.Agent) error {
+	return d.reopenAs(ctx, a, a.PendingReopen.Why == stuckWhy)
+}
+
+// reopenNow is reopen for a turn that is to end now, whatever the reopen was asked for (interruptByReopen).
+func (d *Daemon) reopenNow(ctx context.Context, a *v1.Agent) error { return d.reopenAs(ctx, a, true) }
+
+// reopenAs is reopen; cut says it may stop a turn in progress.
+func (d *Daemon) reopenAs(ctx context.Context, a *v1.Agent, cut bool) error {
 	r := a.PendingReopen
 	// A retired agent is marked before its process is stopped, so one that still has a terminal may have a live
 	// process (its retire failed, or its caller gave up): it is stopped here, whatever it is doing.
 	leftover := a.State == v1.AgentState_AGENT_STATE_RETIRED && a.TerminalId != ""
 	gone := a.TerminalId == "" || a.State == v1.AgentState_AGENT_STATE_EXITED || (stopped(a) && !leftover)
-	if !gone && !leftover && !atPrompt(a.State) && r.Why != stuckWhy {
+	if !gone && !leftover && !atPrompt(a.State) && !cut {
 		return nil // at its next IDLE (or once stopped on a limit or an error): never cut a turn short, but a loop's
 	}
 	if d.rt.term == nil {
