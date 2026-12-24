@@ -27,6 +27,6 @@ for package in sorted((packages[i] for i in linked if packages[i]["source"]), ke
     for text in found:
         texts.setdefault(text, []).append(name)
 
-print("agent-mesh Next contains these works. Its terminal is libghostty-vt, of Ghostty (MIT, https://ghostty.org).\n")
+print("agent-mesh contains these works. Its terminal is libghostty-vt, of Ghostty (MIT, https://ghostty.org).\n")
 for text, names in texts.items():
     print("=" * 80, *names, "", text, "", sep="\n")

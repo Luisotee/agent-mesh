@@ -85,7 +85,7 @@ Each line links to its doc.
 | Antigravity or Gemini CLI | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Codex and Grok Build | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Desktop app | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
-| Desktop app on macOS | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Desktop app on macOS | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
 | Phone app | Android | iOS, Android | iOS, Android | ❌ | iOS, Android | ❌ | ❌ |
 | Agents on other machines | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
 | Plan approved before any edit (by the lead or you) | ✅ | opt-in | ✅ | ❌ | opt-in | opt-in | ❌ |
@@ -108,7 +108,7 @@ For the others, ✅ was found in the project's repo and ❌ was not (December 20
 
 ## Install
 
-The **daemon** runs the agents (Linux, macOS, Windows or WSL); the **apps** show and steer it. Downloads for the daemon, desktop and Android apps are on the [latest release](https://github.com/Luisotee/agent-mesh/releases/latest) ([every file](docs/releases.md)). You need `git`, [`gh`](https://cli.github.com) logged in (for PRs: [why](docs/install.md#what-gh-is-for)) and at least one [agent CLI](#supported-agent-clis), signed in.
+The **daemon** runs the agents (Linux, macOS, Windows or WSL); the **apps** show and steer it. On a Mac, use the daemon with the web client: there is no desktop app for it. Downloads for the daemon, desktop (Linux, Windows) and Android apps are on the [latest release](https://github.com/Luisotee/agent-mesh/releases/latest) ([every file](docs/releases.md)). You need `git`, [`gh`](https://cli.github.com) logged in (for PRs: [why](docs/install.md#what-gh-is-for)) and at least one [agent CLI](#supported-agent-clis), signed in.
 
 > [!WARNING]
 > Workers run with `--dangerously-skip-permissions`: they can run any command on your machine without asking, held by their worktree and branch, a deny list for read-only agents, and a rule never to merge or deploy. Turn it off with `mesh set --key skip_permissions --value false`. [Details](docs/install.md#requirements).

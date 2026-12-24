@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=agent-mesh Next
-Comment=Hand a change to the agent inside another repo
-Exec=agent-mesh-app %u
-Icon=dev.agentmesh.app
-Terminal=false
-Categories=Development;
-StartupWMClass=dev.agentmesh.app

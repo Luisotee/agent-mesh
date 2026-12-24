@@ -108,7 +108,16 @@ impl Client {
             Builder::new_multi_thread().worker_threads(2).thread_name("agent-mesh-client").enable_all().build().map_err(|e| Error::internal(format!("couldn't start the client's threads: {e}")))?;
         let stored = match &config.only_state_dir {
             Some(dir) => Hosts::only(StoredHost { id: "local".into(), name: "local".into(), at: At::StateDir { path: dir.clone() } }),
-            None => Hosts::load(&config.hosts_file(), config.old_data_dir.as_ref().map(|d| d.join("hosts.json")).as_deref()),
+            None => {
+                let file = config.hosts_file();
+                let mut hosts = Hosts::load(&file);
+                if let Some(old) = &config.old_data_dir
+                    && let Err(e) = runtime.block_on(hosts.take_over(&file, &old.join("hosts.json")))
+                {
+                    eprintln!("agent-mesh: {e}");
+                }
+                hosts
+            }
         };
         let (events, heard) = mpsc::unbounded_channel();
         let (relays, moved) = mpsc::unbounded_channel();

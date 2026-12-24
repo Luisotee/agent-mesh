@@ -116,14 +116,10 @@ impl Hosts {
         Self { list: vec![host], foreign: Vec::new() }
     }
 
-    /// Reads the list. `old` is the Electron app's, read when this app has none of its own yet.
-    pub fn load(file: &Path, old: Option<&Path>) -> Self {
-        let text = std::fs::read(file).or_else(|e| match old {
-            Some(old) if e.kind() == std::io::ErrorKind::NotFound => std::fs::read(old),
-            _ => Err(e),
-        });
+    /// Reads the list.
+    pub fn load(file: &Path) -> Self {
         // A damaged file is left alone on disk and not used; the next add writes a fresh one.
-        let entries: Vec<Value> = text.ok().and_then(|t| serde_json::from_slice(&t).ok()).unwrap_or_default();
+        let entries: Vec<Value> = std::fs::read(file).ok().and_then(|t| serde_json::from_slice(&t).ok()).unwrap_or_default();
         let mut hosts = Self::default();
         for entry in entries {
             match serde_json::from_value::<StoredHost>(entry.clone()) {
@@ -132,6 +128,29 @@ impl Hosts {
             }
         }
         hosts
+    }
+
+    /// Adds the Electron app's hosts that this list lacks, once: a host removed here later stays removed. Its file is left as it is.
+    pub async fn take_over(&mut self, file: &Path, old: &Path) -> Result<()> {
+        let taken = file.with_file_name("electron-hosts-taken");
+        // An own file that gave nothing is damaged, and left alone, or emptied by the user.
+        let emptied = file.exists() && self.list.is_empty() && self.foreign.is_empty();
+        if taken.exists() || emptied || !old.is_file() {
+            return Ok(());
+        }
+        let old = Self::load(old);
+        for host in old.list {
+            if !self.list.iter().any(|h| h.id == host.id || h.same_target(&host)) {
+                self.list.push(host);
+            }
+        }
+        for entry in old.foreign {
+            if !self.foreign.contains(&entry) {
+                self.foreign.push(entry);
+            }
+        }
+        self.save(file).await?;
+        write_private(&taken, b"").await.map_err(|e| Error::internal(format!("couldn't note that the older app's hosts were taken over: {e}")))
     }
 
     pub async fn save(&self, file: &Path) -> Result<()> {

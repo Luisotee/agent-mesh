@@ -648,16 +648,16 @@ daemon_install() {
     local pkgs=()
     for b in "${DAEMON_BINS[@]}"; do pkgs+=("./cmd/$b"); done
     # The commit stamps every binary, so a bug report says which build it came from. The version is the release the
-    # checkout's apps carry (desktop/package.json, bumped at each release) as `<x.y.z>-dev`: a source install then
+    # checkout's apps carry (release/VERSION, bumped at each release) as `<x.y.z>-dev`: a source install then
     # takes a defaults feed that needs that release, and still never updates itself (any `-dev` build is `dev`).
     local commit="" ctime="" ver="" flags="" stamp=()
     commit="$(git -C "$REPO" rev-parse --short=12 HEAD 2>/dev/null || true)"
     ctime="$(git -C "$REPO" log -1 --format=%cI HEAD 2>/dev/null || true)"
-    ver="$(sed -n 's/^  "version": "\([0-9][0-9.]*\)",$/\1/p' "$REPO/desktop/package.json" 2>/dev/null | head -n 1)"
+    ver="$(sed -n 's/^\([0-9][0-9.]*\)$/\1/p' "$REPO/release/VERSION" 2>/dev/null | head -n 1)"
     if [[ -n "$ver" ]]; then
       flags="-X github.com/Luisotee/agent-mesh/daemon/internal/version.Version=$ver-dev"
     else
-      echo "install.sh: no x.y.z version in desktop/package.json: this build is 0.1.0-dev, and a defaults feed that needs a release is not applied" >&2
+      echo "install.sh: no x.y.z version in release/VERSION: this build is 0.1.0-dev, and a defaults feed that needs a release is not applied" >&2
     fi
     if [[ -n "$commit" ]]; then
       flags="$flags -X github.com/Luisotee/agent-mesh/daemon/internal/version.Commit=$commit -X github.com/Luisotee/agent-mesh/daemon/internal/version.CommitTime=$ctime"

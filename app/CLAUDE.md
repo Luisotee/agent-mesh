@@ -1,6 +1,6 @@
 # app/: rules for agents
 
-The new desktop app in Rust (GPUI with GPUI Kit), a client of the daemon like `desktop/`, which it replaces once it is released; `desktop/` stays the web client. Two crates that matter: `crates/client` is everything that is not a pixel (transport, state, actions, the machine) and never depends on GPUI; `crates/app` is the window and never talks to a host itself. The contract between them is the client crate's public types over the protobuf API.
+The desktop app, in Rust (GPUI with GPUI Kit), a client of the daemon. It took the place of the Electron app in `desktop/`, which stays the web client. Two crates that matter: `crates/client` is everything that is not a pixel (transport, state, actions, the machine) and never depends on GPUI; `crates/app` is the window and never talks to a host itself. The contract between them is the client crate's public types over the protobuf API.
 
 ## Commands
 
@@ -8,7 +8,7 @@ The new desktop app in Rust (GPUI with GPUI Kit), a client of the daemon like `d
 app/scripts/cargo.sh clippy -p agent-mesh-client   # any cargo command: one build at a time per machine, in the `agent-mesh-gpui` docker image when there is no C compiler
 app/scripts/gen.sh                                 # crates/client/src/gen from ../proto after a .proto change (pure Rust, no buf)
 app/scripts/cargo.sh fmt --all
-app/scripts/package.sh [linux-x86_64 …]            # release builds and packages for Linux and Windows (docs/releases.md, "The new desktop app"); signs and publishes nothing
+app/scripts/package.sh [windows …]                 # release builds and packages for Linux and Windows (docs/releases.md, "The desktop app"); signs and publishes nothing
 ```
 
 Rust and cargo are off PATH (`~/.cargo/bin`); the target dir is `~/.cache/agent-mesh-app-target`, outside the worktree. No test is written and no check runs one (root `CLAUDE.md`, "The bar"). `unsafe` is denied (`app/Cargo.toml`), and lines may be 200 long (`rustfmt.toml`).
@@ -27,7 +27,7 @@ Rust and cargo are off PATH (`~/.cargo/bin`); the target dir is `~/.cache/agent-
 
 ## Packaging
 
-`packaging/tools.sh` fetches the pinned tools, `packaging/build.sh` builds one system's program, `scripts/package.sh` packs it (`packaging/linux`, `packaging/windows`). The app is installed beside today's desktop app: never share its files, ids, link handler or daemon (`packaging/linux/postinst` and `packaging/windows/installer.nsi` hold those rules). A new file name in a release is changed in `updates.rs` too.
+`packaging/tools.sh` fetches the pinned tools, `packaging/build.sh` builds one system's program, `scripts/package.sh` packs it (`packaging/linux`, `packaging/windows`). File names, the package name and the ids are the Electron app's, whose updater installs this app: don't change one, and keep the `latest*.yml` files (`docs/releases.md`, "From the Electron app"). `updates.rs` names the files too.
 
 ## Conventions
 
