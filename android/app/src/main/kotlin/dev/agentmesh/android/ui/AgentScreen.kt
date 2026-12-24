@@ -209,6 +209,7 @@ private fun AgentSwitch(runtime: HostRuntime, screen: AgentScreenState, agent: A
     val all = remember(row) { listOfNotNull(lead) + row.agents().filter { it.id != lead?.id } }
     val (live, done) = all.partition { it.id == agent.id || it.id == lead?.id || !isDone(it, it.id in row.waiting) }
     if (all.size < 2) return
+    val busy = row.workersBusy(screen.waits) > 0
     val list = rememberLazyListState()
     LaunchedEffect(agent.id) { live.indexOfFirst { it.id == agent.id }.let { if (it > 0) list.scrollToItem(it - 1) } }
     val tone = LocalTone.current
@@ -218,7 +219,7 @@ private fun AgentSwitch(runtime: HostRuntime, screen: AgentScreenState, agent: A
             val isLead = a.id == lead?.id
             Surface(selected = on, onClick = { if (!on) onOpen(a) }, modifier = Modifier.heightIn(min = 48.dp).testTag("switch-${a.name}"), shape = CircleShape, color = if (on) rail.sunk else Color.Transparent) {
                 Row(Modifier.padding(start = 7.dp, end = 16.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                    AgentAvatar(a, actOf(a, screen.waits[a.id], a.id in row.waiting && !on, busy = isLead), tone, 34.dp, crown = false)
+                    AgentAvatar(a, actOf(a, screen.waits[a.id], a.id in row.waiting && !on, busy = isLead && busy), tone, 34.dp, crown = false)
                     Text(if (isLead) "Lead" else shortName(a), Modifier.widthIn(max = 180.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }

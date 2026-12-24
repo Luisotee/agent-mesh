@@ -183,30 +183,28 @@ fun LeadMarks(marks: List<Pair<String, LeadMark>>, tone: Color, modifier: Modifi
     }
 }
 
-private val HELD = Color(0xFF6D6985)
-private val FAILED = Color(0xFFE5383F)
-
 @Composable
 private fun LeadMarkBadge(m: LeadMark, tone: Color) {
     val r = rail
     val run = rememberAct(m)
     val disc = Modifier.graphicsLayer { arrival(run.value, .8f, 280).let { scaleX = it; scaleY = it } }
     val glyph = Modifier.graphicsLayer { arrival(run.value, .6f, 240).let { scaleX = it; scaleY = it } }
+    val (failed, on) = stateColors.failed to MaterialTheme.colorScheme.background
     // A shape of its own as well as a colour and a sign.
     if (m == LeadMark.Failed) return Box(Modifier.size(20.dp).then(glyph).drawWithCache {
         val k = size.width / 24f
         val body = PathParser().parsePathString("M12 3.5L22 20.5H2z").toPath()
         onDrawBehind {
             scale(k, k, Offset.Zero) {
-                drawPath(body, FAILED); drawPath(body, FAILED, style = Stroke(4f, join = StrokeJoin.Round))
-                drawLine(Color.White, Offset(12f, 8.5f), Offset(12f, 14f), 3.2f, StrokeCap.Round); drawCircle(Color.White, 1.9f, Offset(12f, 18.6f))
+                drawPath(body, failed); drawPath(body, failed, style = Stroke(4f, join = StrokeJoin.Round))
+                drawLine(on, Offset(12f, 8.5f), Offset(12f, 14f), 3.2f, StrokeCap.Round); drawCircle(on, 1.9f, Offset(12f, 18.6f))
             }
         }
     })
     val (ground, ink) = when (m) {
         LeadMark.Need -> r.need to r.onNeed
-        LeadMark.Held -> HELD to Color.White
-        LeadMark.Idle -> r.drawn to MaterialTheme.colorScheme.background
+        LeadMark.Held -> MaterialTheme.colorScheme.onSurfaceVariant to on
+        LeadMark.Idle -> r.drawn to on
         else -> tone to r.ink
     }
     Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
