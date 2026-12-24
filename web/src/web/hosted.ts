@@ -107,7 +107,7 @@ export function createHostedApi(): PlatformApi {
           })
         })
         saveHosts(loadHosts().filter((x) => x.hostId !== id))
-        await forgetPush(id).catch(() => {})
+        await forgetPush(id, loadHosts().length === 0).catch(() => {})
         w.forget(JSON.stringify(h))
       },
     },

@@ -50,10 +50,21 @@ async function registration(own: string): Promise<ServiceWorkerRegistration> {
   return reg
 }
 
-/** Drops a host's registration, and with it its subscription: it was signed out of. */
-export async function forgetPush(own: string): Promise<void> {
+/** The key a host was last seen to push with, to know a subscription of its own after it is signed out of. */
+const keyOf = (own: string): string => `agent-mesh.rail.push-key.${own}`
+
+/**
+ * Ends a host's pushes here when it is signed out of: its own registration, and a subscription made before each host had one,
+ * which sits on the page's: this host's by its key, or because no other host is left.
+ */
+export async function forgetPush(own: string, last: boolean): Promise<void> {
   subscribed.delete(own)
-  if ('serviceWorker' in navigator) await (await atScope(scopeOf(own), scopeOf(own)))?.unregister()
+  if (!('serviceWorker' in navigator)) return
+  await (await atScope(scopeOf(own), scopeOf(own)))?.unregister()
+  const page = await atScope(undefined, '/')
+  const old = await page?.pushManager?.getSubscription()
+  if (old && (last || madeWith(old, localStorage.getItem(keyOf(own)) ?? ''))) await old.unsubscribe()
+  localStorage.removeItem(keyOf(own))
 }
 
 export type PushState = 'unsupported' | 'blocked' | 'off' | 'on'
@@ -98,6 +109,7 @@ export async function pushState(vapidKey: string, own = ''): Promise<PushState> 
 export async function syncPush(client: MeshClient, vapidKey: string, own = ''): Promise<void> {
   mark(own, false)
   try {
+    if (own && vapidKey) localStorage.setItem(keyOf(own), vapidKey)
     if (!pushSupported() || Notification.permission !== 'granted' || !vapidKey) return
     let { reg, sub } = await held(vapidKey, own)
     if (!reg || !sub) return
