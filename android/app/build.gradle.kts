@@ -13,7 +13,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 45
-        versionName = "0.6.15"
+        versionName = "0.7.0"
         // What Settings' About says besides the version; empty where git can't say (a source archive).
         val commit = runCatching { providers.exec { commandLine("git", "rev-parse", "--short=12", "HEAD"); isIgnoreExitValue = true }.standardOutput.asText.get().trim() }.getOrDefault("")
         buildConfigField("String", "COMMIT", "\"$commit\"")
