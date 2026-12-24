@@ -42,6 +42,12 @@ LEAD_TURN = [
     ('Bash', {'command': 'mesh spawn --repo . --slug badge --tier mid', 'description': 'Start a worker for the badge'}, 'started shop-web-badge (claude, sonnet)'),
     'Both workers are running. `shop-api-restocked-at` sends its plan before it changes anything; the badge worker already has its task.',
 ]
+API_ASK = 'Return restockedAt on GET /products/:id for the badge in shop-web. Send the plan first.'
+API_TURN = [
+    'I will look at how the product is read and returned before I plan.',
+    ('Read', {'file_path': 'src/products/dto.ts'}, 'export interface ProductDto {\n  id: string\n  name: string\n  price: number\n}\n'),
+    'The column exists and only the DTO drops it, so this is a small change. The plan is sent.',
+]
 BADGE_ASK = 'Add the back-in-stock badge to the product card: show it when restockedAt is within the last 7 days'
 CARD = 'export function ProductCard({ product }: { product: Product }) {\n  return (\n    <article className="card">\n      <h3>{product.name}</h3>\n      <Price value={product.price} />\n    </article>\n  )\n}\n'
 CARD_NEW = CARD.replace('product.price} />\n', 'product.price} />\n      {isBackInStock(product.restockedAt) && <Badge>Back in stock</Badge>}\n')
@@ -108,19 +114,23 @@ class Stage:
         self.mesh('spawn', '--run-id', run, '--repo', repo, '--role', 'root', '--slug', slug, '--kind', 'claude', '--tier', 'mid')
         return f'{os.path.basename(repo)}-{slug}'
 
+    def work(self, *names):
+        """Starts a turn that goes on until the end, so the agent shows as working."""
+        agents = self.idle(*names)
+        for name in names:
+            self.mesh('prompt', agents[name]['id'], '--text', '/hold')
+
     def tell(self, name, prompt, turn):
-        """Prompts an agent, then writes a believable turn over what the fake one recorded, before its chat is opened."""
-        self.mesh('prompt', self.agents()[name]['id'], '--text', prompt)
-        needle = json.dumps(prompt)[1:-1]
+        """Writes a believable conversation over what the fake agent recorded (its own names real paths), before its chat is opened."""
+        session = self.agents()[name]['sessionId']
         for _ in range(60):
-            files = [f for f in glob.glob(f'{self.home}/.claude/projects/*/*.jsonl') if needle in open(f).read()]
+            files = glob.glob(f'{self.home}/.claude/projects/*/{session}.jsonl')
             if files:
                 break
             time.sleep(0.25)
         else:
-            sys.exit(f'{name} did not record its prompt')
-        self.idle(name)
-        session, lines = os.path.basename(files[0])[:-6], []
+            sys.exit(f'{name} has no conversation yet')
+        lines = []
 
         def line(kind, content):
             at = datetime.now(timezone.utc) - timedelta(seconds=(30 - len(lines)) * 20)
@@ -159,19 +169,32 @@ class Stage:
         self.mesh('spawn', '--repo', api, '--role', 'worker', '--slug', 'restocked-at', '--kind', 'claude', '--tier', 'strong', '--why', 'sample', '--about', 'Return restockedAt on GET /products/:id', by=by)
         self.mesh('spawn', '--repo', web, '--role', 'worker', '--slug', 'badge', '--kind', 'claude', '--tier', 'mid', '--why', 'sample', '--about', 'Show the back-in-stock badge', by=by)
         badge = self.idle('shop-api-restocked-at', 'shop-web-badge')['shop-web-badge']
-        self.tell(lead, LEAD_ASK, LEAD_TURN)
-        self.tell('shop-web-badge', BADGE_ASK, BADGE_TURN)
         with open(f'{badge["worktree"]}/src/components/ProductCard.tsx', 'w') as f:
             f.write(CARD_NEW)
         with open(f'{badge["worktree"]}/src/components/isBackInStock.ts', 'w') as f:
             f.write('const WEEK = 7 * 24 * 60 * 60 * 1000\n\nexport function isBackInStock(restockedAt: string | null): boolean {\n  return restockedAt !== null && Date.now() - Date.parse(restockedAt) < WEEK\n}\n')
+        self.plan()
+        time.sleep(2)  # the lead is told of the plan
+        self.idle(lead)
+        self.work('shop-web-badge', search, hourly)
+        time.sleep(3)
+        self.tell(lead, LEAD_ASK, LEAD_TURN)
+        self.tell('shop-web-badge', BADGE_ASK, BADGE_TURN)
+        self.tell('shop-api-restocked-at', API_ASK, API_TURN)
         self.tell(search, 'The price filter drops products that cost exactly the maximum', ['The upper bound is exclusive in `filterByPrice`. I am changing it to include the maximum and adding the missing case.'])
         self.tell(hourly, 'Return the next 24 hours beside the daily forecast', ['The provider already sends hourly values; the handler drops them. I will keep the first 24.'])
-        self.plan()
 
     def servers(self):
-        """Settings › Knowledge: example names and documentation addresses (RFC 5737)."""
-        self.mesh('knowledge-host', 'set', '--name', 'web-1', '--address', '203.0.113.10', '--user', 'deploy', '--about', 'the shop front end and its nginx')
+        """Settings › Knowledge: example names, documentation addresses (RFC 5737) and a made-up secret."""
+        host = lambda name, address, about, service, port, what: self.mesh('knowledge', 'host-set', '--name', name, '--address', address, '--user', 'deploy', '--about', about,
+                                                                           '--services', json.dumps({'name': service, 'port': port, 'about': what}))
+        host('web-1', '203.0.113.10', 'the shop front end and its nginx', 'shop-web', 3000, 'the storefront')
+        host('db-1', '203.0.113.11', 'Postgres for shop-api', 'postgres', 5432, 'the shop database')
+        self.mesh('knowledge', 'note-set', '--name', 'deploys', '--about', 'how a release goes out', '--body', 'Merge to main, then run the deploy script on web-1. Never deploy on a Friday.', '--kinds', 'claude')
+        made_up = f'{self.dir}/made-up-token'
+        with open(made_up, 'w') as f:
+            f.write('made-up-token-0000')
+        self.mesh('secret', 'set', '--name', 'registry-token', '--kind', 'env', '--about', 'token for the shop container registry', '--from-file', made_up)
 
 
 def main():
@@ -181,9 +204,11 @@ def main():
     args = args.parse_args()
     if args.hold:
         os.environ.setdefault('AGENT_MESH_UI_LISTEN', '127.0.0.1:47831')
+    os.environ['AGENT_MESH_UI_SCALE'] = '2'
     ui('start', '1440x900')
     stage = Stage()
     stage.play()
+    stage.servers()
 
 
 if __name__ == '__main__':

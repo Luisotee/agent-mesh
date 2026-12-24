@@ -16,6 +16,7 @@
 #
 # AGENT_MESH_UI_PROFILE=release runs a release build (to measure CPU and memory).
 # AGENT_MESH_APP_FPS sets the rate of the app's motion, to compare CPU.
+# AGENT_MESH_UI_SCALE=2 draws every point as 2x2 pixels, for sharp pictures.
 # AGENT_MESH_UI_LISTEN=127.0.0.1:47831 lets a phone pair with the throwaway daemon (`adb reverse`).
 # AGENT_MESH_UI_NAME separates two sessions on one machine. The user's own state is never touched.
 set -euo pipefail
@@ -69,7 +70,7 @@ stop() {
 }
 
 start() {
-  size="${1:-1440x900}"
+  size="${1:-1440x900}" scale="${AGENT_MESH_UI_SCALE:-1}"
   stop
   # AGENT_MESH_UI_NOBUILD=1 runs the binary that is already built.
   features=driver
@@ -99,18 +100,25 @@ start() {
   # AGENT_MESH_UI_FIRST=1: the app as on its first start, with no host given.
   fixed="AGENT_MESH_APP_STATE=$d/state"
   [ -z "${AGENT_MESH_UI_FIRST:-}" ] || fixed=
+  # The app draws its own title bar: no second one from the window manager.
+  cat >"$d/openbox.xml" <<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<openbox_config xmlns="http://openbox.org/3.4/rc">
+  <applications><application class="*"><decor>no</decor></application></applications>
+</openbox_config>
+XML
   cat >"$d/screen.sh" <<EOF
 #!/bin/sh
 export DISPLAY=:$display XDG_RUNTIME_DIR=$d/run
-Xvfb :$display -screen 0 ${size}x24 -nolisten tcp -nolisten local >$d/xvfb.log 2>&1 &
+Xvfb :$display -screen 0 $((${size%x*} * scale))x$((${size#*x} * scale))x24 -nolisten tcp -nolisten local >$d/xvfb.log 2>&1 &
 i=0; while [ ! -e /tmp/.X11-unix/X$display ] && [ \$i -lt 50 ]; do sleep 0.1; i=\$((i+1)); done
-openbox >$d/openbox.log 2>&1 &
+openbox --config-file $d/openbox.xml >$d/openbox.log 2>&1 &
 # A window mapped before the window manager is ready can stay unmapped.
 i=0; while ! xdotool getactivewindow >/dev/null 2>&1 && [ \$i -lt 20 ]; do sleep 0.1; i=\$((i+1)); done
 # At a known place, so that a tray or a notification service can be run on it from outside.
 dbus-daemon --session --fork --address=unix:path=$d/run/bus >$d/dbus.log 2>&1
 exec env DBUS_SESSION_BUS_ADDRESS=unix:path=$d/run/bus GPUI_KIT_DRIVER=socket:$d/driver.sock GPUI_KIT_DRIVER_SIZE=$size \
-  GPUI_KIT_DRIVER_FOREGROUND=1 $fixed AGENT_MESH_APP_DATA=$d/home/app ${AGENT_MESH_APP_FPS:+AGENT_MESH_APP_FPS=$AGENT_MESH_APP_FPS} \
+  GPUI_X11_SCALE_FACTOR=$scale GPUI_KIT_DRIVER_FOREGROUND=1 $fixed AGENT_MESH_APP_DATA=$d/home/app ${AGENT_MESH_APP_FPS:+AGENT_MESH_APP_FPS=$AGENT_MESH_APP_FPS} \
   $target/$profile/agent-mesh-app >$d/app.log 2>&1
 EOF
   chmod +x "$d/screen.sh"
