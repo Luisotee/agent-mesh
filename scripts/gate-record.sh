@@ -138,7 +138,7 @@ gate_check() {
     rhead=$(gate_json_field "$rec" head)
     git -C "$repo" cat-file -e "$rtree^{tree}" 2>/dev/null || continue
     changed=$(git -C "$repo" diff --name-only "$rtree" "$tree" 2>/dev/null) || continue
-    if printf '%s\n' "$changed" | gate_touches "$part"; then
+    if gate_touches "$part" <<<"$changed"; then
       echo "run: the $part gate passed on ${rhead:0:9}, since then $(printf '%s\n' "$changed" | grep -c .) path(s) changed, among them $(printf '%s\n' "$changed" | head -3 | tr '\n' ' ')"
       return 1
     fi

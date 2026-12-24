@@ -79,6 +79,7 @@ public  final class Event extends
     RUN_LEAD_CHANGED(56),
     RUN_NEWS(57),
     READ_MARKED(58),
+    AGENT_STEP_CHANGED(59),
     PAYLOAD_NOT_SET(0);
     private final int value;
     private PayloadCase(int value) {
@@ -143,6 +144,7 @@ public  final class Event extends
         case 56: return RUN_LEAD_CHANGED;
         case 57: return RUN_NEWS;
         case 58: return READ_MARKED;
+        case 59: return AGENT_STEP_CHANGED;
         case 0: return PAYLOAD_NOT_SET;
         default: return null;
       }
@@ -2957,6 +2959,56 @@ public  final class Event extends
    */
   private void clearReadMarked() {
     if (payloadCase_ == 58) {
+      payloadCase_ = 0;
+      payload_ = null;
+    }
+  }
+
+  public static final int AGENT_STEP_CHANGED_FIELD_NUMBER = 59;
+  /**
+   * <code>.agentmesh.v1.AgentStepChanged agent_step_changed = 59 [json_name = "agentStepChanged"];</code>
+   */
+  @java.lang.Override
+  public boolean hasAgentStepChanged() {
+    return payloadCase_ == 59;
+  }
+  /**
+   * <code>.agentmesh.v1.AgentStepChanged agent_step_changed = 59 [json_name = "agentStepChanged"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.AgentStepChanged getAgentStepChanged() {
+    if (payloadCase_ == 59) {
+       return (dev.agentmesh.gen.agentmesh.v1.AgentStepChanged) payload_;
+    }
+    return dev.agentmesh.gen.agentmesh.v1.AgentStepChanged.getDefaultInstance();
+  }
+  /**
+   * <code>.agentmesh.v1.AgentStepChanged agent_step_changed = 59 [json_name = "agentStepChanged"];</code>
+   */
+  private void setAgentStepChanged(dev.agentmesh.gen.agentmesh.v1.AgentStepChanged value) {
+    java.util.Objects.requireNonNull(value);
+    payload_ = value;
+    payloadCase_ = 59;
+  }
+  /**
+   * <code>.agentmesh.v1.AgentStepChanged agent_step_changed = 59 [json_name = "agentStepChanged"];</code>
+   */
+  private void mergeAgentStepChanged(dev.agentmesh.gen.agentmesh.v1.AgentStepChanged value) {
+    java.util.Objects.requireNonNull(value);
+    if (payloadCase_ == 59 &&
+        payload_ != dev.agentmesh.gen.agentmesh.v1.AgentStepChanged.getDefaultInstance()) {
+      payload_ = dev.agentmesh.gen.agentmesh.v1.AgentStepChanged.newBuilder((dev.agentmesh.gen.agentmesh.v1.AgentStepChanged) payload_)
+          .mergeFrom(value).buildPartial();
+    } else {
+      payload_ = value;
+    }
+    payloadCase_ = 59;
+  }
+  /**
+   * <code>.agentmesh.v1.AgentStepChanged agent_step_changed = 59 [json_name = "agentStepChanged"];</code>
+   */
+  private void clearAgentStepChanged() {
+    if (payloadCase_ == 59) {
       payloadCase_ = 0;
       payload_ = null;
     }
@@ -5790,6 +5842,54 @@ public  final class Event extends
       return this;
     }
 
+    /**
+     * <code>.agentmesh.v1.AgentStepChanged agent_step_changed = 59 [json_name = "agentStepChanged"];</code>
+     */
+    @java.lang.Override
+    public boolean hasAgentStepChanged() {
+      return instance.hasAgentStepChanged();
+    }
+    /**
+     * <code>.agentmesh.v1.AgentStepChanged agent_step_changed = 59 [json_name = "agentStepChanged"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.AgentStepChanged getAgentStepChanged() {
+      return instance.getAgentStepChanged();
+    }
+    /**
+     * <code>.agentmesh.v1.AgentStepChanged agent_step_changed = 59 [json_name = "agentStepChanged"];</code>
+     */
+    public Builder setAgentStepChanged(dev.agentmesh.gen.agentmesh.v1.AgentStepChanged value) {
+      copyOnWrite();
+      instance.setAgentStepChanged(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.AgentStepChanged agent_step_changed = 59 [json_name = "agentStepChanged"];</code>
+     */
+    public Builder setAgentStepChanged(
+        dev.agentmesh.gen.agentmesh.v1.AgentStepChanged.Builder builderForValue) {
+      copyOnWrite();
+      instance.setAgentStepChanged(builderForValue.build());
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.AgentStepChanged agent_step_changed = 59 [json_name = "agentStepChanged"];</code>
+     */
+    public Builder mergeAgentStepChanged(dev.agentmesh.gen.agentmesh.v1.AgentStepChanged value) {
+      copyOnWrite();
+      instance.mergeAgentStepChanged(value);
+      return this;
+    }
+    /**
+     * <code>.agentmesh.v1.AgentStepChanged agent_step_changed = 59 [json_name = "agentStepChanged"];</code>
+     */
+    public Builder clearAgentStepChanged() {
+      copyOnWrite();
+      instance.clearAgentStepChanged();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.Event)
   }
   @java.lang.Override
@@ -5865,16 +5965,17 @@ public  final class Event extends
             dev.agentmesh.gen.agentmesh.v1.RunLeadChanged.class,
             dev.agentmesh.gen.agentmesh.v1.RunNews.class,
             dev.agentmesh.gen.agentmesh.v1.ReadMarked.class,
+            dev.agentmesh.gen.agentmesh.v1.AgentStepChanged.class,
           };
           java.lang.String info =
-              "\u00008\u0001\u0001\u0001:8\u0000\u0000\u0000\u0001\u0002\u0002\u0208\u0003\u1009" +
+              "\u00009\u0001\u0001\u0001;9\u0000\u0000\u0000\u0001\u0002\u0002\u0208\u0003\u1009" +
               "\u0000\u0004\u0208\u0005\u0208\u0006\u1009\u0001\u0007\u0208\n<\u0000\u000b<\u0000" +
               "\f<\u0000\r<\u0000\u000e<\u0000\u000f<\u0000\u0010<\u0000\u0011<\u0000\u0012<\u0000" +
               "\u0013<\u0000\u0014<\u0000\u0015<\u0000\u0016<\u0000\u0017<\u0000\u0018<\u0000\u0019" +
               "<\u0000\u001a<\u0000\u001b<\u0000\u001c<\u0000\u001d<\u0000\u001e<\u0000\u001f<\u0000" +
               " <\u0000!<\u0000\"<\u0000#<\u0000$<\u0000%<\u0000&<\u0000\'<\u0000(<\u0000)<\u0000" +
               "*<\u0000+<\u0000,<\u0000-<\u0000.<\u0000/<\u00000<\u00001<\u00002<\u00003<\u0000" +
-              "4<\u00005<\u00006<\u00007<\u00008<\u00009<\u0000:<\u0000";
+              "4<\u00005<\u00006<\u00007<\u00008<\u00009<\u0000:<\u0000;<\u0000";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

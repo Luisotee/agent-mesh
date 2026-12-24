@@ -641,5 +641,16 @@ public interface EventOrBuilder extends
    */
   dev.agentmesh.gen.agentmesh.v1.ReadMarked getReadMarked();
 
+  /**
+   * <code>.agentmesh.v1.AgentStepChanged agent_step_changed = 59 [json_name = "agentStepChanged"];</code>
+   * @return Whether the agentStepChanged field is set.
+   */
+  boolean hasAgentStepChanged();
+  /**
+   * <code>.agentmesh.v1.AgentStepChanged agent_step_changed = 59 [json_name = "agentStepChanged"];</code>
+   * @return The agentStepChanged.
+   */
+  dev.agentmesh.gen.agentmesh.v1.AgentStepChanged getAgentStepChanged();
+
   public dev.agentmesh.gen.agentmesh.v1.Event.PayloadCase getPayloadCase();
 }
