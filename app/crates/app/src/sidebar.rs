@@ -2,7 +2,7 @@
 
 use crate::defaults;
 use crate::parts::Tip as _;
-use agent_mesh_client::lists::{Bucket, Exit, Stage, exit_of, has_stopped};
+use agent_mesh_client::lists::{Bucket, Exit, Stage, exit_of};
 use agent_mesh_client::proto::{AgentRole, AgentState, PermissionKind};
 use agent_mesh_client::words::{doing, last_word};
 use agent_mesh_client::words::{short_time, wait_until};
@@ -20,7 +20,7 @@ use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use crate::entries::{Act, Target, item};
+use crate::entries::{Target, row_menu};
 use crate::glyphs::Glyph;
 use crate::lights::{Spot, Spots};
 use crate::look::{self, Entry};
@@ -165,11 +165,24 @@ impl Shell {
             }
         }
         let key = entry.key.clone();
-        let none = (entry.group.is_some() && leads.is_empty()).then(|| {
-            let both = if entry.repos.len() == 2 { "both" } else { "them" };
-            let words = format!("No lead across {both} yet. The leads of each repo are in its own tile.");
-            div().px(px(12.)).text_size(px(14.)).line_height(px(21.)).text_color(rail.muted).child(words)
-        });
+        let none = (entry.group.is_some() && leads.is_empty())
+            .then(|| div().px(px(12.)).pb(px(10.)).text_size(px(14.)).line_height(px(21.)).text_color(rail.muted).child("No lead works across these projects yet."));
+        // Then the leads of each of its projects stand here, so that it doesn't look dead.
+        let members: Vec<AnyElement> = entry
+            .members
+            .iter()
+            .filter(|m| none.is_some() && !m.leads.is_empty())
+            .map(|m| {
+                let tone = self.tone_of(m);
+                v_flex()
+                    .flex_none()
+                    .gap(px(4.))
+                    .pb(px(10.))
+                    .child(line(m.name.to_owned(), 13.5, 700., tone.color).px(px(12.)))
+                    .child(self.render_trees(self.ranked(m, &m.leads).into_iter().filter(|l| !self.deleting.contains(&l.run.id)).collect(), tone, cx))
+                    .into_any_element()
+            })
+            .collect();
         let (menu, me) = (self.project_menu(entry, false), cx.weak_entity());
         v_flex()
             .size_full()
@@ -217,7 +230,7 @@ impl Shell {
                             .child("New lead"),
                     ),
             )
-            .child(v_flex().id("leads").flex_1().min_h_0().overflow_y_scroll().children(none).child(self.render_trees(
+            .child(v_flex().id("leads").flex_1().min_h_0().overflow_y_scroll().children(none).children(members).child(self.render_trees(
                 leads.into_iter().filter(|l| !self.deleting.contains(&l.run.id)).collect(),
                 tone,
                 cx,
@@ -542,20 +555,7 @@ impl Shell {
 fn with_menu(target: Target, pull_requests: bool, row: impl IntoElement, cx: &mut Context<Shell>) -> AnyElement {
     let me = cx.weak_entity();
     let id = SharedString::from(format!("menu-{}-{}", target.run, if target.lead { "" } else { &target.agent }));
-    div()
-        .id(id)
-        .w_full()
-        .child(row)
-        .context_menu(move |menu, _, cx| {
-            let entry = |act| item(&me, act, &target, cx);
-            let stopped = me.upgrade().is_some_and(|shell| shell.read(cx).state().agents.get(&target.agent).is_some_and(|a| has_stopped(a)));
-            let menu = if stopped { menu.item(entry(Act::Resume)) } else { menu };
-            let menu = if target.agent.is_empty() { menu } else { menu.item(entry(Act::Terminal)) };
-            let menu = if target.lead { menu.item(entry(Act::Rename)).item(entry(Act::AddAgent)) } else { menu.item(entry(Act::Details)) };
-            let menu = if pull_requests { menu.item(entry(Act::PullRequests)) } else { menu };
-            menu.separator().item(entry(Act::Delete))
-        })
-        .into_any_element()
+    div().id(id).w_full().child(row).context_menu(move |menu, _, cx| row_menu(menu, &me, &target, pull_requests, cx)).into_any_element()
 }
 
 /// A row of a lead's tree and the rows under it. `centre` is its icon's middle from the row's left, `at` from its top,

@@ -229,7 +229,7 @@ pub(crate) fn model_list(me: &Entity<Shell>, target: &Target, cx: &mut App) -> A
     let picked_via = this.picker.via.clone();
     let bound = match target {
         Target::Agent(id) => state.agents.get(id).map_or_else(String::new, |a| a.account.clone()),
-        Target::New | Target::Worker(_) => this.picker.draft_of(target).account.clone(),
+        Target::New | Target::Worker(_) | Target::Plan(_) => this.picker.draft_of(target).account.clone(),
     };
     let account_of = |source: &Source| this.picker.account.get(&source.name).cloned().unwrap_or_else(|| if source.clis.contains(&kind) { bound.clone() } else { String::new() });
 
@@ -485,7 +485,7 @@ fn heading(me: &Entity<Shell>, source: Option<&Source>, picked: &HashMap<String,
         parts::plain("local-models", 7., None, cx).accessibility_label("Local models").tip("Local models").size(px(24.)).child(parts::icon(IconName::Settings, 14.).text_color(rail.muted)).on_click(
             move |_, window, cx| {
                 me.update(cx, |this, cx| {
-                    this.picker.open = false;
+                    this.picker.open = None;
                     this.section = Some("Local models".to_owned());
                     this.open_screen(Screen::Settings, window, cx);
                 });
@@ -518,7 +518,7 @@ fn off_row(me: &Entity<Shell>, source: &Source, rail: &Rail, cx: &App) -> AnyEle
                 .accessibility_label(SharedString::from(format!("{action} {name}")))
                 .on_click(move |_, window, cx| {
                     me.update(cx, |this, cx| {
-                        this.picker.open = false;
+                        this.picker.open = None;
                         this.open_operator(window, cx);
                         this.ask_operator(format!("{action} {name} on this computer."), window, cx);
                     });

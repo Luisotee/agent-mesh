@@ -2,8 +2,8 @@
 //! the right-click menus and the "…" menu alike; and the one way anything here ends, which is Delete.
 
 use agent_mesh_client::HostState;
-use agent_mesh_client::lists::{is_alive, is_quiet};
-use agent_mesh_client::proto::{Agent, DeleteAgentRequest, DeleteRunRequest, RetireAgentRequest, RunStatus, StopRunRequest, WorktreeOutcome};
+use agent_mesh_client::lists::{has_stopped, is_alive, is_quiet};
+use agent_mesh_client::proto::{Agent, DeleteAgentRequest, DeleteRunRequest, RetireAgentRequest, RunStatus, StopRunRequest, SwitchAgentRequest, WorktreeOutcome};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::ButtonVariant;
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
@@ -29,6 +29,8 @@ pub enum Act {
     Split,
     Rewind,
     Resume,
+    NextModel,
+    Message,
     Rename,
     AddAgent,
     HandOver,
@@ -49,6 +51,8 @@ impl Act {
             Act::Split => ("Split view", IconName::Columns2, rail.muted),
             Act::Rewind => ("Rewind", IconName::Undo2, rail.need),
             Act::Resume => ("Resume", IconName::Play, rail.done),
+            Act::NextModel => ("Switch to next model", IconName::SkipForward, rail.need),
+            Act::Message => ("Send a message", IconName::Mail, rail.accent),
             Act::Rename => ("Rename", IconName::Pencil, rail.need),
             Act::AddAgent => ("Add an agent", IconName::Plus, rail.done),
             Act::HandOver => ("Hand over", IconName::ArrowLeftRight, rail.need),
@@ -78,6 +82,17 @@ pub fn item(me: &WeakEntity<Shell>, act: Act, target: &Target, cx: &App) -> Popu
     item.on_click(move |_, window, cx| {
         let _ = me.update(cx, |this, cx| this.act(act, &target, window, cx));
     })
+}
+
+/// The menu of a lead's or an agent's row, wherever it is listed.
+pub fn row_menu(menu: PopupMenu, me: &WeakEntity<Shell>, target: &Target, pull_requests: bool, cx: &App) -> PopupMenu {
+    let entry = |act| item(me, act, target, cx);
+    let stopped = me.upgrade().is_some_and(|shell| shell.read(cx).state().agents.get(&target.agent).is_some_and(|a| has_stopped(a)));
+    let menu = if stopped { menu.item(entry(Act::Resume)) } else { menu };
+    let menu = if target.agent.is_empty() { menu } else { menu.item(entry(Act::Terminal)) };
+    let menu = if target.lead { menu.item(entry(Act::Rename)).item(entry(Act::AddAgent)) } else { menu.item(entry(Act::Details)).item(entry(Act::Message)) };
+    let menu = if pull_requests { menu.item(entry(Act::PullRequests)) } else { menu };
+    menu.separator().item(entry(Act::Delete))
 }
 
 /// An entry that puts `text` on the clipboard.
@@ -152,6 +167,12 @@ impl Shell {
             }
             Act::Rewind => self.ask_rewind(window, cx),
             Act::Resume => self.resume(&target.agent, window, cx),
+            Act::NextModel => {
+                let Some(slot) = self.slot() else { return };
+                let call = slot.host.api().switch_agent(SwitchAgentRequest { agent: target.agent.clone(), next: true, ..Default::default() });
+                self.run_call(call, window, cx);
+            }
+            Act::Message => self.ask_message(&target.agent, window, cx),
             Act::Rename => {
                 let title = self.state().runs.get(&target.run).map_or_else(String::new, |r| r.title.clone());
                 self.ask_rename(target.run.clone(), title, window, cx);

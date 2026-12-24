@@ -320,6 +320,12 @@ impl Lists {
             (Some(a), Some(b)) => Arc::ptr_eq(a, b),
             (a, b) => a.is_none() && b.is_none(),
         });
+        // Closed runs only add projects.
+        let same_groups = same_groups
+            && match (&s.closed, &before.closed) {
+                (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+                (a, b) => a.is_none() && b.is_none(),
+            };
         let same_views = same_waiting && Arc::ptr_eq(&s.agent_waits, &before.agent_waits) && Arc::ptr_eq(&s.pull_requests, &before.pull_requests) && Arc::ptr_eq(&s.messages, &before.messages);
         if same_views && same_groups {
             return s.lists.clone();
@@ -554,6 +560,13 @@ fn projects(s: &HostState, leads: Vec<Lead>) -> (Vec<Group>, Vec<Project>) {
         } else {
             p.needs += lead.needs;
             p.leads.push(lead);
+        }
+    }
+    // A project with nothing but closed runs.
+    for c in s.closed.iter().flat_map(|c| c.iter()) {
+        let repo = c.repo();
+        if !repo.is_empty() && !by.contains_key(repo) {
+            by.insert(repo.to_owned(), empty(repo));
         }
     }
     let mut groups = Vec::new();

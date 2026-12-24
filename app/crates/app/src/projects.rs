@@ -156,6 +156,7 @@ impl Shell {
                 .separator()
                 .item(row("Project shell".to_owned(), "", IconName::SquareTerminal, rail.accent, |this, key, window, cx| this.open_of(key, Screen::Shell, window, cx)))
                 .item(row("Pull requests".to_owned(), "", IconName::GitPullRequest, rail.done, |this, key, window, cx| this.open_of(key, Screen::PullRequests, window, cx)))
+                .item(row("Earlier runs".to_owned(), "", IconName::Clock, rail.muted, |this, key, window, cx| this.open_of(key, Screen::Earlier, window, cx)))
                 .item(row("Project settings".to_owned(), "", IconName::SlidersHorizontal, rail.fg, |this, key, window, cx| this.open_of(key, Screen::ProjectSettings, window, cx)));
             if is_group { menu.separator().item(row("Split up".to_owned(), "", IconName::Ungroup, red, |this, key, window, cx| this.ask_split(key, window, cx))) } else { menu }
         }

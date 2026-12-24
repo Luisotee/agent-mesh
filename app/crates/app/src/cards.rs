@@ -8,9 +8,11 @@ use std::sync::Arc;
 
 use agent_mesh_client::lists::{Ask, Stage, WaitingItem};
 use agent_mesh_client::prompts::Form;
-use agent_mesh_client::proto::{Agent, AgentState, AgentWaitKind, DecidePermissionRequest, ElicitationField, ElicitationRequest, PendingPermission, PermissionKind, PromptQuestion};
+use agent_mesh_client::proto::{
+    Agent, AgentPhase, AgentRole, AgentState, AgentWaitKind, DecidePermissionRequest, ElicitationField, ElicitationRequest, PendingPermission, PermissionKind, PromptQuestion,
+};
 use agent_mesh_client::state::millis;
-use agent_mesh_client::{Call, is_web_link};
+use agent_mesh_client::{BuildOn, Call, is_web_link};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -21,6 +23,7 @@ use gpui_kit::*;
 use crate::look;
 use crate::pages::kit;
 use crate::parts::{self, Badge};
+use crate::picker;
 use crate::shell::Shell;
 use crate::theme::Rail;
 
@@ -402,6 +405,29 @@ impl Shell {
         input
     }
 
+    /// The model and effort that carry `agent`'s plan out: the host's choice until one is picked.
+    fn build_on(&mut self, agent: &str, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let rail = Rail::of(cx);
+        let target = picker::Target::Plan(agent.to_owned());
+        let picked = self.picker.plans.contains_key(agent);
+        let of = agent.to_owned();
+        let back = picked.then(|| {
+            kit::icon_button("plan-automatic", IconName::RotateCcw, "Automatic", cx).on_click(cx.listener(move |this, _, _, cx| {
+                this.picker.plans.remove(&of);
+                cx.notify();
+            }))
+        });
+        h_flex()
+            .flex_wrap()
+            .items_center()
+            .gap(px(4.))
+            .child(div().text_size(px(13.5)).text_color(rail.muted).child("Build with"))
+            .child(self.render_model_chip(&target, window, cx))
+            .children(self.render_effort_chip(&target, cx))
+            .children(back)
+            .into_any_element()
+    }
+
     fn waiting_card(&mut self, item: &WaitingItem, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let rail = Rail::of(cx);
         let id = &item.agent.id;
@@ -420,13 +446,18 @@ impl Shell {
                         kit::go(slot.host.answer(&of, &body), window, cx, move |(), window, cx| input.update(cx, |input, cx| input.set_value("", window, cx)));
                     })
                 });
+                // What builds it, for a plan the host itself approves: the lead's own go on by an answer.
+                let build = (plan && item.agent.role() == AgentRole::Worker && item.agent.phase() == AgentPhase::Planning).then(|| self.build_on(id, window, cx));
                 // Typed changes are not an approval.
                 let approve = plan.then(|| {
                     action(SharedString::from(format!("approve-{}", m.id)), "Approve", rail.need, rail.onneed, cx).disabled(typed).on_click(cx.listener(move |this, _, window, cx| {
                         let Some(slot) = this.slot() else { return };
                         let state = slot.host.state();
                         let who = agent_mesh_client::words::short_name(&agent);
-                        kit::go(slot.host.approve_plan(&agent), window, cx, move |on, window, cx| {
+                        let to = this.picker.draft_of(&picker::Target::Plan(agent.id.clone())).clone();
+                        let (me, id) = (cx.weak_entity(), agent.id.clone());
+                        kit::go(slot.host.approve_plan(&agent, BuildOn { kind: to.kind, model: to.model, effort: to.effort }), window, cx, move |on, window, cx| {
+                            let _ = me.update(cx, |this, _| this.picker.plans.remove(&id));
                             if let Some(on) = on {
                                 let with = if on.model.is_empty() { agent_mesh_client::models::cli_name(&on.kind).to_owned() } else { look::model_name(&state, &on.kind, &on.model) };
                                 window.toast(Toast::said(format!("{who} now builds with {}", format!("{with} {}", on.effort).trim_end())).details(on.why), cx);
@@ -437,6 +468,7 @@ impl Shell {
                 need_card(if plan { "Plan to approve" } else { "Question for you" }, &rail)
                     .child(div().text_size(px(15.)).child(parts::markdown(SharedString::from(format!("wait-{}", m.id)), m.body.clone())))
                     .child(Input::new(&input))
+                    .children(build)
                     .child(h_flex().gap(px(8.)).children(approve).child(send))
             }
             Ask::Input(words) => need_card("Waiting in the terminal", &rail).child(div().text_size(px(15.)).child(words.clone())).child(h_flex().child(

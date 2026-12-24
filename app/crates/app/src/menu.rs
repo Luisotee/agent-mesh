@@ -4,7 +4,7 @@
 use crate::parts::Tip as _;
 use crate::toast::Toasting as _;
 use agent_mesh_client::lists::has_stopped;
-use agent_mesh_client::proto::{Agent, RenameRunRequest, RetireAgentRequest, SetLanguageRequest, StartSetupRequest};
+use agent_mesh_client::proto::{Agent, AgentRole, AgentState, MessageType, RenameRunRequest, RetireAgentRequest, SendMessageRequest, SetLanguageRequest, StartSetupRequest};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
@@ -12,10 +12,11 @@ use gpui_kit::component::{Icon, WindowExt as _};
 use gpui_kit::*;
 
 use crate::entries::{Act, Target, item};
-use crate::pages::kit;
+use crate::pages::kit::{self, Field, FormSpec};
 use crate::parts;
 use crate::shell::Shell;
 use crate::theme::Rail;
+use agent_mesh_client::words::short_name;
 
 const LANGUAGES: [(&str, &str); 9] =
     [("en", "English"), ("pt", "Portuguese"), ("es", "Spanish"), ("fr", "French"), ("de", "German"), ("it", "Italian"), ("ja", "Japanese"), ("zh", "Chinese"), ("auto", "Auto-detect")];
@@ -28,7 +29,7 @@ impl Shell {
         let language = agent.language.clone();
         let editor = self.slot().is_some_and(|s| s.host.can_open_editor(agent));
         let split = self.nav.split;
-        let (adopted, stopped) = (agent.adopted_pid != 0, has_stopped(agent));
+        let (adopted, stopped, limited) = (agent.adopted_pid != 0, has_stopped(agent), agent.state() == AgentState::Limited);
         parts::plain("more", 10., Some(rail.soft), cx)
             .accessibility_label("More")
             .tip("More")
@@ -37,7 +38,7 @@ impl Shell {
             .dropdown_menu(move |menu, window, cx| {
                 let entry = |act, cx: &App| item(&me, act, &target, cx);
                 let (languages_me, languages_id, current) = (me.clone(), target.agent.clone(), language.clone());
-                let menu = menu.item(entry(Act::Details, cx)).item(entry(Act::Find, cx)).item(entry(Act::Shell, cx)).item(entry(Act::PullRequests, cx));
+                let menu = menu.item(entry(Act::Details, cx)).item(entry(Act::Find, cx)).item(entry(Act::Message, cx)).item(entry(Act::Shell, cx)).item(entry(Act::PullRequests, cx));
                 let menu = if editor { menu.item(entry(Act::Editor, cx)) } else { menu };
                 let menu = menu
                     .separator()
@@ -55,7 +56,8 @@ impl Shell {
                         })
                     })
                     .item(entry(Act::Rewind, cx).disabled(adopted));
-                let menu = if stopped { menu.item(entry(Act::Resume, cx)) } else { menu }.separator();
+                let menu = if stopped { menu.item(entry(Act::Resume, cx)) } else { menu };
+                let menu = if limited { menu.item(entry(Act::NextModel, cx)) } else { menu }.separator();
                 let menu = if lead { menu.item(entry(Act::AddAgent, cx)).item(entry(Act::HandOver, cx)).item(entry(Act::RunDetails, cx)).item(entry(Act::Rename, cx)).separator() } else { menu };
                 menu.item(entry(Act::Delete, cx))
             })
@@ -106,6 +108,53 @@ impl Shell {
         })
         .detach();
         cx.notify();
+    }
+
+    /// A mesh message, as an agent sends one: it arrives at the next turn, a task or an answer brings a stopped agent
+    /// back, and a task can put a worker back into planning.
+    pub(crate) fn ask_message(&mut self, agent: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(slot) = self.slot() else { return };
+        let Some(agent) = slot.state.agents.get(agent) else { return };
+        let (host, id, worker) = (slot.host.clone(), agent.id.clone(), agent.role() == AgentRole::Worker);
+        let of = format!("tiers.{}.", agent.kind);
+        let mut tiers: Vec<(String, String)> = vec![(String::new(), "The tier it planned on".to_owned())];
+        for tier in slot.state.settings.keys().filter_map(|k| k.strip_prefix(&of)?.split('.').next()) {
+            if tiers.iter().all(|t| t.0 != tier) {
+                tiers.push((tier.to_owned(), tier.to_owned()));
+            }
+        }
+        let task = move |v: &kit::Values| worker && v.raw("type") == "task";
+        let form = FormSpec {
+            title: format!("Message {}", short_name(agent)),
+            about: "",
+            verb: "Send",
+            fields: vec![
+                Field::segments("type", "Kind", &[("task", "Task"), ("answer", "Answer"), ("info", "Info")], "task"),
+                Field::switch("plan", "Plan first", false).when(task),
+                Field::pick("tier", "Planning tier", tiers).when(move |v| task(v) && v.on("plan")),
+                Field::text("body", "Message", 5, ""),
+            ],
+        };
+        let save = move |v: &kit::Values| {
+            let body = v.text("body");
+            if body.is_empty() {
+                return Err("Write the message first".into());
+            }
+            let kind = match v.raw("type") {
+                "answer" => MessageType::Answer,
+                "info" => MessageType::Info,
+                _ => MessageType::Task,
+            };
+            let plan = task(v) && v.on("plan");
+            let tier = if plan { v.raw("tier").to_owned() } else { String::new() };
+            kit::sent(host.api().send_message(SendMessageRequest { to: id.clone(), r#type: kind.into(), body, plan, tier, ..Default::default() }))
+        };
+        kit::open_form(form, window, cx, save, |answer, window, cx| {
+            // It is stored either way: the form is closed, so that a second Send can't store it twice.
+            if !answer.resume_error.is_empty() {
+                window.toast(kit::failed(&format!("Sent, but it couldn\u{2019}t be brought back: {}", answer.resume_error)), cx);
+            }
+        });
     }
 
     pub(crate) fn ask_rename(&mut self, run: String, title: String, window: &mut Window, cx: &mut Context<Self>) {

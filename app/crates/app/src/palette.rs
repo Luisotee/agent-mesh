@@ -1,6 +1,7 @@
 //! The command palette (go to a project or lead, or run an action) and the window's shortcuts.
 
 use agent_mesh_client::proto::AgentRole;
+use agent_mesh_client::words::short_name;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::command::{Command, CommandGroup, CommandItem, CommandState};
@@ -11,6 +12,7 @@ use gpui_kit::*;
 
 use crate::composer::can_stop;
 use crate::entries::Target;
+use crate::look;
 use crate::pages::Screen;
 use crate::parts;
 use crate::shell::{Page, Shell};
@@ -220,6 +222,8 @@ impl Shell {
 enum Go {
     Project(String),
     Lead(String, String),
+    /// An agent of a run: the project's key, the run and the agent.
+    Agent(String, String, String),
     NewLead,
     Operator,
     /// The panel of the bell.
@@ -236,6 +240,10 @@ impl Shell {
             Go::Lead(key, run) => {
                 self.open_project(&key, window, cx);
                 self.open_agent(&run, None, cx);
+            }
+            Go::Agent(key, run, agent) => {
+                self.open_project(&key, window, cx);
+                self.open_agent(&run, Some(&agent), cx);
             }
             // In the open project; with none open, the page asks.
             Go::NewLead if self.nav.project.is_none() => self.open_new_lead(window, cx),
@@ -305,6 +313,7 @@ fn row(mark: impl IntoElement, name: String) -> Div {
 fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, height: Pixels, cx: &App) -> (Command, Vec<Vec<Go>>) {
     let this = me.read(cx);
     let (mut projects, mut leads) = (CommandGroup::new().label("Projects"), CommandGroup::new().label("Leads"));
+    let (mut agents, mut agent_goes) = (CommandGroup::new().label("Agents"), Vec::new());
     let (mut project_goes, mut lead_goes) = (Vec::new(), Vec::new());
     for entry in this.entries() {
         let (name, marks) = (entry.name.to_owned(), this.marks_of(&entry));
@@ -315,6 +324,12 @@ fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, height: Pixels, cx
             let (text, glyph, color) = (format!("{title} · {}", entry.name), this.lead_icon(&lead.run.id), this.tone_of(&entry).color);
             leads = leads.item(CommandItem::new().label(text.clone()).child(move |_, _| row(div().flex().justify_center().w(px(20.)).child(parts::icon(glyph, 16.).text_color(color)), text.clone())));
             lead_goes.push(Go::Lead(entry.key.clone(), lead.run.id.clone()));
+            for a in lead.agents().filter(|a| lead.agent.as_ref().is_none_or(|l| l.id != a.id)) {
+                let (text, glyph) = (format!("{} · {title}", short_name(a)), look::role_icon(a));
+                agents =
+                    agents.item(CommandItem::new().label(text.clone()).child(move |_, _| row(div().flex().justify_center().w(px(20.)).child(parts::icon(glyph, 16.).text_color(color)), text.clone())));
+                agent_goes.push(Go::Agent(entry.key.clone(), lead.run.id.clone(), a.id.clone()));
+            }
         }
     }
     let action = |name: &'static str, icon: IconName| CommandItem::new().label(name).icon(icon);
@@ -336,11 +351,11 @@ fn palette(me: &Entity<Shell>, search: &Entity<CommandState>, height: Pixels, cx
     // A project's screens need an open project, a run's an open run.
     let open = |s: &Screen| match s {
         Screen::Lead | Screen::Agent => this.nav.run.is_some() && this.nav.page == Page::Chat,
-        Screen::ProjectSettings | Screen::Shell => this.nav.project.is_some(),
+        Screen::ProjectSettings | Screen::Earlier | Screen::Shell => this.nav.project.is_some(),
         _ => true,
     };
     let screens: Vec<Screen> = Screen::ALL.into_iter().filter(open).collect();
     let group = screens.iter().fold(CommandGroup::new().label("Screens"), |group, s| group.item(CommandItem::new().label(s.name()).icon(s.icon())));
-    let list = Command::new(search).placeholder("Go to or run").aria_label("Command palette").max_h(height).group(projects).group(leads).group(actions).group(group);
-    (list, vec![project_goes, lead_goes, action_goes, screens.into_iter().map(Go::Screen).collect()])
+    let list = Command::new(search).placeholder("Go to or run").aria_label("Command palette").max_h(height).group(projects).group(leads).group(agents).group(actions).group(group);
+    (list, vec![project_goes, lead_goes, agent_goes, action_goes, screens.into_iter().map(Go::Screen).collect()])
 }

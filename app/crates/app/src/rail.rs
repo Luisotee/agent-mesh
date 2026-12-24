@@ -306,6 +306,10 @@ impl Shell {
                         .accessibility_label(label.clone())
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.nav.all_projects = !this.nav.all_projects;
+                            // A project whose runs are all over is known only from those.
+                            if let Some(slot) = this.slot().filter(|_| this.nav.all_projects) {
+                                slot.host.load_closed();
+                            }
                             this.filter.update(cx, |f, cx| f.set_value("", window, cx));
                             cx.notify();
                         }))
