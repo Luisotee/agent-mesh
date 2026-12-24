@@ -46,12 +46,10 @@ func stageOf(a *v1.Agent, f stageFacts) (v1.AgentStage, string) {
 		return v1.AgentStage_AGENT_STAGE_CHECKS, orDefault(firstLineOf(f.wait.Detail, 80), "checks pending")
 	case a.Phase == v1.AgentPhase_AGENT_PHASE_PLANNING && a.State != v1.AgentState_AGENT_STATE_EXITED && a.State != v1.AgentState_AGENT_STATE_RETIRED:
 		return v1.AgentStage_AGENT_STAGE_PLANNING, "writing its plan"
-	case f.wait != nil && (f.wait.Kind == v1.AgentWaitKind_AGENT_WAIT_KIND_BACKGROUND || f.wait.Kind == v1.AgentWaitKind_AGENT_WAIT_KIND_DECLARED):
+	case f.wait.GetKind() == v1.AgentWaitKind_AGENT_WAIT_KIND_BACKGROUND:
 		// A command it started runs before there is a pull request: still building (a gate run mid-build is no review step).
-		if f.wait.Kind == v1.AgentWaitKind_AGENT_WAIT_KIND_BACKGROUND {
-			return v1.AgentStage_AGENT_STAGE_BUILDING, "running checks"
-		}
-		return v1.AgentStage_AGENT_STAGE_BUILDING, orDefault(firstLineOf(f.wait.Detail, 80), "running checks")
+		// A wait it declared is no sign of that: it may wait for a message.
+		return v1.AgentStage_AGENT_STAGE_BUILDING, "running checks"
 	case a.State == v1.AgentState_AGENT_STATE_WORKING:
 		return v1.AgentStage_AGENT_STAGE_BUILDING, a.StateDetail
 	}

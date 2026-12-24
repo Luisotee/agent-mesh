@@ -524,6 +524,13 @@ pub struct Run {
     /// run's agents send mail without asking only where all of these may too, whoever leads it now.
     #[prost(string, repeated, tag = "18")]
     pub lead_projects: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// What is new for the user on this run's lead (`RunNews`): the number of the newest such event. New while it is above
+    /// `read_seq`.
+    #[prost(int64, tag = "19")]
+    pub news_seq: i64,
+    /// The newest event of the run the user has read, on any of their devices (`MarkRead`).
+    #[prost(int64, tag = "20")]
+    pub read_seq: i64,
 }
 /// One lead asking to lead another run.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -1048,7 +1055,7 @@ pub struct Event {
     /// The mutation id of the write that caused it, if any.
     #[prost(string, tag = "7")]
     pub mutation_id: ::prost::alloc::string::String,
-    #[prost(oneof = "event::Payload", tags = "10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 25, 26, 23, 24, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56")]
+    #[prost(oneof = "event::Payload", tags = "10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 25, 26, 23, 24, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58")]
     pub payload: ::core::option::Option<event::Payload>,
 }
 /// Nested message and enum types in `Event`.
@@ -1149,7 +1156,23 @@ pub mod event {
         WorkerNoted(super::WorkerNoted),
         #[prost(message, tag = "56")]
         RunLeadChanged(super::RunLeadChanged),
+        #[prost(message, tag = "57")]
+        RunNews(super::RunNews),
+        #[prost(message, tag = "58")]
+        ReadMarked(super::ReadMarked),
     }
+}
+/// The run has something new for the user (`Run.news_seq` is this event's number): its lead ended a turn the user's own
+/// word started, an agent wrote to the user, or the run finished. What agents say to each other never does.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct RunNews {
+}
+/// The user has read up to `seq`: of the event's run (`Run.read_seq`), or, with no run, of the notices of every run
+/// (`Snapshot.activity_read`).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct ReadMarked {
+    #[prost(int64, tag = "1")]
+    pub seq: i64,
 }
 /// A prompt the user sent an agent's chat that waits to be typed into its terminal (`PromptAgent`, `ListPrompts`).
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -2003,7 +2026,8 @@ pub enum AgentStage {
     Building = 2,
     /// A reviewer or asker works for it, or its pull request waits for review.
     Review = 3,
-    /// Its pull request's checks run: a background command or a declared wait, once it has a pull request (before one it is building).
+    /// Its pull request's checks run: a background command or a declared wait, once it has a pull request (before one only a
+    /// command is building).
     Checks = 4,
     /// The user must answer: a plan, a question, or a tool prompt of the user's.
     NeedsYou = 5,
@@ -8039,6 +8063,23 @@ pub struct ListRunsResponse {
     pub runs: ::prost::alloc::vec::Vec<Run>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MarkReadRequest {
+    #[prost(message, optional, tag = "1")]
+    pub meta: ::core::option::Option<RequestMeta>,
+    /// The run that was read; empty for the notices of every run.
+    #[prost(string, tag = "2")]
+    pub run_id: ::prost::alloc::string::String,
+    /// The newest event that was read.
+    #[prost(int64, tag = "3")]
+    pub seq: i64,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct MarkReadResponse {
+    /// How far it is read now.
+    #[prost(int64, tag = "1")]
+    pub read_seq: i64,
+}
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SpawnAgentRequest {
     #[prost(message, optional, tag = "1")]
     pub meta: ::core::option::Option<RequestMeta>,
@@ -8975,6 +9016,9 @@ pub struct Snapshot {
     pub runs: ::prost::alloc::vec::Vec<Run>,
     #[prost(message, repeated, tag = "3")]
     pub agents: ::prost::alloc::vec::Vec<Agent>,
+    /// The newest notice the user has read (`MarkRead` with no run). Unset by a host that doesn't keep it.
+    #[prost(message, optional, tag = "4")]
+    pub activity_read: ::core::option::Option<ReadMarked>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct Resumed {
@@ -12053,6 +12097,12 @@ impl crate::rpc::Mesh {
     pub fn set_run_headline(&self, mut request: SetRunHeadlineRequest) -> crate::rpc::Call<SetRunHeadlineResponse> {
         request.meta.get_or_insert_with(crate::rpc::meta);
         self.unary("SetRunHeadline", &request)
+    }
+    /// Note how far the user has read, for all their devices: a run's news (`run_id`), or the notices of every run. It only
+    /// ever moves forward.
+    pub fn mark_read(&self, mut request: MarkReadRequest) -> crate::rpc::Call<MarkReadResponse> {
+        request.meta.get_or_insert_with(crate::rpc::meta);
+        self.unary("MarkRead", &request)
     }
     /// Record a decision the user may want to revisit (a declined finding, a design pick, a scope cut). `mesh brief` and
     /// the run's overview list them, so they need no entry in the notes.
