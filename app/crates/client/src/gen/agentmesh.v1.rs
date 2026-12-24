@@ -2026,7 +2026,8 @@ pub enum AgentStage {
     Building = 2,
     /// A reviewer or asker works for it, or its pull request waits for review.
     Review = 3,
-    /// Its pull request's checks run: a background command or a declared wait, once it has a pull request (before one it is building).
+    /// Its pull request's checks run: a background command or a declared wait, once it has a pull request (before one only a
+    /// command is building).
     Checks = 4,
     /// The user must answer: a plan, a question, or a tool prompt of the user's.
     NeedsYou = 5,

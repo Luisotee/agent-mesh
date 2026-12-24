@@ -63,6 +63,7 @@ impl Global for Running {}
 
 /// Starts it, with the window open.
 pub fn start(client: Client, events: Events, link: Option<PairingLink>, cx: &mut App) {
+    crate::toast::note_start(cx);
     cx.set_quit_mode(QuitMode::Explicit);
     let this = cx.new(|cx| Background::new(client, events, cx));
     this.update(cx, |this, cx| {

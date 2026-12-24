@@ -413,7 +413,8 @@ enum AgentStage {
   AGENT_STAGE_BUILDING = 2;
   // A reviewer or asker works for it, or its pull request waits for review.
   AGENT_STAGE_REVIEW = 3;
-  // Its pull request's checks run: a background command or a declared wait, once it has a pull request (before one it is building).
+  // Its pull request's checks run: a background command or a declared wait, once it has a pull request (before one only a
+  // command is building).
   AGENT_STAGE_CHECKS = 4;
   // The user must answer: a plan, a question, or a tool prompt of the user's.
   AGENT_STAGE_NEEDS_YOU = 5;

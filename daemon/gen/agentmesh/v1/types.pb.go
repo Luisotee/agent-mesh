@@ -332,7 +332,8 @@ const (
 	AgentStage_AGENT_STAGE_BUILDING AgentStage = 2
 	// A reviewer or asker works for it, or its pull request waits for review.
 	AgentStage_AGENT_STAGE_REVIEW AgentStage = 3
-	// Its pull request's checks run: a background command or a declared wait, once it has a pull request (before one it is building).
+	// Its pull request's checks run: a background command or a declared wait, once it has a pull request (before one only a
+	// command is building).
 	AgentStage_AGENT_STAGE_CHECKS AgentStage = 4
 	// The user must answer: a plan, a question, or a tool prompt of the user's.
 	AgentStage_AGENT_STAGE_NEEDS_YOU AgentStage = 5

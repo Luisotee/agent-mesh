@@ -171,7 +171,7 @@ pub struct Shell {
     pub(crate) limits_open: bool,
     /// Counts down to the rings standing still while the window is behind another.
     stilling: Option<Task<()>>,
-    toasts: Entity<Toasts>,
+    pub(crate) toasts: Entity<Toasts>,
     pub(crate) pan: Entity<crate::pan::Pan>,
     pub(crate) bell: BellState,
     /// The projects removed from this device's rail.
