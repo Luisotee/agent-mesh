@@ -539,7 +539,7 @@ func (d *Daemon) settleDismissedPrompts(ctx context.Context) {
 	if d.rt == nil || d.rt.term == nil {
 		return
 	}
-	agents, err := d.store.Read(ctx).ListAgents("")
+	agents, err := d.store.Read(ctx).OpenAgentsWithTerminals()
 	if err != nil {
 		return
 	}
