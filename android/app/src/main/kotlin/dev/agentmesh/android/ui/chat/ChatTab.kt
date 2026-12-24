@@ -311,11 +311,15 @@ fun ChatTab(
     LaunchedEffect(last?.id, ((last as? Entry.Chat)?.block as? Block.Tools)?.calls?.size, lastTools?.calls?.size, queued.size, outgoing.size, prompts.size, asks.size) {
         if (stick && tail > 0) list.scrollToItem(tail)
     }
-    // A card or a block that grows after it was placed (Markdown parsed off the main thread, an answer form) keeps the end in view.
+    // A card or a block that grows after it was placed (Markdown parsed off the main thread, an answer form) keeps the end in
+    // view, and so does the keyboard opening over it.
     LaunchedEffect(list) {
+        var height = 0
         // Only the last entry's own growth counts: a list scrolled elsewhere is left where it is.
-        androidx.compose.runtime.snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull()?.takeIf { it.index == list.layoutInfo.totalItemsCount - 1 }?.size }.collect { size ->
-            if (size != null && stick && !list.isScrollInProgress && list.layoutInfo.totalItemsCount > 1) list.scrollBy(1_000_000f)
+        androidx.compose.runtime.snapshotFlow { list.layoutInfo.let { l -> l.viewportSize.height to l.visibleItemsInfo.lastOrNull()?.takeIf { it.index == l.totalItemsCount - 1 }?.size } }.collect { (room, size) ->
+            val moved = room != height
+            height = room
+            if ((size != null || moved) && stick && !list.isScrollInProgress && list.layoutInfo.totalItemsCount > 1) list.scrollBy(1_000_000f)
         }
     }
     // "Load earlier" keeps the place: the entry that was first on screen stays where it was, whatever came in above it.
