@@ -22,7 +22,7 @@ The English text is the key, so there is no file of ids to keep and no translati
 - `t` is called where the text is drawn, never stored in a constant made at start-up.
 - Text on purpose in English (a command, a name, a key) takes a comment with `lang:ok` on its line or the line above; a file with no visible text at all, `lang:file-ok`.
 
-**Stays in English:** what agents read and write, refusals (the app's own sentence before them is translated), the CLI, the protocol, logs, and the daemon's docs. Model and CLI names, commands, settings keys and git's words are not translated in any language.
+**Stays in English:** a notice's body that lists things or is also what an agent is told; what agents read and write, refusals (the app's own sentence before them is translated), the CLI, the protocol, logs, and the daemon's docs. Model and CLI names, commands, settings keys and git's words are not translated in any language.
 
 ## What checks it
 

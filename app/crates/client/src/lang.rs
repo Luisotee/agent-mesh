@@ -43,11 +43,16 @@ static CURRENT: RwLock<Option<&'static Catalog>> = RwLock::new(None);
 
 /// Speak the language of this computer, when the app carries it.
 pub fn init() {
-    set(sys_locale::get_locales().find_map(|l| supported(&l)));
+    for locale in sys_locale::get_locales() {
+        // A computer that reads English before anything else wants English.
+        if locale.split(['-', '_', '.', '@']).next() == Some("en") || set(supported(&locale)) {
+            return;
+        }
+    }
 }
 
-/// Speak `tag` (one of the catalogs), or English.
-pub fn set(tag: Option<&str>) {
+/// Speak `tag`, or English when there is no catalog of it; whether there was one.
+pub fn set(tag: Option<&str>) -> bool {
     // A catalog is read once and kept, so that its texts live as long as the program.
     static READ: Mutex<Vec<(&str, &Catalog)>> = Mutex::new(Vec::new());
     let found = tag.and_then(|tag| {
@@ -61,6 +66,7 @@ pub fn set(tag: Option<&str>) {
         Some(catalog)
     });
     *CURRENT.write().unwrap_or_else(PoisonError::into_inner) = found;
+    found.is_some()
 }
 
 fn parse(tag: &str, json: &str) -> Option<Catalog> {

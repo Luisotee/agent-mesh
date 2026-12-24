@@ -30,7 +30,10 @@ export const currentLanguage = () => language
 function supported(tag: string, carried: string[]): string | undefined {
   const [first = '', ...rest] = tag.split('-')
   const base = first.toLowerCase()
-  if (base === 'zh') return rest.some((p) => /^(hant|tw|hk|mo)$/i.test(p)) ? 'zh-Hant' : 'zh-Hans'
+  if (base === 'zh') {
+    const chinese = rest.some((p) => /^(hant|tw|hk|mo)$/i.test(p)) ? 'zh-Hant' : 'zh-Hans'
+    return carried.find((c) => c === chinese)
+  }
   // The old code for Indonesian, which some browsers still send.
   return carried.find((c) => c.split('-')[0] === (base === 'in' ? 'id' : base))
 }

@@ -6,7 +6,6 @@ import android.icu.text.PluralRules
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import java.io.IOException
 import java.util.Locale
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -68,8 +67,8 @@ fun loadLanguage(context: Context) {
 private fun read(context: Context, tag: String): Catalog? = try {
     val file = Json.parseToJsonElement(context.assets.open("lang/$tag.json").bufferedReader().use { it.readText() }).jsonObject
     Catalog(Locale.forLanguageTag(tag), file["texts"]?.jsonObject ?: JsonObject(emptyMap()), file["patterns"]?.jsonObject ?: JsonObject(emptyMap()))
-} catch (_: IOException) {
-    null // not carried yet: English
+} catch (_: Exception) {
+    null // not carried yet, or unreadable: English
 }
 
 private fun fill(template: String, args: Map<String, Any?>): String =

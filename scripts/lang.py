@@ -245,9 +245,45 @@ def marked(src: Source, suffix: str, path: str) -> tuple[list[Text], set[int], l
         if len(lits) < want or not all(x.plain for x in lits):
             wrong.append(f"{path}:{line}: `{name}` takes its text written out, with placeholders like {{name}}")
             continue
+        if line not in src.ok and (missing := unfilled(src, name, lits, pos)):
+            wrong.append(f"{path}:{line}: `{name}` gives no value for {missing}")
         later = name in ("en", "Say", "N")
         texts.append(Text(lits[-1].value, lits[0].value if want == 2 else None, later, path, line))
     return texts, covered, wrong
+
+
+def call_rest(code: str, pos: int) -> list[str]:
+    """The arguments of a call after `pos`, split at its own commas."""
+    depth, parts, start = 0, [], pos
+    for i in range(pos, len(code)):
+        c = code[i]
+        if c in "([{":
+            depth += 1
+        elif c in ")]}" and depth:
+            depth -= 1
+        elif c == ")" or (c == "," and not depth):
+            parts.append(code[start:i])
+            if c == ")":
+                break
+            start = i + 1
+    return [p for p in parts if p.strip()]
+
+
+def unfilled(src: Source, name: str, lits: list[Lit], pos: int) -> str:
+    """The placeholders a call leaves in its text."""
+    wanted = list(dict.fromkeys(PLACEHOLDER.findall(" ".join(x.value for x in lits))))
+    if name in ("tn", "N"):
+        wanted = [w for w in wanted if w != "{n}"]
+    if not wanted:
+        return ""
+    args = call_rest(src.code, pos)
+    if name in ("Say", "N"):
+        # `say` fills them in order; `say.N` takes its count first.
+        given = len(args) - (name == "N")
+        return "" if given == len(wanted) else ", ".join(wanted[max(given, 0):]) or "more values than it has placeholders"
+    # The others name each value: `day = day`, `{ day }`, `"day" to day`.
+    text = LITREF.sub(lambda m: f" {src.lits[int(m.group(1))].value} ", " ".join(args))
+    return ", ".join(w for w in wanted if not re.search(rf"\b{w[1:-1]}\b", text))
 
 
 def settings_names(src: Source, path: str) -> list[Text]:
@@ -493,7 +529,10 @@ def catalog_faults() -> list[str]:
                 forms = value.values() if isinstance(value, dict) else [value]
                 for form in forms:
                     why = bad_translation(english, form)
-                    if why and not (isinstance(value, dict) and why.startswith("lost") and set(PLACEHOLDER.findall(form)) <= set(PLACEHOLDER.findall(english))):
+                    # A plural's form may say "one agent" for `{n}`.
+                    if why and why.startswith("lost") and isinstance(value, dict):
+                        why = bad_translation(english.replace("{n}", ""), form.replace("{n}", ""))
+                    if why:
                         faults.append(f"{path.relative_to(ROOT).as_posix()}: {english!r} {why}")
     return faults
 
