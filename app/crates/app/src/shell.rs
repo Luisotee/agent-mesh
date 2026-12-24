@@ -220,6 +220,10 @@ pub struct Shell {
     /// The super projects folded or opened by hand, the one being named, and the list to make or grow one from.
     pub(crate) folded: HashMap<String, bool>,
     pub(crate) naming: Option<Naming>,
+    /// The agents being told to stop their turn.
+    pub(crate) stopping: HashSet<String>,
+    /// Why a Stop did not stop one, until it has.
+    pub(crate) unstopped: HashMap<String, String>,
     drawn: Drawn,
     pub(crate) grouping: Option<Grouping>,
     pub(crate) tiles: shelf::Shared,
@@ -311,6 +315,8 @@ impl Shell {
             hidden: client.store().get(projects::HIDDEN).unwrap_or_default(),
             folded: client.store().get(shelf::FOLDED).unwrap_or_default(),
             naming: None,
+            stopping: HashSet::new(),
+            unstopped: HashMap::new(),
             drawn: Drawn { tone: theme::quiet_tone(), split: Vec::new(), repos: HashMap::new() },
             grouping: None,
             tiles: shelf::Shared::default(),

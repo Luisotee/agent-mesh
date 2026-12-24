@@ -3,11 +3,12 @@
 
 use agent_mesh_client::is_web_link;
 use agent_mesh_client::pipeline::{self, STEPS, Task as Job};
-use agent_mesh_client::proto::{OverviewPr, RunOverview};
+use agent_mesh_client::proto::{BacklogItem, OverviewPr, RunOverview};
 use agent_mesh_client::usage::{PlanUse, tokens};
+use agent_mesh_client::words::repo_name;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::ContextMenuExt as _;
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -71,6 +72,8 @@ impl Shell {
             .child(self.render_tasks(o, cx))
             .child(line())
             .child(self.render_pulls(o, cx))
+            .children((!page.backlog.is_empty() || page.backlog_error.is_some()).then(line))
+            .children(self.render_backlog(&page.backlog, page.backlog_error.as_deref(), cx))
             .child(line())
             .child(self.render_used(page.plans.as_deref().map(Vec::as_slice), page.plans_error.as_deref(), cx))
             .into_any_element()
@@ -245,6 +248,55 @@ impl Shell {
             .children(open.iter().map(|p| pr_row(p, p.pull_request.as_ref().and_then(|pr| self.repo_named(&pr.agent_id)), cx)))
             .children(done)
             .into_any_element()
+    }
+
+    /// What the lead keeps for later: each piece can be asked for now, which the lead is told, or dropped.
+    fn render_backlog(&self, items: &[BacklogItem], error: Option<&str>, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if items.is_empty() && error.is_none() {
+            return None;
+        }
+        let rail = Rail::of(cx);
+        let small = |id: String, words: &'static str, cx: &mut Context<Self>| {
+            parts::plain(SharedString::from(id), 8., None, cx)
+                .accessibility_label(words)
+                .h(px(26.))
+                .child(div().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).text_color(rail.muted).child(words))
+        };
+        let rows: Vec<AnyElement> = items
+            .iter()
+            .map(|i| {
+                let (start, drop) = (i.id.clone(), i.id.clone());
+                let place = if i.area.is_empty() { repo_name(&i.repo).to_owned() } else { format!("{}, {}", repo_name(&i.repo), i.area) };
+                let place = [place.as_str(), &i.why].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(": ");
+                let asked = i.requested_at.is_some();
+                let start = small(format!("start-{}", i.id), if asked { "Asked to start" } else { "Start now" }, cx).disabled(asked).on_click(cx.listener(move |this, _, window, cx| {
+                    let Some(slot) = this.slot() else { return };
+                    this.run_call(slot.host.start_backlog(&start), window, cx);
+                }));
+                let drop = small(format!("drop-{}", i.id), "Remove", cx).on_click(cx.listener(move |this, _, window, cx| {
+                    let Some(host) = this.slot().map(|s| s.host.clone()) else { return };
+                    let id = drop.clone();
+                    kit::confirm("Remove held work?".into(), "The lead won\u{2019}t start it, and it can\u{2019}t be brought back.", "Remove", window, cx, move |window, cx| {
+                        kit::go(host.drop_backlog(&id), window, cx, |(), _, _| {});
+                    });
+                }));
+                v_flex()
+                    .child(div().w_full().text_size(px(14.)).line_clamp(3).child(i.body.clone()))
+                    .child(div().w_full().text_size(px(12.5)).text_color(rail.muted).child(place))
+                    .child(h_flex().gap(px(14.)).child(start).child(drop))
+                    .into_any_element()
+            })
+            .collect();
+        let note = if items.is_empty() { String::new() } else { items.len().to_string() };
+        Some(
+            v_flex()
+                .flex_none()
+                .gap(px(12.))
+                .child(section("Held for later", note, cx))
+                .children(error.map(|e| div().text_size(px(13.)).text_color(rail.needtx).child(format!("The held work couldn't be read: {e}"))))
+                .children(rows)
+                .into_any_element(),
+        )
     }
 
     fn render_used(&self, plans: Option<&[PlanUse]>, error: Option<&str>, cx: &mut Context<Self>) -> AnyElement {

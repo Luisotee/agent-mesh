@@ -3,6 +3,7 @@
 
 use crate::parts::Tip as _;
 use crate::toast::Toasting as _;
+use agent_mesh_client::lists::has_stopped;
 use agent_mesh_client::proto::{Agent, RenameRunRequest, RetireAgentRequest, SetLanguageRequest, StartSetupRequest};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Input, InputState};
@@ -27,7 +28,7 @@ impl Shell {
         let language = agent.language.clone();
         let editor = self.slot().is_some_and(|s| s.host.can_open_editor(agent));
         let split = self.nav.split;
-        let adopted = agent.adopted_pid != 0;
+        let (adopted, stopped) = (agent.adopted_pid != 0, has_stopped(agent));
         parts::plain("more", 10., Some(rail.soft), cx)
             .accessibility_label("More")
             .tip("More")
@@ -53,8 +54,8 @@ impl Shell {
                             }))
                         })
                     })
-                    .item(entry(Act::Rewind, cx).disabled(adopted))
-                    .separator();
+                    .item(entry(Act::Rewind, cx).disabled(adopted));
+                let menu = if stopped { menu.item(entry(Act::Resume, cx)) } else { menu }.separator();
                 let menu = if lead { menu.item(entry(Act::AddAgent, cx)).item(entry(Act::HandOver, cx)).item(entry(Act::RunDetails, cx)).item(entry(Act::Rename, cx)).separator() } else { menu };
                 menu.item(entry(Act::Delete, cx))
             })

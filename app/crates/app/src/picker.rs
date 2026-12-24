@@ -295,10 +295,17 @@ impl Shell {
 
     pub(crate) fn pick_model(&mut self, target: &Target, kind: &str, model: &str, account: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.picker.open = false;
-        if !matches!(target, Target::Agent(_)) {
-            self.picker.draft_mut(target).account = account.to_owned();
-        }
-        self.switch(target, Some(kind.to_owned()), Some(model.to_owned()), None, account, window, cx);
+        // The effort stays as it is where the new model has it; else the host picks one.
+        let had = match target {
+            Target::Agent(_) => self.on(target).2,
+            Target::New | Target::Worker(_) => {
+                let draft = self.picker.draft_mut(target);
+                draft.account = account.to_owned();
+                draft.effort.clone()
+            }
+        };
+        let effort = Some(had).filter(|e| efforts_of(&self.clis(target), kind, model).contains(e)).unwrap_or_default();
+        self.switch(target, Some(kind.to_owned()), Some(model.to_owned()), Some(effort), account, window, cx);
     }
 
     pub(crate) fn render_effort_chip(&self, target: &Target, cx: &mut Context<Self>) -> Option<AnyElement> {

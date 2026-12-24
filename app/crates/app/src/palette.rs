@@ -9,6 +9,7 @@ use gpui_kit::component::input::TextareaState;
 use gpui_kit::component::menu::ShowContextMenu;
 use gpui_kit::*;
 
+use crate::composer::can_stop;
 use crate::entries::Target;
 use crate::pages::Screen;
 use crate::parts;
@@ -41,11 +42,12 @@ enum Do {
     Waiting,
     Composer,
     Recall,
+    Stop,
     Find,
 }
 
 /// The shortcuts this app has: the host's setting, its default until a host says, and what it does.
-const SHORTCUTS: [(&str, &str, Do); 19] = [
+const SHORTCUTS: [(&str, &str, Do); 20] = [
     ("app.keys.find", "Mod+F", Do::Find),
     ("app.keys.palette", "Mod+Shift+P", Do::Palette),
     ("app.keys.search", "Mod+K", Do::Palette),
@@ -65,6 +67,7 @@ const SHORTCUTS: [(&str, &str, Do); 19] = [
     ("app.keys.waiting_next", "Mod+Shift+A", Do::Waiting),
     ("app.keys.composer", "Mod+L", Do::Composer),
     ("app.chat_keys.recall", "ArrowUp", Do::Recall),
+    ("app.chat_keys.interrupt", "Escape", Do::Stop),
 ];
 
 pub fn shortcut_supported(key: &str) -> bool {
@@ -117,12 +120,10 @@ impl Shell {
         if self.bell_key(&chord, window, cx) {
             return true;
         }
-        let settings = self.state().settings.clone();
-        let set = |key: &str, default: &str| settings.get(key).map_or_else(|| default.to_owned(), |s| agent_mesh_client::settings::value(s).as_str().unwrap_or_default().to_owned());
         let in_terminal = window.context_stack().iter().any(|c| c.contains("Terminal"));
-        for (key, default, what) in SHORTCUTS {
+        for (key, _, what) in SHORTCUTS {
             // The terminal keeps its keys, but the way out of it.
-            if set(key, default) != chord || (in_terminal && what != Do::Terminal) {
+            if self.key_of(key) != chord || (in_terminal && what != Do::Terminal) {
                 continue;
             }
             // A shortcut leads elsewhere: the bell's panel does not stay over it.
@@ -137,11 +138,18 @@ impl Shell {
                 Do::Waiting => self.next_waiting(cx),
                 Do::Composer => return self.focus_composer(window, cx),
                 Do::Recall => return self.recall_key(window, cx),
+                Do::Stop => return self.stop_key(window, cx),
                 Do::Find => return matches!(self.nav.page, Page::Chat | Page::Operator) && self.open_find(window, cx),
             }
             return true;
         }
         false
+    }
+
+    /// The keys a shortcut is set to on the host.
+    pub(crate) fn key_of(&self, key: &str) -> String {
+        let default = || SHORTCUTS.iter().find(|(k, ..)| *k == key).map_or_else(String::new, |(_, keys, _)| (*keys).to_owned());
+        self.state().settings.get(key).map_or_else(default, |s| agent_mesh_client::settings::value(s).as_str().unwrap_or_default().to_owned())
     }
 
     fn step_lead(&mut self, by: isize, cx: &mut Context<Self>) {
@@ -173,7 +181,8 @@ impl Shell {
     }
 
     fn open_composer(&self) -> Option<Entity<TextareaState>> {
-        let key = if self.nav.page == Page::Operator { "operator" } else { self.open_chat.as_ref()?.agent.as_str() };
+        // The Operator has a box before it has a chat.
+        let key = self.open_chat.as_ref().map(|o| o.agent.as_str()).or_else(|| (self.nav.page == Page::Operator).then_some("operator"))?;
         self.composers.get(key).map(|c| c.input.clone())
     }
 
@@ -181,6 +190,17 @@ impl Shell {
         let input = self.open_composer()?;
         let here = input.read(cx).focus_handle(cx).is_focused(window) && input.read(cx).value().is_empty();
         here.then_some(input)
+    }
+
+    /// Stops the turn of the agent whose message box has the focus. An open list of commands keeps the key: it closes.
+    fn stop_key(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(input) = self.open_composer().filter(|input| input.read(cx).focus_handle(cx).is_focused(window)) else { return false };
+        let Some(agent) = self.open_chat.as_ref().and_then(|o| self.state().agents.get(&o.agent)).filter(|a| can_stop(a)).map(|a| a.id.clone()) else { return false };
+        if !self.matches(&agent, &input, cx).is_empty() {
+            return false;
+        }
+        self.stop_turn(agent, cx);
+        true
     }
 
     /// Takes the prompt that still waits back into the empty box.

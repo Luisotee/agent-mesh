@@ -242,6 +242,11 @@ pub fn is_alive(a: &Agent) -> bool {
     !matches!(a.state(), AgentState::Exited | AgentState::Retired)
 }
 
+/// Whether an agent has no process and none is on its way: resuming it brings it back where it was.
+pub fn has_stopped(a: &Agent) -> bool {
+    !is_alive(a) && a.pending_reopen.is_none()
+}
+
 /// A run's lead: a root that is not a plain agent (the user's own conversation, with no run to lead).
 pub fn is_lead(a: &Agent) -> bool {
     a.role() == AgentRole::Root && !a.plain

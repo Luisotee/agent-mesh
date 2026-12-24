@@ -69,6 +69,8 @@ struct Inner {
     state: watch::Receiver<Arc<HostState>>,
     tasks: mpsc::UnboundedSender<Task>,
     retry: Arc<Notify>,
+    /// A change of the backlog made here.
+    backlog: Notify,
     stop: [AbortHandle; 2],
 }
 
@@ -139,7 +141,7 @@ impl Host {
         };
         let runtime = &api.runtime;
         let stop = [runtime.spawn(connector.run()).abort_handle(), runtime.spawn(keeper.run(heard, todo)).abort_handle()];
-        Self(Arc::new(Inner { info, api, state, tasks, retry, stop }))
+        Self(Arc::new(Inner { info, api, state, tasks, retry, backlog: Notify::new(), stop }))
     }
 
     pub(crate) fn downgrade(&self) -> WeakHost {
@@ -216,6 +218,10 @@ impl Host {
                 }
             });
         });
+    }
+
+    pub(crate) fn backlog_moved(&self) -> &Notify {
+        &self.0.backlog
     }
 
     /// Takes a prompt back out of an agent's queue; its text comes back to edit.

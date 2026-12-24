@@ -2,7 +2,7 @@
 
 use crate::defaults;
 use crate::parts::Tip as _;
-use agent_mesh_client::lists::{Bucket, Exit, Stage, exit_of};
+use agent_mesh_client::lists::{Bucket, Exit, Stage, exit_of, has_stopped};
 use agent_mesh_client::proto::{AgentRole, AgentState, PermissionKind};
 use agent_mesh_client::words::{doing, last_word};
 use agent_mesh_client::words::{short_time, wait_until};
@@ -548,6 +548,8 @@ fn with_menu(target: Target, pull_requests: bool, row: impl IntoElement, cx: &mu
         .child(row)
         .context_menu(move |menu, _, cx| {
             let entry = |act| item(&me, act, &target, cx);
+            let stopped = me.upgrade().is_some_and(|shell| shell.read(cx).state().agents.get(&target.agent).is_some_and(|a| has_stopped(a)));
+            let menu = if stopped { menu.item(entry(Act::Resume)) } else { menu };
             let menu = if target.agent.is_empty() { menu } else { menu.item(entry(Act::Terminal)) };
             let menu = if target.lead { menu.item(entry(Act::Rename)).item(entry(Act::AddAgent)) } else { menu.item(entry(Act::Details)) };
             let menu = if pull_requests { menu.item(entry(Act::PullRequests)) } else { menu };

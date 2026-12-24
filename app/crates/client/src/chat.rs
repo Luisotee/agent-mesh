@@ -13,7 +13,8 @@ use tokio::time::{Instant, sleep_until};
 
 use crate::error::{Error, Result};
 use crate::host::{Host, WeakHost};
-use crate::proto::{Message, PromptAgentRequest, ReadTranscriptRequest, ReadTranscriptResponse, TranscriptEntry, TranscriptKind};
+use crate::lists::has_stopped;
+use crate::proto::{Message, PromptAgentRequest, ReadTranscriptRequest, ReadTranscriptResponse, ResumeAgentRequest, TranscriptEntry, TranscriptKind};
 use crate::rpc::{Call, uuid};
 use crate::state::{Connection, HostState, Load, MessageKey, millis};
 use crate::store::Store;
@@ -308,7 +309,16 @@ impl Chat {
             static SENT: AtomicU64 = AtomicU64::new(0);
             let id = SENT.fetch_add(1, Ordering::Relaxed);
             let _ = commands.send(Command::Sending(Sending { id, text: text.clone() }));
-            let answer = prompt(&host, &agent, &text, now).await;
+            // A message to one that has stopped brings it back first.
+            let stopped = host.state().agents.get(&agent).is_some_and(|a| has_stopped(a));
+            let answer = match stopped {
+                true => host.api().resume_agent(ResumeAgentRequest { agent: agent.clone(), ..Default::default() }).await.map(drop),
+                false => Ok(()),
+            };
+            let answer = match answer {
+                Ok(()) => prompt(&host, &agent, &text, now).await,
+                Err(e) => Err(e),
+            };
             let _ = commands.send(if matches!(answer, Ok(false)) { Command::Typed } else { Command::NotSending(id) });
             answer.map(drop)
         })

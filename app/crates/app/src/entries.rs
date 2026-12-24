@@ -28,6 +28,7 @@ pub enum Act {
     Editor,
     Split,
     Rewind,
+    Resume,
     Rename,
     AddAgent,
     HandOver,
@@ -47,6 +48,7 @@ impl Act {
             Act::Editor => ("Open in editor", IconName::SquarePen, rail.accent),
             Act::Split => ("Split view", IconName::Columns2, rail.muted),
             Act::Rewind => ("Rewind", IconName::Undo2, rail.need),
+            Act::Resume => ("Resume", IconName::Play, rail.done),
             Act::Rename => ("Rename", IconName::Pencil, rail.need),
             Act::AddAgent => ("Add an agent", IconName::Plus, rail.done),
             Act::HandOver => ("Hand over", IconName::ArrowLeftRight, rail.need),
@@ -149,6 +151,7 @@ impl Shell {
                 cx.notify();
             }
             Act::Rewind => self.ask_rewind(window, cx),
+            Act::Resume => self.resume(&target.agent, window, cx),
             Act::Rename => {
                 let title = self.state().runs.get(&target.run).map_or_else(String::new, |r| r.title.clone());
                 self.ask_rename(target.run.clone(), title, window, cx);
