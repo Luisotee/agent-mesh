@@ -1625,7 +1625,7 @@ func (d *Daemon) SwitchAgent(ctx context.Context, req *connect.Request[v1.Switch
 			}
 		}
 		if model == was && effort == wasEffort && account == wasAccount && nowProfile == wasProfile && !launchChanged && !toolsChanged {
-			if m.Ui != nil {
+			if m.Ui != nil && (!m.Now || a.PendingReopen == nil) {
 				out.Agent = a // it runs on what the work asks for already: only the mark changes
 				return tx.PutAgent(a)
 			}
@@ -1816,7 +1816,9 @@ func (d *Daemon) previewReviveTarget(r store.Reader, a *v1.Agent, spec reviveSpe
 					tierForJob = t
 				}
 			}
-			return d.pickForJob(r, a, spec.tier, spec.model, spec.effort, "", a.Name, effortJobOf("worker", false, tierForJob, false, ""))
+			as := proto.Clone(a).(*v1.Agent)
+			taskSaid(as, spec.taskText)
+			return d.pickForJob(r, a, spec.tier, spec.model, spec.effort, "", a.Name, buildJob(as, tierForJob))
 		}
 		if spec.effort != "" {
 			effort = spec.effort
@@ -2405,6 +2407,7 @@ func (d *Daemon) revive(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reopen,
 func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reopen, error) {
 	model, effort, deny := target(a)
 	wasModel := model
+	said := false // the task says what kind of work it is
 	var err error
 	// A resume that names no tier or model keeps the model the agent had (a task, or an effort, on it): checked first,
 	// before the phase changes below write anything, so a refusal leaves the agent exactly as it was. A tier or a
@@ -2432,6 +2435,7 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 		}
 		a.Tier, a.Profile, a.ExecTier, a.ExecProfile, a.Pinned, deny = tier, prof, backT, backP, false, true
 		replanned(a)
+		said = taskSaid(a, spec.taskText)
 		a.Job = "plan" // going back to planning: the effort job follows the phase, as approve rewrites it
 		if a.Role != v1.AgentRole_AGENT_ROLE_ROOT {
 			if err := d.reserveCheck(tx.Reader, a.RunId, a.Kind, a.Account, model, effort, "resuming "+a.Name, isReviewer(a)); err != nil {
@@ -2445,6 +2449,7 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 		// The phase ends: the chain `next` walks is the one of the tier it runs on (the execution tier, if it
 		// was executing), or none when the model is named.
 		endExecution(a)
+		said = taskSaid(a, spec.taskText)
 		if spec.tier != "" || spec.model != "" {
 			tier, prof, perr := d.splitRoute(tx.Reader, a.Kind, spec.tier)
 			if perr != nil {
@@ -2512,6 +2517,13 @@ func (d *Daemon) reviveAs(tx *store.Tx, a *v1.Agent, spec reviveSpec) (*v1.Reope
 	if model != wasModel {
 		if err := d.ledRefusal(tx.Reader, a, model); err != nil {
 			return nil, err
+		}
+	}
+	if said {
+		if told := d.giveWork(context.Background(), tx.Reader, a, &buildWork{ui: a.Ui, by: uiTask}); told != "" {
+			if _, err := tellTx(tx, a, told); err != nil {
+				return nil, err
+			}
 		}
 	}
 	rv, err := requestReopen(tx, a, model, effort, deny, "resumed", spec.why)

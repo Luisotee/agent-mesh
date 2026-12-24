@@ -9,8 +9,10 @@ import (
 	"slices"
 	"strings"
 
+	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
+	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/claude"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/opencode"
@@ -43,7 +45,9 @@ type buildWork struct {
 	by    string
 	share string // "3 of 4", with uiFiles
 	needs []string
-	given string // what the agent was given for it, and what it could not be (giveWork)
+	// unread counts the entries of the `Needs:` line that name nothing readable.
+	unread int
+	given  string // what the agent was given for it, and what it could not be (giveWork)
 }
 
 func (w *buildWork) isUI() bool { return w != nil && w.ui != nil && *w.ui }
@@ -81,6 +85,40 @@ func replanned(a *v1.Agent) {
 	}
 }
 
+// taskSaid marks a worker's build as the task it is given says (`Front-end:`); a task that says nothing leaves it.
+func taskSaid(a *v1.Agent, task string) bool {
+	said := frontEndSaid(task)
+	if said == "" || a.Role != v1.AgentRole_AGENT_ROLE_WORKER {
+		return false
+	}
+	a.Ui, a.UiBy = proto.Bool(said != "no"), uiTask
+	if a.Phase != v1.AgentPhase_AGENT_PHASE_PLANNING {
+		a.Job = buildJob(a, orDefault(a.ExecTier, a.Tier))
+	}
+	return true
+}
+
+// taskWork is taskSaid for a follow-up to a live worker: it stays on its model, and is relaunched on it when its launch
+// left out a skill it gets now.
+func (d *Daemon) taskWork(ctx context.Context, tx *store.Tx, a *v1.Agent, task string) error {
+	if !taskSaid(a, task) {
+		return nil
+	}
+	had := len(a.AddedTools)
+	if told := d.giveWork(ctx, tx.Reader, a, &buildWork{ui: a.Ui, by: uiTask}); told != "" {
+		if _, err := tellTx(tx, a, told); err != nil {
+			return err
+		}
+	}
+	if len(a.AddedTools) != had && !stopped(a) && a.PendingReopen == nil && a.SessionId != "" {
+		model, effort, deny := target(a)
+		if _, err := requestReopen(tx, a, model, effort, deny, "launch", ""); err != nil {
+			return err
+		}
+	}
+	return tx.PutAgent(a)
+}
+
 // headLines are the lines `Front-end:` and `Needs:` are read in: the first of a plan or task, so that a quoted one
 // further down says nothing.
 const headLines = 15
@@ -112,16 +150,26 @@ func headMatch(re *regexp.Regexp, body string) string {
 // frontEndSaid is a text's `Front-end:` line: yes, no, design (front-end work with no code), or "".
 func frontEndSaid(body string) string { return strings.ToLower(headMatch(frontEndLine, body)) }
 
-// needsSaid are the names of a plan's `Needs:` line.
-func needsSaid(body string) []string {
-	var out []string
-	for _, n := range strings.Split(headMatch(needsLine, body), ",") {
-		n = strings.TrimPrefix(strings.Trim(n, " \t\r`*_."), pluginSkillPrefix)
-		if needName.MatchString(n) && !strings.EqualFold(n, "none") && len(out) < maxNeeds {
-			out = append(out, n)
+var asideText = regexp.MustCompile(`\([^)]*\)`)
+
+// needsSaid are the names of a plan's `Needs:` line, each the first word of its entry ("figma MCP (the mocks)"), and
+// how many entries gave none or came after the first maxNeeds.
+func needsSaid(body string) (names []string, unread int) {
+	for _, entry := range strings.Split(asideText.ReplaceAllString(headMatch(needsLine, body), " "), ",") {
+		words := strings.Fields(strings.ReplaceAll(entry, "`", " "))
+		if len(words) == 0 {
+			continue
+		}
+		n := strings.TrimPrefix(strings.Trim(words[0], "*_.;"), pluginSkillPrefix)
+		switch {
+		case slices.Contains([]string{"", "-", "–", "—", "none", "nothing", "no", "n/a"}, strings.ToLower(n)):
+		case !needName.MatchString(n) || len(names) == maxNeeds:
+			unread++
+		case !slices.Contains(names, n):
+			names = append(names, n)
 		}
 	}
-	return dedupe(out)
+	return names, unread
 }
 
 var (
@@ -130,7 +178,7 @@ var (
 	// uiGlobs are the files a user sees the result of; asideGlobs count neither way.
 	uiGlobs = []string{"**/*.tsx", "**/*.jsx", "**/*.vue", "**/*.svelte", "**/*.astro", "**/*.css", "**/*.scss", "**/*.less", "**/*.html",
 		"**/components/**", "**/ui/**/*.kt", "**/res/layout*/**", "**/res/drawable*/**", "**/res/values*/**", "**/*Screen.*", "**/*View.*"}
-	asideGlobs = []string{"**/gen/**", "**/*.gen.*", "**/*_test.*", "**/*.test.*", "**/*.spec.*", "**/test/**", "**/tests/**", "**/*lock.*"}
+	asideGlobs = []string{"**/gen/**", "**/*.gen.*", "**/*_test.*", "**/*.test.*", "**/*.spec.*", "**/test/**", "**/tests/**", "**/*-lock.*"}
 )
 
 // planFiles counts the files a plan names (in its Files section when it has one), and those of them that are UI files.
@@ -162,7 +210,7 @@ func (d *Daemon) workOf(ctx context.Context, r store.Reader, a *v1.Agent, asked 
 	w, plan := &buildWork{}, ""
 	if rep, err := lastReport(r, a); err == nil && rep != nil && rep.Type == v1.MessageType_MESSAGE_TYPE_PLAN {
 		plan = rep.Body
-		w.needs = needsSaid(plan)
+		w.needs, w.unread = needsSaid(plan)
 	}
 	said := frontEndSaid(plan)
 	ui, all := planFiles(plan)
@@ -208,7 +256,7 @@ func (w *buildWork) note(name string) string {
 // given is said in w.given, never a refusal. It returns what to tell the worker, "" for nothing.
 func (d *Daemon) giveWork(ctx context.Context, r store.Reader, a *v1.Agent, w *buildWork) string {
 	w.given = ""
-	if a.Role != v1.AgentRole_AGENT_ROLE_WORKER || !w.isUI() && len(w.needs) == 0 {
+	if a.Role != v1.AgentRole_AGENT_ROLE_WORKER || !w.isUI() && len(w.needs) == 0 && w.unread == 0 {
 		return ""
 	}
 	env := d.agentEnvR(r, a, "")
@@ -221,7 +269,7 @@ func (d *Daemon) giveWork(ctx context.Context, r store.Reader, a *v1.Agent, w *b
 	}
 	var skills, servers, not []string
 	giveSkill := func(n string) bool {
-		here, rootOnly := d.skillHere(a, env, n)
+		here, rootOnly := d.skillHere(ctx, r, a, env, n)
 		if rootOnly || !here && !slices.Contains(hidden, n) {
 			return false
 		}
@@ -239,14 +287,21 @@ func (d *Daemon) giveWork(ctx context.Context, r store.Reader, a *v1.Agent, w *b
 	}
 	self := &v1.Actor{Class: v1.ActorClass_ACTOR_CLASS_WORKER, Id: a.Id, RunId: a.RunId}
 	var loaded, cut []string
+	ownMCP := false // this launch leaves its servers to the CLI's own config, which is not Claude's
 	if mcpTrimKind(a.Kind) || a.Kind == claude.Kind {
-		_, loaded, cut, _ = d.mcpLoad(r, a, env, nil)
+		var mode string
+		mode, loaded, cut, _ = d.mcpLoad(r, a, env, nil)
+		if ownMCP = mode == claude.MCPInherit && a.Kind != claude.Kind; ownMCP {
+			loaded, cut = ownMCPServers(a, env), nil
+		}
 	}
 	for _, n := range w.needs {
 		switch {
 		case slices.Contains(skills, n) || giveSkill(n) || slices.Contains(loaded, n):
 		case n == browserServer:
 			not = append(not, n+" (the user's browser: `mesh tools add` gives it)")
+		case ownMCP:
+			not = append(not, n+" (no skill of that name here; its CLI loads its own MCP servers only)")
 		case !slices.Contains(cut, n):
 			not = append(not, n+" (no skill or MCP server of that name for it here)")
 		case a.Kind == claude.Kind && !lean:
@@ -259,6 +314,9 @@ func (d *Daemon) giveWork(ctx context.Context, r store.Reader, a *v1.Agent, w *b
 			a.Mcp = dedupe(append(a.Mcp, n))
 			servers = append(servers, n)
 		}
+	}
+	if w.unread > 0 {
+		not = append(not, fmt.Sprintf("%d more of its `Needs:` line (not a name, or past the first %d)", w.unread, maxNeeds))
 	}
 	var gave, tell []string
 	if len(skills) > 0 {
@@ -282,7 +340,7 @@ func (d *Daemon) giveWork(ctx context.Context, r store.Reader, a *v1.Agent, w *b
 
 // skillHere reports whether an agent's CLI can load a skill by name: one of the daemon's plugins or of the repo and,
 // for Claude, of the user. rootOnly is a lead's own skill, which no worker gets.
-func (d *Daemon) skillHere(a *v1.Agent, env map[string]string, name string) (here, rootOnly bool) {
+func (d *Daemon) skillHere(ctx context.Context, r store.Reader, a *v1.Agent, env map[string]string, name string) (here, rootOnly bool) {
 	if a.Kind != claude.Kind && !mcpTrimKind(a.Kind) {
 		return false, false // it loads no skills through the mesh
 	}
@@ -299,14 +357,34 @@ func (d *Daemon) skillHere(a *v1.Agent, env map[string]string, name string) (her
 		}
 		here = true
 	}
-	dirs := []string{filepath.Join(a.Worktree, ".agents/skills")}
-	if a.Kind == claude.Kind {
-		dirs = []string{filepath.Join(a.Worktree, ".claude/skills")}
-		if home := claude.ConfigHome(env); home != "" {
-			dirs = append(dirs, filepath.Join(home, "skills"))
-		}
+	if here {
+		return true, false
 	}
-	return here || slices.ContainsFunc(dirs, has), false
+	cwd := d.agentCwd(a)
+	switch a.Kind {
+	case claude.Kind:
+		return has(filepath.Join(cwd, ".claude/skills")) || has(filepath.Join(claude.ConfigHome(env), "skills")), false
+	case opencode.Kind:
+		// Its own folders and, for a worker, the other CLIs'; a lean launch leaves the user's own config out.
+		dirs := []string{filepath.Join(cwd, ".opencode/skills"), filepath.Join(cwd, ".opencode/skill")}
+		for _, top := range []string{cwd, env["HOME"]} {
+			dirs = append(dirs, filepath.Join(top, ".agents/skills"), filepath.Join(top, ".claude/skills"))
+		}
+		if !d.opencodeLeanOn(r) {
+			conf := filepath.Join(orDefault(env["XDG_CONFIG_HOME"], filepath.Join(env["HOME"], ".config")), "opencode")
+			dirs = append(dirs, filepath.Join(conf, "skills"), filepath.Join(conf, "skill"))
+		}
+		return slices.ContainsFunc(dirs, has), false
+	}
+	// The others' adapters read their skill folders, and only files, to list their commands.
+	ad, err := d.rt.adapters.Get(a.Kind)
+	if err != nil {
+		return false, false
+	}
+	res, err := ad.ListCommands(ctx, connect.NewRequest(&adapterv1.ListCommandsRequest{Cwd: cwd, Env: env}))
+	return err == nil && slices.ContainsFunc(res.Msg.Commands, func(c *v1.AgentCommand) bool {
+		return c.Source != "builtin" && (c.Name == name || strings.HasSuffix(c.Name, ":"+name))
+	}), false
 }
 
 // spawnWork is what a spawn says of its build: its `--ui`, else its task's `Front-end:` line. Work that is drawings

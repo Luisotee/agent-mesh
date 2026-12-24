@@ -949,11 +949,13 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 			// it never gets the phase.
 			if req.Msg.Type == v1.MessageType_MESSAGE_TYPE_PLAN && to.Id == self.ParentId && !self.Pinned &&
 				(self.Phase == v1.AgentPhase_AGENT_PHASE_UNSPECIFIED || self.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING) {
-				endExecution(self)
 				if !adapter.ReadOnly(self.Role) {
-					replanned(self)
+					if self.Phase == v1.AgentPhase_AGENT_PHASE_EXECUTING {
+						replanned(self) // a first plan leaves what its lead said at the spawn
+					}
 					self.Job = "plan" // it plans now: its effort and any limit move are a planner's, as at a `--plan` spawn
 				}
+				endExecution(self)
 				if err := setPhase(t, self, v1.AgentPhase_AGENT_PHASE_PLANNING, "plan sent"); err != nil {
 					return err
 				}
@@ -1026,6 +1028,12 @@ func (d *Daemon) SendMessage(ctx context.Context, req *connect.Request[v1.SendMe
 		}
 		if replan && !stopped(to) {
 			if err := d.replanTask(t, to, req.Msg.Tier, req.Msg.Effort); err != nil {
+				return err
+			}
+		}
+		// A stopped agent's direct or planned task says it in `revive`, which picks its model by it.
+		if req.Msg.Type == v1.MessageType_MESSAGE_TYPE_TASK && fromParent && (!stopped(to) || !direct && !replan) {
+			if err := d.taskWork(ctx, t, to, req.Msg.Body); err != nil {
 				return err
 			}
 		}
