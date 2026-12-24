@@ -1366,11 +1366,52 @@ public interface AgentOrBuilder extends
 
   /**
    * <pre>
+   * Whether a worker's build is front-end work (job `build_ui`), kept while it plans; unset when nobody has said.
+   * </pre>
+   *
+   * <code>optional bool ui = 75 [json_name = "ui"];</code>
+   * @return Whether the ui field is set.
+   */
+  boolean hasUi();
+  /**
+   * <pre>
+   * Whether a worker's build is front-end work (job `build_ui`), kept while it plans; unset when nobody has said.
+   * </pre>
+   *
+   * <code>optional bool ui = 75 [json_name = "ui"];</code>
+   * @return The ui.
+   */
+  boolean getUi();
+
+  /**
+   * <pre>
+   * What said so: `named` (`--ui`), `task` or `plan` (its `Front-end:` line), `files` (those the plan names), `earlier`
+   * (the work before a re-plan). Empty with `ui` unset.
+   * </pre>
+   *
+   * <code>string ui_by = 76 [json_name = "uiBy"];</code>
+   * @return The uiBy.
+   */
+  java.lang.String getUiBy();
+  /**
+   * <pre>
+   * What said so: `named` (`--ui`), `task` or `plan` (its `Front-end:` line), `files` (those the plan names), `earlier`
+   * (the work before a re-plan). Empty with `ui` unset.
+   * </pre>
+   *
+   * <code>string ui_by = 76 [json_name = "uiBy"];</code>
+   * @return The bytes for uiBy.
+   */
+  com.google.protobuf.ByteString
+      getUiByBytes();
+
+  /**
+   * <pre>
    * How far a worker's task has got past building, for the ring round its icon. It only goes forward, until the
    * next task. An app shows the later of it and what the phase says (planning, else building).
    * </pre>
    *
-   * <code>.agentmesh.v1.AgentStep step = 75 [json_name = "step"];</code>
+   * <code>.agentmesh.v1.AgentStep step = 77 [json_name = "step"];</code>
    * @return The enum numeric value on the wire for step.
    */
   int getStepValue();
@@ -1380,7 +1421,7 @@ public interface AgentOrBuilder extends
    * next task. An app shows the later of it and what the phase says (planning, else building).
    * </pre>
    *
-   * <code>.agentmesh.v1.AgentStep step = 75 [json_name = "step"];</code>
+   * <code>.agentmesh.v1.AgentStep step = 77 [json_name = "step"];</code>
    * @return The step.
    */
   dev.agentmesh.gen.agentmesh.v1.AgentStep getStep();

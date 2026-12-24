@@ -904,6 +904,60 @@ public  final class SwitchAgentRequest extends
     now_ = false;
   }
 
+  public static final int UI_FIELD_NUMBER = 15;
+  private boolean ui_;
+  /**
+   * <pre>
+   * Mark a worker's build as front-end work, or not (`--ui`, `--ui=false`). Alone it picks the model again on its tier
+   * and CLI; a planner keeps its model and builds as marked once approved. It may go with a tier, model, effort or kind.
+   * </pre>
+   *
+   * <code>optional bool ui = 15 [json_name = "ui"];</code>
+   * @return Whether the ui field is set.
+   */
+  @java.lang.Override
+  public boolean hasUi() {
+    return ((bitField0_ & 0x00000004) != 0);
+  }
+  /**
+   * <pre>
+   * Mark a worker's build as front-end work, or not (`--ui`, `--ui=false`). Alone it picks the model again on its tier
+   * and CLI; a planner keeps its model and builds as marked once approved. It may go with a tier, model, effort or kind.
+   * </pre>
+   *
+   * <code>optional bool ui = 15 [json_name = "ui"];</code>
+   * @return The ui.
+   */
+  @java.lang.Override
+  public boolean getUi() {
+    return ui_;
+  }
+  /**
+   * <pre>
+   * Mark a worker's build as front-end work, or not (`--ui`, `--ui=false`). Alone it picks the model again on its tier
+   * and CLI; a planner keeps its model and builds as marked once approved. It may go with a tier, model, effort or kind.
+   * </pre>
+   *
+   * <code>optional bool ui = 15 [json_name = "ui"];</code>
+   * @param value The ui to set.
+   */
+  private void setUi(boolean value) {
+    bitField0_ |= 0x00000004;
+    ui_ = value;
+  }
+  /**
+   * <pre>
+   * Mark a worker's build as front-end work, or not (`--ui`, `--ui=false`). Alone it picks the model again on its tier
+   * and CLI; a planner keeps its model and builds as marked once approved. It may go with a tier, model, effort or kind.
+   * </pre>
+   *
+   * <code>optional bool ui = 15 [json_name = "ui"];</code>
+   */
+  private void clearUi() {
+    bitField0_ = (bitField0_ & ~0x00000004);
+    ui_ = false;
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.SwitchAgentRequest parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1908,6 +1962,62 @@ public  final class SwitchAgentRequest extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Mark a worker's build as front-end work, or not (`--ui`, `--ui=false`). Alone it picks the model again on its tier
+     * and CLI; a planner keeps its model and builds as marked once approved. It may go with a tier, model, effort or kind.
+     * </pre>
+     *
+     * <code>optional bool ui = 15 [json_name = "ui"];</code>
+     * @return Whether the ui field is set.
+     */
+    @java.lang.Override
+    public boolean hasUi() {
+      return instance.hasUi();
+    }
+    /**
+     * <pre>
+     * Mark a worker's build as front-end work, or not (`--ui`, `--ui=false`). Alone it picks the model again on its tier
+     * and CLI; a planner keeps its model and builds as marked once approved. It may go with a tier, model, effort or kind.
+     * </pre>
+     *
+     * <code>optional bool ui = 15 [json_name = "ui"];</code>
+     * @return The ui.
+     */
+    @java.lang.Override
+    public boolean getUi() {
+      return instance.getUi();
+    }
+    /**
+     * <pre>
+     * Mark a worker's build as front-end work, or not (`--ui`, `--ui=false`). Alone it picks the model again on its tier
+     * and CLI; a planner keeps its model and builds as marked once approved. It may go with a tier, model, effort or kind.
+     * </pre>
+     *
+     * <code>optional bool ui = 15 [json_name = "ui"];</code>
+     * @param value The ui to set.
+     * @return This builder for chaining.
+     */
+    public Builder setUi(boolean value) {
+      copyOnWrite();
+      instance.setUi(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Mark a worker's build as front-end work, or not (`--ui`, `--ui=false`). Alone it picks the model again on its tier
+     * and CLI; a planner keeps its model and builds as marked once approved. It may go with a tier, model, effort or kind.
+     * </pre>
+     *
+     * <code>optional bool ui = 15 [json_name = "ui"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearUi() {
+      copyOnWrite();
+      instance.clearUi();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.SwitchAgentRequest)
   }
   @java.lang.Override
@@ -1939,11 +2049,12 @@ public  final class SwitchAgentRequest extends
             "chain_",
             "runId_",
             "now_",
+            "ui_",
           };
           java.lang.String info =
-              "\u0000\u000e\u0000\u0001\u0001\u000e\u000e\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
+              "\u0000\u000f\u0000\u0001\u0001\u000f\u000f\u0000\u0000\u0000\u0001\u1009\u0000\u0002" +
               "\u0208\u0003\u0208\u0004\u0208\u0005\u0208\u0006\u0007\u0007\u0208\b\u0208\t\u1009" +
-              "\u0001\n\u0208\u000b\u0208\f\u0007\r\u0208\u000e\u0007";
+              "\u0001\n\u0208\u000b\u0208\f\u0007\r\u0208\u000e\u0007\u000f\u1007\u0002";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

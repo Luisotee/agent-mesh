@@ -1,16 +1,17 @@
 //! The rail: the Operator pinned on top, then every project that has something running, then the
 //! way to the quiet ones.
 
-use agent_mesh_client::lists::{Bucket, Lead, Lists};
+use agent_mesh_client::lists::{Bucket, Lead, Lists, Stage};
+use agent_mesh_client::proto::AgentState;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::ContextMenuExt as _;
-use gpui_kit::component::v_flex;
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::entries::{Act, Target, item};
-use crate::look;
-use crate::parts::{self, Avatar, Light, Room, Tip as _};
+use crate::look::{self, Entry};
+use crate::parts::{self, Avatar, LeadAt, Room, Tip as _};
 use crate::shell::{Page, Shell};
 use crate::theme::Rail;
 
@@ -26,20 +27,38 @@ fn caption(text: impl Into<SharedString>, color: Hsla, weight: f32) -> Div {
 }
 
 /// What a lead is at; its agents' work counts as its own.
-pub(crate) fn light(lists: &Lists, lead: &Lead) -> Light {
-    let at = |id: &str, bucket| lists.agents.get(id).is_some_and(|v| v.bucket == bucket);
-    if lead.needs > 0 {
-        Light::Need
+fn lead_at(lists: &Lists, lead: &Lead) -> LeadAt {
+    let view = lead.agent.as_ref().and_then(|a| lists.agents.get(&a.id));
+    let at = |bucket| view.is_some_and(|v| v.bucket == bucket);
+    if lead.needs > 0 || view.is_some_and(|v| v.stage == Some(Stage::NeedsYou)) {
+        LeadAt::Asks
+    } else if at(Bucket::Failed) {
+        LeadAt::Failed
     } else if lead.agents().any(|a| look::working(a, lists.agents.get(&a.id).map(|v| &**v))) {
-        Light::Working
-    } else if lead.agent.as_ref().is_some_and(|a| at(&a.id, Bucket::Later)) {
-        Light::Later
+        LeadAt::Working
+    } else if lead.agent.as_ref().is_some_and(|a| a.state() == AgentState::Limited) {
+        LeadAt::Held
+    } else if at(Bucket::Later) {
+        LeadAt::Waiting
     } else {
-        Light::Idle
+        LeadAt::Idle
     }
 }
 
 impl Shell {
+    /// A badge for each lead of a project, those that need the user first, and a number for the rest.
+    pub(crate) fn badges(&self, e: &Entry<'_>, cx: &mut Context<Self>) -> Div {
+        let rail = Rail::of(cx);
+        let color = self.tone_of(e).color;
+        let mut leads: Vec<(LeadAt, &str)> = e.leads.iter().map(|l| (lead_at(e.lists, l), l.run.id.as_str())).collect();
+        leads.sort_by_key(|(at, _)| *at);
+        let more = leads.len().saturating_sub(parts::BADGES);
+        let marks: Vec<Div> = leads.into_iter().take(parts::BADGES).map(|(at, run)| parts::lead_badge(at, color, self.acted(&format!("badge-{run}"), at as u64, cx), cx)).collect();
+        h_flex().flex_none().justify_center().gap(px(2.)).children(marks).when(more > 0, |el| {
+            el.child(div().h(px(20.)).px(px(4.)).rounded_full().bg(rail.soft).flex().items_center().text_size(px(11.)).font_weight(FontWeight::BOLD).text_color(rail.fg).child(format!("+{more}")))
+        })
+    }
+
     pub(crate) fn render_rail(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let rail = Rail::of(cx);
         let entries = self.entries();
@@ -67,8 +86,7 @@ impl Shell {
                     .child(
                         Avatar::new(56., IconName::Waypoints, rail.fg, rail.bg)
                             .badge(status.as_ref().map_or(parts::Badge::None, |s| s.badge))
-                            .says(status.as_ref().map(|s| s.words.clone()).unwrap_or_default())
-                            .working(status.as_ref().is_some_and(|s| s.working)),
+                            .says(status.as_ref().map(|s| s.words.clone()).unwrap_or_default()),
                     )
                     .child(caption("Operator", if operator_open { rail.fg } else { rail.muted }, 650.)),
             );
@@ -115,35 +133,14 @@ impl Shell {
             .children(shown.iter().map(|e| {
                 let tone = self.tone_of(e);
                 let on = !operator_open && !app_screen && !self.nav.all_projects && open == Some(e.key.as_str());
-                let leads = self.ranked(e, &e.leads);
-                let lights: Vec<Light> = leads.iter().map(|l| light(e.lists, l)).collect();
-                let working = lights.contains(&Light::Working);
-                let at = |l: &Lead, bucket| l.agent.as_ref().is_some_and(|a| e.lists.agents.get(&a.id).is_some_and(|v| v.bucket == bucket));
-                // Idle when every lead wants a prompt; a clock when none works and one waits for a time.
-                let state = if !leads.is_empty() && !working && leads.iter().all(|l| at(l, Bucket::Idle)) {
-                    parts::Badge::Idle
-                } else if !working && leads.iter().any(|l| at(l, Bucket::Later)) {
-                    parts::Badge::Later
-                } else {
-                    parts::Badge::None
-                };
-                // Questions, not the agents that ask them, as the leads' rows count them; the number wins the corner.
-                let waits = e.leads.iter().map(|l| look::questions_of(e.lists, l)).sum::<usize>().max(e.needs);
-                let new = waits == 0 && e.leads.iter().any(|l| self.unread(l));
-                let state = if new { parts::Badge::None } else { state };
+                let asks = e.leads.iter().any(|l| lead_at(e.lists, l) == LeadAt::Asks);
+                let new = !asks && e.leads.iter().any(|l| self.unread(l));
                 let dot = new.then(|| div().absolute().top(px(-3.)).right(px(-3.)).size(px(12.)).rounded_full().bg(rail.fg));
-                let several = lights.len() > 1;
                 // Each lead and what it is at, one a line.
-                let said = several.then(|| {
-                    let lines = leads.iter().zip(&lights).map(|(l, light)| format!("{}: {}", if l.run.title.is_empty() { "New run" } else { &l.run.title }, light.word()));
+                let said = (!e.leads.is_empty()).then(|| {
+                    let lines = self.ranked(e, &e.leads).into_iter().map(|l| format!("{}: {}", if l.run.title.is_empty() { "New run" } else { &l.run.title }, lead_at(e.lists, l).word()));
                     SharedString::from(format!("{}\n{}", e.name, lines.collect::<Vec<_>>().join("\n")))
                 });
-                // The ring is a circle round the square tile, wide enough to clear its corners, and under its badges.
-                let ring = if several {
-                    Some(div().absolute().top(px(-9.)).left(px(-9.)).child(parts::lead_ring(70., &lights, cx)))
-                } else {
-                    working.then(|| div().absolute().top(px(-7.)).left(px(-7.)).child(parts::spinner(66., rail.fg)))
-                };
                 let key = e.key.clone();
                 let name = SharedString::from(e.name.to_owned());
                 let (menu, me) = (self.project_menu(e), me.clone());
@@ -154,10 +151,11 @@ impl Shell {
                         v_flex()
                             .w_full()
                             .items_center()
-                            .gap(px(7.))
+                            .gap(px(5.))
                             .pt(px(11.))
                             .pb(px(8.))
-                            .child(div().relative().when(several, |el| el.mb(px(3.))).children(ring).child(parts::tile(52., self.icon_of(e), tone.color, waits, state, cx)).children(dot))
+                            .child(div().relative().child(parts::tile(52., self.icon_of(e), tone.color, cx)).children(dot))
+                            .children((!e.leads.is_empty()).then(|| self.badges(e, cx)))
                             .child(caption(name, if on { tone.color } else { rail.muted }, if on { 700. } else { 600. })),
                     );
                 let weight = if on { 700. } else { 600. };

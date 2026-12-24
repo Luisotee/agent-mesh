@@ -60,6 +60,7 @@ public  final class Agent extends
     pinWhy_ = "";
     pinBy_ = "";
     connectors_ = emptyProtobufList();
+    uiBy_ = "";
   }
   private int bitField0_;
   public static final int ID_FIELD_NUMBER = 1;
@@ -4678,7 +4679,129 @@ public  final class Agent extends
     bitField0_ = (bitField0_ & ~0x00000040);
   }
 
-  public static final int STEP_FIELD_NUMBER = 75;
+  public static final int UI_FIELD_NUMBER = 75;
+  private boolean ui_;
+  /**
+   * <pre>
+   * Whether a worker's build is front-end work (job `build_ui`), kept while it plans; unset when nobody has said.
+   * </pre>
+   *
+   * <code>optional bool ui = 75 [json_name = "ui"];</code>
+   * @return Whether the ui field is set.
+   */
+  @java.lang.Override
+  public boolean hasUi() {
+    return ((bitField0_ & 0x00000080) != 0);
+  }
+  /**
+   * <pre>
+   * Whether a worker's build is front-end work (job `build_ui`), kept while it plans; unset when nobody has said.
+   * </pre>
+   *
+   * <code>optional bool ui = 75 [json_name = "ui"];</code>
+   * @return The ui.
+   */
+  @java.lang.Override
+  public boolean getUi() {
+    return ui_;
+  }
+  /**
+   * <pre>
+   * Whether a worker's build is front-end work (job `build_ui`), kept while it plans; unset when nobody has said.
+   * </pre>
+   *
+   * <code>optional bool ui = 75 [json_name = "ui"];</code>
+   * @param value The ui to set.
+   */
+  private void setUi(boolean value) {
+    bitField0_ |= 0x00000080;
+    ui_ = value;
+  }
+  /**
+   * <pre>
+   * Whether a worker's build is front-end work (job `build_ui`), kept while it plans; unset when nobody has said.
+   * </pre>
+   *
+   * <code>optional bool ui = 75 [json_name = "ui"];</code>
+   */
+  private void clearUi() {
+    bitField0_ = (bitField0_ & ~0x00000080);
+    ui_ = false;
+  }
+
+  public static final int UI_BY_FIELD_NUMBER = 76;
+  private java.lang.String uiBy_;
+  /**
+   * <pre>
+   * What said so: `named` (`--ui`), `task` or `plan` (its `Front-end:` line), `files` (those the plan names), `earlier`
+   * (the work before a re-plan). Empty with `ui` unset.
+   * </pre>
+   *
+   * <code>string ui_by = 76 [json_name = "uiBy"];</code>
+   * @return The uiBy.
+   */
+  @java.lang.Override
+  public java.lang.String getUiBy() {
+    return uiBy_;
+  }
+  /**
+   * <pre>
+   * What said so: `named` (`--ui`), `task` or `plan` (its `Front-end:` line), `files` (those the plan names), `earlier`
+   * (the work before a re-plan). Empty with `ui` unset.
+   * </pre>
+   *
+   * <code>string ui_by = 76 [json_name = "uiBy"];</code>
+   * @return The bytes for uiBy.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getUiByBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(uiBy_);
+  }
+  /**
+   * <pre>
+   * What said so: `named` (`--ui`), `task` or `plan` (its `Front-end:` line), `files` (those the plan names), `earlier`
+   * (the work before a re-plan). Empty with `ui` unset.
+   * </pre>
+   *
+   * <code>string ui_by = 76 [json_name = "uiBy"];</code>
+   * @param value The uiBy to set.
+   */
+  private void setUiBy(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    uiBy_ = value;
+  }
+  /**
+   * <pre>
+   * What said so: `named` (`--ui`), `task` or `plan` (its `Front-end:` line), `files` (those the plan names), `earlier`
+   * (the work before a re-plan). Empty with `ui` unset.
+   * </pre>
+   *
+   * <code>string ui_by = 76 [json_name = "uiBy"];</code>
+   */
+  private void clearUiBy() {
+
+    uiBy_ = getDefaultInstance().getUiBy();
+  }
+  /**
+   * <pre>
+   * What said so: `named` (`--ui`), `task` or `plan` (its `Front-end:` line), `files` (those the plan names), `earlier`
+   * (the work before a re-plan). Empty with `ui` unset.
+   * </pre>
+   *
+   * <code>string ui_by = 76 [json_name = "uiBy"];</code>
+   * @param value The bytes for uiBy to set.
+   */
+  private void setUiByBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    uiBy_ = value.toStringUtf8();
+
+  }
+
+  public static final int STEP_FIELD_NUMBER = 77;
   private int step_;
   /**
    * <pre>
@@ -4686,7 +4809,7 @@ public  final class Agent extends
    * next task. An app shows the later of it and what the phase says (planning, else building).
    * </pre>
    *
-   * <code>.agentmesh.v1.AgentStep step = 75 [json_name = "step"];</code>
+   * <code>.agentmesh.v1.AgentStep step = 77 [json_name = "step"];</code>
    * @return The enum numeric value on the wire for step.
    */
   @java.lang.Override
@@ -4699,7 +4822,7 @@ public  final class Agent extends
    * next task. An app shows the later of it and what the phase says (planning, else building).
    * </pre>
    *
-   * <code>.agentmesh.v1.AgentStep step = 75 [json_name = "step"];</code>
+   * <code>.agentmesh.v1.AgentStep step = 77 [json_name = "step"];</code>
    * @return The step.
    */
   @java.lang.Override
@@ -4713,7 +4836,7 @@ public  final class Agent extends
    * next task. An app shows the later of it and what the phase says (planning, else building).
    * </pre>
    *
-   * <code>.agentmesh.v1.AgentStep step = 75 [json_name = "step"];</code>
+   * <code>.agentmesh.v1.AgentStep step = 77 [json_name = "step"];</code>
    * @param value The enum numeric value on the wire for step to set.
    */
   private void setStepValue(int value) {
@@ -4725,7 +4848,7 @@ public  final class Agent extends
    * next task. An app shows the later of it and what the phase says (planning, else building).
    * </pre>
    *
-   * <code>.agentmesh.v1.AgentStep step = 75 [json_name = "step"];</code>
+   * <code>.agentmesh.v1.AgentStep step = 77 [json_name = "step"];</code>
    * @param value The step to set.
    * @throws IllegalArgumentException if UNRECOGNIZED is provided.
    */
@@ -4739,7 +4862,7 @@ public  final class Agent extends
    * next task. An app shows the later of it and what the phase says (planning, else building).
    * </pre>
    *
-   * <code>.agentmesh.v1.AgentStep step = 75 [json_name = "step"];</code>
+   * <code>.agentmesh.v1.AgentStep step = 77 [json_name = "step"];</code>
    */
   private void clearStep() {
 
@@ -9603,11 +9726,137 @@ public  final class Agent extends
 
     /**
      * <pre>
+     * Whether a worker's build is front-end work (job `build_ui`), kept while it plans; unset when nobody has said.
+     * </pre>
+     *
+     * <code>optional bool ui = 75 [json_name = "ui"];</code>
+     * @return Whether the ui field is set.
+     */
+    @java.lang.Override
+    public boolean hasUi() {
+      return instance.hasUi();
+    }
+    /**
+     * <pre>
+     * Whether a worker's build is front-end work (job `build_ui`), kept while it plans; unset when nobody has said.
+     * </pre>
+     *
+     * <code>optional bool ui = 75 [json_name = "ui"];</code>
+     * @return The ui.
+     */
+    @java.lang.Override
+    public boolean getUi() {
+      return instance.getUi();
+    }
+    /**
+     * <pre>
+     * Whether a worker's build is front-end work (job `build_ui`), kept while it plans; unset when nobody has said.
+     * </pre>
+     *
+     * <code>optional bool ui = 75 [json_name = "ui"];</code>
+     * @param value The ui to set.
+     * @return This builder for chaining.
+     */
+    public Builder setUi(boolean value) {
+      copyOnWrite();
+      instance.setUi(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Whether a worker's build is front-end work (job `build_ui`), kept while it plans; unset when nobody has said.
+     * </pre>
+     *
+     * <code>optional bool ui = 75 [json_name = "ui"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearUi() {
+      copyOnWrite();
+      instance.clearUi();
+      return this;
+    }
+
+    /**
+     * <pre>
+     * What said so: `named` (`--ui`), `task` or `plan` (its `Front-end:` line), `files` (those the plan names), `earlier`
+     * (the work before a re-plan). Empty with `ui` unset.
+     * </pre>
+     *
+     * <code>string ui_by = 76 [json_name = "uiBy"];</code>
+     * @return The uiBy.
+     */
+    @java.lang.Override
+    public java.lang.String getUiBy() {
+      return instance.getUiBy();
+    }
+    /**
+     * <pre>
+     * What said so: `named` (`--ui`), `task` or `plan` (its `Front-end:` line), `files` (those the plan names), `earlier`
+     * (the work before a re-plan). Empty with `ui` unset.
+     * </pre>
+     *
+     * <code>string ui_by = 76 [json_name = "uiBy"];</code>
+     * @return The bytes for uiBy.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getUiByBytes() {
+      return instance.getUiByBytes();
+    }
+    /**
+     * <pre>
+     * What said so: `named` (`--ui`), `task` or `plan` (its `Front-end:` line), `files` (those the plan names), `earlier`
+     * (the work before a re-plan). Empty with `ui` unset.
+     * </pre>
+     *
+     * <code>string ui_by = 76 [json_name = "uiBy"];</code>
+     * @param value The uiBy to set.
+     * @return This builder for chaining.
+     */
+    public Builder setUiBy(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setUiBy(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What said so: `named` (`--ui`), `task` or `plan` (its `Front-end:` line), `files` (those the plan names), `earlier`
+     * (the work before a re-plan). Empty with `ui` unset.
+     * </pre>
+     *
+     * <code>string ui_by = 76 [json_name = "uiBy"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearUiBy() {
+      copyOnWrite();
+      instance.clearUiBy();
+      return this;
+    }
+    /**
+     * <pre>
+     * What said so: `named` (`--ui`), `task` or `plan` (its `Front-end:` line), `files` (those the plan names), `earlier`
+     * (the work before a re-plan). Empty with `ui` unset.
+     * </pre>
+     *
+     * <code>string ui_by = 76 [json_name = "uiBy"];</code>
+     * @param value The bytes for uiBy to set.
+     * @return This builder for chaining.
+     */
+    public Builder setUiByBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setUiByBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
      * How far a worker's task has got past building, for the ring round its icon. It only goes forward, until the
      * next task. An app shows the later of it and what the phase says (planning, else building).
      * </pre>
      *
-     * <code>.agentmesh.v1.AgentStep step = 75 [json_name = "step"];</code>
+     * <code>.agentmesh.v1.AgentStep step = 77 [json_name = "step"];</code>
      * @return The enum numeric value on the wire for step.
      */
     @java.lang.Override
@@ -9620,7 +9869,7 @@ public  final class Agent extends
      * next task. An app shows the later of it and what the phase says (planning, else building).
      * </pre>
      *
-     * <code>.agentmesh.v1.AgentStep step = 75 [json_name = "step"];</code>
+     * <code>.agentmesh.v1.AgentStep step = 77 [json_name = "step"];</code>
      * @param value The step to set.
      * @throws IllegalArgumentException if UNRECOGNIZED is provided.
      * @return This builder for chaining.
@@ -9636,7 +9885,7 @@ public  final class Agent extends
      * next task. An app shows the later of it and what the phase says (planning, else building).
      * </pre>
      *
-     * <code>.agentmesh.v1.AgentStep step = 75 [json_name = "step"];</code>
+     * <code>.agentmesh.v1.AgentStep step = 77 [json_name = "step"];</code>
      * @return The step.
      */
     @java.lang.Override
@@ -9649,7 +9898,7 @@ public  final class Agent extends
      * next task. An app shows the later of it and what the phase says (planning, else building).
      * </pre>
      *
-     * <code>.agentmesh.v1.AgentStep step = 75 [json_name = "step"];</code>
+     * <code>.agentmesh.v1.AgentStep step = 77 [json_name = "step"];</code>
      * @param value The enum numeric value on the wire for step to set.
      * @return This builder for chaining.
      */
@@ -9664,7 +9913,7 @@ public  final class Agent extends
      * next task. An app shows the later of it and what the phase says (planning, else building).
      * </pre>
      *
-     * <code>.agentmesh.v1.AgentStep step = 75 [json_name = "step"];</code>
+     * <code>.agentmesh.v1.AgentStep step = 77 [json_name = "step"];</code>
      * @return This builder for chaining.
      */
     public Builder clearStep() {
@@ -9763,10 +10012,12 @@ public  final class Agent extends
             "pinBy_",
             "connectors_",
             "userTurnAt_",
+            "ui_",
+            "uiBy_",
             "step_",
           };
           java.lang.String info =
-              "\u0000J\u0000\u0001\u0001KJ\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
+              "\u0000L\u0000\u0001\u0001ML\u0000\u0005\u0000\u0001\u0208\u0002\u0208\u0003\u0208" +
               "\u0004\f\u0005\u0208\u0006\u0208\u0007\u0208\b\u0208\t\u0208\n\u0208\u000b\u0208" +
               "\f\u0208\r\u0208\u000e\f\u000f\u0004\u0010\u0208\u0011\u1009\u0000\u0012\u1009\u0001" +
               "\u0013\u0004\u0014\f\u0015\u0208\u0016\u0208\u0017\f\u0018\u0007\u0019\u0007\u001a" +
@@ -9774,7 +10025,7 @@ public  final class Agent extends
               "!\u1009\u0004\"\u1009\u0005#\u0007$\u021a%\u0007&\u0007\'\u0208(\u0004)\u0003*\u0007" +
               "+\u0007,\u0007-\u0208.\u0208/\u02080\u02081\u02082\u02083\u00074\u02085\u02086\u021a" +
               "7\u00078\u02089\u0208:\u0208;\u0208<\u021a>\u0208?\u0004@\u0208A\u0208B\u0208C\u0208" +
-              "D\u0208E\u0007F\u0208G\u0208H\u0208I\u021aJ\u1009\u0006K\f";
+              "D\u0208E\u0007F\u0208G\u0208H\u0208I\u021aJ\u1009\u0006K\u1007\u0007L\u0208M\f";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

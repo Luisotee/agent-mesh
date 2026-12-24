@@ -263,6 +263,12 @@ From the peers' inventories (2026-11-25, run m93a9; ask `paseo-research` or `orc
 
 **New for you** (2026-12-24). The host keeps what is new on a lead and what the user has read, so what is read on one device is read on all (`Run.news_seq`, `Run.read_seq`, `MarkRead`). News is: a turn of the lead that the user's own word started (`Agent.user_turn_at`: a prompt from an app, keys in its terminal, their message) ending; any agent's message to `user` in its run; the run finishing. A turn that agents' mail started is not news, and neither is what they say to each other, progress or tool use. Everything told before the update counts as read. The desktop app in Rust and Android show it; the Electron and web clients don't. The bell's panel has "Waiting for you" and "New" only, no list of earlier ones, in every client (the user, 2026-12-24).
 
+**Working icons** (2026-12-24, the user's choice; the Rust app, then the web client and Android). Nothing on screen repeats or turns forever; idle costs nothing.
+- An agent's disc is lit in its project's colour while it works, with what it does as its glyph (building, fixing, reviewing, researching, planning, checks, answering); waiting and quiet ones are outlines. The icon acts once when that changes.
+- Workers alone carry a ring of four parts (plan, build, review, checks). `Agent.step` says how far a worker's task is past building (`agent_step_changed`): review once its pull request is open or it asked a review round, checks once every reviewer of the round is judged, done once it reported. Plan and build come from `Agent.phase`. It goes back only when a new task starts.
+- A light runs once along the tree from a message's sender to its receiver (`message_sent`). At most three at once and one a pair; the rest of a burst is not shown, none is queued.
+- Under a project's tile, a badge per lead: asks you, failed, working (the team's work counts), at a limit, idle, in that order; three, then "+N". The working symbol is a solid gear that turns a quarter once as the lead goes to work; which gear is not settled.
+
 **What reads as working** (2026-12-24). An agent is at work only while a turn, a helper or a job of its own runs. A wait it declared, or one for an answer, reads as waiting: what it waits for may be a person's or its lead's message, and a lead and its worker can each wait for the other. The daemon sees the jobs of Claude Code, OpenCode and Antigravity; on Codex, Cursor and Copilot a job waited on reads as waiting.
 
 ### Files, editor and browser
