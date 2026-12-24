@@ -289,13 +289,6 @@ export type JumpTarget =
   | { kind: 'message'; agentId: string; messageId: string }
   | { kind: 'chat' | 'terminal' | 'pr'; agentId: string }
 
-/** The place a waiting row is: its message's card (in the chat), the agent's terminal, or the pull request (its owner, with the side panel). */
-export function waitingTarget(w: Waiting): JumpTarget {
-  if (w.kind === 'pr') return { kind: 'pr', agentId: w.agent.id }
-  if (w.kind === 'input') return { kind: 'terminal', agentId: w.agent.id }
-  return w.message ? { kind: 'message', agentId: w.agent.id, messageId: w.message.id } : { kind: 'chat', agentId: w.agent.id }
-}
-
 const KIND: Partial<Record<WaitingKind, Waiting['kind']>> = {
   [WaitingKind.PLAN]: 'plan',
   [WaitingKind.QUESTION]: 'question',

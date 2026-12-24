@@ -398,6 +398,10 @@ func executorParent(r store.Reader, pred *v1.Agent) string {
 // none), so an unmarked task is never taken as planned (impliedPlan).
 type successorCtxKey struct{}
 
+// spawnCheckCtxKey marks a spawn that is only checked: SpawnAgent runs every refusal it has and returns, with no agent,
+// before it makes or stores anything. What is left to fail is the launch itself.
+type spawnCheckCtxKey struct{}
+
 // spawnSuccessor starts the successor worker every hand-over path spawns: a new worker in the predecessor's run
 // and repo, as req says (its base and first task). Which tier, model or effort it runs on is the spawn's own pick
 // when none is named.
@@ -669,7 +673,7 @@ func (d *Daemon) switchExecuting(ctx context.Context, actor *v1.Actor, pred *v1.
 	// cancellation does not reach.
 	ctx = context.WithoutCancel(ctx)
 	if stopped(pred) {
-		return nil, failedPrecondition("%s has stopped: resume it on a model of its own CLI (mesh resume %s --tier <tier>), then switch it, or retire it and spawn a fresh agent on the other CLI", pred.Name, pred.Name)
+		return d.switchNow(ctx, actor, pred, target, m) // no turn to wait for, and nothing to stop
 	}
 	if !atPrompt(pred.State) {
 		return nil, failedPrecondition("%s is not at its prompt: let it finish its turn, then switch it to another CLI (a successor starts from its branch head, which a turn in progress can still move)", pred.Name)
@@ -708,7 +712,7 @@ func (d *Daemon) switchExecuting(ctx context.Context, actor *v1.Actor, pred *v1.
 	task := d.takeoverTask(r, pred, fmt.Sprintf("Direct task (no plan): you take over from %s (%s/%s), which has been switched "+
 		"mid-conversation to another CLI (%s) and retired. Start from its committed work at %s; its transcript and messages "+
 		"stay readable in this run. Report to your parent as usual.", pred.Name, pred.Kind, orDefaultModel(pred.Model), target, head))
-	exec, err := d.spawnSuccessor(ctx, pred, &v1.SpawnAgentRequest{Meta: m.Meta, Slug: slug, Kind: target, Tier: m.Tier,
+	exec, err := d.spawnSuccessor(withCapReplacing(ctx), pred, &v1.SpawnAgentRequest{Meta: m.Meta, Slug: slug, Kind: target, Tier: m.Tier,
 		Model: m.Model, Effort: m.Effort, Base: head, Task: task, Why: m.Why, Reviews: pred.ReviewBy, Risk: pred.ReviewRisk,
 		Security: pred.Security}, true)
 	if err != nil {
@@ -791,27 +795,27 @@ func (d *Daemon) switchExecuting(ctx context.Context, actor *v1.Actor, pred *v1.
 // switchNow is `mesh switch --kind <other> --now`: a worker moves to another CLI though it is at work. A plain
 // switchExecuting waits for its prompt, which a looping agent never reaches, and a successor that starts while it
 // runs aborts when the agent starts a turn meanwhile; here it is retired first, as meshd's own loop move does
-// (handOverStopped), so no turn can start between its stop and its successor.
+// (handOverStopped), so no turn can start between its stop and its successor. A worker that has stopped already moves the
+// same way, from its branch.
 func (d *Daemon) switchNow(ctx context.Context, actor *v1.Actor, pred *v1.Agent, target string, m *v1.SwitchAgentRequest) (*connect.Response[v1.SwitchAgentResponse], error) {
 	// A move spawns a successor and then links and retires in one write: a caller that hangs up midway (a closed
 	// browser tab) must not leave both agents running unlinked, so it runs to the end on a context the request's
 	// cancellation does not reach.
 	ctx = context.WithoutCancel(ctx)
-	if stopped(pred) {
-		return nil, failedPrecondition("%s has stopped: resume it on a model of its own CLI (mesh resume %s --tier <tier>), then switch it, or retire it and spawn a fresh agent on the other CLI", pred.Name, pred.Name)
+	if pred.ExecutorId != "" && stopped(pred) {
+		return nil, failedPrecondition("%s has handed its work over already (`mesh agents`): switch the agent that has it now", pred.Name)
 	}
 	if pred.ExecutorId != "" {
 		return nil, failedPrecondition("%s has an executor running its plan, which asks it about the plan: let that finish, or retire the executor, before moving it", pred.Name)
 	}
-	// What can be known before the stop: after it the agent is gone, and a refused spawn leaves no one working.
-	if why := d.cliUnavailableReason(target); why != "" {
-		return nil, failedPrecondition("%s", why)
-	}
-	if !d.installed(target) {
-		return nil, failedPrecondition("%s is not installed on this host: install it, then try again", target)
+	if err := d.handedOver(d.store.Read(ctx), pred); err != nil {
+		return nil, err // a planner meshd moved names no executor: asked here too, before anything is looked up for the move
 	}
 	who := orDefault(actor.Name, "its lead")
 	report := "meshd stopped it at the request of " + who
+	if stopped(pred) {
+		report = "it had stopped, and was moved at the request of " + who
+	}
 	why := "switched now by " + who
 	if m.Why != "" {
 		report += ": " + m.Why
@@ -911,6 +915,9 @@ func (d *Daemon) switchRootFor(ctx context.Context, actor *v1.Actor, spawnCtxIn 
 	d.carryToSuccessor(ctx, r, pred, req)
 	if slices.Contains(req.Mcp, browserServer) {
 		req.Task += d.inheritedTabsNote(r, pred)
+	}
+	if !wasStopped {
+		spawnCtx = withCapReplacing(spawnCtx) // its predecessor retires as it takes over
 	}
 	res, err := d.SpawnAgent(spawnCtx, connect.NewRequest(req))
 	if err != nil {

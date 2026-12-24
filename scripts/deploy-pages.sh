@@ -5,7 +5,10 @@
 # the commit on main that was released (docs/releases.md, "Publish the page"); a deploy is atomic, and the previous one
 # stays in the Pages project's history for a rollback.
 #
-#   scripts/deploy-pages.sh [--account-id <id>]
+#   scripts/deploy-pages.sh [--account-id <id>] [--posthog-key <phc_…>]
+#
+# `--posthog-key` is the landing page's public project key (site/ counts its own visits with it; the web client has no
+# analytics), passed to its build as VITE_POSTHOG_KEY; an argument for the same reason as the account id.
 #
 # The credentials are CLOUDFLARE_API_TOKEN (a token with "Cloudflare Pages: Edit" on the account and nothing else) and
 # CLOUDFLARE_ACCOUNT_ID (a Pages-only token cannot look it up). If they are not in the environment, the script sources
@@ -36,12 +39,17 @@ usage() {
 
 # The account-id argument beats the environment and the env file: it is the one way in under `mesh secret run`.
 account_id_arg="" account_id_given=0
+posthog_key="${VITE_POSTHOG_KEY:-}"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --account-id)
       [[ $# -ge 2 ]] || { echo "deploy-pages.sh: --account-id needs a value" >&2; usage 2; }
       account_id_arg="$2" account_id_given=1; shift 2 ;;
     --account-id=*) account_id_arg="${1#--account-id=}" account_id_given=1; shift ;;
+    --posthog-key)
+      [[ $# -ge 2 ]] || { echo "deploy-pages.sh: --posthog-key needs a value" >&2; usage 2; }
+      posthog_key="$2"; shift 2 ;;
+    --posthog-key=*) posthog_key="${1#--posthog-key=}"; shift ;;
     -h|--help) usage 0 ;;
     *) echo "deploy-pages.sh: unknown argument: $1" >&2; usage 2 ;;
   esac
@@ -65,10 +73,13 @@ node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.ex
   || { echo "deploy-pages.sh: wrangler 4 needs Node 22.12 or newer (this is $(node -v))" >&2; exit 1; }
 # No usage reports from wrangler: the page and its build are the whole upload.
 export WRANGLER_SEND_METRICS=false
+[[ -z "$posthog_key" ]] || export VITE_POSTHOG_KEY="$posthog_key"
 
 # Tracked and staged changes only: untracked files are not checked, so one the global git ignore covers
 # (read from the real HOME) cannot block a deploy whose HOME is a scratch dir (`mesh secret run`).
 [[ -z "$(git -C "$repo" status --porcelain --untracked-files=no)" ]] || { echo "deploy-pages.sh: the working tree is dirty: deploy a clean, released commit" >&2; exit 1; }
+# What the builds copy into the site as it is goes out even when git does not track it, ignored files too.
+[[ -z "$(git -C "$repo" ls-files --others -- web/public-web site/public)" ]] || { echo "deploy-pages.sh: untracked files under web/public-web or site/public would be uploaded: remove them" >&2; exit 1; }
 # The build runs code from node_modules: it never gets the token.
 page="$(env -u CLOUDFLARE_API_TOKEN -u CLOUDFLARE_ACCOUNT_ID "$repo/web/scripts/build-hosted.sh")"
 [[ -f "$page/_headers" ]] || { echo "deploy-pages.sh: $page/_headers is missing: the page would go out without its CSP" >&2; exit 1; }

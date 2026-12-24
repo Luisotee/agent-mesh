@@ -81,7 +81,7 @@ export interface OpenedLink {
   hostName: string
 }
 
-export interface DesktopApi {
+export interface PlatformApi {
   hosts: {
     list(): Promise<HostInfo[]>
     add(host: NewHost): Promise<HostInfo>
@@ -107,7 +107,7 @@ export interface DesktopApi {
 
 declare global {
   interface Window {
-    desktop: DesktopApi
+    platform: PlatformApi
   }
 }
 

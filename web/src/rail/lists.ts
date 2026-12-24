@@ -1,0 +1,363 @@
+import { exitKind, heldForLead, isLead, isStandbyPlanner, repoName } from '@/derive'
+import { WaitingKind, AgentWaitKind, type AgentWait, type PendingPermission, type Waiting as WaitingRow } from '@/gen/agentmesh/v1/mesh_pb'
+import type { PullRequest } from '@/gen/agentmesh/v1/pr_pb'
+import { AgentPhase, AgentRole, AgentState, MessageType, RunStatus, type Agent, type Message, type Run } from '@/gen/agentmesh/v1/types_pb'
+import { jsonOf } from '@/prefs'
+import { groupsOf } from '@/sidebar'
+import type { HostState } from '@/store'
+
+/**
+ * The lists the client shows of one host: its projects with their leads, and what each agent is doing. The rules are the
+ * desktop app's (`app/crates/client/src/lists.rs`), so the same agent reads the same in both.
+ */
+
+export type Stage = 'planning' | 'building' | 'review' | 'checks' | 'needs' | 'done' | 'failed'
+
+/** The status bucket an agent is in, in the order they ask for the user. `later` goes on by itself at the time it named. */
+export type Bucket = 'needs' | 'failed' | 'review' | 'working' | 'later' | 'idle' | 'done'
+
+export interface View {
+  /** Two to four words: the title its starter wrote, else its name without its repo's. */
+  name: string
+  stage?: Stage
+  bucket: Bucket
+  /** How many agents of its run an idle lead waits on. */
+  workers: number
+  /** A worker stopped or retired before it reported: its work ended, but it did not finish. */
+  cutShort: boolean
+}
+
+export interface Worker {
+  agent: Agent
+  helpers: Agent[]
+  workers: Worker[]
+  /** It works in another repo than its lead. */
+  elsewhere: boolean
+}
+
+export interface Lead {
+  hostId: string
+  run: Run
+  /** The run's own lead; none for a run that has no agent yet. */
+  agent?: Agent
+  /** Another run's lead that leads this one. */
+  ledBy?: Agent
+  helpers: Agent[]
+  workers: Worker[]
+  /** The agents of the run that are over, the latest first. */
+  finished: Agent[]
+  /** Agents of the run that wait on the user. */
+  needs: number
+  /** It has something new for the user that no device of theirs has read. */
+  unread: boolean
+  last: number
+  created: number
+  /** Closed, or nothing in it is alive. */
+  earlier: boolean
+}
+
+export interface Project {
+  /** Stable across updates and the same on every device: its host, then the repo's folder or `group:<name>`. */
+  key: string
+  hostId: string
+  name: string
+  /** Its folder on the host; empty for a super project. */
+  repo: string
+  /** The projects a super project holds, in the order its group lists them; empty for a project. */
+  parts: Project[]
+  /** A super project's key in `projects.groups`: the folder of its own leads, so never changed by a new name. */
+  group?: string
+  /** The folder a super project's own leads run in, once one has. */
+  folder?: string
+  /** The super project this one is in. */
+  within?: Project
+  /** Its leads; a super project's are those across its repos, each repo keeps its own. */
+  leads: Lead[]
+  earlier: Lead[]
+  /** Runs led from another project with a worker here. */
+  also: Lead[]
+  needs: number
+  newest: number
+  /** The colour the user gave it, by name; empty when none. */
+  colour: string
+  /** The user keeps it in the rail with nothing running (`projects.shown`). */
+  shown: boolean
+}
+
+export interface Lists {
+  projects: Project[]
+  /** The first-run assistant's run, the Operator: a chat of its own, not a project. */
+  operator?: Lead
+  views: Record<string, View>
+  /** Which agents wait on the user, at a dialog of their terminal too. */
+  asking: ReadonlySet<string>
+}
+
+const ms = (t?: { seconds: bigint; nanos: number }) => (t ? Number(t.seconds) * 1000 + Math.floor(t.nanos / 1e6) : 0)
+export const isAlive = (a: Agent) => a.state !== AgentState.EXITED && a.state !== AgentState.RETIRED
+export const isHelper = (a: Agent) => a.role === AgentRole.REVIEWER || a.role === AgentRole.ASKER || a.role === AgentRole.RESEARCHER
+const seenAt = (a: Agent) => Math.max(ms(a.lastActivity), ms(a.createdAt))
+
+/** A turn nothing was heard from for a while. A mirror also reads as unknown when its host can't be reached, so none counts. */
+const isQuiet = (a: Agent) => a.state === AgentState.UNKNOWN && a.needsInput === 0 && !a.remoteId
+
+/** When a declared wait ends, if that is still ahead. */
+export function waitUntil(w: AgentWait | undefined): number | undefined {
+  const at = w?.kind === AgentWaitKind.DECLARED ? ms(w.until) : 0
+  return at > Date.now() ? at : undefined
+}
+
+/** An idle agent on its own background job works on without anyone; one that said it waits for its lead or a person does not. */
+const holdsOnItsOwn = (w: AgentWait | undefined) => w?.kind === AgentWaitKind.BACKGROUND || waitUntil(w) !== undefined
+
+/** Roots first, one that is not retired before the retired ones (of those, the last to lead first); then start order. */
+function order(a: Agent, b: Agent): number {
+  const rank = (x: Agent) => (x.role !== AgentRole.ROOT ? 2 : x.state === AgentState.RETIRED ? 1 : 0)
+  const [ra, rb] = [rank(a), rank(b)]
+  const start = ra === 1 ? ms(b.createdAt) - ms(a.createdAt) : ms(a.createdAt) - ms(b.createdAt)
+  return ra - rb || start || a.name.localeCompare(b.name)
+}
+
+/** A short name for an agent: the one its starter wrote, else its name without its repo's, in words. */
+export function shortName(a: Agent): string {
+  if (a.title.trim()) return a.title.trim()
+  const repo = repoName(a.repo).toLowerCase()
+  const rest = repo && a.name.toLowerCase().startsWith(`${repo}-`) ? a.name.slice(repo.length + 1) : a.name
+  const words = rest.split(/[-_]+/).filter(Boolean).join(' ') || a.name
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+interface Facts {
+  ask?: WaitingRow
+  prompt?: PendingPermission
+  wait?: AgentWait
+  report?: Message
+  helpers: number
+  openPr: boolean
+}
+
+function stageOf(a: Agent, f: Facts): Stage | undefined {
+  const dialog = f.wait?.kind === AgentWaitKind.DIALOG && (a.state === AgentState.IDLE || a.state === AgentState.STARTING)
+  if (f.ask || f.prompt || dialog || ((a.state === AgentState.NEEDS_INPUT || a.state === AgentState.UNKNOWN) && a.needsInput > 0)) return 'needs'
+  if (a.state === AgentState.ERROR || f.report?.type === MessageType.FAILED) return 'failed'
+  const busy = a.state === AgentState.WORKING || a.state === AgentState.STARTING
+  if (f.report?.type === MessageType.DONE && !busy && !isQuiet(a)) return 'done'
+  if (f.helpers > 0) return 'review'
+  const holds = holdsOnItsOwn(f.wait)
+  if (holds && f.openPr) return 'checks'
+  if (a.phase === AgentPhase.PLANNING && isAlive(a)) return 'planning'
+  return holds || a.state === AgentState.WORKING ? 'building' : undefined
+}
+
+function bucketOf(a: Agent, waits: boolean, prs: PullRequest[], goesOn: Bucket | undefined): Bucket {
+  if (waits) return 'needs'
+  if (a.state === AgentState.ERROR || a.state === AgentState.LIMITED) return 'failed'
+  // A lead is never folded away; a worker or helper that ended is history, and its lead is told how.
+  if (a.state === AgentState.EXITED && a.role === AgentRole.ROOT && exitKind(a) === 'failed') return 'failed'
+  // A worker at a tool prompt its lead answers is working, not the user's.
+  if (a.state === AgentState.WORKING || a.state === AgentState.NEEDS_INPUT || a.state === AgentState.STARTING || a.state === AgentState.UNKNOWN) return 'working'
+  if (a.role === AgentRole.WORKER && !a.peer) {
+    if (prs.some((p) => p.state === 'open' && !p.draft)) return 'review'
+    if (prs.length > 0 && prs.every((p) => p.state !== 'open')) return 'done'
+  }
+  return goesOn ?? (a.state === AgentState.IDLE ? 'idle' : 'done')
+}
+
+/** The last `done` or `failed` of each agent, unless a task came after it. */
+function reports(messages: Record<string, Message>): Map<string, Message> {
+  const out = new Map<string, Message>()
+  const all = Object.values(messages).filter((m) => m.type === MessageType.DONE || m.type === MessageType.FAILED || m.type === MessageType.TASK)
+  for (const m of all.sort((a, b) => ms(a.createdAt) - ms(b.createdAt))) {
+    if (m.type === MessageType.TASK) out.delete(m.toId)
+    else if (m.from) out.set(m.from.id, m)
+  }
+  return out
+}
+
+function viewsOf(s: HostState): Record<string, View> {
+  const asks = new Map(s.waiting.filter((w) => w.forUser).map((w) => [w.agentId, w]))
+  const prompts = new Map(s.permissions.filter((p) => !heldForLead(p)).map((p) => [p.agentId, p]))
+  const reported = reports(s.messages)
+  const helpers = new Map<string, number>()
+  const busy = new Map<string, Set<string>>()
+  const add = (key: string, id: string) => busy.set(key, (busy.get(key) ?? new Set()).add(id))
+  for (const a of Object.values(s.agents)) {
+    if (isHelper(a) && isAlive(a) && a.state !== AgentState.IDLE) helpers.set(a.parentId, (helpers.get(a.parentId) ?? 0) + 1)
+    if (a.state === AgentState.WORKING || a.state === AgentState.STARTING || isQuiet(a) || (a.state === AgentState.IDLE && s.agentWaits[a.id]?.kind === AgentWaitKind.BACKGROUND)) {
+      // The agents of another run it leads have the lead as their parent.
+      add(a.runId, a.id)
+      add(a.parentId, a.id)
+    }
+  }
+  const out: Record<string, View> = {}
+  for (const a of Object.values(s.agents)) {
+    const prs = s.pullRequests[a.id]?.pullRequests ?? []
+    const wait = s.agentWaits[a.id]
+    const f: Facts = { ask: asks.get(a.id), prompt: prompts.get(a.id), wait, report: reported.get(a.id), helpers: helpers.get(a.id) ?? 0, openPr: prs.some((p) => p.state === 'open') }
+    const mine = isLead(a) && a.state === AgentState.IDLE ? new Set([...(busy.get(a.runId) ?? []), ...(busy.get(a.id) ?? [])]) : new Set<string>()
+    mine.delete(a.id)
+    const idle = a.state === AgentState.IDLE
+    const goesOn = !idle ? undefined : mine.size > 0 || f.helpers > 0 || wait?.kind === AgentWaitKind.BACKGROUND ? 'working' : waitUntil(wait) !== undefined ? 'later' : undefined
+    const stopped = a.state === AgentState.RETIRED || (a.state === AgentState.EXITED && exitKind(a) === 'stopped')
+    out[a.id] = {
+      name: shortName(a),
+      stage: stageOf(a, f),
+      bucket: bucketOf(a, !!f.ask || !!f.prompt, prs, goesOn),
+      workers: mine.size,
+      // Without the run's messages nobody knows whether it reported.
+      cutShort: a.role === AgentRole.WORKER && stopped && s.messageLoad[a.runId] === 'loaded' && !f.report && !prs.some((p) => p.state === 'merged'),
+    }
+  }
+  return out
+}
+
+/** The workers and helpers among `agents` and what they started; one that ended or was archived gives its place to its children. */
+function split(agents: Agent[], children: Map<string, Agent[]>, seen: Set<string>, leadRepo: string, s: HostState, asking: ReadonlySet<string>): { helpers: Agent[]; workers: Worker[] } {
+  const helpers: Agent[] = []
+  const workers: Worker[] = []
+  const flat = (rows: Worker[]): Agent[] => rows.flatMap((w) => [w.agent, ...w.helpers, ...flat(w.workers)])
+  for (const a of agents) {
+    // Each agent once, so a parent loop in corrupt data ends.
+    if (seen.has(a.id)) continue
+    seen.add(a.id)
+    const under = split(children.get(a.id) ?? [], children, seen, leadRepo, s, asking)
+    if (a.archived || !(isAlive(a) || asking.has(a.id) || a.pendingReopen)) {
+      helpers.push(...under.helpers)
+      workers.push(...under.workers)
+    } else if (isHelper(a) || isStandbyPlanner(a, s.agents)) helpers.push(a, ...under.helpers, ...flat(under.workers))
+    else workers.push({ agent: a, ...under, elsewhere: !!a.repo && a.repo !== leadRepo })
+  }
+  return { helpers, workers }
+}
+
+export const leadAgents = (l: Lead): Agent[] => {
+  const flat = (rows: Worker[]): Agent[] => rows.flatMap((w) => [w.agent, ...w.helpers, ...flat(w.workers)])
+  return [...(l.agent ? [l.agent] : []), ...l.helpers, ...flat(l.workers)]
+}
+
+function leadsOf(hostId: string, s: HostState, asking: ReadonlySet<string>): Lead[] {
+  const byRun = new Map<string, Agent[]>()
+  for (const a of Object.values(s.agents)) byRun.set(a.runId, [...(byRun.get(a.runId) ?? []), a])
+  const out: Lead[] = []
+  for (const run of Object.values(s.runs)) {
+    const members = (byRun.get(run.id) ?? []).sort(order)
+    if (members.length > 0 && members.every((a) => a.archived)) continue
+    const lead = members.find((a) => a.role === AgentRole.ROOT && !a.archived)
+    const known = new Set(members.map((a) => a.id))
+    const children = new Map<string, Agent[]>()
+    const tops: Agent[] = []
+    for (const a of members) {
+      if (a === lead) continue
+      // A planner on standby hangs under its executor, so it folds into the executor's helpers.
+      const parent = isStandbyPlanner(a, s.agents) && known.has(a.executorId) ? a.executorId : a.parentId
+      if (known.has(parent)) children.set(parent, [...(children.get(parent) ?? []), a])
+      else tops.push(a)
+    }
+    const seen = new Set(lead ? [lead.id] : [])
+    const first = split([...((lead && children.get(lead.id)) ?? []), ...tops], children, seen, lead?.repo ?? '', s, asking)
+    const rest = split(members, children, seen, lead?.repo ?? '', s, asking)
+    const row: Lead = {
+      hostId, run, agent: lead, ledBy: run.leadId ? s.agents[run.leadId] : undefined,
+      helpers: [...first.helpers, ...rest.helpers], workers: [...first.workers, ...rest.workers],
+      finished: [], needs: 0, unread: run.newsSeq > run.readSeq, last: 0, created: ms(run.createdAt), earlier: false,
+    }
+    const shown = leadAgents(row)
+    const inTree = new Set(shown.map((a) => a.id))
+    row.finished = members.filter((a) => a.role !== AgentRole.ROOT && !isAlive(a) && !inTree.has(a.id)).sort((a, b) => seenAt(b) - seenAt(a))
+    row.needs = shown.filter((a) => asking.has(a.id)).length
+    row.last = Math.max(row.created, ...members.map(seenAt))
+    row.earlier = run.status === RunStatus.CLOSED || (members.length > 0 && !members.some(isAlive) && !(row.ledBy && isAlive(row.ledBy)))
+    out.push(row)
+  }
+  return out.sort((a, b) => b.created - a.created || a.run.id.localeCompare(b.run.id))
+}
+
+const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x !== '').map((x) => x.replace(/\/+$/, '')) : [])
+
+/** The setting that keeps a project in sight with nothing running, in the order they were pinned. */
+export const SHOWN = 'projects.shown'
+/** The names and colours the user gave projects, by repo or `group:<name>`. */
+export const LOOKS = 'projects.looks'
+/** The super projects: a name to the folders it holds. */
+export const GROUPS = 'projects.groups'
+export const pinsOf = (s: HostState) => strings(jsonOf(s.settings[SHOWN]))
+
+export interface Looks { [key: string]: { name?: string; colour?: string } }
+export function looksOf(s: HostState): Looks {
+  const v = jsonOf(s.settings[LOOKS])
+  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Looks) : {}
+}
+
+function projectsOf(hostId: string, s: HostState, leads: Lead[]): Project[] {
+  const looks = looksOf(s)
+  const shown = pinsOf(s)
+  const by = new Map<string, Project>()
+  const get = (repo: string): Project => {
+    let p = by.get(repo)
+    if (!p) {
+      p = { key: `${hostId}:${repo}`, hostId, repo, name: looks[repo]?.name || repoName(repo) || 'No repository', parts: [], leads: [], earlier: [], also: [], needs: 0, newest: 0, colour: looks[repo]?.colour ?? '', shown: shown.includes(repo) }
+      by.set(repo, p)
+    }
+    return p
+  }
+  shown.forEach(get)
+  const elsewhere = (rows: Worker[]): string[] => rows.flatMap((w) => [...(w.elsewhere ? [w.agent.repo] : []), ...elsewhere(w.workers)])
+  for (const l of leads) {
+    const p = get(l.agent?.repo ?? '')
+    p.newest = Math.max(p.newest, l.created)
+    if (l.earlier) p.earlier.push(l)
+    else {
+      p.needs += l.needs
+      p.leads.push(l)
+      for (const repo of new Set(elsewhere(l.workers))) {
+        get(repo).also.push(l)
+        get(repo).newest = Math.max(get(repo).newest, l.created)
+      }
+    }
+  }
+  const newest = (a: Project, b: Project) => b.newest - a.newest || a.name.localeCompare(b.name)
+  const held = new Set<string>()
+  const groups: Project[] = []
+  for (const [name, repos] of Object.entries(groupsOf(jsonOf(s.settings[GROUPS])))) {
+    if (repos.length === 0) continue
+    // The group's own agents run in its scratch folder (`<state>/groups/<name>`).
+    const own = [...by.values()].find((p) => p.repo.endsWith(`/groups/${name}`))
+    const parts = repos.map(get)
+    const look = looks[`group:${name}`]
+    const group: Project = {
+      key: `${hostId}:group:${name}`, hostId, repo: '', name: look?.name || name, group: name, folder: own?.repo, parts,
+      leads: own?.leads ?? [], earlier: own?.earlier ?? [], also: own?.also ?? [], needs: own?.needs ?? 0,
+      newest: Math.max(...[own, ...parts].map((p) => p?.newest ?? 0)), colour: look?.colour ?? '', shown: parts.some((p) => p.shown),
+    }
+    if (own) held.add(own.repo)
+    // A repo in two super projects stands in the first.
+    for (const p of parts) p.within ??= group
+    groups.push(group)
+  }
+  // A run with no agent says no place to work in (a lead that could not start): there is no project to name or open.
+  const named = [...by.values()].filter((p) => !held.has(p.repo) && (p.repo || p.needs > 0 || p.leads.some((l) => leadAgents(l).length > 0)))
+  return [...groups.sort(newest), ...named.sort(newest)]
+}
+
+/** How many of its agents wait for the user, those of the repos of a super project too. */
+export const needsOf = (p: Project): number => p.needs + p.parts.reduce((n, x) => n + x.needs, 0)
+/** A lead of it, or of a repo of it, has something new. */
+export const isUnread = (p: Project): boolean => p.leads.some((l) => l.unread) || p.parts.some(isUnread)
+
+const cache = new Map<string, { of: unknown[]; lists: Lists; until: number }>()
+
+/** A host's lists, made again only when something they read changed. */
+export function listsOf(hostId: string, s: HostState): Lists {
+  const of = [s.agents, s.runs, s.waiting, s.permissions, s.agentWaits, s.pullRequests, s.messages, s.messageLoad, s.settings]
+  const hit = cache.get(hostId)
+  if (hit && Date.now() < hit.until && hit.of.every((x, i) => x === of[i])) return hit.lists
+  const views = viewsOf(s)
+  const asking = new Set(Object.keys(views).filter((id) => views[id]!.bucket === 'needs' || views[id]!.stage === 'needs'))
+  const leads = leadsOf(hostId, s, asking)
+  const lists: Lists = { views, asking, operator: leads.find((l) => l.run.setup), projects: projectsOf(hostId, s, leads.filter((l) => !l.run.setup)) }
+  cache.set(hostId, { of, lists, until: Math.min(...Object.values(s.agentWaits).map((w) => waitUntil(w) ?? Infinity)) })
+  return lists
+}
+
+/** A waiting row's kind that is the user's to act on from the chat. */
+export const isAsk = (w: WaitingRow) => w.kind === WaitingKind.PLAN || w.kind === WaitingKind.QUESTION

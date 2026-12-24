@@ -863,6 +863,10 @@ pub struct Agent {
     /// (the work before a re-plan). Empty with `ui` unset.
     #[prost(string, tag = "76")]
     pub ui_by: ::prost::alloc::string::String,
+    /// How far a worker's task has got past building, for the ring round its icon. It only goes forward, until the
+    /// next task. An app shows the later of it and what the phase says (planning, else building).
+    #[prost(enumeration = "AgentStep", tag = "77")]
+    pub step: i32,
 }
 /// Profile is a named pick beyond the tiers: a CLI, a strength class, a model chain, efforts, MCP servers and
 /// tools, with a note on when to use it. Its fields are the resolved ones, inheritance from its base tier applied.
@@ -1062,7 +1066,7 @@ pub struct Event {
     /// The mutation id of the write that caused it, if any.
     #[prost(string, tag = "7")]
     pub mutation_id: ::prost::alloc::string::String,
-    #[prost(oneof = "event::Payload", tags = "10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 25, 26, 23, 24, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58")]
+    #[prost(oneof = "event::Payload", tags = "10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 25, 26, 23, 24, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59")]
     pub payload: ::core::option::Option<event::Payload>,
 }
 /// Nested message and enum types in `Event`.
@@ -1167,6 +1171,8 @@ pub mod event {
         RunNews(super::RunNews),
         #[prost(message, tag = "58")]
         ReadMarked(super::ReadMarked),
+        #[prost(message, tag = "59")]
+        AgentStepChanged(super::AgentStepChanged),
     }
 }
 /// The run has something new for the user (`Run.news_seq` is this event's number): its lead ended a turn the user's own
@@ -1180,6 +1186,11 @@ pub struct RunNews {
 pub struct ReadMarked {
     #[prost(int64, tag = "1")]
     pub seq: i64,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct AgentStepChanged {
+    #[prost(enumeration = "AgentStep", tag = "1")]
+    pub to: i32,
 }
 /// A prompt the user sent an agent's chat that waits to be typed into its terminal (`PromptAgent`, `ListPrompts`).
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -1985,6 +1996,51 @@ impl AgentState {
             "AGENT_STATE_RETIRED" => Some(Self::Retired),
             "AGENT_STATE_LIMITED" => Some(Self::Limited),
             "AGENT_STATE_ERROR" => Some(Self::Error),
+            _ => None,
+        }
+    }
+}
+/// The parts of a worker's task, in order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration)]
+#[repr(i32)]
+pub enum AgentStep {
+    /// no further than the phase says
+    Unspecified = 0,
+    /// never sent: the phase says it
+    Plan = 1,
+    /// never sent: the phase says it
+    Build = 2,
+    /// its pull request is open, or it asked a review round
+    Review = 3,
+    /// every reviewer of its round is judged
+    Checks = 4,
+    /// it reported done
+    Done = 5,
+}
+impl AgentStep {
+    /// String value of the enum field names used in the ProtoBuf definition.
+    ///
+    /// The values are not transformed in any way and thus are considered stable
+    /// (if the ProtoBuf definition does not change) and safe for programmatic use.
+    pub fn as_str_name(&self) -> &'static str {
+        match self {
+            Self::Unspecified => "AGENT_STEP_UNSPECIFIED",
+            Self::Plan => "AGENT_STEP_PLAN",
+            Self::Build => "AGENT_STEP_BUILD",
+            Self::Review => "AGENT_STEP_REVIEW",
+            Self::Checks => "AGENT_STEP_CHECKS",
+            Self::Done => "AGENT_STEP_DONE",
+        }
+    }
+    /// Creates an enum from field names used in the ProtoBuf definition.
+    pub fn from_str_name(value: &str) -> ::core::option::Option<Self> {
+        match value {
+            "AGENT_STEP_UNSPECIFIED" => Some(Self::Unspecified),
+            "AGENT_STEP_PLAN" => Some(Self::Plan),
+            "AGENT_STEP_BUILD" => Some(Self::Build),
+            "AGENT_STEP_REVIEW" => Some(Self::Review),
+            "AGENT_STEP_CHECKS" => Some(Self::Checks),
+            "AGENT_STEP_DONE" => Some(Self::Done),
             _ => None,
         }
     }
@@ -3240,12 +3296,17 @@ pub struct InterruptAgentRequest {
     #[prost(string, tag = "2")]
     pub agent: ::prost::alloc::string::String,
 }
-#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct InterruptAgentResponse {
     /// True once the agent was seen back at its prompt; false when the key was sent but it hadn't stopped yet when the
     /// daemon stopped looking (its state follows when it does).
     #[prost(bool, tag = "1")]
     pub stopped: bool,
+    /// The commands that ran under the agent, in the foreground or the background, and ended with its process: a lead's
+    /// interrupt of a Claude, Codex, Cursor or Copilot agent stops the process and resumes the conversation. A command
+    /// still needed has to be started again.
+    #[prost(string, repeated, tag = "2")]
+    pub ended_commands: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 /// One command an agent's CLI accepts when it is typed at its prompt.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -9546,8 +9607,10 @@ pub struct SwitchAgentRequest {
     /// a turn that does not end. On the same CLI the reopen stops the turn in progress. On another CLI the agent is
     /// stopped and retired first, its changes to tracked files are committed as a WIP commit (the repo's hooks run),
     /// and the successor starts from that commit, so nothing races it; untracked files stay in the old worktree and
-    /// are named to the successor. That move is for a worker or planner without an executor running its plan: a run's
-    /// root has its own hand-over (`kind`), and a reviewer, asker or researcher has no work to hand over.
+    /// are named to the successor. What would refuse the successor is checked before the stop, and a worker whose
+    /// successor then fails to launch is resumed where it was. That move is for a worker or planner without an executor
+    /// running its plan: a run's root has its own hand-over (`kind`), and a reviewer, asker or researcher has no work to
+    /// hand over.
     #[prost(bool, tag = "14")]
     pub now: bool,
     /// Mark a worker's build as front-end work, or not (`--ui`, `--ui=false`). Alone it picks the model again on its tier
@@ -12460,8 +12523,10 @@ impl crate::rpc::Mesh {
         request.meta.get_or_insert_with(crate::rpc::meta);
         self.unary("SendPromptAnyway", &request)
     }
-    /// Interrupt an agent's turn, as Esc does in its terminal: the CLI stops what it is doing and waits for a prompt. Only
-    /// for a CLI whose interrupt key the adapter knows. A root may interrupt an agent of its own run.
+    /// Interrupt an agent's turn: the CLI stops what it is doing and waits for a prompt. A device's interrupt is Esc in the
+    /// agent's terminal, only for a CLI whose interrupt key the adapter knows; on Claude it holds until the user writes. A
+    /// root may interrupt an agent of its own run, on any CLI, and its next message starts new work: where Esc would count
+    /// as the user's stop (Claude), or no key is known, the agent's process is stopped and its conversation resumed.
     pub fn interrupt_agent(&self, mut request: InterruptAgentRequest) -> crate::rpc::Call<InterruptAgentResponse> {
         request.meta.get_or_insert_with(crate::rpc::meta);
         self.unary("InterruptAgent", &request)

@@ -1,5 +1,7 @@
 import { createStore, type StoreApi } from 'zustand/vanilla'
-import type { Account, Agent, Cursor, Device, Event, Message, Profile, QueuedPrompt, Run, RunDecision, Setting, UserNotice } from './gen/agentmesh/v1/types_pb'
+import type { Account, Agent, Cursor, Device, Event, Message, Profile, QueuedPrompt, Run, RunDecision, Setting, SettingChanged, UserNotice } from './gen/agentmesh/v1/types_pb'
+import type { Timestamp } from '@bufbuild/protobuf/wkt'
+import { ActorClass } from './gen/agentmesh/v1/actor_pb'
 import { AgentState, RunStatus } from './gen/agentmesh/v1/types_pb'
 import { equals } from '@bufbuild/protobuf'
 import { AgentWaitSchema, type AgentWait, type AgentWaitRow, type HelloResponse, type Waiting as WaitingRow } from './gen/agentmesh/v1/mesh_pb'
@@ -54,6 +56,8 @@ export interface HostState {
   runEpoch: Record<string, number>
   /** Bumped when a project's own mode changes (that event is tied to no run): the run panel's project mode is read again. */
   modeEpoch: number
+  /** Moves when the knowledge store or a secret changes: what shows them reads again. */
+  storeEpoch: number
   /** The devices paired with the host (ListDevices, then DevicePaired and DeviceRevoked events), once it was asked. */
   devices: Device[]
   /** The pairing each device came through (a `DevicePaired` event's `pairingId`), by device id; a device with no entry is one whose event we didn't see, or from a host before the field. */
@@ -68,6 +72,10 @@ export interface HostState {
   snapshots: number
   /** What the host decided to tell the user (`UserNotice` events), newest last, at most `MAX_ACTIVITY`: kept as they arrive on this connection. */
   activity: ActivityItem[]
+  /** The newest notice the user has read, on any of their devices; none from a host that doesn't keep it. */
+  activityRead?: bigint
+  /** The settings the user or the Operator changed, oldest first, at most `MAX_CHANGES`. */
+  changes: SettingChange[]
   cursor?: Cursor
   log: LogLine[]
 }
@@ -81,6 +89,39 @@ export interface ActivityItem {
 }
 
 export const MAX_ACTIVITY = 200
+
+export interface SettingChange {
+  seq: bigint
+  at: number
+  set: SettingChanged
+}
+const MAX_CHANGES = 100
+
+const msOf = (t?: Timestamp) => (t ? Number(t.seconds) * 1000 + Math.floor(t.nanos / 1e6) : 0)
+
+/** A change of the user's own or of the Operator's: what other agents and the daemon set is their business. */
+function changeOf(s: HostState, e: Event, setups?: Set<string>): SettingChange | undefined {
+  if (e.payload.case !== 'settingChanged') return undefined
+  const { class: by, runId = '' } = e.actor ?? {}
+  const theirs = by === ActorClass.DEVICE || (by === ActorClass.ROOT && (setups?.has(runId) || !!s.runs[runId]?.setup))
+  return theirs ? { seq: e.seq, at: msOf(e.time), set: e.payload.value } : undefined
+}
+
+/** Puts what the host's log held among what was heard since: the notices, and the changes of settings. `setups`: the Operator's runs. */
+export function withHistory(s: HostState, events: Event[], setups: Set<string>): Partial<HostState> {
+  const merged = <T extends { seq: bigint }>(old: T[], now: T[], most: number) => [...new Map([...old, ...now].map((x) => [x.seq, x])).values()].sort((a, b) => (a.seq < b.seq ? -1 : 1)).slice(-most)
+  const told: ActivityItem[] = []
+  const changes: SettingChange[] = []
+  for (const e of events) {
+    const change = changeOf(s, e, setups)
+    if (change) changes.push(change)
+    if (e.payload.case === 'userNotice') told.push({ seq: e.seq, at: msOf(e.time), notice: e.payload.value })
+  }
+  const activity = merged(told, s.activity, Infinity)
+  // Of the notices with one tag only the last stands.
+  const last = new Map(activity.filter((i) => i.notice.tag).map((i) => [i.notice.tag, i.seq]))
+  return { activity: activity.filter((i) => !i.notice.tag || last.get(i.notice.tag) === i.seq).slice(-MAX_ACTIVITY), changes: merged(changes, s.changes, MAX_CHANGES) }
+}
 
 /** `loading` until the run's stored messages arrived once; `failed` when the last try did (a retry follows). */
 export type MessageLoad = 'loading' | 'loaded' | 'failed'
@@ -123,7 +164,7 @@ export function dropAgents(s: HostState, gone: Set<string>): HostState {
 }
 
 export function emptyHost(): HostState {
-  return { conn: { kind: 'connecting' }, synced: false, runs: {}, agents: {}, messages: {}, messageLoad: {}, settings: {}, profiles: [], accounts: [], waiting: [], waitingAll: [], agentWaits: {}, pullRequests: {}, githubProblem: '', permissions: [], decisions: {}, runEpoch: {}, modeEpoch: 0, devices: [], pairedVia: {}, prompts: {}, promptsDone: {}, promptTouch: {}, snapshots: 0, clockSkewMs: 0, activity: [], log: [] }
+  return { conn: { kind: 'connecting' }, synced: false, runs: {}, agents: {}, messages: {}, messageLoad: {}, settings: {}, profiles: [], accounts: [], waiting: [], waitingAll: [], agentWaits: {}, pullRequests: {}, githubProblem: '', permissions: [], decisions: {}, runEpoch: {}, modeEpoch: 0, storeEpoch: 0, devices: [], pairedVia: {}, prompts: {}, promptsDone: {}, promptTouch: {}, snapshots: 0, clockSkewMs: 0, activity: [], changes: [], log: [] }
 }
 
 const MAX_LOG = 200
@@ -144,7 +185,7 @@ export function applyFrame(s: HostState, frame: Frame): HostState {
       const messageLoad = Object.fromEntries(Object.entries(s.messageLoad).filter(([id]) => id in runs))
       // The queues of agents the host no longer has go; the others are listed again by the views that show them.
       const prompts = Object.fromEntries(Object.entries(s.prompts).filter(([id]) => id in agents))
-      return { ...s, synced: true, runs, agents, messages, messageLoad, prompts, snapshots: s.snapshots + 1, cursor: frame.value.cursor }
+      return { ...s, synced: true, runs, agents, messages, messageLoad, prompts, snapshots: s.snapshots + 1, activityRead: frame.value.activityRead?.seq, cursor: frame.value.cursor }
     }
     case 'resumed':
       return { ...s, synced: true }
@@ -162,6 +203,9 @@ export function applyFrame(s: HostState, frame: Frame): HostState {
 
 function applyEvent(s: HostState, e: Event): HostState {
   const cursor: Cursor = { $typeName: 'agentmesh.v1.Cursor', generation: e.generation, seq: e.seq }
+  // What is new for the user and what they read change nothing a view reads again.
+  if (e.payload.case === 'runNews') return withRun({ ...s, cursor }, e.runId, (r) => ({ ...r, newsSeq: e.seq }))
+  if (e.payload.case === 'readMarked') return markedRead({ ...s, cursor }, e.runId, e.payload.value.seq)
   // Every event of a run may change its overview (an agent's state, a plan, a report, a pull request): an open overview
   // reads it again, debounced, when this moves (never on a timer).
   const next: HostState = e.runId ? { ...s, cursor, runEpoch: { ...s.runEpoch, [e.runId]: (s.runEpoch[e.runId] ?? 0) + 1 } } : { ...s, cursor }
@@ -175,7 +219,7 @@ function applyEvent(s: HostState, e: Event): HostState {
       return m ? { ...next, messages: { ...s.messages, [m.id]: m } } : next
     }
     case 'userNotice': {
-      const at = e.time ? Number(e.time.seconds) * 1000 + Math.floor(e.time.nanos / 1e6) : 0
+      const at = msOf(e.time)
       // A later notice with the same tag replaces the earlier one (a decision or expiry clears the pending ask).
       const tag = p.value.tag
       const kept = tag ? s.activity.filter((i) => i.notice.tag !== tag) : s.activity
@@ -190,7 +234,8 @@ function applyEvent(s: HostState, e: Event): HostState {
       if (!cur) return next
       // The event carries the effective value now; a reset means the default applies again.
       const changed: Setting = { ...cur, value: p.value.value ?? (p.value.toDefault ? cur.default : cur.value), isSet: !p.value.toDefault, updatedBy: e.actor ?? cur.updatedBy, updatedAt: e.time ?? cur.updatedAt }
-      return { ...next, settings: { ...s.settings, [cur.key]: changed } }
+      const change = changeOf(s, e)
+      return { ...next, settings: { ...s.settings, [cur.key]: changed }, changes: change ? [...s.changes, change].slice(-MAX_CHANGES) : s.changes }
     }
     case 'agentSpawned':
       if (p.value.agent) return { ...next, agents: { ...s.agents, [p.value.agent.id]: p.value.agent } }
@@ -260,6 +305,9 @@ function applyEvent(s: HostState, e: Event): HostState {
       const r = s.runs[e.runId]
       return r ? { ...next, runs: { ...s.runs, [r.id]: { ...r, mode: p.value.mode, pace: p.value.pace } } } : next
     }
+    case 'knowledgeChanged':
+    case 'secretChanged':
+      return { ...next, storeEpoch: s.storeEpoch + 1 }
     case 'runRenamed': {
       const r = s.runs[e.runId]
       return r ? { ...next, runs: { ...s.runs, [r.id]: { ...r, title: p.value.title } } } : next
@@ -377,6 +425,17 @@ export function dropPrompt(agentId: string, id: string): (s: HostState) => Parti
     const list = s.prompts[agentId]
     return { promptsDone: { ...s.promptsDone, [id]: true }, promptTouch: touch(s, agentId), ...(list?.some((x) => x.id === id) ? { prompts: { ...s.prompts, [agentId]: list.filter((x) => x.id !== id) } } : {}) }
   }
+}
+
+function withRun(s: HostState, id: string, change: (r: Run) => Run): HostState {
+  const r = s.runs[id]
+  return r ? { ...s, runs: { ...s.runs, [id]: change(r) } } : s
+}
+
+/** The user has read up to `seq`: of a run or, with none, of the notices. It only moves forward. */
+export function markedRead(s: HostState, runId: string, seq: bigint): HostState {
+  if (!runId) return s.activityRead !== undefined && seq > s.activityRead ? { ...s, activityRead: seq } : s
+  return (s.runs[runId]?.readSeq ?? seq) < seq ? withRun(s, runId, (r) => ({ ...r, readSeq: seq })) : s
 }
 
 function withAgent(s: HostState, id: string, change: (a: Agent) => Agent): HostState {

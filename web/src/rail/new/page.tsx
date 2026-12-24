@@ -1,0 +1,235 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { setMode, setPace } from '@/actions'
+import { cliChoices, cliName, cliUnavailable, firstUsableCli } from '@/cli'
+import { accountName } from '@/accounts'
+import { ActionMenu } from '@/components/ui/menu'
+import { choiceLabel, effortsOf, modelMenuEntries, useModelChoices } from '@/components/model-menu'
+import { VendorIcon } from '@/components/vendor-icon'
+import { useApp, useHostState } from '@/context'
+import { loadChoice } from '@/drafts'
+import type { HostRuntime } from '@/model'
+import { effortLabel, refusal } from '@/models'
+import { jsonOf } from '@/prefs'
+import { cn } from '@/lib/utils'
+import { modelVendor } from '@/vendor'
+import { ask } from '../ask'
+import type { Project } from '../lists'
+import { Action, Empty } from '../parts/bits'
+import { Chip, EffortChip, RuleChip } from '../parts/chips'
+import { go, projectRoute, type Route } from '../router'
+import type { HostLists, Place } from '../use'
+import { leadTitle } from '../words'
+import { MessageBox, useBox } from './box'
+import { MoreButton } from './more'
+import { AUTOMATIC, NO_MORE, choiceKey, startLead, startWorker, type Pick } from './start'
+import { StartCard, starts } from './starts'
+import { PlaceNotes, Where, useChecked, type Picked } from './where'
+
+/** What the host would start on, and the menus to choose something else. */
+function useStartOn(host: HostRuntime, role: 'lead' | 'worker', repo: string, pick: Pick, setPick: (p: Pick) => void) {
+  const settings = useHostState(host, (s) => s.settings)
+  const daemon = useHostState(host, (s) => s.daemon)
+  const accounts = useHostState(host, (s) => s.accounts)
+  const { clis, loading, load } = useModelChoices(host, { role, repo: repo || undefined })
+  const up = useHostState(host, (s) => s.conn.kind === 'ready')
+  useEffect(() => void (up && load()), [up, load])
+  const choices = useMemo(() => cliChoices(settings, daemon), [settings, daemon])
+  const auto = firstUsableCli(choices) ?? ''
+  const kind = pick.kind || auto
+  const cli = clis.find((c) => c.kind === kind)
+  const why = choices.find((c) => c.kind === kind)
+  const model = pick.model || cli?.default?.model || ''
+  const account = accountName(accounts, kind, pick.account)
+  const chips = (
+    <>
+      <ActionMenu
+        side="top"
+        onOpenChange={(o) => o && load()}
+        entries={modelMenuEntries({
+          clis, loading, kind, model: pick.model, effort: pick.effort, automatic: true, accounts, account: pick.account,
+          onModel: (k, m) => setPick(k === kind ? { ...pick, kind: k, model: m, effort: '' } : { ...AUTOMATIC, kind: k, model: m }),
+          onEffort: (effort) => setPick({ ...pick, effort }),
+          onAccount: (a) => setPick({ ...pick, kind, account: a }),
+          onOther: () => ask({ title: 'Other model', text: `A model id of ${cliName(kind)} that is not in the list.`, action: 'Use', line: { label: 'Model id', value: pick.model }, run: async (m) => setPick({ ...pick, kind, model: m }) }),
+        })}
+        trigger={
+          <Chip label={`Model: ${pick.model ? choiceLabel(pick.model) : `Automatic${model ? `, ${choiceLabel(model)}` : ''}`}`} onPointerEnter={load} icon={<VendorIcon decorative kind={kind} vendor={modelVendor(kind, model)} className="size-4" />}>
+            {pick.model ? choiceLabel(pick.model) : model ? <><span className="max-md:hidden">Automatic: </span>{choiceLabel(model)}</> : kind ? cliName(kind) : 'Automatic'}{account && `, ${account}`}
+          </Chip>
+        }
+      />
+      <EffortChip value={pick.effort} shown={cli?.default?.effort} efforts={effortsOf(cli, pick.model)} onOpen={load} onPick={(effort) => setPick({ ...pick, effort })} />
+    </>
+  )
+  return { kind, chips, problem: !kind ? (up ? 'No agent CLI can start on this computer yet. Install one and log in to it.' : '') : why ? cliUnavailable(why) ?? '' : '' }
+}
+
+/** The mode and pace a new lead gets: its project's or the host's, unless others are picked. */
+function useRules(host: HostRuntime, repo: string) {
+  const own = useHostState(host, (s) => [jsonOf(s.settings['mode']), jsonOf(s.settings['pace'])].map((v) => (typeof v === 'string' ? v : '')).join(' '))
+  const epoch = useHostState(host, (s) => s.modeEpoch)
+  const [here, setHere] = useState<{ mode: string; pace: string }>()
+  const [picked, setPicked] = useState({ mode: '', pace: '' })
+  useEffect(() => {
+    let live = true
+    setHere(undefined)
+    if (repo) setMode(host.client, { repo }).then((r) => live && setHere({ mode: r.mode, pace: r.pace }), () => {})
+    return () => void (live = false)
+  }, [host, repo, epoch])
+  useEffect(() => setPicked({ mode: '', pace: '' }), [host, repo])
+  const [mode, pace] = own.split(' ') as [string, string]
+  const now = { mode: picked.mode || here?.mode || mode || 'balanced', pace: picked.pace || here?.pace || pace || 'normal' }
+  return { picked, chips: (['mode', 'pace'] as const).map((of) => <RuleChip key={of} of={of} value={now[of]} onPick={(v) => setPicked((cur) => ({ ...cur, [of]: v }))} />) }
+}
+
+const TITLE = 'text-[28px] leading-tight font-[740] tracking-tight md:text-[32px]'
+
+/** "New lead": where it works, what it takes on, and what it runs on. */
+export function NewLead({ all, projects, place, phone }: { all: HostLists[]; projects: Project[]; place: Place; phone: boolean }) {
+  const app = useApp()
+  // A project is in the address; a place that is no project yet is only here.
+  const [other, setOther] = useState<Picked>()
+  const picked: Picked | undefined = place.at && place.project ? { at: place.at, project: place.project } : other
+  const at = picked?.at ?? all.find((h) => h.up) ?? all[0]!
+  const { host } = at
+  const project = picked && 'project' in picked ? picked.project : undefined
+  const asked = picked && 'ask' in picked ? picked.ask : undefined
+  // Another project keeps what was written: only its place changes.
+  const box = useBox('lead')
+  const checked = useChecked(host, asked, box.text)
+  const [pick, setPick] = useState(AUTOMATIC)
+  const [more, setMore] = useState(NO_MORE)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const field = useRef<HTMLTextAreaElement>(null)
+  const key = project && choiceKey(project)
+  useEffect(() => {
+    setPick({ ...AUTOMATIC, ...(key ? loadChoice(key) : {}) })
+    setMore(NO_MORE)
+    setError('')
+  }, [key])
+  useEffect(() => void (matchMedia('(pointer: fine)').matches && field.current?.focus()), [key, asked])
+  const repo = project?.repo ?? ''
+  const on = useStartOn(host, 'lead', repo, pick, setPick)
+  const rules = useRules(host, repo)
+  const list = starts((s) => s.by)
+
+  const written = !!box.text.trim() || box.files.length > 0
+  const ready = written && !busy && at.up && !on.problem && (project || (asked && checked.place && !checked.problem && !checked.loading))
+  async function start() {
+    if (!written || busy) return
+    if (!picked) return setError('Pick where it works first.')
+    if (!ready) return
+    setBusy(true)
+    setError('')
+    try {
+      const where = project ? { project } : { place: checked.place!, firstCommit: checked.firstCommit, name: asked!.name }
+      const sent = box.text
+      const agent = await startLead(app, host, where, { text: box.text.trim(), files: box.files, kind: on.kind, pick, more, ...rules.picked })
+      box.setText((cur) => (cur === sent ? '' : cur))
+      box.setFiles([])
+      setOther(undefined)
+      setMore(NO_MORE)
+      if (agent) go({ at: 'agent', host: host.info.id, agent: agent.id })
+      else if (project) go({ at: 'new' }, true)
+    } catch (e) {
+      setError(refusal(e))
+      // Its files may have changed since the list was shown: it is read again.
+      if (asked) checked.again()
+    } finally {
+      setBusy(false)
+    }
+  }
+  const pickWhere = (p: Picked) => {
+    setError('')
+    setOther('ask' in p ? p : undefined)
+    go('project' in p ? { at: 'new', ...(projectRoute(p.project) as { host: string; project: string }) } as Route : { at: 'new' }, true)
+  }
+  const message = (
+    <MessageBox
+      box={box} host={host} kind={on.kind} field={field} language={more.language || undefined}
+      label="Task" placeholder={phone ? 'What should the lead do?' : 'Describe the task'}
+      onSend={() => void start()}
+      chips={<>{on.chips}{!more.plain && rules.chips}<MoreButton host={host} more={more} onMore={setMore} kind={on.kind} repo={repo} /></>}
+      send={<Action type="button" fill={project ? 'tone' : 'accent'} disabled={!ready} onClick={() => void start()} title="Enter starts it" className="ml-1 h-[38px] rounded-[11px] px-[18px] text-[15px] max-md:rounded-full">{busy ? 'Starting…' : 'Start'}</Action>}
+    />
+  )
+  const said = [error || (written ? on.problem : '')].filter(Boolean).map((e) => <p key={e} role="alert" className="text-sm text-destructive">{e}</p>)
+  const cards = all.flatMap((h) => (list[h.host.info.id] ?? []).map((s) => <StartCard key={s.id} host={h.host} start={s} onBack={(t) => box.setText((cur) => (cur.trim() ? `${cur.trimEnd()}\n\n${t}` : t))} />))
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div className="mx-auto flex w-full max-w-[860px] flex-col gap-4.5 px-4 pt-5 pb-4 md:min-h-full md:justify-center md:px-7 md:py-10">
+          <h1 className={cn(TITLE, phone && 'sr-only')}>New lead</h1>
+          {cards}
+          <div className="flex flex-col gap-2.5">
+            <h2 className="text-[15px] font-bold">Where?</h2>
+            <Where all={all} projects={projects} picked={picked} checked={checked} onPick={pickWhere} phone={phone} />
+          </div>
+          {asked && <PlaceNotes ask={asked} checked={checked} onAsk={(a) => setOther({ at, ask: a })} />}
+          {!phone && message}
+          {!phone && said}
+        </div>
+      </div>
+      {phone && <div className="flex shrink-0 flex-col gap-2 px-3 pb-3">{said}{message}</div>}
+    </div>
+  )
+}
+
+/** One more agent for a run that is there. */
+export function AddAgent({ place, phone }: { place: Place; phone: boolean }) {
+  const { at, lead } = place
+  if (!at || !lead) return <Empty title="This run is gone" action={<Action onClick={() => go({ at: 'home' })}>All leads</Action>}>It was deleted.</Empty>
+  return <Add key={lead.run.id} at={at} lead={lead} project={place.project} phone={phone} />
+}
+
+function Add({ at, lead, project, phone }: { at: HostLists; lead: NonNullable<Place['lead']>; project?: Project; phone: boolean }) {
+  const { host } = at
+  const box = useBox(`add:${lead.run.id}`)
+  const [pick, setPick] = useState(AUTOMATIC)
+  const [more, setMore] = useState(NO_MORE)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  // A super project's agent works in one of its repos.
+  const repos = project?.parts ?? []
+  const [repo, setRepo] = useState(repos[0]?.repo ?? lead.agent?.repo ?? '')
+  const field = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => void (matchMedia('(pointer: fine)').matches && field.current?.focus()), [])
+  const on = useStartOn(host, 'worker', repo, pick, setPick)
+  const ready = (!!box.text.trim() || box.files.length > 0) && !busy && at.up && !on.problem
+  async function start() {
+    if (!ready) return
+    setBusy(true)
+    setError('')
+    try {
+      const sent = box.text
+      const agent = await startWorker(host, lead.run.id, repo, { text: box.text.trim(), files: box.files, kind: on.kind, pick, more, mode: '', pace: '' })
+      box.setText((cur) => (cur === sent ? '' : cur))
+      go({ at: 'agent', host: host.info.id, agent: agent.id })
+    } catch (e) {
+      setError(refusal(e))
+      setBusy(false)
+    }
+  }
+  const message = (
+    <MessageBox box={box} host={host} kind={on.kind} field={field} runId={lead.run.id} language={more.language || undefined} label="Task" placeholder="Describe its task" onSend={() => void start()} chips={<>{on.chips}<MoreButton host={host} more={more} onMore={setMore} kind={on.kind} repo={repo} worker /></>} send={<Action fill="tone" disabled={!ready} onClick={() => void start()} className="ml-1 h-[38px] rounded-[11px] px-[18px] text-[15px] max-md:rounded-full">{busy ? 'Starting…' : 'Start'}</Action>} />
+  )
+  const said = (error || (box.text.trim() && on.problem)) && <p role="alert" className="text-sm text-destructive">{error || on.problem}</p>
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto flex w-full max-w-[860px] flex-col gap-4.5 px-4 pt-5 pb-4 md:min-h-full md:justify-center md:px-7 md:py-10">
+          <h1 className={cn(TITLE, 'text-balance')}>Add an agent to {leadTitle(lead, at.lists)}</h1>
+          {repos.length > 0 && (
+            <div role="radiogroup" aria-label="Repo" className="flex flex-wrap gap-2">
+              {repos.map((r) => <button key={r.key} type="button" role="radio" aria-checked={r.repo === repo} onClick={() => setRepo(r.repo)} className={cn('h-9 cursor-pointer rounded-full border-[1.5px] px-3.5 text-sm font-semibold coarse:h-11', r.repo === repo ? 'border-tone bg-secondary' : 'border-transparent bg-soft')}>{r.name}</button>)}
+            </div>
+          )}
+          {!phone && message}
+          {!phone && said}
+        </div>
+      </div>
+      {phone && <div className="flex shrink-0 flex-col gap-2 px-3 pb-3">{said}{message}</div>}
+    </div>
+  )
+}

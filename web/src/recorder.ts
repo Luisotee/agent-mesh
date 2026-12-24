@@ -204,6 +204,9 @@ const stopTrack = (t: Track): Promise<void> =>
     rec.stop()
   })
 
+/** The microphone of the running recording, for a level meter. */
+export const recordingStream = (): MediaStream | undefined => live?.tracks[0]?.audio
+
 /** Whether a recording is running or starting in this window. */
 export const recordingBusy = (): boolean => snapshot.phase !== 'idle'
 

@@ -85,6 +85,9 @@ impl MessageKey {
     }
 }
 
+/// How many of the messages just sent are kept.
+const MAX_SENT: usize = 16;
+
 /// A run's messages as far as they are known.
 #[derive(Clone, Debug, Default)]
 pub struct RunMessages {
@@ -117,6 +120,9 @@ pub struct HostState {
     pub agents: Map<Agent>,
     /// The messages seen, by run id.
     pub messages: Map<RunMessages>,
+    /// The last messages the host's events told of as sent, oldest first, and how many there were in all.
+    pub sent: Arc<VecDeque<Arc<Message>>>,
+    pub sent_count: u64,
     /// The host's settings with their schemas, by key.
     pub settings: Map<Setting>,
     pub profiles: Arc<Vec<Profile>>,
@@ -335,6 +341,7 @@ impl HostState {
                 }
             }),
             Payload::AgentPhaseChanged(p) => agent(self, &|a| a.phase = p.to),
+            Payload::AgentStepChanged(p) => agent(self, &|a| a.step = p.to),
             Payload::AgentAtisChanged(p) => agent(self, &|a| a.atis.clone_from(&p.to)),
             Payload::AgentRoleChanged(p) => agent(self, &|a| a.role = p.to),
             Payload::AgentAboutChanged(p) => agent(self, &|a| {
@@ -344,6 +351,12 @@ impl HostState {
             Payload::AgentsDeleted(p) => self.drop_agents(&p.agent_ids.iter().map(String::as_str).collect()),
             Payload::MessageSent(p) => {
                 if let Some(m) = &p.message {
+                    let sent = Arc::make_mut(&mut self.sent);
+                    sent.push_back(Arc::new(m.clone()));
+                    if sent.len() > MAX_SENT {
+                        sent.pop_front();
+                    }
+                    self.sent_count += 1;
                     self.add_messages(&m.run_id, [m.clone()], true);
                 }
             }
