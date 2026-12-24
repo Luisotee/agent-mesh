@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
+import dev.agentmesh.android.derive.keptEffort
 import dev.agentmesh.android.derive.approvePick
 import dev.agentmesh.android.derive.isLead
 import dev.agentmesh.android.derive.plannerOf
@@ -182,7 +183,7 @@ fun AnswerForm(runtime: HostRuntime, m: Message) {
             if (picking) ModelSheet(
                 title = "Carry the plan out on", note = "",
                 clis = clis, kind = kind, model = model, effort = effort, automatic = true, enabled = !busy, error = "", offline = false,
-                onModel = { k, mm -> if (k != kind) effort = ""; cli = k; model = mm; picking = false },
+                onModel = { k, mm -> effort = keptEffort(clis?.firstOrNull { it.kind == k }, mm, effort); cli = k; model = mm; picking = false },
                 onEffort = { e -> effort = e; picking = false },
                 onDismiss = { picking = false },
             )

@@ -62,6 +62,7 @@ import dev.agentmesh.android.derive.currentModel
 import dev.agentmesh.android.derive.defaultLine
 import dev.agentmesh.android.derive.effortLabel
 import dev.agentmesh.android.derive.effortsOf
+import dev.agentmesh.android.derive.keptEffort
 import dev.agentmesh.android.derive.modelName
 import dev.agentmesh.android.derive.pendingText
 import dev.agentmesh.android.derive.rowHint
@@ -135,13 +136,14 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onOpenAgent: (S
             }
         }
     }
+    fun kept(cli: CliModels?, model: String) = keptEffort(cli, model, agent.effort.ifEmpty { agent.observedEffort })
     ModelSheet(
         title = "Model",
         note = "",
         clis = clis, kind = agent.kind, model = agent.model.ifEmpty { agent.observedModel }, effort = agent.effort, automatic = false,
         accounts = state.accounts, account = agent.account,
         enabled = connected && !busy, error = error, offline = !connected,
-        onModel = { k, m -> if (k != agent.kind) clis?.firstOrNull { it.kind == k }?.let { confirm = it to m } else pick(model = m) },
+        onModel = { k, m -> if (k != agent.kind) clis?.firstOrNull { it.kind == k }?.let { confirm = it to m } else pick(model = m, effort = kept(clis?.firstOrNull { it.kind == k }, m)) },
         // The effort or account already chosen is not sent again.
         onEffort = { e -> if (agent.effort != e) pick(effort = e) },
         onAccount = { a -> if (agent.account != a) pick(account = a) },
@@ -157,7 +159,7 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onOpenAgent: (S
                 TextButton(onClick = {
                     confirm = null
                     // A worker moves on a named model: the other CLI's default when none was picked.
-                    pick(kind = cli.kind, model = model.ifEmpty { cli.default.model }, effort = if (model.isEmpty()) cli.default.effort else "", now = cli.busy)
+                    pick(kind = cli.kind, model = model.ifEmpty { cli.default.model }, effort = if (model.isEmpty()) cli.default.effort else kept(cli, model), now = cli.busy)
                 }, modifier = Modifier.testTag("move-confirm")) { Text(if (cli.busy) "Move now" else "Move") }
             },
             dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } },

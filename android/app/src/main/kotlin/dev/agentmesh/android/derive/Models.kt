@@ -98,6 +98,9 @@ fun effortsOf(c: CliModels?, model: String): List<String> {
     return listed?.effortsList ?: EFFORTS
 }
 
+/** The effort that stays when another model is picked: the one there was where the new model takes it, else none (the host picks). */
+fun keptEffort(c: CliModels?, model: String, effort: String): String = effort.takeIf { it in effortsOf(c, model) }.orEmpty()
+
 /** Why a CLI can't be picked here: not installed or logged out, or a move this agent can't make. */
 fun cliRefusal(c: CliModels): String? = c.unavailable.ifEmpty { if (c.move == ModelMove.MODEL_MOVE_REFUSED) c.moveNote else "" }.ifEmpty { null }
 

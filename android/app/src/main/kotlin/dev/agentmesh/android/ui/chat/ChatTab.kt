@@ -587,6 +587,8 @@ private fun PromptComposer(
     // Quiet for a while, a working agent shows as unknown: it may still be at work, so Stop stays. Only Claude Code's
     // interrupt key is known to the host (the desktop's Stop shows for it alone as well).
     val working = agent.state == AgentState.AGENT_STATE_WORKING || agent.state == AgentState.AGENT_STATE_UNKNOWN || atPrompt
+    // It stopped after all, or had by the time the host answered.
+    LaunchedEffect(working, error) { if (!working && error == NOT_STOPPED) error = "" }
     val canStop = agent.kind == "claude" && agent.adoptedPid == 0
     // Files the prompt names (uploaded at the pick, so Send is quick); the box may be empty when one is attached. The
     // screen holds them beside the draft, so the chat↔terminal toggle doesn't lose them.
@@ -777,7 +779,7 @@ private fun PromptComposer(
         error = ""
         scope.launch {
             try {
-                if (!runtime.connectedApi().interruptAgent(agent.id)) error = "Sent Esc, but it hasn't stopped yet: look at its terminal."
+                if (!runtime.connectedApi().interruptAgent(agent.id)) error = NOT_STOPPED
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1064,6 +1066,7 @@ private fun ToolsBlock(block: Block.Tools, running: Boolean) {
 
 /** The lines of a tool's answer shown before Show all. */
 private const val TOOL_RESULT_LINES = 8
+private const val NOT_STOPPED = "Sent Esc, but it hasn't stopped yet: look at its terminal."
 
 @Composable
 private fun ChatStatusLine(runtime: HostRuntime, agentId: String, modifier: Modifier = Modifier) {

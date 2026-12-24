@@ -79,6 +79,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.chat.say
+import dev.agentmesh.android.derive.cliUnavailable
+import dev.agentmesh.android.derive.cliName
+import dev.agentmesh.android.derive.cliChoices
 import dev.agentmesh.android.derive.LeadItem
 import dev.agentmesh.android.derive.Mode
 import dev.agentmesh.android.derive.Pace
@@ -372,15 +375,24 @@ private fun StartRow(s: ProjectStart, host: String, onClick: () -> Unit) {
 /** What belongs to a host and no project: the Operator, a recording, a plain agent, a super project. */
 @Composable
 private fun LeadsMenu(model: HomeModel, a: HomeActions, onRecord: (String) -> Unit, dismiss: () -> Unit) {
+    val runtimes by LocalContainer.current.runtimes.collectAsStateWithLifecycleCompat()
     if (model.writable.isEmpty()) MenuItem("This device is read-only", enabled = false) {}
     model.writable.forEachIndexed { i, h ->
         if (i > 0) HorizontalDivider()
         if (model.many) Text(h.name, Modifier.padding(horizontal = 14.dp, vertical = 8.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val operator = model.tabs.operators[h.hostId]
         val lead = operator?.row?.lead
+        val clis = remember(h.hostId) { runtimes[h.hostId]?.state?.value?.let { cliChoices(it.settings.keys, it.daemon) }.orEmpty() }
+        var choosing by remember(h.hostId) { mutableStateOf(false) }
         MenuItem("Operator", Lucide.Sparkles, enabled = h.up || lead != null, tag = "operator-${h.name}", note = if ((operator?.asks ?: 0) > 0) "Needs you" else "") {
+            if (lead == null && clis.count { cliUnavailable(it) == null } > 1) { choosing = !choosing; return@MenuItem }
             dismiss()
-            if (lead != null) a.openAgent(h.hostId, lead.id, Tab.Chat) else a.startOperator(h.hostId)
+            if (lead != null) a.openAgent(h.hostId, lead.id, Tab.Chat) else a.startOperator(h.hostId, "")
+        }
+        // None runs yet: the CLI it starts on, a missing or logged-out one with its reason. One that runs is moved from its chat.
+        if (choosing) clis.forEach { c ->
+            val why = cliUnavailable(c)
+            MenuItem("On ${cliName(c.kind)}", enabled = h.up && why == null, tag = "operator-on-${c.kind}", note = why.orEmpty()) { dismiss(); a.startOperator(h.hostId, c.kind) }
         }
         HorizontalDivider()
         MenuItem("Record", Lucide.Mic, enabled = h.up, tag = "record-${h.name}") { dismiss(); onRecord(h.hostId) }

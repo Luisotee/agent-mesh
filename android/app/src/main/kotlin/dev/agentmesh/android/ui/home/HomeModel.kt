@@ -115,8 +115,8 @@ class HomeActions(
     val openStart: (hostId: String, startId: String) -> Unit = { _, _ -> },
     /** Makes, changes or takes apart a super project. */
     val group: (hostId: String, ask: GroupAsk) -> Unit = { _, _ -> },
-    /** Starts the Operator on [kind], or finds the one that runs, and opens its chat. */
-    val startOperator: (hostId: String) -> Unit = { _ -> },
+    /** Starts the Operator on [kind] ("": the host's first usable CLI), or finds the one that runs, and opens its chat. */
+    val startOperator: (hostId: String, kind: String) -> Unit = { _, _ -> },
     val openShell: (hostId: String, shellId: String) -> Unit = { _, _ -> },
     /** [group] (a super project's name) instead of [repo]: the shell opens in the group's own folder. */
     val newShell: (hostId: String, repo: String, group: String) -> Unit = { _, _, _ -> },

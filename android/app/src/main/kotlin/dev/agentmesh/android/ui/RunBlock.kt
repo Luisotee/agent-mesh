@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.chat.say
+import dev.agentmesh.android.derive.agentWords
 import dev.agentmesh.android.derive.HoldRow
 import dev.agentmesh.android.derive.accountName
 import dev.agentmesh.android.derive.backgroundLabel
@@ -187,7 +188,7 @@ private fun PipelineSection(runtime: HostRuntime, runId: String, repo: String, o
             else SkeletonLines("Reading the run", Modifier.padding(horizontal = 20.dp), lines = 3)
             return@Column
         }
-        val p = pipelineOf(o, repo)
+        val p = pipelineOf(o, repo) { id -> state.agents[id]?.let { agentWords(it, state.agentWaits[id], asks = false) } }
         RunHeader(p, o, since?.let { sinceText(it, seen?.second) }.orEmpty())
         NeedsYou(o.needsYouList, onOpen)
         PipelineRows(runtime, p, onOpen)
