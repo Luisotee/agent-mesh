@@ -11,12 +11,14 @@
   <a href="https://github.com/Luisotee/agent-mesh/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/Luisotee/agent-mesh?include_prereleases&label=release&color=orange"></a>
 </p>
 
+<p align="center"><b><a href="https://agent-mesh.luisotee.com/">Website</a></b> · <b><a href="https://agent-mesh.luisotee.com/app/">Open in the browser</a></b></p>
+
 <p align="center"><a href="#what-you-get">Features</a> · <a href="#how-it-compares">Compare</a> · <a href="#install">Install</a> · <a href="#supported-agent-clis">Agent CLIs</a> · <a href="docs/README.md">Docs</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
 <p align="center">
   <picture>
     <source srcset="docs/media/hero.webp" type="image/webp">
-    <img src="docs/media/hero.poster.jpg" alt="The desktop app: a worker's plan in shop-api, with Approve and Request changes" width="100%">
+    <img src="docs/media/hero.poster.jpg" alt="The desktop app: a worker's plan for shop-api waits, is opened and approved, and the worker goes on to build it" width="100%">
   </picture>
 </p>
 
@@ -24,19 +26,19 @@
 
 <img src="docs/media/feature-plan.jpg" alt="A plan with findings, steps and done-when, Approve and Request changes" width="100%">
 
-**Every agent in one view.** A tile for each live agent with its last lines, what needs you at the top, one click into its terminal or chat.
+**Every agent in one view.** A lead with its agents under it, each task's road to a merged PR beside the chat, and a yellow mark on what needs you.
 
-<img src="docs/media/feature-watch.jpg" alt="Watch all: a tile for each live agent, with what needs you at the top" width="100%">
+<img src="docs/media/feature-watch.jpg" alt="A lead's chat with its agents in the sidebar and the overview of its tasks, one of them waiting for you" width="100%">
 
 **Your servers, known to every agent.** Hosts, notes and secrets live in one knowledge store; agents use a secret and never read it.
 
-<img src="docs/media/feature-knowledge.jpg" alt="Settings, Knowledge: guidance, hosts and notes" width="100%">
+<img src="docs/media/feature-knowledge.jpg" alt="Knowledge: a server with its address, its login and what runs on it" width="100%">
 
 **Keep working from your phone.** Answer what needs you, read an agent and send it a message from the Android app.
 
-<img src="docs/media/feature-android.jpg" alt="The Android app: every lead with the ones that need you first, and a question to answer in a lead's chat" width="100%">
+<img src="docs/media/feature-android.jpg" alt="The Android app: every lead with the ones that need you first, and a plan to approve in a lead's chat" width="100%">
 
-<sub>Pictures of a made-up run on a throwaway daemon with a fake agent, never real data.</sub>
+<sub>Pictures of a made-up run on a throwaway daemon with fake agents, never real data.</sub>
 
 ## What you get
 
@@ -50,7 +52,7 @@ Each line links to its doc.
 - **A whole backlog at once.** `/delegate work through TODO.md`: themed groups, one PR each, one go: [backlog](docs/guide.md#work-through-a-backlog).
 - **Schedules.** Start a run on a cron spec or when a PR opens, CI fails or you deploy: [schedules](docs/guide.md#schedules).
 - **Your own session as the lead.** `mesh adopt` turns your running Claude Code, Antigravity (`agy`) or OpenCode session into a run's lead: [adopt](docs/guide.md#who-decides-autonomy-modes-and-quota).
-- **Super projects.** Group several repos into one tree with one agent across them, loading each repo's rules, skills and subagents where the CLI can: [super projects](docs/guide.md#super-projects-one-agent-across-several-repos).
+- **Super projects.** Group several repos under one name, with leads that work across all of them, loading each repo's rules, skills and subagents where the CLI can: [super projects](docs/guide.md#super-projects-one-agent-across-several-repos).
 
 **Spend less**
 - **The right model and effort per task.** Tiers from `light` to `strong` and profiles pick each worker's CLI, model and effort; an unset tier is ranked from the signed model catalog, a set one is your pin: [tiers](docs/guide.md#let-a-root-direct-cheaper-models-on-your-other-subscriptions).
@@ -62,8 +64,8 @@ Each line links to its doc.
 - **Spend and usage trackers.** `mesh usage` and `mesh cost`: quota windows with pace, a reserve per vendor, tokens and API-equivalent cost, per account: [what it costs](docs/configuration.md#what-it-costs).
 
 **Watch and steer**
-- **Desktop, browser, Android and CLI** on the same daemon: pipeline per worker, chat or raw terminal, notifications: [the apps](docs/guide.md#the-apps).
-- **A browser, nothing to install.** [agent-mesh.luisotee.com](https://agent-mesh.luisotee.com), signed in with a code from the app or `mesh pair-browser`, through the encrypted hosted relay: [web client](docs/guide.md#in-a-browser).
+- **Desktop, browser, Android and CLI** on the same daemon: pipeline per worker, chat or raw terminal, stop and resume, notifications: [the apps](docs/guide.md#the-apps).
+- **A browser, nothing to install.** [agent-mesh.luisotee.com/app](https://agent-mesh.luisotee.com/app/), signed in with a code from the app or `mesh pair-browser`, through the encrypted hosted relay: [web client](docs/guide.md#in-a-browser).
 - **Meeting and voice recording.** Record a meeting or call, transcribed as it goes; an agent summarises it with decisions and tasks; dictate to any agent: [recordings](docs/guide.md#voice-and-recordings).
 - **Preferences said once** reach every agent on every CLI, free models included: [guidance](docs/guide.md#say-it-once-your-preferences-reach-every-agent).
 
