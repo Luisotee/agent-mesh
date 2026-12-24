@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use crate::chat::Deed;
 use crate::proto::{Agent, AgentPhase, AgentRole, AgentState, AgentWait, AgentWaitKind, Message, MessageType, PendingPermission, Run, RunStatus, Waiting, WaitingKind};
-use crate::state::{HostState, millis};
+use crate::state::{HostState, Load, millis};
 use crate::words;
 
 /// What waits on the user, one entry per thing to do: its length is the count every badge shows.
@@ -109,6 +109,9 @@ pub struct AgentView {
     pub helpers: Vec<String>,
     /// A worker stopped or retired before it reported: its work ended, but it did not finish.
     pub cut_short: bool,
+    /// Nothing of it runs or is about to, it waits for nothing and has no task it hasn't reported on: what it did before is
+    /// all there is. Only then is it done, or merged.
+    pub rests: bool,
 }
 
 /// A worker of a run, with its read-only agents folded into it and the workers it started under it.
@@ -523,7 +526,7 @@ fn leads(s: &HostState, waiting: &HashSet<&str>) -> Vec<Lead> {
         row.last = row.agents().map(|a| millis(a.last_activity).max(millis(a.created_at))).max().unwrap_or_default().max(row.created);
         // An open run of nothing but retired agents is over too: its lead is brought back, or the run handed on, from its row.
         let any = !members.is_empty();
-        let alive = members.iter().any(|a| is_alive(a)) || row.led_by.as_deref().is_some_and(is_alive);
+        let alive = members.iter().any(|a| !has_stopped(a)) || row.led_by.as_deref().is_some_and(|l| !has_stopped(l));
         row.earlier = run.status() == RunStatus::Closed || (any && !alive);
         out.push(row);
     }
@@ -647,19 +650,28 @@ fn views(s: &HostState, lists: &Lists) -> BTreeMap<String, Arc<AgentView>> {
             let id = a.id.as_str();
             let prs = s.pull_requests.get(id).map(|p| p.pull_requests.as_slice()).unwrap_or_default();
             let wait = s.agent_waits.get(id).map(|w| &**w);
+            let last = last_of(s, a);
             let f = Facts {
                 ask: asks.get(id).copied(),
                 prompt: prompts.get(id).copied(),
                 wait,
-                report: report_of(s, a),
+                report: last.filter(|m| m.r#type() != MessageType::Task),
                 helpers: helpers.remove(id).unwrap_or_default(),
                 open_pr: prs.iter().any(|p| p.state == "open"),
             };
             let none = HashSet::new();
             let (in_run, led) = (busy.get(a.run_id.as_str()).unwrap_or(&none), busy.get(id).unwrap_or(&none));
             let workers = if is_lead(a) && a.state() == AgentState::Idle { in_run.union(led).filter(|x| **x != id).count() } else { 0 };
-            let stage = stage_of(a, &f);
             let goes_on = goes_on(a, wait, workers > 0 || f.helpers.iter().any(|h| !is_quiet(h)));
+            let owes = last.is_some_and(|m| m.r#type() == MessageType::Task)
+                || match wait.map(AgentWait::kind) {
+                    Some(AgentWaitKind::Dialog | AgentWaitKind::Answer) => true,
+                    // The host says "reported" of one that owes nothing; with all its run's messages here, they say it.
+                    Some(AgentWaitKind::Message) => s.messages.get(&a.run_id).is_none_or(|r| r.load != Load::Loaded),
+                    _ => false,
+                };
+            let rests = (a.state() == AgentState::Idle || has_stopped(a)) && goes_on.is_none() && !owes;
+            let stage = stage_of(a, &f, rests);
             // Without the run's messages nobody knows whether it reported.
             let cut_short = a.role() == AgentRole::Worker
                 && (a.state() == AgentState::Retired || a.state() == AgentState::Exited && exit_of(a) == Exit::Stopped)
@@ -669,14 +681,15 @@ fn views(s: &HostState, lists: &Lists) -> BTreeMap<String, Arc<AgentView>> {
                 && !prs.iter().any(|p| p.state == "merged");
             let view = AgentView {
                 cut_short,
+                rests,
                 short_name: words::short_name(a),
                 stage,
                 note: note(stage, a, &f),
                 status: words::status(a, wait, workers),
-                bucket: bucket(a, waiting.contains(id), prs, goes_on),
+                bucket: bucket(a, waiting.contains(id), prs, goes_on, rests),
                 active: match a.state() {
                     AgentState::Idle => waiting.contains(id) || goes_on.is_some(),
-                    _ => is_alive(a),
+                    _ => !has_stopped(a),
                 },
                 helpers: f.helpers.iter().map(|h| h.id.clone()).collect(),
             };
@@ -685,18 +698,14 @@ fn views(s: &HostState, lists: &Lists) -> BTreeMap<String, Arc<AgentView>> {
         .collect()
 }
 
-/// The agent's report on the task it was last given: the last of its `done` and `failed`, unless a task came after it.
-fn report_of<'a>(s: &'a HostState, a: &Agent) -> Option<&'a Message> {
+/// What was last said of the agent's work: the task it was given, or its `done` or `failed` on it.
+fn last_of<'a>(s: &'a HostState, a: &Agent) -> Option<&'a Message> {
     let run = s.messages.get(&a.run_id)?;
-    for m in run.list.values().rev() {
-        if m.to_id == a.id && m.r#type() == MessageType::Task {
-            return None;
-        }
-        if m.from.as_ref().is_some_and(|f| f.id == a.id) && matches!(m.r#type(), MessageType::Done | MessageType::Failed) {
-            return Some(m);
-        }
-    }
-    None
+    run.list.values().rev().map(|m| &**m).find(|m| match m.r#type() {
+        MessageType::Task => m.to_id == a.id,
+        MessageType::Done | MessageType::Failed => m.from.as_ref().is_some_and(|f| f.id == a.id),
+        _ => false,
+    })
 }
 
 /// A turn nothing was heard from for a while, not known to have ended. A mirror also reads as unknown when its host can't be
@@ -705,7 +714,7 @@ pub fn is_quiet(a: &Agent) -> bool {
     a.state() == AgentState::Unknown && a.needs_input == 0 && a.remote_id.is_empty()
 }
 
-fn stage_of(a: &Agent, f: &Facts<'_>) -> Option<Stage> {
+fn stage_of(a: &Agent, f: &Facts<'_>, rests: bool) -> Option<Stage> {
     let state = a.state();
     // A dialog only the terminal answers is the user's too.
     let dialog = f.wait.is_some_and(|w| w.kind() == AgentWaitKind::Dialog) && matches!(state, AgentState::Idle | AgentState::Starting);
@@ -716,7 +725,7 @@ fn stage_of(a: &Agent, f: &Facts<'_>) -> Option<Stage> {
     if state == AgentState::Error || report == Some(MessageType::Failed) {
         return Some(Stage::Failed);
     }
-    if report == Some(MessageType::Done) && !matches!(state, AgentState::Working | AgentState::Starting) && !is_quiet(a) {
+    if rests && report == Some(MessageType::Done) {
         return Some(Stage::Done);
     }
     if !f.helpers.is_empty() {
@@ -780,9 +789,13 @@ fn goes_on(a: &Agent, wait: Option<&AgentWait>, has_agents: bool) -> Option<Buck
     }
 }
 
-fn bucket(a: &Agent, waits: bool, prs: &[crate::proto::PullRequest], goes_on: Option<Bucket>) -> Bucket {
+fn bucket(a: &Agent, waits: bool, prs: &[crate::proto::PullRequest], goes_on: Option<Bucket>, rests: bool) -> Bucket {
     if waits {
         return Bucket::NeedsYou;
+    }
+    // It has ended and is about to be brought back.
+    if !is_alive(a) && !has_stopped(a) {
+        return Bucket::Working;
     }
     match a.state() {
         AgentState::Error | AgentState::Limited => return Bucket::Failed,
@@ -792,15 +805,19 @@ fn bucket(a: &Agent, waits: bool, prs: &[crate::proto::PullRequest], goes_on: Op
         AgentState::Working | AgentState::NeedsInput | AgentState::Starting | AgentState::Unknown => return Bucket::Working,
         _ => {}
     }
+    // What it does now comes before what became of its earlier pull requests.
+    if let Some(now) = goes_on {
+        return now;
+    }
     if a.role() == AgentRole::Worker && !a.peer {
         if prs.iter().any(|p| p.state == "open" && !p.draft) {
             return Bucket::ReadyToReview;
         }
-        if !prs.is_empty() && prs.iter().all(|p| p.state != "open") {
+        if rests && !prs.is_empty() && prs.iter().all(|p| p.state != "open") {
             return Bucket::Done;
         }
     }
-    goes_on.unwrap_or(if a.state() == AgentState::Idle { Bucket::Idle } else { Bucket::Done })
+    if a.state() == AgentState::Idle { Bucket::Idle } else { Bucket::Done }
 }
 
 /// The leads a run can be handed to: the live ones of this host's other open runs, by name.
