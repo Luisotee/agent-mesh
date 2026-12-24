@@ -6,11 +6,13 @@ The text to serve at `https://agent-mesh.luisotee.com/privacy`, the URL the Play
 
 **agent-mesh: privacy policy**
 
-Last updated: 2026-12-10
+Last updated: 2026-12-24
 
 agent-mesh is an open-source tool for running AI coding agents on your own computer. The Android app is a client for a host you run. This policy describes the app and the relay that can carry its connection.
 
 **No account, no analytics.** The app has no agent-mesh account and no sign-up. It contains no analytics, advertising, crash reporting or tracking SDK, and it does not read your device's advertising ID or contacts.
+
+**The website.** The front page of agent-mesh.luisotee.com counts visits with PostHog (hosted in the EU), without cookies; [what it records](relay-privacy.md). The browser client at `/app/` and the app are not counted.
 
 **What stays on your device.** The tokens that let the app reach your paired hosts, and any relay token, are sealed with a key in the Android Keystore; they are not stored in the clear and are never sent anywhere except to the host or relay they are for. Your list of hosts and your preferences are stored on the device. Uninstalling the app removes them.
 
