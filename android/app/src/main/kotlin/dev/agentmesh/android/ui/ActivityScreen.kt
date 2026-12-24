@@ -1,5 +1,23 @@
 package dev.agentmesh.android.ui
 
+import dev.agentmesh.android.store.toMillis
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import dev.agentmesh.android.store.HostState
+import dev.agentmesh.android.derive.waitingFor
+import dev.agentmesh.android.derive.tab
+import dev.agentmesh.android.derive.shortName
+import dev.agentmesh.android.derive.lastActivityMillis
+import dev.agentmesh.android.derive.isLead
+import dev.agentmesh.android.derive.askText
+import dev.agentmesh.android.derive.WaitingKind
+import dev.agentmesh.android.derive.shortWhen
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,90 +27,111 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.notify.Tab
 import dev.agentmesh.android.store.ActivityItem
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
-import java.text.DateFormat
-import java.util.Date
 
-/** One row of the Activity list, on the host it came from. */
-data class ActivityRow(val hostId: String, val hostName: String, val item: ActivityItem)
+/** One line of the bell's panel: what waits for the user, or what a host told them ([key] by its event). */
+data class BellLine(val key: String, val hostId: String, val hostName: String, val agentId: String, val kind: String, val title: String, val body: String, val atMs: Long, val tab: Tab, val unread: Boolean = false)
 
-/** What each kind of notice is called in the list (the desktop's words). */
-val ACTIVITY_KINDS = mapOf(
-    "input" to "Needs you", "plan" to "Plan", "question" to "Question", "report" to "Report", "failed" to "Failed", "exited" to "Exited",
-    "limited" to "Usage limit", "error" to "Error", "finished" to "Finished", "ready" to "Ready to merge",
-    "guidance" to "Guidance or knowledge changed", "answered" to "Answered you", "experiments" to "Claude experiment",
-)
+/** The notices for the user that none of their devices has read, in the panel or in their run's chat; from a host that keeps no marks, those since [seen] here. */
+fun unreadNotices(s: HostState, seen: Long): List<ActivityItem> = s.activity.filter { n ->
+    n.notice.forUser && n.seq > maxOf(s.activityRead ?: seen, s.runs[s.agents[n.notice.agentId]?.runId]?.readSeq ?: 0L)
+}
 
-/** The rows of every host, newest first (by the host's clock, then the event's number). */
-fun activityRows(rows: List<ActivityRow>): List<ActivityRow> = rows.sortedWith(compareByDescending<ActivityRow> { it.item.atMs }.thenByDescending { it.item.seq })
+private val ASKS = setOf("question", "plan", "permission", "needs", "input")
+
+/** A host's part of the panel: what waits for the user, every notice for them (the unread ones marked), and the newest notice these lines were built from. */
+private class Bell(val hostId: String, val waiting: List<BellLine>, val told: List<BellLine>, val upTo: Long)
+
+private fun bellOf(hostId: String, name: String, s: HostState, seen: Long): Bell {
+    val waits = waitingFor(s).distinctBy { it.kind to it.key }
+    val waiting = waits.map { w ->
+        val lead = isLead(w.agent) && !w.run?.title.isNullOrEmpty()
+        BellLine("$hostId:w:${w.kind}:${w.key}", hostId, name, w.agent.id, if (w.kind == WaitingKind.Plan) "plan" else if (w.kind == WaitingKind.Pr) "ready" else "question", if (lead) w.run!!.title else shortName(w.agent), askText(w), (w.message?.createdAt?.toMillis() ?: w.agent.lastActivityMillis()) - s.clockSkewMs, w.tab())
+    }
+    val asking = waits.mapTo(HashSet()) { it.agent.id }
+    val unread = unreadNotices(s, seen).mapTo(HashSet()) { it.seq }
+    // What waits says it already, at the top.
+    val told = s.activity.filter { it.notice.forUser && !(it.notice.agentId in asking && it.notice.kind in ASKS) }.map {
+        val n = it.notice
+        BellLine("$hostId:${it.seq}", hostId, name, n.agentId, n.kind, n.title, n.body, it.atMs, if (n.kind == "ready") Tab.Details else if (n.tab == "terminal") Tab.Terminal else Tab.Chat, it.seq in unread)
+    }
+    return Bell(hostId, waiting, told, s.activity.maxOfOrNull { it.seq } ?: 0L)
+}
 
 /**
- * Activity: what the hosts decided to tell the user (`UserNotice` events since the app connected), the ones that were for
- * them and the ones that only informed (a worker's plan to a lead that decides it). The desktop's Activity list. A tap opens
- * the agent; looking at the list counts everything on it as read (the drawer's count).
+ * The bell's panel: what waits for the user, until it is answered, and what is new to them, which is read by being shown
+ * here: it stays while the panel is open and is gone the next time. What was read is not kept in sight.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ActivityScreen(onBack: () -> Unit, onOpen: (hostId: String, agentId: String, tab: Tab) -> Unit) {
     val container = LocalContainer.current
     val runtimes by container.runtimes.collectAsStateWithLifecycleCompat()
-    val hosts by container.hosts.hosts.collectAsStateWithLifecycleCompat()
-    val rows by remember(runtimes) {
-        if (runtimes.isEmpty()) flowOf(emptyList())
-        else combine(runtimes.values.map { rt -> rt.state }) { states ->
-            runtimes.values.toList().flatMapIndexed { i, rt -> states[i].activity.map { ActivityRow(rt.hostId, rt.host?.name ?: rt.hostId, it) } }
-        }
-    }.collectAsStateWithLifecycleCompat(emptyList())
-    // Open, everything shown counts as read.
-    LaunchedEffect(rows) { rows.groupBy { it.hostId }.forEach { (h, r) -> container.prefs.markActivitySeen(h, r.maxOf { it.item.seq }) } }
-    val shown = remember(rows) { activityRows(rows) }
-    val many = hosts.size > 1
-    Scaffold(topBar = { TopAppBar(title = { Text("Activity") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }) }) { pad ->
-        if (shown.isEmpty()) {
-            Text("Nothing yet: what the hosts tell you about appears here.", Modifier.inScaffold(pad).padding(16.dp).testTag("activity-empty"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else LazyColumn(Modifier.inScaffold(pad).fillMaxSize().testTag("activity")) {
-            items(shown, key = { "${it.hostId}:${it.item.seq}" }) { r ->
-                val n = r.item.notice
-                Column(Modifier.fillMaxWidth().clickable(enabled = n.agentId.isNotEmpty()) { onOpen(r.hostId, n.agentId, if (n.kind == "ready") Tab.Details else if (n.tab == "terminal") Tab.Terminal else Tab.Chat) }.padding(horizontal = 16.dp, vertical = 10.dp).testTag("activity-row")) {
-                    Text(n.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (n.body.isNotEmpty()) Text(n.body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            buildString {
-                                append(ACTIVITY_KINDS[n.kind] ?: n.kind)
-                                if (n.forUser) append(" · for you")
-                                if (r.item.atMs > 0) append(" · ").append(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(r.item.atMs)))
-                                if (many) append(" · ").append(r.hostName)
-                            },
-                            style = MaterialTheme.typography.labelMedium, color = if (n.forUser) stateColors.needs else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                HorizontalDivider()
+    val seen by container.prefs.activitySeen.collectAsStateWithLifecycleCompat()
+    val lines by remember(runtimes, seen) {
+        val rts = runtimes.values.toList()
+        if (rts.isEmpty()) flowOf(emptyList())
+        else combine(rts.map { it.state }) { states -> rts.mapIndexed { i, rt -> bellOf(rt.hostId, rt.host?.name ?: rt.hostId, states[i], seen[rt.hostId] ?: 0L) } }.flowOn(Dispatchers.Default)
+    }.collectAsStateWithLifecycleCompat(null)
+    // What was new at some time while the panel is open.
+    var kept by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    LaunchedEffect(lines) {
+        // Only what the panel shows is read: a notice that came since is in the next lines.
+        val shown = lines ?: return@LaunchedEffect
+        kept = kept + shown.flatMap { it.told }.filter { it.unread && it.key !in kept }.map { it.key }
+        shown.filter { it.upTo > 0 }.forEach { b -> container.prefs.markActivitySeen(b.hostId, b.upTo); runtimes[b.hostId]?.markRead("", b.upTo) }
+    }
+    val waiting = lines.orEmpty().flatMap { it.waiting }.sortedByDescending { it.atMs }
+    val new = lines.orEmpty().flatMap { it.told }.filter { it.unread || it.key in kept }.sortedByDescending { it.atMs }
+    val many = runtimes.size > 1
+    val now = rememberNowMs(false)
+    Scaffold(topBar = { PageBar("Activity", onBack) }) { pad ->
+        LazyColumn(Modifier.inScaffold(pad).fillMaxSize().testTag("activity")) {
+            if (lines != null && waiting.isEmpty() && new.isEmpty()) item { Text("Nothing new.", Modifier.padding(20.dp).testTag("activity-empty"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            fun group(title: String, of: List<BellLine>, waits: Boolean) {
+                if (of.isEmpty()) return
+                item(key = title, contentType = "title") { Text(title, Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp), style = MaterialTheme.typography.titleSmall, color = if (waits) rail.needText else MaterialTheme.colorScheme.onSurfaceVariant) }
+                items(of, key = { it.key }, contentType = { "line" }) { BellRow(it, waits, many, now) { onOpen(it.hostId, it.agentId, it.tab) } }
             }
+            group("Waiting for you", waiting, true)
+            group("New", new, false)
         }
     }
+}
+
+@Composable
+private fun BellRow(l: BellLine, waits: Boolean, many: Boolean, now: Long, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(enabled = l.agentId.isNotEmpty(), onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp).testTag("activity-row"), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Icon(kindIcon(l.kind), null, Modifier.padding(top = 2.dp).size(20.dp), tint = if (waits) rail.needText else MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(l.title, style = MaterialTheme.typography.titleSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (l.body.isNotEmpty()) Text(l.body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (many) Text(l.hostName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (l.atMs > 0) Text(shortWhen(l.atMs, now), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+private fun kindIcon(kind: String): ImageVector = when (kind) {
+    "input", "question" -> Lucide.MessageCircleQuestionMark
+    "plan" -> Lucide.ListChecks
+    "ready" -> Lucide.GitPullRequest
+    "failed", "error", "limited" -> Lucide.TriangleAlert
+    "exited" -> Lucide.CircleX
+    "guidance" -> Lucide.BookOpen
+    "experiments" -> Lucide.FlaskConical
+    else -> Lucide.CircleCheck
 }

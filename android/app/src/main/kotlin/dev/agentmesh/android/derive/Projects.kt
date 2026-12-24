@@ -3,7 +3,6 @@ package dev.agentmesh.android.derive
 import dev.agentmesh.android.store.createdMillis
 import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.gen.agentmesh.v1.Agent
-import dev.agentmesh.gen.agentmesh.v1.AgentPhase
 import dev.agentmesh.gen.agentmesh.v1.AgentPullRequests
 import dev.agentmesh.gen.agentmesh.v1.AgentRole
 import dev.agentmesh.gen.agentmesh.v1.AgentState
@@ -333,80 +332,9 @@ fun buildHosts(hosts: List<SidebarHost>, pins: Map<String, List<String>>): List<
     }
 }
 
-/** "1 planner", "2 reviews", "1 researcher", "1 asker", "1 planner, 2 reviews, 1 researcher, 1 asker": a worker's helpers as one chip, or nothing. */
-fun helpersLabel(helpers: List<Agent>): String {
-    val planners = helpers.count { it.phase == AgentPhase.AGENT_PHASE_PLANNING && it.executorId.isNotEmpty() && it.state != AgentState.AGENT_STATE_NEEDS_INPUT && it.state != AgentState.AGENT_STATE_ERROR }
-    val reviews = helpers.count { it.role == AgentRole.AGENT_ROLE_REVIEWER }
-    val researchers = helpers.count { it.role == AgentRole.AGENT_ROLE_RESEARCHER }
-    val asks = helpers.size - planners - reviews - researchers
-    return listOfNotNull(
-        if (planners > 0) "$planners ${if (planners == 1) "planner" else "planners"}" else null,
-        if (reviews > 0) "$reviews ${if (reviews == 1) "review" else "reviews"}" else null,
-        if (researchers > 0) "$researchers ${if (researchers == 1) "researcher" else "researchers"}" else null,
-        if (asks > 0) "$asks ${if (asks == 1) "asker" else "askers"}" else null,
-    ).joinToString(", ")
-}
-
-/** Whether any of these agents is working now (the helpers chip spins while one is). */
-fun anyWorking(agents: List<Agent>) = agents.any { it.state == AgentState.AGENT_STATE_WORKING || it.state == AgentState.AGENT_STATE_STARTING }
-
-/** Whether a project's row is shown: a hidden one comes back while something in it waits on the user. */
-fun visibleProjects(rows: List<ProjectRow>, hidden: Set<String>): Pair<List<ProjectRow>, List<ProjectRow>> =
-    rows.partition { it.needs > 0 || it.key !in hidden }
-
-/**
- * What the search field keeps: the projects whose name or path has every word of [query], with all their runs, and else
- * the runs (with the project around them) whose title, lead, workers, CLI or model has every word. An empty query keeps all.
- */
-fun searchProjects(rows: List<ProjectRow>, query: String, byName: Boolean = true): List<ProjectRow> {
-    val words = query.lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
-    if (words.isEmpty()) return rows
-    fun hit(text: String) = words.all { it in text.lowercase() }
-    fun hit(r: LeadRow) = hit((listOf(r.title) + r.agents().flatMap { listOf(it.name, it.kind, it.model) }).joinToString(" "))
-    return rows.mapNotNull { p ->
-        if (byName && hit(p.name + " " + p.repo)) return@mapNotNull p
-        val runs = p.runs.filter(::hit)
-        val earlier = p.earlier.filter(::hit)
-        val also = p.also.filter(::hit)
-        if (runs.isEmpty() && earlier.isEmpty() && also.isEmpty()) null else p.copy(runs = runs, earlier = earlier, also = also)
-    }
-}
-
-/**
- * What the search field keeps of the drawer's tree: [searchProjects] in each host's projects and in each super project's
- * members, which stay under their group; a group whose name has every word keeps all its members, one with no member left
- * goes, the Setup chat stays only for "setup", and a host with nothing left goes. An empty query keeps all.
- */
-fun searchHosts(sections: List<HostSection>, query: String): List<HostSection> {
-    val words = query.lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
-    if (words.isEmpty()) return sections
-    return sections.mapNotNull { s ->
-        val groups = s.groups.mapNotNull { g ->
-            if (words.all { it in g.name.lowercase() }) g
-            else {
-                // The group's own runs match by their own words (its name did not): the scratch folder's path is no reason to keep them.
-                val own = g.own?.let { searchProjects(listOf(it), query, byName = false).firstOrNull() }
-                val projects = searchProjects(g.projects, query)
-                if (own == null && projects.isEmpty()) null else g.copy(own = own, projects = projects)
-            }
-        }
-        val projects = searchProjects(s.projects, query)
-        val setup = s.setup.takeIf { words.all { it in "setup" } }
-        if (groups.isEmpty() && projects.isEmpty() && setup == null) null else s.copy(setup = setup, groups = groups, projects = projects)
-    }
-}
-
 /** An agent whose state asks the user to look: failed, lost, limited or in error (the host's `inTrouble`). */
 private fun inTrouble(a: Agent): Boolean = when (a.state) {
     AgentState.AGENT_STATE_LIMITED, AgentState.AGENT_STATE_ERROR, AgentState.AGENT_STATE_UNKNOWN -> true
     AgentState.AGENT_STATE_EXITED -> a.exitCode != 0 || a.stateDetail == "lost"
     else -> false
 }
-
-/** "2 working · 3 merged · 1 in trouble · 1 needs you", a lead card's counts (the desktop's `countsLine`); empty when nothing. */
-fun countsLine(working: Int, merged: Int, trouble: Int, needs: Int): String = listOfNotNull(
-    if (working > 0) "$working working" else null,
-    if (merged > 0) "$merged merged" else null,
-    if (trouble > 0) "$trouble in trouble" else null,
-    if (needs > 0) "$needs ${if (needs == 1) "needs" else "need"} you" else null,
-).joinToString(" · ")

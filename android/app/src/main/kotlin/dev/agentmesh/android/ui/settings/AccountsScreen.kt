@@ -1,5 +1,12 @@
 package dev.agentmesh.android.ui.settings
 
+import dev.agentmesh.android.ui.home.WithMenu
+import dev.agentmesh.android.ui.home.MenuItem
+import dev.agentmesh.android.ui.Lucide
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import dev.agentmesh.android.ui.PageBar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,20 +19,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,7 +67,6 @@ private val homeKinds = listOf("claude", "agy", "copilot", "codex")
  * added accounts in pick order. An account is added, renamed, moved, marked paid or free, logged in by hand or keyed, and
  * removed here; the daemon refuses what it can't bind, and its refusal is shown as it came.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountsScreen(runtime: HostRuntime, onBack: () -> Unit, onLogin: (login: String, url: String) -> Unit) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
@@ -112,15 +112,9 @@ fun AccountsScreen(runtime: HostRuntime, onBack: () -> Unit, onLogin: (login: St
         out
     }
     Scaffold(topBar = {
-        TopAppBar(title = { Text("Accounts") }, navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } })
+        PageBar("Accounts", onBack)
     }) { pad ->
         LazyColumn(Modifier.inScaffold(pad).fillMaxSize().testTag("accounts")) {
-            item(key = "intro") {
-                Text(
-                    "The subscriptions agents may run on, beside the user's own login (the default account). A new agent fills the default account first, then these in order. Logging one in happens by hand, in a terminal on the host; a key is kept on the host and never shown again.",
-                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
             if (error.isNotEmpty()) item(key = "error") {
                 Text(error, Modifier.padding(16.dp).testTag("accounts-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
@@ -131,7 +125,7 @@ fun AccountsScreen(runtime: HostRuntime, onBack: () -> Unit, onLogin: (login: St
             groups.forEach { (kind, rows) ->
                 item(key = "h:$kind") {
                     SectionHeader(cliName(kind), trailing = {
-                        if (!readOnly) OutlinedButton(onClick = { adding = kind }, Modifier.heightIn(min = 44.dp).testTag("account-add-$kind")) { Text("Add account") }
+                        if (!readOnly) OutlinedButton(onClick = { adding = kind }, Modifier.heightIn(min = 48.dp).testTag("account-add-$kind")) { Text("Add account") }
                     })
                 }
                 items(rows, key = { "a:$kind:${it.id.ifEmpty { "default" }}" }) { a ->
@@ -232,29 +226,32 @@ private fun AccountRow(
     onRemove: () -> Unit,
 ) {
     val dflt = a.id.isEmpty()
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("account-${a.cli}-${a.id.ifEmpty { "default" }}")) {
-        Text(if (dflt) "Your own login" else a.name, style = MaterialTheme.typography.bodyMedium)
-        Text(
-            buildList {
-                if (dflt) add("default")
-                add(methodLabel(a.method) + if (a.provider.isNotEmpty()) " · ${a.provider}" else "")
-                if (!dflt) add(if (a.paid) "paid" else "free")
-                authLabel(a).takeIf { it.isNotEmpty() }?.let { add(it) }
-                if (a.inUse > 0) add("${a.inUse} ${if (a.inUse == 1) "agent" else "agents"} using it")
-            }.joinToString(" · "),
-            style = MaterialTheme.typography.labelMedium,
-            color = if (a.auth == AccountAuth.ACCOUNT_AUTH_OUT) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (!dflt && !readOnly) Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { onMove(-1) }, enabled = !busy && place > 0, modifier = Modifier.heightIn(min = 44.dp).testTag("account-up")) { Text("Up") }
-            TextButton(onClick = { onMove(1) }, enabled = !busy && place >= 0 && place < count - 1, modifier = Modifier.heightIn(min = 44.dp).testTag("account-down")) { Text("Down") }
-            TextButton(onClick = onRename, enabled = !busy, modifier = Modifier.heightIn(min = 44.dp).testTag("account-rename")) { Text("Rename") }
-            TextButton(onClick = { onPlan(!a.paid) }, enabled = !busy, modifier = Modifier.heightIn(min = 44.dp).testTag("account-plan")) { Text(if (a.paid) "Free" else "Paid") }
-            if (a.method == "home") TextButton(onClick = onLogin, enabled = !busy, modifier = Modifier.heightIn(min = 44.dp).testTag("account-login")) { Text(if (a.auth == AccountAuth.ACCOUNT_AUTH_IN) "Sign in again" else "Log in") }
-            else TextButton(onClick = onKey, enabled = !busy, modifier = Modifier.heightIn(min = 44.dp).testTag("account-key")) { Text(if (a.auth == AccountAuth.ACCOUNT_AUTH_IN) "Replace key" else "Set key") }
-            TextButton(onClick = onRemove, enabled = !busy, modifier = Modifier.heightIn(min = 44.dp).testTag("account-remove")) { Text("Remove") }
+    val out = a.auth == AccountAuth.ACCOUNT_AUTH_OUT
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 8.dp, bottom = 8.dp).testTag("account-${a.cli}-${a.id.ifEmpty { "default" }}"), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(if (dflt) "Your own login" else a.name, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                buildList {
+                    add(methodLabel(a.method) + if (a.provider.isNotEmpty()) " (${a.provider})" else "")
+                    if (!dflt) add(if (a.paid) "paid" else "free")
+                    authLabel(a).takeIf { it.isNotEmpty() }?.let { add(it) }
+                    if (a.inUse > 0) add("${a.inUse} ${if (a.inUse == 1) "agent" else "agents"} using it")
+                }.joinToString(", "),
+                style = MaterialTheme.typography.bodyMedium, color = if (out) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
-        if (!dflt && readOnly) Text("read only", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (dflt || readOnly) return@Row
+        val home = a.method == "home"
+        // Signed out, the way in is a button of its own; everything else is in the menu.
+        if (out) TextButton(onClick = if (home) onLogin else onKey, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp).testTag(if (home) "account-login" else "account-key")) { Text(if (home) "Log in" else "Set key") }
+        WithMenu({ d ->
+            if (!out) MenuItem(if (home) "Sign in again" else "Replace the key", if (home) Lucide.LogIn else Lucide.KeyRound, enabled = !busy) { d(); if (home) onLogin() else onKey() }
+            MenuItem("Rename", Lucide.Pencil, enabled = !busy) { d(); onRename() }
+            MenuItem(if (a.paid) "Mark it free" else "Mark it paid", Lucide.Coins, enabled = !busy) { d(); onPlan(!a.paid) }
+            MenuItem("Use it earlier", Lucide.ArrowUp, enabled = !busy && place > 0) { d(); onMove(-1) }
+            MenuItem("Use it later", Lucide.ArrowDown, enabled = !busy && place >= 0 && place < count - 1) { d(); onMove(1) }
+            MenuItem("Remove…", Lucide.Trash, enabled = !busy) { d(); onRemove() }
+        }) { open -> IconButton(open, Modifier.size(48.dp).testTag("account-more")) { Icon(Lucide.Ellipsis, "More for ${a.name}", Modifier.size(20.dp)) } }
     }
 }
 
@@ -306,10 +303,10 @@ private fun AddAccountDialog(runtime: HostRuntime, kind: String, accounts: List<
                         }
                     }
                 },
-                enabled = !busy && name.isNotBlank(), modifier = Modifier.heightIn(min = 44.dp).testTag("account-add"),
+                enabled = !busy && name.isNotBlank(), modifier = Modifier.heightIn(min = 48.dp).testTag("account-add"),
             ) { Text("Add") }
         },
-        dismissButton = { TextButton(onClick = { if (!busy) onClose(null) }, Modifier.heightIn(min = 44.dp)) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = { if (!busy) onClose(null) }, Modifier.heightIn(min = 48.dp)) { Text("Cancel") } },
     )
 }
 
@@ -321,8 +318,8 @@ private fun NameDialog(title: String, initial: String, onClose: () -> Unit, onSa
         onDismissRequest = onClose,
         title = { Text(title) },
         text = { OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("account-name"), label = { Text(label) }, singleLine = true) },
-        confirmButton = { OutlinedButton(onClick = { if (name.trim().isNotEmpty()) onSave(name.trim()) }, enabled = name.trim().isNotEmpty(), modifier = Modifier.heightIn(min = 44.dp).testTag("account-save")) { Text("Save") } },
-        dismissButton = { TextButton(onClick = onClose, Modifier.heightIn(min = 44.dp)) { Text("Cancel") } },
+        confirmButton = { OutlinedButton(onClick = { if (name.trim().isNotEmpty()) onSave(name.trim()) }, enabled = name.trim().isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp).testTag("account-save")) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onClose, Modifier.heightIn(min = 48.dp)) { Text("Cancel") } },
     )
 }
 
@@ -345,8 +342,8 @@ private fun KeyDialog(account: Account, onClose: () -> Unit, onSave: (String) ->
                 if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
         },
-        confirmButton = { OutlinedButton(onClick = { if (key.trim().isNotEmpty()) onSave(key.trim()) }, enabled = key.trim().isNotEmpty(), modifier = Modifier.heightIn(min = 44.dp).testTag("account-key-save")) { Text("Save key") } },
-        dismissButton = { TextButton(onClick = onClose, Modifier.heightIn(min = 44.dp)) { Text("Cancel") } },
+        confirmButton = { OutlinedButton(onClick = { if (key.trim().isNotEmpty()) onSave(key.trim()) }, enabled = key.trim().isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp).testTag("account-key-save")) { Text("Save key") } },
+        dismissButton = { TextButton(onClick = onClose, Modifier.heightIn(min = 48.dp)) { Text("Cancel") } },
     )
 }
 
@@ -365,9 +362,9 @@ private fun RemoveAccountDialog(account: Account, agents: Map<String, Agent>, on
             )
         },
         confirmButton = {
-            if (bound.isNotEmpty()) OutlinedButton(onClick = { onRemove(true) }, Modifier.heightIn(min = 44.dp).testTag("account-remove-move")) { Text("Move them to the default account and remove") }
-            else OutlinedButton(onClick = { onRemove(false) }, Modifier.heightIn(min = 44.dp).testTag("account-remove-confirm")) { Text("Remove") }
+            if (bound.isNotEmpty()) OutlinedButton(onClick = { onRemove(true) }, Modifier.heightIn(min = 48.dp).testTag("account-remove-move")) { Text("Move them to the default account and remove") }
+            else OutlinedButton(onClick = { onRemove(false) }, Modifier.heightIn(min = 48.dp).testTag("account-remove-confirm")) { Text("Remove") }
         },
-        dismissButton = { TextButton(onClick = onClose, Modifier.heightIn(min = 44.dp)) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onClose, Modifier.heightIn(min = 48.dp)) { Text("Cancel") } },
     )
 }

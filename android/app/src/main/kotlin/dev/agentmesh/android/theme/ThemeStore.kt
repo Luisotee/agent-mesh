@@ -5,13 +5,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * The themes shipped in `assets/themes/` (the files in the repo's `shared/themes/`, which the desktop reads too), and
+ * The Rail look and the themes shipped in `assets/themes/` (the files in the repo's `shared/themes/`, which the desktop reads too), and
  * the one this device uses: its own choice kept in preferences, or by default the host's `app.theme` setting.
  */
 class ThemeStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("prefs", Context.MODE_PRIVATE)
 
-    val available: List<ThemeSpec> = (context.assets.list("themes") ?: emptyArray()).sorted()
+    val available: List<ThemeSpec> = listOf(Themes.Rail) + (context.assets.list("themes") ?: emptyArray()).sorted()
         .map { Themes.parse(context.assets.open("themes/$it").bufferedReader().use { r -> r.readText() }) }
 
     private val _choice = MutableStateFlow(prefs.getString(KEY, HOST) ?: HOST)
@@ -36,7 +36,7 @@ class ThemeStore(private val context: Context) {
 
     /** The theme to draw with, given the system's mode. */
     fun resolve(choice: String, systemDark: Boolean, host: String? = null): MeshTheme {
-        val wanted = if (choice == HOST) (host ?: Themes.DEFAULT) else if (choice == SYSTEM) (if (systemDark) Themes.DEFAULT else "Alucard") else choice
+        val wanted = if (choice == HOST) (host ?: Themes.DEFAULT) else if (choice == SYSTEM) (if (systemDark) Themes.DEFAULT else Themes.LIGHT) else choice
         val spec = available.firstOrNull { it.name == wanted } ?: available.first { it.name == Themes.DEFAULT }
         return Themes.resolve(spec)
     }

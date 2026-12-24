@@ -1,82 +1,96 @@
 package dev.agentmesh.android.ui
 
+import dev.agentmesh.gen.agentmesh.v1.AgentWaitKind
+import dev.agentmesh.gen.agentmesh.v1.AgentState
+import dev.agentmesh.android.derive.isDone
+import androidx.compose.foundation.layout.FlowRow
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.debounce
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.agentmesh.android.HostRuntime
-import dev.agentmesh.android.derive.modelLine
+import dev.agentmesh.android.chat.Attached
 import dev.agentmesh.android.derive.LeadRow
-import dev.agentmesh.android.derive.statusSentence
 import dev.agentmesh.android.derive.agents
+import dev.agentmesh.android.derive.isLead
+import dev.agentmesh.android.derive.isWorking
+import dev.agentmesh.android.derive.shortName
+import dev.agentmesh.android.derive.statusSentence
 import dev.agentmesh.android.derive.workersBusy
-import dev.agentmesh.android.derive.waitingAllFor
 import dev.agentmesh.android.notify.Tab
+import dev.agentmesh.android.theme.Tone
 import dev.agentmesh.android.ui.chat.ChatTab
+import dev.agentmesh.android.ui.home.MenuItem
+import dev.agentmesh.android.ui.home.ModelMark
+import dev.agentmesh.android.ui.home.WithMenu
 import dev.agentmesh.android.ui.messages.SendMessageSheet
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.Run
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 
 /**
- * One agent, chat first: its conversation is the screen, with the mesh's messages to and from it as cards in place. The top
- * bar has its vendor and state, `>_` to swap the chat for its terminal, and ⋯ for the details
- * (pull requests, the agent tree, cost, branch, a message to it, Shut down). Under it, a strip with the agent's tree: a
- * tap switches agent. The composer bar below holds the model, the file attach and the context meter. [initialTab] only
- * says which view opens: the terminal, or else the chat.
+ * One agent, chat first: its conversation is the screen, on its project's colour, with its run's agents one tap away under
+ * its title. Its terminal takes the chat's place, and ⋯ opens its details. [initialTab] only says which view opens.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(kotlinx.coroutines.FlowPreview::class)
 @Composable
 fun AgentScreen(
-    runtime: HostRuntime, agentId: String, onBack: () -> Unit, initialTab: Tab = Tab.Chat, onMenu: (() -> Unit)? = null,
-    onAgent: (String) -> Unit = {},
+    runtime: HostRuntime, agentId: String, onBack: () -> Unit, initialTab: Tab = Tab.Chat, tone: Tone = toneOf(0),
+    /** Beside the home screen on a wide window: no way back is needed. */
+    beside: Boolean = false, onAgent: (String, Tab) -> Unit = { _, _ -> },
 ) {
     val container = LocalContainer.current
     val screen = rememberAgentScreenState(runtime, agentId)
@@ -87,11 +101,11 @@ fun AgentScreen(
     var send by rememberSaveable { mutableStateOf(false) }
     // The draft lives here, so switching to the terminal and back keeps it (the chat leaves composition), and in the
     // device's prefs, so leaving the screen or the app does too: a moment after typing stops, and cleared when it is sent.
-    val prefs = LocalContainer.current.prefs
-    val actionScope = androidx.compose.runtime.rememberCoroutineScope()
+    val prefs = container.prefs
+    val actionScope = rememberCoroutineScope()
     val draft = rememberTextFieldState(remember(runtime.hostId, agentId) { prefs.draft(runtime.hostId, agentId) })
     // Staged files live here beside the draft, so the chat↔terminal toggle (which disposes the chat) doesn't lose them.
-    val attachments = remember(runtime.hostId, agentId) { androidx.compose.runtime.mutableStateOf(emptyList<dev.agentmesh.android.chat.Attached>()) }
+    val attachments = remember(runtime.hostId, agentId) { mutableStateOf(emptyList<Attached>()) }
     LaunchedEffect(draft, runtime.hostId, agentId) {
         snapshotFlow { draft.text.toString() }.drop(1).debounce(400).collect { prefs.setDraft(runtime.hostId, agentId, it) }
     }
@@ -105,7 +119,20 @@ fun AgentScreen(
         container.notifier.cancel(runtime.hostId, agentId)
         onPauseOrDispose { container.viewing.compareAndSet(me, null) }
     }
-    // Back from the terminal is the chat; the drawer's handler (registered later) still wins while it is open.
+    // A lead's chat in front of the user is read, for all their devices: its run's news and its notices.
+    val lifecycle = LocalLifecycleOwner.current
+    val reads = agent != null && isLead(agent) && !terminal
+    LaunchedEffect(runtime, agent?.runId, reads) {
+        val runId = agent?.runId?.takeIf { reads } ?: return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            runtime.state.map { s ->
+                val run = s.runs[runId]
+                if (run == null || run.newsSeq == 0L && s.activity.isEmpty()) 0L
+                else maxOf(run.newsSeq, s.activity.lastOrNull { s.agents[it.notice.agentId]?.runId == runId }?.seq ?: 0L)
+            }.distinctUntilChanged().collect { if (it > 0) runtime.markRead(runId, it) }
+        }
+    }
+    // Back from the terminal is the chat.
     BackHandler(enabled = terminal) { terminal = false }
     val canAct = !screen.readOnly
     val reduced = LocalReducedMotion.current
@@ -115,75 +142,98 @@ fun AgentScreen(
     // Back closes the panel first, as it dismissed the bottom sheet it replaces.
     BackHandler(enabled = panel && details) { details = false }
     Row(Modifier.fillMaxSize()) {
-    Scaffold(Modifier.weight(1f), topBar = {
-        TopAppBar(
-            title = {
-                if (agent != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    VendorIcon(agent.kind, agent.model, size = 22.dp)
-                    Column {
-                        // The name, then the model and effort it runs on, short ("Opus 5.5 · high"); an agent on the CLI's default says so.
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(agent.name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(modelLine(agent) + if (agent.hostName.isNotEmpty()) " · on ${agent.hostName}" else "", Modifier.widthIn(max = 100.dp).testTag("agent-model"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        // What it is doing and what it is for wrap, up to two lines each: the header is as tall as both need.
-                        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            val busy = workersBusy(agent, screen.row?.agents().orEmpty(), screen.waits)
-                            val status = statusSentence(agent, screen.waits[agent.id], busy)
-                            StateIcon(agent.state, agent.exitCode, agent.stateDetail, status, size = 12.dp, workers = busy, modifier = Modifier.padding(top = 2.dp))
-                            Text(status, Modifier.testTag("agent-status"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        }
-                        // What it is for (the parent's line, or the daemon's derived one), under its state.
-                        if (agent.about.isNotEmpty()) {
-                            Text(agent.about, Modifier.testTag("agent-about"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                } else Text("Agent")
-            },
-            // With the drawer, the menu opens it (the system's Back goes home); at a width where it is always open, Back goes home.
-            navigationIcon = {
-                if (onMenu != null) IconButton(onClick = onMenu, Modifier.testTag("open-drawer")) { Icon(Icons.Default.Menu, "Menu") }
-                else IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
-            },
-            actions = {
-                if (agent != null) {
-                    IconButton(onClick = { terminal = !terminal }, Modifier.testTag("terminal-toggle").semantics { contentDescription = if (terminal) "Show the chat" else "Show the terminal" }) {
-                        Text(">_", fontFamily = FontFamily.Monospace, color = if (terminal) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleMedium)
-                    }
-                    IconButton(onClick = { details = if (panel) !details else true }, Modifier.testTag("details-open")) { Icon(Icons.Default.MoreVert, "Details") }
+    CompositionLocalProvider(LocalTone provides tone) {
+        SheetFrame(tone.tint, Modifier.weight(1f), head = {
+            Header(agent, run, screen, terminal, beside, onBack, onTerminal = { terminal = !terminal }) { details = if (panel) !details else true }
+            if (agent != null) AgentSwitch(runtime, screen, agent) { onAgent(it.id, Tab.Chat) }
+        }) {
+                if (agent == null) Text("This agent is no longer on the host.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else AnimatedContent(
+                    terminal, Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter,
+                    transitionSpec = { if (reduced) ContentTransform(EnterTransition.None, ExitTransition.None) else fadeIn(tween(160)) togetherWith fadeOut(tween(100)) },
+                    label = "chat-or-terminal",
+                ) { showTerminal ->
+                    if (showTerminal) TerminalTab(runtime, agentId, Modifier.fillMaxSize())
+                    else ChatTab(runtime, agentId, Modifier.widthIn(max = ReadingWidth).fillMaxSize(), openTerminal = { terminal = true }, draftState = draft, actionScope = actionScope, attachments = attachments, onOpenAgent = onAgent)
                 }
-            },
-            // Room for a status and a subject of two lines each under the name (a fixed height: the bar takes no unspecified one).
-            expandedHeight = (96 * LocalDensity.current.fontScale.coerceIn(1f, 2f)).dp,
-        )
-    }) { pad ->
-        if (agent == null) {
-            Text("This agent isn't on the host (any more).", Modifier.padding(pad).padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            return@Scaffold
         }
-        val row = screen.row
-        Column(Modifier.inScaffold(pad).fillMaxSize()) {
-            TreeStrip(row, agent, waits = screen.waits, onOpen = { onAgent(it.id) }, onHelpers = { details = true })
-            AnimatedContent(
-                terminal, Modifier.weight(1f), contentAlignment = Alignment.TopCenter,
-                transitionSpec = { if (reduced) ContentTransform(EnterTransition.None, ExitTransition.None) else fadeIn(tween(160)) togetherWith fadeOut(tween(100)) },
-                label = "chat-or-terminal",
-            ) { showTerminal ->
-                if (showTerminal) TerminalTab(runtime, agentId, Modifier.fillMaxSize())
-                else ChatTab(runtime, agentId, Modifier.widthIn(max = ReadingWidth).fillMaxSize(), openTerminal = { terminal = true }, draftState = draft, actionScope = actionScope, attachments = attachments, onOpenAgent = onAgent)
-            }
-        }
-        if (details && !panel) DetailsSheetLive(
-            runtime, agentId, run, row, screen.clockSkewMs, canAct,
-            onOpen = { details = false; onAgent(it.id) }, onSend = { send = true }, onDismiss = { details = false },
+        if (details && !panel && agent != null) DetailsSheetLive(
+            runtime, agentId, run, screen.row, screen.clockSkewMs, canAct,
+            onOpen = { details = false; onAgent(it.id, Tab.Chat) }, onSend = { send = true }, onDismiss = { details = false },
         )
         if (send) SendMessageSheet(runtime, agentId) { send = false }
     }
     if (details && panel && agent != null) DetailsSheetLive(
         runtime, agentId, run, screen.row, screen.clockSkewMs, canAct,
-        onOpen = { onAgent(it.id) }, onSend = { send = true }, onDismiss = { details = false }, panel = true,
+        onOpen = { onAgent(it.id, Tab.Chat) }, onSend = { send = true }, onDismiss = { details = false }, panel = true,
     )
     }
+    }
+}
+
+/** Who is on screen: a lead by its run's title, another agent by its own, with the exact model and what it is doing now. */
+@Composable
+private fun Header(agent: Agent?, run: Run?, screen: AgentScreenState, terminal: Boolean, beside: Boolean, onBack: () -> Unit, onTerminal: () -> Unit, onDetails: () -> Unit) {
+    val lead = agent != null && isLead(agent)
+    HeadRow(beside, onBack) {
+        if (agent != null) {
+            val busy = workersBusy(agent, screen.row?.agents().orEmpty(), screen.waits)
+            AgentAvatar(
+                if (lead) leadIconOf(agent.runId) else roleIcon(agent), LocalTone.current, lead, size = 44.dp, working = isWorking(agent) || busy > 0,
+                badge = badgeOf(agent, asks = false, busy = busy > 0),
+            )
+            Column(Modifier.padding(start = 14.dp).weight(1f)) {
+                val title = if (lead && run?.setup == true) "Operator" else if (lead) run?.title.orEmpty().ifEmpty { agent.name } else shortName(agent)
+                Text(title, Modifier.testTag("agent-title"), style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.5.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                    ModelMark(agent, Modifier.testTag("agent-model"))
+                    // The disc shows that it works or rests; what else there is to say is said in words.
+                    val plain = isWorking(agent) || agent.state == AgentState.AGENT_STATE_IDLE && screen.waits[agent.id]?.let { it.kind == AgentWaitKind.AGENT_WAIT_KIND_MESSAGE } != false && busy == 0
+                    val status = listOfNotNull(if (plain) null else statusSentence(agent, screen.waits[agent.id], busy), agent.hostName.ifEmpty { null }?.let { "on $it" }).joinToString(" ")
+                    if (status.isNotEmpty()) Text(status, Modifier.testTag("agent-status"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (agent.atis.isNotEmpty()) ExperimentIcon("Running in a Claude A/B experiment (atis ${agent.atis})", size = 14.dp)
+                }
+            }
+            IconButton(onClick = onTerminal, Modifier.size(48.dp).testTag("terminal-toggle")) {
+                Icon(if (terminal) Lucide.MessageSquare else Lucide.SquareTerminal, if (terminal) "Show the chat" else "Show the terminal", Modifier.size(22.dp), tint = if (terminal) LocalTone.current.color else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            IconButton(onClick = onDetails, Modifier.size(48.dp).testTag("details-open")) { Icon(Lucide.Ellipsis, "Details", Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+}
+
+/** The lead and its agents, one tap from each other: the live ones, then those that are done in one menu. */
+@Composable
+private fun AgentSwitch(runtime: HostRuntime, screen: AgentScreenState, agent: Agent, onOpen: (Agent) -> Unit) {
+    val row = screen.row ?: return
+    val lead = row.leader
+    val all = remember(row) { listOfNotNull(lead) + row.agents().filter { it.id != lead?.id } }
+    val (live, done) = all.partition { it.id == agent.id || it.id == lead?.id || !isDone(it, it.id in row.waiting) }
+    if (all.size < 2) return
+    val list = rememberLazyListState()
+    LaunchedEffect(agent.id) { live.indexOfFirst { it.id == agent.id }.let { if (it > 0) list.scrollToItem(it - 1) } }
+    val tone = LocalTone.current
+    LazyRow(Modifier.fillMaxWidth().padding(bottom = 8.dp).selectableGroup().testTag("agent-switch"), state = list, contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        items(live, key = { it.id }) { a ->
+            val on = a.id == agent.id
+            val isLead = a.id == lead?.id
+            Surface(selected = on, onClick = { if (!on) onOpen(a) }, modifier = Modifier.heightIn(min = 48.dp).testTag("switch-${a.name}"), shape = CircleShape, color = if (on) rail.sunk else Color.Transparent) {
+                Row(Modifier.padding(start = 7.dp, end = 16.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                    AgentAvatar(if (isLead) leadIconOf(a.runId) else roleIcon(a), tone, isLead, size = 34.dp, working = isWorking(a) && !on, badge = badgeOf(a, a.id in row.waiting && !on, busy = isLead), crown = false)
+                    Text(if (isLead) "Lead" else shortName(a), Modifier.widthIn(max = 180.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        if (done.isNotEmpty()) item(key = "done") {
+            WithMenu({ d -> done.forEach { a -> MenuItem(shortName(a), roleIcon(a), tag = "done-${a.name}") { d(); onOpen(a) } } }) { open ->
+                Surface(onClick = open, modifier = Modifier.heightIn(min = 48.dp).testTag("switch-done"), shape = CircleShape, color = Color.Transparent) {
+                    Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("${done.size} done", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Lucide.ChevronDown, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
     }
 }
 

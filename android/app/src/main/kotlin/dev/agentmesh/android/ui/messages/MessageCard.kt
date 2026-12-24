@@ -1,6 +1,7 @@
 package dev.agentmesh.android.ui.messages
 
 import dev.agentmesh.android.ui.motionSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -9,12 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,14 +27,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.derive.approvePick
-import dev.agentmesh.android.derive.messageLabel
+import dev.agentmesh.android.derive.isLead
 import dev.agentmesh.android.derive.plannerOf
+import dev.agentmesh.android.derive.shortName
 import dev.agentmesh.android.ui.DraftModelChip
+import dev.agentmesh.android.ui.Lucide
 import dev.agentmesh.android.ui.ModelSheet
+import dev.agentmesh.android.ui.rail
 import dev.agentmesh.android.ui.rememberModelChoices
 import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.android.ui.stateColors
@@ -61,37 +59,57 @@ fun preview(body: String): String {
 
 fun isLong(body: String) = body.length > PREVIEW_CHARS || body.count { it == '\n' } >= PREVIEW_LINES
 
+/** "Sent App window a task", "Windows check sent a plan": a message between agents, in words. */
+fun messageWords(m: Message, viewing: String, name: (id: String, name: String) -> String): String {
+    val mine = m.from.id == viewing
+    val who = if (mine) name(m.toId, m.toName) else name(m.from.id, m.from.name)
+    return when (m.type) {
+        MessageType.MESSAGE_TYPE_ANSWER -> if (mine) "Answered $who" else "$who answered"
+        MessageType.MESSAGE_TYPE_DONE -> if (mine) "Reported to $who" else "$who is done"
+        MessageType.MESSAGE_TYPE_FAILED -> if (mine) "Told $who it failed" else "$who failed"
+        MessageType.MESSAGE_TYPE_WAIT -> if (mine) "Told $who it is waiting" else "$who is waiting"
+        MessageType.MESSAGE_TYPE_INFO, MessageType.MESSAGE_TYPE_NOTIFY -> if (mine) "Told $who" else "Word from $who"
+        else -> {
+            val what = when (m.type) { MessageType.MESSAGE_TYPE_TASK -> "a task"; MessageType.MESSAGE_TYPE_PLAN -> "a plan"; MessageType.MESSAGE_TYPE_QUESTION -> "a question"; else -> "a message" }
+            if (mine) "Sent $who $what" else "$who sent $what"
+        }
+    }
+}
+
+/**
+ * A message of the mesh in the chat: one that waits for the user is a card with its answers; the others are the agents'
+ * own talk, a line that opens.
+ */
 @Composable
 fun MessageCard(runtime: HostRuntime, m: Message, viewing: String, open: Boolean, skewMs: Long, canAnswer: Boolean = true) {
-    val colors = stateColors
-    val accent = when (m.type) {
-        MessageType.MESSAGE_TYPE_PLAN -> MaterialTheme.colorScheme.primary
-        MessageType.MESSAGE_TYPE_QUESTION -> colors.needs
-        MessageType.MESSAGE_TYPE_DONE -> colors.done
-        MessageType.MESSAGE_TYPE_FAILED -> colors.failed
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    val mine = m.from.id == viewing
+    val agents = remember(m.id) { runtime.state.value.agents }
+    fun name(id: String, said: String): String = agents[id]?.let { if (isLead(it)) "the lead" else shortName(it) } ?: said.ifEmpty { if (id == "user") "you" else id }
     var expanded by rememberSaveable(m.id) { mutableStateOf(false) }
-    // The size animates only for the user's own Show all / Show less: a card that scrolls into view is laid out at its height at once.
-    var toggled by remember { mutableStateOf(false) }
     val long = isLong(m.body)
-    Card(
-        Modifier.fillMaxWidth().motionSize(animate = toggled).testTag("message"),
-        colors = CardDefaults.cardColors(containerColor = if (open) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer),
-    ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                // The type, "waiting for you" and the time keep their width on one line each; the name takes what is left and
-                // is cut with an ellipsis (a long name beside the chip used to wrap in the middle of a word).
-                Text(messageLabel(m.type), color = accent, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
-                Text(if (mine) "to ${m.toName.ifEmpty { m.toId }}" else "from ${m.from.name.ifEmpty { m.from.id }}${fromWhere(m)}", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (open) Text("waiting for you", style = MaterialTheme.typography.labelSmall, color = colors.needs, maxLines = 1, softWrap = false)
-                Text(stamp(m, skewMs), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
-            }
+    if (open) {
+        val from = agents[m.from.id]
+        val who = name(m.from.id, m.from.name).replaceFirstChar { it.uppercase() }
+        AskShell(from, if (m.type == MessageType.MESSAGE_TYPE_PLAN) "$who has a plan" else "$who asks", "message") {
             MarkdownText(if (long && !expanded) preview(m.body) else m.body)
-            if (long) TextButton(onClick = { toggled = true; expanded = !expanded }) { Text(if (expanded) "Show less" else "Show all") }
-            if (open && canAnswer) AnswerForm(runtime, m)
+            if (long) TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Show less" else "Show all") }
+            if (canAnswer) AnswerForm(runtime, m)
+        }
+        return
+    }
+    Column(Modifier.fillMaxWidth().motionSize().testTag("message")) {
+        val icon = when (m.type) {
+            MessageType.MESSAGE_TYPE_TASK -> Lucide.Wrench
+            MessageType.MESSAGE_TYPE_PLAN -> Lucide.ListChecks
+            MessageType.MESSAGE_TYPE_DONE -> Lucide.CircleCheck
+            MessageType.MESSAGE_TYPE_FAILED -> Lucide.CircleX
+            else -> Lucide.MessageSquare
+        }
+        val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+        ChatLine(icon, messageWords(m, viewing, ::name).replaceFirstChar { it.uppercase() }, expanded, { expanded = !expanded }, tint = if (m.type == MessageType.MESSAGE_TYPE_FAILED) stateColors.failed else quiet)
+        if (expanded) Column(Modifier.fillMaxWidth().background(rail.field, RoundedCornerShape(18.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val where = fromWhere(m)
+            Text(stamp(m, skewMs) + where, style = MaterialTheme.typography.labelSmall, color = quiet)
+            MarkdownText(m.body)
         }
     }
 }
@@ -135,12 +153,11 @@ fun AnswerForm(runtime: HostRuntime, m: Message) {
     var picking by remember { mutableStateOf(false) }
     val clis = planner?.let { rememberModelChoices(runtime, agent = it.id) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        MarkdownField(box, Modifier.fillMaxWidth(), tag = "answer", placeholder = if (isPlan) "What should change?" else "Your answer", minLines = 2, shape = RoundedCornerShape(12.dp))
-        if (isPlan) Text("To approve, leave this empty.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        MarkdownField(box, Modifier.fillMaxWidth(), tag = "answer", placeholder = if (isPlan) "What should change?" else "Your answer", minLines = 1, shape = RoundedCornerShape(24.dp))
+        AskButtons {
             if (isPlan) {
-                // Typed changes are not an approval: they go with Request changes.
-                Button(enabled = !busy && text.isBlank(), onClick = {
+                // Typed changes are not an approval: they go with Send changes.
+                AskButton("Approve", text.isBlank(), {
                     val p = planner
                     if (p == null) run { runtime.approve(author, m.id) }
                     else {
@@ -148,11 +165,9 @@ fun AnswerForm(runtime: HostRuntime, m: Message) {
                         val pick = approvePick(p, kind, model, effort, clis?.firstOrNull { it.kind == kind })
                         run { runtime.approve(author, m.id, pick.tier, if (kind == p.kind) "" else kind, pick.model, pick.effort, pick.keepModel) }
                     }
-                }) { Text("Approve") }
-                OutlinedButton(enabled = !busy && text.isNotBlank(), onClick = { run { runtime.requestChanges(author, text, m.id) } }) { Text("Request changes") }
-            } else {
-                Button(enabled = !busy && text.isNotBlank(), onClick = { run { runtime.answer(author, text, m.id) } }) { Text("Send answer") }
-            }
+                }, Modifier.weight(1f), !busy && text.isBlank())
+                AskButton("Send changes", text.isNotBlank(), { run { runtime.requestChanges(author, text, m.id) } }, Modifier.weight(1f), !busy && text.isNotBlank())
+            } else AskButton("Send", true, { run { runtime.answer(author, text, m.id) } }, Modifier.weight(1f), !busy && text.isNotBlank())
         }
         // A refusal sits by the buttons it answers, above the picks that may fix it.
         error?.let { Text(it, Modifier.testTag("answer-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
@@ -165,7 +180,7 @@ fun AnswerForm(runtime: HostRuntime, m: Message) {
                 DraftModelChip(kind, model, effort, defaultModel = auto?.model.orEmpty(), defaultEffort = auto?.effort.orEmpty(), modifier = Modifier.testTag("approve-model")) { picking = true }
             }
             if (picking) ModelSheet(
-                title = "Carry the plan out on", note = "Automatic is its execution tier's pick; another CLI hands the plan to a new worker there.",
+                title = "Carry the plan out on", note = "",
                 clis = clis, kind = kind, model = model, effort = effort, automatic = true, enabled = !busy, error = "", offline = false,
                 onModel = { k, mm -> if (k != kind) effort = ""; cli = k; model = mm; picking = false },
                 onEffort = { e -> effort = e; picking = false },

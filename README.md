@@ -34,7 +34,7 @@
 
 **Keep working from your phone.** Answer what needs you, read an agent and send it a message from the Android app.
 
-<img src="docs/media/feature-android.jpg" alt="The Android app: the runs that need you, and a plan with Approve" width="100%">
+<img src="docs/media/feature-android.jpg" alt="The Android app: every lead with the ones that need you first, and a question to answer in a lead's chat" width="100%">
 
 <sub>Pictures of a made-up run on a throwaway daemon with a fake agent, never real data.</sub>
 

@@ -88,10 +88,10 @@ internal fun ServiceAccountDialog(
             confirmButton = {
                 TextButton(
                     onClick = { scope.act({ busy = it }, { error = it }) { onChange(runtime.awaitApi().disconnectConnector(ref(account), !account.connected)); onClose() } },
-                    Modifier.heightIn(min = 44.dp).testTag("service-disconnect-confirm"), enabled = !busy,
+                    Modifier.heightIn(min = 48.dp).testTag("service-disconnect-confirm"), enabled = !busy,
                 ) { Text(if (account.connected) "Sign out" else "Forget") }
             },
-            dismissButton = { TextButton(onClick = { leaving = false }, Modifier.heightIn(min = 44.dp), enabled = !busy) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { leaving = false }, Modifier.heightIn(min = 48.dp), enabled = !busy) { Text("Cancel") } },
         )
         return
     }
@@ -104,7 +104,7 @@ internal fun ServiceAccountDialog(
                 Input("Name", name, "service-account-name") { name = it }
                 TextButton(
                     onClick = { scope.act({ busy = it }, { error = it }) { runtime.awaitApi().renameConnectorAccount(ref(account), name.trim()); onChange("") } },
-                    Modifier.heightIn(min = 44.dp).testTag("service-rename"), enabled = !busy && name.isNotBlank() && name.trim() != account.name,
+                    Modifier.heightIn(min = 48.dp).testTag("service-rename"), enabled = !busy && name.isNotBlank() && name.trim() != account.name,
                 ) { Text("Rename") }
                 Text("Projects that may use it", style = MaterialTheme.typography.titleSmall)
                 Text("A project named here or on another account uses only the accounts it is named on.", style = small, color = dim)
@@ -115,19 +115,19 @@ internal fun ServiceAccountDialog(
                             Text(projectLabel(x), style = MaterialTheme.typography.bodyMedium)
                             Text(accessWords(x, services), style = small, color = dim)
                         }
-                        TextButton(onClick = { rule = x }, Modifier.heightIn(min = 44.dp)) { Text("Change") }
+                        TextButton(onClick = { rule = x }, Modifier.heightIn(min = 48.dp)) { Text("Change") }
                     }
                 }
-                OutlinedButton(onClick = { adding = true }, Modifier.heightIn(min = 44.dp).testTag("service-add-project")) { Text("Add a project") }
+                OutlinedButton(onClick = { adding = true }, Modifier.heightIn(min = 48.dp).testTag("service-add-project")) { Text("Add a project") }
                 if (note.isNotEmpty()) Text(note, style = small)
                 if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error, style = small)
                 Row {
-                    TextButton(onClick = { error = ""; leaving = true }, Modifier.heightIn(min = 44.dp).testTag("service-sign-out")) { Text(if (account.connected) "Sign out" else "Forget it") }
-                    TextButton(onClick = onConnect, Modifier.heightIn(min = 44.dp).testTag("service-sign-in-again")) { Text("Sign in again") }
+                    TextButton(onClick = { error = ""; leaving = true }, Modifier.heightIn(min = 48.dp).testTag("service-sign-out")) { Text(if (account.connected) "Sign out" else "Forget it") }
+                    TextButton(onClick = onConnect, Modifier.heightIn(min = 48.dp).testTag("service-sign-in-again")) { Text("Sign in again") }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose, Modifier.heightIn(min = 44.dp), enabled = !busy) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onClose, Modifier.heightIn(min = 48.dp), enabled = !busy) { Text("Close") } },
     )
 }
 
@@ -197,11 +197,11 @@ private fun AccessDialog(
                 if (error.isNotEmpty()) Text(error, style = small, color = MaterialTheme.colorScheme.error)
             }
         },
-        confirmButton = { OutlinedButton(onClick = { save(false) }, Modifier.heightIn(min = 44.dp).testTag("service-access-save"), enabled = !busy && project.isNotEmpty() && only.isNotEmpty()) { Text("Save") } },
+        confirmButton = { OutlinedButton(onClick = { save(false) }, Modifier.heightIn(min = 48.dp).testTag("service-access-save"), enabled = !busy && project.isNotEmpty() && only.isNotEmpty()) { Text("Save") } },
         dismissButton = {
             Row {
-                if (rule != null) TextButton(onClick = { save(true) }, Modifier.heightIn(min = 44.dp).testTag("service-access-remove"), enabled = !busy) { Text("Remove") }
-                TextButton(onClick = onClose, Modifier.heightIn(min = 44.dp), enabled = !busy) { Text("Cancel") }
+                if (rule != null) TextButton(onClick = { save(true) }, Modifier.heightIn(min = 48.dp).testTag("service-access-remove"), enabled = !busy) { Text("Remove") }
+                TextButton(onClick = onClose, Modifier.heightIn(min = 48.dp), enabled = !busy) { Text("Cancel") }
             }
         },
     )
@@ -209,7 +209,7 @@ private fun AccessDialog(
 
 @Composable
 private fun Pick(label: String, on: Boolean, pick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(onClick = pick), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = pick), verticalAlignment = Alignment.CenterVertically) {
         RadioButton(on, pick)
         Text(label, style = MaterialTheme.typography.bodyMedium)
     }
@@ -217,7 +217,7 @@ private fun Pick(label: String, on: Boolean, pick: () -> Unit) {
 
 @Composable
 private fun Tick(label: String, on: Boolean, tag: String, set: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { set(!on) }, verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { set(!on) }, verticalAlignment = Alignment.CenterVertically) {
         Checkbox(on, set, Modifier.testTag(tag))
         Text(label, style = MaterialTheme.typography.bodyMedium)
     }
