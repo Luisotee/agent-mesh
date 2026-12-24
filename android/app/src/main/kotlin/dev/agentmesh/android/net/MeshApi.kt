@@ -36,6 +36,7 @@ import dev.agentmesh.gen.agentmesh.v1.ListAgentCommandsRequest
 import dev.agentmesh.gen.agentmesh.v1.ListAgentCommandsResponse
 import dev.agentmesh.gen.agentmesh.v1.InterruptAgentRequest
 import dev.agentmesh.gen.agentmesh.v1.ListBacklogRequest
+import dev.agentmesh.gen.agentmesh.v1.ListRunsRequest
 import dev.agentmesh.gen.agentmesh.v1.ListPermissionsRequest
 import dev.agentmesh.gen.agentmesh.v1.DeleteKnowledgeHostRequest
 import dev.agentmesh.gen.agentmesh.v1.DeleteKnowledgeNoteRequest
@@ -206,7 +207,7 @@ class ApiException(val code: Code, message: String, cause: Throwable? = null) : 
 val UI_ACTIONS = listOf(
     "hello", "subscribeEvents", "listSettings", "listProfiles", "listHosts", "setSetting", "resetSetting", "listMessages", "sendMessage", "approveAgent", "openTerminal",
     "registerPush", "unregisterPush", "testPush", "revokeSelf", "pairBrowser", "updateDaemon",
-    "readTranscript", "promptAgent", "switchAgent", "listModelChoices", "listAgents", "listWaiting", "listAgentWaits", "listPullRequests", "holdPullRequest", "clearModelHold", "getUsage", "getCost", "getRunOverview",
+    "readTranscript", "promptAgent", "switchAgent", "listModelChoices", "listAgents", "listRuns", "listWaiting", "listAgentWaits", "listPullRequests", "holdPullRequest", "clearModelHold", "getUsage", "getCost", "getRunOverview",
     "transcribeAudio", "setLanguage", "addRecordingFile", "startRecording", "addRecordingSegment", "finishRecording", "discardRecording", "listRecordings",
     "listPermissions", "decidePermission", "getAgentProgress", "listAgentCommands", "getPromptSuggestion", "addAttachment", "getAttachment",
     "startRun", "spawnAgent", "startSetup", "listProjects", "listPlaces", "checkPlace", "startProject", "listProjectStarts", "endProjectStart", "markRead", "stopAgent", "retireAgent", "renameRun", "stopRun", "deleteRun",
@@ -481,6 +482,9 @@ interface MeshApi {
      * `inherit` (a run follows its project again), or empty to read/leave as is; [runId] or [repo] says whose.
      */
     suspend fun setMode(mode: String = "", runId: String = "", repo: String = "", pace: String = ""): SetModeResponse
+
+    /** Every run the host keeps, the closed ones too: a snapshot has only the open ones. */
+    suspend fun listRuns(): List<Run> = emptyList()
 
     /** The work the run's lead holds for later (a fake that doesn't need it answers none). */
     suspend fun listBacklog(runId: String): List<BacklogItem> = emptyList()
@@ -956,6 +960,8 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     override suspend fun stopAgent(agent: String) {
         service.stopAgent(StopAgentRequest.newBuilder().setMeta(newMeta()).setAgent(agent).build()).ok()
     }
+
+    override suspend fun listRuns(): List<Run> = service.listRuns(ListRunsRequest.newBuilder().setAll(true).build()).ok().runsList
 
     override suspend fun listBacklog(runId: String): List<BacklogItem> =
         service.listBacklog(ListBacklogRequest.newBuilder().setRunId(runId).build()).ok().itemsList

@@ -129,13 +129,13 @@ private const val MAX_DONE = 500
 typealias Frame = SubscribeEventsResponse
 
 /**
- * Applies one frame of the event stream. A snapshot replaces runs and agents (a resync); a resume keeps them; an
+ * Applies one frame of the event stream. A snapshot replaces the open runs and the agents (a resync; the closed runs are read beside it, [withClosedRuns]); a resume keeps them; an
  * event changes one thing. Pure, so the stream and its replay can be checked to give the same state.
  */
 fun applyFrame(s: HostState, frame: Frame): HostState = when (frame.frameCase) {
     SubscribeEventsResponse.FrameCase.SNAPSHOT -> {
         val snap = frame.snapshot
-        val runs = snap.runsList.associateBy { it.id }
+        val runs = s.runs.filterValues { it.status == RunStatus.RUN_STATUS_CLOSED } + snap.runsList.associateBy { it.id }
         val agents = snap.agentsList.associateBy { it.id }
         // Messages of runs the host no longer lists go; those of the others stay (and are topped up by the loader).
         s.copy(
@@ -408,6 +408,13 @@ fun withAgentWaits(s: HostState, rows: List<AgentWaitRow>): HostState {
     for (r in rows) if (r.hasWait()) next[r.agentId] = s.agentWaits[r.agentId]?.takeIf { it == r.wait } ?: r.wait
     if (next.keys == s.agentWaits.keys && next.all { (k, v) -> s.agentWaits[k] === v }) return s
     return s.copy(agentWaits = next)
+}
+
+/** Takes the closed runs of a full listing in, and drops those the host no longer has; what the events said of an open one stays. */
+fun withClosedRuns(s: HostState, all: List<Run>): HostState {
+    val listed = all.mapTo(HashSet()) { it.id }
+    val kept = s.runs.filterValues { it.status == RunStatus.RUN_STATUS_OPEN || it.id in listed }
+    return s.copy(runs = kept + all.filter { it.status == RunStatus.RUN_STATUS_CLOSED && it.id !in kept }.associateBy { it.id })
 }
 
 /** The host's answer to `ListPullRequests`, which replaces the last one. */

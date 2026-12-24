@@ -255,7 +255,7 @@ fun ChatTab(
 
     val blocks = remember(chat.transcript.entries) { toBlocks(chat.transcript.entries) }
     // The mesh's messages stand in the chat at their time, once any are held or the run's history has loaded: the CLI's own
-    // doorbell lines stay until then (and for a closed run, whose messages are not loaded), and a reconnect, which keeps what
+    // doorbell lines stay until then, and a reconnect, which keeps what
     // is held, does not flash them back.
     val runId = agent.runId
     val messages = screen.messages
@@ -268,6 +268,7 @@ fun ChatTab(
     // Cards stand in for the doorbell lines only once the run's history has loaded, and stay so over a reconnect (which
     // keeps what is held): a live message before the load must not hide the older lines, nor a failed load all of them.
     val loaded = screen.loaded
+    LaunchedEffect(runId, loaded, messagesFailed, screen.connected, screen.snapshots) { if (screen.connected && !loaded && !messagesFailed) runtime.needMessages(runId) }
     var loadedOnce by remember(runId) { mutableStateOf(false) }
     LaunchedEffect(loaded) { if (loaded) loadedOnce = true }
     val known = loaded || loadedOnce
@@ -584,12 +585,12 @@ private fun PromptComposer(
     var error by remember { mutableStateOf("") }
     val why = promptRefusal(agent, readOnly)
     val atPrompt = agent.state == AgentState.AGENT_STATE_NEEDS_INPUT
-    // Quiet for a while, a working agent shows as unknown: it may still be at work, so Stop stays. Only Claude Code's
-    // interrupt key is known to the host (the desktop's Stop shows for it alone as well).
+    // Quiet for a while, a working agent shows as unknown: it may still be at work, so Stop stays. It shows for
+    // every CLI: the host knows whose interrupt key it has, and its refusal of another's is shown.
     val working = agent.state == AgentState.AGENT_STATE_WORKING || agent.state == AgentState.AGENT_STATE_UNKNOWN || atPrompt
     // It stopped after all, or had by the time the host answered.
     LaunchedEffect(working, error) { if (!working && error == NOT_STOPPED) error = "" }
-    val canStop = agent.kind == "claude" && agent.adoptedPid == 0
+    val canStop = agent.adoptedPid == 0
     // Files the prompt names (uploaded at the pick, so Send is quick); the box may be empty when one is attached. The
     // screen holds them beside the draft, so the chat↔terminal toggle doesn't lose them.
     val attachments = attachmentsState.value
@@ -1066,7 +1067,7 @@ private fun ToolsBlock(block: Block.Tools, running: Boolean) {
 
 /** The lines of a tool's answer shown before Show all. */
 private const val TOOL_RESULT_LINES = 8
-private const val NOT_STOPPED = "Sent Esc, but it hasn't stopped yet: look at its terminal."
+private const val NOT_STOPPED = "It was told to stop, but hasn't yet: look at its terminal."
 
 @Composable
 private fun ChatStatusLine(runtime: HostRuntime, agentId: String, modifier: Modifier = Modifier) {

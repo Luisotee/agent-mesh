@@ -226,6 +226,9 @@ data class HomeTabs(val tabs: List<ProjectTab>, /** The projects with nothing go
     /** Every live lead with its project, those that need the user on top. */
     val leads: List<Pair<ProjectTab, LeadItem>> get() = tabs.flatMap { it.inside + it }.flatMap { t -> t.leads.map { t to it } }.distinctBy { it.second.key }.sortedWith { a, b -> LeadOrder.compare(a.second, b.second) }
 
+    /** The leads that are over, the last one to end on top. */
+    val earlier: List<Pair<ProjectTab, LeadItem>> get() = all.flatMap { t -> t.sections.flatMap { s -> s.earlier.map { t to it } } }.distinctBy { it.second.key }.sortedByDescending { it.second.row.last }
+
     /** Every project and super project, a folded one's repos before it: the first that has something is where it belongs. */
     val all: List<ProjectTab> get() = (tabs + quiet).flatMap { it.inside + it }
 

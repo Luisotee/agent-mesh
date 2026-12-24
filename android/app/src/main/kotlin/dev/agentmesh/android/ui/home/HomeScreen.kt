@@ -331,6 +331,8 @@ private fun NewLead(container: Color, ink: Color, onClick: () -> Unit) {
 private fun LeadsPage(model: HomeModel, a: HomeActions, firstOpen: Boolean, onRecord: (String) -> Unit) {
     val now = rememberNowMs(false)
     val leads = model.tabs.leads
+    val earlier = remember(model.tabs) { model.tabs.earlier }
+    var open by rememberSaveable { mutableStateOf(false) }
     val starts = model.hosts.flatMap { h -> h.starts.map { h to it } }
     Page(
         rail.page, squareStart = firstOpen,
@@ -351,6 +353,9 @@ private fun LeadsPage(model: HomeModel, a: HomeActions, firstOpen: Boolean, onRe
         else if (leads.isEmpty() && starts.isEmpty() && model.hosts.any { it.up }) item(key = "empty") { Text("No lead is running.", Modifier.padding(horizontal = 24.dp, vertical = 18.dp).testTag("home-empty"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(starts, key = { "start:${it.second.id}" }, contentType = { "start" }) { (h, s) -> Box(motionItem()) { StartRow(s, if (model.many) h.name else "") { a.openStart(h.hostId, s.id) } } }
         items(leads, key = { it.second.key }, contentType = { "lead" }) { (tab, l) -> Box(motionItem()) { LeadLineRow(l, tab, model.many, model.canAct(l.row.hostId), now, a) } }
+        // The leads that are over, of every project: one with nothing else has no tab of its own.
+        if (earlier.isNotEmpty()) item(key = "earlier", contentType = "fold") { FoldRow("Earlier (${earlier.size})", open, { open = !open }, Modifier.padding(horizontal = 12.dp).testTag("leads-earlier")) }
+        if (open) items(earlier, key = { "e:${it.second.key}" }, contentType = { "lead" }) { (tab, l) -> Box(motionItem()) { LeadLineRow(l, tab, model.many, model.canAct(l.row.hostId), now, a) } }
     }
 }
 

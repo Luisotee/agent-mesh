@@ -3,6 +3,7 @@ package dev.agentmesh.android
 import com.google.protobuf.Value
 import dev.agentmesh.android.notify.Notice
 import dev.agentmesh.android.notify.noticeFor
+import dev.agentmesh.android.store.withClosedRuns
 import dev.agentmesh.android.store.MessageLoader
 import dev.agentmesh.android.store.mergeMessages
 import dev.agentmesh.android.store.withPermissions
@@ -168,6 +169,7 @@ class HostRuntime(
         watcher = scope.launch {
             _synced.collect {
                 loadMessages()
+                scope.launch { loadClosedRuns() }
                 loadSettings()
                 loadProfiles()
                 reloadAccounts()
@@ -185,7 +187,15 @@ class HostRuntime(
     fun nudge() = connection.nudge()
 
     /** Load the stored messages of every open run (a synced connection does it by itself). */
-    fun loadMessages() = loader.load(_state.value.runs.values)
+    fun loadMessages() = loader.load(_state.value.runs.values.filter { it.status == RunStatus.RUN_STATUS_OPEN })
+
+    /** The messages of the run a chat is open on, when they are not here: a closed run's are read only then. */
+    fun needMessages(runId: String) { if (runId.isNotEmpty()) loader.ensure(runId) }
+
+    private suspend fun loadClosedRuns() {
+        val all = try { awaitApi().listRuns() } catch (e: CancellationException) { throw e } catch (e: Exception) { return log("couldn't read the runs that are over: ${e.message ?: e.javaClass.simpleName}") }
+        _state.update { withClosedRuns(it, all) }
+    }
 
     /** Try again the runs whose load gave up; the others are left as they are. */
     fun reloadMessages() = loader.load(_state.value.runs.values.filter { it.id in _state.value.messagesFailed })
