@@ -12,10 +12,10 @@ import { IconButton } from '../parts/bits'
 import { Toggle } from '../parts/form'
 import { useLists } from '../use'
 import { Btn, Group, MenuButton, Nothing, Row, Section, Tag, useAct, useReadOnly } from './kit'
-import { t } from '@/lang'
+import { en, t, tr } from '@/lang'
 
 const names = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
-const STATE: Partial<Record<S, string>> = { [S.UP]: 'running', [S.STARTING]: 'starting', [S.ASLEEP]: 'asleep', [S.STOPPED]: 'off', [S.FOUND]: 'found', [S.DOWN]: 'down' }
+const STATE: Partial<Record<S, string>> = { [S.UP]: en('running'), [S.STARTING]: en('starting'), [S.ASLEEP]: en('asleep'), [S.STOPPED]: en('off'), [S.FOUND]: en('found'), [S.DOWN]: en('down') }
 
 /** The model servers on a computer, and which projects come first on them. */
 export function LocalModels({ host }: { host: HostRuntime }) {
@@ -38,7 +38,7 @@ export function LocalModels({ host }: { host: HostRuntime }) {
   const free = projects.filter((p) => !order.some((at) => is(p, at) || (p.group && p.name === at)))
   return (
     <>
-      <Section name="Local models">
+      <Section name={t('Local models')}>
         <Group>
           {engines.length === 0 && <Nothing>{t('No engine found on this computer')}</Nothing>}
           {engines.map((e) => (
@@ -46,21 +46,21 @@ export function LocalModels({ host }: { host: HostRuntime }) {
               key={e.name}
               mark={<VendorIcon decorative vendor="local" className="size-[18px]" />}
               name={e.name}
-              chips={<><Tag tone={e.state === S.DOWN ? 'need' : undefined}>{STATE[e.state] ?? 'unknown'}</Tag>{e.slots > 0 && <Tag>{e.busy} of {e.slots} agents</Tag>}</>}
+              chips={<><Tag tone={e.state === S.DOWN ? 'need' : undefined}>{tr(STATE[e.state] ?? en('unknown'))}</Tag>{e.slots > 0 && <Tag>{t('{busy} of {slots} agents', { busy: e.busy, slots: e.slots })}</Tag>}</>}
               lines={[
-                e.models.map((m) => [m.id, m.context > 0n && `${m.context >= 1000n ? `${m.context / 1000n}k` : m.context}`, m.images && 'images'].filter(Boolean).join(' ')).join(', '),
-                ...e.holds.map((h) => `In use: ${[h.holder, h.why].filter(Boolean).join(', ')}`),
-                e.keptFor && `Others wait for ${e.keptFor}`,
+                e.models.map((m) => [m.id, m.context > 0n && `${m.context >= 1000n ? `${m.context / 1000n}k` : m.context}`, m.images && t('images')].filter(Boolean).join(' ')).join(', '),
+                ...e.holds.map((h) => t('In use: {by}', { by: [h.holder, h.why].filter(Boolean).join(', ') })),
+                e.keptFor && t('Others wait for {who}', { who: e.keptFor }),
                 e.state !== S.DOWN && e.state !== S.UP && e.reason,
               ]}
               wrong={e.state === S.DOWN ? e.reason : undefined}
-              actions={e.state === S.FOUND ? <Btn icon={Plus} aria-label={`Add ${e.name}`} disabled={busy || readOnly} onClick={() => add(e)}>{t('Add')}</Btn> : <Toggle aria-label={`${e.name} on`} on={!off.includes(e.name)} disabled={busy || readOnly} onChange={(on) => set('local.off', [...off.filter((n) => n !== e.name), ...(on ? [] : [e.name])])} />}
+              actions={e.state === S.FOUND ? <Btn icon={Plus} aria-label={t('Add {name}', { name: e.name })} disabled={busy || readOnly} onClick={() => add(e)}>{t('Add')}</Btn> : <Toggle aria-label={t('{name} on', { name: e.name })} on={!off.includes(e.name)} disabled={busy || readOnly} onChange={(on) => set('local.off', [...off.filter((n) => n !== e.name), ...(on ? [] : [e.name])])} />}
             />
           ))}
         </Group>
       </Section>
       <Section
-        name="First on local models"
+        name={t('First on local models')}
         action={!readOnly && <MenuButton label={t("Add a project to the order")} disabled={busy || free.length === 0} entries={free.map((p) => ({ label: p.name, onSelect: () => set('local.order', [...order, p.group ? p.name : p.repo]) }))} className="inline-flex h-[34px] cursor-pointer items-center gap-[7px] rounded-[10px] bg-soft px-[13px] text-[14.5px] font-medium hover:bg-hover disabled:opacity-45 coarse:h-11"><Plus aria-hidden className="size-4" />{t('Add')}</MenuButton>}
       >
         <Group>
@@ -72,9 +72,9 @@ export function LocalModels({ host }: { host: HostRuntime }) {
               name={nameOf(at)}
               chips={<Tag>{i + 1}</Tag>}
               actions={!readOnly && <>
-                <IconButton icon={ArrowUp} label={`Move ${nameOf(at)} up`} disabled={busy || i === 0} onClick={() => swap(i, i - 1)} />
-                <IconButton icon={ArrowDown} label={`Move ${nameOf(at)} down`} disabled={busy || i === order.length - 1} onClick={() => swap(i, i + 1)} />
-                <IconButton icon={X} label={`Take ${nameOf(at)} out of the order`} disabled={busy} onClick={() => set('local.order', order.filter((x) => x !== at))} />
+                <IconButton icon={ArrowUp} label={t('Move {name} up', { name: nameOf(at) })} disabled={busy || i === 0} onClick={() => swap(i, i - 1)} />
+                <IconButton icon={ArrowDown} label={t('Move {name} down', { name: nameOf(at) })} disabled={busy || i === order.length - 1} onClick={() => swap(i, i + 1)} />
+                <IconButton icon={X} label={t('Take {name} out of the order', { name: nameOf(at) })} disabled={busy} onClick={() => set('local.order', order.filter((x) => x !== at))} />
               </>}
             />
           ))}

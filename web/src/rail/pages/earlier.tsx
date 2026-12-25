@@ -20,7 +20,7 @@ function Body({ at, project: p }: Of) {
     <Column>
       {p.earlier.length > 0 && <Group>{p.earlier.map((l) => <RunRow key={l.run.id} at={at} l={l} />)}</Group>}
       {more && <RowsSkeleton />}
-      {at.olderFailed && <Problem why="Couldn’t read the older runs" onRetry={at.host.readOlderRuns} />}
+      {at.olderFailed && <Problem why={t('Couldn’t read the older runs')} onRetry={at.host.readOlderRuns} />}
     </Column>
   )
 }

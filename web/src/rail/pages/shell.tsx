@@ -46,14 +46,14 @@ function Body({ at, project: p }: Of) {
     const shell = open!
     const run = () => closeShell(host.client, shell.id).then(() => app.loadShells(id))
     if (shell.exited) act(run)
-    else ask({ title: 'Close this shell?', text: 'What runs in it is stopped.', action: 'Close', danger: true, run })
+    else ask({ title: t('Close this shell?'), text: t('What runs in it is stopped.'), action: t('Close'), danger: true, run })
   }
   if (unreached) return <>{unreached}</>
   if (locked) return <Blank icon={SquareTerminal}>{t('This browser may only look: it can’t open a shell')}</Blank>
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2 px-4 pb-4 max-md:px-2 max-md:pb-[max(0.5rem,env(safe-area-inset-bottom))]">
       <div className="flex flex-wrap items-center gap-1.5">
-        {mine.length > 1 && <Segments label={t("Shells")} value={open?.id ?? ''} options={mine.map((s, i) => [s.id, `Shell ${i + 1}${s.exited ? ' (ended)' : ''}`] as const)} onPick={setPicked} />}
+        {mine.length > 1 && <Segments label={t("Shells")} value={open?.id ?? ''} options={mine.map((s, i) => [s.id, s.exited ? t('Shell {n} (ended)', { n: i + 1 }) : t('Shell {n}', { n: i + 1 })] as const)} onPick={setPicked} />}
         <span className="flex-1" />
         {open && <Btn icon={X} onClick={close}>{t('Close')}</Btn>}
         <Btn icon={Plus} disabled={busy} onClick={start}>{t('New shell')}</Btn>
