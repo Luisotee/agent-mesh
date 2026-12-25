@@ -60,6 +60,7 @@ import dev.agentmesh.android.ui.settings.LoginScreen
 import dev.agentmesh.android.ui.settings.LocalEnginesScreen
 import dev.agentmesh.android.ui.settings.PluginsScreen
 import dev.agentmesh.android.ui.settings.asBool
+import dev.agentmesh.android.lang.t
 
 object Routes {
     /** Home: the leads, and a page for each project. */
@@ -192,13 +193,13 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
         }
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { pendingView = null },
-            title = { Text("An agent asks for your attention") },
+            title = { Text(t("An agent asks for your attention")) },
             text = { Text("${v.from.ifEmpty { "An agent" }} wants to show you $what.") },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = { pendingView = null; showView(ask) }) { Text("Open") }
+                androidx.compose.material3.TextButton(onClick = { pendingView = null; showView(ask) }) { Text(t("Open")) }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { pendingView = null }) { Text("Dismiss") }
+                androidx.compose.material3.TextButton(onClick = { pendingView = null }) { Text(t("Dismiss")) }
             },
         )
     }
@@ -259,13 +260,13 @@ fun AppNav(nav: NavHostController = rememberNavController()) {
     grouping?.let { (host, ask) -> runtimes[host]?.let { GroupAskView(it, ask, model.tabs.known(host, emptySet())) { grouping = null } } }
     startProblem?.let { why ->
         androidx.compose.material3.AlertDialog(
-            onDismissRequest = { startProblem = null }, title = { Text("Couldn't start the agent") }, text = { Text(why, Modifier.testTag("new-agent-problem")) },
+            onDismissRequest = { startProblem = null }, title = { Text(t("Couldn't start the agent")) }, text = { Text(why, Modifier.testTag("new-agent-problem")) },
             confirmButton = { androidx.compose.material3.TextButton(onClick = { startProblem = null }) { Text("OK") } },
         )
     }
     shellProblem?.let { why ->
         androidx.compose.material3.AlertDialog(
-            onDismissRequest = { shellProblem = null }, title = { Text("Couldn't open a terminal") }, text = { Text(why, Modifier.testTag("shell-problem")) },
+            onDismissRequest = { shellProblem = null }, title = { Text(t("Couldn't open a terminal")) }, text = { Text(why, Modifier.testTag("shell-problem")) },
             confirmButton = { androidx.compose.material3.TextButton(onClick = { shellProblem = null }) { Text("OK") } },
         )
     }
@@ -392,5 +393,5 @@ private fun colourOf(model: HomeModel, host: String, repo: String, group: String
 @Composable
 private fun Gone(onBack: () -> Unit) {
     androidx.compose.runtime.LaunchedEffect(Unit) { onBack() }
-    Text("This host was removed.")
+    Text(t("This host was removed."))
 }

@@ -23,6 +23,7 @@ import dev.agentmesh.android.chat.say
 import dev.agentmesh.android.net.ApiException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import dev.agentmesh.android.lang.t
 
 /** What the user can do to an agent or a run that ends or renames it. Each is confirmed in a dialog before it is sent. */
 sealed interface AgentAction {
@@ -131,23 +132,23 @@ fun AgentActionDialog(runtime: HostRuntime, action: AgentAction, onDone: (succee
         text = {
             Column {
                 if (warning.isNotEmpty()) {
-                    Text("Done, with work left undone (nothing was refused):")
+                    Text(t("Done, with work left undone (nothing was refused):"))
                     warning.forEach { Text("• $it", Modifier.testTag("action-left"), style = MaterialTheme.typography.bodySmall) }
                 } else if (body.isNotEmpty()) {
                     Text(body)
                 }
-                if (rename != null) OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth().testTag("action-title"), label = { Text("Title") }, singleLine = true)
+                if (rename != null) OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth().testTag("action-title"), label = { Text(t("Title")) }, singleLine = true)
                 if (error.isNotEmpty()) Text(error, Modifier.testTag("action-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                if (!connected) Text("Not connected to the host: reconnect first.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!connected) Text(t("Not connected to the host: reconnect first."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = {
             if (warning.isNotEmpty()) {
-                TextButton(onClick = { onDone(true) }, modifier = Modifier.testTag("action-confirm")) { Text("Close") }
+                TextButton(onClick = { onDone(true) }, modifier = Modifier.testTag("action-confirm")) { Text(t("Close")) }
             } else {
                 TextButton(onClick = ::confirm, enabled = !busy && connected && (rename == null || (title.isNotBlank() && title.trim() != rename.title)), modifier = Modifier.testTag("action-confirm")) { Text(verb) }
             }
         },
-        dismissButton = { TextButton(onClick = { if (!busy) onDone(warning.isNotEmpty()) }, modifier = Modifier.testTag("action-cancel")) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = { if (!busy) onDone(warning.isNotEmpty()) }, modifier = Modifier.testTag("action-cancel")) { Text(t("Cancel")) } },
     )
 }

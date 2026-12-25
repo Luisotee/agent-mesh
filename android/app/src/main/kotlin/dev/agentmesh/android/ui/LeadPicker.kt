@@ -35,6 +35,7 @@ import dev.agentmesh.android.derive.statusSentence
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import dev.agentmesh.android.lang.t
 
 /** Picks the lead a run goes to: a tap moves it, and "Give back" in the run's menu reverses it (the desktop's `HandOverDialog`). */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -76,7 +77,7 @@ internal fun LeadPicker(runtime: HostRuntime, runId: String, title: String, onDo
                 "The lead you pick takes the run's agents and open work, and they keep running. You can give it back from the run's menu.",
                 Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).testTag("lead-search"), singleLine = true, placeholder = { Text("Find a lead") })
+            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).testTag("lead-search"), singleLine = true, placeholder = { Text(t("Find a lead")) })
             LazyColumn(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
                 items(shown, key = { it.id }) { a ->
                     Row(

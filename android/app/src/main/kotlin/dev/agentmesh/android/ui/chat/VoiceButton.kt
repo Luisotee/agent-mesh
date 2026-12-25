@@ -38,6 +38,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import dev.agentmesh.android.lang.t
 
 private const val MAX_VOICE = 10 shl 20
 private const val MAX_VOICE_MS = 15 * 60_000L
@@ -122,7 +123,7 @@ fun VoiceButton(
 
     when (phase) {
         VoicePhase.Recording -> Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = ::finish, Modifier.testTag("voice-stop").semantics { contentDescription = "Stop the voice message" }) {
+            TextButton(onClick = ::finish, Modifier.testTag("voice-stop").semantics { contentDescription = t("Stop the voice message") }) {
                 Text("■ " + clock(now - startedAt), color = MaterialTheme.colorScheme.error)
             }
             IconButton(onClick = ::cancel, Modifier.size(48.dp).testTag("voice-cancel")) {

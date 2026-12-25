@@ -74,6 +74,7 @@ import dev.agentmesh.gen.agentmesh.v1.CliModels
 import dev.agentmesh.gen.agentmesh.v1.ModelChoice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import dev.agentmesh.android.lang.t
 
 /** The composer's model of a live agent: the vendor's mark and the exact model, changed in the [ModelSheet]; what a reopen under way will run on, while it is. */
 @Composable
@@ -139,7 +140,7 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onOpenAgent: (S
     }
     fun kept(cli: CliModels?, model: String) = keptEffort(cli, model, agent.effort.ifEmpty { agent.observedEffort })
     ModelSheet(
-        title = "Model",
+        title = t("Model"),
         note = "",
         clis = clis, kind = agent.kind, model = agent.model.ifEmpty { agent.observedModel }, effort = agent.effort, automatic = false,
         accounts = state.accounts, account = agent.account,
@@ -163,7 +164,7 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onOpenAgent: (S
                     pick(kind = cli.kind, model = model.ifEmpty { cli.default.model }, effort = if (model.isEmpty()) cli.default.effort else kept(cli, model), now = cli.busy)
                 }, modifier = Modifier.testTag("move-confirm")) { Text(if (cli.busy) "Move now" else "Move") }
             },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text(t("Cancel")) } },
         )
     }
 }
@@ -228,9 +229,9 @@ internal fun ModelSheet(
                 else SecondPage(c, kind, model, automatic, enabled, onModel, onBack = { page = null })
             }
             if (error.isNotEmpty()) Text(error, Modifier.padding(horizontal = 16.dp).testTag("switch-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            if (offline) Text("Not connected to the host: reconnect to switch.", Modifier.padding(horizontal = 16.dp).testTag("offline"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (offline) Text(t("Not connected to the host: reconnect to switch."), Modifier.padding(horizontal = 16.dp).testTag("offline"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss) { Text("Close") }
+                TextButton(onClick = onDismiss) { Text(t("Close")) }
             }
         }
     }
@@ -251,7 +252,7 @@ private fun FirstPage(
         LazyColumn(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             when {
                 clis == null -> item { SkeletonRows("Reading the models", Modifier.padding(horizontal = 20.dp, vertical = 12.dp), rows = 4) }
-                clis.isEmpty() -> item { Text("No CLI can start an agent here.", Modifier.padding(horizontal = 20.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                clis.isEmpty() -> item { Text(t("No CLI can start an agent here."), Modifier.padding(horizontal = 20.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 clis.size == 1 -> {
                     item { GroupLabel("Model") }
                     modelRows(clis[0], kind, model, automatic, enabled, onModel)
@@ -277,16 +278,16 @@ private fun FirstPage(
             if (onOther != null) {
                 item {
                     Row(Modifier.fillMaxWidth().clickable(enabled = enabled) { setTyping(!typing) }.padding(horizontal = 20.dp, vertical = 10.dp)) {
-                        Text("Another model…", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(t("Another model…"), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 if (typing) item {
                     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
-                            other, setOther, Modifier.fillMaxWidth().testTag("model"), label = { Text("Model") }, singleLine = true,
+                            other, setOther, Modifier.fillMaxWidth().testTag("model"), label = { Text(t("Model")) }, singleLine = true,
                             placeholder = { Text("a model id of ${cliName(kind)}") },
                         )
-                        Button(onClick = { onOther(other.trim()) }, enabled = enabled && other.isNotBlank(), modifier = Modifier.fillMaxWidth().testTag("model-other")) { Text("Switch to it") }
+                        Button(onClick = { onOther(other.trim()) }, enabled = enabled && other.isNotBlank(), modifier = Modifier.fillMaxWidth().testTag("model-other")) { Text(t("Switch to it")) }
                     }
                 }
             }

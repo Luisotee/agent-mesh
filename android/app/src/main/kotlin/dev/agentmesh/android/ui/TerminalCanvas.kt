@@ -1,5 +1,7 @@
 package dev.agentmesh.android.ui
 
+import dev.agentmesh.android.lang.t
+
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
@@ -122,10 +124,10 @@ fun TerminalCanvas(
     val paints = remember { arrayOfNulls<TermPaints>(1) }
     // For TalkBack: the last lines on screen, refreshed at most a few times a second. Not read from the version in
     // composition: that would recompose the canvas on every output frame; drawing reads it instead.
-    var description by remember(screen) { mutableStateOf("Terminal") }
+    var description by remember(screen) { mutableStateOf(t("Terminal")) }
     LaunchedEffect(screen) {
         snapshotFlow { screen.version }.conflate().collect {
-            description = "Terminal: " + screen.visibleText().lines().filter { l -> l.isNotBlank() }.takeLast(20).joinToString(". ")
+            description = t("Terminal: {text}", "text" to screen.visibleText().lines().filter { l -> l.isNotBlank() }.takeLast(20).joinToString(". "))
             delay(DESCRIPTION_EVERY_MS)
         }
     }

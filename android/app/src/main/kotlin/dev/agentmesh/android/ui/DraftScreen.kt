@@ -87,6 +87,7 @@ import dev.agentmesh.gen.agentmesh.v1.SetModeResponse
 import dev.agentmesh.android.ui.chat.MarkdownField
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import dev.agentmesh.android.lang.t
 
 /**
  * A chat that is not started yet (the desktop's draft tab): "New lead", "New agent" and a run's "Add an agent" open it, with no
@@ -217,7 +218,7 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
                     if (making) MakingProject(start!!) { scope.launch { try { runtime.endStart(start.id); startId = "" } catch (e: CancellationException) { throw e } catch (e: Exception) { error = say(e) } } }
                     else if (asksProject) WhereField(runtime, where, known, !busy, reposOnly = spec.role == DraftRole.Agent)
                 }
-                if (!connected) Text("Not connected.", Modifier.padding(horizontal = 12.dp).testTag("draft-offline"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!connected) Text(t("Not connected."), Modifier.padding(horizontal = 12.dp).testTag("draft-offline"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (error.isNotEmpty()) Text(error, Modifier.padding(horizontal = 12.dp).testTag("draft-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AssistChip(onClick = { options = true }, label = { Text(if (launch == null) "Launch options" else "Launch options (${launch!!.size})") }, modifier = Modifier.testTag("launch-open"), leadingIcon = { Icon(Lucide.SlidersHorizontal, null, Modifier.size(16.dp)) })
@@ -250,14 +251,14 @@ fun DraftScreen(runtime: HostRuntime, asked: DraftSpec, onBack: () -> Unit, tone
                             }
                             if (spec.role == DraftRole.Lead) RunModeChoice(runtime, spec.repo, mode, pace, !busy, { mode = it }) { pace = it }
                         }
-                        Button(::send, Modifier.heightIn(min = 48.dp).testTag("draft-send"), enabled = text.text.isNotBlank() && connected && !busy && kind.isNotEmpty() && kind !in unavailable && (!asksProject || where.ready), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = rail.drawn, contentColor = MaterialTheme.colorScheme.background)) { Text("Start") }
+                        Button(::send, Modifier.heightIn(min = 48.dp).testTag("draft-send"), enabled = text.text.isNotBlank() && connected && !busy && kind.isNotEmpty() && kind !in unavailable && (!asksProject || where.ready), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = rail.drawn, contentColor = MaterialTheme.colorScheme.background)) { Text(t("Start")) }
                     }
                 }
             }
         }
     }
     if (picking) ModelSheet(
-        title = "Model", note = "", clis = clis, kind = kind, model = model, effort = effort, automatic = true,
+        title = t("Model"), note = "", clis = clis, kind = kind, model = model, effort = effort, automatic = true,
         accounts = state.accounts, account = account,
         enabled = true, error = "", offline = false,
         // A model of another CLI changes the CLI too, and what belonged to the old one (its account, its launch options) goes; the effort stays where the new model takes it.
@@ -325,6 +326,6 @@ private fun MakingProject(s: ProjectStart, onCancel: () -> Unit) {
         if (s.detail.isNotEmpty()) Text(s.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val bar = Modifier.fillMaxWidth().padding(top = 14.dp, end = 8.dp)
         if (s.percent > 0) LinearProgressIndicator({ s.percent / 100f }, bar) else LinearProgressIndicator(bar)
-        TextButton(onCancel, Modifier.align(Alignment.End).testTag("project-cancel")) { Text("Cancel") }
+        TextButton(onCancel, Modifier.align(Alignment.End).testTag("project-cancel")) { Text(t("Cancel")) }
     }
 }

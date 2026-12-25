@@ -45,6 +45,7 @@ import dev.agentmesh.android.net.isTailnetUrl
 import dev.agentmesh.android.pair.QrScanner
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import dev.agentmesh.android.lang.t
 
 /** What the user is shown before they agree to pair: the host the code names and where the app would reach it. */
 fun pairingSummary(p: PairingPayload): List<String> = buildList {
@@ -122,12 +123,12 @@ fun PairScreen(initialLink: String?, onBack: () -> Unit, onPaired: suspend (Stri
     }) { pad ->
         if (scanning) {
             Column(Modifier.padding(pad).fillMaxSize()) {
-                Text("Point the camera at the QR code from mesh pair.", Modifier.padding(16.dp))
+                Text(t("Point the camera at the QR code from mesh pair."), Modifier.padding(16.dp))
                 QrScanner(
                     onCode = { text = it; scanning = false }, onError = { cameraError = it; scanning = false },
                     modifier = Modifier.weight(1f).fillMaxWidth().testTag("scanner"),
                 )
-                TextButton(onClick = { scanning = false }, Modifier.padding(8.dp)) { Text("Cancel") }
+                TextButton(onClick = { scanning = false }, Modifier.padding(8.dp)) { Text(t("Cancel")) }
             }
             return@Scaffold
         }
@@ -136,10 +137,10 @@ fun PairScreen(initialLink: String?, onBack: () -> Unit, onPaired: suspend (Stri
                 "Run mesh pair on the host, or open Pair a device in the desktop app.",
                 style = MaterialTheme.typography.bodyLarge,
             )
-            FilledTonalButton(onClick = ::scan, Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("scan"), enabled = !busy) { Icon(Lucide.QrCode, null, Modifier.size(20.dp)); Text("Scan the QR code", Modifier.padding(start = 10.dp)) }
+            FilledTonalButton(onClick = ::scan, Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("scan"), enabled = !busy) { Icon(Lucide.QrCode, null, Modifier.size(20.dp)); Text(t("Scan the QR code"), Modifier.padding(start = 10.dp)) }
             cameraError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             OutlinedTextField(
-                text, { text = it; error = null }, Modifier.fillMaxWidth().testTag("link"), label = { Text("Pairing link") },
+                text, { text = it; error = null }, Modifier.fillMaxWidth().testTag("link"), label = { Text(t("Pairing link")) },
                 placeholder = { Text("agentmesh://pair?v=1&…") }, minLines = 2, maxLines = 5, enabled = !busy,
             )
             val failure = parsed?.exceptionOrNull()
@@ -152,16 +153,16 @@ fun PairScreen(initialLink: String?, onBack: () -> Unit, onPaired: suspend (Stri
                 Text(conflict, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("pair-conflict"))
             } else if (ok != null) {
                 Column(Modifier.fillMaxWidth().testTag("summary"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("This code is for", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(t("This code is for"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     for (line in pairingSummary(ok)) Text(line)
                     saved?.let { Text("Already paired as ${it.name}: its routes and token will be updated.", modifier = Modifier.testTag("pair-existing")) }
                 }
-                OutlinedTextField(deviceName, { deviceName = it }, Modifier.fillMaxWidth(), label = { Text("Name of this device") }, singleLine = true, enabled = !busy)
+                OutlinedTextField(deviceName, { deviceName = it }, Modifier.fillMaxWidth(), label = { Text(t("Name of this device")) }, singleLine = true, enabled = !busy)
             }
             notice?.let { Text(it, modifier = Modifier.testTag("paired-notice")) }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("pair-error")) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Button(onClick = { ok?.let(::pair) }, enabled = ok != null && conflict == null && !busy && deviceName.isNotBlank(), modifier = Modifier.testTag("pair")) { Text("Pair") }
+                Button(onClick = { ok?.let(::pair) }, enabled = ok != null && conflict == null && !busy && deviceName.isNotBlank(), modifier = Modifier.testTag("pair")) { Text(t("Pair")) }
                 if (busy) CircularProgressIndicator(Modifier.height(24.dp))
             }
             Text(
@@ -172,7 +173,7 @@ fun PairScreen(initialLink: String?, onBack: () -> Unit, onPaired: suspend (Stri
             )
             val uriHandler = LocalUriHandler.current
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = { uriHandler.openUri("https://github.com/Luisotee/agent-mesh/blob/main/docs/relay-privacy.md") }) { Text("Privacy") }
+                TextButton(onClick = { uriHandler.openUri("https://github.com/Luisotee/agent-mesh/blob/main/docs/relay-privacy.md") }) { Text(t("Privacy")) }
                 TextButton(onClick = { uriHandler.openUri("https://github.com/Luisotee/agent-mesh/blob/main/docs/self-hosting.md") }) { Text("Self-host it") }
             }
         }

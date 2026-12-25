@@ -50,6 +50,7 @@ import dev.agentmesh.android.ui.chat.clock
 import dev.agentmesh.android.ui.LocalReducedMotion
 import dev.agentmesh.android.ui.collectAsStateWithLifecycleCompat
 import kotlinx.coroutines.delay
+import dev.agentmesh.android.lang.t
 
 /**
  * Recording on a host: a meeting, an interview or a note, by the microphone (Android lets an app record only the
@@ -106,8 +107,8 @@ fun RecordControl(hostId: String, hostName: String, asking: Boolean, onDone: () 
             title = { Text("Record on $hostName") },
             text = {
                 Column {
-                    Text("The microphone is recorded in the background; an agent reads the transcript afterwards and the audio is deleted once it is transcribed. To record both sides of a call, put it on speaker.", style = MaterialTheme.typography.bodySmall)
-                    OutlinedTextField(title, { title = it.take(120) }, Modifier.padding(top = 12.dp).testTag("record-title"), label = { Text("Title (optional)") }, singleLine = true)
+                    Text(t("The microphone is recorded in the background; an agent reads the transcript afterwards and the audio is deleted once it is transcribed. To record both sides of a call, put it on speaker."), style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(title, { title = it.take(120) }, Modifier.padding(top = 12.dp).testTag("record-title"), label = { Text(t("Title (optional)")) }, singleLine = true)
                 }
             },
             confirmButton = {
@@ -116,12 +117,12 @@ fun RecordControl(hostId: String, hostName: String, asking: Boolean, onDone: () 
                     val note = Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
                     if (mic && note) start()
                     else permissions.launch(buildList { if (!mic) add(Manifest.permission.RECORD_AUDIO); if (!note) add(Manifest.permission.POST_NOTIFICATIONS) }.toTypedArray())
-                }, Modifier.testTag("record-start")) { Text("Start") }
+                }, Modifier.testTag("record-start")) { Text(t("Start")) }
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = { picker.launch(arrayOf("audio/*", "video/mp4", "application/ogg")) }, Modifier.testTag("record-import")) { Text("Import a file") }
-                    TextButton(onClick = { onDone() }) { Text("Cancel") }
+                    TextButton(onClick = { picker.launch(arrayOf("audio/*", "video/mp4", "application/ogg")) }, Modifier.testTag("record-import")) { Text(t("Import a file")) }
+                    TextButton(onClick = { onDone() }) { Text(t("Cancel")) }
                 }
             },
         )
@@ -131,7 +132,7 @@ fun RecordControl(hostId: String, hostName: String, asking: Boolean, onDone: () 
     if (problem.isNotEmpty()) {
         AlertDialog(
             onDismissRequest = { RecordingHub.clearError() },
-            title = { Text("Recording") },
+            title = { Text(t("Recording")) },
             text = { Text(problem) },
             confirmButton = { TextButton(onClick = { RecordingHub.clearError() }) { Text("OK") } },
         )

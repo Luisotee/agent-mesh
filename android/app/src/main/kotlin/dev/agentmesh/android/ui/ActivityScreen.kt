@@ -43,6 +43,8 @@ import dev.agentmesh.android.notify.Tab
 import dev.agentmesh.android.store.ActivityItem
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
+import dev.agentmesh.android.lang.t
+import dev.agentmesh.android.lang.tr
 
 /** One line of the bell's panel: what waits for the user, or what a host told them ([key] by its event). */
 data class BellLine(val key: String, val hostId: String, val hostName: String, val agentId: String, val kind: String, val title: String, val body: String, val atMs: Long, val tab: Tab, val unread: Boolean = false)
@@ -99,16 +101,16 @@ fun ActivityScreen(onBack: () -> Unit, onOpen: (hostId: String, agentId: String,
     val new = lines.orEmpty().flatMap { it.told }.filter { it.unread || it.key in kept }.sortedByDescending { it.atMs }
     val many = runtimes.size > 1
     val now = rememberNowMs(false)
-    Scaffold(topBar = { PageBar("Activity", onBack) }) { pad ->
+    Scaffold(topBar = { PageBar(t("Activity"), onBack) }) { pad ->
         LazyColumn(Modifier.inScaffold(pad).fillMaxSize().testTag("activity")) {
-            if (lines != null && waiting.isEmpty() && new.isEmpty()) item { Text("Nothing new.", Modifier.padding(20.dp).testTag("activity-empty"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (lines != null && waiting.isEmpty() && new.isEmpty()) item { Text(t("Nothing new."), Modifier.padding(20.dp).testTag("activity-empty"), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             fun group(title: String, of: List<BellLine>, waits: Boolean) {
                 if (of.isEmpty()) return
                 item(key = title, contentType = "title") { Text(title, Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp), style = MaterialTheme.typography.titleSmall, color = if (waits) rail.needText else MaterialTheme.colorScheme.onSurfaceVariant) }
                 items(of, key = { it.key }, contentType = { "line" }) { BellRow(it, waits, many, now) { onOpen(it.hostId, it.agentId, it.tab) } }
             }
-            group("Waiting for you", waiting, true)
-            group("New", new, false)
+            group(t("Waiting for you"), waiting, true)
+            group(t("New"), new, false)
         }
     }
 }
@@ -118,8 +120,8 @@ private fun BellRow(l: BellLine, waits: Boolean, many: Boolean, now: Long, onCli
     Row(Modifier.fillMaxWidth().clickable(enabled = l.agentId.isNotEmpty(), onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp).testTag("activity-row"), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Icon(kindIcon(l.kind), null, Modifier.padding(top = 2.dp).size(20.dp), tint = if (waits) rail.needText else MaterialTheme.colorScheme.onSurfaceVariant)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(l.title, style = MaterialTheme.typography.titleSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            if (l.body.isNotEmpty()) Text(l.body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(tr(l.title), style = MaterialTheme.typography.titleSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (l.body.isNotEmpty()) Text(tr(l.body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (many) Text(l.hostName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (l.atMs > 0) Text(shortWhen(l.atMs, now), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

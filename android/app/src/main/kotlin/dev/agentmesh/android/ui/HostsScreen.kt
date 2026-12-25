@@ -38,6 +38,7 @@ import dev.agentmesh.android.hosts.UnpairResult
 import dev.agentmesh.android.hosts.unpairFromHost
 import dev.agentmesh.android.store.ConnState
 import kotlinx.coroutines.launch
+import dev.agentmesh.android.lang.t
 
 /** What a host's row in Settings opens. */
 class HostActions(val add: () -> Unit, val pair: () -> Unit, val edit: (String) -> Unit, val settings: (String) -> Unit, val log: (String) -> Unit, val browser: (String) -> Unit)
@@ -86,14 +87,14 @@ fun RemoveHostDialog(hostName: String, canUnpair: Boolean, unpair: suspend (afte
         title = { Text("Remove $hostName?") },
         text = {
             Column {
-                Text("The app forgets this host and its token. The host and its agents are untouched.")
+                Text(t("The app forgets this host and its token. The host and its agents are untouched."))
                 if (error != null) {
                     // After a failure the choice is "Try again" or "Remove here only": no box to untick.
-                    if (!canUnpair) Text("Waiting for the host to be reachable again.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                    if (!canUnpair) Text(t("Waiting for the host to be reachable again."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
                 } else if (canUnpair) {
                     Row(Modifier.clickable(enabled = !busy) { alsoUnpair = !alsoUnpair }, verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(alsoUnpair, { alsoUnpair = it }, enabled = !busy, modifier = Modifier.testTag("also-unpair"))
-                        Text("Also unpair this phone from the host")
+                        Text(t("Also unpair this phone from the host"))
                     }
                 } else {
                     Text(
@@ -121,8 +122,8 @@ fun RemoveHostDialog(hostName: String, canUnpair: Boolean, unpair: suspend (afte
         },
         dismissButton = {
             Row {
-                if (error != null) TextButton(enabled = !busy, onClick = onRemove) { Text("Remove here only") }
-                TextButton(enabled = !busy, onClick = onDismiss) { Text("Cancel") }
+                if (error != null) TextButton(enabled = !busy, onClick = onRemove) { Text(t("Remove here only")) }
+                TextButton(enabled = !busy, onClick = onDismiss) { Text(t("Cancel")) }
             }
         },
     )
@@ -131,14 +132,14 @@ fun RemoveHostDialog(hostName: String, canUnpair: Boolean, unpair: suspend (afte
 @Composable
 internal fun EmptyHosts(modifier: Modifier, recovered: Boolean, onAdd: () -> Unit, onPair: () -> Unit) {
     Column(modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Pair with your computer", style = MaterialTheme.typography.headlineSmall)
+        Text(t("Pair with your computer"), style = MaterialTheme.typography.headlineSmall)
         Text(
             "Run mesh pair on the machine your agents work on, then scan its code.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp),
         )
-        if (recovered) Text("The saved host list couldn't be read, so it was set aside (hosts.json.bad in the app's files). Add your hosts again.", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 12.dp))
-        Button(onClick = onPair, modifier = Modifier.testTag("pair-host")) { Text("Pair") }
-        TextButton(onClick = onAdd) { Text("Add by address") }
+        if (recovered) Text(t("The saved host list couldn't be read, so it was set aside (hosts.json.bad in the app's files). Add your hosts again."), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 12.dp))
+        Button(onClick = onPair, modifier = Modifier.testTag("pair-host")) { Text(t("Pair")) }
+        TextButton(onClick = onAdd) { Text(t("Add by address")) }
     }
 }
 

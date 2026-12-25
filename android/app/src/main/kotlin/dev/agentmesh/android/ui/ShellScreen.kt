@@ -32,6 +32,7 @@ import dev.agentmesh.android.HostRuntime
 import dev.agentmesh.android.derive.repoName
 import dev.agentmesh.android.ui.chat.isReadOnlyDevice
 import kotlinx.coroutines.launch
+import dev.agentmesh.android.lang.t
 
 /**
  * A project shell: a plain login shell in the project's folder on the host, which keeps running when the app is closed. The
@@ -68,14 +69,14 @@ fun ShellScreen(runtime: HostRuntime, shellId: String, onBack: () -> Unit, tone:
         when {
             shell != null || seen -> TerminalTab(runtime, shellId, Modifier.fillMaxSize(), shell = true, phoneSized = prefs.isPhoneShell(runtime.hostId, shellId))
             state.shells == null && state.shellsFailed -> Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("The host's terminals could not be read.", Modifier.testTag("shell-unread"), color = MaterialTheme.colorScheme.error)
+                Text(t("The host's terminals could not be read."), Modifier.testTag("shell-unread"), color = MaterialTheme.colorScheme.error)
                 val scope = androidx.compose.runtime.rememberCoroutineScope()
-                TextButton(onClick = { scope.launch { runtime.refreshShells() } }) { Text("Try again") }
+                TextButton(onClick = { scope.launch { runtime.refreshShells() } }) { Text(t("Try again")) }
             }
-            state.shells == null -> Text("Connecting to the host…", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            state.shells == null -> Text(t("Connecting to the host…"), Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("That terminal has ended.", Modifier.testTag("shell-gone"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = onBack) { Text("Back") }
+                Text(t("That terminal has ended."), Modifier.testTag("shell-gone"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = onBack) { Text(t("Back")) }
             }
         }
     }

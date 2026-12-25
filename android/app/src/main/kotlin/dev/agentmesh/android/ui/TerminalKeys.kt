@@ -18,6 +18,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.term.Key
+import dev.agentmesh.android.lang.en
+import dev.agentmesh.android.lang.t
+import dev.agentmesh.android.lang.tr
 
 /** What a key of the row sends: a key, or a character. */
 sealed interface RowKey {
@@ -30,11 +33,11 @@ sealed interface RowKey {
 
 /** The keys the soft keyboard has none of (or hides): Esc, Tab, arrows, Home, End, paging and the characters a shell needs. */
 val KEY_ROW: List<Pair<String, RowKey>> = listOf(
-    "Esc" to RowKey.Special(Key.Esc), "Tab" to RowKey.Special(Key.Tab), "⇤Tab" to RowKey.Special(Key.ShiftTab),
+    en("Esc") to RowKey.Special(Key.Esc), en("Tab") to RowKey.Special(Key.Tab), en("⇤Tab") to RowKey.Special(Key.ShiftTab),
     "^C" to RowKey.Control("c"), "^D" to RowKey.Control("d"), "^Z" to RowKey.Control("z"), "^L" to RowKey.Control("l"),
     "↑" to RowKey.Special(Key.Up), "↓" to RowKey.Special(Key.Down), "←" to RowKey.Special(Key.Left), "→" to RowKey.Special(Key.Right),
-    "Home" to RowKey.Special(Key.Home), "End" to RowKey.Special(Key.End), "PgUp" to RowKey.Special(Key.PageUp), "PgDn" to RowKey.Special(Key.PageDown),
-    "Del" to RowKey.Special(Key.Delete), "Enter" to RowKey.Special(Key.Enter),
+    en("Home") to RowKey.Special(Key.Home), en("End") to RowKey.Special(Key.End), en("PgUp") to RowKey.Special(Key.PageUp), en("PgDn") to RowKey.Special(Key.PageDown),
+    en("Del") to RowKey.Special(Key.Delete), en("Enter") to RowKey.Special(Key.Enter),
     "/" to RowKey.Char("/"), "-" to RowKey.Char("-"), "|" to RowKey.Char("|"), "~" to RowKey.Char("~"), "\\" to RowKey.Char("\\"),
 )
 
@@ -61,17 +64,17 @@ fun TerminalKeyRow(
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
-            FilterChip(selected = ctrl, onClick = { onCtrl(!ctrl) }, label = { Text("Ctrl") }, modifier = Modifier.testTag("key-ctrl"))
-            FilterChip(selected = alt, onClick = { onAlt(!alt) }, label = { Text("Alt") }, modifier = Modifier.testTag("key-alt"))
+            FilterChip(selected = ctrl, onClick = { onCtrl(!ctrl) }, label = { Text(t("Ctrl")) }, modifier = Modifier.testTag("key-ctrl"))
+            FilterChip(selected = alt, onClick = { onAlt(!alt) }, label = { Text(t("Alt")) }, modifier = Modifier.testTag("key-alt"))
             KEY_ROW.forEach { (label, k) ->
                 OutlinedButton(
                     onClick = { when (k) { is RowKey.Special -> onKey(k.key); is RowKey.Char -> onChar(k.text); is RowKey.Control -> onControl(k.letter) } },
                     enabled = enabled, modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp).testTag("key-$label"),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp),
-                ) { Text(label) }
+                ) { Text(tr(label)) }
             }
-            OutlinedButton(onClick = onPaste, enabled = enabled, modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("key-paste")) { Text("Paste") }
-            OutlinedButton(onClick = onHide, modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("key-hide")) { Text("Hide") }
+            OutlinedButton(onClick = onPaste, enabled = enabled, modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("key-paste")) { Text(t("Paste")) }
+            OutlinedButton(onClick = onHide, modifier = Modifier.defaultMinSize(minHeight = 48.dp).testTag("key-hide")) { Text(t("Hide")) }
         }
     }
 }

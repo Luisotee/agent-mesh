@@ -12,8 +12,8 @@ import dev.agentmesh.android.AppContainer
 import dev.agentmesh.android.theme.MeshTheme
 import dev.agentmesh.android.theme.StateColors
 
-val LocalContainer = staticCompositionLocalOf<AppContainer> { error("no AppContainer") }
-val LocalMeshTheme = staticCompositionLocalOf<MeshTheme> { error("no theme") }
+val LocalContainer = staticCompositionLocalOf<AppContainer> { error("no AppContainer" /* lang:ok: an internal error */) }
+val LocalMeshTheme = staticCompositionLocalOf<MeshTheme> { error("no theme" /* lang:ok: an internal error */) }
 
 /** The agent states' colours of the theme in use. */
 val stateColors: StateColors @Composable get() = LocalMeshTheme.current.states

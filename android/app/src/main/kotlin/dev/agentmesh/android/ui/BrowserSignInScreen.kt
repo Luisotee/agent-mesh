@@ -44,6 +44,7 @@ import dev.agentmesh.gen.agentmesh.v1.ActorClass
 import dev.agentmesh.gen.agentmesh.v1.PairBrowserResponse
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import dev.agentmesh.android.lang.t
 
 /** Whether this phone may sign a browser in to the host: a full device (not read-only) of a host with a relay. */
 fun canSignInBrowser(conn: ConnState): Boolean =
@@ -112,12 +113,12 @@ fun BrowserSignInScreen(hostId: String?, onBack: () -> Unit) {
     }) { pad ->
         if (scanning) {
             Column(Modifier.inScaffold(pad).fillMaxSize()) {
-                Text("Point the camera at the QR code the browser shows (Show a code, on the hosted page).", Modifier.padding(16.dp))
+                Text(t("Point the camera at the QR code the browser shows (Show a code, on the hosted page)."), Modifier.padding(16.dp))
                 QrScanner(
                     onCode = { text = it; scanning = false }, onError = { error = it; scanning = false },
                     modifier = Modifier.weight(1f).fillMaxWidth(), accept = { BrowserCode.parse(it)?.relay != null },
                 )
-                TextButton(onClick = { scanning = false }, Modifier.padding(8.dp)) { Text("Cancel") }
+                TextButton(onClick = { scanning = false }, Modifier.padding(8.dp)) { Text(t("Cancel")) }
             }
             return@Scaffold
         }
@@ -125,13 +126,13 @@ fun BrowserSignInScreen(hostId: String?, onBack: () -> Unit) {
             if (picked == null || runtime == null) {
                 // Every host is offered: a link opened at a cold start comes before the connections are up, and the
                 // picked host's own state (below) says whether it can sign a browser in, as it changes.
-                Text("Which host should the browser sign in to?", style = MaterialTheme.typography.titleSmall)
-                if (hosts.isEmpty()) Text("No host is paired with this phone yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("Which host should the browser sign in to?"), style = MaterialTheme.typography.titleSmall)
+                if (hosts.isEmpty()) Text(t("No host is paired with this phone yet."), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 for (h in hosts) Text(h.name, Modifier.fillMaxWidth().clickable { picked = h.id }.padding(vertical = 12.dp))
                 return@Column
             }
             // Opened by a link with no host named: the user may pick again (a host that doesn't connect isn't a dead end).
-            if (hostId == null) TextButton(onClick = { picked = null; shown = null; error = null }) { Text("Pick another host") }
+            if (hostId == null) TextButton(onClick = { picked = null; shown = null; error = null }) { Text(t("Pick another host")) }
             if (!canSignInBrowser(state.conn)) {
                 Text(
                     if (state.conn is ConnState.Ready) "$hostName has no relay, or this phone is paired read-only: it can't sign a browser in." else "Waiting for $hostName to connect…",
@@ -154,11 +155,11 @@ fun BrowserSignInScreen(hostId: String?, onBack: () -> Unit) {
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Switch(readOnly, { readOnly = it }, Modifier.testTag("browser-read-only"))
-                Text("Read-only (the browser can look but not act)", Modifier.padding(start = 12.dp))
+                Text(t("Read-only (the browser can look but not act)"), Modifier.padding(start = 12.dp))
             }
 
             HorizontalDivider()
-            Text("Show a code for the browser", style = MaterialTheme.typography.titleSmall)
+            Text(t("Show a code for the browser"), style = MaterialTheme.typography.titleSmall)
             val s = shown
             val skew = state.clockSkewMs
             val now = rememberNowMs(s != null)
@@ -171,24 +172,24 @@ fun BrowserSignInScreen(hostId: String?, onBack: () -> Unit) {
                         " within ${(left + 59) / 60} min. Whoever enters it first signs in: don't share it.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                TextButton(onClick = { shown = null }) { Text("Done") }
+                TextButton(onClick = { shown = null }) { Text(t("Done")) }
             } else {
-                OutlinedButton(onClick = { call("") { shown = it } }, enabled = !busy, modifier = Modifier.testTag("browser-show")) { Text("Show a code") }
+                OutlinedButton(onClick = { call("") { shown = it } }, enabled = !busy, modifier = Modifier.testTag("browser-show")) { Text(t("Show a code")) }
             }
 
             HorizontalDivider()
-            Text("Approve the code a browser shows", style = MaterialTheme.typography.titleSmall)
+            Text(t("Approve the code a browser shows"), style = MaterialTheme.typography.titleSmall)
             OutlinedButton(onClick = {
                 if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) scanning = true
                 else askCamera.launch(Manifest.permission.CAMERA)
-            }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Scan the browser's QR code") }
+            }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(t("Scan the browser's QR code")) }
             OutlinedTextField(
-                text, { text = it; approved = null; error = null }, Modifier.fillMaxWidth().testTag("browser-code"), label = { Text("The browser's code") },
+                text, { text = it; approved = null; error = null }, Modifier.fillMaxWidth().testTag("browser-code"), label = { Text(t("The browser's code")) },
                 placeholder = { Text("XXXX-XXXX-XXXX-XXXX") }, singleLine = true, enabled = !busy,
             )
-            if (text.isNotBlank() && parsed == null) Text("That isn't a browser's code: 16 letters and digits, as the browser shows them.", color = MaterialTheme.colorScheme.error)
+            if (text.isNotBlank() && parsed == null) Text(t("That isn't a browser's code: 16 letters and digits, as the browser shows them."), color = MaterialTheme.colorScheme.error)
             parsed?.relay?.let { Text("The browser waits on the relay $it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            Button(onClick = { confirm = parsed }, enabled = parsed != null && !busy, modifier = Modifier.testTag("browser-approve")) { Text("Approve…") }
+            Button(onClick = { confirm = parsed }, enabled = parsed != null && !busy, modifier = Modifier.testTag("browser-approve")) { Text(t("Approve…")) }
             approved?.let { Text("Sent: the browser showing $it signs in within a few seconds. It appears in the host's paired devices.") }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("browser-error")) }
         }
@@ -208,9 +209,9 @@ fun BrowserSignInScreen(hostId: String?, onBack: () -> Unit) {
                 TextButton(onClick = {
                     confirm = null
                     call(c.send) { approved = c.code; text = "" }
-                }, modifier = Modifier.testTag("browser-confirm")) { Text("Yes, sign this browser in") }
+                }, modifier = Modifier.testTag("browser-confirm")) { Text(t("Yes, sign this browser in")) }
             },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text(t("Cancel")) } },
         )
     }
 }

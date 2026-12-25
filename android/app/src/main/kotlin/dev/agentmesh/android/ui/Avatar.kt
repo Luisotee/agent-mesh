@@ -48,6 +48,8 @@ import dev.agentmesh.android.derive.PROJECT_ICONS
 import dev.agentmesh.android.derive.STEPS
 import dev.agentmesh.android.derive.isLead
 import dev.agentmesh.android.derive.leadIcon
+import dev.agentmesh.android.lang.t
+import dev.agentmesh.android.lang.tn
 import dev.agentmesh.android.theme.Tone
 import dev.agentmesh.gen.agentmesh.v1.Agent
 
@@ -105,7 +107,7 @@ private fun BadgeText(text: String, color: Color) {
 @Composable
 fun NeedCount(n: Int, modifier: Modifier = Modifier) {
     if (n <= 0) return
-    val words = if (n == 1) "1 question for you" else "$n questions for you"
+    val words = tn("{n} question for you", "{n} questions for you", n)
     Box(
         modifier.sizeIn(minWidth = 22.dp, minHeight = 22.dp).background(rail.need, CircleShape).padding(horizontal = 6.dp).semantics { contentDescription = words },
         contentAlignment = Alignment.Center,
@@ -167,7 +169,7 @@ private fun Modifier.steps(step: Int, act: Act, tone: Tone): Modifier {
         val out = 3.dp.toPx()
         val box = Size(size.width + 2 * out, size.height + 2 * out)
         onDrawBehind { for (i in STEPS.indices) drawArc(if (i < step) tone.color else if (i == step) now else to, 90f * i - 90f + 8f, 74f, false, Offset(-out, -out), box, style = stroke) }
-    }.semantics { contentDescription = if (step < STEPS.size) "Step ${step + 1} of ${STEPS.size}: ${STEPS[step]}" else "Every step done" }
+    }.semantics { contentDescription = if (step < STEPS.size) t("Step {step} of {total}: {name}", "step" to (step + 1), "total" to STEPS.size, "name" to STEPS[step]) else t("Every step done") }
 }
 
 /** What stands for work in a lead's badge, and how far it turns, once, when the lead goes to work (two teeth of the gear): the one place to change it. */

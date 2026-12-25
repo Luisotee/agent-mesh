@@ -31,6 +31,7 @@ import dev.agentmesh.android.derive.joinArgs
 import dev.agentmesh.android.derive.splitArgs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import dev.agentmesh.android.lang.t
 
 /** What the sheet hands back: the arguments, the branch to start from, and whether to keep the arguments for the project. */
 data class LaunchChoice(val args: List<String>, val base: String, val remember: Boolean)
@@ -87,10 +88,10 @@ fun LaunchOptionsSheet(
                 }
             }
             OutlinedTextField(
-                other, { other = it }, Modifier.fillMaxWidth().testTag("launch-other"), label = { Text("Other arguments") }, singleLine = true, placeholder = { Text("--add-dir \"/path with spaces\"") },
-                isError = typed == null, supportingText = { if (typed == null) Text("A quote is not closed.") else Text("The host refuses flags it sets itself (the model, the session, the permission mode).") },
+                other, { other = it }, Modifier.fillMaxWidth().testTag("launch-other"), label = { Text(t("Other arguments")) }, singleLine = true, placeholder = { Text(t("--add-dir \"/path with spaces\"")) },
+                isError = typed == null, supportingText = { if (typed == null) Text(t("A quote is not closed.")) else Text(t("The host refuses flags it sets itself (the model, the session, the permission mode).")) },
             )
-            if (base != null) OutlinedTextField(from, { from = it }, Modifier.fillMaxWidth().testTag("launch-base"), label = { Text("Start from (a branch or commit)") }, singleLine = true, placeholder = { Text("the repo's default branch") })
+            if (base != null) OutlinedTextField(from, { from = it }, Modifier.fillMaxWidth().testTag("launch-base"), label = { Text(t("Start from (a branch or commit)")) }, singleLine = true, placeholder = { Text(t("the repo's default branch")) })
             if (canRemember) Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(keep, { keep = it }, modifier = Modifier.testTag("launch-remember"))
                 Text("Use these for every ${cliName(kind)} agent of this project")

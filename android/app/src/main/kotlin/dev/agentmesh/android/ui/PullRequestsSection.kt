@@ -28,6 +28,7 @@ import dev.agentmesh.android.chat.say
 import dev.agentmesh.gen.agentmesh.v1.PullRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import dev.agentmesh.android.lang.t
 
 /** The checks as one icon: ✓ passing, ✗ failing, ◐ running; empty with no checks. The wording is its content description. */
 fun checkGlyph(p: PullRequest): String = when (p.checks) {
@@ -112,7 +113,7 @@ private fun PrRow(runtime: HostRuntime, pr: PullRequest, canAct: Boolean, connec
                 }
                 if (prNotes(pr).isNotEmpty()) Text(prNotes(pr), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (pr.url.startsWith("https://")) TextButton(onClick = { uri.openUri(pr.url) }) { Text("Open") }
+            if (pr.url.startsWith("https://")) TextButton(onClick = { uri.openUri(pr.url) }) { Text(t("Open")) }
             if (canAct && pr.state == "open") {
                 OutlinedButton(onClick = ::toggle, enabled = connected && !busy, modifier = Modifier.testTag("hold")) { Text(if (pr.held) "Release" else "Hold merge") }
             }

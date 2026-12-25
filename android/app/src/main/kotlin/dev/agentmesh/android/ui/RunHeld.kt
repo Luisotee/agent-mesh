@@ -33,6 +33,7 @@ import dev.agentmesh.gen.agentmesh.v1.BacklogItem
 import dev.agentmesh.gen.agentmesh.v1.RunDecision
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import dev.agentmesh.android.lang.t
 
 /**
  * What the lead holds for later, with a way to ask for a piece now (the lead is told and starts it or not) or to drop it
@@ -96,8 +97,8 @@ fun BacklogSection(runtime: HostRuntime, runId: String, canAct: Boolean) {
                             }
                         },
                         enabled = asked <= 0, modifier = Modifier.heightIn(min = 48.dp).testTag("backlog-start-${it.id}"),
-                    ) { Text("Start now") }
-                    TextButton(onClick = { dropping = AgentAction.RemoveBacklogItem(it.id, it.body) }, Modifier.heightIn(min = 48.dp).testTag("backlog-remove-${it.id}")) { Text("Remove…") }
+                    ) { Text(t("Start now")) }
+                    TextButton(onClick = { dropping = AgentAction.RemoveBacklogItem(it.id, it.body) }, Modifier.heightIn(min = 48.dp).testTag("backlog-remove-${it.id}")) { Text(t("Remove…")) }
                 }
             }
         }
@@ -114,7 +115,7 @@ fun DecisionsSection(decisions: List<RunDecision>, skewMs: Long) {
     val now = rememberNowMs(open)
     Column(Modifier.testTag("run-decisions")) {
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { open = !open }.padding(horizontal = 20.dp).testTag("decisions-toggle"), verticalAlignment = Alignment.CenterVertically) {
-            Text("Decisions", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(t("Decisions"), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(if (open) "Hide" else "${decisions.size}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (open) Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

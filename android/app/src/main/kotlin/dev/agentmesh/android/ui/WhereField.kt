@@ -58,6 +58,7 @@ import dev.agentmesh.gen.agentmesh.v1.Place
 import dev.agentmesh.gen.agentmesh.v1.PlaceKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import dev.agentmesh.android.lang.t
 
 /** A place that is no project of the host yet, as it was picked: a folder's [path], a repo's [url], or (neither) a new project. */
 data class PlaceAsk(val path: String = "", val url: String = "", /** The folder's name, when the user gave one. */ val name: String = "") {
@@ -123,7 +124,7 @@ fun FollowWhere(runtime: HostRuntime, where: Where, message: String) {
 fun WhereField(runtime: HostRuntime, where: Where, known: List<KnownProject>, enabled: Boolean, reposOnly: Boolean, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(18.dp)
     Column(modifier.fillMaxWidth().testTag("where")) {
-        Text("Where?", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Text(t("Where?"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         Row(
             Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(min = 64.dp).clip(shape).background(rail.field).border(1.dp, rail.fieldLine, shape).clickable(enabled) { where.open = !where.open }.padding(horizontal = 13.dp, vertical = 10.dp).testTag("where-field"),
             horizontalArrangement = Arrangement.spacedBy(13.dp), verticalAlignment = Alignment.CenterVertically,
@@ -209,7 +210,7 @@ private fun WhereList(runtime: HostRuntime, where: Where, known: List<KnownProje
         if (finds && !reposOnly && !url && !path) {
             item(key = "line-2") { Line() }
             item(key = "new") { WhereRow(Lucide.Plus, if (query.isEmpty()) "New empty project" else "New project \"$query\"", "", rail.drawn, MaterialTheme.colorScheme.background, tag = "where-new") { where.pick(PlaceAsk(name = query)) } }
-        } else if (!waits && !url && mine.isEmpty() && places.isEmpty()) item(key = "none") { Text("Nothing has that name.", Modifier.padding(horizontal = 12.dp, vertical = 14.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        } else if (!waits && !url && mine.isEmpty() && places.isEmpty()) item(key = "none") { Text(t("Nothing has that name."), Modifier.padding(horizontal = 12.dp, vertical = 14.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
@@ -248,7 +249,7 @@ private fun WhereNotes(where: Where, enabled: Boolean) {
             Modifier.testTag("where-owner"), style = MaterialTheme.typography.bodyMedium, color = rail.needText,
         )
         if (ask.path.isEmpty()) OutlinedTextField(
-            ask.name, { n -> where.rename(n) }, Modifier.fillMaxWidth().testTag("where-name"), enabled = enabled, singleLine = true, label = { Text("Folder name") },
+            ask.name, { n -> where.rename(n) }, Modifier.fillMaxWidth().testTag("where-name"), enabled = enabled, singleLine = true, label = { Text(t("Folder name")) },
             placeholder = { Text(place?.name.orEmpty()) }, shape = RoundedCornerShape(14.dp),
         )
         if (found != null && found.hasFirstCommit()) FirstCommitNote(found)
@@ -264,9 +265,9 @@ private fun FirstCommitNote(found: CheckPlaceResponse) {
     Column(Modifier.fillMaxWidth().clip(shape).background(rail.field).padding(14.dp).testTag("first-commit"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("This folder has no commit yet. The lead's start makes the first one, with ${if (c.count == 1) "1 file" else "${c.count} files"} (${Formatter.formatShortFileSize(context, c.size)}).", style = MaterialTheme.typography.bodyMedium)
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 220.dp)) {
-            if (c.leftOutCount > 0) item { Text("Stays out, and the lead won't see it", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelLarge, color = rail.needText) }
+            if (c.leftOutCount > 0) item { Text(t("Stays out, and the lead won't see it"), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelLarge, color = rail.needText) }
             items(c.leftOutList) { f -> FileLine(f, when (f.why) { "secret" -> "looks like a secret"; "large" -> "too large"; "repo" -> "another repo"; else -> f.why }) }
-            item { Text("In the commit", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge) }
+            item { Text(t("In the commit"), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge) }
             items(c.filesList) { f -> FileLine(f, Formatter.formatShortFileSize(context, f.size)) }
             if (c.count > c.filesCount) item { Text("and ${c.count - c.filesCount} more", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }

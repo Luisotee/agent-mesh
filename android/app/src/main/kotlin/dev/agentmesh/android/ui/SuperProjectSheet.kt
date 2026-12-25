@@ -52,6 +52,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import dev.agentmesh.android.lang.t
 
 /** What the user wants of a super project: one of [New.repo] and others, another set of repos, another name, or none any more. */
 sealed interface GroupAsk {
@@ -94,12 +95,12 @@ fun GroupAskView(runtime: HostRuntime, ask: GroupAsk, known: List<KnownProject>,
                 onDismissRequest = onDismiss, title = { Text("Rename ${ask.name}") },
                 text = {
                     Column {
-                        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("super-name"), label = { Text("Name") }, singleLine = true)
+                        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("super-name"), label = { Text(t("Name")) }, singleLine = true)
                         if (error.isNotEmpty()) Text(error, Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.error)
                     }
                 },
-                confirmButton = { TextButton({ run { renameGroup(runtime, ask.group, name.trim()) } }, enabled = name.isNotBlank()) { Text("Rename") } },
-                dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+                confirmButton = { TextButton({ run { renameGroup(runtime, ask.group, name.trim()) } }, enabled = name.isNotBlank()) { Text(t("Rename")) } },
+                dismissButton = { TextButton(onDismiss) { Text(t("Cancel")) } },
             )
         }
         is GroupAsk.TakeOut -> {

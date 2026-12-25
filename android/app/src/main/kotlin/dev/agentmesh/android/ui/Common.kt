@@ -16,6 +16,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.net.Route
+import dev.agentmesh.android.lang.languageLocale
+import dev.agentmesh.android.lang.t
 import dev.agentmesh.android.net.isTailnetUrl
 import dev.agentmesh.android.store.ConnState
 import java.text.DateFormat
@@ -23,25 +25,26 @@ import java.util.Date
 
 /** What the connection is doing, in a sentence. */
 fun connSentence(c: ConnState, nowMs: Long = System.currentTimeMillis()): String = when (c) {
-    ConnState.Connecting -> "Connecting…"
-    is ConnState.Ready -> "Connected"
+    ConnState.Connecting -> t("Connecting…")
+    is ConnState.Ready -> t("Connected")
     is ConnState.Reconnecting -> {
         val s = ((c.retryAtMs - nowMs) / 1000).coerceAtLeast(0)
-        "Offline: ${c.error}. ${if (s > 0) "Retrying in $s s" else "Retrying"}"
+        if (s > 0) t("Offline: {reason}. Retrying in {seconds} s", "reason" to c.error, "seconds" to s)
+        else t("Offline: {reason}. Retrying", "reason" to c.error)
     }
     is ConnState.Stopped -> when (c.reason) {
-        ConnState.Reason.Auth -> "The host refused this device's token"
-        ConnState.Reason.Incompatible -> "Incompatible: ${c.message}"
+        ConnState.Reason.Auth -> t("The host refused this device's token")
+        ConnState.Reason.Incompatible -> t("Incompatible: {message}", "message" to c.message)
         ConnState.Reason.Config -> c.message
     }
 }
 
 fun routeLabel(r: Route): String = when (r) {
-    is Route.Direct -> if (isTailnetUrl(r.url)) "tailnet ${r.url}" else r.url
-    is Route.Relay -> "relay ${r.relayTcp}"
+    is Route.Direct -> if (isTailnetUrl(r.url)) t("tailnet {address}", "address" to r.url) else r.url
+    is Route.Relay -> t("relay {address}", "address" to r.relayTcp)
 }
 
-fun clock(ms: Long): String = DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(ms))
+fun clock(ms: Long): String = DateFormat.getTimeInstance(DateFormat.MEDIUM, languageLocale()).format(Date(ms))
 
 @Composable
 fun ConnDot(c: ConnState, modifier: Modifier = Modifier) {
@@ -85,7 +88,7 @@ fun rememberNowMs(active: Boolean): Long {
 /** Puts [text] on the clipboard, and says so: Android 13 and later show their own confirmation, earlier ones show nothing. */
 fun copyToClipboard(context: android.content.Context, text: String, label: String = "text") {
     (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText(label, text))
-    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) android.widget.Toast.makeText(context, "Copied the $label", android.widget.Toast.LENGTH_SHORT).show()
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) android.widget.Toast.makeText(context, t("Copied the {what}", "what" to label), android.widget.Toast.LENGTH_SHORT).show()
 }
 
 /** The title at the head of a bottom sheet. */
