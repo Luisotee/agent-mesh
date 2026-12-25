@@ -1,9 +1,10 @@
 # site
 
-The public landing page: a prerendered page, and `/privacy`. It follows one message to its report, with a pinned card that shows one part of the app at a time, and then tells what that story has no place for.
+The public landing page: a prerendered page, and `/privacy`. It is in each language `shared/lang` carries (`/de/`, `/pt-br/`…), English at `/`. It follows one message to its report, with a pinned card that shows one part of the app at a time, and then tells what that story has no place for.
 
 `pnpm install && pnpm build` writes a static folder to `dist/`: `index.html`, and everything else under `site/`, since the browser client shares the address. It runs from any path of a web server (not from `file://`: browsers refuse its scripts there).
 
+- Every visible text goes through `t` / `tx` (`src/lang.tsx`, over `web/src/lang.ts`; `docs/languages.md`), the privacy page's paragraphs through `tr`. A language gets pages once its catalog holds texts: `scripts/prerender.mjs` draws them, with `hreflang` links and `sitemap.xml`; `src/meta.ts` has the head's texts, which must read as in `index.html`. No visitor is redirected: one line offers the browser's language, and the foot of each page lists them all.
 - `src/facts.ts` holds the example the page tells and the list of CLIs. The project in it is made up. The models are what `mesh route` picked for the plans named there, so check them again when the catalog changes.
 - `src/page/story.tsx` is the scroll story, `src/page/super.tsx` the app with a super project open, `src/page/page.tsx` the rest of the page. `src/page/back-to-install.tsx` is the Install button that comes back when one scrolls up past the first screen. The pinned card shows the stage under the middle of the window, computed from the scroll position alone.
 - `public/404.html` answers an unknown address. Without it Cloudflare Pages answers with the front page and 200, which under `/assets/` would be kept for a year as a script.

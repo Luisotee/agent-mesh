@@ -40,7 +40,7 @@ PARTS = {
 }
 SKIP = re.compile(r"(^|/)(gen|codegen|target|node_modules)/|\.test\.tsx?$|_test\.go$|test-setup\.ts$|\.d\.ts$")
 # The modules that hold the mechanism name the functions they define.
-MODULES = {"web/src/lang.ts", "app/crates/client/src/lang.rs", "android/app/src/main/kotlin/dev/agentmesh/android/lang/Lang.kt", "daemon/internal/say/say.go"}
+MODULES = {"web/src/lang.ts", "site/src/lang.tsx", "app/crates/client/src/lang.rs", "android/app/src/main/kotlin/dev/agentmesh/android/lang/Lang.kt", "daemon/internal/say/say.go"}
 
 
 @dataclass
@@ -211,7 +211,7 @@ class Source:
 MARK = {
     ".rs": re.compile(r"(?<![\w.])(t|tn|en)!\(\s*(?=(.?))"),
     ".ts": re.compile(r"(?<![\w.$])(t|tn|en)\(\s*(?=(.?))"),
-    ".tsx": re.compile(r"(?<![\w.$])(t|tn|en)\(\s*(?=(.?))"),
+    ".tsx": re.compile(r"(?<![\w.$])(t|tn|tx|en)\(\s*(?=(.?))"),
     ".kt": re.compile(r"(?<![\w.])(?<!fun )(t|tn|en)\(\s*(?=(.?))"),
     ".go": re.compile(r"(?<![\w.])say\.(Say|N)\(\s*(?=(.?))"),
 }
@@ -390,7 +390,7 @@ def at_start(src: Source) -> list[int]:
     lines = []
     for m in re.finditer(rf"^{head}(?s:.*?)(?=^[^\s\]\}})]|\Z)", src.code, re.M):
         body = m.group(0)
-        call = re.search(r"(?<![\w.$])tn?\(", body)
+        call = re.search(r"(?<![\w.$])t[nx]?\(", body)
         if call and not re.search(r"=>|\bfunction\b|\bget\(\)|\bby lazy\b", body[:call.start()]):
             lines.append(src.code.count("\n", 0, m.start() + call.start()) + 1)
     return lines
@@ -516,6 +516,8 @@ def grown() -> list[str]:
 
 
 PLACEHOLDER = re.compile(r"\{\w+\}")
+# A Markdown link's target, a bare address and a `code` span: a translation carries each as the English has it.
+TARGETS = re.compile(r"\]\(([^)]*)\)|(https?://[^\s)`]*[^\s).,`])|`([^`]+)`")
 ADJACENT = re.compile(r"\{\w+\}\{\w+\}")
 
 
@@ -524,6 +526,8 @@ def bad_translation(english: str, translated: str) -> str | None:
         return "is empty"
     if sorted(PLACEHOLDER.findall(english)) != sorted(PLACEHOLDER.findall(translated)):
         return "lost or added a placeholder"
+    if sorted(TARGETS.findall(english)) != sorted(TARGETS.findall(translated)):
+        return "changed a link or a piece of code"
     for mark in ("<", ">", "http", "www.", "]("):
         if mark in translated and mark not in english:
             return f"has markup or a link ({mark!r})"
@@ -584,9 +588,19 @@ def check(part: str, one: str | None) -> int:
     return 1 if faults else 0
 
 
+def privacy_texts() -> list[Text]:
+    """The paragraphs under the line of docs/privacy.md, as site/src/page/privacy.tsx splits them."""
+    rel = "docs/privacy.md"
+    text = (ROOT / rel).read_text(encoding="utf-8")
+    body = text.split("\n---\n")[1].strip()
+    return [Text(p, None, False, rel, text[: text.index(p)].count("\n") + 1) for p in re.split(r"\n{2,}", body)]
+
+
 def all_texts(parts: list[str]) -> list[Text]:
     out = []
     for part in parts:
+        if part == "site":
+            out += privacy_texts()
         for path in files(part):
             rel = path.relative_to(ROOT).as_posix()
             src = read(path)
@@ -634,7 +648,7 @@ def models(command: str, rest: list[str]) -> int:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import lang_translate
 
-    opts = {"--draft": "--tier light", "--check": "--tier strong", "--texts": "", "--out": ""}
+    opts = {"--draft": "--tier light", "--check": "", "--texts": "", "--out": ""}
     tags: list[str] = []
     args = iter(rest)
     for a in args:

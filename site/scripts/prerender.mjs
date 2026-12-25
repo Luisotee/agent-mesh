@@ -1,18 +1,45 @@
-// Writes each page's HTML into the build, so that its text is there before (and without) any script, and the
-// agent install page (install.md) from docs/install.md.
-import { readFile, writeFile } from "node:fs/promises"
+// Writes each page's HTML into the build, so that its text is there before (and without) any script: English at the
+// root, each other language in a folder of its own, with a sitemap. Then the agent install page (install.md) from
+// docs/install.md.
+import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { installPage } from "./install-doc.mjs"
-import { html, privacy } from "../.ssr/prerender.js"
+import { render, tags } from "../.ssr/prerender.js"
 
-for (const [name, page] of [
-  ["index.html", html],
-  ["privacy.html", privacy],
-]) {
-  const file = new URL(`../dist/${name}`, import.meta.url)
-  const shell = await readFile(file, "utf8")
-  if (!shell.includes("<!--page-->")) throw new Error(`${name} has no place for the page`)
-  await writeFile(file, shell.replace("<!--page-->", () => page))
+const ORIGIN = "https://agent-mesh.luisotee.com"
+const dist = new URL("../dist/", import.meta.url)
+const escape = (text) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;")
+const address = (tag, path) => `${ORIGIN}/${tag === "en" ? "" : `${tag.toLowerCase()}/`}${path}`
+/** Every language's address of one page, for search engines: `x-default` is the English one. */
+const alternates = (path) => (tags.length < 2 ? [] : [...tags.map((t) => [t, address(t, path)]), ["x-default", address("en", path)]])
+
+const shells = { "index.html": await readFile(new URL("index.html", dist), "utf8"), "privacy.html": await readFile(new URL("privacy.html", dist), "utf8") }
+for (const [name, shell] of Object.entries(shells)) if (!shell.includes("<!--page-->")) throw new Error(`${name} has no place for the page`)
+const catalog = async (tag) => (tag === "en" ? {} : JSON.parse(await readFile(new URL(`../../shared/lang/${tag}.json`, import.meta.url), "utf8")))
+const english = render("en", {}).meta
+
+for (const tag of tags) {
+  const { meta, page, privacy } = render(tag, await catalog(tag))
+  const dir = tag === "en" ? dist : new URL(`${tag.toLowerCase()}/`, dist)
+  await mkdir(dir, { recursive: true })
+  for (const [name, html, path] of [
+    ["index.html", page, ""],
+    ["privacy.html", privacy, "privacy"],
+  ]) {
+    let out = shells[name]
+    if (tag !== "en") {
+      // The shell is English: its head is rewritten, and its files are one folder up.
+      out = out.replace('<html lang="en">', `<html lang="${tag}">`).replaceAll('="./', '="../')
+      for (const key of Object.keys(english)) out = out.replaceAll(`"${english[key]}"`, () => `"${escape(meta[key])}"`).replaceAll(`>${english[key]}<`, () => `>${escape(meta[key])}<`)
+      out = out.replace(`rel="canonical" href="${address("en", path)}"`, `rel="canonical" href="${address(tag, path)}"`).replace(`property="og:url" content="${address("en", path)}"`, `property="og:url" content="${address(tag, path)}"`)
+    }
+    const links = alternates(path).map(([t, href]) => `<link rel="alternate" hreflang="${t}" href="${href}" />\n    `).join("")
+    out = out.replace("</head>", () => `${links}</head>`).replace("<!--page-->", () => html)
+    await writeFile(new URL(name, dir), out)
+  }
 }
+
+const urls = ["", "privacy"].flatMap((path) => tags.map((tag) => `  <url><loc>${address(tag, path)}</loc></url>`))
+await writeFile(new URL("sitemap.xml", dist), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`)
 
 // /install.md is docs/install.md (one source): the build fails if a section it depends on is gone or README's prompt differs.
 const install = await readFile(new URL("../../docs/install.md", import.meta.url), "utf8")

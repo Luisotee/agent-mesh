@@ -10,7 +10,7 @@
 type Value = string | Partial<Record<Intl.LDMLPluralRule, string>>
 export type Args = Record<string, string | number>
 
-interface Catalog {
+export interface Catalog {
   texts?: Record<string, Value>
   /** Templates of texts made elsewhere (`en`, the daemon's `say`), matched back where they are drawn. */
   patterns?: Record<string, Value>
@@ -80,7 +80,7 @@ let patterns: { names: string[]; match: RegExp; to: Value }[] = []
 export const currentLanguage = () => language
 
 /** The app's language for a browser's (`pt-PT`, `zh-TW`, `de-AT`), when the app carries it. */
-function supported(tag: string, carried: string[]): string | undefined {
+export function supported(tag: string, carried: string[]): string | undefined {
   const [first = '', ...rest] = tag.split('-')
   const base = first.toLowerCase()
   if (base === 'zh') {
@@ -91,10 +91,21 @@ function supported(tag: string, carried: string[]): string | undefined {
   return carried.find((c) => c.split('-')[0] === (base === 'in' ? 'id' : base))
 }
 
+const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1, -'.json'.length)
+
+/** The catalog of a carried language, fetched; undefined when it is not carried or the fetch fails. */
+export async function catalogOf(tag: string): Promise<Catalog | undefined> {
+  const load = Object.entries(files).find(([path]) => nameOf(path) === tag)?.[1]
+  try {
+    return await load?.()
+  } catch {
+    return undefined // the file of an older build is gone after an update
+  }
+}
+
 /** Load the picked language, else the browser's, else stay English. Called before the page is drawn. */
 export async function loadLanguage(): Promise<void> {
-  const carried = new Map(Object.keys(files).map((path) => [path.slice(path.lastIndexOf('/') + 1, -'.json'.length), files[path]!]))
-  const tags = [...carried.keys()]
+  const tags = Object.keys(files).map(nameOf)
   let found: string | undefined
   const picked = chosenLanguage()
   for (const wanted of picked ? [picked] : navigator.languages) {
@@ -103,16 +114,14 @@ export async function loadLanguage(): Promise<void> {
     found = supported(wanted, tags)
     if (found) break
   }
-  const load = found === undefined ? undefined : carried.get(found)
-  if (!found || !load) return
-  try {
-    use(found, await load())
-  } catch {
-    // The file of an older build is gone after an update: English until the next load.
-  }
+  if (!found) return
+  const next = await catalogOf(found)
+  // None is English until the next load.
+  if (next) use(found, next)
 }
 
-function use(tag: string, next: Catalog) {
+/** Speak `tag` from here on; `use('en', {})` is English again. The site's prerender draws one language after another. */
+export function use(tag: string, next: Catalog) {
   language = tag
   catalog = next
   patterns = Object.entries(next.patterns ?? {})
@@ -125,7 +134,7 @@ function use(tag: string, next: Catalog) {
         .join('')
       return { names, match: new RegExp(`^${source}$`), to }
     })
-  document.documentElement.lang = tag
+  if (typeof document !== 'undefined') document.documentElement.lang = tag
 }
 
 const literal = (template: string) => template.replace(/\{\w+\}/g, '').length

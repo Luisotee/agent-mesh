@@ -1,3 +1,4 @@
+// lang:file-ok: what is counted, never shown
 // Visits counted with PostHog (EU), sent by the page itself: no library of theirs runs on this address, which also
 // holds the browser client's keys. The events follow its capture API (posthog.com/docs/api/capture). No cookie, nothing
 // stored in the browser: PostHog makes the visitor's number on its side, from a hash that changes every day

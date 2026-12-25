@@ -49,6 +49,10 @@ One model drafts each text from the English, the code around it and the glossary
 
 `shared/lang/glossary.json` holds the words that are never translated and one word a language for each of the mesh's own terms and states. A better wording of a text goes in `shared/lang/fixed/<tag>.json`, in a catalog's shape, and `scripts/lang.py fixed` copies it into the catalog (the check asks for it): it wins over the models, and no run overwrites it.
 
+## The website
+
+English is at `/`, every other language under its tag (`/de/`, `/pt-br/`), each with its own `privacy`; a translated privacy page says the English one counts. `site/README.md` says how they are built.
+
 ## Choosing a language
 
 A device speaks its system's language when the app carries it, else English; one that reads English before anything else stays in English. The user can pick another, **kept on the device, not on a host**: `LANGUAGES` and the chooser are in each loader (`chooseLanguage` in `web/src/lang.ts`, which reloads the page, and `lang/Lang.kt`, the system's per-app language on Android 13 and later; `lang::choose` in Rust).

@@ -9,8 +9,10 @@ import { Mark } from "@/components/marks"
 import { buttonVariants } from "@/components/ui/button"
 import { COST, INSTALL, NEEDS, PERMISSIONS, PROMPT, RELAY, RELEASES, REPO, SYSTEMS, doc } from "@/content"
 import { CLIS, TASKS, ember, sonnet } from "@/facts"
+import { PAGES, currentLanguage, home, privacyOf, t, tr, tx } from "@/lang"
 import { cn } from "@/lib/utils"
 import { BackToInstall } from "./back-to-install"
+import { Languages, Offer } from "./languages"
 import { Story } from "./story"
 import { SuperProject } from "./super"
 
@@ -68,43 +70,48 @@ export function Page() {
   return (
     <>
       <a href="#content" className="sr-only z-30 rounded-full bg-foreground px-5 py-3 text-base text-white focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
-        Skip to content
+        {t("Skip to content")}
       </a>
       <header className="absolute inset-x-0 top-0 z-10 mx-auto flex max-w-[84rem] items-center justify-between px-5 py-5 sm:px-8">
         <Logo className="text-2xl" />
         <a href={REPO} data-count="github" className={buttonVariants({ variant: "ghost", className: "text-base" })}>
+          {/* lang:ok */}
           GitHub
         </a>
       </header>
+      <Offer />
       <BackToInstall />
       <main id="content" tabIndex={-1} className="outline-none">
         <Story />
 
-        <Part className="bg-[#f1f3f6]" title="One lead, every repo it takes" text="Put your repos in a super project, a group you work on together, and one lead splits the work between them. Each agent works inside its own repo, by that repo's rules.">
+        <Part className="bg-[#f1f3f6]" title={t("One lead, every repo it takes")} text={t("Put your repos in a super project, a group you work on together, and one lead splits the work between them. Each agent works inside its own repo, by that repo's rules.")}>
           <SuperProject />
         </Part>
 
-        <Part title="Bring the CLIs you have" text="One is enough to start. With more, they work as one team, each on your own login.">
+        <Part title={t("Bring the CLIs you have")} text={t("One is enough to start. With more, they work as one team, each on your own login.")}>
           <ul className="grid gap-x-20 lg:grid-cols-2">
             {CLIS.map((c) => (
               <li key={c.name} className="flex gap-5 border-t border-foreground/15 py-7">
                 <Mark cli={c.mark} className="mt-0.5 size-8 shrink-0" />
                 <div>
                   <h3 className="text-2xl font-bold tracking-tight">{c.name}</h3>
-                  <p className="mt-1.5 text-lg">{c.plan}</p>
+                  <p className="mt-1.5 text-lg">{tr(c.plan)}</p>
                 </div>
               </li>
             ))}
           </ul>
           <p className="mt-10 max-w-[62ch] text-lg leading-relaxed">
-            <Link href={doc("install.md")}>What each CLI can do</Link>. Some models learn from what you send them: <Link href={doc("configuration.md")}>one setting</Link> keeps all of those out.
+            {tx("{link}. Some models learn from what you send them: {setting} keeps all of those out.", {
+              link: <Link href={doc("install.md")}>{t("What each CLI can do")}</Link>, // lang:ok
+              setting: <Link href={doc("configuration.md")}>{t("one setting")}</Link>,
+            })}
           </p>
         </Part>
 
         <Beside
           className="bg-[#f1f3f6]"
-          title="One plan runs out and the work goes on"
-          text="When a plan hits its limit, another agent takes the work over from its last commit. You decide how much of each plan stays free for you."
+          title={t("One plan runs out and the work goes on")}
+          text={t("When a plan hits its limit, another agent takes the work over from its last commit. You decide how much of each plan stays free for you.")}
         >
           <Card
             side
@@ -112,16 +119,17 @@ export function Page() {
               <>
                 <Limits
                   plans={[
-                    { cli: "claude", name: "Claude", windows: [[42, "13:10"], [31, "29 Dec"], null] },
-                    { cli: "antigravity", name: "Antigravity", windows: [null, [64, "28 Dec"], null] },
-                    { cli: "opencode", name: "OpenCode Go", windows: [[100, "13:40"], [58, "28 Dec"], [38, "10 Jan"]] },
-                    { cli: "xai", name: "Grok Build", windows: [null, [22, "29 Dec"], null] },
+                    { cli: "claude", name: "Claude", windows: [[42, "13:10"], [31, t("29 Dec")], null] }, // lang:ok
+                    { cli: "antigravity", name: "Antigravity", windows: [null, [64, t("28 Dec")], null] }, // lang:ok
+                    { cli: "opencode", name: "OpenCode Go", windows: [[100, "13:40"], [58, t("28 Dec")], [38, t("10 Jan")]] }, // lang:ok
+                    { cli: "xai", name: "Grok Build", windows: [null, [22, t("29 Dec")], null] }, // lang:ok
                   ]}
                   held={{ model: ember, until: "13:40" }}
                 />
                 <div className="mt-4 rounded-xl bg-black/28 py-1 [&_.absolute.border-b]:hidden [&_li]:pl-1">
                   <Tree>
-                    <AgentRow name={TASKS.retry.title} doing="Building" model={sonnet} />
+                    {/* lang:ok */}
+                    <AgentRow name={tr(TASKS.retry.title)} doing="Building" model={sonnet} />
                   </Tree>
                 </div>
               </>
@@ -129,74 +137,77 @@ export function Page() {
           />
         </Beside>
 
-        <Part title="Every agent knows how you work">
+        <Part title={t("Every agent knows how you work")}>
           <Notes
             of={[
-              { title: "The repo's own rules", text: "An agent starts inside the repo, with its CLAUDE.md or AGENTS.md, its skills and its hooks." },
-              { title: "Your preferences", text: "Say once how you like things done. Every agent on every CLI is told when it starts." },
-              { title: "Notes on a project", text: "What isn't in the code stays in private notes. Only agents on models you trust with them get to read them." },
+              { title: t("The repo's own rules"), text: t("An agent starts inside the repo, with its CLAUDE.md or AGENTS.md, its skills and its hooks.") },
+              { title: t("Your preferences"), text: t("Say once how you like things done. Every agent on every CLI is told when it starts.") },
+              { title: t("Notes on a project"), text: t("What isn't in the code stays in private notes. Only agents on models you trust with them get to read them.") },
             ]}
           />
         </Part>
 
         <Beside
           className="bg-[#f1f3f6]"
-          title="It works on your servers"
-          text="Your agents know your servers, and use a key by its name without ever seeing it. Ask for a server audit and it ranks what to fix; you approve each fix by number."
+          title={t("It works on your servers")}
+          text={t("Your agents know your servers, and use a key by its name without ever seeing it. Ask for a server audit and it ranks what to fix; you approve each fix by number.")}
         >
           <Card
             part={
               <>
-                <Ran summary="Ran 2 commands" commands={["mesh ssh --host courtside -- journalctl -u api --since -7d", "mesh secret run payments-read -- /usr/local/bin/charges --twice"]} />
+                {/* lang:ok */}
+                <Ran summary={t("Ran {n} commands", { n: 2 })} commands={["mesh ssh --host courtside -- journalctl -u api --since -7d", "mesh secret run payments-read -- /usr/local/bin/charges --twice"]} />
                 <Said at="09:16">
-                  <p>Found it. When the connection drops, the site sends the booking again and the API charges again.</p>
+                  <p>{t("Found it. When the connection drops, the site sends the booking again and the API charges again.")}</p>
                 </Said>
               </>
             }
           />
         </Beside>
 
-        <Part className="bg-[#ffd84d]" title="Your other machines join in">
+        <Part className="bg-[#ffd84d]" title={t("Your other machines join in")}>
           <Notes
             of={[
-              { title: "Agents anywhere", text: "Pair a server or a second PC, and a lead starts agents there too. They show up beside the others." },
-              { title: "One store for all", text: "A machine you pair as your own shares your servers, notes and keys." },
-              { title: "Follow it from anywhere", text: "Read along and answer from the desktop app, a browser or an Android phone." },
+              { title: t("Agents anywhere"), text: t("Pair a server or a second PC, and a lead starts agents there too. They show up beside the others.") },
+              { title: t("One store for all"), text: t("A machine you pair as your own shares your servers, notes and keys.") },
+              { title: t("Follow it from anywhere"), text: t("Read along and answer from the desktop app, a browser or an Android phone.") },
             ]}
           />
         </Part>
 
         <section id="install" className="bg-foreground text-white [--ring:#fff]">
           <div className={cn(WIDTH, "py-20 sm:py-28")}>
-            <h2 className="text-4xl font-bold tracking-tight sm:text-6xl">Install <span className="whitespace-nowrap">agent-mesh</span></h2>
+            {/* lang:ok */}
+            <h2 className="text-4xl font-bold tracking-tight sm:text-6xl">{tx("Install {name}", { name: <span className="whitespace-nowrap">agent-mesh</span> })}</h2>
             {/* The prompt as a message you send, right-aligned like the story's: the same block as docs/install.md. */}
             <div className="mt-9 flex justify-end">
               <CopyCommand
                 command={PROMPT}
-                label="Copy the prompt"
+                label={t("Copy the prompt")}
                 prose
                 className="w-full max-w-2xl rounded-2xl rounded-br-[5px] bg-white/12 py-4 pr-4 pl-5 sm:pr-4 sm:pl-6"
               />
             </div>
-            <p className="mt-4 ml-auto max-w-2xl text-right text-lg leading-relaxed text-white/85">It tells you what it will change and waits for your yes.</p>
-            <h3 className="mt-16 border-t border-white/25 pt-10 text-2xl font-bold tracking-tight">Or by hand</h3>
+            <p className="mt-4 ml-auto max-w-2xl text-right text-lg leading-relaxed text-white/85">{t("It tells you what it will change and waits for your yes.")}</p>
+            <h3 className="mt-16 border-t border-white/25 pt-10 text-2xl font-bold tracking-tight">{t("Or by hand")}</h3>
             <CopyCommand command={INSTALL} className="mt-6 max-w-3xl bg-white/12" />
             <p className="mt-5 max-w-[60ch] text-lg leading-relaxed">
-              {NEEDS} Without Go, take a signed build from the <Link href={RELEASES}>latest release</Link>.
+              {tr(NEEDS)} {tx("Without Go, take a signed build from the {link}.", { link: <Link href={RELEASES}>{t("latest release")}</Link> })}
             </p>
-            <h3 id="know-first" className="mt-16 scroll-mt-6 border-t border-white/25 pt-10 text-2xl font-bold tracking-tight">Know this first</h3>
+            <h3 id="know-first" className="mt-16 scroll-mt-6 border-t border-white/25 pt-10 text-2xl font-bold tracking-tight">{t("Know this first")}</h3>
             <ul className="mt-6 grid gap-x-20 gap-y-6 text-lg leading-relaxed text-white/85 lg:grid-cols-2">
-              {[PERMISSIONS, COST, RELAY, SYSTEMS].map((t) => (
-                <li key={t}>{t}</li>
+              {[PERMISSIONS, COST, RELAY, SYSTEMS].map((note) => (
+                <li key={note}>{tr(note)}</li>
               ))}
             </ul>
             <p className="mt-14 flex flex-wrap gap-x-8 gap-y-3 text-lg">
-              <span>Free under the Apache License 2.0</span>
-              {COUNTED && <span>Visits to this page are counted without cookies.</span>}
-              <Link href={doc("guide.md")}>User guide</Link>
-              <Link href={doc("compare.md")}>How it compares</Link>
-              <Link href="/privacy">Privacy</Link>
+              <span>{t("Free under the Apache License 2.0")}</span>
+              {COUNTED && <span>{t("Visits to this page are counted without cookies.")}</span>}
+              <Link href={doc("guide.md")}>{t("User guide")}</Link>
+              <Link href={doc("compare.md")}>{t("How it compares")}</Link>
+              <Link href={privacyOf(currentLanguage())}>{t("Privacy")}</Link>
             </p>
+            <Languages of={PAGES.map(([tag, name]) => ({ tag, name, href: home(tag) }))} />
           </div>
         </section>
       </main>

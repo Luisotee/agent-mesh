@@ -3,14 +3,18 @@
 import { Check, ChevronDown, Clock, Crown, Hammer, ListChecks, type LucideIcon, Pencil, ScanEye, Volleyball, Wrench } from "lucide-react"
 import type { ReactNode } from "react"
 import { Mark, type Vendor } from "@/components/marks"
+import { currentLanguage, en, t, tr } from "@/lang"
 import { cn } from "@/lib/utils"
 import { LEAD_MODEL, type Model } from "@/facts"
 
 /** What an agent does now. The word and the icon belong together. */
-export type Doing = "Planning" | "Building" | "Reviewing" | "Checks" | "Waiting" | "Reviewed" | "Finished"
+export type Doing = "Planning" | "Building" | "Reviewing" | "Checks" | "Waiting" | "Reviewed" | "Finished" // lang:ok
+
+/** The words of `Doing` stay English in the code, and are drawn through `tr`. */
+export const DOING: Doing[] = [en("Planning"), en("Building"), en("Reviewing"), en("Checks"), en("Waiting"), en("Reviewed"), en("Finished")] as Doing[]
 
 const ICONS: Record<Doing, LucideIcon> = { Planning: Pencil, Building: Hammer, Reviewing: ScanEye, Checks: ListChecks, Waiting: Clock, Reviewed: ScanEye, Finished: Hammer }
-const RESTS: Doing[] = ["Waiting", "Reviewed", "Finished"]
+const RESTS: Doing[] = ["Waiting", "Reviewed", "Finished"] // lang:ok
 
 /** The two repos of the super project, each with its colour. The story's one project takes the first. */
 export type Repo = "courtside-web" | "courtside-app"
@@ -84,13 +88,13 @@ export function AgentRow({ name, doing, repo = "courtside-web", model, small, ch
           <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 text-[13px]">
             {model ? (
               <>
-                <span className={cn("shrink-0", rests ? "text-app-muted" : "font-semibold")}>{doing}</span>
+                <span className={cn("shrink-0", rests ? "text-app-muted" : "font-semibold")}>{tr(doing)}</span>
                 <RunsOn model={model} />
               </>
             ) : (
               <>
                 <span className={cn("font-semibold", REPO_TEXT[repo])}>{repo}</span>
-                <span className="text-app-muted">{doing.toLowerCase()}</span>
+                <span className="text-app-muted">{tr(doing).toLocaleLowerCase(currentLanguage())}</span>
               </>
             )}
           </div>
@@ -123,7 +127,7 @@ export function Said({ at, duo, children }: { at: string; duo?: boolean; childre
       <LeadDisc size={32} duo={duo} />
       <div className="min-w-0 flex-1">
         <p className="flex items-baseline gap-2">
-          <span className="text-[13px] font-bold text-app-muted">Lead</span>
+          <span className="text-[13px] font-bold text-app-muted">{t("Lead")}</span>
           <span className="text-[11.5px] text-app-muted">{at}</span>
         </p>
         <div className="mt-px grid gap-2 text-[15px] leading-[23px]">{children}</div>
@@ -143,7 +147,7 @@ export function Ran({ summary, commands }: { summary: string; commands: string[]
       </p>
       {commands.map((c) => (
         <p key={c} className="flex gap-[9px] py-[3px] font-mono text-[12.5px] leading-[19px]">
-          <span className="font-bold text-app-fg">Bash</span>
+          <span className="font-bold text-app-fg">Bash</span> {/* lang:ok */}
           <span className="min-w-0 [overflow-wrap:anywhere]">{c}</span>
         </p>
       ))}
@@ -185,19 +189,19 @@ export interface Job {
 /** right/overview.rs, `render_tasks`. */
 export function Tasks({ jobs }: { jobs: Job[] }) {
   return (
-    <Section title="Tasks" note={`${jobs.filter((j) => j.at < 5).length} of ${jobs.length} open`}>
+    <Section title={t("Tasks")} note={t("{open} of {total} open", { open: jobs.filter((j) => j.at < 5).length, total: jobs.length })}>
       {jobs.map((j) => (
         <div key={j.title} className="grid gap-[7px]">
           <p className="flex gap-2">
-            <span className="min-w-0 flex-1 truncate text-[14.5px] font-[650]">{j.title}</span>
-            <span className="text-[13px] font-[650]">{j.word}</span>
+            <span className="min-w-0 flex-1 truncate text-[14.5px] font-[650]">{tr(j.title)}</span>
+            <span className="text-[13px] font-[650]">{tr(j.word)}</span>
           </p>
           <span aria-hidden className="grid grid-cols-5 gap-1">
             {[0, 1, 2, 3, 4].map((i) => (
               <span key={i} className={cn("h-[5px] rounded-full", i < j.at ? "bg-app-done" : i > j.at ? "bg-app-track" : "bg-app-fg")} />
             ))}
           </span>
-          <span className="truncate text-[12.5px] text-app-muted">{j.doing}</span>
+          <span className="truncate text-[12.5px] text-app-muted">{tr(j.doing)}</span>
         </div>
       ))}
     </Section>
@@ -235,7 +239,7 @@ export function Limits({ plans, held }: { plans: Plan[]; held: { model: Model; u
         <thead className="text-[12px] text-app-muted">
           <tr>
             <td />
-            {["5 hours", "Week", "Month"].map((h) => (
+            {[t("5 hours"), t("Week"), t("Month")].map((h) => (
               <th key={h} className="pb-2 font-normal">
                 {h}
               </th>
@@ -271,13 +275,13 @@ export function Limits({ plans, held }: { plans: Plan[]; held: { model: Model; u
         </tbody>
       </table>
       <div className="grid gap-2 border-t border-app-line pt-3">
-        <p className="text-[12.5px] font-bold">Held at a limit</p>
+        <p className="text-[12.5px] font-bold">{t("Held at a limit")}</p>
         <p className="flex items-center gap-2 text-[13px]">
           <Mark cli={held.model.vendor} colored className="size-[13px] shrink-0" />
           <span className="flex-1">
-            {held.model.name.replace(/ \w+$/, "")}, until {held.until}
+            {t("{model}, until {time}", { model: held.model.name.replace(/ \w+$/, ""), time: held.until })}
           </span>
-          <span className="rounded-lg bg-app-soft px-3 py-[5px]">Lift</span>
+          <span className="rounded-lg bg-app-soft px-3 py-[5px]">{t("Lift")}</span>
         </p>
       </div>
     </div>

@@ -1,16 +1,19 @@
-import { StrictMode } from "react"
+import { type ReactNode, StrictMode } from "react"
 import { renderToString } from "react-dom/server"
+import { type Catalog, use } from "../../web/src/lang"
+import { PAGES } from "./lang"
+import { meta } from "./meta"
 import { Page } from "./page/page"
 import { Privacy } from "./page/privacy"
 
-export const html = renderToString(
-  <StrictMode>
-    <Page />
-  </StrictMode>,
-)
+/** Every language with a page, by its tag. */
+export const tags = PAGES.map(([tag]) => tag)
 
-export const privacy = renderToString(
-  <StrictMode>
-    <Privacy />
-  </StrictMode>,
-)
+const draw = (page: ReactNode) => renderToString(<StrictMode>{page}</StrictMode>)
+
+/** One language's pages and what their heads say, with its catalog; "en" is the source and has none. */
+export function render(tag: string, catalog: Catalog) {
+  use(tag, catalog)
+  const head = meta()
+  return { meta: head, page: draw(<Page />), privacy: draw(<Privacy />) }
+}

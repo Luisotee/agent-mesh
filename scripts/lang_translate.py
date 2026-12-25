@@ -89,6 +89,21 @@ TRANSLATIONS = listing("translations", text={"type": "string"}, forms=FORMS)
 CORRECTIONS = listing("corrections", text={"type": "string"}, forms=FORMS, why={"type": "string"})
 
 
+def other_family(check: str, drafter: str, system: str, prompt: str, schema: dict) -> tuple[dict, str]:
+    """The answer of a model whose family is not the drafter's, and the pick that gave it. `check` empty tries each CLI."""
+    failed = []
+    for pick in [check] if check else ANY_STRONG:
+        try:
+            got, checker = llm(pick, system, prompt, schema)
+        except SystemExit as e:
+            failed.append(str(e))
+            continue
+        if checker != drafter:
+            return got, pick
+        failed.append(f"lang.py: {pick} answered with {checker}, the drafter's family: name another with --draft or --check")
+    raise SystemExit("\n".join(failed))
+
+
 def key_of(t: lang.Text) -> str:
     return f"{t.english}|{t.context}" if t.context else t.english
 
@@ -175,6 +190,10 @@ def by_id(answers: list[dict], items: list[dict], tag: str) -> tuple[dict[str, o
     return values, faults
 
 
+# With no `--check`, the strong tier's own pick is often the drafter's family: then each CLI's strong tier is tried.
+ANY_STRONG = ["--tier strong", *(f"--kind {kind} --tier strong" for kind in ("opencode", "claude", "codex", "agy", "cursor"))]
+
+
 class Run:
     def __init__(self, tag: str, draft: str, check: str):
         self.tag, self.draft, self.check = tag, draft, check
@@ -197,9 +216,7 @@ class Run:
         return values
 
     def checked(self, system: str, prompt: str, schema: dict) -> dict:
-        got, checker = llm(self.check, system, prompt, schema)
-        if checker == self.drafter:
-            raise SystemExit(f"lang.py: draft and check were both {checker}: name another family with --draft or --check")
+        got, self.check = other_family(self.check, self.drafter, system, prompt, schema)
         return got
 
     def correct(self, items: list[dict], values: dict[str, object]) -> int:
@@ -242,7 +259,8 @@ class Run:
             return {}, []
         print(f"  {self.correct(items, values)} corrected", flush=True)
         self.shorten(items, values)
-        risky = [i for i in items if i["key"] in values and RISKY.search(i["english"])]
+        # A button or a question before one, not a paragraph that mentions such a thing.
+        risky = [i for i in items if i["key"] in values and len(i["english"]) <= 200 and RISKY.search(i["english"])]
         doubts = self.differing(risky, values)
         english: list[str] = []
         if doubts:
@@ -346,10 +364,8 @@ def glossary(tags: list[str], draft: str, check: str) -> int:
                             "Each term gets ONE word or short phrase, the one developer tools in this language use. Two different states never get the same word."])
         got, first = llm(draft, system, json.dumps(ask, ensure_ascii=False, indent=1), words)
         chosen = {a["id"]: a["word"] for a in got["words"] if a.get("word")}
-        got, second = llm(check, system + "\nAnother model proposed `word`. Return ONLY the ids you would change, with your word and why in English.",
-                          json.dumps([{**a, "word": chosen.get(a["id"], "")} for a in ask], ensure_ascii=False, indent=1), words)
-        if first == second:
-            raise SystemExit(f"lang.py: both were {first}: name another family with --draft or --check")
+        got, check = other_family(check, first, system + "\nAnother model proposed `word`. Return ONLY the ids you would change, with your word and why in English.",
+                                  json.dumps([{**a, "word": chosen.get(a["id"], "")} for a in ask], ensure_ascii=False, indent=1), words)
         for a in got["words"]:
             if a.get("word") and a["word"] != chosen.get(a["id"]):
                 print(f"  {terms[a['id']]}: {chosen.get(a['id'])!r} → {a['word']!r} ({a.get('why', '')})")

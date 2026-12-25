@@ -116,16 +116,6 @@ web/src/web/hosted.ts
 web/src/web/pairing.ts
 web/src/web/push.ts
 web/src/web-main.tsx
-site/src/analytics.ts
-site/src/app/parts.tsx
-site/src/components/copy-command.tsx
-site/src/components/logo.tsx
-site/src/components/ui/button.tsx
-site/src/content.ts
-site/src/facts.ts
-site/src/page/page.tsx
-site/src/page/story.tsx
-site/src/page/super.tsx
 app/crates/app/src/background.rs
 app/crates/app/src/bell.rs
 app/crates/app/src/card.rs

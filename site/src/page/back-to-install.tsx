@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { buttonVariants } from "@/components/ui/button"
+import { t } from "@/lang"
 import { cn } from "@/lib/utils"
 
 /** Past the first screen, scrolling back up brings the way to Install with it: one button, no bar over the colours. */
@@ -27,7 +28,7 @@ export function BackToInstall() {
         !shown && "invisible opacity-0 motion-safe:-translate-y-2",
       )}
     >
-      Install
+      {t("Install")}
     </a>
   )
 }
