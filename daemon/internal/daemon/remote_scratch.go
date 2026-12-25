@@ -20,6 +20,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect"
@@ -29,6 +30,8 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
 	"github.com/Luisotee/agent-mesh/daemon/internal/hkclean"
+	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -38,6 +41,7 @@ const (
 	remoteUseDays     = 30        // a use older than this is forgotten: its host was never reached again
 	remoteTries       = 5         // logins that could not remove a folder before it is left alone
 	remoteLeftKB      = 512 << 10 // what an agent may leave outside its folder before its lead hears of it
+	remoteTryEvery    = time.Hour // a folder that stayed is tried again no sooner, however often agents log in
 	remoteWorkWait    = 90 * time.Second
 )
 
@@ -52,6 +56,7 @@ type remoteUse struct {
 	Last    time.Time `json:"last"`
 	Checked time.Time `json:"checked,omitzero"` // when what it left outside its folder was last looked at
 	Tries   int       `json:"tries,omitempty"`
+	Tried   time.Time `json:"tried,omitzero"` // the last clean-up that left the folder there
 }
 
 // remoteCleaning marks the daemon's own cleaning login, which is no use of the host by the agent.
@@ -115,7 +120,7 @@ func (d *Daemon) noteRemoteUse(ctx context.Context, r store.Reader, host string,
 		rows = d.remoteUses(func(rows []remoteUse) []remoteUse {
 			for i := range rows {
 				if rows[i].Agent == a.Id && rows[i].Host == host {
-					rows[i].Last, rows[i].Tries = now, 0
+					rows[i].Last, rows[i].Tries, rows[i].Tried = now, 0, time.Time{}
 					return rows
 				}
 			}
@@ -126,7 +131,7 @@ func (d *Daemon) noteRemoteUse(ctx context.Context, r store.Reader, host string,
 	}
 	var due []remoteUse
 	for _, u := range rows {
-		if u.Host == host && u.Agent != a.Id && d.remoteDue(r, u.Agent) {
+		if u.Host == host && u.Agent != a.Id && now.Sub(u.Tried) >= remoteTryEvery && d.remoteDue(r, u.Agent) {
 			due = append(due, u)
 		}
 	}
@@ -134,18 +139,26 @@ func (d *Daemon) noteRemoteUse(ctx context.Context, r store.Reader, host string,
 		return
 	}
 	d.goBG(func() {
-		if _, busy := d.remoteBusy.LoadOrStore(host, true); busy {
-			return
+		mu := d.remoteHostLock(host)
+		if !mu.TryLock() {
+			return // a cleaning runs there: what is left goes at a later login
 		}
-		defer d.remoteBusy.Delete(host)
+		defer mu.Unlock()
 		if err := d.cleanRemote(a, host, due, "ssh"); err != nil {
 			d.log.Info("gone agents' folders on a server stay for now", "host", host, "err", err)
 		}
 	})
 }
 
-// remoteDue says whether an agent's folder on a server may go: the agent is gone or retired, and when it may yet be woken
-// (it waits for an answer or a limit's end, or another agent took its work over) that was `remote_scratch_hours` ago.
+// remoteHostLock keeps the daemon to one login at a time on a host.
+func (d *Daemon) remoteHostLock(host string) *sync.Mutex {
+	mu, _ := d.remoteBusy.LoadOrStore(host, &sync.Mutex{})
+	return mu.(*sync.Mutex)
+}
+
+// remoteDue says whether an agent's folder on a server may go. It does when the agent is gone, its run is closed, or it is
+// retired with its work reported. One retired otherwise may be woken, or another agent takes its work over: its folder stays
+// for `remote_scratch_hours`, and as long as it waits for a limit's end or a pull request.
 func (d *Daemon) remoteDue(r store.Reader, agentID string) bool {
 	a, err := r.GetAgent(agentID)
 	if errors.Is(err, store.ErrNotFound) {
@@ -160,13 +173,14 @@ func (d *Daemon) remoteDue(r store.Reader, agentID string) bool {
 	if _, limited := limitRetiredUntil(a); limited {
 		return false
 	}
-	report, err := lastReport(r, a)
-	if err != nil {
+	msgs, err := r.RunMessages(a.RunId, "", -1)
+	if err != nil || slices.ContainsFunc(openEventWaits(msgs), func(m *v1.Message) bool { return m.From.GetId() == a.Id }) {
 		return false
 	}
-	mayWake := a.ExecutorId != "" || a.Role == v1.AgentRole_AGENT_ROLE_ROOT || report != nil &&
-		(report.Type == v1.MessageType_MESSAGE_TYPE_QUESTION || report.Type == v1.MessageType_MESSAGE_TYPE_PLAN)
-	if !mayWake {
+	report := lastReportOf(msgs, a)
+	reported := report != nil && (report.Type == v1.MessageType_MESSAGE_TYPE_DONE || report.Type == v1.MessageType_MESSAGE_TYPE_FAILED)
+	heir, _ := r.Meta(browseHeirKey(a.Id)) // set while its work moves to another agent, and after
+	if reported && heir == "" && a.ExecutorId == "" && a.Role != v1.AgentRole_AGENT_ROLE_ROOT {
 		return true
 	}
 	hours, err := d.settingInt(r, "housekeeping.remote_scratch_hours")
@@ -188,7 +202,11 @@ func (d *Daemon) leaveServersSoon(agentID string) {
 		}
 		d.checkServersLeft(ctx, a, uses)
 		for _, u := range uses {
-			if err := d.cleanRemote(actorOf(a), u.Host, []remoteUse{u}, "retire"); err != nil {
+			mu := d.remoteHostLock(u.Host)
+			mu.Lock()
+			err := d.cleanRemote(actorOf(a), u.Host, []remoteUse{u}, "retire")
+			mu.Unlock()
+			if err != nil {
 				d.log.Info("a retired agent's folder on a server stays until an agent logs in there", "agent", a.Name, "host", u.Host, "err", err)
 			}
 		}
@@ -216,16 +234,18 @@ func actorOf(a *v1.Agent) *v1.Actor {
 }
 
 // remoteCleanScript removes the folders of the agents given as arguments. Only a real folder under the real scratch folder
-// goes, and none a process still runs from. `freed <id> <kb>` says it is gone, `kept <id>` that it is not.
-const remoteCleanScript = `cd "$HOME" || exit 1
-b=` + remoteScratchBase + `
-for l in .cache "$b"; do [ ! -L "$l" ] || exit 1; done
+// goes, and none a process still runs from. `freed <id> <kb>` says it is gone, `kept <id>` that it is not and
+// `busy <id>` that a process runs from it. ~/.cache itself may be a link to the user's folder on another disk.
+const remoteCleanScript = `cd "$HOME/.cache" 2>/dev/null || { for id in "$@"; do echo "freed $id 0"; done; exit 0; }
+[ -O . ] || exit 1
+b=agent-mesh-scratch
+[ ! -L "$b" ] || exit 1
 for id in "$@"; do
   p="$b/$id"
   if [ -L "$p" ]; then echo "kept $id"; continue; fi
   if [ ! -d "$p" ]; then echo "freed $id 0"; continue; fi
   full=$(cd "$p" && pwd -P)
-  if ls -l /proc/[0-9]*/cwd /proc/[0-9]*/exe 2>/dev/null | grep -qF -e "-> $full/" || ls -l /proc/[0-9]*/cwd 2>/dev/null | grep -qE -- "-> [^ ]*/$id\$"; then echo "kept $id"; continue; fi
+  if ls -l /proc/[0-9]*/cwd /proc/[0-9]*/exe 2>/dev/null | grep -qF -e "-> $full/" || ls -l /proc/[0-9]*/cwd 2>/dev/null | grep -qE -- "-> [^ ]*/$id\$"; then echo "busy $id"; continue; fi
   kb=$(du -sk "$p" 2>/dev/null | cut -f1)
   rm -rf -- "$p" 2>/dev/null || { chmod -R u+w "$p" 2>/dev/null; rm -rf -- "$p" 2>/dev/null; }
   if [ -e "$p" ]; then echo "kept $id"; else echo "freed $id ${kb:-0}"; fi
@@ -234,15 +254,16 @@ rmdir "$b" 2>/dev/null
 exit 0`
 
 var (
-	remoteCleanRE = regexp.MustCompile(`(?m)^(freed|kept) ([a-z0-9]+)(?: ([0-9]+))?$`)
+	remoteCleanRE = regexp.MustCompile(`(?m)^(freed|kept|busy) ([a-z0-9]+)(?: ([0-9]+))?$`)
 	remoteAgentRE = regexp.MustCompile(`^[a-z0-9]+$`)
 )
 
 // cleanRemote removes gone agents' folders on a host, logged in with the right of the agent as.
 func (d *Daemon) cleanRemote(as *v1.Actor, host string, uses []remoteUse, trigger string) error {
+	r := d.store.Read(context.Background())
 	byID, args := map[string]remoteUse{}, []string{}
 	for _, u := range uses {
-		if remoteAgentRE.MatchString(u.Agent) {
+		if remoteAgentRE.MatchString(u.Agent) && d.remoteDue(r, u.Agent) { // asked again: it may have been woken while this waited
 			byID[u.Agent] = u
 			args = append(args, u.Agent)
 		}
@@ -251,31 +272,53 @@ func (d *Daemon) cleanRemote(as *v1.Actor, host string, uses []remoteUse, trigge
 		return nil
 	}
 	out, err := d.runAsAgent(as, host, remoteCleanScript, args...)
+	now := d.now()
 	if err != nil {
+		// A script that ran and failed counts as a try; a host that was not reached does not.
+		var ran *ssh.ExitError
+		for _, u := range byID {
+			d.keptRemote(u, now, errors.As(err, &ran))
+		}
 		return err
 	}
-	now := d.now()
 	var recs []hkclean.Record
 	for _, m := range remoteCleanRE.FindAllStringSubmatch(out, -1) {
 		u, ok := byID[m[2]]
 		if !ok {
 			continue
 		}
-		if m[1] == "kept" && u.Tries+1 < remoteTries {
-			d.editRemoteUse(u, func(u *remoteUse) { u.Tries++ })
+		if m[1] != "freed" {
+			d.keptRemote(u, now, m[1] == "kept")
 			continue
 		}
-		if m[1] == "kept" {
-			d.log.Warn("a gone agent's folder on a server can't be removed: it is left alone from here on", "host", host, "folder", remoteScratchDir(u.Agent))
-		}
-		d.remoteUses(func(rows []remoteUse) []remoteUse { // unless the agent was woken and used the host meanwhile
-			return slices.DeleteFunc(rows, func(x remoteUse) bool { return x.Agent == u.Agent && x.Host == u.Host && x.Last.Equal(u.Last) })
-		})
+		d.forgetRemote(u)
 		if kb, _ := strconv.ParseInt(m[3], 10, 64); kb > 0 {
 			recs = append(recs, hkclean.Record{At: now, Host: host, Rule: "remote_scratch", Path: "~/" + remoteScratchDir(u.Agent), Bytes: kb << 10, Trigger: trigger})
 		}
 	}
 	return hkclean.Append(d.paths.HousekeepingLog(), now, recs...)
+}
+
+// keptRemote notes a clean-up that left an agent's folder there; one that can't be removed is left alone after remoteTries.
+func (d *Daemon) keptRemote(u remoteUse, now time.Time, failed bool) {
+	if failed && u.Tries+1 >= remoteTries {
+		d.log.Warn("a gone agent's folder on a server can't be removed: it is left alone from here on", "host", u.Host, "folder", remoteScratchDir(u.Agent))
+		d.forgetRemote(u)
+		return
+	}
+	d.editRemoteUse(u, func(u *remoteUse) {
+		u.Tried = now
+		if failed {
+			u.Tries++
+		}
+	})
+}
+
+// forgetRemote drops a row, unless the agent was woken and used the host meanwhile.
+func (d *Daemon) forgetRemote(u remoteUse) {
+	d.remoteUses(func(rows []remoteUse) []remoteUse {
+		return slices.DeleteFunc(rows, func(x remoteUse) bool { return x.Agent == u.Agent && x.Host == u.Host && x.Last.Equal(u.Last) })
+	})
 }
 
 // remoteLeftScript lists what the login user's files made in the last $1 seconds hold, in its home and /tmp, by folder:
@@ -297,16 +340,24 @@ timeout 60 nice -n 19 find "$HOME" /tmp -xdev \( -path "$HOME/.cache" -o -path "
 // The account may be shared with services, so it is a list to look at, never something to delete.
 func (d *Daemon) checkServersLeft(ctx context.Context, a *v1.Agent, uses []remoteUse) {
 	for _, u := range uses {
-		if !u.Checked.IsZero() && !u.Last.After(u.Checked) {
+		now, before, claimed := d.now(), time.Time{}, false
+		d.editRemoteUse(u, func(u *remoteUse) { // claimed before the look, which takes a while: a retire right after a `done` looks once
+			if u.Checked.IsZero() || u.Last.After(u.Checked) {
+				before, claimed, u.Checked = u.Checked, true, now
+			}
+		})
+		if !claimed {
 			continue
 		}
-		now := d.now()
+		mu := d.remoteHostLock(u.Host)
+		mu.Lock()
 		out, err := d.runAsAgent(actorOf(a), u.Host, remoteLeftScript, strconv.Itoa(int(now.Sub(u.First).Seconds())+1))
+		mu.Unlock()
 		if err != nil {
 			d.log.Info("could not look at what an agent left on a server", "agent", a.Name, "host", u.Host, "err", err)
+			d.editRemoteUse(u, func(u *remoteUse) { u.Checked = before })
 			continue
 		}
-		d.editRemoteUse(u, func(u *remoteUse) { u.Checked = now })
 		first, list, _ := strings.Cut(out, "\n")
 		total, _ := strconv.ParseInt(strings.TrimPrefix(first, "total\t"), 10, 64)
 		if total < remoteLeftKB {
@@ -319,6 +370,11 @@ func (d *Daemon) checkServersLeft(ctx context.Context, a *v1.Agent, uses []remot
 				n, _ := strconv.ParseInt(kb, 10, 64)
 				text += fmt.Sprintf("\n- %s  %q", sizeOf(n<<10), firstLineOf(p, 120))
 			}
+		}
+		// A lead has no parent, and a stopped run's lead reads nothing: then the user is told.
+		if p, err := d.store.Read(ctx).GetAgent(a.ParentId); a.ParentId == "" || err != nil || stopped(p) {
+			d.tellHostNotice(ctx, &notice.Notice{Kind: notice.Report, Title: say.Say("{agent} left {size} on {host}", a.Name, sizeOf(total<<10), u.Host), Body: text, Tag: "left-on-server:" + a.Id})
+			continue
 		}
 		var ring *v1.Message
 		if err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {

@@ -303,7 +303,7 @@ func (d *Daemon) claudeCanaryAlert(ctx context.Context, version string, tried []
 		return
 	}
 	d.tellHostNotice(ctx, &notice.Notice{Kind: notice.Notify, Title: say.Say("OpenCode Go models failed a check on Claude Code {version}", version),
-		Body: canaryDetails(failed, results) + ". Agents skip them until the daemon's next check passes.", Tag: "claude-canary"})
+		Body: say.Say("{failures}. Agents skip them until the daemon's next check passes.", canaryDetails(failed, results)), Tag: "claude-canary"})
 }
 
 func canaryDetails(models []string, results map[string]canaryResult) string {

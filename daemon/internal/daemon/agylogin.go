@@ -165,7 +165,7 @@ func (d *Daemon) agyLoginAlertPass(ctx context.Context, account string) {
 		return
 	}
 	d.tellHostNotice(ctx, &notice.Notice{Kind: notice.Error, Title: say.Say("Antigravity needs a login"),
-		Body: agyLoginNoteFor(account) + ". Its agents can't start a turn until then; they go on by themselves after it.", Tag: "agy-login" + account})
+		Body: say.Say("{note}. Its agents can't start a turn until then; they go on by themselves after it.", agyLoginNoteFor(account)), Tag: "agy-login" + account})
 }
 
 // anyFileExists reports whether one of the files exists.
