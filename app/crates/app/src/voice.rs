@@ -31,11 +31,7 @@ pub enum Dictation {
         _limit: Task<()>,
     },
     /// The host is writing it out. Dropping `_call` stops waiting for it.
-    Writing {
-        key: String,
-        since: Instant,
-        _call: Task<()>,
-    },
+    Writing { key: String, since: Instant, _call: Task<()> },
     /// It could not be written out: the message stays in memory to be sent again or thrown away.
     Failed(Box<Unsent>),
 }
@@ -89,16 +85,20 @@ impl Shell {
         } else {
             h_flex().w(px(34.)).justify_center().child(parts::icon(IconName::Mic, 18.).text_color(rail.muted))
         };
-        parts::plain("voice", 10., recording.then_some(rail.del), cx).accessibility_label(name).tip(name).h(px(34.)).loading(busy && here).child(face).on_click(cx.listener(
-            move |this, _, window, cx| {
+        parts::plain("voice", 10., recording.then_some(rail.del), cx)
+            .accessibility_label(name)
+            .tip(name)
+            .h(px(34.))
+            .loading(busy && here)
+            .child(face)
+            .on_click(cx.listener(move |this, _, window, cx| {
                 if recording {
                     this.stop_voice(&agent, input.clone(), window, cx);
                 } else if this.dictation.key().is_none() {
                     this.start_voice(key.clone(), agent.clone(), input.clone(), window, cx);
                 }
-            },
-        ))
-        .into_any_element()
+            }))
+            .into_any_element()
     }
 
     fn render_writing(since: Instant, cx: &mut Context<Self>) -> AnyElement {
@@ -111,10 +111,12 @@ impl Shell {
             .text_color(rail.muted)
             .text_size(px(12.))
             .child(if waited >= 3 { format!("{label} {}:{:02}", waited / 60, waited % 60) } else { label.to_string() })
-            .child(parts::plain("voice-cancel", 10., None, cx).accessibility_label(t!("Stop writing it out")).tip(t!("Stop writing it out")).h(px(34.)).child(parts::icon(IconName::X, 16.)).on_click(cx.listener(|this, _, _, cx| {
-                this.dictation = Dictation::Off;
-                cx.notify();
-            })))
+            .child(parts::plain("voice-cancel", 10., None, cx).accessibility_label(t!("Stop writing it out")).tip(t!("Stop writing it out")).h(px(34.)).child(parts::icon(IconName::X, 16.)).on_click(
+                cx.listener(|this, _, _, cx| {
+                    this.dictation = Dictation::Off;
+                    cx.notify();
+                }),
+            ))
             .into_any_element()
     }
 
@@ -131,10 +133,17 @@ impl Shell {
                 let minutes = at.duration_since(SystemTime::now()).unwrap_or_default().as_secs().div_ceil(60);
                 div().text_size(px(12.)).text_color(Rail::of(cx).muted).child(t!("Sends again in {minutes} min", minutes = minutes))
             }))
-            .child(parts::plain("voice-discard", 10., None, cx).accessibility_label(t!("Throw the voice message away")).tip(t!("Throw the voice message away")).h(px(34.)).child(parts::icon(IconName::X, 16.)).on_click(cx.listener(|this, _, _, cx| {
-                this.dictation = Dictation::Off;
-                cx.notify();
-            })))
+            .child(
+                parts::plain("voice-discard", 10., None, cx)
+                    .accessibility_label(t!("Throw the voice message away"))
+                    .tip(t!("Throw the voice message away"))
+                    .h(px(34.))
+                    .child(parts::icon(IconName::X, 16.))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.dictation = Dictation::Off;
+                        cx.notify();
+                    })),
+            )
             .into_any_element()
     }
 
