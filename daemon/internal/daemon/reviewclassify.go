@@ -5,6 +5,7 @@ import (
 	pathpkg "path"
 	"path/filepath"
 	"strings"
+	"time"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/reviewclass"
@@ -76,19 +77,40 @@ func (d *Daemon) classifyWorkerPRs(ctx context.Context, r store.Reader, self *v1
 			}
 		}
 		repo := d.reviewRepoOf(gctx, r, self, askRepos, u)
-		pr, err := d.resolvePR(gctx, repo, u)
+		memo := prClassKey(repo, u, recorded[k])
+		if useCache {
+			if c, ok := d.prs.classedPR(memo, d.nowTime()); ok {
+				if c.url != "" { // resolved, its diff read or not: a lead may have decided since
+					c.diff = d.decideClass(r, d.prAuthor(ctx, r, repo, c.url, c.headRef), c.url, c.diff)
+					out[prKey(c.url)] = c.diff
+				}
+				out[k] = c.diff
+				continue
+			}
+		}
+		baseAge := time.Duration(0)
+		if useCache {
+			baseAge = prClassBaseAge
+		}
+		pr, err := d.resolvePRBase(gctx, repo, u, baseAge)
 		if err != nil || pr == nil {
 			why := "could not classify"
 			if err != nil {
 				why += ": " + firstLine(err.Error())
 			}
 			out[k] = reviewclass.Result{Failed: true, Why: why}
+			if gctx.Err() == nil { // never memoize a pass cut short by briefGitHubWait or client cancel
+				d.prs.keepClassed(memo, prClassed{diff: out[k]}, d.nowTime())
+			}
 			continue
 		}
 		diff := d.diffClass(gctx, r, repo, pr)
 		res := d.decideClass(r, d.prAuthor(ctx, r, repo, pr.URL, pr.HeadRef), pr.URL, diff)
 		out[prKey(pr.URL)] = res
 		out[k] = res
+		if gctx.Err() == nil {
+			d.prs.keepClassed(memo, prClassed{url: pr.URL, headRef: pr.HeadRef, diff: diff}, d.nowTime())
+		}
 		if recorded[k] != nil {
 			d.cacheReviewClass(ctx, self.Id, recorded[k].Url, pr.Head, diff)
 		}
@@ -97,6 +119,56 @@ func (d *Daemon) classifyWorkerPRs(ctx context.Context, r store.Reader, self *v1
 		return nil
 	}
 	return out
+}
+
+// prClassed is what a read path last made of a PR whose class no row holds: one a worker only named or asked a round on,
+// or one GitHub could not resolve. Each brief and `mesh prs` met these again, a `git ls-remote`, a `gh pr view` and a
+// fetch each, however old the PR. Failed lookups back off up to prClassMax; successful lookups on unrecorded PRs stay
+// capped at prClassMin so a push is noticed quickly, and fresh reads (`done`) refresh the memo too.
+type prClassed struct {
+	url, headRef string
+	diff         reviewclass.Result
+	at           time.Time
+	stands       time.Duration
+}
+
+const (
+	prClassMin     = 2 * time.Minute
+	prClassMax     = time.Hour
+	prClassBaseAge = time.Minute // a base branch fetched this recently serves the next PR of the pass
+)
+
+func prClassKey(repo, url string, row *v1.PullRequest) string {
+	return repo + "\x00" + prKey(url) + "@" + row.GetHead()
+}
+
+func (t *prTracker) classedPR(key string, now time.Time) (prClassed, bool) {
+	t.classMu.Lock()
+	defer t.classMu.Unlock()
+	c, ok := t.classed[key]
+	return c, ok && now.Sub(c.at) < c.stands
+}
+
+func (t *prTracker) keepClassed(key string, c prClassed, now time.Time) {
+	t.classMu.Lock()
+	defer t.classMu.Unlock()
+	if t.classed == nil {
+		t.classed = map[string]prClassed{}
+	}
+	c.at, c.stands = now, prClassMin
+	// Only failed lookups back off to prClassMax: a successful lookup on an unrecorded PR has no head in its key,
+	// so keeping it at prClassMin ensures a new push is picked up promptly.
+	if c.diff.Failed {
+		if was, ok := t.classed[key]; ok && was.diff.Failed && was.diff.Class == c.diff.Class {
+			c.stands = min(was.stands*2, prClassMax)
+		}
+	}
+	t.classed[key] = c
+	for k, o := range t.classed {
+		if now.Sub(o.at) > 2*prClassMax {
+			delete(t.classed, k)
+		}
+	}
 }
 
 // cachedReviewClass is the diff classification cached on a PR row by an earlier classification pass,

@@ -333,7 +333,7 @@ func (d *Daemon) sameProject(r store.Reader, lead, own *v1.Agent) bool {
 
 // stoppedByUser reports whether the last thing that stopped an agent was the user's own device.
 func stoppedByUser(r store.Reader, a *v1.Agent) bool {
-	evs, err := r.ListEvents(a.RunId)
+	evs, err := r.AgentEvents(a.Id)
 	if err != nil {
 		return true // unread: the user is asked
 	}

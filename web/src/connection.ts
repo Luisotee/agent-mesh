@@ -59,7 +59,8 @@ export interface ConnOptions {
 /**
  * One host's connection (docs/apps.md, "Connections"):
  *  - ready only when `Hello` answers, not when a socket opens;
- *  - "online" is a heartbeat (`Hello` on a timer) that keeps answering; one that doesn't drops the connection;
+ *  - "online" is a heartbeat (`Hello` on a timer) that keeps answering; two in a row with no answer in time drop the
+ *    connection (a loaded host is slow, not gone), and one that fails otherwise drops it at once;
  *  - the backoff resets only after the first heartbeat of a connection is acknowledged, so a host that accepts
  *    and then drops us keeps backing off;
  *  - every attempt has a generation: a late answer or a stream frame of an older one is ignored;
@@ -78,6 +79,8 @@ export class HostConnection {
   private retryTimer?: unknown
   private beatTimer?: unknown
   private beaten = false
+  /** The last heartbeat had no answer in time. */
+  private late = false
   private ready = false
 
   constructor(private readonly o: ConnOptions) {
@@ -125,6 +128,7 @@ export class HostConnection {
     const ctl = new AbortController()
     this.abort = ctl
     this.beaten = false
+    this.late = false
     if (this.attempt === 0) this.o.onState({ kind: 'connecting' })
     let hello: HelloResponse
     try {
@@ -161,13 +165,16 @@ export class HostConnection {
       this.o.onHello?.(hello)
     } catch (e) {
       this.t.clearTimeout(timeout)
-      if (gen === this.gen) {
+      if (gen === this.gen && own.signal.aborted && !this.late) {
+        this.late = true
+      } else if (gen === this.gen) {
         ctl.abort()
         this.failed(gen, e)
       }
       return
     }
     this.t.clearTimeout(timeout)
+    if (gen === this.gen) this.late = false
     if (gen === this.gen && !this.beaten) {
       this.beaten = true
       this.attempt = 0

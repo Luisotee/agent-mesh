@@ -105,6 +105,11 @@ func prStateErr(err error, ref, repo string) error {
 // The head comes from git (`ls-remote` on the PR's ref, no API budget); the PR state is read through gh pr view
 // with the REST fallback (ghread.go), cached in memory per slug#number@head for prTTL.
 func (d *Daemon) resolvePR(ctx context.Context, repo, ref string) (*prInfo, error) {
+	return d.resolvePRBase(ctx, repo, ref, 0)
+}
+
+// resolvePRBase is resolvePR for a caller that takes a base branch fetched up to baseAge ago.
+func (d *Daemon) resolvePRBase(ctx context.Context, repo, ref string, baseAge time.Duration) (*prInfo, error) {
 	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
 	trim := strings.TrimSpace(ref)
@@ -267,13 +272,49 @@ func (d *Daemon) resolvePR(ctx context.Context, repo, ref string) (*prInfo, erro
 		if plainRef(pr.BaseRef) { // a ref shown as a shell command is only plain text: no `$(...)`
 			pr.Show = "git diff " + fetchRemote + "/" + pr.BaseRef + "..." + short(pr.Head)
 		}
-		_, _ = git(ctx, repo, "fetch", "--quiet", fetchRemote, pr.BaseRef) // best effort: the merge base needs it
+		d.fetchBase(ctx, repo, fetchRemote, pr.BaseRef, baseAge) // best effort: the merge base needs it
 		if mb, err := git(ctx, repo, "merge-base", pr.Head, fetchRemote+"/"+pr.BaseRef); err == nil && mb != "" {
 			pr.Base = mb
 			pr.Show = "git diff " + short(mb) + ".." + short(pr.Head)
 		}
 	}
 	return pr, nil
+}
+
+// baseFetch is one base branch's last fetch.
+type baseFetch struct {
+	turn chan struct{} // holds one value while a fetch runs; it guards at
+	at   time.Time     // when the last one that worked began
+}
+
+// fetchBase fetches a base branch unless that was done at most age ago. Several PRs of a repo are looked at together:
+// a caller that waited for another's fetch, begun after it asked, takes that one.
+func (d *Daemon) fetchBase(ctx context.Context, repo, remote, branch string, age time.Duration) {
+	need := d.nowTime().Add(-age)
+	key := strings.Join([]string{repo, remote, branch}, "\x00")
+	d.prs.baseMu.Lock()
+	b := d.prs.bases[key]
+	if b == nil {
+		b = &baseFetch{turn: make(chan struct{}, 1)}
+		if d.prs.bases == nil {
+			d.prs.bases = map[string]*baseFetch{}
+		}
+		d.prs.bases[key] = b
+	}
+	d.prs.baseMu.Unlock()
+	select {
+	case b.turn <- struct{}{}:
+		defer func() { <-b.turn }()
+	case <-ctx.Done():
+		return
+	}
+	if !b.at.IsZero() && !b.at.Before(need) {
+		return
+	}
+	began := d.nowTime()
+	if _, err := git(ctx, repo, "fetch", "--quiet", remote, branch); err == nil {
+		b.at = began
+	}
 }
 
 // ensureOriginHead points `origin/HEAD` at the PR's base branch when the repo has none: the security review

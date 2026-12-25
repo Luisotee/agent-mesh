@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect"
@@ -354,6 +355,12 @@ func SessionFile(env map[string]string, sessionID string) string {
 		return ""
 	}
 	root := filepath.Join(Home(env), "sessions")
+	key := [2]string{root, sessionID}
+	if p, ok := sessionFiles.Load(key); ok { // the tree holds every session ever: it is walked once for each asked for
+		if _, err := os.Stat(p.(string)); err == nil {
+			return p.(string)
+		}
+	}
 	// An added account's home links sessions to the user's own: WalkDir does not descend into a symlink root.
 	if r, err := filepath.EvalSymlinks(root); err == nil {
 		root = r
@@ -366,5 +373,10 @@ func SessionFile(env map[string]string, sessionID string) string {
 		}
 		return nil
 	})
+	if found != "" {
+		sessionFiles.Store(key, found)
+	}
 	return found
 }
+
+var sessionFiles sync.Map // {sessions folder, session id} -> path

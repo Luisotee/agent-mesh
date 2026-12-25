@@ -308,10 +308,12 @@ private fun ProjectMode(name: String, value: String, canAct: Boolean, pace: Bool
     }
 }
 
+/** How often the run's cost is read again while the run moves. */
+private const val COST_PAUSE_MS = 15_000L
+
 @Composable
 private fun UsageSection(runtime: HostRuntime, runId: String) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
-    val epoch = state.runEpoch[runId] ?: 0
     var cost by remember(runtime.hostId, runId) { mutableStateOf<GetCostResponse?>(null) }
     var error by remember(runtime.hostId, runId) { mutableStateOf("") }
     // The host's holds at a limit are not about this run, but this is the app's usage block: they are lifted here.
@@ -320,18 +322,23 @@ private fun UsageSection(runtime: HostRuntime, runId: String) {
     var liftGen by remember(runtime.hostId) { mutableIntStateOf(0) }
     var lifting by remember(runtime.hostId) { mutableStateOf("") }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(runtime.hostId, runId, epoch, liftGen) {
-        // The daemon tallies calls to answer, so it is asked after the run goes quiet, not on every event; a lift is asked now.
-        if (cost != null && liftGen == 0) delay(2_000)
-        try {
-            val api = runtime.awaitApi()
-            cost = api.getCost(runId = runId)
-            holds = holdsOf(api.getUsage(refresh = liftGen > 0))
-            error = ""
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            error = say(e)
+    LaunchedEffect(runtime.hostId, runId, liftGen) {
+        var lifted = liftGen > 0
+        // The daemon tallies calls to answer, so it is asked at most every COST_PAUSE_MS while the run moves, not on every
+        // event; a lift is asked now.
+        snapshotFlow { state.runEpoch[runId] ?: 0 }.conflate().collect {
+            try {
+                val api = runtime.awaitApi()
+                cost = api.getCost(runId = runId)
+                holds = holdsOf(api.getUsage(refresh = lifted))
+                lifted = false
+                error = ""
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = say(e)
+            }
+            delay(COST_PAUSE_MS)
         }
     }
     fun lift(h: HoldRow) {

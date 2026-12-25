@@ -3270,6 +3270,9 @@ message RenameRunRequest {
   RequestMeta meta = 1;
   string run_id = 2;
   string title = 3;
+  // For a run's root: the user asked for this name, so it is kept as theirs and never replaced. Taken only while a turn
+  // the user began is running.
+  bool for_user = 4;
 }
 
 message RenameRunResponse {
@@ -3317,9 +3320,14 @@ message SetRunHeadlineRequest {
   string run_id = 2;
   // One to three lines, at most 400 characters (longer is cut).
   string text = 3;
+  // For the run's lead: what the whole conversation is about, 3 to 6 words, the run's title in the user's lists. Not a
+  // status. A title the user gave is kept, and so is a lead's own for 6 hours.
+  string title = 4;
 }
 message SetRunHeadlineResponse {
   Run run = 1;
+  // What became of the run's title: what it is and who wrote it, why `title` was not taken, or that the run needs one.
+  string title_note = 2;
 }
 
 message RecordDecisionRequest {

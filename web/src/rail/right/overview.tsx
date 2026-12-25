@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight, GitPullRequest, GitPullRequestDraft } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { getCost, listBacklog, removeBacklogItem, requestBacklogStart } from '@/actions'
 import { Skeleton } from '@/components/ui/skeleton'
 import { VendorIcon } from '@/components/vendor-icon'
@@ -153,22 +153,37 @@ function Pulls({ o }: { o: RunOverview }) {
   )
 }
 
+const COST_PAUSE = 15_000
+
 /** The run's tokens, read again when its events move: the host adds them up at each asking, so not at every event. */
 function useCost(host: HostRuntime, runId: string) {
   const epoch = useHost(host, (s) => s.runEpoch[runId] ?? 0)
-  const [state, setState] = useState<{ cost?: GetCostResponse; error?: string }>({})
-  const read = !!state.cost
+  const [state, setState] = useState<{ of: string; cost?: GetCostResponse; error?: string }>({ of: '' })
+  const mounted = useRef(true)
+  const last = useRef({ of: '', at: 0 })
+  const of = `${host.info.id}/${runId}`
+  const currentOf = useRef(of)
+  currentOf.current = of
   useEffect(() => {
-    let alive = true
-    const timer = setTimeout(() => getCost(host.client, { runId }).then((cost) => alive && setState({ cost }), (e: unknown) => alive && setState((s) => ({ ...s, error: say(e) }))), read ? 4000 : 0)
+    mounted.current = true
     return () => {
-      alive = false
-      clearTimeout(timer)
+      mounted.current = false
     }
-    // What was read only picks the pause.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [host, runId, epoch])
-  return state
+  }, [])
+  useEffect(() => {
+    // Another event does not start the pause again, nor drop an answer on its way: a busy run would never be read.
+    const wait = last.current.of === of ? last.current.at + COST_PAUSE - Date.now() : 0
+    const timer = setTimeout(() => {
+      last.current = { of, at: Date.now() }
+      const mine = () => mounted.current && currentOf.current === of
+      getCost(host.client, { runId }).then(
+        (cost) => mine() && setState({ of, cost }),
+        (e: unknown) => mine() && setState((s) => (s.of === of ? { ...s, error: say(e) } : { of, error: say(e) })),
+      )
+    }, Math.max(0, wait))
+    return () => clearTimeout(timer)
+  }, [host, runId, of, epoch])
+  return state.of === of ? state : { of }
 }
 
 function Used({ host, runId }: { host: HostRuntime; runId: string }) {

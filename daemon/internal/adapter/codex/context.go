@@ -1,7 +1,7 @@
 package codex
 
 import (
-	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -14,6 +14,7 @@ import (
 	adapterv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/adapter/v1"
 	agentmeshv1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/client"
+	"github.com/Luisotee/agent-mesh/daemon/internal/transcript"
 )
 
 // Context measurement (from docs, unverified live – no `codex` on the writing host): Codex's rollout file
@@ -80,39 +81,30 @@ func rolloutTokens(path string) (tokens, window int64, ok bool) {
 		return 0, 0, false
 	}
 	defer f.Close()
-	// Keep only the last few MB: token_count lines are frequent, so the newest is near the end.
+	// The newest one is near the end; the window is an older line's when that one names none.
 	const tailBytes = 8 << 20
-	var start int64
-	if st, err := f.Stat(); err == nil && st.Size() > tailBytes {
-		start = st.Size() - tailBytes
-		if _, err := f.Seek(start, 0); err != nil {
-			return 0, 0, false
-		}
-	}
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 0, 256<<10), 8<<20)
-	for sc.Scan() {
-		line := sc.Bytes()
-		if len(line) == 0 {
-			continue
+	_, err = transcript.FindLast(f, tailBytes, func(line []byte) bool {
+		if !bytes.Contains(line, []byte(`"token_count"`)) {
+			return false
 		}
 		var rl rolloutLine
 		if json.Unmarshal(line, &rl) != nil || rl.Type != "event_msg" {
-			continue
+			return false
 		}
 		var p tokenCountPayload
 		if json.Unmarshal(rl.Payload, &p) != nil || p.Type != "token_count" {
-			continue
+			return false
 		}
-		if p.Info != nil && p.Info.ModelContextWindow > 0 {
-			window = p.Info.ModelContextWindow
+		if window == 0 && p.Info != nil {
+			window = max(0, p.Info.ModelContextWindow)
 		}
-		if n := p.size(); n > 0 {
+		if n := p.size(); !ok && n > 0 {
 			tokens, ok = n, true
 		}
-	}
-	if sc.Err() != nil {
-		return 0, 0, false // an oversized line ended the scan: unmeasured, never a stale guess
+		return ok && window > 0
+	})
+	if err != nil {
+		return 0, 0, false
 	}
 	return tokens, window, ok
 }

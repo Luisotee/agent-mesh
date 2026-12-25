@@ -505,7 +505,8 @@ pub struct Run {
     #[prost(string, tag = "15")]
     pub pace: ::prost::alloc::string::String,
     /// Where the title came from: "" (the form's or the default), "auto" (an AI title is wanted: none written yet),
-    /// "ai" (a small model wrote it) or "user" (a rename: never replaced).
+    /// "ai" (a small model wrote it), "lead" (the run's lead wrote it, with its headline) or "user" (a person's name: never
+    /// replaced).
     #[prost(string, tag = "13")]
     pub title_source: ::prost::alloc::string::String,
     /// The language the user speaks to this run's agents when they dictate (an ISO-639-1 code such as `pt`, or `auto` to
@@ -531,6 +532,9 @@ pub struct Run {
     /// The newest event of the run the user has read, on any of their devices (`MarkRead`).
     #[prost(int64, tag = "20")]
     pub read_seq: i64,
+    /// The titles the run had before (at most 5, oldest first), so a search still finds a run that was renamed.
+    #[prost(string, repeated, tag = "21")]
+    pub past_titles: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 /// One lead asking to lead another run.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -1343,6 +1347,9 @@ pub struct RunRenamed {
     pub title: ::prost::alloc::string::String,
     #[prost(string, tag = "2")]
     pub previous: ::prost::alloc::string::String,
+    /// The run's `past_titles` after the rename.
+    #[prost(string, repeated, tag = "3")]
+    pub past_titles: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
 }
 /// A permission prompt of an agent's CLI was held for its parent, or ended. The list of pending prompts is in the
 /// daemon's memory only (`ListPermissions`); this event tells an app to list it again, and carries no prompt text (but for a refused one, which is in no list).
@@ -8049,6 +8056,10 @@ pub struct RenameRunRequest {
     pub run_id: ::prost::alloc::string::String,
     #[prost(string, tag = "3")]
     pub title: ::prost::alloc::string::String,
+    /// For a run's root: the user asked for this name, so it is kept as theirs and never replaced. Taken only while a turn
+    /// the user began is running.
+    #[prost(bool, tag = "4")]
+    pub for_user: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct RenameRunResponse {
@@ -8117,11 +8128,18 @@ pub struct SetRunHeadlineRequest {
     /// One to three lines, at most 400 characters (longer is cut).
     #[prost(string, tag = "3")]
     pub text: ::prost::alloc::string::String,
+    /// For the run's lead: what the whole conversation is about, 3 to 6 words, the run's title in the user's lists. Not a
+    /// status. A title the user gave is kept, and so is a lead's own for 6 hours.
+    #[prost(string, tag = "4")]
+    pub title: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SetRunHeadlineResponse {
     #[prost(message, optional, tag = "1")]
     pub run: ::core::option::Option<Run>,
+    /// What became of the run's title: what it is and who wrote it, why `title` was not taken, or that the run needs one.
+    #[prost(string, tag = "2")]
+    pub title_note: ::prost::alloc::string::String,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct RecordDecisionRequest {

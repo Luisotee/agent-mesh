@@ -25,6 +25,7 @@ func (t *Tx) DeleteRun(runID string) ([]string, error) {
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	t.deleted = true
 	for _, id := range agents {
 		for _, q := range []string{
 			`DELETE FROM rewinds WHERE agent_id = ?1`,
@@ -53,6 +54,9 @@ func (t *Tx) DeleteRun(runID string) ([]string, error) {
 		if _, err := t.tx.ExecContext(t.ctx, q, runID); err != nil {
 			return nil, err
 		}
+	}
+	if _, err := t.tx.ExecContext(t.ctx, `DELETE FROM meta WHERE key IN ('title.' || ?1, 'retitle.' || ?1)`, runID); err != nil {
+		return nil, err
 	}
 	return agents, nil
 }

@@ -52,4 +52,26 @@ public interface SetRunHeadlineRequestOrBuilder extends
    */
   com.google.protobuf.ByteString
       getTextBytes();
+
+  /**
+   * <pre>
+   * For the run's lead: what the whole conversation is about, 3 to 6 words, the run's title in the user's lists. Not a
+   * status. A title the user gave is kept, and so is a lead's own for 6 hours.
+   * </pre>
+   *
+   * <code>string title = 4 [json_name = "title"];</code>
+   * @return The title.
+   */
+  java.lang.String getTitle();
+  /**
+   * <pre>
+   * For the run's lead: what the whole conversation is about, 3 to 6 words, the run's title in the user's lists. Not a
+   * status. A title the user gave is kept, and so is a lead's own for 6 hours.
+   * </pre>
+   *
+   * <code>string title = 4 [json_name = "title"];</code>
+   * @return The bytes for title.
+   */
+  com.google.protobuf.ByteString
+      getTitleBytes();
 }

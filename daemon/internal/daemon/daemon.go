@@ -142,11 +142,13 @@ type Daemon struct {
 	agentmeshv1connect.UnimplementedPairingServiceHandler
 
 	// rerunMu guards rerunTried: the couriers whose question the periodic pass already re-ran (webapp_rerun.go).
-	rerunMu    sync.Mutex
-	remoteMu   sync.Mutex // guards the file of servers agents used (remote_scratch.go)
-	remoteBusy sync.Map   // host -> *sync.Mutex: one cleaning login at a time (remote_scratch.go)
-	followupMu sync.Mutex // one courier follow-up (check to store) at a time, so two asks cannot both pass (webapp_followup.go)
-	rerunTried map[string]bool
+	rerunMu     sync.Mutex
+	remoteMu    sync.Mutex // guards the file of servers agents used (remote_scratch.go)
+	remoteBusy  sync.Map   // host -> *sync.Mutex: one cleaning login at a time (remote_scratch.go)
+	followupMu  sync.Mutex // one courier follow-up (check to store) at a time, so two asks cannot both pass (webapp_followup.go)
+	rerunTried  map[string]bool
+	costEvents  costEvents  // the event log as `mesh cost` needs it (cost_events.go)
+	costFlights costFlights // identical in-flight `GetCost` calls share one computation (cost_events.go)
 	// waitsOver holds the closed runs with no event wait left to end (eventWaitPass alone uses it: one pass at a time).
 	waitsOver  map[string]bool
 	heldAgedMu sync.Mutex        // guards heldAged
@@ -233,7 +235,7 @@ type Daemon struct {
 	nextStream    uint64
 	bgWG          sync.WaitGroup
 	sizeEst       sizeEstimates // pool sizes estimated from the current window, by reading (cost_plans.go)
-	titled        sync.Map      // run id -> true: a run an AI title was tried for in this process
+	titling       sync.Map      // run id -> true: its title is being looked at
 	archiveTold   sync.Map      // agent id -> true: a retired worker the TTL could not archive, logged once
 	idleClosed    sync.Map      // run id -> true: a run closeIdleRunsPass closed and nobody reopened: its stop is no `run_finished`
 	archiveRetry  sync.Map      // agent id -> time.Time: a retired asker or reviewer whose archive was refused, not tried again before then
@@ -699,21 +701,10 @@ func (d *Daemon) Serve(ctx context.Context) error {
 	}
 	d.log.Info("meshd serving", "socket", sock, "tcp", d.info.TCP, "web", d.info.Web, "listen", d.info.Listen,
 		"relay", d.cfg.Relay.URL, "daemon", d.daemonID, "instance", d.instanceID)
-	// A web app ask still queued from before this start goes to a CLI now, once the listeners serve (a queue does not outlive
-	// its daemon; its row stays until the CLI has taken it).
-	d.resumeQueuedAsks(ctx)
 	bg, stopBG := context.WithCancel(ctx)
 	defer stopBG()
-	d.runBackground(bg)
-	// In bgWG: close() closes the store only once the pusher and its senders, which read it, have stopped.
-	d.goBG(func() { d.push.run(bg) })
-	if d.webSkipped != "" {
-		d.goBG(func() { d.webSkippedNotice(bg) })
-	}
-	d.goBG(func() { d.recordingsResume(bg) })
-	if d.cfg.Tailnet != nil {
-		d.serveTailnet(bg, tlsSrv)
-	}
+	// The relay first: a phone or the app away from this machine reaches the host through it, and what follows reads the
+	// store and may wait for it.
 	if d.relay != nil {
 		// In bgWG: close() closes the store only once the connector, which reads it for the token set, has stopped.
 		d.goBG(func() { _ = d.relay.Run(bg) })
@@ -732,6 +723,19 @@ func (d *Daemon) Serve(ctx context.Context) error {
 			}
 		})
 		go func() { _ = tlsSrv.ServeTLS(d.relayOld.Listener(), "", "") }()
+	}
+	// A web app ask still queued from before this start goes to a CLI now, once the listeners serve (a queue does not outlive
+	// its daemon; its row stays until the CLI has taken it).
+	d.resumeQueuedAsks(ctx)
+	d.runBackground(bg)
+	// In bgWG: close() closes the store only once the pusher and its senders, which read it, have stopped.
+	d.goBG(func() { d.push.run(bg) })
+	if d.webSkipped != "" {
+		d.goBG(func() { d.webSkippedNotice(bg) })
+	}
+	d.goBG(func() { d.recordingsResume(bg) })
+	if d.cfg.Tailnet != nil {
+		d.serveTailnet(bg, tlsSrv)
 	}
 	var serveErr error
 	select {

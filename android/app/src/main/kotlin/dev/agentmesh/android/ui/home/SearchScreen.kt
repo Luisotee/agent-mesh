@@ -48,8 +48,8 @@ import dev.agentmesh.android.ui.rememberNowMs
 import dev.agentmesh.android.ui.toneOf
 import dev.agentmesh.android.lang.t
 
-/** What a search found: a lead (with its project's name or its own words), or an agent of one. */
-private class Found(val leads: List<Pair<ProjectTab, LeadItem>>, val agents: List<Triple<ProjectTab, LeadItem, AgentItem>>)
+/** What a search found: a lead (with its project's name or its own words, and the title it had when only that matched), or an agent of one. */
+private class Found(val leads: List<Triple<ProjectTab, LeadItem, String?>>, val agents: List<Triple<ProjectTab, LeadItem, AgentItem>>)
 
 private fun find(model: HomeModel, query: String): Found {
     val words = query.lowercase().split(' ').filter { it.isNotEmpty() }
@@ -57,7 +57,11 @@ private fun find(model: HomeModel, query: String): Found {
     fun hit(text: String) = text.lowercase().let { t -> words.all { it in t } }
     val leads = model.tabs.all.flatMap { t -> t.sections.flatMap { s -> (s.leads + s.earlier).map { t to it } } }.distinctBy { it.second.key }
     return Found(
-        leads.filter { (t, l) -> hit("${t.name} ${t.repo} ${l.row.title} ${l.row.leader?.let { "${it.name} ${it.kind} ${it.model}" }.orEmpty()}") }.sortedBy { it.second.row.earlier },
+        leads.mapNotNull { (t, l) ->
+            val text = "${t.name} ${t.repo} ${l.row.title} ${l.row.leader?.let { "${it.name} ${it.kind} ${it.model}" }.orEmpty()}"
+            if (hit(text)) Triple(t, l, null)
+            else l.row.run.pastTitlesList.lastOrNull { hit("$text $it") }?.let { Triple(t, l, it) }
+        }.sortedBy { it.second.row.earlier },
         leads.flatMap { (t, l) -> (l.agents + l.done).filter { x -> hit("${x.agent.name} ${x.agent.name.replace('-', ' ')} ${x.agent.kind} ${x.agent.model}") }.map { Triple(t, l, it) } }.take(60),
     )
 }
@@ -84,7 +88,12 @@ fun SearchScreen(model: HomeModel, a: HomeActions, onBack: () -> Unit) {
                 )
             }
             LazyColumn(Modifier.widthIn(max = ReadingWidth).weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
-                items(found.leads, key = { "l:${it.second.key}" }) { (t, l) -> LeadLineRow(l, t, model.many, model.canAct(t.hostId), now, a) }
+                items(found.leads, key = { "l:${it.second.key}" }) { (t, l, was) ->
+                    Column {
+                        LeadLineRow(l, t, model.many, model.canAct(t.hostId), now, a)
+                        if (was != null) Text(t("was: {title}", "title" to was), Modifier.padding(horizontal = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
                 items(found.agents, key = { "a:${it.first.key}:${it.third.agent.id}" }) { (t, l, x) ->
                     Box(Modifier.padding(horizontal = 6.dp)) { AgentTreeRow(t.hostId, x.copy(depth = 0), toneOf(t.colour), last = true, model.canAct(t.hostId), a, tree = false, here = t.repo) }
                 }

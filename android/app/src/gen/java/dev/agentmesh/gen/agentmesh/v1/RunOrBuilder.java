@@ -205,7 +205,8 @@ public interface RunOrBuilder extends
   /**
    * <pre>
    * Where the title came from: "" (the form's or the default), "auto" (an AI title is wanted: none written yet),
-   * "ai" (a small model wrote it) or "user" (a rename: never replaced).
+   * "ai" (a small model wrote it), "lead" (the run's lead wrote it, with its headline) or "user" (a person's name: never
+   * replaced).
    * </pre>
    *
    * <code>string title_source = 13 [json_name = "titleSource"];</code>
@@ -215,7 +216,8 @@ public interface RunOrBuilder extends
   /**
    * <pre>
    * Where the title came from: "" (the form's or the default), "auto" (an AI title is wanted: none written yet),
-   * "ai" (a small model wrote it) or "user" (a rename: never replaced).
+   * "ai" (a small model wrote it), "lead" (the run's lead wrote it, with its headline) or "user" (a person's name: never
+   * replaced).
    * </pre>
    *
    * <code>string title_source = 13 [json_name = "titleSource"];</code>
@@ -354,4 +356,45 @@ public interface RunOrBuilder extends
    * @return The readSeq.
    */
   long getReadSeq();
+
+  /**
+   * <pre>
+   * The titles the run had before (at most 5, oldest first), so a search still finds a run that was renamed.
+   * </pre>
+   *
+   * <code>repeated string past_titles = 21 [json_name = "pastTitles"];</code>
+   * @return A list containing the pastTitles.
+   */
+  java.util.List<java.lang.String>
+      getPastTitlesList();
+  /**
+   * <pre>
+   * The titles the run had before (at most 5, oldest first), so a search still finds a run that was renamed.
+   * </pre>
+   *
+   * <code>repeated string past_titles = 21 [json_name = "pastTitles"];</code>
+   * @return The count of pastTitles.
+   */
+  int getPastTitlesCount();
+  /**
+   * <pre>
+   * The titles the run had before (at most 5, oldest first), so a search still finds a run that was renamed.
+   * </pre>
+   *
+   * <code>repeated string past_titles = 21 [json_name = "pastTitles"];</code>
+   * @param index The index of the element to return.
+   * @return The pastTitles at the given index.
+   */
+  java.lang.String getPastTitles(int index);
+  /**
+   * <pre>
+   * The titles the run had before (at most 5, oldest first), so a search still finds a run that was renamed.
+   * </pre>
+   *
+   * <code>repeated string past_titles = 21 [json_name = "pastTitles"];</code>
+   * @param index The index of the element to return.
+   * @return The pastTitles at the given index.
+   */
+  com.google.protobuf.ByteString
+      getPastTitlesBytes(int index);
 }

@@ -1,5 +1,5 @@
 import { Dialog } from '@base-ui/react/dialog'
-import { Command } from 'cmdk'
+import { Command, useCommandState } from 'cmdk'
 import { ArrowRight, Bell, Download, Plus, Search, SquareTerminal, Trash2, Waypoints } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { create } from 'zustand'
@@ -74,7 +74,7 @@ function List({ route, place }: { route: Route; place: Place }) {
         <Command.Group heading={t("Leads")} className={GROUP}>
           {all.flatMap((h) => h.lists.projects.flatMap((p) => ranked(h, p).filter((l) => l.agent).map((l) => {
             const Icon = leadIcon(l, p)
-            return <Item key={l.run.id} value={`lead ${l.run.id}`} /* lang:ok: command id */ words={[leadTitle(l, h.lists), p.name]} mark={<Icon aria-hidden style={toneStyle(p, projects)} className="size-[17px] text-tone" />} name={leadTitle(l, h.lists)} note={p.name} onSelect={to({ at: 'agent', host: l.hostId, agent: l.agent!.id })} />
+            return <Item key={l.run.id} value={`lead ${l.run.id}`} /* lang:ok: command id */ words={[leadTitle(l, h.lists), p.name, ...l.run.pastTitles]} mark={<Icon aria-hidden style={toneStyle(p, projects)} className="size-[17px] text-tone" />} name={leadTitle(l, h.lists)} note={<LeadNote project={p.name} title={leadTitle(l, h.lists)} past={l.run.pastTitles} />} onSelect={to({ at: 'agent', host: l.hostId, agent: l.agent!.id })} />
           })))}
         </Command.Group>
         <Command.Group heading={t("Actions")} className={GROUP}>
@@ -92,6 +92,14 @@ function List({ route, place }: { route: Route; place: Place }) {
       </Command.List>
     </Command>
   )
+}
+
+/** A lead's project, or, when only a title it had matches what is typed, that title: how a renamed run is found. */
+function LeadNote({ project, title, past }: { project: string; title: string; past: string[] }) {
+  const query = useCommandState((s) => s.search).trim().toLowerCase()
+  const has = (s: string) => s.toLowerCase().includes(query)
+  const was = query && !has(title) && !has(project) ? past.findLast(has) : undefined
+  return <>{was ? t('was: {title}', { title: was }) : project}</>
 }
 
 const several = (all: HostLists[], id: string) => (all.length > 1 ? (all.find((h) => h.host.info.id === id)?.host.info.name ?? '') : '')
@@ -117,7 +125,7 @@ function Agents({ all, to }: { all: HostLists[]; to: (r: Route) => () => void })
   )
 }
 
-function Item({ value, words, mark, name, note, danger, onSelect }: { value: string; words: string[]; mark: ReactNode; name: string; note?: string; danger?: boolean; onSelect: () => void }) {
+function Item({ value, words, mark, name, note, danger, onSelect }: { value: string; words: string[]; mark: ReactNode; name: string; note?: ReactNode; danger?: boolean; onSelect: () => void }) {
   return (
     <Command.Item value={value} keywords={words} onSelect={onSelect} className={`group flex min-h-10 cursor-pointer items-center gap-3 rounded-[10px] px-3 text-[14.5px] data-[selected=true]:bg-soft max-md:min-h-12 [&_svg]:shrink-0 ${danger ? 'text-destructive' : ''}`}>
       <span className="grid w-6 shrink-0 place-items-center [&>svg]:size-[17px]">{mark}</span>

@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -1327,19 +1328,25 @@ func ConversationCalls(convDir, session string) []TokenCall {
 	if convDir == "" || session == "" {
 		return nil
 	}
-	dbPath := filepath.Join(convDir, session+".db")
+	path := filepath.Join(convDir, session+".db")
+	return slices.Clone(conversationCalls.Get(path, func() ([]TokenCall, bool) { return readConversationCalls(path) }))
+}
+
+var conversationCalls fsutil.Unchanged[[]TokenCall]
+
+func readConversationCalls(dbPath string) ([]TokenCall, bool) {
 	if _, err := os.Stat(dbPath); err != nil {
-		return nil
+		return nil, false
 	}
 	uriPath := strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23").Replace(filepath.Clean(dbPath))
 	db, err := sql.Open("sqlite", "file:"+uriPath+"?mode=ro&_pragma=busy_timeout(2000)")
 	if err != nil {
-		return nil
+		return nil, false
 	}
 	defer db.Close()
 	rows, err := db.Query(`SELECT idx, metadata FROM steps ORDER BY idx`)
 	if err != nil {
-		return nil
+		return nil, false
 	}
 	defer rows.Close()
 	models := generationModels(db)
@@ -1355,7 +1362,10 @@ func ConversationCalls(convDir, session string) []TokenCall {
 			calls = append(calls, c)
 		}
 	}
-	return calls
+	if rows.Err() != nil {
+		return nil, false
+	}
+	return calls, true
 }
 
 // stepModels is the model of each generation, by the index of the step it ended on.
