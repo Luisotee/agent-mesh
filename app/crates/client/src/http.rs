@@ -23,6 +23,7 @@ use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 
 use crate::error::{Code, Error, Result};
 use crate::route::Dialer;
+use crate::t;
 
 /// An idle connection is closed after this, before a host's own idle timeout can close it under a request.
 const IDLE: Duration = Duration::from_secs(15);
@@ -57,7 +58,7 @@ impl Endpoint {
         match self {
             Self::StateDir(dir) => match tokio::fs::read_to_string(dir.join("device.token")).await {
                 Ok(t) => Ok(t.trim().to_owned()),
-                Err(_) => Err(Error::unreachable(format!("no device token in {}: is meshd started with this state dir?", dir.display()))),
+                Err(_) => Err(Error::unreachable(t!("no device token in {path}: is meshd started with this state dir?", path = dir.display()))),
             },
             Self::Tcp { token, .. } | Self::Paired { token, .. } => Ok(token.clone()),
         }
@@ -84,7 +85,7 @@ async fn open_local(dir: &Path) -> Result<BoxIo> {
     match tokio::net::UnixStream::connect(&socket).await {
         Ok(s) => Ok(Box::new(s)),
         // No socket, or one its daemon left behind.
-        Err(e) if matches!(e.kind(), std::io::ErrorKind::NotFound | std::io::ErrorKind::ConnectionRefused) => Err(Error::unreachable("its daemon isn't running")),
+        Err(e) if matches!(e.kind(), std::io::ErrorKind::NotFound | std::io::ErrorKind::ConnectionRefused) => Err(Error::unreachable(t!("its daemon isn't running"))),
         Err(e) => Err(Error::unreachable(format!("{}: {e}", socket.display()))),
     }
 }
@@ -101,7 +102,7 @@ async fn open_local(dir: &Path) -> Result<BoxIo> {
     let address = tokio::fs::read(&file).await.ok().and_then(|b| serde_json::from_slice::<Meshd>(&b).ok()).map(|m| m.tcp).unwrap_or_default();
     let address = address.parse::<std::net::SocketAddr>().ok().filter(|a| a.ip().is_loopback());
     let Some(address) = address else {
-        return Err(Error::unreachable(format!("no loopback address in {}: is meshd running with this state dir?", file.display())));
+        return Err(Error::unreachable(t!("no loopback address in {file}: is meshd running with this state dir?", file = file.display())));
     };
     open_tcp(&address.ip().to_string(), address.port()).await
 }
@@ -176,13 +177,13 @@ impl Link {
             };
             let mut request = Request::builder().method(Method::POST).uri(path).header(HOST, "meshd").header(CONTENT_TYPE, content_type).header("connect-protocol-version", "1");
             if let Some(token) = &token {
-                request = request.header(AUTHORIZATION, format!("Bearer {token}"));
+                request = request.header(AUTHORIZATION, format!("Bearer {token}")); // lang:ok: the HTTP authorization scheme
             }
-            let request = request.body(Full::new(body.clone())).map_err(|_| Error::refused("the saved token of this host can't be sent"))?;
+            let request = request.body(Full::new(body.clone())).map_err(|_| Error::refused(t!("the saved token of this host can't be sent")))?;
             match sender.send_request(request).await {
                 Ok(response) => return Ok((response, sender)),
                 Err(_) if was_kept => {}
-                Err(e) => return Err(Error::unreachable(format!("the connection closed: {e}"))),
+                Err(e) => return Err(Error::unreachable(t!("the connection closed: {e}", e = e))),
             }
         }
     }
@@ -197,14 +198,14 @@ impl Link {
             if status == StatusCode::OK { Ok(body) } else { Err(wire_error(status, &body)) }
         })
         .await
-        .map_err(|_| Error::new(Code::DeadlineExceeded, "the host did not answer in time"))?
+        .map_err(|_| Error::new(Code::DeadlineExceeded, t!("the host did not answer in time")))?
     }
 
     /// One server-streaming ConnectRPC call: the frames of its answer, one at a time.
     pub async fn stream(&self, path: &str, body: Bytes) -> Result<Frames> {
         let mut enveloped = Vec::with_capacity(body.len() + 5);
         enveloped.push(0);
-        enveloped.extend_from_slice(&u32::try_from(body.len()).map_err(|_| Error::invalid("the request is too large"))?.to_be_bytes());
+        enveloped.extend_from_slice(&u32::try_from(body.len()).map_err(|_| Error::invalid(t!("the request is too large")))?.to_be_bytes());
         enveloped.extend_from_slice(&body);
         let (response, sender) = self.send(path, "application/connect+proto", enveloped.into(), true, false).await?;
         let status = response.status();
@@ -217,16 +218,16 @@ impl Link {
     /// A terminal's WebSocket, by the path `OpenTerminal` gave: the ticket in it is the credential, so the token isn't sent.
     pub async fn websocket(&self, path: &str) -> Result<WebSocketStream<BoxIo>> {
         if !is_terminal_path(path) {
-            return Err(Error::refused("only a terminal's stream, with its ticket, can be opened"));
+            return Err(Error::refused(t!("only a terminal's stream, with its ticket, can be opened")));
         }
         let io = self.endpoint().open().await?;
         let config = WebSocketConfig::default().max_message_size(Some(MAX_WS_MESSAGE)).max_frame_size(Some(MAX_WS_MESSAGE));
         match tokio_tungstenite::client_async_with_config(format!("ws://meshd{path}"), io, Some(config)).await {
             Ok((socket, _)) => Ok(socket),
-            Err(tungstenite::Error::Http(r)) => Err(Error::new(Code::of_status(r.status().as_u16()), format!("the host answered {}", r.status().as_u16()))),
+            Err(tungstenite::Error::Http(r)) => Err(Error::new(Code::of_status(r.status().as_u16()), t!("the host answered {status}", status = r.status().as_u16()))),
             // The request's own text (its path has the ticket) stays out of the message.
             Err(tungstenite::Error::Io(e)) => Err(Error::unreachable(e.to_string())),
-            Err(_) => Err(Error::unreachable("the host didn't open the terminal's stream")),
+            Err(_) => Err(Error::unreachable(t!("the host didn't open the terminal's stream"))),
         }
     }
 }
@@ -245,7 +246,7 @@ fn is_terminal_path(path: &str) -> bool {
 async fn read_body(response: Response<Incoming>) -> Result<Bytes> {
     match Limited::new(response.into_body(), MAX_BODY).collect().await {
         Ok(b) => Ok(b.to_bytes()),
-        Err(e) => Err(Error::unreachable(format!("the answer broke off: {e}"))),
+        Err(e) => Err(Error::unreachable(t!("the answer broke off: {e}", e = e))),
     }
 }
 
@@ -263,14 +264,14 @@ impl Frames {
             if let Some(header) = self.buffer.get(..5) {
                 let length = u32::from_be_bytes([header[1], header[2], header[3], header[4]]) as usize;
                 if length > MAX_BODY {
-                    return Err(Error::internal("the host sent a frame that is too large"));
+                    return Err(Error::internal(t!("the host sent a frame that is too large")));
                 }
                 if self.buffer.len() >= 5 + length {
                     let flags = self.buffer[0];
                     self.buffer.advance(5);
                     let message = self.buffer.split_to(length).freeze();
                     if flags & 1 != 0 {
-                        return Err(Error::internal("the host compressed a frame it wasn't asked to"));
+                        return Err(Error::internal(t!("the host compressed a frame it wasn't asked to")));
                     }
                     return if flags & 2 == 0 { Ok(Some(message)) } else { end_of_stream(&message) };
                 }
@@ -281,8 +282,8 @@ impl Frames {
                         self.buffer.extend_from_slice(data);
                     }
                 }
-                Some(Err(e)) => return Err(Error::unreachable(format!("the stream broke off: {e}"))),
-                None => return Err(Error::unreachable("the connection closed")),
+                Some(Err(e)) => return Err(Error::unreachable(t!("the stream broke off: {e}", e = e))),
+                None => return Err(Error::unreachable(t!("the connection closed"))),
             }
         }
     }
@@ -304,7 +305,7 @@ impl WireError {
 
 fn wire_error(status: StatusCode, body: &[u8]) -> Error {
     let status = status.as_u16();
-    serde_json::from_slice::<WireError>(body).unwrap_or_default().or(Code::of_status(status), || format!("the host answered {status}"))
+    serde_json::from_slice::<WireError>(body).unwrap_or_default().or(Code::of_status(status), || t!("the host answered {status}", status = status))
 }
 
 fn end_of_stream(message: &[u8]) -> Result<Option<Bytes>> {
@@ -314,7 +315,7 @@ fn end_of_stream(message: &[u8]) -> Result<Option<Bytes>> {
     }
     match serde_json::from_slice::<End>(message) {
         Ok(End { error: None }) => Ok(None),
-        Ok(End { error: Some(e) }) => Err(e.or(Code::Unknown, || "the host ended the stream with an error".into())),
-        Err(_) => Err(Error::internal("the host ended the stream with something that can't be read")),
+        Ok(End { error: Some(e) }) => Err(e.or(Code::Unknown, || t!("the host ended the stream with an error").to_owned())),
+        Err(_) => Err(Error::internal(t!("the host ended the stream with something that can't be read"))),
     }
 }

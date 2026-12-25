@@ -24,6 +24,7 @@ mod shell;
 pub use about::follow_updates;
 pub use recording::Pill as RecordingPill;
 
+use agent_mesh_client::t;
 use std::sync::Arc;
 
 use agent_mesh_client::state::Connection;
@@ -81,22 +82,22 @@ impl Screen {
 
     pub fn name(self) -> &'static str {
         match self {
-            Self::Settings => "Settings",
-            Self::Accounts => "Accounts",
-            Self::Hosts => "Hosts",
-            Self::Services => "Connected services",
-            Self::Knowledge => "Knowledge",
-            Self::Secrets => "Secrets",
-            Self::Guidance => "Guidance",
-            Self::Plugins => "Plugins",
-            Self::Recording => "Recording",
-            Self::About => "About",
-            Self::ProjectSettings => "Project settings",
-            Self::PullRequests => "Pull requests",
-            Self::Earlier => "Earlier runs",
-            Self::Lead => "Run details",
-            Self::Agent => "Agent details",
-            Self::Shell => "Project shell",
+            Self::Settings => t!("Settings"),
+            Self::Accounts => t!("Accounts"),
+            Self::Hosts => t!("Hosts"),
+            Self::Services => t!("Connected services"),
+            Self::Knowledge => t!("Knowledge"),
+            Self::Secrets => t!("Secrets"),
+            Self::Guidance => t!("Guidance"),
+            Self::Plugins => t!("Plugins"),
+            Self::Recording => t!("Recording"),
+            Self::About => t!("About"),
+            Self::ProjectSettings => t!("Project settings"),
+            Self::PullRequests => t!("Pull requests"),
+            Self::Earlier => t!("Earlier runs"),
+            Self::Lead => t!("Run details"),
+            Self::Agent => t!("Agent details"),
+            Self::Shell => t!("Project shell"),
         }
     }
 
@@ -246,7 +247,7 @@ pub fn empty(icon: IconName, words: impl Into<SharedString>, cx: &App) -> Div {
 /// Why a screen can't show the host's data: no host, or one not reached yet. `None` when it can.
 pub fn unavailable(ctx: &Ctx, cx: &App) -> Option<AnyElement> {
     let Some(host) = &ctx.host else {
-        return Some(empty(IconName::Server, "No host", cx).into_any_element());
+        return Some(empty(IconName::Server, t!("No host"), cx).into_any_element());
     };
     let state = host.state();
     match &state.connection {
@@ -260,11 +261,11 @@ pub fn unavailable(ctx: &Ctx, cx: &App) -> Option<AnyElement> {
 fn offline(ctx: &Ctx, host: Host, why: String, cx: &App) -> AnyElement {
     let shell = ctx.shell.clone();
     let check = host.info().here.then(|| {
-        kit::button("check-here", "Check this computer", None, cx).on_click(move |_, window, cx| {
+        kit::button("check-here", t!("Check this computer"), None, cx).on_click(move |_, window, cx| {
             let _ = shell.update(cx, |shell, cx| shell.check_computer(window, cx));
         })
     });
-    empty(IconName::Unplug, format!("Can't reach {}: {why}", host.info().name), cx)
-        .child(h_flex().gap(px(8.)).child(kit::button("retry", "Retry", None, cx).on_click(move |_, _, _| host.retry())).children(check))
+    empty(IconName::Unplug, t!("Can't reach {host}: {why}", host = host.info().name, why = why), cx)
+        .child(h_flex().gap(px(8.)).child(kit::button("retry", t!("Retry"), None, cx).on_click(move |_, _, _| host.retry())).children(check))
         .into_any_element()
 }
