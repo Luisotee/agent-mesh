@@ -58,7 +58,7 @@ export function Disc({ icon, size, lead = false, status, questions = 0, classNam
       {step !== undefined && <StepRing step={step} size={size} need={badge === 'need'} />}
       {lead && <Crown size={Math.round(size * 0.44)} />}
       {badge && (
-        <span role="img" aria-label={tr(word)} title={tr(word)} className={cn('absolute -right-px -bottom-px grid place-items-center rounded-full text-[0.7em] font-extrabold ring-2 ring-(--under,var(--rail-tint))', BADGE[badge].className)} style={{ width: mark, height: mark, fontSize: mark * 0.68 }}>
+        <span role="img" aria-label={tr(word!)} title={tr(word!)} className={cn('absolute -right-px -bottom-px grid place-items-center rounded-full text-[0.7em] font-extrabold ring-2 ring-(--under,var(--rail-tint))', BADGE[badge].className)} style={{ width: mark, height: mark, fontSize: mark * 0.68 }}>
           {B ? <B aria-hidden strokeWidth={3} style={{ width: mark * 0.6, height: mark * 0.6 }} /> : questions > 1 ? questions : '!'}
         </span>
       )}

@@ -53,10 +53,10 @@ export function Changes({ at, lead, open, route }: { at: HostLists; lead?: Lead;
       if (alive) (setFailed(why), setDone(true), setTick((n) => n + 1))
     }
     void turn()
-    const t = setInterval(() => void turn(), PAUSE)
+    const timer = setInterval(() => void turn(), PAUSE)
     return () => {
       alive = false
-      clearInterval(t)
+      clearInterval(timer)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, ids])

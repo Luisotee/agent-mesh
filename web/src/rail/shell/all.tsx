@@ -9,7 +9,7 @@ import { Empty } from '../parts/bits'
 import { href, projectRoute } from '../router'
 import type { HostLists } from '../use'
 import { everyProject, allLeads } from './rail'
-import { t } from '@/lang'
+import { t, tn } from '@/lang'
 
 /** Every project, with a filter: by computer when there are several. */
 export function AllProjects({ all }: { all: HostLists[] }) {

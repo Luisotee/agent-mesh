@@ -228,7 +228,8 @@ export const useReadOnly = (host: HostRuntime): boolean => useHostState(host, (s
 
 /** What pages last read, for as long as the page runs: one visited again shows it at once, and reads it anew behind. */
 const kept = new Map<string, unknown>() // lang:ok: type
-export interface Read<T> // lang:ok: type { value?: T; error: string; loading: boolean; again: () => void; set: (v: T) => void }
+// lang:ok: type
+export interface Read<T> { value?: T; error: string; loading: boolean; again: () => void; set: (v: T) => void }
 /** Reads from a computer when the page opens, when it is reached again, whenever `epoch` changes, and `every` so many milliseconds. */
 export function useRead<T>(host: HostRuntime, what: string, call: () => Promise<T>, epoch: unknown = '', every = 0): Read<T> {
   const key = `${host.info.id}/${what}`

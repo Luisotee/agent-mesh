@@ -18,6 +18,7 @@ import { normalizePace } from '../parts/chips'
 import { openForm } from './form'
 import { Btn, Column, Group, Problem, Row, RowsSkeleton, Section, Segments, useAct, useRead, useReadOnly, useUnreached } from './kit'
 import { ProjectPage, type Of } from './of'
+import { t } from '@/lang'
 
 const FREE = 'repos.no_free_models'
 const WRITE = 'projects.write_dirs'
@@ -48,7 +49,7 @@ function Body({ at, project: p }: Of) {
           {p.repo && <Reach host={host} repo={p.repo} locked={locked} />}
           <Super host={host} p={p} locked={locked} />
           <Group>
-            <Row icon={Compass} name="Guidance" lines={['What you told agents about this project']} actions={<Btn aria-label="Open the project’s guidance" onClick={() => go({ at: 'page', page: 'guidance', sub: p.repo || `group:${p.group}` })}>Open</Btn>} />
+            <Row icon={Compass} name="Guidance" lines={['What you told agents about this project']} actions={<Btn aria-label={t("Open the project’s guidance")} onClick={() => go({ at: 'page', page: 'guidance', sub: p.repo || `group:${p.group}` })}>{t('Open')}</Btn>} />
           </Group>
         </>
       )}
@@ -72,9 +73,9 @@ function Look({ host, p, locked }: { host: HostRuntime; p: Project; locked: bool
   return (
     <Section name="Look">
       <Group>
-        {p.repo && <Row icon={TagIcon} name="Name" lines={[p.name]} actions={!locked && <Btn icon={Pencil} onClick={rename}>Rename</Btn>} />}
+        {p.repo && <Row icon={TagIcon} name="Name" lines={[p.name]} actions={!locked && <Btn icon={Pencil} onClick={rename}>{t('Rename')}</Btn>} />}
         <Row icon={Palette} name="Colour" actions={
-          <div role="group" aria-label="Colour" className="flex flex-wrap gap-1.5">
+          <div role="group" aria-label={t("Colour")} className="flex flex-wrap gap-1.5">
             {COLOURS.map((c, i) => {
               const on = p.colour === c
               // The one it has is taken off again: each device then picks.
@@ -86,7 +87,7 @@ function Look({ host, p, locked }: { host: HostRuntime; p: Project; locked: bool
             })}
           </div>
         } />
-        {p.repo && <Row icon={Pin} name="Keep in the rail" lines={['Also with nothing running']} actions={<Toggle aria-label="Keep in the rail" on={shown} disabled={off} onChange={keep} />} />}
+        {p.repo && <Row icon={Pin} name="Keep in the rail" lines={['Also with nothing running']} actions={<Toggle aria-label={t("Keep in the rail")} on={shown} disabled={off} onChange={keep} />} />}
       </Group>
     </Section>
   )
@@ -103,8 +104,8 @@ function NewRuns({ host, repo, locked }: { host: HostRuntime; repo: string; lock
   return (
     <Section name="New runs">
       <Group>
-        <Row icon={SlidersHorizontal} name="Mode" actions={<Segments label="Mode" disabled={off} value={v.projectMode || 'inherit'} options={[['inherit', 'Host’s'], ['economy', 'Economy'], ['balanced', 'Balanced'], ['quality', 'Quality']]} onPick={(x) => act(() => setMode(host.client, { repo }, x).then(mode.again))} />} />
-        <Row icon={SlidersHorizontal} name="Pace" actions={<Segments label="Pace" disabled={off} value={normalizePace(v.projectPace) || 'inherit'} options={[['inherit', 'Host’s'], ['patient', 'Patient'], ['normal', 'Normal'], ['urgent', 'Urgent']]} onPick={(x) => act(() => setPace(host.client, { repo }, x).then(mode.again))} />} />
+        <Row icon={SlidersHorizontal} name="Mode" actions={<Segments label={t("Mode")} disabled={off} value={v.projectMode || 'inherit'} options={[['inherit', 'Host’s'], ['economy', 'Economy'], ['balanced', 'Balanced'], ['quality', 'Quality']]} onPick={(x) => act(() => setMode(host.client, { repo }, x).then(mode.again))} />} />
+        <Row icon={SlidersHorizontal} name="Pace" actions={<Segments label={t("Pace")} disabled={off} value={normalizePace(v.projectPace) || 'inherit'} options={[['inherit', 'Host’s'], ['patient', 'Patient'], ['normal', 'Normal'], ['urgent', 'Urgent']]} onPick={(x) => act(() => setPace(host.client, { repo }, x).then(mode.again))} />} />
       </Group>
     </Section>
   )
@@ -131,7 +132,7 @@ function Autonomy({ host, repo, locked }: { host: HostRuntime; repo: string; loc
     <Section name="What you keep">
       <Group>
         <Row icon={SlidersHorizontal} name="Autonomy" lines={[byName.length > 0 && `${byName.map((e) => `“${e}”`).join(', ')} in the host’s settings names every project of that folder name: edit it there to lower the level.`]}
-          actions={<Segments label="Autonomy" disabled={locked || busy} value={levelOf(settings, repo)} options={[['default', 'Leads decide'], ['merges', 'I merge'], ['plans', 'I approve plans and merge']]} onPick={choose} />} />
+          actions={<Segments label={t("Autonomy")} disabled={locked || busy} value={levelOf(settings, repo)} options={[['default', 'Leads decide'], ['merges', 'I merge'], ['plans', 'I approve plans and merge']]} onPick={choose} />} />
       </Group>
     </Section>
   )
@@ -166,8 +167,8 @@ function Reach({ host, repo, locked }: { host: HostRuntime; repo: string; locked
   return (
     <Section name="Reach">
       <Group>
-        {settings[FREE] && <Row icon={Cpu} name="Models that train on your data" lines={[byHand && `Kept by “${byHand}” in the host’s settings`]} actions={<Toggle aria-label="Models that train on your data" on={keeping.length === 0} disabled={locked || busy || !!byHand} onChange={free} />} />}
-        {settings[WRITE] && <Row icon={FolderPen} name="Also writes to" lines={[dirs.length > 0 ? dirs.join(', ') : 'Only its own folder']} actions={!locked && <Btn icon={Pencil} aria-label="Edit write folders" onClick={edit}>Edit</Btn>} />}
+        {settings[FREE] && <Row icon={Cpu} name="Models that train on your data" lines={[byHand && `Kept by “${byHand}” in the host’s settings`]} actions={<Toggle aria-label={t("Models that train on your data")} on={keeping.length === 0} disabled={locked || busy || !!byHand} onChange={free} />} />}
+        {settings[WRITE] && <Row icon={FolderPen} name="Also writes to" lines={[dirs.length > 0 ? dirs.join(', ') : 'Only its own folder']} actions={!locked && <Btn icon={Pencil} aria-label={t("Edit write folders")} onClick={edit}>{t('Edit')}</Btn>} />}
       </Group>
     </Section>
   )
@@ -185,8 +186,8 @@ function Super({ host, p, locked }: { host: HostRuntime; p: Project; locked: boo
     <Section name="Super project">
       <Group>
         {name
-          ? <Row icon={Boxes} name={name} lines={[(groups[name] ?? []).map(base).join(', ')]} actions={!locked && <Btn icon={Ungroup} onClick={split}>Split up</Btn>} />
-          : <Row icon={Boxes} name="On its own" lines={['A super project’s leads work across its repos']} actions={!locked && <Btn icon={Plus} aria-label="Group with other projects" onClick={() => shelf.setState({ picking: { hostId: host.info.id, project: p } })}>Group</Btn>} />}
+          ? <Row icon={Boxes} name={name} lines={[(groups[name] ?? []).map(base).join(', ')]} actions={!locked && <Btn icon={Ungroup} onClick={split}>{t('Split up')}</Btn>} />
+          : <Row icon={Boxes} name="On its own" lines={['A super project’s leads work across its repos']} actions={!locked && <Btn icon={Plus} aria-label={t("Group with other projects")} onClick={() => shelf.setState({ picking: { hostId: host.info.id, project: p } })}>{t('Group')}</Btn>} />}
       </Group>
     </Section>
   )

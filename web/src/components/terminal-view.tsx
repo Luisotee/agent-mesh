@@ -114,7 +114,7 @@ export function TerminalView({ host, agentId = '', shellId = '', loginId = '', a
   useEffect(() => {
     const el = box.current
     if (!el) return
-    const t = new Terminal({
+    const xt = new Terminal({
       fontFamily: monoStack(activeTheme),
       fontSize: 13,
       cursorBlink: true,
@@ -124,18 +124,18 @@ export function TerminalView({ host, agentId = '', shellId = '', loginId = '', a
     })
     const f = new FitAddon()
     const s = new SearchAddon()
-    t.loadAddon(f)
-    t.loadAddon(s)
-    t.loadAddon(new WebLinksAddon((_e, url) => window.platform.openExternal(url)))
-    t.open(el)
-    term.current = t
+    xt.loadAddon(f)
+    xt.loadAddon(s)
+    xt.loadAddon(new WebLinksAddon((_e, url) => window.platform.openExternal(url)))
+    xt.open(el)
+    term.current = xt
     // Paste and copy keys: xterm would send Ctrl+V and Ctrl+C to the program. Returning false leaves the key to the browser, whose paste
     // event xterm then takes (`terminalKey` says which keys, and where).
-    t.attachCustomKeyEventHandler((e) => {
-      const what = terminalKey(e, { shell: !!shellId || !!loginId, selection: t.hasSelection() })
+    xt.attachCustomKeyEventHandler((e) => {
+      const what = terminalKey(e, { shell: !!shellId || !!loginId, selection: xt.hasSelection() })
       if (what === 'copy') {
         e.preventDefault()
-        void app.copyText(t.getSelection(), t('the selection'))
+        void app.copyText(xt.getSelection(), t('the selection'))
       }
       return what === undefined
     })
@@ -143,12 +143,12 @@ export function TerminalView({ host, agentId = '', shellId = '', loginId = '', a
     const onPaste = (e: ClipboardEvent) => {
       const list = pastedFiles(e.clipboardData)
       // Only what is typed into the terminal: the find box takes its own paste.
-      if (list.length === 0 || !agentId || !t.element?.contains(e.target as Node)) return
+      if (list.length === 0 || !agentId || !xt.element?.contains(e.target as Node)) return
       e.preventDefault()
       e.stopPropagation()
       files.current?.(list)
     }
-    const hasFiles = (e: DragEvent) => !!agentId && !!e.dataTransfer?.types.includes('Files') && !!t.element?.contains(e.target as Node)
+    const hasFiles = (e: DragEvent) => !!agentId && !!e.dataTransfer?.types.includes('Files') && !!xt.element?.contains(e.target as Node)
     const onDragOver = (e: DragEvent) => {
       if (hasFiles(e)) e.preventDefault()
     }
@@ -173,11 +173,11 @@ export function TerminalView({ host, agentId = '', shellId = '', loginId = '', a
       },
       socket: (path, onEvent) => host.openSocket(path, onEvent),
       sink: {
-        write: (d) => t.write(d),
-        reset: () => t.reset(),
+        write: (d) => xt.write(d),
+        reset: () => xt.reset(),
         size: () => {
-          tell(t.cols, t.rows)
-          return { cols: t.cols, rows: t.rows }
+          tell(xt.cols, xt.rows)
+          return { cols: xt.cols, rows: xt.rows }
         },
       },
       onState: (s) => {
@@ -187,15 +187,15 @@ export function TerminalView({ host, agentId = '', shellId = '', loginId = '', a
       // Looked at when the host says its size, not when this window changes: until the host answers a resize it still has the old size.
       onHostSize: (cols, rows) => setShared(sharedSize({ cols, rows }, sent)),
     })
-    t.onData((d) => {
+    xt.onData((d) => {
       if (ctrlRef.current && /^[a-zA-Z]$/.test(d)) {
         d = String.fromCharCode(d.toUpperCase().charCodeAt(0) & 0x1f)
         setCtrl(false)
       }
       session.input(encoder.encode(d))
     })
-    t.onBinary((d) => session.input(Uint8Array.from(d, (ch) => ch.charCodeAt(0))))
-    t.onResize(({ cols, rows }) => {
+    xt.onBinary((d) => session.input(Uint8Array.from(d, (ch) => ch.charCodeAt(0))))
+    xt.onResize(({ cols, rows }) => {
       session.resize(cols, rows)
       if (canType) tell(cols, rows)
     })
@@ -225,8 +225,8 @@ export function TerminalView({ host, agentId = '', shellId = '', loginId = '', a
     ro.observe(el)
     // Another theme repaints this terminal in its colours and font.
     const offTheme = onThemeChange((th) => {
-      t.options.theme = th.terminal
-      t.options.fontFamily = monoStack(th)
+      xt.options.theme = th.terminal
+      xt.options.fontFamily = monoStack(th)
       refit()
     })
     return () => {
@@ -237,7 +237,7 @@ export function TerminalView({ host, agentId = '', shellId = '', loginId = '', a
       clearTimeout(settle)
       ro.disconnect()
       session.dispose()
-      t.dispose()
+      xt.dispose()
       term.current = null
       search.current = null
       refitRef.current = undefined

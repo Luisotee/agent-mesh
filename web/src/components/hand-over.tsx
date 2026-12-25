@@ -30,7 +30,7 @@ export async function resume(app: AppModel, hostId: string, a: Agent): Promise<v
 export async function giveBack(app: AppModel, h: HostRuntime, run: Run): Promise<void> {
   try {
     const res = await handOverRun(h.client, run.id, { back: true })
-    if (res.notes.length > 0) app.notify(res.notes.map(tr).join(' '))
+    if (res.notes.length > 0) app.notify(res.notes.map((n) => tr(n)).join(' '))
     if (res.lead) app.selectAgent(h.info.id, res.lead.id)
   } catch (e) {
     app.notify(reason(e), 'error')
@@ -82,7 +82,7 @@ function LeadPicker({ host, runId, onDone }: { host: HostRuntime; runId: string;
     setError('')
     try {
       const res = await handOverRun(host.client, runId, { to: a.id })
-      if (res.notes.length > 0) app.notify(res.notes.map(tr).join(' '))
+      if (res.notes.length > 0) app.notify(res.notes.map((n) => tr(n)).join(' '))
       app.selectAgent(host.info.id, a.id)
       onDone()
     } catch (e) {
