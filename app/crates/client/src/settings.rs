@@ -6,8 +6,10 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
+use crate::en;
 use crate::models::cli_name;
 use crate::proto::Setting;
+use crate::t;
 
 /// How a setting is edited.
 #[derive(Clone, Debug, PartialEq)]
@@ -95,20 +97,31 @@ fn plain(v: &Value) -> String {
 pub fn from_text(s: &Setting, control: &Control, text: &str) -> Result<Value, String> {
     let number = |text: &str| text.trim().parse::<f64>().ok().filter(|n| n.is_finite()).map(|n| crate::json::from_value(&crate::json::to_value(&Value::from(n))));
     match control {
-        Control::Number { .. } if text.trim().is_empty() => Err("enter a number".into()),
-        Control::Number { .. } => number(text).ok_or_else(|| "not a number".into()),
+        Control::Number { .. } if text.trim().is_empty() => Err(t!("enter a number").to_owned()),
+        Control::Number { .. } => number(text).ok_or_else(|| t!("not a number").to_owned()),
         Control::Lines => Ok(text.lines().map(str::trim).filter(|l| !l.is_empty()).collect()),
-        Control::Json => serde_json::from_str(text).map_err(|e| format!("not valid JSON: {e}")),
+        Control::Json => serde_json::from_str(text).map_err(|e| t!("not valid JSON: {e}", e = e)),
         Control::Text if is_auto(type_of(s)) => Ok(number(text).unwrap_or_else(|| text.trim().into())),
         _ => Ok(text.into()),
     }
 }
 
 /// The screen's groups, in its order (the daemon's `settings.Groups`).
-const GROUPS: [&str; 11] =
-    ["Appearance", "Notifications", "Shortcuts", "Agents and models", "Reviews", "Projects and autonomy", "Voice and recordings", "Limits and quota", "Delivery", "Remote access", "Updates"];
+const GROUPS: [&str; 11] = [
+    en!("Appearance"),
+    en!("Notifications"),
+    en!("Shortcuts"),
+    en!("Agents and models"),
+    en!("Reviews"),
+    en!("Projects and autonomy"),
+    en!("Voice and recordings"),
+    en!("Limits and quota"),
+    en!("Delivery"),
+    en!("Remote access"),
+    en!("Updates"),
+];
 /// A host that names no group, or one this app doesn't know.
-const OTHER: &str = "Other";
+const OTHER: &str = en!("Other");
 
 /// Set in a project's own settings: the screen has one row that leads there, in place of these.
 pub const PER_PROJECT: [&str; 3] = ["repos.user_merges", "repos.user_approves_plans", "repos.no_free_models"];

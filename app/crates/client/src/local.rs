@@ -31,12 +31,13 @@ use crate::release::newest;
 use crate::route::{Address, Dialer, Route, parse_pin};
 use crate::rpc::{Call, Mesh, uuid};
 use crate::state::HostState;
+use crate::t;
 
 /// The logon task `mesh service install` registers on Windows.
 const TASK: &str = "agent-mesh";
 /// The LaunchAgent install.sh loads on macOS.
 const LAUNCH_AGENT: &str = "dev.agentmesh.meshd";
-const INSTALL: [&str; 2] = ["git clone https://github.com/Luisotee/agent-mesh", "cd agent-mesh && ./install.sh"];
+const INSTALL: [&str; 2] = ["git clone https://github.com/Luisotee/agent-mesh", "cd agent-mesh && ./install.sh"]; // lang:ok: shell commands the user runs
 const NATIVE: &str = "native";
 const WSL: &str = "wsl:";
 const MARK: &str = "@@MESH ";
@@ -102,7 +103,7 @@ impl Client {
             let host = match id.strip_prefix(WSL) {
                 None => StoredHost { id: uuid(), name: computer_name(), at: At::StateDir { path: state_dir()? } },
                 Some(distro) => {
-                    let port = probe(distro).await.port().ok_or_else(|| Error::unreachable(format!("the daemon in {distro} isn't ready: look again")))?;
+                    let port = probe(distro).await.port().ok_or_else(|| Error::unreachable(t!("the daemon in {distro} isn't ready: look again", distro = distro)))?;
                     let link = pair_in(distro, port).await?;
                     redeem(&link, "", &format!("Desktop ({})", computer_name()), &client.config().data_dir.join("redeem.key")).await?
                 }
@@ -117,14 +118,14 @@ impl Client {
         self.spawn(async move {
             client.refuse_fixed()?;
             if !client.local(&id).await?.fixes.contains(&fix) {
-                return Err(Error::refused("that fix is not on offer: look again"));
+                return Err(Error::refused(t!("that fix is not on offer: look again")));
             }
             match (id.strip_prefix(WSL), fix) {
                 (Some(distro), LocalFix::Start) => in_distro(distro, START, Duration::from_secs(60)).await?.done()?,
                 (Some(distro), LocalFix::Listen) => in_distro(distro, LISTEN, Duration::from_secs(60)).await?.done()?,
                 (None, LocalFix::Start) => start_native().await?,
                 (None, LocalFix::Install) => install(&client.config().data_dir.join("install")).await?,
-                _ => return Err(Error::refused("that fix is not on offer: look again")),
+                _ => return Err(Error::refused(t!("that fix is not on offer: look again"))),
             }
             client.settled(&id, fix).await
         })
@@ -147,14 +148,14 @@ impl Client {
         // Still where it was: say so, rather than showing the same card as if nothing had happened.
         let log = if cfg!(windows) && id == NATIVE { state_dir()?.join("meshd.log").display().to_string() } else { "journalctl --user -u agent-mesh".into() };
         Err(Error::unreachable(match fix {
-            LocalFix::Start => format!("Started it, but the daemon still isn't answering. Look at its log: {log}"),
-            LocalFix::Listen => format!("Restarted it, but the daemon isn't listening yet. Is port 9443 in use? Look at its log: {log}"),
-            LocalFix::Install => format!("The installer finished, but no daemon answers. Look at its log: {log}"),
+            LocalFix::Start => t!("Started it, but the daemon still isn't answering. Look at its log: {log}", log = log),
+            LocalFix::Listen => t!("Restarted it, but the daemon isn't listening yet. Is port 9443 in use? Look at its log: {log}", log = log),
+            LocalFix::Install => t!("The installer finished, but no daemon answers. Look at its log: {log}", log = log),
         }))
     }
 
     async fn local(&self, id: &str) -> Result<LocalDaemon> {
-        self.scan().await.into_iter().find(|d| d.id == id).ok_or_else(|| Error::unreachable("that daemon is no longer there: look again"))
+        self.scan().await.into_iter().find(|d| d.id == id).ok_or_else(|| Error::unreachable(t!("that daemon is no longer there: look again")))
     }
 
     async fn scan(&self) -> Vec<LocalDaemon> {
@@ -179,36 +180,36 @@ impl Client {
     }
 
     async fn scan_service(&self, dir: &Path) -> LocalDaemon {
-        let label = "This computer";
+        let label = t!("This computer");
         if dir.join("meshd.sock").exists() {
             return if self.answers(dir).await {
-                found(NATIVE, label, LocalState::Ready, format!("A daemon is running here ({}).", dir.display()), &[], &[])
+                found(NATIVE, label, LocalState::Ready, t!("A daemon is running here ({dir}).", dir = dir.display()), &[], &[])
             } else {
-                let detail = format!("A daemon left its socket in {} but doesn't answer: it isn't running (or this app can't read its device token).", dir.display());
+                let detail = t!("A daemon left its socket in {dir} but doesn't answer: it isn't running (or this app can't read its device token).", dir = dir.display());
                 found(NATIVE, label, LocalState::NotRunning, detail, &[LocalFix::Start], &[])
             };
         }
-        let Ok(unit) = service_file() else { return found(NATIVE, label, LocalState::NotInstalled, "No agent-mesh daemon found.", &[], &INSTALL) };
+        let Ok(unit) = service_file() else { return found(NATIVE, label, LocalState::NotInstalled, t!("No agent-mesh daemon found."), &[], &INSTALL) };
         if unit.exists() {
-            let detail = format!("agent-mesh is installed but its daemon isn't running (no socket in {}).", dir.display());
+            let detail = t!("agent-mesh is installed but its daemon isn't running (no socket in {dir}).", dir = dir.display());
             return found(NATIVE, label, LocalState::NotRunning, detail, &[LocalFix::Start], &[]);
         }
-        let detail = format!("No agent-mesh daemon found (no service at {}). Install it, then look again.", unit.display());
+        let detail = t!("No agent-mesh daemon found (no service at {service}). Install it, then look again.", service = unit.display());
         // Only the shipped app may install: a development run must not touch the user's real service.
         let fixes: &[LocalFix] = if self.config().installed && archive_target().is_some() { &[LocalFix::Install] } else { &[] };
         found(NATIVE, label, LocalState::NotInstalled, detail, fixes, &INSTALL)
     }
 
     async fn scan_task(&self, dir: &Path) -> LocalDaemon {
-        let label = "This computer";
+        let label = t!("This computer");
         if dir.join("meshd.json").exists() && self.answers(dir).await {
-            return found(NATIVE, label, LocalState::Ready, format!("A daemon is running here ({}).", dir.display()), &[], &[]);
+            return found(NATIVE, label, LocalState::Ready, t!("A daemon is running here ({dir}).", dir = dir.display()), &[], &[]);
         }
-        if run("schtasks", &["/Query", "/TN", TASK], "", Duration::from_secs(15)).await.is_ok_and(|o| o.ok) {
-            let detail = format!("agent-mesh is installed but its daemon isn't running (the logon task {TASK}).");
+        if run("schtasks", &["/Query", "/TN", TASK], "", Duration::from_secs(15)).await.is_ok_and(|o| o.ok) { // lang:ok: a command argument
+            let detail = t!("agent-mesh is installed but its daemon isn't running (the logon task {task}).", task = TASK);
             return found(NATIVE, label, LocalState::NotRunning, detail, &[LocalFix::Start], &[]);
         }
-        let detail = "No agent-mesh daemon is set up on this computer. Reinstall the app to set it up (its installer does), or connect to a daemon in WSL or on another machine.";
+        let detail = t!("No agent-mesh daemon is set up on this computer. Reinstall the app to set it up (its installer does), or connect to a daemon in WSL or on another machine.");
         found(NATIVE, label, LocalState::NotInstalled, detail, &[], &[])
     }
 }
@@ -259,6 +260,7 @@ pub(crate) async fn find_distro(host: WeakHost, mut state: watch::Receiver<Arc<H
 
 /// Opens `$2` of the worktree `$1` with the program and arguments that follow, resolved through symlinks and held to the
 /// worktree as the daemon's `OpenInEditor` holds it. Every value arrives as an argument of its own.
+// lang:ok: a shell script run in WSL
 const EDIT: &str = r#"
 # The PATH of the user's own login shell, as the daemon resolves it.
 p=$("${SHELL:-/bin/sh}" -lc 'printf "\n@@P%s\n" "$(printenv PATH)"' </dev/null 2>/dev/null | sed -n 's/^@@P//p' | tail -n 1)
@@ -276,10 +278,10 @@ exec "$@" "$file" >/dev/null 2>&1 </dev/null
 async fn open_in_distro(distro: &str, worktree: &str, path: &str, editor: &str) -> Result<()> {
     let editor: Vec<&str> = editor.split_whitespace().collect();
     if editor.first().is_none_or(|program| program.starts_with('-')) {
-        return Err(Error::refused("no editor is set: give `editor.command` a program such as `code`"));
+        return Err(Error::refused(t!("no editor is set: give `editor.command` a program such as `code`")));
     }
     if !worktree.starts_with('/') {
-        return Err(Error::refused("this agent has no worktree of its own to open"));
+        return Err(Error::refused(t!("this agent has no worktree of its own to open")));
     }
     let file = match path {
         "" => worktree.to_owned(),
@@ -292,8 +294,8 @@ async fn open_in_distro(distro: &str, worktree: &str, path: &str, editor: &str) 
     command.args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
     #[cfg(windows)]
     command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-    let mut child = command.spawn().map_err(|e| Error::unreachable(format!("wsl.exe can't be run: {e}")))?;
-    let (Some(mut stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else { return Err(Error::internal("the program has no output")) };
+    let mut child = command.spawn().map_err(|e| Error::unreachable(t!("wsl.exe can't be run: {e}", e = e)))?;
+    let (Some(mut stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else { return Err(Error::internal(t!("the program has no output"))) };
     let mut lines = BufReader::new(stdout).lines();
     let said = timeout(Duration::from_secs(30), async {
         let _ = stdin.write_all(EDIT.as_bytes()).await;
@@ -314,7 +316,7 @@ async fn open_in_distro(distro: &str, worktree: &str, path: &str, editor: &str) 
     match said {
         Ok(Some(said)) if said == "ok=1" => Ok(()),
         Ok(Some(said)) => Err(Error::refused(said.strip_prefix("err=").unwrap_or(&said))),
-        _ => Err(Error::unreachable(format!("the editor did not start in {distro}"))),
+        _ => Err(Error::unreachable(t!("the editor did not start in {distro}", distro = distro))),
     }
 }
 
@@ -339,7 +341,7 @@ impl Host {
                 return api.open_in_editor(OpenInEditorRequest { agent: id, path, ..Default::default() }).await.map(|_| ());
             };
             if peer {
-                return Err(Error::refused("a peer's checkout is not opened"));
+                return Err(Error::refused(t!("a peer's checkout is not opened")));
             }
             let settings = api.list_settings(ListSettingsRequest { prefix: "editor.command".to_owned() }).await?.settings;
             let editor = settings.iter().filter(|s| s.key == "editor.command").find_map(|s| crate::json::from_value(s.value.as_ref()?).as_str().map(str::to_owned)).unwrap_or_default();
@@ -353,13 +355,13 @@ fn folder(name: &str) -> Option<PathBuf> {
 }
 
 fn home() -> Result<PathBuf> {
-    folder(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).ok_or_else(|| Error::internal("this account has no home folder"))
+    folder(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).ok_or_else(|| Error::internal(t!("this account has no home folder")))
 }
 
 /// Where the installed daemon keeps its state; `mesh` finds it the same way.
 fn state_dir() -> Result<PathBuf> {
     if cfg!(windows) {
-        let base = folder("LOCALAPPDATA").map_or_else(|| home().map(|h| h.join("AppData").join("Local")), Ok)?;
+        let base = folder("LOCALAPPDATA").map_or_else(|| home().map(|h| h.join("AppData").join("Local")), Ok)?; // lang:ok: a Windows folder name
         return Ok(base.join("agent-mesh").join("state"));
     }
     let base = folder("XDG_STATE_HOME").map_or_else(|| home().map(|h| h.join(".local/state")), Ok)?;
@@ -377,7 +379,7 @@ fn service_file() -> Result<PathBuf> {
 
 fn computer_name() -> String {
     let name = std::env::var("COMPUTERNAME").ok().or_else(|| std::fs::read_to_string("/proc/sys/kernel/hostname").ok());
-    name.map(|n| n.trim().to_owned()).filter(|n| !n.is_empty()).unwrap_or_else(|| "This computer".into())
+    name.map(|n| n.trim().to_owned()).filter(|n| !n.is_empty()).unwrap_or_else(|| t!("This computer").to_owned())
 }
 
 /// How a program ended.
@@ -397,7 +399,7 @@ impl Output {
     fn done(&self) -> Result<()> {
         match (self.marked("err"), self.marked("ok")) {
             (Some(why), _) => Err(Error::internal(why)),
-            (None, None) => Err(Error::internal("the fix did not run")),
+            (None, None) => Err(Error::internal(t!("the fix did not run"))),
             _ => Ok(()),
         }
     }
@@ -418,8 +420,8 @@ async fn run(program: &str, args: &[&str], input: &str, most: Duration) -> Resul
     command.args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     #[cfg(windows)]
     command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-    let mut child = command.spawn().map_err(|e| Error::unreachable(format!("{program} can't be run: {e}")))?;
-    let (Some(mut stdin), Some(stdout), Some(stderr)) = (child.stdin.take(), child.stdout.take(), child.stderr.take()) else { return Err(Error::internal("the program has no output")) };
+    let mut child = command.spawn().map_err(|e| Error::unreachable(t!("{program} can't be run: {e}", program = program, e = e)))?;
+    let (Some(mut stdin), Some(stdout), Some(stderr)) = (child.stdin.take(), child.stdout.take(), child.stderr.take()) else { return Err(Error::internal(t!("the program has no output"))) };
     let work = async {
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let write = async {
@@ -432,14 +434,14 @@ async fn run(program: &str, args: &[&str], input: &str, most: Duration) -> Resul
         let ok = child.wait().await.is_ok_and(|s| s.success());
         Output { ok, out, err }
     };
-    timeout(most, work).await.map_err(|_| Error::unreachable(format!("{program} did not end in time")))
+    timeout(most, work).await.map_err(|_| Error::unreachable(t!("{program} did not end in time", program = program)))
 }
 
 async fn start_native() -> Result<()> {
     let most = Duration::from_secs(30);
     if cfg!(windows) {
-        let o = run("schtasks", &["/Run", "/TN", TASK], "", most).await?;
-        return if o.ok { Ok(()) } else { Err(Error::internal(format!("schtasks /Run /TN {TASK} failed: {}", o.said()))) };
+        let o = run("schtasks", &["/Run", "/TN", TASK], "", most).await?; // lang:ok: a command argument
+        return if o.ok { Ok(()) } else { Err(Error::internal(t!("schtasks /Run /TN {task} failed: {output}", task = TASK, output = o.said()))) };
     }
     if cfg!(target_os = "macos") {
         let id = run("id", &["-u"], "", most).await?;
@@ -449,10 +451,10 @@ async fn start_native() -> Result<()> {
             return Ok(());
         }
         let o = run("launchctl", &["bootstrap", &domain, &service_file()?.to_string_lossy()], "", most).await?;
-        return if o.ok { Ok(()) } else { Err(Error::internal(format!("launchctl could not start {LAUNCH_AGENT}: {}", o.said()))) };
+        return if o.ok { Ok(()) } else { Err(Error::internal(t!("launchctl could not start {agent}: {output}", agent = LAUNCH_AGENT, output = o.said()))) };
     }
     let o = run("systemctl", &["--user", "enable", "--now", "agent-mesh"], "", most).await?;
-    if o.ok { Ok(()) } else { Err(Error::internal(format!("systemctl --user enable --now agent-mesh failed: {}", o.said()))) }
+    if o.ok { Ok(()) } else { Err(Error::internal(t!("systemctl --user enable --now agent-mesh failed: {output}", output = o.said()))) }
 }
 
 /// The part of a release archive's name that says for which machine it is.
@@ -472,12 +474,12 @@ fn archive_target() -> Option<String> {
 
 /// Installs the daemon from the newest release, once its archive is the one the release's signature vouches for.
 async fn install(dir: &Path) -> Result<()> {
-    let target = archive_target().ok_or_else(|| Error::refused("there is no agent-mesh daemon release for this machine"))?;
-    let release = newest().await?.ok_or_else(|| Error::unreachable("GitHub lists no agent-mesh release to install"))?;
+    let target = archive_target().ok_or_else(|| Error::refused(t!("there is no agent-mesh daemon release for this machine")))?;
+    let release = newest().await?.ok_or_else(|| Error::unreachable(t!("GitHub lists no agent-mesh release to install")))?;
     let tree = format!("agent-mesh_{}_{target}", release.tag);
     let name = format!("{tree}.tar.gz");
-    let sum = release.sum_of(&name).await?.ok_or_else(|| Error::refused(format!("the release's SHA256SUMS does not list {name}")))?;
-    let io = |e: std::io::Error| Error::internal(format!("couldn't prepare the install: {e}"));
+    let sum = release.sum_of(&name).await?.ok_or_else(|| Error::refused(t!("the release's SHA256SUMS does not list {name}", name = name)))?;
+    let io = |e: std::io::Error| Error::internal(t!("couldn't prepare the install: {e}", e = e));
     let _ = tokio::fs::remove_dir_all(dir).await;
     tokio::fs::create_dir_all(dir).await.map_err(io)?;
     let done = async {
@@ -485,11 +487,11 @@ async fn install(dir: &Path) -> Result<()> {
         release.download(&name, &sum, &archive).await?;
         let o = run("tar", &["-xzf", &archive.to_string_lossy(), "-C", &dir.to_string_lossy()], "", Duration::from_secs(120)).await?;
         if !o.ok {
-            return Err(Error::internal(format!("the release archive could not be unpacked: {}", o.said())));
+            return Err(Error::internal(t!("the release archive could not be unpacked: {output}", output = o.said())));
         }
         let script = dir.join(&tree).join("install.sh");
         let o = run("bash", &[&script.to_string_lossy(), "--versioned"], "", Duration::from_secs(180)).await?;
-        if o.ok { Ok(()) } else { Err(Error::internal(format!("install.sh failed: {}", o.said()))) }
+        if o.ok { Ok(()) } else { Err(Error::internal(t!("install.sh failed: {output}", output = o.said()))) }
     }
     .await;
     let _ = tokio::fs::remove_dir_all(dir).await;
@@ -500,6 +502,7 @@ async fn install(dir: &Path) -> Result<()> {
 
 // Each script goes to a login shell on its input, so nothing is quoted through wsl.exe's command line, and answers in
 // lines marked `@@MESH key=value`.
+// lang:ok: a shell script run in WSL
 const PROBE: &str = r#"
 PATH="$HOME/.local/bin:$HOME/.local/lib/agent-mesh/current/bin:$PATH"
 state="${XDG_STATE_HOME:-$HOME/.local/state}/agent-mesh-daemon"
@@ -510,10 +513,12 @@ if h=$(mesh hello 2>/dev/null </dev/null); then echo "@@MESH hello=$(printf '%s'
 if [ -e "$HOME/.config/systemd/user/agent-mesh.service.d/listen.conf" ]; then echo "@@MESH listenconf=1"; fi
 "#;
 
+// lang:ok: a shell script run in WSL
 const START: &str = r#"
 systemctl --user enable --now agent-mesh >/dev/null 2>&1 </dev/null && echo "@@MESH ok=1" || echo "@@MESH err=systemctl --user enable --now agent-mesh failed"
 "#;
 
+// lang:ok: a shell script run in WSL
 const LISTEN: &str = r#"
 d="$HOME/.config/systemd/user/agent-mesh.service.d"
 f="$d/listen.conf"
@@ -524,6 +529,7 @@ mkdir -p "$d" && printf '[Service]\nEnvironment="AGENT_MESH_LISTEN=127.0.0.1:944
 "#;
 
 /// `PORT` is replaced by a number.
+// lang:ok: a shell script run in WSL
 const PAIR: &str = r#"
 PATH="$HOME/.local/bin:$HOME/.local/lib/agent-mesh/current/bin:$PATH"
 e=$(mktemp)
@@ -541,8 +547,8 @@ async fn pair_in(distro: &str, port: u16) -> Result<PairingLink> {
         uri: String,
     }
     let o = in_distro(distro, &PAIR.replace("PORT", &port.to_string()), Duration::from_secs(30)).await?;
-    let pair = o.marked("pair").ok_or_else(|| Error::internal(o.marked("err").unwrap_or_else(|| format!("couldn't make a pairing link in {distro}"))))?;
-    let pair: Pair = serde_json::from_str(&pair).map_err(|_| Error::internal(format!("{distro} answered, but not with a pairing link")))?;
+    let pair = o.marked("pair").ok_or_else(|| Error::internal(o.marked("err").unwrap_or_else(|| t!("couldn't make a pairing link in {distro}", distro = distro))))?;
+    let pair: Pair = serde_json::from_str(&pair).map_err(|_| Error::internal(t!("{distro} answered, but not with a pairing link", distro = distro)))?;
     PairingLink::parse(&pair.uri)
 }
 
@@ -594,30 +600,27 @@ async fn look_into(distro: String) -> LocalDaemon {
     let found = |state, detail: String, fixes: &[LocalFix], commands: &[&str]| found(&id, &label, state, detail, fixes, commands);
     let p = probe(&distro).await;
     if !p.installed {
-        return found(LocalState::NotInstalled, format!("agent-mesh isn't installed in {distro}. Run these inside it, then look again."), &[], &INSTALL);
+        return found(LocalState::NotInstalled, t!("agent-mesh isn't installed in {distro}. Run these inside it, then look again.", distro = distro), &[], &INSTALL);
     }
     let Some(capabilities) = &p.capabilities else {
-        let detail = format!("agent-mesh is installed in {distro} but its daemon isn't running");
         return if p.systemd {
-            found(LocalState::NotRunning, detail + ".", &[LocalFix::Start], &[])
+            found(LocalState::NotRunning, t!("agent-mesh is installed in {distro} but its daemon isn't running.", distro = distro), &[LocalFix::Start], &[])
         } else {
-            found(LocalState::NotRunning, detail + ", and this distro has no systemd to start it: run meshd by hand.", &[], &[])
+            found(LocalState::NotRunning, t!("agent-mesh is installed in {distro} but its daemon isn't running, and this distro has no systemd to start it: run meshd by hand.", distro = distro), &[], &[])
         };
     };
     let Some(port) = p.port().filter(|_| capabilities.iter().any(|c| c == "tls")) else {
-        let detail = format!("The daemon in {distro} runs, but only for programs inside WSL: Windows can't reach it until it listens on a local address.");
+        let detail = t!("The daemon in {distro} runs, but only for programs inside WSL: Windows can't reach it until it listens on a local address.", distro = distro);
         return if p.systemd && !p.listen_conf {
             found(LocalState::NotListening, detail, &[LocalFix::Listen], &[])
         } else {
-            found(LocalState::NotListening, detail, &[], &["AGENT_MESH_LISTEN=127.0.0.1:9443 (a drop-in of agent-mesh.service, then restart it)"])
+            found(LocalState::NotListening, detail, &[], &["AGENT_MESH_LISTEN=127.0.0.1:9443 (a drop-in of agent-mesh.service, then restart it)"]) // lang:ok: a command the user copies
         };
     };
     if reaches(port, p.fingerprint).await {
-        return found(LocalState::Ready, format!("The daemon in {distro} is running and reachable at 127.0.0.1:{port}."), &[], &[]);
+        return found(LocalState::Ready, t!("The daemon in {distro} is running and reachable at 127.0.0.1:{port}.", distro = distro, port = port), &[], &[]);
     }
-    let detail = format!(
-        "The daemon in {distro} listens on port {port}, but Windows can't reach 127.0.0.1:{port} (or the certificate differs). Mirrored networking (\"networkingMode=mirrored\" in .wslconfig) makes WSL's local ports Windows' own."
-    );
+    let detail = t!("The daemon in {distro} listens on port {port}, but Windows can't reach 127.0.0.1:{port} (or the certificate differs). Mirrored networking (\"networkingMode=mirrored\" in .wslconfig) makes WSL's local ports Windows' own.", distro = distro, port = port);
     found(LocalState::Unreachable, detail, &[], &[])
 }
 
@@ -636,11 +639,11 @@ async fn reaches(port: u16, fingerprint: String) -> bool {
 async fn scan_wsl() -> Vec<LocalDaemon> {
     let none = |detail: &str, command: &str| vec![found("wsl", "WSL", LocalState::NotInstalled, detail, &[], &[command])];
     let Ok(o) = run("wsl.exe", &["-l", "-q"], "", Duration::from_secs(15)).await else {
-        return none("Windows Subsystem for Linux isn't set up here, and the agent-mesh daemon can run in it. Install it (and a distro), or connect to a daemon on another machine.", "wsl --install");
+        return none(t!("Windows Subsystem for Linux isn't set up here, and the agent-mesh daemon can run in it. Install it (and a distro), or connect to a daemon on another machine."), "wsl --install");
     };
     let distros = if o.ok { distros(&o.out) } else { Vec::new() };
     if distros.is_empty() {
-        return none("WSL has no Linux distro yet, and the agent-mesh daemon runs in one. Install one, then look again.", "wsl --install -d Ubuntu");
+        return none(t!("WSL has no Linux distro yet, and the agent-mesh daemon runs in one. Install one, then look again."), "wsl --install -d Ubuntu"); // lang:ok: a command the user runs
     }
     futures_util::future::join_all(distros.into_iter().map(look_into)).await
 }

@@ -8,6 +8,7 @@ use std::time::SystemTime;
 
 use prost_types::Timestamp;
 
+use crate::en;
 use crate::lists::Lists;
 use crate::proto::event::Payload;
 use crate::proto::subscribe_events_response::Frame;
@@ -477,7 +478,7 @@ impl HostState {
             Some(Payload::UserNotice(p)) => p.clone(),
             // Nothing waits on a refusal, so it is only a line of what happened.
             Some(Payload::PermissionChanged(p)) if p.state == "refused" => {
-                UserNotice { kind: p.state.clone(), title: format!("{} was refused {}", p.agent_name, p.tool), body: p.summary.clone(), agent_id: e.agent_id.clone(), ..Default::default() }
+                UserNotice { kind: p.state.clone(), title: en!("{agent} was refused {tool}", agent = p.agent_name, tool = p.tool), body: p.summary.clone(), agent_id: e.agent_id.clone(), ..Default::default() }
             }
             _ => return,
         };

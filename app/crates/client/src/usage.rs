@@ -3,6 +3,7 @@
 use crate::models::{Vendor, cli_name};
 use crate::proto::{AgyTierPick, AgyUsageRow, ClaudeUsage, CliModels, CliUsageWindow, GetUsageResponse, GoUsageWindow, ModelHold, PlanCost, UsageGap, UsageGapReason};
 use crate::state::millis;
+use crate::{en, t};
 
 /// The usage of a host's plans, as last read.
 #[derive(Clone, Debug, Default)]
@@ -46,10 +47,10 @@ pub struct Gap {
 impl Gap {
     fn of(g: &UsageGap) -> Self {
         let word = match g.reason() {
-            UsageGapReason::NoLimit => "No limit",
-            UsageGapReason::Off => "Off now",
-            UsageGapReason::NotReported => "Not reported",
-            UsageGapReason::Unspecified => "No figure",
+            UsageGapReason::NoLimit => en!("No limit"),
+            UsageGapReason::Off => en!("Off now"),
+            UsageGapReason::NotReported => en!("Not reported"),
+            UsageGapReason::Unspecified => en!("No figure"),
         };
         Self { span: span_of(&g.window), word, about: g.about.clone() }
     }
@@ -121,7 +122,7 @@ impl Window {
 impl Quota {
     /// What tells the account from the others of its CLI.
     pub fn account_label(&self) -> &str {
-        if self.account.is_empty() { "default" } else { &self.account_name }
+        if self.account.is_empty() { t!("default") } else { &self.account_name }
     }
 
     /// The name of a CLI shown with this one account.
@@ -131,7 +132,7 @@ impl Quota {
 
     /// Why there is no window of a span; an older host doesn't say.
     pub fn gap(&self, span: Span) -> Gap {
-        self.gaps.iter().find(|g| g.span == span).cloned().unwrap_or(Gap { span, word: "No figure", about: "This computer's agent-mesh is too old to say why".into() })
+        self.gaps.iter().find(|g| g.span == span).cloned().unwrap_or(Gap { span, word: en!("No figure"), about: en!("This computer's agent-mesh is too old to say why") })
     }
 
     fn shown(&self) -> impl Iterator<Item = &Window> {
@@ -183,10 +184,10 @@ pub struct Hold {
 impl Hold {
     fn of(h: &ModelHold) -> Self {
         let model = match h.model.as_str() {
-            "opencode-go/*" => "every OpenCode Go model",
-            "*" => "every model",
-            "denied" => "every model (access denied)",
-            m => m,
+            "opencode-go/*" => t!("every OpenCode Go model"),
+            "*" => t!("every model").to_owned(),
+            "denied" => t!("every model (access denied)").to_owned(),
+            m => m.to_owned(),
         };
         Self { label: format!("{} {model}", h.kind), kind: h.kind.clone(), model: h.model.clone(), account: h.account.clone(), until: h.until.map(|t| millis(Some(t))), about: h.about.clone() }
     }
@@ -224,9 +225,9 @@ fn quotas(claude: Option<&ClaudeUsage>, agy: &[AgyUsageRow], tiers: &[AgyTierPic
             out.push(Quota { vendor, name: name.to_owned(), account, account_name, cli: cli.to_owned(), windows, gaps: Vec::new() });
         }
     };
-    add(Vendor::Claude, "claude", "Claude", claude.map(claude_windows).unwrap_or_default());
+    add(Vendor::Claude, "claude", "Claude", claude.map(claude_windows).unwrap_or_default()); // lang:ok: a CLI name
     add(Vendor::Gemini, "agy", "agy", agy_windows(agy, tiers));
-    add(Vendor::OpenCode, "opencode", "OpenCode Go", go.iter().map(go_window).collect());
+    add(Vendor::OpenCode, "opencode", "OpenCode Go", go.iter().map(go_window).collect()); // lang:ok: a plan name
     let mut kinds: Vec<&str> = Vec::new();
     for w in other {
         if !kinds.contains(&w.cli.as_str()) {
@@ -242,7 +243,7 @@ fn quotas(claude: Option<&ClaudeUsage>, agy: &[AgyUsageRow], tiers: &[AgyTierPic
 fn claude_windows(c: &ClaudeUsage) -> Vec<Window> {
     let windows = c.windows.iter().map(|w| {
         let text = format!("{} {}", w.key, w.label).to_lowercase();
-        let family = ["Opus", "Sonnet"].into_iter().find(|f| text.contains(&f.to_lowercase()));
+        let family = ["Opus", "Sonnet"].into_iter().find(|f| text.contains(&f.to_lowercase())); // lang:ok: model family names
         let span = span_of(&text);
         let short = match span {
             Span::Hours => "5h",
@@ -251,7 +252,7 @@ fn claude_windows(c: &ClaudeUsage) -> Vec<Window> {
         };
         let window = Window {
             label: family.map_or_else(|| short.to_owned(), |f| if short == w.label { short.to_owned() } else { format!("{short} {f}") }),
-            title: format!("Claude {}", w.label),
+            title: format!("Claude {}", w.label), // lang:ok: a CLI name and the host's window label
             span,
             used: w.used,
             reserve: f64::from(w.reserve),
@@ -296,7 +297,7 @@ fn agy_windows(rows: &[AgyUsageRow], tiers: &[AgyTierPick]) -> Vec<Window> {
             let full = format!("{} {}", r.group, r.label).trim().to_owned();
             Window {
                 label: if clash { full.clone() } else { name(r) },
-                title: format!("agy {full}"),
+                title: format!("agy {full}"), // lang:ok: a CLI name and the host's window label
                 span: span_of(&full.to_lowercase()),
                 used: f64::from(100 - r.left),
                 reserve: f64::from(r.reserve),
@@ -325,14 +326,14 @@ fn starts_on(t: &AgyTierPick, r: &AgyUsageRow) -> bool {
 
 fn go_window(w: &GoUsageWindow) -> Window {
     let pace = match w.pace.as_str() {
-        "ahead" => "Running ahead of the window: it would hit the limit before the reset",
+        "ahead" => t!("Running ahead of the window: it would hit the limit before the reset"),
         // Room to spare needs no warning.
         "under" => "",
         p => p,
     };
     Window {
         label: w.label.clone(),
-        title: format!("OpenCode Go {}", w.label),
+        title: format!("OpenCode Go {}", w.label), // lang:ok: a plan name and the host's window label
         span: span_of(&format!("{} {}", w.key, w.label).to_lowercase()),
         used: w.used,
         reserve: w.reserve,
@@ -360,7 +361,7 @@ fn cli_window(w: &CliUsageWindow) -> Window {
         resets: String::new(),
         elapsed: 0.0,
         pace: String::new(),
-        worth: if w.plan.is_empty() { String::new() } else { format!("{} plan", w.plan) },
+        worth: if w.plan.is_empty() { String::new() } else { t!("{plan} plan", plan = w.plan) },
         minor: false,
     }
 }
@@ -428,7 +429,7 @@ pub fn held_lines(holds: &[Hold], listed: &[CliModels], name: impl Fn(&str, &str
         let mut by_name: Vec<(String, Vec<Hold>)> = Vec::new();
         for h in holds {
             let said = match h.model.as_str() {
-                "opencode-go/*" => "Every OpenCode Go model".to_owned(),
+                "opencode-go/*" => t!("Every OpenCode Go model").to_owned(),
                 id => name(kind, id),
             };
             match by_name.iter_mut().find(|(n, _)| *n == said) {
@@ -478,8 +479,8 @@ impl PlanUse {
             _ => "n/a".into(),
         };
         let role = |r: &str| match r {
-            "review" => "Reviews".to_owned(),
-            "lookup" => "Lookups".to_owned(),
+            "review" => t!("Reviews").to_owned(),
+            "lookup" => t!("Lookups").to_owned(),
             r => crate::words::capitalized(r),
         };
         Self {
@@ -487,7 +488,7 @@ impl PlanUse {
             label: p.label.clone(),
             vendor: Vendor::of_cli(if p.plan.starts_with("opencode") { "opencode" } else { &p.plan }),
             count: p.tokens,
-            tokens: format!("{}{} tokens", about(&p.tokens_basis), tokens(p.tokens)),
+            tokens: if about(&p.tokens_basis).is_empty() { en!("{count} tokens", count = tokens(p.tokens)) } else { en!("≈ {count} tokens", count = tokens(p.tokens)) },
             tokens_note: p.tokens_note.clone(),
             percent,
             percent_note: p.percent_note.clone(),

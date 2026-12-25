@@ -11,6 +11,7 @@ use opus::{Application, Bitrate, Channels, Encoder};
 use tokio::sync::mpsc::UnboundedSender;
 
 use crate::error::{Error, Result};
+use crate::t;
 
 const RATE: usize = 48_000;
 /// 20 ms, Opus' usual.
@@ -49,7 +50,7 @@ impl Capture {
     pub async fn start(from: Source, since: Instant, pieces: UnboundedSender<Piece>, level: impl Fn(f32) + Send + 'static) -> Result<Self> {
         let (samples, heard) = mpsc::channel();
         let source = source::open(from, samples).await?;
-        std::thread::Builder::new().name("audio".into()).spawn(move || write(&heard, since, &pieces, &level)).map_err(|e| Error::internal(format!("couldn't start the recorder: {e}")))?;
+        std::thread::Builder::new().name("audio".into()).spawn(move || write(&heard, since, &pieces, &level)).map_err(|e| Error::internal(t!("couldn't start the recorder: {e}", e = e)))?;
         Ok(Self { _source: source })
     }
 }
@@ -187,7 +188,6 @@ mod source {
     /// PulseAudio's recorder, which PipeWire answers too, and ALSA's for a machine without either.
     const PAREC: [&str; 6] = ["--raw", "--format=s16le", "--rate=48000", "--channels=1", "--latency-msec=50", "--client-name=agent-mesh"];
     const ARECORD: [&str; 9] = ["-q", "-t", "raw", "-f", "S16_LE", "-r", "48000", "-c", "1"];
-    const NEEDED: &str = "install pulseaudio-utils (it brings parec and pactl)";
 
     pub struct Open(JoinHandle<()>);
 
@@ -208,7 +208,7 @@ mod source {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound && from == Source::Microphone => spawn("arecord", &ARECORD)?,
             other => other?,
         };
-        let out = child.stdout.take().ok_or_else(|| std::io::Error::other("no output"))?;
+        let out = child.stdout.take().ok_or_else(|| std::io::Error::other("no output"))?; // lang:ok: a system error detail, never shown alone
         Ok((child, out))
     }
 
@@ -235,8 +235,8 @@ mod source {
 
     pub async fn open(from: Source, samples: Sender<Vec<f32>>) -> Result<Open> {
         let failed = |e: std::io::Error| match (e.kind(), from) {
-            (std::io::ErrorKind::NotFound, _) => Error::refused(format!("Nothing here can record sound: {NEEDED}.")),
-            _ => Error::internal(format!("the recorder can't be run: {e}")),
+            (std::io::ErrorKind::NotFound, _) => Error::refused(t!("Nothing here can record sound: install pulseaudio-utils (it brings parec and pactl).")),
+            _ => Error::internal(t!("the recorder can't be run: {e}", e = e)),
         };
         let (mut child, mut out) = run(from).map_err(failed)?;
         // One that can't open its device ends at once; the first sound is only waited for, and none of it is dropped: a lost
@@ -245,8 +245,8 @@ mod source {
         let read = timeout(Duration::from_millis(700), out.read(&mut first)).await;
         if matches!(read, Ok(Ok(0) | Err(_))) {
             return Err(Error::refused(match from {
-                Source::Microphone => "No microphone was found, or it can't be opened.",
-                Source::Machine => "This computer's output can't be recorded.",
+                Source::Microphone => t!("No microphone was found, or it can't be opened."),
+                Source::Machine => t!("This computer's output can't be recorded."),
             }));
         }
         let mut read = read.map_or(0, |r| r.unwrap_or(0));
@@ -268,8 +268,8 @@ mod source {
         let ask = Command::new("pactl").arg("get-default-sink").stdin(Stdio::null()).stderr(Stdio::null()).kill_on_drop(true).output();
         match timeout(Duration::from_secs(4), ask).await {
             Ok(Ok(o)) if o.status.success() && !o.stdout.trim_ascii().is_empty() => None,
-            Ok(Err(e)) if e.kind() == std::io::ErrorKind::NotFound => Some(format!("Recording this computer's audio needs PulseAudio or PipeWire: {NEEDED}.")),
-            _ => Some("This computer has no audio output that can be recorded.".into()),
+            Ok(Err(e)) if e.kind() == std::io::ErrorKind::NotFound => Some(t!("Recording this computer's audio needs PulseAudio or PipeWire: install pulseaudio-utils (it brings parec and pactl).").to_owned()),
+            _ => Some(t!("This computer has no audio output that can be recorded.").to_owned()),
         }
     }
 }
@@ -322,7 +322,7 @@ mod source {
             }
         };
         std::thread::Builder::new().name("sound".into()).spawn(work).map_err(|e| Error::internal(e.to_string()))?;
-        open.await.map_err(|_| Error::internal("the recorder stopped"))??;
+        open.await.map_err(|_| Error::internal(t!("the recorder stopped")))??;
         Ok(Open(tell))
     }
 
@@ -330,17 +330,17 @@ mod source {
         let host = cpal::default_host();
         let none = || {
             Error::refused(match from {
-                Source::Microphone => "No microphone was found.",
-                Source::Machine => "This computer has no audio output to record.",
+                Source::Microphone => t!("No microphone was found."),
+                Source::Machine => t!("This computer has no audio output to record."),
             })
         };
         let failed = |e: cpal::Error| {
             Error::refused(match (e.kind(), from) {
-                (ErrorKind::PermissionDenied, Source::Microphone) => "The microphone is blocked: allow it for the app in the system settings.".into(),
-                (ErrorKind::PermissionDenied, Source::Machine) => "The computer's audio is blocked: allow it for the app in the system settings.".into(),
-                (ErrorKind::DeviceBusy, _) => "The device is in use by another app.".into(),
+                (ErrorKind::PermissionDenied, Source::Microphone) => t!("The microphone is blocked: allow it for the app in the system settings.").into(),
+                (ErrorKind::PermissionDenied, Source::Machine) => t!("The computer's audio is blocked: allow it for the app in the system settings.").into(),
+                (ErrorKind::DeviceBusy, _) => t!("The device is in use by another app.").into(),
                 (ErrorKind::DeviceNotAvailable, _) => return none(),
-                _ => format!("the sound can't be recorded: {e}"),
+                _ => t!("the sound can't be recorded: {e}", e = e),
             })
         };
         // An output opened as an input is what it plays.

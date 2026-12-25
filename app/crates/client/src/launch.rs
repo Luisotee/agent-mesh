@@ -13,6 +13,7 @@ use crate::proto::{
     SpawnAgentRequest, StartProjectRequest, StartRunRequest, StopRunRequest,
 };
 use crate::rpc::Call;
+use crate::{en, t};
 use crate::words::repo_name;
 
 /// What to start.
@@ -92,11 +93,11 @@ impl Host {
         let api = self.api();
         let typed = new.text.trim();
         if typed.is_empty() && new.files.is_empty() {
-            return Err(Error::invalid("write the first message"));
+            return Err(Error::invalid(t!("write the first message")));
         }
         // A paired host would be given paths of this one.
         if !new.files.is_empty() && !new.host.is_empty() {
-            return Err(Error::invalid("files can't be sent to a worker on another host: start it without them"));
+            return Err(Error::invalid(t!("files can't be sent to a worker on another host: start it without them")));
         }
         let run = match &new.role {
             NewRole::Worker { .. } => None,
@@ -159,7 +160,7 @@ impl Host {
         let api = self.api();
         let typed = new.text.trim();
         if typed.is_empty() && new.files.is_empty() {
-            return Err(Error::invalid("write the first message"));
+            return Err(Error::invalid(t!("write the first message")));
         }
         let again = place.run.is_some();
         let run = match place.run.take() {
@@ -182,7 +183,7 @@ impl Host {
             let mut lead = root_request(&new, &with_attachments(&paths, typed), run.clone());
             lead.slug = "lead".into();
             let request = StartProjectRequest { path: place.path, url: place.url, name: place.name, first_commit_seen: place.first_commit_seen, lead: Some(lead), ..Default::default() };
-            api.start_project(request).await?.start.ok_or_else(|| Error::internal("the host started nothing"))
+            api.start_project(request).await?.start.ok_or_else(|| Error::internal(t!("the host started nothing")))
         }
         .await;
         if started.is_err() && !again {
@@ -197,7 +198,7 @@ impl Host {
         let titled = if typed.is_empty() { new.files.iter().map(Upload::name).collect::<Vec<_>>().join(", ") } else { typed.to_owned() };
         // The host gives it a better title once it has read the message.
         let request = StartRunRequest { title: title_of(&titled), auto_title: true, autonomy: new.autonomy.clone(), ..Default::default() };
-        self.api().start_run(request).await?.run.ok_or_else(|| Error::internal("the host started no run"))
+        self.api().start_run(request).await?.run.ok_or_else(|| Error::internal(t!("the host started no run")))
     }
 
     /// Stores a first message's files on the host; their paths there.
@@ -206,7 +207,7 @@ impl Host {
         for file in files {
             let path = self.upload_now(into.to_owned(), file.clone()).await.map_err(|e| {
                 // A host of before knows no files for an agent that isn't there yet.
-                let why = if e.code == Code::NotFound { "update the host to send files with a first message".to_owned() } else { e.message };
+                let why = if e.code == Code::NotFound { t!("update the host to send files with a first message").to_owned() } else { e.message };
                 Error::invalid(format!("{}: {why}", file.name()))
             })?;
             paths.push(path);
@@ -250,7 +251,7 @@ impl Host {
                 }
             }
         }
-        self.api().spawn_agent(request).await?.agent.ok_or_else(|| Error::internal("the host started no agent"))
+        self.api().spawn_agent(request).await?.agent.ok_or_else(|| Error::internal(t!("the host started no agent")))
     }
 }
 
@@ -287,11 +288,11 @@ fn slug_of(text: &str) -> String {
 
 /// The options offered as switches for a CLI: the flag, and what it does. Any other argument is typed.
 pub fn launch_flags(kind: &str) -> &'static [(&'static str, &'static str)] {
-    const BROWSE: (&str, &str) = ("--chrome", "Your browser (browse)");
+    const BROWSE: (&str, &str) = ("--chrome", en!("Your browser (browse)"));
     match kind {
-        "claude" => &[("--chrome", "Your Chrome (Claude in Chrome)")],
-        "agy" => &[BROWSE, ("--sandbox", "Run in agy’s sandbox")],
-        "opencode" => &[BROWSE, ("--print-logs", "Print logs to stderr")],
+        "claude" => &[("--chrome", en!("Your Chrome (Claude in Chrome)"))],
+        "agy" => &[BROWSE, ("--sandbox", en!("Run in agy’s sandbox"))],
+        "opencode" => &[BROWSE, ("--print-logs", en!("Print logs to stderr"))],
         "codex" | "cursor" => &[BROWSE],
         _ => &[],
     }
@@ -382,7 +383,7 @@ impl Host {
         let data = match what {
             Upload::Data { data, .. } => data,
             Upload::File(path) => {
-                let unread = |e: std::io::Error| Error::invalid(format!("that file can't be read: {e}"));
+                let unread = |e: std::io::Error| Error::invalid(t!("that file can't be read: {e}", e = e));
                 let file = tokio::fs::File::open(&path).await.map_err(unread)?;
                 let mut data = Vec::new();
                 file.take(MAX_ATTACHMENT as u64 + 1).read_to_end(&mut data).await.map_err(unread)?;
@@ -394,10 +395,10 @@ impl Host {
 
     async fn store_file(&self, agent: String, name: &str, data: Bytes) -> Result<String> {
         if data.is_empty() {
-            return Err(Error::invalid("That file is empty."));
+            return Err(Error::invalid(t!("That file is empty.")));
         }
         if data.len() > MAX_ATTACHMENT {
-            return Err(Error::invalid("A file is at most 10 MB."));
+            return Err(Error::invalid(t!("A file is at most 10 MB.")));
         }
         let name = stored_name(name, &data);
         Ok(self.api().add_attachment(AddAttachmentRequest { agent, name, data, ..Default::default() }).await?.path)
@@ -428,7 +429,7 @@ pub fn attachment_name(path: &str) -> String {
     let stored = path.rsplit(['/', '\\']).next().unwrap_or(path);
     match stored.split_once('-') {
         Some((id, name)) if id.len() == 11 && id.starts_with('i') && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()) => name.replace('+', " ").replace('=', "(").replace(',', ")"),
-        _ => stored.rsplit_once('.').map_or_else(|| "File".to_owned(), |(_, ext)| format!("{}.{ext}", if is_image(stored) { "Image" } else { "File" })),
+        _ => stored.rsplit_once('.').map_or_else(|| t!("File").to_owned(), |(_, ext)| format!("{}.{ext}", if is_image(stored) { t!("Image") } else { t!("File") })),
     }
 }
 
@@ -469,7 +470,7 @@ pub fn split_attachments(text: &str) -> (Vec<&str>, String) {
 
 /// Why an agent's CLI can't take a file with a prompt: nobody checked that it reads one.
 pub fn attachments_refused(kind: &str) -> Option<String> {
-    (!matches!(kind, "claude" | "agy" | "opencode")).then(|| format!("Attachments aren't available for {kind} yet: its CLI reading a file isn't checked."))
+    (!matches!(kind, "claude" | "agy" | "opencode")).then(|| t!("Attachments aren't available for {kind} yet: its CLI reading a file isn't checked.", kind = kind))
 }
 
 /// What to type into an agent's terminal for a stored file: Claude takes the path itself, the other CLIs `@path`.

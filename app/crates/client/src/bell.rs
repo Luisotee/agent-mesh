@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::lists::Stage;
 use crate::state::millis;
-use crate::{HostState, words};
+use crate::{HostState, lang, words};
 
 /// The most lines of what was told: the host keeps the rest.
 const TOLD: usize = 100;
@@ -71,8 +71,8 @@ pub fn bell<'a>(hosts: impl IntoIterator<Item = (&'a str, &'a HostState)>, read:
             let at = millis(a.at);
             let agent = state.agents.get(&n.agent_id);
             // The host names an agent by its id: here it goes by its title.
-            let title = agent.map_or_else(|| n.title.clone(), |g| n.title.replacen(&g.name, &words::title_of(state, g), 1));
-            let body = words::named(state, &words::first_line(&n.body));
+            let title = agent.map_or_else(|| lang::tr(&n.title).into_owned(), |g| lang::tr(&n.title).replacen(&g.name, &words::title_of(state, g), 1));
+            let body = words::named(state, &words::first_line(&lang::tr(&n.body)));
             let line = Line { host: host.to_owned(), agent: agent.map(|g| g.id.clone()).unwrap_or_default(), at, minutes: ago(state, at), seq: a.seq, kind: n.kind.clone(), title, body, count: 1 };
             let of_run = agent.and_then(|g| state.runs.get(&g.run_id)).map_or(0, |r| r.read_seq);
             if a.seq > of_run {

@@ -13,6 +13,7 @@ use crate::events::Event;
 use crate::host::{Host, RelayMoved};
 use crate::hosts::{At, HostInfo, Hosts, StoredHost, redeem};
 use crate::http::Link;
+use crate::{lang, t};
 use crate::instance::{hand_over, listen};
 use crate::link::{PairingLink, host_port};
 use crate::local::{distro_pin, find_distro};
@@ -54,7 +55,7 @@ impl Config {
         } else {
             dir("XDG_CONFIG_HOME").or_else(|| dir("HOME").map(|h| h.join(".config")))
         };
-        let base = base.ok_or_else(|| Error::internal("this account has no folder for the app's settings"))?;
+        let base = base.ok_or_else(|| Error::internal("this account has no folder for the app's settings"))?; // lang:ok: a startup error printed to stderr, before any window
         Ok(Self { data_dir: base.join("agent-mesh-app"), old_data_dir: Some(base.join("agent-mesh-desktop")), installed: !cfg!(debug_assertions) && only_state_dir.is_none(), only_state_dir, version })
     }
 
@@ -105,7 +106,7 @@ impl Client {
     /// Reads the saved hosts and connects to each. Returns at once: the connections come up behind it.
     pub fn start(config: Config) -> Result<(Self, Events)> {
         let runtime =
-            Builder::new_multi_thread().worker_threads(2).thread_name("agent-mesh-client").enable_all().build().map_err(|e| Error::internal(format!("couldn't start the client's threads: {e}")))?;
+            Builder::new_multi_thread().worker_threads(2).thread_name("agent-mesh-client").enable_all().build().map_err(|e| Error::internal(format!("couldn't start the client's threads: {e}")))?; // lang:ok: a startup error printed to stderr, before any window
         let stored = match &config.only_state_dir {
             Some(dir) => Hosts::only(StoredHost { id: "local".into(), name: "local".into(), at: At::StateDir { path: dir.clone() } }),
             None => {
@@ -224,10 +225,10 @@ impl Client {
         self.spawn(async move {
             client.refuse_fixed()?;
             if name.is_empty() {
-                return Err(Error::invalid("give the host a name"));
+                return Err(Error::invalid(t!("give the host a name")));
             }
             if !path.is_absolute() {
-                return Err(Error::invalid("the state dir must be an absolute path"));
+                return Err(Error::invalid(t!("the state dir must be an absolute path")));
             }
             client.add(StoredHost { id: uuid(), name, at: At::StateDir { path: path.components().collect() } }).await
         })
@@ -254,7 +255,7 @@ impl Client {
     }
 
     pub(crate) fn refuse_fixed(&self) -> Result<()> {
-        if self.is_fixed() { Err(Error::refused("the host list is fixed by the environment")) } else { Ok(()) }
+        if self.is_fixed() { Err(Error::refused(t!("the host list is fixed by the environment"))) } else { Ok(()) }
     }
 
     pub(crate) async fn add(&self, host: StoredHost) -> Result<Host> {
@@ -299,7 +300,7 @@ impl Client {
 }
 
 fn already_there() -> Error {
-    Error::refused("that host is already in the list")
+    Error::refused(t!("that host is already in the list"))
 }
 
 /// How long a quit waits for a recording's last pieces to reach the host.
@@ -312,7 +313,7 @@ impl<'a> Claim<'a> {
     fn take(inner: &'a Inner, id: String) -> Result<Self> {
         let mut pairing = inner.pairing.lock().unwrap_or_else(PoisonError::into_inner);
         if pairing.contains(&id) {
-            return Err(Error::refused("this host is being paired right now: wait for that to finish"));
+            return Err(Error::refused(t!("this host is being paired right now: wait for that to finish")));
         }
         pairing.push(id.clone());
         Ok(Self(inner, id))

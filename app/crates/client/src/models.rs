@@ -3,22 +3,23 @@
 use serde_json::Value;
 
 use crate::proto::{Account, Agent, CliModels, ModelChoice, ModelMove};
+use crate::{en, t};
 
 /// The effort levels a host takes, lowest first.
 pub const EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
 
 pub fn effort_label(effort: &str) -> String {
-    if effort == "xhigh" { "Extra high".into() } else { crate::words::capitalized(effort) }
+    if effort == "xhigh" { t!("Extra high").to_owned() } else { crate::words::capitalized(effort) }
 }
 
 /// A CLI by the name it is shown with; an unknown kind as it is.
 pub fn cli_name(kind: &str) -> &str {
     match kind {
-        "claude" => "Claude",
-        "opencode" => "OpenCode",
-        "copilot" => "Copilot",
-        "codex" => "Codex",
-        "cursor" => "Grok Build",
+        "claude" => "Claude", // lang:ok: a CLI's name
+        "opencode" => "OpenCode", // lang:ok: a CLI's name
+        "copilot" => "Copilot", // lang:ok: a CLI's name
+        "codex" => "Codex", // lang:ok: a CLI's name
+        "cursor" => "Grok Build", // lang:ok: a CLI's name
         _ => kind,
     }
 }
@@ -53,27 +54,27 @@ pub enum Vendor {
 impl Vendor {
     pub fn name(self) -> &'static str {
         match self {
-            Self::Claude => "Anthropic Claude",
-            Self::Gemini => "Google Gemini",
+            Self::Claude => "Anthropic Claude", // lang:ok: a vendor's name
+            Self::Gemini => "Google Gemini", // lang:ok: a vendor's name
             Self::OpenAi => "OpenAI",
             Self::OpenCode => "OpenCode",
-            Self::Copilot => "GitHub Copilot",
-            Self::Cursor => "Grok Build",
+            Self::Copilot => "GitHub Copilot", // lang:ok: a vendor's name
+            Self::Cursor => "Grok Build", // lang:ok: a vendor's name
             Self::DeepSeek => "DeepSeek",
-            Self::Moonshot => "Moonshot AI",
+            Self::Moonshot => "Moonshot AI", // lang:ok: a vendor's name
             Self::Zai => "Z.ai",
-            Self::Qwen => "Alibaba Qwen",
+            Self::Qwen => "Alibaba Qwen", // lang:ok: a vendor's name
             Self::MiniMax => "MiniMax",
-            Self::Xiaomi => "Xiaomi",
+            Self::Xiaomi => "Xiaomi", // lang:ok: a vendor's name
             Self::Xai => "xAI",
-            Self::Tencent => "Tencent",
-            Self::Meituan => "Meituan",
+            Self::Tencent => "Tencent", // lang:ok: a vendor's name
+            Self::Meituan => "Meituan", // lang:ok: a vendor's name
             Self::Nvidia => "NVIDIA",
             Self::StepFun => "StepFun",
-            Self::Mistral => "Mistral AI",
-            Self::Reflection => "Reflection AI",
-            Self::Local => "Local engine",
-            Self::Other => "Unknown vendor",
+            Self::Mistral => "Mistral AI", // lang:ok: a vendor's name
+            Self::Reflection => "Reflection AI", // lang:ok: a vendor's name
+            Self::Local => t!("Local engine"),
+            Self::Other => t!("Unknown vendor"),
         }
     }
 
@@ -187,7 +188,7 @@ impl Vendor {
 pub fn model_label(model: &str) -> String {
     let id = model.trim().to_lowercase();
     if id.is_empty() {
-        return "CLI default".into();
+        return t!("CLI default").to_owned();
     }
     let mut m = id.rsplit('/').next().unwrap_or(&id);
     m = m.strip_prefix("claude-").unwrap_or(m);
@@ -232,7 +233,7 @@ pub fn shown_effort(a: &Agent) -> &str {
 /// "Opus 5.5 · high", or "claude default" when nobody said which.
 pub fn model_line(a: &Agent) -> String {
     let model = match shown_model(a) {
-        "" => format!("{} default", if a.kind.is_empty() { "CLI" } else { &a.kind }),
+        "" => t!("{cli} default", cli = if a.kind.is_empty() { "CLI" } else { &a.kind }),
         m => model_label(m),
     };
     joined([model.as_str(), shown_effort(a)])
@@ -242,10 +243,20 @@ pub fn model_line(a: &Agent) -> String {
 pub fn pending_text(a: &Agent) -> String {
     let Some(r) = a.pending_reopen.as_ref().filter(|r| !r.model.is_empty() || !r.effort.is_empty()) else { return String::new() };
     let model = if r.model == a.model { "" } else { r.model.as_str() };
-    let effort = if r.effort.is_empty() || r.effort == a.effort { String::new() } else { format!("{} effort", r.effort) };
-    let to = [model, &effort].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" at ");
-    let why = if r.why.is_empty() { String::new() } else { format!(" ({})", r.why) };
-    if to.is_empty() { format!("Reopening{why}…") } else { format!("Switching to {to}{why}…") }
+    let effort = if r.effort.is_empty() || r.effort == a.effort { "" } else { r.effort.as_str() };
+    let why = r.why.as_str();
+    if model.is_empty() && effort.is_empty() {
+        return if why.is_empty() { t!("Reopening…") } else { t!("Reopening ({why})…", why = why) };
+    }
+    match (model.is_empty(), effort.is_empty(), why.is_empty()) {
+        (false, false, true) => t!("Switching to {model} at {effort} effort…", model = model, effort = effort),
+        (false, false, false) => t!("Switching to {model} at {effort} effort ({why})…", model = model, effort = effort, why = why),
+        (false, true, true) => t!("Switching to {model}…", model = model),
+        (false, true, false) => t!("Switching to {model} ({why})…", model = model, why = why),
+        (true, false, true) => t!("Switching to {effort} effort…", effort = effort),
+        (true, false, false) => t!("Switching to {effort} effort ({why})…", effort = effort, why = why),
+        _ => String::new(),
+    }
 }
 
 fn joined<'a>(parts: impl IntoIterator<Item = &'a str>) -> String {
@@ -315,8 +326,8 @@ fn choice(c: &CliModels, model: &str) -> CliChoice {
         refused: Some(&m.why_not).filter(|w| !w.is_empty()).cloned(),
         hint: match m {
             _ if !m.note.is_empty() => m.note.clone(),
-            _ if m.id == default.model => "default".into(),
-            _ if any_listed && !m.listed => "not listed now".into(),
+            _ if m.id == default.model => en!("default").into(),
+            _ if any_listed && !m.listed => en!("not listed now").into(),
             _ => String::new(),
         },
         current: Some(m.id.as_str()) == current,
@@ -329,7 +340,7 @@ fn choice(c: &CliModels, model: &str) -> CliChoice {
             None => pools.push(Pool { name: m.pool.clone(), models: vec![row(m)] }),
         }
     }
-    let model = if default.model.is_empty() { "Automatic".into() } else { choice_label(&default.model) };
+    let model = if default.model.is_empty() { t!("Automatic").to_owned() } else { choice_label(&default.model) };
     let effort = if default.effort.is_empty() { String::new() } else { effort_label(&default.effort) };
     let refused = match c.r#move() {
         _ if !c.unavailable.is_empty() => Some(c.unavailable.clone()),
@@ -353,23 +364,23 @@ fn choice(c: &CliModels, model: &str) -> CliChoice {
 /// One word or so for a refused pick, for a list; the host's sentence says the whole reason.
 pub fn refusal_word(why: &str) -> String {
     let lower = why.to_lowercase();
-    if let Some((_, after)) = why.split_once("held until ") {
+    if let Some((_, after)) = why.split_once("held until ") { // lang:ok: matches the host's English message
         // The host writes "15:04", or "2006-01-02 15:04" for another day.
         let clock: String = after.chars().take(5).collect();
         if clock.as_bytes().get(2) == Some(&b':') {
-            return format!("Held until {clock}");
+            return t!("Held until {clock}", clock = clock);
         }
         return match after.get(..10).and_then(|d| d.parse::<jiff::civil::Date>().ok()) {
-            Some(day) => format!("Held until {}", day.strftime("%-d %b")),
-            None => "Held".into(),
+            Some(day) => t!("Held until {day}", day = day.strftime("%-d %b")),
+            None => t!("Held").to_owned(),
         };
     }
-    if lower.contains("reserve") || lower.contains("limit") { "At its limit".into() } else { "Off".into() }
+    if lower.contains("reserve") || lower.contains("limit") { t!("At its limit").to_owned() } else { t!("Off").to_owned() }
 }
 
 /// A model's name in a list: Copilot's `auto` is a word.
 pub fn choice_label(id: &str) -> String {
-    if id == "auto" { "Auto".into() } else { model_label(id) }
+    if id == "auto" { t!("Auto").to_owned() } else { model_label(id) }
 }
 
 /// The efforts a model takes on a CLI; for an empty one, those of the automatic pick; every level for one not listed.

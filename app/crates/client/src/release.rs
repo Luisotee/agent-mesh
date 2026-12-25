@@ -12,6 +12,7 @@ use blake2::{Blake2b512, Digest as _};
 use serde::Deserialize;
 
 use crate::error::{Error, Result};
+use crate::t;
 use crate::web::{download, fetch};
 
 const LIST: &str = "https://api.github.com/repos/Luisotee/agent-mesh/releases?per_page=10";
@@ -87,7 +88,7 @@ pub(crate) async fn newest() -> Result<Option<Release>> {
         draft: bool,
         tag_name: String,
     }
-    let list: Vec<Entry> = serde_json::from_slice(&fetch(LIST, MAX_LIST).await?).map_err(|_| Error::internal("GitHub answered with something that isn't a list of releases"))?;
+    let list: Vec<Entry> = serde_json::from_slice(&fetch(LIST, MAX_LIST).await?).map_err(|_| Error::internal(t!("GitHub answered with something that isn't a list of releases")))?;
     let published = list.into_iter().filter(|e| !e.draft && Version::parse(&e.tag_name).is_some());
     let newest = published.max_by(|a, b| Version::parse(&a.tag_name).cmp(&Version::parse(&b.tag_name)));
     // A tag that parsed as a version has nothing in it that a URL would have to escape.
@@ -117,32 +118,32 @@ impl Release {
             return Ok(());
         }
         let _ = tokio::fs::remove_file(to).await;
-        sum.and(Err(Error::refused(format!("the downloaded {name} is not the signed one"))))
+        sum.and(Err(Error::refused(t!("the downloaded {name} is not the signed one", name = name))))
     }
 }
 
 /// Checks a minisign signature file over `data`: the key's id, the signature (over BLAKE2b-512 of the data for `ED`, the
 /// data itself for the older `Ed`), and the global signature over it and its trusted comment.
 fn verify(data: &[u8], signature: &str, key: &str) -> Result<()> {
-    let bad = |why: &str| Error::refused(format!("the release's signature is not good: {why}"));
+    let bad = |why: &str| Error::refused(why);
     let decode = |line: Option<&str>| line.and_then(|l| STANDARD.decode(l.trim()).ok());
     let key = decode(key.lines().map(str::trim).find(|l| !l.is_empty() && !l.starts_with("untrusted comment:"))).unwrap_or_default();
-    let [b'E', b'd', key @ ..] = key.as_slice() else { return Err(bad("the app's own key can't be read")) };
-    let Some((key_id, key)) = key.split_at_checked(8).filter(|(_, k)| k.len() == 32) else { return Err(bad("the app's own key can't be read")) };
+    let [b'E', b'd', key @ ..] = key.as_slice() else { return Err(bad(t!("the release's signature is not good: the app's own key can't be read"))) };
+    let Some((key_id, key)) = key.split_at_checked(8).filter(|(_, k)| k.len() == 32) else { return Err(bad(t!("the release's signature is not good: the app's own key can't be read"))) };
     let mut lines = signature.lines().skip(1);
     let (first, comment, global) = (decode(lines.next()), lines.next(), decode(lines.next()));
-    let (Some(first), Some(comment), Some(global)) = (first, comment.and_then(|c| c.strip_prefix("trusted comment: ")), global) else { return Err(bad("it can't be read")) };
-    let [b'E', algorithm, rest @ ..] = first.as_slice() else { return Err(bad("it can't be read")) };
-    let Some((id, signed)) = rest.split_at_checked(8) else { return Err(bad("it can't be read")) };
+    let (Some(first), Some(comment), Some(global)) = (first, comment.and_then(|c| c.strip_prefix("trusted comment: ")), global) else { return Err(bad(t!("the release's signature is not good: it can't be read"))) };
+    let [b'E', algorithm, rest @ ..] = first.as_slice() else { return Err(bad(t!("the release's signature is not good: it can't be read"))) };
+    let Some((id, signed)) = rest.split_at_checked(8) else { return Err(bad(t!("the release's signature is not good: it can't be read"))) };
     if id != key_id {
-        return Err(bad("it was made with another key"));
+        return Err(bad(t!("the release's signature is not good: it was made with another key")));
     }
     let key = UnparsedPublicKey::new(&ED25519, key);
     let good = match algorithm {
         b'D' => key.verify(&Blake2b512::digest(data), signed),
         b'd' => key.verify(data, signed),
-        _ => return Err(bad("its kind is unknown")),
+        _ => return Err(bad(t!("the release's signature is not good: its kind is unknown"))),
     };
-    good.map_err(|_| bad("it is not of this file"))?;
-    key.verify(&[signed, comment.as_bytes()].concat(), &global).map_err(|_| bad("its comment was changed"))
+    good.map_err(|_| bad(t!("the release's signature is not good: it is not of this file")))?;
+    key.verify(&[signed, comment.as_bytes()].concat(), &global).map_err(|_| bad(t!("the release's signature is not good: its comment was changed")))
 }
