@@ -28,7 +28,7 @@ Voice messages and recordings are transcribed by the service the `transcribe.*` 
 
 **Local fallback.** When every service fails or is at its limit, a speech-to-text model on the machine you dictate to takes over, last in the order; the audio does not leave it. It needs nothing from you if `faster-whisper` already has a model in your Hugging Face cache and `python3` can import it or `uv` is installed (with `uv`, a pinned `faster-whisper` is fetched once in the background). Without that, nothing changes. `transcribe.local.enabled` is `auto`, `on` (always tried, downloading `large-v3-turbo` if none is cached) or `off`; `transcribe.local.model` picks the model; `transcribe.local.command` runs your own program instead (no shell; `{file}`, `{lang}`, `{prompt}`; prints text or `{"text": …}`; it gets the audio as a temporary file, deleted right after); `transcribe.provider` `local` uses only this machine. The built-in model runs on the CPU (int8), decodes in memory, stays loaded for `transcribe.local.idle_seconds` (3 minutes) and is not started with less than `transcribe.local.min_free_mb` (2048 MB) of free RAM. It does not separate speakers, and a long recording takes about as long as it lasted.
 
-A voice message that could not be written out stays in the app's memory, never on disk, with **Retry** and discard; leaving the chat drops it.
+A voice message that could not be written out stays in the app's memory, never on disk, with **Retry** and discard; leaving the chat drops it in the browser and on the phone, and the PC app keeps it until you record another or close the app. When only a service limit stopped it, it is sent again by itself once the limit ends, if you are still in that chat and have not typed anything else.
 
 ## Connected services
 

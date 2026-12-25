@@ -151,6 +151,7 @@ fun VoiceButton(
         recorder.cancel()
         RecordingHub.voice.value = false
         failed = null
+        retryAt = null
         phase = VoicePhase.Idle
     }
 
