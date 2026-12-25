@@ -932,7 +932,8 @@ type MeshServiceClient interface {
 	// Send a test notification to a device's push endpoint: the caller's own, or (the host's own device only)
 	// another device's. Answers once the push service took it, or with its error.
 	TestPush(context.Context, *connect.Request[v1.TestPushRequest]) (*connect.Response[v1.TestPushResponse], error)
-	// Start the first-run setup agent, or return the one that is running (a retired one is resumed): a lead agent in a
+	// Start the first-run setup agent, or return the one that is running (a retired one is resumed, or, when it
+	// can't be, a new one started; `fresh` always starts a new one): a lead agent in a
 	// run flagged `setup`, in a scratch repo of the host's own, that follows `protocol/SETUP.md` of the share folder.
 	// The apps call it once connected; `mesh setup` does the same.
 	StartSetup(context.Context, *connect.Request[v1.StartSetupRequest]) (*connect.Response[v1.StartSetupResponse], error)
@@ -4321,7 +4322,8 @@ type MeshServiceHandler interface {
 	// Send a test notification to a device's push endpoint: the caller's own, or (the host's own device only)
 	// another device's. Answers once the push service took it, or with its error.
 	TestPush(context.Context, *connect.Request[v1.TestPushRequest]) (*connect.Response[v1.TestPushResponse], error)
-	// Start the first-run setup agent, or return the one that is running (a retired one is resumed): a lead agent in a
+	// Start the first-run setup agent, or return the one that is running (a retired one is resumed, or, when it
+	// can't be, a new one started; `fresh` always starts a new one): a lead agent in a
 	// run flagged `setup`, in a scratch repo of the host's own, that follows `protocol/SETUP.md` of the share folder.
 	// The apps call it once connected; `mesh setup` does the same.
 	StartSetup(context.Context, *connect.Request[v1.StartSetupRequest]) (*connect.Response[v1.StartSetupResponse], error)

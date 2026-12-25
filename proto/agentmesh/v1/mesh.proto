@@ -1349,7 +1349,8 @@ service MeshService {
     };
   }
 
-  // Start the first-run setup agent, or return the one that is running (a retired one is resumed): a lead agent in a
+  // Start the first-run setup agent, or return the one that is running (a retired one is resumed, or, when it
+  // can't be, a new one started; `fresh` always starts a new one): a lead agent in a
   // run flagged `setup`, in a scratch repo of the host's own, that follows `protocol/SETUP.md` of the share folder.
   // The apps call it once connected; `mesh setup` does the same.
   rpc StartSetup(StartSetupRequest) returns (StartSetupResponse) {
@@ -3457,6 +3458,9 @@ message StartSetupRequest {
   string kind = 2;
   // The tier it runs on; empty means `mid`.
   string tier = 3;
+  // Start over: the one there is retired and a new conversation starts, on the CLI it had while that one can run. If
+  // nothing starts, the old one is brought back. A host does it when its capabilities list `setup_fresh`.
+  bool fresh = 4;
 }
 
 message StartSetupResponse {
@@ -3464,6 +3468,9 @@ message StartSetupResponse {
   Run run = 2;
   // True when the agent was already running and nothing was started.
   bool already_running = 3;
+  // For the user, when it is not back as it was: on another model, or in a new chat because the earlier one could not
+  // be resumed, and why. Empty after a start that was asked for.
+  string note = 4;
 }
 
 message ListRunsRequest {
