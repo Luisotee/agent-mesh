@@ -133,9 +133,10 @@ private fun NotificationSettings() {
     }
     PushSettings()
     if (!allowed) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(t("Notifications are blocked for this app."), Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
-            TextButton(onClick = {
+        // The button under the sentence: beside it, a long language's words break in the middle.
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)) {
+            Text(t("Notifications are blocked for this app."), color = MaterialTheme.colorScheme.error)
+            TextButton(modifier = Modifier.align(Alignment.End), onClick = {
                 context.startActivity(
                     android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                         .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
