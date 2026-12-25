@@ -277,7 +277,8 @@ func report(o Options, p statedir.Paths, payload []byte, fired time.Time) error 
 // SessionStart hook's plain output to the session, the OpenCode plugin reads a compaction's output and adds it to
 // the session's next system prompt, a PostToolUse hook's `hookSpecificOutput.additionalContext` reaches the model
 // beside the tool result (Claude Code, Codex and Grok Build), and agy's PreInvocation takes only its strict
-// `injectSteps` shape (an unknown key such as `additionalContext` voids the whole output).
+// `injectSteps` shape (an unknown key such as `additionalContext` voids the whole output). A Claude Stop hook's text
+// keeps the turn going.
 func printContext(o Options, reply string) {
 	if reply == "" || o.Stdout == nil || o.CheckOnly {
 		return
@@ -292,6 +293,9 @@ func printContext(o Options, reply string) {
 	case (o.Kind == claude.Kind || o.Kind == codex.Kind || o.Kind == cursor.Kind) && o.Event == "PostToolUse":
 		b, _ := json.Marshal(map[string]any{"hookSpecificOutput": map[string]any{
 			"hookEventName": "PostToolUse", "additionalContext": reply}})
+		o.Stdout.Write(append(b, '\n'))
+	case o.Kind == claude.Kind && o.Event == "Stop": // the turn goes on with it (refusal.go)
+		b, _ := json.Marshal(map[string]any{"decision": "block", "reason": reply})
 		o.Stdout.Write(append(b, '\n'))
 	case o.Kind == agy.Kind && o.Event == "PreInvocation":
 		b, _ := json.Marshal(map[string]any{"injectSteps": []any{
