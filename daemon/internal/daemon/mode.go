@@ -188,8 +188,9 @@ func (d *Daemon) modeRiskySteps(r store.Reader, runID, repo string) int {
 
 // urgentReviewSkipped lists what urgent pace shortened or skipped relative to the run's mode and settings for a
 // settled PR (empty outside urgent pace or when nothing was reduced). fixes tells whether the last review left
-// findings its author used: without them no mode reviews again, so no round was skipped.
-func (d *Daemon) urgentReviewSkipped(r store.Reader, runID, repo, size string, risky, fixes bool) []string {
+// findings its author used and blocking whether it had a blocking one: without them no mode reviews again, so nothing
+// was skipped. web tells whether a web app reviewed the PR anyway (an explicit --webapp).
+func (d *Daemon) urgentReviewSkipped(r store.Reader, runID, repo, size string, risky, fixes, blocking, web bool) []string {
 	if p, _ := d.paceFor(r, runID, repo); p != paceUrgent {
 		return nil
 	}
@@ -201,12 +202,12 @@ func (d *Daemon) urgentReviewSkipped(r store.Reader, runID, repo, size string, r
 		}
 		return skipped
 	}
-	if n, err := d.settingInt(r, "mode."+mode+".review_rounds"); err == nil && n > 1 && fixes {
-		if rMin, rerr := d.settingInt(r, "review.rounds."+sizeKey(size)); rerr != nil || rMin < n {
-			skipped = append(skipped, fmt.Sprintf("extra rounds (capped at 1 of %d)", n))
+	if n, err := d.settingInt(r, "mode."+mode+".review_rounds"); err == nil && fixes {
+		if ceiling := d.reviewCeiling(r, runID, repo, size); ceiling < n {
+			skipped = append(skipped, fmt.Sprintf("extra rounds (capped at %d of %d)", ceiling, n))
 		}
 	}
-	if fixes && d.settingBool(r, "mode."+mode+".fix_check") {
+	if blocking && d.settingBool(r, "mode."+mode+".fix_check") {
 		skipped = append(skipped, "fix-check re-review")
 	}
 	if sizeKey(size) == "large" {
@@ -214,7 +215,7 @@ func (d *Daemon) urgentReviewSkipped(r store.Reader, runID, repo, size string, r
 			skipped = append(skipped, fmt.Sprintf("extra large-PR reviewers (1 of %d)", n))
 		}
 	}
-	if d.settingBool(r, "webapps.review") && len(d.webappSites(r)) > 0 {
+	if !web && d.settingBool(r, "webapps.review") && len(d.webappSites(r)) > 0 {
 		skipped = append(skipped, "web-app review")
 	}
 	return skipped
@@ -333,7 +334,7 @@ var modeGuidance = map[string]string{
 
 // paceGuidance is what each pace means, told in the brief.
 var paceGuidance = map[string]string{
-	pacePatient: "cost-first: default picks take a local model that fits the job first, then a free one, wait for a fitting local engine's slot (busy, loading or GPU-held) or a free quota's reset, whichever comes back first, instead of going paid on any CLI (asks, `mesh llm` and review rounds wait too; `pace.patient.max_wait` caps the wait for a reset; a spawn lands on a free wait and parks as LIMITED, and one held for only a local slot is refused with the engine's reason until it frees). A waiting patient run gets the local slot before any other pace: its slot is kept for it for 30 minutes, an idle agent of another pace gives it up. A job's level and the lead, planning and security are never lowered; when a model is not good enough, raise it with `mesh switch --tier` or `--model`.",
+	pacePatient: "cost-first: default picks take a local model that fits the job first, then a free one, wait for a fitting local engine's slot (busy, loading or GPU-held) or a free quota's reset, whichever comes back first, instead of going paid on any CLI (asks, `mesh llm` and review rounds wait too; `pace.patient.max_wait` caps the wait for a reset; a spawn lands on a free wait and parks as LIMITED, and one held for only a local slot is refused with the engine's reason until it frees). A waiting patient run gets the local slot before a normal one (an urgent run may still take a free slot): its slot is kept for it for 30 minutes, an idle agent of another pace gives it up. A job's level and the lead, planning and security are never lowered; when a model is not good enough, raise it with `mesh switch --tier` or `--model`.",
 	paceNormal:  "cost-first, never waits (the default): default picks take a fitting local model first, then a free one, then the rest in their order, and never hold the work back: a fitting local engine that is busy or loading or a free quota at its limit is skipped and the pick goes on (usually to a paid model). A local slot a patient run waits for is left to it. A job's level and the lead, planning and security are never lowered; when a model is not good enough, raise it with `mesh switch --tier` or `--model`.",
 	paceUrgent:  "speed-first: default picks rank every reliable pool—paid cloud models, free-slot local models (adding cold-load time if asleep) and metered free plans with headroom—by measured finish time including rework (`pace.urgent.families` breaks ties with too little data), demoting unmetered free pools and nearly empty pools (`pace.urgent.min_headroom`) as fallbacks. It lifts `economy`'s model band to `fit` (`balanced`) and trims process to 1 fast outside review (no fix-check re-review, extra rounds, second large-PR reviewer, web-app review or outside plan opinion) while keeping the security pass and 1 strong risky step. It never waits for a reset or busy slot and respects the quota reserve (`mesh reserve off` lifts it for this run); a named model or reviewer list still wins.",
 }

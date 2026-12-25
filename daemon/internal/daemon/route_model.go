@@ -442,7 +442,7 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 			return "", "", "", nil, invalid("--images: a one-shot call with images takes a catalog job (lookup, understand, research, plan, build, review, …), not %s", job)
 		}
 	}
-	cands, notes := d.candidates(ctx, r, rjob, strings.TrimSpace(m.Kind), repo, sizeName)
+	cands, notes := d.candidates(ctx, r, rjob, strings.TrimSpace(m.Kind), runID, repo, sizeName)
 	// A research ask ranks the web apps beside the CLIs (asker.go askerWalk): the preview lists them the same way, unless
 	// the caller pins a CLI, asks with images (an app takes none), or web apps are off for it.
 	if kind == routing.Research && !m.Images && strings.TrimSpace(m.Kind) == "" && !noWebApp(ctx) && routeWebOK(ctx) {

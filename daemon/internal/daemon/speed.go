@@ -93,12 +93,11 @@ type speedOutcome struct {
 }
 
 type speedAgent struct {
-	model    string
-	busy     time.Duration
-	since    time.Time // WORKING since; zero while not
-	redo     bool      // current task was sent with --redo: its done does not add a short speed sample
-	lastCell speedCell
-	hasLast  bool
+	model   string
+	busy    time.Duration
+	since   time.Time     // WORKING since; zero while not
+	redo    bool          // current task was sent with --redo: its done does not add a short speed sample
+	outcome *speedOutcome // how the current task ended so far; a --redo is the same task, so it stays
 }
 
 type callPoint struct {
@@ -112,7 +111,7 @@ type speedState struct {
 	seq      int64
 	agents   map[string]*speedAgent
 	samples  []speedSample
-	outcomes []speedOutcome
+	outcomes []*speedOutcome
 	cursors  map[string]claude.CallCursor
 	claude   map[string][]callPoint
 	oc       map[string][]callPoint
@@ -254,7 +253,7 @@ func (st *speedState) apply(ev *v1.Event, cat map[string]settings.CatalogModel, 
 			newLvl, newOK := ratingOf(cat, a.Kind, ro.Model, job)
 			if oldOK && newOK && newLvl > oldLvl {
 				if cell, ok := speedCellOf(a, ag.model); ok {
-					st.outcomes = append(st.outcomes, speedOutcome{at: at, cell: cell, rework: true})
+					st.outcomeOf(ag, cell, at).rework = true
 				}
 			}
 		}
@@ -288,24 +287,21 @@ func (st *speedState) apply(ev *v1.Event, cat map[string]settings.CatalogModel, 
 		switch m.GetType() {
 		case v1.MessageType_MESSAGE_TYPE_TASK:
 			if ag := st.agents[m.ToId]; ag != nil {
-				if m.GetRedo() {
-					ag.redo = true
-					if ag.hasLast {
-						// Credit the send-back to the model whose work was sent back; do not reward it with a short redo sample.
-						st.outcomes = append(st.outcomes, speedOutcome{at: at, cell: ag.lastCell, rework: true})
-					}
-				} else {
-					ag.redo = false
+				ag.redo = m.GetRedo()
+				switch {
+				case !ag.redo:
+					ag.outcome = nil
+				case ag.outcome != nil:
+					ag.outcome.rework = true // the model whose work was sent back
 				}
 				ag.restart(at)
 			}
 		case v1.MessageType_MESSAGE_TYPE_FAILED:
 			if ag := st.agents[m.GetFrom().GetId()]; ag != nil {
-				ag.close(at, false)
 				if !ratingsInfraFailRE.MatchString(m.Body) {
 					if a := agent(m.From.Id); a != nil && isWorker(a) {
 						if cell, ok := speedCellOf(a, ag.model); ok {
-							st.outcomes = append(st.outcomes, speedOutcome{at: at, cell: cell, rework: true})
+							st.outcomeOf(ag, cell, at).rework = true
 						}
 					}
 				}
@@ -322,18 +318,29 @@ func (st *speedState) apply(ev *v1.Event, cat map[string]settings.CatalogModel, 
 			wasRedo := ag.redo
 			ag.redo = false
 			ag.restart(at)
-			if wasRedo || busy < speedMinBusy {
+			if wasRedo {
 				return
 			}
 			cell, ok := speedCellOf(agent(m.From.Id), ag.model)
 			if !ok {
 				return
 			}
-			ag.lastCell, ag.hasLast = cell, true
-			st.samples = append(st.samples, speedSample{at: at, mins: busy.Minutes(), cell: cell})
-			st.outcomes = append(st.outcomes, speedOutcome{at: at, cell: cell, rework: false})
+			st.outcomeOf(ag, cell, at)
+			if busy >= speedMinBusy {
+				st.samples = append(st.samples, speedSample{at: at, mins: busy.Minutes(), cell: cell})
+			}
 		}
 	}
+}
+
+// outcomeOf is the one outcome of the agent's current task on its current model, recorded when it has none: a task done,
+// sent back and failed counts once.
+func (st *speedState) outcomeOf(ag *speedAgent, cell speedCell, at time.Time) *speedOutcome {
+	if ag.outcome == nil || ag.outcome.cell.model != cell.model {
+		ag.outcome = &speedOutcome{at: at, cell: cell}
+		st.outcomes = append(st.outcomes, ag.outcome)
+	}
+	return ag.outcome
 }
 
 // restart begins a new measured stretch at at, keeping the span in progress (it counts from now).
@@ -472,7 +479,7 @@ func (st *speedState) snapshot(now time.Time) *speedSnap {
 		}
 	}
 	for c, rc := range byRW {
-		if rc.total >= speedReworkMin && rc.reworks > 0 {
+		if rc.total >= speedReworkMin { // 1 for a clean cell, so it never borrows another level's
 			snap.rework[c] = math.Min(speedReworkMax, 1+float64(rc.reworks)/float64(rc.total))
 		}
 	}
@@ -524,9 +531,9 @@ func (d *Daemon) speedEstimate(cli, model string, kind routing.Kind, level strin
 			est.minutes = (float64(own.n)*own.med + speedShrink*base.med) / float64(own.n+speedShrink)
 		}
 	}
-	if rw, ok := snap.rework[speedCell{cli: cli, model: model, kind: kind, level: level}]; ok && rw > 1 {
+	if rw, ok := snap.rework[speedCell{cli: cli, model: model, kind: kind, level: level}]; ok {
 		est.rework = rw
-	} else if rw, ok := snap.rework[speedCell{cli: cli, model: model, kind: kind}]; ok && rw > 1 {
+	} else if rw, ok := snap.rework[speedCell{cli: cli, model: model, kind: kind}]; ok {
 		est.rework = rw
 	}
 	if k := speedCallKey(cli, model); k != "" {

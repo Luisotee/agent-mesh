@@ -15,7 +15,7 @@ import { modelVendor } from '@/vendor'
 import { ask } from '../ask'
 import type { Project } from '../lists'
 import { Action, Empty } from '../parts/bits'
-import { Chip, EffortChip, RuleChip } from '../parts/chips'
+import { Chip, EffortChip, RuleChip, normalizePace } from '../parts/chips'
 import { go, newRoute } from '../router'
 import type { HostLists, Place } from '../use'
 import { leadTitle } from '../words'
@@ -79,7 +79,7 @@ function useRules(host: HostRuntime, repo: string) {
   useEffect(() => setPicked({ mode: '', pace: '' }), [host, repo])
   const [mode, pace] = own.split(' ') as [string, string]
   const now = { mode: picked.mode || here?.mode || mode || 'balanced', pace: picked.pace || here?.pace || pace || 'normal' }
-  return { picked, chips: (['mode', 'pace'] as const).map((of) => <RuleChip key={of} of={of} value={now[of]} onPick={(v) => setPicked((cur) => ({ ...cur, [of]: v }))} />) }
+  return { picked, chips: (['mode', 'pace'] as const).map((of) => <RuleChip key={of} of={of} value={now[of]} urgent={normalizePace(now.pace) === 'urgent'} onPick={(v) => setPicked((cur) => ({ ...cur, [of]: v }))} />) }
 }
 
 const TITLE = 'text-[28px] leading-tight font-[740] tracking-tight md:text-[32px]'

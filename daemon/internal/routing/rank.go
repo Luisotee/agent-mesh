@@ -335,7 +335,27 @@ func Rank(job Job, cands []Candidate) (ranked []Candidate, notes []string) {
 	}
 	sort.SliceStable(primary, func(i, j int) bool { return less(primary[i], primary[j]) })
 	sort.SliceStable(rest, func(i, j int) bool { return less(rest[i], rest[j]) })
+	if job.Pace == PaceUrgent && job.Kind != Lead {
+		return riskyLast(primary, rest, level), notes
+	}
 	return append(primary, rest...), notes
+}
+
+// riskyLast is urgent's order over the two sorted groups: every reliable model that fits the level, one rated above the
+// band included, comes before a risky pool; the models below the level stay last.
+func riskyLast(primary, rest []Candidate, level Level) []Candidate {
+	var reliable, risky, below []Candidate
+	for i, c := range append(primary, rest...) {
+		switch {
+		case i >= len(primary) && c.Rating < level:
+			below = append(below, c)
+		case c.RiskyPool:
+			risky = append(risky, c)
+		default:
+			reliable = append(reliable, c)
+		}
+	}
+	return append(append(reliable, risky...), below...)
 }
 
 // otherFamily reports whether c is of a different family than the job's author. A model with no family

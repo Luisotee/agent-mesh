@@ -299,12 +299,13 @@ func (d *Daemon) anyAccountPrepaid(r store.Reader, kind, model string) bool {
 }
 
 // catalogReserveCheck is reserveCheck for the catalog preview over every account the pick would try: nil when any
-// one of them passes, else the first account's reason, noting when it holds every account of the CLI.
-func (d *Daemon) catalogReserveCheck(r store.Reader, kind, model, effort string) error {
+// one of them passes, else the first account's reason, noting when it holds every account of the CLI. A run whose lead
+// lifted its reserves (`mesh reserve off`) passes; runID is "" for a pick of no run.
+func (d *Daemon) catalogReserveCheck(r store.Reader, runID, kind, model, effort string) error {
 	accts := d.accountTryOrder(r, kind, model, "")
 	var first error
 	for _, acct := range accts {
-		err := d.reserveCheck(r, "", kind, acct, model, effort, "the catalog preview", false)
+		err := d.reserveCheck(r, runID, kind, acct, model, effort, "the catalog preview", false)
 		if err == nil {
 			return nil
 		}
@@ -323,7 +324,7 @@ func (d *Daemon) catalogReserveCheck(r store.Reader, kind, model, effort string)
 // allowlist, a repo's no-free-models list, quota reserves, and the own live model listing where the
 // daemon read one), each with its skip reason in the notes. kindNarrow, when set, keeps only that CLI.
 // size names the job's level (`light`, `mid`, `strong`) for a cell's per-size effort.
-func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job, kindNarrow, repo, size string) ([]routing.Candidate, []string) {
+func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job, kindNarrow, runID, repo, size string) ([]routing.Candidate, []string) {
 	cat := d.catalog(r)
 	planJob := catalogKindJobs[job.Kind]
 
@@ -506,9 +507,9 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 			if effort == "" {
 				effort = "medium"
 			}
-			if err := d.catalogReserveCheck(r, cli, id, effort); err != nil && !d.planFree(cli, id) {
+			if err := d.catalogReserveCheck(r, runID, cli, id, effort); err != nil && !d.planFree(cli, id) {
 				msg := fmt.Sprintf("%s skipped: %s", name, strings.TrimSpace(err.Error()))
-				if job.Pace == routing.PaceUrgent {
+				if job.Pace == routing.PaceUrgent && runID != "" {
 					msg += " (`mesh reserve off` lifts reserves for this run)"
 				}
 				note(msg)
@@ -694,7 +695,7 @@ func (d *Daemon) rankedCandidatesWith(ctx context.Context, r store.Reader, job r
 	if job.Pace == routing.PaceUrgent && job.Band == "low" {
 		job.Band = "fit"
 	}
-	cands, notes := d.candidates(ctx, r, job, kindNarrow, repo, job.Level.String())
+	cands, notes := d.candidates(ctx, r, job, kindNarrow, ln.run, repo, job.Level.String())
 	cands = append(cands, extra...)
 	ranked, rnotes := routing.Rank(job, cands)
 	ranked = offPeakFirst(d, r, ranked, func(c routing.Candidate) (string, string) { return c.CLI, c.ID })
