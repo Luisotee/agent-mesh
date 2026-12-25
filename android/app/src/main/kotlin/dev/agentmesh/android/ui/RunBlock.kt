@@ -54,6 +54,7 @@ import dev.agentmesh.android.derive.backgroundOfRun
 import dev.agentmesh.android.derive.backgroundSubject
 import dev.agentmesh.android.derive.modelLine
 import dev.agentmesh.android.derive.statusSentence
+import dev.agentmesh.android.derive.whoOf
 import dev.agentmesh.android.derive.waitingFor
 import dev.agentmesh.android.derive.holdModel
 import dev.agentmesh.android.derive.holdText
@@ -62,6 +63,7 @@ import dev.agentmesh.android.derive.Mode
 import dev.agentmesh.android.derive.PlanLine
 import dev.agentmesh.android.derive.modeOf
 import dev.agentmesh.android.derive.modeSourceText
+import dev.agentmesh.android.lang.t
 import dev.agentmesh.android.derive.planLines
 import dev.agentmesh.android.derive.Pace
 import dev.agentmesh.android.derive.paceOf
@@ -80,10 +82,12 @@ import dev.agentmesh.gen.agentmesh.v1.SetModeResponse
 import kotlinx.coroutines.CancellationException
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
+import dev.agentmesh.android.lang.languageLocale
+import dev.agentmesh.android.lang.t
+import dev.agentmesh.android.lang.tr
 
 /**
  * The run's part of the Details sheet, in a few lines: how far it is and its workers as a pipeline (`PipelineRows`), which mode it runs in (and its project's), and
@@ -119,14 +123,14 @@ private fun BackgroundSection(runtime: HostRuntime, runId: String, openAgent: St
         backgroundOfRun(runId, state.agents, state.agentWaits, waitingFor(state).map { it.agent.id }.toSet(), openAgent)
     }
     if (list.isEmpty()) return
-    BlockHeader("Background (${list.size})")
+    BlockHeader(t("Background ({count})", "count" to list.size))
     Column(Modifier.testTag("run-background"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         list.forEach { a ->
             Row(
                 Modifier.fillMaxWidth().clickable { onOpen(a.id) }.padding(horizontal = 20.dp, vertical = 6.dp).testTag("background-${a.id}"),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                StateIcon(a.state, a.exitCode, a.stateDetail, statusSentence(a, state.agentWaits[a.id], 0), size = 18.dp)
+                StateIcon(a.state, a.exitCode, a.stateDetail, statusSentence(a, state.agentWaits[a.id], 0, whoOf(state.agentWaits[a.id], state.agents, state.runs)), size = 18.dp)
                 Column(Modifier.weight(1f)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(backgroundLabel(a), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1)
@@ -137,7 +141,7 @@ private fun BackgroundSection(runtime: HostRuntime, runId: String, openAgent: St
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         VendorIcon(a.kind, a.model.ifEmpty { a.observedModel }, size = 14.dp)
                         Text(modelLine(a), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${statusSentence(a, state.agentWaits[a.id], 0)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(statusSentence(a, state.agentWaits[a.id], 0, whoOf(state.agentWaits[a.id], state.agents, state.runs)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -183,12 +187,12 @@ private fun PipelineSection(runtime: HostRuntime, runId: String, repo: String, o
             delay(250)
         }
     }
-    BlockHeader("Run")
+    BlockHeader(t("Run"))
     val o = overview
     Column(Modifier.testTag("run-now"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (o == null) {
-            if (error.isNotEmpty()) Text("Couldn't read the run: $error", Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            else SkeletonLines("Reading the run", Modifier.padding(horizontal = 20.dp), lines = 3)
+            if (error.isNotEmpty()) Text(t("Couldn't read the run: {why}", "why" to error), Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            else SkeletonLines(t("Reading the run"), Modifier.padding(horizontal = 20.dp), lines = 3)
             return@Column
         }
         val p = pipelineOf(o, repo, named = { id -> state.agents[id]?.let(::shortName) }, rests = { id -> state.agents[id]?.let { rests(state, it) } ?: true }, returns = { id -> state.agents[id]?.hasPendingReopen() == true }) { id -> state.agents[id]?.let { agentWords(it, state.agentWaits[id], asks = false) } }
@@ -237,44 +241,47 @@ private fun ModeSection(runtime: HostRuntime, runId: String, repo: String, canAc
             }
         }
     }
-    BlockHeader("Mode")
+    BlockHeader(t("Mode"))
     Column(Modifier.padding(horizontal = 20.dp).testTag("run-mode"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val r = run
         if (r == null) {
-            if (error.isNotEmpty()) Text("Couldn't read the mode: $error", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            else { Skeleton(Modifier.fillMaxWidth().semantics { contentDescription = "Reading the mode" }, height = 40.dp, radius = 20.dp); Skeleton(Modifier.fillMaxWidth(0.6f)) }
+            if (error.isNotEmpty()) Text(t("Couldn't read the mode: {why}", "why" to error), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            else { Skeleton(Modifier.fillMaxWidth().semantics { contentDescription = t("Reading the mode") }, height = 40.dp, radius = 20.dp); Skeleton(Modifier.fillMaxWidth(0.6f)) }
             return@Column
         }
         val current = modeOf(r.mode)
-        Text("This run: the lead and its workers", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(t("This run: the lead and its workers"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             Mode.entries.forEachIndexed { i, m ->
                 SegmentedButton(
                     selected = m == current, onClick = { pick(m.id) }, enabled = canAct,
                     shape = SegmentedButtonDefaults.itemShape(i, Mode.entries.size), modifier = Modifier.testTag("mode-${m.id}"),
                     icon = {},
-                ) { Text(m.label, maxLines = 1) }
+                ) { Text(tr(m.label), maxLines = 1) }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(modeSourceText(r.source, r.mode, repoName(repo)), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (canAct && r.source == "run") TextButton(onClick = { pick("inherit") }, Modifier.testTag("mode-inherit")) { Text("Follow the project") }
+            if (canAct && r.source == "run") TextButton(onClick = { pick("inherit") }, Modifier.testTag("mode-inherit")) { Text(t("Follow the project")) }
+        }
+        val currentPace = paceOf(r.pace)
+        if (current == Mode.Economy && currentPace == Pace.Urgent) {
+            Text(t("Urgent uses Balanced models and 1 fast review"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (repo.isNotEmpty()) ProjectMode(repoName(repo), projectModeValue(project?.projectMode.orEmpty()), canAct) { pick(it, repoScope = repo) }
-        val currentPace = paceOf(r.pace)
-        Text("Pace of this run", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(t("Pace of this run"), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             Pace.entries.forEachIndexed { i, m ->
                 SegmentedButton(
                     selected = m == currentPace, onClick = { pick("", pace = m.id) }, enabled = canAct,
                     shape = SegmentedButtonDefaults.itemShape(i, Pace.entries.size), modifier = Modifier.testTag("pace-${m.id}"),
                     icon = {},
-                ) { Text(m.label, maxLines = 1) }
+                ) { Text(tr(m.label), maxLines = 1) }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(paceSourceText(r.paceSource, r.pace, repoName(repo)), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (canAct && r.paceSource == "run") TextButton(onClick = { pick("", pace = "inherit") }, Modifier.testTag("pace-inherit")) { Text("Follow the project") }
+            if (canAct && r.paceSource == "run") TextButton(onClick = { pick("", pace = "inherit") }, Modifier.testTag("pace-inherit")) { Text(t("Follow the project")) }
         }
         if (repo.isNotEmpty()) ProjectMode(repoName(repo), projectPaceValue(project?.projectPace.orEmpty()), canAct, pace = true) { pick("", repoScope = repo, pace = it) }
         val problem = failed.ifEmpty { error }
@@ -286,11 +293,11 @@ private fun ModeSection(runtime: HostRuntime, runId: String, repo: String, canAc
 private fun ProjectMode(name: String, value: String, canAct: Boolean, pace: Boolean = false, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val what = if (pace) "pace" else "mode"
-    val options = listOf("inherit" to "Host default") + if (pace) Pace.entries.map { it.id to it.label } else Mode.entries.map { it.id to it.label }
+    val options = listOf("inherit" to t("Host default")) + if (pace) Pace.entries.map { it.id to tr(it.label) } else Mode.entries.map { it.id to tr(it.label) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(if (pace) "$name project's pace" else "$name project's default", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("All its runs without their own $what", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (pace) t("{project} project's pace", "project" to name) else t("{project} project's default", "project" to name), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(t("All its runs without their own {what}", "what" to if (pace) t("pace") else t("mode")), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Box {
             TextButton(onClick = { open = true }, enabled = canAct, modifier = Modifier.testTag("project-$what")) { Text(options.first { it.first == value }.second) }
@@ -344,15 +351,15 @@ private fun UsageSection(runtime: HostRuntime, runId: String) {
             }
         }
     }
-    BlockHeader("Usage")
+    BlockHeader(t("Usage"))
     Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp).testTag("run-usage"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val c = cost
         when {
-            c == null && error.isNotEmpty() -> Text("Couldn't read the usage: $error", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            c == null -> SkeletonLines("Reading the usage", lines = 2)
+            c == null && error.isNotEmpty() -> Text(t("Couldn't read the usage: {why}", "why" to error), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            c == null -> SkeletonLines(t("Reading the usage"), lines = 2)
             else -> {
                 val lines = planLines(c.plansList)
-                if (lines.isEmpty()) Text("Nothing used yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (lines.isEmpty()) Text(t("Nothing used yet."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 lines.forEach { PlanRow(it) }
             }
         }
@@ -365,23 +372,22 @@ private fun UsageSection(runtime: HostRuntime, runId: String) {
 @Composable
 private fun HeldModels(holds: List<HoldRow>, accounts: List<Account>, lifting: String, lift: (HoldRow) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Held at a limit", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(t("Held at a limit"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         holds.forEach { h ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        holdModel(h) + if (h.account.isNotEmpty()) ", ${accountName(accounts, h.kind, h.account)}" else "",
+                        if (h.account.isNotEmpty()) t("{model}, {account}", "model" to holdModel(h), "account" to accountName(accounts, h.kind, h.account)) else holdModel(h),
                         style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
-                    Text(holdText(h, System.currentTimeMillis()) { ms -> holdDayAndTime.format(Date(ms)) }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val dayAndTime = SimpleDateFormat("EEE d MMM HH:mm" /* lang:ok: a date format pattern */, languageLocale())
+                    Text(holdText(h, System.currentTimeMillis()) { ms -> dayAndTime.format(Date(ms)) }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                TextButton(onClick = { lift(h) }, enabled = lifting.isEmpty(), modifier = Modifier.testTag("lift-hold")) { Text("Lift") }
+                TextButton(onClick = { lift(h) }, enabled = lifting.isEmpty(), modifier = Modifier.testTag("lift-hold")) { Text(t("Lift")) }
             }
         }
     }
 }
-
-private val holdDayAndTime = SimpleDateFormat("EEE d MMM HH:mm", Locale.getDefault())
 
 @Composable
 private fun roleColor(role: String): Color = when (role) {
@@ -396,7 +402,7 @@ private fun roleColor(role: String): Color = when (role) {
 
 @Composable
 private fun PlanRow(l: PlanLine) {
-    val where = l.roles.joinToString(", ") { "${it.name} ${Math.round(it.share * 100)}%" }
+    val where = l.roles.joinToString(", ") { t("{role} {percent}%", "role" to it.name, "percent" to Math.round(it.share * 100)) }
     Column(Modifier.fillMaxWidth().testTag("plan-${l.plan}"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             VendorIcon(kind = if (l.plan.startsWith("opencode")) "opencode" else l.plan, size = 16.dp)
@@ -405,19 +411,19 @@ private fun PlanRow(l: PlanLine) {
             Text(l.percentText, Modifier.width(52.dp).testTag("plan-percent-${l.plan}"), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.End, color = if (l.basis == PlanLine.Basis.None) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
         }
         if (l.roles.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.surfaceVariant).semantics { contentDescription = "Where it went: $where" }) {
+            Row(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.surfaceVariant).semantics { contentDescription = t("Where it went: {where}", "where" to where) }) {
                 l.roles.forEach { r -> Box(Modifier.weight(r.share.coerceAtLeast(0.01f)).fillMaxHeight().background(roleColor(r.role))) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 l.roles.forEach { r ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Box(Modifier.width(8.dp).height(8.dp).clip(RoundedCornerShape(4.dp)).background(roleColor(r.role)))
-                        Text("${r.name} ${Math.round(r.share * 100)}%", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(t("{role} {percent}%", "role" to r.name, "percent" to Math.round(r.share * 100)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
         }
         // No hover on a phone: an estimate says how it was made, and a missing share says why, under the row.
-        l.notes.forEach { Text(it, Modifier.testTag("plan-note-${l.plan}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        l.notes.forEach { Text(tr(it), Modifier.testTag("plan-note-${l.plan}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }

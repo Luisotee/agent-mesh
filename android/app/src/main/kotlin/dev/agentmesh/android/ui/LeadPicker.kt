@@ -32,9 +32,11 @@ import dev.agentmesh.android.derive.leadChoices
 import dev.agentmesh.android.derive.repoName
 import dev.agentmesh.android.derive.shortName
 import dev.agentmesh.android.derive.statusSentence
+import dev.agentmesh.android.derive.whoOf
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import dev.agentmesh.android.lang.t
 
 /** Picks the lead a run goes to: a tap moves it, and "Give back" in the run's menu reverses it (the desktop's `HandOverDialog`). */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -71,19 +73,19 @@ internal fun LeadPicker(runtime: HostRuntime, runId: String, title: String, onDo
     }
     ModalBottomSheet(onDismissRequest = { if (!busy) onDone(false) }) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().testTag("lead-picker")) {
-            Text("Hand over $title", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleMedium)
+            Text(t("Hand over {title}", "title" to title), Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleMedium)
             Text(
-                "The lead you pick takes the run's agents and open work, and they keep running. You can give it back from the run's menu.",
+                t("The lead you pick takes the run's agents and open work, and they keep running. You can give it back from the run's menu."),
                 Modifier.padding(horizontal = 20.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).testTag("lead-search"), singleLine = true, placeholder = { Text("Find a lead") })
+            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).testTag("lead-search"), singleLine = true, placeholder = { Text(t("Find a lead")) })
             LazyColumn(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
                 items(shown, key = { it.id }) { a ->
                     Row(
                         Modifier.fillMaxWidth().clickable(enabled = !busy) { pick(a) }.padding(horizontal = 20.dp, vertical = 10.dp).testTag("lead-pick-${a.id}"),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        StateIcon(a.state, a.exitCode, a.stateDetail, statusSentence(a, state.agentWaits[a.id], 0))
+                        StateIcon(a.state, a.exitCode, a.stateDetail, statusSentence(a, state.agentWaits[a.id], 0, whoOf(state.agentWaits[a.id], state.agents, state.runs)))
                         Column(Modifier.padding(start = 12.dp).weight(1f)) {
                             Text(state.runs[a.runId]?.title.orEmpty().ifEmpty { shortName(a) }, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(repoName(a.repo), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -91,7 +93,7 @@ internal fun LeadPicker(runtime: HostRuntime, runId: String, title: String, onDo
                     }
                 }
             }
-            if (shown.isEmpty()) Text(if (query.isBlank()) "No other lead is running on this host." else "No lead matches.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (shown.isEmpty()) Text(if (query.isBlank()) t("No other lead is running on this host.") else t("No lead matches."), Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (error.isNotEmpty()) Text(error, Modifier.padding(16.dp).testTag("lead-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
     }

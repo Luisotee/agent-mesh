@@ -9,6 +9,7 @@ import { isQuiet, projectIcon, toneStyle } from '../look'
 import { hiddenKey, useProjectMenu } from '../menus'
 import { LeadBadges } from '../parts/activity'
 import { Count, GroupTile, Tile, Working } from '../parts/disc'
+import { MORE } from '../parts/lead-lights'
 import { useStarting } from '../new/starts'
 import { href, projectRoute } from '../router'
 import type { HostLists } from '../use'
@@ -93,15 +94,15 @@ export function Rail({ all, open, page }: { all: HostLists[]; /** The open proje
       <ul className="flex w-full flex-col gap-1">
         {tiles.map((t) => (t.project.group ? <Shelf key={t.project.key} {...t} projects={projects} open={open} dnd={dnd} /> : <ProjectTile key={t.project.key} {...t} projects={projects} picked={t.project.key === open} dnd={dnd} />))}
       </ul>
-      <Fixed to={href({ at: 'all' })} label={others.length > 0 ? t('{n} more', { n: others.length }) : t('All')} on={page === 'all'} quiet>
+      <Fixed to={href({ at: 'all' })} label={others.length > 0 ? t('{n} more', { n: others.length }) : t('All')} on={page === 'all'} quiet mark={MORE}>
         <span className="grid size-11 place-items-center rounded-[13px] bg-soft"><LayoutGrid aria-hidden className="size-5" /></span>
       </Fixed>
     </nav>
   )
 }
 
-const Fixed = ({ to, label, on, quiet, children }: { to: string; label: string; on: boolean; quiet?: boolean; children: ReactNode }) => (
-  <a href={to} aria-current={on ? 'page' : undefined} className={cn('flex w-full shrink-0 flex-col items-center gap-1.5 rounded-2xl pt-2 pb-1.5 text-[12.5px] font-semibold transition-colors', on ? 'bg-secondary' : 'hover:bg-soft', quiet && !on && 'mt-1 text-muted-foreground hover:text-foreground')}>
+const Fixed = ({ to, label, on, quiet, mark, children }: { to: string; label: string; on: boolean; quiet?: boolean; /** What the lights between leads find it by. */ mark?: string; children: ReactNode }) => (
+  <a href={to} data-project={mark} aria-current={on ? 'page' : undefined} className={cn('flex w-full shrink-0 flex-col items-center gap-1.5 rounded-2xl pt-2 pb-1.5 text-[12.5px] font-semibold transition-colors', on ? 'bg-secondary' : 'hover:bg-soft', quiet && !on && 'mt-1 text-muted-foreground hover:text-foreground')}>
     {children}
     {label}
   </a>
@@ -157,6 +158,7 @@ function ProjectTile({ at, project: p, projects, picked, dnd, small = false, inF
       <RowContextMenu entries={entries}>
         <a
           href={href(projectRoute(p))}
+          data-project={p.key}
           title={p.name}
           aria-current={picked ? 'page' : undefined}
           onKeyDown={keys}
@@ -194,7 +196,7 @@ function Shelf({ at, project: p, projects, open, dnd }: OnRail & { projects: Pro
         <DropWord dnd={dnd} to={p} />
         <RowContextMenu entries={entries}>
           <div className={cn('group relative rounded-2xl transition-colors', picked || inside ? 'bg-tint' : 'hover:bg-soft', over && 'ring-2 ring-foreground')}>
-            <a href={href(projectRoute(p))} title={p.name} aria-current={picked ? 'page' : undefined} onKeyDown={keys} className="flex flex-col items-center gap-2 rounded-2xl px-1 pt-3 pb-1">
+            <a href={href(projectRoute(p))} data-project={p.key} title={p.name} aria-current={picked ? 'page' : undefined} onKeyDown={keys} className="flex flex-col items-center gap-2 rounded-2xl px-1 pt-3 pb-1">
               <GroupTile project={p} projects={projects} size={52} unread={isNew(p)} />
               <LeadBadges at={at} leads={allLeads(p)} />
               <span className={cn('line-clamp-2 max-w-full text-center text-[12.5px] leading-4 break-words', picked || inside ? 'font-bold text-tone' : 'font-semibold')}>{p.name}</span>
@@ -210,7 +212,7 @@ function Shelf({ at, project: p, projects, open, dnd }: OnRail & { projects: Pro
     <li style={toneStyle(p, projects)} {...onto(dnd, { at, project: p })} className={cn('rounded-2xl bg-card', over && 'ring-2 ring-foreground')}>
       <DropWord dnd={dnd} to={p} />
       <RowContextMenu entries={entries}>
-        <div className={cn('flex items-center rounded-2xl transition-colors', picked ? 'bg-tint' : 'hover:bg-soft')}>
+        <div data-project={p.key} className={cn('flex items-center rounded-2xl transition-colors', picked ? 'bg-tint' : 'hover:bg-soft')}>
           {naming ? (
             <Naming at={at} project={p} />
           ) : (

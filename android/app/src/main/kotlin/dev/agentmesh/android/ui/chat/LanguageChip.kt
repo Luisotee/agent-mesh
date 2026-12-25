@@ -28,6 +28,8 @@ import dev.agentmesh.android.ui.collectAsStateWithLifecycleCompat
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import dev.agentmesh.android.lang.t
+import dev.agentmesh.android.lang.tr
 
 /**
  * The composer's language chip: the language the user dictates in for this chat. [own] is the language set for it (empty:
@@ -41,11 +43,11 @@ fun LanguageChip(own: String, inherited: String, enabled: Boolean, onPick: (Stri
     Box(modifier) {
         AssistChip(
             onClick = { open = true }, enabled = enabled, label = { Text(languageShort(shown)) }, leadingIcon = { Icon(Lucide.Mic, null, Modifier.size(16.dp)) },
-            modifier = Modifier.testTag("dictation-language").semantics { contentDescription = "Dictation language: ${languageName(shown)}" },
+            modifier = Modifier.testTag("dictation-language").semantics { contentDescription = t("Dictation language: {language}", "language" to languageName(shown)) },
         )
         Menu(open, { open = false }) {
-            CheckItem("Default (${languageName(inherited)})", own.isEmpty(), "language-default") { open = false; onPick("") }
-            LANGUAGES.forEach { (code, name) -> CheckItem(name, own == code, "language-$code") { open = false; onPick(code) } }
+            CheckItem(t("Default ({language})", "language" to languageName(inherited)), own.isEmpty(), "language-default") { open = false; onPick("") }
+            LANGUAGES.forEach { (code, name) -> CheckItem(tr(name), own == code, "language-$code") { open = false; onPick(code) } }
         }
     }
 }

@@ -1,5 +1,7 @@
 package dev.agentmesh.android.derive
 
+import dev.agentmesh.android.lang.t
+
 import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.gen.agentmesh.v1.AgyUsageRow
 import dev.agentmesh.gen.agentmesh.v1.ClaudeUsage
@@ -198,8 +200,8 @@ fun usageView(u: GetUsageResponse): UsageView {
         .map { PoolView(poolLabel(it.pool), it.tokensPerPercent, if (it.hasMeasuredAt()) it.measuredAt.toMillis() else null) }
         .sortedByDescending { it.tokensPerPercent }
     val freeLimits = u.freeLimitsList.map { FreeLimit(it.model, it.hits, if (it.hasLastHit()) it.lastHit.toMillis() else null, if (it.hasResetsAt()) it.resetsAt.toMillis() else null, it.estDailyTokens) }
-    val warnings = claude.filter { it.atReserve }.map { "Claude ${it.label}" } + agy.filter { it.atReserve }.map { "agy ${it.group} ${it.label}" }
-    val reviewsOnlyWarnings = claude.filter { it.reviewsOnly }.map { "Claude ${it.label}" } + agy.filter { it.reviewsOnly }.map { "agy ${it.group} ${it.label}" }
+    val warnings = claude.filter { it.atReserve }.map { t("Claude {label}", "label" to it.label) } + agy.filter { it.atReserve }.map { t("agy {group} {label}", "group" to it.group, "label" to it.label) }
+    val reviewsOnlyWarnings = claude.filter { it.reviewsOnly }.map { t("Claude {label}", "label" to it.label) } + agy.filter { it.reviewsOnly }.map { t("agy {group} {label}", "group" to it.group, "label" to it.label) }
     // The top-level fields are the default login's; an added account carries its own reading.
     val accounts = u.accountsList.map {
         AccountUsageView(
@@ -221,7 +223,7 @@ fun usageView(u: GetUsageResponse): UsageView {
 
 /** OpenCode Go says "ahead" or "under"; Claude and agy send a sentence, which stays as it is. Only a warning is kept: "under" is room to spare, which needs no warning. */
 private fun paceText(p: String): String = when (p) {
-    "ahead" -> "Running ahead of the window: it would hit the limit before the reset"
+    "ahead" -> t("Running ahead of the window: it would hit the limit before the reset")
     "under" -> ""
     else -> p
 }
@@ -231,10 +233,10 @@ private fun poolLabel(pool: String): String {
     val parts = pool.split(":").toMutableList()
     val cli = parts.removeAt(0)
     val span = if (parts.isEmpty()) "" else parts.removeAt(parts.size - 1)
-    val name = when (cli) { "claude" -> "Claude"; "opencode-go" -> "OpenCode Go"; else -> cli }
+    val name = when (cli) { "claude" -> "Claude" /* lang:ok: a product name */; "opencode-go" -> "OpenCode Go" /* lang:ok: a product name */; else -> cli }
     val whenText = when {
-        Regex("five|short", RegexOption.IGNORE_CASE).containsMatchIn(span) -> "5-hour"
-        Regex("seven|week", RegexOption.IGNORE_CASE).containsMatchIn(span) -> "week"
+        Regex("five|short", RegexOption.IGNORE_CASE).containsMatchIn(span) -> t("5-hour")
+        Regex("seven|week", RegexOption.IGNORE_CASE).containsMatchIn(span) -> t("week")
         else -> span
     }
     return (listOf(name) + parts + whenText).filter { it.isNotEmpty() }.joinToString(" ")
@@ -283,8 +285,8 @@ private fun windowLabel(key: String, label: String): String {
     }
     if (base.isEmpty()) return label
     val model = when {
-        "opus" in k -> "Opus"
-        "sonnet" in k -> "Sonnet"
+        "opus" in k -> "Opus" /* lang:ok: a model name */
+        "sonnet" in k -> "Sonnet" /* lang:ok: a model name */
         else -> ""
     }
     return if (model.isNotEmpty()) "$base $model" else base
@@ -321,7 +323,7 @@ fun quotaSections(u: GetUsageResponse): List<QuotaSection> {
     val v = usageView(u)
     val gaps = { cli: String, account: String, lines: List<QuotaLine> -> gapsOf(u, cli, account, lines) }
     val sections = sectionsOf(v.claude, v.agy, v.tiers, v.go, v.cliWindows, gaps).toMutableList()
-    for (a in v.accounts) sections.addAll(sectionsOf(a.claude, a.agy, emptyList(), a.go, a.cliWindows, gaps, " (${a.name})", a.account))
+    for (a in v.accounts) sections.addAll(sectionsOf(a.claude, a.agy, emptyList(), a.go, a.cliWindows, gaps, a.name, a.account))
     return sections
 }
 
@@ -333,14 +335,14 @@ private fun gapsOf(u: GetUsageResponse, cli: String, account: String, lines: Lis
     val named = when (g.window) { "5h" -> Regex("five|hour|\\b5h"); "week" -> Regex("week|seven"); else -> Regex("month") }
     g.cli == cli && g.account == account && lines.none { !it.minor && named.containsMatchIn("${it.label} ${it.title}".lowercase()) }
 }.joinToString(" · ") {
-    val window = when (it.window) { "5h" -> "5 hours"; "week" -> "Week"; "month" -> "Month"; else -> it.window }
+    val window = when (it.window) { "5h" -> t("5 hours"); "week" -> t("Week"); "month" -> t("Month"); else -> it.window }
     val why = when (it.reason) {
-        UsageGapReason.USAGE_GAP_REASON_NO_LIMIT -> "no limit"
-        UsageGapReason.USAGE_GAP_REASON_OFF -> "off now"
-        UsageGapReason.USAGE_GAP_REASON_NOT_REPORTED -> "not reported"
-        else -> "no figure"
+        UsageGapReason.USAGE_GAP_REASON_NO_LIMIT -> t("no limit")
+        UsageGapReason.USAGE_GAP_REASON_OFF -> t("off now")
+        UsageGapReason.USAGE_GAP_REASON_NOT_REPORTED -> t("not reported")
+        else -> t("no figure")
     }
-    "$window: $why"
+    t("{window}: {why}", "window" to window, "why" to why)
 }
 
 /** A provider's sections, from the default login's reading or an added account's (titled with the account's name). */
@@ -357,8 +359,8 @@ private fun sectionsOf(
     val sections = ArrayList<QuotaSection>()
     val claude = claudeWindows
         .filter { !minorWindow(it.key, it.label) || it.atReserve || it.reviewsOnly }
-        .map { QuotaLine(windowLabel(it.key, it.label), "Claude ${it.label}", it.used, it.atReserve, it.reserve, it.reviewsOnly, it.resetsAtMs, elapsed = it.elapsed, pace = it.pace) }
-    if (claude.isNotEmpty()) sections.add(QuotaSection("claude", "Claude$suffix", claude, account, gaps("claude", account, claude)))
+        .map { QuotaLine(windowLabel(it.key, it.label), t("Claude {label}", "label" to it.label), it.used, it.atReserve, it.reserve, it.reviewsOnly, it.resetsAtMs, elapsed = it.elapsed, pace = it.pace) }
+    if (claude.isNotEmpty()) sections.add(QuotaSection("claude", if (suffix.isEmpty()) "Claude" /* lang:ok: a product name */ else t("Claude ({account})", "account" to suffix), claude, account, gaps("claude", account, claude)))
     val byLeft = agyReadings.sortedBy { it.left }
     val inUse = if (tiers.any { it.model.isNotEmpty() }) agyReadings.filter { rowIsUsed(it, tiers) }.map { it.group }.toSet() else emptySet()
     val gemini = agyReadings.any { it.isGemini() }
@@ -374,19 +376,19 @@ private fun sectionsOf(
             minor = gemini && !it.isGemini(), elapsed = it.elapsed, pace = it.pace,
         )
     }
-    if (agy.isNotEmpty()) sections.add(QuotaSection("agy", "agy$suffix", agy, account, gaps("agy", account, agy)))
-    val go = goReadings.map { w -> QuotaLine(w.label, "Go ${w.label}", w.used, w.reserve < 100 && w.used >= w.reserve, w.reserve, resetsAtMs = w.resetsAtMs, elapsed = w.elapsed, pace = w.pace) }
-    if (go.isNotEmpty()) sections.add(QuotaSection("go", "OpenCode Go$suffix", go, account, gaps("opencode", account, go)))
+    if (agy.isNotEmpty()) sections.add(QuotaSection("agy", if (suffix.isEmpty()) "agy" /* lang:ok: a CLI name */ else t("agy ({account})", "account" to suffix), agy, account, gaps("agy", account, agy)))
+    val go = goReadings.map { w -> QuotaLine(w.label, t("Go {label}", "label" to w.label), w.used, w.reserve < 100 && w.used >= w.reserve, w.reserve, resetsAtMs = w.resetsAtMs, elapsed = w.elapsed, pace = w.pace) }
+    if (go.isNotEmpty()) sections.add(QuotaSection("go", if (suffix.isEmpty()) "OpenCode Go" /* lang:ok: a product name */ else t("OpenCode Go ({account})", "account" to suffix), go, account, gaps("opencode", account, go)))
     // Codex and Grok Build: one section per CLI, its windows as lines (a weekly pool is the week column of the bar).
     for (cli in cliReadings.map { it.cli }.distinct()) {
-        val name = when (cli) { "codex" -> "Codex"; "cursor" -> "Grok Build"; else -> cli }
+        val name = when (cli) { "codex" -> "Codex" /* lang:ok: a CLI name */; "cursor" -> "Grok Build" /* lang:ok: a CLI name */; else -> cli }
         val lines = cliReadings.filter { it.cli == cli }.map {
             QuotaLine(
-                if (it.weekly) "week" else it.label, "$name ${it.label}".trim(), it.used, it.reserve < 100 && it.used >= it.reserve, it.reserve,
+                if (it.weekly) t("week") else it.label, "$name ${it.label}".trim(), it.used, it.reserve < 100 && it.used >= it.reserve, it.reserve,
                 resetsAtMs = it.resetsAtMs,
             )
         }
-        if (lines.isNotEmpty()) sections.add(QuotaSection(cli, "$name$suffix", lines, account, gaps(cli, account, lines)))
+        if (lines.isNotEmpty()) sections.add(QuotaSection(cli, if (suffix.isEmpty()) name else t("{name} ({account})", "name" to name, "account" to suffix), lines, account, gaps(cli, account, lines)))
     }
     return sections
 }
@@ -396,44 +398,52 @@ fun holdText(h: HoldRow, nowMs: Long, dayAndTime: (Long) -> String): String {
     val at = h.untilMs ?: return h.about
     val min = Math.round((at - nowMs) / 60_000.0)
     return when {
-        min <= 0 -> "free now"
-        min < 60 -> "free in $min min"
-        min < 24 * 60 -> "free in ${min / 60} h ${min % 60} min"
-        else -> "free ${dayAndTime(at)}"
+        min <= 0 -> t("free now")
+        min < 60 -> t("free in {min} min", "min" to min)
+        min < 24 * 60 -> t("free in {hours} h {min} min", "hours" to min / 60, "min" to min % 60)
+        else -> t("free {when}", "when" to dayAndTime(at))
     }
 }
 
 /** A hold's model in words: the id, or "every model" for the kind's wildcard. */
 fun holdModel(h: HoldRow): String {
     val model = when (h.model) {
-        "opencode-go/*" -> "every OpenCode Go model"
-        "*" -> "every model"
-        "denied" -> "every model (access denied)"
+        "opencode-go/*" -> t("every OpenCode Go model")
+        "*" -> t("every model")
+        "denied" -> t("every model (access denied)")
         else -> h.model
     }
-    return "${h.kind} $model"
+    return t("{kind} {model}", "kind" to h.kind, "model" to model)
 }
 
 /** When a window resets, as a span from [nowMs] ("resets in 2 h 10 min") within a day, else the day and time. */
 fun resetText(atMs: Long?, nowMs: Long, dayAndTime: (Long) -> String): String {
-    if (atMs == null) return "reset time unknown"
+    if (atMs == null) return t("reset time unknown")
     val min = Math.round((atMs - nowMs) / 60_000.0)
     return when {
-        min <= 0 -> "resetting"
-        min < 60 -> "resets in $min min"
-        min < 24 * 60 -> "resets in ${min / 60} h ${min % 60} min"
-        else -> "resets ${dayAndTime(atMs)}"
+        min <= 0 -> t("resetting")
+        min < 60 -> t("resets in {min} min", "min" to min)
+        min < 24 * 60 -> t("resets in {hours} h {min} min", "hours" to min / 60, "min" to min % 60)
+        else -> t("resets {when}", "when" to dayAndTime(atMs))
     }
 }
 
 /** Under a limit's name: when it resets, and from where the host starts nothing new on it. */
 fun quotaTip(l: QuotaLine, nowMs: Long, dayAndTime: (Long) -> String): String {
     val reset = if (l.resetsAtMs != null) resetText(l.resetsAtMs, nowMs, dayAndTime) else resetWords(l.resetsIn, nowMs, dayAndTime)
-    return listOfNotNull(
-        reset.ifEmpty { null },
-        if (l.reviewsOnly) "only PR reviews start on it now" else null,
-        if (l.reserve < 100) "reserve from ${l.reserve}%" else "no reserve",
-    ).joinToString(", ")
+    val hasReset = reset.isNotEmpty()
+    val reviews = l.reviewsOnly
+    val reserve = l.reserve < 100
+    return when {
+        hasReset && reviews && reserve -> t("{reset}, only PR reviews start on it now, reserve from {percent}%", "reset" to reset, "percent" to l.reserve)
+        hasReset && reviews -> t("{reset}, only PR reviews start on it now, no reserve", "reset" to reset)
+        hasReset && reserve -> t("{reset}, reserve from {percent}%", "reset" to reset, "percent" to l.reserve)
+        hasReset -> t("{reset}, no reserve", "reset" to reset)
+        reviews && reserve -> t("only PR reviews start on it now, reserve from {percent}%", "percent" to l.reserve)
+        reviews -> t("only PR reviews start on it now, no reserve")
+        reserve -> t("reserve from {percent}%", "percent" to l.reserve)
+        else -> t("no reserve")
+    }
 }
 
 /** agy gives its reset as text: a span ("3h") reads "resets in 3h", an ISO time as a time, anything else as given. */
@@ -444,7 +454,7 @@ private fun resetWords(text: String, nowMs: Long, dayAndTime: (Long) -> String):
         val at = runCatching { java.time.Instant.parse(t).toEpochMilli() }.getOrNull()
         if (at != null) return resetText(at, nowMs, dayAndTime)
     }
-    return if (Regex("^(\\d+\\s*[dhms][a-z]*\\s*)+$", RegexOption.IGNORE_CASE).matches(t)) "resets in $t" else "resets $t"
+    return if (Regex("^(\\d+\\s*[dhms][a-z]*\\s*)+$", RegexOption.IGNORE_CASE).matches(t)) t("resets in {resets}", "resets" to t) else t("resets {resets}", "resets" to t)
 }
 
 /** Token counts the way `mesh cost` writes them: 1.2M, 340k. */

@@ -96,13 +96,10 @@ pub fn status(a: &Agent, wait: Option<&AgentWait>, workers: usize) -> String {
         (AgentState::Starting, _) => en!("Starting up").to_owned(),
         // About to be brought back.
         (AgentState::Exited | AgentState::Retired, _) if a.pending_reopen.is_some() => en!("Starting up").to_owned(),
-        (AgentState::Idle, _) if workers > 0 => {
-            if workers == 1 {
-                en!("Waiting on {n} worker", n = workers)
-            } else {
-                en!("Waiting on {n} workers", n = workers)
-            }
-        }
+        (AgentState::Idle, _) if workers == 1 => en!("Waiting on 1 agent").to_owned(),
+        (AgentState::Idle, _) if workers > 1 => en!("Waiting on {n} agents", n = workers),
+        // Its turn has just ended, and the host was not asked yet.
+        (AgentState::Idle, Some(w)) if w.kind() == AgentWaitKind::Unspecified => en!("Working").to_owned(),
         (AgentState::Idle, Some(w)) => wait_sentence(w),
         (AgentState::Idle, None) => en!("Idle").to_owned(),
         (AgentState::Working, _) => en!("Working").to_owned(),
@@ -160,12 +157,12 @@ pub fn doing(s: &HostState, a: &Agent) -> String {
     let stage = s.lists.agents.get(&a.id).and_then(|v| v.stage);
     let wait = s.agent_waits.get(&a.id);
     // Whom it waits on, as the sidebar knows them.
-    let on = |who: &str| match s.agents.values().find(|o| o.id == who || o.name == who) {
-        _ if who == "user" => en!("Waiting on you").to_owned(),
-        Some(o) if is_lead(o) => en!("Waiting on the lead").to_owned(),
-        Some(o) => en!("Waiting on {who}", who = short_name(o)),
-        None if who.is_empty() => en!("Waiting").to_owned(),
-        None => en!("Waiting on {who}", who = who),
+    let on = |w: &AgentWait| match s.agents.get(&w.from_id).or_else(|| s.agents.values().find(|o| o.name == w.from)) {
+        _ if w.from == "user" => en!("Waiting on you").to_owned(),
+        Some(o) if is_lead(o) && o.id == a.parent_id => en!("Waiting on the lead").to_owned(),
+        Some(o) => en!("Waiting on {who}", who = title_of(s, o)),
+        None if w.from.is_empty() => en!("Waiting").to_owned(),
+        None => en!("Waiting on {who}", who = w.from),
     };
     let word = match (stage, a.state()) {
         (Some(Stage::NeedsYou), _) => en!("Needs you"),
@@ -183,16 +180,24 @@ pub fn doing(s: &HostState, a: &Agent) -> String {
         (Some(Stage::Done), _) => en!("Finished"),
         // Nothing was heard from it for a while: it may be at work or not.
         (_, AgentState::Unknown) => en!("Quiet"),
-        (_, AgentState::Idle) => {
-            let status = s.lists.agents.get(&a.id).map_or("", |v| &v.status);
+        // Of no kind: what it waits on is not known yet, and it keeps the word of its turn.
+        (_, AgentState::Idle) if wait.is_none_or(|w| w.kind() != AgentWaitKind::Unspecified) => {
+            let agents = s.lists.agents.get(&a.id).map_or(0, |v| v.waits_on);
             return match wait.map(|w| (w.kind(), w)) {
-                // A lead's own word for the agents it waits on.
-                _ if status.starts_with("Waiting on ") => status.to_owned(),
+                Some((AgentWaitKind::Agents, w)) if agents <= 1 && !w.from.is_empty() => on(w),
+                _ if agents == 1 => en!("Waiting on 1 agent").to_owned(),
+                _ if agents > 1 => en!("Waiting on {n} agents", n = agents),
                 Some((AgentWaitKind::Dialog, _)) => en!("Needs you").to_owned(),
                 Some((AgentWaitKind::Background, _)) if stage == Some(Stage::Checks) => en!("Checks").to_owned(),
                 Some((AgentWaitKind::Background, _)) => en!("Waiting on a job").to_owned(),
                 Some((AgentWaitKind::Declared, _)) => en!("Waiting").to_owned(),
-                Some((AgentWaitKind::Answer, w)) => on(&w.from),
+                Some((AgentWaitKind::Answer, w)) => on(w),
+                Some((AgentWaitKind::Subagent, _)) => en!("Waiting on a subagent").to_owned(),
+                Some((AgentWaitKind::Ask, _)) => en!("Waiting for an answer").to_owned(),
+                Some((AgentWaitKind::Queued, _)) => en!("Waiting in a queue").to_owned(),
+                Some((AgentWaitKind::NextTask, _)) => en!("Next task queued").to_owned(),
+                Some((AgentWaitKind::Continuing, _)) => en!("Continuing").to_owned(),
+                Some((AgentWaitKind::NoReport, _)) => en!("No report yet").to_owned(),
                 Some((AgentWaitKind::Reported, _)) => en!("Finished").to_owned(),
                 _ => en!("Idle").to_owned(),
             };
@@ -247,6 +252,20 @@ pub fn wait_sentence(w: &AgentWait) -> String {
             None => en!("Reported to its parent").to_owned(),
         },
         AgentWaitKind::Dialog => en!("Dialog in terminal").to_owned(),
+        AgentWaitKind::Agents if w.count <= 1 => match from {
+            Some(from) => en!("Waiting on {who}", who = from),
+            None => en!("Waiting on 1 agent").to_owned(),
+        },
+        AgentWaitKind::Agents => en!("Waiting on {n} agents", n = w.count),
+        AgentWaitKind::Subagent => en!("Waiting on a subagent").to_owned(),
+        AgentWaitKind::Ask if detail.is_empty() => en!("Waiting for an answer").to_owned(),
+        AgentWaitKind::Ask => en!("Waiting for an answer: {question}", question = detail),
+        AgentWaitKind::Queued if detail.is_empty() => en!("Waiting in a queue").to_owned(),
+        AgentWaitKind::Queued => en!("Waiting in a queue: {question}", question = detail),
+        AgentWaitKind::NextTask if detail.is_empty() => en!("Next task queued").to_owned(),
+        AgentWaitKind::NextTask => en!("Next task queued: {task}", task = detail),
+        AgentWaitKind::Continuing => en!("Continuing").to_owned(),
+        AgentWaitKind::NoReport => en!("No report yet").to_owned(),
         // Nothing is owed: it is there for the next message.
         _ => en!("Idle").to_owned(),
     }

@@ -1,6 +1,10 @@
 package dev.agentmesh.android.derive
 
 import dev.agentmesh.android.lang.en
+import dev.agentmesh.android.lang.languageLocale
+import dev.agentmesh.android.lang.t
+import dev.agentmesh.android.lang.tn
+import dev.agentmesh.android.lang.tr
 import dev.agentmesh.gen.agentmesh.v1.OverviewSince
 import dev.agentmesh.gen.agentmesh.v1.PlanCost
 import java.text.DateFormat
@@ -13,20 +17,20 @@ import java.util.Date
 fun sinceText(s: OverviewSince, at: Long?): String {
     if (at == null || at <= 0) return ""
     val parts = listOfNotNull(
-        if (s.merged > 0) "${s.merged} merged" else null,
-        if (s.closed > 0) "${s.closed} closed" else null,
-        if (s.started > 0) "${s.started} started" else null,
-        if (s.done > 0) "${s.done} done" else null,
-        if (s.failed > 0) "${s.failed} failed" else null,
+        if (s.merged > 0) tn("{n} merged", "{n} merged", s.merged) else null,
+        if (s.closed > 0) tn("{n} closed", "{n} closed", s.closed) else null,
+        if (s.started > 0) tn("{n} started", "{n} started", s.started) else null,
+        if (s.done > 0) tn("{n} done", "{n} done", s.done) else null,
+        if (s.failed > 0) tn("{n} failed", "{n} failed", s.failed) else null,
     )
     if (parts.isEmpty()) return ""
-    return "Since ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(at))}: ${parts.joinToString(", ")}"
+    return t("Since {time}: {summary}", "time" to DateFormat.getTimeInstance(DateFormat.SHORT, languageLocale()).format(Date(at)), "summary" to parts.joinToString(", "))
 }
 
 enum class Mode(val id: String, val label: String, val hint: String) {
-    Economy("economy", "Economy", "The low end of the fitting band, fewer relay steps on a risky PR"),
-    Balanced("balanced", "Balanced", "The fitting band as it comes; the lead judges each task on merit"),
-    Quality("quality", "Quality", "The high end of the fitting band"),
+    Economy("economy", en("Economy"), en("The low end of the fitting band, fewer relay steps on a risky PR")),
+    Balanced("balanced", en("Balanced"), en("The fitting band as it comes; the lead judges each task on merit")),
+    Quality("quality", en("Quality"), en("The high end of the fitting band")),
 }
 
 fun normalizeMode(id: String): String = when (id) {
@@ -44,16 +48,27 @@ fun isModeValue(id: String): Boolean = modeOf(id) != null
  * its own says the value it follows and whose it is (`project` is the project's name).
  */
 fun modeSourceText(source: String, mode: String = "", project: String = ""): String {
-    if (source == "run") return "Set for this run"
-    val from = if (source.startsWith("project")) (if (project.isEmpty()) "the project's default" else "the $project project's default") else "the host default"
+    if (source == "run") return t("Set for this run")
     val value = modeOf(mode)?.label
-    return if (value != null) "$value, from $from" else "From $from"
+    return if (value != null) {
+        when {
+            source.startsWith("project") && project.isEmpty() -> t("{value}, from the project's default", "value" to tr(value))
+            source.startsWith("project") -> t("{value}, from the {project} project's default", "value" to tr(value), "project" to project)
+            else -> t("{value}, from the host default", "value" to tr(value))
+        }
+    } else {
+        when {
+            source.startsWith("project") && project.isEmpty() -> t("From the project's default")
+            source.startsWith("project") -> t("From the {project} project's default", "project" to project)
+            else -> t("From the host default")
+        }
+    }
 }
 
 enum class Pace(val id: String, val label: String, val hint: String) {
-    Patient("patient", "Patient", "No deadline: a fitting local model first, then free ones, waits for a busy local model or a free quota to reset instead of going paid"),
-    Normal("normal", "Normal", en("Cheap first, never waits: a fitting local model first, then free ones, then the rest as they come; a busy local model or a spent free pool is skipped")),
-    Urgent("urgent", "Urgent", "Timed work: fast models first at the same band and effort, never a wait"),
+    Patient("patient", en("Patient"), en("No deadline: a fitting local model first, then free ones, waits for a busy local model or a free quota to reset instead of going paid")),
+    Normal("normal", en("Normal"), en("Cheap first, never waits: a fitting local model first, then free ones, then the rest as they come; a busy local model or a spent free pool is skipped")),
+    Urgent("urgent", en("Urgent"), en("Timed work: fastest reliable models (local and metered free included), 1 fast review, lifts Economy to Balanced, never waits")),
 }
 
 fun normalizePace(id: String): String = when (id) {
@@ -65,10 +80,21 @@ fun paceOf(id: String): Pace? = Pace.entries.firstOrNull { it.id == normalizePac
 
 /** Where the effective pace comes from, in words (`source` is `run`, `project <repo>` or `host`). */
 fun paceSourceText(source: String, pace: String = "", project: String = ""): String {
-    if (source == "run") return "Set for this run"
-    val from = if (source.startsWith("project")) (if (project.isEmpty()) "the project's default" else "the $project project's default") else "the host default"
+    if (source == "run") return t("Set for this run")
     val value = paceOf(pace)?.label
-    return if (value != null) "$value, from $from" else "From $from"
+    return if (value != null) {
+        when {
+            source.startsWith("project") && project.isEmpty() -> t("{value}, from the project's default", "value" to tr(value))
+            source.startsWith("project") -> t("{value}, from the {project} project's default", "value" to tr(value), "project" to project)
+            else -> t("{value}, from the host default", "value" to tr(value))
+        }
+    } else {
+        when {
+            source.startsWith("project") && project.isEmpty() -> t("From the project's default")
+            source.startsWith("project") -> t("From the {project} project's default", "project" to project)
+            else -> t("From the host default")
+        }
+    }
 }
 
 /** A project's own pace as the select's value (`inherit` for none). */
@@ -105,7 +131,7 @@ data class PlanLine(
 
 data class RoleShare(val role: String, val name: String, val tokens: Long, val share: Float)
 
-val ROLE_NAME = mapOf("lead" to "Lead", "plan" to "Plan", "build" to "Build", "review" to "Reviews", "research" to "Research", "lookup" to "Lookups", "other" to "Other")
+val ROLE_NAME = mapOf("lead" to en("Lead"), "plan" to en("Plan"), "build" to en("Build"), "review" to en("Reviews"), "research" to en("Research"), "lookup" to en("Lookups"), "other" to en("Other"))
 
 private fun percentText(p: Double): String = if (p > 0 && p < 1) "<1%" else "${Math.round(p)}%"
 
@@ -114,10 +140,10 @@ fun planLines(plans: List<PlanCost>): List<PlanLine> = plans.map { p ->
     val basis = when (p.percentBasis) { "measured" -> PlanLine.Basis.Measured; "estimated" -> PlanLine.Basis.Estimated; else -> PlanLine.Basis.None }
     PlanLine(
         plan = p.plan, label = p.label,
-        tokensText = "${if (p.tokensBasis == "estimated") "≈ " else ""}${tokens(p.tokens)} tokens", tokensNote = p.tokensNote,
-        percentText = if (basis == PlanLine.Basis.None) "n/a" else "${if (basis == PlanLine.Basis.Estimated) "≈ " else ""}${percentText(p.percent)}",
+        tokensText = if (p.tokensBasis == "estimated") t("≈ {count} tokens", "count" to tokens(p.tokens)) else t("{count} tokens", "count" to tokens(p.tokens)), tokensNote = p.tokensNote,
+        percentText = if (basis == PlanLine.Basis.None) t("n/a") else "${if (basis == PlanLine.Basis.Estimated) "≈ " else ""}${percentText(p.percent)}",
         percentNote = p.percentNote,
         basis = basis, tokens = p.tokens,
-        roles = p.rolesList.filter { it.tokens > 0 }.map { RoleShare(it.role, ROLE_NAME[it.role] ?: it.role, it.tokens, if (p.tokens > 0) it.tokens.toFloat() / p.tokens else 0f) },
+        roles = p.rolesList.filter { it.tokens > 0 }.map { RoleShare(it.role, ROLE_NAME[it.role]?.let(::tr) ?: it.role, it.tokens, if (p.tokens > 0) it.tokens.toFloat() / p.tokens else 0f) },
     )
 }

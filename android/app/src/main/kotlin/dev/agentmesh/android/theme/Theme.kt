@@ -31,7 +31,7 @@ data class ThemeSpec(
 )
 
 @Serializable
-data class ThemeFont(val sans: String = "Onest", val mono: String = "JetBrains Mono")
+data class ThemeFont(val sans: String = "Onest" /* lang:ok: a font name */, val mono: String = "JetBrains Mono" /* lang:ok: a font name */)
 
 /** The agent states' colours, which Material's scheme has no place for. */
 data class StateColors(
@@ -85,9 +85,9 @@ class MeshTheme(
 
 object Themes {
     /** The design's own look: what the app wears until a host or this device names a theme. */
-    const val DEFAULT = "Rail"
+    const val DEFAULT = "Rail" /* lang:ok: a theme name */
     /** The theme of a phone that follows the system's mode, in its light one. */
-    const val LIGHT = "Alucard"
+    const val LIGHT = "Alucard" /* lang:ok: a theme name */
     private val json = Json { ignoreUnknownKeys = true }
 
     /** The Rail look (`app/crates/app/src/theme.rs`, `Rail::dark` and `TONES`), in the tokens of a theme file. */
@@ -116,7 +116,7 @@ object Themes {
 
     fun color(hex: String): Color {
         val h = hex.trim().removePrefix("#")
-        require(h.length == 6 || h.length == 8) { "not a colour: $hex" }
+        require(h.length == 6 || h.length == 8) { "not a colour: $hex" /* lang:ok: an internal error */ }
         val v = h.toLong(16)
         return if (h.length == 6) Color(0xFF000000 or v) else Color(v)
     }
@@ -127,7 +127,7 @@ object Themes {
         val t = spec.tokens
         fun tok(key: String, vararg fallbacks: String): Color {
             for (k in listOf(key) + fallbacks) t[k]?.let { return color(it) }
-            error("theme ${spec.name} has no token $key")
+            error("theme ${spec.name} has no token $key" /* lang:ok: an internal error */)
         }
         val background = tok("background")
         val foreground = tok("foreground")
@@ -186,8 +186,8 @@ object Themes {
         val tFg = tc("foreground", foreground)
         val normal = listOf(tc("black", tBg), red, green, yellow, blue, magenta, cyan, tc("white", tFg))
         // A theme's own bright colours when it lists them (the desktop reads the same keys), else the normal one lightened.
-        val names = listOf("Black", "Red", "Green", "Yellow", "Blue", "Magenta", "Cyan", "White")
-        val bright = names.mapIndexed { i, n -> tc("bright$n", if (i == 0) states.idle else lighten(normal[i], 0.2f)) }
+        val names = listOf("Black" /* lang:ok: part of a token key */, "Red" /* lang:ok: part of a token key */, "Green" /* lang:ok: part of a token key */, "Yellow" /* lang:ok: part of a token key */, "Blue" /* lang:ok: part of a token key */, "Magenta" /* lang:ok: part of a token key */, "Cyan" /* lang:ok: part of a token key */, "White" /* lang:ok: part of a token key */)
+        val bright = names.mapIndexed { i, n -> tc("bright$n" /* lang:ok: a token key */, if (i == 0) states.idle else lighten(normal[i], 0.2f)) }
         val terminal = TerminalColors(tBg, tFg, tc("cursor", tFg), tc("selection", border), normal + bright)
         val hues = List(HUES) { tok("hue-${it + 1}", "primary") }
         val vendors = VendorColors(

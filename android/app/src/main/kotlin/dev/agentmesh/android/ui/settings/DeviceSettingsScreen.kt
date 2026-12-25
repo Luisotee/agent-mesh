@@ -41,6 +41,7 @@ import dev.agentmesh.android.theme.Themes
 import dev.agentmesh.android.ui.LocalContainer
 import dev.agentmesh.android.ui.collectAsStateWithLifecycleCompat
 import kotlinx.coroutines.launch
+import dev.agentmesh.android.lang.t
 
 /**
  * This device's own preferences, in groups with a line each on what they are for. They aren't on a host: a theme chosen
@@ -51,18 +52,18 @@ fun DeviceSettingsScreen(onBack: () -> Unit, hosts: HostActions) {
     val themes = LocalContainer.current.themes
     val choice by themes.choice.collectAsStateWithLifecycleCompat()
     Scaffold(topBar = {
-        PageBar("Settings", onBack)
+        PageBar(t("Settings"), onBack)
     }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp).testTag("settings"), horizontalAlignment = Alignment.CenterHorizontally) {
             HostsGroup(hosts)
-            SettingsGroup("Notifications") { NotificationSettings() }
-            SettingsGroup("Theme") {
+            SettingsGroup(t("Notifications")) { NotificationSettings() }
+            SettingsGroup(t("Theme")) {
                 ThemeRow(ThemeStore.HOST, choice == ThemeStore.HOST) { themes.choose(ThemeStore.HOST) }
                 ThemeRow(ThemeStore.SYSTEM, choice == ThemeStore.SYSTEM) { themes.choose(ThemeStore.SYSTEM) }
                 ThemeCards(themes.available.map { it.name to Themes.resolve(it) }, choice) { themes.choose(it) }
             }
             HiddenProjects()
-            SettingsGroup("About") { AboutRow() }
+            SettingsGroup(t("About")) { AboutRow() }
         }
     }
 }
@@ -75,14 +76,16 @@ private fun AboutRow() {
         val name = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
         if (BuildConfig.COMMIT.isEmpty()) name else "$name (${BuildConfig.COMMIT})"
     }
-    SettingRow("agent-mesh", version, Modifier.clickable(onClickLabel = "Copy the version") { copyToClipboard(context, "agent-mesh $version", "version") }.testTag("about"))
+    val copy = t("Copy the version")
+    val label = t("version")
+    SettingRow("agent-mesh", version, Modifier.clickable(onClickLabel = copy) { copyToClipboard(context, "agent-mesh $version", label) }.testTag("about"))
 }
 
 @Composable
 private fun ThemeRow(name: String, selected: Boolean, onClick: () -> Unit) {
     SettingRow(
-        if (name == ThemeStore.HOST) "Follow the host" else "Follow the system",
-        if (name == ThemeStore.HOST) "" else "${Themes.DEFAULT} in the dark, ${Themes.LIGHT} in the light.",
+        if (name == ThemeStore.HOST) t("Follow the host") else t("Follow the system"),
+        if (name == ThemeStore.HOST) "" else t("{dark} in the dark, {light} in the light.", "dark" to Themes.DEFAULT, "light" to Themes.LIGHT),
         Modifier.selectable(selected, onClick = onClick, role = Role.RadioButton).testTag("theme-$name"),
     ) { RadioButton(selected, onClick = null) }
 }
@@ -123,20 +126,20 @@ private fun NotificationSettings() {
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { allowedState.value = container.notifier.allowed(); onPauseOrDispose { } }
     val allowed = allowedState.value
     SettingRow(
-        "Stay connected in the background",
+        t("Stay connected in the background"),
     ) {
         androidx.compose.material3.Switch(background, { container.prefs.setBackground(it); if (it && container.hosts.hosts.value.isNotEmpty()) dev.agentmesh.android.notify.ConnectionService.start(context) })
     }
     PushSettings()
     if (!allowed) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Notifications are blocked for this app.", Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
+            Text(t("Notifications are blocked for this app."), Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
             TextButton(onClick = {
                 context.startActivity(
                     android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                         .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
                 )
-            }) { Text("Open settings") }
+            }) { Text(t("Open settings")) }
         }
     }
 }
@@ -159,11 +162,11 @@ private fun PushSettings() {
     var note by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     val via = container.push.current()?.let { container.push.label(it) }
     SettingRow(
-        "Notifications with the app closed",
+        t("Notifications with the app closed"),
         when {
-            installed.value.isEmpty() -> "Install ntfy (F-Droid or Play) first."
-            on && via != null -> "Encrypted, through $via"
-            else -> "Encrypted, through a UnifiedPush app such as ntfy"
+            installed.value.isEmpty() -> t("Install ntfy (F-Droid or Play) first.")
+            on && via != null -> t("Encrypted, through {via}", "via" to via)
+            else -> t("Encrypted, through a UnifiedPush app such as ntfy")
         },
     ) {
         androidx.compose.material3.Switch(
@@ -172,7 +175,7 @@ private fun PushSettings() {
                 note = null
                 if (!want) container.disablePush()
                 else (context as? android.app.Activity)?.let { a ->
-                    container.enablePush(a) { ok -> if (!ok) note = "No distributor was chosen: install ntfy, then try again." }
+                    container.enablePush(a) { ok -> if (!ok) note = t("No distributor was chosen: install ntfy, then try again.") }
                 }
             },
             enabled = on || installed.value.isNotEmpty(),
@@ -183,7 +186,7 @@ private fun PushSettings() {
         for (h in hosts) {
             val st = status[h.id]
             Text(
-                "${h.name}: ${st?.text ?: "Waiting for the distributor"}",
+                "${h.name}: ${st?.text ?: t("Waiting for the distributor")}",
                 Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = if (st?.ok == true) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
@@ -191,14 +194,14 @@ private fun PushSettings() {
         }
         if (hosts.isNotEmpty()) TextButton(
             onClick = {
-                note = "Sending…"
+                note = t("Sending…")
                 scope.launch {
                     val errs = hosts.mapNotNull { h -> container.pushRegistrar.test(h.id)?.let { "${h.name}: $it" } }
-                    note = if (errs.isEmpty()) "Sent: a test notification should arrive in a moment." else errs.joinToString("\n")
+                    note = if (errs.isEmpty()) t("Sent: a test notification should arrive in a moment.") else errs.joinToString("\n")
                 }
             },
             modifier = Modifier.padding(horizontal = 8.dp),
-        ) { Text("Send a test notification") }
+        ) { Text(t("Send a test notification")) }
     }
     note?.let { Text(it, Modifier.padding(horizontal = 18.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall) }
 }
@@ -209,7 +212,7 @@ private fun HiddenProjects() {
     val prefs = LocalContainer.current.prefs
     val hidden by prefs.hidden.collectAsStateWithLifecycleCompat()
     if (hidden.isEmpty()) return
-    SettingsGroup("Hidden projects") {
-        hidden.sorted().forEach { key -> SettingRow(key.substringAfter('\n').trimEnd('/').substringAfterLast('/').ifEmpty { key }) { TextButton(onClick = { prefs.unhide(key) }) { Text("Show") } } }
+    SettingsGroup(t("Hidden projects")) {
+        hidden.sorted().forEach { key -> SettingRow(key.substringAfter('\n').trimEnd('/').substringAfterLast('/').ifEmpty { key }) { TextButton(onClick = { prefs.unhide(key) }) { Text(t("Show")) } } }
     }
 }

@@ -1,6 +1,7 @@
 package dev.agentmesh.android.hosts
 
 import com.connectrpc.Code
+import dev.agentmesh.android.lang.t
 import dev.agentmesh.android.net.ApiException
 import dev.agentmesh.android.net.DefaultRouteConnector
 import dev.agentmesh.android.net.ConnectPairingApi
@@ -45,16 +46,18 @@ class PairingFlow(private val repo: HostRepository, private val clients: Pairing
      * rather than make a new one), so a code for a saved host must name a certificate that host is already pinned to.
      * Otherwise pairing would replace the host's device token and add or re-pin routes to whoever made the link.
      */
-    fun conflict(payload: PairingPayload): String? {
+    fun conflict(payload: PairingPayload, spent: Boolean = false): String? {
         val existing = existingFor(payload) ?: return null
         val pins = existing.routes.mapNotNull { r ->
             when (r) { is Route.Direct -> r.pinSha256; is Route.Relay -> r.pinSha256 }?.takeIf { it.isNotBlank() }?.let(Fingerprint::normalize)
         }.toSet()
         if (Fingerprint.normalize(payload.pinSha256) in pins) return null
         return if (pins.isEmpty()) {
-            "This code names ${existing.name}, a host you added without a pinned certificate, so the app can't tell that the code came from it. Remove ${existing.name} in Hosts first if you want to pair it with this code."
+            if (spent) t("This code names {name}, a host you added without a pinned certificate, so the app can't tell that the code came from it. Remove {name} in Hosts first if you want to pair it with this code. The code was used up: make a new one.", "name" to existing.name)
+            else t("This code names {name}, a host you added without a pinned certificate, so the app can't tell that the code came from it. Remove {name} in Hosts first if you want to pair it with this code.", "name" to existing.name)
         } else {
-            "This code names ${existing.name}, a host you already paired, but with a different certificate. A host keeps its certificate for life, so this code didn't come from it. If that host really was set up again, remove it in Hosts first, then pair."
+            if (spent) t("This code names {name}, a host you already paired, but with a different certificate. A host keeps its certificate for life, so this code didn't come from it. If that host really was set up again, remove it in Hosts first, then pair. The code was used up: make a new one.", "name" to existing.name)
+            else t("This code names {name}, a host you already paired, but with a different certificate. A host keeps its certificate for life, so this code didn't come from it. If that host really was set up again, remove it in Hosts first, then pair.", "name" to existing.name)
         }
     }
 
@@ -85,14 +88,14 @@ class PairingFlow(private val repo: HostRepository, private val clients: Pairing
                 failures += "${label(route)}: ${describeFailure(e)}"
             }
         }
-        val got = redeemed ?: throw PairingException("Couldn't reach the host. ${failures.joinToString(" ")}")
+        val got = redeemed ?: throw PairingException(t("Couldn't reach the host. {failures}", "failures" to failures.joinToString(" ")))
         // The TLS pin already named the host; this is the host agreeing with the code about who it is.
         if (got.hostId != payload.hostId || Fingerprint.normalize(got.certFingerprint) != payload.pinSha256) {
-            throw PairingException("The host that answered isn't the one in the code (the code was used up: make a new one).")
+            throw PairingException(t("The host that answered isn't the one in the code (the code was used up: make a new one)."))
         }
-        val name = payload.hostName.ifEmpty { got.hostName }.ifEmpty { "Host" }
+        val name = payload.hostName.ifEmpty { got.hostName }.ifEmpty { t("Host") }
         // The saved hosts may have changed during the call: the code must still agree with the one it would change.
-        conflict(payload)?.let { throw PairingException("$it The code was used up: make a new one.") }
+        conflict(payload, spent = true)?.let { throw PairingException(it) }
         return try {
             // got.hostId and the pin equal the code's (checked above), so this is the host conflict() just accepted.
             val existing = existingFor(payload)
@@ -105,7 +108,7 @@ class PairingFlow(private val repo: HostRepository, private val clients: Pairing
                 repo.add(name, routes, got.deviceToken, daemonId = got.hostId)
             }
         } catch (e: Exception) {
-            throw PairingException("The host paired this device, but the app couldn't save it (${e.message ?: e.javaClass.simpleName}). Try the same code again while it is valid; else make a new one.")
+            throw PairingException(t("The host paired this device, but the app couldn't save it ({why}). Try the same code again while it is valid; else make a new one.", "why" to (e.message ?: e.javaClass.simpleName)))
         }
     }
 
@@ -139,18 +142,18 @@ class PairingFlow(private val repo: HostRepository, private val clients: Pairing
         else -> false
     }
 
-    private fun label(r: Route) = when (r) { is Route.Direct -> "direct (${r.url})"; is Route.Relay -> "relay (${r.relayTcp})" }
+    private fun label(r: Route) = when (r) { is Route.Direct -> t("direct ({address})", "address" to r.url); is Route.Relay -> t("relay ({address})", "address" to r.relayTcp) }
 
     private fun refusal(e: ApiException, earlierFailures: List<String>): String {
         val m = e.message.orEmpty()
         return when {
             // The host took the token on a route whose reply never came back, and could not answer again (an older host, or too late).
-            "already used" in m && earlierFailures.isNotEmpty() ->
-                "This pairing code is used up. An earlier try (${earlierFailures.first()}) may have reached the host before its reply was lost, and the host could not answer it again (it may predate retries, or the code expired): make a new code on the host (mesh pair)."
-            "expired" in m -> "This pairing code has expired. Make a new one on the host (mesh pair)."
-            "already used" in m -> "This pairing code was already used. Make a new one on the host (mesh pair)."
-            "unknown" in m -> "The host doesn't know this pairing code. It may be for another host, or it expired and was cleaned up: make a new one."
-            else -> "The host refused the pairing: $m"
+            "already used" in m /* lang:ok: the host's message is English */ && earlierFailures.isNotEmpty() ->
+                t("This pairing code is used up. An earlier try ({earlier}) may have reached the host before its reply was lost, and the host could not answer it again (it may predate retries, or the code expired): make a new code on the host (mesh pair).", "earlier" to earlierFailures.first())
+            "expired" in m -> t("This pairing code has expired. Make a new one on the host (mesh pair).")
+            "already used" in m /* lang:ok: the host's message is English */ -> t("This pairing code was already used. Make a new one on the host (mesh pair).")
+            "unknown" in m -> t("The host doesn't know this pairing code. It may be for another host, or it expired and was cleaned up: make a new one.")
+            else -> t("The host refused the pairing: {reason}", "reason" to m)
         }
     }
 }

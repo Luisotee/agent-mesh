@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import dev.agentmesh.android.chat.Edit
 import dev.agentmesh.android.chat.Field
 import dev.agentmesh.android.chat.MarkdownEdit
+import dev.agentmesh.android.lang.t
 
 /**
  * The one multi-line field of the app (the chat's composer, a message, an answer, a change request): Markdown-aware.
@@ -158,12 +159,12 @@ private fun hardwareKey(state: TextFieldState, e: androidx.compose.ui.input.key.
 @Composable
 private fun FormatRow(state: TextFieldState, accent: Color) {
     Row(Modifier.fillMaxWidth().testTag("format-row"), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        FormatButton("Bold", "B", "format-bold", accent, weight = FontWeight.Bold) { state.apply { MarkdownEdit.bold(it) } }
-        FormatButton("Italic", "I", "format-italic", accent, style = FontStyle.Italic) { state.apply { MarkdownEdit.italic(it) } }
-        FormatButton("Code", "<>", "format-code", accent, mono = true) { state.apply { MarkdownEdit.code(it) } }
-        FormatButton("List", "•", "format-list", accent) { state.apply { MarkdownEdit.list(it, task = false) } }
-        FormatButton("Checklist", "☐", "format-checklist", accent) { state.apply { MarkdownEdit.list(it, task = true) } }
-        FormatButton("Link", "↗", "format-link", accent) { state.apply { MarkdownEdit.link(it) } }
+        FormatButton(t("Bold"), "B", "format-bold", accent, weight = FontWeight.Bold) { state.apply { MarkdownEdit.bold(it) } }
+        FormatButton(t("Italic"), "I", "format-italic", accent, style = FontStyle.Italic) { state.apply { MarkdownEdit.italic(it) } }
+        FormatButton(t("Code"), "<>", "format-code", accent, mono = true) { state.apply { MarkdownEdit.code(it) } }
+        FormatButton(t("List"), "•", "format-list", accent) { state.apply { MarkdownEdit.list(it, task = false) } }
+        FormatButton(t("Checklist"), "☐", "format-checklist", accent) { state.apply { MarkdownEdit.list(it, task = true) } }
+        FormatButton(t("Link"), "↗", "format-link", accent) { state.apply { MarkdownEdit.link(it) } }
     }
 }
 

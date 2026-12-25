@@ -116,23 +116,37 @@ func windowDiscount(w poolWindow, now time.Time) float64 {
 }
 
 // poolFacts is what the ranking reads off a route's pool: its state, its expiry discount (1: none), whether the CLI
-// has meter readings at all, and a line for `mesh route`.
+// has meter readings at all, its tightest fresh remaining percent across all active windows (short and long), and a
+// line for `mesh route`.
 type poolFacts struct {
-	state    routing.PoolState
-	discount float64
-	readings bool
-	account  string // the account the pick would start on (its meter is the one read)
-	note     string
+	state          routing.PoolState
+	discount       float64
+	readings       bool
+	hasFreshWindow bool
+	minLeft        float64
+	account        string // the account the pick would start on (its meter is the one read)
+	note           string
 }
 
 // poolOf reads a route's pool on the account a pick would use: the final-hours rule and the expiry discount, both
-// from the long windows only and only from a fresh reading. A stale meter gets a background refresh.
+// from the long windows only and only from a fresh reading, plus the tightest remaining percent across all fresh
+// active windows (short and long) for urgent pace's headroom check. A stale meter gets a background refresh.
 func (d *Daemon) poolOf(ctx context.Context, r store.Reader, cr costRules, kind, model string) poolFacts {
 	pf := poolFacts{state: routing.Normal, discount: 1}
 	account := d.pickAccount(r, kind, model)
 	pf.account = account
 	windows := d.poolWindows(ctx, r, kind, model, account)
 	pf.readings = len(windows) > 0 || d.meterHasReadings(kind, model, account)
+	now := d.now()
+	for _, w := range windows {
+		if w.at.IsZero() || now.Sub(w.at) > cr.freshFor || (!w.resets.IsZero() && !w.resets.After(now)) {
+			continue
+		}
+		left := math.Max(0, 100-w.used)
+		if !pf.hasFreshWindow || left < pf.minLeft {
+			pf.hasFreshWindow, pf.minLeft = true, left
+		}
+	}
 	var long []poolWindow
 	for _, w := range windows {
 		if w.weekly {
@@ -145,7 +159,6 @@ func (d *Daemon) poolOf(ctx context.Context, r store.Reader, cr costRules, kind,
 		d.refreshMeterBG(kind, model, account)
 		return pf
 	}
-	now := d.now()
 	var oldest time.Time
 	for _, w := range long {
 		if oldest.IsZero() || w.at.Before(oldest) {

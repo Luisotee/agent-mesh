@@ -253,7 +253,7 @@ func (d *Daemon) relayStep(ctx context.Context, actor *v1.Actor, m *v1.AskReques
 		}
 	}
 	relayKey := d.relaySetting(ctx, r, actor, top, pr, class)
-	slot, err := d.relaySlot(r, relayKey, job.step, top)
+	slot, err := d.relaySlot(r, relayKey, job.step, actor.RunId, top)
 	if err != nil {
 		return nil, err
 	}
@@ -375,7 +375,7 @@ func (d *Daemon) relaySetting(ctx context.Context, r store.Reader, actor *v1.Act
 
 // relaySlot is the entries of step n's slot of the relay setting `key` (the last slot serves a step beyond the list).
 // repo is the PR's repo top, for a computed slot's `repos.no_free_models` rule.
-func (d *Daemon) relaySlot(r store.Reader, key string, step int, repo string) ([]string, error) {
+func (d *Daemon) relaySlot(r store.Reader, key string, step int, runID, repo string) ([]string, error) {
 	v, err := d.Setting(r, key)
 	if err != nil {
 		return nil, err
@@ -384,7 +384,7 @@ func (d *Daemon) relaySlot(r store.Reader, key string, step int, repo string) ([
 	if len(slots) == 0 {
 		// The one shared computed ordering: the security slot's computed chain is the same catalog
 		// (review, strong, strength) ranking the security pass walks (computedSecurityChain).
-		out := d.computedSecurityChain(r, repo)
+		out := d.computedSecurityChain(r, runID, repo)
 		if len(out) == 0 {
 			return nil, invalid("%s has no slot and no catalog reviewer can run now", key)
 		}
@@ -464,7 +464,7 @@ func (d *Daemon) relaySlotPick(r store.Reader, runID string, slot []string, fail
 				continue
 			}
 			var ok bool
-			if p, ok = d.resolvePickBand(r, k, tier, top, off, "review_risky", map[string]bool{}, reviewerAuthor{}, lean{run: runID}); !ok {
+			if p, ok = d.resolvePickBand(r, k, tier, top, off, "review_risky", map[string]bool{}, reviewerAuthor{}, d.urgentLean(r, runID, top)); !ok {
 				continue
 			}
 		}

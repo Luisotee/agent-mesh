@@ -137,32 +137,44 @@ func (d *Daemon) modeLeafInt(r store.Reader, runID, repo, leaf string, def int) 
 	return n
 }
 
-// modeReviewRounds is a mode's `mode.<m>.review_rounds` leaf, at least 1.
+// modeReviewRounds is a mode's `mode.<m>.review_rounds` leaf, at least 1 (capped at 1 under urgent pace).
 func (d *Daemon) modeReviewRounds(r store.Reader, runID, repo string) int {
+	if p, _ := d.paceFor(r, runID, repo); p == paceUrgent {
+		return 1
+	}
 	if n := d.modeLeafInt(r, runID, repo, "review_rounds", 1); n >= 1 {
 		return n
 	}
 	return 1
 }
 
-// modeFixCheck is a mode's `mode.<m>.fix_check` leaf (false when it cannot be read).
+// modeFixCheck is a mode's `mode.<m>.fix_check` leaf (false when it cannot be read, or under urgent pace).
 func (d *Daemon) modeFixCheck(r store.Reader, runID, repo string) bool {
+	if p, _ := d.paceFor(r, runID, repo); p == paceUrgent {
+		return false
+	}
 	mode, _ := d.modeFor(r, runID, repo)
 	return d.settingBool(r, "mode."+mode+".fix_check")
 }
 
-// modeReviewersLargeMode is a named mode's `mode.<m>.reviewers_large` leaf, at least 1: pickReviewers
-// knows the mode (`lean`) but not the run, so it reads by name.
-func (d *Daemon) modeReviewersLargeMode(r store.Reader, mode string) int {
-	n, err := d.settingInt(r, "mode."+d.resolveMode(r, mode)+".reviewers_large")
+// modeReviewersLargeMode is a named mode's `mode.<m>.reviewers_large` leaf, at least 1 (capped at 1 under urgent
+// pace): pickReviewers knows the mode and pace (`lean`) rather than the run.
+func (d *Daemon) modeReviewersLargeMode(r store.Reader, ln lean) int {
+	if d.resolvePace(r, ln.pace) == paceUrgent {
+		return 1
+	}
+	n, err := d.settingInt(r, "mode."+d.resolveMode(r, ln.mode)+".reviewers_large")
 	if err != nil || n < 1 {
 		return 1
 	}
 	return n
 }
 
-// modeRiskySteps is a mode's `mode.<m>.risky_steps` leaf, clamped to 1..3 (the relay's steps).
+// modeRiskySteps is a mode's `mode.<m>.risky_steps` leaf, clamped to 1..3 (capped at 1 strong pass under urgent pace).
 func (d *Daemon) modeRiskySteps(r store.Reader, runID, repo string) int {
+	if p, _ := d.paceFor(r, runID, repo); p == paceUrgent {
+		return 1
+	}
 	n := d.modeLeafInt(r, runID, repo, "risky_steps", 2)
 	switch {
 	case n < 1:
@@ -172,6 +184,41 @@ func (d *Daemon) modeRiskySteps(r store.Reader, runID, repo string) int {
 	default:
 		return n
 	}
+}
+
+// urgentReviewSkipped lists what urgent pace shortened or skipped relative to the run's mode and settings for a
+// settled PR (empty outside urgent pace or when nothing was reduced). fixes tells whether the last review left
+// findings its author used and blocking whether it had a blocking one: without them no mode reviews again, so nothing
+// was skipped. web tells whether a web app reviewed the PR anyway (an explicit --webapp).
+func (d *Daemon) urgentReviewSkipped(r store.Reader, runID, repo, size string, risky, fixes, blocking, web bool) []string {
+	if p, _ := d.paceFor(r, runID, repo); p != paceUrgent {
+		return nil
+	}
+	mode, _ := d.modeFor(r, runID, repo)
+	var skipped []string
+	if risky {
+		if n, err := d.settingInt(r, "mode."+mode+".risky_steps"); err == nil && n > 1 && fixes {
+			skipped = append(skipped, fmt.Sprintf("extra relay steps (capped at 1 of %d)", min(n, relayStepsMax)))
+		}
+		return skipped
+	}
+	if n, err := d.settingInt(r, "mode."+mode+".review_rounds"); err == nil && fixes {
+		if ceiling := d.reviewCeiling(r, runID, repo, size); ceiling < n {
+			skipped = append(skipped, fmt.Sprintf("extra rounds (capped at %d of %d)", ceiling, n))
+		}
+	}
+	if blocking && d.settingBool(r, "mode."+mode+".fix_check") {
+		skipped = append(skipped, "fix-check re-review")
+	}
+	if sizeKey(size) == "large" {
+		if n, err := d.settingInt(r, "mode."+mode+".reviewers_large"); err == nil && n > 1 {
+			skipped = append(skipped, fmt.Sprintf("extra large-PR reviewers (1 of %d)", n))
+		}
+	}
+	if !web && d.settingBool(r, "webapps.review") && len(d.webappSites(r)) > 0 {
+		skipped = append(skipped, "web-app review")
+	}
+	return skipped
 }
 
 // reviewCeiling is how many review rounds a PR of this size gets: the mode's `review_rounds` leaf,
@@ -287,16 +334,20 @@ var modeGuidance = map[string]string{
 
 // paceGuidance is what each pace means, told in the brief.
 var paceGuidance = map[string]string{
-	pacePatient: "cost-first: default picks take a local model that fits the job first, then a free one, wait for a fitting local engine's slot (busy, loading or GPU-held) or a free quota's reset, whichever comes back first, instead of going paid on any CLI (asks, `mesh llm` and review rounds wait too; `pace.patient.max_wait` caps the wait for a reset; a spawn lands on a free wait and parks as LIMITED, and one held for only a local slot is refused with the engine's reason until it frees). A waiting patient run gets the local slot before any other pace: its slot is kept for it for 30 minutes, an idle agent of another pace gives it up. A job's level and the lead, planning and security are never lowered; when a model is not good enough, raise it with `mesh switch --tier` or `--model`.",
+	pacePatient: "cost-first: default picks take a local model that fits the job first, then a free one, wait for a fitting local engine's slot (busy, loading or GPU-held) or a free quota's reset, whichever comes back first, instead of going paid on any CLI (asks, `mesh llm` and review rounds wait too; `pace.patient.max_wait` caps the wait for a reset; a spawn lands on a free wait and parks as LIMITED, and one held for only a local slot is refused with the engine's reason until it frees). A waiting patient run gets the local slot before a normal one (an urgent run may still take a free slot): its slot is kept for it for 30 minutes, an idle agent of another pace gives it up. A job's level and the lead, planning and security are never lowered; when a model is not good enough, raise it with `mesh switch --tier` or `--model`.",
 	paceNormal:  "cost-first, never waits (the default): default picks take a fitting local model first, then a free one, then the rest in their order, and never hold the work back: a fitting local engine that is busy or loading or a free quota at its limit is skipped and the pick goes on (usually to a paid model). A local slot a patient run waits for is left to it. A job's level and the lead, planning and security are never lowered; when a model is not good enough, raise it with `mesh switch --tier` or `--model`.",
-	paceUrgent:  "speed-first: default picks take the paid cloud model measured fastest to finish this kind of job (from past tasks; `pace.urgent.families` is the order where there is too little data) first among models of the same fit, at the band and effort the mode takes, falling back to the normal ranking with a note when none is free. It never waits for a reset and respects the quota reserve (`mesh reserve off` lifts it for this run); a named model still wins.",
+	paceUrgent:  "speed-first: default picks rank every reliable pool—paid cloud models, free-slot local models (adding cold-load time if asleep) and metered free plans with headroom—by measured finish time including rework (`pace.urgent.families` breaks ties with too little data), demoting unmetered free pools and nearly empty pools (`pace.urgent.min_headroom`) as fallbacks. It lifts `economy`'s model band to `fit` (`balanced`) and trims process to 1 fast outside review (no fix-check re-review, extra rounds, second large-PR reviewer, web-app review or outside plan opinion) while keeping the security pass and 1 strong risky step. It never waits for a reset or busy slot and respects the quota reserve (`mesh reserve off` lifts it for this run); a named model or reviewer list still wins.",
 }
 
 func (d *Daemon) modeLine(r store.Reader, runID string) []string {
 	mode, source := d.modeFor(r, runID, "")
 	pace, paceSource := d.paceFor(r, runID, "")
+	modeNote := modeGuidance[mode]
+	if pace == paceUrgent && mode == modeEconomy {
+		modeNote = "urgent pace lifts economy's model band to `balanced` (`fit`) while keeping lean reviews; " + modeNote
+	}
 	out := []string{
-		fmt.Sprintf("mode (`mesh mode`; %s): %s (%s): %s", strings.Join(settings.Modes, ", "), mode, source, modeGuidance[mode]),
+		fmt.Sprintf("mode (`mesh mode`; %s): %s (%s): %s", strings.Join(settings.Modes, ", "), mode, source, modeNote),
 		fmt.Sprintf("pace (`mesh mode --pace`; %s): %s (%s): %s", strings.Join(settings.Paces, ", "), pace, paceSource, paceGuidance[pace]),
 	}
 	if chain, err := d.leadChain(r); err == nil && len(chain) > 0 {
@@ -654,6 +705,16 @@ func (d *Daemon) leanFor(r store.Reader, runID, repo string) lean {
 	mode, _ := d.modeFor(r, runID, repo)
 	pace, _ := d.paceFor(r, runID, repo)
 	return lean{mode: mode, band: d.modeBand(r, mode), pace: pace, run: runID}
+}
+
+// urgentLean is the lean of a security or risky pick: no mode or cost-first pace shapes it, only urgent pace does, and
+// only the order of the models that fit.
+func (d *Daemon) urgentLean(r store.Reader, runID, repo string) lean {
+	ln := lean{run: runID}
+	if p, _ := d.paceFor(r, runID, repo); p == paceUrgent {
+		ln.pace = p
+	}
+	return ln
 }
 
 // leanOr fills a zero lean with the effective one for a run and a repo: helpers that take a lean use it

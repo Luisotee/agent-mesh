@@ -1,5 +1,7 @@
 package dev.agentmesh.android.net
 
+import dev.agentmesh.android.lang.t
+
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import java.security.SecureRandom
@@ -37,7 +39,7 @@ class DefaultRouteConnector(private val base: OkHttpClient = OkHttpClient()) : R
             .writeTimeout(Duration.ofSeconds(10))
             .pingInterval(Duration.ofSeconds(15))
         if (token != null) builder.addInterceptor { chain ->
-            chain.proceed(chain.request().newBuilder().header("Authorization", "Bearer ${token()}").build())
+            chain.proceed(chain.request().newBuilder().header("Authorization" /* lang:ok: an HTTP header */, "Bearer ${token()}" /* lang:ok: an HTTP header */).build())
         }
         if (pin != null) {
             val trust = PinnedTrust(pin)
@@ -54,11 +56,11 @@ class DefaultRouteConnector(private val base: OkHttpClient = OkHttpClient()) : R
      * name check: the pin is the only way in.
      */
     private fun relay(route: Route.Relay, token: (() -> String)?): Connection {
-        if (splitHostPort(route.relayTcp) == null) throw RouteException("the relay address \"${route.relayTcp}\" isn't host:port")
-        if (route.hostId.isBlank()) throw RouteException("this route has no host id at the relay")
-        if (!isPreambleWord(route.hostId) || (route.relayClientToken.isNotBlank() && !isPreambleWord(route.relayClientToken))) throw RouteException("this route's host id or relay token has characters the relay can't take: pair with the host again")
-        if (route.relayClientToken.isBlank()) throw RouteException("this device can't read the saved relay token: pair with the host again")
-        if (!Fingerprint.isValid(route.pinSha256)) throw RouteException("the pinned fingerprint isn't a SHA-256 (64 hex digits)")
+        if (splitHostPort(route.relayTcp) == null) throw RouteException(t("the relay address \"{address}\" isn't host:port", "address" to route.relayTcp))
+        if (route.hostId.isBlank()) throw RouteException(t("this route has no host id at the relay"))
+        if (!isPreambleWord(route.hostId) || (route.relayClientToken.isNotBlank() && !isPreambleWord(route.relayClientToken))) throw RouteException(t("this route's host id or relay token has characters the relay can't take: pair with the host again"))
+        if (route.relayClientToken.isBlank()) throw RouteException(t("this device can't read the saved relay token: pair with the host again"))
+        if (!Fingerprint.isValid(route.pinSha256)) throw RouteException(t("the pinned fingerprint isn't a SHA-256 (64 hex digits)"))
         val http = client(token, route.pinSha256)
             .proxy(java.net.Proxy.NO_PROXY).dns(RelayDns)
             .socketFactory(RelaySocketFactory(route.relayTcp, route.hostId, { route.relayClientToken }))
@@ -73,14 +75,14 @@ class DefaultRouteConnector(private val base: OkHttpClient = OkHttpClient()) : R
     }
 
     private fun direct(route: Route.Direct, token: (() -> String)?): Connection {
-        val url = route.url.trim().trimEnd('/').toHttpUrlOrNull() ?: throw RouteException("\"${route.url}\" is not a URL")
+        val url = route.url.trim().trimEnd('/').toHttpUrlOrNull() ?: throw RouteException(t("\"{url}\" is not a URL", "url" to route.url))
         if (url.scheme == "http" && url.host !in CLEARTEXT_HOSTS) {
-            throw RouteException("http:// goes only to this device or the emulator's host: use https:// (for example tailscale serve) for ${url.host}")
+            throw RouteException(t("http:// goes only to this device or the emulator's host: use https:// (for example tailscale serve) for {host}", "host" to url.host))
         }
         val pin = route.pinSha256?.takeIf { it.isNotBlank() }
         if (pin != null) {
-            if (url.scheme != "https") throw RouteException("a certificate pin needs an https:// address")
-            if (!Fingerprint.isValid(pin)) throw RouteException("the pinned fingerprint isn't a SHA-256 (64 hex digits)")
+            if (url.scheme != "https") throw RouteException(t("a certificate pin needs an https:// address"))
+            if (!Fingerprint.isValid(pin)) throw RouteException(t("the pinned fingerprint isn't a SHA-256 (64 hex digits)"))
         }
         return Connection(url.toString().trimEnd('/'), client(token, pin).build())
     }

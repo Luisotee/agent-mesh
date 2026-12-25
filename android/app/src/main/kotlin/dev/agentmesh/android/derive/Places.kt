@@ -1,5 +1,7 @@
 package dev.agentmesh.android.derive
 
+import dev.agentmesh.android.lang.t
+
 import dev.agentmesh.gen.agentmesh.v1.Place
 import dev.agentmesh.gen.agentmesh.v1.PlaceKind
 import dev.agentmesh.gen.agentmesh.v1.ProjectStart
@@ -25,17 +27,17 @@ fun startAtWork(s: ProjectStart): Boolean = s.state == ProjectStartState.PROJECT
 
 /** What a project start does now, in a few words. */
 fun startWords(s: ProjectStart): String = when {
-    s.state == ProjectStartState.PROJECT_START_STATE_FAILED -> s.error.ifEmpty { "It could not start" }
-    s.state == ProjectStartState.PROJECT_START_STATE_STARTING -> "Starting the lead"
-    s.place.kind == PlaceKind.PLACE_KIND_REMOTE -> if (s.percent > 0) "Cloning, ${s.percent}%" else "Cloning"
-    s.place.kind == PlaceKind.PLACE_KIND_NEW -> "Creating the project"
-    else -> "Making the first commit"
+    s.state == ProjectStartState.PROJECT_START_STATE_FAILED -> s.error.ifEmpty { t("It could not start") }
+    s.state == ProjectStartState.PROJECT_START_STATE_STARTING -> t("Starting the lead")
+    s.place.kind == PlaceKind.PLACE_KIND_REMOTE -> if (s.percent > 0) t("Cloning, {percent}%", "percent" to s.percent) else t("Cloning")
+    s.place.kind == PlaceKind.PLACE_KIND_NEW -> t("Creating the project")
+    else -> t("Making the first commit")
 }
 
 /** What starting in a place does to the host's disk; nothing for a repo it has. */
 fun placeLine(p: Place): String = when (p.kind) {
-    PlaceKind.PLACE_KIND_REMOTE -> "Clones to ${p.shownPath}"
-    PlaceKind.PLACE_KIND_NEW -> "Creates ${p.shownPath}"
+    PlaceKind.PLACE_KIND_REMOTE -> t("Clones to {path}", "path" to p.shownPath)
+    PlaceKind.PLACE_KIND_NEW -> t("Creates {path}", "path" to p.shownPath)
     else -> p.shownPath
 }
 

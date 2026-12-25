@@ -9,6 +9,7 @@ import com.connectrpc.simpleTimeouts
 import com.connectrpc.impl.ProtocolClient
 import com.connectrpc.okhttp.ConnectOkHttpClient
 import com.connectrpc.protocols.NetworkProtocol
+import dev.agentmesh.android.lang.t
 import dev.agentmesh.gen.agentmesh.v1.AddAttachmentRequest
 import dev.agentmesh.gen.agentmesh.v1.GetAttachmentRequest
 import dev.agentmesh.gen.agentmesh.v1.AddRecordingSegmentRequest
@@ -298,20 +299,20 @@ interface MeshApi {
 
     /** Adds an account of [cli]: [name], paid or free, bound by [method] ("home" or "key") and, for OpenCode, [provider]. */
     suspend fun addAccount(cli: String, name: String, paid: Boolean, method: String = "", provider: String = ""): AddAccountResponse =
-        error("not supported")
+        error("not supported") // lang:ok: default interface stub
 
     /** Renames an account, moves it in the pick order ([position], 1 first; 0 keeps it), or marks it [plan]. */
     suspend fun updateAccount(cli: String, id: String, name: String = "", position: Int = 0, plan: AccountPlan = AccountPlan.ACCOUNT_PLAN_UNSPECIFIED): Account =
-        error("not supported")
+        error("not supported") // lang:ok: default interface stub
 
     /** Removes an account and its private dir; refused while an agent is bound to it, the refusal naming them ([RemoveAccountResponse.inUseList]). */
-    suspend fun removeAccount(cli: String, id: String): RemoveAccountResponse = error("not supported")
+    suspend fun removeAccount(cli: String, id: String): RemoveAccountResponse = error("not supported") // lang:ok: default interface stub
 
     /** Logs an account's CLI in, in a daemon terminal: the answer names the terminal and the first https URL its screen showed. */
-    suspend fun loginAccount(cli: String, id: String): LoginAccountResponse = error("not supported")
+    suspend fun loginAccount(cli: String, id: String): LoginAccountResponse = error("not supported") // lang:ok: default interface stub
 
     /** Stores an account's API key, which the host checks before saving when the provider has a check; never returned. */
-    suspend fun setAccountKey(cli: String, id: String, key: String): Account = error("not supported")
+    suspend fun setAccountKey(cli: String, id: String, key: String): Account = error("not supported") // lang:ok: default interface stub
 
     /** Starts a plain login shell in a project's folder on the host (a path it knows, or a folder name of its `repos.dir`), or with [group] (a name of `projects.groups`, and no repo) in that super project's own folder; it outlives the app. */
     suspend fun openShell(repo: String, group: String = ""): Shell
@@ -618,7 +619,7 @@ interface MeshApi {
      * Starts the first-run setup assistant on [kind] (empty: the first CLI that can run here), or says it already runs
      * (`already_running`): its agent and run. A setup already running on another CLI is retired and started again on this one.
      */
-    suspend fun startSetup(kind: String = ""): StartSetupResponse = error("not supported")
+    suspend fun startSetup(kind: String = ""): StartSetupResponse = error("not supported") // lang:ok: default interface stub
 
     /**
      * Starts an agent in a new git worktree of [repo] on a branch of [runId]: a lead or a worker, of [kind] (a CLI), on a [tier]
@@ -630,24 +631,24 @@ interface MeshApi {
     suspend fun spawn(s: SpawnSpec): SpawnAgentResponse = spawnAgent(s.runId, s.repo, s.slug, s.role, s.kind, s.tier, s.model, s.task, s.profile, s.plain, s.account)
 
     /** Restarts a live agent in the same conversation with these launch arguments (`SwitchAgent.launch`; empty clears them). */
-    suspend fun restartWith(agent: String, launch: List<String>): SwitchAgentResponse = error("not supported")
+    suspend fun restartWith(agent: String, launch: List<String>): SwitchAgentResponse = error("not supported") // lang:ok: default interface stub
 
     /** The repos the host knows (its `repos.dir` folders and where agents worked), with their branches. */
     suspend fun listProjects(): List<Project>
 
     /** Where a lead could work, by what was typed: the host's own repos and folders, or ([github]) the user's repos there. */
-    suspend fun listPlaces(query: String, github: Boolean): ListPlacesResponse = error("not supported")
+    suspend fun listPlaces(query: String, github: Boolean): ListPlacesResponse = error("not supported") // lang:ok: default interface stub
 
     /** What starting in a place would do, before anything is done: a [path] of the host, a [url] to clone, or (neither) a new project. */
-    suspend fun checkPlace(path: String = "", url: String = "", name: String = "", task: String = ""): CheckPlaceResponse = error("not supported")
+    suspend fun checkPlace(path: String = "", url: String = "", name: String = "", task: String = ""): CheckPlaceResponse = error("not supported") // lang:ok: default interface stub
 
     /** Makes a place a project (cloned, created, or given its first commit, whose [seen] list the user saw) and starts [lead] in it. */
-    suspend fun startProject(path: String, url: String, name: String, seen: String, lead: SpawnSpec): ProjectStart = error("not supported")
+    suspend fun startProject(path: String, url: String, name: String, seen: String, lead: SpawnSpec): ProjectStart = error("not supported") // lang:ok: default interface stub
 
-    suspend fun listProjectStarts(): List<ProjectStart> = error("not supported")
+    suspend fun listProjectStarts(): List<ProjectStart> = error("not supported") // lang:ok: default interface stub
 
     /** Cancels a start at work or forgets a failed one, and stops its empty run. */
-    suspend fun endProjectStart(id: String) { error("not supported") }
+    suspend fun endProjectStart(id: String) { error("not supported") } // lang:ok: default interface stub
 
     /** Notes how far the user has read, for all their devices: a run's news, or (no run) the notices. */
     suspend fun markRead(runId: String, seq: Long) {}
@@ -704,7 +705,7 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
                 host = connection.baseUrl,
                 serializationStrategy = GoogleJavaLiteProtobufStrategy(),
                 networkProtocol = NetworkProtocol.CONNECT,
-                timeoutOracle = simpleTimeouts(unaryTimeout = 3.minutes, streamTimeout = null),
+                timeoutOracle = simpleTimeouts(unaryTimeout = 5.minutes, streamTimeout = null),
             ),
         ),
     )
@@ -1147,7 +1148,7 @@ class ConnectMeshApi(private val connection: Connection, private val clientName:
     override suspend fun deleteRun(runId: String): List<String> =
         service.deleteRun(DeleteRunRequest.newBuilder().setMeta(newMeta()).setRunId(runId).build()).ok().worktreesList
             .filter { (it.worktree.isNotEmpty() && !it.worktreeRemoved) || (it.branch.isNotEmpty() && it.branchKept) }
-            .map { "${it.worktree.ifEmpty { it.branch }}: ${it.reason.ifEmpty { "it holds work" }}" }
+            .map { "${it.worktree.ifEmpty { it.branch }}: ${it.reason.ifEmpty { t("it holds work") }}" }
 
     private fun Throwable.asApiException(): ApiException = when (this) {
         is ApiException -> this

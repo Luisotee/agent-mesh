@@ -1,5 +1,7 @@
 package dev.agentmesh.android.derive
 
+import dev.agentmesh.android.lang.t
+
 import dev.agentmesh.gen.agentmesh.v1.HelloResponse
 import dev.agentmesh.gen.agentmesh.v1.LocalEngine
 import dev.agentmesh.gen.agentmesh.v1.LocalEngineState
@@ -17,13 +19,13 @@ fun hostLocalEngines(daemon: HelloResponse?): List<LocalEngine>? =
 
 /** An engine's state in a few words, for a hint or a row. */
 fun engineStateLabel(e: LocalEngine): String = when (e.state) {
-    LocalEngineState.LOCAL_ENGINE_STATE_UP -> "running"
-    LocalEngineState.LOCAL_ENGINE_STATE_STARTING -> "starting"
-    LocalEngineState.LOCAL_ENGINE_STATE_ASLEEP -> "asleep: starts when used (about a minute)"
-    LocalEngineState.LOCAL_ENGINE_STATE_STOPPED -> "turned off on this host"
-    LocalEngineState.LOCAL_ENGINE_STATE_FOUND -> "found, not added"
-    LocalEngineState.LOCAL_ENGINE_STATE_DOWN -> "not running on this host"
-    else -> "unknown"
+    LocalEngineState.LOCAL_ENGINE_STATE_UP -> t("running")
+    LocalEngineState.LOCAL_ENGINE_STATE_STARTING -> t("starting")
+    LocalEngineState.LOCAL_ENGINE_STATE_ASLEEP -> t("asleep: starts when used (about a minute)")
+    LocalEngineState.LOCAL_ENGINE_STATE_STOPPED -> t("turned off on this host")
+    LocalEngineState.LOCAL_ENGINE_STATE_FOUND -> t("found, not added")
+    LocalEngineState.LOCAL_ENGINE_STATE_DOWN -> t("not running on this host")
+    else -> t("unknown")
 }
 
 /** A context window in words ("262k"). */

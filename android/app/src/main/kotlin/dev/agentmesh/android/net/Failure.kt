@@ -1,5 +1,8 @@
 package dev.agentmesh.android.net
 
+import dev.agentmesh.android.lang.t
+import dev.agentmesh.android.lang.tr
+
 import java.security.cert.CertificateException
 
 /** The relay's refusal anywhere in a failure's causes (OkHttp and ConnectRPC wrap what a socket threw). */
@@ -14,7 +17,7 @@ fun isFinalRouteFailure(e: Throwable): Boolean = relayRefusal(e)?.code == "auth"
 
 /** What to tell the user about a failed connection: the relay's own word or the pin's mismatch when that was it, else the message. */
 fun describeFailure(e: Throwable): String {
-    relayRefusal(e)?.let { return it.message ?: "the relay refused the connection" }
-    pinMismatch(e)?.let { return it.message!! }
+    relayRefusal(e)?.let { return it.message ?: t("the relay refused the connection") }
+    pinMismatch(e)?.let { return tr(it.message!!) }
     return e.message ?: e.javaClass.simpleName
 }

@@ -53,6 +53,9 @@ import dev.agentmesh.android.derive.modelLine
 import dev.agentmesh.gen.agentmesh.v1.AgentState
 import dev.agentmesh.gen.agentmesh.v1.RunOverview
 import dev.agentmesh.gen.agentmesh.v1.Waiting
+import dev.agentmesh.android.lang.t
+import dev.agentmesh.android.lang.tr
+import dev.agentmesh.android.lang.tn
 
 /**
  * The run's workers as a pipeline (the desktop's `pipeline.tsx`): for each change worker the road to a merged pull request
@@ -74,26 +77,43 @@ internal fun toneColor(t: Tone): Color = when (t) {
 
 private fun firstLine(s: String) = s.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
 
+private fun toneWord(t: Tone): String = when (t) {
+    Tone.Planning -> t("planning")
+    Tone.Building -> t("building")
+    Tone.Review -> t("review")
+    Tone.Checks -> t("checks")
+    Tone.Needs -> t("needs")
+    Tone.Done -> t("done")
+    Tone.Failed -> t("failed")
+    Tone.Merged -> t("merged")
+    Tone.Rest -> t("rest")
+}
+
 /** The run's header: how many changes are merged, what waits in the backlog, one segment per change on a bar, and the lead's headline while it is fresh. */
 @Composable
 internal fun RunHeader(p: Pipeline, o: RunOverview, since: String, /** An agent of it rests on its own background job: that is no quiet run. */ background: Boolean) {
     val headline = o.headline.trim()
     val stale = headline.isNotEmpty() && o.eventsSinceHeadline > 0
     val merged = mergedText(p)
-    val title = listOf(merged, if (p.backlog > 0) "+${p.backlog} in backlog" else "").filter { it.isNotEmpty() }.joinToString(", ")
+    val title = when {
+        merged.isNotEmpty() && p.backlog > 0 -> t("{merged}, +{count} in backlog", "merged" to merged, "count" to p.backlog)
+        merged.isNotEmpty() -> merged
+        p.backlog > 0 -> t("+{count} in backlog", "count" to p.backlog)
+        else -> ""
+    }
     Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(title.ifEmpty { "No changes yet" }, Modifier.testTag("run-progress"), style = MaterialTheme.typography.titleSmall)
+        Text(title.ifEmpty { t("No changes yet") }, Modifier.testTag("run-progress"), style = MaterialTheme.typography.titleSmall)
         if (p.segments.isNotEmpty()) {
-            val said = p.segments.groupingBy { it }.eachCount().entries.joinToString(", ") { "${it.value} ${it.key.name.lowercase()}" }
-            Row(Modifier.fillMaxWidth().semantics { contentDescription = "Changes of the run: $said" }.testTag("run-bar"), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            val said = p.segments.groupingBy { it }.eachCount().entries.joinToString(", ") { t("{count} {tone}", "count" to it.value, "tone" to toneWord(it.key)) }
+            Row(Modifier.fillMaxWidth().semantics { contentDescription = t("Changes of the run: {changes}", "changes" to said) }.testTag("run-bar"), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 p.segments.forEach { Box(Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(toneColor(it))) }
             }
         }
         if (headline.isNotEmpty()) {
             Text(headline, Modifier.testTag("run-headline"), style = MaterialTheme.typography.bodyMedium, color = if (stale) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
-            if (stale) Text("${o.eventsSinceHeadline} ${if (o.eventsSinceHeadline == 1) "event" else "events"} since the headline", style = MaterialTheme.typography.bodySmall, color = stateColors.needs)
+            if (stale) Text(tn("{n} event since the headline", "{n} events since the headline", o.eventsSinceHeadline), style = MaterialTheme.typography.bodySmall, color = stateColors.needs)
         } else if (merged.isEmpty() && !background && o.workingCount == 0 && o.troubleCount == 0) {
-            Text("Nothing is running.", Modifier.testTag("run-headline"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(t("Nothing is running."), Modifier.testTag("run-headline"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (since.isNotEmpty()) Text(since, Modifier.testTag("run-since"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
     }
@@ -106,16 +126,16 @@ internal fun NeedsYou(items: List<Waiting>, onOpen: (String) -> Unit) {
     if (mine.isEmpty()) return
     Column(Modifier.padding(top = 4.dp).testTag("run-needs")) {
         mine.take(3).forEach { w ->
-            val text = firstLine(w.message.body).ifEmpty { w.detail }.ifEmpty { "waiting for you" }
+            val text = firstLine(w.message.body).ifEmpty { w.detail }.ifEmpty { t("waiting for you") }
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = w.agentId.isNotEmpty()) { onOpen(w.agentId) }.padding(horizontal = 20.dp).testTag("run-needs-${w.agentId}"),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text("Needs you", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = stateColors.needs)
+                Text(t("Needs you"), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = stateColors.needs)
                 Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
-        if (mine.size > 3) Text("and ${mine.size - 3} more", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (mine.size > 3) Text(t("and {count} more", "count" to (mine.size - 3)), Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -124,7 +144,8 @@ internal fun NeedsYou(items: List<Waiting>, onOpen: (String) -> Unit) {
 private fun Track(row: PipelineRow) {
     val tone = toneColor(row.tone)
     val line = MaterialTheme.colorScheme.outlineVariant
-    val said = "${row.steps.joinToString(", ")}: ${if (row.at >= row.steps.size) "all passed" else "now at ${row.steps[row.at]}"}"
+    val stepsText = row.steps.joinToString(", ") { tr(it) }
+    val said = if (row.at >= row.steps.size) t("{steps}: all passed", "steps" to stepsText) else t("{steps}: now at {step}", "steps" to stepsText, "step" to tr(row.steps[row.at]))
     Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = said }.testTag("track-${row.agentId}")) {
         row.steps.forEachIndexed { i, step ->
             val passed = i < row.at
@@ -141,7 +162,7 @@ private fun Track(row: PipelineRow) {
                     Box(Modifier.weight(1f).height(1.dp).background(if (i == row.steps.lastIndex) Color.Transparent else if (i + 1 <= row.at) tone else line))
                 }
                 Text(
-                    step, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    tr(step), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     fontWeight = if (current) FontWeight.SemiBold else null,
                     color = if (current) tone else if (passed) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -182,17 +203,17 @@ private fun PipelineRowItem(runtime: HostRuntime, row: PipelineRow, onOpen: (Str
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(row.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("●", Modifier.clearAndSetSemantics { }, color = tone, style = MaterialTheme.typography.bodySmall)
-            Text(row.word, Modifier.testTag("run-stage-${row.agentId}"), color = tone, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+            Text(tr(row.word), Modifier.testTag("run-stage-${row.agentId}"), color = tone, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
         }
         Track(row)
         if (row.doing.isNotEmpty()) Text(row.doing, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         todo?.let { b ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 LinearProgressIndicator(progress = { b.done.toFloat() / b.total }, Modifier.weight(0.4f))
-                Text(listOfNotNull("${b.done} of ${b.total}", b.current).joinToString(", "), Modifier.weight(0.6f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (b.current != null) t("{done} of {total}, {current}", "done" to b.done, "total" to b.total, "current" to b.current) else t("{done} of {total}", "done" to b.done, "total" to b.total), Modifier.weight(0.6f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        if (agent != null) Text(modelLine(agent) + if (agent.hostName.isNotEmpty()) " on ${agent.hostName}" else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (agent != null) Text(if (agent.hostName.isNotEmpty()) t("{model} on {host}", "model" to modelLine(agent), "host" to agent.hostName) else modelLine(agent), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -210,7 +231,7 @@ internal fun PipelineRows(runtime: HostRuntime, p: Pipeline, onOpen: (String) ->
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(Lucide.Check, null, Modifier.size(14.dp), tint = stateColors.done)
-                Text("#${m.number} merged", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                Text(t("{number} merged", "number" to "#${m.number}"), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                 Text(m.title, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }

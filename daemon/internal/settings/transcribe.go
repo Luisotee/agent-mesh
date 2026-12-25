@@ -9,7 +9,7 @@ import (
 
 // TranscribeProviders are the speech-to-text service kinds a transcription target can name, in the order the
 // provider setting lists them.
-var TranscribeProviders = []string{"groq", "openai", "custom", "cloudflare", "deepgram"}
+var TranscribeProviders = []string{"groq", "openai", "custom", "cloudflare", "deepgram", "local"}
 
 // checkTranscribeFallbacks is the `transcribe.fallbacks` leaf's check: a list of at most 8 fallback targets, each
 // either a bare model name (the same provider, URL and key as the main target) or an object naming only
@@ -56,6 +56,11 @@ func checkTranscribeFallbacks(v any) error {
 					u, err := url.Parse(strings.TrimSpace(s))
 					if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 						return fmt.Errorf("%s.url %q: an http:// or https:// URL with a host", at, s)
+					}
+				}
+				if k == "key_secret" {
+					if p, _ := e["provider"].(string); strings.TrimSpace(p) == "local" {
+						return fmt.Errorf("%s.key_secret is not used by the local provider", at)
 					}
 				}
 			}

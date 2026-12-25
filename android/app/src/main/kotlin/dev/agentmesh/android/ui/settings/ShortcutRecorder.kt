@@ -39,6 +39,7 @@ import dev.agentmesh.android.derive.BARE_CHAT_KEYS
 import dev.agentmesh.android.derive.chordKey
 import dev.agentmesh.android.derive.chordText
 import dev.agentmesh.android.derive.displayChord
+import dev.agentmesh.android.lang.t
 
 /** Whether a hardware keyboard is there to press keys on (a tablet's, a Chromebook's, DeX): the soft one records nothing. */
 @Composable
@@ -66,7 +67,7 @@ fun ShortcutRecorder(value: String, bare: Boolean, taken: (String) -> String?, o
                     val named = chordKey(e.key.nativeKeyCode) ?: return@onPreviewKeyEvent false
                     // A key that types "+" (Shift+= on a US layout) is "Plus", as the desktop writes it.
                     val typed = e.nativeKeyEvent.getUnicodeChar(if (e.isShiftPressed) android.view.KeyEvent.META_SHIFT_ON else 0)
-                    val key = if (typed == '+'.code) "Plus" else named
+                    val key = if (typed == '+'.code) "Plus" else named // lang:ok a key name
                     if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent true
                     val plain = !e.isCtrlPressed && !e.isAltPressed && !e.isShiftPressed && !e.isMetaPressed
                     val chord = chordText(key, e.isCtrlPressed, e.isAltPressed, e.isShiftPressed, e.isMetaPressed)
@@ -78,21 +79,21 @@ fun ShortcutRecorder(value: String, bare: Boolean, taken: (String) -> String?, o
                         !bare && plain && key == "Backspace" -> onValue("")
                         // A key alone, or with Shift, would fire while typing: say so here, not by the host's refusal.
                         !(e.isCtrlPressed || e.isAltPressed || e.isMetaPressed || functionKey || (bare && plain && key in BARE_CHAT_KEYS)) ->
-                            clash = "${displayChord(chord)} would fire while typing: add Ctrl or Alt."
-                        other != null -> clash = "${displayChord(chord)} already does \"$other\": choose another, or unbind that one first."
+                            clash = t("{chord} would fire while typing: add Ctrl or Alt.", "chord" to displayChord(chord))
+                        other != null -> clash = t("{chord} already does \"{command}\": choose another, or unbind that one first.", "chord" to displayChord(chord), "command" to other)
                         else -> onValue(chord)
                     }
                     true
                 }
                 .focusable().clickable { focus.requestFocus() }.testTag("shortcut-recorder"),
         ) {
-            Text(if (value.isEmpty()) "Not bound" else displayChord(value), Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium)
+            Text(if (value.isEmpty()) t("Not bound") else displayChord(value), Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium)
         }
         Text(
-            if (bare) "Press the key, then Save." else "Press the keys, then Save. Esc cancels, Backspace unbinds.",
+            if (bare) t("Press the key, then Save.") else t("Press the keys, then Save. Esc cancels, Backspace unbinds."),
             Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
         )
-        if (bare && value.isNotEmpty()) TextButton(onClick = { onValue("") }) { Text("Unbind") }
+        if (bare && value.isNotEmpty()) TextButton(onClick = { onValue("") }) { Text(t("Unbind")) }
         if (clash.isNotEmpty()) Text(clash, style = MaterialTheme.typography.bodySmall, color = colors.error)
     }
 }

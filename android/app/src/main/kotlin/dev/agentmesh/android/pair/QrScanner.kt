@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import dev.agentmesh.android.lang.t
 import dev.agentmesh.android.net.PairingLink
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -63,7 +64,7 @@ fun QrScanner(onCode: (String) -> Unit, onError: (String) -> Unit, modifier: Mod
                 provider.unbindAll()
                 provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
             } catch (e: Exception) {
-                error("The camera isn't available (${e.message ?: e.javaClass.simpleName}). Paste the link instead.")
+                error(t("The camera isn't available ({why}). Paste the link instead.", "why" to (e.message ?: e.javaClass.simpleName)))
             }
         }, ContextCompat.getMainExecutor(context))
         onDispose {

@@ -92,6 +92,8 @@ const folds = create<Record<string, boolean>>(kept)
 /** More repos than this start folded, and stand in two columns when open. */
 export const MANY = 4
 export const useFolded = (p: Project): boolean => folds((s) => s[p.key] ?? p.parts.length > MANY)
+/** Called after a super project is folded or opened. */
+export const onFold = (f: () => void) => folds.subscribe(f)
 export function fold(p: Project, on: boolean): void {
   folds.setState({ [p.key]: on })
   try {

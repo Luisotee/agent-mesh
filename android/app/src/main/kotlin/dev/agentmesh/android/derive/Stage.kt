@@ -1,18 +1,21 @@
 package dev.agentmesh.android.derive
 
+import dev.agentmesh.android.lang.en
+import dev.agentmesh.android.lang.t
+
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.PlanItem
 import dev.agentmesh.gen.agentmesh.v1.Run
 
 /** Where an agent is in its work, in one word: the desktop's `stage.ts` and the host's `AgentStage` (`daemon/internal/daemon/stage.go`). */
 enum class Stage(val word: String, val rank: Int) {
-    Planning("Planning", 2),
-    Building("Building", 2),
-    Review("Review", 1),
-    Checks("Checks", 1),
-    Needs("Needs you", 0),
-    Done("Done", 4),
-    Failed("Failed", 0),
+    Planning(en("Planning"), 2),
+    Building(en("Building"), 2),
+    Review(en("Review"), 1),
+    Checks(en("Checks"), 1),
+    Needs(en("Needs you"), 0),
+    Done(en("Done"), 4),
+    Failed(en("Failed"), 0),
 }
 
 /** How urgent an agent with no stage is, between the working ones and the done ones. */
@@ -25,7 +28,7 @@ const val NO_STAGE_RANK = 3
 fun shortName(a: Agent): String = shortName(a.name, a.repo, a.title)
 
 /** An agent's name as people know it: a lead by its run's title, the host's own helper as the Operator, another by its [shortName]. */
-fun shownName(a: Agent, run: Run?): String = if (!isLead(a)) shortName(a) else if (run?.setup == true) "Operator" else run?.title.orEmpty().ifEmpty { shortName(a) }
+fun shownName(a: Agent, run: Run?): String = if (!isLead(a)) shortName(a) else if (run?.setup == true) t("Operator") else run?.title.orEmpty().ifEmpty { shortName(a) }
 
 /** A notice's title ("shop-api-cart answered you") with the agent's name as people know it. */
 fun shownTitle(title: String, a: Agent?, run: Run?): String = if (a != null && title.startsWith(a.name + " ")) shownName(a, run) + title.removePrefix(a.name) else title

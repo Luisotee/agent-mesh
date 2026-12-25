@@ -1,5 +1,6 @@
 package dev.agentmesh.android.chat
 
+import dev.agentmesh.android.lang.languageLocale
 import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.gen.agentmesh.v1.Message
 import java.text.DateFormat
@@ -79,17 +80,17 @@ fun reanchor(entries: List<Entry>, seenLast: String?): Boolean = seenLast != nul
  * When a message was said, compact: the time of day ("14:32") for today, the day and time ("Nov 30, 14:32") for an earlier one,
  * with the year when it isn't this one; by [nowMs] and the zone's calendar.
  */
-fun messageTime(thenMs: Long, nowMs: Long, zone: java.util.TimeZone = java.util.TimeZone.getDefault(), locale: java.util.Locale = java.util.Locale.getDefault()): String {
+fun messageTime(thenMs: Long, nowMs: Long, zone: java.util.TimeZone = java.util.TimeZone.getDefault(), locale: java.util.Locale = languageLocale()): String {
     val time = DateFormat.getTimeInstance(DateFormat.SHORT, locale).apply { timeZone = zone }.format(Date(thenMs))
     val a = Calendar.getInstance(zone).apply { timeInMillis = thenMs }
     val b = Calendar.getInstance(zone).apply { timeInMillis = nowMs }
     if (a.get(Calendar.YEAR) == b.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)) return time
-    val day = java.text.SimpleDateFormat(if (a.get(Calendar.YEAR) == b.get(Calendar.YEAR)) "MMM d" else "MMM d, yyyy", locale).apply { timeZone = zone }.format(Date(thenMs))
+    val day = java.text.SimpleDateFormat(if (a.get(Calendar.YEAR) == b.get(Calendar.YEAR)) "MMM d" /* lang:ok: date format pattern */ else "MMM d, yyyy" /* lang:ok: date format pattern */, locale).apply { timeZone = zone }.format(Date(thenMs))
     return "$day, $time"
 }
 
 /** A message's full date and time, for a long press. */
-fun messageDateTime(thenMs: Long, zone: java.util.TimeZone = java.util.TimeZone.getDefault(), locale: java.util.Locale = java.util.Locale.getDefault()): String =
+fun messageDateTime(thenMs: Long, zone: java.util.TimeZone = java.util.TimeZone.getDefault(), locale: java.util.Locale = languageLocale()): String =
     DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.MEDIUM, locale).apply { timeZone = zone }.format(Date(thenMs))
 
 /** [text] as a Markdown quote to open a reply with: each line marked, then a blank line to type under. */

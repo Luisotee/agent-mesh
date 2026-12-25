@@ -65,6 +65,9 @@ import dev.agentmesh.gen.agentmesh.v1.PromptQuestion
 import dev.agentmesh.android.net.ApiException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import dev.agentmesh.android.lang.t
+import dev.agentmesh.android.lang.tn
+import dev.agentmesh.android.lang.tr
 
 /** What a card does: send the answer, drop the prompt from the list on success, say what went wrong otherwise. */
 private class Decide(val busy: Boolean, val error: String, val gone: Boolean, val run: (String, String, List<PromptAnswer>, String, List<ElicitationValue>) -> Unit) {
@@ -92,7 +95,7 @@ private fun rememberDecide(runtime: HostRuntime, p: PendingPermission): Decide {
                     if (e is ApiException && e.code == Code.NOT_FOUND) {
                         // The card stays with this line (every button off) until the next listing takes it away.
                         gone = true
-                        error = "Already answered (at its terminal, from another device, or it ran out)."
+                        error = t("Already answered (at its terminal, from another device, or it ran out).")
                     } else {
                         error = say(e)
                     }
@@ -105,12 +108,17 @@ private fun rememberDecide(runtime: HostRuntime, p: PendingPermission): Decide {
     return Decide(busy, error, gone, send)
 }
 
+@Composable
+private fun cardName(runtime: HostRuntime, p: PendingPermission): String {
+    val agent = remember(p.agentId) { runtime.state.value.agents[p.agentId] }
+    return agent?.let { if (isLead(it)) t("Lead") else shortName(it) } ?: p.agentName
+}
+
 /** The shell of a card: who is asking, and what. */
 @Composable
-private fun Card(runtime: HostRuntime, p: PendingPermission, what: String, children: @Composable () -> Unit) {
+private fun Card(runtime: HostRuntime, p: PendingPermission, title: String, children: @Composable () -> Unit) {
     val agent = remember(p.agentId) { runtime.state.value.agents[p.agentId] }
-    val name = agent?.let { if (isLead(it)) "Lead" else shortName(it) } ?: p.agentName
-    AskShell(agent, "$name $what", "prompt-card", children)
+    AskShell(agent, title, "prompt-card", children)
 }
 
 /**
@@ -143,7 +151,8 @@ private fun QuestionCard(runtime: HostRuntime, p: PendingPermission, canAct: Boo
     val quick = p.questionsList.singleOrNull()?.takeIf { !it.multiSelect && it.optionsList.size in 1..4 && !hasPreviews(it) }
     var own by rememberSaveable(p.id) { mutableStateOf(false) }
     fun send(picks: Picks) = d.send("allow", "", answersOf(p.questionsList, picks), "")
-    Card(runtime, p, if (p.questionsList.size == 1) "asks" else "asks ${p.questionsList.size} questions") {
+    val who = cardName(runtime, p)
+    Card(runtime, p, if (p.questionsList.size == 1) t("{name} asks", "name" to who) else tn("{name} asks {n} question", "{name} asks {n} questions", p.questionsList.size, "name" to who)) {
         Column(Modifier.testTag("question-card"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (quick != null) {
                 AskText(quick.question)
@@ -153,16 +162,16 @@ private fun QuestionCard(runtime: HostRuntime, p: PendingPermission, canAct: Boo
                 if (short) AskButtons { option(0, Modifier.weight(1f)); option(1, Modifier.weight(1f)) }
                 else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { quick.optionsList.indices.forEach { option(it, Modifier.fillMaxWidth()) } }
                 if (own) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(picks[quick.question]?.other.orEmpty(), { picks = writeOther(picks, quick, it) }, Modifier.weight(1f).testTag("other-0"), enabled = !off, placeholder = { Text("Your answer") }, shape = RoundedCornerShape(24.dp))
-                    AskButton("Send", true, { send(picks) }, Modifier.testTag("prompt-answer"), complete && !off)
+                    OutlinedTextField(picks[quick.question]?.other.orEmpty(), { picks = writeOther(picks, quick, it) }, Modifier.weight(1f).testTag("other-0"), enabled = !off, placeholder = { Text(t("Your answer")) }, shape = RoundedCornerShape(24.dp))
+                    AskButton(t("Send"), true, { send(picks) }, Modifier.testTag("prompt-answer"), complete && !off)
                 }
             } else {
                 p.questionsList.forEachIndexed { i, q -> Question(q, i, picks, { picks = it }, off) }
-                AskButtons { AskButton("Send answers", true, { send(picks) }, Modifier.weight(1f).testTag("prompt-answer"), complete && !off) }
+                AskButtons { AskButton(t("Send answers"), true, { send(picks) }, Modifier.weight(1f).testTag("prompt-answer"), complete && !off) }
             }
             Row {
-                if (quick != null && !own) TextButton(onClick = { own = true }, enabled = !off, modifier = Modifier.testTag("answer-own")) { Text("Write an answer") }
-                TextButton(onClick = { d.send("deny", "The user dismissed the question without answering. Carry on without it, or ask in your reply instead.", emptyList(), "") }, enabled = !off, modifier = Modifier.testTag("prompt-dismiss")) { Text("Dismiss") }
+                if (quick != null && !own) TextButton(onClick = { own = true }, enabled = !off, modifier = Modifier.testTag("answer-own")) { Text(t("Write an answer")) }
+                TextButton(onClick = { d.send("deny", "The user dismissed the question without answering. Carry on without it, or ask in your reply instead." /* lang:ok: sent to the agent */, emptyList(), "") }, enabled = !off, modifier = Modifier.testTag("prompt-dismiss")) { Text(t("Dismiss")) }
             }
             AskNotes(canAct, d.error)
         }
@@ -198,11 +207,11 @@ private fun Question(q: PromptQuestion, index: Int, picks: Picks, onPicks: (Pick
         }
         OutlinedTextField(
             pick?.other.orEmpty(), { onPicks(writeOther(picks, q, it)) }, Modifier.fillMaxWidth().testTag("other-$index"),
-            enabled = !disabled, singleLine = true, placeholder = { Text("Another answer") }, shape = RoundedCornerShape(24.dp),
+            enabled = !disabled, singleLine = true, placeholder = { Text(t("Another answer")) }, shape = RoundedCornerShape(24.dp),
         )
         if (hasPreviews(q)) {
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(14.dp)).padding(12.dp).testTag("preview-$index")) {
-                if (preview.isNotEmpty()) MarkdownText(preview) else Text("No preview for this option.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (preview.isNotEmpty()) MarkdownText(preview) else Text(t("No preview for this option."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -218,7 +227,8 @@ private fun ElicitationCard(runtime: HostRuntime, p: PendingPermission, canAct: 
     val off = !canAct || d.busy || d.gone
     val link = e.mode == "url"
     val uri = LocalUriHandler.current
-    Card(runtime, p, if (link) "wants you to open a link" else "needs something from you") {
+    val who = cardName(runtime, p)
+    Card(runtime, p, if (link) t("{name} wants you to open a link", "name" to who) else t("{name} needs something from you", "name" to who)) {
         Column(Modifier.testTag("elicitation-card"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             AskText(e.server)
             if (e.message.isNotEmpty()) Text(e.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -226,15 +236,15 @@ private fun ElicitationCard(runtime: HostRuntime, p: PendingPermission, canAct: 
                 Text(e.url, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(6.dp)).padding(8.dp), style = MonoSmall)
                 @OptIn(ExperimentalLayoutApi::class)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                    AskButton("Open the link", true, { if (e.url.startsWith("https://") || e.url.startsWith("http://")) uri.openUri(e.url) }, Modifier.testTag("elicitation-open"), !off)
-                    AskButton("Done", false, { d.send("allow", "", emptyList(), "") }, Modifier.testTag("elicitation-done"), !off)
-                    TextButton(onClick = { d.send("deny", "", emptyList(), "") }, enabled = !off, modifier = Modifier.testTag("elicitation-decline")) { Text("Decline") }
+                    AskButton(t("Open the link"), true, { if (e.url.startsWith("https://") || e.url.startsWith("http://")) uri.openUri(e.url) }, Modifier.testTag("elicitation-open"), !off)
+                    AskButton(t("Done"), false, { d.send("allow", "", emptyList(), "") }, Modifier.testTag("elicitation-done"), !off)
+                    TextButton(onClick = { d.send("deny", "", emptyList(), "") }, enabled = !off, modifier = Modifier.testTag("elicitation-decline")) { Text(t("Decline")) }
                 }
             } else {
                 fields.forEach { f -> FormField(f, values[f.name].orEmpty(), { v -> values = values + (f.name to v) }, off) }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AskButton("Accept", true, { d.send("allow", "", emptyList(), "", valuesOf(fields, values)) }, Modifier.testTag("elicitation-accept"), isFilled(fields, values) && !off)
-                    TextButton(onClick = { d.send("deny", "", emptyList(), "") }, enabled = !off, modifier = Modifier.testTag("elicitation-decline")) { Text("Decline") }
+                    AskButton(t("Accept"), true, { d.send("allow", "", emptyList(), "", valuesOf(fields, values)) }, Modifier.testTag("elicitation-accept"), isFilled(fields, values) && !off)
+                    TextButton(onClick = { d.send("deny", "", emptyList(), "") }, enabled = !off, modifier = Modifier.testTag("elicitation-decline")) { Text(t("Decline")) }
                 }
             }
             AskNotes(canAct, d.error)
@@ -298,25 +308,26 @@ private fun PlanCard(runtime: HostRuntime, p: PendingPermission, canAct: Boolean
     var why by remember(p.id) { mutableStateOf("") }
     val d = rememberDecide(runtime, p)
     val off = !canAct || d.busy || d.gone
-    Card(runtime, p, "has a plan") {
+    val who = cardName(runtime, p)
+    Card(runtime, p, t("{name} has a plan", "name" to who)) {
         Column(Modifier.testTag("plan-card"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // No scroll of its own inside the chat's list (a drag that began on it would be taken from the list): the
             // card grows and the conversation scrolls.
             Column(Modifier.fillMaxWidth().testTag("plan-text")) { MarkdownText(p.plan) }
             if (changing) {
-                OutlinedTextField(why, { why = it }, Modifier.fillMaxWidth().testTag("plan-why"), placeholder = { Text("What should change?") }, shape = RoundedCornerShape(24.dp))
+                OutlinedTextField(why, { why = it }, Modifier.fillMaxWidth().testTag("plan-why"), placeholder = { Text(t("What should change?")) }, shape = RoundedCornerShape(24.dp))
                 AskButtons {
-                    AskButton("Send back", true, { d.send("deny", why, emptyList(), "") }, Modifier.weight(1f).testTag("plan-send-back"), !off && why.isNotBlank())
-                    AskButton("Cancel", false, { changing = false }, Modifier.weight(1f))
+                    AskButton(t("Send back"), true, { d.send("deny", why, emptyList(), "") }, Modifier.weight(1f).testTag("plan-send-back"), !off && why.isNotBlank())
+                    AskButton(t("Cancel"), false, { changing = false }, Modifier.weight(1f))
                 }
             } else {
                 AskButtons {
-                    AskButton("Approve", true, { d.send("allow", "", emptyList(), mode) }, Modifier.weight(1f).testTag("plan-approve"), !off)
-                    AskButton("Change it", false, { changing = true }, Modifier.weight(1f).testTag("plan-changes"), !off)
+                    AskButton(t("Approve"), true, { d.send("allow", "", emptyList(), mode) }, Modifier.weight(1f).testTag("plan-approve"), !off)
+                    AskButton(t("Change it"), false, { changing = true }, Modifier.weight(1f).testTag("plan-changes"), !off)
                 }
                 @OptIn(ExperimentalLayoutApi::class)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-                    for ((id, label) in listOf("" to "Same mode", "default" to "Ask before edits", "acceptEdits" to "Accept edits", "auto" to "Auto"))
+                    for ((id, label) in listOf("" to t("Same mode"), "default" to t("Ask before edits"), "acceptEdits" to t("Accept edits"), "auto" to t("Auto")))
                         FilterChip(mode == id, { mode = id }, label = { Text(label) }, enabled = !off, modifier = Modifier.testTag("plan-mode-${id.ifEmpty { "same" }}"))
                 }
             }
@@ -332,18 +343,19 @@ private fun ToolCard(runtime: HostRuntime, p: PendingPermission, canAct: Boolean
     val d = rememberDecide(runtime, p)
     val off = !canAct || d.busy || d.gone
     val deed = Deed.of(p.tool)
-    Card(runtime, p, if (deed == Deed.Other) "wants to use ${p.tool}" else deed.wants) {
+    val who = cardName(runtime, p)
+    Card(runtime, p, if (deed == Deed.Other) t("{name} wants to use {tool}", "name" to who, "tool" to p.tool) else t("{name} {wants}", "name" to who, "wants" to tr(deed.wants))) {
         Column(Modifier.testTag("tool-card"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (p.summary.isNotEmpty()) Text(p.summary, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(14.dp)).padding(12.dp), style = MonoSmall)
             if (denying) {
-                OutlinedTextField(why, { why = it }, Modifier.fillMaxWidth().testTag("tool-why"), placeholder = { Text("Why, and what to do instead") }, shape = RoundedCornerShape(24.dp))
+                OutlinedTextField(why, { why = it }, Modifier.fillMaxWidth().testTag("tool-why"), placeholder = { Text(t("Why, and what to do instead")) }, shape = RoundedCornerShape(24.dp))
                 AskButtons {
-                    AskButton("Deny", true, { d.send("deny", why, emptyList(), "") }, Modifier.weight(1f).testTag("tool-deny-send"), !off && why.isNotBlank())
-                    AskButton("Cancel", false, { denying = false }, Modifier.weight(1f))
+                    AskButton(t("Deny"), true, { d.send("deny", why, emptyList(), "") }, Modifier.weight(1f).testTag("tool-deny-send"), !off && why.isNotBlank())
+                    AskButton(t("Cancel"), false, { denying = false }, Modifier.weight(1f))
                 }
             } else AskButtons {
-                AskButton("Allow", true, { d.send("allow", "", emptyList(), "") }, Modifier.weight(1f).testTag("tool-allow"), !off)
-                AskButton("Deny…", false, { denying = true }, Modifier.weight(1f).testTag("tool-deny"), !off)
+                AskButton(t("Allow"), true, { d.send("allow", "", emptyList(), "") }, Modifier.weight(1f).testTag("tool-allow"), !off)
+                AskButton(t("Deny…"), false, { denying = true }, Modifier.weight(1f).testTag("tool-deny"), !off)
             }
             AskNotes(canAct, d.error)
         }
@@ -361,6 +373,6 @@ fun AskedRow(call: ToolCall, waiting: Boolean) {
             answers[q.question]?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = LocalTone.current.color) }
         }
         if (result != null && answers.isEmpty()) Text(result.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (result == null) Text(if (waiting) "Waiting for you" else "No answer yet", style = MaterialTheme.typography.bodySmall, color = if (waiting) rail.needText else MaterialTheme.colorScheme.onSurfaceVariant)
+        if (result == null) Text(if (waiting) t("Waiting for you") else t("No answer yet"), style = MaterialTheme.typography.bodySmall, color = if (waiting) rail.needText else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

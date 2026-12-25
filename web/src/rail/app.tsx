@@ -32,6 +32,7 @@ import { Palette, operatorRoute } from './shell/palette'
 import { toneStyle } from './look'
 import { ArrowLeft } from 'lucide-react'
 import { Action, Empty, IconButton } from './parts/bits'
+import { LeadLights } from './parts/lead-lights'
 import { cameFrom, go, href, newRoute, projectRoute, routeNow, startedByClick, up, useRoute, type Route } from './router'
 import { AllProjects } from './shell/all'
 import { LeadsList, NewLeadButton, PhoneTabs } from './shell/phone'
@@ -239,7 +240,7 @@ function Phone({ all, route, place, open, projects, style }: Parts) {
     )
   const under = project ? 'var(--rail-tint)' : 'var(--card)'
   return (
-    <div style={{ ...style, '--under': under } as React.CSSProperties} className="flex h-dvh flex-col pt-[env(safe-area-inset-top)]">
+    <div style={{ ...style, '--under': under } as React.CSSProperties} className="relative flex h-dvh flex-col pt-[env(safe-area-inset-top)]">
       <PhoneTop all={all} />
       <PhoneTabs all={all} route={route} open={project?.key} />
       <main className={cn('relative flex min-h-0 flex-1 flex-col rounded-t-[26px] bg-(--under)', route.at === 'home' && 'rounded-tl-none')}>
@@ -247,6 +248,7 @@ function Phone({ all, route, place, open, projects, style }: Parts) {
         {route.at === 'home' ? <LeadsList all={all} /> : project && place.at ? <ProjectPane phone at={place.at} project={project} projects={projects} /> : route.at === 'all' ? <AllProjects all={all} /> : <Gone route={route} at={place.at} />}
         {(route.at === 'home' || project) && <NewLeadButton route={newRoute(project)} />}
       </main>
+      <LeadLights phone all={all} projects={projects} view={href(route)} />
     </div>
   )
 }
@@ -273,6 +275,8 @@ function Wide({ all, route, place, open, projects, project, style, narrow }: Par
   const setup = !!place.lead?.run.setup
   const operator = setup || (route.at === 'page' && route.page === 'operator')
   const content = route.at === 'all' ? <AllProjects all={all} /> : at && project ? <ProjectPane at={at} project={project} projects={projects} open={picked} /> : operator && (setup ? place.at : all[0]) ? <OperatorPane at={(setup ? place.at : all[0])!} /> : undefined
+  // The project's leads are open over the chat.
+  const over = narrow && !!content && (pane || route.at === 'project' || route.at === 'all')
   const terminal = route.at === 'agent' && route.view === 'terminal'
   // What the chat and a panel beside it share.
   const width = useWidth()
@@ -280,7 +284,7 @@ function Wide({ all, route, place, open, projects, project, style, narrow }: Par
   return (
     <div className="flex h-dvh flex-col pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
       <TitleBar all={all} />
-      <div className="flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1">
         <Rail all={all} open={project?.key} page={operator ? 'operator' : route.at === 'all' ? 'all' : route.at === 'new' && !project ? 'new' : undefined} />
         <div style={style} className="relative flex min-w-0 flex-1 rounded-tl-3xl bg-tint">
           {content && !narrow && <aside className="flex w-[304px] shrink-0 flex-col">{content}</aside>}
@@ -291,13 +295,14 @@ function Wide({ all, route, place, open, projects, project, style, narrow }: Par
           </main>
           {open && route.at === 'agent' && <Side open={open} route={route} room={room} narrow={narrow} />}
           <AnimatePresence>
-            {narrow && content && (pane || route.at === 'project' || route.at === 'all') && (
+            {over && (
               <m.aside key="pane" initial={{ x: still ? 0 : '-100%', opacity: still ? 0 : 1 }} animate={{ x: 0, opacity: 1 }} exit={{ x: still ? 0 : '-100%', opacity: still ? 0 : 1 }} transition={{ duration: 0.22, ease: [0.32, 0.72, 0, 1] }} className="absolute inset-y-0 left-0 z-20 flex w-[320px] flex-col rounded-tl-3xl bg-tint shadow-2xl shadow-black/50">
                 {content}
               </m.aside>
             )}
           </AnimatePresence>
         </div>
+        <LeadLights all={all} projects={projects} view={`${project?.key} ${route.at === 'all'} ${over}`} />
       </div>
     </div>
   )

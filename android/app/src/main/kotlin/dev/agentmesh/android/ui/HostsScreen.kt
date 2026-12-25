@@ -38,6 +38,7 @@ import dev.agentmesh.android.hosts.UnpairResult
 import dev.agentmesh.android.hosts.unpairFromHost
 import dev.agentmesh.android.store.ConnState
 import kotlinx.coroutines.launch
+import dev.agentmesh.android.lang.t
 
 /** What a host's row in Settings opens. */
 class HostActions(val add: () -> Unit, val pair: () -> Unit, val edit: (String) -> Unit, val settings: (String) -> Unit, val log: (String) -> Unit, val browser: (String) -> Unit)
@@ -49,10 +50,10 @@ fun HostsGroup(a: HostActions) {
     val hosts by container.hosts.hosts.collectAsStateWithLifecycleCompat()
     val runtimes by container.runtimes.collectAsStateWithLifecycleCompat()
     var removing by remember { mutableStateOf<Host?>(null) }
-    SettingsGroup("Hosts") {
+    SettingsGroup(t("Hosts")) {
         hosts.forEach { h -> HostRow(h, runtimes[h.id], a) { removing = h } }
-        PageRow(Lucide.QrCode, "Pair with a host", Modifier.testTag("pair-host"), onClick = a.pair)
-        PageRow(Lucide.Plus, "Add a host by its address", Modifier.testTag("add-host"), onClick = a.add)
+        PageRow(Lucide.QrCode, t("Pair with a host"), Modifier.testTag("pair-host"), onClick = a.pair)
+        PageRow(Lucide.Plus, t("Add a host by its address"), Modifier.testTag("add-host"), onClick = a.add)
     }
     removing?.let { h ->
         val runtime = runtimes[h.id]
@@ -83,25 +84,25 @@ fun RemoveHostDialog(hostName: String, canUnpair: Boolean, unpair: suspend (afte
     var error by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("Remove $hostName?") },
+        title = { Text(t("Remove {host}?", "host" to hostName)) },
         text = {
             Column {
-                Text("The app forgets this host and its token. The host and its agents are untouched.")
+                Text(t("The app forgets this host and its token. The host and its agents are untouched."))
                 if (error != null) {
                     // After a failure the choice is "Try again" or "Remove here only": no box to untick.
-                    if (!canUnpair) Text("Waiting for the host to be reachable again.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                    if (!canUnpair) Text(t("Waiting for the host to be reachable again."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
                 } else if (canUnpair) {
                     Row(Modifier.clickable(enabled = !busy) { alsoUnpair = !alsoUnpair }, verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(alsoUnpair, { alsoUnpair = it }, enabled = !busy, modifier = Modifier.testTag("also-unpair"))
-                        Text("Also unpair this phone from the host")
+                        Text(t("Also unpair this phone from the host"))
                     }
                 } else {
                     Text(
-                        "The host isn't reachable, so this phone's token stays valid on it until its owner revokes the device (mesh revoke-device).",
+                        t("The host isn't reachable, so this phone's token stays valid on it until its owner revokes the device (mesh revoke-device)."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
                     )
                 }
-                error?.let { Text("Couldn't unpair: $it", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp).testTag("unpair-error")) }
+                error?.let { Text(t("Couldn't unpair: {error}", "error" to it), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp).testTag("unpair-error")) }
             }
         },
         confirmButton = {
@@ -117,12 +118,12 @@ fun RemoveHostDialog(hostName: String, canUnpair: Boolean, unpair: suspend (afte
                         is UnpairResult.Failed -> { busy = false; error = r.message }
                     }
                 }
-            }) { Text(if (retry) "Try again" else "Remove") }
+            }) { Text(if (retry) t("Try again") else t("Remove")) }
         },
         dismissButton = {
             Row {
-                if (error != null) TextButton(enabled = !busy, onClick = onRemove) { Text("Remove here only") }
-                TextButton(enabled = !busy, onClick = onDismiss) { Text("Cancel") }
+                if (error != null) TextButton(enabled = !busy, onClick = onRemove) { Text(t("Remove here only")) }
+                TextButton(enabled = !busy, onClick = onDismiss) { Text(t("Cancel")) }
             }
         },
     )
@@ -131,14 +132,14 @@ fun RemoveHostDialog(hostName: String, canUnpair: Boolean, unpair: suspend (afte
 @Composable
 internal fun EmptyHosts(modifier: Modifier, recovered: Boolean, onAdd: () -> Unit, onPair: () -> Unit) {
     Column(modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Pair with your computer", style = MaterialTheme.typography.headlineSmall)
+        Text(t("Pair with your computer"), style = MaterialTheme.typography.headlineSmall)
         Text(
-            "Run mesh pair on the machine your agents work on, then scan its code.",
+            t("Run mesh pair on the machine your agents work on, then scan its code."),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp),
         )
-        if (recovered) Text("The saved host list couldn't be read, so it was set aside (hosts.json.bad in the app's files). Add your hosts again.", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 12.dp))
-        Button(onClick = onPair, modifier = Modifier.testTag("pair-host")) { Text("Pair") }
-        TextButton(onClick = onAdd) { Text("Add by address") }
+        if (recovered) Text(t("The saved host list couldn't be read, so it was set aside (hosts.json.bad in the app's files). Add your hosts again."), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 12.dp))
+        Button(onClick = onPair, modifier = Modifier.testTag("pair-host")) { Text(t("Pair")) }
+        TextButton(onClick = onAdd) { Text(t("Add by address")) }
     }
 }
 
@@ -152,15 +153,15 @@ private fun HostRow(host: Host, runtime: HostRuntime?, a: HostActions, onRemove:
             Text(host.name, style = MaterialTheme.typography.bodyLarge)
             val ready = state.conn is ConnState.Ready
             Text(
-                if (!ready) connSentence(state.conn, now) else if (!state.synced) "Syncing" else host.routes.firstOrNull()?.let(::routeLabel).orEmpty(),
+                if (!ready) connSentence(state.conn, now) else if (!state.synced) t("Syncing") else host.routes.firstOrNull()?.let(::routeLabel).orEmpty(),
                 style = MaterialTheme.typography.bodyMedium, color = if (ready || state.conn is ConnState.Connecting) MaterialTheme.colorScheme.onSurfaceVariant else stateColors.failed,
             )
         }
         WithMenu({ d ->
-            if (canSignInBrowser(state.conn)) MenuItem("Sign in a browser", Lucide.Globe) { d(); a.browser(host.id) }
-            MenuItem("Connection log", Lucide.List) { d(); a.log(host.id) }
-            MenuItem("Edit the address", Lucide.Pencil) { d(); a.edit(host.id) }
-            MenuItem("Remove…", Lucide.Trash) { d(); onRemove() }
-        }) { open -> IconButton(open, Modifier.size(48.dp).testTag("host-menu")) { Icon(Lucide.Ellipsis, "More for ${host.name}", Modifier.size(20.dp)) } }
+            if (canSignInBrowser(state.conn)) MenuItem(t("Sign in a browser"), Lucide.Globe) { d(); a.browser(host.id) }
+            MenuItem(t("Connection log"), Lucide.List) { d(); a.log(host.id) }
+            MenuItem(t("Edit the address"), Lucide.Pencil) { d(); a.edit(host.id) }
+            MenuItem(t("Remove…"), Lucide.Trash) { d(); onRemove() }
+        }) { open -> IconButton(open, Modifier.size(48.dp).testTag("host-menu")) { Icon(Lucide.Ellipsis, t("More for {host}", "host" to host.name), Modifier.size(20.dp)) } }
     }
 }

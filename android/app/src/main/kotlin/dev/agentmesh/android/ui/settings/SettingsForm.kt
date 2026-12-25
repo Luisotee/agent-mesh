@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui.settings
 
+import dev.agentmesh.android.lang.t
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -54,8 +55,8 @@ fun toText(c: Control, v: JsonElement): String = when (c) {
     Control.RawJson -> pretty.encodeToString(JsonElement.serializer(), v)
     is Control.Number -> (v as? JsonPrimitive)?.doubleOrNull?.let { d -> if (d == Math.rint(d) && Math.abs(d) < 1e15) d.toLong().toString() else d.toString() }.orEmpty()
     Control.Text, is Control.Select, is Control.Chord -> (v as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content.orEmpty()
-    Control.Bool -> if (v.asBool()) "on" else "off"
-    is Control.Multi -> v.asStrings().joinToString(", ").ifEmpty { "none" }
+    Control.Bool -> if (v.asBool()) t("on") else t("off")
+    is Control.Multi -> v.asStrings().joinToString(", ").ifEmpty { t("none") }
 }
 
 sealed interface Parsed {
@@ -71,8 +72,8 @@ fun fromText(type: String, c: Control, text: String): Parsed = when (c) {
     is Control.Number -> {
         val n = text.trim().toDoubleOrNull()
         when {
-            text.isBlank() -> Parsed.Bad("enter a number")
-            n == null || !n.isFinite() -> Parsed.Bad("not a number")
+            text.isBlank() -> Parsed.Bad(t("enter a number"))
+            n == null || !n.isFinite() -> Parsed.Bad(t("not a number"))
             else -> Parsed.Ok(JsonPrimitive(if (c.integer && n == Math.rint(n)) n.toLong() else n))
         }
     }
@@ -80,7 +81,7 @@ fun fromText(type: String, c: Control, text: String): Parsed = when (c) {
     Control.RawJson -> try {
         Parsed.Ok(Json.parseToJsonElement(text))
     } catch (e: Exception) {
-        Parsed.Bad("not valid JSON: ${e.message?.lineSequence()?.firstOrNull()}")
+        Parsed.Bad(t("not valid JSON: {error}", "error" to e.message?.lineSequence()?.firstOrNull()))
     }
     Control.Text -> {
         val t = text.trim()

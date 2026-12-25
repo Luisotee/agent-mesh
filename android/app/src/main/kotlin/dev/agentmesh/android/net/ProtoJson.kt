@@ -30,6 +30,6 @@ fun JsonElement.toValue(): Value = when (this) {
     is JsonPrimitive -> when {
         isString -> Value.newBuilder().setStringValue(content).build()
         booleanOrNull != null -> Value.newBuilder().setBoolValue(booleanOrNull!!).build()
-        else -> Value.newBuilder().setNumberValue(doubleOrNull ?: error("not a number: $content")).build()
+        else -> Value.newBuilder().setNumberValue(doubleOrNull ?: error("not a number: $content" /* lang:ok: an internal error */)).build()
     }
 }

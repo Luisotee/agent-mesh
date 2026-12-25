@@ -1,5 +1,7 @@
 package dev.agentmesh.android.net
 
+import dev.agentmesh.android.lang.en
+import dev.agentmesh.android.lang.t
 import kotlinx.serialization.Serializable
 import java.security.MessageDigest
 import java.security.cert.CertificateException
@@ -66,14 +68,14 @@ class PinnedTrust(pin: String) : X509TrustManager {
     private val pin = Fingerprint.normalize(pin)
 
     override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
-        val leaf = chain?.firstOrNull() ?: throw CertificateException("the host sent no certificate")
+        val leaf = chain?.firstOrNull() ?: throw CertificateException(t("the host sent no certificate"))
         leaf.checkValidity()
         val got = Fingerprint.of(leaf)
-        if (got != pin) throw CertificateException("the host's certificate $got is not the pinned one")
+        if (got != pin) throw CertificateException(en("the host's certificate {got} is not the pinned one", "got" to got))
     }
 
     override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {
-        throw CertificateException("client certificates are not used")
+        throw CertificateException(t("client certificates are not used"))
     }
 
     override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()

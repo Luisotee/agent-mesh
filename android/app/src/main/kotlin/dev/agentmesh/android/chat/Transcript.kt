@@ -1,5 +1,7 @@
 package dev.agentmesh.android.chat
 
+import dev.agentmesh.android.lang.en
+import dev.agentmesh.android.lang.tr
 import dev.agentmesh.android.store.toMillis
 import dev.agentmesh.gen.agentmesh.v1.PromptQuestion
 import dev.agentmesh.gen.agentmesh.v1.ReadTranscriptResponse
@@ -133,18 +135,22 @@ fun toBlocks(entries: List<TranscriptEntry>): List<Block> {
 }
 
 /** What a tool does, whatever a CLI calls it (the desktop's `Deed`): the chat says this, and the tool's own name only where it is opened. */
-enum class Deed(val now: String, private val one: String, private val many: String, /** What an agent that asks for it wants. */ val wants: String) {
-    Run("Running a command", "ran a command", "ran %d commands", "wants to run a command"),
-    Read("Reading files", "read a file", "read %d files", "wants to read a file"),
-    Edit("Editing files", "made an edit", "made %d edits", "wants to change a file"),
-    Search("Searching the code", "searched the code", "searched the code %d times", "wants to search the code"),
-    Web("Looking online", "looked online", "looked online %d times", "wants to look online"),
-    Ask("Working with agents", "asked an agent", "asked agents %d times", "wants to ask an agent"),
-    Plan("Updating the plan", "updated the plan", "updated the plan %d times", "wants to change the plan"),
-    Question("Asking you", "asked you a question", "asked you %d questions", "asks"),
-    Other("Using a tool", "used a tool", "used %d tools", "wants to use a tool");
+enum class Deed(private val nowEn: String, private val one: String, private val many: String, private val wantsEn: String) {
+    Run(en("Running a command"), en("ran a command"), en("ran {n} commands") /* lang:ok: a template, filled and drawn through tr */, en("wants to run a command")),
+    Read(en("Reading files"), en("read a file"), en("read {n} files") /* lang:ok: a template, filled and drawn through tr */, en("wants to read a file")),
+    Edit(en("Editing files"), en("made an edit"), en("made {n} edits") /* lang:ok: a template, filled and drawn through tr */, en("wants to change a file")),
+    Search(en("Searching the code"), en("searched the code"), en("searched the code {n} times") /* lang:ok: a template, filled and drawn through tr */, en("wants to search the code")),
+    Web(en("Looking online"), en("looked online"), en("looked online {n} times") /* lang:ok: a template, filled and drawn through tr */, en("wants to look online")),
+    Ask(en("Working with agents"), en("asked an agent"), en("asked agents {n} times") /* lang:ok: a template, filled and drawn through tr */, en("wants to ask an agent")),
+    Plan(en("Updating the plan"), en("updated the plan"), en("updated the plan {n} times") /* lang:ok: a template, filled and drawn through tr */, en("wants to change the plan")),
+    Question(en("Asking you"), en("asked you a question"), en("asked you {n} questions") /* lang:ok: a template, filled and drawn through tr */, en("asks")),
+    Other(en("Using a tool"), en("used a tool"), en("used {n} tools") /* lang:ok: a template, filled and drawn through tr */, en("wants to use a tool"));
 
-    fun done(n: Int): String = if (n == 1) one else many.format(java.util.Locale.ROOT, n)
+    val now: String get() = tr(nowEn)
+    /** What an agent that asks for it wants. */
+    val wants: String get() = tr(wantsEn)
+
+    fun done(n: Int): String = if (n == 1) tr(one) else tr(many.replace("{n}", n.toString()))
 
     companion object {
         private val BY_TOOL = buildMap {

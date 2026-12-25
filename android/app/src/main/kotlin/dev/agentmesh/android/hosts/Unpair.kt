@@ -1,6 +1,7 @@
 package dev.agentmesh.android.hosts
 
 import com.connectrpc.Code
+import dev.agentmesh.android.lang.t
 import dev.agentmesh.android.net.ApiException
 import dev.agentmesh.android.net.MeshApi
 import dev.agentmesh.android.net.relayRefusal
@@ -21,7 +22,7 @@ sealed interface UnpairResult {
  * the same for a revoked token as for one it doesn't know, so on a first try it is a failure the user decides about.
  */
 suspend fun unpairFromHost(api: MeshApi?, afterFailedTry: Boolean = false): UnpairResult {
-    if (api == null) return UnpairResult.Failed("not connected to the host")
+    if (api == null) return UnpairResult.Failed(t("not connected to the host"))
     return try {
         api.revokeSelf()
         UnpairResult.Done

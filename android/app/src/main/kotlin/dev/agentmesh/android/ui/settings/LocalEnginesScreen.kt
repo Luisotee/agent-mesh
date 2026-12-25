@@ -47,6 +47,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import dev.agentmesh.android.lang.t
 
 /**
  * The host's local engines (`local.engines`), the desktop's Local engines panel: each one's state, models and slots, an On
@@ -89,16 +90,16 @@ fun LocalEnginesScreen(runtime: HostRuntime, onBack: () -> Unit) {
         write(e.name, "local.engines", JsonObject(cur.orEmpty() + (e.name to JsonObject(mapOf("url" to JsonPrimitive(e.url))))))
     }
     Scaffold(topBar = {
-        PageBar("Local engines", onBack)
+        PageBar(t("Local engines"), onBack)
     }) { pad ->
         LazyColumn(Modifier.inScaffold(pad).fillMaxSize().testTag("local-engines")) {
             if (error.isNotEmpty()) item(key = "error") {
                 Text(error, Modifier.padding(16.dp).testTag("local-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
             if (engines.isEmpty()) item(key = "none") {
-                Text("No engine is set up or found on this host.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("No engine is set up or found on this host."), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (added.isNotEmpty()) item(key = "head") { SectionHeader("Engines (${added.size})") }
+            if (added.isNotEmpty()) item(key = "head") { SectionHeader(t("Engines ({n})", "n" to added.size)) }
             items(added, key = { it.name }) { e ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).testTag("engine-${e.name}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     VendorIcon(vendor = Vendor.Local, size = 18.dp)
@@ -109,15 +110,15 @@ fun LocalEnginesScreen(runtime: HostRuntime, onBack: () -> Unit) {
                             color = if (e.state == LocalEngineState.LOCAL_ENGINE_STATE_DOWN) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         if (e.reason.isNotEmpty() && e.state != LocalEngineState.LOCAL_ENGINE_STATE_UP) Text(e.reason, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (e.keptFor.isNotEmpty()) Text("Kept for ${e.keptFor}: other runs use local engines after that run (local.order).", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        val bits = e.modelsList.map { m -> listOfNotNull(m.id, m.context.takeIf { it > 0 }?.let(::contextWords), "images".takeIf { m.images }).joinToString(", ") } +
-                            listOfNotNull(if (e.slots > 0) "${e.busy} of ${e.slots} agents" else null, e.url)
+                        if (e.keptFor.isNotEmpty()) Text(t("Kept for {run}: other runs use local engines after that run (local.order).", "run" to e.keptFor), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val bits = e.modelsList.map { m -> listOfNotNull(m.id, m.context.takeIf { it > 0 }?.let(::contextWords), t("images").takeIf { m.images }).joinToString(", ") } +
+                            listOfNotNull(if (e.slots > 0) t("{busy} of {slots} agents", "busy" to e.busy, "slots" to e.slots) else null, e.url)
                         Text(bits.joinToString("\n"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(e.name !in off, { setOn(e.name, it) }, Modifier.testTag("engine-on-${e.name}"), enabled = canAct && busy.isEmpty())
                 }
             }
-            if (found.isNotEmpty()) item(key = "found") { SectionHeader("Found on this host") }
+            if (found.isNotEmpty()) item(key = "found") { SectionHeader(t("Found on this host")) }
             items(found, key = { "found-${it.name}" }) { e ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).testTag("engine-found-${e.name}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     VendorIcon(vendor = Vendor.Local, size = 18.dp)
@@ -125,7 +126,7 @@ fun LocalEnginesScreen(runtime: HostRuntime, onBack: () -> Unit) {
                         Text(e.name, style = MaterialTheme.typography.bodyLarge)
                         Text(listOf(e.url, *e.modelsList.map { it.id }.toTypedArray()).joinToString(", "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (canAct) OutlinedButton(onClick = { add(e) }, enabled = busy.isEmpty(), modifier = Modifier.heightIn(min = 48.dp).testTag("engine-add-${e.name}")) { Text("Add") }
+                    if (canAct) OutlinedButton(onClick = { add(e) }, enabled = busy.isEmpty(), modifier = Modifier.heightIn(min = 48.dp).testTag("engine-add-${e.name}")) { Text(t("Add")) }
                 }
             }
         }

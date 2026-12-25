@@ -1,5 +1,6 @@
 package dev.agentmesh.android.ui.settings
 
+import dev.agentmesh.android.lang.tn
 import dev.agentmesh.android.ui.home.WithMenu
 import dev.agentmesh.android.ui.home.MenuItem
 import dev.agentmesh.android.ui.Lucide
@@ -58,6 +59,7 @@ import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import dev.agentmesh.android.lang.t
 
 /** The CLIs that are signed in by hand in their own home; the rest are bound by an API key. */
 private val homeKinds = listOf("claude", "agy", "copilot", "codex")
@@ -112,20 +114,20 @@ fun AccountsScreen(runtime: HostRuntime, onBack: () -> Unit, onLogin: (login: St
         out
     }
     Scaffold(topBar = {
-        PageBar("Accounts", onBack)
+        PageBar(t("Accounts"), onBack)
     }) { pad ->
         LazyColumn(Modifier.inScaffold(pad).fillMaxSize().testTag("accounts")) {
             if (error.isNotEmpty()) item(key = "error") {
                 Text(error, Modifier.padding(16.dp).testTag("accounts-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
-            if (loading && accounts.isEmpty() && error.isEmpty()) item(key = "loading") { SkeletonLines("Reading the accounts", Modifier.padding(16.dp), lines = 3) }
+            if (loading && accounts.isEmpty() && error.isEmpty()) item(key = "loading") { SkeletonLines(t("Reading the accounts"), Modifier.padding(16.dp), lines = 3) }
             if (!loading && groups.isEmpty() && error.isEmpty()) item(key = "empty") {
-                Text("The host has no CLI that accounts can be added to yet.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("The host has no CLI that accounts can be added to yet."), Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             groups.forEach { (kind, rows) ->
                 item(key = "h:$kind") {
                     SectionHeader(cliName(kind), trailing = {
-                        if (!readOnly) OutlinedButton(onClick = { adding = kind }, Modifier.heightIn(min = 48.dp).testTag("account-add-$kind")) { Text("Add account") }
+                        if (!readOnly) OutlinedButton(onClick = { adding = kind }, Modifier.heightIn(min = 48.dp).testTag("account-add-$kind")) { Text(t("Add account")) }
                     })
                 }
                 items(rows, key = { "a:$kind:${it.id.ifEmpty { "default" }}" }) { a ->
@@ -176,7 +178,7 @@ fun AccountsScreen(runtime: HostRuntime, onBack: () -> Unit, onLogin: (login: St
     }
     renaming?.let { a ->
         NameDialog(
-            title = "Rename ${a.name}",
+            title = t("Rename {name}", "name" to a.name),
             initial = a.name,
             onClose = { renaming = null },
             onSave = { name -> write({ runtime.awaitApi().updateAccount(a.cli, a.id, name = name) }) { renaming = null } },
@@ -229,13 +231,13 @@ private fun AccountRow(
     val out = a.auth == AccountAuth.ACCOUNT_AUTH_OUT
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 8.dp, bottom = 8.dp).testTag("account-${a.cli}-${a.id.ifEmpty { "default" }}"), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(if (dflt) "Your own login" else a.name, style = MaterialTheme.typography.bodyLarge)
+            Text(if (dflt) t("Your own login") else a.name, style = MaterialTheme.typography.bodyLarge)
             Text(
                 buildList {
                     add(methodLabel(a.method) + if (a.provider.isNotEmpty()) " (${a.provider})" else "")
-                    if (!dflt) add(if (a.paid) "paid" else "free")
+                    if (!dflt) add(if (a.paid) t("paid") else t("free"))
                     authLabel(a).takeIf { it.isNotEmpty() }?.let { add(it) }
-                    if (a.inUse > 0) add("${a.inUse} ${if (a.inUse == 1) "agent" else "agents"} using it")
+                    if (a.inUse > 0) add(tn("{n} agent using it", "{n} agents using it", a.inUse))
                 }.joinToString(", "),
                 style = MaterialTheme.typography.bodyMedium, color = if (out) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -243,15 +245,15 @@ private fun AccountRow(
         if (dflt || readOnly) return@Row
         val home = a.method == "home"
         // Signed out, the way in is a button of its own; everything else is in the menu.
-        if (out) TextButton(onClick = if (home) onLogin else onKey, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp).testTag(if (home) "account-login" else "account-key")) { Text(if (home) "Log in" else "Set key") }
+        if (out) TextButton(onClick = if (home) onLogin else onKey, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp).testTag(if (home) "account-login" else "account-key")) { Text(if (home) t("Log in") else t("Set key")) }
         WithMenu({ d ->
-            if (!out) MenuItem(if (home) "Sign in again" else "Replace the key", if (home) Lucide.LogIn else Lucide.KeyRound, enabled = !busy) { d(); if (home) onLogin() else onKey() }
-            MenuItem("Rename", Lucide.Pencil, enabled = !busy) { d(); onRename() }
-            MenuItem(if (a.paid) "Mark it free" else "Mark it paid", Lucide.Coins, enabled = !busy) { d(); onPlan(!a.paid) }
-            MenuItem("Use it earlier", Lucide.ArrowUp, enabled = !busy && place > 0) { d(); onMove(-1) }
-            MenuItem("Use it later", Lucide.ArrowDown, enabled = !busy && place >= 0 && place < count - 1) { d(); onMove(1) }
-            MenuItem("Remove…", Lucide.Trash, enabled = !busy) { d(); onRemove() }
-        }) { open -> IconButton(open, Modifier.size(48.dp).testTag("account-more")) { Icon(Lucide.Ellipsis, "More for ${a.name}", Modifier.size(20.dp)) } }
+            if (!out) MenuItem(if (home) t("Sign in again") else t("Replace the key"), if (home) Lucide.LogIn else Lucide.KeyRound, enabled = !busy) { d(); if (home) onLogin() else onKey() }
+            MenuItem(t("Rename"), Lucide.Pencil, enabled = !busy) { d(); onRename() }
+            MenuItem(if (a.paid) t("Mark it free") else t("Mark it paid"), Lucide.Coins, enabled = !busy) { d(); onPlan(!a.paid) }
+            MenuItem(t("Use it earlier"), Lucide.ArrowUp, enabled = !busy && place > 0) { d(); onMove(-1) }
+            MenuItem(t("Use it later"), Lucide.ArrowDown, enabled = !busy && place >= 0 && place < count - 1) { d(); onMove(1) }
+            MenuItem(t("Remove…"), Lucide.Trash, enabled = !busy) { d(); onRemove() }
+        }) { open -> IconButton(open, Modifier.size(48.dp).testTag("account-more")) { Icon(Lucide.Ellipsis, t("More for {name}", "name" to a.name), Modifier.size(20.dp)) } }
     }
 }
 
@@ -266,20 +268,20 @@ private fun AddAccountDialog(runtime: HostRuntime, kind: String, accounts: List<
     val scope = rememberCoroutineScope()
     AlertDialog(
         onDismissRequest = { if (!busy) onClose(null) },
-        title = { Text("Add a ${cliName(kind)} account") },
+        title = { Text(t("Add a {cli} account", "cli" to cliName(kind))) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    if (home) "It is signed in by hand, in a terminal on the host, after it is added." else "It is bound by an API key kept on the host, which you set next.",
+                    if (home) t("It is signed in by hand, in a terminal on the host, after it is added.") else t("It is bound by an API key kept on the host, which you set next."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("account-name"), label = { Text("Name") }, singleLine = true)
+                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("account-name"), label = { Text(t("Name")) }, singleLine = true)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(paid, { paid = it }, modifier = Modifier.testTag("account-paid"))
-                    Text("Mark it paid", style = MaterialTheme.typography.bodySmall)
+                    Text(t("Mark it paid"), style = MaterialTheme.typography.bodySmall)
                 }
                 if (kind == "agy") Text(
-                    "An agy account is signed in by hand, and agent-mesh never switches agy accounts automatically: Google treats automatic account switching as abuse and suspends accounts for it (discuss.ai.google.dev/t/185460). A second account for another project's quota is fine.",
+                    t("An agy account is signed in by hand, and agent-mesh never switches agy accounts automatically: Google treats automatic account switching as abuse and suspends accounts for it (discuss.ai.google.dev/t/185460). A second account for another project's quota is fine."),
                     Modifier.testTag("account-agy-warning"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -304,22 +306,22 @@ private fun AddAccountDialog(runtime: HostRuntime, kind: String, accounts: List<
                     }
                 },
                 enabled = !busy && name.isNotBlank(), modifier = Modifier.heightIn(min = 48.dp).testTag("account-add"),
-            ) { Text("Add") }
+            ) { Text(t("Add")) }
         },
-        dismissButton = { TextButton(onClick = { if (!busy) onClose(null) }, Modifier.heightIn(min = 48.dp)) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = { if (!busy) onClose(null) }, Modifier.heightIn(min = 48.dp)) { Text(t("Cancel")) } },
     )
 }
 
 /** A one-field form, for a rename: Save hands the trimmed name back. */
 @Composable
-private fun NameDialog(title: String, initial: String, onClose: () -> Unit, onSave: (String) -> Unit, label: String = "Account name") {
+private fun NameDialog(title: String, initial: String, onClose: () -> Unit, onSave: (String) -> Unit, label: String = t("Account name")) {
     var name by remember { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(title) },
         text = { OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("account-name"), label = { Text(label) }, singleLine = true) },
-        confirmButton = { OutlinedButton(onClick = { if (name.trim().isNotEmpty()) onSave(name.trim()) }, enabled = name.trim().isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp).testTag("account-save")) { Text("Save") } },
-        dismissButton = { TextButton(onClick = onClose, Modifier.heightIn(min = 48.dp)) { Text("Cancel") } },
+        confirmButton = { OutlinedButton(onClick = { if (name.trim().isNotEmpty()) onSave(name.trim()) }, enabled = name.trim().isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp).testTag("account-save")) { Text(t("Save")) } },
+        dismissButton = { TextButton(onClick = onClose, Modifier.heightIn(min = 48.dp)) { Text(t("Cancel")) } },
     )
 }
 
@@ -330,20 +332,20 @@ private fun KeyDialog(account: Account, onClose: () -> Unit, onSave: (String) ->
     var error by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Set the key of ${account.name}") },
+        title = { Text(t("Set the key of {name}", "name" to account.name)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Kept on the host and never shown again; the host checks it before saving.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(t("Kept on the host and never shown again; the host checks it before saving."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(
-                    key, { key = it }, Modifier.fillMaxWidth().testTag("account-key-field"), label = { Text("API key") }, singleLine = true,
+                    key, { key = it }, Modifier.fillMaxWidth().testTag("account-key-field"), label = { Text(t("API key")) }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
                 )
-                if (account.cli == "opencode") Text("Make one at opencode.ai/auth.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (account.cli == "opencode") Text(t("Make one at opencode.ai/auth."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
         },
-        confirmButton = { OutlinedButton(onClick = { if (key.trim().isNotEmpty()) onSave(key.trim()) }, enabled = key.trim().isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp).testTag("account-key-save")) { Text("Save key") } },
-        dismissButton = { TextButton(onClick = onClose, Modifier.heightIn(min = 48.dp)) { Text("Cancel") } },
+        confirmButton = { OutlinedButton(onClick = { if (key.trim().isNotEmpty()) onSave(key.trim()) }, enabled = key.trim().isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp).testTag("account-key-save")) { Text(t("Save key")) } },
+        dismissButton = { TextButton(onClick = onClose, Modifier.heightIn(min = 48.dp)) { Text(t("Cancel")) } },
     )
 }
 
@@ -353,18 +355,18 @@ private fun RemoveAccountDialog(account: Account, agents: Map<String, Agent>, on
     val bound = remember(account, agents) { boundAgents(agents, account) }
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Remove ${account.name}?") },
+        title = { Text(t("Remove {name}?", "name" to account.name)) },
         text = {
             Text(
-                if (bound.isEmpty()) "Its login (or key) and its private folder on the host go with it. Nothing is running on it."
-                else "${if (bound.size == 1) "An agent is" else "${bound.size} agents are"} bound to it: ${bound.joinToString(", ") { it.name }}. They are kept and their conversations reopen on the default account when moved.",
+                if (bound.isEmpty()) t("Its login (or key) and its private folder on the host go with it. Nothing is running on it.")
+                else tn("An agent is bound to it: {names}. They are kept and their conversations reopen on the default account when moved.", "{n} agents are bound to it: {names}. They are kept and their conversations reopen on the default account when moved.", bound.size, "names" to bound.joinToString(", ") { it.name }),
                 style = MaterialTheme.typography.bodySmall,
             )
         },
         confirmButton = {
-            if (bound.isNotEmpty()) OutlinedButton(onClick = { onRemove(true) }, Modifier.heightIn(min = 48.dp).testTag("account-remove-move")) { Text("Move them to the default account and remove") }
-            else OutlinedButton(onClick = { onRemove(false) }, Modifier.heightIn(min = 48.dp).testTag("account-remove-confirm")) { Text("Remove") }
+            if (bound.isNotEmpty()) OutlinedButton(onClick = { onRemove(true) }, Modifier.heightIn(min = 48.dp).testTag("account-remove-move")) { Text(t("Move them to the default account and remove")) }
+            else OutlinedButton(onClick = { onRemove(false) }, Modifier.heightIn(min = 48.dp).testTag("account-remove-confirm")) { Text(t("Remove")) }
         },
-        dismissButton = { TextButton(onClick = onClose, Modifier.heightIn(min = 48.dp)) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onClose, Modifier.heightIn(min = 48.dp)) { Text(t("Cancel")) } },
     )
 }

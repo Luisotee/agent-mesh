@@ -1,5 +1,7 @@
 package dev.agentmesh.android.derive
 
+import dev.agentmesh.android.lang.t
+
 import dev.agentmesh.android.store.createdMillis
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentPhase
@@ -10,8 +12,8 @@ import dev.agentmesh.gen.agentmesh.v1.AgentWait
 /** A background agent: everything of a run that is neither its lead nor a change worker (an asker, a reviewer, any other role). The desktop's `isBackground`. */
 fun isBackground(a: Agent) = !a.plain && a.role != AgentRole.AGENT_ROLE_ROOT && a.role != AgentRole.AGENT_ROLE_WORKER
 
-private val relayStep = Regex("^Relay step (\\d+) of #")
-private val reviewOf = Regex("^(?:Security review|Relay step \\d+|Review) of (#\\d+)(, a later round)?")
+private val relayStep = Regex("^Relay step (\\d+) of #") /* lang:ok: the daemon's English about text */
+private val reviewOf = Regex("^(?:Security review|Relay step \\d+|Review) of (#\\d+)(, a later round)?") /* lang:ok: the daemon's English about text */
 
 /**
  * What a background agent is, in words: Planner, Asker, Researcher, Reviewer, Security review or Relay step N. The daemon writes the fixed opening of a
@@ -19,15 +21,15 @@ private val reviewOf = Regex("^(?:Security review|Relay step \\d+|Review) of (#\
  * only, never free text. The desktop's `backgroundLabel`.
  */
 fun backgroundLabel(a: Agent): String {
-    if (a.phase == AgentPhase.AGENT_PHASE_PLANNING && a.executorId.isNotEmpty() && a.state != AgentState.AGENT_STATE_NEEDS_INPUT && a.state != AgentState.AGENT_STATE_ERROR) return "Planner"
+    if (a.phase == AgentPhase.AGENT_PHASE_PLANNING && a.executorId.isNotEmpty() && a.state != AgentState.AGENT_STATE_NEEDS_INPUT && a.state != AgentState.AGENT_STATE_ERROR) return t("Planner")
     return when (a.role) {
         AgentRole.AGENT_ROLE_REVIEWER -> when {
-            a.about.startsWith("Security review of #") -> "Security review"
-            else -> relayStep.find(a.about)?.let { "Relay step ${it.groupValues[1]}" } ?: "Reviewer"
+            a.about.startsWith("Security review of #") -> t("Security review")
+            else -> relayStep.find(a.about)?.let { t("Relay step {step}", "step" to it.groupValues[1]) } ?: t("Reviewer")
         }
-        AgentRole.AGENT_ROLE_ASKER -> "Asker"
-        AgentRole.AGENT_ROLE_RESEARCHER -> "Researcher"
-        else -> "Agent"
+        AgentRole.AGENT_ROLE_ASKER -> t("Asker")
+        AgentRole.AGENT_ROLE_RESEARCHER -> t("Researcher")
+        else -> t("Agent")
     }
 }
 
@@ -38,7 +40,7 @@ fun backgroundSubject(a: Agent): String {
         val m = reviewOf.find(about) ?: return about
         return "PR ${m.groupValues[1]}${m.groupValues[2]}"
     }
-    return about.removePrefix("Question: ").removePrefix("Research: ")
+    return about.removePrefix("Question: " /* lang:ok: the daemon's English about prefix */).removePrefix("Research: " /* lang:ok: the daemon's English about prefix */)
 }
 
 /** The live background agents of one run (and its standby planners), newest first (a finished or stopped one rests; an idle one shows only while something waits on it, or while it is the open agent). */

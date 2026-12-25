@@ -78,7 +78,7 @@ export async function startVoice(onLimit: () => void): Promise<VoiceTake> {
 }
 
 /** A voice message's text, from the host's transcription service. */
-export async function transcribeVoice(client: MeshClient, take: { blob: Blob; name: string }, opts: { language?: string; agentId?: string; runId?: string } = {}): Promise<string> {
+export async function transcribeVoice(client: MeshClient, take: { blob: Blob; name: string }, opts: { language?: string; agentId?: string; runId?: string; signal?: AbortSignal } = {}): Promise<string> {
   if (take.blob.size === 0) throw new Error(t('Nothing was recorded.'))
   if (take.blob.size > MAX_AUDIO) throw new Error(t('That message is too long to send: keep it under 15 minutes.'))
   const res = await transcribeAudio(client, take.name, new Uint8Array(await take.blob.arrayBuffer()), opts)

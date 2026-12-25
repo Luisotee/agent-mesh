@@ -23,6 +23,7 @@ import dev.agentmesh.android.chat.say
 import dev.agentmesh.android.net.ApiException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import dev.agentmesh.android.lang.t
 
 /** What the user can do to an agent or a run that ends or renames it. Each is confirmed in a dialog before it is sent. */
 sealed interface AgentAction {
@@ -62,22 +63,22 @@ fun AgentActionDialog(runtime: HostRuntime, action: AgentAction, onDone: (succee
     val context = LocalContext.current
     val prefs = LocalContainer.current.prefs
     val (head, body, verb) = when (action) {
-        is AgentAction.StopAgent -> Triple("Shut down ${action.name}?", "Its CLI's process ends now, as closing its terminal would. Its worktree and branch stay, and a message to it brings it back.", "Shut down")
-        is AgentAction.RetireAgent -> Triple("Retire ${action.name}?", "It stops on purpose and keeps its branch. A message to it brings it back.", "Retire")
-        is AgentAction.StopRun -> Triple("Stop ${action.title}?", "Every agent in the run is retired and the finished worktrees go. A worktree with changes stays.", "Stop the run")
-        is AgentAction.DeleteRun -> Triple("Delete ${action.title}?", "Its chats, messages, plans and attachments are removed from the host for good, and so are its agents' lines in the cost report (the run's total stays as one row). Work in git stays: a worktree with changes, or a branch with commits no remote has, is kept on disk.", "Delete the run")
-        is AgentAction.RenameRun -> Triple("Rename the run", "", "Rename")
-        is AgentAction.RemoveBacklogItem -> Triple("Remove held work?", "The lead won't start it, and it can't be brought back from here: ${action.body.take(120)}", "Remove")
-        is AgentAction.ResumeAgent -> Triple("Resume ${action.name}?", "It starts again on its branch, as it was. A worktree removed when it was archived is made again.", "Resume")
+        is AgentAction.StopAgent -> Triple(t("Shut down {name}?", "name" to action.name), t("Its CLI's process ends now, as closing its terminal would. Its worktree and branch stay, and a message to it brings it back."), t("Shut down"))
+        is AgentAction.RetireAgent -> Triple(t("Retire {name}?", "name" to action.name), t("It stops on purpose and keeps its branch. A message to it brings it back."), t("Retire"))
+        is AgentAction.StopRun -> Triple(t("Stop {title}?", "title" to action.title), t("Every agent in the run is retired and the finished worktrees go. A worktree with changes stays."), t("Stop the run"))
+        is AgentAction.DeleteRun -> Triple(t("Delete {title}?", "title" to action.title), t("Its chats, messages, plans and attachments are removed from the host for good, and so are its agents' lines in the cost report (the run's total stays as one row). Work in git stays: a worktree with changes, or a branch with commits no remote has, is kept on disk."), t("Delete the run"))
+        is AgentAction.RenameRun -> Triple(t("Rename the run"), "", t("Rename"))
+        is AgentAction.RemoveBacklogItem -> Triple(t("Remove held work?"), t("The lead won't start it, and it can't be brought back from here: {body}", "body" to action.body.take(120)), t("Remove"))
+        is AgentAction.ResumeAgent -> Triple(t("Resume {name}?", "name" to action.name), t("It starts again on its branch, as it was. A worktree removed when it was archived is made again."), t("Resume"))
         is AgentAction.HandOver -> Triple("", "", "")
-        is AgentAction.GiveBack -> Triple("Give back ${action.title}?", "${action.name} leads it again and is resumed; the run's agents keep running.", "Give back")
-        is AgentAction.RemovePlugin -> Triple("Remove ${action.name}?", "Agents launched from now on won't have its skills and profiles.", "Remove")
+        is AgentAction.GiveBack -> Triple(t("Give back {title}?", "title" to action.title), t("{name} leads it again and is resumed; the run's agents keep running.", "name" to action.name), t("Give back"))
+        is AgentAction.RemovePlugin -> Triple(t("Remove {name}?", "name" to action.name), t("Agents launched from now on won't have its skills and profiles."), t("Remove"))
         is AgentAction.DeleteKnowledge -> Triple(
-            "Delete ${action.name}?",
-            if (action.kind == "secret") "Its value is destroyed: agents can no longer use it, and it cannot be read back." else "Agents are no longer told of it.",
-            "Delete",
+            t("Delete {name}?", "name" to action.name),
+            if (action.kind == "secret") t("Its value is destroyed: agents can no longer use it, and it cannot be read back.") else t("Agents are no longer told of it."),
+            t("Delete"),
         )
-        is AgentAction.EndShell -> Triple("End the terminal in ${action.project}?", "What runs in it gets a hangup, as when a terminal window is closed. Leaving the screen instead keeps it running.", "End it")
+        is AgentAction.EndShell -> Triple(t("End the terminal in {project}?", "project" to action.project), t("What runs in it gets a hangup, as when a terminal window is closed. Leaving the screen instead keeps it running."), t("End it"))
     }
     val connected = runtime.state.collectAsStateWithLifecycleCompat().value.conn is dev.agentmesh.android.store.ConnState.Ready
     fun confirm() {
@@ -107,7 +108,7 @@ fun AgentActionDialog(runtime: HostRuntime, action: AgentAction, onDone: (succee
                     }
                     is AgentAction.EndShell -> { runtime.closeShell(action.shellId); prefs.forgetPhoneShell(runtime.hostId, action.shellId) }
                 }
-                if (kept.isNotEmpty()) Toast.makeText(context, "Deleted. Kept on disk, with its work: ${kept.joinToString("; ")}", Toast.LENGTH_LONG).show()
+                if (kept.isNotEmpty()) Toast.makeText(context, t("Deleted. Kept on disk, with its work: {kept}", "kept" to kept.joinToString("; ")), Toast.LENGTH_LONG).show()
                 if (left.isNotEmpty()) {
                     leftShown = left
                     return@launch
@@ -117,7 +118,7 @@ fun AgentActionDialog(runtime: HostRuntime, action: AgentAction, onDone: (succee
                 throw e
             } catch (e: Exception) {
                 // A host from before `DeleteRun` has no such method.
-                error = if (action is AgentAction.DeleteRun && e is ApiException && e.code == Code.UNIMPLEMENTED) "This host is older than delete: update it first." else say(e)
+                error = if (action is AgentAction.DeleteRun && e is ApiException && e.code == Code.UNIMPLEMENTED) t("This host is older than delete: update it first.") else say(e)
             } finally {
                 busy = false
             }
@@ -131,23 +132,23 @@ fun AgentActionDialog(runtime: HostRuntime, action: AgentAction, onDone: (succee
         text = {
             Column {
                 if (warning.isNotEmpty()) {
-                    Text("Done, with work left undone (nothing was refused):")
+                    Text(t("Done, with work left undone (nothing was refused):"))
                     warning.forEach { Text("• $it", Modifier.testTag("action-left"), style = MaterialTheme.typography.bodySmall) }
                 } else if (body.isNotEmpty()) {
                     Text(body)
                 }
-                if (rename != null) OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth().testTag("action-title"), label = { Text("Title") }, singleLine = true)
+                if (rename != null) OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth().testTag("action-title"), label = { Text(t("Title")) }, singleLine = true)
                 if (error.isNotEmpty()) Text(error, Modifier.testTag("action-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                if (!connected) Text("Not connected to the host: reconnect first.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!connected) Text(t("Not connected to the host: reconnect first."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = {
             if (warning.isNotEmpty()) {
-                TextButton(onClick = { onDone(true) }, modifier = Modifier.testTag("action-confirm")) { Text("Close") }
+                TextButton(onClick = { onDone(true) }, modifier = Modifier.testTag("action-confirm")) { Text(t("Close")) }
             } else {
                 TextButton(onClick = ::confirm, enabled = !busy && connected && (rename == null || (title.isNotBlank() && title.trim() != rename.title)), modifier = Modifier.testTag("action-confirm")) { Text(verb) }
             }
         },
-        dismissButton = { TextButton(onClick = { if (!busy) onDone(warning.isNotEmpty()) }, modifier = Modifier.testTag("action-cancel")) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = { if (!busy) onDone(warning.isNotEmpty()) }, modifier = Modifier.testTag("action-cancel")) { Text(t("Cancel")) } },
     )
 }

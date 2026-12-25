@@ -442,7 +442,7 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 			return "", "", "", nil, invalid("--images: a one-shot call with images takes a catalog job (lookup, understand, research, plan, build, review, …), not %s", job)
 		}
 	}
-	cands, notes := d.candidates(ctx, r, rjob, strings.TrimSpace(m.Kind), repo, sizeName)
+	cands, notes := d.candidates(ctx, r, rjob, strings.TrimSpace(m.Kind), runID, repo, sizeName)
 	// A research ask ranks the web apps beside the CLIs (asker.go askerWalk): the preview lists them the same way, unless
 	// the caller pins a CLI, asks with images (an app takes none), or web apps are off for it.
 	if kind == routing.Research && !m.Images && strings.TrimSpace(m.Kind) == "" && !noWebApp(ctx) && routeWebOK(ctx) {
@@ -540,7 +540,7 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 	}
 	for _, c := range ranked {
 		cm := &v1.ChainModel{Model: routePickName(c.CLI, c.Model), Standing: standing(c)}
-		if pace == routing.PaceUrgent && !c.Local && !c.Free {
+		if pace == routing.PaceUrgent {
 			cm.Speed = d.speedEstimate(c.CLI, c.ID, kind, sizeName).text(kind, c.Fast)
 		}
 		chain = append(chain, cm)
@@ -549,7 +549,7 @@ func (d *Daemon) catalogRoute(ctx context.Context, r store.Reader, m *v1.RouteMo
 	if waitNote != "" {
 		reason += "; " + waitNote
 	}
-	if pace == routing.PaceUrgent && !top.Local && !top.Free {
+	if pace == routing.PaceUrgent {
 		reason += "; urgent: " + d.speedEstimate(top.CLI, top.ID, kind, sizeName).text(kind, top.Fast)
 	}
 	// Agent work (plan, build, build_ui) is spawned, not called: the pick a spawn at this tier makes comes from the

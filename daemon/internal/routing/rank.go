@@ -134,6 +134,7 @@ type Candidate struct {
 	NamedOnly   bool // route is named-only (catalog `named_only`)
 	Breadth     int  // sum of the model's catalog rating levels over every kind (narrower first)
 	Fast        bool // a family of `pace.urgent.families`: where urgent has no measurement, the order it falls back to
+	RiskyPool   bool // urgent pace: unmetered free pool or metered pool below pace.urgent.min_headroom; ranks behind reliable pools, never refused
 	SpeedKnown  bool // urgent has a measured expected time for this model on this job
 	SpeedBucket int  // its speed class (lower is faster; classes are 25% wide); read only when SpeedKnown
 	// Cost is what one task on this route takes out of the plan it draws from, in dollars (plan money × bite weight ×
@@ -271,9 +272,9 @@ func Rank(job Job, cands []Candidate) (ranked []Candidate, notes []string) {
 		speed = urgentSpeed(pool)
 	}
 	less := func(a, b Candidate) bool {
-		if job.Pace == PaceUrgent {
-			if pa, pb := a.Local || a.Free, b.Local || b.Free; pa != pb {
-				return pb // urgent keeps a quota hit away from the interview: paid models first
+		if job.Pace == PaceUrgent && job.Kind != Lead {
+			if a.RiskyPool != b.RiskyPool {
+				return !a.RiskyPool // urgent keeps mid-task quota blocks away: reliable pools and free local slots first
 			}
 			if sa, sb := speed(a), speed(b); sa != sb {
 				return sa < sb
@@ -334,7 +335,27 @@ func Rank(job Job, cands []Candidate) (ranked []Candidate, notes []string) {
 	}
 	sort.SliceStable(primary, func(i, j int) bool { return less(primary[i], primary[j]) })
 	sort.SliceStable(rest, func(i, j int) bool { return less(rest[i], rest[j]) })
+	if job.Pace == PaceUrgent && job.Kind != Lead {
+		return riskyLast(primary, rest, level), notes
+	}
 	return append(primary, rest...), notes
+}
+
+// riskyLast is urgent's order over the two sorted groups: every reliable model that fits the level, one rated above the
+// band included, comes before a risky pool; the models below the level stay last.
+func riskyLast(primary, rest []Candidate, level Level) []Candidate {
+	var reliable, risky, below []Candidate
+	for i, c := range append(primary, rest...) {
+		switch {
+		case i >= len(primary) && c.Rating < level:
+			below = append(below, c)
+		case c.RiskyPool:
+			risky = append(risky, c)
+		default:
+			reliable = append(reliable, c)
+		}
+	}
+	return append(append(reliable, risky...), below...)
 }
 
 // otherFamily reports whether c is of a different family than the job's author. A model with no family
@@ -392,12 +413,12 @@ func costLess(job Job, a, b Candidate, worth float64, level Level) (less, ok boo
 }
 
 // urgentSpeed is the speed key of a candidate under urgent pace, lower first: its measured class; else, for a
-// family of the fallback list, the middle class of the measured candidates (the first class when none is measured),
-// so family order decides among them; else after every measured candidate.
+// family of the fallback list, the middle class of the measured reliable candidates (the first class when none is
+// measured), so family order decides among them; else after every measured candidate.
 func urgentSpeed(pool []Candidate) func(Candidate) int {
 	var known []int
 	for _, c := range pool {
-		if c.SpeedKnown && !c.Local && !c.Free {
+		if c.SpeedKnown && !c.RiskyPool {
 			known = append(known, c.SpeedBucket)
 		}
 	}

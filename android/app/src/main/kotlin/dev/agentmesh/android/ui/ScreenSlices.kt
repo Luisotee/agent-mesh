@@ -10,6 +10,7 @@ import dev.agentmesh.android.derive.Waiting
 import dev.agentmesh.android.derive.LeadRow
 import dev.agentmesh.android.derive.SidebarHost
 import dev.agentmesh.android.derive.leadRowOf
+import dev.agentmesh.android.derive.whoOf
 import dev.agentmesh.android.derive.messagesOf
 import dev.agentmesh.android.derive.promptsFor
 import dev.agentmesh.android.derive.waitingAllFor
@@ -86,6 +87,8 @@ data class AgentScreenState(
     val row: LeadRow?,
     /** What each idle agent waits on (`ListAgentWaits`): the header's words and the strip's liveness. */
     val waits: Map<String, AgentWait>,
+    /** What the agent it waits on is called. */
+    val who: String,
     val clockSkewMs: Long,
     val readOnly: Boolean,
 )
@@ -99,6 +102,7 @@ fun HostState.agentScreenState(hostId: String, agentId: String): AgentScreenStat
         agent = agent,
         run = agent?.let { runs[it.runId] },
         waits = agentWaits,
+        who = whoOf(agentWaits[agentId], agents, runs),
         row = agent?.let {
             val waiting = waitingAllFor(this).mapTo(HashSet()) { w -> w.agent.id }
             leadRowOf(SidebarHost(hostId, "", true, false, runs, shown, waiting, agentWaits = agentWaits), agentId)

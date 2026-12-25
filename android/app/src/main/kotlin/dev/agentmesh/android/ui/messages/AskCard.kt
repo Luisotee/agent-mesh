@@ -51,9 +51,12 @@ import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.PendingPermission
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import dev.agentmesh.android.lang.en
+import dev.agentmesh.android.lang.t
+import dev.agentmesh.android.lang.tr
 
 /** A read-only device sees what waits, and not the way to answer it. */
-const val READ_ONLY = "This device is read-only."
+val READ_ONLY = en("This device is read-only.")
 
 /** What waits for the user, as a card at the foot of the chat: who asks, what, and its answers. */
 @Composable
@@ -95,7 +98,7 @@ fun AskText(text: String) = Text(text, style = MaterialTheme.typography.titleMed
 
 @Composable
 fun AskNotes(canAct: Boolean, error: String) {
-    if (!canAct) Text(READ_ONLY, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (!canAct) Text(tr(READ_ONLY), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (error.isNotEmpty()) Text(error, Modifier.testTag("ask-error"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
 }
 
@@ -105,25 +108,25 @@ fun AskNotes(canAct: Boolean, error: String) {
  */
 @Composable
 fun RunAsk(runtime: HostRuntime, w: Waiting, prompts: List<PendingPermission>, canAct: Boolean, onOpen: (Agent, Tab) -> Unit) {
-    val name = if (isLead(w.agent)) "Lead" else shortName(w.agent)
+    val name = if (isLead(w.agent)) t("Lead") else shortName(w.agent)
     val m = w.message
     when {
         w.kind == WaitingKind.Input && prompts.isNotEmpty() -> PromptCards(runtime, prompts, canAct)
-        w.kind == WaitingKind.Lead -> AskShell(null, "${w.run?.leadRequest?.agentName.orEmpty().ifEmpty { "Another lead" }} asks to lead this") { TakeOver(runtime, w, canAct) }
-        (w.kind == WaitingKind.Plan || w.kind == WaitingKind.Question) && m != null -> AskShell(w.agent, if (w.kind == WaitingKind.Plan) "$name has a plan" else "$name asks") {
+        w.kind == WaitingKind.Lead -> AskShell(null, w.run?.leadRequest?.agentName.orEmpty().takeIf { it.isNotEmpty() }?.let { t("{name} asks to lead this", "name" to it) } ?: t("Another lead asks to lead this")) { TakeOver(runtime, w, canAct) }
+        (w.kind == WaitingKind.Plan || w.kind == WaitingKind.Question) && m != null -> AskShell(w.agent, if (w.kind == WaitingKind.Plan) t("{name} has a plan", "name" to name) else t("{name} asks", "name" to name)) {
             var all by rememberSaveable(m.id) { mutableStateOf(false) }
             val long = isLong(m.body)
             MarkdownText(if (long && !all) preview(m.body) else m.body)
-            if (long) TextButton(onClick = { all = !all }) { Text(if (all) "Show less" else "Show all") }
+            if (long) TextButton(onClick = { all = !all }) { Text(if (all) t("Show less") else t("Show all")) }
             if (canAct) AnswerForm(runtime, m) else AskNotes(false, "")
         }
-        w.kind == WaitingKind.Pr -> AskShell(w.agent, "$name has a pull request to merge") {
+        w.kind == WaitingKind.Pr -> AskShell(w.agent, t("{name} has a pull request to merge", "name" to name)) {
             if (w.detail.isNotEmpty()) AskText(w.detail)
-            AskButtons { AskButton("Open it", true, { onOpen(w.agent, Tab.Details) }, Modifier.weight(1f)) }
+            AskButtons { AskButton(t("Open it"), true, { onOpen(w.agent, Tab.Details) }, Modifier.weight(1f)) }
         }
-        else -> AskShell(w.agent, "$name asks") {
+        else -> AskShell(w.agent, t("{name} asks", "name" to name)) {
             AskText(askText(w))
-            AskButtons { AskButton("Open its terminal", true, { onOpen(w.agent, Tab.Terminal) }, Modifier.weight(1f)) }
+            AskButtons { AskButton(t("Open its terminal"), true, { onOpen(w.agent, Tab.Terminal) }, Modifier.weight(1f)) }
         }
     }
 }
@@ -143,8 +146,8 @@ private fun TakeOver(runtime: HostRuntime, w: Waiting, canAct: Boolean) {
     }
     w.run?.leadRequest?.why.orEmpty().let { if (it.isNotEmpty()) AskText(it) }
     if (canAct) AskButtons {
-        AskButton("Allow", true, { decide("accept") }, Modifier.weight(1f).testTag("lead-allow"), !busy)
-        AskButton("Deny", false, { decide("decline") }, Modifier.weight(1f).testTag("lead-deny"), !busy)
+        AskButton(t("Allow"), true, { decide("accept") }, Modifier.weight(1f).testTag("lead-allow"), !busy)
+        AskButton(t("Deny"), false, { decide("decline") }, Modifier.weight(1f).testTag("lead-deny"), !busy)
     }
     AskNotes(canAct, error)
 }
@@ -153,7 +156,7 @@ private fun TakeOver(runtime: HostRuntime, w: Waiting, canAct: Boolean) {
 @Composable
 fun ChatLine(icon: ImageVector, text: String, open: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier, tint: Color = MaterialTheme.colorScheme.onSurfaceVariant, trailing: @Composable () -> Unit = {}) {
     Row(
-        modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = if (open) "Fold" else "Open", onClick = onToggle).padding(end = 8.dp),
+        modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = if (open) t("Fold") else t("Open"), onClick = onToggle).padding(end = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(icon, null, Modifier.size(16.dp), tint = tint)

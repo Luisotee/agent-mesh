@@ -1,5 +1,7 @@
 package dev.agentmesh.android.derive
 
+import dev.agentmesh.android.lang.en
+
 /**
  * The launch options an agent can carry (`mesh spawn --launch`): extra command-line arguments for its CLI. The toggles are
  * flags the daemon accepts (`settings/launchargs.go` refuses the ones it sets itself); anything else is typed as text. The
@@ -10,18 +12,18 @@ package dev.agentmesh.android.derive
 data class LaunchFlag(val flag: String, val label: String)
 
 val LAUNCH_FLAGS: Map<String, List<LaunchFlag>> = mapOf(
-    "claude" to listOf(LaunchFlag("--chrome", "Your Chrome (Claude in Chrome)")),
+    "claude" to listOf(LaunchFlag("--chrome", en("Your Chrome (Claude in Chrome)"))),
     "agy" to listOf(
-        LaunchFlag("--chrome", "Your browser (browse)"),
-        LaunchFlag("--sandbox", "Run in agy’s sandbox"),
+        LaunchFlag("--chrome", en("Your browser (browse)")),
+        LaunchFlag("--sandbox", en("Run in agy’s sandbox")),
     ),
     "opencode" to listOf(
-        LaunchFlag("--chrome", "Your browser (browse)"),
-        LaunchFlag("--print-logs", "Print logs to stderr"),
+        LaunchFlag("--chrome", en("Your browser (browse)")),
+        LaunchFlag("--print-logs", en("Print logs to stderr")),
     ),
     "copilot" to emptyList(),
-    "codex" to listOf(LaunchFlag("--chrome", "Your browser (browse)")),
-    "cursor" to listOf(LaunchFlag("--chrome", "Your browser (browse)")),
+    "codex" to listOf(LaunchFlag("--chrome", en("Your browser (browse)"))),
+    "cursor" to listOf(LaunchFlag("--chrome", en("Your browser (browse)"))),
 )
 
 /** Splits typed text into arguments like a shell does for quotes: `--add-dir "/a b"` is two arguments. Null for an unclosed quote. */

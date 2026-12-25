@@ -873,6 +873,73 @@ public  final class OverviewAgent extends
 
   }
 
+  public static final int WAIT_FIELD_NUMBER = 16;
+  private dev.agentmesh.gen.agentmesh.v1.AgentWait wait_;
+  /**
+   * <pre>
+   * What it waits on, for one in `RunOverview.idle`: only one with nothing coming is really idle.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.AgentWait wait = 16 [json_name = "wait"];</code>
+   */
+  @java.lang.Override
+  public boolean hasWait() {
+    return ((bitField0_ & 0x00000002) != 0);
+  }
+  /**
+   * <pre>
+   * What it waits on, for one in `RunOverview.idle`: only one with nothing coming is really idle.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.AgentWait wait = 16 [json_name = "wait"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.AgentWait getWait() {
+    return wait_ == null ? dev.agentmesh.gen.agentmesh.v1.AgentWait.getDefaultInstance() : wait_;
+  }
+  /**
+   * <pre>
+   * What it waits on, for one in `RunOverview.idle`: only one with nothing coming is really idle.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.AgentWait wait = 16 [json_name = "wait"];</code>
+   */
+  private void setWait(dev.agentmesh.gen.agentmesh.v1.AgentWait value) {
+    java.util.Objects.requireNonNull(value);
+    wait_ = value;
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * What it waits on, for one in `RunOverview.idle`: only one with nothing coming is really idle.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.AgentWait wait = 16 [json_name = "wait"];</code>
+   */
+  @java.lang.SuppressWarnings("ReferenceEquality")
+  private void mergeWait(dev.agentmesh.gen.agentmesh.v1.AgentWait value) {
+    java.util.Objects.requireNonNull(value);
+    if (wait_ != null &&
+        wait_ != dev.agentmesh.gen.agentmesh.v1.AgentWait.getDefaultInstance()) {
+      wait_ =
+        dev.agentmesh.gen.agentmesh.v1.AgentWait.newBuilder(wait_).mergeFrom(value).buildPartial();
+    } else {
+      wait_ = value;
+    }
+    bitField0_ |= 0x00000002;
+  }
+  /**
+   * <pre>
+   * What it waits on, for one in `RunOverview.idle`: only one with nothing coming is really idle.
+   * </pre>
+   *
+   * <code>.agentmesh.v1.AgentWait wait = 16 [json_name = "wait"];</code>
+   */
+  private void clearWait() {
+    wait_ = null;
+    bitField0_ = (bitField0_ & ~0x00000002);
+  }
+
   public static dev.agentmesh.gen.agentmesh.v1.OverviewAgent parseFrom(
       java.nio.ByteBuffer data)
       throws com.google.protobuf.InvalidProtocolBufferException {
@@ -1859,6 +1926,77 @@ public  final class OverviewAgent extends
       return this;
     }
 
+    /**
+     * <pre>
+     * What it waits on, for one in `RunOverview.idle`: only one with nothing coming is really idle.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.AgentWait wait = 16 [json_name = "wait"];</code>
+     */
+    @java.lang.Override
+    public boolean hasWait() {
+      return instance.hasWait();
+    }
+    /**
+     * <pre>
+     * What it waits on, for one in `RunOverview.idle`: only one with nothing coming is really idle.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.AgentWait wait = 16 [json_name = "wait"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.AgentWait getWait() {
+      return instance.getWait();
+    }
+    /**
+     * <pre>
+     * What it waits on, for one in `RunOverview.idle`: only one with nothing coming is really idle.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.AgentWait wait = 16 [json_name = "wait"];</code>
+     */
+    public Builder setWait(dev.agentmesh.gen.agentmesh.v1.AgentWait value) {
+      copyOnWrite();
+      instance.setWait(value);
+      return this;
+      }
+    /**
+     * <pre>
+     * What it waits on, for one in `RunOverview.idle`: only one with nothing coming is really idle.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.AgentWait wait = 16 [json_name = "wait"];</code>
+     */
+    public Builder setWait(
+        dev.agentmesh.gen.agentmesh.v1.AgentWait.Builder builderForValue) {
+      copyOnWrite();
+      instance.setWait(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * What it waits on, for one in `RunOverview.idle`: only one with nothing coming is really idle.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.AgentWait wait = 16 [json_name = "wait"];</code>
+     */
+    public Builder mergeWait(dev.agentmesh.gen.agentmesh.v1.AgentWait value) {
+      copyOnWrite();
+      instance.mergeWait(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * What it waits on, for one in `RunOverview.idle`: only one with nothing coming is really idle.
+     * </pre>
+     *
+     * <code>.agentmesh.v1.AgentWait wait = 16 [json_name = "wait"];</code>
+     */
+    public Builder clearWait() {  copyOnWrite();
+      instance.clearWait();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.OverviewAgent)
   }
   @java.lang.Override
@@ -1892,11 +2030,12 @@ public  final class OverviewAgent extends
             "stageDetail_",
             "reviewed_",
             "title_",
+            "wait_",
           };
           java.lang.String info =
-              "\u0000\u000f\u0000\u0001\u0001\u000f\u000f\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0010\u0000\u0001\u0001\u0010\u0010\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\f\u0004\u0208\u0005\f\u0006\u0208\u0007\u0208\b\u001b\t\u0208\n\f\u000b\u1009" +
-              "\u0000\f\f\r\u0208\u000e\u0007\u000f\u0208";
+              "\u0000\f\f\r\u0208\u000e\u0007\u000f\u0208\u0010\u1009\u0001";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

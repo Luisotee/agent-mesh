@@ -1,5 +1,7 @@
 package dev.agentmesh.android.term
 
+import dev.agentmesh.android.lang.t
+
 import dev.agentmesh.android.net.ApiException
 import dev.agentmesh.android.net.MeshApi
 import dev.agentmesh.android.net.TermEvent
@@ -200,12 +202,12 @@ class TermClient(
                 throw e
             } catch (e: javax.net.ssl.SSLPeerUnverifiedException) {
                 // The host's certificate isn't the pinned one: waiting won't change that.
-                _state.value = TermState.Failed("The host's certificate is not the one pinned for it"); return
+                _state.value = TermState.Failed(t("The host's certificate is not the one pinned for it")); return
             } catch (e: Exception) {
                 // The relay refused this device's client token, or the pin doesn't match (PinnedTrust's
                 // CertificateException, wrapped in an SSLHandshakeException): waiting won't change either.
                 if (isFinalRouteFailure(e)) {
-                    _state.value = TermState.Failed(describeFailure(e) + if (relayRefusal(e) != null) ". Pair with the host again." else ""); return
+                    _state.value = TermState.Failed(if (relayRefusal(e) != null) t("{reason}. Pair with the host again.", "reason" to describeFailure(e)) else describeFailure(e)); return
                 }
                 if (e is ApiException && (e.refusedToken || e.code == com.connectrpc.Code.NOT_FOUND || e.code == com.connectrpc.Code.PERMISSION_DENIED || e.code == com.connectrpc.Code.FAILED_PRECONDITION)) {
                     _state.value = TermState.Failed(e.message ?: e.code.name.lowercase()); return
@@ -263,15 +265,15 @@ class TermClient(
                     is TermEvent.Closed -> return when (ev.code) {
                         CloseCode.EXITED -> Outcome.Done.also { if (_state.value !is TermState.Exited) _state.value = TermState.Ended }
                         CloseCode.SLOW -> Outcome.Now
-                        CloseCode.BAD_REQUEST -> Outcome.Failed(ev.reason.ifEmpty { "the host refused the stream" })
-                        else -> Outcome.Retry(ev.reason.ifEmpty { "the host closed the stream" })
+                        CloseCode.BAD_REQUEST -> Outcome.Failed(ev.reason.ifEmpty { t("the host refused the stream") })
+                        else -> Outcome.Retry(ev.reason.ifEmpty { t("the host closed the stream") })
                     }
                     // A 401 on the upgrade can be a ticket that expired on a slow link: a retry with a fresh one, not the end.
                     // Any other refusal (403, 404) is the host's answer to this request, and the loop ends on it.
-                    is TermEvent.Failed -> throw if (ev.cause is ApiException && ev.cause.code == com.connectrpc.Code.UNAUTHENTICATED) java.io.IOException(ev.cause.message ?: "the host refused the ticket") else ev.cause
+                    is TermEvent.Failed -> throw if (ev.cause is ApiException && ev.cause.code == com.connectrpc.Code.UNAUTHENTICATED) java.io.IOException(ev.cause.message ?: t("the host refused the ticket")) else ev.cause
                 }
             }
-            return Outcome.Retry("the stream ended")
+            return Outcome.Retry(t("the stream ended"))
         } finally {
             sock.close()
             if (socket === sock) socket = null

@@ -1,5 +1,7 @@
 package dev.agentmesh.android.chat
 
+import dev.agentmesh.android.lang.t
+
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -97,7 +99,7 @@ fun outgoingFromJson(json: String?): List<Outgoing> = runCatching {
         val was = runCatching { OutState.valueOf(o.getString("state")) }.getOrDefault(OutState.Failed)
         val (state, error) = when (was) {
             OutState.Waiting -> OutState.Waiting to ""
-            OutState.Sending -> OutState.Failed to "The app closed while this was being sent: look in the chat before sending it again."
+            OutState.Sending -> OutState.Failed to t("The app closed while this was being sent: look in the chat before sending it again.")
             else -> OutState.Failed to o.optString("error")
         }
         Outgoing(o.getString("id"), o.getString("agent"), text, o.getLong("at"), state, error, sendNow = o.optBoolean("now"))

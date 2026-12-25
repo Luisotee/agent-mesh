@@ -108,6 +108,11 @@ private fun supported(locale: Locale): String? {
     return CARRIED.firstOrNull { it.substringBefore('-') == language }
 }
 
+/** The language the app's dates and times are written in: the catalog's, or English before one loads. */
+fun languageLocale(): Locale = catalog?.locale
+    ?: Locale.getDefault().takeIf { it.language == "en" }
+    ?: Locale.ENGLISH
+
 /** Speak the picked language, else the system's, when the app carries it. */
 fun loadLanguage(context: Context) {
     val system = Resources.getSystem().configuration.locales

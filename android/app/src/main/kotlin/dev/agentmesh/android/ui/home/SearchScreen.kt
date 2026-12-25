@@ -46,6 +46,7 @@ import dev.agentmesh.android.ui.ReadingWidth
 import dev.agentmesh.android.ui.collectAsStateWithLifecycleCompat
 import dev.agentmesh.android.ui.rememberNowMs
 import dev.agentmesh.android.ui.toneOf
+import dev.agentmesh.android.lang.t
 
 /** What a search found: a lead (with its project's name or its own words), or an agent of one. */
 private class Found(val leads: List<Pair<ProjectTab, LeadItem>>, val agents: List<Triple<ProjectTab, LeadItem, AgentItem>>)
@@ -75,10 +76,10 @@ fun SearchScreen(model: HomeModel, a: HomeActions, onBack: () -> Unit) {
     CompositionLocalProvider(LocalAsk provides { host, action -> asking = host to action }) {
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().imePadding().testTag("search"), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.widthIn(max = ReadingWidth).fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onBack, Modifier.size(48.dp)) { Icon(Lucide.ArrowLeft, "Back", Modifier.size(22.dp)) }
+                IconButton(onBack, Modifier.size(48.dp)) { Icon(Lucide.ArrowLeft, t("Back"), Modifier.size(22.dp)) }
                 TextField(
-                    query, { query = it }, Modifier.weight(1f).focusRequester(focus).testTag("search-field"), placeholder = { Text("Leads and agents") }, singleLine = true, textStyle = MaterialTheme.typography.titleMedium,
-                    trailingIcon = if (query.isNotEmpty()) ({ IconButton({ query = "" }) { Icon(Lucide.X, "Clear", Modifier.size(18.dp)) } }) else null,
+                    query, { query = it }, Modifier.weight(1f).focusRequester(focus).testTag("search-field"), placeholder = { Text(t("Leads and agents")) }, singleLine = true, textStyle = MaterialTheme.typography.titleMedium,
+                    trailingIcon = if (query.isNotEmpty()) ({ IconButton({ query = "" }) { Icon(Lucide.X, t("Clear"), Modifier.size(18.dp)) } }) else null,
                     colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent, focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
                 )
             }
@@ -87,7 +88,7 @@ fun SearchScreen(model: HomeModel, a: HomeActions, onBack: () -> Unit) {
                 items(found.agents, key = { "a:${it.first.key}:${it.third.agent.id}" }) { (t, l, x) ->
                     Box(Modifier.padding(horizontal = 6.dp)) { AgentTreeRow(t.hostId, x.copy(depth = 0), toneOf(t.colour), last = true, model.canAct(t.hostId), a, tree = false, here = t.repo) }
                 }
-                if (query.isNotBlank() && found.leads.isEmpty() && found.agents.isEmpty()) item(key = "none") { Text("Nothing has that name.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                if (query.isNotBlank() && found.leads.isEmpty() && found.agents.isEmpty()) item(key = "none") { Text(t("Nothing has that name."), Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
     }
