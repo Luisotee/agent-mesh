@@ -103,17 +103,12 @@ web/src/run-summary.ts
 web/src/settings-form.ts
 web/src/stage.ts
 web/src/tailnet.ts
-web/src/terminal/session.ts
 web/src/theme.ts
 web/src/transcript.ts
 web/src/transport.ts
 web/src/usage.ts
 web/src/vendor.ts
 web/src/viewport.ts
-web/src/web/api.ts
-web/src/web/hosted.ts
-web/src/web/pairing.ts
-web/src/web/push.ts
 web/src/web-main.tsx
 site/src/analytics.ts
 site/src/app/parts.tsx

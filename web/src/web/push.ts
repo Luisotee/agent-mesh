@@ -1,4 +1,5 @@
 import { registerPush, testPush, unregisterPush, type MeshClient } from '@/actions'
+import { t } from '@/lang'
 
 /**
  * Web push: the browser's own push service (Google's, Apple's or Mozilla's) carries a notification from the host to this
@@ -82,7 +83,7 @@ const fromB64url = (s: string): Uint8Array<ArrayBuffer> => {
 }
 
 /** Whether this browser can take web push at all (iOS only from an installed Home Screen app). */
-export const pushSupported = (): boolean => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
+export const pushSupported = (): boolean => 'serviceWorker' in navigator && 'PushManager' in window && /* lang:ok: browser API name */ 'Notification' in window
 
 /** Whether a subscription was made with the host's key: one made with another (the host's key was replaced) is pushed to in vain. */
 const madeWith = (sub: PushSubscription, vapidKey: string): boolean => !!vapidKey && b64url(sub.options.applicationServerKey) === vapidKey
@@ -137,8 +138,8 @@ export async function syncPush(client: MeshClient, publicKey: string, own = ''):
  * subscription. A subscription made with another key (the host's key was replaced) is dropped and made again.
  */
 export async function enablePush(client: MeshClient, vapidKey: string, own = ''): Promise<void> {
-  if (!vapidKey) throw new Error("This host has no push key, so it can't push to a browser (its log says why).")
-  if ((await Notification.requestPermission()) !== 'granted') throw new Error('The browser did not allow notifications. Allow them for this site in its settings.')
+  if (!vapidKey) throw new Error(t("This host has no push key, so it can't push to a browser (its log says why)."))
+  if ((await Notification.requestPermission()) !== 'granted') throw new Error(t('The browser did not allow notifications. Allow them for this site in its settings.'))
   const reg = await registration(own)
   let sub = await reg.pushManager.getSubscription()
   const current = sub?.options.applicationServerKey

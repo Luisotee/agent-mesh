@@ -1,4 +1,5 @@
 import type { PlatformApi, HostInfo } from '../../shared/api'
+import { t } from '@/lang'
 import { createWebApi } from './api'
 import { codeOf } from './sign-in-link'
 import { deviceName } from './pairing'
@@ -57,10 +58,10 @@ export function createHostedApi(): PlatformApi {
     let pairLink = link
     if (c) {
       const got = await w.readDrop(c.relay, c.code, 10)
-      if (!got) throw new Error('No sign-in waits on the relay for this code: it was used already, or it expired (a code works for 5 minutes). Make a new one.')
+      if (!got) throw new Error(t('No sign-in waits on the relay for this code: it was used already, or it expired (a code works for 5 minutes). Make a new one.'))
       pairLink = got
     }
-    if (!pairLink.startsWith('agentmesh://pair')) throw new Error('That is not a sign-in code or link: enter the code your phone shows (XXXX-XXXX-XXXX-XXXX).')
+    if (!pairLink.startsWith('agentmesh://pair')) throw new Error(t('That is not a sign-in code or link: enter the code your phone shows (XXXX-XXXX-XXXX-XXXX).'))
     // A host keeps its certificate for life, and a host id is no secret: a sign-in for a saved host must name the
     // certificate it is pinned to, or anyone's host could take its place here (as Android's PairingFlow.conflict).
     // Checked on the link before redeeming, so its one-time token is not spent; Redeem then holds the host to the link.
@@ -68,7 +69,7 @@ export function createHostedApi(): PlatformApi {
     const norm = (fp: string) => fp.toLowerCase().replace(/^sha256:/, '').replace(/[^0-9a-f]/g, '')
     const old = loadHosts().find((x) => x.hostId === q.get('h'))
     if (old && norm(old.fingerprint) !== norm(q.get('fp') ?? '')) {
-      throw new Error(`${old.hostName || old.hostId} is already signed in here with another certificate: this code is for a different machine using its id. If that host really was set up again, remove it first, then sign in.`)
+      throw new Error(t('{host} is already signed in here with another certificate: this code is for a different machine using its id. If that host really was set up again, remove it first, then sign in.', { host: old.hostName || old.hostId }))
     }
     const h = JSON.parse(await w.redeem(pairLink, name)) as RelayHost
     saveHosts([...loadHosts().filter((x) => x.hostId !== h.hostId), h])
@@ -114,7 +115,7 @@ export function createHostedApi(): PlatformApi {
     request(hostId, req, onEvent) {
       const h = find(hostId)
       if (!h) {
-        queueMicrotask(() => onEvent({ type: 'error', code: 'unknown-host', message: 'this browser is not signed in to that host' }))
+        queueMicrotask(() => onEvent({ type: 'error', code: 'unknown-host', message: t('this browser is not signed in to that host') }))
         return () => {}
       }
       let cancel: (() => void) | undefined
@@ -132,7 +133,7 @@ export function createHostedApi(): PlatformApi {
             // The relay drops a revoked device's token, so the host never answers its 401: say what to do. Not a sign-out:
             // that would take the relay's word for it.
             const refused = e.type === 'error' && e.message.includes('relay rejected client token')
-            onEvent(refused ? { ...e, message: 'this browser’s sign-in is refused (revoked there?): remove the host under Hosts and sign in again' } : e)
+            onEvent(refused ? { ...e, message: t('this browser’s sign-in is refused (revoked there?): remove the host under Hosts and sign in again') } : e)
           })
         },
         (err: unknown) => live && onEvent({ type: 'error', code: 'unreachable', message: err instanceof Error ? err.message : String(err) }),
@@ -146,7 +147,7 @@ export function createHostedApi(): PlatformApi {
       const h = find(hostId)
       let sock: ReturnType<Awaited<ReturnType<typeof meshWasm>>['openSocket']> | undefined
       let closed = false
-      if (!h) queueMicrotask(() => onEvent({ type: 'error', code: 'unknown-host', message: 'this browser is not signed in to that host' }))
+      if (!h) queueMicrotask(() => onEvent({ type: 'error', code: 'unknown-host', message: t('this browser is not signed in to that host') }))
       else
         void meshWasm().then(
           (w) => {

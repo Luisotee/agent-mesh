@@ -3,6 +3,7 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import type { SocketEvent, SocketHandle } from '../../shared/api'
 import type { Timers } from '../connection'
 import { AttachMode, TermFrameSchema, type Attached } from '../gen/agentmesh/term/v1/term_pb'
+import { t } from '@/lang'
 
 /** The WebSocket close codes of the terminal stream (daemon/internal/termhost/ws.go). */
 export const CLOSE_EXITED = 4000
@@ -247,21 +248,21 @@ export class TerminalSession {
       return
     }
     if (code === CLOSE_BAD_REQUEST) {
-      this.close(reason || 'the host refused the stream')
+      this.close(reason || t('the host refused the stream'))
       return
     }
     if (code === CLOSE_SHUTDOWN) {
-      this.close('the terminal host shut down')
+      this.close(t('the terminal host shut down'))
       return
     }
     if (code === CLOSE_SLOW) {
       // We fell behind: reattach by offset right away (a short pause keeps a stuck client from spinning).
       this.gen++
-      this.o.onState({ kind: 'reconnecting', error: 'the terminal was too busy for this client' })
+      this.o.onState({ kind: 'reconnecting', error: t('the terminal was too busy for this client') })
       this.retryTimer = this.t.setTimeout(() => void this.connect(false), 200)
       return
     }
-    this.retryLater(reason || `the stream closed (${code})`, gen)
+    this.retryLater(reason || t('the stream closed ({code})', { code }), gen)
   }
 
   private retryLater(message: string, gen = this.gen): void {
