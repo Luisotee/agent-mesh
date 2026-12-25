@@ -124,7 +124,10 @@ impl Shell {
             let _ = this.update_in(cx, |this, window, cx| {
                 this.operator_starting = false;
                 match answer {
-                    Ok(started) => this.adopt_setup(started.run.map(|r| r.id)),
+                    Ok(started) => {
+                        this.say_note(&started.note, window, cx);
+                        this.adopt_setup(started);
+                    }
                     Err(e) => window.toast(kit::failed(&e.message), cx),
                 }
                 cx.notify();

@@ -15,6 +15,7 @@ use super::kit::{self, Field, FormSpec, Load, Row};
 use super::secrets::{home_line, store_name};
 use super::{Ctx, Screen, empty, history, page, unavailable};
 use crate::parts;
+use agent_mesh_client::t;
 
 #[derive(Clone, PartialEq, Eq)]
 enum Open {
@@ -32,8 +33,8 @@ impl Open {
     /// What the store calls it.
     fn entry(&self) -> &'static str {
         match self {
-            Self::Server(_) => "host",
-            Self::Note(_) => "note",
+            Self::Server(_) => "host", // lang:ok: RPC entry kind
+            Self::Note(_) => "note",   // lang:ok: RPC entry kind
         }
     }
 }
@@ -64,9 +65,9 @@ fn service_of(line: &str) -> KnowledgeService {
 
 fn owner_name(h: &KnowledgeHost) -> String {
     match h.owner() {
-        KnowledgeOwner::Personal => "Personal".into(),
-        KnowledgeOwner::Work if h.org.is_empty() => "Work".into(),
-        KnowledgeOwner::Work => format!("Work: {}", h.org),
+        KnowledgeOwner::Personal => t!("Personal").into(),
+        KnowledgeOwner::Work if h.org.is_empty() => t!("Work").into(),
+        KnowledgeOwner::Work => t!("Work: {org}", org = h.org),
         KnowledgeOwner::Unspecified => kit::UNSET.into(),
     }
 }
@@ -104,36 +105,36 @@ impl View {
         };
         let port = if old.port > 0 { old.port.to_string() } else { String::new() };
         let form = FormSpec {
-            title: if new { "Add a server".into() } else { format!("Edit “{}”", old.name) },
+            title: if new { t!("Add a server").into() } else { t!("Edit \u{201c}{name}\u{201d}", name = old.name) },
             about: "",
-            verb: "Save",
+            verb: t!("Save"),
             fields: vec![
-                Field::line("name", "Name", old.name.clone()).placeholder("web-1").locked(!new),
-                Field::line("address", "Address", old.address.clone()).placeholder("DNS name or IP address"),
-                Field::line("user", "User", old.user.clone()),
-                Field::line("port", "SSH port", port).placeholder("22"),
-                Field::line("about", "About", old.about.clone()).placeholder("What it is for"),
-                Field::segments("owner", "Owner", &[("", "Not set"), ("personal", "Personal"), ("work", "Work")], owner),
-                Field::line("org", "Organisation", old.org.clone()).when(|v| v.raw("owner") == "work"),
-                Field::text("services", "Services", 2, old.services.iter().map(service_line).collect::<Vec<_>>().join("\n")).placeholder("name | port or URL | about"),
-                Field::text("notes", "Notes", 3, old.notes.clone()).placeholder("Markdown"),
-                Field::line("kinds", "Told to", old.kinds.join(", ")).placeholder("claude, agy, opencode"),
+                Field::line("name", t!("Name"), old.name.clone()).placeholder("web-1").locked(!new), // lang:ok: example host name
+                Field::line("address", t!("Address"), old.address.clone()).placeholder(t!("DNS name or IP address")),
+                Field::line("user", t!("User"), old.user.clone()),
+                Field::line("port", t!("SSH port"), port).placeholder("22"),
+                Field::line("about", t!("About"), old.about.clone()).placeholder(t!("What it is for")),
+                Field::segments("owner", t!("Owner"), &[("", t!("Not set")), ("personal", t!("Personal")), ("work", t!("Work"))], owner),
+                Field::line("org", t!("Organisation"), old.org.clone()).when(|v| v.raw("owner") == "work"),
+                Field::text("services", t!("Services"), 2, old.services.iter().map(service_line).collect::<Vec<_>>().join("\n")).placeholder(t!("name | port or URL | about")),
+                Field::text("notes", t!("Notes"), 3, old.notes.clone()).placeholder(t!("Markdown")),
+                Field::line("kinds", t!("Told to"), old.kinds.join(", ")).placeholder("claude, agy, opencode"), // lang:ok: CLI names
             ],
         };
         let save = move |v: &kit::Values| {
             let name = if new { store_name(&v.text("name"))? } else { old.name.clone() };
             let (address, port) = (v.text("address"), v.text("port"));
             if address.is_empty() {
-                return Err("Enter the address.".into());
+                return Err(t!("Enter the address.").into());
             }
-            let port = if port.is_empty() { 0 } else { port.parse::<u16>().map_err(|_| "SSH port: a number up to 65535.".to_owned())?.into() };
+            let port = if port.is_empty() { 0 } else { port.parse::<u16>().map_err(|_| t!("SSH port: a number up to 65535.").to_owned())?.into() };
             let (owner, org) = match v.raw("owner") {
                 "personal" => (KnowledgeOwner::Personal, String::new()),
                 "work" => (KnowledgeOwner::Work, v.text("org")),
                 _ => (KnowledgeOwner::Unspecified, String::new()),
             };
             if owner == KnowledgeOwner::Work && (org.is_empty() || org.chars().count() > 64 || org.contains('`')) {
-                return Err("Enter the organisation, in 64 characters at most.".into());
+                return Err(t!("Enter the organisation, in 64 characters at most.").into());
             }
             let request = SetKnowledgeHostRequest {
                 name: name.clone(),
@@ -165,20 +166,20 @@ impl View {
         let (host, new) = (host.clone(), old.is_none());
         let old = old.cloned().unwrap_or_default();
         let form = FormSpec {
-            title: if new { "Add a note".into() } else { format!("Edit “{}”", old.name) },
+            title: if new { t!("Add a note").into() } else { t!("Edit \u{201c}{name}\u{201d}", name = old.name) },
             about: "",
-            verb: "Save",
+            verb: t!("Save"),
             fields: vec![
-                Field::line("name", "Name", old.name.clone()).placeholder("backups").locked(!new),
-                Field::line("about", "About", old.about.clone()).placeholder("What it tells, in one line"),
-                Field::text("body", "Note", 10, old.body.clone()).placeholder("Markdown"),
-                Field::line("kinds", "Told to", old.kinds.join(", ")).placeholder("claude, agy, opencode"),
+                Field::line("name", t!("Name"), old.name.clone()).placeholder("backups").locked(!new), // lang:ok: example note name
+                Field::line("about", t!("About"), old.about.clone()).placeholder(t!("What it tells, in one line")),
+                Field::text("body", t!("Note"), 10, old.body.clone()).placeholder(t!("Markdown")),
+                Field::line("kinds", t!("Told to"), old.kinds.join(", ")).placeholder("claude, agy, opencode"), // lang:ok: CLI names
             ],
         };
         let save = move |v: &kit::Values| {
             let name = if new { store_name(&v.text("name"))? } else { old.name.clone() };
             if v.text("body").is_empty() {
-                return Err("Write the note.".into());
+                return Err(t!("Write the note.").into());
             }
             let call =
                 host.api().set_knowledge_note(SetKnowledgeNoteRequest { name: name.clone(), about: v.text("about"), body: v.raw("body").to_owned(), kinds: v.words("kinds"), ..Default::default() });
@@ -213,7 +214,8 @@ impl View {
     fn detail_actions(&self, open: &Open, locked: bool, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let Some(host) = self.ctx.host.clone() else { return Vec::new() };
         let of = open.clone();
-        let mut actions = vec![kit::icon_button("history", IconName::Clock, "History", cx).on_click(cx.listener(move |this, _, window, cx| this.history(&of, locked, window, cx))).into_any_element()];
+        let mut actions =
+            vec![kit::icon_button("history", IconName::Clock, t!("History"), cx).on_click(cx.listener(move |this, _, window, cx| this.history(&of, locked, window, cx))).into_any_element()];
         if locked {
             return actions;
         }
@@ -226,15 +228,15 @@ impl View {
                 Open::Note(name) => Self::edit_note(&h, store.notes.iter().find(|n| n.name == *name), me, window, cx),
             }
         });
-        actions.push(kit::button("edit", "Edit…", Some(IconName::Pencil), cx).on_click(edit).into_any_element());
+        actions.push(kit::button("edit", t!("Edit…"), Some(IconName::Pencil), cx).on_click(edit).into_any_element());
         let (open, me) = (open.clone(), cx.weak_entity());
         actions.push(kit::more("more", open.name(), cx, {
             let open = open.clone();
             move |menu, _, _| {
                 let (host, open, me) = (host.clone(), open.clone(), me.clone());
-                menu.item(PopupMenuItem::new("Delete…").on_click(move |_, window, cx| {
+                menu.item(PopupMenuItem::new(t!("Delete…")).on_click(move |_, window, cx| {
                     let (host, open, me) = (host.clone(), open.clone(), me.clone());
-                    kit::confirm(format!("Delete “{}”?", open.name()), "Agents are no longer told of it.", "Delete", window, cx, move |window, cx| {
+                    kit::confirm(t!("Delete \u{201c}{name}\u{201d}?", name = open.name()), t!("Agents are no longer told of it."), t!("Delete"), window, cx, move |window, cx| {
                         let (api, name, me) = (host.api().clone(), open.name().to_owned(), me.clone());
                         let server = matches!(open, Open::Server(_));
                         let call = async move {
@@ -258,14 +260,14 @@ impl View {
     }
 
     fn server(&self, h: &KnowledgeHost, cx: &App) -> Vec<AnyElement> {
-        let mut facts = vec![kit::fact("Address", h.address.clone(), cx)];
+        let mut facts = vec![kit::fact(t!("Address"), h.address.clone(), cx)];
         if !h.user.is_empty() || h.port > 0 {
             let user = if h.user.is_empty() { String::new() } else { format!("{}@", h.user) };
             let port = if h.port > 0 { format!(":{}", h.port) } else { String::new() };
-            facts.push(kit::fact("SSH", format!("{user}{}{port}", h.address), cx));
+            facts.push(kit::fact(t!("SSH"), format!("{user}{}{port}", h.address), cx));
         }
-        facts.push(kit::fact("Owner", owner_name(h), cx));
-        for (name, value) in [("SSH key", &h.ssh_secret), ("Sudo password", &h.sudo_secret)] {
+        facts.push(kit::fact(t!("Owner"), owner_name(h), cx));
+        for (name, value) in [(t!("SSH key"), &h.ssh_secret), (t!("Sudo password"), &h.sudo_secret)] {
             if !value.is_empty() {
                 facts.push(kit::fact(name, value.clone(), cx));
             }
@@ -273,17 +275,17 @@ impl View {
         let mut parts = vec![kit::group(facts, cx)];
         if !h.services.is_empty() {
             let rows = h.services.iter().map(|s| {
-                let at = if s.port > 0 { format!("Port {}", s.port) } else { s.url.clone() };
+                let at = if s.port > 0 { t!("Port {port}", port = s.port) } else { s.url.clone() };
                 Row::new(IconName::Globe, s.name.clone(), cx).line(at).line(s.about.clone()).build(cx)
             });
-            parts.push(kit::section("Services", Some(h.services.len()), None, rows.collect(), cx));
+            parts.push(kit::section(t!("Services"), Some(h.services.len()), None, rows.collect(), cx));
         }
         if !h.projects.is_empty() {
             let rows = h.projects.iter().map(|p| Row::new(IconName::Folder, p.repo.clone(), cx).line(p.deploy.clone()).build(cx));
-            parts.push(kit::section("Projects", Some(h.projects.len()), None, rows.collect(), cx));
+            parts.push(kit::section(t!("Projects"), Some(h.projects.len()), None, rows.collect(), cx));
         }
         if !h.notes.trim().is_empty() {
-            parts.push(v_flex().w_full().gap(px(10.)).child(kit::heading("Notes", None, cx)).child(parts::markdown(format!("notes-{}", h.name), h.notes.clone())).into_any_element());
+            parts.push(v_flex().w_full().gap(px(10.)).child(kit::heading(t!("Notes"), None, cx)).child(parts::markdown(format!("notes-{}", h.name), h.notes.clone())).into_any_element());
         }
         parts
     }
@@ -302,7 +304,7 @@ impl View {
         let rail = crate::theme::Rail::of(cx);
         let by = history::author(by.as_ref());
         let at = kit::ago(at, &self.ctx);
-        let line = [if kinds.is_empty() { String::new() } else { format!("Told to {}", kinds.join(", ")) }, if by.is_empty() { at } else { format!("{by}, {at}") }];
+        let line = [if kinds.is_empty() { String::new() } else { t!("Told to {kinds}", kinds = kinds.join(", ")) }, if by.is_empty() { at } else { format!("{by}, {at}") }];
         let line = line.into_iter().filter(|l| !l.is_empty()).collect::<Vec<_>>().join(" · ");
         v_flex()
             .size_full()
@@ -329,13 +331,13 @@ impl View {
 
     fn add_button(&self, host: &Host, main: bool, cx: &mut Context<Self>) -> AnyElement {
         let (host, me) = (host.clone(), cx.weak_entity());
-        let button = if main { kit::main_button("add-first", "Add", Some(IconName::Plus), cx) } else { kit::button("add-entry", "Add", Some(IconName::Plus), cx) };
+        let button = if main { kit::main_button("add-first", t!("Add"), Some(IconName::Plus), cx) } else { kit::button("add-entry", t!("Add"), Some(IconName::Plus), cx) };
         button
             .dropdown_menu(move |menu, _, _| {
                 let (h, m) = (host.clone(), me.clone());
-                let menu = menu.item(PopupMenuItem::new("Server…").on_click(move |_, window, cx| Self::edit_server(&h, None, m.clone(), window, cx)));
+                let menu = menu.item(PopupMenuItem::new(t!("Server…")).on_click(move |_, window, cx| Self::edit_server(&h, None, m.clone(), window, cx)));
                 let (h, m) = (host.clone(), me.clone());
-                menu.item(PopupMenuItem::new("Note…").on_click(move |_, window, cx| Self::edit_note(&h, None, m.clone(), window, cx)))
+                menu.item(PopupMenuItem::new(t!("Note…")).on_click(move |_, window, cx| Self::edit_note(&h, None, m.clone(), window, cx)))
             })
             .into_any_element()
     }
@@ -364,7 +366,7 @@ impl Render for View {
         let locked = kit::read_only(&self.ctx) || !status.reachable;
         let above: Vec<AnyElement> = problem.into_iter().chain(home_line(&status, cx)).collect();
         let Some(open) = shown(store, self.open.as_ref()) else {
-            let body = empty(IconName::BookOpen, "What your agents should know of your servers, and your notes", cx).when(!locked, |el| el.child(self.add_button(&host, true, cx)));
+            let body = empty(IconName::BookOpen, t!("What your agents should know of your servers, and your notes"), cx).when(!locked, |el| el.child(self.add_button(&host, true, cx)));
             return page(Screen::Knowledge, [], v_flex().size_full().px(px(28.)).children(above).child(body), cx);
         };
         let entry = |icon, name: &str, to: Open| {
@@ -377,7 +379,8 @@ impl Render for View {
         };
         let servers: Vec<_> = store.hosts.iter().map(|h| entry(IconName::Server, &h.name, Open::Server(h.name.clone()))).collect();
         let notes: Vec<_> = store.notes.iter().map(|n| entry(IconName::FileText, &n.name, Open::Note(n.name.clone()))).collect();
-        let list = v_flex().gap(px(16.)).when(!servers.is_empty(), |el| el.child(kit::entries("Servers", servers, cx))).when(!notes.is_empty(), |el| el.child(kit::entries("Notes", notes, cx)));
+        let list =
+            v_flex().gap(px(16.)).when(!servers.is_empty(), |el| el.child(kit::entries(t!("Servers"), servers, cx))).when(!notes.is_empty(), |el| el.child(kit::entries(t!("Notes"), notes, cx)));
         let detail = self.detail(store, &open, locked, cx);
         let body = v_flex()
             .size_full()

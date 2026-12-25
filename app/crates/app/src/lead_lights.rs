@@ -344,6 +344,7 @@ impl Flight {
                 return format!(r#"<circle cx="{x:.1}" cy="{y:.1}" r="{r}"/>"#);
             }
             let wing = |side: f32| place(&(*p + point(px(4. * side), px(-5. * cut))));
+            // lang:ok a drawing
             format!(r#"<path d="M {} L {} L {}" fill="none" stroke="black" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>"#, wing(-1.), place(p), wing(1.))
         };
         let (dot, tail) = (end(last, way.cuts[1], 3.5), end(first, way.cuts[0], 2.2));

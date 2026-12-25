@@ -30,6 +30,7 @@ use crate::parts::{self, Avatar, Badge, Room};
 use crate::shelf;
 use crate::shell::{Page, Shell};
 use crate::theme::{Rail, Tone};
+use agent_mesh_client::{lang, t};
 
 pub const WIDTH: f32 = 304.;
 
@@ -150,7 +151,7 @@ impl Shell {
         }
         let key = entry.key.clone();
         let none = (entry.group.is_some() && leads.is_empty())
-            .then(|| div().px(px(12.)).pb(px(10.)).text_size(px(14.)).line_height(px(21.)).text_color(rail.muted).child("No lead works across these projects yet."));
+            .then(|| div().px(px(12.)).pb(px(10.)).text_size(px(14.)).line_height(px(21.)).text_color(rail.muted).child(t!("No lead works across these projects yet.")));
         // Then the leads of each of its projects stand here, so that it doesn't look dead.
         let members: Vec<AnyElement> = entry
             .members
@@ -170,11 +171,11 @@ impl Shell {
         // With nobody at work, what was done here is the way on, so it stands here and not only in the menu.
         let earlier = (leads.is_empty() && members.is_empty() && self.has_earlier(entry)).then(|| {
             parts::plain("earlier-runs", 10., None, cx)
-                .accessibility_label("Earlier runs")
+                .accessibility_label(t!("Earlier runs"))
                 .flex_none()
                 .h(px(40.))
                 .on_click(cx.listener(|this, _, window, cx| this.open_screen(Screen::Earlier, window, cx)))
-                .child(h_flex().w_full().items_center().gap(px(9.)).px(px(12.)).child(parts::icon(IconName::Clock, 17.).text_color(rail.muted)).child(line("Earlier runs", 14.5, 600., rail.fg)))
+                .child(h_flex().w_full().items_center().gap(px(9.)).px(px(12.)).child(parts::icon(IconName::Clock, 17.).text_color(rail.muted)).child(line(t!("Earlier runs"), 14.5, 600., rail.fg)))
         });
         let (menu, me) = (self.project_menu(entry, false), cx.weak_entity());
         v_flex()
@@ -189,19 +190,20 @@ impl Shell {
                             .items_center()
                             .child(heading(entry.name.to_owned(), tone.color).flex_1().min_w_0())
                             .child(
-                                header_button("project-shell", IconName::SquareTerminal, "Project shell", cx).on_click(cx.listener(|this, _, window, cx| this.open_screen(Screen::Shell, window, cx))),
+                                header_button("project-shell", IconName::SquareTerminal, t!("Project shell"), cx)
+                                    .on_click(cx.listener(|this, _, window, cx| this.open_screen(Screen::Shell, window, cx))),
                             )
                             .child(self.render_defaults(entry.name.to_owned(), cx))
-                            .child(header_button("project-more", IconName::Ellipsis, "More for this project", cx).dropdown_menu(move |m, _, cx| menu(m, &me, &Rail::of(cx)))),
+                            .child(header_button("project-more", IconName::Ellipsis, t!("More for this project"), cx).dropdown_menu(move |m, _, cx| menu(m, &me, &Rail::of(cx)))),
                     )
                     .when(entry.group.is_some(), |el| {
-                        let words = format!("Leads across {}", shelf::across(entry.repos.len()));
+                        let words = shelf::leads_across(entry.repos.len());
                         el.child(line(words, 13., 400., rail.muted).id("across").px(px(10.)).tip(entry.repos.join("\n")))
                     }),
             )
             .child(
                 parts::plain("new-lead", 13., Some(tone.color), cx)
-                    .accessibility_label("New lead")
+                    .accessibility_label(t!("New lead"))
                     .flex_none()
                     .h(px(42.))
                     .ml(px(8.))
@@ -220,7 +222,7 @@ impl Shell {
                             .font_weight(FontWeight::BOLD)
                             .text_color(rail.ink)
                             .child(parts::icon(IconName::Plus, 18.).text_color(rail.ink))
-                            .child("New lead"),
+                            .child(t!("New lead")),
                     ),
             )
             .child(v_flex().id("leads").flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.lead_lights.pane).children(none).children(members).children(earlier).child(self.render_trees(
@@ -258,7 +260,7 @@ impl Shell {
                     cx.notify();
                 });
             })
-            .trigger(header_button("project-defaults-button", IconName::SlidersHorizontal, "Defaults for new leads", cx))
+            .trigger(header_button("project-defaults-button", IconName::SlidersHorizontal, t!("Defaults for new leads"), cx))
             .content(move |_, _, _| div().children(card.clone()))
             .into_any_element()
     }
@@ -281,16 +283,18 @@ impl Shell {
         let status = agent.map(|a| look::status(a, view.map(AsRef::as_ref), true));
         let badge = status.as_ref().map_or(Badge::None, |s| s.badge);
         let selected = self.nav.page == Page::Chat && self.nav.run.as_deref() == Some(&run) && self.nav.agent.is_none();
-        let title = if lead.run.title.is_empty() { view.map_or_else(|| "New run".to_owned(), |v| v.short_name.clone()) } else { lead.run.title.clone() };
+        let title = if lead.run.title.is_empty() { view.map_or_else(|| t!("New run").to_owned(), |v| v.short_name.clone()) } else { lead.run.title.clone() };
         // A prompt the host holds says what is asked, better than the agent's state does.
         let asked = agent.and_then(|a| self.state().permissions.iter().find(|p| p.agent_id == a.id && p.for_user));
         let until = agent.and_then(|a| self.state().agent_waits.get(&a.id)).and_then(|w| wait_until(w)).filter(|_| badge == Badge::Later);
-        let word = agent.map_or_else(String::new, |a| doing(self.state(), a));
+        let word = agent.map_or_else(String::new, |a| lang::tr(&doing(self.state(), a)).into_owned());
         let now = match asked.map(|p| (p.kind(), p)) {
-            Some((PermissionKind::Question, p)) => p.questions.first().map_or_else(|| "Asks you".to_owned(), |q| format!("Asks: {}", q.question)),
-            Some((PermissionKind::Plan, _)) => "Plan to approve".to_owned(),
-            Some(_) => "Needs you".to_owned(),
-            None if until.is_some() => format!("Continues {}", until.map_or_else(String::new, |at| short_time(at.duration_since(UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0))))),
+            Some((PermissionKind::Question, p)) => p.questions.first().map_or_else(|| t!("Asks you").to_owned(), |q| t!("Asks: {question}", question = q.question)),
+            Some((PermissionKind::Plan, _)) => t!("Plan to approve").to_owned(),
+            Some(_) => t!("Needs you").to_owned(),
+            None if until.is_some() => {
+                t!("Continues {time}", time = until.map_or_else(String::new, |at| short_time(at.duration_since(UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0)))))
+            }
             // At work, what the lead says it is doing.
             None if status.as_ref().is_some_and(|s| s.working) && !lead.run.headline.is_empty() => lead.run.headline.clone(),
             None => word.clone(),
@@ -311,7 +315,8 @@ impl Shell {
             .gap(px(6.))
             .child(title_line(title.clone(), 15., rail.fg).flex_1().min_w_0().font_weight(if unread { FontWeight::EXTRA_BOLD } else { FontWeight::SEMIBOLD }))
             .when(unread, |el| el.child(div().flex_none().mt(px(6.)).size(px(8.)).rounded_full().bg(rail.fg)));
-        let new = format!("{}{}", if unread { ", new for you" } else { "" }, told.map_or_else(String::new, |t| format!(", {}", t.words())));
+        let says = if unread { t!("Lead {title}, {now}, new for you", title = title, now = now) } else { t!("Lead {title}, {now}", title = title, now = now) };
+        let says = told.map_or(says.clone(), |t| format!("{says}. {}", t.words()));
         let lit = look::at_work(&self.state().lists, lead);
         let avatar = Avatar::new(LEAD_ICON, self.lead_icon(&run), tone.color, rail.ink)
             .split(self.split_colors())
@@ -323,7 +328,7 @@ impl Shell {
         let avatar = if lit { avatar } else { avatar.unlit(tone.color) };
         let row = parts::tip_if_cut(
             parts::plain(SharedString::from(format!("lead-{run}")), 12., selected.then(|| picked(&rail)), cx)
-                .accessibility_label(SharedString::from(format!("Lead {title}, {now}{new}")))
+                .accessibility_label(SharedString::from(says))
                 .w_full()
                 .on_click(cx.listener(move |this, _, _, cx| this.open_agent(&open_run, None, cx)))
                 .child(
@@ -364,6 +369,7 @@ impl Shell {
     /// An agent's row under its lead: who, then what it does in a word beside what it runs on. A helper's is smaller.
     #[allow(clippy::too_many_arguments)]
     fn agent_node(&self, run: &str, agent: &Arc<Agent>, word: String, avatar: Avatar, size: f32, bright: bool, depth: usize, kids: Vec<Node>, cx: &mut Context<Self>) -> Node {
+        let word = lang::tr(&word).into_owned();
         let rail = Rail::of(cx);
         let view = self.state().lists.agents.get(&agent.id);
         let name = view.map_or_else(|| agent.name.clone(), |v| v.short_name.clone());
@@ -471,8 +477,8 @@ impl Shell {
         let (word, well) = self.ended_as(a);
         let badge = match word {
             _ if well => Badge::Done,
-            "Stopped" => Badge::Stopped,
-            "Failed" => Badge::Failed,
+            "Stopped" => Badge::Stopped, // lang:ok compared
+            "Failed" => Badge::Failed,   // lang:ok compared
             _ => Badge::Pause,
         };
         let avatar = self.disc(a, size, tone, cx).0.badge(badge).says(word);
@@ -485,7 +491,7 @@ impl Shell {
             return Vec::new();
         }
         let count = done.len();
-        let words = ended_words(count, done.iter().filter(|a| self.ended_as(a).0 == "Failed").count());
+        let words = ended_words(count, done.iter().filter(|a| self.ended_as(a).0 == "Failed").count()); // lang:ok compared
         let shown = self.unfolded.get(run).copied();
         let chevron = if shown.is_some() { IconName::ChevronDown } else { IconName::ChevronRight };
         let mut nodes = vec![self.slim_node(run, format!("done-{run}"), Some(chevron), words, if shown.is_some() { 0 } else { DONE_STEP }, cx)];
@@ -493,7 +499,7 @@ impl Shell {
             done.sort_by_key(|a| std::cmp::Reverse(a.last_activity.as_ref().or(a.created_at.as_ref()).map(|t| (t.seconds, t.nanos))));
             nodes.extend(done.iter().take(shown).map(|a| self.over_node(run, a, HELPER_ICON, tone, cx)));
             if count > shown {
-                nodes.push(self.slim_node(run, format!("more-{run}"), None, format!("{} more", count - shown), shown + DONE_STEP, cx));
+                nodes.push(self.slim_node(run, format!("more-{run}"), None, t!("{n} more", n = count - shown), shown + DONE_STEP, cx));
             }
         }
         nodes
@@ -528,7 +534,7 @@ impl Shell {
             .filter(|e| if typed.is_empty() { !on_rail.contains(&e.key.as_str()) } else { e.name.to_lowercase().contains(&typed) || e.repos.iter().any(|r| r.to_lowercase().contains(&typed)) })
             .collect();
         let me = cx.weak_entity();
-        let none = found.is_empty().then(|| line(if typed.is_empty() { "Every project is on the rail" } else { "Nothing matches" }, 14., 450., rail.muted).px(px(10.)));
+        let none = found.is_empty().then(|| line(if typed.is_empty() { t!("Every project is on the rail") } else { t!("Nothing matches") }, 14., 450., rail.muted).px(px(10.)));
         let rows: Vec<AnyElement> = found
             .into_iter()
             .map(|e| {
@@ -536,7 +542,7 @@ impl Shell {
                 let name = SharedString::from(e.name.to_owned());
                 let (menu, me) = (self.project_menu(e, false), me.clone());
                 let mark = parts::mark(28., &self.marks_of(e), cx);
-                let within = e.within.map(|g| line(format!("in {}", g.title), 12.5, 450., rail.muted).w_auto().flex_none());
+                let within = e.within.map(|g| line(t!("in {group}", group = g.title), 12.5, 450., rail.muted).w_auto().flex_none());
                 let row = parts::plain(SharedString::from(format!("all-{key}")), 10., None, cx)
                     .accessibility_label(name.clone())
                     .w_full()
@@ -550,8 +556,8 @@ impl Shell {
             .size_full()
             .min_h_0()
             .gap(px(10.))
-            .child(heading("All projects", rail.fg).text_size(px(24.)))
-            .child(div().px(px(6.)).child(Input::new(&self.filter).aria_label("Filter projects")))
+            .child(heading(t!("All projects"), rail.fg).text_size(px(24.)))
+            .child(div().px(px(6.)).child(Input::new(&self.filter).aria_label(t!("Filter projects"))))
             .child(v_flex().id("all-projects").flex_1().min_h_0().overflow_y_scroll().children(none).children(rows))
             .into_any_element()
     }

@@ -55,7 +55,7 @@ mod proof {
     fn ask(file: &Path) -> Result<std::fs::File> {
         use std::os::windows::fs::OpenOptionsExt as _;
         let text = std::fs::read_to_string(file)?;
-        let (name, secret) = text.split_once('\n').ok_or_else(|| Error::other("not a pipe's file"))?;
+        let (name, secret) = text.split_once('\n').ok_or_else(|| Error::other("not a pipe's file"))?; // lang:ok: internal hand-over detail, never shown
         // SECURITY_IDENTIFICATION: whoever listens may not act as this user.
         let mut options = std::fs::OpenOptions::new();
         options.read(true).write(true).security_qos_flags(0x0001_0000);
@@ -67,11 +67,11 @@ mod proof {
             }
         };
         let mut question = [0; LEN];
-        aws_lc_rs::rand::fill(&mut question).map_err(|_| Error::other("no random numbers"))?;
+        aws_lc_rs::rand::fill(&mut question).map_err(|_| Error::other("no random numbers"))?; // lang:ok: internal hand-over detail, never shown
         pipe.write_all(&question)?;
         let mut answer = [0; LEN];
         pipe.read_exact(&mut answer)?;
-        hmac::verify(&key(secret), &question, &answer).map_err(|_| Error::other("another program has the pipe"))?;
+        hmac::verify(&key(secret), &question, &answer).map_err(|_| Error::other("another program has the pipe"))?; // lang:ok: internal hand-over detail, never shown
         Ok(pipe)
     }
 }

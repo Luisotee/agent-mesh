@@ -133,6 +133,7 @@ function trace(f: Pick<Flight, 'from' | 'to' | 'extra' | 'way'>): string {
   const end = ([x, y]: Point, [cx, cy]: Point, r: number, color: string) => {
     if (!cx && !cy) return `<circle cx="${x}" cy="${y}" r="${r}" style="fill:${color}"/>`
     const wing = (side: number) => `${x - 5 * cx + 4 * side * Math.abs(cy)} ${y - 5 * cy + 4 * side * Math.abs(cx)}`
+    // lang:ok a drawing
     return `<path d="M ${wing(-1)} L ${x} ${y} L ${wing(1)}" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="stroke:${color}"/>`
   }
   return `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${first[0]}" y1="${first[1]}" x2="${last[0]}" y2="${last[1]}"><stop style="stop-color:${f.from.color}"/><stop offset="1" style="stop-color:${f.to.color}"/></linearGradient></defs>
@@ -146,6 +147,7 @@ export function LeadLights({ all, projects, view, phone = false }: { all: HostLi
   const now = useRef({ all, projects })
   useEffect(() => void (now.current = { all, projects }))
   const hosts = all.map((h) => h.host)
+  // lang:ok code
   useEffect(() => run(box as RefObject<HTMLDivElement>, now, phone), [...hosts, hosts.length, view, phone])
   return <div ref={box} aria-hidden className="pointer-events-none absolute inset-0 z-30 overflow-hidden" />
 }

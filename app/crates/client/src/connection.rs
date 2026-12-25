@@ -16,6 +16,7 @@ use crate::proto::subscribe_events_response::Frame;
 use crate::proto::{Cursor, HelloRequest, HelloResponse, SubscribeEventsRequest};
 use crate::rpc::{Mesh, random};
 use crate::state::{Connection, Stopped};
+use crate::t;
 
 /// The API's major version this app speaks (the daemon's `ProtocolVersion`).
 const PROTOCOL_VERSION: i32 = 1;
@@ -57,7 +58,7 @@ impl Connector {
                 _ => None,
             };
             if let Some(reason) = stop {
-                self.tell(News::Log(format!("stopped: {message}"))).await;
+                self.tell(News::Log(format!("stopped: {message}"))).await; // lang:ok: the connection's log stays English
                 self.tell(News::State(Connection::Stopped { reason, message })).await;
                 self.retry.notified().await;
                 attempt = 0;
@@ -65,7 +66,7 @@ impl Connector {
             }
             let wait = backoff(BACKOFF_BASE, BACKOFF_MAX, attempt);
             attempt += 1;
-            self.tell(News::Log(format!("lost the host ({message}); retrying in {:.1} s", wait.as_secs_f32()))).await;
+            self.tell(News::Log(format!("lost the host ({message}); retrying in {:.1} s", wait.as_secs_f32()))).await; // lang:ok: the connection's log stays English
             self.tell(News::State(Connection::Reconnecting { attempt, retry_at: SystemTime::now() + wait, error: message })).await;
             tokio::select! {
                 () = tokio::time::sleep(wait) => {}
@@ -81,7 +82,7 @@ impl Connector {
     /// Connects and stays connected; returns why it no longer is.
     async fn connect(&mut self, attempt: &mut u32) -> Result<std::convert::Infallible> {
         let answer = hello(&self.mesh).await?;
-        self.tell(News::Log(format!("connected to {} (instance {}, {})", answer.daemon_id, answer.instance_id, answer.version))).await;
+        self.tell(News::Log(format!("connected to {} (instance {}, {})", answer.daemon_id, answer.instance_id, answer.version))).await; // lang:ok: the connection's log stays English
         self.tell(News::Hello(answer)).await;
         self.tell(News::State(Connection::Ready)).await;
         let mut events = self.mesh.subscribe_events(SubscribeEventsRequest { cursor: self.cursor.clone(), activity: true, ..Default::default() });
@@ -105,11 +106,11 @@ impl Connector {
                 let frame = match events.next().await {
                     Some(Ok(r)) => r.frame,
                     Some(Err(e)) => return e,
-                    None => return Error::unreachable("the event stream closed"),
+                    None => return Error::unreachable(t!("the event stream closed")),
                 };
                 match &frame {
                     Some(Frame::End(end)) => {
-                        return Error::unreachable(if end.reason.is_empty() { "the host ended the stream".into() } else { format!("the host ended the stream: {}", end.reason) });
+                        return Error::unreachable(if end.reason.is_empty() { t!("the host ended the stream").to_owned() } else { t!("the host ended the stream: {reason}", reason = end.reason) });
                     }
                     Some(Frame::Snapshot(s)) => cursor.clone_from(&s.cursor),
                     Some(Frame::Event(e)) => cursor = Some(Cursor { generation: e.generation.clone(), seq: e.seq }),
@@ -134,7 +135,7 @@ pub(crate) async fn hello(mesh: &Mesh) -> Result<Box<HelloResponse>> {
     let request = HelloRequest { client: "agent-mesh-app".into(), protocol_version: PROTOCOL_VERSION };
     match timeout(HELLO_TIMEOUT, mesh.hello(request)).await {
         Ok(answer) => answer.map(Box::new),
-        Err(_) => Err(Error::new(Code::DeadlineExceeded, "the host did not answer")),
+        Err(_) => Err(Error::new(Code::DeadlineExceeded, t!("the host did not answer"))),
     }
 }
 

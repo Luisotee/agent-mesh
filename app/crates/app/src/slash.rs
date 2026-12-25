@@ -16,7 +16,7 @@ use crate::theme::Rail;
 
 actions!(composer, [Bold, Italic, Code]);
 
-pub const CONTEXT: &str = "Composer";
+pub const CONTEXT: &str = "Composer"; // lang:ok key context
 const SHOWN: usize = 7;
 
 #[derive(Default)]
