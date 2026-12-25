@@ -16,9 +16,11 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
 	"github.com/Luisotee/agent-mesh/daemon/internal/auth"
+	"github.com/Luisotee/agent-mesh/daemon/internal/hkclean"
 	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
@@ -62,18 +64,25 @@ func (d *Daemon) housekeepingRules() []hkRule {
 // hkMu serializes the passes: the hourly one and a `mesh housekeeping` never run together.
 var hkMu sync.Mutex
 
-// housekeepingPass is the hourly pass: every rule, applied.
+// housekeepingPass is the scheduled pass: every rule, applied.
 func (d *Daemon) housekeepingPass(ctx context.Context) {
+	d.housekeepingPassTrigger(ctx, "schedule")
+}
+
+func (d *Daemon) housekeepingPassTrigger(ctx context.Context, trigger string) {
 	hkMu.Lock()
 	defer hkMu.Unlock()
-	d.runHousekeeping(ctx)
+	d.runHousekeeping(ctx, trigger)
 	d.hkPassed.Store(true)
 }
 
-// runHousekeeping applies every rule, and says what went (and what stayed) with the bytes freed per rule. The caller holds hkMu.
-func (d *Daemon) runHousekeeping(ctx context.Context) ([]*v1.HousekeepingItem, map[string]int64) {
+// runHousekeeping applies every rule, records what went in `<state>/housekeeping.jsonl`, and says what went (and what stayed)
+// with the bytes freed per rule. The caller holds hkMu.
+func (d *Daemon) runHousekeeping(ctx context.Context, trigger string) ([]*v1.HousekeepingItem, map[string]int64) {
 	var all []*v1.HousekeepingItem
+	var recs []hkclean.Record
 	freed := map[string]int64{}
+	now := d.now()
 	for _, rule := range d.housekeepingRules() {
 		if ctx.Err() != nil {
 			break
@@ -81,9 +90,12 @@ func (d *Daemon) runHousekeeping(ctx context.Context) ([]*v1.HousekeepingItem, m
 		items := rule.run(ctx, true)
 		var n, bytes int64
 		for _, it := range items {
-			if it.Action == "remove" || it.Action == "convert" {
+			if it.Action == "remove" || it.Action == "convert" || (it.Action == "run" && it.Bytes > 0) {
 				n++
 				bytes += it.Bytes
+				if it.Bytes > 0 || it.Action == "remove" {
+					recs = append(recs, hkclean.Record{At: now, Host: "local", Rule: rule.name, Path: it.Path, Bytes: it.Bytes, Trigger: trigger})
+				}
 			}
 		}
 		if bytes > 0 {
@@ -94,14 +106,35 @@ func (d *Daemon) runHousekeeping(ctx context.Context) ([]*v1.HousekeepingItem, m
 		}
 		all = append(all, items...)
 	}
+	if len(recs) > 0 && hkHome() != "" {
+		_ = hkclean.Append(d.paths.HousekeepingLog(), now, recs...)
+	}
 	return all, freed
 }
+
+// diskPressured reports whether the state disk (or temp dir) is at or over `housekeeping.disk_alert_percent`.
+func (d *Daemon) diskPressured(r store.Reader) bool {
+	limit, err := d.settingInt(r, "housekeeping.disk_alert_percent")
+	if err != nil || limit <= 0 {
+		return false
+	}
+	if u, ok := diskUsedPercent(d.paths.Dir); ok && u >= float64(limit) {
+		return true
+	}
+	if u, ok := diskUsedPercent(os.TempDir()); ok && u >= float64(limit) {
+		return true
+	}
+	return false
+}
+
+// fullDiskCap is a cache's size limit (GB) on a full disk: half of it, at least 2, never more than it was.
+func fullDiskCap(gb int) int { return min(gb, max(2, gb/2)) }
 
 // RunHousekeeping runs every rule once now.
 func (d *Daemon) RunHousekeeping(ctx context.Context, _ *connect.Request[v1.RunHousekeepingRequest]) (*connect.Response[v1.RunHousekeepingResponse], error) {
 	hkMu.Lock()
 	defer hkMu.Unlock()
-	items, freed := d.runHousekeeping(ctx)
+	items, freed := d.runHousekeeping(ctx, "manual")
 	out := &v1.RunHousekeepingResponse{Items: items, Freed: freed}
 	for _, n := range freed {
 		out.FreedBytes += n
@@ -783,16 +816,24 @@ func (d *Daemon) hkGoCache(ctx context.Context, apply bool) []*v1.HousekeepingIt
 	}
 	sort.Slice(all, func(i, j int) bool { return all[i].at.Before(all[j].at) })
 	now := d.now()
-	hourAgo := now.Add(-time.Hour)
+	grace := time.Hour
+	capGB := gb
+	if d.diskPressured(r) {
+		grace = 10 * time.Minute
+		if capGB > 0 {
+			capGB = fullDiskCap(capGB)
+		}
+	}
+	graceCutoff := now.Add(-grace)
 	aged := now.Add(-time.Duration(days) * 24 * time.Hour)
-	limit := int64(gb) << 30
+	limit := int64(capGB) << 30
 	var freed int64
 	for _, e := range all {
-		if ctx.Err() != nil || e.at.After(hourAgo) {
+		if ctx.Err() != nil || e.at.After(graceCutoff) {
 			break
 		}
 		old := days > 0 && e.at.Before(aged)
-		over := gb > 0 && total > limit
+		over := capGB > 0 && total > limit
 		if !old && !over {
 			break
 		}
@@ -1032,6 +1073,22 @@ func (d *Daemon) Disk(ctx context.Context, req *connect.Request[v1.DiskRequest])
 	out := d.diskParts(ctx)
 	out.KeptWorktrees = d.keptWorktrees(ctx)
 	out.Parts = append(out.Parts, d.hostParts(ctx)...)
+	now := d.now()
+	if hkHome() != "" {
+		out.Freed_7DByHost = hkclean.Freed7DByHost(d.paths.HousekeepingLog(), now)
+		if req.Msg.Log {
+			for _, rec := range hkclean.Read(d.paths.HousekeepingLog(), now) {
+				out.Removed = append(out.Removed, &v1.HousekeepingRecord{
+					At:      timestamppb.New(rec.At),
+					Host:    rec.Host,
+					Rule:    rec.Rule,
+					Path:    rec.Path,
+					Bytes:   rec.Bytes,
+					Trigger: rec.Trigger,
+				})
+			}
+		}
+	}
 	if req.Msg.Plan {
 		for _, rule := range d.housekeepingRules() {
 			out.Items = append(out.Items, rule.run(ctx, false)...)
@@ -1094,8 +1151,11 @@ func (d *Daemon) diskParts(ctx context.Context) *v1.DiskResponse {
 		add("retired bin/mesh leftovers", "~/.local/share/agent-mesh, ~/.local/state/agent-mesh, herdr's state", "deleted (`housekeeping.legacy_sweep`)", legacy)
 		pnpm := filepath.Join(home, ".local", "share", "pnpm")
 		add("pnpm store", pnpm, "`pnpm store prune` every `housekeeping.pnpm_prune_days` days", cachedSize(ctx, pnpm))
-		gradle := filepath.Join(home, ".gradle")
-		add("gradle cache", gradle, "versions no repo pins and idle caches go weekly (`housekeeping.gradle_cache_days`); `modules-2` is Gradle's own", cachedSize(ctx, gradle))
+		var gradleBytes int64
+		for _, g := range gradleHomes(home) {
+			gradleBytes += cachedSize(ctx, g)
+		}
+		add("gradle cache", filepath.Join(home, ".gradle"), "versions no repo pins and idle caches go weekly in `~/.gradle` and `~/.local/opt/gradle-home` (`housekeeping.gradle_cache_days`); `modules-2` is Gradle's own", gradleBytes)
 		pw := filepath.Join(home, ".cache", "ms-playwright")
 		out.Parts = append(out.Parts, &v1.DiskPart{Name: "playwright browsers", Path: pw, Bytes: cachedSize(ctx, pw), Note: "found, not covered: the browsers the user's tests download, which they need", Shared: true})
 		for _, np := range notAgentMesh(home) {

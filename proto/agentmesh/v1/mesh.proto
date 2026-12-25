@@ -4981,6 +4981,8 @@ message WorktreeOutcome {
 message DiskRequest {
   // Also run every housekeeping rule as a dry run and list what it would remove (`items`).
   bool plan = 1;
+  // Also return the recent removals ledger (`removed`), newest first.
+  bool log = 2;
 }
 
 // One part of what agent-mesh keeps on the disk.
@@ -5029,6 +5031,18 @@ message HousekeepingItem {
   string reason = 5;
 }
 
+// One recorded removal by housekeeping, on this host or the build host.
+message HousekeepingRecord {
+  google.protobuf.Timestamp at = 1;
+  // "local" for this host, else the knowledge host's name.
+  string host = 2;
+  string rule = 3;
+  string path = 4;
+  int64 bytes = 5;
+  // What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included).
+  string trigger = 6;
+}
+
 message DiskResponse {
   repeated DiskPart parts = 1;
   repeated DiskRun runs = 2;
@@ -5043,6 +5057,10 @@ message DiskResponse {
   int64 budget_bytes = 6;
   // The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
   repeated KeptWorktree kept_worktrees = 7;
+  // Filled with `log`: what housekeeping recently removed (last 30 days, newest first).
+  repeated HousekeepingRecord removed = 8;
+  // Bytes freed in the last 7 days, by host ("local" or host name).
+  map<string, int64> freed_7d_by_host = 9;
 }
 
 message RunHousekeepingRequest {

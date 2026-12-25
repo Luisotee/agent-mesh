@@ -29,6 +29,7 @@ if [ ! -x "$JDK_DIR/bin/javac" ]; then
   [ -f "$tgz" ] || curl -fL -o "$tgz" "$JDK_URL"
   echo "$JDK_SHA256  $tgz" | sha256sum -c -
   rm -rf "$JDK_DIR" && mkdir -p "$JDK_DIR" && tar -xzf "$tgz" -C "$JDK_DIR" --strip-components=1
+  rm -f "$tgz"
 fi
 # sdkmanager runs on this JDK, not on whatever java the machine has.
 export JAVA_HOME="$JDK_DIR" PATH="$JDK_DIR/bin:$PATH"
@@ -40,6 +41,7 @@ if [ ! -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
   unzip -q "$zip" -d "$OPT/dl"
   mkdir -p "$SDK/cmdline-tools"
   mv "$OPT/dl/cmdline-tools" "$SDK/cmdline-tools/latest"
+  rm -f "$zip"
 fi
 yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" --licenses >/dev/null || true
 "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" "platform-tools" "platforms;$PLATFORM" "build-tools;$BUILD_TOOLS"
@@ -49,7 +51,9 @@ if [ ! -x "$OPT/gradle-$GRADLE_VERSION/bin/gradle" ]; then
   [ -f "$zip" ] || curl -fL -o "$zip" "https://services.gradle.org/distributions/gradle-$GRADLE_VERSION-bin.zip"
   curl -fsSL "https://services.gradle.org/distributions/gradle-$GRADLE_VERSION-bin.zip.sha256" | awk -v f="$zip" '{print $1"  "f}' | sha256sum -c -
   unzip -q "$zip" -d "$OPT"
+  rm -f "$zip"
 fi
+rmdir "$OPT/dl" 2>/dev/null || true
 echo "JDK: $JDK_DIR"
 echo "Android SDK: $SDK"
 echo "Gradle: $OPT/gradle-$GRADLE_VERSION"

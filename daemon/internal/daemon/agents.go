@@ -800,7 +800,7 @@ func (d *Daemon) runBackground(ctx context.Context) {
 				d.setHousekeepingDue(ctx, now.Add(housekeepingEvery))
 				d.pruneMutations(ctx)
 				d.goBG(func() {
-					d.tmpSweepPass(ctx)
+					d.tmpSweepPass(ctx, "schedule")
 					d.closeIdleRunsPass(ctx)
 					d.pruneEndedRunsPass(ctx)
 					d.housekeepingPass(ctx) // the retired archive and the rest of the disk rules (housekeeping.go)
