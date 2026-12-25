@@ -41,7 +41,7 @@ Models translate; no step waits for a person to read the result. It needs a runn
 
 ```bash
 scripts/lang.py translate all      # what the catalogs lack; --draft and --check pick the models ("--kind claude --tier strong")
-scripts/lang.py missing            # what is still lacking; exit 1
+scripts/lang.py missing            # what is still lacking; exit 1, and release.sh then refuses
 scripts/lang.py glossary <tag>     # the glossary's words for a language
 ```
 

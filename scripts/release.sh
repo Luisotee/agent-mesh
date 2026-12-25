@@ -185,6 +185,11 @@ if [[ "$apps" == 1 && "$stage_only" == 0 && -n "$android_secret" ]]; then
   command -v mesh >/dev/null || { echo "release.sh: --android-secret needs mesh on PATH" >&2; exit 1; }
 fi
 
+# A release has every text in every language it offers (docs/languages.md); a test build does not wait for them.
+if [[ "$no_sign" == 0 ]]; then
+  python3 "$repo/scripts/lang.py" missing >&2 || { echo "release.sh: translations are missing: scripts/lang.py translate all, commit, then release" >&2; exit 1; }
+fi
+
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
 commit="$(git -C "$repo" rev-parse --short=12 HEAD 2>/dev/null || true)"
