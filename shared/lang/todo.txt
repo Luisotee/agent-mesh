@@ -169,11 +169,6 @@ app/crates/app/src/picker.rs
 app/crates/app/src/place.rs
 app/crates/app/src/projects.rs
 app/crates/app/src/rail.rs
-app/crates/app/src/right/agents.rs
-app/crates/app/src/right/changes.rs
-app/crates/app/src/right/mod.rs
-app/crates/app/src/right/overview.rs
-app/crates/app/src/right/terminal.rs
 app/crates/app/src/shelf.rs
 app/crates/app/src/shell.rs
 app/crates/app/src/sidebar.rs

@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use agent_mesh_client::chat::Deed;
 use agent_mesh_client::proto::{Agent, AgentState, GetAgentProgressRequest, GetAgentProgressResponse, ReadTranscriptRequest, TranscriptEntry, TranscriptKind};
-use agent_mesh_client::words;
+use agent_mesh_client::{lang, t, tn, words};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -47,21 +47,23 @@ fn said(e: &TranscriptEntry) -> Option<String> {
             // The chat's words say it all where there is nothing to add: a tool they don't name by its input, or an
             // input the host could not put in words.
             let what = first(&e.tool_input).filter(|w| !w.starts_with(['{', '['])).unwrap_or_default();
-            let verb = match kind {
-                Deed::Run => "Ran",
-                Deed::Read => "Read",
-                Deed::Edit => "Edited",
-                Deed::Search => "Searched",
-                Deed::Web => "Looked up",
-                Deed::Ask => "Asked",
-                Deed::Plan | Deed::Question | Deed::Other => return Some(kind.once()),
-            };
             // A path is known by its end.
             let what = match kind {
                 Deed::Read | Deed::Edit => what.rsplit(['/', '\\']).next().unwrap_or_default(),
                 _ => &what,
             };
-            Some(if what.is_empty() { kind.once() } else { format!("{verb} {what}") })
+            if what.is_empty() {
+                return Some(kind.once());
+            }
+            Some(match kind {
+                Deed::Run => t!("Ran {what}", what = what),
+                Deed::Read => t!("Read {what}", what = what),
+                Deed::Edit => t!("Edited {what}", what = what),
+                Deed::Search => t!("Searched {what}", what = what),
+                Deed::Web => t!("Looked up {what}", what = what),
+                Deed::Ask => t!("Asked {what}", what = what),
+                Deed::Plan | Deed::Question | Deed::Other => kind.once(),
+            })
         }
         TranscriptKind::Assistant => first(&e.text),
         _ => None,
@@ -127,12 +129,12 @@ impl Shell {
             }
         });
         let working = agents.iter().filter(|a| a.state() == AgentState::Working).count();
-        let note = if working > 0 { format!("{working} working") } else { String::new() };
+        let note = if working > 0 { tn!("{n} working", "{n} working", working) } else { String::new() };
         v_flex()
             .size_full()
             .min_h_0()
             .gap(px(13.))
-            .child(super::head("Agents", note))
+            .child(super::head(t!("Agents"), note))
             .child(
                 v_flex()
                     .id("cards")
@@ -140,7 +142,7 @@ impl Shell {
                     .min_h_0()
                     .overflow_y_scroll()
                     .gap(px(13.))
-                    .when(agents.is_empty(), |el| el.child(super::nothing("No agent at work", cx)))
+                    .when(agents.is_empty(), |el| el.child(super::nothing(t!("No agent at work"), cx)))
                     .children(agents.iter().map(|a| self.render_card_of(a, cx))),
             )
             .into_any_element()
@@ -156,7 +158,7 @@ impl Shell {
         let context = card.and_then(|c| c.progress.context());
         let plan = card.and_then(|c| c.progress.plan_now());
         let (mark, runs_on) = look::runs_on(self.state(), agent);
-        let word = words::doing(self.state(), agent);
+        let word = lang::tr(&words::doing(self.state(), agent)).into_owned();
         let now = plan.as_ref().and_then(|p| p.now.clone()).unwrap_or_default();
         let said: SharedString = format!("{word} {now}").trim().to_owned().into();
         let bold = HighlightStyle { font_weight: Some(FontWeight::BOLD), ..Default::default() };
@@ -196,13 +198,13 @@ impl Shell {
                 .gap(px(10.))
                 .items_center()
                 .child(segments)
-                .child(div().flex_none().text_size(px(12.5)).font_weight(FontWeight::SEMIBOLD).text_color(rail.muted).child(format!("{} of {}", p.done, p.total)))
+                .child(div().flex_none().text_size(px(12.5)).font_weight(FontWeight::SEMIBOLD).text_color(rail.muted).child(t!("{done} of {total}", done = p.done, total = p.total)))
         });
         let lines = card.map(|c| c.lines.clone()).filter(|l| !l.is_empty());
         let label = format!(
             "{name}, {}, {said}{}{}",
             look::role_name(agent),
-            plan.as_ref().map_or_else(String::new, |p| format!(", plan {} of {}", p.done, p.total)),
+            plan.as_ref().map_or_else(String::new, |p| format!(", {}", t!("plan {done} of {total}", done = p.done, total = p.total))),
             context.map_or_else(String::new, |c| format!(", {}", c.text)),
         );
         let (run, id) = (agent.run_id.clone(), agent.id.clone());

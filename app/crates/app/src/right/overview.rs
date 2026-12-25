@@ -1,11 +1,11 @@
 //! Overview: the run's tasks on their road, its pull requests, and what it used of each subscription. It stays the
 //! run's whichever agent the chat shows.
 
-use agent_mesh_client::is_web_link;
 use agent_mesh_client::pipeline::{self, STEPS, Task as Job};
 use agent_mesh_client::proto::{BacklogItem, OverviewPr, RunOverview};
 use agent_mesh_client::usage::{PlanUse, tokens};
 use agent_mesh_client::words::{ended_words, repo_name};
+use agent_mesh_client::{is_web_link, lang, t, tn};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{Disableable as _, h_flex, v_flex};
@@ -56,7 +56,7 @@ impl Shell {
         let page = side.page.clone();
         let Some(o) = &page.overview else {
             return match &page.overview_error {
-                Some(e) => super::nothing(format!("The run couldn't be read: {e}"), cx).into_any_element(),
+                Some(e) => super::nothing(t!("The run couldn't be read: {error}", error = e), cx).into_any_element(),
                 None => kit::skeleton(4, cx),
             };
         };
@@ -82,8 +82,9 @@ impl Shell {
     fn fold(&self, key: &'static str, words: String, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let open = self.side.as_ref().is_some_and(|s| s.open.contains(key));
+        let label = if open { t!("{words}, open", words = words) } else { t!("{words}, closed", words = words) };
         parts::plain(key, 8., None, cx)
-            .accessibility_label(SharedString::from(format!("{words}, {}", if open { "open" } else { "closed" })))
+            .accessibility_label(SharedString::from(label))
             .flex_none()
             .h(px(26.))
             .on_click(cx.listener(move |this, _, _, cx| {
@@ -117,9 +118,10 @@ impl Shell {
         let rows: Vec<AnyElement> = list.iter().take(shown).map(|item| row(item, cx)).collect();
         let more = list.len().saturating_sub(shown);
         Some(v_flex().pl(px(22.)).gap(px(2.)).children(rows).when(more > 0, |el| {
+            let label = t!("{more} more", more = more);
             el.child(
                 parts::plain(SharedString::from(format!("{key}-more")), 8., None, cx)
-                    .accessibility_label(SharedString::from(format!("{more} more")))
+                    .accessibility_label(SharedString::from(label.clone()))
                     .h(px(26.))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(side) = &mut this.side {
@@ -127,7 +129,7 @@ impl Shell {
                             cx.notify();
                         }
                     }))
-                    .child(div().w_full().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).text_color(Rail::of(cx).muted).child(format!("{more} more"))),
+                    .child(div().w_full().text_size(px(13.)).font_weight(FontWeight::SEMIBOLD).text_color(Rail::of(cx).muted).child(label)),
             )
         }))
     }
@@ -142,10 +144,10 @@ impl Shell {
         let (over, open): (Vec<Job>, Vec<Job>) = pipeline::tasks(o, self.state(), &repo).into_iter().partition(|t| t.over);
         let note = match (open.len(), over.len()) {
             (0, 0) => String::new(),
-            (open, over) => format!("{open} of {} open", open + over),
+            (open, over) => t!("{open} of {total} open", open = open, total = open + over),
         };
         let done = (!over.is_empty()).then(|| {
-            let words = ended_words(over.len(), over.iter().filter(|t| t.word == "Failed").count());
+            let words = lang::tr(&ended_words(over.len(), over.iter().filter(|t| t.word == "Failed").count())).into_owned();
             let fold = self.fold("tasks-done", words, cx);
             let rows = self.folded(
                 "tasks-done",
@@ -153,7 +155,7 @@ impl Shell {
                 |t, cx| {
                     let pr = if t.pr > 0 { format!("#{}", t.pr) } else { String::new() };
                     // One that did not end well says so.
-                    let at = if matches!(t.word.as_str(), "Failed" | "Stopped" | "At a limit") { [pr, t.word.clone()].join(" ").trim_start().to_owned() } else { pr };
+                    let at = if matches!(t.word.as_str(), "Failed" | "Stopped" | "At a limit") { [pr, lang::tr(&t.word).into_owned()].join(" ").trim_start().to_owned() } else { pr };
                     old_row(format!("task-{}", t.agent_id), &t.title, self.repo_named(&t.agent_id), at, cx)
                 },
                 cx,
@@ -163,8 +165,8 @@ impl Shell {
         v_flex()
             .flex_none()
             .gap(px(14.))
-            .child(section("Tasks", note, cx))
-            .when(open.is_empty(), |el| el.child(super::nothing(if over.is_empty() { "No task yet" } else { "Nothing open" }, cx)))
+            .child(section(t!("Tasks"), note, cx))
+            .when(open.is_empty(), |el| el.child(super::nothing(if over.is_empty() { t!("No task yet") } else { t!("Nothing open") }, cx)))
             .children(open.iter().map(|t| self.render_task(t, cx)))
             .children(done)
             .into_any_element()
@@ -185,10 +187,13 @@ impl Shell {
                 div().flex_1().h(px(5.)).rounded_full().bg(fill)
             }))
         });
-        let step = t.at.map_or_else(String::new, |at| format!(", {}, step {} of {}", STEPS[at.min(STEPS.len() - 1)], at.min(STEPS.len() - 1) + 1, STEPS.len()));
+        let step = t.at.map_or_else(String::new, |at| {
+            format!(", {}", t!("{step}, step {n} of {total}", step = lang::tr(STEPS[at.min(STEPS.len() - 1)]), n = at.min(STEPS.len() - 1) + 1, total = STEPS.len()))
+        });
+        let (word, doing) = (lang::tr(&t.word).into_owned(), lang::tr(&t.doing).into_owned());
         let (run, id) = (self.nav.run.clone().unwrap_or_default(), t.agent_id.clone());
         parts::plain(SharedString::from(format!("task-{}", t.agent_id)), 10., None, cx)
-            .accessibility_label(SharedString::from(format!("{}: {}{step}. {}", t.title, t.word, t.doing)))
+            .accessibility_label(SharedString::from(format!("{}: {word}{step}. {doing}", t.title)))
             .flex_none()
             .w_full()
             .on_click(cx.listener(move |this, _, _, cx| this.open_agent(&run, Some(&id), cx)))
@@ -202,12 +207,12 @@ impl Shell {
                             .gap(px(9.))
                             .child(div().flex_1().min_w_0().truncate().text_size(px(14.5)).font_weight(FontWeight(650.)).child(t.title.clone()))
                             .children(self.repo_named(&t.agent_id).map(super::repo_name))
-                            .child(div().flex_none().text_size(px(13.)).font_weight(FontWeight(650.)).text_color(hot.unwrap_or(rail.fg)).child(t.word.clone())),
+                            .child(div().flex_none().text_size(px(13.)).font_weight(FontWeight(650.)).text_color(hot.unwrap_or(rail.fg)).child(word)),
                     )
                     .children(road)
-                    .when(!t.doing.is_empty(), |el| {
+                    .when(!doing.is_empty(), |el| {
                         // A question is read whole; what an agent does is one line.
-                        el.child(div().w_full().text_size(px(12.5)).text_color(rail.muted).when(t.needs, |el| el.line_clamp(3)).when(!t.needs, |el| el.truncate()).child(t.doing.clone()))
+                        el.child(div().w_full().text_size(px(12.5)).text_color(rail.muted).when(t.needs, |el| el.line_clamp(3)).when(!t.needs, |el| el.truncate()).child(doing))
                     }),
             )
             .into_any_element()
@@ -216,15 +221,18 @@ impl Shell {
     fn render_pulls(&self, o: &RunOverview, cx: &mut Context<Self>) -> AnyElement {
         let open: Vec<&OverviewPr> = o.open_prs.iter().filter(|p| p.pull_request.is_some()).collect();
         let over: Vec<&OverviewPr> = o.done_prs.iter().filter(|p| p.pull_request.is_some()).collect();
-        let note = if open.is_empty() { String::new() } else { format!("{} open", open.len()) };
+        let note = if open.is_empty() { String::new() } else { t!("{count} open", count = open.len()) };
         let done = (!over.is_empty()).then(|| {
             let merged = over.iter().filter(|p| p.pull_request.as_ref().is_some_and(|pr| pr.state == "merged")).count();
             let closed = over.len() - merged;
-            let at_least = if o.done_prs.len() >= HOST_LISTS { "+" } else { "" };
+            let at_least = o.done_prs.len() >= HOST_LISTS;
             let words = match (merged, closed) {
-                (m, 0) => format!("{m}{at_least} merged"),
-                (0, c) => format!("{c}{at_least} closed"),
-                (m, c) => format!("{m}{at_least} merged, {c} closed"),
+                (m, 0) if at_least => t!("{m}+ merged", m = m),
+                (m, 0) => tn!("{n} merged", "{n} merged", m),
+                (0, c) if at_least => t!("{c}+ closed", c = c),
+                (0, c) => tn!("{n} closed", "{n} closed", c),
+                (m, c) if at_least => t!("{m}+ merged, {c} closed", m = m, c = c),
+                (m, c) => t!("{m} merged, {c} closed", m = m, c = c),
             };
             let fold = self.fold("prs-done", words, cx);
             let rows = self.folded(
@@ -242,8 +250,8 @@ impl Shell {
         v_flex()
             .flex_none()
             .gap(px(12.))
-            .child(section("Pull requests", note, cx))
-            .when(open.is_empty(), |el| el.child(super::nothing(if over.is_empty() { "None yet" } else { "None open" }, cx)))
+            .child(section(t!("Pull requests"), note, cx))
+            .when(open.is_empty(), |el| el.child(super::nothing(if over.is_empty() { t!("None yet") } else { t!("None open") }, cx)))
             .children(open.iter().map(|p| pr_row(p, p.pull_request.as_ref().and_then(|pr| self.repo_named(&pr.agent_id)), cx)))
             .children(done)
             .into_any_element()
@@ -268,14 +276,14 @@ impl Shell {
                 let place = if i.area.is_empty() { repo_name(&i.repo).to_owned() } else { format!("{}, {}", repo_name(&i.repo), i.area) };
                 let place = [place.as_str(), &i.why].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(": ");
                 let asked = i.requested_at.is_some();
-                let start = small(format!("start-{}", i.id), if asked { "Asked to start" } else { "Start now" }, cx).disabled(asked).on_click(cx.listener(move |this, _, window, cx| {
+                let start = small(format!("start-{}", i.id), if asked { t!("Asked to start") } else { t!("Start now") }, cx).disabled(asked).on_click(cx.listener(move |this, _, window, cx| {
                     let Some(slot) = this.slot() else { return };
                     this.run_call(slot.host.start_backlog(&start), window, cx);
                 }));
-                let drop = small(format!("drop-{}", i.id), "Remove", cx).on_click(cx.listener(move |this, _, window, cx| {
+                let drop = small(format!("drop-{}", i.id), t!("Remove"), cx).on_click(cx.listener(move |this, _, window, cx| {
                     let Some(host) = this.slot().map(|s| s.host.clone()) else { return };
                     let id = drop.clone();
-                    kit::confirm("Remove held work?".into(), "The lead won\u{2019}t start it, and it can\u{2019}t be brought back.", "Remove", window, cx, move |window, cx| {
+                    kit::confirm(t!("Remove held work?").into(), t!("The lead won\u{2019}t start it, and it can\u{2019}t be brought back."), t!("Remove"), window, cx, move |window, cx| {
                         kit::go(host.drop_backlog(&id), window, cx, |(), _, _| {});
                     });
                 }));
@@ -291,8 +299,8 @@ impl Shell {
             v_flex()
                 .flex_none()
                 .gap(px(12.))
-                .child(section("Held for later", note, cx))
-                .children(error.map(|e| div().text_size(px(13.)).text_color(rail.needtx).child(format!("The held work couldn't be read: {e}"))))
+                .child(section(t!("Held for later"), note, cx))
+                .children(error.map(|e| div().text_size(px(13.)).text_color(rail.needtx).child(t!("The held work couldn't be read: {error}", error = e))))
                 .children(rows)
                 .into_any_element(),
         )
@@ -325,8 +333,10 @@ impl Shell {
                 let count = format!("{}{}", if estimate { "≈ " } else { "" }, tokens(p.count));
                 #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
                 let part = (p.count as f64 / most as f64) as f32;
+                let tokens_text = lang::tr(&p.tokens);
+                let label = if estimate { t!("{label}, {tokens}, an estimate", label = p.label, tokens = tokens_text) } else { t!("{label}, {tokens}", label = p.label, tokens = tokens_text) };
                 let row = parts::plain(SharedString::from(key), 8., None, cx)
-                    .accessibility_label(SharedString::from(format!("{}, {}{}", p.label, p.tokens, if estimate { ", an estimate" } else { "" })))
+                    .accessibility_label(SharedString::from(label))
                     .flex_none()
                     .w_full()
                     .h(px(30.))
@@ -346,8 +356,9 @@ impl Shell {
                             .child(div().flex_1().h(px(5.)).rounded_full().bg(rail.track).child(div().h(px(5.)).w(relative(part)).rounded_full().bg(parts::vendor_color(p.vendor.mark()))))
                             .child(div().w(px(64.)).flex_none().text_right().text_size(px(13.5)).font_weight(FontWeight(650.)).child(count)),
                     );
-                let note = estimate.then(|| if p.tokens_note.is_empty() { "An estimate".to_owned() } else { format!("An estimate: {}", p.tokens_note) });
-                let tip = if p.percent == "n/a" { p.percent_note.clone() } else { format!("{} of its week. {}", p.percent, p.percent_note) };
+                let note = estimate.then(|| if p.tokens_note.is_empty() { t!("An estimate").to_owned() } else { t!("An estimate: {note}", note = lang::tr(&p.tokens_note)) });
+                let percent_note = lang::tr(&p.percent_note).into_owned();
+                let tip = if p.percent == "n/a" { percent_note } else { t!("{percent} of its week. {note}", percent = p.percent, note = percent_note) };
                 v_flex()
                     .flex_none()
                     // Open, the row says under itself what the tooltip would, which lay over it.
@@ -360,10 +371,10 @@ impl Shell {
         v_flex()
             .flex_none()
             .gap(px(5.))
-            .child(section("Tokens used", note, cx))
-            .children(error.map(|e| div().text_size(px(13.)).text_color(rail.needtx).child(format!("The tokens couldn't be read: {e}"))))
+            .child(section(t!("Tokens used"), note, cx))
+            .children(error.map(|e| div().text_size(px(13.)).text_color(rail.needtx).child(t!("The tokens couldn't be read: {error}", error = e))))
             .when(unread, |el| el.child(kit::skeleton(2, cx)))
-            .when(rows.is_empty() && !unread && error.is_none(), |el| el.child(super::nothing("Nothing counted yet", cx)))
+            .when(rows.is_empty() && !unread && error.is_none(), |el| el.child(super::nothing(t!("Nothing counted yet"), cx)))
             .children(rows)
             .into_any_element()
     }
@@ -404,15 +415,18 @@ fn pr_row(p: &OverviewPr, repo: Option<OtherRepo>, cx: &App) -> AnyElement {
     let rail = Rail::of(cx);
     let pr = p.pull_request.clone().unwrap_or_default();
     let (word, color) = match (pr.draft, pr.checks.as_str()) {
-        (true, _) => ("draft", rail.muted),
-        (_, "failing") => ("checks failing", rail.del),
-        (_, "pending") => ("checks running", rail.needtx),
-        (_, "pass") => ("checks passed", rail.done),
-        _ => ("open", rail.muted),
+        (true, _) => (t!("draft"), rail.muted),
+        (_, "failing") => (t!("checks failing"), rail.del),
+        (_, "pending") => (t!("checks running"), rail.needtx),
+        (_, "pass") => (t!("checks passed"), rail.done),
+        _ => (t!("open", "state"), rail.muted),
     };
-    let held = if pr.held { ", held by you" } else { "" };
     let title = if p.about.is_empty() { p.agent_name.clone() } else { p.about.clone() };
-    let line = format!("#{}, {word}{held}", pr.number);
+    let line = if pr.held {
+        t!("#{number}, {word}, held by you", number = pr.number, word = word)
+    } else {
+        t!("#{number}, {word}", number = pr.number, word = word)
+    };
     let row = h_flex().w_full().gap(px(11.)).items_center().child(parts::icon(if pr.draft { IconName::GitPullRequestDraft } else { IconName::GitPullRequest }, 17.).text_color(color)).child(
         v_flex()
             .flex_1()
@@ -425,7 +439,7 @@ fn pr_row(p: &OverviewPr, repo: Option<OtherRepo>, cx: &App) -> AnyElement {
     }
     let (open, url) = (pr.url.clone(), SharedString::from(pr.url.clone()));
     let button = parts::plain(SharedString::from(format!("open-pr-{url}")), 10., None, cx)
-        .accessibility_label(SharedString::from(format!("Open pull request {title}, {line}")))
+        .accessibility_label(SharedString::from(t!("Open pull request {title}, {line}", title = title, line = line)))
         .flex_none()
         .w_full()
         .on_click(move |_, _, cx| cx.open_url(&open))
