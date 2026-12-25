@@ -74,7 +74,7 @@ func (d *Daemon) goRefusal(model string) error {
 }
 
 // openCodeDelisted says that OpenCode's own catalogs (Zen and Go) no longer have a model, as when a free one's time is
-// over; "" while they do, or when that isn't known: no listing read yet, a model of another provider, or an added
+// over; "" while they do, or when that isn't known: no listing read yet, or none of the provider's models in it, a model of another provider, or an added
 // account, whose listing is its own.
 func (d *Daemon) openCodeDelisted(account, model string) string {
 	if account != "" || model == opencode.FreeFamily || !strings.HasPrefix(model, opencodeGoPrefix) && !strings.HasPrefix(model, "opencode/") {
@@ -82,10 +82,16 @@ func (d *Daemon) openCodeDelisted(account, model string) string {
 	}
 	d.rt.openCode.mu.Lock()
 	defer d.rt.openCode.mu.Unlock()
-	if len(d.rt.openCode.listed) == 0 || d.rt.openCode.listed[model] {
+	if d.rt.openCode.listed[model] {
 		return ""
 	}
-	return "OpenCode no longer lists " + model
+	provider, _, _ := strings.Cut(model, "/")
+	for m := range d.rt.openCode.listed {
+		if strings.HasPrefix(m, provider+"/") {
+			return "OpenCode no longer lists " + model
+		}
+	}
+	return "" // none of that provider's: a login that is gone, not a model
 }
 
 // allowGoChain drops the Go models the host doesn't allow from a chain, so a pick falls through to the next model.
