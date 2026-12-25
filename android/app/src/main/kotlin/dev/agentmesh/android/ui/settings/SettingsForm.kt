@@ -1,10 +1,12 @@
 package dev.agentmesh.android.ui.settings
 
 import dev.agentmesh.android.lang.t
+import dev.agentmesh.gen.agentmesh.v1.Setting
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
@@ -91,6 +93,40 @@ fun fromText(type: String, c: Control, text: String): Parsed = when (c) {
         else Parsed.Ok(JsonPrimitive(if (autoOrNumber) t else text))
     }
     else -> Parsed.Ok(JsonPrimitive(text))
+}
+
+/** Whether a setting names a secret in the knowledge store. */
+fun isSecretName(s: Setting): Boolean {
+    val last = s.key.substringAfterLast('.')
+    return last == "secret" || last.endsWith("_secret") || last == "secret_name" || s.schema.summary.lowercase().contains("secret in the knowledge store")
+}
+
+/** Whether resetting [s] can lose something the user typed or bound, or a secret's name. */
+fun asksOnReset(s: Setting): Boolean {
+    if (isSecretName(s)) return true
+    val c = controlFor(s.schema.type, s.schema.choicesList)
+    return c !is Control.Bool && c !is Control.Select && c !is Control.Multi
+}
+
+/** Whether [v] holds nothing (null, blank string, empty array or empty object). */
+fun isEmptyValue(v: JsonElement): Boolean = when (v) {
+    is JsonNull -> true
+    is JsonPrimitive -> v.isString && v.content.isBlank()
+    is JsonArray -> v.isEmpty()
+    is JsonObject -> v.isEmpty()
+}
+
+/** Short single-line preview of [v], or empty when [v] holds nothing. */
+fun valuePreview(c: Control, v: JsonElement, formatChord: (String) -> String = { it }): String {
+    if (isEmptyValue(v)) return ""
+    val raw = when (c) {
+        Control.Lines -> v.asStrings().joinToString(", ")
+        Control.RawJson -> Json.encodeToString(JsonElement.serializer(), v)
+        is Control.Chord -> formatChord(toText(c, v))
+        else -> toText(c, v)
+    }
+    val oneLine = raw.replace(Regex("\\s+"), " ").trim()
+    return if (oneLine.length > 80) oneLine.take(79) + "…" else oneLine
 }
 
 fun JsonElement.asBool(): Boolean = (this as? JsonPrimitive)?.booleanOrNull ?: false

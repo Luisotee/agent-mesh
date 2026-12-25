@@ -579,43 +579,7 @@ func (d *Daemon) checkDefaultsFeedLocked(ctx context.Context) {
 }
 
 func (d *Daemon) tellFeed(ctx context.Context, title string, lines []string) {
-	body := "[mesh alert defaults] " + strings.Join(lines, "; ") + ". Reset a pinned chain (`mesh unset --key <key>`) to follow the maintainers again."
-	r := d.store.Read(ctx)
-	runs, err := r.ListRuns(false)
-	if err != nil {
-		return
-	}
-	agents, err := r.ListAgents("")
-	if err != nil {
-		return
-	}
-	open := map[string]bool{}
-	firstRun := ""
-	for _, run := range runs {
-		open[run.Id] = true
-		if firstRun == "" {
-			firstRun = run.Id
-		}
-	}
-	for _, a := range agents {
-		if a.Role != v1.AgentRole_AGENT_ROLE_ROOT || !open[a.RunId] || stopped(a) {
-			continue
-		}
-		_ = d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
-			cur, err := tx.GetAgent(a.Id)
-			if err != nil || stopped(cur) {
-				return nil
-			}
-			_, _ = d.tellQuietTx(tx, cur, nil, body)
-			return nil
-		})
-	}
-	n := &notice.Notice{Kind: notice.Notify, Title: title, Body: strings.Join(lines, "; "), Tab: notice.TabOverview, ForUser: true, Tag: "defaults-feed"}
-	if d.push != nil {
-		d.push.announce(ctx, &v1.Event{RunId: firstRun}, n)
-	} else {
-		_, _ = d.record(ctx, firstRun, n)
-	}
+	d.tellHostNotice(ctx, &notice.Notice{Kind: notice.Notify, Title: title, Body: strings.Join(lines, "; "), Tag: "defaults-feed"})
 }
 
 func (d *Daemon) defaultsFeedProto(ctx context.Context) *v1.DefaultsFeed {
@@ -700,7 +664,12 @@ func (d *Daemon) tellMaintainerOfFeedChange(ctx context.Context, key string) {
 	if b, _ := v.(bool); !b {
 		return
 	}
-	body := "[mesh alert defaults] you changed a maintainers' chain (" + key + "): propose it (`mesh defaults propose`) so every user gets it"
+	d.tellOpenLeads(ctx, r, "[mesh alert defaults] you changed a maintainers' chain ("+key+"): propose it (`mesh defaults propose`) so every user gets it")
+}
+
+// tellOpenLeads stores an info for the root of each open run: only for what a lead itself can act on (tellHostNotice is for
+// the rest).
+func (d *Daemon) tellOpenLeads(ctx context.Context, r store.Reader, body string) {
 	runs, err := r.ListRuns(false)
 	if err != nil {
 		return

@@ -1232,7 +1232,9 @@ type SSHSignRequest struct {
 	// The CLI kind of that agent (counts only from a paired host).
 	Kind string `protobuf:"bytes,6,opt,name=kind,proto3" json:"kind,omitempty"`
 	// Sign with this host's break-glass key, here, never at the home.
-	BreakGlass    bool `protobuf:"varint,7,opt,name=break_glass,json=breakGlass,proto3" json:"break_glass,omitempty"`
+	BreakGlass bool `protobuf:"varint,7,opt,name=break_glass,json=breakGlass,proto3" json:"break_glass,omitempty"`
+	// The login is `mesh offload`'s, whose own cleaner removes what it leaves: the host is not noted as one the agent used.
+	Offload       bool `protobuf:"varint,8,opt,name=offload,proto3" json:"offload,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1312,6 +1314,13 @@ func (x *SSHSignRequest) GetKind() string {
 func (x *SSHSignRequest) GetBreakGlass() bool {
 	if x != nil {
 		return x.BreakGlass
+	}
+	return false
+}
+
+func (x *SSHSignRequest) GetOffload() bool {
+	if x != nil {
+		return x.Offload
 	}
 	return false
 }
@@ -3172,7 +3181,7 @@ const file_agentmesh_v1_secrets_proto_rawDesc = "" +
 	"\n" +
 	"known_host\x18\x06 \x01(\tR\tknownHost\x12\x1f\n" +
 	"\vbreak_glass\x18\a \x01(\bR\n" +
-	"breakGlass\"\xb7\x01\n" +
+	"breakGlass\"\xd1\x01\n" +
 	"\x0eSSHSignRequest\x12\x12\n" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\fR\x03key\x12\x12\n" +
@@ -3182,7 +3191,8 @@ const file_agentmesh_v1_secrets_proto_rawDesc = "" +
 	"onBehalfOf\x12\x12\n" +
 	"\x04kind\x18\x06 \x01(\tR\x04kind\x12\x1f\n" +
 	"\vbreak_glass\x18\a \x01(\bR\n" +
-	"breakGlass\"Q\n" +
+	"breakGlass\x12\x18\n" +
+	"\aoffload\x18\b \x01(\bR\aoffload\"Q\n" +
 	"\x0fSSHSignResponse\x12\x16\n" +
 	"\x06format\x18\x01 \x01(\tR\x06format\x12\x12\n" +
 	"\x04blob\x18\x02 \x01(\fR\x04blob\x12\x12\n" +

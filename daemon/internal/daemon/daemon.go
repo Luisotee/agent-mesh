@@ -143,6 +143,8 @@ type Daemon struct {
 
 	// rerunMu guards rerunTried: the couriers whose question the periodic pass already re-ran (webapp_rerun.go).
 	rerunMu    sync.Mutex
+	remoteMu   sync.Mutex // guards the file of servers agents used (remote_scratch.go)
+	remoteBusy sync.Map   // host -> *sync.Mutex: one cleaning login at a time (remote_scratch.go)
 	followupMu sync.Mutex // one courier follow-up (check to store) at a time, so two asks cannot both pass (webapp_followup.go)
 	rerunTried map[string]bool
 	// waitsOver holds the closed runs with no event wait left to end (eventWaitPass alone uses it: one pass at a time).
@@ -248,9 +250,11 @@ type Daemon struct {
 	limitTried    sync.Map      // agent id -> when a limited reviewer's replacement was last tried
 	localWaits    sync.Map      // queued ask id -> localWait
 	patientWait   sync.Map      // run id -> patientReminder: a patient spawn was refused for a local slot; the root is told once it is free (pace.go)
-	orderMu       sync.Mutex    // guards orderCache
+	orderMu       sync.Mutex    // guards orderCache; taken before rt.local.mu and localHold.mu, never under them
 	orderCache    orderCached   // the last orderSnapshot, kept orderCacheFor (order.go)
 	orderTold     sync.Map      // run id -> holder run id: the run was told it yields the local engines to that run (order.go)
+	helloCLIs     helloPart[helloCLIInfo]
+	helloEngines  helloPart[[]*v1.LocalEngine]
 
 	speed atomic.Pointer[speedSnap] // the urgent pace's measured times (speed.go), rebuilt every ten minutes
 

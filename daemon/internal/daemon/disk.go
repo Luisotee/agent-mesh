@@ -13,8 +13,8 @@ import (
 
 // A full disk stops every agent at once (a worktree, a build, a conversation file all fail to write), and agent-mesh is one
 // of the things that fills it: a worktree per agent with its dependencies and builds. So when a watched disk (the one with the
-// daemon's state or its temp dir, the Windows drive under WSL, the build host's) passes `housekeeping.disk_alert_percent` used, the root of each open run gets one
-// `[mesh alert disk]` info and the user one notice. A disk's alert is not repeated while it stays over the line, nor
+// daemon's state or its temp dir, the Windows drive under WSL, the build host's) passes `housekeeping.disk_alert_percent` used, the user gets one
+// notice, and no agent is told. A disk's alert is not repeated while it stays over the line, nor
 // after a restart (the daemon keeps that it was sent in the store's meta table): only after it dropped below and passed it again.
 
 // diskAlertMeta is the meta key (with each watched disk's own ending) that holds "1" while an alert for the disk being over the line was sent.
@@ -39,14 +39,13 @@ type watchedDisk struct {
 	key   string  // what the meta key of its alert ends in
 	used  float64 // percent
 	where string
-	leads bool   // the open runs' roots are told too, not only the user
 	what  string // what the reader can do
 }
 
 func (d *Daemon) watchedDisks() []watchedDisk {
 	var out []watchedDisk
 	// Both the state's disk and the temp dir: /tmp is memory on some hosts and fills long before the state's disk.
-	own := watchedDisk{leads: true, what: "Agents stop when it is full. The daemon removes retired agents' worktrees, old database backups, idle " +
+	own := watchedDisk{what: "Agents stop when it is full. The daemon removes retired agents' worktrees, old database backups, idle " +
 		"worktrees' dependency folders, unused build folders, the Go cache over its cap and leftover temp folders by itself (the `housekeeping.*` settings); " +
 		"`mesh disk` lists what is left, by part, with the worktrees that hold work and the command that removes each, and the open runs, which are the user's to close or delete."}
 	for _, w := range []struct{ path, where string }{{d.paths.Dir, "The disk that holds the daemon's state"}, {os.TempDir(), "The temp dir"}} {
@@ -72,7 +71,7 @@ func (d *Daemon) watchedDisks() []watchedDisk {
 		}
 	}
 	if r, ok := d.offloadDisk(); ok {
-		out = append(out, watchedDisk{key: "_build_host", used: r.UsedPercent, where: "The disk of the build host " + r.Host, leads: true,
+		out = append(out, watchedDisk{key: "_build_host", used: r.UsedPercent, where: "The disk of the build host " + r.Host,
 			what: fmt.Sprintf("The offload user's files hold %s of it, and `mesh offload` cleans what it leaves there by itself: the rest is the host's own.", sizeText(r.OwnBytes))})
 	}
 	return out
@@ -104,12 +103,12 @@ func (d *Daemon) diskAlertPass(ctx context.Context) {
 		if err := d.putDiskAlerted(ctx, key, "1"); err != nil {
 			return
 		}
-		d.sendDiskAlert(ctx, w, limit)
+		d.sendDiskAlert(ctx, w)
 		// Room is needed now, not at the next pass; but never as the first pass of an install (housekeepingStart).
 		if w.key == "" && d.hkPassed.Load() {
 			d.goBG(func() {
-				d.tmpSweepPass(ctx)
-				d.housekeepingPass(ctx)
+				d.tmpSweepPass(ctx, "disk_pressure")
+				d.housekeepingPassTrigger(ctx, "disk_pressure")
 			})
 		}
 	}
@@ -119,52 +118,21 @@ func (d *Daemon) putDiskAlerted(ctx context.Context, key, v string) error {
 	return d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error { return tx.PutMeta(key, v) })
 }
 
-func (d *Daemon) sendDiskAlert(ctx context.Context, w watchedDisk, limit int) {
-	r := d.store.Read(ctx)
-	runs, err := r.ListRuns(false) // the open ones
-	if err != nil {
-		return
+func (d *Daemon) sendDiskAlert(ctx context.Context, w watchedDisk) {
+	d.tellHostNotice(ctx, &notice.Notice{Kind: notice.Error, Title: fmt.Sprintf("%s is %.0f%% full", w.where, w.used), Body: w.what, Tag: "disk" + w.key})
+}
+
+// tellHostNotice tells the user something about this host as a whole, once and directly. No agent is told: no lead can act on
+// it, and each would only say it to the user again. The notice hangs on an open run, where the apps show it.
+func (d *Daemon) tellHostNotice(ctx context.Context, n *notice.Notice) {
+	n.Tab, n.ForUser = notice.TabOverview, true
+	runID := ""
+	if runs, err := d.store.Read(ctx).ListRuns(false); err == nil && len(runs) > 0 {
+		runID = runs[0].Id
 	}
-	agents, err := r.ListAgents("")
-	if err != nil {
-		return
-	}
-	open := map[string]bool{}
-	firstRun := ""
-	for _, run := range runs {
-		open[run.Id] = true
-		if firstRun == "" {
-			firstRun = run.Id
-		}
-	}
-	body := fmt.Sprintf("[mesh alert disk] %s is %.0f%% used (the line is %d%%). Tell the user. %s Nothing for you to send; this is told once until the disk drops below the line and passes it again.",
-		w.where, w.used, limit, w.what)
-	for _, a := range agents {
-		if !w.leads || a.Role != v1.AgentRole_AGENT_ROLE_ROOT || !open[a.RunId] || stopped(a) {
-			continue
-		}
-		delivered := false
-		err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
-			cur, err := tx.GetAgent(a.Id)
-			if err != nil || stopped(cur) {
-				return nil
-			}
-			if _, err := storeMessage(tx, cur, v1.MessageType_MESSAGE_TYPE_INFO, body); err != nil {
-				return err
-			}
-			delivered = true
-			return nil
-		})
-		if err == nil && delivered {
-			d.deliverSoon(a.Id)
-		}
-	}
-	n := &notice.Notice{Kind: notice.Error, Title: fmt.Sprintf("%s is %.0f%% full", w.where, w.used),
-		Body: w.what,
-		Tab:  notice.TabOverview, ForUser: true, Tag: "disk" + w.key}
 	if d.push != nil {
-		d.push.announce(ctx, &v1.Event{RunId: firstRun}, n)
+		d.push.announce(ctx, &v1.Event{RunId: runID}, n)
 	} else {
-		_, _ = d.record(ctx, firstRun, n)
+		_, _ = d.record(ctx, runID, n)
 	}
 }

@@ -12,7 +12,7 @@ import { chordFromEvent, displayChord, parseChord, sameChord } from '@/keys'
 import { hostLocalEngines } from '@/local-engines'
 import { cn } from '@/lib/utils'
 import type { HostRuntime } from '@/model'
-import { controlFor, fromText, labelOf, PER_PROJECT, sectionsOf, toText, type Control } from '@/settings-form'
+import { asksOnReset, controlFor, fromText, isEmptyValue, isSecretName, labelOf, PER_PROJECT, sectionsOf, toText, valuePreview, type Control } from '@/settings-form'
 import { themes } from '@/theme'
 import { ask } from '../ask'
 import { takenByBrowser } from '../keys'
@@ -28,7 +28,7 @@ import { PushRow } from './push'
 import { chooseLanguage, chosenLanguage, en, LANGUAGES, t, tr, currentLanguage } from '@/lang'
 
 /** Settings that do nothing in a browser: a window's own, and the second key of the search, which its row shows. */
-const NOT_HERE = new Set(['app.dock.new_agents', 'app.tray.close_to_tray'])
+const NOT_HERE = new Set(['app.dock.new_agents', 'app.tray.close_to_tray', 'local.prefer'])
 const PALETTE_TOO = 'app.keys.search'
 const LOCAL = en('Local models')
 const CLI_IDS = ['claude', 'agy', 'opencode', 'opencode-go', 'copilot', 'codex', 'cursor', 'grok']
@@ -188,6 +188,48 @@ function Line({ name, about, inner, children, setting, below }: { name: string; 
   )
 }
 
+function resetReason(s: Setting): string {
+  const control = controlOf(s)
+  const current = valuePreview(control, json(s.value), displayChord)
+  const fallback = valuePreview(control, json(s.default), displayChord)
+  const maintainers = s.defaultSource.startsWith('maintainers:')
+  const secret = isSecretName(s.key, s.schema?.summary ?? '')
+  if (current && fallback) {
+    return secret
+      ? t('Replaces “{current}” with the default ({fallback}). The stored secret itself stays.', { current, fallback })
+      : t('Replaces “{current}” with the default ({fallback}).', { current, fallback })
+  }
+  if (current && maintainers) {
+    return secret
+      ? t('Removes “{current}” and follows the maintainers’ default. The stored secret itself stays.', { current })
+      : t('Removes “{current}” and follows the maintainers’ default.', { current })
+  }
+  if (current) {
+    return secret
+      ? t('Removes “{current}” and leaves it unset. The stored secret itself stays.', { current })
+      : t('Removes “{current}” and leaves it unset.', { current })
+  }
+  if (fallback) {
+    return secret
+      ? t('Replaces the empty value you set with the default ({fallback}). The stored secret itself stays.', { fallback })
+      : t('Replaces the empty value you set with the default ({fallback}).', { fallback })
+  }
+  if (maintainers) {
+    return secret
+      ? t('Clears what you set and follows the maintainers’ default. The stored secret itself stays.')
+      : t('Clears what you set and follows the maintainers’ default.')
+  }
+  return secret
+    ? t('Clears what you set and falls back to the default. The stored secret itself stays.')
+    : t('Clears what you set and falls back to the default.')
+}
+
+function clearReason(s: Setting, current: string): string {
+  return isSecretName(s.key, s.schema?.summary ?? '')
+    ? t('Removes “{current}” and leaves it empty. The stored secret itself stays.', { current })
+    : t('Removes “{current}” and leaves it empty.', { current })
+}
+
 function SettingRow({ host, setting: s, name = tr(labelOf(s)), more, inner }: { host: HostRuntime; setting: Setting; name?: string; more?: ReactNode; inner?: boolean }) {
   const app = useApp()
   const second = useHostState(host, (st) => (s.key === 'app.keys.palette' ? st.settings[PALETTE_TOO] : undefined))
@@ -195,8 +237,7 @@ function SettingRow({ host, setting: s, name = tr(labelOf(s)), more, inner }: { 
   const [note, setNote] = useState('')
   const reset = (of: Setting, as: string) => {
     const run = () => resetSetting(host.client, of.key)
-    // A list or JSON the user wrote is gone for good once reset.
-    if (['lines', 'json'].includes(controlOf(of).kind)) ask({ title: t('Reset {name}?', { name: as }), text: t('What you set is discarded.'), action: t('Reset'), danger: true, run })
+    if (asksOnReset(of)) ask({ title: t('Reset {name}?', { name: as }), text: resetReason(of), action: t('Reset'), danger: true, run })
     else void tell(app, run)
   }
   const undo = (of: Setting, as: string) => of.isSet && !readOnly && <IconButton icon={Undo2} label={t('Reset {name}', { name: as })} size={17} onClick={() => reset(of, as)} />
@@ -244,7 +285,7 @@ function ControlOf({ host, setting: s, name, say, disabled }: { host: HostRuntim
       )
     }
     case 'shortcut':
-      return <Chord host={host} id={s.key} name={name} value={typeof now === 'string' ? now : ''} bare={!!control.bare} save={(v) => void set(v)} say={say} disabled={disabled} />
+      return <Chord host={host} id={s.key} name={name} value={typeof now === 'string' ? now : ''} bare={!!control.bare} save={(v) => void set(v)} clear={() => ask({ title: t('Clear {name}?', { name }), text: clearReason(s, displayChord(typeof now === 'string' ? now : '')), action: t('Clear'), danger: true, run: () => setSetting(host.client, s.key, '') })} say={say} disabled={disabled} />
     default: { // lang:ok: code
       const text = toText(control, now)
       const shown = control.kind === 'json' ? t('Edit') : control.kind === 'lines' ? (Array.isArray(now) && now.length > 0 ? (now.length === 1 ? String(now[0]) : t('{n} set', { n: now.length })) : t('None')) : text || t('Not set')
@@ -254,6 +295,11 @@ function ControlOf({ host, setting: s, name, say, disabled }: { host: HostRuntim
         run: async (v) => {
           const p = fromText(s.schema?.type ?? 'json', control, v.raw('v'))
           if (!p.ok) throw new Error(p.error.charAt(0).toUpperCase() + p.error.slice(1))
+          if (asksOnReset(s) && !isEmptyValue(now) && isEmptyValue(p.value)) {
+            const current = valuePreview(control, now, displayChord)
+            setTimeout(() => ask({ title: t('Clear {name}?', { name }), text: clearReason(s, current), action: t('Clear'), danger: true, run: () => setSetting(host.client, s.key, p.value) }), 0)
+            return
+          }
           await setSetting(host.client, s.key, p.value)
         },
       })
@@ -266,7 +312,7 @@ function ControlOf({ host, setting: s, name, say, disabled }: { host: HostRuntim
 const BARE = ['Escape', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown'] // lang:ok: key names
 
 /** A shortcut: a click, then the keys. Escape leaves it, Backspace takes it away; one another command has is refused, since the second would be dead. */
-function Chord({ host, id, name, value, bare, save, say, disabled }: { host: HostRuntime; id: string; name: string; value: string; bare: boolean; save: (v: string) => void; say: (why: string) => void; disabled: boolean }) {
+function Chord({ host, id, name, value, bare, save, clear, say, disabled }: { host: HostRuntime; id: string; name: string; value: string; bare: boolean; save: (v: string) => void; clear: () => void; say: (why: string) => void; disabled: boolean }) {
   const settings = useHostState(host, (s) => s.settings)
   const [recording, setRecording] = useState(false)
   const other = (chord: string): string | undefined => {
@@ -283,7 +329,11 @@ function Chord({ host, id, name, value, bare, save, say, disabled }: { host: Hos
     e.stopPropagation()
     const held = e.ctrlKey || e.altKey || e.metaKey || e.shiftKey
     if (e.key === 'Escape' && !bare) return setRecording(false)
-    if (e.key === 'Backspace' && !held) return setRecording(false), save('')
+    if (e.key === 'Backspace' && !held) {
+      setRecording(false)
+      if (value) clear()
+      return
+    }
     const chord = chordFromEvent(e.nativeEvent)
     if (!chord) return
     if (bare && !chord.includes('+') && !BARE.includes(chord) && !/^F\d+$/.test(chord)) return say(t('{keys} alone would fire while typing. Add Ctrl or Alt.', { keys: displayChord(chord) }))

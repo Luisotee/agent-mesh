@@ -117,6 +117,7 @@ type CatalogCell struct {
 // default or top-tier pick may use only when that credit is configured.
 type CatalogRoute struct {
 	ID        string         `json:"id"`
+	Aliases   []string       `json:"aliases,omitempty"`
 	FitDelta  map[string]int `json:"fit_delta,omitempty"`
 	NamedOnly bool           `json:"named_only,omitempty"`
 	PayPerUse bool           `json:"pay_per_use,omitempty"`
@@ -493,6 +494,11 @@ func validateCatalog(models map[string]CatalogModel, strict bool) error {
 			// route already has, so only a strict catalog (the feed) must name every route's id.
 			if strict && strings.TrimSpace(rt.ID) == "" {
 				return fmt.Errorf("chains: models[%q].routes[%q] has no id", key, cli)
+			}
+			for _, al := range rt.Aliases {
+				if strings.TrimSpace(al) == "" || strings.ContainsAny(al, " \t\n") {
+					return fmt.Errorf("chains: models[%q].routes[%q].aliases names %q: non-empty model id with no spaces", key, cli, al)
+				}
 			}
 			for kind, delta := range rt.FitDelta {
 				if !slices.Contains(CatalogKinds, kind) {

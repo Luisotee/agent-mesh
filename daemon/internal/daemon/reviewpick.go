@@ -382,7 +382,7 @@ func (d *Daemon) pinnedPick(r store.Reader, kind, model, top, freeOff, run strin
 	// loading, GPU-held, off) is refused or passed over with the engine's reason — including when named explicitly, so
 	// a review round never silently takes a second seat on a taken engine.
 	if d.isLocal(kind, model) {
-		why, _ := d.localSlotCheck(r, run, top, model, "", patient)
+		why, _ := d.localSlotCheck(r, run, top, model, "", patient, false)
 		if why != "" {
 			return reviewerPick{}, model + " on " + kind + ": " + why
 		}

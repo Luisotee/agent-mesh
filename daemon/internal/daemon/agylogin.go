@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -13,7 +14,8 @@ import (
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter"
 	"github.com/Luisotee/agent-mesh/daemon/internal/adapter/agy"
 	"github.com/Luisotee/agent-mesh/daemon/internal/fsutil"
-	"github.com/Luisotee/agent-mesh/daemon/internal/store"
+	"github.com/Luisotee/agent-mesh/daemon/internal/notice"
+	"github.com/Luisotee/agent-mesh/daemon/internal/say"
 )
 
 // agyLoginRetry is how long meshd leaves agy alone after a probe of it tried to open a login, unless agy's token
@@ -104,9 +106,6 @@ func (d *Daemon) clearAgyLogin(account string) {
 	d.forgetReserveAlert(agyLoginAlertKeyFor(account)) // the next time agy needs a login, the roots are told again
 }
 
-// agyAlertPlannedHook is a test seam (nil in production): the login alert's claim made, before its message is stored.
-var agyAlertPlannedHook func()
-
 // agyLoginAlertKey is the alert's key: one per run while the condition lasts (a day at most), however often the
 // record is renewed. An added account's key carries its id.
 func agyLoginAlertKeyFor(account string) string {
@@ -146,66 +145,27 @@ func (d *Daemon) accountsOf(ctx context.Context, kind string) []string {
 	return out
 }
 
-// agyLoginAlertPass tells the root of each open run that has an agy agent on this account that agy needs a login, once
-// while it does (and again a day later if it still does): the agents' own turns fail the same way. The record is
-// renewed every half hour or so while agy stays logged out, so the alert is keyed on the condition, not on the record.
+// agyLoginAlertPass tells the user that agy needs a login on this account while a live agent uses it: once while it does (and
+// again a day later if it still does). Only the user can log in, so no agent is told: the turns of those that use agy fail
+// with the same words. The record is renewed every half hour or so while agy stays logged out, so the notice is keyed on
+// the condition, not on the record.
 func (d *Daemon) agyLoginAlertPass(ctx context.Context, account string) {
 	if _, err := os.Stat(d.paths.AgyLoginNeededFor(account)); err != nil {
 		return // nothing recorded: no clock read, no work
 	}
 	now := d.now()
-	since, _ := d.agyLoginState(account, now)
-	if since.IsZero() {
+	if since, _ := d.agyLoginState(account, now); since.IsZero() {
 		return
 	}
-	r := d.store.Read(ctx)
-	agents, err := r.ListAgents("")
-	if err != nil {
+	agents, err := d.store.Read(ctx).ListAgents("")
+	if err != nil || !slices.ContainsFunc(agents, func(a *v1.Agent) bool { return !stopped(a) && a.Kind == agy.Kind && a.Account == account }) {
 		return
 	}
-	leads := map[string]*v1.Agent{}
-	usesAgy := map[string]bool{}
-	for _, a := range agents {
-		if stopped(a) {
-			continue
-		}
-		if a.Role == v1.AgentRole_AGENT_ROLE_ROOT {
-			leads[a.RunId] = a
-		} else if a.Kind == agy.Kind && a.Account == account {
-			usesAgy[a.RunId] = true
-		}
+	if !d.claimReserveAlert("", agyLoginAlertKeyFor(account), now, now.Add(24*time.Hour)) {
+		return
 	}
-	key := agyLoginAlertKeyFor(account)
-	for runID, lead := range leads {
-		if !usesAgy[runID] {
-			continue
-		}
-		if !d.claimReserveAlert(runID, key, now, now.Add(24*time.Hour)) {
-			continue
-		}
-		body := fmt.Sprintf("[mesh alert login agy] %s. Tell the user: agy workers can't start a turn until it is logged in. "+
-			"Nothing for you to send; the daemon looks again by itself once the login is done.", agyLoginNoteFor(account))
-		if agyAlertPlannedHook != nil {
-			agyAlertPlannedHook()
-		}
-		var delivered bool
-		err := d.store.Write(ctx, meshdActor, "", func(tx *store.Tx) error {
-			cur, err := tx.GetAgent(lead.Id)
-			if err != nil || stopped(cur) {
-				return nil
-			}
-			if _, err := storeMessage(tx, cur, v1.MessageType_MESSAGE_TYPE_INFO, body); err != nil {
-				return err
-			}
-			delivered = true
-			return nil
-		})
-		if err != nil || !delivered {
-			d.unclaimReserveAlert(runID, key)
-			continue
-		}
-		d.deliverSoon(lead.Id)
-	}
+	d.tellHostNotice(ctx, &notice.Notice{Kind: notice.Error, Title: say.Say("Antigravity needs a login"),
+		Body: say.Say("{note}. Its agents can't start a turn until then; they go on by themselves after it.", agyLoginNoteFor(account)), Tag: "agy-login" + account})
 }
 
 // anyFileExists reports whether one of the files exists.

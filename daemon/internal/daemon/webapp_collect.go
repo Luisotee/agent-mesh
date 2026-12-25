@@ -502,7 +502,7 @@ func (d *Daemon) collectSubmittedCourier(ctx context.Context, agentID string) {
 				return
 			}
 		case "limit":
-			d.limitCourierCollect(ctx, r, w, a, rec, signal)
+			d.limitCourierCollect(ctx, r, w, a, rec, d.webappUsageNow(ctx, w), signal)
 			return
 		case "stalled":
 			// The research never started, so the page has no report to extract: the signal says what became of its button.
@@ -734,6 +734,14 @@ func (d *Daemon) finishCourierCollect(ctx context.Context, w *webappRecipe, bin 
 		d.handBackCourier(ctx, a, rec, why)
 		return
 	}
+	rd, limited := d.webappLimitReply(ctx, w, reportBody(text))
+	if ctx.Err() != nil {
+		return // the daemon is stopping: the record stays, and the next start reads the page again
+	}
+	if limited {
+		d.limitCourierCollect(ctx, d.store.Read(ctx), w, a, rec, rd, "the app says: "+cutLine(strings.Join(strings.Fields(reportBody(text)), " "), 200))
+		return
+	}
 	// The report's charts (and the browsed-sources file) go to this collection's own folder under the run's
 	// out folder (a folder per task: a follow-up's chart-1.png must not overwrite the first answer's, and its
 	// `done` lists only what this collection moved), their paths fixed in the text.
@@ -865,13 +873,48 @@ func reportVerdict(text string) string {
 	return ""
 }
 
+const (
+	// webappDoubtHold is the hold for a limit notice the site's own meter contradicts (every window has room): short, so a
+	// misread page costs minutes and the next ask tries the app again, while a limit the meter does not show still holds.
+	webappDoubtHold = 30 * time.Minute
+	// webappSpent is the used percentage at which the meter confirms that a site is at its limit: an app with quota left can still have answered.
+	webappSpent = 100
+	// webappNearSpent is the used percentage under which a window still has room, whatever its reset time says.
+	webappNearSpent = 90
+)
+
+// webappLimitReply is whether a finished reply is the app's limit notice in words the wait script does not know: short,
+// with one of the recipe's limit words, and the site's meter (read now) is spent. The words alone prove nothing: a
+// short answer about usage limits has them too.
+func (d *Daemon) webappLimitReply(ctx context.Context, w *webappRecipe, body string) (webappReading, bool) {
+	low := strings.ToLower(strings.Join(strings.Fields(body), " "))
+	if len(low) >= 600 || !slices.ContainsFunc(w.LimitText, func(s string) bool { return strings.Contains(low, strings.ToLower(s)) }) {
+		return webappReading{}, false
+	}
+	rd := d.webappUsageNow(ctx, w)
+	return rd, rd.usedTo(webappSpent)
+}
+
+// usedTo is whether a window of the reading is used to a percentage or more.
+func (rd webappReading) usedTo(percent float64) bool {
+	return slices.ContainsFunc(rd.Windows, func(u webappWindow) bool { return u.Used >= percent })
+}
+
 // limitCourierCollect holds the limited thing (the Deep Research tool, else the picked model when known, else the
 // site) and fails the courier, as COURIER.md has a model do today. The hold uses the recipe's default length, or
-// the app's own meter when it shows the reset.
-func (d *Daemon) limitCourierCollect(ctx context.Context, r store.Reader, w *webappRecipe, a *v1.Agent, rec courierCollect, signal string) {
+// the app's own meter when it shows the reset; it is short when that meter (`rd`, read now) still shows room.
+func (d *Daemon) limitCourierCollect(ctx context.Context, r store.Reader, w *webappRecipe, a *v1.Agent, rec courierCollect, rd webappReading, signal string) {
+	if ctx.Err() != nil {
+		return // the daemon is stopping: the record stays, and the next start looks at the page again
+	}
 	now := d.nowTime()
 	until := now.Add(w.holdFor())
-	if meter := d.webappUsageHold(r, d.webappUsageRead(w), now); meter.After(until) {
+	meter := d.webappUsageHold(r, rd, now)
+	doubt := len(rd.Windows) > 0 && meter.IsZero() && !rd.usedTo(webappNearSpent) && w.holdFor() > webappDoubtHold
+	switch {
+	case doubt:
+		until = now.Add(webappDoubtHold)
+	case meter.After(until):
 		until = meter
 	}
 	if max := now.Add(webappHoldMax); until.After(max) {
@@ -880,6 +923,9 @@ func (d *Daemon) limitCourierCollect(ctx context.Context, r store.Reader, w *web
 	why := "the page shows a limit"
 	if signal != "" {
 		why += ": " + signal
+	}
+	if doubt {
+		why += " (its meter still shows room, so the hold is short)"
 	}
 	key := w.Name // the site
 	kind := "site"
@@ -903,7 +949,7 @@ func (d *Daemon) limitCourierCollect(ctx context.Context, r store.Reader, w *web
 	} else if err := d.setWebappHoldWhy(w.Name, key, cutLine(why, 300), false); err != nil {
 		d.log.Warn("keeping a web app hold's reason", "site", w.Name, "error", err)
 	}
-	d.failCourierCollect(ctx, a, rec, fmt.Sprintf("the page shows a limit: the %s is held until %s", kind, until.UTC().Format(time.RFC3339)))
+	d.failCourierCollect(ctx, a, rec, fmt.Sprintf("%s\nThe %s is held until %s", why, kind, until.UTC().Format(time.RFC3339)))
 }
 
 // pickerLabelOf is the picker label a SUBMITTED picker's line names, when the catalog lists it for the site.

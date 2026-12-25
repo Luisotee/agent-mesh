@@ -9,7 +9,7 @@ use agent_mesh_client::json::to_value;
 use agent_mesh_client::lists::Project;
 use agent_mesh_client::models::cli_name;
 use agent_mesh_client::proto::{LocalEngine, LocalEngineState, ResetSettingRequest, SetSettingRequest, Setting};
-use agent_mesh_client::settings::{Control, PER_PROJECT, from_text, label, sections, to_text, value};
+use agent_mesh_client::settings::{Control, PER_PROJECT, asks_on_reset, default_value, from_text, is_empty_value, is_secret_name, label, sections, to_text, value, value_preview};
 use agent_mesh_client::words::repo_name;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -131,19 +131,33 @@ impl View {
     /// A field's value in a dialog, for what a row can't edit in place.
     fn edit(&self, s: Arc<Setting>, control: Control, window: &mut Window, cx: &mut Context<Self>) {
         let Some(host) = self.ctx.host.clone() else { return };
-        let text = to_text(&control, &value(&s));
+        let current_val = value(&s);
+        let text = to_text(&control, &current_val);
         let field = match control {
             Control::Lines => Field::text("value", t!("One on each line, the first one first"), 6, text),
             Control::Json => Field::text("value", "JSON", 8, text),
             _ => Field::line("value", t!("Value"), text),
         };
         let about = Field::note(s.schema.as_ref().map(|x| tr(&x.summary).into_owned()).unwrap_or_default());
-        let form = FormSpec { title: tr(label(&s)).into_owned(), about: "", verb: t!("Save"), fields: vec![field, about] };
+        let asked = tr(label(&s)).into_owned();
+        let form = FormSpec { title: asked.clone(), about: "", verb: t!("Save"), fields: vec![field, about] };
+        let (save_host, save_s, save_control, save_cur) = (host.clone(), s.clone(), control.clone(), current_val.clone());
         let save = move |v: &kit::Values| {
-            let value = from_text(&s, &control, v.raw("value"))?;
-            kit::sent(host.api().set_setting(SetSettingRequest { key: s.key.clone(), value: Some(to_value(&value)), ..Default::default() }))
+            let next = from_text(&save_s, &save_control, v.raw("value"))?;
+            if asks_on_reset(&save_s) && !is_empty_value(&save_cur) && is_empty_value(&next) {
+                return kit::sent(async move { Ok(Some(next)) });
+            }
+            let call = save_host.api().set_setting(SetSettingRequest { key: save_s.key.clone(), value: Some(to_value(&next)), ..Default::default() });
+            kit::sent(async move { call.await.map(|_| None) })
         };
-        kit::open_form(form, window, cx, save, |_, _, _| {});
+        kit::open_form(form, window, cx, save, move |pending, window, cx| {
+            let Some(next) = pending else { return };
+            let current = value_preview(&control, &current_val);
+            let (host, key) = (host.clone(), s.key.clone());
+            kit::confirm(t!("Clear {name}?", name = asked), clear_reason(&s, &current), t!("Clear"), window, cx, move |window, cx| {
+                kit::go(host.api().set_setting(SetSettingRequest { key: key.clone(), value: Some(to_value(&next)), ..Default::default() }), window, cx, |_, _, _| {});
+            });
+        });
     }
 
     fn control(&self, s: &Arc<Setting>, cx: &mut Context<Self>) -> AnyElement {
@@ -227,15 +241,33 @@ impl View {
         self.line(s, tr(label(s)).into_owned(), None, cx)
     }
 
+    fn reset_button(&self, id: SharedString, tip: String, s: &Arc<Setting>, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if !s.is_set {
+            return None;
+        }
+        let s = s.clone();
+        Some(
+            kit::icon_button(id, IconName::Undo2, tip, cx)
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    if !asks_on_reset(&s) {
+                        return this.reset(&s.key, window, cx);
+                    }
+                    let (me, key, asked) = (cx.entity(), s.key.clone(), tr(label(&s)).into_owned());
+                    kit::confirm(t!("Reset {name}?", name = asked), reset_reason(&s), t!("Reset"), window, cx, move |window, cx| {
+                        me.update(cx, |this, cx| this.reset(&key, window, cx));
+                    });
+                }))
+                .into_any_element(),
+        )
+    }
+
     /// A setting's row under `name`; `more` sits before its control.
     fn line(&self, s: &Arc<Setting>, name: String, more: Option<AnyElement>, cx: &mut Context<Self>) -> AnyElement {
         let rail = Rail::of(cx);
         let key = s.key.clone();
         let summary = s.schema.as_ref().map(|x| tr(&x.summary).into_owned()).unwrap_or_default();
         let control = self.control(s, cx);
-        // A list or JSON the user wrote is gone for good once reset.
-        let written = matches!(Control::of(s), Control::Lines | Control::Json);
-        let asked = name.clone();
+        let reset = self.reset_button(SharedString::from(format!("reset-{key}")), t!("Reset {name}", name = name), s, cx);
         h_flex()
             .w_full()
             .min_h(px(52.))
@@ -256,17 +288,7 @@ impl View {
                         .child(parts::icon(IconName::Info, 14.).text_color(rail.muted)),
                 )
             }))
-            .when(s.is_set, |el| {
-                el.child(kit::icon_button(SharedString::from(format!("reset-{key}")), IconName::Undo2, t!("Reset {name}", name = name), cx).on_click(cx.listener(move |this, _, window, cx| {
-                    if !written {
-                        return this.reset(&key, window, cx);
-                    }
-                    let (me, key) = (cx.entity(), key.clone());
-                    kit::confirm(t!("Reset {asked}?", asked = asked), t!("What you set is discarded."), t!("Reset"), window, cx, move |window, cx| {
-                        me.update(cx, |this, cx| this.reset(&key, window, cx));
-                    });
-                })))
-            })
+            .children(reset)
             .children(more)
             .children((s.key == "app.keys.palette").then(|| self.second_key(cx)).flatten())
             // Choices that don't fit beside the name start at the left under it.
@@ -277,9 +299,7 @@ impl View {
     /// The palette's second shortcut, shown in its row: two settings for one thing.
     fn second_key(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let s = self.ctx.state().settings.get(PALETTE_TOO)?.clone();
-        let reset = s
-            .is_set
-            .then(|| kit::icon_button("reset-palette-too", IconName::Undo2, t!("Reset the second shortcut"), cx).on_click(cx.listener(|this, _, window, cx| this.reset(PALETTE_TOO, window, cx))));
+        let reset = self.reset_button("reset-palette-too".into(), t!("Reset the second shortcut").to_owned(), &s, cx);
         Some(h_flex().ml_auto().gap(px(6.)).children(reset).child(self.control(&s, cx)).into_any_element())
     }
 
@@ -449,7 +469,14 @@ impl View {
         if e.slots > 0 {
             row = row.chip(kit::chip(tn!("{busy} of {n} agents", "{busy} of {n} agents", e.slots, busy = e.busy), cx));
         }
-        row = row.line(e.models.iter().map(|m| m.id.as_str()).collect::<Vec<_>>().join(", "));
+        if !e.swapping_to.is_empty() {
+            row = row.chip(kit::chip(t!("Swapping to {name}", name = e.swapping_to), cx));
+        }
+        let multi = e.models.len() > 1;
+        row = row.line(e.models.iter().map(|m| if multi && m.loaded { format!("{} ({})", m.id, t!("loaded")) } else { m.id.clone() }).collect::<Vec<_>>().join(", "));
+        if !e.excludes.is_empty() {
+            row = row.line(t!("Shares GPU with {names}", names = e.excludes.join(", ")));
+        }
         for hold in &e.holds {
             row = row.line(if hold.why.is_empty() { t!("In use: {who}", who = hold.holder) } else { t!("In use: {who}, {why}", who = hold.holder, why = hold.why) });
         }
@@ -544,8 +571,43 @@ impl View {
         let state = self.ctx.state();
         let off: Vec<String> =
             state.settings.get("local.off").map(|s| value(s)).and_then(|v| v.as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect())).unwrap_or_default();
-        let engines: Vec<AnyElement> = state.daemon.iter().flat_map(|d| &d.local_engines).map(|e| self.engine(e, &off, cx)).collect();
-        let engines = if engines.is_empty() { vec![kit::nothing(t!("No engine found on this host"), cx)] } else { engines };
+        let mut engines: Vec<AnyElement> = state.daemon.iter().flat_map(|d| &d.local_engines).map(|e| self.engine(e, &off, cx)).collect();
+        if engines.is_empty() {
+            engines.push(kit::nothing(t!("No engine found on this host"), cx));
+        }
+        let mut models: Vec<String> = Vec::new();
+        for e in state.daemon.iter().flat_map(|d| &d.local_engines) {
+            if e.state() == LocalEngineState::Found {
+                continue;
+            }
+            for m in &e.models {
+                let id = if m.catalog_model.is_empty() { &m.id } else { &m.catalog_model };
+                if !id.is_empty() && !models.contains(id) {
+                    models.push(id.clone());
+                }
+            }
+        }
+        if models.len() >= 2 {
+            let prefer = state.settings.get("local.prefer").map(|s| value(s)).and_then(|v| v.as_str().map(str::to_owned)).unwrap_or_default();
+            let label = if prefer.is_empty() { t!("Automatic").to_owned() } else { prefer };
+            let me = cx.entity();
+            let pick = kit::button("local-prefer", label, Some(IconName::ChevronDown), cx)
+                .dropdown_menu(move |mut menu, _, _| {
+                    let me_auto = me.clone();
+                    menu = menu.item(PopupMenuItem::new(t!("Automatic")).on_click(move |_, window, cx| {
+                        me_auto.update(cx, |this, cx| this.set("local.prefer", &json!(""), window, cx));
+                    }));
+                    for id in &models {
+                        let (me, id) = (me.clone(), id.clone());
+                        menu = menu.item(PopupMenuItem::new(id.clone()).on_click(move |_, window, cx| {
+                            me.update(cx, |this, cx| this.set("local.prefer", &json!(id), window, cx));
+                        }));
+                    }
+                    menu
+                })
+                .into_any_element();
+            engines.push(Row::new(IconName::House, t!("Default local model"), cx).action(pick).build(cx));
+        }
         vec![kit::section(tr(LOCAL).into_owned(), None, None, engines, cx), self.order(cx)]
     }
 
@@ -564,7 +626,19 @@ impl View {
         let held = stroke.modifiers.control || stroke.modifiers.alt || stroke.modifiers.platform;
         match stroke.key.as_str() {
             "escape" if !held && !bare => {}
-            "backspace" | "delete" if !held => self.set(&key, &json!(""), window, cx),
+            "backspace" | "delete" if !held => {
+                if let Some(s) = self.ctx.state().settings.get(&key).cloned() {
+                    let cur = value(&s);
+                    if !is_empty_value(&cur) {
+                        let current = value_preview(&Control::of(&s), &cur);
+                        let asked = tr(label(&s)).into_owned();
+                        let me = cx.entity();
+                        kit::confirm(t!("Clear {name}?", name = asked), clear_reason(&s, &current), t!("Clear"), window, cx, move |window, cx| {
+                            me.update(cx, |this, cx| this.set(&key, &json!(""), window, cx));
+                        });
+                    }
+                }
+            }
             "shift" | "control" | "alt" | "platform" | "function" => return,
             _ => self.set(&key, &json!(crate::palette::chord_of(stroke)), window, cx),
         }
@@ -592,6 +666,7 @@ impl Render for View {
                 && (first || s.key != FIRST_HOST_ONLY)
                 && s.key != "local.order"
                 && s.key != "local.off"
+                && s.key != "local.prefer"
                 && (!s.key.starts_with("app.keys.") && !s.key.starts_with("app.chat_keys.") || shortcut_supported(&s.key))
         });
         let found = sections(listed, &search, false);
@@ -654,6 +729,36 @@ impl Render for View {
 /// A language by its own name.
 fn language_name(tag: &str) -> &'static str {
     lang::LANGUAGES.iter().find(|(t, _)| *t == tag).map_or("English" /* lang:ok its own name */, |(_, name)| name)
+}
+
+fn reset_reason(s: &Setting) -> String {
+    let control = Control::of(s);
+    let current = value_preview(&control, &value(s));
+    let fallback = value_preview(&control, &default_value(s));
+    let maintainers = s.default_source.starts_with("maintainers:");
+    let secret = is_secret_name(s);
+    match (!current.is_empty(), !fallback.is_empty(), maintainers, secret) {
+        (true, true, _, true) => t!("Replaces “{current}” with the default ({fallback}). The stored secret itself stays.", current = current, fallback = fallback),
+        (true, true, _, false) => t!("Replaces “{current}” with the default ({fallback}).", current = current, fallback = fallback),
+        (true, false, true, true) => t!("Removes “{current}” and follows the maintainers’ default. The stored secret itself stays.", current = current),
+        (true, false, true, false) => t!("Removes “{current}” and follows the maintainers’ default.", current = current),
+        (true, false, false, true) => t!("Removes “{current}” and leaves it unset. The stored secret itself stays.", current = current),
+        (true, false, false, false) => t!("Removes “{current}” and leaves it unset.", current = current),
+        (false, true, _, true) => t!("Replaces the empty value you set with the default ({fallback}). The stored secret itself stays.", fallback = fallback),
+        (false, true, _, false) => t!("Replaces the empty value you set with the default ({fallback}).", fallback = fallback),
+        (false, false, true, true) => t!("Clears what you set and follows the maintainers’ default. The stored secret itself stays.").into(),
+        (false, false, true, false) => t!("Clears what you set and follows the maintainers’ default.").into(),
+        (false, false, false, true) => t!("Clears what you set and falls back to the default. The stored secret itself stays.").into(),
+        (false, false, false, false) => t!("Clears what you set and falls back to the default.").into(),
+    }
+}
+
+fn clear_reason(s: &Setting, current: &str) -> String {
+    if is_secret_name(s) {
+        t!("Removes “{current}” and leaves it empty. The stored secret itself stays.", current = current)
+    } else {
+        t!("Removes “{current}” and leaves it empty.", current = current)
+    }
 }
 
 /// A choice as a word for a person: a CLI by its name, anything else with a capital and spaces.

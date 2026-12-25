@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -71,6 +72,9 @@ func (d *Daemon) mergedCatalog(r store.Reader) map[string]settings.CatalogModel 
 						delta[kind] = dv
 					}
 					rt.FitDelta = delta
+				}
+				if rt.Aliases != nil {
+					rt.Aliases = slices.Clone(rt.Aliases)
 				}
 				cp.Routes[cli] = rt
 			}
@@ -142,6 +146,14 @@ func (d *Daemon) mergedCatalog(r store.Reader) map[string]settings.CatalogModel 
 			}
 			if rt.Note != "" {
 				cur.Note = rt.Note
+			}
+			if len(rt.Aliases) > 0 {
+				cur.Aliases = slices.Clone(cur.Aliases)
+				for _, al := range rt.Aliases {
+					if !slices.Contains(cur.Aliases, al) {
+						cur.Aliases = append(cur.Aliases, al)
+					}
+				}
 			}
 			m.Routes[cli] = cur
 		}
@@ -371,6 +383,7 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 	}
 
 	cr := d.costRulesOf(r)
+	preferLocal := d.localPreferModel(r)
 	var cands []routing.Candidate
 	var notes []string
 	seenNote := map[string]bool{}
@@ -463,7 +476,7 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 				// ranked, marked waiting, so the pick waits for it rather than take a paid route below it.
 				// On normal pace an agent's pick does not lose the engine to a one-shot call in its slot.
 				calls := oneShotPick(ctx) || job.Pace == routing.PacePatient || job.Pace == routing.PaceUrgent
-				if why := d.localUnavailableBut(r, id, "", job.Pace == routing.PacePatient, calls); why != "" {
+				if why := d.localUnavailableFor(r, runID, id, "", job.Pace == routing.PacePatient, calls, false); why != "" {
 					if job.Pace != routing.PacePatient || !d.localWaitable(id) {
 						note(fmt.Sprintf("%s skipped: %s", name, why))
 						continue
@@ -560,7 +573,9 @@ func (d *Daemon) candidates(ctx context.Context, r store.Reader, job routing.Job
 			cands = append(cands, routing.Candidate{
 				CLI: cli, Model: id, ID: id, Family: m.Family, Images: catalogImages(m, rt),
 				Rating: rating, Effort: effort, Raise: cell.Raise,
-				Free: free || poolFree, Local: local, Waiting: waiting, Pool: pf.state,
+				Free: free || poolFree, Local: local, Hot: local && d.isModelHot(id),
+				LocalPrefer: local && d.matchesLocalPrefer(preferLocal, key, id),
+				Waiting:     waiting, Pool: pf.state,
 				Cost: cost, CostKnown: costKnown, Discount: pf.discount, CostNote: costNote,
 				Prefer: prefer[m.Family], Order: order, NamedOnly: rt.NamedOnly,
 				Breadth:    catalogBreadth(m),

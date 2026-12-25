@@ -15,6 +15,7 @@ import (
 	"time"
 
 	v1 "github.com/Luisotee/agent-mesh/daemon/gen/agentmesh/v1"
+	"github.com/Luisotee/agent-mesh/daemon/internal/hkclean"
 	"github.com/Luisotee/agent-mesh/daemon/internal/store"
 )
 
@@ -31,13 +32,18 @@ import (
 // suffix (below; a bare prefix such as `ck.` is not enough) or it holds the `.shortdir` marker `shortdir.Make` writes, and
 // nothing in its tree was touched within the age.
 var tmpSweepNames = regexp.MustCompile(`^(` + strings.Join([]string{
-	`Test[A-Za-z0-9_]*[0-9]{5,}`,            // t.TempDir of a Go test
-	`go-build[0-9]+`,                        // the go tool's build folder
-	`meshd-(e2e-)?bins-[0-9]+`,              // the built fakes of the Go suites' TestMain
-	`ck\.[A-Za-z0-9]{6}`,                    // an old check script's scratch folder
-	`(oc-guard|mesh-audit)\.[A-Za-z0-9]{6}`, // the live-check scripts and the server audit's collection folder
-	`capture(-agy)?-[A-Za-z0-9]{6}`,         // the hook-capture scripts
+	`Test[A-Za-z0-9_]*[0-9]{5,}`,                // t.TempDir of a Go test
+	`go-build[0-9]+`,                            // the go tool's build folder
+	`meshd-(e2e-)?bins-[0-9]+`,                  // the built fakes of the Go suites' TestMain
+	`ck\.[A-Za-z0-9]{6}`,                        // an old check script's scratch folder
+	`mesh-check-(daemon|short)\.[A-Za-z0-9]{6}`, // daemon/scripts/check.sh scratch dirs
+	`amui\.[A-Za-z0-9]{6}`,                      // app/scripts/ui.sh throwaway daemon dirs
+	`(oc-guard|mesh-audit)\.[A-Za-z0-9]{6}`,     // the live-check scripts and the server audit's collection folder
+	`capture(-agy)?-[A-Za-z0-9]{6}`,             // the hook-capture scripts
 }, "|") + `)$`)
+
+// kotlinDaemonLog matches Kotlin compiler daemon log files Gradle writes directly into /tmp ignoring TMPDIR.
+var kotlinDaemonLog = regexp.MustCompile(`^kotlin-daemon\.[0-9]{4}-[0-9]{2}-[0-9]{2}\..+\.log(\.lck)?$`)
 
 // shortdirMarker is the file every folder `shortdir.Make` creates holds (internal/testutil/shortdir).
 const shortdirMarker = ".shortdir"
@@ -296,7 +302,7 @@ func (l livePaths) toolRunning(tool string) bool {
 
 // tmpSweepPass removes the leftover temp folders older than `housekeeping.tmp_sweep_hours` from $TMPDIR, /tmp and /var/tmp,
 // the transient ones older than `housekeeping.tmp_sweep_short_hours`, and the temp dirs of agents that are gone or stopped.
-func (d *Daemon) tmpSweepPass(ctx context.Context) {
+func (d *Daemon) tmpSweepPass(ctx context.Context, trigger string) {
 	r := d.store.Read(ctx)
 	hours, err := d.settingInt(r, "housekeeping.tmp_sweep_hours")
 	if err != nil {
@@ -316,42 +322,64 @@ func (d *Daemon) tmpSweepPass(ctx context.Context) {
 	}
 	now := d.now()
 	live := snapshotLivePaths()
+	var freedBytes int64
 	if hours > 0 && bases != nil {
 		if n := d.sweepDeletedTempTerms(ctx, bases); n > 0 {
 			d.log.Info("ended orphaned terminal hosts from deleted temp folders", "count", n)
 		}
-		if n := sweepTmp(ctx, bases, now.Add(-time.Duration(hours)*time.Hour), os.Getuid(), live); n > 0 {
+		if n, b := sweepTmp(ctx, bases, now.Add(-time.Duration(hours)*time.Hour), os.Getuid(), live); n > 0 {
+			freedBytes += b
 			d.log.Info("removed leftover temp folders", "count", n, "older_than_hours", hours)
+		}
+		logCutoff := now.Add(-time.Duration(hours) * time.Hour)
+		if short > 0 && d.diskPressured(r) {
+			logCutoff = now.Add(-time.Duration(short) * time.Hour)
+		}
+		if n, b := sweepKotlinLogs(ctx, bases, logCutoff, os.Getuid(), live); n > 0 {
+			freedBytes += b
+			d.log.Info("removed stale kotlin daemon logs", "count", n)
 		}
 	}
 	if short > 0 && bases != nil && live.known {
-		if n := sweepTransient(ctx, bases, now.Add(-time.Duration(short)*time.Hour), os.Getuid(), live); n > 0 {
+		if n, b := sweepTransient(ctx, bases, now.Add(-time.Duration(short)*time.Hour), os.Getuid(), live); n > 0 {
+			freedBytes += b
 			d.log.Info("removed stale transient temp folders", "count", n, "older_than_hours", short)
 		}
 	}
 	// A fresh snapshot: the transient sweep above can take seconds, and an agent's folder must be judged as it is now.
-	if n := d.sweepAgentTemps(ctx, now, time.Duration(short)*time.Hour, snapshotLivePaths()); n > 0 {
+	if n, b := d.sweepAgentTemps(ctx, now, time.Duration(short)*time.Hour, snapshotLivePaths()); n > 0 {
+		freedBytes += b
 		d.log.Info("removed agents' temp folders", "count", n)
 	}
 	if hours > 0 {
 		cutoff := now.Add(-time.Duration(hours) * time.Hour)
-		d.sweepShortTemps(ctx, cutoff)
+		shortCutoff := cutoff
+		if short > 0 {
+			shortCutoff = now.Add(-time.Duration(short) * time.Hour)
+		}
+		freedBytes += d.sweepShortTemps(ctx, cutoff, shortCutoff)
 		d.sweepStateFiles(cutoff)
+	}
+	if freedBytes > 0 && hkHome() != "" {
+		_ = hkclean.Append(d.paths.HousekeepingLog(), now, hkclean.Record{
+			At: now, Host: "local", Rule: "tmp", Path: os.TempDir(), Bytes: freedBytes, Trigger: trigger,
+		})
 	}
 }
 
 // sweepAgentTemps removes the temp dirs of agents that have no process any more, and of agents whose row is gone once
 // they are `short` old. A live agent's dir stays.
-func (d *Daemon) sweepAgentTemps(ctx context.Context, now time.Time, short time.Duration, live livePaths) int {
+func (d *Daemon) sweepAgentTemps(ctx context.Context, now time.Time, short time.Duration, live livePaths) (int, int64) {
 	entries, err := os.ReadDir(d.paths.AgentTemps())
 	if err != nil {
-		return 0
+		return 0, 0
 	}
 	cutoff := now.Add(-short)
 	removed := 0
+	var freed int64
 	for _, e := range entries {
 		if ctx.Err() != nil {
-			return removed
+			return removed, freed
 		}
 		if !e.IsDir() {
 			continue
@@ -375,12 +403,14 @@ func (d *Daemon) sweepAgentTemps(ctx context.Context, now time.Time, short time.
 			mu.Unlock()
 			continue
 		}
+		sz := dirSize(ctx, dir)
 		if removeAllWritable(dir) == nil {
 			removed++
+			freed += sz
 		}
 		mu.Unlock()
 	}
-	return removed
+	return removed, freed
 }
 
 // removeAgentTemp removes an agent's temp dir once the store says it has no process (and no stop or resume still in
@@ -427,9 +457,10 @@ func (d *Daemon) agentTempIdle(ctx context.Context, id string) (known, idle bool
 }
 
 // sweepTmp removes the matching folders of the user uid under each base that were not touched since cutoff and that no process
-// has open (where that can be told), and says how many went.
-func sweepTmp(ctx context.Context, bases []string, cutoff time.Time, uid int, live livePaths) int {
+// has open (where that can be told), and says how many and how many bytes went.
+func sweepTmp(ctx context.Context, bases []string, cutoff time.Time, uid int, live livePaths) (int, int64) {
 	removed := 0
+	var freed int64
 	seen := map[string]bool{}
 	for _, base := range bases {
 		base = filepath.Clean(base)
@@ -443,7 +474,7 @@ func sweepTmp(ctx context.Context, bases []string, cutoff time.Time, uid int, li
 		}
 		for _, e := range entries {
 			if ctx.Err() != nil {
-				return removed
+				return removed, freed
 			}
 			if !e.IsDir() { // a symlink or a file is never taken
 				continue
@@ -460,22 +491,20 @@ func sweepTmp(ctx context.Context, bases []string, cutoff time.Time, uid int, li
 			if inUse, _ := live.inUse(dir); inUse {
 				continue
 			}
+			sz := dirSize(ctx, dir)
 			if err := removeAllWritable(dir); err == nil {
 				removed++
+				freed += sz
 			}
 		}
 	}
-	return removed
+	return removed, freed
 }
 
-// sweepTransient removes the transient tool folders and Claude Code's scratch folders under each base that were not
-// touched since cutoff, when no process has an open file or its working directory in them. It runs only where that can
-// be told (Linux); elsewhere a folder may still be in use, so it is left.
-func sweepTransient(ctx context.Context, bases []string, cutoff time.Time, uid int, live livePaths) int {
-	if !live.known {
-		return 0
-	}
+// sweepKotlinLogs removes old Kotlin compiler daemon logs Gradle wrote directly to /tmp (ignoring TMPDIR), owned by uid and not open.
+func sweepKotlinLogs(ctx context.Context, bases []string, cutoff time.Time, uid int, live livePaths) (int, int64) {
 	removed := 0
+	var freed int64
 	seen := map[string]bool{}
 	for _, base := range bases {
 		base = filepath.Clean(base)
@@ -489,7 +518,51 @@ func sweepTransient(ctx context.Context, bases []string, cutoff time.Time, uid i
 		}
 		for _, e := range entries {
 			if ctx.Err() != nil {
-				return removed
+				return removed, freed
+			}
+			if !e.Type().IsRegular() || !kotlinDaemonLog.MatchString(e.Name()) {
+				continue
+			}
+			p := filepath.Join(base, e.Name())
+			fi, err := os.Lstat(p)
+			if err != nil || !fi.Mode().IsRegular() || !ownedBy(fi, uid) || fi.ModTime().After(cutoff) {
+				continue
+			}
+			if inUse, _ := live.inUse(p); inUse {
+				continue
+			}
+			if os.Remove(p) == nil {
+				removed++
+				freed += fi.Size()
+			}
+		}
+	}
+	return removed, freed
+}
+
+// sweepTransient removes the transient tool folders and Claude Code's scratch folders under each base that were not
+// touched since cutoff, when no process has an open file or its working directory in them. It runs only where that can
+// be told (Linux); elsewhere a folder may still be in use, so it is left.
+func sweepTransient(ctx context.Context, bases []string, cutoff time.Time, uid int, live livePaths) (int, int64) {
+	if !live.known {
+		return 0, 0
+	}
+	removed := 0
+	var freed int64
+	seen := map[string]bool{}
+	for _, base := range bases {
+		base = filepath.Clean(base)
+		if base == "" || base == "." || seen[base] {
+			continue
+		}
+		seen[base] = true
+		entries, err := os.ReadDir(base)
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			if ctx.Err() != nil {
+				return removed, freed
 			}
 			dir := filepath.Join(base, e.Name())
 			switch {
@@ -500,33 +573,40 @@ func sweepTransient(ctx context.Context, bases []string, cutoff time.Time, uid i
 					continue
 				}
 				if e.IsDir() && oursAndOld(dir, cutoff, uid) {
-					if inUse, _ := live.inUse(dir); !inUse && removeAllWritable(dir) == nil {
-						removed++
+					if inUse, _ := live.inUse(dir); !inUse {
+						sz := dirSize(ctx, dir)
+						if removeAllWritable(dir) == nil {
+							removed++
+							freed += sz
+						}
 					}
 				}
 			case uid >= 0 && e.Name() == claudeTempName(uid):
 				if e.IsDir() {
-					removed += sweepClaudeTmp(ctx, dir, cutoff, uid, live)
+					n, b := sweepClaudeTmp(ctx, dir, cutoff, uid, live)
+					removed += n
+					freed += b
 				}
 			}
 		}
 	}
-	return removed
+	return removed, freed
 }
 
 // sweepClaudeTmp removes Claude Code's stale session folders (`s/<id>`) and scratch folders (named after the working
 // directory, a leading `-`) inside its per-user temp folder, keeping the folder itself and any a live CLI is using. A
 // session folder is kept while the CLI's transcript names it (see claudeScratchpads); a scratch folder is kept while a
 // process has the session's task link or its working directory in it.
-func sweepClaudeTmp(ctx context.Context, dir string, cutoff time.Time, uid int, live livePaths) int {
+func sweepClaudeTmp(ctx context.Context, dir string, cutoff time.Time, uid int, live livePaths) (int, int64) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return 0
+		return 0, 0
 	}
 	removed := 0
+	var freed int64
 	for _, e := range entries {
 		if ctx.Err() != nil {
-			return removed
+			return removed, freed
 		}
 		if !e.IsDir() {
 			continue
@@ -543,30 +623,40 @@ func sweepClaudeTmp(ctx context.Context, dir string, cutoff time.Time, uid int, 
 			}
 			for _, s := range sessions {
 				if ctx.Err() != nil {
-					return removed
+					return removed, freed
 				}
-				if s.IsDir() && !liveSessions[s.Name()] && sweepTmpDir(filepath.Join(p, s.Name()), cutoff, uid, live) {
-					removed++
+				if s.IsDir() && !liveSessions[s.Name()] {
+					if ok, sz := sweepTmpDir(ctx, filepath.Join(p, s.Name()), cutoff, uid, live); ok {
+						removed++
+						freed += sz
+					}
 				}
 			}
 			continue
 		}
-		if strings.HasPrefix(e.Name(), "-") && !live.scratchLive(e.Name()) && sweepTmpDir(p, cutoff, uid, live) {
-			removed++
+		if strings.HasPrefix(e.Name(), "-") && !live.scratchLive(e.Name()) {
+			if ok, sz := sweepTmpDir(ctx, p, cutoff, uid, live); ok {
+				removed++
+				freed += sz
+			}
 		}
 	}
-	return removed
+	return removed, freed
 }
 
-// sweepTmpDir removes one old folder nothing uses, and says whether it went.
-func sweepTmpDir(dir string, cutoff time.Time, uid int, live livePaths) bool {
+// sweepTmpDir removes one old folder nothing uses, and says whether it went and its size.
+func sweepTmpDir(ctx context.Context, dir string, cutoff time.Time, uid int, live livePaths) (bool, int64) {
 	if !oursAndOld(dir, cutoff, uid) {
-		return false
+		return false, 0
 	}
 	if inUse, _ := live.inUse(dir); inUse {
-		return false
+		return false, 0
 	}
-	return removeAllWritable(dir) == nil
+	sz := dirSize(ctx, dir)
+	if removeAllWritable(dir) == nil {
+		return true, sz
+	}
+	return false, 0
 }
 
 // oursAndOld reports whether dir is owned by uid and nothing in its tree changed since cutoff. It walks descendants,

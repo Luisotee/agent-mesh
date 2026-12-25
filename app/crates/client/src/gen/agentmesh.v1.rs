@@ -6981,6 +6981,9 @@ pub struct SshSignRequest {
     /// Sign with this host's break-glass key, here, never at the home.
     #[prost(bool, tag = "7")]
     pub break_glass: bool,
+    /// The login is `mesh offload`'s, whose own cleaner removes what it leaves: the host is not noted as one the agent used.
+    #[prost(bool, tag = "8")]
+    pub offload: bool,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SshSignResponse {
@@ -7871,6 +7874,12 @@ pub struct LocalEngineModel {
     /// Whether it reads images.
     #[prost(bool, tag = "3")]
     pub images: bool,
+    /// Whether this model is currently loaded in memory (always true on a single-model UP engine; per-model on a router server).
+    #[prost(bool, tag = "4")]
+    pub loaded: bool,
+    /// The signed catalog model key this served id matched (for example `qwen4-35b-a3b` for Ollama's `qwen4:35b-a3b`), empty when uncatalogued.
+    #[prost(string, tag = "5")]
+    pub catalog_model: ::prost::alloc::string::String,
 }
 /// A local model engine on this host (`local.engines`), or one found and not yet added.
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -7914,6 +7923,18 @@ pub struct LocalEngine {
     /// While `local.order` keeps the engines for a run that comes first, other runs use them after it: that run's id and title (empty otherwise).
     #[prost(string, tag = "14")]
     pub kept_for: ::prost::alloc::string::String,
+    /// The GPU pool this engine shares with peers (empty when it does not share a GPU with any other engine).
+    #[prost(string, tag = "15")]
+    pub gpu_pool: ::prost::alloc::string::String,
+    /// Names of other engines in the same GPU pool that cannot run at the same time as this one.
+    #[prost(string, repeated, tag = "16")]
+    pub excludes: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// While this engine's GPU pool is swapping to another engine: that target engine's name (empty otherwise).
+    #[prost(string, tag = "17")]
+    pub swapping_to: ::prost::alloc::string::String,
+    /// Observed VRAM footprint in MiB (0 when unknown).
+    #[prost(int64, tag = "18")]
+    pub vram_mib: i64,
 }
 /// LocalHold is a hold on a local engine's GPU (`mesh local-hold`).
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -10313,6 +10334,9 @@ pub struct DiskRequest {
     /// Also run every housekeeping rule as a dry run and list what it would remove (`items`).
     #[prost(bool, tag = "1")]
     pub plan: bool,
+    /// Also return the recent removals ledger (`removed`), newest first.
+    #[prost(bool, tag = "2")]
+    pub log: bool,
 }
 /// One part of what agent-mesh keeps on the disk.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -10380,6 +10404,25 @@ pub struct HousekeepingItem {
     #[prost(string, tag = "5")]
     pub reason: ::prost::alloc::string::String,
 }
+/// One recorded removal by housekeeping, on this host, the build host or a server an agent used.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct HousekeepingRecord {
+    #[prost(message, optional, tag = "1")]
+    pub at: ::core::option::Option<::prost_types::Timestamp>,
+    /// "local" for this host, else the knowledge host's name.
+    #[prost(string, tag = "2")]
+    pub host: ::prost::alloc::string::String,
+    #[prost(string, tag = "3")]
+    pub rule: ::prost::alloc::string::String,
+    #[prost(string, tag = "4")]
+    pub path: ::prost::alloc::string::String,
+    #[prost(int64, tag = "5")]
+    pub bytes: i64,
+    /// What triggered the cleanup: "schedule", "disk_pressure", "manual", "offload" (a release's cleaning included),
+    /// "retire" and "ssh" (an agent's folder on a server).
+    #[prost(string, tag = "6")]
+    pub trigger: ::prost::alloc::string::String,
+}
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct DiskResponse {
     #[prost(message, repeated, tag = "1")]
@@ -10402,6 +10445,12 @@ pub struct DiskResponse {
     /// The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
     #[prost(message, repeated, tag = "7")]
     pub kept_worktrees: ::prost::alloc::vec::Vec<KeptWorktree>,
+    /// Filled with `log`: what housekeeping recently removed (last 30 days, newest first).
+    #[prost(message, repeated, tag = "8")]
+    pub removed: ::prost::alloc::vec::Vec<HousekeepingRecord>,
+    /// Bytes freed in the last 7 days, by host ("local" or host name).
+    #[prost(btree_map = "string, int64", tag = "9")]
+    pub freed_7d_by_host: ::prost::alloc::collections::BTreeMap<::prost::alloc::string::String, i64>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct RunHousekeepingRequest {

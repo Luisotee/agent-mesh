@@ -544,7 +544,7 @@ func (d *Daemon) compactHeadless(ctx context.Context, a *v1.Agent, pc *v1.Pendin
 		return false, d.endCompaction(ctx, a, pc, "planning its lean session failed: "+err.Error(), usage.Tokens, 0)
 	}
 	req := &adapterv1.PlanCompactRequest{Binary: d.rt.cfg.Binaries[a.Kind], SessionId: a.SessionId, Cwd: a.Worktree,
-		Env: env, Model: claudeGoModel(a.Kind, model), Effort: effort, Focus: pc.Focus, Lean: lean}
+		Env: env, Model: d.claudeGoModel(ctx, a, model), Effort: effort, Focus: pc.Focus, Lean: lean}
 	if a.Kind != claude.Kind && (adapter.ReadOnly(a.Role) || a.DenyEdits) {
 		req.DenyTools = []string{"edit"} // the adapter reads this as "keep the fence" (its launch fence flag/env)
 	}

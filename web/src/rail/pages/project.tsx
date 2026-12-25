@@ -152,16 +152,24 @@ function Reach({ host, repo, locked }: { host: HostRuntime; repo: string; locked
   const all = (jsonOf(settings[WRITE]) ?? {}) as Record<string, string[]>
   // The first key in order that names the repo is the host's answer; a full path sorts before a name.
   const dirs = all[Object.keys(all).filter((k) => names(k, repo)).sort()[0] ?? ''] ?? []
+  const nextWriteDirs = (nextDirs: string[]): JsonValue => {
+    // Under the repo's full path only: an entry by name is other projects' too.
+    const now = (jsonOf(host.store.getState().settings[WRITE]) ?? {}) as Record<string, string[]>
+    const next = Object.fromEntries(Object.entries(now).filter(([k]) => k.startsWith('~') || !sameRepo(k, repo)))
+    // None still has to be said when another entry would cover the repo.
+    if (nextDirs.length > 0 || Object.keys(next).some((k) => names(k, repo))) next[repo] = nextDirs
+    return next as JsonValue
+  }
   const edit = () => openForm({
     title: t('Also writes to'), about: t('Folders outside the project its agents may change.'), verb: t('Save'),
     fields: [{ key: 'dirs', label: t('One on each line'), kind: 'text', rows: 4, value: dirs.join('\n'), mono: true }],
     run: async (v) => {
-      // Under the repo's full path only: an entry by name is other projects' too.
-      const now = (jsonOf(host.store.getState().settings[WRITE]) ?? {}) as Record<string, string[]>
-      const next = Object.fromEntries(Object.entries(now).filter(([k]) => k.startsWith('~') || !sameRepo(k, repo)))
-      // None still has to be said when another entry would cover the repo.
-      if (v.lines('dirs').length > 0 || Object.keys(next).some((k) => names(k, repo))) next[repo] = v.lines('dirs')
-      await setSetting(host.client, WRITE, next as JsonValue)
+      const nextDirs = v.lines('dirs')
+      if (dirs.length > 0 && nextDirs.length === 0) {
+        setTimeout(() => ask({ title: t('Clear write folders?'), text: t('Removes “{current}” so agents write only in this project’s folder.', { current: dirs.join(', ') }), action: t('Clear'), danger: true, run: () => setSetting(host.client, WRITE, nextWriteDirs([])) }), 0)
+        return
+      }
+      await setSetting(host.client, WRITE, nextWriteDirs(nextDirs))
     },
   })
   return (

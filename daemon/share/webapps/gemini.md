@@ -69,8 +69,9 @@ written (December 2026).
    prompt box with a "+"/tools menu. Signed out (a "Sign in" button or an accounts.google.com page): sign in is the
    user's alone. Hold the site for an hour (`mesh webapp-hold`), tell the user with `mesh send user --type notify`
    ("the Gemini courier's Chrome profile is signed out"), then `failed`.
-2. **Limit.** If the page shows any of this recipe's `limit_text` (or says the limit is reached), do not retry: hold the
-   site until the time the page names (else the default hold) and `failed`.
+2. **Limit.** If the app itself says the limit is reached (its own notice, with words like this recipe's `limit_text`),
+   do not retry: hold the site until the time the page names (else the default hold) and `failed`. Those words in a
+   question, an answer (also one still being written) or a chat's title are no limit, nor is "almost at your limit".
 3. **Model and effort.** Your task's "Model and effort" section says which model and thinking level to use; follow it.
    The picker is the button named "Open mode picker, currently <model> <level>" (to the right of the prompt box). Its
    menu lists the models as radio items (written December 2026:
@@ -149,7 +150,7 @@ reason to guess.
    `planning` or `researching`, and send your parent one `info` each time the phase changes (plan ready, research
    started). The phases that end it:
    - `done`: the report is ready. Go to step 7.
-   - `limit`: the page shows a limit. Hold Deep Research (`mesh webapp-hold --site gemini --tool deep-research --until
+   - `limit`: the app refused with its own limit notice (the signal quotes it). Hold Deep Research (`mesh webapp-hold --site gemini --tool deep-research --until
      <the time the page names, RFC 3339> --why "<its words>"`) and send `failed`, as COURIER.md says, unless the task
      takes a chat answer instead.
    - `stalled` (the research never started: the plan's "Start research" button did not come within 8 minutes, reloads included, or

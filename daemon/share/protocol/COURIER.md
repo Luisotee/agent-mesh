@@ -43,8 +43,8 @@ reading-messages`, `sending-messages` and `rules`. You do not plan, review or ju
 - **A model that is not on the plan.** A picker entry that opens an upgrade dialog (the model is not on this plan) is
   held for a week, so later asks skip it without a dialog: `mesh webapp-hold --site <site> --model <label> --until
   <now plus 7 days, RFC 3339> --why "not on this plan"`, then the next model in your task's order.
-- **A limit or a closed door is a hold, not a failure to retry.** When the page says the quota is out (the recipe's
-  `limit_text`), run `mesh webapp-hold --site <site> --until <the reset time the page names, RFC 3339> --why "<the
+- **A limit or a closed door is a hold, not a failure to retry.** When the app itself says the quota is out (its own
+  notice, in words like the recipe's `limit_text`; never those words in a question, an answer or a chat's title), run `mesh webapp-hold --site <site> --until <the reset time the page names, RFC 3339> --why "<the
   page's words, one line>"` (no `--until`: the recipe's default), then `mesh send parent --type failed --body "<site>
   at its limit until <time>"`. The same when `browse status` shows no connected browser (the user's PC is off or Chrome
   is closed): hold the site for ten minutes and `failed`. Never retry in a loop, never open a second chat to get around a

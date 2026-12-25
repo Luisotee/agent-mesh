@@ -1,6 +1,6 @@
 # Models and effort
 
-As of: 2026-12-18
+As of: 2026-12-25
 
 How agent-mesh picks a model and effort for each job, and the quota rules behind it. This replaces the 2026-12-11 routing research note and the 2026-12-11 effort note.
 
@@ -37,9 +37,11 @@ The user's rule (2026-12-18): every job goes to the cheapest model good enough f
 - **Held entries.** The CLI choice and the executor's walk skip a model held on every account, so one CLI's weak fallback never comes before another CLI's top model; a review slot (also security and relay) whose `kind:model` entry is held tries that CLI's next entry at least as strong for review before the next CLI.
 - **Not yet:** a measured worth per plan (a `mesh usage --plans` report the user applies), Fable's own half-week cap on Max and Ultra (it costs as the rest of the week), and per-CLI task shapes (one shape understates OpenCode, about 3×).
 
-## Current per-work defaults (shipped order, serial 40)
+## Current per-work defaults (shipped order, serial 41)
 
-The ranked order below is `routing.order` from the feed. Effort comes from the catalog `fit` cell for that model and job (per-size where the cell gives a size map). Five feed decisions apply on top of the catalog:
+The ranked order below is `routing.order` from the feed. Effort comes from the catalog `fit` cell for that model and job (per-size where the cell gives a size map). Feed decisions on top of the catalog:
+
+- Serial 41 (2026-12-25): **Muse Glimmer 1.5 (`muse-glimmer-1.5`) joins Qwen4-35B-A3B as a default local model** (`docs/local-models.md`). Rated `mid` on `build`, `review` and `understand` (`vendor` evidence), `mid` by inference on `lookup`, `judge_app`, `judge_classify` and `judge_rubric`, `light` on `build_ui`, `plan`, `research` and `judge_ui`; `images: true` on both local models; verified served-id aliases (`routes.local.aliases`) for Ollama, LM Studio, HuggingFace and Unsloth GGUFs. `routing.order` puts `qwen4-35b-a3b` first for fast/light work (`build.light`, `lookup`, `judge_classify`, `judge_rubric`) and `muse-glimmer-1.5` first for mid/reasoning work (`build.mid`, `review.light`, `review.mid`, `understand.light`, `understand.mid`, `build_ui.light`, `plan`, `judge_app`). Among equally fitting local models, `routing.Rank` breaks ties by `local.prefer`, then currently-loaded (`Hot`), then `routing.order`.
 
 - Serial 39 (2026-12-23): **Opus plans and builds at `medium`, Sonnet builds and reviews at `medium`; no rating moves** ("Claude 5.6" below). It replaces serial 21 and 22 for those cells; Opus keeps `high` for strong review, build_ui and research.
 - Serial 20 (2026-12-16): Muse Ember 1.1's free Go entry ended (Meta's free window closed 2026-12-15 PT). The Go-route facts entry was dropped and the security-chain fallback names the Console free id; the Console free entry (`opencode/muse-ember-1.1-free`) remains in the catalog and in `routing.order`. Seaglass Alpha left the Console's free models, so `routing.order` dropped it.

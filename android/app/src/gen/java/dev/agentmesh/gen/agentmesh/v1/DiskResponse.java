@@ -19,6 +19,7 @@ public  final class DiskResponse extends
     runs_ = emptyProtobufList();
     items_ = emptyProtobufList();
     keptWorktrees_ = emptyProtobufList();
+    removed_ = emptyProtobufList();
   }
   public static final int PARTS_FIELD_NUMBER = 1;
   private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.DiskPart> parts_;
@@ -599,6 +600,259 @@ public  final class DiskResponse extends
   private void removeKeptWorktrees(int index) {
     ensureKeptWorktreesIsMutable();
     keptWorktrees_.remove(index);
+  }
+
+  public static final int REMOVED_FIELD_NUMBER = 8;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.HousekeepingRecord> removed_;
+  /**
+   * <pre>
+   * Filled with `log`: what housekeeping recently removed (last 30 days, newest first).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.HousekeepingRecord removed = 8 [json_name = "removed"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.HousekeepingRecord> getRemovedList() {
+    return removed_;
+  }
+  /**
+   * <pre>
+   * Filled with `log`: what housekeeping recently removed (last 30 days, newest first).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.HousekeepingRecord removed = 8 [json_name = "removed"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.HousekeepingRecordOrBuilder> 
+      getRemovedOrBuilderList() {
+    return removed_;
+  }
+  /**
+   * <pre>
+   * Filled with `log`: what housekeeping recently removed (last 30 days, newest first).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.HousekeepingRecord removed = 8 [json_name = "removed"];</code>
+   */
+  @java.lang.Override
+  public int getRemovedCount() {
+    return removed_.size();
+  }
+  /**
+   * <pre>
+   * Filled with `log`: what housekeeping recently removed (last 30 days, newest first).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.HousekeepingRecord removed = 8 [json_name = "removed"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.HousekeepingRecord getRemoved(int index) {
+    return removed_.get(index);
+  }
+  /**
+   * <pre>
+   * Filled with `log`: what housekeeping recently removed (last 30 days, newest first).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.HousekeepingRecord removed = 8 [json_name = "removed"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.HousekeepingRecordOrBuilder getRemovedOrBuilder(
+      int index) {
+    return removed_.get(index);
+  }
+  private void ensureRemovedIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.HousekeepingRecord> tmp = removed_;
+    if (!tmp.isModifiable()) {
+      removed_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * Filled with `log`: what housekeeping recently removed (last 30 days, newest first).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.HousekeepingRecord removed = 8 [json_name = "removed"];</code>
+   */
+  private void setRemoved(
+      int index, dev.agentmesh.gen.agentmesh.v1.HousekeepingRecord value) {
+    java.util.Objects.requireNonNull(value);
+    ensureRemovedIsMutable();
+    removed_.set(index, value);
+  }
+  /**
+   * <pre>
+   * Filled with `log`: what housekeeping recently removed (last 30 days, newest first).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.HousekeepingRecord removed = 8 [json_name = "removed"];</code>
+   */
+  private void addRemoved(dev.agentmesh.gen.agentmesh.v1.HousekeepingRecord value) {
+    java.util.Objects.requireNonNull(value);
+    ensureRemovedIsMutable();
+    removed_.add(value);
+  }
+  /**
+   * <pre>
+   * Filled with `log`: what housekeeping recently removed (last 30 days, newest first).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.HousekeepingRecord removed = 8 [json_name = "removed"];</code>
+   */
+  private void addRemoved(
+      int index, dev.agentmesh.gen.agentmesh.v1.HousekeepingRecord value) {
+    java.util.Objects.requireNonNull(value);
+    ensureRemovedIsMutable();
+    removed_.add(index, value);
+  }
+  /**
+   * <pre>
+   * Filled with `log`: what housekeeping recently removed (last 30 days, newest first).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.HousekeepingRecord removed = 8 [json_name = "removed"];</code>
+   */
+  private void addAllRemoved(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.HousekeepingRecord> values) {
+    ensureRemovedIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, removed_);
+  }
+  /**
+   * <pre>
+   * Filled with `log`: what housekeeping recently removed (last 30 days, newest first).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.HousekeepingRecord removed = 8 [json_name = "removed"];</code>
+   */
+  private void clearRemoved() {
+    removed_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * Filled with `log`: what housekeeping recently removed (last 30 days, newest first).
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.HousekeepingRecord removed = 8 [json_name = "removed"];</code>
+   */
+  private void removeRemoved(int index) {
+    ensureRemovedIsMutable();
+    removed_.remove(index);
+  }
+
+  public static final int FREED_7D_BY_HOST_FIELD_NUMBER = 9;
+  private static final class Freed7DByHostDefaultEntryHolder {
+    static final com.google.protobuf.MapEntryLite<
+        java.lang.String, java.lang.Long> defaultEntry =
+            com.google.protobuf.MapEntryLite
+            .<java.lang.String, java.lang.Long>newDefaultInstance(
+                com.google.protobuf.WireFormat.FieldType.STRING,
+                "",
+                com.google.protobuf.WireFormat.FieldType.INT64,
+                0L);
+  }
+  private com.google.protobuf.MapFieldLite<
+      java.lang.String, java.lang.Long> freed7DByHost_ =
+          com.google.protobuf.MapFieldLite.emptyMapField();
+  private com.google.protobuf.MapFieldLite<java.lang.String, java.lang.Long>
+  internalGetFreed7DByHost() {
+    return freed7DByHost_;
+  }
+  private com.google.protobuf.MapFieldLite<java.lang.String, java.lang.Long>
+  internalGetMutableFreed7DByHost() {
+    if (!freed7DByHost_.isMutable()) {
+      freed7DByHost_ = freed7DByHost_.mutableCopy();
+    }
+    return freed7DByHost_;
+  }
+  @java.lang.Override
+
+  public int getFreed7DByHostCount() {
+    return internalGetFreed7DByHost().size();
+  }
+  /**
+   * <pre>
+   * Bytes freed in the last 7 days, by host ("local" or host name).
+   * </pre>
+   *
+   * <code>map&lt;string, int64&gt; freed_7d_by_host = 9 [json_name = "freed7dByHost"];</code>
+   */
+  @java.lang.Override
+
+  public boolean containsFreed7DByHost(
+      java.lang.String key) {
+    java.util.Objects.requireNonNull(key);
+    return internalGetFreed7DByHost().containsKey(key);
+  }
+  /**
+   * Use {@link #getFreed7DByHostMap()} instead.
+   */
+  @java.lang.Override
+  @java.lang.Deprecated
+  public java.util.Map<java.lang.String, java.lang.Long> getFreed7DByHost() {
+    return getFreed7DByHostMap();
+  }
+  /**
+   * <pre>
+   * Bytes freed in the last 7 days, by host ("local" or host name).
+   * </pre>
+   *
+   * <code>map&lt;string, int64&gt; freed_7d_by_host = 9 [json_name = "freed7dByHost"];</code>
+   */
+  @java.lang.Override
+
+  public java.util.Map<java.lang.String, java.lang.Long> getFreed7DByHostMap() {
+    return java.util.Collections.unmodifiableMap(
+        internalGetFreed7DByHost());
+  }
+  /**
+   * <pre>
+   * Bytes freed in the last 7 days, by host ("local" or host name).
+   * </pre>
+   *
+   * <code>map&lt;string, int64&gt; freed_7d_by_host = 9 [json_name = "freed7dByHost"];</code>
+   */
+  @java.lang.Override
+
+  public long getFreed7DByHostOrDefault(
+      java.lang.String key,
+      long defaultValue) {
+    java.util.Objects.requireNonNull(key);
+    java.util.Map<java.lang.String, java.lang.Long> map =
+        internalGetFreed7DByHost();
+    java.lang.Long v = map.get(key);
+    return v != null ? v : defaultValue;
+  }
+  /**
+   * <pre>
+   * Bytes freed in the last 7 days, by host ("local" or host name).
+   * </pre>
+   *
+   * <code>map&lt;string, int64&gt; freed_7d_by_host = 9 [json_name = "freed7dByHost"];</code>
+   */
+  @java.lang.Override
+
+  public long getFreed7DByHostOrThrow(
+      java.lang.String key) {
+    java.util.Objects.requireNonNull(key);
+    java.util.Map<java.lang.String, java.lang.Long> map =
+        internalGetFreed7DByHost();
+    java.lang.Long v = map.get(key);
+    if (v == null) {
+      throw new java.lang.IllegalArgumentException();
+    }
+    return v;
+  }
+  /**
+   * <pre>
+   * Bytes freed in the last 7 days, by host ("local" or host name).
+   * </pre>
+   *
+   * <code>map&lt;string, int64&gt; freed_7d_by_host = 9 [json_name = "freed7dByHost"];</code>
+   */
+  private java.util.Map<java.lang.String, java.lang.Long>
+  getMutableFreed7DByHostMap() {
+    return internalGetMutableFreed7DByHost();
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.DiskResponse parseFrom(
@@ -1325,6 +1579,282 @@ public  final class DiskResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * Filled with `log`: what housekeeping recently removed (last 30 days, newest first).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.HousekeepingRecord removed = 8 [json_name = "removed"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.HousekeepingRecord> getRemovedList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getRemovedList());
+    }
+    /**
+     * <pre>
+     * Filled with `log`: what housekeeping recently removed (last 30 days, newest first).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.HousekeepingRecord removed = 8 [json_name = "removed"];</code>
+     */
+    @java.lang.Override
+    public int getRemovedCount() {
+      return instance.getRemovedCount();
+    }/**
+     * <pre>
+     * Filled with `log`: what housekeeping recently removed (last 30 days, newest first).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.HousekeepingRecord removed = 8 [json_name = "removed"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.HousekeepingRecord getRemoved(int index) {
+      return instance.getRemoved(index);
+    }
+    /**
+     * <pre>
+     * Filled with `log`: what housekeeping recently removed (last 30 days, newest first).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.HousekeepingRecord removed = 8 [json_name = "removed"];</code>
+     */
+    public Builder setRemoved(
+        int index, dev.agentmesh.gen.agentmesh.v1.HousekeepingRecord value) {
+      copyOnWrite();
+      instance.setRemoved(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Filled with `log`: what housekeeping recently removed (last 30 days, newest first).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.HousekeepingRecord removed = 8 [json_name = "removed"];</code>
+     */
+    public Builder setRemoved(
+        int index, dev.agentmesh.gen.agentmesh.v1.HousekeepingRecord.Builder builderForValue) {
+      copyOnWrite();
+      instance.setRemoved(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Filled with `log`: what housekeeping recently removed (last 30 days, newest first).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.HousekeepingRecord removed = 8 [json_name = "removed"];</code>
+     */
+    public Builder addRemoved(dev.agentmesh.gen.agentmesh.v1.HousekeepingRecord value) {
+      copyOnWrite();
+      instance.addRemoved(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Filled with `log`: what housekeeping recently removed (last 30 days, newest first).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.HousekeepingRecord removed = 8 [json_name = "removed"];</code>
+     */
+    public Builder addRemoved(
+        int index, dev.agentmesh.gen.agentmesh.v1.HousekeepingRecord value) {
+      copyOnWrite();
+      instance.addRemoved(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Filled with `log`: what housekeeping recently removed (last 30 days, newest first).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.HousekeepingRecord removed = 8 [json_name = "removed"];</code>
+     */
+    public Builder addRemoved(
+        dev.agentmesh.gen.agentmesh.v1.HousekeepingRecord.Builder builderForValue) {
+      copyOnWrite();
+      instance.addRemoved(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Filled with `log`: what housekeeping recently removed (last 30 days, newest first).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.HousekeepingRecord removed = 8 [json_name = "removed"];</code>
+     */
+    public Builder addRemoved(
+        int index, dev.agentmesh.gen.agentmesh.v1.HousekeepingRecord.Builder builderForValue) {
+      copyOnWrite();
+      instance.addRemoved(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * Filled with `log`: what housekeeping recently removed (last 30 days, newest first).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.HousekeepingRecord removed = 8 [json_name = "removed"];</code>
+     */
+    public Builder addAllRemoved(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.HousekeepingRecord> values) {
+      copyOnWrite();
+      instance.addAllRemoved(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * Filled with `log`: what housekeeping recently removed (last 30 days, newest first).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.HousekeepingRecord removed = 8 [json_name = "removed"];</code>
+     */
+    public Builder clearRemoved() {
+      copyOnWrite();
+      instance.clearRemoved();
+      return this;
+    }
+    /**
+     * <pre>
+     * Filled with `log`: what housekeeping recently removed (last 30 days, newest first).
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.HousekeepingRecord removed = 8 [json_name = "removed"];</code>
+     */
+    public Builder removeRemoved(int index) {
+      copyOnWrite();
+      instance.removeRemoved(index);
+      return this;
+    }
+
+    @java.lang.Override
+
+    public int getFreed7DByHostCount() {
+      return instance.getFreed7DByHostMap().size();
+    }
+    /**
+     * <pre>
+     * Bytes freed in the last 7 days, by host ("local" or host name).
+     * </pre>
+     *
+     * <code>map&lt;string, int64&gt; freed_7d_by_host = 9 [json_name = "freed7dByHost"];</code>
+     */
+    @java.lang.Override
+
+    public boolean containsFreed7DByHost(
+        java.lang.String key) {
+      java.util.Objects.requireNonNull(key);
+      return instance.getFreed7DByHostMap().containsKey(key);
+    }
+
+    public Builder clearFreed7DByHost() {
+      copyOnWrite();
+      instance.getMutableFreed7DByHostMap().clear();
+      return this;
+    }
+    /**
+     * <pre>
+     * Bytes freed in the last 7 days, by host ("local" or host name).
+     * </pre>
+     *
+     * <code>map&lt;string, int64&gt; freed_7d_by_host = 9 [json_name = "freed7dByHost"];</code>
+     */
+
+    public Builder removeFreed7DByHost(
+        java.lang.String key) {
+      java.util.Objects.requireNonNull(key);
+      copyOnWrite();
+      instance.getMutableFreed7DByHostMap().remove(key);
+      return this;
+    }
+    /**
+     * Use {@link #getFreed7DByHostMap()} instead.
+     */
+    @java.lang.Override
+    @java.lang.Deprecated
+    public java.util.Map<java.lang.String, java.lang.Long> getFreed7DByHost() {
+      return getFreed7DByHostMap();
+    }
+    /**
+     * <pre>
+     * Bytes freed in the last 7 days, by host ("local" or host name).
+     * </pre>
+     *
+     * <code>map&lt;string, int64&gt; freed_7d_by_host = 9 [json_name = "freed7dByHost"];</code>
+     */
+    @java.lang.Override
+    public java.util.Map<java.lang.String, java.lang.Long> getFreed7DByHostMap() {
+      return java.util.Collections.unmodifiableMap(
+          instance.getFreed7DByHostMap());
+    }
+    /**
+     * <pre>
+     * Bytes freed in the last 7 days, by host ("local" or host name).
+     * </pre>
+     *
+     * <code>map&lt;string, int64&gt; freed_7d_by_host = 9 [json_name = "freed7dByHost"];</code>
+     */
+    @java.lang.Override
+
+    public long getFreed7DByHostOrDefault(
+        java.lang.String key,
+        long defaultValue) {
+      java.util.Objects.requireNonNull(key);
+      java.util.Map<java.lang.String, java.lang.Long> map =
+          instance.getFreed7DByHostMap();
+      return map.containsKey(key) ? map.get(key) : defaultValue;
+    }
+    /**
+     * <pre>
+     * Bytes freed in the last 7 days, by host ("local" or host name).
+     * </pre>
+     *
+     * <code>map&lt;string, int64&gt; freed_7d_by_host = 9 [json_name = "freed7dByHost"];</code>
+     */
+    @java.lang.Override
+
+    public long getFreed7DByHostOrThrow(
+        java.lang.String key) {
+      java.util.Objects.requireNonNull(key);
+      java.util.Map<java.lang.String, java.lang.Long> map =
+          instance.getFreed7DByHostMap();
+      if (!map.containsKey(key)) {
+        throw new java.lang.IllegalArgumentException();
+      }
+      return map.get(key);
+    }
+    /**
+     * <pre>
+     * Bytes freed in the last 7 days, by host ("local" or host name).
+     * </pre>
+     *
+     * <code>map&lt;string, int64&gt; freed_7d_by_host = 9 [json_name = "freed7dByHost"];</code>
+     */
+    public Builder putFreed7DByHost(
+        java.lang.String key,
+        long value) {
+      java.util.Objects.requireNonNull(key);
+
+      copyOnWrite();
+      instance.getMutableFreed7DByHostMap().put(key, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Bytes freed in the last 7 days, by host ("local" or host name).
+     * </pre>
+     *
+     * <code>map&lt;string, int64&gt; freed_7d_by_host = 9 [json_name = "freed7dByHost"];</code>
+     */
+    public Builder putAllFreed7DByHost(
+        java.util.Map<java.lang.String, java.lang.Long> values) {
+      copyOnWrite();
+      instance.getMutableFreed7DByHostMap().putAll(values);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.DiskResponse)
   }
   @java.lang.Override
@@ -1352,10 +1882,14 @@ public  final class DiskResponse extends
             "budgetBytes_",
             "keptWorktrees_",
             dev.agentmesh.gen.agentmesh.v1.KeptWorktree.class,
+            "removed_",
+            dev.agentmesh.gen.agentmesh.v1.HousekeepingRecord.class,
+            "freed7DByHost_",
+            Freed7DByHostDefaultEntryHolder.defaultEntry,
           };
           java.lang.String info =
-              "\u0000\u0007\u0000\u0000\u0001\u0007\u0007\u0000\u0004\u0000\u0001\u001b\u0002\u001b" +
-              "\u0003\u001b\u0004\u0002\u0005\u0000\u0006\u0002\u0007\u001b";
+              "\u0000\t\u0000\u0000\u0001\t\t\u0001\u0005\u0000\u0001\u001b\u0002\u001b\u0003\u001b" +
+              "\u0004\u0002\u0005\u0000\u0006\u0002\u0007\u001b\b\u001b\t2";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

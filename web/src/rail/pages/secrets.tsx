@@ -133,10 +133,14 @@ function Request({ host, q, locked, onDone }: { host: HostRuntime; q: SecretUseR
 }
 
 function Secret({ host, s, home, locked, onDone }: { host: HostRuntime; s: SecretInfo; home: boolean; locked: boolean; onDone: () => void }) {
-  const { busy, act } = useAct()
   const when = s.lastUsedAt ? ago(Number(s.lastUsedAt.seconds) * 1000) : ''
   const used = !s.lastUsedAt ? '' : s.lastUsedBy ? t('Used {ago} by {by}', { ago: when, by: s.lastUsedBy }) : t('Used {ago}', { ago: when })
-  const revoke = (g: SecretGrant) => act(() => revokeSecretGrant(host.client, g.repo ? { name: s.name, repo: g.repo, branch: g.branch, repoProgram: g.program, hostDaemonId: g.hostDaemonId } : { name: s.name, program: g.program, hostDaemonId: g.hostDaemonId, dir: g.dir }).then(onDone))
+  const revoke = (g: SecretGrant) => ask({
+    title: t('Revoke access to “{name}”?', { name: s.name }),
+    text: t('Approved for {grant}. It will have to ask again before using it.', { grant: grantName(g) }),
+    action: t('Revoke'), danger: true,
+    run: () => revokeSecretGrant(host.client, g.repo ? { name: s.name, repo: g.repo, branch: g.branch, repoProgram: g.program, hostDaemonId: g.hostDaemonId } : { name: s.name, program: g.program, hostDaemonId: g.hostDaemonId, dir: g.dir }).then(onDone),
+  })
   const remove = () => ask({ title: t('Delete “{name}”?', { name: s.name }), text: t('Agents can no longer use it, and its value can’t be read back.'), action: t('Delete'), danger: true, run: () => deleteSecret(host.client, s.name).then(onDone) })
   return (
     <>
@@ -159,7 +163,7 @@ function Secret({ host, s, home, locked, onDone }: { host: HostRuntime; s: Secre
       {s.grants.map((g) => (
         <Row
           key={`${g.repo} ${g.branch} ${g.program} ${g.hostDaemonId} ${g.dir}`} icon={Check} name={t('May use it')} lines={[exact(grantName(g)), g.decidedBy && t('Approved by {name}', { name: g.decidedBy })]} className="pl-4"
-          actions={!locked && home && <Btn disabled={busy} aria-label={t('Revoke {name} for {program} on {host}', { name: s.name, program: g.program, host: g.hostName || g.hostDaemonId })} onClick={() => revoke(g)}>{t('Revoke')}</Btn>}
+          actions={!locked && home && <Btn aria-label={t('Revoke {name} for {program} on {host}', { name: s.name, program: g.program, host: g.hostName || g.hostDaemonId })} onClick={() => revoke(g)}>{t('Revoke')}</Btn>}
         />
       ))}
     </>

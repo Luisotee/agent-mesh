@@ -49,4 +49,34 @@ public interface LocalEngineModelOrBuilder extends
    * @return The images.
    */
   boolean getImages();
+
+  /**
+   * <pre>
+   * Whether this model is currently loaded in memory (always true on a single-model UP engine; per-model on a router server).
+   * </pre>
+   *
+   * <code>bool loaded = 4 [json_name = "loaded"];</code>
+   * @return The loaded.
+   */
+  boolean getLoaded();
+
+  /**
+   * <pre>
+   * The signed catalog model key this served id matched (for example `qwen4-35b-a3b` for Ollama's `qwen4:35b-a3b`), empty when uncatalogued.
+   * </pre>
+   *
+   * <code>string catalog_model = 5 [json_name = "catalogModel"];</code>
+   * @return The catalogModel.
+   */
+  java.lang.String getCatalogModel();
+  /**
+   * <pre>
+   * The signed catalog model key this served id matched (for example `qwen4-35b-a3b` for Ollama's `qwen4:35b-a3b`), empty when uncatalogued.
+   * </pre>
+   *
+   * <code>string catalog_model = 5 [json_name = "catalogModel"];</code>
+   * @return The bytes for catalogModel.
+   */
+  com.google.protobuf.ByteString
+      getCatalogModelBytes();
 }

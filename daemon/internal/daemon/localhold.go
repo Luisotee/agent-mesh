@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -148,8 +149,10 @@ func (d *Daemon) heldEngines(r store.Reader) map[string]string {
 		if h.KeepRunning {
 			continue
 		}
-		if _, ok := out[h.Engine]; !ok {
-			out[h.Engine] = d.holdAbout(h)
+		for _, e := range append([]string{h.Engine}, h.Peers...) {
+			if _, ok := out[e]; !ok {
+				out[e] = d.holdAbout(h)
+			}
 		}
 	}
 	return out
@@ -269,8 +272,10 @@ func (d *Daemon) heldEnginesUntil(r store.Reader) map[string]time.Time {
 		if h.KeepRunning {
 			continue // a reservation keeps the engine running; it is no wait for a slot to end
 		}
-		if h.Until.After(out[h.Engine]) {
-			out[h.Engine] = h.Until
+		for _, e := range append([]string{h.Engine}, h.Peers...) {
+			if h.Until.After(out[e]) {
+				out[e] = h.Until
+			}
 		}
 	}
 	return out
@@ -287,7 +292,7 @@ func (d *Daemon) localEngineActivity(r store.Reader, v localView) (turns, idle i
 		if stopped(a) || !d.isLocal(a.Kind, a.Model) {
 			continue
 		}
-		if _, ok := v.models[localServedID(a.Model)]; !ok {
+		if !d.servedBy(a.Kind, a.Model, v) {
 			continue
 		}
 		roots[a.RunId] = true
@@ -342,7 +347,7 @@ func (d *Daemon) engineView(name string) (localView, bool) {
 	return localView{}, false
 }
 
-// engineInfo is one engine's API view (localEnginesInfo's entry).
+// engineInfo is one engine's API view (localEnginesInfoAll's entry).
 func (d *Daemon) engineInfo(ctx context.Context, name string) *v1.LocalEngine {
 	agent := false
 	if a := auth.ActorFrom(ctx); a == nil || IsAgent(a.Class) {
@@ -466,33 +471,55 @@ func (d *Daemon) HoldLocalEngine(ctx context.Context, req *connect.Request[v1.Ho
 	if m.KeepRunning {
 		return d.reserveLocalEngine(ctx, r, actor, m, name, h)
 	}
-	// Drain: no new pick or call goes to the engine while the hold waits for the turns and calls in flight.
+	// Drain: no new pick or call goes to the engine or any peer sharing its GPU while the hold waits for turns and calls in flight.
+	views := d.localViews()
+	gpus := d.cachedHostGPUs(ctx, views)
+	targets := []string{name}
+	for _, p := range poolPeers(name, views, gpus) {
+		targets, h.Peers = append(targets, p.name), append(h.Peers, p.name)
+	}
+	// Holding this engine stops the ones on its GPU too: never one that is reserved for somebody else.
+	if holds, err := r.ActiveLocalHolds(""); err == nil {
+		for _, o := range holds {
+			if o.KeepRunning && now.Before(o.Until) && slices.Contains(h.Peers, o.Engine) && !sameHoldOwner(h, o) {
+				return nil, connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("%s shares its GPU with %s, which is reserved: %s", name, o.Engine, d.holdAbout(o)))
+			}
+		}
+	}
 	about := d.holdAbout(h)
 	lh := &d.rt.localHold
 	lh.mu.Lock()
 	if lh.draining == nil {
 		lh.draining = map[string]string{}
 	}
-	if cur := lh.draining[name]; cur != "" {
-		lh.mu.Unlock()
-		return nil, connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("another hold waits for %s already: %s", name, cur))
+	for _, t := range targets {
+		if cur := lh.draining[t]; cur != "" {
+			lh.mu.Unlock()
+			return nil, connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("another hold waits for %s already: %s", t, cur))
+		}
 	}
-	lh.draining[name] = "a GPU hold waits for its turns to end: " + about
 	if lh.drainRun == nil {
 		lh.drainRun = map[string]string{}
 	}
-	switch {
-	case runID != "":
-		lh.drainRun[name] = runID
-	case project != "":
-		lh.drainRun[name] = projectClaim + project
+	for _, t := range targets {
+		lh.draining[t] = "a GPU hold waits for its turns to end: " + about
+		switch {
+		case runID != "":
+			lh.drainRun[t] = runID
+		case project != "":
+			lh.drainRun[t] = projectClaim + project
+		}
+	}
+	if project != "" {
 		delete(lh.projWait, project) // its turn came: the drain is its claim now
 	}
 	lh.mu.Unlock()
 	defer func() {
 		lh.mu.Lock()
-		delete(lh.draining, name)
-		delete(lh.drainRun, name)
+		for _, t := range targets {
+			delete(lh.draining, t)
+			delete(lh.drainRun, t)
+		}
 		lh.mu.Unlock()
 	}()
 	wait := localHoldDefaultWay
@@ -503,11 +530,14 @@ func (d *Daemon) HoldLocalEngine(ctx context.Context, req *connect.Request[v1.Ho
 	}
 	deadline := now.Add(wait)
 	for {
-		v, ok := d.engineView(name)
+		rNow := d.store.Read(ctx)
 		turns, calls := 0, 0
-		if ok {
-			turns, _, _ = d.localEngineActivity(d.store.Read(ctx), v)
-			calls = d.localCalls(name)
+		for _, t := range targets {
+			if v, ok := d.engineView(t); ok {
+				tr, _, _ := d.localEngineActivity(rNow, v)
+				turns += tr
+			}
+			calls += d.localCalls(t)
 		}
 		if turns == 0 && calls == 0 {
 			break
@@ -516,7 +546,7 @@ func (d *Daemon) HoldLocalEngine(ctx context.Context, req *connect.Request[v1.Ho
 			if err := d.addHoldWaiter(ctx, actor, name); err != nil {
 				return nil, err
 			}
-			note := fmt.Sprintf("not held: %d turn(s) and %d one-shot call(s) are still in flight on %s; ask again (you are told when it is free)", turns, calls, name)
+			note := fmt.Sprintf("not held: %d turn(s) and %d one-shot call(s) are still in flight on %s; ask again (you are told when it is free)", turns, calls, strings.Join(targets, "/"))
 			return connect.NewResponse(&v1.HoldLocalEngineResponse{Engine: d.engineInfo(ctx, name), Note: note}), nil
 		}
 		select {
@@ -541,7 +571,7 @@ func (d *Daemon) HoldLocalEngine(ctx context.Context, req *connect.Request[v1.Ho
 		return connect.NewResponse(out), nil
 	}
 	// Off now, as the next sync will have it (so it sees no change to act on): stopped at once, and the answer waits for
-	// the stop.
+	// every GPU-pool engine's stop.
 	d.rt.local.mu.Lock()
 	if d.rt.local.off == nil {
 		d.rt.local.off = map[string]bool{}
@@ -549,35 +579,55 @@ func (d *Daemon) HoldLocalEngine(ctx context.Context, req *connect.Request[v1.Ho
 	if d.rt.local.held == nil {
 		d.rt.local.held = map[string]string{}
 	}
-	offBySetting := d.rt.local.off[name] && d.rt.local.held[name] == "" // turned off in `local.off` before this hold
-	d.rt.local.off[name], d.rt.local.held[name] = true, about
 	if d.rt.local.heldUntil == nil {
 		d.rt.local.heldUntil = map[string]time.Time{}
 	}
-	if !offBySetting && h.Until.After(d.rt.local.heldUntil[name]) {
-		d.rt.local.heldUntil[name] = h.Until // waited for at once, before the next sync (localWaitable)
+	for _, t := range targets {
+		offBySetting := d.rt.local.off[t] && d.rt.local.held[t] == "" // turned off in `local.off` before this hold
+		d.rt.local.off[t], d.rt.local.held[t] = true, about
+		if !offBySetting && h.Until.After(d.rt.local.heldUntil[t]) {
+			d.rt.local.heldUntil[t] = h.Until // waited for at once, before the next sync (localWaitable)
+		}
 	}
 	d.rt.local.mu.Unlock()
-	d.stopEngine(name, "held: "+about, 0)
-	d.rt.local.mu.Lock()
-	var done chan struct{}
-	if e := d.rt.local.engines[name]; e != nil {
-		done = e.stopDone
+	var dones []chan struct{}
+	var noStop []string
+	for _, t := range targets {
+		if len(specs[t].Stop) == 0 {
+			if t == name {
+				noStop = append(noStop, t)
+			} else if v, ok := d.engineView(t); ok && (v.up || v.loading) {
+				noStop = append(noStop, t)
+			}
+			continue
+		}
+		d.stopEngine(t, "held: "+about, 0)
+		d.rt.local.mu.Lock()
+		if e := d.rt.local.engines[t]; e != nil && e.stopDone != nil {
+			dones = append(dones, e.stopDone)
+		}
+		d.rt.local.mu.Unlock()
 	}
-	d.rt.local.mu.Unlock()
-	if done != nil {
+	stopDeadline := time.After(localCmdTimeout)
+	for _, done := range dones {
 		select {
 		case <-done:
-		case <-time.After(localCmdTimeout):
+		case <-stopDeadline:
 			out.Note = "the stop command still runs"
 		case <-ctx.Done():
 		}
 	}
-	if len(specs[name].Stop) == 0 {
-		out.Note = "held, but " + name + " has no `stop` command: it still runs and holds its memory; stop it yourself"
+	if len(noStop) > 0 {
+		out.Note = "held, but " + strings.Join(noStop, ", ") + " has no `stop` command: it still runs and holds its memory; stop it yourself"
 	}
 	out.Engine = d.engineInfo(ctx, name)
 	return connect.NewResponse(out), nil
+}
+
+// sameHoldOwner reports whether two holds are one owner's: the same actor, run or (for devices) project.
+func sameHoldOwner(a, b store.LocalHold) bool {
+	return a.ActorID == b.ActorID || a.RunID != "" && a.RunID == b.RunID ||
+		a.RunID == "" && b.RunID == "" && a.Project != "" && a.Project == b.Project
 }
 
 // reserveLocalEngine takes a keep-running hold: a reservation (the engine keeps serving its owner, everyone else
@@ -590,9 +640,7 @@ func (d *Daemon) reserveLocalEngine(ctx context.Context, r store.Reader, actor *
 			if !o.KeepRunning || !now.Before(o.Until) {
 				continue
 			}
-			sameRun := h.RunID != "" && o.RunID == h.RunID
-			sameProject := h.RunID == "" && o.RunID == "" && h.Project != "" && h.Project == o.Project
-			if o.ActorID != actor.Id && !sameRun && !sameProject {
+			if !sameHoldOwner(h, o) {
 				return nil, connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("%s is reserved already: %s", name, d.holdAbout(o)))
 			}
 			h.ID, h.Since = o.ID, o.Since // the same owner asks again: extend it
@@ -770,7 +818,11 @@ func (d *Daemon) endLocalHold(ctx context.Context, h store.LocalHold, reason str
 				again[id] = fmt.Sprintf("the engines are kept for run %s, which comes first in `local.order`", best)
 			}
 		}
-		if v, ok := d.engineView(h.Engine); ok {
+		for _, e := range append([]string{h.Engine}, h.Peers...) {
+			v, ok := d.engineView(e)
+			if !ok {
+				continue
+			}
 			_, _, runs := d.localEngineActivity(tx.Reader, v)
 			for run := range runs {
 				if root, err := d.runRoot(tx.Reader, run); err == nil && !stopped(root) {

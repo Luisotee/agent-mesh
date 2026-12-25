@@ -180,7 +180,7 @@ func (d *Daemon) OpenAgent(ctx context.Context, req *connect.Request[v1.OpenAgen
 		if err := d.wakeLocal(ctx, a, model); err != nil {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s runs on %s: %w", a.Name, model, err))
 		}
-		launchModel = localBareModel(a.Kind, model)
+		launchModel = d.localBareModel(ctx, a, model)
 	}
 	if err := d.localLaunchEnv(d.store.Read(ctx), a, a.Kind, model, launchEnv, false); err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("%s runs on %s: %w", a.Name, model, err))

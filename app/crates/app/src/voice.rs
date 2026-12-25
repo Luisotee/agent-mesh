@@ -19,13 +19,18 @@ use crate::theme::Rail;
 pub enum Dictation {
     #[default]
     Off,
-    /// The microphone is being opened.
-    Opening(String),
+    /// The microphone is being opened. Dropping `_call` drops the microphone as it comes.
+    Opening { key: String, agent: String, input: Entity<TextareaState>, _call: Task<()> },
+    /// The recording ended and the recorder has not handed the message over yet.
+    Stopping(String),
     Recording {
         key: String,
         voice: Voice,
         /// Where it is written out: the host that was open when it started.
         host: Host,
+        /// Whom it is for, and the box its text goes to.
+        agent: String,
+        input: Entity<TextareaState>,
         /// Ends a message that has reached its longest.
         _limit: Task<()>,
     },
@@ -56,7 +61,7 @@ impl Dictation {
         match self {
             // A failed message does not hold the microphones: a new one replaces it.
             Self::Off | Self::Failed(_) => None,
-            Self::Opening(key) | Self::Writing { key, .. } | Self::Recording { key, .. } => Some(key),
+            Self::Opening { key, .. } | Self::Stopping(key) | Self::Writing { key, .. } | Self::Recording { key, .. } => Some(key),
         }
     }
 }
@@ -88,20 +93,45 @@ impl Shell {
         } else {
             h_flex().w(px(34.)).justify_center().child(parts::icon(IconName::Mic, 18.).text_color(rail.muted))
         };
-        parts::plain("voice", 10., recording.then_some(rail.del), cx)
-            .accessibility_label(name)
-            .tip(name)
-            .h(px(34.))
-            .loading(busy && here)
-            .child(face)
-            .on_click(cx.listener(move |this, _, window, cx| {
+        let button = parts::plain("voice", 10., recording.then_some(rail.del), cx).accessibility_label(name).tip(name).h(px(34.)).loading(busy && here).child(face).on_click(cx.listener(
+            move |this, _, window, cx| {
                 if recording {
                     this.stop_voice(&agent, input.clone(), window, cx);
                 } else if this.dictation.key().is_none() {
                     this.start_voice(key.clone(), agent.clone(), input.clone(), window, cx);
                 }
-            }))
-            .into_any_element()
+            },
+        ));
+        if !recording {
+            return button.into_any_element();
+        }
+        let cancel = parts::plain("voice-drop", 10., None, cx)
+            .accessibility_label(t!("Cancel the voice message"))
+            .tip(t!("Throw it away"))
+            .h(px(34.))
+            .child(parts::icon(IconName::X, 16.))
+            .on_click(cx.listener(|this, _, _, cx| this.drop_voice(cx)));
+        h_flex().gap(px(4.)).items_center().child(button).child(cancel).into_any_element()
+    }
+
+    /// Throws the voice message away, whatever its step: a recording closes the microphone, a call under way ends.
+    fn drop_voice(&mut self, cx: &mut Context<Self>) {
+        self.dictation = Dictation::Off;
+        cx.notify();
+    }
+
+    /// Escape in the box a message records for throws it away. An open list of commands keeps the key: it closes.
+    pub(crate) fn cancel_voice_key(&mut self, window: &Window, cx: &mut Context<Self>) -> bool {
+        let (Dictation::Opening { agent, input, .. } | Dictation::Recording { agent, input, .. }) = &self.dictation else { return false };
+        if !input.read(cx).focus_handle(cx).is_focused(window) {
+            return false;
+        }
+        let (agent, input) = (agent.clone(), input.clone());
+        if !agent.is_empty() && !self.matches(&agent, &input, cx).is_empty() {
+            return false;
+        }
+        self.drop_voice(cx);
+        true
     }
 
     fn render_writing(since: Instant, cx: &mut Context<Self>) -> AnyElement {
@@ -114,12 +144,14 @@ impl Shell {
             .text_color(rail.muted)
             .text_size(px(12.))
             .child(if waited >= 3 { format!("{label} {}:{:02}", waited / 60, waited % 60) } else { label.to_string() })
-            .child(parts::plain("voice-cancel", 10., None, cx).accessibility_label(t!("Stop writing it out")).tip(t!("Stop writing it out")).h(px(34.)).child(parts::icon(IconName::X, 16.)).on_click(
-                cx.listener(|this, _, _, cx| {
-                    this.dictation = Dictation::Off;
-                    cx.notify();
-                }),
-            ))
+            .child(
+                parts::plain("voice-cancel", 10., None, cx)
+                    .accessibility_label(t!("Stop writing it out"))
+                    .tip(t!("Stop writing it out"))
+                    .h(px(34.))
+                    .child(parts::icon(IconName::X, 16.))
+                    .on_click(cx.listener(|this, _, _, cx| this.drop_voice(cx))),
+            )
             .into_any_element()
     }
 
@@ -142,10 +174,7 @@ impl Shell {
                     .tip(t!("Throw the voice message away"))
                     .h(px(34.))
                     .child(parts::icon(IconName::X, 16.))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.dictation = Dictation::Off;
-                        cx.notify();
-                    })),
+                    .on_click(cx.listener(|this, _, _, cx| this.drop_voice(cx))),
             )
             .into_any_element()
     }
@@ -226,18 +255,20 @@ impl Shell {
     fn start_voice(&mut self, key: String, agent: String, input: Entity<TextareaState>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(host) = self.slot().map(|s| s.host.clone()) else { return };
         let call = self.client.start_voice();
-        self.dictation = Dictation::Opening(key.clone());
-        cx.notify();
-        cx.spawn_in(window, async move |this, cx| {
+        // The text goes there, and Escape from there throws the message away.
+        input.update(cx, |input, cx| input.focus(window, cx));
+        let (to, into, of) = (agent.clone(), input.clone(), key.clone());
+        let task = cx.spawn_in(window, async move |this, cx| {
             let answer = call.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 match answer {
                     Ok(voice) => {
+                        let (to, into) = (agent.clone(), input.clone());
                         let limit = cx.spawn_in(window, async move |this, cx| {
                             cx.background_executor().timer(LONGEST_VOICE).await;
-                            let _ = this.update_in(cx, |this, window, cx| this.stop_voice(&agent, input, window, cx));
+                            let _ = this.update_in(cx, |this, window, cx| this.stop_voice(&to, into, window, cx));
                         });
-                        this.dictation = Dictation::Recording { key, voice, host, _limit: limit };
+                        this.dictation = Dictation::Recording { key, voice, host, agent, input, _limit: limit };
                     }
                     Err(e) => {
                         this.dictation = Dictation::Off;
@@ -246,16 +277,21 @@ impl Shell {
                 }
                 cx.notify();
             });
-        })
-        .detach();
+        });
+        self.dictation = Dictation::Opening { key: of, agent: to, input: into, _call: task };
+        cx.notify();
     }
 
     fn stop_voice(&mut self, agent: &str, input: Entity<TextareaState>, window: &mut Window, cx: &mut Context<Self>) {
-        let Dictation::Recording { key, voice, host, _limit } = std::mem::take(&mut self.dictation) else { return };
+        // A second call (two clicks, or the limit with one) leaves the state as it is.
+        if !matches!(self.dictation, Dictation::Recording { .. }) {
+            return;
+        }
+        let Dictation::Recording { key, voice, host, _limit, .. } = std::mem::take(&mut self.dictation) else { return };
         let run = self.nav.run.clone().unwrap_or_default();
         let agent = agent.to_owned();
-        // Held as `Opening` until the recorder hands the message over, so no second one starts meanwhile.
-        self.dictation = Dictation::Opening(key.clone());
+        // Holds the microphones until the recorder hands the message over, so no second one starts meanwhile.
+        self.dictation = Dictation::Stopping(key.clone());
         cx.notify();
         let place = self.place();
         cx.spawn_in(window, async move |this, cx| {

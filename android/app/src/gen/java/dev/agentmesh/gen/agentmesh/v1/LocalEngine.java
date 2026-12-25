@@ -25,6 +25,9 @@ public  final class LocalEngine extends
     models_ = emptyProtobufList();
     holds_ = emptyProtobufList();
     keptFor_ = "";
+    gpuPool_ = "";
+    excludes_ = emptyProtobufList();
+    swappingTo_ = "";
   }
   public static final int NAME_FIELD_NUMBER = 1;
   private java.lang.String name_;
@@ -812,6 +815,307 @@ public  final class LocalEngine extends
     checkByteStringIsUtf8(value);
     keptFor_ = value.toStringUtf8();
 
+  }
+
+  public static final int GPU_POOL_FIELD_NUMBER = 15;
+  private java.lang.String gpuPool_;
+  /**
+   * <pre>
+   * The GPU pool this engine shares with peers (empty when it does not share a GPU with any other engine).
+   * </pre>
+   *
+   * <code>string gpu_pool = 15 [json_name = "gpuPool"];</code>
+   * @return The gpuPool.
+   */
+  @java.lang.Override
+  public java.lang.String getGpuPool() {
+    return gpuPool_;
+  }
+  /**
+   * <pre>
+   * The GPU pool this engine shares with peers (empty when it does not share a GPU with any other engine).
+   * </pre>
+   *
+   * <code>string gpu_pool = 15 [json_name = "gpuPool"];</code>
+   * @return The bytes for gpuPool.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getGpuPoolBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(gpuPool_);
+  }
+  /**
+   * <pre>
+   * The GPU pool this engine shares with peers (empty when it does not share a GPU with any other engine).
+   * </pre>
+   *
+   * <code>string gpu_pool = 15 [json_name = "gpuPool"];</code>
+   * @param value The gpuPool to set.
+   */
+  private void setGpuPool(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    gpuPool_ = value;
+  }
+  /**
+   * <pre>
+   * The GPU pool this engine shares with peers (empty when it does not share a GPU with any other engine).
+   * </pre>
+   *
+   * <code>string gpu_pool = 15 [json_name = "gpuPool"];</code>
+   */
+  private void clearGpuPool() {
+
+    gpuPool_ = getDefaultInstance().getGpuPool();
+  }
+  /**
+   * <pre>
+   * The GPU pool this engine shares with peers (empty when it does not share a GPU with any other engine).
+   * </pre>
+   *
+   * <code>string gpu_pool = 15 [json_name = "gpuPool"];</code>
+   * @param value The bytes for gpuPool to set.
+   */
+  private void setGpuPoolBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    gpuPool_ = value.toStringUtf8();
+
+  }
+
+  public static final int EXCLUDES_FIELD_NUMBER = 16;
+  private com.google.protobuf.Internal.ProtobufList<java.lang.String> excludes_;
+  /**
+   * <pre>
+   * Names of other engines in the same GPU pool that cannot run at the same time as this one.
+   * </pre>
+   *
+   * <code>repeated string excludes = 16 [json_name = "excludes"];</code>
+   * @return A list containing the excludes.
+   */
+  @java.lang.Override
+  public java.util.List<java.lang.String> getExcludesList() {
+    return excludes_;
+  }
+  /**
+   * <pre>
+   * Names of other engines in the same GPU pool that cannot run at the same time as this one.
+   * </pre>
+   *
+   * <code>repeated string excludes = 16 [json_name = "excludes"];</code>
+   * @return The count of excludes.
+   */
+  @java.lang.Override
+  public int getExcludesCount() {
+    return excludes_.size();
+  }
+  /**
+   * <pre>
+   * Names of other engines in the same GPU pool that cannot run at the same time as this one.
+   * </pre>
+   *
+   * <code>repeated string excludes = 16 [json_name = "excludes"];</code>
+   * @param index The index of the element to return.
+   * @return The excludes at the given index.
+   */
+  @java.lang.Override
+  public java.lang.String getExcludes(int index) {
+    return excludes_.get(index);
+  }
+  /**
+   * <pre>
+   * Names of other engines in the same GPU pool that cannot run at the same time as this one.
+   * </pre>
+   *
+   * <code>repeated string excludes = 16 [json_name = "excludes"];</code>
+   * @param index The index of the value to return.
+   * @return The bytes of the excludes at the given index.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getExcludesBytes(int index) {
+    return com.google.protobuf.ByteString.copyFromUtf8(
+        excludes_.get(index));
+  }
+  private void ensureExcludesIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<java.lang.String> tmp =
+        excludes_;  if (!tmp.isModifiable()) {
+      excludes_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+  /**
+   * <pre>
+   * Names of other engines in the same GPU pool that cannot run at the same time as this one.
+   * </pre>
+   *
+   * <code>repeated string excludes = 16 [json_name = "excludes"];</code>
+   * @param index The index to set the value at.
+   * @param value The excludes to set.
+   */
+  private void setExcludes(
+      int index, java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureExcludesIsMutable();
+    excludes_.set(index, value);
+  }
+  /**
+   * <pre>
+   * Names of other engines in the same GPU pool that cannot run at the same time as this one.
+   * </pre>
+   *
+   * <code>repeated string excludes = 16 [json_name = "excludes"];</code>
+   * @param value The excludes to add.
+   */
+  private void addExcludes(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+    ensureExcludesIsMutable();
+    excludes_.add(value);
+  }
+  /**
+   * <pre>
+   * Names of other engines in the same GPU pool that cannot run at the same time as this one.
+   * </pre>
+   *
+   * <code>repeated string excludes = 16 [json_name = "excludes"];</code>
+   * @param values The excludes to add.
+   */
+  private void addAllExcludes(
+      java.lang.Iterable<java.lang.String> values) {
+    ensureExcludesIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, excludes_);
+  }
+  /**
+   * <pre>
+   * Names of other engines in the same GPU pool that cannot run at the same time as this one.
+   * </pre>
+   *
+   * <code>repeated string excludes = 16 [json_name = "excludes"];</code>
+   */
+  private void clearExcludes() {
+    excludes_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * Names of other engines in the same GPU pool that cannot run at the same time as this one.
+   * </pre>
+   *
+   * <code>repeated string excludes = 16 [json_name = "excludes"];</code>
+   * @param value The bytes of the excludes to add.
+   */
+  private void addExcludesBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    ensureExcludesIsMutable();
+    excludes_.add(value.toStringUtf8());
+  }
+
+  public static final int SWAPPING_TO_FIELD_NUMBER = 17;
+  private java.lang.String swappingTo_;
+  /**
+   * <pre>
+   * While this engine's GPU pool is swapping to another engine: that target engine's name (empty otherwise).
+   * </pre>
+   *
+   * <code>string swapping_to = 17 [json_name = "swappingTo"];</code>
+   * @return The swappingTo.
+   */
+  @java.lang.Override
+  public java.lang.String getSwappingTo() {
+    return swappingTo_;
+  }
+  /**
+   * <pre>
+   * While this engine's GPU pool is swapping to another engine: that target engine's name (empty otherwise).
+   * </pre>
+   *
+   * <code>string swapping_to = 17 [json_name = "swappingTo"];</code>
+   * @return The bytes for swappingTo.
+   */
+  @java.lang.Override
+  public com.google.protobuf.ByteString
+      getSwappingToBytes() {
+    return com.google.protobuf.ByteString.copyFromUtf8(swappingTo_);
+  }
+  /**
+   * <pre>
+   * While this engine's GPU pool is swapping to another engine: that target engine's name (empty otherwise).
+   * </pre>
+   *
+   * <code>string swapping_to = 17 [json_name = "swappingTo"];</code>
+   * @param value The swappingTo to set.
+   */
+  private void setSwappingTo(
+      java.lang.String value) {
+    java.util.Objects.requireNonNull(value);
+
+    swappingTo_ = value;
+  }
+  /**
+   * <pre>
+   * While this engine's GPU pool is swapping to another engine: that target engine's name (empty otherwise).
+   * </pre>
+   *
+   * <code>string swapping_to = 17 [json_name = "swappingTo"];</code>
+   */
+  private void clearSwappingTo() {
+
+    swappingTo_ = getDefaultInstance().getSwappingTo();
+  }
+  /**
+   * <pre>
+   * While this engine's GPU pool is swapping to another engine: that target engine's name (empty otherwise).
+   * </pre>
+   *
+   * <code>string swapping_to = 17 [json_name = "swappingTo"];</code>
+   * @param value The bytes for swappingTo to set.
+   */
+  private void setSwappingToBytes(
+      com.google.protobuf.ByteString value) {
+    checkByteStringIsUtf8(value);
+    swappingTo_ = value.toStringUtf8();
+
+  }
+
+  public static final int VRAM_MIB_FIELD_NUMBER = 18;
+  private long vramMib_;
+  /**
+   * <pre>
+   * Observed VRAM footprint in MiB (0 when unknown).
+   * </pre>
+   *
+   * <code>int64 vram_mib = 18 [json_name = "vramMib"];</code>
+   * @return The vramMib.
+   */
+  @java.lang.Override
+  public long getVramMib() {
+    return vramMib_;
+  }
+  /**
+   * <pre>
+   * Observed VRAM footprint in MiB (0 when unknown).
+   * </pre>
+   *
+   * <code>int64 vram_mib = 18 [json_name = "vramMib"];</code>
+   * @param value The vramMib to set.
+   */
+  private void setVramMib(long value) {
+    
+    vramMib_ = value;
+  }
+  /**
+   * <pre>
+   * Observed VRAM footprint in MiB (0 when unknown).
+   * </pre>
+   *
+   * <code>int64 vram_mib = 18 [json_name = "vramMib"];</code>
+   */
+  private void clearVramMib() {
+
+    vramMib_ = 0L;
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.LocalEngine parseFrom(
@@ -1749,6 +2053,312 @@ public  final class LocalEngine extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The GPU pool this engine shares with peers (empty when it does not share a GPU with any other engine).
+     * </pre>
+     *
+     * <code>string gpu_pool = 15 [json_name = "gpuPool"];</code>
+     * @return The gpuPool.
+     */
+    @java.lang.Override
+    public java.lang.String getGpuPool() {
+      return instance.getGpuPool();
+    }
+    /**
+     * <pre>
+     * The GPU pool this engine shares with peers (empty when it does not share a GPU with any other engine).
+     * </pre>
+     *
+     * <code>string gpu_pool = 15 [json_name = "gpuPool"];</code>
+     * @return The bytes for gpuPool.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getGpuPoolBytes() {
+      return instance.getGpuPoolBytes();
+    }
+    /**
+     * <pre>
+     * The GPU pool this engine shares with peers (empty when it does not share a GPU with any other engine).
+     * </pre>
+     *
+     * <code>string gpu_pool = 15 [json_name = "gpuPool"];</code>
+     * @param value The gpuPool to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGpuPool(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setGpuPool(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The GPU pool this engine shares with peers (empty when it does not share a GPU with any other engine).
+     * </pre>
+     *
+     * <code>string gpu_pool = 15 [json_name = "gpuPool"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearGpuPool() {
+      copyOnWrite();
+      instance.clearGpuPool();
+      return this;
+    }
+    /**
+     * <pre>
+     * The GPU pool this engine shares with peers (empty when it does not share a GPU with any other engine).
+     * </pre>
+     *
+     * <code>string gpu_pool = 15 [json_name = "gpuPool"];</code>
+     * @param value The bytes for gpuPool to set.
+     * @return This builder for chaining.
+     */
+    public Builder setGpuPoolBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setGpuPoolBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Names of other engines in the same GPU pool that cannot run at the same time as this one.
+     * </pre>
+     *
+     * <code>repeated string excludes = 16 [json_name = "excludes"];</code>
+     * @return A list containing the excludes.
+     */
+    @java.lang.Override
+    public java.util.List<java.lang.String>
+        getExcludesList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getExcludesList());
+    }
+    /**
+     * <pre>
+     * Names of other engines in the same GPU pool that cannot run at the same time as this one.
+     * </pre>
+     *
+     * <code>repeated string excludes = 16 [json_name = "excludes"];</code>
+     * @return The count of excludes.
+     */
+    @java.lang.Override
+    public int getExcludesCount() {
+      return instance.getExcludesCount();
+    }
+    /**
+     * <pre>
+     * Names of other engines in the same GPU pool that cannot run at the same time as this one.
+     * </pre>
+     *
+     * <code>repeated string excludes = 16 [json_name = "excludes"];</code>
+     * @param index The index of the element to return.
+     * @return The excludes at the given index.
+     */
+    @java.lang.Override
+    public java.lang.String getExcludes(int index) {
+      return instance.getExcludes(index);
+    }
+    /**
+     * <pre>
+     * Names of other engines in the same GPU pool that cannot run at the same time as this one.
+     * </pre>
+     *
+     * <code>repeated string excludes = 16 [json_name = "excludes"];</code>
+     * @param index The index of the value to return.
+     * @return The bytes of the excludes at the given index.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getExcludesBytes(int index) {
+      return instance.getExcludesBytes(index);
+    }
+    /**
+     * <pre>
+     * Names of other engines in the same GPU pool that cannot run at the same time as this one.
+     * </pre>
+     *
+     * <code>repeated string excludes = 16 [json_name = "excludes"];</code>
+     * @param index The index to set the value at.
+     * @param value The excludes to set.
+     * @return This builder for chaining.
+     */
+    public Builder setExcludes(
+        int index, java.lang.String value) {
+      copyOnWrite();
+      instance.setExcludes(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Names of other engines in the same GPU pool that cannot run at the same time as this one.
+     * </pre>
+     *
+     * <code>repeated string excludes = 16 [json_name = "excludes"];</code>
+     * @param value The excludes to add.
+     * @return This builder for chaining.
+     */
+    public Builder addExcludes(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.addExcludes(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Names of other engines in the same GPU pool that cannot run at the same time as this one.
+     * </pre>
+     *
+     * <code>repeated string excludes = 16 [json_name = "excludes"];</code>
+     * @param values The excludes to add.
+     * @return This builder for chaining.
+     */
+    public Builder addAllExcludes(
+        java.lang.Iterable<java.lang.String> values) {
+      copyOnWrite();
+      instance.addAllExcludes(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * Names of other engines in the same GPU pool that cannot run at the same time as this one.
+     * </pre>
+     *
+     * <code>repeated string excludes = 16 [json_name = "excludes"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearExcludes() {
+      copyOnWrite();
+      instance.clearExcludes();
+      return this;
+    }
+    /**
+     * <pre>
+     * Names of other engines in the same GPU pool that cannot run at the same time as this one.
+     * </pre>
+     *
+     * <code>repeated string excludes = 16 [json_name = "excludes"];</code>
+     * @param value The bytes of the excludes to add.
+     * @return This builder for chaining.
+     */
+    public Builder addExcludesBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.addExcludesBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * While this engine's GPU pool is swapping to another engine: that target engine's name (empty otherwise).
+     * </pre>
+     *
+     * <code>string swapping_to = 17 [json_name = "swappingTo"];</code>
+     * @return The swappingTo.
+     */
+    @java.lang.Override
+    public java.lang.String getSwappingTo() {
+      return instance.getSwappingTo();
+    }
+    /**
+     * <pre>
+     * While this engine's GPU pool is swapping to another engine: that target engine's name (empty otherwise).
+     * </pre>
+     *
+     * <code>string swapping_to = 17 [json_name = "swappingTo"];</code>
+     * @return The bytes for swappingTo.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getSwappingToBytes() {
+      return instance.getSwappingToBytes();
+    }
+    /**
+     * <pre>
+     * While this engine's GPU pool is swapping to another engine: that target engine's name (empty otherwise).
+     * </pre>
+     *
+     * <code>string swapping_to = 17 [json_name = "swappingTo"];</code>
+     * @param value The swappingTo to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSwappingTo(
+        java.lang.String value) {
+      copyOnWrite();
+      instance.setSwappingTo(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * While this engine's GPU pool is swapping to another engine: that target engine's name (empty otherwise).
+     * </pre>
+     *
+     * <code>string swapping_to = 17 [json_name = "swappingTo"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearSwappingTo() {
+      copyOnWrite();
+      instance.clearSwappingTo();
+      return this;
+    }
+    /**
+     * <pre>
+     * While this engine's GPU pool is swapping to another engine: that target engine's name (empty otherwise).
+     * </pre>
+     *
+     * <code>string swapping_to = 17 [json_name = "swappingTo"];</code>
+     * @param value The bytes for swappingTo to set.
+     * @return This builder for chaining.
+     */
+    public Builder setSwappingToBytes(
+        com.google.protobuf.ByteString value) {
+      copyOnWrite();
+      instance.setSwappingToBytes(value);
+      return this;
+    }
+
+    /**
+     * <pre>
+     * Observed VRAM footprint in MiB (0 when unknown).
+     * </pre>
+     *
+     * <code>int64 vram_mib = 18 [json_name = "vramMib"];</code>
+     * @return The vramMib.
+     */
+    @java.lang.Override
+    public long getVramMib() {
+      return instance.getVramMib();
+    }
+    /**
+     * <pre>
+     * Observed VRAM footprint in MiB (0 when unknown).
+     * </pre>
+     *
+     * <code>int64 vram_mib = 18 [json_name = "vramMib"];</code>
+     * @param value The vramMib to set.
+     * @return This builder for chaining.
+     */
+    public Builder setVramMib(long value) {
+      copyOnWrite();
+      instance.setVramMib(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * Observed VRAM footprint in MiB (0 when unknown).
+     * </pre>
+     *
+     * <code>int64 vram_mib = 18 [json_name = "vramMib"];</code>
+     * @return This builder for chaining.
+     */
+    public Builder clearVramMib() {
+      copyOnWrite();
+      instance.clearVramMib();
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.LocalEngine)
   }
   @java.lang.Override
@@ -1781,11 +2391,16 @@ public  final class LocalEngine extends
             "holds_",
             dev.agentmesh.gen.agentmesh.v1.LocalHold.class,
             "keptFor_",
+            "gpuPool_",
+            "excludes_",
+            "swappingTo_",
+            "vramMib_",
           };
           java.lang.String info =
-              "\u0000\u000e\u0000\u0000\u0001\u000e\u000e\u0000\u0002\u0000\u0001\u0208\u0002\u0208" +
+              "\u0000\u0012\u0000\u0000\u0001\u0012\u0012\u0000\u0003\u0000\u0001\u0208\u0002\u0208" +
               "\u0003\f\u0004\u0208\u0005\u001b\u0006\u0004\u0007\u0004\b\u0007\t\u0007\n\u0004" +
-              "\u000b\u0004\f\u0004\r\u001b\u000e\u0208";
+              "\u000b\u0004\f\u0004\r\u001b\u000e\u0208\u000f\u0208\u0010\u021a\u0011\u0208\u0012" +
+              "\u0002";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {

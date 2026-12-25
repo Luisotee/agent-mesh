@@ -298,9 +298,32 @@ func (d *Daemon) gradlePinned(ctx context.Context, home string, agents []*v1.Age
 	return pinned
 }
 
-// hkGradle runs weekly: in `~/.gradle`, the caches, daemon folder and wrapper distribution of a Gradle version no repo pins, once idle
-// `housekeeping.gradle_cache_days`; and in the versions still used, the transform results and build-cache entries not used for that
-// long. `modules-2` (the downloaded dependencies) is Gradle's own to clean. It waits while a Gradle command runs.
+// gradleHomes returns the Gradle user home folders under home that exist (`~/.gradle`, `~/.local/opt/gradle-home`,
+// and `$GRADLE_USER_HOME` when under home), deduplicated.
+func gradleHomes(home string) []string {
+	cands := []string{
+		filepath.Join(home, ".gradle"),
+		filepath.Join(home, ".local", "opt", "gradle-home"),
+	}
+	if env := os.Getenv("GRADLE_USER_HOME"); env != "" && within(env, home) {
+		cands = append(cands, filepath.Clean(env))
+	}
+	seen := map[string]bool{}
+	var out []string
+	for _, g := range cands {
+		if seen[g] || !pathExists(g) {
+			continue
+		}
+		seen[g] = true
+		out = append(out, g)
+	}
+	return out
+}
+
+// hkGradle runs weekly (and immediately under disk pressure): in `~/.gradle` and `~/.local/opt/gradle-home`, the caches,
+// daemon folder and wrapper distribution of a Gradle version no repo pins, once idle `housekeeping.gradle_cache_days`;
+// and in the versions still used, the transform results and build-cache entries not used for that long (1 day when full).
+// `modules-2` (the downloaded dependencies) is Gradle's own to clean. It waits while a Gradle command runs.
 func (d *Daemon) hkGradle(ctx context.Context, apply bool) []*v1.HousekeepingItem {
 	r := d.store.Read(ctx)
 	days, err := d.settingInt(r, "housekeeping.gradle_cache_days")
@@ -308,11 +331,12 @@ func (d *Daemon) hkGradle(ctx context.Context, apply bool) []*v1.HousekeepingIte
 	if err != nil || days <= 0 || home == "" {
 		return nil
 	}
-	gradle := filepath.Join(home, ".gradle")
-	if !pathExists(gradle) {
+	homes := gradleHomes(home)
+	if len(homes) == 0 {
 		return nil
 	}
-	if apply && (procRunning("GradleWrapperMain", "gradlew", "gradle") || !d.hkDue(ctx, "gradle", 7*24*time.Hour)) {
+	pressured := d.diskPressured(r)
+	if apply && (procRunning("GradleWrapperMain", "gradlew", "gradle") || (!pressured && !d.hkDue(ctx, "gradle", 7*24*time.Hour))) {
 		return nil
 	}
 	agents, err := r.AllAgents()
@@ -321,6 +345,10 @@ func (d *Daemon) hkGradle(ctx context.Context, apply bool) []*v1.HousekeepingIte
 	}
 	pinned := d.gradlePinned(ctx, home, agents)
 	cutoff := d.now().Add(-time.Duration(days) * 24 * time.Hour)
+	cacheCutoff := cutoff
+	if pressured && days > 1 {
+		cacheCutoff = d.now().Add(-24 * time.Hour)
+	}
 	var items []*v1.HousekeepingItem
 	rm := func(p string, size int64) {
 		if apply {
@@ -335,35 +363,37 @@ func (d *Daemon) hkGradle(ctx context.Context, apply bool) []*v1.HousekeepingIte
 		fi, err := os.Lstat(p)
 		return err == nil && lastUsed(fi).Before(cutoff) && newestChange(ctx, p).Before(cutoff)
 	}
-	caches := filepath.Join(gradle, "caches")
-	entries, _ := os.ReadDir(caches)
-	for _, e := range entries {
-		if ctx.Err() != nil {
-			return items
-		}
-		p := filepath.Join(caches, e.Name())
-		switch {
-		case e.IsDir() && gradleVersionDir.MatchString(e.Name()) && !pinned[e.Name()]:
-			if idle(p) {
-				rm(p, dirSize(ctx, p))
-				if dp := filepath.Join(gradle, "daemon", e.Name()); pathExists(dp) {
-					rm(dp, dirSize(ctx, dp))
-				}
+	for _, gradle := range homes {
+		caches := filepath.Join(gradle, "caches")
+		entries, _ := os.ReadDir(caches)
+		for _, e := range entries {
+			if ctx.Err() != nil {
+				return items
 			}
-		case e.IsDir() && gradleVersionDir.MatchString(e.Name()):
-			items = append(items, d.trimOldChildren("gradle", filepath.Join(p, "transforms"), cutoff, apply)...)
-		case e.IsDir() && (strings.HasPrefix(e.Name(), "build-cache-") || strings.HasPrefix(e.Name(), "transforms-")):
-			items = append(items, d.trimOldChildren("gradle", p, cutoff, apply)...)
+			p := filepath.Join(caches, e.Name())
+			switch {
+			case e.IsDir() && gradleVersionDir.MatchString(e.Name()) && !pinned[e.Name()]:
+				if idle(p) {
+					rm(p, dirSize(ctx, p))
+					if dp := filepath.Join(gradle, "daemon", e.Name()); pathExists(dp) {
+						rm(dp, dirSize(ctx, dp))
+					}
+				}
+			case e.IsDir() && gradleVersionDir.MatchString(e.Name()):
+				items = append(items, d.trimOldChildren("gradle", filepath.Join(p, "transforms"), cacheCutoff, apply)...)
+			case e.IsDir() && (strings.HasPrefix(e.Name(), "build-cache-") || strings.HasPrefix(e.Name(), "transforms-")):
+				items = append(items, d.trimOldChildren("gradle", p, cacheCutoff, apply)...)
+			}
 		}
-	}
-	dists, _ := os.ReadDir(filepath.Join(gradle, "wrapper", "dists"))
-	for _, e := range dists {
-		m := gradleDistName.FindStringSubmatch(e.Name())
-		if m == nil || pinned[m[1]] {
-			continue
-		}
-		if p := filepath.Join(gradle, "wrapper", "dists", e.Name()); idle(p) {
-			rm(p, dirSize(ctx, p))
+		dists, _ := os.ReadDir(filepath.Join(gradle, "wrapper", "dists"))
+		for _, e := range dists {
+			m := gradleDistName.FindStringSubmatch(e.Name())
+			if m == nil || pinned[m[1]] {
+				continue
+			}
+			if p := filepath.Join(gradle, "wrapper", "dists", e.Name()); idle(p) {
+				rm(p, dirSize(ctx, p))
+			}
 		}
 	}
 	return items

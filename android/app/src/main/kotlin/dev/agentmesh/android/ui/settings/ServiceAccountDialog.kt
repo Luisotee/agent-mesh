@@ -31,6 +31,7 @@ import dev.agentmesh.android.chat.say
 import dev.agentmesh.android.derive.groupsOf
 import dev.agentmesh.android.derive.repoName
 import dev.agentmesh.android.net.toJson
+import dev.agentmesh.android.ui.ConfirmDialog
 import dev.agentmesh.gen.agentmesh.v1.Connector
 import dev.agentmesh.gen.agentmesh.v1.ConnectorAccess
 import dev.agentmesh.gen.agentmesh.v1.ConnectorAccount
@@ -145,6 +146,7 @@ private fun AccessDialog(
     var projects by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    var confirmingRemove by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val small = MaterialTheme.typography.bodySmall
     val maySend = project.isNotEmpty() && project != OTHERS && !readOnly && "gmail" in only
@@ -201,11 +203,24 @@ private fun AccessDialog(
         confirmButton = { OutlinedButton(onClick = { save(false) }, Modifier.heightIn(min = 48.dp).testTag("service-access-save"), enabled = !busy && project.isNotEmpty() && only.isNotEmpty()) { Text(t("Save")) } },
         dismissButton = {
             Row {
-                if (rule != null) TextButton(onClick = { save(true) }, Modifier.heightIn(min = 48.dp).testTag("service-access-remove"), enabled = !busy) { Text(t("Remove")) }
+                if (rule != null) TextButton(onClick = { confirmingRemove = true }, Modifier.heightIn(min = 48.dp).testTag("service-access-remove"), enabled = !busy) { Text(t("Remove")) }
                 TextButton(onClick = onClose, Modifier.heightIn(min = 48.dp), enabled = !busy) { Text(t("Cancel")) }
             }
         },
     )
+    if (confirmingRemove && rule != null) {
+        ConfirmDialog(
+            t("Remove access for {project}?", "project" to projectLabel(rule)),
+            if (rule.projectId == OTHERS) {
+                t("Projects with no rule of their own will no longer use “{account}”.", "account" to account.name)
+            } else {
+                t("Removes its rule for “{account}”. A project named on no account then uses those of every other project.", "account" to account.name)
+            },
+            t("Remove"),
+            onConfirm = { confirmingRemove = false; save(true) },
+            onDismiss = { confirmingRemove = false },
+        )
+    }
 }
 
 @Composable

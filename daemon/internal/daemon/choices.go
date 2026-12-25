@@ -441,6 +441,24 @@ func (d *Daemon) choiceModels(ctx context.Context, r store.Reader, a *v1.Agent, 
 	}
 	listedAny := len(l.ids) > 0
 	offered := d.offeredEfforts(ctx, false)
+	views := d.localViews()
+	localModelsCount := 0
+	seenLocalChoice := map[string]bool{}
+	for _, v := range views {
+		if v.off {
+			continue
+		}
+		for mid := range v.models {
+			if !seenLocalChoice[mid] {
+				seenLocalChoice[mid] = true
+				localModelsCount++
+			}
+		}
+	}
+	var hostGPUs []gpuMem
+	if localModelsCount >= 2 {
+		hostGPUs = d.cachedHostGPUs(ctx, views)
+	}
 	out := make([]*v1.ModelChoice, 0, len(order))
 	for _, id := range order {
 		s := ids[id]
@@ -455,6 +473,9 @@ func (d *Daemon) choiceModels(ctx context.Context, r store.Reader, a *v1.Agent, 
 				c.Efforts = slices.Clone(settings.Efforts)
 			}
 		}
+		if localModelsCount >= 2 && isLocalModel(id) && c.Note == "" {
+			c.Note = d.localChoiceNote(id, views, hostGPUs)
+		}
 		c.WhyNot = d.choiceWhyNot(r, kind, id, repo, freeOff)
 		if c.WhyNot == "" && a != nil && a.Kind == kind {
 			if err := d.ledRefusal(r, a, id); err != nil {
@@ -464,6 +485,30 @@ func (d *Daemon) choiceModels(ctx context.Context, r store.Reader, a *v1.Agent, 
 		out = append(out, c)
 	}
 	return out
+}
+
+// localChoiceNote is a short developer-facing residency tag on local model choices when 2+ local models exist.
+func (d *Daemon) localChoiceNote(id string, views []localView, gpus []gpuMem) string {
+	if d.isModelHot(id) {
+		return "loaded"
+	}
+	for _, v := range d.localEnginesOf(id) {
+		if v.off {
+			continue
+		}
+		if v.waking || v.loading {
+			return "loading"
+		}
+		if peers := poolPeers(v.name, views, gpus); len(peers) > 0 {
+			names := make([]string, 0, len(peers))
+			for _, p := range peers {
+				names = append(names, p.name)
+			}
+			return "asleep · swaps with " + strings.Join(names, ", ")
+		}
+		return "asleep"
+	}
+	return ""
 }
 
 // chainModels is every model the settings' chains name for a CLI: its tiers, the roles and the lead chain.
