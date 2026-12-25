@@ -821,10 +821,10 @@ func (d *Daemon) claimLocalSeat(ctx context.Context, a *v1.Agent) (ok bool, rele
 	lr := &d.rt.local
 	lr.seatMu.Lock()
 	defer lr.seatMu.Unlock()
-	// The doorbells are read before the store: one that ended since shows as its agent's turn there.
 	if _, v, ok := d.localSpec(a.Model); ok && d.swappingOut(v.name) {
 		return false, func() {} // its engine is being stopped for another on the same GPU
 	}
+	// The doorbells are read before the store: one that ended since shows as its agent's turn there.
 	starting := d.doorbellsInFlight()
 	for id := range lr.seats {
 		starting[id] = true
