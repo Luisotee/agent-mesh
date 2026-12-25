@@ -39,7 +39,7 @@ export function ServicesPage() {
   const list = useRead(host, 'services', () => listConnectors(host.client), '', 15_000)
   // What waits is on this computer, and shows even when the store's home does not answer; a new one goes at the end, so none moves under the pointer.
   const waiting = useRead(host, 'service-calls', () => (locked ? Promise.resolve([]) : listConnectorRequests(host.client).then((r) => r.requests.sort((a, b) => Number((a.createdAt?.seconds ?? 0n) - (b.createdAt?.seconds ?? 0n)) || a.id.localeCompare(b.id)))), locked, 15_000)
-  const [login, setLogin] = useState<{ id: string; url: string; waits: boolean; provider: string }>()
+  const [login, setLogin] = useState<{ id: string; url: string; waits: boolean; provider: string }>() // lang:ok: type
   const { busy, act } = useAct()
   const after = (note = '') => {
     if (note) app.notify(note)
