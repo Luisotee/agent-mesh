@@ -4,6 +4,7 @@
 use agent_mesh_client::json::to_value;
 use agent_mesh_client::lists::SHOWN;
 use agent_mesh_client::proto::SetSettingRequest;
+use agent_mesh_client::t;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::component::{Icon, h_flex};
@@ -107,42 +108,42 @@ impl Shell {
                 })
             };
             let new = match &within {
-                _ if is_group => format!("New lead across {name}"),
-                Some(_) => format!("New lead in {name}"),
-                None => "New lead".to_owned(),
+                _ if is_group => t!("New lead across {name}", name = name),
+                Some(_) => t!("New lead in {name}", name = name),
+                None => t!("New lead").to_owned(),
             };
             let menu = menu.item(row(new, "N", IconName::Plus, rail.accent, |this, key, _, cx| this.new_lead_in(key, cx)));
             let menu = if is_group {
-                menu.item(row("Add projects…".to_owned(), "G", IconName::FolderPlus, rail.accent, |this, key, window, cx| this.open_grouping(key, window, cx)))
+                menu.item(row(t!("Add projects…").to_owned(), "G", IconName::FolderPlus, rail.accent, |this, key, window, cx| this.open_grouping(key, window, cx)))
             } else if alone {
-                menu.item(row("Group with…".to_owned(), "G", IconName::Group, rail.accent, |this, key, window, cx| this.open_grouping(key, window, cx)))
+                menu.item(row(t!("Group with…").to_owned(), "G", IconName::Group, rail.accent, |this, key, window, cx| this.open_grouping(key, window, cx)))
             } else {
                 menu
             };
             let menu = menu.separator();
             let menu = if is_group || alone || within.is_some() {
-                menu.item(row("Rename".to_owned(), "F2", IconName::Pencil, rail.muted, |this, key, window, cx| this.rename_project(key, window, cx)))
+                menu.item(row(t!("Rename").to_owned(), "F2", IconName::Pencil, rail.muted, |this, key, window, cx| this.rename_project(key, window, cx)))
             } else {
                 menu
             };
             let menu = match &within {
                 // A repo stands where its super project does.
-                Some(group) => menu.item(row(format!("Take out of {group}"), "Del", IconName::LogOut, rail.muted, |this, key, window, cx| this.take_out(key, window, cx))),
+                Some(group) => menu.item(row(t!("Take out of {name}", name = group), "Del", IconName::LogOut, rail.muted, |this, key, window, cx| this.take_out(key, window, cx))), // lang:ok a key name
                 None => {
                     let menu = match is_group {
-                        true if folded => menu.item(row("Unfold".to_owned(), "→", IconName::ChevronDown, rail.muted, |this, key, _, cx| this.set_folded(key, false, cx))),
-                        true => menu.item(row("Fold".to_owned(), "←", IconName::ChevronUp, rail.muted, |this, key, _, cx| this.set_folded(key, true, cx))),
+                        true if folded => menu.item(row(t!("Unfold").to_owned(), "→", IconName::ChevronDown, rail.muted, |this, key, _, cx| this.set_folded(key, false, cx))),
+                        true => menu.item(row(t!("Fold").to_owned(), "←", IconName::ChevronUp, rail.muted, |this, key, _, cx| this.set_folded(key, true, cx))),
                         false => menu,
                     };
                     let menu = menu.item(if pinned {
-                        row("Unpin".to_owned(), "", IconName::PinOff, rail.need, |this, key, window, cx| this.set_pinned(key, false, window, cx))
+                        row(t!("Unpin").to_owned(), "", IconName::PinOff, rail.need, |this, key, window, cx| this.set_pinned(key, false, window, cx))
                     } else {
-                        row("Pin to the top".to_owned(), "", IconName::Pin, rail.need, |this, key, window, cx| this.set_pinned(key, true, window, cx))
+                        row(t!("Pin to the top").to_owned(), "", IconName::Pin, rail.need, |this, key, window, cx| this.set_pinned(key, true, window, cx))
                     });
                     menu.item(if hidden {
-                        row("Put back on the rail".to_owned(), "", IconName::Eye, rail.muted, |this, key, _, cx| this.set_hidden(key, false, cx))
+                        row(t!("Put back on the rail").to_owned(), "", IconName::Eye, rail.muted, |this, key, _, cx| this.set_hidden(key, false, cx))
                     } else {
-                        row("Remove from the rail".to_owned(), "", IconName::EyeOff, rail.muted, |this, key, _, cx| this.set_hidden(key, true, cx))
+                        row(t!("Remove from the rail").to_owned(), "", IconName::EyeOff, rail.muted, |this, key, _, cx| this.set_hidden(key, true, cx))
                     })
                 }
             };
@@ -150,18 +151,20 @@ impl Shell {
                 Some(path) => {
                     let path = path.to_owned();
                     menu.item(
-                        PopupMenuItem::new("Copy path").icon(Icon::new(IconName::Copy).text_color(rail.muted)).on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(path.clone()))),
+                        PopupMenuItem::new(t!("Copy path"))
+                            .icon(Icon::new(IconName::Copy).text_color(rail.muted))
+                            .on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(path.clone()))),
                     )
                 }
                 None => menu,
             };
             let menu = menu
                 .separator()
-                .item(row("Project shell".to_owned(), "", IconName::SquareTerminal, rail.accent, |this, key, window, cx| this.open_of(key, Screen::Shell, window, cx)))
-                .item(row("Pull requests".to_owned(), "", IconName::GitPullRequest, rail.done, |this, key, window, cx| this.open_of(key, Screen::PullRequests, window, cx)))
-                .item(row("Earlier runs".to_owned(), "", IconName::Clock, rail.muted, |this, key, window, cx| this.open_of(key, Screen::Earlier, window, cx)))
-                .item(row("Project settings".to_owned(), "", IconName::SlidersHorizontal, rail.fg, |this, key, window, cx| this.open_of(key, Screen::ProjectSettings, window, cx)));
-            if is_group { menu.separator().item(row("Split up".to_owned(), "", IconName::Ungroup, red, |this, key, window, cx| this.ask_split(key, window, cx))) } else { menu }
+                .item(row(t!("Project shell").to_owned(), "", IconName::SquareTerminal, rail.accent, |this, key, window, cx| this.open_of(key, Screen::Shell, window, cx)))
+                .item(row(t!("Pull requests").to_owned(), "", IconName::GitPullRequest, rail.done, |this, key, window, cx| this.open_of(key, Screen::PullRequests, window, cx)))
+                .item(row(t!("Earlier runs").to_owned(), "", IconName::Clock, rail.muted, |this, key, window, cx| this.open_of(key, Screen::Earlier, window, cx)))
+                .item(row(t!("Project settings").to_owned(), "", IconName::SlidersHorizontal, rail.fg, |this, key, window, cx| this.open_of(key, Screen::ProjectSettings, window, cx)));
+            if is_group { menu.separator().item(row(t!("Split up").to_owned(), "", IconName::Ungroup, red, |this, key, window, cx| this.ask_split(key, window, cx))) } else { menu }
         }
     }
 }

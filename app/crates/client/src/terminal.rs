@@ -21,6 +21,7 @@ use crate::host::Host;
 use crate::http::BoxIo;
 use crate::proto::OpenTerminalRequest;
 use crate::rpc::Mesh;
+use crate::t;
 use crate::term_proto::term_frame::Frame;
 use crate::term_proto::{Attach, AttachMode, Input, Ready, Resize, TermFrame};
 
@@ -198,7 +199,7 @@ impl Session {
         let mut socket = match tokio::time::timeout(ATTACH_TIMEOUT, self.open()).await {
             Ok(Ok(s)) => s,
             Ok(Err(e)) => return End::Lost(e),
-            Err(_) => return End::Lost(Error::unreachable("the host did not open the terminal in time")),
+            Err(_) => return End::Lost(Error::unreachable(t!("the host did not open the terminal in time"))),
         };
         let attached_as = *self.size.borrow_and_update();
         let (cols, rows) = (attached_as.0.into(), attached_as.1.into());
@@ -238,14 +239,14 @@ impl Session {
                     return match code {
                         CLOSE_EXITED => End::Over,
                         CLOSE_SLOW => End::Again,
-                        CLOSE_SHUTDOWN => End::Closed("the terminal host shut down".into()),
-                        CLOSE_BAD_REQUEST => End::Closed(if reason.is_empty() { "the host refused the stream".into() } else { reason }),
-                        _ => End::Lost(Error::unreachable(if reason.is_empty() { format!("the stream closed ({code})") } else { reason })),
+                        CLOSE_SHUTDOWN => End::Closed(t!("the terminal host shut down").to_owned()),
+                        CLOSE_BAD_REQUEST => End::Closed(if reason.is_empty() { t!("the host refused the stream").to_owned() } else { reason }),
+                        _ => End::Lost(Error::unreachable(if reason.is_empty() { t!("the stream closed ({code})", code = code) } else { reason })),
                     };
                 }
                 Some(Ok(_)) => continue,
-                Some(Err(e)) => return End::Lost(Error::unreachable(format!("the stream broke off: {e}"))),
-                None => return End::Lost(Error::unreachable("the stream closed")),
+                Some(Err(e)) => return End::Lost(Error::unreachable(t!("the stream broke off: {e}", e = e))),
+                None => return End::Lost(Error::unreachable(t!("the stream closed"))),
             };
             let Ok(TermFrame { frame: Some(frame) }) = TermFrame::decode(data) else {
                 // A frame that can't be read means our place in the stream can't be trusted.
@@ -333,5 +334,5 @@ fn size_event(cols: u32, rows: u32) -> TerminalEvent {
 
 async fn send(socket: &mut WebSocketStream<BoxIo>, frame: Frame) -> Result<()> {
     let bytes = TermFrame { frame: Some(frame) }.encode_to_vec();
-    socket.send(Message::Binary(bytes.into())).await.map_err(|e| Error::unreachable(format!("the stream broke off: {e}")))
+    socket.send(Message::Binary(bytes.into())).await.map_err(|e| Error::unreachable(t!("the stream broke off: {e}", e = e)))
 }

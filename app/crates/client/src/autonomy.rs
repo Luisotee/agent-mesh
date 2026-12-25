@@ -4,6 +4,7 @@ use serde_json::Value;
 
 use crate::HostState;
 use crate::proto::RunAutonomy;
+use crate::t;
 use crate::words::repo_name;
 
 const MERGES: &str = "repos.user_merges";
@@ -24,9 +25,9 @@ pub enum Level {
 impl Level {
     pub fn label(self) -> &'static str {
         match self {
-            Self::Default => "Handled as before",
-            Self::Merges => "I merge its PRs",
-            Self::Plans => "I approve plans and merge",
+            Self::Default => t!("Handled as before"),
+            Self::Merges => t!("I merge its PRs"),
+            Self::Plans => t!("I approve plans and merge"),
         }
     }
 }

@@ -25,10 +25,11 @@ use super::{Ctx, Screen, empty, page};
 use crate::parts;
 use crate::shell::{Page, Shell};
 use crate::theme::{MONO, Rail};
+use agent_mesh_client::t;
 
 const RELAY_PRIVACY: &str = "https://github.com/Luisotee/agent-mesh/blob/main/docs/relay-privacy.md";
 /// The host's own device, the only one that may pair others.
-const LOCAL_DEVICE: &str = "device-local";
+const LOCAL_DEVICE: &str = "device-local"; // lang:ok: actor id
 /// The hosted relay (`daemon/internal/relay/hosted.go`): a browser signs in to a host of another one by its link alone.
 const HOSTED_RELAY: &str = "https://relay.agent-mesh.luisotee.com";
 
@@ -66,10 +67,10 @@ fn runs(t: &TailnetStatusResponse) -> bool {
 
 fn tailnet_state(t: &TailnetStatusResponse) -> &str {
     match t.state.as_str() {
-        "Running" => "Connected",
-        "NeedsLogin" => "Needs a login",
-        "NeedsMachineAuth" => "Waits for the tailnet's admin",
-        "Starting" | "NoState" | "" => "Starting",
+        "Running" => t!("Connected"),
+        "NeedsLogin" => t!("Needs a login"),
+        "NeedsMachineAuth" => t!("Waits for the tailnet's admin"),
+        "Starting" | "NoState" | "" => t!("Starting"),
         state => state,
     }
 }
@@ -104,7 +105,7 @@ impl Shell {
             parts::plain("host-picker", 11., Some(rail.soft), cx)
                 .w_full()
                 .flex_none()
-                .accessibility_label(SharedString::from(format!("Host: {name}")))
+                .accessibility_label(SharedString::from(t!("Host: {name}", name = name)))
                 .child(
                     h_flex()
                         .w_full()
@@ -210,10 +211,10 @@ impl View {
     fn add_link(&self, window: &mut Window, cx: &mut Context<Self>) {
         let shell = self.ctx.shell.clone();
         let form = FormSpec {
-            title: "Add a host".into(),
-            about: "Make its link on the host: Hosts, Pair device, or mesh pair in a terminal.",
-            verb: "Continue",
-            fields: vec![Field::line("link", "Pairing link", "").placeholder("agentmesh://pair?…"), Field::line("name", "Name", "").placeholder("The host's own name")],
+            title: t!("Add a host").into(),
+            about: t!("Make its link on the host: Hosts, Pair device, or mesh pair in a terminal."),
+            verb: t!("Continue"),
+            fields: vec![Field::line("link", t!("Pairing link"), "").placeholder("agentmesh://pair?…"), Field::line("name", t!("Name"), "").placeholder(t!("The host's own name"))], // lang:ok: example pairing URI
         };
         let save = move |v: &kit::Values| {
             let mut link = PairingLink::parse(&v.text("link")).map_err(|e| e.message)?;
@@ -231,10 +232,10 @@ impl View {
     fn add_folder(&self, window: &mut Window, cx: &mut Context<Self>) {
         let client = self.ctx.client.clone();
         let form = FormSpec {
-            title: "Add a daemon by its state folder".into(),
+            title: t!("Add a daemon by its state folder").into(),
             about: "",
-            verb: "Add",
-            fields: vec![Field::line("path", "State folder", "").placeholder("The --state folder of meshd"), Field::line("name", "Name", "").placeholder("Second daemon")],
+            verb: t!("Add"),
+            fields: vec![Field::line("path", t!("State folder"), "").placeholder(t!("The --state folder of meshd")), Field::line("name", t!("Name"), "").placeholder(t!("Second daemon"))],
         };
         let save = move |v: &kit::Values| kit::sent(client.add_state_dir(&v.text("name"), PathBuf::from(v.text("path"))));
         let me = cx.weak_entity();
@@ -245,17 +246,17 @@ impl View {
 
     fn add_button(&self, main: bool, cx: &mut Context<Self>) -> AnyElement {
         let (me, shell) = (cx.weak_entity(), self.ctx.shell.clone());
-        let button = if main { kit::main_button("add-first", "Add host", Some(IconName::Plus), cx) } else { kit::button("add-host", "Add host", Some(IconName::Plus), cx) };
+        let button = if main { kit::main_button("add-first", t!("Add host"), Some(IconName::Plus), cx) } else { kit::button("add-host", t!("Add host"), Some(IconName::Plus), cx) };
         button
             .dropdown_menu(move |menu, _, _| {
                 let (link, folder, shell) = (me.clone(), me.clone(), shell.clone());
-                menu.item(PopupMenuItem::new("By pairing link…").on_click(move |_, window, cx| {
+                menu.item(PopupMenuItem::new(t!("By pairing link…")).on_click(move |_, window, cx| {
                     let _ = link.update(cx, |this, cx| this.add_link(window, cx));
                 }))
-                .item(PopupMenuItem::new("On this computer…").on_click(move |_, window, cx| {
+                .item(PopupMenuItem::new(t!("On this computer…")).on_click(move |_, window, cx| {
                     let _ = shell.update(cx, |shell, cx| shell.check_computer(window, cx));
                 }))
-                .item(PopupMenuItem::new("By state folder…").on_click(move |_, window, cx| {
+                .item(PopupMenuItem::new(t!("By state folder…")).on_click(move |_, window, cx| {
                     let _ = folder.update(cx, |this, cx| this.add_folder(window, cx));
                 }))
             })
@@ -265,9 +266,9 @@ impl View {
     fn remove(&self, host: &Host, window: &mut Window, cx: &mut App, me: WeakEntity<Self>) {
         let (client, id) = (self.ctx.client.clone(), host.id().to_owned());
         kit::confirm(
-            format!("Remove “{}”?", host.info().name),
-            "Only from this app: its agents keep running, and this device stays paired until the host revokes it.",
-            "Remove",
+            t!("Remove \u{201c}{name}\u{201d}?", name = host.info().name),
+            t!("Only from this app: its agents keep running, and this device stays paired until the host revokes it."),
+            t!("Remove"),
             window,
             cx,
             move |window, cx| {
@@ -286,18 +287,18 @@ impl View {
 
     fn log(host: &Host, window: &mut Window, cx: &mut App) {
         let host = host.clone();
-        let title = SharedString::from(format!("Connection to {}", host.info().name));
+        let title = SharedString::from(t!("Connection to {name}", name = host.info().name));
         window.open_dialog(cx, move |dialog, _, cx| {
             let rail = Rail::of(cx);
             let state = host.state();
             let lines = state.log.iter().rev().map(|line| {
                 let s = line.at.elapsed().unwrap_or_default().as_secs();
                 let ago = if s < 60 {
-                    format!("{s} s ago")
+                    t!("{n} s ago", n = s)
                 } else if s < 3600 {
-                    format!("{} min ago", s / 60)
+                    t!("{n} min ago", n = s / 60)
                 } else {
-                    format!("{} h ago", s / 3600)
+                    t!("{n} h ago", n = s / 3600)
                 };
                 h_flex().w_full().items_start().gap(px(12.)).child(div().w(px(90.)).flex_none().text_color(rail.muted).child(ago)).child(div().flex_1().min_w_0().child(line.text.clone()))
             });
@@ -311,7 +312,7 @@ impl View {
                     .font_family(MONO)
                     .text_size(px(13.))
                     .children(lines)
-                    .when(state.log.is_empty(), |el| el.child("Nothing yet")),
+                    .when(state.log.is_empty(), |el| el.child(t!("Nothing yet"))),
             )
         });
     }
@@ -321,33 +322,33 @@ impl View {
     fn pair_device(&self, host: &Host, window: &mut Window, cx: &mut Context<Self>) {
         let state = host.state();
         let tailnet = self.tailnet.value.as_ref().filter(|t| runs(t) && !t.direct_url.is_empty()).map(|t| t.direct_url.clone());
-        let mut ways = vec![("", "Automatic")];
+        let mut ways = vec![("", t!("Automatic"))];
         if tailnet.is_some() {
-            ways.push(("tailnet", "Tailscale"));
+            ways.push(("tailnet", t!("Tailscale")));
         }
-        ways.push(("address", "Address"));
+        ways.push(("address", t!("Address")));
         let mut fields = vec![
-            Field::line("name", "Name", "").placeholder("Its own name when empty"),
-            Field::segments("ttl", "Link lasts", &[("600", "10 min"), ("3600", "1 hour"), ("86400", "24 hours")], "600"),
-            Field::segments("way", "Reached through", &ways, ""),
-            Field::line("address", "This host's address", "").placeholder("https://192.168.1.5:9443").when(|v| v.raw("way") == "address"),
-            Field::switch("read_only", "Only look, not act", false),
+            Field::line("name", t!("Name"), "").placeholder(t!("Its own name when empty")),
+            Field::segments("ttl", t!("Link lasts"), &[("600", t!("10 min")), ("3600", t!("1 hour")), ("86400", t!("24 hours"))], "600"),
+            Field::segments("way", t!("Reached through"), &ways, ""),
+            Field::line("address", t!("This host's address"), "").placeholder("https://192.168.1.5:9443").when(|v| v.raw("way") == "address"),
+            Field::switch("read_only", t!("Only look, not act"), false),
         ];
         if !can(&state, "relay") && !can(&state, "tls") && tailnet.is_none() {
-            fields.insert(0, Field::note("Other machines can't reach this host yet: turn Tailscale on, or start meshd with --listen or a relay."));
+            fields.insert(0, Field::note(t!("Other machines can't reach this host yet: turn Tailscale on, or start meshd with --listen or a relay.")));
         }
         let (api, of) = (host.api().clone(), host.clone());
         let save = move |v: &kit::Values| {
             let direct_url = match v.raw("way") {
                 "tailnet" => tailnet.clone().unwrap_or_default(),
-                "address" if v.text("address").is_empty() => return Err("Enter the address.".into()),
+                "address" if v.text("address").is_empty() => return Err(t!("Enter the address.").into()),
                 "address" => v.text("address"),
                 _ => String::new(),
             };
             let request = CreatePairingRequest { name: v.text("name"), read_only: v.on("read_only"), ttl_seconds: v.raw("ttl").parse().unwrap_or(600), direct_url, ..Default::default() };
             kit::sent(api.create_pairing(request))
         };
-        let form = FormSpec { title: "Pair a device".into(), about: "", verb: "Make link", fields };
+        let form = FormSpec { title: t!("Pair a device").into(), about: "", verb: t!("Make link"), fields };
         kit::open_form(form, window, cx, save, move |made, window, cx| Shown::pairing(&of, made, window, cx));
     }
 
@@ -358,21 +359,21 @@ impl View {
         };
         let name = if d.name.is_empty() { d.id.clone() } else { d.name.clone() };
         let ctx = Ctx { host: Some(host.clone()), ..self.ctx.clone() };
-        let mut row = Row::new(icon, name.clone(), cx).line(format!("Paired {}", kit::ago(d.created_at, &ctx)));
+        let mut row = Row::new(icon, name.clone(), cx).line(t!("Paired {ago}", ago = kit::ago(d.created_at, &ctx)));
         if d.class() == ActorClass::ReadOnlyDevice {
-            row = row.chip(kit::chip("Only looks", cx));
+            row = row.chip(kit::chip(t!("Only looks"), cx));
         }
         if d.class() == ActorClass::Host {
             let (h, id) = (host.clone(), d.id.clone());
-            row = row.chip(kit::chip("Host", cx)).action(Switch::new(("owned", i)).label("My own").checked(d.owned).on_change(cx.listener(move |_, on: &bool, window, cx| {
+            row = row.chip(kit::chip(t!("Host"), cx)).action(Switch::new(("owned", i)).label(t!("My own")).checked(d.owned).on_change(cx.listener(move |_, on: &bool, window, cx| {
                 let request = SetHostOwnedRequest { device: id.clone(), owned: *on, ..Default::default() };
                 kit::act(h.api().set_host_owned(request), window, cx, |this, _, _, cx| this.load(cx));
             })));
         }
         let (h, id, me) = (host.clone(), d.id.clone(), cx.weak_entity());
-        row.action(kit::button(("revoke", i), "Revoke…", None, cx).accessibility_label(SharedString::from(format!("Revoke {name}"))).on_click(move |_, window, cx| {
+        row.action(kit::button(("revoke", i), t!("Revoke…"), None, cx).accessibility_label(SharedString::from(t!("Revoke {name}", name = name))).on_click(move |_, window, cx| {
             let (h, id, me) = (h.clone(), id.clone(), me.clone());
-            kit::confirm(format!("Revoke “{name}”?"), "It is disconnected at once and must be paired again.", "Revoke", window, cx, move |window, cx| {
+            kit::confirm(t!("Revoke \u{201c}{name}\u{201d}?", name = name), t!("It is disconnected at once and must be paired again."), t!("Revoke"), window, cx, move |window, cx| {
                 let me = me.clone();
                 kit::go(h.api().revoke_device(RevokeDeviceRequest { device_id: id.clone(), ..Default::default() }), window, cx, move |_, _, cx| {
                     let _ = me.update(cx, Self::load);
@@ -389,14 +390,14 @@ impl View {
         if is_local(state) && can(state, "web") && is_here(host) {
             let h = host.clone();
             rows.push(
-                Row::new(IconName::Monitor, "On this computer", cx)
-                    .action(kit::button("open-browser", "Open in browser", Some(IconName::ExternalLink), cx).on_click(move |_, window, cx| {
+                Row::new(IconName::Monitor, t!("On this computer"), cx)
+                    .action(kit::button("open-browser", t!("Open in browser"), Some(IconName::ExternalLink), cx).on_click(move |_, window, cx| {
                         let call = h.api().create_pairing(CreatePairingRequest { ttl_seconds: 600, web: true, ..Default::default() });
                         kit::go(call, window, cx, |made, window, cx| {
                             if is_web_link(&made.web_url) {
                                 cx.open_url(&made.web_url);
                             } else {
-                                window.toast(Toast::said("The host gave no page to open."), cx);
+                                window.toast(Toast::said(t!("The host gave no page to open.")), cx);
                             }
                         });
                     }))
@@ -407,11 +408,11 @@ impl View {
         if device && can(state, "relay") {
             let (show, approve) = (host.clone(), host.clone());
             rows.push(
-                Row::new(IconName::Globe, "Anywhere", cx)
-                    .line("Through the relay, end to end encrypted")
-                    .action(kit::icon_button("relay-privacy", IconName::Info, "What the relay sees", cx).on_click(|_, _, cx| cx.open_url(RELAY_PRIVACY)))
-                    .action(kit::button("approve-code", "Enter its code…", None, cx).on_click(move |_, window, cx| approve_code(&approve, window, cx)))
-                    .action(kit::button("show-code", "Show a code…", None, cx).on_click(move |_, window, cx| show_code(&show, window, cx)))
+                Row::new(IconName::Globe, t!("Anywhere"), cx)
+                    .line(t!("Through the relay, end to end encrypted"))
+                    .action(kit::icon_button("relay-privacy", IconName::Info, t!("What the relay sees"), cx).on_click(|_, _, cx| cx.open_url(RELAY_PRIVACY)))
+                    .action(kit::button("approve-code", t!("Enter its code…"), None, cx).on_click(move |_, window, cx| approve_code(&approve, window, cx)))
+                    .action(kit::button("show-code", t!("Show a code…"), None, cx).on_click(move |_, window, cx| show_code(&show, window, cx)))
                     .build(cx),
             );
         }
@@ -422,16 +423,17 @@ impl View {
 
     fn set_tailnet(&self, host: &Host, enabled: bool, window: &mut Window, cx: &mut Context<Self>) {
         let (host, me) = (host.clone(), cx.weak_entity());
-        let verb = if enabled { "Turn on" } else { "Turn off" };
+        let title = if enabled { t!("Turn on Tailscale?") } else { t!("Turn off Tailscale?") };
+        let verb = if enabled { t!("Turn on") } else { t!("Turn off") };
         window.open_alert_dialog(cx, move |dialog, _, _| {
             let (host, me) = (host.clone(), me.clone());
-            dialog.title(format!("{verb} Tailscale?")).description("The host's daemon restarts and the app reconnects. Agents keep running.").confirm().ok_text(verb).on_ok(move |_, window, cx| {
+            dialog.title(title).description(t!("The host's daemon restarts and the app reconnects. Agents keep running.")).confirm().ok_text(verb).on_ok(move |_, window, cx| {
                 let me = me.clone();
                 kit::go(host.api().set_tailnet(SetTailnetRequest { enabled, ..Default::default() }), window, cx, move |answer, window, cx| {
                     let note = if !answer.note.is_empty() {
                         answer.note
                     } else if answer.restart_needed {
-                        "Saved. Restart meshd for it to take effect.".into()
+                        t!("Saved. Restart meshd for it to take effect.").into()
                     } else {
                         String::new()
                     };
@@ -450,14 +452,14 @@ impl View {
             return None;
         }
         let Some(t) = &self.tailnet.value else {
-            return (!self.tailnet.error.is_empty()).then(|| kit::section("Tailscale", None, None, vec![kit::nothing(self.tailnet.error.clone(), cx)], cx));
+            return (!self.tailnet.error.is_empty()).then(|| kit::section(t!("Tailscale"), None, None, vec![kit::nothing(self.tailnet.error.clone(), cx)], cx));
         };
         let rail = Rail::of(cx);
-        let mut row = Row::new(IconName::Network, "Tailscale", cx);
+        let mut row = Row::new(IconName::Network, t!("Tailscale"), cx);
         row = if t.enabled {
-            row.chip(if runs(t) { kit::tinted("Connected", rail.done, cx) } else { kit::tinted(tailnet_state(t).to_owned(), rail.needtx, cx) })
+            row.chip(if runs(t) { kit::tinted(t!("Connected"), rail.done, cx) } else { kit::tinted(tailnet_state(t).to_owned(), rail.needtx, cx) })
         } else {
-            row.line("Reach this host from your tailnet")
+            row.line(t!("Reach this host from your tailnet"))
         };
         for problem in &t.problems {
             row = row.wrong(problem.clone());
@@ -466,18 +468,19 @@ impl View {
         if t.enabled && t.auth_url.starts_with("https://") && is_web_link(&t.auth_url) {
             let (url, qr) = (t.auth_url.clone(), t.auth_url.clone());
             row = row
-                .action(kit::icon_button("tailnet-qr", IconName::QrCode, "Show the login as a QR code", cx).on_click(move |_, window, cx| {
+                .action(kit::icon_button("tailnet-qr", IconName::QrCode, t!("Show the login as a QR code"), cx).on_click(move |_, window, cx| {
                     let code = qr.clone();
-                    window.open_dialog(cx, move |dialog, _, _| dialog.title("Log in to Tailscale").w(px(360.)).child(h_flex().w_full().justify_center().child(qr_code(&code, 260.))));
+                    window.open_dialog(cx, move |dialog, _, _| dialog.title(t!("Log in to Tailscale")).w(px(360.)).child(h_flex().w_full().justify_center().child(qr_code(&code, 260.))));
                 }))
-                .action(kit::main_button("tailnet-login", "Log in", Some(IconName::ExternalLink), cx).on_click(move |_, _, cx| cx.open_url(&url)));
+                .action(kit::main_button("tailnet-login", t!("Log in"), Some(IconName::ExternalLink), cx).on_click(move |_, _, cx| cx.open_url(&url)));
         }
         let (h, on) = (host.clone(), !t.enabled);
-        row = row.action(kit::button("tailnet-switch", if on { "Turn on…" } else { "Turn off…" }, None, cx).on_click(cx.listener(move |this, _, window, cx| this.set_tailnet(&h, on, window, cx))));
+        row = row
+            .action(kit::button("tailnet-switch", if on { t!("Turn on…") } else { t!("Turn off…") }, None, cx).on_click(cx.listener(move |this, _, window, cx| this.set_tailnet(&h, on, window, cx))));
         let mut rows = vec![row.build(cx)];
         if t.enabled {
             let dns = t.dns_name.trim_end_matches('.').to_owned();
-            let facts = [("Node", t.hostname.clone()), ("MagicDNS", dns), ("Addresses", t.addresses.join(", ")), ("Control server", t.control_url.clone())];
+            let facts = [(t!("Node"), t.hostname.clone()), (t!("MagicDNS"), dns), (t!("Addresses"), t.addresses.join(", ")), (t!("Control server"), t.control_url.clone())];
             rows.extend(facts.into_iter().filter(|(_, value)| !value.is_empty()).map(|(name, value)| kit::fact(name, value, cx)));
         }
         Some(kit::group(rows, cx))
@@ -493,16 +496,17 @@ impl View {
         let mut actions = Vec::new();
         if ready && local {
             let h = host.clone();
-            actions
-                .push(kit::main_button("pair", "Pair device…", Some(IconName::Smartphone), cx).on_click(cx.listener(move |this, _, window, cx| this.pair_device(&h, window, cx))).into_any_element());
+            actions.push(
+                kit::main_button("pair", t!("Pair device…"), Some(IconName::Smartphone), cx).on_click(cx.listener(move |this, _, window, cx| this.pair_device(&h, window, cx))).into_any_element(),
+            );
         }
         let (h, me, fixed) = (host.clone(), cx.weak_entity(), self.ctx.client.is_fixed());
         actions.push(kit::more("more", &info.name, cx, move |menu, _, _| {
             let (log, retry, gone, me) = (h.clone(), h.clone(), h.clone(), me.clone());
-            menu.item(PopupMenuItem::new("Connection log…").on_click(move |_, window, cx| Self::log(&log, window, cx)))
-                .item(PopupMenuItem::new("Reconnect").on_click(move |_, _, _| retry.retry()))
+            menu.item(PopupMenuItem::new(t!("Connection log…")).on_click(move |_, window, cx| Self::log(&log, window, cx)))
+                .item(PopupMenuItem::new(t!("Reconnect")).on_click(move |_, _, _| retry.retry()))
                 .separator()
-                .item(PopupMenuItem::new("Remove…").disabled(fixed).on_click(move |_, window, cx| {
+                .item(PopupMenuItem::new(t!("Remove…")).disabled(fixed).on_click(move |_, window, cx| {
                     if let Some(view) = me.upgrade() {
                         let to = me.clone();
                         view.update(cx, |this, cx| this.remove(&gone, window, cx, to));
@@ -513,21 +517,21 @@ impl View {
         let mut parts = Vec::new();
         match &state.connection {
             Connection::Ready => {}
-            Connection::Connecting => parts.push(h_flex().gap(px(10.)).items_center().child(Spinner::new().small()).child("Connecting").into_any_element()),
+            Connection::Connecting => parts.push(h_flex().gap(px(10.)).items_center().child(Spinner::new().small()).child(t!("Connecting")).into_any_element()),
             Connection::Reconnecting { error, .. } => {
                 let h = host.clone();
-                parts.push(kit::problem("retry", &format!("Can't be reached: {error}"), move |_, _, _| h.retry(), cx));
+                parts.push(kit::problem("retry", &t!("Can't be reached: {error}", error = error), move |_, _, _| h.retry(), cx));
             }
             Connection::Stopped { message, .. } => {
                 let h = host.clone();
                 parts.push(kit::problem("retry", &kit::said(message), move |_, _, _| h.retry(), cx));
             }
         }
-        let mut facts = vec![kit::fact(if info.kind == HostKind::StateDir { "State folder" } else { "Address" }, info.target.clone(), cx)];
+        let mut facts = vec![kit::fact(if info.kind == HostKind::StateDir { t!("State folder") } else { t!("Address") }, info.target.clone(), cx)];
         if let Some(daemon) = &state.daemon {
-            facts.push(kit::fact("Version", daemon.version.clone(), cx));
+            facts.push(kit::fact(t!("Version"), daemon.version.clone(), cx));
             if !daemon.relay_url.is_empty() {
-                facts.push(kit::fact("Relay", daemon.relay_url.clone(), cx));
+                facts.push(kit::fact(t!("Relay"), daemon.relay_url.clone(), cx));
             }
         }
         parts.push(kit::group(facts, cx));
@@ -536,20 +540,20 @@ impl View {
             let rows = match (&state.devices, self.devices.error.is_empty()) {
                 (_, false) => vec![kit::nothing(self.devices.error.clone(), cx)],
                 (None, true) => vec![h_flex().p(px(16.)).child(Spinner::new().small()).into_any_element()],
-                (Some(_), true) if devices.is_empty() => vec![kit::nothing("No device yet", cx)],
+                (Some(_), true) if devices.is_empty() => vec![kit::nothing(t!("No device yet"), cx)],
                 (Some(_), true) => devices.iter().enumerate().map(|(i, d)| self.device(i, d, host, cx)).collect(),
             };
-            parts.push(kit::section("Paired devices", (!devices.is_empty()).then_some(devices.len()), None, rows, cx));
+            parts.push(kit::section(t!("Paired devices"), (!devices.is_empty()).then_some(devices.len()), None, rows, cx));
         }
         if ready {
             let browsers = self.browsers(host, &state, cx);
             if !browsers.is_empty() {
-                parts.push(kit::section("Browsers", None, None, browsers, cx));
+                parts.push(kit::section(t!("Browsers"), None, None, browsers, cx));
             }
             if local {
                 parts.extend(self.tailnet(host, cx));
             } else {
-                parts.push(div().text_size(px(14.)).text_color(rail.muted).child("Devices are paired and revoked on the host itself.").into_any_element());
+                parts.push(div().text_size(px(14.)).text_color(rail.muted).child(t!("Devices are paired and revoked on the host itself.")).into_any_element());
             }
         }
         v_flex()
@@ -568,16 +572,16 @@ impl Render for View {
         let rail = Rail::of(cx);
         let fixed = self.ctx.client.is_fixed();
         let Some(host) = self.host() else {
-            let body = empty(IconName::Server, "No host yet", cx).when(!fixed, |el| el.child(self.add_button(true, cx)));
+            let body = empty(IconName::Server, t!("No host yet"), cx).when(!fixed, |el| el.child(self.add_button(true, cx)));
             return page(Screen::Hosts, [], body, cx);
         };
         let hosts = self.ctx.client.hosts();
         let entries = hosts.iter().map(|h| {
             let id = h.id().to_owned();
             let (color, words) = match h.state().connection {
-                Connection::Ready => (rail.done, "connected"),
-                Connection::Connecting => (rail.pause, "connecting"),
-                _ => (rail.need, "can't be reached"),
+                Connection::Ready => (rail.done, t!("connected")),
+                Connection::Connecting => (rail.pause, t!("connecting")),
+                _ => (rail.need, t!("can't be reached")),
             };
             div()
                 .relative()
@@ -585,7 +589,7 @@ impl Render for View {
                 .child(
                     kit::entry(SharedString::from(format!("host-{id}")), IconName::Server, &h.info().name, h.id() == host.id(), cx)
                         .pr(px(22.))
-                        .accessibility_label(SharedString::from(format!("{}, {words}", h.info().name)))
+                        .accessibility_label(SharedString::from(t!("{name}, {state}", name = h.info().name, state = words)))
                         .on_click(cx.listener(move |this, _, _, cx| this.pick(&id, cx))),
                 )
                 .child(div().absolute().right(px(12.)).top(px(15.)).size(px(8.)).rounded_full().bg(color))
@@ -601,13 +605,13 @@ impl Render for View {
 
 fn own_relay(host: &Host) -> Option<Field> {
     let relay = host.state().daemon.as_ref().map(|d| d.relay_url.trim_end_matches('/').to_lowercase()).unwrap_or_default();
-    (!relay.is_empty() && relay != HOSTED_RELAY).then(|| Field::note("This host has a relay of its own: open the link or scan the QR code, and the relay needs a public HTTPS certificate."))
+    (!relay.is_empty() && relay != HOSTED_RELAY).then(|| Field::note(t!("This host has a relay of its own: open the link or scan the QR code, and the relay needs a public HTTPS certificate.")))
 }
 
 fn show_code(host: &Host, window: &mut Window, cx: &mut App) {
     let (api, of) = (host.api().clone(), host.clone());
-    let fields = own_relay(host).into_iter().chain([Field::switch("read_only", "Only look, not act", false)]).collect();
-    let form = FormSpec { title: "Sign in a browser".into(), about: "It gets this app's access, until you revoke it.", verb: "Show code", fields };
+    let fields = own_relay(host).into_iter().chain([Field::switch("read_only", t!("Only look, not act"), false)]).collect();
+    let form = FormSpec { title: t!("Sign in a browser").into(), about: t!("It gets this app's access, until you revoke it."), verb: t!("Show code"), fields };
     let save = move |v: &kit::Values| kit::sent(api.pair_browser(PairBrowserRequest { read_only: v.on("read_only"), ..Default::default() }));
     kit::open_form(form, window, cx, save, move |shown, window, cx| Shown::browser(&of, shown, window, cx));
 }
@@ -615,18 +619,18 @@ fn show_code(host: &Host, window: &mut Window, cx: &mut App) {
 fn approve_code(host: &Host, window: &mut Window, cx: &mut App) {
     let api = host.api().clone();
     let form = FormSpec {
-        title: format!("Sign a browser in to {}", host.info().name),
-        about: "Only for a browser in front of you now. If someone sent you this code, stop: it signs their browser in, with control of this host.",
-        verb: "Sign in",
-        fields: vec![Field::line("code", "The browser's code", "").placeholder("XXXX-XXXX-XXXX-XXXX"), Field::switch("read_only", "Only look, not act", false)],
+        title: t!("Sign a browser in to {name}", name = host.info().name),
+        about: t!("Only for a browser in front of you now. If someone sent you this code, stop: it signs their browser in, with control of this host."),
+        verb: t!("Sign in"),
+        fields: vec![Field::line("code", t!("The browser's code"), "").placeholder("XXXX-XXXX-XXXX-XXXX"), Field::switch("read_only", t!("Only look, not act"), false)], // lang:ok: code format placeholder
     };
     let save = move |v: &kit::Values| {
         if v.text("code").is_empty() {
-            return Err("Enter the code.".into());
+            return Err(t!("Enter the code.").into());
         }
         kit::sent(api.pair_browser(PairBrowserRequest { code: v.text("code"), read_only: v.on("read_only"), ..Default::default() }))
     };
-    kit::open_form(form, window, cx, save, |answer, window, cx| window.toast(Toast::said(format!("The browser showing {} signs in now.", answer.code)), cx));
+    kit::open_form(form, window, cx, save, |answer, window, cx| window.toast(Toast::said(t!("The browser showing {code} signs in now.", code = answer.code)), cx));
 }
 
 // ── a link or a code to use elsewhere ───────────────────────────────────────────────────────────────────────────────
@@ -646,12 +650,12 @@ impl Shown {
     fn pairing(host: &Host, made: CreatePairingResponse, window: &mut Window, cx: &mut App) {
         let known = host.state().devices.iter().flat_map(|d| d.iter()).map(|d| d.id.clone()).collect();
         let shown = Self { host: host.clone(), link: made.uri, code: String::new(), expires: made.expires_at, pairing: Some((made.pairing_id, known)) };
-        shown.open("Pairing link", window, cx);
+        shown.open(t!("Pairing link"), window, cx);
     }
 
     fn browser(host: &Host, made: PairBrowserResponse, window: &mut Window, cx: &mut App) {
         let shown = Self { host: host.clone(), link: made.url, code: made.code, expires: made.expires_at, pairing: None };
-        shown.open("Browser code", window, cx);
+        shown.open(t!("Browser code"), window, cx);
     }
 
     fn open(self, title: &'static str, window: &mut Window, cx: &mut App) {
@@ -686,17 +690,17 @@ impl Render for Shown {
         let body = v_flex().w_full().items_center().gap(px(16.));
         if let Some(name) = self.used_by() {
             return body.py(px(20.)).child(parts::icon(IconName::CircleCheck, 40.).text_color(rail.done)).child(div().font_weight(FontWeight(620.)).child(if name.is_empty() {
-                "Paired".to_owned()
+                t!("Paired").to_owned()
             } else {
-                format!("Paired: {name}")
+                t!("Paired: {name}", name = name)
             }));
         }
         let left = self.left();
         if self.expires.is_some() && left == 0 {
-            return body.py(px(20.)).child(parts::icon(IconName::Clock, 40.).text_color(rail.muted)).child("Expired: make another one");
+            return body.py(px(20.)).child(parts::icon(IconName::Clock, 40.).text_color(rail.muted)).child(t!("Expired: make another one"));
         }
         let copied = if self.link.is_empty() { &self.code } else { &self.link };
-        let time = if left >= 3600 { format!("{} h {} min", left / 3600, left / 60 % 60) } else { format!("{}:{:02}", left / 60, left % 60) };
+        let time = if left >= 3600 { t!("{h} h {m} min", h = left / 3600, m = left / 60 % 60) } else { format!("{}:{:02}", left / 60, left % 60) };
         body.when(!self.link.is_empty(), |el| el.child(qr_code(&self.link, 260.)))
             .when(!self.code.is_empty(), |el| el.child(div().font_family(MONO).text_size(px(20.)).child(self.code.clone())))
             .child(
@@ -712,7 +716,7 @@ impl Render for Shown {
                     .child(div().flex_1().min_w_0().truncate().font_family(MONO).text_size(px(13.)).child(copied.clone()))
                     .child(Clipboard::new("copy-link").value(copied.clone())),
             )
-            .child(div().text_size(px(14.)).text_color(rail.muted).child(format!("Works once, for {time}. Whoever has it gets in.")))
+            .child(div().text_size(px(14.)).text_color(rail.muted).child(t!("Works once, for {time}. Whoever has it gets in.", time = time)))
     }
 }
 
@@ -727,7 +731,7 @@ fn qr_code(text: &str, size: f32) -> AnyElement {
     div()
         .id("qr")
         .role(Role::Image)
-        .aria_label("QR code")
+        .aria_label(t!("QR code"))
         .flex_none()
         .rounded(px(12.))
         .overflow_hidden()

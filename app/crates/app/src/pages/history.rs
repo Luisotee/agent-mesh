@@ -3,8 +3,8 @@
 use std::pin::Pin;
 use std::rc::Rc;
 
-use agent_mesh_client::Result as Answer;
 use agent_mesh_client::proto::KnowledgeAuthor;
+use agent_mesh_client::{Result as Answer, t};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -43,13 +43,13 @@ pub fn open(name: &str, versions: Reading, restore: Option<Restore>, window: &mu
         kit::read(&mut view, |v| &mut v.versions, versions, cx);
         view
     });
-    let title = SharedString::from(format!("History of {name}"));
+    let title = SharedString::from(t!("History of {name}", name = name));
     window.open_dialog(cx, move |dialog, _, _| dialog.title(title.clone()).w(px(680.)).child(view.clone()));
 }
 
 /// Who wrote a version, as its line says it.
 pub fn author(author: Option<&KnowledgeAuthor>) -> String {
-    author.map(|a| if a.agent { format!("{} (agent)", a.by) } else { a.by.clone() }).unwrap_or_default()
+    author.map(|a| if a.agent { t!("{by} (agent)", by = a.by) } else { a.by.clone() }).unwrap_or_default()
 }
 
 impl History {
@@ -90,16 +90,16 @@ impl History {
                     .gap(px(8.))
                     .px(px(10.))
                     .py(px(8.))
-                    .child(kit::icon_button(("open-version", i), icon, format!("Changes of version {id}"), cx).on_click(cx.listener(move |this, _, _, cx| {
+                    .child(kit::icon_button(("open-version", i), icon, t!("Changes of version {id}", id = id), cx).on_click(cx.listener(move |this, _, _, cx| {
                         this.open = (this.open != Some(id)).then_some(id);
                         cx.notify();
                     })))
                     .child(div().flex_none().font_weight(FontWeight(620.)).child(format!("#{id}")))
                     .child(div().flex_1().min_w_0().truncate().text_color(rail.muted).child(line))
-                    .when(version.deleted, |el| el.child(kit::tinted("Deleted", rail.needtx, cx)))
-                    .when(i == 0, |el| el.child(kit::chip("Current", cx)))
+                    .when(version.deleted, |el| el.child(kit::tinted(t!("Deleted"), rail.needtx, cx)))
+                    .when(i == 0, |el| el.child(kit::chip(t!("Current"), cx)))
                     .when(i > 0 && !version.deleted && self.restore.is_some(), |el| {
-                        el.child(kit::button(("restore", i), "Restore", None, cx).on_click(cx.listener(move |this, _, window, cx| {
+                        el.child(kit::button(("restore", i), t!("Restore"), None, cx).on_click(cx.listener(move |this, _, window, cx| {
                             if !this.busy {
                                 this.restore(id, window, cx);
                             }
@@ -138,7 +138,7 @@ impl Render for History {
         let body = match &self.versions.value {
             None if self.versions.error.is_empty() => kit::skeleton(3, cx),
             None => kit::nothing(self.versions.error.clone(), cx),
-            Some(versions) if versions.is_empty() => kit::nothing("No version yet", cx),
+            Some(versions) if versions.is_empty() => kit::nothing(t!("No version yet"), cx),
             Some(versions) => kit::group(versions.iter().enumerate().map(|(i, v)| self.version(i, v, cx)).collect(), cx),
         };
         v_flex()

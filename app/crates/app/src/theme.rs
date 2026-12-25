@@ -9,8 +9,8 @@ use gpui_kit::component::{Theme, ThemeMode};
 use gpui_kit::{App, Global, Hsla, SharedString, hsla, px, rgb, rgba};
 use serde_json::{Map, Value};
 
-pub const FONT: &str = "Onest";
-pub const MONO: &str = "JetBrains Mono";
+pub const FONT: &str = "Onest"; // lang:ok font name
+pub const MONO: &str = "JetBrains Mono"; // lang:ok font name
 
 /// A project's colour (tiles, leads, headings) and the tint the window takes when it is open.
 #[derive(Clone, Copy)]
@@ -102,7 +102,7 @@ fn tinted(color: u32) -> Tone {
 // ── the shared themes ───────────────────────────────────────────────────────────────────────────────────────────────
 
 /// The design's own look: what the app wears until the host's `app.theme` is set.
-pub const RAIL: &str = "Rail";
+pub const RAIL: &str = "Rail"; // lang:ok theme name, a key
 
 /// The themes the desktop and Android apps read too.
 const SHARED: [&str; 6] = [

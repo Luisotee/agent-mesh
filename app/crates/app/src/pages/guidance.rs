@@ -17,6 +17,7 @@ use gpui_kit::*;
 use super::kit::{self, Field, FormSpec, Load};
 use super::{Ctx, Screen, history, page, unavailable};
 use crate::theme::Rail;
+use agent_mesh_client::{en, lang, t};
 
 const ALL: &str = "all";
 
@@ -45,7 +46,7 @@ fn draft_key(host: &Host, scope: &str) -> String {
 impl Editor {
     /// `scope`: `all`, `topic:<name>`, `group:<name>` or `repo:<key>`.
     pub fn new(ctx: &Ctx, scope: &str, name: &str, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let text = cx.new(|cx| TextareaState::new(window, cx).placeholder("Nothing yet"));
+        let text = cx.new(|cx| TextareaState::new(window, cx).placeholder(t!("Nothing yet")));
         let typing = cx.subscribe(&text, |_, _, event, cx| {
             if matches!(event, InputEvent::Change) {
                 cx.notify();
@@ -163,8 +164,8 @@ impl Render for Editor {
         let locked = kit::read_only(&self.ctx) || self.saved.value.is_none();
         let changed = self.changed(cx);
         let actions = [
-            kit::icon_button("history", IconName::Clock, "History", cx).on_click(cx.listener(|this, _, window, cx| this.history(window, cx))).into_any_element(),
-            kit::off(kit::main_button("save", "Save", None, cx), !changed || self.busy).on_click(cx.listener(|this, _, window, cx| this.save(window, cx))).into_any_element(),
+            kit::icon_button("history", IconName::Clock, t!("History"), cx).on_click(cx.listener(|this, _, window, cx| this.history(window, cx))).into_any_element(),
+            kit::off(kit::main_button("save", t!("Save"), None, cx), !changed || self.busy).on_click(cx.listener(|this, _, window, cx| this.save(window, cx))).into_any_element(),
         ];
         v_flex()
             .size_full()
@@ -181,8 +182,8 @@ impl Render for Editor {
                         .py(px(8.))
                         .rounded(px(14.))
                         .bg(rail.needbg)
-                        .child(div().flex_1().min_w_0().child("Changed elsewhere while you were editing"))
-                        .child(kit::button("take", "Use the new text", None, cx).on_click(cx.listener(|this, _, window, cx| {
+                        .child(div().flex_1().min_w_0().child(t!("Changed elsewhere while you were editing")))
+                        .child(kit::button("take", t!("Use the new text"), None, cx).on_click(cx.listener(|this, _, window, cx| {
                             let saved = this.saved.value.clone().unwrap_or_default();
                             this.newer = false;
                             this.text.update(cx, |t, cx| t.set_value(saved, window, cx));
@@ -200,7 +201,7 @@ impl Render for Editor {
                     .bg(rail.field)
                     .overflow_hidden()
                     .p(px(6.))
-                    .child(Textarea::new(&self.text).appearance(false).h(relative(1.)).readonly(locked).aria_label(SharedString::from(format!("Guidance: {}", self.name))))
+                    .child(Textarea::new(&self.text).appearance(false).h(relative(1.)).readonly(locked).aria_label(SharedString::from(t!("Guidance: {name}", name = self.name))))
                     .into_any_element(),
             })
     }
@@ -220,7 +221,7 @@ pub struct View {
 /// A scope as the list names it.
 fn name(scope: &str) -> &str {
     match scope.split_once(':') {
-        None => "All projects",
+        None => t!("All projects"),
         Some(("repo", key)) => key.rsplit('/').next().unwrap_or(key),
         Some((_, name)) => name,
     }
@@ -235,7 +236,7 @@ fn icon(scope: &str) -> IconName {
     }
 }
 
-const NO_SCOPE: &str = "That folder has no guidance of its own.";
+const NO_SCOPE: &str = en!("That folder has no guidance of its own.");
 
 /// The project's own scope among a folder's: general ones come first.
 fn project_scope(scopes: Vec<String>) -> Option<String> {
@@ -282,7 +283,7 @@ impl View {
         let call = host.api().get_guidance(GetGuidanceRequest { dir, part: "project".into(), ..Default::default() });
         kit::act(call, window, cx, |this, answer, window, cx| match project_scope(answer.scopes) {
             Some(scope) => this.add(scope, window, cx),
-            None => window.toast(Toast::said(NO_SCOPE), cx),
+            None => window.toast(Toast::said(lang::tr(NO_SCOPE)), cx),
         });
     }
 
@@ -294,10 +295,10 @@ impl View {
     fn add_topic(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let me = cx.weak_entity();
         let form = FormSpec {
-            title: "Guidance for a kind of job".into(),
-            about: "Agents see its first line, and read the rest when such a job comes up.",
-            verb: "Add",
-            fields: vec![Field::line("name", "Name", "").placeholder("database-changes")],
+            title: t!("Guidance for a kind of job").into(),
+            about: t!("Agents see its first line, and read the rest when such a job comes up."),
+            verb: t!("Add"),
+            fields: vec![Field::line("name", t!("Name"), "").placeholder("database-changes")], // lang:ok: example topic identifier
         };
         let save = |v: &kit::Values| {
             let name = super::secrets::store_name(&v.text("name"))?;
@@ -314,18 +315,19 @@ impl View {
         kit::act(projects, window, cx, move |_, answer, window, cx| {
             let me = cx.weak_entity();
             let options: Vec<_> = answer.projects.into_iter().map(|p| (p.path, p.name)).collect();
-            let form = FormSpec { title: "Guidance for a project".into(), about: "", verb: "Add", fields: vec![Field::pick("dir", "Project", options).placeholder("Choose a project")] };
+            let form =
+                FormSpec { title: t!("Guidance for a project").into(), about: "", verb: t!("Add"), fields: vec![Field::pick("dir", t!("Project"), options).placeholder(t!("Choose a project"))] };
             let save = move |v: &kit::Values| {
                 let dir = v.text("dir");
                 if dir.is_empty() {
-                    return Err("Choose a project.".into());
+                    return Err(t!("Choose a project.").into());
                 }
                 // The host names the project's scope; general scopes come first.
                 let call = host.api().get_guidance(GetGuidanceRequest { dir, part: "project".into(), ..Default::default() });
                 kit::sent(async move { Ok(project_scope(call.await?.scopes)) })
             };
             kit::open_form(form, window, cx, save, move |scope: Option<String>, window, cx| {
-                let Some(scope) = scope else { return window.toast(Toast::said(NO_SCOPE), cx) };
+                let Some(scope) = scope else { return window.toast(Toast::said(lang::tr(NO_SCOPE)), cx) };
                 let _ = me.update(cx, |this, cx| this.add(scope, window, cx));
             });
         });
@@ -334,20 +336,20 @@ impl View {
     fn add_button(&self, cx: &mut Context<Self>) -> AnyElement {
         let me = cx.weak_entity();
         let groups: Vec<(String, String)> = self.ctx.state().lists.groups.iter().map(|g| (g.name.clone(), g.title.clone())).collect();
-        let button: Button = kit::button("add-guidance", "Add", Some(IconName::Plus), cx);
+        let button: Button = kit::button("add-guidance", t!("Add"), Some(IconName::Plus), cx);
         button
             .dropdown_menu(move |menu, _, _| {
                 let (project, topic) = (me.clone(), me.clone());
                 let menu = menu
-                    .item(PopupMenuItem::new("For a project…").on_click(move |_, window, cx| {
+                    .item(PopupMenuItem::new(t!("For a project…")).on_click(move |_, window, cx| {
                         let _ = project.update(cx, |this, cx| this.add_project(window, cx));
                     }))
-                    .item(PopupMenuItem::new("For a kind of job…").on_click(move |_, window, cx| {
+                    .item(PopupMenuItem::new(t!("For a kind of job…")).on_click(move |_, window, cx| {
                         let _ = topic.update(cx, |this, cx| this.add_topic(window, cx));
                     }));
                 groups.iter().fold(menu, |menu, (group, title)| {
                     let (me, scope) = (me.clone(), format!("group:{group}"));
-                    menu.item(PopupMenuItem::new(format!("For {title}")).on_click(move |_, window, cx| {
+                    menu.item(PopupMenuItem::new(t!("For {title}", title = title)).on_click(move |_, window, cx| {
                         let _ = me.update(cx, |this, cx| this.add(scope.clone(), window, cx));
                     }))
                 })
@@ -374,7 +376,7 @@ impl Render for View {
         };
         let of = |kind: &str| scopes.iter().filter(|s| s.starts_with(kind)).map(|s| entry(s)).collect::<Vec<_>>();
         let mut list = vec![entry(ALL)];
-        for (title, kind) in [("Kinds of job", "topic:"), ("Super projects", "group:"), ("Projects", "repo:")] {
+        for (title, kind) in [(t!("Kinds of job"), "topic:"), (t!("Super projects"), "group:"), (t!("Projects"), "repo:")] {
             let entries = of(kind);
             if !entries.is_empty() {
                 list.push(kit::entries(title, entries, cx));

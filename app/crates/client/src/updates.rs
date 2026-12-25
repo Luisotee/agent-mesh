@@ -12,6 +12,7 @@ use tokio::sync::{mpsc, watch};
 
 use crate::error::{Error, Result};
 use crate::release::{Release, is_newer, newest};
+use crate::t;
 use crate::web::hex;
 
 const EVERY: Duration = Duration::from_secs(6 * 60 * 60);
@@ -149,7 +150,7 @@ impl Updates {
         }
         // What an earlier version left there is of no use any more.
         let _ = tokio::fs::remove_dir_all(dir).await;
-        tokio::fs::create_dir_all(dir).await.map_err(|e| Error::internal(format!("couldn't make a folder for the update: {e}")))?;
+        tokio::fs::create_dir_all(dir).await.map_err(|e| Error::internal(t!("couldn't make a folder for the update: {e}", e = e)))?;
         let file = dir.join(&name);
         release.download(&name, &sum, &file).await?;
         *self.ready() = Some(Ready { how, file, sum });
@@ -166,7 +167,7 @@ impl Updates {
         let Some(ready) = self.ready().take() else { return Ok(()) };
         let bytes = std::fs::read(&ready.file)?;
         if hex(digest::digest(&digest::SHA256, &bytes).as_ref()) != ready.sum {
-            return Err(std::io::Error::other("the downloaded update changed on the disk"));
+            return Err(std::io::Error::other(t!("the downloaded update changed on the disk")));
         }
         match ready.how {
             Installed::Installer => std::process::Command::new(&ready.file).arg("/S").spawn().map(drop),
