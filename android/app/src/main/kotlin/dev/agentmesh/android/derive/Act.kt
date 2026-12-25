@@ -47,7 +47,7 @@ fun actOf(a: Agent, wait: AgentWait?, asks: Boolean, busy: Boolean = false): Act
 }
 
 /** The parts of a worker's task, as the ring round its disc counts them. */
-val STEPS = listOf("plan", "build", "review", "checks")
+val STEPS = listOf(en("plan"), en("build"), en("review"), en("checks"))
 
 /** Which of [STEPS] a worker's task is in, all of them behind it once it is done; null for any other agent, which has no such task. */
 fun stepOf(a: Agent): Int? {

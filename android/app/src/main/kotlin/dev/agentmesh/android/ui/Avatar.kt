@@ -50,6 +50,7 @@ import dev.agentmesh.android.derive.isLead
 import dev.agentmesh.android.derive.leadIcon
 import dev.agentmesh.android.lang.t
 import dev.agentmesh.android.lang.tn
+import dev.agentmesh.android.lang.tr
 import dev.agentmesh.android.theme.Tone
 import dev.agentmesh.gen.agentmesh.v1.Agent
 
@@ -169,7 +170,7 @@ private fun Modifier.steps(step: Int, act: Act, tone: Tone): Modifier {
         val out = 3.dp.toPx()
         val box = Size(size.width + 2 * out, size.height + 2 * out)
         onDrawBehind { for (i in STEPS.indices) drawArc(if (i < step) tone.color else if (i == step) now else to, 90f * i - 90f + 8f, 74f, false, Offset(-out, -out), box, style = stroke) }
-    }.semantics { contentDescription = if (step < STEPS.size) t("Step {step} of {total}: {name}", "step" to (step + 1), "total" to STEPS.size, "name" to STEPS[step]) else t("Every step done") }
+    }.semantics { contentDescription = if (step < STEPS.size) t("Step {step} of {total}: {name}", "step" to (step + 1), "total" to STEPS.size, "name" to tr(STEPS[step])) else t("Every step done") }
 }
 
 /** What stands for work in a lead's badge, and how far it turns, once, when the lead goes to work (two teeth of the gear): the one place to change it. */

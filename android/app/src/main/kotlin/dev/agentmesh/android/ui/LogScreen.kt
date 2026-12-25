@@ -18,7 +18,7 @@ import dev.agentmesh.android.lang.t
 fun LogScreen(runtime: HostRuntime, onBack: () -> Unit) {
     val state by runtime.state.collectAsStateWithLifecycleCompat()
     Scaffold(topBar = {
-        PageBar("Connection log", onBack)
+        PageBar(t("Connection log"), onBack)
     }) { pad ->
         if (state.log.isEmpty()) {
             Text(t("Nothing yet."), Modifier.padding(pad).padding(16.dp))

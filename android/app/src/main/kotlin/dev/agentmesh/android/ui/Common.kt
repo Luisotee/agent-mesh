@@ -86,7 +86,7 @@ fun rememberNowMs(active: Boolean): Long {
 }
 
 /** Puts [text] on the clipboard, and says so: Android 13 and later show their own confirmation, earlier ones show nothing. */
-fun copyToClipboard(context: android.content.Context, text: String, label: String = "text") {
+fun copyToClipboard(context: android.content.Context, text: String, label: String = t("text")) {
     (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText(label, text))
     if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) android.widget.Toast.makeText(context, t("Copied the {what}", "what" to label), android.widget.Toast.LENGTH_SHORT).show()
 }

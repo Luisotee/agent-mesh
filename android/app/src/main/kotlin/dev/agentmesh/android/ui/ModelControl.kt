@@ -75,6 +75,7 @@ import dev.agentmesh.gen.agentmesh.v1.ModelChoice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import dev.agentmesh.android.lang.t
+import dev.agentmesh.android.lang.tr
 
 /** The composer's model of a live agent: the vendor's mark and the exact model, changed in the [ModelSheet]; what a reopen under way will run on, while it is. */
 @Composable
@@ -83,7 +84,7 @@ fun ModelChoice(runtime: HostRuntime, agent: Agent, canChange: Boolean, modifier
     val model = agent.model.ifEmpty { agent.observedModel }
     val pending = pendingText(agent)
     val name = pending.ifEmpty { if (model.isEmpty()) cliName(agent.kind) else modelName(agent.kind, model, agent.effort.ifEmpty { agent.observedEffort }).let { if (short) it.replace(VERSION, "") else it } }
-    ComposerChoice("Model", name, { open = true }, modifier.testTag("model-chip"), canChange) { VendorIcon(agent.kind, model, size = 15.dp) }
+    ComposerChoice(t("Model"), name, { open = true }, modifier.testTag("model-chip"), canChange) { VendorIcon(agent.kind, model, size = 15.dp) }
     if (open) ChangeModelSheet(runtime, agent, onOpenAgent) { open = false }
 }
 
@@ -95,7 +96,7 @@ fun DraftModelChip(kind: String, model: String, effort: String, account: String 
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier.clickable(onClick = onClick).testTag("draft-model")) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (kind.isNotEmpty()) VendorIcon(kind, model.ifEmpty { defaultModel }, size = 14.dp)
-            Text(listOf(if (model.isNotEmpty()) choiceLabel(model) else if (defaultModel.isNotEmpty()) choiceLabel(defaultModel) else if (kind.isEmpty()) "Automatic" else "${cliName(kind)}'s own", effort.ifEmpty { if (model.isEmpty()) defaultEffort else "" }.let { if (it.isEmpty()) "" else effortLabel(it) }, account).filter { it.isNotEmpty() }.joinToString(", "), Modifier.testTag("draft-model-text"), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(listOf(if (model.isNotEmpty()) choiceLabel(model) else if (defaultModel.isNotEmpty()) choiceLabel(defaultModel) else if (kind.isEmpty()) t("Automatic") else t("{cli}'s own", "cli" to cliName(kind)), effort.ifEmpty { if (model.isEmpty()) defaultEffort else "" }.let { if (it.isEmpty()) "" else effortLabel(it) }, account).filter { it.isNotEmpty() }.joinToString(", "), Modifier.testTag("draft-model-text"), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Icon(Lucide.ChevronDown, null, Modifier.size(16.dp))
         }
     }
@@ -155,14 +156,14 @@ private fun ChangeModelSheet(runtime: HostRuntime, agent: Agent, onOpenAgent: (S
     confirm?.let { (cli, model) ->
         AlertDialog(
             onDismissRequest = { confirm = null },
-            title = { Text("Move ${shortName(agent)} to ${cliName(cli.kind)}") },
+            title = { Text(t("Move {agent} to {cli}", "agent" to shortName(agent), "cli" to cliName(cli.kind))) },
             text = { Text(cli.moveNote) },
             confirmButton = {
                 TextButton(onClick = {
                     confirm = null
                     // A worker moves on a named model: the other CLI's default when none was picked.
                     pick(kind = cli.kind, model = model.ifEmpty { cli.default.model }, effort = if (model.isEmpty()) cli.default.effort else kept(cli, model), now = cli.busy)
-                }, modifier = Modifier.testTag("move-confirm")) { Text(if (cli.busy) "Move now" else "Move") }
+                }, modifier = Modifier.testTag("move-confirm")) { Text(if (cli.busy) t("Move now") else t("Move")) }
             },
             dismissButton = { TextButton(onClick = { confirm = null }) { Text(t("Cancel")) } },
         )
@@ -251,14 +252,14 @@ private fun FirstPage(
         if (note.isNotEmpty()) Text(note, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         LazyColumn(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             when {
-                clis == null -> item { SkeletonRows("Reading the models", Modifier.padding(horizontal = 20.dp, vertical = 12.dp), rows = 4) }
+                clis == null -> item { SkeletonRows(t("Reading the models"), Modifier.padding(horizontal = 20.dp, vertical = 12.dp), rows = 4) }
                 clis.isEmpty() -> item { Text(t("No CLI can start an agent here."), Modifier.padding(horizontal = 20.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 clis.size == 1 -> {
-                    item { GroupLabel("Model") }
+                    item { GroupLabel(t("Model")) }
                     modelRows(clis[0], kind, model, automatic, enabled, onModel)
                 }
                 else -> {
-                    item { GroupLabel("CLI") }
+                    item { GroupLabel(t("CLI")) }
                     items(clis, key = { it.kind }) { c ->
                         val why = cliRefusal(c)
                         val mine = c.kind == kind
@@ -285,7 +286,7 @@ private fun FirstPage(
                     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             other, setOther, Modifier.fillMaxWidth().testTag("model"), label = { Text(t("Model")) }, singleLine = true,
-                            placeholder = { Text("a model id of ${cliName(kind)}") },
+                            placeholder = { Text(t("a model id of {cli}", "cli" to cliName(kind))) },
                         )
                         Button(onClick = { onOther(other.trim()) }, enabled = enabled && other.isNotBlank(), modifier = Modifier.fillMaxWidth().testTag("model-other")) { Text(t("Switch to it")) }
                     }
@@ -295,10 +296,10 @@ private fun FirstPage(
             val efforts = effortsOf(here, model)
             if (efforts.isNotEmpty()) {
                 val autoEffort = if (model.isEmpty()) here?.default?.effort.orEmpty() else ""
-                item { GroupLabel("Effort") }
+                item { GroupLabel(t("Effort")) }
                 item {
                     FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (automatic) FilterChip(selected = effort.isEmpty(), onClick = { onEffort("") }, enabled = enabled, label = { Text(if (autoEffort.isNotEmpty()) "Default, ${effortLabel(autoEffort)}" else "Default") }, modifier = Modifier.testTag("effort-default"))
+                        if (automatic) FilterChip(selected = effort.isEmpty(), onClick = { onEffort("") }, enabled = enabled, label = { Text(if (autoEffort.isNotEmpty()) t("Default, {effort}", "effort" to effortLabel(autoEffort)) else t("Default")) }, modifier = Modifier.testTag("effort-default"))
                         efforts.forEach { e ->
                             FilterChip(selected = effort == e, onClick = { onEffort(e) }, enabled = enabled && (automatic || effort != e), label = { Text(effortLabel(e)) }, modifier = Modifier.testTag("effort-$e"))
                         }
@@ -309,13 +310,13 @@ private fun FirstPage(
             if (onAccount != null) {
                 val own = accountsOf(accounts, kind)
                 if (own.size > 1) {
-                    item { GroupLabel("Account") }
+                    item { GroupLabel(t("Account")) }
                     item {
                         FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             own.forEach { a ->
                                 FilterChip(
                                     selected = account == a.id, onClick = { onAccount(a.id) }, enabled = enabled && account != a.id,
-                                    label = { Text(if (a.id.isEmpty()) "Default" else a.name) },
+                                    label = { Text(if (a.id.isEmpty()) t("Default") else a.name) },
                                     modifier = Modifier.testTag("account-${a.id.ifEmpty { "default" }}"),
                                 )
                             }
@@ -332,7 +333,7 @@ private fun FirstPage(
 private fun SecondPage(c: CliModels, kind: String, model: String, automatic: Boolean, enabled: Boolean, onModel: (String, String) -> Unit, onBack: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack, Modifier.testTag("model-back")) { Icon(Lucide.ArrowLeft, "Back") }
+            IconButton(onClick = onBack, Modifier.testTag("model-back")) { Icon(Lucide.ArrowLeft, t("Back")) }
             VendorIcon(c.kind, size = 16.dp)
             Text(cliName(c.kind), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
         }
@@ -350,7 +351,7 @@ private fun LazyListScope.modelRows(c: CliModels, kind: String, model: String, a
     val here = c.kind == kind
     val current = if (here && model.isNotEmpty()) currentModel(model, c.modelsList.map { it.id }) else null
     if (automatic) item("auto-${c.kind}") {
-        ChoiceRow("Automatic: ${defaultLine(c)}", c.default.source, null, checked = here && model.isEmpty(), enabled = enabled, tag = "model-default") { onModel(c.kind, "") }
+        ChoiceRow(t("Automatic: {what}", "what" to defaultLine(c)), tr(c.default.source), null, checked = here && model.isEmpty(), enabled = enabled, tag = "model-default") { onModel(c.kind, "") }
     }
     val pools = c.modelsList.map { it.pool }.distinct()
     fun rows(ms: List<ModelChoice>) = items(ms, key = { "${c.kind}/${it.id}" }) { m ->
@@ -378,6 +379,6 @@ private fun ChoiceRow(text: String, hint: String, vendor: Vendor?, checked: Bool
             Text(text, style = MaterialTheme.typography.bodyLarge, color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (hint.isNotEmpty()) Text(hint, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        if (checked) Icon(Lucide.Check, "Chosen", Modifier.size(18.dp))
+        if (checked) Icon(Lucide.Check, t("Chosen"), Modifier.size(18.dp))
     }
 }

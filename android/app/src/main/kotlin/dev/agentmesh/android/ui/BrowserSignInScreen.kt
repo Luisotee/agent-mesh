@@ -71,7 +71,7 @@ fun BrowserSignInScreen(hostId: String?, onBack: () -> Unit) {
     var picked by remember { mutableStateOf(hostId) }
     val runtime = picked?.let { runtimes[it] }
     val state by (runtime?.state ?: remember { kotlinx.coroutines.flow.MutableStateFlow(dev.agentmesh.android.store.HostState()) }).collectAsStateWithLifecycleCompat()
-    val hostName = hosts.firstOrNull { it.id == picked }?.name ?: "the host"
+    val hostName = hosts.firstOrNull { it.id == picked }?.name ?: t("the host")
 
     var readOnly by remember { mutableStateOf(false) }
     var shown by remember { mutableStateOf<PairBrowserResponse?>(null) }
@@ -89,7 +89,7 @@ fun BrowserSignInScreen(hostId: String?, onBack: () -> Unit) {
     }
     val parsed = remember(text) { BrowserCode.parse(text) }
     val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) scanning = true else error = "Without the camera permission the app can't scan. Type the code instead."
+        if (granted) scanning = true else error = t("Without the camera permission the app can't scan. Type the code instead.")
     }
     fun call(code: String, done: (PairBrowserResponse) -> Unit) {
         val rt = runtime ?: return
@@ -109,7 +109,7 @@ fun BrowserSignInScreen(hostId: String?, onBack: () -> Unit) {
     }
 
     Scaffold(topBar = {
-        PageBar("Sign in a browser", onBack)
+        PageBar(t("Sign in a browser"), onBack)
     }) { pad ->
         if (scanning) {
             Column(Modifier.inScaffold(pad).fillMaxSize()) {
@@ -135,20 +135,20 @@ fun BrowserSignInScreen(hostId: String?, onBack: () -> Unit) {
             if (hostId == null) TextButton(onClick = { picked = null; shown = null; error = null }) { Text(t("Pick another host")) }
             if (!canSignInBrowser(state.conn)) {
                 Text(
-                    if (state.conn is ConnState.Ready) "$hostName has no relay, or this phone is paired read-only: it can't sign a browser in." else "Waiting for $hostName to connect…",
+                    if (state.conn is ConnState.Ready) t("{host} has no relay, or this phone is paired read-only: it can't sign a browser in.", "host" to hostName) else t("Waiting for {host} to connect…", "host" to hostName),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 return@Column
             }
             Text(
-                "For the agent-mesh web page in a browser anywhere: it reaches $hostName through its relay, encrypted end to end. A browser signed in this way has the same control of $hostName as this phone (its agents, terminals and settings) unless it is read-only, and stays signed in until you revoke it.",
+                t("For the agent-mesh web page in a browser anywhere: it reaches {host} through its relay, encrypted end to end. A browser signed in this way has the same control of {host} as this phone (its agents, terminals and settings) unless it is read-only, and stays signed in until you revoke it.", "host" to hostName),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             val hostRelay = state.daemon?.relayUrl.orEmpty()
             val shownRelay = shown?.relayUrl.orEmpty().ifEmpty { hostRelay }
             if (shownRelay.isNotEmpty() && normRelay(shownRelay) != normRelay(HOSTED_RELAY_URL)) {
                 Text(
-                    "This host uses its own relay ($shownRelay). Sign in by opening the link or scanning the QR code this screen shows — they carry the relay — which works only if that relay has a public HTTPS certificate. Otherwise move this host to the hosted relay: mesh set --key relay.url --value '', mesh set --key relay.tcp --value '' and mesh set --key relay.hosted --value true (a --relay-url flag or AGENT_MESH_RELAY_URL / AGENT_MESH_RELAY_TCP in a systemd drop-in wins over settings).",
+                    t("This host uses its own relay ({relay}). Sign in by opening the link or scanning the QR code this screen shows — they carry the relay — which works only if that relay has a public HTTPS certificate. Otherwise move this host to the hosted relay: mesh set --key relay.url --value '', mesh set --key relay.tcp --value '' and mesh set --key relay.hosted --value true (a --relay-url flag or AGENT_MESH_RELAY_URL / AGENT_MESH_RELAY_TCP in a systemd drop-in wins over settings).", "relay" to shownRelay),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -165,11 +165,12 @@ fun BrowserSignInScreen(hostId: String?, onBack: () -> Unit) {
             val now = rememberNowMs(s != null)
             val left = s?.let { (it.expiresAt.seconds * 1000 - (now + skew)) / 1000 } ?: 0
             if (s != null && left > 0) {
-                if (s.url.isNotEmpty()) QrImage(s.url, "QR code to sign a browser in")
+                if (s.url.isNotEmpty()) QrImage(s.url, t("QR code to sign a browser in"))
                 Text(s.code, style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Monospace)
+                val mins = (left + 59) / 60
                 Text(
-                    "Enter it on the agent-mesh web page" + (if (s.url.isNotEmpty()) ", or scan the QR code with the device the browser is on," else "") +
-                        " within ${(left + 59) / 60} min. Whoever enters it first signs in: don't share it.",
+                    if (s.url.isNotEmpty()) t("Enter it on the agent-mesh web page, or scan the QR code with the device the browser is on, within {min} min. Whoever enters it first signs in: don't share it.", "min" to mins)
+                    else t("Enter it on the agent-mesh web page within {min} min. Whoever enters it first signs in: don't share it.", "min" to mins),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 TextButton(onClick = { shown = null }) { Text(t("Done")) }
@@ -185,12 +186,12 @@ fun BrowserSignInScreen(hostId: String?, onBack: () -> Unit) {
             }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(t("Scan the browser's QR code")) }
             OutlinedTextField(
                 text, { text = it; approved = null; error = null }, Modifier.fillMaxWidth().testTag("browser-code"), label = { Text(t("The browser's code")) },
-                placeholder = { Text("XXXX-XXXX-XXXX-XXXX") }, singleLine = true, enabled = !busy,
+                placeholder = { Text("XXXX-XXXX-XXXX-XXXX" /* lang:ok: code format placeholder */) }, singleLine = true, enabled = !busy,
             )
             if (text.isNotBlank() && parsed == null) Text(t("That isn't a browser's code: 16 letters and digits, as the browser shows them."), color = MaterialTheme.colorScheme.error)
-            parsed?.relay?.let { Text("The browser waits on the relay $it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            parsed?.relay?.let { Text(t("The browser waits on the relay {relay}.", "relay" to it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             Button(onClick = { confirm = parsed }, enabled = parsed != null && !busy, modifier = Modifier.testTag("browser-approve")) { Text(t("Approve…")) }
-            approved?.let { Text("Sent: the browser showing $it signs in within a few seconds. It appears in the host's paired devices.") }
+            approved?.let { Text(t("Sent: the browser showing {code} signs in within a few seconds. It appears in the host's paired devices.", "code" to it)) }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("browser-error")) }
         }
     }
@@ -198,11 +199,11 @@ fun BrowserSignInScreen(hostId: String?, onBack: () -> Unit) {
     confirm?.let { c ->
         AlertDialog(
             onDismissRequest = { confirm = null },
-            title = { Text("Sign this browser in to $hostName?") },
+            title = { Text(t("Sign this browser in to {host}?", "host" to hostName)) },
             text = {
                 Text(
-                    "The browser showing ${c.code} gets " + (if (readOnly) "read-only access to" else "full control of") + " $hostName. " +
-                        "Approve it only if that browser is in front of you now. If someone sent you this code or asked you to enter it, stop: it would sign their browser in.",
+                    if (readOnly) t("The browser showing {code} gets read-only access to {host}. Approve it only if that browser is in front of you now. If someone sent you this code or asked you to enter it, stop: it would sign their browser in.", "code" to c.code, "host" to hostName)
+                    else t("The browser showing {code} gets full control of {host}. Approve it only if that browser is in front of you now. If someone sent you this code or asked you to enter it, stop: it would sign their browser in.", "code" to c.code, "host" to hostName),
                 )
             },
             confirmButton = {

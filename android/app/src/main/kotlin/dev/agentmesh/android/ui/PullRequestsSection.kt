@@ -39,17 +39,17 @@ fun checkGlyph(p: PullRequest): String = when (p.checks) {
 }
 
 fun checkWords(p: PullRequest): String = when (p.checks) {
-    "pass" -> "checks passing"
-    "failing" -> "checks failing"
-    "pending" -> "checks running"
+    "pass" -> t("checks passing")
+    "failing" -> t("checks failing")
+    "pending" -> t("checks running")
     else -> ""
 }
 
 /** The other words of a PR's row: a draft, an old read, a held merge (the state and the checks have their own places). */
 fun prNotes(p: PullRequest): String = listOfNotNull(
-    if (p.draft && p.state == "open") "draft" else null,
-    if (p.stale) "not read lately" else null,
-    if (p.held) "merge held" else null,
+    if (p.draft && p.state == "open") t("draft") else null,
+    if (p.stale) t("not read lately") else null,
+    if (p.held) t("merge held") else null,
 ).joinToString(", ")
 
 /**
@@ -67,10 +67,10 @@ fun PullRequestsSection(runtime: HostRuntime, agentId: String, canAct: Boolean) 
     val open = prs.pullRequestsList.filter { it.state != "merged" && it.state != "closed" }
     var openFold by rememberSaveable(agentId) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().testTag("pull-requests")) {
-        SectionHeader("Pull requests")
+        SectionHeader(t("Pull requests"))
         open.forEach { androidx.compose.runtime.key(it.url) { PrRow(runtime, it, canAct, connected) } }
         if (closed.isNotEmpty()) {
-            TextButton(onClick = { openFold = !openFold }, Modifier.testTag("pr-fold")) { Text("${if (openFold) "▾" else "▸"} Merged / closed (${closed.size})") }
+            TextButton(onClick = { openFold = !openFold }, Modifier.testTag("pr-fold")) { Text("${if (openFold) "▾" else "▸"} ${t("Merged / closed ({count})", "count" to closed.size)}") }
             if (openFold) closed.forEach { androidx.compose.runtime.key(it.url) { PrRow(runtime, it, canAct, connected) } }
         }
     }
@@ -104,7 +104,7 @@ private fun PrRow(runtime: HostRuntime, pr: PullRequest, canAct: Boolean, connec
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("#${pr.number}", style = MaterialTheme.typography.bodyMedium)
-                    if (pr.state != "open") Text(pr.state, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (pr.state != "open") Text(when (pr.state) { "merged" -> t("merged"); "closed" -> t("closed"); else -> pr.state }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (checkGlyph(pr).isNotEmpty()) Text(
                         checkGlyph(pr), style = MaterialTheme.typography.bodySmall,
                         color = if (pr.checks == "failing") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -115,7 +115,7 @@ private fun PrRow(runtime: HostRuntime, pr: PullRequest, canAct: Boolean, connec
             }
             if (pr.url.startsWith("https://")) TextButton(onClick = { uri.openUri(pr.url) }) { Text(t("Open")) }
             if (canAct && pr.state == "open") {
-                OutlinedButton(onClick = ::toggle, enabled = connected && !busy, modifier = Modifier.testTag("hold")) { Text(if (pr.held) "Release" else "Hold merge") }
+                OutlinedButton(onClick = ::toggle, enabled = connected && !busy, modifier = Modifier.testTag("hold")) { Text(if (pr.held) t("Release") else t("Hold merge")) }
             }
         }
         if (error.isNotEmpty()) Text(error, Modifier.testTag("hold-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)

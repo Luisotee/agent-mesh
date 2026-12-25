@@ -81,6 +81,9 @@ import dev.agentmesh.android.ui.toneOf
 import dev.agentmesh.gen.agentmesh.v1.Agent
 import dev.agentmesh.gen.agentmesh.v1.AgentState
 import dev.agentmesh.gen.agentmesh.v1.RunStatus
+import dev.agentmesh.android.lang.t
+import dev.agentmesh.android.lang.tn
+import dev.agentmesh.android.lang.tr
 
 /** Asks the root to confirm an action on the host it is given. */
 val LocalAsk = compositionLocalOf<(String, AgentAction) -> Unit> { { _, _ -> } }
@@ -135,7 +138,7 @@ fun LeadLineRow(l: LeadItem, tab: ProjectTab, many: Boolean, canAct: Boolean, no
     val open = LocalOpenAgent.current == l.row.hostId to l.row.leader?.id.orEmpty()
     WithMenu({ d -> LeadMenu(l, canAct, a, d) }) { openMenu ->
         ListItem(
-            onClick = { l.row.leader?.let { a.openAgent(l.row.hostId, it.id, Tab.Chat) } ?: openMenu() }, onLongClick = openMenu, onLongClickLabel = "Menu",
+            onClick = { l.row.leader?.let { a.openAgent(l.row.hostId, it.id, Tab.Chat) } ?: openMenu() }, onLongClick = openMenu, onLongClickLabel = t("Menu"),
             modifier = Modifier.fillMaxWidth().testTag("lead-row"), shapes = ListItemDefaults.shapes(shape = ROW), colors = rowColors(if (open) r.sunk else Color.Transparent),
             contentPadding = PaddingValues(start = 18.dp, top = 11.dp, end = 16.dp, bottom = 11.dp), verticalAlignment = Alignment.CenterVertically,
             leadingContent = { LeadAvatar(l, tone) },
@@ -143,10 +146,10 @@ fun LeadLineRow(l: LeadItem, tab: ProjectTab, many: Boolean, canAct: Boolean, no
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         LineText(l, Modifier.weight(1f))
-                        if (l.asks > 0) NeedCount(l.asks) else if (l.fresh) Box(Modifier.padding(horizontal = 6.dp).size(11.dp).background(r.drawn, CircleShape).semantics { contentDescription = "New" })
+                        if (l.asks > 0) NeedCount(l.asks) else if (l.fresh) Box(Modifier.padding(horizontal = 6.dp).size(11.dp).background(r.drawn, CircleShape).semantics { contentDescription = t("New") })
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(tab.name + if (many) " on ${tab.hostName}" else "", Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = tone.color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(if (many) t("{project} on {host}", "project" to tab.name, "host" to tab.hostName) else tab.name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = tone.color, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val words = busyWords(l)
                         if (words.isNotEmpty()) Text(words, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     }
@@ -169,7 +172,7 @@ private fun LineText(l: LeadItem, modifier: Modifier) {
     val who = if (l.asks > 0) rail.needText else quiet
     Text(
         buildAnnotatedString {
-            if (l.line.who.isNotEmpty()) withStyle(SpanStyle(color = who, fontWeight = FontWeight.SemiBold)) { append("${l.line.who}: ") }
+            if (l.line.who.isNotEmpty()) withStyle(SpanStyle(color = who, fontWeight = FontWeight.SemiBold)) { append("${tr(l.line.who)}: ") }
             append(l.line.text)
         },
         modifier, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.5.sp), color = if (loud) strong else quiet, maxLines = if (LocalDensity.current.fontScale > 1.3f) 2 else 1, overflow = TextOverflow.Ellipsis,
@@ -179,11 +182,11 @@ private fun LineText(l: LeadItem, modifier: Modifier) {
 private fun busyWords(l: LeadItem): String {
     val waiting = l.agents.count { it.asks }
     return when {
-        l.busy > 0 -> "${l.busy} ${if (l.busy == 1) "agent" else "agents"} at work"
-        waiting > 0 -> "$waiting ${if (waiting == 1) "agent" else "agents"} waiting"
-        l.row.ledBy != null -> "Led by ${shortName(l.row.ledBy)}"
-        l.row.leader?.let(::hasFailed) == true -> "Failed"
-        l.row.withoutLead -> "No lead"
+        l.busy > 0 -> tn("{n} agent at work", "{n} agents at work", l.busy)
+        waiting > 0 -> tn("{n} agent waiting", "{n} agents waiting", waiting)
+        l.row.ledBy != null -> t("Led by {name}", "name" to shortName(l.row.ledBy))
+        l.row.leader?.let(::hasFailed) == true -> t("Failed")
+        l.row.withoutLead -> t("No lead")
         else -> ""
     }
 }
@@ -196,17 +199,17 @@ fun LeadCard(l: LeadItem, tone: Tone, canAct: Boolean, a: HomeActions, waits: Ma
     val open = LocalOpenAgent.current == l.row.hostId to lead?.id.orEmpty()
     WithMenu({ d -> LeadMenu(l, canAct, a, d) }) { openMenu ->
         ListItem(
-            onClick = { lead?.let { a.openAgent(l.row.hostId, it.id, Tab.Chat) } ?: openMenu() }, onLongClick = openMenu, onLongClickLabel = "Menu",
+            onClick = { lead?.let { a.openAgent(l.row.hostId, it.id, Tab.Chat) } ?: openMenu() }, onLongClick = openMenu, onLongClickLabel = t("Menu"),
             modifier = Modifier.fillMaxWidth().testTag("lead-card"), shapes = ListItemDefaults.shapes(shape = ROW),
             colors = rowColors(if (open || l.agents.isNotEmpty() || l.done.isNotEmpty() && isWorking(lead)) r.sunk else Color.Transparent),
             contentPadding = PaddingValues(start = 16.dp, top = 14.dp, end = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically,
             leadingContent = { LeadAvatar(l, lead?.let { projectOf(l.row.hostId, it) }?.let { toneOf(it.colour) } ?: tone, waits = waits) },
-            trailingContent = if (l.asks > l.agents.count { it.asks } || l.fresh) ({ if (l.asks > 0) NeedCount(l.asks) else Box(Modifier.size(11.dp).background(r.drawn, CircleShape).semantics { contentDescription = "New" }) }) else null,
+            trailingContent = if (l.asks > l.agents.count { it.asks } || l.fresh) ({ if (l.asks > 0) NeedCount(l.asks) else Box(Modifier.size(11.dp).background(r.drawn, CircleShape).semantics { contentDescription = t("New") }) }) else null,
             supportingContent = {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     val own = l.line.asks && l.line.who == "Lead"
                     Text(
-                        if (own) l.line.text else l.row.ledBy?.let { "Led by ${shortName(it)}" } ?: if (l.row.withoutLead && lead?.let(::hasFailed) != true) "No lead" else lead?.let { leadWords(it, waits[it.id], l.busy) } ?: "No agent yet",
+                        if (own) l.line.text else l.row.ledBy?.let { t("Led by {name}", "name" to shortName(it)) } ?: if (l.row.withoutLead && lead?.let(::hasFailed) != true) t("No lead") else lead?.let { leadWords(it, waits[it.id], l.busy) } ?: t("No agent yet"),
                         style = MaterialTheme.typography.bodyMedium, color = if (own) r.needText else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                     if (lead != null) ModelMark(lead)
@@ -247,7 +250,7 @@ fun AgentTreeRow(hostId: String, item: AgentItem, tone: Tone, last: Boolean, can
     Box(if (tree) Modifier.branch(tone, last, item.depth.coerceAtMost(3)) else Modifier) {
         WithMenu({ d -> AgentMenu(hostId, agent, canAct, a, d) }) { openMenu ->
             ListItem(
-                onClick = { a.openAgent(hostId, agent.id, Tab.Chat) }, onLongClick = openMenu, onLongClickLabel = "Menu",
+                onClick = { a.openAgent(hostId, agent.id, Tab.Chat) }, onLongClick = openMenu, onLongClickLabel = t("Menu"),
                 modifier = Modifier.padding(start = ((if (tree) 64 else 0) + 24 * item.depth.coerceAtMost(3)).dp).fillMaxWidth().testTag("agent-row"),
                 shapes = ListItemDefaults.shapes(shape = ROW), colors = rowColors(if (open) r.sunk else Color.Transparent),
                 contentPadding = PaddingValues(start = if (tree) 10.dp else 16.dp, top = 9.dp, end = 10.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically,
@@ -313,15 +316,15 @@ fun LeadMenu(l: LeadItem, canAct: Boolean, a: HomeActions, dismiss: () -> Unit) 
     val open = r.run.status == RunStatus.RUN_STATUS_OPEN
     fun act(action: AgentAction) { dismiss(); ask(r.hostId, action) }
     if (canAct) {
-        MenuItem("Add an agent", Lucide.Plus, enabled = open, tag = "menu-add-agent") { dismiss(); a.addAgent(r.hostId, r.run.id) }
-        MenuItem("Rename…", Lucide.Pencil, tag = "menu-rename-run") { act(AgentAction.RenameRun(r.run.id, r.run.title.ifEmpty { r.title })) }
+        MenuItem(t("Add an agent"), Lucide.Plus, enabled = open, tag = "menu-add-agent") { dismiss(); a.addAgent(r.hostId, r.run.id) }
+        MenuItem(t("Rename…"), Lucide.Pencil, tag = "menu-rename-run") { act(AgentAction.RenameRun(r.run.id, r.run.title.ifEmpty { r.title })) }
         if (open && !r.run.setup && lead != null) {
-            if (r.ledBy != null) MenuItem("Give back to ${r.lead?.let(::shortName) ?: "its own lead"}…", Lucide.Users, tag = "menu-give-back") { act(AgentAction.GiveBack(r.run.id, r.title, r.lead?.let(::shortName) ?: "Its own lead")) }
-            MenuItem("Hand over to…", Lucide.Users, tag = "menu-hand-over") { act(AgentAction.HandOver(r.run.id, r.title)) }
+            if (r.ledBy != null) MenuItem(t("Give back to {name}…", "name" to (r.lead?.let(::shortName) ?: t("its own lead"))), Lucide.Users, tag = "menu-give-back") { act(AgentAction.GiveBack(r.run.id, r.title, r.lead?.let(::shortName) ?: t("Its own lead"))) }
+            MenuItem(t("Hand over to…"), Lucide.Users, tag = "menu-hand-over") { act(AgentAction.HandOver(r.run.id, r.title)) }
         }
-        MenuItem("Stop the run…", Lucide.CircleStop, enabled = open, tag = "menu-stop-run") { act(AgentAction.StopRun(r.run.id, r.title)) }
+        MenuItem(t("Stop the run…"), Lucide.CircleStop, enabled = open, tag = "menu-stop-run") { act(AgentAction.StopRun(r.run.id, r.title)) }
         // The host counts a reopen that is on its way as a process: it refuses to delete the run.
-        if (r.earlier) MenuItem("Delete the run…", Lucide.Trash, enabled = (listOfNotNull(lead) + r.agents()).none { it.hasPendingReopen() }, tag = "menu-delete-run") { act(AgentAction.DeleteRun(r.run.id, r.title)) }
+        if (r.earlier) MenuItem(t("Delete the run…"), Lucide.Trash, enabled = (listOfNotNull(lead) + r.agents()).none { it.hasPendingReopen() }, tag = "menu-delete-run") { act(AgentAction.DeleteRun(r.run.id, r.title)) }
     }
     if (lead != null && (r.ledBy == null || r.withoutLead)) AgentMenu(r.hostId, lead, canAct, a, dismiss)
 }
@@ -334,11 +337,11 @@ fun AgentMenu(hostId: String, agent: Agent, canAct: Boolean, a: HomeActions, dis
     val live = agent.state != AgentState.AGENT_STATE_EXITED && agent.state != AgentState.AGENT_STATE_RETIRED
     fun act(action: AgentAction) { dismiss(); ask(hostId, action) }
     if (canAct) {
-        MenuItem("Terminal", Lucide.SquareTerminal, enabled = live && agent.terminalId.isNotEmpty(), tag = "menu-terminal") { dismiss(); a.openAgent(hostId, agent.id, Tab.Terminal) }
+        MenuItem(t("Terminal"), Lucide.SquareTerminal, enabled = live && agent.terminalId.isNotEmpty(), tag = "menu-terminal") { dismiss(); a.openAgent(hostId, agent.id, Tab.Terminal) }
         if (live) {
-            if (agent.adoptedPid == 0) MenuItem("Shut down…", Lucide.Square, tag = "menu-stop-agent") { act(AgentAction.StopAgent(agent.id, shortName(agent))) }
-            MenuItem("Retire…", Lucide.Moon, tag = "menu-retire-agent") { act(AgentAction.RetireAgent(agent.id, shortName(agent))) }
-        } else MenuItem("Resume…", Lucide.Play, tag = "menu-resume-agent") { act(AgentAction.ResumeAgent(agent.id, shortName(agent))) }
+            if (agent.adoptedPid == 0) MenuItem(t("Shut down…"), Lucide.Square, tag = "menu-stop-agent") { act(AgentAction.StopAgent(agent.id, shortName(agent))) }
+            MenuItem(t("Retire…"), Lucide.Moon, tag = "menu-retire-agent") { act(AgentAction.RetireAgent(agent.id, shortName(agent))) }
+        } else MenuItem(t("Resume…"), Lucide.Play, tag = "menu-resume-agent") { act(AgentAction.ResumeAgent(agent.id, shortName(agent))) }
     }
-    if (agent.worktree.isNotEmpty()) MenuItem("Copy the worktree path", Lucide.Copy, tag = "menu-copy-worktree") { dismiss(); copyToClipboard(context, agent.worktree, "path") }
+    if (agent.worktree.isNotEmpty()) MenuItem(t("Copy the worktree path"), Lucide.Copy, tag = "menu-copy-worktree") { dismiss(); copyToClipboard(context, agent.worktree, t("path")) }
 }

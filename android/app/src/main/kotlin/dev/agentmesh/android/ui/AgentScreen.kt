@@ -68,6 +68,7 @@ import dev.agentmesh.android.derive.agents
 import dev.agentmesh.android.derive.ProjectTab
 import dev.agentmesh.android.derive.isLead
 import dev.agentmesh.android.derive.isWorking
+import dev.agentmesh.android.lang.t
 import dev.agentmesh.android.derive.shortName
 import dev.agentmesh.android.derive.shownName
 import dev.agentmesh.android.derive.statusSentence
@@ -156,7 +157,7 @@ fun AgentScreen(
             Header(agent, agent?.let { projectOf(runtime.hostId, it) }, run, screen, terminal, beside, onBack, onTerminal = { terminal = !terminal }) { details = if (panel) !details else true }
             if (agent != null) AgentSwitch(runtime, screen, agent) { onAgent(it.id, Tab.Chat) }
         }) {
-                if (agent == null) Text(if (older > 0) "Looking for it among the runs that are over." else if (runtime.state.value.unreadable > 0) "This agent is not on the host, or its run could not be read." else "This agent is no longer on the host.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (agent == null) Text(if (older > 0) t("Looking for it among the runs that are over.") else if (runtime.state.value.unreadable > 0) t("This agent is not on the host, or its run could not be read.") else t("This agent is no longer on the host."), Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else AnimatedContent(
                     terminal, Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter,
                     transitionSpec = { if (reduced) ContentTransform(EnterTransition.None, ExitTransition.None) else fadeIn(tween(160)) togetherWith fadeOut(tween(100)) },
@@ -197,15 +198,15 @@ private fun Header(agent: Agent?, project: ProjectTab?, run: Run?, screen: Agent
                     ModelMark(agent, Modifier.testTag("agent-model"))
                     // The disc shows that it works or rests; what else there is to say is said in words.
                     val plain = isWorking(agent) || agent.state == AgentState.AGENT_STATE_IDLE && screen.waits[agent.id]?.let { it.kind == AgentWaitKind.AGENT_WAIT_KIND_MESSAGE } != false && busy == 0
-                    val status = listOfNotNull(if (plain) null else statusSentence(agent, screen.waits[agent.id], busy), agent.hostName.ifEmpty { null }?.let { "on $it" }).joinToString(" ")
+                    val status = listOfNotNull(if (plain) null else statusSentence(agent, screen.waits[agent.id], busy), agent.hostName.ifEmpty { null }?.let { t("on {host}", "host" to it) }).joinToString(" ")
                     if (status.isNotEmpty()) Text(status, Modifier.testTag("agent-status"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (agent.atis.isNotEmpty()) ExperimentIcon("Running in a Claude A/B experiment (atis ${agent.atis})", size = 14.dp)
+                    if (agent.atis.isNotEmpty()) ExperimentIcon(t("Running in a Claude A/B experiment (atis {atis})", "atis" to agent.atis), size = 14.dp)
                 }
             }
             IconButton(onClick = onTerminal, Modifier.size(48.dp).testTag("terminal-toggle")) {
-                Icon(if (terminal) Lucide.MessageSquare else Lucide.SquareTerminal, if (terminal) "Show the chat" else "Show the terminal", Modifier.size(22.dp), tint = if (terminal) LocalTone.current.color else MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(if (terminal) Lucide.MessageSquare else Lucide.SquareTerminal, if (terminal) t("Show the chat") else t("Show the terminal"), Modifier.size(22.dp), tint = if (terminal) LocalTone.current.color else MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            IconButton(onClick = onDetails, Modifier.size(48.dp).testTag("details-open")) { Icon(Lucide.Ellipsis, "Details", Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            IconButton(onClick = onDetails, Modifier.size(48.dp).testTag("details-open")) { Icon(Lucide.Ellipsis, t("Details"), Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }
@@ -229,7 +230,7 @@ private fun AgentSwitch(runtime: HostRuntime, screen: AgentScreenState, agent: A
             Surface(selected = on, onClick = { if (!on) onOpen(a) }, modifier = Modifier.heightIn(min = 48.dp).testTag("switch-${a.name}"), shape = CircleShape, color = if (on) rail.sunk else Color.Transparent) {
                 Row(Modifier.padding(start = 7.dp, end = 16.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                     AgentAvatar(a, actOf(a, screen.waits[a.id], a.id in row.waiting && !on, busy = isLead && busy), projectOf(runtime.hostId, a)?.let { toneOf(it.colour) } ?: tone, 34.dp, crown = false)
-                    Text(if (isLead) "Lead" else shortName(a), Modifier.widthIn(max = 180.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (isLead) t("Lead") else shortName(a), Modifier.widthIn(max = 180.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

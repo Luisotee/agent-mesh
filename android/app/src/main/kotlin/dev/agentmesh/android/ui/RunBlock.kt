@@ -85,6 +85,7 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 import dev.agentmesh.android.lang.languageLocale
 import dev.agentmesh.android.lang.t
+import dev.agentmesh.android.lang.tr
 
 /**
  * The run's part of the Details sheet, in a few lines: how far it is and its workers as a pipeline (`PipelineRows`), which mode it runs in (and its project's), and
@@ -254,7 +255,7 @@ private fun ModeSection(runtime: HostRuntime, runId: String, repo: String, canAc
                     selected = m == current, onClick = { pick(m.id) }, enabled = canAct,
                     shape = SegmentedButtonDefaults.itemShape(i, Mode.entries.size), modifier = Modifier.testTag("mode-${m.id}"),
                     icon = {},
-                ) { Text(m.label, maxLines = 1) }
+                ) { Text(tr(m.label), maxLines = 1) }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -270,7 +271,7 @@ private fun ModeSection(runtime: HostRuntime, runId: String, repo: String, canAc
                     selected = m == currentPace, onClick = { pick("", pace = m.id) }, enabled = canAct,
                     shape = SegmentedButtonDefaults.itemShape(i, Pace.entries.size), modifier = Modifier.testTag("pace-${m.id}"),
                     icon = {},
-                ) { Text(m.label, maxLines = 1) }
+                ) { Text(tr(m.label), maxLines = 1) }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -287,7 +288,7 @@ private fun ModeSection(runtime: HostRuntime, runId: String, repo: String, canAc
 private fun ProjectMode(name: String, value: String, canAct: Boolean, pace: Boolean = false, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val what = if (pace) "pace" else "mode"
-    val options = listOf("inherit" to t("Host default")) + if (pace) Pace.entries.map { it.id to it.label } else Mode.entries.map { it.id to it.label }
+    val options = listOf("inherit" to t("Host default")) + if (pace) Pace.entries.map { it.id to tr(it.label) } else Mode.entries.map { it.id to tr(it.label) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(if (pace) t("{project} project's pace", "project" to name) else t("{project} project's default", "project" to name), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -396,7 +397,7 @@ private fun roleColor(role: String): Color = when (role) {
 
 @Composable
 private fun PlanRow(l: PlanLine) {
-    val where = l.roles.joinToString(", ") { "${it.name} ${Math.round(it.share * 100)}%" }
+    val where = l.roles.joinToString(", ") { t("{role} {percent}%", "role" to it.name, "percent" to Math.round(it.share * 100)) }
     Column(Modifier.fillMaxWidth().testTag("plan-${l.plan}"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             VendorIcon(kind = if (l.plan.startsWith("opencode")) "opencode" else l.plan, size = 16.dp)
@@ -418,6 +419,6 @@ private fun PlanRow(l: PlanLine) {
             }
         }
         // No hover on a phone: an estimate says how it was made, and a missing share says why, under the row.
-        l.notes.forEach { Text(it, Modifier.testTag("plan-note-${l.plan}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        l.notes.forEach { Text(tr(it), Modifier.testTag("plan-note-${l.plan}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }

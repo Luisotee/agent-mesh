@@ -58,11 +58,11 @@ fun ShellScreen(runtime: HostRuntime, shellId: String, onBack: () -> Unit, tone:
             HeadRow(beside, onBack) {
                 Box(Modifier.size(44.dp).background(tone.color, CircleShape), contentAlignment = Alignment.Center) { Icon(Lucide.SquareTerminal, null, Modifier.size(20.dp), tint = rail.ink) }
                 Column(Modifier.padding(start = 14.dp).weight(1f)) {
-                    Text(if (project.isEmpty()) "Terminal" else "Terminal in $project", style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(if (project.isEmpty()) t("Terminal") else t("Terminal in {project}", "project" to project), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (shell != null) Text(shell.repo, Modifier.testTag("shell-path"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
                 }
-                if (shell != null && !shell.exited && canAct) WithMenu({ d -> MenuItem("End the terminal…", Lucide.CircleX, tag = "shell-end") { d(); ending = true } }) { open ->
-                    IconButton(open, Modifier.size(48.dp).testTag("shell-menu")) { Icon(Lucide.Ellipsis, "More", Modifier.size(22.dp)) }
+                if (shell != null && !shell.exited && canAct) WithMenu({ d -> MenuItem(t("End the terminal…"), Lucide.CircleX, tag = "shell-end") { d(); ending = true } }) { open ->
+                    IconButton(open, Modifier.size(48.dp).testTag("shell-menu")) { Icon(Lucide.Ellipsis, t("More"), Modifier.size(22.dp)) }
                 }
             }
         }) {

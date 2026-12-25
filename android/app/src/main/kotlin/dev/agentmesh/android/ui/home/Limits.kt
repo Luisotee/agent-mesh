@@ -60,7 +60,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
+import dev.agentmesh.android.lang.languageLocale
+import dev.agentmesh.android.lang.t
 
 /** What each host last said about its plans' limits; [reading] holds the hosts that have not answered yet. */
 class Limits(val byHost: Map<String, List<QuotaSection>>, val reading: Boolean)
@@ -118,7 +119,7 @@ fun LimitRings(limits: Limits, max: Int, onClick: () -> Unit, modifier: Modifier
     if (rings.isEmpty() && !limits.reading) return
     Row(
         modifier.testTag("limits").heightIn(min = 48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick)
-            .clearAndSetSemantics { contentDescription = "Plan limits: " + rings.joinToString { (s, l) -> "${s.name} ${Math.round(l.used)}%" } },
+            .clearAndSetSemantics { contentDescription = t("Plan limits: {plans}", "plans" to rings.joinToString { (s, l) -> "${s.name} ${Math.round(l.used)}%" }) },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         if (rings.isEmpty()) repeat(2) { Skeleton(Modifier.size(34.dp), height = 34.dp, radius = 17.dp) }
@@ -139,16 +140,17 @@ fun LimitsSheet(model: HomeModel, limits: Limits, onDismiss: () -> Unit) {
 @Composable
 fun LimitsBody(model: HomeModel, limits: Limits) {
     val now = remember(limits) { System.currentTimeMillis() }
-    val format = remember { SimpleDateFormat("EEE HH:mm", Locale.getDefault()) }
+    val locale = languageLocale()
+    val format = remember(locale) { SimpleDateFormat("EEE HH:mm" /* lang:ok: date format pattern */, locale) }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 24.dp).testTag("limits-sheet"), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        SheetTitle("Limits", Modifier)
+        SheetTitle(t("Limits"), Modifier)
         model.hosts.forEach { h ->
             val sections = limits.byHost[h.hostId]
             if (model.many) Text(h.name, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             when {
-                !h.up -> Text(h.note.ifEmpty { "Not connected" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                !h.up -> Text(h.note.ifEmpty { t("Not connected") }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 sections == null -> repeat(2) { Skeleton(Modifier.fillMaxWidth(), height = 34.dp, radius = 17.dp) }
-                sections.isEmpty() -> Text("No plan here reports a limit.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                sections.isEmpty() -> Text(t("No plan here reports a limit."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else -> sections.forEach { s ->
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

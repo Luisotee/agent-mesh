@@ -72,7 +72,7 @@ fun VoiceButton(
             phase = VoicePhase.Recording
             RecordingHub.voice.value = true
         } catch (e: Exception) {
-            onError("The microphone could not be used: ${e.message ?: e.javaClass.simpleName}")
+            onError(t("The microphone could not be used: {error}", "error" to (e.message ?: e.javaClass.simpleName)))
         }
     }
 
@@ -81,16 +81,16 @@ fun VoiceButton(
         RecordingHub.voice.value = false
         if (file == null) {
             phase = VoicePhase.Idle
-            onError("Nothing was recorded.")
+            onError(t("Nothing was recorded."))
             return
         }
         phase = VoicePhase.Sending
         scope.launch {
             try {
                 val bytes = withContext(Dispatchers.IO) { file.readBytes() }
-                require(bytes.size <= MAX_VOICE) { "That message is too long to send: keep it under 15 minutes." }
+                require(bytes.size <= MAX_VOICE) { t("That message is too long to send: keep it under 15 minutes.") }
                 val text = runtime.connectedApi().transcribeAudio(file.name, bytes, language, agentId, runId).trim()
-                if (text.isEmpty()) onError("No speech was heard.") else onText(text)
+                if (text.isEmpty()) onError(t("No speech was heard.")) else onText(text)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -109,7 +109,7 @@ fun VoiceButton(
     }
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) begin() else onError("The microphone is blocked: allow it for the app in the system settings.")
+        if (granted) begin() else onError(t("The microphone is blocked: allow it for the app in the system settings."))
     }
 
     LaunchedEffect(phase) {
@@ -127,7 +127,7 @@ fun VoiceButton(
                 Text("■ " + clock(now - startedAt), color = MaterialTheme.colorScheme.error)
             }
             IconButton(onClick = ::cancel, Modifier.size(48.dp).testTag("voice-cancel")) {
-                Icon(dev.agentmesh.android.ui.Lucide.X, "Throw the voice message away", Modifier.size(16.dp))
+                Icon(dev.agentmesh.android.ui.Lucide.X, t("Throw the voice message away"), Modifier.size(16.dp))
             }
         }
         VoicePhase.Sending -> CircularProgressIndicator(modifier.padding(14.dp).size(20.dp).testTag("voice-sending"), strokeWidth = 2.dp)
@@ -135,7 +135,7 @@ fun VoiceButton(
         VoicePhase.Idle -> IconButton(
             onClick = {
                 when {
-                    RecordingHub.busy -> onError("A recording is running: it holds the microphone.")
+                    RecordingHub.busy -> onError(t("A recording is running: it holds the microphone."))
                     context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED -> begin()
                     else -> permission.launch(Manifest.permission.RECORD_AUDIO)
                 }
@@ -143,7 +143,7 @@ fun VoiceButton(
             enabled = enabled,
             modifier = modifier.testTag("voice"),
         ) {
-            Icon(dev.agentmesh.android.ui.Lucide.Mic, "Dictate", Modifier.size(20.dp))
+            Icon(dev.agentmesh.android.ui.Lucide.Mic, t("Dictate"), Modifier.size(20.dp))
         }
     }
 }

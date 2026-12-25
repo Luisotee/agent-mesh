@@ -59,6 +59,7 @@ import dev.agentmesh.gen.agentmesh.v1.PlaceKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import dev.agentmesh.android.lang.t
+import dev.agentmesh.android.lang.tn
 
 /** A place that is no project of the host yet, as it was picked: a folder's [path], a repo's [url], or (neither) a new project. */
 data class PlaceAsk(val path: String = "", val url: String = "", /** The folder's name, when the user gave one. */ val name: String = "") {
@@ -140,9 +141,9 @@ fun WhereField(runtime: HostRuntime, where: Where, known: List<KnownProject>, en
                 else -> Tile(Lucide.Folder)
             }
             Column(Modifier.weight(1f)) {
-                val name = picked?.name ?: where.group.ifEmpty { where.repo.takeIf { it.isNotEmpty() }?.let(::repoName) } ?: place?.name?.ifEmpty { null } ?: ask?.let { it.name.ifEmpty { it.path.ifEmpty { it.url.ifEmpty { "New project" } } } }
-                Text(name ?: if (reposOnly) "Pick a project" else "Pick or add a project", style = MaterialTheme.typography.titleSmall, fontWeight = if (name == null) FontWeight.Normal else FontWeight.Bold, color = if (name == null) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                val line = if (place != null) placeLine(place) else if (ask != null && where.error.isEmpty()) "Checking" else if (picked == null) where.repo else ""
+                val name = picked?.name ?: where.group.ifEmpty { where.repo.takeIf { it.isNotEmpty() }?.let(::repoName) } ?: place?.name?.ifEmpty { null } ?: ask?.let { it.name.ifEmpty { it.path.ifEmpty { it.url.ifEmpty { t("New project") } } } }
+                Text(name ?: if (reposOnly) t("Pick a project") else t("Pick or add a project"), style = MaterialTheme.typography.titleSmall, fontWeight = if (name == null) FontWeight.Normal else FontWeight.Bold, color = if (name == null) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val line = if (place != null) placeLine(place) else if (ask != null && where.error.isEmpty()) t("Checking") else if (picked == null) where.repo else ""
                 if (line.isNotEmpty()) Text(line, Modifier.testTag("where-line"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Icon(Lucide.ChevronDown, null, Modifier.size(18.dp).rotate(if (where.open) 180f else 0f), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -190,26 +191,26 @@ private fun WhereList(runtime: HostRuntime, where: Where, known: List<KnownProje
         item(key = "search") {
             TextField(
                 field, { field = it }, Modifier.fillMaxWidth().testTag("where-search"), singleLine = true, shape = RoundedCornerShape(12.dp), textStyle = MaterialTheme.typography.bodyLarge,
-                placeholder = { Text(if (finds && !reposOnly) "Search, or paste a GitHub link" else "Search", maxLines = 1, overflow = TextOverflow.Ellipsis) }, leadingIcon = { Icon(Lucide.Search, null, Modifier.size(18.dp)) },
+                placeholder = { Text(if (finds && !reposOnly) t("Search, or paste a GitHub link") else t("Search"), maxLines = 1, overflow = TextOverflow.Ellipsis) }, leadingIcon = { Icon(Lucide.Search, null, Modifier.size(18.dp)) },
                 colors = TextFieldDefaults.colors(focusedContainerColor = MaterialTheme.colorScheme.background, unfocusedContainerColor = MaterialTheme.colorScheme.background, focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
             )
         }
-        if (url && finds && !reposOnly) item(key = "url") { WhereRow(Lucide.Github, query, "Clone", tag = "where-url") { where.pick(PlaceAsk(url = query)) } }
+        if (url && finds && !reposOnly) item(key = "url") { WhereRow(Lucide.Github, query, t("Clone"), tag = "where-url") { where.pick(PlaceAsk(url = query)) } }
         items(mine, key = { "k:${it.repo}:${it.group}" }) { p ->
             val tone = toneOf(p.colour)
-            WhereRow(projectIcon(p.icon), p.name, if (p.hidden) "hidden" else if (p.leads == 0) "" else if (p.leads == 1) "1 lead" else "${p.leads} leads", tone.color, rail.ink, tag = "where-${p.name}") { where.pick(if (p.group.isEmpty()) p.repo else "", p.group) }
+            WhereRow(projectIcon(p.icon), p.name, if (p.hidden) t("hidden") else if (p.leads == 0) "" else tn("{n} lead", "{n} leads", p.leads), tone.color, rail.ink, tag = "where-${p.name}") { where.pick(if (p.group.isEmpty()) p.repo else "", p.group) }
         }
         if (mine.isNotEmpty() && (places.isNotEmpty() || remote.isNotEmpty())) item(key = "line-1") { Line() }
         items(places, key = { "h:${it.path}" }) { p ->
-            WhereRow(Lucide.Folder, p.shownPath.ifEmpty { p.path }, if (path) "" else "on $hostName", tag = "where-place", more = if (path) ({ field = (p.shownPath + "/").let { TextFieldValue(it, TextRange(it.length)) } }) else null) { where.pick(PlaceAsk(path = p.path)) }
+            WhereRow(Lucide.Folder, p.shownPath.ifEmpty { p.path }, if (path) "" else t("on {host}", "host" to hostName), tag = "where-place", more = if (path) ({ field = (p.shownPath + "/").let { TextFieldValue(it, TextRange(it.length)) } }) else null) { where.pick(PlaceAsk(path = p.path)) }
         }
-        items(remote, key = { "g:${it.url}" }) { p -> WhereRow(Lucide.Github, if (p.owner.isEmpty()) p.name else "${p.owner}/${p.name}", "GitHub", tag = "where-github") { where.pick(PlaceAsk(url = p.url)) } }
+        items(remote, key = { "g:${it.url}" }) { p -> WhereRow(Lucide.Github, if (p.owner.isEmpty()) p.name else "${p.owner}/${p.name}", "GitHub" /* lang:ok: proper noun */, tag = "where-github") { where.pick(PlaceAsk(url = p.url)) } }
         val waits = !url && (here == null || finds && !path && !reposOnly && github == null)
-        if (waits) item(key = "waits") { SkeletonRows("Looking for projects", Modifier.padding(horizontal = 12.dp, vertical = 14.dp), rows = 2) }
+        if (waits) item(key = "waits") { SkeletonRows(t("Looking for projects"), Modifier.padding(horizontal = 12.dp, vertical = 14.dp), rows = 2) }
         listOf(here, github).forEachIndexed { i, r -> if (r != null && r.problem.isNotEmpty() && !url && !(i == 1 && path)) item(key = "problem-$i") { Text(r.problem, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
         if (finds && !reposOnly && !url && !path) {
             item(key = "line-2") { Line() }
-            item(key = "new") { WhereRow(Lucide.Plus, if (query.isEmpty()) "New empty project" else "New project \"$query\"", "", rail.drawn, MaterialTheme.colorScheme.background, tag = "where-new") { where.pick(PlaceAsk(name = query)) } }
+            item(key = "new") { WhereRow(Lucide.Plus, if (query.isEmpty()) t("New empty project") else t("New project \"{name}\"", "name" to query), "", rail.drawn, MaterialTheme.colorScheme.background, tag = "where-new") { where.pick(PlaceAsk(name = query)) } }
         } else if (!waits && !url && mine.isEmpty() && places.isEmpty()) item(key = "none") { Text(t("Nothing has that name."), Modifier.padding(horizontal = 12.dp, vertical = 14.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
@@ -231,7 +232,7 @@ private fun WhereRow(icon: ImageVector, name: String, note: String, ground: Colo
         Tile(icon, ground, ink)
         Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (more != null) IconButton(more, Modifier.size(48.dp).testTag("where-into")) { Icon(Lucide.ChevronRight, "Look in $name", Modifier.size(18.dp)) }
+        if (more != null) IconButton(more, Modifier.size(48.dp).testTag("where-into")) { Icon(Lucide.ChevronRight, t("Look in {name}", "name" to name), Modifier.size(18.dp)) }
     }
 }
 
@@ -245,7 +246,7 @@ private fun WhereNotes(where: Where, enabled: Boolean) {
         if (problem.isNotEmpty()) Text(problem, Modifier.testTag("where-problem"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
         val place = found?.place
         if (place != null && place.kind == PlaceKind.PLACE_KIND_REMOTE && !place.yours) Text(
-            if (place.owner.isEmpty()) "This repo may not be yours. Its own rules and hooks load when the lead starts." else "This repo belongs to ${place.owner}. Its own rules and hooks load when the lead starts.",
+            if (place.owner.isEmpty()) t("This repo may not be yours. Its own rules and hooks load when the lead starts.") else t("This repo belongs to {owner}. Its own rules and hooks load when the lead starts.", "owner" to place.owner),
             Modifier.testTag("where-owner"), style = MaterialTheme.typography.bodyMedium, color = rail.needText,
         )
         if (ask.path.isEmpty()) OutlinedTextField(
@@ -263,13 +264,21 @@ private fun FirstCommitNote(found: CheckPlaceResponse) {
     val context = LocalContext.current
     val shape = RoundedCornerShape(16.dp)
     Column(Modifier.fillMaxWidth().clip(shape).background(rail.field).padding(14.dp).testTag("first-commit"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("This folder has no commit yet. The lead's start makes the first one, with ${if (c.count == 1) "1 file" else "${c.count} files"} (${Formatter.formatShortFileSize(context, c.size)}).", style = MaterialTheme.typography.bodyMedium)
+        Text(
+            tn(
+                "This folder has no commit yet. The lead's start makes the first one, with {n} file ({size}).",
+                "This folder has no commit yet. The lead's start makes the first one, with {n} files ({size}).",
+                c.count,
+                "size" to Formatter.formatShortFileSize(context, c.size),
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+        )
         LazyColumn(Modifier.fillMaxWidth().heightIn(max = 220.dp)) {
             if (c.leftOutCount > 0) item { Text(t("Stays out, and the lead won't see it"), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelLarge, color = rail.needText) }
-            items(c.leftOutList) { f -> FileLine(f, when (f.why) { "secret" -> "looks like a secret"; "large" -> "too large"; "repo" -> "another repo"; else -> f.why }) }
+            items(c.leftOutList) { f -> FileLine(f, when (f.why) { "secret" -> t("looks like a secret"); "large" -> t("too large"); "repo" -> t("another repo"); else -> f.why }) }
             item { Text(t("In the commit"), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge) }
             items(c.filesList) { f -> FileLine(f, Formatter.formatShortFileSize(context, f.size)) }
-            if (c.count > c.filesCount) item { Text("and ${c.count - c.filesCount} more", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (c.count > c.filesCount) item { Text(t("and {count} more", "count" to (c.count - c.filesCount)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }

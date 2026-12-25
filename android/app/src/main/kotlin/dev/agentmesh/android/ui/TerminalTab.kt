@@ -68,12 +68,12 @@ import dev.agentmesh.android.lang.t
 private const val MEASURE_WAIT_MS = 3_000L
 
 fun termSentence(s: TermState): String = when (s) {
-    TermState.WaitingForHost -> "Waiting for the host…"
-    TermState.Attaching -> "Attaching…"
-    TermState.Live -> "Live"
-    is TermState.Reconnecting -> "Reconnecting (${s.attempt}): ${s.why}"
-    TermState.Ended -> "The agent's process ended"
-    is TermState.Exited -> if (s.signal != 0) "The agent's process was stopped (signal ${s.signal})" else if (s.exitCode == 0) "The agent's process ended" else "The agent's process exited with code ${s.exitCode}"
+    TermState.WaitingForHost -> t("Waiting for the host…")
+    TermState.Attaching -> t("Attaching…")
+    TermState.Live -> t("Live")
+    is TermState.Reconnecting -> t("Reconnecting ({attempt}): {why}", "attempt" to s.attempt, "why" to s.why)
+    TermState.Ended -> t("The agent's process ended")
+    is TermState.Exited -> if (s.signal != 0) t("The agent's process was stopped (signal {signal})", "signal" to s.signal) else if (s.exitCode == 0) t("The agent's process ended") else t("The agent's process exited with code {code}", "code" to s.exitCode)
     is TermState.Failed -> s.message
 }
 
@@ -142,8 +142,8 @@ fun TerminalTab(runtime: HostRuntime, agentId: String, modifier: Modifier = Modi
             else AssistChip(onClick = {}, label = { Text(t("Read only")) }, modifier = Modifier.testTag("read-only"))
             Text(
                 when {
-                    typingOn && state == TermState.Live && !typing -> "The host didn't let this device type"
-                    typingOn && typing -> "Live, typing"
+                    typingOn && state == TermState.Live && !typing -> t("The host didn't let this device type")
+                    typingOn && typing -> t("Live, typing")
                     else -> termSentence(state)
                 },
                 Modifier.weight(1f).testTag("terminal-state"), style = MaterialTheme.typography.bodySmall,
@@ -225,7 +225,7 @@ private fun ImeCapture(showKeyboard: Int, onBackspace: () -> Unit, onEnter: () -
 
 private fun copy(context: Context, text: String) {
     if (text.isEmpty()) return
-    copyToClipboard(context, text, "selection")
+    copyToClipboard(context, text, t("selection"))
 }
 
 private fun paste(context: Context): String? =
