@@ -6,6 +6,8 @@ export const WEB_APP = "/app/"
 export const RELEASES = `${REPO}/releases/latest`
 export const doc = (path: string) => `${REPO}/blob/main/docs/${path}`
 
+/** The prompt for a coding agent, from the one block in docs/install.md, read at build time (vite.config.ts). */
+export const PROMPT: string = __INSTALL_PROMPT__
 export const INSTALL = `git clone ${REPO} && agent-mesh/install.sh`
 
 export const NEEDS = "You need git, Go, gh logged in for pull requests, and at least one agent CLI signed in."
