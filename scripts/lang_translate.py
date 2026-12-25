@@ -253,8 +253,8 @@ class Run:
                       json.dumps([{"id": n, "text": values[i["key"]]} for n, i in enumerate(items)], ensure_ascii=False), listing("translations", text={"type": "string"}))
         english = {a["id"]: a.get("text", "") for a in back["translations"]}
         pairs = [{"id": n, "original": i["english"], "translated_back": english.get(n, ""), "code": i["place"]} for n, i in enumerate(items)]
-        got = self.checked("Each pair is an interface text and its translation translated back to English. A press on a wrong one can delete, approve, pay or stop. "
-                           "Return ONLY the pairs whose meaning differs (another action, another object, a lost `not`), not mere wording.",
+        got = self.checked(system_of(self.tag, "Each pair is an interface text and its translation translated back to English. A press on a wrong one can delete, approve, pay or stop. "
+                           "Return ONLY the pairs whose meaning differs (another action, another object, a lost `not`), not mere wording. A glossary term that came back as a synonym is the same object."),
                            json.dumps(pairs, ensure_ascii=False, separators=(",", ":")), listing("differs", why={"type": "string"}))
         return {items[a["id"]]["key"]: f"translated back it said: {english.get(a['id'], '')!r}" for a in got["differs"]
                 if isinstance(a.get("id"), int) and 0 <= a["id"] < len(items)}
