@@ -205,8 +205,8 @@ impl Client {
         if dir.join("meshd.json").exists() && self.answers(dir).await {
             return found(NATIVE, label, LocalState::Ready, t!("A daemon is running here ({dir}).", dir = dir.display()), &[], &[]);
         }
+        // lang:ok: a command argument
         if run("schtasks", &["/Query", "/TN", TASK], "", Duration::from_secs(15)).await.is_ok_and(|o| o.ok) {
-            // lang:ok: a command argument
             let detail = t!("agent-mesh is installed but its daemon isn't running (the logon task {task}).", task = TASK);
             return found(NATIVE, label, LocalState::NotRunning, detail, &[LocalFix::Start], &[]);
         }

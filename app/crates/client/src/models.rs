@@ -364,8 +364,8 @@ fn choice(c: &CliModels, model: &str) -> CliChoice {
 /// One word or so for a refused pick, for a list; the host's sentence says the whole reason.
 pub fn refusal_word(why: &str) -> String {
     let lower = why.to_lowercase();
+    // lang:ok: matches the host's English message
     if let Some((_, after)) = why.split_once("held until ") {
-        // lang:ok: matches the host's English message
         // The host writes "15:04", or "2006-01-02 15:04" for another day.
         let clock: String = after.chars().take(5).collect();
         if clock.as_bytes().get(2) == Some(&b':') {
