@@ -1008,9 +1008,9 @@ func (d *Daemon) switchRootFor(ctx context.Context, actor *v1.Actor, spawnCtxIn 
 				return gerr
 			}
 			e.LeadEntry = stamp
-			// The successor inherits the predecessor's pinning, not the spawn's: SpawnAgent pins any named
+			// On the same CLI the successor inherits the predecessor's pinning, not the spawn's: SpawnAgent pins any named
 			// non-default account, so a merely picked account would otherwise become a permanent pin.
-			e.AccountPinned = pred.AccountPinned
+			e.AccountPinned = pred.AccountPinned && e.Kind == pred.Kind
 			return tx.PutAgent(e)
 		}); serr != nil {
 			d.log.Warn("lead switch: stamping the successor's chain provenance", "agent", succ.Name, "err", serr)
