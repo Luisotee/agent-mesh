@@ -384,7 +384,7 @@ private fun sectionsOf(
         val name = when (cli) { "codex" -> "Codex" /* lang:ok: a CLI name */; "cursor" -> "Grok Build" /* lang:ok: a CLI name */; else -> cli }
         val lines = cliReadings.filter { it.cli == cli }.map {
             QuotaLine(
-                if (it.weekly) "week" else it.label, "$name ${it.label}".trim(), it.used, it.reserve < 100 && it.used >= it.reserve, it.reserve,
+                if (it.weekly) t("week") else it.label, "$name ${it.label}".trim(), it.used, it.reserve < 100 && it.used >= it.reserve, it.reserve,
                 resetsAtMs = it.resetsAtMs,
             )
         }
