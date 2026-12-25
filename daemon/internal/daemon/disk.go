@@ -54,6 +54,11 @@ func (d *Daemon) watchedDisks() []watchedDisk {
 			own.used, own.where = u, w.where
 		}
 	}
+	if own.where == "The temp dir" {
+		if note := deletedTempNote(os.TempDir()); note != "" {
+			own.what += " " + note
+		}
+	}
 	if own.where != "" {
 		out = append(out, own)
 	}

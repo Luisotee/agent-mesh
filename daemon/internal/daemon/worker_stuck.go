@@ -707,13 +707,8 @@ func (d *Daemon) nextEntry(ctx context.Context, r store.Reader, a *v1.Agent, tri
 			continue
 		}
 		pin := ""
-		if a.AccountPinned { // a pinned agent is never walked off its account
-			acc, err := d.resolveAccount(r, c.CLI, a.Account)
-			if err != nil {
-				skip(err.Error())
-				continue
-			}
-			pin = acc
+		if a.AccountPinned && c.CLI == a.Kind {
+			pin = a.Account // never walked off its login on its own CLI; another CLI has its own logins, picked as usual
 		}
 		freeOff := d.freeOffFor(r, c.CLI, a.Repo)
 		if freeOff == "" && paidOnly && c.CLI == opencode.Kind {
@@ -1270,7 +1265,8 @@ func (d *Daemon) stoppedSuccessor(ctx context.Context, a *v1.Agent, pick stuckPi
 	if planning {
 		req.ExecTier = a.ExecTier
 	}
-	if a.AccountPinned {
+	// A login named by hand, or the pinned one on the same CLI: naming it pins the successor to it.
+	if mv.manual || a.AccountPinned && pick.kind == a.Kind {
 		req.Account = pick.account
 	}
 	// With no parent to act as (a device's spawn in a run with no lead), meshd spawns as the lead chain does.
@@ -1283,7 +1279,7 @@ func (d *Daemon) stoppedSuccessor(ctx context.Context, a *v1.Agent, pick stuckPi
 		sctx = context.WithValue(sctx, paidOnlyCtxKey{}, true)
 	}
 	if !stopped(a) {
-		sctx = withCapReplacing(sctx)
+		sctx = withCapReplacing(sctx, a.Id)
 	}
 	return d.spawnSuccessor(sctx, a, req, true)
 }

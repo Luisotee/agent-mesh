@@ -1532,6 +1532,13 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 	if !permissionWebsearchConfigured(cfgFiles) {
 		perm["websearch"] = "allow"
 	}
+	soloLocal := env[adapter.LocalSoloEnv] == "1"
+	delete(env, adapter.LocalSoloEnv)
+	if soloLocal {
+		// A 1-slot local engine serves one conversation at a time: a subagent or background title call would share
+		// the slot and evict the agent's KV cache.
+		perm["task"] = "deny"
+	}
 	cfg["permission"] = perm
 	// The guards are files of the installed share; a meshd with no share has no protocol for its agents either, so it is
 	// no real launch. Every agent's bash refuses a kill by pattern (kill-guard.js); a read-only or planning agent's also
@@ -1556,8 +1563,8 @@ func (a *Adapter) PlanLaunch(ctx context.Context, req *connect.Request[adapterv1
 		}
 		cfg["plugin"] = plugins
 	}
-	// The title agent is a second model call a session, so only a lean launch turns it off.
-	if m.Lean.GetLean() {
+	// The title agent is a second model call a session, so a lean launch or a 1-slot local engine turns it off.
+	if m.Lean.GetLean() || soloLocal {
 		if agents, ok := cfg["agent"].(map[string]any); ok {
 			agents["title"] = map[string]any{"disable": true}
 		}
