@@ -38,6 +38,7 @@ export function Privacy() {
           </a>
         }
         className="pt-0 pb-0"
+        privacy
       />
       <h1 className="mt-14 text-4xl leading-[1.05] font-bold tracking-tight break-words hyphens-auto sm:text-5xl">{tr(title).replace(/\*\*/g, "")}</h1>
       {currentLanguage() !== "en" && (
