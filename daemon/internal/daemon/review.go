@@ -1348,7 +1348,7 @@ func moveWorktree(ctx context.Context, a *v1.Agent, from, head string) (why stri
 	if st, err := git(ctx, a.Worktree, "status", "--porcelain"); err != nil || st != "" {
 		return "its worktree has changes"
 	}
-	if _, err := git(ctx, a.Worktree, "checkout", "--quiet", "-B", a.Branch, head); err != nil {
+	if _, err := git(ctx, a.Worktree, "checkout", "--quiet", "--no-overwrite-ignore", "-B", a.Branch, head); err != nil {
 		return "its worktree could not be moved"
 	}
 	return ""

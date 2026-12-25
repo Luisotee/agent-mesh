@@ -1358,6 +1358,7 @@ func (d *Daemon) agentEnvR(r store.Reader, a *v1.Agent, token string) map[string
 		dir := d.paths.AgentTemp(a.Id)
 		env["TMPDIR"], env["TEMP"], env["TMP"] = dir, dir, dir
 		env["GOTMPDIR"], env["CLAUDE_CODE_TMPDIR"] = dir, dir
+		env[shortTempEnv] = d.agentShortTemp(a.Id)
 	}
 	for k, v := range d.rt.cfg.Env {
 		env[k] = v
@@ -2415,8 +2416,12 @@ func (d *Daemon) startTerminal(ctx context.Context, a *v1.Agent, token string, p
 		return "", err
 	}
 	if !isAdopted(a) {
-		if err := os.MkdirAll(d.paths.AgentTemp(a.Id), 0o700); err != nil {
+		short, err := d.makeAgentTemps(a.Id)
+		if err != nil {
 			return "", err
+		}
+		if plan.Env[shortTempEnv] == d.agentShortTemp(a.Id) { // not one the user set
+			plan.Env[shortTempEnv] = short
 		}
 	}
 	if err := fsutil.WriteAtomic(d.paths.AgentToken(a.Id), []byte(token+"\n"), 0o600); err != nil {
@@ -2555,6 +2560,7 @@ func (d *Daemon) failLaunch(ctx context.Context, actor *v1.Actor, mutationID str
 		return tx.DeleteAgent(a.Id)
 	})
 	os.RemoveAll(d.paths.Agent(a.Id))
+	d.removeShortTemp(ctx, a.Id)
 	if err := removeAllWritable(d.paths.AgentTemp(a.Id)); err != nil {
 		d.log.Warn("removing a failed launch's temp dir", "agent", a.Name, "err", err)
 	}

@@ -85,8 +85,10 @@ start() {
   # A start that fails or is interrupted leaves nothing running.
   trap 'exit 130' INT TERM HUP
   trap stop EXIT
-  # A unix socket path holds about 107 bytes, so the state dir is short.
-  d="$(mktemp -d /tmp/amui.XXXXXX)"
+  # A unix socket path holds about 107 bytes, so the state dir is short: an agent's own short folder, which goes with the agent.
+  # By the marker the daemon removes one that was forgotten elsewhere.
+  d="$(mktemp -d "${AGENT_MESH_SHORT_TMP:-/tmp}/amui.XXXXXX")"
+  touch "$d/.shortdir"
   echo "$d" >"$session"
   mkdir -p "$d/bin" "$d/state" "$d/home" "$d/run"
   # Agents are told where their protocol is, and a picture may show it: a path that names nobody.
@@ -100,7 +102,7 @@ start() {
     clis+=(--cli "agy=$d/bin/agy" --cli "opencode=$d/bin/opencode")
   fi
   env -i PATH="$d/bin:/usr/bin:/bin" HOME="$d/home" TMPDIR="$d/run" \
-    "$d/bin/meshd" --state "$d/state" "${clis[@]}" \
+    "$d/bin/meshd" --state "$d/state" --no-login-path "${clis[@]}" \
     --share "$d/share" --agent-env FAKECLAUDE_BOX=1 --agent-env FAKECLAUDE_TRANSCRIPT=1 --agent-env FAKECLAUDE_ESC=1 \
     ${AGENT_MESH_UI_LISTEN:+--listen "$AGENT_MESH_UI_LISTEN"} \
     --relay-url http://127.0.0.1:1 --relay-tcp 127.0.0.1:1 >"$d/meshd.log" 2>&1 &

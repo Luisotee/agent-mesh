@@ -10322,10 +10322,29 @@ pub struct DiskRun {
     #[prost(int64, tag = "4")]
     pub bytes: i64,
 }
+/// A closed or deleted run's worktree that the daemon does not remove by itself: a person decides on it.
+#[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
+pub struct KeptWorktree {
+    #[prost(string, tag = "1")]
+    pub run_id: ::prost::alloc::string::String,
+    #[prost(string, tag = "2")]
+    pub path: ::prost::alloc::string::String,
+    #[prost(int64, tag = "3")]
+    pub bytes: i64,
+    /// When its agent was last active, or, for one nobody knows, when its folder last changed.
+    #[prost(message, optional, tag = "4")]
+    pub last_used: ::core::option::Option<::prost_types::Timestamp>,
+    /// What blocks it: uncommitted files, commits no remote has, or data git ignores.
+    #[prost(string, tag = "5")]
+    pub reason: ::prost::alloc::string::String,
+    /// The shell command that removes it with everything in it.
+    #[prost(string, tag = "6")]
+    pub remove_command: ::prost::alloc::string::String,
+}
 /// One thing a housekeeping rule removes (or would) or keeps, with its size.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct HousekeepingItem {
-    /// The rule: "worktrees", "orphan_worktrees", "branches", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "journal", "legacy".
+    /// The rule: "worktrees", "orphan_worktrees", "branches", "deps", "agent_dirs", "run_files", "db_backups", "database", "peers", "peer_clones", "go_cache", "audit_cache", "pnpm", "gradle", "build_caches", "journal", "legacy".
     #[prost(string, tag = "1")]
     pub rule: ::prost::alloc::string::String,
     #[prost(string, tag = "2")]
@@ -10357,6 +10376,9 @@ pub struct DiskResponse {
     /// pass, never what decides to remove something); 0 when none is set.
     #[prost(int64, tag = "6")]
     pub budget_bytes: i64,
+    /// The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
+    #[prost(message, repeated, tag = "7")]
+    pub kept_worktrees: ::prost::alloc::vec::Vec<KeptWorktree>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct RunHousekeepingRequest {

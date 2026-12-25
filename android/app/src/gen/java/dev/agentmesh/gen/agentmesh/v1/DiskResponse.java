@@ -18,6 +18,7 @@ public  final class DiskResponse extends
     parts_ = emptyProtobufList();
     runs_ = emptyProtobufList();
     items_ = emptyProtobufList();
+    keptWorktrees_ = emptyProtobufList();
   }
   public static final int PARTS_FIELD_NUMBER = 1;
   private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.DiskPart> parts_;
@@ -460,6 +461,144 @@ public  final class DiskResponse extends
   private void clearBudgetBytes() {
 
     budgetBytes_ = 0L;
+  }
+
+  public static final int KEPT_WORKTREES_FIELD_NUMBER = 7;
+  private com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.KeptWorktree> keptWorktrees_;
+  /**
+   * <pre>
+   * The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.KeptWorktree kept_worktrees = 7 [json_name = "keptWorktrees"];</code>
+   */
+  @java.lang.Override
+  public java.util.List<dev.agentmesh.gen.agentmesh.v1.KeptWorktree> getKeptWorktreesList() {
+    return keptWorktrees_;
+  }
+  /**
+   * <pre>
+   * The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.KeptWorktree kept_worktrees = 7 [json_name = "keptWorktrees"];</code>
+   */
+  public java.util.List<? extends dev.agentmesh.gen.agentmesh.v1.KeptWorktreeOrBuilder> 
+      getKeptWorktreesOrBuilderList() {
+    return keptWorktrees_;
+  }
+  /**
+   * <pre>
+   * The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.KeptWorktree kept_worktrees = 7 [json_name = "keptWorktrees"];</code>
+   */
+  @java.lang.Override
+  public int getKeptWorktreesCount() {
+    return keptWorktrees_.size();
+  }
+  /**
+   * <pre>
+   * The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.KeptWorktree kept_worktrees = 7 [json_name = "keptWorktrees"];</code>
+   */
+  @java.lang.Override
+  public dev.agentmesh.gen.agentmesh.v1.KeptWorktree getKeptWorktrees(int index) {
+    return keptWorktrees_.get(index);
+  }
+  /**
+   * <pre>
+   * The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.KeptWorktree kept_worktrees = 7 [json_name = "keptWorktrees"];</code>
+   */
+  public dev.agentmesh.gen.agentmesh.v1.KeptWorktreeOrBuilder getKeptWorktreesOrBuilder(
+      int index) {
+    return keptWorktrees_.get(index);
+  }
+  private void ensureKeptWorktreesIsMutable() {
+    com.google.protobuf.Internal.ProtobufList<dev.agentmesh.gen.agentmesh.v1.KeptWorktree> tmp = keptWorktrees_;
+    if (!tmp.isModifiable()) {
+      keptWorktrees_ =
+          com.google.protobuf.GeneratedMessageLite.mutableCopy(tmp);
+     }
+  }
+
+  /**
+   * <pre>
+   * The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.KeptWorktree kept_worktrees = 7 [json_name = "keptWorktrees"];</code>
+   */
+  private void setKeptWorktrees(
+      int index, dev.agentmesh.gen.agentmesh.v1.KeptWorktree value) {
+    java.util.Objects.requireNonNull(value);
+    ensureKeptWorktreesIsMutable();
+    keptWorktrees_.set(index, value);
+  }
+  /**
+   * <pre>
+   * The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.KeptWorktree kept_worktrees = 7 [json_name = "keptWorktrees"];</code>
+   */
+  private void addKeptWorktrees(dev.agentmesh.gen.agentmesh.v1.KeptWorktree value) {
+    java.util.Objects.requireNonNull(value);
+    ensureKeptWorktreesIsMutable();
+    keptWorktrees_.add(value);
+  }
+  /**
+   * <pre>
+   * The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.KeptWorktree kept_worktrees = 7 [json_name = "keptWorktrees"];</code>
+   */
+  private void addKeptWorktrees(
+      int index, dev.agentmesh.gen.agentmesh.v1.KeptWorktree value) {
+    java.util.Objects.requireNonNull(value);
+    ensureKeptWorktreesIsMutable();
+    keptWorktrees_.add(index, value);
+  }
+  /**
+   * <pre>
+   * The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.KeptWorktree kept_worktrees = 7 [json_name = "keptWorktrees"];</code>
+   */
+  private void addAllKeptWorktrees(
+      java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.KeptWorktree> values) {
+    ensureKeptWorktreesIsMutable();
+    com.google.protobuf.AbstractMessageLite.addAll(
+        values, keptWorktrees_);
+  }
+  /**
+   * <pre>
+   * The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.KeptWorktree kept_worktrees = 7 [json_name = "keptWorktrees"];</code>
+   */
+  private void clearKeptWorktrees() {
+    keptWorktrees_ = emptyProtobufList();
+  }
+  /**
+   * <pre>
+   * The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
+   * </pre>
+   *
+   * <code>repeated .agentmesh.v1.KeptWorktree kept_worktrees = 7 [json_name = "keptWorktrees"];</code>
+   */
+  private void removeKeptWorktrees(int index) {
+    ensureKeptWorktreesIsMutable();
+    keptWorktrees_.remove(index);
   }
 
   public static dev.agentmesh.gen.agentmesh.v1.DiskResponse parseFrom(
@@ -1036,6 +1175,156 @@ public  final class DiskResponse extends
       return this;
     }
 
+    /**
+     * <pre>
+     * The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.KeptWorktree kept_worktrees = 7 [json_name = "keptWorktrees"];</code>
+     */
+    @java.lang.Override
+    public java.util.List<dev.agentmesh.gen.agentmesh.v1.KeptWorktree> getKeptWorktreesList() {
+      return java.util.Collections.unmodifiableList(
+          instance.getKeptWorktreesList());
+    }
+    /**
+     * <pre>
+     * The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.KeptWorktree kept_worktrees = 7 [json_name = "keptWorktrees"];</code>
+     */
+    @java.lang.Override
+    public int getKeptWorktreesCount() {
+      return instance.getKeptWorktreesCount();
+    }/**
+     * <pre>
+     * The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.KeptWorktree kept_worktrees = 7 [json_name = "keptWorktrees"];</code>
+     */
+    @java.lang.Override
+    public dev.agentmesh.gen.agentmesh.v1.KeptWorktree getKeptWorktrees(int index) {
+      return instance.getKeptWorktrees(index);
+    }
+    /**
+     * <pre>
+     * The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.KeptWorktree kept_worktrees = 7 [json_name = "keptWorktrees"];</code>
+     */
+    public Builder setKeptWorktrees(
+        int index, dev.agentmesh.gen.agentmesh.v1.KeptWorktree value) {
+      copyOnWrite();
+      instance.setKeptWorktrees(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.KeptWorktree kept_worktrees = 7 [json_name = "keptWorktrees"];</code>
+     */
+    public Builder setKeptWorktrees(
+        int index, dev.agentmesh.gen.agentmesh.v1.KeptWorktree.Builder builderForValue) {
+      copyOnWrite();
+      instance.setKeptWorktrees(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.KeptWorktree kept_worktrees = 7 [json_name = "keptWorktrees"];</code>
+     */
+    public Builder addKeptWorktrees(dev.agentmesh.gen.agentmesh.v1.KeptWorktree value) {
+      copyOnWrite();
+      instance.addKeptWorktrees(value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.KeptWorktree kept_worktrees = 7 [json_name = "keptWorktrees"];</code>
+     */
+    public Builder addKeptWorktrees(
+        int index, dev.agentmesh.gen.agentmesh.v1.KeptWorktree value) {
+      copyOnWrite();
+      instance.addKeptWorktrees(index, value);
+      return this;
+    }
+    /**
+     * <pre>
+     * The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.KeptWorktree kept_worktrees = 7 [json_name = "keptWorktrees"];</code>
+     */
+    public Builder addKeptWorktrees(
+        dev.agentmesh.gen.agentmesh.v1.KeptWorktree.Builder builderForValue) {
+      copyOnWrite();
+      instance.addKeptWorktrees(builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.KeptWorktree kept_worktrees = 7 [json_name = "keptWorktrees"];</code>
+     */
+    public Builder addKeptWorktrees(
+        int index, dev.agentmesh.gen.agentmesh.v1.KeptWorktree.Builder builderForValue) {
+      copyOnWrite();
+      instance.addKeptWorktrees(index,
+          builderForValue.build());
+      return this;
+    }
+    /**
+     * <pre>
+     * The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.KeptWorktree kept_worktrees = 7 [json_name = "keptWorktrees"];</code>
+     */
+    public Builder addAllKeptWorktrees(
+        java.lang.Iterable<? extends dev.agentmesh.gen.agentmesh.v1.KeptWorktree> values) {
+      copyOnWrite();
+      instance.addAllKeptWorktrees(values);
+      return this;
+    }
+    /**
+     * <pre>
+     * The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.KeptWorktree kept_worktrees = 7 [json_name = "keptWorktrees"];</code>
+     */
+    public Builder clearKeptWorktrees() {
+      copyOnWrite();
+      instance.clearKeptWorktrees();
+      return this;
+    }
+    /**
+     * <pre>
+     * The worktrees of closed and deleted runs that stay, with what blocks each, the largest first.
+     * </pre>
+     *
+     * <code>repeated .agentmesh.v1.KeptWorktree kept_worktrees = 7 [json_name = "keptWorktrees"];</code>
+     */
+    public Builder removeKeptWorktrees(int index) {
+      copyOnWrite();
+      instance.removeKeptWorktrees(index);
+      return this;
+    }
+
     // @@protoc_insertion_point(builder_scope:agentmesh.v1.DiskResponse)
   }
   @java.lang.Override
@@ -1061,10 +1350,12 @@ public  final class DiskResponse extends
             "ownedBytes_",
             "diskUsedPercent_",
             "budgetBytes_",
+            "keptWorktrees_",
+            dev.agentmesh.gen.agentmesh.v1.KeptWorktree.class,
           };
           java.lang.String info =
-              "\u0000\u0006\u0000\u0000\u0001\u0006\u0006\u0000\u0003\u0000\u0001\u001b\u0002\u001b" +
-              "\u0003\u001b\u0004\u0002\u0005\u0000\u0006\u0002";
+              "\u0000\u0007\u0000\u0000\u0001\u0007\u0007\u0000\u0004\u0000\u0001\u001b\u0002\u001b" +
+              "\u0003\u001b\u0004\u0002\u0005\u0000\u0006\u0002\u0007\u001b";
           return newMessageInfo(DEFAULT_INSTANCE, info, objects);
       }
       case GET_DEFAULT_INSTANCE: {
